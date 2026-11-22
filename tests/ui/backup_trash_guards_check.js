@@ -107,10 +107,37 @@ async function checkStorageWalkOnce() {
   check(forced === 2, `a forced walk after the first finished goes through (got ${forced})`);
 }
 
+// ---- renderStatsPanel: a stale answer never paints
+async function checkStatsStale() {
+  let n = 0;
+  let lastAnswer = null;
+  const painted = [];
+  const SENTINEL = new Error("painting reached");
+  const body = { set innerHTML(_) { painted.push(lastAnswer); throw SENTINEL; } };
+  const sandbox = {
+    optFlag: () => true, statsPeriodKey: () => "30", val: () => 10, STATS_PERIODS: [["30", 30]], errToast() {},
+    invoke: async () => {
+      const mine = ++n;
+      const [marker, ms] = mine === 1 ? ["old", 80] : ["new", 10];
+      await sleep(ms);
+      lastAnswer = marker;
+      return { marker };
+    },
+  };
+  const render = load(mgmtSrc, "export async function renderStatsPanel(", "renderStatsPanel", sandbox, "let statsGen = 0;");
+  const swallow = (p) => p.catch((e) => { if (e !== SENTINEL) throw e; });
+  const a = swallow(render(body));
+  const b = swallow(render(body));
+  await sleep(120);
+  await Promise.all([a, b]);
+  check(JSON.stringify(painted) === JSON.stringify(["new"]), `only the newest usage_stats answer paints (painted ${JSON.stringify(painted)})`);
+}
+
 async function main() {
   await checkRestoreOnce();
   await checkContentRetry();
   await checkStorageWalkOnce();
+  await checkStatsStale();
   if (problems.length) {
     console.error("backup_trash_guards_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);

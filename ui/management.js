@@ -90,7 +90,11 @@ export function statsPeriodKey() {
   const k = settings.ui_texts?.statsPeriod;
   return STATS_PERIODS.some((p) => p[0] === k) ? k : "30";
 }
+// Counts renders so a slow usage_stats answer (all time over a big history) that arrives
+// after a newer one (a shorter period clicked afterwards) is dropped instead of painted last.
+let statsGen = 0;
 export async function renderStatsPanel(body) {
+  const gen = ++statsGen;
   const on = optFlag("usageStats");
   const periodKey = statsPeriodKey();
   // Fetch BEFORE clearing, or the panel paints empty during the await and flashes on
@@ -101,7 +105,8 @@ export async function renderStatsPanel(body) {
       topN: Math.round(val("statsTopN")),
       periodDays: STATS_PERIODS.find((p) => p[0] === periodKey)[1],
     }); }
-    catch (e) { errToast(e); return; }
+    catch (e) { if (gen !== statsGen) return; errToast(e); return; }
+    if (gen !== statsGen) return;
   }
   body.innerHTML = "";
   // Re-render the container the caller handed in, not the inner panel, so a toggle
