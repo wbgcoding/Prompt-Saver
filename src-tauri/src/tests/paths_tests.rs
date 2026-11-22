@@ -443,6 +443,18 @@ fn the_clipboard_file_and_its_previews_check_the_path_text_first() {
         let body = fn_body(&images, sig);
         assert!(body.contains("is_foreign_network_path("), "{sig} asks the own-dir rule");
         assert_text_check_first(body, sig, opens);
+        // The three previews return the file's content: only a handed-over, stored or app-folder
+        // file is shown, decided after the text gate and before any read or decode.
+        if sig != "fn get_clipboard_file_path(" {
+            let gate = body.find("is_foreign_network_path(").unwrap();
+            let trust = body.find("source_trusted_now(").unwrap_or_else(|| panic!("{sig} has no trust check"));
+            assert!(gate < trust, "{sig}: the network check comes first");
+            for call in opens {
+                if let Some(open) = body.find(call) {
+                    assert!(trust < open, "{sig}: the trust check must come before {call}");
+                }
+            }
+        }
     }
 }
 
