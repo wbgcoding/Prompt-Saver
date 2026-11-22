@@ -186,8 +186,29 @@ async function checkTrashOnce() {
   check(r === false && gone.toasts === 0, `an already trashed prompt gives no toast and false (result ${r}, toasts ${gone.toasts})`);
 }
 
+// ---- 154: a second click on the view delete is ignored while the first runs
+async function checkViewDeleteOnce() {
+  const viewsSrc = read("views.js");
+  let handler = null, calls = 0;
+  const sandbox = {
+    viewModal: { delete: { addEventListener: (_, fn) => { handler = fn; } } },
+    settings: { views: [{ id: "v1", name: "V" }], active_view: "" }, viewModalId: "v1",
+    closeViewModal() {}, renderViews() {}, renderGrid: async () => {}, undoToast() {}, assignSettings() {}, errToast() {},
+    restoreDeletedView() {}, t: (k) => k, confirmIfNoUndo: async () => true,
+    invoke: async () => { calls++; await sleep(30); return {}; },
+  };
+  vm.createContext(sandbox);
+  const block = extractBlock(viewsSrc, 'viewModal.delete.addEventListener("click", async () => {');
+  vm.runInContext(`let viewDeleting = false;\n${block});`, sandbox);
+  await Promise.all([handler(), handler()]);
+  check(calls === 1, `two quick clicks on the view delete send one delete_view (got ${calls})`);
+  await handler();
+  check(calls === 2, "the guard is released: a later delete goes through");
+}
+
 async function main() {
   checkKeepPlace();
+  await checkViewDeleteOnce();
   await checkOpenParallel();
   await checkBatchBar();
   await checkTrashOnce();
