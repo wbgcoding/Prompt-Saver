@@ -119,9 +119,47 @@ async function checkOpenParallel() {
   check(maxInFlight === 2, `the library open starts both reads before either finishes (max in flight ${maxInFlight}, want 2)`);
 }
 
+// ---- 151: the batch bar state after a batch delete
+async function checkBatchBar() {
+  // Library: the delete empties the selection, so the bar must read as "nothing selected".
+  {
+    let handler = null;
+    const btn = { disabled: false };
+    const sandbox = {
+      $: () => ({ addEventListener: (_, fn) => { handler = fn; } }),
+      invoke: async () => null, undoToast() {}, t: (k) => k, restoreBatchDelete() {},
+      doBatch: async () => { sandbox.libSelected.clear(); return true; },
+      updateBatchBar: () => { btn.disabled = sandbox.libSelected.size === 0; },
+      libSelected: new Set(["a", "b"]),
+    };
+    vm.createContext(sandbox);
+    vm.runInContext(extractBlock(librarySrc, '$("lib-batch-delete").addEventListener("click", async (e) => {') + ");", sandbox);
+    await handler({ currentTarget: btn });
+    check(btn.disabled === true, "after a library batch delete the bar button reads as disabled (empty selection)");
+  }
+  // Grid: the bar hides itself for an empty selection; the button stays enabled for the next one.
+  {
+    let handler = null, barUpdates = 0;
+    const btn = { disabled: false };
+    const sandbox = {
+      $: () => ({ addEventListener: (_, fn) => { handler = fn; } }),
+      invoke: async () => null, undoToast() {}, t: (k) => k, restoreBatchDelete() {},
+      doGridBatch: async () => { sandbox.gridSelected.clear(); return true; },
+      updateGridBatchBar: () => { barUpdates++; },
+      gridSelected: new Set(["a", "b"]),
+    };
+    vm.createContext(sandbox);
+    vm.runInContext(extractBlock(librarySrc, '$("grid-batch-delete").addEventListener("click", async (e) => {') + ");", sandbox);
+    await handler({ currentTarget: btn });
+    check(barUpdates === 1, `the grid batch bar is refreshed once after the delete (got ${barUpdates})`);
+    check(btn.disabled === false, "the grid delete button is enabled again for the next selection");
+  }
+}
+
 async function main() {
   checkKeepPlace();
   await checkOpenParallel();
+  await checkBatchBar();
   if (problems.length) {
     console.error("library_guards_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);

@@ -1628,7 +1628,8 @@ export function bindLibrary() {
         undoToast(t("batchDeleteDone").replace("{n}", String(n)), () => restoreBatchDelete(ids, placements));
       }
     } finally {
-      btn.disabled = false;
+      // The delete emptied the selection: the bar decides which buttons are usable now.
+      updateBatchBar();
     }
   });
   // Esc leaves selection mode before it closes the library (capture beats the overlay).
@@ -1669,7 +1670,8 @@ export function bindLibrary() {
         undoToast(t("batchDeleteDone").replace("{n}", String(n)), () => restoreBatchDelete(ids, placements));
       }
     } finally {
-      btn.disabled = false;
+      btn.disabled = false; // the bar hides for an empty selection, so it is ready for the next one
+      updateGridBatchBar();
     }
   });
   document.addEventListener("keydown", (e) => {
