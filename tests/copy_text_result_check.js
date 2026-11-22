@@ -11,7 +11,6 @@ const uiDir = path.join(__dirname, "..", "ui");
 const ALLOW = new Set([
   "floatShared.js", // the checked helper itself
   "snip.js", // checks the boolean itself
-  "library.js", // temporary: the library copy path is moved onto copyTextChecked by its own item, which deletes this line
 ]);
 const problems = [];
 let files = 0;

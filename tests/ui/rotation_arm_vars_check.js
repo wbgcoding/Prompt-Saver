@@ -20,8 +20,15 @@ function extractBlock(marker) {
   }
   throw new Error(`unbalanced braces after: ${marker}`);
 }
+// copyResolved reports a busy clipboard through the shared helper in floatShared.js (not part of
+// the main window source), so its real text goes into the sandbox as well.
+const floatShared = require("fs").readFileSync(path.join(__dirname, "..", "..", "ui", "floatShared.js"), "utf8").replace(/\r\n/g, "\n");
+const checkedStart = floatShared.indexOf("export async function copyTextChecked(");
+if (checkedStart === -1) throw new Error("could not find copyTextChecked in floatShared.js");
+const copyTextCheckedSrc = floatShared.slice(checkedStart, floatShared.indexOf("\n}\n", checkedStart) + 2).replace(/^export /, "");
 const code = [
   "const rotatingInFlight = new Set();",
+  copyTextCheckedSrc,
   extractBlock("async function resolveVarsList("),
   extractBlock("async function peekResolveCommit("),
   extractBlock("async function readyForCopy("),

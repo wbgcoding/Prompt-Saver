@@ -206,8 +206,36 @@ async function checkViewDeleteOnce() {
   check(calls === 2, "the guard is released: a later delete goes through");
 }
 
+// ---- 155: a busy clipboard in a library copy reaches the user
+async function checkBusyClipboard() {
+  const checkedSrc = stripExport(extractBlock(read("floatShared.js"), "export async function copyTextChecked("));
+  const make = (copyTextAnswer) => {
+    const sb = {
+      toasts: [], copyTextCalls: 0,
+      readyForCopy: async (p) => p, varTokens: () => ["x"], resolveVars: async (s) => s, flag: () => false,
+      invoke: async (cmd) => { if (cmd === "copy_text") { sb.copyTextCalls++; return copyTextAnswer; } return true; },
+      errToast: (e) => { sb.toasts.push(String(e)); },
+    };
+    vm.createContext(sb);
+    vm.runInContext(`${checkedSrc}\n${stripExport(extractBlock(librarySrc, "export async function copyResolved("))}\nthis.copyResolved = copyResolved;`, sb);
+    return sb;
+  };
+  const prompt = () => ({ id: "p1", text: "{{x}}", variants: [] });
+  const busy = make(false);
+  const out = {};
+  const ok = await busy.copyResolved(prompt(), out);
+  check(ok === false, `a busy clipboard makes the library copy report false (got ${ok})`);
+  check(busy.toasts.length === 1 && busy.toasts[0] === "clipboard write failed", `a busy clipboard shows one error toast (got ${JSON.stringify(busy.toasts)})`);
+  check(out.text === undefined, "a failed copy leaves no copied text behind");
+  const fine = make(true);
+  const out2 = {};
+  const ok2 = await fine.copyResolved(prompt(), out2);
+  check(ok2 === true && fine.toasts.length === 0 && out2.text === "{{x}}", `a successful copy stays silent and reports the text (ok ${ok2}, toasts ${fine.toasts.length}, text ${out2.text})`);
+}
+
 async function main() {
   checkKeepPlace();
+  await checkBusyClipboard();
   await checkViewDeleteOnce();
   await checkOpenParallel();
   await checkBatchBar();
