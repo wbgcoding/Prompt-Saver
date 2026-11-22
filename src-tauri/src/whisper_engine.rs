@@ -191,13 +191,15 @@ enum Job {
 pub(crate) type TextSink = Arc<dyn Fn(String) + Send + Sync>;
 
 // What a live session reports besides the final text: the preview of the phrase being spoken,
-// the moment the microphone first delivers audio, and the moment listening ends (with its
-// reason), before the queued phrases are written out.
+// the moment the microphone first delivers audio, the moment listening ends (with its
+// reason), before the queued phrases are written out, and every phrase handed over to be
+// recognized (the window shows that the text is on its way).
 #[derive(Default)]
 pub(crate) struct LiveHooks {
     pub(crate) partial: Option<TextSink>,
     pub(crate) listening_started: Option<Box<dyn Fn() + Send>>,
     pub(crate) listening_ended: Option<Box<dyn Fn(&'static str) + Send>>,
+    pub(crate) phrase_end: Option<Box<dyn Fn() + Send>>,
 }
 
 // The session without a live preview; see run_pipeline_with.
@@ -282,7 +284,9 @@ pub(crate) fn run_pipeline_with(
                         if !aborted && !text.is_empty() {
                             w_heard.fetch_add(1, Ordering::SeqCst);
                             on_text(text);
-                        } else if !aborted && preview_shown {
+                        } else if !aborted {
+                            // A phrase that came out empty ends with an empty partial: it clears
+                            // a shown preview and tells the window nothing more is coming for it.
                             if let Some(p) = &w_partial {
                                 p(String::new());
                             }
@@ -312,6 +316,9 @@ pub(crate) fn run_pipeline_with(
         }
         pending.fetch_add(1, Ordering::SeqCst);
         let _ = job_tx.send(Job::Final(phrase, cut_by_stop));
+        if let Some(end) = &hooks.phrase_end {
+            end();
+        }
     };
 
     let started = Instant::now();
@@ -641,7 +648,16 @@ pub(crate) mod real {
         let listening_started: Box<dyn Fn() + Send> = Box::new(move || crate::stop_tone::play_start_sound(&app));
         let app = a.app.clone();
         let listening_ended: Box<dyn Fn(&'static str) + Send> = Box::new(move |reason| crate::stop_tone::play_end_sound(&app, reason));
-        let hooks = LiveHooks { partial: Some(on_partial), listening_started: Some(listening_started), listening_ended: Some(listening_ended) };
+        let app = a.app.clone();
+        let phrase_end: Box<dyn Fn() + Send> = Box::new(move || {
+            let _ = app.emit("voice-phrase-end", VoicePhraseEndEvent { id, token });
+        });
+        let hooks = LiveHooks {
+            partial: Some(on_partial),
+            listening_started: Some(listening_started),
+            listening_ended: Some(listening_ended),
+            phrase_end: Some(phrase_end),
+        };
         run_pipeline_with(cfg, engine, &mut pull, &a.stop_rx, &abort, on_text, hooks)
     }
 

@@ -979,7 +979,8 @@ fn an_empty_final_pass_without_a_preview_is_not_tried_again() {
     // Previews off: nothing was shown, so an empty phrase stays empty.
     let (outcome, log) = run_with_previews(clip, previewing("unused", "", "should not appear"), false);
     assert_eq!(outcome.phrases, 0);
-    assert!(log.is_empty(), "{log:?}");
+    // Only the empty end-of-phrase partial: no text, and no second pass.
+    assert!(log.iter().all(|e| e.0 == "partial" && e.1.is_empty()), "{log:?}");
 }
 
 #[test]
@@ -1081,4 +1082,41 @@ fn the_start_hook_fires_once_after_the_first_pull_that_returns_audio() {
 #[test]
 fn the_start_hook_stays_silent_while_the_microphone_delivers_nothing() {
     assert!(pulls_when_the_start_hook_fired(3, Vec::new()).is_empty());
+}
+
+// Runs a clip with the phrase-end hook logged next to the texts and partials.
+fn run_with_phrase_hook(clip: Vec<f32>, engine: Box<dyn Transcribe + Send>, cfg: SessionConfig) -> Vec<(&'static str, String)> {
+    let (tx, rx) = mpsc::channel();
+    let log: Log = Arc::default();
+    let (l1, l2, l3) = (log.clone(), log.clone(), log.clone());
+    let on_text: TextSink = Arc::new(move |t| l1.lock().unwrap().push(("text", t)));
+    let on_partial: TextSink = Arc::new(move |t| l2.lock().unwrap().push(("partial", t)));
+    let end: Box<dyn Fn() + Send> = Box::new(move || l3.lock().unwrap().push(("phrase-end", String::new())));
+    let mut feed = clip_feed(clip, tx);
+    let hooks = LiveHooks { partial: Some(on_partial), phrase_end: Some(end), ..Default::default() };
+    run_pipeline_with(&cfg, engine, &mut feed, &rx, &Arc::new(AtomicBool::new(false)), on_text, hooks);
+    let out = log.lock().unwrap().clone();
+    out
+}
+
+#[test]
+fn a_phrase_end_is_reported_when_the_phrase_is_handed_over_not_when_its_text_is_ready() {
+    // A pause closes the phrase; the slow engine needs a while for it.
+    let clip = cat(&[quiet(0.3), talk(1.0), quiet(1.0)]);
+    let log = run_with_phrase_hook(clip, Box::new(Slow), config(0, 600));
+    assert_eq!(log, vec![("phrase-end", String::new()), ("text", "late text".to_string())]);
+}
+
+#[test]
+fn the_phrase_a_stop_cuts_off_is_reported_as_ended_too() {
+    let clip = cat(&[quiet(0.3), talk(1.5)]);
+    let log = run_with_phrase_hook(clip, Box::new(Slow), config(0, 600));
+    assert_eq!(log, vec![("phrase-end", String::new()), ("text", "late text".to_string())]);
+}
+
+#[test]
+fn a_phrase_without_text_ends_with_an_empty_partial_after_its_phrase_end() {
+    let clip = cat(&[quiet(0.3), talk(1.0), quiet(1.0)]);
+    let log = run_with_phrase_hook(clip, Box::new(previewing("unused", "", "")), config(0, 600));
+    assert_eq!(log, vec![("phrase-end", String::new()), ("partial", String::new())]);
 }

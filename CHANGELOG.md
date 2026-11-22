@@ -55,6 +55,9 @@ saving, backups, recordings, the editors and the installer.
   really listening and a falling one when listening ends, by hand or on its own, so you always know
   whether it is recording. The expert menu switch "Sound when dictation starts and stops" (also in
   the microphone button's right-click menu) turns both off, for example for meetings.
+- **A pulsing dot where the dictated text will land.** While the local engine is still working on a
+  phrase, a small dot pulses at the spot in the field where the text will appear and disappears as
+  soon as the text is there.
 - **Readable notice after a window grew during recording.** The message is now short and uses the
   full width of its card, with the button on its own line below. Any message with a button stays
   20 seconds and never disappears while the pointer rests on it.

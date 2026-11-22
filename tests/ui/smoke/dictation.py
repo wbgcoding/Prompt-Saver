@@ -198,4 +198,85 @@ def run(browser, tmp):
       if (document.getElementById('whisper-models-modal').classList.contains('hidden')) errs.push('bvm01: the models button did not open the model manager');
     }
 """)
+    # A pulsing dot marks where the text will land from the moment a phrase is handed to the engine
+    # until its text, an empty result, an error or the end of the session arrives.
+    failed += ar_probe('bvd01', 'dictation: a dot at the insertion point while a phrase is recognized, gone on every result and end', 'index', '1000x780', '<script>window.__SEED_SETTINGS__ = { ui_flags: { voiceInterim: false } };</script>\n', r"""
+    await bootReady();
+    const btn = document.getElementById('voice-btn');
+    const input = document.getElementById('input');
+    const dot = () => document.querySelector('.voice-dot');
+    const dotC = (d) => { const r = d.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+    let token = 0;
+    const begin = async (value) => {
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.setSelectionRange(value.length, value.length);
+      btn.click(); await sleep(150);
+      token += 1;
+      window.__FIRE__('voice-partial', { id: 1, token, text: '' });
+      await sleep(50);
+      if (dot()) errs.push('bvd01: a dot shows before any phrase was handed over');
+    };
+    // 1. Empty field: the dot sits at the start of the first line.
+    await begin('');
+    window.__FIRE__('voice-phrase-end', { id: 1, token });
+    await sleep(100);
+    const d1 = dot();
+    if (!d1) errs.push('bvd01: no dot after the phrase end');
+    const cs = getComputedStyle(input), box = input.getBoundingClientRect();
+    const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2;
+    const wantX = box.left + input.clientLeft + parseFloat(cs.paddingLeft);
+    const wantY = box.top + input.clientTop + parseFloat(cs.paddingTop) + lh / 2;
+    const c1 = (d1 ? dotC(d1) : { x: -999, y: -999 });
+    if (Math.abs(c1.x - wantX) > 4 || Math.abs(c1.y - wantY) > 4) errs.push('bvd01: the dot is not within 4 px of the caret: ' + JSON.stringify([c1, wantX, wantY]));
+    // 2. The text arrives: the dot is gone.
+    window.__FIRE__('voice-text', { id: 1, token, text: 'hello' });
+    await sleep(100);
+    if (dot()) errs.push('bvd01: the dot stays after the text arrived');
+    window.__FIRE__('voice-stopped', { id: 1, token, reason: 'manual' });
+    await sleep(100);
+    // 3. Two lines in the field: the caret is on the third line, so the dot is two lines lower.
+    await begin('one\ntwo\n');
+    window.__FIRE__('voice-phrase-end', { id: 1, token });
+    await sleep(100);
+    const d3 = dot();
+    if (!d3) errs.push('bvd01: no dot below existing lines');
+    else {
+      const b3 = input.getBoundingClientRect(), c3 = dotC(d3); const rowH = (input.scrollHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)) / 3;
+      const wx = b3.left + input.clientLeft + parseFloat(cs.paddingLeft), wy = b3.top + input.clientTop + parseFloat(cs.paddingTop) - input.scrollTop + 2.5 * rowH;
+      if (Math.abs(c3.x - wx) > 4 || Math.abs(c3.y - wy) > 4) errs.push('bvd01: the dot is not on the third line: ' + JSON.stringify([c3, wx, wy]));
+    }
+    // 4. Two phrases waiting: the dot stays until the second one is in.
+    window.__FIRE__('voice-phrase-end', { id: 1, token });
+    await sleep(60);
+    window.__FIRE__('voice-text', { id: 1, token, text: 'first' });
+    await sleep(100);
+    if (!dot()) errs.push('bvd01: the dot vanished while a second phrase is still being recognized');
+    window.__FIRE__('voice-text', { id: 1, token, text: 'second' });
+    await sleep(100);
+    if (dot()) errs.push('bvd01: the dot stays after the last text arrived');
+    // 5. A phrase that came out empty ends with an empty partial.
+    window.__FIRE__('voice-phrase-end', { id: 1, token });
+    await sleep(60);
+    if (!dot()) errs.push('bvd01: no dot for the next phrase');
+    window.__FIRE__('voice-partial', { id: 1, token, text: '' });
+    await sleep(100);
+    if (dot()) errs.push('bvd01: the dot stays after an empty result');
+    // 6. An error and a stop remove it.
+    window.__FIRE__('voice-phrase-end', { id: 1, token });
+    await sleep(60);
+    window.__FIRE__('voice-error', { id: 1, token, code: 'voice-failed' });
+    await sleep(150);
+    if (dot()) errs.push('bvd01: the dot stays after an error');
+    await begin('');
+    window.__FIRE__('voice-phrase-end', { id: 1, token });
+    await sleep(60);
+    window.__FIRE__('voice-stopped', { id: 1, token, reason: 'manual' });
+    await sleep(100);
+    if (dot()) errs.push('bvd01: the dot stays after the session ended');
+    // 7. A phrase end of an old session shows nothing.
+    window.__FIRE__('voice-phrase-end', { id: 1, token });
+    await sleep(60);
+    if (dot()) errs.push('bvd01: a phrase end outside a session shows a dot');
+""")
     return failed
