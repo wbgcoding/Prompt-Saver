@@ -156,10 +156,41 @@ async function checkBatchBar() {
   }
 }
 
+// ---- 153: a second trash call for the same prompt is ignored while the first runs
+async function checkTrashOnce() {
+  const code = `const trashing = new Set();\n${stripExport(extractBlock(librarySrc, "export async function trashPromptWithUndo("))}\nthis.trash = trashPromptWithUndo;`;
+  const make = (deleteResult) => {
+    const sb = {
+      toasts: 0, deletes: 0, prompts: [{ id: "p1", name: "N", text: "x" }],
+      invoke: async (cmd) => {
+        if (cmd === "placement_snapshot") return [];
+        sb.deletes++;
+        await sleep(30);
+        return deleteResult;
+      },
+      undoToast() { sb.toasts++; }, errToast() {}, t: (k) => k, restoreBatchDelete() {},
+    };
+    vm.createContext(sb);
+    vm.runInContext(code, sb);
+    return sb;
+  };
+  const twice = make(true);
+  const results = await Promise.all([twice.trash("p1", "N"), twice.trash("p1", "N")]);
+  check(twice.toasts === 1, `two quick trash calls show one undo toast (got ${twice.toasts})`);
+  check(twice.deletes === 1, `two quick trash calls send one delete (got ${twice.deletes})`);
+  check(results[0] === true && results[1] === false, `first call true, second false (got ${results})`);
+  await twice.trash("p1", "N"); // the guard is released afterwards
+  check(twice.deletes === 2, "a later trash call for the same id goes through again");
+  const gone = make(false);
+  const r = await gone.trash("p1", "N");
+  check(r === false && gone.toasts === 0, `an already trashed prompt gives no toast and false (result ${r}, toasts ${gone.toasts})`);
+}
+
 async function main() {
   checkKeepPlace();
   await checkOpenParallel();
   await checkBatchBar();
+  await checkTrashOnce();
   if (problems.length) {
     console.error("library_guards_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);

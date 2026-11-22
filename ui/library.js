@@ -1268,18 +1268,27 @@ export async function restoreBatchTag(inverseAction, ids, tag) {
 
 // Deletes one prompt (it goes to the trash) and offers Undo, which puts it back where
 // it was. Returns true on success; a failed save shows the message and returns false.
+const trashing = new Set(); // ids with a trash call in flight: a double click must not trash twice
 export async function trashPromptWithUndo(id, name) {
-  const found = prompts.find((x) => x.id === id);
-  const label = String(name || "").trim() || Array.from(String(found?.text || "").trim()).slice(0, 40).join("");
-  const placements = await invoke("placement_snapshot", { ids: [id] }).catch(() => null);
+  if (trashing.has(id)) return false;
+  trashing.add(id);
   try {
-    await invoke("delete_prompt", { id });
-  } catch (err) {
-    errToast(err);
-    return false;
+    const found = prompts.find((x) => x.id === id);
+    const label = String(name || "").trim() || Array.from(String(found?.text || "").trim()).slice(0, 40).join("");
+    const placements = await invoke("placement_snapshot", { ids: [id] }).catch(() => null);
+    let removed;
+    try {
+      removed = await invoke("delete_prompt", { id });
+    } catch (err) {
+      errToast(err);
+      return false;
+    }
+    if (removed === false) return false; // already in the trash: no second undo toast
+    undoToast(t("promptTrashedToast").replace("{name}", () => label), () => restoreBatchDelete([id], placements));
+    return true;
+  } finally {
+    trashing.delete(id);
   }
-  undoToast(t("promptTrashedToast").replace("{name}", () => label), () => restoreBatchDelete([id], placements));
-  return true;
 }
 
 // Undo for a batch delete: every deleted prompt went to the trash, not gone for good.
