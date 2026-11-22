@@ -726,6 +726,7 @@ async function discardNames(names) {
   if (!names.length) return;
   const asked = kind;
   let moved;
+  let movedNames = names;
   for (const n of names) discarding.add(n);
   try {
     try {
@@ -737,6 +738,8 @@ async function discardNames(names) {
     if (asked !== kind) return;
     for (const n of names) selected.delete(n);
     await loadList({ keepSelection: true });
+    // A name still listed was not moved (locked file): the undo must not ask for it.
+    movedNames = names.filter((n) => !byName(n));
   } finally {
     for (const n of names) discarding.delete(n);
   }
@@ -744,7 +747,7 @@ async function discardNames(names) {
   if (moved <= 0) return;
   const undoMs = Number(settings?.ui_values?.undoToastMs ?? UNDO_TOAST_FALLBACK_MS);
   const msg = fill("mmDeletedUndo", { n: moved });
-  if (undoMs > 0) toast(msg, { label: t("undo"), onClick: () => restoreNames(names, false) }, undoMs);
+  if (undoMs > 0) toast(msg, { label: t("undo"), onClick: () => restoreNames(movedNames, false) }, undoMs);
   else toast(msg);
 }
 
