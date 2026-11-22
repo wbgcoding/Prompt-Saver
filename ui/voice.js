@@ -130,25 +130,41 @@ function applyVoiceCommands(text, opts) {
   const { map: commands, maxWords } = voiceCommandIndex(lang);
   if (CJK_LANGS.has(lang)) return applyVoiceCommandsCjk(text, commands, literalWord);
   const tokens = text.split(/\s+/).filter(Boolean);
+  // The escape word can itself be several words ("harfi harfine").
+  const literalTokens = literalWord.split(/\s+/);
+  const isLiteralAt = (i) => literalTokens.every((t, k) => (tokens[i + k] || "").toLowerCase() === t);
   let out = "";
   let capNext = false;
   let forceLiteral = false;
   for (let i = 0; i < tokens.length; i++) {
     if (forceLiteral) {
-      out += voiceEmitWord(tokens[i], capNext, out);
-      capNext = false;
+      // Keep a whole command phrase literal: its tail may be a command of its own
+      // ("punto y coma" must not become "punto y" plus a comma).
+      let span = 1;
+      for (let w = Math.min(maxWords, tokens.length - i); w >= 2; w--) {
+        if (commands.has(tokens.slice(i, i + w).join(" ").toLowerCase())) { span = w; break; }
+      }
+      for (let k = 0; k < span; k++) {
+        out += voiceEmitWord(tokens[i + k], capNext, out);
+        capNext = false;
+      }
+      i += span - 1;
       forceLiteral = false;
       continue;
     }
-    if (tokens[i].toLowerCase() === literalWord) {
+    if (isLiteralAt(i)) {
       // Nothing follows in this segment to escape (the word landed at a recognizer
       // utterance boundary): emit it as ordinary text instead of discarding what the user
       // said.
-      if (i === tokens.length - 1) {
-        out += voiceEmitWord(tokens[i], capNext, out);
-        capNext = false;
+      if (i + literalTokens.length >= tokens.length) {
+        for (let k = 0; k < literalTokens.length; k++) {
+          out += voiceEmitWord(tokens[i + k], capNext, out);
+          capNext = false;
+        }
+        i += literalTokens.length - 1;
         continue;
       }
+      i += literalTokens.length - 1;
       forceLiteral = true;
       continue;
     }
