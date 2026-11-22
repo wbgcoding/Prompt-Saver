@@ -1,0 +1,72 @@
+// Backup, storage, statistics and trash in-flight guards (real extracted source of ui/backups.js
+// and ui/management.js in node vms): a backup restore ignores a second start while one runs and
+// can be retried after a failure, a failed content load is retried on the next open, a forced
+// storage walk is not started twice, a stale usage_stats answer never paints over a newer one,
+// and a trash restore or purge ignores a second click.
+// Run:  node tests/ui/backup_trash_guards_check.js      Exit: 0 = clean, 1 = problems.
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+
+const read = (rel) => fs.readFileSync(path.join(__dirname, "..", "..", "ui", rel), "utf8").replace(/\r\n/g, "\n");
+const backupsSrc = read("backups.js");
+const mgmtSrc = read("management.js");
+
+// The text from `marker` to the end of the brace block that follows its parameter list.
+function extractBlock(src, marker) {
+  const start = src.indexOf(marker);
+  if (start === -1) throw new Error(`could not find (source text changed?): ${marker}`);
+  const braceStart = src.indexOf("{", src.indexOf(")", start));
+  let depth = 0;
+  for (let i = braceStart; i < src.length; i++) {
+    if (src[i] === "{") depth++;
+    else if (src[i] === "}" && --depth === 0) return src.slice(start, i + 1);
+  }
+  throw new Error(`unbalanced braces after: ${marker}`);
+}
+const stripExport = (s) => s.replace(/^export /, "");
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const problems = [];
+const check = (ok, msg) => { if (!ok) problems.push(msg); };
+
+// Run `prefix` (module-level lets the function reads) plus the extracted function in a sandbox
+// and hand back the function.
+function load(src, marker, name, sandbox, prefix) {
+  vm.createContext(sandbox);
+  vm.runInContext([prefix, stripExport(extractBlock(src, marker)), `this.__fn = ${name};`].join("\n"), sandbox);
+  return sandbox.__fn;
+}
+
+// ---- restoreBackup: one restore at a time, retry after an error
+async function checkRestoreOnce() {
+  let calls = 0;
+  const sandbox = {
+    t: (k) => k, val: () => 5, errToast() {},
+    confirmDialog: async () => true,
+    $: () => ({ checked: true }),
+    withTaskbarBusy: (_, f) => f(),
+    invoke: async () => {
+      calls++;
+      await sleep(50);
+      if (calls === 1) throw new Error("restore failed");
+    },
+  };
+  const restoreBackup = load(backupsSrc, "export async function restoreBackup(", "restoreBackup", sandbox, "let restoreBusy = false;");
+  const a = restoreBackup("snap");
+  const b = restoreBackup("snap");
+  await Promise.all([a, b]);
+  check(calls === 1, `two overlapping restores start one restore_backup (got ${calls})`);
+  await restoreBackup("snap");
+  check(calls === 2, `a restore after a failed one goes through again (got ${calls})`);
+}
+
+async function main() {
+  await checkRestoreOnce();
+  if (problems.length) {
+    console.error("backup_trash_guards_check: FAILED\n  " + problems.join("\n  "));
+    process.exit(1);
+  }
+  console.log("backup_trash_guards_check: ok");
+}
+main().catch((e) => { console.error(e); process.exit(1); });

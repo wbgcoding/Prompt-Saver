@@ -717,25 +717,33 @@ export async function renderBackupPanel(body) {
   body.append(listHead, list);
   wireClearButtons(body); // clear-X on the number fields
 }
+// One restore at a time: it takes a safety snapshot and copies the store (seconds), and a
+// second one in parallel would rotate the chosen snapshot away and relaunch twice. A cancel
+// or an error clears the flag so the user can retry.
+let restoreBusy = false;
 export async function restoreBackup(name) {
-  // Both checked (the default) = full "all" restore; only one checked = selective merge;
-  // the dialog refuses zero checked.
-  const ok = await confirmDialog({
-    title: t("backupRestore"), message: t("backupRestoreConfirm"), confirmLabel: t("backupRestore"),
-    checkboxes: [
-      { key: "data", label: t("backupRestoreData"), checked: true },
-      { key: "settings", label: t("backupRestoreSettings"), checked: true },
-    ],
-  });
-  if (!ok) return;
-  const dataOn = $("confirm-cb-data").checked;
-  const settingsOn = $("confirm-cb-settings").checked;
-  if (!dataOn && !settingsOn) return; // nothing chosen: never fall through to a settings restore
-  const scope = dataOn && settingsOn ? "all" : dataOn ? "data" : "settings";
-  // No extra backup here: the restore itself takes a safety snapshot first, and
-  // one more made with the same keep count would rotate the chosen snapshot away.
-  try { await withTaskbarBusy("backup", () => invoke("restore_backup", { name, keep: Math.round(val("backupKeep")), scope })); }
-  catch (e) { errToast(e); } // on success the app relaunches
+  if (restoreBusy) return;
+  restoreBusy = true;
+  try {
+    // Both checked (the default) = full "all" restore; only one checked = selective merge;
+    // the dialog refuses zero checked.
+    const ok = await confirmDialog({
+      title: t("backupRestore"), message: t("backupRestoreConfirm"), confirmLabel: t("backupRestore"),
+      checkboxes: [
+        { key: "data", label: t("backupRestoreData"), checked: true },
+        { key: "settings", label: t("backupRestoreSettings"), checked: true },
+      ],
+    });
+    if (!ok) return;
+    const dataOn = $("confirm-cb-data").checked;
+    const settingsOn = $("confirm-cb-settings").checked;
+    if (!dataOn && !settingsOn) return; // nothing chosen: never fall through to a settings restore
+    const scope = dataOn && settingsOn ? "all" : dataOn ? "data" : "settings";
+    // No extra backup here: the restore itself takes a safety snapshot first, and
+    // one more made with the same keep count would rotate the chosen snapshot away.
+    try { await withTaskbarBusy("backup", () => invoke("restore_backup", { name, keep: Math.round(val("backupKeep")), scope })); }
+    catch (e) { errToast(e); } // on success the app relaunches
+  } finally { restoreBusy = false; }
 }
 
 // What a single snapshot holds: header counts, then every entry with name, date, size and
