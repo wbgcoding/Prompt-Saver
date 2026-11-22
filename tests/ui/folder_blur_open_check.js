@@ -38,6 +38,8 @@ function fakeEl() {
     px: (v) => v + "px", popoverSize: () => ({ w: 10, h: 10 }), renderGrid() {},
     sleep: () => Promise.resolve(),
     openEl() { return el; },
+    // The window's ordered call: the chain itself is not under test here, the call is.
+    serialInvoke: (key, cmd, args) => sb.invoke(cmd, args),
     invoke(cmd) {
       calls.push(cmd);
       if (cmd === "expand_float_folder") return new Promise((r) => { release = () => r({ side: "r", icon_x: 0, icon_y: 0, pop_x: 0, pop_y: 0 }); });

@@ -8,7 +8,7 @@ import { mediaKind } from "./media.js";
 import { APP_NAME } from "./brand.js";
 import { LANGS, compactTexts } from "./i18n.js";
 import { DRAG_THRESHOLD_DEFAULT } from "./copyDefaults.js";
-import { COPIED_MS, RING_MIN, RING_MAX, DRAG_OUT_MODS, FOLDER_SVG, resolveLang, fileUri, playCopySound, markSelectedSize, rotateBadgeLabel, readCopyPrefs, copyGate, needsMainWindowCopy, pasteFailText } from "./floatShared.js";
+import { COPIED_MS, RING_MIN, RING_MAX, DRAG_OUT_MODS, FOLDER_SVG, resolveLang, fileUri, playCopySound, markSelectedSize, rotateBadgeLabel, readCopyPrefs, copyGate, needsMainWindowCopy, pasteFailText, serialInvoke } from "./floatShared.js";
 
 // Frameless window: the title is invisible in the app but shows in the Alt-Tab
 // switcher, so it comes from the brand rather than a hardcoded English word.
@@ -238,7 +238,7 @@ function popoverSize(kind) {
 // Ask the backend for the window box and place icon + popover inside it.
 async function layout(kind, el, token) {
   const size = popoverSize(kind);
-  const geom = await invoke("expand_float_folder", {
+  const geom = await serialInvoke("folder-geom", "expand_float_folder", {
     id: folderId,
     width: size.w,
     height: size.h,
@@ -311,7 +311,7 @@ async function closePopover(instant) {
   delete document.body.dataset.side;
   iconEl.style.left = "0px";
   iconEl.style.top = "0px";
-  await invoke("collapse_float_folder", { id: folderId }).catch(() => {});
+  await serialInvoke("folder-geom", "collapse_float_folder", { id: folderId }).catch(() => {});
 }
 
 // Same popover, recomputed: after a member left, and when the monitor's scale factor
@@ -514,7 +514,7 @@ function gripResize(e) {
   if (gripSave) return;
   gripSave = requestAnimationFrame(() => {
     gripSave = 0;
-    invoke("set_float_folder_scale", { id: folderId, scale: state.scale }).catch(() => {});
+    serialInvoke("folder-geom", "set_float_folder_scale", { id: folderId, scale: state.scale }).catch(() => {});
   });
 }
 
@@ -525,7 +525,7 @@ function gripReleased() {
   if (gripSave) { cancelAnimationFrame(gripSave); gripSave = 0; }
   // Final exact value, in case the last frame was skipped: on screen and in the store.
   gripPaint();
-  invoke("set_float_folder_scale", { id: folderId, scale: state.scale }).catch(() => {});
+  serialInvoke("folder-geom", "set_float_folder_scale", { id: folderId, scale: state.scale }).catch(() => {});
 }
 
 function iconReleased(e) {
@@ -619,7 +619,7 @@ for (const btn of menuEl.querySelectorAll("[data-scale]")) {
     document.body.classList.remove("pop-open");
     iconEl.style.left = "0px";
     iconEl.style.top = "0px";
-    await invoke("set_float_folder_scale", { id: folderId, scale }).catch(() => {});
+    await serialInvoke("folder-geom", "set_float_folder_scale", { id: folderId, scale }).catch(() => {});
   });
 }
 
@@ -788,7 +788,7 @@ listen("rotation-changed", (e) => {
 // expansion was computed from; recompute it (or re-assert the collapsed icon).
 appWin.onScaleChanged(() => {
   if (open) reflow();
-  else invoke("set_float_folder_scale", { id: folderId, scale: state.scale }).catch(() => {});
+  else serialInvoke("folder-geom", "set_float_folder_scale", { id: folderId, scale: state.scale }).catch(() => {});
 });
 
 // Asked at boot and again after a settings change (the recall action moves a

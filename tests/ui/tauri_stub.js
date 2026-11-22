@@ -1748,6 +1748,8 @@ window.__TAURI__ = {
       // open a race window; the handler above already ran, only the answer waits.
       const delay = window.__STUB_DELAY_MS__ && window.__STUB_DELAY_MS__[cmd];
       if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
+      // The order the answers reached the caller (a probe compares it with the call order).
+      (window.__SMOKE_RESOLVED__ = window.__SMOKE_RESOLVED__ || []).push(cmd);
       if (!outcome.ok) throw outcome.error;
       return outcome.value;
     },

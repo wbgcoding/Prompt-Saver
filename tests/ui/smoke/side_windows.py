@@ -764,6 +764,31 @@ FOLDER_PROBE = """
     if (!pop.classList.contains('hidden')) errs.push('Esc did not collapse the folder');
     if (document.body.classList.contains('pop-open')) errs.push('the collapsed folder is still marked open');
     if (!calls().includes('collapse_float_folder')) errs.push('collapsing never shrank the window back');
+    // Window geometry commands keep their order. A member dragged out reloads the folder, which
+    // re-sends the expand, while the blur of that same drag collapses it: if the collapse is
+    // answered first, the window stays at popover size with nothing painted over a desktop it
+    // now blocks. The expand is slow here and the collapse instant; the fade before a blur
+    // close is 150 ms, so the expand has to outlast that to still be in flight when the
+    // collapse is sent.
+    icon.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
+    window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));
+    const fastUntil = async (fn) => { for (let i = 0; i < 400 && !fn(); i++) await sleep(5); return fn(); };
+    await fastUntil(() => document.body.classList.contains('pop-open'));
+    await sleep(50);
+    const expandCount = () => (window.__SMOKE_ARGS__ || []).filter((c) => c[0] === 'expand_float_folder').length;
+    const expandsBefore = expandCount();
+    window.__STUB_DELAY_MS__ = { expand_float_folder: 400, collapse_float_folder: 0 };
+    window.__SMOKE_RESOLVED__ = [];
+    window.__FIRE__('folder-changed', null);
+    const resent = await fastUntil(() => expandCount() > expandsBefore);
+    if (!resent) errs.push('a folder change did not re-send the expand of the open grid');
+    window.dispatchEvent(new Event('blur'));
+    await sleep(900);
+    window.__STUB_DELAY_MS__ = {};
+    const geomOrder = (window.__SMOKE_RESOLVED__ || []).filter((c) => c === 'expand_float_folder' || c === 'collapse_float_folder').join(',');
+    if (geomOrder !== 'expand_float_folder,collapse_float_folder') {
+      errs.push('the collapse was answered before the expand still in flight: ' + geomOrder);
+    }
   } catch (e) { errs.push('probe: ' + e.message); }
   errs.push(...(window.__SMOKE_ERRORS__ || []));
   const pre = document.createElement('pre');
