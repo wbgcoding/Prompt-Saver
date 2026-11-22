@@ -76,6 +76,27 @@ const msgs = (sb) => sb.toasts.map((x) => x.msg);
     check("partial undo: no restore failure notice", msgs(sb).includes("mmRestoreFailed"), false);
   }
 
+  // A double click on the per-row restore sends one call and no failure notice.
+  {
+    let first = true;
+    const sb = makeSandbox(async (cmd, args) => {
+      if (cmd !== "media_restore") throw new Error("unexpected " + cmd);
+      await sleep(30);
+      const ok = first && args.name === "a";
+      first = false;
+      return ok;
+    });
+    const p1 = sb.restoreNames(["a"], true);
+    const p2 = sb.restoreNames(["a"], true);
+    await Promise.all([p1, p2]);
+    check("double restore: one media_restore call", restoredNames(sb), ["a"]);
+    check("double restore: no failure notice", msgs(sb).includes("mmRestoreFailed"), false);
+    check("double restore: success notice once", msgs(sb).filter((m) => m === "mmRestored").length, 1);
+    // The guard is released afterwards: a later restore of the same name goes through again.
+    await sb.restoreNames(["a"], true);
+    check("restore after the first finished: sent again", restoredNames(sb).length, 2);
+  }
+
   for (const p of problems) console.log("FAIL", p);
   console.log(problems.length ? `${problems.length} problem(s)` : "PASS");
   process.exit(problems.length ? 1 : 0);
