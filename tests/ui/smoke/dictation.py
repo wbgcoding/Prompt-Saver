@@ -163,4 +163,39 @@ def run(browser, tmp):
       if (i.width < 14 || i.height < 14) errs.push('bvr01: the reset icon is only ' + i.width + 'x' + i.height);
     }
 """)
+    # The model manager button sits in the engine row, right of the engine choice, only for Whisper.
+    failed += ar_probe('bvm01', 'dictation menu: a Models button right of the engine choice opens the model manager', 'index', '880x600', '<script>window.__SEED_SETTINGS__ = { ui_flags: { voice: true }, ui_texts: { voiceEngine: "whisper" } };</script>\n', r"""
+    await bootReady();
+    document.getElementById('voice-btn').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    await sleep(400);
+    const pop = () => document.querySelector('.voice-pop:not(.hidden)');
+    const p = pop();
+    const row = p && p.querySelector('[data-setting-row="voiceEngine"]');
+    const btn = row && row.querySelector('.voice-pop-models');
+    const sel = row && row.querySelector('select');
+    if (!btn || !sel) errs.push('bvm01: the models button is not inside the engine row');
+    else {
+      if (btn.classList.contains('hidden') || btn.getBoundingClientRect().width < 20) errs.push('bvm01: the models button is not visible for Whisper');
+      const b = btn.getBoundingClientRect(), s = sel.getBoundingClientRect();
+      if (b.left < s.right - 1 || Math.abs(b.top - s.top) > 6) errs.push('bvm01: the models button is not right of the engine choice: ' + JSON.stringify([b.left, b.top, s.right, s.top]));
+      if (btn.textContent.trim() !== 'Models') errs.push('bvm01: the models button reads ' + JSON.stringify(btn.textContent));
+    }
+    if (/Whisper[- ]?(models|Modelle)/i.test(p ? p.textContent : '')) errs.push('bvm01: the old Whisper models row is still in the menu');
+    if (sel) {
+      sel.value = 'windows';
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      await sleep(300);
+      if (btn && !btn.classList.contains('hidden')) errs.push('bvm01: the models button stays visible for the Windows engine');
+      sel.value = 'whisper';
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      await sleep(300);
+      if (btn && btn.classList.contains('hidden')) errs.push('bvm01: the models button stays hidden after picking Whisper');
+    }
+    if (btn) {
+      btn.click();
+      await sleep(400);
+      if (pop()) errs.push('bvm01: the menu stays open after the models button');
+      if (document.getElementById('whisper-models-modal').classList.contains('hidden')) errs.push('bvm01: the models button did not open the model manager');
+    }
+""")
     return failed

@@ -594,16 +594,23 @@ function openVoicePop(anchorEl) {
   const title = document.createElement("div");
   title.className = "voice-pop-title";
   title.textContent = t("voicePopTitle");
-  // The local engine's own rows: the engine choice, its microphone and the model manager (the
-  // last two only while the local engine is picked, as in the expert menu).
+  // The local engine's own controls: the model manager button right of the engine choice and the
+  // microphone row below it (both only while the local engine is picked, as in the expert menu).
   const models = document.createElement("button");
   models.type = "button";
-  models.className = "ghost-btn expert-action voice-pop-models";
-  models.textContent = t("whisperModels");
+  models.className = "ghost-btn voice-pop-models";
+  models.textContent = t("whisperModelsShort");
+  models.title = t("whisperModels");
   models.addEventListener("click", () => { closeVoicePop(); openWhisperModels(); });
+  const engineRow = dropdownRow("voiceEngine");
+  const engineSelect = engineRow.querySelector("select");
+  const engineLine = document.createElement("div");
+  engineLine.className = "voice-pop-engine-line";
+  engineSelect.replaceWith(engineLine);
+  engineLine.append(engineSelect, models);
   voicePop.append(
     title,
-    dropdownRow("voiceEngine"), dropdownRow("voiceMic"), models,
+    engineRow, dropdownRow("voiceMic"),
     dropdownRow("voiceLang"), dropdownRow("voiceInsert"),
     flagRow("voiceAutoStop"), valueRow("voiceAutoStopSec"),
     flagRow("voicePunct"), flagRow("voiceInterim"), flagRow("voiceSounds"),

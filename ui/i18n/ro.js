@@ -229,6 +229,7 @@ export default {
     voiceMic: "Microfon",
     voiceMicDefault: "Implicit din Windows",
     whisperModels: "Modele Whisper…",
+    whisperModelsShort: "Modele",
     whisperModelsTitle: "Modele Whisper",
     whisperModelBase: "De bază · 60 MB · rapid, pentru PC-uri mai vechi",
     whisperModelSmall: "Mic · 190 MB · precizie bună, rulează pe majoritatea PC-urilor",

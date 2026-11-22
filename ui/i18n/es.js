@@ -229,6 +229,7 @@ export default {
     voiceMic: "Micrófono",
     voiceMicDefault: "Predeterminado de Windows",
     whisperModels: "Modelos de Whisper…",
+    whisperModelsShort: "Modelos",
     whisperModelsTitle: "Modelos de Whisper",
     whisperModelBase: "Base · 60 MB · rápido, para PCs antiguos",
     whisperModelSmall: "Pequeño · 190 MB · buena precisión, funciona en la mayoría de PCs",
