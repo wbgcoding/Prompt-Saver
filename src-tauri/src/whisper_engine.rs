@@ -191,10 +191,12 @@ enum Job {
 pub(crate) type TextSink = Arc<dyn Fn(String) + Send + Sync>;
 
 // What a live session reports besides the final text: the preview of the phrase being spoken,
-// and the moment listening ends (with its reason), before the queued phrases are written out.
+// the moment the microphone first delivers audio, and the moment listening ends (with its
+// reason), before the queued phrases are written out.
 #[derive(Default)]
 pub(crate) struct LiveHooks {
     pub(crate) partial: Option<TextSink>,
+    pub(crate) listening_started: Option<Box<dyn Fn() + Send>>,
     pub(crate) listening_ended: Option<Box<dyn Fn(&'static str) + Send>>,
 }
 
@@ -316,6 +318,7 @@ pub(crate) fn run_pipeline_with(
     let mut idle_since = started;
     let mut segmenter = Segmenter::new();
     let mut loop_error: Option<&'static str> = None;
+    let mut heard_mic = false;
     let reason: &'static str = loop {
         match stop_rx.recv_timeout(cfg.poll) {
             Ok(r) => break r,
@@ -328,6 +331,13 @@ pub(crate) fn run_pipeline_with(
         }
         match pull() {
             Ok(samples) => {
+                // The microphone is open once audio arrives; until then a pull returns nothing.
+                if !heard_mic && !samples.is_empty() {
+                    heard_mic = true;
+                    if let Some(started) = &hooks.listening_started {
+                        started();
+                    }
+                }
                 for phrase in segmenter.push(&samples) {
                     send_final(phrase, false, &mut preview_cancel);
                     preview_len = 0;
@@ -626,13 +636,12 @@ pub(crate) mod real {
         let on_partial: TextSink = Arc::new(move |text| {
             let _ = app.emit("voice-partial", VoiceTextEvent { id, token, text });
         });
-        // The chime sounds the moment listening ends on its own, not once the last phrase is out.
-        let listening_ended: Box<dyn Fn(&'static str) + Send> = Box::new(|reason| {
-            if crate::stop_tone::is_automatic_stop(reason) {
-                crate::stop_tone::play_end_sound();
-            }
-        });
-        let hooks = LiveHooks { partial: Some(on_partial), listening_ended: Some(listening_ended) };
+        // The sounds mark the microphone opening and closing, not the last phrase being written out.
+        let app = a.app.clone();
+        let listening_started: Box<dyn Fn() + Send> = Box::new(move || crate::stop_tone::play_start_sound(&app));
+        let app = a.app.clone();
+        let listening_ended: Box<dyn Fn(&'static str) + Send> = Box::new(move |reason| crate::stop_tone::play_end_sound(&app, reason));
+        let hooks = LiveHooks { partial: Some(on_partial), listening_started: Some(listening_started), listening_ended: Some(listening_ended) };
         run_pipeline_with(cfg, engine, &mut pull, &a.stop_rx, &abort, on_text, hooks)
     }
 

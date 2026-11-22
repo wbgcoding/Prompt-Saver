@@ -15,9 +15,23 @@ const PEAK: f64 = 0.30;
 const LOW_HZ: f64 = 520.0;
 const HIGH_HZ: f64 = 880.0;
 
-// Whether a session end reason gets the end sound: only the ends nobody pressed a button for.
-pub(crate) fn is_automatic_stop(reason: &str) -> bool {
-    matches!(reason, "silence" | "max")
+// Whether a session end reason gets the end sound: every end the person asked for or could miss,
+// not a failure (which has its own message) or the app closing.
+pub(crate) fn plays_end_sound(reason: &str) -> bool {
+    !matches!(reason, "error" | "shutdown" | "")
+}
+
+// The switch for both sounds: on unless it was turned off.
+pub(crate) fn voice_sounds_enabled(flags: &std::collections::HashMap<String, bool>) -> bool {
+    flags.get("voiceSounds") != Some(&false)
+}
+
+// Read at the moment a sound would play, so the switch takes effect without a restart.
+fn voice_sounds_on(app: &tauri::AppHandle) -> bool {
+    use tauri::Manager;
+    app.try_state::<crate::Db>()
+        .map(|s| voice_sounds_enabled(&s.lock().unwrap_or_else(|e| e.into_inner()).settings.ui_flags))
+        .unwrap_or(true)
 }
 
 // A soft pop as 16-bit mono samples: a sine whose pitch slides from `from` to `to` during the
@@ -90,21 +104,26 @@ fn play(wav: &'static [u8]) {
 }
 
 #[cfg(windows)]
-#[allow(dead_code)]
-pub(crate) fn play_start_sound() {
+pub(crate) fn play_start_sound(app: &tauri::AppHandle) {
+    if !voice_sounds_on(app) {
+        return;
+    }
     static WAV: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
     play(WAV.get_or_init(start_wav));
 }
 
+// Plays the end sound when the session ended for a reason that gets one and the switch is on.
 #[cfg(windows)]
-pub(crate) fn play_end_sound() {
+pub(crate) fn play_end_sound(app: &tauri::AppHandle, reason: &str) {
+    if !plays_end_sound(reason) || !voice_sounds_on(app) {
+        return;
+    }
     static WAV: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
     play(WAV.get_or_init(end_wav));
 }
 
 #[cfg(not(windows))]
-#[allow(dead_code)]
-pub(crate) fn play_start_sound() {}
+pub(crate) fn play_start_sound(_app: &tauri::AppHandle) {}
 
 #[cfg(not(windows))]
-pub(crate) fn play_end_sound() {}
+pub(crate) fn play_end_sound(_app: &tauri::AppHandle, _reason: &str) {}

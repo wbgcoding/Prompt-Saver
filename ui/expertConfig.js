@@ -130,6 +130,8 @@ export const FLAG_LABELS = {
   voicePunct: "flagVoicePunct",
   voiceAutoCaps: "flagVoiceAutoCaps",
   voiceAutoStop: "flagVoiceAutoStop",
+  // Short sound when listening starts and one when it ends; read by the Rust side at play time.
+  voiceSounds: "flagVoiceSounds",
   // Screen recording. Ships ON, like ocr/voice.
   screenRecord: "flagScreenRecord",
   // Sub-toggle of screenRecord: whether the mouse pointer appears in the recording.
@@ -504,7 +506,7 @@ export const EXPERT_TABS = [
     // Auto-advancing through a rotation. Not a capture tool, so it stays in tab 1.
     { title: "expGroupRotation", flags: ["rotatingPrompts", { key: "rotateBadge", gate: "rotatingPrompts" }, { key: "rotateAuto", gate: "rotatingPrompts" }], values: ["rotateMaxEntries"], dropdowns: ["rotateDefaultMode"] },
     // Voice dictation puts text into the composer like typing does, so it stays in tab 1.
-    { title: "expGroupVoice", flags: ["voice", { key: "voiceInterim", gate: "voice" }, { key: "voicePunct", gate: "voice" }, { key: "voiceAutoCaps", gate: "voicePunct" }, { key: "voiceAutoStop", gate: "voice" }, { key: "voiceOnlineOk", gate: "voice" }, { key: "voiceHotkey", gate: "voice" }], values: ["voiceAutoStopSec", "voiceMaxMin"], dropdowns: ["voiceEngine", "voiceMic", "voiceLang", "voiceInsert", "voiceHotkeyTarget"],
+    { title: "expGroupVoice", flags: ["voice", { key: "voiceInterim", gate: "voice" }, { key: "voicePunct", gate: "voice" }, { key: "voiceAutoCaps", gate: "voicePunct" }, { key: "voiceAutoStop", gate: "voice" }, { key: "voiceSounds", gate: "voice" }, { key: "voiceOnlineOk", gate: "voice" }, { key: "voiceHotkey", gate: "voice" }], values: ["voiceAutoStopSec", "voiceMaxMin"], dropdowns: ["voiceEngine", "voiceMic", "voiceLang", "voiceInsert", "voiceHotkeyTarget"],
       actions: [{ id: "whisper-models-open", label: "whisperModels", gate: "voice" }, { id: "voice-langs-open", label: "voiceLangsManage", gate: "voice" }, { id: "voice-hotkey-set", label: "voiceHotkeySet", gate: "voiceHotkey" }] },
   ] },
   { title: "expTabCapture", groups: [
@@ -605,7 +607,7 @@ export const EXPERT_TIPS = [
   "snipDefaultColor",
   "snipEditSnap", "snipTextBack", "snipEditDefaultTool",
   "ocr", "ocrLang", "ocrCropFirst",
-  "voice", "voiceInterim", "voicePunct", "voiceAutoCaps", "voiceAutoStop", "voiceAutoStopSec", "voiceMaxMin",
+  "voice", "voiceInterim", "voicePunct", "voiceAutoCaps", "voiceAutoStop", "voiceAutoStopSec", "voiceMaxMin", "voiceSounds",
   "voiceEngine", "voiceMic", "voiceLang", "voiceInsert", "voiceOnlineOk",
   "voiceHotkey", "voiceHotkeyTarget",
   "trayCustomMenu", "trayRecent", "trayFavs", "trayRecentN", "trayFavN", "traySearch",

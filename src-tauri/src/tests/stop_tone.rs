@@ -1,12 +1,23 @@
 use crate::stop_tone::*;
 
 #[test]
-fn only_the_ends_nobody_asked_for_get_the_chime() {
-    assert!(is_automatic_stop("silence"));
-    assert!(is_automatic_stop("max"));
-    for reason in ["manual", "error", "shutdown", ""] {
-        assert!(!is_automatic_stop(reason), "{reason}");
+fn every_end_the_person_could_miss_gets_the_sound() {
+    for reason in ["manual", "silence", "max"] {
+        assert!(plays_end_sound(reason), "{reason}");
     }
+    for reason in ["error", "shutdown", ""] {
+        assert!(!plays_end_sound(reason), "{reason}");
+    }
+}
+
+#[test]
+fn the_switch_is_on_unless_it_was_turned_off() {
+    let mut flags = std::collections::HashMap::new();
+    assert!(voice_sounds_enabled(&flags), "missing flag");
+    flags.insert("voiceSounds".to_string(), true);
+    assert!(voice_sounds_enabled(&flags));
+    flags.insert("voiceSounds".to_string(), false);
+    assert!(!voice_sounds_enabled(&flags));
 }
 
 // Zero crossings in a stretch of samples: twice the pitch times its length in seconds.

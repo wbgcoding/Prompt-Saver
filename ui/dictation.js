@@ -606,7 +606,7 @@ function openVoicePop(anchorEl) {
     dropdownRow("voiceEngine"), dropdownRow("voiceMic"), models,
     dropdownRow("voiceLang"), dropdownRow("voiceInsert"),
     flagRow("voiceAutoStop"), valueRow("voiceAutoStopSec"),
-    flagRow("voicePunct"), flagRow("voiceInterim"),
+    flagRow("voicePunct"), flagRow("voiceInterim"), flagRow("voiceSounds"),
   );
   syncVoicePopGate();
   placePopover(voicePop, anchorEl.getBoundingClientRect());

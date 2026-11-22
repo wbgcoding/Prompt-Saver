@@ -21,7 +21,7 @@ def run(browser, tmp):
     else {
       const r = p.getBoundingClientRect();
       if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) errs.push('bvq01: the menu leaves the window: ' + JSON.stringify([r.left, r.top, r.right, r.bottom]));
-      for (const k of ['voiceLang', 'voiceInsert', 'voiceAutoStop', 'voicePunct', 'voiceInterim']) if (!rowOf(k)) errs.push('bvq01: the row ' + k + ' is missing');
+      for (const k of ['voiceLang', 'voiceInsert', 'voiceAutoStop', 'voicePunct', 'voiceInterim', 'voiceSounds']) if (!rowOf(k)) errs.push('bvq01: the row ' + k + ' is missing');
       const sec = rowOf('voiceAutoStopSec');
       if (!sec || !sec.classList.contains('hidden')) errs.push('bvq01: the silence seconds row should be hidden while auto-stop is off');
       if (p.querySelector('.voice-pop-mic, .voice-pop-sound, .voice-pop-sep')) errs.push('bvq01: the menu still has the microphone row or the sound settings button');
@@ -49,6 +49,12 @@ def run(browser, tmp):
         sw.click(); await sleep(300);
         if (sec && sec.classList.contains('hidden')) errs.push('bvq01: the silence seconds row stays hidden after auto-stop is switched on');
         if (core.settings.ui_flags.voiceAutoStop !== true) errs.push('bvq01: the auto-stop switch did not reach the settings');
+      }
+      const snd = rowOf('voiceSounds') && rowOf('voiceSounds').querySelector('input');
+      if (snd) {
+        if (!snd.checked) errs.push('bvq01: the sound switch should start on');
+        snd.click(); await sleep(300);
+        if (core.settings.ui_flags.voiceSounds !== false) errs.push('bvq01: the sound switch did not reach the settings');
       }
     }
     await rightClick('voice-btn');

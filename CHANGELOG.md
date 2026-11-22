@@ -50,8 +50,11 @@ saving, backups, recordings, the editors and the installer.
 - **Tidier tiles in the manager.** Under the file name each tile shows the date and time, and below
   that the size and resolution, each on its own line, shortened instead of wrapped when too long.
 - **Dictation stops later and says so.** The pause before dictation stops by itself is now 30 seconds
-  by default and can be set up to 10 minutes; a soft two-note chime plays the moment it stops
-  listening on its own.
+  by default and can be set up to 10 minutes.
+- **A sound when dictation starts and stops.** A short soft rising pop plays once the microphone is
+  really listening and a falling one when listening ends, by hand or on its own, so you always know
+  whether it is recording. The expert menu switch "Sound when dictation starts and stops" (also in
+  the microphone button's right-click menu) turns both off, for example for meetings.
 - **Readable notice after a window grew during recording.** The message is now short and uses the
   full width of its card, with the button on its own line below. Any message with a button stays
   20 seconds and never disappears while the pointer rests on it.

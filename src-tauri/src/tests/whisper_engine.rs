@@ -2,7 +2,7 @@ use super::*;
 use crate::whisper_audio::*;
 use crate::whisper_engine::*;
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -1045,4 +1045,40 @@ fn the_end_of_listening_is_reported_before_the_last_phrase_is_written() {
     let log = log.lock().unwrap().clone();
     assert_eq!(log, vec![("ended", "silence".to_string()), ("text", "late text".to_string())]);
     assert!(started.elapsed() < Duration::from_secs(10));
+}
+
+// The number of pulls made when the start hook fired, per firing, so a sound cannot play for a
+// microphone that has not delivered anything yet.
+fn pulls_when_the_start_hook_fired(empty_first: usize, audio: Vec<f32>) -> Vec<usize> {
+    let (tx, rx) = mpsc::channel();
+    let pulls = Arc::new(AtomicUsize::new(0));
+    let fired: Arc<Mutex<Vec<usize>>> = Arc::default();
+    let (p, f) = (pulls.clone(), fired.clone());
+    let started: Box<dyn Fn() + Send> = Box::new(move || f.lock().unwrap().push(p.load(Ordering::SeqCst)));
+    let mut inner = clip_feed(audio, tx);
+    let mut empties = empty_first;
+    let mut feed = move || -> Result<Vec<f32>, &'static str> {
+        pulls.fetch_add(1, Ordering::SeqCst);
+        if empties > 0 {
+            empties -= 1;
+            return Ok(Vec::new());
+        }
+        inner()
+    };
+    let (_texts, sink) = collector();
+    let hooks = LiveHooks { listening_started: Some(started), ..Default::default() };
+    run_pipeline_with(&config(60, 600), Box::new(previewing("", "", "")), &mut feed, &rx, &Arc::new(AtomicBool::new(false)), sink, hooks);
+    let fired = fired.lock().unwrap().clone();
+    fired
+}
+
+#[test]
+fn the_start_hook_fires_once_after_the_first_pull_that_returns_audio() {
+    assert_eq!(pulls_when_the_start_hook_fired(4, quiet(0.5)), vec![5]);
+    assert_eq!(pulls_when_the_start_hook_fired(0, quiet(0.5)), vec![1]);
+}
+
+#[test]
+fn the_start_hook_stays_silent_while_the_microphone_delivers_nothing() {
+    assert!(pulls_when_the_start_hook_fired(3, Vec::new()).is_empty());
 }

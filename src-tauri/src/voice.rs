@@ -172,9 +172,7 @@ fn fail(step: &str, e: &windows::core::Error) -> &'static str {
 // The end of a session as the window sees it: the error first (if any), then voice-stopped. The mic
 // name rides only on the nothing-heard error, where it is the whole explanation.
 pub(super) fn emit_end(app: &AppHandle, id: u64, token: u64, reason: &str, error: Option<&'static str>, mic: Option<&str>) {
-    if crate::stop_tone::is_automatic_stop(reason) {
-        crate::stop_tone::play_end_sound();
-    }
+    crate::stop_tone::play_end_sound(app, reason);
     emit_end_events(app, id, token, reason, error, mic);
 }
 
@@ -493,6 +491,7 @@ fn run_session(
         .map_err(|e| fail("completed-handler", &e))?;
 
     session.StartAsync().and_then(|a| a.join()).map_err(|e| fail("start", &e))?;
+    crate::stop_tone::play_start_sound(app);
     log("recognition started");
 
     // A stop the thread itself decided on (hard cap / idle watchdog): fires StopAsync, then
