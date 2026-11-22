@@ -61,8 +61,34 @@ async function checkRestoreOnce() {
   check(calls === 2, `a restore after a failed one goes through again (got ${calls})`);
 }
 
+// ---- renderBackupContent: a failed load reports false so the next open retries
+async function checkContentRetry() {
+  let calls = 0;
+  const el = () => ({
+    children: [], textContent: "", value: "", innerHTML: "", className: "", dataset: {},
+    classList: { toggle() {}, add() {}, remove() {}, contains: () => false },
+    append() {}, appendChild() {}, addEventListener() {}, setAttribute() {},
+  });
+  const sandbox = {
+    t: (k) => k, errText: (e) => String(e), LANG: "en", EMPTY_VALUE: "-", PROMPT_TYPE_LABELS: {},
+    statCard: () => el(), restoreBackup() {},
+    document: { createElement: el },
+    invoke: async () => {
+      calls++;
+      if (calls === 1) throw new Error("locked");
+      return { entries: 0, views: 0, tags: 0, last_change: 0, program_version: "", encrypted: false, items: [] };
+    },
+  };
+  const render = load(backupsSrc, "export async function renderBackupContent(", "renderBackupContent", sandbox, "");
+  const first = await render(el(), "snap");
+  const second = await render(el(), "snap");
+  check(first === false, `a failed content load returns false (got ${first})`);
+  check(second === true, `a successful content load returns true (got ${second})`);
+}
+
 async function main() {
   await checkRestoreOnce();
+  await checkContentRetry();
   if (problems.length) {
     console.error("backup_trash_guards_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);

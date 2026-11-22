@@ -695,8 +695,8 @@ export async function renderBackupPanel(body) {
       viewContent.addEventListener("click", async () => {
         const opening = contentBox.classList.toggle("hidden") === false;
         if (opening && !contentLoaded) {
-          contentLoaded = true;
-          await renderBackupContent(contentBox, b.name);
+          contentLoaded = true; // set before the await: a double click must not start a second load
+          contentLoaded = await renderBackupContent(contentBox, b.name) !== false; // a failed load retries on the next open
         }
       });
       const restore = document.createElement("button"); restore.type = "button"; restore.className = "ghost-btn"; restore.textContent = t("backupRestore");
@@ -748,11 +748,12 @@ export async function restoreBackup(name) {
 
 // What a single snapshot holds: header counts, then every entry with name, date, size and
 // kind, searchable and sortable. Restoring from here goes through restoreBackup() above.
+// Resolves true once the content is shown, false when the load failed (the box then holds the error).
 export async function renderBackupContent(box, name) {
   box.innerHTML = "";
   let data;
   try { data = await invoke("backup_contents", { name }); }
-  catch (e) { box.textContent = errText(e); return; }
+  catch (e) { box.textContent = errText(e); return false; } // load failed
   const nf = (n) => Number(n).toLocaleString(LANG);
   const cards = document.createElement("div"); cards.className = "stat-cards backup-content-cards";
   cards.append(
@@ -848,6 +849,7 @@ export async function renderBackupContent(box, name) {
   }
   search.addEventListener("input", renderRows);
   renderRows();
+  return true; // content shown
 }
 
 export function bindBackups() {
