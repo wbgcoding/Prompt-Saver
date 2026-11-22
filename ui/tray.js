@@ -287,7 +287,11 @@ async function openMenu() {
 }
 
 async function boot() {
-  applyFloatTheme(await invoke("current_theme").catch(() => null), await invoke("theme_vars").catch(() => ({})));
+  const [theme, themeVars] = await Promise.all([
+    invoke("current_theme").catch(() => null),
+    invoke("theme_vars").catch(() => ({})),
+  ]);
+  applyFloatTheme(theme, themeVars);
   listen("theme-changed", (e) => applyFloatTheme(e.payload?.theme, e.payload?.vars));
   searchEl.addEventListener("input", onSearchInput);
   await listen("tray-open", openMenu);

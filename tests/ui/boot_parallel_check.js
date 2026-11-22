@@ -3,6 +3,9 @@
 // invoke (every call resolves after a delay and the highest number of calls in flight is kept):
 //   - loadJournal (ui/journal.js): recent_copies + clip_inbox_list, 2 in flight; one failing call
 //     still leaves the other's data.
+//   - boot of the launcher window (ui/launcher.js): launcher_items, get_settings, current_theme and
+//     theme_vars, 4 in flight; the results still reach the theme and the result cap.
+//   - boot of the tray window (ui/tray.js): current_theme + theme_vars, 2 in flight.
 // Run:  node tests/ui/boot_parallel_check.js      Exit: 0 = clean, 1 = problems.
 const fs = require("fs");
 const path = require("path");
@@ -72,8 +75,56 @@ async function journal() {
   check("journal: a failed inbox read keeps the log", [lostInbox.ctx.journalLog, lostInbox.ctx.journalInbox], [[{ id: 1 }], []]);
 }
 
+async function launcher() {
+  const body = cut(read("launcher.js"), /^async function boot\(/m);
+  const c = counter(20, {
+    launcher_items: { prompts: [], language: "en", usage: {}, last_used: {}, prefill: "" },
+    get_settings: { ui_values: { searchListMax: 6 } },
+    current_theme: "dark",
+    theme_vars: { "--x": "1" },
+  });
+  const STOP = new Error("stop after the boot reads");
+  const ctx = {
+    invoke: c.invoke,
+    listen: async () => {},
+    applyFloatTheme(theme, vars) { ctx.themed = [theme, vars]; },
+    MAX_RESULTS_DEFAULT: 8,
+    resolveLang() { throw STOP; },
+    LANGS: [],
+    document: {},
+    applyPrefill() {},
+  };
+  vm.createContext(ctx);
+  vm.runInContext("var bootDone = false, lateFill = null, maxResults = 8;\n" + body + "\nthis.boot = boot;", ctx);
+  let stopped = false;
+  try { await ctx.boot(); } catch (e) { stopped = e === STOP; }
+  check("launcher: the run ended at the language step", stopped, true);
+  check("launcher: all four reads are in flight at once", c.max, 4);
+  check("launcher: the theme and the result cap come from the answers", [ctx.themed, vm.runInContext("maxResults", ctx)], [["dark", { "--x": "1" }], 6]);
+}
+
+async function tray() {
+  const body = cut(read("tray.js"), /^async function boot\(/m);
+  const c = counter(20, { current_theme: "light", theme_vars: { "--y": "2" } });
+  const ctx = {
+    invoke: c.invoke,
+    listen: async () => {},
+    applyFloatTheme(theme, vars) { ctx.themed = [theme, vars]; },
+    searchEl: { addEventListener() {} },
+    onSearchInput() {},
+    openMenu() {},
+  };
+  vm.createContext(ctx);
+  vm.runInContext(body + "\nthis.boot = boot;", ctx);
+  await ctx.boot();
+  check("tray: both reads are in flight at once", c.max, 2);
+  check("tray: the theme comes from the answers", ctx.themed, ["light", { "--y": "2" }]);
+}
+
 (async () => {
   await journal();
+  await launcher();
+  await tray();
   if (problems.length) {
     console.log(`${problems.length} problem(s):`);
     for (const p of problems) console.log(" - " + p);
