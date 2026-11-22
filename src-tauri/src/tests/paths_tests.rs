@@ -601,3 +601,36 @@ fn a_sealed_file_with_invalid_utf8_reads_as_unreadable_not_missing() {
     assert!(matches!(read_sealed_json::<Vec<Prompt>>(&dir.join("nope.json")), SealedRead::Missing));
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_made_up_network_folder_never_reaches_canonicalize() {
+    let snip = source!("../snip.rs");
+    assert_text_check_first(fn_body(&snip, "fn consume_granted_dir("), "consume_granted_dir", &["picker_grant_key(dir)", "canonicalize("]);
+    assert_text_check_first(fn_body(&snip, "fn accept_dir_setting("), "accept_dir_setting", &["path_matches_configured_dir("]);
+}
+
+#[test]
+fn a_picked_network_folder_is_spent_by_its_text_and_a_made_up_one_never_resolves() {
+    grant_picked_dir(Path::new(r"\\srv\share\pick"), "sync");
+    assert!(consume_granted_dir(Path::new(r"\\SRV\share\pick\"), "sync"), "the same share in another spelling");
+    assert!(!consume_granted_dir(Path::new(r"\\SRV\share\pick\"), "sync"), "a grant is spent once");
+    assert!(!consume_granted_dir(Path::new(r"\\other\x"), "sync"), "a share nobody picked");
+    // A pick for one purpose is not spendable for another, whatever the spelling.
+    grant_picked_dir(Path::new(r"\\srv\share\other"), "screenshot");
+    assert!(!consume_granted_dir(Path::new(r"\\srv\share\other"), "sync"));
+    assert!(consume_granted_dir(Path::new("//srv/share/other"), "screenshot"), "mixed separators of the same pick");
+    // Spellings only the file system would equate never match by text.
+    grant_picked_dir(Path::new(r"\\srv\share\pick"), "sync");
+    for p in [r"\\srv\share\pick.",r"\\srv\share\pick\..\pick", r"\\?\UNC\srv\share\pick", r"\\.\UNC\srv\share\pick", r"\\srv\share\PICK~1"] {
+        assert!(!consume_granted_dir(Path::new(p), "sync"), "{p:?}");
+    }
+    assert!(consume_granted_dir(Path::new(r"\\srv\share\pick"), "sync"));
+}
+
+#[test]
+fn a_network_spelling_is_compared_to_the_default_folder_by_text() {
+    let default = Path::new(r"\\nas\share\Shots");
+    assert_eq!(accept_dir_setting(r"\\NAS\share\shots\", default, "screenshot"), Ok(String::new()));
+    assert_eq!(accept_dir_setting(r"\\nas\share\elsewhere", default, "screenshot"), Err("dir-not-picked".to_string()));
+    assert_eq!(accept_dir_setting(r"\\evil\x", Path::new(r"C:\x"), "screenshot"), Err("dir-not-picked".to_string()));
+}

@@ -1639,32 +1639,63 @@ pub(crate) const PICKER_GRANT_MAX: usize = 16;
 // built-in default, so a subverted renderer cannot call a setter with any path it likes.
 // Each grant also carries the purpose of the setting it was picked for (screenshot,
 // videoExport, recording, sync, data, export) and authorizes no other setter.
-pub(crate) static PICKER_GRANTS: Mutex<Vec<(PathBuf, String, SystemTime)>> = Mutex::new(Vec::new());
+pub(crate) static PICKER_GRANTS: Mutex<Vec<PickerGrant>> = Mutex::new(Vec::new());
+
+// One picked folder: its canonical form (what a later call is compared to when it names the
+// folder another way), its folded text (the comparison that needs no file system call, the only
+// one a network spelling ever gets), the purpose and the pick time.
+pub(crate) struct PickerGrant {
+    pub(crate) canon: PathBuf,
+    pub(crate) text: String,
+    pub(crate) purpose: String,
+    pub(crate) at: SystemTime,
+}
 
 pub(crate) fn picker_grant_key(path: &Path) -> PathBuf {
     fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
 }
 
+// A path as plain text for a comparison that touches no file: either separator as a backslash,
+// no trailing separator, ASCII-lowercased (Windows compares names without case). Spellings that
+// only the file system would equate (a trailing dot, a short name, a "..") stay different, which
+// is the refusing direction.
+pub(crate) fn grant_text_key(p: &Path) -> String {
+    p.to_string_lossy().trim().replace('/', "\\").trim_end_matches('\\').to_ascii_lowercase()
+}
+
 // A dialog result is proof the user picked this folder just now for `purpose`
-//: recorded so the matching setter call that follows can spend it.
+//: recorded so the matching setter call that follows can spend it. A network pick is the
+// user's own choice, but it is stored by text only: nothing later resolves a share name.
 pub(crate) fn grant_picked_dir(path: &Path, purpose: &str) {
-    let key = picker_grant_key(path);
+    let text = grant_text_key(path);
+    let canon = if crate::paths::is_network_path(&path.to_string_lossy()) { path.to_path_buf() } else { picker_grant_key(path) };
     let mut grants = PICKER_GRANTS.lock().unwrap_or_else(|e| e.into_inner());
-    grants.retain(|(_, _, at)| at.elapsed().map(|e| e < PICKER_GRANT_TTL).unwrap_or(true));
+    grants.retain(|g| g.at.elapsed().map(|e| e < PICKER_GRANT_TTL).unwrap_or(true));
     if grants.len() >= PICKER_GRANT_MAX {
         grants.remove(0);
     }
-    grants.push((key, purpose.to_string(), SystemTime::now()));
+    grants.push(PickerGrant { canon, text, purpose: purpose.to_string(), at: SystemTime::now() });
 }
 
 // Spends a grant for dir if one exists for purpose and has not expired. Consuming it means
 // only the setter call that follows the picker can use it: a captured dir string cannot be
-// replayed, and a grant for another purpose never matches.
+// replayed, and a grant for another purpose never matches. The text is matched first and a
+// network spelling that matches no grant stops there: resolving it would open a session to
+// the named host with the user's credentials before the refusal.
 pub(crate) fn consume_granted_dir(dir: &Path, purpose: &str) -> bool {
-    let key = picker_grant_key(dir);
+    let text = grant_text_key(dir);
+    let network = crate::paths::is_network_path(&dir.to_string_lossy());
     let mut grants = PICKER_GRANTS.lock().unwrap_or_else(|e| e.into_inner());
-    grants.retain(|(_, _, at)| at.elapsed().map(|e| e < PICKER_GRANT_TTL).unwrap_or(true));
-    if let Some(pos) = grants.iter().position(|(p, purp, _)| *p == key && purp == purpose) {
+    grants.retain(|g| g.at.elapsed().map(|e| e < PICKER_GRANT_TTL).unwrap_or(true));
+    if let Some(pos) = grants.iter().position(|g| g.text == text && g.purpose == purpose) {
+        grants.remove(pos);
+        return true;
+    }
+    if network {
+        return false;
+    }
+    let key = picker_grant_key(dir);
+    if let Some(pos) = grants.iter().position(|g| g.canon == key && g.purpose == purpose) {
         grants.remove(pos);
         true
     } else {
@@ -1674,14 +1705,20 @@ pub(crate) fn consume_granted_dir(dir: &Path, purpose: &str) -> bool {
 
 // Shared gate for every set_*_dir command: an empty string or the feature's built-in default
 // always resets it; any other path must be one the user just picked for this setting's
-// purpose, never a string the renderer made up or a grant for another setting.
+// purpose, never a string the renderer made up or a grant for another setting. A network
+// spelling is compared to the default by text only, never resolved.
 pub(crate) fn accept_dir_setting(dir: &str, default_dir: &Path, purpose: &str) -> Result<String, String> {
     let trimmed = dir.trim();
     if trimmed.is_empty() {
         return Ok(String::new());
     }
     let candidate = Path::new(trimmed);
-    if path_matches_configured_dir(candidate, default_dir) {
+    let is_default = if crate::paths::is_network_path(trimmed) {
+        grant_text_key(candidate) == grant_text_key(default_dir)
+    } else {
+        path_matches_configured_dir(candidate, default_dir)
+    };
+    if is_default {
         return Ok(String::new());
     }
     if consume_granted_dir(candidate, purpose) {
