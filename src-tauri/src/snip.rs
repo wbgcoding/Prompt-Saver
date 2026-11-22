@@ -1517,6 +1517,11 @@ pub(crate) async fn delete_screenshot_file(state: State<'_, Db>, path: String) -
 pub(crate) fn own_screenshot_in_save_dir(p: &std::path::Path, custom_dir: &str) -> bool {
     let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
     let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("");
+    // A share spelling is refused on its text before any call that would open it; only a
+    // screenshot folder the user configured on a share stays allowed.
+    if crate::paths::is_foreign_network_path(&p.to_string_lossy(), &[screenshot_dir(custom_dir)]) {
+        return false;
+    }
     if !is_own_screenshot_name(name, ext) || !p.is_file() {
         return false;
     }

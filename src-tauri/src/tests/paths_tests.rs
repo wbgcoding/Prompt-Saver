@@ -628,6 +628,17 @@ fn a_picked_network_folder_is_spent_by_its_text_and_a_made_up_one_never_resolves
 }
 
 #[test]
+fn the_screenshot_gate_checks_the_path_text_first() {
+    let snip = source!("../snip.rs");
+    assert_text_check_first(fn_body(&snip, "fn own_screenshot_in_save_dir("), "own_screenshot_in_save_dir", &[".is_file()", "canonicalize("]);
+    for p in [r"\\host\share\Screenshot-1.png", "//host/share/Screenshot-1.png", r"\\?\UNC\host\share\Screenshot-1.png", r"\\.\UNC\host\share\Screenshot-1.png"] {
+        assert!(!own_screenshot_in_save_dir(Path::new(p), ""), "{p:?}");
+        assert!(!own_screenshot_in_save_dir(Path::new(p), r"C:\Shots"), "{p:?} with a local screenshot folder");
+        assert!(!own_screenshot_in_save_dir(Path::new(p), r"\\other\share"), "{p:?} with another share as the screenshot folder");
+    }
+}
+
+#[test]
 fn a_network_spelling_is_compared_to_the_default_folder_by_text() {
     let default = Path::new(r"\\nas\share\Shots");
     assert_eq!(accept_dir_setting(r"\\NAS\share\shots\", default, "screenshot"), Ok(String::new()));
