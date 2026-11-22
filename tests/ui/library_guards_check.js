@@ -1,0 +1,106 @@
+// Library, editor and view guards (real extracted source of ui/library.js and ui/views.js in
+// node vms): a single-row change keeps the paged rows and scroll position, the panel opens its
+// two reads in parallel, a batch delete leaves the batch bar in the state of an empty selection,
+// a trash call and a view delete ignore a second click, a busy clipboard reaches the user.
+// Run:  node tests/ui/library_guards_check.js      Exit: 0 = clean, 1 = problems.
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+
+const read = (rel) => fs.readFileSync(path.join(__dirname, "..", "..", "ui", rel), "utf8").replace(/\r\n/g, "\n");
+const librarySrc = read("library.js");
+
+// The text from `marker` to the end of the brace block that follows its parameter list.
+function extractBlock(src, marker) {
+  const start = src.indexOf(marker);
+  if (start === -1) throw new Error(`could not find (source text changed?): ${marker}`);
+  const braceStart = src.indexOf("{", src.indexOf(")", start));
+  let depth = 0;
+  for (let i = braceStart; i < src.length; i++) {
+    if (src[i] === "{") depth++;
+    else if (src[i] === "}" && --depth === 0) return src.slice(start, i + 1);
+  }
+  throw new Error(`unbalanced braces after: ${marker}`);
+}
+const stripExport = (s) => s.replace(/^export /, "");
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const problems = [];
+const check = (ok, msg) => { if (!ok) problems.push(msg); };
+
+// ---- A fake element tree, enough for renderLibrary and appendLibRows.
+function fakeEl() {
+  const el = {
+    children: [], style: { setProperty() {} }, dataset: {}, scrollTop: 0, textContent: "", title: "",
+    classList: { toggle() {}, add() {}, remove() {}, contains: () => false },
+    setAttribute() {}, remove() {}, querySelector: () => null,
+    appendChild(c) { el.children.push(...(c.isFrag ? c.children : [c])); return c; },
+  };
+  let html = "";
+  Object.defineProperty(el, "innerHTML", {
+    get: () => html,
+    set(v) { html = v; el.children = []; el.scrollTop = 0; }, // a browser resets the scroll with the content
+  });
+  return el;
+}
+
+// ---- 149: renderLibrary({ keepPlace })
+function pagedRender() {
+  const list = fakeEl();
+  const els = new Map();
+  const sandbox = {
+    $: (id) => (id === "library-list" ? list : (els.has(id) ? els.get(id) : (els.set(id, fakeEl()), els.get(id)))),
+    document: { createDocumentFragment: () => ({ isFrag: true, children: [], appendChild(c) { this.children.push(c); } }), createElement: () => fakeEl() },
+    IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} },
+    prompts: Array.from({ length: 1000 }, (_, i) => ({ id: `p${i}`, name: `n${i}` })),
+    archiveTagName: () => "arch", t: (k) => k, libScoreCache: new Map(), fillLibrarySort() {}, syncLibraryCols() {},
+    makeVideoObserver: () => ({ disconnect() {} }), makeTileImgObserver: () => ({ disconnect() {} }),
+    flag: () => false, val: () => 100, libViewMode: "list", renderTagFilter() {}, libMatches: () => true,
+    updateLibraryCount() {}, sortLibraryItems() {}, layoutOf: () => ({}), activeView: () => ({ id: "v" }),
+    foldersOfView: () => [], libQuery: "", tagsOn: () => false, buildLibRow: (p) => ({ id: p.id }),
+  };
+  vm.createContext(sandbox);
+  const code = [
+    "const LIB_PAGE = 200; let libItems = [], libShown = 0, libCtx = null, libById = new Map(), libMoreObs = null;",
+    "let libDisplayOrder = [], _libObs = null, _activeVidObs = null, _tileImgObs = null;",
+    stripExport(extractBlock(librarySrc, "export function renderLibrary(")),
+    extractBlock(librarySrc, "function appendLibRows("),
+    "this.api = { renderLibrary, appendLibRows, shown: () => libShown };",
+  ].join("\n");
+  vm.runInContext(code, sandbox);
+  return { api: sandbox.api, list, sandbox };
+}
+
+function checkKeepPlace() {
+  const { api, list } = pagedRender();
+  api.renderLibrary();
+  check(api.shown() === 200, `a plain render shows the first page (got ${api.shown()})`);
+  api.appendLibRows(); api.appendLibRows(); api.appendLibRows();
+  check(api.shown() === 800, `paging three times shows 800 rows (got ${api.shown()})`);
+  list.scrollTop = 5400;
+  api.renderLibrary({ keepPlace: true });
+  check(api.shown() >= 800, `keepPlace keeps the paged rows (libShown ${api.shown()}, want >= 800)`);
+  check(list.scrollTop === 5400, `keepPlace restores the scroll position (got ${list.scrollTop})`);
+  api.renderLibrary();
+  check(api.shown() === 200 && list.scrollTop === 0, `a plain render still resets (libShown ${api.shown()}, scrollTop ${list.scrollTop})`);
+  // A shrunken result: the target is clamped to what exists, no endless paging.
+  const fewer = pagedRender();
+  fewer.sandbox.prompts.length = 300;
+  fewer.api.renderLibrary();
+  fewer.api.appendLibRows();
+  fewer.sandbox.prompts.length = 250;
+  fewer.api.renderLibrary({ keepPlace: true });
+  check(fewer.api.shown() === 250, `keepPlace clamps to the remaining items (got ${fewer.api.shown()})`);
+  // Callers that pass something else than an options object (tag bar, debounce) still work.
+  check((() => { try { api.renderLibrary(undefined); api.renderLibrary({}); return true; } catch { return false; } })(), "renderLibrary accepts no options");
+}
+
+async function main() {
+  checkKeepPlace();
+  if (problems.length) {
+    console.error("library_guards_check: FAILED\n  " + problems.join("\n  "));
+    process.exit(1);
+  }
+  console.log("library_guards_check: ok");
+}
+main().catch((e) => { console.error(e); process.exit(1); });

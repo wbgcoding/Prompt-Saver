@@ -456,7 +456,7 @@ export async function refreshImageHits(rawInput) {
   imageHitIds = new Set(ids);
   imageHitQuery = rawInput;
   libScoreCache.clear();
-  renderLibrary();
+  renderLibrary({ keepPlace: true });
 }
 // Split into alphanumeric tokens (Unicode-aware).
 export function fuzzyTokens(s) {
@@ -676,7 +676,10 @@ function updateLibraryCount(shown) {
   if (tabCount) tabCount.textContent = `(${count.textContent})`;
 }
 
-export function renderLibrary() {
+// keepPlace: a change to one row (star, add, delete, image hits, thumbnail backfill) rebuilds
+// the rows that were already paged in and puts the scroll position back, instead of falling
+// back to the first page at the top. Search, filter, sort and view changes keep the reset.
+export function renderLibrary({ keepPlace = false } = {}) {
   // The archive chip names the tag it filters by, so a renamed archive tag shows where it is used.
   const archiveChip = $("library-archive");
   $("library-archive-label").textContent = archiveTagName();
@@ -684,6 +687,8 @@ export function renderLibrary() {
   archiveChip.title = archiveTip;
   archiveChip.setAttribute("aria-label", archiveTip);
   const list = $("library-list");
+  const prevShown = keepPlace ? libShown : 0;
+  const prevTop = keepPlace ? list.scrollTop : 0;
   list.innerHTML = "";
   libScoreCache.clear(); // fresh scores each render (query / prompt content may have changed)
   fillLibrarySort();
@@ -741,7 +746,16 @@ export function renderLibrary() {
   libShown = 0;
   libCtx = { tilesMode, placed, hasQuery: !!libQuery.trim() };
   appendLibRows();
+  if (keepPlace) {
+    // A delete leaves fewer items than before, so the target is clamped to what exists.
+    const target = Math.min(prevShown, libItems.length);
+    while (libShown < target) appendLibRows();
+    list.scrollTop = prevTop;
+  }
 }
+// One stable function reference for the thumbnail backfill: its repaint is debounced per
+// function, and the journal passes its own renderer to the same helper.
+const renderLibraryKeepPlace = () => renderLibrary({ keepPlace: true });
 
 // Rows are built a page at a time: a 10000-prompt library would otherwise build 10000 rows on
 // every keystroke. libDisplayOrder keeps the whole order, so select-all and range select reach
@@ -865,7 +879,7 @@ function buildLibRow(p, { tilesMode, placed, hasQuery }) {
     row.appendChild(mediaThumb(p, thumbEl(p, libThumbCache)));
   }
   row.appendChild(body);
-  maybeBackfillMediaMeta(p, renderLibrary);
+  maybeBackfillMediaMeta(p, renderLibraryKeepPlace);
 
   // Add-to-view icon (leftmost of the action group): place on the current layout.
   if (!placed.has(p.id)) {
@@ -927,7 +941,7 @@ async function libIconAction(icon, id) {
     const free = firstFree(occupied, view.cols, view.rows);
     if (!free) { toast(t("gridFull")); return; }
     await placeTile(p.id, free[0], free[1]);
-    renderLibrary();
+    renderLibrary({ keepPlace: true });
   } else if (icon.classList.contains("lib-fav")) {
     await toggleFavoritePrompt(p);
   } else if (icon.classList.contains("lib-edit")) {
@@ -935,7 +949,7 @@ async function libIconAction(icon, id) {
   } else if (icon.classList.contains("lib-delete")) {
     if (!(await trashPromptWithUndo(p.id, p.name))) return;
     assignPrompts(prompts.filter((x) => x.id !== p.id));
-    renderLibrary();
+    renderLibrary({ keepPlace: true });
     await renderGrid(); // the tile (or its folder) is gone from the grid as well
   }
 }
@@ -1073,7 +1087,7 @@ export async function toggleFavoritePrompt(p) {
     p.favorite = !p.favorite; // backend rolled back on a failed save: mirror it locally
     errToast(err);
   }
-  if (!libraryEl.classList.contains("hidden")) renderLibrary();
+  if (!libraryEl.classList.contains("hidden")) renderLibrary({ keepPlace: true });
   if (favView) renderGrid(true); // favorites grid updates live underneath
 }
 
