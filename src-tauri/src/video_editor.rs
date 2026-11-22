@@ -896,7 +896,25 @@ pub(crate) fn remember_export_output(path: &Path) {
     outputs.push(canon);
 }
 
+// A path as plain text for comparing a share spelling with the remembered outputs without
+// opening it: either separator as a backslash, the verbatim `\\?\UNC\` form (what a canonical
+// share path looks like) folded back to `\\`, no trailing separator, ASCII-lowercased.
+pub(crate) fn export_output_text_key(raw: &str) -> String {
+    let flat = raw.trim().replace('/', "\\");
+    let flat = match flat.get(..8) {
+        Some(head) if head.eq_ignore_ascii_case(r"\\?\UNC\") => format!(r"\\{}", &flat[8..]),
+        _ => flat,
+    };
+    flat.trim_end_matches('\\').to_ascii_lowercase()
+}
+
 pub(crate) fn is_known_export_output(path: &Path) -> bool {
+    // A share spelling is compared by text against what was remembered: resolving it first
+    // would make Windows contact the named host before the answer is known.
+    if crate::paths::is_network_path(&path.to_string_lossy()) {
+        let key = export_output_text_key(&path.to_string_lossy());
+        return EXPORT_OUTPUTS.lock().unwrap_or_else(|e| e.into_inner()).iter().any(|p| export_output_text_key(&p.to_string_lossy()) == key);
+    }
     let Ok(canon) = fs::canonicalize(path) else { return false };
     EXPORT_OUTPUTS.lock().unwrap_or_else(|e| e.into_inner()).contains(&canon)
 }

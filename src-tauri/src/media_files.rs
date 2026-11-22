@@ -265,12 +265,16 @@ pub(crate) fn configured_recording_dir(state: &State<'_, Db>) -> PathBuf {
 // short-name, trailing-dot or symlink mismatch), a case-insensitive comparison when it does
 // not exist yet, since there is nothing to list, clean or delete in a folder never created.
 pub(crate) fn path_matches_configured_dir(candidate: &Path, configured: &Path) -> bool {
+    let norm = |p: &Path| p.to_string_lossy().trim_end_matches(['\\', '/']).to_ascii_lowercase();
+    // A candidate that names another machine is judged on its text alone: resolving it would
+    // make Windows contact that host before the answer is known. A share the user configured
+    // still matches its own spelling; any other spelling of it is refused, the safe direction.
+    if crate::paths::is_network_path(&candidate.to_string_lossy()) {
+        return norm(candidate) == norm(configured);
+    }
     match (fs::canonicalize(candidate), fs::canonicalize(configured)) {
         (Ok(a), Ok(b)) => a == b,
-        _ => {
-            let norm = |p: &Path| p.to_string_lossy().trim_end_matches(['\\', '/']).to_ascii_lowercase();
-            norm(candidate) == norm(configured)
-        }
+        _ => norm(candidate) == norm(configured),
     }
 }
 

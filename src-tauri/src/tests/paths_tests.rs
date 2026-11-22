@@ -639,6 +639,38 @@ fn the_screenshot_gate_checks_the_path_text_first() {
 }
 
 #[test]
+fn three_more_gates_check_the_path_text_first() {
+    let snip = source!("../snip.rs");
+    assert_text_check_first(fn_body(&snip, "fn delete_data_dir("), "delete_data_dir", &[".is_dir()"]);
+    let video = source!("../video_editor.rs");
+    assert_text_check_first(fn_body(&video, "fn is_known_export_output("), "is_known_export_output", &["canonicalize("]);
+    let media = source!("../media_files.rs");
+    assert_text_check_first(fn_body(&media, "fn path_matches_configured_dir("), "path_matches_configured_dir", &["canonicalize("]);
+    // The folder delete checks the remembered folder before it asks the file system.
+    let del = fn_body(&snip, "fn delete_data_dir(");
+    assert!(del.find("data_dir_cleanup_allowed(").unwrap() < del.find(".is_dir()").unwrap());
+    // The behaviour: a share is matched by its own text and never resolved.
+    assert!(!path_matches_configured_dir(Path::new(r"\\a\s\x"), Path::new(r"C:\x")));
+    assert!(!path_matches_configured_dir(Path::new(r"\\a\s\x"), Path::new(r"\\b\s\x")));
+    assert!(path_matches_configured_dir(Path::new(r"\\A\s\x\"), Path::new(r"\\a\s\x")));
+    assert!(!path_matches_configured_dir(Path::new("//a/s/x"), Path::new(r"\\a\s\y")), "another folder on the same share");
+}
+
+#[test]
+fn a_share_export_output_is_recognised_by_text_and_never_resolved() {
+    use crate::video_editor::{is_known_export_output, EXPORT_OUTPUTS};
+    let canonical = PathBuf::from(r"\\?\UNC\srv-made-up\share\out.mp4");
+    EXPORT_OUTPUTS.lock().unwrap_or_else(|e| e.into_inner()).push(canonical.clone());
+    for p in [r"\\srv-made-up\share\out.mp4", r"\\SRV-MADE-UP\Share\OUT.mp4", "//srv-made-up/share/out.mp4", r"\\?\UNC\srv-made-up\share\out.mp4"] {
+        assert!(is_known_export_output(Path::new(p)), "{p:?}");
+    }
+    for p in [r"\\srv-made-up\share\other.mp4", r"\\srv-made-up\share\out.mp4.", r"\\srv-made-up\share\x\..\out.mp4", r"\\.\UNC\srv-made-up\share\out.mp4", r"\\other\share\out.mp4"] {
+        assert!(!is_known_export_output(Path::new(p)), "{p:?}");
+    }
+    EXPORT_OUTPUTS.lock().unwrap_or_else(|e| e.into_inner()).retain(|p| p != &canonical);
+}
+
+#[test]
 fn a_network_spelling_is_compared_to_the_default_folder_by_text() {
     let default = Path::new(r"\\nas\share\Shots");
     assert_eq!(accept_dir_setting(r"\\NAS\share\shots\", default, "screenshot"), Ok(String::new()));

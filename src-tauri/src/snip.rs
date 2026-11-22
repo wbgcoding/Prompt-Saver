@@ -2314,16 +2314,18 @@ pub(crate) fn remove_app_data_in(dir: &Path, keep_pointer: bool) -> bool {
 #[tauri::command]
 pub(crate) async fn delete_data_dir(app: AppHandle, path: String) -> bool {
     let dir = PathBuf::from(&path);
-    if !dir.is_dir() {
+    let last_old = LAST_OLD_DATA_DIR.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    // A share spelling that is not the remembered old folder is refused on its text, before
+    // anything asks the file system about it.
+    if crate::paths::is_network_path(&path) && last_old.as_deref() != Some(dir.as_path()) {
         return false;
     }
     // Only ever clean the folder set_data_dir just moved away from: never an
     // arbitrary webview-supplied directory that happens to hold same-named files.
-    let allowed = {
-        let last_old = LAST_OLD_DATA_DIR.lock().unwrap_or_else(|e| e.into_inner()).clone();
-        data_dir_cleanup_allowed(&dir, last_old.as_deref(), &data_dir(&app))
-    };
-    if !allowed {
+    if !data_dir_cleanup_allowed(&dir, last_old.as_deref(), &data_dir(&app)) {
+        return false;
+    }
+    if !dir.is_dir() {
         return false;
     }
     // The pointer in the canonical folder is what sends the next launch to the new location.
