@@ -314,7 +314,10 @@ export function imageOf(p) {
   return "";
 }
 
-// One repaint for a whole batch of arrivals instead of one per image.
+// One repaint for a whole batch of arrivals instead of one per image. A short timer (not a frame
+// callback, which never fires in a hidden or headless window) lets a backfill that delivers
+// images one by one share a single paint.
+const IMAGE_PAINT_MS = 40;
 export let imagePaintQueued = false;
 export function scheduleImagePaint() {
   if (imagePaintQueued) return;
@@ -324,11 +327,14 @@ export function scheduleImagePaint() {
     // pending and is retried until the drag is over.
     if (drag) { setTimeout(paint, 150); return; }
     imagePaintQueued = false;
+    const byId = new Map(prompts.map((x) => [x.id, x]));
+    let replacedTile = false;
     for (const el of document.querySelectorAll(`[data-img-wait]`)) {
-      const p = prompts.find((x) => x.id === el.dataset[IMG_WAIT]);
+      const p = byId.get(el.dataset[IMG_WAIT]);
       if (!p || !imageOf(p)) continue;
       if (el.classList.contains("tile")) {
         el.replaceWith(buildTile(p));
+        replacedTile = true;
       } else {
         // A library or copy-history row preview: its panel owns the element cache, so drop the
         // placeholder entry before asking for a fresh thumbnail.
@@ -337,9 +343,10 @@ export function scheduleImagePaint() {
         el.replaceWith(thumbEl(p, cache));
       }
     }
-    fitAllTiles();
+    // Only a replaced tile can change the grid's fit; a library or history row cannot.
+    if (replacedTile) fitAllTiles();
   };
-  setTimeout(paint, 0);
+  setTimeout(paint, IMAGE_PAINT_MS);
 }
 
 export function buildTile(p) {
