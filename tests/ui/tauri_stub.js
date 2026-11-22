@@ -6,6 +6,25 @@ window.addEventListener("error", (e) => window.__SMOKE_ERRORS__.push("error: " +
 window.addEventListener("unhandledrejection", (e) =>
   window.__SMOKE_ERRORS__.push("rejection: " + (e.reason && (e.reason.stack || e.reason.message) || e.reason)));
 
+// Under --virtual-time-budget a native async completion (the canvas PNG encode of toBlob, the
+// FileReader read) does not hold the virtual clock, so a probe's sleep can expire before the
+// callback arrives. The shim encodes synchronously and answers on a timer, which the virtual
+// clock does follow. Only canvas.toBlob + FileReader.readAsDataURL are touched.
+(() => {
+  HTMLCanvasElement.prototype.toBlob = function (cb, type, quality) {
+    const url = this.toDataURL(type, quality);
+    setTimeout(() => cb({ stubDataUrl: url, type: type || "image/png", size: url.length }), 0);
+  };
+  const nativeRead = FileReader.prototype.readAsDataURL;
+  FileReader.prototype.readAsDataURL = function (blob) {
+    if (!blob || !blob.stubDataUrl) return nativeRead.call(this, blob);
+    setTimeout(() => {
+      Object.defineProperty(this, "result", { value: blob.stubDataUrl, configurable: true });
+      if (this.onload) this.onload();
+    }, 0);
+  };
+})();
+
 // F14/F15: one prompt carries every Markdown construct, a fenced block per supported
 // language, and the injection attempts the preview must render as literal text.
 const MD_SAMPLE = [

@@ -245,6 +245,9 @@ printed with its old line number.
   so those suites say nothing about speed. `perf_hot_paths.py` therefore runs in real time:
   no virtual-time budget, the probe posts its result to a loopback listener of the runner,
   and the numbers are wall clock.
+- Native async completions (the canvas PNG encode behind `toBlob`, `FileReader`) do not hold
+  the virtual clock either, so `tauri_stub.js` replaces `canvas.toBlob` and
+  `FileReader.readAsDataURL` with timer-based versions; a probe sees the same data URL.
 - A `</scr` + `ipt>` in a probe string must be split or it ends the probe's own script
   tag.
 - Every `PROBE` / `*_PROBE` block is a Python triple-quoted (non-raw) string: a
