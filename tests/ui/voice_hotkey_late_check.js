@@ -26,14 +26,20 @@ const code = [
   extractBlock("function flushVoiceHotkeyHold("),
   extractBlock("function holdVoiceHotkeyText("),
   extractBlock("function deliverLateVoiceText("),
+  extractBlock('listen("voice-hotkey-toggle", () => {') + ");",
 ].join("\n");
 
 function make() {
   let nextId = 1;
   const timers = new Map();
   const delivered = [];
+  const handlers = {};
   const sandbox = {
     VOICE_LATE_GRACE_MS: 3000,
+    listen: (name, fn) => { handlers[name] = fn; },
+    voiceState: "idle",
+    startVoice: () => {},
+    voiceHotkeyBuffer: { value: "" },
     LANG: "en",
     flag: () => false,
     txt: () => "",
@@ -47,7 +53,7 @@ function make() {
   vm.createContext(sandbox);
   vm.runInContext(code, sandbox);
   const fire = () => { for (const [id, fn] of [...timers]) { timers.delete(id); fn(); } };
-  return { sandbox, delivered, fire, timers };
+  return { sandbox, delivered, fire, timers, handlers };
 }
 
 const problems = [];
@@ -86,6 +92,33 @@ const check = (ok, what) => { if (!ok) problems.push(what); };
   );
   vm.runInContext('deliverLateVoiceText({token: 7, text: "again"});', sandbox);
   check(delivered.length === 1 && delivered[0] === "again", "a late final with nothing held is delivered as it is");
+}
+
+// 4. A quick restart while a hold is pending: the toggle delivers the held buffer, so the old
+// session's late final must not type the phrase a second time.
+{
+  const { sandbox, delivered, handlers } = make();
+  vm.runInContext('holdVoiceHotkeyText("hello wor");', sandbox);
+  vm.runInContext(
+    'voicePrev = {token: 5, el: null, caret: null, lang: "en", hotkey: true, endedAt: Date.now(), interim: {start: 6, len: 3, text: "wor"}};',
+    sandbox,
+  );
+  handlers["voice-hotkey-toggle"]();
+  check(delivered.length === 1 && delivered[0] === "hello wor", "the restart delivers the held buffer");
+  vm.runInContext('deliverLateVoiceText({token: 5, text: "world"});', sandbox);
+  check(delivered.length === 1, `a quick restart plus a late final delivers the phrase once (got ${JSON.stringify(delivered)})`);
+}
+
+// 5. A restart with nothing held leaves the late final alone (the hold already timed out).
+{
+  const { sandbox, delivered, handlers } = make();
+  vm.runInContext(
+    'voicePrev = {token: 9, el: null, caret: null, lang: "en", hotkey: true, endedAt: Date.now(), interim: null};',
+    sandbox,
+  );
+  handlers["voice-hotkey-toggle"]();
+  vm.runInContext('deliverLateVoiceText({token: 9, text: "again"});', sandbox);
+  check(delivered.length === 1 && delivered[0] === "again", "a restart without a hold keeps the late final deliverable");
 }
 
 if (problems.length) {
