@@ -1934,6 +1934,24 @@ export function initSnipEditor() {
     if (SE.selOp && SE.selOp.tool === SE.tool) snipEditDrawShapeSelectionLive();
     if (SE.tool === "text") snipEditShowTextSelection();
   }
+  // The browser took the gesture over (a touch pan or zoom, a pen leaving range): what was
+  // half drawn is dropped, not committed. A pan still has to end, and a crop box keeps its
+  // usual end handling because the box is the edit while it is dragged.
+  function snipEditOnPointerCancel() {
+    if (!SE.active) return;
+    if (SE.panState) { snipEditEndPan(); return; }
+    if (!SE.drag) return;
+    const d = SE.drag;
+    SE.drag = null;
+    snipEditHideMeasure();
+    snipEditClearLive();
+    // A shape or text drag only ever moved a preview copy (the committed op is untouched until
+    // pointerup), and a new shape exists only as the drag state, so dropping the state is the
+    // whole undo.
+    if (d.kind === "crop-move" || d.kind === "crop-resize") snipEditCropPointerUp();
+    if (SE.selOp && SE.selOp.tool === SE.tool) snipEditDrawShapeSelectionLive();
+    if (SE.tool === "text") snipEditShowTextSelection();
+  }
   snipEditLiveCv.addEventListener("pointerdown", snipEditOnPointerDown);
   snipEditLiveCv.addEventListener("pointermove", snipEditOnPointerMove);
   snipEditLiveCv.addEventListener("contextmenu", (e) => {
@@ -1946,7 +1964,7 @@ export function initSnipEditor() {
   window.addEventListener("pointerup", snipEditOnPointerUp);
   // A cancelled pointer stream (e.g. the browser claiming a touch drag) would otherwise leave
   // SE.drag/SE.panState set forever and make every tool button and shortcut a no-op.
-  window.addEventListener("pointercancel", snipEditOnPointerUp);
+  window.addEventListener("pointercancel", snipEditOnPointerCancel);
   // Alt-Tabbing away while Space/V is held never delivers the matching keyup: without this,
   // every later click would start a pan or the raw image would stay shown.
   window.addEventListener("blur", () => {
