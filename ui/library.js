@@ -1514,8 +1514,8 @@ export function bindLibrary() {
   $("library-btn").addEventListener("click", async () => {
     const preset = libPresetQuery ?? "";
     libPresetQuery = null;
-    await refreshLastEdited();
-    await refreshClipInbox(); // decides whether the history tab is offered
+    // Two independent reads: the panel waits for the slower one, not for their sum.
+    await Promise.all([refreshLastEdited(), refreshClipInbox()]); // the inbox count decides whether the history tab is offered
     libQuery = preset;
     $("library-q").value = preset;
     // The type pick is remembered per window; search, colour and favourites are not.

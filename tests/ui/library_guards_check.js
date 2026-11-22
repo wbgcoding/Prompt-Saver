@@ -95,8 +95,33 @@ function checkKeepPlace() {
   check((() => { try { api.renderLibrary(undefined); api.renderLibrary({}); return true; } catch { return false; } })(), "renderLibrary accepts no options");
 }
 
+// ---- 150: opening the library starts both reads at once
+async function checkOpenParallel() {
+  let inFlight = 0, maxInFlight = 0;
+  const slow = () => new Promise((resolve) => {
+    inFlight++; maxInFlight = Math.max(maxInFlight, inFlight);
+    setTimeout(() => { inFlight--; resolve(); }, 40);
+  });
+  let handler = null;
+  const el = () => ({ value: "", classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, focus() {}, addEventListener() {} });
+  const sandbox = {
+    $: (id) => (id === "library-btn" ? { addEventListener: (_, fn) => { handler = fn; } } : el()),
+    refreshLastEdited: slow, refreshClipInbox: slow,
+    libPresetQuery: null, libTypes: new Set(), libSelected: new Set(), libraryEl: { classList: { remove() {} } },
+    typeFilterOf: () => [], paintTypeChips() {}, syncLibViewMode() {}, syncLibraryToggle() {}, setLibraryTab() {},
+    libraryTab: "history", flag: () => false,
+  };
+  vm.createContext(sandbox);
+  const marker = '$("library-btn").addEventListener("click", async () => {';
+  const block = extractBlock(librarySrc, marker);
+  vm.runInContext(`let libQuery = "", libFav = false, libShowArchive = false, libSelectMode = false, libLastId = null;\n${block});`, sandbox);
+  await handler();
+  check(maxInFlight === 2, `the library open starts both reads before either finishes (max in flight ${maxInFlight}, want 2)`);
+}
+
 async function main() {
   checkKeepPlace();
+  await checkOpenParallel();
   if (problems.length) {
     console.error("library_guards_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);
