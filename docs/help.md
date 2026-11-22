@@ -282,6 +282,10 @@ prompt, or closing the window all end the session the same way. Text lands at
 the cursor (or always at the end, an expert setting) and can stop itself after
 a few seconds of silence.
 
+A short soft sound marks the moment the microphone really starts listening and another the moment listening ends, whether you stopped it or it stopped by itself, so you always know whether it is recording. "Sound when dictation starts and stops" in the expert menu (and in the right-click menu) switches both off, for example for meetings.
+
+While the local engine is still working on a phrase, a small pulsing dot marks the spot in the field where the text will appear; it disappears as soon as the text is there.
+
 Right-click the microphone button for the most used voice input settings. Windows' own recognition always records from the Windows default microphone; change it in the Windows sound settings.
 
 Under Voice input in the expert menu, "Recognition" switches from Microsoft's online speech recognition to a local Whisper model that runs fully on your PC, so no audio leaves it. "Whisper models…" opens the model manager: it marks the model that suits your PC, asks once before a model is downloaded, and lets you switch between downloaded models or delete one. The first download also turns the local recognition on. With it, the text appears sentence by sentence after each pause, and you can pick the microphone. It needs a processor with AVX2. If nothing is heard, a message names that microphone and opens the sound settings; other failures (no internet connection, microphone blocked, sound too quiet) get a message of their own.

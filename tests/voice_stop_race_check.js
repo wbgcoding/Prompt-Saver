@@ -29,7 +29,7 @@ async function scenario(label, flipToListening) {
   const sb = {
     voiceState: "idle", voiceSessionId: null, voiceToken: 0, voiceTargetEl: null, voiceActiveBtn: null,
     voiceInterim: null, voiceArmCancelled: false, voiceResolvedLang: "", ended: 0,
-    setVoiceBtnState() {}, endVoiceUi() { sb.ended++; sb.voiceState = "idle"; },
+    setVoiceBtnState() {}, resetVoiceDot() {}, endVoiceUi() { sb.ended++; sb.voiceState = "idle"; },
     routeVoiceError() {}, recordToolUsage() {}, txt: () => "auto", flag: () => false, val: () => 0,
     invoke: (cmd, args) => {
       if (cmd === "voice_start") return new Promise((r) => { release = () => r({ id: 7, lang: "en-US" }); });

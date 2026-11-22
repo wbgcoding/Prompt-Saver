@@ -557,6 +557,24 @@ body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal).over
 /* Narrow box: the label sits above the field, same as paired expert rows. */
 .voice-pop .field.expert-dropdown-row { flex-direction: column; align-items: stretch; }
 .voice-pop .field.expert-dropdown-row .expert-select { align-self: stretch; width: 100%; flex: 0 0 auto; }
+/* The engine choice with the model manager button on its right. */
+.voice-pop-engine-line { display: flex; align-items: stretch; gap: 8px; }
+.voice-pop .field.expert-dropdown-row .voice-pop-engine-line .expert-select { flex: 1 1 auto; width: auto; min-width: 0; }
+.voice-pop .voice-pop-engine-line .voice-pop-models { flex: 0 0 auto; white-space: nowrap; }
+/* The dot where recognized text will land; the global reduced-motion rule makes it static. */
+.voice-dot {
+  position: fixed; z-index: 300; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--accent); pointer-events: none;
+  animation: voice-dot-pulse 1s ease-in-out infinite;
+}
+@keyframes voice-dot-pulse {
+  0%, 100% { opacity: 0.35; transform: scale(0.7); }
+  50% { opacity: 1; transform: scale(1); }
+}
+/* The reset button keeps its expert-menu size: the generic menu button padding would squeeze
+   its icon to a sliver. */
+.voice-pop .expert-row-reset { padding: 0; width: 22px; height: 22px; border-radius: 5px; background: none; color: var(--muted); }
+.voice-pop .expert-row-reset:hover { color: var(--accent); background: none; }
 
 /* ---- Prompt chaining ---- */
 /* Two-stage state: first click outlines the button (chain armed for one copy),

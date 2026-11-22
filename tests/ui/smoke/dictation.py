@@ -21,7 +21,7 @@ def run(browser, tmp):
     else {
       const r = p.getBoundingClientRect();
       if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) errs.push('bvq01: the menu leaves the window: ' + JSON.stringify([r.left, r.top, r.right, r.bottom]));
-      for (const k of ['voiceLang', 'voiceInsert', 'voiceAutoStop', 'voicePunct', 'voiceInterim']) if (!rowOf(k)) errs.push('bvq01: the row ' + k + ' is missing');
+      for (const k of ['voiceLang', 'voiceInsert', 'voiceAutoStop', 'voicePunct', 'voiceInterim', 'voiceSounds']) if (!rowOf(k)) errs.push('bvq01: the row ' + k + ' is missing');
       const sec = rowOf('voiceAutoStopSec');
       if (!sec || !sec.classList.contains('hidden')) errs.push('bvq01: the silence seconds row should be hidden while auto-stop is off');
       if (p.querySelector('.voice-pop-mic, .voice-pop-sound, .voice-pop-sep')) errs.push('bvq01: the menu still has the microphone row or the sound settings button');
@@ -49,6 +49,12 @@ def run(browser, tmp):
         sw.click(); await sleep(300);
         if (sec && sec.classList.contains('hidden')) errs.push('bvq01: the silence seconds row stays hidden after auto-stop is switched on');
         if (core.settings.ui_flags.voiceAutoStop !== true) errs.push('bvq01: the auto-stop switch did not reach the settings');
+      }
+      const snd = rowOf('voiceSounds') && rowOf('voiceSounds').querySelector('input');
+      if (snd) {
+        if (!snd.checked) errs.push('bvq01: the sound switch should start on');
+        snd.click(); await sleep(300);
+        if (core.settings.ui_flags.voiceSounds !== false) errs.push('bvq01: the sound switch did not reach the settings');
       }
     }
     await rightClick('voice-btn');
@@ -106,9 +112,23 @@ def run(browser, tmp):
     await sleep(100);
     if (input.value.trim() !== 'hello world') errs.push('564-v2: the late final text should replace the partial, field holds ' + JSON.stringify(input.value));
 """)
-    # An automatic end (pause or time limit) plays the short stop tone, a manual stop does not;
-    # the pause slider starts at 30 s and reaches ten minutes.
-    failed += ar_probe('bvs01', 'dictation: the pause slider goes from 30 s to 10 min (the stop chime is played by Windows, see the stop_tone unit tests)', 'index', '880x600', '<script>window.__SEED_SETTINGS__ = { ui_flags: { voice: true, voiceAutoStop: true } };</script>\n', r"""
+    failed += ar_probe('bvp01', 'dictation: a final text that arrives after the stop still lands in the field it was started for (no live preview)', 'index', '1000x780', '<script>window.__SEED_SETTINGS__ = { ui_flags: { voiceInterim: false } };</script>\n', r"""
+    await bootReady();
+    const btn = document.getElementById('voice-btn');
+    const input = document.getElementById('input');
+    input.value = '';
+    btn.click(); await sleep(100);
+    window.__FIRE__('voice-partial', { id: 1, token: 1, text: '' });
+    await sleep(50);
+    window.__FIRE__('voice-stopped', { id: 1, token: 1, reason: 'manual' });
+    await sleep(50);
+    window.__FIRE__('voice-text', { id: 1, token: 1, text: 'spoken before the stop' });
+    await sleep(100);
+    if (input.value.trim() !== 'spoken before the stop') errs.push('bvp01: a final text after the stop did not land, field holds ' + JSON.stringify(input.value));
+""")
+    # The pause slider starts at 30 s and reaches ten minutes (the start and end sounds are
+    # played by Windows, see the stop_tone unit tests).
+    failed += ar_probe('bvs01', 'dictation: the pause slider goes from 30 s to 10 min', 'index', '880x600', '<script>window.__SEED_SETTINGS__ = { ui_flags: { voice: true, voiceAutoStop: true } };</script>\n', r"""
     await bootReady();
     const btn = document.getElementById('voice-btn');
     btn.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
@@ -124,5 +144,139 @@ def run(browser, tmp):
       await sleep(50);
       if (out.textContent.indexOf('10') < 0 || /s$/.test(out.textContent.trim())) errs.push('bvs01: the top of the pause slider reads ' + JSON.stringify(out.textContent));
     }
+""")
+    # A value that differs from its default shows the small reset button; in the dictation menu
+    # it must be as big as in the expert menu, not squeezed by the generic menu button padding.
+    failed += ar_probe('bvr01', 'dictation menu: the reset button beside a changed value is full size', 'index', '880x600', '<script>window.__SEED_SETTINGS__ = { ui_flags: { voice: true, voiceAutoStop: true }, ui_values: { voiceAutoStopSec: 90 } };</script>\n', r"""
+    await bootReady();
+    document.getElementById('voice-btn').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    await sleep(400);
+    const row = document.querySelector('.voice-pop [data-setting-row="voiceAutoStopSec"]');
+    const btn = row && row.querySelector('.expert-row-reset');
+    if (!btn) errs.push('bvr01: no reset button in the changed row');
+    else if (btn.classList.contains('hidden')) errs.push('bvr01: the reset button is hidden for a changed value');
+    else {
+      const r = btn.getBoundingClientRect();
+      const icon = btn.querySelector('svg');
+      const i = icon ? icon.getBoundingClientRect() : { width: 0, height: 0 };
+      if (r.width < 20 || r.height < 20) errs.push('bvr01: the reset button is only ' + r.width + 'x' + r.height);
+      if (i.width < 14 || i.height < 14) errs.push('bvr01: the reset icon is only ' + i.width + 'x' + i.height);
+    }
+""")
+    # The model manager button sits in the engine row, right of the engine choice, only for Whisper.
+    failed += ar_probe('bvm01', 'dictation menu: a Models button right of the engine choice opens the model manager', 'index', '880x600', '<script>window.__SEED_SETTINGS__ = { ui_flags: { voice: true }, ui_texts: { voiceEngine: "whisper" } };</script>\n', r"""
+    await bootReady();
+    document.getElementById('voice-btn').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    await sleep(400);
+    const pop = () => document.querySelector('.voice-pop:not(.hidden)');
+    const p = pop();
+    const row = p && p.querySelector('[data-setting-row="voiceEngine"]');
+    const btn = row && row.querySelector('.voice-pop-models');
+    const sel = row && row.querySelector('select');
+    if (!btn || !sel) errs.push('bvm01: the models button is not inside the engine row');
+    else {
+      if (btn.classList.contains('hidden') || btn.getBoundingClientRect().width < 20) errs.push('bvm01: the models button is not visible for Whisper');
+      const b = btn.getBoundingClientRect(), s = sel.getBoundingClientRect();
+      if (b.left < s.right - 1 || Math.abs(b.top - s.top) > 6) errs.push('bvm01: the models button is not right of the engine choice: ' + JSON.stringify([b.left, b.top, s.right, s.top]));
+      if (btn.textContent.trim() !== 'Models') errs.push('bvm01: the models button reads ' + JSON.stringify(btn.textContent));
+    }
+    if (/Whisper[- ]?(models|Modelle)/i.test(p ? p.textContent : '')) errs.push('bvm01: the old Whisper models row is still in the menu');
+    if (sel) {
+      sel.value = 'windows';
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      await sleep(300);
+      if (btn && !btn.classList.contains('hidden')) errs.push('bvm01: the models button stays visible for the Windows engine');
+      sel.value = 'whisper';
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      await sleep(300);
+      if (btn && btn.classList.contains('hidden')) errs.push('bvm01: the models button stays hidden after picking Whisper');
+    }
+    if (btn) {
+      btn.click();
+      await sleep(400);
+      if (pop()) errs.push('bvm01: the menu stays open after the models button');
+      if (document.getElementById('whisper-models-modal').classList.contains('hidden')) errs.push('bvm01: the models button did not open the model manager');
+    }
+""")
+    # A pulsing dot marks where the text will land from the moment a phrase is handed to the engine
+    # until its text, an empty result, an error or the end of the session arrives.
+    failed += ar_probe('bvd01', 'dictation: a dot at the insertion point while a phrase is recognized, gone on every result and end', 'index', '1000x780', '<script>window.__SEED_SETTINGS__ = { ui_flags: { voiceInterim: false } };</script>\n', r"""
+    await bootReady();
+    const btn = document.getElementById('voice-btn');
+    const input = document.getElementById('input');
+    const dot = () => document.querySelector('.voice-dot');
+    const dotC = (d) => { const r = d.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+    let token = 0;
+    const begin = async (value) => {
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.setSelectionRange(value.length, value.length);
+      btn.click(); await sleep(150);
+      token += 1;
+      window.__FIRE__('voice-partial', { id: 1, token, text: '' });
+      await sleep(50);
+      if (dot()) errs.push('bvd01: a dot shows before any phrase was handed over');
+    };
+    // 1. Empty field: the dot sits at the start of the first line.
+    await begin('');
+    window.__FIRE__('voice-phrase-end', { id: 1, token });
+    await sleep(100);
+    const d1 = dot();
+    if (!d1) errs.push('bvd01: no dot after the phrase end');
+    const cs = getComputedStyle(input), box = input.getBoundingClientRect();
+    const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2;
+    const wantX = box.left + input.clientLeft + parseFloat(cs.paddingLeft);
+    const wantY = box.top + input.clientTop + parseFloat(cs.paddingTop) + lh / 2;
+    const c1 = (d1 ? dotC(d1) : { x: -999, y: -999 });
+    if (Math.abs(c1.x - wantX) > 4 || Math.abs(c1.y - wantY) > 4) errs.push('bvd01: the dot is not within 4 px of the caret: ' + JSON.stringify([c1, wantX, wantY]));
+    // 2. The text arrives: the dot is gone.
+    window.__FIRE__('voice-text', { id: 1, token, text: 'hello' });
+    await sleep(100);
+    if (dot()) errs.push('bvd01: the dot stays after the text arrived');
+    window.__FIRE__('voice-stopped', { id: 1, token, reason: 'manual' });
+    await sleep(100);
+    // 3. Two lines in the field: the caret is on the third line, so the dot is two lines lower.
+    await begin('one\ntwo\n');
+    window.__FIRE__('voice-phrase-end', { id: 1, token });
+    await sleep(100);
+    const d3 = dot();
+    if (!d3) errs.push('bvd01: no dot below existing lines');
+    else {
+      const b3 = input.getBoundingClientRect(), c3 = dotC(d3); const rowH = (input.scrollHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)) / 3;
+      const wx = b3.left + input.clientLeft + parseFloat(cs.paddingLeft), wy = b3.top + input.clientTop + parseFloat(cs.paddingTop) - input.scrollTop + 2.5 * rowH;
+      if (Math.abs(c3.x - wx) > 4 || Math.abs(c3.y - wy) > 4) errs.push('bvd01: the dot is not on the third line: ' + JSON.stringify([c3, wx, wy]));
+    }
+    // 4. Two phrases waiting: the dot stays until the second one is in.
+    window.__FIRE__('voice-phrase-end', { id: 1, token });
+    await sleep(60);
+    window.__FIRE__('voice-text', { id: 1, token, text: 'first' });
+    await sleep(100);
+    if (!dot()) errs.push('bvd01: the dot vanished while a second phrase is still being recognized');
+    window.__FIRE__('voice-text', { id: 1, token, text: 'second' });
+    await sleep(100);
+    if (dot()) errs.push('bvd01: the dot stays after the last text arrived');
+    // 5. A phrase that came out empty ends with an empty partial.
+    window.__FIRE__('voice-phrase-end', { id: 1, token });
+    await sleep(60);
+    if (!dot()) errs.push('bvd01: no dot for the next phrase');
+    window.__FIRE__('voice-partial', { id: 1, token, text: '' });
+    await sleep(100);
+    if (dot()) errs.push('bvd01: the dot stays after an empty result');
+    // 6. An error and a stop remove it.
+    window.__FIRE__('voice-phrase-end', { id: 1, token });
+    await sleep(60);
+    window.__FIRE__('voice-error', { id: 1, token, code: 'voice-failed' });
+    await sleep(150);
+    if (dot()) errs.push('bvd01: the dot stays after an error');
+    await begin('');
+    window.__FIRE__('voice-phrase-end', { id: 1, token });
+    await sleep(60);
+    window.__FIRE__('voice-stopped', { id: 1, token, reason: 'manual' });
+    await sleep(100);
+    if (dot()) errs.push('bvd01: the dot stays after the session ended');
+    // 7. A phrase end of an old session shows nothing.
+    window.__FIRE__('voice-phrase-end', { id: 1, token });
+    await sleep(60);
+    if (dot()) errs.push('bvd01: a phrase end outside a session shows a dot');
 """)
     return failed

@@ -2,7 +2,7 @@ use super::*;
 use crate::whisper_audio::*;
 use crate::whisper_engine::*;
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -979,7 +979,19 @@ fn an_empty_final_pass_without_a_preview_is_not_tried_again() {
     // Previews off: nothing was shown, so an empty phrase stays empty.
     let (outcome, log) = run_with_previews(clip, previewing("unused", "", "should not appear"), false);
     assert_eq!(outcome.phrases, 0);
-    assert!(log.is_empty(), "{log:?}");
+    // Only the empty end-of-phrase partial: no text, and no second pass.
+    assert!(log.iter().all(|e| e.0 == "partial" && e.1.is_empty()), "{log:?}");
+}
+
+#[test]
+fn an_empty_final_pass_for_the_phrase_the_stop_cut_off_is_tried_once_more() {
+    // No pause after the speech: the stop ends the phrase in the middle, and with the live
+    // preview off nothing was shown, yet the cut-off words must not be lost.
+    let clip = cat(&[quiet(0.5), talk(3.0)]);
+    let (outcome, log) = run_with_previews(clip, previewing("unused", "", "the words before the stop"), false);
+    assert_eq!(outcome.phrases, 1, "{log:?}");
+    let texts: Vec<&str> = log.iter().filter(|e| e.0 == "text").map(|e| e.1.as_str()).collect();
+    assert_eq!(texts, ["the words before the stop"], "{log:?}");
 }
 
 #[test]
@@ -1034,4 +1046,77 @@ fn the_end_of_listening_is_reported_before_the_last_phrase_is_written() {
     let log = log.lock().unwrap().clone();
     assert_eq!(log, vec![("ended", "silence".to_string()), ("text", "late text".to_string())]);
     assert!(started.elapsed() < Duration::from_secs(10));
+}
+
+// The number of pulls made when the start hook fired, per firing, so a sound cannot play for a
+// microphone that has not delivered anything yet.
+fn pulls_when_the_start_hook_fired(empty_first: usize, audio: Vec<f32>) -> Vec<usize> {
+    let (tx, rx) = mpsc::channel();
+    let pulls = Arc::new(AtomicUsize::new(0));
+    let fired: Arc<Mutex<Vec<usize>>> = Arc::default();
+    let (p, f) = (pulls.clone(), fired.clone());
+    let started: Box<dyn Fn() + Send> = Box::new(move || f.lock().unwrap().push(p.load(Ordering::SeqCst)));
+    let mut inner = clip_feed(audio, tx);
+    let mut empties = empty_first;
+    let mut feed = move || -> Result<Vec<f32>, &'static str> {
+        pulls.fetch_add(1, Ordering::SeqCst);
+        if empties > 0 {
+            empties -= 1;
+            return Ok(Vec::new());
+        }
+        inner()
+    };
+    let (_texts, sink) = collector();
+    let hooks = LiveHooks { listening_started: Some(started), ..Default::default() };
+    run_pipeline_with(&config(60, 600), Box::new(previewing("", "", "")), &mut feed, &rx, &Arc::new(AtomicBool::new(false)), sink, hooks);
+    let fired = fired.lock().unwrap().clone();
+    fired
+}
+
+#[test]
+fn the_start_hook_fires_once_after_the_first_pull_that_returns_audio() {
+    assert_eq!(pulls_when_the_start_hook_fired(4, quiet(0.5)), vec![5]);
+    assert_eq!(pulls_when_the_start_hook_fired(0, quiet(0.5)), vec![1]);
+}
+
+#[test]
+fn the_start_hook_stays_silent_while_the_microphone_delivers_nothing() {
+    assert!(pulls_when_the_start_hook_fired(3, Vec::new()).is_empty());
+}
+
+// Runs a clip with the phrase-end hook logged next to the texts and partials.
+fn run_with_phrase_hook(clip: Vec<f32>, engine: Box<dyn Transcribe + Send>, cfg: SessionConfig) -> Vec<(&'static str, String)> {
+    let (tx, rx) = mpsc::channel();
+    let log: Log = Arc::default();
+    let (l1, l2, l3) = (log.clone(), log.clone(), log.clone());
+    let on_text: TextSink = Arc::new(move |t| l1.lock().unwrap().push(("text", t)));
+    let on_partial: TextSink = Arc::new(move |t| l2.lock().unwrap().push(("partial", t)));
+    let end: Box<dyn Fn() + Send> = Box::new(move || l3.lock().unwrap().push(("phrase-end", String::new())));
+    let mut feed = clip_feed(clip, tx);
+    let hooks = LiveHooks { partial: Some(on_partial), phrase_end: Some(end), ..Default::default() };
+    run_pipeline_with(&cfg, engine, &mut feed, &rx, &Arc::new(AtomicBool::new(false)), on_text, hooks);
+    let out = log.lock().unwrap().clone();
+    out
+}
+
+#[test]
+fn a_phrase_end_is_reported_when_the_phrase_is_handed_over_not_when_its_text_is_ready() {
+    // A pause closes the phrase; the slow engine needs a while for it.
+    let clip = cat(&[quiet(0.3), talk(1.0), quiet(1.0)]);
+    let log = run_with_phrase_hook(clip, Box::new(Slow), config(0, 600));
+    assert_eq!(log, vec![("phrase-end", String::new()), ("text", "late text".to_string())]);
+}
+
+#[test]
+fn the_phrase_a_stop_cuts_off_is_reported_as_ended_too() {
+    let clip = cat(&[quiet(0.3), talk(1.5)]);
+    let log = run_with_phrase_hook(clip, Box::new(Slow), config(0, 600));
+    assert_eq!(log, vec![("phrase-end", String::new()), ("text", "late text".to_string())]);
+}
+
+#[test]
+fn a_phrase_without_text_ends_with_an_empty_partial_after_its_phrase_end() {
+    let clip = cat(&[quiet(0.3), talk(1.0), quiet(1.0)]);
+    let log = run_with_phrase_hook(clip, Box::new(previewing("unused", "", "")), config(0, 600));
+    assert_eq!(log, vec![("phrase-end", String::new()), ("partial", String::new())]);
 }

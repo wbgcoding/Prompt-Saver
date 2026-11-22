@@ -34,6 +34,41 @@ fn edit_distance(a: &[String], b: &[String]) -> usize {
     prev[b.len()]
 }
 
+// The words of `text` that are spoken completely when `share` of the clip has played, taking
+// every word to last as long as its letters plus one.
+fn spoken_before(text: &str, share: f64) -> String {
+    let all: Vec<&str> = text.split_whitespace().collect();
+    let total: usize = all.iter().map(|w| w.chars().count() + 1).sum();
+    let mut used = 0usize;
+    let mut kept = Vec::new();
+    for w in all {
+        used += w.chars().count() + 1;
+        if used as f64 <= share * total as f64 {
+            kept.push(w);
+        }
+    }
+    kept.join(" ")
+}
+
+// Errors against the words spoken before a stop: the word cut in half by the stop may or may
+// not have been heard, so a trailing extra word is not counted.
+fn prefix_errors(reference: &[String], heard: &[String]) -> usize {
+    let all = edit_distance(reference, heard);
+    match heard.split_last() {
+        Some((_, rest)) => all.min(edit_distance(reference, rest)),
+        None => all,
+    }
+}
+
+#[test]
+fn the_words_before_a_stop_are_counted_without_the_cut_word() {
+    let w = |s: &str| words(s);
+    assert_eq!(spoken_before("aa bb cc dd", 0.5), "aa bb");
+    assert_eq!(prefix_errors(&w("a b c"), &w("a b c d")), 0);
+    assert_eq!(prefix_errors(&w("a b c"), &w("a b")), 1);
+    assert_eq!(prefix_errors(&w("a b c"), &[]), 3);
+}
+
 #[test]
 fn word_error_rate_counts_each_kind_of_mistake() {
     let w = |s: &str| words(s);
@@ -132,6 +167,9 @@ fn with_hiss(clean: &[f32]) -> Vec<f32> {
 //   WHISPER_EVAL_DIR=<dir> cargo test --lib whisper_live_replay -- --ignored --nocapture
 //
 // WHISPER_EVAL_MODEL picks the model (default small), WHISPER_EVAL_ONLY filters clip names.
+// WHISPER_EVAL_STOP_AT=0.6 presses stop at that share of each clip, usually in the middle of a
+// word, and then asks for the words spoken up to there (word error rate of that prefix at most
+// 15 %); WHISPER_EVAL_INTERIM=0 runs without the live preview.
 #[cfg(feature = "whisper")]
 #[test]
 #[ignore = "needs model files and clips on disk (WHISPER_EVAL_DIR)"]
@@ -157,9 +195,19 @@ fn whisper_live_replay() {
     clips.sort();
     for clip in &clips {
         let (rate, mono) = crate::whisper_audio::parse_wav(&fs::read(clip).expect("clip")).expect("wav");
-        let clean = crate::whisper_audio::resample_to_16k(&mono, rate);
+        let mut clean = crate::whisper_audio::resample_to_16k(&mono, rate);
+        let full_reference = fs::read_to_string(clip.with_extension("txt")).unwrap_or_default();
+        let stop_at: Option<f64> = std::env::var("WHISPER_EVAL_STOP_AT").ok().and_then(|v| v.parse().ok());
+        let interim = std::env::var("WHISPER_EVAL_INTERIM").map_or(true, |v| v != "0");
+        let lang: &'static str = if clip.file_name().is_some_and(|n| n.to_string_lossy().starts_with("en")) { "en" } else { "de" };
+        let reference = match stop_at {
+            Some(share) => {
+                clean.truncate((clean.len() as f64 * share) as usize);
+                spoken_before(&full_reference, share)
+            }
+            None => full_reference,
+        };
         let hiss = with_hiss(&clean);
-        let reference = fs::read_to_string(clip.with_extension("txt")).unwrap_or_default();
         for (noise, audio) in [("clean", &clean), ("hiss", &hiss)] {
             for (vad, dir) in [("vad", &with_vad), ("novad", &without_vad)] {
                 let engine = crate::whisper_engine::real::build_engine(model, dir, Arc::new(AtomicBool::new(false))).expect("engine");
@@ -188,15 +236,15 @@ fn whisper_live_replay() {
                 // The stop button, pressed right after the clip; the sender stays alive so the
                 // session drains what is queued instead of treating it as a shutdown.
                 let stopper = std::thread::spawn(move || {
-                    std::thread::sleep(Duration::from_millis(clip_ms + 200));
+                    std::thread::sleep(Duration::from_millis(clip_ms + if stop_at.is_some() { 0 } else { 200 }));
                     let _ = stop_tx.send("manual");
                     std::thread::sleep(Duration::from_secs(120));
                 });
-                let cfg = SessionConfig { lang: Some("de"), auto_stop_sec: 0, max_sec: 600, poll: Duration::from_millis(100), interim: true };
+                let cfg = SessionConfig { lang: Some(lang), auto_stop_sec: 0, max_sec: 600, poll: Duration::from_millis(100), interim };
                 let outcome = run_pipeline_with(&cfg, engine, &mut pull, &stop_rx, &Arc::new(AtomicBool::new(false)), on_text, LiveHooks { partial: Some(on_partial), ..Default::default() });
                 drop(stopper);
                 let heard = finals.lock().unwrap().join(" ");
-                let e = edit_distance(&words(&reference), &words(&heard));
+                let e = prefix_errors(&words(&reference), &words(&heard));
                 println!(
                     "=== {} {noise} {vad}: {} phrases, {e}/{} word errors, done {} ms after the stop",
                     clip.file_stem().unwrap().to_string_lossy(),
@@ -206,6 +254,10 @@ fn whisper_live_replay() {
                 );
                 for line in log.lock().unwrap().iter() {
                     println!("  {line}");
+                }
+                if stop_at.is_some() {
+                    let n = words(&reference).len().max(1);
+                    assert!(e * 100 <= n * 15, "{} {noise} {vad}: {e}/{n} word errors in the words spoken before the stop, heard: {heard:?}", clip.display());
                 }
             }
         }

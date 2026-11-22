@@ -111,6 +111,13 @@ pub(crate) struct VoiceTextEvent {
     pub(crate) text: String,
 }
 
+// Payload for voice-phrase-end: a phrase was handed over to be recognized.
+#[derive(Serialize, Clone)]
+pub(crate) struct VoicePhraseEndEvent {
+    pub(crate) id: u64,
+    pub(crate) token: u64,
+}
+
 // Payload for voice-stopped.
 #[derive(Serialize, Clone)]
 pub(crate) struct VoiceStoppedEvent {

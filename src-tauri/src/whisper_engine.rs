@@ -182,18 +182,24 @@ const INTERIM_STEP_SAMPLES: usize = WHISPER_RATE as usize * 7 / 10;
 // What the worker is handed: a finished phrase, or a snapshot of the phrase still being spoken
 // with the flag that makes it worthless once that phrase is finished.
 enum Job {
-    Final(Vec<f32>),
+    // The flag marks the phrase a stop cut off: its audio ends mid-word, so the engine's voice
+    // filter may take it for no speech at all.
+    Final(Vec<f32>, bool),
     Preview(Vec<f32>, Arc<AtomicBool>),
 }
 
 pub(crate) type TextSink = Arc<dyn Fn(String) + Send + Sync>;
 
 // What a live session reports besides the final text: the preview of the phrase being spoken,
-// and the moment listening ends (with its reason), before the queued phrases are written out.
+// the moment the microphone first delivers audio, the moment listening ends (with its
+// reason), before the queued phrases are written out, and every phrase handed over to be
+// recognized (the window shows that the text is on its way).
 #[derive(Default)]
 pub(crate) struct LiveHooks {
     pub(crate) partial: Option<TextSink>,
+    pub(crate) listening_started: Option<Box<dyn Fn() + Send>>,
     pub(crate) listening_ended: Option<Box<dyn Fn(&'static str) + Send>>,
+    pub(crate) phrase_end: Option<Box<dyn Fn() + Send>>,
 }
 
 // The session without a live preview; see run_pipeline_with.
@@ -261,13 +267,14 @@ pub(crate) fn run_pipeline_with(
                         }
                     }
                 }
-                Job::Final(phrase) => match engine.transcribe(&phrase, lang) {
+                Job::Final(phrase, cut_by_stop) => match engine.transcribe(&phrase, lang) {
                     Ok(raw) => {
                         let mut text = clean_text(&raw);
-                        // The person saw words for this phrase, so an empty final pass is the
-                        // engine's mistake (its voice filter can drop a short sentence whole):
-                        // one more pass the way the preview read it, so the sentence is not lost.
-                        if text.is_empty() && preview_shown && !w_abort.load(Ordering::SeqCst) {
+                        // The person saw words for this phrase, or the stop cut it off while it
+                        // was spoken, so an empty final pass is the engine's mistake (its voice
+                        // filter can drop a short or cut-off sentence whole): one more pass the
+                        // way the preview read it, so the sentence is not lost.
+                        if text.is_empty() && (preview_shown || cut_by_stop) && !w_abort.load(Ordering::SeqCst) {
                             let keep = Arc::new(AtomicBool::new(false));
                             if let Ok(again) = engine.transcribe_cancellable(&phrase, lang, &keep) {
                                 text = clean_text(&again);
@@ -277,7 +284,9 @@ pub(crate) fn run_pipeline_with(
                         if !aborted && !text.is_empty() {
                             w_heard.fetch_add(1, Ordering::SeqCst);
                             on_text(text);
-                        } else if !aborted && preview_shown {
+                        } else if !aborted {
+                            // A phrase that came out empty ends with an empty partial: it clears
+                            // a shown preview and tells the window nothing more is coming for it.
                             if let Some(p) = &w_partial {
                                 p(String::new());
                             }
@@ -301,18 +310,22 @@ pub(crate) fn run_pipeline_with(
     // The running preview's cancel flag, and how long its phrase was when it was taken.
     let mut preview_cancel: Option<Arc<AtomicBool>> = None;
     let mut preview_len = 0usize;
-    let send_final = |phrase: Vec<f32>, preview_cancel: &mut Option<Arc<AtomicBool>>| {
+    let send_final = |phrase: Vec<f32>, cut_by_stop: bool, preview_cancel: &mut Option<Arc<AtomicBool>>| {
         if let Some(c) = preview_cancel.take() {
             c.store(true, Ordering::SeqCst);
         }
         pending.fetch_add(1, Ordering::SeqCst);
-        let _ = job_tx.send(Job::Final(phrase));
+        let _ = job_tx.send(Job::Final(phrase, cut_by_stop));
+        if let Some(end) = &hooks.phrase_end {
+            end();
+        }
     };
 
     let started = Instant::now();
     let mut idle_since = started;
     let mut segmenter = Segmenter::new();
     let mut loop_error: Option<&'static str> = None;
+    let mut heard_mic = false;
     let reason: &'static str = loop {
         match stop_rx.recv_timeout(cfg.poll) {
             Ok(r) => break r,
@@ -325,8 +338,15 @@ pub(crate) fn run_pipeline_with(
         }
         match pull() {
             Ok(samples) => {
+                // The microphone is open once audio arrives; until then a pull returns nothing.
+                if !heard_mic && !samples.is_empty() {
+                    heard_mic = true;
+                    if let Some(started) = &hooks.listening_started {
+                        started();
+                    }
+                }
                 for phrase in segmenter.push(&samples) {
-                    send_final(phrase, &mut preview_cancel);
+                    send_final(phrase, false, &mut preview_cancel);
                     preview_len = 0;
                 }
                 if segmenter.speaking() {
@@ -364,11 +384,11 @@ pub(crate) fn run_pipeline_with(
         // loop before its pull), then the phrase in progress.
         if let Ok(samples) = pull() {
             for phrase in segmenter.push(&samples) {
-                send_final(phrase, &mut preview_cancel);
+                send_final(phrase, false, &mut preview_cancel);
             }
         }
         if let Some(last) = segmenter.flush() {
-            send_final(last, &mut preview_cancel);
+            send_final(last, true, &mut preview_cancel);
         }
         if let Some(c) = preview_cancel.take() {
             c.store(true, Ordering::SeqCst);
@@ -623,13 +643,21 @@ pub(crate) mod real {
         let on_partial: TextSink = Arc::new(move |text| {
             let _ = app.emit("voice-partial", VoiceTextEvent { id, token, text });
         });
-        // The chime sounds the moment listening ends on its own, not once the last phrase is out.
-        let listening_ended: Box<dyn Fn(&'static str) + Send> = Box::new(|reason| {
-            if crate::stop_tone::is_automatic_stop(reason) {
-                crate::stop_tone::play_stop_chime();
-            }
+        // The sounds mark the microphone opening and closing, not the last phrase being written out.
+        let app = a.app.clone();
+        let listening_started: Box<dyn Fn() + Send> = Box::new(move || crate::stop_tone::play_start_sound(&app));
+        let app = a.app.clone();
+        let listening_ended: Box<dyn Fn(&'static str) + Send> = Box::new(move |reason| crate::stop_tone::play_end_sound(&app, reason));
+        let app = a.app.clone();
+        let phrase_end: Box<dyn Fn() + Send> = Box::new(move || {
+            let _ = app.emit("voice-phrase-end", VoicePhraseEndEvent { id, token });
         });
-        let hooks = LiveHooks { partial: Some(on_partial), listening_ended: Some(listening_ended) };
+        let hooks = LiveHooks {
+            partial: Some(on_partial),
+            listening_started: Some(listening_started),
+            listening_ended: Some(listening_ended),
+            phrase_end: Some(phrase_end),
+        };
         run_pipeline_with(cfg, engine, &mut pull, &a.stop_rx, &abort, on_text, hooks)
     }
 

@@ -453,6 +453,7 @@ export function endVoiceUi() {
   voiceTargetEl = null;
   voiceInterim = null;
   voiceResolvedLang = "";
+  resetVoiceDot();
   setVoiceBtnState(null, null);
   voiceActiveBtn = null;
 }
@@ -462,6 +463,7 @@ export async function startVoice(target, btn) {
   voiceTargetEl = target;
   voiceActiveBtn = btn;
   voiceInterim = null;
+  resetVoiceDot();
   voiceArmCancelled = false;
   voiceToken = (voiceToken % 1e9) + 1;
   setVoiceBtnState(btn, "is-arming");
@@ -594,19 +596,26 @@ function openVoicePop(anchorEl) {
   const title = document.createElement("div");
   title.className = "voice-pop-title";
   title.textContent = t("voicePopTitle");
-  // The local engine's own rows: the engine choice, its microphone and the model manager (the
-  // last two only while the local engine is picked, as in the expert menu).
+  // The local engine's own controls: the model manager button right of the engine choice and the
+  // microphone row below it (both only while the local engine is picked, as in the expert menu).
   const models = document.createElement("button");
   models.type = "button";
-  models.className = "ghost-btn expert-action voice-pop-models";
-  models.textContent = t("whisperModels");
+  models.className = "ghost-btn voice-pop-models";
+  models.textContent = t("whisperModelsShort");
+  models.title = t("whisperModels");
   models.addEventListener("click", () => { closeVoicePop(); openWhisperModels(); });
+  const engineRow = dropdownRow("voiceEngine");
+  const engineSelect = engineRow.querySelector("select");
+  const engineLine = document.createElement("div");
+  engineLine.className = "voice-pop-engine-line";
+  engineSelect.replaceWith(engineLine);
+  engineLine.append(engineSelect, models);
   voicePop.append(
     title,
-    dropdownRow("voiceEngine"), dropdownRow("voiceMic"), models,
+    engineRow, dropdownRow("voiceMic"),
     dropdownRow("voiceLang"), dropdownRow("voiceInsert"),
     flagRow("voiceAutoStop"), valueRow("voiceAutoStopSec"),
-    flagRow("voicePunct"), flagRow("voiceInterim"),
+    flagRow("voicePunct"), flagRow("voiceInterim"), flagRow("voiceSounds"),
   );
   syncVoicePopGate();
   placePopover(voicePop, anchorEl.getBoundingClientRect());
@@ -720,6 +729,87 @@ export function voiceWatchDiscard(el) {
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"].includes(e.key)) discard();
   });
 }
+// ---- The working dot: where the recognized text will land ----
+// From the moment a phrase is handed over to be recognized until its text arrives, a small
+// pulsing dot marks the spot in the field. Nothing else shows there while the engine works
+// (the live preview is optional and only covers a phrase still being spoken).
+let voiceDotEl = null;
+let voiceDotWaiting = 0; // phrases handed over whose text (or empty result) has not come yet
+const MIRROR_PROPS = [
+  "fontFamily", "fontSize", "fontWeight", "fontStyle", "fontVariant", "letterSpacing", "wordSpacing",
+  "textTransform", "textIndent", "tabSize", "lineHeight", "direction", "wordBreak",
+  "paddingTop", "paddingRight", "paddingBottom", "paddingLeft",
+];
+// The position of the gap before character `index` of a textarea or input, relative to the top
+// left of its padding box with the scroll offset not yet taken off: the text up to the gap is
+// laid out in a hidden copy with the same font, padding, width and wrapping, followed by a marker.
+export function caretPoint(el, index) {
+  const cs = getComputedStyle(el);
+  const mirror = document.createElement("div");
+  const st = mirror.style;
+  for (const p of MIRROR_PROPS) st[p] = cs[p];
+  const pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+  st.boxSizing = "content-box";
+  st.width = Math.max(0, el.clientWidth - pad) + "px";
+  st.position = "absolute";
+  st.visibility = "hidden";
+  st.left = "-9999px";
+  st.top = "0";
+  st.border = "0";
+  st.whiteSpace = el.tagName === "TEXTAREA" ? "pre-wrap" : "pre";
+  st.overflowWrap = "break-word";
+  mirror.textContent = el.value.slice(0, index);
+  const mark = document.createElement("span");
+  mark.textContent = "\u200b";
+  mirror.appendChild(mark);
+  document.body.appendChild(mirror);
+  const point = { x: mark.offsetLeft, y: mark.offsetTop, h: mark.offsetHeight };
+  mirror.remove();
+  return point;
+}
+// Where the next recognized text goes in `el`: at the cursor or at the end, as insertVoiceText does.
+function voiceLandingIndex(el) {
+  return txt("voiceInsert") === "end" ? el.value.length : (el.selectionStart ?? el.value.length);
+}
+export function hideVoiceDot() {
+  if (voiceDotEl) voiceDotEl.remove();
+  voiceDotEl = null;
+}
+// Puts the dot (making it if needed) at the landing spot; hides it when the field cannot show
+// one: no visible field (the hotkey buffer), or the spot scrolled out of the field.
+export function placeVoiceDot() {
+  const el = voiceTargetEl;
+  if (!el || !el.isConnected || el.classList.contains("hidden") || !el.getClientRects().length) { hideVoiceDot(); return; }
+  const box = el.getBoundingClientRect();
+  const pt = caretPoint(el, voiceLandingIndex(el));
+  const x = box.left + el.clientLeft + pt.x - el.scrollLeft;
+  const y = box.top + el.clientTop + pt.y - el.scrollTop;
+  if (y < box.top || y + pt.h > box.bottom || x < box.left || x > box.right) { hideVoiceDot(); return; }
+  if (!voiceDotEl) {
+    voiceDotEl = document.createElement("div");
+    voiceDotEl.className = "voice-dot";
+    voiceDotEl.setAttribute("aria-hidden", "true");
+    document.body.appendChild(voiceDotEl);
+  }
+  voiceDotEl.style.left = (x - 1) + "px";
+  voiceDotEl.style.top = (y + pt.h / 2 - 4) + "px";
+}
+// A phrase was handed over to the engine: its text is on its way.
+export function voicePhraseHandedOver() {
+  voiceDotWaiting++;
+  // A shown live preview already marks the spot.
+  if (!voiceInterim) placeVoiceDot();
+}
+// A phrase's result came (text, or an empty result): the dot stays while more are on their way.
+export function voicePhraseResolved() {
+  if (voiceDotWaiting > 0) voiceDotWaiting--;
+  if (voiceDotWaiting > 0 && !voiceInterim) placeVoiceDot();
+  else hideVoiceDot();
+}
+export function resetVoiceDot() {
+  voiceDotWaiting = 0;
+  hideVoiceDot();
+}
 // The global dictation hotkey has no visible field (the window is never brought forward), so
 // it targets this detached textarea. It is never added to the DOM but rides the same
 // insertVoiceText/voiceJoiner pipeline as the two visible buttons.
@@ -774,10 +864,18 @@ export function bindDictation() {
     const payload = e.payload || {};
     if (!voiceEventIsMine(payload)) return; // a late partial is ignored, not delivered
     resolveVoiceArming();
-    // An empty partial is only a sign of life (the local engine sends one when the microphone
-    // opens): it inserts nothing, not even a joining space, unless it clears a live partial.
+    // An empty partial is a sign of life (the local engine sends one when the microphone
+    // opens) or, after a phrase was handed over, that the phrase held no text.
+    if (!payload.text && voiceDotWaiting > 0) voicePhraseResolved();
+    else if (payload.text) hideVoiceDot();
+    // It inserts nothing, not even a joining space, unless it clears a live partial.
     if (!payload.text && !voiceInterim) return;
     insertVoiceText(payload.text || "", true);
+  });
+  listen("voice-phrase-end", (e) => {
+    const payload = e.payload || {};
+    if (!voiceEventIsMine(payload)) return;
+    voicePhraseHandedOver();
   });
   listen("voice-text", (e) => {
     const payload = e.payload || {};
@@ -785,7 +883,14 @@ export function bindDictation() {
     resolveVoiceArming();
     const processed = applyVoiceCommands(payload.text || "", { punct: flag("voicePunct"), autoCaps: flag("voiceAutoCaps"), lang: voiceLangCode() });
     insertVoiceText(processed, false);
+    voicePhraseResolved();
   });
+  // The dot follows its spot when the field scrolls or resizes, or the cursor moves.
+  const refreshVoiceDot = () => { if (voiceDotEl) placeVoiceDot(); };
+  window.addEventListener("resize", refreshVoiceDot);
+  document.addEventListener("scroll", refreshVoiceDot, true);
+  document.addEventListener("keyup", refreshVoiceDot, true);
+  document.addEventListener("click", refreshVoiceDot, true);
   // The end of a session, from voice-stopped or from the voice-error that precedes it: resets
   // the UI and hands a hotkey session's text on (an ended-with-error session may already hold some).
   const finishVoiceSession = () => {
