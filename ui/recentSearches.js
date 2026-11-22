@@ -30,6 +30,7 @@ function rsDedupe(list) {
 }
 
 function rsWrite(key, value) {
+  if (settings.ui_texts?.[key] === value) return;
   settings.ui_texts = { ...(settings.ui_texts || {}), [key]: value };
   invoke("set_ui_text", { key, value }).catch(() => {});
 }
