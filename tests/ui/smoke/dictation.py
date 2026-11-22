@@ -126,9 +126,9 @@ def run(browser, tmp):
     await sleep(100);
     if (input.value.trim() !== 'spoken before the stop') errs.push('bvp01: a final text after the stop did not land, field holds ' + JSON.stringify(input.value));
 """)
-    # An automatic end (pause or time limit) plays the short stop tone, a manual stop does not;
-    # the pause slider starts at 30 s and reaches ten minutes.
-    failed += ar_probe('bvs01', 'dictation: the pause slider goes from 30 s to 10 min (the stop chime is played by Windows, see the stop_tone unit tests)', 'index', '880x600', '<script>window.__SEED_SETTINGS__ = { ui_flags: { voice: true, voiceAutoStop: true } };</script>\n', r"""
+    # The pause slider starts at 30 s and reaches ten minutes (the start and end sounds are
+    # played by Windows, see the stop_tone unit tests).
+    failed += ar_probe('bvs01', 'dictation: the pause slider goes from 30 s to 10 min', 'index', '880x600', '<script>window.__SEED_SETTINGS__ = { ui_flags: { voice: true, voiceAutoStop: true } };</script>\n', r"""
     await bootReady();
     const btn = document.getElementById('voice-btn');
     btn.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
@@ -143,6 +143,24 @@ def run(browser, tmp):
       slider.dispatchEvent(new Event('input', { bubbles: true }));
       await sleep(50);
       if (out.textContent.indexOf('10') < 0 || /s$/.test(out.textContent.trim())) errs.push('bvs01: the top of the pause slider reads ' + JSON.stringify(out.textContent));
+    }
+""")
+    # A value that differs from its default shows the small reset button; in the dictation menu
+    # it must be as big as in the expert menu, not squeezed by the generic menu button padding.
+    failed += ar_probe('bvr01', 'dictation menu: the reset button beside a changed value is full size', 'index', '880x600', '<script>window.__SEED_SETTINGS__ = { ui_flags: { voice: true, voiceAutoStop: true }, ui_values: { voiceAutoStopSec: 90 } };</script>\n', r"""
+    await bootReady();
+    document.getElementById('voice-btn').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    await sleep(400);
+    const row = document.querySelector('.voice-pop [data-setting-row="voiceAutoStopSec"]');
+    const btn = row && row.querySelector('.expert-row-reset');
+    if (!btn) errs.push('bvr01: no reset button in the changed row');
+    else if (btn.classList.contains('hidden')) errs.push('bvr01: the reset button is hidden for a changed value');
+    else {
+      const r = btn.getBoundingClientRect();
+      const icon = btn.querySelector('svg');
+      const i = icon ? icon.getBoundingClientRect() : { width: 0, height: 0 };
+      if (r.width < 20 || r.height < 20) errs.push('bvr01: the reset button is only ' + r.width + 'x' + r.height);
+      if (i.width < 14 || i.height < 14) errs.push('bvr01: the reset icon is only ' + i.width + 'x' + i.height);
     }
 """)
     return failed

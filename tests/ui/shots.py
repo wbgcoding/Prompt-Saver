@@ -174,6 +174,7 @@ ACTS = {
     "backup": "$('gear').click(); await sleep(300); $('settings-backup-btn').click(); await sleep(600);",
     "voicepop": "$('voice-btn').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); await sleep(400);",
     "voicepop_whisper": "const core = await import('./core.js'); core.settings.ui_texts = { ...core.settings.ui_texts, voiceEngine: 'whisper' }; core.settings.ui_flags.voiceAutoStop = true; $('voice-btn').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); await sleep(400);",
+    "voicepop_changed": "const core = await import('./core.js'); core.settings.ui_values = { ...core.settings.ui_values, voiceAutoStopSec: 90 }; core.settings.ui_flags.voiceAutoStop = true; $('voice-btn').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); await sleep(400);",
     "voicetoast": "const dict = await import('./dictation.js'); dict.routeVoiceError({ code: 'voice-nothing-heard', mic: 'Microphone Array (Realtek High Definition Audio)' }); await sleep(500);",
     "stats": "$('gear').click(); await sleep(300); $('settings-stats-btn').click(); await sleep(600);",
     # The statistics dialog on each period pill (the default, 30 days, is "stats").
@@ -219,7 +220,7 @@ ACTS = {
 GROUPS = {
     "@settings": ["settings", "settings_end", "expert", "expert_end", "expert_system", "expert_t0", "expert_t1", "expert_t2", "expert_t3", "expert_t4", "expert_t5", "help", "help_capture", "stats", "stats_7", "stats_365", "stats_all", "stats_off", "backup"],
     "@library": ["library", "library_pins", "history"],
-    "@tiles": ["main", "tilemenu", "movefolder", "folderpick", "editor", "editor_long", "editor_tags", "editor_tags_all", "editor_adv", "editor_rotate", "folder", "folders_mix", "folders_mix_small", "voicepop"],
+    "@tiles": ["main", "tilemenu", "movefolder", "folderpick", "editor", "editor_long", "editor_tags", "editor_tags_all", "editor_adv", "editor_rotate", "folder", "folders_mix", "folders_mix_small", "voicepop", "voicepop_changed"],
     "@recording": ["recresult"],
     "@manager": ["manager.html:recs", "manager.html:recs_sel", "manager.html:shots", "manager.html:shots_off", "manager.html:recs_view", "manager.html:shots_view", "manager.html:shots_view_zoom"],
     "manager_shots": ["manager.html:shots"],

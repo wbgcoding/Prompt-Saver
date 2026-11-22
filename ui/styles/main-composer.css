@@ -557,6 +557,10 @@ body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal).over
 /* Narrow box: the label sits above the field, same as paired expert rows. */
 .voice-pop .field.expert-dropdown-row { flex-direction: column; align-items: stretch; }
 .voice-pop .field.expert-dropdown-row .expert-select { align-self: stretch; width: 100%; flex: 0 0 auto; }
+/* The reset button keeps its expert-menu size: the generic menu button padding would squeeze
+   its icon to a sliver. */
+.voice-pop .expert-row-reset { padding: 0; width: 22px; height: 22px; border-radius: 5px; background: none; color: var(--muted); }
+.voice-pop .expert-row-reset:hover { color: var(--accent); background: none; }
 
 /* ---- Prompt chaining ---- */
 /* Two-stage state: first click outlines the button (chain armed for one copy),
