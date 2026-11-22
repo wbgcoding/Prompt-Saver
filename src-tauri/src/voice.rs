@@ -173,7 +173,7 @@ fn fail(step: &str, e: &windows::core::Error) -> &'static str {
 // name rides only on the nothing-heard error, where it is the whole explanation.
 pub(super) fn emit_end(app: &AppHandle, id: u64, token: u64, reason: &str, error: Option<&'static str>, mic: Option<&str>) {
     if crate::stop_tone::is_automatic_stop(reason) {
-        crate::stop_tone::play_stop_chime();
+        crate::stop_tone::play_end_sound();
     }
     emit_end_events(app, id, token, reason, error, mic);
 }

@@ -629,7 +629,7 @@ pub(crate) mod real {
         // The chime sounds the moment listening ends on its own, not once the last phrase is out.
         let listening_ended: Box<dyn Fn(&'static str) + Send> = Box::new(|reason| {
             if crate::stop_tone::is_automatic_stop(reason) {
-                crate::stop_tone::play_stop_chime();
+                crate::stop_tone::play_end_sound();
             }
         });
         let hooks = LiveHooks { partial: Some(on_partial), listening_ended: Some(listening_ended) };

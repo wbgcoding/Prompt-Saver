@@ -9,34 +9,46 @@ fn only_the_ends_nobody_asked_for_get_the_chime() {
     }
 }
 
-#[test]
-fn the_chime_is_short_soft_and_ends_in_silence() {
-    let s = chime_samples();
-    // 0.75 s at 44.1 kHz.
-    assert_eq!(s.len(), 33_075);
-    let loudest = s.iter().map(|v| v.unsigned_abs()).max().unwrap();
-    // Never louder than about a fifth of full scale.
-    assert!(loudest > 6_000 && loudest < 7_500, "{loudest}");
-    // Starts and ends at (near) zero, so it never clicks.
-    assert!(s[0].unsigned_abs() < 50, "{}", s[0]);
-    assert!(s[s.len() - 1].unsigned_abs() < 50, "{}", s[s.len() - 1]);
-    // The second note is still sounding near the end of its first half.
-    let late = &s[s.len() / 2..s.len() / 2 + 2_000];
-    assert!(late.iter().any(|v| v.unsigned_abs() > 500));
+// Zero crossings in a stretch of samples: twice the pitch times its length in seconds.
+fn crossings(s: &[i16]) -> usize {
+    s.windows(2).filter(|w| (w[0] < 0) != (w[1] < 0)).count()
 }
 
 #[test]
-fn the_chime_is_a_valid_wav_file() {
-    let wav = chime_wav();
-    assert_eq!(&wav[0..4], b"RIFF");
-    assert_eq!(&wav[8..16], b"WAVEfmt ");
-    assert_eq!(u32::from_le_bytes(wav[4..8].try_into().unwrap()) as usize, wav.len() - 8);
-    assert_eq!(u16::from_le_bytes(wav[20..22].try_into().unwrap()), 1, "PCM");
-    assert_eq!(u16::from_le_bytes(wav[22..24].try_into().unwrap()), 1, "mono");
-    assert_eq!(u32::from_le_bytes(wav[24..28].try_into().unwrap()), 44_100);
-    assert_eq!(&wav[36..40], b"data");
-    assert_eq!(u32::from_le_bytes(wav[40..44].try_into().unwrap()) as usize, chime_samples().len() * 2);
-    // The same bytes the parser of the speech engine accepts.
-    let (rate, mono) = crate::whisper_audio::parse_wav(&wav).expect("parses");
-    assert_eq!((rate, mono.len()), (44_100, 33_075));
+fn both_sounds_are_short_soft_and_start_and_end_in_silence() {
+    for s in [start_samples(), end_samples()] {
+        // 0.14 s at 44.1 kHz.
+        assert_eq!(s.len(), 6_174);
+        // 30 % of full scale, within one percent.
+        let loudest = s.iter().map(|v| v.unsigned_abs()).max().unwrap();
+        assert!((9_730..=9_930).contains(&loudest), "{loudest}");
+        // Starts and ends at (near) zero, so it never clicks.
+        assert!(s[0].unsigned_abs() < 50, "{}", s[0]);
+        assert!(s[s.len() - 1].unsigned_abs() < 50, "{}", s[s.len() - 1]);
+    }
+}
+
+#[test]
+fn the_start_sound_rises_and_the_end_sound_falls() {
+    let (up, down) = (start_samples(), end_samples());
+    let (early, late) = (200..1_700, 3_500..5_000);
+    assert!(crossings(&up[late.clone()]) > crossings(&up[early.clone()]) + 10);
+    assert!(crossings(&down[early]) > crossings(&down[late]) + 10);
+}
+
+#[test]
+fn the_sounds_are_valid_wav_files() {
+    for (wav, samples) in [(start_wav(), start_samples()), (end_wav(), end_samples())] {
+        assert_eq!(&wav[0..4], b"RIFF");
+        assert_eq!(&wav[8..16], b"WAVEfmt ");
+        assert_eq!(u32::from_le_bytes(wav[4..8].try_into().unwrap()) as usize, wav.len() - 8);
+        assert_eq!(u16::from_le_bytes(wav[20..22].try_into().unwrap()), 1, "PCM");
+        assert_eq!(u16::from_le_bytes(wav[22..24].try_into().unwrap()), 1, "mono");
+        assert_eq!(u32::from_le_bytes(wav[24..28].try_into().unwrap()), 44_100);
+        assert_eq!(&wav[36..40], b"data");
+        assert_eq!(u32::from_le_bytes(wav[40..44].try_into().unwrap()) as usize, samples.len() * 2);
+        // The same bytes the parser of the speech engine accepts.
+        let (rate, mono) = crate::whisper_audio::parse_wav(&wav).expect("parses");
+        assert_eq!((rate, mono.len()), (44_100, 6_174));
+    }
 }
