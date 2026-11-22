@@ -106,6 +106,20 @@ def run(browser, tmp):
     await sleep(100);
     if (input.value.trim() !== 'hello world') errs.push('564-v2: the late final text should replace the partial, field holds ' + JSON.stringify(input.value));
 """)
+    failed += ar_probe('bvp01', 'dictation: a final text that arrives after the stop still lands in the field it was started for (no live preview)', 'index', '1000x780', '<script>window.__SEED_SETTINGS__ = { ui_flags: { voiceInterim: false } };</script>\n', r"""
+    await bootReady();
+    const btn = document.getElementById('voice-btn');
+    const input = document.getElementById('input');
+    input.value = '';
+    btn.click(); await sleep(100);
+    window.__FIRE__('voice-partial', { id: 1, token: 1, text: '' });
+    await sleep(50);
+    window.__FIRE__('voice-stopped', { id: 1, token: 1, reason: 'manual' });
+    await sleep(50);
+    window.__FIRE__('voice-text', { id: 1, token: 1, text: 'spoken before the stop' });
+    await sleep(100);
+    if (input.value.trim() !== 'spoken before the stop') errs.push('bvp01: a final text after the stop did not land, field holds ' + JSON.stringify(input.value));
+""")
     # An automatic end (pause or time limit) plays the short stop tone, a manual stop does not;
     # the pause slider starts at 30 s and reaches ten minutes.
     failed += ar_probe('bvs01', 'dictation: the pause slider goes from 30 s to 10 min (the stop chime is played by Windows, see the stop_tone unit tests)', 'index', '880x600', '<script>window.__SEED_SETTINGS__ = { ui_flags: { voice: true, voiceAutoStop: true } };</script>\n', r"""

@@ -182,7 +182,9 @@ const INTERIM_STEP_SAMPLES: usize = WHISPER_RATE as usize * 7 / 10;
 // What the worker is handed: a finished phrase, or a snapshot of the phrase still being spoken
 // with the flag that makes it worthless once that phrase is finished.
 enum Job {
-    Final(Vec<f32>),
+    // The flag marks the phrase a stop cut off: its audio ends mid-word, so the engine's voice
+    // filter may take it for no speech at all.
+    Final(Vec<f32>, bool),
     Preview(Vec<f32>, Arc<AtomicBool>),
 }
 
@@ -261,13 +263,14 @@ pub(crate) fn run_pipeline_with(
                         }
                     }
                 }
-                Job::Final(phrase) => match engine.transcribe(&phrase, lang) {
+                Job::Final(phrase, cut_by_stop) => match engine.transcribe(&phrase, lang) {
                     Ok(raw) => {
                         let mut text = clean_text(&raw);
-                        // The person saw words for this phrase, so an empty final pass is the
-                        // engine's mistake (its voice filter can drop a short sentence whole):
-                        // one more pass the way the preview read it, so the sentence is not lost.
-                        if text.is_empty() && preview_shown && !w_abort.load(Ordering::SeqCst) {
+                        // The person saw words for this phrase, or the stop cut it off while it
+                        // was spoken, so an empty final pass is the engine's mistake (its voice
+                        // filter can drop a short or cut-off sentence whole): one more pass the
+                        // way the preview read it, so the sentence is not lost.
+                        if text.is_empty() && (preview_shown || cut_by_stop) && !w_abort.load(Ordering::SeqCst) {
                             let keep = Arc::new(AtomicBool::new(false));
                             if let Ok(again) = engine.transcribe_cancellable(&phrase, lang, &keep) {
                                 text = clean_text(&again);
@@ -301,12 +304,12 @@ pub(crate) fn run_pipeline_with(
     // The running preview's cancel flag, and how long its phrase was when it was taken.
     let mut preview_cancel: Option<Arc<AtomicBool>> = None;
     let mut preview_len = 0usize;
-    let send_final = |phrase: Vec<f32>, preview_cancel: &mut Option<Arc<AtomicBool>>| {
+    let send_final = |phrase: Vec<f32>, cut_by_stop: bool, preview_cancel: &mut Option<Arc<AtomicBool>>| {
         if let Some(c) = preview_cancel.take() {
             c.store(true, Ordering::SeqCst);
         }
         pending.fetch_add(1, Ordering::SeqCst);
-        let _ = job_tx.send(Job::Final(phrase));
+        let _ = job_tx.send(Job::Final(phrase, cut_by_stop));
     };
 
     let started = Instant::now();
@@ -326,7 +329,7 @@ pub(crate) fn run_pipeline_with(
         match pull() {
             Ok(samples) => {
                 for phrase in segmenter.push(&samples) {
-                    send_final(phrase, &mut preview_cancel);
+                    send_final(phrase, false, &mut preview_cancel);
                     preview_len = 0;
                 }
                 if segmenter.speaking() {
@@ -364,11 +367,11 @@ pub(crate) fn run_pipeline_with(
         // loop before its pull), then the phrase in progress.
         if let Ok(samples) = pull() {
             for phrase in segmenter.push(&samples) {
-                send_final(phrase, &mut preview_cancel);
+                send_final(phrase, false, &mut preview_cancel);
             }
         }
         if let Some(last) = segmenter.flush() {
-            send_final(last, &mut preview_cancel);
+            send_final(last, true, &mut preview_cancel);
         }
         if let Some(c) = preview_cancel.take() {
             c.store(true, Ordering::SeqCst);

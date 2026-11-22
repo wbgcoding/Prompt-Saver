@@ -983,6 +983,17 @@ fn an_empty_final_pass_without_a_preview_is_not_tried_again() {
 }
 
 #[test]
+fn an_empty_final_pass_for_the_phrase_the_stop_cut_off_is_tried_once_more() {
+    // No pause after the speech: the stop ends the phrase in the middle, and with the live
+    // preview off nothing was shown, yet the cut-off words must not be lost.
+    let clip = cat(&[quiet(0.5), talk(3.0)]);
+    let (outcome, log) = run_with_previews(clip, previewing("unused", "", "the words before the stop"), false);
+    assert_eq!(outcome.phrases, 1, "{log:?}");
+    let texts: Vec<&str> = log.iter().filter(|e| e.0 == "text").map(|e| e.1.as_str()).collect();
+    assert_eq!(texts, ["the words before the stop"], "{log:?}");
+}
+
+#[test]
 fn what_arrived_just_before_a_manual_stop_is_still_transcribed() {
     // The stop is already waiting when the loop looks for it, so the speech handed over by the
     // same poll would be lost without one last pull.
