@@ -133,11 +133,37 @@ async function checkStatsStale() {
   check(JSON.stringify(painted) === JSON.stringify(["new"]), `only the newest usage_stats answer paints (painted ${JSON.stringify(painted)})`);
 }
 
+// ---- restoreTrashItem and purgeTrashItem: a second click on the same row is ignored
+async function checkTrashOnce() {
+  let restores = 0;
+  const sandbox = {
+    t: (k) => k, errToast() {}, assignPrompts() {}, assignSettings() {}, renderTrashList() {}, renderViews() {},
+    renderGrid: async () => {}, renderLibrary() {}, libraryEl: { classList: { contains: () => true } },
+    invoke: async () => { restores++; await sleep(30); return { prompts: [], settings: {} }; },
+  };
+  const restore = load(mgmtSrc, "export async function restoreTrashItem(", "restoreTrashItem", sandbox, "let trashList = []; const trashRestoring = new Set();");
+  await Promise.all([restore("p1"), restore("p1")]);
+  check(restores === 1, `two overlapping trash restores send one restore_prompt (got ${restores})`);
+  await restore("p1");
+  check(restores === 2, `a restore after the first settled goes through (got ${restores})`);
+
+  let dialogs = 0, purges = 0;
+  const sb2 = {
+    t: (k) => k, errToast() {}, renderTrashList() {},
+    confirmDialog: async () => { dialogs++; await sleep(20); return true; },
+    invoke: async () => { purges++; await sleep(30); return []; },
+  };
+  const purge = load(mgmtSrc, "export async function purgeTrashItem(", "purgeTrashItem", sb2, "let trashList = []; const trashPurging = new Set();");
+  await Promise.all([purge("p1", "n"), purge("p1", "n")]);
+  check(dialogs === 1 && purges === 1, `two overlapping trash purges open one dialog and send one purge_prompt (dialogs ${dialogs}, purges ${purges})`);
+}
+
 async function main() {
   await checkRestoreOnce();
   await checkContentRetry();
   await checkStorageWalkOnce();
   await checkStatsStale();
+  await checkTrashOnce();
   if (problems.length) {
     console.error("backup_trash_guards_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);

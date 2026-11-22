@@ -753,22 +753,35 @@ export function renderTrashList() {
     body.appendChild(row);
   }
 }
+// Ids with a restore or purge in flight: the row buttons stay clickable until the list is
+// rebuilt, and a second restore of the same prompt would answer with an error after the first
+// one succeeded.
+const trashRestoring = new Set();
+const trashPurging = new Set();
 export async function restoreTrashItem(id) {
-  let st;
-  try { st = await invoke("restore_prompt", { id }); } catch (e) { errToast(e); return; }
-  assignPrompts(st.prompts);
-  assignSettings(st.settings);
-  trashList = trashList.filter((p) => p.id !== id);
-  renderTrashList();
-  renderViews();
-  await renderGrid(true);
-  if (!libraryEl.classList.contains("hidden")) renderLibrary();
+  if (trashRestoring.has(id)) return;
+  trashRestoring.add(id);
+  try {
+    let st;
+    try { st = await invoke("restore_prompt", { id }); } catch (e) { errToast(e); return; }
+    assignPrompts(st.prompts);
+    assignSettings(st.settings);
+    trashList = trashList.filter((p) => p.id !== id);
+    renderTrashList();
+    renderViews();
+    await renderGrid(true);
+    if (!libraryEl.classList.contains("hidden")) renderLibrary();
+  } finally { trashRestoring.delete(id); }
 }
 export async function purgeTrashItem(id, name) {
-  const ok = await confirmDialog({ title: t("trashPurge"), message: `${t("trashPurgeConfirm")}\n\n${name}`, confirmLabel: t("trashPurge") });
-  if (!ok) return;
-  try { trashList = await invoke("purge_prompt", { id }); } catch (e) { errToast(e); return; }
-  renderTrashList();
+  if (trashPurging.has(id)) return;
+  trashPurging.add(id);
+  try {
+    const ok = await confirmDialog({ title: t("trashPurge"), message: `${t("trashPurgeConfirm")}\n\n${name}`, confirmLabel: t("trashPurge") });
+    if (!ok) return;
+    try { trashList = await invoke("purge_prompt", { id }); } catch (e) { errToast(e); return; }
+    renderTrashList();
+  } finally { trashPurging.delete(id); }
 }
 export async function emptyTrashAll() {
   if (!trashList.length) return;
