@@ -47,7 +47,8 @@ export function pushChainClipboard(commitId, served) {
   if (commitId) chainPendingCommits.set(commitId, served);
   serialInvoke("chain-clipboard", "copy_text", { text: chainText() })
     .then((ok) => {
-      if (seq !== chainPushSeq || !ok) return;
+      if (seq !== chainPushSeq) return;
+      if (ok === false) { errToast("clipboard write failed"); return; }
       recordToolUsage("chain");
       const commits = [...chainPendingCommits].filter(([id]) => chainSel.includes(id));
       chainPendingCommits.clear();
