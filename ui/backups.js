@@ -102,11 +102,18 @@ export const STORAGE_ROW_LABELS = {
 // The "Speicher" section of the statistics/backups window: how much disk space the app's
 // data uses, independent of the usage-statistics switch (storage is not usage tracking,
 // so no shared toggle). The backend caches the scan; only the "measure again" button
-// forces a fresh walk.
+// forces a fresh walk. A forced walk reads every data, recordings and screenshot folder
+// with no cache (seconds on a network share), so only one runs at a time.
+let storageWalkBusy = false;
 export async function renderStoragePanel(root, force) {
+  if (force) {
+    if (storageWalkBusy) return;
+    storageWalkBusy = true;
+  }
   let data;
   try { data = await invoke("storage_breakdown", { force: !!force }); }
   catch (e) { errToast(e); return; }
+  finally { if (force) storageWalkBusy = false; }
   root.innerHTML = "";
   const panel = document.createElement("div");
   panel.className = "stats-panel-body";
@@ -131,7 +138,11 @@ export async function renderStoragePanel(root, force) {
   remeasureBtn.id = "storage-remeasure-btn";
   remeasureBtn.className = "ghost-btn";
   remeasureBtn.textContent = t("storageRemeasure");
-  remeasureBtn.addEventListener("click", () => renderStoragePanel(root, true));
+  remeasureBtn.addEventListener("click", () => {
+    if (remeasureBtn.disabled) return;
+    remeasureBtn.disabled = true; // the rebuilt panel replaces the button; a failed walk re-enables it
+    renderStoragePanel(root, true).finally(() => { remeasureBtn.disabled = false; });
+  });
   headRow.append(totalWrap, remeasureBtn);
   body.appendChild(headRow);
 

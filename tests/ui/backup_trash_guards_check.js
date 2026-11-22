@@ -86,9 +86,31 @@ async function checkContentRetry() {
   check(second === true, `a successful content load returns true (got ${second})`);
 }
 
+// ---- renderStoragePanel: one forced walk at a time
+async function checkStorageWalkOnce() {
+  let forced = 0;
+  const SENTINEL = new Error("painting reached");
+  const root = { set innerHTML(_) { throw SENTINEL; } };
+  const sandbox = {
+    errToast() {},
+    invoke: async (cmd, args) => {
+      if (cmd === "storage_breakdown" && args.force) forced++;
+      await sleep(50);
+      return {};
+    },
+  };
+  const render = load(backupsSrc, "export async function renderStoragePanel(", "renderStoragePanel", sandbox, "let storageWalkBusy = false;");
+  const swallow = (p) => p.catch((e) => { if (e !== SENTINEL) throw e; });
+  await Promise.all([swallow(render(root, true)), swallow(render(root, true))]);
+  check(forced === 1, `two overlapping forced storage walks start one (got ${forced})`);
+  await swallow(render(root, true));
+  check(forced === 2, `a forced walk after the first finished goes through (got ${forced})`);
+}
+
 async function main() {
   await checkRestoreOnce();
   await checkContentRetry();
+  await checkStorageWalkOnce();
   if (problems.length) {
     console.error("backup_trash_guards_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);
