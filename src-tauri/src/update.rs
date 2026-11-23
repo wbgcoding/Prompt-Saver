@@ -940,6 +940,9 @@ pub(crate) fn install_update_blocking(
         .unwrap_or(0);
     let stage = std::env::temp_dir().join(format!("{}-update-{}-{}", brand::SLUG, std::process::id(), stamp));
     fs::create_dir_all(&stage).map_err(|e| format!("stage dir: {}", e))?;
+    // Declared before the held handles below: they drop first, so the folder removal on any early
+    // return finds its files free (a held file has no delete sharing).
+    let mut stage_guard = StageDir { path: stage.clone(), keep: false };
     let installer = stage.join("setup.exe");
     let held_installer = stage_file_locked(&installer, &bytes).map_err(|e| format!("save installer: {}", e))?;
     // The signature covers the installer bytes, so the version inside them is the signed one;
@@ -947,8 +950,6 @@ pub(crate) fn install_update_blocking(
     // not install as an update.
     #[cfg(windows)]
     if !installer_version_is_newer(crate::win_windows::file_version_of(&installer.to_string_lossy()).as_deref()) {
-        drop(held_installer);
-        let _ = fs::remove_dir_all(&stage);
         return Err("this release is not newer than the installed version".to_string());
     }
 
@@ -961,8 +962,6 @@ pub(crate) fn install_update_blocking(
     // Last look before the installer ends the app: a recording or export started during the
     // download must not be cut short.
     if let Some(why) = blocker() {
-        drop((held_installer, held_script));
-        let _ = fs::remove_dir_all(&stage);
         return Err(why.to_string());
     }
 
@@ -976,16 +975,30 @@ pub(crate) fn install_update_blocking(
     #[cfg(not(windows))]
     cmd.args(["/C", &script.to_string_lossy()]);
     if let Err(e) = cmd.spawn() {
-        drop((held_installer, held_script));
-        let _ = fs::remove_dir_all(&stage);
         return Err(format!("start installer: {}", e));
     }
+    stage_guard.keep = true;
     // The helper script starts the installer on its own schedule, so there is no moment this
     // function can name as "the installer has started". The handles stay open for the rest of
     // the process (the app quits right after this returns), which also keeps the files from
     // being swapped while the script runs. Windows closes them when the app exits.
     STAGED_FILES.lock().unwrap_or_else(|e| e.into_inner()).extend([held_installer, held_script]);
     Ok(())
+}
+
+// The temp folder an update is staged in: removed when dropped, unless the updater process was
+// started and still needs its files.
+pub(crate) struct StageDir {
+    pub(crate) path: PathBuf,
+    pub(crate) keep: bool,
+}
+
+impl Drop for StageDir {
+    fn drop(&mut self) {
+        if !self.keep {
+            let _ = fs::remove_dir_all(&self.path);
+        }
+    }
 }
 
 // Staged update files kept open until the app exits (see `install_update_blocking`).
