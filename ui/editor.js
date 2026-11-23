@@ -1965,7 +1965,8 @@ export function bindEditor() {
     if (!modalState || modalState.mode !== "edit") return;
     const id = modalState.id;
     const typedName = modal.name ? modal.name.value : "";
-    if (!(await trashPromptWithUndo(id, typedName))) return; // keep the editor open so the user can retry
+    // false = the delete failed: keep the editor open so the user can retry ("gone" closes like a success)
+    if (!(await trashPromptWithUndo(id, typedName))) return;
     closeModal();
     await renderGrid();
     if (!libraryEl.classList.contains("hidden")) renderLibrary();

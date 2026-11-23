@@ -183,7 +183,51 @@ async function checkTrashOnce() {
   check(twice.deletes === 2, "a later trash call for the same id goes through again");
   const gone = make(false);
   const r = await gone.trash("p1", "N");
-  check(r === false && gone.toasts === 0, `an already trashed prompt gives no toast and false (result ${r}, toasts ${gone.toasts})`);
+  check(r === "gone" && gone.toasts === 0, `an already trashed prompt gives no toast and "gone" (result ${r}, toasts ${gone.toasts})`);
+  const failing = make(true);
+  failing.invoke = async (cmd) => { if (cmd === "placement_snapshot") return []; throw new Error("save failed"); };
+  const failed = await failing.trash("p1", "N");
+  check(failed === false && failing.toasts === 0, `a failed delete answers false without an undo toast (result ${failed})`);
+}
+
+// A delete that finds the prompt already gone (the second of a double click, or another window
+// deleted it) counts as done for the callers: the editor closes, the row and the grid refresh,
+// and neither an undo toast nor an error toast shows.
+async function checkAlreadyGoneIsDone() {
+  const trashCode = `const trashing = new Set();\n${stripExport(extractBlock(librarySrc, "export async function trashPromptWithUndo("))}\nthis.trash = trashPromptWithUndo;`;
+  const world = (extra) => {
+    const sb = {
+      undo: 0, errors: 0, closed: 0, grids: 0, renders: 0, prompts: [{ id: "p1", name: "N", text: "x" }],
+      invoke: async (cmd) => (cmd === "placement_snapshot" ? [] : false),
+      undoToast() { sb.undo++; }, errToast() { sb.errors++; }, t: (k) => k, restoreBatchDelete() {},
+      closeModal() { sb.closed++; }, renderGrid: async () => { sb.grids++; }, renderLibrary() { sb.renders++; },
+      libraryEl: { classList: { contains: () => false } },
+      assignPrompts(list) { sb.prompts = list; }, ...extra,
+    };
+    vm.createContext(sb);
+    vm.runInContext(trashCode, sb);
+    sb.trashPromptWithUndo = sb.trash;
+    return sb;
+  };
+
+  // The editor's delete button.
+  let handler = null;
+  const ed = world({ modalState: { mode: "edit", id: "p1" }, modal: { name: { value: "N" }, delete: { addEventListener: (_, fn) => { handler = fn; } } } });
+  vm.runInContext(extractBlock(read("editor.js"), 'modal.delete.addEventListener("click", async () => {') + ");", ed);
+  await handler();
+  check(ed.closed === 1, `the editor closes when the prompt was already gone (closed ${ed.closed})`);
+  check(ed.grids === 1 && ed.renders === 1, `the grid and the library refresh (grid ${ed.grids}, library ${ed.renders})`);
+  check(ed.undo === 0 && ed.errors === 0, `no undo or error toast (undo ${ed.undo}, error ${ed.errors})`);
+
+  // The library row's delete icon.
+  const lib = world({
+    libById: new Map([["p1", { id: "p1", name: "N" }]]),
+    icon: { classList: { contains: (c) => c === "lib-delete" } },
+  });
+  vm.runInContext(extractBlock(librarySrc, "async function libIconAction(") + "\nthis.act = libIconAction;", lib);
+  await lib.act(lib.icon, "p1");
+  check(lib.prompts.length === 0 && lib.renders === 1 && lib.grids === 1, `the library row and the grid refresh (prompts ${lib.prompts.length}, library ${lib.renders}, grid ${lib.grids})`);
+  check(lib.undo === 0 && lib.errors === 0, `the library delete shows no toast (undo ${lib.undo}, error ${lib.errors})`);
 }
 
 // ---- 154: a second click on the view delete is ignored while the first runs
@@ -240,6 +284,7 @@ async function main() {
   await checkOpenParallel();
   await checkBatchBar();
   await checkTrashOnce();
+  await checkAlreadyGoneIsDone();
   if (problems.length) {
     console.error("library_guards_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);

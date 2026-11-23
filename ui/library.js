@@ -1267,7 +1267,9 @@ export async function restoreBatchTag(inverseAction, ids, tag) {
 }
 
 // Deletes one prompt (it goes to the trash) and offers Undo, which puts it back where
-// it was. Returns true on success; a failed save shows the message and returns false.
+// it was. Returns true on success; "gone" when the prompt was already deleted (a second click or
+// another window got there first: nothing to undo, the caller still closes and refreshes like after
+// a success); false when the delete failed (message shown) or one is already running for this id.
 const trashing = new Set(); // ids with a trash call in flight: a double click must not trash twice
 export async function trashPromptWithUndo(id, name) {
   if (trashing.has(id)) return false;
@@ -1283,7 +1285,7 @@ export async function trashPromptWithUndo(id, name) {
       errToast(err);
       return false;
     }
-    if (removed === false) return false; // already in the trash: no second undo toast
+    if (removed === false) return "gone"; // already in the trash: no second undo toast
     undoToast(t("promptTrashedToast").replace("{name}", () => label), () => restoreBatchDelete([id], placements));
     return true;
   } finally {
