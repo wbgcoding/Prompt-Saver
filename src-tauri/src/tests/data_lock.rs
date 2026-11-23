@@ -1680,7 +1680,7 @@ fn every_read_only_gated_writer_uses_the_write_connection() {
     fn body<'a>(src: &'a str, name: &str) -> &'a str {
         let at = src.find(&format!("fn {name}(")).unwrap_or_else(|| panic!("{name} missing"));
         let rest = &src[at..];
-        let end = rest[3..].find("\nfn ").or_else(|| rest[3..].find("\npub(crate) ")).map(|e| e + 3).unwrap_or(rest.len());
+        let end = [rest[3..].find("\nfn "), rest[3..].find("\npub(crate) ")].into_iter().flatten().min().map(|e| e + 3).unwrap_or(rest.len());
         &rest[..end]
     }
     let copy = include_str!("../copy.rs");

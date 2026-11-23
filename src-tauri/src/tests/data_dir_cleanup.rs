@@ -243,6 +243,8 @@ fn rebasing_the_store_covers_prompts_trash_and_settings_texts() {
 #[test]
 fn saved_editor_state_follows_the_file_to_the_new_data_folder() {
     let conn = edit_state_test_conn();
+    // The column an opened database always has (db_conn_init_schema adds it).
+    conn.execute("ALTER TABLE edit_state ADD COLUMN vetted TEXT", []).unwrap();
     let old = Path::new("C:/data/old");
     let new = Path::new("D:/data/new");
     edit_state_write(&conn, "video", "C:/data/old/recordings/r.mp4", 10, 20, "{\"v\":1}", 77).unwrap();
