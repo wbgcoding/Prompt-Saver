@@ -146,6 +146,13 @@ pub(crate) fn path_untrusted(settings: &Settings, raw: &str) -> bool {
     !raw.trim().is_empty() && settings.untrusted_paths.contains(&stored_key(raw))
 }
 
+// Whether the asset protocol's deny list (tauri.conf.json: the store files, backups, error log,
+// key and camera sidecars) names this file. The data folder is an app folder for the trust check, so
+// a preview asks this as well, or it would read what the protocol refuses to serve.
+pub(crate) fn preview_forbidden(app: &AppHandle, raw: &str) -> bool {
+    !raw.trim().is_empty() && app.asset_protocol_scope().is_forbidden(raw)
+}
+
 // The check the attachment commands run before they copy or probe a source. Takes the store lock
 // only to read the settings and the stored paths, so call it before the slow work.
 pub(crate) fn source_trusted_now(app: &AppHandle, state: &State<'_, Db>, raw: &str) -> bool {

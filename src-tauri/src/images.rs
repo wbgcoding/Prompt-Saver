@@ -416,7 +416,7 @@ pub(crate) async fn load_image_file(app: AppHandle, path: String) -> Option<Stri
         return None;
     }
     // Only a file the user handed over, a stored attachment or one in an app folder is shown.
-    if !crate::asset_scope::source_trusted_now(&app, &app.state::<Db>(), &path) {
+    if !crate::asset_scope::source_trusted_now(&app, &app.state::<Db>(), &path) || crate::asset_scope::preview_forbidden(&app, &path) {
         return None;
     }
     // Decoding a large photo is seconds of CPU: off the async runtime's worker threads.
@@ -564,7 +564,7 @@ pub(crate) async fn pdf_preview(app: AppHandle, path: String, page: Option<u32>)
     if is_foreign_network_path(&path, &own_storage_dirs(&app, &app.state::<Db>())) {
         return None;
     }
-    if !crate::asset_scope::source_trusted_now(&app, &app.state::<Db>(), &path) {
+    if !crate::asset_scope::source_trusted_now(&app, &app.state::<Db>(), &path) || crate::asset_scope::preview_forbidden(&app, &path) {
         return None;
     }
     tauri::async_runtime::spawn_blocking(move || {
@@ -652,7 +652,7 @@ pub(crate) async fn attachment_text_preview(
     if is_foreign_network_path(&path, &own_storage_dirs(&app, &app.state::<Db>())) {
         return Err("source-not-allowed".into());
     }
-    if !crate::asset_scope::source_trusted_now(&app, &app.state::<Db>(), &path) {
+    if !crate::asset_scope::source_trusted_now(&app, &app.state::<Db>(), &path) || crate::asset_scope::preview_forbidden(&app, &path) {
         return Err("source-not-allowed".into());
     }
     if !is_text_preview_ext(&path) {

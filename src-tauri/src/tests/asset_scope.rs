@@ -89,6 +89,30 @@ fn touch(path: &Path) -> String {
     path.to_string_lossy().to_string()
 }
 
+// The data folder counts as an app folder for the trust check, so the previews also refuse what the
+// asset protocol's own deny list names (store files, backups, key and camera sidecars): the deny
+// list is asked, not copied, and it still names the files that hold the user's data.
+#[test]
+fn the_previews_refuse_what_the_asset_deny_list_forbids() {
+    let src = include_str!("../images.rs").replace("\r\n", "\n");
+    for sig in ["pub(crate) async fn load_image_file(", "pub(crate) async fn pdf_preview(", "pub(crate) async fn attachment_text_preview("] {
+        let start = src.find(sig).unwrap_or_else(|| panic!("{sig} exists"));
+        let body = &src[start..];
+        let body = &body[..body.find("\n}\n").expect("function end")];
+        let trusted = body.find("source_trusted_now(").unwrap_or_else(|| panic!("{sig} checks the trust"));
+        let forbidden = body.find("preview_forbidden(").unwrap_or_else(|| panic!("{sig} asks the deny list"));
+        assert!(trusted < forbidden, "{sig}: the deny list is asked after the trust check");
+    }
+    let scope = include_str!("../asset_scope.rs").replace("\r\n", "\n");
+    let start = scope.find("fn preview_forbidden(").expect("the shared guard exists");
+    assert!(scope[start..start + 400].contains("asset_protocol_scope().is_forbidden("), "the guard asks the live scope's deny list");
+    let conf: serde_json::Value = serde_json::from_str(include_str!("../../tauri.conf.json")).expect("tauri.conf.json parses");
+    let deny: Vec<&str> = conf["app"]["security"]["assetProtocol"]["scope"]["deny"].as_array().expect("deny list").iter().filter_map(|v| v.as_str()).collect();
+    for needed in ["**/settings.json", "**/prompts.json", "**/data.db*", "**/backups/**", "**/*.keys.json", "**/*.cam.json"] {
+        assert!(deny.contains(&needed), "the deny list still names {needed}");
+    }
+}
+
 // An attachment source the renderer names is trusted only from the app's own folders, from a
 // file the user picked in a dialog this session, or when a stored prompt already holds it.
 #[test]
