@@ -444,9 +444,13 @@ fn record_float_pos(app: &AppHandle, id: &str, is_folder: bool, pos: Pos) {
                 map.remove(id);
             }
             apply_float_pos(&mut store.settings, id, is_folder, pos);
+            // Only marks the debounce: a sign-out, shutdown or crash right after a drag still
+            // finds the spot owed to disk.
+            crate::store::save_settings_soon();
         }
         Err(std::sync::TryLockError::Poisoned(e)) => {
             apply_float_pos(&mut e.into_inner().settings, id, is_folder, pos);
+            crate::store::save_settings_soon();
         }
         Err(std::sync::TryLockError::WouldBlock) => {
             let start = {
@@ -482,6 +486,7 @@ fn drain_pending_float_pos(app: &AppHandle) {
         let batch = PENDING_FLOAT_POS.lock().unwrap_or_else(|e| e.into_inner()).as_mut().map(std::mem::take).unwrap_or_default();
         for (id, (is_folder, pos)) in batch {
             apply_float_pos(&mut store.settings, &id, is_folder, pos);
+            crate::store::save_settings_soon();
         }
     }
 }
