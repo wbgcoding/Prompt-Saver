@@ -233,8 +233,13 @@ pub(crate) fn edit_state_reallow_paths(ops: &str, vetted: Option<&[String]>, own
 // The vetted list saved with a row, unsealed. No row or a row from before the column gives None
 // (the old rule); a list that cannot be read gives an empty one, so nothing is allowed.
 pub(crate) fn edit_state_vetted_read(conn: &Connection, kind: &str, target: &str) -> Option<Vec<String>> {
+    edit_state_vetted_by_id(conn, &edit_state_id(kind, target))
+}
+
+// The same for the row stored under exactly `id`.
+fn edit_state_vetted_by_id(conn: &Connection, id: &str) -> Option<Vec<String>> {
     let raw: Option<String> = conn
-        .query_row("SELECT vetted FROM edit_state WHERE id = ?1", params![edit_state_id(kind, target)], |r| r.get(0))
+        .query_row("SELECT vetted FROM edit_state WHERE id = ?1", params![id], |r| r.get(0))
         .ok()
         .flatten();
     let raw = raw?;
@@ -256,16 +261,35 @@ pub(crate) fn edit_state_write_vetted(conn: &Connection, kind: &str, target: &st
     Ok(())
 }
 
+// The files to allow again for the state stored for (kind, target, size, mtime). The paths come
+// from the stored row, never from the call, and the vetted list is read from the very row the
+// ops came from. The target is a plain string from the page, and the hash of one target is the
+// legacy id of that target's real row: a sealed row reached through the legacy spelling is
+// somebody else's state and grants nothing; only a row stored in clear keeps the old rule.
+pub(crate) fn edit_state_restore_paths(conn: &Connection, kind: &str, target: &str, size: i64, mtime: i64, reseal: bool, own_dirs: &[PathBuf]) -> Vec<String> {
+    let Some((id, ops)) = edit_state_read_with(conn, kind, target, size, mtime, reseal) else { return Vec::new() };
+    if id != edit_state_id(kind, target) && edit_state_row_is_sealed(conn, &id) {
+        return Vec::new();
+    }
+    let vetted = edit_state_vetted_by_id(conn, &id);
+    edit_state_reallow_paths(&ops, vetted.as_deref(), own_dirs)
+}
+
+// Whether the row under `id` is stored sealed. A row that cannot be read counts as sealed.
+fn edit_state_row_is_sealed(conn: &Connection, id: &str) -> bool {
+    conn.query_row("SELECT ops, target FROM edit_state WHERE id = ?1", params![id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
+        .map(|(ops, target)| ops.starts_with(ENC_PREFIX) && target.starts_with(ENC_PREFIX))
+        .unwrap_or(true)
+}
+
 // Called by the editor once the user chose to continue with a saved state: the overlay and clip
 // files it names are allowed for the asset protocol again (an earlier session's pick is gone).
 // The paths come from the stored state, never from the call, and only vetted ones are allowed.
 #[tauri::command]
 pub(crate) async fn allow_edit_state_files(app: AppHandle, state: State<'_, Db>, kind: String, target: String, size: i64, mtime: i64) -> Result<u32, String> {
     let conn = db_conn(&app).ok_or_else(|| "db unavailable".to_string())?;
-    let Some((_, ops)) = edit_state_read_with(&conn, &kind, &target, size, mtime, !data_dir_write_blocked_quiet()) else { return Ok(0) };
     let own_dirs = own_storage_dirs(&app, &state);
-    let vetted = edit_state_vetted_read(&conn, &kind, &target);
-    let paths = edit_state_reallow_paths(&ops, vetted.as_deref(), &own_dirs);
+    let paths = edit_state_restore_paths(&conn, &kind, &target, size, mtime, !data_dir_write_blocked_quiet(), &own_dirs);
     for p in &paths {
         crate::asset_scope::allow_file(&app, p);
     }

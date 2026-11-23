@@ -287,8 +287,47 @@ fn saving_and_restoring_an_edit_state_go_through_the_vetted_list() {
     assert!(save.contains("source_trusted_now(") && save.contains("edit_state_write_vetted("), "a save vets the named files and writes the list with the row");
     assert!(!save.contains("edit_state_write("), "no save path writes ops without the list");
     let allow = body_of("pub(crate) async fn allow_edit_state_files(");
-    assert!(allow.contains("edit_state_vetted_read(") && allow.contains("edit_state_reallow_paths("), "the restore allows only the vetted files");
+    assert!(allow.contains("edit_state_restore_paths("), "the restore allows only the vetted files");
     assert!(!allow.contains("edit_state_asset_paths("), "the restore never allows the ops' paths unfiltered");
+    let restore = body_of("pub(crate) fn edit_state_restore_paths(");
+    assert!(restore.contains("edit_state_reallow_paths("), "the restore filters the ops' paths by the vetted list");
+    assert!(!restore.contains("edit_state_asset_paths("), "the restore never allows the ops' paths unfiltered");
+}
+
+const EDIT_STATE_TABLE: &str = "CREATE TABLE edit_state(id TEXT PRIMARY KEY, kind TEXT NOT NULL, target TEXT NOT NULL, size INTEGER NOT NULL, mtime INTEGER NOT NULL, ops TEXT NOT NULL, updated_at INTEGER NOT NULL, vetted TEXT);";
+
+// The restore takes the stored row's ops and its vetted list from the same row. The target is a
+// plain string from the page: the hash of another target's path is also the legacy id of that
+// target's real row, so reading the ops by one id and the list by another let a state naming an
+// unvetted file be restored with the old allow-everything rule.
+#[test]
+fn a_hashed_id_passed_as_the_target_never_restores_another_rows_unvetted_files() {
+    let base = scratch_dir("editlegacyid");
+    let secret = touch(&base.join("Documents").join("secret.mp4"));
+    let conn = rusqlite::Connection::open_in_memory().unwrap();
+    conn.execute_batch(EDIT_STATE_TABLE).unwrap();
+    let target = "E:/rec/clip.mp4";
+    let ops = serde_json::json!({ "v": 1, "ops": [ { "tool": "overlay", "kind": "image", "path": secret } ] }).to_string();
+    crate::drafts::edit_state_write_vetted(&conn, "video", target, 10, 20, &ops, &[], 77).unwrap();
+    let restore = |t: &str| crate::drafts::edit_state_restore_paths(&conn, "video", t, 10, 20, true, &[]);
+    assert!(restore(target).is_empty(), "the honest restore allows nothing the save did not vet");
+    let hashed_id = crate::drafts::edit_state_id("video", target);
+    let hex = hashed_id.strip_prefix("video:").unwrap().to_string();
+    assert!(restore(&hex).is_empty(), "the hash given as the target reaches the row but not its files");
+    // The same for a sealed row that predates the vetted column.
+    conn.execute("UPDATE edit_state SET vetted = NULL", []).unwrap();
+    assert!(restore(&hex).is_empty(), "a sealed row reached through the legacy id grants nothing");
+    assert_eq!(restore(target), vec![secret.clone()], "the row's own target keeps the old rule for a row without the list");
+    // A genuine legacy row (stored in clear under the legacy id) keeps the old rule, resealed or not.
+    let legacy = "E:/rec/old.mp4";
+    conn.execute(
+        "INSERT INTO edit_state(id, kind, target, size, mtime, ops, updated_at) VALUES(?1, 'video', ?2, 10, 20, ?3, 5)",
+        rusqlite::params![crate::drafts::edit_state_legacy_id("video", legacy), legacy, ops],
+    )
+    .unwrap();
+    assert_eq!(crate::drafts::edit_state_restore_paths(&conn, "video", legacy, 10, 20, false, &[]), vec![secret.clone()]);
+    assert_eq!(crate::drafts::edit_state_restore_paths(&conn, "video", legacy, 10, 20, true, &[]), vec![secret]);
+    let _ = fs::remove_dir_all(&base);
 }
 
 // The editor asks for the re-allow only after the user continued with the saved state.
