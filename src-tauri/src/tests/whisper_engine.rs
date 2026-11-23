@@ -1084,6 +1084,32 @@ fn the_start_hook_stays_silent_while_the_microphone_delivers_nothing() {
     assert!(pulls_when_the_start_hook_fired(3, Vec::new()).is_empty());
 }
 
+// Runs a session whose manual stop comes after the feed has returned `audio` (possibly nothing),
+// and returns the start and end hooks in the order they fired.
+fn hook_order_for_a_feed(audio: Vec<f32>) -> Vec<String> {
+    let (tx, rx) = mpsc::channel();
+    let log: Arc<Mutex<Vec<String>>> = Arc::default();
+    let (l1, l2) = (log.clone(), log.clone());
+    let started: Box<dyn Fn() + Send> = Box::new(move || l1.lock().unwrap().push("started".to_string()));
+    let ended: Box<dyn Fn(&'static str) + Send> = Box::new(move |r| l2.lock().unwrap().push(format!("ended {r}")));
+    let mut feed = clip_feed(audio, tx);
+    let (_texts, sink) = collector();
+    let hooks = LiveHooks { listening_started: Some(started), listening_ended: Some(ended), ..Default::default() };
+    run_pipeline_with(&config(60, 600), Box::new(previewing("", "", "")), &mut feed, &rx, &Arc::new(AtomicBool::new(false)), sink, hooks);
+    let order = log.lock().unwrap().clone();
+    order
+}
+
+#[test]
+fn the_end_hook_stays_silent_when_the_start_hook_never_fired() {
+    assert!(hook_order_for_a_feed(Vec::new()).is_empty());
+}
+
+#[test]
+fn both_hooks_fire_once_the_microphone_delivered_audio() {
+    assert_eq!(hook_order_for_a_feed(quiet(0.5)), vec!["started".to_string(), "ended manual".to_string()]);
+}
+
 // Runs a clip with the phrase-end hook logged next to the texts and partials.
 fn run_with_phrase_hook(clip: Vec<f32>, engine: Box<dyn Transcribe + Send>, cfg: SessionConfig) -> Vec<(&'static str, String)> {
     run_with_phrase_hook_after(clip, engine, cfg, Duration::ZERO)

@@ -377,8 +377,12 @@ pub(crate) fn run_pipeline_with(
             break r;
         }
     };
-    if let Some(ended) = &hooks.listening_ended {
-        ended(reason);
+    // The end sound answers the start sound: a session that never heard the microphone (a quick
+    // cancel, a device that delivers nothing) played no start sound and gets no end sound.
+    if heard_mic {
+        if let Some(ended) = &hooks.listening_ended {
+            ended(reason);
+        }
     }
 
     if matches!(reason, "manual" | "silence" | "max") {
