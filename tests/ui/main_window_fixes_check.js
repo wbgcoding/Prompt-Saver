@@ -1542,7 +1542,7 @@ section(() => {
   later(async () => {
     const run1 = async (data, settings) => {
       const calls = [];
-      const sb = run(fn + "\nglobalThis.go = restoreBackup;", {
+      const sb = run("let restoreBusy = false;\n" + fn + "\nglobalThis.go = restoreBackup;", {
         t: (k) => k, confirmDialog: async () => true,
         $: (id) => ({ checked: id === "confirm-cb-data" ? data : settings }),
         withTaskbarBusy: async (_k, f) => f(), invoke: async (c, a) => { calls.push([c, a.scope]); },

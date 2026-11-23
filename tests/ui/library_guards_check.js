@@ -1,0 +1,249 @@
+// Library, editor and view guards (real extracted source of ui/library.js and ui/views.js in
+// node vms): a single-row change keeps the paged rows and scroll position, the panel opens its
+// two reads in parallel, a batch delete leaves the batch bar in the state of an empty selection,
+// a trash call and a view delete ignore a second click, a busy clipboard reaches the user.
+// Run:  node tests/ui/library_guards_check.js      Exit: 0 = clean, 1 = problems.
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+
+const read = (rel) => fs.readFileSync(path.join(__dirname, "..", "..", "ui", rel), "utf8").replace(/\r\n/g, "\n");
+const librarySrc = read("library.js");
+
+// The text from `marker` to the end of the brace block that follows its parameter list.
+function extractBlock(src, marker) {
+  const start = src.indexOf(marker);
+  if (start === -1) throw new Error(`could not find (source text changed?): ${marker}`);
+  const braceStart = src.indexOf("{", src.indexOf(")", start));
+  let depth = 0;
+  for (let i = braceStart; i < src.length; i++) {
+    if (src[i] === "{") depth++;
+    else if (src[i] === "}" && --depth === 0) return src.slice(start, i + 1);
+  }
+  throw new Error(`unbalanced braces after: ${marker}`);
+}
+const stripExport = (s) => s.replace(/^export /, "");
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const problems = [];
+const check = (ok, msg) => { if (!ok) problems.push(msg); };
+
+// ---- A fake element tree, enough for renderLibrary and appendLibRows.
+function fakeEl() {
+  const el = {
+    children: [], style: { setProperty() {} }, dataset: {}, scrollTop: 0, textContent: "", title: "",
+    classList: { toggle() {}, add() {}, remove() {}, contains: () => false },
+    setAttribute() {}, remove() {}, querySelector: () => null,
+    appendChild(c) { el.children.push(...(c.isFrag ? c.children : [c])); return c; },
+  };
+  let html = "";
+  Object.defineProperty(el, "innerHTML", {
+    get: () => html,
+    set(v) { html = v; el.children = []; el.scrollTop = 0; }, // a browser resets the scroll with the content
+  });
+  return el;
+}
+
+// ---- 149: renderLibrary({ keepPlace })
+function pagedRender() {
+  const list = fakeEl();
+  const els = new Map();
+  const sandbox = {
+    $: (id) => (id === "library-list" ? list : (els.has(id) ? els.get(id) : (els.set(id, fakeEl()), els.get(id)))),
+    document: { createDocumentFragment: () => ({ isFrag: true, children: [], appendChild(c) { this.children.push(c); } }), createElement: () => fakeEl() },
+    IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} },
+    prompts: Array.from({ length: 1000 }, (_, i) => ({ id: `p${i}`, name: `n${i}` })),
+    archiveTagName: () => "arch", t: (k) => k, libScoreCache: new Map(), fillLibrarySort() {}, syncLibraryCols() {},
+    makeVideoObserver: () => ({ disconnect() {} }), makeTileImgObserver: () => ({ disconnect() {} }),
+    flag: () => false, val: () => 100, libViewMode: "list", renderTagFilter() {}, libMatches: () => true,
+    updateLibraryCount() {}, sortLibraryItems() {}, layoutOf: () => ({}), activeView: () => ({ id: "v" }),
+    foldersOfView: () => [], libQuery: "", tagsOn: () => false, buildLibRow: (p) => ({ id: p.id }),
+  };
+  vm.createContext(sandbox);
+  const code = [
+    "const LIB_PAGE = 200; let libItems = [], libShown = 0, libCtx = null, libById = new Map(), libMoreObs = null;",
+    "let libDisplayOrder = [], _libObs = null, _activeVidObs = null, _tileImgObs = null;",
+    stripExport(extractBlock(librarySrc, "export function renderLibrary(")),
+    extractBlock(librarySrc, "function appendLibRows("),
+    "this.api = { renderLibrary, appendLibRows, shown: () => libShown };",
+  ].join("\n");
+  vm.runInContext(code, sandbox);
+  return { api: sandbox.api, list, sandbox };
+}
+
+function checkKeepPlace() {
+  const { api, list } = pagedRender();
+  api.renderLibrary();
+  check(api.shown() === 200, `a plain render shows the first page (got ${api.shown()})`);
+  api.appendLibRows(); api.appendLibRows(); api.appendLibRows();
+  check(api.shown() === 800, `paging three times shows 800 rows (got ${api.shown()})`);
+  list.scrollTop = 5400;
+  api.renderLibrary({ keepPlace: true });
+  check(api.shown() >= 800, `keepPlace keeps the paged rows (libShown ${api.shown()}, want >= 800)`);
+  check(list.scrollTop === 5400, `keepPlace restores the scroll position (got ${list.scrollTop})`);
+  api.renderLibrary();
+  check(api.shown() === 200 && list.scrollTop === 0, `a plain render still resets (libShown ${api.shown()}, scrollTop ${list.scrollTop})`);
+  // A shrunken result: the target is clamped to what exists, no endless paging.
+  const fewer = pagedRender();
+  fewer.sandbox.prompts.length = 300;
+  fewer.api.renderLibrary();
+  fewer.api.appendLibRows();
+  fewer.sandbox.prompts.length = 250;
+  fewer.api.renderLibrary({ keepPlace: true });
+  check(fewer.api.shown() === 250, `keepPlace clamps to the remaining items (got ${fewer.api.shown()})`);
+  // Callers that pass something else than an options object (tag bar, debounce) still work.
+  check((() => { try { api.renderLibrary(undefined); api.renderLibrary({}); return true; } catch { return false; } })(), "renderLibrary accepts no options");
+}
+
+// ---- 150: opening the library starts both reads at once
+async function checkOpenParallel() {
+  let inFlight = 0, maxInFlight = 0;
+  const slow = () => new Promise((resolve) => {
+    inFlight++; maxInFlight = Math.max(maxInFlight, inFlight);
+    setTimeout(() => { inFlight--; resolve(); }, 40);
+  });
+  let handler = null;
+  const el = () => ({ value: "", classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, focus() {}, addEventListener() {} });
+  const sandbox = {
+    $: (id) => (id === "library-btn" ? { addEventListener: (_, fn) => { handler = fn; } } : el()),
+    refreshLastEdited: slow, refreshClipInbox: slow,
+    libPresetQuery: null, libTypes: new Set(), libSelected: new Set(), libraryEl: { classList: { remove() {} } },
+    typeFilterOf: () => [], paintTypeChips() {}, syncLibViewMode() {}, syncLibraryToggle() {}, setLibraryTab() {},
+    libraryTab: "history", flag: () => false,
+  };
+  vm.createContext(sandbox);
+  const marker = '$("library-btn").addEventListener("click", async () => {';
+  const block = extractBlock(librarySrc, marker);
+  vm.runInContext(`let libQuery = "", libFav = false, libShowArchive = false, libSelectMode = false, libLastId = null;\n${block});`, sandbox);
+  await handler();
+  check(maxInFlight === 2, `the library open starts both reads before either finishes (max in flight ${maxInFlight}, want 2)`);
+}
+
+// ---- 151: the batch bar state after a batch delete
+async function checkBatchBar() {
+  // Library: the delete empties the selection, so the bar must read as "nothing selected".
+  {
+    let handler = null;
+    const btn = { disabled: false };
+    const sandbox = {
+      $: () => ({ addEventListener: (_, fn) => { handler = fn; } }),
+      invoke: async () => null, undoToast() {}, t: (k) => k, restoreBatchDelete() {},
+      doBatch: async () => { sandbox.libSelected.clear(); return true; },
+      updateBatchBar: () => { btn.disabled = sandbox.libSelected.size === 0; },
+      libSelected: new Set(["a", "b"]),
+    };
+    vm.createContext(sandbox);
+    vm.runInContext(extractBlock(librarySrc, '$("lib-batch-delete").addEventListener("click", async (e) => {') + ");", sandbox);
+    await handler({ currentTarget: btn });
+    check(btn.disabled === true, "after a library batch delete the bar button reads as disabled (empty selection)");
+  }
+  // Grid: the bar hides itself for an empty selection; the button stays enabled for the next one.
+  {
+    let handler = null, barUpdates = 0;
+    const btn = { disabled: false };
+    const sandbox = {
+      $: () => ({ addEventListener: (_, fn) => { handler = fn; } }),
+      invoke: async () => null, undoToast() {}, t: (k) => k, restoreBatchDelete() {},
+      doGridBatch: async () => { sandbox.gridSelected.clear(); return true; },
+      updateGridBatchBar: () => { barUpdates++; },
+      gridSelected: new Set(["a", "b"]),
+    };
+    vm.createContext(sandbox);
+    vm.runInContext(extractBlock(librarySrc, '$("grid-batch-delete").addEventListener("click", async (e) => {') + ");", sandbox);
+    await handler({ currentTarget: btn });
+    check(barUpdates === 1, `the grid batch bar is refreshed once after the delete (got ${barUpdates})`);
+    check(btn.disabled === false, "the grid delete button is enabled again for the next selection");
+  }
+}
+
+// ---- 153: a second trash call for the same prompt is ignored while the first runs
+async function checkTrashOnce() {
+  const code = `const trashing = new Set();\n${stripExport(extractBlock(librarySrc, "export async function trashPromptWithUndo("))}\nthis.trash = trashPromptWithUndo;`;
+  const make = (deleteResult) => {
+    const sb = {
+      toasts: 0, deletes: 0, prompts: [{ id: "p1", name: "N", text: "x" }],
+      invoke: async (cmd) => {
+        if (cmd === "placement_snapshot") return [];
+        sb.deletes++;
+        await sleep(30);
+        return deleteResult;
+      },
+      undoToast() { sb.toasts++; }, errToast() {}, t: (k) => k, restoreBatchDelete() {},
+    };
+    vm.createContext(sb);
+    vm.runInContext(code, sb);
+    return sb;
+  };
+  const twice = make(true);
+  const results = await Promise.all([twice.trash("p1", "N"), twice.trash("p1", "N")]);
+  check(twice.toasts === 1, `two quick trash calls show one undo toast (got ${twice.toasts})`);
+  check(twice.deletes === 1, `two quick trash calls send one delete (got ${twice.deletes})`);
+  check(results[0] === true && results[1] === false, `first call true, second false (got ${results})`);
+  await twice.trash("p1", "N"); // the guard is released afterwards
+  check(twice.deletes === 2, "a later trash call for the same id goes through again");
+  const gone = make(false);
+  const r = await gone.trash("p1", "N");
+  check(r === false && gone.toasts === 0, `an already trashed prompt gives no toast and false (result ${r}, toasts ${gone.toasts})`);
+}
+
+// ---- 154: a second click on the view delete is ignored while the first runs
+async function checkViewDeleteOnce() {
+  const viewsSrc = read("views.js");
+  let handler = null, calls = 0;
+  const sandbox = {
+    viewModal: { delete: { addEventListener: (_, fn) => { handler = fn; } } },
+    settings: { views: [{ id: "v1", name: "V" }], active_view: "" }, viewModalId: "v1",
+    closeViewModal() {}, renderViews() {}, renderGrid: async () => {}, undoToast() {}, assignSettings() {}, errToast() {},
+    restoreDeletedView() {}, t: (k) => k, confirmIfNoUndo: async () => true,
+    invoke: async () => { calls++; await sleep(30); return {}; },
+  };
+  vm.createContext(sandbox);
+  const block = extractBlock(viewsSrc, 'viewModal.delete.addEventListener("click", async () => {');
+  vm.runInContext(`let viewDeleting = false;\n${block});`, sandbox);
+  await Promise.all([handler(), handler()]);
+  check(calls === 1, `two quick clicks on the view delete send one delete_view (got ${calls})`);
+  await handler();
+  check(calls === 2, "the guard is released: a later delete goes through");
+}
+
+// ---- 155: a busy clipboard in a library copy reaches the user
+async function checkBusyClipboard() {
+  const checkedSrc = stripExport(extractBlock(read("floatShared.js"), "export async function copyTextChecked("));
+  const make = (copyTextAnswer) => {
+    const sb = {
+      toasts: [], copyTextCalls: 0,
+      readyForCopy: async (p) => p, varTokens: () => ["x"], resolveVars: async (s) => s, flag: () => false,
+      invoke: async (cmd) => { if (cmd === "copy_text") { sb.copyTextCalls++; return copyTextAnswer; } return true; },
+      errToast: (e) => { sb.toasts.push(String(e)); },
+    };
+    vm.createContext(sb);
+    vm.runInContext(`${checkedSrc}\n${stripExport(extractBlock(librarySrc, "export async function copyResolved("))}\nthis.copyResolved = copyResolved;`, sb);
+    return sb;
+  };
+  const prompt = () => ({ id: "p1", text: "{{x}}", variants: [] });
+  const busy = make(false);
+  const out = {};
+  const ok = await busy.copyResolved(prompt(), out);
+  check(ok === false, `a busy clipboard makes the library copy report false (got ${ok})`);
+  check(busy.toasts.length === 1 && busy.toasts[0] === "clipboard write failed", `a busy clipboard shows one error toast (got ${JSON.stringify(busy.toasts)})`);
+  check(out.text === undefined, "a failed copy leaves no copied text behind");
+  const fine = make(true);
+  const out2 = {};
+  const ok2 = await fine.copyResolved(prompt(), out2);
+  check(ok2 === true && fine.toasts.length === 0 && out2.text === "{{x}}", `a successful copy stays silent and reports the text (ok ${ok2}, toasts ${fine.toasts.length}, text ${out2.text})`);
+}
+
+async function main() {
+  checkKeepPlace();
+  await checkBusyClipboard();
+  await checkViewDeleteOnce();
+  await checkOpenParallel();
+  await checkBatchBar();
+  await checkTrashOnce();
+  if (problems.length) {
+    console.error("library_guards_check: FAILED\n  " + problems.join("\n  "));
+    process.exit(1);
+  }
+  console.log("library_guards_check: ok");
+}
+main().catch((e) => { console.error(e); process.exit(1); });

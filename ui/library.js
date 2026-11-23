@@ -4,7 +4,7 @@ import { mediaKind } from "./media.js";
 import { armDragOut, autoPasteDouble, autoPasteNow, fitAllTiles, hasImage, imageOf, notesOn, placeTile } from "./tiles.js";
 import { openLightbox, wireSearchSuggest } from "./windowChrome.js";
 import { PINNED_SEARCH_MAX, pinSearch } from "./recentSearches.js";
-import { fillVideoFormatSelect, fmtBytes, varPreview } from "./floatShared.js";
+import { copyTextChecked, fillVideoFormatSelect, fmtBytes, varPreview } from "./floatShared.js";
 import { anyEntryHasVars, dialogTokens, extractVars, parseVar, peekRotatedText, resolveVars, resolveVarsList, varTokens } from "./promptVars.js";
 import { confirmDialog } from "./dialog.js";
 import { activeView, firstFree, layoutOf, renderGrid, renderViews } from "./views.js";
@@ -456,7 +456,7 @@ export async function refreshImageHits(rawInput) {
   imageHitIds = new Set(ids);
   imageHitQuery = rawInput;
   libScoreCache.clear();
-  renderLibrary();
+  renderLibrary({ keepPlace: true });
 }
 // Split into alphanumeric tokens (Unicode-aware).
 export function fuzzyTokens(s) {
@@ -676,7 +676,10 @@ function updateLibraryCount(shown) {
   if (tabCount) tabCount.textContent = `(${count.textContent})`;
 }
 
-export function renderLibrary() {
+// keepPlace: a change to one row (star, add, delete, image hits, thumbnail backfill) rebuilds
+// the rows that were already paged in and puts the scroll position back, instead of falling
+// back to the first page at the top. Search, filter, sort and view changes keep the reset.
+export function renderLibrary({ keepPlace = false } = {}) {
   // The archive chip names the tag it filters by, so a renamed archive tag shows where it is used.
   const archiveChip = $("library-archive");
   $("library-archive-label").textContent = archiveTagName();
@@ -684,6 +687,8 @@ export function renderLibrary() {
   archiveChip.title = archiveTip;
   archiveChip.setAttribute("aria-label", archiveTip);
   const list = $("library-list");
+  const prevShown = keepPlace ? libShown : 0;
+  const prevTop = keepPlace ? list.scrollTop : 0;
   list.innerHTML = "";
   libScoreCache.clear(); // fresh scores each render (query / prompt content may have changed)
   fillLibrarySort();
@@ -741,7 +746,16 @@ export function renderLibrary() {
   libShown = 0;
   libCtx = { tilesMode, placed, hasQuery: !!libQuery.trim() };
   appendLibRows();
+  if (keepPlace) {
+    // A delete leaves fewer items than before, so the target is clamped to what exists.
+    const target = Math.min(prevShown, libItems.length);
+    while (libShown < target) appendLibRows();
+    list.scrollTop = prevTop;
+  }
 }
+// One stable function reference for the thumbnail backfill: its repaint is debounced per
+// function, and the journal passes its own renderer to the same helper.
+const renderLibraryKeepPlace = () => renderLibrary({ keepPlace: true });
 
 // Rows are built a page at a time: a 10000-prompt library would otherwise build 10000 rows on
 // every keystroke. libDisplayOrder keeps the whole order, so select-all and range select reach
@@ -865,7 +879,7 @@ function buildLibRow(p, { tilesMode, placed, hasQuery }) {
     row.appendChild(mediaThumb(p, thumbEl(p, libThumbCache)));
   }
   row.appendChild(body);
-  maybeBackfillMediaMeta(p, renderLibrary);
+  maybeBackfillMediaMeta(p, renderLibraryKeepPlace);
 
   // Add-to-view icon (leftmost of the action group): place on the current layout.
   if (!placed.has(p.id)) {
@@ -927,7 +941,7 @@ async function libIconAction(icon, id) {
     const free = firstFree(occupied, view.cols, view.rows);
     if (!free) { toast(t("gridFull")); return; }
     await placeTile(p.id, free[0], free[1]);
-    renderLibrary();
+    renderLibrary({ keepPlace: true });
   } else if (icon.classList.contains("lib-fav")) {
     await toggleFavoritePrompt(p);
   } else if (icon.classList.contains("lib-edit")) {
@@ -935,7 +949,7 @@ async function libIconAction(icon, id) {
   } else if (icon.classList.contains("lib-delete")) {
     if (!(await trashPromptWithUndo(p.id, p.name))) return;
     assignPrompts(prompts.filter((x) => x.id !== p.id));
-    renderLibrary();
+    renderLibrary({ keepPlace: true });
     await renderGrid(); // the tile (or its folder) is gone from the grid as well
   }
 }
@@ -1073,7 +1087,7 @@ export async function toggleFavoritePrompt(p) {
     p.favorite = !p.favorite; // backend rolled back on a failed save: mirror it locally
     errToast(err);
   }
-  if (!libraryEl.classList.contains("hidden")) renderLibrary();
+  if (!libraryEl.classList.contains("hidden")) renderLibrary({ keepPlace: true });
   if (favView) renderGrid(true); // favorites grid updates live underneath
 }
 
@@ -1254,18 +1268,27 @@ export async function restoreBatchTag(inverseAction, ids, tag) {
 
 // Deletes one prompt (it goes to the trash) and offers Undo, which puts it back where
 // it was. Returns true on success; a failed save shows the message and returns false.
+const trashing = new Set(); // ids with a trash call in flight: a double click must not trash twice
 export async function trashPromptWithUndo(id, name) {
-  const found = prompts.find((x) => x.id === id);
-  const label = String(name || "").trim() || Array.from(String(found?.text || "").trim()).slice(0, 40).join("");
-  const placements = await invoke("placement_snapshot", { ids: [id] }).catch(() => null);
+  if (trashing.has(id)) return false;
+  trashing.add(id);
   try {
-    await invoke("delete_prompt", { id });
-  } catch (err) {
-    errToast(err);
-    return false;
+    const found = prompts.find((x) => x.id === id);
+    const label = String(name || "").trim() || Array.from(String(found?.text || "").trim()).slice(0, 40).join("");
+    const placements = await invoke("placement_snapshot", { ids: [id] }).catch(() => null);
+    let removed;
+    try {
+      removed = await invoke("delete_prompt", { id });
+    } catch (err) {
+      errToast(err);
+      return false;
+    }
+    if (removed === false) return false; // already in the trash: no second undo toast
+    undoToast(t("promptTrashedToast").replace("{name}", () => label), () => restoreBatchDelete([id], placements));
+    return true;
+  } finally {
+    trashing.delete(id);
   }
-  undoToast(t("promptTrashedToast").replace("{name}", () => label), () => restoreBatchDelete([id], placements));
-  return true;
 }
 
 // Undo for a batch delete: every deleted prompt went to the trash, not gone for good.
@@ -1425,7 +1448,7 @@ export async function copyResolved(p, out = null) {
   p = await readyForCopy(p);
   if (!p) return false;
   const copyText = async (text, extra) => {
-    const ok = await invoke("copy_text", { text, ...extra }).catch((e) => { errToast(e); return false; });
+    const ok = await copyTextChecked(invoke, text, extra).then(() => true, (e) => { errToast(e); return false; });
     if (ok && out) out.text = text;
     return ok;
   };
@@ -1500,8 +1523,8 @@ export function bindLibrary() {
   $("library-btn").addEventListener("click", async () => {
     const preset = libPresetQuery ?? "";
     libPresetQuery = null;
-    await refreshLastEdited();
-    await refreshClipInbox(); // decides whether the history tab is offered
+    // Two independent reads: the panel waits for the slower one, not for their sum.
+    await Promise.all([refreshLastEdited(), refreshClipInbox()]); // the inbox count decides whether the history tab is offered
     libQuery = preset;
     $("library-q").value = preset;
     // The type pick is remembered per window; search, colour and favourites are not.
@@ -1614,7 +1637,8 @@ export function bindLibrary() {
         undoToast(t("batchDeleteDone").replace("{n}", String(n)), () => restoreBatchDelete(ids, placements));
       }
     } finally {
-      btn.disabled = false;
+      // The delete emptied the selection: the bar decides which buttons are usable now.
+      updateBatchBar();
     }
   });
   // Esc leaves selection mode before it closes the library (capture beats the overlay).
@@ -1655,7 +1679,8 @@ export function bindLibrary() {
         undoToast(t("batchDeleteDone").replace("{n}", String(n)), () => restoreBatchDelete(ids, placements));
       }
     } finally {
-      btn.disabled = false;
+      btn.disabled = false; // the bar hides for an empty selection, so it is ready for the next one
+      updateGridBatchBar();
     }
   });
   document.addEventListener("keydown", (e) => {

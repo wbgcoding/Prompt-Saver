@@ -57,6 +57,28 @@ check("zh trailing literal word is not swallowed", zh("说完字面量"), "说�
 // The escaped phrase is kept whole: its tail must not be read as another command.
 check("zh literal escape keeps a longer phrase whole", zh("说字面量百分号完"), "说百分号完");
 
+// The escape word keeps a whole multi-word command literal: its tail (itself a command in
+// these languages) must not turn into a symbol. Latin-script languages only; zh/ja are
+// covered above. The English table has no three-word command, so en uses a two-word one.
+const literalCases = [
+  ["en", "new paragraph"],
+  ["es", "punto y coma"],
+  ["it", "punto e virgola"],
+  ["pt", "ponto e vírgula"],
+  ["ro", "punct și virgulă"],
+  ["tr", "noktalı virgül"],
+  ["nl", "dubbele punt"],
+  ["fr", "à la ligne"],
+];
+for (const [lang, phrase] of literalCases) {
+  const lit = VOICE_LITERAL_WORD[lang];
+  const o = { punct: true, autoCaps: false, lang };
+  check(`${lang} literal keeps "${phrase}" whole`, applyVoiceCommands(`${lit} ${phrase}`, o), phrase);
+  check(`${lang} literal keeps "${phrase}" whole mid-sentence`, applyVoiceCommands(`ab ${lit} ${phrase} cd`, o), `ab ${phrase} cd`);
+}
+// With no command phrase after the escape word, only the single next word is escaped.
+check("literal escapes a single plain word only", applyVoiceCommands("literal hello comma", { punct: true, autoCaps: false, lang: "en" }), "hello,");
+
 // "point" used to be a synonym for "period", but it is also completely
 // ordinary English ("the point is ...") and got silently swallowed into a
 // full stop mid-sentence -- removed on purpose. "period" stays, it is

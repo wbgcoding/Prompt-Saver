@@ -208,12 +208,16 @@ async function boot() {
   });
   // A lean command instead of get_state: this window has to be ready the instant
   // its hotkey fires, and it needs four small fields, not a whole prompt each.
-  const state = await invoke("launcher_items").catch(() => ({ prompts: [], language: "", usage: {}, last_used: {}, prefill: "" }));
-  const cfg = await invoke("get_settings").catch(() => null);
+  const [state, cfg, theme, themeVars] = await Promise.all([
+    invoke("launcher_items").catch(() => ({ prompts: [], language: "", usage: {}, last_used: {}, prefill: "" })),
+    invoke("get_settings").catch(() => null),
+    invoke("current_theme").catch(() => null),
+    invoke("theme_vars").catch(() => ({})),
+  ]);
   const wanted = Number(cfg?.ui_values?.searchListMax);
   // The backend already clamps a stored value to the expert slider's range.
   maxResults = Number.isFinite(wanted) ? Math.round(wanted) : MAX_RESULTS_DEFAULT;
-  applyFloatTheme(await invoke("current_theme").catch(() => null), await invoke("theme_vars").catch(() => ({})));
+  applyFloatTheme(theme, themeVars);
   listen("theme-changed", (e) => applyFloatTheme(e.payload?.theme, e.payload?.vars));
 
   const lang = resolveLang(state.language, LANGS);

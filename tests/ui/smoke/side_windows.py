@@ -617,6 +617,12 @@ FOLDER_PROBE = """
       const ring = getComputedStyle(document.getElementById('resize')).getPropertyValue('--rz').trim();
       if (!ring || parseFloat(ring) < 8) errs.push('the resize ring has no usable thickness: ' + ring);
       const before = getComputedStyle(document.body).getPropertyValue('--folder-box').trim();
+      // The per-frame write of a drag sits inside requestAnimationFrame, which never fires in
+      // this frame: the same stand-in the pill probe uses lets it run (put back after the release).
+      const realRaf = window.requestAnimationFrame;
+      window.requestAnimationFrame = (fn) => setTimeout(fn, 0);
+      const scaleCalls = () => (window.__SMOKE_ARGS__ || []).filter((c) => c[0] === 'set_float_folder_scale');
+      const calls0 = scaleCalls().length;
       // Pressed on the bottom-right part of the ring: dragging outward from there grows the folder.
       grip.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, screenX: 100, screenY: 100, clientX: window.innerWidth - 2, clientY: window.innerHeight - 2 }));
       window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, buttons: 1, screenX: 148, screenY: 148 }));
@@ -637,8 +643,19 @@ FOLDER_PROBE = """
       obs.disconnect();
       if (paints > 4) errs.push('50 resize moves repainted the folder ' + paints + ' times');
       if (paints < 1) errs.push('50 resize moves never repainted the folder at all');
+      // A drag frame resizes the window only: every call that lacks persist:false rewrites the
+      // whole settings block and reloads the open folder, so none may be sent before the release.
+      const dragCalls = scaleCalls().slice(calls0);
+      if (!dragCalls.length) errs.push('the resize moves never reached the backend');
+      const writing = dragCalls.filter((c) => !(c[1] && c[1].persist === false)).length;
+      if (writing) errs.push('the resize moves sent ' + writing + ' settings-writing size calls before the release');
       window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));
       await sleep(60);
+      window.requestAnimationFrame = realRaf;
+      const released = scaleCalls().slice(calls0 + dragCalls.length);
+      if (released.length !== 1 || (released[0][1] && released[0][1].persist === false)) {
+        errs.push('the release sent ' + released.length + ' size calls instead of exactly one writing call');
+      }
       // Skipping repaints is only allowed while the grab lasts: what stays on screen
       // afterwards has to be the size that was stored, not the last one drawn.
       const sent = (window.__SMOKE_ARGS__ || []).filter((c) => c[0] === 'set_float_folder_scale').pop();
@@ -764,6 +781,31 @@ FOLDER_PROBE = """
     if (!pop.classList.contains('hidden')) errs.push('Esc did not collapse the folder');
     if (document.body.classList.contains('pop-open')) errs.push('the collapsed folder is still marked open');
     if (!calls().includes('collapse_float_folder')) errs.push('collapsing never shrank the window back');
+    // Window geometry commands keep their order. A member dragged out reloads the folder, which
+    // re-sends the expand, while the blur of that same drag collapses it: if the collapse is
+    // answered first, the window stays at popover size with nothing painted over a desktop it
+    // now blocks. The expand is slow here and the collapse instant; the fade before a blur
+    // close is 150 ms, so the expand has to outlast that to still be in flight when the
+    // collapse is sent.
+    icon.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
+    window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));
+    const fastUntil = async (fn) => { for (let i = 0; i < 400 && !fn(); i++) await sleep(5); return fn(); };
+    await fastUntil(() => document.body.classList.contains('pop-open'));
+    await sleep(50);
+    const expandCount = () => (window.__SMOKE_ARGS__ || []).filter((c) => c[0] === 'expand_float_folder').length;
+    const expandsBefore = expandCount();
+    window.__STUB_DELAY_MS__ = { expand_float_folder: 400, collapse_float_folder: 0 };
+    window.__SMOKE_RESOLVED__ = [];
+    window.__FIRE__('folder-changed', null);
+    const resent = await fastUntil(() => expandCount() > expandsBefore);
+    if (!resent) errs.push('a folder change did not re-send the expand of the open grid');
+    window.dispatchEvent(new Event('blur'));
+    await sleep(900);
+    window.__STUB_DELAY_MS__ = {};
+    const geomOrder = (window.__SMOKE_RESOLVED__ || []).filter((c) => c === 'expand_float_folder' || c === 'collapse_float_folder').join(',');
+    if (geomOrder !== 'expand_float_folder,collapse_float_folder') {
+      errs.push('the collapse was answered before the expand still in flight: ' + geomOrder);
+    }
   } catch (e) { errs.push('probe: ' + e.message); }
   errs.push(...(window.__SMOKE_ERRORS__ || []));
   const pre = document.createElement('pre');

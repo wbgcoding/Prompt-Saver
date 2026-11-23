@@ -318,8 +318,9 @@ export function varFixedListRow() {
 // fingerprint check keeps an unchanged tick from rewriting that row while the user reads.
 export function draftEditorFields() {
   if (!modalState) return null;
-  // A confidential entry is never drafted: the draft row would hold its revealed text.
-  if (modalState.secret) return null;
+  // A confidential entry is never drafted: the draft row would hold its revealed text. The same
+  // goes for the duplicate of one (draftless): its copy is a plain prompt but starts as that text.
+  if (modalState.secret || modalState.draftless) return null;
   const rotating = rotationUiOn();
   const hasVariants = rotationActive();
   const entries = rotating
@@ -370,7 +371,7 @@ export function disarmDraftAutosave() {
   draftLastSaved = null;
 }
 
-export function openModal({ mode, id, name = "", text = "", color = "", image = "", showImage = false, copyImage = false, filePath = "", pdfPage = 0, iconPath = "", caption = "", captionSize = 0, font = "", fontSize = 0, favorite = false, tags = [], notes = "", hotkey = "", hotkeyPaste = "", variants = [], rotateMode = "", rotateAuto = false, secret = false, locked = false, title, targetCell, fromComposer = false }) {
+export function openModal({ mode, id, name = "", text = "", color = "", image = "", showImage = false, copyImage = false, filePath = "", pdfPage = 0, iconPath = "", caption = "", captionSize = 0, font = "", fontSize = 0, favorite = false, tags = [], notes = "", hotkey = "", hotkeyPaste = "", variants = [], rotateMode = "", rotateAuto = false, secret = false, draftless = false, locked = false, title, targetCell, fromComposer = false }) {
   modalSession++;
   modalOpener = document.activeElement;
   varsRevealed = false;
@@ -390,6 +391,8 @@ export function openModal({ mode, id, name = "", text = "", color = "", image = 
     // (set_prompt_secret), never part of the regular save: see
     // onModalSecretToggle, which is the only place that changes this in memory.
     secret: !!secret,
+    // Never autosaved as a draft (the duplicate of a confidential prompt).
+    draftless: !!draftless,
     locked: !!locked,
   });
   modal.title.textContent = title;
@@ -1592,6 +1595,8 @@ export async function duplicatePrompt(id) {
     name: `${p.name} (${t("duplicateSuffix")})`,
     favorite: false,
     secret: false,
+    // The copy is not confidential, but it opens with the revealed text of one that is.
+    draftless: !!p.secret,
     hotkey: "",
     hotkeyPaste: "",
   });

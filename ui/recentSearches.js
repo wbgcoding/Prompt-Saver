@@ -30,12 +30,30 @@ function rsDedupe(list) {
 }
 
 function rsWrite(key, value) {
+  if (settings.ui_texts?.[key] === value) return;
   settings.ui_texts = { ...(settings.ui_texts || {}), [key]: value };
   invoke("set_ui_text", { key, value }).catch(() => {});
 }
 
+// Keeps entries until searchListMax terms that no pin holds are in. A pinned twin met on the
+// way stays stored without counting, so a later unpin keeps its place.
+function rsCap(list) {
+  const pinned = new Set(pinStored().map((e) => e.query.toLowerCase()));
+  const max = val("searchListMax");
+  const out = [];
+  let shown = 0;
+  for (const term of list) {
+    if (!pinned.has(term.toLowerCase())) {
+      if (shown >= max) continue;
+      shown++;
+    }
+    out.push(term);
+  }
+  return out;
+}
+
 function rsSave(list) {
-  rsWrite(KEY, JSON.stringify(list.slice(0, val("searchListMax"))));
+  rsWrite(KEY, JSON.stringify(rsCap(list)));
 }
 
 // Folds the old per-field keys into the shared key (global, library, journal order after the
@@ -51,7 +69,7 @@ function rsMigrate() {
 
 function rsStored() {
   rsMigrate();
-  return rsParse(settings.ui_texts?.[KEY]).slice(0, val("searchListMax"));
+  return rsCap(rsParse(settings.ui_texts?.[KEY]));
 }
 
 // ---- Pinned searches: {query, tags (lowercase keys, sorted), sort}, newest first ----

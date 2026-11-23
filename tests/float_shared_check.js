@@ -136,6 +136,10 @@ async function main() {
   thrown = null;
   try { await S.copyTextChecked(() => Promise.reject("boom"), "x"); } catch (e) { thrown = e; }
   check("a rejected call reaches the caller", thrown, "boom");
+  sent.length = 0;
+  thrown = null;
+  try { await S.copyTextChecked(inv(false), "x", { id: "a" }); } catch (e) { thrown = e; }
+  check("extra args reach copy_text and a false answer still throws", [thrown, sent[0]], ["clipboard write failed", ["copy_text", { text: "x", id: "a" }]]);
 
   // ---- luminance and ink
   check("white", round(S.hexLuminance("#ffffff")), 1);

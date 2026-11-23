@@ -1,7 +1,7 @@
 // Copying a prompt: usage log, formatted copy, variable paste, keyboard focus ring and
 // close-on-copy.
 import { $, ctxEl, errToast, favView, flag, gridEl, invoke, KB_FOCUS_FADE_MS, optFlag, prompts, t, toast, val } from "./core.js";
-import { playCopySound } from "./floatShared.js";
+import { copyTextChecked, playCopySound } from "./floatShared.js";
 import { dialogTokens, peekRotatedText, resolveVars, varsWindowPending } from "./promptVars.js";
 import { renderMarkdown } from "./markdown.js";
 import { activeView, favLayoutMap, layoutOf, miniMenu } from "./views.js";
@@ -102,7 +102,7 @@ export async function copyTextWithVars(p, el, paste = false) {
   try {
     ok = await peekResolveCommit(
       p,
-      (text) => invoke("copy_text", { text }).catch((e) => { errToast(e); return false; }),
+      (text) => copyTextChecked(invoke, text).then(() => true, (e) => { errToast(e); return false; }),
       {
         afterResolve: () => {
           pasteAfter = paste || (varsPasteRequested && flag("autoPaste"));
@@ -283,7 +283,7 @@ export async function copyOutsideApp(p, paste) {
   if (copyOnCooldown(p.id)) return;
   const ok = await peekResolveCommit(
     p,
-    (text) => invoke("copy_text", { text }).catch((e) => { errToast(e); return false; }),
+    (text) => copyTextChecked(invoke, text).then(() => true, (e) => { errToast(e); return false; }),
     {
       afterResolve: () => { varsPasteRequested = false; }, // a second press only upgrades copies started in the window
       beforeAsk: () => invoke("focus_main_window").catch(() => {}), // a vault password is asked in the main window

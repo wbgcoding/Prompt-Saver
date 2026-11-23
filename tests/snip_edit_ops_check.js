@@ -59,6 +59,7 @@ function sandbox() {
   vm.runInContext(extractBlock("function snipEditKeydown(e) {"), sb);
   vm.runInContext(extractBlock("function snipEditNudge(op, key, amount, resize) {"), sb);
   vm.runInContext(extractBlock("function snipEditGeom(op) {"), sb);
+  vm.runInContext(extractBlock("function snipEditExportCanvas(commitCrop) {"), sb);
   vm.runInContext(extractBlock("function snipEditExportDataUrl(commitCrop = true) {"), sb);
   return sb;
 }

@@ -693,6 +693,8 @@ section(() => {
     kind: "recordings",
     selected: new Set(),
     discarding: new Set(),
+    restoring: new Set(),
+    deletingNow: new Set(),
     settings: {},
     byName: () => ({}),
     invoke: async (cmd, args) => {

@@ -198,8 +198,10 @@ let journalLoadSeq = 0; // only the newest refetch may write its result
 export async function loadJournal() {
   const seq = ++journalLoadSeq;
   const grouped = flag("historyGrouped");
-  const log = await invoke("recent_copies", { limit: Math.min(val("historyMax"), JOURNAL_ROWS_MAX), grouped }).catch(() => []);
-  const inbox = await invoke("clip_inbox_list").catch(() => []);
+  const [log, inbox] = await Promise.all([
+    invoke("recent_copies", { limit: Math.min(val("historyMax"), JOURNAL_ROWS_MAX), grouped }).catch(() => []),
+    invoke("clip_inbox_list").catch(() => []),
+  ]);
   if (seq !== journalLoadSeq) return; // a newer refetch is in flight and will render
   journalLog = log;
   journalInbox = inbox;

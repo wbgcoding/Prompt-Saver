@@ -917,7 +917,11 @@ export function bindDictation() {
   // The global hotkey toggled a session ON (toggling OFF is handled on the Rust side).
   listen("voice-hotkey-toggle", () => {
     if (voiceState !== "idle") return;
+    // The flushed hold already carried the old session's partial: its late final must not
+    // type the phrase a second time.
+    const hadHold = !!voiceHotkeyHold;
     flushVoiceHotkeyHold();
+    if (hadHold && voicePrev?.hotkey) voicePrev = null;
     voiceHotkeyBuffer.value = "";
     startVoice(voiceHotkeyBuffer, null);
   });

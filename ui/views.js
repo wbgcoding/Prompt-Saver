@@ -818,6 +818,7 @@ export async function restoreDeletedView(deleted, reactivateId) {
 }
 
 let viewModalSaving = false; // a double Enter or Enter plus a click must not save twice
+let viewDeleting = false; // a double click on Delete (no confirm dialog with undo on) must not delete twice
 export async function confirmViewModal() {
   const name = viewModal.name.value.trim();
   if (!name) { viewModal.name.focus(); return; }
@@ -923,30 +924,36 @@ export function bindViews() {
   });
   // Deletes at once; the Undo toast brings the view back.
   viewModal.delete.addEventListener("click", async () => {
-    // Snapshot before the delete call: `settings` is replaced only once it resolves, so the
-    // pre-delete view is still in the current list.
-    const deleted = settings.views.find((v) => v.id === viewModalId);
-    const wasActive = settings.active_view === viewModalId;
-    const prevActive = settings.active_view;
-    if (deleted) {
-      const sure = await confirmIfNoUndo({
-        title: t("viewDeleteTitle"),
-        message: t("viewDeleteMsg").replace("{name}", () => deleted.name),
-        confirmLabel: t("delete"),
-      });
-      if (!sure) return;
-    }
+    if (viewDeleting) return;
+    viewDeleting = true;
     try {
-      assignSettings(await invoke("delete_view", { id: viewModalId }));
-    } catch (err) {
-      errToast(err);
-      return;
-    }
-    closeViewModal();
-    renderViews();
-    await renderGrid(true);
-    if (deleted) {
-      undoToast(t("viewDeletedToast").replace("{name}", () => deleted.name), () => restoreDeletedView(deleted, wasActive ? null : prevActive));
+      // Snapshot before the delete call: `settings` is replaced only once it resolves, so the
+      // pre-delete view is still in the current list.
+      const deleted = settings.views.find((v) => v.id === viewModalId);
+      const wasActive = settings.active_view === viewModalId;
+      const prevActive = settings.active_view;
+      if (deleted) {
+        const sure = await confirmIfNoUndo({
+          title: t("viewDeleteTitle"),
+          message: t("viewDeleteMsg").replace("{name}", () => deleted.name),
+          confirmLabel: t("delete"),
+        });
+        if (!sure) return;
+      }
+      try {
+        assignSettings(await invoke("delete_view", { id: viewModalId }));
+      } catch (err) {
+        errToast(err);
+        return;
+      }
+      closeViewModal();
+      renderViews();
+      await renderGrid(true);
+      if (deleted) {
+        undoToast(t("viewDeletedToast").replace("{name}", () => deleted.name), () => restoreDeletedView(deleted, wasActive ? null : prevActive));
+      }
+    } finally {
+      viewDeleting = false;
     }
   });
 

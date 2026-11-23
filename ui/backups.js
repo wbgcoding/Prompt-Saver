@@ -102,11 +102,18 @@ export const STORAGE_ROW_LABELS = {
 // The "Speicher" section of the statistics/backups window: how much disk space the app's
 // data uses, independent of the usage-statistics switch (storage is not usage tracking,
 // so no shared toggle). The backend caches the scan; only the "measure again" button
-// forces a fresh walk.
+// forces a fresh walk. A forced walk reads every data, recordings and screenshot folder
+// with no cache (seconds on a network share), so only one runs at a time.
+let storageWalkBusy = false;
 export async function renderStoragePanel(root, force) {
+  if (force) {
+    if (storageWalkBusy) return;
+    storageWalkBusy = true;
+  }
   let data;
   try { data = await invoke("storage_breakdown", { force: !!force }); }
   catch (e) { errToast(e); return; }
+  finally { if (force) storageWalkBusy = false; }
   root.innerHTML = "";
   const panel = document.createElement("div");
   panel.className = "stats-panel-body";
@@ -131,7 +138,11 @@ export async function renderStoragePanel(root, force) {
   remeasureBtn.id = "storage-remeasure-btn";
   remeasureBtn.className = "ghost-btn";
   remeasureBtn.textContent = t("storageRemeasure");
-  remeasureBtn.addEventListener("click", () => renderStoragePanel(root, true));
+  remeasureBtn.addEventListener("click", () => {
+    if (remeasureBtn.disabled) return;
+    remeasureBtn.disabled = true; // the rebuilt panel replaces the button; a failed walk re-enables it
+    renderStoragePanel(root, true).finally(() => { remeasureBtn.disabled = false; });
+  });
   headRow.append(totalWrap, remeasureBtn);
   body.appendChild(headRow);
 
@@ -695,8 +706,8 @@ export async function renderBackupPanel(body) {
       viewContent.addEventListener("click", async () => {
         const opening = contentBox.classList.toggle("hidden") === false;
         if (opening && !contentLoaded) {
-          contentLoaded = true;
-          await renderBackupContent(contentBox, b.name);
+          contentLoaded = true; // set before the await: a double click must not start a second load
+          contentLoaded = await renderBackupContent(contentBox, b.name) !== false; // a failed load retries on the next open
         }
       });
       const restore = document.createElement("button"); restore.type = "button"; restore.className = "ghost-btn"; restore.textContent = t("backupRestore");
@@ -717,34 +728,43 @@ export async function renderBackupPanel(body) {
   body.append(listHead, list);
   wireClearButtons(body); // clear-X on the number fields
 }
+// One restore at a time: it takes a safety snapshot and copies the store (seconds), and a
+// second one in parallel would rotate the chosen snapshot away and relaunch twice. A cancel
+// or an error clears the flag so the user can retry.
+let restoreBusy = false;
 export async function restoreBackup(name) {
-  // Both checked (the default) = full "all" restore; only one checked = selective merge;
-  // the dialog refuses zero checked.
-  const ok = await confirmDialog({
-    title: t("backupRestore"), message: t("backupRestoreConfirm"), confirmLabel: t("backupRestore"),
-    checkboxes: [
-      { key: "data", label: t("backupRestoreData"), checked: true },
-      { key: "settings", label: t("backupRestoreSettings"), checked: true },
-    ],
-  });
-  if (!ok) return;
-  const dataOn = $("confirm-cb-data").checked;
-  const settingsOn = $("confirm-cb-settings").checked;
-  if (!dataOn && !settingsOn) return; // nothing chosen: never fall through to a settings restore
-  const scope = dataOn && settingsOn ? "all" : dataOn ? "data" : "settings";
-  // No extra backup here: the restore itself takes a safety snapshot first, and
-  // one more made with the same keep count would rotate the chosen snapshot away.
-  try { await withTaskbarBusy("backup", () => invoke("restore_backup", { name, keep: Math.round(val("backupKeep")), scope })); }
-  catch (e) { errToast(e); } // on success the app relaunches
+  if (restoreBusy) return;
+  restoreBusy = true;
+  try {
+    // Both checked (the default) = full "all" restore; only one checked = selective merge;
+    // the dialog refuses zero checked.
+    const ok = await confirmDialog({
+      title: t("backupRestore"), message: t("backupRestoreConfirm"), confirmLabel: t("backupRestore"),
+      checkboxes: [
+        { key: "data", label: t("backupRestoreData"), checked: true },
+        { key: "settings", label: t("backupRestoreSettings"), checked: true },
+      ],
+    });
+    if (!ok) return;
+    const dataOn = $("confirm-cb-data").checked;
+    const settingsOn = $("confirm-cb-settings").checked;
+    if (!dataOn && !settingsOn) return; // nothing chosen: never fall through to a settings restore
+    const scope = dataOn && settingsOn ? "all" : dataOn ? "data" : "settings";
+    // No extra backup here: the restore itself takes a safety snapshot first, and
+    // one more made with the same keep count would rotate the chosen snapshot away.
+    try { await withTaskbarBusy("backup", () => invoke("restore_backup", { name, keep: Math.round(val("backupKeep")), scope })); }
+    catch (e) { errToast(e); } // on success the app relaunches
+  } finally { restoreBusy = false; }
 }
 
 // What a single snapshot holds: header counts, then every entry with name, date, size and
 // kind, searchable and sortable. Restoring from here goes through restoreBackup() above.
+// Resolves true once the content is shown, false when the load failed (the box then holds the error).
 export async function renderBackupContent(box, name) {
   box.innerHTML = "";
   let data;
   try { data = await invoke("backup_contents", { name }); }
-  catch (e) { box.textContent = errText(e); return; }
+  catch (e) { box.textContent = errText(e); return false; } // load failed
   const nf = (n) => Number(n).toLocaleString(LANG);
   const cards = document.createElement("div"); cards.className = "stat-cards backup-content-cards";
   cards.append(
@@ -840,6 +860,7 @@ export async function renderBackupContent(box, name) {
   }
   search.addEventListener("input", renderRows);
   renderRows();
+  return true; // content shown
 }
 
 export function bindBackups() {

@@ -166,6 +166,17 @@ reset({ recentSearches: '["Alpha","beta"]', pinnedSearches: JSON.stringify([{ qu
 check("a pinned query hides its recent twin", R.recentList(), ["beta"]);
 reset({ recentSearches: '["aa","bb","cc"]', pinnedSearches: JSON.stringify([{ query: "aa", tags: [], sort: "" }]) }, { cap: 2 });
 check("the cap counts the terms shown, not the pins", R.recentList(), ["bb", "cc"]);
+reset({ pinnedSearches: JSON.stringify([{ query: "bb", tags: [], sort: "" }, { query: "cc", tags: [], sort: "" }]) }, { cap: 4 });
+for (const w of ["aa", "bb", "cc", "dd", "ee", "ff"]) R.rememberSearch(w);
+check("pinned twins stay outside the cap: four terms shown", R.recentList(), ["ff", "ee", "dd", "aa"]);
+check("the pinned twins stay stored", stored(), ["ff", "ee", "dd", "cc", "bb", "aa"]);
+
+// ---- no write when nothing changed
+reset();
+R.rememberSearch("abc");
+R.rememberSearch("abc");
+check("an unchanged list is written once", writes.filter((x) => x[0] === "set_ui_text").length, 1);
+
 reset({ pinnedSearches: JSON.stringify([{ query: "Gone", tags: ["t"], sort: "" }, { query: "stay", tags: [], sort: "" }]) });
 R.unpinSearch({ query: "Gone", tags: ["T"] });
 check("unpin removes the pin", R.pinnedList().map((e) => e.query), ["stay"]);

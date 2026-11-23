@@ -340,10 +340,14 @@ export function initSnipEditor() {
   // copy itself (see the onClose of the caller), so this only cancels on close.
   const SNIP_LIVE_COPY_MS = 500;
   let snipLiveCopyTimer = 0;
+  // Bumped by every cancel (a new edit, the close): a copy whose encode was already running
+  // checks it afterwards and drops its result.
+  let snipLiveCopyGen = 0;
   let snipLiveCopyFailed = false;
   function snipEditCancelLiveCopy() {
     clearTimeout(snipLiveCopyTimer);
     snipLiveCopyTimer = 0;
+    snipLiveCopyGen++;
   }
   function snipEditNoteChange() {
     SE.rev++;
@@ -377,9 +381,14 @@ export function initSnipEditor() {
     // A drag, an open text box or the held "show original" means the image is mid-change: look
     // again after another quiet period instead of copying a half state.
     if (SE.drag || SE.textEdit || SE.showRaw) { snipLiveCopyTimer = setTimeout(snipEditLiveCopy, SNIP_LIVE_COPY_MS); return; }
+    const gen = snipLiveCopyGen;
     try {
+      const dataUrl = await snipEditExportDataUrlAsync(false);
+      // An edit or the close came in while the image was encoded: that result is stale, and a
+      // late one must never land after the copy made on close.
+      if (gen !== snipLiveCopyGen || !SE.active) return;
       // Transient: in-between states stay out of the Windows clipboard history.
-      await snipCopyImage(snipEditExportDataUrl(false), true);
+      await snipCopyImage(dataUrl, true);
       snipLiveCopyFailed = false;
     } catch (err) {
       if (!snipLiveCopyFailed) errToast(err);
@@ -1925,6 +1934,24 @@ export function initSnipEditor() {
     if (SE.selOp && SE.selOp.tool === SE.tool) snipEditDrawShapeSelectionLive();
     if (SE.tool === "text") snipEditShowTextSelection();
   }
+  // The browser took the gesture over (a touch pan or zoom, a pen leaving range): what was
+  // half drawn is dropped, not committed. A pan still has to end, and a crop box keeps its
+  // usual end handling because the box is the edit while it is dragged.
+  function snipEditOnPointerCancel() {
+    if (!SE.active) return;
+    if (SE.panState) { snipEditEndPan(); return; }
+    if (!SE.drag) return;
+    const d = SE.drag;
+    SE.drag = null;
+    snipEditHideMeasure();
+    snipEditClearLive();
+    // A shape or text drag only ever moved a preview copy (the committed op is untouched until
+    // pointerup), and a new shape exists only as the drag state, so dropping the state is the
+    // whole undo.
+    if (d.kind === "crop-move" || d.kind === "crop-resize") snipEditCropPointerUp();
+    if (SE.selOp && SE.selOp.tool === SE.tool) snipEditDrawShapeSelectionLive();
+    if (SE.tool === "text") snipEditShowTextSelection();
+  }
   snipEditLiveCv.addEventListener("pointerdown", snipEditOnPointerDown);
   snipEditLiveCv.addEventListener("pointermove", snipEditOnPointerMove);
   snipEditLiveCv.addEventListener("contextmenu", (e) => {
@@ -1937,7 +1964,7 @@ export function initSnipEditor() {
   window.addEventListener("pointerup", snipEditOnPointerUp);
   // A cancelled pointer stream (e.g. the browser claiming a touch drag) would otherwise leave
   // SE.drag/SE.panState set forever and make every tool button and shortcut a no-op.
-  window.addEventListener("pointercancel", snipEditOnPointerUp);
+  window.addEventListener("pointercancel", snipEditOnPointerCancel);
   // Alt-Tabbing away while Space/V is held never delivers the matching keyup: without this,
   // every later click would start a pan or the raw image would stay shown.
   window.addEventListener("blur", () => {
@@ -2233,7 +2260,7 @@ export function initSnipEditor() {
   // is never larger than the source (no upscaling) and is built in one synchronous pass.
   // `commitCrop` is false for the live clipboard copy, which only mirrors what is committed and
   // must not turn a box the user is still adjusting into an edit.
-  function snipEditExportDataUrl(commitCrop = true) {
+  function snipEditExportCanvas(commitCrop) {
     // A drawn crop rectangle reaches SE.ops only via Enter; export must not depend on that hidden
     // step or it would export uncropped or stale. Only while the crop tool is active (the same
     // guard as the Enter handler): SE.cropRect is kept in sync with SE.ops only then (see
@@ -2257,10 +2284,25 @@ export function initSnipEditor() {
     if (crop) snipEditRedrawBase(true);
     out.getContext("2d").drawImage(snipEditBaseCv, sx, sy, sw, sh, 0, 0, sw, sh);
     if (crop) snipEditRedrawBase();
-    // Always lossless png regardless of screenshotFormat: the target format is applied once in
-    // Rust at the real save step (save_screenshot_now/_as re-encode from this data URL), so an
-    // edited screenshot takes no lossy detour.
-    return out.toDataURL("image/png");
+    return out;
+  }
+  // Always lossless png regardless of screenshotFormat: the target format is applied once in
+  // Rust at the real save step (save_screenshot_now/_as re-encode from this data URL), so an
+  // edited screenshot takes no lossy detour.
+  function snipEditExportDataUrl(commitCrop = true) {
+    return snipEditExportCanvas(commitCrop).toDataURL("image/png");
+  }
+  // The same image, encoded without blocking: only building the canvas is synchronous, so the
+  // live clipboard copy does not stall a stroke that starts right after it.
+  function snipEditExportDataUrlAsync(commitCrop = true) {
+    const canvas = snipEditExportCanvas(commitCrop);
+    return new Promise((res, rej) => canvas.toBlob((b) => {
+      if (!b) return rej(new Error("encode failed"));
+      const r = new FileReader();
+      r.onload = () => res(r.result);
+      r.onerror = () => rej(r.error);
+      r.readAsDataURL(b);
+    }, "image/png"));
   }
   // Close (button, X, Esc, Enter): nothing is thrown away. The edited image goes to onClose, or null
   // when nothing was edited, and `after` (keep, with the image either way) runs once the editor is

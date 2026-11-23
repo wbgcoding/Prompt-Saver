@@ -90,7 +90,11 @@ export function statsPeriodKey() {
   const k = settings.ui_texts?.statsPeriod;
   return STATS_PERIODS.some((p) => p[0] === k) ? k : "30";
 }
+// Counts renders so a slow usage_stats answer (all time over a big history) that arrives
+// after a newer one (a shorter period clicked afterwards) is dropped instead of painted last.
+let statsGen = 0;
 export async function renderStatsPanel(body) {
+  const gen = ++statsGen;
   const on = optFlag("usageStats");
   const periodKey = statsPeriodKey();
   // Fetch BEFORE clearing, or the panel paints empty during the await and flashes on
@@ -101,7 +105,8 @@ export async function renderStatsPanel(body) {
       topN: Math.round(val("statsTopN")),
       periodDays: STATS_PERIODS.find((p) => p[0] === periodKey)[1],
     }); }
-    catch (e) { errToast(e); return; }
+    catch (e) { if (gen !== statsGen) return; errToast(e); return; }
+    if (gen !== statsGen) return;
   }
   body.innerHTML = "";
   // Re-render the container the caller handed in, not the inner panel, so a toggle
@@ -748,22 +753,35 @@ export function renderTrashList() {
     body.appendChild(row);
   }
 }
+// Ids with a restore or purge in flight: the row buttons stay clickable until the list is
+// rebuilt, and a second restore of the same prompt would answer with an error after the first
+// one succeeded.
+const trashRestoring = new Set();
+const trashPurging = new Set();
 export async function restoreTrashItem(id) {
-  let st;
-  try { st = await invoke("restore_prompt", { id }); } catch (e) { errToast(e); return; }
-  assignPrompts(st.prompts);
-  assignSettings(st.settings);
-  trashList = trashList.filter((p) => p.id !== id);
-  renderTrashList();
-  renderViews();
-  await renderGrid(true);
-  if (!libraryEl.classList.contains("hidden")) renderLibrary();
+  if (trashRestoring.has(id)) return;
+  trashRestoring.add(id);
+  try {
+    let st;
+    try { st = await invoke("restore_prompt", { id }); } catch (e) { errToast(e); return; }
+    assignPrompts(st.prompts);
+    assignSettings(st.settings);
+    trashList = trashList.filter((p) => p.id !== id);
+    renderTrashList();
+    renderViews();
+    await renderGrid(true);
+    if (!libraryEl.classList.contains("hidden")) renderLibrary();
+  } finally { trashRestoring.delete(id); }
 }
 export async function purgeTrashItem(id, name) {
-  const ok = await confirmDialog({ title: t("trashPurge"), message: `${t("trashPurgeConfirm")}\n\n${name}`, confirmLabel: t("trashPurge") });
-  if (!ok) return;
-  try { trashList = await invoke("purge_prompt", { id }); } catch (e) { errToast(e); return; }
-  renderTrashList();
+  if (trashPurging.has(id)) return;
+  trashPurging.add(id);
+  try {
+    const ok = await confirmDialog({ title: t("trashPurge"), message: `${t("trashPurgeConfirm")}\n\n${name}`, confirmLabel: t("trashPurge") });
+    if (!ok) return;
+    try { trashList = await invoke("purge_prompt", { id }); } catch (e) { errToast(e); return; }
+    renderTrashList();
+  } finally { trashPurging.delete(id); }
 }
 export async function emptyTrashAll() {
   if (!trashList.length) return;

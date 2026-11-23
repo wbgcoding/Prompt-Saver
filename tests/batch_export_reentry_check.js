@@ -33,10 +33,13 @@ const el = (id) => els[id] || (els[id] = {
 const sb = {
   $: el, t: (k) => k, toast() {}, errToast() {}, LANG: "en", fmtBytes: String, confirmDialog: async () => true,
   BATCH_KBPS_HIGH: 1, BATCH_KBPS_SMALL: 1,
-  invoke: async () => { throw new Error("stop here"); },
+  invoke: async (cmd) => {
+    if (cmd === "pick_export_folder") { await new Promise((r) => setTimeout(r, 50)); return "C:\\old"; }
+    throw new Error("stop here");
+  },
 };
 vm.createContext(sb);
-vm.runInContext("var batchExportClosePrevious = null;" + extractBlock("async function runBatchExportRecordings(dir, names) {"), sb);
+vm.runInContext("var batchExportClosePrevious = null; var batchExportCall = 0;" + extractBlock("async function runBatchExportRecordings(dir, names) {"), sb);
 
 let finished = false;
 process.on("exit", (code) => { if (!finished && code === 0) { console.log("FAIL the first dialog call never ended"); process.exitCode = 1; } });
@@ -52,6 +55,16 @@ process.on("exit", (code) => { if (!finished && code === 0) { console.log("FAIL 
   await first; // the first call has ended (no answer) instead of hanging
   el("batch-export-cancel").listeners[0]();
   await second;
+  // A folder picker of a replaced dialog answers late: its folder must not land in the new one.
+  const third = sb.runBatchExportRecordings("C:/v", ["c.mp4"]);
+  await Promise.resolve();
+  el("batch-export-choose-dest").onclick();
+  const fourth = sb.runBatchExportRecordings("C:/v", ["d.mp4"]);
+  await new Promise((r) => setTimeout(r, 80));
+  check("late folder of the replaced dialog: new dialog shows no destination", el("batch-export-dest-out").textContent, "");
+  await third;
+  el("batch-export-cancel").listeners[0]();
+  await fourth;
   check("after Cancel: nothing left attached", [el("batch-export-start").listeners.length, el("batch-export-cancel").listeners.length], [0, 0]);
   finished = true;
   for (const p of problems) console.log("FAIL", p);

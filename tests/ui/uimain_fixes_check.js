@@ -99,7 +99,7 @@ section(() => {
   let replaced = 0;
   const waiting = { dataset: { imgWait: "p1" }, classList: { contains: (c) => c === "tile" }, replaceWith: () => { replaced++; } };
   const ctx = run(
-    `let imagePaintQueued = false;\n${extractBlock(src, "export function scheduleImagePaint(").replace("export ", "")}\nthis.api = { scheduleImagePaint, queued: () => imagePaintQueued };`,
+    `let imagePaintQueued = false;\nconst IMAGE_PAINT_MS = 40;\n${extractBlock(src, "export function scheduleImagePaint(").replace("export ", "")}\nthis.api = { scheduleImagePaint, queued: () => imagePaintQueued };`,
     {
       get drag() { return dragNow; },
       IMG_WAIT: "imgWait", prompts: [{ id: "p1" }], imageOf: () => "data:x", buildTile: () => ({}), fitAllTiles: () => {},

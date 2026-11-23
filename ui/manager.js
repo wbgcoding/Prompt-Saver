@@ -697,21 +697,38 @@ function renderDiscarded() {
 }
 
 async function restoreNames(names, announce) {
-  let ok = 0;
-  for (const name of names) {
-    try { if (await invoke("media_restore", { kind, name })) ok++; } catch (_) { /* counted below */ }
+  names = names.filter((n) => !restoring.has(n));
+  if (!names.length) return;
+  for (const n of names) restoring.add(n);
+  try {
+    let ok = 0;
+    for (const name of names) {
+      try { if (await invoke("media_restore", { kind, name })) ok++; } catch (_) { /* counted below */ }
+    }
+    await loadList({ keepSelection: true });
+    if (ok < names.length) toast(t("mmRestoreFailed"));
+    else if (announce) toast(t("mmRestored"));
+  } finally {
+    for (const n of names) restoring.delete(n);
   }
-  await loadList({ keepSelection: true });
-  if (ok < names.length) toast(t("mmRestoreFailed"));
-  else if (announce) toast(t("mmRestored"));
 }
 
+// Names a permanent delete is working on: a second click while the question or the delete
+// is still open must not ask or delete again, or the failed second call toasts an error.
+const deletingNow = new Set();
+
 async function deleteNow(name) {
-  const sure = await confirmDialog({ title: t("videoDiscardedDeleteNow"), message: t("mmDeleteNowAsk"), confirmLabel: t("videoDiscardedDeleteNow") });
-  if (!sure) return;
-  let ok = false;
-  try { ok = await invoke("media_delete_now", { kind, name }); } catch (_) { ok = false; }
-  if (!ok) toast(t("mmDeleteFailed"));
+  if (deletingNow.has(name)) return;
+  deletingNow.add(name);
+  try {
+    const sure = await confirmDialog({ title: t("videoDiscardedDeleteNow"), message: t("mmDeleteNowAsk"), confirmLabel: t("videoDiscardedDeleteNow") });
+    if (!sure) return;
+    let ok = false;
+    try { ok = await invoke("media_delete_now", { kind, name }); } catch (_) { ok = false; }
+    if (!ok) toast(t("mmDeleteFailed"));
+  } finally {
+    deletingNow.delete(name);
+  }
   loadDiscarded();
 }
 
@@ -720,12 +737,15 @@ async function deleteNow(name) {
 // Names a discard is moving right now: a double click or a held Delete key must not send them
 // again, or the second call moves nothing and its failure notice replaces the undo notice.
 const discarding = new Set();
+// Same for a restore: the per-row button or the undo notice clicked twice.
+const restoring = new Set();
 
 async function discardNames(names) {
   names = names.filter((n) => byName(n) && !discarding.has(n));
   if (!names.length) return;
   const asked = kind;
   let moved;
+  let movedNames = names;
   for (const n of names) discarding.add(n);
   try {
     try {
@@ -737,6 +757,8 @@ async function discardNames(names) {
     if (asked !== kind) return;
     for (const n of names) selected.delete(n);
     await loadList({ keepSelection: true });
+    // A name still listed was not moved (locked file): the undo must not ask for it.
+    movedNames = names.filter((n) => !byName(n));
   } finally {
     for (const n of names) discarding.delete(n);
   }
@@ -744,7 +766,7 @@ async function discardNames(names) {
   if (moved <= 0) return;
   const undoMs = Number(settings?.ui_values?.undoToastMs ?? UNDO_TOAST_FALLBACK_MS);
   const msg = fill("mmDeletedUndo", { n: moved });
-  if (undoMs > 0) toast(msg, { label: t("undo"), onClick: () => restoreNames(names, false) }, undoMs);
+  if (undoMs > 0) toast(msg, { label: t("undo"), onClick: () => restoreNames(movedNames, false) }, undoMs);
   else toast(msg);
 }
 

@@ -62,7 +62,10 @@ export function batchReservedNames(dir, destDir, names) {
 // destination. The full video editor's export panel makes no sense for a batch of unrelated
 // files, so this never opens it.
 let batchExportClosePrevious = null;
+// Counts the calls: a folder picker still open for a replaced dialog must not write into the new one.
+let batchExportCall = 0;
 export async function runBatchExportRecordings(dir, names) {
+  const call = ++batchExportCall;
   // A second export asked for while the dialog still waits for an answer ends the first one
   // (answered "no") before it takes the dialog over, so no listener of it stays behind.
   if (batchExportClosePrevious) batchExportClosePrevious();
@@ -80,6 +83,7 @@ export async function runBatchExportRecordings(dir, names) {
   destOut.textContent = "";
   chooseDestBtn.onclick = async () => {
     const picked = await invoke("pick_export_folder").catch(() => null);
+    if (call !== batchExportCall) return;
     if (picked) { destDir = picked; destOut.textContent = destDir; }
   };
   box.classList.remove("hidden");

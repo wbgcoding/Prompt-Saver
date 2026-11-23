@@ -1,6 +1,7 @@
 // Editor (ui/editor.js duplicatePrompt, real extracted source in a vm): a duplicate opens the
 // create dialog with a create heading, and an image or file entry opens in its own create mode
 // so the copy text follows the new name instead of keeping the original's.
+// The duplicate of a confidential prompt opens draftless, so its revealed text is never drafted.
 // Run:  node tests/ui/duplicate_prompt_check.js      Exit: 0 = clean, 1 = problems.
 const path = require("path");
 const vm = require("vm");
@@ -46,6 +47,28 @@ async function main() {
   if (vid.title !== "videoModalTitle") problems.push(`video duplicate heading ${vid.title}`);
   const doc = await open({ name: "A", text: "A", file_path: "C:/a.docx" });
   if (doc.mode !== "file-create" || doc.title !== "fileModalTitle") problems.push(`file duplicate ${doc.mode} / ${doc.title}`);
+  // A confidential prompt's duplicate is a plain prompt, but its text was just revealed: it must
+  // never be drafted to disk. The chain is checked in three parts (the dialog is faked here).
+  const secretCopy = await open({ name: "A", text: "plain", secret: true });
+  if (secretCopy.secret !== false) problems.push("the duplicate of a confidential prompt must itself be non-confidential");
+  if (secretCopy.draftless !== true) problems.push(`duplicate of a confidential prompt is not marked draftless (${secretCopy.draftless})`);
+  const plainCopy = await open({ name: "A", text: "plain" });
+  if (plainCopy.draftless !== false) problems.push(`duplicate of a plain prompt must stay draftable (draftless ${plainCopy.draftless})`);
+  const modalBlock = extractBlock("export function openModal(");
+  const modalParams = modalBlock.slice(0, modalBlock.indexOf(") {"));
+  if (!/\bdraftless\b/.test(modalParams)) problems.push("openModal does not take a draftless option");
+  const stateCall = (modalBlock.match(/assignModalState\(\{[\s\S]*?\n  \}\);/) || [""])[0];
+  if (!/\bdraftless\b/.test(stateCall)) problems.push("openModal does not copy draftless into modalState");
+  const draftSandbox = {
+    modalState: { secret: false, draftless: true, mode: "create", rotateEntries: [] },
+    modal: { text: { value: "plain" }, name: { value: "n" } },
+    rotationUiOn: () => false, rotationActive: () => false,
+  };
+  vm.createContext(draftSandbox);
+  vm.runInContext(extractBlock("export function draftEditorFields(").replace(/^export /, "") + "\nthis.draftEditorFields = draftEditorFields;", draftSandbox);
+  if (draftSandbox.draftEditorFields() !== null) problems.push("draftEditorFields returns the revealed text of a draftless dialog");
+  draftSandbox.modalState = { secret: false, draftless: false, mode: "create", rotateEntries: [] };
+  if (!draftSandbox.draftEditorFields()) problems.push("draftEditorFields must still draft a normal dialog");
   if (problems.length) {
     console.error("duplicate_prompt_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);
