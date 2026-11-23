@@ -113,6 +113,25 @@ fn the_previews_refuse_what_the_asset_deny_list_forbids() {
     }
 }
 
+// A path an import marked untrusted is refused on its text: the trust check never resolves it on
+// disk, even when it sits in an app folder and exists, unless the user picked it again.
+#[test]
+fn a_marked_untrusted_path_is_refused_before_it_is_resolved() {
+    let base = scratch_dir("marked");
+    let root = base.join("data");
+    let roots = vec![root.clone()];
+    let inside = touch(&root.join("files").join("m.png"));
+    let none: HashSet<String> = HashSet::new();
+    let mut marked = std::collections::BTreeSet::new();
+    assert!(crate::asset_scope::source_trusted_unmarked(&inside, &roots, &none, &marked), "unmarked, an app folder file passes");
+    marked.insert(crate::asset_scope::stored_key(&inside));
+    assert!(crate::asset_scope::attachment_source_trusted(&inside, &roots, &none), "the plain check alone resolves it and passes");
+    assert!(!crate::asset_scope::source_trusted_unmarked(&inside, &roots, &none, &marked), "marked: refused before the disk is asked");
+    crate::asset_scope::grant_picked_file(&inside);
+    assert!(crate::asset_scope::source_trusted_unmarked(&inside, &roots, &none, &marked), "picked again: trusted");
+    let _ = fs::remove_dir_all(&base);
+}
+
 // An attachment source the renderer names is trusted only from the app's own folders, from a
 // file the user picked in a dialog this session, or when a stored prompt already holds it.
 #[test]
@@ -323,8 +342,8 @@ fn saving_and_restoring_an_edit_state_go_through_the_vetted_list() {
         rest[..rest.find("\n}\n").expect("function end")].to_string()
     };
     let save = body_of("pub(crate) async fn save_edit_state(");
-    assert!(save.contains("attachment_source_trusted(") && save.contains("edit_state_write_vetted("), "a save vets the named files and writes the list with the row");
-    let (spawn, trusted) = (save.find("spawn_blocking").expect("the vetting runs on a blocking worker"), save.find("attachment_source_trusted(").unwrap());
+    assert!(save.contains("source_trusted_unmarked(") && save.contains("edit_state_write_vetted("), "a save vets the named files and writes the list with the row");
+    let (spawn, trusted) = (save.find("spawn_blocking").expect("the vetting runs on a blocking worker"), save.find("source_trusted_unmarked(").unwrap());
     assert!(spawn < trusted, "the trust check runs inside the blocking worker");
     assert!(!save.contains("source_trusted_now("), "one snapshot of the roots, not a store lock and a root scan per path");
     assert!(!save.contains("edit_state_write("), "no save path writes ops without the list");

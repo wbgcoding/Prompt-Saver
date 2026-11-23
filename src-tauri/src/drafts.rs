@@ -183,9 +183,9 @@ pub(crate) async fn save_edit_state(app: AppHandle, state: State<'_, Db>, kind: 
     let named = edit_state_asset_paths(&ops, &own_dirs);
     // The trust check canonicalizes the roots and every named file: roots and stored keys are taken
     // once, and the filter runs on a blocking worker with no lock held.
-    let (roots, stored) = crate::asset_scope::trust_snapshot(&app, &state);
+    let (roots, stored, marked) = crate::asset_scope::trust_snapshot(&app, &state);
     let vetted: Vec<String> = tauri::async_runtime::spawn_blocking(move || {
-        named.into_iter().filter(|p| prev.iter().any(|v| v == p) || crate::asset_scope::attachment_source_trusted(p, &roots, &stored)).collect()
+        named.into_iter().filter(|p| prev.iter().any(|v| v == p) || crate::asset_scope::source_trusted_unmarked(p, &roots, &stored, &marked)).collect()
     })
     .await
     .map_err(|e| e.to_string())?;

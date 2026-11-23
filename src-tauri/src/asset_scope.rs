@@ -159,15 +159,23 @@ pub(crate) fn source_trusted_now(app: &AppHandle, state: &State<'_, Db>, raw: &s
     if raw.trim().is_empty() {
         return true;
     }
-    let (roots, stored) = trust_snapshot(app, state);
-    attachment_source_trusted(raw, &roots, &stored)
+    let (roots, stored, marked) = trust_snapshot(app, state);
+    source_trusted_unmarked(raw, &roots, &stored, &marked)
 }
 
-// The roots and stored keys the trust check needs, taken once under the store lock so a caller
-// with many paths can run `attachment_source_trusted` on a blocking worker without the lock.
-pub(crate) fn trust_snapshot(app: &AppHandle, state: &State<'_, Db>) -> (Vec<PathBuf>, HashSet<String>) {
+// The trust check for a path a caller names: a path marked untrusted that the user has not picked
+// again this session is refused on its text, before any disk call resolves it; the rest goes
+// through `attachment_source_trusted`.
+pub(crate) fn source_trusted_unmarked(raw: &str, roots: &[PathBuf], stored: &HashSet<String>, marked: &std::collections::BTreeSet<String>) -> bool {
+    !held_untrusted(marked, raw) && attachment_source_trusted(raw, roots, stored)
+}
+
+// The roots, stored keys and untrusted marks the trust check needs, taken once under the store
+// lock so a caller with many paths can run `source_trusted_unmarked` on a blocking worker without
+// the lock.
+pub(crate) fn trust_snapshot(app: &AppHandle, state: &State<'_, Db>) -> (Vec<PathBuf>, HashSet<String>, std::collections::BTreeSet<String>) {
     let store = lock(state);
-    (attachment_source_roots(app, &store.settings), trusted_stored_keys(&store))
+    (attachment_source_roots(app, &store.settings), trusted_stored_keys(&store), store.settings.untrusted_paths.clone())
 }
 
 // The same question for a path a prompt file or the synced folder names. `stored` is what the
