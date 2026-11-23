@@ -99,7 +99,10 @@ def main():
     failed = [r for r in results if r[1] != 0]
     for cmd, code, _, out in failed:
         print(f"\n--- {cmd} (exit {code}) ---")
-        print("\n".join(out.strip().splitlines()[-25:]))
+        lines = out.strip().splitlines()
+        # A long suite ends in its last checks, which passed; the failing lines can sit far above.
+        marked = [ln for ln in lines if re.search(r"\b(FAIL|FAILED|Error|problem)", ln)]
+        print("\n".join(marked[-25:] + ["..."] + lines[-10:] if marked else lines[-25:]))
     per = ", ".join(f"{g} {n}" for g in GROUPS
                     if (n := sum(1 for r in results if group_of[r[0]] == g)))
     print(f"\n{len(results) - len(failed)}/{len(results)} passed ({per}), {len(SKIP)} skipped")
