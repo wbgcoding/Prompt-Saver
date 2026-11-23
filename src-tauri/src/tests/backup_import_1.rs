@@ -1305,3 +1305,55 @@ fn restore_selective_data_scope_with_usage_daily_replaces_the_rows_and_keeps_the
     let _ = std::fs::remove_file(&target);
     let _ = std::fs::remove_file(&staged);
 }
+
+// The checks below compare multi-line source text; a checkout with Windows line endings
+// must read the same as one with Unix endings.
+macro_rules! source {
+    ($path:literal) => {
+        include_str!($path).replace("\r\n", "\n")
+    };
+}
+
+fn fn_body<'a>(src: &'a str, signature: &str) -> &'a str {
+    let at = src.find(signature).unwrap_or_else(|| panic!("{signature} not found"));
+    let rest = &src[at..];
+    &rest[..rest.find("\n}\n").unwrap_or(rest.len())]
+}
+
+#[test]
+fn the_folder_import_scans_off_the_runtime() {
+    let src = source!("../import_export.rs");
+    let preview = fn_body(&src, "async fn preview_import_folder(");
+    let last_spawn = preview.rfind("spawn_blocking").expect("a blocking worker");
+    let grant = preview.find("grant_picked_dir(").expect("the pick grants the folder");
+    let scan = preview.find("scan_import_folder(").expect("the preview scans");
+    assert!(grant < last_spawn, "the scan worker comes after the grant");
+    assert!(last_spawn < scan, "scan_import_folder must run on a blocking worker");
+
+    let confirm = fn_body(&src, "async fn import_folder_files(");
+    let spawn = confirm.find("spawn_blocking").expect("import_folder_files spawns a blocking worker");
+    for call in ["listed_folder_rel_paths(", "read_import_folder_file("] {
+        let at = confirm.find(call).unwrap_or_else(|| panic!("import_folder_files calls {call}"));
+        assert!(spawn < at, "{call} must run on a blocking worker");
+    }
+    let lock_at = confirm.find("lock(&state)").expect("the settings read");
+    assert!(lock_at < spawn, "the settings are read before the worker starts");
+
+    let read = fn_body(&src, "fn read_import_folder_file(");
+    assert!(!read.contains("fs::metadata("), "the file is read once, with no separate stat");
+}
+
+#[test]
+fn a_folder_file_over_the_cap_is_too_large_and_a_missing_one_is_a_read_error() {
+    let dir = std::env::temp_dir().join(format!("ps-import-folder-cap-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let cap = MAX_IMPORT_FOLDER_FILE_BYTES as usize;
+    fs::write(dir.join("exact.md"), vec![b'a'; cap]).unwrap();
+    fs::write(dir.join("over.md"), vec![b'a'; cap + 1]).unwrap();
+    fs::write(dir.join("bad.md"), [0xffu8, 0xfe, 0x41]).unwrap();
+    assert_eq!(read_import_folder_file(&dir.join("exact.md")).map(|t| t.len()), Ok(cap));
+    assert_eq!(read_import_folder_file(&dir.join("over.md")), Err("too-large"));
+    assert_eq!(read_import_folder_file(&dir.join("bad.md")), Err("bad-encoding"));
+    assert_eq!(read_import_folder_file(&dir.join("missing.md")), Err("read-error"));
+    let _ = fs::remove_dir_all(&dir);
+}

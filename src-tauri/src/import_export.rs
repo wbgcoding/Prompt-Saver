@@ -1277,11 +1277,15 @@ pub(crate) fn split_folder_note(content: &str) -> (String, String) {
 // a file shown as importable can never turn out unreadable at confirm time on an unchanged
 // disk.
 pub(crate) fn read_import_folder_file(path: &Path) -> Result<String, &'static str> {
-    let meta = fs::metadata(path).map_err(|_| "read-error")?;
-    if meta.len() > MAX_IMPORT_FOLDER_FILE_BYTES {
+    use std::io::Read;
+    // One open and one read, one byte past the cap: no separate stat, and a file that grew since
+    // the scan is still held to the cap.
+    let file = fs::File::open(path).map_err(|_| "read-error")?;
+    let mut bytes = Vec::new();
+    file.take(MAX_IMPORT_FOLDER_FILE_BYTES + 1).read_to_end(&mut bytes).map_err(|_| "read-error")?;
+    if bytes.len() as u64 > MAX_IMPORT_FOLDER_FILE_BYTES {
         return Err("too-large");
     }
-    let bytes = fs::read(path).map_err(|_| "read-error")?;
     let text = String::from_utf8(bytes).map_err(|_| "bad-encoding")?;
     Ok(strip_bom(&text).to_string())
 }
@@ -1329,7 +1333,11 @@ pub(crate) async fn preview_import_folder(app: AppHandle, state: State<'_, Db>, 
     // The pick is the user's consent to read this folder: the confirm step below
     // spends it, so it cannot be pointed at a folder nobody picked.
     grant_picked_dir(&dir, "importFolder");
-    let (items, truncated) = scan_import_folder(&dir, max_depth, max_files);
+    // Up to max_files files are listed and read: off the async runtime.
+    let scan_dir = dir.clone();
+    let (items, truncated) = tauri::async_runtime::spawn_blocking(move || scan_import_folder(&scan_dir, max_depth, max_files))
+        .await
+        .map_err(|e| e.to_string())?;
     Ok(FolderImportPreview { dir: dir.to_string_lossy().to_string(), items, truncated })
 }
 
@@ -1347,17 +1355,25 @@ pub(crate) async fn import_folder_files(app: AppHandle, state: State<'_, Db>, di
         let store = lock(&state);
         (import_folder_depth_setting(&store), import_folder_max_setting(&store))
     };
-    let mut items = Vec::new();
-    for rel in listed_folder_rel_paths(base, max_depth, max_files, rel_paths) {
-        let path = base.join(&rel);
-        let Ok(content) = read_import_folder_file(&path) else { continue };
-        let name = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-        if name.is_empty() {
-            continue;
+    // The walk and the reads of every checked file run off the async runtime; the store merge below
+    // stays here.
+    let base = base.to_path_buf();
+    let items = tauri::async_runtime::spawn_blocking(move || {
+        let mut items = Vec::new();
+        for rel in listed_folder_rel_paths(&base, max_depth, max_files, rel_paths) {
+            let path = base.join(&rel);
+            let Ok(content) = read_import_folder_file(&path) else { continue };
+            let name = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+            if name.is_empty() {
+                continue;
+            }
+            let tags = import_folder_tags(&base, &path);
+            items.push(folder_file_item(name, tags, &content));
         }
-        let tags = import_folder_tags(base, &path);
-        items.push(folder_file_item(name, tags, &content));
-    }
+        items
+    })
+    .await
+    .map_err(|e| e.to_string())?;
     let mut store = lock(&state);
     let before_len = store.prompts.len();
     let marks_before = store.settings.untrusted_paths.clone();
