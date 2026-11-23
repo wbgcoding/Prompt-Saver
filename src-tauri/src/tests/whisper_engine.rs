@@ -1086,12 +1086,20 @@ fn the_start_hook_stays_silent_while_the_microphone_delivers_nothing() {
 
 // Runs a clip with the phrase-end hook logged next to the texts and partials.
 fn run_with_phrase_hook(clip: Vec<f32>, engine: Box<dyn Transcribe + Send>, cfg: SessionConfig) -> Vec<(&'static str, String)> {
+    run_with_phrase_hook_after(clip, engine, cfg, Duration::ZERO)
+}
+
+// The same with the phrase-end hook taking `hook_delay` before it logs, as a busy host would.
+fn run_with_phrase_hook_after(clip: Vec<f32>, engine: Box<dyn Transcribe + Send>, cfg: SessionConfig, hook_delay: Duration) -> Vec<(&'static str, String)> {
     let (tx, rx) = mpsc::channel();
     let log: Log = Arc::default();
     let (l1, l2, l3) = (log.clone(), log.clone(), log.clone());
     let on_text: TextSink = Arc::new(move |t| l1.lock().unwrap().push(("text", t)));
     let on_partial: TextSink = Arc::new(move |t| l2.lock().unwrap().push(("partial", t)));
-    let end: Box<dyn Fn() + Send> = Box::new(move || l3.lock().unwrap().push(("phrase-end", String::new())));
+    let end: Box<dyn Fn() + Send> = Box::new(move || {
+        std::thread::sleep(hook_delay);
+        l3.lock().unwrap().push(("phrase-end", String::new()));
+    });
     let mut feed = clip_feed(clip, tx);
     let hooks = LiveHooks { partial: Some(on_partial), phrase_end: Some(end), ..Default::default() };
     run_pipeline_with(&cfg, engine, &mut feed, &rx, &Arc::new(AtomicBool::new(false)), on_text, hooks);
@@ -1118,5 +1126,14 @@ fn the_phrase_a_stop_cuts_off_is_reported_as_ended_too() {
 fn a_phrase_without_text_ends_with_an_empty_partial_after_its_phrase_end() {
     let clip = cat(&[quiet(0.3), talk(1.0), quiet(1.0)]);
     let log = run_with_phrase_hook(clip, Box::new(previewing("unused", "", "")), config(0, 600));
+    assert_eq!(log, vec![("phrase-end", String::new()), ("partial", String::new())]);
+}
+
+// The order is the contract, so it must not depend on how fast the worker is: the phrase-end hook
+// is slow here and the worker still never gets ahead of it.
+#[test]
+fn the_phrase_end_comes_before_the_empty_partial_however_slow_the_hook_is() {
+    let clip = cat(&[quiet(0.3), talk(1.0), quiet(1.0)]);
+    let log = run_with_phrase_hook_after(clip, Box::new(previewing("unused", "", "")), config(0, 600), Duration::from_millis(250));
     assert_eq!(log, vec![("phrase-end", String::new()), ("partial", String::new())]);
 }

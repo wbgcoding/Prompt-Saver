@@ -315,10 +315,12 @@ pub(crate) fn run_pipeline_with(
             c.store(true, Ordering::SeqCst);
         }
         pending.fetch_add(1, Ordering::SeqCst);
-        let _ = job_tx.send(Job::Final(phrase, cut_by_stop));
+        // The end is reported before the worker gets the phrase: its first output (the empty
+        // preview of a phrase without text) must never overtake the hook on a fast worker.
         if let Some(end) = &hooks.phrase_end {
             end();
         }
+        let _ = job_tx.send(Job::Final(phrase, cut_by_stop));
     };
 
     let started = Instant::now();
