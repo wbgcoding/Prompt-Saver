@@ -112,6 +112,13 @@ saving, backups, recordings, the editors and the installer.
 - **FFmpeg 9.1.** The installer ships, and the portable version downloads, FFmpeg 9.1 instead
   of 9.0.1. A copy of the older build that an earlier version downloaded keeps working.
 
+- **Dictation menu.** The "Models" button sits right next to the engine choice when Whisper is
+  selected, and the reset buttons are as large as in the expert menu.
+- **Faster everyday work.** Images open faster in the editor, the grid and library repaint once
+  for many arriving pictures, drawing on large screenshots stays fluid, resizing a desktop folder
+  writes the settings once on release, and the library, copy history, launcher and tray load
+  their data in parallel.
+
 ### Fixed
 
 - **Typing with an input method.** Confirming a word with Enter in a Japanese, Chinese or Korean
@@ -266,6 +273,35 @@ saving, backups, recordings, the editors and the installer.
   install creates no desktop shortcut and leaves no uninstaller behind, and a build without the
   signing key is no longer reported as up to date.
 
+- **Dictation stopped early.** Words spoken just before a click on Stop are recognised and inserted
+  even without a pause first, a quick hotkey restart no longer types the last phrase twice, and the
+  word for "literally" now protects a whole command of several words such as "new line".
+- **No more freezes during heavy work.** Password backups, saving a prompt with a large attachment,
+  saving or copying a large recording, importing a big folder and opening the backup list no longer
+  block other actions.
+- **Positions after shutdown.** A button or folder moved on the desktop right before a shutdown or
+  sign-out stays at its new spot.
+- **Startup.** A slow start that shows the window through the safety net restores it maximised when
+  it was maximised before.
+- **Updates and the editor** leave no downloaded installer and no half copied video in the temp
+  folder after a failure.
+- **Command line.** Deleting a prompt also removes its saved button size, and changing one first
+  stores a version you can restore.
+- **Recording.** Stopping a recording can no longer hang, the recording bar appears on the right
+  screen for a minimised window, and recording thumbnails in the manager no longer break.
+- **Double clicks.** Restore and delete in the library, editor, trash, views, discarded recordings
+  and backups now act once, and a prompt deleted elsewhere first closes cleanly.
+- **Busy clipboard.** Copies from the library, with placeholders, by hotkey and in a prompt chain
+  now say so when another program blocks the clipboard.
+- **Library.** It keeps its scroll position and loaded rows when you set a favourite, delete or
+  images load, and the delete button stays grey once nothing is selected.
+- **Confidential prompts.** Duplicating one no longer writes its text to disk as a draft.
+- **Smaller fixes.** Statistics always show the last chosen period, a failed backup content view
+  can be opened again, the storage remeasure button waits for its run, a desktop folder no longer
+  stays open after a quick open and close, a partial discard undoes only what moved, a replaced
+  batch export dialog ignores an old folder pick, an interrupted pen stroke in the screenshot
+  editor is dropped, and the list of recent searches always shows the set number of terms.
+
 ### Security
 
 - **Portable mode** lets the app's windows read only its own media folders instead of the whole
@@ -290,6 +326,12 @@ saving, backups, recordings, the editors and the installer.
   window asks the app for the ones it resolved itself.
 - **Dictation log.** The speech log no longer writes the name of the default microphone, only
   whether one is set.
+- **Network paths.** A folder pick, a screenshot delete or replace, the old data folder cleanup and
+  the finished video export now reject a network path by its text, before the app touches it, so a
+  crafted window can no longer make the app contact a foreign machine and send the Windows sign-in.
+- **Attachment previews** show only files you picked, files already attached to a prompt or files
+  from the app's own folders, never the app's settings or backups.
+- **Saved video editor state** allows again only the files that were trusted when it was saved.
 
 ## 3.1.0 (2026-10-31)
 
