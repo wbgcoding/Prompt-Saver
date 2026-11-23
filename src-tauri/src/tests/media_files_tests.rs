@@ -578,3 +578,26 @@ fn discarding_a_take_keeps_the_part_list_unlocked_while_files_move() {
     assert_eq!(left, vec![("a.mp4".to_string(), "notes-a.mp4".to_string()), ("b.mp4".to_string(), "rec-2026-01-01-04-00-00_part1.mp4".to_string())], "a refused part stays listed for its take, ahead of the other take");
     let _ = fs::remove_dir_all(&base);
 }
+
+fn fn_body<'a>(src: &'a str, signature: &str) -> &'a str {
+    let at = src.find(signature).unwrap_or_else(|| panic!("{signature} not found"));
+    let rest = &src[at..];
+    &rest[..rest.find("\n}\n").unwrap_or(rest.len())]
+}
+
+#[test]
+fn recording_saves_move_off_the_runtime() {
+    let src = source!("../media_files.rs");
+    for sig in ["async fn save_recording_now(", "async fn copy_recording_to_clipboard("] {
+        let body = fn_body(&src, sig);
+        let spawn = body.find("spawn_blocking").unwrap_or_else(|| panic!("{sig} spawns a blocking worker"));
+        let place = body.find("place_in_dir(").unwrap_or_else(|| panic!("{sig} places the file"));
+        assert!(spawn < place, "{sig}: the move must run on a blocking worker");
+    }
+    let body = fn_body(&src, "async fn save_recording_as(");
+    let focus = body.find("win.set_focus()").expect("the dialog hands focus back");
+    let last = body.rfind("spawn_blocking").expect("a blocking worker");
+    let moved = body.find("move_tracked_export_output(").expect("save_recording_as moves the file");
+    assert!(focus < last, "the move has its own worker after the dialog one");
+    assert!(last < moved, "move_tracked_export_output must run on that worker");
+}

@@ -599,8 +599,15 @@ pub(crate) async fn save_recording_as(app: AppHandle, state: State<'_, Db>, win:
     let _ = win.set_focus();
     match result {
         Some(p) => {
-            move_tracked_export_output(&src, &p).map_err(|e| e.to_string())?;
-            move_mic_sidecar_alongside(&src, &p);
+            // A cross-drive move is a full copy of a possibly multi-GB file: off the async runtime.
+            let (move_src, move_dest) = (src.clone(), p.clone());
+            tauri::async_runtime::spawn_blocking(move || {
+                move_tracked_export_output(&move_src, &move_dest).map_err(|e| e.to_string())?;
+                move_mic_sidecar_alongside(&move_src, &move_dest);
+                Ok::<(), String>(())
+            })
+            .await
+            .map_err(|e| e.to_string())??;
             crate::asset_scope::allow_file(&app, &p.to_string_lossy());
             *LAST_SAVE_AS_DIR.lock().unwrap_or_else(|e| e.into_inner()) = p.parent().map(Path::to_path_buf);
             Ok(Some(p.to_string_lossy().to_string()))
@@ -847,7 +854,10 @@ pub(crate) async fn save_recording_now(app: AppHandle, state: State<'_, Db>, src
         return Err("source-not-allowed".to_string());
     }
     let custom = lock(&state).settings.ui_texts.get("recordingDir").cloned().unwrap_or_default();
-    let dest = place_in_dir(&src, &recording_dir(&custom)).map_err(|e| e.to_string())?;
+    // A cross-drive move is a full copy of a possibly multi-GB file: off the async runtime.
+    let dest = tauri::async_runtime::spawn_blocking(move || place_in_dir(&src, &recording_dir(&custom)).map_err(|e| e.to_string()))
+        .await
+        .map_err(|e| e.to_string())??;
     Ok(dest.to_string_lossy().to_string())
 }
 
@@ -878,7 +888,10 @@ pub(crate) async fn copy_recording_to_clipboard(app: AppHandle, state: State<'_,
         return Err("source-not-allowed".to_string());
     }
     let custom = lock(&state).settings.ui_texts.get("recordingDir").cloned().unwrap_or_default();
-    let dest = place_in_dir(&src, &recording_dir(&custom)).map_err(|e| e.to_string())?;
+    // A cross-drive move is a full copy of a possibly multi-GB file: off the async runtime.
+    let dest = tauri::async_runtime::spawn_blocking(move || place_in_dir(&src, &recording_dir(&custom)).map_err(|e| e.to_string()))
+        .await
+        .map_err(|e| e.to_string())??;
     let dest_str = dest.to_string_lossy().to_string();
     let clip_ok = set_clipboard_file(&dest_str, &own_storage_dirs(&app, &state));
     Ok((dest_str, clip_ok))
