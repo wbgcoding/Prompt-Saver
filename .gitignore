@@ -68,3 +68,5 @@ coverage/
 
 # Local build tools (libclang for the speech engine bindings)
 .tools/
+
+.vs/
