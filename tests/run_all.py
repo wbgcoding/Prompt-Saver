@@ -5,9 +5,13 @@ keeping a second list. Commands that are tools rather than gates are skipped
 (see SKIP). Node checks run in parallel; the Python suites (several of them
 start a browser) run one after another.
 
-Usage: python tests/run_all.py [--quick] [--filter text]
+Every row of the table names its group (logic, ui or integration, see GROUPS);
+`cargo test --lib` is the Rust half of the logic group and stays its own command.
+
+Usage: python tests/run_all.py [--quick] [--filter text] [--group names]
   --quick   leave out the slow browser walks (smoke, perf, layout)
   --filter  run only commands containing this text
+  --group   run only these groups, comma separated (logic, ui, integration)
 Exit code 0 only when every command that ran passed.
 """
 import argparse
@@ -29,15 +33,23 @@ SLOW = ("smoke_test.py", "perf_hot_paths.py", "tests/layout/", "expert_rows_test
         "select_picker_test.py", "minor_layout_test.py")
 
 
+GROUPS = ("logic", "ui", "integration")
+
+
 def table_commands():
+    """(command, group) per table row; a row without a valid group is an error."""
     with open(os.path.join(ROOT, "tests", "README.md"), encoding="utf-8") as fh:
         text = fh.read()
-    cmds = re.findall(r"^\| `([^`]+)`", text, re.M)
+    rows = re.findall(r"^\| `([^`]+)` \| (\w+) \|", text, re.M)
+    if len(rows) != len(re.findall(r"^\| `", text, re.M)):
+        sys.exit("tests/README.md: a table row has no group column")
     seen, out = set(), []
-    for c in cmds:
+    for c, g in rows:
+        if g not in GROUPS + ("none",):
+            sys.exit(f"tests/README.md: unknown group '{g}' for {c}")
         if c not in seen:
             seen.add(c)
-            out.append(c)
+            out.append((c, g))
     return out
 
 
@@ -59,9 +71,16 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--quick", action="store_true")
     ap.add_argument("--filter", default="")
+    ap.add_argument("--group", default="")
     args = ap.parse_args()
 
-    cmds = [c for c in table_commands() if c not in SKIP and args.filter in c]
+    want = [g for g in args.group.split(",") if g]
+    for g in want:
+        if g not in GROUPS:
+            sys.exit(f"unknown group '{g}', expected one of {', '.join(GROUPS)}")
+    group_of = dict(table_commands())
+    cmds = [c for c in group_of if c not in SKIP and args.filter in c
+            and (not want or group_of[c] in want)]
     if args.quick:
         cmds = [c for c in cmds if not any(s in c for s in SLOW)]
     node = [c for c in cmds if c.startswith("node ")]
@@ -81,7 +100,9 @@ def main():
     for cmd, code, _, out in failed:
         print(f"\n--- {cmd} (exit {code}) ---")
         print("\n".join(out.strip().splitlines()[-25:]))
-    print(f"\n{len(results) - len(failed)}/{len(results)} passed, {len(SKIP)} skipped")
+    per = ", ".join(f"{g} {n}" for g in GROUPS
+                    if (n := sum(1 for r in results if group_of[r[0]] == g)))
+    print(f"\n{len(results) - len(failed)}/{len(results)} passed ({per}), {len(SKIP)} skipped")
     return 1 if failed else 0
 
 
