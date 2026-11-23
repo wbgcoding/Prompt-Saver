@@ -199,6 +199,98 @@ fn edit_state_asset_paths_lists_only_existing_media_files_of_overlays_and_clips(
     let _ = fs::remove_dir_all(&base);
 }
 
+// A restored state re-allows only the files that were trusted when it was saved: a state a
+// subverted page wrote naming some other file grants nothing for that file.
+#[test]
+fn a_restored_edit_state_reallows_only_paths_vetted_at_save() {
+    let base = scratch_dir("editvetted");
+    let a = touch(&base.join("Branding").join("a.png"));
+    let b = touch(&base.join("Documents").join("b.png"));
+    let ops = serde_json::json!({
+        "v": 1,
+        "ops": [
+            { "tool": "overlay", "kind": "image", "path": a },
+            { "tool": "overlay", "kind": "image", "path": b }
+        ]
+    })
+    .to_string();
+    let only_a = vec![a.clone()];
+    assert_eq!(crate::drafts::edit_state_reallow_paths(&ops, Some(&only_a), &[]), vec![a.clone()]);
+    assert_eq!(crate::drafts::edit_state_reallow_paths(&ops, None, &[]), vec![a.clone(), b.clone()], "a row from before the column keeps the old rule");
+    assert!(crate::drafts::edit_state_reallow_paths(&ops, Some(&[]), &[]).is_empty());
+    // A vetted entry the ops do not name is never added.
+    let stray = vec![b.clone(), "C:/never/named.png".to_string()];
+    assert_eq!(crate::drafts::edit_state_reallow_paths(&ops, Some(&stray), &[]), vec![b.clone()]);
+    let _ = fs::remove_dir_all(&base);
+}
+
+// The vetted list is stored sealed with the row, written in the same statement as the ops, read
+// back unchanged and carried along when a data folder move rewrites the row under a new target.
+#[test]
+fn the_vetted_list_is_sealed_round_trips_and_follows_a_rebased_row() {
+    let conn = rusqlite::Connection::open_in_memory().unwrap();
+    conn.execute_batch(
+        "CREATE TABLE edit_state(id TEXT PRIMARY KEY, kind TEXT NOT NULL, target TEXT NOT NULL, size INTEGER NOT NULL, mtime INTEGER NOT NULL, ops TEXT NOT NULL, updated_at INTEGER NOT NULL, vetted TEXT);",
+    )
+    .unwrap();
+    let target = "C:/data/old/recordings/r.mp4";
+    let secret = "D:/Pictures/private-logo.png".to_string();
+    assert!(crate::drafts::edit_state_vetted_read(&conn, "video", target).is_none(), "no row reads as the old rule");
+    crate::drafts::edit_state_write_vetted(&conn, "video", target, 10, 20, "{\"v\":1}", std::slice::from_ref(&secret), 77).unwrap();
+    assert_eq!(crate::drafts::edit_state_vetted_read(&conn, "video", target), Some(vec![secret.clone()]));
+    let raw: String = conn.query_row("SELECT vetted FROM edit_state", [], |r| r.get(0)).unwrap();
+    assert!(!raw.contains("private-logo"), "the stored list is sealed");
+    // A later save replaces the list together with the ops.
+    crate::drafts::edit_state_write_vetted(&conn, "video", target, 10, 20, "{\"v\":1,\"x\":1}", &[], 78).unwrap();
+    assert_eq!(crate::drafts::edit_state_vetted_read(&conn, "video", target), Some(Vec::new()));
+    crate::drafts::edit_state_write_vetted(&conn, "video", target, 10, 20, "{\"v\":1}", std::slice::from_ref(&secret), 79).unwrap();
+    // A row written without the list (old code path) keeps what was saved; an unreadable list grants nothing.
+    conn.execute("UPDATE edit_state SET vetted = 'not json'", []).unwrap();
+    assert_eq!(crate::drafts::edit_state_vetted_read(&conn, "video", target), Some(Vec::new()));
+    conn.execute("UPDATE edit_state SET vetted = NULL", []).unwrap();
+    assert!(crate::drafts::edit_state_vetted_read(&conn, "video", target).is_none());
+    crate::drafts::edit_state_write_vetted(&conn, "video", target, 10, 20, "{\"v\":1}", std::slice::from_ref(&secret), 80).unwrap();
+    let old = Path::new("C:/data/old");
+    let new = Path::new("D:/data/new");
+    assert_eq!(crate::drafts::rebase_edit_state(&conn, old, new), Ok(1));
+    let moved = rebase_media_path(target, old, new).unwrap();
+    assert_eq!(crate::drafts::edit_state_vetted_read(&conn, "video", &moved), Some(vec![secret]));
+    assert!(crate::drafts::edit_state_vetted_read(&conn, "video", target).is_none(), "the old row is gone");
+}
+
+// A data.db from before the column gets it on open, keeps its rows and reads them as the old rule.
+#[test]
+fn an_edit_state_table_without_the_vetted_column_is_upgraded_in_place() {
+    let conn = rusqlite::Connection::open_in_memory().unwrap();
+    conn.execute_batch(
+        "CREATE TABLE edit_state(id TEXT PRIMARY KEY, kind TEXT NOT NULL, target TEXT NOT NULL, size INTEGER NOT NULL, mtime INTEGER NOT NULL, ops TEXT NOT NULL, updated_at INTEGER NOT NULL);",
+    )
+    .unwrap();
+    crate::drafts::edit_state_write(&conn, "video", "E:/a/b.mp4", 1, 2, "{\"v\":1}", 5).unwrap_or(());
+    assert!(crate::store::db_conn_init_schema(&conn), "the schema pass succeeds on the old table");
+    let has: bool = conn.prepare("SELECT 1 FROM pragma_table_info('edit_state') WHERE name = 'vetted'").unwrap().exists([]).unwrap();
+    assert!(has, "the column was added");
+    assert!(crate::drafts::edit_state_vetted_read(&conn, "video", "E:/a/b.mp4").is_none(), "an old row keeps the old rule");
+    assert!(crate::store::db_conn_init_schema(&conn), "a second pass changes nothing");
+}
+
+// save_edit_state seals only what was trusted at save time, and the restore reads that list.
+#[test]
+fn saving_and_restoring_an_edit_state_go_through_the_vetted_list() {
+    let src = include_str!("../drafts.rs").replace("\r\n", "\n");
+    let body_of = |sig: &str| {
+        let start = src.find(sig).unwrap_or_else(|| panic!("{sig} exists"));
+        let rest = &src[start..];
+        rest[..rest.find("\n}\n").expect("function end")].to_string()
+    };
+    let save = body_of("pub(crate) async fn save_edit_state(");
+    assert!(save.contains("source_trusted_now(") && save.contains("edit_state_write_vetted("), "a save vets the named files and writes the list with the row");
+    assert!(!save.contains("edit_state_write("), "no save path writes ops without the list");
+    let allow = body_of("pub(crate) async fn allow_edit_state_files(");
+    assert!(allow.contains("edit_state_vetted_read(") && allow.contains("edit_state_reallow_paths("), "the restore allows only the vetted files");
+    assert!(!allow.contains("edit_state_asset_paths("), "the restore never allows the ops' paths unfiltered");
+}
+
 // The editor asks for the re-allow only after the user continued with the saved state.
 #[test]
 fn restoring_a_saved_editor_state_re_allows_its_files_first() {

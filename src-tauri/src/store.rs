@@ -651,7 +651,7 @@ pub(crate) fn db_conn_init_schema(conn: &Connection) -> bool {
              CREATE TABLE IF NOT EXISTS prompt_versions(id INTEGER PRIMARY KEY AUTOINCREMENT, prompt_id TEXT NOT NULL, ts INTEGER NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, variants TEXT NOT NULL DEFAULT '');
              CREATE INDEX IF NOT EXISTS idx_pv_prompt ON prompt_versions(prompt_id);
              CREATE TABLE IF NOT EXISTS clip_inbox(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, text TEXT NOT NULL);
-             CREATE TABLE IF NOT EXISTS edit_state(id TEXT PRIMARY KEY, kind TEXT NOT NULL, target TEXT NOT NULL, size INTEGER NOT NULL, mtime INTEGER NOT NULL, ops TEXT NOT NULL, updated_at INTEGER NOT NULL);
+             CREATE TABLE IF NOT EXISTS edit_state(id TEXT PRIMARY KEY, kind TEXT NOT NULL, target TEXT NOT NULL, size INTEGER NOT NULL, mtime INTEGER NOT NULL, ops TEXT NOT NULL, updated_at INTEGER NOT NULL, vetted TEXT);
              CREATE TABLE IF NOT EXISTS editor_drafts(id TEXT PRIMARY KEY, prompt_id TEXT NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, variants TEXT NOT NULL DEFAULT '', updated_at INTEGER NOT NULL);",
         )
         .is_err()
@@ -671,7 +671,13 @@ pub(crate) fn db_conn_init_schema(conn: &Connection) -> bool {
             return false;
         }
     }
-    true
+    // edit_state predates the vetted column (the files trusted when a state was saved). A row
+    // without it keeps the old restore rule; a failed ALTER fails the connection like above.
+    let has_vetted_column = conn
+        .prepare("SELECT 1 FROM pragma_table_info('edit_state') WHERE name = 'vetted'")
+        .and_then(|mut s| s.exists([]))
+        .unwrap_or(true);
+    has_vetted_column || conn.execute("ALTER TABLE edit_state ADD COLUMN vetted TEXT", []).is_ok()
 }
 
 pub(crate) fn db_conn(app: &AppHandle) -> Option<Connection> {

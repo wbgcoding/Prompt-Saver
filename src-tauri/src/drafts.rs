@@ -93,7 +93,12 @@ pub(crate) fn rebase_edit_state(conn: &Connection, old: &Path, new: &Path) -> Re
     let mut moved = 0;
     for (kind, target, size, mtime, ops, old_id, updated_at) in rows {
         let Some(new_target) = rebase_media_path(&dec_str(&target), old, new) else { continue };
+        // The sealed vetted list moves with the row as it is: it names files, not the data folder.
+        let vetted: Option<String> = conn.query_row("SELECT vetted FROM edit_state WHERE id = ?1", params![old_id], |r| r.get(0)).ok().flatten();
         edit_state_write(conn, &kind, &new_target, size, mtime, &dec_str(&ops), updated_at)?;
+        if let Some(v) = vetted {
+            conn.execute("UPDATE edit_state SET vetted = ?1 WHERE id = ?2", params![v, edit_state_id(&kind, &new_target)]).map_err(|e| e.to_string())?;
+        }
         if old_id != edit_state_id(&kind, &new_target) {
             conn.execute("DELETE FROM edit_state WHERE id = ?1", params![old_id]).map_err(|e| e.to_string())?;
         }
@@ -145,14 +150,20 @@ pub(crate) fn edit_state_discard(conn: &Connection, kind: &str, target: &str) ->
 }
 
 #[tauri::command]
-pub(crate) async fn save_edit_state(app: AppHandle, kind: String, target: String, size: i64, mtime: i64, ops: String) -> Result<(), String> {
+pub(crate) async fn save_edit_state(app: AppHandle, state: State<'_, Db>, kind: String, target: String, size: i64, mtime: i64, ops: String) -> Result<(), String> {
     // The switch may have been turned off while an editor was still open; its timer must not
     // keep storing sessions the user chose not to keep.
     let keep = app.try_state::<Db>().map(|s| s.lock().unwrap_or_else(|e| e.into_inner()).settings.ui_flags.get("editStateKeep") != Some(&false)).unwrap_or(true);
     if !keep { return Ok(()); }
     let conn = db_conn_write(&app).ok_or_else(|| "db unavailable".to_string())?;
     let updated_at = (now_ms() / 1000) as i64;
-    edit_state_write(&conn, &kind, &target, size, mtime, &ops, updated_at)
+    // Which of the files the ops name are trusted right now (a pick, a stored attachment, an app
+    // folder) or were already vetted by an earlier save of this state. Only those are allowed again
+    // on a restore, so ops a subverted page wrote cannot widen the asset scope.
+    let prev = edit_state_vetted_read(&conn, &kind, &target).unwrap_or_default();
+    let named = edit_state_asset_paths(&ops, &own_storage_dirs(&app, &state));
+    let vetted: Vec<String> = named.into_iter().filter(|p| prev.iter().any(|v| v == p) || crate::asset_scope::source_trusted_now(&app, &state, p)).collect();
+    edit_state_write_vetted(&conn, &kind, &target, size, mtime, &ops, &vetted, updated_at)
 }
 #[tauri::command]
 pub(crate) async fn load_edit_state(app: AppHandle, kind: String, target: String, size: i64, mtime: i64) -> Result<Option<String>, String> {
@@ -208,6 +219,43 @@ pub(crate) fn edit_state_asset_paths(ops: &str, own_dirs: &[PathBuf]) -> Vec<Str
     out
 }
 
+// The files to allow again for a restored state: the ones its ops name (see above) that were also
+// trusted when the state was saved. `vetted` None is a row from before that list existed and keeps
+// the old rule; Some(list) never adds a path the ops do not name, and an empty list grants nothing.
+pub(crate) fn edit_state_reallow_paths(ops: &str, vetted: Option<&[String]>, own_dirs: &[PathBuf]) -> Vec<String> {
+    let named = edit_state_asset_paths(ops, own_dirs);
+    match vetted {
+        None => named,
+        Some(list) => named.into_iter().filter(|p| list.iter().any(|v| v == p)).collect(),
+    }
+}
+
+// The vetted list saved with a row, unsealed. No row or a row from before the column gives None
+// (the old rule); a list that cannot be read gives an empty one, so nothing is allowed.
+pub(crate) fn edit_state_vetted_read(conn: &Connection, kind: &str, target: &str) -> Option<Vec<String>> {
+    let raw: Option<String> = conn
+        .query_row("SELECT vetted FROM edit_state WHERE id = ?1", params![edit_state_id(kind, target)], |r| r.get(0))
+        .ok()
+        .flatten();
+    let raw = raw?;
+    Some(serde_json::from_str::<Vec<String>>(&dec_str(&raw)).unwrap_or_default())
+}
+
+// edit_state_write plus the vetted list, in the same single upsert so a row never exists with new
+// ops and a stale list.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn edit_state_write_vetted(conn: &Connection, kind: &str, target: &str, size: i64, mtime: i64, ops: &str, vetted: &[String], updated_at: i64) -> Result<(), String> {
+    let list = serde_json::to_string(vetted).map_err(|e| e.to_string())?;
+    conn.execute(
+        "INSERT INTO edit_state(id, kind, target, size, mtime, ops, updated_at, vetted) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)
+         ON CONFLICT(id) DO UPDATE SET target=excluded.target, size=excluded.size, mtime=excluded.mtime, ops=excluded.ops, updated_at=excluded.updated_at, vetted=excluded.vetted",
+        params![edit_state_id(kind, target), kind, enc_str(target), size, mtime, enc_str(ops), updated_at, enc_str(&list)],
+    )
+    .map_err(|e| e.to_string())?;
+    let _ = conn.execute("DELETE FROM edit_state WHERE id = ?1", params![edit_state_legacy_id(kind, target)]);
+    Ok(())
+}
+
 // Called by the editor once the user chose to continue with a saved state: the overlay and clip
 // files it names are allowed for the asset protocol again (an earlier session's pick is gone).
 // The paths come from the stored state, never from the call, and only vetted ones are allowed.
@@ -216,7 +264,8 @@ pub(crate) async fn allow_edit_state_files(app: AppHandle, state: State<'_, Db>,
     let conn = db_conn(&app).ok_or_else(|| "db unavailable".to_string())?;
     let Some((_, ops)) = edit_state_read_with(&conn, &kind, &target, size, mtime, !data_dir_write_blocked_quiet()) else { return Ok(0) };
     let own_dirs = own_storage_dirs(&app, &state);
-    let paths = edit_state_asset_paths(&ops, &own_dirs);
+    let vetted = edit_state_vetted_read(&conn, &kind, &target);
+    let paths = edit_state_reallow_paths(&ops, vetted.as_deref(), &own_dirs);
     for p in &paths {
         crate::asset_scope::allow_file(&app, p);
     }
