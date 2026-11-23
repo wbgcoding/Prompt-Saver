@@ -94,7 +94,11 @@ pub(crate) fn rebase_edit_state(conn: &Connection, old: &Path, new: &Path) -> Re
     for (kind, target, size, mtime, ops, old_id, updated_at) in rows {
         let Some(new_target) = rebase_media_path(&dec_str(&target), old, new) else { continue };
         // The sealed vetted list moves with the row as it is: it names files, not the data folder.
-        let vetted: Option<String> = conn.query_row("SELECT vetted FROM edit_state WHERE id = ?1", params![old_id], |r| r.get(0)).ok().flatten();
+        let vetted: Option<String> = match conn.query_row("SELECT vetted FROM edit_state WHERE id = ?1", params![old_id], |r| r.get::<_, Option<String>>(0)) {
+            Ok(v) => v,
+            Err(rusqlite::Error::QueryReturnedNoRows) => None,
+            Err(e) => return Err(e.to_string()),
+        };
         edit_state_write(conn, &kind, &new_target, size, mtime, &dec_str(&ops), updated_at)?;
         if let Some(v) = vetted {
             conn.execute("UPDATE edit_state SET vetted = ?1 WHERE id = ?2", params![v, edit_state_id(&kind, &new_target)]).map_err(|e| e.to_string())?;
@@ -230,20 +234,20 @@ pub(crate) fn edit_state_reallow_paths(ops: &str, vetted: Option<&[String]>, own
     }
 }
 
-// The vetted list saved with a row, unsealed. No row or a row from before the column gives None
-// (the old rule); a list that cannot be read gives an empty one, so nothing is allowed.
+// The vetted list saved with a row, unsealed. Only no row, or a row from before the column, gives
+// None (the old rule); a list that cannot be read, or a query that fails, gives an empty one, so
+// nothing is allowed.
 pub(crate) fn edit_state_vetted_read(conn: &Connection, kind: &str, target: &str) -> Option<Vec<String>> {
     edit_state_vetted_by_id(conn, &edit_state_id(kind, target))
 }
 
 // The same for the row stored under exactly `id`.
 fn edit_state_vetted_by_id(conn: &Connection, id: &str) -> Option<Vec<String>> {
-    let raw: Option<String> = conn
-        .query_row("SELECT vetted FROM edit_state WHERE id = ?1", params![id], |r| r.get(0))
-        .ok()
-        .flatten();
-    let raw = raw?;
-    Some(serde_json::from_str::<Vec<String>>(&dec_str(&raw)).unwrap_or_default())
+    match conn.query_row("SELECT vetted FROM edit_state WHERE id = ?1", params![id], |r| r.get::<_, Option<String>>(0)) {
+        Ok(Some(raw)) => Some(serde_json::from_str::<Vec<String>>(&dec_str(&raw)).unwrap_or_default()),
+        Ok(None) | Err(rusqlite::Error::QueryReturnedNoRows) => None,
+        Err(_) => Some(Vec::new()),
+    }
 }
 
 // edit_state_write plus the vetted list, in the same single upsert so a row never exists with new

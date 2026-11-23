@@ -258,6 +258,21 @@ fn the_vetted_list_is_sealed_round_trips_and_follows_a_rebased_row() {
     assert!(crate::drafts::edit_state_vetted_read(&conn, "video", target).is_none(), "the old row is gone");
 }
 
+// A failing query is never read as "no list": that would fall back to the old allow-everything
+// rule, and a rebase would leave the moved row without its list.
+#[test]
+fn a_failing_vetted_query_allows_nothing_and_stops_a_rebase() {
+    let none = rusqlite::Connection::open_in_memory().unwrap();
+    assert_eq!(crate::drafts::edit_state_vetted_read(&none, "video", "E:/a/b.mp4"), Some(Vec::new()), "a query that fails allows nothing");
+    let old_schema = rusqlite::Connection::open_in_memory().unwrap();
+    old_schema
+        .execute_batch("CREATE TABLE edit_state(id TEXT PRIMARY KEY, kind TEXT NOT NULL, target TEXT NOT NULL, size INTEGER NOT NULL, mtime INTEGER NOT NULL, ops TEXT NOT NULL, updated_at INTEGER NOT NULL);")
+        .unwrap();
+    let (old, new) = (Path::new("E:/old"), Path::new("E:/new"));
+    crate::drafts::edit_state_write(&old_schema, "video", "E:/old/recordings/a.mp4", 1, 2, "{\"v\":1}", 5).unwrap();
+    assert!(crate::drafts::rebase_edit_state(&old_schema, old, new).is_err(), "a list that cannot be read stops the move");
+}
+
 // A data.db from before the column gets it on open, keeps its rows and reads them as the old rule.
 #[test]
 fn an_edit_state_table_without_the_vetted_column_is_upgraded_in_place() {
