@@ -1690,16 +1690,20 @@ pub(crate) fn grant_picked_dir(path: &Path, purpose: &str) {
 pub(crate) fn consume_granted_dir(dir: &Path, purpose: &str) -> bool {
     let text = grant_text_key(dir);
     let network = crate::paths::is_network_path(&dir.to_string_lossy());
-    let mut grants = PICKER_GRANTS.lock().unwrap_or_else(|e| e.into_inner());
-    grants.retain(|g| g.at.elapsed().map(|e| e < PICKER_GRANT_TTL).unwrap_or(true));
-    if let Some(pos) = grants.iter().position(|g| g.text == text && g.purpose == purpose) {
-        grants.remove(pos);
-        return true;
+    {
+        let mut grants = PICKER_GRANTS.lock().unwrap_or_else(|e| e.into_inner());
+        grants.retain(|g| g.at.elapsed().map(|e| e < PICKER_GRANT_TTL).unwrap_or(true));
+        if let Some(pos) = grants.iter().position(|g| g.text == text && g.purpose == purpose) {
+            grants.remove(pos);
+            return true;
+        }
     }
     if network {
         return false;
     }
+    // Resolving the folder touches the disk: the lock is not held meanwhile.
     let key = picker_grant_key(dir);
+    let mut grants = PICKER_GRANTS.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(pos) = grants.iter().position(|g| g.canon == key && g.purpose == purpose) {
         grants.remove(pos);
         true

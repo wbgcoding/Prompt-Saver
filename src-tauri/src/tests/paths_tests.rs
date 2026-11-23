@@ -614,6 +614,17 @@ fn a_sealed_file_with_invalid_utf8_reads_as_unreadable_not_missing() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+// Resolving a folder is a disk call: the grant list is not locked while it runs.
+#[test]
+fn the_picker_grant_lock_is_not_held_while_a_folder_is_resolved() {
+    let snip = source!("../snip.rs");
+    let body = fn_body(&snip, "fn consume_granted_dir(");
+    let first = body.find("PICKER_GRANTS.lock()").expect("the text match locks the grants");
+    let resolve = body.find("picker_grant_key(dir)").expect("the folder is resolved");
+    let second = body.rfind("PICKER_GRANTS.lock()").expect("the resolved key locks the grants again");
+    assert!(first < resolve && resolve < second, "the grants are locked again after the folder was resolved");
+}
+
 #[test]
 fn a_made_up_network_folder_never_reaches_canonicalize() {
     let snip = source!("../snip.rs");
