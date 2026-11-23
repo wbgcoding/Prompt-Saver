@@ -797,7 +797,8 @@ pub(crate) fn newest_stamp_age(now: i64, stamps: &[i64]) -> Option<u64> {
 
 #[tauri::command]
 pub(crate) async fn list_backups(app: AppHandle) -> Result<Vec<BackupInfo>, String> {
-    Ok(list_backups_impl(&app))
+    // Lists the snapshot folder and opens each snapshot database for its prompt names: off the runtime.
+    tauri::async_runtime::spawn_blocking(move || list_backups_impl(&app)).await.map_err(|e| e.to_string())
 }
 
 // Hands the user to the snapshot folder. The path is always the app's own backups_dir(),

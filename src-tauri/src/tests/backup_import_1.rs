@@ -1357,3 +1357,12 @@ fn a_folder_file_over_the_cap_is_too_large_and_a_missing_one_is_a_read_error() {
     assert_eq!(read_import_folder_file(&dir.join("missing.md")), Err("read-error"));
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn the_backup_list_runs_off_the_runtime() {
+    let src = source!("../backups.rs");
+    let body = fn_body(&src, "async fn list_backups(");
+    let spawn = body.find("spawn_blocking").expect("list_backups spawns a blocking worker");
+    let list = body.find("list_backups_impl(").expect("list_backups lists the folder");
+    assert!(spawn < list, "the folder listing must run on a blocking worker");
+}
