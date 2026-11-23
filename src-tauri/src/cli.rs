@@ -1754,27 +1754,13 @@ fn cmd_edit(store: &mut Store, id: &str, name: Option<&str>, text: Option<&str>,
 }
 
 fn cmd_delete(store: &mut Store, id: &str) -> Outcome {
-    let Some(pos) = store.prompts.iter().position(|p| p.id == id) else {
-        return Outcome::err(2, format!("no prompt with id {id}\n"));
-    };
-    let mut p = store.prompts.remove(pos);
-    p.trashed_at = crate::now_secs();
-    // With Markdown folder sync on, the app owes the folder a delete marker. Run without the app
-    // there is no sweep to write it, so the debt is kept in the settings: the next start then knows
-    // the file left in the folder is this delete's leftover and does not bring the prompt back.
-    crate::md_sync::sync_owe_marker(&mut store.settings, &p);
-    store.trash.insert(0, p);
-    for view in &mut store.settings.views {
-        for layout in view.layouts.values_mut() {
-            layout.remove(id);
-        }
-        view.members.retain(|m| m != id);
+    // The app's own delete: every cleanup it grows reaches the command line too. The save step is
+    // the caller's, so it always passes here.
+    match crate::prompts::delete_prompt_core(store, id, crate::now_secs(), |_, _| true) {
+        Ok(true) => Outcome::ok(String::new()).mutating_trash().mutating_settings(),
+        Ok(false) => Outcome::err(2, format!("no prompt with id {id}\n")),
+        Err(e) => Outcome::err(3, format!("{e}\n")),
     }
-    store.settings.floating.remove(id);
-    store.settings.float_scale.remove(id);
-    store.settings.video_prefs.remove(id);
-    store.normalize_folders();
-    Outcome::ok(String::new()).mutating_trash().mutating_settings()
 }
 
 fn cmd_restore(store: &mut Store, id: &str, json: bool) -> Outcome {
