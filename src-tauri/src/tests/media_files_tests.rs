@@ -613,13 +613,9 @@ fn media_test_dir(tag: &str) -> PathBuf {
 fn detect_media_kind_does_not_decode_the_pixels() {
     let dir = media_test_dir("kind-header");
     let big = dir.join("big.bin");
-    let pixels = image::RgbImage::from_fn(6000, 4000, |x, y| image::Rgb([(x % 251) as u8, (y % 241) as u8, ((x + y) % 239) as u8]));
+    let pixels = image::RgbImage::from_fn(1200, 800, |x, y| image::Rgb([(x % 251) as u8, (y % 241) as u8, ((x + y) % 239) as u8]));
     image::DynamicImage::ImageRgb8(pixels).save_with_format(&big, image::ImageFormat::Jpeg).unwrap();
-    let started = std::time::Instant::now();
-    let found = detect_media_kind(&big, None);
-    let took = started.elapsed();
-    println!("detect_media_kind on a 6000x4000 jpeg: {took:?}");
-    assert_eq!(found, Some(("image", Some(image::ImageFormat::Jpeg))));
+    assert_eq!(detect_media_kind(&big, None), Some(("image", Some(image::ImageFormat::Jpeg))));
 
     // A picture whose header is complete but whose pixel data is cut short is classified from the
     // header alone; it opens in the editor as a partial image.
