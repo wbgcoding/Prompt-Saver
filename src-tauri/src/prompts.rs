@@ -870,21 +870,30 @@ pub(crate) async fn add_prompt(
     if data_dir_write_blocked(&app) {
         return Err("readonly".into());
     }
-    let mut staged_copies = StagedCopies::new();
-    if store_files {
-        let files_dir = data_dir(&app).join("files");
-        fp = staged_copies.stage(&files_dir, &fp);
-        ip = staged_copies.stage(&files_dir, &ip);
-    }
-    // Measured once, right here, never again on a render.
-    let media_source = if !fp.is_empty() { Some(fp.as_str()) } else if !ip.is_empty() { Some(ip.as_str()) } else { None };
-    let (media_duration_ms, media_width, media_height, media_size_bytes) = match media_source {
-        Some(p) => probe_media_meta(ffprobe_search_path(&app).as_deref(), Path::new(p)),
-        None => (0, 0, 0, 0),
-    };
+    // Copying the attachment (possibly many GB), ffprobe and OCR run on a blocking worker, never
+    // on an async one; the staged copies come back with the results and stay owned here.
+    let files_dir = data_dir(&app).join("files");
+    let ffprobe = ffprobe_search_path(&app);
     let image_value = image.unwrap_or_default();
-    // Read and indexed once, here: an OCR pass on every render would defeat the search index.
-    let image_text = resolved_image_text(&image_value, ocr_index_on, |img| ocr_index_text(img, max_chars));
+    let (mut staged_copies, fp, ip, (media_duration_ms, media_width, media_height, media_size_bytes), image_value, image_text) =
+        tauri::async_runtime::spawn_blocking(move || {
+            let mut staged_copies = StagedCopies::new();
+            if store_files {
+                fp = staged_copies.stage(&files_dir, &fp);
+                ip = staged_copies.stage(&files_dir, &ip);
+            }
+            // Measured once, right here, never again on a render.
+            let media_source = if !fp.is_empty() { Some(fp.as_str()) } else if !ip.is_empty() { Some(ip.as_str()) } else { None };
+            let media = match media_source {
+                Some(p) => probe_media_meta(ffprobe.as_deref(), Path::new(p)),
+                None => (0, 0, 0, 0),
+            };
+            // Read and indexed once, here: an OCR pass on every render would defeat the search index.
+            let image_text = resolved_image_text(&image_value, ocr_index_on, |img| ocr_index_text(img, max_chars));
+            (staged_copies, fp, ip, media, image_value, image_text)
+        })
+        .await
+        .map_err(|e| e.to_string())?;
     let prompt = {
         let mut store = lock(&state);
         let tags = sanitize_tags(tags.unwrap_or_default(), &canonical_tags(&store.prompts))?;
@@ -1320,33 +1329,44 @@ pub(crate) async fn update_prompt(
     if data_dir_write_blocked(&app) {
         return Err("readonly".into());
     }
-    let mut staged_copies = StagedCopies::new();
     let files_dir = store_dir.join("files");
-    let file_path = file_path.map(|p| if store_files && !keep_as_is[0] { staged_copies.stage(&files_dir, &p) } else { p });
-    let icon_path = icon_path.map(|p| if store_files && !keep_as_is[1] { staged_copies.stage(&files_dir, &p) } else { p });
     let ffprobe = ffprobe_search_path(&app);
-    let staged_image_text = staged_cur.as_ref().and_then(|(cur_img, _, _)| {
-        image.as_deref().is_some_and(|v| v != cur_img).then(|| {
-            resolved_image_text(&merge_image(cur_img, image.clone()), staged_ocr_on, |img| ocr_index_text(img, staged_ocr_max))
+    // The copy, the probe and the OCR read run on a blocking worker, never on an async one. What
+    // the closure needs moves in as owned values and comes back with its results; the staged
+    // copies return too, so they stay owned here until the save has landed.
+    let (mut staged_copies, file_path, icon_path, image, staged_cur, staged_image_text, staged_media) = {
+        let (ffprobe, own_dirs, store_dir, marked_paths) = (ffprobe.clone(), own_dirs.clone(), store_dir.clone(), marked_paths.clone());
+        tauri::async_runtime::spawn_blocking(move || {
+            let mut staged_copies = StagedCopies::new();
+            let file_path = file_path.map(|p| if store_files && !keep_as_is[0] { staged_copies.stage(&files_dir, &p) } else { p });
+            let icon_path = icon_path.map(|p| if store_files && !keep_as_is[1] { staged_copies.stage(&files_dir, &p) } else { p });
+            let staged_image_text = staged_cur.as_ref().and_then(|(cur_img, _, _)| {
+                image.as_deref().is_some_and(|v| v != cur_img).then(|| {
+                    resolved_image_text(&merge_image(cur_img, image.clone()), staged_ocr_on, |img| ocr_index_text(img, staged_ocr_max))
+                })
+            });
+            let staged_media = staged_cur.as_ref().and_then(|(_, cur_fp, cur_ip)| {
+                let changed = file_path.as_deref().is_some_and(|v| v != cur_fp) || icon_path.as_deref().is_some_and(|v| v != cur_ip);
+                if !changed {
+                    return None;
+                }
+                let fp_now = file_path.clone().unwrap_or_else(|| cur_fp.clone());
+                let ip_now = icon_path.clone().unwrap_or_else(|| cur_ip.clone());
+                // A kept refused value is never probed either (a share would be contacted).
+                let usable = |p: &String| {
+                    !p.is_empty() && !attachment_path_refused(&own_dirs, &store_dir, p) && !crate::asset_scope::held_untrusted(&marked_paths, p)
+                };
+                let source = if usable(&fp_now) { Some(fp_now) } else if usable(&ip_now) { Some(ip_now) } else { None };
+                Some(match source {
+                    Some(mp) => probe_media_meta(ffprobe.as_deref(), Path::new(&mp)),
+                    None => (0, 0, 0, 0),
+                })
+            });
+            (staged_copies, file_path, icon_path, image, staged_cur, staged_image_text, staged_media)
         })
-    });
-    let staged_media = staged_cur.as_ref().and_then(|(_, cur_fp, cur_ip)| {
-        let changed = file_path.as_deref().is_some_and(|v| v != cur_fp) || icon_path.as_deref().is_some_and(|v| v != cur_ip);
-        if !changed {
-            return None;
-        }
-        let fp_now = file_path.clone().unwrap_or_else(|| cur_fp.clone());
-        let ip_now = icon_path.clone().unwrap_or_else(|| cur_ip.clone());
-        // A kept refused value is never probed either (a share would be contacted).
-        let usable = |p: &String| {
-            !p.is_empty() && !attachment_path_refused(&own_dirs, &store_dir, p) && !crate::asset_scope::held_untrusted(&marked_paths, p)
-        };
-        let source = if usable(&fp_now) { Some(fp_now) } else if usable(&ip_now) { Some(ip_now) } else { None };
-        Some(match source {
-            Some(mp) => probe_media_meta(ffprobe.as_deref(), Path::new(&mp)),
-            None => (0, 0, 0, 0),
-        })
-    });
+        .await
+        .map_err(|e| e.to_string())?
+    };
     let updated = {
         let mut store = lock(&state);
         let tags = match tags {
@@ -1421,6 +1441,8 @@ pub(crate) async fn update_prompt(
                 if attachment_changed {
                     let (d, w, h, sz) = match staged_media {
                         Some(m) if staged_valid => m,
+                        // Stays under the lock: the attachment changed between staging and here, a
+                        // rare race where a re-probe off the lock plus a retry loop is not worth it.
                         _ => {
                             let open = |v: &str| {
                                 !v.is_empty() && !attachment_path_refused(&own_dirs, &store_dir, v) && !crate::asset_scope::held_untrusted(&marked_paths, v)

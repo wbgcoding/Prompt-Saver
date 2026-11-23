@@ -1675,3 +1675,22 @@ fn ocr_reads_only_a_file_picked_this_session() {
     assert_eq!(ocr_picked_path(raw).unwrap(), p);
     let _ = std::fs::remove_file(&p);
 }
+
+fn fn_body<'a>(src: &'a str, signature: &str) -> &'a str {
+    let at = src.find(signature).unwrap_or_else(|| panic!("{signature} not found"));
+    let rest = &src[at..];
+    &rest[..rest.find("\n}\n").unwrap_or(rest.len())]
+}
+
+#[test]
+fn adding_a_prompt_runs_copy_probe_and_ocr_off_the_runtime() {
+    let src = source!("../prompts.rs");
+    for signature in ["async fn add_prompt(", "async fn update_prompt("] {
+        let body = fn_body(&src, signature);
+        let spawn = body.find("spawn_blocking").unwrap_or_else(|| panic!("{signature} spawns a blocking worker"));
+        for call in [".stage(", "probe_media_meta(", "resolved_image_text("] {
+            let at = body.find(call).unwrap_or_else(|| panic!("{signature} calls {call}"));
+            assert!(spawn < at, "{signature}: {call} must run on a blocking worker");
+        }
+    }
+}
