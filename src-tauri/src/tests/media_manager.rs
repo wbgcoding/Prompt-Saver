@@ -321,3 +321,18 @@ fn every_poster_write_gets_its_own_temp_file() {
         assert!(p.to_string_lossy().ends_with(".part"), "{}", p.display());
     }
 }
+
+#[test]
+fn every_video_poster_run_gets_its_own_temp_file() {
+    let dest = std::path::Path::new("C:/posters/abc.jpg");
+    let a = crate::media_manager::video_poster_part_path(dest);
+    let b = crate::media_manager::video_poster_part_path(dest);
+    assert_ne!(a, b);
+    for p in [&a, &b] {
+        assert_eq!(p.parent(), dest.parent());
+        assert!(p.to_string_lossy().ends_with(".part.jpg"), "{}", p.display());
+    }
+    let src = include_str!("../media_manager.rs");
+    let body = src.split("fn make_video_poster(").nth(1).unwrap().split("\n}").next().unwrap();
+    assert!(!body.contains("with_extension(\"part.jpg\")"), "the video poster must not use a shared temp name");
+}
