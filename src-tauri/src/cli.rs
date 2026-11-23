@@ -12,9 +12,9 @@
 
 use crate::{
     acquire_data_dir_lock, append_crash_log, append_imported_prompts, backup_db_file, canonical_tags,
-    data_dir, data_dir_headless, data_dir_lock_enabled, db_conn_at, db_load, db_load_trash,
+    data_dir, data_dir_headless, data_dir_lock_enabled, db_add_version, db_conn_at, db_load, db_load_trash,
     db_write_prompts, db_write_prompts_and_trash, db_write_settings, do_backup_at, gen_id,
-    gfs_from_settings, list_backups_impl_at, lock, migrate_prompts, parse_import_bytes,
+    gfs_from_settings, history_cap, history_enabled, list_backups_impl_at, lock, migrate_prompts, parse_import_bytes,
     parse_ui_text_map, read_file_capped, resolved_for_export, restore_selective, sanitize_notes,
     sanitize_tags, show_main, stage_and_validate_backup, tag_key, to_csv, to_json, to_txt,
     upgrade_placeholders, valid_backup_name, valid_scope, valid_tag_color, valid_tag_name, Db, Prompt,
@@ -1410,17 +1410,24 @@ struct Outcome {
     mutated_prompts: bool,
     mutated_trash: bool,
     mutated_settings: bool,
+    // What an edit overwrote: (prompt id, name, text, variants). The caller writes it as a
+    // restore point once the prompt write went through, the way the app's own save does.
+    version_before: Option<(String, String, String, Vec<String>)>,
 }
 
 impl Outcome {
     fn ok(stdout: impl Into<String>) -> Self {
-        Outcome { code: 0, stdout: stdout.into(), stderr: String::new(), mutated_prompts: false, mutated_trash: false, mutated_settings: false }
+        Outcome { code: 0, stdout: stdout.into(), stderr: String::new(), mutated_prompts: false, mutated_trash: false, mutated_settings: false, version_before: None }
     }
     fn err(code: i32, stderr: impl Into<String>) -> Self {
-        Outcome { code, stdout: String::new(), stderr: stderr.into(), mutated_prompts: false, mutated_trash: false, mutated_settings: false }
+        Outcome { code, stdout: String::new(), stderr: stderr.into(), mutated_prompts: false, mutated_trash: false, mutated_settings: false, version_before: None }
     }
     fn mutating(mut self) -> Self {
         self.mutated_prompts = true;
+        self
+    }
+    fn with_version_before(mut self, before: Option<(String, String, String, Vec<String>)>) -> Self {
+        self.version_before = before;
         self
     }
     fn mutating_trash(mut self) -> Self {
@@ -1731,12 +1738,17 @@ fn cmd_edit(store: &mut Store, id: &str, name: Option<&str>, text: Option<&str>,
     if p.secret && text.is_some() {
         return Outcome::err(4, format!("prompt {id} is confidential and its text can only be changed in the app itself\n"));
     }
+    let (old_name, old_text, old_variants) = (p.name.clone(), p.text.clone(), p.variants.clone());
     if let Some(n) = name {
         p.name = crate::md_sync::sync_clean_name(n);
     }
     if let Some(t) = text {
         p.text = upgrade_placeholders(t);
     }
+    // Only a real change to the name or text leaves a restore point, like the app's own save. A
+    // confidential entry keeps its sealed text as stored, which is what the app writes for it too.
+    let version_before = (history_enabled(&store.settings) && (old_name != p.name || old_text != p.text))
+        .then(|| (id.to_string(), old_name, old_text, old_variants));
     if let Some(t) = tags {
         p.tags = t;
     }
@@ -1750,7 +1762,7 @@ fn cmd_edit(store: &mut Store, id: &str, name: Option<&str>, text: Option<&str>,
         p.color = c;
     }
     let body = if json { "{\"ok\":true}\n".to_string() } else { String::new() };
-    Outcome::ok(body).mutating()
+    Outcome::ok(body).mutating().with_version_before(version_before)
 }
 
 fn cmd_delete(store: &mut Store, id: &str) -> Outcome {

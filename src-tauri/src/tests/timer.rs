@@ -1387,3 +1387,35 @@ fn cli_delete_drops_the_pill_size_like_the_app() {
     assert_eq!(cli_run(&dir, &["delete", "nope", "--yes"]), 2, "an unknown id stays a not-found answer");
     let _ = fs::remove_dir_all(&dir);
 }
+
+fn cli_versions_of(dir: &Path, id: &str) -> Vec<PromptVersion> {
+    db_list_versions(&db_conn_at(dir).expect("store"), id)
+}
+
+#[test]
+fn cli_edit_keeps_a_restore_point() {
+    let _g = DdlockGuard::capture();
+    let dir = cli_store_fixture("cli-edit-history", "old", &Settings::default());
+    assert_eq!(cli_run(&dir, &["edit", "p1", "--text", "new", "--yes"]), 0);
+    let versions = cli_versions_of(&dir, "p1");
+    assert_eq!(versions.len(), 1, "one edit, one restore point");
+    assert_eq!((versions[0].name.as_str(), versions[0].text.as_str()), ("N", "old"));
+    // The edit itself landed, and an edit that changes neither name nor text adds nothing.
+    assert_eq!(cli_run(&dir, &["edit", "p1", "--text", "new", "--yes"]), 0);
+    assert_eq!(cli_run(&dir, &["edit", "p1", "--favorite", "--yes"]), 0);
+    assert_eq!(cli_versions_of(&dir, "p1").len(), 1);
+    let (prompts, ..) = db_load(&db_conn_at(&dir).expect("store"), &mut WrittenRows::new());
+    assert_eq!(prompts[0].text, "new");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn cli_edit_keeps_no_restore_point_with_history_off() {
+    let _g = DdlockGuard::capture();
+    let mut settings = Settings::default();
+    settings.ui_flags.insert("promptHistory".to_string(), false);
+    let dir = cli_store_fixture("cli-edit-history-off", "old", &settings);
+    assert_eq!(cli_run(&dir, &["edit", "p1", "--text", "new", "--yes"]), 0);
+    assert!(cli_versions_of(&dir, "p1").is_empty(), "history is switched off");
+    let _ = fs::remove_dir_all(&dir);
+}
