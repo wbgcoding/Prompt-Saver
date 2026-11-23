@@ -1394,3 +1394,12 @@ fn request_stop_takes_the_queue_lock_before_it_stores_the_flag() {
     let store = body.find("stopping.store(").expect("request_stop must set the flag");
     assert!(lock < store, "the flag has to be stored under the queue lock");
 }
+
+#[test]
+fn the_rec_bar_falls_back_to_the_windows_monitor_when_its_rect_is_unusable() {
+    use crate::rec_bar::rec_bar_monitor;
+    assert_eq!(rec_bar_monitor("window", 42, |_| 7, || 1), 7);
+    assert_eq!(rec_bar_monitor("window", 42, |_| 0, || 1), 1);
+    assert_eq!(rec_bar_monitor("monitor", 5, |_| 7, || 1), 5);
+    assert_eq!(rec_bar_monitor("monitor", 0, |_| 7, || 1), 1);
+}
