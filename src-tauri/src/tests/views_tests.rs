@@ -176,6 +176,23 @@ fn get_state_rehash_is_cached() {
     }
 }
 
+// A same-length edit that leaves both 4 KB ends untouched must still change the rev: the
+// fingerprint samples strided windows across the whole string, the middle one included.
+#[test]
+fn a_same_length_edit_in_the_middle_of_an_image_changes_its_rev() {
+    let mut prompts = rehash_test_images(1, 100_000);
+    prompts[0].id = "rehash-middle-edit".to_string();
+    let before = slim_prompts(&prompts, None)[0].image_rev;
+    let mid = prompts[0].image.len() / 2;
+    assert_eq!(prompts[0].image.len() % 2, 0);
+    let old = prompts[0].image.as_bytes()[mid];
+    let new = if old == b'A' { 'B' } else { 'A' };
+    prompts[0].image.replace_range(mid..mid + 1, &new.to_string());
+    let after = slim_prompts(&prompts, None)[0].image_rev;
+    assert_eq!(after, crate::text_hash(&prompts[0].image));
+    assert_ne!(after, before, "the stale thumbnail must not survive a middle edit");
+}
+
 #[test]
 fn a_prompt_without_an_image_keeps_rev_zero_and_gone_prompts_leave_the_cache() {
     let prompts = rehash_test_images(3, 8 * 1024);

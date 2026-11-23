@@ -37,12 +37,16 @@ pub(crate) fn get_settings(state: State<Db>) -> Settings {
 
 // The full hash of a stored image is the costly part of a grid refresh (a PNG data URL runs to
 // hundreds of KB, and get_state ran it for every prompt with the store locked). It is kept per
-// prompt id with the image length and a cheap fingerprint (both ends plus the length), and
-// reused while those still match. The rev only decides whether a tile reloads its picture: a
-// same-length edit that leaves both 4 KB ends untouched keeps the old thumbnail until the next
-// change. That is accepted over stamping the hash at every write path (add, update, import,
-// sync, restore), where one missed path would be a stale thumbnail with no cause in sight.
+// prompt id with the image length and a cheap fingerprint (both ends, strided windows across
+// the middle, and the length), and reused while those still match. The rev only decides
+// whether a tile reloads its picture: a same-length edit that misses both 4 KB ends and every
+// sampled window keeps the old thumbnail until the next change. That is accepted over stamping
+// the hash at every write path (add, update, import, sync, restore), where one missed path
+// would be a stale thumbnail with no cause in sight.
 const IMAGE_FINGERPRINT_EDGE: usize = 4096;
+// The middle is sampled in this many evenly strided windows of this many bytes each.
+const IMAGE_FINGERPRINT_WINDOWS: usize = 32;
+const IMAGE_FINGERPRINT_WINDOW: usize = 64;
 
 // Per prompt id: image length, cheap fingerprint, full rev.
 type ImageRevs = std::collections::HashMap<String, (usize, u64, u64)>;
@@ -56,6 +60,16 @@ fn image_fingerprint(image: &str) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     b[..edge].hash(&mut h);
     b[b.len() - edge..].hash(&mut h);
+    // Window i starts at edge + i * middle / WINDOWS, so the middle of the string is always hit.
+    // Under two edges' worth of bytes the ends already cover everything.
+    let middle = b.len().saturating_sub(2 * edge);
+    if middle > 0 {
+        for i in 0..IMAGE_FINGERPRINT_WINDOWS {
+            let start = edge + i * middle / IMAGE_FINGERPRINT_WINDOWS;
+            let end = (start + IMAGE_FINGERPRINT_WINDOW).min(b.len() - edge);
+            b[start..end].hash(&mut h);
+        }
+    }
     b.len().hash(&mut h);
     h.finish()
 }
