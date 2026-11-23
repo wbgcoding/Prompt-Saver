@@ -35,7 +35,8 @@ pub(crate) fn exceeds_open_edit_limit(bytes: u64, max_mb: f64) -> bool {
 // Content, never the extension, decides what opens: a real image (any format the `image`
 // crate reads, sniffed as decode_image_file does) wins first as the cheaper check, then
 // ffprobe is asked whether it is a readable video. `ffprobe` is None in a unit test without
-// the bundled ffprobe.exe, so every video case falls through to "not media" there.
+// the bundled ffprobe.exe, so every video case falls through to "not media" there. An image
+// whose header reads but whose pixels do not still gets the probe, in `editor_image_or_video`.
 pub(crate) fn detect_media_kind(path: &Path, ffprobe: Option<&Path>) -> Option<(&'static str, Option<image::ImageFormat>)> {
     if let Some(fmt) = image_format_from_header(path) {
         return Some(("image", Some(fmt)));
@@ -80,6 +81,23 @@ pub(crate) fn editor_image_data_url(path: &Path, fmt: Option<image::ImageFormat>
     let mut png = std::io::Cursor::new(Vec::new());
     img.write_to(&mut png, image::ImageFormat::Png).map_err(|e| e.to_string())?;
     Ok(format!("data:image/png;base64,{}", base64_encode(&png.into_inner())))
+}
+
+// What an image-classified file turned out to be for the editor.
+pub(crate) enum ImageOrVideo {
+    Image(String),
+    Video,
+}
+
+// The classification reads headers only, so a TIFF or TGA with a good header can still fail the
+// re-encode. As before the header check, that file then gets the video probe before it is refused:
+// `is_video` is asked only when the picture could not be read, never for one that decodes.
+pub(crate) fn editor_image_or_video(path: &Path, fmt: Option<image::ImageFormat>, is_video: impl FnOnce(&Path) -> bool) -> Result<ImageOrVideo, String> {
+    match editor_image_data_url(path, fmt) {
+        Ok(url) => Ok(ImageOrVideo::Image(url)),
+        Err(e) if e == "not-media" && is_video(path) => Ok(ImageOrVideo::Video),
+        Err(e) => Err(e),
+    }
 }
 
 #[derive(Serialize)]
@@ -190,17 +208,23 @@ pub(crate) async fn open_file_in_editor(app: AppHandle, path: String) -> Result<
     })
     .await
     .map_err(|e| e.to_string())?;
-    match kind {
-        Some(("image", fmt)) => {
-            // Reading (up to the size ceiling) and a possible re-encode: off the async runtime.
-            let data_url = tauri::async_runtime::spawn_blocking({
-                let p = p.clone();
-                move || editor_image_data_url(&p, fmt)
-            })
-            .await
-            .map_err(|e| e.to_string())??;
-            Ok(OpenEditResult::Image { data_url, origin_dir, name })
+    let mut kind = kind;
+    if let Some(("image", fmt)) = kind {
+        // Reading (up to the size ceiling), a possible re-encode and, for a picture that cannot be
+        // read, the video probe: off the async runtime.
+        let shown = tauri::async_runtime::spawn_blocking({
+            let p = p.clone();
+            let ffprobe = ffprobe.clone();
+            move || editor_image_or_video(&p, fmt, |f| ffprobe.as_deref().is_some_and(|probe| probe_recording_blocking(probe, f).is_ok()))
+        })
+        .await
+        .map_err(|e| e.to_string())??;
+        match shown {
+            ImageOrVideo::Image(data_url) => return Ok(OpenEditResult::Image { data_url, origin_dir, name }),
+            ImageOrVideo::Video => kind = Some(("video", None)),
         }
+    }
+    match kind {
         Some(("video", _)) => {
             let ext = p
                 .extension()

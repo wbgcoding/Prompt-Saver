@@ -650,6 +650,46 @@ fn detect_media_kind_keeps_the_decode_size_ceiling() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+// A TIFF whose header reads but whose strip data is not there: the image crate classifies it, the
+// re-encode fails, and the file then gets the old second chance as a video before it is refused.
+fn tiff_with_a_missing_strip(path: &Path) {
+    let entries: [(u16, u16, u32); 9] = [(256, 3, 4), (257, 3, 4), (258, 3, 8), (259, 3, 1), (262, 3, 1), (273, 4, 4096), (277, 3, 1), (278, 3, 4), (279, 4, 16)];
+    let mut b = vec![b'I', b'I', 42, 0, 8, 0, 0, 0];
+    b.extend((entries.len() as u16).to_le_bytes());
+    for (tag, kind, value) in entries {
+        b.extend(tag.to_le_bytes());
+        b.extend(kind.to_le_bytes());
+        b.extend(1u32.to_le_bytes());
+        b.extend(value.to_le_bytes());
+    }
+    b.extend(0u32.to_le_bytes());
+    fs::write(path, b).unwrap();
+}
+
+#[test]
+fn an_image_that_cannot_be_decoded_still_gets_the_video_probe() {
+    let dir = media_test_dir("kind-fallback");
+    let tif = dir.join("clip.tif");
+    tiff_with_a_missing_strip(&tif);
+    let (kind, fmt) = detect_media_kind(&tif, None).expect("the header alone passes as an image");
+    assert_eq!(kind, "image");
+    assert_eq!(editor_image_data_url(&tif, fmt), Err("not-media".to_string()), "the re-encode cannot read its pixels");
+    let asked = std::cell::Cell::new(0);
+    let as_video = editor_image_or_video(&tif, fmt, |_| {
+        asked.set(asked.get() + 1);
+        true
+    });
+    assert!(matches!(as_video, Ok(ImageOrVideo::Video)), "a probe that finds a video wins");
+    assert_eq!(asked.get(), 1);
+    assert_eq!(editor_image_or_video(&tif, fmt, |_| false).err(), Some("not-media".to_string()), "no probe hit: refused as before");
+    // A picture that decodes never asks the probe.
+    let good = dir.join("ok.tif");
+    image::RgbaImage::from_pixel(2, 2, image::Rgba([1, 2, 3, 255])).save_with_format(&good, image::ImageFormat::Tiff).unwrap();
+    let shown = editor_image_or_video(&good, Some(image::ImageFormat::Tiff), |_| panic!("a readable image needs no probe"));
+    assert!(matches!(shown, Ok(ImageOrVideo::Image(url)) if url.starts_with("data:image/png;base64,")));
+    let _ = fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn the_kind_check_reads_the_header_not_the_pixels() {
     let src = source!("../media_files.rs");
