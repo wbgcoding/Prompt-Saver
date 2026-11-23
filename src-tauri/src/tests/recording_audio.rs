@@ -1362,3 +1362,35 @@ fn packed_24_bit_and_8_bit_samples_become_floats() {
     let u = uint8_to_f32(&[128, 255, 1]);
     assert_eq!(u, vec![0.0, 1.0, -1.0]);
 }
+
+// The stop flag is stored under the queue lock: the feeder checks it under that lock and then
+// waits, so a store and wakeup landing between the check and the wait would be lost for good
+// and the stop would hang on the feeder's join.
+#[test]
+fn the_feeder_never_misses_the_stop() {
+    for round in 0..10_000 {
+        let shared = std::sync::Arc::new(RecFeederShared::new());
+        let (tx, rx) = std::sync::mpsc::channel();
+        let feeder = {
+            let shared = shared.clone();
+            std::thread::spawn(move || {
+                let _ = tx.send(shared.pop_or_stop().is_none());
+            })
+        };
+        shared.request_stop();
+        match rx.recv_timeout(Duration::from_secs(2)) {
+            Ok(stopped_empty) => assert!(stopped_empty, "round {round}: an empty queue answers None"),
+            Err(_) => panic!("round {round}: the feeder slept through the stop"),
+        }
+        feeder.join().unwrap();
+    }
+}
+
+#[test]
+fn request_stop_takes_the_queue_lock_before_it_stores_the_flag() {
+    let engine = source!("../rec_engine.rs");
+    let body = engine.split("fn request_stop(").nth(1).unwrap().split("\n    }\n").next().unwrap();
+    let lock = body.find("self.queue.lock()").expect("request_stop must take the queue lock");
+    let store = body.find("stopping.store(").expect("request_stop must set the flag");
+    assert!(lock < store, "the flag has to be stored under the queue lock");
+}
