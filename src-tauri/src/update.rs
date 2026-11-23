@@ -264,6 +264,10 @@ pub(crate) fn apply_flag_effects(app: &AppHandle, key: &str, enabled: bool) {
 // activation backup takes as long as the library is large.
 #[tauri::command(async)]
 pub(crate) fn set_ui_flag(app: AppHandle, state: State<Db>, key: String, enabled: bool) -> Result<(), String> {
+    // Only enable_demo_mode and disable_demo_mode change the demo marker, together with the store swap.
+    if key == "demoMode" {
+        return Err("demo-mode-flag".to_string());
+    }
     let is_hotkeys = key == "promptHotkeys";
     let is_tray = key == "trayRecent" || key == "trayFavs" || key == TRAY_CUSTOM_MENU_KEY;
     let is_folders = key == "folders";
@@ -478,13 +482,19 @@ pub(crate) fn set_recording_dir(app: AppHandle, state: State<Db>, dir: String) -
 pub(crate) const UI_STATE_FLAGS: [&str; 5] =
     ["tourSeen", "diagGroupSeeded", "backupListOpen", "storagePanelOpen", "retentionPanelOpen"];
 
+// Flags a full reset keeps although they are not UI state: the demo marker. A running demo
+// session is a sample store, and it must never be saved without the marker (the boot heal and
+// the multi-instance guard would take it for a real library).
+pub(crate) const RESET_KEEPS_FLAGS: [&str; 1] = ["demoMode"];
+
 // Clears the expert flags, values and texts. What a full reset keeps stays: the retention
 // windows that keep longer than the default, the backup password and the vault's salt and
 // verifier (the confidential prompts are sealed with it).
 pub(crate) fn reset_expert_settings(settings: &mut Settings) {
     let fresh = settings_after_reset(settings);
-    // The remembered UI state (tour seen, panels left open) is no expert option: a reset keeps it.
-    settings.ui_flags.retain(|k, _| UI_STATE_FLAGS.contains(&k.as_str()));
+    // The remembered UI state (tour seen, panels left open) is no expert option: a reset keeps it,
+    // and the demo marker, so the one write never leaves a demo store without it.
+    settings.ui_flags.retain(|k, _| UI_STATE_FLAGS.contains(&k.as_str()) || RESET_KEEPS_FLAGS.contains(&k.as_str()));
     settings.ui_values = fresh.ui_values;
     settings.ui_texts = fresh.ui_texts;
 }

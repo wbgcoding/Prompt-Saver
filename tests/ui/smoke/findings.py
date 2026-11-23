@@ -256,15 +256,16 @@ def run(browser, tmp):
     const rowBtn = [...document.querySelectorAll('#expert-flags .switch-field')].find((r) => (r.querySelector('span') || {}).textContent === 'Demo mode');
     const rowReset = rowBtn && rowBtn.querySelector('.expert-row-reset');
     if (rowReset && !rowReset.classList.contains('hidden')) errs.push('564-2: the demo switch offers a per-row reset');
-    // reset all: the backend wipes the flag, so the marker is written back
+    // reset all: the backend keeps the marker in the reset's own write, the page writes no flag back
     window.__SMOKE_ARGS__.length = 0;
     const rb = document.querySelector('#expert-flags [data-action="expert-reset"]');
     rb.click(); await sleep(150);
     rb.click(); await sleep(500);
     const seq = (window.__SMOKE_ARGS__ || []).filter(([c, a]) => c === 'reset_expert' || (c === 'set_ui_flag' && a.key === 'demoMode'));
     if (!seq.length || seq[0][0] !== 'reset_expert') errs.push('564-2: reset all did not run reset_expert');
-    const back = seq.find(([c, a]) => c === 'set_ui_flag' && a.key === 'demoMode');
-    if (!back || back[1].enabled !== true) errs.push('564-2: reset all left a running demo session without its marker');
+    if (seq.some(([c]) => c === 'set_ui_flag')) errs.push('564-2: reset all wrote the demo marker through set_ui_flag');
+    const demoRow = [...document.querySelectorAll('#expert-flags .switch-field')].find((r) => (r.querySelector('span') || {}).textContent === 'Demo mode');
+    if (!demoRow || !demoRow.querySelector('input').checked) errs.push('564-2: reset all left a running demo session without its marker');
 """)
     failed += ar_probe('g4', 'expert menu: video folder numbers follow the folder, a late answer for an old folder is ignored', 'index', '1000x780', '', r"""
     await bootReady();

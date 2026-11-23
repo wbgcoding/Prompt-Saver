@@ -492,10 +492,13 @@ for fn in ("function isRowChanged", "async function resetExpertGroup",
            "async function resetOneExpertValue"):
     if "EXPERT_BULK_NEVER" not in block(fn, "{", "}"):
         problems.append(f"bulk: {fn}() does not honour EXPERT_BULK_NEVER")
-# A full reset has its own keep list: the backend clears the certificate lifetime
-# flag itself, so only the demo marker is written back.
-if "EXPERT_RESET_KEEP" not in block("async function onResetExpert", "{", "}"):
+# A full reset has its own keep list: the backend keeps the demo marker itself in the same
+# write that clears the other flags, so the page only mirrors it locally and never writes it.
+reset_block = block("async function onResetExpert", "{", "}")
+if "EXPERT_RESET_KEEP" not in reset_block:
     problems.append("bulk: onResetExpert() does not honour EXPERT_RESET_KEEP")
+if "set_ui_flag" in reset_block:
+    problems.append("bulk: onResetExpert() writes a flag back; the backend keeps the demo marker in the reset itself")
 if "demoMode" not in re.findall(r'"([^"]+)"', (re.search(r"const EXPERT_RESET_KEEP = \[([^\]]*)\]", SRC) or [None, ""])[1]):
     problems.append("bulk: EXPERT_RESET_KEEP must list demoMode")
 
