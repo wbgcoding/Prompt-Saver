@@ -728,7 +728,10 @@ pub(crate) async fn export_all(app: AppHandle, state: State<'_, Db>) -> Result<u
         (json, store.prompts.len(), stored_backup_password(&store))
     };
     // Always encrypted: fixed key by default (restorable anywhere), user password if set.
-    let blob = backup_encrypt(json.as_bytes(), password.as_deref())?;
+    // The key derivation and the compression of the whole library run on a blocking worker.
+    let blob = tauri::async_runtime::spawn_blocking(move || backup_encrypt(json.as_bytes(), password.as_deref()))
+        .await
+        .map_err(|e| e.to_string())??;
     // The save dialog is modal: it waits on a blocking thread, not on an async worker.
     let dialog_app = app.clone();
     let file = tauri::async_runtime::spawn_blocking(move || {
@@ -744,7 +747,9 @@ pub(crate) async fn export_all(app: AppHandle, state: State<'_, Db>) -> Result<u
     .map_err(|e| e.to_string())?;
     match file {
         Some(path) => {
-            write_bytes_atomic_strict(&path, &blob).map_err(|e| e.to_string())?;
+            tauri::async_runtime::spawn_blocking(move || write_bytes_atomic_strict(&path, &blob).map_err(|e| e.to_string()))
+                .await
+                .map_err(|e| e.to_string())??;
             Ok(count)
         }
         None => Err("canceled".to_string()),
@@ -1384,14 +1389,23 @@ pub(crate) async fn import_all(
     if !consume_granted_dir(&path, BACKUP_IMPORT_GRANT) {
         return Err("backup-not-picked".to_string());
     }
-    let raw = read_file_capped(&path, MAX_IMPORT_BYTES)?;
-    // Try the caller-supplied password first, else the one stored for this machine.
+    // Try the caller-supplied password first, else the one stored for this machine. Resolved
+    // here: the store lock never moves into the worker below.
     let pw = password.filter(|p| !p.is_empty()).or_else(|| {
         let store = lock(&state);
         stored_backup_password(&store)
     });
+    // Reading the file and the password key derivation plus inflate run on a blocking worker.
     // Encrypted (PSB1) or a legacy plaintext .json backup.
-    let decrypted = backup_decrypt(&raw, pw.as_deref()).inspect_err(|e| {
+    let read_path = path.clone();
+    let (raw, decrypted) = tauri::async_runtime::spawn_blocking(move || {
+        let raw = read_file_capped(&read_path, MAX_IMPORT_BYTES)?;
+        let decrypted = backup_decrypt(&raw, pw.as_deref());
+        Ok::<_, String>((raw, decrypted))
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    let decrypted = decrypted.inspect_err(|e| {
         if keeps_backup_grant(e) {
             grant_picked_dir(&path, BACKUP_IMPORT_GRANT);
         }

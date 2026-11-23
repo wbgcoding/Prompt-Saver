@@ -377,3 +377,37 @@ fn a_backup_password_sealed_for_another_user_does_not_count_as_set() {
     let cmd = &cmd[..cmd.find("\n}").unwrap()];
     assert!(cmd.contains("stored_backup_password(&store).is_some()"), "the command must use the readable check");
 }
+
+// The checks below compare multi-line source text; a checkout with Windows line endings
+// must read the same as one with Unix endings.
+macro_rules! source {
+    ($path:literal) => {
+        include_str!($path).replace("\r\n", "\n")
+    };
+}
+
+fn fn_body<'a>(src: &'a str, signature: &str) -> &'a str {
+    let at = src.find(signature).unwrap_or_else(|| panic!("{signature} not found"));
+    let rest = &src[at..];
+    &rest[..rest.find("\n}\n").unwrap_or(rest.len())]
+}
+
+#[test]
+fn password_backups_run_the_kdf_off_the_runtime() {
+    let src = source!("../vault.rs");
+    let export = fn_body(&src, "async fn export_all(");
+    let spawn = export.find("spawn_blocking").expect("export_all spawns a blocking worker");
+    let encrypt = export.find("backup_encrypt(").expect("export_all encrypts");
+    assert!(spawn < encrypt, "the backup KDF and compression must run on a blocking worker");
+
+    let import = fn_body(&src, "async fn import_all(");
+    let grant = import.find("consume_granted_dir(").expect("import_all spends the grant");
+    let spawn = import.find("spawn_blocking").expect("import_all spawns a blocking worker");
+    assert!(grant < spawn, "the grant is spent before the file is touched");
+    for call in ["read_file_capped(", "backup_decrypt("] {
+        let at = import.find(call).unwrap_or_else(|| panic!("import_all calls {call}"));
+        assert!(spawn < at, "{call} must run on a blocking worker");
+    }
+    let lock_at = import.find("lock(&state)").expect("the stored password lookup");
+    assert!(lock_at < spawn, "the store lock is taken before the worker, never inside it");
+}
