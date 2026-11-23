@@ -214,6 +214,7 @@ pub(crate) fn run_standalone_with(resolve_dir: impl FnOnce() -> PathBuf, argv: &
             errln(format_args!("the write did not reach the database\n"));
             return 3;
         }
+        keep_restore_point(&conn, &outcome, &store.settings);
         // Nothing is running to do it, so the Run entry is brought in line here.
         if let Some(("autostart", Ok(on))) = os_backed_toggle(&cmd) {
             if outcome.code == 0 {
@@ -253,6 +254,18 @@ pub(super) fn print_version() {
 }
 
 // ---------- Already-running caller ----------
+
+// The restore point of an edit, written once the edit itself is saved. A failure loses one
+// snapshot, not the edit, so it is logged and never turned into a failed command.
+fn keep_restore_point(conn: &rusqlite::Connection, outcome: &Outcome, settings: &crate::Settings) {
+    if outcome.code != 0 {
+        return;
+    }
+    let Some((id, name, text, variants)) = &outcome.version_before else { return };
+    if let Err(e) = db_add_version(conn, id, crate::now_secs(), name, text, variants, history_cap(settings)) {
+        append_crash_log(&format!("version history insert failed for prompt {id}: {e}"));
+    }
+}
 
 // Runs a forwarded command on the live store. A restore does not relaunch the app itself: the
 // last element says a relaunch is due and the caller does it once its answer is written. A
@@ -442,6 +455,12 @@ pub(super) async fn run_in_process_inner(app: &AppHandle, argv: Vec<String>, cwd
             let settings_persisted = if o.mutated_settings { crate::save_settings(app, &st.settings) } else { true };
             persisted && settings_persisted
         });
+        if outcome.code == 0 && outcome.version_before.is_some() {
+            match crate::db_conn(app) {
+                Some(conn) => keep_restore_point(&conn, &outcome, &store.settings),
+                None => append_crash_log("version history insert skipped for a command line edit: no DB connection"),
+            }
+        }
         // A switch set from here needs the same live effects the settings window gives it
         // (capture exclusion, the error list, a running auto-advance session).
         let flag_set = match &cmd {

@@ -187,3 +187,52 @@ fn the_expert_reset_redoes_the_hotkey_and_folder_effects() {
     assert!(body.contains("rearm_hotkeys(&app)"));
     assert!(body.contains("sync_float_windows"));
 }
+
+// Every early return after the staging folder exists removes it again: the guard is the one
+// cleanup path, and it only lets go once the updater process has been started.
+#[test]
+fn a_failed_stage_is_removed() {
+    let base = std::env::temp_dir().join(format!("ps-stagedir-test-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&base);
+    let gone = base.join("gone");
+    let kept = base.join("kept");
+    fs::create_dir_all(&gone).unwrap();
+    fs::create_dir_all(&kept).unwrap();
+    fs::write(gone.join("setup.exe"), b"MZ").unwrap();
+    fs::write(kept.join("setup.exe"), b"MZ").unwrap();
+    drop(StageDir { path: gone.clone(), keep: false });
+    assert!(!gone.exists(), "an unfinished stage is removed with its files");
+    let mut guard = StageDir { path: kept.clone(), keep: false };
+    guard.keep = true;
+    drop(guard);
+    assert!(kept.join("setup.exe").exists(), "a stage whose updater was started stays");
+    let _ = fs::remove_dir_all(&base);
+}
+
+// The staged files are held open without delete sharing: declared after the guard, they close
+// first, so the folder removal succeeds.
+#[cfg(windows)]
+#[test]
+fn a_stage_with_held_files_is_removed_once_they_close() {
+    let dir = std::env::temp_dir().join(format!("ps-stagedir-held-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    {
+        let _stage = StageDir { path: dir.clone(), keep: false };
+        let _held = stage_file_locked(&dir.join("setup.exe"), b"MZ").unwrap();
+    }
+    assert!(!dir.exists());
+}
+
+#[test]
+fn every_early_exit_of_the_install_goes_through_the_stage_guard() {
+    let src = include_str!("../update.rs").replace("\r\n", "\n");
+    let at = src.find("pub(crate) fn install_update_blocking(").unwrap();
+    let rest = &src[at..];
+    let body = &rest[..rest.find("\n}\n").unwrap()];
+    let made = body.find("create_dir_all(&stage)").unwrap();
+    let guard = body.find("StageDir").expect("the stage folder has a guard");
+    let first_file = body.find("stage_file_locked(&installer").unwrap();
+    assert!(made < guard && guard < first_file, "the guard exists before the first file is staged");
+    assert!(!body.contains("remove_dir_all(&stage)"), "the guard is the only cleanup path");
+}

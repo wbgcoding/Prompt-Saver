@@ -264,6 +264,10 @@ pub(crate) fn apply_flag_effects(app: &AppHandle, key: &str, enabled: bool) {
 // activation backup takes as long as the library is large.
 #[tauri::command(async)]
 pub(crate) fn set_ui_flag(app: AppHandle, state: State<Db>, key: String, enabled: bool) -> Result<(), String> {
+    // Only enable_demo_mode and disable_demo_mode change the demo marker, together with the store swap.
+    if key == "demoMode" {
+        return Err("demo-mode-flag".to_string());
+    }
     let is_hotkeys = key == "promptHotkeys";
     let is_tray = key == "trayRecent" || key == "trayFavs" || key == TRAY_CUSTOM_MENU_KEY;
     let is_folders = key == "folders";
@@ -478,13 +482,19 @@ pub(crate) fn set_recording_dir(app: AppHandle, state: State<Db>, dir: String) -
 pub(crate) const UI_STATE_FLAGS: [&str; 5] =
     ["tourSeen", "diagGroupSeeded", "backupListOpen", "storagePanelOpen", "retentionPanelOpen"];
 
+// Flags a full reset keeps although they are not UI state: the demo marker. A running demo
+// session is a sample store, and it must never be saved without the marker (the boot heal and
+// the multi-instance guard would take it for a real library).
+pub(crate) const RESET_KEEPS_FLAGS: [&str; 1] = ["demoMode"];
+
 // Clears the expert flags, values and texts. What a full reset keeps stays: the retention
 // windows that keep longer than the default, the backup password and the vault's salt and
 // verifier (the confidential prompts are sealed with it).
 pub(crate) fn reset_expert_settings(settings: &mut Settings) {
     let fresh = settings_after_reset(settings);
-    // The remembered UI state (tour seen, panels left open) is no expert option: a reset keeps it.
-    settings.ui_flags.retain(|k, _| UI_STATE_FLAGS.contains(&k.as_str()));
+    // The remembered UI state (tour seen, panels left open) is no expert option: a reset keeps it,
+    // and the demo marker, so the one write never leaves a demo store without it.
+    settings.ui_flags.retain(|k, _| UI_STATE_FLAGS.contains(&k.as_str()) || RESET_KEEPS_FLAGS.contains(&k.as_str()));
     settings.ui_values = fresh.ui_values;
     settings.ui_texts = fresh.ui_texts;
 }
@@ -930,6 +940,9 @@ pub(crate) fn install_update_blocking(
         .unwrap_or(0);
     let stage = std::env::temp_dir().join(format!("{}-update-{}-{}", brand::SLUG, std::process::id(), stamp));
     fs::create_dir_all(&stage).map_err(|e| format!("stage dir: {}", e))?;
+    // Declared before the held handles below: they drop first, so the folder removal on any early
+    // return finds its files free (a held file has no delete sharing).
+    let mut stage_guard = StageDir { path: stage.clone(), keep: false };
     let installer = stage.join("setup.exe");
     let held_installer = stage_file_locked(&installer, &bytes).map_err(|e| format!("save installer: {}", e))?;
     // The signature covers the installer bytes, so the version inside them is the signed one;
@@ -937,8 +950,6 @@ pub(crate) fn install_update_blocking(
     // not install as an update.
     #[cfg(windows)]
     if !installer_version_is_newer(crate::win_windows::file_version_of(&installer.to_string_lossy()).as_deref()) {
-        drop(held_installer);
-        let _ = fs::remove_dir_all(&stage);
         return Err("this release is not newer than the installed version".to_string());
     }
 
@@ -951,8 +962,6 @@ pub(crate) fn install_update_blocking(
     // Last look before the installer ends the app: a recording or export started during the
     // download must not be cut short.
     if let Some(why) = blocker() {
-        drop((held_installer, held_script));
-        let _ = fs::remove_dir_all(&stage);
         return Err(why.to_string());
     }
 
@@ -966,16 +975,30 @@ pub(crate) fn install_update_blocking(
     #[cfg(not(windows))]
     cmd.args(["/C", &script.to_string_lossy()]);
     if let Err(e) = cmd.spawn() {
-        drop((held_installer, held_script));
-        let _ = fs::remove_dir_all(&stage);
         return Err(format!("start installer: {}", e));
     }
+    stage_guard.keep = true;
     // The helper script starts the installer on its own schedule, so there is no moment this
     // function can name as "the installer has started". The handles stay open for the rest of
     // the process (the app quits right after this returns), which also keeps the files from
     // being swapped while the script runs. Windows closes them when the app exits.
     STAGED_FILES.lock().unwrap_or_else(|e| e.into_inner()).extend([held_installer, held_script]);
     Ok(())
+}
+
+// The temp folder an update is staged in: removed when dropped, unless the updater process was
+// started and still needs its files.
+pub(crate) struct StageDir {
+    pub(crate) path: PathBuf,
+    pub(crate) keep: bool,
+}
+
+impl Drop for StageDir {
+    fn drop(&mut self) {
+        if !self.keep {
+            let _ = fs::remove_dir_all(&self.path);
+        }
+    }
 }
 
 // Staged update files kept open until the app exits (see `install_update_blocking`).

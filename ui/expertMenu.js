@@ -2067,9 +2067,9 @@ export async function resetExpertGroup(group, changed, count) {
 }
 
 export async function onResetExpert() {
-  // The backend wipes every stored flag, demo mode included. A running demo
-  // session must stay one (leaving it is the switch's own confirmed restart), so
-  // its marker is written back straight after.
+  // The backend keeps the demo marker in the same write that clears the other flags
+  // (RESET_KEEPS_FLAGS in update.rs): a running demo session stays one, and the local copy
+  // below mirrors that.
   const keep = EXPERT_RESET_KEEP.filter((k) => flag(k));
   const snapshot = { ui_flags: settings.ui_flags, ui_values: settings.ui_values, ui_texts: settings.ui_texts };
   // UI-state flags (tour seen, open panels) are not expert options: the backend keeps them
@@ -2094,11 +2094,6 @@ export async function onResetExpert() {
       const left = await invoke("get_settings");
       settings.ui_values = left.ui_values || {};
       settings.ui_texts = left.ui_texts || {};
-    } catch (err) {
-      errToast(err);
-    }
-    try {
-      for (const key of keep) await invoke("set_ui_flag", { key, enabled: true });
     } catch (err) {
       errToast(err);
     }

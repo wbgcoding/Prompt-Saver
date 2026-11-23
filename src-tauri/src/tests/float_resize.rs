@@ -155,3 +155,28 @@ fn a_free_size_pill_may_be_resized_down_to_the_free_minimum_height() {
     let body = &src[at..at + 1500];
     assert!(body.contains("float_min_height(free)"), "the edge resize uses the same minimum as set_float_size");
 }
+
+fn fn_body<'a>(src: &'a str, signature: &str) -> &'a str {
+    let at = src.find(signature).unwrap_or_else(|| panic!("{signature} not found"));
+    let rest = &src[at..];
+    &rest[..rest.find("\n}\n").unwrap_or(rest.len())]
+}
+
+#[test]
+fn a_dragged_pill_position_is_owed_to_disk() {
+    let src = include_str!("../floating.rs").replace("\r\n", "\n");
+    for sig in ["fn record_float_pos(", "fn drain_pending_float_pos("] {
+        let body = fn_body(&src, sig);
+        let applies = body.matches("apply_float_pos(").count();
+        assert!(applies > 0, "{sig} applies a position");
+        let mut rest = body;
+        while let Some(at) = rest.find("apply_float_pos(") {
+            rest = &rest[at + "apply_float_pos(".len()..];
+            assert!(rest.contains("save_settings_soon("), "{sig}: an apply_float_pos is not followed by save_settings_soon");
+        }
+        assert!(
+            body.matches("save_settings_soon(").count() >= applies,
+            "{sig}: every applied position is marked as owed to disk"
+        );
+    }
+}

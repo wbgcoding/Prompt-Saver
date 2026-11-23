@@ -872,17 +872,33 @@ fn reset_expert_keeps_the_keys_and_drops_the_preferences() {
     s.ui_flags.insert("promptHotkeys".to_string(), false);
     s.ui_flags.insert("tourSeen".to_string(), true);
     s.ui_flags.insert("storagePanelOpen".to_string(), true);
+    s.ui_flags.insert("demoMode".to_string(), true);
     s.ui_values.insert("trayRecentN".to_string(), 9.0);
     reset_expert_settings(&mut s);
+    assert_eq!(s.ui_flags.get("demoMode"), Some(&true), "a running demo session keeps its marker in the same write");
     assert_eq!(s.ui_flags.get("tourSeen"), Some(&true), "the tour stays seen");
     assert_eq!(s.ui_flags.get("storagePanelOpen"), Some(&true), "an open panel stays open");
     assert!(!s.ui_flags.contains_key("clipWatcher") && !s.ui_flags.contains_key("promptHotkeys"));
+    assert_eq!(s.ui_flags.len(), 3, "only the demo marker and the two UI-state flags are left");
     s.ui_flags.clear();
     for (k, v) in [(SECRET_SALT_KEY, "salt"), (SECRET_VERIFY_KEY, "verify"), (BACKUP_PW_KEY, "sealed")] {
         assert_eq!(s.ui_texts.get(k).map(String::as_str), Some(v), "{k} must survive");
     }
     assert!(!s.ui_texts.contains_key("copyFont"));
     assert!(s.ui_flags.is_empty() && s.ui_values.is_empty());
+}
+
+// Only enable_demo_mode and disable_demo_mode change the demo marker: a plain flag write would
+// leave a demo store saved without it (or a real store marked as demo).
+#[test]
+fn set_ui_flag_refuses_the_demo_marker() {
+    let src = include_str!("../update.rs").replace("\r\n", "\n");
+    let at = src.find("pub(crate) fn set_ui_flag(").expect("set_ui_flag exists");
+    let rest = &src[at..];
+    let body = &rest[..rest.find("\n}\n").unwrap_or(rest.len())];
+    let guard = body.find("\"demo-mode-flag\"").expect("set_ui_flag refuses the demo marker");
+    let write = body.find("ui_flags.insert(").expect("set_ui_flag writes the flag");
+    assert!(guard < write, "the refusal comes before the write");
 }
 
 #[test]

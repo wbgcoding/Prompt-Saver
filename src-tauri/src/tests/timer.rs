@@ -1349,3 +1349,73 @@ fn a_prompt_taken_out_of_a_folder_joins_the_views_member_list() {
     place_taken_out_member(&mut view, &[], "new", [1, 0]).unwrap();
     assert_eq!(view.members.iter().filter(|m| *m == "new").count(), 1);
 }
+
+// ---- the command line writes the same data the app does ----
+
+// A real store folder holding one prompt "p1" with text `text`, plus `settings`.
+fn cli_store_fixture(tag: &str, text: &str, settings: &Settings) -> PathBuf {
+    let dir = ddlock_test_dir(tag);
+    let mut conn = db_conn_at(&dir).expect("store");
+    let mut p = backup_import_1::test_prompt("p1");
+    p.text = text.to_string();
+    let mut written = WrittenRows::new();
+    db_write_prompts(&mut conn, &[p], &mut written).expect("seed prompt");
+    db_write_settings(&conn, settings).expect("seed settings");
+    dir
+}
+
+fn cli_run(dir: &Path, items: &[&str]) -> i32 {
+    let argv: Vec<String> = items.iter().map(|s| s.to_string()).collect();
+    let dir = dir.to_path_buf();
+    cli::run_standalone_with(move || dir.clone(), &argv, Path::new("."))
+}
+
+#[test]
+fn cli_delete_drops_the_pill_size_like_the_app() {
+    let _g = DdlockGuard::capture();
+    let mut settings = Settings::default();
+    settings.float_size.insert("p1".to_string(), [320.0, 90.0]);
+    let dir = cli_store_fixture("cli-delete-size", "T", &settings);
+    assert_eq!(cli_run(&dir, &["delete", "p1", "--yes"]), 0);
+    let conn = db_conn_at(&dir).expect("store");
+    let mut written = WrittenRows::new();
+    let (prompts, settings, ..) = db_load(&conn, &mut written);
+    let (trash, ..) = db_load_trash(&conn, &mut written);
+    assert!(prompts.is_empty(), "the prompt left the library");
+    assert_eq!(trash.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["p1"]);
+    assert!(!settings.unwrap_or_default().float_size.contains_key("p1"), "the pill size is let go like the app's own delete does");
+    assert_eq!(cli_run(&dir, &["delete", "nope", "--yes"]), 2, "an unknown id stays a not-found answer");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+fn cli_versions_of(dir: &Path, id: &str) -> Vec<PromptVersion> {
+    db_list_versions(&db_conn_at(dir).expect("store"), id)
+}
+
+#[test]
+fn cli_edit_keeps_a_restore_point() {
+    let _g = DdlockGuard::capture();
+    let dir = cli_store_fixture("cli-edit-history", "old", &Settings::default());
+    assert_eq!(cli_run(&dir, &["edit", "p1", "--text", "new", "--yes"]), 0);
+    let versions = cli_versions_of(&dir, "p1");
+    assert_eq!(versions.len(), 1, "one edit, one restore point");
+    assert_eq!((versions[0].name.as_str(), versions[0].text.as_str()), ("N", "old"));
+    // The edit itself landed, and an edit that changes neither name nor text adds nothing.
+    assert_eq!(cli_run(&dir, &["edit", "p1", "--text", "new", "--yes"]), 0);
+    assert_eq!(cli_run(&dir, &["edit", "p1", "--favorite", "--yes"]), 0);
+    assert_eq!(cli_versions_of(&dir, "p1").len(), 1);
+    let (prompts, ..) = db_load(&db_conn_at(&dir).expect("store"), &mut WrittenRows::new());
+    assert_eq!(prompts[0].text, "new");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn cli_edit_keeps_no_restore_point_with_history_off() {
+    let _g = DdlockGuard::capture();
+    let mut settings = Settings::default();
+    settings.ui_flags.insert("promptHistory".to_string(), false);
+    let dir = cli_store_fixture("cli-edit-history-off", "old", &settings);
+    assert_eq!(cli_run(&dir, &["edit", "p1", "--text", "new", "--yes"]), 0);
+    assert!(cli_versions_of(&dir, "p1").is_empty(), "history is switched off");
+    let _ = fs::remove_dir_all(&dir);
+}

@@ -37,6 +37,25 @@ pub(crate) fn primary_hmonitor() -> isize {
     unsafe { MonitorFromWindow(0, MONITOR_DEFAULTTOPRIMARY) }
 }
 
+// The monitor the nearest part of a window sits on, also for a minimized or vanished one.
+#[cfg(windows)]
+pub(crate) fn nearest_hmonitor(hwnd: isize) -> isize {
+    #[link(name = "user32")]
+    extern "system" {
+        fn MonitorFromWindow(hwnd: isize, flags: u32) -> isize;
+    }
+    const MONITOR_DEFAULTTONEAREST: u32 = 2;
+    unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) }
+}
+
+// The monitor whose bounds place the bar when a window target has no usable rectangle. A
+// window handle is no monitor handle, so it is resolved to the monitor it is on; a monitor
+// target already is one. Zero stands for "none known" and falls back to the primary.
+pub(crate) fn rec_bar_monitor(target_kind: &str, handle: isize, from_window: impl Fn(isize) -> isize, primary: impl Fn() -> isize) -> isize {
+    let hmon = if target_kind == "window" { from_window(handle) } else { handle };
+    if hmon == 0 { primary() } else { hmon }
+}
+
 #[cfg(windows)]
 pub(crate) fn external_window_rect(hwnd: isize) -> Option<(i32, i32, i32, i32)> {
     #[repr(C)]
@@ -78,7 +97,7 @@ pub(crate) fn position_rec_bar(win: &tauri::WebviewWindow, target_kind: &str, hw
             return;
         }
     }
-    let hmon = if hwnd_or_monitor == 0 { primary_hmonitor() } else { hwnd_or_monitor };
+    let hmon = rec_bar_monitor(target_kind, hwnd_or_monitor, nearest_hmonitor, primary_hmonitor);
     if let Some((left, top, right, _bottom)) = monitor_bounds(hmon) {
         let x = left + (right - left) / 2 - size.width as i32 / 2;
         let y = top + 16;

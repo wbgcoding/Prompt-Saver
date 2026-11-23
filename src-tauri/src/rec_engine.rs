@@ -960,7 +960,11 @@ impl RecFeederShared {
         q.pop_front()
     }
     pub(crate) fn request_stop(&self) {
+        // Stored under the queue lock: the feeder checks the flag under it and then waits, so a
+        // store landing in between would send its wakeup into the void and the stop would hang.
+        let q = self.queue.lock().unwrap_or_else(|e| e.into_inner());
         self.stopping.store(true, std::sync::atomic::Ordering::Relaxed);
+        drop(q);
         self.cv.notify_all();
     }
     // Lets the capture callback stop pushing new frames the instant a stop is requested,

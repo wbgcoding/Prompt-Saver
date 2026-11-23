@@ -251,9 +251,17 @@ pub(crate) fn poster_seek_secs(duration_ms: u64) -> f64 {
     (duration_ms as f64 / 1000.0 / 10.0).min(1.0)
 }
 
+// The same own temp name for the ffmpeg poster; ffmpeg picks the picture format from the
+// extension, so it ends in .jpg.
+pub(crate) fn video_poster_part_path(dest: &Path) -> PathBuf {
+    let mut p = poster_part_path(dest).into_os_string();
+    p.push(".jpg");
+    PathBuf::from(p)
+}
+
 fn make_video_poster(ffmpeg: &Path, src: &Path, dest: &Path, duration_ms: u64) -> bool {
     use std::os::windows::process::CommandExt;
-    let part = dest.with_extension("part.jpg");
+    let part = video_poster_part_path(dest);
     let grab = |seek: f64| -> bool {
         let _ = fs::remove_file(&part);
         let mut cmd = std::process::Command::new(ffmpeg);
