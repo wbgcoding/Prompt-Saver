@@ -601,3 +601,58 @@ fn recording_saves_move_off_the_runtime() {
     assert!(focus < last, "the move has its own worker after the dialog one");
     assert!(last < moved, "move_tracked_export_output must run on that worker");
 }
+
+fn media_test_dir(tag: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("ps-{tag}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+#[test]
+fn detect_media_kind_does_not_decode_the_pixels() {
+    let dir = media_test_dir("kind-header");
+    let big = dir.join("big.bin");
+    let pixels = image::RgbImage::from_fn(6000, 4000, |x, y| image::Rgb([(x % 251) as u8, (y % 241) as u8, ((x + y) % 239) as u8]));
+    image::DynamicImage::ImageRgb8(pixels).save_with_format(&big, image::ImageFormat::Jpeg).unwrap();
+    let started = std::time::Instant::now();
+    let found = detect_media_kind(&big, None);
+    let took = started.elapsed();
+    println!("detect_media_kind on a 6000x4000 jpeg: {took:?}");
+    assert_eq!(found, Some(("image", Some(image::ImageFormat::Jpeg))));
+
+    // A picture whose header is complete but whose pixel data is cut short is classified from the
+    // header alone; it opens in the editor as a partial image.
+    let cut = dir.join("cut.jpg");
+    let bytes = fs::read(&big).unwrap();
+    fs::write(&cut, &bytes[..bytes.len() / 3]).unwrap();
+    assert_eq!(detect_media_kind(&cut, None).map(|(k, _)| k), Some("image"));
+
+    // Cut inside the header: still not an image.
+    let stub = dir.join("stub.jpg");
+    fs::write(&stub, &bytes[..100]).unwrap();
+    assert!(detect_media_kind(&stub, None).is_none());
+    let text = dir.join("words.png");
+    fs::write(&text, b"plain words that only wear an image extension").unwrap();
+    assert!(detect_media_kind(&text, None).is_none());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn detect_media_kind_keeps_the_decode_size_ceiling() {
+    let dir = media_test_dir("kind-limit");
+    let wide = dir.join("wide.png");
+    image::GrayImage::from_pixel(crate::images::MAX_DECODE_DIM + 1, 1, image::Luma([7])).save(&wide).unwrap();
+    assert!(detect_media_kind(&wide, None).is_none(), "a picture past the decode ceiling is no editor image");
+    let fine = dir.join("fine.png");
+    image::GrayImage::from_pixel(crate::images::MAX_DECODE_DIM, 1, image::Luma([7])).save(&fine).unwrap();
+    assert_eq!(detect_media_kind(&fine, None).map(|(k, _)| k), Some("image"));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_kind_check_reads_the_header_not_the_pixels() {
+    let src = source!("../media_files.rs");
+    let body = fn_body(&src, "fn detect_media_kind(");
+    assert!(!body.contains("decode_image_file("), "classifying must not decode the whole picture");
+}

@@ -37,12 +37,8 @@ pub(crate) fn exceeds_open_edit_limit(bytes: u64, max_mb: f64) -> bool {
 // ffprobe is asked whether it is a readable video. `ffprobe` is None in a unit test without
 // the bundled ffprobe.exe, so every video case falls through to "not media" there.
 pub(crate) fn detect_media_kind(path: &Path, ffprobe: Option<&Path>) -> Option<(&'static str, Option<image::ImageFormat>)> {
-    if decode_image_file(&path.to_string_lossy()).is_some() {
-        let fmt = image::ImageReader::open(path)
-            .ok()
-            .and_then(|r| r.with_guessed_format().ok())
-            .and_then(|r| r.format());
-        return Some(("image", fmt));
+    if let Some(fmt) = image_format_from_header(path) {
+        return Some(("image", Some(fmt)));
     }
     if let Some(ffprobe) = ffprobe {
         if probe_recording_blocking(ffprobe, path).is_ok() {
@@ -50,6 +46,24 @@ pub(crate) fn detect_media_kind(path: &Path, ffprobe: Option<&Path>) -> Option<(
         }
     }
     None
+}
+
+// The format of a picture the image crate can read, taken from its header alone: the same sniff
+// and the same size ceiling as a full decode (width and height up to MAX_DECODE_DIM, decoded size
+// within the default allocation cap), without decoding a single pixel. A file whose header is
+// intact but whose pixel data is damaged therefore counts as an image and opens as far as it
+// reads.
+fn image_format_from_header(path: &Path) -> Option<image::ImageFormat> {
+    let mut reader = image::ImageReader::open(path).ok()?.with_guessed_format().ok()?;
+    let fmt = reader.format()?;
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(crate::images::MAX_DECODE_DIM);
+    limits.max_image_height = Some(crate::images::MAX_DECODE_DIM);
+    let mut budget = limits.clone();
+    reader.limits(limits);
+    let decoder = reader.into_decoder().ok()?;
+    budget.reserve(image::ImageDecoder::total_bytes(&decoder)).ok()?;
+    Some(fmt)
 }
 
 // The data URL the editor loads. The webview decodes png, jpeg, gif, webp, bmp and ico itself,
