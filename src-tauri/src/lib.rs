@@ -641,12 +641,10 @@ pub fn run() {
                     let h = handle.clone();
                     std::thread::spawn(move || {
                         std::thread::sleep(std::time::Duration::from_millis(1500));
-                        if let Some(w) = h.get_webview_window("main") {
-                            // Show on uncertainty too: this is the safety net.
-                            if !w.is_visible().unwrap_or(false) {
-                                let _ = w.show();
-                            }
-                        }
+                        // Through the one show path: it checks the visibility (showing on
+                        // uncertainty too), the tray-start rule and the focus, and puts the
+                        // saved maximized state back after the show.
+                        media_files::show_main_window(h.clone());
                     });
                 }
                 if let Some(state) = handle.try_state::<Db>() {

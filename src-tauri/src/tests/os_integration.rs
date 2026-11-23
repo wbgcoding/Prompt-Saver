@@ -221,3 +221,13 @@ fn no_source_starts_a_windows_tool_by_a_bare_name() {
     }
     assert!(bad.is_empty(), "bare program name in: {bad:?}");
 }
+
+#[test]
+fn the_startup_safety_net_restores_the_maximize() {
+    let src = source!("../lib.rs");
+    let from = src.find("Safety net: show after 1.5s").expect("the safety net comment is there");
+    let rest = &src[from..];
+    let net = &rest[..rest.find("handle.try_state::<Db>()").expect("the next statement follows the net")];
+    assert!(net.contains("show_main_window("), "the safety net shows the window through show_main_window");
+    assert!(!net.contains(".show()"), "a bare show would skip the saved maximized state");
+}
