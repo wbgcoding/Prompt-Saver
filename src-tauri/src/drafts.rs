@@ -153,6 +153,20 @@ pub(crate) fn edit_state_discard(conn: &Connection, kind: &str, target: &str) ->
     Ok(())
 }
 
+// The files a save of this state may keep as vetted without a fresh trust check: the stored list,
+// or for a row from before the list existed (stored ops, no list) the files its ops name, because
+// the old rule allowed them. No row, or a row that is another state's, gives nothing.
+pub(crate) fn edit_state_prev_vetted(conn: &Connection, kind: &str, target: &str, own_dirs: &[PathBuf]) -> Vec<String> {
+    let hashed = edit_state_id(kind, target);
+    if let Some(list) = edit_state_vetted_by_id(conn, &hashed) {
+        return list;
+    }
+    let stored_ops = |id: &str| conn.query_row("SELECT ops FROM edit_state WHERE id = ?1", params![id], |r| r.get::<_, String>(0)).ok();
+    let legacy = edit_state_legacy_id(kind, target);
+    let ops = stored_ops(&hashed).or_else(|| stored_ops(&legacy).filter(|raw| !raw.starts_with(ENC_PREFIX)));
+    ops.map(|raw| edit_state_asset_paths(&dec_str(&raw), own_dirs)).unwrap_or_default()
+}
+
 #[tauri::command]
 pub(crate) async fn save_edit_state(app: AppHandle, state: State<'_, Db>, kind: String, target: String, size: i64, mtime: i64, ops: String) -> Result<(), String> {
     // The switch may have been turned off while an editor was still open; its timer must not
@@ -164,8 +178,9 @@ pub(crate) async fn save_edit_state(app: AppHandle, state: State<'_, Db>, kind: 
     // Which of the files the ops name are trusted right now (a pick, a stored attachment, an app
     // folder) or were already vetted by an earlier save of this state. Only those are allowed again
     // on a restore, so ops a subverted page wrote cannot widen the asset scope.
-    let prev = edit_state_vetted_read(&conn, &kind, &target).unwrap_or_default();
-    let named = edit_state_asset_paths(&ops, &own_storage_dirs(&app, &state));
+    let own_dirs = own_storage_dirs(&app, &state);
+    let prev = edit_state_prev_vetted(&conn, &kind, &target, &own_dirs);
+    let named = edit_state_asset_paths(&ops, &own_dirs);
     let vetted: Vec<String> = named.into_iter().filter(|p| prev.iter().any(|v| v == p) || crate::asset_scope::source_trusted_now(&app, &state, p)).collect();
     edit_state_write_vetted(&conn, &kind, &target, size, mtime, &ops, &vetted, updated_at)
 }

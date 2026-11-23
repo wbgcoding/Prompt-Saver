@@ -345,6 +345,40 @@ fn a_hashed_id_passed_as_the_target_never_restores_another_rows_unvetted_files()
     let _ = fs::remove_dir_all(&base);
 }
 
+// The first save after the upgrade of a row stored without a list starts from the files its ops
+// named, which the old rule allowed; a save never starts from another state's row.
+#[test]
+fn a_save_over_a_row_without_a_list_starts_from_the_files_its_ops_named() {
+    let base = scratch_dir("editprev");
+    let a = touch(&base.join("Branding").join("a.png"));
+    let b = touch(&base.join("Documents").join("b.png"));
+    let ops = |paths: &[&String]| {
+        let list: Vec<_> = paths.iter().map(|p| serde_json::json!({ "tool": "overlay", "kind": "image", "path": p })).collect();
+        serde_json::json!({ "v": 1, "ops": list }).to_string()
+    };
+    let conn = rusqlite::Connection::open_in_memory().unwrap();
+    conn.execute_batch(EDIT_STATE_TABLE).unwrap();
+    let prev = |t: &str| crate::drafts::edit_state_prev_vetted(&conn, "video", t, &[]);
+    assert!(prev("E:/rec/none.mp4").is_empty(), "no row, no list");
+    // A row from before the column: written without the list.
+    crate::drafts::edit_state_write(&conn, "video", "E:/rec/old.mp4", 1, 2, &ops(&[&a, &b]), 5).unwrap();
+    assert_eq!(prev("E:/rec/old.mp4"), vec![a.clone(), b.clone()]);
+    // A row with a list keeps exactly that list.
+    crate::drafts::edit_state_write_vetted(&conn, "video", "E:/rec/new.mp4", 1, 2, &ops(&[&a, &b]), std::slice::from_ref(&a), 6).unwrap();
+    assert_eq!(prev("E:/rec/new.mp4"), vec![a.clone()]);
+    // A genuine legacy row stored in clear under the legacy id seeds too.
+    conn.execute(
+        "INSERT INTO edit_state(id, kind, target, size, mtime, ops, updated_at) VALUES(?1, 'video', 'E:/rec/legacy.mp4', 1, 2, ?2, 5)",
+        rusqlite::params![crate::drafts::edit_state_legacy_id("video", "E:/rec/legacy.mp4"), ops(&[&b])],
+    )
+    .unwrap();
+    assert_eq!(prev("E:/rec/legacy.mp4"), vec![b.clone()]);
+    // The hash of another target passed as the target never seeds from that row.
+    let hashed = crate::drafts::edit_state_id("video", "E:/rec/old.mp4");
+    assert!(prev(hashed.strip_prefix("video:").unwrap()).is_empty(), "a sealed row reached through the legacy id seeds nothing");
+    let _ = fs::remove_dir_all(&base);
+}
+
 // The editor asks for the re-allow only after the user continued with the saved state.
 #[test]
 fn restoring_a_saved_editor_state_re_allows_its_files_first() {
