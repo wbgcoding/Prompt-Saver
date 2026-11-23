@@ -617,6 +617,12 @@ FOLDER_PROBE = """
       const ring = getComputedStyle(document.getElementById('resize')).getPropertyValue('--rz').trim();
       if (!ring || parseFloat(ring) < 8) errs.push('the resize ring has no usable thickness: ' + ring);
       const before = getComputedStyle(document.body).getPropertyValue('--folder-box').trim();
+      // The per-frame write of a drag sits inside requestAnimationFrame, which never fires in
+      // this frame: the same stand-in the pill probe uses lets it run (put back after the release).
+      const realRaf = window.requestAnimationFrame;
+      window.requestAnimationFrame = (fn) => setTimeout(fn, 0);
+      const scaleCalls = () => (window.__SMOKE_ARGS__ || []).filter((c) => c[0] === 'set_float_folder_scale');
+      const calls0 = scaleCalls().length;
       // Pressed on the bottom-right part of the ring: dragging outward from there grows the folder.
       grip.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, screenX: 100, screenY: 100, clientX: window.innerWidth - 2, clientY: window.innerHeight - 2 }));
       window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, buttons: 1, screenX: 148, screenY: 148 }));
@@ -637,8 +643,19 @@ FOLDER_PROBE = """
       obs.disconnect();
       if (paints > 4) errs.push('50 resize moves repainted the folder ' + paints + ' times');
       if (paints < 1) errs.push('50 resize moves never repainted the folder at all');
+      // A drag frame resizes the window only: every call that lacks persist:false rewrites the
+      // whole settings block and reloads the open folder, so none may be sent before the release.
+      const dragCalls = scaleCalls().slice(calls0);
+      if (!dragCalls.length) errs.push('the resize moves never reached the backend');
+      const writing = dragCalls.filter((c) => !(c[1] && c[1].persist === false)).length;
+      if (writing) errs.push('the resize moves sent ' + writing + ' settings-writing size calls before the release');
       window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));
       await sleep(60);
+      window.requestAnimationFrame = realRaf;
+      const released = scaleCalls().slice(calls0 + dragCalls.length);
+      if (released.length !== 1 || (released[0][1] && released[0][1].persist === false)) {
+        errs.push('the release sent ' + released.length + ' size calls instead of exactly one writing call');
+      }
       // Skipping repaints is only allowed while the grab lasts: what stays on screen
       // afterwards has to be the size that was stored, not the last one drawn.
       const sent = (window.__SMOKE_ARGS__ || []).filter((c) => c[0] === 'set_float_folder_scale').pop();

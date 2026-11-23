@@ -514,7 +514,7 @@ function gripResize(e) {
   if (gripSave) return;
   gripSave = requestAnimationFrame(() => {
     gripSave = 0;
-    serialInvoke("folder-geom", "set_float_folder_scale", { id: folderId, scale: state.scale }).catch(() => {});
+    serialInvoke("folder-geom", "set_float_folder_scale", { id: folderId, scale: state.scale, persist: false }).catch(() => {});
   });
 }
 

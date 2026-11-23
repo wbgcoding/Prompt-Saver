@@ -345,15 +345,19 @@ pub(crate) fn collapse_stores_home(parked: bool) -> bool {
     !parked
 }
 
-// Per-folder size, mirroring the per-pill float_scale.
+// Per-folder size, mirroring the per-pill float_scale. `persist: Some(false)` is a drag frame:
+// the size lives in memory and on the window only, with no settings write and no
+// `folder-changed` (the release sends the call without it and does both).
 #[tauri::command]
 pub(crate) async fn set_float_folder_scale(
     app: AppHandle,
     state: State<'_, Db>,
     id: String,
     scale: f64,
+    persist: Option<bool>,
 ) -> Result<(), String> {
     let scale = if scale.is_finite() { scale.clamp(0.5, 3.0) } else { 1.0 };
+    let persist = persist.unwrap_or(true);
     let pos = {
         let mut store = lock(&state);
         let found = store
@@ -367,7 +371,9 @@ pub(crate) async fn set_float_folder_scale(
             });
         match found {
             Some(p) => {
-                save_settings(&app, &store.settings);
+                if persist {
+                    save_settings(&app, &store.settings);
+                }
                 p
             }
             None => return Err("unknown folder".to_string()),
@@ -378,7 +384,9 @@ pub(crate) async fn set_float_folder_scale(
         let side = folder_box(scale) * dpi;
         set_folder_expansion(&app, &id, None); // a size change closes the open grid
         set_bounds_phys(&win, Rect { x: pos.x as f64, y: pos.y as f64, w: side, h: side });
-        let _ = app.emit_to(folder_label(&id).as_str(), "folder-changed", ());
+        if persist {
+            let _ = app.emit_to(folder_label(&id).as_str(), "folder-changed", ());
+        }
     }
     Ok(())
 }
