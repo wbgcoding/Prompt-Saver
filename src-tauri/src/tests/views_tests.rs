@@ -141,3 +141,48 @@ fn old_settings_with_tag_colors_load_and_lose_the_field() {
     let written = serde_json::to_string(&loaded).unwrap();
     assert!(!written.contains("tag_colors"), "the next settings write must not carry the old field");
 }
+
+fn rehash_test_images(count: usize, size: usize) -> Vec<Prompt> {
+    (0..count)
+        .map(|i| {
+            let body: String = (0..size).map(|k| (b'A' + ((k * 7 + i * 13) % 26) as u8) as char).collect();
+            Prompt { id: format!("rehash-cache-{i}"), image: format!("data:image/png;base64,{body}"), ..Prompt::default() }
+        })
+        .collect()
+}
+
+#[test]
+fn get_state_rehash_is_cached() {
+    let mut prompts = rehash_test_images(300, 300 * 1024);
+    let t = std::time::Instant::now();
+    let first = slim_prompts(&prompts, None);
+    let first_time = t.elapsed();
+    let t = std::time::Instant::now();
+    let second = slim_prompts(&prompts, None);
+    let second_time = t.elapsed();
+    println!("rehash: first {first_time:?}, second {second_time:?}");
+    for (p, s) in prompts.iter().zip(&first) {
+        assert_eq!(s.image_rev, crate::text_hash(&p.image), "a cold cache keeps today's rev");
+    }
+    assert!(first.iter().zip(&second).all(|(a, b)| a.image_rev == b.image_rev));
+    assert!(second_time * 10 < first_time, "second {second_time:?} must take under 10% of first {first_time:?}");
+
+    prompts[7].image.push('A');
+    let third = slim_prompts(&prompts, None);
+    assert_ne!(third[7].image_rev, first[7].image_rev, "an appended char changes the rev");
+    assert_eq!(third[7].image_rev, crate::text_hash(&prompts[7].image));
+    for i in (0..300).filter(|i| *i != 7) {
+        assert_eq!(third[i].image_rev, first[i].image_rev, "an untouched prompt keeps its rev");
+    }
+}
+
+#[test]
+fn a_prompt_without_an_image_keeps_rev_zero_and_gone_prompts_leave_the_cache() {
+    let prompts = rehash_test_images(3, 8 * 1024);
+    let empty = Prompt { id: "rehash-cache-none".to_string(), ..Prompt::default() };
+    assert_eq!(slim_prompts(std::slice::from_ref(&empty), None)[0].image_rev, 0);
+    slim_prompts(&prompts, None);
+    crate::settings_cmds::prune_image_revs(&prompts[..1]);
+    assert!(crate::settings_cmds::image_rev_cached("rehash-cache-0"));
+    assert!(!crate::settings_cmds::image_rev_cached("rehash-cache-2"));
+}

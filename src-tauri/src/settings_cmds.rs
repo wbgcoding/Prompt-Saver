@@ -35,6 +35,62 @@ pub(crate) fn get_settings(state: State<Db>) -> Settings {
     webview_settings(&lock(&state).settings)
 }
 
+// The full hash of a stored image is the costly part of a grid refresh (a PNG data URL runs to
+// hundreds of KB, and get_state ran it for every prompt with the store locked). It is kept per
+// prompt id with the image length and a cheap fingerprint (both ends plus the length), and
+// reused while those still match. The rev only decides whether a tile reloads its picture: a
+// same-length edit that leaves both 4 KB ends untouched keeps the old thumbnail until the next
+// change. That is accepted over stamping the hash at every write path (add, update, import,
+// sync, restore), where one missed path would be a stale thumbnail with no cause in sight.
+const IMAGE_FINGERPRINT_EDGE: usize = 4096;
+
+// Per prompt id: image length, cheap fingerprint, full rev.
+type ImageRevs = std::collections::HashMap<String, (usize, u64, u64)>;
+
+static IMAGE_REVS: std::sync::Mutex<Option<ImageRevs>> = std::sync::Mutex::new(None);
+
+fn image_fingerprint(image: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let b = image.as_bytes();
+    let edge = IMAGE_FINGERPRINT_EDGE.min(b.len());
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    b[..edge].hash(&mut h);
+    b[b.len() - edge..].hash(&mut h);
+    b.len().hash(&mut h);
+    h.finish()
+}
+
+fn cached_image_rev(id: &str, image: &str) -> u64 {
+    let fingerprint = image_fingerprint(image);
+    {
+        let cache = IMAGE_REVS.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(&(len, fp, rev)) = cache.as_ref().and_then(|m| m.get(id)) {
+            if len == image.len() && fp == fingerprint {
+                return rev;
+            }
+        }
+    }
+    let rev = text_hash(image);
+    IMAGE_REVS.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(Default::default).insert(id.to_string(), (image.len(), fingerprint, rev));
+    rev
+}
+
+// Drops the entries of prompts that are gone, once the cache has outgrown the prompt list.
+pub(crate) fn prune_image_revs(prompts: &[Prompt]) {
+    let mut cache = IMAGE_REVS.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(map) = cache.as_mut() {
+        if map.len() > prompts.len() {
+            let live: std::collections::HashSet<&str> = prompts.iter().map(|p| p.id.as_str()).collect();
+            map.retain(|id, _| live.contains(id.as_str()));
+        }
+    }
+}
+
+#[cfg(test)]
+pub(crate) fn image_rev_cached(id: &str) -> bool {
+    IMAGE_REVS.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(|m| m.contains_key(id))
+}
+
 // What the window needs from a prompt to draw it: every field of `Prompt` except the image
 // itself. A stored image is a PNG data URL of up to ~400 KB, too costly to resend on every
 // grid rebuild. `has_image` tells the tile an image exists; `image_rev` changes whenever the
@@ -99,7 +155,7 @@ impl From<&Prompt> for SlimPrompt {
             has_image: !image.is_empty(),
             // 0 for "no image" keeps the empty case from hashing to some arbitrary
             // non-zero number that a cache could mistake for real content.
-            image_rev: if image.is_empty() { 0 } else { text_hash(image) },
+            image_rev: if image.is_empty() { 0 } else { cached_image_rev(id, image) },
             show_image: *show_image,
             copy_image: *copy_image,
             file_path: file_path.clone(),
@@ -174,7 +230,11 @@ pub(crate) async fn get_state(state: State<'_, Db>) -> Result<AppState, String> 
     let store = lock(&state);
     let secret_key = secret_session_key(secret_timeout_min(&store.settings));
     Ok(AppState {
-        prompts: slim_prompts(&store.prompts, secret_key),
+        prompts: {
+            let slim = slim_prompts(&store.prompts, secret_key);
+            prune_image_revs(&store.prompts);
+            slim
+        },
         settings: webview_settings(&store.settings),
     })
 }
