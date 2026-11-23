@@ -152,11 +152,15 @@ pub(crate) fn source_trusted_now(app: &AppHandle, state: &State<'_, Db>, raw: &s
     if raw.trim().is_empty() {
         return true;
     }
-    let (roots, stored) = {
-        let store = lock(state);
-        (attachment_source_roots(app, &store.settings), trusted_stored_keys(&store))
-    };
+    let (roots, stored) = trust_snapshot(app, state);
     attachment_source_trusted(raw, &roots, &stored)
+}
+
+// The roots and stored keys the trust check needs, taken once under the store lock so a caller
+// with many paths can run `attachment_source_trusted` on a blocking worker without the lock.
+pub(crate) fn trust_snapshot(app: &AppHandle, state: &State<'_, Db>) -> (Vec<PathBuf>, HashSet<String>) {
+    let store = lock(state);
+    (attachment_source_roots(app, &store.settings), trusted_stored_keys(&store))
 }
 
 // The same question for a path a prompt file or the synced folder names. `stored` is what the

@@ -181,7 +181,14 @@ pub(crate) async fn save_edit_state(app: AppHandle, state: State<'_, Db>, kind: 
     let own_dirs = own_storage_dirs(&app, &state);
     let prev = edit_state_prev_vetted(&conn, &kind, &target, &own_dirs);
     let named = edit_state_asset_paths(&ops, &own_dirs);
-    let vetted: Vec<String> = named.into_iter().filter(|p| prev.iter().any(|v| v == p) || crate::asset_scope::source_trusted_now(&app, &state, p)).collect();
+    // The trust check canonicalizes the roots and every named file: roots and stored keys are taken
+    // once, and the filter runs on a blocking worker with no lock held.
+    let (roots, stored) = crate::asset_scope::trust_snapshot(&app, &state);
+    let vetted: Vec<String> = tauri::async_runtime::spawn_blocking(move || {
+        named.into_iter().filter(|p| prev.iter().any(|v| v == p) || crate::asset_scope::attachment_source_trusted(p, &roots, &stored)).collect()
+    })
+    .await
+    .map_err(|e| e.to_string())?;
     edit_state_write_vetted(&conn, &kind, &target, size, mtime, &ops, &vetted, updated_at)
 }
 #[tauri::command]
@@ -252,6 +259,7 @@ pub(crate) fn edit_state_reallow_paths(ops: &str, vetted: Option<&[String]>, own
 // The vetted list saved with a row, unsealed. Only no row, or a row from before the column, gives
 // None (the old rule); a list that cannot be read, or a query that fails, gives an empty one, so
 // nothing is allowed.
+#[cfg(test)]
 pub(crate) fn edit_state_vetted_read(conn: &Connection, kind: &str, target: &str) -> Option<Vec<String>> {
     edit_state_vetted_by_id(conn, &edit_state_id(kind, target))
 }

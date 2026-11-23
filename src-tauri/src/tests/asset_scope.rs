@@ -299,7 +299,10 @@ fn saving_and_restoring_an_edit_state_go_through_the_vetted_list() {
         rest[..rest.find("\n}\n").expect("function end")].to_string()
     };
     let save = body_of("pub(crate) async fn save_edit_state(");
-    assert!(save.contains("source_trusted_now(") && save.contains("edit_state_write_vetted("), "a save vets the named files and writes the list with the row");
+    assert!(save.contains("attachment_source_trusted(") && save.contains("edit_state_write_vetted("), "a save vets the named files and writes the list with the row");
+    let (spawn, trusted) = (save.find("spawn_blocking").expect("the vetting runs on a blocking worker"), save.find("attachment_source_trusted(").unwrap());
+    assert!(spawn < trusted, "the trust check runs inside the blocking worker");
+    assert!(!save.contains("source_trusted_now("), "one snapshot of the roots, not a store lock and a root scan per path");
     assert!(!save.contains("edit_state_write("), "no save path writes ops without the list");
     let allow = body_of("pub(crate) async fn allow_edit_state_files(");
     assert!(allow.contains("edit_state_restore_paths("), "the restore allows only the vetted files");
