@@ -656,3 +656,35 @@ fn the_kind_check_reads_the_header_not_the_pixels() {
     let body = fn_body(&src, "fn detect_media_kind(");
     assert!(!body.contains("decode_image_file("), "classifying must not decode the whole picture");
 }
+
+#[test]
+fn a_failed_video_copy_leaves_no_working_folder() {
+    let root = media_test_dir("video-copy");
+    let work_dir = root.join("work");
+    fs::create_dir_all(&work_dir).unwrap();
+    let dest = work_dir.join("clip.mp4");
+    let result = copy_video_working_copy(&root.join("gone.mp4"), &dest, &work_dir);
+    assert!(result.is_err(), "a missing source cannot be copied");
+    assert!(!work_dir.exists(), "the failed copy must not leave its working folder behind");
+
+    let src = root.join("clip-src.mp4");
+    fs::write(&src, b"video bytes").unwrap();
+    let work_ok = root.join("work-ok");
+    fs::create_dir_all(&work_ok).unwrap();
+    let dest_ok = work_ok.join("clip.mp4");
+    copy_video_working_copy(&src, &dest_ok, &work_ok).expect("a readable source copies");
+    assert_eq!(fs::read(&dest_ok).unwrap(), b"video bytes");
+    assert!(work_ok.is_dir(), "a good copy keeps its folder");
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_lost_video_copy_worker_removes_the_working_folder() {
+    let src = source!("../media_files.rs");
+    let body = fn_body(&src, "async fn open_file_in_editor(");
+    let video = &body[body.find("Some((\"video\"").expect("the video branch")..];
+    let spawn = video.find("spawn_blocking").expect("the copy runs on a blocking worker");
+    let tail = &video[spawn..];
+    assert!(tail.contains("copy_video_working_copy("), "the worker uses the cleaning copy");
+    assert!(tail.contains("remove_dir_all(&work_dir)"), "a failed join removes the working folder too");
+}

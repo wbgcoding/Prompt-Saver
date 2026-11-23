@@ -214,22 +214,37 @@ pub(crate) async fn open_file_in_editor(app: AppHandle, path: String) -> Result<
             fs::create_dir_all(&work_dir).map_err(|e| e.to_string())?;
             let dest = work_dir.join(format!("{base}.{ext}"));
             // A copy of up to the size ceiling plus its sidecars: off the async runtime's threads.
-            tauri::async_runtime::spawn_blocking({
+            let copied = tauri::async_runtime::spawn_blocking({
                 let p = p.clone();
                 let dest = dest.clone();
-                move || {
-                    fs::copy(&p, &dest).map_err(|e| e.to_string())?;
-                    copy_keys_sidecar_alongside(&p, &dest);
-                    copy_mic_sidecar_alongside(&p, &dest);
-                    Ok::<(), String>(())
-                }
+                let work_dir = work_dir.clone();
+                move || copy_video_working_copy(&p, &dest, &work_dir)
             })
-            .await
-            .map_err(|e| e.to_string())??;
+            .await;
+            match copied {
+                Ok(done) => done?,
+                Err(e) => {
+                    let _ = fs::remove_dir_all(&work_dir);
+                    return Err(e.to_string());
+                }
+            }
             Ok(OpenEditResult::Video { copied_path: dest.to_string_lossy().to_string(), origin_dir, name })
         }
         _ => Err("not-media".to_string()),
     }
+}
+
+// Copies a video into its fresh working folder together with its key and microphone sidecars. A
+// failed copy removes the folder, so a source that cannot be read (gone, locked, disk full) does
+// not leave an empty or half-filled folder in the temp area until the next sweep.
+pub(crate) fn copy_video_working_copy(src: &Path, dest: &Path, work_dir: &Path) -> Result<(), String> {
+    if let Err(e) = fs::copy(src, dest) {
+        let _ = fs::remove_dir_all(work_dir);
+        return Err(e.to_string());
+    }
+    copy_keys_sidecar_alongside(src, dest);
+    copy_mic_sidecar_alongside(src, dest);
+    Ok(())
 }
 
 // A working copy folder per open call: the one-second stamp alone let two files with the same
