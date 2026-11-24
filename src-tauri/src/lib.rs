@@ -627,7 +627,11 @@ pub fn run() {
             if let Ok(main) = built {
                 let geom = resolve_geometry(&main, saved_geom);
                 let _ = main.set_size(tauri::LogicalSize::new(geom.width, geom.height));
-                let _ = main.set_position(PhysicalPosition::new(geom.x, geom.y));
+                if start_hidden {
+                    park_hidden_main(&handle, &main, &geom);
+                } else {
+                    let _ = main.set_position(PhysicalPosition::new(geom.x, geom.y));
+                }
                 // No maximize here: the window is still hidden, and a hidden window shown later comes
                 // back at its normal size. show_main_window maximizes it once it is visible.
                 // A pill/folder left fully off-screen by an unplugged monitor is parked on the main screen by

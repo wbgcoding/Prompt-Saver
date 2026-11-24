@@ -125,6 +125,7 @@ pub(crate) fn windows_to_restore(before: &[(String, bool)]) -> Vec<String> {
 // themselves.
 pub(crate) fn reveal_main_for_result(app: &AppHandle) {
     if let Some(win) = app.get_webview_window("main") {
+        unpark_main(app, &win);
         let _ = win.show();
         let _ = win.unminimize();
         let _ = win.set_focus();

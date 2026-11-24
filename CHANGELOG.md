@@ -121,6 +121,9 @@ saving, backups, recordings, the editors and the installer.
 
 ### Fixed
 
+- **No white field after starting in the tray.** When the app starts minimized with Windows, its
+  hidden main window now waits beside the screen it belongs to instead of on it, so it can no longer
+  leave an empty white rectangle there. Opening the app still brings it back at its usual place.
 - **Typing with an input method.** Confirming a word with Enter in a Japanese, Chinese or Korean
   input method no longer saves, submits or closes the field at the same time.
 - **Batch delete clicked twice.** Deleting the selected prompts in the library can no longer be

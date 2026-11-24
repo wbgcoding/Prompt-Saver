@@ -372,6 +372,25 @@ fn the_tray_menu_wakes_off_screen_at_the_scale_of_the_monitor_it_opens_on() {
 }
 
 #[test]
+fn a_main_window_kept_hidden_at_start_waits_beside_its_monitor_not_on_it() {
+    // A 150 % screen on the far left, the 100 % main screen, one to the right and a small strip.
+    let mons = vec![
+        (Rect { x: -3840.0, y: -286.0, w: 2560.0, h: 1440.0 }, 1.5),
+        (Rect { x: 0.0, y: 0.0, w: 2560.0, h: 1440.0 }, 1.0),
+        (Rect { x: 2560.0, y: -286.0, w: 2560.0, h: 1440.0 }, 1.0),
+        (Rect { x: 3563.0, y: -766.0, w: 1920.0, h: 480.0 }, 1.0),
+    ];
+    // Saved on the 150 % screen: physical position, logical size.
+    let geom = WindowGeom { x: -2647, y: 199, width: 843, height: 503, maximized: false };
+    let saved = Rect { x: -2647.0, y: 199.0, w: 1264.5, h: 754.5 };
+    assert!(mons[0].0.overlaps(&saved), "the saved place itself is on screen");
+    let r = parked_main_rect(&geom, &mons);
+    assert!(mons.iter().all(|(m, _)| !m.overlaps(&r)), "never on any monitor: {r:?}");
+    assert_eq!((r.x, r.y), (-2647.0, 1156.0), "right below the 150 % screen it belongs to");
+    assert_eq!((r.w, r.h), (1264.5, 754.5), "the size at that screen's scale");
+}
+
+#[test]
 fn the_tray_menu_falls_back_to_the_far_spot_when_no_side_is_free() {
     // A single monitor ringed by others at another scale on every side.
     let mid = Rect { x: 0.0, y: 0.0, w: 1000.0, h: 1000.0 };

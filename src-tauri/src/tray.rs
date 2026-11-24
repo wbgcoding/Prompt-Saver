@@ -783,7 +783,7 @@ pub(crate) fn tray_wake_rect(r: Rect, monitors: &[(Rect, f64)]) -> Rect {
 }
 
 // Every monitor's physical rect and scale factor, for tray_wake_rect.
-fn monitor_scales(app: &AppHandle) -> Vec<(Rect, f64)> {
+pub(crate) fn monitor_scales(app: &AppHandle) -> Vec<(Rect, f64)> {
     let Some(win) = app.get_webview_window("main").or_else(|| app.webview_windows().into_values().next()) else {
         return Vec::new();
     };

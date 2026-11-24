@@ -110,6 +110,18 @@ fn maximized_main_window_is_restored_after_the_show() {
 }
 
 #[test]
+fn a_main_window_hidden_at_start_is_parked_and_put_back_before_a_direct_show() {
+    let lib = source!("../lib.rs");
+    let setup = &lib[lib.find("let geom = resolve_geometry(&main, saved_geom);").expect("startup geometry")..];
+    let setup = &setup[..600];
+    assert!(setup.find("if start_hidden {").unwrap() < setup.find("park_hidden_main(&handle, &main, &geom)").unwrap());
+    let snip = source!("../snip.rs");
+    let reveal = &snip[snip.find("pub(crate) fn reveal_main_for_result(").unwrap()..];
+    let reveal = &reveal[..reveal.find("\n}\n").unwrap()];
+    assert!(reveal.find("unpark_main(app, &win)").unwrap() < reveal.find("win.show()").unwrap());
+}
+
+#[test]
 fn a_key_sidecar_overwrite_goes_through_the_atomic_helper_and_leaves_no_temp_file() {
     let root = std::env::temp_dir().join(format!("ps-keyside-atomic-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);

@@ -467,6 +467,50 @@ pub(crate) fn resolve_geometry(main: &tauri::WebviewWindow, saved: Option<Window
     centered_on_primary(main, width, height)
 }
 
+// A main window that stays hidden at start (tray start, capture or editor launch) waits beside
+// its saved monitor instead of on it: a hidden transparent window parked on a screen can leave
+// its last web view frame there as a white field that nothing can click. tray_wake_rect picks a
+// spot outside every monitor whose nearest monitor has the same scale, so the page lays out at
+// the right zoom and the later show crosses no DPI boundary.
+pub(crate) fn park_hidden_main(app: &AppHandle, win: &tauri::WebviewWindow, geom: &WindowGeom) {
+    let spot = parked_main_rect(geom, &crate::tray::monitor_scales(app));
+    let _ = win.set_position(PhysicalPosition::new(spot.x.round() as i32, spot.y.round() as i32));
+}
+
+// The parking spot for park_hidden_main. `geom` holds a physical position and a logical size,
+// scaled here by the monitor the saved position is on; `monitors` as for tray_wake_rect.
+pub(crate) fn parked_main_rect(geom: &WindowGeom, monitors: &[(Rect, f64)]) -> Rect {
+    let (px, py) = (f64::from(geom.x + 40), f64::from(geom.y + 20));
+    let scale = monitors
+        .iter()
+        .find(|(m, _)| px >= m.x && px < m.right() && py >= m.y && py < m.bottom())
+        .map_or(1.0, |(_, s)| *s);
+    let r = Rect {
+        x: f64::from(geom.x),
+        y: f64::from(geom.y),
+        w: f64::from(geom.width) * scale,
+        h: f64::from(geom.height) * scale,
+    };
+    crate::tray::tray_wake_rect(r, monitors)
+}
+
+// Puts a parked main window back at its saved place. Paths that show the main window directly
+// (a capture result, the editor) call this first; show_main applies the geometry itself.
+pub(crate) fn unpark_main(app: &AppHandle, win: &tauri::WebviewWindow) {
+    let Ok(pos) = win.outer_position() else { return };
+    let monitors = win.available_monitors().unwrap_or_default();
+    if point_on_monitor(&monitors, pos.x + 40, pos.y + 20) {
+        return;
+    }
+    let saved = app
+        .try_state::<Db>()
+        .and_then(|state| try_lock_ignoring_poison(&state).map(|store| store.settings.window))
+        .flatten();
+    let g = resolve_geometry(win, saved);
+    let _ = win.set_size(tauri::LogicalSize::new(g.width, g.height));
+    let _ = win.set_position(PhysicalPosition::new(g.x, g.y));
+}
+
 // Whether the main window is visible right now (false when it cannot be asked).
 fn main_is_visible(handle: &AppHandle) -> bool {
     handle.get_webview_window("main").and_then(|w| w.is_visible().ok()).unwrap_or(false)
