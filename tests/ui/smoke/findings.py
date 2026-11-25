@@ -230,32 +230,18 @@ def run(browser, tmp):
       if (ink !== 'rgb(0, 0, 0)' && ink !== '#000' && ink !== 'black') errs.push('563-14: a light tinted member has ink ' + JSON.stringify(ink) + ', expected a dark one');
     }
 """)
-    failed += ar_probe('g2', 'expert menu bulk actions never flip demo mode, network or sync', 'index', '1000x780', '<script>window.__DEMO_TEST__ = true;</script>\n', r"""
+    failed += ar_probe('g2', 'expert menu: reset all keeps a running demo session, and no row can switch it', 'index', '1000x780', '<script>window.__DEMO_TEST__ = true;</script>\n', r"""
     await bootReady();
-    const flagCalls = () => callsFor('set_ui_flag');
     document.getElementById('gear').click();
     await sleep(200);
     document.getElementById('expert-open').click();
     await sleep(300);
-    const cm = document.getElementById('confirm-modal');
-    // per-category reset: the System category holds the demo switch
-    const tabs = [...document.querySelectorAll('#expert-tabs-bar .expert-tab')];
-    let reset = null;
-    for (const tb of tabs) {
+    // no expert row, in any tab, offers the demo marker
+    for (const tb of [...document.querySelectorAll('#expert-tabs-bar .expert-tab')]) {
       tb.click(); await sleep(80);
-      const grp = [...document.querySelectorAll('#expert-flags .expert-group')].find((g) => [...g.querySelectorAll('.switch-field span')].some((s) => s.textContent === 'Demo mode'));
-      if (grp) { reset = grp.querySelector('.expert-group-reset'); break; }
+      const hit = [...document.querySelectorAll('#expert-flags .switch-field span')].some((s) => s.textContent === 'Demo mode');
+      if (hit) errs.push('564-2: an expert tab still shows a demo mode switch');
     }
-    window.__SMOKE_ARGS__.length = 0;
-    if (reset) {
-      reset.click(); await sleep(250);
-      if (visible(cm)) { document.getElementById('confirm-ok').click(); await sleep(400); }
-    }
-    if (flagCalls().some((a) => a.key === 'demoMode')) errs.push('564-2: the category reset wrote demoMode');
-    // per-row reset icon of the demo switch must not exist
-    const rowBtn = [...document.querySelectorAll('#expert-flags .switch-field')].find((r) => (r.querySelector('span') || {}).textContent === 'Demo mode');
-    const rowReset = rowBtn && rowBtn.querySelector('.expert-row-reset');
-    if (rowReset && !rowReset.classList.contains('hidden')) errs.push('564-2: the demo switch offers a per-row reset');
     // reset all: the backend keeps the marker in the reset's own write, the page writes no flag back
     window.__SMOKE_ARGS__.length = 0;
     const rb = document.querySelector('#expert-flags [data-action="expert-reset"]');
@@ -264,8 +250,8 @@ def run(browser, tmp):
     const seq = (window.__SMOKE_ARGS__ || []).filter(([c, a]) => c === 'reset_expert' || (c === 'set_ui_flag' && a.key === 'demoMode'));
     if (!seq.length || seq[0][0] !== 'reset_expert') errs.push('564-2: reset all did not run reset_expert');
     if (seq.some(([c]) => c === 'set_ui_flag')) errs.push('564-2: reset all wrote the demo marker through set_ui_flag');
-    const demoRow = [...document.querySelectorAll('#expert-flags .switch-field')].find((r) => (r.querySelector('span') || {}).textContent === 'Demo mode');
-    if (!demoRow || !demoRow.querySelector('input').checked) errs.push('564-2: reset all left a running demo session without its marker');
+    const banner = document.getElementById('demo-mode-banner');
+    if (!banner || getComputedStyle(banner).display === 'none') errs.push('564-2: reset all left a running demo session without its marker');
 """)
     failed += ar_probe('g4', 'expert menu: video folder numbers follow the folder, a late answer for an old folder is ignored', 'index', '1000x780', '', r"""
     await bootReady();

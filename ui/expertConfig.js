@@ -213,12 +213,6 @@ export const OPT_FLAG_LABELS = {
   // Swaps the two gestures: off (shipped) = hold the key to drag out, plain drag
   // moves the tile; on = plain drag leaves the app and the key moves the tile.
   dragOutInvert: "flagDragOutInvert",
-  // Swaps the whole window over to a bundled sample library, for showing the app or taking a
-  // screenshot without exposing real data. The real store is never touched (see
-  // enable_demo_mode/disable_demo_mode in demo.rs). Never toggled through the normal set_ui_flag
-  // path (see flagRow's demoMode branch); it only reads true from the sample settings a demo
-  // session ships with.
-  demoMode: "flagDemoMode",
   // Off keeps the historical "one placement" guarantee (adding elsewhere moves
   // it there); on lets a prompt sit in several views at once, sharing the same data.
   multiViewPrompt: "flagMultiViewPrompt",
@@ -502,7 +496,7 @@ export const EXPERT_TABS = [
     { title: "expGroupData", flags: ["dupFinder", { key: "dupImportCheck", gate: "dupFinder" }, "usageStats", "similarHint", "promptSync"], values: ["similarThreshold", "importFolderDepth", "importFolderMax"], selects: ["trashRetentionDays"], paths: ["syncDir"],
       actions: [{ id: "trash-open", label: "trashTitle" }, { id: "settings-export", label: "settingsExportAction" }, { id: "settings-import", label: "settingsImportAction" }, { id: "error-log-open", label: "errorLogAction" }] },
     // Switches and caps for finding a fault, not for everyday use: folded until opened.
-    { title: "expGroupDiagnostics", flags: ["demoMode", "mediaMetaBackfill", { key: "recSweepBroken", gate: "screenRecord" }],
+    { title: "expGroupDiagnostics", flags: ["mediaMetaBackfill", { key: "recSweepBroken", gate: "screenRecord" }],
       actions: [{ id: "rec-sweep-now", label: "recSweepNowAction", gate: "recSweepBroken" }] },
     // Last on purpose: one red button that puts every expert option back to its default.
     { title: "expGroupReset", actions: [{ id: "expert-reset", label: "expertReset", hint: "expertResetHint", danger: true }] },
@@ -518,11 +512,6 @@ export const FLAG_GATES = Object.fromEntries(
     .map((f) => [f.key, f.gate])
 );
 
-// Demo mode is a session with its own enable and disable commands and a restart,
-// so no bulk action (category reset, reset all) may ever write it.
-export const EXPERT_BULK_NEVER = ["demoMode"];
-// What an expert reset writes back: only the demo session marker survives it.
-export const EXPERT_RESET_KEEP = ["demoMode"];
 // Kilobytes of a text attachment the preview reads, per step of the attachPreviewSize choice.
 export const ATTACH_PREVIEW_KB = { short: 3, medium: 8, long: 32 };
 export const TILE_STYLES = ["bold", "uppercase", "mono", "italic", "shadow", "compact", "gradient"];
@@ -556,7 +545,7 @@ export const EXPERT_TIPS = [
   "voiceHotkey", "voiceHotkeyTarget",
   "trayCustomMenu", "trayRecent", "trayFavs", "trayRecentN", "trayFavN", "traySearch",
   "hoverDim",
-  "taskbarProgress", "dataDir", "demoMode",
+  "taskbarProgress", "dataDir",
   "floating",
   "folders", "pillFontSize",
   "rotatingPrompts", "rotateDefaultMode", "rotateBadge",

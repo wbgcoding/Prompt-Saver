@@ -687,6 +687,9 @@ export const gateOpen = (gate, seen) => {
 };
 
 export const flag = (key) => (settings.ui_flags?.[key] ?? shipsOn(key)) !== false;
+// Demo mode is not a setting: the start argument --demo points the app at a sample library,
+// and that library's settings carry this marker. No row, no way to write it from the window.
+export const demoActive = () => settings.ui_flags?.demoMode === true;
 export const val = (key) => {
   const cfg = EXPERT_VALUES[key] || EXPERT_SELECTS[key]; // selects live in ui_values too
   const raw = settings.ui_values?.[key];

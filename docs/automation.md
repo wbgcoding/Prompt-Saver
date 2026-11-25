@@ -32,8 +32,8 @@ Either way exactly one process ever touches the database at a time, and the
 caller cannot tell the difference from the outside: same exit codes, same
 stdout, same stderr, whether or not a window happens to be open.
 
-The first word decides what a launch is: nothing, `--minimized` or a file
-path opens the window, anything else is a command. A mistyped command (or a
+The first word decides what a launch is: nothing, `--minimized`, `--demo`,
+`--demo-off` or a file path opens the window, anything else is a command. A mistyped command (or a
 flag placed before the command) exits 1 with a message; it never opens the
 window.
 

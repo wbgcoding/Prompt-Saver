@@ -159,11 +159,10 @@ pub(crate) fn write_data_dir_lock(path: &Path, info: &DataDirLockInfo) -> bool {
 pub(crate) static DATA_DIR_READONLY: AtomicBool = AtomicBool::new(false);
 pub(crate) static DATA_DIR_LOCK_HOST: Mutex<Option<String>> = Mutex::new(None);
 
-// Set by enable_demo_mode()/disable_demo_mode() after their flush and before the datapath
-// redirect and restart. From then on nothing may write: db_conn()/data_dir() already
-// resolve to the other store, so a write (the exit flush, a settings tick, an in-flight
-// command) would put real data in the demo store or the reverse. Reset on a failed flip;
-// on success the restarted process starts with false.
+// Set by restore_backup after its swap and before the relaunch. From then on nothing may
+// write: the in-memory store is the one being replaced, so a write (the exit flush, a settings
+// tick, an in-flight command) would put the old data over the restored one. The relaunched
+// process starts with false.
 pub(crate) static DEMO_TRANSITION_LOCKED: AtomicBool = AtomicBool::new(false);
 
 // Set by move_store_dir from the moment the live state has been flushed into the folder being

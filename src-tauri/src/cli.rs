@@ -30,14 +30,14 @@ pub(crate) use callers::*;
 
 // ---------- Launch-side entry point ----------
 
-// A launch is a GUI start only when it carries nothing, the autostart flag, or a first word that
-// is a path (a file handed over by a shortcut or "Open with"). Everything else is a command: a
+// A launch is a GUI start only when it carries nothing, the autostart flag, a demo start
+// argument, or a first word that is a path (a file handed over by a shortcut or "Open with"). Everything else is a command: a
 // typo, `help` or a flag in front would otherwise open the window (or hand off to the running
 // instance and exit 0) and a script would read success for a command that never ran. The parser
 // answers an unknown command with exit 1.
 fn looks_like_cli(argv: &[String]) -> bool {
     match argv.first().map(String::as_str) {
-        None | Some("") | Some("--minimized") => false,
+        None | Some("") | Some("--minimized") | Some("--demo") | Some("--demo-off") => false,
         Some(a) if a.starts_with('-') => true,
         Some(a) => !a.contains(['\\', '/', ':', '.']),
     }

@@ -122,13 +122,12 @@
 /* The demo-mode marker: an accent bar across the top, deliberately louder
    and more permanent-looking than the other banners here, since its entire
    job is to be impossible to miss while working in the sample library.
-   demoMode is an OPT_FLAG_LABELS entry (default off), so applyFlags() only
-   ever adds flag-demoMode when it is actually on -- hidden by default here,
-   shown by that class, the reverse of a default-on flag's noflag-<key>. */
+   applyFlags() adds demo-active only while the sample library's marker is on --
+   hidden by default here, shown by that class. */
 .demo-mode-banner {
   display: none;
 }
-.flag-demoMode .demo-mode-banner {
+.demo-active .demo-mode-banner {
   display: flex;
   align-items: center;
   justify-content: center;

@@ -887,14 +887,8 @@ fn demo_store_contains_every_sample_kind() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-// Finding 1 (HIGH, adversarial audit): disable_demo_mode flushes pending
-// demo settings into the demo dir, under the store lock, BEFORE it flips
-// the "datapath" redirect back to the real one: otherwise app.restart()'s
-// own RunEvent::Exit flush (or the 250ms settings_flush_tick) can resolve
-// data_dir() AFTER the flip and overwrite the real data.db with demo
-// settings. This proves the write-then-flip half directly: a settings
-// write made while the redirect still points at the demo dir lands there,
-// never in the real store sitting right next to it.
+// A settings write made while the redirect still points at the demo dir lands there, never
+// in the real store sitting right next to it, even when the redirect is flipped back after.
 #[test]
 fn demo_settings_written_before_the_flip_land_in_the_demo_dir_not_the_real_one() {
     let canonical = std::env::temp_dir().join(format!("{}-test-demo-exit-flush", brand::SLUG));
@@ -906,8 +900,7 @@ fn demo_settings_written_before_the_flip_land_in_the_demo_dir_not_the_real_one()
 
     let demo = enter_demo_mode(&canonical, None).unwrap();
 
-    // Simulate the flush disable_demo_mode does before it calls
-    // exit_demo_mode: at this point the redirect still points at `demo`.
+    // At this point the redirect still points at `demo`.
     let conn = db_conn_at(&demo).unwrap();
     let changed = Settings { theme: "changed-during-demo".into(), ..Default::default() };
     db_write_settings(&conn, &changed).unwrap();
@@ -1759,4 +1752,80 @@ fn unlocking_the_vault_seals_versions_only_through_the_write_gate() {
     let seal = body.find("seal_confidential_versions(").expect("the unlock seals versions");
     let opener = &body[..seal];
     assert!(opener.trim_end().rsplit('\n').take(3).any(|l| l.contains("db_conn_write(&app)")), "the connection must come from db_conn_write");
+}
+
+// The demo start arguments: the last of --demo / --demo-off wins, anything else is ignored.
+#[test]
+fn the_demo_start_arguments_are_read_from_the_launch_line() {
+    use std::ffi::OsString;
+    let req = |a: &[&str]| demo_launch_request(a.iter().map(OsString::from));
+    assert_eq!(req(&[]), None);
+    assert_eq!(req(&["app.exe"]), None);
+    assert_eq!(req(&["app.exe", "--minimized"]), None);
+    assert_eq!(req(&["app.exe", "--demo"]), Some(DemoLaunch::On));
+    assert_eq!(req(&["app.exe", "--demo-off"]), Some(DemoLaunch::Off));
+    assert_eq!(req(&["app.exe", "--demo", "--demo-off"]), Some(DemoLaunch::Off));
+    assert_eq!(req(&["app.exe", "--demo-off", "--demo"]), Some(DemoLaunch::On));
+    assert_eq!(req(&["app.exe", "--Demo"]), None, "the argument is exact");
+    assert_eq!(req(&["app.exe", "--demo=1"]), None);
+}
+
+// Both arguments are idempotent: the same request twice changes nothing, and a request that
+// already holds leaves the sample store untouched (no rebuild that would wipe the user's edits).
+#[test]
+fn demo_start_arguments_switch_once_and_never_rebuild_a_running_demo() {
+    let canonical = std::env::temp_dir().join(format!("{}-test-demo-args", brand::SLUG));
+    let _ = std::fs::remove_dir_all(&canonical);
+    std::fs::create_dir_all(&canonical).unwrap();
+    let real_db = canonical.join("data.db");
+    std::fs::write(&real_db, b"the real store").unwrap();
+    let demo = canonical.join(DEMO_SUBFOLDER);
+
+    assert!(!demo_active(&canonical));
+    apply_demo_launch(&canonical, DemoLaunch::Off, None, "en").unwrap();
+    assert!(!canonical.join("datapath").exists(), "off while off changes nothing");
+
+    apply_demo_launch(&canonical, DemoLaunch::On, None, "en").unwrap();
+    assert!(demo_active(&canonical));
+    assert!(demo.join("data.db").exists());
+    std::fs::write(demo.join("edit.txt"), b"a change made in the demo").unwrap();
+
+    apply_demo_launch(&canonical, DemoLaunch::On, None, "en").unwrap();
+    assert!(demo.join("edit.txt").exists(), "on while on must not rebuild the sample store");
+
+    apply_demo_launch(&canonical, DemoLaunch::Off, None, "en").unwrap();
+    assert!(!demo_active(&canonical));
+    assert!(!canonical.join("datapath").exists(), "the redirect is back to none");
+    assert_eq!(std::fs::read(&real_db).unwrap(), b"the real store");
+
+    let _ = std::fs::remove_dir_all(&canonical);
+}
+
+// A second copy holding the data folder blocks a real switch; a request that already holds
+// still passes.
+#[test]
+fn demo_start_arguments_are_refused_while_another_copy_runs() {
+    let canonical = std::env::temp_dir().join(format!("{}-test-demo-args-busy", brand::SLUG));
+    let _ = std::fs::remove_dir_all(&canonical);
+    std::fs::create_dir_all(&canonical).unwrap();
+    let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["tests::data_lock::__sleep_helper_for_instance_test", "--exact", "--ignored", "--test-threads=1"])
+        .spawn()
+        .unwrap();
+    std::fs::create_dir_all(instances_dir(&canonical)).unwrap();
+    std::fs::write(instances_dir(&canonical).join(child.id().to_string()), b"").unwrap();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while !other_instance_running(&canonical) && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+
+    let r = apply_demo_launch(&canonical, DemoLaunch::On, None, "en");
+    let _ = child.kill();
+    let _ = child.wait();
+    assert_eq!(r, Err("demo-mode-multiple-instances".to_string()));
+    assert!(!demo_active(&canonical), "a refused request must leave the redirect alone");
+    assert!(!canonical.join(DEMO_SUBFOLDER).exists());
+    assert!(apply_demo_launch(&canonical, DemoLaunch::Off, None, "en").is_ok(), "already off passes");
+
+    let _ = std::fs::remove_dir_all(&canonical);
 }

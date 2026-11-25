@@ -648,13 +648,13 @@ export const HELP_CONTENT = {
       title: "Demo mode",
       whatItIs: "Demo mode swaps the whole window to a sample library, so a demonstration or a screenshot never shows anything real.",
       howTo: [
-        "Turn on demo mode in the expert menu; the app restarts into the sample library.",
+        "Start the app with the argument --demo (for example from a shortcut); it opens the sample library.",
         "Show or try anything; a marker stays visible the whole time.",
-        "Turn it off to go back; the app asks first and restarts into your own data.",
+        "Start the app once with --demo-off to go back to your own data.",
       ],
       whatHappens:
-        "The sample library is built fresh each time and covers most features: tiles with and without a picture, a placeholder, tags, a favorite, two views, a folder, an attachment and a video. Your own data is never opened or changed while it runs. Anything changed during the demo is discarded when it ends.",
-      settings: ["Demo mode: Expert menu → System & data → Troubleshooting"],
+        "The sample library is built fresh each time and covers most features: tiles with and without a picture, a placeholder, tags, a favorite, two views, a folder, an attachment and a video. Your own data is never opened or changed while it runs. Anything changed during the demo is discarded when it ends. There is no switch for it in the window, and it is refused while another copy of the app is running.",
+      settings: [],
     },
     {
       section: "data",

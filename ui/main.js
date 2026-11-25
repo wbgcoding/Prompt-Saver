@@ -4,7 +4,7 @@ import EN from "./i18n/en.js";
 import { FOLDER_SVG, fmtBytes, trapTabWithin } from "./floatShared.js";
 import { confirmDialog, infoDialog, dismissConfirm, initDialogs } from "./dialog.js";
 import { assignVarsWindowPending, varsWindowPending } from "./promptVars.js";
-import { $, applyBrand, appVersion, assignAppVersion, autoGrow, closeColorPop, colorPop, ctxEl, errToast, flag, hideRestoringFocus, ICON_WARN, inputEl, invoke, LANG, libraryEl, listen, modal, noticeToast, prompts, setStatusText, settings, settingsEl, t, toast, wireColorPop } from "./core.js";
+import { $, applyBrand, appVersion, assignAppVersion, autoGrow, closeColorPop, colorPop, ctxEl, demoActive, errToast, flag, hideRestoringFocus, ICON_WARN, inputEl, invoke, LANG, libraryEl, listen, modal, noticeToast, prompts, setStatusText, settings, settingsEl, t, toast, wireColorPop } from "./core.js";
 import { assignTabDragBlockClick, bindViews, closeMiniMenu, closeViewModal, miniMenu, renderGrid, seedExamplesIfNeeded, switchToView, viewModal, viewOrder, wireNumPop, wireViews } from "./views.js";
 import { bindCopyFlow, onPromptHotkey, wireCopyFlow } from "./copyFlow.js";
 import { applyMissingFiles, fitAllTiles, fitCache, pollMissingFiles, wireTiles } from "./tiles.js";
@@ -438,7 +438,7 @@ async function maybeOpenFirstRunTour(sealWarned) {
 // open for the next start. The unencrypted-store warning goes first, same as for
 // the tour, and demo mode never asks (it has no real settings to keep).
 async function maybeAskUpdateConsent(sealWarned) {
-  if (sealWarned || flag("demoMode")) return;
+  if (sealWarned || demoActive()) return;
   if (settings.update_consent !== "unasked") return;
   const r = await confirmDialog({
     title: t("updConsentTitle"),

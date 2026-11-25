@@ -1,6 +1,6 @@
 // Expert menu: the renderer, its rows and the live-state parts of the setting registry.
-import { $, armButton, autoGrow, assignPrompts, assignSettings, COLORS, debounced, DEFAULT_COLORS, DISARM_MS, disarmButton, errText, errToast, EXPERT_ACTIONS, flag, flagState, gateOpen, HEADER_PAD_Y, HEX_RE, ICON_UNDO, ICON_WARN, inputEl, invoke, LANG, openColorPop, optFlag, PALETTE_LEN, prompts, putIcon, setStatusText, settings, settingsEl, shipsOn, showActiveTab, syncEdgeFade, t, toast, txt, val } from "./core.js";
-import { ALL_FLAG_KEYS, normScreenshotFormat, EXPERT_BULK_NEVER, EXPERT_RESET_KEEP, EXPERT_SELECTS, EXPERT_TABS, EXPERT_TIP_SET, EXPERT_VALUES, FLAG_GATES, flagLabelKey, GRID_DOM_VALUES, groupFlags, OPT_FLAG_KEYS, REC_QUALITY_BITRATE, SELECT_CUSTOM_MAX, SELECT_CUSTOM_MIN, SETTINGS_AREA_LABEL, STYLE_OPTS, TILE_DOM_FLAGS, TILE_STYLES } from "./expertConfig.js";
+import { $, armButton, autoGrow, assignPrompts, assignSettings, COLORS, debounced, DEFAULT_COLORS, demoActive, DISARM_MS, disarmButton, errText, errToast, EXPERT_ACTIONS, flag, flagState, gateOpen, HEADER_PAD_Y, HEX_RE, ICON_UNDO, ICON_WARN, inputEl, invoke, LANG, openColorPop, optFlag, PALETTE_LEN, prompts, putIcon, setStatusText, settings, settingsEl, shipsOn, showActiveTab, syncEdgeFade, t, toast, txt, val } from "./core.js";
+import { ALL_FLAG_KEYS, normScreenshotFormat, EXPERT_SELECTS, EXPERT_TABS, EXPERT_TIP_SET, EXPERT_VALUES, FLAG_GATES, flagLabelKey, GRID_DOM_VALUES, groupFlags, OPT_FLAG_KEYS, REC_QUALITY_BITRATE, SELECT_CUSTOM_MAX, SELECT_CUSTOM_MIN, SETTINGS_AREA_LABEL, STYLE_OPTS, TILE_DOM_FLAGS, TILE_STYLES } from "./expertConfig.js";
 import { confirmDialog, infoDialog } from "./dialog.js";
 import { refreshFavViewUi, renderGrid, renderViews } from "./views.js";
 import { fitAllTiles, fitBox, fitCache } from "./tiles.js";
@@ -255,6 +255,7 @@ export function applyFlags() {
   for (const key of OPT_FLAG_KEYS) {
     document.body.classList.toggle(`flag-${key}`, optFlag(key));
   }
+  document.body.classList.toggle("demo-active", demoActive());
   // Not a setting: a runtime fact from voice_support(). A Windows build
   // with no speech engine at all must hide the button regardless of the flag.
   document.body.classList.toggle("no-voice-engine", !voiceSupport.supported);
@@ -393,7 +394,6 @@ async function afterValueWrite(key, rerender = true) {
 }
 
 export async function resetOneExpertValue(kind, key, after) {
-  if (kind === "flags" && EXPERT_BULK_NEVER.includes(key)) return;
   if (kind === "flags") {
     const enabled = shipsOn(key);
     const had = Object.prototype.hasOwnProperty.call(settings.ui_flags || {}, key);
@@ -462,26 +462,6 @@ export function flagRow(key) {
   input.checked = flagState(key);
   input.addEventListener("change", async () => {
     const enabled = input.checked;
-    // Demo mode swaps the whole store and needs a relaunch either way, so it skips the normal
-    // set_ui_flag path: turning it on calls its own backend command and restarts into the sample
-    // library; turning it off asks first, since anything typed during the session disappears.
-    if (key === "demoMode") {
-      if (enabled) {
-        try { await invoke("enable_demo_mode", { lang: LANG }); } // the app restarts on success and never returns here
-        catch (err) { errToast(err); input.checked = false; }
-      } else {
-        const ok = await confirmDialog({
-          title: t(flagLabelKey(key)),
-          message: t("demoModeOffConfirm"),
-          confirmLabel: t("demoModeOffConfirmOk"),
-          danger: true,
-        });
-        if (!ok) { input.checked = true; return; }
-        try { await invoke("disable_demo_mode"); }
-        catch (err) { errToast(err); input.checked = true; }
-      }
-      return;
-    }
     // Turning sync on starts writing every text prompt as a plain-text .md file
     // next to the encrypted DB: say so before it happens, not just in the help doc.
     if (key === "promptSync" && enabled) {
@@ -1013,7 +993,7 @@ export const BANNER_PRIORITY = ["data-dir-unreachable-banner", "data-dir-readonl
 export let bannerFront = 0; // which of the active notices is showing (index, wraps)
 export let bannerActiveKey = ""; // joined ids of the active set the index belongs to
 export function bannerIsActive(id) {
-  if (id === "demo-mode-banner") return optFlag("demoMode");
+  if (id === "demo-mode-banner") return demoActive();
   const el = $(id);
   return !!el && !el.classList.contains("hidden");
 }
@@ -1400,8 +1380,7 @@ export const syncOnlyChangedChip = () =>
 // have no single "default value" to diff against, so they are excluded up in
 // renderExpert() instead of handled here.
 export function isRowChanged(kind, key) {
-  // A bulk reset never touches these, so they are never offered one.
-  if (kind === "flags") return !EXPERT_BULK_NEVER.includes(key) && flagState(key) !== shipsOn(key);
+  if (kind === "flags") return flagState(key) !== shipsOn(key);
   if (kind === "values" || kind === "selects") {
     const cfg = EXPERT_VALUES[key] || EXPERT_SELECTS[key];
     return val(key) !== cfg.def;
@@ -2008,7 +1987,7 @@ export async function resetExpertGroup(group, changed, count) {
   });
   if (!ok) return;
   const flagWrites = [];
-  for (const key of changed.flags.filter((k) => !EXPERT_BULK_NEVER.includes(k))) {
+  for (const key of changed.flags) {
     const enabled = shipsOn(key);
     const had = Object.prototype.hasOwnProperty.call(settings.ui_flags || {}, key);
     const before = settings.ui_flags?.[key];
@@ -2064,7 +2043,7 @@ export async function onResetExpert() {
   // The backend keeps the demo marker in the same write that clears the other flags
   // (RESET_KEEPS_FLAGS in update.rs): a running demo session stays one, and the local copy
   // below mirrors that.
-  const keep = EXPERT_RESET_KEEP.filter((k) => flag(k));
+  const keep = demoActive() ? ["demoMode"] : [];
   const snapshot = { ui_flags: settings.ui_flags, ui_values: settings.ui_values, ui_texts: settings.ui_texts };
   // UI-state flags (tour seen, open panels) are not expert options: the backend keeps them
   // (UI_STATE_FLAGS in update.rs), so does the mirror.

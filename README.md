@@ -116,7 +116,7 @@ A tiny, local prompt manager for Windows. No account, no cloud, no telemetry.
 | | |
 |---|---|
 | **Expert menu** | Six tabs with an on/off switch for every feature and a parameter for everything adjustable. Settings that are not self-explanatory carry a tooltip. |
-| **Demo mode** | An expert-menu switch swaps the whole window to a bundled sample library covering most features at once, with a permanent marker while it is on. The real data is never touched; anything changed during the session is discarded, with a confirmation first, when switching back |
+| **Demo mode** | Start the app with `--demo` to swap the whole window to a bundled sample library covering most features at once, with a permanent marker while it is on. The real data is never touched; start once with `--demo-off` to go back, which discards anything changed in the demo |
 | **Runs in the background** | Optional minimize-to-tray, autostart at login, global hotkey |
 | **Guided first run** | A short walkthrough on first launch covering the basics; it changes no setting. Reopen it anytime from the expert menu |
 | **Auto updates** | Asks once on first launch; if you agree, checks for a new version on start (switchable off) with one-click install, verified against a published checksum |
@@ -207,7 +207,7 @@ npm run build              # portable exe + NSIS installer
 
 `docs/screenshot.png` (shown at the top of this file) and the in-app help's
 own picture both come from the bundled sample library, never a real one. To
-refresh either: turn on Demo mode in the expert menu (System tab, Troubleshooting group), resize the
+refresh either: start the app with `--demo`, resize the
 window to a fixed size, then take the screenshot the normal way.
 
 ### Running the tests

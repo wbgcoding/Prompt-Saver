@@ -155,10 +155,9 @@
     <div id="data-dir-unreachable-banner" class="data-dir-readonly-banner hidden">
       <span id="data-dir-unreachable-text"></span>
     </div>
-    <!-- Visible for as long as demo mode is on -- gated purely by the demoMode
-         flag in CSS (.noflag-demoMode hides it), since that flag IS the mode:
-         a demo session's own settings ship with it true, the real profile's
-         never do. -->
+    <!-- Visible for as long as demo mode is on -- shown in CSS by the demo-active class,
+         which follows the demoMode marker: a demo session's own settings ship with it
+         true, the real profile's never do. -->
     <div id="demo-mode-banner" class="demo-mode-banner" data-i18n="demoModeBanner"></div>
     <!-- Members of this view that have no cell at the current grid size -->
     <div id="grid-overflow" class="grid-overflow hidden">

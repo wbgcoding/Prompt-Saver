@@ -279,6 +279,9 @@ pub fn run() {
             std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", dir.join("WebView2"));
         }
     }
+    // `--demo` / `--demo-off` flip the data folder before anything reads it; a refusal (another
+    // copy running) leaves the mode as it was.
+    demo::apply_demo_launch_from_args();
     // A plain second launch (double-click, autostart, the tray shortcut) settles here instead of
     // trusting the single-instance plugin below, which forwards and exits unconditionally and
     // cannot tell "the running instance brought up a window" from "the
@@ -358,7 +361,7 @@ pub fn run() {
             sweep_stale_temp_files(); // crash/abnormal-exit leftovers from a previous run
             remove_old_temp_pdfium(); // pdfium copies an earlier version unpacked into the temp folder
             // Registered in the canonical dir (never the "datapath" redirect, which demo mode flips) so
-            // enable_demo_mode/disable_demo_mode can tell a real second running instance (see
+            // the demo start arguments can tell a real second running instance (see
             // other_instance_running).
             register_running_instance(&default_data_dir(&handle));
             let mut store = load_store(&handle);
@@ -1056,8 +1059,6 @@ pub fn run() {
             store::current_data_dir_sync_hint,
             snip::set_data_dir,
             snip::delete_data_dir,
-            demo::enable_demo_mode,
-            demo::disable_demo_mode,
             clip::paste_into_previous,
             ocr_cmds::ocr_languages,
             ocr_cmds::ocr_image,

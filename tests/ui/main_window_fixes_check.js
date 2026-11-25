@@ -167,7 +167,7 @@ section(() => {
   const errs = [];
   let invokeFails = true;
   const sbC = run(extractBlock(main, "async function maybeAskUpdateConsent("), {
-    settings, flag: () => false, t: (k) => k, errToast: (e) => errs.push(String(e)),
+    settings, flag: () => false, demoActive: () => false, t: (k) => k, errToast: (e) => errs.push(String(e)),
     confirmDialog: async () => true,
     invoke: async (cmd) => { if (cmd === "set_update_consent" && invokeFails) throw new Error("locked"); },
   });
@@ -595,7 +595,7 @@ section(() => {
     const toasts = [];
     const sb = run([persist, reset].join("\n"), {
       settings, invoke: async () => { if (fail) throw new Error("denied"); }, errToast: (e) => toasts.push(String(e.message || e)),
-      toast() {}, t: (k) => k, offerClipInboxCleanup: async () => {}, EXPERT_BULK_NEVER: [], shipsOn: () => true, applyFlags() {}, applyValues() {}, fitAllTiles() {}, refreshTiles: async () => {},
+      toast() {}, t: (k) => k, offerClipInboxCleanup: async () => {}, shipsOn: () => true, applyFlags() {}, applyValues() {}, fitAllTiles() {}, refreshTiles: async () => {},
       renderGrid: async () => {}, renderExpert() {}, TILE_DOM_FLAGS: new Set(), EXPERT_VALUES: { gap: { def: 9 } }, EXPERT_SELECTS: {}, EXPERT_DROPDOWNS: {},
     });
     return { sb, toasts };
@@ -718,7 +718,7 @@ section(() => {
     const settings = { ui_flags: { a: true }, ui_values: { b: 1 }, ui_texts: { c: "x" } };
     const toasts = [];
     const sb = run(fn, {
-      settings, EXPERT_RESET_KEEP: [], flag: () => false, invoke: async () => { throw new Error("denied"); }, errToast() {}, loadPalette() {}, refreshColorUI() {}, applyFlags() {},
+      settings, demoActive: () => false, flag: () => false, invoke: async () => { throw new Error("denied"); }, errToast() {}, loadPalette() {}, refreshColorUI() {}, applyFlags() {},
       renderExpert() {}, syncSettingsControls() {}, refreshFavViewUi() {}, renderViews() {}, renderGrid: async () => {}, toast: (m) => toasts.push(m), t: (k) => k,
     });
     await sb.onResetExpert();
@@ -1629,7 +1629,7 @@ section(() => {
   later(async () => {
     const settings = { ui_flags: { a: true }, ui_values: { historyDays: 0, b: 1 }, ui_texts: { c: "x" } };
     const sb = run(fn, {
-      settings, EXPERT_RESET_KEEP: [], flag: () => false, errToast() {}, loadPalette() {}, refreshColorUI() {}, applyFlags() {},
+      settings, demoActive: () => false, flag: () => false, errToast() {}, loadPalette() {}, refreshColorUI() {}, applyFlags() {},
       renderExpert() {}, syncSettingsControls() {}, refreshFavViewUi() {}, renderViews() {}, renderGrid: async () => {}, toast() {}, t: (k) => k,
       invoke: async (cmd) => (cmd === "get_settings" ? { ui_values: { historyDays: 0 }, ui_texts: { salt: "s" } } : undefined),
     });
@@ -1672,7 +1672,7 @@ section(() => {
   const mk = (refuse) => {
     const log = [];
     const sb = run(code, {
-      settings: { ui_flags: {}, ui_values: {} }, EXPERT_BULK_NEVER: [], TILE_DOM_FLAGS: new Set(), EXPERT_VALUES: {}, EXPERT_SELECTS: {}, EXPERT_DROPDOWNS: {}, EXPERT_PATHS: {},
+      settings: { ui_flags: {}, ui_values: {} }, TILE_DOM_FLAGS: new Set(), EXPERT_VALUES: {}, EXPERT_SELECTS: {}, EXPERT_DROPDOWNS: {}, EXPERT_PATHS: {},
       shipsOn: () => false,
       invoke: async (cmd, a) => { if (refuse && cmd === "set_ui_flag") throw refuse; },
       errToast: (e) => log.push("err:" + e), toast: (m) => log.push("toast:" + m), t: (k) => k,
@@ -1706,7 +1706,7 @@ section(() => {
   later(async () => {
     const calls = [];
     const sb = run(code, {
-      settings: { ui_values: { uiScale: 150 } }, EXPERT_BULK_NEVER: [], EXPERT_VALUES: { uiScale: { def: 100 } }, EXPERT_SELECTS: {},
+      settings: { ui_values: { uiScale: 150 } }, EXPERT_VALUES: { uiScale: { def: 100 } }, EXPERT_SELECTS: {},
       invoke: async () => {}, errToast() {}, applyValues() {}, refreshTiles: async () => {}, renderExpert() {},
       fillScaleSelect: (id, key) => calls.push(id + ":" + key),
     });
@@ -1724,7 +1724,7 @@ section(() => {
   later(async () => {
     let renders = 0;
     const sb = run(code, {
-      settings: { ui_values: { secretTimeoutMin: 30 } }, EXPERT_BULK_NEVER: [], EXPERT_VALUES: { secretTimeoutMin: { def: 5 } }, EXPERT_SELECTS: {},
+      settings: { ui_values: { secretTimeoutMin: 30 } }, EXPERT_VALUES: { secretTimeoutMin: { def: 5 } }, EXPERT_SELECTS: {},
       invoke: async () => {}, errToast() {}, applyValues() {}, refreshTiles: async () => {}, renderExpert() {}, fillScaleSelect() {},
       renderGrid: async () => { renders++; },
     });

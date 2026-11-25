@@ -471,26 +471,20 @@ for key in sorted(declared):
         elif s.group(1) not in en_keys:
             problems.append(f"notices: '{key}' points at '{s.group(1)}', which has no string")
 
-# ---- bulk writers never flip the switches that carry their own consent step ----
-# The resets write through the bare set_ui_flag path, which skips the
-# password dialog (receiver), the plaintext warning (sync) and the confirmed restart
-# (demo mode). Those keys stay out of every bulk write.
-never_m = re.search(r'const EXPERT_BULK_NEVER\s*=\s*\[([^\]]*)\]', SRC)
-if not never_m or "demoMode" not in re.findall(r'"([^"]+)"', never_m.group(1)):
-    problems.append("bulk: EXPERT_BULK_NEVER must list demoMode")
-for fn in ("function isRowChanged", "async function resetExpertGroup",
-           "async function resetOneExpertValue"):
-    if "EXPERT_BULK_NEVER" not in block(fn, "{", "}"):
-        problems.append(f"bulk: {fn}() does not honour EXPERT_BULK_NEVER")
-# A full reset has its own keep list: the backend keeps the demo marker itself in the same
-# write that clears the other flags, so the page only mirrors it locally and never writes it.
+# ---- demo mode is not a setting ----
+# The start argument is the only way in and out, so the expert menu has no row for the marker
+# and no bulk writer may flip it. A full reset keeps a running session's marker: the backend
+# keeps it in the same write that clears the other flags (RESET_KEEPS_FLAGS), so the page only
+# mirrors it locally and never writes it.
+if re.search(r'\bdemoMode\s*:\s*"', SRC):
+    problems.append("demo: demoMode must not be a flag row in the expert config")
+if "EXPERT_BULK_NEVER" in SRC or "EXPERT_RESET_KEEP" in SRC:
+    problems.append("demo: the bulk-never and reset-keep lists went away with the demo switch")
 reset_block = block("async function onResetExpert", "{", "}")
-if "EXPERT_RESET_KEEP" not in reset_block:
-    problems.append("bulk: onResetExpert() does not honour EXPERT_RESET_KEEP")
+if "demoActive()" not in reset_block:
+    problems.append("bulk: onResetExpert() does not keep a running demo session's marker")
 if "set_ui_flag" in reset_block:
     problems.append("bulk: onResetExpert() writes a flag back; the backend keeps the demo marker in the reset itself")
-if "demoMode" not in re.findall(r'"([^"]+)"', (re.search(r"const EXPERT_RESET_KEEP = \[([^\]]*)\]", SRC) or [None, ""])[1]):
-    problems.append("bulk: EXPERT_RESET_KEEP must list demoMode")
 
 for p in problems:
     print("FAIL", p)

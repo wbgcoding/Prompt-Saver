@@ -279,8 +279,6 @@
     "allow-current-data-dir-sync-hint",
     "allow-set-data-dir",
     "allow-delete-data-dir",
-    "allow-enable-demo-mode",
-    "allow-disable-demo-mode",
     "allow-paste-into-previous",
     "allow-ocr-languages",
     "allow-ocr-image",

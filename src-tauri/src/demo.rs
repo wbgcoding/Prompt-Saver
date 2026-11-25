@@ -6,7 +6,8 @@ use super::*;
 // so showing the app or taking a screenshot exposes nothing real. The sample store lives in
 // its own subfolder of the canonical data directory and is rebuilt from scratch on every
 // switch-on. The real store is never opened, written or read: switching only touches the
-// "datapath" redirect file and the demo subfolder next to it.
+// "datapath" redirect file and the demo subfolder next to it. The start arguments `--demo`
+// and `--demo-off` are the only way in and out (see apply_demo_launch).
 
 // An app-specific name, not a generic "demo", which could collide with a folder a user
 // (portable mode especially) already has beside their data; build_demo_store's
@@ -195,7 +196,7 @@ pub(crate) fn build_demo_store(dir: &Path, ffmpeg: Option<&Path>, lang: &str) ->
 // Points `canonical`'s "datapath" redirect at `demo`, first saving whatever the redirect
 // held (a custom folder, or none) so exit_demo_mode can restore it exactly. Split out of
 // enter_demo_mode so a caller can build the sample store (build_demo_store, possibly
-// running ffmpeg) well before touching the redirect; see enable_demo_mode.
+// running ffmpeg) before touching the redirect; see apply_demo_launch.
 pub(crate) fn flip_pointer_to_demo(canonical: &Path, demo: &Path) -> Result<(), String> {
     let pointer = canonical.join("datapath");
     let backup = canonical.join(DEMO_POINTER_BACKUP);
@@ -220,9 +221,7 @@ pub(crate) fn flip_pointer_to_demo(canonical: &Path, demo: &Path) -> Result<(), 
     Ok(())
 }
 
-// Test-only convenience (build + flip together). enable_demo_mode calls build_demo_store
-// and flip_pointer_to_demo separately, with the store lock and DEMO_TRANSITION_LOCKED in
-// between.
+// Test-only convenience (build + flip together).
 #[cfg(test)]
 pub(crate) fn enter_demo_mode(canonical: &Path, ffmpeg: Option<&Path>) -> Result<PathBuf, String> {
     fs::create_dir_all(canonical).map_err(|e| e.to_string())?;
@@ -232,14 +231,11 @@ pub(crate) fn enter_demo_mode(canonical: &Path, ffmpeg: Option<&Path>) -> Result
     Ok(demo)
 }
 
-// ---- A real second running instance, not the allowMultipleInstances flag ----
+// ---- A real second running instance ----
 //
-// The allowMultipleInstances setting lives inside the very store being switched (it can be
-// read back from the demo data.db after a redirect flip, or flipped by another instance
-// mid-session), so it is no evidence about another process holding this data dir. Instead
-// every process registers its pid in `instances/` under the canonical (never redirected)
+// Every process registers its pid in `instances/` under the canonical (never redirected)
 // data dir at startup and removes it on a clean exit; another live pid there is real
-// evidence, independent of either process's Settings.
+// evidence that another copy holds this data dir, whatever either process's settings say.
 pub(crate) fn instances_dir(canonical: &Path) -> PathBuf {
     canonical.join("instances")
 }
@@ -272,7 +268,7 @@ pub(crate) fn same_exe_path(a: &Path, b: &Path) -> bool {
 // below). It is not enough alone: Windows reuses freed pids, and the gap between a crash
 // (or a task-killed process that never reached RunEvent::Exit) and pruning of its stale
 // entry can span a whole later session, so an entry naming a pid some unrelated process now
-// holds would read as alive forever and permanently refuse enable/disable_demo_mode. This
+// holds would read as alive forever and permanently refuse the demo start arguments. This
 // adds the second check: not just that some process uses the pid, but that it is another
 // running copy of this exe.
 #[cfg(windows)]
@@ -362,115 +358,70 @@ pub(crate) fn exit_demo_mode(canonical: &Path) -> Result<(), String> {
     Ok(())
 }
 
-// The flush of the real store before the switch. Both writes are attempted; a failed one aborts
-// the switch, because the transition lock refuses every later write in this process and the
-// unsaved change could never be written afterwards. A locked prompt set is not written at all.
-pub(crate) fn demo_flush_result(prompts_locked: bool, prompts: impl FnOnce() -> bool, settings: impl FnOnce() -> bool) -> Result<(), String> {
-    let prompts_ok = prompts_locked || prompts();
-    let settings_ok = settings();
-    if prompts_ok && settings_ok {
-        Ok(())
-    } else {
-        Err("save-failed".to_string())
-    }
+// ---- Starting in or out of demo mode ----
+//
+// Demo mode has no switch in the window: the start arguments `--demo` and `--demo-off` flip the
+// redirect before anything is loaded, so there is no running store to flush and no relaunch.
+// Both are idempotent, which is what lets a relaunch with the same arguments change nothing.
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum DemoLaunch {
+    On,
+    Off,
 }
 
-// Both switches relaunch the app, which would cut a live recording short or abandon running
-// background jobs, so they wait, like the update install and a backup restore. The codes are
-// the demo switch's own so the toast can say which action is held back.
-pub(crate) fn demo_switch_blocker(recording: bool, switching: bool, jobs: usize) -> Option<&'static str> {
-    match crate::update::update_blocker(recording, switching, jobs) {
-        Some("recording-active") => Some("demo-recording-active"),
-        Some(_) => Some("demo-jobs-running"),
-        None => None,
+// The demo request among the launch arguments; the last of the two wins. args_os, so a file
+// name that is not valid Unicode cannot panic the start.
+pub(crate) fn demo_launch_request(args: impl IntoIterator<Item = std::ffi::OsString>) -> Option<DemoLaunch> {
+    let mut found = None;
+    for a in args {
+        if a == "--demo" {
+            found = Some(DemoLaunch::On);
+        } else if a == "--demo-off" {
+            found = Some(DemoLaunch::Off);
+        }
     }
+    found
 }
 
-fn demo_switch_blocked(app: &AppHandle) -> Result<(), String> {
-    match demo_switch_blocker(recording_active(app), REC_STARTING.load(Ordering::SeqCst), bg_ops_running_count()) {
-        Some(why) => Err(why.to_string()),
-        None => Ok(()),
-    }
+// Whether `canonical`'s redirect currently names the demo folder.
+pub(crate) fn demo_active(canonical: &Path) -> bool {
+    fs::read_to_string(canonical.join("datapath"))
+        .map(|s| Path::new(s.trim()) == canonical.join(DEMO_SUBFOLDER))
+        .unwrap_or(false)
 }
 
-// Switches to the bundled sample library, relaunching so every window loads it fresh (the
-// relaunch restore_backup uses for a full data swap). The real store is flushed first so
-// nothing pending is lost, then never touched again.
-#[tauri::command]
-pub(crate) async fn enable_demo_mode(app: AppHandle, state: State<'_, Db>, lang: Option<String>) -> Result<(), String> {
-    demo_switch_blocked(&app)?;
-    let canonical = default_data_dir(&app);
-    // A real second process (see other_instance_running), not the allowMultipleInstances
-    // setting: that flag lives inside the store about to be switched, so it is no evidence
-    // either way.
-    if other_instance_running(&canonical) {
+// Applies the request to `canonical` and leaves the store alone when it already matches. A
+// second running copy holds this data folder, so nothing is switched under it.
+pub(crate) fn apply_demo_launch(canonical: &Path, request: DemoLaunch, ffmpeg: Option<&Path>, lang: &str) -> Result<(), String> {
+    let active = demo_active(canonical);
+    match request {
+        DemoLaunch::On if active => return Ok(()),
+        DemoLaunch::Off if !active => return Ok(()),
+        _ => {}
+    }
+    if other_instance_running(canonical) {
         return Err("demo-mode-multiple-instances".to_string());
     }
-    // Build the sample store before the store lock or the redirect are touched: it can run
-    // ffmpeg and take real time, and must not block anything meanwhile. (Flipping the redirect
-    // first would let a racing ordinary write land in the freshly rebuilt demo store.)
-    let ffmpeg = ffmpeg_search_path(&app);
-    let demo = canonical.join(DEMO_SUBFOLDER);
-    // The language the interface resolved, sent by the window; none means English.
-    let lang_owned = lang.unwrap_or_else(|| "en".to_string());
-    {
-        let (demo, ffmpeg) = (demo.clone(), ffmpeg.clone());
-        tauri::async_runtime::spawn_blocking(move || build_demo_store(&demo, ffmpeg.as_deref(), &lang_owned))
-            .await
-            .map_err(|e| e.to_string())??;
+    match request {
+        DemoLaunch::On => {
+            let demo = canonical.join(DEMO_SUBFOLDER);
+            build_demo_store(&demo, ffmpeg, lang)?;
+            flip_pointer_to_demo(canonical, &demo)
+        }
+        DemoLaunch::Off => exit_demo_mode(canonical),
     }
-    // Building the sample store takes a while; a take may have started meanwhile.
-    demo_switch_blocked(&app)?;
-    {
-        let store = lock(&state);
-        demo_flush_result(store.prompts_locked, || save_prompts(&app, &store), || save_settings_paired(&app, &store.settings))?;
-        // Block every further store write for the rest of this process before the redirect flips
-        // (disable_demo_mode does the same in reverse; db_conn() checks it), so nothing racing the
-        // flip lands a real write in the demo store or clobbers its demoMode=true.
-        DEMO_TRANSITION_LOCKED.store(true, Ordering::Relaxed);
-    }
-    // Re-checked here, not only at the top: build_demo_store can run ffmpeg for a while, during
-    // which a second instance could have started and registered.
-    if other_instance_running(&canonical) {
-        DEMO_TRANSITION_LOCKED.store(false, Ordering::Relaxed);
-        return Err("demo-mode-multiple-instances".to_string());
-    }
-    // On failure the flag must come back off: left on, every save in this process would fail
-    // silently although demo mode never turned on.
-    if let Err(e) = flip_pointer_to_demo(&canonical, &demo) {
-        DEMO_TRANSITION_LOCKED.store(false, Ordering::Relaxed);
-        return Err(e);
-    }
-    app.restart();
 }
 
-// Switches back to the real library and relaunches. Whatever was changed
-// during the demo session simply stops being read from anywhere: the demo
-// folder is not deleted, only abandoned until the next enable overwrites it.
-#[tauri::command]
-pub(crate) async fn disable_demo_mode(app: AppHandle, state: State<'_, Db>) -> Result<(), String> {
-    demo_switch_blocked(&app)?;
-    let canonical = default_data_dir(&app);
-    if other_instance_running(&canonical) {
-        return Err("demo-mode-multiple-instances".to_string());
+// The start-up hook: reads the arguments, applies the request to this install's data folder and
+// writes a refusal (a foreign folder in the way, a second copy running) to the crash log, then
+// starts normally in whichever mode is left.
+pub(crate) fn apply_demo_launch_from_args() {
+    let Some(request) = demo_launch_request(std::env::args_os()) else { return };
+    let canonical = default_data_dir_headless();
+    let ffmpeg = find_media_tool("ffmpeg.exe");
+    let lang = resolve_lang("auto");
+    if let Err(e) = apply_demo_launch(&canonical, request, ffmpeg.as_deref(), lang) {
+        append_crash_log(&format!("demo start argument not applied: {e}"));
     }
-    {
-        let store = lock(&state);
-        // Flush demo-session settings still collected in memory to disk now, under the store lock
-        // and while the "datapath" redirect still points at the demo folder, so they land in the
-        // demo store. Then block every further store write for the rest of this (about to be
-        // replaced) process: db_conn() refuses while this is set, covering every writer. After
-        // exit_demo_mode flips the redirect back, RunEvent::Exit's flush (app.restart() triggers
-        // it) or the 250ms settings_flush_tick must not write demo settings (views, sample folder,
-        // demoMode=true) over the real ones.
-        flush_settings(&app, &store.settings);
-        DEMO_TRANSITION_LOCKED.store(true, Ordering::Relaxed);
-    }
-    // As in enable_demo_mode: left on after a failed exit, the app stays in demo mode with
-    // every save silently refused.
-    if let Err(e) = exit_demo_mode(&canonical) {
-        DEMO_TRANSITION_LOCKED.store(false, Ordering::Relaxed);
-        return Err(e);
-    }
-    app.restart();
 }

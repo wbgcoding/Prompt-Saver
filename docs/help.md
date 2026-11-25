@@ -864,17 +864,18 @@ and worked examples, so nothing needs to be worked out by trial and error.
 
 ### Demo mode
 
-An expert-menu switch (System tab, Troubleshooting group) swaps the whole window to a bundled sample
+Starting the app with the argument `--demo` swaps the whole window to a bundled sample
 library covering most features at once: prompts with and without an image, a
 prompt with rotation, a couple of plain prompts to start a chain with, a
 placeholder, tags, a favorite, two views, a folder, an attachment and (when
-available) a video. Turning it on rebuilds the sample library fresh every
-time and restarts the app into it; the real library is never opened, written
+available) a video. Starting with it rebuilds the sample library fresh every
+time; the real library is never opened, written
 or even read while any of this happens. A permanent marker stays visible in
 the window for as long as demo mode is on, so nobody mistakes the sample data
-for their own. Turning it back off asks for confirmation, since anything
-changed during the session is discarded, then restarts back into the real
-library exactly as it was. The same sample library is also the source for
+for their own. Starting once with `--demo-off` goes back to the real
+library exactly as it was; anything changed during the session is discarded.
+There is no switch in the window, and either argument is refused while another
+copy of the app is running. The same sample library is also the source for
 this help window's own picture and for `docs/screenshot.png`: see the
 README's "Building from source" section for the exact steps.
 

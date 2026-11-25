@@ -749,15 +749,6 @@ fn a_failed_settings_write_keeps_the_old_settings_and_the_corrupt_row_lock_on_re
 }
 
 #[test]
-fn a_failed_flush_aborts_the_switch_into_demo_mode() {
-    assert_eq!(demo_flush_result(false, || true, || true), Ok(()));
-    assert_eq!(demo_flush_result(false, || false, || true), Err("save-failed".to_string()));
-    assert_eq!(demo_flush_result(false, || true, || false), Err("save-failed".to_string()));
-    assert_eq!(demo_flush_result(true, || panic!("a locked prompt set is never written"), || true), Ok(()));
-    assert_eq!(demo_flush_result(true, || true, || false), Err("save-failed".to_string()));
-}
-
-#[test]
 fn a_failed_trash_restore_keeps_the_receiver_secrets_in_the_live_settings() {
     let mut settings = Settings::default();
     settings.migrate();
@@ -888,7 +879,7 @@ fn reset_expert_keeps_the_keys_and_drops_the_preferences() {
     assert!(s.ui_flags.is_empty() && s.ui_values.is_empty());
 }
 
-// Only enable_demo_mode and disable_demo_mode change the demo marker: a plain flag write would
+// Only the demo start arguments change the demo marker: a plain flag write would
 // leave a demo store saved without it (or a real store marked as demo).
 #[test]
 fn set_ui_flag_refuses_the_demo_marker() {
@@ -1426,26 +1417,4 @@ fn an_old_trash_entry_without_a_free_size_still_restores() {
     assert_eq!(restore_placed_core(&mut store, &[old], |_| true), Ok(1));
     assert_eq!(store.settings.float_scale.get("p3"), Some(&1.5));
     assert!(!store.settings.float_size.contains_key("p3"));
-}
-
-#[test]
-fn demo_switch_waits_for_a_recording_or_running_jobs() {
-    use crate::demo::demo_switch_blocker;
-    assert_eq!(demo_switch_blocker(false, false, 0), None);
-    assert_eq!(demo_switch_blocker(true, false, 0), Some("demo-recording-active"));
-    assert_eq!(demo_switch_blocker(false, true, 0), Some("demo-recording-active"), "a take that is just starting counts");
-    assert_eq!(demo_switch_blocker(false, false, 2), Some("demo-jobs-running"));
-    assert_eq!(demo_switch_blocker(true, false, 2), Some("demo-recording-active"), "the recording is named first");
-    // Both commands ask before building the sample store or touching the redirect.
-    let src = include_str!("../demo.rs").replace("\r\n", "\n");
-    for cmd in ["pub(crate) async fn enable_demo_mode", "pub(crate) async fn disable_demo_mode"] {
-        let body = src.split(cmd).nth(1).unwrap();
-        let head = body.split("other_instance_running").next().unwrap();
-        assert!(head.contains("demo_switch_blocked(&app)?"), "{cmd} is gated before any work");
-    }
-    // Every shown code has a toast text in each language.
-    let errors = include_str!("../../../ui/errors.js");
-    for (code, key) in [("demo-recording-active", "errDemoRecordingActive"), ("demo-jobs-running", "errDemoJobsRunning"), ("demo-folder-foreign", "errDemoFolderForeign")] {
-        assert!(errors.contains(&format!("\"{code}\": \"{key}\"")), "{code} maps to a message key");
-    }
 }

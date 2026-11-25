@@ -259,7 +259,7 @@ pub(crate) fn apply_flag_effects(app: &AppHandle, key: &str, enabled: bool) {
 // activation backup takes as long as the library is large.
 #[tauri::command(async)]
 pub(crate) fn set_ui_flag(app: AppHandle, state: State<Db>, key: String, enabled: bool) -> Result<(), String> {
-    // Only enable_demo_mode and disable_demo_mode change the demo marker, together with the store swap.
+    // Only the demo start arguments change the demo marker, together with the store swap.
     if key == "demoMode" {
         return Err("demo-mode-flag".to_string());
     }
