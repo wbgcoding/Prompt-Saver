@@ -463,9 +463,8 @@ pub(crate) fn sweep_edit_state_conn(conn: &Connection, exists: impl Fn(&str) -> 
 // effect without a restart.
 pub(crate) fn edit_state_keep_days(app: &AppHandle) -> f64 {
     app.try_state::<Db>()
-        .map(|s| s.lock().unwrap_or_else(|e| e.into_inner()).settings.ui_values.get("editStateKeepDays").copied().unwrap_or(30.0))
-        .unwrap_or(30.0)
-        .max(0.0)
+        .map(|s| ui_value(&s.lock().unwrap_or_else(|e| e.into_inner()).settings, "editStateKeepDays"))
+        .unwrap_or_else(|| ui_default("editStateKeepDays"))
 }
 
 pub(crate) fn sweep_edit_state_tick(app: &AppHandle) {

@@ -58,11 +58,11 @@ pub(crate) async fn finalize_capture(app: &AppHandle, gen: u64, crop: image::Rgb
             (
                 g.settings.ui_flags.get("screenshotSave") == Some(&true),
                 g.settings.ui_texts.get("screenshotDir").cloned().unwrap_or_default(),
-                g.settings.ui_values.get("snipSaveQuality").copied().unwrap_or(f64::from(SNIP_SAVE_Q)).clamp(50.0, 100.0) as u8,
+                ui_value(&g.settings, "snipSaveQuality") as u8,
                 g.settings.ui_texts.get("screenshotFormat").cloned().unwrap_or_else(|| "png".to_string()),
             )
         })
-        .unwrap_or((false, String::new(), SNIP_SAVE_Q, "png".to_string()));
+        .unwrap_or((false, String::new(), ui_default("snipSaveQuality") as u8, "png".to_string()));
 
     let stem_for_ui = stem.clone();
     let (data_url, path, clipboard_failed, save_failed) = tauri::async_runtime::spawn_blocking(move || -> Result<(String, String, bool, bool), String> {

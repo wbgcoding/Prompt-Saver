@@ -18,7 +18,7 @@ use crate::{
     parse_ui_text_map, read_file_capped, resolved_for_export, restore_selective, sanitize_notes,
     sanitize_tags, show_main, stage_and_validate_backup, tag_key, to_csv, to_json, to_txt,
     upgrade_placeholders, valid_backup_name, valid_scope, valid_tag_color, valid_tag_name, Db, Prompt,
-    Store, WrittenRows, MAX_IMPORT_BYTES,
+    Store, WrittenRows, MAX_IMPORT_BYTES, ui_value, ui_value_stored,
 };
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -2033,7 +2033,7 @@ fn cmd_import(store: &mut Store, dir: &Path, cwd: &Path, path: &str) -> Outcome 
 // ---------- Backups ----------
 
 fn default_keep(settings: &crate::Settings) -> usize {
-    settings.ui_values.get("backupKeep").copied().unwrap_or(10.0).clamp(1.0, 50.0) as usize
+    ui_value(settings, "backupKeep") as usize
 }
 
 #[derive(serde::Serialize)]
@@ -2149,7 +2149,7 @@ fn cmd_settings_get(store: &Store, key: &str, json: bool) -> Outcome {
         _ => {
             if let Some(v) = s.ui_flags.get(key) {
                 serde_json::Value::Bool(*v)
-            } else if let Some(v) = s.ui_values.get(key) {
+            } else if let Some(v) = ui_value_stored(s, key) {
                 serde_json::json!(v)
             } else if let Some(v) = s.ui_texts.get(key) {
                 serde_json::Value::String(v.clone())

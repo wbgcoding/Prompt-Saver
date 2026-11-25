@@ -400,7 +400,7 @@ fn unset_rec_max_mb_defaults_to_50000_at_both_readers() {
         prompts_locked: false,
         written: Default::default(),
     };
-    assert_eq!(rec_bar::REC_MAX_MB_DEFAULT, 50000.0);
+    assert_eq!(ui_default("recMaxMb"), 50000.0);
     assert_eq!(rec_bar::rec_max_mb(&store), 50000.0);
     assert_eq!(rec_bar::rec_bar_settings(&store).2, 50000.0);
     store.settings.ui_values.insert("recMaxMb".to_string(), 0.0);
@@ -413,7 +413,7 @@ fn unset_rec_max_mb_defaults_to_50000_at_both_readers() {
     // No countdown without a ceiling; with the default one it shows only far into a recording.
     let mb = 1024 * 1024;
     assert_eq!(rec_bar_size_state(600 * mb, 60_000, 500.0, 0.0), (true, None));
-    assert_eq!(rec_bar_size_state(600 * mb, 60_000, 500.0, rec_bar::REC_MAX_MB_DEFAULT), (true, None));
+    assert_eq!(rec_bar_size_state(600 * mb, 60_000, 500.0, ui_default("recMaxMb")), (true, None));
 }
 
 #[test]

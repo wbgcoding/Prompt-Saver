@@ -1032,6 +1032,33 @@ pub(crate) fn clamp_ui_values(map: &mut HashMap<String, f64>) {
     }
 }
 
+// The shipped default of a numeric expert value or select, from the generated table
+// (the same number the slider in ui/expertConfig.js starts from). A key the table does
+// not know is a programming error: debug builds panic, release reads it as 0.
+pub(crate) fn ui_default(key: &str) -> f64 {
+    match crate::ui_ranges::UI_VALUE_DEFAULTS.iter().find(|r| r.0 == key) {
+        Some(r) => r.1,
+        None => {
+            debug_assert!(false, "no default for the numeric setting {key}");
+            0.0
+        }
+    }
+}
+
+// The stored number of a key, untouched: None while the key is not stored. Only code that
+// must tell "stored" from "default" (migrations, the CLI's listing) reads through this.
+pub(crate) fn ui_value_stored(settings: &Settings, key: &str) -> Option<f64> {
+    settings.ui_values.get(key).copied()
+}
+
+// The effective number of a numeric expert value: the stored one, else the shipped default,
+// held to the range of its slider. The single read path for these settings; a value that is
+// not finite falls back to the default.
+pub(crate) fn ui_value(settings: &Settings, key: &str) -> f64 {
+    let stored = ui_value_stored(settings, key).unwrap_or_else(|| ui_default(key));
+    clamp_ui_value(key, stored).unwrap_or_else(|| ui_default(key))
+}
+
 // One value held to the range of its key: None when it is not a finite number,
 // the value unchanged for a key the range tables do not know.
 pub(crate) fn clamp_ui_value(key: &str, v: f64) -> Option<f64> {
@@ -1093,7 +1120,7 @@ impl Settings {
             ];
             let stored_max = caps
                 .iter()
-                .filter_map(|(k, _)| self.ui_values.get(*k).copied())
+                .filter_map(|(k, _)| ui_value_stored(self, k))
                 .filter(|v| *v > 0.0)
                 .fold(None, |m: Option<f64>, v| Some(m.map_or(v, |m| m.max(v))));
             if let Some(stored) = stored_max {
@@ -1114,7 +1141,7 @@ impl Settings {
             let on = self.ui_flags.get("tileHover") != Some(&false)
                 && self.ui_flags.get("tileHoverLift") != Some(&false);
             if on {
-                let v = self.ui_values.get("hoverLift").copied().unwrap_or(1.0).max(1.0);
+                let v = ui_value_stored(self, "hoverLift").unwrap_or(1.0).max(1.0);
                 self.ui_values.insert("hoverLift".into(), v);
             } else {
                 self.ui_values.remove("hoverLift");
@@ -1126,10 +1153,10 @@ impl Settings {
         if !self.ui_values.contains_key("hoverDim") {
             let mut s: f64 = 0.0;
             if self.ui_flags.get("tilesHoverDim") == Some(&true) {
-                s = s.max(100.0 - self.ui_values.get("tilesHoverOpacity").copied().unwrap_or(45.0));
+                s = s.max(100.0 - ui_value_stored(self, "tilesHoverOpacity").unwrap_or(45.0));
             }
             if self.ui_flags.get("mediaHoverDim") == Some(&true) {
-                s = s.max(100.0 - self.ui_values.get("mediaHoverOpacity").copied().unwrap_or(80.0));
+                s = s.max(100.0 - ui_value_stored(self, "mediaHoverOpacity").unwrap_or(80.0));
             }
             if self.ui_flags.get("toolbarHoverDim") == Some(&true) {
                 s = s.max(50.0);
@@ -1142,7 +1169,7 @@ impl Settings {
         // reads as "short", 20 KB or more as "long", anything between stays "medium" (no key). A
         // stored choice is never overwritten.
         if !self.ui_texts.contains_key("attachPreviewSize") {
-            if let Some(kb) = self.ui_values.get("attachPreviewKb").copied() {
+            if let Some(kb) = ui_value_stored(self, "attachPreviewKb") {
                 if kb <= 4.0 {
                     self.ui_texts.insert("attachPreviewSize".into(), "short".into());
                 } else if kb >= 20.0 {
@@ -1193,7 +1220,7 @@ impl Settings {
         if !self.ui_texts.contains_key("snipToolSizes") {
             let mut sizes = serde_json::Map::new();
             let mut put = |old: &str, tool: &str, field: &str, scale: f64, lo: f64, hi: f64| {
-                if let Some(v) = self.ui_values.get(old).copied() {
+                if let Some(v) = ui_value_stored(self, old) {
                     let v = v / scale;
                     if v.is_finite() && v >= lo && v <= hi {
                         let entry = sizes.entry(tool.to_string()).or_insert_with(|| serde_json::json!({}));

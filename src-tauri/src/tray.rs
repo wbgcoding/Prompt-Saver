@@ -27,14 +27,12 @@ pub(crate) struct TrayCfg {
 }
 
 pub(crate) fn tray_cfg(settings: &Settings) -> TrayCfg {
-    let count = |key: &str, def: f64| {
-        settings.ui_values.get(key).copied().unwrap_or(def).clamp(1.0, 10.0) as usize
-    };
+    let count = |key: &str| ui_value(settings, key) as usize;
     TrayCfg {
         recent: settings.ui_flags.get("trayRecent") != Some(&false), // on by default
-        recent_n: count("trayRecentN", 5.0),
+        recent_n: count("trayRecentN"),
         favs: settings.ui_flags.get("trayFavs") != Some(&false), // on by default
-        fav_n: count("trayFavN", 10.0),
+        fav_n: count("trayFavN"),
         label_max: TRAY_LABEL_MAX,
     }
 }

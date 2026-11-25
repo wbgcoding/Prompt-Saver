@@ -165,7 +165,7 @@ pub(crate) async fn clip_inbox_clear(app: AppHandle) -> Result<(), String> {
 
 // How many copies from other apps the inbox keeps (the range ui_ranges.rs allows).
 pub(crate) fn clip_inbox_cap(settings: &Settings) -> usize {
-    settings.ui_values.get("clipInboxMax").copied().unwrap_or(50.0).clamp(10.0, 200.0) as usize
+    ui_value(settings, "clipInboxMax") as usize
 }
 
 #[derive(Deserialize)]

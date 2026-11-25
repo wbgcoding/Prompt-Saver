@@ -240,12 +240,12 @@ pub(crate) fn gfs_from_settings(s: &Settings) -> Option<GfsConfig> {
     if s.ui_flags.get("backupGfs") != Some(&true) {
         return None;
     }
-    let g = |k: &str, d: f64| s.ui_values.get(k).copied().unwrap_or(d).max(0.0) as usize;
+    let g = |k: &str| ui_value(s, k) as usize;
     Some(GfsConfig {
-        daily: g("backupDaily", 3.0),
-        weekly: g("backupWeekly", 4.0),
-        monthly: g("backupMonthly", 6.0),
-        yearly: g("backupYearly", 1.0),
+        daily: g("backupDaily"),
+        weekly: g("backupWeekly"),
+        monthly: g("backupMonthly"),
+        yearly: g("backupYearly"),
     })
 }
 // Calendar date (year, month, day) of a day count since 1970-01-01.
@@ -464,14 +464,8 @@ pub(crate) fn auto_backup_tick(app: &AppHandle) {
     let state = app.state::<Db>();
     let store = lock(&state);
     let on = store.settings.ui_flags.get("autoBackup") != Some(&false);
-    let keep = store.settings.ui_values.get("backupKeep").copied().unwrap_or(10.0).clamp(1.0, 50.0) as usize;
-    let interval_h = store
-        .settings
-        .ui_values
-        .get("backupIntervalH")
-        .copied()
-        .filter(|v| *v >= 1.0)
-        .unwrap_or(24.0) as u64;
+    let keep = ui_value(&store.settings, "backupKeep") as usize;
+    let interval_h = ui_value(&store.settings, "backupIntervalH") as u64;
     let due = backup_is_due(newest_backup_age(app), interval_h);
     if on && due {
         // A snapshot copies data.db, so anything still collected has to be in it.

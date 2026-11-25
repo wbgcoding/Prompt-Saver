@@ -421,13 +421,7 @@ pub fn run() {
             let saved_geom = store.settings.window;
             let autostart = store.settings.autostart;
             let start_min = store.settings.start_minimized;
-            let backup_start_delay_s = store
-                .settings
-                .ui_values
-                .get("backupStartDelayS")
-                .copied()
-                .unwrap_or(20.0)
-                .clamp(0.0, 300.0) as u64;
+            let backup_start_delay_s = ui_value(&store.settings, "backupStartDelayS") as u64;
 
             mirror_minimize_to_tray(&store.settings);
             app.manage(Mutex::new(store));

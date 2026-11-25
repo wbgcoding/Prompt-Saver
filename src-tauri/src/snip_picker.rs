@@ -24,7 +24,7 @@ pub(crate) const PICK_LOUPE_CELLS: u32 = 15;
 
 pub(crate) fn pick_cfg(settings: &Settings) -> PickCfg {
     PickCfg {
-        zoom: settings.ui_values.get("loupeZoom").copied().unwrap_or(4.0).clamp(4.0, 16.0) as u32,
+        zoom: ui_value(settings, "loupeZoom") as u32,
         format: color_format(settings.ui_texts.get("pickerFormat").map(String::as_str).unwrap_or("hex")).to_string(),
         cells: PICK_LOUPE_CELLS,
     }
@@ -39,18 +39,11 @@ pub(crate) fn rgb_to_hex(r: u8, g: u8, b: u8) -> String {
 // memory for the session, mirrored into ui_texts["pickHistory"] (comma-joined hex) so it
 // survives a restart.
 pub(crate) const PICK_HISTORY_DEFAULT: usize = 5;
-pub(crate) const PICK_HISTORY_CAP: usize = 20;
 pub(crate) static PICK_HISTORY: Mutex<Vec<[u8; 3]>> = Mutex::new(Vec::new());
 
 // The user-configurable cap (expert value `pickHistoryN`, 0 = history off).
 pub(crate) fn pick_history_max(settings: &Settings) -> usize {
-    settings
-        .ui_values
-        .get("pickHistoryN")
-        .copied()
-        .filter(|v| v.is_finite())
-        .unwrap_or(PICK_HISTORY_DEFAULT as f64)
-        .clamp(0.0, PICK_HISTORY_CAP as f64) as usize
+    ui_value(settings, "pickHistoryN") as usize
 }
 
 pub(crate) fn hex_to_rgb(hex: &str) -> Option<[u8; 3]> {

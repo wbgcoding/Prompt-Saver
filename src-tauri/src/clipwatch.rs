@@ -1,4 +1,4 @@
-use super::{append_crash_log, clip_inbox_cap, db_add_clip, db_conn_write, lock, now_secs, text_hash, Db};
+use super::{append_crash_log, clip_inbox_cap, db_add_clip, db_conn_write, lock, now_secs, text_hash, ui_value, Db};
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, AtomicU64, Ordering};
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager};
@@ -261,7 +261,7 @@ fn on_clipboard_update() {
         let state = app.state::<Db>();
         let store = lock(&state);
         let enabled = store.settings.ui_flags.get("clipWatcher") == Some(&true);
-        let min = store.settings.ui_values.get("clipMinChars").copied().unwrap_or(3.0).max(1.0) as usize;
+        let min = ui_value(&store.settings, "clipMinChars") as usize;
         let cap = clip_inbox_cap(&store.settings);
         (min, cap, enabled)
     };

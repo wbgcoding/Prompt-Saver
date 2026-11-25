@@ -111,16 +111,8 @@ pub(crate) fn clamp_update_hours(hours: f64) -> f64 {
 pub(crate) fn update_check_interval(app: &AppHandle) -> Duration {
     let hours = app
         .try_state::<Db>()
-        .map(|s| {
-            s.lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .settings
-                .ui_values
-                .get("updateCheckH")
-                .copied()
-                .unwrap_or(24.0)
-        })
-        .unwrap_or(24.0);
+        .map(|s| ui_value(&s.lock().unwrap_or_else(|e| e.into_inner()).settings, "updateCheckH"))
+        .unwrap_or_else(|| ui_default("updateCheckH"));
     Duration::from_secs((clamp_update_hours(hours) * 3600.0) as u64)
 }
 
@@ -297,7 +289,7 @@ pub(crate) fn set_ui_flag(app: AppHandle, state: State<Db>, key: String, enabled
         // Safety net before the first sync run touches this library: the same backup a manual one
         // takes, so a bad first sync is recoverable. A failure here aborts the activation instead
         // of syncing unprotected.
-        let keep = settings.ui_values.get("backupKeep").copied().unwrap_or(10.0).max(1.0) as usize;
+        let keep = ui_value(&settings, "backupKeep") as usize;
         let gfs = gfs_from_settings(&settings);
         if let Err(e) = do_backup(&app, keep, gfs) {
             append_crash_log(&format!("prompt-sync activation backup failed: {e}"));

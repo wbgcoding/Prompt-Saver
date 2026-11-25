@@ -187,7 +187,7 @@ pub(crate) async fn begin_capture(
         .map(|s| {
             let guard = s.lock().unwrap_or_else(|e| e.into_inner());
             let settings = &guard.settings;
-            let snip_delay = settings.ui_values.get("snipDelayMs").copied().unwrap_or(0.0).clamp(0.0, 5000.0) as u64;
+            let snip_delay = ui_value(settings, "snipDelayMs") as u64;
             let cfg = if pick { pick_cfg(settings) } else { PickCfg { zoom: 8, format: "hex".to_string(), cells: PICK_LOUPE_CELLS } };
             let hist_max = if pick { pick_history_max(settings) } else { PICK_HISTORY_DEFAULT };
             (cfg, hist_max, snip_delay, capture_hides_app_windows(capture_excluded(settings)))

@@ -1059,7 +1059,7 @@ fn new_store_gets_retention_defaults() {
     assert!(!s.ui_values.contains_key("historyDays"));
     assert!(!s.ui_values.contains_key("recordingRetentionDays"));
     assert_eq!(history_max_age(&s), Some(30 * 86_400));
-    assert_eq!(RECORDING_RETENTION_DAYS_DEFAULT, 90.0);
+    assert_eq!(ui_default("recordingRetentionDays"), 90.0);
 }
 
 #[test]

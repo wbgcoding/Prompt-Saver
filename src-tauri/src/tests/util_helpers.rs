@@ -552,6 +552,78 @@ fn every_range_table_row_is_a_usable_range() {
 }
 
 #[test]
+fn every_numeric_setting_has_one_default_inside_its_range() {
+    let table = crate::ui_ranges::UI_VALUE_DEFAULTS;
+    for &(key, min, max, _) in crate::ui_ranges::UI_VALUE_RANGES {
+        let def = table.iter().find(|r| r.0 == key).unwrap_or_else(|| panic!("{key}: no default row")).1;
+        assert!(def >= min && def <= max, "{key}: default {def} outside {min}..{max}");
+        assert_eq!(ui_default(key), def, "{key}");
+    }
+    for &(key, _) in crate::ui_ranges::UI_SELECT_RANGES {
+        let def = ui_default(key);
+        assert_eq!(clamp_ui_value(key, def), Some(def), "{key}: the default survives the select clamp");
+    }
+    let mut keys: Vec<&str> = table.iter().map(|r| r.0).collect();
+    keys.sort_unstable();
+    let before = keys.len();
+    keys.dedup();
+    assert_eq!(before, keys.len(), "a key appears twice in the default table");
+    assert_eq!(
+        before,
+        crate::ui_ranges::UI_VALUE_RANGES.len() + crate::ui_ranges::UI_SELECT_RANGES.len(),
+        "every ranged key has a default and no more"
+    );
+}
+
+#[test]
+fn ui_value_applies_the_default_and_the_clamp() {
+    let mut s = Settings::default();
+    assert_eq!(ui_value(&s, "backupKeep"), 10.0, "unset: the shipped default");
+    assert_eq!(ui_value(&s, "recBitrateKbps"), 12000.0);
+    assert_eq!(ui_value(&s, "snipSaveQuality"), 90.0);
+    s.ui_values.insert("backupKeep".into(), 4000.0);
+    assert_eq!(ui_value(&s, "backupKeep"), 50.0, "no upper bound is left: held to the slider max");
+    s.ui_values.insert("backupKeep".into(), -3.0);
+    assert_eq!(ui_value(&s, "backupKeep"), 1.0);
+    s.ui_values.insert("backupKeep".into(), f64::NAN);
+    assert_eq!(ui_value(&s, "backupKeep"), 10.0, "a non-finite value reads as the default");
+    s.ui_values.insert("historyDays".into(), 0.0);
+    assert_eq!(ui_value(&s, "historyDays"), 0.0, "a stored zero retention (forever) survives");
+    s.ui_values.insert("recMaxMb".into(), 0.0);
+    assert_eq!(ui_value(&s, "recMaxMb"), 0.0, "a stored zero ceiling (none) survives");
+    assert_eq!(ui_value_stored(&s, "recFps"), None);
+    assert_eq!(ui_value(&s, "recFps"), 30.0);
+}
+
+#[test]
+fn ui_value_is_the_only_reader_of_the_stored_numbers() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut hits = Vec::new();
+    for entry in std::fs::read_dir(&dir).unwrap().flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("rs") {
+            continue;
+        }
+        let name = path.file_name().unwrap().to_string_lossy().to_string();
+        if name == "model.rs" || name.ends_with("_tests.rs") {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).unwrap();
+        for (i, line) in text.lines().enumerate() {
+            if line.contains("ui_values.get(") && !line.trim_start().starts_with("//") {
+                hits.push(format!("{name}:{}", i + 1));
+            }
+        }
+    }
+    assert!(hits.is_empty(), "read through ui_value(): {hits:?}");
+}
+
+#[test]
+fn pick_history_default_matches_the_settings_table() {
+    assert_eq!(PICK_HISTORY_DEFAULT as f64, ui_default("pickHistoryN"));
+}
+
+#[test]
 fn active_index_finds_the_active_view_or_falls_back_to_the_first() {
     let mut s = Settings::default();
     assert_eq!(s.active_index(), 0, "no views at all");

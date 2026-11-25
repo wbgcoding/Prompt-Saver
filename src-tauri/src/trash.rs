@@ -469,11 +469,9 @@ pub(crate) async fn empty_trash(app: AppHandle, state: State<'_, Db>) -> Result<
     Ok(trash)
 }
 
-pub(crate) const TRASH_RETENTION_DAYS_DEFAULT: f64 = 30.0;
-
 // The trash retention window in seconds, None when off (0 = forever, like historyDays).
 pub(crate) fn trash_retention_secs(settings: &Settings) -> Option<u64> {
-    let days = settings.ui_values.get("trashRetentionDays").copied().unwrap_or(TRASH_RETENTION_DAYS_DEFAULT);
+    let days = ui_value(settings, "trashRetentionDays");
     if days <= 0.0 {
         None
     } else {
@@ -767,12 +765,9 @@ pub(crate) fn settings_after_reset(old: &Settings) -> Settings {
     fresh.migrate();
     // A reset must never start deleting what the old settings kept: each retention
     // window stays at whichever of the old value and the default keeps longer.
-    for (k, def) in [
-        ("historyDays", HISTORY_DAYS_DEFAULT),
-        ("recordingRetentionDays", RECORDING_RETENTION_DAYS_DEFAULT),
-        ("trashRetentionDays", TRASH_RETENTION_DAYS_DEFAULT),
-    ] {
-        let was = old.ui_values.get(k).copied().unwrap_or(def);
+    for k in ["historyDays", "recordingRetentionDays", "trashRetentionDays"] {
+        let def = ui_default(k);
+        let was = ui_value(old, k);
         if was <= 0.0 || was > def {
             fresh.ui_values.insert(k.to_string(), was.max(0.0));
         }

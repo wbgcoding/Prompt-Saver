@@ -410,15 +410,8 @@ pub(crate) struct SecretSession {
 }
 pub(crate) static SECRET_SESSION: Mutex<Option<SecretSession>> = Mutex::new(None);
 
-pub(crate) const SECRET_TIMEOUT_DEFAULT_MIN: f64 = 15.0;
-
 pub(crate) fn secret_timeout_min(settings: &Settings) -> u32 {
-    settings
-        .ui_values
-        .get("secretTimeoutMin")
-        .copied()
-        .unwrap_or(SECRET_TIMEOUT_DEFAULT_MIN)
-        .clamp(0.0, 240.0) as u32
+    ui_value(settings, "secretTimeoutMin") as u32
 }
 
 // None means locked: no session yet, or the session lifetime elapsed. A timeout of 0 means "until
@@ -1008,7 +1001,7 @@ pub(crate) fn settings_import_diff(current: &Settings, incoming: &SettingsOnlyEx
         }
     }
     for (k, v) in &incoming.ui_values {
-        if current.ui_values.get(k) != Some(v) {
+        if ui_value_stored(current, k).as_ref() != Some(v) {
             changed += 1;
         }
     }

@@ -147,11 +147,6 @@ pub(crate) const PICK_Q: u8 = 92;
 // The screenshot overlay uses the same full-chroma quality, since coloured text smears under
 // subsampled chroma. Fixed, not a setting.
 pub(crate) const SNIP_PREVIEW_Q: u8 = PICK_Q;
-// Saved-button JPEG quality: crisp text but still a fraction of a PNG's size and encode
-// time. Default for the expert-tunable snipSaveQuality (read in finalize_capture), so a
-// screenshot and its post-edit re-export share one visible quality.
-pub(crate) const SNIP_SAVE_Q: u8 = 90;
-
 // Encode RGBA bytes to a JPEG for the overlay preview. jpeg-encoder = SIMD baseline JPEG,
 // much faster than the image crate's. Returns the raw JPEG bytes.
 pub(crate) fn encode_snip_jpeg(rgba: &[u8], w: u32, h: u32, quality: u8) -> Option<Vec<u8>> {

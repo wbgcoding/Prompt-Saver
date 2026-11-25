@@ -71,7 +71,7 @@ pub(crate) async fn save_screenshot_now(state: State<'_, Db>, data_url: String, 
         (
             g.settings.ui_texts.get("screenshotDir").cloned().unwrap_or_default(),
             g.settings.ui_texts.get("screenshotFormat").cloned().unwrap_or_else(|| "png".to_string()),
-            g.settings.ui_values.get("snipSaveQuality").copied().unwrap_or(f64::from(SNIP_SAVE_Q)).clamp(50.0, 100.0) as u8,
+            ui_value(&g.settings, "snipSaveQuality") as u8,
         )
     };
     let format = format.unwrap_or(default_format);
@@ -115,7 +115,7 @@ pub(crate) async fn save_screenshot_as(
         let g = lock(&state);
         (
             g.settings.ui_texts.get("screenshotFormat").cloned().unwrap_or_else(|| "png".to_string()),
-            g.settings.ui_values.get("snipSaveQuality").copied().unwrap_or(f64::from(SNIP_SAVE_Q)).clamp(50.0, 100.0) as u8,
+            ui_value(&g.settings, "snipSaveQuality") as u8,
         )
     };
     let format = format.unwrap_or(default_format);

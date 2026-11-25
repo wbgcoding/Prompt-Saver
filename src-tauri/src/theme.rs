@@ -113,7 +113,7 @@ pub(crate) fn ink_prefs_of(settings: &Settings) -> InkPrefs {
         auto: settings.ui_flags.get("autoInk") != Some(&false), // on by default
         threshold: INK_THRESHOLD_PCT,
         halo: settings.ui_flags.get("inkHalo") != Some(&false), // on by default
-        halo_strength: settings.ui_values.get("inkHaloStrength").copied().unwrap_or(75.0).clamp(10.0, 100.0),
+        halo_strength: ui_value(settings, "inkHaloStrength"),
     }
 }
 

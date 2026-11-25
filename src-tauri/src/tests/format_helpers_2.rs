@@ -1267,7 +1267,7 @@ fn tiered_retention_clamps_negative_counts_to_zero_and_truncates_fractions() {
 #[test]
 fn tiered_retention_survives_a_not_a_number_value() {
     let s = gfs_settings(Some(true), &[("backupDaily", f64::NAN)]);
-    assert_eq!(gfs_from_settings(&s).unwrap().daily, 0);
+    assert_eq!(gfs_from_settings(&s).unwrap().daily, 3, "an unusable number falls back to the default");
 }
 
 #[test]

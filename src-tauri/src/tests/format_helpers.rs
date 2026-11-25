@@ -551,7 +551,7 @@ fn import_folder_setting_defaults_and_bounds() {
     store.settings.ui_values.insert("importFolderDepth".to_string(), 0.0);
     store.settings.ui_values.insert("importFolderMax".to_string(), 0.0);
     assert_eq!(import_folder_depth_setting(&store), 1);
-    assert_eq!(import_folder_max_setting(&store), 1);
+    assert_eq!(import_folder_max_setting(&store), 10, "the slider floor");
     store.settings.ui_values.insert("importFolderDepth".to_string(), 99.0);
     store.settings.ui_values.insert("importFolderMax".to_string(), 12.0);
     assert_eq!(import_folder_depth_setting(&store), 5);

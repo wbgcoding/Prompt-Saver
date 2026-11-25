@@ -525,10 +525,8 @@ pub(crate) fn now_secs() -> u64 {
 // Retention window from the expert "history retention" setting (days). Default 30 days for
 // a new install; 0 or negative = forever. Stores older than this default are pinned to 0 in
 // migrate().
-pub(crate) const HISTORY_DAYS_DEFAULT: f64 = 30.0;
-pub(crate) const RECORDING_RETENTION_DAYS_DEFAULT: f64 = 90.0;
 pub(crate) fn history_max_age(settings: &Settings) -> Option<u64> {
-    let days = settings.ui_values.get("historyDays").copied().unwrap_or(HISTORY_DAYS_DEFAULT);
+    let days = ui_value(settings, "historyDays");
     if days <= 0.0 {
         None
     } else {
@@ -540,12 +538,7 @@ pub(crate) fn history_max_age(settings: &Settings) -> Option<u64> {
 // with the retention-window cutoff: the two limits `db_trim_copy` always applies
 // together. One place for both, so startup trimming and live recording can't drift.
 pub(crate) fn history_cap_and_cutoff(settings: &Settings) -> (usize, Option<u64>) {
-    let cap = settings
-        .ui_values
-        .get("historyMax")
-        .copied()
-        .unwrap_or(100.0)
-        .clamp(0.0, COPY_HISTORY_MAX as f64) as usize;
+    let cap = ui_value(settings, "historyMax").min(COPY_HISTORY_MAX as f64) as usize;
     let cutoff = history_max_age(settings).map(|age| now_secs().saturating_sub(age));
     (cap, cutoff)
 }

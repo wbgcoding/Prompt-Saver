@@ -1,6 +1,7 @@
-// Range table generator: copies the slider range of every numeric expert value in
-// ui/expertConfig.js into src-tauri/src/ui_ranges.rs, so the backend can clamp a
-// stored or imported value to the same limits the sliders enforce.
+// Range table generator: copies the slider range and the default of every numeric
+// expert value in ui/expertConfig.js into src-tauri/src/ui_ranges.rs, so the backend
+// clamps a stored or imported value to the same limits the sliders enforce and falls
+// back to the same default the slider starts from.
 //
 //   node tools/gen_ui_ranges.js            write src-tauri/src/ui_ranges.rs
 //   node tools/gen_ui_ranges.js --check    fail when the file is out of date
@@ -58,6 +59,10 @@ async function render() {
     if (min > max) throw new Error(`${key}: min ${min} is above max ${max}`);
     rows.push(`    ("${key}", ${lit(min, key)}, ${lit(max, key)}, ${e.topUnlimited ? "true" : "false"}),`);
   }
+  const defaults = [];
+  for (const [key, e] of [...Object.entries(cfg.EXPERT_VALUES), ...Object.entries(cfg.EXPERT_SELECTS)]) {
+    defaults.push(`    ("${key}", ${lit(e.def, key + " default")}),`);
+  }
   const selects = Object.entries(cfg.EXPERT_SELECTS).map(([key, e]) => {
     if (!Array.isArray(e.options) || !e.options.length) throw new Error(`${key}: a select needs its option list`);
     return `    ("${key}", &[${e.options.map((o) => lit(o, key)).join(", ")}]),`;
@@ -71,6 +76,12 @@ async function render() {
     "",
     "pub(crate) const UI_VALUE_RANGES: &[(&str, f64, f64, bool)] = &[",
     ...rows,
+    "];",
+    "",
+    "// Shipped default of every numeric expert value and select: what the backend uses while",
+    "// the key is not stored.",
+    "pub(crate) const UI_VALUE_DEFAULTS: &[(&str, f64)] = &[",
+    ...defaults,
     "];",
     "",
     "// Preset-or-custom selects: the whole-number range the free-entry field accepts,",

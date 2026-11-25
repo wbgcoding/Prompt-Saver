@@ -1007,7 +1007,7 @@ pub(crate) fn is_clip_export_file(temp_root: &Path, path: &Path) -> bool {
 // recDiscardKeepH has no expert-menu row yet (like recCanvasMode above); 0 disables the
 // whole discard-trash cleanup, keeping everything in "verworfen" forever.
 pub(crate) fn discard_keep_hours(state: &State<'_, Db>) -> f64 {
-    lock(state).settings.ui_values.get("recDiscardKeepH").copied().unwrap_or(24.0)
+    ui_value(&lock(state).settings, "recDiscardKeepH")
 }
 
 // The two folders a genuine recording can sit in while a recording command may act on it by

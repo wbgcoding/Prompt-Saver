@@ -1195,11 +1195,11 @@ pub(crate) const MAX_IMPORT_FOLDER_FILE_BYTES: u64 = 2 * 1024 * 1024;
 pub(crate) const IMPORT_FOLDER_NOTE_MAX_CHARS: usize = 120;
 
 pub(crate) fn import_folder_depth_setting(store: &Store) -> u32 {
-    store.settings.ui_values.get("importFolderDepth").copied().unwrap_or(3.0).clamp(1.0, 5.0) as u32
+    ui_value(&store.settings, "importFolderDepth") as u32
 }
 
 pub(crate) fn import_folder_max_setting(store: &Store) -> usize {
-    store.settings.ui_values.get("importFolderMax").copied().unwrap_or(500.0).max(1.0) as usize
+    ui_value(&store.settings, "importFolderMax") as usize
 }
 
 pub(crate) fn has_import_folder_ext(path: &Path) -> bool {

@@ -737,7 +737,7 @@ fn settings_round_trips_a_well_known_and_a_generic_key_only_with_yes() {
     let _ = run_cmd(&mut store, &dir, &["settings", "set", "myFlag", "true", "--yes"]);
     assert_eq!(store.settings.ui_flags.get("myFlag"), Some(&true));
     let _ = run_cmd(&mut store, &dir, &["settings", "set", "myNumber", "12.5", "--yes"]);
-    assert_eq!(store.settings.ui_values.get("myNumber"), Some(&12.5));
+    assert_eq!(ui_value_stored(&store.settings, "myNumber"), Some(12.5));
     let _ = run_cmd(&mut store, &dir, &["settings", "set", "myText", "hello", "--yes"]);
     assert_eq!(store.settings.ui_texts.get("myText").map(String::as_str), Some("hello"));
 }
@@ -1863,12 +1863,12 @@ fn settings_set_keeps_the_kind_a_key_already_has() {
     // A mismatch is refused and leaves every map alone.
     assert_eq!(run_cmd(&mut store, &dir, &["settings", "set", "myNumber", "true", "--yes"]).code, 4);
     assert_eq!(run_cmd(&mut store, &dir, &["settings", "set", "myFlag", "5", "--yes"]).code, 4);
-    assert_eq!(store.settings.ui_values.get("myNumber"), Some(&3.0));
+    assert_eq!(ui_value_stored(&store.settings, "myNumber"), Some(3.0));
     assert_eq!(store.settings.ui_flags.get("myFlag"), Some(&true));
     assert!(!store.settings.ui_flags.contains_key("myNumber") && !store.settings.ui_values.contains_key("myFlag"));
     // The matching kinds still work.
     assert_eq!(run_cmd(&mut store, &dir, &["settings", "set", "myNumber", "4", "--yes"]).code, 0);
-    assert_eq!(store.settings.ui_values.get("myNumber"), Some(&4.0));
+    assert_eq!(ui_value_stored(&store.settings, "myNumber"), Some(4.0));
 }
 
 // The scope list the help prints, the one the parse error prints and the one valid_scope

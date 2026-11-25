@@ -580,7 +580,7 @@ pub(crate) fn recording_broken_grace() -> Duration {
 // an unreferenced one becomes fair game for the sweep above: 0 disables this
 // leg; a new install ships 90 days.
 pub(crate) fn recording_retention_age(settings: &Settings) -> Option<Duration> {
-    let days = settings.ui_values.get("recordingRetentionDays").copied().unwrap_or(RECORDING_RETENTION_DAYS_DEFAULT);
+    let days = ui_value(settings, "recordingRetentionDays");
     if days <= 0.0 {
         None
     } else {
@@ -631,7 +631,7 @@ struct DiscardSweep {
 
 impl DiscardSweep {
     fn of(settings: &Settings) -> Option<Self> {
-        let keep_h = settings.ui_values.get("recDiscardKeepH").copied().unwrap_or(24.0);
+        let keep_h = ui_value(settings, "recDiscardKeepH");
         if keep_h <= 0.0 {
             return None;
         }

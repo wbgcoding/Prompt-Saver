@@ -920,8 +920,11 @@ fn retention_arithmetic_cannot_overflow() {
     let mut s = Settings::default();
     s.ui_values.insert("trashRetentionDays".into(), 1e300);
     s.ui_values.insert("historyDays".into(), 1e300);
-    assert_eq!(trash_retention_secs(&s), Some(u64::MAX));
-    assert_eq!(history_max_age(&s), Some(u64::MAX));
+    // The stored value is held to the slider range first, so the arithmetic stays far from the limit.
+    let ceiling = |key: &str| ui_value(&s, key) as u64 * 86_400;
+    assert_eq!(trash_retention_secs(&s), Some(ceiling("trashRetentionDays")));
+    assert_eq!(history_max_age(&s), Some(ceiling("historyDays")));
+    assert!(ceiling("trashRetentionDays") < u64::MAX / 1_000);
 }
 
 #[test]

@@ -1251,7 +1251,7 @@ pub(crate) fn history_enabled(settings: &Settings) -> bool {
     settings.ui_flags.get("promptHistory") != Some(&false) // on by default
 }
 pub(crate) fn history_cap(settings: &Settings) -> usize {
-    settings.ui_values.get("historyPerPrompt").copied().unwrap_or(20.0).clamp(5.0, 100.0) as usize
+    ui_value(settings, "historyPerPrompt") as usize
 }
 
 pub(crate) fn db_add_version(conn: &Connection, prompt_id: &str, ts: u64, name: &str, text: &str, variants: &[String], cap: usize) -> rusqlite::Result<()> {

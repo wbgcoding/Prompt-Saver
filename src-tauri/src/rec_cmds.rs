@@ -90,7 +90,7 @@ pub(crate) fn check_recording_disk_space(app: AppHandle, db: State<Db>) -> Optio
         let g = db.lock().unwrap_or_else(|e| e.into_inner());
         (
             REC_DISK_WARN_MB,
-            g.settings.ui_values.get("recBitrateKbps").copied().unwrap_or(12000.0).clamp(1000.0, 50000.0) as u32,
+            ui_value(&g.settings, "recBitrateKbps") as u32,
             recording_audio_kbps(g.settings.ui_flags.get("recAudioSystem") != Some(&false), g.settings.ui_flags.get("recAudioMic") != Some(&false)),
         )
     };
@@ -193,10 +193,10 @@ pub(crate) fn resolve_recording_settings(db: &State<Db>) -> (bool, recording::Au
     // native H.264 encoder always takes this bitrate as is. "Lossless" is produced afterward by
     // convert_recording's CRF-0 re-encode, so this value's size barely matters for that step (see
     // the recQuality tooltip).
-    let video_kbps = g.settings.ui_values.get("recBitrateKbps").copied().unwrap_or(12000.0).clamp(1000.0, 50000.0) as u32;
+    let video_kbps = ui_value(&g.settings, "recBitrateKbps") as u32;
     // Every monitor is capped to this fps regardless of its refresh rate unless overridden here;
     // a 60/144Hz screen would otherwise always record at 30.
-    let video_fps = g.settings.ui_values.get("recFps").copied().unwrap_or(30.0).clamp(10.0, 60.0) as u32;
+    let video_fps = ui_value(&g.settings, "recFps") as u32;
     // The canvas a Window recording uses. It defaults to the window's own size (resize-unsafe)
     // rather than every display; the "every display" candidate chain is opt-in via this setting,
     // offered the first time a recording hits the resize problem (see the recording-captured
@@ -208,8 +208,8 @@ pub(crate) fn resolve_recording_settings(db: &State<Db>) -> (bool, recording::Au
     // value before the start.
     let disk_warn_mb = REC_DISK_WARN_MB;
     // Safety nets: the time limit is off (0) unless the user sets it; the size ceiling is
-    // REC_MAX_MB_DEFAULT unless the user sets another value (0 = no ceiling).
-    let max_min = g.settings.ui_values.get("recMaxMin").copied().unwrap_or(0.0).max(0.0);
+    // the default of recMaxMb unless the user sets another value (0 = no ceiling).
+    let max_min = ui_value(&g.settings, "recMaxMin");
     let max_mb = rec_bar::rec_max_mb(&g);
     (show_cursor, audio, video_kbps, video_fps, canvas_mode, canvas_ceiling, disk_warn_mb, max_min, max_mb)
 }
