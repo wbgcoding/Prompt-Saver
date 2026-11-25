@@ -11,6 +11,7 @@ Catches the mistakes that are invisible until a user opens the menu:
     from the toggle it belongs to, or not at all).
   * a notice that no group shows, or that also exists as a flag: a notice
     reports a state and must never become something the user can switch off.
+  * a group left with no row at all after settings were removed (an empty heading).
 
 Run:  python tests/expert_menu_check.py
 Exit: 0 = clean, 1 = problems found.
@@ -271,6 +272,8 @@ for m in re.finditer(r'\{\s*title:\s*"(expGroup\w+)"', tabs):
         kinds[kind] = keys
     actions = re.findall(r'gate:\s*"([^"]+)"\s*\}', text.split("actions:")[1]) if "actions:" in text else []
     groups.append((title, kinds, flag_gates, actions))
+    if not (any(kinds.values()) or "actions:" in text or "palette: true" in text):
+        problems.append(f"group: '{title}' has no row left; remove the empty group")
 
 for _, _, flag_gates, _ in groups:
     declared.update(flag_gates)
