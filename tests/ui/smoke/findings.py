@@ -1531,7 +1531,7 @@ def run(browser, tmp):
     const fw = document.getElementById('updates-field').getBoundingClientRect();
     if (Math.abs(r.width - ra.width) > 1.5) errs.push('912: About is ' + Math.round(ra.width) + 'px, Expert menu ' + Math.round(r.width) + 'px');
     if (Math.abs(ra.left - fw.left) > 1.5 || Math.abs(r.right - fw.right) > 1.5) errs.push('912: the About/Expert row does not span the System section');
-    if (!eo.classList.contains('primary-btn')) errs.push('912: the expert menu button is not primary-styled');
+    if (!eo.classList.contains('ghost-btn') || eo.classList.contains('primary-btn')) errs.push('912: the expert menu button is not neutral-styled');
     if (eo !== eo.parentElement.lastElementChild || ab !== eo.parentElement.firstElementChild) errs.push('912: the last System row is not About then Expert menu');
     if (eo.scrollWidth > eo.clientWidth + 1) errs.push('912: the expert menu label is cut');
 """)

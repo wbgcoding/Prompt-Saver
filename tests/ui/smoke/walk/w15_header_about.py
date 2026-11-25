@@ -34,7 +34,7 @@ SECTION = """\
         if (!(hr.right <= close729.getBoundingClientRect().left + 1)) out.errors.push('729: help-open is not left of the close button');
         if (!help729.getAttribute('aria-label') || !help729.title) out.errors.push('729: help-open has no accessible name or tooltip');
         const eo729 = document.getElementById('expert-open');
-        if (!eo729.classList.contains('primary-btn') || !eo729.closest('#updates-field')) out.errors.push('975: the expert menu button is not the primary button of the System line');
+        if (!eo729.classList.contains('ghost-btn') || eo729.classList.contains('primary-btn') || !eo729.closest('#updates-field')) out.errors.push('975: the expert menu button is not a neutral button of the System line');
         const nav729 = eo729.parentElement;
         if (!nav729.classList.contains('update-nav') || nav729.lastElementChild !== eo729 || nav729.firstElementChild.id !== 'about-btn') out.errors.push('the System section does not end with About and Expert menu side by side');
         await click('expert-open');
