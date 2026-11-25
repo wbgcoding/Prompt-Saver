@@ -10,7 +10,7 @@ const BACKUP_BODY: &str = r#"{"prompts":[{"id":"fx1","title":"Fixture","text":"b
 const ENTRY_TEXT: &str = "Hallo {#{Kunde}#} \u{e4}\u{20ac} fixture row";
 
 fn fixture_key() -> [u8; 32] {
-    secret_derive_key("fixture-pw", b"0123456789abcdef").expect("derive")
+    *secret_derive_key("fixture-pw", b"0123456789abcdef").expect("derive")
 }
 
 #[test]
@@ -26,7 +26,7 @@ fn a_frozen_confidential_row_still_reveals_its_text() {
     p.secret = true;
     p.text = VAULT_ENTRY.trim().to_string();
     p.variants = vec![VAULT_ENTRY.trim().to_string()];
-    let (text, variants) = reveal_secret_text(&p, Some(fixture_key())).unwrap();
+    let (text, variants) = reveal_secret_text(&p, Some(&fixture_key())).unwrap();
     // The reveal path also rewrites the old placeholder spelling.
     let shown = "Hallo {?Kunde} \u{e4}\u{20ac} fixture row";
     assert_eq!(text, shown);

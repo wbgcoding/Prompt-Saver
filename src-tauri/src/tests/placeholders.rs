@@ -109,12 +109,12 @@ fn every_inbound_path_upgrades_the_old_spelling() {
 
 #[test]
 fn a_confidential_entry_is_upgraded_where_it_is_read_back() {
-    let key = secret_derive_key("pw", b"0123456789abcdef").expect("derive");
+    let key = *secret_derive_key("pw", b"0123456789abcdef").expect("derive");
     let mut p = test_prompt("a");
     p.secret = true;
     p.text = secret_encrypt("Hi {#{name}#}", &key);
     p.variants = vec![secret_encrypt("Two {#{/date\\}#}", &key)];
-    let (text, variants) = reveal_secret_text(&p, Some(key)).expect("decrypt");
+    let (text, variants) = reveal_secret_text(&p, Some(&key)).expect("decrypt");
     assert_eq!(text, "Hi {?name}");
     assert_eq!(variants, vec!["Two {?@date}".to_string()]);
 }

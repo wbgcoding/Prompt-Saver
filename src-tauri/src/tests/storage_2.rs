@@ -338,7 +338,7 @@ fn password_errors_stay_recognisable_for_the_ui() {
 
 #[test]
 fn secret_encrypt_then_decrypt_round_trips() {
-    let key = secret_derive_key("correct horse", b"0123456789abcdef").expect("derive");
+    let key = *secret_derive_key("correct horse", b"0123456789abcdef").expect("derive");
     let plain = "the real, sensitive text of this prompt";
     let ct = secret_encrypt(plain, &key);
     assert_ne!(ct, plain, "ciphertext must not equal the plain text");
@@ -349,8 +349,8 @@ fn secret_encrypt_then_decrypt_round_trips() {
 #[test]
 fn secret_decrypt_with_wrong_password_fails_cleanly_without_touching_the_entry() {
     let salt = b"0123456789abcdef";
-    let right_key = secret_derive_key("right password", salt).expect("derive");
-    let wrong_key = secret_derive_key("wrong password", salt).expect("derive");
+    let right_key = *secret_derive_key("right password", salt).expect("derive");
+    let wrong_key = *secret_derive_key("wrong password", salt).expect("derive");
     let plain = "do not leak this";
     let ct = secret_encrypt(plain, &right_key);
     let err = secret_decrypt(&ct, &wrong_key).unwrap_err();
@@ -363,9 +363,9 @@ fn secret_decrypt_with_wrong_password_fails_cleanly_without_touching_the_entry()
 #[test]
 fn secret_derive_key_is_deterministic_and_password_sensitive() {
     let salt = b"0123456789abcdef";
-    let a1 = secret_derive_key("same password", salt).expect("derive");
-    let a2 = secret_derive_key("same password", salt).expect("derive");
-    let b = secret_derive_key("different password", salt).expect("derive");
+    let a1 = *secret_derive_key("same password", salt).expect("derive");
+    let a2 = *secret_derive_key("same password", salt).expect("derive");
+    let b = *secret_derive_key("different password", salt).expect("derive");
     assert_eq!(a1, a2, "same password + salt must derive the same key every time");
     assert_ne!(a1, b, "a different password must derive a different key");
 }
@@ -381,7 +381,7 @@ fn reveal_secret_text_passes_through_a_plain_prompt_unchanged() {
 
 #[test]
 fn reveal_secret_text_refuses_a_confidential_prompt_with_no_key() {
-    let key = secret_derive_key("pw", b"0123456789abcdef").expect("derive");
+    let key = *secret_derive_key("pw", b"0123456789abcdef").expect("derive");
     let mut p = test_prompt("a");
     p.secret = true;
     p.text = secret_encrypt("the real text", &key);
@@ -391,12 +391,12 @@ fn reveal_secret_text_refuses_a_confidential_prompt_with_no_key() {
 
 #[test]
 fn reveal_secret_text_decrypts_a_confidential_prompt_and_its_variants_when_unlocked() {
-    let key = secret_derive_key("pw", b"0123456789abcdef").expect("derive");
+    let key = *secret_derive_key("pw", b"0123456789abcdef").expect("derive");
     let mut p = test_prompt("a");
     p.secret = true;
     p.text = secret_encrypt("main entry", &key);
     p.variants = vec![secret_encrypt("entry two", &key), secret_encrypt("entry three", &key)];
-    let (text, variants) = reveal_secret_text(&p, Some(key)).expect("decrypt");
+    let (text, variants) = reveal_secret_text(&p, Some(&key)).expect("decrypt");
     assert_eq!(text, "main entry");
     assert_eq!(variants, vec!["entry two".to_string(), "entry three".to_string()]);
 }
@@ -404,7 +404,7 @@ fn reveal_secret_text_decrypts_a_confidential_prompt_and_its_variants_when_unloc
 #[test]
 fn vault_first_setup_failed_save_leaves_no_salt_or_verifier() {
     let mut settings = Settings::default();
-    let key = secret_derive_key("pw", b"0123456789abcdef").expect("derive");
+    let key = *secret_derive_key("pw", b"0123456789abcdef").expect("derive");
     let verify = secret_encrypt(SECRET_VERIFY_MARKER, &key);
     let r = secret_vault_first_setup(&mut settings, b"0123456789abcdef", verify, |_| false);
     assert_eq!(r, Err("save-failed".to_string()));
@@ -427,7 +427,7 @@ fn vault_first_setup_failed_save_restores_old_empty_values() {
 fn vault_first_setup_success_persists_and_rederives_the_same_key() {
     let mut settings = Settings::default();
     let salt = b"0123456789abcdef";
-    let key = secret_derive_key("pw", salt).expect("derive");
+    let key = *secret_derive_key("pw", salt).expect("derive");
     let verify = secret_encrypt(SECRET_VERIFY_MARKER, &key);
     let mut saved_salt = None;
     let r = secret_vault_first_setup(&mut settings, salt, verify, |s| {
@@ -438,8 +438,8 @@ fn vault_first_setup_success_persists_and_rederives_the_same_key() {
     assert!(saved_salt.is_some(), "the salt was in the settings when they were saved");
     let salt_b64 = settings.ui_texts.get(SECRET_SALT_KEY).cloned().unwrap();
     let verify_b64 = settings.ui_texts.get(SECRET_VERIFY_KEY).cloned().unwrap();
-    assert_eq!(secret_vault_verify("pw", &salt_b64, &verify_b64), Ok(key));
-    assert_eq!(secret_vault_verify("other", &salt_b64, &verify_b64), Err("wrong-password".to_string()));
+    assert_eq!(secret_vault_verify("pw", &salt_b64, &verify_b64).map(|k| *k), Ok(key));
+    assert_eq!(secret_vault_verify("other", &salt_b64, &verify_b64).map(|k| *k), Err("wrong-password".to_string()));
 }
 
 #[test]
@@ -573,7 +573,7 @@ pub(super) fn prompts_json(store: &Store) -> String {
 
 #[test]
 fn set_secret_decrypt_with_a_corrupt_middle_variant_changes_nothing() {
-    let key = secret_derive_key("pw", b"0123456789abcdef").expect("derive");
+    let key = *secret_derive_key("pw", b"0123456789abcdef").expect("derive");
     let mut p = test_prompt("a");
     p.secret = true;
     p.text = secret_encrypt("main", &key);
@@ -590,7 +590,7 @@ fn set_secret_decrypt_with_a_corrupt_middle_variant_changes_nothing() {
 
 #[test]
 fn older_versions_of_a_prompt_made_confidential_are_sealed_with_the_vault_key() {
-    let key = secret_derive_key("pw", b"0123456789abcdef").expect("derive");
+    let key = *secret_derive_key("pw", b"0123456789abcdef").expect("derive");
     let mut conn = Connection::open_in_memory().unwrap();
     assert!(db_conn_init_schema(&conn));
     db_add_version(&conn, "a", 1, "Name", "old api key", &["old variant".to_string()], 20).unwrap();
@@ -602,18 +602,18 @@ fn older_versions_of_a_prompt_made_confidential_are_sealed_with_the_vault_key() 
     let (text, variants) = (dec_str(&raw.0), dec_str(&raw.1));
     assert!(!text.contains("old api key") && !variants.contains("old variant"));
     let v = db_list_versions(&conn, "a");
-    let (t, vars) = open_snapshot(&v[0].text, &v[0].variants, Some(key)).unwrap();
+    let (t, vars) = open_snapshot(&v[0].text, &v[0].variants, Some(&key)).unwrap();
     assert_eq!((t.as_str(), vars), ("old api key", vec!["old variant".to_string()]));
     assert_eq!(db_list_versions(&conn, "b")[0].text, "other prompt", "other prompts stay as they were");
     // Running it again must not seal twice.
     db_seal_versions(&mut conn, "a", &key).unwrap();
     let v = db_list_versions(&conn, "a");
-    assert_eq!(open_snapshot(&v[0].text, &v[0].variants, Some(key)).unwrap().0, "old api key");
+    assert_eq!(open_snapshot(&v[0].text, &v[0].variants, Some(&key)).unwrap().0, "old api key");
 }
 
 #[test]
 fn set_secret_save_failure_restores_the_prompt_in_both_directions() {
-    let key = secret_derive_key("pw", b"0123456789abcdef").expect("derive");
+    let key = *secret_derive_key("pw", b"0123456789abcdef").expect("derive");
     let mut plain = test_prompt("a");
     plain.text = "plain main".into();
     plain.variants = vec!["v1".into(), "v2".into()];
@@ -636,7 +636,7 @@ fn set_secret_save_failure_restores_the_prompt_in_both_directions() {
 
 #[test]
 fn set_secret_success_changes_text_variants_and_flag_together() {
-    let key = secret_derive_key("pw", b"0123456789abcdef").expect("derive");
+    let key = *secret_derive_key("pw", b"0123456789abcdef").expect("derive");
     let mut plain = test_prompt("a");
     plain.text = "plain main".into();
     plain.variants = vec!["v1".into(), "v2".into()];
@@ -653,7 +653,7 @@ fn set_secret_success_changes_text_variants_and_flag_together() {
 
 #[test]
 fn secret_encrypt_if_plain_never_double_encrypts_an_already_sealed_value() {
-    let key = secret_derive_key("pw", b"0123456789abcdef").expect("derive");
+    let key = *secret_derive_key("pw", b"0123456789abcdef").expect("derive");
     let plain = "a version-history snapshot from before this entry was confidential";
     // A snapshot taken while NOT yet confidential: plain text, must be encrypted.
     let sealed_once = secret_encrypt_if_plain(plain, &key);
@@ -673,7 +673,7 @@ fn a_confidential_prompt_never_serializes_its_plain_text_to_disk() {
     // save_prompts ultimately serializes the same Prompt struct this builds --
     // this proves the plain text is nowhere in that serialized form once the
     // entry is confidential, only the ciphertext (and the unrelated name).
-    let key = secret_derive_key("vault password", b"0123456789abcdef").expect("derive");
+    let key = *secret_derive_key("vault password", b"0123456789abcdef").expect("derive");
     let secret_value = "the confidential text nobody but the vault password should reveal";
     let mut p = test_prompt("a");
     p.name = "Ordinary visible name".into();

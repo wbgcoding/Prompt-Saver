@@ -16,8 +16,8 @@ pub(crate) async fn get_prompt(state: State<'_, Db>, id: String) -> Result<Optio
         return Ok(Some(p.clone()));
     }
     let key = secret_session_key(secret_timeout_min(&store.settings));
-    let (text, variants) = reveal_secret_text(p, key)?;
-    let (notes, caption) = reveal_secret_notes_caption(p, key)?;
+    let (text, variants) = reveal_secret_text(p, key.as_deref())?;
+    let (notes, caption) = reveal_secret_notes_caption(p, key.as_deref())?;
     let mut plain = p.clone();
     plain.text = text;
     plain.variants = variants;
@@ -1212,7 +1212,7 @@ pub(crate) fn edited_text_and_variants(
     p: &Prompt,
     text: Option<String>,
     variants: Option<Vec<String>>,
-    secret_key: Option<[u8; 32]>,
+    secret_key: Option<&[u8; 32]>,
 ) -> Result<(String, Vec<String>), String> {
     if text.is_none() && variants.is_none() {
         return Ok((p.text.clone(), p.variants.clone()));
@@ -1241,7 +1241,7 @@ pub(crate) fn edited_text_and_variants(
 // the window only ever holds them in the clear while the vault is open, so a write that arrives
 // while it is locked (a hotkey or rotate toggle sends the window's blank copy) must not replace
 // the stored value: it is kept. The same when the stored value does not open with this key.
-pub(crate) fn edited_aux_field(p: &Prompt, stored: &str, incoming: Option<String>, secret_key: Option<[u8; 32]>) -> String {
+pub(crate) fn edited_aux_field(p: &Prompt, stored: &str, incoming: Option<String>, secret_key: Option<&[u8; 32]>) -> String {
     let Some(new) = incoming else {
         return stored.to_string();
     };
@@ -1264,7 +1264,7 @@ pub(crate) fn edited_aux_field(p: &Prompt, stored: &str, incoming: Option<String
 // The recognized picture text of a replaced image, as the entry stores it: sealed for a
 // confidential one, dropped while the vault is locked (it is only a search index and is rebuilt
 // by the backfill once the vault is open).
-pub(crate) fn stored_image_text(p: &Prompt, text: String, secret_key: Option<[u8; 32]>) -> String {
+pub(crate) fn stored_image_text(p: &Prompt, text: String, secret_key: Option<&[u8; 32]>) -> String {
     if !p.secret {
         return text;
     }
@@ -1282,7 +1282,7 @@ fn slim_one(state: &State<'_, Db>, p: &Prompt) -> SlimPrompt {
         let store = lock(state);
         secret_session_key(secret_timeout_min(&store.settings))
     };
-    slim_prompts(std::slice::from_ref(p), key).remove(0)
+    slim_prompts(std::slice::from_ref(p), key.as_deref()).remove(0)
 }
 
 // Async: same reason as add_prompt, and one parameter per editable field.
@@ -1451,7 +1451,7 @@ pub(crate) async fn update_prompt(
                 let staged_valid = staged_cur.as_ref().is_some_and(|(i, f, c)| *i == p.image && *f == p.file_path && *c == p.icon_path);
                 // A confidential entry's text/variants must never land in storage
                 // as whatever the editor sent (see edited_text_and_variants).
-                let (text, variants) = edited_text_and_variants(p, text, variants, secret_key)?;
+                let (text, variants) = edited_text_and_variants(p, text, variants, secret_key.as_deref())?;
                 p.name = crate::md_sync::sync_clean_name(&name);
                 p.text = text;
                 p.color = valid_tag_color(&color).unwrap_or_else(|_| original.color.clone());
@@ -1470,7 +1470,7 @@ pub(crate) async fn update_prompt(
                         Some(t) if staged_valid && staged_ocr_on == ocr_index_on && staged_ocr_max == ocr_max_chars => t.clone(),
                         _ => String::new(),
                     };
-                    p.image_text = stored_image_text(p, fresh, secret_key);
+                    p.image_text = stored_image_text(p, fresh, secret_key.as_deref());
                 }
                 if let Some(si) = show_image { p.show_image = si; }
                 if let Some(ci) = copy_image { p.copy_image = ci; }
@@ -1502,7 +1502,7 @@ pub(crate) async fn update_prompt(
                     p.media_height = h;
                     p.media_size_bytes = sz;
                 }
-                p.caption = edited_aux_field(p, &original.caption, caption, secret_key);
+                p.caption = edited_aux_field(p, &original.caption, caption, secret_key.as_deref());
                 if let Some(cs) = caption_size { p.caption_size = clamp_caption_size(cs); }
                 if let Some(f) = font { p.font = f; }
                 if let Some(fs) = font_size {
@@ -1510,7 +1510,7 @@ pub(crate) async fn update_prompt(
                 }
                 if let Some(fav) = favorite { p.favorite = fav; }
                 if let Some(t) = tags { p.tags = t; }
-                p.notes = edited_aux_field(p, &original.notes, notes, secret_key);
+                p.notes = edited_aux_field(p, &original.notes, notes, secret_key.as_deref());
                 if let Some(hp) = &hotkey_paste { p.hotkey_paste = sanitize_hotkey_mode(hp); }
                 // Only a real change re-arms; every save would otherwise churn
                 // through unregister/register for nothing.
@@ -1609,7 +1609,7 @@ pub(crate) async fn list_versions(app: AppHandle, state: State<'_, Db>, prompt_i
     let list = db_conn(&app).map(|c| db_list_versions(&c, &prompt_id)).unwrap_or_default();
     let mut opened = Vec::with_capacity(list.len());
     for mut v in list {
-        match open_snapshot(&v.text, &v.variants, key) {
+        match open_snapshot(&v.text, &v.variants, key.as_deref()) {
             Ok((text, variants)) => {
                 (v.text, v.variants) = (text, variants);
                 opened.push(v);
@@ -1662,7 +1662,7 @@ pub(crate) async fn restore_version(app: AppHandle, state: State<'_, Db>, versio
         // Plain from here on: a sealed snapshot is opened (or refused while locked)
         // whatever the entry's flag says now, so ciphertext can never be written
         // into an entry that is not confidential.
-        let (text, variants) = open_snapshot(&text, &variants, secret_key)?;
+        let (text, variants) = open_snapshot(&text, &variants, secret_key.as_deref())?;
         if let Some(p) = store.prompts.iter_mut().find(|p| p.id == pid) {
             let original = p.clone();
             // A locked vault refuses before anything is written, so no snapshot row exists for a
@@ -1684,10 +1684,10 @@ pub(crate) async fn restore_version(app: AppHandle, state: State<'_, Db>, versio
             // ciphertext readable with the current vault key. The entry stays confidential after a
             // restore, so plain text is encrypted here and ciphertext is kept as is.
             let (text, variants) = if p.secret {
-                let Some(key) = secret_key else {
+                let Some(key) = secret_key.as_deref() else {
                     return Err("secret-locked".to_string());
                 };
-                let variants = variants.iter().map(|v| secret_encrypt_if_plain(v, &key)).collect();
+                let variants = variants.iter().map(|v| secret_encrypt_if_plain(v, key)).collect();
                 (secret_encrypt_if_plain(&text, &key), variants)
             } else {
                 (text, variants)
@@ -1707,11 +1707,11 @@ pub(crate) async fn restore_version(app: AppHandle, state: State<'_, Db>, versio
             // The editor shows and re-saves plain text: the stored prompt keeps its
             // ciphertext, the copy handed back is opened with the same key.
             if p.secret {
-                if let Some(key) = secret_key {
+                if let Some(key) = secret_key.as_deref() {
                     // Both values were sealed with this key a moment ago, so they open; the
                     // fallback only keeps the type honest.
-                    clone.text = reveal_if_sealed(&clone.text, &key).unwrap_or_else(|_| clone.text.clone());
-                    clone.variants = clone.variants.iter().map(|v| reveal_if_sealed(v, &key).unwrap_or_else(|_| v.clone())).collect();
+                    clone.text = reveal_if_sealed(&clone.text, key).unwrap_or_else(|_| clone.text.clone());
+                    clone.variants = clone.variants.iter().map(|v| reveal_if_sealed(v, key).unwrap_or_else(|_| v.clone())).collect();
                 }
             }
             // A failed save rolls the live entry back, as in update_prompt, or the UI shows a restored
@@ -1818,7 +1818,7 @@ pub(crate) async fn restore_version_as_new(app: AppHandle, state: State<'_, Db>,
         if source.secret && key.is_none() {
             return Err("secret-locked".to_string());
         }
-        let (text, variants) = open_snapshot(&text, &variants, key)?;
+        let (text, variants) = open_snapshot(&text, &variants, key.as_deref())?;
         let mut prompt = build_restored_prompt(&source, &name, text, variants, &suffix);
         if source.secret {
             if let Some(k) = key {

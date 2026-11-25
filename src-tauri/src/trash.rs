@@ -107,7 +107,7 @@ pub(crate) async fn restore_prompt(app: AppHandle, state: State<'_, Db>, id: Str
             save_settings_then_rows(&app, st, &original_settings, |s| save_prompts_and_trash(&app, s))
         })?;
         let secret_key = secret_session_key(secret_timeout_min(&store.settings));
-        (AppState { prompts: slim_prompts(&store.prompts, secret_key), settings: webview_settings(&store.settings) }, true)
+        (AppState { prompts: slim_prompts(&store.prompts, secret_key.as_deref()), settings: webview_settings(&store.settings) }, true)
     };
     if restored {
         rearm_hotkeys(&app); // The restored prompt's own hotkey, if any, is free again to re-claim
@@ -394,7 +394,7 @@ pub(crate) async fn restore_prompts_batch(app: AppHandle, state: State<'_, Db>, 
             save_settings_then_rows(&app, st, &original_settings, |s| save_prompts_and_trash(&app, s))
         })?;
         let secret_key = secret_session_key(secret_timeout_min(&store.settings));
-        AppState { prompts: slim_prompts(&store.prompts, secret_key), settings: webview_settings(&store.settings) }
+        AppState { prompts: slim_prompts(&store.prompts, secret_key.as_deref()), settings: webview_settings(&store.settings) }
     };
     rearm_hotkeys(&app);
     rebuild_tray(&app);

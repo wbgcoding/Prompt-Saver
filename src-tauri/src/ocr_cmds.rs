@@ -521,7 +521,7 @@ pub(crate) fn resolved_image_text(new_image: &str, ocr_index_on: bool, recognize
 // search asks the backend for this one field.
 // A confidential entry keeps that text sealed: it is opened with the session key for the
 // comparison and skipped while the vault is locked, so a locked search never matches it.
-pub(crate) fn image_text_matches(prompts: &[Prompt], ocr_index_on: bool, query: &str, secret_key: Option<[u8; 32]>) -> Vec<String> {
+pub(crate) fn image_text_matches(prompts: &[Prompt], ocr_index_on: bool, query: &str, secret_key: Option<&[u8; 32]>) -> Vec<String> {
     if !ocr_index_on {
         return Vec::new();
     }
@@ -542,7 +542,7 @@ pub(crate) fn search_image_text(state: State<Db>, query: String) -> Vec<String> 
     let store = lock(&state);
     let ocr_index_on = store.settings.ui_flags.get("ocrIndex").copied().unwrap_or(false);
     let key = secret_session_key(secret_timeout_min(&store.settings));
-    image_text_matches(&store.prompts, ocr_index_on, &query, key)
+    image_text_matches(&store.prompts, ocr_index_on, &query, key.as_deref())
 }
 
 // Set by cancel_ocr_index_backfill, polled between pictures in the loop below.

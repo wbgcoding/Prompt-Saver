@@ -203,7 +203,7 @@ impl From<&Prompt> for SlimPrompt {
 // frontend while locked: text/variants are blanked, so a locked entry cannot be searched,
 // previewed or copied from the window's JSON state. Unlocked, the text is decrypted here and
 // flows like any other prompt.
-pub(crate) fn slim_prompts(prompts: &[Prompt], secret_key: Option<[u8; 32]>) -> Vec<SlimPrompt> {
+pub(crate) fn slim_prompts(prompts: &[Prompt], secret_key: Option<&[u8; 32]>) -> Vec<SlimPrompt> {
     prompts
         .iter()
         .map(|p| {
@@ -252,7 +252,7 @@ pub(crate) async fn get_state(state: State<'_, Db>) -> Result<AppState, String> 
     let secret_key = secret_session_key(secret_timeout_min(&store.settings));
     Ok(AppState {
         prompts: {
-            let slim = slim_prompts(&store.prompts, secret_key);
+            let slim = slim_prompts(&store.prompts, secret_key.as_deref());
             prune_image_revs(&store.prompts);
             slim
         },
@@ -302,7 +302,7 @@ pub(crate) async fn launcher_items(state: State<'_, Db>) -> Result<LauncherState
                 // Same rule as the library search: a confidential entry with no key
                 // available drops out of the list entirely, rather than showing its
                 // ciphertext as if it were the real body.
-                let text = if p.secret { reveal_secret_text(p, key).ok()?.0 } else { p.text.clone() };
+                let text = if p.secret { reveal_secret_text(p, key.as_deref()).ok()?.0 } else { p.text.clone() };
                 Some(LauncherItem { id: p.id.clone(), name: p.name.clone(), text, color: p.color.clone() })
             })
             .collect(),
