@@ -53,6 +53,7 @@ export default {
     exportTxt: "TXT",
     exportJson: "JSON",
     exportBtn: "Eksportuj",
+    exportDialogBtn: "Eksportuj…",
     exportFormatLabel: "Format eksportu",
     import: "Importuj",
     imported: "Zaimportowano {n} promptów",

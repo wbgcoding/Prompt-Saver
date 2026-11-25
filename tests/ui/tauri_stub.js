@@ -921,6 +921,10 @@ const RESULTS = {
   // 339: records the format/ids the caller asked for so a probe can assert on
   // it, and returns a count the same shape the real command would (selection
   // size, or the whole fixture library when no ids were passed).
+  pick_export_file: () => {
+    window.__EXPORT_PICKED__ = (window.__EXPORT_PICKED__ || 0) + 1;
+    return window.__PICK_EXPORT_FORMAT__ || "json";
+  },
   export_prompts: (a) => {
     window.__EXPORT_CALL__ = a || {};
     return (a && Array.isArray(a.ids)) ? a.ids.length : PROMPTS.length;

@@ -930,10 +930,10 @@ snapshot.
 
 Plain CSV, TXT or JSON export for the text alone, or a full backup file with
 everything: tiles, views, layouts, colors, styles, and language. A single
-"Export" button and a format dropdown replace three separate buttons; JSON is
+"Export…" button replaces three separate buttons and the save dialog picks the format (JSON, CSV or TXT, by the file extension); JSON is
 the only one of the three that can carry the full rotation texts of a tile
 with rotation, tags, notes, a hotkey, and color, rather than joining them into one
-field the way CSV and TXT have to. JSON is the default format of the "Export" button and keeps every detail of a prompt; CSV and TXT stay available in the dropdown. Images never travel in any of the three,
+field the way CSV and TXT have to. JSON is the first format in the save dialog and keeps every detail of a prompt; CSV and TXT stay available there. Images never travel in any of the three,
 to keep the file small; use a full backup for those. Importing decides CSV or
 JSON by looking at the file itself, never its extension, and shows a preview
 first: every incoming item's name and whether it would land as a duplicate,
@@ -1736,10 +1736,10 @@ diesen einen Prompt direkt aus der Liste wiederherzustellen statt der
 ganzen Sicherung.
 
 **Import & Export**: CSV, TXT oder JSON für den reinen Text, volle Sicherung
-für alles. Ein Export-Button und eine Formatauswahl ersetzen die drei früheren
-Einzelknöpfe; nur JSON trägt die Rotationstexte einer Kachel mit Rotation, Tags,
+für alles. Ein Knopf „Exportieren…“ ersetzt die drei früheren
+Einzelknöpfe, das Format wählst du im Speichern-Dialog über die Dateiendung; nur JSON trägt die Rotationstexte einer Kachel mit Rotation, Tags,
 Notiz, Tastenkürzel und Farbe vollständig, statt sie wie CSV und TXT in ein
-Feld zu quetschen. JSON ist das Standardformat des Export-Buttons und behält jedes Detail eines Prompts; CSV und TXT bleiben in der Auswahl verfügbar. Bilder reisen in keinem der drei mit, dafür gibt es die
+Feld zu quetschen. JSON steht im Speichern-Dialog an erster Stelle und behält jedes Detail eines Prompts; CSV und TXT bleiben dort verfügbar. Bilder reisen in keinem der drei mit, dafür gibt es die
 volle Sicherung. Beim Import entscheidet der Dateiinhalt zwischen CSV und
 JSON, nie die Dateiendung, und zeigt vorher eine Vorschau mit Name und
 Duplikat-Kennzeichnung; eine volle Sicherung stellt direkt wieder her. Ändert

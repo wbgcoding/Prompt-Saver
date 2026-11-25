@@ -1007,6 +1007,7 @@ pub fn run() {
             autostart::autostart_effective,
             autostart::set_start_minimized,
             import_export::export_prompts,
+            import_export::pick_export_file,
             import_export::preview_import,
             import_export::import_prompts,
             import_export::preview_import_folder,

@@ -31,6 +31,7 @@ export default {
     exportTxt: "TXT",
     exportJson: "JSON",
     exportBtn: "Exporter",
+    exportDialogBtn: "Exporter…",
     exportFormatLabel: "Format d'export",
     import: "Importer",
     imported: "{n} prompts importés",

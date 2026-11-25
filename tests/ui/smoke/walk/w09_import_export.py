@@ -84,36 +84,24 @@ SECTION = """\
         }
       }
     }
-    // 339: settings export control -- one "Export" button plus a CSV/TXT/JSON
-    // format select (replaces the old two hard-coded CSV/TXT buttons).
+    // 339, 384: one "Export..." button, no format select; the save dialog picks the format
+    // and the question about confidential entries follows the pick.
     {
-      const fmtSel = document.getElementById('export-format');
       const expBtn = document.getElementById('export-btn');
-      if (!fmtSel || !expBtn) {
-        out.errors.push('the settings export control (format select + button) is missing');
+      if (!expBtn) {
+        out.errors.push('the settings export button is missing');
       } else {
-        const optValues = [...fmtSel.options].map(o => o.value);
-        if (!['csv', 'txt', 'json'].every(v => optValues.includes(v))) {
-          out.errors.push('the export format select is missing csv/txt/json, has: ' + optValues.join(','));
-        }
-        // 371, 726: the format select follows the Export button in the pair --
-        // neither element sets its own tabindex, so document order is also tab order here.
-        const posFmtExp = expBtn.compareDocumentPosition(fmtSel);
-        if (!(posFmtExp & Node.DOCUMENT_POSITION_FOLLOWING)) {
-          out.errors.push('the export format select does not follow the Export button');
-        }
-        if (fmtSel.hasAttribute('tabindex') || expBtn.hasAttribute('tabindex')) {
-          out.errors.push('an explicit tabindex on the format select or Export button would override document-order tabbing');
-        }
-        // 911: a fresh settings open preselects the lossless format.
-        if (fmtSel.value !== 'json') out.errors.push('911: the export format starts on "' + fmtSel.value + '", expected json');
-        window.__EXPORT_CALL__ = null;
-        fmtSel.value = 'json';
-        fmtSel.dispatchEvent(new Event('change', { bubbles: true }));
-        expBtn.click();
-        await sleep(200);
-        if (!window.__EXPORT_CALL__ || window.__EXPORT_CALL__.format !== 'json') {
-          out.errors.push('choosing JSON and clicking Export did not call export_prompts with format "json"');
+        if (document.getElementById('export-format')) out.errors.push('384: the export format select is still there');
+        if (expBtn.hasAttribute('tabindex')) out.errors.push('an explicit tabindex on the Export button would override document-order tabbing');
+        if (!/\u2026$/.test(expBtn.textContent.trim())) out.errors.push('384: the Export button label does not end in an ellipsis: ' + expBtn.textContent);
+        for (const fmt of ['json', 'csv', 'txt']) {
+          window.__EXPORT_CALL__ = null;
+          window.__PICK_EXPORT_FORMAT__ = fmt;
+          expBtn.click();
+          await sleep(250);
+          if (!window.__EXPORT_CALL__ || window.__EXPORT_CALL__.format !== fmt || window.__EXPORT_CALL__.picked !== true) {
+            out.errors.push('384: picking a ' + fmt + ' file did not call export_prompts with that format for the picked file');
+          }
         }
         window.__PICK_EXPORT_FORMAT__ = null;
       }

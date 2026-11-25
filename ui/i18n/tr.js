@@ -53,6 +53,7 @@ export default {
     exportTxt: "TXT",
     exportJson: "JSON",
     exportBtn: "Dışa aktar",
+    exportDialogBtn: "Dışa aktar…",
     exportFormatLabel: "Dışa aktarma biçimi",
     import: "İçe aktar",
     imported: "{n} istem içe aktarıldı",

@@ -237,6 +237,7 @@
     "allow-autostart-effective",
     "allow-set-start-minimized",
     "allow-export-prompts",
+    "allow-pick-export-file",
     "allow-preview-import",
     "allow-import-prompts",
     "allow-preview-import-folder",

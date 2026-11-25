@@ -53,6 +53,7 @@ export default {
     exportTxt: "TXT",
     exportJson: "JSON",
     exportBtn: "导出",
+    exportDialogBtn: "导出…",
     exportFormatLabel: "导出格式",
     import: "导入",
     imported: "{n} 条提示词已导入",

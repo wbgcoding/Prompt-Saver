@@ -46,11 +46,15 @@ export function hideSettings() {
 }
 
 // ---- Settings actions ----
-export async function runExport(format) {
-  const includeSecrets = await confirmSecretExport(null, format);
-  if (includeSecrets === null) return;
+// One Export button: the save dialog offers JSON, CSV and TXT and the picked extension is the
+// format. The question about confidential entries comes after the pick, once the format is known.
+export async function runExport() {
   try {
-    await withDialog(() => invoke("export_prompts", { format, includeSecrets }));
+    const format = await withDialog(() => invoke("pick_export_file"));
+    if (!format) return;
+    const includeSecrets = await confirmSecretExport(null, format);
+    if (includeSecrets === null) return;
+    await invoke("export_prompts", { format, includeSecrets, picked: true });
   } catch (err) {
     if (String(err) !== "canceled") toast(t("exportFailed"));
   }
@@ -636,7 +640,6 @@ export function bindSettingsPanel() {
   attachSelectPicker($("theme-select"));
   attachSelectPicker($("lang-select"));
 
-  attachSelectPicker($("export-format"));
 
   // Interface size: a percentage-preset select mirroring the expert scale.
   fillScaleSelect("ui-scale", "uiScale");

@@ -488,7 +488,57 @@ pub(crate) fn filter_export_secrets(prompts: Vec<Prompt>, include_secrets: bool)
     }
 }
 
+// The export format a file name asks for: its extension, any letter case.
+pub(crate) fn export_format_for_path(path: &Path) -> Option<&'static str> {
+    let ext = path.extension()?.to_str()?.to_ascii_lowercase();
+    match ext.as_str() {
+        "json" => Some("json"),
+        "csv" => Some("csv"),
+        "txt" => Some("txt"),
+        _ => None,
+    }
+}
+
+// The file the user picked in the save dialog, kept until export_prompts writes to it. The
+// renderer never names a path itself: it only learns the format and then asks for that file.
+static PICKED_EXPORT: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+// One save dialog for the settings export: JSON, CSV and TXT filters, the format follows
+// the picked extension. A name without one of the three extensions becomes a JSON file.
+// Returns the format so the caller can ask about confidential entries before writing.
+#[tauri::command]
+pub(crate) async fn pick_export_file(app: AppHandle) -> Result<String, String> {
+    let dialog_app = app.clone();
+    let file = tauri::async_runtime::spawn_blocking(move || {
+        crate::floating::on_dialog_thread(move || {
+            file_dialog(&dialog_app)
+                .set_file_name(format!("{}.json", brand::ITEM_PLURAL))
+                .add_filter("JSON", &["json"])
+                .add_filter("CSV", &["csv"])
+                .add_filter("TXT", &["txt"])
+                .save_file()
+        })
+        .flatten()
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    let mut path = file.ok_or_else(|| "canceled".to_string())?;
+    let format = match export_format_for_path(&path) {
+        Some(f) => f,
+        None => {
+            let mut name = path.into_os_string();
+            name.push(".json");
+            path = PathBuf::from(name);
+            "json"
+        }
+    };
+    *PICKED_EXPORT.lock().unwrap_or_else(|e| e.into_inner()) = Some(path);
+    Ok(format.to_string())
+}
+
 // Async: building the export (base64 images) + writing it stays off the UI thread.
+// `picked` writes to the file pick_export_file just returned instead of opening a dialog;
+// the format then follows that file's extension.
 #[tauri::command]
 pub(crate) async fn export_prompts(
     app: AppHandle,
@@ -496,7 +546,17 @@ pub(crate) async fn export_prompts(
     format: String,
     ids: Option<Vec<String>>,
     include_secrets: Option<bool>,
+    picked: Option<bool>,
 ) -> Result<usize, String> {
+    let picked_path = if picked == Some(true) {
+        Some(PICKED_EXPORT.lock().unwrap_or_else(|e| e.into_inner()).take().ok_or_else(|| "canceled".to_string())?)
+    } else {
+        None
+    };
+    let format = match &picked_path {
+        Some(p) => export_format_for_path(p).unwrap_or("json").to_string(),
+        None => format,
+    };
     let (content, count) = {
         let store = lock(&state);
         // An explicit id list exports only the selection; otherwise everything.
@@ -533,20 +593,25 @@ pub(crate) async fn export_prompts(
         };
         (content, resolved.len())
     };
-    // The save dialog is modal: it waits on a blocking thread, not on an async worker.
-    let dialog_app = app.clone();
-    let dialog_format = format.clone();
-    let file = tauri::async_runtime::spawn_blocking(move || {
-        crate::floating::on_dialog_thread(move || {
-        file_dialog(&dialog_app)
-            .set_file_name(format!("{}.{}", brand::ITEM_PLURAL, dialog_format))
-            .add_filter(dialog_format.to_uppercase(), &[dialog_format.as_str()])
-            .save_file()
-        })
-        .flatten()
-    })
-    .await
-    .map_err(|e| e.to_string())?;
+    let file = match picked_path {
+        Some(p) => Some(p),
+        // The save dialog is modal: it waits on a blocking thread, not on an async worker.
+        None => {
+            let dialog_app = app.clone();
+            let dialog_format = format.clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                crate::floating::on_dialog_thread(move || {
+                    file_dialog(&dialog_app)
+                        .set_file_name(format!("{}.{}", brand::ITEM_PLURAL, dialog_format))
+                        .add_filter(dialog_format.to_uppercase(), &[dialog_format.as_str()])
+                        .save_file()
+                })
+                .flatten()
+            })
+            .await
+            .map_err(|e| e.to_string())?
+        }
+    };
     match file {
         Some(path) => {
             write_bytes_atomic(&path, content.as_bytes()).map_err(|e| e.to_string())?;

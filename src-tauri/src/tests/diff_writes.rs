@@ -1237,7 +1237,7 @@ fn forwarded_backup_restore_runs_off_the_async_runtime() {
 #[test]
 fn modal_file_dialogs_wait_on_a_blocking_thread() {
     let cases: [(&str, &str, &[&str]); 2] = [
-        (include_str!("../import_export.rs"), "import_export", &["export_prompts", "preview_import", "preview_import_folder"]),
+        (include_str!("../import_export.rs"), "import_export", &["export_prompts", "pick_export_file", "preview_import", "preview_import_folder"]),
         (include_str!("../vault.rs"), "vault", &["export_all", "pick_backup_file", "export_settings_only", "pick_settings_import_file"]),
     ];
     for (src, file, names) in cases {

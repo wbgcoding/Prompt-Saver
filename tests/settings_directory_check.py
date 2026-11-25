@@ -42,7 +42,7 @@ MAIN_NC = "\n".join(l for l in MAIN_NC.splitlines() if not l.lstrip().startswith
 # side. Kept here, by hand, for the same reason: whether something counts as
 # "a setting worth finding" is a product judgement call, not text matching.
 NOT_A_SETTING = {
-    "import-btn", "export-format", "export-btn", "settings-backup-btn", "settings-stats-btn",
+    "import-btn", "export-btn", "settings-backup-btn", "settings-stats-btn",
     "about-btn", "update-btn", "update-version",
     "help-open", "expert-open", "reset-settings",
     "delete-data", "hotkey-clear", "hotkey-list-btn", "voice-hotkey-clear",

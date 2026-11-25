@@ -53,6 +53,7 @@ export default {
     exportTxt: "TXT",
     exportJson: "JSON",
     exportBtn: "エクスポート",
+    exportDialogBtn: "エクスポート…",
     exportFormatLabel: "エクスポート形式",
     import: "インポート",
     imported: "{n}件のプロンプトをインポートしました",

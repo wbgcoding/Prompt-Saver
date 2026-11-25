@@ -1239,3 +1239,18 @@ fn a_restore_drops_the_fallback_files_of_the_halves_it_replaced() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn the_export_format_follows_the_picked_extension() {
+    let f = |p: &str| export_format_for_path(Path::new(p));
+    assert_eq!(f("C:\\out\\prompts.json"), Some("json"));
+    assert_eq!(f("C:\\out\\prompts.csv"), Some("csv"));
+    assert_eq!(f("C:\\out\\prompts.txt"), Some("txt"));
+    assert_eq!(f("prompts.CSV"), Some("csv"), "letter case does not matter");
+    assert_eq!(f("prompts.Txt"), Some("txt"));
+    assert_eq!(f("a.b.json"), Some("json"), "only the last extension counts");
+    assert_eq!(f("prompts"), None);
+    assert_eq!(f("prompts.md"), None);
+    assert_eq!(f("prompts."), None);
+    assert_eq!(f(".json"), None, "a bare dot name has no extension");
+}
