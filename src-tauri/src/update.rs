@@ -267,17 +267,6 @@ pub(crate) fn set_ui_flag(app: AppHandle, state: State<Db>, key: String, enabled
     let is_tray = key == "trayRecent" || key == "trayFavs" || key == TRAY_CUSTOM_MENU_KEY;
     let is_folders = key == "folders";
     let is_sync_enable = key == "promptSync" && enabled; // Prompt-folders-as-Markdown
-    // Turning this on while demo mode is active is what enable_demo_mode/disable_demo_mode's
-    // real-instance check exists to prevent: a second process started once this is allowed
-    // would resolve the redirect per write like the first, so once either flips it, the other's
-    // writes land in the wrong store. Defense in depth next to that check; this one is only a
-    // settings read, not proof that an instance runs.
-    if key == "allowMultipleInstances" && enabled {
-        let store = lock(&state);
-        if store.settings.ui_flags.get("demoMode").copied().unwrap_or(false) {
-            return Err("demo-mode-active".to_string());
-        }
-    }
     // The activation work below (a full backup, then one file per prompt) takes as long as the
     // library is large, so it runs on a snapshot taken under a short lock, like
     // spawn_sync_write_all: otherwise every copy, save and other window would wait for it.

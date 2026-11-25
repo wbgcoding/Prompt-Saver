@@ -572,10 +572,9 @@ export const HELP_CONTENT = {
       whatItIs: "System settings cover app-wide behavior that is not about any single tile.",
       howTo: ["Open the expert menu's System group for the data folder, taskbar progress and the video tools download."],
       whatHappens:
-        "The update check in Settings → System never installs anything without asking first. Changing the data folder moves the existing database there. Allowing multiple instances takes a restart. Long jobs can fill the taskbar icon as a progress bar and show the time left.",
+        "The update check in Settings → System never installs anything without asking first. Changing the data folder moves the existing database there. Long jobs can fill the taskbar icon as a progress bar and show the time left.",
       settings: [
         "Data folder, taskbar progress, video tools download: Expert menu → System & data → System",
-        "Allow multiple instances: Expert menu → System & data → Troubleshooting",
       ],
     },
     {
@@ -1353,10 +1352,9 @@ export const HELP_CONTENT = {
       whatItIs: "System-Einstellungen betreffen das Verhalten der ganzen App, nicht einer einzelnen Kachel.",
       howTo: ["Die System-Gruppe des Expertenmenüs für Tastaturnavigation, Daten-Ordner, Fortschritt am Taskleistensymbol und den Download der Video-Werkzeuge öffnen."],
       whatHappens:
-        "Die Update-Suche unter Einstellungen → System installiert nie etwas, ohne vorher zu fragen. Ein Wechsel des Daten-Ordners verschiebt die bestehende Datenbank dorthin. Mehrere Instanzen zuzulassen braucht einen Neustart. Lange Aufgaben können das Taskleistensymbol als Fortschrittsbalken füllen und die Restzeit schätzen.",
+        "Die Update-Suche unter Einstellungen → System installiert nie etwas, ohne vorher zu fragen. Ein Wechsel des Daten-Ordners verschiebt die bestehende Datenbank dorthin. Lange Aufgaben können das Taskleistensymbol als Fortschrittsbalken füllen und die Restzeit schätzen.",
       settings: [
         "Tastaturnavigation, Daten-Ordner, Fortschritt am Taskleistensymbol, Download der Video-Werkzeuge: Expertenmenü → System & Daten → System",
-        "Mehrere Instanzen erlauben: Expertenmenü → System & Daten → Fehlersuche",
       ],
     },
     {

@@ -370,21 +370,17 @@ export function syncRowReset(kind, key) {
   if (btn) btn.classList.toggle("hidden", !isRowChanged(kind, key));
 }
 // What a flag write owes beyond the write itself, shared by the row's switch, the per-row reset
-// and the category reset: the message for a refused write, the restart hint and the offer to
+// and the category reset: the message for a refused write and the offer to
 // clear the clipboard inbox once its watcher is off.
 async function afterFlagWrite(key, enabled, accepted, err) {
   if (!accepted) {
     const msg = String(err);
     if (msg.startsWith("sync-backup-failed")) toast(t("syncBackupFailed"));
     else if (msg.startsWith("sync-write-failed")) toast(t("syncWriteFailed"));
-    else if (msg === "demo-mode-active") toast(t("demoModeMultipleInstances"));
     else if (msg === "save-failed") toast(t("persistFailed"));
     else errToast(err);
     return;
   }
-  // Read once at process start (before the builder exists): flipping it live
-  // cannot change which guard is already running.
-  if (key === "allowMultipleInstances") toast(t("toastRestartNeeded"));
   if (key === "clipWatcher" && !enabled) await offerClipInboxCleanup();
 }
 

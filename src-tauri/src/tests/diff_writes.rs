@@ -1100,7 +1100,7 @@ fn startup_cleanup_removes_leftovers_and_keeps_complete_snapshots() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-// allowMultipleInstances lets two full processes share one data directory.
+// PROMPT_SAVER_ALLOW_MULTI lets two full processes share one data directory.
 // write_rows must not delete a row this process never learned about (added by
 // another instance after this process's own load) just because that row is
 // absent from this process's in-memory list.

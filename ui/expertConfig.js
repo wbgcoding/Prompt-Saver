@@ -213,11 +213,6 @@ export const OPT_FLAG_LABELS = {
   // Swaps the two gestures: off (shipped) = hold the key to drag out, plain drag
   // moves the tile; on = plain drag leaves the app and the key moves the tile.
   dragOutInvert: "flagDragOutInvert",
-  // Off = one instance app-wide (a second launch focuses the first, as always). On =
-  // the OS-level single-instance guard is skipped entirely at startup, so several
-  // windows can run side by side. Read once at launch, before settings normally
-  // load: toggling it needs a restart to take effect (flagRow() toasts that).
-  allowMultipleInstances: "flagAllowMultipleInstances",
   // Swaps the whole window over to a bundled sample library, for showing the app or taking a
   // screenshot without exposing real data. The real store is never touched (see
   // enable_demo_mode/disable_demo_mode in demo.rs). Never toggled through the normal set_ui_flag
@@ -507,7 +502,7 @@ export const EXPERT_TABS = [
     { title: "expGroupData", flags: ["dupFinder", { key: "dupImportCheck", gate: "dupFinder" }, "usageStats", "similarHint", "promptSync"], values: ["similarThreshold", "importFolderDepth", "importFolderMax"], selects: ["trashRetentionDays"], paths: ["syncDir"],
       actions: [{ id: "trash-open", label: "trashTitle" }, { id: "settings-export", label: "settingsExportAction" }, { id: "settings-import", label: "settingsImportAction" }, { id: "error-log-open", label: "errorLogAction" }] },
     // Switches and caps for finding a fault, not for everyday use: folded until opened.
-    { title: "expGroupDiagnostics", flags: ["allowMultipleInstances", "demoMode", "mediaMetaBackfill", { key: "recSweepBroken", gate: "screenRecord" }],
+    { title: "expGroupDiagnostics", flags: ["demoMode", "mediaMetaBackfill", { key: "recSweepBroken", gate: "screenRecord" }],
       actions: [{ id: "rec-sweep-now", label: "recSweepNowAction", gate: "recSweepBroken" }] },
     // Last on purpose: one red button that puts every expert option back to its default.
     { title: "expGroupReset", actions: [{ id: "expert-reset", label: "expertReset", hint: "expertResetHint", danger: true }] },
@@ -560,7 +555,7 @@ export const EXPERT_TIPS = [
   "voiceEngine", "voiceMic", "voiceLang", "voiceInsert", "voiceOnlineOk",
   "voiceHotkey", "voiceHotkeyTarget",
   "trayCustomMenu", "trayRecent", "trayFavs", "trayRecentN", "trayFavN", "traySearch",
-  "hoverDim", "allowMultipleInstances",
+  "hoverDim",
   "taskbarProgress", "dataDir", "demoMode",
   "floating",
   "folders", "pillFontSize",

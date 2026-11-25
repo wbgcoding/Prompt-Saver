@@ -50,7 +50,6 @@ EXPECTED = [
     ("dropdown", "dateStyle", "expTabFeatures", "expGroupVars", 1),
     ("dropdown", "timeStyle", "expTabFeatures", "expGroupVars", 1),
     ("varFixedList", "", "expTabFeatures", "expGroupVars", 2),
-    ("flag", "allowMultipleInstances", "expTabSystem", "expGroupDiagnostics", 0),
     ("flag", "demoMode", "expTabSystem", "expGroupDiagnostics", 0),
     ("flag", "mediaMetaBackfill", "expTabSystem", "expGroupDiagnostics", 0),
     ("action", "error-log-open", "expTabSystem", "expGroupData", 0),
@@ -64,7 +63,7 @@ EXPECTED = [
 
 # Rows that stay on screen with every gate off (they have no parent switch that
 # is in the GATES list below).
-STAYS = ["flag:chainPrompts", "value:gridMax", "value:searchListMax", "flag:allowMultipleInstances",
+STAYS = ["flag:chainPrompts", "value:gridMax", "value:searchListMax",
          "flag:demoMode", "flag:mediaMetaBackfill",
          "action:error-log-open"]
 

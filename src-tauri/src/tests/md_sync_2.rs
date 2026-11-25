@@ -619,7 +619,7 @@ pub(super) fn backdate(path: &std::path::Path, age: Duration) {
 
 // A snip preview or an update stage dir surviving a crash/abnormal exit is
 // never cleaned by anything else: must be swept at the next startup. But
-// NOT a fresh one: "Allow multiple instances" lets a second launch run this
+// NOT a fresh one: PROMPT_SAVER_ALLOW_MULTI lets a second launch run this
 // same sweep while a concurrently open instance still has its own snip preview
 // in active use, so only files older than STALE_TEMP_FILE_AGE are fair game.
 pub(super) fn staging_test_dir(tag: &str) -> PathBuf {

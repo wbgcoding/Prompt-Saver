@@ -650,7 +650,7 @@ pub(super) fn dism_log_args(kind: CapKind) -> String {
     )
 }
 
-// The nonce is per request, so two windows (allowMultipleInstances) never overwrite each
+// The nonce is per request, so two windows (PROMPT_SAVER_ALLOW_MULTI) never overwrite each
 // other's script/result file for the same kind.
 pub(super) const CAPS_TAG: &str = "caps";
 pub(super) fn caps_result_path(kind: CapKind, nonce: &str) -> PathBuf {

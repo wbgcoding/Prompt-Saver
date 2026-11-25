@@ -16,7 +16,7 @@ SRC = os.path.join(ROOT, "src-tauri", "src")
 # reason -> error strings (as written in the Rust source, placeholders included).
 ALLOW = {
     "the caller branches on the code and shows its own text": [
-        "canceled", "cancelled", "demo-mode-active", "focus-failed", "no-target", "import-changed",
+        "canceled", "cancelled", "focus-failed", "no-target", "import-changed",
         "ocr-no-language", "ocr-index-busy", "voice-no-language", "voice-busy", "voice-online-required",
         "recording-too-young-to-continue", "not-media", "no-source",
         "sync-backup-failed: {e}", "sync-write-failed: {failed}", "too-large:{}",

@@ -266,3 +266,9 @@ printed with its old line number.
   silently kills the WHOLE script tag. It reports as "no probe result" with no JS error,
   because the syntax error prevents the script from ever starting. Write JS string
   literals in these probes without apostrophes or contractions rather than escaping one.
+
+## Environment variables for tests
+- `PROMPT_SAVER_ALLOW_MULTI=1` lifts the single-instance rule at launch (no guard plugin, no
+  hand-off to a running copy), so a test can start several processes side by side on one data
+  folder. The app has no setting for it; unset, empty or any other value keeps one instance.
+  Unit test: `several_instances_need_the_environment_variable_set_to_one`.

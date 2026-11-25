@@ -484,7 +484,7 @@ async fn exchange<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(
 
 // Started once from run()'s setup(), independent of the single-instance plugin.
 // `first_pipe_instance` makes a second app instance's attempt to start a second server fail
-// cleanly (relevant with "allow multiple instances" on), so only one copy answers the pipe.
+// cleanly (relevant with PROMPT_SAVER_ALLOW_MULTI set), so only one copy answers the pipe.
 // A tokio named-pipe handle registers with the runtime's reactor when created, so creating
 // one on the plain setup() thread would panic the process before a window exists. The first
 // server instance is therefore created inside the spawned task, like every later one.

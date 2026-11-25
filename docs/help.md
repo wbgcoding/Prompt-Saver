@@ -743,8 +743,7 @@ growing unbounded.
 ### System
 
 Update checks (never installs without asking) and where
-the data folder lives; allowing multiple instances at once sits in the
-Troubleshooting group. A long export,
+the data folder lives. A long export,
 conversion, ffmpeg download, backup or import fills the app's taskbar icon
 with its progress, and shows a plain "about X left" estimate once enough of
 it has run for the guess to mean something, both switchable off.
@@ -1562,7 +1561,7 @@ auf, der in anderen Apps kopiert wurde, filterbar nach Herkunft.
 
 ### System
 
-**System**: Updates, Tastatur-Navigation, Datenordner; mehrere Instanzen stehen in der Gruppe Fehlersuche.
+**System**: Updates, Tastatur-Navigation, Datenordner.
 Lange Vorgänge (Export, Umwandlung, ffmpeg-Download, Sicherung, Import) füllen
 das Taskleistensymbol und zeigen ab einer eingestellten Schwelle „noch etwa …“,
 beides abschaltbar.

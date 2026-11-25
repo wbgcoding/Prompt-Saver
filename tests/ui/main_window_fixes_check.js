@@ -1660,8 +1660,8 @@ section(() => {
   });
 });
 
-// 91. A reset flag write owes what the row's own switch owes: the refusal message, the restart
-// hint for a second instance, the clipboard inbox cleanup offer once its watcher is off.
+// 91. A reset flag write owes what the row's own switch owes: the refusal message and the
+// clipboard inbox cleanup offer once its watcher is off.
 section(() => {
   const src = read("expertMenu.js");
   check(/afterValueWrite\(key\)/.test(extractBlock(src, "export async function commitValue(")), "the expert slider commit runs the value side effects");
@@ -1673,7 +1673,7 @@ section(() => {
     const log = [];
     const sb = run(code, {
       settings: { ui_flags: {}, ui_values: {} }, EXPERT_BULK_NEVER: [], TILE_DOM_FLAGS: new Set(), EXPERT_VALUES: {}, EXPERT_SELECTS: {}, EXPERT_DROPDOWNS: {}, EXPERT_PATHS: {},
-      shipsOn: (k) => k === "allowMultipleInstances",
+      shipsOn: () => false,
       invoke: async (cmd, a) => { if (refuse && cmd === "set_ui_flag") throw refuse; },
       errToast: (e) => log.push("err:" + e), toast: (m) => log.push("toast:" + m), t: (k) => k,
       offerClipInboxCleanup: async () => { log.push("inbox"); },
@@ -1684,17 +1684,14 @@ section(() => {
   };
   later(async () => {
     let r = mk();
-    await r.api.resetOneExpertValue("flags", "allowMultipleInstances", () => {});
-    check(r.log.includes("toast:toastRestartNeeded"), "resetting allowMultipleInstances gives the restart hint");
-    r = mk();
     await r.api.resetOneExpertValue("flags", "clipWatcher", () => {});
     check(r.log.includes("inbox"), "resetting clipWatcher to off offers the inbox cleanup");
     r = mk("sync-backup-failed: x");
     await r.api.resetOneExpertValue("flags", "promptSync", () => {});
     check(r.log.includes("toast:syncBackupFailed") && !r.log.includes("inbox"), "a refused reset shows the row's own message");
     r = mk();
-    await r.api.resetExpertGroup({ title: "g" }, { flags: ["allowMultipleInstances", "clipWatcher"], values: [], selects: [], dropdowns: [], paths: [], palette: false }, 2);
-    check(r.log.includes("toast:toastRestartNeeded") && r.log.includes("inbox"), "a category reset owes the same side effects");
+    await r.api.resetExpertGroup({ title: "g" }, { flags: ["clipWatcher"], values: [], selects: [], dropdowns: [], paths: [], palette: false }, 2);
+    check(r.log.includes("inbox"), "a category reset owes the same side effects");
   });
 });
 

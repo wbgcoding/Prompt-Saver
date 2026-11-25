@@ -89,7 +89,7 @@ fn takeover_offer_info_reports_the_real_size_and_prompt_count() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// Peeking at a folder (offer dialog, early flag read) must never create the database there.
+// Peeking at a folder (offer dialog) must never create the database there.
 #[test]
 fn peeking_at_a_folder_without_a_database_does_not_create_one() {
     let root = std::env::temp_dir().join(format!("{}-test-peek-no-create", brand::SLUG));
@@ -99,8 +99,6 @@ fn peeking_at_a_folder_without_a_database_does_not_create_one() {
 
     assert_eq!(takeover_offer_info(&root).prompts, None);
     assert!(!root.join("data.db").exists(), "the offer must not create a database in the installed folder");
-    assert!(!allow_multiple_instances_in(&root));
-    assert!(!root.join("data.db").exists(), "the early flag read must not create a database");
 
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -1693,4 +1691,23 @@ fn adding_a_prompt_runs_copy_probe_and_ocr_off_the_runtime() {
             assert!(spawn < at, "{signature}: {call} must run on a blocking worker");
         }
     }
+}
+
+// The single instance is the rule; only the environment variable lifts it, and only with 1.
+#[test]
+fn several_instances_need_the_environment_variable_set_to_one() {
+    use std::ffi::OsStr;
+    assert!(!allow_multi_value(None), "unset keeps the single instance");
+    assert!(!allow_multi_value(Some(OsStr::new(""))));
+    assert!(!allow_multi_value(Some(OsStr::new("0"))));
+    assert!(!allow_multi_value(Some(OsStr::new("true"))));
+    assert!(allow_multi_value(Some(OsStr::new("1"))));
+    // The real read: no other test touches this variable.
+    // SAFETY: nothing else reads or writes it while this runs.
+    unsafe { std::env::remove_var(ALLOW_MULTI_ENV) };
+    assert!(!early_allow_multiple_instances());
+    unsafe { std::env::set_var(ALLOW_MULTI_ENV, "1") };
+    assert!(early_allow_multiple_instances());
+    unsafe { std::env::remove_var(ALLOW_MULTI_ENV) };
+    assert!(!early_allow_multiple_instances());
 }

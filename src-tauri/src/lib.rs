@@ -309,10 +309,10 @@ pub fn run() {
     }));
 
     let mut builder = tauri::Builder::default();
-    // One instance app-wide (keyed by app identifier, independent of the exe location) unless the
-    // user opted into "Allow multiple instances" (expert menu, default off), in which case this
-    // plugin is left out entirely: it enforces the limit before .setup() runs, when there is no
-    // AppHandle to consult the setting, so early_allow_multiple_instances() peeks the DB directly.
+    // One instance app-wide (keyed by app identifier, independent of the exe location) unless
+    // PROMPT_SAVER_ALLOW_MULTI=1 is set (internal tests), in which case this plugin is left out
+    // entirely: it enforces the limit before .setup() runs, when there is no AppHandle yet, so
+    // early_allow_multiple_instances() reads the variable directly.
     // A second launch, when the plugin is attached, closes itself and focuses the first instance.
     if !early_allow_multiple_instances() {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -358,8 +358,8 @@ pub fn run() {
             sweep_stale_temp_files(); // crash/abnormal-exit leftovers from a previous run
             remove_old_temp_pdfium(); // pdfium copies an earlier version unpacked into the temp folder
             // Registered in the canonical dir (never the "datapath" redirect, which demo mode flips) so
-            // enable_demo_mode/disable_demo_mode can tell a real second running instance from the
-            // allowMultipleInstances setting (see other_instance_running).
+            // enable_demo_mode/disable_demo_mode can tell a real second running instance (see
+            // other_instance_running).
             register_running_instance(&default_data_dir(&handle));
             let mut store = load_store(&handle);
             // A picture-text wipe that failed to reach the database in an earlier run is repeated here.

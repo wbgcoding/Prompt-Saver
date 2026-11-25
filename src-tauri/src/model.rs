@@ -984,6 +984,8 @@ pub(crate) fn removed_ui_flag_keys() -> &'static [&'static str] {
         "dataDirLock",
         "clipSkipSecrets",
         "confirmDiscard",
+        // Several instances only through an environment variable now.
+        "allowMultipleInstances",
     ]
 }
 

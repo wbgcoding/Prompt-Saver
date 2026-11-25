@@ -795,7 +795,7 @@ pub(crate) fn write_rows(
     }
     {
         // A row missing from keep is deleted only if this process already knew it (present in
-        // written). With allowMultipleInstances another process can commit a new row between this
+        // written). With several processes on one folder another process can commit a new row between this
         // process's load and save; deleting on absence alone would destroy that unseen row.
         let mut del = tx.prepare(&format!("DELETE FROM {table} WHERE id = ?1"))?;
         for id in present.keys() {
@@ -1031,38 +1031,19 @@ pub(crate) fn db_load(conn: &Connection, written: &mut WrittenRows) -> (Vec<Prom
     (prompts, settings, plaintext, failures, settings_unreadable)
 }
 
-// Peeks allowMultipleInstances before the Tauri builder exists, since the single-instance
-// plugin is attached at builder time. Mirrors default_data_dir()'s portable/APPDATA
-// resolution and opens the DB directly. Any failure yields false (single instance).
-pub(crate) fn early_allow_multiple_instances() -> bool {
-    let dir = if is_portable() {
-        portable_data_dir()
-    } else {
-        std::env::var_os("APPDATA").map(|p| PathBuf::from(p).join(DATA_FOLDER))
-    };
-    let Some(base) = dir else { return false };
-    let dir = fs::read_to_string(base.join("datapath"))
-        .ok()
-        .map(|s| PathBuf::from(s.trim()))
-        .filter(|p| !p.as_os_str().is_empty() && p.is_dir())
-        .unwrap_or(base);
-    allow_multiple_instances_in(&dir)
+// Name of the variable that lets several processes run side by side (set to 1). It is read
+// once at launch, before the single-instance guard is attached; there is no setting for it.
+pub(crate) const ALLOW_MULTI_ENV: &str = "PROMPT_SAVER_ALLOW_MULTI";
+
+// Only the value 1 allows it; unset, empty or anything else keeps the single instance.
+pub(crate) fn allow_multi_value(value: Option<&std::ffi::OsStr>) -> bool {
+    value.is_some_and(|v| v == "1")
 }
 
-// The flag as stored in the folder's database. The file is only ever opened read-only: a plain
-// open creates an empty data.db in a folder that has none yet, and the legacy-folder migration
-// treats an existing data.db as "nothing to move" and would never run again.
-pub(crate) fn allow_multiple_instances_in(dir: &Path) -> bool {
-    let Ok(conn) = Connection::open_with_flags(dir.join("data.db"), rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY) else {
-        return false;
-    };
-    let raw: Option<String> = conn
-        .query_row("SELECT value FROM meta WHERE key='settings'", [], |r| r.get(0))
-        .ok();
-    let Some(raw) = raw else { return false };
-    serde_json::from_str::<Settings>(&dec_str(&raw))
-        .map(|s| s.ui_flags.get("allowMultipleInstances").copied().unwrap_or(false))
-        .unwrap_or(false)
+// Read before the Tauri builder exists, since the single-instance plugin is attached at
+// builder time.
+pub(crate) fn early_allow_multiple_instances() -> bool {
+    allow_multi_value(std::env::var_os(ALLOW_MULTI_ENV).as_deref())
 }
 
 // Whether any copy-history row exists; an unreadable table counts as yes, so an
