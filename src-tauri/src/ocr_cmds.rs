@@ -519,7 +519,9 @@ pub(crate) fn resolved_image_text(new_image: &str, ocr_index_on: bool, recognize
 // testable without a running app. This is the only way image_text is read back: it never
 // crosses into the frontend (see SlimPrompt's From impl), so the client-side plain-text
 // search asks the backend for this one field.
-pub(crate) fn image_text_matches(prompts: &[Prompt], ocr_index_on: bool, query: &str) -> Vec<String> {
+// A confidential entry keeps that text sealed: it is opened with the session key for the
+// comparison and skipped while the vault is locked, so a locked search never matches it.
+pub(crate) fn image_text_matches(prompts: &[Prompt], ocr_index_on: bool, query: &str, secret_key: Option<&[u8; 32]>) -> Vec<String> {
     if !ocr_index_on {
         return Vec::new();
     }
@@ -529,7 +531,8 @@ pub(crate) fn image_text_matches(prompts: &[Prompt], ocr_index_on: bool, query: 
     }
     prompts
         .iter()
-        .filter(|p| !p.image_text.is_empty() && p.image_text.to_lowercase().contains(&q))
+        .filter(|p| !p.image_text.is_empty())
+        .filter(|p| reveal_image_text(p, secret_key).is_some_and(|t| t.to_lowercase().contains(&q)))
         .map(|p| p.id.clone())
         .collect()
 }
@@ -538,7 +541,8 @@ pub(crate) fn image_text_matches(prompts: &[Prompt], ocr_index_on: bool, query: 
 pub(crate) fn search_image_text(state: State<Db>, query: String) -> Vec<String> {
     let store = lock(&state);
     let ocr_index_on = store.settings.ui_flags.get("ocrIndex").copied().unwrap_or(false);
-    image_text_matches(&store.prompts, ocr_index_on, &query)
+    let key = secret_session_key(secret_timeout_min(&store.settings));
+    image_text_matches(&store.prompts, ocr_index_on, &query, key.as_deref())
 }
 
 // Set by cancel_ocr_index_backfill, polled between pictures in the loop below.
@@ -574,9 +578,11 @@ pub(crate) fn cancel_ocr_index_backfill() {
 
 // Writes recognized text onto a prompt only while it still shows the picture the text came
 // from and has no text yet: the user may have replaced or removed the picture (or refreshed
-// the text) while recognition ran.
+// the text) while recognition ran. A confidential entry is never filled in here: its picture
+// text must be stored sealed, and a background pass has no vault key. It is read when the
+// picture is set while the vault is open.
 pub(crate) fn apply_backfill_text(p: &mut Prompt, recognized_from: &str, text: String) -> bool {
-    if p.image != recognized_from || !p.image_text.is_empty() {
+    if p.secret || p.image != recognized_from || !p.image_text.is_empty() {
         return false;
     }
     p.image_text = text;
@@ -689,7 +695,7 @@ pub(crate) async fn ocr_index_backfill(app: AppHandle, state: State<'_, Db>) -> 
         let ids: Vec<String> = store
             .prompts
             .iter()
-            .filter(|p| !p.image.is_empty() && p.image_text.is_empty())
+            .filter(|p| !p.secret && !p.image.is_empty() && p.image_text.is_empty())
             .map(|p| p.id.clone())
             .collect();
         (ids, OCR_INDEX_MAX_CHARS, ocr_epoch())

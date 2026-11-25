@@ -398,6 +398,17 @@ pub(crate) struct ExportPrompt {
     pub(crate) rotate_mode: String,
 }
 
+// A confidential entry's notes and caption leave only sealed, like its text. A value that is
+// still plain (stored before those fields were sealed and not yet migrated) is left out, never
+// written readable into a file.
+fn export_aux_field(p: &Prompt, value: &str) -> String {
+    if !p.secret || looks_sealed(value) {
+        value.to_string()
+    } else {
+        String::new()
+    }
+}
+
 pub(crate) fn to_json(prompts: &[Prompt]) -> String {
     let items: Vec<ExportPrompt> = prompts
         .iter()
@@ -411,14 +422,14 @@ pub(crate) fn to_json(prompts: &[Prompt]) -> String {
             file_path: p.file_path.clone(),
             pdf_page: p.pdf_page,
             icon_path: p.icon_path.clone(),
-            caption: p.caption.clone(),
+            caption: export_aux_field(p, &p.caption),
             caption_size: p.caption_size,
             font: p.font.clone(),
             font_size: p.font_size,
             favorite: p.favorite,
             secret: p.secret,
             tags: p.tags.clone(),
-            notes: p.notes.clone(),
+            notes: export_aux_field(p, &p.notes),
             variants: p.variants.clone(),
             rotate_mode: p.rotate_mode.clone(),
         })
@@ -1076,8 +1087,10 @@ fn append_imported_rows(store: &mut Store, items: Vec<ImportedPrompt>) -> Import
             // Only ever true for a JSON import: CSV/TXT never carry it.
             favorite: item.favorite,
             tags,
-            // A note from a foreign file must not abort the import either.
-            notes: lenient_import_note(&item.notes),
+            // A note from a foreign file must not abort the import either. A sealed note of a
+            // confidential entry is kept byte for byte: cutting it at the note limit would
+            // make it unreadable for good.
+            notes: if secret && looks_sealed(&item.notes) { item.notes } else { lenient_import_note(&item.notes) },
             // A CSV/TXT file carries prompt content, never machine-local bindings (hotkeys, or the
             // paste choice that belongs to one).
             hotkey: String::new(),

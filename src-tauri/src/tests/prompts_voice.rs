@@ -1037,7 +1037,7 @@ fn clear_image_text_empties_every_index_and_reports_whether_it_changed() {
 #[test]
 fn image_text_matches_is_empty_with_the_switch_off_even_for_a_real_hit() {
     let prompts = vec![image_text_prompt("a", "invoice total due friday")];
-    assert!(image_text_matches(&prompts, false, "invoice").is_empty());
+    assert!(image_text_matches(&prompts, false, "invoice", None).is_empty());
 }
 
 #[test]
@@ -1047,9 +1047,9 @@ fn image_text_matches_finds_a_case_insensitive_substring_and_skips_empty_queries
         image_text_prompt("b", "just a landscape photo, no text"),
         image_text_prompt("c", ""),
     ];
-    assert_eq!(image_text_matches(&prompts, true, "invoice"), vec!["a".to_string()]);
-    assert!(image_text_matches(&prompts, true, "   ").is_empty(), "a blank query must match nothing, not everything");
-    assert!(image_text_matches(&prompts, true, "zzz-no-such-word").is_empty());
+    assert_eq!(image_text_matches(&prompts, true, "invoice", None), vec!["a".to_string()]);
+    assert!(image_text_matches(&prompts, true, "   ", None).is_empty(), "a blank query must match nothing, not everything");
+    assert!(image_text_matches(&prompts, true, "zzz-no-such-word", None).is_empty());
 }
 
 // import_prompts refuses a file that changed since preview_import hashed

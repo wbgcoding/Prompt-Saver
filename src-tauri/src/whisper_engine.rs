@@ -569,7 +569,10 @@ pub(crate) mod real {
 
     // The model from the cache (loaded on first use) and a transcriber with its own working state.
     pub(crate) fn build_engine(model: &'static WhisperModel, dir: &Path, abort: Arc<AtomicBool>) -> Result<Box<dyn Transcribe + Send>, String> {
-        let ctx = load_if_supported(&system_profile(), || CACHE.acquire(model.id, || load(&dir.join(model.asset.file))))?;
+        let ctx = load_if_supported(&system_profile(), || {
+            verify_engine_files(dir, model)?;
+            CACHE.acquire(model.id, || load(&dir.join(model.asset.file)))
+        })?;
         let state = ctx.create_state().map_err(|e| e.to_string())?;
         let vad = vad_downloaded(dir).then(|| dir.join(WHISPER_VAD.file).to_string_lossy().into_owned());
         let threads = engine_threads(system_profile().physical_cores);
@@ -681,6 +684,9 @@ pub(crate) mod real {
     fn load_failure_key(err: &str, path: &Path, asset: &WhisperAsset) -> &'static str {
         if err == VOICE_ERR_CPU {
             return VOICE_ERR_CPU;
+        }
+        if err == VOICE_ERR_MODEL_DAMAGED {
+            return VOICE_ERR_MODEL_DAMAGED;
         }
         if file_matches_pin(path, asset) {
             VOICE_ERR_LOAD

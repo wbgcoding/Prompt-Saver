@@ -108,7 +108,7 @@ fn a_failed_settings_only_import_puts_back_a_hotkey_it_had_dropped() {
 pub(super) fn vault_fixture() -> (Settings, Prompt, [u8; 32]) {
     let mut settings = Settings::default();
     let salt = b"0123456789abcdef";
-    let key = secret_derive_key("pw", salt).expect("derive");
+    let key = *secret_derive_key("pw", salt).expect("derive");
     let verify = secret_encrypt(SECRET_VERIFY_MARKER, &key);
     assert_eq!(secret_vault_first_setup(&mut settings, salt, verify, |_| true), Ok(true));
     let mut p = test_prompt("secret");
@@ -122,7 +122,7 @@ pub(super) fn still_opens(settings: &Settings, p: &Prompt) -> bool {
     let salt = settings.ui_texts.get(SECRET_SALT_KEY).cloned().unwrap_or_default();
     let verify = settings.ui_texts.get(SECRET_VERIFY_KEY).cloned().unwrap_or_default();
     match secret_vault_verify("pw", &salt, &verify) {
-        Ok(key) => reveal_secret_text(p, Some(key)).map(|(t, _)| t == "the hidden text").unwrap_or(false),
+        Ok(key) => reveal_secret_text(p, Some(&key)).map(|(t, _)| t == "the hidden text").unwrap_or(false),
         Err(_) => false,
     }
 }
@@ -293,7 +293,7 @@ fn an_import_that_swaps_the_vault_keys_ends_the_unlocked_session() {
     let (settings, p, _) = vault_fixture();
     for (foreign, expect_locked) in [(true, true), (false, false)] {
         *SECRET_SESSION.lock().unwrap_or_else(|e| e.into_inner()) =
-            Some(SecretSession { key: [7u8; 32], unlocked_at: std::time::Instant::now() });
+            Some(SecretSession { key: SecretKey::new([7u8; 32]), unlocked_at: std::time::Instant::now() });
         let mut store = vault_store(settings.clone(), p.clone());
         run_import(&mut store, foreign_backup(foreign), true, true, &[], |_, _, _| true).unwrap();
         assert_eq!(secret_session_key(0).is_none(), expect_locked, "foreign keys: {foreign}");
@@ -308,7 +308,7 @@ fn adopting_another_store_ends_the_session_only_when_its_vault_differs() {
     let foreign = foreign_backup(true).settings;
     for (new, expect_locked) in [(&foreign, true), (&settings, false)] {
         *SECRET_SESSION.lock().unwrap_or_else(|e| e.into_inner()) =
-            Some(SecretSession { key: [7u8; 32], unlocked_at: std::time::Instant::now() });
+            Some(SecretSession { key: SecretKey::new([7u8; 32]), unlocked_at: std::time::Instant::now() });
         end_session_if_vault_changed(&settings, new);
         assert_eq!(secret_session_key(0).is_none(), expect_locked);
     }

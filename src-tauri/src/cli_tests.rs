@@ -1823,6 +1823,20 @@ fn edit_refuses_new_text_for_a_confidential_prompt() {
 }
 
 #[test]
+fn edit_refuses_new_notes_for_a_confidential_prompt_and_search_skips_its_sealed_notes() {
+    let mut store = fixture_store();
+    let dir = std::env::temp_dir();
+    store.prompts[0].secret = true;
+    store.prompts[0].notes = "zzsealednotezz".to_string();
+    let id = store.prompts[0].id.clone();
+    let out = run_cmd(&mut store, &dir, &["edit", &id, "--notes", "plain note", "--yes"]);
+    assert_eq!(out.code, 4, "a note typed here would sit on disk unsealed");
+    assert_eq!(store.prompts[0].notes, "zzsealednotezz");
+    let by_notes = run_cmd(&mut store, &dir, &["search", "sealednote"]);
+    assert!(by_notes.stdout.is_empty(), "the stored notes of a confidential prompt are not searchable");
+}
+
+#[test]
 fn autostart_and_always_on_top_are_routed_to_the_app_handlers() {
     let set = |key: &str, value: &str, confirmed: bool| Cmd::SettingsSet { key: key.to_string(), value: value.to_string(), confirmed };
     assert_eq!(os_backed_toggle(&set("autostart", "false", true)), Some(("autostart", Ok(false))));

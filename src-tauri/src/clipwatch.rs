@@ -601,7 +601,7 @@ fn handle_judge() {
                 // end the session when the vault locked meanwhile, so ciphertext
                 // never becomes the next paste.
                 let key = super::secret_session_key(super::secret_timeout_min(&store.settings));
-                if let Some(plain) = super::revealed_prompt(&p, key) {
+                if let Some(plain) = super::revealed_prompt(&p, key.as_deref()) {
                     let (idx, _, raw) = super::rotation_next(&plain, &store.settings);
                     let next = resolved.get(idx).cloned().unwrap_or(raw);
                     super::rotation_advance(&p, &mut store.settings);

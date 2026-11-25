@@ -18,14 +18,17 @@ pub(crate) const BACKUP_PEPPER: &[u8] = b"prompt-saver::backup::pepper::v1";
 pub(crate) const BACKUP_PW_MAX: usize = 128; // password length ceiling (bounds KDF input)
 pub(crate) const BACKUP_PW_KEY: &str = "backupPw"; // ui_texts slot (DPAPI-sealed via enc_str)
 
-pub(crate) fn backup_derive_key(password: &str, salt: &[u8]) -> Result<[u8; 32], String> {
+// A derived key lives in a buffer that is wiped when it drops, so no stray copy outlives its use.
+pub(crate) type SecretKey = zeroize::Zeroizing<[u8; 32]>;
+
+pub(crate) fn backup_derive_key(password: &str, salt: &[u8]) -> Result<SecretKey, String> {
     use argon2::Argon2;
     let mut input = zeroize::Zeroizing::new(Vec::with_capacity(password.len() + BACKUP_PEPPER.len()));
     input.extend_from_slice(password.as_bytes());
     input.extend_from_slice(BACKUP_PEPPER);
-    let mut key = [0u8; 32];
+    let mut key = SecretKey::new([0u8; 32]);
     Argon2::default()
-        .hash_password_into(&input, salt, &mut key)
+        .hash_password_into(&input, salt, &mut key[..])
         .map_err(|e| e.to_string())?;
     Ok(key)
 }
@@ -131,7 +134,7 @@ pub(crate) fn backup_encrypt(plain: &[u8], password: Option<&str>) -> Result<Vec
     out.extend_from_slice(BACKUP_MAGIC);
     let mut nonce = [0u8; 12];
     os_random(&mut nonce);
-    let key_bytes: [u8; 32] = match password {
+    let key_bytes: SecretKey = match password {
         Some(pw) => {
             out.push(3); // password + deflate
             let mut salt = [0u8; 16];
@@ -142,7 +145,7 @@ pub(crate) fn backup_encrypt(plain: &[u8], password: Option<&str>) -> Result<Vec
         }
         None => {
             out.push(2); // fixed key + deflate
-            BACKUP_FIXED_KEY
+            SecretKey::new(BACKUP_FIXED_KEY)
         }
     };
     out.extend_from_slice(&nonce);
@@ -159,8 +162,8 @@ pub(crate) fn backup_decrypt(data: &[u8], password: Option<&str>) -> Result<Opti
     }
     // 0/1 = uncompressed (pre-2.6.0 files), 2/3 = deflated payload.
     let packed = matches!(data[4], 2 | 3);
-    let (key_bytes, rest): ([u8; 32], &[u8]) = match data[4] {
-        0 | 2 => (BACKUP_FIXED_KEY, &data[5..]),
+    let (key_bytes, rest): (SecretKey, &[u8]) = match data[4] {
+        0 | 2 => (SecretKey::new(BACKUP_FIXED_KEY), &data[5..]),
         1 | 3 => {
             if data.len() < 21 {
                 return Err("corrupt backup".to_string());
@@ -202,14 +205,14 @@ pub(crate) const SECRET_SALT_KEY: &str = "secretVaultSalt";
 pub(crate) const SECRET_VERIFY_KEY: &str = "secretVaultVerify";
 pub(crate) const SECRET_VERIFY_MARKER: &str = "prompt-saver-secret-vault-ok";
 
-pub(crate) fn secret_derive_key(password: &str, salt: &[u8]) -> Result<[u8; 32], String> {
+pub(crate) fn secret_derive_key(password: &str, salt: &[u8]) -> Result<SecretKey, String> {
     use argon2::Argon2;
     let mut input = zeroize::Zeroizing::new(Vec::with_capacity(password.len() + SECRET_PEPPER.len()));
     input.extend_from_slice(password.as_bytes());
     input.extend_from_slice(SECRET_PEPPER);
-    let mut key = [0u8; 32];
+    let mut key = SecretKey::new([0u8; 32]);
     Argon2::default()
-        .hash_password_into(&input, salt, &mut key)
+        .hash_password_into(&input, salt, &mut key[..])
         .map_err(|e| e.to_string())?;
     Ok(key)
 }
@@ -259,7 +262,7 @@ pub(crate) fn secret_decrypt(stored: &str, key: &[u8; 32]) -> Result<String, Str
 // no key. This is the one place a confidential entry's real text exists in memory again:
 // every copy, peek and rotation-changed path goes through it instead of reading
 // Prompt.text/variants, so none can hand ciphertext to the clipboard or an event payload.
-pub(crate) fn reveal_secret_text(p: &Prompt, key: Option<[u8; 32]>) -> Result<(String, Vec<String>), String> {
+pub(crate) fn reveal_secret_text(p: &Prompt, key: Option<&[u8; 32]>) -> Result<(String, Vec<String>), String> {
     if !p.secret {
         return Ok((p.text.clone(), p.variants.clone()));
     }
@@ -268,10 +271,10 @@ pub(crate) fn reveal_secret_text(p: &Prompt, key: Option<[u8; 32]>) -> Result<(S
     };
     // Ciphertext cannot be rewritten at load, so the old placeholder spelling inside a
     // confidential entry is upgraded where it is read back; the next save stores it that way.
-    let text = upgrade_placeholders(&secret_decrypt(&p.text, &key)?);
+    let text = upgrade_placeholders(&secret_decrypt(&p.text, key)?);
     let mut variants = Vec::with_capacity(p.variants.len());
     for v in &p.variants {
-        variants.push(upgrade_placeholders(&secret_decrypt(v, &key)?));
+        variants.push(upgrade_placeholders(&secret_decrypt(v, key)?));
     }
     Ok((text, variants))
 }
@@ -301,9 +304,9 @@ pub(crate) fn looks_sealed(value: &str) -> bool {
 // entry made plain again keeps its older sealed snapshots, which must never be shown or
 // restored as ciphertext. Without a key a sealed value is refused as locked; an all-plain
 // snapshot passes through.
-pub(crate) fn open_snapshot(text: &str, variants: &[String], key: Option<[u8; 32]>) -> Result<(String, Vec<String>), String> {
+pub(crate) fn open_snapshot(text: &str, variants: &[String], key: Option<&[u8; 32]>) -> Result<(String, Vec<String>), String> {
     match key {
-        Some(k) => Ok((reveal_if_sealed(text, &k)?, variants.iter().map(|v| reveal_if_sealed(v, &k)).collect::<Result<_, _>>()?)),
+        Some(k) => Ok((reveal_if_sealed(text, k)?, variants.iter().map(|v| reveal_if_sealed(v, k)).collect::<Result<_, _>>()?)),
         None if looks_sealed(text) || variants.iter().any(|v| looks_sealed(v)) => Err("secret-locked".to_string()),
         None => Ok((text.to_string(), variants.to_vec())),
     }
@@ -323,18 +326,87 @@ pub(crate) fn secret_encrypt_if_plain(value: &str, key: &[u8; 32]) -> String {
     }
 }
 
+// The prompt fields beside text and variants that a confidential entry keeps sealed too: the
+// private notes, the tile caption and the recognized picture text. The name stays readable on
+// purpose (tiles and lists show it). An empty value stays empty, so a prompt without notes holds
+// no ciphertext, and a value that is sealed already is kept as it is.
+pub(crate) fn seal_aux(value: &str, key: &[u8; 32]) -> Result<String, String> {
+    if value.is_empty() || looks_sealed(value) {
+        Ok(value.to_string())
+    } else {
+        secret_try_encrypt(value, key)
+    }
+}
+
+// Fresh text typed or recognized now: always sealed, even when it happens to look sealed.
+pub(crate) fn seal_aux_new(value: &str, key: &[u8; 32]) -> Result<String, String> {
+    if value.is_empty() {
+        Ok(String::new())
+    } else {
+        secret_try_encrypt(value, key)
+    }
+}
+
+// Reads one of those fields back. Both forms load: a value stored before these fields were
+// sealed is plain and is returned as it is (the next unlock seals it). A sealed value that this
+// key does not open is an error, never shown as text.
+pub(crate) fn open_aux(value: &str, key: &[u8; 32]) -> Result<String, String> {
+    if value.is_empty() {
+        return Ok(String::new());
+    }
+    match secret_decrypt(value, key) {
+        Ok(plain) => Ok(plain),
+        Err(_) if looks_sealed(value) => Err("secret-wrong-key".to_string()),
+        Err(_) => Ok(value.to_string()),
+    }
+}
+
+// A confidential prompt's notes and caption in the clear, or the vault's refusal while locked.
+// The one read path for those two fields: anything shown in a window goes through it.
+pub(crate) fn reveal_secret_notes_caption(p: &Prompt, key: Option<&[u8; 32]>) -> Result<(String, String), String> {
+    if !p.secret {
+        return Ok((p.notes.clone(), p.caption.clone()));
+    }
+    let Some(key) = key else {
+        return Err("secret-locked".to_string());
+    };
+    Ok((open_aux(&p.notes, key)?, open_aux(&p.caption, key)?))
+}
+
+// The recognized picture text of a prompt in the clear, for searching. None while a confidential
+// entry is locked or its text does not open.
+pub(crate) fn reveal_image_text(p: &Prompt, key: Option<&[u8; 32]>) -> Option<String> {
+    if !p.secret {
+        return Some(p.image_text.clone());
+    }
+    open_aux(&p.image_text, key?).ok()
+}
+
+// Seals the three fields of every confidential prompt that still holds them plain (stored
+// before they were sealed, or arrived from an import or a sync). Safe to repeat; returns whether
+// anything changed so the caller saves only then. A value that cannot be sealed is left as it is.
+pub(crate) fn seal_confidential_aux(prompts: &mut [Prompt], key: &[u8; 32]) -> bool {
+    let mut changed = false;
+    for p in prompts.iter_mut().filter(|p| p.secret) {
+        for field in [&mut p.notes, &mut p.caption, &mut p.image_text] {
+            if let Ok(sealed) = seal_aux(field, key) {
+                if sealed != *field {
+                    *field = sealed;
+                    changed = true;
+                }
+            }
+        }
+    }
+    changed
+}
+
 // One derived key for the whole running session, forgotten on quit (never written anywhere)
 // and when the session lifetime since unlock ends (secretTimeoutMin, 15 minutes by default, 0 = only on quit). Every
 // confidential entry shares it; "own salt, own verification value" is per feature, not per
 // prompt.
 pub(crate) struct SecretSession {
-    pub(crate) key: [u8; 32],
+    pub(crate) key: SecretKey,
     pub(crate) unlocked_at: std::time::Instant,
-}
-impl Drop for SecretSession {
-    fn drop(&mut self) {
-        zeroize::Zeroize::zeroize(&mut self.key);
-    }
 }
 pub(crate) static SECRET_SESSION: Mutex<Option<SecretSession>> = Mutex::new(None);
 
@@ -351,14 +423,14 @@ pub(crate) fn secret_timeout_min(settings: &Settings) -> u32 {
 
 // None means locked: no session yet, or the session lifetime elapsed. A timeout of 0 means "until
 // quit" and is never checked here.
-pub(crate) fn secret_session_key(timeout_min: u32) -> Option<[u8; 32]> {
+pub(crate) fn secret_session_key(timeout_min: u32) -> Option<SecretKey> {
     let mut guard = SECRET_SESSION.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(sess) = guard.as_ref() {
         if timeout_min > 0 && sess.unlocked_at.elapsed().as_secs() >= (timeout_min as u64) * 60 {
             *guard = None;
             return None;
         }
-        return Some(sess.key);
+        return Some(sess.key.clone());
     }
     None
 }
@@ -399,7 +471,7 @@ pub(crate) fn secret_vault_status(state: State<Db>) -> SecretVaultStatus {
 }
 
 // Verifies a password against the stored salt and verifier and returns the key.
-pub(crate) fn secret_vault_verify(password: &str, salt_b64: &str, verify_b64: &str) -> Result<[u8; 32], String> {
+pub(crate) fn secret_vault_verify(password: &str, salt_b64: &str, verify_b64: &str) -> Result<SecretKey, String> {
     let salt = base64_decode(salt_b64);
     if salt.is_empty() {
         return Err("corrupt-vault".to_string());
@@ -449,11 +521,17 @@ pub(crate) fn secret_convert_prompt(p: &Prompt, secret: bool, key: &[u8; 32]) ->
     if secret {
         out.text = secret_try_encrypt(&p.text, key)?;
         out.variants = p.variants.iter().map(|v| secret_try_encrypt(v, key)).collect::<Result<_, _>>()?;
+        out.notes = seal_aux(&p.notes, key)?;
+        out.caption = seal_aux(&p.caption, key)?;
+        out.image_text = seal_aux(&p.image_text, key)?;
         out.secret = true;
     } else {
-        let (text, variants) = reveal_secret_text(p, Some(*key))?;
+        let (text, variants) = reveal_secret_text(p, Some(key))?;
         out.text = text;
         out.variants = variants;
+        out.notes = open_aux(&p.notes, key)?;
+        out.caption = open_aux(&p.caption, key)?;
+        out.image_text = open_aux(&p.image_text, key)?;
         out.secret = false;
     }
     Ok(Some(out))
@@ -542,9 +620,9 @@ pub(crate) fn seal_confidential_versions(conn: &mut Connection, prompts: &[Promp
 
 // Argon2id takes a noticeable moment: run it on the blocking pool so an unlock never ties up an
 // async worker other commands are waiting for. The password copy is wiped when the job ends.
-async fn derive_off_thread<F>(password: &str, derive: F) -> Result<[u8; 32], String>
+async fn derive_off_thread<F>(password: &str, derive: F) -> Result<SecretKey, String>
 where
-    F: FnOnce(&str) -> Result<[u8; 32], String> + Send + 'static,
+    F: FnOnce(&str) -> Result<SecretKey, String> + Send + 'static,
 {
     let pw = zeroize::Zeroizing::new(password.to_string());
     tauri::async_runtime::spawn_blocking(move || derive(&pw))
@@ -592,7 +670,7 @@ pub(crate) async fn secret_vault_unlock(app: AppHandle, state: State<'_, Db>, pa
         )
     };
     let (mut salt_b64, mut verify_b64) = read_meta();
-    let mut fresh_key: Option<[u8; 32]> = None;
+    let mut fresh_key: Option<SecretKey> = None;
     if salt_b64.is_empty() {
         let mut salt = [0u8; 16];
         os_random(&mut salt);
@@ -615,19 +693,30 @@ pub(crate) async fn secret_vault_unlock(app: AppHandle, state: State<'_, Db>, pa
         None => derive_off_thread(&password, move |pw| secret_vault_verify(pw, &salt_b64, &verify_b64)).await?,
     };
     *SECRET_SESSION.lock().unwrap_or_else(|e| e.into_inner()) = Some(SecretSession {
-        key,
+        key: key.clone(),
         unlocked_at: std::time::Instant::now(),
     });
     schedule_session_expiry(app.clone());
-    let store = lock(&state);
+    let mut store = lock(&state);
     // Sealing rewrites (and drops undecodable) version rows: not in a folder another machine owns.
     if let Some(mut conn) = db_conn_write(&app) {
         let all: Vec<Prompt> = store.prompts.iter().chain(store.trash.iter()).filter(|p| p.secret).cloned().collect();
         seal_confidential_versions(&mut conn, &all, &key);
     }
+    // Notes, caption and picture text stored plain before they were sealed are sealed now. The
+    // save is skipped when the store is write-blocked; reads accept both forms, so the next
+    // unlock simply tries again.
+    {
+        let st = &mut *store;
+        let a = seal_confidential_aux(&mut st.prompts, &key);
+        let b = seal_confidential_aux(&mut st.trash, &key);
+        if (a || b) && !save_prompts_and_trash(&app, st) {
+            append_crash_log("could not save sealed notes of confidential prompts");
+        }
+    }
     let secret_key = secret_session_key(secret_timeout_min(&store.settings));
     Ok(AppState {
-        prompts: slim_prompts(&store.prompts, secret_key),
+        prompts: slim_prompts(&store.prompts, secret_key.as_deref()),
         settings: webview_settings(&store.settings),
     })
 }
@@ -657,7 +746,7 @@ pub(crate) async fn set_prompt_secret(app: AppHandle, state: State<'_, Db>, id: 
     }
     let secret_key = secret_session_key(timeout);
     Ok(AppState {
-        prompts: slim_prompts(&store.prompts, secret_key),
+        prompts: slim_prompts(&store.prompts, secret_key.as_deref()),
         settings: webview_settings(&store.settings),
     })
 }
