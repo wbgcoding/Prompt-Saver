@@ -1259,7 +1259,7 @@ fn a_synced_file_keeps_a_network_path_as_written() {
     let out = apply_md_to_prompt(&p, &md).unwrap();
     assert_eq!(out.file_path, r"\\nas\ps\a.pdf");
     assert_eq!(out.icon_path, "//nas/ps/i.png");
-    let src = source!("../md_sync.rs");
+    let src = source!("../md_sync_apply.rs");
     assert!(!src.contains("is_network_path"), "the sync reader no longer blanks a path");
 }
 

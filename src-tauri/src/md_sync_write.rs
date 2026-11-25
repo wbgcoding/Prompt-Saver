@@ -1,0 +1,488 @@
+use super::*;
+
+// Writing the library into the folder: the run lock, the flush queue, the orphan sweep.
+
+// One writer at a time into the sync folder: the background flush, activation write, folder
+// change and the poll's file scan all take this around their file I/O, never the store
+// lock. A slow share then only delays the next sync run instead of freezing every window.
+pub(crate) static SYNC_RUN: Mutex<()> = Mutex::new(());
+
+pub(crate) fn sync_run_lock() -> std::sync::MutexGuard<'static, ()> {
+    SYNC_RUN.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+// Takes owned data rather than a &Store borrow: the per-prompt file I/O (a read to compare,
+// sometimes a write, for every eligible prompt) scales with the library on every save, and
+// the callers all hold the store mutex. spawn_sync_write_all clones what it needs and runs
+// this on a blocking task after the lock is dropped; activating the feature calls it
+// directly.
+// Returns how many files could not be written. A sync folder that silently stays empty is
+// the worst outcome here, so every failure is logged and the count lets the caller the user
+// is waiting on say so.
+pub(crate) fn sync_write_all_impl(app: &AppHandle, prompts: &[Prompt], settings: &Settings) -> usize {
+    sync_write_all_with(app, prompts, settings, sync_write_all_core)
+}
+
+// The write an activation or a folder switch makes: it has just read the folder itself, so
+// the hold on writes before the first read does not apply. Held back, it would report a
+// failed write for a folder that was never tried.
+pub(crate) fn sync_write_all_now(app: &AppHandle, prompts: &[Prompt], settings: &Settings) -> usize {
+    sync_write_all_with(app, prompts, settings, sync_write_all_now_core)
+}
+
+type SyncWriteCore = fn(&Path, &[Prompt], &Settings, &dyn Fn(&str) -> bool, &dyn Fn() -> bool) -> usize;
+
+fn sync_write_all_with(
+    app: &AppHandle,
+    prompts: &[Prompt],
+    settings: &Settings,
+    core: SyncWriteCore,
+) -> usize {
+    if !sync_enabled(settings) {
+        return 0;
+    }
+    // See strip_data_dir_prefix's own comment: an attachment reference written
+    // to a synced .md file must never carry an absolute demo-dir path either.
+    let sync_source_dir = data_dir(app);
+    let prompts = strip_data_dir_prefix(&sync_source_dir, data_dir_is_demo(app, &sync_source_dir), prompts);
+    let prompts = prompts.as_ref();
+    let dir = sync_dir_path(app, settings);
+    // `prompts` is a snapshot and the write can take a while: right before a file is
+    // swept, ask whether the library holds that id by now (the poll may have imported
+    // it meanwhile). A store that is busy right now counts as "maybe", which only
+    // postpones the sweep to the next write.
+    let live = |id: &str| match app.try_state::<Db>() {
+        Some(state) => sync_live_in(&state, id),
+        None => true,
+    };
+    // The folder was resolved from a snapshot, possibly before this write got its turn. Asked
+    // again once the turn is here: a switch with "delete old" may have emptied and removed that
+    // folder meanwhile, and this write would put every prompt back into it.
+    let current = || match app.try_state::<Db>() {
+        Some(state) => sync_target_current_in(&state, &dir, |s| sync_dir_path(app, s)),
+        None => true,
+    };
+    core(&dir, prompts, settings, &live, &current)
+}
+
+// Whether the sync target is still `dir`. Runs while SYNC_RUN is held, so it never waits on the
+// store: a store held by a long operation counts as "unchanged" and the write goes ahead.
+pub(crate) fn sync_target_current_in(db: &Mutex<Store>, dir: &Path, dir_of: impl Fn(&Settings) -> PathBuf) -> bool {
+    let check = |store: &Store| sync_enabled(&store.settings) && dir_of(&store.settings) == dir;
+    match db.try_lock() {
+        Ok(store) => check(&store),
+        Err(std::sync::TryLockError::Poisoned(e)) => check(&e.into_inner()),
+        Err(std::sync::TryLockError::WouldBlock) => true,
+    }
+}
+
+pub(crate) fn sync_live_in(db: &Mutex<Store>, id: &str) -> bool {
+    match db.try_lock() {
+        Ok(store) => sync_id_is_live(&store.prompts, id),
+        Err(std::sync::TryLockError::Poisoned(e)) => sync_id_is_live(&e.into_inner().prompts, id),
+        Err(std::sync::TryLockError::WouldBlock) => true,
+    }
+}
+
+// The window-free half of sync_write_all_impl: what the background flush runs.
+pub(crate) fn sync_write_all_core(
+    dir: &Path,
+    prompts: &[Prompt],
+    settings: &Settings,
+    is_live: &dyn Fn(&str) -> bool,
+    current: &dyn Fn() -> bool,
+) -> usize {
+    // Counted as a failed write, so the queue tries again after a poll interval.
+    if sync_state().booting.load(Ordering::SeqCst) {
+        return 1;
+    }
+    sync_write_all_now_core(dir, prompts, settings, is_live, current)
+}
+
+pub(crate) fn sync_write_all_now_core(
+    dir: &Path,
+    prompts: &[Prompt],
+    settings: &Settings,
+    is_live: &dyn Fn(&str) -> bool,
+    current: &dyn Fn() -> bool,
+) -> usize {
+    let _run = sync_run_lock();
+    if !current() {
+        return 0; // the folder was switched or the feature turned off while this waited
+    }
+    sync_write_dir_checked(dir, prompts, settings, is_live)
+}
+
+// A library entry that still owns its file. A confidential one does not: its
+// plaintext file must be swept once the entry turned confidential.
+pub(crate) fn sync_id_is_live(prompts: &[Prompt], id: &str) -> bool {
+    prompts.iter().any(|p| p.id == id && sync_eligible(p))
+}
+
+// The file half of sync_write_all_impl: one call writes every eligible prompt into
+// `dir`, then sweeps what this process knows to be orphaned. Free of any window or
+// state access so a test can run it against a temp folder.
+#[cfg(test)]
+pub(crate) fn sync_write_dir(dir: &Path, prompts: &[Prompt], settings: &Settings) -> usize {
+    sync_write_dir_checked(dir, prompts, settings, &|_| false)
+}
+
+// `is_live` is asked right before a file would be swept: true means the library holds
+// that id now, so the file is not an orphan after all.
+pub(crate) fn sync_write_dir_checked(dir: &Path, prompts: &[Prompt], settings: &Settings, is_live: &dyn Fn(&str) -> bool) -> usize {
+    let dir = dir.to_path_buf();
+    if let Err(e) = fs::create_dir_all(&dir) {
+        append_crash_log(&format!("prompt-sync: the sync folder could not be created: {e}"));
+        return prompts.iter().filter(|p| sync_eligible(p)).count().max(1);
+    }
+    sync_write_agents_md(&dir);
+    let mut failed = 0usize;
+    let mut wanted: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for p in prompts {
+        if !sync_eligible(p) {
+            continue;
+        }
+        let filename = format!("{}.md", p.id);
+        let path = dir.join(&filename);
+        let placement = sync_placement_for(p, settings);
+        let content = prompt_to_md(p, &placement);
+        let hash = sync_content_hash(&content);
+        if sync_file_known_current(&path, hash) {
+            sync_synced_note(&path, hash);
+            sync_known_note(&path);
+            wanted.insert(filename);
+            continue; // unchanged since it was last written: no read, no compare
+        }
+        // Raw bytes, never decoded text: a UTF-16 or ANSI file would read as empty
+        // through read_to_string and be overwritten without a trace.
+        // Only a file that is not there reads as empty. A read that failed for any other reason
+        // (a cloud placeholder that did not download, a handle held for a moment) says nothing
+        // about the file: writing over it would replace a newer version that was never seen.
+        let on_disk = match fs::read(&path) {
+            Ok(bytes) => bytes,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+            Err(e) => {
+                failed += 1;
+                append_crash_log(&format!("prompt-sync: {filename} could not be read before writing, trying again: {e}"));
+                sync_known_note(&path);
+                wanted.insert(filename);
+                continue;
+            }
+        };
+        if on_disk.is_empty() {
+            match sync_tomb_allows_write(&dir, &p.id) {
+                TombWrite::Allowed => {}
+                TombWrite::Refused => continue,
+                TombWrite::RemovalFailed => {
+                    failed += 1;
+                    continue;
+                }
+            }
+        }
+        if on_disk == content.as_bytes() {
+            sync_file_note_current(&path, hash);
+            sync_synced_note(&path, hash);
+        } else if sync_synced_is(&path, hash) && sync_disk_is_one_of_ours(&on_disk) {
+            // This library has not changed since the file and it agreed; the file did, so it holds
+            // another instance's newer version that the poll has not imported yet. Writing the old
+            // render over it would undo that edit.
+        } else if sync_lock_acquire(&path) {
+            // Both sides changed: the file was edited outside the app and the prompt in the app changed
+            // too. The app's version wins the file, and the replaced one is kept beside it. The copy's
+            // name carries a dot, so it is neither a valid prompt id (the poll skips it) nor something
+            // the orphan sweep may touch.
+            if sync_edit_unsaved(&path, &on_disk, p, &placement) {
+                if let Some(copy) = sync_write_conflict_copy(&dir, &p.id, "", &on_disk) {
+                    append_crash_log(&format!(
+                        "prompt-sync: {filename} was edited outside the app and in the app at the same time; the outside version was kept as {}",
+                        copy.file_name().unwrap_or_default().to_string_lossy()
+                    ));
+                } else {
+                    // The outside version would exist nowhere once the file is replaced.
+                    sync_lock_release(&path);
+                    failed += 1;
+                    append_crash_log(&format!("prompt-sync: {filename} was edited outside the app and its copy could not be written, trying again"));
+                    sync_known_note(&path);
+                    wanted.insert(filename);
+                    continue;
+                }
+            }
+            // One more look right before the replace: the lock file is only ours, an
+            // external editor never honors it, so a save that landed after the first
+            // read has to end up in the conflict copy as well, not be overwritten.
+            let latest = match fs::read(&path) {
+                Ok(bytes) => bytes,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+                Err(e) => {
+                    // Cannot tell whether the file changed since the first read: leave it.
+                    sync_lock_release(&path);
+                    failed += 1;
+                    append_crash_log(&format!("prompt-sync: {filename} could not be read before the replace, trying again: {e}"));
+                    sync_known_note(&path);
+                    wanted.insert(filename);
+                    continue;
+                }
+            };
+            if latest != on_disk && latest != content.as_bytes() && !latest.is_empty() {
+                if let Some(late_copy) = sync_write_conflict_copy(&dir, &p.id, "-late", &latest) {
+                    append_crash_log(&format!(
+                        "prompt-sync: {filename} was edited outside the app while it was being written; the outside version was kept as {}",
+                        late_copy.file_name().unwrap_or_default().to_string_lossy()
+                    ));
+                } else {
+                    sync_lock_release(&path);
+                    failed += 1;
+                    append_crash_log(&format!("prompt-sync: {filename} was edited outside the app while it was being written and its copy could not be written, trying again"));
+                    sync_known_note(&path);
+                    wanted.insert(filename);
+                    continue;
+                }
+            }
+            // Never in place: a write cut short there would leave a half file the other instances
+            // take for a newer version. When the swap is refused the file stays as it was and the
+            // write is tried again.
+            let ok = write_bytes_atomic_strict(&path, content.as_bytes()).is_ok();
+            sync_lock_release(&path);
+            if ok {
+                sync_seen_record_own_write_of(&path, sync_hash(content.as_bytes()));
+                sync_file_note_current(&path, hash);
+                sync_synced_note(&path, hash);
+            } else {
+                failed += 1;
+                append_crash_log(&format!("prompt-sync: writing {filename} failed"));
+            }
+        } else {
+            // Another writer holds the file's lock. Counted, so the write is tried again.
+            failed += 1;
+            append_crash_log(&format!("prompt-sync: {filename} is locked by another writer, trying again"));
+        }
+        sync_known_note(&path);
+        wanted.insert(filename);
+    }
+    sync_sweep_orphans_checked(&dir, &wanted, is_live);
+    // Entries for files that are gone (deleted prompts, swept orphans) go too.
+    sync_written_lock().retain(|key, _| Path::new(key).exists());
+    sync_synced_lock().retain(|key, _| Path::new(key).exists());
+    failed
+}
+
+// A file holding a prompt of this feature (our header), whatever its text says. Anything else
+// in a prompt's file name (cut off, empty, another program's text) is not somebody's newer
+// version and is repaired by the next write.
+fn sync_disk_is_one_of_ours(bytes: &[u8]) -> bool {
+    sync_decode_text(bytes.to_vec())
+        .and_then(|c| parse_frontmatter(&c))
+        .is_some_and(|(fields, _)| md_is_ours(&fields))
+}
+
+// A queue instead of one spawn_blocking task per call: two rapid saves raced as unrelated
+// tasks, and whichever finished last won even from the older snapshot, reverting the newer
+// save's files. Only a dirty flag is queued, not a snapshot; the worker re-fetches prompts
+// and settings right before every write, so a queued write cannot land after the feature
+// was disabled and the content is never staler than needed.
+pub(crate) struct SyncWriteQueue(pub(crate) Mutex<SyncWriteState>);
+#[derive(Default)]
+pub(crate) struct SyncWriteState {
+    pub(crate) pending: bool,
+    pub(crate) active: bool,
+}
+
+// Called from save_prompts()/save_prompts_and_trash() after every successful persist, all
+// under the store mutex. It only sets two bools under a brief lock, so a large or slow sync
+// folder never holds that mutex.
+pub(crate) fn spawn_sync_write_all(app: &AppHandle, store: &Store) {
+    if !sync_enabled(&store.settings) {
+        return; // common case (feature off): nothing to queue
+    }
+    let Some(q) = app.try_state::<SyncWriteQueue>() else { return };
+    let should_spawn = {
+        let mut s = q.0.lock().unwrap_or_else(|e| e.into_inner());
+        s.pending = true;
+        if s.active {
+            false // a worker is already draining the queue and will pick this up
+        } else {
+            s.active = true;
+            true
+        }
+    };
+    if !should_spawn {
+        return;
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        // Fetch the queue state once for the task's lifetime: a try_state miss mid-loop used to
+        // return without clearing active, which latches should_spawn to false and disables
+        // Markdown sync writes for the rest of the process. Db state is refetched per iteration on
+        // purpose.
+        let Some(q) = app.try_state::<SyncWriteQueue>() else { return };
+        let mut retries = 0u32;
+        let mut boot_waited = 0u64;
+        loop {
+            {
+                // Check-and-clear (or go inactive) in one critical section, or a deposit between "queue
+                // looked empty" and "mark inactive" would sit unprocessed until a later save.
+                let mut s = q.0.lock().unwrap_or_else(|e| e.into_inner());
+                if !s.pending {
+                    s.active = false;
+                    return;
+                }
+                s.pending = false;
+            }
+            let Some(state) = app.try_state::<Db>() else { continue };
+            let job = {
+                let store = lock(&state);
+                if !sync_enabled(&store.settings) {
+                    None // disabled since this was queued - nothing to write
+                } else {
+                    Some((store.prompts.clone(), store.settings.clone()))
+                }
+            };
+            if let Some((prompts, settings)) = job {
+                let app2 = app.clone();
+                let failed = tauri::async_runtime::spawn_blocking(move || {
+                    // Background flush: no one is waiting on it, so a failure goes
+                    // to the crash log inside.
+                    sync_write_all_impl(&app2, &prompts, &settings)
+                })
+                .await
+                .unwrap_or(0);
+                // A file that could not be written (locked by another writer, a busy folder) is
+                // tried again after a poll interval, a few times, instead of waiting for the next
+                // save to come along.
+                let booting = sync_state().booting.load(Ordering::SeqCst);
+                if sync_write_again(failed, booting, &mut retries, &mut boot_waited) {
+                    // Queued before the wait, not after: an app that closes during it still owes
+                    // this write (see sync_flush_on_exit).
+                    q.0.lock().unwrap_or_else(|e| e.into_inner()).pending = true;
+                    tokio::time::sleep(std::time::Duration::from_secs(SYNC_POLL_SECS)).await;
+                }
+            }
+        }
+    });
+}
+
+// Whether a background write that just ended is tried again after a poll interval. A write the
+// first read of the folder held back (`booting`) is waited for without using up a retry, for
+// SYNC_BOOT_WAIT_SECS at most, however long that read takes; any other failure gets
+// SYNC_WRITE_RETRIES tries. A write that went through starts the counts over.
+pub(crate) fn sync_write_again(failed: usize, booting: bool, retries: &mut u32, boot_waited: &mut u64) -> bool {
+    if failed == 0 {
+        *retries = 0;
+        *boot_waited = 0;
+        return false;
+    }
+    if booting && *boot_waited < SYNC_BOOT_WAIT_SECS {
+        *boot_waited += SYNC_POLL_SECS;
+        return true;
+    }
+    if *retries < SYNC_WRITE_RETRIES {
+        *retries += 1;
+        return true;
+    }
+    false
+}
+
+// Whether the closing app owes the folder one more write. A queued write (including one
+// waiting for its retry) does. A write that is running right now (the queue is active but
+// nothing is queued) is waited for, up to `wait`, because the process must not exit in the
+// middle of it; if another save queued a write meanwhile, that one is owed too.
+pub(crate) fn sync_exit_flush_owed(state: &Mutex<SyncWriteState>, wait: std::time::Duration) -> bool {
+    let deadline = std::time::Instant::now() + wait;
+    loop {
+        {
+            let s = state.lock().unwrap_or_else(|e| e.into_inner());
+            if s.pending {
+                return true;
+            }
+            if !s.active || std::time::Instant::now() >= deadline {
+                return false;
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}
+
+// The app is closing with a folder write still queued or running (a delete made a moment ago,
+// say): a running one is waited for, a queued one runs once more here, on its own thread, all
+// within a few seconds at most, so the folder does not keep what the library no longer has.
+// Whatever it cannot finish is picked up by the next start.
+pub(crate) fn sync_flush_on_exit(app: &AppHandle) {
+    const EXIT_BUDGET: std::time::Duration = std::time::Duration::from_secs(3);
+    let started = std::time::Instant::now();
+    let Some(q) = app.try_state::<SyncWriteQueue>() else { return };
+    if !sync_exit_flush_owed(&q.0, EXIT_BUDGET) {
+        return;
+    }
+    let Some(state) = app.try_state::<Db>() else { return };
+    let (prompts, settings) = {
+        let store = lock(&state);
+        if !sync_enabled(&store.settings) {
+            return;
+        }
+        (store.prompts.clone(), store.settings.clone())
+    };
+    let (tx, rx) = std::sync::mpsc::channel();
+    let app2 = app.clone();
+    std::thread::spawn(move || {
+        sync_write_all_impl(&app2, &prompts, &settings);
+        let _ = tx.send(());
+    });
+    let _ = rx.recv_timeout(EXIT_BUDGET.saturating_sub(started.elapsed()).max(std::time::Duration::from_millis(500)));
+}
+
+// A prompt that left the library (deleted, trashed, or given an id this feature refuses)
+// takes its file with it, or the stale file would come back as a new prompt on the next
+// poll. Only files this feature could have written are swept: the sync folder is
+// user-picked and may hold their own documents, and one without our --- frontmatter is
+// never imported, so deleting it would destroy data the app does not own.
+#[cfg(test)]
+pub(crate) fn sync_sweep_orphans(dir: &Path, wanted: &std::collections::HashSet<String>) {
+    sync_sweep_orphans_checked(dir, wanted, &|_| false);
+}
+
+pub(crate) fn sync_sweep_orphans_checked(dir: &Path, wanted: &std::collections::HashSet<String>, is_live: &dyn Fn(&str) -> bool) {
+    let Ok(entries) = fs::read_dir(dir) else { return };
+    for e in entries.flatten() {
+        let name = e.file_name().to_string_lossy().to_string();
+        if name.strip_suffix(".deleted").is_some_and(sync_safe_id) {
+            let path = e.path();
+            if sync_tomb_read(&path).is_some_and(|c| sync_tomb_expired(&path, &c)) {
+                let _ = fs::remove_file(&path);
+            }
+            continue;
+        }
+        if !name.ends_with(".md") || name == "AGENTS.md" || wanted.contains(&name) {
+            continue;
+        }
+        // Only a name this feature could have written, i.e. a valid prompt id. A user's copy of one
+        // of our files ("notes copy.md", "plan (1).md") carries our header too; deleting it as an
+        // orphan would destroy a file the user put there deliberately.
+        if !Path::new(&name).file_stem().and_then(|s| s.to_str()).is_some_and(sync_safe_id) {
+            continue;
+        }
+        let path = e.path();
+        // Never a file the app has not known before (see SYNC_KNOWN).
+        let key = sync_seen_key(&path);
+        if !sync_known_lock().contains(&key) {
+            continue;
+        }
+        // Nor one with an edit the app has noted but not read back: it changed since
+        // the app last wrote or read it, so it is somebody's work, and the poll will
+        // read it first.
+        let seen = sync_seen_lock().get(&key).copied();
+        if !matches!((seen, sync_stamp_of(&path)), (Some(s), Some(now)) if s.handled && s.stamp == now) {
+            continue;
+        }
+        let ours = read_text_capped(&path, MAX_SYNC_MD_BYTES)
+            .and_then(|c| parse_frontmatter(&c))
+            .is_some_and(|(fields, _)| md_is_ours(&fields));
+        let stem = name.trim_end_matches(".md");
+        if ours && !is_live(stem) {
+            if !sync_tomb_put(dir, stem) {
+                continue;
+            }
+            let _ = fs::remove_file(&path);
+            sync_known_lock().remove(&sync_seen_key(&path));
+        }
+    }
+}
