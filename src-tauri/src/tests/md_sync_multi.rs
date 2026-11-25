@@ -1727,7 +1727,7 @@ fn multi_a_folder_that_cannot_take_new_files_is_still_read() {
 
 #[test]
 fn multi_the_poll_reads_the_folder_on_a_blocking_thread() {
-    let src = include_str!("../md_sync.rs").replace("\r\n", "\n");
+    let src = include_str!("../md_sync_activate.rs").replace("\r\n", "\n");
     let body = &src[src.find("pub(crate) fn start_sync_poll(").expect("start_sync_poll")..];
     let call = body.find("sync_poll_once(&app2)").expect("the loop runs a poll round");
     let before = &body[..call];

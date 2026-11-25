@@ -1,0 +1,557 @@
+use super::*;
+
+// The inbound poll: scanning the folder and applying what changed.
+
+pub(crate) fn sync_blank_prompt(id: String) -> Prompt {
+    Prompt {
+        id,
+        trashed_at: 0,
+        name: String::new(),
+        text: String::new(),
+        color: String::new(),
+        image: String::new(),
+        show_image: false,
+        copy_image: false,
+        file_path: String::new(),
+        pdf_page: 0,
+        icon_path: String::new(),
+        caption: String::new(),
+        caption_size: 0,
+        font: String::new(),
+        font_size: 0,
+        favorite: false,
+        tags: Vec::new(),
+        notes: String::new(),
+        hotkey: String::new(),
+        hotkey_paste: String::new(),
+        variants: Vec::new(),
+        rotate_mode: String::new(),
+        rotate_auto: false,
+        media_duration_ms: 0,
+        media_width: 0,
+        media_height: 0,
+        media_size_bytes: 0,
+        image_text: String::new(),
+        // The Markdown mirror never carries a confidential entry at all (see
+        // sync_eligible), so a blank starting point is always non-confidential.
+        secret: false,
+    }
+}
+
+// The apply half of sync_poll_once, free of any window or file access so a test can
+// drive it: takes the candidates the scan collected (stem, file content, is_new)
+// and folds them into the store. `on_replace` sees a prompt right before a file
+// replaces it (the caller keeps a restore point). Returns (prompts_changed,
+// settings_changed); the caller persists whichever is set.
+// A file or icon path a synced file names stays as written, but one this library did not trust
+// before the round (not held already, not inside one of `roots`) is marked untrusted, so the
+// folder cannot make this machine show or copy an arbitrary local file.
+pub(crate) fn sync_poll_apply(
+    store: &mut Store,
+    candidates: Vec<(String, String, bool)>,
+    roots: &[PathBuf],
+    on_replace: &mut dyn FnMut(&Settings, &Prompt, &Prompt),
+) -> (bool, bool) {
+    let pre_import = crate::asset_scope::trusted_stored_keys(store);
+    let mut applied: Vec<String> = Vec::new();
+    let mut changed = false;
+    let mut settings_changed = false;
+    let mut placements_touched = false;
+    for (stem, content, is_new) in candidates {
+        // parse_frontmatter is cheap string splitting and apply_md_to_prompt re-parses itself, so
+        // threading one shared HashMap through it is not worth the signature change.
+        let fields = parse_frontmatter(&content).filter(|(f, _)| md_is_ours(f)).map(|(f, _)| f);
+        let mut is_new = is_new;
+        if is_new && !store.prompts.iter().any(|p| p.id == stem) && store.trash.iter().any(|p| p.id == stem && !p.secret) {
+            // Trashed here, and its file is written again with no delete marker beside it: the
+            // other machine restored it (or edited it after the delete), which is newer than the
+            // delete this machine acted on. It comes back out of the trash with the file's text;
+            // a second row with the same id would break restore, delete and purge. A file with
+            // no such evidence is the delete's own leftover and stays out.
+            if !sync_restore_evidence(store, &stem, &content) {
+                continue;
+            }
+            if crate::trash::restore_trashed_core(store, &stem, |_| true).is_err() {
+                continue;
+            }
+            is_new = false;
+            changed = true;
+            settings_changed = true;
+        }
+        if is_new {
+            if store.prompts.iter().any(|p| p.id == stem) {
+                continue; // added by something else in the meantime
+            }
+            if store.trash.iter().any(|p| p.id == stem) {
+                continue; // a confidential entry in the trash: never imported
+            }
+            let Some(np) = apply_md_with_tags(&sync_blank_prompt(stem), &content, &canonical_tags(&store.prompts)) else { continue };
+            let id = np.id.clone();
+            applied.push(id.clone());
+            store.prompts.push(np);
+            let (placed, folders_touched_here, _) = fields
+                .as_ref()
+                .map(|f| apply_md_placement(&mut store.settings, &id, f))
+                .unwrap_or((false, false, false));
+            if folders_touched_here {
+                placements_touched = true;
+            }
+            // A placed file changed the settings itself; an unplaced one gets a
+            // view membership below. Either way the settings are dirty.
+            settings_changed = true;
+            if !placed {
+                seat_restored_in_active_view(&mut store.settings, &id);
+            }
+            changed = true;
+        } else if let Some(idx) = store.prompts.iter().position(|p| p.id == stem) {
+            if store.prompts[idx].secret {
+                // A confidential entry never has a file of its own: its text here is
+                // ciphertext, and a stray plaintext file with the same id (written by a
+                // machine that does not know it is confidential) must not replace it.
+                continue;
+            }
+            let placement = sync_placement_for(&store.prompts[idx], &store.settings);
+            let unchanged = sync_md_matches(&store.prompts[idx], &placement, &content);
+            if unchanged {
+                continue; // a concurrent edit already made this file's content current
+            }
+            if let Some(updated) = apply_md_with_tags(&store.prompts[idx], &content, &canonical_tags(&store.prompts)) {
+                // A file that only moved or recoloured a tile leaves the prompt itself
+                // as it was: replacing it would count as a change, save the prompts and
+                // write every file again for nothing.
+                let blank = SyncPlacement::default();
+                if prompt_to_md(&store.prompts[idx], &blank) != prompt_to_md(&updated, &blank) {
+                    on_replace(&store.settings, &store.prompts[idx], &updated);
+                    applied.push(updated.id.clone());
+                    store.prompts[idx] = updated;
+                    changed = true;
+                }
+            }
+            if let Some(f) = fields.as_ref() {
+                let (placed, folders_touched_here, view_renamed) = apply_md_placement(&mut store.settings, &stem, f);
+                if placed || view_renamed {
+                    settings_changed = true;
+                }
+                if folders_touched_here {
+                    placements_touched = true;
+                    settings_changed = true;
+                }
+            }
+        } // else: deleted while we were reading files; nothing left to update
+    }
+    if !applied.is_empty() && crate::asset_scope::distrust_foreign_paths(store, &applied, &pre_import, roots) {
+        settings_changed = true;
+    }
+    if placements_touched {
+        let prompt_ids: Vec<String> = store.prompts.iter().map(|p| p.id.clone()).collect();
+        let view_ids: Vec<String> = store.settings.views.iter().map(|v| v.id.clone()).collect();
+        sync_normalize_tile_folders(&mut store.settings.tile_folders, &prompt_ids, &view_ids);
+        sync_normalize_float_folders(&mut store.settings.float_folders, &prompt_ids);
+    }
+    (changed, settings_changed)
+}
+
+// Puts the files of candidates that were never applied back to "noted, not read".
+pub(crate) fn sync_requeue_candidates(dir: &Path, candidates: &[(String, String, bool)]) {
+    let mut seen = sync_seen_lock();
+    for (stem, _, _) in candidates {
+        if let Some(entry) = seen.get_mut(&sync_seen_key(&dir.join(format!("{stem}.md")))) {
+            entry.handled = false;
+            entry.hash = 0;
+        }
+    }
+}
+
+// A file the stat scan wants read this round.
+pub(crate) struct SyncToRead {
+    pub(crate) path: PathBuf,
+    pub(crate) key: String,
+    pub(crate) stem: String,
+    pub(crate) name: String,
+    pub(crate) stamp: SyncStamp,
+}
+
+// Stat-only pass over the folder: decides which files changed and have settled, without
+// reading a file or touching the store. An unchanged folder costs one stat per file and no
+// prompt or settings copy.
+// Also returns (stem, key) of every file: the caller marks files of known prompts as known
+// (SYNC_KNOWN) every round, changed or not, so the sweep's gate stays strict.
+pub(crate) type SyncScanOut = (Vec<SyncToRead>, usize, Vec<(String, String)>);
+pub(crate) fn sync_scan_folder(dir: &Path) -> std::io::Result<SyncScanOut> {
+    let entries = fs::read_dir(dir)?;
+    let mut to_read = Vec::new();
+    let mut all: Vec<(String, String)> = Vec::new();
+    let mut present: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let mut files = 0usize;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("md") {
+            continue;
+        }
+        let Some(stem) = path.file_stem().and_then(|s| s.to_str()).map(str::to_string) else { continue };
+        // The stem becomes a prompt id, and every id is written back out as a file
+        // name: so it has to pass the same gate an outgoing id does.
+        if !sync_safe_id(&stem) {
+            continue;
+        }
+        let name = format!("{stem}.md");
+        if name == "AGENTS.md" {
+            continue; // the folder's own readme, never a prompt (the sweep skips it too)
+        }
+        files += 1;
+        let key = sync_seen_key(&path);
+        all.push((stem.clone(), key.clone()));
+        present.insert(key.clone());
+        let Some(stamp) = sync_stamp_of(&path) else { continue };
+        // Metadata only, for every file in the folder: a folder whose files have not
+        // changed since the last round costs one stat each and not a single read.
+        let decision = sync_scan_decision(sync_seen_lock().get(&key).copied(), stamp);
+        if decision == SyncScan::Read {
+            to_read.push(SyncToRead { path, key, stem, name, stamp });
+        } else if decision == SyncScan::Settle {
+            sync_seen_lock().insert(key, SyncSeen { stamp, handled: false, hash: 0 });
+        }
+    }
+    // Files that are gone leave no entry behind: this map would otherwise grow for
+    // the life of the process in a folder with a lot of coming and going. Only this
+    // folder's entries: the map also holds other folders' files (the previous folder
+    // after a switch), whose records a scan of this one has no business dropping.
+    sync_seen_lock().retain(|key, _| Path::new(key).parent() != Some(dir) || present.contains(key));
+    // A file that vanished is not known any more: if it comes back it is somebody's new file,
+    // not one this instance may sweep.
+    sync_known_lock().retain(|key| Path::new(key).parent() != Some(dir) || present.contains(key));
+    Ok((to_read, files, all))
+}
+
+// The inbound half: files into the DB. Runs on a timer (see start_sync_poll) rather than a
+// filesystem watcher.
+//
+// The store mutex is held only briefly: once to check the guards and clone the prompt list,
+// and once to apply what was found. All file I/O runs against that snapshot with no lock,
+// so a slow or unreachable path (network share, unmounted drive) cannot block the app.
+// apply_md_to_prompt is deliberately not computed during the unlocked scan: it would
+// discard a UI edit made meanwhile. Only the cheap "does this file differ from the
+// snapshot" check and the file-level lock happen unlocked; the merge runs under the store
+// lock against each prompt's current state.
+// What the round needs from the app around it. The round itself (scan, read, apply) is
+// window-free so a test can run two instances against one folder; this is the part that
+// keeps restore points, saves what changed and tells the open windows.
+pub(crate) trait SyncRoundHost {
+    /// A prompt is about to be replaced by the file's version.
+    fn on_replace(&self, settings: &Settings, old: &Prompt, updated: &Prompt);
+    /// Persist what the round changed (settings first, as `save_settings` and
+    /// `save_prompts` are separate writes).
+    fn save(&self, store: &Store, prompts_changed: bool, settings_changed: bool, trash_changed: bool);
+    /// Prompts the round moved to the trash (their pills, hotkeys and windows let go).
+    fn on_trashed(&self, ids: &[String]);
+    /// Every open window still holds what it fetched last.
+    fn notify(&self);
+    /// The folders an attachment path named by a synced file may point into and stay trusted.
+    /// Empty by default: then only a path the library already held is trusted.
+    fn attachment_roots(&self, _settings: &Settings) -> Vec<PathBuf> {
+        Vec::new()
+    }
+}
+
+pub(super) struct AppRoundHost<'a>(pub(super) &'a AppHandle);
+
+impl SyncRoundHost for AppRoundHost<'_> {
+    fn on_replace(&self, settings: &Settings, old: &Prompt, updated: &Prompt) {
+        // The file wins this round, so whatever the prompt said before is about to
+        // be gone. If both sides changed since the last sync this is the losing
+        // side of a conflict, so keep it as a restore point instead of dropping it,
+        // the same way an edit in the app keeps one.
+        if !history_enabled(settings)
+            || (old.name == updated.name && old.text == updated.text && old.variants == updated.variants)
+        {
+            return;
+        }
+        let cap = history_cap(settings);
+        // A read-only instance keeps no restore point in the owner's database (host.save is
+        // refused as well).
+        if data_dir_write_blocked_quiet() {
+            return;
+        }
+        match db_conn_write(self.0) {
+            Some(c) => {
+                if let Err(e) = db_add_version(&c, &old.id, now_secs(), &old.name, &old.text, &old.variants, cap) {
+                    append_crash_log(&format!("prompt-sync: no restore point kept for {}: {e}", old.id));
+                }
+            }
+            None => append_crash_log(&format!("prompt-sync: no restore point kept for {}: no DB connection", old.id)),
+        }
+    }
+
+    fn on_trashed(&self, ids: &[String]) {
+        for id in ids {
+            close_floating_window(self.0, id);
+            if let Some(conn) = db_conn_write(self.0) {
+                discard_editor_draft_if(&conn, |t| t == id);
+            }
+        }
+        rearm_hotkeys(self.0);
+        sync_float_windows(self.0);
+    }
+
+    fn save(&self, store: &Store, prompts_changed: bool, settings_changed: bool, trash_changed: bool) {
+        // Prompts and Settings are saved separately (save_prompts never touches settings): without
+        // this a placement-only change would be echoed back out by save_prompts'
+        // spawn_sync_write_all and then lost on restart while the file kept claiming the new
+        // placement.
+        if settings_changed {
+            save_settings(self.0, &store.settings);
+        }
+        if trash_changed {
+            save_prompts_and_trash(self.0, store);
+        } else if prompts_changed {
+            save_prompts(self.0, store);
+        }
+    }
+
+    fn attachment_roots(&self, settings: &Settings) -> Vec<PathBuf> {
+        crate::asset_scope::attachment_source_roots(self.0, settings)
+    }
+
+    fn notify(&self) {
+        let app = self.0;
+        let _ = app.emit_to("main", "store-synced", ());
+        notify_float_settings(app);
+        rebuild_tray(app);
+    }
+}
+
+pub(crate) fn sync_poll_once(app: &AppHandle) {
+    let Some(state) = app.try_state::<Db>() else { return };
+    let dir = {
+        let store = lock(&state);
+        if store.prompts_locked || !sync_enabled(&store.settings) {
+            return;
+        }
+        sync_dir_path(app, &store.settings)
+    };
+    sync_poll_core(&state, &dir, &AppRoundHost(app));
+}
+
+fn path_of(dir: &Path, stem: &str) -> PathBuf {
+    dir.join(format!("{stem}.md"))
+}
+
+// Acts on the folder's delete markers: a prompt the library still holds is moved to its trash
+// (never dropped, so a local edit made meanwhile stays recoverable). Called with the folder
+// lock held.
+fn sync_poll_tombstones(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost) {
+    let tombs = sync_tombs_in(dir);
+    let mut trashed: Vec<String> = Vec::new();
+    let mut marks_changed = false;
+    {
+        let mut store = db.lock().unwrap_or_else(|e| e.into_inner());
+        if store.prompts_locked || !sync_enabled(&store.settings) {
+            return;
+        }
+        let now = sync_now_secs().max(1);
+        for (stem, path, content) in &tombs {
+            // A marker seen beside a trashed prompt: from here on its disappearance is evidence
+            // that another machine restored the prompt.
+            if store.trash.iter().any(|p| &p.id == stem && !p.secret) && store.settings.sync_trash_marks.get(stem).is_none_or(|&m| m == 0) {
+                store.settings.sync_trash_marks.insert(stem.clone(), now);
+                marks_changed = true;
+            }
+            if sync_tomb_handled(path, content) {
+                continue;
+            }
+            sync_tomb_note(path, content);
+            if sync_tomb_expired(path, content) {
+                continue;
+            }
+            // A confidential prompt is not part of the folder, so a delete there is not its.
+            if store.prompts.iter().any(|p| &p.id == stem && !p.secret)
+                && matches!(crate::prompts::delete_prompt_core(&mut store, stem, now_secs(), |_, _| true), Ok(true))
+            {
+                store.settings.sync_trash_marks.insert(stem.clone(), now);
+                trashed.push(stem.clone());
+            }
+        }
+        // Marks of prompts that left the trash (restored, purged) are let go, except an owed one
+        // (0) of a prompt that is gone from the library: its marker is still not in the folder,
+        // and without the debt the next start would import the leftover file as a new prompt.
+        // That debt ends when the marker is in the folder, or when there is no file left to
+        // mark.
+        let in_trash: std::collections::HashSet<String> = store.trash.iter().map(|p| p.id.clone()).collect();
+        let live: std::collections::HashSet<String> = store.prompts.iter().map(|p| p.id.clone()).collect();
+        let marked: std::collections::HashSet<&str> = tombs.iter().map(|(stem, _, _)| stem.as_str()).collect();
+        let before = store.settings.sync_trash_marks.len();
+        let mut marks = std::mem::take(&mut store.settings.sync_trash_marks);
+        marks.retain(|id, &mut m| {
+            in_trash.contains(id)
+                || (m == 0 && !live.contains(id) && !marked.contains(id.as_str()) && path_of(dir, id).exists())
+        });
+        marks_changed |= marks.len() != before;
+        store.settings.sync_trash_marks = marks;
+        // First sightings of the markers that are in the folder now are kept with the settings;
+        // those of markers that are gone are let go.
+        let mut seen: HashMap<String, (String, u64)> = HashMap::new();
+        for (stem, path, content) in &tombs {
+            seen.insert(stem.clone(), (content.clone(), sync_tomb_first_seen(path, content)));
+        }
+        if seen != store.settings.sync_tomb_seen {
+            store.settings.sync_tomb_seen = seen;
+            marks_changed = true;
+        }
+        if trashed.is_empty() && !marks_changed {
+            return;
+        }
+        let moved = !trashed.is_empty();
+        host.save(&store, moved, true, moved);
+    }
+    if trashed.is_empty() {
+        return;
+    }
+    host.on_trashed(&trashed);
+    host.notify();
+}
+
+pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost) {
+    let store_lock = || db.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = dir.to_path_buf();
+    let run = sync_run_lock();
+    let (to_read, files, all) = match sync_scan_folder(&dir) {
+        Ok(r) => r,
+        Err(e) => {
+            // An unreachable folder (a network share that is not mounted, a removed
+            // drive) must not turn into a failure every few seconds for the rest of
+            // the session. After enough failed rounds the poll pauses and says so.
+            let max = SYNC_FAIL_MAX;
+            let just_paused = {
+                let mut h = sync_health_lock();
+                sync_health_note_fail(&mut h, max, &e.to_string())
+            };
+            if just_paused {
+                append_crash_log(&format!(
+                    "prompt-sync: paused after {max} rounds that could not read {}: {e}",
+                    dir.display()
+                ));
+            }
+            return;
+        }
+    };
+    {
+        let mut h = sync_health_lock();
+        sync_health_note_ok(&mut h, files, sync_now_secs());
+    }
+    {
+        // The files of known prompts count as known (SYNC_KNOWN) every round, changed or not,
+        // taken against the library's ids. The scan is stat-only with no snapshot, so the step
+        // lives here; the guards are rechecked under the same lock.
+        let store = store_lock();
+        if store.prompts_locked || !sync_enabled(&store.settings) {
+            return;
+        }
+        let ids: std::collections::HashSet<&str> = store.prompts.iter().map(|p| p.id.as_str()).collect();
+        let mut known = sync_known_lock();
+        for (stem, key) in &all {
+            if ids.contains(stem.as_str()) {
+                known.insert(key.clone());
+            }
+        }
+    }
+    sync_poll_tombstones(db, &dir, host);
+    if to_read.is_empty() {
+        return; // nothing changed: no prompt or settings copy is made
+    }
+    // Only now, with at least one file to read, is the library copied for the
+    // comparison against what each file would be written as.
+    let (snapshot, settings_snapshot) = {
+        let store = store_lock();
+        if store.prompts_locked || !sync_enabled(&store.settings) {
+            return;
+        }
+        (store.prompts.clone(), store.settings.clone())
+    };
+    let mut candidates: Vec<(String, String, bool)> = Vec::new(); // (stem, content, is_new)
+    for SyncToRead { path, key, stem, name, stamp } in to_read {
+        // Acquire the file lock before reading, so it actually protects the read from a concurrent
+        // writer.
+        // A folder that does not let this user create files (a read-only share handed out for
+        // reading) can never take the lock, and nobody here writes into it either: read as is.
+        let locked = sync_lock_acquire(&path);
+        if !locked && !sync_lock_refused_by_folder(&path) {
+            continue; // someone else is mid-write; retry next cycle
+        }
+        let read = read_file_capped(&path, MAX_SYNC_MD_BYTES);
+        if locked {
+            sync_lock_release(&path);
+        }
+        // A failed read (a cloud placeholder that did not download, a handle held for a moment)
+        // says nothing about the file: it stays unhandled and is read again next round. Only
+        // a too-big file is refused for good.
+        if matches!(&read, Err(e) if *e != size_error(MAX_SYNC_MD_BYTES)) {
+            continue;
+        }
+        let bytes = read.ok();
+        let hash = bytes.as_deref().map(sync_hash).unwrap_or(0);
+        let content = bytes.and_then(sync_decode_text);
+        // Whatever the read said, this stamp has now been dealt with: a file that
+        // is too big or unreadable must not be retried (and re-logged) every round.
+        sync_seen_lock().insert(key, SyncSeen { stamp, handled: true, hash });
+        let Some(content) = content else {
+            // Refused, never truncated: a half file would be imported as the whole
+            // prompt. The user only ever learns why from the error log, so say it.
+            if stamp.len > MAX_SYNC_MD_BYTES {
+                append_crash_log(&format!(
+                    "prompt-sync: {name} is {} bytes, past the {} byte limit, skipped and not truncated",
+                    stamp.len, MAX_SYNC_MD_BYTES
+                ));
+            } else {
+                append_crash_log(&format!("prompt-sync: {name} could not be read as UTF-8 text, skipped"));
+            }
+            continue;
+        };
+        if let Some(idx) = snapshot.iter().position(|p| p.id == stem) {
+            if snapshot[idx].secret {
+                append_crash_log(&format!("prompt-sync: {name} belongs to a confidential prompt, skipped"));
+                continue;
+            }
+            let placement = sync_placement_for(&snapshot[idx], &settings_snapshot);
+            if sync_md_matches(&snapshot[idx], &placement, &content) {
+                sync_synced_note(&path_of(&dir, &stem), sync_render_hash(&snapshot[idx], &settings_snapshot));
+                continue; // matches what we would write ourselves: not a real change
+            }
+            candidates.push((stem, content, false));
+        } else if sync_tomb_read(&sync_tomb_path(&dir, &stem)).is_some_and(|t| !sync_tomb_expired(&sync_tomb_path(&dir, &stem), &t)) {
+            // A file beside a live delete marker is the delete's own leftover, not a newer
+            // state: a machine that never had the prompt must not import it either.
+            continue;
+        } else {
+            candidates.push((stem, content, true));
+        }
+    }
+    // The file reads are done; applying touches only the in-memory library.
+    drop(run);
+    if candidates.is_empty() {
+        return;
+    }
+    let mut store = store_lock();
+    if store.prompts_locked || !sync_enabled(&store.settings) {
+        // Not applied, so not dealt with: the files are read again once the library is
+        // free, instead of being dropped and later overwritten without a copy.
+        sync_requeue_candidates(&dir, &candidates);
+        return;
+    }
+    let stems: Vec<String> = candidates.iter().map(|(stem, _, _)| stem.clone()).collect();
+    let trash_before = store.trash.len();
+    let roots = host.attachment_roots(&store.settings);
+    let (changed, settings_changed) = sync_poll_apply(&mut store, candidates, &roots, &mut |settings, old, updated| host.on_replace(settings, old, updated));
+    // The library now agrees with these files (or the file was refused): from here on a save
+    // that renders the same is not a newer state than the file's.
+    for stem in &stems {
+        if let Some(p) = store.prompts.iter().find(|p| &p.id == stem && sync_eligible(p)) {
+            sync_synced_note(&path_of(&dir, stem), sync_render_hash(p, &store.settings));
+        }
+    }
+    let trash_changed = store.trash.len() != trash_before;
+    host.save(&store, changed, settings_changed, trash_changed);
+    drop(store);
+    if changed || settings_changed {
+        host.notify();
+    }
+}

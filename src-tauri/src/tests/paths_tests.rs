@@ -617,7 +617,7 @@ fn a_sealed_file_with_invalid_utf8_reads_as_unreadable_not_missing() {
 // Resolving a folder is a disk call: the grant list is not locked while it runs.
 #[test]
 fn the_picker_grant_lock_is_not_held_while_a_folder_is_resolved() {
-    let snip = source!("../snip.rs");
+    let snip = source!("../snip_grants.rs");
     let body = fn_body(&snip, "fn consume_granted_dir(");
     let first = body.find("PICKER_GRANTS.lock()").expect("the text match locks the grants");
     let resolve = body.find("picker_grant_key(dir)").expect("the folder is resolved");
@@ -627,7 +627,7 @@ fn the_picker_grant_lock_is_not_held_while_a_folder_is_resolved() {
 
 #[test]
 fn a_made_up_network_folder_never_reaches_canonicalize() {
-    let snip = source!("../snip.rs");
+    let snip = source!("../snip_grants.rs");
     assert_text_check_first(fn_body(&snip, "fn consume_granted_dir("), "consume_granted_dir", &["picker_grant_key(dir)", "canonicalize("]);
     assert_text_check_first(fn_body(&snip, "fn accept_dir_setting("), "accept_dir_setting", &["path_matches_configured_dir("]);
 }
@@ -652,7 +652,7 @@ fn a_picked_network_folder_is_spent_by_its_text_and_a_made_up_one_never_resolves
 
 #[test]
 fn the_screenshot_gate_checks_the_path_text_first() {
-    let snip = source!("../snip.rs");
+    let snip = source!("../snip_save.rs");
     assert_text_check_first(fn_body(&snip, "fn own_screenshot_in_save_dir("), "own_screenshot_in_save_dir", &[".is_file()", "canonicalize("]);
     for p in [r"\\host\share\Screenshot-1.png", "//host/share/Screenshot-1.png", r"\\?\UNC\host\share\Screenshot-1.png", r"\\.\UNC\host\share\Screenshot-1.png"] {
         assert!(!own_screenshot_in_save_dir(Path::new(p), ""), "{p:?}");
@@ -663,7 +663,7 @@ fn the_screenshot_gate_checks_the_path_text_first() {
 
 #[test]
 fn three_more_gates_check_the_path_text_first() {
-    let snip = source!("../snip.rs");
+    let snip = source!("../snip_data_move.rs");
     assert_text_check_first(fn_body(&snip, "fn delete_data_dir("), "delete_data_dir", &[".is_dir()"]);
     let video = source!("../video_editor.rs");
     assert_text_check_first(fn_body(&video, "fn is_known_export_output("), "is_known_export_output", &["canonicalize("]);

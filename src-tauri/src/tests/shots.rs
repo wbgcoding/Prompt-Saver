@@ -331,7 +331,7 @@ fn a_minimized_occluder_comes_back_maximized_only_when_it_was() {
 // reads the source: a failed overlay build must end the whole session, not just clear a flag.
 #[test]
 fn a_failed_overlay_build_ends_the_whole_snip_session() {
-    let src = source!("../snip.rs");
+    let src = source!("../snip_window.rs");
     let arm = src.split("match build_snip_window(&app) {").nth(1).unwrap().split("Ok(w) => w,").nth(1).unwrap();
     let arm = arm.split("return Err(e);").next().unwrap();
     assert!(arm.contains("close_all_snip(&app)"));
@@ -507,7 +507,7 @@ fn old_pdfium_copies_in_the_shared_temp_folder_are_removed_once_at_start() {
 
 #[test]
 fn the_desktop_freeze_runs_on_a_blocking_worker() {
-    let src = source!("../snip.rs");
+    let src = source!("../snip_window.rs");
     let body = &src[src.find("let frozen = ").unwrap()..];
     let line = &body[..body.find(";\n").unwrap()];
     assert!(line.contains("spawn_blocking(freeze_desktop)"), "{line}");
@@ -532,7 +532,7 @@ fn an_overlapping_snip_session_adds_to_the_restore_set_instead_of_replacing_it()
     assert_eq!(set, ["main"], "a second hide pass that found nothing visible keeps the first session's windows");
     crate::snip::merge_hidden_labels(&mut set, vec!["main".to_string(), "float".to_string()]);
     assert_eq!(set, ["main", "float"], "no duplicates, new labels appended");
-    let src = source!("../snip.rs");
+    let src = source!("../snip_window.rs");
     let body = &src[src.find("pub(crate) async fn begin_capture").unwrap()..];
     let body = &body[..body.find("
 }
@@ -543,7 +543,7 @@ fn an_overlapping_snip_session_adds_to_the_restore_set_instead_of_replacing_it()
 
 #[test]
 fn a_destroyed_overlay_resets_the_whole_session_state() {
-    let src = source!("../snip.rs");
+    let src = [source!("../snip.rs"), source!("../snip_window.rs")].join("\n");
     let at = src.find("WindowEvent::Destroyed").unwrap();
     let handler = &src[at..at + src[at..].find("});").unwrap()];
     assert!(handler.contains("reset_snip_session_state(&app_evt)"), "{handler}");
