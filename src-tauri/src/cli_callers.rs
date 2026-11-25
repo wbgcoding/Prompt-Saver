@@ -374,6 +374,12 @@ pub(super) async fn run_in_process_inner(app: &AppHandle, argv: Vec<String>, cwd
         };
     }
 
+    // Both reach files the running app may be using, and the measurements are probed without the
+    // store lock, so they run here rather than inside exec().
+    if matches!(cmd, Cmd::SweepRecordings { .. } | Cmd::BackfillMediaMeta { .. }) {
+        return housekeeping_in_process(app, &cmd).await;
+    }
+
     // Autostart and always-on-top live partly outside the store (the Run entry, the
     // window flag): they go through the app's own handlers, which change both.
     if let Some((key, parsed)) = os_backed_toggle(&cmd) {
@@ -495,6 +501,65 @@ pub(super) async fn run_in_process_inner(app: &AppHandle, argv: Vec<String>, cwd
         crate::store::refresh_after_store_swap(app);
     }
     (outcome.code, outcome.stdout, outcome.stderr)
+}
+
+fn triple(o: Outcome) -> (i32, String, String) {
+    (o.code, o.stdout, o.stderr)
+}
+
+// `sweep-recordings` and `backfill-media-meta` on the live store. The sweep spares what the app
+// is recording or editing right now; the backfill probes the files with the lock released, as the
+// window's own backfill does, and writes each result only to the entry state it measured.
+async fn housekeeping_in_process(app: &AppHandle, cmd: &Cmd) -> (i32, String, String) {
+    if !confirmed_of(cmd) {
+        return (4, String::new(), format!("refused: {}. Pass --yes to actually do it.\n", dry_run_description(cmd)));
+    }
+    let refused = crate::DATA_DIR_READONLY.load(Ordering::Relaxed)
+        || crate::SETTINGS_LOCKED.load(Ordering::Relaxed)
+        || lock(&app.state::<Db>()).prompts_locked;
+    if refused {
+        return (3, String::new(), "the store refused the write (locked or unavailable)\n".to_string());
+    }
+    let worker = app.clone();
+    match cmd {
+        Cmd::SweepRecordings { json, .. } => {
+            let json = *json;
+            let done = tauri::async_runtime::spawn_blocking(move || crate::prompts::sweep_recordings_now_result(&worker)).await;
+            match done {
+                Ok((count, bytes)) => triple(sweep_outcome(count, bytes, json)),
+                Err(e) => (3, String::new(), format!("{e}\n")),
+            }
+        }
+        Cmd::BackfillMediaMeta { json, .. } => {
+            let json = *json;
+            let done = tauri::async_runtime::spawn_blocking(move || {
+                let state: tauri::State<Db> = worker.state();
+                let jobs = crate::video_editor::media_backfill_jobs(&lock(&state));
+                let ffprobe = crate::ffmpeg::find_media_tool("ffprobe.exe");
+                let mut updated = 0usize;
+                for (id, path) in jobs {
+                    let meta = crate::video_editor::probe_media_meta(ffprobe.as_deref(), Path::new(&path));
+                    if crate::video_editor::apply_media_backfill(&mut lock(&state), &id, &path, meta).is_some() {
+                        updated += 1;
+                    }
+                }
+                let saved = updated == 0 || crate::save_prompts(&worker, &lock(&state));
+                (updated, saved)
+            })
+            .await;
+            match done {
+                Ok((_, false)) => (3, String::new(), "the store refused the write (locked or unavailable)\n".to_string()),
+                Ok((updated, true)) => {
+                    if updated > 0 {
+                        crate::store::refresh_after_store_swap(app);
+                    }
+                    triple(backfill_outcome(updated, json))
+                }
+                Err(e) => (3, String::new(), format!("{e}\n")),
+            }
+        }
+        _ => (1, String::new(), "not a housekeeping command\n".to_string()),
+    }
 }
 
 // Runs a command on the live store and keeps its change only when `persist` accepts it. A

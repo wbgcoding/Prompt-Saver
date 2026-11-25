@@ -114,6 +114,18 @@
     "mutating": true
   },
   {
+    "name": "sweep-recordings",
+    "usage": "prompt-saver sweep-recordings --yes [--json]",
+    "description": "Delete the recordings in the recording folder that no prompt keeps and nobody decided on, the broken ones, the ones past the retention age and the discarded ones past their keep time. Prints how many files and bytes went. A recording in progress is never touched.",
+    "mutating": true
+  },
+  {
+    "name": "backfill-media-meta",
+    "usage": "prompt-saver backfill-media-meta --yes [--json]",
+    "description": "Measure the attached videos and images that have no duration, size or dimensions stored yet. Prints how many prompts got a measurement; files that cannot be read are skipped.",
+    "mutating": true
+  },
+  {
     "name": "settings get",
     "usage": "prompt-saver settings get <key> [--json]",
     "description": "Read one setting. Exit 2 if the key is unknown.",

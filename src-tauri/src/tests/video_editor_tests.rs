@@ -186,7 +186,7 @@ fn a_media_backfill_only_applies_to_the_entry_state_it_measured() {
     assert_eq!(media_backfill_target(&p), None, "a measured entry is never overwritten");
     // Structural: the write step re-asks the same question under the second lock.
     let src = source!("../video_editor.rs");
-    assert!(src.contains("media_backfill_target(p).as_deref() == Some(media_path.as_str())"));
+    assert!(src.contains("media_backfill_target(p).as_deref() == Some(media_path)"));
 }
 
 #[test]

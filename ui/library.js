@@ -232,7 +232,7 @@ async function drainBackfill() {
   }
 }
 export function maybeBackfillMediaMeta(p, rerender) {
-  if (!flag("mediaMetaBackfill") || mediaMetaBackfilled.has(p.id)) return;
+  if (mediaMetaBackfilled.has(p.id)) return;
   if (p.media_duration_ms || p.media_width || p.media_size_bytes) return; // already measured
   if (!p.file_path && !p.icon_path) return; // nothing to measure
   mediaMetaBackfilled.add(p.id);

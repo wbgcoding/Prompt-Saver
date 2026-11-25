@@ -22,7 +22,6 @@ export const FLAG_LABELS = {
   // Duration badge + resolution/size tooltip line in the library and copy
   // history: the main grid tile never reads either field.
   mediaMeta: "flagMediaMeta",
-  mediaMetaBackfill: "flagMediaMetaBackfill",
   animations: "flagAnimations",
   promptVars: "flagPromptVars",
   historyTimestamps: "flagHistoryTimestamps",
@@ -145,8 +144,6 @@ export const FLAG_LABELS = {
   recStopHotkey: "flagRecStopHotkey",
   recPauseHotkey: "flagRecPauseHotkey",
   recTrayEntries: "flagRecTrayEntries",
-  // Catches a crashed recording's unplayable leftover before it sits there forever.
-  recSweepBroken: "flagRecSweepBroken",
   // The video editor window, reachable from a recording's result modal and from any video
   // prompt's context menu.
   videoEditor: "flagVideoEditor",
@@ -347,8 +344,7 @@ export const EXPERT_VALUES = {
   cameraFramerate: { label: "valCameraFramerate", min: 10, max: 60, step: 5, def: 30, unit: "fps", gate: "cameraRecord" },
   recMaxMin: { label: "valRecMaxMin", min: 0, max: 600, step: 5, def: 0, unit: "min", zeroLabel: "valUnlimited", gate: "screenRecord" },
   recMaxMb: { label: "valRecMaxMb", min: 0, max: 100000, step: 500, def: 0, unit: "MB", zeroLabel: "valUnlimited", gate: "screenRecord" },
-  // How long a discarded recording stays in its trash before the sweep removes it. Independent
-  // of recSweepBroken: the backend runs this sweep either way.
+  // How long a discarded recording stays in its trash before the sweep removes it.
   recDiscardKeepH: { label: "valRecDiscardKeepH", min: 0, max: 720, step: 1, def: 24, unit: "h", zeroLabel: "retentionForever", gate: "screenRecord" },
   voiceAutoStopSec: { label: "valVoiceAutoStopSec", def: 30, unit: "s", display: "secmin", stops: VOICE_AUTO_STOP_STOPS, gate: "voiceAutoStop" },
   voiceMaxMin: { label: "valVoiceMaxMin", min: 1, max: 60, step: 1, def: 10, unit: "min", gate: "voice" },
@@ -495,9 +491,6 @@ export const EXPERT_TABS = [
       actions: [{ id: "ffmpeg-download", label: "ffmpegDownloadAction" }, { id: "tour-open", label: "tourOpenAction" }] },
     { title: "expGroupData", flags: ["dupFinder", { key: "dupImportCheck", gate: "dupFinder" }, "usageStats", "similarHint", "promptSync"], values: ["similarThreshold", "importFolderDepth", "importFolderMax"], selects: ["trashRetentionDays"], paths: ["syncDir"],
       actions: [{ id: "trash-open", label: "trashTitle" }, { id: "settings-export", label: "settingsExportAction" }, { id: "settings-import", label: "settingsImportAction" }, { id: "error-log-open", label: "errorLogAction" }] },
-    // Switches and caps for finding a fault, not for everyday use: folded until opened.
-    { title: "expGroupDiagnostics", flags: ["mediaMetaBackfill", { key: "recSweepBroken", gate: "screenRecord" }],
-      actions: [{ id: "rec-sweep-now", label: "recSweepNowAction", gate: "recSweepBroken" }] },
     // Last on purpose: one red button that puts every expert option back to its default.
     { title: "expGroupReset", actions: [{ id: "expert-reset", label: "expertReset", hint: "expertResetHint", danger: true }] },
   ] },
@@ -560,14 +553,14 @@ export const EXPERT_TIPS = [
   "customThemes",
   "toastPos", "tileStyle", "uiScale", "iconScale",
   // Library / privacy
-  "mediaMeta", "mediaMetaBackfill", "ocrIndex",
+  "mediaMeta", "ocrIndex",
   "smartSort", "fuzzySearch", "batchOps", "searchSuggest", "searchAutofocus",
   "tags",
   "allowScreenshot", "historyTimestamps", "historyGrouped",
   "dedupCopyLog", "cleanupFiles",
   // Tools / data
   "dupFinder", "clipWatcher", "backupGfs",
-  "recSweepBroken", "recDiscardKeepH",
+  "recDiscardKeepH",
   "usageStats", "promptSync", "syncDir",
   "secretPrompts", "secretTimeoutMin",
   "archiveTag",

@@ -912,6 +912,89 @@ fn backup_create_counts_as_a_data_folder_write_without_needing_confirmation() {
     assert!(!writes_data_folder(&list));
 }
 
+// ---- housekeeping commands: sweep-recordings, backfill-media-meta ----
+
+fn parsed_cmd(items: &[&str]) -> Cmd {
+    match parse(&args(items)) {
+        Ok(Parsed::Run(c)) => c,
+        _ => panic!("expected {items:?} to parse as a command"),
+    }
+}
+
+#[test]
+fn housekeeping_commands_parse_need_yes_and_take_no_other_arguments() {
+    for name in ["sweep-recordings", "backfill-media-meta"] {
+        let bare = parsed_cmd(&[name]);
+        assert!(is_mutating(&bare) && !confirmed_of(&bare), "{name} is refused without --yes");
+        assert!(writes_data_folder(&bare), "{name} must be refused by a read-only instance");
+        assert!(dry_run_description(&bare).starts_with("would "));
+        assert!(confirmed_of(&parsed_cmd(&[name, "--yes"])));
+        assert!(matches!(
+            parsed_cmd(&[name, "--yes", "--json"]),
+            Cmd::SweepRecordings { json: true, .. } | Cmd::BackfillMediaMeta { json: true, .. }
+        ));
+        parse_err(&[name, "--yes", "extra"]);
+        parse_err(&[name, "--bogus"]);
+    }
+}
+
+#[test]
+fn sweep_recordings_removes_only_what_nobody_keeps() {
+    let tmp = TempDir::new("sweep");
+    let rec = tmp.path().join("recordings");
+    std::fs::create_dir_all(&rec).unwrap();
+    let old = std::time::SystemTime::now() - std::time::Duration::from_secs(400 * 86_400);
+    let make = |name: &str, age: Option<std::time::SystemTime>| {
+        let p = rec.join(name);
+        std::fs::write(&p, b"0123456789").unwrap();
+        if let Some(t) = age {
+            std::fs::OpenOptions::new().write(true).open(&p).unwrap().set_modified(t).unwrap();
+        }
+        p
+    };
+    let stale = make("stale.webm", Some(old));
+    let kept = make("kept.webm", Some(old));
+    let fresh = make("fresh.webm", None);
+    let mut store = fixture_store();
+    // The discard trash lives under the user's own folders: switched off so a test never reaches them.
+    store.settings.ui_values.insert("recDiscardKeepH".to_string(), 0.0);
+    store.prompts[0].file_path = kept.to_string_lossy().to_string();
+    let out = run_cmd(&mut store, tmp.path(), &["sweep-recordings", "--yes"]);
+    assert_eq!(out.code, 0);
+    assert_eq!(out.stdout, "removed 1 file(s), 10 bytes\n");
+    assert!(!stale.exists() && kept.exists() && fresh.exists());
+    let again = run_cmd(&mut store, tmp.path(), &["sweep-recordings", "--yes", "--json"]);
+    assert_eq!(again.stdout, "{\"removed\":0,\"bytes\":0}\n");
+}
+
+#[test]
+fn backfill_media_meta_measures_unmeasured_attachments_only() {
+    let mut store = fixture_store();
+    store.prompts[0].file_path = "C:\\clips\\a.mp4".to_string();
+    store.prompts[1].file_path = "C:\\clips\\b.mp4".to_string();
+    store.prompts[1].media_size_bytes = 5; // already measured
+    let seen = std::cell::RefCell::new(Vec::new());
+    let probe = |p: &Path| {
+        seen.borrow_mut().push(p.to_string_lossy().to_string());
+        (1500u64, 640u32, 480u32, 2048u64)
+    };
+    let out = cmd_backfill_media_meta(&mut store, &probe, false);
+    assert_eq!(out.stdout, "updated 1 prompt(s)\n");
+    assert_eq!(seen.borrow().as_slice(), ["C:\\clips\\a.mp4"]);
+    assert_eq!((store.prompts[0].media_duration_ms, store.prompts[0].media_width, store.prompts[0].media_size_bytes), (1500, 640, 2048));
+    assert_eq!(store.prompts[1].media_size_bytes, 5);
+    // Nothing left to measure: a second run reports zero.
+    let again = cmd_backfill_media_meta(&mut store, &probe, true);
+    assert_eq!(again.stdout, "{\"updated\":0}\n");
+    // An unreadable file (all zeros) stays unmeasured for a later run.
+    store.prompts[0].media_duration_ms = 0;
+    store.prompts[0].media_width = 0;
+    store.prompts[0].media_size_bytes = 0;
+    let unreadable = cmd_backfill_media_meta(&mut store, &|_: &Path| (0, 0, 0, 0), false);
+    assert_eq!(unreadable.stdout, "updated 0 prompt(s)\n");
+    assert_eq!(store.prompts[0].media_size_bytes, 0);
+}
+
 // ---- standalone round trip: a real store on disk, via run_standalone ----
 
 // Exercises exactly what run_standalone() does around exec(): load,
@@ -1497,7 +1580,7 @@ fn the_manifest_mutating_flag_matches_is_mutating_for_every_entry() {
             None => (*name).to_string(),
         };
         let extra: &[&str] = match full.as_str() {
-            "list" | "version" | "screenshot" | "tag list" | "view list" | "backup create" | "backup list" => &[],
+            "list" | "version" | "screenshot" | "tag list" | "view list" | "backup create" | "backup list" | "sweep-recordings" | "backfill-media-meta" => &[],
             "get" | "copy" | "delete" | "restore" | "view remove" | "search" | "export" | "import" | "view add" | "edit-image" => &["x"],
             "add" => &["--name", "n", "--text", "t"],
             "edit" => &["x", "--name", "n"],

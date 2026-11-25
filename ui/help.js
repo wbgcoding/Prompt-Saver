@@ -353,7 +353,7 @@ export const HELP_CONTENT = {
       ],
       whatHappens:
         "The recording is always written as MP4 (H.264); the quality steps Small, High and Lossless trade file size for detail. A format setting can convert it afterward to WebM, AVI or GIF; GIF is capped at 30 seconds and has no sound. Every format other than MP4, and Lossless, needs ffmpeg, which the installer brings along; where it is missing, the app offers the download. A failed or cancelled conversion keeps the original recording. System audio and microphone record into separate tracks; the microphone track stays silent until you add it in the video editor. The two audio buttons in the bar mute a source at once and unmute it again; an unplugged microphone only ends its own track. Save and Copy use the recording folder; Edit opens the clip in the video editor, and closing the dialog without saving or copying still discards it. Drag the bar to move it anywhere; it then stops following the window for that recording and is never part of the video. If the recorded window closes, the recording stops and keeps what it has. A recording left behind by a crash or a forced shutdown is removed after a grace period. The recording folder row in the expert menu shows how many videos it holds and their size. Its \"Manage recordings…\" button opens the recordings manager: a preview tile per recording, sorting, filters and a search by name. A click shows a recording large in the same window, where it plays, with buttons to edit, copy, open in the player, export, show in folder or delete; the arrow keys step to the next one. Deleted files wait in \"Recently discarded\" and can be restored for a while. \"Export selected\" converts the selected files in one go. By default, unused recordings are deleted after 90 days (0 keeps them forever). The optional keys overlay records key names and times, typed letters included, and skips a password field only when Windows reports it. For a recording with confidential input, turn on \"Shortcuts only\".",
-      settings: ["Screen recording, countdown, bitrate, quality, format, recording folder and cleanup: Expert menu → Capture → Screen recording", "Cursor, audio sources and device, stop/pause hotkeys, tray entries, keys overlay, frame around a recorded region and its color: Expert menu → Capture → While recording", "Auto-remove broken recordings, clean up now: Expert menu → System & data → Troubleshooting"],
+      settings: ["Screen recording, countdown, bitrate, quality, format, recording folder and cleanup: Expert menu → Capture → Screen recording", "Cursor, audio sources and device, stop/pause hotkeys, tray entries, keys overlay, frame around a recorded region and its color: Expert menu → Capture → While recording"],
     },
     {
       section: "capture",
@@ -440,7 +440,7 @@ export const HELP_CONTENT = {
         "Adjust playback and privacy-leaning looks in the expert menu.",
       ],
       whatHappens: "Video settings (autoplay, mute, loop, volume) apply to every video tile; blurring only changes how media looks, never what gets copied. The library and copy history also show a video's length on its thumbnail, and its resolution and file size in the tooltip; the main grid never shows either.",
-      settings: ["Video controls, autoplay and loop, mute: Expert menu → Tiles → Media", "Accent border and rounded corners around media: Expert menu → Tiles → Media", "Duration/resolution/size in the library and copy history: Expert menu → Tiles → Media", "Fill in media info for older attachments: Expert menu → System & data → Troubleshooting"],
+      settings: ["Video controls, autoplay and loop, mute: Expert menu → Tiles → Media", "Accent border and rounded corners around media: Expert menu → Tiles → Media", "Duration/resolution/size in the library and copy history: Expert menu → Tiles → Media"],
     },
     {
       section: "tiles",
@@ -667,7 +667,7 @@ export const HELP_CONTENT = {
       ],
       whatHappens:
         "Moving from portable to installed, or back, is detected automatically and offered as a one-time migration: existing data is never silently left behind. Pointing the data folder at a cloud-synced folder shows a one-time warning, and a small lock file then tracks which computer uses the database. Another computer that finds a fresh lock opens everything read-only and says so in a banner; a lock nobody refreshed for a while is taken over.",
-      settings: ["Data folder: Expert menu → System & data → System", "Data folder lock: Expert menu → System & data → Troubleshooting"],
+      settings: ["Data folder: Expert menu → System & data → System"],
     },
     {
       section: "data",
@@ -780,7 +780,6 @@ export const HELP_CONTENT = {
       settings: [
         "Trash retention, recent messages, settings export and import, undo button: Expert menu → System & data → Data & maintenance",
         "Take a backup before a reset or a delete-everything: Expert menu → System & data → Data & maintenance",
-        "How much the recent messages keep: Expert menu → System & data → Troubleshooting",
       ],
     },
   ],
@@ -1131,7 +1130,6 @@ export const HELP_CONTENT = {
       settings: [
         "Bildschirmaufnahme, Countdown, Bitrate, Qualität, Format, Aufnahmeordner: Expertenmenü → Aufnehmen → Bildschirmaufnahme",
         "Mauszeiger, Tonquellen und -gerät, Stopp-/Pause-Tastenkürzel, Einträge im Infobereich-Menü, Tastenanzeige, Rahmen um einen aufgenommenen Bereich und seine Farbe: Expertenmenü → Aufnehmen → Während der Aufnahme",
-        "Defekte Aufnahmen automatisch entfernen, jetzt aufräumen: Expertenmenü → System & Daten → Fehlersuche",
       ],
     },
     {
@@ -1219,7 +1217,7 @@ export const HELP_CONTENT = {
         "Wiedergabe und privatsphärefreundliche Optiken im Expertenmenü anpassen.",
       ],
       whatHappens: "Video-Einstellungen (Autoplay, Stumm, Schleife, Lautstärke) gelten für jede Video-Kachel; Unschärfe ändert nur das Aussehen, nie den kopierten Inhalt. Bibliothek und Kopierverlauf zeigen außerdem die Länge eines Videos auf dem Vorschaubild sowie Auflösung und Dateigröße in der Kurzhilfe; das Hauptraster zeigt keins von beidem.",
-      settings: ["Video-Steuerung, Autoplay und Schleife, Stumm: Expertenmenü → Kacheln → Medien", "Akzentrahmen und abgerundete Ecken um Medien: Expertenmenü → Kacheln → Medien", "Dauer/Auflösung/Größe in Bibliothek und Kopierverlauf: Expertenmenü → Kacheln → Medien", "Medienangaben bei älteren Anhängen nachtragen: Expertenmenü → System & Daten → Fehlersuche"],
+      settings: ["Video-Steuerung, Autoplay und Schleife, Stumm: Expertenmenü → Kacheln → Medien", "Akzentrahmen und abgerundete Ecken um Medien: Expertenmenü → Kacheln → Medien", "Dauer/Auflösung/Größe in Bibliothek und Kopierverlauf: Expertenmenü → Kacheln → Medien"],
     },
     {
       section: "tiles",
@@ -1440,7 +1438,7 @@ export const HELP_CONTENT = {
       ],
       whatHappens:
         "Die Beispiel-Bibliothek wird jedes Mal frisch erzeugt und deckt die meisten Funktionen ab. Sie enthält Kacheln mit und ohne Bild, einen Platzhalter, Tags, einen Favoriten, zwei Ansichten, einen Ordner, einen Anhang und ein Video. Die eigenen Daten werden währenddessen nie geöffnet oder geändert. Was im Vorführmodus geändert wurde, wird beim Beenden verworfen.",
-      settings: ["Vorführmodus: Expertenmenü → System & Daten → Fehlersuche"],
+      settings: [],
     },
     {
       section: "data",
@@ -1453,7 +1451,7 @@ export const HELP_CONTENT = {
       ],
       whatHappens:
         "Ein Wechsel von portabel zu installiert, oder zurück, wird automatisch erkannt und als einmalige Migration angeboten: bestehende Daten werden nie stillschweigend zurückgelassen. Zeigt der Daten-Ordner auf einen Cloud-synchronisierten Ordner, erscheint einmal eine Warnung, und eine kleine Sperrdatei hält dann fest, welcher PC die Datenbank nutzt. Ein anderer PC, der eine frische Sperre findet, öffnet alles nur lesend und zeigt das in einem Banner; eine Sperre, die länger niemand erneuert hat, wird übernommen.",
-      settings: ["Daten-Ordner: Expertenmenü → System & Daten → System", "Sperre des Daten-Ordners: Expertenmenü → System & Daten → Fehlersuche"],
+      settings: ["Daten-Ordner: Expertenmenü → System & Daten → System"],
     },
     {
       section: "data",
@@ -1567,7 +1565,6 @@ export const HELP_CONTENT = {
       settings: [
         "Papierkorb-Aufbewahrung, letzte Meldungen, Einstellungen exportieren und importieren, Rückgängig-Button: Expertenmenü → System & Daten → Daten & Wartung",
         "Vor einem Zurücksetzen oder Alles-Löschen eine Sicherung anlegen: Expertenmenü → System & Daten → Daten & Wartung",
-        "Wie viel die letzten Meldungen behalten: Expertenmenü → System & Daten → Fehlersuche",
       ],
     },
   ],

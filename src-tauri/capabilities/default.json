@@ -390,7 +390,6 @@
     "allow-restore-discarded-recording",
     "allow-delete-discarded-recording-now",
     "allow-take-recording-sweep-notice",
-    "allow-sweep-recordings-now",
     "allow-show-rec-bar",
     "allow-fit-rec-bar",
     "allow-hide-rec-bar",

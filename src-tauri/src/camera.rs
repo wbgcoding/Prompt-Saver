@@ -880,7 +880,7 @@ mod tests {
         }
         let live = session_at(&video.to_string_lossy());
         let protected = live_session_paths(&live);
-        let (count, _) = sweep_stale_recordings_in(&dir, &HashSet::new(), &protected, false, Duration::from_secs(60), None);
+        let (count, _) = sweep_stale_recordings_in(&dir, &HashSet::new(), &protected, Duration::from_secs(60), None);
         assert_eq!(count, 1, "only the take that is not live goes");
         assert!(video.exists(), "a paused live take is not stale");
         assert!(!stray.exists());

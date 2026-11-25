@@ -376,10 +376,8 @@ pub fn run() {
             // just-loaded `store`.
             {
                 let referenced = orphan_referenced_set(&store);
-                let broken_on = store.settings.ui_flags.get("recSweepBroken") != Some(&false);
-                let retention_days = store.settings.ui_values.get("recordingRetentionDays").copied().unwrap_or(RECORDING_RETENTION_DAYS_DEFAULT);
-                let retention_age = (retention_days > 0.0).then(|| Duration::from_secs((retention_days as u64).saturating_mul(86_400)));
-                let (count, bytes) = sweep_stale_recordings(&handle, &referenced, broken_on, Duration::from_secs((REC_BROKEN_GRACE_MIN * 60.0) as u64), retention_age);
+                let retention_age = recording_retention_age(&store.settings);
+                let (count, bytes) = sweep_stale_recordings(&handle, &referenced, recording_broken_grace(), retention_age);
                 if count > 0 {
                     append_crash_log(&format!("startup recording sweep: removed {count} file(s), {bytes} bytes"));
                     *PENDING_SWEEP_NOTICE.lock().unwrap_or_else(|e| e.into_inner()) = Some((count, bytes));
@@ -1172,7 +1170,6 @@ pub fn run() {
             media_files::restore_discarded_recording,
             media_files::delete_discarded_recording_now,
             prompts::take_recording_sweep_notice,
-            prompts::sweep_recordings_now,
             rec_bar::show_rec_bar,
             rec_bar::fit_rec_bar,
             rec_bar::hide_rec_bar,

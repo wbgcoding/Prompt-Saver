@@ -1078,7 +1078,7 @@ fn a_converted_recordings_sidecars_stay_referenced_through_the_sweep() {
     assert_eq!(keys_sidecar_video_path(&keys), Some(video.clone()));
     let mut referenced = std::collections::HashSet::new();
     referenced.insert(video.to_string_lossy().replace('/', "\\").to_lowercase());
-    let (count, _) = sweep_stale_recordings_in(&dir, &referenced, &[], false, Duration::from_secs(600), Some(Duration::from_secs(30 * 60)));
+    let (count, _) = sweep_stale_recordings_in(&dir, &referenced, &[], Duration::from_secs(600), Some(Duration::from_secs(30 * 60)));
     assert_eq!(count, 0, "the sidecars of a kept converted recording must survive");
     assert!(mic.exists() && keys.exists());
     let _ = fs::remove_dir_all(&dir);

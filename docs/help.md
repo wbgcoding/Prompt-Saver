@@ -469,8 +469,7 @@ A recording that never reached its own stop path (a crash, a forced
 shutdown) leaves behind a file with no usable video track. The app checks
 for these in the background and removes them once they clear a short grace
 period, so a just-stopped recording that is still finalizing is never
-touched; both the grace period and the check interval are adjustable in the
-expert menu (System tab, Troubleshooting group), alongside a manual "clean up now" action. A new install deletes
+touched. The check is always on; `prompt-saver sweep-recordings --yes` runs it on demand. A new install deletes
 unused recordings after 90 days (expert menu, 0 = keep forever).
 
 The manager can also export several finished recordings at once. Select
@@ -897,8 +896,7 @@ tracks which computer is using it, refreshed every 30 seconds. A second
 computer that finds a fresh lock from another machine opens everything
 read-only instead and says so with a permanent banner, so nothing is silently
 lost. A lock nobody has refreshed for a while (the other computer likely
-crashed or closed) is taken over automatically. The switch for this, on by
-default, sits in the Troubleshooting group of the expert menu's System tab. This is a
+crashed or closed) is taken over automatically. This is always on, a
 safety net, not a way to share the library across computers: for that,
 Markdown folder sync below is the built path.
 

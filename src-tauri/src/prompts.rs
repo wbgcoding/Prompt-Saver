@@ -494,7 +494,6 @@ pub(crate) fn recording_is_broken(path: &std::path::Path) -> bool {
 pub(crate) fn sweep_stale_recordings(
     app: &AppHandle,
     referenced: &std::collections::HashSet<String>,
-    broken_sweep_on: bool,
     broken_grace: Duration,
     retention_age: Option<Duration>,
 ) -> (u32, u64) {
@@ -503,7 +502,7 @@ pub(crate) fn sweep_stale_recordings(
     if data_dir_write_blocked_quiet() {
         return (0, 0);
     }
-    sweep_stale_recordings_in(&data_dir(app).join("recordings"), referenced, &[], broken_sweep_on, broken_grace, retention_age)
+    sweep_stale_recordings_in(&data_dir(app).join("recordings"), referenced, &[], broken_grace, retention_age)
 }
 
 // Split out from sweep_stale_recordings so it is testable against a plain tempdir. Three
@@ -518,7 +517,6 @@ pub(crate) fn sweep_stale_recordings_in(
     dir: &Path,
     referenced: &std::collections::HashSet<String>,
     protected: &[PathBuf],
-    broken_sweep_on: bool,
     broken_grace: Duration,
     retention_age: Option<Duration>,
 ) -> (u32, u64) {
@@ -542,7 +540,7 @@ pub(crate) fn sweep_stale_recordings_in(
         let Ok(meta) = e.metadata() else { continue };
         let age = meta.modified().ok().and_then(|t| SystemTime::now().duration_since(t).ok());
         let stale_undecided = !is_referenced && age.is_some_and(|a| a >= STALE_TEMP_FILE_AGE);
-        let broken = broken_sweep_on && !is_referenced && age.is_some_and(|a| a >= broken_grace) && recording_is_broken(&path);
+        let broken = !is_referenced && age.is_some_and(|a| a >= broken_grace) && recording_is_broken(&path);
         let aged_out = !is_referenced && retention_age.is_some_and(|r| age.is_some_and(|a| a >= r));
         if stale_undecided || broken || aged_out {
             let size = meta.len();
@@ -569,24 +567,15 @@ pub(crate) fn take_recording_sweep_notice() -> Option<(u32, u64)> {
 pub(crate) const REC_BROKEN_GRACE_MIN: f64 = 5.0;
 pub(crate) const REC_SWEEP_EVERY_MIN: f64 = 60.0;
 
-pub(crate) fn recording_sweep_grace(app: &AppHandle) -> (bool, Duration) {
-    app.try_state::<Db>()
-        .map(|s| {
-            let store = s.lock().unwrap_or_else(|e| e.into_inner());
-            let on = store.settings.ui_flags.get("recSweepBroken") != Some(&false);
-            (on, Duration::from_secs((REC_BROKEN_GRACE_MIN * 60.0) as u64))
-        })
-        .unwrap_or((true, Duration::from_secs(5 * 60)))
+pub(crate) fn recording_broken_grace() -> Duration {
+    Duration::from_secs((REC_BROKEN_GRACE_MIN * 60.0) as u64)
 }
 
 // How long a KEPT recording (referenced or not) is allowed to age before
 // an unreferenced one becomes fair game for the sweep above: 0 disables this
 // leg; a new install ships 90 days.
-pub(crate) fn recording_retention_age(app: &AppHandle) -> Option<Duration> {
-    let days = app
-        .try_state::<Db>()
-        .map(|s| s.lock().unwrap_or_else(|e| e.into_inner()).settings.ui_values.get("recordingRetentionDays").copied().unwrap_or(RECORDING_RETENTION_DAYS_DEFAULT))
-        .unwrap_or(0.0);
+pub(crate) fn recording_retention_age(settings: &Settings) -> Option<Duration> {
+    let days = settings.ui_values.get("recordingRetentionDays").copied().unwrap_or(RECORDING_RETENTION_DAYS_DEFAULT);
     if days <= 0.0 {
         None
     } else {
@@ -615,20 +604,67 @@ pub(crate) fn sweep_recordings_now_result(app: &AppHandle) -> (u32, u64) {
         return (0, 0);
     }
     let Some(state) = app.try_state::<Db>() else { return (0, 0) };
-    let referenced = orphan_referenced_set(&lock(&state));
-    let (broken_on, grace) = recording_sweep_grace(app);
-    let (mut count, mut bytes) = sweep_stale_recordings_in(
-        &data_dir(app).join("recordings"),
-        &referenced,
-        &protected_recording_paths(app),
-        broken_on,
-        grace,
-        recording_retention_age(app),
-    );
-    let (c, b) = sweep_discarded_recordings(app);
-    count += c;
-    bytes += b;
-    (count, bytes)
+    // Read under the lock, swept without it: the file work can be slow on a share.
+    let plan = RecordingSweepPlan::of(&lock(&state));
+    plan.run(&data_dir(app), &protected_recording_paths(app))
+}
+
+// What a sweep needs from the store, read once so the files are handled with the lock released:
+// the paths prompts still hold, how long an unreferenced recording may age, and the discard
+// trash's age limit (None when that leg is off).
+pub(crate) struct RecordingSweepPlan {
+    referenced: std::collections::HashSet<String>,
+    retention: Option<Duration>,
+    discard: Option<DiscardSweep>,
+}
+
+struct DiscardSweep {
+    recordings: PathBuf,
+    screenshots: PathBuf,
+    age: Duration,
+}
+
+impl DiscardSweep {
+    fn of(settings: &Settings) -> Option<Self> {
+        let keep_h = settings.ui_values.get("recDiscardKeepH").copied().unwrap_or(24.0);
+        if keep_h <= 0.0 {
+            return None;
+        }
+        let text = |k: &str| settings.ui_texts.get(k).cloned().unwrap_or_default();
+        Some(DiscardSweep {
+            recordings: discard_trash_dir(&recording_dir(&text("recordingDir"))),
+            screenshots: discard_trash_dir(&crate::snip::screenshot_dir(&text("screenshotDir"))),
+            age: Duration::from_secs((keep_h * 3600.0) as u64),
+        })
+    }
+
+    // The screenshot folder's holding folder ages out at the same age.
+    fn run(&self) -> (u32, u64) {
+        let (c, b) = discarded_stale_in(&self.recordings, self.age);
+        let (sc, sb) = discarded_screenshots_stale_in(&self.screenshots, self.age);
+        (c + sc, b + sb)
+    }
+}
+
+impl RecordingSweepPlan {
+    pub(crate) fn of(store: &Store) -> Self {
+        RecordingSweepPlan {
+            referenced: orphan_referenced_set(store),
+            retention: recording_retention_age(&store.settings),
+            discard: DiscardSweep::of(&store.settings),
+        }
+    }
+
+    // The recording folder inside `dir` and the discard trash, in one total. `protected` is what a
+    // running app is using right now (empty for a run with no app).
+    pub(crate) fn run(&self, dir: &Path, protected: &[PathBuf]) -> (u32, u64) {
+        let (mut count, mut bytes) =
+            sweep_stale_recordings_in(&dir.join("recordings"), &self.referenced, protected, recording_broken_grace(), self.retention);
+        let (c, b) = self.discard.as_ref().map_or((0, 0), DiscardSweep::run);
+        count += c;
+        bytes += b;
+        (count, bytes)
+    }
 }
 
 // A discarded recording sits in the recording folder's "verworfen" subfolder (the one discard
@@ -639,27 +675,13 @@ pub(crate) fn sweep_discarded_recordings(app: &AppHandle) -> (u32, u64) {
         return (0, 0);
     }
     let Some(state) = app.try_state::<Db>() else { return (0, 0) };
-    let (keep_h, custom, shot_custom) = {
-        let g = lock(&state);
-        (
-            g.settings.ui_values.get("recDiscardKeepH").copied().unwrap_or(24.0),
-            g.settings.ui_texts.get("recordingDir").cloned().unwrap_or_default(),
-            g.settings.ui_texts.get("screenshotDir").cloned().unwrap_or_default(),
-        )
-    };
-    if keep_h <= 0.0 {
-        return (0, 0);
-    }
-    let age = Duration::from_secs((keep_h * 3600.0) as u64);
-    let (c, b) = discarded_stale_in(&discard_trash_dir(&recording_dir(&custom)), age);
-    // The screenshot folder's holding folder ages out at the same age.
-    let (sc, sb) = discarded_screenshots_stale_in(&discard_trash_dir(&crate::snip::screenshot_dir(&shot_custom)), age);
-    (c + sc, b + sb)
+    let plan = DiscardSweep::of(&lock(&state).settings);
+    plan.map_or((0, 0), |p| p.run())
 }
 
-// The discarded-recordings row's on-demand trigger. sweep_recordings_now answers for the
-// recordings row and also runs this sweep in its combined total, so a dedicated command
-// keeps the two rows from double-reporting.
+// The discarded-recordings row's on-demand trigger. The combined sweep (periodic job, end of a
+// recording, command line) also runs this leg in its total; a dedicated command keeps the
+// retention panel's rows from double-reporting.
 #[tauri::command(async)]
 pub(crate) fn sweep_discarded_recordings_now(app: AppHandle) -> (u32, u64) {
     if data_dir_write_blocked(&app) {
@@ -689,17 +711,6 @@ pub(crate) fn discarded_stale_in(dir: &Path, age: Duration) -> (u32, u64) {
         }
     }
     (count, bytes)
-}
-
-// The "clean up now" button: runs the same sweep on demand and always reports what it did,
-// even nothing, unlike the silent background sweep.
-#[tauri::command(async)]
-pub(crate) fn sweep_recordings_now(app: AppHandle) -> (u32, u64) {
-    // Raises the read-only notice for a click; the shared sweep below only skips.
-    if data_dir_write_blocked(&app) {
-        return (0, 0);
-    }
-    sweep_recordings_now_result(&app)
 }
 
 // Every path the sweep must never touch beyond what referenced covers: the active

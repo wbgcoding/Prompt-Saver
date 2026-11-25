@@ -925,6 +925,8 @@ enum Cmd {
     BackupCreate { keep: Option<usize>, json: bool },
     BackupList { json: bool },
     BackupRestore { name: String, keep: Option<usize>, scope: String, confirmed: bool },
+    SweepRecordings { confirmed: bool, json: bool },
+    BackfillMediaMeta { confirmed: bool, json: bool },
     SettingsGet { key: String, json: bool },
     SettingsSet { key: String, value: String, confirmed: bool },
 }
@@ -1081,6 +1083,14 @@ fn parse(argv: &[String]) -> Result<Parsed, String> {
         "export" => parse_export(&mut a)?,
         "import" => parse_import(&mut a)?,
         "backup" => return parse_backup(&mut a),
+        "sweep-recordings" => {
+            let (confirmed, json) = parse_confirmed_json(&mut a)?;
+            Cmd::SweepRecordings { confirmed, json }
+        }
+        "backfill-media-meta" => {
+            let (confirmed, json) = parse_confirmed_json(&mut a)?;
+            Cmd::BackfillMediaMeta { confirmed, json }
+        }
         "settings" => return parse_settings(&mut a),
         other => return Err(usage_err(format!("unknown command \"{other}\""))),
     };
@@ -1195,6 +1205,14 @@ fn parse_edit(a: &mut Args) -> Result<Cmd, String> {
         return Err(usage_err("nothing to change: give at least one of --name/--text/--tags/--favorite/--no-favorite/--notes/--color"));
     }
     Ok(Cmd::Edit { id, name, text, tags, favorite, notes, color, confirmed, json })
+}
+
+// The two housekeeping commands take no arguments beyond the shared switches.
+fn parse_confirmed_json(a: &mut Args) -> Result<(bool, bool), String> {
+    let confirmed = take_flag(a, "--yes");
+    let json = take_flag(a, "--json");
+    reject_extra(a)?;
+    Ok((confirmed, json))
 }
 
 fn parse_delete(a: &mut Args) -> Result<Cmd, String> {
@@ -1453,6 +1471,8 @@ fn is_mutating(cmd: &Cmd) -> bool {
             | Cmd::ViewRemove { .. }
             | Cmd::Import { .. }
             | Cmd::BackupRestore { .. }
+            | Cmd::SweepRecordings { .. }
+            | Cmd::BackfillMediaMeta { .. }
             | Cmd::SettingsSet { .. }
     )
 }
@@ -1476,6 +1496,8 @@ fn confirmed_of(cmd: &Cmd) -> bool {
         | Cmd::ViewRemove { confirmed, .. }
         | Cmd::Import { confirmed, .. }
         | Cmd::BackupRestore { confirmed, .. }
+        | Cmd::SweepRecordings { confirmed, .. }
+        | Cmd::BackfillMediaMeta { confirmed, .. }
         | Cmd::SettingsSet { confirmed, .. } => *confirmed,
         _ => true,
     }
@@ -1495,6 +1517,8 @@ fn dry_run_description(cmd: &Cmd) -> String {
         Cmd::ViewRemove { id, .. } => format!("would remove view {id}"),
         Cmd::Import { path, .. } => format!("would import prompts from \"{path}\""),
         Cmd::BackupRestore { name, .. } => format!("would replace the store with backup \"{name}\""),
+        Cmd::SweepRecordings { .. } => "would delete the recordings nobody kept, the broken ones and the aged-out ones".to_string(),
+        Cmd::BackfillMediaMeta { .. } => "would measure the attached media files that have no measurement yet".to_string(),
         Cmd::SettingsSet { key, value, .. } => format!("would set setting \"{key}\" to \"{value}\""),
         _ => "would make a change".to_string(),
     }
@@ -1535,9 +1559,51 @@ fn exec(store: &mut Store, dir: &Path, cmd: &Cmd, cwd: &Path) -> Outcome {
         Cmd::BackupCreate { keep, json } => cmd_backup_create(store, dir, *keep, *json),
         Cmd::BackupList { json } => cmd_backup_list(dir, *json),
         Cmd::BackupRestore { .. } => Outcome::err(1, "backup restore is handled by its own caller\n"), // never reached: special-cased before exec()
+        // Nothing is running to protect here; the running instance answers these itself (see
+        // run_in_process_inner) so a recording in progress stays out of the sweep.
+        Cmd::SweepRecordings { json, .. } => {
+            let (count, bytes) = crate::prompts::RecordingSweepPlan::of(store).run(dir, &[]);
+            sweep_outcome(count, bytes, *json)
+        }
+        Cmd::BackfillMediaMeta { json, .. } => {
+            let ffprobe = crate::ffmpeg::find_media_tool("ffprobe.exe");
+            cmd_backfill_media_meta(store, &|p| crate::video_editor::probe_media_meta(ffprobe.as_deref(), p), *json)
+        }
         Cmd::SettingsGet { key, json } => cmd_settings_get(store, key, *json),
         Cmd::SettingsSet { key, value, .. } => cmd_settings_set(store, key, value),
     }
+}
+
+// ---------- Housekeeping: recording sweep, media measurements ----------
+
+fn sweep_outcome(count: u32, bytes: u64, json: bool) -> Outcome {
+    if json {
+        Outcome::ok(format!("{{\"removed\":{count},\"bytes\":{bytes}}}\n"))
+    } else {
+        Outcome::ok(format!("removed {count} file(s), {bytes} bytes\n"))
+    }
+}
+
+fn backfill_outcome(updated: usize, json: bool) -> Outcome {
+    let out = if json { Outcome::ok(format!("{{\"updated\":{updated}}}\n")) } else { Outcome::ok(format!("updated {updated} prompt(s)\n")) };
+    if updated > 0 {
+        out.mutating()
+    } else {
+        out
+    }
+}
+
+// Measures every attachment that has no measurement yet. `probe` reads one file (duration, width,
+// height, size); a file still unreadable is left alone and measured on a later run.
+fn cmd_backfill_media_meta(store: &mut Store, probe: &dyn Fn(&Path) -> (u64, u32, u32, u64), json: bool) -> Outcome {
+    let mut updated = 0usize;
+    for (id, path) in crate::video_editor::media_backfill_jobs(store) {
+        let meta = probe(Path::new(&path));
+        if crate::video_editor::apply_media_backfill(store, &id, &path, meta).is_some() {
+            updated += 1;
+        }
+    }
+    backfill_outcome(updated, json)
 }
 
 // ---------- List / get / copy / search ----------
@@ -2189,6 +2255,8 @@ fn top_level_help() -> String {
      \x20 export     export prompts to a file\n\
      \x20 import     import prompts from a file\n\
      \x20 backup     create|list|restore backups\n\
+     \x20 sweep-recordings      delete recordings nobody kept\n\
+     \x20 backfill-media-meta   measure attachments that have no size yet\n\
      \x20 settings   get|set a setting\n\
      \x20 screenshot start a screenshot (region selection)\n\
      \x20 edit-image open an image in the screenshot editor\n\
@@ -2224,6 +2292,8 @@ fn command_help(cmd: &str, sub: Option<&str>) -> String {
         ("backup", Some("create")) => "prompt-saver backup create [--keep N] [--json]\n\nSnapshot the store now. Prints the new backup's name.".to_string(),
         ("backup", Some("list")) => "prompt-saver backup list [--json]\n\nList existing backups, newest first.".to_string(),
         ("backup", Some("restore")) => "prompt-saver backup restore <name> [--scope all|data|settings] [--keep N] --yes\n\nReplace the store with a backup. Always takes a safety snapshot first.".to_string(),
+        ("sweep-recordings", _) => "prompt-saver sweep-recordings --yes [--json]\n\nDelete the recordings in the recording folder that no prompt keeps and nobody decided on, the broken ones, the ones past the retention age and the discarded ones past their keep time. Prints how many files and bytes went. A recording in progress is never touched.".to_string(),
+        ("backfill-media-meta", _) => "prompt-saver backfill-media-meta --yes [--json]\n\nMeasure the attached videos and images that have no duration, size or dimensions stored yet. Prints how many prompts got a measurement; files that cannot be read are skipped.".to_string(),
         ("settings", None) => "prompt-saver settings get <key> [--json]\nprompt-saver settings set <key> <value> --yes".to_string(),
         ("settings", Some("get")) => "prompt-saver settings get <key> [--json]\n\nRead one setting. Exit 2 if the key is unknown.".to_string(),
         ("settings", Some("set")) => "prompt-saver settings set <key> <value> --yes\n\nWrite one setting. The value is read as a whole number/decimal, true/false, or plain text, in that order, unless the key is one of the app's own fixed settings (theme, language, autostart, alwaysOnTop). Settings that grant access (folders, the vault, the backup password, the clipboard switches, the voice consent and the data folder lock) are refused; change them in the app.".to_string(),
@@ -2261,6 +2331,8 @@ const MANIFEST_ENTRIES: &[(&str, Option<&str>)] = &[
     ("backup", Some("create")),
     ("backup", Some("list")),
     ("backup", Some("restore")),
+    ("sweep-recordings", None),
+    ("backfill-media-meta", None),
     ("settings", Some("get")),
     ("settings", Some("set")),
     ("screenshot", None),
@@ -2271,7 +2343,7 @@ const MANIFEST_ENTRIES: &[(&str, Option<&str>)] = &[
 // Full names as in the "name" field below (top-level command, or "<command> <subcommand>"):
 // the commands that need --yes.
 const MUTATING_COMMAND_NAMES: &[&str] =
-    &["add", "edit", "delete", "restore", "tag add", "tag remove", "view add", "view remove", "import", "backup restore", "settings set"];
+    &["add", "edit", "delete", "restore", "tag add", "tag remove", "view add", "view remove", "import", "backup restore", "sweep-recordings", "backfill-media-meta", "settings set"];
 
 #[derive(serde::Serialize)]
 struct CommandSpec {

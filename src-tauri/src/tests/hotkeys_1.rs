@@ -973,6 +973,20 @@ fn removed_flags_are_dropped() {
 }
 
 #[test]
+fn stored_diagnostics_switches_are_gone_after_load() {
+    // The recording sweep for broken files and the media measuring are always on; a store that
+    // still holds either switch, or the marker of the folded group that held them, loses it once.
+    let json = r#"{"ui_flags": {"mediaMetaBackfill": false, "recSweepBroken": false, "diagGroupSeeded": true, "copyFlash": false}}"#;
+    let mut s: Settings = serde_json::from_str(json).unwrap();
+    assert!(s.has_removed_ui_values());
+    s.migrate();
+    for k in ["mediaMetaBackfill", "recSweepBroken", "diagGroupSeeded"] {
+        assert!(!s.ui_flags.contains_key(k), "{k} survived migrate");
+    }
+    assert_eq!(s.ui_flags.get("copyFlash"), Some(&false));
+}
+
+#[test]
 fn stored_reorder_switches_are_gone_after_load() {
     // Dragging to reorder tiles and rearrange favorites is always on now; an older
     // store that still holds either switch (on or off) loses it once on load.

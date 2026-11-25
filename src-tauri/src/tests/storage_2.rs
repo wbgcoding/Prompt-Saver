@@ -12,7 +12,7 @@ fn sweep_stale_recordings_in_never_touches_the_active_path() {
     backdate(&active, Duration::from_secs(3600));
 
     let empty = std::collections::HashSet::new();
-    let (count, bytes) = sweep_stale_recordings_in(&dir, &empty, std::slice::from_ref(&active), true, Duration::from_secs(60), None);
+    let (count, bytes) = sweep_stale_recordings_in(&dir, &empty, std::slice::from_ref(&active), Duration::from_secs(60), None);
 
     assert_eq!(count, 0);
     assert_eq!(bytes, 0);
@@ -38,7 +38,7 @@ fn sweep_stale_recordings_in_keeps_an_abandoned_camera_take() {
     }
 
     let empty = std::collections::HashSet::new();
-    let (count, _) = sweep_stale_recordings_in(&dir, &empty, &[], true, Duration::from_secs(60), Some(Duration::from_secs(3600)));
+    let (count, _) = sweep_stale_recordings_in(&dir, &empty, &[], Duration::from_secs(60), Some(Duration::from_secs(3600)));
 
     assert_eq!(count, 1);
     assert!(kept.exists(), "the abandoned take must survive the sweep");
@@ -66,7 +66,7 @@ fn sweep_stale_recordings_in_removes_broken_past_grace_period() {
     backdate(&healthy_young, Duration::from_secs(10 * 60));
 
     let empty = std::collections::HashSet::new();
-    let (count, bytes) = sweep_stale_recordings_in(&dir, &empty, &[], true, Duration::from_secs(5 * 60), None);
+    let (count, bytes) = sweep_stale_recordings_in(&dir, &empty, &[], Duration::from_secs(5 * 60), None);
 
     assert_eq!(count, 1);
     assert!(bytes > 0);

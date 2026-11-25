@@ -1263,7 +1263,7 @@ fn result_parts_survive_the_sweep_even_when_old() {
     let protected = protected_take_paths();
     REC_RESULT_PARTS.lock().unwrap().clear();
     let empty = std::collections::HashSet::new();
-    let (count, _) = sweep_stale_recordings_in(&dir, &empty, &protected, false, Duration::from_secs(60), None);
+    let (count, _) = sweep_stale_recordings_in(&dir, &empty, &protected, Duration::from_secs(60), None);
     assert_eq!(count, 1, "only the file that is no part of the open take goes");
     assert!(Path::new(&part.path).exists(), "an earlier part waiting in the result dialog stays");
     assert!(part_mic.exists(), "and so does its mic track");
@@ -1288,7 +1288,7 @@ fn pending_result_file_survives_the_sweep_even_when_old() {
     set_pending_recording(None);
     assert!(protected_take_paths().iter().all(|p| p != &shown), "closing the dialog releases the file");
     let empty = std::collections::HashSet::new();
-    let (count, _) = sweep_stale_recordings_in(&dir, &empty, &protected, false, Duration::from_secs(60), None);
+    let (count, _) = sweep_stale_recordings_in(&dir, &empty, &protected, Duration::from_secs(60), None);
     assert_eq!(count, 1);
     assert!(shown.exists() && shown_keys.exists(), "the file an open dialog shows stays with its sidecar");
     assert!(!other.exists());

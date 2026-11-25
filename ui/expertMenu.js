@@ -1609,31 +1609,11 @@ export function foreignHitRow(entry) {
   return row;
 }
 
-// Groups that start folded (kept tidy until wanted): troubleshooting is not for everyday use.
-export const DIAGNOSTICS_GROUP = "expGroupDiagnostics";
-export const DEFAULT_COLLAPSED_GROUPS = [DIAGNOSTICS_GROUP];
-// Once per profile: a collapsed list stored before the Troubleshooting group existed
-// gets it added, so the group starts folded for existing users too. A profile that
-// never stored a list gets it from DEFAULT_COLLAPSED_GROUPS. The flag keeps this from
-// folding the group again after the user has opened it.
-export function seedDiagnosticsCollapsed() {
-  if (settings.ui_flags?.diagGroupSeeded) return;
-  settings.ui_flags = { ...(settings.ui_flags || {}), diagGroupSeeded: true };
-  invoke("set_ui_flag", { key: "diagGroupSeeded", enabled: true }).catch(() => {});
-  const stored = settings.ui_texts?.expertCollapsed;
-  if (stored == null) return;
-  let list = null;
-  try { list = JSON.parse(stored); } catch (_) { return; }
-  if (!Array.isArray(list) || list.includes(DIAGNOSTICS_GROUP)) return;
-  const value = JSON.stringify([...list, DIAGNOSTICS_GROUP]);
-  settings.ui_texts = { ...(settings.ui_texts || {}), expertCollapsed: value };
-  invoke("set_ui_text", { key: "expertCollapsed", value }).catch(() => {});
-}
 // Collapsed expert categories, persisted as a JSON title list in ui_texts. Unset
 // (first ever open) → everything expanded; after that the stored list wins.
 export function expertCollapsedSet() {
   const stored = settings.ui_texts?.expertCollapsed;
-  if (stored == null) return new Set(DEFAULT_COLLAPSED_GROUPS);
+  if (stored == null) return new Set();
   try { return new Set(JSON.parse(stored)); } catch (_) { return new Set(); }
 }
 // Collapsing is a pure CSS state, so flip the class on the section itself. Going
@@ -1745,7 +1725,6 @@ export function emitExpertRows(list, parent, actionById, depth) {
 let tabBarObserver = null;
 
 export function renderExpert() {
-  seedDiagnosticsCollapsed();
   const box = $("expert-flags");
   const tabBar = $("expert-tabs-bar");
   const keepScroll = box.scrollTop; // survive live re-renders (e.g. a toggled gate)
@@ -2047,7 +2026,7 @@ export async function onResetExpert() {
   const snapshot = { ui_flags: settings.ui_flags, ui_values: settings.ui_values, ui_texts: settings.ui_texts };
   // UI-state flags (tour seen, open panels) are not expert options: the backend keeps them
   // (UI_STATE_FLAGS in update.rs), so does the mirror.
-  const UI_STATE_FLAGS = ["tourSeen", "diagGroupSeeded", "backupListOpen", "storagePanelOpen", "retentionPanelOpen"];
+  const UI_STATE_FLAGS = ["tourSeen", "backupListOpen", "storagePanelOpen", "retentionPanelOpen"];
   const uiState = Object.entries(settings.ui_flags || {}).filter(([k]) => UI_STATE_FLAGS.includes(k));
   settings.ui_flags = Object.fromEntries([...uiState, ...keep.map((k) => [k, true])]);
   settings.ui_values = {};

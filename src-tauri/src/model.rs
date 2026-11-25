@@ -986,6 +986,10 @@ pub(crate) fn removed_ui_flag_keys() -> &'static [&'static str] {
         "confirmDiscard",
         // Several instances only through an environment variable now.
         "allowMultipleInstances",
+        // Recording sweep and media measuring are always on; the group that held them is gone.
+        "mediaMetaBackfill",
+        "recSweepBroken",
+        "diagGroupSeeded",
     ]
 }
 

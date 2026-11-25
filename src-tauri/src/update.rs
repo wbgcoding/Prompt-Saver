@@ -457,8 +457,7 @@ pub(crate) fn set_recording_dir(app: AppHandle, state: State<Db>, dir: String) -
 }
 
 // Flags the UI writes to remember what the user saw or had open (saveUiState); none is an expert option.
-pub(crate) const UI_STATE_FLAGS: [&str; 5] =
-    ["tourSeen", "diagGroupSeeded", "backupListOpen", "storagePanelOpen", "retentionPanelOpen"];
+pub(crate) const UI_STATE_FLAGS: [&str; 4] = ["tourSeen", "backupListOpen", "storagePanelOpen", "retentionPanelOpen"];
 
 // Flags a full reset keeps although they are not UI state: the demo marker. A running demo
 // session is a sample store, and it must never be saved without the marker (the boot heal and

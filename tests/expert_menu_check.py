@@ -118,7 +118,6 @@ DEPENDENCIES = {
     "gridViewBorder": "multiView",
     # Recording upkeep lives with the recording switch, the video editor's temp
     # files with the editor, the error log's size with the log.
-    "recSweepBroken": "screenRecord",
     "recDiscardKeepH": "screenRecord",
     "recordingRetentionDays": "screenRecord",
     # Starting values and choices added with their feature's own switch
@@ -319,10 +318,7 @@ for key, gate in sorted(declared.items()):
     if parent not in all_flags | off_at_zero:
         problems.append(f"gate: '{gate}' (on '{key}') points at an unknown flag")
     elif (key in group_of and parent in group_of and group_of[key] != group_of[parent]
-          and parent not in subsystem_toggles
-          # The Troubleshooting group gathers diagnostics from every area on purpose;
-          # their gates stay where they were.
-          and group_of[key] != "expGroupDiagnostics"):
+          and parent not in subsystem_toggles):
         problems.append(f"gate: '{key}' sits in {group_of[key]} but its parent "
                         f"'{parent}' is in {group_of[parent]}: keep them together")
     if key == parent:

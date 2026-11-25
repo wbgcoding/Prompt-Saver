@@ -513,7 +513,7 @@ pub(crate) fn sweep_trash(app: &AppHandle, store: &mut Store) {
 }
 
 // The trash row's on-demand trigger: the rule sweep_trash applies at startup, but explicit
-// and always answered (even "nothing to clean up"), like sweep_recordings_now. A live click
+// and always answered (even "nothing to clean up"), like sweep_discarded_recordings_now. A live click
 // carries none of the surprise-purge risk of the startup-only sweep: the user asked for it
 // now.
 #[tauri::command(async)]

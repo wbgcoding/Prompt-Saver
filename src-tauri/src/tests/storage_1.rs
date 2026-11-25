@@ -946,7 +946,7 @@ fn sweep_stale_recordings_removes_only_old_unreferenced_files() {
 
     let mut wanted = std::collections::HashSet::new();
     wanted.insert(referenced.to_string_lossy().replace('/', "\\").to_lowercase());
-    sweep_stale_recordings_in(&dir, &wanted, &[], true, Duration::from_secs(300), None);
+    sweep_stale_recordings_in(&dir, &wanted, &[], Duration::from_secs(300), None);
 
     assert!(!abandoned.exists(), "an old, unreferenced recording must be swept");
     assert!(fresh.exists(), "a fresh recording (menu possibly still open) must survive");
@@ -972,7 +972,7 @@ fn sweep_stale_recordings_in_retention_age_only_removes_unreferenced_files_past_
     fs::write(&old_referenced, b"video").unwrap();
     fs::write(&young_unreferenced, b"video").unwrap();
     // Both ages stay well under STALE_TEMP_FILE_AGE (one hour), and the
-    // broken-file sweep is off below: none of these three plain (not a
+    // broken-file grace below is a day: none of these three plain (not a
     // real mp4) files can be swept for any reason other than retention,
     // which is exactly what this test means to isolate.
     backdate(&old_unreferenced, Duration::from_secs(45 * 60));
@@ -982,15 +982,15 @@ fn sweep_stale_recordings_in_retention_age_only_removes_unreferenced_files_past_
     let mut referenced = std::collections::HashSet::new();
     referenced.insert(old_referenced.to_string_lossy().replace('/', "\\").to_lowercase());
 
-    // Off (None): nothing here is anywhere near STALE_TEMP_FILE_AGE, and
-    // broken_sweep_on is false, so all three survive.
-    let (count_off, _) = sweep_stale_recordings_in(&dir, &referenced, &[], false, Duration::from_secs(600), None);
+    // Off (None): nothing here is anywhere near STALE_TEMP_FILE_AGE or the
+    // broken-file grace, so all three survive.
+    let (count_off, _) = sweep_stale_recordings_in(&dir, &referenced, &[], Duration::from_secs(86_400), None);
     assert_eq!(count_off, 0, "retention off must not remove anything by age alone");
     assert!(old_unreferenced.exists());
 
     // On, at thirty minutes: only the old, unreferenced file is past it.
     let (count_on, bytes_on) =
-        sweep_stale_recordings_in(&dir, &referenced, &[], false, Duration::from_secs(600), Some(Duration::from_secs(30 * 60)));
+        sweep_stale_recordings_in(&dir, &referenced, &[], Duration::from_secs(86_400), Some(Duration::from_secs(30 * 60)));
     assert_eq!(count_on, 1);
     assert!(bytes_on > 0);
     assert!(!old_unreferenced.exists(), "an old, unreferenced recording past the retention window must be swept");
@@ -1173,7 +1173,7 @@ fn sweep_stale_recordings_in_keeps_keys_sidecar_of_a_referenced_recording() {
 
     let mut referenced = std::collections::HashSet::new();
     referenced.insert(video.to_string_lossy().replace('/', "\\").to_lowercase());
-    let (count, _bytes) = sweep_stale_recordings_in(&dir, &referenced, &[], true, Duration::from_secs(60), None);
+    let (count, _bytes) = sweep_stale_recordings_in(&dir, &referenced, &[], Duration::from_secs(60), None);
 
     assert_eq!(count, 0, "neither the referenced mp4 nor its key-overlay sidecar may be swept");
     assert!(video.exists());
@@ -1199,7 +1199,7 @@ fn sweep_stale_recordings_in_keeps_mic_sidecar_of_a_referenced_recording() {
 
     let mut referenced = std::collections::HashSet::new();
     referenced.insert(video.to_string_lossy().replace('/', "\\").to_lowercase());
-    let (count, _bytes) = sweep_stale_recordings_in(&dir, &referenced, &[], true, Duration::from_secs(60), None);
+    let (count, _bytes) = sweep_stale_recordings_in(&dir, &referenced, &[], Duration::from_secs(60), None);
 
     assert_eq!(count, 0, "neither the referenced mp4 nor its sidecar may be swept");
     assert!(video.exists());
@@ -1228,7 +1228,7 @@ fn sweep_stale_recordings_in_never_touches_editor_source_or_any_mic_sidecar() {
 
     let empty = std::collections::HashSet::new();
     let protected = [active.clone(), active_sidecar.clone(), editor_src.clone(), editor_sidecar.clone()];
-    let (count, bytes) = sweep_stale_recordings_in(&dir, &empty, &protected, true, Duration::from_secs(60), None);
+    let (count, bytes) = sweep_stale_recordings_in(&dir, &empty, &protected, Duration::from_secs(60), None);
 
     assert_eq!(count, 0);
     assert_eq!(bytes, 0);

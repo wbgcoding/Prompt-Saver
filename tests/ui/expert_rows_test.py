@@ -40,17 +40,14 @@ EXPECTED = [
     ("flag", "gridViewBorder", "expTabFeatures", "expGroupViews", 1),
     ("value", "maxViews", "expTabFeatures", "expGroupViews", 1),
     ("value", "gridMax", "expTabFeatures", "expGroupViews", 0),
-    ("flag", "recSweepBroken", "expTabSystem", "expGroupDiagnostics", 0),
     ("value", "recDiscardKeepH", "expTabCapture", "expGroupRecording", 1),
     ("select", "recordingRetentionDays", "expTabCapture", "expGroupRecording", 1),
-    ("action", "rec-sweep-now", "expTabSystem", "expGroupDiagnostics", 1),
     ("flag", "videoEditSnap", "expTabCapture", "expGroupVideoEditor", 1),
     ("action", "ocr-index-backfill", "expTabLibrary", "expGroupLibSearch", 1),
     ("action", "float-recall", "expTabFeatures", "expGroupFolders", 1),
     ("dropdown", "dateStyle", "expTabFeatures", "expGroupVars", 1),
     ("dropdown", "timeStyle", "expTabFeatures", "expGroupVars", 1),
     ("varFixedList", "", "expTabFeatures", "expGroupVars", 2),
-    ("flag", "mediaMetaBackfill", "expTabSystem", "expGroupDiagnostics", 0),
     ("action", "error-log-open", "expTabSystem", "expGroupData", 0),
     ("color", "snipDefaultColor", "expTabCapture", "expGroupSnipEditor", 0),
     ("flag", "recOutline", "expTabCapture", "expGroupRecWhile", 0),
@@ -63,11 +60,10 @@ EXPECTED = [
 # Rows that stay on screen with every gate off (they have no parent switch that
 # is in the GATES list below).
 STAYS = ["flag:chainPrompts", "value:gridMax", "value:searchListMax",
-         "flag:mediaMetaBackfill",
          "action:error-log-open"]
 
 # The parent switches the rows above hang off.
-GATES = ["chainQuickStart", "multiView", "screenRecord", "recSweepBroken", "videoEditor",
+GATES = ["chainQuickStart", "multiView", "screenRecord", "videoEditor",
          "ocrIndex", "floating", "promptVars", "dynVars", "varFixed", "screenshot",
          "recOutline", "cameraRecord"]
 

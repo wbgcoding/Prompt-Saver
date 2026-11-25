@@ -8,7 +8,7 @@ import { runStatsExport, syncSettingsControls } from "./settingsPanel.js";
 import { lastEdited, libLabel, libQuery, presetLibQuery, refreshImageHits, renderLibrary, restoreBatchDelete } from "./library.js";
 import { renderGrid, renderViews } from "./views.js";
 import { confirmDialog } from "./dialog.js";
-import { copyTextChecked, fmtBytes, varPreview } from "./floatShared.js";
+import { copyTextChecked, varPreview } from "./floatShared.js";
 import { saveBackupSetting, saveUiState, statCard } from "./backups.js";
 import { editPrompt, ensureSecretVaultUnlocked, renderDiffInto, splitDiffSides } from "./editor.js";
 import { ocrErrToast } from "./dictation.js";
@@ -874,16 +874,6 @@ export function bindManagement() {
 export function wireManagement() {
   EXPERT_ACTIONS["trash-open"] = openTrash;
   EXPERT_ACTIONS["error-log-open"] = openErrorLog;
-  // Runs the same sweep on demand: an explicit click always gets an answer, even "nothing
-  // to clean up".
-  EXPERT_ACTIONS["rec-sweep-now"] = async () => {
-    try {
-      const [count, bytes] = await invoke("sweep_recordings_now");
-      toast(count > 0 ? t("recSweepDone").replace("{n}", String(count)).replace("{v}", fmtBytes(bytes, LANG)) : t("recSweepNothing"));
-    } catch (e) {
-      errToast(e);
-    }
-  };
   // The parking notion's escape hatch: every floating/folder position moves back onto the
   // main screen, valid ones included, and every stored screen identity is forgotten, for
   // when nothing about the current placement is trusted.

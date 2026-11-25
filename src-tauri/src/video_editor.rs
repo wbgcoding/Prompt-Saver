@@ -245,19 +245,7 @@ pub(crate) fn media_backfill_target(p: &Prompt) -> Option<String> {
 // measurement, has no video or image attachment, or is still unreadable.
 #[tauri::command]
 pub(crate) async fn backfill_media_meta(app: AppHandle, state: State<'_, Db>, id: String) -> Result<Option<MediaMeta>, String> {
-    let media_path = {
-        let store = lock(&state);
-        if !store.settings.ui_flags.get("mediaMetaBackfill").copied().unwrap_or(true) {
-            return Ok(None);
-        }
-        // A path an import named and the user has not picked since is never probed.
-        store
-            .prompts
-            .iter()
-            .find(|p| p.id == id)
-            .and_then(media_backfill_target)
-            .filter(|path| !crate::asset_scope::path_untrusted(&store.settings, path))
-    };
+    let media_path = media_backfill_job(&lock(&state), &id);
     let Some(media_path) = media_path else { return Ok(None) };
     // Network paths are cleared where a file from outside enters (import, sync folder); one that is
     // still here was picked by the user, so a NAS attachment gets its meta like any other.
@@ -267,31 +255,49 @@ pub(crate) async fn backfill_media_meta(app: AppHandle, state: State<'_, Db>, id
         tauri::async_runtime::spawn_blocking(move || probe_media_meta(ffprobe.as_deref(), Path::new(&probed_path)))
             .await
             .map_err(|e| e.to_string())?;
-    if duration_ms == 0 && width == 0 && size == 0 {
-        return Ok(None); // still unreadable: nothing changed, nothing to save
-    }
     let mut store = lock(&state);
-    // The probe ran without the lock: the attachment may have been replaced (and measured anew)
-    // meanwhile, and then this result belongs to a file that is no longer the entry's.
-    let updated = match store.prompts.iter_mut().find(|p| p.id == id && media_backfill_target(p).as_deref() == Some(media_path.as_str())) {
-        Some(p) => {
-            p.media_duration_ms = duration_ms;
-            p.media_width = width;
-            p.media_height = height;
-            p.media_size_bytes = size;
-            Some(MediaMeta {
-                media_duration_ms: p.media_duration_ms,
-                media_width: p.media_width,
-                media_height: p.media_height,
-                media_size_bytes: p.media_size_bytes,
-            })
-        }
-        None => None,
-    };
+    let updated = apply_media_backfill(&mut store, &id, &media_path, (duration_ms, width, height, size));
     if updated.is_some() {
         save_prompts(&app, &store);
     }
     Ok(updated)
+}
+
+// The file one entry's backfill would measure, or None when there is nothing to do. A path an
+// import named and the user has not picked since is never probed.
+pub(crate) fn media_backfill_job(store: &Store, id: &str) -> Option<String> {
+    store
+        .prompts
+        .iter()
+        .find(|p| p.id == id)
+        .and_then(media_backfill_target)
+        .filter(|path| !crate::asset_scope::path_untrusted(&store.settings, path))
+}
+
+// Every entry a backfill would measure, as (id, file).
+pub(crate) fn media_backfill_jobs(store: &Store) -> Vec<(String, String)> {
+    store.prompts.iter().filter_map(|p| media_backfill_job(store, &p.id).map(|path| (p.id.clone(), path))).collect()
+}
+
+// Writes a measurement onto its entry. The probe ran without the lock: the attachment may have
+// been replaced (and measured anew) meanwhile, and then this result belongs to a file that is no
+// longer the entry's. A measurement of all zeros is a file still unreadable: nothing changes.
+pub(crate) fn apply_media_backfill(store: &mut Store, id: &str, media_path: &str, meta: (u64, u32, u32, u64)) -> Option<MediaMeta> {
+    let (duration_ms, width, height, size) = meta;
+    if duration_ms == 0 && width == 0 && size == 0 {
+        return None;
+    }
+    let p = store.prompts.iter_mut().find(|p| p.id == id && media_backfill_target(p).as_deref() == Some(media_path))?;
+    p.media_duration_ms = duration_ms;
+    p.media_width = width;
+    p.media_height = height;
+    p.media_size_bytes = size;
+    Some(MediaMeta {
+        media_duration_ms: p.media_duration_ms,
+        media_width: p.media_width,
+        media_height: p.media_height,
+        media_size_bytes: p.media_size_bytes,
+    })
 }
 
 // Consolidates a recording's mic sidecar (see mic_sidecar_video_path and the recording
