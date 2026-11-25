@@ -583,6 +583,16 @@ pub(crate) fn rec_bar_size_state(bytes: u64, elapsed_ms: i64, show_from_mb: f64,
 // The file size from which the recording bar shows its size readout (MB).
 pub(crate) const REC_BAR_SIZE_FROM_MB: f64 = 500.0;
 
+// The recording size ceiling (MB) while recMaxMb was never set: a recording stops by itself at
+// this size. 0 (set by the user) means no ceiling.
+pub(crate) const REC_MAX_MB_DEFAULT: f64 = 50000.0;
+
+// The effective recMaxMb: the stored value (never negative), else the default. The recording
+// watch and the bar's countdown both read it here so they can never disagree.
+pub(crate) fn rec_max_mb(store: &Store) -> f64 {
+    store.settings.ui_values.get("recMaxMb").copied().unwrap_or(REC_MAX_MB_DEFAULT).max(0.0)
+}
+
 // The four recording-bar settings recording_status needs, read out of an
 // already-held store guard so the try_lock fallback below can share the code
 // with the normal path instead of duplicating the field list.
@@ -590,7 +600,7 @@ pub(crate) fn rec_bar_settings(store: &Store) -> (bool, f64, f64, bool) {
     (
         store.settings.ui_flags.get("recBarSize") != Some(&false),
         REC_BAR_SIZE_FROM_MB,
-        store.settings.ui_values.get("recMaxMb").copied().unwrap_or(8000.0),
+        rec_max_mb(store),
         store.settings.ui_flags.get("recTargetSwitch") != Some(&false),
     )
 }
@@ -611,7 +621,7 @@ pub(crate) async fn recording_status(
     let (bar_size_on, show_from_mb, max_mb, target_switch_on) = match db.try_lock() {
         Ok(g) => rec_bar_settings(&g),
         Err(std::sync::TryLockError::Poisoned(e)) => rec_bar_settings(&e.into_inner()),
-        Err(std::sync::TryLockError::WouldBlock) => (true, REC_BAR_SIZE_FROM_MB, 8000.0, true),
+        Err(std::sync::TryLockError::WouldBlock) => (true, REC_BAR_SIZE_FROM_MB, REC_MAX_MB_DEFAULT, true),
     };
     // Only plain copies leave the lock: a file stat on a stalled network folder
     // must not hold up Stop, Cancel, Pause or Resume.

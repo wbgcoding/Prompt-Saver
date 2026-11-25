@@ -207,10 +207,10 @@ pub(crate) fn resolve_recording_settings(db: &State<Db>) -> (bool, recording::Au
     // The mid-recording disk-space watch's threshold; check_recording_disk_space uses the same
     // value before the start.
     let disk_warn_mb = REC_DISK_WARN_MB;
-    // Optional safety nets, both off (0) unless the user sets them. Unrelated to recMaxMb's older
-    // display-only ETA threshold (see rec_size_eta), which keeps its own 8000 default.
+    // Safety nets: the time limit is off (0) unless the user sets it; the size ceiling is
+    // REC_MAX_MB_DEFAULT unless the user sets another value (0 = no ceiling).
     let max_min = g.settings.ui_values.get("recMaxMin").copied().unwrap_or(0.0).max(0.0);
-    let max_mb = g.settings.ui_values.get("recMaxMb").copied().unwrap_or(0.0).max(0.0);
+    let max_mb = rec_bar::rec_max_mb(&g);
     (show_cursor, audio, video_kbps, video_fps, canvas_mode, canvas_ceiling, disk_warn_mb, max_min, max_mb)
 }
 

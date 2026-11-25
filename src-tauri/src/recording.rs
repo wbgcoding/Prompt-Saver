@@ -664,7 +664,7 @@ fn resolve_target_size(target: RecTarget) -> Result<(u32, u32), String> {
 // Runs as long as the recording does, checking every DISK_CHECK_SECS whether the destination
 // drive is about to run out (a long gap lets a high bitrate fill the drive between two checks).
 // The 1-second sleep granularity lets the thread notice a normal stop and exit within a second.
-// Also enforces the optional safety nets recMaxMin/recMaxMb (0 = off) through the same
+// Also enforces the safety nets recMaxMin/recMaxMb (0 = off, recMaxMb ships at 50000) through the same
 // "set an error, request a stop" channel as the disk check, on the same 1s tick since both
 // read a cheap number (elapsed time, one fs::metadata call).
 #[allow(clippy::too_many_arguments)]

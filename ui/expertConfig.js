@@ -342,7 +342,7 @@ export const EXPERT_VALUES = {
   recBitrateKbps: { label: "valRecBitrateKbps", min: 1000, max: 50000, step: 500, def: 12000, unit: "kbps", gate: "screenRecord" },
   cameraFramerate: { label: "valCameraFramerate", min: 10, max: 60, step: 5, def: 30, unit: "fps", gate: "cameraRecord" },
   recMaxMin: { label: "valRecMaxMin", min: 0, max: 600, step: 5, def: 0, unit: "min", zeroLabel: "valUnlimited", gate: "screenRecord" },
-  recMaxMb: { label: "valRecMaxMb", min: 0, max: 100000, step: 500, def: 0, unit: "MB", zeroLabel: "valUnlimited", gate: "screenRecord" },
+  recMaxMb: { label: "valRecMaxMb", min: 0, max: 100000, step: 500, def: 50000, unit: "MB", zeroLabel: "valUnlimited", gate: "screenRecord" },
   // How long a discarded recording stays in its trash before the sweep removes it.
   recDiscardKeepH: { label: "valRecDiscardKeepH", min: 0, max: 720, step: 1, def: 24, unit: "h", zeroLabel: "retentionForever", gate: "screenRecord" },
   voiceAutoStopSec: { label: "valVoiceAutoStopSec", def: 30, unit: "s", display: "secmin", stops: VOICE_AUTO_STOP_STOPS, gate: "voiceAutoStop" },

@@ -389,6 +389,33 @@ fn rec_bar_size_threshold_is_the_fixed_constant() {
     assert_eq!(rec_bar::rec_bar_settings(&store).1, rec_bar::REC_BAR_SIZE_FROM_MB);
 }
 
+// An unset recMaxMb is 50000 MB at every reader (the recording watch and the bar's countdown);
+// a stored value wins, 0 stays "no ceiling", and a negative one never turns into a limit.
+#[test]
+fn unset_rec_max_mb_defaults_to_50000_at_both_readers() {
+    let mut store = Store {
+        prompts: Vec::new(),
+        trash: Vec::new(),
+        settings: Settings::default(),
+        prompts_locked: false,
+        written: Default::default(),
+    };
+    assert_eq!(rec_bar::REC_MAX_MB_DEFAULT, 50000.0);
+    assert_eq!(rec_bar::rec_max_mb(&store), 50000.0);
+    assert_eq!(rec_bar::rec_bar_settings(&store).2, 50000.0);
+    store.settings.ui_values.insert("recMaxMb".to_string(), 0.0);
+    assert_eq!(rec_bar::rec_max_mb(&store), 0.0);
+    assert_eq!(rec_bar::rec_bar_settings(&store).2, 0.0);
+    store.settings.ui_values.insert("recMaxMb".to_string(), 2000.0);
+    assert_eq!(rec_bar::rec_max_mb(&store), 2000.0);
+    store.settings.ui_values.insert("recMaxMb".to_string(), -5.0);
+    assert_eq!(rec_bar::rec_max_mb(&store), 0.0);
+    // No countdown without a ceiling; with the default one it shows only far into a recording.
+    let mb = 1024 * 1024;
+    assert_eq!(rec_bar_size_state(600 * mb, 60_000, 500.0, 0.0), (true, None));
+    assert_eq!(rec_bar_size_state(600 * mb, 60_000, 500.0, rec_bar::REC_MAX_MB_DEFAULT), (true, None));
+}
+
 #[test]
 fn rec_bar_size_state_hides_below_the_show_threshold() {
     let mb = 1024 * 1024;
