@@ -293,8 +293,8 @@ pub(crate) const VOICE_ERR_CPU: &str = "voice-whisper-cpu";
 pub(crate) const VOICE_ERR_LOAD: &str = "voice-whisper-load";
 pub(crate) const VOICE_ERR_MODEL_DAMAGED: &str = "voice-whisper-damaged";
 
-// Whether a file still has the asset's pinned size and SHA-256. Reads the whole file, so it is
-// only used after a failed load, never on the way to a session.
+// Whether a file still has the asset's pinned size and SHA-256. Reads the whole file, so the way
+// to a session goes through verified_against_pin, which does it once per file and process.
 pub(crate) fn file_matches_pin(path: &Path, asset: &WhisperAsset) -> bool {
     let Ok(mut file) = fs::File::open(path) else { return false };
     let Some(want) = hex_decode(asset.sha256) else { return false };
@@ -312,6 +312,46 @@ pub(crate) fn file_matches_pin(path: &Path, asset: &WhisperAsset) -> bool {
         }
     }
     total == asset.bytes && ct_eq(hasher.finish().as_ref(), &want)
+}
+
+// Files already hashed in this run: path, size, modified time and the pinned hash they matched.
+// A file that is replaced or edited afterwards changes its size or modified time and is hashed
+// again, so the full read happens once per process and file, not on every dictation start.
+type PinnedFile = (PathBuf, u64, Option<std::time::SystemTime>, &'static str);
+static PIN_VERIFIED: Mutex<Vec<PinnedFile>> = Mutex::new(Vec::new());
+
+// Whether the file matches its pinned size and SHA-256, hashing it only the first time this
+// process asks (see PIN_VERIFIED). The download checks the hash before the file gets its final
+// name; this is the check before the engine opens it, so a model swapped or damaged on disk
+// since then is refused instead of being handed to the native parser.
+pub(crate) fn verified_against_pin(path: &Path, asset: &WhisperAsset) -> bool {
+    let Ok(meta) = fs::metadata(path) else { return false };
+    let key: PinnedFile = (path.to_path_buf(), meta.len(), meta.modified().ok(), asset.sha256);
+    if PIN_VERIFIED.lock().unwrap_or_else(|e| e.into_inner()).contains(&key) {
+        return true;
+    }
+    if !file_matches_pin(path, asset) {
+        return false;
+    }
+    PIN_VERIFIED.lock().unwrap_or_else(|e| e.into_inner()).push(key);
+    true
+}
+
+// The checks before the engine opens a model and the voice-activity file. A file that no longer
+// matches its pin is removed, so the models window offers the download again, and the load is
+// refused with the damaged-model code, the same one a failed load of a bad file ends in.
+pub(crate) fn verify_engine_files(dir: &Path, model: &WhisperModel) -> Result<(), String> {
+    let model_path = dir.join(model.asset.file);
+    if !verified_against_pin(&model_path, &model.asset) {
+        let _ = fs::remove_file(&model_path);
+        return Err(VOICE_ERR_MODEL_DAMAGED.to_string());
+    }
+    let vad_path = dir.join(WHISPER_VAD.file);
+    if vad_downloaded(dir) && !verified_against_pin(&vad_path, &WHISPER_VAD) {
+        let _ = fs::remove_file(&vad_path);
+        return Err(VOICE_ERR_MODEL_DAMAGED.to_string());
+    }
+    Ok(())
 }
 
 // Removes a model's file (and a stale partial download of it) unless `active` names it.

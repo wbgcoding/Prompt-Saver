@@ -525,6 +525,52 @@ fn a_model_file_matches_its_pin_only_with_the_right_bytes() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+const ABC_PIN: WhisperAsset = WhisperAsset { file: "t.bin", url: "", bytes: 3, sha256: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" };
+
+#[test]
+fn a_verified_file_is_hashed_once_and_again_after_a_change() {
+    let dir = scratch("pin-once");
+    let path = dir.join(ABC_PIN.file);
+    assert!(!verified_against_pin(&path, &ABC_PIN), "a missing file passes");
+    fs::write(&path, b"abc").unwrap();
+    assert!(verified_against_pin(&path, &ABC_PIN));
+    let stamp = fs::metadata(&path).unwrap().modified().unwrap();
+    // Same size and modified time with other bytes: the cached verdict is reused, proof that the
+    // second call did not read the file again.
+    fs::write(&path, b"abd").unwrap();
+    fs::File::options().write(true).open(&path).unwrap().set_modified(stamp).unwrap();
+    assert!(verified_against_pin(&path, &ABC_PIN), "the hash was computed again");
+    // A new modified time or size is hashed again and the wrong bytes are refused.
+    fs::File::options().write(true).open(&path).unwrap().set_modified(stamp + std::time::Duration::from_secs(5)).unwrap();
+    assert!(!verified_against_pin(&path, &ABC_PIN), "an edited file passed");
+    fs::write(&path, b"abcd").unwrap();
+    assert!(!verified_against_pin(&path, &ABC_PIN), "a longer file passed");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_engine_files_are_refused_and_removed_when_they_miss_their_pin() {
+    let dir = scratch("engine-files");
+    let m = whisper_model(WHISPER_BASE).unwrap();
+    // No model file at all.
+    assert_eq!(verify_engine_files(&dir, m), Err(VOICE_ERR_MODEL_DAMAGED.to_string()));
+    // A model of the wrong content is refused and removed so it can be downloaded again.
+    fs::write(dir.join(m.asset.file), b"not the model").unwrap();
+    assert_eq!(verify_engine_files(&dir, m), Err(VOICE_ERR_MODEL_DAMAGED.to_string()));
+    assert!(!dir.join(m.asset.file).exists());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_engine_opens_a_model_only_after_the_pin_check() {
+    let src = include_str!("../whisper_engine.rs").replace("\r\n", "\n");
+    let at = src.find("fn build_engine").expect("build_engine");
+    let body = &src[at..];
+    let verify = body.find("verify_engine_files(").expect("no pin check in build_engine");
+    let load = body.find("load(&dir.join").expect("no load in build_engine");
+    assert!(verify < load, "the model is loaded before its pin is checked");
+}
+
 #[test]
 fn the_sweep_removes_only_partial_downloads() {
     let dir = scratch("sweep");
