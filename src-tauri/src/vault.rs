@@ -323,6 +323,80 @@ pub(crate) fn secret_encrypt_if_plain(value: &str, key: &[u8; 32]) -> String {
     }
 }
 
+// The prompt fields beside text and variants that a confidential entry keeps sealed too: the
+// private notes, the tile caption and the recognized picture text. The name stays readable on
+// purpose (tiles and lists show it). An empty value stays empty, so a prompt without notes holds
+// no ciphertext, and a value that is sealed already is kept as it is.
+pub(crate) fn seal_aux(value: &str, key: &[u8; 32]) -> Result<String, String> {
+    if value.is_empty() || looks_sealed(value) {
+        Ok(value.to_string())
+    } else {
+        secret_try_encrypt(value, key)
+    }
+}
+
+// Fresh text typed or recognized now: always sealed, even when it happens to look sealed.
+pub(crate) fn seal_aux_new(value: &str, key: &[u8; 32]) -> Result<String, String> {
+    if value.is_empty() {
+        Ok(String::new())
+    } else {
+        secret_try_encrypt(value, key)
+    }
+}
+
+// Reads one of those fields back. Both forms load: a value stored before these fields were
+// sealed is plain and is returned as it is (the next unlock seals it). A sealed value that this
+// key does not open is an error, never shown as text.
+pub(crate) fn open_aux(value: &str, key: &[u8; 32]) -> Result<String, String> {
+    if value.is_empty() {
+        return Ok(String::new());
+    }
+    match secret_decrypt(value, key) {
+        Ok(plain) => Ok(plain),
+        Err(_) if looks_sealed(value) => Err("secret-wrong-key".to_string()),
+        Err(_) => Ok(value.to_string()),
+    }
+}
+
+// A confidential prompt's notes and caption in the clear, or the vault's refusal while locked.
+// The one read path for those two fields: anything shown in a window goes through it.
+pub(crate) fn reveal_secret_notes_caption(p: &Prompt, key: Option<[u8; 32]>) -> Result<(String, String), String> {
+    if !p.secret {
+        return Ok((p.notes.clone(), p.caption.clone()));
+    }
+    let Some(key) = key else {
+        return Err("secret-locked".to_string());
+    };
+    Ok((open_aux(&p.notes, &key)?, open_aux(&p.caption, &key)?))
+}
+
+// The recognized picture text of a prompt in the clear, for searching. None while a confidential
+// entry is locked or its text does not open.
+pub(crate) fn reveal_image_text(p: &Prompt, key: Option<[u8; 32]>) -> Option<String> {
+    if !p.secret {
+        return Some(p.image_text.clone());
+    }
+    open_aux(&p.image_text, &key?).ok()
+}
+
+// Seals the three fields of every confidential prompt that still holds them plain (stored
+// before they were sealed, or arrived from an import or a sync). Safe to repeat; returns whether
+// anything changed so the caller saves only then. A value that cannot be sealed is left as it is.
+pub(crate) fn seal_confidential_aux(prompts: &mut [Prompt], key: &[u8; 32]) -> bool {
+    let mut changed = false;
+    for p in prompts.iter_mut().filter(|p| p.secret) {
+        for field in [&mut p.notes, &mut p.caption, &mut p.image_text] {
+            if let Ok(sealed) = seal_aux(field, key) {
+                if sealed != *field {
+                    *field = sealed;
+                    changed = true;
+                }
+            }
+        }
+    }
+    changed
+}
+
 // One derived key for the whole running session, forgotten on quit (never written anywhere)
 // and when the session lifetime since unlock ends (secretTimeoutMin, 15 minutes by default, 0 = only on quit). Every
 // confidential entry shares it; "own salt, own verification value" is per feature, not per
@@ -449,11 +523,17 @@ pub(crate) fn secret_convert_prompt(p: &Prompt, secret: bool, key: &[u8; 32]) ->
     if secret {
         out.text = secret_try_encrypt(&p.text, key)?;
         out.variants = p.variants.iter().map(|v| secret_try_encrypt(v, key)).collect::<Result<_, _>>()?;
+        out.notes = seal_aux(&p.notes, key)?;
+        out.caption = seal_aux(&p.caption, key)?;
+        out.image_text = seal_aux(&p.image_text, key)?;
         out.secret = true;
     } else {
         let (text, variants) = reveal_secret_text(p, Some(*key))?;
         out.text = text;
         out.variants = variants;
+        out.notes = open_aux(&p.notes, key)?;
+        out.caption = open_aux(&p.caption, key)?;
+        out.image_text = open_aux(&p.image_text, key)?;
         out.secret = false;
     }
     Ok(Some(out))
@@ -619,11 +699,22 @@ pub(crate) async fn secret_vault_unlock(app: AppHandle, state: State<'_, Db>, pa
         unlocked_at: std::time::Instant::now(),
     });
     schedule_session_expiry(app.clone());
-    let store = lock(&state);
+    let mut store = lock(&state);
     // Sealing rewrites (and drops undecodable) version rows: not in a folder another machine owns.
     if let Some(mut conn) = db_conn_write(&app) {
         let all: Vec<Prompt> = store.prompts.iter().chain(store.trash.iter()).filter(|p| p.secret).cloned().collect();
         seal_confidential_versions(&mut conn, &all, &key);
+    }
+    // Notes, caption and picture text stored plain before they were sealed are sealed now. The
+    // save is skipped when the store is write-blocked; reads accept both forms, so the next
+    // unlock simply tries again.
+    {
+        let st = &mut *store;
+        let a = seal_confidential_aux(&mut st.prompts, &key);
+        let b = seal_confidential_aux(&mut st.trash, &key);
+        if (a || b) && !save_prompts_and_trash(&app, st) {
+            append_crash_log("could not save sealed notes of confidential prompts");
+        }
     }
     let secret_key = secret_session_key(secret_timeout_min(&store.settings));
     Ok(AppState {

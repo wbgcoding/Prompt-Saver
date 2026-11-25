@@ -216,11 +216,18 @@ pub(crate) fn slim_prompts(prompts: &[Prompt], secret_key: Option<[u8; 32]>) -> 
                     Ok((text, variants)) => {
                         s.text = text;
                         s.variants = variants;
+                        // Notes and caption are sealed like the text. One that does not open
+                        // is sent empty (the stored value stays; see update_prompt).
+                        let (notes, caption) = reveal_secret_notes_caption(p, secret_key).unwrap_or_default();
+                        s.notes = notes;
+                        s.caption = caption;
                         s.locked = false;
                     }
                     Err(_) => {
                         s.text = String::new();
                         s.variants = Vec::new();
+                        s.notes = String::new();
+                        s.caption = String::new();
                         s.locked = true;
                     }
                 }

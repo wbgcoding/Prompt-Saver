@@ -1642,7 +1642,8 @@ fn cmd_search(store: &Store, query: &str, tag: Option<&str>, json: bool) -> Outc
                 || p.name.to_lowercase().contains(&q)
                 // A confidential prompt's stored text is ciphertext: matching it is noise.
                 || (!p.secret && p.text.to_lowercase().contains(&q))
-                || p.notes.to_lowercase().contains(&q)
+                // Its notes are sealed as well.
+                || (!p.secret && p.notes.to_lowercase().contains(&q))
                 || p.tags.iter().any(|t| t.to_lowercase().contains(&q))
         })
         .collect();
@@ -1735,8 +1736,9 @@ fn cmd_edit(store: &mut Store, id: &str, name: Option<&str>, text: Option<&str>,
     };
     // A confidential entry's text is sealed with the vault key, which the command line never
     // holds: plain text written here would sit on disk as is and fail to open in the app.
-    if p.secret && text.is_some() {
-        return Outcome::err(4, format!("prompt {id} is confidential and its text can only be changed in the app itself\n"));
+    // Its notes are sealed the same way, so they are refused too.
+    if p.secret && (text.is_some() || notes.is_some()) {
+        return Outcome::err(4, format!("prompt {id} is confidential and its text and notes can only be changed in the app itself\n"));
     }
     let (old_name, old_text, old_variants) = (p.name.clone(), p.text.clone(), p.variants.clone());
     if let Some(n) = name {
@@ -2217,7 +2219,7 @@ fn command_help(cmd: &str, sub: Option<&str>) -> String {
         ("view", Some("list")) => "prompt-saver view list [--json]\n\nList every view.".to_string(),
         ("view", Some("add")) => "prompt-saver view add <name> [--color #rrggbb] --yes\n\nAdd a new, empty view. Prints its new id.".to_string(),
         ("view", Some("remove")) => "prompt-saver view remove <id> --yes\n\nRemove a view (refused for the last remaining one).".to_string(),
-        ("search", _) => "prompt-saver search <query> [--tag NAME] [--json]\n\nCase-insensitive search over name, text, notes and tags (text of confidential prompts excluded).".to_string(),
+        ("search", _) => "prompt-saver search <query> [--tag NAME] [--json]\n\nCase-insensitive search over name, text, notes and tags (text and notes of confidential prompts excluded).".to_string(),
         ("export", _) => "prompt-saver export <path> [--format json|csv|txt] [--ids a,b,c] [--yes]\n\nWrite prompts to a file. --yes is only needed to overwrite an existing file.".to_string(),
         ("import", _) => "prompt-saver import <path> --yes\n\nAppend prompts read from a file this app exported.".to_string(),
         ("backup", None) => "prompt-saver backup create [--keep N] [--json]\nprompt-saver backup list [--json]\nprompt-saver backup restore <name> [--scope all|data|settings] [--keep N] --yes".to_string(),

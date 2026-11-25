@@ -1001,7 +1001,7 @@ listen("prompt-updated", (e) => {
   // opened, and keeps its current text when the vault is locked.
   invoke("get_prompt", { id: promptId })
     .then((plain) => { if (plain) applyPrompt(plain); })
-    .catch(() => applyPrompt({ ...p, text: pText, variants: pVariants }));
+    .catch(() => applyPrompt({ ...p, text: pText, variants: pVariants, caption: "" }));
 });
 // This pill's own rotation pointer moved (any window may have copied it). A pushed event is
 // fresher than any in-flight peek; bump rotateReq so a slow earlier primeRotateBadge() peek

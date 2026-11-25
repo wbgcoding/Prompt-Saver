@@ -17,9 +17,14 @@ pub(crate) async fn get_prompt(state: State<'_, Db>, id: String) -> Result<Optio
     }
     let key = secret_session_key(secret_timeout_min(&store.settings));
     let (text, variants) = reveal_secret_text(p, key)?;
+    let (notes, caption) = reveal_secret_notes_caption(p, key)?;
     let mut plain = p.clone();
     plain.text = text;
     plain.variants = variants;
+    plain.notes = notes;
+    plain.caption = caption;
+    // The recognized picture text is for the search only; no window reads it.
+    plain.image_text = String::new();
     Ok(Some(plain))
 }
 
@@ -1232,6 +1237,43 @@ pub(crate) fn edited_text_and_variants(
     ))
 }
 
+// What an edit does to a prompt's notes or caption. A confidential entry keeps both sealed, and
+// the window only ever holds them in the clear while the vault is open, so a write that arrives
+// while it is locked (a hotkey or rotate toggle sends the window's blank copy) must not replace
+// the stored value: it is kept. The same when the stored value does not open with this key.
+pub(crate) fn edited_aux_field(p: &Prompt, stored: &str, incoming: Option<String>, secret_key: Option<[u8; 32]>) -> String {
+    let Some(new) = incoming else {
+        return stored.to_string();
+    };
+    if !p.secret {
+        return new;
+    }
+    let Some(key) = secret_key else {
+        return stored.to_string();
+    };
+    if open_aux(stored, &key).is_err() {
+        return stored.to_string();
+    }
+    // The sealed text itself sent back (a copy of the stored row) is not sealed a second time.
+    if new == stored && looks_sealed(stored) {
+        return stored.to_string();
+    }
+    seal_aux_new(&new, &key).unwrap_or_else(|_| stored.to_string())
+}
+
+// The recognized picture text of a replaced image, as the entry stores it: sealed for a
+// confidential one, dropped while the vault is locked (it is only a search index and is rebuilt
+// by the backfill once the vault is open).
+pub(crate) fn stored_image_text(p: &Prompt, text: String, secret_key: Option<[u8; 32]>) -> String {
+    if !p.secret {
+        return text;
+    }
+    match secret_key {
+        Some(key) => seal_aux_new(&text, &key).unwrap_or_default(),
+        None => String::new(),
+    }
+}
+
 // The one prompt as the window's list holds it (see slim_prompts): a confidential
 // entry arrives decrypted while the vault is open and empty while it is locked,
 // never as the sealed text the store keeps.
@@ -1424,10 +1466,11 @@ pub(crate) async fn update_prompt(
                 let image_changed = image.as_deref().is_some_and(|v| v != p.image);
                 p.image = merge_image(&p.image, image);
                 if image_changed {
-                    p.image_text = match &staged_image_text {
+                    let fresh = match &staged_image_text {
                         Some(t) if staged_valid && staged_ocr_on == ocr_index_on && staged_ocr_max == ocr_max_chars => t.clone(),
                         _ => String::new(),
                     };
+                    p.image_text = stored_image_text(p, fresh, secret_key);
                 }
                 if let Some(si) = show_image { p.show_image = si; }
                 if let Some(ci) = copy_image { p.copy_image = ci; }
@@ -1459,7 +1502,7 @@ pub(crate) async fn update_prompt(
                     p.media_height = h;
                     p.media_size_bytes = sz;
                 }
-                if let Some(c) = caption { p.caption = c; }
+                p.caption = edited_aux_field(p, &original.caption, caption, secret_key);
                 if let Some(cs) = caption_size { p.caption_size = clamp_caption_size(cs); }
                 if let Some(f) = font { p.font = f; }
                 if let Some(fs) = font_size {
@@ -1467,7 +1510,7 @@ pub(crate) async fn update_prompt(
                 }
                 if let Some(fav) = favorite { p.favorite = fav; }
                 if let Some(t) = tags { p.tags = t; }
-                if let Some(n) = notes { p.notes = n; }
+                p.notes = edited_aux_field(p, &original.notes, notes, secret_key);
                 if let Some(hp) = &hotkey_paste { p.hotkey_paste = sanitize_hotkey_mode(hp); }
                 // Only a real change re-arms; every save would otherwise churn
                 // through unregister/register for nothing.
