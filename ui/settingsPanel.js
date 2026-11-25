@@ -12,7 +12,7 @@ import { placePopover } from "./popover.js";
 import { FONT_LABELS, FONTS } from "./fonts.js";
 import { fitAllTiles, fitCache } from "./tiles.js";
 import { applyFlags, applyValues, refreshSettingsLocked, showExpertPage } from "./expertMenu.js";
-import { maybeDupImportToast } from "./management.js";
+import { collapsibleHead, maybeDupImportToast } from "./management.js";
 import { openBackups } from "./backups.js";
 import { withDialog } from "./editor.js";
 
@@ -577,7 +577,12 @@ export function bindSettingsPanel() {
   });
   $("import-file-btn").addEventListener("click", runImport);
   $("import-folder-btn").addEventListener("click", runImportFolder);
-  $("export-btn").addEventListener("click", () => runExport($("export-format").value));
+  $("export-btn").addEventListener("click", () => runExport());
+  // The two irreversible buttons sit in a folded section, closed until the user opens it.
+  const dangerSec = document.querySelector(".settings-sec-danger");
+  const dangerHead = collapsibleHead(t("settingsSecDanger"), dangerSec.querySelector(".settings-btn-row"), "dangerZoneOpen", false);
+  dangerHead.firstElementChild.dataset.i18n = "settingsSecDanger";
+  dangerSec.querySelector(".settings-sec-title").replaceWith(dangerHead);
   $("reset-settings").addEventListener("click", resetSettings);
   $("delete-data").addEventListener("click", deleteData);
   $("settings-backup-btn").addEventListener("click", openBackups);

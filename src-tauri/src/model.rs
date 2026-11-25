@@ -1097,7 +1097,7 @@ pub(crate) fn snap_select_value(v: f64, options: &[f64]) -> f64 {
 }
 
 // The keys of Settings.state. Flags are bools, texts are strings (JSON or comma-joined lists).
-pub(crate) const STATE_FLAG_KEYS: [&str; 4] = ["tourSeen", "backupListOpen", "storagePanelOpen", "retentionPanelOpen"];
+pub(crate) const STATE_FLAG_KEYS: [&str; 5] = ["tourSeen", "backupListOpen", "storagePanelOpen", "retentionPanelOpen", "dangerZoneOpen"];
 pub(crate) const STATE_TEXT_KEYS: [&str; 4] = ["recentSearches", "pinnedSearches", "varDefaults", "pickHistory"];
 
 pub(crate) fn is_state_flag_key(key: &str) -> bool {

@@ -21,9 +21,10 @@ export function statSection(text) {
   return h;
 }
 // Collapsible section head (chevron) shared by the backup and statistics panels: it
-// folds `contentEl` away and remembers the state under `stateKey`.
-export function collapsibleHead(labelText, contentEl, stateKey) {
-  const open = stateFlag(stateKey, true); // an untouched panel starts open
+// folds `contentEl` away and remembers the state under `stateKey`. An untouched panel starts
+// open unless `defaultOpen` says otherwise.
+export function collapsibleHead(labelText, contentEl, stateKey, defaultOpen = true) {
+  const open = stateFlag(stateKey, defaultOpen);
   const h = document.createElement("button");
   h.type = "button";
   h.className = "stat-section backup-list-head" + (open ? " open" : "");

@@ -372,7 +372,7 @@ export default {
     settingsSecBehavior: "Verhalten",
     settingsSecData: "Daten",
     settingsSecUpdates: "System",
-    settingsSecDanger: "Zurücksetzen und löschen",
+    settingsSecDanger: "Zurücksetzen und Löschen",
     deleteDataTip: "Löscht alle Prompts samt Versionen, den Kopierverlauf und den Papierkorb. Die Einstellungen bleiben erhalten.",
     deleteDataConfirm: "Alle Daten löschen?",
     flagEditorMonospace: "Monospace-Editor",

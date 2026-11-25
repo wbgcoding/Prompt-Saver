@@ -9,7 +9,7 @@ SECTION = """\
       }
       const titles724 = [...document.querySelectorAll('#settings-main .settings-sec-title')]
         .filter((el) => el.getBoundingClientRect().height > 0).map((el) => el.textContent.trim());
-      const want724 = ['Appearance', 'Behavior', 'Data', 'System', 'Reset and delete'];
+      const want724 = ['Appearance', 'Behavior', 'Data', 'System'];
       if (titles724.join('|') !== want724.join('|')) {
         out.errors.push('724: the visible settings section titles are "' + titles724.join('|') + '", expected "' + want724.join('|') + '"');
       }
@@ -35,6 +35,17 @@ SECTION = """\
         if (!help729.getAttribute('aria-label') || !help729.title) out.errors.push('729: help-open has no accessible name or tooltip');
         const eo729 = document.getElementById('expert-open');
         if (!eo729.classList.contains('ghost-btn') || eo729.classList.contains('primary-btn') || !eo729.closest('#updates-field')) out.errors.push('975: the expert menu button is not a neutral button of the System line');
+        const dz385 = document.querySelector('.settings-sec-danger');
+        const dzBody385 = dz385 && dz385.querySelector('.settings-btn-row');
+        const dzHead385 = dz385 && dz385.querySelector('.backup-list-head');
+        if (!dzBody385 || !dzHead385) out.errors.push('385: the reset and delete section has no folding head');
+        else {
+          if (!dzBody385.classList.contains('hidden') || dzHead385.classList.contains('open')) out.errors.push('385: reset and delete is not closed when settings open');
+          dzHead385.click();
+          if (dzBody385.classList.contains('hidden') || !dzBody385.querySelector('#reset-settings') || !dzBody385.querySelector('#delete-data')) out.errors.push('385: opening the section does not show both buttons');
+          dzHead385.click();
+          if (!dzBody385.classList.contains('hidden')) out.errors.push('385: the section does not fold again');
+        }
         const nav729 = eo729.parentElement;
         if (!nav729.classList.contains('update-nav') || nav729.lastElementChild !== eo729 || nav729.firstElementChild.id !== 'about-btn') out.errors.push('the System section does not end with About and Expert menu side by side');
         await click('expert-open');
@@ -147,6 +158,10 @@ SECTION = """\
       const reset = document.getElementById('reset-settings');
       const del = document.getElementById('delete-data');
       const dangerSec = document.querySelector('.settings-sec-danger');
+      // The section is folded until opened; open it for the measurements and fold it again after.
+      const dzHead725 = dangerSec && dangerSec.querySelector('.backup-list-head');
+      const dzClosed725 = !!dzHead725 && !dzHead725.classList.contains('open');
+      if (dzClosed725) dzHead725.click();
       if (!reset || !del || !dangerSec) {
         out.errors.push('reset-settings, delete-data or the danger section missing from the settings panel');
       } else if (!dangerSec.contains(reset) || !dangerSec.contains(del)) {
@@ -198,12 +213,13 @@ SECTION = """\
         }
         const btns725 = document.querySelectorAll('#settings-main button');
         if (btns725[btns725.length - 1] !== del) out.errors.push('725: delete-data is not the last button of the settings page');
-        const titles725 = [...document.querySelectorAll('#settings-main .settings-sec-title')]
+        const titles725 = [...document.querySelectorAll('#settings-main .settings-sec-title, #settings-main .settings-sec-danger .backup-list-head')]
           .filter((el) => el.getBoundingClientRect().height > 0).map((el) => el.textContent.trim());
         if (titles725.length !== 5 || titles725[4] !== 'Reset and delete') {
           out.errors.push('725: the visible section titles are "' + titles725.join('|') + '", expected five ending in Reset and delete');
         }
       }
+      if (dzClosed725 && dzHead725.classList.contains('open')) dzHead725.click();
     }
     // 109: win-controls and Save share --winctl-w. Also: switching the bar
     // buttons off (barToggles off) must not shift them. Only checked >= 700px:

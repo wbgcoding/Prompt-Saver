@@ -518,6 +518,11 @@
   color: var(--danger);
   border-color: color-mix(in srgb, var(--danger) 60%, var(--border));
 }
+/* The folded head of that section reads like the other section headings. */
+.settings-sec-danger .backup-list-head {
+  margin: 0; padding: 0; border-bottom: none;
+  font-size: 11px; letter-spacing: 0.03em; text-transform: uppercase; color: var(--muted);
+}
 .settings-sec-title {
   margin: 0;
   font-size: 11px;
