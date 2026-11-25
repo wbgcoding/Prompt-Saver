@@ -601,17 +601,8 @@ pub(crate) async fn record_copy(app: AppHandle, state: State<'_, Db>, id: String
         if !store.prompts.iter().any(|p| p.id == id) {
             return Ok(());
         }
-        // The per-day counts of the statistics periods depend on the usage statistics switch
-        // only, not on the copy history, so they are written before that toggle can end the call.
+        // The per-day counts of the statistics periods depend on the usage statistics switch only.
         let count_daily = tool_usage_enabled(&store.settings);
-        // Respect the privacy toggle (expert menu): off = don't track.
-        if store.settings.ui_flags.get("copyHistory") == Some(&false) {
-            drop(store);
-            if count_daily {
-                record_usage_daily(&app, &id);
-            }
-            return Ok(());
-        }
         // Expert opt: skip logging a copy identical to the previous one.
         let dedup = store.settings.ui_flags.get("dedupCopyLog") == Some(&true);
         if count_daily {

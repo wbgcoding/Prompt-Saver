@@ -54,7 +54,6 @@ export function openCtx(id, x, y) {
   kbd.textContent = hotkeyText;
   kbd.classList.toggle("hidden", !hotkeyText);
   const favBtn = ctxEl.querySelector('[data-act="favorite"]');
-  favBtn.classList.toggle("hidden", !flag("favorites"));
   favBtn.querySelector(".ctx-label").textContent = t(cp?.favorite ? "favoriteRemove" : "favoriteAdd");
   // Starting a chain here only makes sense for a text prompt while no chain runs.
   ctxEl.querySelector('[data-act="chain"]').classList.toggle("hidden", !(isTextPrompt(cp) && flag("chainPrompts") && flag("chainQuickStart") && !chainMode));

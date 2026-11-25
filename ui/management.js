@@ -186,7 +186,7 @@ export async function renderStatsPanel(body) {
   const nf = (n) => Number(n).toLocaleString(LANG);
   // Row 1: the library itself. Row 2: copies over time. The dated counts come from the per-day
   // counts (or, before any exist, the copy history), so they show a dash only when neither is there.
-  const fromHistory = (n) => (s.history_on || s.daily_counted ? nf(n ?? 0) : EMPTY_VALUE);
+  const fromHistory = (n) => nf(n ?? 0);
   const cardRow = (list) => {
     const row = document.createElement("div");
     row.className = "stat-cards";
@@ -198,8 +198,8 @@ export async function renderStatsPanel(body) {
   body.append(
     cardRow([
       statCard(nf(s.total_prompts), t("statTotalPrompts")),
-      // Favorites and Archived only while their feature is on.
-      ...(flag("favorites") ? [statCard(nf(s.favorites ?? 0), t("expGroupFavorites"))] : []),
+      statCard(nf(s.favorites ?? 0), t("expGroupFavorites")),
+      // Archived only while its feature is on.
       statCard(`${nf(s.used_prompts ?? 0)} / ${nf(s.total_prompts)}`, t("statUsedPrompts")),
       ...(flag("archiveTag") ? [statCard(nf(s.archived ?? 0), t("statArchived"))] : []),
     ]),
@@ -792,7 +792,7 @@ export async function emptyTrashAll() {
 }
 
 // ---- Recent messages (error log) ----
-// The `errorLog` ring buffer, filled from errToast. Reloaded each time the window opens:
+// The error ring buffer, filled from errToast. Reloaded each time the window opens:
 // it is a look-back tool, not live.
 export let errorLogList = [];
 export async function openErrorLog() {
@@ -803,13 +803,6 @@ export async function openErrorLog() {
 export function renderErrorLogList() {
   const body = $("error-log-body");
   body.innerHTML = "";
-  if (!flag("errorLog")) {
-    const e = document.createElement("div");
-    e.className = "hint";
-    e.textContent = t("errorLogOff");
-    body.appendChild(e);
-    return;
-  }
   if (!errorLogList.length) {
     const e = document.createElement("div");
     e.className = "hint";

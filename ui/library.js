@@ -712,7 +712,7 @@ export function renderLibrary({ keepPlace = false } = {}) {
   }
   renderTagFilter();
   $("library-search").classList.toggle("hidden", !prompts.length);
-  $("library-filter-rows").classList.toggle("hidden", !(flag("libraryTypeFilter") || flag("favorites") || tagsOn()));
+  $("library-filter-rows").classList.toggle("hidden", !(flag("libraryTypeFilter") || tagsOn()));
   if (!prompts.length) {
     const empty = document.createElement("div");
     empty.className = "hint";
@@ -726,8 +726,8 @@ export function renderLibrary({ keepPlace = false } = {}) {
   const items = prompts.filter(libMatches);
   updateLibraryCount(items.length);
   sortLibraryItems(items); // chosen sort (stable), before the favorites float
-  // Favorites float to the top (stable otherwise) when the feature is on.
-  if (flag("favorites")) items.sort((a, b) => (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0));
+  // Favorites float to the top (stable otherwise).
+  items.sort((a, b) => (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0));
   if (!items.length) {
     const empty = document.createElement("div");
     empty.className = "hint";
@@ -890,15 +890,13 @@ function buildLibRow(p, { tilesMode, placed, hasQuery }) {
     libIconKeyable(add);
     row.appendChild(add);
   }
-  // Star (middle): mark/unmark this prompt as a favorite (feature-gated).
-  if (flag("favorites")) {
-    const fav = document.createElement("span");
-    fav.className = "icon-btn lib-fav" + (p.favorite ? " active" : "");
-    fav.textContent = "★";
-    fav.title = t(p.favorite ? "favoriteRemove" : "favoriteAdd");
-    libIconKeyable(fav);
-    row.appendChild(fav);
-  }
+  // Star (middle): mark/unmark this prompt as a favorite.
+  const fav = document.createElement("span");
+  fav.className = "icon-btn lib-fav" + (p.favorite ? " active" : "");
+  fav.textContent = "★";
+  fav.title = t(p.favorite ? "favoriteRemove" : "favoriteAdd");
+  libIconKeyable(fav);
+  row.appendChild(fav);
   const edit = document.createElement("span");
   edit.className = "icon-btn lib-edit";
   edit.title = t("edit");
@@ -1526,7 +1524,7 @@ export function bindLibrary() {
     const preset = libPresetQuery ?? "";
     libPresetQuery = null;
     // Two independent reads: the panel waits for the slower one, not for their sum.
-    await Promise.all([refreshLastEdited(), refreshClipInbox()]); // the inbox count decides whether the history tab is offered
+    await Promise.all([refreshLastEdited(), refreshClipInbox()]);
     libQuery = preset;
     $("library-q").value = preset;
     // The type pick is remembered per window; search, colour and favourites are not.
@@ -1546,7 +1544,7 @@ export function bindLibrary() {
     syncLibraryToggle();
     libraryEl.classList.remove("hidden");
     setLibraryTab(libraryTab);
-    if (libraryTab === "prompts" && flag("librarySearch") && flag("searchAutofocus")) $("library-q").focus();
+    if (libraryTab === "prompts" && flag("searchAutofocus")) $("library-q").focus();
   });
   $("library-tab-prompts").addEventListener("click", () => setLibraryTab("prompts"));
   $("library-tab-history").addEventListener("click", () => setLibraryTab("history"));

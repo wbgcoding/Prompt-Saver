@@ -21,7 +21,6 @@ pub(crate) struct UsageStats {
     pub(crate) copies7: u64,
     pub(crate) top: Vec<StatBar>,
     pub(crate) never_used: Vec<StatBar>,
-    pub(crate) history_on: bool,
     pub(crate) copies_today: u64,
     pub(crate) copies30: u64,
     // The chart of the chosen period, oldest first: one entry per local day (7, 30), per week
@@ -402,7 +401,6 @@ pub(crate) async fn usage_stats(app: AppHandle, state: State<'_, Db>, top_n: usi
             copies,
         )
     };
-    let history_on = store.settings.ui_flags.get("copyHistory") != Some(&false);
     // Today/7/30 come from the per-day counts once they exist, else from the copy history.
     let days30 = if reads.counted {
         live_daily_counts(today.saturating_sub(29), 30, &reads.rows, &live)
@@ -419,7 +417,6 @@ pub(crate) async fn usage_stats(app: AppHandle, state: State<'_, Db>, top_n: usi
         copies7,
         top,
         never_used,
-        history_on,
         copies_today,
         copies30,
         daily,

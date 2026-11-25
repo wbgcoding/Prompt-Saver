@@ -41,7 +41,6 @@
 .gs-row-sub { flex: 1 1 auto; min-width: 0; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gs-more-row { color: var(--muted); font-size: 12px; justify-content: center; }
 .gs-empty { padding: 14px 9px; font-size: 13px; color: var(--muted); text-align: center; }
-.noflag-globalSearch #global-search-btn { display: none; }
 /* The header has no spare width left at the app's own minimum size: below
    this, the icon drops and Ctrl+K stays the only way in, same trade-off the
    clipboard-inbox and background-jobs icons already make when they are not

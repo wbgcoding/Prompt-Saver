@@ -81,7 +81,7 @@ def run(browser, tmp):
     if (callsFor('clip_inbox_clear').length) errs.push('564-m2: clearing an empty store still called clip_inbox_clear');
     if (undoBtn() || document.getElementById('toast').classList.contains('show')) errs.push('564-m2: clearing an empty store showed a toast');
 """)
-    failed += ar_probe('l3', 'copies from other apps: stored entries keep the history tab and the purge button while nothing records', 'index', '1000x780', '<script>window.__SEED_SETTINGS__ = { ui_flags: { copyHistory: false, clipWatcher: false } };</script>\n', r"""
+    failed += ar_probe('l3', 'copies from other apps: stored entries are listed in the history tab and the tab stays offered', 'index', '1000x780', '<script>window.__SEED_SETTINGS__ = { ui_flags: { clipWatcher: false } };</script>\n', r"""
     await bootReady();
     const tabsHidden = () => document.getElementById('library-tabs').classList.contains('hidden');
     document.getElementById('library-btn').click(); await sleep(500);
@@ -90,11 +90,11 @@ def run(browser, tmp):
       document.getElementById('library-tab-history').click(); await sleep(400);
       if (document.querySelectorAll('#journal-body .clip-row').length !== 2) errs.push('564-l3: the stored entries are not listed');
     }
-    // With nothing stored and nothing recording, the tab is gone again.
+    // The history is always on, so the tab stays with nothing stored.
     document.getElementById('library-close').click(); await sleep(200);
     RESULTS.clip_inbox_list = () => [];
     document.getElementById('library-btn').click(); await sleep(500);
-    if (!tabsHidden()) errs.push('564-l3: the history tab is offered with nothing to show and nothing recording');
+    if (tabsHidden()) errs.push('564-l3: the history tab is gone with nothing stored');
 """)
     failed += ar_probe('bx717', 'copy history filters: at 680 px they take two rows, the source is a select and only one All chip remains', 'index', '680x780', '<script>window.__SEED_SETTINGS__ = { ui_flags: { clipWatcher: true } };</script>\n', r"""
     await bootReady();

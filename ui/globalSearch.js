@@ -1,7 +1,7 @@
 // Search everything overlay.
 import { copyOnCooldown, recordCopy } from "./copyFlow.js";
 import { assignLibQuery, computeLibSearchScore, copyResolved, libQuery, toastCopied } from "./library.js";
-import { $, debounced, flag, gateOpen, invoke, modal, optFlag, prompts, settings, t, val } from "./core.js";
+import { $, debounced, gateOpen, invoke, modal, optFlag, prompts, settings, t, val } from "./core.js";
 import { editPrompt } from "./editor.js";
 import { switchToView } from "./views.js";
 import { varPreview } from "./floatShared.js";
@@ -458,7 +458,6 @@ export function bindGlobalSearch() {
     }
   });
   document.addEventListener("keydown", (e) => {
-    if (!flag("globalSearch")) return;
     // An open editor may hold unsaved text; a search hit would act behind it.
     if (!modal.root.classList.contains("hidden")) return;
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "k") {

@@ -709,7 +709,7 @@ whatever is highlighted: copies a prompt or copy history entry, opens an
 attachment, switches to a view, opens and highlights a setting, or opens the
 matching help topic. The field remembers your recent searches (eight; the expert menu sets one number for every search list) and shows them when it
 is empty. ESC, a click outside the card, or the icon again
-all close it. A flag in the expert menu turns it off.
+all close it.
 
 ### Tags
 
@@ -743,7 +743,7 @@ growing unbounded.
 
 ### System
 
-Update checks (never installs without asking), keyboard navigation, and where
+Update checks (never installs without asking) and where
 the data folder lives; allowing multiple instances at once sits in the
 Troubleshooting group. A long export,
 conversion, ffmpeg download, backup or import fills the app's taskbar icon
@@ -1044,7 +1044,7 @@ never used, which you can click to find them in the library, and the tools you
 used most (screenshots, text recognition, recordings and more; hover one for its
 last use; these always count over all time). The "Show statistics" switch
 in the expert menu (Data & maintenance) turns the display and the counting on: while it is on, every copy is
-counted per day and kept for 400 days, even with the copy history switched off,
+counted per day and kept for 400 days, whatever the copy history keeps,
 and clearing the copy history clears these counts too. A hint above the figures
 tells you when the per-day counts begin later than the period you picked.
 Everything stays on this computer. The export button saves the full

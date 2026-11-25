@@ -117,7 +117,7 @@ export const HELP_CONTENT = {
         "Tab still moves through buttons and fields everywhere else in the app, as usual.",
       ],
       whatHappens: "The focus ring fades out a short while after the window loses focus, so it does not linger over a tile once another app is in use.",
-      settings: ["Keyboard navigation, fade delay: Expert menu → System & data → System"],
+      settings: [],
     },
     {
       section: "basics",
@@ -526,7 +526,7 @@ export const HELP_CONTENT = {
       ],
       whatHappens:
         "Enter does what fits the hit: it copies a tile or copy history entry, opens an attachment, switches to a view, opens and highlights a setting, or opens the help article. Each group shows a few hits and a \"Show … more\". With the box empty, recent searches are offered. ESC, a click outside, or the magnifier again closes it.",
-      settings: ["Search everything: Expert menu → Library & copy history → Search"],
+      settings: [],
     },
     {
       section: "library",
@@ -570,11 +570,11 @@ export const HELP_CONTENT = {
       section: "system",
       title: "System",
       whatItIs: "System settings cover app-wide behavior that is not about any single tile.",
-      howTo: ["Open the expert menu's System group for keyboard navigation, the data folder, taskbar progress and the video tools download."],
+      howTo: ["Open the expert menu's System group for the data folder, taskbar progress and the video tools download."],
       whatHappens:
         "The update check in Settings → System never installs anything without asking first. Changing the data folder moves the existing database there. Allowing multiple instances takes a restart. Long jobs can fill the taskbar icon as a progress bar and show the time left.",
       settings: [
-        "Keyboard navigation, data folder, taskbar progress, video tools download: Expert menu → System & data → System",
+        "Data folder, taskbar progress, video tools download: Expert menu → System & data → System",
         "Allow multiple instances: Expert menu → System & data → Troubleshooting",
       ],
     },

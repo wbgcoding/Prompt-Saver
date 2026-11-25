@@ -1167,11 +1167,8 @@ const RESULTS = {
     return JSON.parse(JSON.stringify(TRASH));
   },
   empty_trash: () => { TRASH.length = 0; return []; },
-  // 439: recent-messages ring buffer. Mirrors the real command's "off means
-  // nothing is collected" behaviour off the same ui_flags/ui_values SETTINGS
-  // set_ui_flag/set_ui_value already write to.
+  // Recent-messages ring buffer, always collecting like the real command.
   log_error: (a) => {
-    if (SETTINGS.ui_flags.errorLog === false) return null;
     ERROR_LOG.unshift({ ts: Math.floor(Date.now() / 1000), text: (a && a.text) || "", origin: (a && a.origin) || "", raw: (a && a.raw) || null });
     const max = 100;
     ERROR_LOG.length = Math.min(ERROR_LOG.length, max);
@@ -1601,7 +1598,7 @@ const RESULTS = {
     const top = days === 7 ? [{ name: "Prompt 2", count: 5 }, { name: "Prompt 1", count: 3 }]
       : [{ name: "Prompt 1", count: 9 }, { name: "Prompt 2", count: 6 }, { name: "Prompt 3", count: 2 }];
     return {
-      total_prompts: 12, copies7: 5, history_on: true, daily_counted: true,
+      total_prompts: 12, copies7: 5, daily_counted: true,
       top,
       never_used: [{ name: "Prompt 9", count: 0 }],
       copies_today: 2, copies30: 23, copies_total: 87, used_prompts: 8, favorites: 3, archived: 1,

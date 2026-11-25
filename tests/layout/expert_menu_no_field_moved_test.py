@@ -2,7 +2,7 @@
 which expert-menu group (and therefore which tab) it lives in, and the
 backup window's sections must stay in the order backups, storage, retention
 (the usage statistics have their own dialog). New rows are fine; a MOVED or
-REMOVED one is not.
+REMOVED one is not, unless it is listed as retired in model.rs.
 
 Compares the current `ui/main.js` / `ui/index.html` against the git HEAD
 versions (the tree as it stood before this round's retention-overview work
@@ -61,6 +61,18 @@ def group_membership(src):
     return membership
 
 
+def retired_keys():
+    """Keys the app drops on purpose: model.rs lists them so an older store loses them once."""
+    src = (REPO / "src-tauri" / "src" / "model.rs").read_text(encoding="utf-8")
+    keys = set()
+    for fn in ("removed_ui_flag_keys", "removed_ui_value_keys"):
+        i = src.find("fn " + fn)
+        if i >= 0:
+            body = balanced(src, src.index("&[", i) + 1, "[", "]")
+            keys.update(re.findall(r'"([^"]+)"', body))
+    return keys
+
+
 def panel_order(html):
     ids = re.findall(r'id="(storage-panel|retention-panel|backup-panel)"', html)
     return ids
@@ -78,8 +90,11 @@ def main():
     baseline = group_membership(baseline_main)
     current = group_membership(current_main)
 
+    retired = retired_keys()
     for (kind, key), old_group in baseline.items():
         new_group = current.get((kind, key))
+        if new_group is None and key in retired:
+            continue
         if new_group is None:
             problems.append(f"{kind} '{key}' existed in group {old_group} at HEAD and is now gone entirely")
         elif new_group != old_group:

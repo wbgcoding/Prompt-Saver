@@ -98,7 +98,7 @@ export const layoutOf = (v) => v.layouts?.[gridKeyOf(v)] || {};
 export const viewsContaining = (id, exceptViewId) =>
   settings.views.filter((v) => v.id !== exceptViewId && (v.members || []).includes(id));
 
-export const favViewEnabled = () => flag("favorites") && optFlag("favViewButton");
+export const favViewEnabled = () => optFlag("favViewButton");
 
 // Favorites layout: prompt id -> [col,row]. Free placement (gaps allowed), saved
 // in ui_texts; the grid grows to fit the count and to cover any hand-placed cell.

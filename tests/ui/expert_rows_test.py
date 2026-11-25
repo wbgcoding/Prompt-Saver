@@ -56,7 +56,7 @@ EXPECTED = [
     ("flag", "demoMode", "expTabSystem", "expGroupDiagnostics", 0),
     ("flag", "mediaMetaBackfill", "expTabSystem", "expGroupDiagnostics", 0),
     ("value", "bgDoneKeepMin", "expTabSystem", "expGroupDiagnostics", 0),
-    ("action", "error-log-open", "expTabSystem", "expGroupData", 1),
+    ("action", "error-log-open", "expTabSystem", "expGroupData", 0),
     ("color", "snipDefaultColor", "expTabCapture", "expGroupSnipEditor", 0),
     ("flag", "recOutline", "expTabCapture", "expGroupRecWhile", 0),
     ("color", "recOutlineColor", "expTabCapture", "expGroupRecWhile", 1),
@@ -68,12 +68,13 @@ EXPECTED = [
 # Rows that stay on screen with every gate off (they have no parent switch that
 # is in the GATES list below).
 STAYS = ["flag:chainPrompts", "value:gridMax", "value:searchListMax", "flag:allowMultipleInstances", "flag:dataDirLock",
-         "flag:demoMode", "flag:mediaMetaBackfill", "value:bgDoneKeepMin"]
+         "flag:demoMode", "flag:mediaMetaBackfill", "value:bgDoneKeepMin", "value:errorLogKeepKb",
+         "action:error-log-open"]
 
 # The parent switches the rows above hang off.
 GATES = ["chainQuickStart", "multiView", "screenRecord", "recSweepBroken", "videoEditor",
-         "ocrIndex", "floating", "promptVars", "dynVars", "varFixed", "errorLog", "screenshot",
-         "globalSearch", "recOutline", "cameraRecord"]
+         "ocrIndex", "floating", "promptVars", "dynVars", "varFixed", "screenshot",
+         "recOutline", "cameraRecord"]
 
 FIND = """
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -602,7 +603,7 @@ def consumer_problems(browser, tmp):
     for values, terms, want in (({}, 9, 8), ({"searchListMax": 3}, 4, 3)):
         label = "searchListMax recent " + str(values.get("searchListMax", "default"))
         check(label, "index.html", GS_PROBE.replace("__TERMS__", str(terms)).replace("__WANT__", str(want)),
-              {"ui_flags": {"globalSearch": True}, "ui_values": values})
+              {"ui_values": values})
     for values, want in (({}, 8), ({"searchListMax": 3}, 3), ({"searchListMax": 11}, 11)):
         label = "searchListMax launcher " + str(values.get("searchListMax", "default"))
         check(label, "launcher.html", LAUNCHER_PROBE.replace("__WANT__", str(want)), {"ui_values": values},
@@ -718,7 +719,7 @@ def main():
         for label, wide, size in (("wide window", "true", (1600, 900)), ("narrow window", "false", (680, 460)), ("very narrow window", "false", (520, 460))):
             errs = run(browser, tmp, "index.html", LAYOUT_PROBE.replace("__WIDE__", wide), {}, size=size)
             problems += [f"[{label}] {e}" for e in errs]
-        texts = {"ui_flags": {g: True for g in ("autoPaste", "fileAttach", "attachTextPreview", "errorLog", "floating")},
+        texts = {"ui_flags": {g: True for g in ("autoPaste", "fileAttach", "attachTextPreview", "floating")},
                  "ui_values": {"copyCooldownMs": 2000, "autoPasteDelayMs": 80,
                                "errorLogKeepKb": 256, "floatParkCleanupH": 0}}
         errs = run(browser, tmp, "index.html", VALUE_TEXT_PROBE, texts)

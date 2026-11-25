@@ -532,17 +532,10 @@ body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal).over
 .flag-quickGrid #quick-grid { display: flex; }
 .flag-quickGridHoverOnly .header #quick-grid { opacity: 0; pointer-events: none; }
 .flag-quickGridHoverOnly .header:hover #quick-grid, .flag-quickGridHoverOnly .header:focus-within #quick-grid { opacity: 1; pointer-events: auto; }
-.noflag-librarySearch #library-q { display: none; }
 .noflag-searchSuggest #library-search-pin { display: none; }
 .noflag-libraryTiles #library-view-toggle { display: none; }
-/* Hide only the type chips, so the favorites chip can stay when it is on. */
+/* Hide only the type chips; the favorites chip stays. */
 .noflag-libraryTypeFilter #library-types .lib-type[data-type] { display: none; }
-.noflag-favorites #library-fav { display: none; }
-.noflag-favorites .lib-item .lib-fav { display: none; }
-.noflag-favorites #lib-batch-fav,
-.noflag-favorites #lib-batch-unfav,
-.noflag-favorites #grid-batch-fav,
-.noflag-favorites #grid-batch-unfav { display: none; }
 
 /* Always-on-top pin: tints to the accent (filled look) while active. */
 .pin-toggle.active {
@@ -710,7 +703,6 @@ body.chain-mode .tile.chain-skip { opacity: 0.4; filter: grayscale(0.6); pointer
 
 /* Expert toggles that hide whole sections / controls. */
 .noflag-chainPrompts #chain-btn { display: none; }
-.noflag-importExport #settings-sec-data { display: none; }
 /* Opt-in visual toggles (off by default; `flag-<key>` present only when on). */
 .flag-gridLines .cell { border-color: var(--border); }
 .tile-style-uppercase .tile-name { text-transform: uppercase; letter-spacing: 0.03em; }

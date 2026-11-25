@@ -131,7 +131,7 @@ section(() => {
   check(keyFn(target(["[tabindex]"])) === true, "Enter on a tabindex element must not copy the focused tile");
   check(keyFn(target([])) === false, "Enter on the plain page still activates the focused tile");
   check(/&& kbFocus && !controlOwnsActivateKey\(e\.target\)/.test(cf), "the Enter/Space branch must ask controlOwnsActivateKey");
-  check(/if \(!kbFocus \|\| !flag\("keyboardNav"\) \|\| !flag\("chainPrompts"\)/.test(cf), "Shift arms chain mode only while the focus ring is in use");
+  check(/if \(!kbFocus \|\| !flag\("chainPrompts"\)/.test(cf), "Shift arms chain mode only while the focus ring is in use");
 
   let cooling = true;
   const timers = [];
@@ -442,7 +442,7 @@ section(() => {
   check(sb.dropTargetsField(target(["input"])) === true, "a drop on an input is left to the field");
   check(sb.dropTargetsField(target(["[contenteditable]"])) === true, "a drop on an editable element is left to the field");
   check(sb.dropTargetsField(target([])) === false, "a drop on the page still creates a prompt");
-  check(/flag\("dragDrop"\) \|\| dropTargetsField\(e\)/.test(ed), "the window drop handler asks dropTargetsField");
+  check(/if \(dropTargetsField\(e\)\) return/.test(ed), "the window drop handler asks dropTargetsField");
 });
 
 // 18. U7: a close request is ignored while a save is in flight.

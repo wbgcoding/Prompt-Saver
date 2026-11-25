@@ -181,7 +181,7 @@ export function journalMatches(p) {
 
 export let journalLog = []; // cached newest copy events; refetched only on open/group/copy
 export let journalInbox = []; // text copied in other apps (the stored clipboard entries), newest first
-export let clipStored = 0; // how many of those are stored: the history tab stays reachable while any are
+export let clipStored = 0; // how many of those are stored
 export let journalSource = "all"; // source filter of the copy history: "all" | "app" | "elsewhere"
 export let journalRange = "all"; // time range of the "recently copied" list: "all" | "today" | "7" | "30"
 // Start of the chosen time range in unix seconds (0 = no limit). Entries without a stamp count as 0.
@@ -470,19 +470,12 @@ function journalSortMode() {
 }
 
 export const isHistoryTabOpen = () => !libraryEl.classList.contains("hidden") && libraryTab === "history";
-// The copy history tab exists while it records something (app copies or copies from other
-// apps) and while stored entries from other apps remain, so they can still be seen,
-// dismissed and purged from every backup after the recorder was switched off.
-export const historyTabAvailable = () => flag("copyHistory") || optFlag("clipWatcher") || clipStored > 0;
 
 export function setLibraryTab(tab) {
-  const avail = historyTabAvailable();
-  if (tab === "history" && !avail) tab = "prompts";
   // The batch bar belongs to the prompts tab.
   if (tab === "history" && libSelectMode) setLibSelectMode(false);
   assignLibraryTab(tab);
   libraryEl.dataset.tab = tab;
-  $("library-tabs").classList.toggle("hidden", !avail);
   $("library-panel-prompts").classList.toggle("hidden", tab !== "prompts");
   $("library-panel-history").classList.toggle("hidden", tab !== "history");
   for (const [id, key] of [["library-tab-prompts", "prompts"], ["library-tab-history", "history"]]) {

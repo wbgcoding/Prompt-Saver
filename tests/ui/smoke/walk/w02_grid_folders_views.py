@@ -66,7 +66,7 @@ SECTION = """\
       strip.scrollLeft = 0;
     }
     // fav249: a favorite tile carries one display-only star in its top-right quarter, a
-    // plain tile none; the expert switch and the favorites master switch both remove it.
+    // plain tile none; the expert switch removes it.
     {
       const coreF = await import('./core.js');
       const viewsF = await import('./views.js');
@@ -89,7 +89,7 @@ SECTION = """\
         }
         if (plainTile.querySelector('.tile-fav-badge')) out.errors.push('fav249: a plain tile has a star');
         const flags0 = coreF.settings.ui_flags;
-        for (const off of ['tileFavBadge', 'favorites']) {
+        for (const off of ['tileFavBadge']) {
           coreF.settings.ui_flags = { ...(flags0 || {}), [off]: false };
           await viewsF.renderGrid(true);
           if (stars249() !== 0) out.errors.push('fav249: ' + off + ' off still shows ' + stars249() + ' stars');

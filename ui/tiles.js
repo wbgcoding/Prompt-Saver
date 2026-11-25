@@ -495,7 +495,7 @@ export function buildTile(p) {
   // A favorite shows a small star in the top-right corner, like the library row. Display only:
   // it takes no clicks, so pressing near the corner still copies. Hidden in the favourites
   // view, where every tile is a favorite.
-  if (p.favorite && flag("favorites") && gateOpen(FLAG_GATES.tileFavBadge) && flag("tileFavBadge") && !favView) {
+  if (p.favorite && flag("tileFavBadge") && !favView) {
     const favBadge = document.createElement("span");
     favBadge.className = "tile-fav-badge";
     favBadge.setAttribute("aria-hidden", "true");

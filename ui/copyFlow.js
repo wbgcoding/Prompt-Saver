@@ -138,7 +138,7 @@ export async function copyFormattedPrompt(id) {
 }
 
 // ---- Keyboard navigation: arrow keys move a focus ring across the grid,
-// Enter/Space copies the focused tile (feature-gated by keyboardNav).
+// Enter/Space copies the focused tile.
 export let kbFocus = null;
 export let kbFadeTimer = null;
 // The ring also walks grid-folder cells; their key is "folder:<id>", a prompt's is its id.
@@ -313,7 +313,6 @@ export function bindCopyFlow() {
   // Arrow keys move a focus ring across grid tiles; Enter/Space copies.
   const NAV = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   document.addEventListener("keydown", (e) => {
-    if (!flag("keyboardNav")) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.target?.closest?.("input, textarea, [contenteditable]")) return;
     if (document.querySelector(".overlay:not(.hidden)")) return; // a dialog is open
@@ -331,7 +330,7 @@ export function bindCopyFlow() {
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Shift" || e.repeat || shiftChain || chainMode) return;
     // Only while the focus ring is in use: Shift+Tab or Shift+wheel elsewhere is not chaining.
-    if (!kbFocus || !flag("keyboardNav") || !flag("chainPrompts") || kbBlocked(e)) return;
+    if (!kbFocus || !flag("chainPrompts") || kbBlocked(e)) return;
     shiftChain = true;
     setChainMode(true);
   });
@@ -352,7 +351,7 @@ export function wireCopyFlow() {
   // left-behind highlight doesn't linger over other apps (the delay is
   // KB_FOCUS_FADE_MS; the fade-out itself is a smooth 480ms CSS transition).
   window.addEventListener("blur", () => {
-    if (!kbFocus || !flag("keyboardNav")) return;
+    if (!kbFocus) return;
     clearTimeout(kbFadeTimer);
     kbFadeTimer = setTimeout(() => clearKbFocus(true), KB_FOCUS_FADE_MS);
   });

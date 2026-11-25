@@ -782,7 +782,6 @@ export function syncSettingsControls() {
     refreshAutostartEffective();
     $("opt-ontop").checked = settings.always_on_top === true;
     $("opt-favview").checked = favViewEnabled();
-    $("opt-favview").closest(".field").classList.toggle("hidden", !flag("favorites"));
     refreshFavViewUi();
     $("pin-top").classList.toggle("active", settings.always_on_top === true);
     $("pin-top").setAttribute("aria-pressed", String(settings.always_on_top === true));

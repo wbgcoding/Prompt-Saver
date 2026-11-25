@@ -111,15 +111,11 @@ DEPENDENCIES = {
     "dragOutInvert": "dragOut",
     "copySizeLevel": "bubbleMs",
     "tooltipDelayMs": "tooltipsEnabled",
-    "favViewButton": "favorites",
     "favMaxCols": "favViewButton",
     # Appearance
     "frostedBlur": "frostedModals",
     "customThemeMax": "customThemes",
     # Library, history, privacy
-    "libraryCols": "librarySearch",
-    "historyMax": "copyHistory",
-    "historyDays": "copyHistory",
     # Media
     "videoVolume": "!videoMuted",
     # Tools + data
@@ -130,7 +126,6 @@ DEPENDENCIES = {
     "recSweepBroken": "screenRecord",
     "recDiscardKeepH": "screenRecord",
     "recordingRetentionDays": "screenRecord",
-    "errorLogKeepKb": "errorLog",
     # Starting values and choices added with their feature's own switch
     "recOutline": "screenRecord",
     "recOutlineColor": "recOutline",

@@ -1646,7 +1646,6 @@ export function bindEditor() {
   // Paste an image or file (Ctrl+V) to save it as a button; plain text pastes
   // normally. A broken/unreadable image is reported, never saved.
   inputEl.addEventListener("paste", async (e) => {
-    if (!flag("pasteMedia")) return;
     const dt = e.clipboardData;
     if (!dt) return;
     // Only intercept when the clipboard carries a file/image payload; plain text
@@ -2021,7 +2020,6 @@ function dropTargetsField(e) {
 export function setupDragDrop() {
   const wv = window.__TAURI__?.webview?.getCurrentWebview?.();
   wv?.onDragDropEvent?.((e) => {
-    if (!flag("dragDrop")) return;
     const kind = e.payload?.type;
     document.body.classList.toggle("drag-over", kind === "enter" || kind === "over");
     if (kind === "drop") {
@@ -2036,7 +2034,7 @@ export function setupDragDrop() {
   // Text dropped from another app (no file paths): native handler ignores it.
   window.addEventListener("dragover", (e) => e.preventDefault());
   window.addEventListener("drop", (e) => {
-    if (!flag("dragDrop") || dropTargetsField(e)) return;
+    if (dropTargetsField(e)) return;
     const text = e.dataTransfer?.getData("text");
     if (text && !(e.dataTransfer.files && e.dataTransfer.files.length)) {
       e.preventDefault();

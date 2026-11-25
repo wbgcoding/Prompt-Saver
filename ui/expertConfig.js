@@ -24,18 +24,10 @@ export const FLAG_LABELS = {
   mediaMeta: "flagMediaMeta",
   mediaMetaBackfill: "flagMediaMetaBackfill",
   animations: "flagAnimations",
-  pasteMedia: "flagPasteMedia",
-  dragDrop: "flagDragDrop",
   promptVars: "flagPromptVars",
-  copyHistory: "flagCopyHistory",
   historyTimestamps: "flagHistoryTimestamps",
   historyGrouped: "flagHistoryGrouped",
-  librarySearch: "flagLibrarySearch",
   searchAutofocus: "flagSearchAutofocus",
-  // A search overlay reaching across prompts, copy history, attachments,
-  // views, settings and help all at once: separate from librarySearch,
-  // which only ever covers the prompt grid.
-  globalSearch: "flagGlobalSearch",
   searchSuggest: "flagSearchSuggest",
   libraryTiles: "flagLibraryTiles",
   closeAfterCopy: "flagCloseAfterCopy",
@@ -50,14 +42,11 @@ export const FLAG_LABELS = {
   // and the ffmpeg download; and the shared "about how long is left" estimate
   // shown on every progress bar in the app.
   taskbarProgress: "flagTaskbarProgress",
-  importExport: "flagImportExport",
   dragToView: "flagDragToView",
   libraryTypeFilter: "flagLibraryTypeFilter",
   confirmClearHistory: "flagConfirmClearHistory",
   chainLock: "flagChainLock",
   chainQuickStart: "flagChainQuickStart",
-  favorites: "flagFavorites",
-  keyboardNav: "flagKeyboardNav",
   varDefaults: "flagVarDefaults",
   tileShadow: "flagTileShadow",
   autoInk: "expAutoInk",
@@ -178,7 +167,6 @@ export const FLAG_LABELS = {
   copyFormatted: "flagCopyFormatted",
   // Keeps a ring buffer of the last error messages shown, reachable from the expert menu's
   // "Recent messages" action. Off collects nothing.
-  errorLog: "flagErrorLog",
   // The thin frame around a region recording; its window is excluded from capture, so it is
   // never part of the video.
   recOutline: "flagRecOutline",
@@ -348,7 +336,7 @@ export const EXPERT_VALUES = {
   maxViews: { label: "valMaxViews", min: 1, max: 200, step: 1, def: 20, unit: "", gate: "multiView" },
   gridMax: { label: "valGridMax", min: 1, max: 50, step: 1, def: 20, unit: "" },
   // Copy-history length (0 = keep none).
-  historyMax: { label: "valHistoryMax", def: 100, unit: "", stops: HISTORY_STOPS, gate: "copyHistory" },
+  historyMax: { label: "valHistoryMax", def: 100, unit: "", stops: HISTORY_STOPS },
   // Max copy-history rows the journal renders at once (UI cap, not storage).
   // Copy-history dialog width.
   // Block re-copying the SAME prompt within this window (0 = off). Never blocks others.
@@ -357,7 +345,7 @@ export const EXPERT_VALUES = {
   // Favorites grid: cap the column count (0 = auto-size to the count).
   favMaxCols: { label: "valFavMaxCols", min: 0, max: 20, step: 1, def: 0, unit: "", zeroLabel: "valAuto", gate: "favViewButton" },
   // Prompt-list (library) column options: how many columns the header toggle offers.
-  libraryCols: { label: "valLibraryCols", min: 1, max: 4, step: 1, def: 1, unit: "", gate: "librarySearch" },
+  libraryCols: { label: "valLibraryCols", min: 1, max: 4, step: 1, def: 1, unit: "" },
   libPreviewLines: { label: "valLibPreviewLines", min: 1, max: 4, step: 1, def: 2, unit: "" },
   // Prompt-list (library) dialog width.
   libraryWidth: { label: "valLibraryWidth", min: 520, max: 1400, step: 20, def: 900, unit: "px" },
@@ -407,12 +395,12 @@ export const EXPERT_VALUES = {
   similarThreshold: { label: "valSimilarThreshold", min: 70, max: 99, step: 1, def: 85, unit: "%", gate: "similarHint" },
   // Import from a folder: how many subfolder levels to scan (1 = the picked
   // folder only) and how many files to stop at.
-  importFolderDepth: { label: "valImportFolderDepth", min: 1, max: 5, step: 1, def: 3, unit: "", gate: "importExport" },
-  importFolderMax: { label: "valImportFolderMax", min: 10, max: 2000, step: 10, def: 500, unit: "", gate: "importExport" },
+  importFolderDepth: { label: "valImportFolderDepth", min: 1, max: 5, step: 1, def: 3, unit: "" },
+  importFolderMax: { label: "valImportFolderMax", min: 10, max: 2000, step: 10, def: 500, unit: "" },
   // How often the open editor writes its autosave draft.
   editorDraftSecs: { label: "valEditorDraftSecs", min: 0, max: 30, step: 1, def: 5, unit: "s", zeroLabel: "valOff", offAtZero: true },
   // Matches the crash log's rotation cap (256 KB).
-  errorLogKeepKb: { label: "valErrorLogKeepKb", min: 64, max: 4096, step: 64, def: 256, unit: "KB", display: "mb", gate: "errorLog" },
+  errorLogKeepKb: { label: "valErrorLogKeepKb", min: 64, max: 4096, step: 64, def: 256, unit: "KB", display: "mb" },
   // Automatic backups: how many rotating snapshots to keep.
   backupKeep: { label: "valBackupKeep", min: 1, max: 50, step: 1, def: 10, unit: "", gate: "autoBackup" },
   // Delay after launch before the first backup check, so the window and store settle first.
@@ -459,7 +447,7 @@ export const EXPERT_VALUES = {
 export const SELECT_CUSTOM_MIN = 1;
 export const SELECT_CUSTOM_MAX = 3650;
 export const EXPERT_SELECTS = {
-  historyDays: { label: "valHistoryDays", options: [0, 7, 30, 90, 365], def: 30, unit: "d", zeroLabel: "retentionForever", gate: "copyHistory" },
+  historyDays: { label: "valHistoryDays", options: [0, 7, 30, 90, 365], def: 30, unit: "d", zeroLabel: "retentionForever" },
   // Backup interval (hours): a preset-or-custom select right under backupKeep.
   backupIntervalH: { label: "valBackupInterval", options: [6, 12, 24, 48, 168], def: 24, unit: "h", gate: "autoBackup" },
   // How long a deleted prompt sits in the trash before it is purged automatically.
@@ -486,7 +474,7 @@ export const REC_QUALITY_BITRATE = { small: 4000, high: 12000 };
 export const EXPERT_TABS = [
   { title: "expTabFeatures", groups: [
     // Everything that puts new content into the app.
-    { title: "expGroupInput", flags: ["fileAttach", { key: "storeFiles", gate: "fileAttach" }, { key: "cleanupFiles", gate: "storeFiles" }, { key: "attachTextPreview", gate: "fileAttach" }, "pasteMedia", "dragDrop"], dropdowns: ["attachPreviewSize"] },
+    { title: "expGroupInput", flags: ["fileAttach", { key: "storeFiles", gate: "fileAttach" }, { key: "cleanupFiles", gate: "storeFiles" }, { key: "attachTextPreview", gate: "fileAttach" }], dropdowns: ["attachPreviewSize"] },
     { title: "expGroupViews", flags: ["multiView", { key: "multiViewPrompt", gate: "multiView" }, { key: "gridViewBorder", gate: "multiView" }, "quickGrid", { key: "quickGridHoverOnly", gate: "quickGrid" }], values: ["maxViews", "gridMax"] },
     // Placeholders, from the grammar to where the app asks for them. varFixed sits here because
     // its gate parent promptVars does; a gated flag stays with its parent.
@@ -534,27 +522,27 @@ export const EXPERT_TABS = [
     { title: "expGroupTiles", flags: ["tileMenu", "dragToView", "tilePressScale", "tileHotkeyBadge"], values: ["hoverLift", "hoverDim"] },
     { title: "expGroupTooltips", values: ["tooltipDelayMs"] },
     { title: "expGroupTileLook", flags: ["tileShadow", "typeBadges", "captions", "gridLines", "autoInk", "inkHalo"], values: ["tileRadius", "tileBorderWidth", "inkThreshold", "inkHaloStrength"], dropdowns: ["tileStyle"] },
-    { title: "expGroupFavorites", flags: ["favorites", { key: "tileFavBadge", gate: "favorites" }], values: ["favMaxCols"] },
+    { title: "expGroupFavorites", flags: ["tileFavBadge"], values: ["favMaxCols"] },
     { title: "expGroupMedia", flags: ["videoControls", "videoAutoplay", "videoMuted", "videoLoop", "mediaMeta", "mediaBorder", "roundMedia"], values: ["videoVolume"] },
   ] },
   { title: "expTabAppearance", groups: [
     { title: "expGroupAppearanceDetails", flags: ["animations", "hideScrollbars", "frostedModals", "customThemes"], values: ["iconScale", "frostedBlur", "customThemeMax"], dropdowns: ["toastPos"], palette: true },
   ] },
   { title: "expTabLibrary", groups: [
-    { title: "expGroupLibSearch", flags: ["librarySearch", "globalSearch", "searchSuggest", "fuzzySearch", "libraryTypeFilter", "searchAutofocus", "ocrIndex"], values: ["searchListMax", "libraryCols"],
+    { title: "expGroupLibSearch", flags: ["searchSuggest", "fuzzySearch", "libraryTypeFilter", "searchAutofocus", "ocrIndex"], values: ["searchListMax", "libraryCols"],
       actions: [{ id: "ocr-index-backfill", label: "ocrIndexBackfillAction", gate: "ocrIndex" }] },
     { title: "expGroupLibrary", flags: ["smartSort", "batchOps", "imagePreview", "libraryVideoPreview", "libraryTiles", "tags", "archiveTag"], values: ["libraryWidth", "libPreviewLines", "libraryTileSize"] },
     // Everything that records or shows copy history lives with the history view.
-    { title: "expGroupJournal", flags: ["copyHistory", "historyTimestamps", "historyGrouped", "dedupCopyLog", "confirmClearHistory", "clipWatcher", { key: "clipSkipSecrets", gate: "clipWatcher" }], values: ["historyMax", "clipMinChars", "clipInboxMax"], selects: ["historyDays"] },
+    { title: "expGroupJournal", flags: ["historyTimestamps", "historyGrouped", "dedupCopyLog", "confirmClearHistory", "clipWatcher", { key: "clipSkipSecrets", gate: "clipWatcher" }], values: ["historyMax", "clipMinChars", "clipInboxMax"], selects: ["historyDays"] },
   ] },
   { title: "expTabSystem", groups: [
     // Toolbar button visibility (mirrors the header right-click tool list).
     { title: "expGroupToolbar", flags: [{ key: "barToggleBoth", gate: "barToggles" }, "showLibrary"] },
     { title: "expGroupPrivacy", notices: ["storeUnsealed", "settingsLocked", "settingsWriteFailed"], flags: ["allowScreenshot", "blurMediaUntilHover", "secretPrompts"], values: ["secretTimeoutMin"] },
-    { title: "expGroupSystem", notices: ["dataDirReadOnly"], flags: ["keyboardNav", "taskbarProgress", "firstRunTour"], paths: ["dataDir"],
+    { title: "expGroupSystem", notices: ["dataDirReadOnly"], flags: ["taskbarProgress", "firstRunTour"], paths: ["dataDir"],
       actions: [{ id: "ffmpeg-download", label: "ffmpegDownloadAction" }, { id: "tour-open", label: "tourOpenAction" }] },
-    { title: "expGroupData", flags: ["dupFinder", { key: "dupImportCheck", gate: "dupFinder" }, "usageStats", "similarHint", "backupBeforeReset", "backupBeforeDelete", "importExport", "errorLog", "promptSync"], values: ["similarThreshold", "importFolderDepth", "importFolderMax", "undoToastMs"], selects: ["trashRetentionDays"], paths: ["syncDir"],
-      actions: [{ id: "trash-open", label: "trashTitle" }, { id: "settings-export", label: "settingsExportAction" }, { id: "settings-import", label: "settingsImportAction" }, { id: "error-log-open", label: "errorLogAction", gate: "errorLog" }] },
+    { title: "expGroupData", flags: ["dupFinder", { key: "dupImportCheck", gate: "dupFinder" }, "usageStats", "similarHint", "backupBeforeReset", "backupBeforeDelete", "promptSync"], values: ["similarThreshold", "importFolderDepth", "importFolderMax", "undoToastMs"], selects: ["trashRetentionDays"], paths: ["syncDir"],
+      actions: [{ id: "trash-open", label: "trashTitle" }, { id: "settings-export", label: "settingsExportAction" }, { id: "settings-import", label: "settingsImportAction" }, { id: "error-log-open", label: "errorLogAction" }] },
     // Switches and caps for finding a fault, not for everyday use: folded until opened.
     { title: "expGroupDiagnostics", flags: ["allowMultipleInstances", "dataDirLock", "demoMode", "mediaMetaBackfill", { key: "recSweepBroken", gate: "screenRecord" }], values: ["errorLogKeepKb", "bgDoneKeepMin"],
       actions: [{ id: "rec-sweep-now", label: "recSweepNowAction", gate: "recSweepBroken" }] },
@@ -571,8 +559,6 @@ export const FLAG_GATES = Object.fromEntries(
     .filter((f) => f.gate)
     .map((f) => [f.key, f.gate])
 );
-// The switch lives in Settings; its gate still applies to the dependent rows.
-FLAG_GATES.favViewButton = "favorites";
 
 // Demo mode is a session with its own enable and disable commands and a restart,
 // so no bulk action (category reset, reset all) may ever write it.
@@ -611,7 +597,7 @@ export const EXPERT_TIPS = [
   "voiceEngine", "voiceMic", "voiceLang", "voiceInsert", "voiceOnlineOk",
   "voiceHotkey", "voiceHotkeyTarget",
   "trayCustomMenu", "trayRecent", "trayFavs", "trayRecentN", "trayFavN", "traySearch",
-  "importExport", "hoverDim", "keyboardNav", "allowMultipleInstances",
+  "hoverDim", "allowMultipleInstances",
   "taskbarProgress", "dataDir", "dataDirLock", "demoMode",
   "floating", "floatParkCleanupH",
   "folders", "pillFontSize",
@@ -630,9 +616,8 @@ export const EXPERT_TIPS = [
   // Library / privacy
   "mediaMeta", "mediaMetaBackfill", "ocrIndex",
   "smartSort", "fuzzySearch", "batchOps", "searchSuggest", "searchAutofocus",
-  "globalSearch",
   "tags",
-  "allowScreenshot", "copyHistory", "historyTimestamps", "historyGrouped",
+  "allowScreenshot", "historyTimestamps", "historyGrouped",
   "dedupCopyLog", "cleanupFiles",
   // Tools / data
   "dupFinder", "clipWatcher", "backupGfs", "backupBeforeReset", "backupBeforeDelete",
@@ -640,7 +625,6 @@ export const EXPERT_TIPS = [
   "usageStats", "promptSync", "syncDir", "clipSkipSecrets",
   "secretPrompts", "secretTimeoutMin",
   "undoToastMs",
-  "errorLog",
   "archiveTag",
   // Values that need a unit/behaviour explanation
   "copyCooldownMs", "dblClickMs", "autoPasteDelayMs",
