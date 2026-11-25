@@ -97,12 +97,7 @@ async function main() {
   check("real entry: start-minimized is hidden while autostart is off", hit(real("opt-startmin"), "in the background"), false);
   sb.$ = () => ({ checked: true });
   check("real entry: start-minimized shows while autostart is on", hit(real("opt-startmin"), "in the background"), true);
-  sb.settings = { auto_update: false };
-  check("real entry: update interval hidden while updates are off", hit(real("opt-update-interval"), "update"), false);
-  sb.settings = { auto_update: true };
-  check("real entry: update interval shown while updates are on", hit(real("opt-update-interval"), "update"), true);
-  sb.settings = {};
-  check("real entry: update interval shown when the setting was never stored", hit(real("opt-update-interval"), "update"), true);
+  check("real entry: the update interval entry is gone", real("opt-update-interval"), undefined);
 
   // ---- the directory itself
   const dir = api.SETTINGS_DIRECTORY;

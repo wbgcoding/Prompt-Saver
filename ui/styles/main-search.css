@@ -498,7 +498,6 @@
 /* Compact controls inside the settings list: the dialog is one short scroll list. */
 #settings-main .modal-input { padding-block: 6px; }
 #settings-main .ghost-btn, #settings-main .primary-btn { padding-block: 6px; }
-#settings-main .update-interval > select { padding-block: 6px; }
 #settings-main .three-col { gap: 4px 10px; }
 #settings-main .three-col .field { gap: 3px; }
 /* The shortcuts button fills the free cell under the interface size list, level with the lists beside it. */

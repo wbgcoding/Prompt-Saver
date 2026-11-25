@@ -4,7 +4,7 @@ import { confirmSecretExport, renderLibrary } from "./library.js";
 import { favViewEnabled, refreshFavViewUi, renderGrid, seedExamplesIfNeeded } from "./views.js";
 import { applyBars, applyI18n, wireClearButtons } from "./windowChrome.js";
 import { applyTheme, applyTileStyle, fillThemeSelect, loadPalette, openThemeEditor, THEME_EDITOR_ENTRY } from "./theme.js";
-import { fmtBytes, fmtUnit } from "./floatShared.js";
+import { fmtBytes } from "./floatShared.js";
 import { confirmDialog, infoDialog } from "./dialog.js";
 import { isHistoryTabOpen, renderJournal } from "./journal.js";
 import { attachSelectPicker } from "./selectpop.js";
@@ -616,7 +616,6 @@ export function bindSettingsPanel() {
     applyI18n();
     // Re-fill the JS-built selects, then restore their current values.
     fillSizeSelects();
-    fillUpdateIntervalSelect();
     fillScaleSelect("ui-scale", "uiScale"); // the percent style follows the language
     fillFontSelects();
     fillThemeSelect(); // the custom-theme separator is a translated label too
@@ -662,30 +661,6 @@ export function fillScaleSelect(id, key) {
     sel.appendChild(o);
   }
   sel.value = String(cur);
-}
-
-// Interval select beside the Auto update switch. It only shows while the switch is on
-// (the switch is the one way to turn checks off); a stored interval that is not on the
-// list gets its own option.
-export const UPDATE_INTERVALS = [[6, "updateEvery6h"], [12, "updateEvery12h"], [24, "updateDaily"], [48, "updateEvery2d"], [168, "updateWeekly"]];
-export function fillUpdateIntervalSelect() {
-  const sel = $("opt-update-interval");
-  if (!sel) return;
-  // A stored 0 or an out-of-range number shows as the interval the backend actually uses.
-  const raw = Number(val("updateCheckH"));
-  const cur = Number.isFinite(raw) ? Math.min(168, Math.max(1, raw)) : 24;
-  const rows = UPDATE_INTERVALS.map(([h, key]) => [h, t(key)]);
-  if (!rows.some(([h]) => h === cur)) rows.push([cur, fmtUnit(cur, "hour", LANG)]);
-  rows.sort((a, b) => a[0] - b[0]);
-  sel.innerHTML = "";
-  for (const [h, label] of rows) {
-    const o = document.createElement("option");
-    o.value = String(h);
-    o.textContent = label;
-    sel.appendChild(o);
-  }
-  sel.value = String(cur);
-  sel.closest(".update-interval").classList.toggle("hidden", settings.auto_update === false);
 }
 
 // Fill both text-size selects: special options + 10..40 in steps of 2.
@@ -789,7 +764,6 @@ export function syncSettingsControls() {
     $("pin-top").classList.toggle("active", settings.always_on_top === true);
     $("pin-top").setAttribute("aria-pressed", String(settings.always_on_top === true));
     $("opt-autoupdate").checked = settings.auto_update !== false;
-    fillUpdateIntervalSelect();
     fillScaleSelect("ui-scale", "uiScale");
     $("tile-font").value = settings.tile_font || "system";
     $("tile-size").value = String(normSize(Number(settings.tile_size ?? 0)));

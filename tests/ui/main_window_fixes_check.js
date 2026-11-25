@@ -941,7 +941,7 @@ section(() => {
     let handler = null;
     const settings = { auto_update: true };
     const errs = [];
-    const sb = run("var h = " + m[1] + ";", { settings, fillUpdateIntervalSelect() {}, errToast: (e) => errs.push(e), invoke: async () => { throw new Error("save-failed"); } });
+    const sb = run("var h = " + m[1] + ";", { settings, errToast: (e) => errs.push(e), invoke: async () => { throw new Error("save-failed"); } });
     const box = { checked: false };
     await sb.h({ target: box });
     check(settings.auto_update === true && box.checked === true && errs.length === 1, "a refused auto update write restores the setting and the switch");
@@ -1043,13 +1043,12 @@ section(() => {
   check(!/applyTheme|applyTileStyle|applyBars|setLang\(/.test(fn), "no preference is re-applied after a prompts-only import");
 });
 
-// 56. The scale and update-interval selects follow the UI language.
+// 56. The scale select follows the UI language.
 section(() => {
   const src = read("settingsPanel.js");
   const sc = extractBlock(src, "export function fillScaleSelect(").replace("export ", "");
   check(sc.includes('style: "percent"') && !sc.includes("`${p}"), "scale options use the Intl percent style");
-  const iv = extractBlock(src, "export function fillUpdateIntervalSelect(");
-  check(iv.includes('fmtUnit(cur, "hour", LANG)') && !iv.includes("`${cur}h`"), "an off-list interval reads through fmtUnit");
+  check(!src.includes("fillUpdateIntervalSelect"), "the update interval select is gone");
   const lc = src.slice(src.indexOf('$("lang-select").addEventListener("change"'));
   check(/fillScaleSelect\("ui-scale", "uiScale"\)/.test(lc.slice(0, 900)), "a language switch refills the scale select");
 });

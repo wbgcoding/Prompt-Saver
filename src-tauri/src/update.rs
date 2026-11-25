@@ -97,24 +97,8 @@ pub(crate) fn updater_check() -> Option<UpdateInfo> {
 // Far enough past launch that the first check never competes with window build.
 pub(crate) const UPDATE_CHECK_FIRST_DELAY_SECS: u64 = 2;
 
-// Hours between automatic update checks, kept inside what the setting offers. Never
-// means "off" here: that is the Auto update switch, not a short or zero interval.
-pub(crate) fn clamp_update_hours(hours: f64) -> f64 {
-    if hours.is_finite() {
-        hours.clamp(1.0, 168.0)
-    } else {
-        24.0
-    }
-}
-
-// Expert-tunable, clamped to the range the setting offers.
-pub(crate) fn update_check_interval(app: &AppHandle) -> Duration {
-    let hours = app
-        .try_state::<Db>()
-        .map(|s| ui_value(&s.lock().unwrap_or_else(|e| e.into_inner()).settings, "updateCheckH"))
-        .unwrap_or_else(|| ui_default("updateCheckH"));
-    Duration::from_secs((clamp_update_hours(hours) * 3600.0) as u64)
-}
+// The automatic update check runs once a day; the Auto update switch is the only control.
+pub(crate) const UPDATE_CHECK_INTERVAL: Duration = Duration::from_secs(24 * 3600);
 
 // The automatic check goes online only with the switch on AND an explicit yes
 // (or an existing install's migrated choice). An unanswered question counts as no.
@@ -341,7 +325,6 @@ pub(crate) fn set_ui_flag(app: AppHandle, state: State<Db>, key: String, enabled
 // The value a numeric setting is stored as: held to the range the setting offers
 // (the same rule as when settings load), and a number that is not finite is refused.
 pub(crate) fn checked_ui_value(key: &str, value: f64) -> Result<f64, String> {
-    let value = if key == "updateCheckH" { clamp_update_hours(value) } else { value };
     clamp_ui_value(key, value).ok_or_else(|| "invalid number".to_string())
 }
 
@@ -349,8 +332,6 @@ pub(crate) fn checked_ui_value(key: &str, value: f64) -> Result<f64, String> {
 #[tauri::command(async)]
 pub(crate) fn set_ui_value(app: AppHandle, state: State<Db>, key: String, value: f64) -> Result<(), String> {
     let is_tray = key == "trayRecentN" || key == "trayFavN";
-    // A stored interval outside what the setting offers would show as one thing and
-    // run as another.
     let value = checked_ui_value(&key, value)?;
     {
         let mut store = lock(&state);
@@ -359,11 +340,6 @@ pub(crate) fn set_ui_value(app: AppHandle, state: State<Db>, key: String, value:
     }
     if is_tray {
         rebuild_tray(&app); // dragging a slider must not rebuild on every step
-    }
-    // A new update interval counts from the last check, so the running job picks it up now
-    // instead of after its old wait. The job still does nothing while Auto update is off.
-    if key == "updateCheckH" {
-        scheduler::retime("update-check", update_check_interval(&app));
     }
     notify_float_settings(&app);
     Ok(())

@@ -1,6 +1,6 @@
 // Settings search: matches a query against setting names in the UI language and in English,
 // and opens a hit that lives outside the expert menu.
-import { $, assignLibraryTab, DICT, gateOpen, settings, settingsEl } from "./core.js";
+import { $, assignLibraryTab, DICT, gateOpen, settingsEl } from "./core.js";
 import { EXPERT_TIP_SET } from "./expertConfig.js";
 import { hideSettings } from "./settingsPanel.js";
 import EN from "./i18n/en.js";
@@ -42,7 +42,6 @@ export const SETTINGS_DIRECTORY = [
   { key: "opt-favview", area: "normal", label: "favViewTitle", tip: "favViewOption" },
   { key: "hotkey-list-btn", area: "normal", label: "hotkeysAllBtn", tip: "hotkeysAllTitle" },
   { key: "opt-autoupdate", area: "normal", label: "autoUpdate", tip: "autoUpdateHint" },
-  { key: "opt-update-interval", area: "normal", label: "valUpdateCheckH", when: () => settings.auto_update !== false },
   { key: "quick-grid", area: "toolbar", label: "gridSize", gate: "quickGrid" },
   { key: "library-sort", area: "library", label: "sortBy" },
   { key: "library-close-toggle", area: "library", label: "flagCloseAfterCopy" },

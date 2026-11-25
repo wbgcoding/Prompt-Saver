@@ -935,7 +935,7 @@ fn the_ui_value_setter_refuses_non_finite_numbers_and_clamps_the_rest() {
     }
     assert_eq!(update::checked_ui_value("importFolderMax", 1e18), Ok(2000.0));
     assert_eq!(update::checked_ui_value("trashRetentionDays", 0.5), Ok(0.0));
-    assert_eq!(update::checked_ui_value("updateCheckH", 1e9), Ok(168.0));
+    assert_eq!(update::checked_ui_value("backupIntervalH", 1e9), Ok(3650.0));
     assert_eq!(update::checked_ui_value("hoverLift", 7.0), Ok(7.0));
     assert_eq!(update::checked_ui_value("someKeyWithoutARange", 12345.5), Ok(12345.5));
 }

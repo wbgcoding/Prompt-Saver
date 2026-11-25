@@ -1937,34 +1937,24 @@ UPDATE_INTERVAL_PROBE = """
     document.getElementById('gear').click();
     await sleep(150);
 
-    // 646: the interval beside the Auto update switch is stored on its own, the switch
-    // alone turns checks off, and nothing here asks the backend to check for an update.
+    // 646: the Auto update switch alone turns checks off and nothing here asks the
+    // backend to check for an update. There is no interval list any more.
     {
       const sw = document.getElementById('opt-autoupdate');
-      const sel = document.getElementById('opt-update-interval');
       const argsOf = (cmd) => (window.__SMOKE_ARGS__ || []).filter((c) => c[0] === cmd);
       const checks = () => (window.__SMOKE_CALLS__ || []).filter((c) => c === 'check_update').length;
-      if (!sel) {
-        errs.push('646: the update interval select is missing from Settings');
-      } else {
-        const checksBefore = checks();
-        if (!sw.checked || sel.value !== '24') errs.push('646: default should be on and daily, got ' + sw.checked + ' ' + sel.value);
-        if ([...sel.options].some((o) => o.value === '0')) errs.push('646: the interval list still offers Never');
-        sel.value = '12';
-        sel.dispatchEvent(new Event('change', { bubbles: true }));
-        await sleep(150);
-        if (!sw.checked) errs.push('646: choosing an interval switched Auto update off');
-        if (!argsOf('set_ui_value').some((c) => c[1].key === 'updateCheckH' && c[1].value === 12)) errs.push('646: the interval was not stored');
-        sw.checked = false;
-        sw.dispatchEvent(new Event('change', { bubbles: true }));
-        await sleep(100);
-        if (!argsOf('set_auto_update').some((c) => c[1].enabled === false)) errs.push('646: switching Auto update off did not store it');
-        sw.checked = true;
-        sw.dispatchEvent(new Event('change', { bubbles: true }));
-        await sleep(100);
-        if (sel.value !== '12') errs.push('646: switching Auto update on should show the stored interval, got ' + sel.value);
-        if (checks() !== checksBefore) errs.push('646: changing the update setting made a check_update call');
-      }
+      const checksBefore = checks();
+      if (document.getElementById('opt-update-interval')) errs.push('646: the update interval select is still in Settings');
+      if (!sw.checked) errs.push('646: Auto update should default to on');
+      sw.checked = false;
+      sw.dispatchEvent(new Event('change', { bubbles: true }));
+      await sleep(100);
+      if (!argsOf('set_auto_update').some((c) => c[1].enabled === false)) errs.push('646: switching Auto update off did not store it');
+      sw.checked = true;
+      sw.dispatchEvent(new Event('change', { bubbles: true }));
+      await sleep(100);
+      if (!argsOf('set_auto_update').some((c) => c[1].enabled === true)) errs.push('646: switching Auto update on did not store it');
+      if (checks() !== checksBefore) errs.push('646: changing the update setting made a check_update call');
     }
 
     // 646-result: a manual check shows a spinner for at least 600 ms and then one result line under the version row.
@@ -2548,8 +2538,8 @@ def run(browser, tmp):
     if not errs:
         print("   ok")
 
-    # 646: the Auto update switch and its interval are one setting; Never is
-    # the switch off and nothing here asks the backend to check for an update.
+    # 646: the Auto update switch is the one way to turn checks off and nothing
+    # here asks the backend to check for an update.
     side = tmp / "ui" / "update-interval.html"
     side.write_text(
         (REPO / "ui" / "index.html").read_text(encoding="utf-8")
@@ -2559,7 +2549,7 @@ def run(browser, tmp):
     proc = run_chrome(browser, tmp / 'profile-update-interval', "1000,780", 45000, side.as_uri(), 180)
     m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
     errs = json.loads(unescape(m.group(1))) if m else ["no probe result"]
-    print("-- auto update switch and interval")
+    print("-- auto update switch")
     for e in errs:
         print(f"   FAIL: {e}")
     failed += len(errs)

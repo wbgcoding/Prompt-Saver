@@ -405,7 +405,6 @@ export const EXPERT_SELECTS = {
   // broken files. 0 (default) means forever. A referenced recording never qualifies.
   recordingRetentionDays: { label: "valRecordingRetentionDays", options: [0, 7, 30, 90, 365], def: 90, unit: "d", zeroLabel: "retentionForever", gate: "screenRecord" },
   // How often the background thread checks for a new release.
-  updateCheckH: { label: "valUpdateCheckH", options: [6, 12, 24, 48, 168], def: 24, unit: "h" },
 };
 
 // Date/time width, shared by both style dropdowns. "iso" is the only entry

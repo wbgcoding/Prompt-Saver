@@ -623,12 +623,12 @@ export const HELP_CONTENT = {
       whatItIs: "An optional update check looks for a newer version and only talks to the update server.",
       howTo: [
         "Answer Yes when the app asks on first launch whether it may check for updates, to be notified of a new version.",
-        "Switch off Auto update in Settings to stop automatic checks; while it is on, the list beside it sets how often.",
+        "The app checks once a day; switch off \"Check for updates automatically\" in Settings to stop the automatic checks.",
         "Accept an offered update to download and install it with one click.",
       ],
       whatHappens:
         "On first launch the app asks whether it may check for updates; until you answer, it never goes online. The update check and, if that runtime is missing, a first-run download of the Microsoft WebView2 installer are the only network traffic the app starts on its own. A downloaded update is verified against a published checksum before it runs: a missing or mismatching checksum blocks the install instead of running an unverified file. Everything else waits for you. ffmpeg, used for video export and conversion, ships with an installed build, so it never touches the network for it. A portable build offers a one-time download only when a video feature needs it, never automatically and never in the background. Voice input sends audio to Microsoft's online speech recognition, only after you agree. A language pack for text recognition or voice input comes from Windows Update, only when you start the install. After an update, a small notice links to what changed. The About window, next to \"Check for updates\" in Settings, shows the version, the full history of changes and every bundled open-source component with its license.",
-      settings: ["Auto update and how often it checks: Settings"],
+      settings: ["Automatic update check: Settings"],
     },
     {
       section: "system",
@@ -1404,13 +1404,12 @@ export const HELP_CONTENT = {
       whatItIs: "Eine optionale Prüfung sucht nach einer neueren Version und kommuniziert nur mit dem Update-Server.",
       howTo: [
         "Beim ersten Start auf die Frage nach Updates mit Ja antworten, für eine Benachrichtigung bei neuer Version.",
-        "„Automatische Updates“ in den Einstellungen ausschalten, um automatische Prüfungen zu beenden.",
-        "Solange der Schalter an ist, legt die Auswahl daneben fest, wie oft.",
+        "Die App prüft einmal täglich; „Automatisch nach Updates suchen“ in den Einstellungen ausschalten, um die automatischen Prüfungen zu beenden.",
         "Ein angebotenes Update annehmen, um es mit einem Klick herunterzuladen und zu installieren.",
       ],
       whatHappens:
         "Beim ersten Start fragt die App, ob es nach Updates suchen darf; bis zur Antwort geht es nie online. Die Update-Prüfung und, falls diese Laufzeit fehlt, ein Download des Microsoft-WebView2-Installers beim ersten Start sind der einzige Netzwerkverkehr, den die App von sich aus startet. Ein heruntergeladenes Update wird vor der Ausführung anhand einer veröffentlichten Prüfsumme verifiziert: eine fehlende oder falsche Prüfsumme blockiert die Installation, statt eine unbestätigte Datei auszuführen. Alles andere wartet auf dich. ffmpeg, für Videoexport und -umwandlung, bringt eine installierte Version mit und greift dafür nie auf das Netzwerk zu. Eine portable Version bietet einen einmaligen Download nur an, wenn eine Videofunktion es braucht, nie automatisch und nie im Hintergrund. Die Spracheingabe schickt Ton an die Online-Spracherkennung von Microsoft, erst nach deiner Zustimmung. Ein Sprachpaket für Texterkennung oder Spracheingabe kommt über Windows Update, nur wenn du die Installation startest. Nach einem Update verlinkt eine kleine Meldung auf die Änderungen. Das Fenster Über, neben „Updates suchen“ in den Einstellungen, zeigt die Version, die ganze Änderungsgeschichte und jeden mitgelieferten Open-Source-Bestandteil mit seiner Lizenz.",
-      settings: ["Automatische Updates und wie oft sie prüfen: Einstellungen"],
+      settings: ["Automatische Update-Prüfung: Einstellungen"],
     },
     {
       section: "system",

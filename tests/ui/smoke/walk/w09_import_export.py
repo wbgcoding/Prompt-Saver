@@ -115,6 +115,7 @@ SECTION = """\
         if (!window.__EXPORT_CALL__ || window.__EXPORT_CALL__.format !== 'json') {
           out.errors.push('choosing JSON and clicking Export did not call export_prompts with format "json"');
         }
+        window.__PICK_EXPORT_FORMAT__ = null;
       }
     }
     // 340: recordingDir shows the folder's video count/size plus a cleanup

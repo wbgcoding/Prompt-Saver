@@ -789,6 +789,7 @@ pub(crate) const HOME_NAMES: [&str; 18] = [
 // back later never inherits a stale stored value.
 pub(crate) fn removed_ui_value_keys() -> &'static [&'static str] {
     &[
+        "updateCheckH",
         "snipPenPx",
         "snipMarkerPx",
         "snipLinePx",
@@ -1275,9 +1276,6 @@ impl Settings {
             if !sizes.is_empty() {
                 self.ui_texts.insert("snipToolSizes".into(), serde_json::Value::Object(sizes).to_string());
             }
-        }
-        if let Some(h) = self.ui_values.get_mut("updateCheckH") {
-            *h = clamp_update_hours(*h);
         }
         // Grid folders and floating-button folders share one switch now. Folders stay on unless both
         // old switches were stored off, since switching them off hides the folders a user kept.

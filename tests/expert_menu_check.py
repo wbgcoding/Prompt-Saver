@@ -44,8 +44,6 @@ NOT_IN_EXPERT = {
     "closeAfterCopy",
     # The tooltip switch on the normal settings page.
     "tooltipsEnabled",
-    # Update interval, beside the auto-update switch on the normal settings page.
-    "updateCheckH",
     # Favorites view switch: the normal settings page and the top-bar right-click menu.
     "favViewButton",
     # Switched from the header right-click menu.

@@ -1367,20 +1367,6 @@ def run(browser, tmp):
       }
     }
 """)
-    failed += ar_probe('bl646', 'update interval: a stored 0 hours with Auto update on shows the shortest interval, never Never', 'index', '1000x780', r"""<script>window.__SEED_SETTINGS__ = { auto_update: true, ui_values: { updateCheckH: 0 } };</script>
-""", r"""
-    await bootReady();
-    document.getElementById('gear').click();
-    await sleep(200);
-    const sw = document.getElementById('opt-autoupdate');
-    const sel = document.getElementById('opt-update-interval');
-    if (!sel) errs.push('646: the interval select is missing');
-    else {
-      if (!sw.checked) errs.push('646: Auto update should be on');
-      if (sel.value === '0') errs.push('646: a stored 0 hours with Auto update on shows Never');
-      if (sel.value !== '1') errs.push('646: a stored 0 hours should show the 1 hour the backend uses, got ' + sel.value);
-    }
-""")
     failed += ar_probe('bm654', 'usage statistics: a fresh install shows the off hint and a jump button, no switch and no counts; the button opens the expert menu on the statistics switch', 'index', '1000x780', r"""<script>window.__SEED_SETTINGS__ = { ui_flags: { usageStats: undefined } };</script>
 """, r"""
     await bootReady();
@@ -1534,33 +1520,6 @@ def run(browser, tmp):
     if (!eo.classList.contains('ghost-btn') || eo.classList.contains('primary-btn')) errs.push('912: the expert menu button is not neutral-styled');
     if (eo !== eo.parentElement.lastElementChild || ab !== eo.parentElement.firstElementChild) errs.push('912: the last System row is not About then Expert menu');
     if (eo.scrollWidth > eo.clientWidth + 1) errs.push('912: the expert menu label is cut');
-""")
-    failed += ar_probe('bm913', 'settings: the update interval sits beside the Auto update switch and shows only while it is on', 'index', '880x600', '', r"""
-    // 913: the interval list is hidden while Auto update is off and hugs the switch while on.
-    await bootReady();
-    document.getElementById('gear').click();
-    await sleep(300);
-    const sw = document.getElementById('opt-autoupdate');
-    const sel = document.getElementById('opt-update-interval');
-    const wrap = sel.closest('.update-interval');
-    const isShown = () => wrap.getBoundingClientRect().width > 0 && !wrap.classList.contains('hidden');
-    if (!sw.checked) errs.push('913: fixture: Auto update should start on');
-    if (!isShown()) errs.push('913: the interval is not visible while Auto update is on');
-    if ([...sel.options].some((o) => o.value === '0')) errs.push('913: the interval list still has a 0 entry');
-    const lab = sw.closest('label').getBoundingClientRect();
-    const gap = wrap.getBoundingClientRect().left - lab.right;
-    if (gap < 0 || gap > 24) errs.push('913: the interval sits ' + Math.round(gap) + 'px from the switch row, expected within 24');
-    sw.checked = false;
-    sw.dispatchEvent(new Event('change', { bubbles: true }));
-    await sleep(200);
-    if (!wrap.classList.contains('hidden')) errs.push('913: the interval stays visible while Auto update is off');
-    sw.checked = true;
-    sw.dispatchEvent(new Event('change', { bubbles: true }));
-    await sleep(200);
-    if (wrap.classList.contains('hidden')) errs.push('913: the interval stays hidden after switching Auto update on');
-    const lab2 = sw.closest('label').getBoundingClientRect();
-    const gap2 = wrap.getBoundingClientRect().left - lab2.right;
-    if (gap2 < 0 || gap2 > 16) errs.push('913: after switching on, the interval sits ' + Math.round(gap2) + 'px from the switch');
 """)
     failed += ar_probe('bm914', 'settings: the last theme entry opens the editor, keeps the theme and stores nothing', 'index', '880x600', '', r"""
     // 914: "Custom theme..." at the end of the theme list opens the editor.

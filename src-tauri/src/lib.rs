@@ -749,12 +749,8 @@ pub fn run() {
                 scheduler::register_periodic(
                     "update-check",
                     Duration::from_secs(UPDATE_CHECK_FIRST_DELAY_SECS),
-                    update_check_interval(&handle),
-                    move || {
-                        update_check_tick(&h2);
-                        // Expert-tunable interval, re-read after every round; a change applies from the next wait.
-                        scheduler::retime("update-check", update_check_interval(&h2));
-                    },
+                    UPDATE_CHECK_INTERVAL,
+                    move || update_check_tick(&h2),
                 );
             }
 

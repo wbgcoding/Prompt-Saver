@@ -238,9 +238,9 @@ ABOUT = """
     const lines = [...document.querySelectorAll('#updates-field > .update-line')];
     if (lines.length !== 1) { errs.push('about: expected 1 System line, found ' + lines.length); }
     else {
-      // Vertical alignment: the line may wrap at the narrowest width (the auto switch and
-      // its interval drop to a row of their own); every item is centred on its row.
-      const kids = [...lines[0].querySelectorAll('#update-btn, #update-version, .update-auto > label, .update-interval')].filter((k) => k && k.getClientRects().length);
+      // Vertical alignment: the line may wrap at the narrowest width (the auto switch
+      // drops to a row of its own); every item is centred on its row.
+      const kids = [...lines[0].querySelectorAll('#update-btn, #update-version, .update-auto > label')].filter((k) => k && k.getClientRects().length);
       const rows = [];
       for (const kid of kids) {
         const kr = kid.getBoundingClientRect();

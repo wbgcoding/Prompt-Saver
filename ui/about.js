@@ -1,7 +1,5 @@
 // About and update dialog.
 import { $, LANG, appVersion, rememberOpener, errToast, invoke, listen, setStatusText, settings, t, toast } from "./core.js";
-import { fillUpdateIntervalSelect } from "./settingsPanel.js";
-import { attachSelectPicker } from "./selectpop.js";
 
 export function bindAbout() {
   // About dialog: version + project page link.
@@ -225,35 +223,16 @@ export function bindAbout() {
     if (e.target === updateModal.root) closeUpdateModal();
   });
 
-  // The interval beside the Auto update switch only shows while the switch is on.
   $("opt-autoupdate").addEventListener("change", async (e) => {
     const box = e.target;
     const previous = settings.auto_update;
     settings.auto_update = box.checked;
-    fillUpdateIntervalSelect();
     try {
       await invoke("set_auto_update", { enabled: box.checked });
     } catch (err) {
       // A refused write would bring the old choice back at the next start: show it as it is.
       settings.auto_update = previous;
       box.checked = !!previous;
-      fillUpdateIntervalSelect();
-      errToast(err);
-    }
-  });
-  attachSelectPicker($("opt-update-interval"));
-  $("opt-update-interval").addEventListener("change", async (e) => {
-    const hours = Number(e.target.value);
-    const had = Object.prototype.hasOwnProperty.call(settings.ui_values || {}, "updateCheckH");
-    const before = settings.ui_values?.updateCheckH;
-    settings.ui_values = { ...(settings.ui_values || {}), updateCheckH: hours };
-    try {
-      await invoke("set_ui_value", { key: "updateCheckH", value: hours });
-    } catch (err) {
-      const back = { ...(settings.ui_values || {}) };
-      if (had) back.updateCheckH = before; else delete back.updateCheckH;
-      settings.ui_values = back;
-      fillUpdateIntervalSelect();
       errToast(err);
     }
   });

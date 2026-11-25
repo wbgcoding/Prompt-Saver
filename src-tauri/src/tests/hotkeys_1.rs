@@ -743,20 +743,11 @@ fn old_snip_sizes_carry_into_the_remembered_sizes() {
 }
 
 #[test]
-fn stored_update_interval_is_kept_in_range() {
-    let run = |h: f64| {
-        let mut s = Settings::default();
-        s.ui_values.insert("updateCheckH".into(), h);
-        s.migrate();
-        s.ui_values.get("updateCheckH").copied()
-    };
-    // 0 never means "off" here (that is the Auto update switch); it is the shortest wait.
-    assert_eq!(run(0.0), Some(1.0));
-    assert_eq!(run(0.5), Some(1.0));
-    assert_eq!(run(-4.0), Some(1.0));
-    assert_eq!(run(500.0), Some(168.0));
-    assert_eq!(run(f64::NAN), Some(24.0));
-    assert_eq!(run(12.0), Some(12.0));
+fn a_stored_update_interval_is_dropped_because_the_check_runs_daily() {
+    let mut s = Settings::default();
+    s.ui_values.insert("updateCheckH".into(), 12.0);
+    s.migrate();
+    assert!(!s.ui_values.contains_key("updateCheckH"));
     // Nothing stored: nothing written.
     let mut s = Settings::default();
     s.migrate();

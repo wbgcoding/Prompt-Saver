@@ -120,7 +120,6 @@ pub(crate) const UI_VALUE_DEFAULTS: &[(&str, f64)] = &[
     ("backupIntervalH", 24.0),
     ("trashRetentionDays", 30.0),
     ("recordingRetentionDays", 90.0),
-    ("updateCheckH", 24.0),
 ];
 
 // Preset-or-custom selects: the whole-number range the free-entry field accepts,
@@ -132,5 +131,4 @@ pub(crate) const UI_SELECT_RANGES: &[(&str, &[f64])] = &[
     ("backupIntervalH", &[6.0, 12.0, 24.0, 48.0, 168.0]),
     ("trashRetentionDays", &[0.0, 7.0, 30.0, 90.0, 365.0]),
     ("recordingRetentionDays", &[0.0, 7.0, 30.0, 90.0, 365.0]),
-    ("updateCheckH", &[6.0, 12.0, 24.0, 48.0, 168.0]),
 ];

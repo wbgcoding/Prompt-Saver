@@ -65,8 +65,8 @@ SECTION = """\
     }
     // 96: the short "Latest X.Y.Z" status keeps the first update line no taller than
     // before, with the longest translation (Romanian).
-    // 727: the System section is one line: version status, About, the check button, the
-    // auto-update switch and the interval, in English and German at every size.
+    // 727: the System section is one line: version status, the check button and the
+    // auto-update switch, then About and Expert menu, in English and German at every size.
     {
       if (document.getElementById('settings').classList.contains('hidden')) await click('gear');
       if (document.getElementById('settings-main').classList.contains('hidden')) {
@@ -76,9 +76,8 @@ SECTION = """\
       const uv = document.getElementById('update-version');
       const aboutBtn = document.getElementById('about-btn');
       const ub = document.getElementById('update-btn');
-      const ui727 = document.getElementById('opt-update-interval');
       const line1 = uv && uv.closest('.update-line');
-      if (line1 && aboutBtn && ub && ui727) {
+      if (line1 && aboutBtn && ub) {
         const prevText = uv.textContent;
         uv.textContent = 'Cea mai recenta 2.7.0';
         const lineH = line1.getBoundingClientRect().height;
@@ -88,14 +87,13 @@ SECTION = """\
           out.errors.push('the short status is taller than the old long sentence was: ' + Math.round(lineH) + ' vs ' + Math.round(lineHOld));
         }
         uv.textContent = 'Version 2.7.0';
-        // Row 1: check button and version on the left, the auto switch and its interval
-        // flush right; row 2: About (left) and Expert menu (right) as two equal buttons.
+        // Row 1: check button and version on the left, the auto switch flush right; row 2: About (left) and Expert menu (right) as two equal buttons.
         const field727 = document.getElementById('updates-field');
         const autoGrid727 = field727.querySelector('.update-auto');
         const nav727 = field727.querySelector('.update-nav');
         const sw727 = document.getElementById('opt-autoupdate');
         const ex727 = document.getElementById('expert-open');
-        if (!line1.contains(ub) || !line1.contains(uv) || !autoGrid727 || !line1.contains(autoGrid727) || !autoGrid727.contains(ui727) || !autoGrid727.contains(sw727) || !nav727 || !nav727.contains(aboutBtn) || !nav727.contains(ex727)) {
+        if (!line1.contains(ub) || !line1.contains(uv) || !autoGrid727 || !line1.contains(autoGrid727) || !autoGrid727.contains(sw727) || !nav727 || !nav727.contains(aboutBtn) || !nav727.contains(ex727)) {
           out.errors.push('727: the System section is not laid out in its two rows');
         }
         const rect = (el) => el.getBoundingClientRect();
@@ -107,41 +105,33 @@ SECTION = """\
           const cut = [uv, aboutBtn, ub, ex727].filter((el) => el.scrollWidth > el.clientWidth + 1);
           if (cut.length) out.errors.push('727: ' + cut.map((el) => el.id).join(', ') + ' cut in ' + at);
           const fr = rect(field727);
-          if (Math.abs(rect(ui727).right - fr.right) > 1.5) out.errors.push('727: the interval list is not flush right in ' + at);
+          if (Math.abs(rect(sw727.closest('label')).right - fr.right) > 1.5) out.errors.push('727: the auto update switch is not flush right in ' + at);
           if (window.innerWidth >= 900) {
             const swMid = rect(sw727).top + rect(sw727).height / 2;
             if (Math.abs(swMid - mids[0]) > 6) out.errors.push('727: the auto update switch left the first line in ' + at);
-            if (!(rect(ui727).width < rect(ui727.closest('.update-interval')).width - 40)) out.errors.push('727: the interval list is not sized to its content in ' + at);
           }
           const ar = rect(aboutBtn), er = rect(ex727);
           if (Math.abs(ar.top - er.top) > 1 || !(er.left >= ar.right - 1)) out.errors.push('727: About and Expert menu are not side by side in ' + at);
           if (Math.abs(ar.width - er.width) > 1.5) out.errors.push('727: About and Expert menu differ in width in ' + at);
           if (Math.abs(ar.left - fr.left) > 1.5 || Math.abs(er.right - fr.right) > 1.5) out.errors.push('727: the About/Expert row does not span the section in ' + at);
-          if (ar.top - Math.max(rect(ub).bottom, rect(ui727).bottom) < 8) out.errors.push('727: the About/Expert row has no room above it in ' + at);
-          const ivLabel727 = document.querySelector('.update-interval-label');
-          if (!ivLabel727 || ivLabel727.scrollWidth > ivLabel727.clientWidth + 1) out.errors.push('727: the interval label is missing or cut in ' + at);
+          if (ar.top - Math.max(rect(ub).bottom, rect(sw727).bottom) < 8) out.errors.push('727: the About/Expert row has no room above it in ' + at);
           const swLabel727 = sw727.closest('label').querySelector('span');
           if (swLabel727.scrollWidth > swLabel727.clientWidth + 1 || rect(swLabel727).height > 40) out.errors.push('727: the auto update label wraps in ' + at);
         };
         check727('the page language');
         const swSpan727 = sw727.closest('label').querySelector('span');
-        const ivLabelEl727 = document.querySelector('.update-interval-label');
         const ubLabel727 = ub.querySelector('.btn-label') || ub;
         const prev727 = [aboutBtn.textContent, ubLabel727.textContent, swSpan727.textContent];
-        const prevIvLabel727 = ivLabelEl727 ? ivLabelEl727.textContent : '';
-        if (ivLabelEl727) ivLabelEl727.textContent = 'Häufigkeit';
         aboutBtn.textContent = 'Über';
         ubLabel727.textContent = 'Updates suchen';
         swSpan727.textContent = 'Automatische Updates';
         uv.textContent = 'Update v2.10.0';
         check727('German');
         [aboutBtn.textContent, ubLabel727.textContent, swSpan727.textContent] = prev727;
-        if (ivLabelEl727) ivLabelEl727.textContent = prevIvLabel727;
-        if (!ui727.getAttribute('aria-label')) out.errors.push('727: the interval select has no accessible name');
         if (document.querySelector('.update-row, .update-actions')) out.errors.push('727: the old update grid markup is still there');
         uv.textContent = prevText;
       } else {
-        out.errors.push('update-line, about-btn, update-btn or opt-update-interval missing from the settings panel');
+        out.errors.push('update-line, about-btn or update-btn missing from the settings panel');
       }
     }
     // 108: reset-settings and delete-data carry their full labels. In English

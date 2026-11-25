@@ -1177,9 +1177,6 @@ body.drag-over::after {
 .update-auto { display: flex; align-items: center; gap: 16px; margin-inline-start: auto; min-width: 0; }
 .update-auto > .switch-field { flex: 0 0 auto; padding: 0; }
 .update-auto > .switch-field > span { white-space: nowrap; }
-.update-interval { min-width: 0; display: flex; align-items: center; gap: 8px; }
-.update-interval-label { min-width: 0; white-space: nowrap; font-size: 13px; color: var(--fg); }
-.update-interval > select { flex: 0 0 auto; width: auto; padding-block: 6px; }
 /* Row 2: About and the Expert menu as two equal buttons side by side. */
 .update-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-block: 12px 8px; }
 .update-nav > button { min-width: 0; }

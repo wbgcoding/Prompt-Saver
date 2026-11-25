@@ -487,8 +487,7 @@ fn clamp_ui_value_snaps_a_select_to_a_whole_number() {
     assert_eq!(clamp_ui_value("historyDays", 12.5), Some(13.0));
     assert_eq!(clamp_ui_value("trashRetentionDays", 99999.0), Some(3650.0));
     // An interval select has no zero preset: below one means the smallest value.
-    assert_eq!(clamp_ui_value("updateCheckH", 0.0), Some(1.0));
-    assert_eq!(clamp_ui_value("updateCheckH", -9.0), Some(1.0));
+    assert_eq!(clamp_ui_value("backupIntervalH", -9.0), Some(1.0));
     assert_eq!(clamp_ui_value("backupIntervalH", 0.2), Some(1.0));
     assert_eq!(clamp_ui_value("backupIntervalH", 3651.0), Some(3650.0));
 }
@@ -512,7 +511,7 @@ fn clamp_ui_values_fixes_a_whole_map_in_one_pass() {
     m.insert("uiScale".into(), 10.0);
     m.insert("floatOpacity".into(), 50.0);
     m.insert("historyDays".into(), 0.3);
-    m.insert("updateCheckH".into(), 1e9);
+    m.insert("backupIntervalH".into(), 1e9);
     m.insert("brokenA".into(), f64::NAN);
     m.insert("brokenB".into(), f64::INFINITY);
     m.insert("unknownKey".into(), -7.0);
@@ -520,7 +519,7 @@ fn clamp_ui_values_fixes_a_whole_map_in_one_pass() {
     assert_eq!(m.get("uiScale"), Some(&75.0));
     assert_eq!(m.get("floatOpacity"), Some(&50.0));
     assert_eq!(m.get("historyDays"), Some(&0.0));
-    assert_eq!(m.get("updateCheckH"), Some(&3650.0));
+    assert_eq!(m.get("backupIntervalH"), Some(&3650.0));
     assert_eq!(m.get("unknownKey"), Some(&-7.0));
     assert!(!m.contains_key("brokenA"), "a value that is not finite is dropped so the default applies");
     assert!(!m.contains_key("brokenB"));
@@ -669,26 +668,6 @@ fn version_eq_compares_component_wise_with_zero_padding() {
     assert!(!version_eq("1.9", "1.9.1"));
     assert!(!version_eq("1.10", "1.9"), "components compare as numbers, not text");
     assert!(!version_eq("2.0.0", "1.99.99"));
-}
-
-#[test]
-fn clamp_update_hours_keeps_the_interval_inside_one_hour_to_one_week() {
-    assert_eq!(clamp_update_hours(24.0), 24.0);
-    assert_eq!(clamp_update_hours(12.5), 12.5);
-    assert_eq!(clamp_update_hours(1.0), 1.0);
-    assert_eq!(clamp_update_hours(168.0), 168.0);
-    assert_eq!(clamp_update_hours(0.0), 1.0, "zero never means off here");
-    assert_eq!(clamp_update_hours(0.5), 1.0);
-    assert_eq!(clamp_update_hours(-5.0), 1.0);
-    assert_eq!(clamp_update_hours(169.0), 168.0);
-    assert_eq!(clamp_update_hours(1e9), 168.0);
-}
-
-#[test]
-fn clamp_update_hours_uses_a_day_for_a_value_that_is_not_a_number() {
-    assert_eq!(clamp_update_hours(f64::NAN), 24.0);
-    assert_eq!(clamp_update_hours(f64::INFINITY), 24.0);
-    assert_eq!(clamp_update_hours(f64::NEG_INFINITY), 24.0);
 }
 
 // ---------- colours ----------

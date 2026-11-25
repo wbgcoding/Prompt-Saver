@@ -744,8 +744,8 @@ the data folder lives. A long export,
 conversion, ffmpeg download, backup or import fills the app's taskbar icon
 with its progress, and shows a plain "about X left" estimate once enough of
 it has run for the guess to mean something, both switchable off.
-Auto update in Settings has an interval list beside it that shows while the switch
-is on; switching Auto update off turns the automatic check off.
+The app looks for a new version once a day; "Check for updates automatically" in
+Settings turns that daily check off.
 
 ### Toolbar
 
@@ -1560,8 +1560,8 @@ auf, der in anderen Apps kopiert wurde, filterbar nach Herkunft.
 Lange Vorgänge (Export, Umwandlung, ffmpeg-Download, Sicherung, Import) füllen
 das Taskleistensymbol und zeigen ab einer eingestellten Schwelle „noch etwa …“,
 beides abschaltbar.
-Neben „Automatische Updates“ im Einstellungsfenster steht die Intervall-Auswahl, solange der
-Schalter an ist; „Automatische Updates“ auszuschalten schaltet die automatische Prüfung ab.
+Die App sucht einmal täglich nach einer neuen Version; „Automatisch nach Updates suchen“ im
+Einstellungsfenster schaltet diese tägliche Prüfung ab.
 
 **Werkzeugleiste**: welche Buttons die obere Leiste und die Eingabeleiste zeigen. Obere Leiste
 ausblenden: Rechtsklick auf Zahnrad oder die obere Leiste.
