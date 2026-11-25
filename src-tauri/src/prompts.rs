@@ -1232,8 +1232,8 @@ pub(crate) fn edited_text_and_variants(
         return Err("secret-wrong-key".to_string());
     }
     Ok((
-        text.map_or_else(|| p.text.clone(), |t| secret_encrypt(&t, &key)),
-        variants.map_or_else(|| p.variants.clone(), |v| v.iter().map(|s| secret_encrypt(s, &key)).collect()),
+        text.map_or_else(|| p.text.clone(), |t| secret_encrypt(&t, key)),
+        variants.map_or_else(|| p.variants.clone(), |v| v.iter().map(|s| secret_encrypt(s, key)).collect()),
     ))
 }
 
@@ -1251,14 +1251,14 @@ pub(crate) fn edited_aux_field(p: &Prompt, stored: &str, incoming: Option<String
     let Some(key) = secret_key else {
         return stored.to_string();
     };
-    if open_aux(stored, &key).is_err() {
+    if open_aux(stored, key).is_err() {
         return stored.to_string();
     }
     // The sealed text itself sent back (a copy of the stored row) is not sealed a second time.
     if new == stored && looks_sealed(stored) {
         return stored.to_string();
     }
-    seal_aux_new(&new, &key).unwrap_or_else(|_| stored.to_string())
+    seal_aux_new(&new, key).unwrap_or_else(|_| stored.to_string())
 }
 
 // The recognized picture text of a replaced image, as the entry stores it: sealed for a
@@ -1269,7 +1269,7 @@ pub(crate) fn stored_image_text(p: &Prompt, text: String, secret_key: Option<&[u
         return text;
     }
     match secret_key {
-        Some(key) => seal_aux_new(&text, &key).unwrap_or_default(),
+        Some(key) => seal_aux_new(&text, key).unwrap_or_default(),
         None => String::new(),
     }
 }
@@ -1688,7 +1688,7 @@ pub(crate) async fn restore_version(app: AppHandle, state: State<'_, Db>, versio
                     return Err("secret-locked".to_string());
                 };
                 let variants = variants.iter().map(|v| secret_encrypt_if_plain(v, key)).collect();
-                (secret_encrypt_if_plain(&text, &key), variants)
+                (secret_encrypt_if_plain(&text, key), variants)
             } else {
                 (text, variants)
             };

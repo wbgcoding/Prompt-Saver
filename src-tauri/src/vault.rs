@@ -271,10 +271,10 @@ pub(crate) fn reveal_secret_text(p: &Prompt, key: Option<&[u8; 32]>) -> Result<(
     };
     // Ciphertext cannot be rewritten at load, so the old placeholder spelling inside a
     // confidential entry is upgraded where it is read back; the next save stores it that way.
-    let text = upgrade_placeholders(&secret_decrypt(&p.text, &key)?);
+    let text = upgrade_placeholders(&secret_decrypt(&p.text, key)?);
     let mut variants = Vec::with_capacity(p.variants.len());
     for v in &p.variants {
-        variants.push(upgrade_placeholders(&secret_decrypt(v, &key)?));
+        variants.push(upgrade_placeholders(&secret_decrypt(v, key)?));
     }
     Ok((text, variants))
 }
@@ -306,7 +306,7 @@ pub(crate) fn looks_sealed(value: &str) -> bool {
 // snapshot passes through.
 pub(crate) fn open_snapshot(text: &str, variants: &[String], key: Option<&[u8; 32]>) -> Result<(String, Vec<String>), String> {
     match key {
-        Some(k) => Ok((reveal_if_sealed(text, &k)?, variants.iter().map(|v| reveal_if_sealed(v, &k)).collect::<Result<_, _>>()?)),
+        Some(k) => Ok((reveal_if_sealed(text, k)?, variants.iter().map(|v| reveal_if_sealed(v, k)).collect::<Result<_, _>>()?)),
         None if looks_sealed(text) || variants.iter().any(|v| looks_sealed(v)) => Err("secret-locked".to_string()),
         None => Ok((text.to_string(), variants.to_vec())),
     }
