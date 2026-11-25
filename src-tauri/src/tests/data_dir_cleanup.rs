@@ -268,7 +268,7 @@ macro_rules! source {
 
 #[test]
 fn moving_the_data_folder_is_refused_while_a_recording_runs() {
-    let src = source!("../snip.rs");
+    let src = source!("../snip_data_move.rs");
     let at = src.find("pub(crate) async fn set_data_dir").unwrap();
     let body = &src[at..];
     let rec = body.find("recording_active(&app) || REC_STARTING.load(Ordering::SeqCst)").expect("recording check");
@@ -287,7 +287,7 @@ fn moving_the_data_folder_is_refused_while_a_recording_runs() {
 
 #[test]
 fn the_data_folder_move_runs_off_the_runtime_and_one_at_a_time() {
-    let src = source!("../snip.rs");
+    let src = source!("../snip_data_move.rs");
     let at = src.find("pub(crate) async fn set_data_dir").unwrap();
     let body = &src[at..];
     let body = &body[..body.find("fn move_data_dir_blocking").unwrap()];
@@ -323,7 +323,7 @@ fn the_data_folder_move_runs_off_the_runtime_and_one_at_a_time() {
 
 #[test]
 fn the_backups_self_copy_guard_ignores_case() {
-    let src = source!("../snip.rs");
+    let src = source!("../snip_data_move.rs");
     assert!(src.contains("path_is_inside_dir(new, &current.join(\"backups\"))"));
     assert!(!src.contains("!new.starts_with(&old_backups)"));
     let old = Path::new(r"C:\Data\backups");
@@ -448,7 +448,7 @@ fn the_startup_sweep_removes_only_old_temp_leftovers() {
 // Structural fix, no red unit test: the sweep results stay the same, only the directory reads drop.
 #[test]
 fn the_startup_sweep_reads_the_app_temp_folder_once() {
-    let src = source!("../snip.rs");
+    let src = source!("../snip_temp.rs");
     let body = src.split("pub(crate) fn sweep_stale_temp_files_in").nth(1).unwrap().split("pub(crate) fn remove_own_temp_leftovers_in").next().unwrap();
     assert_eq!(body.matches("fs::read_dir(&ocr_dir)").count(), 1);
 }

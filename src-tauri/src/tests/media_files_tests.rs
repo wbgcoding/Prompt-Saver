@@ -255,7 +255,8 @@ fn the_media_dialogs_wait_on_a_blocking_thread() {
     for (name, src, anchors) in [
         ("images", source!("../images.rs"), &["fn pick_file_path", "fn pick_media_file_path"][..]),
         ("media_files", source!("../media_files.rs"), &["fn save_recording_as", "fn pick_export_folder"][..]),
-        ("snip", source!("../snip.rs"), &["fn save_screenshot_as", "fn pick_folder"][..]),
+        ("snip save", source!("../snip_save.rs"), &["fn save_screenshot_as"][..]),
+        ("snip grants", source!("../snip_grants.rs"), &["fn pick_folder"][..]),
     ] {
         for anchor in anchors {
             let at = src.find(anchor).unwrap_or_else(|| panic!("{name}: {anchor}"));

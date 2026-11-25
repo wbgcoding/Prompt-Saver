@@ -141,11 +141,12 @@ fn a_key_sidecar_overwrite_goes_through_the_atomic_helper_and_leaves_no_temp_fil
 
 #[test]
 fn the_pointer_the_screenshot_save_as_and_the_cli_export_are_written_atomically() {
-    let snip = source!("../snip.rs");
+    let snip = source!("../snip_data_move.rs");
+    let save = source!("../snip_save.rs");
     let mv = &snip[snip.find("fn move_store_dir").unwrap()..];
     let mv = &mv[..mv.find("\n}\n").unwrap()];
     assert!(mv.contains("write_bytes_atomic(&pointer_dir.join(\"datapath\")") && !mv.contains("fs::write(pointer_dir"));
-    let sa = &snip[snip.find("fn save_screenshot_as").unwrap()..];
+    let sa = &save[save.find("fn save_screenshot_as").unwrap()..];
     let sa = &sa[..sa.find("\n}\n").unwrap()];
     assert!(sa.contains("write_bytes_atomic(&p, &out_bytes)") && !sa.contains("fs::write(&p"));
     let cli = source!("../cli.rs");

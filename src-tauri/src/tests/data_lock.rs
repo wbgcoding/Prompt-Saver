@@ -625,7 +625,7 @@ fn the_data_folder_move_shuts_database_writes_between_flush_and_pointer() {
 // gate must be shut inside the block that holds the store lock, after the last flush save.
 #[test]
 fn the_data_folder_move_shuts_the_gate_while_the_flush_still_holds_the_store_lock() {
-    let src = include_str!("../snip.rs").replace("\r\n", "\n");
+    let src = include_str!("../snip_data_move.rs").replace("\r\n", "\n");
     let start = src.find("fn move_data_dir_blocking").expect("move_data_dir_blocking exists");
     let body = &src[start..];
     let lock = body.find("let store = lock(&state);").expect("the flush takes the store lock");
