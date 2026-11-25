@@ -231,9 +231,9 @@ fn clipboard_text_block_size() -> Option<usize> {
 }
 
 // Whether a copied text belongs in the inbox: long enough, not absurdly long,
-// and not shaped like a password while secret skipping is on. The cheap byte
+// and not shaped like a password. The cheap byte
 // check runs before any character counting or scanning.
-pub(crate) fn should_store(text: &str, min: usize, skip_secrets: bool) -> bool {
+pub(crate) fn should_store(text: &str, min: usize) -> bool {
     let trimmed = text.trim();
     if trimmed.len() > CLIP_INBOX_MAX_CHARS * 4 {
         return false;
@@ -242,7 +242,7 @@ pub(crate) fn should_store(text: &str, min: usize, skip_secrets: bool) -> bool {
     if chars < min || chars > CLIP_INBOX_MAX_CHARS {
         return false;
     }
-    !(skip_secrets && super::looks_like_password(trimmed, super::CLIP_SECRET_MIN_LEN))
+    !super::looks_like_password(trimmed, super::CLIP_SECRET_MIN_LEN)
 }
 
 fn on_clipboard_update() {
@@ -257,17 +257,13 @@ fn on_clipboard_update() {
         Some(a) => a,
         None => return,
     };
-    let (min, cap, enabled, skip_secrets) = {
+    let (min, cap, enabled) = {
         let state = app.state::<Db>();
         let store = lock(&state);
         let enabled = store.settings.ui_flags.get("clipWatcher") == Some(&true);
         let min = store.settings.ui_values.get("clipMinChars").copied().unwrap_or(3.0).max(1.0) as usize;
         let cap = clip_inbox_cap(&store.settings);
-        // At least one widely used password manager sets neither this nor the two OS
-        // formats below, so the heuristic further down carries the real weight --
-        // this stays on unless a user deliberately turns it off.
-        let skip_secrets = store.settings.ui_flags.get("clipSkipSecrets") != Some(&false);
-        (min, cap, enabled, skip_secrets)
+        (min, cap, enabled)
     };
     if !enabled {
         return;
@@ -303,7 +299,7 @@ fn on_clipboard_update() {
         Ok(t) => t,
         Err(_) => return,
     };
-    if !should_store(&text, min, skip_secrets) {
+    if !should_store(&text, min) {
         return;
     }
     let trimmed = text.trim();

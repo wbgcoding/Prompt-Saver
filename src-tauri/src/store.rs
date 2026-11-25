@@ -421,16 +421,11 @@ fn claim_with_process_state(dir: &Path) -> LockOutcome {
 }
 
 // Decides read-only vs. owned for dir and claims it if owned. Called at load_store() and
-// after set_data_dir(). The dataDirLock toggle (default on) skips all of this when off. A
+// after set_data_dir(). A
 // foreign lock not yet watched for the whole stale limit keeps the store read-only.
-pub(crate) fn acquire_data_dir_lock(dir: &Path, enabled: bool) {
+pub(crate) fn acquire_data_dir_lock(dir: &Path) {
     *DATA_DIR_LOCK_WATCH.lock().unwrap_or_else(|e| e.into_inner()) = None;
     DATA_DIR_LOCK_OWNED.store(false, Ordering::Relaxed);
-    if !enabled {
-        DATA_DIR_READONLY.store(false, Ordering::Relaxed);
-        *DATA_DIR_LOCK_HOST.lock().unwrap_or_else(|e| e.into_inner()) = None;
-        return;
-    }
     apply_lock_outcome(claim_with_process_state(dir));
 }
 
@@ -2346,7 +2341,7 @@ fn load_store_inner(app: &AppHandle) -> Store {
             prompts_locked: decrypt_fails > 0,
             written: std::cell::RefCell::new(written),
         };
-        acquire_data_dir_lock(&dir, data_dir_lock_enabled(&store.settings));
+        acquire_data_dir_lock(&dir);
         // Only now is it known whether this process may write into the folder.
         let may_write = !DATA_DIR_READONLY.load(Ordering::Relaxed);
         // These touch files in the folder, so they wait for the lock: a read-only instance
@@ -2417,19 +2412,13 @@ fn load_store_inner(app: &AppHandle) -> Store {
     // The same write-lock the database path sets for a settings row it could not
     // read: a later settings write must not replace the unreadable file with defaults.
     SETTINGS_LOCKED.store(settings_unreadable, Ordering::Relaxed);
-    acquire_data_dir_lock(&dir, data_dir_lock_enabled(&store.settings));
+    acquire_data_dir_lock(&dir);
     if tour_should_be_marked_seen(!store.prompts.is_empty(), store.settings.examples_seeded) {
         store.settings.ui_flags.entry("tourSeen".to_string()).or_insert(true);
     }
     store.normalize_folders();
     sweep_trash(app, &mut store); // no-op here (fallback path never loads trash), kept for symmetry
     store
-}
-
-// The dataDirLock toggle: absent or true is on, explicit false is off (like colorPicker
-// and the other default-on flags).
-pub(crate) fn data_dir_lock_enabled(settings: &Settings) -> bool {
-    settings.ui_flags.get("dataDirLock") != Some(&false)
 }
 
 // What a launch can still recover when the database cannot be opened. Split out of

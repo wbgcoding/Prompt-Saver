@@ -33,7 +33,6 @@ export const FLAG_LABELS = {
   closeAfterCopy: "flagCloseAfterCopy",
   imagePreview: "flagImagePreview",
   libraryVideoPreview: "flagLibraryVideoPreview",
-  confirmDiscard: "flagConfirmDiscard",
   showLogo: "flagShowLogo",
   showTitle: "flagShowTitle",
   showLibrary: "library",   // top-bar library button visibility (toolbar menu)
@@ -100,9 +99,6 @@ export const FLAG_LABELS = {
   // Filter row at the top of the custom tray menu, searching every prompt
   // rather than only the shown favourites/recents.
   traySearch: "flagTraySearch",
-  // Either backup can be switched off on its own.
-  backupBeforeReset: "flagBackupBeforeReset",
-  backupBeforeDelete: "flagBackupBeforeDelete",
   // Sub-toggles of ocr, themselves default on.
   ocrAutoCopy: "flagOcrAutoCopy",
   ocrJoinLines: "flagOcrJoinLines",
@@ -157,9 +153,6 @@ export const FLAG_LABELS = {
   // Edge/centre snapping for the video editor's crop box and overlays, a separate switch from
   // the screenshot editor's snipEditSnap since the two editors want it independently.
   videoEditSnap: "flagVideoEditSnap",
-  // Only matters once clipWatcher (off by default) is on; on by default so a guessed password
-  // never reaches the inbox.
-  clipSkipSecrets: "flagClipSkipSecrets",
   // Plain-text preview (txt/md/json/csv) for a file attachment, next to the image/PDF preview.
   attachTextPreview: "flagAttachTextPreview",
   // A second copy entry that puts both the Markdown text and its rendered form on the
@@ -170,10 +163,6 @@ export const FLAG_LABELS = {
   // The thin frame around a region recording; its window is excluded from capture, so it is
   // never part of the video.
   recOutline: "flagRecOutline",
-  // Off = the data folder is written to unconditionally, whatever it holds. On (shipped) = a lock
-  // file next to the database refuses writes while another machine's lock on the same (typically
-  // synced) folder is fresh; see acquire_data_dir_lock/DATA_DIR_READONLY in store.rs.
-  dataDirLock: "flagDataDirLock",
 };
 export const ALL_FLAG_KEYS = Object.keys(FLAG_LABELS);
 
@@ -456,7 +445,7 @@ export const EXPERT_TABS = [
     { title: "expGroupVars", flags: ["promptVars", { key: "varDefaults", gate: "promptVars" }, { key: "dynVars", gate: "promptVars" }, { key: "choiceVars", gate: "promptVars" }, { key: "choiceRemember", gate: "choiceVars" }, { key: "varFixed", gate: "promptVars" }], dropdowns: ["dateStyle", "timeStyle"], varFixedList: true },
     // The editor: what it shows beside the text box. Preview and highlighter belong together; the
     // highlighter only ever paints inside the preview.
-    { title: "expGroupEditor", flags: ["mdPreview", { key: "codeHighlight", gate: "mdPreview" }, { key: "codeAutoDetect", gate: "mdPreview" }, { key: "copyFormatted", gate: "mdPreview" }, "lengthCounter", "promptHistory", "promptNotes", { key: "notesInTooltip", gate: "promptNotes" }, "editorMonospace", "confirmDiscard"], values: ["historyPerPrompt", "notesTipLen", "nameMaxLen"], dropdowns: ["counterUnits"] },
+    { title: "expGroupEditor", flags: ["mdPreview", { key: "codeHighlight", gate: "mdPreview" }, { key: "codeAutoDetect", gate: "mdPreview" }, { key: "copyFormatted", gate: "mdPreview" }, "lengthCounter", "promptHistory", "promptNotes", { key: "notesInTooltip", gate: "promptNotes" }, "editorMonospace"], values: ["historyPerPrompt", "notesTipLen", "nameMaxLen"], dropdowns: ["counterUnits"] },
     // Everything that happens between a click and the clipboard.
     { title: "expGroupCopy", flags: ["promptHotkeys", { key: "promptHotkeyPaste", gate: "promptHotkeys" }, "dragOut", { key: "dragOutInvert", gate: "dragOut" }, "autoPaste", { key: "autoPasteEnter", gate: "autoPaste" }, "hideWindowOnCopy", "copyFlash", "copySound"], values: ["autoPasteDelayMs", "copySoundVolume"], dropdowns: ["dragOutModifier", "copySizeLevel"] },
     // Copying several different prompts as one text.
@@ -507,7 +496,7 @@ export const EXPERT_TABS = [
       actions: [{ id: "ocr-index-backfill", label: "ocrIndexBackfillAction", gate: "ocrIndex" }] },
     { title: "expGroupLibrary", flags: ["smartSort", "batchOps", "imagePreview", "libraryVideoPreview", "libraryTiles", "tags", "archiveTag"], values: ["libraryWidth", "libPreviewLines", "libraryTileSize"] },
     // Everything that records or shows copy history lives with the history view.
-    { title: "expGroupJournal", flags: ["historyTimestamps", "historyGrouped", "dedupCopyLog", "confirmClearHistory", "clipWatcher", { key: "clipSkipSecrets", gate: "clipWatcher" }], values: ["historyMax", "clipMinChars", "clipInboxMax"], selects: ["historyDays"] },
+    { title: "expGroupJournal", flags: ["historyTimestamps", "historyGrouped", "dedupCopyLog", "confirmClearHistory", "clipWatcher"], values: ["historyMax", "clipMinChars", "clipInboxMax"], selects: ["historyDays"] },
   ] },
   { title: "expTabSystem", groups: [
     // Toolbar button visibility (mirrors the header right-click tool list).
@@ -515,10 +504,10 @@ export const EXPERT_TABS = [
     { title: "expGroupPrivacy", notices: ["storeUnsealed", "settingsLocked", "settingsWriteFailed"], flags: ["allowScreenshot", "blurMediaUntilHover", "secretPrompts"], values: ["secretTimeoutMin"] },
     { title: "expGroupSystem", notices: ["dataDirReadOnly"], flags: ["taskbarProgress", "firstRunTour"], paths: ["dataDir"],
       actions: [{ id: "ffmpeg-download", label: "ffmpegDownloadAction" }, { id: "tour-open", label: "tourOpenAction" }] },
-    { title: "expGroupData", flags: ["dupFinder", { key: "dupImportCheck", gate: "dupFinder" }, "usageStats", "similarHint", "backupBeforeReset", "backupBeforeDelete", "promptSync"], values: ["similarThreshold", "importFolderDepth", "importFolderMax"], selects: ["trashRetentionDays"], paths: ["syncDir"],
+    { title: "expGroupData", flags: ["dupFinder", { key: "dupImportCheck", gate: "dupFinder" }, "usageStats", "similarHint", "promptSync"], values: ["similarThreshold", "importFolderDepth", "importFolderMax"], selects: ["trashRetentionDays"], paths: ["syncDir"],
       actions: [{ id: "trash-open", label: "trashTitle" }, { id: "settings-export", label: "settingsExportAction" }, { id: "settings-import", label: "settingsImportAction" }, { id: "error-log-open", label: "errorLogAction" }] },
     // Switches and caps for finding a fault, not for everyday use: folded until opened.
-    { title: "expGroupDiagnostics", flags: ["allowMultipleInstances", "dataDirLock", "demoMode", "mediaMetaBackfill", { key: "recSweepBroken", gate: "screenRecord" }],
+    { title: "expGroupDiagnostics", flags: ["allowMultipleInstances", "demoMode", "mediaMetaBackfill", { key: "recSweepBroken", gate: "screenRecord" }],
       actions: [{ id: "rec-sweep-now", label: "recSweepNowAction", gate: "recSweepBroken" }] },
     // Last on purpose: one red button that puts every expert option back to its default.
     { title: "expGroupReset", actions: [{ id: "expert-reset", label: "expertReset", hint: "expertResetHint", danger: true }] },
@@ -572,7 +561,7 @@ export const EXPERT_TIPS = [
   "voiceHotkey", "voiceHotkeyTarget",
   "trayCustomMenu", "trayRecent", "trayFavs", "trayRecentN", "trayFavN", "traySearch",
   "hoverDim", "allowMultipleInstances",
-  "taskbarProgress", "dataDir", "dataDirLock", "demoMode",
+  "taskbarProgress", "dataDir", "demoMode",
   "floating",
   "folders", "pillFontSize",
   "rotatingPrompts", "rotateDefaultMode", "rotateBadge",
@@ -593,9 +582,9 @@ export const EXPERT_TIPS = [
   "allowScreenshot", "historyTimestamps", "historyGrouped",
   "dedupCopyLog", "cleanupFiles",
   // Tools / data
-  "dupFinder", "clipWatcher", "backupGfs", "backupBeforeReset", "backupBeforeDelete",
+  "dupFinder", "clipWatcher", "backupGfs",
   "recSweepBroken", "recDiscardKeepH",
-  "usageStats", "promptSync", "syncDir", "clipSkipSecrets",
+  "usageStats", "promptSync", "syncDir",
   "secretPrompts", "secretTimeoutMin",
   "archiveTag",
   // Values that need a unit/behaviour explanation

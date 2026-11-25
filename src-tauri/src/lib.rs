@@ -503,8 +503,8 @@ pub fn run() {
                 );
             }
 
-            // Keeps our own data-folder lock fresh while this process owns it; a no-op while read-only or
-            // with the dataDirLock toggle off (see refresh_data_dir_lock/acquire_data_dir_lock).
+            // Keeps our own data-folder lock fresh while this process owns it; a no-op while read-only
+            // (see refresh_data_dir_lock/acquire_data_dir_lock).
             {
                 let h = handle.clone();
                 scheduler::register_periodic(

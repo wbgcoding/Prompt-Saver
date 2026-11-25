@@ -741,31 +741,25 @@ pub(super) fn hostile_settings() -> Settings {
     s
 }
 
-// The three switches that grant consent or guard the data folder: a file,
-// backup or snapshot says whatever it likes, this machine keeps its own.
-pub(super) const CONSENT_KEYS: [&str; 3] = ["voiceOnlineOk", "dataDirLock", "clipSkipSecrets"];
+// The switch that grants consent: a file, backup or snapshot says whatever it likes, this
+// machine keeps its own.
+pub(super) const CONSENT_KEYS: [&str; 1] = ["voiceOnlineOk"];
 
 pub(super) fn local_consent_settings() -> Settings {
     let mut s = Settings::default();
     s.ui_flags.insert("voiceOnlineOk".into(), false);
-    s.ui_flags.insert("dataDirLock".into(), true);
-    s.ui_flags.insert("clipSkipSecrets".into(), true);
     s
 }
 
 pub(super) fn hostile_consent_settings() -> Settings {
     let mut s = Settings::default();
     s.ui_flags.insert("voiceOnlineOk".into(), true);
-    s.ui_flags.insert("dataDirLock".into(), false);
-    s.ui_flags.insert("clipSkipSecrets".into(), false);
     s.ui_flags.insert("copyFlash".into(), false);
     s
 }
 
 pub(super) fn assert_consent_kept(s: &Settings, what: &str) {
     assert_eq!(s.ui_flags.get("voiceOnlineOk"), Some(&false), "{what}: voiceOnlineOk");
-    assert_eq!(s.ui_flags.get("dataDirLock"), Some(&true), "{what}: dataDirLock");
-    assert_eq!(s.ui_flags.get("clipSkipSecrets"), Some(&true), "{what}: clipSkipSecrets");
 }
 
 #[test]
@@ -777,7 +771,7 @@ fn a_settings_file_cannot_set_consent_or_lock_switches() {
     }
     file.ui_flags.insert("copyFlash".into(), false);
     let skipped = strip_denied_import_keys(&mut file);
-    assert_eq!(skipped, 3, "the three rows count as skipped");
+    assert_eq!(skipped, 1, "the consent row counts as skipped");
     merge_settings_only(&mut live, file, |_| true).unwrap();
     assert_consent_kept(&live, "settings-only import");
     assert_eq!(live.ui_flags.get("copyFlash"), Some(&false), "ordinary rows still apply");

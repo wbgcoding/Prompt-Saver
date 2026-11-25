@@ -12,7 +12,7 @@
 
 use crate::{
     acquire_data_dir_lock, append_crash_log, append_imported_prompts, backup_db_file, canonical_tags,
-    data_dir, data_dir_headless, data_dir_lock_enabled, db_add_version, db_conn_at, db_load, db_load_trash,
+    data_dir, data_dir_headless, db_add_version, db_conn_at, db_load, db_load_trash,
     db_write_prompts, db_write_prompts_and_trash, db_write_settings, do_backup_at, gen_id,
     gfs_from_settings, history_cap, history_enabled, list_backups_impl_at, lock, migrate_prompts, parse_import_bytes,
     parse_ui_text_map, read_file_capped, resolved_for_export, restore_selective, sanitize_notes,

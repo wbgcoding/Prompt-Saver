@@ -50,7 +50,7 @@ fn acquire_data_dir_lock_reads_a_fresh_foreign_lock_as_read_only() {
         &data_dir_lock_path(&dir),
         &DataDirLockInfo { host: "OTHER-PC".to_string(), pid: 999, seen: now_secs(), id: String::new(), beat: 0 },
     );
-    acquire_data_dir_lock(&dir, true);
+    acquire_data_dir_lock(&dir);
     assert!(DATA_DIR_READONLY.load(Ordering::Relaxed), "a fresh foreign lock must open the store read-only");
     assert_eq!(
         DATA_DIR_LOCK_HOST.lock().unwrap_or_else(|e| e.into_inner()).as_deref(),
@@ -69,7 +69,7 @@ fn acquire_data_dir_lock_does_not_trust_the_other_machines_clock() {
     // lock stand still for the stale limit, so it is read-only for now.
     let old_seen = now_secs().saturating_sub(DATA_DIR_LOCK_STALE_SECS + 10);
     write_data_dir_lock(&path, &DataDirLockInfo { host: "OTHER-PC".to_string(), pid: 999, seen: old_seen, id: "x".into(), beat: 3 });
-    acquire_data_dir_lock(&dir, true);
+    acquire_data_dir_lock(&dir);
     assert!(DATA_DIR_READONLY.load(Ordering::Relaxed));
     assert_eq!(read_data_dir_lock(&path).unwrap().host, "OTHER-PC", "the foreign lock is left alone");
     let _ = fs::remove_dir_all(&dir);
@@ -87,22 +87,8 @@ fn acquire_data_dir_lock_never_treats_its_own_hostname_as_foreign() {
         &data_dir_lock_path(&dir),
         &DataDirLockInfo { host: local_host_name(), pid: 424_242, seen: now_secs().saturating_sub(DATA_DIR_LOCK_STALE_SECS + 999), id: String::new(), beat: 0 },
     );
-    acquire_data_dir_lock(&dir, true);
+    acquire_data_dir_lock(&dir);
     assert!(!DATA_DIR_READONLY.load(Ordering::Relaxed), "this machine's own old lock must never lock this machine out");
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn acquire_data_dir_lock_does_nothing_while_the_toggle_is_off() {
-    let _g = DdlockGuard::capture();
-    let dir = ddlock_test_dir("toggle-off");
-    write_data_dir_lock(
-        &data_dir_lock_path(&dir),
-        &DataDirLockInfo { host: "OTHER-PC".to_string(), pid: 1, seen: now_secs(), id: String::new(), beat: 0 },
-    );
-    acquire_data_dir_lock(&dir, false);
-    assert!(!DATA_DIR_READONLY.load(Ordering::Relaxed), "dataDirLock off must restore today's behaviour: no read-only state");
-    assert!(DATA_DIR_LOCK_HOST.lock().unwrap_or_else(|e| e.into_inner()).is_none());
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -110,7 +96,7 @@ fn acquire_data_dir_lock_does_nothing_while_the_toggle_is_off() {
 fn refresh_data_dir_lock_keeps_an_owned_lock_fresh() {
     let _g = DdlockGuard::capture();
     let dir = ddlock_test_dir("owned-refresh");
-    acquire_data_dir_lock(&dir, true); // claims it -- no prior lock file
+    acquire_data_dir_lock(&dir); // claims it -- no prior lock file
     assert!(!DATA_DIR_READONLY.load(Ordering::Relaxed));
     let path = data_dir_lock_path(&dir);
     // Back-date the file the way a real clock tick would leave it just before
@@ -129,7 +115,7 @@ fn refresh_data_dir_lock_never_touches_a_foreign_lock_while_read_only() {
     let path = data_dir_lock_path(&dir);
     let foreign_seen = now_secs();
     write_data_dir_lock(&path, &DataDirLockInfo { host: "OTHER-PC".to_string(), pid: 1, seen: foreign_seen, id: String::new(), beat: 0 });
-    acquire_data_dir_lock(&dir, true); // becomes read-only against the fresh foreign lock
+    acquire_data_dir_lock(&dir); // becomes read-only against the fresh foreign lock
     assert!(DATA_DIR_READONLY.load(Ordering::Relaxed));
     refresh_data_dir_lock(&dir); // must be a no-op: this file is not ours to touch
     let after = read_data_dir_lock(&path).expect("a read-only round must not delete the other machine's lock");
@@ -144,7 +130,7 @@ fn a_read_only_tick_that_wins_the_lock_reports_a_takeover_and_keeps_the_flag_up(
     let dir = ddlock_test_dir("takeover-tick");
     let path = data_dir_lock_path(&dir);
     write_data_dir_lock(&path, &DataDirLockInfo { host: "OTHER-PC".to_string(), pid: 1, seen: now_secs(), id: "other".to_string(), beat: 0 });
-    acquire_data_dir_lock(&dir, true);
+    acquire_data_dir_lock(&dir);
     assert!(DATA_DIR_READONLY.load(Ordering::Relaxed));
     assert!(!refresh_data_dir_lock(&dir), "a live foreign lock is no takeover");
     // The old owner is gone: what is left names this machine under another claim.
@@ -155,7 +141,7 @@ fn a_read_only_tick_that_wins_the_lock_reports_a_takeover_and_keeps_the_flag_up(
     assert_eq!(read_data_dir_lock(&path).unwrap().id, lock_claim_id());
     assert!(!refresh_data_dir_lock(&dir), "the next tick is a plain owner refresh, not a second takeover");
     // The reload resolves the lock again (load_store -> acquire_data_dir_lock): that clears the flag.
-    acquire_data_dir_lock(&dir, true);
+    acquire_data_dir_lock(&dir);
     assert!(!DATA_DIR_READONLY.load(Ordering::Relaxed));
     assert!(DATA_DIR_LOCK_OWNED.load(Ordering::Relaxed));
     let _ = fs::remove_dir_all(&dir);

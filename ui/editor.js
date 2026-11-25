@@ -1319,7 +1319,6 @@ export function closeModal() {
 // image, file, screenshot) always holds unsaved work; an edit only when changed.
 export async function confirmDiscardIfDirty() {
   if (modalSaving) return false; // Escape, X, cancel and the backdrop are ignored while the save runs
-  if (!flag("confirmDiscard")) return true;
   const isNew = modalState && modalState.mode !== "edit";
   if (!isNew && modalSnapshot() === modalInitial) return true;
   // Save is the primary answer (Enter saves), Discard the second way out, Keep editing stays.

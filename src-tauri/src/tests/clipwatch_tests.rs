@@ -42,17 +42,17 @@ fn the_clipboard_inbox_takes_up_to_the_character_limit_and_no_more() {
     // Spaces between letters keep the password heuristic out of this test.
     let exact = format!("{}aa", "a ".repeat(CLIP_INBOX_MAX_CHARS / 2 - 1));
     assert_eq!(exact.trim().chars().count(), CLIP_INBOX_MAX_CHARS);
-    assert!(should_store(&exact, 3, false), "200 000 characters are kept");
+    assert!(should_store(&exact, 3), "200 000 characters are kept");
     let over = format!("{exact}b");
     assert_eq!(over.trim().chars().count(), CLIP_INBOX_MAX_CHARS + 1);
-    assert!(!should_store(&over, 3, false), "200 001 characters are skipped");
+    assert!(!should_store(&over, 3), "200 001 characters are skipped");
     // Multi-byte characters count once: 200 000 of them are 600 000 bytes, still in.
-    assert!(should_store(&"€".repeat(CLIP_INBOX_MAX_CHARS), 3, false));
-    assert!(!should_store(&"€".repeat(CLIP_INBOX_MAX_CHARS + 1), 3, false));
+    assert!(should_store(&"€".repeat(CLIP_INBOX_MAX_CHARS), 3));
+    assert!(!should_store(&"€".repeat(CLIP_INBOX_MAX_CHARS + 1), 3));
     // The byte shortcut: far past four bytes a character is out without counting.
-    assert!(!should_store(&"a".repeat(CLIP_INBOX_MAX_CHARS * 4 + 1), 3, false));
-    assert!(!should_store("ab", 3, false), "the minimum length still applies");
-    assert!(should_store("abc", 3, false));
+    assert!(!should_store(&"a".repeat(CLIP_INBOX_MAX_CHARS * 4 + 1), 3));
+    assert!(!should_store("ab", 3), "the minimum length still applies");
+    assert!(should_store("abc", 3));
 }
 
 #[test]

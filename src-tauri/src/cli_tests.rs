@@ -686,7 +686,7 @@ fn settings_set_refuses_every_key_with_its_own_dedicated_writer() {
         "syncDir", "recordingDir", "screenshotDir", "videoExportDir", "secretVaultSalt", "secretVaultVerify",
         "backupPw", "remoteNetworkFilter", "remoteApi", "remoteAllowedRanges", "remotePort", "remoteRateLimit", "remoteTlsShortLived",
         "clipWatcher", "urlSchemeCopyAllowed", "urlScheme", "demoMode", "promptSync",
-        "voiceOnlineOk", "dataDirLock", "clipSkipSecrets",
+        "voiceOnlineOk",
     ] {
         let before = serde_json::to_string(&store.settings).unwrap();
         for value in ["true", "12", "x"] {

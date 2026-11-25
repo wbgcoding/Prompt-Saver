@@ -435,7 +435,7 @@ fn an_owner_refresh_never_overwrites_another_claim() {
 fn the_refresh_tick_drops_ownership_when_someone_else_took_the_lock() {
     let _g = DdlockGuard::capture();
     let dir = ddlock_test_dir("tick-drop");
-    acquire_data_dir_lock(&dir, true);
+    acquire_data_dir_lock(&dir);
     assert!(DATA_DIR_LOCK_OWNED.load(Ordering::Relaxed) && !DATA_DIR_READONLY.load(Ordering::Relaxed));
     let path = data_dir_lock_path(&dir);
     write_data_dir_lock(&path, &lock_info("OTHER-PC", "someone-else", 1, now_secs()));

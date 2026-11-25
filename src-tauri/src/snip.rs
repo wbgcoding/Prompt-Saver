@@ -2258,8 +2258,7 @@ fn move_data_dir_blocking(app: &AppHandle, new: PathBuf) -> Result<String, Strin
     }
     // Re-run the lock decision for the folder just entered, like a fresh load_store(), so a
     // move into or out of a folder someone else holds takes effect at once.
-    let enabled = data_dir_lock_enabled(&lock(&state).settings);
-    acquire_data_dir_lock(&new, enabled);
+    acquire_data_dir_lock(&new);
     Ok(old)
 }
 

@@ -141,7 +141,7 @@ pub(crate) fn run_standalone_with(resolve_dir: impl FnOnce() -> PathBuf, argv: &
     // process that was gone a moment later, which held the app's next start read-only on this
     // machine until the stale limit ran out. A claim this run made is given back when it ends.
     let _lock_release = writes_data_folder(&cmd).then(|| {
-        acquire_data_dir_lock(&dir, data_dir_lock_enabled(&store.settings));
+        acquire_data_dir_lock(&dir);
         OwnedLockRelease(dir.clone())
     });
 

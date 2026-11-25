@@ -978,6 +978,12 @@ pub(crate) fn removed_ui_flag_keys() -> &'static [&'static str] {
         "dragDrop",
         // Saved searches became pins in the recent-searches list.
         "savedSearches",
+        // Safety nets that are always on now.
+        "backupBeforeReset",
+        "backupBeforeDelete",
+        "dataDirLock",
+        "clipSkipSecrets",
+        "confirmDiscard",
     ]
 }
 

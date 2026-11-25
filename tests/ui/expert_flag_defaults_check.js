@@ -5,7 +5,7 @@
 const path = require("path");
 const { pathToFileURL } = require("url");
 
-const DEFAULT_ON_IN_BACKEND = ["dataDirLock"];
+const DEFAULT_ON_IN_BACKEND = ["colorPicker"];
 
 async function main() {
   const cfg = await import(pathToFileURL(path.join(__dirname, "..", "..", "ui", "expertConfig.js")).href);

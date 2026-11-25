@@ -400,12 +400,10 @@ export async function deleteData() {
   await reloadEverything(); // in place: a page reload repaints the whole window
 }
 
-// Expert opt (Standard-an, split so a user who only wants one of the two can
-// switch the other off). Take a safety backup before a destructive reset/delete.
+// Takes a safety backup before a destructive reset/delete.
 // Resolves true when the wipe may go on: no backup wanted, the backup made, or the user chose to
 // continue without one after it failed (Cancel is the default).
 export async function maybeBackupBeforeWipe(kind) {
-  if (!flag(kind === "reset" ? "backupBeforeReset" : "backupBeforeDelete")) return true;
   try {
     await invoke("create_backup", { keep: Math.round(val("backupKeep")) });
     return true;
