@@ -480,7 +480,7 @@ RECENT_PROBE = """
 
 # pinned-searches: one list under the field, pinned rows first with their tags, a recent twin hidden,
 # pinning and unpinning move a row between the two parts.
-PIN_SEED = ('<script>window.__SEED_SETTINGS__ = { ui_texts: {'
+PIN_SEED = ('<script>window.__SEED_SETTINGS__ = { state: {'
             ' recentSearches: JSON.stringify(["Alpha", "Beta"]),'
             ' pinnedSearches: JSON.stringify([{ query: "alpha", tags: ["work"], sort: "" }]) } };</script>')
 PIN_PROBE = """
@@ -508,13 +508,13 @@ PIN_PROBE = """
       await sleep(100);
       rows = [...document.querySelectorAll('.search-suggest:not(.hidden) .search-suggest-item')];
       if (terms(rows) !== 'alpha,Beta') errs.push('pinned-searches: after unpinning the list reads ' + terms(rows) + ', wanted alpha,Beta');
-      if (JSON.parse(core.settings.ui_texts.pinnedSearches || '[]').length) errs.push('pinned-searches: the pin is still stored after unpinning');
+      if (JSON.parse(core.settings.state.pinnedSearches || '[]').length) errs.push('pinned-searches: the pin is still stored after unpinning');
       // Pin the second recent: it becomes the first pinned row.
       pinBtn(rows[1])?.click();
       await sleep(100);
       rows = [...document.querySelectorAll('.search-suggest:not(.hidden) .search-suggest-item')];
       if (terms(rows) !== '*Beta,alpha') errs.push('pinned-searches: after pinning Beta the list reads ' + terms(rows) + ', wanted *Beta,alpha');
-      const stored = JSON.parse(core.settings.ui_texts.pinnedSearches || '[]');
+      const stored = JSON.parse(core.settings.state.pinnedSearches || '[]');
       if (stored.length !== 1 || stored[0].query !== 'Beta' || stored[0].sort !== '' || !Array.isArray(stored[0].tags)) errs.push('pinned-searches: the stored pins read ' + JSON.stringify(stored));
       // The x on a pinned row deletes the pin without moving it to the recents.
       rows[0].querySelector('.search-suggest-del')?.click();

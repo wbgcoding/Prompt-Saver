@@ -492,7 +492,7 @@ fn saved_searches_become_pins() {
     s.migrate();
     assert!(!s.ui_texts.contains_key("savedSearches"));
     assert!(!s.ui_flags.contains_key("savedSearches"));
-    let pins: Vec<serde_json::Value> = serde_json::from_str(s.ui_texts.get("pinnedSearches").unwrap()).unwrap();
+    let pins: Vec<serde_json::Value> = serde_json::from_str(s.state_text("pinnedSearches").unwrap()).unwrap();
     // Newest first; the empty entry and the case-insensitive duplicate (the newer one wins) are gone.
     let shape: Vec<(String, Vec<String>, String)> = pins
         .iter()
@@ -514,16 +514,17 @@ fn saved_searches_become_pins() {
     );
     assert!(pins.iter().all(|p| p.get("name").is_none()));
     // A second run changes nothing.
-    let before = s.ui_texts.get("pinnedSearches").cloned();
+    let before = s.state_text("pinnedSearches").map(String::from);
     s.migrate();
-    assert_eq!(s.ui_texts.get("pinnedSearches").cloned(), before);
+    assert_eq!(s.state_text("pinnedSearches").map(String::from), before);
+    assert!(!s.ui_texts.contains_key("pinnedSearches"), "the pins live in the state, not among the settings");
 
     // Existing pins stay untouched and the old list is still dropped.
     let mut s = Settings::default();
     s.ui_texts.insert("pinnedSearches".into(), "[{\"query\":\"keep\",\"tags\":[],\"sort\":\"\"}]".into());
     s.ui_texts.insert("savedSearches".into(), saved.clone());
     s.migrate();
-    assert_eq!(s.ui_texts.get("pinnedSearches").unwrap(), "[{\"query\":\"keep\",\"tags\":[],\"sort\":\"\"}]");
+    assert_eq!(s.state_text("pinnedSearches").unwrap(), "[{\"query\":\"keep\",\"tags\":[],\"sort\":\"\"}]");
     assert!(!s.ui_texts.contains_key("savedSearches"));
 
     // Recent searches were switched off: pins would be hidden, so the switch turns on.
@@ -539,24 +540,24 @@ fn saved_searches_become_pins() {
     s.ui_flags.insert("savedSearches".into(), false);
     s.migrate();
     assert_eq!(s.ui_flags.get("searchSuggest"), Some(&false));
-    assert!(s.ui_texts.contains_key("pinnedSearches"));
+    assert!(s.state.contains_key("pinnedSearches"));
 
     // At most ten pins; nothing usable stores no key; garbage is dropped without a panic.
     let many: Vec<serde_json::Value> = (0..14).map(|i| serde_json::json!({ "query": format!("q{i}"), "tags": [], "sort": "" })).collect();
     let mut s = Settings::default();
     s.ui_texts.insert("savedSearches".into(), serde_json::Value::Array(many).to_string());
     s.migrate();
-    let pins: Vec<serde_json::Value> = serde_json::from_str(s.ui_texts.get("pinnedSearches").unwrap()).unwrap();
+    let pins: Vec<serde_json::Value> = serde_json::from_str(s.state_text("pinnedSearches").unwrap()).unwrap();
     assert_eq!(pins.len(), 10);
     assert_eq!(pins[0]["query"], "q13");
     let mut s = Settings::default();
     s.ui_texts.insert("savedSearches".into(), "[{\"name\":\"x\",\"query\":\"\",\"tags\":[]}]".into());
     s.migrate();
-    assert!(!s.ui_texts.contains_key("pinnedSearches"));
+    assert!(!s.state.contains_key("pinnedSearches"));
     let mut s = Settings::default();
     s.ui_texts.insert("savedSearches".into(), "not json".into());
     s.migrate();
-    assert!(!s.ui_texts.contains_key("pinnedSearches") && !s.ui_texts.contains_key("savedSearches"));
+    assert!(!s.state.contains_key("pinnedSearches") && !s.ui_texts.contains_key("savedSearches"));
 }
 
 #[test]

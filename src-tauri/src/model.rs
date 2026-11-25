@@ -303,6 +303,11 @@ pub(crate) struct Settings {
     // Expert string options (e.g. copy-feedback font). Missing key = default.
     #[serde(default)]
     pub(crate) ui_texts: HashMap<String, String>,
+    // What the app remembers about its own use (searches, tour seen, panels left open, picked
+    // colours): no setting. A settings export, import and reset leave it alone. Values are bools
+    // (STATE_FLAG_KEYS) or strings (STATE_TEXT_KEYS).
+    #[serde(default)]
+    pub(crate) state: HashMap<String, serde_json::Value>,
     // Seeded once on a genuinely fresh install; never re-seeded after the user deletes everything.
     #[serde(default)]
     pub(crate) examples_seeded: bool,
@@ -460,6 +465,7 @@ impl Default for Settings {
             ui_flags: HashMap::new(),
             ui_values: HashMap::new(),
             ui_texts: HashMap::new(),
+            state: HashMap::new(),
             examples_seeded: false,
             example_prompt_ids: Vec::new(),
             example_prompt_seeds: HashMap::new(),
@@ -1090,7 +1096,30 @@ pub(crate) fn snap_select_value(v: f64, options: &[f64]) -> f64 {
     v.round().clamp(min, crate::ui_ranges::SELECT_CUSTOM_MAX)
 }
 
+// The keys of Settings.state. Flags are bools, texts are strings (JSON or comma-joined lists).
+pub(crate) const STATE_FLAG_KEYS: [&str; 4] = ["tourSeen", "backupListOpen", "storagePanelOpen", "retentionPanelOpen"];
+pub(crate) const STATE_TEXT_KEYS: [&str; 4] = ["recentSearches", "pinnedSearches", "varDefaults", "pickHistory"];
+
+pub(crate) fn is_state_flag_key(key: &str) -> bool {
+    STATE_FLAG_KEYS.contains(&key)
+}
+
+pub(crate) fn is_state_text_key(key: &str) -> bool {
+    STATE_TEXT_KEYS.contains(&key)
+}
+
 impl Settings {
+    // A state text, or None when it was never stored.
+    pub(crate) fn state_text(&self, key: &str) -> Option<&str> {
+        self.state.get(key).and_then(|v| v.as_str())
+    }
+
+    // A state flag, or None when it was never stored (the UI reads it; only tests need it here).
+    #[cfg(test)]
+    pub(crate) fn state_flag(&self, key: &str) -> Option<bool> {
+        self.state.get(key).and_then(|v| v.as_bool())
+    }
+
     pub(crate) fn has_removed_ui_values(&self) -> bool {
         removed_ui_value_keys().iter().any(|k| self.ui_values.contains_key(*k))
             || removed_ui_flag_keys().iter().any(|k| self.ui_flags.contains_key(*k))
@@ -1267,7 +1296,7 @@ impl Settings {
         // the removal below drops it, so it happens once. Pins are only visible with the recent
         // searches switched on, so that switch comes on unless saved searches were switched off.
         if let Some(raw) = self.ui_texts.get("savedSearches") {
-            if !self.ui_texts.contains_key("pinnedSearches") {
+            if !self.ui_texts.contains_key("pinnedSearches") && !self.state.contains_key("pinnedSearches") {
                 if let Ok(old) = serde_json::from_str::<Vec<serde_json::Value>>(raw) {
                     let mut seen: Vec<String> = Vec::new();
                     let mut pins: Vec<serde_json::Value> = Vec::new();
@@ -1300,6 +1329,20 @@ impl Settings {
                 }
             }
         }
+        // The remembered use of the app used to sit among the settings. Rows already moved win.
+        for k in STATE_FLAG_KEYS {
+            if let Some(v) = self.ui_flags.remove(k) {
+                self.state.entry(k.to_string()).or_insert(serde_json::Value::Bool(v));
+            }
+        }
+        for k in STATE_TEXT_KEYS {
+            // The `varDefaults` switch is an expert flag and stays where it is: only its text moves.
+            if let Some(v) = self.ui_texts.remove(k) {
+                self.state.entry(k.to_string()).or_insert(serde_json::Value::String(v));
+            }
+        }
+        // A stored value of the wrong type would break a reader that trusts the kind.
+        self.state.retain(|k, v| (is_state_flag_key(k) && v.is_boolean()) || (is_state_text_key(k) && v.is_string()));
         for k in removed_ui_value_keys() {
             self.ui_values.remove(*k);
         }

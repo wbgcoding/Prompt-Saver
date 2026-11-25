@@ -2016,11 +2016,8 @@ export async function onResetExpert() {
   // below mirrors that.
   const keep = demoActive() ? ["demoMode"] : [];
   const snapshot = { ui_flags: settings.ui_flags, ui_values: settings.ui_values, ui_texts: settings.ui_texts };
-  // UI-state flags (tour seen, open panels) are not expert options: the backend keeps them
-  // (UI_STATE_FLAGS in update.rs), so does the mirror.
-  const UI_STATE_FLAGS = ["tourSeen", "backupListOpen", "storagePanelOpen", "retentionPanelOpen"];
-  const uiState = Object.entries(settings.ui_flags || {}).filter(([k]) => UI_STATE_FLAGS.includes(k));
-  settings.ui_flags = Object.fromEntries([...uiState, ...keep.map((k) => [k, true])]);
+  // The remembered app state (tour seen, open panels, pins) sits in settings.state: no reset touches it.
+  settings.ui_flags = Object.fromEntries(keep.map((k) => [k, true]));
   settings.ui_values = {};
   settings.ui_texts = {};
   let refused = false;

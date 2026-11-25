@@ -634,7 +634,7 @@ SECTION = """\
         firstDel.click();
         await sleep(100);
         let list528;
-        try { list528 = JSON.parse(SETTINGS.ui_texts.recentSearches || '[]'); } catch (e) { list528 = null; }
+        try { list528 = JSON.parse(SETTINGS.state.recentSearches || '[]'); } catch (e) { list528 = null; }
         if (!Array.isArray(list528) || list528.length !== beforeCount - 1) {
           out.errors.push('528: deleting one recent term did not shrink recentSearches by one');
         }
@@ -652,7 +652,7 @@ SECTION = """\
       if (clearBtn) clearBtn.click();
       await sleep(100);
       let list528b;
-      try { list528b = JSON.parse(SETTINGS.ui_texts.recentSearches || '[]'); } catch (e) { list528b = null; }
+      try { list528b = JSON.parse(SETTINGS.state.recentSearches || '[]'); } catch (e) { list528b = null; }
       if (!Array.isArray(list528b) || list528b.length !== 0) {
         out.errors.push('528: clear all did not empty recentSearches in the stub settings');
       }

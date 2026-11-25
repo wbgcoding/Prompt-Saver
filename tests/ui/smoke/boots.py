@@ -170,11 +170,11 @@ TOUR_FIRSTRUN_PROBE = """
       await sleep(200);
       if (visible(tourEl)) errs.push(mode + ': the tour did not close');
       const calls = window.__SMOKE_ARGS__ || [];
-      const tourSeenCall = calls.find((c) => c[0] === 'set_ui_flag' && c[1] && c[1].key === 'tourSeen');
-      if (!tourSeenCall || tourSeenCall[1].enabled !== true) {
+      const tourSeenCall = calls.find((c) => c[0] === 'set_state' && c[1] && c[1].key === 'tourSeen');
+      if (!tourSeenCall || tourSeenCall[1].value !== true) {
         errs.push(mode + ': tourSeen was not written on close');
       }
-      const others = calls.filter((c) => c !== tourSeenCall && /^set_(ui_flag|autostart|auto_update|minimize_on_close)$/.test(c[0]));
+      const others = calls.filter((c) => c !== tourSeenCall && /^set_(ui_flag|state|autostart|auto_update|minimize_on_close)$/.test(c[0]));
       if (others.length) errs.push(mode + ': closing the tour wrote more than tourSeen: ' + JSON.stringify(others.map((c) => c[0])));
     }
   } catch (e) { errs.push(mode + ': probe: ' + e.message); }

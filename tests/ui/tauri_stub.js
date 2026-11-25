@@ -244,7 +244,7 @@ const SETTINGS = {
   // window has something to draw.
   // F26 is on too, so the pipette shows in the composer bar and its gated expert
   // rows (notation, magnifier zoom) actually render.
-  // tourSeen: true -- this fixture models an existing, already-onboarded install
+  // state.tourSeen: true -- this fixture models an existing, already-onboarded install
   // (a non-empty library, real settings), so the first-run tour must not pop
   // open under every later check the way it would for a genuinely fresh one.
   // snipTextPlate: false models the same kind of existing install, from before
@@ -255,10 +255,7 @@ const SETTINGS = {
     // The statistics checks read a dashboard that is switched on; a fresh install starts
     // with it off (the dedicated probe seeds that case).
     usageStats: true,
-    // 455/390: the dedicated first-run-tour probe boots with tourSeen unset so
-    // maybeOpenFirstRunTour actually opens the draft-buffered path -- every other
-    // boot keeps it true, same reasoning as secretPrompts/demoMode above.
-    colorPicker: true, tourSeen: !window.__TOUR_FIRSTRUN_TEST__, snipTextPlate: false, archiveTag: true,
+    colorPicker: true, snipTextPlate: false, archiveTag: true,
     // 458: off by default like the real flag -- the dedicated secret-vault probe
     // turns it on to reach the editor's confidential toggle. It also turns
     // autoPaste off there: two clicks close together on the same still-locked
@@ -273,7 +270,12 @@ const SETTINGS = {
   // A probe that needs non-default expert values seeds them before this file
   // loads (window.__SEED_UI_VALUES__ / __SEED_UI_TEXTS__); every other run
   // keeps the empty defaults.
-  ui_values: { ...(window.__SEED_UI_VALUES__ || {}) }, ui_texts: { ...(window.__SEED_UI_TEXTS__ || {}) }, dup_ignored: [],
+  ui_values: { ...(window.__SEED_UI_VALUES__ || {}) }, ui_texts: { ...(window.__SEED_UI_TEXTS__ || {}) },
+  // 455/390: the dedicated first-run-tour probe boots with tourSeen unset so maybeOpenFirstRunTour
+  // actually opens the draft-buffered path -- every other boot keeps it true, same reasoning as
+  // secretPrompts/demoMode above. The app's own memory lives apart from the settings.
+  state: { tourSeen: !window.__TOUR_FIRSTRUN_TEST__ },
+  dup_ignored: [],
   // 428: p1 also has a canned entry in last_edited_map below, so it is the one
   // fixture with BOTH a copy and an edit timestamp; p2 (untouched) has neither.
   usage: { p1: 3 }, last_used: { p1: 1700000000 },
@@ -310,9 +312,9 @@ for (const f of SETTINGS.tile_folders) for (const m of f.members) delete LAYOUT[
 
 // A probe that needs a non-default setting at boot (a window that reads its
 // values once, like the video editor) sets window.__SEED_SETTINGS__ before this
-// file loads; each of its ui_flags / ui_values / ui_texts maps is merged in.
+// file loads; each of its ui_flags / ui_values / ui_texts / state maps is merged in.
 if (window.__SEED_SETTINGS__) {
-  for (const k of ["ui_flags", "ui_values", "ui_texts"]) {
+  for (const k of ["ui_flags", "ui_values", "ui_texts", "state"]) {
     Object.assign(SETTINGS[k], window.__SEED_SETTINGS__[k] || {});
   }
   if (window.__SEED_SETTINGS__.language) SETTINGS.language = window.__SEED_SETTINGS__.language;
@@ -402,6 +404,7 @@ const RESULTS = {
   set_ui_flag: (a) => { SETTINGS.ui_flags[a.key] = a.enabled; return null; },
   set_ui_value: (a) => { SETTINGS.ui_values[a.key] = a.value; return null; },
   set_ui_text: (a) => { SETTINGS.ui_texts[a.key] = a.value; return null; },
+  set_state: (a) => { SETTINGS.state[a.key] = a.value; return null; },
   // Security pass 348: the folder-authority settings moved off the generic
   // set_ui_text path onto their own dedicated setters, each taking the folder
   // string the pick_folder dialog already returned.

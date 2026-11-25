@@ -18,6 +18,7 @@ mod md_sync_2;
 mod md_sync_multi;
 mod storage_1;
 mod storage_2;
+mod app_state;
 mod diff_writes;
 mod data_lock;
 // The data-folder lock is process-wide state; the command-line tests serialize on the same guard.

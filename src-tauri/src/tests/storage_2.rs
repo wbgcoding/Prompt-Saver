@@ -861,16 +861,16 @@ fn reset_expert_keeps_the_keys_and_drops_the_preferences() {
     s.ui_texts.insert("copyFont".to_string(), "mono".into());
     s.ui_flags.insert("clipWatcher".to_string(), true);
     s.ui_flags.insert("promptHotkeys".to_string(), false);
-    s.ui_flags.insert("tourSeen".to_string(), true);
-    s.ui_flags.insert("storagePanelOpen".to_string(), true);
+    s.state.insert("tourSeen".to_string(), serde_json::Value::Bool(true));
+    s.state.insert("storagePanelOpen".to_string(), serde_json::Value::Bool(true));
     s.ui_flags.insert("demoMode".to_string(), true);
     s.ui_values.insert("trayRecentN".to_string(), 9.0);
     reset_expert_settings(&mut s);
     assert_eq!(s.ui_flags.get("demoMode"), Some(&true), "a running demo session keeps its marker in the same write");
-    assert_eq!(s.ui_flags.get("tourSeen"), Some(&true), "the tour stays seen");
-    assert_eq!(s.ui_flags.get("storagePanelOpen"), Some(&true), "an open panel stays open");
+    assert_eq!(s.state_flag("tourSeen"), Some(true), "the tour stays seen");
+    assert_eq!(s.state_flag("storagePanelOpen"), Some(true), "an open panel stays open");
     assert!(!s.ui_flags.contains_key("clipWatcher") && !s.ui_flags.contains_key("promptHotkeys"));
-    assert_eq!(s.ui_flags.len(), 3, "only the demo marker and the two UI-state flags are left");
+    assert_eq!(s.ui_flags.len(), 1, "only the demo marker is left among the flags");
     s.ui_flags.clear();
     for (k, v) in [(SECRET_SALT_KEY, "salt"), (SECRET_VERIFY_KEY, "verify"), (BACKUP_PW_KEY, "sealed")] {
         assert_eq!(s.ui_texts.get(k).map(String::as_str), Some(v), "{k} must survive");

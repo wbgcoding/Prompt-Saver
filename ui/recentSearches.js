@@ -1,8 +1,8 @@
 // The one recent-search list shared by the library, the journal and the global search.
-// Terms live in ui_texts (encrypted like the rest of the settings), newest first, deduped
+// Terms live in settings.state (encrypted like the rest of the settings), newest first, deduped
 // case-insensitively, capped at the searchListMax expert value. Pinned searches live beside
 // them in their own key, newest first, at most 10, and hide a recent twin.
-import { flag, invoke, settings, t, val } from "./core.js";
+import { flag, invoke, saveState, settings, stateText, t, val } from "./core.js";
 
 const KEY = "recentSearches";
 const PIN_KEY = "pinnedSearches";
@@ -30,9 +30,15 @@ function rsDedupe(list) {
 }
 
 function rsWrite(key, value) {
-  if (settings.ui_texts?.[key] === value) return;
-  settings.ui_texts = { ...(settings.ui_texts || {}), [key]: value };
-  invoke("set_ui_text", { key, value }).catch(() => {});
+  if (OLD_KEYS.includes(key)) {
+    // An old per-field list is only ever emptied, and it still sits among the texts.
+    if (settings.ui_texts?.[key] === value) return;
+    settings.ui_texts = { ...(settings.ui_texts || {}), [key]: value };
+    invoke("set_ui_text", { key, value }).catch(() => {});
+    return;
+  }
+  if (stateText(key) === value) return;
+  saveState(key, value);
 }
 
 // Keeps entries until searchListMax terms that no pin holds are in. A pinned twin met on the
@@ -62,14 +68,14 @@ function rsMigrate() {
   const texts = settings.ui_texts || {};
   const old = OLD_KEYS.filter((k) => texts[k]);
   if (!old.length) return;
-  const merged = rsDedupe([KEY, ...OLD_KEYS].flatMap((k) => rsParse(texts[k])));
+  const merged = rsDedupe([KEY, ...OLD_KEYS].flatMap((k) => rsParse(k === KEY ? stateText(KEY) : texts[k])));
   rsSave(merged);
   for (const k of old) rsWrite(k, "");
 }
 
 function rsStored() {
   rsMigrate();
-  return rsCap(rsParse(settings.ui_texts?.[KEY]));
+  return rsCap(rsParse(stateText(KEY)));
 }
 
 // ---- Pinned searches: {query, tags (lowercase keys, sorted), sort}, newest first ----
@@ -83,7 +89,7 @@ const pinKey = (e) => e.query.toLowerCase() + "\u0000" + e.tags.join(",");
 
 function pinStored() {
   try {
-    const a = JSON.parse(settings.ui_texts?.[PIN_KEY] || "[]");
+    const a = JSON.parse(stateText(PIN_KEY) || "[]");
     if (!Array.isArray(a)) return [];
     const seen = new Set();
     const out = [];
@@ -135,7 +141,7 @@ export function recentList() {
   if (!flag("searchSuggest")) return [];
   rsMigrate();
   const pinned = new Set(pinStored().map((e) => e.query.toLowerCase()));
-  return rsParse(settings.ui_texts?.[KEY]).filter((x) => !pinned.has(x.toLowerCase())).slice(0, val("searchListMax"));
+  return rsParse(stateText(KEY)).filter((x) => !pinned.has(x.toLowerCase())).slice(0, val("searchListMax"));
 }
 
 export function rememberSearch(term) {

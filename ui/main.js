@@ -4,7 +4,7 @@ import EN from "./i18n/en.js";
 import { FOLDER_SVG, fmtBytes, trapTabWithin } from "./floatShared.js";
 import { confirmDialog, infoDialog, dismissConfirm, initDialogs } from "./dialog.js";
 import { assignVarsWindowPending, varsWindowPending } from "./promptVars.js";
-import { $, applyBrand, appVersion, assignAppVersion, autoGrow, closeColorPop, colorPop, ctxEl, demoActive, errToast, flag, hideRestoringFocus, ICON_WARN, inputEl, invoke, LANG, libraryEl, listen, modal, noticeToast, prompts, setStatusText, settings, settingsEl, t, toast, wireColorPop } from "./core.js";
+import { $, applyBrand, appVersion, assignAppVersion, autoGrow, closeColorPop, colorPop, ctxEl, demoActive, errToast, flag, hideRestoringFocus, ICON_WARN, inputEl, invoke, LANG, libraryEl, listen, modal, noticeToast, prompts, setStatusText, settings, settingsEl, stateFlag, t, toast, wireColorPop } from "./core.js";
 import { assignTabDragBlockClick, bindViews, closeMiniMenu, closeViewModal, miniMenu, renderGrid, seedExamplesIfNeeded, switchToView, viewModal, viewOrder, wireNumPop, wireViews } from "./views.js";
 import { bindCopyFlow, onPromptHotkey, wireCopyFlow } from "./copyFlow.js";
 import { applyMissingFiles, fitAllTiles, fitCache, pollMissingFiles, wireTiles } from "./tiles.js";
@@ -428,7 +428,7 @@ async function warnSettingsWriteFailed() {
 // to check for it here by the time init() runs.
 async function maybeOpenFirstRunTour(sealWarned) {
   if (sealWarned) return; // retried next launch: tourSeen was never written
-  if (settings.ui_flags?.tourSeen) return;
+  if (stateFlag("tourSeen")) return;
   if (!flag("firstRunTour")) return;
   await openTour();
 }

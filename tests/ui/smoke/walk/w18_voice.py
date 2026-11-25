@@ -299,7 +299,7 @@ SECTION = """\
         await sleep(120);
         if (!confirmModal.classList.contains('hidden')) out.errors.push('Tour: Escape opened a confirm dialog');
         if (!tourEl.classList.contains('hidden')) out.errors.push('Tour: Escape did not close the tour');
-        if (!window.__SMOKE_CALLS__.includes('set_ui_flag')) out.errors.push('Tour: Escape did not write tourSeen');
+        if (!window.__SMOKE_CALLS__.includes('set_state')) out.errors.push('Tour: Escape did not write tourSeen');
         const tourSkipToast = document.getElementById('toast');
         if (!/Tour skipped|Einf.hrung .bersprungen/.test(tourSkipToast.textContent) || !tourSkipToast.querySelector('.toast-btn')) {
           out.errors.push('Tour: Escape did not show the "Tour skipped" toast with an Undo button');

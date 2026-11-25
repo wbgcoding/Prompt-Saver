@@ -207,6 +207,7 @@
     "allow-set-ui-flag",
     "allow-set-ui-value",
     "allow-set-ui-text",
+    "allow-set-state",
     "allow-set-screenshot-dir",
     "allow-set-video-export-dir",
     "allow-set-recording-dir",

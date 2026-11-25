@@ -1,5 +1,5 @@
 // Backup dialog: storage and retention panels, restore and selective restore.
-import { $, armButton, DISARM_MS, disarmButton, EMPTY_VALUE, errText, errToast, flag, gateOpen, invoke, LANG, LOCK_SVG, optFlag, settings, t, toast, undoToast, val, withTaskbarBusy } from "./core.js";
+import { $, armButton, DISARM_MS, disarmButton, EMPTY_VALUE, errText, errToast, flag, gateOpen, invoke, LANG, LOCK_SVG, optFlag, saveState, settings, t, toast, undoToast, val, withTaskbarBusy } from "./core.js";
 import { applyFlags, applyValues, rowResetBtn, withTip } from "./expertMenu.js";
 import { EXPERT_SELECTS, EXPERT_VALUES } from "./expertConfig.js";
 import { openScreenshotManager, openVideoCleanup } from "./recordingTools.js";
@@ -73,17 +73,10 @@ export function closeBackups() {
   backupPwDraft = ""; // never keep an unsaved password around after the dialog is gone
 }
 
-// Remembered UI state (which panel sections are expanded). Kept in ui_flags so it
-// survives a restart; the key is not in OPT_FLAG_LABELS, so it never shows up as an
-// expert toggle and applyFlags() ignores it.
-// The write failure is swallowed on purpose, wherever this is called (including
-// tourSeen): every key is a one-off memory of what the user saw or had open, never typed
-// data. A lost write only collapses a panel or reopens the tour once; an error toast at
-// that moment would be worse than the failure.
-export async function saveUiState(key, on) {
-  settings.ui_flags = { ...(settings.ui_flags || {}), [key]: on };
-  await invoke("set_ui_flag", { key, enabled: on }).catch(() => {});
-}
+// Remembered UI state (which panel sections are expanded, tour seen). Kept in settings.state, so
+// it survives a restart and never shows up as an expert toggle. The write failure is swallowed
+// on purpose (see saveState).
+export const saveUiState = saveState;
 
 // Label key per storage-breakdown row, in the order the backend returns them.
 export const STORAGE_ROW_LABELS = {

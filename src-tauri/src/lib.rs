@@ -981,6 +981,7 @@ pub fn run() {
             update::set_ui_flag,
             update::set_ui_value,
             update::set_ui_text,
+            update::set_state,
             update::set_screenshot_dir,
             update::set_video_export_dir,
             update::set_recording_dir,

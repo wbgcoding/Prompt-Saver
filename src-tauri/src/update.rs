@@ -255,6 +255,9 @@ pub(crate) fn set_ui_flag(app: AppHandle, state: State<Db>, key: String, enabled
     if key == "demoMode" {
         return Err("demo-mode-flag".to_string());
     }
+    if is_state_flag_key(&key) {
+        return Err("state-flag".to_string());
+    }
     let is_hotkeys = key == "promptHotkeys";
     let is_tray = key == "trayRecent" || key == "trayFavs" || key == TRAY_CUSTOM_MENU_KEY;
     let is_folders = key == "folders";
@@ -378,8 +381,8 @@ pub(crate) fn is_protected_folder_key(key: &str) -> bool {
 }
 
 // Text rows with their own validated writer (folders, sealed backup password, vault salt
-// and verifier) or none at all (leftover receiver rows): the generic string setter never
-// writes them.
+// and verifier, the remembered app state with set_state) or none at all (leftover receiver
+// rows): the generic string setter never writes them.
 pub(crate) fn is_generic_text_write_denied(key: &str) -> bool {
     is_machine_text_key(key) || is_vault_key(key)
 }
@@ -405,6 +408,40 @@ pub(crate) fn set_ui_text(app: AppHandle, state: State<Db>, key: String, value: 
     if notify {
         notify_float_settings(&app);
     }
+}
+
+// Remember something about the app's own use (Settings.state): a flag is a bool, a text a string,
+// nothing else. Unknown keys are refused so the map cannot grow without bound.
+pub(crate) const MAX_STATE_TEXT_BYTES: usize = 256 * 1024;
+
+pub(crate) fn state_value_accepted(key: &str, value: &serde_json::Value) -> Result<(), String> {
+    if is_state_flag_key(key) {
+        return if value.is_boolean() { Ok(()) } else { Err(format!("{key} takes true or false")) };
+    }
+    if is_state_text_key(key) {
+        return match value.as_str() {
+            Some(s) if s.len() <= MAX_STATE_TEXT_BYTES => Ok(()),
+            Some(_) => Err(format!("{key} is too long")),
+            None => Err(format!("{key} takes text")),
+        };
+    }
+    Err(format!("{key} is not a state key"))
+}
+
+#[tauri::command(async)]
+pub(crate) fn set_state(app: AppHandle, state: State<Db>, key: String, value: serde_json::Value) -> Result<(), String> {
+    state_value_accepted(&key, &value)?;
+    let notify = value.is_string();
+    {
+        let mut store = lock(&state);
+        store.settings.state.insert(key, value);
+        save_settings(&app, &store.settings);
+    }
+    // The float windows share the pick history and the saved searches only through the store.
+    if notify {
+        notify_float_settings(&app);
+    }
+    Ok(())
 }
 
 // Dedicated setter for the screenshot save folder: the expert menu's "Change" button calls
@@ -448,9 +485,6 @@ pub(crate) fn set_recording_dir(app: AppHandle, state: State<Db>, dir: String) -
     Ok(())
 }
 
-// Flags the UI writes to remember what the user saw or had open (saveUiState); none is an expert option.
-pub(crate) const UI_STATE_FLAGS: [&str; 4] = ["tourSeen", "backupListOpen", "storagePanelOpen", "retentionPanelOpen"];
-
 // Flags a full reset keeps although they are not UI state: the demo marker. A running demo
 // session is a sample store, and it must never be saved without the marker (the boot heal and
 // the multi-instance guard would take it for a real library).
@@ -461,9 +495,9 @@ pub(crate) const RESET_KEEPS_FLAGS: [&str; 1] = ["demoMode"];
 // verifier (the confidential prompts are sealed with it).
 pub(crate) fn reset_expert_settings(settings: &mut Settings) {
     let fresh = settings_after_reset(settings);
-    // The remembered UI state (tour seen, panels left open) is no expert option: a reset keeps it,
-    // and the demo marker, so the one write never leaves a demo store without it.
-    settings.ui_flags.retain(|k, _| UI_STATE_FLAGS.contains(&k.as_str()) || RESET_KEEPS_FLAGS.contains(&k.as_str()));
+    // The demo marker stays, so the one write never leaves a demo store without it. The remembered
+    // app state (tour seen, panels left open, pins) is not in these maps and is not touched.
+    settings.ui_flags.retain(|k, _| RESET_KEEPS_FLAGS.contains(&k.as_str()));
     settings.ui_values = fresh.ui_values;
     settings.ui_texts = fresh.ui_texts;
 }

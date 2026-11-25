@@ -32,7 +32,8 @@ ALLOW = {
     ],
     "an input only this app's own UI builds, never a user-typed value": [
         "bad drop position", "bad height", "bad width", "bad payload", "bad popover size", "bad values",
-        "bad-action", "demo-mode-flag", "no window geometry", "invalid recording target", "invalid update source",
+        "bad-action", "demo-mode-flag", "state-flag", "{key} is not a state key", "{key} is too long",
+        "{key} takes text", "{key} takes true or false", "no window geometry", "invalid recording target", "invalid update source",
         "invalid number", "invalid OCR capability name", "unknown OCR capability name",
         "invalid speech capability name", "unknown speech capability name",
         "unknown audio source: {source}", "unknown-tool", "no pick session",

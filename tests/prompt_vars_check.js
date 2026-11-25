@@ -39,6 +39,12 @@ async function main() {
     INVOKE_RESULT: {},
     LANG: "en",
     settings: {},
+    stateText: (k) => (typeof sb.settings.state?.[k] === "string" ? sb.settings.state[k] : ""),
+    saveState: (key, value) => {
+      sb.settings.state = { ...(sb.settings.state || {}), [key]: value };
+      calls.push(["set_state", { key, value }]);
+      return Promise.resolve();
+    },
     t: (k) => "T:" + k,
     toast: (m) => toasts.push(m),
     TOOLTIP_PREVIEW_CHARS: 20,
@@ -369,9 +375,9 @@ async function main() {
   // ---- remembered and fixed value stores
   sb.settings = {};
   check("remembered vars default", api.readRememberedVars(), {});
-  sb.settings = { ui_texts: { varDefaults: '{"a":"1"}' } };
+  sb.settings = { state: { varDefaults: '{"a":"1"}' } };
   check("remembered vars read", api.readRememberedVars(), { a: "1" });
-  sb.settings = { ui_texts: { varDefaults: "{broken" } };
+  sb.settings = { state: { varDefaults: "{broken" } };
   check("remembered vars garbage reads as empty", api.readRememberedVars(), {});
   sb.settings = { ui_texts: { varFixed: '{"b":"2"}' } };
   check("fixed vars read", api.readFixedVars(), { b: "2" });
@@ -380,14 +386,15 @@ async function main() {
   sb.settings = {};
   calls.length = 0;
   api.saveRememberedVars({ a: "1" }, {});
-  check("saveRememberedVars stores json", sb.settings.ui_texts.varDefaults, '{"a":"1"}');
-  check("saveRememberedVars tells the backend", calls[0], ["set_ui_text", { key: "varDefaults", value: '{"a":"1"}' }]);
+  check("saveRememberedVars stores json", sb.settings.state.varDefaults, '{"a":"1"}');
+  check("saveRememberedVars tells the backend", calls[0], ["set_state", { key: "varDefaults", value: '{"a":"1"}' }]);
   calls.length = 0;
   api.saveRememberedVars({ a: "1" }, { a: "1" });
   check("saveRememberedVars with no change writes nothing", calls.length, 0);
-  sb.settings = { ui_texts: { other: "keep" } };
+  sb.settings = { ui_texts: { other: "keep" }, state: { tourSeen: true } };
   api.saveRememberedVars({ z: "9" }, {});
   check("saveRememberedVars keeps other texts", sb.settings.ui_texts.other, "keep");
+  check("saveRememberedVars keeps other state", sb.settings.state.tourSeen, true);
   calls.length = 0;
   sb.settings = {};
   api.saveFixedVars({ b: "2" });

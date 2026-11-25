@@ -36,7 +36,7 @@ pub(crate) fn rgb_to_hex(r: u8, g: u8, b: u8) -> String {
 
 // The last picked colours, newest first. Recorded here, not in the overlay page, because
 // this side knows what reached the clipboard and a reloaded webview cannot lose it. In
-// memory for the session, mirrored into ui_texts["pickHistory"] (comma-joined hex) so it
+// memory for the session, mirrored into state["pickHistory"] (comma-joined hex) so it
 // survives a restart.
 pub(crate) const PICK_HISTORY_DEFAULT: usize = 5;
 pub(crate) static PICK_HISTORY: Mutex<Vec<[u8; 3]>> = Mutex::new(Vec::new());
@@ -80,7 +80,7 @@ pub(crate) fn load_pick_history(settings: &Settings) {
     let max = pick_history_max(settings);
     let mut hist = PICK_HISTORY.lock().unwrap_or_else(|e| e.into_inner());
     hist.clear();
-    if let Some(saved) = settings.ui_texts.get("pickHistory") {
+    if let Some(saved) = settings.state_text("pickHistory") {
         hist.extend(saved.split(',').filter_map(hex_to_rgb));
         hist.truncate(max);
     }
@@ -219,8 +219,8 @@ pub(crate) async fn pick_color(app: AppHandle, state: State<'_, SnipState>, x: i
         record_pick(rgb, pick_history_max(&store.settings));
         store
             .settings
-            .ui_texts
-            .insert("pickHistory".to_string(), pick_history_hex().join(","));
+            .state
+            .insert("pickHistory".to_string(), serde_json::Value::String(pick_history_hex().join(",")));
         save_settings(&app, &store.settings);
     } else {
         record_pick(rgb, PICK_HISTORY_DEFAULT);

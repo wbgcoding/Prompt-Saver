@@ -1,5 +1,5 @@
 // Statistics, duplicate finder, compare view, trash, error log.
-import { $, assignLibraryTab, assignPrompts, assignSettings, errToast, EXPERT_ACTIONS, flag, hideToast, invoke, LANG, libraryEl, optFlag, prompts, rememberOpener, settings, t, toast, txt, undoToast, val } from "./core.js";
+import { $, assignLibraryTab, assignPrompts, assignSettings, errToast, EXPERT_ACTIONS, flag, hideToast, invoke, LANG, libraryEl, optFlag, prompts, rememberOpener, settings, stateFlag, t, toast, txt, undoToast, val } from "./core.js";
 import { EXPERT_VALUES } from "./expertConfig.js";
 import { applyFlags, applyValues, jumpToExpertSetting, renderExpert, rowResetBtn } from "./expertMenu.js";
 import { loadPalette, refreshColorUI } from "./theme.js";
@@ -23,7 +23,7 @@ export function statSection(text) {
 // Collapsible section head (chevron) shared by the backup and statistics panels: it
 // folds `contentEl` away and remembers the state under `stateKey`.
 export function collapsibleHead(labelText, contentEl, stateKey) {
-  const open = optFlag(stateKey);
+  const open = stateFlag(stateKey, true); // an untouched panel starts open
   const h = document.createElement("button");
   h.type = "button";
   h.className = "stat-section backup-list-head" + (open ? " open" : "");

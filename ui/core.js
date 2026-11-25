@@ -690,6 +690,22 @@ export const flag = (key) => (settings.ui_flags?.[key] ?? shipsOn(key)) !== fals
 // Demo mode is not a setting: the start argument --demo points the app at a sample library,
 // and that library's settings carry this marker. No row, no way to write it from the window.
 export const demoActive = () => settings.ui_flags?.demoMode === true;
+// What the app remembers about its own use (tour seen, panels left open, searches, pins) lives in
+// settings.state, apart from the settings: an export, import and reset never touch it. The
+// write failure is swallowed on purpose: a lost write only collapses a panel or reopens the
+// tour once, and an error toast at that moment would be worse.
+export const stateFlag = (key, dflt = false) => {
+  const v = settings.state?.[key];
+  return typeof v === "boolean" ? v : dflt;
+};
+export const stateText = (key) => {
+  const v = settings.state?.[key];
+  return typeof v === "string" ? v : "";
+};
+export async function saveState(key, value) {
+  settings.state = { ...(settings.state || {}), [key]: value };
+  await invoke("set_state", { key, value }).catch(() => {});
+}
 export const val = (key) => {
   const cfg = EXPERT_VALUES[key] || EXPERT_SELECTS[key]; // selects live in ui_values too
   const raw = settings.ui_values?.[key];

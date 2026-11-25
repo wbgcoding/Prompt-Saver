@@ -2346,7 +2346,7 @@ fn load_store_inner(app: &AppHandle) -> Store {
         // An existing install never sees the first-run tour; the tour's own Finish/Skip would never
         // write the flag for a store discovered this way.
         if tour_should_be_marked_seen(!store.prompts.is_empty(), store.settings.examples_seeded) {
-            store.settings.ui_flags.entry("tourSeen".to_string()).or_insert(true);
+            store.settings.state.entry("tourSeen".to_string()).or_insert(serde_json::Value::Bool(true));
         }
         // A purge whose version-history DELETE failed is not retried by the purge itself, so the
         // text would stay in prompt_versions. Only when no JSON fallback is waiting, so the tables
@@ -2394,7 +2394,7 @@ fn load_store_inner(app: &AppHandle) -> Store {
     SETTINGS_LOCKED.store(settings_unreadable, Ordering::Relaxed);
     acquire_data_dir_lock(&dir);
     if tour_should_be_marked_seen(!store.prompts.is_empty(), store.settings.examples_seeded) {
-        store.settings.ui_flags.entry("tourSeen".to_string()).or_insert(true);
+        store.settings.state.entry("tourSeen".to_string()).or_insert(serde_json::Value::Bool(true));
     }
     store.normalize_folders();
     sweep_trash(app, &mut store); // no-op here (fallback path never loads trash), kept for symmetry

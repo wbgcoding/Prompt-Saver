@@ -139,7 +139,7 @@ ACTS = {
     "library": "$('library-btn').click(); await sleep(400);",
     "history": "$('library-btn').click(); await sleep(400); $('library-tab-history').click(); await sleep(400);",
     # The library search dropdown with two pinned searches (one with tags) over three recent terms.
-    "library_pins": "const core = await import('./core.js'); core.settings.ui_texts = { ...core.settings.ui_texts, recentSearches: JSON.stringify(['Invoice', 'Weekly report', 'Beta']), pinnedSearches: JSON.stringify([{ query: 'meeting notes', tags: ['work', 'weekly', 'team'], sort: '' }, { query: '', tags: ['private'], sort: '' }]) };"
+    "library_pins": "const core = await import('./core.js'); core.settings.state = { ...core.settings.state, recentSearches: JSON.stringify(['Invoice', 'Weekly report', 'Beta']), pinnedSearches: JSON.stringify([{ query: 'meeting notes', tags: ['work', 'weekly', 'team'], sort: '' }, { query: '', tags: ['private'], sort: '' }]) };"
                       "$('library-btn').click(); await sleep(400); $('library-q').dispatchEvent(new Event('pointerdown')); await sleep(300);",
     "tilemenu": TILE_MENU,
     "movefolder": TILE_MENU + "document.querySelector('#ctx [data-act=\"moveToFolder\"]').click(); await sleep(300);",

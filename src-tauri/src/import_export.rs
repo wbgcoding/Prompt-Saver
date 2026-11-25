@@ -99,11 +99,8 @@ pub(crate) fn split_variants(joined: &str) -> (String, Vec<String>) {
 // name ({?@date}, {?@uuid}, ...) stays as written: its value only exists at the moment of
 // copy.
 pub(crate) fn parse_ui_text_map(settings: &Settings, key: &str) -> HashMap<String, String> {
-    settings
-        .ui_texts
-        .get(key)
-        .and_then(|s| serde_json::from_str::<HashMap<String, String>>(s).ok())
-        .unwrap_or_default()
+    let raw = if is_state_text_key(key) { settings.state_text(key) } else { settings.ui_texts.get(key).map(String::as_str) };
+    raw.and_then(|s| serde_json::from_str::<HashMap<String, String>>(s).ok()).unwrap_or_default()
 }
 
 // Same token shape as the frontend's VAR_RE: `{?` + a body that starts with a

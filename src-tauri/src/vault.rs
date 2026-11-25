@@ -802,6 +802,7 @@ pub(crate) async fn export_all(app: AppHandle, state: State<'_, Db>) -> Result<u
         flush_settings(&app, &store.settings);
         let mut backup_settings = store.settings.clone();
         strip_remote_secrets(&mut backup_settings.ui_texts);
+        backup_settings.state.clear();
         let backup = Backup {
             prompts: store.prompts.clone(),
             settings: backup_settings,
@@ -1036,7 +1037,7 @@ pub(crate) const IMPORT_DENIED_FLAGS: [&str; 10] = [
 ];
 
 pub(crate) fn is_import_denied_flag(key: &str) -> bool {
-    key.starts_with("remote") || IMPORT_DENIED_FLAGS.contains(&key)
+    key.starts_with("remote") || IMPORT_DENIED_FLAGS.contains(&key) || is_state_flag_key(key)
 }
 
 pub(crate) fn is_import_denied_value(key: &str) -> bool {
@@ -1045,9 +1046,10 @@ pub(crate) fn is_import_denied_value(key: &str) -> bool {
 
 // Text rows that belong to this machine: the receiver's password hash,
 // allowed ranges and certificate, the sealed backup password and the folder
-// authority keys (see PROTECTED_FOLDER_KEYS).
+// authority keys (see PROTECTED_FOLDER_KEYS), plus the remembered app state (STATE_TEXT_KEYS),
+// which only set_state writes.
 pub(crate) fn is_machine_text_key(key: &str) -> bool {
-    is_remote_secret_key(key) || key.starts_with("remote") || is_protected_folder_key(key) || key == BACKUP_PW_KEY
+    is_remote_secret_key(key) || key.starts_with("remote") || is_protected_folder_key(key) || key == BACKUP_PW_KEY || is_state_text_key(key)
 }
 
 // The confidential-prompt vault's salt and verifier. Not secrets, but the
@@ -1093,6 +1095,8 @@ pub(crate) fn drop_machine_rows(incoming: &mut Settings) {
     incoming.ui_flags.retain(|k, _| !is_import_denied_flag(k));
     incoming.ui_values.retain(|k, _| !is_import_denied_value(k));
     incoming.ui_texts.retain(|k, _| !is_machine_text_key(k));
+    // The remembered app state stays this machine's own.
+    incoming.state.clear();
     // A settings block from another machine never carries its update consent.
     incoming.update_consent = UpdateConsent::Unasked;
 }
@@ -1117,6 +1121,7 @@ pub(crate) fn keep_machine_settings(local: &Settings, incoming: &mut Settings) {
             incoming.ui_texts.insert(k.clone(), v.clone());
         }
     }
+    incoming.state.clone_from(&local.state);
     // Machine-level behaviour that is not an expert row: the registry autostart
     // entry and the update choices made on this computer.
     incoming.autostart = local.autostart;

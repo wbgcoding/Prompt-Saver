@@ -30,26 +30,35 @@ const ctx = {
   val: (k) => (k === "searchListMax" ? ctx.cap : 0),
   invoke: (cmd, args) => { writes.push([cmd, args]); return Promise.resolve(); },
   settings: {},
+  stateText: (k) => (typeof ctx.settings.state?.[k] === "string" ? ctx.settings.state[k] : ""),
+  saveState: (key, value) => {
+    ctx.settings.state = { ...(ctx.settings.state || {}), [key]: value };
+    writes.push(["set_state", { key, value }]);
+    return Promise.resolve();
+  },
   t: (k) => k,
 };
 vm.createContext(ctx);
 vm.runInContext(src + "\nthis.api = { PINNED_SEARCH_MAX, pinnedList, pinSearch, unpinSearch, forgetPinned, recentList, rememberSearch, forgetSearch, clearSearches };", ctx);
 const R = ctx.api;
 
+const STATE_KEYS = ["recentSearches", "pinnedSearches"];
 const reset = (texts = {}, opts = {}) => {
-  ctx.settings = { ui_texts: texts };
+  const state = Object.fromEntries(Object.entries(texts).filter(([k]) => STATE_KEYS.includes(k)));
+  const rest = Object.fromEntries(Object.entries(texts).filter(([k]) => !STATE_KEYS.includes(k)));
+  ctx.settings = { ui_texts: rest, state };
   ctx.flags = opts.flags || {};
   ctx.cap = opts.cap || 5;
   writes.length = 0;
 };
-const stored = (key = "recentSearches") => JSON.parse(ctx.settings.ui_texts[key] || "[]");
+const stored = (key = "recentSearches") => JSON.parse(ctx.settings.state[key] || "[]");
 
 // ---- recent list
 reset();
 check("nothing stored reads empty", R.recentList(), []);
 R.rememberSearch("alpha");
 check("a term is remembered", R.recentList(), ["alpha"]);
-check("it is saved through set_ui_text", writes[0], ["set_ui_text", { key: "recentSearches", value: '["alpha"]' }]);
+check("it is saved through set_state", writes[0], ["set_state", { key: "recentSearches", value: '["alpha"]' }]);
 R.rememberSearch("beta");
 check("newest first", R.recentList(), ["beta", "alpha"]);
 R.rememberSearch("ALPHA");
@@ -76,16 +85,16 @@ check("a lower cap shortens what is shown", R.recentList(), ["fou4", "thr3"]);
 
 reset({}, { flags: { searchSuggest: false } });
 R.rememberSearch("hidden");
-check("with the switch off nothing is remembered", [writes.length, ctx.settings.ui_texts.recentSearches], [0, undefined]);
+check("with the switch off nothing is remembered", [writes.length, ctx.settings.state.recentSearches], [0, undefined]);
 reset({ recentSearches: '["kept1","kept2"]' }, { flags: { searchSuggest: false } });
 check("with the switch off the list reads empty", R.recentList(), []);
-check("with the switch off the pins read empty", (ctx.settings.ui_texts.pinnedSearches = '[{"query":"pin","tags":[],"sort":""}]', R.pinnedList()), []);
+check("with the switch off the pins read empty", (ctx.settings.state.pinnedSearches = '[{"query":"pin","tags":[],"sort":""}]', R.pinnedList()), []);
 
 reset({ recentSearches: '["Keep","other"]' });
 R.forgetSearch("keep");
 check("forget is case-insensitive", R.recentList(), ["other"]);
 R.clearSearches();
-check("clear empties the list", [R.recentList(), ctx.settings.ui_texts.recentSearches], [[], "[]"]);
+check("clear empties the list", [R.recentList(), ctx.settings.state.recentSearches], [[], "[]"]);
 
 // ---- stored data that is not clean
 reset({ recentSearches: '["a","ok",5,null,"  b "," cd ",{"x":1}]' });
@@ -109,7 +118,7 @@ reset({
 check("old lists merge after the shared one, deduped", R.recentList(), ["s1", "g1", "g2", "l1", "j1"]);
 check("the merged list is saved", stored(), ["s1", "g1", "g2", "l1", "j1"]);
 check("the old keys are emptied", ["globalSearchRecent", "recentSearchLib", "recentSearchJournal"].map((k) => ctx.settings.ui_texts[k]), ["", "", ""]);
-check("each emptied key is sent to the backend", writes.filter((w) => w[1].value === "").map((w) => w[1].key).sort(), ["globalSearchRecent", "recentSearchJournal", "recentSearchLib"]);
+check("each emptied key is sent to the backend", writes.filter((w) => w[0] === "set_ui_text" && w[1].value === "").map((w) => w[1].key).sort(), ["globalSearchRecent", "recentSearchJournal", "recentSearchLib"]);
 const sent = writes.length;
 R.recentList();
 check("a second read does not merge again", writes.length, sent);
@@ -175,7 +184,7 @@ check("the pinned twins stay stored", stored(), ["ff", "ee", "dd", "cc", "bb", "
 reset();
 R.rememberSearch("abc");
 R.rememberSearch("abc");
-check("an unchanged list is written once", writes.filter((x) => x[0] === "set_ui_text").length, 1);
+check("an unchanged list is written once", writes.filter((x) => x[0] === "set_state").length, 1);
 
 reset({ pinnedSearches: JSON.stringify([{ query: "Gone", tags: ["t"], sort: "" }, { query: "stay", tags: [], sort: "" }]) });
 R.unpinSearch({ query: "Gone", tags: ["T"] });

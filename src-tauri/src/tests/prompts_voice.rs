@@ -1148,7 +1148,7 @@ fn tour_is_not_marked_seen_for_a_blank_store() {
 // ---- Colour-picker history ----
 
 // PICK_HISTORY is one process-wide list: the tests that fill and clear it take turns.
-static PICK_HISTORY_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+pub(super) static PICK_HISTORY_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 #[test]
 fn record_pick_keeps_five_newest_and_skips_a_repeat() {
@@ -1175,7 +1175,7 @@ fn pick_history_persists_across_a_reload_and_respects_a_lowered_cap() {
     let mut s = Settings::default();
     record_pick([1, 0, 0], pick_history_max(&s));
     record_pick([2, 0, 0], pick_history_max(&s));
-    s.ui_texts.insert("pickHistory".to_string(), pick_history_hex().join(","));
+    s.state.insert("pickHistory".to_string(), serde_json::Value::String(pick_history_hex().join(",")));
     // Simulate a restart: clear the in-memory list, reload from the mirror.
     PICK_HISTORY.lock().unwrap_or_else(|e| e.into_inner()).clear();
     load_pick_history(&s);

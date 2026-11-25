@@ -1,4 +1,4 @@
-import { flag, invoke, LANG, settings, t, toast, TOOLTIP_PREVIEW_CHARS, txt } from "./core.js";
+import { flag, invoke, LANG, saveState, settings, stateText, t, toast, TOOLTIP_PREVIEW_CHARS, txt } from "./core.js";
 import { activeThemeVars } from "./theme.js";
 import { varPreview, VAR_RE } from "./floatShared.js";
 
@@ -259,13 +259,12 @@ export async function resolveVarsList(texts) {
 // Values the user asked to remember, keyed by variable NAME (expert: varDefaults).
 // Both fill-in surfaces read and write them through these two helpers.
 export function readRememberedVars() {
-  try { return JSON.parse(settings.ui_texts?.varDefaults || "{}"); } catch (_) { return {}; }
+  try { return JSON.parse(stateText("varDefaults") || "{}"); } catch (_) { return {}; }
 }
 export function saveRememberedVars(next, prev) {
   const json = JSON.stringify(next);
   if (json === JSON.stringify(prev)) return;
-  settings.ui_texts = { ...(settings.ui_texts || {}), varDefaults: json };
-  invoke("set_ui_text", { key: "varDefaults", value: json }).catch(() => {});
+  saveState("varDefaults", json);
 }
 
 // Fixed placeholder values, by variable NAME (expert: varFixed), maintained BY HAND in
