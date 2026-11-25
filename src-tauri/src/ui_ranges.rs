@@ -9,7 +9,6 @@ pub(crate) const UI_VALUE_RANGES: &[(&str, f64, f64, bool)] = &[
     ("floatOpacity", 20.0, 100.0, false),
     ("pillFontSize", 14.0, 40.0, false),
     ("uiScale", 75.0, 300.0, false),
-    ("iconScale", 50.0, 300.0, false),
     ("nameMaxLen", 20.0, 1000.0, false),
     ("maxViews", 1.0, 200.0, false),
     ("gridMax", 1.0, 50.0, false),

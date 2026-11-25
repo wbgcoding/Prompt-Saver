@@ -54,48 +54,42 @@ def run(browser, tmp):
     if (prev >= 6) errs.push('bco03: precondition: the text never stacked the buttons');
     if (ups) errs.push('bco03: the grid went back to more columns ' + ups + ' time(s) while typing, first at ' + first);
     """)
-    # The clear X of the composer text box sits in the middle of a one-line box at every icon scale.
-    failed += ar_probe('bco04', 'composer: the clear X is centred on a one-line text box at every icon scale', 'index', '880x600', '', r"""
+    # The clear X of the composer text box sits in the middle of a one-line box.
+    failed += ar_probe('bco04', 'composer: the clear X is centred on a one-line text box', 'index', '880x600', '', r"""
     await bootReady();
     const core = await import('./core.js');
     const ta = core.inputEl;
-    for (const z of ['1', '1.25', '1.5']) {
-      document.documentElement.style.setProperty('--icon-zoom', z);
-      ta.value = 'abc';
-      ta.dispatchEvent(new Event('input', { bubbles: true }));
-      await sleep(60);
-      const svg = ta.parentElement.querySelector('.clear-btn.show svg');
-      if (!svg) { errs.push('bco04: precondition: no visible clear X at zoom ' + z); continue; }
+    ta.value = 'abc';
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+    await sleep(60);
+    const svg = ta.parentElement.querySelector('.clear-btn.show svg');
+    if (!svg) { errs.push('bco04: precondition: no visible clear X'); }
+    else {
       const r = ta.getBoundingClientRect(), s = svg.getBoundingClientRect();
       const dy = (s.top + s.height / 2) - (r.top + r.height / 2);
-      if (Math.abs(dy) > 1) errs.push('bco04: clear X is ' + dy.toFixed(1) + 'px off the middle at icon zoom ' + z);
+      if (Math.abs(dy) > 1) errs.push('bco04: clear X is ' + dy.toFixed(1) + 'px off the middle');
     }
-    document.documentElement.style.removeProperty('--icon-zoom');
     """)
-    # The clear X glyph sits in the exact middle of its button box (the hover highlight), for the text box and for a one-line field, at every icon scale.
-    failed += ar_probe('bco05', 'composer: the clear X glyph is centred in its hover highlight at every icon scale', 'index', '880x600', '', r"""
+    # The clear X glyph sits in the exact middle of its button box (the hover highlight), for the text box and for a one-line field.
+    failed += ar_probe('bco05', 'composer: the clear X glyph is centred in its hover highlight', 'index', '880x600', '', r"""
     await bootReady();
     const core = await import('./core.js');
     document.getElementById('library-btn').click();
     await sleep(500);
     const fields = [['text box', core.inputEl], ['one-line field', document.getElementById('library-q')]];
     for (const [name, field] of fields) {
-      for (const z of ['1', '1.25', '1.5']) {
-        document.documentElement.style.setProperty('--icon-zoom', z);
-        field.value = 'abc';
-        field.dispatchEvent(new Event('input', { bubbles: true }));
-        await sleep(60);
-        const btn = field.parentElement.querySelector('.clear-btn.show');
-        const svg = btn && btn.querySelector('svg');
-        if (!svg) { errs.push('bco05: precondition: no visible clear X on the ' + name + ' at zoom ' + z); continue; }
-        const b = btn.getBoundingClientRect(), g = svg.getBoundingClientRect();
-        const dx = (g.left + g.width / 2) - (b.left + b.width / 2);
-        const dy = (g.top + g.height / 2) - (b.top + b.height / 2);
-        if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) errs.push('bco05: ' + name + ' glyph is off by ' + dx.toFixed(2) + ' / ' + dy.toFixed(2) + ' px at icon zoom ' + z);
-        field.value = '';
-        field.dispatchEvent(new Event('input', { bubbles: true }));
-      }
+      field.value = 'abc';
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      await sleep(60);
+      const btn = field.parentElement.querySelector('.clear-btn.show');
+      const svg = btn && btn.querySelector('svg');
+      if (!svg) { errs.push('bco05: precondition: no visible clear X on the ' + name); continue; }
+      const b = btn.getBoundingClientRect(), g = svg.getBoundingClientRect();
+      const dx = (g.left + g.width / 2) - (b.left + b.width / 2);
+      const dy = (g.top + g.height / 2) - (b.top + b.height / 2);
+      if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) errs.push('bco05: ' + name + ' glyph is off by ' + dx.toFixed(2) + ' / ' + dy.toFixed(2) + ' px');
+      field.value = '';
+      field.dispatchEvent(new Event('input', { bubbles: true }));
     }
-    document.documentElement.style.removeProperty('--icon-zoom');
     """)
     return failed

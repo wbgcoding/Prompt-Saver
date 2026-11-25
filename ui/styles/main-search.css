@@ -144,17 +144,7 @@
    UI scale is the exception: it drives the WebView's native zoom from Rust instead. */
 .modal { zoom: var(--modal-zoom, 1); }
 .composer { zoom: var(--composer-zoom, 1); }
-.icon-btn { zoom: var(--icon-zoom, 1); }
 .primary-btn { zoom: var(--primary-zoom, 1); }
-/* Icon scale also grows the bottom composer input and the top view pills/star/＋, so
-   the toolbars stay balanced instead of scaled icons dwarfing the field/tabs beside
-   them (default 1 = no change). */
-.composer .input { zoom: var(--icon-zoom, 1); }
-.composer .primary-btn { zoom: var(--icon-zoom, 1); }
-.quick-grid { zoom: var(--icon-zoom, 1); }
-.view-btn,
-.view-add-top,
-.fav-view-toggle { zoom: var(--icon-zoom, 1); }
 /* Keyboard-only focus ring, themed: replaces WebView2's default blue outline that
    clashes with most of the 16 themes. Mouse clicks don't trigger :focus-visible. */
 .icon-btn:focus-visible, .ghost-btn:focus-visible, .primary-btn:focus-visible,

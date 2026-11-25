@@ -1589,34 +1589,20 @@ def run(browser, tmp):
     const sel = document.getElementById('theme-select');
     if ([...sel.options].some((o) => o.value === '__theme-editor')) errs.push('914: the editor entry shows although custom themes are off');
 """)
-    failed += ar_probe('bm916', 'icon size: gone from the settings page, a slider in the expert menu sets the icon zoom', 'index', '880x600', '', r"""
-    // 916: the icon size lives in the expert menu, Appearance tab, group Sizes.
+    failed += ar_probe('bm916', 'icon size: gone from the settings page and from the expert menu', 'index', '880x600', '', r"""
+    // 916: there is one size control, the interface size on the settings page.
     await bootReady();
     document.getElementById('gear').click();
     await sleep(300);
     if ([...document.querySelectorAll('#settings-main select')].some((sl) => sl.id.startsWith('icon-'))) errs.push('916: an icon size select is still on the settings page');
     document.getElementById('expert-open').click();
     await sleep(300);
-    let row = null;
     for (const tb of document.querySelectorAll('#expert-tabs-bar .expert-tab')) {
       tb.click();
       await sleep(120);
-      row = document.querySelector('#expert-flags [data-setting-row="iconScale"]');
-      if (row) break;
+      if (document.querySelector('#expert-flags [data-setting-row="iconScale"]')) errs.push('916: the icon size row is still in the expert menu');
     }
-    if (!row) errs.push('916: the icon size row is not in the expert menu');
-    else {
-      const slider = row.querySelector('input[type=range]');
-      if (!slider) errs.push('916: the icon size row has no slider');
-      else {
-        slider.value = '150';
-        slider.dispatchEvent(new Event('input', { bubbles: true }));
-        slider.dispatchEvent(new Event('change', { bubbles: true }));
-        await sleep(300);
-        const z = document.documentElement.style.getPropertyValue('--icon-zoom');
-        if (Number(z) !== 1.5) errs.push('916: --icon-zoom is "' + z + '" after moving the slider to 150, expected 1.5');
-      }
-    }
+    if (document.documentElement.style.getPropertyValue('--icon-zoom')) errs.push('916: --icon-zoom is still set');
 """)
     # The statistics panel keeps its blocks apart: the switch row, the export row and the cards.
     stats_gap_body = r"""
@@ -2635,14 +2621,6 @@ window.__CAMX = { gum: 0, closes: 0, markGate: null, editor: null, pickDir: null
       const cssCols = getComputedStyle(document.getElementById('library-list')).getPropertyValue('--lib-cols').trim();
       if (cssCols !== '4') errs.push('xcols: --lib-cols is ' + cssCols + ', the setting no longer reaches CSS');
     }
-""")
-    failed += ar_probe('xicon', 'icon size: a small window caps the icon zoom so the grid keeps its room', 'index', '680x460', '<script>window.__SEED_SETTINGS__ = { ui_values: { iconScale: 300 } };</script>\n', r"""
-    // xicon: icons grow only as far as the window has room
-    await bootReady();
-    const iz = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--icon-zoom'));
-    if (!(iz <= 1.5)) errs.push('xicon: --icon-zoom is ' + iz + ' in the smallest window, expected at most 1.5');
-    const gh = document.getElementById('grid').getBoundingClientRect().height;
-    if (gh < 150) errs.push('xicon: the grid is only ' + Math.round(gh) + ' px high at icon size 300');
 """)
     # ---- main window findings: generated block end ----
     # The bottom bar of the screenshot editor is one row down to the smallest window in every language, and nothing sits between the image area and it.

@@ -829,6 +829,7 @@ pub(crate) fn removed_ui_value_keys() -> &'static [&'static str] {
         "kbFocusFadeMs",
         "etaMinPct",
         "etaMinSecs",
+        "iconScale",
         "journalLimit",
         "snipQuality",
         "searchRecentMax",

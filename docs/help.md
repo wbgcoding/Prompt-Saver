@@ -679,9 +679,7 @@ end of the theme list in Settings.
 
 ### Scaling & zoom
 
-Independent size sliders for the overall UI and the icons.
-Interface size is in Settings; icon size is in
-Expert menu → Appearance → Visual.
+One size setting for the whole interface, in Settings.
 
 ## Library & copy history
 
@@ -1517,9 +1515,7 @@ sobald sie zum ersten Mal angezeigt werden. Das Hauptraster bleibt unverändert.
 
 **Design-Editor.** Eigene Farbvarianten bestehender Designs. Geöffnet wird er mit „Eigenes Design…“ am Ende der Design-Auswahl in den Einstellungen.
 
-**Skalierung & Zoom**: UI- und Symbolgröße getrennt einstellbar.
-Die Größe der Oberfläche steht in den Einstellungen; die Symbolgröße
-im Expertenmenü → Aussehen → Visuell.
+**Skalierung & Zoom**: eine Größeneinstellung für die ganze Oberfläche, in den Einstellungen.
 
 ### Bibliothek & Kopierverlauf
 

@@ -296,7 +296,6 @@ export const EXPERT_VALUES = {
   // Custom tile tooltip max width (it wraps + grows taller instead of widening).
   // Appearance scales (percent, 100 = unchanged). Applied as CSS zoom.
   uiScale: { label: "valUiScale", min: 75, max: 300, step: 5, def: 100, unit: "%" },
-  iconScale: { label: "valIconScale", min: 50, max: 300, step: 5, def: 100, unit: "%" },
   // Max length for prompt names + captions (raise it for long labels).
   nameMaxLen: { label: "valNameMaxLen", min: 20, max: 1000, step: 10, def: 80, unit: "" },
   // Limit overrides (defaults match the classic 20; backend ceiling is 200).
@@ -474,7 +473,7 @@ export const EXPERT_TABS = [
     { title: "expGroupMedia", flags: ["videoControls", "videoAutoplay", "videoMuted", "videoLoop", "mediaMeta", "mediaBorder", "roundMedia"], values: ["videoVolume"] },
   ] },
   { title: "expTabAppearance", groups: [
-    { title: "expGroupAppearanceDetails", flags: ["animations", "hideScrollbars", "frostedModals", "customThemes"], values: ["iconScale", "frostedBlur"], dropdowns: ["toastPos"], palette: true },
+    { title: "expGroupAppearanceDetails", flags: ["animations", "hideScrollbars", "frostedModals", "customThemes"], values: ["frostedBlur"], dropdowns: ["toastPos"], palette: true },
   ] },
   { title: "expTabLibrary", groups: [
     { title: "expGroupLibSearch", flags: ["searchSuggest", "fuzzySearch", "libraryTypeFilter", "searchAutofocus", "ocrIndex"], values: ["searchListMax", "libraryCols"],
@@ -551,7 +550,7 @@ export const EXPERT_TIPS = [
   // Appearance
   "hideScrollbars", "gridLines", "autoInk", "inkHalo", "inkHaloStrength",
   "customThemes",
-  "toastPos", "tileStyle", "uiScale", "iconScale",
+  "toastPos", "tileStyle", "uiScale",
   // Library / privacy
   "mediaMeta", "ocrIndex",
   "smartSort", "fuzzySearch", "batchOps", "searchSuggest", "searchAutofocus",

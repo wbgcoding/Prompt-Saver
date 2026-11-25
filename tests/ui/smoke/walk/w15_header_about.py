@@ -554,8 +554,8 @@ SECTION = """\
       await click('expert-back');
       document.getElementById('settings').classList.add('hidden');
     }
-    // 431: the password-skip switch only matters once the clipboard inbox itself is
-    // on and defaults to on; its former length slider is a fixed value now.
+    // 431: the password-skip switch and its length slider are gone, also once the
+    // clipboard inbox itself is on; the skip is always active.
     {
       const valueRow431 = (label) => [...document.querySelectorAll('#expert-flags .value-field')]
         .find(r => ((r.querySelector('.value-head span') || {}).textContent || '').includes(label));
@@ -567,16 +567,11 @@ SECTION = """\
       } else {
         watcherRow.querySelector('input.switch').click();
         await sleep(200);
-        const skipRow = await expertRow('Skip likely passwords');
-        if (!skipRow) {
-          out.errors.push('431: the password-skip switch does not appear once the inbox is on');
-        } else {
-          if (!skipRow.querySelector('input.switch').checked) {
-            out.errors.push('431: the password-skip switch is not on by default');
-          }
-          if (valueRow431('Password guess minimum length')) {
-            out.errors.push('431: the minimum-length slider is still in the expert menu');
-          }
+        if (await expertRow('Skip likely passwords')) {
+          out.errors.push('431: the password-skip switch is still in the expert menu');
+        }
+        if (valueRow431('Password guess minimum length')) {
+          out.errors.push('431: the minimum-length slider is still in the expert menu');
         }
         // Switching the inbox off with items still collected asks once whether to
         // keep them (the fixture's inbox holds one item). Every answer is probed:
@@ -702,7 +697,7 @@ SECTION = """\
     // raised - the same guards once more with modal/icon/composer zoom at 130%.
     const zoomed = document.documentElement.style;
     document.getElementById('settings').classList.add('hidden');
-    for (const v of ['--modal-zoom', '--icon-zoom', '--composer-zoom', '--primary-zoom']) {
+    for (const v of ['--modal-zoom', '--composer-zoom', '--primary-zoom']) {
       zoomed.setProperty(v, '1.3');
     }
     await sleep(400);
@@ -738,7 +733,7 @@ SECTION = """\
     }
     await click('expert-back');
     document.getElementById('settings').classList.add('hidden');
-    for (const v of ['--modal-zoom', '--icon-zoom', '--composer-zoom', '--primary-zoom']) {
+    for (const v of ['--modal-zoom', '--composer-zoom', '--primary-zoom']) {
       zoomed.removeProperty(v);
     }
     await sleep(300);

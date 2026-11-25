@@ -21,10 +21,10 @@
   display: grid;
   grid-auto-flow: row;
   grid-template-columns: repeat(var(--tool-cols, 6), max-content);
-  gap: calc(6px * var(--icon-zoom, 1)) 10px;
+  gap: 6px 10px;
   align-self: flex-end;
   flex: 0 0 auto;
-  margin-bottom: calc(2px * var(--icon-zoom, 1)); /* (40px Save height - 36px) / 2 */
+  margin-bottom: 2px; /* (40px Save height - 36px) / 2 */
 }
 /* Image button: compact frame around the icon, centered on the Save line. */
 .composer-img-btn {
@@ -86,9 +86,8 @@
 .input:focus { border-color: var(--accent); }
 .input::-webkit-scrollbar { display: none; width: 0; }
 /* Fixed to --winctl-w so Save lines up under win-controls (same width). Holds at the default UI scale; the composer carries its
-   own zoom (--composer-zoom) and Save its own icon zoom (--icon-zoom) on top of
-   that, so a non-default scale can still drift the two edges apart by a rounding
-   pixel or two. */
+   own zoom (--composer-zoom) on top of that, so a non-default scale can still
+   drift the two edges apart by a rounding pixel or two. */
 .composer #save { flex: 0 0 var(--winctl-w); text-align: center; }
 
 /* Match number inputs to the tool: kill native spin buttons completely. */

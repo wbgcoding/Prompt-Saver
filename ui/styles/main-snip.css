@@ -47,7 +47,7 @@
   border-bottom: 1px solid var(--border);
   background: var(--surface-2);
   flex-wrap: nowrap;
-  /* Safety net for a large icon scale: the row scrolls sideways, without a bar,
+  /* Safety net for a narrow window: the row scrolls sideways, without a bar,
      instead of pushing the window wider. */
   overflow-x: auto;
   scrollbar-width: none;

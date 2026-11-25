@@ -851,7 +851,7 @@ fn fixed_size_and_timing_values_are_dropped_on_load() {
     // come back if a row of the same name is ever added again.
     let keys = [
         "tooltipWidth", "scrollbarWidth", "toastWidth", "toastMs", "modalRadius", "modalScale",
-        "loupeCells", "pickSwatchPx", "tagChipPx", "tagPopCols", "searchDebounceMs",
+        "loupeCells", "pickSwatchPx", "tagChipPx", "tagPopCols", "searchDebounceMs", "iconScale",
     ];
     let mut s = Settings::default();
     for k in keys {

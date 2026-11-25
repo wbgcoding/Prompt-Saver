@@ -486,10 +486,10 @@ export const HELP_CONTENT = {
     {
       section: "appearance",
       title: "Scaling & zoom",
-      whatItIs: "Independent size sliders adjust different parts of the window separately.",
-      howTo: ["Open Settings and find the scaling sliders.", "Adjust the overall UI scale or the icon scale independently."],
-      whatHappens: "Each slider only affects its own part of the window: raising icon scale, for example, does not resize dialogs.",
-      settings: ["Interface size: Settings", "Icon size: Expert menu → Appearance → Visual"],
+      whatItIs: "One size setting scales the whole interface.",
+      howTo: ["Open Settings and find the interface size.", "Pick a larger or smaller size."],
+      whatHappens: "The main window, the dialogs and the other windows grow or shrink together.",
+      settings: ["Interface size: Settings"],
     },
     {
       section: "library",
@@ -1263,10 +1263,10 @@ export const HELP_CONTENT = {
     {
       section: "appearance",
       title: "Skalierung & Zoom",
-      whatItIs: "Unabhängige Größenregler passen verschiedene Teile des Fensters getrennt voneinander an.",
-      howTo: ["Einstellungen öffnen und die Skalierungs-Regler finden.", "UI- oder Symbol-Skalierung unabhängig voneinander anpassen."],
-      whatHappens: "Jeder Regler beeinflusst nur seinen eigenen Teil des Fensters: eine höhere Symbol-Skalierung vergrößert zum Beispiel keine Dialoge.",
-      settings: ["Größe der Oberfläche: Einstellungen", "Symbolgröße: Expertenmenü → Aussehen → Visuell"],
+      whatItIs: "Eine Größeneinstellung skaliert die ganze Oberfläche.",
+      howTo: ["Einstellungen öffnen und die Größe der Oberfläche finden.", "Eine größere oder kleinere Stufe wählen."],
+      whatHappens: "Hauptfenster, Dialoge und die anderen Fenster werden gemeinsam größer oder kleiner.",
+      settings: ["Größe der Oberfläche: Einstellungen"],
     },
     {
       section: "library",

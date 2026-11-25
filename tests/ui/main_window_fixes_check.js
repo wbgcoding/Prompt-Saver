@@ -788,8 +788,8 @@ section(() => {
     check(settings.tile_font === "system" && settings.tile_size === 14 && font.value === "system" && size.value === "14" && errs.length === 1 && applied === 2, "a refused tile style restores font, size and both selects");
     await sb.scaleChanged("uiScale")({ target: { value: "150", id: "ui-scale" } });
     check(settings.ui_values.uiScale === 100 && filled.join() === "ui-scale:uiScale" && errs.length === 2, "a refused scale restores the value and the select");
-    await sb.scaleChanged("iconScale")({ target: { value: "90", id: "x" } });
-    check(!("iconScale" in settings.ui_values), "a refused first scale write leaves no key behind");
+    await sb.scaleChanged("tileRadius")({ target: { value: "90", id: "x" } });
+    check(!("tileRadius" in settings.ui_values), "a refused first scale write leaves no key behind");
   });
 });
 

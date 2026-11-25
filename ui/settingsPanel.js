@@ -640,7 +640,7 @@ export function bindSettingsPanel() {
   attachSelectPicker($("ui-scale"));
 }
 
-// Fill a UI/icon size select with percentage presets (plus the current value if it
+// Fill a UI size select with percentage presets (plus the current value if it
 // was fine-tuned in the expert menu), then select the current value.
 export const SCALE_PRESETS = [75, 90, 100, 110, 125, 150];
 export function fillScaleSelect(id, key) {
