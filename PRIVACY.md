@@ -25,6 +25,7 @@ Only in these cases, and never with your prompts or files:
 | WebView2 runtime, only if missing | Microsoft (`go.microsoft.com`) | The download request, after you agree | Install WebView2 yourself |
 | ffmpeg for video export, only if missing | GitHub (the pinned ffmpeg build) | The download request, after you agree | Yes: decline, or place ffmpeg yourself |
 | Voice input | Microsoft's online speech recognition | Your voice audio while you speak, after you agree | Yes: voice input is never used without your consent |
+| Offline speech model (Whisper) and its voice-activity model, only if you pick offline voice input | Hugging Face (`huggingface.co`) | The download request for the model file you chose, so Hugging Face sees your IP address and which model file you fetch; each file is checked against a pinned SHA-256 hash | Yes: decline the download, or use online voice input |
 | Recognition or speech language packs | Windows Update | Windows' own download request, when you install a pack | Yes: install none |
 | Links you click (project page, releases, this page) | GitHub, through your browser | A normal page visit | Yes |
 
@@ -32,7 +33,7 @@ Text recognition (OCR) runs fully offline through Windows' own recognizer.
 
 ## Third parties
 
-GitHub and Microsoft process the requests above under their own privacy
+GitHub, Microsoft and Hugging Face process the requests above under their own privacy
 policies. Prompt Saver passes them nothing beyond what the table lists.
 
 ## Contact
