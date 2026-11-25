@@ -1,5 +1,5 @@
 // Tags: editor chips, the type-ahead list, the library filter row and the tag manager.
-import { $, assignSettings, confirmIfNoUndo, errToast, flag, invoke, LANG, modalState, prompts, t, toast, undoToast } from "./core.js";
+import { $, assignSettings, errToast, flag, invoke, LANG, modalState, prompts, t, toast, undoToast } from "./core.js";
 import { placePopover } from "./popover.js";
 import { libTags, renderLibrary } from "./library.js";
 import { renderGrid } from "./views.js";
@@ -325,13 +325,6 @@ export function renderTagBar(bar, activeSet, rerender) {
 // Used by the Merge button and by a rename that collides with an existing tag. It runs at
 // once; the snapshot taken here is what the undo toast puts back.
 export async function mergeTagWithUndo(from, into, refresh) {
-  const sure = await confirmIfNoUndo({
-    title: t("tagMergeTargetTitle"),
-    message: t("tagMergeConfirmMsg").replace("{from}", () => from).replace("{into}", () => into),
-    confirmLabel: t("tagMerge"),
-    danger: false,
-  });
-  if (!sure) return;
   const fromKey = tagKey(from);
   const intoKey = tagKey(into);
   const hasTag = (p, key) => (p.tags || []).some((x) => tagKey(x) === key);

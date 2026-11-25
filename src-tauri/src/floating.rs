@@ -842,17 +842,6 @@ pub(crate) fn resolve_float_spot(pos: &Pos, w: f64, h: f64, screens: &[ScreenRec
     (x, y, true)
 }
 
-// Which parked ids have been parked longer than `cleanup_h` hours. Pure so the rule is
-// testable without a clock; `cleanup_h <= 0` is the off position (floatParkCleanupH's
-// "0 = off").
-pub(crate) fn ids_past_park_cleanup(parked: &HashMap<String, std::time::Duration>, cleanup_h: f64) -> Vec<String> {
-    if cleanup_h <= 0.0 {
-        return Vec::new();
-    }
-    let limit = std::time::Duration::from_secs_f64(cleanup_h * 3600.0);
-    parked.iter().filter(|(_, age)| **age >= limit).map(|(id, _)| id.clone()).collect()
-}
-
 // Restore the folder list's invariants: only real prompt ids, no prompt in two folders
 // (the first wins), a sane scale, and no folder with fewer than two members (it dissolves
 // and its pill reappears at the free position it kept). Runs on load and after every
@@ -964,13 +953,13 @@ fn move_is_user_drag(label: &str, at: (i32, i32)) -> bool {
 }
 
 // A pill/folder currently parked (its saved screen is not among today's monitors) and when
-// this run first noticed. In memory only: the marker and cleanup clock reset on restart,
-// while the position and screen id in Settings are never touched. floating.js/folder.js ask
-// for presence to show the marker; the age is what the floatParkCleanupH sweep compares.
+// this run first noticed. In memory only: the marker resets on restart, while the position
+// and screen id in Settings are never touched. floating.js/folder.js ask for presence to
+// show the marker.
 pub(crate) struct ParkedFloats(pub(crate) Mutex<HashMap<String, std::time::Instant>>);
 
 // Records or clears one id's parked state. An already-parked id keeps its first-seen
-// instant, so re-syncing (any settings change) never resets its cleanup clock.
+// instant, so re-syncing (any settings change) never resets it.
 pub(crate) fn mark_parked(app: &AppHandle, id: &str, parked: bool) {
     if let Some(state) = app.try_state::<ParkedFloats>() {
         let mut map = state.0.lock().unwrap_or_else(|e| e.into_inner());

@@ -1,5 +1,6 @@
 // Grid tiles: building, auto-fit, images, video thumbs, drag-out and auto-paste.
-import { assignDrag, assignMemberDrag, assignSettings, BUBBLE_MS, convertFileSrc, drag, DRAG_THRESHOLD, errToast, favView, flag, folderArm, gateOpen, gridEl, gridSelected, ICON_FILE, ICON_IMAGE, ICON_KEYBOARD, ICON_PDF, ICON_VIDEO, IMG_WAIT, inkShadow, invoke, journalThumbCache, LANG, libraryEl, libThumbCache, LOCK_SVG, mediaBarLabels, memberDrag, optFlag, PDF_EXT, prompts, readableInk, ROTATE_SHORT_MAX, settings, t, toast, txt, undoToast, val, videoCache } from "./core.js";
+import { assignDrag, assignMemberDrag, assignSettings, convertFileSrc, drag, DRAG_THRESHOLD, errToast, favView, flag, folderArm, gateOpen, gridEl, gridSelected, ICON_FILE, ICON_IMAGE, ICON_KEYBOARD, ICON_PDF, ICON_VIDEO, IMG_WAIT, inkShadow, invoke, journalThumbCache, LANG, libraryEl, libThumbCache, LOCK_SVG, mediaBarLabels, memberDrag, optFlag, PDF_EXT, prompts, readableInk, ROTATE_SHORT_MAX, settings, t, toast, txt, undoToast, val, videoCache } from "./core.js";
+import { BUBBLE_MS, dblClickMs } from "./copyDefaults.js";
 import { applyChainToTile, chainMode, toggleChainPick } from "./chain.js";
 import { applyVideoPrefs, buildMediaBar, mediaKind } from "./media.js";
 import { fitText, FONTS } from "./fonts.js";
@@ -724,10 +725,9 @@ export const TILE_COPIED_MS = 350;
 export function showCopied(tile, label) {
   tile.classList.add("copied");
   setTimeout(() => tile.classList.remove("copied"), TILE_COPIED_MS);
-  if (val("bubbleMs") <= 0) return; // border flash stays; bubble is optional
   const pop = document.createElement("div");
   pop.className = "copy-pop";
-  // Match the fade animation to the (expert-tunable) bubble lifetime so it is neither cut off
+  // Match the fade animation to the bubble lifetime so it is neither cut off
   // early nor lingering after the CSS fade ends.
   pop.style.animationDuration = `${BUBBLE_MS}ms`;
   pop.textContent = label || t("copied");
@@ -743,7 +743,7 @@ export let lastActivate = { id: null, t: 0 };
 export function autoPasteDouble(id) {
   if (!flag("autoPaste")) return false;
   const now = performance.now();
-  const dbl = lastActivate.id === id && (now - lastActivate.t) <= val("dblClickMs");
+  const dbl = lastActivate.id === id && (now - lastActivate.t) <= dblClickMs();
   lastActivate = dbl ? { id: null, t: 0 } : { id, t: now };
   return dbl;
 }

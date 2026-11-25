@@ -1117,9 +1117,6 @@ pub(crate) fn refresh_after_import(app: &AppHandle, settings: &Settings) {
     rearm_hotkeys(app);
     apply_tray_menu(app);
     sync_float_windows(app);
-    if let Some(kb) = settings.ui_values.get("errorLogKeepKb").copied() {
-        ERROR_LOG_KEEP_BYTES.store((kb.max(1.0) * 1024.0) as u64, Ordering::Relaxed);
-    }
     notify_float_settings(app);
 }
 

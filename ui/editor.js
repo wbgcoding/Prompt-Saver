@@ -1,5 +1,6 @@
 // Prompt editor modal: drafts, variable helpers, diff and history, file preview and dialogs.
-import { $, assignModalState, autoGrow, closeColorPop, COLORS, convertFileSrc, disarmButton, errToast, flag, HISTORY_PREVIEW_LEN, ICON_DOWN, ICON_FILE, ICON_PDF, ICON_TRASH, ICON_UP, inputEl, invoke, LANG, libraryEl, listen, modal, modalState, openColorPop, optFlag, PDF_EXT, prompts, putIcon, saveBtn, t, toast, txt, val } from "./core.js";
+import { $, assignModalState, autoGrow, closeColorPop, COLORS, convertFileSrc, disarmButton, errToast, flag, HISTORY_PREVIEW_LEN, ICON_DOWN, ICON_FILE, ICON_PDF, ICON_TRASH, ICON_UP, inputEl, invoke, LANG, libraryEl, listen, modal, modalState, openColorPop, optFlag, PDF_EXT, prompts, putIcon, saveBtn, t, toast, txt } from "./core.js";
+import { EDITOR_DRAFT_SECS, ROTATE_MAX_ENTRIES } from "./copyDefaults.js";
 import { DYN_VARS, dynToken, extractVars, hasEmptyVarToken, readFixedVars, resolveVars, saveFixedVars } from "./promptVars.js";
 import { ATTACH_PREVIEW_KB } from "./expertConfig.js";
 import { EXPERT_DROPDOWNS, renderExpert } from "./expertMenu.js";
@@ -361,9 +362,7 @@ export async function discardEditorDraft() {
 export function armDraftAutosave() {
   if (draftTimer) { clearInterval(draftTimer); draftTimer = null; }
   draftLastSaved = null;
-  if (val("editorDraftSecs") <= 0) return;
-  const secs = Math.min(30, Math.max(1, val("editorDraftSecs")));
-  draftTimer = setInterval(saveDraftNow, secs * 1000);
+  draftTimer = setInterval(saveDraftNow, EDITOR_DRAFT_SECS * 1000);
 }
 
 export function disarmDraftAutosave() {
@@ -1120,7 +1119,7 @@ export function renderRotateAutoBtn() {
 
 export function renderRotateEntries() {
   const list = modalState.rotateEntries || [];
-  const max = Math.max(2, Math.round(val("rotateMaxEntries")) || 20);
+  const max = ROTATE_MAX_ENTRIES;
   modal.rotateEntries.innerHTML = "";
   list.forEach((entry, i) => {
     const row = document.createElement("div");
@@ -1716,7 +1715,7 @@ export function bindEditor() {
     updateLenCounter();
   });
   modal.rotateAdd.addEventListener("click", () => {
-    const max = Math.max(2, Math.round(val("rotateMaxEntries")) || 20);
+    const max = ROTATE_MAX_ENTRIES;
     if ((modalState.rotateEntries || []).length >= max) return;
     modalState.rotateEntries.push("");
     renderRotateEntries();
@@ -1993,7 +1992,7 @@ export function bindEditor() {
     if (!id) return;
     if (active) autoActiveIds.add(id); else autoActiveIds.delete(id);
     document.querySelectorAll(`.tile[data-id="${CSS.escape(id)}"]`).forEach((tile) => applyAutoBadge(tile, id));
-    if (active && val("bubbleMs") > 0) toast(t("rotateAutoStarted"));
+    if (active) toast(t("rotateAutoStarted"));
   });
   listen("rotation-auto-blocked", () => {
     toast(t("rotateAutoBlocked"));

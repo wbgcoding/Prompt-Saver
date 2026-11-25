@@ -232,10 +232,8 @@ SECTION = """\
             out.errors.push('row275: the time is not at the right edge (' + (prow275.getBoundingClientRect().right - when275.getBoundingClientRect().right) + ' px from it)');
           }
           const core275 = await import('./core.js');
-          const vals275 = core275.settings.ui_values;
-          core275.settings.ui_values = { ...(vals275 || {}), tooltipDelayMs: 0 };
           prow275.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, clientX: 200, clientY: 200 }));
-          await sleep(100);
+          await sleep(900); // the tooltip waits its fixed rest time
           const tip275 = document.querySelector('.tile-tip.show');
           if (!tip275) out.errors.push('row275: hovering a history row showed no tooltip');
           else {
@@ -245,7 +243,6 @@ SECTION = """\
             if (hint275 !== core275.t('journalRowHint')) out.errors.push('row275: the tooltip hint is ' + JSON.stringify(hint275));
           }
           prow275.dispatchEvent(new PointerEvent('pointerout', { bubbles: true, relatedTarget: document.body }));
-          core275.settings.ui_values = vals275;
           await sleep(50);
         }
       }

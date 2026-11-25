@@ -1,7 +1,7 @@
 // Readable-ink rule checks (ui/floattheme.js: applyFloatTheme()'s pill ink,
 // which mirrors ui/main.js's own readableInk()). The split used to be a fixed
 // WCAG 0.179 luminance cutoff; it now moves with the expert menu's autoInk
-// switch and inkThreshold value, fed in from a theme-changed event or one
+// switch (the threshold itself is fixed), fed in from a theme-changed event or one
 // ink_prefs() fetch at load.
 // Run:  node tests/ink_check.js      Exit: 0 = clean, 1 = problems.
 const path = require("path");

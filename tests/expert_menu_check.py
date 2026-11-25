@@ -89,7 +89,6 @@ DEPENDENCIES = {
     "ocrLang": "ocr",
     # 32: rotating prompts
     "rotateDefaultMode": "rotatingPrompts",
-    "rotateMaxEntries": "rotatingPrompts",
     "rotateBadge": "rotatingPrompts",
     # 90-94: auto-advance
     "rotateAuto": "rotatingPrompts",
@@ -105,16 +104,12 @@ DEPENDENCIES = {
     "chainQuickStart": "chainPrompts",
     "autoPasteEnter": "autoPaste",
     "autoPasteDelayMs": "autoPaste",
-    "dblClickMs": "autoPaste",
     "promptHotkeyPaste": "promptHotkeys",
     "dragOutModifier": "dragOut",
     "dragOutInvert": "dragOut",
-    "copySizeLevel": "bubbleMs",
-    "tooltipDelayMs": "tooltipsEnabled",
     "favMaxCols": "favViewButton",
     # Appearance
     "frostedBlur": "frostedModals",
-    "customThemeMax": "customThemes",
     # Library, history, privacy
     # Media
     "videoVolume": "!videoMuted",

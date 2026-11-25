@@ -327,11 +327,6 @@ if (window.__DRAG_VIEW_TEST__) {
   if (work) { work.cols = 1; work.rows = 1; }
 }
 
-// The Undo time Off (the Quiet preset, or a store that had the old switch off): the
-// undo-off probe boots with it so the actions that only an Undo could bring back
-// have to ask first.
-if (window.__UNDO_OFF_TEST__) SETTINGS.ui_values.undoToastMs = 0;
-
 const clone = () => JSON.parse(JSON.stringify(SETTINGS));
 
 const clipInboxSeed = () => [
@@ -414,6 +409,7 @@ const RESULTS = {
   set_video_export_dir: (a) => { SETTINGS.ui_texts.videoExportDir = a.dir; return null; },
   set_recording_dir: (a) => { SETTINGS.ui_texts.recordingDir = a.dir; return null; },
   get_settings: () => JSON.parse(JSON.stringify(SETTINGS)),
+  double_click_time: () => 400,
   // The invoke wrapper already logs the args to __SMOKE_ARGS__; this keeps the
   // stored answer in step so a later get_settings reads it back.
   set_update_consent: (a) => {

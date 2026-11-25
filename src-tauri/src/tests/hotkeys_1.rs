@@ -284,11 +284,11 @@ fn a_prompt_without_a_hotkey_field_still_loads() {
 fn load_prune_drops_a_removed_value_and_keeps_a_live_one() {
     let mut s = Settings::default();
     s.ui_values.insert("syncFailMax".into(), 9.0);
-    s.ui_values.insert("errorLogKeepKb".into(), 512.0);
+    s.ui_values.insert("trashRetentionDays".into(), 30.0);
     assert!(s.has_removed_ui_values());
     s.migrate();
     assert!(!s.ui_values.contains_key("syncFailMax"));
-    assert_eq!(s.ui_values.get("errorLogKeepKb"), Some(&512.0));
+    assert_eq!(s.ui_values.get("trashRetentionDays"), Some(&30.0));
     assert!(!s.has_removed_ui_values());
 }
 
@@ -572,7 +572,7 @@ fn tag_filter_choices_are_dropped() {
 }
 
 #[test]
-fn toggle_pairs_merge_to_zero() {
+fn toggle_pairs_are_gone_with_their_durations() {
     let run = |flags: &[(&str, bool)], values: &[(&str, f64)]| {
         let mut s = Settings::default();
         for (k, v) in flags {
@@ -589,19 +589,16 @@ fn toggle_pairs_merge_to_zero() {
         }
         s
     };
-    // A switch stored off becomes a stored 0, whatever duration sat beside it.
+    // The durations are fixed now: a stored switch or number leaves nothing behind, and an off
+    // switch no longer writes a 0 for them.
     let s = run(&[("copyBubble", false)], &[]);
-    assert_eq!(s.ui_values.get("bubbleMs"), Some(&0.0));
-    let s = run(&[("undoToast", false)], &[("undoToastMs", 5000.0)]);
-    assert_eq!(s.ui_values.get("undoToastMs"), Some(&0.0));
-    let s = run(&[("tooltipDelay", false)], &[]);
-    assert_eq!(s.ui_values.get("tooltipDelayMs"), Some(&0.0));
-    // A switch stored on keeps the stored duration.
-    let s = run(&[("editorDraft", true)], &[("editorDraftSecs", 9.0)]);
-    assert_eq!(s.ui_values.get("editorDraftSecs"), Some(&9.0));
-    // A switch stored on with no duration leaves no key (the default applies).
-    let s = run(&[("copyBubble", true)], &[]);
     assert!(!s.ui_values.contains_key("bubbleMs"));
+    let s = run(&[("undoToast", false)], &[("undoToastMs", 5000.0)]);
+    assert!(!s.ui_values.contains_key("undoToastMs"));
+    let s = run(&[("tooltipDelay", false)], &[]);
+    assert!(!s.ui_values.contains_key("tooltipDelayMs"));
+    let s = run(&[("editorDraft", true)], &[("editorDraftSecs", 9.0)]);
+    assert!(!s.ui_values.contains_key("editorDraftSecs"));
     // Nothing stored: nothing written.
     let s = run(&[], &[]);
     assert!(s.ui_values.is_empty());
@@ -860,13 +857,13 @@ fn fixed_size_and_timing_values_are_dropped_on_load() {
     for k in keys {
         s.ui_values.insert(k.into(), 7.0);
     }
-    s.ui_values.insert("tooltipDelayMs".into(), 0.0);
+    s.ui_values.insert("searchListMax".into(), 12.0);
     assert!(s.has_removed_ui_values());
     s.migrate();
     for k in keys {
         assert!(!s.ui_values.contains_key(k), "{k} survived migrate");
     }
-    assert_eq!(s.ui_values.get("tooltipDelayMs"), Some(&0.0), "a live value next to them stays");
+    assert_eq!(s.ui_values.get("searchListMax"), Some(&12.0), "a live value next to them stays");
     assert!(!s.has_removed_ui_values());
 }
 
@@ -986,6 +983,27 @@ fn stored_reorder_switches_are_gone_after_load() {
     assert!(!s.has_removed_ui_values());
     assert!(!s.ui_flags.contains_key("tileReorder"));
     assert!(!s.ui_flags.contains_key("favViewReorder"));
+    assert_eq!(s.ui_flags.get("copyFlash"), Some(&false));
+}
+
+#[test]
+fn stored_core_function_switches_are_gone_after_load() {
+    // The core functions are always on now; an older store that switched one off loses the
+    // switch once on load, so the function comes back with the next start.
+    let keys = [
+        "librarySearch", "globalSearch", "favorites", "copyHistory", "importExport", "errorLog",
+        "keyboardNav", "pasteMedia", "dragDrop",
+    ];
+    let mut s = Settings::default();
+    for k in keys {
+        s.ui_flags.insert(k.into(), false);
+    }
+    s.ui_flags.insert("copyFlash".into(), false);
+    assert!(s.has_removed_ui_values());
+    s.migrate();
+    for k in keys {
+        assert!(!s.ui_flags.contains_key(k), "{k} survived migrate");
+    }
     assert_eq!(s.ui_flags.get("copyFlash"), Some(&false));
 }
 

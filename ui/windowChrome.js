@@ -1,6 +1,7 @@
 // Window chrome: language apply, bar toggles, the tile tooltip engine, clear buttons,
 // the lightbox and the shortcuts modal.
-import { $, ALL_SHORTCUT_SCOPES, applyBrand, CLEAR_SVG, drag, flag, inputEl, invoke, LANG, mediaBarLabels, settings, shortcutRows, shortcutSections, t, val, videoCache, withShortcut } from "./core.js";
+import { $, ALL_SHORTCUT_SCOPES, applyBrand, CLEAR_SVG, drag, flag, inputEl, invoke, LANG, mediaBarLabels, settings, shortcutRows, shortcutSections, t, videoCache, withShortcut } from "./core.js";
+import { TOOLTIP_DELAY_MS } from "./copyDefaults.js";
 import { updateExamplesBanner } from "./views.js";
 import { fitAllTiles } from "./tiles.js";
 import { fillVarHighlighted } from "./promptVars.js";
@@ -247,13 +248,11 @@ export function wireTooltips() {
     clearTipShow();
     if (tipCur && tipCur !== el) hideTileTip();
     tipPtrX = e.clientX; tipPtrY = e.clientY;
-    const delay = val("tooltipDelayMs");
-    if (delay <= 0) { showNow(el); return; }
     tipPending = el;
     tipShowTimer = setTimeout(() => {
       tipShowTimer = null;
       if (tipPending === el) { tipPending = null; showNow(el); }
-    }, delay);
+    }, TOOLTIP_DELAY_MS);
   });
   document.addEventListener("pointermove", (e) => {
     tipPtrX = e.clientX; tipPtrY = e.clientY;

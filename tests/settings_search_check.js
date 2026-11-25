@@ -57,15 +57,15 @@ async function main() {
 
   // ---- settingHit: label first, then the tip of a setting that has one
   sb.DICT = {};
-  check("label hit", api.settingHit("copyCooldownMs", "theme", "them"), true);
-  check("a setting with a tip is found by a tip word", api.settingHit("copyCooldownMs", "theme", "double copies"), true);
+  check("label hit", api.settingHit("autoPasteDelayMs", "theme", "them"), true);
+  check("a setting with a tip is found by a tip word", api.settingHit("autoPasteDelayMs", "theme", "waits this long"), true);
   check("a tip word is found in lower case", api.settingHit("historyMax", "theme", "older ones are dropped"), true);
-  check("no label hit, no tip hit", api.settingHit("copyCooldownMs", "theme", "zzzz"), false);
-  check("a setting without a tip is not found by a tip word", api.settingHit("notAnExpertSetting", "theme", "double copies"), false);
+  check("no label hit, no tip hit", api.settingHit("autoPasteDelayMs", "theme", "zzzz"), false);
+  check("a setting without a tip is not found by a tip word", api.settingHit("notAnExpertSetting", "theme", "waits this long"), false);
   check("a setting without a tip still hits on its label", api.settingHit("notAnExpertSetting", "theme", "them"), true);
-  check("a missing tip text does not throw and misses", api.settingHit("copyCooldownMs", "theme", "qqqqq"), false);
-  sb.DICT = { tipCopyCooldownMs: "Doppelte Kopien verhindern" };
-  check("the tip hits in the active language", api.settingHit("copyCooldownMs", "theme", "doppelte"), true);
+  check("a missing tip text does not throw and misses", api.settingHit("autoPasteDelayMs", "theme", "qqqqq"), false);
+  sb.DICT = { tipAutoPasteDelayMs: "Wartet so lange" };
+  check("the tip hits in the active language", api.settingHit("autoPasteDelayMs", "theme", "wartet"), true);
   sb.DICT = {};
 
   // ---- the tip list: every member has an English tip text under the key settingHit derives

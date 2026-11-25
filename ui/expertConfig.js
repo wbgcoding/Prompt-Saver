@@ -1,4 +1,4 @@
-import { COOLDOWN_MS_DEFAULT, AUTO_PASTE_DELAY_MS_DEFAULT, DBL_CLICK_MS_DEFAULT, COPY_SOUND_VOLUME_DEFAULT } from "./copyDefaults.js";
+import { AUTO_PASTE_DELAY_MS_DEFAULT, COPY_SOUND_VOLUME_DEFAULT } from "./copyDefaults.js";
 
 // ---- Expert feature flags & values ----
 // Every feature ships enabled; the expert menu lets the user switch single
@@ -312,21 +312,13 @@ export const HISTORY_STOPS = (() => {
 // Numeric value tweaks. `def` is the shipped default; a missing value uses it.
 export const EXPERT_VALUES = {
   videoVolume: { label: "valVideoVolume", min: 0, max: 100, step: 5, def: 100, unit: "%", gate: "!videoMuted" },
-  bubbleMs: { label: "valBubbleMs", min: 0, max: 6000, step: 50, def: 950, unit: "ms", zeroLabel: "valOff", offAtZero: true },
   // Floating-button opacity (%). Floored at 20% so the pill never vanishes.
   floatOpacity: { label: "valFloatOpacity", min: 20, max: 100, step: 5, def: 100, unit: "%", gate: "floating" },
   // Floating pill appearance: the text size.
   pillFontSize: { label: "valPillFontSize", min: 14, max: 40, step: 1, def: 26, unit: "px", gate: "floating" },
-  // 0 = off (never clears the parked view, only the position keeps living in
-  // settings either way). Above 0, a button parked this many hours loses only
-  // its view (the same "hide for now" mechanism) never the saved entry.
-  floatParkCleanupH: { label: "valFloatParkCleanupH", min: 0, max: 168, step: 1, def: 0, unit: "h", zeroLabel: "updateNever", gate: "floating" },
   // Pill folders: how much a pill grows for the merge-target hint, and the open
   // folder popover's own tile size / gap / padding.
   // Custom tile tooltip max width (it wraps + grows taller instead of widening).
-  // How long the pointer must rest on an element before its tooltip appears, so a
-  // casual sweep across the window shows nothing. 0 shows it at once.
-  tooltipDelayMs: { label: "valTooltipDelay", min: 0, max: 2000, step: 50, def: 500, unit: "ms", zeroLabel: "valOff", offAtZero: true, gate: "tooltipsEnabled" },
   // Appearance scales (percent, 100 = unchanged). Applied as CSS zoom.
   uiScale: { label: "valUiScale", min: 75, max: 300, step: 5, def: 100, unit: "%" },
   iconScale: { label: "valIconScale", min: 50, max: 300, step: 5, def: 100, unit: "%" },
@@ -339,8 +331,6 @@ export const EXPERT_VALUES = {
   historyMax: { label: "valHistoryMax", def: 100, unit: "", stops: HISTORY_STOPS },
   // Max copy-history rows the journal renders at once (UI cap, not storage).
   // Copy-history dialog width.
-  // Block re-copying the SAME prompt within this window (0 = off). Never blocks others.
-  copyCooldownMs: { label: "valCopyCooldown", min: 0, max: 10000, step: 100, def: COOLDOWN_MS_DEFAULT, unit: "ms" },
   copySoundVolume: { label: "valCopySoundVolume", min: 0, max: 100, step: 5, def: COPY_SOUND_VOLUME_DEFAULT, unit: "%", gate: "copySound" },
   // Favorites grid: cap the column count (0 = auto-size to the count).
   favMaxCols: { label: "valFavMaxCols", min: 0, max: 20, step: 1, def: 0, unit: "", zeroLabel: "valAuto", gate: "favViewButton" },
@@ -397,10 +387,6 @@ export const EXPERT_VALUES = {
   // folder only) and how many files to stop at.
   importFolderDepth: { label: "valImportFolderDepth", min: 1, max: 5, step: 1, def: 3, unit: "" },
   importFolderMax: { label: "valImportFolderMax", min: 10, max: 2000, step: 10, def: 500, unit: "" },
-  // How often the open editor writes its autosave draft.
-  editorDraftSecs: { label: "valEditorDraftSecs", min: 0, max: 30, step: 1, def: 5, unit: "s", zeroLabel: "valOff", offAtZero: true },
-  // Matches the crash log's rotation cap (256 KB).
-  errorLogKeepKb: { label: "valErrorLogKeepKb", min: 64, max: 4096, step: 64, def: 256, unit: "KB", display: "mb" },
   // Automatic backups: how many rotating snapshots to keep.
   backupKeep: { label: "valBackupKeep", min: 1, max: 50, step: 1, def: 10, unit: "", gate: "autoBackup" },
   // Delay after launch before the first backup check, so the window and store settle first.
@@ -410,18 +396,13 @@ export const EXPERT_VALUES = {
   backupWeekly: { label: "valBackupWeekly", min: 0, max: 52, step: 1, def: 4, unit: "", gate: "backupGfs" },
   backupMonthly: { label: "valBackupMonthly", min: 0, max: 60, step: 1, def: 6, unit: "", gate: "backupGfs" },
   backupYearly: { label: "valBackupYearly", min: 0, max: 20, step: 1, def: 1, unit: "", gate: "backupGfs" },
-  // Auto-paste: SetForeground→Ctrl+V delay + double-click window.
+  // Auto-paste: SetForeground→Ctrl+V delay.
   autoPasteDelayMs: { label: "valAutoPasteDelay", min: 30, max: 300, step: 10, def: AUTO_PASTE_DELAY_MS_DEFAULT, unit: "ms", gate: "autoPaste" },
-  dblClickMs: { label: "valDblClick", min: 200, max: 600, step: 20, def: DBL_CLICK_MS_DEFAULT, unit: "ms", gate: "autoPaste" },
   // Clipboard watcher: min length + inbox cap.
   clipMinChars: { label: "valClipMin", min: 1, max: 100, step: 1, def: 3, unit: "", gate: "clipWatcher" },
   clipInboxMax: { label: "valClipMax", min: 10, max: 200, step: 10, def: 50, unit: "", gate: "clipWatcher" },
   // Confidential-entry vault: how long an unlocked session stays unlocked. 0 = until quit.
   secretTimeoutMin: { label: "valSecretTimeoutMin", min: 0, max: 240, step: 5, def: 15, unit: "min", zeroLabel: "secretTimeoutNever", gate: "secretPrompts" },
-  // How many custom themes may be stored (keeps the settings blob bounded).
-  customThemeMax: { label: "valCustomThemeMax", min: 1, max: 20, step: 1, def: 8, unit: "", gate: "customThemes" },
-  // Relative-luminance cutoff (/100) above which readableInk() picks black text.
-  inkThreshold: { label: "valInkThreshold", min: 20, max: 90, step: 5, def: 25, unit: "%", gate: "autoInk" },
   // How dark the halo behind white text gets, in percent.
   inkHaloStrength: { label: "valInkHaloStrength", min: 10, max: 100, step: 5, def: 75, unit: "%", gate: "inkHalo" },
   // How many entries each tray quick-copy section lists.
@@ -433,12 +414,6 @@ export const EXPERT_VALUES = {
   loupeZoom: { label: "valLoupeZoom", min: 4, max: 16, step: 1, def: 4, unit: "×", gate: "colorPicker" },
   // How many recent picks the right-click popover (and the overlay strip) keep. 0 = off.
   pickHistoryN: { label: "valPickHistoryN", min: 0, max: 20, step: 1, def: 5, unit: "", zeroLabel: "valOff", gate: "colorPicker" },
-  // Cap on how many variants one rotating prompt may hold.
-  rotateMaxEntries: { label: "valRotateMaxEntries", min: 2, max: 50, step: 1, def: 20, unit: "", gate: "rotatingPrompts" },
-  // Minutes a finished background job stays listed in the header popover.
-  bgDoneKeepMin: { label: "bgDoneKeepMin", min: 1, max: 120, step: 1, def: 10, unit: "min" },
-  // How long the Undo button on a destructive-action toast stays clickable.
-  undoToastMs: { label: "valUndoToastMs", min: 0, max: 20000, step: 500, def: 8000, unit: "ms", zeroLabel: "valOff", offAtZero: true },
 };
 
 // Preset-or-custom numeric settings (dropdown with a free-entry option). The
@@ -481,18 +456,18 @@ export const EXPERT_TABS = [
     { title: "expGroupVars", flags: ["promptVars", { key: "varDefaults", gate: "promptVars" }, { key: "dynVars", gate: "promptVars" }, { key: "choiceVars", gate: "promptVars" }, { key: "choiceRemember", gate: "choiceVars" }, { key: "varFixed", gate: "promptVars" }], dropdowns: ["dateStyle", "timeStyle"], varFixedList: true },
     // The editor: what it shows beside the text box. Preview and highlighter belong together; the
     // highlighter only ever paints inside the preview.
-    { title: "expGroupEditor", flags: ["mdPreview", { key: "codeHighlight", gate: "mdPreview" }, { key: "codeAutoDetect", gate: "mdPreview" }, { key: "copyFormatted", gate: "mdPreview" }, "lengthCounter", "promptHistory", "promptNotes", { key: "notesInTooltip", gate: "promptNotes" }, "editorMonospace", "confirmDiscard"], values: ["historyPerPrompt", "notesTipLen", "editorDraftSecs", "nameMaxLen"], dropdowns: ["counterUnits"] },
+    { title: "expGroupEditor", flags: ["mdPreview", { key: "codeHighlight", gate: "mdPreview" }, { key: "codeAutoDetect", gate: "mdPreview" }, { key: "copyFormatted", gate: "mdPreview" }, "lengthCounter", "promptHistory", "promptNotes", { key: "notesInTooltip", gate: "promptNotes" }, "editorMonospace", "confirmDiscard"], values: ["historyPerPrompt", "notesTipLen", "nameMaxLen"], dropdowns: ["counterUnits"] },
     // Everything that happens between a click and the clipboard.
-    { title: "expGroupCopy", flags: ["promptHotkeys", { key: "promptHotkeyPaste", gate: "promptHotkeys" }, "dragOut", { key: "dragOutInvert", gate: "dragOut" }, "autoPaste", { key: "autoPasteEnter", gate: "autoPaste" }, "hideWindowOnCopy", "copyFlash", "copySound"], values: ["copyCooldownMs", "autoPasteDelayMs", "dblClickMs", "bubbleMs", "copySoundVolume"], dropdowns: ["dragOutModifier", "copySizeLevel"] },
+    { title: "expGroupCopy", flags: ["promptHotkeys", { key: "promptHotkeyPaste", gate: "promptHotkeys" }, "dragOut", { key: "dragOutInvert", gate: "dragOut" }, "autoPaste", { key: "autoPasteEnter", gate: "autoPaste" }, "hideWindowOnCopy", "copyFlash", "copySound"], values: ["autoPasteDelayMs", "copySoundVolume"], dropdowns: ["dragOutModifier", "copySizeLevel"] },
     // Copying several different prompts as one text.
     { title: "expGroupChain", flags: ["chainPrompts", { key: "chainLock", gate: "chainPrompts" }, { key: "chainQuickStart", gate: "chainPrompts" }], dropdowns: ["chainSeparator"] },
     // Floating buttons and the two kinds of folder they can form.
-    { title: "expGroupFolders", flags: ["floating", "folders"], values: ["floatOpacity", "pillFontSize", "floatParkCleanupH"],
+    { title: "expGroupFolders", flags: ["floating", "folders"], values: ["floatOpacity", "pillFontSize"],
       actions: [{ id: "float-recall", label: "floatRecallAction", gate: "floating" }] },
     // The quick-copy sections of the tray menu, each with its own entry count.
     { title: "expGroupTray", flags: ["trayCustomMenu", "trayRecent", "trayFavs", "traySearch"], values: ["trayRecentN", "trayFavN"] },
     // Auto-advancing through a rotation. Not a capture tool, so it stays in tab 1.
-    { title: "expGroupRotation", flags: ["rotatingPrompts", { key: "rotateBadge", gate: "rotatingPrompts" }, { key: "rotateAuto", gate: "rotatingPrompts" }], values: ["rotateMaxEntries"], dropdowns: ["rotateDefaultMode"] },
+    { title: "expGroupRotation", flags: ["rotatingPrompts", { key: "rotateBadge", gate: "rotatingPrompts" }, { key: "rotateAuto", gate: "rotatingPrompts" }], dropdowns: ["rotateDefaultMode"] },
     // Voice dictation puts text into the composer like typing does, so it stays in tab 1.
     { title: "expGroupVoice", flags: ["voice", { key: "voiceInterim", gate: "voice" }, { key: "voicePunct", gate: "voice" }, { key: "voiceAutoCaps", gate: "voicePunct" }, { key: "voiceAutoStop", gate: "voice" }, { key: "voiceSounds", gate: "voice" }, { key: "voiceOnlineOk", gate: "voice" }, { key: "voiceHotkey", gate: "voice" }], values: ["voiceAutoStopSec", "voiceMaxMin"], dropdowns: ["voiceEngine", "voiceMic", "voiceLang", "voiceInsert", "voiceHotkeyTarget"],
       actions: [{ id: "whisper-models-open", label: "whisperModels", gate: "voice" }, { id: "voice-langs-open", label: "voiceLangsManage", gate: "voice" }, { id: "voice-hotkey-set", label: "voiceHotkeySet", gate: "voiceHotkey" }] },
@@ -518,15 +493,14 @@ export const EXPERT_TABS = [
     { title: "expGroupEditors", flags: ["numFieldWheel", "editStateKeep"], values: ["editStateKeepDays"] },
   ] },
   { title: "expTabTiles", groups: [
-    // Split by what a setting does: acting on a tile, the hover tooltip, and pure looks.
+    // Split by what a setting does: acting on a tile and pure looks.
     { title: "expGroupTiles", flags: ["tileMenu", "dragToView", "tilePressScale", "tileHotkeyBadge"], values: ["hoverLift", "hoverDim"] },
-    { title: "expGroupTooltips", values: ["tooltipDelayMs"] },
-    { title: "expGroupTileLook", flags: ["tileShadow", "typeBadges", "captions", "gridLines", "autoInk", "inkHalo"], values: ["tileRadius", "tileBorderWidth", "inkThreshold", "inkHaloStrength"], dropdowns: ["tileStyle"] },
+    { title: "expGroupTileLook", flags: ["tileShadow", "typeBadges", "captions", "gridLines", "autoInk", "inkHalo"], values: ["tileRadius", "tileBorderWidth", "inkHaloStrength"], dropdowns: ["tileStyle"] },
     { title: "expGroupFavorites", flags: ["tileFavBadge"], values: ["favMaxCols"] },
     { title: "expGroupMedia", flags: ["videoControls", "videoAutoplay", "videoMuted", "videoLoop", "mediaMeta", "mediaBorder", "roundMedia"], values: ["videoVolume"] },
   ] },
   { title: "expTabAppearance", groups: [
-    { title: "expGroupAppearanceDetails", flags: ["animations", "hideScrollbars", "frostedModals", "customThemes"], values: ["iconScale", "frostedBlur", "customThemeMax"], dropdowns: ["toastPos"], palette: true },
+    { title: "expGroupAppearanceDetails", flags: ["animations", "hideScrollbars", "frostedModals", "customThemes"], values: ["iconScale", "frostedBlur"], dropdowns: ["toastPos"], palette: true },
   ] },
   { title: "expTabLibrary", groups: [
     { title: "expGroupLibSearch", flags: ["searchSuggest", "fuzzySearch", "libraryTypeFilter", "searchAutofocus", "ocrIndex"], values: ["searchListMax", "libraryCols"],
@@ -541,10 +515,10 @@ export const EXPERT_TABS = [
     { title: "expGroupPrivacy", notices: ["storeUnsealed", "settingsLocked", "settingsWriteFailed"], flags: ["allowScreenshot", "blurMediaUntilHover", "secretPrompts"], values: ["secretTimeoutMin"] },
     { title: "expGroupSystem", notices: ["dataDirReadOnly"], flags: ["taskbarProgress", "firstRunTour"], paths: ["dataDir"],
       actions: [{ id: "ffmpeg-download", label: "ffmpegDownloadAction" }, { id: "tour-open", label: "tourOpenAction" }] },
-    { title: "expGroupData", flags: ["dupFinder", { key: "dupImportCheck", gate: "dupFinder" }, "usageStats", "similarHint", "backupBeforeReset", "backupBeforeDelete", "promptSync"], values: ["similarThreshold", "importFolderDepth", "importFolderMax", "undoToastMs"], selects: ["trashRetentionDays"], paths: ["syncDir"],
+    { title: "expGroupData", flags: ["dupFinder", { key: "dupImportCheck", gate: "dupFinder" }, "usageStats", "similarHint", "backupBeforeReset", "backupBeforeDelete", "promptSync"], values: ["similarThreshold", "importFolderDepth", "importFolderMax"], selects: ["trashRetentionDays"], paths: ["syncDir"],
       actions: [{ id: "trash-open", label: "trashTitle" }, { id: "settings-export", label: "settingsExportAction" }, { id: "settings-import", label: "settingsImportAction" }, { id: "error-log-open", label: "errorLogAction" }] },
     // Switches and caps for finding a fault, not for everyday use: folded until opened.
-    { title: "expGroupDiagnostics", flags: ["allowMultipleInstances", "dataDirLock", "demoMode", "mediaMetaBackfill", { key: "recSweepBroken", gate: "screenRecord" }], values: ["errorLogKeepKb", "bgDoneKeepMin"],
+    { title: "expGroupDiagnostics", flags: ["allowMultipleInstances", "dataDirLock", "demoMode", "mediaMetaBackfill", { key: "recSweepBroken", gate: "screenRecord" }],
       actions: [{ id: "rec-sweep-now", label: "recSweepNowAction", gate: "recSweepBroken" }] },
     // Last on purpose: one red button that puts every expert option back to its default.
     { title: "expGroupReset", actions: [{ id: "expert-reset", label: "expertReset", hint: "expertResetHint", danger: true }] },
@@ -587,8 +561,8 @@ export const EXPERT_TIPS = [
   "cameraRecord", "cameraDevice", "cameraResolution", "cameraFramerate",
   "videoEditor", "videoEditSnap",
   "videoExportDir",
-  "numFieldWheel", "errorLogKeepKb",
-  "editStateKeep", "editStateKeepDays", "editorDraftSecs",
+  "numFieldWheel",
+  "editStateKeep", "editStateKeepDays",
   "snipSaveQuality", "snipDelayMs",
   "snipDefaultColor",
   "snipEditSnap", "snipTextBack", "snipEditDefaultTool",
@@ -599,19 +573,18 @@ export const EXPERT_TIPS = [
   "trayCustomMenu", "trayRecent", "trayFavs", "trayRecentN", "trayFavN", "traySearch",
   "hoverDim", "allowMultipleInstances",
   "taskbarProgress", "dataDir", "dataDirLock", "demoMode",
-  "floating", "floatParkCleanupH",
+  "floating",
   "folders", "pillFontSize",
-  "rotatingPrompts", "rotateDefaultMode", "rotateMaxEntries", "rotateBadge",
+  "rotatingPrompts", "rotateDefaultMode", "rotateBadge",
   "rotateAuto",
   "firstRunTour",
   // Tiles / copying
-  "tileMenu", "typeBadges", "tileHotkeyBadge", "tileFavBadge", "bubbleMs", "copyFlash", "tilePressScale", "chainPrompts", "chainLock", "chainQuickStart", "autoPaste", "autoPasteEnter",
+  "tileMenu", "typeBadges", "tileHotkeyBadge", "tileFavBadge", "copyFlash", "tilePressScale", "chainPrompts", "chainLock", "chainQuickStart", "autoPaste", "autoPasteEnter",
   "promptHotkeys", "promptHotkeyPaste", "dragOut", "dragOutInvert", "dragOutModifier",
-  "tooltipDelayMs",
   "dragToView",
   // Appearance
-  "hideScrollbars", "gridLines", "autoInk", "inkThreshold", "inkHalo", "inkHaloStrength",
-  "customThemes", "customThemeMax",
+  "hideScrollbars", "gridLines", "autoInk", "inkHalo", "inkHaloStrength",
+  "customThemes",
   "toastPos", "tileStyle", "uiScale", "iconScale",
   // Library / privacy
   "mediaMeta", "mediaMetaBackfill", "ocrIndex",
@@ -624,10 +597,9 @@ export const EXPERT_TIPS = [
   "recSweepBroken", "recDiscardKeepH",
   "usageStats", "promptSync", "syncDir", "clipSkipSecrets",
   "secretPrompts", "secretTimeoutMin",
-  "undoToastMs",
   "archiveTag",
   // Values that need a unit/behaviour explanation
-  "copyCooldownMs", "dblClickMs", "autoPasteDelayMs",
+  "autoPasteDelayMs",
   "similarThreshold", "importFolderDepth", "similarHint", "clipMinChars", "clipInboxMax", "historyMax",
   "nameMaxLen", "searchListMax", "maxViews", "gridMax",
   "statsTopN", "multiViewPrompt",
@@ -647,6 +619,6 @@ export const TILE_DOM_FLAGS = new Set(["captions", "promptNotes", "notesInToolti
 
 // Almost every expert value only drives a CSS variable; rebuilding the grid for it would
 // flash through the translucent settings overlay. Only these change tile DOM.
-export const GRID_DOM_VALUES = new Set(["gridMax", "notesTipLen", "inkThreshold", "inkHaloStrength"]);
+export const GRID_DOM_VALUES = new Set(["gridMax", "notesTipLen", "inkHaloStrength"]);
 
 export const SETTINGS_AREA_LABEL = { normal: "settingsAreaNormal", toolbar: "settingsAreaToolbar", library: "settingsAreaLibrary", backup: "settingsAreaBackup" };

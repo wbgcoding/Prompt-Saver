@@ -454,9 +454,9 @@ export const HELP_CONTENT = {
       section: "tiles",
       title: "Tooltips",
       whatItIs: "Hovering a tile shows its full text, length, and any private note.",
-      howTo: ["Hover a tile and wait for the delay to elapse.", "Adjust the delay in the expert menu if needed."],
+      howTo: ["Hover a tile and wait a moment."],
       whatHappens: "The tooltip auto-hides after its timeout even if the mouse stays put.",
-      settings: ["Delay before showing: Expert menu → Tiles → Tooltips"],
+      settings: [],
     },
     {
       section: "appearance",
@@ -1234,9 +1234,9 @@ export const HELP_CONTENT = {
       section: "tiles",
       title: "Kurzinfos",
       whatItIs: "Das Überfahren einer Kachel mit der Maus zeigt ihren vollständigen Text, ihre Länge und eine eventuelle private Notiz.",
-      howTo: ["Über eine Kachel fahren und die Verzögerung abwarten.", "Die Verzögerung im Expertenmenü anpassen, falls der Standard nicht passt."],
+      howTo: ["Über eine Kachel fahren und einen Moment warten."],
       whatHappens: "Die Kurzinfo blendet sich nach ihrem Timeout automatisch aus, selbst wenn die Maus stehen bleibt.",
-      settings: ["Verzögerung vor Anzeige: Expertenmenü → Kacheln → Kurzinfos"],
+      settings: [],
     },
     {
       section: "appearance",

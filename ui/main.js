@@ -4,7 +4,7 @@ import EN from "./i18n/en.js";
 import { FOLDER_SVG, fmtBytes, trapTabWithin } from "./floatShared.js";
 import { confirmDialog, infoDialog, dismissConfirm, initDialogs } from "./dialog.js";
 import { assignVarsWindowPending, varsWindowPending } from "./promptVars.js";
-import { $, applyBrand, appVersion, assignAppVersion, autoGrow, closeColorPop, colorPop, ctxEl, errToast, EXPERT_ACTIONS, flag, hideRestoringFocus, ICON_WARN, inputEl, invoke, LANG, libraryEl, listen, modal, noticeToast, prompts, setStatusText, settings, settingsEl, t, toast, val, wireColorPop } from "./core.js";
+import { $, applyBrand, appVersion, assignAppVersion, autoGrow, closeColorPop, colorPop, ctxEl, errToast, flag, hideRestoringFocus, ICON_WARN, inputEl, invoke, LANG, libraryEl, listen, modal, noticeToast, prompts, setStatusText, settings, settingsEl, t, toast, wireColorPop } from "./core.js";
 import { assignTabDragBlockClick, bindViews, closeMiniMenu, closeViewModal, miniMenu, renderGrid, seedExamplesIfNeeded, switchToView, viewModal, viewOrder, wireNumPop, wireViews } from "./views.js";
 import { bindCopyFlow, onPromptHotkey, wireCopyFlow } from "./copyFlow.js";
 import { applyMissingFiles, fitAllTiles, fitCache, pollMissingFiles, wireTiles } from "./tiles.js";
@@ -282,11 +282,6 @@ function bind() {
   // being told: the tile context menu's pin/unpin label then kept reading a
   // stale settings.floating and could re-open a pill the label said to remove.
   listen("floating-pin-changed", (e) => cacheFloatingState(e.payload.id, e.payload.pinned));
-  // floatParkCleanupH hid a parked button's view (never its saved entry) --
-  // point at the recall action, the one place that brings it back.
-  listen("float-park-cleaned-up", () => {
-    toast(t("floatParkCleanedUp"), { label: t("floatRecallAction"), onClick: () => EXPERT_ACTIONS["float-recall"]?.() });
-  });
   // A copy recorded from a pill, the folder window or the tray never touched
   // this window's own settings.usage/last_used mirror: "most used"/"recently
   // used" library sort silently froze at whatever it read at the last full
@@ -466,7 +461,6 @@ async function maybeAskUpdateConsent(sealWarned) {
 // start (never again on later editor opens this same session). Only the explicit
 // Discard removes it; a dismiss (Escape, backdrop, Cancel) keeps it for the next launch.
 async function maybeOfferEditorDraftRecovery() {
-  if (val("editorDraftSecs") <= 0) return;
   let draft = null;
   try { draft = await invoke("load_editor_draft"); } catch (_) { return; }
   if (!draft) return;

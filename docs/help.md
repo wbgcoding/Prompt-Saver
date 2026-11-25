@@ -663,7 +663,6 @@ star in the library. A favorite tile shows a small star in its top-right corner.
 ### Tooltips
 
 Hovering a tile shows its full text, length, and (if present) its private note.
-The delay is adjustable.
 
 ## Appearance
 
@@ -1512,7 +1511,7 @@ sobald sie zum ersten Mal angezeigt werden. Das Hauptraster bleibt unverändert.
 
 **Favoriten**: Stern-Markierung, eigene Favoriten-Ansicht. „Zu Favoriten hinzufügen“ im Rechtsklickmenü einer Kachel oder den Stern in der Bibliothek nutzen; eine Favoriten-Kachel zeigt oben rechts einen kleinen Stern.
 
-**Kurzinfos**: Verzögerung einstellbar.
+**Kurzinfos**: voller Text, Länge und private Notiz beim Überfahren einer Kachel.
 
 ### Aussehen
 

@@ -12,19 +12,10 @@ pub(crate) const THEME_VAR_KEYS: [&str; 9] = [
     "bg", "surface", "surface-2", "fg", "muted", "border", "accent", "accent-fg", "danger",
 ];
 pub(crate) const MAX_THEME_NAME: usize = 40;
-// Hard ceiling for the user-configurable limit (expert value `customThemeMax`).
-pub(crate) const MAX_CUSTOM_THEMES: usize = 20;
-pub(crate) const DEFAULT_CUSTOM_THEMES: usize = 8;
-
-pub(crate) fn custom_theme_cap(settings: &Settings) -> usize {
-    let raw = settings
-        .ui_values
-        .get("customThemeMax")
-        .copied()
-        .filter(|v| v.is_finite())
-        .unwrap_or(DEFAULT_CUSTOM_THEMES as f64);
-    (raw.round() as i64).clamp(1, MAX_CUSTOM_THEMES as i64) as usize
-}
+// Relative luminance (percent) above which text on a coloured area turns black.
+pub(crate) const INK_THRESHOLD_PCT: f64 = 25.0;
+// How many custom themes may be stored (keeps the settings blob bounded).
+pub(crate) const MAX_CUSTOM_THEMES: usize = 8;
 
 pub(crate) fn valid_theme_name(name: &str) -> Result<String, String> {
     let name = name.trim();
@@ -115,13 +106,12 @@ pub(crate) struct InkPrefs {
     pub(crate) halo_strength: f64,
 }
 
-// Expert-tunable ink rule for text on coloured areas (tiles, folders, view tabs,
-// toasts, floating pills): same clamp pattern as tray_label_max, an absent or
-// out-of-range stored value falls back to the shipped default.
+// Ink rule for text on coloured areas (tiles, folders, view tabs, toasts, floating pills):
+// black only above a relative luminance of INK_THRESHOLD_PCT percent.
 pub(crate) fn ink_prefs_of(settings: &Settings) -> InkPrefs {
     InkPrefs {
         auto: settings.ui_flags.get("autoInk") != Some(&false), // on by default
-        threshold: settings.ui_values.get("inkThreshold").copied().unwrap_or(25.0).clamp(20.0, 90.0),
+        threshold: INK_THRESHOLD_PCT,
         halo: settings.ui_flags.get("inkHalo") != Some(&false), // on by default
         halo_strength: settings.ui_values.get("inkHaloStrength").copied().unwrap_or(75.0).clamp(10.0, 100.0),
     }
@@ -249,9 +239,8 @@ pub(crate) fn save_custom_theme(
                 theme.vars = vars;
             }
             None => {
-                let cap = custom_theme_cap(&store.settings);
-                if store.settings.custom_themes.len() >= cap {
-                    return Err(format!("max {} custom themes", cap));
+                if store.settings.custom_themes.len() >= MAX_CUSTOM_THEMES {
+                    return Err(format!("max {} custom themes", MAX_CUSTOM_THEMES));
                 }
                 let theme = CustomTheme { id: gen_id(), name, base, vars };
                 store.settings.theme = format!("custom:{}", theme.id);

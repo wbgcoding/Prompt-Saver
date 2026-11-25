@@ -33,6 +33,7 @@
     "allow-get-settings",
     "allow-hide-float-for-now",
     "allow-ink-prefs",
+    "allow-double-click-time",
     "allow-is-float-parked",
     "allow-paste-into-previous",
     "allow-record-copy",

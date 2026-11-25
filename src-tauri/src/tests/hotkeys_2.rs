@@ -575,17 +575,8 @@ fn custom_theme_resolves_to_its_base() {
 }
 
 #[test]
-fn custom_theme_cap_is_bounded() {
-    let mut settings = Settings::default();
-    assert_eq!(custom_theme_cap(&settings), DEFAULT_CUSTOM_THEMES);
-    settings.ui_values.insert("customThemeMax".into(), 3.0);
-    assert_eq!(custom_theme_cap(&settings), 3);
-    settings.ui_values.insert("customThemeMax".into(), 9999.0);
-    assert_eq!(custom_theme_cap(&settings), MAX_CUSTOM_THEMES);
-    settings.ui_values.insert("customThemeMax".into(), -5.0);
-    assert_eq!(custom_theme_cap(&settings), 1);
-    settings.ui_values.insert("customThemeMax".into(), f64::NAN);
-    assert_eq!(custom_theme_cap(&settings), DEFAULT_CUSTOM_THEMES);
+fn custom_theme_limit_is_fixed() {
+    assert_eq!(MAX_CUSTOM_THEMES, 8);
 }
 
 #[test]
@@ -1236,22 +1227,6 @@ fn resolve_float_spot_never_parks_on_a_failed_monitor_probe() {
     let (x, y, parked) = resolve_float_spot(&pos, 200.0, 80.0, &[], None, &[]);
     assert!(!parked);
     assert_eq!((x, y), (5000.0, 5000.0));
-}
-
-#[test]
-fn ids_past_park_cleanup_is_off_at_zero_hours() {
-    let mut parked = HashMap::new();
-    parked.insert("a".to_string(), std::time::Duration::from_secs(999_999));
-    assert!(ids_past_park_cleanup(&parked, 0.0).is_empty());
-}
-
-#[test]
-fn ids_past_park_cleanup_only_returns_what_is_actually_past_its_hours() {
-    let mut parked = HashMap::new();
-    parked.insert("old".to_string(), std::time::Duration::from_secs(3 * 3600 + 1));
-    parked.insert("young".to_string(), std::time::Duration::from_secs(3600));
-    let expired = ids_past_park_cleanup(&parked, 3.0);
-    assert_eq!(expired, vec!["old".to_string()]);
 }
 
 pub(super) fn test_tile_folder(id: &str, view_id: &str, cell: [u32; 2], members: &[&str]) -> TileFolder {

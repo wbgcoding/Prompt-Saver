@@ -13,8 +13,9 @@ const check = (label, actual, expected) => {
 (async () => {
   const prefs = readCopyPrefs({});
   check("defaults", [prefs.cooldownMs, prefs.apOn, prefs.apDblMs], [2000, true, 400]);
+  // The cooldown and the double-click window are fixed; only the auto-paste switch is read.
   const custom = readCopyPrefs({ ui_values: { copyCooldownMs: 0, dblClickMs: 120 }, ui_flags: { autoPaste: false } });
-  check("stored values", [custom.cooldownMs, custom.apDblMs, custom.apOn], [0, 120, false]);
+  check("stored values", [custom.cooldownMs, custom.apDblMs, custom.apOn], [2000, 400, false]);
 
   // Stamps are taken before the await: a second click while the first copy is in
   // flight is already the double-click paste.
@@ -39,10 +40,10 @@ const check = (label, actual, expected) => {
   check("hand-off", await copyGate("c", async () => "handoff", prefs), "handoff");
   check("second click after a hand-off is throttled, not a paste", await copyGate("c", async () => true, prefs), "throttled");
 
-  // Ids do not share stamps; cooldown 0 never throttles; auto-paste off never pastes.
+  // Ids do not share stamps; auto-paste off never pastes (a repeat inside the window is throttled).
   check("other id", await copyGate("d", async () => true, prefs), "copied");
-  check("no cooldown 1", await copyGate("e", async () => true, custom), "copied");
-  check("no cooldown 2", await copyGate("e", async () => true, custom), "copied");
+  check("auto-paste off copies", await copyGate("e", async () => true, custom), "copied");
+  check("auto-paste off still throttles a repeat", await copyGate("e", async () => true, custom), "throttled");
 
   if (problems.length) { console.error(problems.join("\n")); process.exit(1); }
   console.log("copy_gate_check: ok");

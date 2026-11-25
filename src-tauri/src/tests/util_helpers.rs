@@ -134,16 +134,6 @@ fn scrub_log_line_is_idempotent() {
 }
 
 #[test]
-fn error_log_is_on_unless_the_flag_is_switched_off() {
-    let mut s = Settings::default();
-    assert!(error_log_enabled(&s));
-    s.ui_flags.insert("errorLog".to_string(), false);
-    assert!(!error_log_enabled(&s));
-    s.ui_flags.insert("errorLog".to_string(), true);
-    assert!(error_log_enabled(&s));
-}
-
-#[test]
 fn a_missing_crash_lock_is_not_stale() {
     let dir = util_dir("lock-missing");
     assert!(!crash_lock_is_stale(&dir.join("none.lock")));
@@ -466,7 +456,7 @@ fn clamp_ui_value_holds_a_slider_to_its_range() {
     assert_eq!(clamp_ui_value("uiScale", -1.0), Some(75.0));
     assert_eq!(clamp_ui_value("uiScale", 0.0), Some(75.0), "zero is only kept where the top stop means unlimited");
     assert_eq!(clamp_ui_value("floatOpacity", 0.0), Some(20.0));
-    assert_eq!(clamp_ui_value("bubbleMs", -5.0), Some(0.0));
+    assert_eq!(clamp_ui_value("trashRetentionDays", -5.0), Some(0.0));
     assert_eq!(clamp_ui_value("libraryCols", 2.5), Some(2.5));
 }
 

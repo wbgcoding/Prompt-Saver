@@ -594,7 +594,7 @@ fn tray_label_respects_a_custom_max() {
 }
 
 #[test]
-fn ink_prefs_default_on_with_a_clamped_threshold() {
+fn ink_prefs_default_on_with_a_fixed_threshold() {
     let s = Settings::default();
     let prefs = ink_prefs_of(&s);
     assert!(prefs.auto, "the automatic ink rule ships on");
@@ -604,13 +604,10 @@ fn ink_prefs_default_on_with_a_clamped_threshold() {
     off.ui_flags.insert("autoInk".into(), false);
     assert!(!ink_prefs_of(&off).auto);
 
-    let mut clamped_hi = Settings::default();
-    clamped_hi.ui_values.insert("inkThreshold".into(), 999.0);
-    assert_eq!(ink_prefs_of(&clamped_hi).threshold, 90.0);
-
-    let mut clamped_lo = Settings::default();
-    clamped_lo.ui_values.insert("inkThreshold".into(), 0.0);
-    assert_eq!(ink_prefs_of(&clamped_lo).threshold, 20.0);
+    // A value an older store still carries has no effect.
+    let mut stale = Settings::default();
+    stale.ui_values.insert("inkThreshold".into(), 90.0);
+    assert_eq!(ink_prefs_of(&stale).threshold, INK_THRESHOLD_PCT);
 }
 
 #[test]

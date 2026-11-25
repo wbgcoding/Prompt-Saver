@@ -238,7 +238,7 @@ async function checkViewDeleteOnce() {
     viewModal: { delete: { addEventListener: (_, fn) => { handler = fn; } } },
     settings: { views: [{ id: "v1", name: "V" }], active_view: "" }, viewModalId: "v1",
     closeViewModal() {}, renderViews() {}, renderGrid: async () => {}, undoToast() {}, assignSettings() {}, errToast() {},
-    restoreDeletedView() {}, t: (k) => k, confirmIfNoUndo: async () => true,
+    restoreDeletedView() {}, t: (k) => k,
     invoke: async () => { calls++; await sleep(30); return {}; },
   };
   vm.createContext(sandbox);

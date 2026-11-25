@@ -1,5 +1,5 @@
 SECTION = """\
-    // 32: rotating-prompts flag gates its default-mode dropdown, max-entries slider
+    // 32: rotating-prompts flag gates its default-mode dropdown
     // and badge sub-flag - same contract every other gated expert row follows.
     {
       const rowByLabel5 = (text, sel) => {
@@ -19,9 +19,6 @@ SECTION = """\
         if (!rowByLabel5('starts in', '.expert-dropdown-row')) {
           out.errors.push('the rotation-mode dropdown does not show while rotating prompts is on by default');
         }
-        if (!rowByLabel5('Max. rotation texts per', '.value-field')) {
-          out.errors.push('the max-entries slider does not show while rotating prompts is on by default');
-        }
         const badgeSw = rowByLabel5('Show the next rotation text', '.switch-field')?.querySelector('input.switch');
         if (!badgeSw) {
           out.errors.push('the badge sub-flag does not show while rotating prompts is on by default');
@@ -40,9 +37,6 @@ SECTION = """\
         }
         if (rowByLabel5('starts in', '.expert-dropdown-row')) {
           out.errors.push('the rotation-mode dropdown still shows after turning rotating prompts off');
-        }
-        if (rowByLabel5('Max. rotation texts per', '.value-field')) {
-          out.errors.push('the max-entries slider still shows after turning rotating prompts off');
         }
         if (rowByLabel5('Show the next rotation text', '.switch-field')) {
           out.errors.push('the badge sub-flag still shows after turning rotating prompts off');

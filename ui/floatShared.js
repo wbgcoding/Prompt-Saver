@@ -3,7 +3,7 @@
 // drift into near-duplicate copies.
 import { placePopover } from "./popover.js";
 import { errMessageLogged } from "./errors.js";
-import { COOLDOWN_MS_DEFAULT, AUTO_PASTE_DELAY_MS_DEFAULT, DBL_CLICK_MS_DEFAULT, COPY_SOUND_VOLUME_DEFAULT } from "./copyDefaults.js";
+import { COOLDOWN_MS, AUTO_PASTE_DELAY_MS_DEFAULT, dblClickMs, COPY_SOUND_VOLUME_DEFAULT } from "./copyDefaults.js";
 
 export const COPIED_MS = 900; // "copied!" tile/pill flash duration
 export const RING_MIN = 8;    // smallest resize-ring thickness (px)
@@ -102,11 +102,11 @@ export function readCopyPrefs(s) {
   const v = s?.ui_values || {};
   const f = s?.ui_flags || {};
   return {
-    cooldownMs: num(v.copyCooldownMs, COOLDOWN_MS_DEFAULT),
+    cooldownMs: COOLDOWN_MS,
     apOn: f.autoPaste !== false, // default on
     apEnter: f.autoPasteEnter === true,
     apDelay: num(v.autoPasteDelayMs, AUTO_PASTE_DELAY_MS_DEFAULT),
-    apDblMs: num(v.dblClickMs, DBL_CLICK_MS_DEFAULT),
+    apDblMs: dblClickMs(),
     copySoundOn: f.copySound === true, // default off
     copySoundVolume: num(v.copySoundVolume, COPY_SOUND_VOLUME_DEFAULT),
   };

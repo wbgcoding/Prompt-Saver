@@ -709,7 +709,7 @@ section(() => {
     confirmDialog: async () => answer,
     fill: (k) => k,
     t: (k) => k,
-    UNDO_TOAST_FALLBACK_MS: 8000,
+    UNDO_TOAST_MS: 8000,
     Number,
   };
   vm.createContext(sb);

@@ -7,7 +7,7 @@ import { applyFloatTheme, inkForColor, onInkChange } from "./floattheme.js";
 import { mediaKind } from "./media.js";
 import { APP_NAME } from "./brand.js";
 import { LANGS, compactTexts } from "./i18n.js";
-import { DRAG_THRESHOLD_DEFAULT } from "./copyDefaults.js";
+import { DRAG_THRESHOLD_DEFAULT, loadDblClickMs } from "./copyDefaults.js";
 import { COPIED_MS, RING_MIN, RING_MAX, DRAG_OUT_MODS, FOLDER_SVG, resolveLang, fileUri, playCopySound, markSelectedSize, rotateBadgeLabel, readCopyPrefs, copyGate, needsMainWindowCopy, pasteFailText, serialInvoke } from "./floatShared.js";
 
 // Frameless window: the title is invisible in the app but shows in the Alt-Tab
@@ -388,6 +388,7 @@ async function loadState() {
 // building the texts never takes it away.
 async function applySettings() {
   const s = await invoke("get_settings");
+  await loadDblClickMs(invoke);
   applyPrefs(s);
   applyTexts(s);
 }

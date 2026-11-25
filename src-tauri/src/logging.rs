@@ -1,9 +1,7 @@
 use super::*;
 
-// The error log's rotation cap in bytes (expert setting `errorLogKeepKb`). A global because
-// dozens of `append_crash_log` call sites have no `State<Db>`: set at startup from the
-// persisted setting and again by `set_ui_value("errorLogKeepKb", ..)`.
-pub(crate) static ERROR_LOG_KEEP_BYTES: AtomicU64 = AtomicU64::new(256 * 1024);
+// The error log's rotation cap in bytes.
+pub(crate) const ERROR_LOG_KEEP_BYTES: usize = 256 * 1024;
 
 // Name of the env var `crash_log_path` checks before the real %APPDATA% location. Checked
 // unconditionally (not only in test builds) so a test proves the redirect on the exact
@@ -191,11 +189,11 @@ pub(crate) fn append_line_locked(path: &Path, cap: usize, line: &str) {
 // Append one line to a local crash log so a hard failure on a user's machine leaves
 // something diagnosable. Privacy: the message is only the panic location and our own static
 // panic text, never prompt content, and the file is never uploaded. Rotates past
-// `errorLogKeepKb` (default 256 KB) by trimming the oldest bytes, so the newest failure is
+// 256 KB by trimming the oldest bytes, so the newest failure is
 // never the line thrown away. Best-effort: every step ignores failure.
 pub(crate) fn append_crash_log(msg: &str) {
     let path = crash_log_path();
-    let cap = ERROR_LOG_KEEP_BYTES.load(std::sync::atomic::Ordering::Relaxed) as usize;
+    let cap = ERROR_LOG_KEEP_BYTES;
     let secs = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs())
@@ -427,10 +425,6 @@ pub(crate) struct ErrorLogEntry {
 pub(crate) const ERROR_LOG_MAX: usize = 100;
 pub(crate) static ERROR_LOG: Mutex<Vec<ErrorLogEntry>> = Mutex::new(Vec::new());
 
-pub(crate) fn error_log_enabled(settings: &Settings) -> bool {
-    settings.ui_flags.get("errorLog") != Some(&false) // on by default
-}
-
 // Longest error text kept whole; see `scrub_error_log_text`.
 pub(crate) const ERROR_LOG_TEXT_MAX_CHARS: usize = 160;
 
@@ -498,17 +492,9 @@ pub(crate) fn record_error_log(text: &str, origin: &str, raw: Option<&str>, max:
     log.truncate(max);
 }
 
-// Called from `errToast` for every error message shown to the user. Silently a
-// no-op while the switch is off: the buffer is also cleared the moment it is
-// switched off (see `set_ui_flag`), so "off" always means an empty list, not
-// just a paused one.
+// Called from `errToast` for every error message shown to the user.
 #[tauri::command(async)]
-pub(crate) fn log_error(state: State<'_, Db>, text: String, origin: String, raw: Option<String>) {
-    // Only the one flag is read: the settings (layouts, texts) are not copied for it.
-    let enabled = error_log_enabled(&lock(&state).settings);
-    if !enabled {
-        return;
-    }
+pub(crate) fn log_error(text: String, origin: String, raw: Option<String>) {
     record_error_log(&text, &origin, raw.as_deref(), ERROR_LOG_MAX);
 }
 

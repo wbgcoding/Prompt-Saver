@@ -4,6 +4,7 @@
 // The folder is never named here. Every command takes the kind and bare file names, and the
 // backend resolves the folder from the settings and checks each name.
 import { copyTextChecked, fmtBytes, fmtNum, orderedInvoke, resolveLang } from "./floatShared.js";
+import { UNDO_TOAST_MS } from "./copyDefaults.js";
 import { applyFloatTheme } from "./floattheme.js";
 import { APP_NAME } from "./brand.js";
 import { errMessageLogged } from "./errors.js";
@@ -33,7 +34,6 @@ const MB = 1024 * 1024;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PROBE_CHUNK = 24;
 const REFOCUS_RELIST_MS = 2000;
-const UNDO_TOAST_FALLBACK_MS = 8000;
 const TOAST_PLAIN_MS = 3500;
 // Formats a webview can show itself when ffmpeg is missing for a poster.
 const VIDEO_TAG_EXTS = new Set(["mp4", "webm"]);
@@ -764,10 +764,8 @@ async function discardNames(names) {
   }
   if (moved < names.length) toast(t("mmDeleteFailed"));
   if (moved <= 0) return;
-  const undoMs = Number(settings?.ui_values?.undoToastMs ?? UNDO_TOAST_FALLBACK_MS);
   const msg = fill("mmDeletedUndo", { n: moved });
-  if (undoMs > 0) toast(msg, { label: t("undo"), onClick: () => restoreNames(movedNames, false) }, undoMs);
-  else toast(msg);
+  toast(msg, { label: t("undo"), onClick: () => restoreNames(movedNames, false) }, UNDO_TOAST_MS);
 }
 
 function currentTargets() {

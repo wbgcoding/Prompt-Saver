@@ -11,6 +11,7 @@ extern "system" {
     fn IsWindow(hwnd: isize) -> i32;
     fn keybd_event(vk: u8, scan: u8, flags: u32, extra: usize);
     fn GetAsyncKeyState(vk: i32) -> i16;
+    fn GetDoubleClickTime() -> u32;
 }
 type WinEventProc = unsafe extern "system" fn(isize, u32, isize, i32, i32, u32, u32);
 
@@ -30,6 +31,25 @@ const VK_RWIN: i32 = 0x5C;
 const MODIFIER_WAIT_POLLS: u32 = 50;
 const MODIFIER_POLL_MS: u64 = 10;
 const OBJID_WINDOW: i32 = 0;
+
+// The double-click time the system is set to (Settings > Mouse), in milliseconds. The
+// pill, folder and tile windows use it as the window in which a second click pastes.
+const DOUBLE_CLICK_MS_FALLBACK: u32 = 400;
+const DOUBLE_CLICK_MS_RANGE: (u32, u32) = (200, 900);
+
+// A raw system value an app can rely on: zero (the call failed) falls back, anything else
+// stays within what Windows itself offers.
+pub(crate) fn clamp_double_click_ms(raw: u32) -> u32 {
+    if raw == 0 {
+        return DOUBLE_CLICK_MS_FALLBACK;
+    }
+    raw.clamp(DOUBLE_CLICK_MS_RANGE.0, DOUBLE_CLICK_MS_RANGE.1)
+}
+
+#[tauri::command]
+pub(crate) fn double_click_time() -> u32 {
+    clamp_double_click_ms(unsafe { GetDoubleClickTime() })
+}
 
 unsafe extern "system" fn on_foreground(_h: isize, _e: u32, hwnd: isize, id_object: i32, _c: i32, _t: u32, _ms: u32) {
     if id_object == OBJID_WINDOW && crate::win_windows::is_paste_target(hwnd) {

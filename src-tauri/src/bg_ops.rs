@@ -14,7 +14,7 @@ pub(crate) enum OpPhase {
     Running(u8), // a percent value, never above 100
     Indeterminate,
     Error,
-    // Kept around (not removed) for bgDoneKeepMin minutes so a finished job
+    // Kept around (not removed) for BG_DONE_KEEP_MIN minutes so a finished job
     // still shows in the header popover after it completes.
     Done,
 }
@@ -114,23 +114,17 @@ pub(crate) fn bg_ops_running_count() -> usize {
         .count()
 }
 
-pub(crate) fn bg_done_keep_min(state_db: &State<Db>) -> f64 {
-    bg_keep_min_of(&state_db.lock().unwrap_or_else(|e| e.into_inner()).settings)
+// How long a finished job stays listed in the header popover.
+pub(crate) const BG_DONE_KEEP_MIN: f64 = 10.0;
+
+// Whether a progress tick may also draw on the taskbar icon.
+pub(crate) fn bg_taskbar_progress(settings: &Settings) -> bool {
+    settings.ui_flags.get("taskbarProgress").copied().unwrap_or(true)
 }
 
-fn bg_keep_min_of(settings: &Settings) -> f64 {
-    settings.ui_values.get("bgDoneKeepMin").copied().unwrap_or(10.0).max(0.0)
-}
-
-// Both settings a progress tick reads, taken under ONE store lock: a tick used to lock twice,
-// waiting twice behind a long holder.
-pub(crate) fn bg_tick_settings(settings: &Settings) -> (f64, bool) {
-    (bg_keep_min_of(settings), settings.ui_flags.get("taskbarProgress").copied().unwrap_or(true))
-}
-
-// The same pair for a progress tick, never waiting on the store: a busy store gives the defaults.
-pub(crate) fn bg_tick_settings_if_free(db: &Db) -> (f64, bool) {
-    try_lock_ignoring_poison(db).map(|s| bg_tick_settings(&s.settings)).unwrap_or((10.0, true))
+// The same for a progress tick, never waiting on the store: a busy store gives the default.
+pub(crate) fn bg_taskbar_progress_if_free(db: &Db) -> bool {
+    try_lock_ignoring_poison(db).map(|s| bg_taskbar_progress(&s.settings)).unwrap_or(true)
 }
 
 // The entry a progress or start report writes to. The ids are fixed ("backup", "import"),
@@ -320,7 +314,7 @@ fn apply_taskbar_on_main(hwnd: isize, state: &str, value: Option<u8>) -> bool {
 
 // `op` names the reporting feature ("export", "convert", "ffmpeg-download", "backup",
 // "import"); `state` is "running" (with a 0-100 `value`), "indeterminate", "error", or
-// "done" (marks this operation's entry done, kept for bgDoneKeepMin minutes). The command
+// "done" (marks this operation's entry done, kept for BG_DONE_KEEP_MIN minutes). The command
 // takes no destination: the header popover's "open folder" button only opens a folder a Rust
 // job recorded itself (push_bg_op's `target`), never one a window names. Every caller is
 // expected to send "done" or "error" eventually, also on its cancel/failure path: a taskbar icon stuck mid-progress is
@@ -346,11 +340,8 @@ pub(crate) async fn set_taskbar_progress(app: AppHandle, op: String, state: Stri
 // command-invocation round trip required. `id` is this job's own unique
 // registry key; `kind` is the feature grouping shown to the frontend.
 pub(crate) fn push_bg_op(app: &AppHandle, id: &str, kind: &str, state: &str, value: Option<u32>, target: Option<String>) {
-    let (keep_min, enabled) = app
-        .try_state::<Db>()
-        .map(|s| bg_tick_settings_if_free(&s))
-        .unwrap_or((10.0, true));
-    let (agg_state, agg_value) = record_bg_op(id, kind, state, value, target, keep_min);
+    let enabled = app.try_state::<Db>().map(|s| bg_taskbar_progress_if_free(&s)).unwrap_or(true);
+    let (agg_state, agg_value) = record_bg_op(id, kind, state, value, target, BG_DONE_KEEP_MIN);
     // One broadcast point for every state change (running tick, done, error): the header
     // popover listens instead of polling, so a job finishing shows even when the window that
     // started it (the video editor, say) is the one whose own promise resolves.
@@ -387,8 +378,8 @@ pub(crate) fn reapply_taskbar_state(app: &AppHandle) {
 }
 
 #[tauri::command(async)]
-pub(crate) fn list_bg_ops(state_db: State<Db>) -> Vec<BgOpInfo> {
-    list_bg_ops_impl(bg_done_keep_min(&state_db))
+pub(crate) fn list_bg_ops() -> Vec<BgOpInfo> {
+    list_bg_ops_impl(BG_DONE_KEEP_MIN)
 }
 
 // Cancels every cancelable kind of running job unconditionally; each is a cheap no-op when

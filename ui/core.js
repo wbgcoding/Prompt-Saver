@@ -2,14 +2,13 @@
 // error helpers, flag/value readers, settings and prompts and the small shared state.
 // Imports no feature module.
 
-import { DRAG_THRESHOLD_DEFAULT } from "./copyDefaults.js";
+import { DRAG_THRESHOLD_DEFAULT, INK_THRESHOLD_PCT, loadDblClickMs, UNDO_TOAST_MS } from "./copyDefaults.js";
 import { hexLuminance, inkFor, orderedInvoke, resolveLang, serialInvoke } from "./floatShared.js";
 import { LANGS, loadLang } from "./i18n.js";
 import { applyTerms } from "./terms.js";
 import { APP_NAME, FLAG_DEFAULTS } from "./brand.js";
 import { errMessage } from "./errors.js";
 import { rowsForScope as rowsForScopeRaw, sectionsForScopes as sectionsForScopesRaw, withShortcut as withShortcutRaw } from "./shortcuts.js";
-import { confirmDialog } from "./dialog.js";
 import { fitComposerTools } from "./composerTools.js";
 import { EXPERT_SELECTS, EXPERT_VALUES, FLAG_GATES, isOptFlag } from "./expertConfig.js";
 import { createColorPop } from "./colorpop.js";
@@ -18,6 +17,7 @@ import EN from "./i18n/en.js";
 export const { convertFileSrc } = window.__TAURI__.core;
 // Commands whose order matters are chained per key (see serialInvoke); the rest run at once.
 export const invoke = orderedInvoke;
+loadDblClickMs(invoke);
 export { serialInvoke };
 export const { listen, emit } = window.__TAURI__.event;
 // The screenshot editor's resize grip needs the main window's own resize-drag (the same v2
@@ -101,8 +101,6 @@ export const INPUT_MAX = 160; // keep in sync with .input max-height
 // Grid-dimension and view-count limits are expert values (val("gridMax") / val("maxViews")).
 // The backend keeps a hard ceiling of 200 for both.
 export const TOOLTIP_PREVIEW_CHARS = 600; // how much of a prompt a tile tooltip shows
-export let BUBBLE_MS = 950; // "Copied!" bubble lifetime (expert-tunable)
-export function assignBUBBLE_MS(v) { BUBBLE_MS = v; }
 export const TOAST_MS = 1400; // toast lifetime for plain messages
 // Lifetime for a notice the user did not ask for (e.g. the recording sweep): it arrives
 // unexpected, so it has to stay long enough to be noticed and read in full.
@@ -422,13 +420,13 @@ try {
 export const TOAST_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>';
 
 // Relative luminance to the ink that stays readable on `hex`. With autoInk off the text is
-// always white; on, black only above the expert-tunable inkThreshold (a relative luminance in
-// percent). Its default sits just above the point where black and white reach the same
-// contrast, so a colour that white text only reaches with a shadow gets black text instead.
+// always white; on, black only above INK_THRESHOLD_PCT (a relative luminance in percent). It
+// sits just above the point where black and white reach the same contrast, so a colour that
+// white text only reaches with a shadow gets black text instead.
 export function readableInk(hex) {
   if (hexLuminance(hex) === null) return "#fff";
   if (!flag("autoInk")) return "#fff";
-  return inkFor(hex, val("inkThreshold") / 100) === "#000000" ? "#000" : "#fff";
+  return inkFor(hex, INK_THRESHOLD_PCT / 100) === "#000000" ? "#000" : "#fff";
 }
 
 // White ink stays white up to the user's threshold (a deliberate look), but on a colour past
@@ -621,12 +619,10 @@ export async function runPendingUndo() {
     errToast(err);
   }
 }
-// Shows `msg` with an Undo button wired to `restore`. With the Undo time Off it is a plain
-// toast and nothing is armed (an off setting means nothing is kept around to undo).
+// Shows `msg` with an Undo button wired to `restore`.
 export function undoToast(msg, restore) {
-  if (val("undoToastMs") <= 0) { toast(msg); return; }
   pendingUndo = { restore };
-  toast(msg, { label: t("undo"), onClick: runPendingUndo }, "", null, val("undoToastMs"));
+  toast(msg, { label: t("undo"), onClick: runPendingUndo }, "", null, UNDO_TOAST_MS);
 }
 
 // A failure that struck after part of an action already went through: the error text
@@ -635,13 +631,6 @@ export function errUndoToast(err, restore) {
   undoToast(errText(err), restore);
 }
 
-// For actions that cannot go to the trash and have nothing to bring them back but the Undo
-// toast (a deleted view, a merged tag): with the Undo time Off nothing would be kept, so ask
-// first. With Undo on, the toast is the safety net and this resolves true at once.
-export async function confirmIfNoUndo(opts) {
-  if (val("undoToastMs") > 0) return true;
-  return !!(await confirmDialog(opts));
-}
 
 function fitHeight(el) {
   el.style.height = "auto";

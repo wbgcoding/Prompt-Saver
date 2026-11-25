@@ -50,12 +50,10 @@ EXPECTED = [
     ("dropdown", "dateStyle", "expTabFeatures", "expGroupVars", 1),
     ("dropdown", "timeStyle", "expTabFeatures", "expGroupVars", 1),
     ("varFixedList", "", "expTabFeatures", "expGroupVars", 2),
-    ("value", "errorLogKeepKb", "expTabSystem", "expGroupDiagnostics", 0),
     ("flag", "allowMultipleInstances", "expTabSystem", "expGroupDiagnostics", 0),
     ("flag", "dataDirLock", "expTabSystem", "expGroupDiagnostics", 0),
     ("flag", "demoMode", "expTabSystem", "expGroupDiagnostics", 0),
     ("flag", "mediaMetaBackfill", "expTabSystem", "expGroupDiagnostics", 0),
-    ("value", "bgDoneKeepMin", "expTabSystem", "expGroupDiagnostics", 0),
     ("action", "error-log-open", "expTabSystem", "expGroupData", 0),
     ("color", "snipDefaultColor", "expTabCapture", "expGroupSnipEditor", 0),
     ("flag", "recOutline", "expTabCapture", "expGroupRecWhile", 0),
@@ -68,7 +66,7 @@ EXPECTED = [
 # Rows that stay on screen with every gate off (they have no parent switch that
 # is in the GATES list below).
 STAYS = ["flag:chainPrompts", "value:gridMax", "value:searchListMax", "flag:allowMultipleInstances", "flag:dataDirLock",
-         "flag:demoMode", "flag:mediaMetaBackfill", "value:bgDoneKeepMin", "value:errorLogKeepKb",
+         "flag:demoMode", "flag:mediaMetaBackfill",
          "action:error-log-open"]
 
 # The parent switches the rows above hang off.
@@ -239,29 +237,6 @@ PROBE_OFF = """
 """
 
 
-# bubbleMs: a value whose 0 is its off stop gates the rows that depend on it, like a flag.
-VALUE_GATE_PROBE = """
-<script>
-(async () => {""" + FIND + """
-  const errs = [];
-  try {
-    await until(() => document.getElementById('gear') && document.getElementById('library-btn'));
-    await sleep(400);
-    document.getElementById('gear').click();
-    await sleep(200);
-    document.getElementById('expert-open').click();
-    await sleep(300);
-    const found = await scan([{ kind: 'dropdown', key: 'copySizeLevel' }]);
-    for (const id of ['dropdown:copySizeLevel']) {
-      if (!!found[id] !== __WANT__) errs.push(id + ' is ' + (found[id] ? 'shown' : 'hidden') + ' with the bubble time __BUBBLE__');
-    }
-  } catch (e) { errs.push('probe threw: ' + (e && e.stack || e)); }
-  finish(errs);
-})();
-</script>
-"""
-
-
 # The expert dialog follows the window: wide window = wide dialog with groups side by side,
 # narrow window = one column.
 LAYOUT_PROBE = """
@@ -323,10 +298,7 @@ VALUE_TEXT_PROBE = """
     document.getElementById('expert-open').click();
     await sleep(400);
     const want = {
-      copyCooldownMs: '2 s',
       autoPasteDelayMs: '0,08 s',
-      errorLogKeepKb: '0,25 MB',
-      floatParkCleanupH: 'Nie',
     };
     const got = {};
     // One style for every unit: number, space, unit (percent, the times sign and a per-minute rate stay tight).
@@ -608,10 +580,6 @@ def consumer_problems(browser, tmp):
         label = "searchListMax launcher " + str(values.get("searchListMax", "default"))
         check(label, "launcher.html", LAUNCHER_PROBE.replace("__WANT__", str(want)), {"ui_values": values},
               size=(560, 420), budget=15000)
-    for values, want in (({}, "true"), ({"bubbleMs": 0}, "false")):
-        label = "bubbleMs gate " + str(values.get("bubbleMs", "default"))
-        check(label, "index.html", VALUE_GATE_PROBE.replace("__WANT__", want).replace("__BUBBLE__", str(values.get("bubbleMs", "default"))),
-              {"ui_values": values})
     for values, dim_on, opacity, lift in (({}, "false", "1", "0px"), ({"hoverDim": 50, "hoverLift": 3}, "true", "0.5", "3px")):
         label = "hover dim and lift " + ("default" if not values else "seeded")
         check(label, "index.html", HOVER_PROBE.replace("__DIMON__", dim_on).replace("__OPACITY__", opacity).replace("__LIFT__", lift),
@@ -720,8 +688,7 @@ def main():
             errs = run(browser, tmp, "index.html", LAYOUT_PROBE.replace("__WIDE__", wide), {}, size=size)
             problems += [f"[{label}] {e}" for e in errs]
         texts = {"ui_flags": {g: True for g in ("autoPaste", "fileAttach", "attachTextPreview", "floating")},
-                 "ui_values": {"copyCooldownMs": 2000, "autoPasteDelayMs": 80,
-                               "errorLogKeepKb": 256, "floatParkCleanupH": 0}}
+                 "ui_values": {"autoPasteDelayMs": 80}}
         errs = run(browser, tmp, "index.html", VALUE_TEXT_PROBE, texts)
         problems += [f"[value texts] {e}" for e in errs]
         problems += consumer_problems(browser, tmp)

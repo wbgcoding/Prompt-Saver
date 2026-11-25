@@ -1,5 +1,5 @@
 // Expert menu: the renderer, its rows and the live-state parts of the setting registry.
-import { $, armButton, assignBUBBLE_MS, autoGrow, assignPrompts, assignSettings, COLORS, debounced, DEFAULT_COLORS, DISARM_MS, disarmButton, errText, errToast, EXPERT_ACTIONS, flag, flagState, gateOpen, HEADER_PAD_Y, HEX_RE, ICON_UNDO, ICON_WARN, inputEl, invoke, LANG, openColorPop, optFlag, PALETTE_LEN, prompts, putIcon, setStatusText, settings, settingsEl, shipsOn, showActiveTab, syncEdgeFade, t, toast, txt, val } from "./core.js";
+import { $, armButton, autoGrow, assignPrompts, assignSettings, COLORS, debounced, DEFAULT_COLORS, DISARM_MS, disarmButton, errText, errToast, EXPERT_ACTIONS, flag, flagState, gateOpen, HEADER_PAD_Y, HEX_RE, ICON_UNDO, ICON_WARN, inputEl, invoke, LANG, openColorPop, optFlag, PALETTE_LEN, prompts, putIcon, setStatusText, settings, settingsEl, shipsOn, showActiveTab, syncEdgeFade, t, toast, txt, val } from "./core.js";
 import { ALL_FLAG_KEYS, normScreenshotFormat, EXPERT_BULK_NEVER, EXPERT_RESET_KEEP, EXPERT_SELECTS, EXPERT_TABS, EXPERT_TIP_SET, EXPERT_VALUES, FLAG_GATES, flagLabelKey, GRID_DOM_VALUES, groupFlags, OPT_FLAG_KEYS, REC_QUALITY_BITRATE, SELECT_CUSTOM_MAX, SELECT_CUSTOM_MIN, SETTINGS_AREA_LABEL, STYLE_OPTS, TILE_DOM_FLAGS, TILE_STYLES } from "./expertConfig.js";
 import { confirmDialog, infoDialog } from "./dialog.js";
 import { refreshFavViewUi, renderGrid, renderViews } from "./views.js";
@@ -240,7 +240,7 @@ export const EXPERT_DROPDOWNS = {
   // Text size of the "Copied!" confirmation on tiles and pills: a share of the
   // size that fits the tile or button.
   copySizeLevel: enumDropdown("copySizeLevel", "valCopySize",
-    [["small", "optCopySizeSmall"], ["medium", "optCopySizeMedium"], ["large", "optCopySizeLarge"]], "large", "bubbleMs", normCopySizeLevel),
+    [["small", "optCopySizeSmall"], ["medium", "optCopySizeMedium"], ["large", "optCopySizeLarge"]], "large", undefined, normCopySizeLevel),
   // How much of a text attachment the editor preview reads (sizes in ATTACH_PREVIEW_KB).
   attachPreviewSize: enumDropdown("attachPreviewSize", "valAttachPreviewKb",
     [["short", "optPreviewShort"], ["medium", "optPreviewMedium"], ["long", "optPreviewLong"]], "medium", "attachTextPreview", normPreviewSize),
@@ -318,7 +318,6 @@ export function applyValues() {
   document.body.classList.toggle("hover-dim", dim > 0);
   root.setProperty("--hover-dim-opacity", String((100 - dim) / 100));
   document.body.classList.toggle("toast-top", settings.ui_texts?.toastPos === "top");
-  assignBUBBLE_MS(val("bubbleMs"));
   const nameMax = val("nameMaxLen");
   for (const id of ["modal-name", "modal-caption", "view-modal-name"]) {
     const el = $(id);
@@ -531,7 +530,7 @@ export function flagRow(key) {
 export const refreshTiles = (key) => {
   // A view tab paints its ink as an inline style, so it needs its own
   // re-render: no CSS var carries the ink rule.
-  if (key === "inkThreshold" || key === "inkHaloStrength") renderViews();
+  if (key === "inkHaloStrength") renderViews();
   return GRID_DOM_VALUES.has(key) ? renderGrid(true) : (fitAllTiles(), undefined);
 };
 
@@ -583,12 +582,11 @@ export async function commitValue(key, value) {
 const TIME_UNITS = { d: "day", h: "hour", min: "minute" };
 
 // How a number reads on its row. The stored value never changes, only the text:
-// milliseconds show as seconds and the error log size in megabytes.
+// milliseconds show as seconds.
 // A 0-stop can carry a special label (e.g. auto-advance "unlimited") instead of "0 min".
 export function formatValue(cfg, v) {
   if (v === 0 && cfg.zeroLabel) return t(cfg.zeroLabel);
   const nf = (opts) => new Intl.NumberFormat(LANG, opts);
-  if (cfg.display === "mb") return `${nf({ minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v / 1024)} MB`;
   // Seconds that read as minutes from one minute on: "45 s", "1 min 30 s", "10 min".
   if (cfg.display === "secmin" && v >= 60) {
     const m = Math.floor(v / 60), s = v % 60;

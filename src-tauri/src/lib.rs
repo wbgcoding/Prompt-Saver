@@ -369,11 +369,6 @@ pub fn run() {
             // A one-off pass over whatever the log already holds (see its own comment for why it cannot
             // just check today's account name).
             scrub_user_paths_from_crash_log();
-            // Seed the crash-log rotation cap from the persisted value before anything can call
-            // append_crash_log.
-            if let Some(kb) = store.settings.ui_values.get("errorLogKeepKb").copied() {
-                ERROR_LOG_KEEP_BYTES.store((kb.max(1.0) * 1024.0) as u64, Ordering::Relaxed);
-            }
             // The same for undecided and broken recordings. Db is not managed yet, so this reads off the
             // just-loaded `store`.
             {
@@ -557,53 +552,6 @@ pub fn run() {
                 let h = handle.clone();
                 scheduler::register_periodic("edit-state-sweep", Duration::from_secs(60), Duration::from_secs(86400), move || {
                     sweep_edit_state_tick(&h);
-                });
-            }
-
-            // A pill/folder parked long enough (floatParkCleanupH, default 0/off) loses only its view,
-            // the existing "hide for now" mechanism, never its entry in settings.floating/float_folders or
-            // its screen id, so it returns on its own when that screen comes back.
-            {
-                let h = handle.clone();
-                scheduler::register_periodic("float-park-cleanup", Duration::from_secs(60), Duration::from_secs(60), move || {
-                    let cleanup_h = h
-                        .try_state::<Db>()
-                        .map(|s| {
-                            s.lock().unwrap_or_else(|e| e.into_inner()).settings.ui_values.get("floatParkCleanupH").copied().unwrap_or(0.0)
-                        })
-                        .unwrap_or(0.0);
-                    if cleanup_h <= 0.0 {
-                        return;
-                    }
-                    let expired = h
-                        .try_state::<ParkedFloats>()
-                        .map(|s| {
-                            let map = s.0.lock().unwrap_or_else(|e| e.into_inner());
-                            let now = std::time::Instant::now();
-                            let ages: HashMap<String, Duration> =
-                                map.iter().map(|(id, at)| (id.clone(), now.saturating_duration_since(*at))).collect();
-                            ids_past_park_cleanup(&ages, cleanup_h)
-                        })
-                        .unwrap_or_default();
-                    if expired.is_empty() {
-                        return;
-                    }
-                    if let Some(hidden) = h.try_state::<HiddenFloats>() {
-                        let mut hs = hidden.0.lock().unwrap_or_else(|e| e.into_inner());
-                        for id in &expired {
-                            hs.insert(id.clone());
-                        }
-                    }
-                    if let Some(parked) = h.try_state::<ParkedFloats>() {
-                        let mut pf = parked.0.lock().unwrap_or_else(|e| e.into_inner());
-                        for id in &expired {
-                            pf.remove(id);
-                        }
-                    }
-                    sync_float_windows(&h);
-                    for id in &expired {
-                        let _ = h.emit_to("main", "float-park-cleaned-up", serde_json::json!({ "id": id }));
-                    }
                 });
             }
 
@@ -1017,6 +965,7 @@ pub fn run() {
             whisper_cmds::whisper_test_corrupt_next_download,
             bg_ops::set_taskbar_progress,
             bg_ops::list_bg_ops,
+            autopaste::double_click_time,
             bg_ops::open_bg_op_folder,
             bg_ops::confirm_quit_with_running_ops,
             update::set_auto_update,

@@ -6,7 +6,7 @@ import { mediaKind, buildMediaBar, applyVideoPrefs, setMediaDefaults } from "./m
 import { applyFloatTheme, inkForColor, onInkChange } from "./floattheme.js";
 import { APP_NAME } from "./brand.js";
 import { LANGS, compactTexts } from "./i18n.js";
-import { DRAG_THRESHOLD_DEFAULT } from "./copyDefaults.js";
+import { DRAG_THRESHOLD_DEFAULT, loadDblClickMs } from "./copyDefaults.js";
 import { COPIED_MS, RING_MIN, RING_MAX, DRAG_OUT_MODS, resolveLang, fileUri, playCopySound, applyCopySizeLevel, markSelectedSize, readCopyPrefs, copyGate, needsMainWindowCopy, pasteFailText, rotateBadgeLabel } from "./floatShared.js";
 
 // Frameless window: the title is invisible in the app but shows in the Alt-Tab switcher, so
@@ -221,6 +221,7 @@ function applyPillSize() {
 // while building the texts never takes it away.
 async function applySettings() {
   const s = await invoke("get_settings");
+  await loadDblClickMs(invoke);
   applyPrefs(s);
   applyTexts(s);
 }

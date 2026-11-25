@@ -97,7 +97,6 @@ COOLDOWN_DIALOG_PROBE = """
     // 854:
     {
       const inv = window.__TAURI__.core.invoke;
-      await inv('set_ui_value', { key: 'copyCooldownMs', value: 2000 });
       await inv('update_prompt', { id: 'p4', text: 'Folder note for {?who}' });
       window.__FIRE__('store-synced');
       await sleep(500);

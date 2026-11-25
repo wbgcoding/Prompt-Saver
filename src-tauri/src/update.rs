@@ -241,11 +241,6 @@ pub(crate) fn apply_flag_effects(app: &AppHandle, key: &str, enabled: bool) {
     if key == ALLOW_SCREENSHOT_KEY {
         apply_capture_exclusion_all(app, !enabled);
     }
-    // "Off" means the list is empty, not just paused: clear whatever is
-    // already collected the moment the switch goes off.
-    if key == "errorLog" && !enabled {
-        ERROR_LOG.lock().unwrap_or_else(|e| e.into_inner()).clear();
-    }
     // A running key capture must not outlive the switch.
     #[cfg(windows)]
     if key == "keyOverlay" {
@@ -370,7 +365,6 @@ pub(crate) fn checked_ui_value(key: &str, value: f64) -> Result<f64, String> {
 #[tauri::command(async)]
 pub(crate) fn set_ui_value(app: AppHandle, state: State<Db>, key: String, value: f64) -> Result<(), String> {
     let is_tray = key == "trayRecentN" || key == "trayFavN";
-    let is_error_log_cap = key == "errorLogKeepKb";
     // A stored interval outside what the setting offers would show as one thing and
     // run as another.
     let value = checked_ui_value(&key, value)?;
@@ -381,11 +375,6 @@ pub(crate) fn set_ui_value(app: AppHandle, state: State<Db>, key: String, value:
     }
     if is_tray {
         rebuild_tray(&app); // dragging a slider must not rebuild on every step
-    }
-    // append_crash_log has no DB access at most of its call sites, so its
-    // rotation cap lives in this static instead, kept current from here.
-    if is_error_log_cap {
-        ERROR_LOG_KEEP_BYTES.store((value.max(1.0) * 1024.0) as u64, Ordering::Relaxed);
     }
     // A new update interval counts from the last check, so the running job picks it up now
     // instead of after its old wait. The job still does nothing while Auto update is off.
@@ -512,7 +501,6 @@ pub(crate) fn reset_expert(app: AppHandle, state: State<Db>) {
             write_ocr_wipe(&app, &store, "expert reset");
         }
     }
-    ERROR_LOG_KEEP_BYTES.store(256 * 1024, Ordering::Relaxed);
     // Cleared flags put the screenshot permission back to its default (off), which
     // means the exclusion is on: re-assert it on every window so it is immediate.
     apply_capture_exclusion_all(&app, true);

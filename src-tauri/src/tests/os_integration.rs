@@ -167,6 +167,16 @@ fn a_forwarded_cli_command_runs_on_a_blocking_worker_and_backup_create_releases_
     assert!(!bk.contains("do_backup_at"));
 }
 
+#[test]
+fn the_double_click_time_stays_within_what_windows_offers() {
+    assert_eq!(autopaste::clamp_double_click_ms(0), 400, "a failed call falls back");
+    assert_eq!(autopaste::clamp_double_click_ms(500), 500);
+    assert_eq!(autopaste::clamp_double_click_ms(50), 200);
+    assert_eq!(autopaste::clamp_double_click_ms(60_000), 900);
+    let live = autopaste::double_click_time();
+    assert!((200..=900).contains(&live), "the live system value {live}");
+}
+
 // A bare "cmd" is looked up in the exe's own folder before System32, so a portable copy run from
 // a folder with a planted cmd.exe would run that file. System tools are started by full path.
 #[cfg(windows)]

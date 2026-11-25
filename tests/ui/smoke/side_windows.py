@@ -158,23 +158,27 @@ FLOAT_PROBE = """
       };
     };
     // Auto-paste and the copy cooldown belong to a different feature -- both would
-    // otherwise swallow the rapid, scripted clicks this test needs.
+    // otherwise swallow the rapid, scripted clicks this test needs. The cooldown is fixed,
+    // so each click moves the clock past it instead.
     await window.__TAURI__.core.invoke('set_ui_flag', { key: 'autoPaste', enabled: false });
-    await window.__TAURI__.core.invoke('set_ui_value', { key: 'copyCooldownMs', value: 0 });
+    const realNow = Date.now.bind(Date);
+    let skew = 0;
+    Date.now = () => realNow() + skew;
+    const pastCooldown = () => { skew += 5000; };
     await window.__TAURI__.core.invoke('set_ui_flag', { key: 'copySound', enabled: true });
     window.__FIRE__('settings-changed');
     await sleep(50);
-    down({ screenX: 100, screenY: 100 }); up();
+    pastCooldown(); down({ screenX: 100, screenY: 100 }); up();
     await until(() => window.__BEEP_COUNT__ === 1);
     if (window.__BEEP_COUNT__ !== 1) errs.push('427: copySound on did not play exactly one beep on copy: ' + window.__BEEP_COUNT__);
-    down({ screenX: 100, screenY: 100 }); up();
+    pastCooldown(); down({ screenX: 100, screenY: 100 }); up();
     await until(() => window.__BEEP_COUNT__ === 2);
     if (window.__BEEP_COUNT__ !== 2) errs.push('427: a second copy did not play a second beep: ' + window.__BEEP_COUNT__);
     // Volume 0 must play nothing.
     await window.__TAURI__.core.invoke('set_ui_value', { key: 'copySoundVolume', value: 0 });
     window.__FIRE__('settings-changed');
     await sleep(50);
-    down({ screenX: 100, screenY: 100 }); up();
+    pastCooldown(); down({ screenX: 100, screenY: 100 }); up();
     await sleep(150);
     if (window.__BEEP_COUNT__ !== 2) errs.push('427: volume 0 still played a beep: ' + window.__BEEP_COUNT__);
     // Switching the option off must play nothing either, even at a normal volume.
@@ -182,7 +186,7 @@ FLOAT_PROBE = """
     await window.__TAURI__.core.invoke('set_ui_flag', { key: 'copySound', enabled: false });
     window.__FIRE__('settings-changed');
     await sleep(50);
-    down({ screenX: 100, screenY: 100 }); up();
+    pastCooldown(); down({ screenX: 100, screenY: 100 }); up();
     await sleep(150);
     if (window.__BEEP_COUNT__ !== 2) errs.push('427: copySound off still played a beep: ' + window.__BEEP_COUNT__);
   } catch (e) { errs.push('probe: ' + e.message); }
@@ -725,11 +729,14 @@ FOLDER_PROBE = """
       const clickMember = () => {
         const t = document.querySelector(`#grid .folder-member[data-id="${CSS.escape(memberId)}"]`);
         if (!t) { errs.push('427: the member tile disappeared mid-test'); return; }
+        skew += 5000; // past the fixed copy cooldown
         t.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
         window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0, clientX: 10, clientY: 10 }));
       };
       await window.__TAURI__.core.invoke('set_ui_flag', { key: 'autoPaste', enabled: false });
-      await window.__TAURI__.core.invoke('set_ui_value', { key: 'copyCooldownMs', value: 0 });
+      const realNow = Date.now.bind(Date);
+      let skew = 0;
+      Date.now = () => realNow() + skew;
       await window.__TAURI__.core.invoke('set_ui_flag', { key: 'copySound', enabled: true });
       window.__FIRE__('settings-changed');
       await sleep(50);

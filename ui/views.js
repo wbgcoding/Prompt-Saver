@@ -1,6 +1,6 @@
 // View tabs, the view modal, the grid-size number popup, the examples banner and the
 // favourites view.
-import { $, assignFavView, assignPrompts, assignSettings, cellKey, clampGrid, confirmIfNoUndo, disarmButton, drag, DRAG_THRESHOLD, errToast, favView, flag, gridEl, gridSelected, inkShadow, invoke, journalThumbCache, libraryEl, libThumbCache, openColorPop, optFlag, PLUS_ICON, prompts, pruneThumbCache, readableInk, settings, syncEdgeFade, t, TB_CHECK, toast, undoToast, val, viewsEl } from "./core.js";
+import { $, assignFavView, assignPrompts, assignSettings, cellKey, clampGrid, disarmButton, drag, DRAG_THRESHOLD, errToast, favView, flag, gridEl, gridSelected, inkShadow, invoke, journalThumbCache, libraryEl, libThumbCache, openColorPop, optFlag, PLUS_ICON, prompts, pruneThumbCache, readableInk, settings, syncEdgeFade, t, TB_CHECK, toast, undoToast, val, viewsEl } from "./core.js";
 import { placePopover, placePopoverAt } from "./popover.js";
 import { EXAMPLE_IMAGE_DATA_URL } from "./exampleAssets.js";
 import { buildTile, fitAllTiles, pruneVideoCache } from "./tiles.js";
@@ -932,14 +932,6 @@ export function bindViews() {
       const deleted = settings.views.find((v) => v.id === viewModalId);
       const wasActive = settings.active_view === viewModalId;
       const prevActive = settings.active_view;
-      if (deleted) {
-        const sure = await confirmIfNoUndo({
-          title: t("viewDeleteTitle"),
-          message: t("viewDeleteMsg").replace("{name}", () => deleted.name),
-          confirmLabel: t("delete"),
-        });
-        if (!sure) return;
-      }
       try {
         assignSettings(await invoke("delete_view", { id: viewModalId }));
       } catch (err) {

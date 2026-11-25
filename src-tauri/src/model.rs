@@ -889,6 +889,18 @@ pub(crate) fn removed_ui_value_keys() -> &'static [&'static str] {
         "attachPreviewKb",
         "remotePort",
         "remoteRateLimit",
+        "copyCooldownMs",
+        "dblClickMs",
+        "bubbleMs",
+        "tooltipDelayMs",
+        "undoToastMs",
+        "editorDraftSecs",
+        "errorLogKeepKb",
+        "customThemeMax",
+        "rotateMaxEntries",
+        "inkThreshold",
+        "floatParkCleanupH",
+        "bgDoneKeepMin",
     ]
 }
 
@@ -954,6 +966,16 @@ pub(crate) fn removed_ui_flag_keys() -> &'static [&'static str] {
         "tileReorder",
         "favViewReorder",
         "snipEditor",
+        // Core functions that can no longer be switched off.
+        "librarySearch",
+        "globalSearch",
+        "favorites",
+        "copyHistory",
+        "importExport",
+        "errorLog",
+        "keyboardNav",
+        "pasteMedia",
+        "dragDrop",
         // Saved searches became pins in the recent-searches list.
         "savedSearches",
     ]
@@ -1043,20 +1065,6 @@ impl Settings {
             self.update_consent = if self.auto_update { UpdateConsent::Yes } else { UpdateConsent::No };
         }
         // Merges that read an old key run first, before the removal loops below.
-        //
-        // Four on/off switches used to sit beside a duration; the duration alone now controls it and
-        // 0 means off. A switch stored off becomes a stored 0; one that was on (or unset) leaves the
-        // stored or default duration.
-        for (flag, value) in [
-            ("copyBubble", "bubbleMs"),
-            ("undoToast", "undoToastMs"),
-            ("editorDraft", "editorDraftSecs"),
-            ("tooltipDelay", "tooltipDelayMs"),
-        ] {
-            if self.ui_flags.get(flag) == Some(&false) {
-                self.ui_values.insert(value.into(), 0.0);
-            }
-        }
         //
         // Five search-list caps merged into "searchListMax": the largest user-set value wins so no
         // one loses rows, and an unstored cap counts with its old default so lowering one cap does

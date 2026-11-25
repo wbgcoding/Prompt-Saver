@@ -34,6 +34,7 @@
     "allow-get-settings",
     "allow-hide-float-for-now",
     "allow-ink-prefs",
+    "allow-double-click-time",
     "allow-is-float-parked",
     "allow-missing-files",
     "allow-paste-into-previous",

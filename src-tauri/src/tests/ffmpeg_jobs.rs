@@ -139,7 +139,7 @@ fn taskbar_aggregate_returns_to_off_once_the_only_operation_is_removed_mid_way()
 
 #[test]
 fn taskbar_aggregate_ignores_a_done_job_kept_around_for_the_popover() {
-    // A finished job lingers in the map for bgDoneKeepMin so the header
+    // A finished job lingers in the map for BG_DONE_KEEP_MIN so the header
     // popover can still list it, but must never keep the taskbar icon
     // showing stale progress.
     let mut ops = HashMap::new();
@@ -248,17 +248,16 @@ fn an_error_after_a_finished_run_starts_a_fresh_entry() {
     bg_ops().lock().unwrap_or_else(|e| e.into_inner()).remove(&op);
 }
 
-// A progress tick reads two settings but never waits for the store: a backup holding it gives
-// the defaults.
+// A progress tick reads the taskbar switch but never waits for the store: a backup holding it
+// gives the default.
 #[test]
 fn bg_tick_settings_fall_back_to_defaults_while_the_store_is_busy() {
     let mut store = Store { prompts: Vec::new(), trash: Vec::new(), settings: Settings::default(), prompts_locked: false, written: Default::default() };
-    store.settings.ui_values.insert("bgDoneKeepMin".to_string(), 3.0);
     store.settings.ui_flags.insert("taskbarProgress".to_string(), false);
     let db: Db = Mutex::new(store);
-    assert_eq!(bg_tick_settings_if_free(&db), (3.0, false));
+    assert!(!bg_taskbar_progress_if_free(&db));
     let _held = db.lock().unwrap();
-    assert_eq!(bg_tick_settings_if_free(&db), (10.0, true));
+    assert!(bg_taskbar_progress_if_free(&db));
 }
 
 // ---- ffmpeg: zip-signature + pinned-hash verification, no network needed ----
@@ -427,12 +426,12 @@ fn ct_eq_matches_plain_equality_without_short_circuiting() {
 }
 
 #[test]
-fn a_progress_tick_reads_both_settings_in_one_pass() {
+fn a_progress_tick_reads_the_taskbar_switch() {
     let mut s = Settings::default();
-    assert_eq!(bg_tick_settings(&s), (10.0, true), "defaults: keep ten minutes, taskbar progress on");
-    s.ui_values.insert("bgDoneKeepMin".into(), -3.0);
+    assert!(bg_taskbar_progress(&s), "default: taskbar progress on");
     s.ui_flags.insert("taskbarProgress".into(), false);
-    assert_eq!(bg_tick_settings(&s), (0.0, false), "a negative keep time clamps to zero");
+    assert!(!bg_taskbar_progress(&s));
+    assert_eq!(BG_DONE_KEEP_MIN, 10.0, "a finished job stays listed for ten minutes");
 }
 
 // The checks below compare multi-line source text; a checkout with Windows line endings

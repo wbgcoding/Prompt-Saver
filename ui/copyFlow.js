@@ -1,6 +1,7 @@
 // Copying a prompt: usage log, formatted copy, variable paste, keyboard focus ring and
 // close-on-copy.
 import { $, ctxEl, errToast, favView, flag, gridEl, invoke, KB_FOCUS_FADE_MS, optFlag, prompts, t, toast, val } from "./core.js";
+import { COOLDOWN_MS } from "./copyDefaults.js";
 import { copyTextChecked, playCopySound } from "./floatShared.js";
 import { dialogTokens, peekRotatedText, resolveVars, varsWindowPending } from "./promptVars.js";
 import { renderMarkdown } from "./markdown.js";
@@ -28,18 +29,14 @@ export const recordCopy = (id) => {
 export const copyTimes = new Map();
 export const COPY_TIMES_CAP = 256; // sweep entries past the cooldown once the map grows
 export function copyOnCooldown(id) {
-  const ms = val("copyCooldownMs");
-  if (!ms) return false;
   const last = copyTimes.get(id);
-  return !!last && Date.now() - last < ms;
+  return !!last && Date.now() - last < COOLDOWN_MS;
 }
 // Start the cooldown for a prompt that really was copied.
 export function markCopied(id) {
-  const ms = val("copyCooldownMs");
-  if (!ms) return;
   const now = Date.now();
   if (copyTimes.size >= COPY_TIMES_CAP) {
-    for (const [k, t0] of copyTimes) if (now - t0 >= ms) copyTimes.delete(k);
+    for (const [k, t0] of copyTimes) if (now - t0 >= COOLDOWN_MS) copyTimes.delete(k);
   }
   copyTimes.set(id, now);
 }

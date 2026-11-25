@@ -8,10 +8,9 @@ pub(crate) fn copy_payload(p: &Prompt) -> &str {
     &p.text
 }
 
-// Absolute ceiling regardless of the expert value rotateMaxEntries (a UI-level
-// soft cap on how many the editor lets you ADD): this is the hard backend floor
-// against a corrupted or hand-edited settings/import file.
-pub(crate) const MAX_ROTATE_VARIANTS: usize = 49; // + entry 0 (text) = 50 total, matching rotateMaxEntries' own max
+// Absolute ceiling on a rotating prompt's variants (the editor stops adding well below it):
+// the hard backend floor against a corrupted or hand-edited settings/import file.
+pub(crate) const MAX_ROTATE_VARIANTS: usize = 49; // + entry 0 (text) = 50 total
 
 // Trims, drops empty entries and enforces the hard ceiling; add_prompt and update_prompt
 // both apply it.

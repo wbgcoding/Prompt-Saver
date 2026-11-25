@@ -116,6 +116,7 @@
     "allow-current-theme",
     "allow-theme-vars",
     "allow-ink-prefs",
+    "allow-double-click-time",
     "allow-set-theme",
     "allow-save-custom-theme",
     "allow-delete-custom-theme",
