@@ -56,6 +56,8 @@ Both need the Microsoft WebView2 runtime (preinstalled on Windows 11 and current
 
 ## License
 
-You may modify Prompt Saver and share it, original or modified, free of charge for non-commercial use; commercial use needs written permission from BGCoding. See [LICENSE](LICENSE).
+Anyone may download, use (privately and at work), modify and share Prompt Saver, modified versions included, free of charge.
+Only BGCoding may make money with it: selling it, charging for access, hosting or a service built on it, or bundling it in a paid product needs written permission.
+This is a source-available license, not OSI open source. See [LICENSE](LICENSE).
 
 <p align="right">© 2026 BGCoding · Made with Claude</p>

@@ -3,18 +3,33 @@ Prompt Saver license
 © 2026 BGCoding. All rights reserved, except as stated below.
 
 The source is published so anyone can see what the app does with their data.
+This is a source-available license, not an open source license in the sense of
+the Open Source Initiative: money may be made with Prompt Saver only by BGCoding.
 
-You may, free of charge and for non-commercial purposes only:
-- modify the source and build it for your own use;
-- share copies of the app or of your modified version with others, privately or publicly
-  (for example in a public repository), as long as you charge nothing for it, keep this
-  license and the copyright line, and clearly mark a modified version as modified.
+Anyone may, free of charge and without asking:
+- download, install and use Prompt Saver, privately or at work, including as a
+  tool in their own job or business;
+- copy it and share it with others, privately or publicly (for example in a
+  public repository);
+- modify the source, build it, and share the modified version too,
 
-Without prior written permission from BGCoding you may not:
-- sell the app or a modified version, charge for it, or use it or any part of it commercially;
-- offer it, or a modified version, as a paid service, or bundle it with a paid product.
+as long as they keep this license and the copyright line with every copy, and
+clearly mark a modified version as changed.
 
-The software is provided "as is", without warranty of any kind. BGCoding is not liable for
-any damage arising from its use or from modified versions.
+Nobody except BGCoding may, without prior written permission from BGCoding:
+- sell Prompt Saver or a modified version;
+- charge for access to it, for its download, for hosting it, or for a service
+  built on it;
+- bundle it in a paid product;
+- remove or change the copyright line or this license.
+
+Using Prompt Saver as a tool in your own work is allowed use. It does not count as
+making money with it. Selling Prompt Saver itself, or access to it, does.
+
+All commercial rights stay solely with BGCoding. Anything you contribute to the
+project may be used commercially by BGCoding under these same terms.
+
+The software is provided "as is", without warranty of any kind. BGCoding is not
+liable for any damage arising from its use or from modified versions.
 
 Third-party components keep their own licenses, see THIRD-PARTY-NOTICES.md.

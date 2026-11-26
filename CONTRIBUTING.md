@@ -34,5 +34,6 @@ portable exe and the installer into `dist\`.
 
 ## License
 
-Prompt Saver is not open source in the usual sense; see [LICENSE](LICENSE). By contributing you
-agree that your contribution is published under the same terms.
+Prompt Saver is source-available, not open source in the OSI sense; see [LICENSE](LICENSE). By
+contributing you agree that your contribution is published under the same terms and that
+BGCoding may use it commercially.
