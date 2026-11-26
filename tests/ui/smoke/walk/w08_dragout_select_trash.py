@@ -506,7 +506,7 @@ SECTION = """\
         out.errors.push('698: no tile p0 on the grid for the tile menu check');
       } else {
         await openTileMenu();
-        for (const act of ['copy', 'favorite', 'select', 'chain']) {
+        for (const act of ['copy', 'favorite', 'chain']) {
           if (!ctxVisible(document.querySelector('#ctx [data-act="' + act + '"]'))) {
             out.errors.push('698: the tile menu shows no ' + act + ' entry');
           }
@@ -519,10 +519,10 @@ SECTION = """\
         const seps = [...document.querySelectorAll('#ctx .ctx-sep')].filter((s) => getComputedStyle(s).display !== 'none');
         if (seps.length !== 3) out.errors.push('698: the tile menu has ' + seps.length + ' visible separators, expected 3');
         const shown = [...document.querySelectorAll('#ctx > button')].filter(ctxVisible);
-        // Order: use (copy, chain, select, favorite), change, place, remove.
+        // Order: use (copy, chain, favorite), change, place, remove.
         const order = shown.map((b) => b.dataset.act);
-        if (order.slice(0, 4).join(',') !== 'copy,chain,select,favorite') {
-          out.errors.push('698: the tile menu starts with ' + order.slice(0, 4).join(',') + ', expected copy,chain,select,favorite');
+        if (order.slice(0, 4).join(',') !== 'copy,chain,favorite,edit') {
+          out.errors.push('698: the tile menu starts with ' + order.slice(0, 4).join(',') + ', expected copy,chain,favorite,edit');
         }
         const lastBtn = shown[shown.length - 1];
         if (!lastBtn || lastBtn.dataset.act !== 'delete') {
@@ -554,14 +554,9 @@ SECTION = """\
           const favCalls = window.__SMOKE_ARGS__.filter(([cmd, args]) => cmd === 'set_favorite' && args && args.id === 'p0' && args.favorite === want);
           if (favCalls.length !== 1) out.errors.push('698: the favorite entry did not send set_favorite ' + want);
         }
+        // Selecting lives on the tile checkbox and Ctrl+click; the menu has no Select entry.
         await openTileMenu();
-        document.querySelector('#ctx [data-act="select"]').click();
-        await sleep(200);
-        if (!document.body.classList.contains('grid-selecting')) out.errors.push('698: the Select entry did not start selecting');
-        await openTileMenu();
-        document.querySelector('#ctx [data-act="select"]').click();
-        await sleep(200);
-        if (document.body.classList.contains('grid-selecting')) out.errors.push('698: the Select entry did not unselect the selected tile');
+        if (document.querySelector('#ctx [data-act="select"]')) out.errors.push('698: the tile menu still has a Select entry');
         // Start chain begins a chain with this tile; leave it again right away.
         await openTileMenu();
         document.querySelector('#ctx [data-act="chain"]').click();
@@ -610,17 +605,17 @@ SECTION = """\
         if (document.body.classList.contains('grid-selecting')) out.errors.push('699: a second Ctrl+click did not unselect the tile');
       }
     }
-    // 702: the type badge and the hotkey badge are 16px, and the tile tooltip carries a hotkey line.
+    // 702: the type badge and the hotkey badge icons are 14px, and the tile tooltip carries a hotkey line.
     {
       const typeSvg = document.querySelector('#grid .tile .tile-type svg');
       if (!typeSvg) {
         out.errors.push('702: no tile shows a type badge');
-      } else if (Math.round(typeSvg.getBoundingClientRect().width) !== 16) {
-        out.errors.push('702: the type badge icon is ' + typeSvg.getBoundingClientRect().width + 'px wide, expected 16');
+      } else if (Math.round(typeSvg.getBoundingClientRect().width) !== 14) {
+        out.errors.push('702: the type badge icon is ' + typeSvg.getBoundingClientRect().width + 'px wide, expected 14');
       }
       const hkSvg = document.querySelector('#grid .tile .tile-hotkey-badge svg');
-      if (hkSvg && Math.round(hkSvg.getBoundingClientRect().width) !== 16) {
-        out.errors.push('702: the hotkey badge icon is ' + hkSvg.getBoundingClientRect().width + 'px wide, expected 16');
+      if (hkSvg && Math.round(hkSvg.getBoundingClientRect().width) !== 14) {
+        out.errors.push('702: the hotkey badge icon is ' + hkSvg.getBoundingClientRect().width + 'px wide, expected 14');
       }
       const hkTile = gridTile('p0'); // fixture: carries the hotkey Ctrl+Shift+9
       const plainHk = gridTile('p2');
@@ -768,13 +763,13 @@ SECTION = """\
         } else {
           t0.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
           await sleep(150);
-          const viewsBtn = document.querySelector('#ctx [data-act="views"]');
+          const viewsBtn = document.querySelector('#ctx [data-act="moveTo"]');
           if (!viewsBtn || viewsBtn.classList.contains('hidden')) {
             out.errors.push('the "Also show in…" tile action did not appear with the flag on');
           } else {
             viewsBtn.click();
             await sleep(150);
-            const popRows = () => [...document.querySelectorAll('.views-pop .view-row')];
+            const popRows = () => [...document.querySelectorAll('.move-pop .view-row')];
             if (popRows().length !== 3) {
               out.errors.push('the "also show in" popover shows ' + popRows().length + ' rows instead of 3');
             } else {
@@ -815,15 +810,15 @@ SECTION = """\
         if (t0b) {
           t0b.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
           await sleep(150);
-          const viewsBtnOff = document.querySelector('#ctx [data-act="views"]');
+          const viewsBtnOff = document.querySelector('#ctx [data-act="moveTo"]');
           if (!viewsBtnOff || viewsBtnOff.classList.contains('hidden')) {
             out.errors.push('the "Views…" tile entry is gone with the flag off, it must offer moving');
           } else {
             viewsBtnOff.click();
             await sleep(150);
-            if (!document.querySelector('.views-pop .views-pop-head')) out.errors.push('the views popover has no heading with the flag off');
-            if (document.querySelectorAll('.views-pop .view-move-row').length < 1) out.errors.push('the views popover offers no "Move to" rows with the flag off');
-            if (document.querySelectorAll('.views-pop .view-row:not(.view-move-row)').length) out.errors.push('the views popover shows checkbox rows with the flag off');
+            if (!document.querySelector('.move-pop .pop-head')) out.errors.push('the views popover has no heading with the flag off');
+            if (document.querySelectorAll('.move-pop .view-move-row').length < 1) out.errors.push('the views popover offers no "Move to" rows with the flag off');
+            if (document.querySelectorAll('.move-pop .view-row:not(.view-move-row)').length) out.errors.push('the views popover shows checkbox rows with the flag off');
           }
           document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
           await sleep(100);

@@ -71,7 +71,6 @@ export const FLAG_LABELS = {
   similarHint: "flagSimilarHint",
   dupImportCheck: "flagDupImportCheck",
   autoBackup: "flagAutoBackup",
-  autoPaste: "flagAutoPaste",           // default on
   dynVars: "flagDynVars",               // self-filling placeholder names
   choiceVars: "flagChoiceVars",         // {?name|a,b} dropdown variables
   choiceRemember: "flagChoiceRemember", // reopen a choice on its last pick
@@ -195,6 +194,7 @@ export const OPT_FLAG_LABELS = {
   mediaBorder: "flagMediaBorder",
   roundMedia: "flagRoundMedia",
   // More features (default off).
+  autoPaste: "flagAutoPaste",           // pinned on for installs that predate the new default
   autoPasteEnter: "flagAutoPasteEnter",
   clipWatcher: "flagClipWatcher",
   backupGfs: "flagBackupGfs",           // period-based retention

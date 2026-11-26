@@ -14,7 +14,7 @@ const { pathToFileURL } = require("url");
 const uiDir = path.join(__dirname, "..", "..", "ui");
 const src = fs.readFileSync(path.join(uiDir, "snip.js"), "utf8").replace(/\r\n/g, "\n");
 const code = src
-  .replace(/^import \{ hexToRgb \} from "\.\/floatShared\.js";$/m, "const { hexToRgb } = __shared;")
+  .replace(/^import \{ hexToRgb, blockNativeContextMenu \} from "\.\/floatShared\.js";$/m, "const { hexToRgb, blockNativeContextMenu } = __shared;")
   .replace(/import\("\.\/([\w.]+)"\)/g, "__imp(\"$1\")");
 
 function fakeEl() {

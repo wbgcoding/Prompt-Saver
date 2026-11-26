@@ -170,7 +170,7 @@ export const HELP_CONTENT = {
       whatItIs: "Copying is the sequence between clicking a tile and its text landing on the clipboard.",
       howTo: [
         "Click a tile once to copy.",
-        "If auto-paste is on, click again quickly or press Enter to also paste.",
+        "If auto-paste is switched on (off by default), click again quickly or press Enter to also paste.",
         "Ctrl-drag a tile onto another window to drop its text directly, with no clipboard round-trip.",
       ],
       whatHappens:
@@ -446,7 +446,7 @@ export const HELP_CONTENT = {
       howTo: [
         "Right-click a tile for its menu: edit, pin, hide, delete, and more.",
         "Right-click a tile twice quickly to open its editor straight away.",
-        "Right-click a tile (or Ctrl+click) to select it; while selecting, every tile shows its checkbox.",
+        "Ctrl+click a tile to select it; while selecting, every tile shows its checkbox.",
         "Drag a tile to any grid cell; drop it on an occupied cell to swap.",
         "Turn on hover lift, shadows, badges and similar looks in the expert menu.",
         "Pick a tile style there: bold, uppercase, monospace, italic, shadowed names, compact or gradient.",
@@ -530,7 +530,7 @@ export const HELP_CONTENT = {
         "Click a row to copy.",
         "The Close after copy box at the bottom decides whether copying closes the library.",
         "Use its menu to edit, drag onto the grid, tag, or delete.",
-        "Pin a search with the pin button in the field: it stays at the top of the recent searches.",
+        "Pin a search with the bookmark button in the field: it stays at the top of the recent searches.",
         "Pick two rows and click \"Compare\" in the selection bar to see both side by side with the differences marked.",
       ],
       whatHappens:
@@ -968,7 +968,7 @@ export const HELP_CONTENT = {
       whatItIs: "Kopieren ist der Ablauf zwischen dem Klick auf eine Kachel und dem Eintreffen ihres Texts in der Zwischenablage.",
       howTo: [
         "Einmaliger Klick auf eine Kachel kopiert sie.",
-        "Schneller zweiter Klick oder Enter fügt den Text zusätzlich ein, falls Auto-Einfügen aktiv ist.",
+        "Schneller zweiter Klick oder Enter fügt den Text zusätzlich ein, falls Auto-Einfügen eingeschaltet ist (standardmäßig aus).",
         "Strg-Ziehen einer Kachel auf ein anderes Fenster legt ihren Text direkt dort ab.",
       ],
       whatHappens:
@@ -1250,7 +1250,7 @@ export const HELP_CONTENT = {
       howTo: [
         "Rechtsklick auf eine Kachel für ihr Menü: Bearbeiten, Anheften, Verbergen, Löschen und mehr.",
         "Zwei schnelle Rechtsklicks auf eine Kachel öffnen direkt ihren Editor.",
-        "Rechtsklick auf eine Kachel (oder Strg+Klick) wählt sie aus; solange du auswählst, zeigt jede Kachel ihr Kästchen.",
+        "Strg+Klick auf eine Kachel wählt sie aus; solange du auswählst, zeigt jede Kachel ihr Kästchen.",
         "Eine Kachel auf eine beliebige Rasterzelle ziehen; auf einer besetzten Zelle loslassen, um zu tauschen.",
         "Hover-Lift, Schatten, Badges und ähnliche Optiken im Expertenmenü einschalten.",
         "Dort einen Kachelstil wählen: fett, Großbuchstaben, Monospace, kursiv, Namen mit Schatten, kompakt oder Verlauf.",
@@ -1334,7 +1334,7 @@ export const HELP_CONTENT = {
         "Klick auf eine Zeile zum Kopieren.",
         "Das Häkchen „Nach dem Kopieren schließen“ unten entscheidet, ob Kopieren die Bibliothek schließt.",
         "Das Menü zum Bearbeiten, auf das Raster Ziehen, Taggen oder Löschen nutzen.",
-        "Eine Suche mit dem Stecknadel-Button im Feld anheften: Sie bleibt oben in den letzten Suchen.",
+        "Eine Suche mit dem Lesezeichen-Button im Feld anheften: Sie bleibt oben in den letzten Suchen.",
         "Zwei Zeilen auswählen und in der Auswahlleiste „Vergleichen“ klicken, um beide nebeneinander mit markierten Unterschieden zu sehen.",
       ],
       whatHappens:

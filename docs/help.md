@@ -162,7 +162,7 @@ This section answers the questions that come up most often.
 Copying is the sequence between clicking a tile and its text landing on the clipboard.
 
 1. Click a tile once to copy.
-2. If auto-paste is on, click again quickly or press Enter to also paste.
+2. If auto-paste is switched on (off by default), click again quickly or press Enter to also paste.
 3. Ctrl-drag a tile onto another window to drop its text directly, with no clipboard round-trip.
 
 Chaining combines tiles clicked in a row into one clipboard entry instead of each overwriting the last. The chain button in the top bar starts a chain and the next tap ends it; "Start chain here" in a text tile's right-click menu starts one with that tile first. A chain survives switching apps; Ctrl+V in the app window ends it.
@@ -469,7 +469,7 @@ These settings control how a tile reacts to the mouse and what it looks like.
 
 1. Right-click a tile for its menu: edit, pin, hide, delete, and more.
 2. Right-click a tile twice quickly to open its editor straight away.
-3. Right-click a tile (or Ctrl+click) to select it; while selecting, every tile shows its checkbox.
+3. Ctrl+click a tile to select it; while selecting, every tile shows its checkbox.
 4. Drag a tile to any grid cell; drop it on an occupied cell to swap.
 5. Turn on hover lift, shadows, badges and similar looks in the expert menu.
 6. Pick a tile style there: bold, uppercase, monospace, italic, shadowed names, compact or gradient.
@@ -576,7 +576,7 @@ The library lists every tile as a searchable, filterable list, unlike the grid, 
 3. Click a row to copy.
 4. The Close after copy box at the bottom decides whether copying closes the library.
 5. Use its menu to edit, drag onto the grid, tag, or delete.
-6. Pin a search with the pin button in the field: it stays at the top of the recent searches.
+6. Pin a search with the bookmark button in the field: it stays at the top of the recent searches.
 7. Pick two rows and click "Compare" in the selection bar to see both side by side with the differences marked.
 
 In the comparison, either side's text can be taken over into the other. An optional setting reads text out of attached pictures so the search finds it too; a hit found only there carries a "found in image" badge. That text is never shown, exported or synchronized, and its length is capped. Removing or replacing the picture clears it; switching the setting off removes it from every tile, the trash included.
@@ -1029,7 +1029,7 @@ Dieser Abschnitt beantwortet die am häufigsten auftauchenden Fragen.
 Kopieren ist der Ablauf zwischen dem Klick auf eine Kachel und dem Eintreffen ihres Texts in der Zwischenablage.
 
 1. Einmaliger Klick auf eine Kachel kopiert sie.
-2. Schneller zweiter Klick oder Enter fügt den Text zusätzlich ein, falls Auto-Einfügen aktiv ist.
+2. Schneller zweiter Klick oder Enter fügt den Text zusätzlich ein, falls Auto-Einfügen eingeschaltet ist (standardmäßig aus).
 3. Strg-Ziehen einer Kachel auf ein anderes Fenster legt ihren Text direkt dort ab.
 
 Verketten fasst nacheinander angeklickte Kacheln zu einem Eintrag in der Zwischenablage zusammen, statt dass jede die vorige überschreibt. Der Ketten-Button in der oberen Leiste startet eine Kette, der nächste Tipp beendet sie; „Kette hier starten“ im Rechtsklickmenü einer Textkachel beginnt eine mit dieser Kachel. Eine Kette übersteht den Wechsel in eine andere App; Strg+V im App-Fenster beendet sie.
@@ -1339,7 +1339,7 @@ Diese Einstellungen regeln, wie eine Kachel auf die Maus reagiert und wie sie au
 
 1. Rechtsklick auf eine Kachel für ihr Menü: Bearbeiten, Anheften, Verbergen, Löschen und mehr.
 2. Zwei schnelle Rechtsklicks auf eine Kachel öffnen direkt ihren Editor.
-3. Rechtsklick auf eine Kachel (oder Strg+Klick) wählt sie aus; solange du auswählst, zeigt jede Kachel ihr Kästchen.
+3. Strg+Klick auf eine Kachel wählt sie aus; solange du auswählst, zeigt jede Kachel ihr Kästchen.
 4. Eine Kachel auf eine beliebige Rasterzelle ziehen; auf einer besetzten Zelle loslassen, um zu tauschen.
 5. Hover-Lift, Schatten, Badges und ähnliche Optiken im Expertenmenü einschalten.
 6. Dort einen Kachelstil wählen: fett, Großbuchstaben, Monospace, kursiv, Namen mit Schatten, kompakt oder Verlauf.
@@ -1446,7 +1446,7 @@ Die Bibliothek listet jede Kachel als durchsuchbare, filterbare Liste, anders al
 3. Klick auf eine Zeile zum Kopieren.
 4. Das Häkchen „Nach dem Kopieren schließen“ unten entscheidet, ob Kopieren die Bibliothek schließt.
 5. Das Menü zum Bearbeiten, auf das Raster Ziehen, Taggen oder Löschen nutzen.
-6. Eine Suche mit dem Stecknadel-Button im Feld anheften: Sie bleibt oben in den letzten Suchen.
+6. Eine Suche mit dem Lesezeichen-Button im Feld anheften: Sie bleibt oben in den letzten Suchen.
 7. Zwei Zeilen auswählen und in der Auswahlleiste „Vergleichen“ klicken, um beide nebeneinander mit markierten Unterschieden zu sehen.
 
 Im Vergleich lässt sich der Text einer Seite in die andere übernehmen. Eine optionale Einstellung liest Text aus angehängten Bildern, damit die Suche ihn auch findet; ein Treffer nur dort trägt die Kennzeichnung „im Bild gefunden“. Dieser Text wird nie angezeigt, exportiert oder synchronisiert, und seine Länge ist begrenzt. Wird das Bild entfernt oder ersetzt, ist er weg; das Ausschalten der Einstellung entfernt ihn aus jeder Kachel, auch im Papierkorb.

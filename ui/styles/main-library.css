@@ -221,11 +221,11 @@
   font-size: 15px;
   line-height: 1;
 }
-.lib-item .lib-fav:hover { color: #f5b301; border-color: transparent; background: var(--surface-2); }
-.lib-item .lib-fav.active { color: #f5b301; border-color: transparent; }
+.lib-item .lib-fav:hover { color: var(--fav-star); border-color: transparent; background: var(--surface-2); }
+.lib-item .lib-fav.active { color: var(--fav-star); border-color: transparent; }
 /* Favorites filter chip in the search bar. */
 .lib-fav-chip { color: var(--muted); }
-.lib-fav-chip.active { background: #f5b301; border-color: #f5b301; color: #1a1a1a; }
+.lib-fav-chip.active { background: var(--fav-star); border-color: var(--fav-star); color: var(--fav-star-ink); }
 /* Pinned searches: a pin button inside the search field pins the current query, tag
    filters and sort; pinned searches sit at the top of the recent-searches list. */
 .lib-q-wrap { position: relative; }
@@ -490,7 +490,7 @@
 .lib-type.active { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 /* The favorites-only chip is also a .lib-type, whose later .active rule would win at
    equal specificity; keep its gold highlight with a more specific selector. */
-.lib-type.lib-fav-chip.active { background: #f5b301; border-color: #f5b301; color: #1a1a1a; }
+.lib-type.lib-fav-chip.active { background: var(--fav-star); border-color: var(--fav-star); color: var(--fav-star-ink); }
 
 /* Expert: copy text-size + font dropdowns share one row. */
 .hotkey-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }

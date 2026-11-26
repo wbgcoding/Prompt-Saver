@@ -759,8 +759,8 @@ SECTION = """\
         if (!document.getElementById('confirm-modal').classList.contains('hidden')) { await click((document.getElementById('confirm-alt').classList.contains('hidden') ? 'confirm-ok' : 'confirm-alt')); await sleep(250); }
       }
     }
-    // ico261: the tile-picture well sits before the name for a prompt without media and
-    // is gone for a prompt that has a picture.
+    // ico261: the "Tile image" button sits in the advanced options for a prompt without media
+    // and is gone for a prompt that has a picture.
     {
       const closeEd261 = async () => {
         await click('modal-close-x');
@@ -769,20 +769,18 @@ SECTION = """\
       };
       if (await openEditor('p1')) {
         const well = document.getElementById('modal-add-icon');
-        const nm261 = document.getElementById('modal-name');
-        if (!well || well.classList.contains('hidden') || getComputedStyle(well).display === 'none') out.errors.push('ico261: the tile-picture well is not shown for a prompt without media');
+        if (!well || well.classList.contains('hidden') || getComputedStyle(well).display === 'none') out.errors.push('ico261: the Tile image button is not shown for a prompt without media');
         else {
-          if (well.getBoundingClientRect().right > nm261.getBoundingClientRect().left + 1) out.errors.push('ico261: the tile-picture well is not left of the name field');
-          const aria261 = well.getAttribute('aria-label') || '';
-          if (!aria261 || aria261 !== well.title) out.errors.push('ico261: the well has no matching accessible name (' + aria261 + ')');
-          if (document.documentElement.lang === 'en' && aria261 !== 'Choose a tile picture') out.errors.push('ico261: the well is named "' + aria261 + '"');
-          if (getComputedStyle(well).borderTopStyle !== 'dashed') out.errors.push('ico261: the well has no dashed frame');
+          if (!well.closest('#modal-advanced-body')) out.errors.push('ico261: the Tile image button is not inside the advanced options');
+          if (document.querySelector('#modal .modal-name-row #modal-add-icon')) out.errors.push('ico261: the Tile image button is still in the name row');
+          if (!well.classList.contains('ghost-btn')) out.errors.push('ico261: the Tile image button is not a labelled ghost button');
+          if (document.documentElement.lang === 'en' && well.textContent.trim() !== 'Tile image') out.errors.push('ico261: the button is labelled "' + well.textContent.trim() + '"');
         }
         await closeEd261();
       } else out.errors.push('ico261: the editor did not open for a text prompt');
       if (await openEditor('p11')) {
         const well = document.getElementById('modal-add-icon');
-        if (well && !well.classList.contains('hidden') && getComputedStyle(well).display !== 'none') out.errors.push('ico261: the tile-picture well shows for a prompt that already has media');
+        if (well && !well.classList.contains('hidden') && getComputedStyle(well).display !== 'none') out.errors.push('ico261: the Tile image button shows for a prompt that already has media');
         await closeEd261();
       } else out.errors.push('ico261: the editor did not open for the image prompt');
     }

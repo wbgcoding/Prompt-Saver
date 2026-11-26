@@ -262,6 +262,8 @@ const SETTINGS = {
     // The statistics checks read a dashboard that is switched on; a fresh install starts
     // with it off (the dedicated probe seeds that case).
     usageStats: true,
+    // An existing install keeps the auto-paste it had; a new one starts with it off.
+    autoPaste: true,
     colorPicker: true, snipTextPlate: false, archiveTag: true,
     // 458: off by default like the real flag -- the dedicated secret-vault probe
     // turns it on to reach the editor's confidential toggle. It also turns

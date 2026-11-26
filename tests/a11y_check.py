@@ -129,7 +129,7 @@ def focus_trap_findings():
         trapped = set(TRAP_CALL_RE.findall(src))
         # A container is "dialog-like" if its own declaration sets role="menu"/
         # role="dialog" (static markup) or its JS variable is built with one of
-        # those roles (dynamic popovers such as viewsPop/tileFolderPop).
+        # those roles (dynamic popovers such as movePop/tileFolderPop).
         dialog_vars = set(re.findall(r'(\w+)\.setAttribute\(\s*"role"\s*,\s*"(?:menu|dialog)"\s*\)', src))
         for var in dialog_vars:
             if var not in trapped and f'$("{var}")' not in trapped:

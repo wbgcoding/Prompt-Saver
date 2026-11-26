@@ -191,7 +191,7 @@ export function recentRow(term, opts) {
     pin.title = name;
     pin.setAttribute("aria-label", name);
     pin.setAttribute("aria-pressed", String(!!opts.pinned));
-    pin.innerHTML = '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><g transform="rotate(45 12 12)"><path fill="currentColor" d="M8.5 2.5h7a1.25 1.25 0 0 1 0 2.5H15v4.2l2.6 2.6c.25.25.4.6.4.95V14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-1.25c0-.35.15-.7.4-.95L9 9.2V5h-.5a1.25 1.25 0 0 1 0-2.5Z"/><path fill="currentColor" d="M11.1 15h1.8v5.3L12 22l-.9-1.7Z"/></g></svg>';
+    pin.innerHTML = '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M7 3h10a1 1 0 0 1 1 1v17l-6-4.2L6 21V4a1 1 0 0 1 1-1Z"/></svg>';
     pin.addEventListener("click", (e) => {
       e.stopPropagation();
       if (opts.pinned) opts.onUnpin?.(opts.entry); else opts.onPin?.(term);

@@ -287,7 +287,7 @@ REC_EDIT_PROBE = """
     }
 """
 
-# 3002-foldersecond: "Move to folder > New folder" on one prompt asks the name, then lists the
+# 3002-foldersecond: "Move to > New folder" on one prompt asks the name, then lists the
 # prompts that can still join (placed, not in a folder, not itself) and saves the folder with
 # both ids; dismissing that list saves nothing.
 FOLDER_SECOND_PROBE = """
@@ -299,9 +299,9 @@ FOLDER_SECOND_PROBE = """
         const r = tile.getBoundingClientRect();
         tile.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 10, clientY: r.top + 10 }));
         await sleep(80);
-        document.querySelector('#ctx [data-act="moveToFolder"], .ctx [data-act="moveToFolder"]').click();
+        document.querySelector('#ctx [data-act="moveTo"], .ctx [data-act="moveTo"]').click();
         await sleep(80);
-        const row = [...pop.querySelectorAll('button')].find((b) => b.textContent === 'New folder');
+        const row = [...document.querySelectorAll('.move-pop button')].find((b) => b.textContent === 'New folder');
         if (!row) { errs.push('3002-foldersecond: no New folder row'); return false; }
         row.click();
         await until(() => visible(cm), 20);
@@ -314,7 +314,7 @@ FOLDER_SECOND_PROBE = """
       const first = tiles()[0];
       const firstId = first.dataset.id;
       if (await openNew(first)) {
-        const head = pop.querySelector('.views-pop-head');
+        const head = pop.querySelector('.pop-head');
         if (!head || head.textContent !== 'Pick a second prompt for the folder') errs.push('3002-foldersecond: list heading is ' + (head && head.textContent));
         const rows = [...pop.querySelectorAll('button')];
         if (!rows.length) errs.push('3002-foldersecond: no candidates listed');

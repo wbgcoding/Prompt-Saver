@@ -612,7 +612,7 @@ export async function onModalSecretToggle() {
   }
 }
 
-// ---- live length counter (chars / words / ~tokens) in the editor ----
+// ---- live length counter (characters / words) in the editor ----
 export let lenRaf = 0;
 export function updateLenCounter() {
   const el = $("modal-length");
@@ -626,13 +626,11 @@ export function updateLenCounter() {
   const s = modal.text.value;
   const chars = [...s].length; // code points, so emoji count as one
   const words = (s.trim().match(/\S+/g) || []).length;
-  const tokens = Math.ceil(chars / 4); // rough heuristic, labeled with "~"
   const nf = (n) => n.toLocaleString(LANG);
-  const units = txt("counterUnits") || "all";
+  const units = txt("counterUnits"); // anything but chars/words (an old "tokens" included) shows both
   const parts = [];
-  if (units === "all" || units === "chars") parts.push(`${nf(chars)} ${t("lenChars")}`);
-  if (units === "all" || units === "words") parts.push(`${nf(words)} ${t("lenWords")}`);
-  if (units === "all" || units === "tokens") parts.push(`~${nf(tokens)} ${t("lenTokens")}`);
+  if (units !== "words") parts.push(`${nf(chars)} ${t("lenChars")}`);
+  if (units !== "chars") parts.push(`${nf(words)} ${t("lenWords")}`);
   el.textContent = parts.join(" · ");
 }
 export function scheduleLenCounter() {

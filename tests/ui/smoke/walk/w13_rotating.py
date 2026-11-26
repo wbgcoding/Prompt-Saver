@@ -156,10 +156,10 @@ SECTION = """\
               if (el.scrollWidth > el.clientWidth + 1) out.errors.push('the label of ' + el.id + ' is cut off');
             }
           }
-          // Entry inputs start at the name input's x; the action cluster ends on the content edge.
+          // Entry inputs start one number column right of the name input's x; the action cluster ends on the content edge.
           {
             const e0 = document.querySelector('.rotate-entry-row .rotate-entry-input');
-            if (e0 && Math.abs(e0.getBoundingClientRect().left - nameIn.getBoundingClientRect().left) > 1) {
+            if (e0 && Math.abs(e0.getBoundingClientRect().left - nameIn.getBoundingClientRect().left - 30) > 1) {
               out.errors.push('the entry input starts at ' + Math.round(e0.getBoundingClientRect().left) + ', the name input at ' + Math.round(nameIn.getBoundingClientRect().left));
             }
             const cl = document.querySelector('.rotate-entry-btns');

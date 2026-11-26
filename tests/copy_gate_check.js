@@ -11,8 +11,11 @@ const check = (label, actual, expected) => {
 };
 
 (async () => {
-  const prefs = readCopyPrefs({});
-  check("defaults", [prefs.cooldownMs, prefs.apOn, prefs.apDblMs], [2000, true, 400]);
+  const fresh = readCopyPrefs({});
+  check("defaults", [fresh.cooldownMs, fresh.apOn, fresh.apDblMs], [2000, false, 400]);
+  // Auto-paste is off for a new install; the gate tests below run with it switched on.
+  const prefs = readCopyPrefs({ ui_flags: { autoPaste: true } });
+  check("auto-paste on", prefs.apOn, true);
   // The cooldown and the double-click window are fixed; only the auto-paste switch is read.
   const custom = readCopyPrefs({ ui_values: { copyCooldownMs: 0, dblClickMs: 120 }, ui_flags: { autoPaste: false } });
   check("stored values", [custom.cooldownMs, custom.apDblMs, custom.apOn], [2000, 400, false]);

@@ -52,13 +52,14 @@ export function enumDropdown(key, labelKey, opts, def, gate, norm = (v) => v) {
   };
 }
 
+const normCounterUnits = (v) => (v === "chars" || v === "words" ? v : "all");
 const normPreviewSize = (v) => (["short", "medium", "long"].includes(v) ? v : "medium");
 
 // Dropdowns like the settings' text-size / font selects.
 export const EXPERT_DROPDOWNS = {
   // Live counter unit selection.
   counterUnits: enumDropdown("counterUnits", "valCounterUnits",
-    [["all", "optAll"], ["chars", "lenChars"], ["words", "lenWords"], ["tokens", "lenTokens"]], "all", "lengthCounter"),
+    [["all", "optAll"], ["chars", "lenChars"], ["words", "lenWords"]], "all", "lengthCounter", normCounterUnits),
   // How the text on a tile looks: one choice instead of seven switches. Several
   // styles combined cannot be kept by a single choice (see Settings::migrate).
   tileStyle: enumDropdown("tileStyle", "valTileStyle",

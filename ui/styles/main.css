@@ -1,5 +1,7 @@
 /* ---- Theme tokens ---- */
 :root {
+  --fav-star: #9a6700;
+  --fav-star-ink: #ffffff;
   /* Folder outline, used as a mask by every merge preview (tabs, tiles, pills). */
   --folder-glyph: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M10.6 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8.2l-1.2-2Z'/></svg>");
   --bg: #f7f7f8;
@@ -60,6 +62,8 @@
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23666d7a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
 }
 :root[data-theme="dark"] {
+  --fav-star: #f5b301;
+  --fav-star-ink: #1a1a1a;
   --bg: #1b1b1d;
   --surface: #242427;
   --surface-2: #2d2d31;
@@ -82,6 +86,8 @@
 }
 /* Programmer: terminal look, near-black panels, console green, monospace UI. */
 :root[data-theme="programmer"] {
+  --fav-star: #f5b301;
+  --fav-star-ink: #1a1a1a;
   --bg: #0d1117;
   --surface: #161b22;
   --surface-2: #21262d;
@@ -105,6 +111,8 @@
 }
 /* Neon Violet: deep space purple with a neon glow around accents. */
 :root[data-theme="neon"] {
+  --fav-star: #f5b301;
+  --fav-star-ink: #1a1a1a;
   --bg: #0c0817;
   --surface: #171028;
   --surface-2: #221739;
@@ -127,6 +135,8 @@
 }
 /* Ocean: airy sky blues, calm sea accent. */
 :root[data-theme="ocean"] {
+  --fav-star: #9a6700;
+  --fav-star-ink: #ffffff;
   --bg: #eef9fe;
   --surface: #ffffff;
   --surface-2: #e0f2fe;
@@ -144,6 +154,8 @@
 }
 /* Cyberpunk: neon pink on a night-city black. */
 :root[data-theme="cyberpunk"] {
+  --fav-star: #f5b301;
+  --fav-star-ink: #1a1a1a;
   --bg: #0a0a12;
   --surface: #14141f;
   --surface-2: #1d1d2e;
@@ -336,9 +348,10 @@ body.noflag-showLibrary #library-btn { display: none; }
 .view-btn.tab-drop-edge.tab-drop-before::after { left: -1px; }
 .view-btn.tab-drop-edge.tab-drop-after::after { right: -1px; }
 .view-row { display: flex; align-items: center; gap: 8px; }
-/* The "Views..." list: hide, then the other views, capped at eight rows before it scrolls. */
-.views-pop { min-width: 210px; z-index: 90; max-height: calc(8 * 34px + 12px); overflow-y: auto; }
-.views-pop-head { padding: 4px 10px 2px; color: var(--muted); font-size: 11px; }
+/* The "Move to..." list: the views section, then the folders section; it scrolls past a handful of rows. */
+.move-pop { min-width: 210px; max-width: 320px; z-index: 90; max-height: min(70vh, calc(10 * 34px + 12px)); overflow-y: auto; }
+.move-pop .move-folder-row { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: none; }
+.pop-head { padding: 4px 10px 2px; color: var(--muted); font-size: 11px; }
 .move-to-folder-pop { min-width: 180px; max-width: 320px; z-index: 90; max-height: 280px; overflow-y: auto; }
 .move-to-folder-pop button { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: none; }
 .view-row-name {
@@ -723,23 +736,30 @@ body.drag-active .cell.drag-over {
 /* Automatic caption size scales with the tile width. */
 .tile-caption.auto { font-size: clamp(10px, 8cqi, 40px); }
 
-/* Type badge: small translucent file/image marker in the corner. */
+/* Tile badges (type, hotkey, favorite, rotation) share one small dark plaque with a light
+   glyph, so they read on any tile colour, tint or picture. Information only: no clicks. */
+.tile-type,
+.tile-hotkey-badge,
+.tile-fav-badge,
+.tile-rotate-badge {
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  border-radius: 9px;
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+/* Type badge: the file/image marker in the top-left corner. */
 .tile-type {
   position: absolute;
   top: 6px;
   left: 6px;
   z-index: 3;
   display: flex;
-  opacity: 0.7;
-  pointer-events: none;
+  padding: 3px;
 }
 .tile-type > svg,
-.tile-hotkey-badge > svg { width: 16px; height: 16px; }
-.tile.has-image .tile-type {
-  color: #fff;
-  opacity: 0.75;
-  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.65));
-}
+.tile-hotkey-badge > svg { width: 14px; height: 14px; }
 
 /* Hotkey badge: sits right of the type-badge/checkbox slot (never inside it,
    so it never swaps out with either on hover or selection) and, unlike them,
@@ -747,32 +767,25 @@ body.drag-active .cell.drag-over {
 .tile-hotkey-badge {
   position: absolute;
   top: 6px;
-  left: 28px;
+  left: 30px;
   z-index: 3;
   display: flex;
-  opacity: var(--hotkey-badge-opacity, 0.4);
-  pointer-events: none;
-}
-.tile.has-image .tile-hotkey-badge {
-  color: #fff;
-  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.65));
+  padding: 3px;
+  opacity: var(--hotkey-badge-opacity, 0.9);
 }
 
-/* Favorite star, top-right: information only, it never takes a click. Gold on
-   plain and picture tiles; on a tinted tile the tile's own ink colour, because
-   gold vanishes on amber and yellow. */
+/* Favorite star, top-right: information only, it never takes a click. Gold on the
+   plaque, which stays dark on every tile colour, so gold never vanishes on amber. */
 .tile-fav-badge {
   position: absolute;
-  top: 5px;
-  right: 7px;
+  top: 6px;
+  right: 6px;
   z-index: 3;
+  padding: 2px 5px;
   font-size: clamp(11px, 9cqi, 15px);
   line-height: 1;
-  pointer-events: none;
   color: #f5b301;
 }
-.tile.tinted .tile-fav-badge { color: currentColor; text-shadow: var(--ink-shadow, none); }
-.tile.has-image .tile-fav-badge { text-shadow: 0 0 2px rgba(0, 0, 0, 0.8); }
 
 /* Rotating-prompt "next entry" pill, bottom-left, free corner on a text tile
    (media caption/bar live bottom-right/full-width, never on a rotating prompt). */
@@ -782,9 +795,6 @@ body.drag-active .cell.drag-over {
   bottom: 6px;
   z-index: 4;
   padding: 1px 6px;
-  border-radius: 9px;
-  background: rgba(0, 0, 0, 0.55);
-  color: #fff;
   font-size: 10px;
   font-weight: 700;
   line-height: 1.5;
@@ -1096,8 +1106,8 @@ body.chain-mode:not(.grid-selecting) .tile .tile-select { opacity: 0; pointer-ev
 .folder-member-tile .tile-name { -webkit-line-clamp: 3; }
 /* Same rule as the real grid tile: an image replaces the name, not overlays it. */
 .folder-member-tile.has-image .tile-name { display: none; }
-.folder-member-tile .tile-type { width: 14px; height: 14px; }
-.folder-member-tile .tile-type > svg { width: 13px; height: 13px; }
+.folder-member-tile .tile-type { padding: 2px; }
+.folder-member-tile .tile-type > svg { width: 11px; height: 11px; }
 /* Same missing-file banner as the grid tile; the box has a fixed size, so it is
    its own size container for the banner's text scaling. */
 .folder-member-tile { container-type: size; }

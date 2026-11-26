@@ -31,6 +31,12 @@ pub(crate) fn tour_should_be_marked_seen(has_prompts: bool, examples_seeded: boo
     has_prompts || examples_seeded
 }
 
+// Features that were on by default in earlier versions and are off for new installs. An
+// existing install keeps what it had: the value is written once, never over a choice.
+pub(crate) fn pin_legacy_flag_defaults(ui_flags: &mut HashMap<String, bool>) {
+    ui_flags.entry("autoPaste".to_string()).or_insert(true);
+}
+
 // In-memory store, flushed to disk on mutations.
 pub(crate) struct Store {
     pub(crate) prompts: Vec<Prompt>,

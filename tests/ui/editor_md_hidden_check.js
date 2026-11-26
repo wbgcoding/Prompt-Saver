@@ -31,13 +31,13 @@ function box(hidden) {
   };
 }
 
-function run(state) {
+function run(state, units = "all") {
   const counter = box(false);
   const timers = [];
   const modal = { text: box(state.textHidden), mdWrap: box(state.wrapHidden), mdPreview: box(false) };
   modal.text.value = "hello world";
   const sandbox = {
-    modal, $: () => counter, flag: () => true, rotationUiOn: () => false, txt: () => "all",
+    modal, $: () => counter, flag: () => true, rotationUiOn: () => false, txt: () => units,
     t: (k) => k, LANG: "en", mdLastText: "stale", mdTimer: 0,
     setTimeout: (fn) => { timers.push(fn); return timers.length; }, clearTimeout() {},
     renderMdPreview() {},
@@ -45,7 +45,7 @@ function run(state) {
   vm.createContext(sandbox);
   vm.runInContext(code, sandbox);
   vm.runInContext("updateLenCounter(); scheduleMdPreview();", sandbox);
-  return { counterHidden: counter.classList.contains("hidden"), queued: timers.length };
+  return { counterHidden: counter.classList.contains("hidden"), queued: timers.length, text: counter.textContent };
 }
 
 const problems = [];
@@ -60,6 +60,15 @@ if (r.queued !== 1) problems.push("the visible preview was not queued for a re-r
 r = run({ textHidden: false, wrapHidden: true });
 if (r.counterHidden) problems.push("the length counter is gone while typing");
 if (r.queued !== 0) problems.push("a hidden preview was re-rendered while typing");
+
+// The token estimate is gone: the counter shows characters and words, and a stored "tokens"
+// unit counts as "all".
+r = run({ textHidden: false, wrapHidden: true });
+if (r.text !== "11 lenChars \u00b7 2 lenWords") problems.push("the default counter reads " + JSON.stringify(r.text));
+r = run({ textHidden: false, wrapHidden: true }, "tokens");
+if (r.text !== "11 lenChars \u00b7 2 lenWords") problems.push("a stored tokens unit does not fall back to all: " + JSON.stringify(r.text));
+r = run({ textHidden: false, wrapHidden: true }, "words");
+if (r.text !== "2 lenWords") problems.push("the words unit reads " + JSON.stringify(r.text));
 
 if (problems.length) {
   console.error("editor_md_hidden_check: FAILED\n  " + problems.join("\n  "));

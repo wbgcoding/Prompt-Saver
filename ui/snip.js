@@ -4,7 +4,7 @@
 //
 // Coordinates are mapped by RATIO against the displayed frozen image, never via
 // the window scale factor: so the mapping is pixel-exact on any DPI mix.
-import { hexToRgb } from "./floatShared.js";
+import { hexToRgb, blockNativeContextMenu } from "./floatShared.js";
 
 const { invoke, convertFileSrc } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
@@ -795,4 +795,4 @@ window.addEventListener("keydown", (e) => {
     pickHere();
   }
 });
-window.addEventListener("contextmenu", (e) => e.preventDefault());
+window.addEventListener("contextmenu", blockNativeContextMenu);
