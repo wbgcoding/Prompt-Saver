@@ -2,7 +2,6 @@
 // fetches the language it shows (plus English as the fallback). The tray menu is the
 // one exception: its labels come from the backend, because the native menu has no JS.
 import FLOAT_TXT from "./i18n/float.js";
-import { applyTerms } from "./terms.js";
 import { APP_NAME } from "./brand.js";
 export const LANGS = ["en", "de", "es", "it", "pt", "pl", "zh", "ja", "nl", "tr", "ro", "fr"];
 export { FLOAT_TXT };
@@ -13,7 +12,7 @@ export function loadLang(code) {
   if (!loaded.has(c)) loaded.set(c, import(`./i18n/${c}.js`).then((m) => m.default));
   return loaded.get(c);
 }
-const fill = (raw, code) => applyTerms(String(raw).replaceAll("{app}", APP_NAME), code);
+const fill = (raw) => String(raw).replaceAll("{app}", APP_NAME);
 // Full dictionary: windows with many strings (main, video, camera, recorder bar, snip).
 export async function fullTexts(code) {
   const [dict, en] = await Promise.all([loadLang(code), loadLang("en")]);

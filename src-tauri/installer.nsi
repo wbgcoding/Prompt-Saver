@@ -65,16 +65,15 @@ ${StrLoc}
 !define ESTIMATEDSIZE "{{estimated_size}}"
 !define STARTMENUFOLDER "{{start_menu_folder}}"
 ; Must match brand::AUTOSTART_KEY (src-tauri/src/brand.rs): the app writes the Run
-; value under this name, not ${PRODUCTNAME}. Stamped by tools/brand.js on rebrand.
+; value under this name, not ${PRODUCTNAME}.
 !define AUTOSTARTKEY "PromptSaver"
 ; Must match brand::DATA_FOLDER (src-tauri/src/brand.rs), the folder under
-; %APPDATA% that holds the database and settings. Stamped by tools/brand.js on
-; rebrand. The uninstall data page and the delete step both read this one
+; %APPDATA% that holds the database and settings. The uninstall data page and the delete step both read this one
 ; define instead of each spelling the folder name out separately.
 !define DATAFOLDER "Prompt-Saver"
 ; Must match brand::TEMP_DIR and brand::TEMP_PREFIX (src-tauri/src/brand.rs): the
 ; scratch folder and the loose screenshot previews the app leaves in %TEMP%. The
-; delete step removes both. Stamped by tools/brand.js on rebrand.
+; delete step removes both.
 !define TEMPFOLDER "prompt-saver"
 !define TEMPPREFIX "promptsaver"
 
