@@ -521,7 +521,7 @@ pub(crate) fn path_sync_folder_hint(path: String) -> Option<String> {
     sync_folder_hint(Path::new(&path)).map(str::to_string)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn current_data_dir_sync_hint(app: AppHandle) -> Option<String> {
     sync_folder_hint(&data_dir(&app)).map(str::to_string)
 }

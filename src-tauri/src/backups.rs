@@ -958,7 +958,7 @@ pub(crate) async fn list_backups(app: AppHandle) -> Result<Vec<BackupInfo>, Stri
 // Hands the user to the snapshot folder. The path is always the app's own backups_dir(),
 // never taken from the frontend, so a crafted argument cannot redirect it; `explorer` gets
 // exactly one argument, no shell involved.
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn open_backups_folder(app: AppHandle) -> Result<(), String> {
     let dir = backups_dir(&app);
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;

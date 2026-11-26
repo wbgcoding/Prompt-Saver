@@ -1117,7 +1117,7 @@ fn snip_already_active_path_sets_bounds_before_showing() {
     }
 }
 
-// The pre-warmed snip overlay is built once at launch and then idles hidden. If
+// The snip overlay is built once at the first capture and then idles hidden. If
 // anything ever shows it while idle (a slow boot, a window-manager quirk) it must
 // not be an 800x600 white rectangle at the default spot of the main screen: it is
 // built tiny, far outside every monitor and with a dark native backdrop, and an
@@ -1138,6 +1138,16 @@ fn idle_snip_overlay_is_parked_whenever_it_shows_up() {
     assert!(!snip_idle_needs_parking(true, true), "a live session owns the overlay");
     assert!(!snip_idle_needs_parking(false, false), "already hidden: nothing to do");
     assert!(!snip_idle_needs_parking(true, false));
+}
+
+// The overlay costs about 110 MB of working set and a renderer all session for a first capture
+// that is only about 25 ms faster, so start-up leaves it unbuilt and open_snip builds it.
+#[test]
+fn start_up_does_not_build_the_snip_overlay() {
+    let startup = include_str!("../startup.rs");
+    assert!(!startup.contains("build_snip_window"), "start-up must not build the snip overlay");
+    assert!(!startup.contains("park_idle_snip_overlay"));
+    assert!(include_str!("../snip_window.rs").contains("build_snip_window(&app)"), "open_snip builds it on first use");
 }
 
 #[test]

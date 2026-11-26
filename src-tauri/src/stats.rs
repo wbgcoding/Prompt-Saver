@@ -913,7 +913,7 @@ pub(crate) static STORAGE_CACHE: Mutex<Option<StorageBreakdown>> = Mutex::new(No
 
 // Empties the error log on the user's request (storage panel). Taken under the log's own lock
 // so a line being written meanwhile is not torn; a missing file is already empty.
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn clear_error_log_file() -> Result<(), String> {
     let path = crash_log_path();
     let _lock = CrashLogLock::acquire(&path);

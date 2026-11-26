@@ -97,6 +97,7 @@ mod diff_writes;
 mod backup_dir;
 mod data_lock;
 mod cli_tests;
+mod command_threads;
 #[cfg(windows)]
 mod keylog_tests;
 mod backup_import_1;

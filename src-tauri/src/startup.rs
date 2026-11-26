@@ -28,16 +28,22 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
     // A one-off pass over whatever the log already holds (see its own comment for why it cannot
     // just check today's account name).
     scrub_user_paths_from_crash_log();
-    // The same for undecided and broken recordings. Db is not managed yet, so this reads off the
-    // just-loaded `store`.
+    // The same for undecided and broken recordings. Db is not managed yet, so the referenced set
+    // is read off the just-loaded `store`; the folder walk itself runs off the setup thread (the
+    // recording folder may be a slow share). The read-only guard sits inside the sweep.
     {
         let referenced = orphan_referenced_set(&store);
         let retention_age = recording_retention_age(&store.settings);
-        let (count, bytes) = sweep_stale_recordings(&handle, &referenced, recording_broken_grace(), retention_age);
-        if count > 0 {
-            append_crash_log(&format!("startup recording sweep: removed {count} file(s), {bytes} bytes"));
-            *PENDING_SWEEP_NOTICE.lock().unwrap_or_else(|e| e.into_inner()) = Some((count, bytes));
-        }
+        let h = handle.clone();
+        STARTUP_SWEEP_RUNNING.store(true, Ordering::SeqCst);
+        std::thread::spawn(move || {
+            let (count, bytes) = sweep_stale_recordings(&h, &referenced, recording_broken_grace(), retention_age);
+            if count > 0 {
+                append_crash_log(&format!("startup recording sweep: removed {count} file(s), {bytes} bytes"));
+                *PENDING_SWEEP_NOTICE.lock().unwrap_or_else(|e| e.into_inner()) = Some((count, bytes));
+            }
+            STARTUP_SWEEP_RUNNING.store(false, Ordering::SeqCst);
+        });
     }
 
     // The discard trash inside the capture staging folder (an older layout) joins the recording
@@ -351,27 +357,19 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
     // One place decides which pills and which folders belong on screen.
     sync_float_windows(&handle);
 
-    // Pre-warm the snip overlay shortly after launch (off the startup hot path) so the first
-    // screenshot opens instantly: the WebView2 cold start is paid here in the background.
+    // Shortly after launch (off the startup hot path): the `screenshot` launch opens its capture and
+    // the custom tray menu window is built ahead. The snip overlay is not built here: measured on
+    // the lab VM, building it at start made the first capture only about 25 ms faster (roughly
+    // 420 ms to 395 ms, mostly the screen grab itself) for about 110 MB of working set and one more
+    // renderer held all session, so open_snip builds it on the first capture instead.
     let h_pw = handle.clone();
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(std::time::Duration::from_millis(600)).await;
-        let h = h_pw.clone();
-        let (built_tx, built_rx) = tokio::sync::oneshot::channel::<()>();
-        let _ = h_pw.run_on_main_thread(move || {
-            if h.get_webview_window("snip-0").is_none() {
-                // Build it hidden so the first snip skips the WebView2 cold start. Waking it from throttle and
-                // its first paint are handled by the off-screen show on the reuse path in open_snip.
-                let _ = build_snip_window(&h);
-            }
-            let _ = built_tx.send(());
-        });
         // Started by the `screenshot` command with nothing running: open the region capture the way the
-        // screenshot button does, once the overlay window exists (building it twice would fail).
+        // screenshot button does.
         if cli::launched_for_screenshot() {
             let h = h_pw.clone();
             tauri::async_runtime::spawn(async move {
-                let _ = tokio::time::timeout(std::time::Duration::from_secs(10), built_rx).await;
                 if let Err(e) = snip::open_snip(h.clone(), h.state(), h.state()).await {
                     append_crash_log(&format!("screenshot launch: could not open the capture: {e}"));
                 }
@@ -387,13 +385,6 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
         if custom_tray {
             let h = h_pw.clone();
             let _ = h_pw.run_on_main_thread(move || prewarm_tray_window(&h));
-        }
-        // The overlay must stay invisible while idle: look a few times through the slow part of a
-        // boot and put it away if anything showed it (a no-op while hidden or in use).
-        for wait_ms in [0u64, 2500, 10000] {
-            tokio::time::sleep(std::time::Duration::from_millis(wait_ms)).await;
-            let h = h_pw.clone();
-            let _ = h_pw.run_on_main_thread(move || park_idle_snip_overlay(&h));
         }
     });
 
