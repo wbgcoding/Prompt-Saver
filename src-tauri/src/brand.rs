@@ -22,16 +22,6 @@ pub const USER_AGENT: &str = "PromptSaver";
 /// GitHub `owner/name` the update check is pinned to.
 pub const REPO: &str = "wbgcoding/Prompt-Saver";
 
-// Historical identifiers. Empty means there never was one, so the matching
-// migration is skipped. They are frozen: a value here describes what an older
-// version wrote, so it can never be re-derived from the name.
-/// Store folder an earlier version used under %APPDATA%.
-pub const LEGACY_DATA_FOLDER: &str = "com.bgcoding.promptsaver";
-/// Autostart value name an earlier version registered.
-pub const LEGACY_AUTOSTART_KEY: &str = "";
-/// File-name prefix of screenshots an earlier version saved.
-pub const LEGACY_SCREENSHOT_PREFIX: &str = "PromptSaver-";
-
 // What the app calls the thing it stores. The backend only needs it for the few
 // English messages it hands back to the UI.
 /// Singular, lowercase.

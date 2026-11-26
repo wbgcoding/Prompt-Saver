@@ -780,14 +780,11 @@ fn a_fresh_profile_never_checks_for_updates() {
 }
 
 #[test]
-fn stored_settings_without_the_consent_key_keep_their_update_choice() {
+fn an_unanswered_update_consent_stays_unanswered() {
     let mut on: Settings = serde_json::from_str(r#"{"auto_update":true}"#).unwrap();
-    assert_eq!(on.update_consent, UpdateConsent::Legacy);
     on.migrate();
-    assert_eq!(on.update_consent, UpdateConsent::Yes);
-    let mut off: Settings = serde_json::from_str(r#"{"auto_update":false}"#).unwrap();
-    off.migrate();
-    assert_eq!(off.update_consent, UpdateConsent::No);
+    assert_eq!(on.update_consent, UpdateConsent::Unasked);
+    assert!(!update::update_check_allowed(&on));
     let mut fresh = Settings::default();
     fresh.migrate();
     assert_eq!(fresh.update_consent, UpdateConsent::Unasked, "migrate leaves an unanswered profile alone");

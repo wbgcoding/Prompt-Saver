@@ -7,7 +7,7 @@ use std::io;
 use windows::core::PCWSTR;
 use windows::Win32::Foundation::WIN32_ERROR;
 use windows::Win32::System::Registry::{
-    RegCloseKey, RegCreateKeyExW, RegDeleteTreeW, RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW,
+    RegCloseKey, RegCreateKeyExW, RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW,
     RegSetValueExW, HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_SET_VALUE,
     REG_BINARY, REG_DWORD, REG_EXPAND_SZ, REG_OPTION_NON_VOLATILE, REG_SAM_FLAGS, REG_SZ, REG_VALUE_TYPE,
 };
@@ -161,8 +161,9 @@ impl Key {
     }
 }
 
-// Deletes a subkey with everything below it.
+// Deletes a subkey with everything below it (the tests clean up their keys with it).
+#[cfg(test)]
 pub(crate) fn delete_tree(hive: Hive, path: &str) -> io::Result<()> {
     let path = crate::win_windows::to_wide_nul(path);
-    unsafe { check(RegDeleteTreeW(hive.root(), PCWSTR(path.as_ptr()))) }
+    unsafe { check(windows::Win32::System::Registry::RegDeleteTreeW(hive.root(), PCWSTR(path.as_ptr()))) }
 }

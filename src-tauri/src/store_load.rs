@@ -179,53 +179,6 @@ pub(crate) fn apply_startup_writes(dir: &Path, conn: &mut Connection, written: &
     }
 }
 
-// One-time: move any legacy in-blob copy history into the copy_log table. Gated on a persistent
-// meta marker written in the same transaction as the rows, so a failed resave cannot duplicate
-// the history on the next launch. The last_used backfill always runs in memory; the table rows,
-// the marker and emptying the blob list happen only when `may_write`, so a read-only process
-// leaves the folder's history alone and the owner's next load migrates it. Returns true when the
-// rows were moved and the settings need a resave.
-pub(crate) fn migrate_copy_log_once(conn: &mut Connection, settings: &mut Settings, may_write: bool) -> bool {
-    let already_migrated = conn.query_row("SELECT 1 FROM meta WHERE key='copy_log_migrated'", [], |_| Ok(())).is_ok();
-    if already_migrated {
-        return false;
-    }
-    let mut migrated_log = false;
-    if !settings.copy_log.is_empty() {
-        // copy_log is newest-first: insert oldest-first so rowid order stays chronological;
-        // backfill last_used with each id's newest ts.
-        for e in settings.copy_log.iter().rev() {
-            if e.ts > 0 {
-                settings.last_used.insert(e.id.clone(), e.ts);
-            }
-        }
-        if may_write {
-            // The rows and the marker commit together or not at all (a dropped transaction rolls
-            // back), so a busy database leaves the blob history in place for the next load.
-            let moved = (|| -> rusqlite::Result<()> {
-                let tx = conn.transaction()?;
-                {
-                    let mut stmt = tx.prepare("INSERT INTO copy_log(ts, id) VALUES(?1, ?2)")?;
-                    for e in settings.copy_log.iter().rev() {
-                        stmt.execute(params![e.ts as i64, e.id])?;
-                    }
-                }
-                tx.execute("INSERT OR REPLACE INTO meta(key, value) VALUES('copy_log_migrated', '1')", [])?;
-                tx.commit()
-            })();
-            migrated_log = moved.is_ok();
-        }
-    } else if may_write {
-        // No legacy history to move: mark done so we never re-check.
-        let _ = conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES('copy_log_migrated', '1')", []);
-    }
-    // Emptied only once the rows are safe in the table.
-    if migrated_log {
-        settings.copy_log.clear();
-    }
-    migrated_log
-}
-
 thread_local! {
     // Set while a caller that holds the store guard loads another store: the startup sweeps
     // (trash retention, orphan attachment files) lock the store themselves, and the std mutex is
@@ -335,10 +288,6 @@ fn load_store_inner(app: &AppHandle) -> Store {
             // wrote them when a database write failed (see plan_fallback_reconcile).
             plan_fallback_reconcile(&dir, &mut prompts, &mut settings, &mut settings_defaulted, &mut startup);
         }
-        // Force a resave when the "ai" theme is rewritten to "neon", or the fix lives only in
-        // memory until an unrelated change persists it.
-        let theme_ai_before =
-            settings.theme == "ai" || settings.custom_themes.iter().any(|c| c.base == "ai");
         let pruned_removed_values = settings.has_removed_ui_values();
         // An unreadable settings row, or a missing one next to existing data, belongs to an
         // existing install and must not start pruning under the new defaults.
@@ -378,7 +327,6 @@ fn load_store_inner(app: &AppHandle) -> Store {
             }
         }
         apply_startup_writes(&dir, &mut conn, &store.written, startup, may_write);
-        let migrated_log = migrate_copy_log_once(&mut conn, &mut store.settings, may_write);
         if may_write {
             // Enforce the cap + retention window on the table at startup (e.g. after
             // the cap was lowered, or right after a large legacy import).
@@ -417,15 +365,15 @@ fn load_store_inner(app: &AppHandle) -> Store {
             store.settings.data_version = DATA_VERSION;
             data_upgraded = true;
         }
-        if needs_mig || migrated_log || trash_plain {
-            // One-time: re-encrypt legacy plaintext rows / drop the migrated log from the blob.
+        if needs_mig || trash_plain {
+            // One-time: re-encrypt legacy plaintext rows.
             if trash_plain {
                 save_prompts_and_trash(app, &store);
             } else {
                 save_prompts(app, &store);
             }
             save_settings(app, &store.settings);
-        } else if theme_ai_before || pruned_removed_values || pin_retention || data_upgraded {
+        } else if pruned_removed_values || pin_retention || data_upgraded {
             save_settings(app, &store.settings);
         }
         return store;

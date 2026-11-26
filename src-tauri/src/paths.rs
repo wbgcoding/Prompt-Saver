@@ -19,7 +19,6 @@ pub(crate) fn default_data_dir(app: &AppHandle) -> PathBuf {
         .or_else(|| app.path().app_data_dir().ok())
         .unwrap_or_else(|| std::env::temp_dir().join(DATA_FOLDER));
     let _ = fs::create_dir_all(&dir);
-    migrate_legacy_data(app, &dir);
     dir
 }
 
@@ -72,77 +71,6 @@ pub(crate) fn appdata_store_dir(app: &AppHandle, portable: &std::path::Path) -> 
         return None;
     }
     STORE_FILES.iter().any(|f| src.join(f).exists()).then_some(src)
-}
-
-// Whether the legacy folders are worth looking at for `new`. A store already there ends the
-// migration, and so does a "datapath" pointer: that folder's data lives elsewhere, and a
-// database removed from it on purpose (data wipe after a folder move) must not be refilled
-// from an old install.
-pub(crate) fn legacy_probe_needed(new: &std::path::Path) -> bool {
-    !new.join("data.db").exists() && !new.join("datapath").exists()
-}
-
-// One-time move of the store out of the old identifier-based folder (brand::LEGACY_DATA_FOLDER)
-// into DATA_FOLDER. Both the folder Tauri resolves and the frozen legacy name are tried, so
-// it survives a change in how app_data_dir is built.
-pub(crate) fn migrate_legacy_data(app: &AppHandle, new: &std::path::Path) {
-    // Probed once per process: the answer only changes through a copy made right here, and a
-    // failed copy is retried by the next start.
-    static PROBED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-    if !legacy_probe_needed(new) || PROBED.swap(true, std::sync::atomic::Ordering::Relaxed) {
-        return;
-    }
-    let mut olds: Vec<PathBuf> = Vec::new();
-    if let Ok(dir) = app.path().app_data_dir() {
-        olds.push(dir);
-    }
-    if !brand::LEGACY_DATA_FOLDER.is_empty() {
-        if let Some(roaming) = std::env::var_os("APPDATA") {
-            olds.push(PathBuf::from(roaming).join(brand::LEGACY_DATA_FOLDER));
-        }
-    }
-    for old in olds {
-        if old.as_path() == new || !STORE_FILES.iter().any(|f| old.join(f).exists()) {
-            continue;
-        }
-        if !copy_legacy_store(&old, new) {
-            crate::logging::append_crash_log("legacy data folder could not be copied; will retry on the next start");
-        }
-        return;
-    }
-}
-
-// Copies a store folder's files into `new`. The write-ahead log goes along (rows of an unclean
-// exit live only there), every file lands under a temporary name first, and data.db is renamed
-// in last: new/data.db is what ends the migration, so a failed copy must never leave one behind.
-// Returns false after removing what it put in place, so the next start tries again.
-pub(crate) fn copy_legacy_store(old: &std::path::Path, new: &std::path::Path) -> bool {
-    let mut placed: Vec<PathBuf> = Vec::new();
-    let mut ok = true;
-    for f in ["data.db-wal", "prompts.json", "settings.json", "data.db"] {
-        let src = old.join(f);
-        let dst = new.join(f);
-        if !src.exists() {
-            if f == "data.db-wal" {
-                // A log left in the target would be replayed onto the copied database.
-                let _ = fs::remove_file(&dst);
-            }
-            continue;
-        }
-        let tmp = new.join(format!("{f}.migrating"));
-        if fs::copy(&src, &tmp).is_err() || fs::rename(&tmp, &dst).is_err() {
-            let _ = fs::remove_file(&tmp);
-            ok = false;
-            break;
-        }
-        placed.push(dst);
-    }
-    if !ok {
-        for p in placed {
-            let _ = fs::remove_file(p);
-        }
-    }
-    ok
 }
 
 // Portable build = run without the installer's uninstall.exe beside the exe
@@ -232,8 +160,7 @@ pub(crate) fn data_dir(app: &AppHandle) -> PathBuf {
 }
 
 // The command line's own copy of default_data_dir(): the same portable/APPDATA resolution
-// without the AppHandle-only fallback and the legacy-folder migration (a no-op once data.db
-// exists, as it does for any install a command-line launch would find). Needs no window.
+// without the AppHandle-only fallback. Needs no window.
 pub(crate) fn default_data_dir_headless() -> PathBuf {
     if is_portable() {
         if let Some(dir) = portable_data_dir() {

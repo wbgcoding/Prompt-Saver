@@ -1137,7 +1137,7 @@ pub(crate) fn keep_machine_in_staged(target: &std::path::Path, staged: &std::pat
 // Merge only the tables `scope` asks for from `staged` into the live `target` database,
 // inside one transaction: any failure leaves `target` untouched. "data" mirrors the tables
 // delete_all_data treats as data; "settings" touches only the meta['settings'] row, never
-// the meta['copy_log_migrated'] marker. A table missing from an older backup (e.g. "trash")
+// any other meta row. A table missing from an older backup (e.g. "trash")
 // is skipped rather than failing the restore: its live rows stay put.
 pub(crate) fn restore_selective(target: &std::path::Path, staged: &std::path::Path, scope: &str) -> Result<(), String> {
     if db_schema_is_newer(target) || db_schema_is_newer(staged) {

@@ -439,43 +439,6 @@ fn a_pair_of_writes_lands_together_or_not_at_all() {
 }
 
 #[test]
-fn search_caps_merge_to_largest() {
-    let run = |old: &[(&str, f64)], new: Option<f64>| {
-        let mut s = Settings::default();
-        for (k, v) in old {
-            s.ui_values.insert((*k).into(), *v);
-        }
-        if let Some(v) = new {
-            s.ui_values.insert("searchListMax".into(), v);
-        }
-        let dirty = s.has_removed_ui_values();
-        s.migrate();
-        for (k, _) in old {
-            assert!(!s.ui_values.contains_key(*k), "{k} survived migrate");
-        }
-        assert_eq!(dirty, !old.is_empty());
-        s.ui_values.get("searchListMax").copied()
-    };
-    // The largest stored value wins; a stored 0 is ignored.
-    assert_eq!(run(&[("searchRecentMax", 12.0), ("gsRecentMax", 0.0)], None), Some(12.0));
-    assert_eq!(run(&[("globalSearchLimit", 5.0), ("trayMenuMax", 15.0), ("launcherMaxResults", 8.0)], None), Some(15.0));
-    // A cap that was never stored counts with the default it had: one lowered cap
-    // must not shrink the lists the others kept at their defaults.
-    assert_eq!(run(&[("gsRecentMax", 3.0)], None), Some(8.0));
-    assert_eq!(run(&[("searchRecentMax", 1.0), ("globalSearchLimit", 4.0)], None), Some(8.0));
-    assert_eq!(run(&[("searchRecentMax", 12.0), ("gsRecentMax", 0.0)], None), Some(12.0));
-    // Only a zero stored: nothing to carry over.
-    assert_eq!(run(&[("gsRecentMax", 0.0)], None), None);
-    // Out-of-range old values land inside the new range.
-    assert_eq!(run(&[("searchRecentMax", 1.0)], None), Some(8.0));
-    assert_eq!(run(&[("searchRecentMax", 1.0), ("globalSearchLimit", 1.0), ("gsRecentMax", 1.0), ("launcherMaxResults", 1.0), ("trayMenuMax", 1.0)], None), Some(3.0));
-    assert_eq!(run(&[("launcherMaxResults", 99.0)], None), Some(20.0));
-    // Nothing stored: no key. A value already under the new key is kept.
-    assert_eq!(run(&[], None), None);
-    assert_eq!(run(&[("searchRecentMax", 12.0)], Some(6.0)), Some(6.0));
-}
-
-#[test]
 fn saved_searches_become_pins() {
     let saved = serde_json::json!([
         { "name": "Old", "query": "Alpha", "tags": ["work"], "sort": "az" },
@@ -615,22 +578,6 @@ pub(super) fn migrated_with_folder_flags(flags: &[(&str, bool)]) -> Settings {
 }
 
 #[test]
-fn both_folder_switches_off_turn_folders_off() {
-    let s = migrated_with_folder_flags(&[("tileFolders", false), ("pillFolders", false)]);
-    assert_eq!(s.ui_flags.get("folders"), Some(&false));
-    assert!(!s.ui_flags.contains_key("tileFolders") && !s.ui_flags.contains_key("pillFolders"));
-}
-
-#[test]
-fn one_folder_switch_off_keeps_folders_on() {
-    let s = migrated_with_folder_flags(&[("tileFolders", false)]);
-    assert_eq!(s.ui_flags.get("folders"), Some(&true));
-    let s = migrated_with_folder_flags(&[("tileFolders", true), ("pillFolders", false)]);
-    assert_eq!(s.ui_flags.get("folders"), Some(&true));
-    assert!(!s.ui_flags.contains_key("tileFolders") && !s.ui_flags.contains_key("pillFolders"));
-}
-
-#[test]
 fn no_stored_folder_switch_writes_no_folders_key() {
     let s = migrated_with_folder_flags(&[]);
     assert!(!s.ui_flags.contains_key("folders"));
@@ -648,101 +595,6 @@ fn the_folder_switch_merge_runs_once_and_keeps_a_stored_choice() {
 }
 
 #[test]
-fn tile_flags_merge_to_style() {
-    let run = |flags: &[(&str, bool)], texts: &[(&str, &str)]| {
-        let mut s = Settings::default();
-        for (k, v) in flags {
-            s.ui_flags.insert((*k).into(), *v);
-        }
-        for (k, v) in texts {
-            s.ui_texts.insert((*k).into(), (*v).into());
-        }
-        s.migrate();
-        for (k, _) in flags {
-            assert!(!s.ui_flags.contains_key(*k), "{k} survived migrate");
-        }
-        s.ui_texts.get("tileStyle").cloned()
-    };
-    // One style on: that style.
-    assert_eq!(run(&[("uppercaseTiles", true)], &[]).as_deref(), Some("uppercase"));
-    assert_eq!(run(&[("tileGradient", true)], &[]).as_deref(), Some("gradient"));
-    // Several on: the first in the merge order wins.
-    assert_eq!(run(&[("italicTiles", true), ("boldTileNames", true)], &[]).as_deref(), Some("bold"));
-    assert_eq!(run(&[("compactTiles", true), ("tileTextShadow", true)], &[]).as_deref(), Some("shadow"));
-    // Nothing on, or stored off: no key, so the default "plain" applies.
-    assert_eq!(run(&[], &[]), None);
-    assert_eq!(run(&[("boldTileNames", false)], &[]), None);
-    // A stored choice is never overwritten.
-    assert_eq!(run(&[("boldTileNames", true)], &[("tileStyle", "mono")]).as_deref(), Some("mono"));
-}
-
-#[test]
-fn the_attachment_preview_slider_becomes_three_steps() {
-    let run = |kb: f64, stored: Option<&str>| {
-        let mut s = Settings::default();
-        s.ui_values.insert("attachPreviewKb".into(), kb);
-        if let Some(v) = stored {
-            s.ui_texts.insert("attachPreviewSize".into(), v.into());
-        }
-        s.migrate();
-        assert!(!s.ui_values.contains_key("attachPreviewKb"), "the slider value survived migrate");
-        let once = s.ui_texts.get("attachPreviewSize").cloned();
-        s.migrate();
-        assert_eq!(s.ui_texts.get("attachPreviewSize").cloned(), once, "a second migrate changes nothing");
-        once
-    };
-    assert_eq!(run(2.0, None).as_deref(), Some("short"));
-    assert_eq!(run(4.0, None).as_deref(), Some("short"));
-    assert_eq!(run(8.0, None), None, "the default stays medium, no key");
-    assert_eq!(run(19.0, None), None);
-    assert_eq!(run(64.0, None).as_deref(), Some("long"));
-    // A choice already made wins over the old slider.
-    assert_eq!(run(64.0, Some("medium")).as_deref(), Some("medium"));
-}
-
-#[test]
-fn old_snip_sizes_carry_into_the_remembered_sizes() {
-    let run = |values: &[(&str, f64)], texts: &[(&str, &str)]| {
-        let mut s = Settings::default();
-        for (k, v) in values {
-            s.ui_values.insert((*k).into(), *v);
-        }
-        for (k, v) in texts {
-            s.ui_texts.insert((*k).into(), (*v).into());
-        }
-        s.migrate();
-        for (k, _) in values {
-            assert!(!s.ui_values.contains_key(*k), "{k} survived migrate");
-        }
-        s.ui_texts
-            .get("snipToolSizes")
-            .map(|j| serde_json::from_str::<serde_json::Value>(j).unwrap())
-    };
-    let j = run(
-        &[("snipPenPx", 10.0), ("snipTextPx", 40.0), ("snipTextOutlinePx", 5.0), ("snipPixelBlock", 20.0), ("snipSpotlightDim", 70.0), ("snipStepPx", 9.0)],
-        &[],
-    )
-    .unwrap();
-    assert_eq!(j["pen"]["width"], 10.0);
-    assert_eq!(j["text"]["fontPx"], 40.0);
-    assert_eq!(j["text"]["outlinePx"], 5.0);
-    assert_eq!(j["pixelate"]["blockPx"], 20.0);
-    assert_eq!(j["spotlight"]["dim"], 0.7);
-    assert_eq!(j["step"]["width"], 9.0);
-    assert!(j.get("marker").is_none());
-    // An out-of-range old value is not carried.
-    let j = run(&[("snipPenPx", 500.0), ("snipRectPx", 7.0)], &[]).unwrap();
-    assert!(j.get("pen").is_none());
-    assert_eq!(j["rect"]["width"], 7.0);
-    // Nothing stored: nothing written. Remembered sizes already stored win.
-    assert!(run(&[], &[]).is_none());
-    let j = run(&[("snipPenPx", 10.0)], &[("snipToolSizes", "{\"pen\":{\"width\":3}}")]).unwrap();
-    assert_eq!(j["pen"]["width"], 3.0);
-    // Only the old arrow-head scale: no sizes to carry.
-    assert!(run(&[("snipArrowHeadScale", 4.0)], &[]).is_none());
-}
-
-#[test]
 fn a_stored_update_interval_is_dropped_because_the_check_runs_daily() {
     let mut s = Settings::default();
     s.ui_values.insert("updateCheckH".into(), 12.0);
@@ -752,60 +604,6 @@ fn a_stored_update_interval_is_dropped_because_the_check_runs_daily() {
     let mut s = Settings::default();
     s.migrate();
     assert!(!s.ui_values.contains_key("updateCheckH"));
-}
-
-#[test]
-fn hover_settings_merge() {
-    let run = |flags: &[(&str, bool)], values: &[(&str, f64)]| {
-        let mut s = Settings::default();
-        for (k, v) in flags {
-            s.ui_flags.insert((*k).into(), *v);
-        }
-        for (k, v) in values {
-            s.ui_values.insert((*k).into(), *v);
-        }
-        s.migrate();
-        for (k, _) in flags {
-            assert!(!s.ui_flags.contains_key(*k), "{k} survived migrate");
-        }
-        s
-    };
-    let dim = |s: &Settings| s.ui_values.get("hoverDim").copied();
-    let lift = |s: &Settings| s.ui_values.get("hoverLift").copied();
-    // Dim: the strongest dim wins, rounded to a slider step.
-    let s = run(&[("tilesHoverDim", true)], &[("tilesHoverOpacity", 45.0)]);
-    assert_eq!(dim(&s), Some(55.0));
-    assert!(!s.ui_values.contains_key("tilesHoverOpacity"));
-    let s = run(&[("toolbarHoverDim", true)], &[]);
-    assert_eq!(dim(&s), Some(50.0));
-    let s = run(&[("mediaHoverDim", true)], &[]);
-    assert_eq!(dim(&s), Some(20.0));
-    let s = run(
-        &[("tilesHoverDim", true), ("mediaHoverDim", true), ("toolbarHoverDim", true)],
-        &[("tilesHoverOpacity", 70.0), ("mediaHoverOpacity", 30.0)],
-    );
-    assert_eq!(dim(&s), Some(70.0));
-    // A switch stored off dims nothing, and nothing stored writes no key.
-    let s = run(&[("tilesHoverDim", false), ("toolbarHoverDim", false)], &[("tilesHoverOpacity", 20.0)]);
-    assert_eq!(dim(&s), None);
-    assert_eq!(dim(&run(&[], &[])), None);
-    // A stored strength is never overwritten.
-    let s = run(&[("tilesHoverDim", true)], &[("hoverDim", 30.0)]);
-    assert_eq!(dim(&s), Some(30.0));
-    // Lift: an install that stored none of the keys takes the new default (no key).
-    assert_eq!(lift(&run(&[], &[])), None);
-    // Stored on, or a stored distance: the lift it showed stays.
-    assert_eq!(lift(&run(&[("tileHoverLift", true)], &[("hoverLift", 3.0)])), Some(3.0));
-    assert_eq!(lift(&run(&[("tileHover", true)], &[])), Some(1.0));
-    assert_eq!(lift(&run(&[], &[("hoverLift", 4.0)])), Some(4.0));
-    // Either switch stored off means no lift.
-    assert_eq!(lift(&run(&[("tileHoverLift", false)], &[("hoverLift", 3.0)])), None);
-    assert_eq!(lift(&run(&[("tileHover", false)], &[])), None);
-    // A lift of 0 (off) with no old switch left stays 0 through repeated launches.
-    let mut s = run(&[], &[("hoverLift", 0.0)]);
-    s.migrate();
-    s.migrate();
-    assert_eq!(lift(&s), Some(0.0));
 }
 
 #[test]
@@ -1119,7 +917,6 @@ fn old_settings_json_migrates() {
     assert!(s.minimize_to_tray);
     assert_eq!(s.ui_flags.get("floating"), Some(&false));
     assert_eq!(s.tile_size, 18);
-    assert!(s.copy_log.is_empty()); // new field defaults
     assert!(s.usage.is_empty());
     assert!(s.auto_update); // missing field -> default_on
 }

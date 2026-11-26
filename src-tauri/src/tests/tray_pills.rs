@@ -21,20 +21,14 @@ fn importing_duplicate_prompt_ids_gives_each_one_its_own() {
 }
 
 #[test]
-fn turning_the_old_hiding_off_keeps_screenshots_working() {
-    // Stored "captureExclusion: false" meant "let screenshots through"; that has to
-    // survive the switch to the positively-phrased flag.
-    let mut s = Settings::default();
-    s.ui_flags.insert("captureExclusion".into(), false);
-    s.migrate();
-    assert!(!capture_excluded(&s), "an explicit allow must keep allowing");
-    assert!(!s.ui_flags.contains_key("captureExclusion"), "the old key is retired");
-
-    // The old default (hiding on) and a fresh install both stay protected.
+fn the_screenshot_switch_decides_the_capture_exclusion() {
+    // A fresh profile stays protected; the retired "captureExclusion" row is dropped and no
+    // longer decides anything.
     let mut had = Settings::default();
-    had.ui_flags.insert("captureExclusion".into(), true);
+    had.ui_flags.insert("captureExclusion".into(), false);
     had.migrate();
     assert!(capture_excluded(&had));
+    assert!(!had.ui_flags.contains_key("captureExclusion"), "the old key is retired");
     let mut fresh = Settings::default();
     fresh.migrate();
     assert!(capture_excluded(&fresh), "the protection is the shipped default");

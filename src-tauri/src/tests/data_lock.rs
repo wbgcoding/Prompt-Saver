@@ -1412,45 +1412,6 @@ fn startup_legacy_import_waits_for_the_lock() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-#[test]
-fn copy_log_migration_writes_nothing_while_read_only() {
-    let dir = ddlock_test_dir("migrate-ro");
-    let mut conn = db_conn_at(&dir).unwrap();
-    let legacy = || {
-        Settings { copy_log: vec![CopyEntry { id: "b".into(), ts: 20 }, CopyEntry { id: "a".into(), ts: 10 }], ..Default::default() }
-    };
-    let rows = |c: &Connection| -> i64 { c.query_row("SELECT COUNT(*) FROM copy_log", [], |r| r.get(0)).unwrap() };
-    let marker = |c: &Connection| c.query_row("SELECT 1 FROM meta WHERE key='copy_log_migrated'", [], |_| Ok(())).is_ok();
-
-    let mut ro = legacy();
-    assert!(!migrate_copy_log_once(&mut conn, &mut ro, false));
-    assert_eq!(rows(&conn), 0, "no history row into a folder another machine owns");
-    assert!(!marker(&conn), "no marker either, so the owner's next load still migrates");
-    assert_eq!(ro.last_used.get("b"), Some(&20), "the in-memory backfill still runs");
-
-    let mut owner = legacy();
-    assert!(migrate_copy_log_once(&mut conn, &mut owner, true));
-    assert_eq!(rows(&conn), 2);
-    assert!(marker(&conn) && owner.copy_log.is_empty());
-    drop(conn);
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn copy_log_migration_keeps_the_history_when_the_insert_fails() {
-    let dir = ddlock_test_dir("migrate-fail");
-    let mut conn = db_conn_at(&dir).unwrap();
-    // A table the insert cannot use stands in for a busy or locked database.
-    conn.execute("ALTER TABLE copy_log RENAME TO copy_log_gone", []).unwrap();
-    let mut s = Settings { copy_log: vec![CopyEntry { id: "b".into(), ts: 20 }, CopyEntry { id: "a".into(), ts: 10 }], ..Default::default() };
-    assert!(!migrate_copy_log_once(&mut conn, &mut s, true));
-    assert_eq!(s.copy_log.len(), 2, "the blob history stays until the rows are really stored");
-    let marker = conn.query_row("SELECT 1 FROM meta WHERE key='copy_log_migrated'", [], |_| Ok(())).is_ok();
-    assert!(!marker, "no marker, so the next load retries");
-    drop(conn);
-    let _ = fs::remove_dir_all(&dir);
-}
-
 // A unit test cannot run a command (no app handle), so the gate is pinned in the source: each
 // writer opens its connection through db_conn_write, which refuses while the folder is
 // another machine's, and none of them is allowed back onto the plain connection.

@@ -165,18 +165,13 @@ pub(crate) async fn save_screenshot_as(
     }
 }
 
-// Our own screenshot file names: Screenshot-* in one of the five formats, or the legacy
-// <brand>-*.png an older version wrote.
+// Our own screenshot file names: Screenshot-* in one of the five formats.
 pub(crate) fn is_own_screenshot_name(name: &str, ext: &str) -> bool {
-    let legacy = !brand::LEGACY_SCREENSHOT_PREFIX.is_empty()
-        && name.starts_with(brand::LEGACY_SCREENSHOT_PREFIX)
-        && name.ends_with(".png");
-    (name.starts_with("Screenshot-") && matches!(ext, "jpg" | "png" | "webp" | "bmp" | "tiff")) || legacy
+    name.starts_with("Screenshot-") && matches!(ext, "jpg" | "png" | "webp" | "bmp" | "tiff")
 }
 
 // Delete a previously auto-saved screenshot (result dialog: folder-saving turned off). Only
-// removes our own Screenshot-* files in one of the five screenshot formats, or the legacy
-// <brand>-*.png an older version wrote.
+// removes our own Screenshot-* files in one of the five screenshot formats.
 #[tauri::command]
 pub(crate) async fn delete_screenshot_file(state: State<'_, Db>, path: String) -> Result<bool, String> {
     let custom = lock(&state).settings.ui_texts.get("screenshotDir").cloned().unwrap_or_default();

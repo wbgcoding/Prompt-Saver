@@ -427,7 +427,6 @@ fn the_setting_defaults_are_the_documented_ones() {
     assert_ne!(default_rec_pause_hotkey(), Settings::default().hotkey, "the pause hotkey must not collide with the launcher's");
     assert_eq!(default_folder_scale(), 1.0);
     assert_eq!(default_custom_base(), "light");
-    assert_eq!(legacy_update_consent(), UpdateConsent::Legacy);
     assert_eq!(grid_key(5, 4), "5x4");
     assert_eq!(grid_key(0, 0), "0x0");
 }
@@ -442,7 +441,7 @@ fn an_empty_settings_block_reads_as_the_defaults() {
     assert_eq!(s.tile_size, 0);
     assert_eq!(s.rec_stop_hotkey, d.rec_stop_hotkey);
     assert_eq!(s.rec_pause_hotkey, d.rec_pause_hotkey);
-    assert_eq!(s.update_consent, UpdateConsent::Legacy, "a block from before the question existed counts as migrated");
+    assert_eq!(s.update_consent, UpdateConsent::Unasked, "a block without the key has not answered yet");
     assert_eq!(d.update_consent, UpdateConsent::Unasked, "a new install has not answered yet");
 }
 

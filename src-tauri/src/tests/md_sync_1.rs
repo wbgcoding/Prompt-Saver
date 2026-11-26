@@ -668,7 +668,6 @@ fn sync_default_folder_is_named_after_the_brand_not_a_fixed_word() {
     // name would come out the same for every brand and fail right here.
     assert_eq!(sync_dir_leaf("other-brand"), "other-brand-sync");
     assert!(sync_dir_leaf(brand::SLUG).starts_with(brand::SLUG));
-    assert_ne!(sync_dir_leaf(brand::SLUG), SYNC_LEGACY_DIR_NAME);
 }
 
 // The main window's JavaScript as one text: the module list in tests/ui_sources.json
@@ -687,39 +686,6 @@ pub(super) fn main_window_js() -> String {
         })
         .collect::<Vec<_>>()
         .join("\n")
-}
-
-#[test]
-fn sync_adopts_the_old_default_folder_once_and_only_for_an_unset_path() {
-    let legacy = sync_tmp_dir("legacy");
-    write_ours(&legacy, "p1.md", "body");
-    let mut settings = Settings::default();
-    let adopted = sync_adopt_legacy_dir(&mut settings, &legacy).expect("an existing folder with our files is adopted");
-    assert_eq!(adopted, legacy.to_string_lossy());
-    assert_eq!(settings.ui_texts.get("syncDir").map(String::as_str), Some(adopted.as_str()));
-    // Once. A later run must never point the folder somewhere the user has since
-    // moved away from.
-    settings.ui_texts.insert("syncDir".into(), "D:\\elsewhere".into());
-    assert!(sync_adopt_legacy_dir(&mut settings, &legacy).is_none());
-    assert_eq!(settings.ui_texts.get("syncDir").map(String::as_str), Some("D:\\elsewhere"));
-
-    // Somebody who already picked their own folder is left alone.
-    let mut own = Settings::default();
-    own.ui_texts.insert("syncDir".into(), "D:\\mine".into());
-    assert!(sync_adopt_legacy_dir(&mut own, &legacy).is_none());
-    assert_eq!(own.ui_texts.get("syncDir").map(String::as_str), Some("D:\\mine"));
-
-    // An empty leftover folder is not something to adopt.
-    let empty = sync_tmp_dir("legacy-empty");
-    let mut fresh = Settings::default();
-    assert!(sync_adopt_legacy_dir(&mut fresh, &empty).is_none());
-    assert_eq!(fresh.ui_texts.get("syncDir").map(String::as_str), None);
-    // A folder that is not there at all is the normal case for a new install.
-    let mut newest = Settings::default();
-    assert!(sync_adopt_legacy_dir(&mut newest, &empty.join("gone")).is_none());
-
-    let _ = fs::remove_dir_all(&legacy);
-    let _ = fs::remove_dir_all(&empty);
 }
 
 #[test]

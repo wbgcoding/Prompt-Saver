@@ -976,56 +976,6 @@ fn the_full_backup_file_is_written_from_a_copy_without_leftover_receiver_secrets
     assert!(body.contains("settings: backup_settings"), "the backup must carry the stripped copy, not the live settings");
 }
 
-#[test]
-fn the_old_address_scheme_entry_counts_as_ours_only_when_it_starts_this_exe() {
-    let here = r"C:\Apps\Prompt Saver\prompt-saver.exe";
-    assert!(legacy_protocol_points_at_us(Some(r#""C:\Apps\Prompt Saver\prompt-saver.exe" "%1""#), here));
-    assert!(legacy_protocol_points_at_us(Some(r#""c:/apps/prompt saver/PROMPT-SAVER.EXE" "%1""#), here), "case and slash style do not matter");
-    assert!(legacy_protocol_points_at_us(Some(r#"  "C:\Apps\Prompt Saver\prompt-saver.exe" "%1""#), here));
-    // Another program, another copy, a lookalike folder or file name: never ours.
-    assert!(!legacy_protocol_points_at_us(Some(r#""D:\Other\Tool\tool.exe" "%1""#), here));
-    assert!(!legacy_protocol_points_at_us(Some(r#""D:\Apps\Prompt Saver\prompt-saver.exe" "%1""#), here));
-    assert!(!legacy_protocol_points_at_us(Some(r#""C:\Apps\Prompt Saver\prompt-saver.exe.bak" "%1""#), here));
-    assert!(!legacy_protocol_points_at_us(Some(r#""C:\Apps\Prompt Saver\prompt-saver-old.exe" "%1""#), here));
-    // The exe path appearing only as an argument does not make it the program.
-    assert!(!legacy_protocol_points_at_us(Some(r#""D:\Other\tool.exe" "C:\Apps\Prompt Saver\prompt-saver.exe""#), here));
-    // An unquoted path with spaces is cut at the first space and so is not ours either.
-    assert!(!legacy_protocol_points_at_us(Some(r"C:\Apps\Prompt Saver\prompt-saver.exe %1"), here));
-    // Nothing readable is never ours.
-    assert!(!legacy_protocol_points_at_us(None, here));
-    assert!(!legacy_protocol_points_at_us(Some(""), here));
-    assert!(!legacy_protocol_points_at_us(Some("   "), here));
-    assert!(!legacy_protocol_points_at_us(Some(r#""" "%1""#), here));
-}
-
-#[test]
-fn the_old_address_scheme_cleanup_deletes_only_an_entry_that_starts_this_exe() {
-    use std::cell::Cell;
-    let here = r"C:\Apps\Prompt Saver\prompt-saver.exe";
-    let run = |command: Result<Option<String>, String>, delete: Result<(), String>| {
-        let deleted = Cell::new(false);
-        let out = remove_legacy_protocol_with(
-            here,
-            || command,
-            || {
-                deleted.set(true);
-                delete
-            },
-        );
-        (out, deleted.get())
-    };
-    let ours = Ok(Some(r#""C:\Apps\Prompt Saver\prompt-saver.exe" "%1""#.to_string()));
-    assert_eq!(run(ours.clone(), Ok(())), (Ok(true), true));
-    // A foreign owner, a missing key and an empty command are left alone.
-    assert_eq!(run(Ok(Some(r#""D:\Other\tool.exe" "%1""#.to_string())), Ok(())), (Ok(false), false));
-    assert_eq!(run(Ok(None), Ok(())), (Ok(false), false));
-    assert_eq!(run(Ok(Some(String::new())), Ok(())), (Ok(false), false));
-    // A key that cannot be read is never deleted on a guess.
-    assert_eq!(run(Err("access denied".into()), Ok(())), (Err("access denied".to_string()), false));
-    // A failed delete is reported, not hidden.
-    assert_eq!(run(ours, Err("busy".into())), (Err("busy".to_string()), true));
-}
-
 pub(super) fn fake_snapshot(root: &std::path::Path, name: &str) {
     let f = root.join(name);
     std::fs::create_dir_all(&f).unwrap();

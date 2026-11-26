@@ -112,30 +112,6 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
     #[cfg(windows)]
     clipwatch::start(handle.clone());
 
-    // The default sync folder used to have another name. Anyone syncing into it without picking a
-    // folder keeps it as an explicit choice, so nothing moves under them unannounced.
-    if let Some(state) = handle.try_state::<Db>() {
-        let legacy = data_dir(&handle).join(SYNC_LEGACY_DIR_NAME);
-        let adopted = {
-            let mut store = lock(&state);
-            // Checked here as well as inside, so every later start is a map lookup, not a pointless
-            // settings write.
-            if store.settings.ui_texts.contains_key(SYNC_LEGACY_MARK) {
-                None
-            } else {
-                let adopted = sync_adopt_legacy_dir(&mut store.settings, &legacy);
-                save_settings(&handle, &store.settings);
-                adopted
-            }
-        };
-        if let Some(path) = adopted {
-            append_crash_log(&format!(
-                "prompt-sync: kept the existing folder {path} as this installation's sync folder; new installations use {}",
-                sync_default_dir(&handle).display()
-            ));
-        }
-    }
-
     // Prompt-folders-as-Markdown: harmless to call unconditionally at setup. If the feature is
     // off the loop checks once and ends instead of ticking forever; set_ui_flag starts a fresh
     // one when it is switched back on.
@@ -335,7 +311,6 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
             save_settings(&handle, &store.settings);
         }
     }
-    remove_legacy_protocol_key();
     // A read-only instance never writes into the folder another machine owns.
     if !DATA_DIR_READONLY.load(Ordering::Relaxed) {
         // A quit or crash mid-pack leaves raw copies and folders without a snapshot.
