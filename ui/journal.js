@@ -8,7 +8,7 @@ import { JOURNAL_ROWS_MAX } from "./expertConfig.js";
 import { copyOnCooldown, recordCopy } from "./copyFlow.js";
 import { wireSearchSuggest } from "./windowChrome.js";
 import { dynLocale } from "./promptVars.js";
-import { applyFlags } from "./expertMenu.js";
+import { applyFlags } from "./expertMenuRegistry.js";
 import { notesOn } from "./tiles.js";
 import { tagsOn } from "./tags.js";
 import { editPrompt, openModal } from "./editor.js";

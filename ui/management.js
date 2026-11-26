@@ -1,7 +1,10 @@
 // Statistics, duplicate finder, compare view, trash, error log.
 import { $, assignLibraryTab, assignPrompts, assignSettings, errToast, EXPERT_ACTIONS, flag, hideToast, invoke, LANG, libraryEl, optFlag, prompts, rememberOpener, settings, settingsEl, stateFlag, t, toast, txt, undoToast, val } from "./core.js";
 import { EXPERT_VALUES } from "./expertConfig.js";
-import { applyFlags, applyValues, jumpToExpertSetting, renderExpert, rowResetBtn, showSettingsPage } from "./expertMenu.js";
+import { renderExpert, showSettingsPage } from "./expertMenu.js";
+import { applyFlags, applyValues } from "./expertMenuRegistry.js";
+import { rowResetBtn } from "./expertMenuRows.js";
+import { jumpToExpertSetting } from "./expertMenuControls.js";
 import { loadPalette, refreshColorUI } from "./theme.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { runStatsExport, syncSettingsControls } from "./settingsPanel.js";

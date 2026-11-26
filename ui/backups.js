@@ -1,6 +1,8 @@
 // Backup dialog: storage and retention panels, restore and selective restore.
 import { $, armButton, DISARM_MS, disarmButton, EMPTY_VALUE, errText, errToast, flag, gateOpen, invoke, LANG, LOCK_SVG, optFlag, saveState, settings, settingsEl, t, toast, undoToast, val, withTaskbarBusy } from "./core.js";
-import { applyFlags, applyValues, rowResetBtn, showSettingsPage, withTip } from "./expertMenu.js";
+import { showSettingsPage } from "./expertMenu.js";
+import { applyFlags, applyValues } from "./expertMenuRegistry.js";
+import { rowResetBtn, withTip } from "./expertMenuRows.js";
 import { EXPERT_SELECTS, EXPERT_VALUES } from "./expertConfig.js";
 import { openScreenshotManager, openVideoCleanup } from "./recordingTools.js";
 import { collapsibleHead, numRow, PROMPT_TYPE_LABELS, recordToolUsage } from "./management.js";

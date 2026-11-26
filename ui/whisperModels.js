@@ -3,7 +3,9 @@
 // turns the local engine on (the backend does that and reports it).
 import { $, errText, errToast, invoke, listen, settings, t, toast } from "./core.js";
 import { confirmDialog } from "./dialog.js";
-import { assignWhisperCatalogCache, persistUiText, renderExpert } from "./expertMenu.js";
+import { renderExpert } from "./expertMenu.js";
+import { persistUiText } from "./expertMenuRegistry.js";
+import { assignWhisperCatalogCache } from "./expertMenuLive.js";
 
 // Codes the backend refuses with that already read well on their own (mapped in errors.js).
 const OWN_MESSAGE = new Set(["whisper-damaged", "whisper-busy", "whisper-model-in-use"]);

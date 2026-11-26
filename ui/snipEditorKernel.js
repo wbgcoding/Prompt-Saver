@@ -3,7 +3,7 @@
 import { makeHoldOrTapToggle } from "./floatShared.js";
 import { placePopoverAt } from "./popover.js";
 import { $, flag, invoke, settings, t, txt } from "./core.js";
-import { EXPERT_DROPDOWNS } from "./expertMenu.js";
+import { EXPERT_DROPDOWNS } from "./expertMenuRegistry.js";
 import { createSnipDraw } from "./snipDraw.js";
 
 export function createSnipCtx() {

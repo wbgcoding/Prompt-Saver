@@ -1,6 +1,7 @@
 // Expert-menu notices and plain action rows.
 import { EXPERT_ACTIONS, ICON_WARN, putIcon, t } from "./core.js";
-import { dataDirLockStatus, hotkeyRow, jumpToExpertSetting, settingsLocked, settingsWriteFailed, storeSealed } from "./expertMenu.js";
+import { dataDirLockStatus, settingsLocked, settingsWriteFailed, storeSealed } from "./expertMenuLive.js";
+import { hotkeyRow, jumpToExpertSetting } from "./expertMenuControls.js";
 
 // ---- Expert-menu notices -------------------------------------------------
 // A notice is not a setting: it reports a state the app is currently in, has nothing to

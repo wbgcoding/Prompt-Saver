@@ -529,7 +529,7 @@ PIN_PROBE = """
 EXPERT_SYNC_PROBE = """
     // 1246:
     {
-      const em = await import('./expertMenu.js');
+      const em = Object.assign({}, ...(await Promise.all(['expertMenuRegistry', 'expertMenuRows', 'expertMenuLive'].map((n) => import('./' + n + '.js')))));
       const ec = await import('./expertConfig.js');
       for (const k of Object.keys(em.EXPERT_PATHS)) {
         if (em.pathRow(k).dataset.settingRow !== k) errs.push('1246: the path row ' + k + ' has no data-setting-row');

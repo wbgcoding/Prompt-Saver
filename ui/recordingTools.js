@@ -3,7 +3,7 @@
 import { $, errToast, invoke, LANG, listen, t, toast } from "./core.js";
 import { confirmDialog } from "./dialog.js";
 import { fmtBytes } from "./floatShared.js";
-import { refreshVideoFolderInfo } from "./expertMenu.js";
+import { refreshVideoFolderInfo } from "./expertMenuLive.js";
 
 // Cleaning up old recordings now happens in the media manager window: filter by age or size,
 // select, delete (with undo). The name stays because the expert menu, the backups screen and the
