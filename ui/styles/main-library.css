@@ -517,23 +517,14 @@
 .expert-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px 14px; align-items: stretch; }
 .expert-cols > .field { min-width: 0; margin: 0; }
 
-/* First-run tour: one shared frame, only the body content changes per step. */
-.tour-modal-box { width: min(560px, 92vw); }
-.tour-head { margin-bottom: 2px; }
-/* --tour-step-min-h is measured once per open (tallest of the steps) so the
-   modal never visibly resizes while stepping through it. */
-.tour-body { min-height: var(--tour-step-min-h, 240px); display: flex; align-items: center; }
-.tour-step { display: flex; align-items: center; gap: 20px; width: 100%; }
-.tour-art { flex: 0 0 auto; width: 110px; height: 110px; color: var(--fg); }
-.tour-art svg { display: block; width: 100%; height: 100%; }
-.tour-text { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.tour-text p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--fg); }
-.tour-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-shrink: 0; }
-.tour-dots { display: flex; align-items: center; gap: 6px; }
-.tour-dot { appearance: none; border: none; background: none; padding: 2px; font-size: 14px; line-height: 1; color: var(--accent); cursor: pointer; opacity: 0.5; }
-.tour-dot:hover { opacity: 0.8; }
-.tour-dot.active { opacity: 1; }
+/* Welcome hints: a transparent layer holds one popover next to the control it names. */
+.tour-layer { background: transparent; z-index: 120; animation: none; padding: 0; overflow: hidden; }
+.tour-pop { position: fixed; width: min(280px, 92vw); padding: 12px 14px; background: var(--surface); border: 1px solid var(--accent); border-radius: 10px; box-shadow: var(--shadow); }
+.tour-hint { margin: 0 0 10px; font-size: 13px; line-height: 1.5; color: var(--fg); }
+.tour-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.tour-count { font-size: 12px; color: var(--muted, var(--fg)); opacity: 0.7; }
 .tour-nav { display: flex; gap: 8px; }
+.tour-target { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
 /* A two-column dropdown row is too narrow for label-beside-field: a short
    label (copySize) fit, a long one wrapped and looked different
    from its neighbour. Always stack here; the full-width row above keeps label

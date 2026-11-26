@@ -268,6 +268,25 @@ SECTION = """\
             if (t) seenTitles.add(t.textContent.trim());
           }
         }
+        // The quick start comes first and the goal index jumps to the article it names.
+        document.querySelectorAll('#help-tabs-bar .expert-tab')[0].click();
+        await sleep(120);
+        {
+          const first = groups()[0];
+          if (!first || first.dataset.helpId !== 'quickstart') out.errors.push('the help does not open on the quick start article');
+          const goalBtns = [...document.querySelectorAll('#help-body .help-goal')];
+          if (goalBtns.length < 12) out.errors.push('the goal index shows too few goals (' + goalBtns.length + ')');
+          const rec = goalBtns.find((b) => /Record my screen|Meinen Bildschirm aufnehmen/.test(b.textContent));
+          if (!rec) {
+            out.errors.push('the goal index has no screen recording goal');
+          } else {
+            rec.click();
+            await sleep(150);
+            if (!document.querySelector('#help-body [data-help-id="screenRecording"]')) out.errors.push('a goal did not jump to its article');
+          }
+          document.querySelectorAll('#help-tabs-bar .expert-tab')[0].click();
+          await sleep(100);
+        }
         // 186: the four new help sections actually render, each on its own tab pass.
         for (const title of ['Introduction tour', 'Screenshot editor', 'Text recognition (OCR)', 'Language packs']) {
           if (!seenTitles.has(title)) out.errors.push('186: help category "' + title + '" never rendered');

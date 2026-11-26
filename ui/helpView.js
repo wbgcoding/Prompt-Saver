@@ -147,6 +147,7 @@ export function renderHelp() {
       const fields = [
         [cat.title, 10],
         [cat.whatItIs, 4],
+        [(cat.goals || []).map((g) => g[0]).join(" "), 3],
         [(cat.howTo || []).join(" "), 3],
         [cat.whatHappens || "", 2],
         [cat.settings.join(" "), 2],
@@ -187,6 +188,7 @@ export function renderHelp() {
     const collapsedNow = searching ? shown > 1 && !hitBelowOverview : helpCollapsed.has(cat.title);
     const sec = document.createElement("div");
     sec.className = "expert-group help-group" + (collapsedNow ? " collapsed" : "");
+    if (cat.id) sec.dataset.helpId = cat.id;
     const head = document.createElement("div");
     head.className = "expert-group-title collapsible";
     // A real button so the keyboard can open and fold the article; its click bubbles to the
@@ -219,6 +221,22 @@ export function renderHelp() {
     ov.className = "help-overview";
     setHelpText(ov, cat.whatItIs, terms, searching);
     body.appendChild(ov);
+    if (cat.goals && cat.goals.length) {
+      // The goal index: each line jumps to the article with that id.
+      const ul = document.createElement("ul");
+      ul.className = "help-goals";
+      for (const [text, id] of cat.goals) {
+        const li = document.createElement("li");
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "help-goal";
+        setHelpText(b, text, terms, searching);
+        b.addEventListener("click", () => helpGoto(id));
+        li.appendChild(b);
+        ul.appendChild(li);
+      }
+      body.appendChild(ul);
+    }
     if (cat.howTo && cat.howTo.length) {
       const ol = document.createElement("ol");
       ol.className = "help-steps";
@@ -280,6 +298,24 @@ export function renderHelp() {
     empty.textContent = t("helpNoResults");
     box.appendChild(empty);
   }
+}
+
+// Shows the article with this id: clears the search, switches to its area, unfolds it and
+// scrolls it into view. An unknown id does nothing.
+export function helpGoto(id) {
+  const cats = helpCategories();
+  const cat = cats.find((c) => c.id === id);
+  if (!cat) return;
+  helpQuery = "";
+  $("help-search").value = "";
+  const sections = HELP_SECTIONS.filter((s) => cats.some((c) => c.section === s));
+  helpTab = Math.max(0, sections.indexOf(cat.section));
+  helpCollapsed.delete(cat.title);
+  renderHelp();
+  const el = document.querySelector(`#help-body [data-help-id="${id}"]`);
+  if (!el) return;
+  el.scrollIntoView({ block: "start" });
+  el.querySelector(".help-group-title-text")?.focus();
 }
 
 export function openHelp() {

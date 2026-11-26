@@ -1182,18 +1182,14 @@
     </div>
   </div>
 
-  <!-- First-run tour: four fixed steps, one shared frame, JS swaps the body. -->
-  <div id="tour-modal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="tour-title">
-    <div class="modal tour-modal-box">
-      <div class="modal-head tour-head">
-        <h2 id="tour-title" class="modal-title"></h2>
-        <button id="tour-skip" type="button" class="ghost-btn" data-i18n="tourSkip">Skip</button>
-      </div>
-      <div id="tour-body" class="tour-body"></div>
+  <!-- Welcome hints: three popovers anchored at real controls; JS places #tour-pop. -->
+  <div id="tour-modal" class="overlay tour-layer hidden">
+    <div id="tour-pop" class="tour-pop" role="dialog" aria-labelledby="tour-title">
+      <p id="tour-title" class="tour-hint"></p>
       <div class="tour-foot">
-        <div id="tour-dots" class="tour-dots"></div>
+        <span id="tour-count" class="tour-count"></span>
         <div class="tour-nav">
-          <button id="tour-back" type="button" class="ghost-btn hidden" data-i18n="tourBack">Back</button>
+          <button id="tour-skip" type="button" class="ghost-btn" data-i18n="tourSkip">Skip</button>
           <button id="tour-next" type="button" class="primary-btn" data-i18n="tourNext">Next</button>
         </div>
       </div>
