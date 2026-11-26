@@ -1,18 +1,18 @@
 // The shot stub (tests/ui/tauri_stub.js) carries a copy of the tray menu texts so side-window
-// shots show the real labels. This check keeps that copy equal to the Rust tables in model.rs.
+// shots show the real labels. This check keeps that copy equal to the Rust tables in model_consts.rs.
 // Run:  node tests/ui/stub_tray_text_check.js      Exit: 0 = clean, 1 = problems.
 const fs = require("fs");
 const path = require("path");
 const WANT = require("../i18n_load.js").LANGS.length;
 
 const root = path.join(__dirname, "..", "..");
-const rust = fs.readFileSync(path.join(root, "src-tauri", "src", "model.rs"), "utf8").replace(/\r\n/g, "\n");
+const rust = fs.readFileSync(path.join(root, "src-tauri", "src", "model_consts.rs"), "utf8").replace(/\r\n/g, "\n");
 const stub = fs.readFileSync(path.join(__dirname, "tauri_stub.js"), "utf8").replace(/\r\n/g, "\n");
 
 // Body of `fn <name>(lang: &str) ...` up to the closing brace of its match.
 function matchBody(name) {
   const start = rust.indexOf("fn " + name + "(");
-  if (start < 0) throw new Error("model.rs has no fn " + name);
+  if (start < 0) throw new Error("model_consts.rs has no fn " + name);
   const m = rust.indexOf("match lang {", start);
   const end = rust.indexOf("\n    }\n", m);
   return rust.slice(m, end);

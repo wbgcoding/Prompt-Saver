@@ -1677,7 +1677,7 @@ function themeVarsOf() {
 function stubLang() {
   return SETTINGS.language && SETTINGS.language !== "auto" ? SETTINGS.language : "en";
 }
-// Copied from the tray label tables in model.rs; tests/ui/stub_tray_text_check.js keeps them equal.
+// Copied from the tray label tables in model_consts.rs; tests/ui/stub_tray_text_check.js keeps them equal.
 const TRAY_TEXT = {
   en: { open: "Open", quit: "Quit", recent: "Recently used", favs: "Favorites", search: "Search…" },
   de: { open: "Öffnen", quit: "Beenden", recent: "Zuletzt benutzt", favs: "Favoriten", search: "Suchen…" },
