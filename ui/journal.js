@@ -8,6 +8,8 @@ import { JOURNAL_ROWS_MAX } from "./expertConfig.js";
 import { copyOnCooldown, recordCopy } from "./copyFlow.js";
 import { wireSearchSuggest } from "./windowChrome.js";
 import { dynLocale } from "./promptVars.js";
+import { fmtRelativeStamp, fmtStamp } from "./timeFmt.js";
+import { JOURNAL_SORTS, JOURNAL_SORT_LABELS, journalOrder, journalSortGroups, journalSortMode } from "./journalSort.js";
 import { applyFlags } from "./expertMenu.js";
 import { notesOn } from "./tiles.js";
 import { tagsOn } from "./tags.js";
@@ -134,24 +136,13 @@ export function journalRow(p, meta, onClick) {
   return row;
 }
 
-// Format a unix-seconds copy timestamp for the history column.
-export const fmtCopyTime = (ts) => {
-  if (!ts) return "";
-  return new Date(ts * 1000).toLocaleString(LANG, { dateStyle: "short", timeStyle: "short" });
-};
+// A unix-seconds copy timestamp as day, month name and time this year, with the four-digit
+// year for older ones.
+export const fmtCopyTime = (ts) => fmtStamp(ts, dynLocale());
 
-// The history's time wording: today reads relative ("5 minutes ago", "2 hours ago"), any
-// other day the usual short date and time. The full stamp rides along as a tooltip.
-export const fmtWhen = (ts) => {
-  if (!ts) return "";
-  const then = new Date(ts * 1000);
-  const now = new Date();
-  if (then.toDateString() !== now.toDateString()) return fmtCopyTime(ts);
-  const mins = Math.max(0, Math.round((now - then) / 60000));
-  let rtf;
-  try { rtf = new Intl.RelativeTimeFormat(dynLocale(), { numeric: "auto" }); } catch (_) { rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" }); }
-  return mins < 60 ? rtf.format(-mins, "minute") : rtf.format(-Math.floor(mins / 60), "hour");
-};
+// The history's time wording: today reads relative ("vor 5 Min."), any other day the stamp
+// above. The full stamp rides along as a tooltip.
+export const fmtWhen = (ts) => fmtRelativeStamp(ts, dynLocale());
 const fmtFull = (ts) => (ts ? new Date(ts * 1000).toLocaleString(LANG) : "");
 
 // The "last copied" / "last edited" lines of a tile or library row tooltip, each hanging
@@ -190,14 +181,16 @@ function journalRangeStart() {
   if (journalRange === "7" || journalRange === "30") return Date.now() / 1000 - Number(journalRange) * 86400;
   return 0;
 }
-export let journalRecentRev = false; // recently-copied sorted oldest-first
 export let journalUsedRev = false; // most-used sorted least-first
 
-// Refetch the copy log (the query changes: open, grouped toggle, after a copy).
+// The saved pick of the history sort field (see journalSort.js).
+const savedSortMode = () => journalSortMode(settings.ui_texts?.journalSort);
+
+// Refetch the copy log (the query changes: open, grouped entry picked or left, after a copy).
 let journalLoadSeq = 0; // only the newest refetch may write its result
 export async function loadJournal() {
   const seq = ++journalLoadSeq;
-  const grouped = flag("historyGrouped");
+  const grouped = journalSortGroups(savedSortMode());
   const [log, inbox] = await Promise.all([
     invoke("recent_copies", { limit: Math.min(val("historyMax"), JOURNAL_ROWS_MAX), grouped }).catch(() => []),
     invoke("clip_inbox_list").catch(() => []),
@@ -299,8 +292,7 @@ export function syncJournalSourceBar(on) {
   $("journal-source-field").classList.toggle("hidden", !on);
   $("clip-toggle").classList.toggle("hidden", !on);
   const watching = optFlag("clipWatcher");
-  $("clip-toggle").classList.toggle("active", watching);
-  $("clip-toggle").querySelector(".clip-toggle-label").textContent = t(watching ? "clipWatchOn" : "clipWatchOff");
+  $("clip-toggle-box").checked = watching;
   $("journal-source").value = journalSource;
 }
 
@@ -312,7 +304,6 @@ export function renderJournal() {
   assignJournalObs(makeVideoObserver());
   assignActiveVidObs(_journalObs);
   const byId = new Map(prompts.map((p) => [p.id, p]));
-  const grouped = flag("historyGrouped");
   const showTime = flag("historyTimestamps");
   // Copies from other apps share the list when the recorder is on or entries are still
   // stored; the source field (and the buttons that only concern those entries) follow.
@@ -322,7 +313,7 @@ export function renderJournal() {
   const showApp = journalSource !== "elsewhere";
   const showElsewhere = sourcesOn && journalSource !== "app";
   // "Most used" shows lifetime counts with no per-copy time, so the range steps aside there.
-  const usedMode = journalSource !== "elsewhere" && journalSortMode() === "used";
+  const usedMode = journalSource !== "elsewhere" && savedSortMode() === "used";
   $("journal-range").classList.toggle("hidden", usedMode);
   const since = usedMode ? 0 : journalRangeStart();
   let recent = showApp
@@ -339,9 +330,10 @@ export function renderJournal() {
       if ((it.ts || 0) >= since && (!clipQuery || String(it.text || "").toLowerCase().includes(clipQuery))) recent.push({ clip: it, ts: it.ts });
     }
   }
-  // Newest first; the sort is stable, so equal timestamps keep the copy log first.
-  recent.sort((a, b) => (b.ts || 0) - (a.ts || 0));
-  if (journalRecentRev) recent.reverse();
+  // "Most used" has its own list below and the elsewhere filter has no sort field, so both read newest first.
+  const elsewhereOnly = journalSource === "elsewhere";
+  const mode = elsewhereOnly ? "new" : savedSortMode();
+  recent = journalOrder(recent, mode);
   // How hard the filters are biting, in the header where the filters are: counted against
   // entries with a still-existing prompt (a log row for a deleted prompt is not "all").
   const jcount = $("journal-count");
@@ -384,9 +376,7 @@ export function renderJournal() {
     b.addEventListener("click", onClick);
     return b;
   };
-  // "Most used" only knows prompts of the app, so it steps aside for the elsewhere filter.
-  const elsewhereOnly = journalSource === "elsewhere";
-  const mode = elsewhereOnly ? "recent" : journalSortMode();
+  // The sort field only knows prompts of the app, so it steps aside for the elsewhere filter.
   const head = document.createElement("div");
   head.className = "lib-section journal-head";
   if (elsewhereOnly) {
@@ -398,16 +388,18 @@ export function renderJournal() {
     sel.id = "journal-sort";
     sel.className = "lib-sort";
     sel.setAttribute("aria-label", t("sortBy"));
-    for (const [v, k] of [["recent", "recentlyCopied"], ["used", "mostUsed"]]) {
+    for (const v of JOURNAL_SORTS) {
       const o = document.createElement("option");
-      o.value = v; o.textContent = t(k);
+      o.value = v; o.textContent = t(JOURNAL_SORT_LABELS[v]);
       sel.appendChild(o);
     }
     sel.value = mode;
-    sel.addEventListener("change", () => {
+    sel.addEventListener("change", async () => {
+      const wasGrouped = journalSortGroups(savedSortMode());
       settings.ui_texts = { ...(settings.ui_texts || {}), journalSort: sel.value };
       invoke("set_ui_text", { key: "journalSort", value: sel.value }).catch((err) => errToast(err));
-      renderJournal();
+      // Grouping changes the query, every other entry only reorders what is loaded.
+      if (wasGrouped !== journalSortGroups(sel.value)) await loadJournal(); else renderJournal();
       $("journal-sort")?.focus();
     });
     attachSelectPicker(sel);
@@ -415,35 +407,17 @@ export function renderJournal() {
   }
   const extras = document.createElement("span");
   extras.className = "journal-head-extras";
-  if (mode === "recent") {
-    // Toggle beside the sort field: group repeats vs show every copy.
-    const groupLbl = document.createElement("label");
-    groupLbl.className = "head-check";
-    const cb = document.createElement("input");
-    cb.type = "checkbox";
-    cb.id = "journal-grouped";
-    cb.checked = grouped;
-    const sp = document.createElement("span");
-    sp.textContent = t("journalGrouped");
-    groupLbl.append(cb, sp);
-    cb.addEventListener("change", async () => {
-      const next = cb.checked;
-      const prevFlags = settings.ui_flags;
-      settings.ui_flags = { ...(settings.ui_flags || {}), historyGrouped: next };
-      try { await invoke("set_ui_flag", { key: "historyGrouped", enabled: next }); } catch (err) { settings.ui_flags = prevFlags; errToast(err); } // view follows the saved value
-      await loadJournal(); // grouping changes the query → refetch
-    });
-    extras.append(groupLbl, sortBtn(journalRecentRev, () => { journalRecentRev = !journalRecentRev; renderJournal(); }, ["journalNewestFirst", "journalOldestFirst"]));
-  } else {
+  // The order of the copy rows is the select itself; only "most used" keeps a reverse button.
+  if (mode === "used") {
     extras.append(sortBtn(journalUsedRev, () => { journalUsedRev = !journalUsedRev; renderJournal(); }, ["journalMostFirst", "journalLeastFirst"]));
   }
-  head.append(extras);
+  if (extras.childNodes.length) head.append(extras);
   const col = document.createElement("div");
-  col.className = "journal-col" + (mode === "recent" ? " journal-col-recent" : "");
+  col.className = "journal-col" + (mode !== "used" ? " journal-col-recent" : "");
   col.appendChild(head);
   // Recent rows carry a rowid so journalRow() can offer a per-entry delete: "most used"
   // is a usage-count aggregate with no single copy_log row to point at.
-  const rowEls = mode === "recent"
+  const rowEls = mode !== "used"
     ? recent.map((e) => (e.clip
       ? journalClipRow(e.clip)
       : journalRow(e.p, { left: showTime ? fmtWhen(e.ts) : "", title: showTime ? fmtFull(e.ts) : "", rowid: e.rowid }, copyAgain(e.p))))
@@ -456,17 +430,12 @@ export function renderJournal() {
   if (!rowEls.length) {
     const e = document.createElement("div");
     e.className = "hint";
-    e.textContent = t(mode === "recent" && elsewhereOnly ? "clipEmpty" : "journalEmpty");
+    e.textContent = t(elsewhereOnly ? "clipEmpty" : "journalEmpty");
     col.appendChild(e);
   } else {
     for (const r of rowEls) col.appendChild(r);
   }
   body.append(col);
-}
-
-// The saved pick of the history sort field; anything unknown falls back to "recent".
-function journalSortMode() {
-  return settings.ui_texts?.journalSort === "used" ? "used" : "recent";
 }
 
 export const isHistoryTabOpen = () => !libraryEl.classList.contains("hidden") && libraryTab === "history";
@@ -502,8 +471,8 @@ export async function resetAndLoadJournal() {
 }
 
 export function bindJournal() {
-  // Pause/resume recording copies from other apps straight from the copy history.
-  $("clip-toggle").addEventListener("click", async () => {
+  // Switch recording copies from other apps on or off straight from the copy history.
+  $("clip-toggle-box").addEventListener("change", async () => {
     const on = !optFlag("clipWatcher");
     settings.ui_flags = { ...(settings.ui_flags || {}), clipWatcher: on };
     let accepted = true;

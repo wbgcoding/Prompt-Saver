@@ -6,6 +6,8 @@ import { openScreenshotManager, openVideoCleanup } from "./recordingTools.js";
 import { collapsibleHead, numRow, PROMPT_TYPE_LABELS, recordToolUsage } from "./management.js";
 import { fmtBytes, fmtUnit } from "./floatShared.js";
 import { restoreClipInbox } from "./journal.js";
+import { dynLocale } from "./promptVars.js";
+import { fmtBackupParts } from "./timeFmt.js";
 import { runExportAll, runExportForOtherPc, runImportAll } from "./settingsPanel.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { confirmDialog, EYE_SVG } from "./dialog.js";
@@ -424,14 +426,17 @@ export async function renderBackupPanel(body) {
   catch (e) { errToast(e); return; }
   body.innerHTML = "";
   const nf = (n) => Number(n).toLocaleString(LANG);
-  // Date/time card: label on top, then the date and the time below it (no comma).
+  // Date/time card: label on top, then the day (named for yesterday, today and tomorrow) and the
+  // time without seconds below it; the full stamp is the tooltip.
   const dtCard = (l, d) => {
     const c = document.createElement("div"); c.className = "stat-card stat-card-label-first";
     const vv = document.createElement("div"); vv.className = "stat-val stat-dt";
     if (d) {
-      const dd = document.createElement("div"); dd.className = "dt-date"; dd.textContent = d.toLocaleDateString(LANG);
-      const tt = document.createElement("div"); tt.className = "dt-time"; tt.textContent = d.toLocaleTimeString(LANG);
+      const parts = fmtBackupParts(d, dynLocale());
+      const dd = document.createElement("div"); dd.className = "dt-date"; dd.textContent = parts.date;
+      const tt = document.createElement("div"); tt.className = "dt-time"; tt.textContent = parts.time;
       vv.append(dd, tt);
+      c.title = d.toLocaleString(dynLocale()); // the exact stamp, seconds included
     } else { vv.textContent = EMPTY_VALUE; }
     const ll = document.createElement("div"); ll.className = "stat-label"; ll.textContent = l;
     c.append(ll, vv); return c;

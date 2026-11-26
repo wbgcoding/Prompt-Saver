@@ -1,5 +1,5 @@
 // Grid folders: folder tiles, the folder popup, drag in and out.
-import { assignDrag, assignFolderArm, assignMemberDrag, assignSettings, convertFileSrc, ctxEl, drag, DRAG_THRESHOLD, errToast, favView, flag, folderArm, gridEl, ICON_EDIT, inkShadow, invoke, memberDrag, openColorPop, prompts, readableInk, settings, t, TILE_FOLDER_ZONE } from "./core.js";
+import { assignDrag, assignFolderArm, assignMemberDrag, assignSettings, convertFileSrc, ctxEl, drag, DRAG_THRESHOLD, errToast, flag, folderArm, gridEl, ICON_EDIT, inkShadow, invoke, memberDrag, openColorPop, prompts, readableInk, settings, t, TILE_FOLDER_ZONE } from "./core.js";
 import { confirmDialog } from "./dialog.js";
 import { activeView, layoutOf, openMiniMenu, renderGrid } from "./views.js";
 import { recordToolUsage } from "./management.js";
@@ -439,7 +439,7 @@ export function disarmFolder() {
   assignFolderArm(null);
 }
 export function armFolderDrop(e) {
-  if (!tileFoldersOn() || favView || !drag || drag.folderId) return disarmFolder();
+  if (!tileFoldersOn() || !drag || drag.folderId) return disarmFolder();
   const host = cellAt(e.clientX, e.clientY)?.firstElementChild;
   if (!host || host === drag.el) return disarmFolder();
   const r = host.getBoundingClientRect();

@@ -1,12 +1,12 @@
 // Tile context menu, views popup, move-to-folder popup and the toolbar menu.
-import { $, assignSettings, ctxEl, errToast, favView, flag, invoke, libraryEl, openVideoEditor, optFlag, prompts, settings, t, TB_CHECK, toast } from "./core.js";
+import { $, assignSettings, ctxEl, errToast, flag, invoke, libraryEl, openVideoEditor, optFlag, prompts, settings, t, TB_CHECK, toast } from "./core.js";
 import { chainMode, isTextPrompt, startChainWith } from "./chain.js";
 import { hasMarkdownSyntax } from "./markdown.js";
 import { batchErrorToast, ensureArchiveTagName, isArchived, renderLibrary, toggleFavoritePrompt, toggleGridSelect, trashPromptWithUndo } from "./library.js";
 import { cacheFloatingState, closeTileFolderPop, folderCandidates, foldersOfView, folderTitle, newTileFolder, saveFolder, tileFoldersOn } from "./gridFolders.js";
 import { mediaKind } from "./media.js";
 import { placePopover, placePopoverAt } from "./popover.js";
-import { activeView, layoutOf, refreshFavViewUi, renderGrid, renderViews, viewRowBase } from "./views.js";
+import { activeView, layoutOf, renderGrid, renderViews, viewRowBase } from "./views.js";
 import { tagKey } from "./tags.js";
 import { FLAG_LABELS, OPT_FLAG_KEYS, OPT_FLAG_LABELS } from "./expertConfig.js";
 import { applyFlags } from "./expertMenu.js";
@@ -72,17 +72,14 @@ export function openCtx(id, x, y) {
   archiveBtn.classList.toggle("hidden", !flag("archiveTag"));
   const archivedNow = isArchived(cp || {});
   archiveBtn.querySelector(".ctx-label").textContent = t(archivedNow ? "unarchiveAction" : "archiveAction");
-  // In the favorites view a prompt can't be hidden/removed: unstar it instead. With
-  // other views to go to, hiding lives in the "Views..." submenu next to placing; with
+  // With other views to go to, hiding lives in the "Views..." submenu next to placing; with
   // only this view it stays a direct row.
   const otherViews = settings.views.filter((v) => v.id !== settings.active_view);
-  ctxEl.querySelector('[data-act="hide"]').classList.toggle("hidden", favView || otherViews.length > 0);
-  ctxEl.querySelector('[data-act="views"]').classList.toggle("hidden", favView || otherViews.length === 0);
-  // Keyboard path for the mouse drag-onto-a-folder move: favorites' free-form layout has
-  // no grid cell for a folder to occupy, so it is out of scope there, as the mouse
-  // gesture is.
+  ctxEl.querySelector('[data-act="hide"]').classList.toggle("hidden", otherViews.length > 0);
+  ctxEl.querySelector('[data-act="views"]').classList.toggle("hidden", otherViews.length === 0);
+  // Keyboard path for the mouse drag-onto-a-folder move.
   const moveFolderBtn = ctxEl.querySelector('[data-act="moveToFolder"]');
-  moveFolderBtn.classList.toggle("hidden", !tileFoldersOn() || favView);
+  moveFolderBtn.classList.toggle("hidden", !tileFoldersOn());
   // Only visible when this prompt actually rotates and both auto gates are on:
   // grey-and-disabled would still be a control the user cannot act on.
   const rmenuBtn = ctxEl.querySelector('[data-act="rotateAutoMenu"]');
@@ -270,12 +267,11 @@ export function openMoveToFolderPop(id, rect) {
 }
 
 // ---- Right-click toolbar menu: show or hide header buttons. Whole features (views, quick grid, clipboard watcher, chaining) are switched in the expert menu, never here. ----
-export const TOOLBAR_TOOLS = ["favViewButton", "showLibrary", "barToggles", "showLogo", "showTitle"];
+export const TOOLBAR_TOOLS = ["showLibrary", "barToggles", "showLogo", "showTitle"];
 // Little glyph shown beside each tool name so the menu reads at a glance.
 export const tbIcon = (d, fill) => `<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path ${fill ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'} d="${d}"/></svg>`;
 // Tool-menu icons mirror the real toolbar buttons (library and journal match 1:1).
 export const TOOL_ICONS = {
-  favViewButton: tbIcon("M12 3.5l2.5 5.2 5.7.8-4.1 4 1 5.7L12 16.9l-5.1 2.6 1-5.7-4.1-4 5.7-.8z", true),
   showLibrary: tbIcon("M4 6h2v2H4V6Zm4 0h12v2H8V6ZM4 11h2v2H4v-2Zm4 0h12v2H8v-2ZM4 16h2v2H4v-2Zm4 0h12v2H8v-2Z", true),
   barToggles: tbIcon("M6 9l6 6 6-6"),
   showLogo: tbIcon("M4 5h16v14H4zM7 15l3.5-3.5 3 3 2.5-2.5 2 2M8.6 10a1.4 1.4 0 1 1-2.8 0 1.4 1.4 0 0 1 2.8 0"),
@@ -316,7 +312,6 @@ export function buildToolbarMenu() {
       });
       applyFlags();
       renderViews();
-      refreshFavViewUi();
       buildToolbarMenu(); // reflect the new state, keep the menu open
     });
     toolbarMenu.appendChild(b);

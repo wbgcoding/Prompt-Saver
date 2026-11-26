@@ -1,5 +1,5 @@
 // The prompt library: search, filters, batch selection, list and tile rendering.
-import { $, assignDrag, assignPrompts, assignSettings, cellKey, convertFileSrc, debounced, errToast, favView, flag, GRID_PLUS, gridEl, gridSelected, ICON_EDIT, ICON_TRASH, IMG_WAIT, invoke, LANG, libraryEl, libraryTab, libThumbCache, openColorPop, optFlag, PDF_EXT, prompts, putIcon, settings, settingsEl, t, toast, txt, undoToast, val } from "./core.js";
+import { $, assignDrag, assignPrompts, assignSettings, cellKey, convertFileSrc, debounced, errToast, flag, GRID_PLUS, gridEl, gridSelected, ICON_EDIT, ICON_TRASH, IMG_WAIT, invoke, LANG, libraryEl, libraryTab, libThumbCache, openColorPop, optFlag, PDF_EXT, prompts, putIcon, settings, settingsEl, t, toast, txt, undoToast, val } from "./core.js";
 import { mediaKind } from "./media.js";
 import { armDragOut, autoPasteDouble, autoPasteNow, fitAllTiles, hasImage, imageOf, notesOn, placeTile } from "./tiles.js";
 import { openLightbox, wireSearchSuggest } from "./windowChrome.js";
@@ -36,7 +36,6 @@ let libIndexedScores = null;
 export const libTypes = new Set();
 export let libFav = false; // prompt library "favorites only" filter
 export let libShowArchive = false; // show archived prompts even while browsing (not persisted)
-export let libViewMode = "list"; // "list" or "tiles" -- kept in sync with the type filter by syncLibViewMode()
 export const libTags = new Set(); // Selected tag filters, as lowercase tag keys
 export let libSelectMode = false;
 export let libSelected = new Set();
@@ -704,48 +703,6 @@ export function hideLibrary() {
   if (gridDirty) { gridDirty = false; renderGrid(true); }
 }
 
-// List/tiles toggle, remembered per active type filter: picking tiles under "only images"
-// sticks for that filter without forcing tiles everywhere.
-export function libViewModeKey() {
-  return [...libTypes].sort().join(",") || "all";
-}
-export function loadLibViewModes() {
-  try {
-    const v = JSON.parse(txt("libraryViewMode") || "{}");
-    return v && typeof v === "object" && !Array.isArray(v) ? v : {};
-  } catch {
-    return {};
-  }
-}
-export function syncLibViewMode() {
-  libViewMode = flag("libraryTiles") ? (loadLibViewModes()[libViewModeKey()] || "list") : "list";
-}
-export async function toggleLibViewMode() {
-  libViewMode = libViewMode === "tiles" ? "list" : "tiles";
-  const modes = loadLibViewModes();
-  modes[libViewModeKey()] = libViewMode;
-  const value = JSON.stringify(modes);
-  settings.ui_texts = { ...(settings.ui_texts || {}), libraryViewMode: value };
-  await invoke("set_ui_text", { key: "libraryViewMode", value }).catch((err) => errToast(err));
-  renderLibrary();
-}
-// Tiles build their real thumbnail only once scrolled into view; otherwise a mostly-picture
-// library would fetch every image on open (the cost imageOf's cache exists to avoid).
-export let _tileImgObs = null;
-export function makeTileImgObserver(root) {
-  return new IntersectionObserver((entries) => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      const row = entry.target;
-      _tileImgObs.unobserve(row);
-      const placeholder = row.querySelector(".lib-tile-placeholder");
-      if (!placeholder) continue;
-      const p = libById.get(row.dataset.id);
-      if (p) placeholder.replaceWith(mediaThumb(p, thumbEl(p, libThumbCache)));
-    }
-  }, { root, rootMargin: "300px" });
-}
-
 // How hard the filters are biting, in the header where the filters are.
 function updateLibraryCount(shown) {
   const count = $("library-count");
@@ -788,16 +745,6 @@ export function renderLibrary({ keepPlace = false } = {}) {
   if (_libObs) _libObs.disconnect();
   _libObs = makeVideoObserver();
   _activeVidObs = _libObs;
-  if (_tileImgObs) _tileImgObs.disconnect();
-  const tilesMode = flag("libraryTiles") && libViewMode === "tiles";
-  _tileImgObs = tilesMode ? makeTileImgObserver(list) : null;
-  list.classList.toggle("lib-tiles-view", tilesMode);
-  list.style.setProperty("--lib-tile-size", `${val("libraryTileSize")}px`);
-  const viewToggle = $("library-view-toggle");
-  if (viewToggle) {
-    viewToggle.classList.toggle("active", tilesMode);
-    viewToggle.setAttribute("aria-pressed", String(tilesMode));
-  }
   renderTagFilter();
   $("library-search").classList.toggle("hidden", !prompts.length);
   $("library-filter-rows").classList.toggle("hidden", !(flag("libraryTypeFilter") || tagsOn()));
@@ -832,7 +779,7 @@ export function renderLibrary({ keepPlace = false } = {}) {
   libById = new Map(prompts.map((p) => [p.id, p]));
   libItems = items;
   libShown = 0;
-  libCtx = { tilesMode, placed, hasQuery: !!libQuery.trim() };
+  libCtx = { placed, hasQuery: !!libQuery.trim() };
   appendLibRows();
   if (keepPlace) {
     // A delete leaves fewer items than before, so the target is clamped to what exists.
@@ -877,7 +824,7 @@ function appendLibRows() {
   libMoreObs.observe(more);
 }
 
-function buildLibRow(p, { tilesMode, placed, hasQuery }) {
+function buildLibRow(p, { placed, hasQuery }) {
   const row = document.createElement("button");
   row.type = "button";
   row.className = "lib-item";
@@ -959,17 +906,8 @@ function buildLibRow(p, { tilesMode, placed, hasQuery }) {
     nameRow.appendChild(marks);
   }
 
-  // Per-type preview: video plays inline, image/gif as a thumbnail, else a dot. In tiles mode a
-  // not-yet-visible row gets a placeholder that _tileImgObs swaps for the real thumbnail.
-  if (tilesMode) {
-    const placeholder = document.createElement("span");
-    placeholder.className = "lib-thumb lib-tile-placeholder dot";
-    if (p.color) placeholder.style.background = p.color;
-    row.appendChild(placeholder);
-    _tileImgObs.observe(row);
-  } else {
-    row.appendChild(mediaThumb(p, thumbEl(p, libThumbCache)));
-  }
+  // Per-type preview: video plays inline, image/gif as a thumbnail, else a dot.
+  row.appendChild(mediaThumb(p, thumbEl(p, libThumbCache)));
   row.appendChild(body);
   maybeBackfillMediaMeta(p, renderLibraryKeepPlace);
 
@@ -1177,7 +1115,6 @@ export async function toggleFavoritePrompt(p) {
     errToast(err);
   }
   if (!libraryEl.classList.contains("hidden")) renderLibrary({ keepPlace: true });
-  if (favView) renderGrid(true); // favorites grid updates live underneath
 }
 
 // ---- Grid bulk selection: reuses the same batch_prompts backend, its own
@@ -1627,7 +1564,6 @@ export function bindLibrary() {
     libTypes.clear();
     for (const type of typeFilterOf("libTypeFilter")) { libTypes.add(type); break; }
     fillLibraryType();
-    syncLibViewMode();
     libFav = false;
     $("library-fav").classList.remove("active");
     libShowArchive = false;
@@ -1678,7 +1614,6 @@ export function bindLibrary() {
     libTypes.clear();
     if (e.target.value !== "all") libTypes.add(e.target.value);
     storeTypeFilter(libTypes, "libTypeFilter");
-    syncLibViewMode();
     renderLibrary();
   });
   $("library-fav").addEventListener("click", () => {
@@ -1690,7 +1625,6 @@ export function bindLibrary() {
     libShowArchive = e.target.checked;
     renderLibrary();
   });
-  $("library-view-toggle").addEventListener("click", () => toggleLibViewMode());
   $("library-select-btn").addEventListener("click", () => setLibSelectMode(!libSelectMode));
   $("lib-batch-all").addEventListener("click", () => { for (const id of libDisplayOrder) libSelected.add(id); applyLibSelectionDom(); updateBatchBar(); });
   $("lib-batch-none").addEventListener("click", () => { libSelected.clear(); libLastId = null; applyLibSelectionDom(); updateBatchBar(); });

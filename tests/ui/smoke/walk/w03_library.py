@@ -119,19 +119,17 @@ SECTION = """\
         }
       }
     }
-    // lay267: sort, tiles and select sit in the search row, "Close after copy" in a foot
+    // lay267: sort and select sit in the search row, "Close after copy" in a foot
     // under the list, "Find duplicates" in the title line.
     {
       const topOf267 = (el) => el.getBoundingClientRect().top;
       const q267 = document.getElementById('library-q');
-      for (const id of ['library-sort', 'library-select-btn', 'library-view-toggle']) {
+      for (const id of ['library-sort', 'library-select-btn']) {
         const el = document.getElementById(id);
         if (!el || !el.closest('#library-search .lib-toolbar')) {
           out.errors.push('lay267: #' + id + ' is not inside the search row');
-        } else if (id !== 'library-view-toggle' || getComputedStyle(el).display !== 'none') {
-          if (Math.abs(topOf267(el) - topOf267(q267)) > 4) {
-            out.errors.push('lay267: #' + id + ' does not share the top of the search field (' + topOf267(el) + ' vs ' + topOf267(q267) + ')');
-          }
+        } else if (Math.abs(topOf267(el) - topOf267(q267)) > 4) {
+          out.errors.push('lay267: #' + id + ' does not share the top of the search field (' + topOf267(el) + ' vs ' + topOf267(q267) + ')');
         }
       }
       const closeBox267 = document.getElementById('library-close-toggle');
@@ -390,7 +388,7 @@ SECTION = """\
     {
       const lst369 = document.getElementById('library-list');
       const rows369 = [...document.querySelectorAll('#library-list .lib-item')];
-      if (!rows369.length || lst369.classList.contains('lib-tiles-view')) out.errors.push('369r: no list rows to measure');
+      if (!rows369.length) out.errors.push('369r: no list rows to measure');
       else {
         const hs369 = rows369.map((r) => Math.round(r.getBoundingClientRect().height));
         if (Math.min(...hs369) > 50) out.errors.push('369r: library rows are not compact, the smallest is ' + Math.min(...hs369) + 'px');
@@ -398,7 +396,7 @@ SECTION = """\
     }
     // 438r: the header controls of the library share one height.
     {
-      const ids438 = ['library-q', 'library-sort', 'library-view-toggle', 'library-select-btn', 'library-type', 'library-fav'];
+      const ids438 = ['library-q', 'library-sort', 'library-select-btn', 'library-type', 'library-fav'];
       const hs438 = ids438.map((id) => {
         const el = document.getElementById(id);
         return el ? Math.round(el.getBoundingClientRect().height) : -1;
@@ -433,26 +431,6 @@ SECTION = """\
         if (Math.abs(fav371.getBoundingClientRect().top - top371) > 12) out.errors.push('371r: the star is not on the type dropdown line');
         const tagChip371 = document.querySelector('#library-tagbar button');
         if (tagChip371 && Math.abs(tagChip371.getBoundingClientRect().top - top371) > 14) out.errors.push('371r: the tag chips are not on the type dropdown line');
-      }
-    }
-    // 271: the tiles toggle is a labelled button whose pressed state follows the mode.
-    {
-      const tg271 = document.getElementById('library-view-toggle');
-      const core271 = await import('./core.js');
-      if (!tg271) out.errors.push('271: the tiles toggle is missing');
-      else {
-        const label271 = tg271.querySelector('[data-i18n="libraryTilesLabel"]');
-        if (!label271 || label271.textContent.trim() !== core271.t('libraryTilesLabel')) {
-          out.errors.push('271: the tiles toggle shows no visible label: ' + tg271.textContent.trim());
-        }
-        if (tg271.textContent.includes(String.fromCharCode(9638))) out.errors.push('271: the tiles toggle still carries the old glyph');
-        if (tg271.getAttribute('aria-pressed') !== 'false') out.errors.push('271: the tiles toggle is not unpressed in list mode');
-        tg271.click();
-        await sleep(300);
-        if (tg271.getAttribute('aria-pressed') !== 'true') out.errors.push('271: aria-pressed did not turn true after a click');
-        tg271.click();
-        await sleep(300);
-        if (tg271.getAttribute('aria-pressed') !== 'false') out.errors.push('271: aria-pressed did not turn false after the second click');
       }
     }
     // 436: a pinned search keeps a query, its active tag filters and the current sort
@@ -568,44 +546,6 @@ SECTION = """\
         q.value = '';
         q.dispatchEvent(new Event('input', { bubbles: true }));
         await sleep(200);
-      }
-    }
-    // 437: the list/tiles toggle draws the very same rows differently -- a
-    // selection survives the switch either way, and neither layout scrolls
-    // the window horizontally.
-    {
-      const viewToggle437 = document.getElementById('library-view-toggle');
-      const list437 = document.getElementById('library-list');
-      if (!viewToggle437 || !list437) {
-        out.errors.push('437: the library list/tiles toggle is missing');
-      } else {
-        await click('library-select-btn');
-        document.getElementById('lib-batch-all').click();
-        await sleep(150);
-        const selectedBefore437 = document.querySelectorAll('#library-list .lib-item.lib-selected').length;
-        if (!selectedBefore437) out.errors.push('437: "select all" selected nothing before the tiles check');
-        viewToggle437.click();
-        await sleep(300);
-        if (!list437.classList.contains('lib-tiles-view')) {
-          out.errors.push('437: clicking the view toggle did not switch to tiles');
-        }
-        const selectedInTiles437 = document.querySelectorAll('#library-list .lib-item.lib-selected').length;
-        if (selectedInTiles437 !== selectedBefore437) {
-          out.errors.push('437: switching to tiles changed the selection (' + selectedBefore437 + ' -> ' + selectedInTiles437 + ')');
-        }
-        layoutScan('library tiles');
-        viewToggle437.click();
-        await sleep(300);
-        if (list437.classList.contains('lib-tiles-view')) {
-          out.errors.push('437: clicking the view toggle again did not switch back to the list');
-        }
-        const selectedBack437 = document.querySelectorAll('#library-list .lib-item.lib-selected').length;
-        if (selectedBack437 !== selectedBefore437) {
-          out.errors.push('437: switching back to the list changed the selection (' + selectedBefore437 + ' -> ' + selectedBack437 + ')');
-        }
-        document.getElementById('lib-batch-none').click();
-        await sleep(150);
-        await click('library-select-btn'); // exit select mode
       }
     }
     // P25: the 2 most-used tags across the fixture (Work, Draft) are offered as

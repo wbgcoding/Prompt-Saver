@@ -191,7 +191,7 @@ later(async () => {
 later(async () => {
   const src = read("views.js");
   const from = src.indexOf("let renderGridSeq") >= 0 ? src.indexOf("let renderGridSeq") : src.indexOf("export async function renderGrid");
-  const code = src.slice(from, src.indexOf("  armVaultRelock();\n  if (favView", from)).replace(/export /g, "") + "}";
+  const code = src.slice(from, src.indexOf("  armVaultRelock();\n  const view = activeView();", from)).replace(/export /g, "") + "}";
   const gates = [deferred(), deferred()];
   let n = 0;
   const sandbox = run(code + "\n;globalThis.go = renderGrid;", {
@@ -242,7 +242,7 @@ later(async () => {
   const member = { focus: () => focused.push("member") };
   const sandbox = run("const FOLDER_KEY = 'folder:'; const kbElOf = () => folderTile; let kbFocus = null;\n" + code + "\n;globalThis.walk = (dc, dr, start) => { kbFocus = start; moveKbFocus(dc, dr); return kbFocus; }; globalThis.act = activateKbFocus;", {
     folderTile,
-    favView: false, favLayoutMap: () => ({}), layoutOf: () => ({ a: [0, 0], b: [2, 0] }), activeView: () => ({}),
+    layoutOf: () => ({ a: [0, 0], b: [2, 0] }), activeView: () => ({}),
     gridEl: { querySelectorAll: (sel) => (sel === ".tile" ? [{ dataset: { id: "a" } }, { dataset: { id: "b" } }] : [folderTile]) },
     document: { querySelector: () => member },
     focusTile: (id) => focused.push(id),

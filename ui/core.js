@@ -717,11 +717,6 @@ export async function withTaskbarBusy(op, fn) {
 // Expert-menu action buttons (id -> handler); populated by the features that own them.
 export const EXPERT_ACTIONS = {};
 
-// ---- Favorites view: a live, auto-sized grid of every starred prompt. ----
-// Enabled by favViewButton (off by default); the header star toggles it.
-export let favView = false; // currently showing the favorites grid
-export function assignFavView(v) { favView = v; }
-
 // A greyed clear-X inside a text field: brightens on hover, empties the field on click.
 // Wraps the input so the button can sit at its right edge.
 export const CLEAR_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M7 7l10 10M17 7 7 17"/></svg>';

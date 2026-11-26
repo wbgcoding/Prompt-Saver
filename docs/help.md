@@ -650,9 +650,9 @@ main grid stays as it always was.
 
 ### Favorites
 
-A star marks a tile as a favorite; an optional dedicated view lists only
-starred tiles. Use "Add to favorites" from a tile's right-click menu, or the
-star in the library. A favorite tile shows a small star in its top-right corner.
+A star marks a tile as a favorite. Use "Add to favorites" from a tile's right-click menu, or the
+star in the library. A favorite tile shows a small star in its top-right corner, and the
+library's star chip filters the list down to favorites.
 
 ### Tooltips
 
@@ -683,12 +683,7 @@ One size setting for the whole interface, in Settings.
 The library lists every tile as a searchable, filterable list: fuzzy search,
 smart sort (most-used / most-recent), and the type filter. Type -word to
 exclude matches, or tag:word / var:word to search only tags or placeholder
-names. A pin button inside the search field pins the current query, tag filters and sort; a pinned search stays at the top of the recent searches and brings the whole search back with one click. Up to ten can be pinned. The Tiles button next to the sort order switches the list to
-tiles: a big preview picture with the name below, nothing else. Click,
-double-click, the right-click menu and multi-select all work the same as in
-the list, it is the same selection drawn differently. The toggle remembers
-its last choice per type filter, so switching to "only images" brings tiles
-back on its own next time.
+names. A pin button inside the search field pins the current query, tag filters and sort; a pinned search stays at the top of the recent searches and brings the whole search back with one click. Up to ten can be pinned.
 
 ### Search everything
 
@@ -1509,7 +1504,7 @@ zeigen außerdem die Länge eines Videos auf seinem Vorschaubild sowie Auflösun
 und Dateigröße in der Kurzhilfe; ältere Anhänge holen das im Hintergrund nach,
 sobald sie zum ersten Mal angezeigt werden. Das Hauptraster bleibt unverändert.
 
-**Favoriten**: Stern-Markierung, eigene Favoriten-Ansicht. „Zu Favoriten hinzufügen“ im Rechtsklickmenü einer Kachel oder den Stern in der Bibliothek nutzen; eine Favoriten-Kachel zeigt oben rechts einen kleinen Stern.
+**Favoriten**: Stern-Markierung, Stern-Filter in der Bibliothek. „Zu Favoriten hinzufügen“ im Rechtsklickmenü einer Kachel oder den Stern in der Bibliothek nutzen; eine Favoriten-Kachel zeigt oben rechts einen kleinen Stern.
 
 **Kurzinfos**: voller Text, Länge und private Notiz beim Überfahren einer Kachel.
 
@@ -1525,11 +1520,7 @@ sobald sie zum ersten Mal angezeigt werden. Das Hauptraster bleibt unverändert.
 
 **Bibliothek & Suche**: unscharfe Suche, intelligente Sortierung, Typfilter,
 `tag:`/`var:`-Suchpräfixe (mit `-` auch verneint). Ein Stecknadel-Button im Suchfeld
-heftet Anfrage, Tag-Filter und Sortierung an; eine angeheftete Suche bleibt oben in den letzten Suchen und holt mit einem Klick die ganze Suche zurück. Bis zu zehn sind möglich. Ein Umschalter neben dem
-Typfilter stellt die Liste als Kacheln dar: großes Vorschaubild, Name
-darunter, sonst nichts. Klick, Doppelklick, Rechtsklickmenü und
-Mehrfachauswahl verhalten sich genau wie in der Liste. Der Umschalter merkt
-sich seinen Stand je Filter.
+heftet Anfrage, Tag-Filter und Sortierung an; eine angeheftete Suche bleibt oben in den letzten Suchen und holt mit einem Klick die ganze Suche zurück. Bis zu zehn sind möglich.
 
 **Alles durchsuchen**: Lupensymbol in der Werkzeugleiste oder Strg+K öffnet
 eine Überlagerung, die Prompts, Kopierverlauf, Anhänge, Ansichten,

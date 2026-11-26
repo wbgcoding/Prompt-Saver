@@ -151,7 +151,7 @@
 }
 /* A text row's colour dot sits in a 30px box like a picture row's thumbnail, so the
    titles of both kinds of row start at the same x. */
-.lib-item > .dot:not(.lib-tile-placeholder) {
+.lib-item > .dot {
   width: 30px;
   height: 30px;
   margin-top: 0;
@@ -160,7 +160,7 @@
   display: grid;
   place-items: center;
 }
-.lib-item > .dot:not(.lib-tile-placeholder)::before {
+.lib-item > .dot::before {
   content: "";
   width: 10px;
   height: 10px;
@@ -241,51 +241,6 @@
 }
 .lib-search-pin:hover { color: var(--accent); }
 .lib-search-pin svg { display: block; margin: auto; }
-/* List/tiles toggle next to the type filter. */
-.lib-view-toggle { display: inline-flex; align-items: center; gap: 6px; }
-/* Tiles: same rows, same selection and right-click behaviour; only the layout
-   and what each one shows changes. A tile is just its picture and its name.
-   A low window shrinks the tiles so one row with its names still fits. */
-.library-list.lib-tiles-view {
-  grid-template-columns: repeat(auto-fill, minmax(min(var(--lib-tile-size, 140px), 30vh), 1fr));
-  align-content: start;
-}
-.library-list.lib-tiles-view .lib-item {
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 6px;
-  padding: 8px;
-  text-align: center;
-}
-.library-list.lib-tiles-view .lib-item .lib-thumb,
-.library-list.lib-tiles-view .lib-item .lib-thumb-wrap,
-.library-list.lib-tiles-view .lib-item .lib-tile-placeholder {
-  width: 100%;
-  height: min(var(--lib-tile-size, 140px), 30vh);
-  align-self: stretch;
-}
-.library-list.lib-tiles-view .lib-item .lib-tile-placeholder {
-  border-radius: 8px;
-  width: 100%;
-  margin: 0;
-}
-.library-list.lib-tiles-view .lib-item .lib-body { width: 100%; align-items: center; }
-.library-list.lib-tiles-view .lib-item .lib-name {
-  white-space: normal;
-  overflow-wrap: break-word;
-  text-align: center;
-}
-.library-list.lib-tiles-view .lib-item .lib-name-row { justify-content: center; }
-.library-list.lib-tiles-view .lib-item .lib-text,
-.library-list.lib-tiles-view .lib-item .lib-tag-marks,
-.library-list.lib-tiles-view .lib-item .lib-rotate-tag,
-.library-list.lib-tiles-view .lib-item .lib-image-hit-tag,
-.library-list.lib-tiles-view .lib-item .lib-note-hit-tag,
-.library-list.lib-tiles-view .lib-item .lib-add,
-.library-list.lib-tiles-view .lib-item .lib-edit,
-.library-list.lib-tiles-view .lib-item .lib-fav,
-.library-list.lib-tiles-view .lib-item .lib-delete { display: none; }
 /* Delete sits at the far right of a row and is the only destructive one there. */
 .lib-item .lib-delete {
   align-self: center;

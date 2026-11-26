@@ -25,10 +25,8 @@ export const FLAG_LABELS = {
   animations: "flagAnimations",
   promptVars: "flagPromptVars",
   historyTimestamps: "flagHistoryTimestamps",
-  historyGrouped: "flagHistoryGrouped",
   searchAutofocus: "flagSearchAutofocus",
   searchSuggest: "flagSearchSuggest",
-  libraryTiles: "flagLibraryTiles",
   closeAfterCopy: "flagCloseAfterCopy",
   imagePreview: "flagImagePreview",
   libraryVideoPreview: "flagLibraryVideoPreview",
@@ -168,8 +166,6 @@ export const ALL_FLAG_KEYS = Object.keys(FLAG_LABELS);
 // class that is present exactly when the option is on.
 export const OPT_FLAG_LABELS = {
   // Features extras
-  // Favorites view: the header star that opens a live grid of favorites.
-  favViewButton: "flagFavViewButton",
   // Statistics: counts tool use only once switched on (the backend has always
   // read it that way). The switch lives in the expert menu; the statistics dialog links to it.
   usageStats: "statsEnable",
@@ -301,8 +297,6 @@ export const EXPERT_VALUES = {
   // Max copy-history rows the journal renders at once (UI cap, not storage).
   // Copy-history dialog width.
   copySoundVolume: { label: "valCopySoundVolume", min: 0, max: 100, step: 5, def: COPY_SOUND_VOLUME_DEFAULT, unit: "%", gate: "copySound" },
-  // Favorites grid: cap the column count (0 = auto-size to the count).
-  favMaxCols: { label: "valFavMaxCols", min: 0, max: 20, step: 1, def: 0, unit: "", zeroLabel: "valAuto", gate: "favViewButton" },
   // Prompt-list (library) column options: how many columns the header toggle offers.
   libraryCols: { label: "valLibraryCols", min: 1, max: 4, step: 1, def: 1, unit: "" },
   libPreviewLines: { label: "valLibPreviewLines", min: 1, max: 4, step: 1, def: 2, unit: "" },
@@ -312,7 +306,6 @@ export const EXPERT_VALUES = {
   // searches, Search everything (hits per group and recent searches), the quick
   // launcher and the tray menu's filter row. It serves several features, so it has no gate.
   searchListMax: { label: "valSearchListMax", min: 3, max: 20, step: 1, def: 8, unit: "" },
-  libraryTileSize: { label: "valLibraryTileSize", min: 80, max: 240, step: 10, def: 140, unit: "px", gate: "libraryTiles" },
   // Tile geometry.
   tileRadius: { label: "valTileRadius", min: 0, max: 30, step: 1, def: 10, unit: "px" },
   tileBorderWidth: { label: "valTileBorderWidth", min: 0, max: 6, step: 1, def: 1, unit: "px" },
@@ -461,7 +454,7 @@ export const EXPERT_TABS = [
     // Split by what a setting does: acting on a tile and pure looks.
     { title: "expGroupTiles", flags: ["tileMenu", "dragToView", "tilePressScale", "tileHotkeyBadge"], values: ["hoverLift", "hoverDim"] },
     { title: "expGroupTileLook", flags: ["tileShadow", "typeBadges", "captions", "gridLines", "autoInk", "inkHalo"], values: ["tileRadius", "tileBorderWidth", "inkHaloStrength"], dropdowns: ["tileStyle"] },
-    { title: "expGroupFavorites", flags: ["tileFavBadge"], values: ["favMaxCols"] },
+    { title: "expGroupFavorites", flags: ["tileFavBadge"] },
     { title: "expGroupMedia", flags: ["videoControls", "videoAutoplay", "videoMuted", "videoLoop", "mediaMeta", "mediaBorder", "roundMedia"], values: ["videoVolume"] },
   ] },
   { title: "expTabAppearance", groups: [
@@ -470,9 +463,9 @@ export const EXPERT_TABS = [
   { title: "expTabLibrary", groups: [
     { title: "expGroupLibSearch", flags: ["searchSuggest", "fuzzySearch", "libraryTypeFilter", "searchAutofocus", "ocrIndex"], values: ["searchListMax", "libraryCols"],
       actions: [{ id: "ocr-index-backfill", label: "ocrIndexBackfillAction", gate: "ocrIndex" }] },
-    { title: "expGroupLibrary", flags: ["smartSort", "batchOps", "imagePreview", "libraryVideoPreview", "libraryTiles", "tags", "archiveTag"], values: ["libraryWidth", "libPreviewLines", "libraryTileSize"] },
+    { title: "expGroupLibrary", flags: ["smartSort", "batchOps", "imagePreview", "libraryVideoPreview", "tags", "archiveTag"], values: ["libraryWidth", "libPreviewLines"] },
     // Everything that records or shows copy history lives with the history view.
-    { title: "expGroupJournal", flags: ["historyTimestamps", "historyGrouped", "dedupCopyLog", "confirmClearHistory", "clipWatcher"], values: ["historyMax", "clipMinChars", "clipInboxMax"], selects: ["historyDays"] },
+    { title: "expGroupJournal", flags: ["historyTimestamps", "dedupCopyLog", "confirmClearHistory", "clipWatcher"], values: ["historyMax", "clipMinChars", "clipInboxMax"], selects: ["historyDays"] },
   ] },
   { title: "expTabSystem", groups: [
     // Toolbar button visibility (mirrors the header right-click tool list).
@@ -547,7 +540,7 @@ export const EXPERT_TIPS = [
   "mediaMeta", "ocrIndex",
   "smartSort", "fuzzySearch", "batchOps", "searchSuggest", "searchAutofocus",
   "tags",
-  "allowScreenshot", "historyTimestamps", "historyGrouped",
+  "allowScreenshot", "historyTimestamps",
   "dedupCopyLog", "cleanupFiles",
   // Tools / data
   "dupFinder", "clipWatcher", "backupGfs",

@@ -261,7 +261,6 @@ section(() => {
   const wire = extractBlock(views, "export function wireViews(");
   check(/addEventListener\("pointercancel"[\s\S]*tabDrag = null/.test(wire), "a cancelled tab press ends the drag");
   check(/if \(window\.__SMOKE_ERRORS__\) \{\s*window\.__runViewMutation/.test(wire), "the view-mutation test hooks exist only under the test stub");
-  check(/favViewButton: !on/.test(views), "a refused favorites-view switch is rolled back");
 });
 
 // 10. A cancelled fill-in dialog does not use up a counter value.
@@ -719,7 +718,7 @@ section(() => {
     const toasts = [];
     const sb = run(fn, {
       settings, demoActive: () => false, flag: () => false, invoke: async () => { throw new Error("denied"); }, errToast() {}, loadPalette() {}, refreshColorUI() {}, applyFlags() {},
-      renderExpert() {}, syncSettingsControls() {}, refreshFavViewUi() {}, renderViews() {}, renderGrid: async () => {}, toast: (m) => toasts.push(m), t: (k) => k,
+      renderExpert() {}, syncSettingsControls() {}, renderViews() {}, renderGrid: async () => {}, toast: (m) => toasts.push(m), t: (k) => k,
     });
     await sb.onResetExpert();
     check(settings.ui_flags.a === true && settings.ui_values.b === 1 && settings.ui_texts.c === "x" && !toasts.length, "a refused reset keeps the stored settings and says nothing is done");
@@ -1052,12 +1051,9 @@ section(() => {
   check(/fillScaleSelect\("ui-scale", "uiScale"\)/.test(lc.slice(0, 900)), "a language switch refills the scale select");
 });
 
-// 57. The favorites toggle and the active view tab expose their state.
+// 57. The active view tab exposes its state.
 section(() => {
-  const html = read("index.html");
-  check(/id="fav-view-btn"[^>]*aria-pressed="false"/.test(html), "the star starts as not pressed");
   const src = read("views.js");
-  check(/refreshFavViewUi\(\)[\s\S]*?setAttribute\("aria-pressed", String\(favView\)\)/.test(src), "the star keeps aria-pressed in step");
   check(/classList\.contains\("active"\)\) btn\.setAttribute\("aria-current", "true"\)/.test(src), "the active view tab carries aria-current");
 });
 
@@ -1113,13 +1109,12 @@ section(() => {
   check(sb.a === "2,1,3" && sb.b === "2,1,3" && sb.c === "1,2,3", "a move reorders and an out of range move is ignored");
 });
 
-// 64. The journal refetch drops stale results and the grouped toggle rolls back.
+// 64. The journal refetch drops stale results.
 section(() => {
   const src = read("journal.js");
   const fn = extractBlock(src, "export async function loadJournal(");
   check(fn.includes("const seq = ++journalLoadSeq;") && fn.includes("if (seq !== journalLoadSeq) return;"), "an older refetch no longer overwrites a newer one");
   check(fn.indexOf("journalLog = log;") > fn.indexOf("if (seq !== journalLoadSeq) return;"), "the log is written only after the sequence check");
-  check(src.includes("settings.ui_flags = prevFlags; errToast(err);"), "a failed flag save restores the previous flags before the refetch");
 });
 
 // 65. Undo of clear history merges counters instead of replacing them.
@@ -1641,7 +1636,7 @@ section(() => {
     const settings = { ui_flags: { a: true }, ui_values: { historyDays: 0, b: 1 }, ui_texts: { c: "x" } };
     const sb = run(fn, {
       settings, demoActive: () => false, flag: () => false, errToast() {}, loadPalette() {}, refreshColorUI() {}, applyFlags() {},
-      renderExpert() {}, syncSettingsControls() {}, refreshFavViewUi() {}, renderViews() {}, renderGrid: async () => {}, toast() {}, t: (k) => k,
+      renderExpert() {}, syncSettingsControls() {}, renderViews() {}, renderGrid: async () => {}, toast() {}, t: (k) => k,
       invoke: async (cmd) => (cmd === "get_settings" ? { ui_values: { historyDays: 0 }, ui_texts: { salt: "s" } } : undefined),
     });
     await sb.onResetExpert();

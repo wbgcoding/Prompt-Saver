@@ -116,19 +116,6 @@ impl Settings {
                 }
             }
         }
-        //
-        // The favorites view merged "favView" and "favViewButton" (header star, on unless stored
-        // false) into "favViewButton", off by default. It stays on exactly when it was visible
-        // before: favView on and the star not hidden. Runs only while favView is stored, and removes
-        // it, so it happens once.
-        if let Some(on) = self.ui_flags.remove("favView") {
-            let star = self.ui_flags.get("favViewButton") != Some(&false);
-            if on && star {
-                self.ui_flags.insert("favViewButton".into(), true);
-            } else {
-                self.ui_flags.remove("favViewButton");
-            }
-        }
         if !self.retention_defaults_v2 {
             for k in ["historyDays", "recordingRetentionDays"] {
                 self.ui_values.entry(k.to_string()).or_insert(0.0);

@@ -306,21 +306,24 @@ def run(browser, tmp):
     if (!/could not be deleted/.test(toastText())) errs.push('17003: All: the failed purge is not what the toast shows: ' + toastText());
     if (!undoBtn()) errs.push('17003: All: no undo was offered for the copy log cleared before the failed purge');
 """)
-    failed += ar_probe('bx721', 'copy history: the other-apps switch carries a word that follows its state', 'index', '1000x780', '<script>window.__SEED_SETTINGS__ = { ui_flags: { clipWatcher: true } };</script>\n', r"""
+    failed += ar_probe('bx721', 'copy history: the other-apps option is a checkbox with a plain sentence that follows its state', 'index', '1000x780', '<script>window.__SEED_SETTINGS__ = { ui_flags: { clipWatcher: true } };</script>\n', r'''
     await bootReady();
     document.getElementById('library-btn').click(); await sleep(400);
     document.getElementById('library-tab-history').click(); await sleep(500);
-    const tog = document.getElementById('clip-toggle');
-    const word = () => tog.textContent.trim();
-    if (!tog.classList.contains('head-toggle')) errs.push('721: the switch is not a head-toggle');
-    if (word() !== 'Other apps: on') errs.push('721: with the watcher on the switch reads ' + JSON.stringify(word()));
-    if (!tog.classList.contains('active')) errs.push('721: the switch is not marked active while on');
-    tog.click(); await sleep(300);
+    const row = document.getElementById('clip-toggle');
+    const box = document.getElementById('clip-toggle-box');
+    if (!row.classList.contains('head-check')) errs.push('721: the option is not a head-check');
+    if (!box || box.type !== 'checkbox') errs.push('721: the option carries no checkbox');
+    if (row.textContent.trim() !== 'Also record copies from other apps') errs.push('721: the option reads ' + JSON.stringify(row.textContent.trim()));
+    if (!box.checked) errs.push('721: the box is not ticked while the watcher is on');
+    box.click(); await sleep(300);
     // Switching off asks once about the stored entries; keeping them is the way out.
     if (!document.getElementById('confirm-modal').classList.contains('hidden')) { document.getElementById('confirm-cancel').click(); await sleep(300); }
-    if (word() !== 'Other apps: off') errs.push('721: after a click the switch reads ' + JSON.stringify(word()));
-    if (tog.classList.contains('active')) errs.push('721: the switch is still active after switching off');
-""")
+    if (box.checked) errs.push('721: the box is still ticked after switching off');
+    if (row.textContent.trim() !== 'Also record copies from other apps') errs.push('721: the sentence changed with the state: ' + JSON.stringify(row.textContent.trim()));
+    box.click(); await sleep(300);
+    if (!box.checked) errs.push('721: the box does not tick again after switching on');
+''')
     failed += ar_probe('bx722', 'copy history: today reads relative, other days keep the short date, the full stamp sits in the tooltip', 'index', '1000x780', '', r"""
     await bootReady();
     const core = await import('./core.js');
@@ -330,10 +333,10 @@ def run(browser, tmp):
     const fiveAgo = nowS - 300;
     if (new Date(fiveAgo * 1000).toDateString() !== new Date().toDateString()) { errs.push('722: skipped, the run straddles midnight'); }
     else {
-      const rtf = new Intl.RelativeTimeFormat('de', { numeric: 'auto' });
+      const rtf = new Intl.RelativeTimeFormat('de', { numeric: 'auto', style: 'short' });
       const want = rtf.format(-5, 'minute');
       if (jr.fmtWhen(fiveAgo) !== want) errs.push('722: five minutes ago reads ' + JSON.stringify(jr.fmtWhen(fiveAgo)) + ' instead of ' + JSON.stringify(want));
-      if (!/5 Minuten/.test(jr.fmtWhen(fiveAgo))) errs.push('722: the German wording is not "vor 5 Minuten": ' + jr.fmtWhen(fiveAgo));
+      if (jr.fmtWhen(fiveAgo) !== 'vor 5 Min.') errs.push('722: the German wording is not "vor 5 Min.": ' + jr.fmtWhen(fiveAgo));
       const row = jr.journalClipRow({ id: 9, ts: fiveAgo, text: 'abc' });
       const timeEl = row.querySelector('.clip-time');
       if (timeEl.textContent !== want) errs.push('722: the elsewhere row shows ' + JSON.stringify(timeEl.textContent));

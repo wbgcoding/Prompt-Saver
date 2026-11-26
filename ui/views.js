@@ -1,12 +1,11 @@
-// View tabs, the view modal, the grid-size number popup, the examples banner and the
-// favourites view.
-import { $, assignFavView, assignPrompts, assignSettings, cellKey, clampGrid, disarmButton, drag, DRAG_THRESHOLD, errToast, favView, flag, gridEl, gridSelected, inkShadow, invoke, journalThumbCache, libraryEl, libThumbCache, openColorPop, optFlag, PLUS_ICON, prompts, pruneThumbCache, readableInk, settings, syncEdgeFade, t, TB_CHECK, toast, undoToast, val, viewsEl } from "./core.js";
+// View tabs, the view modal, the grid-size number popup and the examples banner.
+import { $, assignPrompts, assignSettings, cellKey, clampGrid, disarmButton, drag, DRAG_THRESHOLD, errToast, flag, gridEl, gridSelected, inkShadow, invoke, journalThumbCache, libraryEl, libThumbCache, openColorPop, PLUS_ICON, prompts, pruneThumbCache, readableInk, settings, syncEdgeFade, t, TB_CHECK, toast, undoToast, val, viewsEl } from "./core.js";
 import { placePopover, placePopoverAt } from "./popover.js";
 import { EXAMPLE_IMAGE_DATA_URL } from "./exampleAssets.js";
 import { buildTile, fitAllTiles, pruneVideoCache } from "./tiles.js";
 import { hideTileTip } from "./windowChrome.js";
 import { batchErrorToast, clearGridSelection, isArchived, renderLibrary } from "./library.js";
-import { applyFlags, syncBannerStack } from "./expertMenu.js";
+import { syncBannerStack } from "./expertMenu.js";
 import { buildSwatches } from "./editor.js";
 import { buildFolderTile, foldersOfView, saveFolder } from "./gridFolders.js";
 
@@ -97,140 +96,6 @@ export const layoutOf = (v) => v.layouts?.[gridKeyOf(v)] || {};
 // layout is already loaded in `settings`.
 export const viewsContaining = (id, exceptViewId) =>
   settings.views.filter((v) => v.id !== exceptViewId && (v.members || []).includes(id));
-
-export const favViewEnabled = () => optFlag("favViewButton");
-
-// Favorites layout: prompt id -> [col,row]. Free placement (gaps allowed), saved
-// in ui_texts; the grid grows to fit the count and to cover any hand-placed cell.
-export function favLayoutMap() {
-  try { const m = JSON.parse(settings.ui_texts?.favLayout || "{}"); return m && typeof m === "object" ? m : {}; } catch (_) { return {}; }
-}
-// Resolves true once the write is stored. On a refused write the previous arrangement comes
-// back and the error shows, unless `quiet` (the best-effort tidy-up while drawing).
-export async function saveFavLayout(map, quiet = false) {
-  const value = JSON.stringify(map);
-  const before = settings.ui_texts || {};
-  settings.ui_texts = { ...before, favLayout: value };
-  try {
-    await invoke("set_ui_text", { key: "favLayout", value });
-    return true;
-  } catch (e) {
-    if (quiet) return false;
-    const back = { ...(settings.ui_texts || {}) };
-    if ("favLayout" in before) back.favLayout = before.favLayout; else delete back.favLayout;
-    settings.ui_texts = back;
-    errToast(e);
-    return false;
-  }
-}
-
-// Star button visibility (setting + expert flag) and pressed state. In the favorites view the
-// grid-size control stays visible (so the size is shown) but read-only: the favorites grid
-// sizes itself.
-export function refreshFavViewUi() {
-  const btn = $("fav-view-btn");
-  if (btn) {
-    btn.classList.toggle("hidden", !favViewEnabled());
-    btn.classList.toggle("active", favView);
-    btn.setAttribute("aria-pressed", String(favView));
-  }
-  const qg = $("quick-grid");
-  if (qg) qg.classList.toggle("qg-readonly", favView);
-  $("qg-cols").readOnly = favView;
-  $("qg-rows").readOnly = favView;
-}
-
-export function setFavView(on) {
-  if (gridSelected.size) clearGridSelection(); // a selection belongs to what's on screen
-  assignFavView(on && favViewEnabled());
-  renderGrid(true);
-}
-
-// Favorites grid with free placement inside a grid that always fits the count: a favorite
-// keeps the cell it is dragged to (gaps allowed), the grid resizes when the count changes,
-// and any button now outside it is re-fitted.
-export function renderFavGrid() {
-  $("grid-empty").classList.add("hidden"); // this view has its own empty message
-  // The overhang banner belongs to a normal view; its Grow button does nothing here.
-  $("grid-overflow").classList.add("hidden");
-  syncBannerStack();
-  const favs = prompts.filter((p) => p.favorite);
-  const n = favs.length;
-  const ids = new Set(favs.map((p) => p.id));
-  const layout = favLayoutMap();
-  let changed = false;
-  for (const id of Object.keys(layout)) if (!ids.has(id)) { delete layout[id]; changed = true; }
-
-  // Size fits the count (landscape); an expert cap can pin the column count.
-  let cols = Math.max(1, Math.ceil(n / Math.max(1, Math.floor(Math.sqrt(n)))));
-  const capCols = val("favMaxCols");
-  if (capCols > 0) cols = Math.min(cols, capCols);
-  let rows = Math.max(1, Math.ceil(n / cols));
-  while (cols * rows < n) rows++; // always room for every favorite
-
-  // Placed cells outside the (re)computed grid are dropped and re-placed below,
-  // so shrinking the grid re-fits any button that fell off it.
-  const occupied = new Map();
-  for (const [id, cell] of Object.entries(layout)) {
-    if (cell[0] < cols && cell[1] < rows && !occupied.has(cellKey(cell[0], cell[1]))) {
-      occupied.set(cellKey(cell[0], cell[1]), id);
-    } else { delete layout[id]; changed = true; }
-  }
-  // Newly starred favorites (not yet placed) drop into the first free cell.
-  for (const p of favs) {
-    if (layout[p.id]) continue;
-    const cell = firstFree(occupied, cols, rows);
-    if (cell) { layout[p.id] = cell; occupied.set(cellKey(...cell), p.id); changed = true; }
-  }
-  if (changed) saveFavLayout(layout, true);
-
-  const byCell = new Map();
-  for (const p of favs) { const c = layout[p.id]; if (c) byCell.set(cellKey(c[0], c[1]), p); }
-  gridEl.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
-  gridEl.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
-  $("qg-cols").value = cols; // show (read-only) the auto-computed favorites size
-  $("qg-rows").value = rows;
-  const frag = document.createDocumentFragment();
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const cellEl = document.createElement("div");
-      cellEl.className = "cell";
-      cellEl.dataset.col = c;
-      cellEl.dataset.row = r;
-      const p = byCell.get(cellKey(c, r));
-      if (p) cellEl.appendChild(buildTile(p));
-      frag.appendChild(cellEl);
-    }
-  }
-  gridEl.innerHTML = "";
-  gridEl.appendChild(frag);
-  if (!n) {
-    const empty = document.createElement("div");
-    empty.className = "fav-empty";
-    empty.textContent = t("favViewEmpty");
-    gridEl.appendChild(empty);
-  }
-  pruneVideoCache();
-  pruneThumbCache(libThumbCache);
-  pruneThumbCache(journalThumbCache);
-  renderViews();
-  refreshFavViewUi();
-  fitAllTiles();
-}
-
-// Move a favorite to the drop cell, swapping with any occupant. Dropping on an empty cell
-// moves it there and frees the old one, so gaps are preserved.
-export async function placeFav(id, col, row) {
-  const layout = favLayoutMap();
-  const ids = new Set(prompts.filter((p) => p.favorite).map((p) => p.id));
-  for (const k of Object.keys(layout)) if (!ids.has(k)) delete layout[k];
-  const old = layout[id];
-  const occupant = Object.entries(layout).find(([oid, c]) => oid !== id && c[0] === col && c[1] === row);
-  if (occupant) { if (old) layout[occupant[0]] = old; else delete layout[occupant[0]]; }
-  layout[id] = [col, row];
-  await saveFavLayout(layout);
-  await renderGrid(true);
-}
 
 // ---- Layout normalization (active view, current grid size) ----
 export function firstFree(occupied, cols, rows) {
@@ -332,8 +197,6 @@ export async function renderGrid(skipFetch = false) {
     }
   }
   armVaultRelock();
-  if (favView && !favViewEnabled()) assignFavView(false); // setting switched off underneath us
-  if (favView) { renderFavGrid(); return; }
   const view = activeView();
   // A colored border around the grid itself (expert option, default off) reuses the view's own
   // color, refreshed on every render so it never shows a stale color after switching views.
@@ -412,7 +275,6 @@ export async function renderGrid(skipFetch = false) {
   pruneThumbCache(libThumbCache);
   pruneThumbCache(journalThumbCache);
   renderViews();
-  refreshFavViewUi();
   fitAllTiles();
 }
 
@@ -446,17 +308,15 @@ export async function switchToView(id) {
     assignSettings(await invoke("set_active_view", { id }));
   } catch (err) {
     errToast(err);
-    return; // the favorites grid stays up: it is still what is drawn
+    return;
   }
-  assignFavView(false); // picking a normal view leaves the favorites grid
   if (gridSelected.size) clearGridSelection(); // a selection belongs to what's on screen
   await renderGrid(true); // prompts unchanged, settings already fresh
 }
 
 export function viewTabEl(v) {
   const btn = document.createElement("button");
-  // While the favorites view is open, no normal view is the active one.
-  btn.className = "view-btn" + (!favView && v.id === settings.active_view ? " active" : "");
+  btn.className = "view-btn" + (v.id === settings.active_view ? " active" : "");
   btn.dataset.viewId = v.id;
   if (btn.classList.contains("active")) btn.setAttribute("aria-current", "true");
   if (v.color) {
@@ -880,7 +740,6 @@ async function applyViewGrid(view, cols, rows) {
 export function bindViews() {
   // Quick grid-size control (top-right of the layout, active view).
   const applyQuickGrid = async () => {
-    if (favView) return; // favorites grid sizes itself; the control is read-only there
     const view = activeView();
     const cols = clampGrid($("qg-cols").value, view.cols);
     const rows = clampGrid($("qg-rows").value, view.rows);
@@ -893,7 +752,6 @@ export function bindViews() {
   // Overhang row: grow the grid one step at a time, capped at gridMax, until the view has
   // enough cells for every member (or it hits the cap, and the row stays; nothing was lost).
   $("grid-overflow-grow").addEventListener("click", async () => {
-    if (favView) return;
     const view = activeView();
     const gm = val("gridMax");
     let cols = view.cols;
@@ -948,24 +806,6 @@ export function bindViews() {
     }
   });
 
-  // Favorites view: setting enables the header star; the star toggles the grid.
-  $("opt-favview").addEventListener("change", (e) => {
-    const on = e.target.checked;
-    settings.ui_flags = { ...(settings.ui_flags || {}), favViewButton: on };
-    invoke("set_ui_flag", { key: "favViewButton", enabled: on }).catch((err) => {
-      // A refused write: put the switch and the header star back as they were.
-      settings.ui_flags = { ...(settings.ui_flags || {}), favViewButton: !on };
-      e.target.checked = !on;
-      applyFlags();
-      refreshFavViewUi();
-      errToast(err);
-    });
-    if (!on && favView) assignFavView(false);
-    applyFlags();
-    refreshFavViewUi();
-    renderGrid(true);
-  });
-  $("fav-view-btn").addEventListener("click", () => setFavView(!favView));
 }
 
 // Three onboarding examples: placeholder, image, Markdown. Text comes from i18n.js (LANG is

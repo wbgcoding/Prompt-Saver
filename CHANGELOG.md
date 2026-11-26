@@ -60,6 +60,13 @@ A maintenance release: a full pass over the code fixed many small faults in savi
 
 <!-- release-notes:end -->
 
+### Removed
+
+- **Favorites view.** The separate grid of starred prompts, its header star, its Settings switch and its
+  column cap in the Expert menu are gone. Stars stay: the tile badge and the library's star filter still
+  show favorites, and stored favorites view settings are dropped on the next start.
+- **Library tile view.** The library stays a list; the Tiles button and its expert settings are gone.
+
 ## 3.1.0 (2026-10-31)
 
 New in 3.1: tags, custom themes, folders for grid tiles, view tabs and

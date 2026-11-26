@@ -1,11 +1,11 @@
 // Copying a prompt: usage log, formatted copy, variable paste, keyboard focus ring and
 // close-on-copy.
-import { $, ctxEl, errToast, favView, flag, gridEl, invoke, KB_FOCUS_FADE_MS, optFlag, prompts, t, toast, val } from "./core.js";
+import { $, ctxEl, errToast, flag, gridEl, invoke, KB_FOCUS_FADE_MS, optFlag, prompts, t, toast, val } from "./core.js";
 import { COOLDOWN_MS } from "./copyDefaults.js";
 import { copyFormattedChecked, copyTextChecked, playCopySound } from "./floatShared.js";
 import { dialogTokens, peekRotatedText, resolveVars, varsWindowPending } from "./promptVars.js";
 import { renderMarkdown } from "./markdown.js";
-import { activeView, favLayoutMap, layoutOf, miniMenu } from "./views.js";
+import { activeView, layoutOf, miniMenu } from "./views.js";
 import { chainLock, chainMode, chainSel, onChainClick, setChainLock, setChainMode, toggleChainPick } from "./chain.js";
 import { autoPasteNow, showCopied } from "./tiles.js";
 import { copyResolved, readyForCopy } from "./library.js";
@@ -171,14 +171,13 @@ export function clearKbFocus(fade) {
   }
 }
 
-// The cells the arrow keys walk: the layout the grid shows (the favorites view lays out from
-// favLayoutMap(), not the active view) plus the grid-folder cells, read from the drawn cells.
+// The cells the arrow keys walk: the layout the grid shows plus the grid-folder cells, read from
+// the drawn cells.
 export function kbNavMap() {
-  const layout = { ...(favView ? favLayoutMap() : layoutOf(activeView())) };
+  const layout = { ...layoutOf(activeView()) };
   // A placed prompt that is not drawn (an archived one keeps its cell) cannot hold the focus ring.
   const drawn = new Set([...gridEl.querySelectorAll(".tile")].map((el) => el.dataset.id));
   for (const id of Object.keys(layout)) if (!drawn.has(id)) delete layout[id];
-  if (favView) return layout;
   for (const el of gridEl.querySelectorAll(".folder-tile")) {
     const cell = el.closest(".cell");
     if (cell) layout[FOLDER_KEY + el.dataset.folderId] = [Number(cell.dataset.col), Number(cell.dataset.row)];

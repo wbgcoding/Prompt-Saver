@@ -1,7 +1,7 @@
 // Settings dialog: export and import, data wipe, scale presets, settings apply and reload.
 import { $, appVersion, armButton, assignSettings, DISARM_MS, disarmButton, errText, errToast, flag, invoke, LANG, libraryEl, LOCK_SVG, modal, PASSWORD_MIN_CHARS, setLang, setLangSelect, setStatusText, settings, settingsEl, SIZE_MAX, SIZE_MIN, SIZE_STEP, t, TAKEOVER_SVG, toast, val, withTaskbarBusy } from "./core.js";
 import { confirmSecretExport, renderLibrary } from "./library.js";
-import { favViewEnabled, refreshFavViewUi, renderGrid, seedExamplesIfNeeded } from "./views.js";
+import { renderGrid, seedExamplesIfNeeded } from "./views.js";
 import { applyBars, applyI18n, wireClearButtons } from "./windowChrome.js";
 import { applyTheme, applyTileStyle, fillThemeSelect, loadPalette, openThemeEditor, THEME_EDITOR_ENTRY } from "./theme.js";
 import { fmtBytes } from "./floatShared.js";
@@ -792,8 +792,6 @@ export function syncSettingsControls() {
     syncStartMinRow();
     refreshAutostartEffective();
     $("opt-ontop").checked = settings.always_on_top === true;
-    $("opt-favview").checked = favViewEnabled();
-    refreshFavViewUi();
     $("pin-top").classList.toggle("active", settings.always_on_top === true);
     $("pin-top").setAttribute("aria-pressed", String(settings.always_on_top === true));
     $("opt-autoupdate").checked = settings.auto_update !== false;

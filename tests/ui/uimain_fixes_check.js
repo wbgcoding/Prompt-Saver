@@ -124,13 +124,9 @@ section(() => {
   const tiles = [{ dataset: { id: "a" } }, { dataset: { id: "c" } }];
   const gridEl = { querySelectorAll: (sel) => (sel === ".tile" ? tiles : []) };
   const ctx = run(`${extractBlock(src, "export function kbNavMap(").replace("export ", "")}\nthis.api = { kbNavMap };`, {
-    favView: false, favLayoutMap: () => ({}), layoutOf: () => ({ a: [0, 0], b: [1, 0], c: [2, 0] }), activeView: () => "v", gridEl, FOLDER_KEY: "folder:", Number,
+    layoutOf: () => ({ a: [0, 0], b: [1, 0], c: [2, 0] }), activeView: () => "v", gridEl, FOLDER_KEY: "folder:", Number,
   });
   check(Object.keys(ctx.api.kbNavMap()), ["a", "c"], "the hidden prompt is skipped");
-  const fav = run(`${extractBlock(src, "export function kbNavMap(").replace("export ", "")}\nthis.api = { kbNavMap };`, {
-    favView: true, favLayoutMap: () => ({ a: [0, 0], b: [1, 0] }), layoutOf: () => ({}), activeView: () => "v", gridEl, FOLDER_KEY: "folder:", Number,
-  });
-  check(Object.keys(fav.api.kbNavMap()), ["a"], "the favorites view skips it too");
 });
 
 if (problems.length) {

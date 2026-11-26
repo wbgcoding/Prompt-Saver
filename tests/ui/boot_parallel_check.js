@@ -54,6 +54,8 @@ async function journal() {
     const ctx = {
       invoke: c.invoke,
       flag: () => false,
+      savedSortMode: () => "new",
+      journalSortGroups: (m) => m === "grouped",
       val: () => 50,
       JOURNAL_ROWS_MAX: 200,
       journalLog: null,
