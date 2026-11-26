@@ -292,8 +292,7 @@ export function syncJournalSourceBar(on) {
   $("journal-source-field").classList.toggle("hidden", !on);
   $("clip-toggle").classList.toggle("hidden", !on);
   const watching = optFlag("clipWatcher");
-  $("clip-toggle").classList.toggle("active", watching);
-  $("clip-toggle").querySelector(".clip-toggle-label").textContent = t(watching ? "clipWatchOn" : "clipWatchOff");
+  $("clip-toggle-box").checked = watching;
   $("journal-source").value = journalSource;
 }
 
@@ -472,8 +471,8 @@ export async function resetAndLoadJournal() {
 }
 
 export function bindJournal() {
-  // Pause/resume recording copies from other apps straight from the copy history.
-  $("clip-toggle").addEventListener("click", async () => {
+  // Switch recording copies from other apps on or off straight from the copy history.
+  $("clip-toggle-box").addEventListener("change", async () => {
     const on = !optFlag("clipWatcher");
     settings.ui_flags = { ...(settings.ui_flags || {}), clipWatcher: on };
     let accepted = true;
