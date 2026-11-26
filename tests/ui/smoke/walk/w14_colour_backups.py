@@ -765,6 +765,18 @@ SECTION = """\
     } else {
       const field = document.getElementById('confirm-input');
       if (field.type !== 'password') out.errors.push('password field is not masked');
+      // 440: the reveal eye is an ordinary tab stop right after the field, inside the dialog's
+      // focus trap (same selector), and it names itself for a screen reader.
+      {
+        const eye440 = document.getElementById('confirm-input-eye');
+        const stops440 = [...document.getElementById('confirm-modal').querySelectorAll('button, input, [tabindex]:not([tabindex="-1"]), select, textarea, a[href]')]
+          .filter((el) => !el.disabled && el.offsetParent !== null);
+        if (eye440.tabIndex !== 0) out.errors.push('440: the password eye is not a tab stop (tabIndex ' + eye440.tabIndex + ')');
+        if (stops440.indexOf(eye440) !== stops440.indexOf(field) + 1) out.errors.push('440: Tab from the password field does not land on the eye');
+        eye440.focus();
+        if (document.activeElement !== eye440) out.errors.push('440: the password eye cannot take focus');
+        if (!eye440.getAttribute('aria-label')) out.errors.push('440: the password eye has no accessible name');
+      }
       document.getElementById('confirm-input-eye').click();
       if (field.type !== 'text') out.errors.push('the eye does not reveal the password');
       document.getElementById('confirm-input-eye').click();
