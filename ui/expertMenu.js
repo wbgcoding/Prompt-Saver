@@ -203,12 +203,15 @@ export const EXPERT_DROPDOWNS = {
       await persistUiText("voiceLang", v);
     },
   },
-  // Which engine turns speech into text: Windows' online recognition or the local Whisper model.
-  // The Whisper entry is greyed out on a processor without AVX2 (whisperCatalogCache.supported).
+  // Which engine turns speech into text: the local Whisper model or Windows' online recognition.
+  // A fresh install starts on Whisper (the backend seeds it) and Windows only by choice; a value
+  // that was never written belongs to an install from before and reads as Windows, so it keeps
+  // working as it did. The Whisper entry is greyed out on a processor without AVX2
+  // (whisperCatalogCache.supported), where Windows is the default.
   voiceEngine: {
     label: "voiceEngine",
     gate: "voice",
-    def: "windows",
+    get def() { return whisperCatalogCache?.supported === false ? "windows" : "whisper"; },
     options: () => [["windows", t("voiceEngineWindows")], ["whisper", t("voiceEngineWhisper")]],
     disabled: (v) => v === "whisper" && whisperCatalogCache?.supported === false,
     hint: () => (whisperCatalogCache?.supported === false ? t("voiceWhisperCpu") : ""),

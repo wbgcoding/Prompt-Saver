@@ -108,6 +108,8 @@ export const SIZE_MIN = 10; // text size range, steps of 2 (keep in sync with ba
 export const SIZE_MAX = 40;
 export const SIZE_STEP = 2;
 export const DISARM_MS = 3000; // confirm-button auto-disarm delay
+// The shortest vault or backup password the window accepts; the backend enforces the same count.
+export const PASSWORD_MIN_CHARS = 15;
 
 export const clampGrid = (n, fallback) =>
   Math.min(val("gridMax"), Math.max(1, Math.round(Number(n) || fallback)));

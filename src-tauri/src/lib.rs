@@ -235,6 +235,14 @@ use import_export::*;
 mod vault;
 use vault::*;
 
+mod vault_keys;
+use vault_keys::*;
+
+mod vault_renew;
+// The command is reached by its path; the unit tests use the helpers through `super::*`.
+#[cfg(test)]
+use vault_renew::*;
+
 mod logging;
 use logging::*;
 
@@ -883,6 +891,10 @@ pub fn run() {
             settings_cmds::prompt_image,
             vault::secret_vault_status,
             vault::secret_vault_unlock,
+            vault::secret_recovery_save,
+            vault::secret_recovery_offered,
+            vault::secret_recovery_unlock,
+            vault_renew::secret_vault_renew,
             vault::set_prompt_secret,
             settings_cmds::launcher_items,
             theme::current_theme,

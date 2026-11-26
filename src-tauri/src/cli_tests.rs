@@ -684,7 +684,7 @@ fn settings_set_refuses_every_key_with_its_own_dedicated_writer() {
     let mut store = fixture_store();
     let dir = std::env::temp_dir();
     for key in [
-        "syncDir", "recordingDir", "screenshotDir", "videoExportDir", "backupDir", "secretVaultSalt", "secretVaultVerify",
+        "syncDir", "recordingDir", "screenshotDir", "videoExportDir", "backupDir", "secretVaultSalt", "secretVaultVerify", "secretVaultWrap", "secretVaultRecovery", "secretVaultRecoveryAsked",
         "backupPw", "remoteNetworkFilter", "remoteApi", "remoteAllowedRanges", "remotePort", "remoteRateLimit", "remoteTlsShortLived",
         "clipWatcher", "urlSchemeCopyAllowed", "urlScheme", "demoMode", "promptSync",
         "voiceOnlineOk",
@@ -703,7 +703,7 @@ fn settings_set_refuses_every_key_with_its_own_dedicated_writer() {
 fn settings_get_and_get_keep_the_vault_material_to_themselves() {
     let mut store = fixture_store();
     let dir = std::env::temp_dir();
-    for key in ["secretVaultSalt", "secretVaultVerify", "backupPw"] {
+    for key in ["secretVaultSalt", "secretVaultVerify", "secretVaultWrap", "secretVaultRecovery", "secretVaultRecoveryAsked", "backupPw"] {
         store.settings.ui_texts.insert(key.to_string(), "sealed-bytes".to_string());
         let got = run_cmd(&mut store, &dir, &["settings", "get", key]);
         assert_ne!(got.code, 0, "{key} must not be readable here");

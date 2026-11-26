@@ -10,7 +10,7 @@ const BACKUP_BODY: &str = r#"{"prompts":[{"id":"fx1","title":"Fixture","text":"b
 const ENTRY_TEXT: &str = "Hallo {#{Kunde}#} \u{e4}\u{20ac} fixture row";
 
 fn fixture_key() -> [u8; 32] {
-    *secret_derive_key("fixture-pw", b"0123456789abcdef").expect("derive")
+    *secret_derive_key("fixture-pw", b"0123456789abcdef", KDF_V1).expect("derive")
 }
 
 #[test]

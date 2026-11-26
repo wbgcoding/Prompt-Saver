@@ -640,7 +640,7 @@ fn a_full_import_that_switches_ocr_index_off_erases_prompt_and_trash_text() {
 
 #[test]
 fn the_generic_text_setter_refuses_every_row_with_a_dedicated_writer() {
-    for k in ["remoteAllowedRanges", "remotePasswordHash", "backupPw", "secretVaultSalt", "secretVaultVerify", "remoteTlsKey", "screenshotDir", "syncDir"] {
+    for k in ["remoteAllowedRanges", "remotePasswordHash", "backupPw", "secretVaultSalt", "secretVaultVerify", "secretVaultWrap", "secretVaultRecovery", "remoteTlsKey", "screenshotDir", "syncDir"] {
         assert!(is_generic_text_write_denied(k), "{k} must not be writable generically");
     }
     for k in ["recentSearches", "pinnedSearches", "varDefaults", "pickHistory"] {
@@ -1369,4 +1369,44 @@ fn the_backup_list_runs_off_the_runtime() {
     let spawn = body.find("spawn_blocking").expect("list_backups spawns a blocking worker");
     let list = body.find("list_backups_impl(").expect("list_backups lists the folder");
     assert!(spawn < list, "the folder listing must run on a blocking worker");
+}
+
+fn vault_rows_settings(rows: &[(&str, &str)]) -> Settings {
+    let mut s = Settings::default();
+    for (k, v) in rows {
+        s.ui_texts.insert(k.to_string(), v.to_string());
+    }
+    s
+}
+
+#[test]
+fn a_snapshot_restore_keeps_the_vault_rows_that_work_when_it_is_the_same_vault() {
+    let local = vault_rows_settings(&[
+        (SECRET_ID_KEY, "id-1"),
+        (SECRET_SALT_KEY, "salt-new"),
+        (SECRET_VERIFY_KEY, "verify-new"),
+        (SECRET_WRAP_KEY, "wrap-new"),
+        (SECRET_RECOVERY_KEY, "rec-new"),
+    ]);
+    let same = vault_rows_settings(&[(SECRET_ID_KEY, "id-1"), (SECRET_SALT_KEY, "salt-old"), (SECRET_VERIFY_KEY, "verify-old")]);
+    let other = vault_rows_settings(&[(SECRET_ID_KEY, "id-2"), (SECRET_SALT_KEY, "salt-x"), (SECRET_VERIFY_KEY, "verify-x")]);
+    for (theirs, keeps_local) in [(&same, true), (&other, false)] {
+        let want = if keeps_local { &local } else { theirs };
+        let (target, staged) = consent_restore_pair("vault-full", &local, Some(theirs));
+        keep_machine_in_staged(&target, &staged).unwrap();
+        let after = read_settings_row(&Connection::open(&staged).unwrap(), "main").unwrap();
+        for row in SECRET_VAULT_KEYS {
+            assert_eq!(after.ui_texts.get(row), want.ui_texts.get(row), "whole snapshot, same vault {keeps_local}: {row}");
+        }
+        let _ = std::fs::remove_file(&target);
+        let _ = std::fs::remove_file(&staged);
+        let (target, staged) = consent_restore_pair("vault-data", &local, Some(theirs));
+        restore_selective(&target, &staged, "data").unwrap();
+        let after = read_settings_row(&Connection::open(&target).unwrap(), "main").unwrap();
+        for row in SECRET_VAULT_KEYS {
+            assert_eq!(after.ui_texts.get(row), want.ui_texts.get(row), "data scope, same vault {keeps_local}: {row}");
+        }
+        let _ = std::fs::remove_file(&target);
+        let _ = std::fs::remove_file(&staged);
+    }
 }

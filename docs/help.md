@@ -283,7 +283,7 @@ While the local engine is still working on a phrase, a small pulsing dot marks t
 
 Right-click the microphone button for the most used voice input settings. Windows' own recognition always records from the Windows default microphone; change it in the Windows sound settings.
 
-Under Voice input in the expert menu, "Recognition" switches from Microsoft's online speech recognition to a local Whisper model that runs fully on your PC, so no audio leaves it. "Whisper models…" opens the model manager: it marks the model that suits your PC, asks once before a model is downloaded, and lets you switch between downloaded models or delete one. The first download also turns the local recognition on. With it, the text appears sentence by sentence after each pause, and you can pick the microphone. It needs a processor with AVX2. If nothing is heard, a message names that microphone and opens the sound settings; other failures (no internet connection, microphone blocked, sound too quiet) get a message of their own.
+Under Voice input in the expert menu, "Recognition" chooses between a local Whisper model that runs fully on your PC, so no audio leaves it, and Microsoft's online speech recognition. A new installation starts on Whisper: the first click on the microphone opens the model manager with the model for your PC marked. A PC without AVX2 starts on the online recognition, and an installation from before keeps the one it had. "Whisper models…" opens the model manager: it marks the model that suits your PC, asks once before a model is downloaded, and lets you switch between downloaded models or delete one. The first download also turns the local recognition on. With it, the text appears sentence by sentence after each pause, and you can pick the microphone. It needs a processor with AVX2. If nothing is heard, a message names that microphone and opens the sound settings; other failures (no internet connection, microphone blocked, sound too quiet) get a message of their own.
 
 Spoken punctuation and simple commands are turned into real characters unless
 Windows already placed them itself: "comma", "period", "question mark",
@@ -783,8 +783,20 @@ Its text and any variants are then encrypted with a vault password, asked
 once per session the first time a confidential prompt is opened or copied,
 and forgotten again on quit or after an idle timeout set in the expert menu
 (default: 15 minutes). Forgetting the vault password means those entries
-are lost for good: there is no recovery, and the setup dialog says so before
-it lets you continue. While the vault is locked, a confidential tile shows a
+are lost for good, unless a recovery key file was saved: the app offers to
+save one after the first setup, and the backup manager can save a new one at
+any time (it replaces the earlier file on this PC). "Unlock with recovery
+file" in the password dialog then sets a new password for this PC's vault and
+nothing is re-encrypted. Replacing the file or resetting the password does not
+change the vault key itself: an older backup still opens with the password or
+file it was made with. "Renew vault key" in the backup manager (offered after
+a replaced file or a reset too) draws a new key, seals every confidential
+field again with it in one step, and needs a new recovery file; afterwards
+only the new password and the new file open this PC's vault, and the vault
+locks. Backups and snapshots made before the renewal are not changed: they
+still open with the old password or file, and restoring one brings the old
+vault back (the restore asks first). Delete them if someone else may know the
+old password or file. The setup dialog says all this before it lets you continue. While the vault is locked, a confidential tile shows a
 redacted bar instead of its name, does not copy, and is left out of search.
 It is also left out of Markdown sync, and out of a plain export by default;
 exporting offers a choice to keep it encrypted instead, and a full backup
@@ -1239,7 +1251,7 @@ statt es als Befehl zu erkennen. Ein optionaler globaler Kurzbefehl startet und
 stoppt eine Aufnahme, ohne das Fenster zu öffnen. Braucht ebenfalls ein
 Windows-Sprachpaket (derselbe Dialog wie bei OCR). Ein Rechtsklick auf den Mikrofon-Knopf zeigt die wichtigsten Einstellungen der Spracheingabe. Die Erkennung von Windows nimmt immer über das Standardmikrofon von Windows auf; ändern kannst du es in den Sound-Einstellungen von Windows.
 
-Im Expertenmenü unter Spracheingabe schaltet „Erkennung“ von der Online-Spracherkennung von Microsoft auf ein lokales Whisper-Modell um, das komplett auf deinem PC läuft; es verlässt also keine Aufnahme den PC. „Whisper-Modelle…“ öffnet die Modellverwaltung: Sie markiert das Modell, das zu deinem PC passt, fragt einmal vor dem Download nach und lässt dich zwischen geladenen Modellen wechseln oder eines löschen. Der erste Download schaltet die lokale Erkennung auch gleich ein. Dann erscheint der Text satzweise nach jeder Sprechpause, und du kannst das Mikrofon wählen. Sie braucht einen Prozessor mit AVX2. Wird nichts gehört, nennt eine Meldung dieses Mikrofon und öffnet die Sound-Einstellungen; andere Fehler (keine Internetverbindung, Mikrofon gesperrt, Ton zu leise) bekommen eine eigene Meldung.
+Im Expertenmenü unter Spracheingabe schaltet „Erkennung“ zwischen einem lokalen Whisper-Modell, das komplett auf deinem PC läuft, sodass keine Aufnahme den PC verlässt, und der Online-Spracherkennung von Microsoft um. Eine neue Installation startet mit Whisper: Der erste Klick auf das Mikrofon öffnet die Modellverwaltung, in der das Modell für deinen PC markiert ist. Ein PC ohne AVX2 startet mit der Online-Erkennung, und eine bestehende Installation behält ihre bisherige. „Whisper-Modelle…“ öffnet die Modellverwaltung: Sie markiert das Modell, das zu deinem PC passt, fragt einmal vor dem Download nach und lässt dich zwischen geladenen Modellen wechseln oder eines löschen. Der erste Download schaltet die lokale Erkennung auch gleich ein. Dann erscheint der Text satzweise nach jeder Sprechpause, und du kannst das Mikrofon wählen. Sie braucht einen Prozessor mit AVX2. Wird nichts gehört, nennt eine Meldung dieses Mikrofon und öffnet die Sound-Einstellungen; andere Fehler (keine Internetverbindung, Mikrofon gesperrt, Ton zu leise) bekommen eine eigene Meldung.
 
 **Sprachpakete**: Texterkennung und Spracheingabe teilen sich Windows' eigene
 Sprachpakete und denselben Installationsdialog. Die App bietet den Download beim
@@ -1589,9 +1601,13 @@ Tresor-Passwort verschlüsselt, das einmal je Sitzung abgefragt wird, sobald
 zum ersten Mal ein vertraulicher Prompt geöffnet oder kopiert wird, und beim
 Beenden oder nach einer im Expertenmenü einstellbaren Ruhezeit wieder
 vergessen wird (Vorgabe: 15 Minuten). Ein vergessenes Tresor-Passwort
-bedeutet den endgültigen Verlust dieser Einträge: Es gibt keine
-Wiederherstellung, und der Einrichtungsdialog sagt das, bevor er weitermachen
-lässt. Solange der Tresor gesperrt ist, zeigt eine vertrauliche Kachel einen
+bedeutet den endgültigen Verlust dieser Einträge, außer es wurde eine
+Wiederherstellungsdatei gespeichert: Die App bietet das nach der ersten
+Einrichtung an, und die Sicherungsverwaltung kann jederzeit eine neue speichern
+(sie ersetzt die frühere Datei). "Mit Wiederherstellungsdatei entsperren" im
+Passwortdialog setzt damit ein neues Passwort; das alte funktioniert dann nicht
+mehr, und nichts wird neu verschlüsselt. Der Einrichtungsdialog sagt das, bevor
+er weitermachen lässt. Solange der Tresor gesperrt ist, zeigt eine vertrauliche Kachel einen
 abgedeckten Balken statt ihres Namens, kopiert nicht und bleibt bei der Suche
 außen vor. Sie bleibt auch bei der Markdown-Synchronisierung außen vor und
 wird bei einem einfachen Export standardmäßig ausgelassen; der Export bietet

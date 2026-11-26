@@ -163,6 +163,11 @@ const SECRET_REAL_TEXT = "REAL_TEXT_MARKER";
 let SECRET_UNLOCKED = false;
 let SECRET_CONFIGURED = false;
 let SECRET_PASSWORD = null;
+// A recovery file was saved / the one-time offer to save one was shown. A vault set up in an
+// earlier session counts as offered, unless a page asks for the offer (__SECRET_NOT_OFFERED__).
+let SECRET_RECOVERY = false;
+let SECRET_RECOVERY_AT = null;
+let SECRET_OFFERED = false;
 let SECRET_EXPIRES_AT = 0;
 // Opening the vault starts the idle timeout when the page asks for one.
 function secretOpened() {
@@ -186,6 +191,8 @@ if (window.__SECRET_TEST__) {
   if (window.__SECRET_PRECONFIGURED__) {
     SECRET_CONFIGURED = true;
     SECRET_PASSWORD = "right";
+    SECRET_OFFERED = !window.__SECRET_NOT_OFFERED__;
+    SECRET_RECOVERY = !!window.__SECRET_HAS_RECOVERY__;
   }
 }
 // Presents a prompt the way the real backend's slim_prompts does: blanked
@@ -432,11 +439,53 @@ const RESULTS = {
     remaining_secs: SECRET_UNLOCKED && SECRET_EXPIRES_AT
       ? Math.max(0, Math.ceil((SECRET_EXPIRES_AT - Date.now()) / 1000))
       : null,
+    recovery: SECRET_RECOVERY,
+    recovery_offered: SECRET_OFFERED,
+    recovery_at: SECRET_RECOVERY ? SECRET_RECOVERY_AT : null,
   }),
+  // The recovery commands only model the answers (the file dialogs and the crypto are the
+  // backend's): __RECOVERY_CANCEL__ stands for a dismissed file dialog, __RECOVERY_FAIL__
+  // for the error the unlock with a file ends in.
+  secret_recovery_save: (a) => {
+    if (!SECRET_UNLOCKED) throw "locked";
+    if (!a || a.password !== SECRET_PASSWORD) throw "wrong-password";
+    if (window.__RECOVERY_CANCEL__) throw "canceled";
+    SECRET_RECOVERY = true;
+    SECRET_RECOVERY_AT = Math.floor(Date.now() / 1000);
+    SECRET_OFFERED = true;
+    return null;
+  },
+  // Renewing: the password is asked again, a password under the minimum cannot be kept for the
+  // renewed vault, and the session ends afterwards (the real command re-seals the data).
+  secret_vault_renew: (a) => {
+    if (!SECRET_UNLOCKED) throw "locked";
+    if (!a || a.password !== SECRET_PASSWORD) throw "wrong-password";
+    const chosen = a.newPassword || a.password;
+    if ([...chosen].length < 15) throw "password-too-short";
+    if (window.__RECOVERY_CANCEL__) throw "canceled";
+    SECRET_PASSWORD = chosen;
+    SECRET_RECOVERY = true;
+    SECRET_RECOVERY_AT = Math.floor(Date.now() / 1000);
+    SECRET_OFFERED = true;
+    SECRET_UNLOCKED = false;
+    SECRET_EXPIRES_AT = 0;
+    return null;
+  },
+  secret_recovery_offered: () => { SECRET_OFFERED = true; return null; },
+  secret_recovery_unlock: (a) => {
+    if (!a || !a.newPassword) throw "invalid-password";
+    if ([...a.newPassword].length < 15) throw "password-too-short";
+    if (window.__RECOVERY_CANCEL__) throw "canceled";
+    if (window.__RECOVERY_FAIL__) throw window.__RECOVERY_FAIL__;
+    SECRET_PASSWORD = a.newPassword;
+    secretOpened();
+    return null;
+  },
   secret_vault_unlock: (a) => {
     const pw = a && a.password;
     if (!pw) throw new Error("password-required");
     if (!SECRET_CONFIGURED) {
+      if ([...pw].length < 15) throw "password-too-short";
       SECRET_PASSWORD = pw;
       SECRET_CONFIGURED = true;
       secretOpened();
@@ -827,7 +876,8 @@ const RESULTS = {
   // Always hands back the same session id -- the probe fires voice-partial/
   // voice-text/voice-stopped/voice-error itself via window.__FIRE__, there is
   // no real recognizer here to drive them.
-  voice_start: () => ({ id: 1, lang: "en-US" }),
+  // window.__VOICE_START_FAIL__ makes the start fail with that code (e.g. no Whisper model yet).
+  voice_start: () => { if (window.__VOICE_START_FAIL__) throw window.__VOICE_START_FAIL__; return { id: 1, lang: "en-US" }; },
   voice_stop: () => null,
   voice_enable_online_speech: () => { SETTINGS.ui_flags = { ...SETTINGS.ui_flags, voiceOnlineOk: true }; return null; },
   // The local Whisper engine: a catalog that recommends "small", models a probe marks as

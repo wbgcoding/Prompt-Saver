@@ -1,14 +1,15 @@
 // Backup dialog: storage and retention panels, restore and selective restore.
-import { $, armButton, DISARM_MS, disarmButton, EMPTY_VALUE, errText, errToast, flag, gateOpen, invoke, LANG, LOCK_SVG, optFlag, saveState, settings, settingsEl, t, toast, undoToast, val, withTaskbarBusy } from "./core.js";
+import { $, armButton, DISARM_MS, PASSWORD_MIN_CHARS, disarmButton, EMPTY_VALUE, errText, errToast, flag, gateOpen, invoke, LANG, LOCK_SVG, optFlag, saveState, settings, settingsEl, t, toast, undoToast, val, withTaskbarBusy } from "./core.js";
 import { applyFlags, applyValues, rowResetBtn, showSettingsPage, withTip } from "./expertMenu.js";
 import { EXPERT_SELECTS, EXPERT_VALUES } from "./expertConfig.js";
 import { openScreenshotManager, openVideoCleanup } from "./recordingTools.js";
 import { collapsibleHead, numRow, PROMPT_TYPE_LABELS, recordToolUsage } from "./management.js";
 import { fmtBytes, fmtUnit } from "./floatShared.js";
 import { restoreClipInbox } from "./journal.js";
-import { runExportAll, runImportAll } from "./settingsPanel.js";
+import { runExportAll, runExportForOtherPc, runImportAll } from "./settingsPanel.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { confirmDialog, EYE_SVG } from "./dialog.js";
+import { offerVaultRenew, recoverySavedOn, renewVaultKey, saveSecretRecoveryKey } from "./editor.js";
 import { wireClearButtons } from "./windowChrome.js";
 
 // ---- Backups & restore ----
@@ -476,7 +477,54 @@ export async function renderBackupPanel(body) {
   overview.appendChild(await backupFolderRow(body));
   body.appendChild(overview);
 
-  const set = document.createElement("div"); set.className = "backup-settings backup-card-grid";
+  // The library is sealed with the Windows account, so a reinstall or another PC can only read
+  // an exported backup: say so here, next to the button that makes one with a password.
+  const bindCard = card(t("backupSecBinding"), "backup-bind-card");
+  const bindInfo = document.createElement("p"); bindInfo.className = "modal-hint"; bindInfo.textContent = t("backupBindInfo");
+  const otherPcBtn = document.createElement("button");
+  otherPcBtn.type = "button"; otherPcBtn.id = "backup-for-other-pc"; otherPcBtn.className = "ghost-btn";
+  otherPcBtn.dataset.settingRow = "backup-for-other-pc";
+  otherPcBtn.textContent = t("backupForOtherPc");
+  otherPcBtn.addEventListener("click", async () => { await runExportForOtherPc(); renderBackupPanel(body); });
+  bindCard.append(bindInfo, otherPcBtn);
+  body.appendChild(bindCard);
+
+  // A vault of confidential prompts has no reset: the recovery file is the only way back in
+  // after a forgotten password, so it can be saved again from here at any time.
+  const vault = flag("secretPrompts") ? await invoke("secret_vault_status").catch(() => null) : null;
+  if (vault && vault.configured) {
+    const recCard = card(t("backupSecRecovery"), "backup-bind-card");
+    const recInfo = document.createElement("p"); recInfo.className = "modal-hint"; recInfo.textContent = t("backupRecoveryInfo");
+    const recBtn = document.createElement("button");
+    recBtn.type = "button"; recBtn.id = "backup-recovery-save"; recBtn.className = "ghost-btn";
+    recBtn.dataset.settingRow = "backup-recovery-save";
+    recBtn.textContent = t("secretRecoverySave");
+    recBtn.addEventListener("click", async () => {
+      const pw = await saveSecretRecoveryKey();
+      if (pw) {
+        // A replaced file leaves the vault key as it was: the renewal is offered next to it, with
+        // the password just given. The first file of a vault has nothing to renew.
+        if (vault.recovery) await offerVaultRenew(pw);
+        renderBackupPanel(body);
+      }
+    });
+    const recDate = document.createElement("p"); recDate.className = "modal-hint"; recDate.id = "backup-recovery-date";
+    recDate.textContent = recoverySavedOn(vault.recovery_at) || (vault.recovery ? "" : t("backupRecoveryNone"));
+    // The key itself stays as it is when the file or the password changes; this replaces it.
+    const renewInfo = document.createElement("p"); renewInfo.className = "modal-hint"; renewInfo.id = "backup-renew-info";
+    renewInfo.textContent = t("backupRenewInfo");
+    const renewBtn = document.createElement("button");
+    renewBtn.type = "button"; renewBtn.id = "backup-vault-renew"; renewBtn.className = "ghost-btn";
+    renewBtn.dataset.settingRow = "backup-vault-renew";
+    renewBtn.textContent = t("backupRenewBtn");
+    renewBtn.addEventListener("click", async () => {
+      if (await renewVaultKey()) renderBackupPanel(body);
+    });
+    recCard.append(recInfo, recDate, recBtn, renewInfo, renewBtn);
+    body.appendChild(recCard);
+  }
+
+  const set =document.createElement("div"); set.className = "backup-settings backup-card-grid";
   const left = card(t("backupSecSchedule"), "backup-schedule");
   const right = card(t("backupSecKeep"), "backup-keep");
   set.append(left, right);
@@ -600,6 +648,13 @@ export async function renderBackupPanel(body) {
   let hasPw = hadPw; // placeholder + the remove button follow this (syncPwButtons)
   pwIn.value = backupPwDraft; // survives the re-render a setting change triggers
   pwIn.addEventListener("input", () => { backupPwDraft = pwIn.value; });
+  // The repeat field is never kept as a draft: a re-render asks for it again.
+  const pwWrap2 = document.createElement("div"); pwWrap2.className = "backup-pw-wrap";
+  const pwIn2 = document.createElement("input");
+  pwIn2.type = "password"; pwIn2.className = "modal-input"; pwIn2.maxLength = 128;
+  pwIn2.autocomplete = "new-password";
+  pwIn2.placeholder = t("pwConfirmPh");
+  pwWrap2.appendChild(pwIn2);
   const eye = document.createElement("button");
   eye.type = "button"; eye.className = "icon-btn backup-pw-eye";
   eye.title = t("showPassword");
@@ -610,6 +665,7 @@ export async function renderBackupPanel(body) {
   eye.addEventListener("click", () => {
     const show = pwIn.type === "password";
     pwIn.type = show ? "text" : "password";
+    pwIn2.type = pwIn.type;
     eye.title = t(show ? "hidePassword" : "showPassword");
     eye.setAttribute("aria-label", t(show ? "hidePassword" : "showPassword"));
   });
@@ -629,13 +685,17 @@ export async function renderBackupPanel(body) {
   save.addEventListener("click", async () => {
     const pw = pwIn.value;
     if (!pw) { toast(t("backupPasswordEmpty")); return; }
+    if ([...pw].length < PASSWORD_MIN_CHARS) { toast(t("errPasswordTooShort")); return; }
+    if (pw !== pwIn2.value) { toast(t("errPasswordMismatch")); return; }
     try {
-      await invoke("set_backup_password", { password: pw });
+      await invoke("set_backup_password", { password: pw, confirm: pwIn2.value });
       toast(t("backupPasswordWarn"));
       hasPw = true;
       backupPwDraft = "";
       pwIn.value = "";
+      pwIn2.value = "";
       pwIn.type = "password";
+      pwIn2.type = "password";
       syncPwButtons();
     } catch (e) { errToast(e); }
   });
@@ -651,12 +711,14 @@ export async function renderBackupPanel(body) {
     });
     if (!ok) return;
     try {
-      await invoke("set_backup_password", { password: "" });
+      await invoke("set_backup_password", { password: "", confirm: "" });
       toast(t("backupPasswordCleared"));
       hasPw = false;
       backupPwDraft = "";
       pwIn.value = "";
+      pwIn2.value = "";
       pwIn.type = "password";
+      pwIn2.type = "password";
       syncPwButtons();
     } catch (e) { errToast(e); }
   });
@@ -665,7 +727,7 @@ export async function renderBackupPanel(body) {
   // Field and both buttons stay on one line, so the row spans both columns:
   // neither column alone is wide enough for all three.
   const pwControls = document.createElement("div"); pwControls.className = "backup-pw-controls";
-  pwControls.append(pwWrap, save, remove);
+  pwControls.append(pwWrap, pwWrap2, save, remove);
   pwRow.append(pwControls);
   const pwCard = card(pwLabel.textContent, "backup-pw-card");
   pwCard.appendChild(pwRow);
@@ -674,7 +736,7 @@ export async function renderBackupPanel(body) {
   // that is easy to miss.
   const pwWarn = document.createElement("p");
   pwWarn.className = "modal-hint backup-pw-hint";
-  pwWarn.textContent = t("backupPasswordForgetWarn");
+  pwWarn.textContent = `${t("backupPasswordForgetWarn")} ${t("backupPasswordMinHint")}`;
   pwCard.appendChild(pwWarn);
   body.appendChild(set);
 
@@ -781,14 +843,21 @@ export async function renderBackupPanel(body) {
 // second one in parallel would rotate the chosen snapshot away and relaunch twice. A cancel
 // or an error clears the flag so the user can retry.
 let restoreBusy = false;
-export async function restoreBackup(name) {
+// `vaultOther` (the content viewer already knows it) says the snapshot holds a different vault
+// than this PC has now; undefined = ask.
+export async function restoreBackup(name, vaultOther) {
   if (restoreBusy) return;
   restoreBusy = true;
   try {
+    if (vaultOther === undefined) {
+      vaultOther = await invoke("backup_contents", { name }).then((d) => !!(d && d.vault_other)).catch(() => false);
+    }
     // Both checked (the default) = full "all" restore; only one checked = selective merge;
     // the dialog refuses zero checked.
     const ok = await confirmDialog({
-      title: t("backupRestore"), message: t("backupRestoreConfirm"), confirmLabel: t("backupRestore"),
+      title: t("backupRestore"),
+      message: vaultOther ? `${t("backupRestoreConfirm")} ${t("backupRestoreVaultOther")}` : t("backupRestoreConfirm"),
+      confirmLabel: t("backupRestore"),
       checkboxes: [
         { key: "data", label: t("backupRestoreData"), checked: true },
         { key: "settings", label: t("backupRestoreSettings"), checked: true },
@@ -832,7 +901,7 @@ export async function renderBackupContent(box, name) {
   search.placeholder = t("backupContentSearch");
   const restoreBtn = document.createElement("button");
   restoreBtn.type = "button"; restoreBtn.className = "ghost-btn"; restoreBtn.textContent = t("backupRestore");
-  restoreBtn.addEventListener("click", () => restoreBackup(name));
+  restoreBtn.addEventListener("click", () => restoreBackup(name, !!data.vault_other));
   toolbar.append(search, restoreBtn);
   box.appendChild(toolbar);
 

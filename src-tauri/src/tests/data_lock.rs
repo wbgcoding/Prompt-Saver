@@ -1744,15 +1744,21 @@ fn the_leftover_sweep_knows_the_per_call_copy_names() {
 }
 
 // The unlock seals version rows in the database: a read-only instance must not do that in the
-// folder another machine owns (the AppHandle-bound command has no harness, so the source is checked).
+// folder another machine owns (the AppHandle-bound step has no harness, so the source is checked).
+// Both ways in, the password and the recovery file, end in the same step.
 #[test]
 fn unlocking_the_vault_seals_versions_only_through_the_write_gate() {
     let src = include_str!("../vault.rs").replace("\r\n", "\n");
-    let start = src.find("fn secret_vault_unlock(").expect("secret_vault_unlock");
+    for entry in ["fn secret_vault_unlock(", "fn secret_recovery_unlock("] {
+        let at = src.find(entry).expect(entry);
+        let end = at + src[at..].find("\n}\n").expect("end of fn");
+        assert!(src[at..end].contains("complete_unlock("), "{entry} must finish through the shared unlock step");
+    }
+    let start = src.find("fn complete_unlock(").expect("complete_unlock");
     let body = &src[start..start + src[start..].find("\n}\n").expect("end of fn")];
     let seal = body.find("seal_confidential_versions(").expect("the unlock seals versions");
     let opener = &body[..seal];
-    assert!(opener.trim_end().rsplit('\n').take(3).any(|l| l.contains("db_conn_write(&app)")), "the connection must come from db_conn_write");
+    assert!(opener.trim_end().rsplit('\n').take(3).any(|l| l.contains("db_conn_write(")), "the connection must come from db_conn_write");
 }
 
 // The demo start arguments: the last of --demo / --demo-off wins, anything else is ignored.

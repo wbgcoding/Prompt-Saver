@@ -310,9 +310,12 @@ fn machine_text_keys_cover_secrets_folders_and_the_sealed_password() {
 }
 
 #[test]
-fn only_the_two_vault_rows_are_vault_keys() {
+fn only_the_vault_rows_are_vault_keys() {
     assert!(is_vault_key("secretVaultSalt"));
     assert!(is_vault_key("secretVaultVerify"));
+    assert!(is_vault_key("secretVaultWrap"));
+    assert!(is_vault_key("secretVaultRecovery"));
+    assert!(is_vault_key("secretVaultRecoveryAsked"));
     for key in ["", "secretVaultSalt ", "secretvaultsalt", "secretVault", "backupPw"] {
         assert!(!is_vault_key(key), "{key}");
     }

@@ -42,6 +42,11 @@ mod store_tests;
 mod trash_tests;
 mod paths_tests;
 mod vault_tests;
+mod vault_recovery;
+mod vault_kdf;
+mod vault_renewal;
+mod vault_changes;
+mod vault_reauth;
 mod parallel_tests;
 #[cfg(windows)]
 mod registry_tests;

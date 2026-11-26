@@ -19,7 +19,7 @@ pub(crate) fn strip_remote_secrets(texts: &mut std::collections::HashMap<String,
     }
 }
 
-// The copy of the settings a window may hold: no leftover receiver secret and no sealed
+// The copy of the settings a window may hold: no leftover receiver secret, no vault row and no sealed
 // backup password.
 pub(crate) fn webview_settings(settings: &Settings) -> Settings {
     let mut copy = settings.clone();
@@ -27,6 +27,9 @@ pub(crate) fn webview_settings(settings: &Settings) -> Settings {
     // The sealed backup password is read in the backend only; the window asks
     // has_backup_password whether one is set.
     copy.ui_texts.remove(BACKUP_PW_KEY);
+    // The vault rows help an offline password guess and the window never reads them;
+    // secret_vault_status gives it the few facts it needs.
+    copy.ui_texts.retain(|k, _| !is_vault_key(k));
     copy
 }
 

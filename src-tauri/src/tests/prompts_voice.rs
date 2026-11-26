@@ -1,4 +1,5 @@
 use super::*;
+use crate::whisper_cmds::VOICE_ENGINE_KEY;
 
 // ---- The prompt list the window gets, and what a save may do to an image ----
 
@@ -1398,6 +1399,62 @@ fn a_fresh_first_run_starts_with_rotation_off() {
     assert_eq!(store.settings.ui_flags.get("rotatingPrompts"), Some(&false));
     assert!(seeded.iter().all(|p| p.variants.is_empty()), "no rotating example prompt");
     assert!(!needs_example_seed(&store), "a second call never seeds again");
+}
+
+fn engine_profile(avx2: bool) -> SystemProfile {
+    SystemProfile { physical_cores: 4, logical_cores: 8, ram_gb: 16, avx2 }
+}
+
+#[test]
+fn a_fresh_install_dictates_offline_unless_the_pc_cannot_run_it() {
+    let mut s = Settings::default();
+    crate::whisper_cmds::seed_default_voice_engine(&mut s, &engine_profile(true));
+    let want = if cfg!(feature = "whisper") { Some("whisper") } else { None };
+    assert_eq!(s.ui_texts.get(VOICE_ENGINE_KEY).map(String::as_str), want);
+    // No AVX2: nothing is written, so the Windows engine stays the one in use.
+    let mut old_pc = Settings::default();
+    crate::whisper_cmds::seed_default_voice_engine(&mut old_pc, &engine_profile(false));
+    assert!(!old_pc.ui_texts.contains_key(VOICE_ENGINE_KEY));
+    // An explicit choice is never overwritten.
+    let mut chose = Settings::default();
+    chose.ui_texts.insert(VOICE_ENGINE_KEY.to_string(), "windows".to_string());
+    crate::whisper_cmds::seed_default_voice_engine(&mut chose, &engine_profile(true));
+    assert_eq!(chose.ui_texts.get(VOICE_ENGINE_KEY).map(String::as_str), Some("windows"));
+}
+
+#[test]
+fn the_first_run_seed_picks_the_engine_for_this_pc_and_a_failed_save_undoes_it() {
+    let want = {
+        let mut s = Settings::default();
+        crate::whisper_cmds::seed_default_voice_engine(&mut s, &crate::whisper::system_profile());
+        s.ui_texts.get(VOICE_ENGINE_KEY).cloned()
+    };
+    let mut store = paired_fixture();
+    assert!(!store.settings.ui_texts.contains_key(VOICE_ENGINE_KEY), "an install from before has no engine row");
+    let (rows, undone) = (std::cell::Cell::new(false), std::cell::Cell::new(false));
+    assert!(seed_examples_core(&mut store, vec![test_prompt("e1")], paired_save(true, false, &rows, &undone)).is_err());
+    assert!(!store.settings.ui_texts.contains_key(VOICE_ENGINE_KEY), "a failed first-run save leaves no engine row");
+    seed_examples_core(&mut store, vec![test_prompt("e1")], paired_save(false, false, &rows, &undone)).unwrap();
+    assert_eq!(store.settings.ui_texts.get(VOICE_ENGINE_KEY).cloned(), want);
+}
+
+#[test]
+fn an_existing_install_keeps_its_voice_engine_when_the_library_is_not_seeded() {
+    // Only a first run seeds: a library with prompts (or one emptied by the user) is untouched.
+    let mut store = paired_fixture();
+    store.prompts.push(test_prompt("old"));
+    assert!(!needs_example_seed(&store));
+    assert!(!store.settings.ui_texts.contains_key(VOICE_ENGINE_KEY));
+}
+
+#[test]
+fn a_settings_reset_goes_back_to_the_default_engine_but_not_over_an_unrunnable_one() {
+    let mut old = Settings::default();
+    old.ui_texts.insert(VOICE_ENGINE_KEY.to_string(), "windows".to_string());
+    let fresh = settings_after_reset(&old);
+    let mut want = Settings::default();
+    crate::whisper_cmds::seed_default_voice_engine(&mut want, &crate::whisper::system_profile());
+    assert_eq!(fresh.ui_texts.get(VOICE_ENGINE_KEY), want.ui_texts.get(VOICE_ENGINE_KEY));
 }
 
 #[test]

@@ -314,6 +314,209 @@ SECRET_PROBE = """
 """
 
 
+# Recovery file for the confidential vault: the offer after a first setup and after an
+# unlock of an older vault, the unlock with a file, and a recovery file that does not fit.
+# One boot per scenario (SCENARIO is replaced below); the stub only models the answers.
+SECRET_RECOVERY_PROBE = """
+<script>
+(async () => {
+  const SCENARIO = '__SCENARIO__';
+  const errs = [];
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  const beat = setInterval(() => {
+    document.documentElement.style.setProperty('--secret-tick', String(Date.now()));
+    document.body.getBoundingClientRect();
+  }, 40);
+  const visible = (el) => !!el && !el.classList.contains('hidden');
+  const calls = () => window.__SMOKE_CALLS__ || [];
+  const waitFor = async (fn) => { for (let i = 0; i < 60; i++) { if (fn()) return true; await sleep(50); } return false; };
+  const clickTile = (el) => {
+    const r = el.getBoundingClientRect();
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, clientX: x, clientY: y }));
+    window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, clientX: x, clientY: y }));
+  };
+  try {
+    const cm = document.getElementById('confirm-modal');
+    for (let i = 0; i < 80 && !visible(cm); i++) await sleep(100);
+    if (visible(cm)) { document.getElementById('confirm-cancel').click(); await sleep(300); }
+    const tile = document.querySelector('.tile[data-id=\\"psecret\\"]');
+    if (!tile) throw new Error('no confidential tile');
+    const title = () => document.getElementById('confirm-title').textContent.trim();
+    const alt = document.getElementById('confirm-alt');
+    const field = document.getElementById('confirm-input');
+    const raw = (txt) => !txt || /^(secret|backup|err)[A-Z]/.test(txt);
+    if (SCENARIO === 'card') {
+      // The backup page keeps a button for saving the recovery file again, at any time.
+      document.getElementById('gear').click();
+      await sleep(300);
+      document.getElementById('settings-backup-btn').click();
+      await sleep(500);
+      const btn = document.getElementById('backup-recovery-save');
+      if (!btn) {
+        errs.push('the backup page has no recovery file button although the vault is set up');
+      } else {
+        if (!btn.closest('.backup-bind-card')) errs.push('the recovery file button is outside its card');
+        if (raw(btn.textContent.trim())) errs.push('the recovery file button is empty or a raw key');
+        const info = btn.closest('.backup-bind-card').querySelector('.modal-hint');
+        if (!info || raw(info.textContent.trim())) errs.push('the recovery file card has no explanation');
+        btn.click();
+        // The vault is locked: it asks for the password first, then saves the file.
+        if (!(await waitFor(() => visible(cm)))) {
+          errs.push('saving the recovery file from the backup page did not ask for the locked vault password');
+        } else {
+          field.value = 'right';
+          document.getElementById('confirm-ok').click();
+          await sleep(500);
+          if (visible(cm)) errs.push('the backup page offered a second recovery dialog after the unlock');
+          if (!calls().includes('secret_recovery_save')) errs.push('the backup page button did not save a recovery file');
+          const sentSave = (window.__SMOKE_ARGS__ || []).find((c) => c[0] === 'secret_recovery_save');
+          if (!sentSave || !sentSave[1] || sentSave[1].password !== 'right') errs.push('the recovery save did not carry the typed vault password');
+          await sleep(300);
+          const when = document.getElementById('backup-recovery-date');
+          if (!when || !/[0-9]{2}/.test(when.textContent) || raw(when.textContent.trim())) errs.push('the backup card does not show when the recovery file was saved');
+          // Renewing the vault key sits in the same card, asks for the password, and a password
+          // under the minimum gets a new one chosen before the key is replaced.
+          const renew = document.getElementById('backup-vault-renew');
+          if (!renew) {
+            errs.push('the backup page has no renew vault key button');
+          } else {
+            if (!renew.closest('.backup-bind-card')) errs.push('the renew button is outside the recovery card');
+            if (raw(renew.textContent.trim())) errs.push('the renew button is empty or a raw key');
+            const rinfo = document.getElementById('backup-renew-info');
+            if (!rinfo || raw(rinfo.textContent.trim())) errs.push('the renew button has no explanation');
+            renew.click();
+            if (!(await waitFor(() => visible(cm)))) {
+              errs.push('renewing the vault key did not ask for the vault password');
+            } else {
+              if (raw(title())) errs.push('the renew dialog has no title');
+              field.value = 'right';
+              document.getElementById('confirm-ok').click();
+              if (!(await waitFor(() => visible(cm) && !!document.getElementById('confirm-input2') && !document.getElementById('confirm-input2').closest('.hidden')))) {
+                errs.push('a password under the minimum was not asked for a new one when renewing');
+              } else {
+                const fill = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+                fill(field, 'renewed-vault-password');
+                fill(document.getElementById('confirm-input2'), 'renewed-vault-password');
+                await sleep(80);
+                document.getElementById('confirm-ok').click();
+                await sleep(600);
+                const renews = (window.__SMOKE_ARGS__ || []).filter((c) => c[0] === 'secret_vault_renew');
+                const last = renews[renews.length - 1];
+                if (!last || !last[1] || last[1].password !== 'right' || last[1].newPassword !== 'renewed-vault-password') errs.push('the renewal did not carry the password and the new one');
+                if (visible(cm)) errs.push('the renewal asked another question after the new password');
+              }
+            }
+          }
+        }
+      }
+    } else {
+    clickTile(tile);
+    if (!(await waitFor(() => visible(cm)))) throw new Error('no password dialog');
+
+    if (SCENARIO === 'offer') {
+      if (visible(alt)) errs.push('the unlock dialog offers the recovery file although none was saved');
+      field.value = 'right';
+      const unlockTitle = title();
+      document.getElementById('confirm-ok').click();
+      await sleep(150);
+      if (!(await waitFor(() => visible(cm) && title() !== unlockTitle))) {
+        errs.push('an older vault without a recovery file was not offered one after unlocking');
+      } else {
+        if (raw(title())) errs.push('the offer title is empty or a raw key: ' + title());
+        if (raw(document.getElementById('confirm-msg').textContent.trim())) errs.push('the offer text is empty or a raw key');
+        if (raw(document.getElementById('confirm-cancel').textContent.trim())) errs.push('the not-now label is empty or a raw key');
+        document.getElementById('confirm-cancel').click();
+        await sleep(400);
+      }
+      if (!calls().includes('secret_recovery_offered')) errs.push('declining the offer did not note that it was shown');
+      if (calls().includes('secret_recovery_save')) errs.push('declining the offer still saved a recovery file');
+      if (window.__LAST_COPY__ !== 'REAL_TEXT_MARKER') errs.push('the unlock the offer followed did not carry on to the copy');
+    } else if (SCENARIO === 'setup') {
+      const fill = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+      const okBtn = document.getElementById('confirm-ok');
+      const cb = document.getElementById('confirm-cb-understand');
+      if (cb) cb.click();
+      fill(field, 'newpw');
+      await sleep(80);
+      if (!okBtn.disabled) errs.push('the vault setup accepts a password under 15 characters');
+      const again = document.getElementById('confirm-input2');
+      if (!again || again.closest('.hidden')) errs.push('the vault setup has no repeat field');
+      fill(field, 'a-new-vault-password');
+      fill(again, 'a-new-vault-passworX');
+      await sleep(80);
+      if (!okBtn.disabled) errs.push('the vault setup accepts a repeat that differs');
+      fill(again, 'a-new-vault-password');
+      await sleep(80);
+      if (okBtn.disabled) errs.push('the vault setup rejects a matching 15 character password');
+      const setupTitle = title();
+      document.getElementById('confirm-ok').click();
+      await sleep(150);
+      if (!(await waitFor(() => visible(cm) && title() !== setupTitle))) {
+        errs.push('a new vault was not offered a recovery file');
+      } else {
+        document.getElementById('confirm-ok').click();
+        await sleep(400);
+        if (!calls().includes('secret_recovery_save')) errs.push('accepting the offer did not save a recovery file');
+        const toastText = document.getElementById('toast').textContent.trim();
+        if (raw(toastText)) errs.push('no saved notice after the recovery file: ' + toastText);
+      }
+    } else {
+      if (!visible(alt)) {
+        errs.push('the unlock dialog has no recovery file choice although one was saved');
+      } else {
+        if (raw(alt.textContent.trim())) errs.push('the recovery file choice is empty or a raw key');
+        const unlockTitle = title();
+        alt.click();
+        await sleep(150);
+        if (!(await waitFor(() => visible(cm) && title() !== unlockTitle))) {
+          errs.push('the recovery file choice opened no new password dialog');
+        } else {
+          if (!visible(document.getElementById('confirm-input-row'))) errs.push('the new password dialog has no field');
+          if (field.type !== 'password') errs.push('the new password field is not masked');
+          const fill = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+          const again = document.getElementById('confirm-input2');
+          if (!again || again.closest('.hidden')) errs.push('the new password dialog has no repeat field');
+          fill(field, 'brandnew-password-1');
+          fill(again, 'brandnew-password-1');
+          await sleep(80);
+          document.getElementById('confirm-ok').click();
+          await sleep(500);
+          const sent = (window.__SMOKE_ARGS__ || []).find((c) => c[0] === 'secret_recovery_unlock');
+          if (!sent || !sent[1] || sent[1].newPassword !== 'brandnew-password-1') errs.push('the recovery unlock did not get the new password');
+          const now = document.querySelector('.tile[data-id=\\"psecret\\"]');
+          const toastText = document.getElementById('toast').textContent.trim();
+          if (SCENARIO === 'file') {
+            if (!now || now.classList.contains('tile-locked')) errs.push('the recovery file did not unlock the tile');
+            if (raw(toastText)) errs.push('no notice after the recovery unlock: ' + toastText);
+            // The key itself is unchanged by a reset: renewing it is offered once, and can be declined.
+            if (!visible(cm) || raw(title())) {
+              errs.push('the recovery unlock did not offer to renew the vault key');
+            } else {
+              document.getElementById('confirm-cancel').click();
+              await sleep(200);
+              if (visible(cm)) errs.push('declining the renewal offer left a dialog open');
+              if ((window.__SMOKE_ARGS__ || []).some((c) => c[0] === 'secret_vault_renew')) errs.push('declining the renewal offer renewed the vault anyway');
+            }
+          } else {
+            if (!now || !now.classList.contains('tile-locked')) errs.push('a recovery file that does not fit unlocked the tile');
+            if (raw(toastText) || !/recovery/i.test(toastText)) errs.push('a wrong recovery file shows no recovery message: ' + toastText);
+          }
+        }
+      }
+    }
+    }
+  } catch (e) { errs.push('probe: ' + e.message); }
+  clearInterval(beat);
+  const pre = document.createElement('pre');
+  pre.id = 'SMOKE';
+  pre.textContent = JSON.stringify(errs);
+  document.body.appendChild(pre);
+})();
+</script>
+"""
+
+
 # 420: dragging a grid tile onto a view tab. Its own boot, same reasoning as
 # SEAL_PROBE above: the fixture's "work" view is shrunk to its own single cell
 # (window.__DRAG_VIEW_TEST__, see tauri_stub.js) so one placement fills it,
@@ -2043,6 +2246,33 @@ def run(browser, tmp):
     failed += len(errs)
     if not errs:
         print("   ok")
+
+    # Recovery file scenarios: own boots with the stub's vault in a given state.
+    for scenario, flags in (
+        ("offer", "window.__SECRET_PRECONFIGURED__ = true; window.__SECRET_NOT_OFFERED__ = true;"),
+        ("setup", ""),
+        ("card", "window.__SECRET_PRECONFIGURED__ = true; window.__SECRET_NOT_OFFERED__ = true;"),
+        ("file", "window.__SECRET_PRECONFIGURED__ = true; window.__SECRET_HAS_RECOVERY__ = true;"),
+        ("wrongfile", "window.__SECRET_PRECONFIGURED__ = true; window.__SECRET_HAS_RECOVERY__ = true;"
+                      " window.__RECOVERY_FAIL__ = 'wrong-recovery';"),
+    ):
+        side = tmp / "ui" / f"secret-recovery-{scenario}.html"
+        side.write_text(
+            (REPO / "ui" / "index.html").read_text(encoding="utf-8")
+            .replace("<script",
+                     f'<script>window.__SECRET_TEST__ = true; {flags}</script>\n'
+                     '<script src="tauri_stub.js"></script>\n<script', 1)
+            .replace("</body>", SECRET_RECOVERY_PROBE.replace("__SCENARIO__", scenario) + "</body>"),
+            encoding="utf-8")
+        proc = run_chrome(browser, tmp / f'profile-secret-recovery-{scenario}', "1000,780", 45000, side.as_uri(), 180)
+        m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
+        errs = json.loads(unescape(m.group(1))) if m else ["no probe result"]
+        print(f"-- confidential recovery file: {scenario}")
+        for e in errs:
+            print(f"   FAIL: {e}")
+        failed += len(errs)
+        if not errs:
+            print("   ok")
 
     # 276: the settings-write-failure notice, both ways round -- same reasoning
     # as the store-sealing pair above (its own boot, since the startup dialog

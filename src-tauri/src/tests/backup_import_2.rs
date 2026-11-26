@@ -108,9 +108,9 @@ fn a_failed_settings_only_import_puts_back_a_hotkey_it_had_dropped() {
 pub(super) fn vault_fixture() -> (Settings, Prompt, [u8; 32]) {
     let mut settings = Settings::default();
     let salt = b"0123456789abcdef";
-    let key = *secret_derive_key("pw", salt).expect("derive");
+    let key = *secret_derive_key("pw", salt, KDF_V1).expect("derive");
     let verify = secret_encrypt(SECRET_VERIFY_MARKER, &key);
-    assert_eq!(secret_vault_first_setup(&mut settings, salt, verify, |_| true), Ok(true));
+    assert_eq!(secret_vault_first_setup(&mut settings, salt, verify, KDF_V1, |_| true), Ok(true));
     let mut p = test_prompt("secret");
     p.secret = true;
     p.text = secret_encrypt("the hidden text", &key);
@@ -121,7 +121,7 @@ pub(super) fn vault_fixture() -> (Settings, Prompt, [u8; 32]) {
 pub(super) fn still_opens(settings: &Settings, p: &Prompt) -> bool {
     let salt = settings.ui_texts.get(SECRET_SALT_KEY).cloned().unwrap_or_default();
     let verify = settings.ui_texts.get(SECRET_VERIFY_KEY).cloned().unwrap_or_default();
-    match secret_vault_verify("pw", &salt, &verify) {
+    match secret_vault_verify("pw", &salt, &verify, KDF_V1) {
         Ok(key) => reveal_secret_text(p, Some(&key)).map(|(t, _)| t == "the hidden text").unwrap_or(false),
         Err(_) => false,
     }
@@ -454,6 +454,21 @@ fn a_window_copy_of_the_settings_has_no_leftover_receiver_secret() {
     }
     assert!(copy.ui_texts.contains_key("copyFont"), "ordinary rows still reach the window");
     assert!(s.ui_texts.contains_key(BACKUP_PW_KEY), "the stored settings keep it");
+}
+
+#[test]
+fn a_window_copy_of_the_settings_has_no_vault_rows() {
+    let mut s = Settings::default();
+    for key in SECRET_VAULT_KEYS {
+        s.ui_texts.insert(key.into(), "row".into());
+    }
+    s.ui_texts.insert("copyFont".into(), "Consolas".into());
+    let copy = webview_settings(&s);
+    for key in SECRET_VAULT_KEYS {
+        assert!(!copy.ui_texts.contains_key(key), "{key} must stay in the backend");
+        assert!(s.ui_texts.contains_key(key), "the stored settings keep {key}");
+    }
+    assert!(copy.ui_texts.contains_key("copyFont"));
 }
 
 // A full "data" import must actually delete the prompts it replaces ON DISK,
@@ -1101,7 +1116,9 @@ fn import_truncates_an_over_long_note_on_a_char_boundary() {
 fn backup_export_writers_use_the_strict_replace() {
     let src = include_str!("../vault.rs");
     assert!(!src.contains("write_bytes_atomic(&path"), "a backup export must not fall back to an in-place write");
+    // The two backup exports; the recovery key file goes through its own temp-and-rename step.
     assert_eq!(src.matches("write_bytes_atomic_strict(&path").count(), 2);
+    assert!(include_str!("../vault_keys.rs").contains("write_bytes_atomic_strict(&temp"));
 }
 
 #[test]
