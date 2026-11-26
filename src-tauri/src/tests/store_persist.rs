@@ -173,7 +173,7 @@ fn the_save_and_load_paths_know_no_json_fallback() {
     let load = include_str!("../store_load.rs");
     assert!(!save.contains("write_sealed_json") && !save.contains("prompts.json") && !save.contains("settings.json"));
     assert!(!load.contains("write_sealed_json") && !load.contains("load_store_from_json"), "the load path only imports the legacy files once");
-    assert!(save.contains("persist(app, \"prompts\"") && save.contains("persist(app, \"settings\""));
+    assert!(save.contains("persist(app, \"prompts\"") && save.contains("persist_all_with(app, &[\"settings\"]"));
 }
 
 // A move between prompts and trash is one write; when it fails, both tables are behind.
@@ -291,7 +291,7 @@ fn the_retry_tick_the_exit_flush_and_the_quit_warning_are_wired() {
     assert!(startup.contains("\"prompt-save-retry\"") && startup.contains("retry_pending_prompt_data"));
     let lib = include_str!("../lib.rs");
     let exit = &lib[lib.find("RunEvent::Exit)").unwrap()..];
-    assert!(exit.find("retry_pending_prompt_data").unwrap() < exit.find("flush_settings_now").unwrap(), "prompts before settings at exit");
+    assert!(exit.find("retry_pending_prompt_data").unwrap() < exit.find("flush_settings_at_exit").unwrap(), "prompts before settings at exit");
     assert!(lib.contains("bg_ops::confirm_quit_with_unsaved"));
     let quit = include_str!("../bg_ops.rs");
     assert!(quit.contains("\"bg-quit-unsaved\""));
@@ -301,4 +301,21 @@ fn the_retry_tick_the_exit_flush_and_the_quit_warning_are_wired() {
         let file = fs::read_to_string(format!("{}/../ui/i18n/{lang}.js", env!("CARGO_MANIFEST_DIR"))).unwrap();
         assert!(file.contains("persistQuitUnsaved:") && file.contains("persistQuitTitle:"), "{lang} has the quit warning text");
     }
+}
+
+// The exit and the session end have seconds, not a back-off schedule: one attempt each, so a
+// failing disk cannot hold the store lock or the shutdown for longer than the write itself.
+#[test]
+fn the_exit_and_session_end_flushes_make_a_single_attempt() {
+    let save = include_str!("../store_save.rs").replace("\r\n", "\n");
+    let session_end = &save[save.find("pub(crate) fn flush_settings_for_session_end(").unwrap()..];
+    let session_end = &session_end[..session_end.find("\n}\n").unwrap()];
+    assert!(session_end.contains("flush_settings_once(") && !session_end.contains("flush_settings(app"));
+    let at_exit = &save[save.find("pub(crate) fn flush_settings_at_exit(").unwrap()..];
+    let at_exit = &at_exit[..at_exit.find("\n}\n").unwrap()];
+    assert!(at_exit.contains("flush_settings_once("));
+    let once = &save[save.find("fn flush_settings_once(").unwrap()..];
+    let once = &once[..once.find("\n}\n").unwrap()];
+    assert!(once.contains("write_settings_outcome_with(app, settings, &[]"), "no pause between attempts, and only one");
+    assert!(include_str!("../lib.rs").contains("flush_settings_at_exit(app)"));
 }

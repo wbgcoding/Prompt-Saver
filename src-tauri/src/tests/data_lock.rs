@@ -1743,3 +1743,30 @@ fn the_version_sweep_waits_while_a_fallback_file_is_pending() {
     assert!(!version_sweep_allowed(&dir, false));
     let _ = fs::remove_dir_all(&dir);
 }
+
+// The other machine's newer build migrated the database while this instance waited for the
+// lock: the takeover must notice that before it claims the folder, or the lock file naming this
+// process would stay behind and keep the newer machine read-only until it goes stale.
+#[test]
+fn a_takeover_over_a_newer_database_claims_no_lock() {
+    let _g = DdlockGuard::capture();
+    let dir = ddlock_test_dir("takeover-newer");
+    let path = data_dir_lock_path(&dir);
+    write_data_dir_lock(&path, &DataDirLockInfo { host: "OTHER-PC".to_string(), pid: 1, seen: now_secs(), id: "other".to_string(), beat: 0 });
+    acquire_data_dir_lock(&dir);
+    assert!(DATA_DIR_READONLY.load(Ordering::Relaxed));
+    assert!(!newer_database());
+
+    // The old owner is gone and its newer build left a database this one cannot write.
+    let conn = Connection::open(dir.join("data.db")).unwrap();
+    conn.execute_batch("CREATE TABLE prompts(id TEXT PRIMARY KEY, ord INTEGER NOT NULL, data TEXT NOT NULL)").unwrap();
+    conn.pragma_update(None, "user_version", LATEST_DB_VERSION + 1).unwrap();
+    drop(conn);
+    write_data_dir_lock(&path, &DataDirLockInfo { host: local_host_name(), pid: 1, seen: now_secs(), id: "crashed-run".to_string(), beat: 0 });
+
+    assert!(!refresh_data_dir_lock(&dir), "no takeover of a folder this version must not write");
+    assert!(newer_database() && DATA_DIR_READONLY.load(Ordering::Relaxed));
+    assert!(!DATA_DIR_LOCK_OWNED.load(Ordering::Relaxed));
+    assert_eq!(read_data_dir_lock(&path).unwrap().id, "crashed-run", "the lock file is left exactly as it was");
+    let _ = fs::remove_dir_all(&dir);
+}

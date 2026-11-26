@@ -1,4 +1,5 @@
 use super::*;
+use rusqlite::OpenFlags;
 
 // ---- Numbered database migrations ----
 
@@ -227,4 +228,26 @@ fn a_newer_backup_or_a_newer_live_database_is_never_restored_over() {
     assert_eq!(restore_selective(&newer_target, &older, "data").unwrap_err(), NEWER_DB_ERROR);
     let _ = fs::remove_dir_all(&dir);
     let _ = fs::remove_dir_all(&newer_dir);
+}
+
+// Only a database from a newer app is handed out read-only; a file that is merely write-protected
+// is "unavailable", so the window reports a database problem instead of blaming the app version.
+#[test]
+fn a_read_only_connection_to_a_current_database_counts_as_unavailable() {
+    let dir = migration_dir("write-protected");
+    drop(db_conn_at(&dir).expect("a fresh folder opens"));
+    let path = dir.join("data.db");
+
+    let readonly = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+    assert!(writable_connection(readonly).is_none(), "a connection that cannot write is not a database to save into");
+    let writable = Connection::open(&path).unwrap();
+    assert!(writable_connection(writable).is_some());
+
+    let newer = dir.join("newer.db");
+    write_newer_database(&newer);
+    let conn = Connection::open_with_flags(&newer, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+    assert!(connection_is_newer(&conn), "only a higher schema version marks the data as newer");
+    let current = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+    assert!(!connection_is_newer(&current), "a current database opened read-only is not newer");
+    let _ = fs::remove_dir_all(&dir);
 }

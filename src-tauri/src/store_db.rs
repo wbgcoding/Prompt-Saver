@@ -137,7 +137,7 @@ pub(crate) fn db_conn(app: &AppHandle) -> Option<Connection> {
     // db_conn_at hands out a read-only connection only for a database newer than this app. Every
     // writer here then fails on its own, and the first sighting raises the same read-only state a
     // foreign lock does so the window can say why.
-    if db_connection_is_readonly(&conn) && !newer_database() {
+    if !newer_database() && connection_is_newer(&conn) {
         mark_newer_database();
         let _ = app.emit("data-dir-lock-changed", ());
     }
@@ -156,11 +156,23 @@ pub(crate) fn db_conn_write(app: &AppHandle) -> Option<Connection> {
     db_conn(app).filter(|conn| !db_connection_is_readonly(conn))
 }
 
+// True when the file's schema version is above what this app knows. Only that makes the data
+// "from a newer version"; any other read-only connection is a file problem.
+pub(crate) fn connection_is_newer(conn: &Connection) -> bool {
+    db_schema_version(conn).is_ok_and(|version| version > LATEST_DB_VERSION)
+}
+
+// The connection when a write can go through it, otherwise None ("database unavailable"). A
+// write-protected file opens read-only by itself and must not pass for a usable database.
+pub(crate) fn writable_connection(conn: Connection) -> Option<Connection> {
+    (!db_connection_is_readonly(&conn)).then_some(conn)
+}
+
 pub(crate) fn db_connection_is_readonly(conn: &Connection) -> bool {
     conn.is_readonly(MAIN_DB).unwrap_or(true)
 }
 
-fn open_db_readonly(path: &Path) -> rusqlite::Result<Connection> {
+pub(crate) fn open_db_readonly(path: &Path) -> rusqlite::Result<Connection> {
     let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     conn.busy_timeout(Duration::from_secs(3))?;
     Ok(conn)
@@ -170,7 +182,7 @@ pub(crate) fn db_conn_at(dir: &Path) -> Option<Connection> {
     let path = dir.join("data.db");
     // A writable connection can checkpoint a newer database when it closes, even without DML.
     if let Ok(conn) = open_db_readonly(&path) {
-        if db_schema_version(&conn).is_ok_and(|version| version > LATEST_DB_VERSION) {
+        if connection_is_newer(&conn) {
             return Some(conn);
         }
     }
@@ -182,7 +194,7 @@ pub(crate) fn db_conn_at(dir: &Path) -> Option<Connection> {
     if journal != "wal" {
         conn.pragma_update(None, "journal_mode", "WAL").ok()?;
     }
-    Some(conn)
+    writable_connection(conn)
 }
 
 // What the prompts/trash tables are known to hold: "<table>\u{1}<id>" maps to a hash of

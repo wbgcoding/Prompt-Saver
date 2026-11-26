@@ -177,6 +177,11 @@ pub(crate) enum SettingsWrite {
 // The write itself, without the "cancel a collected write" step: the collecting
 // path below calls this one so it does not clear its own mark twice.
 pub(crate) fn write_settings_outcome(app: &AppHandle, settings: &Settings) -> SettingsWrite {
+    write_settings_outcome_with(app, settings, &DB_WRITE_BACKOFF_MS)
+}
+
+// The same with an own back-off; `&[]` is one attempt, for the exit and the session end.
+pub(crate) fn write_settings_outcome_with(app: &AppHandle, settings: &Settings, backoff_ms: &[u64]) -> SettingsWrite {
     mirror_minimize_to_tray(settings);
     if data_dir_write_blocked(app) {
         return SettingsWrite::Refused;
@@ -186,7 +191,7 @@ pub(crate) fn write_settings_outcome(app: &AppHandle, settings: &Settings) -> Se
     if SETTINGS_LOCKED.load(Ordering::Relaxed) {
         return SettingsWrite::Refused;
     }
-    if persist(app, "settings", |conn| db_write_settings(conn, settings)).is_none() {
+    if persist_all_with(app, &["settings"], backoff_ms, true, |conn| db_write_settings(conn, settings)).is_none() {
         return SettingsWrite::Failed;
     }
     crate::asset_scope::allow_app_dirs(app, settings);
@@ -329,6 +334,26 @@ pub(crate) fn flush_settings(app: &AppHandle, settings: &Settings) {
     }
 }
 
+// flush_settings with a single write attempt: the exit and the Windows session end have seconds,
+// not a back-off schedule, and a failing disk must not hold the store lock for long.
+pub(crate) fn flush_settings_once(app: &AppHandle, settings: &Settings) {
+    let _writing = settings_write_lock();
+    if SETTINGS_DELAY.take(true) {
+        SETTINGS_DELAY.settle_collected(write_settings_outcome_with(app, settings, &[]));
+    }
+}
+
+// The orderly exit's backstop: what is still owed goes out in one attempt.
+pub(crate) fn flush_settings_at_exit(app: &AppHandle) {
+    if !SETTINGS_DELAY.owed() {
+        return;
+    }
+    if let Some(state) = app.try_state::<Db>() {
+        let store = state.lock().unwrap_or_else(|e| e.into_inner());
+        flush_settings_once(app, &store.settings);
+    }
+}
+
 // Same, for a caller that does not hold the store lock itself.
 pub(crate) fn flush_settings_now(app: &AppHandle) {
     if !SETTINGS_DELAY.owed() {
@@ -351,7 +376,7 @@ pub(crate) fn flush_settings_for_session_end(app: &AppHandle) {
     if let Some(state) = app.try_state::<Db>() {
         if let Some(mut store) = try_lock_within(&state, Duration::from_millis(1500)) {
             merge_pending_geom(&mut store.settings);
-            flush_settings(app, &store.settings);
+            flush_settings_once(app, &store.settings);
         }
     }
 }

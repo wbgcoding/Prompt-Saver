@@ -363,6 +363,13 @@ pub(crate) fn refresh_data_dir_lock(dir: &Path) -> bool {
             _ => {}
         }
     } else if DATA_DIR_READONLY.load(Ordering::Relaxed) && DATA_DIR_LOCK_WATCH.lock().unwrap_or_else(|e| e.into_inner()).is_some() {
+        // The machine that held the folder may have migrated the database meanwhile. A newer
+        // store is never claimed, so no lock naming this process is left behind to keep that
+        // machine read-only.
+        if db_schema_is_newer(&dir.join("data.db")) {
+            mark_newer_database();
+            return false;
+        }
         match claim_with_process_state(dir) {
             LockOutcome::Owned => {
                 DATA_DIR_LOCK_BEAT.store(0, Ordering::Relaxed);
