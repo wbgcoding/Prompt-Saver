@@ -488,7 +488,7 @@ folderBtn.addEventListener("click", async () => {
     // The path is shown only once it is saved: a refused folder must not look like the next
     // take's target.
     try {
-      await invoke("set_recording_dir", { dir });
+      await invoke("set_dir", { kind: "recording", path: dir });
     } catch (err) {
       await showCameraError(err);
       return;

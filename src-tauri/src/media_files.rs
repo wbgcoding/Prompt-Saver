@@ -881,7 +881,7 @@ pub(crate) async fn pick_export_folder(app: AppHandle, win: tauri::Window) -> Op
     if let Some(dir) = &result {
         // remember_export_dest_dir authorizes exporting into this folder right away
         // (export_dest_dir_is_authorized checks it directly); the grant below is the separate
-        // one-time authority set_video_export_dir needs if the caller saves this folder as the
+        // one-time authority set_dir needs if the caller saves this folder as the
         // standing preference.
         remember_export_dest_dir(dir);
         grant_picked_dir(dir, "videoExport");

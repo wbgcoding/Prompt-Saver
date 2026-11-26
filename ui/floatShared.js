@@ -433,7 +433,7 @@ const ORDERED_KEYS = {
   set_bars: () => "set_bars",
   set_auto_update: () => "set_auto_update",
   set_always_on_top: () => "set_always_on_top",
-  set_minimize_on_close: () => "set_minimize_on_close",
+  set_ui_flag: (a) => a?.key === "minimizeOnClose" ? "minimizeOnClose" : undefined,
   set_autostart: () => "set_autostart",
   set_start_minimized: () => "set_start_minimized",
   set_favorite: () => "set_favorite",
@@ -452,8 +452,8 @@ const ORDERED_KEYS = {
 
 // The window's invoke: ordered commands go through serialInvoke, the rest straight on.
 export function orderedInvoke(cmd, args, opts) {
-  const keyOf = ORDERED_KEYS[cmd];
-  return keyOf ? serialInvoke(keyOf(args), cmd, args, opts) : window.__TAURI__.core.invoke(cmd, args, opts);
+  const key = ORDERED_KEYS[cmd]?.(args);
+  return key === undefined ? window.__TAURI__.core.invoke(cmd, args, opts) : serialInvoke(key, cmd, args, opts);
 }
 
 // One video editor open at a time: a second call while the first is still starting joins it

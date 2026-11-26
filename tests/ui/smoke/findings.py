@@ -358,7 +358,7 @@ def run(browser, tmp):
     window.__SMOKE_ARGS__.length = 0;
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', ctrlKey: true, altKey: true, bubbles: true, cancelable: true }));
     await sleep(400);
-    if (!callsFor('set_hotkey').length) errs.push('564-35: fixture: the keydown did not reach set_hotkey');
+    if (!callsFor('set_hotkey').some((a) => a && a.slot === 'app')) errs.push('564-35: fixture: the keydown did not reach the app hotkey setter');
     if (document.activeElement !== input) errs.push('564-35: fixture: the field lost the focus');
     if (!capture().some((a) => a && a.active === true)) errs.push('564-35: after a refused combination the hotkeys were not taken off again while the field still has focus');
 """)
@@ -1422,7 +1422,7 @@ def run(browser, tmp):
       x.click();
       await sleep(400);
       const call = callsFor('set_hotkey').pop();
-      if (!call || call.hotkey !== '') errs.push('908: clicking the X did not store an empty hotkey');
+      if (!call || call.slot !== 'app' || call.combo !== '') errs.push('908: clicking the X did not store an empty hotkey');
       if (hk.value) errs.push('908: the field still holds a shortcut after the X');
       if (Number(getComputedStyle(x).opacity) !== 0) errs.push('908: the X stays visible after the shortcut is gone');
     }
@@ -2347,7 +2347,7 @@ window.__CAMX = { gum: 0, closes: 0, markGate: null, editor: null, pickDir: null
       if (cmd === 'camera_permission_failed') return window.__CAMX.permFailed;
       if (cmd === 'open_video_editor') return window.__CAMX.editor;
       if (cmd === 'pick_folder') return window.__CAMX.pickDir;
-      if (cmd === 'set_recording_dir' && window.__CAMX.setDirFail) throw 'dir-not-picked';
+      if (cmd === 'set_dir' && args.kind === 'recording' && window.__CAMX.setDirFail) throw 'dir-not-picked';
       return r;
     };
     const startBtn = document.getElementById('cam-start-btn');

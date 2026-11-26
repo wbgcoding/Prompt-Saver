@@ -161,7 +161,7 @@ async function main() {
   // ---- commits
   calls.length = 0; toasts.length = 0;
   check("global commit returns the accel", await H.commitGlobalHotkey("Ctrl+H"), "Ctrl+H");
-  check("global commit calls set_hotkey", calls[0], ["set_hotkey", { hotkey: "Ctrl+H" }]);
+  check("global commit calls set_hotkey", calls[0], ["set_hotkey", { slot: "app", combo: "Ctrl+H" }]);
   check("global commit stores the accel", ctx.settings.hotkey, "Ctrl+H");
   check("global commit toasts", toasts, ["Hotkey set"]);
   toasts.length = 0;
@@ -169,11 +169,11 @@ async function main() {
   check("clearing stores an empty accel", ctx.settings.hotkey, "");
   check("clearing does not toast", toasts, []);
   await H.commitVoiceHotkey("Ctrl+J");
-  check("voice commit command and setting", [calls[calls.length - 1], ctx.settings.voice_hotkey], [["set_voice_hotkey", { hotkey: "Ctrl+J" }], "Ctrl+J"]);
+  check("voice commit command and setting", [calls[calls.length - 1], ctx.settings.voice_hotkey], [["set_hotkey", { slot: "voice", combo: "Ctrl+J" }], "Ctrl+J"]);
   await H.commitRecStopHotkey("Ctrl+K");
-  check("stop commit command and setting", [calls[calls.length - 1], ctx.settings.rec_stop_hotkey], [["set_rec_stop_hotkey", { hotkey: "Ctrl+K" }], "Ctrl+K"]);
+  check("stop commit command and setting", [calls[calls.length - 1], ctx.settings.rec_stop_hotkey], [["set_hotkey", { slot: "recStop", combo: "Ctrl+K" }], "Ctrl+K"]);
   await H.commitRecPauseHotkey("Ctrl+L");
-  check("pause commit command and setting", [calls[calls.length - 1], ctx.settings.rec_pause_hotkey], [["set_rec_pause_hotkey", { hotkey: "Ctrl+L" }], "Ctrl+L"]);
+  check("pause commit command and setting", [calls[calls.length - 1], ctx.settings.rec_pause_hotkey], [["set_hotkey", { slot: "recPause", combo: "Ctrl+L" }], "Ctrl+L"]);
   ctx.__ret = (cmd) => { if (cmd === "set_hotkey") throw "hotkey-taken"; };
   let thrown = null;
   const before = ctx.settings.hotkey;

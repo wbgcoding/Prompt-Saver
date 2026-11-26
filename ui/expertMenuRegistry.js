@@ -328,10 +328,10 @@ export const EXPERT_PATHS = {
     change: async () => {
       const dir = await invoke("pick_folder", { purpose: "screenshot" }).catch(() => null);
       if (!dir) return;
-      await setDirText("screenshotDir", "set_screenshot_dir", dir);
+      await setDirText("screenshot", dir);
     },
     onReset: async () => {
-      await setDirText("screenshotDir", "set_screenshot_dir", "");
+      await setDirText("screenshot", "");
     },
   },
   // Same storage key as the video editor's "Export to…" folder picker (video.js
@@ -345,10 +345,10 @@ export const EXPERT_PATHS = {
     change: async () => {
       const dir = await invoke("pick_folder", { purpose: "videoExport" }).catch(() => null);
       if (!dir) return;
-      await setDirText("videoExportDir", "set_video_export_dir", dir);
+      await setDirText("videoExport", dir);
     },
     onReset: async () => {
-      await setDirText("videoExportDir", "set_video_export_dir", "");
+      await setDirText("videoExport", "");
     },
   },
   dataDir: {
@@ -417,10 +417,10 @@ export const EXPERT_PATHS = {
     change: async () => {
       const dir = await invoke("pick_folder", { purpose: "recording" }).catch(() => null);
       if (!dir) return;
-      await setDirText("recordingDir", "set_recording_dir", dir);
+      await setDirText("recording", dir);
     },
     onReset: async () => {
-      await setDirText("recordingDir", "set_recording_dir", "");
+      await setDirText("recording", "");
     },
     // The only path row that also shows how much space its folder holds, plus a cleanup button;
     // pathRow() renders both only when this is set.

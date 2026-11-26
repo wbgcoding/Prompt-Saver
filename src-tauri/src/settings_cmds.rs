@@ -392,6 +392,13 @@ pub(crate) fn apply_flag_effects(app: &AppHandle, key: &str, enabled: bool) {
 // activation backup takes as long as the library is large.
 #[tauri::command(async)]
 pub(crate) fn set_ui_flag(app: AppHandle, state: State<Db>, key: String, enabled: bool) -> Result<(), String> {
+    // The close handler reads a mirror of the top-level setting that save_settings updates.
+    if key == "minimizeOnClose" {
+        let mut store = lock(&state);
+        store.settings.minimize_to_tray = enabled;
+        save_settings(&app, &store.settings);
+        return Ok(());
+    }
     // Only the demo start arguments change the demo marker, together with the store swap.
     if key == "demoMode" {
         return Err("demo-mode-flag".to_string());
@@ -503,10 +510,9 @@ pub(crate) fn set_ui_value(app: AppHandle, state: State<Db>, key: String, value:
 }
 
 // Settings that name a folder the backend itself writes into or deletes from. The generic
-// setter and a settings/backup import must never point one at an arbitrary folder: each
-// changes only through its own command (set_screenshot_dir, set_video_export_dir,
-// set_recording_dir, set_sync_dir, set_backup_dir), so a subverted renderer or a hostile imported settings
-// file cannot grant itself write or delete authority over a folder of its choosing.
+// setter and a settings/backup import must never point one at an arbitrary folder. Only
+// set_dir, set_sync_dir and set_backup_dir validate the picker grants that give the app
+// write or delete authority over those folders.
 pub(crate) const PROTECTED_FOLDER_KEYS: [&str; 5] = ["screenshotDir", "videoExportDir", "recordingDir", "syncDir", "backupDir"];
 
 pub(crate) fn is_protected_folder_key(key: &str) -> bool {
@@ -577,41 +583,27 @@ pub(crate) fn set_state(app: AppHandle, state: State<Db>, key: String, value: se
     Ok(())
 }
 
-// Dedicated setter for the screenshot save folder: the expert menu's "Change" button calls
-// pick_folder, then this. Kept out of the generic set_ui_text path (see
-// PROTECTED_FOLDER_KEYS).
-#[tauri::command(async)]
-pub(crate) fn set_screenshot_dir(app: AppHandle, state: State<Db>, dir: String) -> Result<(), String> {
-    let value = accept_dir_setting(&dir, Path::new(&default_screenshot_dir()), "screenshot")?;
-    let mut store = lock(&state);
-    store.settings.ui_texts.insert("screenshotDir".to_string(), value);
-    save_settings(&app, &store.settings);
-    drop(store);
-    notify_float_settings(&app);
-    Ok(())
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum DirKind {
+    Screenshot,
+    VideoExport,
+    Recording,
 }
 
-// Dedicated setter for the video editor's export folder, like set_screenshot_dir and for
-// the same reason. There is no built-in default folder (empty means "next to the source
-// file"), so accept_dir_setting's default check is a no-op past the empty case.
 #[tauri::command(async)]
-pub(crate) fn set_video_export_dir(app: AppHandle, state: State<Db>, dir: String) -> Result<(), String> {
-    let value = accept_dir_setting(&dir, Path::new(""), "videoExport")?;
+pub(crate) fn set_dir(app: AppHandle, state: State<Db>, win: tauri::Window, kind: DirKind, path: String) -> Result<(), String> {
+    // The shared capability must still limit each secondary window to its own folder.
+    let (key, default_dir, purpose) = match (kind, win.label()) {
+        (DirKind::Screenshot, "main") => ("screenshotDir", default_screenshot_dir(), "screenshot"),
+        // With no configured export folder, the editor saves beside the source file.
+        (DirKind::VideoExport, "main" | "video-editor") => ("videoExportDir", String::new(), "videoExport"),
+        (DirKind::Recording, "main" | "camera") => ("recordingDir", default_recording_dir(), "recording"),
+        _ => return Err("source-not-allowed".to_string()),
+    };
+    let value = accept_dir_setting(&path, Path::new(&default_dir), purpose)?;
     let mut store = lock(&state);
-    store.settings.ui_texts.insert("videoExportDir".to_string(), value);
-    save_settings(&app, &store.settings);
-    drop(store);
-    notify_float_settings(&app);
-    Ok(())
-}
-
-// Dedicated setter for the screen-recording save folder: same shape as
-// set_screenshot_dir above, and for the same reason.
-#[tauri::command(async)]
-pub(crate) fn set_recording_dir(app: AppHandle, state: State<Db>, dir: String) -> Result<(), String> {
-    let value = accept_dir_setting(&dir, Path::new(&default_recording_dir()), "recording")?;
-    let mut store = lock(&state);
-    store.settings.ui_texts.insert("recordingDir".to_string(), value);
+    store.settings.ui_texts.insert(key.to_string(), value);
     save_settings(&app, &store.settings);
     drop(store);
     notify_float_settings(&app);

@@ -566,7 +566,7 @@ export function bindSettingsPanel() {
     const before = settings.minimize_to_tray;
     settings.minimize_to_tray = box.checked;
     try {
-      await invoke("set_minimize_on_close", { enabled: box.checked });
+      await invoke("set_ui_flag", { key: "minimizeOnClose", enabled: box.checked });
     } catch (err) {
       settings.minimize_to_tray = before;
       box.checked = !box.checked;
