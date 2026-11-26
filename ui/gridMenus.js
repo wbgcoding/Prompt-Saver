@@ -2,7 +2,7 @@
 import { $, assignSettings, ctxEl, errToast, flag, invoke, libraryEl, openVideoEditor, optFlag, prompts, settings, t, TB_CHECK, toast } from "./core.js";
 import { chainMode, isTextPrompt, startChainWith } from "./chain.js";
 import { hasMarkdownSyntax } from "./markdown.js";
-import { batchErrorToast, ensureArchiveTagName, isArchived, renderLibrary, toggleFavoritePrompt, toggleGridSelect, trashPromptWithUndo } from "./library.js";
+import { batchErrorToast, ensureArchiveTagName, isArchived, renderLibrary, toggleFavoritePrompt, trashPromptWithUndo } from "./library.js";
 import { cacheFloatingState, closeTileFolderPop, folderCandidates, foldersOfView, folderTitle, newTileFolder, saveFolder, tileFoldersOn } from "./gridFolders.js";
 import { mediaKind } from "./media.js";
 import { placePopover, placePopoverAt } from "./popover.js";
@@ -392,8 +392,6 @@ export function bindGridMenus({ openExternalFileInEditor }) {
     } else if (act === "favorite") {
       const p = prompts.find((x) => x.id === id);
       if (p) await toggleFavoritePrompt(p);
-    } else if (act === "select") {
-      toggleGridSelect(id);
     } else if (act === "chain") {
       const p = prompts.find((x) => x.id === id);
       if (p) await startChainWith(p);

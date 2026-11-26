@@ -506,7 +506,7 @@ SECTION = """\
         out.errors.push('698: no tile p0 on the grid for the tile menu check');
       } else {
         await openTileMenu();
-        for (const act of ['copy', 'favorite', 'select', 'chain']) {
+        for (const act of ['copy', 'favorite', 'chain']) {
           if (!ctxVisible(document.querySelector('#ctx [data-act="' + act + '"]'))) {
             out.errors.push('698: the tile menu shows no ' + act + ' entry');
           }
@@ -554,14 +554,9 @@ SECTION = """\
           const favCalls = window.__SMOKE_ARGS__.filter(([cmd, args]) => cmd === 'set_favorite' && args && args.id === 'p0' && args.favorite === want);
           if (favCalls.length !== 1) out.errors.push('698: the favorite entry did not send set_favorite ' + want);
         }
+        // Selecting lives on the tile checkbox and Ctrl+click; the menu has no Select entry.
         await openTileMenu();
-        document.querySelector('#ctx [data-act="select"]').click();
-        await sleep(200);
-        if (!document.body.classList.contains('grid-selecting')) out.errors.push('698: the Select entry did not start selecting');
-        await openTileMenu();
-        document.querySelector('#ctx [data-act="select"]').click();
-        await sleep(200);
-        if (document.body.classList.contains('grid-selecting')) out.errors.push('698: the Select entry did not unselect the selected tile');
+        if (document.querySelector('#ctx [data-act="select"]')) out.errors.push('698: the tile menu still has a Select entry');
         // Start chain begins a chain with this tile; leave it again right away.
         await openTileMenu();
         document.querySelector('#ctx [data-act="chain"]').click();

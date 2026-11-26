@@ -110,7 +110,7 @@ tile is focused. The ring fades out a short while after the window loses focus.
 
 ### Copying
 
-- Selecting tiles: right-click a tile (or Ctrl+click) to select it; while
+- Selecting tiles: Ctrl+click a tile to select it; while
   selecting, every tile shows its checkbox. The tile menu opens with a right-click.
 - Chaining: not the same as rotation (see Rotation above). Several
   DIFFERENT tiles copied together as one text, rather than one tile changing

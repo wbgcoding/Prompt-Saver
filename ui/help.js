@@ -419,7 +419,7 @@ export const HELP_CONTENT = {
       howTo: [
         "Right-click a tile for its menu: edit, pin, hide, delete, and more.",
         "Right-click a tile twice quickly to open its editor straight away.",
-        "Right-click a tile (or Ctrl+click) to select it; while selecting, every tile shows its checkbox.",
+        "Ctrl+click a tile to select it; while selecting, every tile shows its checkbox.",
         "Drag a tile to any grid cell; drop it on an occupied cell to swap.",
         "Turn on hover lift, shadows, badges and similar looks in the expert menu.",
         "Pick a tile style there: bold, uppercase, monospace, italic, shadowed names, compact or gradient.",
@@ -1196,7 +1196,7 @@ export const HELP_CONTENT = {
       howTo: [
         "Rechtsklick auf eine Kachel für ihr Menü: Bearbeiten, Anheften, Verbergen, Löschen und mehr.",
         "Zwei schnelle Rechtsklicks auf eine Kachel öffnen direkt ihren Editor.",
-        "Rechtsklick auf eine Kachel (oder Strg+Klick) wählt sie aus; solange du auswählst, zeigt jede Kachel ihr Kästchen.",
+        "Strg+Klick auf eine Kachel wählt sie aus; solange du auswählst, zeigt jede Kachel ihr Kästchen.",
         "Eine Kachel auf eine beliebige Rasterzelle ziehen; auf einer besetzten Zelle loslassen, um zu tauschen.",
         "Hover-Lift, Schatten, Badges und ähnliche Optiken im Expertenmenü einschalten.",
         "Dort einen Kachelstil wählen: fett, Großbuchstaben, Monospace, kursiv, Namen mit Schatten, kompakt oder Verlauf.",
