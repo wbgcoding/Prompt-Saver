@@ -1,3 +1,55 @@
+## Unreleased
+
+A maintenance release: a full pass over the code fixed many small faults in saving, backups, recordings, the editors and the installer.
+
+### Added
+
+- **Recordings manager** replaces the old clean-up dialog: preview tiles, sorting, filters, search, a large player view, batch export and delete, and a "Recently discarded" list.
+- **Screenshots manager**: the same window lists your saved screenshots, with the app each one was taken of.
+- **Offline dictation with Whisper**: voice input can use a local model, so no audio leaves the PC; a manager downloads, switches and deletes models.
+- **French** as a UI language, including the installer, the tray menu, voice commands and the sample library.
+- **Command line**: `prompt-saver screenshot` starts the region selection, and `prompt-saver edit-image <path>` opens an image in the screenshot editor.
+- **Quick voice settings** in the right-click menu of the microphone button.
+
+### Improved
+
+- **Dictation** stops later (30 seconds by default), plays a soft sound when it starts and stops, and shows a pulsing dot where the text will land.
+- **Screenshot editor**: text follows the tool panel, a clearer crop tool, handles outside the image, and a crop view before reading an image file.
+- **Managers**: zoom and pan in the large view, and tidier tiles with date, size and resolution.
+- **Usage statistics**: a period choice, more figures (favorites, archived, copies per day) and a chart of the most used tools.
+- **Folders in the grid** show their members as small cards with a count badge.
+- **Editor**: every missing tag in the quick-add row, a shorter version list, "Save as new entry" from a version, and Save in the discard question.
+- **Backup manager** is grouped into Overview, Schedule, How many to keep and Password.
+- **Composer**: tool buttons stack when the text box grows and come in a new order; dictation is called Voice input everywhere.
+- **Rotation** starts switched off on a new installation.
+- **Faster** images in the editor, large libraries, the grid, the launcher and the tray.
+- **FFmpeg 9.1** ships with the installer and the portable download.
+
+### Fixed
+
+- **Starting in the tray** no longer leaves a white rectangle on the screen.
+- **Typing with an input method** (Japanese, Chinese, Korean) no longer saves or closes a field when you confirm a word.
+- **Backups and restores**: oldest backups go first, a restore after a failed save keeps the right library, a selective restore keeps the journal, and a failed unpack leaves nothing behind.
+- **Moving the data folder** refuses unsafe targets and no longer re-imports the old store or loses files when the move fails.
+- **Recordings**: microphones with 24-bit or 8-bit audio carry their sound, stopping never hangs, and a recording that arrives while another result is open saves the first one.
+- **Dictation** failures now say what went wrong, words spoken just before Stop are kept, and a quick restart no longer types a phrase twice.
+- **Screenshots of windows** have no black edge, keep the title bar and get transparent corners on Windows 11.
+- **Video editor**: keyboard and bar handles, export file names, image overlays and the copy notice behave correctly.
+- **Updates and installer**: a standard account no longer installs a second copy, silent installs refuse a downgrade, and a "Just me" install lands in the user's own profile.
+- **Hotkeys** with Shift or AltGr fire as recorded, and arrow keys in the grid skip hidden prompts.
+- **No more freezes** during password backups, large attachments and recordings, big folder imports and the backup list.
+- **Confidential prompts** are never written to disk as a draft when duplicated.
+- **Many smaller fixes** in the library, the expert menu, the editors, floating buttons, folders, imports and the command line.
+
+### Security
+
+- **Portable mode** lets the windows read only the app's own media folders.
+- **Network paths** are rejected by their text before the app touches them, so a crafted window cannot make it contact a foreign machine.
+- **Attachments** from imported, restored or synced files outside the app's folders are only shown or copied after you pick them again.
+- **Confidential prompts** are checked against the vault on every copy path.
+- **Windows tools** such as Explorer and PowerShell start by their full system path.
+- **Export and video options** that would write outside the chosen target are refused.
+
 ## Prompt Saver 3.1.0
 
 New in 3.1: tags, custom themes, folders for grid tiles, view tabs and
