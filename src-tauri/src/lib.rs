@@ -238,6 +238,8 @@ mod vault_keys;
 use vault_keys::*;
 
 mod vault_renew;
+// The command is reached by its path; the unit tests use the helpers through `super::*`.
+#[cfg(test)]
 use vault_renew::*;
 
 mod logging;

@@ -827,7 +827,7 @@ pub(crate) fn seal_confidential_versions(conn: &mut Connection, prompts: &[Promp
 
 // Argon2id takes a noticeable moment: run it on the blocking pool so an unlock never ties up an
 // async worker other commands are waiting for. The password copy is wiped when the job ends.
-async fn derive_off_thread<T, F>(password: &str, derive: F) -> Result<T, String>
+pub(crate) async fn derive_off_thread<T, F>(password: &str, derive: F) -> Result<T, String>
 where
     T: Send + 'static,
     F: FnOnce(&str) -> Result<T, String> + Send + 'static,
@@ -1809,7 +1809,7 @@ pub(crate) fn save_import_with(
     what: (bool, bool, bool),
     extra: impl FnOnce(&rusqlite::Transaction<'_>) -> rusqlite::Result<()>,
 ) -> bool {
-    let (write_prompts, write_settings, replace_prompts) = what;
+    let (write_prompts, write_settings, _) = what;
     if data_dir_write_blocked(app) || (store.prompts_locked && write_prompts) {
         return false;
     }

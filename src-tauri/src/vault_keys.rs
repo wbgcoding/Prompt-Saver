@@ -383,7 +383,8 @@ pub(crate) fn ensure_vault_unchanged(settings: &Settings, expected: &VaultFinger
 }
 
 pub(crate) fn same_key(a: &[u8; 32], b: &[u8; 32]) -> bool {
-    ring::constant_time::verify_slices_are_equal(a, b).is_ok()
+    // No early exit: the time does not depend on where the keys first differ.
+    a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
 // Records a recovery key's wrap only when the vault is still the one it was made for and the live
