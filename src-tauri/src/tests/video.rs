@@ -1353,7 +1353,7 @@ fn cancel_all_exports_stops_a_batch_from_queuing_its_next_item() {
     let before = EXPORTS_CANCEL_EPOCH.load(Ordering::SeqCst);
     cancel_all_exports();
     assert_ne!(EXPORTS_CANCEL_EPOCH.load(Ordering::SeqCst), before, "a cancel-all moves the epoch");
-    let src = include_str!("../video_editor.rs").replace("\r\n", "\n");
+    let src = video_editor_source();
     let body = &src[src.find("pub(crate) async fn export_recordings_batch").unwrap()..];
     let body = &body[..body.find("\n}\n").unwrap()];
     let check = body.find("EXPORTS_CANCEL_EPOCH.load(Ordering::SeqCst) != cancel_epoch").unwrap();

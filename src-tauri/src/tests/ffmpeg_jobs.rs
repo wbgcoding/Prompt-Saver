@@ -648,7 +648,7 @@ fn the_export_filter_graph_travels_in_a_swept_file() {
     assert!(!written.exists());
     let _ = fs::remove_dir_all(&root);
     // Contrast: the old inline argument is gone from the export path.
-    let src = source!("../video_editor.rs");
+    let src = video_editor_source();
     assert!(!src.contains("push(\"-filter_complex\".to_string())"));
     assert!(src.contains("\"-/filter_complex\""));
 }

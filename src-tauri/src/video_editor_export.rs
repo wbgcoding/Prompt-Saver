@@ -1,0 +1,152 @@
+use super::*;
+
+// The files stored as some prompt's attachment or icon: the user's own picks, which the
+// editor may open from anywhere.
+pub(crate) fn attached_media_paths(prompts: &[Prompt]) -> Vec<String> {
+    prompts
+        .iter()
+        .flat_map(|p| [p.file_path.clone(), p.icon_path.clone()])
+        .filter(|s| !s.is_empty())
+        .collect()
+}
+
+// The sources the video editor currently has open or was just offered: only
+// these (besides the app's own recordings and work copies) may be exported.
+pub(super) fn open_editor_source_paths(app: &AppHandle) -> Vec<String> {
+    let mut out = Vec::new();
+    if let Some(pending) = app.try_state::<VideoEditorPending>() {
+        out.push(pending.lock().0.clone());
+    }
+    if let Some(offered) = VE_PENDING_REQUEST.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+        out.push(offered.0.clone());
+    }
+    out
+}
+
+// Whether `src` may feed an export: one of the app's own recordings, a work
+// copy the editor made of an opened file, or exactly the file the editor was
+// handed. A renderer-supplied path outside those is never read.
+pub(crate) fn export_source_is_allowed(
+    allowed_dirs: &[PathBuf],
+    own_dirs: &[PathBuf],
+    temp_root: &Path,
+    editor_sources: &[String],
+    src: &Path,
+) -> bool {
+    // A network spelling is judged on its text: resolving it would contact the host. Only the
+    // app's own folders (`own_dirs`) may sit on a share.
+    if is_foreign_network_path(&src.to_string_lossy(), own_dirs) {
+        return false;
+    }
+    if is_own_recording_source(allowed_dirs, src) || is_editor_work_copy_in(temp_root, src) {
+        return true;
+    }
+    let Ok(canon) = fs::canonicalize(src) else { return false };
+    editor_sources
+        .iter()
+        .filter(|s| !s.is_empty() && !is_foreign_network_path(s, own_dirs))
+        .any(|s| fs::canonicalize(s).is_ok_and(|c| c == canon))
+}
+
+// Everything open_video_editor asks of the disk before it accepts a source, in one place so it
+// can run on a blocking worker: network spellings (recording or overlay) are refused on their
+// text before any file call, then the confinement check, then the file itself. Returns the
+// overlay to keep (an overlay that no longer exists is dropped, not an error).
+pub(crate) fn vet_editor_open(
+    allowed_dirs: &[PathBuf],
+    own_dirs: &[PathBuf],
+    temp_root: &Path,
+    editor_sources: &[String],
+    src: &Path,
+    overlay: Option<&str>,
+) -> Result<String, &'static str> {
+    if is_foreign_network_path(&src.to_string_lossy(), own_dirs) || overlay.is_some_and(|o| is_foreign_network_path(o, own_dirs)) {
+        return Err("source-not-allowed");
+    }
+    if !export_source_is_allowed(allowed_dirs, own_dirs, temp_root, editor_sources, src) {
+        return Err(if src.exists() { "source-not-allowed" } else { "recording file not found" });
+    }
+    if !src.is_file() {
+        return Err("recording file not found");
+    }
+    Ok(overlay.filter(|p| Path::new(p).is_file()).map(str::to_string).unwrap_or_default())
+}
+
+// Progress reuses convert_recording's "recording-convert-progress" event. The taskbar and
+// running-jobs registry are updated here rather than by the editor window's JS, so a job
+// keeps reporting after the window that started it has closed.
+#[tauri::command]
+pub(crate) async fn export_video(app: AppHandle, state: State<'_, Db>, req: ExportRequest) -> Result<String, String> {
+    if !is_video_format(&req.format) {
+        return Err("unsupported format".to_string());
+    }
+    let own_dirs = own_storage_dirs(&app, &state);
+    if is_foreign_network_path(&req.src_path, &own_dirs) {
+        return Err("source-not-allowed".to_string());
+    }
+    if let Some(refusal) = export_request_refusal(&own_dirs, &req.dest_path, &req.media_paths) {
+        return Err(refusal.to_string());
+    }
+    let src = PathBuf::from(&req.src_path);
+    if !src.is_file() {
+        return Err(ffmpeg_error_json(FfmpegErrorKey::Missing, None, ""));
+    }
+    let editor_sources = open_editor_source_paths(&app);
+    let own_temp_dir = std::env::temp_dir().join(brand::TEMP_DIR);
+    if !export_source_is_allowed(&recording_source_dirs(&app, &state), &own_dirs, &own_temp_dir, &editor_sources, &src) {
+        return Err("source-not-allowed".to_string());
+    }
+    let dst = PathBuf::from(&req.dest_path);
+    // The file name is checked again here rather than trusted from the frontend's matching
+    // validation, since dest_path ultimately comes from user input.
+    let file_name_ok = dst.file_name().and_then(|n| n.to_str()).is_some_and(export_file_name_is_valid);
+    if !file_name_ok {
+        return Err("export destination not recognized".to_string());
+    }
+    if export_dest_is_same_as_src(&dst, &src) || !export_dest_ext_matches_format(&dst, &req.format) {
+        return Err("export destination not recognized".to_string());
+    }
+    if !export_dest_dir_is_authorized(&app, &state, &dst, &src) {
+        return Err("export destination not recognized".to_string());
+    }
+    let graphs: Vec<&str> = [req.filter_chain.as_deref(), req.audio_map.as_deref()].into_iter().flatten().collect();
+    validate_export_request_graphs(&src, &req.media_paths, &graphs)?;
+    let ffmpeg = ffmpeg_search_path(&app).ok_or_else(|| "ffmpeg-missing".to_string())?;
+    let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
+    register_editor_export_in(&EDITOR_EXPORT_GEN, &EDITOR_CANCEL_PENDING, my_gen);
+    // Own registry key per job so a batch shows one row per export; "export" stays the kind the
+    // frontend groups and labels by.
+    let id = format!("export-{my_gen}");
+    let target = req.dest_path.clone();
+    let total_ms = req.total_ms.max(1);
+    let progress_app = app.clone();
+    let progress_target = target.clone();
+    let progress_id = id.clone();
+    push_bg_op(&app, &id, "export", "running", Some(0), Some(target.clone()));
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        export_video_blocking(&ffmpeg, &src, &dst, &req, my_gen, move |ms| {
+            let _ = progress_app.emit("recording-convert-progress", ConvertProgressPayload { ms, job: Some("export") });
+            let pct = ((ms as u64 * 100) / total_ms).min(100) as u32;
+            push_bg_op(&progress_app, &progress_id, "export", "running", Some(pct), Some(progress_target.clone()));
+        })
+    })
+    .await;
+    let _ = EDITOR_EXPORT_GEN.compare_exchange(my_gen, 0, Ordering::SeqCst, Ordering::SeqCst);
+    // A panicked export task is an error result like any other, so the row below still leaves
+    // "running" and the generation still leaves the cancel set.
+    let result = result.unwrap_or_else(|e| Err(e.to_string()));
+    match &result {
+        Ok(_) => {
+            push_bg_op(&app, &id, "export", "done", None, None);
+            if let Some(actual) = export_output_to_remember(&result) {
+                remember_export_output(&actual);
+            }
+        }
+        Err(e) if e == "cancelled" => push_bg_op(&app, &id, "export", "done", None, None),
+        Err(_) => push_bg_op(&app, &id, "export", "error", None, None),
+    }
+    video_export_cancelled().lock().unwrap_or_else(|e| e.into_inner()).remove(&my_gen);
+    result
+}
+
+// ---------- Batch export: several whole recordings, one dialog ----------

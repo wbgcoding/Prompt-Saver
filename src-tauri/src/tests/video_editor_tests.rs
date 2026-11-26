@@ -185,7 +185,7 @@ fn a_media_backfill_only_applies_to_the_entry_state_it_measured() {
     p.media_duration_ms = 4000;
     assert_eq!(media_backfill_target(&p), None, "a measured entry is never overwritten");
     // Structural: the write step re-asks the same question under the second lock.
-    let src = source!("../video_editor.rs");
+    let src = video_editor_source();
     assert!(src.contains("media_backfill_target(p).as_deref() == Some(media_path)"));
 }
 
@@ -201,7 +201,7 @@ fn closing_the_editor_releases_every_waiting_open_request_as_gone() {
     crate::video_editor::release_pending_editor_requests();
     assert_eq!(waiter.join().unwrap(), crate::video_editor::EditorLoadDecision::Gone);
     assert!(crate::video_editor::VE_PENDING_REQUEST.lock().unwrap().is_none(), "a stale offer must not outlive its window");
-    let src = source!("../video_editor.rs");
+    let src = video_editor_source();
     let hook = src.find("tauri::WindowEvent::Destroyed =>").expect("the editor window must watch its own destruction");
     assert!(src[hook..hook + 900].contains("release_pending_editor_requests"));
 }
@@ -226,7 +226,7 @@ fn a_request_that_met_a_closing_window_falls_through_to_building_one() {
     let short = Duration::from_millis(50);
     assert_eq!(wait_for_editor_decision(&rx, short, short), D::Gone);
     // Structural: the open command reaches the build path on that outcome and waits for the label to free up.
-    let src = source!("../video_editor.rs");
+    let src = video_editor_source();
     assert!(src.contains("RetargetOutcome::BuildNew => {}"));
     assert!(src.contains("return build_video_editor(&app, &pending, request, guard).await"));
     assert!(src.contains("Err(\"editor-busy\".to_string())"));
@@ -246,7 +246,7 @@ fn a_close_the_page_cannot_answer_goes_through_and_any_other_is_held_for_it() {
     assert_eq!(editor_close_action(true, true, None), A::Allow);
     // Structural: the handler holds the close back and only flags and emits (a close handler must never
     // create or destroy a window), and a quit asks the editor before the job question.
-    let src = source!("../video_editor.rs");
+    let src = video_editor_source();
     let at = src.find("tauri::WindowEvent::CloseRequested { api, .. } =>").expect("the editor window must watch close requests");
     let handler = &src[at..at + 700];
     assert!(handler.contains("api.prevent_close()") && handler.contains("ve-close-requested"));
@@ -280,7 +280,7 @@ fn snip_close_ack_step_covers_every_state() {
 // source contrast pins the order (lock, then the window lookup, then the build) and the late reveal.
 #[test]
 fn the_editor_opens_one_window_per_burst_and_shows_it_after_the_page_loaded() {
-    let src = source!("../video_editor.rs");
+    let src = video_editor_source();
     let lock = src.find("VE_OPEN_LOCK.lock().await").expect("the open command takes the open lock");
     let lookup = src.find("app.get_webview_window(VIDEO_WIN_LABEL) else").expect("then looks for the window");
     let build = src.find("WebviewWindowBuilder::new(app, VIDEO_WIN_LABEL").expect("and builds");
@@ -294,7 +294,7 @@ fn the_editor_opens_one_window_per_burst_and_shows_it_after_the_page_loaded() {
 // Structural fix, no red unit test: a panic inside the export task cannot be provoked here.
 #[test]
 fn a_failed_export_task_still_closes_its_job_row() {
-    let src = source!("../video_editor.rs");
+    let src = video_editor_source();
     let body = src.split("pub(crate) async fn export_video(").nth(1).unwrap().split("
 }
 ").next().unwrap();
@@ -306,7 +306,7 @@ fn a_failed_export_task_still_closes_its_job_row() {
 fn a_superseded_filmstrip_loop_stops_before_its_first_thumbnail() {
     // Structural fix, no red unit test: the stale check sits inside the per-thumbnail loop behind a
     // real ffprobe call, so the source contrast pins the wiring and the call below pins the signature.
-    let src = source!("../video_editor.rs");
+    let src = video_editor_source();
     assert!(src.contains("is_stale: impl Fn() -> bool"));
     assert!(src.contains("FILMSTRIP_GEN.fetch_add(1, Ordering::SeqCst);
         }"));
@@ -380,7 +380,7 @@ fn opening_the_editor_vets_the_source_by_text_first_and_off_the_async_worker() {
     let _ = fs::remove_dir_all(&root);
 
     // The command vets before any is_file call and does the disk work on a blocking worker.
-    let ve = source!("../video_editor.rs");
+    let ve = video_editor_source();
     let at = ve.find("pub(crate) async fn open_video_editor").unwrap();
     let body = &ve[at..];
     let body = &body[..body.find("\n}\n").unwrap()];
@@ -443,7 +443,7 @@ fn an_export_tile_needs_a_free_cell_in_the_active_view() {
 
 #[test]
 fn the_export_tile_command_takes_only_a_known_export_and_stays_off_the_other_windows() {
-    let src = source!("../video_editor.rs");
+    let src = video_editor_source();
     let body = &src[src.find("pub(crate) async fn video_editor_add_tile").unwrap()..];
     assert!(body.contains("is_known_export_output(&file)"), "only a file this session exported");
     assert!(body.find("export_tile_has_room").unwrap() < body.find("add_prompt(").unwrap(), "the room check comes first");
@@ -467,7 +467,7 @@ fn export_request_paths_refuse_a_network_destination_or_media_file_on_text() {
 
 #[test]
 fn the_batch_export_loop_gates_an_item_on_text_before_any_file_check() {
-    let src = source!("../video_editor.rs");
+    let src = video_editor_source();
     let batch = &src[src.find("pub(crate) async fn export_recordings_batch").unwrap()..];
     let loop_at = batch.find("for item in items").unwrap();
     let body = &batch[loop_at..loop_at + 900];
@@ -520,7 +520,7 @@ fn a_re_encoded_mp4_gets_an_even_size_step_after_the_last_output_label() {
 
 #[test]
 fn the_export_args_even_the_size_for_mp4_and_avi_only() {
-    let src = source!("../video_editor.rs");
+    let src = video_editor_source();
     let args = &src[src.find("let needs_even").unwrap()..];
     assert!(args.contains("matches!(req.format.as_str(), \"mp4\" | \"avi\")"));
     assert!(args.contains("if needs_even && req.filter_chain.is_none()"));
@@ -537,7 +537,7 @@ fn a_media_file_on_another_computer_is_not_reported_as_a_refused_destination() {
 
 #[test]
 fn a_cancelled_batch_item_is_neither_a_success_nor_a_failure() {
-    let src = source!("../video_editor.rs");
+    let src = video_editor_source();
     let at = src.find("pub(crate) async fn await_batch_export").unwrap();
     let body = &src[at..at + 1200];
     let cancelled = body.find("Err(e) if e == \"cancelled\"").expect("cancel is told apart from an error");
@@ -682,7 +682,7 @@ fn the_mic_mux_timeout_grows_with_the_bytes_it_copies() {
 
 #[test]
 fn the_editor_close_flags_are_all_cleared_when_its_window_is_destroyed() {
-    let src = source!("../video_editor.rs");
+    let src = video_editor_source();
     let at = src.find("tauri::WindowEvent::Destroyed => {").unwrap();
     let body = &src[at..at + 900];
     for flag in ["VE_CLOSE_READY", "VE_CLOSING_OK", "VE_QUIT_AFTER_CLOSE"] {
@@ -759,7 +759,7 @@ fn export_output_to_open_takes_only_a_remembered_export() {
 
 #[test]
 fn both_post_export_commands_pass_the_gate_before_they_launch_anything() {
-    let src = source!("../video_editor.rs");
+    let src = video_editor_source();
     for (name, launcher) in [("fn reveal_export_output", "Command::new"), ("fn open_export_output", "ShellExecuteW(")] {
         let body = src.split(name).nth(1).unwrap_or_else(|| panic!("{name} is missing"));
         let body = body.split("\n}\n").next().unwrap();

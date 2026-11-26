@@ -6,6 +6,22 @@ use std::time::Instant;
 // at a time, or a parallel bump makes a pass look stale.
 pub(super) static OCR_EPOCH_TEST_LOCK: Mutex<()> = Mutex::new(());
 
+// The video editor lives in several part files; source-text checks read them as one text.
+fn video_editor_source() -> String {
+    [
+        include_str!("../video_editor_probe.rs"),
+        include_str!("../video_editor_mux.rs"),
+        include_str!("../video_editor_frames.rs"),
+        include_str!("../video_editor_export_guard.rs"),
+        include_str!("../video_editor_export.rs"),
+        include_str!("../video_editor_batch.rs"),
+        include_str!("../video_editor_encode.rs"),
+        include_str!("../video_editor_window.rs"),
+    ]
+    .concat()
+    .replace("\r\n", "\n")
+}
+
 mod shots;
 mod asset_scope;
 mod ffmpeg_jobs;
