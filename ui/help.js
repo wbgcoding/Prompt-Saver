@@ -165,8 +165,8 @@ export const HELP_CONTENT = {
         "Enter a value per placeholder, or pick one for choice placeholders, and confirm.",
       ],
       whatHappens:
-        "Only the filled-in text reaches the clipboard; the raw {?...} markup is never copied. A dynamic placeholder (date, time, clipboard, UUID) is written with an @ in front, {?@date}, and fills itself in with no popup at all. The popup can remember the value last typed for a placeholder and offer it again. A list of fixed values, kept in the expert menu, is suggested for a placeholder of the same name; it is only ever suggested, never filled in on its own. Prompts written with the older {#{Name}#} spelling are converted automatically.",
-      settings: ["Dynamic placeholders, choice placeholders, remember choices, remember typed values, fixed values list, date and time style: Expert menu → Features → Placeholders"],
+        "Only the filled-in text reaches the clipboard; the raw {?...} markup is never copied. A dynamic placeholder (date, time, clipboard, UUID) is written with an @ in front, {?@date}, and fills itself in with no popup at all. The popup can remember the value last typed for a placeholder and offer it again. Prompts written with the older {#{Name}#} spelling are converted automatically.",
+      settings: ["Dynamic placeholders, choice placeholders, remember choices, remember typed values, date and time style: Expert menu → Features → Placeholders"],
       sketches: ["placeholderAnatomy"],
     },
     {
@@ -713,7 +713,7 @@ export const HELP_CONTENT = {
       ],
       whatHappens:
         "The Markdown files are plain text: anyone with access to the folder can read them, so keep sensitive tiles out of a shared or cloud folder. A confidential tile is never written there, and a file never changes one. A tile with an attached file, image or PDF syncs as a reference to its path, so another computer needs the same path; a pasted screenshot stays in the database only. Views and folders named in a file are created here if missing, and a view renamed on another computer is renamed here too. The file name is the tile's fixed id: renaming a file by hand makes a second tile. Deleting a file does not delete its tile, which is written again on the next round. Deleting a tile removes its file and moves the tile to the trash on every other computer using the folder. If both sides changed, one wins and the losing text is kept as a version of the tile or as a conflict copy beside the file. Files this app did not write are never changed or deleted, and a file over 8 MB is skipped. Picking another folder asks whether to delete the old one; only files this app wrote are removed, and nothing at all if anything unknown is in it. An unreachable folder pauses the sync after a few failed rounds.",
-      settings: ["Markdown folder (beta), sync folder: Expert menu → System & data → Data & maintenance"],
+      settings: ["Markdown folder, sync folder: Expert menu → System & data → Data & maintenance"],
     },
     {
       section: "data",
@@ -937,8 +937,8 @@ export const HELP_CONTENT = {
         "Pro Platzhalter einen Wert eingeben, bei Auswahl-Platzhaltern einen wählen, dann bestätigen.",
       ],
       whatHappens:
-        "Nur der ausgefüllte Text erreicht die Zwischenablage; das rohe {?...}-Markup wird nie kopiert. Ein dynamischer Platzhalter (Datum, Uhrzeit, Zwischenablage, UUID) wird mit einem @ davor geschrieben, {?@date}, und füllt sich ganz ohne Popup selbst aus. Das Popup kann sich den zuletzt eingetippten Wert eines Platzhalters merken und ihn wieder anbieten. Eine Liste fester Werte im Expertenmenü wird für einen gleichnamigen Platzhalter vorgeschlagen; sie wird immer nur vorgeschlagen, nie von selbst eingesetzt. Prompts mit der älteren Schreibweise {#{Name}#} werden automatisch umgeschrieben.",
-      settings: ["Dynamische Platzhalter, Auswahl-Platzhalter, Auswahl merken, eingetippte Werte merken, Liste fester Werte, Datums- und Zeitformat: Expertenmenü → Funktionen → Platzhalter"],
+        "Nur der ausgefüllte Text erreicht die Zwischenablage; das rohe {?...}-Markup wird nie kopiert. Ein dynamischer Platzhalter (Datum, Uhrzeit, Zwischenablage, UUID) wird mit einem @ davor geschrieben, {?@date}, und füllt sich ganz ohne Popup selbst aus. Das Popup kann sich den zuletzt eingetippten Wert eines Platzhalters merken und ihn wieder anbieten. Prompts mit der älteren Schreibweise {#{Name}#} werden automatisch umgeschrieben.",
+      settings: ["Dynamische Platzhalter, Auswahl-Platzhalter, Auswahl merken, eingetippte Werte merken, Datums- und Zeitformat: Expertenmenü → Funktionen → Platzhalter"],
       sketches: ["placeholderAnatomy"],
     },
     {
@@ -1497,7 +1497,7 @@ export const HELP_CONTENT = {
       ],
       whatHappens:
         "Die Markdown-Dateien sind Klartext: wer Zugriff auf den Ordner hat, kann sie lesen, also gehören sensible Kacheln nicht in einen geteilten oder Cloud-Ordner. Eine vertrauliche Kachel wird nie dorthin geschrieben, und eine Datei ändert nie eine. Eine Kachel mit angehängter Datei, Bild oder PDF wird als Verweis auf ihren Pfad synchronisiert, ein anderer PC braucht also denselben Pfad; ein eingefügter Screenshot bleibt nur in der Datenbank. In einer Datei genannte Ansichten und Ordner werden hier angelegt, falls sie fehlen, und eine auf einem anderen PC umbenannte Ansicht wird hier mit umbenannt. Der Dateiname ist die feste Kennung der Kachel: eine von Hand umbenannte Datei ergibt eine zweite Kachel. Eine gelöschte Datei löscht ihre Kachel nicht, sie wird im nächsten Durchlauf neu geschrieben. Eine gelöschte Kachel nimmt ihre Datei mit und landet auf jedem anderen PC mit demselben Ordner im Papierkorb. Wurden beide Seiten geändert, gewinnt eine, und der unterlegene Text bleibt als Version der Kachel oder als Konfliktkopie neben der Datei erhalten. Dateien, die diese App nicht geschrieben hat, werden nie geändert oder gelöscht, und eine Datei über 8 MB wird übersprungen. Ein Ordnerwechsel fragt, ob der alte Ordner gelöscht werden soll; entfernt wird nur, was diese App geschrieben hat, und gar nichts, wenn etwas Fremdes darin liegt. Ein nicht erreichbarer Ordner pausiert den Sync nach einigen Fehlversuchen.",
-      settings: ["Markdown-Ordner (Beta), Sync-Ordner: Expertenmenü → System & Daten → Daten & Wartung"],
+      settings: ["Markdown-Ordner, Sync-Ordner: Expertenmenü → System & Daten → Daten & Wartung"],
     },
     {
       section: "data",

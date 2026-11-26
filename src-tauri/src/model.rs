@@ -999,6 +999,8 @@ pub(crate) fn removed_ui_flag_keys() -> &'static [&'static str] {
         "mediaMetaBackfill",
         "recSweepBroken",
         "diagGroupSeeded",
+        // The hand-kept list of fixed placeholder values is gone; its switch goes with it.
+        "varFixed",
     ]
 }
 
@@ -1019,6 +1021,8 @@ pub(crate) fn removed_ui_text_keys() -> &'static [&'static str] {
         "remoteTlsKey",
         "remoteTlsCert",
         "remoteTlsCa",
+        // The list of fixed placeholder values: a remembered or typed value replaces it.
+        "varFixed",
     ]
 }
 

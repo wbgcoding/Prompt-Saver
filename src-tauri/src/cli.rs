@@ -1983,8 +1983,7 @@ fn cmd_export(store: &Store, cwd: &Path, path: &str, format: &str, ids: Option<&
     // as with the app's own export.
     let selected = crate::filter_export_secrets(selected, false);
     let remembered = if store.settings.ui_flags.get("varDefaults") != Some(&false) { parse_ui_text_map(&store.settings, "varDefaults") } else { std::collections::HashMap::new() };
-    let fixed = if store.settings.ui_flags.get("varFixed") == Some(&true) { parse_ui_text_map(&store.settings, "varFixed") } else { std::collections::HashMap::new() };
-    let resolved: Vec<Prompt> = selected.iter().map(|p| resolved_for_export(p, &remembered, &fixed)).collect();
+    let resolved: Vec<Prompt> = selected.iter().map(|p| resolved_for_export(p, &remembered)).collect();
     let content = match format {
         "csv" => to_csv(&resolved),
         "txt" => to_txt(&resolved),

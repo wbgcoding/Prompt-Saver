@@ -58,7 +58,7 @@ async function main() {
   };
   vm.createContext(sb);
   vm.runInContext(
-    src + "\nthis.api = { extractVars, fillVars, hasEmptyVarToken, fillVarHighlighted, DYN_VARS, DYN_SET, dynToken, dynName, DYN_LOCALES, pad2, dayShift, isoWeek, isoStamp, shortId, uuidV4, parseVar, isDynVar, dynLocale, fmtDynDate, fmtDynTime, nextVarCounter, dynValue, varTokens, dialogTokens, anyEntryHasVars, peekRotatedText, resolveVars, resolveVarsList, readRememberedVars, saveRememberedVars, readFixedVars, saveFixedVars };",
+    src + "\nthis.api = { extractVars, fillVars, hasEmptyVarToken, fillVarHighlighted, DYN_VARS, DYN_SET, dynToken, dynName, DYN_LOCALES, pad2, dayShift, isoWeek, isoStamp, shortId, uuidV4, parseVar, isDynVar, dynLocale, fmtDynDate, fmtDynTime, nextVarCounter, dynValue, varTokens, dialogTokens, anyEntryHasVars, peekRotatedText, resolveVars, resolveVarsList, readRememberedVars, saveRememberedVars };",
     sb
   );
   const api = sb.api;
@@ -372,17 +372,13 @@ async function main() {
   check("with reserved names off the answer fills it", await api.resolveVarsList(["{?@date}"]), ["today"]);
   flags({});
 
-  // ---- remembered and fixed value stores
+  // ---- remembered value store
   sb.settings = {};
   check("remembered vars default", api.readRememberedVars(), {});
   sb.settings = { state: { varDefaults: '{"a":"1"}' } };
   check("remembered vars read", api.readRememberedVars(), { a: "1" });
   sb.settings = { state: { varDefaults: "{broken" } };
   check("remembered vars garbage reads as empty", api.readRememberedVars(), {});
-  sb.settings = { ui_texts: { varFixed: '{"b":"2"}' } };
-  check("fixed vars read", api.readFixedVars(), { b: "2" });
-  sb.settings = { ui_texts: { varFixed: "nope" } };
-  check("fixed vars garbage reads as empty", api.readFixedVars(), {});
   sb.settings = {};
   calls.length = 0;
   api.saveRememberedVars({ a: "1" }, {});
@@ -395,18 +391,6 @@ async function main() {
   api.saveRememberedVars({ z: "9" }, {});
   check("saveRememberedVars keeps other texts", sb.settings.ui_texts.other, "keep");
   check("saveRememberedVars keeps other state", sb.settings.state.tourSeen, true);
-  calls.length = 0;
-  sb.settings = {};
-  api.saveFixedVars({ b: "2" });
-  check("saveFixedVars stores json", sb.settings.ui_texts.varFixed, '{"b":"2"}');
-  check("saveFixedVars tells the backend", calls[0], ["set_ui_text", { key: "varFixed", value: '{"b":"2"}' }]);
-  calls.length = 0;
-  api.saveFixedVars({ b: "2" });
-  check("saveFixedVars unchanged writes nothing", calls.length, 0);
-  calls.length = 0;
-  sb.settings = {};
-  api.saveFixedVars({});
-  check("saveFixedVars empty on empty writes nothing", calls.length, 0);
 
   // ---- fillVarHighlighted: tokens as accent spans, never markup
   const makeEl = () => {

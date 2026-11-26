@@ -229,11 +229,6 @@ export const OPT_FLAG_LABELS = {
   // other tag-aware path already handles it. Browsing hides it; searching still
   // finds it, and the library toggle brings it back into view.
   archiveTag: "flagArchiveTag",
-  // A maintained list of name/value pairs (expert menu, empty by default) that the fill-in
-  // dialog suggests for a matching placeholder name, one tier below a remembered last input and
-  // above the text's own {?name=default}. Kept apart from varDefaults so a deliberately
-  // maintained value is never mistaken for whatever was typed last.
-  varFixed: "flagVarFixed",
   // Per-entry encryption. Off by default: an untouched install has nothing to type a vault
   // password for.
   secretPrompts: "flagSecretPrompts",
@@ -422,9 +417,8 @@ export const EXPERT_TABS = [
     // Everything that puts new content into the app.
     { title: "expGroupInput", flags: ["fileAttach", { key: "storeFiles", gate: "fileAttach" }, { key: "cleanupFiles", gate: "storeFiles" }, { key: "attachTextPreview", gate: "fileAttach" }], dropdowns: ["attachPreviewSize"] },
     { title: "expGroupViews", flags: ["multiView", { key: "multiViewPrompt", gate: "multiView" }, { key: "gridViewBorder", gate: "multiView" }, "quickGrid", { key: "quickGridHoverOnly", gate: "quickGrid" }], values: ["maxViews", "gridMax"] },
-    // Placeholders, from the grammar to where the app asks for them. varFixed sits here because
-    // its gate parent promptVars does; a gated flag stays with its parent.
-    { title: "expGroupVars", flags: ["promptVars", { key: "varDefaults", gate: "promptVars" }, { key: "dynVars", gate: "promptVars" }, { key: "choiceVars", gate: "promptVars" }, { key: "choiceRemember", gate: "choiceVars" }, { key: "varFixed", gate: "promptVars" }], dropdowns: ["dateStyle", "timeStyle"], varFixedList: true },
+    // Placeholders, from the grammar to where the app asks for them.
+    { title: "expGroupVars", flags: ["promptVars", { key: "varDefaults", gate: "promptVars" }, { key: "dynVars", gate: "promptVars" }, { key: "choiceVars", gate: "promptVars" }, { key: "choiceRemember", gate: "choiceVars" }], dropdowns: ["dateStyle", "timeStyle"] },
     // The editor: what it shows beside the text box. Preview and highlighter belong together; the
     // highlighter only ever paints inside the preview.
     { title: "expGroupEditor", flags: ["mdPreview", { key: "codeHighlight", gate: "mdPreview" }, { key: "codeAutoDetect", gate: "mdPreview" }, { key: "copyFormatted", gate: "mdPreview" }, "lengthCounter", "promptHistory", "promptNotes", { key: "notesInTooltip", gate: "promptNotes" }, "editorMonospace"], values: ["historyPerPrompt", "notesTipLen", "nameMaxLen"], dropdowns: ["counterUnits"] },
@@ -511,7 +505,7 @@ export const TILE_STYLES = ["bold", "uppercase", "mono", "italic", "shadow", "co
 // convention tip<Key>. Self-explanatory settings are deliberately left out.
 export const EXPERT_TIPS = [
   // General / creating
-  "storeFiles", "attachTextPreview", "attachPreviewSize", "varDefaults", "dynVars", "choiceVars", "choiceRemember", "varFixed",
+  "storeFiles", "attachTextPreview", "attachPreviewSize", "varDefaults", "dynVars", "choiceVars", "choiceRemember",
   "lengthCounter", "promptHistory", "editorMonospace",
   "promptNotes", "notesInTooltip", "notesTipLen",
   "mdPreview", "codeHighlight", "codeAutoDetect", "copyFormatted",

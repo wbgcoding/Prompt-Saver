@@ -165,11 +165,6 @@ automatically.
   the chip buttons under the editor's text box rather than typing them by hand
 - Choice placeholders: a dropdown of preset values instead of free text
 - Remember choices: the popup pre-fills the last answer for that tile
-- Fixed values (expert menu): a maintained list of name and
-  value pairs the popup suggests for a matching placeholder, one step below a
-  remembered last input and above the text's own default. Shown only as the
-  field's placeholder text, marked with a small pin, never inserted until it
-  is typed or picked.
 
 <p>
 <svg viewBox="0 0 560 130" xmlns="http://www.w3.org/2000/svg" role="img"><text x="30" y="45" font-size="15" fill="currentColor" text-anchor="start">{?Kunde=Meier|Meier, Schulz}</text><line x1="57" y1="55" x2="57" y2="80" stroke="currentColor" stroke-width="1"/><text x="57" y="95" font-size="11" fill="currentColor" text-anchor="middle">Name</text><line x1="110" y1="55" x2="142" y2="80" stroke="currentColor" stroke-width="1"/><text x="142" y="95" font-size="11" fill="currentColor" text-anchor="middle">Default</text><line x1="232" y1="55" x2="252" y2="80" stroke="currentColor" stroke-width="1"/><text x="252" y="95" font-size="11" fill="currentColor" text-anchor="middle">Choice list</text></svg>
@@ -1172,10 +1167,7 @@ weiterhin genau den Markdown-Text bekommt wie bei einer normalen Kopie.
 **Platzhalter**: `{?Name}` im Text öffnet beim Kopieren ein Popup
 für jeden Wert. Prompts mit der älteren Schreibweise {#{Name}#} werden
 automatisch umgeschrieben. Dynamische Platzhalter (`{?@date}`, `{?@time}`,
-`{?@clipboard}`) füllen sich selbst. Feste Werte (im Expertenmenü, aus)
-schlagen für einen passenden Namen eine gepflegte Liste von Werten vor, nur
-als Platzhaltertext im Feld, mit einer kleinen Stecknadel markiert, nie
-eingesetzt, bevor er getippt oder übernommen wird.
+`{?@clipboard}`) füllen sich selbst.
 
 <p>
 <svg viewBox="0 0 560 130" xmlns="http://www.w3.org/2000/svg" role="img"><text x="30" y="45" font-size="15" fill="currentColor" text-anchor="start">{?Kunde=Meier|Meier, Schulz}</text><line x1="57" y1="55" x2="57" y2="80" stroke="currentColor" stroke-width="1"/><text x="57" y="95" font-size="11" fill="currentColor" text-anchor="middle">Name</text><line x1="110" y1="55" x2="142" y2="80" stroke="currentColor" stroke-width="1"/><text x="142" y="95" font-size="11" fill="currentColor" text-anchor="middle">Vorgabe</text><line x1="232" y1="55" x2="252" y2="80" stroke="currentColor" stroke-width="1"/><text x="252" y="95" font-size="11" fill="currentColor" text-anchor="middle">Auswahlliste</text></svg>

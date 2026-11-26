@@ -982,7 +982,7 @@ fn only_the_reserved_names_are_self_filling() {
     assert!(!is_dyn_var_name("date"));
     assert!(!is_dyn_var_name("@"));
     let none = HashMap::new();
-    assert_eq!(resolve_static_vars("{?@kunde=Meier} {?@date}", &none, &none), "Meier {?@date}");
+    assert_eq!(resolve_static_vars("{?@kunde=Meier} {?@date}", &none), "Meier {?@date}");
     // The list the frontend uses must be the one used here.
     let js = include_str!("../../../ui/promptVars.js");
     let start = js.find("export const DYN_VARS = [").expect("DYN_VARS in promptVars.js");

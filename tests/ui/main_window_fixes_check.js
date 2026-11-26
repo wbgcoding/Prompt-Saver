@@ -999,11 +999,10 @@ section(() => {
   check(/Array\.from\([^;]*\.trim\(\)\)\.slice\(0, 140\)\.join\(""\)/.test(src), "the draft preview is cut by code point");
 });
 
-// 50. Rotation entry and fixed variable inputs carry accessible names.
+// 50. Rotation entry inputs carry an accessible name.
 section(() => {
   const src = read("editor.js");
   check(src.includes('ta.setAttribute("aria-label", t("rotateEntryN").replace("{n}", () => String(i + 1)))'), "a rotation text field is named by its position");
-  check(src.includes('valueEl.setAttribute("aria-label", name)'), "a fixed variable value field is named by its variable");
 });
 
 // 51. Undo toast label is cut by code point.

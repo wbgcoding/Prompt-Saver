@@ -64,7 +64,6 @@ DEPENDENCIES = {
     "dynVars": "promptVars",
     "choiceVars": "promptVars",
     "choiceRemember": "choiceVars",
-    "varFixed": "promptVars",
     "dateStyle": "dynVars",
     "timeStyle": "dynVars",
     "counterUnits": "lengthCounter",

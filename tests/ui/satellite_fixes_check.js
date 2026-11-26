@@ -487,7 +487,7 @@ section(() => {
   Object.defineProperty(fieldsEl, "innerHTML", { get: () => "", set: () => { fieldsEl.children = []; } });
   const sb = {
     fieldsEl, titleEl: mkEl("h1"), okEl: mkEl("button"), cancelEl: mkEl("button"), tooLongText: "", rows: [],
-    FIXED_PIN_SVG: "", applyFloatTheme() {}, compactTexts: () => ({ rememberValue: "Remember value", fixedValueHint: "" }),
+    applyFloatTheme() {}, compactTexts: () => ({ rememberValue: "Remember value" }),
     document: { createElement: mkEl, documentElement: {} }, fitWindow() {},
   };
   vm.createContext(sb);

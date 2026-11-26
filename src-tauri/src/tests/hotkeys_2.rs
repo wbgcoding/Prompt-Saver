@@ -308,53 +308,44 @@ fn parse_var_token_splits_name_default_and_options() {
     assert_eq!(parse_var_token("weird|"), ("weird|".to_string(), vec![], "".to_string()));
 }
 
-// The Abnahme case: the same priority chain the fill-in dialog offers,
-// minus the interactive last step, checked across all four sources in one
-// pass: a remembered value beats a fixed value beats the text's own
-// default beats blank.
+// The same priority chain the fill-in dialog offers, minus the interactive last
+// step: a remembered value beats the text's own default beats blank.
 #[test]
-fn resolve_static_vars_priority_is_remembered_then_fixed_then_default_then_blank() {
+fn resolve_static_vars_priority_is_remembered_then_default_then_blank() {
     let remembered: HashMap<String, String> = [("a".to_string(), "from-remembered".to_string())].into_iter().collect();
-    let fixed: HashMap<String, String> =
-        [("a".to_string(), "from-fixed".to_string()), ("b".to_string(), "from-fixed".to_string())].into_iter().collect();
-    // a: remembered AND fixed AND a default: remembered wins.
-    assert_eq!(resolve_static_vars("{?a=from-default}", &remembered, &fixed), "from-remembered");
-    // b: fixed AND a default, no remembered value: fixed wins.
-    assert_eq!(resolve_static_vars("{?b=from-default}", &remembered, &fixed), "from-fixed");
-    // c: only a default, no remembered or fixed value: the default wins.
-    assert_eq!(resolve_static_vars("{?c=from-default}", &remembered, &fixed), "from-default");
+    // a: remembered AND a default: remembered wins.
+    assert_eq!(resolve_static_vars("{?a=from-default}", &remembered), "from-remembered");
+    // c: only a default, no remembered value: the default wins.
+    assert_eq!(resolve_static_vars("{?c=from-default}", &remembered), "from-default");
     // d: nothing anywhere: blank, never the raw placeholder.
-    assert_eq!(resolve_static_vars("{?d}", &remembered, &fixed), "");
+    assert_eq!(resolve_static_vars("{?d}", &remembered), "");
 }
 
 #[test]
 fn resolve_static_vars_choice_variable_follows_the_same_priority_chain() {
     let remembered: HashMap<String, String> = [("size".to_string(), "M".to_string())].into_iter().collect();
-    let fixed: HashMap<String, String> = [("size".to_string(), "L".to_string())].into_iter().collect();
-    assert_eq!(resolve_static_vars("{?size|S,M,L}", &remembered, &fixed), "M", "a remembered pick wins when it is a real option");
-    let fixed_only: HashMap<String, String> = fixed.clone();
-    assert_eq!(resolve_static_vars("{?size|S,M,L}", &HashMap::new(), &fixed_only), "L", "falls to the fixed value next");
-    assert_eq!(resolve_static_vars("{?size=S|S,M,L}", &HashMap::new(), &HashMap::new()), "S", "then the text's own default");
-    assert_eq!(resolve_static_vars("{?size|S,M,L}", &HashMap::new(), &HashMap::new()), "S", "and finally the first option");
+    assert_eq!(resolve_static_vars("{?size|S,M,L}", &remembered), "M", "a remembered pick wins when it is a real option");
+    let stale: HashMap<String, String> = [("size".to_string(), "XL".to_string())].into_iter().collect();
+    assert_eq!(resolve_static_vars("{?size=L|S,M,L}", &stale), "L", "a remembered value that is no option falls to the text's own default");
+    assert_eq!(resolve_static_vars("{?size=S|S,M,L}", &HashMap::new()), "S", "then the text's own default");
+    assert_eq!(resolve_static_vars("{?size|S,M,L}", &HashMap::new()), "S", "and finally the first option");
 }
 
 #[test]
 fn resolve_static_vars_leaves_a_dynamic_name_and_an_unresolved_gap_untouched() {
     let remembered: HashMap<String, String> = HashMap::new();
-    let fixed: HashMap<String, String> = HashMap::new();
     // A reserved dynamic name only means something at the moment of copy --
     // a background write has no such moment, so it is left exactly as written.
-    assert_eq!(resolve_static_vars("Today is {?@date}.", &remembered, &fixed), "Today is {?@date}.");
+    assert_eq!(resolve_static_vars("Today is {?@date}.", &remembered), "Today is {?@date}.");
 }
 
 #[test]
 fn resolved_for_export_resolves_the_text_and_every_rotating_variant() {
     let remembered: HashMap<String, String> = [("name".to_string(), "Alex".to_string())].into_iter().collect();
-    let fixed: HashMap<String, String> = HashMap::new();
     let mut p = test_prompt("p1");
     p.text = "Hi {?name}".to_string();
     p.variants = vec!["Bye {?name}".to_string(), "no placeholder here".to_string()];
-    let resolved = resolved_for_export(&p, &remembered, &fixed);
+    let resolved = resolved_for_export(&p, &remembered);
     assert_eq!(resolved.text, "Hi Alex");
     assert_eq!(resolved.variants, vec!["Bye Alex".to_string(), "no placeholder here".to_string()]);
     // The live prompt itself must never be mutated by an export/sync pass.

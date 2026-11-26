@@ -15,7 +15,6 @@ import { ffmpegDownloadActive, fmtBytes, fmtUnit, fmtUnitName, normCopySizeLevel
 import { fillScaleSelect, reloadEverything, syncSettingsControls } from "./settingsPanel.js";
 import { bindHotkeyField, commitRecPauseHotkey, commitRecStopHotkey, hotkeyMessage, prettyAccel } from "./hotkeys.js";
 import { clearBackupPwDraft } from "./backups.js";
-import { varFixedListRow } from "./editor.js";
 import { openScreenshotManager, openVideoCleanup } from "./recordingTools.js";
 import { i18nHit, settingHit, SETTINGS_DIRECTORY, settingsDirectoryHit, flashSettingsRow, openSettingsDirectoryEntry } from "./settingsSearch.js";
 import { EXPERT_NOTICES, noticeRow, noticeActionRow, actionRow } from "./expertNotices.js";
@@ -1674,9 +1673,7 @@ export function emitExpertRows(list, parent, actionById, depth) {
   const build = (n) => {
     const row = n.kind === "actions"
       ? actionRow(actionById.get(n.k))
-      : n.kind === "varFixedList"
-        ? varFixedListRow()
-        : { flags: flagRow, values: valueRow, selects: selectRow, dropdowns: dropdownRow, paths: pathRow, colors: colorRow }[n.kind](n.k);
+      : { flags: flagRow, values: valueRow, selects: selectRow, dropdowns: dropdownRow, paths: pathRow, colors: colorRow }[n.kind](n.k);
     // Indent by depth: a setting unlocked by a setting that is itself unlocked sits
     // one step further in, so the chain of dependencies reads off the left edge.
     if (depth > 0) {
@@ -1785,17 +1782,12 @@ export function renderExpert() {
       // its own per-swatch compare; an action is a button, not a value): "only
       // changed" drops both rather than showing them unconditionally.
       const palette = !expertOnlyChanged && group.palette && (!searching || groupHit || i18nHit("expGroupColors", q));
-      // Same reasoning as palette above: a hand-maintained name/value list has
-      // no single "default" to diff against, and it means nothing while the
-      // flag it sits under is off, so it never shows on its own.
-      const varFixedList = !expertOnlyChanged && group.varFixedList && gateOpen("varFixed") &&
-        (!searching || groupHit || i18nHit("expGroupVarFixed", q));
       // Bespoke, same reasoning as palette above: one hex string per key, no
       // single "default" the generic isRowChanged diff machinery could reuse.
       const colors = expertOnlyChanged ? [] : (group.colors || [])
         .filter((k) => gateOpen(EXPERT_COLORS[k]?.gate) && (!searching || groupHit || settingHit(k, EXPERT_COLORS[k]?.label, q)));
       const actions = expertOnlyChanged ? [] : (group.actions || []).filter((a) => gateOpen(a.gate) && (!searching || groupHit || i18nHit(a.label, q)));
-      if (globalView && !flags.length && !values.length && !selects.length && !dropdowns.length && !paths.length && !palette && !varFixedList && !colors.length && !actions.length) continue;
+      if (globalView && !flags.length && !values.length && !selects.length && !dropdowns.length && !paths.length && !palette && !colors.length && !actions.length) continue;
       shown++;
       // Categories collapse on click (persisted); scanning every tab always shows them.
       const isCollapsed = !globalView && collapsed.has(group.title);
@@ -1866,15 +1858,14 @@ export function renderExpert() {
           const g = kind === "flags" ? FLAG_GATES[k]
             : kind === "actions" ? actionById.get(k)?.gate
             : kind === "colors" ? EXPERT_COLORS[k]?.gate
-            : kind === "varFixedList" ? "varFixed"
             : EXPERT_DEFS[kind]?.[k]?.gate;
           return g && g[0] !== "!" && g !== k && shownFlags.has(g) ? g : null;
         };
         const byFlag = new Map();
         const roots = [];
-        const lists = { flags, values, selects, dropdowns, paths, actions: actions.map((a) => a.id), colors, varFixedList: varFixedList ? ["varFixedList"] : [] };
+        const lists = { flags, values, selects, dropdowns, paths, actions: actions.map((a) => a.id), colors };
         // Flags first, so a parent always exists before anything hangs off it.
-        for (const kind of ["flags", "values", "selects", "dropdowns", "paths", "actions", "colors", "varFixedList"]) {
+        for (const kind of ["flags", "values", "selects", "dropdowns", "paths", "actions", "colors"]) {
           for (const k of lists[kind]) {
             const n = { kind, k, kids: [] };
             if (kind === "flags") byFlag.set(k, n);
@@ -1888,7 +1879,6 @@ export function renderExpert() {
       // Browsing mode already placed the list and the colours under their
       // switch; only the flat search list appends them here.
       if (searching) {
-        if (varFixedList) sec.appendChild(varFixedListRow());
         for (const key of colors) sec.appendChild(colorRow(key));
       }
       stack.appendChild(sec);
