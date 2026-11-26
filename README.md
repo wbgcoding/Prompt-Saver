@@ -4,7 +4,7 @@
 
 **Your prompts, one click away: from a grid, from the search, or from a floating button over any app.**
 
-A tiny, local prompt manager for Windows. No account, no cloud, no telemetry.
+A local, offline prompt manager for Windows. No account, no cloud, no telemetry.
 
 [![Latest release](https://img.shields.io/github/v/release/wbgcoding/Prompt-Saver?label=download&color=3b82f6)](../../releases/latest)
 ![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078d4)
@@ -123,7 +123,7 @@ A tiny, local prompt manager for Windows. No account, no cloud, no telemetry.
 | **What's new** | A small notice after an update lists what changed since the version you last saw, from a list shipped with the app; reopen the current version's list anytime from the About dialog |
 | **100 % local** | A single local database, sealed with Windows' own per-account encryption so no other account on the PC can read it. On the rare machine where Windows refuses to encrypt (a damaged user profile), saving keeps working in readable form rather than losing the data, and the app says so on startup and permanently in the privacy settings, until the next successful save seals it again. No account, no telemetry, no network traffic except the update check (which you can switch off), the "What's new" refresh you start yourself and, only when needed, a one-time download you explicitly approve: the Microsoft WebView2 runtime if it is missing, ffmpeg for video export, or the offline Whisper speech model (from Hugging Face). Voice input through Windows' online recognition sends audio to Microsoft once you agree (the offline Whisper engine sends none), and a language pack you choose to install comes from Windows Update. A single prompt can also be marked confidential, encrypting its text with its own vault password; forgetting that password means those entries are lost for good |
 | **Command line** | `prompt-saver.exe <command> ...` for scripts: list, get, copy, add, edit, delete, restore, tags, views, search, export, import, backups, one setting, `screenshot` (opens the region selection, starting the app first if needed), `edit-image <path>` (opens an existing image in the screenshot editor, starting the app first if needed). Talks to an already running copy over its own channel, or runs alone with no window otherwise. `--yes` guards every change, `--json` switches the output. Full list: `prompt-saver.exe --help` |
-| **Small** | ~39 MB installer including FFmpeg, ~30 MB portable exe (Rust / Tauri), using the Windows WebView2 runtime |
+| **Self-contained** | ~39 MB installer including FFmpeg, ~30 MB portable exe (Rust / Tauri), using the Windows WebView2 runtime |
 
 ## Download
 
