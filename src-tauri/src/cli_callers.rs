@@ -6,7 +6,7 @@ use super::*;
 // stopped reading): the process then dies with a panic message and exit 101, often after a change
 // was already committed. A reader that left is not an error of the command, so a failed write is
 // dropped and the real exit code stands.
-pub(super) fn write_ignoring_closed_pipe(w: &mut impl std::io::Write, args: std::fmt::Arguments) {
+pub(crate) fn write_ignoring_closed_pipe(w: &mut impl std::io::Write, args: std::fmt::Arguments) {
     let _ = w.write_fmt(args);
     let _ = w.flush();
 }
@@ -39,7 +39,7 @@ pub(super) struct StoreHealth {
     pub(super) rows_unreadable: bool,
 }
 
-pub(super) fn load_store_headless(dir: &Path) -> Store {
+pub(crate) fn load_store_headless(dir: &Path) -> Store {
     load_store_headless_checked(dir).0
 }
 
@@ -63,7 +63,7 @@ pub(super) fn load_store_headless_checked(dir: &Path) -> (Store, StoreHealth) {
 // The answer for a read the store cannot give faithfully (exit 3, like a refused write), or None
 // when the read may go ahead. `prompts_locked` here means rows that failed to decrypt or a database
 // that did not open (not the settings row); `settings_ok` is false when the settings row is unreadable.
-pub(super) fn unreadable_store_message(cmd: &Cmd, prompts_locked: bool, settings_ok: bool) -> Option<&'static str> {
+pub(crate) fn unreadable_store_message(cmd: &Cmd, prompts_locked: bool, settings_ok: bool) -> Option<&'static str> {
     let unreadable = match cmd {
         Cmd::List { .. } | Cmd::Get { .. } | Cmd::Copy { .. } | Cmd::TagList { .. } | Cmd::Search { .. } | Cmd::Export { .. } => {
             prompts_locked
@@ -78,7 +78,7 @@ pub(super) fn unreadable_store_message(cmd: &Cmd, prompts_locked: bool, settings
 
 /// Why a write to a locked store is refused: failed rows or an unreadable database, or only a
 // settings row that could not be read.
-pub(super) fn locked_write_message(rows_unreadable: bool) -> &'static str {
+pub(crate) fn locked_write_message(rows_unreadable: bool) -> &'static str {
     if rows_unreadable {
         "the store has rows that failed to decrypt; writes are refused until that is resolved\n"
     } else {
@@ -287,7 +287,7 @@ pub(crate) async fn answer_then_restart(answer: impl std::future::Future<Output 
 }
 
 // A confirmed `settings set autostart|alwaysOnTop` with its value read as a switch.
-pub(super) fn os_backed_toggle(cmd: &Cmd) -> Option<(&'static str, Result<bool, ()>)> {
+pub(crate) fn os_backed_toggle(cmd: &Cmd) -> Option<(&'static str, Result<bool, ()>)> {
     let Cmd::SettingsSet { key, value, confirmed: true } = cmd else { return None };
     let key = match key.as_str() {
         "autostart" => "autostart",
@@ -300,12 +300,12 @@ pub(super) fn os_backed_toggle(cmd: &Cmd) -> Option<(&'static str, Result<bool, 
 // The settings a window shows without reading the store again: a changed value has to be pushed to
 // the open windows the way the app's own theme and language switches do.
 #[derive(Debug, PartialEq, Clone, Copy)]
-pub(super) enum SettingRepaint {
+pub(crate) enum SettingRepaint {
     Theme,
     Language,
 }
 
-pub(super) fn setting_repaint(key: &str) -> Option<SettingRepaint> {
+pub(crate) fn setting_repaint(key: &str) -> Option<SettingRepaint> {
     match key {
         "theme" => Some(SettingRepaint::Theme),
         "language" => Some(SettingRepaint::Language),
@@ -566,7 +566,7 @@ async fn housekeeping_in_process(app: &AppHandle, cmd: &Cmd) -> (i32, String, St
 // Runs a command on the live store and keeps its change only when `persist` accepts it. A
 // refused write puts prompts, trash and settings back as they were, so the caller's
 // "refused" answer is true of the running app too.
-pub(super) fn exec_persisted(store: &mut Store, dir: &Path, cmd: &Cmd, cwd: &Path, persist: impl FnOnce(&Store, &Outcome) -> bool) -> Outcome {
+pub(crate) fn exec_persisted(store: &mut Store, dir: &Path, cmd: &Cmd, cwd: &Path, persist: impl FnOnce(&Store, &Outcome) -> bool) -> Outcome {
     // Only a command that can change something needs the copy; a read over a
     // large library stays free of it.
     let before = is_mutating(cmd).then(|| (store.prompts.clone(), store.trash.clone(), store.settings.clone()));

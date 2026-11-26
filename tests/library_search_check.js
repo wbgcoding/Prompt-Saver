@@ -29,7 +29,7 @@ const span = (src, from, to) => {
 async function main() {
   globalThis.document = globalThis.document || { addEventListener() {}, removeEventListener() {} };
   const shared = await import(pathToFileURL(path.join(uiDir, "floatShared.js")).href);
-  const { parseSearchQuery } = require(path.join(uiDir, "search.js"));
+  const { parseSearchQuery } = await import(pathToFileURL(path.join(uiDir, "search.js")).href);
 
   const lib = read("library.js");
   const libCode = span(lib, "export function fuzzyMaxTyposFor", "// Fills `el` with `str`")

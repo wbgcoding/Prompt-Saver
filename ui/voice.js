@@ -3,12 +3,8 @@
 // a mop-up pass: it only replaces command words the recognizer left as plain
 // text, never touches a character already sitting in the sentence, and only
 // capitalizes a word right after a mark IT just inserted.
-//
-// Loaded as a plain script (like search.js and chainvars.js), so everything here is a
-// bare function/const in module scope. The guarded export at the bottom
-// makes it directly testable from Node without affecting the window build.
 
-const VOICE_PUNCT = {
+export const VOICE_PUNCT = {
   en: { "period": ".", "comma": ",", "question mark": "?", "exclamation mark": "!", "exclamation point": "!", "colon": ":", "semicolon": ";", "hyphen": "-", "dash": "–", "slash": "/", "quote": "\"", "open paren": "(", "close paren": ")", "percent": "%" },
   de: { "punkt": ".", "komma": ",", "fragezeichen": "?", "ausrufezeichen": "!", "doppelpunkt": ":", "semikolon": ";", "bindestrich": "-", "gedankenstrich": "–", "schrägstrich": "/", "anführungszeichen": "\"", "klammer auf": "(", "klammer zu": ")", "prozent": "%" },
   es: { "punto": ".", "coma": ",", "signo de interrogación": "?", "signo de exclamación": "!", "dos puntos": ":", "punto y coma": ";", "guion": "-", "raya": "–", "barra": "/", "comillas": "\"", "abrir paréntesis": "(", "cerrar paréntesis": ")", "por ciento": "%" },
@@ -23,7 +19,7 @@ const VOICE_PUNCT = {
   fr: { "point": ".", "virgule": ",", "point d'interrogation": "?", "point d'exclamation": "!", "deux-points": ":", "point-virgule": ";", "trait d'union": "-", "tiret": "–", "barre oblique": "/", "guillemets": "\"","ouvrir la parenthèse": "(", "fermer la parenthèse": ")", "pour cent": "%" },
 };
 
-const VOICE_FUNCS = {
+export const VOICE_FUNCS = {
   en: { "new line": "\n", "next line": "\n", "new paragraph": "\n\n", "tab": "\t" },
   de: { "neue zeile": "\n", "nächste zeile": "\n", "neuer absatz": "\n\n", "tabulator": "\t" },
   es: { "nueva línea": "\n", "nuevo párrafo": "\n\n", "tabulador": "\t" },
@@ -38,7 +34,7 @@ const VOICE_FUNCS = {
   fr: { "nouvelle ligne": "\n", "à la ligne": "\n", "nouveau paragraphe": "\n\n", "tabulation": "\t" },
 };
 
-const VOICE_LITERAL_WORD = { en: "literal", de: "wörtlich", es: "literal", it: "letterale", pt: "literal", pl: "dosłownie", zh: "字面量", ja: "文字通り", nl: "letterlijk", tr: "harfi harfine", ro: "literal", fr: "littéralement" };
+export const VOICE_LITERAL_WORD = { en: "literal", de: "wörtlich", es: "literal", it: "letterale", pt: "literal", pl: "dosłownie", zh: "字面量", ja: "文字通り", nl: "letterlijk", tr: "harfi harfine", ro: "literal", fr: "littéralement" };
 
 const SENTENCE_END = new Set([".", "!", "?"]);
 
@@ -122,7 +118,7 @@ function applyVoiceCommandsCjk(text, commands, literalWord) {
 }
 
 // opts: { punct: bool (voicePunct), autoCaps: bool (voiceAutoCaps), lang }
-function applyVoiceCommands(text, opts) {
+export function applyVoiceCommands(text, opts) {
   const o = opts || {};
   const lang = o.lang || "en";
   if (!o.punct || !text) return text;
@@ -132,7 +128,7 @@ function applyVoiceCommands(text, opts) {
   const tokens = text.split(/\s+/).filter(Boolean);
   // The escape word can itself be several words ("harfi harfine").
   const literalTokens = literalWord.split(/\s+/);
-  const isLiteralAt = (i) => literalTokens.every((t, k) => (tokens[i + k] || "").toLowerCase() === t);
+  const isLiteralAt = (i) => literalTokens.every((word, k) => (tokens[i + k] || "").toLowerCase() === word);
   let out = "";
   let capNext = false;
   let forceLiteral = false;
@@ -185,5 +181,3 @@ function applyVoiceCommands(text, opts) {
   }
   return out;
 }
-
-if (typeof module !== "undefined") module.exports = { applyVoiceCommands, VOICE_PUNCT, VOICE_FUNCS, VOICE_LITERAL_WORD };

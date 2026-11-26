@@ -10,6 +10,7 @@ import { placePopover } from "./popover.js";
 import { recordToolUsage } from "./management.js";
 import { openWhisperModels, wireWhisperModels } from "./whisperModels.js";
 import { autoPasteNow } from "./tiles.js";
+import { applyVoiceCommands } from "./voice.js";
 
 // ---- OCR + voice language pack management, one shared dialog ----
 // #ocr-langs-modal serves both OCR and voice dictation packs: same markup and flow

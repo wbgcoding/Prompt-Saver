@@ -1,12 +1,17 @@
-use super::*;
+use super::data_lock::DdlockGuard;
+use crate::cli::*;
+use crate::{
+    db_conn_at, db_write_prompts, db_write_prompts_and_trash, db_write_settings, ui_value_stored,
+    valid_scope, Prompt, Store, WrittenRows,
+};
+use std::path::{Path, PathBuf};
 
 // A write command claims the data folder through the process-wide lock state the data-lock
 // tests also drive, so every standalone run here holds their serial guard.
 fn run_standalone_with(resolve_dir: impl FnOnce() -> PathBuf, argv: &[String], cwd: &Path) -> i32 {
-    let _g = crate::tests::DdlockGuard::capture();
-    super::run_standalone_with(resolve_dir, argv, cwd)
+    let _g = DdlockGuard::capture();
+    crate::cli::run_standalone_with(resolve_dir, argv, cwd)
 }
-
 
 #[path = "cli_tests_launch.rs"]
 mod launch;

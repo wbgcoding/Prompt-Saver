@@ -3,6 +3,7 @@ import { $, DRAG_THRESHOLD, errToast, flag, gridEl, invoke, prompts, serialInvok
 import { resolveVars, varTokens } from "./promptVars.js";
 import { recordToolUsage } from "./management.js";
 import { readyForCopy } from "./library.js";
+import { chainVarReport } from "./chainvars.js";
 
 // ---- Prompt chaining ----
 // The chain button turns several TEXT buttons into one clipboard copy: click it, then

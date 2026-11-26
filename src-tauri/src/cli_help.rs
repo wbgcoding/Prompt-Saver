@@ -1,7 +1,7 @@
 
 // ---------- Help text ----------
 
-pub(super) fn top_level_help() -> String {
+pub(crate) fn top_level_help() -> String {
     "Prompt Saver command line\n\n\
      Usage: prompt-saver <command> [arguments] [--json] [--yes]\n\n\
      Commands:\n\
@@ -31,7 +31,7 @@ pub(super) fn top_level_help() -> String {
         .to_string()
 }
 
-pub(super) fn command_help(cmd: &str, sub: Option<&str>) -> String {
+pub(crate) fn command_help(cmd: &str, sub: Option<&str>) -> String {
     match (cmd, sub) {
         ("list", _) => "prompt-saver list [--tag NAME] [--favorite] [--trash] [--json]\n\nList prompts, one per line as id, name, favorite mark, tags.".to_string(),
         ("get", _) => "prompt-saver get <id> [--json]\n\nShow one prompt's fields. Exit 2 if the id does not exist.".to_string(),
@@ -74,7 +74,7 @@ pub(super) fn command_help(cmd: &str, sub: Option<&str>) -> String {
 // tests/README.md). The (name, subcommand) pairs are exactly the ones parse() recognizes;
 // each entry's usage/description is command_help()'s own text split at its first blank line,
 // so the two cannot drift apart.
-pub(super) const MANIFEST_ENTRIES: &[(&str, Option<&str>)] = &[
+pub(crate) const MANIFEST_ENTRIES: &[(&str, Option<&str>)] = &[
     ("list", None),
     ("get", None),
     ("copy", None),
@@ -109,14 +109,14 @@ pub(super) const MUTATING_COMMAND_NAMES: &[&str] =
     &["add", "edit", "delete", "restore", "tag add", "tag remove", "view add", "view remove", "import", "backup restore", "sweep-recordings", "backfill-media-meta", "settings set"];
 
 #[derive(serde::Serialize)]
-pub(super) struct CommandSpec {
-    pub(super) name: String,
+pub(crate) struct CommandSpec {
+    pub(crate) name: String,
     pub(super) usage: String,
     pub(super) description: String,
-    pub(super) mutating: bool,
+    pub(crate) mutating: bool,
 }
 
-pub(super) fn command_manifest() -> Vec<CommandSpec> {
+pub(crate) fn command_manifest() -> Vec<CommandSpec> {
     MANIFEST_ENTRIES
         .iter()
         .map(|(name, sub)| {
@@ -138,7 +138,7 @@ pub(super) fn command_manifest() -> Vec<CommandSpec> {
 // The JSON `prompt-saver describe` prints: enough for a program to drive the tool without
 // reading source, with the full command list and the exit codes every command shares (see
 // top_level_help()).
-pub(super) fn describe_json() -> String {
+pub(crate) fn describe_json() -> String {
     let doc = serde_json::json!({
         "app": crate::brand::DISPLAY_NAME,
         "version": env!("CARGO_PKG_VERSION"),

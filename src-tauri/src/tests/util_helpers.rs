@@ -604,7 +604,7 @@ fn ui_value_is_the_only_reader_of_the_stored_numbers() {
             continue;
         }
         let name = path.file_name().unwrap().to_string_lossy().to_string();
-        if name == "model.rs" || name.starts_with("model_") || name.ends_with("_tests.rs") || name.starts_with("cli_tests_") {
+        if name == "model.rs" || name.starts_with("model_") {
             continue;
         }
         let text = std::fs::read_to_string(&path).unwrap();

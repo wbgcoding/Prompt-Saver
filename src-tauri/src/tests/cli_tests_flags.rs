@@ -13,10 +13,10 @@ fn only_theme_and_language_settings_repaint_open_windows() {
 
 #[test]
 fn the_cli_theme_and_language_repaint_reuses_the_apps_own_push() {
-    let callers = include_str!("cli_callers.rs");
+    let callers = include_str!("../cli_callers.rs");
     assert!(callers.contains("crate::theme::push_theme("), "theme goes through the app's own theme push");
     assert!(callers.contains("crate::settings_cmds::announce_language("), "language goes through the app's own announce");
-    let settings = include_str!("settings_cmds.rs");
+    let settings = include_str!("../settings_cmds.rs");
     let set_language = &settings[settings.find("pub(crate) fn set_language").unwrap()..];
     assert!(set_language.contains("announce_language(&app, resolved)"), "the settings dialog uses the same announce");
 }

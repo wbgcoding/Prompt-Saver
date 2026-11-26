@@ -2,13 +2,13 @@ use super::*;
 
 // ---------- Outcome ----------
 
-pub(super) struct Outcome {
-    pub(super) code: i32,
-    pub(super) stdout: String,
-    pub(super) stderr: String,
-    pub(super) mutated_prompts: bool,
-    pub(super) mutated_trash: bool,
-    pub(super) mutated_settings: bool,
+pub(crate) struct Outcome {
+    pub(crate) code: i32,
+    pub(crate) stdout: String,
+    pub(crate) stderr: String,
+    pub(crate) mutated_prompts: bool,
+    pub(crate) mutated_trash: bool,
+    pub(crate) mutated_settings: bool,
     // What an edit overwrote: (prompt id, name, text, variants). The caller writes it as a
     // restore point once the prompt write went through, the way the app's own save does.
     pub(super) version_before: Option<(String, String, String, Vec<String>)>,
@@ -39,7 +39,7 @@ impl Outcome {
     }
 }
 
-pub(super) fn is_mutating(cmd: &Cmd) -> bool {
+pub(crate) fn is_mutating(cmd: &Cmd) -> bool {
     matches!(
         cmd,
         Cmd::Add { .. }
@@ -61,11 +61,11 @@ pub(super) fn is_mutating(cmd: &Cmd) -> bool {
 // Every command that writes into the data folder, so a read-only instance refuses it. Wider than
 // is_mutating: a backup create needs no confirmation and no store snapshot, but it still adds a
 // backup and prunes older ones in the folder another machine owns.
-pub(super) fn writes_data_folder(cmd: &Cmd) -> bool {
+pub(crate) fn writes_data_folder(cmd: &Cmd) -> bool {
     is_mutating(cmd) || matches!(cmd, Cmd::BackupCreate { .. })
 }
 
-pub(super) fn confirmed_of(cmd: &Cmd) -> bool {
+pub(crate) fn confirmed_of(cmd: &Cmd) -> bool {
     match cmd {
         Cmd::Add { confirmed, .. }
         | Cmd::Edit { confirmed, .. }
@@ -86,7 +86,7 @@ pub(super) fn confirmed_of(cmd: &Cmd) -> bool {
 
 // What a rejected mutating command would have done, shown instead of doing it, so a script
 // that forgot --yes learns what it almost triggered.
-pub(super) fn dry_run_description(cmd: &Cmd) -> String {
+pub(crate) fn dry_run_description(cmd: &Cmd) -> String {
     match cmd {
         Cmd::Add { name, .. } => format!("would add a prompt named \"{name}\""),
         Cmd::Edit { id, .. } => format!("would edit prompt {id}"),
@@ -107,7 +107,7 @@ pub(super) fn dry_run_description(cmd: &Cmd) -> String {
 
 // ---------- Pure core: runs one command against a Store already in memory ----------
 
-pub(super) fn exec(store: &mut Store, dir: &Path, cmd: &Cmd, cwd: &Path) -> Outcome {
+pub(crate) fn exec(store: &mut Store, dir: &Path, cmd: &Cmd, cwd: &Path) -> Outcome {
     if is_mutating(cmd) && !confirmed_of(cmd) {
         return Outcome::err(4, format!("refused: {}. Pass --yes to actually do it.\n", dry_run_description(cmd)));
     }
@@ -176,7 +176,7 @@ pub(super) fn backfill_outcome(updated: usize, json: bool) -> Outcome {
 
 // Measures every attachment that has no measurement yet. `probe` reads one file (duration, width,
 // height, size); a file still unreadable is left alone and measured on a later run.
-pub(super) fn cmd_backfill_media_meta(store: &mut Store, probe: &dyn Fn(&Path) -> (u64, u32, u32, u64), json: bool) -> Outcome {
+pub(crate) fn cmd_backfill_media_meta(store: &mut Store, probe: &dyn Fn(&Path) -> (u64, u32, u32, u64), json: bool) -> Outcome {
     let mut updated = 0usize;
     for (id, path) in crate::video_editor::media_backfill_jobs(store) {
         let meta = probe(Path::new(&path));
@@ -623,7 +623,7 @@ pub(super) struct BackupSummary {
     pub(super) prompts: Option<usize>,
 }
 
-pub(super) fn cmd_backup_create(store: &Store, dir: &Path, keep: Option<usize>, json: bool) -> Outcome {
+pub(crate) fn cmd_backup_create(store: &Store, dir: &Path, keep: Option<usize>, json: bool) -> Outcome {
     let keep = keep.unwrap_or_else(|| default_keep(&store.settings));
     let gfs = gfs_from_settings(&store.settings);
     match do_backup_at(dir, &crate::backups_dir_for(dir, &store.settings), keep, gfs) {
@@ -635,7 +635,7 @@ pub(super) fn cmd_backup_create(store: &Store, dir: &Path, keep: Option<usize>, 
     }
 }
 
-pub(super) fn cmd_backup_list(store: &Store, dir: &Path, json: bool) -> Outcome {
+pub(crate) fn cmd_backup_list(store: &Store, dir: &Path, json: bool) -> Outcome {
     let items = list_backups_impl_at(&crate::backups_dir_for(dir, &store.settings));
     if json {
         let rows: Vec<BackupSummary> = items.iter().map(|b| BackupSummary { name: b.name.clone(), size: b.size, prompts: b.prompts }).collect();
@@ -654,7 +654,7 @@ pub(super) fn cmd_backup_list(store: &Store, dir: &Path, json: bool) -> Outcome 
 // live path reuses the production restore_backup command end to end, including its app
 // restart. This is the standalone half: the same safety snapshot, staging and swap, minus
 // anything that needs a running app.
-pub(super) fn restore_backup_standalone(dir: &Path, name: &str, keep: usize, scope: &str, settings: &crate::Settings) -> Result<(), String> {
+pub(crate) fn restore_backup_standalone(dir: &Path, name: &str, keep: usize, scope: &str, settings: &crate::Settings) -> Result<(), String> {
     let backups_root = crate::backups_dir_for(dir, settings);
     let backup_db = backup_db_file(&backups_root.join(name)).ok_or_else(|| "missing".to_string())?;
     let gfs = gfs_from_settings(settings);
@@ -690,7 +690,7 @@ pub(super) fn restore_backup_standalone(dir: &Path, name: &str, keep: usize, sco
 
 // Erases the picture text in the restored data when the index was on before and the restored
 // settings have it off; writes only when something was cleared.
-pub(super) fn clear_ocr_text_after_restore(dir: &Path, was_on: bool) -> Result<(), String> {
+pub(crate) fn clear_ocr_text_after_restore(dir: &Path, was_on: bool) -> Result<(), String> {
     if !was_on {
         return Ok(());
     }

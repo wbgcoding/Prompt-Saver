@@ -16,6 +16,7 @@ import { openCompareView, recordToolUsage, renderStatsPanel } from "./management
 import { buildSwatches, editPrompt, ensureSecretVaultUnlocked } from "./editor.js";
 import { foldersOfView } from "./gridFolders.js";
 import { openCtx } from "./gridMenus.js";
+import { parseSearchQuery } from "./search.js";
 
 export let libQuery = ""; // prompt library search text
 export function assignLibQuery(v) { libQuery = v; }

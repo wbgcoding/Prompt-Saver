@@ -104,13 +104,13 @@ pub(super) async fn resolve_second_launch_async() -> LaunchDecision {
 // failed to reach the running instance in time may end it and continue as primary. Never
 // crosses a user or executable boundary; a hung process of someone else, or of a different
 // build, is left alone.
-pub(super) fn should_take_over_hung_instance(answered_in_time: bool, same_user: bool, same_exe_path: bool) -> bool {
+pub(crate) fn should_take_over_hung_instance(answered_in_time: bool, same_user: bool, same_exe_path: bool) -> bool {
     !answered_in_time && same_user && same_exe_path
 }
 
 // Whether the process behind the pipe may receive a forwarded command: it must run as the same
 // user. An unknown owner counts as not trusted.
-pub(super) fn forward_target_trusted(server_pid: Option<u32>) -> bool {
+pub(crate) fn forward_target_trusted(server_pid: Option<u32>) -> bool {
     server_pid.is_some_and(|pid| process_identity_check(pid).0)
 }
 
@@ -130,7 +130,7 @@ pub(super) fn named_pipe_server_pid(client: &tokio::net::windows::named_pipe::Na
 
 // (same_user, same_exe_path) for the process behind `pid`. Either half is false on any query
 // failure; an unknown answer is never treated as a match.
-pub(super) fn process_identity_check(pid: u32) -> (bool, bool) {
+pub(crate) fn process_identity_check(pid: u32) -> (bool, bool) {
     use windows::Win32::Foundation::CloseHandle;
     use windows::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
     unsafe {
@@ -198,7 +198,7 @@ pub(super) fn process_identity_of(process: windows::Win32::Foundation::HANDLE) -
 pub(super) const EXITING_INSTANCE_WAIT_MS: u32 = 60_000;
 
 // `true` when `pid` has exited within `wait_ms`. An unopenable process counts as not gone.
-pub(super) fn wait_for_process_exit(pid: u32, wait_ms: u32) -> bool {
+pub(crate) fn wait_for_process_exit(pid: u32, wait_ms: u32) -> bool {
     use windows::Win32::Foundation::{CloseHandle, WAIT_OBJECT_0};
     use windows::Win32::System::Threading::{OpenProcess, WaitForSingleObject, PROCESS_SYNCHRONIZE};
     unsafe {
@@ -215,7 +215,7 @@ pub(super) fn wait_for_process_exit(pid: u32, wait_ms: u32) -> bool {
 // handle so the pid cannot be reused between the check and the kill. None = left alone, Some(true)
 // only when the process has exited: the caller may not touch the mutex, data-dir lock or pipe the
 // old instance owns until then.
-pub(super) fn take_over_hung_instance(pid: u32) -> Option<bool> {
+pub(crate) fn take_over_hung_instance(pid: u32) -> Option<bool> {
     use windows::Win32::Foundation::CloseHandle;
     use windows::Win32::System::Threading::{
         OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE,
@@ -233,7 +233,7 @@ pub(super) fn take_over_hung_instance(pid: u32) -> Option<bool> {
 
 // Ends the process behind `process` (PROCESS_TERMINATE | PROCESS_SYNCHRONIZE) and waits until it
 // is really gone.
-pub(super) fn end_process(process: windows::Win32::Foundation::HANDLE) -> bool {
+pub(crate) fn end_process(process: windows::Win32::Foundation::HANDLE) -> bool {
     use windows::Win32::Foundation::WAIT_OBJECT_0;
     use windows::Win32::System::Threading::{TerminateProcess, WaitForSingleObject};
     const EXIT_WAIT_MS: u32 = 3000;

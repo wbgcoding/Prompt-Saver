@@ -50,8 +50,16 @@ use commands::*;
 
 #[path = "cli_help.rs"]
 mod help;
-use help::*;
+#[cfg(not(test))]
+use help::{command_help, describe_json, top_level_help};
 
 #[cfg(test)]
-#[path = "cli_tests.rs"]
-mod tests;
+pub(crate) use commands::{
+    clear_ocr_text_after_restore, cmd_backfill_media_meta, cmd_backup_create, cmd_backup_list,
+    confirmed_of, dry_run_description, exec, is_mutating, restore_backup_standalone,
+    writes_data_folder, Outcome,
+};
+#[cfg(test)]
+pub(crate) use help::{
+    command_help, command_manifest, describe_json, top_level_help, MANIFEST_ENTRIES,
+};

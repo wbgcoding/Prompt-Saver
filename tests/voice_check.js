@@ -1,125 +1,130 @@
 // Voice command post-processing checks (ui/voice.js).
 // Run:  node tests/voice_check.js      Exit: 0 = clean, 1 = problems.
 const path = require("path");
-const { applyVoiceCommands, VOICE_PUNCT, VOICE_FUNCS, VOICE_LITERAL_WORD } =
-  require(path.join(__dirname, "..", "ui", "voice.js"));
+const { pathToFileURL } = require("url");
 
-const problems = [];
-const check = (label, actual, expected) => {
-  if (actual !== expected) problems.push(`${label}: got ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`);
-};
+async function main() {
+  const { applyVoiceCommands, VOICE_PUNCT, VOICE_FUNCS, VOICE_LITERAL_WORD } = await import(pathToFileURL(path.join(__dirname, "..", "ui", "voice.js")).href);
 
-const on = (text, extra) => applyVoiceCommands(text, { punct: true, autoCaps: true, lang: "de", ...extra });
+  const problems = [];
+  const check = (label, actual, expected) => {
+    if (actual !== expected) problems.push(`${label}: got ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`);
+  };
 
-// Punctuation sticks to the previous word, no space before it.
-check("punct sticks", on("Test Komma und weiter"), "Test, und weiter");
+  const on = (text, extra) => applyVoiceCommands(text, { punct: true, autoCaps: true, lang: "de", ...extra });
 
-// Multi-word commands win over a single-word reading.
-check("multi-word wins", on("neuer Absatz beginnt"), "\n\nBeginnt"); // auto-caps after a paragraph break too
-check("multi-word wins (klammer)", on("Klammer auf Text Klammer zu"), "(Text)");
+  // Punctuation sticks to the previous word, no space before it.
+  check("punct sticks", on("Test Komma und weiter"), "Test, und weiter");
 
-// Capitalization only right after a mark WE just inserted.
-check("caps after sentence end", on("Das ist gut Punkt weiter geht es"), "Das ist gut. Weiter geht es");
-check("no caps mid-sentence", on("eins zwei drei"), "eins zwei drei");
+  // Multi-word commands win over a single-word reading.
+  check("multi-word wins", on("neuer Absatz beginnt"), "\n\nBeginnt"); // auto-caps after a paragraph break too
+  check("multi-word wins (klammer)", on("Klammer auf Text Klammer zu"), "(Text)");
 
-// Escape word: the next word is emitted literally, not command-matched.
-check("literal escape word", on("sag wörtlich Punkt jetzt"), "sag Punkt jetzt");
+  // Capitalization only right after a mark WE just inserted.
+  check("caps after sentence end", on("Das ist gut Punkt weiter geht es"), "Das ist gut. Weiter geht es");
+  check("no caps mid-sentence", on("eins zwei drei"), "eins zwei drei");
 
-// Disabled -> text passes through completely unchanged.
-check("disabled leaves text alone", applyVoiceCommands("Test Komma weiter.", { punct: false, lang: "de" }), "Test Komma weiter.");
+  // Escape word: the next word is emitted literally, not command-matched.
+  check("literal escape word", on("sag wörtlich Punkt jetzt"), "sag Punkt jetzt");
 
-// Mixed already-punctuated text: existing marks are never touched, only bare
-// command words are still replaced.
-check("mixed text", on("Das ist ein Test. Weiter Komma dann Schluss"), "Das ist ein Test. Weiter, dann Schluss");
+  // Disabled -> text passes through completely unchanged.
+  check("disabled leaves text alone", applyVoiceCommands("Test Komma weiter.", { punct: false, lang: "de" }), "Test Komma weiter.");
 
-// Double application must be safe: running an already-processed (already
-// punctuated, no leftover command words) string through again changes nothing.
-const once = on("Test Komma weiter Punkt");
-check("double application is a no-op", on(once), once);
+  // Mixed already-punctuated text: existing marks are never touched, only bare
+  // command words are still replaced.
+  check("mixed text", on("Das ist ein Test. Weiter Komma dann Schluss"), "Das ist ein Test. Weiter, dann Schluss");
 
-// English table sanity (hand-written, same shape as German).
-check("english punctuation", applyVoiceCommands("Test comma more period", { punct: true, autoCaps: true, lang: "en" }), "Test, more.");
-check("french multi-word punctuation wins over point", applyVoiceCommands("bonjour point d'interrogation", { punct: true, autoCaps: false, lang: "fr" }), "bonjour?");
-check("french period", applyVoiceCommands("bonjour point", { punct: true, autoCaps: false, lang: "fr" }), "bonjour.");
+  // Double application must be safe: running an already-processed (already
+  // punctuated, no leftover command words) string through again changes nothing.
+  const once = on("Test Komma weiter Punkt");
+  check("double application is a no-op", on(once), once);
 
-// A trailing escape word with nothing after it (the recognizer's segment
-// boundary landed right there) must not silently vanish -- it is emitted as
-// ordinary text instead of being eaten with no output at all.
-check("trailing literal word is not swallowed", on("sag jetzt wörtlich"), "sag jetzt wörtlich");
+  // English table sanity (hand-written, same shape as German).
+  check("english punctuation", applyVoiceCommands("Test comma more period", { punct: true, autoCaps: true, lang: "en" }), "Test, more.");
+  check("french multi-word punctuation wins over point", applyVoiceCommands("bonjour point d'interrogation", { punct: true, autoCaps: false, lang: "fr" }), "bonjour?");
+  check("french period", applyVoiceCommands("bonjour point", { punct: true, autoCaps: false, lang: "fr" }), "bonjour.");
 
-// CJK carries no spaces between words -- command phrases are matched by
-// scanning raw characters, not by splitting on whitespace (which would hand
-// the whole sentence back as a single unmatched token).
-const zh = (text) => applyVoiceCommands(text, { punct: true, autoCaps: true, lang: "zh" });
-check("zh command matches without spaces", zh("你好句号世界"), "你好.世界");
-check("zh literal escape word", zh("说字面量句号完"), "说句号完");
-check("zh trailing literal word is not swallowed", zh("说完字面量"), "说完字面量");
-// The escaped phrase is kept whole: its tail must not be read as another command.
-check("zh literal escape keeps a longer phrase whole", zh("说字面量百分号完"), "说百分号完");
+  // A trailing escape word with nothing after it (the recognizer's segment
+  // boundary landed right there) must not silently vanish -- it is emitted as
+  // ordinary text instead of being eaten with no output at all.
+  check("trailing literal word is not swallowed", on("sag jetzt wörtlich"), "sag jetzt wörtlich");
 
-// The escape word keeps a whole multi-word command literal: its tail (itself a command in
-// these languages) must not turn into a symbol. Latin-script languages only; zh/ja are
-// covered above. The English table has no three-word command, so en uses a two-word one.
-const literalCases = [
-  ["en", "new paragraph"],
-  ["es", "punto y coma"],
-  ["it", "punto e virgola"],
-  ["pt", "ponto e vírgula"],
-  ["ro", "punct și virgulă"],
-  ["tr", "noktalı virgül"],
-  ["nl", "dubbele punt"],
-  ["fr", "à la ligne"],
-];
-for (const [lang, phrase] of literalCases) {
-  const lit = VOICE_LITERAL_WORD[lang];
-  const o = { punct: true, autoCaps: false, lang };
-  check(`${lang} literal keeps "${phrase}" whole`, applyVoiceCommands(`${lit} ${phrase}`, o), phrase);
-  check(`${lang} literal keeps "${phrase}" whole mid-sentence`, applyVoiceCommands(`ab ${lit} ${phrase} cd`, o), `ab ${phrase} cd`);
+  // CJK carries no spaces between words -- command phrases are matched by
+  // scanning raw characters, not by splitting on whitespace (which would hand
+  // the whole sentence back as a single unmatched token).
+  const zh = (text) => applyVoiceCommands(text, { punct: true, autoCaps: true, lang: "zh" });
+  check("zh command matches without spaces", zh("你好句号世界"), "你好.世界");
+  check("zh literal escape word", zh("说字面量句号完"), "说句号完");
+  check("zh trailing literal word is not swallowed", zh("说完字面量"), "说完字面量");
+  // The escaped phrase is kept whole: its tail must not be read as another command.
+  check("zh literal escape keeps a longer phrase whole", zh("说字面量百分号完"), "说百分号完");
+
+  // The escape word keeps a whole multi-word command literal: its tail (itself a command in
+  // these languages) must not turn into a symbol. Latin-script languages only; zh/ja are
+  // covered above. The English table has no three-word command, so en uses a two-word one.
+  const literalCases = [
+    ["en", "new paragraph"],
+    ["es", "punto y coma"],
+    ["it", "punto e virgola"],
+    ["pt", "ponto e vírgula"],
+    ["ro", "punct și virgulă"],
+    ["tr", "noktalı virgül"],
+    ["nl", "dubbele punt"],
+    ["fr", "à la ligne"],
+  ];
+  for (const [lang, phrase] of literalCases) {
+    const lit = VOICE_LITERAL_WORD[lang];
+    const o = { punct: true, autoCaps: false, lang };
+    check(`${lang} literal keeps "${phrase}" whole`, applyVoiceCommands(`${lit} ${phrase}`, o), phrase);
+    check(`${lang} literal keeps "${phrase}" whole mid-sentence`, applyVoiceCommands(`ab ${lit} ${phrase} cd`, o), `ab ${phrase} cd`);
+  }
+  // With no command phrase after the escape word, only the single next word is escaped.
+  check("literal escapes a single plain word only", applyVoiceCommands("literal hello comma", { punct: true, autoCaps: false, lang: "en" }), "hello,");
+
+  // "point" used to be a synonym for "period", but it is also completely
+  // ordinary English ("the point is ...") and got silently swallowed into a
+  // full stop mid-sentence -- removed on purpose. "period" stays, it is
+  // unambiguous in a dictation context. Asserted here so a future change to
+  // this trade-off is a deliberate edit to this test, not a silent regression.
+  check("english 'point' is plain text, not a punctuation command", applyVoiceCommands("the point is clear", { punct: true, autoCaps: false, lang: "en" }), "the point is clear");
+  check("english 'period' still is a punctuation command", applyVoiceCommands("the end period", { punct: true, autoCaps: false, lang: "en" }), "the end.");
+
+  // Japanese command words inside ordinary words stay text.
+  const ja = (t) => applyVoiceCommands(t, { punct: true, autoCaps: false, lang: "ja" });
+  check("ja verb ending is not a period", ja("会議が始まる"), "会議が始まる");
+  check("ja 'kakkoii' is not a paren", ja("かっこいい"), "かっこいい");
+  check("ja 'dashboard' is not a dash", ja("ダッシュボード"), "ダッシュボード");
+  check("ja 'tablet' is not a tab", ja("タブレット"), "タブレット");
+  check("ja 'Colombia' is not a colon", ja("コロンビア"), "コロンビア");
+  check("ja period and comma commands", ja("こんにちは読点元気です句点"), "こんにちは,元気です.");
+  check("ja paren command before a kanji", ja("かっこ注意かっことじ"), "(注意)");
+  check("zh comma inside a sentence", applyVoiceCommands("你好逗号再见句号", { punct: true, autoCaps: false, lang: "zh" }), "你好,再见.");
+
+  // Per-language command-key parity: every language must define the same
+  // concepts (punctuation + function words + the literal escape word) as DE --
+  // same parity discipline as tests/i18n_check.js, just for this file's own
+  // recognition tables instead of ui/i18n.js.
+  // Compared by VALUE set, not key count -- a language may use more than one
+  // word for the same mark, it just has to cover every mark/function DE covers.
+  const LANGS = ["en", "de", "es", "it", "pt", "pl", "zh", "ja", "nl", "tr", "ro", "fr"];
+  const dePunctValues = new Set(Object.values(VOICE_PUNCT.de));
+  const deFuncValues = new Set(Object.values(VOICE_FUNCS.de));
+  for (const lang of LANGS) {
+    if (!VOICE_PUNCT[lang]) { problems.push(`${lang}: missing from VOICE_PUNCT`); continue; }
+    if (!VOICE_FUNCS[lang]) { problems.push(`${lang}: missing from VOICE_FUNCS`); continue; }
+    if (!VOICE_LITERAL_WORD[lang]) problems.push(`${lang}: missing from VOICE_LITERAL_WORD`);
+    const pv = new Set(Object.values(VOICE_PUNCT[lang]));
+    for (const v of dePunctValues) if (!pv.has(v)) problems.push(`${lang}: VOICE_PUNCT has no word for '${v}'`);
+    const fv = new Set(Object.values(VOICE_FUNCS[lang]));
+    for (const v of deFuncValues) if (!fv.has(v)) problems.push(`${lang}: VOICE_FUNCS has no word for the '${JSON.stringify(v)}' function`);
+  }
+
+  if (problems.length) {
+    console.log(`voice_check: ${problems.length} problem(s)`);
+    for (const p of problems) console.log(" -", p);
+    process.exit(1);
+  }
+  console.log("voice_check: clean");
 }
-// With no command phrase after the escape word, only the single next word is escaped.
-check("literal escapes a single plain word only", applyVoiceCommands("literal hello comma", { punct: true, autoCaps: false, lang: "en" }), "hello,");
 
-// "point" used to be a synonym for "period", but it is also completely
-// ordinary English ("the point is ...") and got silently swallowed into a
-// full stop mid-sentence -- removed on purpose. "period" stays, it is
-// unambiguous in a dictation context. Asserted here so a future change to
-// this trade-off is a deliberate edit to this test, not a silent regression.
-check("english 'point' is plain text, not a punctuation command", applyVoiceCommands("the point is clear", { punct: true, autoCaps: false, lang: "en" }), "the point is clear");
-check("english 'period' still is a punctuation command", applyVoiceCommands("the end period", { punct: true, autoCaps: false, lang: "en" }), "the end.");
-
-// Japanese command words inside ordinary words stay text.
-const ja = (t) => applyVoiceCommands(t, { punct: true, autoCaps: false, lang: "ja" });
-check("ja verb ending is not a period", ja("会議が始まる"), "会議が始まる");
-check("ja 'kakkoii' is not a paren", ja("かっこいい"), "かっこいい");
-check("ja 'dashboard' is not a dash", ja("ダッシュボード"), "ダッシュボード");
-check("ja 'tablet' is not a tab", ja("タブレット"), "タブレット");
-check("ja 'Colombia' is not a colon", ja("コロンビア"), "コロンビア");
-check("ja period and comma commands", ja("こんにちは読点元気です句点"), "こんにちは,元気です.");
-check("ja paren command before a kanji", ja("かっこ注意かっことじ"), "(注意)");
-check("zh comma inside a sentence", applyVoiceCommands("你好逗号再见句号", { punct: true, autoCaps: false, lang: "zh" }), "你好,再见.");
-
-// Per-language command-key parity: every language must define the same
-// concepts (punctuation + function words + the literal escape word) as DE --
-// same parity discipline as tests/i18n_check.js, just for this file's own
-// recognition tables instead of ui/i18n.js.
-// Compared by VALUE set, not key count -- a language may use more than one
-// word for the same mark, it just has to cover every mark/function DE covers.
-const LANGS = ["en", "de", "es", "it", "pt", "pl", "zh", "ja", "nl", "tr", "ro", "fr"];
-const dePunctValues = new Set(Object.values(VOICE_PUNCT.de));
-const deFuncValues = new Set(Object.values(VOICE_FUNCS.de));
-for (const lang of LANGS) {
-  if (!VOICE_PUNCT[lang]) { problems.push(`${lang}: missing from VOICE_PUNCT`); continue; }
-  if (!VOICE_FUNCS[lang]) { problems.push(`${lang}: missing from VOICE_FUNCS`); continue; }
-  if (!VOICE_LITERAL_WORD[lang]) problems.push(`${lang}: missing from VOICE_LITERAL_WORD`);
-  const pv = new Set(Object.values(VOICE_PUNCT[lang]));
-  for (const v of dePunctValues) if (!pv.has(v)) problems.push(`${lang}: VOICE_PUNCT has no word for '${v}'`);
-  const fv = new Set(Object.values(VOICE_FUNCS[lang]));
-  for (const v of deFuncValues) if (!fv.has(v)) problems.push(`${lang}: VOICE_FUNCS has no word for the '${JSON.stringify(v)}' function`);
-}
-
-if (problems.length) {
-  console.log(`voice_check: ${problems.length} problem(s)`);
-  for (const p of problems) console.log(" -", p);
-  process.exit(1);
-}
-console.log("voice_check: clean");
+main().catch((e) => { console.error(e); process.exit(1); });
