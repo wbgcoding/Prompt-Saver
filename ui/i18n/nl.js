@@ -2120,4 +2120,8 @@ export default {
     backupPasswordMinHint: "Gebruik minstens 15 tekens. Het wachtwoord kan later niet meer worden getoond.",
     errRecoveryOtherVault: "Dit herstelbestand is opgeslagen voor een andere kluis",
     errVaultChanged: "De kluis is intussen veranderd, dus er is niets opgeslagen. Probeer het opnieuw",
+    secretReauthTitle: "Kluiswachtwoord",
+    secretReauthMsg: "Voer het kluiswachtwoord in om een herstelbestand te maken. Dat bestand opent de kluis, dus het wordt alleen met het wachtwoord gemaakt.",
+    secretRecoverySavedOn: "Herstelbestand laatst opgeslagen op {date}.",
+    backupRecoveryNone: "Er is nog geen herstelbestand opgeslagen.",
 };

@@ -2120,4 +2120,8 @@ export default {
     backupPasswordMinHint: "请至少使用 15 个字符。密码之后无法再显示。",
     errRecoveryOtherVault: "这个恢复文件是为另一个保险库保存的",
     errVaultChanged: "保险库在此期间发生了变化，因此未保存任何内容。请重试",
+    secretReauthTitle: "保险库密码",
+    secretReauthMsg: "输入保险库密码以创建恢复文件。该文件可以打开保险库，因此只有输入密码才能创建。",
+    secretRecoverySavedOn: "恢复文件最近一次保存于 {date}。",
+    backupRecoveryNone: "尚未保存恢复文件。",
 };

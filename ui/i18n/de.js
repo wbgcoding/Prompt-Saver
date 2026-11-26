@@ -2120,4 +2120,8 @@ export default {
     backupPasswordMinHint: "Nimm mindestens 15 Zeichen. Das Passwort lässt sich später nicht mehr anzeigen.",
     errRecoveryOtherVault: "Diese Wiederherstellungsdatei wurde für einen anderen Tresor gespeichert",
     errVaultChanged: "Der Tresor hat sich währenddessen geändert, daher wurde nichts gespeichert. Versuche es noch einmal",
+    secretReauthTitle: "Tresor-Passwort",
+    secretReauthMsg: "Gib das Tresor-Passwort ein, um eine Wiederherstellungsdatei zu erstellen. Sie öffnet den Tresor, deshalb gibt es sie nur mit dem Passwort.",
+    secretRecoverySavedOn: "Wiederherstellungsdatei zuletzt gespeichert am {date}.",
+    backupRecoveryNone: "Es wurde noch keine Wiederherstellungsdatei gespeichert.",
 };

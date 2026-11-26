@@ -401,7 +401,7 @@ export async function ensureSecretVaultUnlocked({ offerRecovery = true } = {}) {
     status.configured
       ? {
           title: t("secretUnlockTitle"),
-          message: t("secretUnlockMsg"),
+          message: t("secretUnlockMsg") + recoveryDateSuffix(status.recovery_at),
           confirmLabel: t("secretUnlockConfirmBtn"),
           altLabel: status.recovery ? t("secretUnlockWithFile") : undefined,
           input: { type: "password", placeholder: t("secretPasswordPh") },
@@ -429,15 +429,44 @@ export async function ensureSecretVaultUnlocked({ offerRecovery = true } = {}) {
   // readable text, even when the caller's dialog is then cancelled.
   renderGrid().catch(() => {});
   // A new vault is offered a recovery file right away, an older one once.
-  if (offerRecovery && (!status.configured || (!status.recovery && !status.recovery_offered))) await offerRecoverySave();
+  if (offerRecovery && (!status.configured || (!status.recovery && !status.recovery_offered))) await offerRecoverySave(pw);
   return true;
 }
 
+// "Recovery file last saved on <date>.", or "" when no date is known.
+export function recoverySavedOn(secs) {
+  return secs ? t("secretRecoverySavedOn").replace("{date}", new Date(secs * 1000).toLocaleDateString(LANG)) : "";
+}
+
+function recoveryDateSuffix(secs) {
+  const line = recoverySavedOn(secs);
+  return line ? ` ${line}` : "";
+}
+
 // Asks the backend to write a recovery key file (it opens the save dialog itself, so the key
-// never reaches this window). Resolves true once the file is saved; a cancelled dialog is silent.
-export async function saveSecretRecoveryKey() {
+// never reaches this window). The vault password is asked again first, because a recovery file
+// opens the vault for good; `password` is passed when the caller just asked for it. Resolves
+// true once the file is saved; a cancelled dialog is silent.
+export async function saveSecretRecoveryKey(password) {
+  let pw = password;
+  if (!pw) {
+    pw = await confirmDialog({
+      title: t("secretReauthTitle"),
+      message: t("secretReauthMsg"),
+      confirmLabel: t("secretRecoverySave"),
+      input: { type: "password", placeholder: t("secretPasswordPh") },
+      danger: false,
+    });
+    if (!pw || typeof pw !== "string") return false;
+  }
   try {
-    await invoke("secret_recovery_save");
+    // A locked vault is opened with the same password, so one prompt is enough.
+    const status = await invoke("secret_vault_status");
+    if (!status.unlocked) {
+      await invoke("secret_vault_unlock", { password: pw });
+      renderGrid().catch(() => {});
+    }
+    await invoke("secret_recovery_save", { password: pw });
     toast(t("secretRecoverySaved"));
     return true;
   } catch (e) {
@@ -446,7 +475,7 @@ export async function saveSecretRecoveryKey() {
   }
 }
 
-async function offerRecoverySave() {
+async function offerRecoverySave(password) {
   const save = await confirmDialog({
     title: t("secretRecoveryOfferTitle"),
     message: t("secretRecoveryOfferMsg"),
@@ -455,7 +484,7 @@ async function offerRecoverySave() {
     danger: false,
   });
   await invoke("secret_recovery_offered").catch(() => {});
-  if (save) await saveSecretRecoveryKey();
+  if (save) await saveSecretRecoveryKey(password);
 }
 
 // The way back in after a forgotten password: a new password first, then the backend asks for

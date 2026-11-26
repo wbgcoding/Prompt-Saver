@@ -305,6 +305,17 @@ pub(crate) fn secret_vault_open(password: &str, meta: &VaultMeta) -> Result<Vaul
     Ok(VaultOpen { key: un.key, upgrade: un.legacy.then_some(kek) })
 }
 
+// Proves the password belongs to this vault and opens the very key the session holds
+// (constant-time compare), so an unlocked app alone cannot create a recovery file.
+pub(crate) fn secret_reauth(password: &str, meta: &VaultMeta, session_key: &[u8; 32]) -> Result<(), String> {
+    let opened = secret_vault_open(password, meta)?;
+    if same_key(&opened.key, session_key) {
+        Ok(())
+    } else {
+        Err("wrong-password".to_string())
+    }
+}
+
 // Writes the password wrap again in the current format. Only when the row still holds what the
 // unlock read, so a change made in between is never overwritten.
 pub(crate) fn upgrade_password_wrap(

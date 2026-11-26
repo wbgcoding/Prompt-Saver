@@ -2120,4 +2120,8 @@ export default {
     backupPasswordMinHint: "Folosește cel puțin 15 caractere. Parola nu va mai putea fi afișată ulterior.",
     errRecoveryOtherVault: "Acest fișier de recuperare a fost salvat pentru alt seif",
     errVaultChanged: "Seiful s-a schimbat între timp, așa că nu s-a salvat nimic. Încearcă din nou",
+    secretReauthTitle: "Parola seifului",
+    secretReauthMsg: "Introdu parola seifului pentru a crea un fișier de recuperare. Fișierul deschide seiful, deci se creează doar cu parola.",
+    secretRecoverySavedOn: "Fișierul de recuperare a fost salvat ultima dată pe {date}.",
+    backupRecoveryNone: "Nu a fost salvat încă niciun fișier de recuperare.",
 };

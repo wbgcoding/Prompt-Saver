@@ -2120,4 +2120,8 @@ export default {
     backupPasswordMinHint: "Usa almeno 15 caratteri. In seguito la password non potrà più essere mostrata.",
     errRecoveryOtherVault: "Questo file di ripristino è stato salvato per un altro caveau",
     errVaultChanged: "Il caveau è cambiato nel frattempo, quindi non è stato salvato nulla. Riprova",
+    secretReauthTitle: "Password del caveau",
+    secretReauthMsg: "Inserisci la password del caveau per creare un file di ripristino. Il file apre il caveau, quindi si crea solo con la password.",
+    secretRecoverySavedOn: "File di ripristino salvato l'ultima volta il {date}.",
+    backupRecoveryNone: "Non è ancora stato salvato alcun file di ripristino.",
 };

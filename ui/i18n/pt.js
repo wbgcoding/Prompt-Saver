@@ -2120,4 +2120,8 @@ export default {
     backupPasswordMinHint: "Usa pelo menos 15 caracteres. Mais tarde não será possível mostrar a palavra-passe.",
     errRecoveryOtherVault: "Este ficheiro de recuperação foi guardado para outro cofre",
     errVaultChanged: "O cofre mudou entretanto, por isso nada foi guardado. Tente novamente",
+    secretReauthTitle: "Palavra-passe do cofre",
+    secretReauthMsg: "Introduza a palavra-passe do cofre para criar um ficheiro de recuperação. O ficheiro abre o cofre, por isso só é criado com a palavra-passe.",
+    secretRecoverySavedOn: "Ficheiro de recuperação guardado pela última vez em {date}.",
+    backupRecoveryNone: "Ainda não foi guardado nenhum ficheiro de recuperação.",
 };

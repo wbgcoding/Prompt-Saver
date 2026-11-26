@@ -2120,4 +2120,8 @@ export default {
     backupPasswordMinHint: "En az 15 karakter kullan. Parola daha sonra gösterilemez.",
     errRecoveryOtherVault: "Bu kurtarma dosyası başka bir kasa için kaydedilmişti",
     errVaultChanged: "Kasa bu sırada değişti, bu yüzden hiçbir şey kaydedilmedi. Tekrar dene",
+    secretReauthTitle: "Kasa parolası",
+    secretReauthMsg: "Kurtarma dosyası oluşturmak için kasa parolasını gir. Bu dosya kasayı açtığı için yalnızca parolayla oluşturulur.",
+    secretRecoverySavedOn: "Kurtarma dosyası en son {date} tarihinde kaydedildi.",
+    backupRecoveryNone: "Henüz kurtarma dosyası kaydedilmedi.",
 };

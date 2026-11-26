@@ -2120,4 +2120,8 @@ export default {
     backupPasswordMinHint: "Use at least 15 characters. The password cannot be shown again later.",
     errRecoveryOtherVault: "This recovery file was saved for a different vault",
     errVaultChanged: "The vault changed while this was in progress, so nothing was saved. Try again",
+    secretReauthTitle: "Vault password",
+    secretReauthMsg: "Enter the vault password to create a recovery file. A recovery file opens the vault, so it is only made for someone who knows the password.",
+    secretRecoverySavedOn: "Recovery file last saved on {date}.",
+    backupRecoveryNone: "No recovery file has been saved yet.",
 };

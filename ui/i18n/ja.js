@@ -2120,4 +2120,8 @@ export default {
     backupPasswordMinHint: "15文字以上にしてください。パスワードは後から表示できません。",
     errRecoveryOtherVault: "この復元ファイルは別の保管庫用に保存されたものです",
     errVaultChanged: "処理中に保管庫が変更されたため、何も保存されませんでした。もう一度お試しください",
+    secretReauthTitle: "保管庫のパスワード",
+    secretReauthMsg: "復元ファイルを作成するには、保管庫のパスワードを入力してください。このファイルで保管庫を開けるため、パスワードを知っている人だけが作成できます。",
+    secretRecoverySavedOn: "復元ファイルの最終保存日: {date}",
+    backupRecoveryNone: "復元ファイルはまだ保存されていません。",
 };

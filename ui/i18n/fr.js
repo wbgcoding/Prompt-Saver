@@ -2113,4 +2113,8 @@ export default {
     backupPasswordMinHint: "Utilise au moins 15 caractères. Le mot de passe ne pourra plus être affiché ensuite.",
     errRecoveryOtherVault: "Ce fichier de récupération a été enregistré pour un autre coffre",
     errVaultChanged: "Le coffre a changé entre-temps, rien n'a été enregistré. Réessayez",
+    secretReauthTitle: "Mot de passe du coffre",
+    secretReauthMsg: "Saisissez le mot de passe du coffre pour créer un fichier de récupération. Ce fichier ouvre le coffre, il n'est donc créé qu'avec le mot de passe.",
+    secretRecoverySavedOn: "Fichier de récupération enregistré pour la dernière fois le {date}.",
+    backupRecoveryNone: "Aucun fichier de récupération n'a encore été enregistré.",
 };

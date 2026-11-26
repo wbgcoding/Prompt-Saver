@@ -521,6 +521,8 @@ pub(crate) struct SecretVaultStatus {
     // A recovery file was saved for this vault / the offer to save one was already shown.
     pub(crate) recovery: bool,
     pub(crate) recovery_offered: bool,
+    // When the recovery file was last saved (seconds since the epoch); None when never recorded.
+    pub(crate) recovery_at: Option<u64>,
 }
 
 #[tauri::command(async)]
@@ -547,6 +549,12 @@ pub(crate) fn secret_vault_status(state: State<Db>) -> SecretVaultStatus {
         remaining_secs,
         recovery: has_text(SECRET_RECOVERY_KEY),
         recovery_offered: has_text(SECRET_RECOVERY_ASKED_KEY),
+        recovery_at: store
+            .settings
+            .ui_texts
+            .get(SECRET_RECOVERY_AT_KEY)
+            .and_then(|v| v.parse().ok())
+            .filter(|_| has_text(SECRET_RECOVERY_KEY)),
     }
 }
 
@@ -665,7 +673,11 @@ pub(crate) fn secret_recovery_store(
     save: impl FnOnce(&Settings) -> bool,
 ) -> Result<(), String> {
     let wrap = key_wrap(data_key, recovery, WRAP_ROLE_RECOVERY, &vault_identity(settings).unwrap_or_default())?;
-    let mut rows = vec![(SECRET_RECOVERY_KEY, wrap), (SECRET_RECOVERY_ASKED_KEY, "1".to_string())];
+    let mut rows = vec![
+        (SECRET_RECOVERY_KEY, wrap),
+        (SECRET_RECOVERY_ASKED_KEY, "1".to_string()),
+        (SECRET_RECOVERY_AT_KEY, now_secs().to_string()),
+    ];
     rows.extend(id_row_if_missing(settings));
     set_vault_rows(settings, &rows, save)
 }
@@ -911,11 +923,22 @@ fn complete_unlock(app: &AppHandle, state: &State<'_, Db>, key: SecretKey) -> Ap
 // and the buffers holding it are wiped when this returns. Saving again replaces the key, so an
 // earlier file stops working. The row is recorded only once the file is on disk.
 #[tauri::command]
-pub(crate) async fn secret_recovery_save(app: AppHandle, state: State<'_, Db>) -> Result<(), String> {
-    let timeout = secret_timeout_min(&lock(&state).settings);
+pub(crate) async fn secret_recovery_save(app: AppHandle, state: State<'_, Db>, password: String) -> Result<(), String> {
+    let password = zeroize::Zeroizing::new(password);
+    if password.is_empty() || password.len() > SECRET_PW_MAX {
+        return Err("wrong-password".to_string());
+    }
+    let (timeout, meta) = {
+        let store = lock(&state);
+        (secret_timeout_min(&store.settings), VaultMeta::from_settings(&store.settings))
+    };
     let Some(key) = secret_session_key(timeout) else {
         return Err("locked".to_string());
     };
+    // An unlocked app is not enough to mint a file that opens the vault for good: the vault
+    // password is asked again, and it must open the very key this session holds.
+    let session = key.clone();
+    derive_off_thread(&password, move |pw| secret_reauth(pw, &meta, &session)).await?;
     let mut recovery = SecretKey::new([0u8; 32]);
     os_random(&mut recovery[..]);
     let (expected, vault_id) = {

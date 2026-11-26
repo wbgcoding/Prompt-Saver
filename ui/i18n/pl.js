@@ -2120,4 +2120,8 @@ export default {
     backupPasswordMinHint: "Użyj co najmniej 15 znaków. Hasła nie będzie można później wyświetlić.",
     errRecoveryOtherVault: "Ten plik odzyskiwania zapisano dla innego skarbca",
     errVaultChanged: "Skarbiec zmienił się w międzyczasie, więc nic nie zapisano. Spróbuj ponownie",
+    secretReauthTitle: "Hasło skarbca",
+    secretReauthMsg: "Podaj hasło skarbca, aby utworzyć plik odzyskiwania. Plik otwiera skarbiec, więc powstaje tylko po podaniu hasła.",
+    secretRecoverySavedOn: "Plik odzyskiwania zapisano ostatnio {date}.",
+    backupRecoveryNone: "Nie zapisano jeszcze pliku odzyskiwania.",
 };

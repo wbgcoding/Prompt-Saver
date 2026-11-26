@@ -9,7 +9,7 @@ import { restoreClipInbox } from "./journal.js";
 import { runExportAll, runExportForOtherPc, runImportAll } from "./settingsPanel.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { confirmDialog, EYE_SVG } from "./dialog.js";
-import { ensureSecretVaultUnlocked, saveSecretRecoveryKey } from "./editor.js";
+import { recoverySavedOn, saveSecretRecoveryKey } from "./editor.js";
 import { wireClearButtons } from "./windowChrome.js";
 
 // ---- Backups & restore ----
@@ -500,9 +500,11 @@ export async function renderBackupPanel(body) {
     recBtn.dataset.settingRow = "backup-recovery-save";
     recBtn.textContent = t("secretRecoverySave");
     recBtn.addEventListener("click", async () => {
-      if (await ensureSecretVaultUnlocked({ offerRecovery: false })) await saveSecretRecoveryKey();
+      if (await saveSecretRecoveryKey()) renderBackupPanel(body);
     });
-    recCard.append(recInfo, recBtn);
+    const recDate = document.createElement("p"); recDate.className = "modal-hint"; recDate.id = "backup-recovery-date";
+    recDate.textContent = recoverySavedOn(vault.recovery_at) || (vault.recovery ? "" : t("backupRecoveryNone"));
+    recCard.append(recInfo, recDate, recBtn);
     body.appendChild(recCard);
   }
 

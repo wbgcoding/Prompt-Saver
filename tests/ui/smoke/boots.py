@@ -370,6 +370,11 @@ SECRET_RECOVERY_PROBE = """
           await sleep(500);
           if (visible(cm)) errs.push('the backup page offered a second recovery dialog after the unlock');
           if (!calls().includes('secret_recovery_save')) errs.push('the backup page button did not save a recovery file');
+          const sentSave = (window.__SMOKE_ARGS__ || []).find((c) => c[0] === 'secret_recovery_save');
+          if (!sentSave || !sentSave[1] || sentSave[1].password !== 'right') errs.push('the recovery save did not carry the typed vault password');
+          await sleep(300);
+          const when = document.getElementById('backup-recovery-date');
+          if (!when || !/[0-9]{2}/.test(when.textContent) || raw(when.textContent.trim())) errs.push('the backup card does not show when the recovery file was saved');
         }
       }
     } else {

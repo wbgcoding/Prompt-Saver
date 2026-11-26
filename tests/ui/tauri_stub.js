@@ -166,6 +166,7 @@ let SECRET_PASSWORD = null;
 // A recovery file was saved / the one-time offer to save one was shown. A vault set up in an
 // earlier session counts as offered, unless a page asks for the offer (__SECRET_NOT_OFFERED__).
 let SECRET_RECOVERY = false;
+let SECRET_RECOVERY_AT = null;
 let SECRET_OFFERED = false;
 let SECRET_EXPIRES_AT = 0;
 // Opening the vault starts the idle timeout when the page asks for one.
@@ -440,14 +441,17 @@ const RESULTS = {
       : null,
     recovery: SECRET_RECOVERY,
     recovery_offered: SECRET_OFFERED,
+    recovery_at: SECRET_RECOVERY ? SECRET_RECOVERY_AT : null,
   }),
   // The recovery commands only model the answers (the file dialogs and the crypto are the
   // backend's): __RECOVERY_CANCEL__ stands for a dismissed file dialog, __RECOVERY_FAIL__
   // for the error the unlock with a file ends in.
-  secret_recovery_save: () => {
+  secret_recovery_save: (a) => {
     if (!SECRET_UNLOCKED) throw "locked";
+    if (!a || a.password !== SECRET_PASSWORD) throw "wrong-password";
     if (window.__RECOVERY_CANCEL__) throw "canceled";
     SECRET_RECOVERY = true;
+    SECRET_RECOVERY_AT = Math.floor(Date.now() / 1000);
     SECRET_OFFERED = true;
     return null;
   },
