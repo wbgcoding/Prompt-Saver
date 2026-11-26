@@ -2071,6 +2071,7 @@ export default {
     flagFolders: "Mappen",
     tipFolders: "Sleep een tegel op het midden van een andere, of een zwevende knop op een andere, om beide in een map te verzamelen. Een klik op de map opent de inhoud; sleep je er een uit, dan staat die weer los.",
     showArchiveTagged: "Prompts met de tag “{name}” tonen",
+    showArchived: "Toon gearchiveerde",
     optPreviewShort: "Kort",
     optPreviewMedium: "Middel",
     optPreviewLong: "Lang",

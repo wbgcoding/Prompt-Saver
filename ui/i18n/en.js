@@ -2071,6 +2071,7 @@ export default {
     flagFolders: "Folders",
     tipFolders: "Drop a tile onto the middle of another one, or a floating button onto another, to collect both in a folder. Clicking a folder opens its contents; dragging one out frees it again.",
     showArchiveTagged: "Show prompts tagged \"{name}\"",
+    showArchived: "Show archived",
     optPreviewShort: "Short",
     optPreviewMedium: "Medium",
     optPreviewLong: "Long",

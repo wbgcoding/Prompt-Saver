@@ -2071,6 +2071,7 @@ export default {
     flagFolders: "文件夹",
     tipFolders: "把一个磁贴拖到另一个磁贴的中心，或把一个悬浮按钮拖到另一个上，即可把两者收进一个文件夹。点击文件夹会展开其内容；把某项拖出去，它就恢复为独立项。",
     showArchiveTagged: "显示带有标签“{name}”的提示词",
+    showArchived: "显示已归档",
     optPreviewShort: "短",
     optPreviewMedium: "中",
     optPreviewLong: "长",

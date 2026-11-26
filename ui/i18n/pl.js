@@ -2071,6 +2071,7 @@ export default {
     flagFolders: "Foldery",
     tipFolders: "Przeciągnij kafelek na środek innego albo pływający przycisk na inny, aby zebrać oba w folderze. Kliknięcie folderu otwiera jego zawartość; przeciągnięcie elementu na zewnątrz znów go uwalnia.",
     showArchiveTagged: "Pokaż prompty z tagiem „{name}”",
+    showArchived: "Pokaż zarchiwizowane",
     optPreviewShort: "Krótki",
     optPreviewMedium: "Średni",
     optPreviewLong: "Długi",

@@ -2064,6 +2064,7 @@ export default {
     flagFolders: "Dossiers",
     tipFolders: "Déposez une vignette au milieu d'une autre, ou un bouton flottant sur un autre, pour les regrouper dans un dossier. Cliquer sur un dossier ouvre son contenu ; le faire glisser dehors le libère à nouveau.",
     showArchiveTagged: "Afficher les prompts marqués « {name} »",
+    showArchived: "Afficher les archivés",
     optPreviewShort: "Court",
     optPreviewMedium: "Moyen",
     optPreviewLong: "Long",

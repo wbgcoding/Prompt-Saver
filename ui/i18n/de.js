@@ -2071,6 +2071,7 @@ export default {
     flagFolders: "Ordner",
     tipFolders: "Eine Kachel auf die Mitte einer anderen oder einen schwebenden Button auf einen anderen ziehen sammelt beide in einem Ordner. Ein Klick auf den Ordner öffnet den Inhalt; herausziehen löst ihn wieder.",
     showArchiveTagged: "Prompts mit dem Tag „{name}“ anzeigen",
+    showArchived: "Archivierte zeigen",
     optPreviewShort: "Kurz",
     optPreviewMedium: "Mittel",
     optPreviewLong: "Lang",

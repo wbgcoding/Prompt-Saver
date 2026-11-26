@@ -2071,6 +2071,7 @@ export default {
     flagFolders: "Pastas",
     tipFolders: "Arraste um bloco para o centro de outro, ou um botão flutuante sobre outro, para juntar os dois numa pasta. Clicar na pasta abre o conteúdo; arrastar um para fora o libera de novo.",
     showArchiveTagged: "Mostrar prompts com a etiqueta «{name}»",
+    showArchived: "Mostrar arquivados",
     optPreviewShort: "Curta",
     optPreviewMedium: "Média",
     optPreviewLong: "Longa",

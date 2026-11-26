@@ -2071,6 +2071,7 @@ export default {
     flagFolders: "Klasörler",
     tipFolders: "Bir kutucuğu başka bir kutucuğun ortasına ya da bir yüzen düğmeyi diğerinin üzerine sürükleyerek ikisini bir klasörde toplayın. Klasöre tıklamak içeriğini açar; birini dışarı sürüklerseniz yeniden bağımsız olur.",
     showArchiveTagged: "“{name}” etiketli istemleri göster",
+    showArchived: "Arşivlenenleri göster",
     optPreviewShort: "Kısa",
     optPreviewMedium: "Orta",
     optPreviewLong: "Uzun",

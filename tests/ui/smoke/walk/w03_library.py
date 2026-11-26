@@ -170,18 +170,20 @@ SECTION = """\
     }
     // 920: the library has no colour filter any more; colours are for looks only.
     if (document.getElementById('library-colors')) out.errors.push('920: the library still has a colour filter');
-    // 712: the archive chip carries a word, not the file-cabinet emoji.
+    // 712: the archive switch is a labelled checkbox beside the sort; its title names the archive tag.
     {
-      const archiveChip = document.getElementById('library-archive');
-      const chipText = archiveChip ? archiveChip.textContent.trim() : '';
-      if (chipText.length < 2 || chipText.charCodeAt(0) >= 0xD800) { // a word, not the emoji (a surrogate pair)
-        out.errors.push('712: the archive chip does not show a word: "' + chipText + '"');
-      }
-      // 919: the chip names the archive tag it filters by, and its title says so.
-      const archiveLabel = document.getElementById('library-archive-label');
-      const labelText = archiveLabel ? archiveLabel.textContent.trim() : '';
-      if (!labelText || !archiveChip.title.includes(labelText) || getComputedStyle(archiveLabel, '::before').content !== '"#"') {
-        out.errors.push('919: the archive chip does not carry the tag name and glyph: "' + chipText + '" / title "' + archiveChip.title + '"');
+      const archiveBox = document.getElementById('library-archive');
+      const archiveWrap = archiveBox ? archiveBox.closest('label') : null;
+      const coreA = await import('./core.js');
+      const libA = await import('./library.js');
+      if (!archiveBox || archiveBox.type !== 'checkbox') out.errors.push('712: the archive control is not a checkbox');
+      else {
+        const wrapText = archiveWrap.textContent.trim();
+        if (wrapText !== coreA.t('showArchived')) out.errors.push('712: the archive switch is not labelled "show archived": "' + wrapText + '"');
+        if (!archiveWrap.closest('#library-search .lib-toolbar')) out.errors.push('712: the archive switch is not in the toolbar');
+        if (document.getElementById('library-archive-label')) out.errors.push('712: the old archive chip label is still there');
+        // 919: the switch names the archive tag it filters by in its title.
+        if (!archiveWrap.title.includes(libA.archiveTagName())) out.errors.push('919: the archive switch title does not name the archive tag: "' + archiveWrap.title + '"');
       }
     }
     // 714: the Prompts tab carries the count, the header spans only keep it for readers.

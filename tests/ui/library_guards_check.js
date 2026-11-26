@@ -33,7 +33,7 @@ function fakeEl() {
   const el = {
     children: [], style: { setProperty() {} }, dataset: {}, scrollTop: 0, textContent: "", title: "",
     classList: { toggle() {}, add() {}, remove() {}, contains: () => false },
-    setAttribute() {}, remove() {}, querySelector: () => null,
+    setAttribute() {}, remove() {}, querySelector: () => null, closest() { return el; },
     appendChild(c) { el.children.push(...(c.isFrag ? c.children : [c])); return c; },
   };
   let html = "";

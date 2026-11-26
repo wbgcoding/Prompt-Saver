@@ -2071,6 +2071,7 @@ export default {
     flagFolders: "フォルダー",
     tipFolders: "タイルを別のタイルの中央に、またはフローティングボタンを別のボタンにドロップすると、両方が1つのフォルダーにまとまります。フォルダーをクリックすると中身が開き、外へドラッグすれば元に戻ります。",
     showArchiveTagged: "タグ「{name}」の付いたプロンプトを表示",
+    showArchived: "アーカイブを表示",
     optPreviewShort: "短め",
     optPreviewMedium: "標準",
     optPreviewLong: "長め",

@@ -2071,6 +2071,7 @@ export default {
     flagFolders: "Cartelle",
     tipFolders: "Trascina un riquadro al centro di un altro, o un pulsante flottante su un altro, per raccogliere entrambi in una cartella. Un clic sulla cartella ne apre il contenuto; trascinandone uno fuori torna libero.",
     showArchiveTagged: "Mostra i prompt con il tag «{name}»",
+    showArchived: "Mostra archiviati",
     optPreviewShort: "Breve",
     optPreviewMedium: "Media",
     optPreviewLong: "Lunga",

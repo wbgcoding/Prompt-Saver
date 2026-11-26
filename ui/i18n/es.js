@@ -2071,6 +2071,7 @@ export default {
     flagFolders: "Carpetas",
     tipFolders: "Arrastra un mosaico al centro de otro, o un botón flotante sobre otro, para reunir ambos en una carpeta. Un clic en la carpeta abre su contenido; si sacas uno arrastrándolo, vuelve a quedar suelto.",
     showArchiveTagged: "Mostrar prompts con la etiqueta «{name}»",
+    showArchived: "Mostrar archivados",
     optPreviewShort: "Corta",
     optPreviewMedium: "Media",
     optPreviewLong: "Larga",

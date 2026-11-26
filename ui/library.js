@@ -695,12 +695,9 @@ function updateLibraryCount(shown) {
 // the rows that were already paged in and puts the scroll position back, instead of falling
 // back to the first page at the top. Search, filter, sort and view changes keep the reset.
 export function renderLibrary({ keepPlace = false } = {}) {
-  // The archive chip names the tag it filters by, so a renamed archive tag shows where it is used.
-  const archiveChip = $("library-archive");
-  $("library-archive-label").textContent = archiveTagName();
+  // The switch names the tag it filters by, so a renamed archive tag shows where it is used.
   const archiveTip = t("showArchiveTagged").replace("{name}", () => archiveTagName());
-  archiveChip.title = archiveTip;
-  archiveChip.setAttribute("aria-label", archiveTip);
+  $("library-archive").closest("label").title = archiveTip;
   const list = $("library-list");
   const prevShown = keepPlace ? libShown : 0;
   const prevTop = keepPlace ? list.scrollTop : 0;
@@ -1557,7 +1554,7 @@ export function bindLibrary() {
     libFav = false;
     $("library-fav").classList.remove("active");
     libShowArchive = false;
-    $("library-archive").classList.remove("active");
+    $("library-archive").checked = false;
     libSelectMode = false; libSelected.clear(); libLastId = null;
     $("library-select-btn").classList.remove("active");
     $("library-select-btn").setAttribute("aria-pressed", "false");
@@ -1609,9 +1606,8 @@ export function bindLibrary() {
     $("library-fav").classList.toggle("active", libFav);
     renderLibrary();
   });
-  $("library-archive").addEventListener("click", () => {
-    libShowArchive = !libShowArchive;
-    $("library-archive").classList.toggle("active", libShowArchive);
+  $("library-archive").addEventListener("change", (e) => {
+    libShowArchive = e.target.checked;
     renderLibrary();
   });
   $("library-view-toggle").addEventListener("click", () => toggleLibViewMode());

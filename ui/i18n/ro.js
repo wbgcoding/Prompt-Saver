@@ -2071,6 +2071,7 @@ export default {
     flagFolders: "Foldere",
     tipFolders: "Trage o dală în centrul alteia sau un buton flotant peste altul pentru a le aduna pe amândouă într-un folder. Un clic pe folder îi deschide conținutul; dacă tragi un element afară, redevine liber.",
     showArchiveTagged: "Afișează prompturile cu eticheta „{name}”",
+    showArchived: "Arată arhivatele",
     optPreviewShort: "Scurtă",
     optPreviewMedium: "Medie",
     optPreviewLong: "Lungă",
