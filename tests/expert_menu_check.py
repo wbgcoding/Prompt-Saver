@@ -34,7 +34,7 @@ SRC = "\n".join(l for l in SRC.splitlines() if not l.lstrip().startswith("//"))
 # renderStatsPanel, opened from settings, not from the expert menu).
 NOT_IN_EXPERT = {
     # Backup settings, rendered by renderBackupPanel.
-    "autoBackup", "backupGfs", "backupKeep", "backupIntervalH", "backupStartDelayS",
+    "autoBackup", "backupGfs", "backupKeep", "backupIntervalH",
     "backupDaily", "backupWeekly", "backupMonthly", "backupYearly",
     # The statistics list length, rendered by renderStatsPanel.
     "statsTopN",
@@ -131,7 +131,6 @@ DEPENDENCIES = {
     # Backups + statistics (rendered outside the expert menu, gate still required)
     "backupKeep": "autoBackup",
     "backupIntervalH": "autoBackup",
-    "backupStartDelayS": "autoBackup",
     "backupDaily": "backupGfs",
     "backupWeekly": "backupGfs",
     "backupMonthly": "backupGfs",

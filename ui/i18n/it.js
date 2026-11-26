@@ -1378,7 +1378,6 @@ export default {
     valSimilarThreshold: "Soglia di similarità",
     flagAutoBackup: "Backup automatici",
     valBackupKeep: "Backup da conservare",
-    valBackupStartDelay: "Ritardo prima del primo backup",
     valBackupInterval: "Intervallo di backup",
     flagAutoPaste: "Incolla automatico con doppio clic",
     flagAutoPasteEnter: "Premi Invio dopo incolla automatico",

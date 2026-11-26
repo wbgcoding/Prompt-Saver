@@ -1378,7 +1378,6 @@ export default {
     valSimilarThreshold: "Gelijkenisdrempel",
     flagAutoBackup: "Automatische back-ups",
     valBackupKeep: "Te bewaren back-ups",
-    valBackupStartDelay: "Vertraging vóór de eerste back-up",
     valBackupInterval: "Back-upinterval",
     flagAutoPaste: "Auto-plakken bij dubbelklik",
     flagAutoPasteEnter: "Enter indrukken na automatisch plakken",

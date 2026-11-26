@@ -1378,7 +1378,6 @@ export default {
     valSimilarThreshold: "相似度阈值",
     flagAutoBackup: "自动备份",
     valBackupKeep: "保留的备份数",
-    valBackupStartDelay: "首次备份前的延迟",
     valBackupInterval: "备份时间间隔",
     flagAutoPaste: "双击自动粘贴",
     flagAutoPasteEnter: "自动粘贴后按下 Enter 键",

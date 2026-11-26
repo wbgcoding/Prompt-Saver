@@ -47,7 +47,6 @@ export const SETTINGS_DIRECTORY = [
   { key: "library-close-toggle", area: "library", label: "flagCloseAfterCopy" },
   { key: "backup-auto", area: "backup", label: "flagAutoBackup" },
   { key: "backup-interval", area: "backup", label: "valBackupInterval", gate: "autoBackup" },
-  { key: "backup-start-delay", area: "backup", label: "valBackupStartDelay", gate: "autoBackup" },
   { key: "backup-gfs", area: "backup", label: "flagBackupGfs", tip: "tipBackupGfs" },
   { key: "backup-keep", area: "backup", label: "valBackupKeep" },
   { key: "backup-daily", area: "backup", label: "valBackupDaily" },

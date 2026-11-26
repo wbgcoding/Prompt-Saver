@@ -1634,3 +1634,11 @@ fn the_capture_flag_is_read_through_one_accessor() {
     CAPTURE_ACTIVE.store(false, std::sync::atomic::Ordering::SeqCst);
     assert!(!hotkey_capture_active());
 }
+
+#[test]
+fn a_stored_backup_start_delay_is_dropped_because_the_delay_is_fixed() {
+    let mut s = Settings::default();
+    s.ui_values.insert("backupStartDelayS".into(), 90.0);
+    s.migrate();
+    assert!(!s.ui_values.contains_key("backupStartDelayS"));
+}

@@ -441,6 +441,8 @@ pub(crate) const BACKUP_DB_GZ: &str = "data.db.gz";
 // How often the auto-backup job looks at the clock. The shortest interval the UI
 // offers is 6 h, so a quarter of an hour is precise enough and costs nothing.
 pub(crate) const BACKUP_CHECK_SECS: u64 = 900;
+// Wait after start before the first auto-backup check, so the window and the store settle first.
+pub(crate) const BACKUP_START_DELAY_SECS: u64 = 20;
 
 // No backup on disk at all is always due; otherwise due once the newest is at least a full
 // interval old. Pulled out of auto_backup_tick so both cases are unit-testable without an

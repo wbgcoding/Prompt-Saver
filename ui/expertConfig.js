@@ -363,7 +363,6 @@ export const EXPERT_VALUES = {
   // Automatic backups: how many rotating snapshots to keep.
   backupKeep: { label: "valBackupKeep", min: 1, max: 50, step: 1, def: 10, unit: "", gate: "autoBackup" },
   // Delay after launch before the first backup check, so the window and store settle first.
-  backupStartDelayS: { label: "valBackupStartDelay", min: 0, max: 300, step: 5, def: 20, unit: "s", gate: "autoBackup" },
   // GFS retention tiers (kept per distinct day / week / month / year).
   backupDaily: { label: "valBackupDaily", min: 0, max: 30, step: 1, def: 3, unit: "", gate: "backupGfs" },
   backupWeekly: { label: "valBackupWeekly", min: 0, max: 52, step: 1, def: 4, unit: "", gate: "backupGfs" },

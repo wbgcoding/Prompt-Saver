@@ -1385,7 +1385,6 @@ export default {
     valSimilarThreshold: "Ähnlichkeitsschwelle",
     flagAutoBackup: "Automatische Sicherungen",
     valBackupKeep: "Aufzubewahrende Sicherungen",
-    valBackupStartDelay: "Verzögerung bis zur ersten Sicherung",
     valBackupInterval: "Sicherungsintervall",
     flagAutoPaste: "Auto-Einfügen bei Doppelklick",
     flagAutoPasteEnter: "Nach Auto-Einfügen Enter drücken",

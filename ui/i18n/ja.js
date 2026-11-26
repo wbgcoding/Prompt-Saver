@@ -1378,7 +1378,6 @@ export default {
     valSimilarThreshold: "類似度のしきい値",
     flagAutoBackup: "自動バックアップ",
     valBackupKeep: "保持するバックアップ数",
-    valBackupStartDelay: "最初のバックアップまでの遅延",
     valBackupInterval: "バックアップ間隔",
     flagAutoPaste: "ダブルクリックで自動貼り付け",
     flagAutoPasteEnter: "自動貼り付け後にEnterを押す",

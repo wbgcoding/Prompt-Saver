@@ -477,12 +477,6 @@ export async function renderBackupPanel(body) {
     if (ivReset) ivRight.append(ivReset);
     ivRight.append(ivs);
     iv.append(ivl, ivRight); left.appendChild(iv);
-    const delayRow = numRow("valBackupStartDelay", "backupStartDelayS", 0, 300, async (v) => {
-      await saveBackupSetting("value", "backupStartDelayS", v);
-      renderBackupPanel(body);
-    }, "backup-start-delay-row", () => renderBackupPanel(body));
-    delayRow.dataset.settingRow = "backup-start-delay";
-    left.appendChild(delayRow);
   }
 
   // Right column: retention. A plain number field; "Smart retention" is a switch above it

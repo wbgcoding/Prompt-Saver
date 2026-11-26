@@ -1378,7 +1378,6 @@ export default {
     valSimilarThreshold: "Umbral de similitud",
     flagAutoBackup: "Copias de seguridad automáticas",
     valBackupKeep: "Copias a conservar",
-    valBackupStartDelay: "Retraso antes de la primera copia",
     valBackupInterval: "Intervalo de copia",
     flagAutoPaste: "Pegar automáticamente con doble clic",
     flagAutoPasteEnter: "Pulsar Intro tras pegar automáticamente",

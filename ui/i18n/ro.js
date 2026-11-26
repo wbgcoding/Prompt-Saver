@@ -1378,7 +1378,6 @@ export default {
     valSimilarThreshold: "Prag de similitudine",
     flagAutoBackup: "Copii de siguranță automate",
     valBackupKeep: "Copii de siguranță de păstrat",
-    valBackupStartDelay: "Întârziere înainte de prima copie",
     valBackupInterval: "Interval copii de siguranță",
     flagAutoPaste: "Lipire automată la dublu-clic",
     flagAutoPasteEnter: "Apasă Enter după lipirea automată",

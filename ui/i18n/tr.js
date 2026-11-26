@@ -1378,7 +1378,6 @@ export default {
     valSimilarThreshold: "Benzerlik eşiği",
     flagAutoBackup: "Otomatik yedeklemeler",
     valBackupKeep: "Saklanacak yedek sayısı",
-    valBackupStartDelay: "İlk yedeklemeden önceki gecikme",
     valBackupInterval: "Yedekleme aralığı",
     flagAutoPaste: "Çift tıklamada otomatik yapıştır",
     flagAutoPasteEnter: "Otomatik yapıştırmadan sonra Enter'a bas",

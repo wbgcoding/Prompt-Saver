@@ -789,6 +789,7 @@ pub(crate) const HOME_NAMES: [&str; 18] = [
 // back later never inherits a stale stored value.
 pub(crate) fn removed_ui_value_keys() -> &'static [&'static str] {
     &[
+        "backupStartDelayS",
         "updateCheckH",
         "snipPenPx",
         "snipMarkerPx",
