@@ -319,3 +319,23 @@ fn the_exit_and_session_end_flushes_make_a_single_attempt() {
     assert!(once.contains("write_settings_outcome_with(app, settings, &[]"), "no pause between attempts, and only one");
     assert!(include_str!("../lib.rs").contains("flush_settings_at_exit(app)"));
 }
+
+// The write helper never hands a read-only connection to a writer, and the code that only reads
+// the live database or a snapshot opens it read-only, so a close cannot checkpoint or touch it.
+#[test]
+fn writers_use_the_writable_connection_and_readers_open_read_only() {
+    let persist_src = include_str!("../store_persist.rs");
+    assert!(persist_src.contains("|| db_conn_write(app)") && !persist_src.contains("|| db_conn(app)"));
+
+    let backups = include_str!("../backups.rs");
+    for reader in [
+        "let n = Connection::open(&path)",
+        "let Ok(conn) = Connection::open(path) else { return Vec::new() }",
+        "let conn = Connection::open(db).ok()?;",
+        "let conn = Connection::open(src).map_err",
+    ] {
+        assert!(!backups.contains(reader), "a read-only user still opens read-write: {reader}");
+    }
+    assert!(!include_str!("../snip_data_move.rs").contains("let snap = Connection::open(&from)"));
+    assert!(backups.matches("open_db_readonly(").count() >= 4 && include_str!("../snip_data_move.rs").contains("open_db_readonly("));
+}

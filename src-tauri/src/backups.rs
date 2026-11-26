@@ -109,7 +109,7 @@ pub(crate) fn backup_prompt_count(folder: &std::path::Path) -> Option<usize> {
     } else {
         db
     };
-    let n = Connection::open(&path)
+    let n = open_db_readonly(&path)
         .ok()
         .and_then(|c| c.query_row("SELECT COUNT(*) FROM prompts", [], |r| r.get::<_, i64>(0)).ok())
         .map(|n| n.max(0) as usize);
@@ -130,7 +130,7 @@ pub(crate) fn prompt_char_count(p: &Prompt) -> usize {
 // Decrypt each row (the DPAPI seal `db_load` uses) and pull out name/size/kind. Best-effort:
 // a row that fails to decrypt or parse is skipped rather than failing the list.
 pub(crate) fn read_prompt_names(path: &std::path::Path) -> Vec<BackupPrompt> {
-    let Ok(conn) = Connection::open(path) else { return Vec::new() };
+    let Ok(conn) = open_db_readonly(path) else { return Vec::new() };
     let Ok(mut stmt) = conn.prepare("SELECT data FROM prompts ORDER BY ord") else { return Vec::new() };
     let Ok(rows) = stmt.query_map([], |r| r.get::<_, String>(0)) else { return Vec::new() };
     rows.flatten()
@@ -535,7 +535,7 @@ type SnapshotCache = std::collections::HashMap<PathBuf, (u64, std::time::SystemT
 static SNAPSHOT_REFS_CACHE: Mutex<Option<SnapshotCache>> = Mutex::new(None);
 
 fn snapshot_db_refs(db: &std::path::Path, data: &std::path::Path) -> Option<std::collections::HashSet<String>> {
-    let conn = Connection::open(db).ok()?;
+    let conn = open_db_readonly(db).ok()?;
     let mut out = std::collections::HashSet::new();
     for (table, required) in [("prompts", true), ("trash", false)] {
         let Ok(mut stmt) = conn.prepare(&format!("SELECT data FROM {table}")) else {
@@ -728,7 +728,7 @@ pub(crate) fn gzip_to(src: &std::path::Path, dest: &std::path::Path) -> Result<(
 // is the true figure restore_backup would inflate; checking data.db alone (do_backup's cheap
 // early exit) under-reports when committed data sits in an uncheckpointed WAL file.
 pub(crate) fn vacuum_and_check_size(src: &std::path::Path, tmp: &std::path::Path) -> Result<(), String> {
-    let conn = Connection::open(src).map_err(|e| e.to_string())?;
+    let conn = open_db_readonly(src).map_err(|e| e.to_string())?;
     conn.execute("VACUUM INTO ?1", params![tmp.to_string_lossy()]).map_err(|e| e.to_string())?;
     if let Ok(meta) = fs::metadata(tmp) {
         if too_large_to_restore(meta.len()) {
