@@ -58,7 +58,7 @@
     "allow-save-recording-as",
     "allow-set-ui-text",
     "allow-set-ui-value",
-    "allow-set-video-export-dir",
+    "allow-set-dir",
     "allow-stat-file",
     "allow-theme-vars",
     "allow-video-editor-add-tile",

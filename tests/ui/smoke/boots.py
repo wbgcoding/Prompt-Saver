@@ -177,7 +177,7 @@ TOUR_FIRSTRUN_PROBE = """
       if (!tourSeenCall || tourSeenCall[1].value !== true) {
         errs.push(mode + ': tourSeen was not written on close');
       }
-      const others = calls.filter((c) => c !== tourSeenCall && /^set_(ui_flag|state|autostart|auto_update|minimize_on_close)$/.test(c[0]));
+      const others = calls.filter((c) => c !== tourSeenCall && /^set_(ui_flag|state|autostart|auto_update)$/.test(c[0]));
       if (others.length) errs.push(mode + ': closing the tour wrote more than tourSeen: ' + JSON.stringify(others.map((c) => c[0])));
     }
   } catch (e) { errs.push(mode + ': probe: ' + e.message); }

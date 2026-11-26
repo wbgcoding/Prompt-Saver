@@ -147,13 +147,14 @@ export async function confirmSyncFolderChoice(dir) {
 
 // A capture folder the backend refused is shown as the old one again: the row only changes
 // once the command took the new path.
-export async function setDirText(key, cmd, dir) {
+export async function setDirText(kind, path) {
+  const key = kind + "Dir";
   const texts = settings.ui_texts || {};
   const had = Object.prototype.hasOwnProperty.call(texts, key);
   const before = texts[key];
-  settings.ui_texts = { ...texts, [key]: dir };
+  settings.ui_texts = { ...texts, [key]: path };
   try {
-    await invoke(cmd, { dir });
+    await invoke("set_dir", { kind, path });
   } catch (e) {
     const back = { ...(settings.ui_texts || {}) };
     if (had) back[key] = before; else delete back[key];

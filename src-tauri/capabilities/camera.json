@@ -39,7 +39,7 @@
     "allow-log-error",
     "allow-open-video-editor",
     "allow-pick-folder",
-    "allow-set-recording-dir",
+    "allow-set-dir",
     "allow-theme-vars"
   ]
 }

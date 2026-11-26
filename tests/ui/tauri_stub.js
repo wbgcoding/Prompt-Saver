@@ -408,16 +408,19 @@ function mmPosterSvg(name) {
 const RESULTS = {
   // Expert writes have to land in the stored blob: every later settings read (and
   // every window that re-reads them) must see the switch the user just flipped.
-  set_ui_flag: (a) => { SETTINGS.ui_flags[a.key] = a.enabled; return null; },
+  set_ui_flag: ({ key, enabled }) => {
+    if (key === "minimizeOnClose") SETTINGS.minimize_to_tray = enabled;
+    else SETTINGS.ui_flags[key] = enabled;
+    return null;
+  },
   set_ui_value: (a) => { SETTINGS.ui_values[a.key] = a.value; return null; },
   set_ui_text: (a) => { SETTINGS.ui_texts[a.key] = a.value; return null; },
   set_state: (a) => { SETTINGS.state[a.key] = a.value; return null; },
-  // Security pass 348: the folder-authority settings moved off the generic
-  // set_ui_text path onto their own dedicated setters, each taking the folder
-  // string the pick_folder dialog already returned.
-  set_screenshot_dir: (a) => { SETTINGS.ui_texts.screenshotDir = a.dir; return null; },
-  set_video_export_dir: (a) => { SETTINGS.ui_texts.videoExportDir = a.dir; return null; },
-  set_recording_dir: (a) => { SETTINGS.ui_texts.recordingDir = a.dir; return null; },
+  set_dir: ({ kind, path }) => {
+    if (!["screenshot", "videoExport", "recording"].includes(kind)) throw new Error("unknown folder kind");
+    SETTINGS.ui_texts[kind + "Dir"] = path;
+    return null;
+  },
   get_settings: () => JSON.parse(JSON.stringify(SETTINGS)),
   double_click_time: () => 400,
   // The invoke wrapper already logs the args to __SMOKE_ARGS__; this keeps the
@@ -927,21 +930,6 @@ const RESULTS = {
   voice_lang_snooze: () => null,
   open_privacy_mic: () => null,
   open_sound_settings: () => { window.__SOUND_SETTINGS_OPENED__ = true; return null; },
-  set_voice_hotkey: (a) => {
-    const accel = String((a && a.hotkey) || "").toLowerCase();
-    if (/^(commandorcontrol|ctrl)\+[a-z]$/.test(accel)) throw new Error("hotkey-system");
-    if (accel === "commandorcontrol+alt+b") throw new Error("hotkey-conflict");
-    SETTINGS.voice_hotkey = a && a.hotkey ? a.hotkey : "";
-    return null;
-  },
-  set_rec_stop_hotkey: (a) => {
-    SETTINGS.rec_stop_hotkey = a && a.hotkey ? a.hotkey : "";
-    return null;
-  },
-  set_rec_pause_hotkey: (a) => {
-    SETTINGS.rec_pause_hotkey = a && a.hotkey ? a.hotkey : "";
-    return null;
-  },
   default_screenshot_dir: () => "C:\\Pictures",
   default_recording_dir: () => { if (window.__CAM_DIR_FAIL__) throw new Error("x"); return "C:/fake/Videos/Recordings"; },
   default_sync_dir: () => "C:\\Data\\prompt-saver-sync",
@@ -1585,12 +1573,11 @@ const RESULTS = {
     if (accel === "commandorcontrol+alt+b") throw new Error("hotkey-conflict");
     return null;
   },
-  // Item 1: the global hotkey, same three rejections check_hotkey already gives.
-  set_hotkey: (a) => {
-    const accel = String((a && a.hotkey) || "").toLowerCase();
-    if (/^(commandorcontrol|ctrl)\+[a-z]$/.test(accel)) throw new Error("hotkey-system");
-    if (accel === "commandorcontrol+alt+b") throw new Error("hotkey-conflict");
-    SETTINGS.hotkey = a && a.hotkey ? a.hotkey : "";
+  set_hotkey: ({ slot, combo }) => {
+    const fields = { app: "hotkey", voice: "voice_hotkey", recStop: "rec_stop_hotkey", recPause: "rec_pause_hotkey" };
+    if (!Object.hasOwn(fields, slot)) throw new Error("unknown hotkey slot");
+    if (slot === "app" || slot === "voice") RESULTS.check_hotkey({ hotkey: combo });
+    SETTINGS[fields[slot]] = combo;
     return null;
   },
   // F12: the standalone fill-in window. The main window hands over a request here;

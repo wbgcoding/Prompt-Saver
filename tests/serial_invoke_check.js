@@ -90,6 +90,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   check("the capture-off call waits for the capture-on call", started, ["set_hotkey_capture:1"]);
   await Promise.all([capOn, capOff]);
 
+  started.length = 0;
+  delays = { "set_ui_flag:1": 40 };
+  const closeOn = orderedInvoke("set_ui_flag", { v: 1, key: "minimizeOnClose", enabled: true });
+  const closeOff = orderedInvoke("set_ui_flag", { v: 2, key: "minimizeOnClose", enabled: false });
+  const folders = orderedInvoke("set_ui_flag", { v: 3, key: "folders", enabled: true });
+  check("close toggles stay ordered without blocking other flags", started, ["set_ui_flag:1", "set_ui_flag:3"]);
+  await Promise.all([closeOn, closeOff, folders]);
+  check("the second close toggle follows the first", started, ["set_ui_flag:1", "set_ui_flag:3", "set_ui_flag:2"]);
+
   // Commands outside the table are not chained.
   started.length = 0;
   delays = { "copy_text:1": 40 };

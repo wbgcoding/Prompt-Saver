@@ -487,7 +487,7 @@ $("ve-export-choose-folder").addEventListener("click", async () => {
   // The backend only accepts this folder from the setter call that follows its own picker in the
   // same flow, so it is sent here once rather than via persistExportSettings, which resends the
   // unchanged VE.destDir on every unrelated change and would be refused after the first.
-  invoke("set_video_export_dir", { dir: folder }).catch(() => {});
+  invoke("set_dir", { kind: "videoExport", path: folder }).catch(() => {});
   persistExportSettings();
   updateExportNote();
 });

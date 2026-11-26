@@ -758,7 +758,8 @@ pub(crate) async fn check_hotkey(
 
 // The four global hotkey settings. Each is checked against the other three and every
 // prompt binding before it is stored.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 pub(crate) enum HotkeySlot {
     App,
     Voice,
@@ -814,39 +815,38 @@ pub(crate) fn slot_key_taken(settings: &Settings, prompts: &[Prompt], slot: Hotk
         || prompts.iter().any(|p| parse_accel(&p.hotkey) == Some(sc))
 }
 
-// The shared body of the four set_*hotkey commands: validated BEFORE the setting is
-// written, so a refused combination leaves the previous one live and the UI field in
-// step with what is actually bound; then stored and re-armed together with every
-// prompt accelerator (one place owns the registered set).
-fn apply_hotkey(app: &AppHandle, state: &State<'_, Db>, slot: HotkeySlot, accel: &str) -> Result<(), String> {
-    let hk = accel.trim().to_string();
+// Validate before writing so a refused combination leaves the previous one live. Rearm
+// the registered set together so it stays in step with what the UI shows.
+#[tauri::command]
+pub(crate) async fn set_hotkey(app: AppHandle, state: State<'_, Db>, slot: HotkeySlot, combo: String) -> Result<(), String> {
+    let hk = combo.trim().to_string();
     if !hk.is_empty() {
         let sc = accel_error(&hk).map_err(|e| e.to_string())?;
         let taken = {
-            let store = lock(state);
+            let store = lock(&state);
             slot_key_taken(&store.settings, &store.prompts, slot, sc)
         };
         if taken {
             return Err(HK_TAKEN.to_string());
         }
-        if slot.probes_for_conflicts() && !accel_is_free(app, sc) {
+        if slot.probes_for_conflicts() && !accel_is_free(&app, sc) {
             return Err(HK_CONFLICT.to_string());
         }
     }
     let prev = {
-        let mut store = lock(state);
+        let mut store = lock(&state);
         let prev = slot.get(&store.settings).to_string();
         slot.set(&mut store.settings, &hk);
-        save_settings(app, &store.settings);
+        save_settings(&app, &store.settings);
         prev
     };
-    let armed = rearm_hotkeys_exact(app);
+    let armed = rearm_hotkeys_exact(&app);
     let refused = match slot {
         // rearm_hotkeys' return value reports the APP hotkey's fate.
         HotkeySlot::App => !armed,
         // A refused voice hotkey is cleared from the store by rearm_hotkeys itself (unless that
         // write failed), so re-reading it and the registration flag answers "did this one land".
-        HotkeySlot::Voice => !hk.is_empty() && (lock(state).settings.voice_hotkey != hk || !VOICE_HOTKEY_OK.load(std::sync::atomic::Ordering::Relaxed)),
+        HotkeySlot::Voice => !hk.is_empty() && (lock(&state).settings.voice_hotkey != hk || !VOICE_HOTKEY_OK.load(std::sync::atomic::Ordering::Relaxed)),
         _ => false,
     };
     if !refused {
@@ -854,15 +854,15 @@ fn apply_hotkey(app: &AppHandle, state: &State<'_, Db>, slot: HotkeySlot, accel:
     }
     // The pass cleared the refused value; the combination that worked before goes back.
     let restored = {
-        let mut store = lock(state);
+        let mut store = lock(&state);
         let restored = restore_previous(&mut store.settings, slot, &hk, &prev);
         if restored {
-            save_settings(app, &store.settings);
+            save_settings(&app, &store.settings);
         }
         restored
     };
     if restored {
-        rearm_hotkeys_exact(app);
+        rearm_hotkeys_exact(&app);
     }
     Err(HK_CONFLICT.to_string())
 }
@@ -876,32 +876,6 @@ pub(crate) fn restore_previous(settings: &mut Settings, slot: HotkeySlot, refuse
     }
     slot.set(settings, prev);
     true
-}
-
-// Register a new global hotkey (empty = disable); see apply_hotkey.
-#[tauri::command]
-pub(crate) async fn set_hotkey(app: AppHandle, state: State<'_, Db>, hotkey: String) -> Result<(), String> {
-    apply_hotkey(&app, &state, HotkeySlot::App, &hotkey)
-}
-
-// The voice-dictation counterpart of set_hotkey.
-#[tauri::command]
-pub(crate) async fn set_voice_hotkey(app: AppHandle, state: State<'_, Db>, hotkey: String) -> Result<(), String> {
-    apply_hotkey(&app, &state, HotkeySlot::Voice, &hotkey)
-}
-
-// Stop/pause counterparts of set_voice_hotkey, validated against every other hotkey kind
-// (including each other) before the write. They are registered only while a recording runs
-// (rearm_hotkeys), so a successful set can still show as blocked later if another app
-// claims the combination only then; recording_status() reports that, not this call.
-#[tauri::command]
-pub(crate) async fn set_rec_stop_hotkey(app: AppHandle, state: State<'_, Db>, hotkey: String) -> Result<(), String> {
-    apply_hotkey(&app, &state, HotkeySlot::RecStop, &hotkey)
-}
-
-#[tauri::command]
-pub(crate) async fn set_rec_pause_hotkey(app: AppHandle, state: State<'_, Db>, hotkey: String) -> Result<(), String> {
-    apply_hotkey(&app, &state, HotkeySlot::RecPause, &hotkey)
 }
 
 // A hotkey-triggered prompt that has to go through the grid (chain mode) needs

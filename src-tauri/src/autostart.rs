@@ -84,13 +84,6 @@ pub(crate) fn apply_autostart(enabled: bool, minimized: bool, approve: bool) -> 
 
 
 #[tauri::command(async)]
-pub(crate) fn set_minimize_on_close(app: AppHandle, state: State<Db>, enabled: bool) {
-    let mut store = lock(&state);
-    store.settings.minimize_to_tray = enabled;
-    save_settings(&app, &store.settings);
-}
-
-#[tauri::command(async)]
 pub(crate) fn set_always_on_top(app: AppHandle, state: State<Db>, enabled: bool) {
     {
         let mut store = lock(&state);

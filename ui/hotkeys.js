@@ -235,17 +235,15 @@ export function setPromptHotkey(accel) {
 // The ONE place that persists the global hotkey, shared by the Settings field and the
 // popup's global row so they never disagree.
 export async function commitGlobalHotkey(accel) {
-  await invoke("set_hotkey", { hotkey: accel });
+  await invoke("set_hotkey", { slot: "app", combo: accel });
   settings.hotkey = accel;
   if (accel) toast(t("hotkeySet"));
   renderHotkeysList(); // a no-op while the popup is closed
   return accel;
 }
-// The dictation hotkey: its own field, gated behind the voiceHotkey expert flag, checked
-// through set_voice_hotkey/check_hotkey (hotkeyOwner above already treats it as a real
-// collision).
+// The dictation hotkey has its own field because the voiceHotkey expert flag gates it.
 export async function commitVoiceHotkey(accel) {
-  await invoke("set_voice_hotkey", { hotkey: accel });
+  await invoke("set_hotkey", { slot: "voice", combo: accel });
   settings.voice_hotkey = accel;
   if (accel) toast(t("hotkeySet"));
   renderHotkeysList(); // a no-op while the popup is closed
@@ -255,13 +253,13 @@ export async function commitVoiceHotkey(accel) {
 // the backend), so a successful commit can still show as blocked later through the bar's
 // warning icon.
 export async function commitRecStopHotkey(accel) {
-  await invoke("set_rec_stop_hotkey", { hotkey: accel });
+  await invoke("set_hotkey", { slot: "recStop", combo: accel });
   settings.rec_stop_hotkey = accel;
   if (accel) toast(t("hotkeySet"));
   return accel;
 }
 export async function commitRecPauseHotkey(accel) {
-  await invoke("set_rec_pause_hotkey", { hotkey: accel });
+  await invoke("set_hotkey", { slot: "recPause", combo: accel });
   settings.rec_pause_hotkey = accel;
   if (accel) toast(t("hotkeySet"));
   return accel;
