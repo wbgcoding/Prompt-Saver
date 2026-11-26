@@ -1540,8 +1540,8 @@ export default {
     errVaultWrongKey: "この項目は別のパスワードでロックされています。編集するには、そのパスワードでロックを解除してください。",
     errVaultCorrupt: "機密データが破損していて読み取れません",
     errRecoveryNone: "この保管庫には復元キーが保存されていません",
-    errRecoveryWrong: "この復元ファイルはこの保管庫のものではないか、新しいファイルに置き換えられています",
-    errRecoveryBad: "このファイルは復元ファイルではありません",
+    errRecoveryWrong: "この復元ファイルではこの保管庫を開けません。新しいファイルに置き換えられた古いファイルの可能性があります",
+    errRecoveryBad: "このファイルは破損しているか、復元ファイルではありません",
     errSafetySnapshot: "何も復元されませんでした。現在のデータの安全用コピーを作成できませんでした",
     errCopyStore: "データを新しいフォルダーにコピーできませんでした",
     errNothingToImport: "そのファイルにプロンプトが見つかりませんでした",
@@ -2118,4 +2118,5 @@ export default {
     pwConfirmPh: "パスワードを再入力",
     pwMismatchHint: "パスワードがまだ一致していません。",
     backupPasswordMinHint: "15文字以上にしてください。パスワードは後から表示できません。",
+    errRecoveryOtherVault: "この復元ファイルは別の保管庫用に保存されたものです",
 };

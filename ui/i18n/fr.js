@@ -1544,8 +1544,8 @@ export default {
     errVaultWrongKey: "Cette entrée a été verrouillée avec un autre mot de passe du coffre. Déverrouillez-la avec ce mot de passe pour la modifier.",
     errVaultCorrupt: "Les données confidentielles sont endommagées et illisibles",
     errRecoveryNone: "Aucune clé de récupération n'a été enregistrée pour ce coffre",
-    errRecoveryWrong: "Ce fichier de récupération n'appartient pas à ce coffre ou un fichier plus récent l'a remplacé",
-    errRecoveryBad: "Ce fichier n'est pas un fichier de récupération",
+    errRecoveryWrong: "Ce fichier de récupération n'ouvre pas ce coffre. C'est sans doute un ancien fichier qu'un plus récent a remplacé",
+    errRecoveryBad: "Ce fichier est endommagé ou n'est pas un fichier de récupération",
     errSafetySnapshot: "Rien n'a été restauré : une copie de sécurité de vos données actuelles n'a pas pu être créée",
     errCopyStore: "Vos données n'ont pas pu être copiées dans le nouveau dossier",
     errNothingToImport: "Aucun prompt trouvé dans ce fichier",
@@ -2111,4 +2111,5 @@ export default {
     pwConfirmPh: "Répéter le mot de passe",
     pwMismatchHint: "Les mots de passe ne correspondent pas encore.",
     backupPasswordMinHint: "Utilise au moins 15 caractères. Le mot de passe ne pourra plus être affiché ensuite.",
+    errRecoveryOtherVault: "Ce fichier de récupération a été enregistré pour un autre coffre",
 };

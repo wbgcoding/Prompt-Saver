@@ -112,20 +112,30 @@ pub(crate) fn shuffle_random<T>(items: &mut [T]) {
 // AES-256-GCM with no associated data (ring). The output is ciphertext | tag(16); the 12-byte
 // nonce is stored by the caller in front of it. Every call site draws a fresh random nonce.
 pub(crate) fn aead_seal(key: &[u8; 32], nonce: [u8; 12], plain: &[u8]) -> Option<Vec<u8>> {
+    aead_seal_aad(key, nonce, plain, &[])
+}
+
+// The same with associated data: it is authenticated but not stored, so the opener must supply
+// exactly the same bytes.
+pub(crate) fn aead_seal_aad(key: &[u8; 32], nonce: [u8; 12], plain: &[u8], aad: &[u8]) -> Option<Vec<u8>> {
     use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM};
     let key = LessSafeKey::new(UnboundKey::new(&AES_256_GCM, key).ok()?);
     let mut buf = plain.to_vec();
-    key.seal_in_place_append_tag(Nonce::assume_unique_for_key(nonce), Aad::empty(), &mut buf).ok()?;
+    key.seal_in_place_append_tag(Nonce::assume_unique_for_key(nonce), Aad::from(aad), &mut buf).ok()?;
     Some(buf)
 }
 
 // Inverse of `aead_seal`; None for a wrong key, any changed byte or a too-short input.
 pub(crate) fn aead_open(key: &[u8; 32], nonce: &[u8], ct_and_tag: &[u8]) -> Option<Vec<u8>> {
+    aead_open_aad(key, nonce, ct_and_tag, &[])
+}
+
+pub(crate) fn aead_open_aad(key: &[u8; 32], nonce: &[u8], ct_and_tag: &[u8], aad: &[u8]) -> Option<Vec<u8>> {
     use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM};
     let nonce = Nonce::try_assume_unique_for_key(nonce).ok()?;
     let key = LessSafeKey::new(UnboundKey::new(&AES_256_GCM, key).ok()?);
     let mut buf = ct_and_tag.to_vec();
-    let n = key.open_in_place(nonce, Aad::empty(), &mut buf).ok()?.len();
+    let n = key.open_in_place(nonce, Aad::from(aad), &mut buf).ok()?.len();
     buf.truncate(n);
     Some(buf)
 }
@@ -543,46 +553,9 @@ pub(crate) fn secret_vault_first_setup(
     Ok(true)
 }
 
-// Seals one 32-byte key under another: base64(nonce(12) | AES-256-GCM ciphertext). Used for the
-// password wrap and the recovery wrap; neither hides anything a wrong key could open.
-fn key_wrap(inner: &[u8; 32], outer: &[u8; 32]) -> Result<String, String> {
-    let mut nonce = [0u8; 12];
-    os_random(&mut nonce);
-    let ct = aead_seal(outer, nonce, inner).ok_or_else(|| "secret-seal-failed".to_string())?;
-    let mut out = Vec::with_capacity(nonce.len() + ct.len());
-    out.extend_from_slice(&nonce);
-    out.extend_from_slice(&ct);
-    Ok(base64_encode(&out))
-}
-
-// None for a wrong outer key, a changed byte or a value that is not a wrapped 32-byte key.
-fn key_unwrap(wrap_b64: &str, outer: &[u8; 32]) -> Option<SecretKey> {
-    let raw = base64_decode(wrap_b64);
-    if raw.len() < 12 {
-        return None;
-    }
-    let plain = zeroize::Zeroizing::new(aead_open(outer, &raw[..12], &raw[12..])?);
-    if plain.len() != 32 {
-        return None;
-    }
-    let mut key = SecretKey::new([0u8; 32]);
-    key.copy_from_slice(&plain);
-    Some(key)
-}
-
-// Verifies the password and returns the vault's data key: the password's own key for a vault
-// that was never reset, the key unwrapped with it afterwards.
-pub(crate) fn secret_vault_open(password: &str, salt_b64: &str, verify_b64: &str, wrap_b64: &str) -> Result<SecretKey, String> {
-    let kek = secret_vault_verify(password, salt_b64, verify_b64)?;
-    if wrap_b64.is_empty() {
-        return Ok(kek);
-    }
-    key_unwrap(wrap_b64, &kek).ok_or_else(|| "corrupt-vault".to_string())
-}
-
 // Puts `values` into the vault slots, runs `save`, and puts every slot back to what it held when
 // the save fails: no unlocked state may rest on rows that never reached disk.
-fn set_vault_rows(settings: &mut Settings, values: &[(&str, String)], save: impl FnOnce(&Settings) -> bool) -> Result<(), String> {
+pub(crate) fn set_vault_rows(settings: &mut Settings, values: &[(&str, String)], save: impl FnOnce(&Settings) -> bool) -> Result<(), String> {
     let old: Vec<(&str, Option<String>)> = values.iter().map(|(k, _)| (*k, settings.ui_texts.get(*k).cloned())).collect();
     for (k, v) in values {
         settings.ui_texts.insert((*k).to_string(), v.clone());
@@ -628,7 +601,7 @@ pub(crate) fn secret_vault_set_password(
     save: impl FnOnce(&Settings) -> bool,
 ) -> Result<(), String> {
     let verify = secret_try_encrypt(SECRET_VERIFY_MARKER, kek)?;
-    let wrap = key_wrap(data_key, kek)?;
+    let wrap = key_wrap(data_key, kek, WRAP_ROLE_PASSWORD, &vault_identity(settings).unwrap_or_default())?;
     // A vault from before identities gets its one now, from the salt it is about to lose.
     let mut rows = vec![(SECRET_SALT_KEY, base64_encode(salt)), (SECRET_VERIFY_KEY, verify), (SECRET_WRAP_KEY, wrap)];
     rows.extend(id_row_if_missing(settings));
@@ -643,17 +616,18 @@ pub(crate) fn secret_recovery_store(
     recovery: &[u8; 32],
     save: impl FnOnce(&Settings) -> bool,
 ) -> Result<(), String> {
-    let wrap = key_wrap(data_key, recovery)?;
+    let wrap = key_wrap(data_key, recovery, WRAP_ROLE_RECOVERY, &vault_identity(settings).unwrap_or_default())?;
     let mut rows = vec![(SECRET_RECOVERY_KEY, wrap), (SECRET_RECOVERY_ASKED_KEY, "1".to_string())];
     rows.extend(id_row_if_missing(settings));
     set_vault_rows(settings, &rows, save)
 }
 
 // The data key a recovery key opens. no-recovery: the vault has none stored; wrong-recovery: the
-// key belongs to another vault or an earlier file.
+// key does not open this vault's wrap, which for a file of this vault means an earlier file.
 pub(crate) fn secret_recovery_data_key(settings: &Settings, recovery: &[u8; 32]) -> Result<SecretKey, String> {
     let wrap = settings.ui_texts.get(SECRET_RECOVERY_KEY).filter(|w| !w.is_empty()).ok_or_else(|| "no-recovery".to_string())?;
-    key_unwrap(wrap, recovery).ok_or_else(|| "wrong-recovery".to_string())
+    let id = vault_identity(settings).unwrap_or_default();
+    key_unwrap(wrap, recovery, WRAP_ROLE_RECOVERY, &id).map(|u| u.key).ok_or_else(|| "wrong-recovery".to_string())
 }
 
 // Converts a copy of one prompt to the requested confidential state, every field encrypted
@@ -766,9 +740,10 @@ pub(crate) fn seal_confidential_versions(conn: &mut Connection, prompts: &[Promp
 
 // Argon2id takes a noticeable moment: run it on the blocking pool so an unlock never ties up an
 // async worker other commands are waiting for. The password copy is wiped when the job ends.
-async fn derive_off_thread<F>(password: &str, derive: F) -> Result<SecretKey, String>
+async fn derive_off_thread<T, F>(password: &str, derive: F) -> Result<T, String>
 where
-    F: FnOnce(&str) -> Result<SecretKey, String> + Send + 'static,
+    T: Send + 'static,
+    F: FnOnce(&str) -> Result<T, String> + Send + 'static,
 {
     let pw = zeroize::Zeroizing::new(password.to_string());
     tauri::async_runtime::spawn_blocking(move || derive(&pw))
@@ -808,14 +783,10 @@ pub(crate) async fn secret_vault_unlock(app: AppHandle, state: State<'_, Db>, pa
     if password.is_empty() || password.len() > SECRET_PW_MAX {
         return Err("invalid-password".to_string());
     }
-    let read_meta = || {
-        let store = lock(&state);
-        let text = |k: &str| store.settings.ui_texts.get(k).cloned().unwrap_or_default();
-        (text(SECRET_SALT_KEY), text(SECRET_VERIFY_KEY), text(SECRET_WRAP_KEY))
-    };
-    let (mut salt_b64, mut verify_b64, mut wrap_b64) = read_meta();
+    let read_meta = || VaultMeta::from_settings(&lock(&state).settings);
+    let mut meta = read_meta();
     let mut fresh_key: Option<SecretKey> = None;
-    if salt_b64.is_empty() {
+    if meta.salt.is_empty() {
         let mut salt = [0u8; 16];
         os_random(&mut salt);
         let key = derive_off_thread(&password, move |pw| secret_derive_key(pw, &salt)).await?;
@@ -829,12 +800,22 @@ pub(crate) async fn secret_vault_unlock(app: AppHandle, state: State<'_, Db>, pa
         } else {
             // Another call set the vault up first: verify against what it stored instead of replacing its
             // salt.
-            (salt_b64, verify_b64, wrap_b64) = read_meta();
+            meta = read_meta();
         }
     }
     let key = match fresh_key {
         Some(k) => k,
-        None => derive_off_thread(&password, move |pw| secret_vault_open(pw, &salt_b64, &verify_b64, &wrap_b64)).await?,
+        None => {
+            let old_wrap = meta.wrap.clone();
+            let opened = derive_off_thread(&password, move |pw| secret_vault_open(pw, &meta)).await?;
+            // A wrap in the first format is written again in the current one, so it is bound to its
+            // role and vault from now on. A failed save leaves it for the next unlock.
+            if let Some(kek) = &opened.upgrade {
+                let mut store = lock(&state);
+                let _ = upgrade_password_wrap(&mut store.settings, &opened.key, kek, &old_wrap, |s| save_settings(&app, s));
+            }
+            opened.key
+        }
     };
     Ok(complete_unlock(&app, &state, key))
 }
@@ -888,7 +869,7 @@ pub(crate) async fn secret_recovery_save(app: AppHandle, state: State<'_, Db>) -
     };
     let mut recovery = SecretKey::new([0u8; 32]);
     os_random(&mut recovery[..]);
-    let bytes = recovery_file_bytes(&recovery);
+    let bytes = recovery_file_bytes(&recovery, &vault_identity(&lock(&state).settings).unwrap_or_default());
     let dialog_app = app.clone();
     let file = tauri::async_runtime::spawn_blocking(move || {
         crate::floating::on_dialog_thread(move || {
@@ -945,17 +926,20 @@ pub(crate) async fn secret_recovery_unlock(app: AppHandle, state: State<'_, Db>,
         return Err("canceled".to_string());
     };
     let raw = read_recovery_file(Path::new(&path))?;
-    let recovery = recovery_from_file(&raw)?;
+    let file = recovery_from_file(&raw)?;
     drop(raw);
-    let data_key = secret_recovery_data_key(&lock(&state).settings, &recovery)?;
-    drop(recovery);
+    let data_key = secret_recovery_open(&lock(&state).settings, &file)?;
+    let recovery_key = file.key;
     let mut salt = [0u8; 16];
     os_random(&mut salt);
     let kek = derive_off_thread(&new_password, move |pw| secret_derive_key(pw, &salt)).await?;
     {
         let mut store = lock(&state);
         secret_vault_set_password(&mut store.settings, &data_key, &salt, &kek, |s| save_settings(&app, s))?;
+        // The file stays valid: its wrap is written again in the current format.
+        let _ = secret_recovery_rewrap(&mut store.settings, &data_key, &recovery_key, |s| save_settings(&app, s));
     }
+    drop(recovery_key);
     Ok(complete_unlock(&app, &state, data_key))
 }
 

@@ -13,8 +13,7 @@ fn vault_with_password(pw: &str, salt: &[u8]) -> (Settings, SecretKey) {
 }
 
 fn open_with(settings: &Settings, pw: &str) -> Result<SecretKey, String> {
-    let text = |k: &str| settings.ui_texts.get(k).cloned().unwrap_or_default();
-    secret_vault_open(pw, &text(SECRET_SALT_KEY), &text(SECRET_VERIFY_KEY), &text(SECRET_WRAP_KEY))
+    secret_vault_open(pw, &VaultMeta::from_settings(settings)).map(|o| o.key)
 }
 
 fn recovery_key(byte: u8) -> SecretKey {
@@ -41,24 +40,25 @@ fn a_vault_without_a_wrap_opens_with_its_password_as_before() {
 #[test]
 fn the_recovery_file_round_trips_and_is_not_the_bare_key() {
     let r = recovery_key(7);
-    let file = recovery_file_bytes(&r);
-    assert_eq!(recovery_from_file(&file).map(|k| *k), Ok(*r));
+    let file = recovery_file_bytes(&r, "abc123");
+    assert_eq!(recovery_from_file(&file).map(|f| *f.key), Ok(*r));
     let text = String::from_utf8(file.to_vec()).unwrap();
     assert!(text.lines().count() >= 2, "a header line explains what the file is");
     // An editor that adds a byte-order mark and Windows line ends leaves it usable.
     let edited = format!("\u{feff}{}", text.replace('\n', "\r\n"));
-    assert_eq!(recovery_from_file(edited.as_bytes()).map(|k| *k), Ok(*r));
+    assert_eq!(recovery_from_file(edited.as_bytes()).map(|f| *f.key), Ok(*r));
 }
 
 #[test]
 fn a_file_that_is_not_a_recovery_file_is_rejected() {
     for raw in [&b""[..], b"hello", b"{\"ui_flags\":{}}", &[0xff, 0xfe, 0x00][..]] {
-        assert_eq!(recovery_from_file(raw).map(|k| *k), Err("bad-recovery-file".to_string()), "{raw:?}");
+        assert_eq!(recovery_from_file(raw).map(|f| *f.key), Err("bad-recovery-file".to_string()), "{raw:?}");
     }
-    let file = recovery_file_bytes(&recovery_key(1));
+    let file = recovery_file_bytes(&recovery_key(1), "abc123");
     let text = String::from_utf8(file.to_vec()).unwrap();
-    let cut = &text[..text.len() - 12];
-    assert_eq!(recovery_from_file(cut.as_bytes()).map(|k| *k), Err("bad-recovery-file".to_string()), "truncated key");
+    let key_line = text.find("PSRK1:").unwrap();
+    let cut = &text[..key_line + 6 + 20];
+    assert_eq!(recovery_from_file(cut.as_bytes()).map(|f| *f.key), Err("bad-recovery-file".to_string()), "truncated key");
 }
 
 #[test]
@@ -227,7 +227,7 @@ fn a_recovery_file_is_read_into_an_exact_buffer_and_oversized_files_are_refused(
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     let ok = dir.join("ok.txt");
-    let bytes = recovery_file_bytes(&recovery_key(9));
+    let bytes = recovery_file_bytes(&recovery_key(9), "abc123");
     fs::write(&ok, &*bytes).unwrap();
     let read = read_recovery_file(&ok).unwrap();
     assert_eq!(&read[..], &bytes[..]);
@@ -397,4 +397,119 @@ fn the_session_ends_only_when_the_vault_itself_changes() {
     assert!(SECRET_SESSION.lock().unwrap_or_else(|e| e.into_inner()).is_some(), "the same vault keeps its key");
     end_session_if_vault_changed(&settings, &other);
     assert!(SECRET_SESSION.lock().unwrap_or_else(|e| e.into_inner()).is_none(), "another vault drops it");
+}
+
+// ---- wraps bound to their role and vault, recovery files that say which vault they belong to ----
+
+fn legacy_wrap(inner: &[u8; 32], outer: &[u8; 32]) -> String {
+    let nonce = [3u8; 12];
+    let ct = aead_seal(outer, nonce, inner).unwrap();
+    let mut raw = nonce.to_vec();
+    raw.extend_from_slice(&ct);
+    base64_encode(&raw)
+}
+
+#[test]
+fn a_wrap_is_bound_to_its_role_and_vault() {
+    let inner = [4u8; 32];
+    let outer = [5u8; 32];
+    let wrap = key_wrap(&inner, &outer, WRAP_ROLE_PASSWORD, "vault-a").unwrap();
+    assert!(base64_decode(&wrap).starts_with(b"PSW2"), "a versioned magic in front");
+    let opened = key_unwrap(&wrap, &outer, WRAP_ROLE_PASSWORD, "vault-a").expect("opens");
+    assert_eq!(*opened.key, inner);
+    assert!(!opened.legacy);
+    assert!(key_unwrap(&wrap, &outer, WRAP_ROLE_RECOVERY, "vault-a").is_none(), "not usable in the other slot");
+    assert!(key_unwrap(&wrap, &outer, WRAP_ROLE_PASSWORD, "vault-b").is_none(), "not usable in another vault");
+    assert!(key_unwrap(&wrap, &[6u8; 32], WRAP_ROLE_PASSWORD, "vault-a").is_none(), "wrong outer key");
+    let mut raw = base64_decode(&wrap);
+    let last = raw.len() - 1;
+    raw[last] ^= 1;
+    assert!(key_unwrap(&base64_encode(&raw), &outer, WRAP_ROLE_PASSWORD, "vault-a").is_none(), "a changed byte");
+}
+
+#[test]
+fn a_wrap_in_the_first_format_still_opens_and_is_marked() {
+    let inner = [4u8; 32];
+    let outer = [5u8; 32];
+    let wrap = legacy_wrap(&inner, &outer);
+    let opened = key_unwrap(&wrap, &outer, WRAP_ROLE_RECOVERY, "any-vault").expect("old wraps keep working");
+    assert_eq!(*opened.key, inner);
+    assert!(opened.legacy);
+    assert!(key_unwrap(&wrap, &[6u8; 32], WRAP_ROLE_RECOVERY, "any-vault").is_none());
+}
+
+#[test]
+fn an_unlock_with_a_first_format_password_wrap_writes_it_again_in_the_current_format() {
+    let (mut settings, key) = vault_with_password("pw1", SALT_A);
+    reset_password(&mut settings, &key, "pw2", SALT_B);
+    let kek = secret_derive_key("pw2", SALT_B).unwrap();
+    let old = legacy_wrap(&key, &kek);
+    settings.ui_texts.insert(SECRET_WRAP_KEY.into(), old.clone());
+    let opened = secret_vault_open("pw2", &VaultMeta::from_settings(&settings)).unwrap();
+    assert_eq!(*opened.key, *key);
+    let kek = opened.upgrade.expect("the first format is reported");
+    // A row changed in between is left alone.
+    assert_eq!(upgrade_password_wrap(&mut settings, &key, &kek, "something else", |_| true), Ok(false));
+    assert_eq!(settings.ui_texts.get(SECRET_WRAP_KEY), Some(&old));
+    // A failed save leaves the old row.
+    assert!(upgrade_password_wrap(&mut settings, &key, &kek, &old, |_| false).is_err());
+    assert_eq!(settings.ui_texts.get(SECRET_WRAP_KEY), Some(&old));
+    assert_eq!(upgrade_password_wrap(&mut settings, &key, &kek, &old, |_| true), Ok(true));
+    let again = secret_vault_open("pw2", &VaultMeta::from_settings(&settings)).unwrap();
+    assert_eq!(*again.key, *key);
+    assert!(again.upgrade.is_none(), "now in the current format");
+    assert!(base64_decode(settings.ui_texts.get(SECRET_WRAP_KEY).unwrap()).starts_with(b"PSW2"));
+}
+
+#[test]
+fn a_recovery_wrap_in_the_first_format_opens_and_can_be_rewritten() {
+    let (mut settings, key) = vault_with_password("pw", SALT_A);
+    let recovery = recovery_key(5);
+    settings.ui_texts.insert(SECRET_RECOVERY_KEY.into(), legacy_wrap(&key, &recovery));
+    assert_eq!(secret_recovery_data_key(&settings, &recovery).map(|k| *k), Ok(*key));
+    secret_recovery_rewrap(&mut settings, &key, &recovery, |_| true).unwrap();
+    assert!(base64_decode(settings.ui_texts.get(SECRET_RECOVERY_KEY).unwrap()).starts_with(b"PSW2"));
+    assert_eq!(secret_recovery_data_key(&settings, &recovery).map(|k| *k), Ok(*key), "the same file still works");
+}
+
+#[test]
+fn a_recovery_file_carries_the_vault_id_and_a_checksum() {
+    let r = recovery_key(8);
+    let file = recovery_file_bytes(&r, "0123abcd");
+    let text = String::from_utf8(file.to_vec()).unwrap();
+    assert!(text.contains("Vault: 0123abcd\n") && text.contains("\nCheck: "));
+    let parsed = recovery_from_file(&file).unwrap();
+    assert_eq!(parsed.vault_id.as_deref(), Some("0123abcd"));
+    assert_eq!(*parsed.key, *r);
+    // A file from before ids and checksums is still read, with no id.
+    let old = format!("title\nnote\nPSRK1:{}\n", String::from_utf8(key_to_b64(&r).to_vec()).unwrap());
+    let parsed = recovery_from_file(old.as_bytes()).unwrap();
+    assert!(parsed.vault_id.is_none());
+    assert_eq!(*parsed.key, *r);
+    // A changed key character, a changed id or a changed checksum is a damaged file.
+    let key_line = text.lines().find(|l| l.starts_with("PSRK1:")).unwrap();
+    let flipped = format!("PSRK1:{}{}", if &key_line[6..7] == "A" { "B" } else { "A" }, &key_line[7..]);
+    for bad in [text.replace(key_line, &flipped), text.replace("Vault: 0123abcd", "Vault: 0123abce"), text.replace("Check: ", "Check: 0")] {
+        assert_eq!(recovery_from_file(bad.as_bytes()).map(|f| *f.key), Err("bad-recovery-file".to_string()), "{bad}");
+    }
+}
+
+#[test]
+fn a_recovery_file_says_which_case_applies() {
+    let (mut settings, key) = vault_with_password("pw", SALT_A);
+    let id = vault_identity(&settings).unwrap();
+    let file = |byte: u8, id: &str| recovery_from_file(&recovery_file_bytes(&recovery_key(byte), id)).unwrap();
+    assert_eq!(secret_recovery_open(&settings, &file(1, &id)).map(|k| *k), Err("no-recovery".to_string()));
+    secret_recovery_store(&mut settings, &key, &recovery_key(1), |_| true).unwrap();
+    assert_eq!(secret_recovery_open(&settings, &file(1, &id)).map(|k| *k), Ok(*key));
+    // A file for another vault.
+    assert_eq!(secret_recovery_open(&settings, &file(1, "ffff0000")).map(|k| *k), Err("recovery-other-vault".to_string()));
+    // An earlier file of this vault, after a newer one replaced it.
+    secret_recovery_store(&mut settings, &key, &recovery_key(2), |_| true).unwrap();
+    assert_eq!(secret_recovery_open(&settings, &file(1, &id)).map(|k| *k), Err("wrong-recovery".to_string()));
+    assert_eq!(secret_recovery_open(&settings, &file(2, &id)).map(|k| *k), Ok(*key));
+    // A file from before ids has none to compare: a key that does not fit is reported as an earlier file.
+    let old = format!("PSRK1:{}\n", String::from_utf8(key_to_b64(&recovery_key(1)).to_vec()).unwrap());
+    let parsed = recovery_from_file(old.as_bytes()).unwrap();
+    assert_eq!(secret_recovery_open(&settings, &parsed).map(|k| *k), Err("wrong-recovery".to_string()));
 }

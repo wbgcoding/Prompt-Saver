@@ -1540,8 +1540,8 @@ export default {
     errVaultWrongKey: "Esta entrada se bloqueó con otra contraseña de la bóveda. Desbloquéala con esa contraseña para editarla.",
     errVaultCorrupt: "Los datos confidenciales están dañados y no se pueden leer",
     errRecoveryNone: "No se guardó ninguna clave de recuperación para esta bóveda",
-    errRecoveryWrong: "Este archivo de recuperación no pertenece a esta bóveda o lo reemplazó uno más reciente",
-    errRecoveryBad: "Este archivo no es un archivo de recuperación",
+    errRecoveryWrong: "Este archivo de recuperación no abre esta bóveda. Probablemente sea uno antiguo que reemplazó otro más reciente",
+    errRecoveryBad: "Este archivo está dañado o no es un archivo de recuperación",
     errSafetySnapshot: "No se restauró nada: no se pudo hacer una copia de seguridad de tus datos actuales",
     errCopyStore: "No se pudieron copiar tus datos a la carpeta nueva",
     errNothingToImport: "No se encontró ningún prompt en ese archivo",
@@ -2118,4 +2118,5 @@ export default {
     pwConfirmPh: "Repite la contraseña",
     pwMismatchHint: "Las contraseñas aún no coinciden.",
     backupPasswordMinHint: "Usa al menos 15 caracteres. Más adelante no se podrá volver a mostrar la contraseña.",
+    errRecoveryOtherVault: "Este archivo de recuperación se guardó para otra bóveda",
 };

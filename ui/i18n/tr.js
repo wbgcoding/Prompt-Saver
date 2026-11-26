@@ -1540,8 +1540,8 @@ export default {
     errVaultWrongKey: "Bu kayıt başka bir kasa şifresiyle kilitlenmiş. Düzenlemek için o kasa şifresiyle kilidini açın.",
     errVaultCorrupt: "Gizli veriler bozuk ve okunamıyor",
     errRecoveryNone: "Bu kasa için kurtarma anahtarı kaydedilmemiş",
-    errRecoveryWrong: "Bu kurtarma dosyası bu kasaya ait değil ya da yerini daha yeni bir dosya almış",
-    errRecoveryBad: "Bu dosya bir kurtarma dosyası değil",
+    errRecoveryWrong: "Bu kurtarma dosyası bu kasayı açmıyor. Büyük olasılıkla yerini daha yeni bir dosyanın aldığı eski bir dosya",
+    errRecoveryBad: "Bu dosya hasarlı ya da bir kurtarma dosyası değil",
     errSafetySnapshot: "Hiçbir şey geri yüklenmedi: Mevcut verilerin güvenlik kopyası oluşturulamadı",
     errCopyStore: "Verilerin yeni klasöre kopyalanamadı",
     errNothingToImport: "Bu dosyada hiç istem bulunamadı",
@@ -2118,4 +2118,5 @@ export default {
     pwConfirmPh: "Parolayı tekrarla",
     pwMismatchHint: "Parolalar henüz eşleşmiyor.",
     backupPasswordMinHint: "En az 15 karakter kullan. Parola daha sonra gösterilemez.",
+    errRecoveryOtherVault: "Bu kurtarma dosyası başka bir kasa için kaydedilmişti",
 };

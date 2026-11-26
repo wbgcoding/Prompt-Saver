@@ -1540,8 +1540,8 @@ export default {
     errVaultWrongKey: "Ten wpis zablokowano innym hasłem. Odblokuj go tym hasłem, aby go edytować.",
     errVaultCorrupt: "Poufne dane są uszkodzone i nie można ich odczytać",
     errRecoveryNone: "Dla tego skarbca nie zapisano klucza odzyskiwania",
-    errRecoveryWrong: "Ten plik odzyskiwania nie należy do tego skarbca albo zastąpił go nowszy",
-    errRecoveryBad: "Ten plik nie jest plikiem odzyskiwania",
+    errRecoveryWrong: "Ten plik odzyskiwania nie otwiera tego skarbca. Prawdopodobnie to starszy plik, który zastąpił nowszy",
+    errRecoveryBad: "Ten plik jest uszkodzony albo nie jest plikiem odzyskiwania",
     errSafetySnapshot: "Nic nie zostało przywrócone: nie udało się wykonać kopii zapasowej bieżących danych",
     errCopyStore: "Nie udało się skopiować danych do nowego folderu",
     errNothingToImport: "W tym pliku nie znaleziono żadnych promptów",
@@ -2118,4 +2118,5 @@ export default {
     pwConfirmPh: "Powtórz hasło",
     pwMismatchHint: "Hasła nie są jeszcze takie same.",
     backupPasswordMinHint: "Użyj co najmniej 15 znaków. Hasła nie będzie można później wyświetlić.",
+    errRecoveryOtherVault: "Ten plik odzyskiwania zapisano dla innego skarbca",
 };

@@ -1540,8 +1540,8 @@ export default {
     errVaultWrongKey: "Dit item is vergrendeld met een ander kluiswachtwoord. Ontgrendel het met dat wachtwoord om het te bewerken.",
     errVaultCorrupt: "De vertrouwelijke gegevens zijn beschadigd en kunnen niet worden gelezen",
     errRecoveryNone: "Voor deze kluis is geen herstelsleutel opgeslagen",
-    errRecoveryWrong: "Dit herstelbestand hoort niet bij deze kluis of is vervangen door een nieuwer bestand",
-    errRecoveryBad: "Dit bestand is geen herstelbestand",
+    errRecoveryWrong: "Dit herstelbestand opent deze kluis niet. Waarschijnlijk is het een ouder bestand dat door een nieuwer is vervangen",
+    errRecoveryBad: "Dit bestand is beschadigd of is geen herstelbestand",
     errSafetySnapshot: "Er is niets hersteld: er kon geen veiligheidskopie van je huidige gegevens worden gemaakt",
     errCopyStore: "Je gegevens konden niet naar de nieuwe map worden gekopieerd",
     errNothingToImport: "In dat bestand zijn geen prompts gevonden",
@@ -2118,4 +2118,5 @@ export default {
     pwConfirmPh: "Herhaal wachtwoord",
     pwMismatchHint: "De wachtwoorden komen nog niet overeen.",
     backupPasswordMinHint: "Gebruik minstens 15 tekens. Het wachtwoord kan later niet meer worden getoond.",
+    errRecoveryOtherVault: "Dit herstelbestand is opgeslagen voor een andere kluis",
 };

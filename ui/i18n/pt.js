@@ -1540,8 +1540,8 @@ export default {
     errVaultWrongKey: "Esta entrada foi bloqueada com outra senha. Desbloqueie-a com essa senha para editá-la.",
     errVaultCorrupt: "Os dados confidenciais estão danificados e não podem ser lidos",
     errRecoveryNone: "Não foi guardada nenhuma chave de recuperação para este cofre",
-    errRecoveryWrong: "Este ficheiro de recuperação não pertence a este cofre ou foi substituído por um mais recente",
-    errRecoveryBad: "Este ficheiro não é um ficheiro de recuperação",
+    errRecoveryWrong: "Este ficheiro de recuperação não abre este cofre. Provavelmente é um ficheiro antigo que um mais recente substituiu",
+    errRecoveryBad: "Este ficheiro está danificado ou não é um ficheiro de recuperação",
     errSafetySnapshot: "Nada foi restaurado: não foi possível fazer uma cópia de segurança dos seus dados atuais",
     errCopyStore: "Não foi possível copiar seus dados para a nova pasta",
     errNothingToImport: "Nenhum prompt foi encontrado nesse arquivo",
@@ -2118,4 +2118,5 @@ export default {
     pwConfirmPh: "Repetir palavra-passe",
     pwMismatchHint: "As palavras-passe ainda não coincidem.",
     backupPasswordMinHint: "Usa pelo menos 15 caracteres. Mais tarde não será possível mostrar a palavra-passe.",
+    errRecoveryOtherVault: "Este ficheiro de recuperação foi guardado para outro cofre",
 };

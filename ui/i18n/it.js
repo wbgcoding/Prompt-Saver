@@ -1540,8 +1540,8 @@ export default {
     errVaultWrongKey: "Questa voce è stata bloccata con un'altra password. Sbloccala con quella password per modificarla.",
     errVaultCorrupt: "I dati riservati sono danneggiati e non possono essere letti",
     errRecoveryNone: "Per questo caveau non è stata salvata alcuna chiave di ripristino",
-    errRecoveryWrong: "Questo file di ripristino non appartiene a questo caveau o è stato sostituito da uno più recente",
-    errRecoveryBad: "Questo file non è un file di ripristino",
+    errRecoveryWrong: "Questo file di ripristino non apre questo caveau. Probabilmente è un file più vecchio sostituito da uno più recente",
+    errRecoveryBad: "Questo file è danneggiato o non è un file di ripristino",
     errSafetySnapshot: "Non è stato ripristinato nulla: non è stato possibile creare una copia di sicurezza dei dati attuali",
     errCopyStore: "Non è stato possibile copiare i dati nella nuova cartella",
     errNothingToImport: "Nessun prompt trovato in quel file",
@@ -2118,4 +2118,5 @@ export default {
     pwConfirmPh: "Ripeti la password",
     pwMismatchHint: "Le password non coincidono ancora.",
     backupPasswordMinHint: "Usa almeno 15 caratteri. In seguito la password non potrà più essere mostrata.",
+    errRecoveryOtherVault: "Questo file di ripristino è stato salvato per un altro caveau",
 };

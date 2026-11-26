@@ -1547,8 +1547,8 @@ export default {
     errVaultWrongKey: "Dieser Eintrag wurde mit einem anderen Passwort gesperrt. Entsperre ihn mit diesem Passwort, um ihn zu bearbeiten.",
     errVaultCorrupt: "Die vertraulichen Daten sind beschädigt und können nicht gelesen werden",
     errRecoveryNone: "Für diesen Tresor wurde kein Wiederherstellungsschlüssel gespeichert",
-    errRecoveryWrong: "Diese Wiederherstellungsdatei gehört nicht zu diesem Tresor oder wurde durch eine neuere ersetzt",
-    errRecoveryBad: "Diese Datei ist keine Wiederherstellungsdatei",
+    errRecoveryWrong: "Diese Wiederherstellungsdatei öffnet diesen Tresor nicht. Wahrscheinlich ist es eine ältere Datei, die eine neuere ersetzt hat",
+    errRecoveryBad: "Diese Datei ist beschädigt oder keine Wiederherstellungsdatei",
     errSafetySnapshot: "Es wurde nichts wiederhergestellt: Von deinen aktuellen Daten konnte keine Sicherheitskopie angelegt werden",
     errCopyStore: "Deine Daten konnten nicht in den neuen Ordner kopiert werden",
     errNothingToImport: "In dieser Datei wurden keine Prompts gefunden",
@@ -2118,4 +2118,5 @@ export default {
     pwConfirmPh: "Passwort wiederholen",
     pwMismatchHint: "Die Passwörter stimmen noch nicht überein.",
     backupPasswordMinHint: "Nimm mindestens 15 Zeichen. Das Passwort lässt sich später nicht mehr anzeigen.",
+    errRecoveryOtherVault: "Diese Wiederherstellungsdatei wurde für einen anderen Tresor gespeichert",
 };

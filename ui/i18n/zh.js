@@ -1540,8 +1540,8 @@ export default {
     errVaultWrongKey: "此条目是用另一个密码锁定的。请用该密码解锁后再编辑。",
     errVaultCorrupt: "机密数据已损坏，无法读取",
     errRecoveryNone: "这个保险库没有保存恢复密钥",
-    errRecoveryWrong: "这个恢复文件不属于此保险库，或已被更新的文件取代",
-    errRecoveryBad: "这个文件不是恢复文件",
+    errRecoveryWrong: "这个恢复文件无法打开此保险库。它很可能是已被更新文件取代的旧文件",
+    errRecoveryBad: "这个文件已损坏，或不是恢复文件",
     errSafetySnapshot: "未恢复任何内容：无法为当前数据创建安全副本",
     errCopyStore: "无法将你的数据复制到新文件夹",
     errNothingToImport: "在该文件中未找到任何提示词",
@@ -2118,4 +2118,5 @@ export default {
     pwConfirmPh: "再次输入密码",
     pwMismatchHint: "两次密码还不一致。",
     backupPasswordMinHint: "请至少使用 15 个字符。密码之后无法再显示。",
+    errRecoveryOtherVault: "这个恢复文件是为另一个保险库保存的",
 };

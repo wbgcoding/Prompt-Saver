@@ -1540,8 +1540,8 @@ export default {
     errVaultWrongKey: "Această intrare a fost blocată cu altă parolă. Deblocheaz-o cu acea parolă ca să o poți edita.",
     errVaultCorrupt: "Datele confidențiale sunt deteriorate și nu pot fi citite",
     errRecoveryNone: "Pentru acest seif nu a fost salvată nicio cheie de recuperare",
-    errRecoveryWrong: "Acest fișier de recuperare nu aparține acestui seif sau a fost înlocuit de unul mai nou",
-    errRecoveryBad: "Acest fișier nu este un fișier de recuperare",
+    errRecoveryWrong: "Acest fișier de recuperare nu deschide acest seif. Probabil este un fișier mai vechi, înlocuit de unul mai nou",
+    errRecoveryBad: "Acest fișier este deteriorat sau nu este un fișier de recuperare",
     errSafetySnapshot: "Nu s-a restaurat nimic: nu s-a putut face o copie de siguranță a datelor curente",
     errCopyStore: "Datele tale nu au putut fi copiate în dosarul nou",
     errNothingToImport: "Nu s-a găsit niciun prompt în acel fișier",
@@ -2118,4 +2118,5 @@ export default {
     pwConfirmPh: "Repetă parola",
     pwMismatchHint: "Parolele nu se potrivesc încă.",
     backupPasswordMinHint: "Folosește cel puțin 15 caractere. Parola nu va mai putea fi afișată ulterior.",
+    errRecoveryOtherVault: "Acest fișier de recuperare a fost salvat pentru alt seif",
 };

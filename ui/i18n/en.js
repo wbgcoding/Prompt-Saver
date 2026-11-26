@@ -1547,8 +1547,8 @@ export default {
     errVaultWrongKey: "This entry was locked with a different vault password. Unlock it with that password to edit it.",
     errVaultCorrupt: "The confidential data is damaged and cannot be read",
     errRecoveryNone: "No recovery key was saved for this vault",
-    errRecoveryWrong: "This recovery file does not belong to this vault, or a newer one replaced it",
-    errRecoveryBad: "This file is not a recovery file",
+    errRecoveryWrong: "This recovery file does not open this vault. It is probably an older file that a newer one replaced",
+    errRecoveryBad: "This file is damaged or is not a recovery file",
     errSafetySnapshot: "Nothing was restored: a safety copy of your current data could not be made",
     errCopyStore: "Your data could not be copied to the new folder",
     errNothingToImport: "No prompts were found in that file",
@@ -2118,4 +2118,5 @@ export default {
     pwConfirmPh: "Repeat password",
     pwMismatchHint: "The passwords do not match yet.",
     backupPasswordMinHint: "Use at least 15 characters. The password cannot be shown again later.",
+    errRecoveryOtherVault: "This recovery file was saved for a different vault",
 };
