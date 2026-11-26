@@ -17,9 +17,8 @@ import { applyTheme, applyTileStyle, bindTheme, closeThemeEditor, wireTheme } fr
 import { applySettingsCore, applySettingsUi, bindSettingsPanel, closeImportMenu, hideSettings, offerTakeover, runExportAll } from "./settingsPanel.js";
 import { bindHotkeys } from "./hotkeys.js";
 import { bindAbout } from "./about.js";
-import { applyFlags, assignCameraDevicesCache, assignCurrentDataDir, assignDefaultRecordingDir, assignDefaultScreenshotDir, assignDefaultSyncDir, assignMicDevicesCache, assignOcrLangsCache, assignSettingsWriteFailed, assignStoreSealed, assignVoiceLangsCache, assignWhisperCatalogCache, assignVoiceSupport, bindExpertMenu, dataDirLockStatus, refreshDataDirLock, refreshSettingsLocked, renderExpert, settingsWriteFailed, storeSealed, warnDataDirSyncFolder } from "./expertMenu.js";
-import { bindManagement, bindStats, closeCompareView, closeStats, wireManagement } from "./management.js";
-import { bindBackups, closeBackups } from "./backups.js";
+import { applyFlags, currentSettingsPage, showSettingsPage, assignCameraDevicesCache, assignCurrentDataDir, assignDefaultRecordingDir, assignDefaultScreenshotDir, assignDefaultSyncDir, assignMicDevicesCache, assignOcrLangsCache, assignSettingsWriteFailed, assignStoreSealed, assignVoiceLangsCache, assignWhisperCatalogCache, assignVoiceSupport, bindExpertMenu, dataDirLockStatus, refreshDataDirLock, refreshSettingsLocked, renderExpert, settingsWriteFailed, storeSealed, warnDataDirSyncFolder } from "./expertMenu.js";
+import { bindManagement, bindStats, closeCompareView, wireManagement } from "./management.js";
 import { closeWhisperModels } from "./whisperModels.js";
 import { bindDictation, closeLangsModal, closeVoicePop, voicePop, wireDictation } from "./dictation.js";
 import { bindEditor, closeModal, confirmDiscardIfDirty, editPrompt, openModal, promptToModal, rebaseModalOnStored, setupDragDrop, wireEditor } from "./editor.js";
@@ -103,7 +102,6 @@ function bind() {
   bindGlobalSearch();
   bindGridMenus({ openExternalFileInEditor });
   bindHotkeys();
-  bindBackups();
   bindStats();
   bindTheme();
 
@@ -209,8 +207,6 @@ function bind() {
     if (!$("dupes-modal").classList.contains("hidden")) { trapTabWithin($("dupes-modal"), e); return; }
     if (!$("trash-modal").classList.contains("hidden")) { trapTabWithin($("trash-modal"), e); return; }
     if (document.body.classList.contains("library-front") && !libraryEl.classList.contains("hidden")) { trapTabWithin(libraryEl, e); return; }
-    if (!$("stats-modal").classList.contains("hidden")) { trapTabWithin($("stats-modal"), e); return; }
-    if (!$("backup-modal").classList.contains("hidden")) { trapTabWithin($("backup-modal"), e); return; }
     if (!libraryEl.classList.contains("hidden")) { trapTabWithin(libraryEl, e); return; }
     if (!helpEl.classList.contains("hidden")) { trapTabWithin(helpEl, e); return; }
     if (!settingsEl.classList.contains("hidden")) { trapTabWithin(settingsEl, e); return; }
@@ -251,12 +247,12 @@ function bind() {
     else if (!$("trash-modal").classList.contains("hidden")) hideRestoringFocus($("trash-modal"));
     // A library raised over the backups dialog is the topmost thing: it closes first.
     else if (document.body.classList.contains("library-front") && !libraryEl.classList.contains("hidden")) hideLibrary();
-    else if (!$("stats-modal").classList.contains("hidden")) closeStats();
-    else if (!$("backup-modal").classList.contains("hidden")) closeBackups();
     else if (!libraryEl.classList.contains("hidden")) hideLibrary();
     // Help opens over the settings panel: close it before the
     // settings underneath, same pattern as library-front/journal above.
     else if (!helpEl.classList.contains("hidden")) hideRestoringFocus(helpEl);
+    // The backup and statistics pages are pages of the settings dialog: Escape steps back to its main page.
+    else if (!settingsEl.classList.contains("hidden") && ["backup", "stats"].includes(currentSettingsPage())) showSettingsPage("main");
     else if (!settingsEl.classList.contains("hidden")) hideSettings();
   });
 

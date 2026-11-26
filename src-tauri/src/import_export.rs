@@ -93,11 +93,10 @@ pub(crate) fn split_variants(joined: &str) -> (String, Vec<String>) {
 
 // ---- Static placeholder resolution (export, Markdown sync) ----
 // A background write (export, Markdown sync folder) cannot show the fill-in dialog, so it
-// resolves the dialog's priority minus the interactive step: a remembered value, then a
-// fixed value (ui_texts.varFixed), then the text's own {?name=default}, then blank. The raw
-// {?...} markup never leaks into an export or someone else's Markdown folder. A dynamic
-// name ({?@date}, {?@uuid}, ...) stays as written: its value only exists at the moment of
-// copy.
+// resolves the dialog's priority minus the interactive step: a remembered value, then the
+// text's own {?name=default}, then blank. The raw {?...} markup never leaks into an export or
+// someone else's Markdown folder. A dynamic name ({?@date}, {?@uuid}, ...) stays as written:
+// its value only exists at the moment of copy.
 pub(crate) fn parse_ui_text_map(settings: &Settings, key: &str) -> HashMap<String, String> {
     let raw = if is_state_text_key(key) { settings.state_text(key) } else { settings.ui_texts.get(key).map(String::as_str) };
     raw.and_then(|s| serde_json::from_str::<HashMap<String, String>>(s).ok()).unwrap_or_default()
@@ -213,7 +212,7 @@ pub(crate) fn is_dyn_var_name(name: &str) -> bool {
     name.strip_prefix('@').is_some_and(|rest| DYN_NAMES.contains(&rest))
 }
 
-pub(crate) fn resolve_static_vars(text: &str, remembered: &HashMap<String, String>, fixed: &HashMap<String, String>) -> String {
+pub(crate) fn resolve_static_vars(text: &str, remembered: &HashMap<String, String>) -> String {
     let tokens = find_var_tokens(text);
     if tokens.is_empty() {
         return text.to_string();
@@ -227,13 +226,12 @@ pub(crate) fn resolve_static_vars(text: &str, remembered: &HashMap<String, Strin
         if name.is_empty() || is_dyn_var_name(&name) {
             out.extend(chars[start..end].iter().copied()); // left exactly as written
         } else if options.is_empty() {
-            let value = remembered.get(&name).cloned().or_else(|| fixed.get(&name).cloned()).unwrap_or(default);
+            let value = remembered.get(&name).cloned().unwrap_or(default);
             out.push_str(&value);
         } else {
             let remembered_pick = remembered.get(&name).cloned().filter(|v| options.contains(v));
-            let fixed_pick = fixed.get(&name).cloned().filter(|v| options.contains(v));
             let default_pick = if options.contains(&default) { Some(default.clone()) } else { None };
-            let pick = remembered_pick.or(fixed_pick).or(default_pick).unwrap_or_else(|| options[0].clone());
+            let pick = remembered_pick.or(default_pick).unwrap_or_else(|| options[0].clone());
             out.push_str(&pick);
         }
         cursor = end;
@@ -244,10 +242,10 @@ pub(crate) fn resolve_static_vars(text: &str, remembered: &HashMap<String, Strin
 
 // Resolves a prompt's text and every rotating-entry variant the same way, for a caller
 // about to export or sync it (never the live prompt).
-pub(crate) fn resolved_for_export(p: &Prompt, remembered: &HashMap<String, String>, fixed: &HashMap<String, String>) -> Prompt {
+pub(crate) fn resolved_for_export(p: &Prompt, remembered: &HashMap<String, String>) -> Prompt {
     let mut rp = p.clone();
-    rp.text = resolve_static_vars(&rp.text, remembered, fixed);
-    rp.variants = rp.variants.iter().map(|v| resolve_static_vars(v, remembered, fixed)).collect();
+    rp.text = resolve_static_vars(&rp.text, remembered);
+    rp.variants = rp.variants.iter().map(|v| resolve_static_vars(v, remembered)).collect();
     rp
 }
 
@@ -570,18 +568,13 @@ pub(crate) async fn export_prompts(
         let selected = filter_export_secrets(selected, secrets_exportable(&format, include_secrets.unwrap_or(false)));
         // A placeholder is filled at copy time and an export has no such moment, so it is resolved
         // here instead of leaving raw {?...} syntax in the file. Each source is consulted only
-        // while its own flag is on, as in the fill-in dialog (varDefaults ships on, varFixed off).
+        // while its own flag is on, as in the fill-in dialog (varDefaults ships on).
         let remembered = if store.settings.ui_flags.get("varDefaults") != Some(&false) {
             parse_ui_text_map(&store.settings, "varDefaults")
         } else {
             HashMap::new()
         };
-        let fixed = if store.settings.ui_flags.get("varFixed") == Some(&true) {
-            parse_ui_text_map(&store.settings, "varFixed")
-        } else {
-            HashMap::new()
-        };
-        let resolved: Vec<Prompt> = selected.iter().map(|p| resolved_for_export(p, &remembered, &fixed)).collect();
+        let resolved: Vec<Prompt> = selected.iter().map(|p| resolved_for_export(p, &remembered)).collect();
         // An exported file must never carry an absolute demo-dir path (see strip_data_dir_prefix).
         let export_dir = data_dir(&app);
         let resolved = strip_data_dir_prefix(&export_dir, data_dir_is_demo(&app, &export_dir), &resolved).into_owned();

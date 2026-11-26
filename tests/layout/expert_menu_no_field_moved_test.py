@@ -74,7 +74,7 @@ def retired_keys():
 
 
 def panel_order(html):
-    ids = re.findall(r'id="(storage-panel|retention-panel|backup-panel)"', html)
+    ids = re.findall(r'id="(backup-panel|retention-panel|troubleshooting-panel|storage-panel|backup-list-host)"', html)
     return ids
 
 
@@ -102,10 +102,10 @@ def main():
 
     current_html = INDEX.read_text(encoding="utf-8")
     order = panel_order(current_html)
-    if order != ["backup-panel", "storage-panel", "retention-panel"]:
-        problems.append(f"the backup window's panels are not backups, storage, retention: {order}")
-    if 'id="stats-panel"' not in current_html[current_html.index('id="stats-modal"'):]:
-        problems.append("the usage statistics panel is not inside the statistics dialog")
+    if order != ["backup-panel", "retention-panel", "troubleshooting-panel", "storage-panel", "backup-list-host"]:
+        problems.append(f"the backup page's panels are not backups, retention, then troubleshooting with storage and the list: {order}")
+    if 'id="stats-panel"' not in current_html[current_html.index('id="settings-stats"'):]:
+        problems.append("the usage statistics panel is not inside the statistics page")
 
     added = sorted(k for k in current if k not in baseline)
     print(f"expert-menu keys at HEAD: {len(baseline)}, now: {len(current)} ({len(added)} added)")

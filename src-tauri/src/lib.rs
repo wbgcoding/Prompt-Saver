@@ -421,7 +421,6 @@ pub fn run() {
             let saved_geom = store.settings.window;
             let autostart = store.settings.autostart;
             let start_min = store.settings.start_minimized;
-            let backup_start_delay_s = ui_value(&store.settings, "backupStartDelayS") as u64;
 
             mirror_minimize_to_tray(&store.settings);
             app.manage(Mutex::new(store));
@@ -484,15 +483,14 @@ pub fn run() {
             start_missing_files_poll(handle.clone());
 
             // Take a backup whenever the newest one is older than the interval: after a short delay
-            // (backupStartDelayS, 0-300s, default 20, long enough for the window and store to settle),
-            // then on every tick while the app runs. Settings are re-read each round, so switching
+            // (long enough for the window and store to settle), then on every tick while the app runs. Settings are re-read each round, so switching
             // auto-backup off or changing the interval applies without a restart. Off the UI thread so it
             // never delays the first paint.
             {
                 let h = handle.clone();
                 scheduler::register_periodic(
                     "auto-backup",
-                    Duration::from_secs(backup_start_delay_s),
+                    Duration::from_secs(BACKUP_START_DELAY_SECS),
                     Duration::from_secs(BACKUP_CHECK_SECS),
                     move || auto_backup_tick(&h),
                 );
@@ -835,6 +833,8 @@ pub fn run() {
             stats::ignore_dups,
             backups::list_backups,
             backups::open_backups_folder,
+            backups::backup_dir_status,
+            backups::set_backup_dir,
             backups::create_backup,
             backups::delete_backup,
             backups::restore_backup,

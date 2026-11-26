@@ -1,6 +1,6 @@
 // Backup dialog: storage and retention panels, restore and selective restore.
-import { $, armButton, DISARM_MS, disarmButton, EMPTY_VALUE, errText, errToast, flag, gateOpen, invoke, LANG, LOCK_SVG, optFlag, saveState, settings, t, toast, undoToast, val, withTaskbarBusy } from "./core.js";
-import { applyFlags, applyValues, rowResetBtn, withTip } from "./expertMenu.js";
+import { $, armButton, DISARM_MS, disarmButton, EMPTY_VALUE, errText, errToast, flag, gateOpen, invoke, LANG, LOCK_SVG, optFlag, saveState, settings, settingsEl, t, toast, undoToast, val, withTaskbarBusy } from "./core.js";
+import { applyFlags, applyValues, rowResetBtn, showSettingsPage, withTip } from "./expertMenu.js";
 import { EXPERT_SELECTS, EXPERT_VALUES } from "./expertConfig.js";
 import { openScreenshotManager, openVideoCleanup } from "./recordingTools.js";
 import { collapsibleHead, numRow, PROMPT_TYPE_LABELS, recordToolUsage } from "./management.js";
@@ -53,14 +53,21 @@ export async function saveBackupSetting(kind, key, value) {
   }
   if (flag) applyFlags(); else applyValues();
 }
-// Backups live in their own dialog (opened from settings), not in the expert menu:
-// the page carries settings, diagnostics and a restore list and needs the room.
+// Backups are a page of the settings dialog (reached from the main page, left with the back
+// arrow): the page carries settings, diagnostics and a restore list and needs the room.
 // What is typed into the backup-password field but not saved yet. The panel is
 // rebuilt on every setting change, which would otherwise throw the input away
-// mid-typing. Cleared on save and when the dialog closes.
+// mid-typing. Cleared on save and when the page is left.
 export let backupPwDraft = "";
+export function clearBackupPwDraft() { backupPwDraft = ""; }
 export function openBackups() {
-  $("backup-modal").classList.remove("hidden");
+  settingsEl.classList.remove("hidden");
+  showSettingsPage("backup");
+  // Storage, error log and the restore list sit under one section that starts closed.
+  const slot = $("troubleshooting-head-slot");
+  troubleshootHead = collapsibleHead(t("troubleshooting"), $("troubleshooting-body"), "troubleshootingOpen", false);
+  troubleshootHead.classList.add("backup-split");
+  slot.replaceChildren(troubleshootHead);
   // The promise lets a caller (settings search) wait until every section is drawn.
   return Promise.all([
     renderStoragePanel($("storage-panel")),
@@ -68,9 +75,14 @@ export function openBackups() {
     renderBackupPanel($("backup-panel")),
   ]);
 }
-export function closeBackups() {
-  $("backup-modal").classList.add("hidden");
-  backupPwDraft = ""; // never keep an unsaved password around after the dialog is gone
+// Opens the troubleshooting section (and remembers it), e.g. to show a backup that was just made.
+let troubleshootHead = null;
+function revealTroubleshooting() {
+  const box = $("troubleshooting-body");
+  if (!box || !box.classList.contains("hidden")) return;
+  box.classList.remove("hidden");
+  troubleshootHead?.classList.add("open");
+  saveUiState("troubleshootingOpen", true);
 }
 
 // Remembered UI state (which panel sections are expanded, tour seen). Kept in settings.state, so
@@ -111,7 +123,7 @@ export async function renderStoragePanel(root, force) {
   const panel = document.createElement("div");
   panel.className = "stats-panel-body";
   const head = collapsibleHead(t("storageTitle"), panel, "storagePanelOpen");
-  head.classList.add("backup-split"); // divider from the backups section above
+  head.classList.add("backup-split"); // divider from the section above
   root.append(head, panel);
   const body = panel;
 
@@ -170,7 +182,7 @@ export async function renderStoragePanel(root, force) {
       manageBtn.type = "button";
       manageBtn.className = "ghost-btn storage-open-btn";
       manageBtn.textContent = t("manageScreenshotsItem");
-      manageBtn.addEventListener("click", () => { closeBackups(); openScreenshotManager(); });
+      manageBtn.addEventListener("click", () => openScreenshotManager());
       row.appendChild(manageBtn);
     }
     // The error log is the one row the user can empty here: it holds nothing the app needs.
@@ -246,7 +258,7 @@ export const RETENTION_CLEANUP = {
     try { await invoke("clip_inbox_clear"); } catch (e) { errToast(e); return; }
     undoToast(t("clipInboxClearedToast"), () => restoreClipInbox(items));
   },
-  recordings: () => { closeBackups(); openVideoCleanup(); },
+  recordings: () => openVideoCleanup(),
   discardedRecordings: () => retentionCleanupResult(invoke("sweep_discarded_recordings_now"), "recSweepNothing"),
   tempExports: () => retentionCleanupResult(invoke("sweep_clip_export_temp_now"), "recSweepNothing"),
   editStates: async () => {
@@ -357,6 +369,52 @@ export async function renderRetentionPanel(root, force) {
   panel.appendChild(list);
 }
 
+// The snapshot folder: where it is, a button to choose another one, one to go back to the
+// built-in one, and a warning while it shares a drive with the data.
+async function backupFolderRow(body) {
+  const info = await invoke("backup_dir_status").catch(() => null);
+  const row = document.createElement("div");
+  row.className = "field value-field path-field backup-folder-row";
+  row.dataset.settingRow = "backup-folder";
+  const head = document.createElement("div"); head.className = "value-head";
+  const label = document.createElement("span"); label.textContent = t("backupFolderLabel");
+  const out = document.createElement("span"); out.className = "value-out path-out";
+  out.textContent = info ? info.path : t("pathDefault");
+  out.title = out.textContent;
+  head.append(label, out);
+  const btns = document.createElement("div"); btns.className = "path-btns";
+  const apply = async (dir) => {
+    try {
+      const res = await invoke("set_backup_dir", { dir });
+      if (res && res.moved) toast(t("backupFolderMoved").replace("{n}", () => res.moved));
+      if (res && res.left) toast(t("backupFolderLeft").replace("{n}", () => res.left));
+    } catch (e) { errToast(e); }
+    renderBackupPanel(body);
+  };
+  const change = document.createElement("button");
+  change.type = "button"; change.className = "ghost-btn"; change.textContent = t("pathChange");
+  change.addEventListener("click", async () => {
+    const dir = await invoke("pick_folder", { purpose: "backups" }).catch(() => null);
+    if (dir) await apply(dir);
+  });
+  btns.appendChild(change);
+  if (info && info.custom) {
+    const reset = document.createElement("button");
+    reset.type = "button"; reset.className = "ghost-btn"; reset.textContent = t("backupFolderUseDefault");
+    reset.addEventListener("click", () => apply(""));
+    btns.appendChild(reset);
+  }
+  row.append(head, btns);
+  if (info && info.sameDrive) {
+    const hint = document.createElement("div");
+    hint.className = "expert-row-hint backup-folder-hint";
+    hint.setAttribute("role", "status");
+    hint.textContent = t("backupFolderSameDrive");
+    row.appendChild(hint);
+  }
+  return row;
+}
+
 export async function renderBackupPanel(body) {
   // Fetch BEFORE clearing: emptying first and then awaiting lets the browser paint the
   // empty state, a visible flash on every re-render.
@@ -415,6 +473,7 @@ export async function renderBackupPanel(body) {
   overview.appendChild(cards);
   const actions = document.createElement("div"); actions.className = "backup-actions";
   overview.appendChild(actions);
+  overview.appendChild(await backupFolderRow(body));
   body.appendChild(overview);
 
   const set = document.createElement("div"); set.className = "backup-settings backup-card-grid";
@@ -422,7 +481,7 @@ export async function renderBackupPanel(body) {
   const right = card(t("backupSecKeep"), "backup-keep");
   set.append(left, right);
 
-  const nowBtn = document.createElement("button"); nowBtn.type = "button"; nowBtn.className = "primary-btn backup-now-btn"; nowBtn.textContent = t("backupNow");
+  const nowBtn = document.createElement("button"); nowBtn.type = "button"; nowBtn.className = "primary-btn backup-now-btn"; nowBtn.textContent = t("backupNow"); nowBtn.title = t("backupNowTip");
   nowBtn.addEventListener("click", async () => {
     // A second click while the first backup is still being written would start another one.
     nowBtn.disabled = true;
@@ -432,6 +491,7 @@ export async function renderBackupPanel(body) {
       toast(t("backupDone"));
     } catch (e) { errToast(e); } finally { nowBtn.disabled = false; }
     await saveUiState("backupListOpen", true); // reveal the fresh backup right away
+    revealTroubleshooting();
     renderBackupPanel(body);
   });
   actions.appendChild(nowBtn);
@@ -447,6 +507,7 @@ export async function renderBackupPanel(body) {
   saveFileBtn.className = "ghost-btn";
   saveFileBtn.dataset.settingRow = "backup-save-file";
   saveFileBtn.textContent = t("backupSave");
+  saveFileBtn.title = t("backupSaveTip");
   saveFileBtn.addEventListener("click", () => runExportAll());
   actions.appendChild(saveFileBtn);
   const importFileBtn = document.createElement("button");
@@ -478,12 +539,6 @@ export async function renderBackupPanel(body) {
     if (ivReset) ivRight.append(ivReset);
     ivRight.append(ivs);
     iv.append(ivl, ivRight); left.appendChild(iv);
-    const delayRow = numRow("valBackupStartDelay", "backupStartDelayS", 0, 300, async (v) => {
-      await saveBackupSetting("value", "backupStartDelayS", v);
-      renderBackupPanel(body);
-    }, "backup-start-delay-row", () => renderBackupPanel(body));
-    delayRow.dataset.settingRow = "backup-start-delay";
-    left.appendChild(delayRow);
   }
 
   // Right column: retention. A plain number field; "Smart retention" is a switch above it
@@ -710,6 +765,7 @@ export async function renderBackupPanel(body) {
         if (!armButton(del, t("deleteConfirmArmed"))) { setTimeout(() => disarmButton(del, t("delete")), DISARM_MS); return; }
         await invoke("delete_backup", { name: b.name }).catch((e) => errToast(e));
         await saveUiState("backupListOpen", true); // stay in the list after delete
+        revealTroubleshooting();
         renderBackupPanel(body);
       });
       row.append(name, count, size, viewContent, restore, del);
@@ -718,7 +774,7 @@ export async function renderBackupPanel(body) {
       list.appendChild(contentBox);
     }
   }
-  body.append(listHead, list);
+  $("backup-list-host").replaceChildren(listHead, list);
   wireClearButtons(body); // clear-X on the number fields
 }
 // One restore at a time: it takes a safety snapshot and copies the store (seconds), and a
@@ -854,11 +910,4 @@ export async function renderBackupContent(box, name) {
   search.addEventListener("input", renderRows);
   renderRows();
   return true; // content shown
-}
-
-export function bindBackups() {
-  $("backup-close").addEventListener("click", closeBackups);
-  $("backup-modal").addEventListener("pointerdown", (e) => {
-    if (e.target === $("backup-modal")) closeBackups();
-  });
 }

@@ -80,8 +80,8 @@ section(() => {
   check(make(["library"], false).otherOverlayOpen("library") === false, "only the library itself is open");
   check(make(["library", "confirm-modal"], false).otherOverlayOpen("library") === true, "a confirm over the library keeps Escape");
   check(make(["modal"], false).otherOverlayOpen("") === true, "the editor open: the grid selection keeps its hands off Escape");
-  check(make(["library", "backup-modal"], true).otherOverlayOpen("library") === false, "backups under a raised library do not count");
-  check(make(["library", "backup-modal", "confirm-modal"], true).otherOverlayOpen("library") === true, "a confirm over a raised library still counts");
+  check(make(["library", "settings"], true).otherOverlayOpen("library") === false, "settings under a raised library do not count");
+  check(make(["library", "settings", "confirm-modal"], true).otherOverlayOpen("library") === true, "a confirm over a raised library still counts");
   check(make([], false, true).otherOverlayOpen("") === true, "an open value list keeps Escape for itself");
   check(make([], false, false, true).otherOverlayOpen("") === true, "an open tile menu keeps Escape for itself");
   check(/Escape" && libSelectMode[^\n]*otherOverlayOpen\("library"\)/.test(lib), "library select Escape listener must use otherOverlayOpen");
@@ -735,7 +735,7 @@ section(() => {
     const ref = /aria-labelledby="([^"]+)"/.exec(m[0]);
     return ref ? !ids.has(ref[1]) : !/data-i18n-aria=|aria-label=/.test(m[0]);
   }).map((m) => m[1]);
-  check(dialogs.length >= 26 && !bad.length, "every dialog has an accessible name: " + bad.join(","));
+  check(dialogs.length >= 24 && !bad.length, "every dialog has an accessible name: " + bad.join(","));
 });
 
 // 33. Settings switches: a refused write puts the switch and the stored value back; a refused settings reset still reloads.
@@ -999,11 +999,10 @@ section(() => {
   check(/Array\.from\([^;]*\.trim\(\)\)\.slice\(0, 140\)\.join\(""\)/.test(src), "the draft preview is cut by code point");
 });
 
-// 50. Rotation entry and fixed variable inputs carry accessible names.
+// 50. Rotation entry inputs carry an accessible name.
 section(() => {
   const src = read("editor.js");
   check(src.includes('ta.setAttribute("aria-label", t("rotateEntryN").replace("{n}", () => String(i + 1)))'), "a rotation text field is named by its position");
-  check(src.includes('valueEl.setAttribute("aria-label", name)'), "a fixed variable value field is named by its variable");
 });
 
 // 51. Undo toast label is cut by code point.

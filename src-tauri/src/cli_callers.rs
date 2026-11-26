@@ -432,7 +432,8 @@ pub(super) async fn run_in_process_inner(app: &AppHandle, argv: Vec<String>, cwd
             let keep = keep.unwrap_or_else(|| default_keep(&store.settings));
             let gfs = gfs_from_settings(&store.settings);
             crate::flush_settings(app, &store.settings);
-            let done = crate::backup_released(store, &dir, &dir.join("backups"), keep, gfs, || {});
+            let root = crate::backups_dir_for(&dir, &store.settings);
+            let done = crate::backup_released(store, &dir, &root, keep, gfs, || {});
             return match done {
                 Ok(name) => (Outcome::ok(if *json { format!("{{\"name\":\"{name}\"}}\n") } else { format!("{name}\n") }), None),
                 Err(e) => (Outcome::err(3, format!("{e}\n")), None),

@@ -979,6 +979,20 @@ fn stored_diagnostics_switches_are_gone_after_load() {
 }
 
 #[test]
+fn the_fixed_placeholder_list_is_gone_after_load() {
+    // The hand-kept list of fixed placeholder values and its switch no longer exist; both
+    // go once on load.
+    let json = r#"{"ui_flags": {"varFixed": true, "copyFlash": false}, "ui_texts": {"varFixed": "{\"a\":\"b\"}"}}"#;
+    let mut s: Settings = serde_json::from_str(json).unwrap();
+    assert!(s.has_removed_ui_values());
+    s.migrate();
+    assert!(!s.has_removed_ui_values());
+    assert!(!s.ui_flags.contains_key("varFixed"));
+    assert!(!s.ui_texts.contains_key("varFixed"));
+    assert_eq!(s.ui_flags.get("copyFlash"), Some(&false));
+}
+
+#[test]
 fn stored_reorder_switches_are_gone_after_load() {
     // Dragging to reorder tiles and rearrange favorites is always on now; an older
     // store that still holds either switch (on or off) loses it once on load.
@@ -1633,4 +1647,12 @@ fn the_capture_flag_is_read_through_one_accessor() {
     assert!(hotkey_capture_active());
     CAPTURE_ACTIVE.store(false, std::sync::atomic::Ordering::SeqCst);
     assert!(!hotkey_capture_active());
+}
+
+#[test]
+fn a_stored_backup_start_delay_is_dropped_because_the_delay_is_fixed() {
+    let mut s = Settings::default();
+    s.ui_values.insert("backupStartDelayS".into(), 90.0);
+    s.migrate();
+    assert!(!s.ui_values.contains_key("backupStartDelayS"));
 }

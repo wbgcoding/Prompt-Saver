@@ -13,11 +13,6 @@ document.title = APP_NAME;
 
 const { invoke } = window.__TAURI__.core;
 
-// Pin glyph for the fixed-value marker; this window has no shared icon module, so it is a
-// one-off inline SVG.
-const FIXED_PIN_SVG =
-  '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/></svg>';
-
 const cardEl = document.getElementById("card");
 const titleEl = document.getElementById("title");
 const fieldsEl = document.getElementById("fields");
@@ -95,13 +90,11 @@ function buildChoice(row, options, initial) {
   return { el: button, focus: () => button.focus(), value: () => value };
 }
 
-function buildText(row, initial, placeholder) {
+function buildText(row, initial) {
   const input = document.createElement("input");
   input.type = "text";
   input.className = "vars-input";
   input.value = initial;
-  // A fixed value is only SUGGESTED, as the placeholder: an untouched field stays empty.
-  if (placeholder) input.placeholder = placeholder;
   row.appendChild(input);
   return { el: input, focus: () => { input.focus(); input.select(); }, value: () => input.value };
 }
@@ -128,17 +121,10 @@ function render(data) {
     name.id = `vars-name-${idx}`;
     name.textContent = spec.name; // textContent: a variable name is never markup
     nameRow.appendChild(name);
-    if (spec.fixed) {
-      const marker = document.createElement("span");
-      marker.className = "vars-fixed-marker";
-      marker.title = T.fixedValueHint;
-      marker.innerHTML = FIXED_PIN_SVG;
-      nameRow.appendChild(marker);
-    }
     row.appendChild(nameRow);
     const control = spec.options && spec.options.length
       ? buildChoice(row, spec.options, spec.value)
-      : buildText(row, spec.value || "", spec.placeholder || "");
+      : buildText(row, spec.value || "");
     control.el.id = `vars-field-${idx}`;
     name.htmlFor = control.el.id;
     // A choice button shows its current pick, so it is named by the variable and the pick.

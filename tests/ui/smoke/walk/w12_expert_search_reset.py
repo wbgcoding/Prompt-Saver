@@ -220,17 +220,17 @@ SECTION = """\
       } else {
         backupRow.click();
         await sleep(400); // renderBackupPanel() awaits a real invoke round-trip
-        if (!document.getElementById('settings').classList.contains('hidden')) {
-          out.errors.push('403: clicking a backup hit left the settings dialog open');
+        if (document.getElementById('settings').classList.contains('hidden')) {
+          out.errors.push('403: clicking a backup hit closed the settings dialog');
         }
-        if (document.getElementById('backup-modal').classList.contains('hidden')) {
-          out.errors.push('403: clicking a backup hit did not open the backup manager');
+        if (document.getElementById('settings-backup').classList.contains('hidden')) {
+          out.errors.push('403: clicking a backup hit did not open the backup page');
         }
         const gfsTarget = document.querySelector('#backup-panel [data-setting-row="backup-gfs"]');
         if (!gfsTarget || !gfsTarget.classList.contains('settings-search-hit')) {
           out.errors.push('403: clicking a backup hit did not flash the target row');
         }
-        document.getElementById('backup-modal').classList.add('hidden'); // close it, back to settings
+        document.getElementById('expert-back').click(); // back to the main page of settings
       }
       document.getElementById('gear').click();
       await sleep(150);

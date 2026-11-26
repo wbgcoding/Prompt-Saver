@@ -191,8 +191,160 @@ pub(crate) fn backup_prompt_names(folder: &std::path::Path) -> Vec<BackupPrompt>
     }
     items
 }
+// The snapshot folder the user chose (ui_texts "backupDir"), kept beside the store so the
+// folder lookup never takes the store lock: backups run with that lock held. Refreshed by
+// every store load and by set_backup_dir.
+static BACKUP_DIR_CHOICE: Mutex<String> = Mutex::new(String::new());
+
+pub(crate) fn remember_backup_dir_choice(settings: &Settings) {
+    let text = settings.ui_texts.get("backupDir").cloned().unwrap_or_default();
+    *BACKUP_DIR_CHOICE.lock().unwrap_or_else(|e| e.into_inner()) = text;
+}
+
+fn backup_dir_choice() -> String {
+    BACKUP_DIR_CHOICE.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+// Where snapshots live: the chosen folder while it is an existing absolute folder, otherwise
+// `backups` inside the data folder. A choice that vanished (unplugged drive) falls back
+// instead of failing, so backups keep being made.
+pub(crate) fn resolve_backups_dir(data: &std::path::Path, chosen: &str) -> std::path::PathBuf {
+    let text = chosen.trim();
+    if !text.is_empty() {
+        let path = std::path::Path::new(text);
+        if path.is_absolute() && path.is_dir() {
+            return path.to_path_buf();
+        }
+    }
+    data.join("backups")
+}
+
+// The command line has no running app: it reads the choice from the settings it loaded.
+pub(crate) fn backups_dir_for(data: &std::path::Path, settings: &Settings) -> std::path::PathBuf {
+    resolve_backups_dir(data, settings.ui_texts.get("backupDir").map(String::as_str).unwrap_or(""))
+}
+
 pub(crate) fn backups_dir(app: &AppHandle) -> std::path::PathBuf {
-    data_dir(app).join("backups")
+    resolve_backups_dir(&data_dir(app), &backup_dir_choice())
+}
+
+// The drive (letter, or server and share) a path sits on, lower-cased; None for a form that
+// names neither.
+fn drive_key(path: &std::path::Path) -> Option<String> {
+    let text = path.to_string_lossy().replace('/', "\\");
+    let text = text.strip_prefix("\\\\?\\").unwrap_or(&text);
+    let bytes = text.as_bytes();
+    if bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
+        return Some(text[..2].to_lowercase());
+    }
+    let rest = text.strip_prefix("\\\\")?;
+    let mut parts = rest.split('\\').filter(|p| !p.is_empty());
+    let host = parts.next()?;
+    let share = parts.next().unwrap_or("");
+    Some(format!("\\\\{host}\\{share}").to_lowercase())
+}
+
+// True when both folders are on one drive, where a drive failure takes the data and its
+// snapshots together.
+pub(crate) fn same_drive(a: &std::path::Path, b: &std::path::Path) -> bool {
+    matches!((drive_key(a), drive_key(b)), (Some(x), Some(y)) if x == y)
+}
+
+// A snapshot folder is never moved into itself: the new folder must not be the old one or
+// lie inside it.
+pub(crate) fn backup_dir_change_allowed(old: &std::path::Path, new: &std::path::Path) -> bool {
+    !path_is_inside_dir(new, old)
+}
+
+#[derive(Serialize, Default, Debug, PartialEq)]
+pub(crate) struct SnapshotMove {
+    pub(crate) moved: usize,
+    pub(crate) left: usize,
+}
+
+// Carries every snapshot folder of `old` into `new`. A rename, or a copy then delete when the
+// drives differ. A snapshot whose name already exists in `new` stays in `old` untouched, as
+// does a failed one; nothing else in `old` is touched.
+pub(crate) fn move_snapshots(old: &std::path::Path, new: &std::path::Path) -> SnapshotMove {
+    let mut out = SnapshotMove::default();
+    let Ok(entries) = fs::read_dir(old) else { return out };
+    let _ = fs::create_dir_all(new);
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let src = entry.path();
+        if !valid_backup_name(&name) || !entry.file_type().map(|t| t.is_dir()).unwrap_or(false) {
+            continue;
+        }
+        let dest = new.join(&name);
+        if dest.exists() {
+            out.left += 1;
+            continue;
+        }
+        let landed = fs::rename(&src, &dest).is_ok()
+            || match copy_dir_all(&src, &dest) {
+                Ok(()) => fs::remove_dir_all(&src).is_ok() || !src.exists(),
+                Err(_) => {
+                    let _ = fs::remove_dir_all(&dest);
+                    false
+                }
+            };
+        if landed {
+            out.moved += 1;
+        } else {
+            out.left += 1;
+        }
+    }
+    out
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct BackupDirStatus {
+    path: String,
+    custom: bool,
+    same_drive: bool,
+}
+
+// What the backup page shows next to the folder row: the folder in use, whether it is a
+// chosen one, and whether it shares a drive with the data.
+#[tauri::command(async)]
+pub(crate) fn backup_dir_status(app: AppHandle) -> BackupDirStatus {
+    let data = data_dir(&app);
+    let dir = backups_dir(&app);
+    let custom = !path_matches_configured_dir(&dir, &data.join("backups"));
+    BackupDirStatus { path: dir.to_string_lossy().into_owned(), custom, same_drive: custom && same_drive(&data, &dir) }
+}
+
+// Dedicated setter for the snapshot folder, like the capture folder setters: the page's
+// "Change" button calls pick_folder first. An empty value or the built-in folder goes back to
+// the default. The new folder takes effect at once, then the snapshots already made are moved
+// over, so a backup that starts meanwhile lands in the new folder.
+#[tauri::command]
+pub(crate) async fn set_backup_dir(app: AppHandle, dir: String) -> Result<SnapshotMove, String> {
+    let data = data_dir(&app);
+    let value = accept_dir_setting(&dir, &data.join("backups"), "backups")?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let old = backups_dir(&app);
+        let new = resolve_backups_dir(&data, &value);
+        let same = path_matches_configured_dir(&old, &new);
+        if !same && !backup_dir_change_allowed(&old, &new) {
+            return Err("backup-dir-inside".to_string());
+        }
+        {
+            let state = app.state::<Db>();
+            let mut store = lock(&state);
+            if value.is_empty() {
+                store.settings.ui_texts.remove("backupDir");
+            } else {
+                store.settings.ui_texts.insert("backupDir".to_string(), value);
+            }
+            remember_backup_dir_choice(&store.settings);
+            save_settings(&app, &store.settings);
+        }
+        Ok(if same { SnapshotMove::default() } else { move_snapshots(&old, &new) })
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 // A backup folder name is a local_stamp() (digits, '-', '_'): reject path separators or
 // traversal so a crafted name can never escape the backups dir.
@@ -441,6 +593,8 @@ pub(crate) const BACKUP_DB_GZ: &str = "data.db.gz";
 // How often the auto-backup job looks at the clock. The shortest interval the UI
 // offers is 6 h, so a quarter of an hour is precise enough and costs nothing.
 pub(crate) const BACKUP_CHECK_SECS: u64 = 900;
+// Wait after start before the first auto-backup check, so the window and the store settle first.
+pub(crate) const BACKUP_START_DELAY_SECS: u64 = 20;
 
 // No backup on disk at all is always due; otherwise due once the newest is at least a full
 // interval old. Pulled out of auto_backup_tick so both cases are unit-testable without an

@@ -129,7 +129,7 @@ INDEX_PROBE = """
     await sleep(200);
     if (!document.getElementById('stats-export-format')) errs.push('the statistics export select never appeared');
     audit('statistics');
-    document.getElementById('stats-modal').classList.add('hidden');
+    document.getElementById('expert-back').click();
     document.getElementById('settings-close').click();
     await sleep(200);
     // Library: the sort select carries the keyboard check.

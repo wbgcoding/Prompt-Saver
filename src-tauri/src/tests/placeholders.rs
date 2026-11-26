@@ -24,7 +24,7 @@ fn a_self_filling_name_is_written_with_an_at_sign() {
     assert!(!is_dyn_var_name("@"));
     assert!(!is_dyn_var_name("date"));
     let none = HashMap::new();
-    assert_eq!(resolve_static_vars("On {?@date}: {?who=you}", &none, &none), "On {?@date}: you");
+    assert_eq!(resolve_static_vars("On {?@date}: {?who=you}", &none), "On {?@date}: you");
 }
 
 #[test]

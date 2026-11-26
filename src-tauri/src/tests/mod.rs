@@ -20,6 +20,7 @@ mod storage_1;
 mod storage_2;
 mod app_state;
 mod diff_writes;
+mod backup_dir;
 mod data_lock;
 // The data-folder lock is process-wide state; the command-line tests serialize on the same guard.
 pub(crate) use data_lock::DdlockGuard;

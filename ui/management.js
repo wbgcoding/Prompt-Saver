@@ -1,7 +1,7 @@
 // Statistics, duplicate finder, compare view, trash, error log.
-import { $, assignLibraryTab, assignPrompts, assignSettings, errToast, EXPERT_ACTIONS, flag, hideToast, invoke, LANG, libraryEl, optFlag, prompts, rememberOpener, settings, stateFlag, t, toast, txt, undoToast, val } from "./core.js";
+import { $, assignLibraryTab, assignPrompts, assignSettings, errToast, EXPERT_ACTIONS, flag, hideToast, invoke, LANG, libraryEl, optFlag, prompts, rememberOpener, settings, settingsEl, stateFlag, t, toast, txt, undoToast, val } from "./core.js";
 import { EXPERT_VALUES } from "./expertConfig.js";
-import { applyFlags, applyValues, jumpToExpertSetting, renderExpert, rowResetBtn } from "./expertMenu.js";
+import { applyFlags, applyValues, jumpToExpertSetting, renderExpert, rowResetBtn, showSettingsPage } from "./expertMenu.js";
 import { loadPalette, refreshColorUI } from "./theme.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { runStatsExport, syncSettingsControls } from "./settingsPanel.js";
@@ -82,7 +82,7 @@ export function recordToolUsage(tool) {
   invoke("record_tool_usage", { tool }).catch(() => {});
 }
 
-// The usage statistics dialog: the export row, eight figures, the most used prompts by name
+// The usage statistics dialog: the export row, four figures, the most used prompts by name
 // and the never used ones. The full numbers stay in the export.
 const STATS_TOP_CHOICES = [5, 10, 20];
 // The period choice (ui text `statsPeriod`) and the day count the backend takes for it.
@@ -127,7 +127,7 @@ export async function renderStatsPanel(body) {
     openBtn.id = "stats-off-open";
     openBtn.className = "ghost-btn";
     openBtn.textContent = t("statsOffOpen");
-    openBtn.addEventListener("click", () => { closeStats(); jumpToExpertSetting("usageStats", "flags"); });
+    openBtn.addEventListener("click", () => jumpToExpertSetting("usageStats", "flags"));
     body.append(hint, openBtn);
     return;
   }
@@ -185,9 +185,8 @@ export async function renderStatsPanel(body) {
   exportRow.append(exportSelect, exportBtn);
   body.appendChild(exportRow);
   const nf = (n) => Number(n).toLocaleString(LANG);
-  // Row 1: the library itself. Row 2: copies over time. The dated counts come from the per-day
-  // counts (or, before any exist, the copy history), so they show a dash only when neither is there.
-  const fromHistory = (n) => nf(n ?? 0);
+  // Four figures: the library size, the copies in the chosen period, the prompts never copied and
+  // the favourites; the chart below carries the course over time.
   const cardRow = (list) => {
     const row = document.createElement("div");
     row.className = "stat-cards";
@@ -199,17 +198,9 @@ export async function renderStatsPanel(body) {
   body.append(
     cardRow([
       statCard(nf(s.total_prompts), t("statTotalPrompts")),
+      statCard(nf(s.period_copies ?? 0), t("statCopiesPeriod")),
+      statCard(nf(Math.max(0, s.total_prompts - (s.used_prompts ?? 0))), t("statNeverUsed")),
       statCard(nf(s.favorites ?? 0), t("expGroupFavorites")),
-      // Archived only while its feature is on.
-      statCard(`${nf(s.used_prompts ?? 0)} / ${nf(s.total_prompts)}`, t("statUsedPrompts")),
-      ...(flag("archiveTag") ? [statCard(nf(s.archived ?? 0), t("statArchived"))] : []),
-    ]),
-    cardRow([
-      ...(periodKey === "all" ? [] : [statCard(nf(s.period_copies ?? 0), t("statCopiesPeriod"))]),
-      statCard(fromHistory(s.copies_today), t("statCopiesToday")),
-      statCard(fromHistory(s.copies7), t("statCopies7")),
-      statCard(fromHistory(s.copies30), t("statCopies30")),
-      statCard(nf(s.copies_total ?? 0), t("statCopiesTotal")),
     ]),
   );
   if (s.daily && s.daily.length) {
@@ -355,21 +346,15 @@ export function dailyChart(daily, kind = "days") {
   return chart;
 }
 export async function openStats() {
-  $("stats-modal").classList.remove("hidden");
+  settingsEl.classList.remove("hidden");
+  showSettingsPage("stats");
   await renderStatsPanel($("stats-panel"));
 }
-export function closeStats() {
-  $("stats-modal").classList.add("hidden");
-}
 export function bindStats() {
-  $("stats-close").addEventListener("click", closeStats);
   $("settings-stats-btn").addEventListener("click", openStats);
-  $("stats-modal").addEventListener("pointerdown", (e) => {
-    if (e.target === $("stats-modal")) closeStats();
-  });
 }
 export function jumpToPrompt(name) {
-  // The settings and the statistics dialog stay open underneath: the library is only
+  // The settings dialog stays open underneath, on its statistics page: the library is only
   // raised above them, so closing it lands back on the statistics it was opened from.
   document.body.classList.add("library-front");
   assignLibraryTab("prompts");

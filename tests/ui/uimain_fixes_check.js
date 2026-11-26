@@ -133,12 +133,6 @@ section(() => {
   check(Object.keys(fav.api.kbNavMap()), ["a"], "the favorites view skips it too");
 });
 
-// 6. The fixed values list follows its gate, not only its own flag.
-section(() => {
-  const src = read("expertMenu.js");
-  check(/group\.varFixedList && gateOpen\("varFixed"\)/.test(src), true, "varFixedList uses gateOpen");
-});
-
 if (problems.length) {
   console.error(problems.join("\n"));
   process.exit(1);

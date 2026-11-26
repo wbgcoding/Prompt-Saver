@@ -47,7 +47,6 @@ EXPECTED = [
     ("action", "float-recall", "expTabFeatures", "expGroupFolders", 1),
     ("dropdown", "dateStyle", "expTabFeatures", "expGroupVars", 1),
     ("dropdown", "timeStyle", "expTabFeatures", "expGroupVars", 1),
-    ("varFixedList", "", "expTabFeatures", "expGroupVars", 2),
     ("action", "error-log-open", "expTabSystem", "expGroupData", 0),
     ("color", "snipDefaultColor", "expTabCapture", "expGroupSnipEditor", 0),
     ("flag", "recOutline", "expTabCapture", "expGroupRecWhile", 0),
@@ -64,7 +63,7 @@ STAYS = ["flag:chainPrompts", "value:gridMax", "value:searchListMax",
 
 # The parent switches the rows above hang off.
 GATES = ["chainQuickStart", "multiView", "screenRecord", "videoEditor",
-         "ocrIndex", "floating", "promptVars", "dynVars", "varFixed", "screenshot",
+         "ocrIndex", "floating", "promptVars", "dynVars", "screenshot",
          "recOutline", "cameraRecord"]
 
 FIND = """
@@ -87,8 +86,6 @@ FIND = """
           el = document.querySelector('#expert-flags .switch-field[data-setting-row="' + w.key + '"]');
         } else if (w.kind === 'action') {
           el = document.querySelector('#expert-flags [data-action="' + w.key + '"]');
-        } else if (w.kind === 'varFixedList') {
-          el = document.querySelector('#expert-flags .var-fixed-field');
         } else {
           el = document.querySelector('#expert-flags [data-setting-row="' + w.key + '"]');
         }

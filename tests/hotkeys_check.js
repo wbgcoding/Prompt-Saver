@@ -38,7 +38,7 @@ const ctx = {
   modal: {}, modalState: null, prompts: [], settings: {},
   t: (k) => EN[k] || "K:" + k,
   toast: (m) => toasts.push(m),
-  hotkeyClearX() {}, openAllShortcuts() {}, showExpertPage() {},
+  hotkeyClearX() {}, openAllShortcuts() {}, showSettingsPage() {},
 };
 vm.createContext(ctx);
 vm.runInContext(src + "\nthis.api = { accelFromEvent, prettyAccel, hotkeyMessage, accelKey, hotkeyOwner, hotkeyTakenMsg, setPromptHotkey, commitGlobalHotkey, commitVoiceHotkey, commitRecStopHotkey, commitRecPauseHotkey, commitPromptHotkeyDirect, hotkeyCapture, reassertHotkeyCapture, HOTKEYS_LIST_KINDS, HOTKEY_ERRORS, getCapture: () => hotkeyCaptureOn };", ctx);

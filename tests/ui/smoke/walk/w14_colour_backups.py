@@ -85,25 +85,25 @@ SECTION = """\
       if (document.getElementById('export-all') || document.getElementById('import-all')) out.errors.push('settings: the old save/import backup buttons are still in the settings row');
       if (wasHidden) settingsEl.classList.add('hidden');
     }
-    // 903: the usage statistics have their own dialog, opened from the settings. It
-    // shows two figures, the most used prompts by name and the never used ones;
-    // the backups dialog is not involved.
+    // 903: the usage statistics are a page of the settings dialog, reached from the main
+    // page. It shows the figure cards, the most used prompts by name and the never used ones;
+    // the backup page is not involved and no overlay sits above the settings.
     {
-      const sm = document.getElementById('stats-modal');
+      const sm = document.getElementById('settings-stats');
       const settingsOpen = !document.getElementById('settings').classList.contains('hidden');
       const waitFor = async (fn) => { for (let i = 0; i < 40 && !fn(); i++) await sleep(50); return fn(); };
       document.getElementById('settings-stats-btn').click();
       await sleep(250);
       if (sm.classList.contains('hidden')) {
-        out.errors.push('903: the statistics dialog did not open from the settings');
+        out.errors.push('903: the statistics page did not open from the settings');
       } else {
         layoutScan('statistics');
-        mustReach('statistics', '#stats-modal .modal-head > button');
-        if (!document.getElementById('backup-modal').classList.contains('hidden')) out.errors.push('903: the backups dialog is open next to the statistics');
-        if (!document.getElementById('stats-panel').closest('#stats-modal')) out.errors.push('903: the statistics panel is not inside its own dialog');
-        if (Number(getComputedStyle(sm).zIndex) <= Number(getComputedStyle(document.getElementById('settings')).zIndex)) {
-          out.errors.push('903: the statistics dialog sits behind the settings it was opened from');
-        }
+        mustReach('statistics', '#expert-back');
+        if (!document.getElementById('settings-backup').classList.contains('hidden')) out.errors.push('903: the backup page is open next to the statistics');
+        if (!document.getElementById('stats-panel').closest('#settings-stats')) out.errors.push('903: the statistics panel is not inside its own page');
+        const stray = [...document.querySelectorAll('.overlay:not(.hidden)')].map((o) => o.id).filter((id) => id !== 'settings');
+        if (stray.length) out.errors.push('376: an overlay sits above the settings on the statistics page: ' + stray.join(','));
+        if (document.getElementById('stats-modal') || document.getElementById('backup-modal')) out.errors.push('376: the old statistics or backup overlay is still in the page');
         // 45: a re-render used to render into the inner panel from the previous render
         // instead of the real container, nesting one deeper each time. The top-N picker
         // re-renders the panel; re-query fresh each time, a re-render replaces the subtree.
@@ -118,7 +118,7 @@ SECTION = """\
         const bodies = document.querySelectorAll('#stats-panel .stats-panel-body');
         if (bodies.length !== 1) out.errors.push('toggling stats twice left ' + bodies.length + ' stats-panel-body elements instead of 1');
         const cardEls = document.querySelectorAll('#stats-panel .stat-cards .stat-card');
-        if (cardEls.length !== 9) out.errors.push('the statistics show ' + cardEls.length + ' figure cards instead of 9');
+        if (cardEls.length !== 4) out.errors.push('the statistics show ' + cardEls.length + ' figure cards instead of 4');
         const lists = [...document.querySelectorAll('#stats-panel .stat-bars')];
         const names = lists[0] ? [...lists[0].querySelectorAll('.stat-bar-name')].map((n) => n.textContent) : [];
         if (names.join(',') !== 'Prompt 1,Prompt 2,Prompt 3') out.errors.push('903: the most used list does not show the prompt names: ' + names.join(','));
@@ -166,7 +166,7 @@ SECTION = """\
         const chips = () => [...document.querySelectorAll('#stats-panel .stats-period-row .expert-chip')];
         if (chips().map((c) => c.dataset.period).join(',') !== '7,30,365,all') out.errors.push('the period pills are ' + chips().map((c) => c.dataset.period).join(','));
         else if (chips().find((c) => c.classList.contains('active'))?.dataset.period !== '30') out.errors.push('the period does not start at 30 days');
-        for (const [key, days, cols, cardsN] of [['7', 7, 7, 9], ['365', 365, 52, 9], ['all', 0, 4, 8], ['30', 30, 14, 9]]) {
+        for (const [key, days, cols, cardsN] of [['7', 7, 7, 4], ['365', 365, 52, 4], ['all', 0, 4, 4], ['30', 30, 14, 4]]) {
           window.__SMOKE_ARGS__ = [];
           chips().find((c) => c.dataset.period === key)?.click();
           await waitFor(() => document.querySelector('#stats-panel .stats-period-row .expert-chip.active')?.dataset.period === key
@@ -217,32 +217,33 @@ SECTION = """\
           if (document.body.classList.contains('library-front')) out.errors.push('the raised-library state outlives the library');
           if (sm.classList.contains('hidden')) out.errors.push('there is no statistics dialog left to jump back to');
         }
-        // Escape closes the statistics first, the settings underneath stay.
+        // Escape steps back to the main page, the settings stay.
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         await sleep(100);
-        if (!sm.classList.contains('hidden')) out.errors.push('903: Escape did not close the statistics dialog');
+        if (!sm.classList.contains('hidden')) out.errors.push('903: Escape did not leave the statistics page');
         if (settingsOpen && document.getElementById('settings').classList.contains('hidden')) out.errors.push('903: Escape closed the settings along with the statistics');
+        if (document.getElementById('settings-main').classList.contains('hidden')) out.errors.push('376: Escape on the statistics page did not land on the main page');
       }
-      if (!sm.classList.contains('hidden')) { document.getElementById('stats-close').click(); await sleep(100); }
+      if (!sm.classList.contains('hidden')) { document.getElementById('expert-back').click(); await sleep(100); }
     }
     document.getElementById('settings-backup-btn').click();
     await sleep(400);
-    const bm = document.getElementById('backup-modal');
-    document.querySelector('.backup-body').scrollTop = 0; // an earlier visit may have left it scrolled
+    const bm = document.getElementById('settings-backup');
+    document.querySelector('#settings .modal').scrollTop = 0; // an earlier visit may have left it scrolled
     if (bm.classList.contains('hidden')) {
-      out.errors.push('the backups dialog did not open');
+      out.errors.push('the backups page did not open');
     } else if (!document.getElementById('backup-panel').children.length) {
-      out.errors.push('the backups dialog stayed empty');
+      out.errors.push('the backups page stayed empty');
     } else if (!document.getElementById('storage-panel').children.length) {
       // 414: usage, storage and backups are three separate sections of the
       // same window, in that order.
-      out.errors.push('414: the backups dialog has no storage section');
-    } else if (getComputedStyle(bm).zIndex <= getComputedStyle(document.getElementById('settings')).zIndex) {
-      out.errors.push('the backups dialog sits behind the settings it was opened from');
+      out.errors.push('414: the backups page has no storage section');
+    } else if ([...document.querySelectorAll('.overlay:not(.hidden)')].some((o) => o.id !== 'settings')) {
+      out.errors.push('376: an overlay sits above the settings on the backup page');
     } else {
       layoutScan('backups');
-      mustReach('backups', '#backup-modal .modal-head-actions > button');
-      // The overview card holds Create backup, Open in Explorer, Save backup,
+      mustReach('backups', '#expert-back');
+      // The overview card holds Back up now, Open in Explorer, Export backup,
       // Import backup, in that order, inside the card and without overlap.
       {
         const col = document.querySelector('#backup-panel .backup-overview .backup-actions');
@@ -303,7 +304,7 @@ SECTION = """\
         if (!(window.__SMOKE_CALLS__ || []).includes('open_backups_folder')) {
           out.errors.push('the "open backups folder" button did not call the backend');
         }
-        // 102: "Create backup" used to shrink to its own text while "Open in
+        // 102: "Back up now" used to shrink to its own text while "Open in
         // Explorer" (a plain ghost-btn) took the full column width.
         const nowBtn = document.querySelector('#backup-panel .backup-now-btn');
         if (!nowBtn) {
@@ -313,16 +314,27 @@ SECTION = """\
             'px does not match open-folder width ' + Math.round(openFolderBtn.getBoundingClientRect().width) + 'px');
         }
       }
-      if (document.querySelectorAll('#backup-panel .backup-details .backup-detail').length !== 4) {
+      if (document.querySelectorAll('#backup-list-host .backup-details .backup-detail').length !== 4) {
         out.errors.push('the backup detail line does not show oldest, span, largest and smallest');
       }
       // 414: the three sections appear in the fixed order backups, storage,
       // retention, and the storage section lists every row the backend sent
       // with a "measure again" button to force a fresh scan.
       {
-        const sections = [...document.querySelectorAll('#backup-modal > .modal > .backup-body > div')].map((d) => d.id);
-        if (sections.join(',') !== 'backup-panel,storage-panel,retention-panel') {
-          out.errors.push('903: the sections are not in backups/storage/retention order (' + sections.join(',') + ')');
+        const sections = [...document.querySelectorAll('#settings-backup > div')].map((d) => d.id);
+        if (sections.join(',') !== 'backup-panel,retention-panel,troubleshooting-panel') {
+          out.errors.push('903: the sections are not in backups/retention/troubleshooting order (' + sections.join(',') + ')');
+        }
+        // 381: storage, error log and the restore list sit in one section that starts closed.
+        const tsBody = document.getElementById('troubleshooting-body');
+        const tsHead = document.querySelector('#troubleshooting-head-slot .backup-list-head');
+        if (!tsBody || !tsHead) out.errors.push('381: the troubleshooting section is missing');
+        else {
+          if (!tsBody.classList.contains('hidden') || tsHead.classList.contains('open')) out.errors.push('381: the troubleshooting section does not start closed');
+          if (!tsBody.querySelector('#storage-panel') || !tsBody.querySelector('#backup-list-host .backup-row')) out.errors.push('381: storage and the restore list are not inside the troubleshooting section');
+          tsHead.click();
+          await sleep(100);
+          if (tsBody.classList.contains('hidden')) out.errors.push('381: the troubleshooting head does not open the section');
         }
         const rows = document.querySelectorAll('#storage-panel .storage-row');
         if (rows.length !== 10) {
@@ -398,7 +410,7 @@ SECTION = """\
       // 61: the count column doubles as a click-to-expand toggle for the backup's
       // prompt names, when the backend supplied any (the fixture's first entry has
       // two, the second - an "older build" stand-in - has none).
-      const rows = () => [...document.querySelectorAll('#backup-panel .backup-row')];
+      const rows = () => [...document.querySelectorAll('#backup-list-host .backup-row')];
       const withNames = rows()[0];
       const withoutNames = rows()[1];
       if (!withNames || !withoutNames) {
@@ -446,7 +458,7 @@ SECTION = """\
     }
     // The X is positioned against its wrapper, so a field narrower than the wrapper
     // pushes it outside the box it belongs to.
-    for (const w of document.querySelectorAll('#backup-modal .clear-wrap')) {
+    for (const w of document.querySelectorAll('#settings-backup .clear-wrap')) {
       const inp = w.querySelector('input');
       if (!inp) continue;
       const ir = inp.getBoundingClientRect(), br = w.querySelector('.clear-btn').getBoundingClientRect();
@@ -487,7 +499,7 @@ SECTION = """\
     {
       const calls = () => (window.__SMOKE_CALLS__ = window.__SMOKE_CALLS__ || []);
       calls().length = 0;
-      const restoreBtn = [...document.querySelectorAll('#backup-panel button')]
+      const restoreBtn = [...document.querySelectorAll('#backup-list-host button')]
         .find(b => b.textContent.trim() === 'Restore');
       if (!restoreBtn) {
         out.errors.push('the backup list has no Restore button');
@@ -516,7 +528,7 @@ SECTION = """\
     }
     // 70: unchecking one checkbox switches to a selective restore scope.
     {
-      const restoreBtn = [...document.querySelectorAll('#backup-panel button')]
+      const restoreBtn = [...document.querySelectorAll('#backup-list-host button')]
         .find(b => b.textContent.trim() === 'Restore');
       if (restoreBtn) {
         window.__SMOKE_ARGS__ = [];
@@ -533,7 +545,7 @@ SECTION = """\
     }
     // 70: unchecking both leaves nothing to restore - the confirm button must refuse.
     {
-      const restoreBtn = [...document.querySelectorAll('#backup-panel button')]
+      const restoreBtn = [...document.querySelectorAll('#backup-list-host button')]
         .find(b => b.textContent.trim() === 'Restore');
       if (restoreBtn) {
         restoreBtn.click();
@@ -553,8 +565,8 @@ SECTION = """\
     // rather than a second path -- same command, same confirm dialog.
     {
       const settleContent = async (fn) => { for (let i = 0; i < 60 && !fn(); i++) await sleep(50); return fn(); };
-      const row0 = document.querySelectorAll('#backup-panel .backup-row')[0];
-      const contentBox = document.querySelectorAll('#backup-panel .backup-content')[0];
+      const row0 = document.querySelectorAll('#backup-list-host .backup-row')[0];
+      const contentBox = document.querySelectorAll('#backup-list-host .backup-content')[0];
       const viewBtn = row0 && [...row0.querySelectorAll('button')].find(b => b.textContent.trim() === 'View content');
       if (!row0 || !contentBox || !viewBtn) {
         out.errors.push('the backup row has no View content button or content box');
@@ -658,7 +670,7 @@ SECTION = """\
         }
       }
     }
-    await click('backup-close');
+    await click('expert-back');
     // Restoring a password-protected backup: the prompt must appear, reject a wrong
     // password with a new message, then accept the right one and confirm the result.
     const until = async (fn) => { for (let i = 0; i < 40 && !fn(); i++) await sleep(100); return fn(); };
@@ -696,5 +708,5 @@ SECTION = """\
       }
       await click('confirm-ok');
     }
-    if (!document.getElementById('backup-modal').classList.contains('hidden')) { await click('backup-close'); await sleep(150); }
+    if (!document.getElementById('settings-backup').classList.contains('hidden')) { await click('expert-back'); await sleep(150); }
 """

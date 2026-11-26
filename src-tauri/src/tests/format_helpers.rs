@@ -191,8 +191,8 @@ fn splitting_three_entries_gives_the_first_as_text() {
 #[test]
 fn a_ui_text_map_reads_a_json_object_of_strings() {
     let mut s = Settings::default();
-    s.ui_texts.insert("varFixed".to_string(), "{\"name\":\"Ann\",\"city\":\"Wien\"}".to_string());
-    let map = parse_ui_text_map(&s, "varFixed");
+    s.ui_texts.insert("sampleMap".to_string(), "{\"name\":\"Ann\",\"city\":\"Wien\"}".to_string());
+    let map = parse_ui_text_map(&s, "sampleMap");
     assert_eq!(map.len(), 2);
     assert_eq!(map.get("name").map(String::as_str), Some("Ann"));
     assert_eq!(map.get("city").map(String::as_str), Some("Wien"));

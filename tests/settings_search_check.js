@@ -35,7 +35,7 @@ async function main() {
     gateOpen: (g) => (g ? sb.GATES[g] !== false : true),
     settings: { auto_update: true },
     $: () => ({ checked: false }),
-    settingsEl: null, assignLibraryTab() {}, hideSettings() {}, openBackups() {}, showExpertPage() {},
+    settingsEl: null, assignLibraryTab() {}, hideSettings() {}, openBackups() {}, showSettingsPage() {},
   };
   vm.createContext(sb);
   vm.runInContext(src + "\nthis.api = { i18nHit, settingHit, settingsDirectoryHit, SETTINGS_DIRECTORY, settingsDirectoryTarget };", sb);
@@ -128,7 +128,7 @@ async function main() {
   globalThis.document.querySelector = (q) => { queries.push(q); return { hook: true }; };
   sb.document = globalThis.document;
   check("backup target is found by its row hook", api.settingsDirectoryTarget({ area: "backup", key: "backup-keep" }), { hook: true });
-  check("backup target query", queries[0], '#backup-modal [data-setting-row="backup-keep"]');
+  check("backup target query", queries[0], '#settings-backup [data-setting-row="backup-keep"]');
   const field = { id: "field" };
   sb.$ = () => ({ closest: (s) => (s === ".field" ? field : null) });
   check("normal target is the surrounding field", api.settingsDirectoryTarget({ area: "normal", key: "theme-select" }), field);

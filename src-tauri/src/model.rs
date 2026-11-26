@@ -789,6 +789,7 @@ pub(crate) const HOME_NAMES: [&str; 18] = [
 // back later never inherits a stale stored value.
 pub(crate) fn removed_ui_value_keys() -> &'static [&'static str] {
     &[
+        "backupStartDelayS",
         "updateCheckH",
         "snipPenPx",
         "snipMarkerPx",
@@ -998,6 +999,8 @@ pub(crate) fn removed_ui_flag_keys() -> &'static [&'static str] {
         "mediaMetaBackfill",
         "recSweepBroken",
         "diagGroupSeeded",
+        // The hand-kept list of fixed placeholder values is gone; its switch goes with it.
+        "varFixed",
     ]
 }
 
@@ -1018,6 +1021,8 @@ pub(crate) fn removed_ui_text_keys() -> &'static [&'static str] {
         "remoteTlsKey",
         "remoteTlsCert",
         "remoteTlsCa",
+        // The list of fixed placeholder values: a remembered or typed value replaces it.
+        "varFixed",
     ]
 }
 
@@ -1098,7 +1103,7 @@ pub(crate) fn snap_select_value(v: f64, options: &[f64]) -> f64 {
 }
 
 // The keys of Settings.state. Flags are bools, texts are strings (JSON or comma-joined lists).
-pub(crate) const STATE_FLAG_KEYS: [&str; 5] = ["tourSeen", "backupListOpen", "storagePanelOpen", "retentionPanelOpen", "dangerZoneOpen"];
+pub(crate) const STATE_FLAG_KEYS: [&str; 6] = ["tourSeen", "backupListOpen", "storagePanelOpen", "retentionPanelOpen", "troubleshootingOpen", "dangerZoneOpen"];
 pub(crate) const STATE_TEXT_KEYS: [&str; 4] = ["recentSearches", "pinnedSearches", "varDefaults", "pickHistory"];
 
 pub(crate) fn is_state_flag_key(key: &str) -> bool {

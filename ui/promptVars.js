@@ -267,19 +267,6 @@ export function saveRememberedVars(next, prev) {
   saveState("varDefaults", json);
 }
 
-// Fixed placeholder values, by variable NAME (expert: varFixed), maintained BY HAND in
-// the expert menu and never written by a fill-in dialog. Kept apart from varDefaults so a
-// deliberate value is never confused with whatever the user typed last time.
-export function readFixedVars() {
-  try { return JSON.parse(settings.ui_texts?.varFixed || "{}"); } catch (_) { return {}; }
-}
-export function saveFixedVars(next) {
-  const json = JSON.stringify(next);
-  if (json === (settings.ui_texts?.varFixed || "{}")) return;
-  settings.ui_texts = { ...(settings.ui_texts || {}), varFixed: json };
-  invoke("set_ui_text", { key: "varFixed", value: json }).catch(() => {});
-}
-
 // ---- Standalone fill-in window (vars.html) ----
 // Every copy that needs typed placeholders asks here, inside the app or not: a small
 // always-on-top window next to the pointer, so the app the user works in keeps the
@@ -292,37 +279,26 @@ export async function promptVarsWindow(tokens) {
   const useRemember = flag("varDefaults");
   const keepChoice = flag("choiceRemember");
   const remembered = readRememberedVars();
-  // Fixed values (expert: varFixed) sit between a remembered pick and the
-  // text's own default. A plain text field only ever SUGGESTS one, as its
-  // placeholder: vars.js never inserts it into the value on its own.
-  const useFixed = flag("varFixed");
-  const fixedVars = useFixed ? readFixedVars() : {};
   const rows = tokens.map((token) => {
     const { name, options, default: def } = parseVar(token);
     const last = remembered[name];
     if (options.length) {
       const usedLast = keepChoice && options.includes(last);
-      const usedFixed = !usedLast && options.includes(fixedVars[name]);
       return {
         token,
         name,
         options,
-        value: usedLast ? last : usedFixed ? fixedVars[name] : (def && options.includes(def) ? def : options[0]),
+        value: usedLast ? last : (def && options.includes(def) ? def : options[0]),
         remember: false,
-        fixed: usedFixed,
-        placeholder: "",
       };
     }
     const usedRemember = useRemember && name in remembered;
-    const usedFixed = !usedRemember && useFixed && name in fixedVars;
     return {
       token,
       name,
       options,
-      value: usedRemember ? String(last) : usedFixed ? "" : (def || ""),
+      value: usedRemember ? String(last) : (def || ""),
       remember: usedRemember,
-      fixed: usedFixed,
-      placeholder: usedFixed ? fixedVars[name] : "",
     };
   });
   const payload = {

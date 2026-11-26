@@ -348,9 +348,9 @@ pub(crate) fn set_ui_value(app: AppHandle, state: State<Db>, key: String, value:
 // Settings that name a folder the backend itself writes into or deletes from. The generic
 // setter and a settings/backup import must never point one at an arbitrary folder: each
 // changes only through its own command (set_screenshot_dir, set_video_export_dir,
-// set_recording_dir, set_sync_dir), so a subverted renderer or a hostile imported settings
+// set_recording_dir, set_sync_dir, set_backup_dir), so a subverted renderer or a hostile imported settings
 // file cannot grant itself write or delete authority over a folder of its choosing.
-pub(crate) const PROTECTED_FOLDER_KEYS: [&str; 4] = ["screenshotDir", "videoExportDir", "recordingDir", "syncDir"];
+pub(crate) const PROTECTED_FOLDER_KEYS: [&str; 5] = ["screenshotDir", "videoExportDir", "recordingDir", "syncDir", "backupDir"];
 
 pub(crate) fn is_protected_folder_key(key: &str) -> bool {
     PROTECTED_FOLDER_KEYS.contains(&key)

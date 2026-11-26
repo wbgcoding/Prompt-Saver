@@ -1,9 +1,9 @@
 // Prompt editor modal: drafts, variable helpers, diff and history, file preview and dialogs.
 import { $, assignModalState, autoGrow, closeColorPop, COLORS, convertFileSrc, disarmButton, errToast, flag, HISTORY_PREVIEW_LEN, ICON_DOWN, ICON_FILE, ICON_PDF, ICON_TRASH, ICON_UP, inputEl, invoke, LANG, libraryEl, listen, modal, modalState, openColorPop, optFlag, PDF_EXT, prompts, putIcon, saveBtn, t, toast, txt } from "./core.js";
 import { EDITOR_DRAFT_SECS, ROTATE_MAX_ENTRIES } from "./copyDefaults.js";
-import { DYN_VARS, dynToken, extractVars, hasEmptyVarToken, readFixedVars, resolveVars, saveFixedVars } from "./promptVars.js";
+import { DYN_VARS, dynToken, extractVars, hasEmptyVarToken, resolveVars } from "./promptVars.js";
 import { ATTACH_PREVIEW_KB } from "./expertConfig.js";
-import { EXPERT_DROPDOWNS, renderExpert } from "./expertMenu.js";
+import { EXPERT_DROPDOWNS } from "./expertMenu.js";
 import { normSize } from "./settingsPanel.js";
 import { closeTagSuggest, renderTagChips, resetTagQuickAdd } from "./tags.js";
 import { bindHotkeyField, HOTKEY_ERRORS, hotkeyMessage, promptHotkeysOn, renderPromptHotkey, setPromptHotkey, showHotkeyError } from "./hotkeys.js";
@@ -228,91 +228,6 @@ export function insertHelperVar() {
   insertVarToken(opts.length ? `${name}|${opts.join(",")}` : name);
   nameEl.value = "";
   optsEl.value = "";
-}
-
-// The expert menu's own list editor for varFixed: one row per fixed value
-// (name, its value, a delete button) plus an add row. Empty by default.
-export function varFixedListRow() {
-  const wrap = document.createElement("div");
-  wrap.className = "field var-fixed-field";
-  // The switch above only carries the on/off label: this list is its own
-  // widget, so it gets its own small heading rather than relying on that.
-  const heading = document.createElement("div");
-  heading.className = "var-fixed-heading";
-  heading.textContent = t("expGroupVarFixed");
-  wrap.appendChild(heading);
-  const fixed = readFixedVars();
-  const names = Object.keys(fixed).sort((a, b) => a.localeCompare(b));
-  const list = document.createElement("div");
-  list.className = "var-fixed-list";
-  for (const name of names) {
-    const row = document.createElement("div");
-    row.className = "var-fixed-row";
-    const nameEl = document.createElement("span");
-    nameEl.className = "var-fixed-name";
-    nameEl.textContent = name; // textContent: a variable name is never markup
-    const valueEl = document.createElement("input");
-    valueEl.type = "text";
-    valueEl.className = "modal-input var-fixed-value";
-    valueEl.setAttribute("aria-label", name);
-    valueEl.value = fixed[name];
-    valueEl.addEventListener("change", () => {
-      const next = { ...readFixedVars() };
-      const v = valueEl.value.trim();
-      if (v) next[name] = v; else delete next[name]; // cleared value = removed row
-      saveFixedVars(next);
-      renderExpert();
-    });
-    const del = document.createElement("button");
-    del.type = "button";
-    del.className = "icon-btn var-fixed-del";
-    del.title = t("varFixedRemove");
-    del.setAttribute("aria-label", t("varFixedRemove"));
-    putIcon(del, ICON_TRASH);
-    del.addEventListener("click", () => {
-      const next = { ...readFixedVars() };
-      delete next[name];
-      saveFixedVars(next);
-      renderExpert();
-    });
-    row.append(nameEl, valueEl, del);
-    list.appendChild(row);
-  }
-  wrap.appendChild(list);
-  if (!names.length) {
-    const hint = document.createElement("div");
-    hint.className = "hint var-fixed-empty";
-    hint.textContent = t("varFixedEmpty");
-    wrap.appendChild(hint);
-  }
-  const addRow = document.createElement("div");
-  addRow.className = "var-fixed-add";
-  const addName = document.createElement("input");
-  addName.type = "text";
-  addName.className = "modal-input var-fixed-add-name";
-  addName.placeholder = t("varFixedNamePh");
-  const addValue = document.createElement("input");
-  addValue.type = "text";
-  addValue.className = "modal-input var-fixed-add-value";
-  addValue.placeholder = t("varFixedValuePh");
-  const addBtn = document.createElement("button");
-  addBtn.type = "button";
-  addBtn.className = "ghost-btn var-fixed-add-btn";
-  addBtn.textContent = t("varFixedAdd");
-  const commitAdd = () => {
-    const name = cleanVarPart(addName.value);
-    const value = addValue.value.trim();
-    if (!name || !value) { (name ? addValue : addName).focus(); return; }
-    saveFixedVars({ ...readFixedVars(), [name]: value });
-    renderExpert();
-  };
-  addBtn.addEventListener("click", commitAdd);
-  for (const el of [addName, addValue]) {
-    el.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); commitAdd(); } });
-  }
-  addRow.append(addName, addValue, addBtn);
-  wrap.appendChild(addRow);
-  return wrap;
 }
 
 // Only the text side (name/text/variants) is drafted; an attached image stays with the prompt

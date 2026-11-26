@@ -113,20 +113,20 @@ pub(crate) fn accept_dir_setting(dir: &str, default_dir: &Path, purpose: &str) -
 // used for. An unknown purpose has no title on purpose: pick_folder refuses
 // it before any dialog opens.
 pub(crate) fn folder_picker_title(purpose: &str, lang: &str) -> Option<&'static str> {
-    // Order: screenshot, videoExport, recording, sync, data.
-    let titles: [&'static str; 5] = match lang {
-        "de" => ["Screenshot-Ordner wählen", "Exportordner für Videos wählen", "Aufnahmeordner wählen", "Sync-Ordner wählen", "Datenordner wählen"],
-        "es" => ["Elegir la carpeta de capturas de pantalla", "Elegir la carpeta de exportación de vídeo", "Elegir la carpeta de grabaciones", "Elegir la carpeta de sincronización", "Elegir la carpeta de datos"],
-        "it" => ["Scegli la cartella degli screenshot", "Scegli la cartella di esportazione dei video", "Scegli la cartella delle registrazioni", "Scegli la cartella di sincronizzazione", "Scegli la cartella dei dati"],
-        "pt" => ["Escolher a pasta das capturas de ecrã", "Escolher a pasta de exportação de vídeo", "Escolher a pasta das gravações", "Escolher a pasta de sincronização", "Escolher a pasta de dados"],
-        "pl" => ["Wybierz folder zrzutów ekranu", "Wybierz folder eksportu wideo", "Wybierz folder nagrań", "Wybierz folder synchronizacji", "Wybierz folder danych"],
-        "zh" => ["选择截图文件夹", "选择视频导出文件夹", "选择录制文件夹", "选择同步文件夹", "选择数据文件夹"],
-        "ja" => ["スクリーンショットのフォルダーを選択", "動画の書き出し先フォルダーを選択", "録画フォルダーを選択", "同期フォルダーを選択", "データフォルダーを選択"],
-        "nl" => ["Kies de map voor screenshots", "Kies de exportmap voor video's", "Kies de opnamemap", "Kies de synchronisatiemap", "Kies de gegevensmap"],
-        "tr" => ["Ekran görüntüsü klasörünü seçin", "Video dışa aktarma klasörünü seçin", "Kayıt klasörünü seçin", "Eşitleme klasörünü seçin", "Veri klasörünü seçin"],
-        "ro" => ["Alegeți folderul pentru capturi de ecran", "Alegeți folderul de export video", "Alegeți folderul pentru înregistrări", "Alegeți folderul de sincronizare", "Alegeți folderul de date"],
-        "fr" => ["Choisir le dossier des captures d'écran", "Choisir le dossier d'export des vidéos", "Choisir le dossier des enregistrements", "Choisir le dossier de synchronisation", "Choisir le dossier des données"],
-        _ => ["Choose the screenshot folder", "Choose the video export folder", "Choose the recording folder", "Choose the sync folder", "Choose the data folder"],
+    // Order: screenshot, videoExport, recording, sync, data, backups.
+    let titles: [&'static str; 6] = match lang {
+        "de" => ["Screenshot-Ordner wählen", "Exportordner für Videos wählen", "Aufnahmeordner wählen", "Sync-Ordner wählen", "Datenordner wählen", "Sicherungsordner wählen"],
+        "es" => ["Elegir la carpeta de capturas de pantalla", "Elegir la carpeta de exportación de vídeo", "Elegir la carpeta de grabaciones", "Elegir la carpeta de sincronización", "Elegir la carpeta de datos", "Elegir la carpeta de copias de seguridad"],
+        "it" => ["Scegli la cartella degli screenshot", "Scegli la cartella di esportazione dei video", "Scegli la cartella delle registrazioni", "Scegli la cartella di sincronizzazione", "Scegli la cartella dei dati", "Scegli la cartella dei backup"],
+        "pt" => ["Escolher a pasta das capturas de ecrã", "Escolher a pasta de exportação de vídeo", "Escolher a pasta das gravações", "Escolher a pasta de sincronização", "Escolher a pasta de dados", "Escolher a pasta das cópias de segurança"],
+        "pl" => ["Wybierz folder zrzutów ekranu", "Wybierz folder eksportu wideo", "Wybierz folder nagrań", "Wybierz folder synchronizacji", "Wybierz folder danych", "Wybierz folder kopii zapasowych"],
+        "zh" => ["选择截图文件夹", "选择视频导出文件夹", "选择录制文件夹", "选择同步文件夹", "选择数据文件夹", "选择备份文件夹"],
+        "ja" => ["スクリーンショットのフォルダーを選択", "動画の書き出し先フォルダーを選択", "録画フォルダーを選択", "同期フォルダーを選択", "データフォルダーを選択", "バックアップのフォルダーを選択"],
+        "nl" => ["Kies de map voor screenshots", "Kies de exportmap voor video's", "Kies de opnamemap", "Kies de synchronisatiemap", "Kies de gegevensmap", "Kies de back-upmap"],
+        "tr" => ["Ekran görüntüsü klasörünü seçin", "Video dışa aktarma klasörünü seçin", "Kayıt klasörünü seçin", "Eşitleme klasörünü seçin", "Veri klasörünü seçin", "Yedek klasörünü seçin"],
+        "ro" => ["Alegeți folderul pentru capturi de ecran", "Alegeți folderul de export video", "Alegeți folderul pentru înregistrări", "Alegeți folderul de sincronizare", "Alegeți folderul de date", "Alegeți folderul pentru copii de siguranță"],
+        "fr" => ["Choisir le dossier des captures d'écran", "Choisir le dossier d'export des vidéos", "Choisir le dossier des enregistrements", "Choisir le dossier de synchronisation", "Choisir le dossier des données", "Choisir le dossier des sauvegardes"],
+        _ => ["Choose the screenshot folder", "Choose the video export folder", "Choose the recording folder", "Choose the sync folder", "Choose the data folder", "Choose the backup folder"],
     };
     let idx = match purpose {
         "screenshot" => 0,
@@ -134,6 +134,7 @@ pub(crate) fn folder_picker_title(purpose: &str, lang: &str) -> Option<&'static 
         "recording" => 2,
         "sync" => 3,
         "data" => 4,
+        "backups" => 5,
         _ => return None,
     };
     Some(titles[idx])

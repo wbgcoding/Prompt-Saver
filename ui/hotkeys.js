@@ -1,7 +1,7 @@
 // Hotkey recording and the hotkey list.
 import { $, errToast, EXPERT_ACTIONS, flag, flagState, invoke, modal, modalState, prompts, settings, t, toast } from "./core.js";
 import { hotkeyClearX, openAllShortcuts } from "./windowChrome.js";
-import { showExpertPage } from "./expertMenu.js";
+import { showSettingsPage } from "./expertMenu.js";
 
 // The backend parser knows unshifted key names only, while e.key is the character the layout
 // produced (Shift+1 gives "!", AltGr+Q gives "@"). Punctuation keys are named by the Windows
@@ -400,7 +400,7 @@ export function renderHotkeysList() {
 export function bindHotkeys() {
   $("hotkey-list-btn").addEventListener("click", openAllShortcuts);
   EXPERT_ACTIONS["voice-hotkey-set"] = () => {
-    showExpertPage(false);
+    showSettingsPage("main");
     openAllShortcuts();
   };
   $("hotkeys-search").addEventListener("input", renderHotkeysList);

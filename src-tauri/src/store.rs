@@ -2186,6 +2186,7 @@ pub(crate) fn load_store_without_sweeps(app: &AppHandle) -> Store {
 
 pub(crate) fn load_store(app: &AppHandle) -> Store {
     let store = load_store_inner(app);
+    remember_backup_dir_choice(&store.settings);
     // The windows read media through the asset protocol, whose static scope allows nothing: the
     // folders and attachments of the store just loaded are allowed here (startup, folder switch,
     // restore and lock takeover all load through this).

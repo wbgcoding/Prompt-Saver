@@ -555,45 +555,6 @@
     </div>
   </div>
 
-  <!-- Backups: settings, diagnostics and the restore list (opened from settings) -->
-  <div id="backup-modal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="backup-modal-title">
-    <div class="modal">
-      <div class="modal-head">
-        <h2 id="backup-modal-title" class="modal-title" data-i18n="settingsBackupBtn">Backup manager</h2>
-        <button id="backup-close" class="icon-btn" data-i18n-aria="close">
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-            <path fill="currentColor" d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4Z"/>
-          </svg>
-        </button>
-      </div>
-      <div class="backup-body">
-        <!-- Three sections in this fixed order: backups, then storage, then
-             retention. Each heading is built by its own render function and IS
-             the collapse head for its whole section. -->
-        <div id="backup-panel" class="expert-custom"></div>
-        <div id="storage-panel" class="expert-custom"></div>
-        <div id="retention-panel" class="expert-custom"></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Usage statistics: opened from settings -->
-  <div id="stats-modal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="stats-modal-title">
-    <div class="modal">
-      <div class="modal-head">
-        <h2 id="stats-modal-title" class="modal-title" data-i18n="statsSection">Usage statistics</h2>
-        <button id="stats-close" class="icon-btn" data-i18n-aria="close">
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-            <path fill="currentColor" d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4Z"/>
-          </svg>
-        </button>
-      </div>
-      <div class="stats-body">
-        <div id="stats-panel" class="expert-custom"></div>
-      </div>
-    </div>
-  </div>
-
   <!-- Prompt library: every saved prompt, click to edit -->
   <div id="library" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="library-title" data-tab="prompts">
     <div class="modal">
@@ -1084,6 +1045,25 @@
         <!-- Tab bar stays fixed; only the rows below scroll. Both built by JS. -->
         <div id="expert-tabs-bar"></div>
         <div id="expert-flags"></div>
+      </div>
+      <!-- Backups: settings, retention and one closed troubleshooting section holding the storage
+           breakdown (with the error log) and the restore list. A page of this dialog like the
+           expert menu, left with the shared back arrow. Each heading is built by its own render
+           function and IS the collapse head for its whole section. -->
+      <div id="settings-backup" class="backup-body hidden">
+        <div id="backup-panel" class="expert-custom"></div>
+        <div id="retention-panel" class="expert-custom"></div>
+        <div id="troubleshooting-panel" class="expert-custom">
+          <div id="troubleshooting-head-slot"></div>
+          <div id="troubleshooting-body" class="stats-panel-body">
+            <div id="storage-panel" class="expert-custom"></div>
+            <div id="backup-list-host"></div>
+          </div>
+        </div>
+      </div>
+      <!-- Usage statistics: the third page of this dialog -->
+      <div id="settings-stats" class="stats-body hidden">
+        <div id="stats-panel" class="expert-custom"></div>
       </div>
     </div>
   </div>
