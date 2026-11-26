@@ -68,8 +68,9 @@ mod app_state;
 mod diff_writes;
 mod backup_dir;
 mod data_lock;
-// The data-folder lock is process-wide state; the command-line tests serialize on the same guard.
-pub(crate) use data_lock::DdlockGuard;
+mod cli_tests;
+#[cfg(windows)]
+mod keylog_tests;
 mod backup_import_1;
 mod backup_import_2;
 mod rotation_settings;

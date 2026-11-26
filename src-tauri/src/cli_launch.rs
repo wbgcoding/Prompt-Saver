@@ -7,7 +7,7 @@ use super::*;
 // typo, `help` or a flag in front would otherwise open the window (or hand off to the running
 // instance and exit 0) and a script would read success for a command that never ran. The parser
 // answers an unknown command with exit 1.
-pub(super) fn looks_like_cli(argv: &[String]) -> bool {
+pub(crate) fn looks_like_cli(argv: &[String]) -> bool {
     match argv.first().map(String::as_str) {
         None | Some("") | Some("--minimized") | Some("--demo") | Some("--demo-off") => false,
         Some(a) if a.starts_with('-') => true,
@@ -18,13 +18,13 @@ pub(super) fn looks_like_cli(argv: &[String]) -> bool {
 // How this launch's raw arguments read. A first word that is not valid Unicode can only be a file
 // name, so it is a GUI start; a later one inside a command is refused instead of panicking.
 #[derive(Debug, PartialEq)]
-pub(super) enum LaunchArgs {
+pub(crate) enum LaunchArgs {
     Gui,
     Cli(Vec<String>),
     BadArgument,
 }
 
-pub(super) fn read_launch_args(raw: impl IntoIterator<Item = std::ffi::OsString>) -> LaunchArgs {
+pub(crate) fn read_launch_args(raw: impl IntoIterator<Item = std::ffi::OsString>) -> LaunchArgs {
     let mut argv: Vec<String> = Vec::new();
     let mut non_unicode = false;
     for a in raw {
@@ -121,13 +121,13 @@ pub(crate) fn launch_stays_in_tray() -> bool {
 
 // args_os, not args: an argument that is not valid Unicode (a file opened with the app) must not
 // panic the start before any window exists.
-pub(super) fn has_minimized_flag(args: impl IntoIterator<Item = std::ffi::OsString>) -> bool {
+pub(crate) fn has_minimized_flag(args: impl IntoIterator<Item = std::ffi::OsString>) -> bool {
     args.into_iter().any(|a| a == "--minimized")
 }
 
 // Whether a command line is one of the commands that need the app itself (`screenshot`,
 // `edit-image`) and so start it when none runs. Help and malformed lines are answered as usual.
-pub(super) fn starts_app_for(argv: &[String]) -> bool {
+pub(crate) fn starts_app_for(argv: &[String]) -> bool {
     matches!(run_cmd_of(argv), Some(Cmd::Screenshot | Cmd::EditImage { .. }))
 }
 
@@ -171,7 +171,7 @@ pub(crate) fn check_image_arg(cwd: &Path, raw: &str) -> Result<PathBuf, (i32, St
 }
 
 // The answer to a capture request: exit 0 once the capture was opened, otherwise one stderr line.
-pub(super) fn screenshot_answer(opened: Result<(), String>) -> (i32, String, String) {
+pub(crate) fn screenshot_answer(opened: Result<(), String>) -> (i32, String, String) {
     match opened {
         Ok(()) => (0, String::new(), String::new()),
         Err(e) => {

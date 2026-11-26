@@ -2,12 +2,12 @@ use super::*;
 
 // ---------- Command grammar ----------
 
-pub(super) enum Parsed {
+pub(crate) enum Parsed {
     Help(String),
     Run(Cmd),
 }
 
-pub(super) enum Cmd {
+pub(crate) enum Cmd {
     Version,
     Describe,
     Screenshot,
@@ -81,7 +81,7 @@ pub(crate) fn valid_path_arg(s: &str) -> Result<String, String> {
 // A drive-relative path (`C:out.json`) names the current directory of that drive, which belongs
 // to the process that typed it. A forwarded command would resolve it in the running app's own
 // directory and read or write some other file, so it is refused.
-pub(super) fn resolve_path_arg(cwd: &Path, raw: &str) -> Result<PathBuf, String> {
+pub(crate) fn resolve_path_arg(cwd: &Path, raw: &str) -> Result<PathBuf, String> {
     let p = Path::new(raw);
     if p.is_absolute() {
         Ok(p.to_path_buf())
@@ -153,7 +153,7 @@ impl Args {
     }
 }
 
-pub(super) fn parse(argv: &[String]) -> Result<Parsed, String> {
+pub(crate) fn parse(argv: &[String]) -> Result<Parsed, String> {
     let mut a = Args::new(argv);
     let head = a.next().ok_or_else(|| usage_err("missing command"))?;
     let head = head.as_str();

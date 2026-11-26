@@ -11,12 +11,12 @@ use super::*;
 // cannot create the pipe first and receive this user's command line or answer its second-launch
 // ping. Client and server both go through `pipe_name`, so they always agree. If the SID cannot
 // be read, the plain name is used on both sides; the server-identity check still applies.
-pub(super) fn pipe_name() -> String {
+pub(crate) fn pipe_name() -> String {
     static NAME: std::sync::OnceLock<String> = std::sync::OnceLock::new();
     NAME.get_or_init(|| pipe_name_for(current_user_sid_string().as_deref())).clone()
 }
 
-pub(super) fn pipe_name_for(sid: Option<&str>) -> String {
+pub(crate) fn pipe_name_for(sid: Option<&str>) -> String {
     match sid {
         Some(sid) => format!(r"\\.\pipe\{}-{}-cli", crate::brand::IDENTIFIER, sid),
         None => format!(r"\\.\pipe\{}-cli", crate::brand::IDENTIFIER),
@@ -26,7 +26,7 @@ pub(super) fn pipe_name_for(sid: Option<&str>) -> String {
 // The textual form (`S-1-5-21-...`) of a binary SID: revision, then the 48-bit big-endian
 // identifier authority, then each 32-bit little-endian sub-authority. `None` for anything that
 // is not a well-formed SID.
-pub(super) fn sid_to_string(sid: &[u8]) -> Option<String> {
+pub(crate) fn sid_to_string(sid: &[u8]) -> Option<String> {
     let (&revision, rest) = sid.split_first()?;
     let (&count, rest) = rest.split_first()?;
     let count = count as usize;
@@ -42,7 +42,7 @@ pub(super) fn sid_to_string(sid: &[u8]) -> Option<String> {
     Some(out)
 }
 
-pub(super) fn current_user_sid_string() -> Option<String> {
+pub(crate) fn current_user_sid_string() -> Option<String> {
     use windows::Win32::Foundation::{CloseHandle, HANDLE};
     use windows::Win32::Security::{GetLengthSid, GetTokenInformation, TokenUser, TOKEN_QUERY, TOKEN_USER};
     use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
@@ -64,12 +64,12 @@ pub(super) fn current_user_sid_string() -> Option<String> {
     }
 }
 
-pub(super) const MAX_FRAME_BYTES: usize = 16 * 1024 * 1024;
+pub(crate) const MAX_FRAME_BYTES: usize = 16 * 1024 * 1024;
 // Windows' busy-pipe error code (ERROR_PIPE_BUSY), retried rather than read as "nobody is
 // listening".
-pub(super) const ERROR_PIPE_BUSY: i32 = 231;
-pub(super) const ERROR_FILE_NOT_FOUND: i32 = 2;
-pub(super) const ERROR_ACCESS_DENIED: i32 = 5;
+pub(crate) const ERROR_PIPE_BUSY: i32 = 231;
+pub(crate) const ERROR_FILE_NOT_FOUND: i32 = 2;
+pub(crate) const ERROR_ACCESS_DENIED: i32 = 5;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct PipeRequest {
@@ -78,13 +78,13 @@ pub(super) struct PipeRequest {
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
-pub(super) struct PipeResponse {
-    pub(super) code: i32,
-    pub(super) stdout: String,
-    pub(super) stderr: String,
+pub(crate) struct PipeResponse {
+    pub(crate) code: i32,
+    pub(crate) stdout: String,
+    pub(crate) stderr: String,
 }
 
-pub(super) async fn write_frame<W: tokio::io::AsyncWrite + Unpin>(w: &mut W, bytes: &[u8]) -> std::io::Result<()> {
+pub(crate) async fn write_frame<W: tokio::io::AsyncWrite + Unpin>(w: &mut W, bytes: &[u8]) -> std::io::Result<()> {
     use tokio::io::AsyncWriteExt;
     let len = u32::try_from(bytes.len()).map_err(|_| std::io::Error::new(std::io::ErrorKind::InvalidInput, "frame too large"))?;
     w.write_all(&len.to_le_bytes()).await?;
@@ -92,7 +92,7 @@ pub(super) async fn write_frame<W: tokio::io::AsyncWrite + Unpin>(w: &mut W, byt
     w.flush().await
 }
 
-pub(super) async fn read_frame<R: tokio::io::AsyncRead + Unpin>(r: &mut R, max: usize) -> std::io::Result<Vec<u8>> {
+pub(crate) async fn read_frame<R: tokio::io::AsyncRead + Unpin>(r: &mut R, max: usize) -> std::io::Result<Vec<u8>> {
     use tokio::io::AsyncReadExt;
     let mut len_buf = [0u8; 4];
     r.read_exact(&mut len_buf).await?;
@@ -107,7 +107,7 @@ pub(super) async fn read_frame<R: tokio::io::AsyncRead + Unpin>(r: &mut R, max: 
 
 // What opening the pipe failed with, as far as the launch's next step is concerned.
 #[derive(Debug, PartialEq)]
-pub(super) enum OpenFailure {
+pub(crate) enum OpenFailure {
     // Every server instance is serving someone: an instance exists, so the command must not run
     // beside it.
     Busy,
@@ -119,7 +119,7 @@ pub(super) enum OpenFailure {
     Unreachable,
 }
 
-pub(super) fn classify_open_failure(code: Option<i32>) -> OpenFailure {
+pub(crate) fn classify_open_failure(code: Option<i32>) -> OpenFailure {
     match code {
         Some(ERROR_PIPE_BUSY) => OpenFailure::Busy,
         Some(ERROR_FILE_NOT_FOUND | ERROR_ACCESS_DENIED) => OpenFailure::NoInstance,
@@ -137,7 +137,7 @@ pub(super) async fn try_forward(argv: &[String], cwd: &Path) -> Option<i32> {
     try_forward_at(&pipe_name(), FORWARD_BUSY_WAIT, argv, cwd).await
 }
 
-pub(super) async fn try_forward_at(name: &str, busy_wait: std::time::Duration, argv: &[String], cwd: &Path) -> Option<i32> {
+pub(crate) async fn try_forward_at(name: &str, busy_wait: std::time::Duration, argv: &[String], cwd: &Path) -> Option<i32> {
     use tokio::net::windows::named_pipe::ClientOptions;
     let deadline = std::time::Instant::now() + busy_wait;
     let mut client = loop {
@@ -195,10 +195,10 @@ pub(super) async fn try_forward_at(name: &str, busy_wait: std::time::Duration, a
 
 // How long writing the request into the pipe may take, and how long the finished
 // command is waited for afterwards (a backup, restore or export can run long).
-pub(super) const FORWARD_HANDOFF: std::time::Duration = std::time::Duration::from_secs(5);
-pub(super) const FORWARD_RESULT_WAIT: std::time::Duration = std::time::Duration::from_secs(10 * 60);
+pub(crate) const FORWARD_HANDOFF: std::time::Duration = std::time::Duration::from_secs(5);
+pub(crate) const FORWARD_RESULT_WAIT: std::time::Duration = std::time::Duration::from_secs(10 * 60);
 
-pub(super) enum Forwarded {
+pub(crate) enum Forwarded {
     Answer(PipeResponse),
     NotHandedOver,
     Closed,
@@ -207,7 +207,7 @@ pub(super) enum Forwarded {
 
 // One request/answer round over a connected pipe: the hand-off is bounded by
 // `handoff`; once the request is written, the answer is awaited for up to `wait`.
-pub(super) async fn exchange<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(
+pub(crate) async fn exchange<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(
     pipe: &mut S,
     request: &[u8],
     handoff: std::time::Duration,
@@ -251,7 +251,7 @@ pub(super) const SERVER_RETRY: std::time::Duration = std::time::Duration::from_s
 // command line call to a standalone run beside the live app. A first instance that cannot be
 // created yet (another copy of the app owns the name, and may quit later) is retried, a client
 // that hangs up before it is accepted costs only that one instance, and a failed create backs off.
-pub(super) async fn serve_pipe(
+pub(crate) async fn serve_pipe(
     name: &str,
     retry: std::time::Duration,
     mut on_connection: impl FnMut(tokio::net::windows::named_pipe::NamedPipeServer),
@@ -276,7 +276,7 @@ pub(super) async fn serve_pipe(
 // up before it was accepted, which is no reason to stop serving) and the fresh instance to wait on
 // next. The next instance is queued before the connected one is handed off, so a client that
 // arrives while a request runs is accepted at once instead of racing a busy pipe.
-pub(super) async fn accept_next(
+pub(crate) async fn accept_next(
     server: tokio::net::windows::named_pipe::NamedPipeServer,
     name: &str,
     retry: std::time::Duration,
@@ -296,7 +296,7 @@ pub(super) async fn accept_next(
 }
 
 // A client that connects and never writes must not hold a pipe instance and a task forever.
-pub(super) async fn read_request_frame<R: tokio::io::AsyncRead + Unpin>(r: &mut R, wait: std::time::Duration) -> Option<Vec<u8>> {
+pub(crate) async fn read_request_frame<R: tokio::io::AsyncRead + Unpin>(r: &mut R, wait: std::time::Duration) -> Option<Vec<u8>> {
     tokio::time::timeout(wait, read_frame(r, MAX_FRAME_BYTES)).await.ok()?.ok()
 }
 
@@ -372,7 +372,7 @@ pub(crate) fn mark_exiting() {
 
 pub(super) const PING_EXITING: i32 = 2;
 
-pub(super) fn show_ping_response(reached_main_thread: bool, exiting: bool) -> PipeResponse {
+pub(crate) fn show_ping_response(reached_main_thread: bool, exiting: bool) -> PipeResponse {
     let code = if exiting {
         PING_EXITING
     } else if reached_main_thread {
@@ -384,17 +384,17 @@ pub(super) fn show_ping_response(reached_main_thread: bool, exiting: bool) -> Pi
 }
 
 // Only a success answer proves the instance is alive and showing itself.
-pub(super) fn show_ping_proves_life(frame: &[u8]) -> bool {
+pub(crate) fn show_ping_proves_life(frame: &[u8]) -> bool {
     serde_json::from_slice::<PipeResponse>(frame).map(|r| r.code == 0).unwrap_or(false)
 }
 
 // The running instance is flushing on its way out: it has to finish, never be terminated.
-pub(super) fn show_ping_says_exiting(frame: &[u8]) -> bool {
+pub(crate) fn show_ping_says_exiting(frame: &[u8]) -> bool {
     serde_json::from_slice::<PipeResponse>(frame).map(|r| r.code == PING_EXITING).unwrap_or(false)
 }
 
 // A second launch waits for an instance that announced its exit instead of ending it; only a
 // silent one is treated as hung.
-pub(super) fn wait_instead_of_terminate(answer_says_exiting: bool) -> bool {
+pub(crate) fn wait_instead_of_terminate(answer_says_exiting: bool) -> bool {
     answer_says_exiting
 }

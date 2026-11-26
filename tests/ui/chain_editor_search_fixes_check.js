@@ -4,6 +4,7 @@
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
+const { pathToFileURL } = require("url");
 
 const uiDir = process.env.UI_CHECK_DIR || path.join(__dirname, "..", "..", "ui");
 const read = (name) => fs.readFileSync(path.join(uiDir, name), "utf8").replace(/\r\n/g, "\n");
@@ -272,12 +273,12 @@ section(() => {
 
 // library.js computeLibSearchScore: the query is parsed once per query text, not once per
 // prompt, and a prompt's lowercased fields follow an edit instead of going stale.
-section(() => {
+later(async () => {
   let parses = 0, tokenized = 0;
-  const real = require(path.join(uiDir, "search.js"));
+  const { parseSearchQuery } = await import(pathToFileURL(path.join(uiDir, "search.js")).href);
   const sandbox = scoreSandbox({
     libQuery: "zebra -cat",
-    parseSearchQuery: (raw) => { parses++; return real.parseSearchQuery(raw); },
+    parseSearchQuery: (raw) => { parses++; return parseSearchQuery(raw); },
     fuzzyTokens: (s) => { tokenized++; return s.split(/[^\p{L}\p{N}]+/u).filter(Boolean); },
   });
   const list = Array.from({ length: 50 }, (_, i) => ({ id: "x" + i, name: "Item " + i, text: i % 2 ? "a ZEBRA here" : "plain", file_path: "", variants: [] }));

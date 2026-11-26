@@ -2,17 +2,13 @@
 // Pulls "tag:word" / "var:word" terms (and their "-" negated forms) out of a
 // raw query before the rest of it runs through the existing scoring, so they
 // can be checked as hard conditions instead of scored hints.
-//
-// Loaded as a plain script (like voice.js), so everything here is a bare
-// function/const in module scope. The guarded export at the bottom makes it
-// directly testable from Node without affecting the window build.
 
 const SEARCH_PREFIXES = ["tag", "var"];
 
 // Splits a lowercased, trimmed query into the part that still runs through the normal
 // scoring ("rest") and the tag:/var: hard conditions pulled out of it. Anything else,
 // including a plain "-word" exclusion, stays in "rest" untouched.
-function parseSearchQuery(raw) {
+export function parseSearchQuery(raw) {
   const terms = String(raw || "").split(/\s+/).filter(Boolean);
   const rest = [];
   const conditions = [];
@@ -30,5 +26,3 @@ function parseSearchQuery(raw) {
   }
   return { rest: rest.join(" "), conditions };
 }
-
-if (typeof module !== "undefined") module.exports = { parseSearchQuery, SEARCH_PREFIXES };

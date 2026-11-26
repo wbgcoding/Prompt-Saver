@@ -1,9 +1,5 @@
 // Chain step variable-need check (the chain overview strip in chain.js).
 //
-// Loaded as a plain script (like search.js and voice.js), so everything here is
-// a bare function/const in module scope. The guarded export at the bottom makes
-// it directly testable from Node without affecting the window build.
-//
 // Mirrors the token syntax and reserved-name notation promptVars.js itself uses for
 // prompt variables (VAR_RE, DYN_VARS, DYN_SET), but stays free of flag() and
 // every other piece of app state, so it can be handed a plain list of step
@@ -51,7 +47,7 @@ function chainStepNames(text) {
 // itself (a reserved name), and which of its needs nothing earlier in the
 // chain answers: a name only counts as answered by a STRICTLY earlier step,
 // never by one that comes later.
-function chainVarReport(steps) {
+export function chainVarReport(steps) {
   const seenEarlier = new Set();
   const report = [];
   for (const text of steps || []) {
@@ -63,8 +59,4 @@ function chainVarReport(steps) {
     for (const n of names) seenEarlier.add(n);
   }
   return report;
-}
-
-if (typeof module !== "undefined") {
-  module.exports = { chainVarReport, chainStepNames, chainVarName, chainIsReserved, chainDynName };
 }

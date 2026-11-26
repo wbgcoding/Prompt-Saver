@@ -62,32 +62,32 @@ pub struct KeySidecar {
     pub hold_ms: u32,
 }
 
-fn default_hold_ms() -> u32 {
+pub(super) fn default_hold_ms() -> u32 {
     HOLD_MS
 }
 
 // Ceiling on events per sidecar part. Past it, a gap replaces further events so the
 // overlay still shows that something happened.
-const EVENTS_CAP: usize = 200_000;
+pub(super) const EVENTS_CAP: usize = 200_000;
 
 // Pure state machine turning raw (vk, scan, down, t_ms, blocked) into the stored sidecar
 // shape, free of Windows APIs so it is unit-testable. A blocked key (password field
 // focused, or synthetic input) becomes a gap, never an event.
 #[derive(Default)]
-struct Recorder {
-    sidecar: KeySidecar,
+pub(super) struct Recorder {
+    pub(super) sidecar: KeySidecar,
     in_gap: bool,
     // Whether the latest down of each (vk, scan) was accepted. An up is stored only for a
     // down accepted here; unknown or tainted pairs are treated as blocked. Removed on the
     // matching up.
-    open_downs: std::collections::HashMap<(u32, u32), bool>,
+    pub(super) open_downs: std::collections::HashMap<(u32, u32), bool>,
 }
 
 // Defensive ceiling on open_downs against a flood of distinct keys.
-const OPEN_DOWNS_CAP: usize = 4_096;
+pub(super) const OPEN_DOWNS_CAP: usize = 4_096;
 
 impl Recorder {
-    fn record(&mut self, vk: u32, scan: u32, down: bool, t_ms: u64, blocked: bool) {
+    pub(super) fn record(&mut self, vk: u32, scan: u32, down: bool, t_ms: u64, blocked: bool) {
         let final_blocked = if down {
             if blocked {
                 // A blocked down is removed, not stored; a missing entry already reads as tainted.
@@ -124,28 +124,28 @@ impl Recorder {
 // Pause tracking on the monotonic clock. A key struck while paused is dropped outright,
 // which is stronger than a gap (focus state unknown).
 #[derive(Default)]
-struct ActiveClock {
+pub(super) struct ActiveClock {
     start_abs_ms: u64,
     // Paused spans in monotonic ms; an open span has a None end.
-    pauses: Vec<(u64, Option<u64>)>,
+    pub(super) pauses: Vec<(u64, Option<u64>)>,
 }
 
 impl ActiveClock {
-    fn new(start_abs_ms: u64) -> Self {
+    pub(super) fn new(start_abs_ms: u64) -> Self {
         Self { start_abs_ms, pauses: Vec::new() }
     }
 
-    fn rebase(&mut self, start_abs_ms: u64) {
+    pub(super) fn rebase(&mut self, start_abs_ms: u64) {
         self.start_abs_ms = start_abs_ms;
     }
 
-    fn pause(&mut self, now: u64) {
+    pub(super) fn pause(&mut self, now: u64) {
         if !matches!(self.pauses.last(), Some((_, None))) {
             self.pauses.push((now, None));
         }
     }
 
-    fn resume(&mut self, now: u64) {
+    pub(super) fn resume(&mut self, now: u64) {
         if let Some(last) = self.pauses.last_mut() {
             if last.1.is_none() {
                 last.1 = Some(now);
@@ -155,12 +155,12 @@ impl ActiveClock {
 
     // Judged by the key's own timestamp, not the current state, so a key queued before a
     // pause is not dropped when the consumer is late.
-    fn is_paused_at(&self, t_ms: u64) -> bool {
+    pub(super) fn is_paused_at(&self, t_ms: u64) -> bool {
         self.pauses.iter().any(|(s, e)| t_ms >= *s && e.is_none_or(|e| t_ms < e))
     }
 
     // Active elapsed ms at t_ms with paused spans removed, the same basis as the video track.
-    fn active_ms(&self, t_ms: u64) -> u64 {
+    pub(super) fn active_ms(&self, t_ms: u64) -> u64 {
         let mut paused = 0u64;
         for (s, e) in &self.pauses {
             if *s >= t_ms {
@@ -175,12 +175,12 @@ impl ActiveClock {
 
 // SETTLE_MS: a focus check must have started this long after a key to speak for it.
 // GUARD_MS: nothing is trusted this close to a focus-change arrival.
-const SETTLE_MS: u64 = 300;
-const GUARD_MS: u64 = 300;
+pub(super) const SETTLE_MS: u64 = 300;
+pub(super) const GUARD_MS: u64 = 300;
 
 // Focus identity poll interval while keys are pending, to catch focus changes that UI
 // Automation did not report.
-const FOCUS_POLL_MS: u64 = 50;
+pub(super) const FOCUS_POLL_MS: u64 = 50;
 
 // Cap on raw keys waiting for a verdict. Reaching it means verdicts are not keeping up,
 // so everything is gapped.
@@ -196,7 +196,7 @@ const IDLE_PRUNE_MS: u64 = 1_000;
 // no element, a failed read or an unrecognized type. Text and NonText resolve to the same
 // verdict; Password and Unknown gap.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum FieldClass {
+pub(super) enum FieldClass {
     Password,
     Text,
     NonText,
@@ -206,7 +206,7 @@ enum FieldClass {
 // A resolved key's fate. Gap is unconditional; Allow covers Text and NonText and is still
 // subject to the opt-in shortcuts-only filter in resolve_verdict.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Verdict {
+pub(super) enum Verdict {
     Gap,
     Allow,
 }
@@ -215,40 +215,40 @@ enum Verdict {
 // arrivals, both on the mono_ms() clock. Keyed by time, not HWND: Chromium, Electron,
 // WebView2, WPF and UWP host a whole page in one HWND.
 #[derive(Default)]
-struct Ledger {
-    checks: Vec<(u64, FieldClass)>, // (start_ms, class)
-    arrivals: Vec<u64>,
+pub(super) struct Ledger {
+    pub(super) checks: Vec<(u64, FieldClass)>, // (start_ms, class)
+    pub(super) arrivals: Vec<u64>,
     // Set when the focus-changed handler could not be registered: nothing can prove a key
     // clean, so everything gaps. See gap_everything.
-    fail_closed: bool,
+    pub(super) fail_closed: bool,
 }
 
 // Hard ceiling on ledger size on top of GUARD_MS pruning. Reaching it gaps everything and
 // drops the history.
-const LEDGER_HARD_CAP: usize = 20_000;
+pub(super) const LEDGER_HARD_CAP: usize = 20_000;
 
 impl Ledger {
-    fn push_check(&mut self, start_ms: u64, class: FieldClass) {
+    pub(super) fn push_check(&mut self, start_ms: u64, class: FieldClass) {
         let pos = self.checks.partition_point(|(t, _)| *t <= start_ms);
         self.checks.insert(pos, (start_ms, class));
         self.enforce_cap();
     }
 
-    fn push_arrival(&mut self, arrival_ms: u64) {
+    pub(super) fn push_arrival(&mut self, arrival_ms: u64) {
         let pos = self.arrivals.partition_point(|t| *t <= arrival_ms);
         self.arrivals.insert(pos, arrival_ms);
         self.enforce_cap();
     }
 
     // Called when registering the focus-changed handler failed. Every key gaps from here on.
-    fn gap_everything(&mut self) {
+    pub(super) fn gap_everything(&mut self) {
         self.fail_closed = true;
     }
 
     // Checked on every push, from both threads that add to the ledger, so a flood of focus
     // changes is caught even with no keys pending. After fail_closed nothing is read again,
     // so dropping the history is safe.
-    fn enforce_cap(&mut self) {
+    pub(super) fn enforce_cap(&mut self) {
         if self.checks.len() + self.arrivals.len() > LEDGER_HARD_CAP {
             self.gap_everything();
             self.checks.clear();
@@ -268,7 +268,7 @@ impl Ledger {
 
     // Drops checks and arrivals older than the oldest pending key's GUARD_MS window, so
     // verdict scans stay short.
-    fn prune(&mut self, cutoff_ms: u64) {
+    pub(super) fn prune(&mut self, cutoff_ms: u64) {
         let ci = self.checks.partition_point(|(t, _)| *t < cutoff_ms);
         self.checks.drain(0..ci);
         let ai = self.arrivals.partition_point(|t| *t < cutoff_ms);
@@ -289,7 +289,7 @@ impl Ledger {
     // Blind window around a focus-change arrival: GUARD_MS before through SETTLE_MS after,
     // unconditional. UI Automation can lag the real focus change (Chromium, Electron and
     // WebView2 update their accessibility trees asynchronously).
-    fn in_blind_window(&self, t: u64) -> bool {
+    pub(super) fn in_blind_window(&self, t: u64) -> bool {
         self.arrivals.iter().any(|a| t >= a.saturating_sub(GUARD_MS) && t <= a.saturating_add(SETTLE_MS))
     }
 }
@@ -297,7 +297,7 @@ impl Ledger {
 // The binding verdict. Gap is unconditional; Allow is subject to the shortcuts-only
 // filter; None means not enough information yet, so the key stays pending (verdict_at_stop
 // gaps it at the end). Unknown gaps like Password.
-fn verdict(ledger: &Ledger, t: u64, injected: bool) -> Option<Verdict> {
+pub(super) fn verdict(ledger: &Ledger, t: u64, injected: bool) -> Option<Verdict> {
     if injected || ledger.fail_closed {
         return Some(Verdict::Gap);
     }
@@ -320,18 +320,18 @@ fn verdict(ledger: &Ledger, t: u64, injected: bool) -> Option<Verdict> {
 // A key's VK, scan code and extended flag plus its modifier state, bundled to keep
 // argument counts down.
 #[derive(Clone, Copy)]
-struct KeyId {
-    vk: u32,
-    scan: u32,
-    extended: bool,
-    ctrl: bool,
-    alt: bool,
-    win: bool,
+pub(super) struct KeyId {
+    pub(super) vk: u32,
+    pub(super) scan: u32,
+    pub(super) extended: bool,
+    pub(super) ctrl: bool,
+    pub(super) alt: bool,
+    pub(super) win: bool,
 }
 
 // Turns a Verdict into the gap boolean for Recorder::record. An Allow is still gapped when
 // keyOverlayShortcutsOnly is on and the key is not a shortcut or navigation key.
-fn resolve_verdict(v: Verdict, shortcuts_only: bool, id: KeyId) -> bool {
+pub(super) fn resolve_verdict(v: Verdict, shortcuts_only: bool, id: KeyId) -> bool {
     match v {
         Verdict::Gap => true,
         Verdict::Allow => shortcuts_only && !is_kept_by_shortcuts_only(id.vk, id.scan, id.extended, id.ctrl, id.alt, id.win),
@@ -339,7 +339,7 @@ fn resolve_verdict(v: Verdict, shortcuts_only: bool, id: KeyId) -> bool {
 }
 
 // Used once the capture is stopping: a key still undecided is gapped.
-fn verdict_at_stop(ledger: &Ledger, t: u64, injected: bool, id: KeyId, shortcuts_only: bool) -> bool {
+pub(super) fn verdict_at_stop(ledger: &Ledger, t: u64, injected: bool, id: KeyId, shortcuts_only: bool) -> bool {
     match verdict(ledger, t, injected) {
         Some(v) => resolve_verdict(v, shortcuts_only, id),
         None => true,
@@ -351,34 +351,34 @@ pub(crate) fn past_cutoff(t_ms: u64, cutoff: Option<u64>) -> bool {
     cutoff.is_some_and(|c| t_ms >= c)
 }
 
-struct RawKey {
-    vk: u32,
+pub(super) struct RawKey {
+    pub(super) vk: u32,
     // Scan code alongside the VK: left/right Ctrl, Shift and Alt share a VK, so down/up
     // matching uses the pair.
-    scan: u32,
+    pub(super) scan: u32,
     // LLKHF_EXTENDED: set for the nav cluster and right-hand Ctrl/Alt, clear for the numpad.
     // With the scan code it tells a numpad key (NumLock off) from the real nav cluster.
-    extended: bool,
-    down: bool,
-    t_ms: u64,
+    pub(super) extended: bool,
+    pub(super) down: bool,
+    pub(super) t_ms: u64,
     // LLKHF_INJECTED: synthetic SendInput (password managers, remote control). Always gapped.
-    injected: bool,
+    pub(super) injected: bool,
     // Modifiers held at this key's own timestamp; used only by the shortcuts-only filter.
-    ctrl: bool,
-    alt: bool,
-    win: bool,
+    pub(super) ctrl: bool,
+    pub(super) alt: bool,
+    pub(super) win: bool,
     // Set by the consumer's focus poll when the key falls in a span it cannot vouch for (a
     // focus change, or the poll ran late). Gaps unconditionally.
-    forced_gap: bool,
+    pub(super) forced_gap: bool,
 }
 
 // Tab, Enter and Esc often move focus without an immediate UI Automation event, so the
 // consumer counts their key-down as a focus arrival to cover the blind window.
-const VK_TAB: u32 = 0x09;
-const VK_RETURN: u32 = 0x0D;
-const VK_ESCAPE: u32 = 0x1B;
+pub(super) const VK_TAB: u32 = 0x09;
+pub(super) const VK_RETURN: u32 = 0x0D;
+pub(super) const VK_ESCAPE: u32 = 0x1B;
 
-fn is_focus_moving_key(vk: u32) -> bool {
+pub(super) fn is_focus_moving_key(vk: u32) -> bool {
     matches!(vk, VK_TAB | VK_RETURN | VK_ESCAPE)
 }
 
@@ -387,7 +387,7 @@ fn is_focus_moving_key(vk: u32) -> bool {
 const VK_BACK: u32 = 0x08;
 const VK_DELETE: u32 = 0x2E;
 const VK_INSERT: u32 = 0x2D;
-const VK_LEFT: u32 = 0x25;
+pub(super) const VK_LEFT: u32 = 0x25;
 const VK_UP: u32 = 0x26;
 const VK_RIGHT: u32 = 0x27;
 const VK_DOWN: u32 = 0x28;
@@ -398,7 +398,7 @@ const VK_NEXT: u32 = 0x22; // Page Down
 const VK_F1: u32 = 0x70;
 const VK_F24: u32 = 0x87; // VK_F1..=VK_F24 is contiguous in Windows' VK space
 
-fn is_nav_or_edit_key(vk: u32) -> bool {
+pub(super) fn is_nav_or_edit_key(vk: u32) -> bool {
     matches!(vk, VK_RETURN | VK_TAB | VK_ESCAPE | VK_BACK | VK_DELETE | VK_INSERT | VK_LEFT | VK_UP | VK_RIGHT | VK_DOWN | VK_HOME | VK_END | VK_PRIOR | VK_NEXT)
         || (VK_F1..=VK_F24).contains(&vk)
 }
@@ -417,23 +417,23 @@ const VK_SHIFT: u32 = 0x10;
 const VK_LSHIFT: u32 = 0xA0;
 const VK_RSHIFT: u32 = 0xA1;
 
-fn is_ctrl_vk(vk: u32) -> bool {
+pub(super) fn is_ctrl_vk(vk: u32) -> bool {
     matches!(vk, VK_CONTROL | VK_LCONTROL | VK_RCONTROL)
 }
 
-fn is_alt_vk(vk: u32) -> bool {
+pub(super) fn is_alt_vk(vk: u32) -> bool {
     matches!(vk, VK_MENU | VK_LMENU | VK_RMENU)
 }
 
-fn is_win_vk(vk: u32) -> bool {
+pub(super) fn is_win_vk(vk: u32) -> bool {
     matches!(vk, VK_LWIN | VK_RWIN)
 }
 
-fn is_shift_vk(vk: u32) -> bool {
+pub(super) fn is_shift_vk(vk: u32) -> bool {
     matches!(vk, VK_SHIFT | VK_LSHIFT | VK_RSHIFT)
 }
 
-fn is_modifier_vk(vk: u32) -> bool {
+pub(super) fn is_modifier_vk(vk: u32) -> bool {
     is_ctrl_vk(vk) || is_alt_vk(vk) || is_win_vk(vk) || is_shift_vk(vk)
 }
 
@@ -445,17 +445,17 @@ const VK_DIVIDE: u32 = 0x6F; // VK_NUMPAD0..=VK_DIVIDE is contiguous
 const NUMPAD_SCAN_MIN: u32 = 0x47;
 const NUMPAD_SCAN_MAX: u32 = 0x53; // inclusive of 0x4E, Numpad +
 
-fn is_numpad_scan(scan: u32, extended: bool) -> bool {
+pub(super) fn is_numpad_scan(scan: u32, extended: bool) -> bool {
     !extended && (NUMPAD_SCAN_MIN..=NUMPAD_SCAN_MAX).contains(&scan)
 }
 
-fn is_numpad_vk(vk: u32) -> bool {
+pub(super) fn is_numpad_vk(vk: u32) -> bool {
     (VK_NUMPAD0..=VK_DIVIDE).contains(&vk)
 }
 
 // Whether Alt plus this key may be a step of Alt+Numpad character entry (decimal or hex).
 // Matches the VK (NumLock on) or the scan code (NumLock off).
-fn is_alt_numpad_entry(vk: u32, scan: u32, extended: bool) -> bool {
+pub(super) fn is_alt_numpad_entry(vk: u32, scan: u32, extended: bool) -> bool {
     is_numpad_vk(vk) || is_numpad_scan(scan, extended)
 }
 
@@ -463,7 +463,7 @@ fn is_alt_numpad_entry(vk: u32, scan: u32, extended: bool) -> bool {
 // Ctrl, Alt or Win. Bare Ctrl+Alt is AltGr and counts as typing. Alt over a numpad key
 // composes a character, so it is checked before the nav-key allow (they share VKs).
 // Letters, digits, punctuation and Shift+char are dropped.
-fn is_kept_by_shortcuts_only(vk: u32, scan: u32, extended: bool, ctrl: bool, alt: bool, win: bool) -> bool {
+pub(super) fn is_kept_by_shortcuts_only(vk: u32, scan: u32, extended: bool, ctrl: bool, alt: bool, win: bool) -> bool {
     if alt && !ctrl && !win && is_alt_numpad_entry(vk, scan, extended) {
         return false;
     }
@@ -494,14 +494,14 @@ fn modifiers_slot() -> &'static Mutex<ModifierState> {
 
 // A synthetic (SendInput) modifier event never updates the tracked state, or a script
 // could hold a modifier "on" forever or mask a real modifier's up.
-fn should_track_modifier_event(injected: bool) -> bool {
+pub(super) fn should_track_modifier_event(injected: bool) -> bool {
     !injected
 }
 
 // The tracked state can go stale (a key-up the hook never saw, e.g. an elevated window or
 // the secure desktop during Win+L). A modifier counts as held only if the tracked state
 // and GetAsyncKeyState agree; any doubt means not held.
-fn confirm_modifier(tracked: bool, async_down: bool) -> bool {
+pub(super) fn confirm_modifier(tracked: bool, async_down: bool) -> bool {
     tracked && async_down
 }
 
@@ -517,13 +517,13 @@ type RawSlot = Mutex<Option<(u64, SyncSender<RawKey>)>>;
 static RAW_TX: OnceLock<RawSlot> = OnceLock::new();
 static CAPTURE_SEQ: AtomicU64 = AtomicU64::new(0);
 
-fn raw_tx_slot() -> &'static RawSlot {
+pub(super) fn raw_tx_slot() -> &'static RawSlot {
     RAW_TX.get_or_init(|| Mutex::new(None))
 }
 
 // Empties the slot only while it still holds this capture's sender: a capture started in the
 // meantime (its hook installed during this one's teardown) keeps its own.
-fn clear_raw_tx_if_owner(id: u64) {
+pub(super) fn clear_raw_tx_if_owner(id: u64) {
     let mut slot = raw_tx_slot().lock().unwrap_or_else(|e| e.into_inner());
     if slot.as_ref().is_some_and(|(owner, _)| *owner == id) {
         *slot = None;
@@ -616,7 +616,7 @@ fn focus_identity(uia: &Option<IUIAutomation>) -> (HWND, Option<IUIAutomationEle
     (focused_hwnd(), element)
 }
 
-fn focus_identity_changed(
+pub(super) fn focus_identity_changed(
     uia: &Option<IUIAutomation>,
     prev: &(HWND, Option<IUIAutomationElement>),
     cur: &(HWND, Option<IUIAutomationElement>),
@@ -635,7 +635,7 @@ fn focus_identity_changed(
 
 // Fails closed: any doubt (UI Automation unreachable, a failed call, no focused window)
 // counts as a password field. Takes the element fetched once by the caller.
-fn is_password_field(hwnd: HWND, el: Option<&IUIAutomationElement>) -> bool {
+pub(super) fn is_password_field(hwnd: HWND, el: Option<&IUIAutomationElement>) -> bool {
     let uia_password = el.and_then(|el| unsafe { el.CurrentIsPassword() }.ok());
     match uia_password {
         None => return true, // UI Automation unreachable: doubt means password.
@@ -654,7 +654,7 @@ fn is_password_field(hwnd: HWND, el: Option<&IUIAutomationElement>) -> bool {
 // FieldClass::NonText). A bare Pane/Window/Custom/Group, an unknown type or a failed read
 // falls through, because custom-drawn terminals, remote-session windows and Qt/Java/game
 // windows expose no accessibility patterns and must not count as non-text.
-fn is_non_text_control_type(control_type: UIA_CONTROLTYPE_ID) -> bool {
+pub(super) fn is_non_text_control_type(control_type: UIA_CONTROLTYPE_ID) -> bool {
     control_type == UIA_ButtonControlTypeId
         || control_type == UIA_CheckBoxControlTypeId
         || control_type == UIA_RadioButtonControlTypeId
@@ -674,7 +674,7 @@ fn is_non_text_control_type(control_type: UIA_CONTROLTYPE_ID) -> bool {
 // evidence (Edit/Document type, editable ValuePattern, or any TextPattern). NonText needs
 // an allow-listed control type and no pattern proving otherwise. Everything else,
 // including doubt, is Unknown and gaps.
-fn classify_control(el: Option<&IUIAutomationElement>) -> FieldClass {
+pub(super) fn classify_control(el: Option<&IUIAutomationElement>) -> FieldClass {
     let Some(el) = el else { return FieldClass::Unknown };
     let Ok(control_type) = (unsafe { el.CurrentControlType() }) else {
         return FieldClass::Unknown;
@@ -702,7 +702,7 @@ fn classify_control(el: Option<&IUIAutomationElement>) -> FieldClass {
 // The full classification of an identity fetched once by the caller, so a focus change
 // between two reads cannot hand the checks two different elements. Password takes
 // priority; everything else goes through classify_control.
-fn classify_identity(identity: &(HWND, Option<IUIAutomationElement>)) -> FieldClass {
+pub(super) fn classify_identity(identity: &(HWND, Option<IUIAutomationElement>)) -> FieldClass {
     let (hwnd, el) = identity;
     if is_password_field(*hwnd, el.as_ref()) {
         return FieldClass::Password;
@@ -715,7 +715,7 @@ fn classify_identity(identity: &(HWND, Option<IUIAutomationElement>)) -> FieldCl
 // first and last read, the queried elements may belong to the field the user left, so the
 // result is forced to Password and the bool tells the caller to push an arrival at the
 // check's start.
-fn classify_checked(uia: &Option<IUIAutomation>) -> (FieldClass, bool) {
+pub(super) fn classify_checked(uia: &Option<IUIAutomation>) -> (FieldClass, bool) {
     let before = focus_identity(uia);
     let class = classify_identity(&before);
     let after = focus_identity(uia);
@@ -755,25 +755,25 @@ impl IUIAutomationFocusChangedEventHandler_Impl for FocusHandler_Impl {
 
 // How long the consumer may block in recv_timeout while a key is pending: until the front
 // key's settle deadline or the next focus poll, whichever is first. Saturates at 0.
-fn recv_wait_ms(now: u64, pending_front_t_ms: u64, next_poll_due: u64) -> u64 {
+pub(super) fn recv_wait_ms(now: u64, pending_front_t_ms: u64, next_poll_due: u64) -> u64 {
     pending_front_t_ms.saturating_add(SETTLE_MS).min(next_poll_due).saturating_sub(now)
 }
 
 // Whether the front pending key has reached its settle deadline. A pure predicate over
 // absolute time, so a wake by key or by timeout gives the same answer.
-fn settle_check_due(pending_front_t_ms: Option<u64>, now: u64) -> bool {
+pub(super) fn settle_check_due(pending_front_t_ms: Option<u64>, now: u64) -> bool {
     pending_front_t_ms.is_some_and(|t| now >= t.saturating_add(SETTLE_MS))
 }
 
 // Whether the ~50ms focus poll is due. Only meaningful while a key is pending.
-fn focus_poll_due(pending_is_empty: bool, now: u64, next_poll_due: u64) -> bool {
+pub(super) fn focus_poll_due(pending_is_empty: bool, now: u64, next_poll_due: u64) -> bool {
     !pending_is_empty && now >= next_poll_due
 }
 
 // A poll this late means the consumer was stuck (a slow UI Automation call, up to
 // UIA_TIMEOUT_MS). The whole stalled span is treated as unknown, since a focus flip from
 // A to B and back inside the stall would compare as unchanged at both endpoints.
-fn poll_overran(now: u64, next_poll_due: u64) -> bool {
+pub(super) fn poll_overran(now: u64, next_poll_due: u64) -> bool {
     now.saturating_sub(next_poll_due) > FOCUS_POLL_MS
 }
 
@@ -781,14 +781,14 @@ fn poll_overran(now: u64, next_poll_due: u64) -> bool {
 // the poll deadline from the key's own hook-time timestamp, not from when this thread
 // receives it. last_focus stays untouched so a later poll compares against a real
 // baseline.
-fn idle_to_busy_reset(raw_t_ms: u64) -> (u64, u64) {
+pub(super) fn idle_to_busy_reset(raw_t_ms: u64) -> (u64, u64) {
     (raw_t_ms, raw_t_ms.saturating_add(FOCUS_POLL_MS))
 }
 
 // What the idle-to-busy transition does with the arriving key. Rearm is the ordinary case.
 // ForceGap is chosen when the key cannot be trusted to a fresh baseline and is judged
 // against the real span [span_from, span_to] instead (see mark_forced_gaps).
-enum IdleTransition {
+pub(super) enum IdleTransition {
     Rearm { last_focus_at: u64, next_poll_due: u64 },
     ForceGap { span_from: u64, span_to: u64 },
 }
@@ -801,7 +801,7 @@ enum IdleTransition {
 // time (checks need a pending key). A short busy stretch after a real observation still
 // rearms; once the silence exceeds the poll_overran allowance the key is force-gapped
 // across the whole span back to last_observed_at.
-fn classify_idle_transition(raw_t_ms: u64, recv_entered_at: u64, last_observed_at: u64, now: u64) -> IdleTransition {
+pub(super) fn classify_idle_transition(raw_t_ms: u64, recv_entered_at: u64, last_observed_at: u64, now: u64) -> IdleTransition {
     let busy_before_recv = raw_t_ms < recv_entered_at;
     let observation_due = last_observed_at.saturating_add(FOCUS_POLL_MS);
     let observation_stale = poll_overran(recv_entered_at, observation_due);
@@ -815,14 +815,14 @@ fn classify_idle_transition(raw_t_ms: u64, recv_entered_at: u64, last_observed_a
 
 // Whether a key's timestamp lies in a span the poll cannot vouch for, widened by GUARD_MS
 // on both sides like every other blind window.
-fn key_in_widened_span(t_ms: u64, span_from: u64, span_to: u64) -> bool {
+pub(super) fn key_in_widened_span(t_ms: u64, span_from: u64, span_to: u64) -> bool {
     t_ms >= span_from.saturating_sub(GUARD_MS) && t_ms <= span_to.saturating_add(GUARD_MS)
 }
 
 // Marks pending keys inside [span_from, span_to] (already widened by GUARD_MS) forced_gap.
 // Called once per poll tick that could not vouch for the interval since the last confirmed
 // one.
-fn mark_forced_gaps(pending: &mut VecDeque<RawKey>, span_from: u64, span_to: u64) {
+pub(super) fn mark_forced_gaps(pending: &mut VecDeque<RawKey>, span_from: u64, span_to: u64) {
     for raw in pending.iter_mut() {
         if key_in_widened_span(raw.t_ms, span_from, span_to) {
             raw.forced_gap = true;
@@ -832,7 +832,7 @@ fn mark_forced_gaps(pending: &mut VecDeque<RawKey>, span_from: u64, span_to: u64
 
 // Resolves keys at the front of `pending` in order and stops at the first one verdict
 // cannot decide. FIFO is safe because a later key always needs a later qualifying check.
-fn resolve_pending(
+pub(super) fn resolve_pending(
     pending: &mut VecDeque<RawKey>,
     rec: &mut Recorder,
     clock: &Mutex<ActiveClock>,
@@ -1185,18 +1185,18 @@ pub fn pause() {
 // a capture starts before any switch happened. Resume never re-hooks the keyboard after the
 // flag went off, and a start that read the flag as on just before it was switched off is
 // refused.
-const FLAG_UNKNOWN: u8 = 0;
-const FLAG_ON: u8 = 1;
-const FLAG_OFF: u8 = 2;
+pub(super) const FLAG_UNKNOWN: u8 = 0;
+pub(super) const FLAG_ON: u8 = 1;
+pub(super) const FLAG_OFF: u8 = 2;
 static FLAG_STATE: AtomicU8 = AtomicU8::new(FLAG_UNKNOWN);
 
 // Pure: whether resume should put the keyboard hook back.
-fn hook_install_wanted(flag_on: bool, hook_present: bool) -> bool {
+pub(super) fn hook_install_wanted(flag_on: bool, hook_present: bool) -> bool {
     flag_on && !hook_present
 }
 
 // Pure: the flag state after a capture start, or None when the live flag is off.
-fn claim_start(state: u8) -> Option<u8> {
+pub(super) fn claim_start(state: u8) -> Option<u8> {
     if state == FLAG_OFF {
         None
     } else {
@@ -1244,7 +1244,7 @@ pub(crate) fn try_write_sidecar(output_path: &Path, sidecar: &KeySidecar) -> Res
         .map_err(|e| format!("write failed ({:?})", e.kind()))
 }
 
-fn write_sidecar(output_path: &Path, sidecar: &KeySidecar) {
+pub(super) fn write_sidecar(output_path: &Path, sidecar: &KeySidecar) {
     if let Err(why) = try_write_sidecar(output_path, sidecar) {
         append_crash_log(&format!("key overlay: could not save the key sidecar, the recording has no overlay: {why}"));
     }
@@ -1252,7 +1252,7 @@ fn write_sidecar(output_path: &Path, sidecar: &KeySidecar) {
 
 static CAPTURE: OnceLock<Mutex<Option<KeyCapture>>> = OnceLock::new();
 
-fn slot() -> &'static Mutex<Option<KeyCapture>> {
+pub(super) fn slot() -> &'static Mutex<Option<KeyCapture>> {
     CAPTURE.get_or_init(|| Mutex::new(None))
 }
 
@@ -1317,7 +1317,3 @@ pub fn discard() {
         let _ = stop(capture);
     }
 }
-
-#[cfg(test)]
-#[path = "keylog_tests.rs"]
-mod tests;

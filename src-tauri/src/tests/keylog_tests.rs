@@ -1,8 +1,16 @@
-use super::*;
-use std::fs;
-// Only used by the Pane/Custom test below; imported here so a non-test build has no
-// unused-import warning.
-use windows::Win32::UI::Accessibility::{UIA_CustomControlTypeId, UIA_PaneControlTypeId};
+use crate::bg_ops::join_bounded;
+use crate::keylog::*;
+use std::collections::VecDeque;
+use std::sync::{mpsc::sync_channel, Mutex};
+use std::time::{Duration, Instant};
+use std::{fs, thread};
+use windows::Win32::Foundation::HWND;
+use windows::Win32::UI::Accessibility::{
+    UIA_ButtonControlTypeId, UIA_CheckBoxControlTypeId, UIA_CustomControlTypeId, UIA_HyperlinkControlTypeId,
+    UIA_ImageControlTypeId, UIA_ListItemControlTypeId, UIA_MenuItemControlTypeId, UIA_PaneControlTypeId,
+    UIA_RadioButtonControlTypeId, UIA_ScrollBarControlTypeId, UIA_SliderControlTypeId, UIA_TabItemControlTypeId,
+    UIA_ThumbControlTypeId, UIA_ToolBarControlTypeId, UIA_TreeItemControlTypeId,
+};
 
 #[test]
 fn resume_reinstalls_the_hook_only_while_the_flag_is_on() {
