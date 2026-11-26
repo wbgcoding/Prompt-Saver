@@ -224,7 +224,7 @@ fn no_source_starts_a_windows_tool_by_a_bare_name() {
     let mut bad = Vec::new();
     for f in files {
         let name = f.file_name().unwrap().to_string_lossy().to_string();
-        if name.ends_with("_tests.rs") {
+        if name.ends_with("_tests.rs") || name.starts_with("cli_tests_") {
             continue; // test fixtures spawn throwaway child processes
         }
         let text = std::fs::read_to_string(&f).unwrap();

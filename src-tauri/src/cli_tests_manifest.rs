@@ -151,9 +151,9 @@ fn docs_example_4_backup_create_matches_the_manual() {
 // tests), so the test pins the shape: Args owns a Vec and the leak is gone.
 #[test]
 fn taking_a_flag_does_not_leak_the_remaining_arguments() {
-    let source = include_str!("cli.rs");
+    let source = include_str!("cli_grammar.rs");
     let needle = ["Box", "::", "leak"].concat();
-    assert!(!source.contains(&needle), "cli.rs must not leak argument lists");
+    assert!(!source.contains(&needle), "cli_grammar.rs must not leak argument lists");
     let a = Args::new(&args(&["list", "--json", "--tag", "x"]));
     let _owned: &Vec<String> = &a.items;
     let mut a = Args::new(&args(&["--json", "--tag", "x", "rest"]));

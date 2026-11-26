@@ -227,7 +227,7 @@ fn a_non_unicode_argument_does_not_panic_the_tray_check() {
 // The show-ping is only trusted from a pipe server that is a live process of this user.
 #[test]
 fn the_second_launch_ping_checks_the_pipe_owner_before_trusting_an_answer() {
-    let src = include_str!("cli.rs").replace("\r\n", "\n");
+    let src = include_str!("cli_handshake.rs").replace("\r\n", "\n");
     let body = &src[src.find("async fn resolve_second_launch_async").unwrap()..];
     let body = &body[..body.find("\n}\n").unwrap()];
     let trust = body.find("forward_target_trusted(server_pid)").expect("the owner is checked");
