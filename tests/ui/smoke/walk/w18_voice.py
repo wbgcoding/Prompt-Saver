@@ -160,10 +160,9 @@ SECTION = """\
         }
       }
     }
-    // First-run tour -- all five steps reachable, each with a heading and at
-    // least one text line, no raw i18n key, no overflow, height barely moves
-    // between steps (measured once per open), step 5's four switches match
-    // shipsOn() and Restore defaults restores them, Skip/Finish both close the dialog.
+    // Welcome hints -- all three reachable, each with its own text and a highlighted control,
+    // no raw i18n key, the popover stays inside the window and off its control,
+    // Escape skips with an Undo toast.
     {
       document.getElementById('settings').classList.remove('hidden');
       await sleep(50);
@@ -194,76 +193,49 @@ SECTION = """\
         out.errors.push('Tour did not open from the expert-menu action');
       } else {
         const isRawKey = (s) => /^(flag|val|tip|exp|stat|backup|help|tour)[A-Z][A-Za-z0-9]+$/.test((s || '').trim());
-        const body = document.getElementById('tour-body');
-        const heights = [];
-        for (let step = 0; step < 4; step++) {
-          const title = document.getElementById('tour-title').textContent.trim();
-          if (!title || isRawKey(title)) out.errors.push('Tour step ' + step + ': heading missing or raw key (' + title + ')');
-          {
-            const art = body.querySelector('.tour-art svg');
-            if (!art) {
-              out.errors.push('Tour step ' + step + ': no drawing');
-            } else {
-              // 344: every step's art must actually render (not a collapsed/empty
-              // SVG) and highlight the one thing the step is about, via the shared
-              // var(--accent) convention every tour drawing follows.
-              const box = art.getBoundingClientRect();
-              if (box.width < 4 || box.height < 4) {
-                out.errors.push('Tour step ' + step + ': the drawing renders at zero size (' + box.width + 'x' + box.height + ')');
-              }
-              if (!art.querySelector('[fill*="--accent"], [stroke*="--accent"]')) {
-                out.errors.push('Tour step ' + step + ': the drawing has no var(--accent)-highlighted element');
-              }
+        const pop = document.getElementById('tour-pop');
+        const hints = [];
+        for (let step = 0; step < 3; step++) {
+          const hint = document.getElementById('tour-title').textContent.trim();
+          hints.push(hint);
+          if (!hint || isRawKey(hint)) out.errors.push('Tour hint ' + step + ': text missing or raw key (' + hint + ')');
+          const target = document.querySelector('.tour-target');
+          if (!target) {
+            out.errors.push('Tour hint ' + step + ': no control is highlighted');
+          } else {
+            const tr = target.getBoundingClientRect();
+            const pr = pop.getBoundingClientRect();
+            if (pr.left < 0 || pr.top < 0 || pr.right > window.innerWidth + 1 || pr.bottom > window.innerHeight + 1) {
+              out.errors.push('Tour hint ' + step + ': the popover leaves the window');
             }
-            const lines = [...body.querySelectorAll('.tour-text p')].map((p) => p.textContent.trim());
-            if (!lines.length || lines.some((l) => !l || isRawKey(l))) {
-              out.errors.push('Tour step ' + step + ': missing text line or raw key (' + JSON.stringify(lines) + ')');
-            }
-            if (lines.length > 4) out.errors.push('Tour step ' + step + ': more than four text lines');
+            const overlap = pr.left < tr.right && pr.right > tr.left && pr.top < tr.bottom && pr.bottom > tr.top;
+            if (overlap) out.errors.push('Tour hint ' + step + ': the popover covers the control it points at');
           }
           if (document.querySelector('.tour-opt-row, .tour-setup-row, .tour-restore-btn')) {
-            out.errors.push('Tour step ' + step + ': a settings row is still rendered');
+            out.errors.push('Tour hint ' + step + ': a settings row is still rendered');
           }
-          void body.offsetHeight; // force layout before measuring, no stale reflow
-          heights.push(body.getBoundingClientRect().height);
-          layoutScan('Tour step ' + step);
-          if (step < 3) document.getElementById('tour-next').click();
+          layoutScan('Tour hint ' + step);
+          if (step < 2) {
+            document.getElementById('tour-next').click();
+          }
           await sleep(150);
         }
-        // The measured min-height's job is to stop a SHORT step from looking tiny
-        // next to a long one -- it floors every step to the same height. It is not
-        // meant to force a longer step's wrapped text to occupy zero extra room; one
-        // line-height of headroom absorbs that and
-        // sub-pixel wrap jitter between runs, while still catching the case that
-        // matters: the variable genuinely not wired up (a many-line gap).
-        const spread = Math.max(...heights) - Math.min(...heights);
-        if (spread > 20) out.errors.push('Tour content area height varies by ' + spread + 'px across steps (measured min-height not holding): ' + JSON.stringify(heights));
-        const dots = [...document.querySelectorAll('.tour-dot')];
-        if (dots.length !== 4) out.errors.push('Tour: expected 4 step dots, found ' + dots.length);
-        // Back should be visible and clickable everywhere but step 0.
-        if (document.getElementById('tour-back').classList.contains('hidden')) {
-          out.errors.push('Tour: Back is hidden on the last step');
-        }
-        dots[0].click();
-        await sleep(80);
-        if (!document.getElementById('tour-back').classList.contains('hidden')) {
-          out.errors.push('Tour: Back is visible on step 0');
-        }
-        // Dot navigation must support a direct jump (not just sequential Next/Back),
-        // and the last step's button swaps to a distinct, translated Finish label
-        // instead of reusing Next.
-        dots[3].click();
-        await sleep(80);
-        if (document.getElementById('tour-back').classList.contains('hidden')) {
-          out.errors.push('Tour: Back is hidden after jumping straight to the last step via its dot');
-        }
+        if (new Set(hints).size !== 3) out.errors.push('Tour: the three hints are not distinct: ' + JSON.stringify(hints));
+        if (document.querySelectorAll('.tour-dot, #tour-back').length) out.errors.push('Tour: the old step dots or Back button are still there');
         const finishLabel = document.getElementById('tour-next').textContent.trim();
-        const backLabel = document.getElementById('tour-back').textContent.trim();
-        if (!finishLabel || isRawKey(finishLabel) || finishLabel === backLabel) {
-          out.errors.push('Tour: last-step button does not show a distinct Finish label (' + finishLabel + ')');
+        const skipLabel = document.getElementById('tour-skip').textContent.trim();
+        if (!finishLabel || isRawKey(finishLabel) || finishLabel === skipLabel) {
+          out.errors.push('Tour: last-hint button does not show a distinct Finish label (' + finishLabel + ')');
         }
-        dots[0].click();
-        await sleep(80);
+        {
+          const nextLabels = [];
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+          await sleep(60);
+          nextLabels.push(document.getElementById('tour-next').textContent.trim());
+          if (nextLabels[0] === finishLabel) out.errors.push('Tour: ArrowLeft did not step back from the last hint');
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+          await sleep(60);
+        }
         // Keyboard focus trap: Tab from the last focusable
         // control must wrap to the first, and Shift+Tab from the first must wrap
         // to the last -- the same trapTabWithin() helper the screenshot editor

@@ -154,16 +154,19 @@ TOUR_FIRSTRUN_PROBE = """
     if (!visible(tourEl)) {
       errs.push(mode + ': the tour did not open automatically with tourSeen unset');
     } else {
-      const dots = [...document.querySelectorAll('.tour-dot')];
-      if (dots.length !== 4) errs.push(mode + ': expected 4 tour steps, found ' + dots.length);
-      if (document.querySelector('.tour-opt-row, .tour-setup-row, .tour-restore-btn')) {
-        errs.push(mode + ': the tour still renders a settings row');
+      const hint = document.getElementById('tour-title').textContent.trim();
+      if (!hint || /^tour[A-Z]/.test(hint)) errs.push(mode + ': the first hint is empty or a raw key (' + hint + ')');
+      if (!document.querySelector('.tour-target')) errs.push(mode + ': no control is highlighted by the first hint');
+      if (document.querySelector('.tour-opt-row, .tour-setup-row, .tour-restore-btn, .tour-dot')) {
+        errs.push(mode + ': the tour still renders a settings row or step dots');
       }
-      dots[dots.length - 1].click(); // the last drawing page
-      await sleep(150);
+      for (let i = 0; i < 2; i++) {
+        document.getElementById('tour-next').click(); // to the last hint
+        await sleep(100);
+      }
       window.__SMOKE_ARGS__ = [];
       if (mode === 'finish') {
-        document.getElementById('tour-next').click(); // last step's button is Finish
+        document.getElementById('tour-next').click(); // last hint's button is Finish
       } else {
         document.getElementById('tour-skip').click(); // top-right Skip, no confirmation
       }
