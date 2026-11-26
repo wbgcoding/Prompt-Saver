@@ -108,9 +108,9 @@ fn a_failed_settings_only_import_puts_back_a_hotkey_it_had_dropped() {
 pub(super) fn vault_fixture() -> (Settings, Prompt, [u8; 32]) {
     let mut settings = Settings::default();
     let salt = b"0123456789abcdef";
-    let key = *secret_derive_key("pw", salt).expect("derive");
+    let key = *secret_derive_key("pw", salt, KDF_V1).expect("derive");
     let verify = secret_encrypt(SECRET_VERIFY_MARKER, &key);
-    assert_eq!(secret_vault_first_setup(&mut settings, salt, verify, |_| true), Ok(true));
+    assert_eq!(secret_vault_first_setup(&mut settings, salt, verify, KDF_V1, |_| true), Ok(true));
     let mut p = test_prompt("secret");
     p.secret = true;
     p.text = secret_encrypt("the hidden text", &key);
@@ -121,7 +121,7 @@ pub(super) fn vault_fixture() -> (Settings, Prompt, [u8; 32]) {
 pub(super) fn still_opens(settings: &Settings, p: &Prompt) -> bool {
     let salt = settings.ui_texts.get(SECRET_SALT_KEY).cloned().unwrap_or_default();
     let verify = settings.ui_texts.get(SECRET_VERIFY_KEY).cloned().unwrap_or_default();
-    match secret_vault_verify("pw", &salt, &verify) {
+    match secret_vault_verify("pw", &salt, &verify, KDF_V1) {
         Ok(key) => reveal_secret_text(p, Some(&key)).map(|(t, _)| t == "the hidden text").unwrap_or(false),
         Err(_) => false,
     }

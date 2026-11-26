@@ -6,9 +6,9 @@ const SALT_B: &[u8] = b"fedcba9876543210";
 // A vault set up the way the first unlock does it: salt and verifier from "pw".
 fn vault_with_password(pw: &str, salt: &[u8]) -> (Settings, SecretKey) {
     let mut settings = Settings::default();
-    let key = secret_derive_key(pw, salt).expect("derive");
+    let key = secret_derive_key(pw, salt, KDF_V1).expect("derive");
     let verify = secret_try_encrypt(SECRET_VERIFY_MARKER, &key).unwrap();
-    assert_eq!(secret_vault_first_setup(&mut settings, salt, verify, |_| true), Ok(true));
+    assert_eq!(secret_vault_first_setup(&mut settings, salt, verify, KDF_V1, |_| true), Ok(true));
     (settings, key)
 }
 
@@ -90,8 +90,8 @@ fn a_password_reset_keeps_every_sealed_field_readable_and_retires_the_old_passwo
 
     // Recovery: the file gives the data key back, then the new password replaces the old one.
     let data_key = secret_recovery_data_key(&settings, &recovery_key(5)).unwrap();
-    let kek = secret_derive_key("new-pw", SALT_B).unwrap();
-    secret_vault_set_password(&mut settings, &data_key, SALT_B, &kek, |_| true).unwrap();
+    let kek = secret_derive_key("new-pw", SALT_B, KDF_V1).unwrap();
+    secret_vault_set_password(&mut settings, &data_key, SALT_B, &kek, KDF_V1, |_| true).unwrap();
 
     assert_eq!(open_with(&settings, "new-pw").map(|k| *k), Ok(*key), "same data key under the new password");
     assert_eq!(open_with(&settings, "old-pw").map(|k| *k), Err("wrong-password".to_string()));
@@ -109,8 +109,8 @@ fn a_password_reset_keeps_every_sealed_field_readable_and_retires_the_old_passwo
 #[test]
 fn a_failed_save_during_a_password_reset_leaves_the_old_password_working() {
     let (mut settings, key) = vault_with_password("old-pw", SALT_A);
-    let kek = secret_derive_key("new-pw", SALT_B).unwrap();
-    assert_eq!(secret_vault_set_password(&mut settings, &key, SALT_B, &kek, |_| false), Err("save-failed".to_string()));
+    let kek = secret_derive_key("new-pw", SALT_B, KDF_V1).unwrap();
+    assert_eq!(secret_vault_set_password(&mut settings, &key, SALT_B, &kek, KDF_V1, |_| false), Err("save-failed".to_string()));
     assert_eq!(open_with(&settings, "old-pw").map(|k| *k), Ok(*key));
     assert!(open_with(&settings, "new-pw").is_err());
     assert!(!settings.ui_texts.contains_key(SECRET_WRAP_KEY));
@@ -119,8 +119,8 @@ fn a_failed_save_during_a_password_reset_leaves_the_old_password_working() {
 #[test]
 fn a_changed_password_wrap_is_reported_as_a_corrupt_vault() {
     let (mut settings, key) = vault_with_password("pw", SALT_A);
-    let kek = secret_derive_key("pw2", SALT_B).unwrap();
-    secret_vault_set_password(&mut settings, &key, SALT_B, &kek, |_| true).unwrap();
+    let kek = secret_derive_key("pw2", SALT_B, KDF_V1).unwrap();
+    secret_vault_set_password(&mut settings, &key, SALT_B, &kek, KDF_V1, |_| true).unwrap();
     let wrap = settings.ui_texts.get(SECRET_WRAP_KEY).cloned().unwrap();
     let mut raw = base64_decode(&wrap);
     let last = raw.len() - 1;
@@ -133,8 +133,8 @@ fn a_changed_password_wrap_is_reported_as_a_corrupt_vault() {
 fn all_vault_rows_travel_and_clear_together() {
     let (mut from, key) = vault_with_password("pw", SALT_A);
     secret_recovery_store(&mut from, &key, &recovery_key(4), |_| true).unwrap();
-    let kek = secret_derive_key("pw2", SALT_B).unwrap();
-    secret_vault_set_password(&mut from, &key, SALT_B, &kek, |_| true).unwrap();
+    let kek = secret_derive_key("pw2", SALT_B, KDF_V1).unwrap();
+    secret_vault_set_password(&mut from, &key, SALT_B, &kek, KDF_V1, |_| true).unwrap();
     from.ui_texts.insert(SECRET_RECOVERY_ASKED_KEY.to_string(), "1".to_string());
     for k in [SECRET_SALT_KEY, SECRET_VERIFY_KEY, SECRET_WRAP_KEY, SECRET_RECOVERY_KEY, SECRET_RECOVERY_ASKED_KEY] {
         assert!(is_vault_key(k), "{k}");
@@ -143,8 +143,8 @@ fn all_vault_rows_travel_and_clear_together() {
 
     // A target with an older vault (own wrap, own salt) takes the whole set, not a mix.
     let (mut to, to_key) = vault_with_password("other", SALT_B);
-    let to_kek = secret_derive_key("other2", SALT_A).unwrap();
-    secret_vault_set_password(&mut to, &to_key, SALT_A, &to_kek, |_| true).unwrap();
+    let to_kek = secret_derive_key("other2", SALT_A, KDF_V1).unwrap();
+    secret_vault_set_password(&mut to, &to_key, SALT_A, &to_kek, KDF_V1, |_| true).unwrap();
     carry_vault_keys(&from, &mut to);
     assert!(!vault_keys_differ(&from, &to));
     assert_eq!(open_with(&to, "pw2").map(|k| *k), Ok(*key));
@@ -298,8 +298,8 @@ fn plain_store(settings: Settings, prompt: Prompt) -> Store {
 }
 
 fn reset_password(settings: &mut Settings, key: &SecretKey, pw: &str, salt: &[u8]) {
-    let kek = secret_derive_key(pw, salt).unwrap();
-    secret_vault_set_password(settings, key, salt, &kek, |_| true).unwrap();
+    let kek = secret_derive_key(pw, salt, KDF_V1).unwrap();
+    secret_vault_set_password(settings, key, salt, &kek, KDF_V1, |_| true).unwrap();
 }
 
 #[test]
@@ -442,7 +442,7 @@ fn a_wrap_in_the_first_format_still_opens_and_is_marked() {
 fn an_unlock_with_a_first_format_password_wrap_writes_it_again_in_the_current_format() {
     let (mut settings, key) = vault_with_password("pw1", SALT_A);
     reset_password(&mut settings, &key, "pw2", SALT_B);
-    let kek = secret_derive_key("pw2", SALT_B).unwrap();
+    let kek = secret_derive_key("pw2", SALT_B, KDF_V1).unwrap();
     let old = legacy_wrap(&key, &kek);
     settings.ui_texts.insert(SECRET_WRAP_KEY.into(), old.clone());
     let opened = secret_vault_open("pw2", &VaultMeta::from_settings(&settings)).unwrap();

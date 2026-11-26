@@ -272,6 +272,7 @@ pub(crate) struct VaultMeta {
     pub(crate) verify: String,
     pub(crate) wrap: String,
     pub(crate) id: String,
+    pub(crate) kdf: String,
 }
 
 impl VaultMeta {
@@ -282,6 +283,7 @@ impl VaultMeta {
             verify: text(SECRET_VERIFY_KEY),
             wrap: text(SECRET_WRAP_KEY),
             id: vault_identity(settings).unwrap_or_default(),
+            kdf: text(SECRET_KDF_KEY),
         }
     }
 }
@@ -295,7 +297,7 @@ pub(crate) struct VaultOpen {
 // Verifies the password and returns the vault's data key: the password's own key for a vault
 // that was never reset, the key unwrapped with it afterwards.
 pub(crate) fn secret_vault_open(password: &str, meta: &VaultMeta) -> Result<VaultOpen, String> {
-    let kek = secret_vault_verify(password, &meta.salt, &meta.verify)?;
+    let kek = secret_vault_verify(password, &meta.salt, &meta.verify, kdf_from_row(&meta.kdf)?)?;
     if meta.wrap.is_empty() {
         return Ok(VaultOpen { key: kek, upgrade: None });
     }

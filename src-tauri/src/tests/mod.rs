@@ -42,6 +42,7 @@ mod trash_tests;
 mod paths_tests;
 mod vault_tests;
 mod vault_recovery;
+mod vault_kdf;
 mod parallel_tests;
 #[cfg(windows)]
 mod registry_tests;

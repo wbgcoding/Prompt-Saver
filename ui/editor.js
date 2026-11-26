@@ -1,5 +1,5 @@
 // Prompt editor modal: drafts, variable helpers, diff and history, file preview and dialogs.
-import { $, assignModalState, autoGrow, closeColorPop, COLORS, convertFileSrc, disarmButton, errToast, flag, HISTORY_PREVIEW_LEN, ICON_DOWN, ICON_FILE, ICON_PDF, ICON_TRASH, ICON_UP, inputEl, invoke, LANG, libraryEl, listen, modal, modalState, openColorPop, optFlag, PDF_EXT, prompts, putIcon, saveBtn, t, toast, txt } from "./core.js";
+import { $, assignModalState, autoGrow, closeColorPop, COLORS, convertFileSrc, disarmButton, errToast, flag, HISTORY_PREVIEW_LEN, ICON_DOWN, ICON_FILE, ICON_PDF, ICON_TRASH, ICON_UP, inputEl, invoke, LANG, libraryEl, listen, modal, modalState, openColorPop, optFlag, PASSWORD_MIN_CHARS, PDF_EXT, prompts, putIcon, saveBtn, t, toast, txt } from "./core.js";
 import { EDITOR_DRAFT_SECS, ROTATE_MAX_ENTRIES } from "./copyDefaults.js";
 import { DYN_VARS, dynToken, extractVars, hasEmptyVarToken, resolveVars } from "./promptVars.js";
 import { ATTACH_PREVIEW_KB } from "./expertConfig.js";
@@ -380,6 +380,15 @@ export function updateSecretToggleUi(mode, secret, copyImage, filePath) {
   modal.secret.setAttribute("aria-pressed", String(!!secret));
 }
 
+// The password field of a dialog that chooses a vault password: the minimum length with a live
+// hint, and a second field that must match.
+function newPasswordInput() {
+  return {
+    type: "password", placeholder: t("secretPasswordPh"), minLength: PASSWORD_MIN_CHARS, hint: t("pwMinHint"),
+    confirm: { placeholder: t("pwConfirmPh"), mismatchHint: t("pwMismatchHint") },
+  };
+}
+
 // Ensures the vault has a live session key, asking to set one up on first use
 // or to unlock it otherwise. Returns false on cancel or a wrong password --
 // the caller must not proceed with anything that needs the key. `offerRecovery: false` leaves
@@ -402,7 +411,7 @@ export async function ensureSecretVaultUnlocked({ offerRecovery = true } = {}) {
           title: t("secretSetupTitle"),
           message: t("secretSetupMsg"),
           confirmLabel: t("secretSetupConfirmBtn"),
-          input: { type: "password", placeholder: t("secretPasswordPh") },
+          input: newPasswordInput(),
           checkboxes: [{ key: "understand", label: t("secretSetupConfirm"), checked: false }],
           danger: false,
         }
@@ -413,7 +422,7 @@ export async function ensureSecretVaultUnlocked({ offerRecovery = true } = {}) {
   try {
     await invoke("secret_vault_unlock", { password: pw });
   } catch (e) {
-    toast(t("secretWrongPassword"));
+    if (String(e) === "password-too-short") errToast(e); else toast(t("secretWrongPassword"));
     return false;
   }
   // Refetch so the tiles drop their lock badges and the cache holds the
@@ -456,7 +465,7 @@ async function unlockWithRecoveryFile() {
     title: t("secretRecoveryNewPwTitle"),
     message: t("secretRecoveryNewPwMsg"),
     confirmLabel: t("secretRecoveryPickBtn"),
-    input: { type: "password", placeholder: t("secretPasswordPh") },
+    input: newPasswordInput(),
     danger: false,
   });
   if (!pw || typeof pw !== "string") return false;

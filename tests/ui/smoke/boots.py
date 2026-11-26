@@ -395,9 +395,22 @@ SECRET_RECOVERY_PROBE = """
       if (calls().includes('secret_recovery_save')) errs.push('declining the offer still saved a recovery file');
       if (window.__LAST_COPY__ !== 'REAL_TEXT_MARKER') errs.push('the unlock the offer followed did not carry on to the copy');
     } else if (SCENARIO === 'setup') {
-      document.getElementById('confirm-input').value = 'newpw';
+      const fill = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+      const okBtn = document.getElementById('confirm-ok');
       const cb = document.getElementById('confirm-cb-understand');
       if (cb) cb.click();
+      fill(field, 'newpw');
+      await sleep(80);
+      if (!okBtn.disabled) errs.push('the vault setup accepts a password under 15 characters');
+      const again = document.getElementById('confirm-input2');
+      if (!again || again.closest('.hidden')) errs.push('the vault setup has no repeat field');
+      fill(field, 'a-new-vault-password');
+      fill(again, 'a-new-vault-passworX');
+      await sleep(80);
+      if (!okBtn.disabled) errs.push('the vault setup accepts a repeat that differs');
+      fill(again, 'a-new-vault-password');
+      await sleep(80);
+      if (okBtn.disabled) errs.push('the vault setup rejects a matching 15 character password');
       const setupTitle = title();
       document.getElementById('confirm-ok').click();
       await sleep(150);
@@ -423,11 +436,16 @@ SECRET_RECOVERY_PROBE = """
         } else {
           if (!visible(document.getElementById('confirm-input-row'))) errs.push('the new password dialog has no field');
           if (field.type !== 'password') errs.push('the new password field is not masked');
-          field.value = 'brandnew';
+          const fill = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+          const again = document.getElementById('confirm-input2');
+          if (!again || again.closest('.hidden')) errs.push('the new password dialog has no repeat field');
+          fill(field, 'brandnew-password-1');
+          fill(again, 'brandnew-password-1');
+          await sleep(80);
           document.getElementById('confirm-ok').click();
           await sleep(500);
           const sent = (window.__SMOKE_ARGS__ || []).find((c) => c[0] === 'secret_recovery_unlock');
-          if (!sent || !sent[1] || sent[1].newPassword !== 'brandnew') errs.push('the recovery unlock did not get the new password');
+          if (!sent || !sent[1] || sent[1].newPassword !== 'brandnew-password-1') errs.push('the recovery unlock did not get the new password');
           const now = document.querySelector('.tile[data-id=\\"psecret\\"]');
           const toastText = document.getElementById('toast').textContent.trim();
           if (SCENARIO === 'file') {

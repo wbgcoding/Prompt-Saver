@@ -243,16 +243,55 @@ pub(crate) const SECRET_VAULT_KEYS: [&str; 8] = [
     SECRET_RECOVERY_AT_KEY,
 ];
 
-pub(crate) fn secret_derive_key(password: &str, salt: &[u8]) -> Result<SecretKey, String> {
-    use argon2::Argon2;
+// Password-stretching settings, by version. 1 is the library default (19 MiB, 2 passes) every
+// vault made before versions was set up with, and is what a vault with no row uses. 2 is
+// Argon2id with 64 MiB and 3 passes for new setups and every password reset: an old vault keeps
+// its version until the password is reset, because the salt and verifier were made with it.
+pub(crate) const KDF_V1: u32 = 1;
+pub(crate) const KDF_V2: u32 = 2;
+pub(crate) const KDF_CURRENT: u32 = KDF_V2;
+
+// The version a settings row names; no row (or an empty one) is the first version, anything
+// else unknown is a damaged vault rather than a guess.
+pub(crate) fn kdf_from_row(row: &str) -> Result<u32, String> {
+    match row.trim() {
+        "" | "1" => Ok(KDF_V1),
+        "2" => Ok(KDF_V2),
+        _ => Err("corrupt-vault".to_string()),
+    }
+}
+
+fn kdf_argon(kdf: u32) -> Result<argon2::Argon2<'static>, String> {
+    use argon2::{Algorithm, Argon2, Params, Version};
+    match kdf {
+        KDF_V1 => Ok(Argon2::default()),
+        KDF_V2 => {
+            let params = Params::new(64 * 1024, 3, 1, Some(32)).map_err(|e| e.to_string())?;
+            Ok(Argon2::new(Algorithm::Argon2id, Version::V0x13, params))
+        }
+        _ => Err("corrupt-vault".to_string()),
+    }
+}
+
+pub(crate) fn secret_derive_key(password: &str, salt: &[u8], kdf: u32) -> Result<SecretKey, String> {
+    let argon = kdf_argon(kdf)?;
     let mut input = zeroize::Zeroizing::new(Vec::with_capacity(password.len() + SECRET_PEPPER.len()));
     input.extend_from_slice(password.as_bytes());
     input.extend_from_slice(SECRET_PEPPER);
     let mut key = SecretKey::new([0u8; 32]);
-    Argon2::default()
+    argon
         .hash_password_into(&input, salt, &mut key[..])
         .map_err(|e| e.to_string())?;
     Ok(key)
+}
+
+// A new vault password needs the minimum length. Only for passwords being chosen: an existing
+// vault whose password is shorter still unlocks.
+pub(crate) fn check_new_vault_password(password: &str) -> Result<(), String> {
+    if password.chars().count() < PASSWORD_MIN_CHARS {
+        return Err("password-too-short".to_string());
+    }
+    Ok(())
 }
 
 // Seals `plain` with `seal`; a failed seal is an error, never an empty ciphertext that would be
@@ -512,12 +551,12 @@ pub(crate) fn secret_vault_status(state: State<Db>) -> SecretVaultStatus {
 }
 
 // Verifies a password against the stored salt and verifier and returns the key.
-pub(crate) fn secret_vault_verify(password: &str, salt_b64: &str, verify_b64: &str) -> Result<SecretKey, String> {
+pub(crate) fn secret_vault_verify(password: &str, salt_b64: &str, verify_b64: &str, kdf: u32) -> Result<SecretKey, String> {
     let salt = base64_decode(salt_b64);
     if salt.is_empty() {
         return Err("corrupt-vault".to_string());
     }
-    let key = secret_derive_key(password, &salt)?;
+    let key = secret_derive_key(password, &salt, kdf)?;
     secret_decrypt(verify_b64, &key).map_err(|_| "wrong-password".to_string())?;
     Ok(key)
 }
@@ -530,6 +569,7 @@ pub(crate) fn secret_vault_first_setup(
     settings: &mut Settings,
     salt: &[u8],
     verify: String,
+    kdf: u32,
     mut save: impl FnMut(&Settings) -> bool,
 ) -> Result<bool, String> {
     if settings.ui_texts.get(SECRET_SALT_KEY).map(|s| !s.is_empty()).unwrap_or(false) {
@@ -538,11 +578,13 @@ pub(crate) fn secret_vault_first_setup(
     let old_salt = settings.ui_texts.get(SECRET_SALT_KEY).cloned();
     let old_verify = settings.ui_texts.get(SECRET_VERIFY_KEY).cloned();
     let old_id = settings.ui_texts.get(SECRET_ID_KEY).cloned();
+    let old_kdf = settings.ui_texts.get(SECRET_KDF_KEY).cloned();
     settings.ui_texts.insert(SECRET_SALT_KEY.to_string(), base64_encode(salt));
     settings.ui_texts.insert(SECRET_VERIFY_KEY.to_string(), verify);
     settings.ui_texts.insert(SECRET_ID_KEY.to_string(), new_vault_id());
+    settings.ui_texts.insert(SECRET_KDF_KEY.to_string(), kdf.to_string());
     if !save(settings) {
-        for (k, old) in [(SECRET_SALT_KEY, old_salt), (SECRET_VERIFY_KEY, old_verify), (SECRET_ID_KEY, old_id)] {
+        for (k, old) in [(SECRET_SALT_KEY, old_salt), (SECRET_VERIFY_KEY, old_verify), (SECRET_ID_KEY, old_id), (SECRET_KDF_KEY, old_kdf)] {
             match old {
                 Some(v) => { settings.ui_texts.insert(k.to_string(), v); }
                 None => { settings.ui_texts.remove(k); }
@@ -590,20 +632,26 @@ pub(crate) fn restore_vault_rows(settings: &mut Settings, snapshot: RowSnapshot,
     save(settings)
 }
 
-// Replaces the vault's password: a new salt and verifier for the new password's key, and the
-// unchanged data key wrapped under it. Every sealed field keeps reading with the same key, and
+// Replaces the vault's password: a new salt and verifier for the new password's key (derived with
+// settings version `kdf`, which is recorded), and the unchanged data key wrapped under it. Every sealed field keeps reading with the same key, and
 // the recovery wrap stays valid; the old password no longer verifies.
 pub(crate) fn secret_vault_set_password(
     settings: &mut Settings,
     data_key: &[u8; 32],
     salt: &[u8],
     kek: &[u8; 32],
+    kdf: u32,
     save: impl FnOnce(&Settings) -> bool,
 ) -> Result<(), String> {
     let verify = secret_try_encrypt(SECRET_VERIFY_MARKER, kek)?;
     let wrap = key_wrap(data_key, kek, WRAP_ROLE_PASSWORD, &vault_identity(settings).unwrap_or_default())?;
     // A vault from before identities gets its one now, from the salt it is about to lose.
-    let mut rows = vec![(SECRET_SALT_KEY, base64_encode(salt)), (SECRET_VERIFY_KEY, verify), (SECRET_WRAP_KEY, wrap)];
+    let mut rows = vec![
+        (SECRET_SALT_KEY, base64_encode(salt)),
+        (SECRET_VERIFY_KEY, verify),
+        (SECRET_WRAP_KEY, wrap),
+        (SECRET_KDF_KEY, kdf.to_string()),
+    ];
     rows.extend(id_row_if_missing(settings));
     set_vault_rows(settings, &rows, save)
 }
@@ -787,13 +835,14 @@ pub(crate) async fn secret_vault_unlock(app: AppHandle, state: State<'_, Db>, pa
     let mut meta = read_meta();
     let mut fresh_key: Option<SecretKey> = None;
     if meta.salt.is_empty() {
+        check_new_vault_password(&password)?;
         let mut salt = [0u8; 16];
         os_random(&mut salt);
-        let key = derive_off_thread(&password, move |pw| secret_derive_key(pw, &salt)).await?;
+        let key = derive_off_thread(&password, move |pw| secret_derive_key(pw, &salt, KDF_CURRENT)).await?;
         let verify = secret_try_encrypt(SECRET_VERIFY_MARKER, &key)?;
         let created = {
             let mut store = lock(&state);
-            secret_vault_first_setup(&mut store.settings, &salt, verify, |s| save_settings(&app, s))?
+            secret_vault_first_setup(&mut store.settings, &salt, verify, KDF_CURRENT, |s| save_settings(&app, s))?
         };
         if created {
             fresh_key = Some(key);
@@ -916,6 +965,7 @@ pub(crate) async fn secret_recovery_unlock(app: AppHandle, state: State<'_, Db>,
     if new_password.is_empty() || new_password.len() > SECRET_PW_MAX {
         return Err("invalid-password".to_string());
     }
+    check_new_vault_password(&new_password)?;
     let dialog_app = app.clone();
     let picked = tauri::async_runtime::spawn_blocking(move || {
         crate::floating::on_dialog_thread(move || file_dialog(&dialog_app).add_filter("Text", &["txt"]).pick_file()).flatten()
@@ -932,10 +982,10 @@ pub(crate) async fn secret_recovery_unlock(app: AppHandle, state: State<'_, Db>,
     let recovery_key = file.key;
     let mut salt = [0u8; 16];
     os_random(&mut salt);
-    let kek = derive_off_thread(&new_password, move |pw| secret_derive_key(pw, &salt)).await?;
+    let kek = derive_off_thread(&new_password, move |pw| secret_derive_key(pw, &salt, KDF_CURRENT)).await?;
     {
         let mut store = lock(&state);
-        secret_vault_set_password(&mut store.settings, &data_key, &salt, &kek, |s| save_settings(&app, s))?;
+        secret_vault_set_password(&mut store.settings, &data_key, &salt, &kek, KDF_CURRENT, |s| save_settings(&app, s))?;
         // The file stays valid: its wrap is written again in the current format.
         let _ = secret_recovery_rewrap(&mut store.settings, &data_key, &recovery_key, |s| save_settings(&app, s));
     }

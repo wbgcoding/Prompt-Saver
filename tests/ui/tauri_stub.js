@@ -454,6 +454,7 @@ const RESULTS = {
   secret_recovery_offered: () => { SECRET_OFFERED = true; return null; },
   secret_recovery_unlock: (a) => {
     if (!a || !a.newPassword) throw "invalid-password";
+    if ([...a.newPassword].length < 15) throw "password-too-short";
     if (window.__RECOVERY_CANCEL__) throw "canceled";
     if (window.__RECOVERY_FAIL__) throw window.__RECOVERY_FAIL__;
     SECRET_PASSWORD = a.newPassword;
@@ -464,6 +465,7 @@ const RESULTS = {
     const pw = a && a.password;
     if (!pw) throw new Error("password-required");
     if (!SECRET_CONFIGURED) {
+      if ([...pw].length < 15) throw "password-too-short";
       SECRET_PASSWORD = pw;
       SECRET_CONFIGURED = true;
       secretOpened();

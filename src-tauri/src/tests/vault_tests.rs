@@ -9,7 +9,7 @@ fn raw_version_text(conn: &Connection, id: &str) -> String {
 
 #[test]
 fn unlocking_the_vault_seals_every_confidential_prompts_plain_version_rows() {
-    let key = *secret_derive_key("pw", b"0123456789abcdef").expect("derive");
+    let key = *secret_derive_key("pw", b"0123456789abcdef", KDF_V1).expect("derive");
     let mut conn = Connection::open_in_memory().unwrap();
     assert!(db_conn_init_schema(&conn));
     db_add_version(&conn, "sec", 1, "N", "plain secret body", &[], 20).unwrap();
@@ -28,7 +28,7 @@ fn unlocking_the_vault_seals_every_confidential_prompts_plain_version_rows() {
 
 #[test]
 fn sealing_version_rows_overwrites_the_freed_pages() {
-    let key = *secret_derive_key("pw", b"0123456789abcdef").expect("derive");
+    let key = *secret_derive_key("pw", b"0123456789abcdef", KDF_V1).expect("derive");
     let mut conn = Connection::open_in_memory().unwrap();
     assert!(db_conn_init_schema(&conn));
     db_add_version(&conn, "a", 1, "N", "old body", &[], 20).unwrap();
@@ -41,7 +41,7 @@ fn sealing_version_rows_overwrites_the_freed_pages() {
 
 #[test]
 fn a_failed_seal_keeps_the_history_and_a_sealed_row_is_not_rewritten() {
-    let key = *secret_derive_key("pw", b"0123456789abcdef").expect("derive");
+    let key = *secret_derive_key("pw", b"0123456789abcdef", KDF_V1).expect("derive");
     let mut conn = Connection::open_in_memory().unwrap();
     assert!(db_conn_init_schema(&conn));
     db_add_version(&conn, "sec", 1, "N", "plain secret body", &[], 20).unwrap();
@@ -72,7 +72,7 @@ fn a_failed_seal_keeps_the_history_and_a_sealed_row_is_not_rewritten() {
 
 #[test]
 fn a_confidential_prompt_reaches_the_window_in_the_new_spelling() {
-    let key = *secret_derive_key("pw", b"0123456789abcdef").expect("derive");
+    let key = *secret_derive_key("pw", b"0123456789abcdef", KDF_V1).expect("derive");
     let mut p = test_prompt("a");
     p.secret = true;
     p.text = secret_encrypt("Hallo {#{Kunde}#} am {#{/date\\}#}", &key);
@@ -114,7 +114,7 @@ fn a_data_only_import_writes_the_vault_keys_it_carried_in() {
 
 #[test]
 fn a_locked_confidential_rotation_has_no_plain_prompt() {
-    let key = *secret_derive_key("pw", b"0123456789abcdef").expect("derive");
+    let key = *secret_derive_key("pw", b"0123456789abcdef", KDF_V1).expect("derive");
     let mut p = test_prompt("a");
     p.secret = true;
     p.text = secret_encrypt("entry one", &key);
@@ -564,9 +564,9 @@ fn importing_a_sealed_note_keeps_it_byte_for_byte_even_when_longer_than_the_note
 // plain stack copy of the vault key is left behind. A bare [u8; 32] return no longer compiles here.
 #[test]
 fn derived_and_session_keys_are_held_in_wiping_buffers() {
-    let derived: SecretKey = secret_derive_key("pw", b"0123456789abcdef").expect("derive");
+    let derived: SecretKey = secret_derive_key("pw", b"0123456789abcdef", KDF_V1).expect("derive");
     let backup: SecretKey = backup_derive_key("pw", b"0123456789abcdef").expect("derive");
     assert_ne!(*derived, *backup, "the two features derive under their own pepper");
     let _: fn(u32) -> Option<SecretKey> = secret_session_key;
-    let _: fn(&str, &str, &str) -> Result<SecretKey, String> = secret_vault_verify;
+    let _: fn(&str, &str, &str, u32) -> Result<SecretKey, String> = secret_vault_verify;
 }
