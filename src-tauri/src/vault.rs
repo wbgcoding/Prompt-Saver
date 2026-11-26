@@ -213,7 +213,7 @@ pub(crate) const SECRET_VERIFY_MARKER: &str = "prompt-saver-secret-vault-ok";
 pub(crate) const SECRET_WRAP_KEY: &str = "secretVaultWrap";
 pub(crate) const SECRET_RECOVERY_KEY: &str = "secretVaultRecovery";
 pub(crate) const SECRET_RECOVERY_ASKED_KEY: &str = "secretVaultRecoveryAsked";
-const SECRET_VAULT_KEYS: [&str; 5] = [
+pub(crate) const SECRET_VAULT_KEYS: [&str; 5] = [
     SECRET_SALT_KEY,
     SECRET_VERIFY_KEY,
     SECRET_WRAP_KEY,

@@ -273,7 +273,7 @@ export async function runImportFolder() {
 export async function runExportAll() {
   // Without a backup password the file is sealed with a key every copy of the app knows: say
   // so before it is written, so nobody takes it for a protected file.
-  const hasPw = await invoke("has_backup_password").catch(() => true);
+  const hasPw = await invoke("has_backup_password").catch(() => false);
   if (!hasPw) {
     const ok = await confirmDialog({ title: t("exportNoPwTitle"), message: t("exportNoPwInfo"), confirmLabel: t("exportNoPwGo") });
     if (!ok) return;
@@ -289,7 +289,7 @@ export async function runExportAll() {
 // the app could open it. Without a backup password one is asked for first (an empty answer asks
 // again) and stored as the backup password, then the normal export runs.
 export async function runExportForOtherPc() {
-  const hasPw = await invoke("has_backup_password").catch(() => true);
+  const hasPw = await invoke("has_backup_password").catch(() => false);
   if (!hasPw) {
     let pw;
     for (;;) {

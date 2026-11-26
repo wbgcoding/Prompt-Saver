@@ -456,6 +456,21 @@ fn a_window_copy_of_the_settings_has_no_leftover_receiver_secret() {
     assert!(s.ui_texts.contains_key(BACKUP_PW_KEY), "the stored settings keep it");
 }
 
+#[test]
+fn a_window_copy_of_the_settings_has_no_vault_rows() {
+    let mut s = Settings::default();
+    for key in SECRET_VAULT_KEYS {
+        s.ui_texts.insert(key.into(), "row".into());
+    }
+    s.ui_texts.insert("copyFont".into(), "Consolas".into());
+    let copy = webview_settings(&s);
+    for key in SECRET_VAULT_KEYS {
+        assert!(!copy.ui_texts.contains_key(key), "{key} must stay in the backend");
+        assert!(s.ui_texts.contains_key(key), "the stored settings keep {key}");
+    }
+    assert!(copy.ui_texts.contains_key("copyFont"));
+}
+
 // A full "data" import must actually delete the prompts it replaces ON DISK,
 // not just in the in-memory list apply_import mutates directly. The two tests
 // above only ever check store.prompts, which is always correct (apply_import

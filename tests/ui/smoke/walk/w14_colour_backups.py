@@ -307,6 +307,16 @@ SECTION = """\
           document.getElementById('confirm-cancel').click();
           await sleep(150);
           if (calls().includes('export_all') || calls().includes('set_backup_password')) out.errors.push('bind card: cancelling the prompt still wrote or exported');
+          // A failing password check counts as "no password": the prompt opens instead of
+          // the export running with the fixed key.
+          R.has_backup_password = () => { throw new Error('ipc down'); };
+          mark = (window.__SMOKE_CALLS__ || []).length;
+          document.getElementById('backup-for-other-pc').click();
+          await sleep(150);
+          if (cm.classList.contains('hidden')) out.errors.push('bind card: a failing password check skipped the prompt');
+          if (calls().includes('export_all')) out.errors.push('bind card: exported although the password check failed');
+          document.getElementById('confirm-cancel').click();
+          await sleep(150);
           // With a password already set the export starts directly.
           R.has_backup_password = () => true;
           mark = (window.__SMOKE_CALLS__ || []).length;
