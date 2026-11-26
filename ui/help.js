@@ -45,14 +45,15 @@ export const HELP_CONTENT = {
     {
       section: "basics",
       title: "Introduction tour",
-      whatItIs: "A four-step walkthrough of the basics, shown once automatically right after the example tiles are created.",
+      whatItIs: "Three short hints at the real controls (the input box, the first tile and the library button), shown once automatically right after the example tiles are created.",
       howTo: [
         "First launch: opens on its own, right after the example prompts are seeded.",
         "Later: reopen it with the expert menu's \"Show the introduction again\" action.",
-        "←/→ or the dots move between steps, Enter continues, ESC or \"Skip\" leaves any time; ESC shows an Undo notice that reopens the tour.",
+        "Next, Enter or → goes on, ← goes back.",
+        "ESC or \"Skip\" leaves any time; ESC shows an Undo notice that reopens the hints.",
       ],
       whatHappens:
-        "The tour changes no setting; Finish and Skip only mark it as seen. A first-launch data-folder or WebView2 prompt always takes priority; the tour just waits for its turn.",
+        "The hints change no setting; the last one's button and Skip only mark them as seen. A first-launch data-folder or WebView2 prompt always takes priority; the hints just wait for their turn. A hint whose control is not on screen (no tile yet) is left out.",
       settings: ["Open automatically on first launch: Expert menu → System & data → System"],
     },
     {
@@ -817,15 +818,15 @@ export const HELP_CONTENT = {
     {
       section: "basics",
       title: "Einführung",
-      whatItIs: "Eine Einführung in vier Schritten, die direkt nach dem Erstellen der Beispiel-Kacheln einmal automatisch angezeigt wird.",
+      whatItIs: "Drei kurze Hinweise direkt an den echten Bedienelementen (Eingabefeld, erste Kachel und Bibliothek-Button), die direkt nach dem Erstellen der Beispiel-Kacheln einmal automatisch angezeigt werden.",
       howTo: [
         "Beim ersten Start: öffnet sich direkt nach dem Anlegen der Beispiel-Prompts automatisch.",
         "Später: über die Aktion „Einführung erneut zeigen“ im Expertenmenü erneut öffnen.",
-        "←/→ oder die Punkte wechseln zwischen den Schritten, Enter fährt fort.",
+        "Weiter, Enter oder → geht zum nächsten Hinweis, ← zurück.",
         "ESC oder „Überspringen“ beendet die Einführung jederzeit; ESC zeigt dazu eine Meldung mit Rückgängig, die sie wieder öffnet.",
       ],
       whatHappens:
-        "Im letzten Schritt lassen sich der Screenshot-Editor, die Farbauswahl oder die Texterkennung direkt aktivieren; dabei wird jeweils die ausgelieferte Standardeinstellung angezeigt. Gespeichert wird erst, wenn die Einführung tatsächlich abgeschlossen ist, und nur für Schalter, die wirklich geändert wurden. Ein beim ersten Start erscheinender Hinweis zum Datenordner oder zu WebView2 hat immer Vorrang; die Einführung wartet einfach, bis sie an der Reihe ist.",
+        "Die Hinweise ändern keine Einstellung; der Button am letzten Hinweis und „Überspringen“ merken sie nur als gesehen. Ein beim ersten Start erscheinender Hinweis zum Datenordner oder zu WebView2 hat immer Vorrang; die Einführung wartet dann auf ihren Zeitpunkt. Ein Hinweis, dessen Bedienelement nicht zu sehen ist (noch keine Kachel), entfällt.",
       settings: ["Beim ersten Start automatisch öffnen: Expertenmenü → System & Daten → System"],
     },
     {
