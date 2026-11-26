@@ -35,9 +35,6 @@ fn check(code: WIN32_ERROR) -> io::Result<()> {
     }
 }
 
-fn wide(s: &str) -> Vec<u16> {
-    s.encode_utf16().chain(std::iter::once(0)).collect()
-}
 
 // An open key; closed when dropped.
 pub(crate) struct Key(HKEY);
@@ -62,7 +59,7 @@ impl Key {
     }
 
     fn open(hive: Hive, path: &str, access: REG_SAM_FLAGS) -> io::Result<Key> {
-        let path = wide(path);
+        let path = crate::win_windows::to_wide_nul(path);
         let mut out = HKEY::default();
         unsafe {
             check(RegOpenKeyExW(hive.root(), PCWSTR(path.as_ptr()), None, access, &mut out))?;
@@ -72,7 +69,7 @@ impl Key {
 
     // Opens the subkey for writing values, creating it (and missing parents) first if needed.
     pub(crate) fn create_write(hive: Hive, path: &str) -> io::Result<Key> {
-        let path = wide(path);
+        let path = crate::win_windows::to_wide_nul(path);
         let mut out = HKEY::default();
         unsafe {
             check(RegCreateKeyExW(
@@ -93,7 +90,7 @@ impl Key {
     // Reads a value's type and raw bytes. The size is asked for first and the read repeated
     // if the value grew in between.
     fn query(&self, name: &str) -> io::Result<(REG_VALUE_TYPE, Vec<u8>)> {
-        let name = wide(name);
+        let name = crate::win_windows::to_wide_nul(name);
         let mut size = 0u32;
         unsafe {
             check(RegQueryValueExW(self.0, PCWSTR(name.as_ptr()), None, None, None, Some(&mut size)))?;
@@ -143,29 +140,29 @@ impl Key {
     }
 
     pub(crate) fn set_string(&self, name: &str, value: &str) -> io::Result<()> {
-        let name = wide(name);
-        let data: Vec<u8> = wide(value).into_iter().flat_map(u16::to_le_bytes).collect();
+        let name = crate::win_windows::to_wide_nul(name);
+        let data: Vec<u8> = crate::win_windows::to_wide_nul(value).into_iter().flat_map(u16::to_le_bytes).collect();
         unsafe { check(RegSetValueExW(self.0, PCWSTR(name.as_ptr()), None, REG_SZ, Some(&data))) }
     }
 
     pub(crate) fn set_u32(&self, name: &str, value: u32) -> io::Result<()> {
-        let name = wide(name);
+        let name = crate::win_windows::to_wide_nul(name);
         unsafe { check(RegSetValueExW(self.0, PCWSTR(name.as_ptr()), None, REG_DWORD, Some(&value.to_le_bytes()))) }
     }
 
     pub(crate) fn set_binary(&self, name: &str, value: &[u8]) -> io::Result<()> {
-        let name = wide(name);
+        let name = crate::win_windows::to_wide_nul(name);
         unsafe { check(RegSetValueExW(self.0, PCWSTR(name.as_ptr()), None, REG_BINARY, Some(value))) }
     }
 
     pub(crate) fn delete_value(&self, name: &str) -> io::Result<()> {
-        let name = wide(name);
+        let name = crate::win_windows::to_wide_nul(name);
         unsafe { check(RegDeleteValueW(self.0, PCWSTR(name.as_ptr()))) }
     }
 }
 
 // Deletes a subkey with everything below it.
 pub(crate) fn delete_tree(hive: Hive, path: &str) -> io::Result<()> {
-    let path = wide(path);
+    let path = crate::win_windows::to_wide_nul(path);
     unsafe { check(RegDeleteTreeW(hive.root(), PCWSTR(path.as_ptr()))) }
 }

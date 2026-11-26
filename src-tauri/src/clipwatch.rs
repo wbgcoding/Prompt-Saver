@@ -168,9 +168,6 @@ fn last_input_tick() -> u32 {
     }
 }
 
-fn wide(s: &str) -> Vec<u16> {
-    s.encode_utf16().chain(std::iter::once(0)).collect()
-}
 
 // Record the hash of text WE just put on the clipboard, so the watcher ignores it.
 pub fn note_own(text: &str) {
@@ -272,12 +269,12 @@ fn on_clipboard_update() {
     // (KeePass, 1Password, ...) and Windows' own clipboard-history/cloud-sync opt-outs, where an
     // explicit 0 means "do not include". Sources setting none of them rely on the heuristic below.
     unsafe {
-        let excl = RegisterClipboardFormatW(wide("ExcludeClipboardContentFromMonitorProcessing").as_ptr());
+        let excl = RegisterClipboardFormatW(crate::win_windows::to_wide_nul("ExcludeClipboardContentFromMonitorProcessing").as_ptr());
         if excl != 0 && IsClipboardFormatAvailable(excl) != 0 {
             return;
         }
         for name in ["CanIncludeInClipboardHistory", "CanUploadToCloudClipboard"] {
-            let fmt = RegisterClipboardFormatW(wide(name).as_ptr());
+            let fmt = RegisterClipboardFormatW(crate::win_windows::to_wide_nul(name).as_ptr());
             let available = fmt != 0 && IsClipboardFormatAvailable(fmt) != 0;
             if super::dword_format_excludes(available, read_dword_format(fmt)) {
                 return;
@@ -318,7 +315,7 @@ fn on_clipboard_update() {
 // of the GMEM_MOVEABLE block passes to Windows only when SetClipboardData succeeds; on every
 // other path it is still ours and must be freed, or a rotating prompt leaks one per paste.
 unsafe fn set_unicode_text(text: &str) -> bool {
-    let units = wide(text);
+    let units = crate::win_windows::to_wide_nul(text);
     let bytes = units.len() * std::mem::size_of::<u16>();
     let hmem = GlobalAlloc(GMEM_MOVEABLE, bytes);
     if hmem == 0 {
@@ -353,7 +350,7 @@ pub(crate) fn private_formats(secret: bool) -> &'static [&'static str] {
 // Adds the opt-out formats (DWORD 0) to the clipboard bracket the caller has open.
 unsafe fn set_private_markers() {
     for name in PRIVATE_FORMATS {
-        let fmt = RegisterClipboardFormatW(wide(name).as_ptr());
+        let fmt = RegisterClipboardFormatW(crate::win_windows::to_wide_nul(name).as_ptr());
         if fmt == 0 {
             continue;
         }
@@ -870,8 +867,8 @@ pub fn start(app: AppHandle) {
     WATCHER_STOP.store(false, Ordering::Release);
     *WATCHER_APP.lock().unwrap_or_else(|e| e.into_inner()) = Some(app);
     let handle = std::thread::spawn(|| unsafe {
-        let class = wide(crate::brand::WINDOW_CLASS);
-        let name = wide("psclip");
+        let class = crate::win_windows::to_wide_nul(crate::brand::WINDOW_CLASS);
+        let name = crate::win_windows::to_wide_nul("psclip");
         let wc = WndClassW {
             style: 0,
             wndproc: Some(wndproc),

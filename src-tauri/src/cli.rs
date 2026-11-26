@@ -234,7 +234,7 @@ fn attach_parent_console_if_needed() {
             return;
         }
         let open = |name: &str| -> windows::core::Result<windows::Win32::Foundation::HANDLE> {
-            let wide: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
+            let wide: Vec<u16> = crate::win_windows::to_wide_nul(name);
             CreateFileW(
                 windows::core::PCWSTR(wide.as_ptr()),
                 (FILE_GENERIC_READ | FILE_GENERIC_WRITE).0,

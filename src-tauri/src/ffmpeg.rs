@@ -994,7 +994,7 @@ pub(crate) fn is_local_absolute_path(raw: &str) -> bool {
     if b.len() < 3 || !b[0].is_ascii_alphabetic() || b[1] != b':' || (b[2] != b'\\' && b[2] != b'/') {
         return false;
     }
-    let root: Vec<u16> = format!("{}:\\", b[0] as char).encode_utf16().chain(std::iter::once(0)).collect();
+    let root: Vec<u16> = crate::win_windows::to_wide_nul(&format!("{}:\\", b[0] as char));
     const DRIVE_REMOTE: u32 = 4;
     unsafe { windows::Win32::Storage::FileSystem::GetDriveTypeW(windows::core::PCWSTR(root.as_ptr())) != DRIVE_REMOTE }
 }
