@@ -347,6 +347,15 @@
 .lib-toolbar { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
 .lib-toolbar > .lib-q-wrap { flex: 1 1 120px; min-width: 120px; }
 .lib-toolbar > .head-sort > .lib-sort { align-self: stretch; }
+/* One control height across the library and history headers: the search field, the dropdowns,
+   the toggles and the filter chips all share it, with their content centred. */
+.library-search { --ctl-h: 36px; }
+.lib-toolbar > *, .lib-type, .lib-filter-pick .lib-sort, .lib-tagbar .tag-chip, .journal-search-row > * {
+  min-height: var(--ctl-h);
+  box-sizing: border-box;
+}
+.lib-q-wrap .modal-input, .journal-search-row .modal-input { height: var(--ctl-h); padding-block: 0; }
+.lib-type, .lib-toolbar > .head-toggle { display: inline-flex; align-items: center; justify-content: center; }
 /* One line: the type pick and the star first, the tag chips take the rest and wrap on their own. */
 .lib-filter-rows { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .lib-filter-pick { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }

@@ -345,6 +345,15 @@ SECTION = """\
         if (range946.value !== 'all') out.errors.push('946: the range did not reset on reopen: ' + range946.value);
       }
     }
+    // 438h: the history search row controls share one height with the library header.
+    {
+      const search438 = document.getElementById('journal-q');
+      const range438 = document.getElementById('journal-range');
+      const chips438 = [...document.querySelectorAll('#journal-types .lib-type')];
+      const hs438 = [search438, range438, ...chips438].map((el) => (el ? Math.round(el.getBoundingClientRect().height) : -1));
+      if (hs438.some((h) => h < 0)) out.errors.push('438h: a history header control is missing');
+      else if (Math.max(...hs438) - Math.min(...hs438) > 1) out.errors.push('438h: the history header controls differ in height: ' + hs438.join(','));
+    }
     // 716: the copy history is one column; the sort field switches to "most used", the
     // pick is stored and survives closing and reopening the library.
     {

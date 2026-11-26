@@ -396,6 +396,17 @@ SECTION = """\
         if (Math.min(...hs369) > 50) out.errors.push('369r: library rows are not compact, the smallest is ' + Math.min(...hs369) + 'px');
       }
     }
+    // 438r: the header controls of the library share one height.
+    {
+      const ids438 = ['library-q', 'library-sort', 'library-view-toggle', 'library-select-btn', 'library-type', 'library-fav'];
+      const hs438 = ids438.map((id) => {
+        const el = document.getElementById(id);
+        return el ? Math.round(el.getBoundingClientRect().height) : -1;
+      });
+      if (hs438.some((h) => h < 0)) out.errors.push('438r: a library header control is missing');
+      else if (Math.max(...hs438) - Math.min(...hs438) > 1) out.errors.push('438r: the library header controls differ in height: ' + ids438.map((id, i) => id + '=' + hs438[i]).join(' '));
+      else if (hs438[0] < 34) out.errors.push('438r: the header control height is below 34px: ' + hs438[0]);
+    }
     // 371r: the type filter is one dropdown, and it shares a line with the star and the tag chips.
     {
       const sel371 = document.getElementById('library-type');
