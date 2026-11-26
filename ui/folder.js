@@ -8,7 +8,7 @@ import { mediaKind } from "./media.js";
 import { APP_NAME } from "./brand.js";
 import { LANGS, compactTexts } from "./i18n.js";
 import { DRAG_THRESHOLD_DEFAULT, loadDblClickMs } from "./copyDefaults.js";
-import { COPIED_MS, RING_MIN, RING_MAX, DRAG_OUT_MODS, FOLDER_SVG, resolveLang, fileUri, playCopySound, markSelectedSize, rotateBadgeLabel, readCopyPrefs, copyGate, needsMainWindowCopy, pasteFailText, refreshParkedBadge, serialInvoke } from "./floatShared.js";
+import { blockNativeContextMenu, COPIED_MS, RING_MIN, RING_MAX, DRAG_OUT_MODS, FOLDER_SVG, resolveLang, fileUri, playCopySound, markSelectedSize, rotateBadgeLabel, readCopyPrefs, copyGate, needsMainWindowCopy, pasteFailText, refreshParkedBadge, serialInvoke } from "./floatShared.js";
 
 // Frameless window: the title is invisible in the app but shows in the Alt-Tab
 // switcher, so it comes from the brand rather than a hardcoded English word.
@@ -583,7 +583,7 @@ iconEl.addEventListener("contextmenu", (e) => {
   openPopover("menu");
 });
 
-window.addEventListener("contextmenu", (e) => e.preventDefault());
+window.addEventListener("contextmenu", blockNativeContextMenu);
 window.addEventListener("keydown", async (e) => {
   if (e.key === "Escape") { closePopover(); return; }
   // Arrow/Shift+arrow move like the floating pill; the folder window has no other keyboard drag.

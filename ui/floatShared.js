@@ -13,6 +13,13 @@ export const DRAG_OUT_MODS = { ctrl: "ctrlKey", alt: "altKey", shift: "shiftKey"
 // A stored level outside the list reads as large.
 export const COPY_SIZE_FACTORS = { small: 0.6, medium: 0.8, large: 1 };
 export const normCopySizeLevel = (v) => (Object.hasOwn(COPY_SIZE_FACTORS, v) ? v : "large");
+// Window-wide contextmenu handler: blocks the native menu everywhere except in text fields,
+// where cut, copy and paste stay available.
+export function blockNativeContextMenu(e) {
+  const t = e.target;
+  if (t instanceof Element && t.closest('input:not([type=button]):not([type=checkbox]):not([type=range]),textarea,[contenteditable="true"]')) return;
+  e.preventDefault();
+}
 // Shrinks an already fitted font size to the chosen level, never below 10 px
 // and never above the fitted size.
 export function applyCopySizeLevel(el, level) {

@@ -1,7 +1,7 @@
 // Main-window controller. Uses Tauri's global API (withGlobalTauri).
 import { primeLang } from "./i18n.js";
 import EN from "./i18n/en.js";
-import { FOLDER_SVG, fmtBytes, trapTabWithin } from "./floatShared.js";
+import { FOLDER_SVG, fmtBytes, trapTabWithin, blockNativeContextMenu } from "./floatShared.js";
 import { confirmDialog, infoDialog, dismissConfirm, initDialogs } from "./dialog.js";
 import { assignVarsWindowPending, varsWindowPending } from "./promptVars.js";
 import { $, applyBrand, appVersion, assignAppVersion, autoGrow, closeColorPop, colorPop, ctxEl, demoActive, errToast, flag, hideRestoringFocus, ICON_WARN, inputEl, invoke, LANG, libraryEl, listen, modal, noticeToast, prompts, setStatusText, settings, settingsEl, stateFlag, t, toast, wireColorPop } from "./core.js";
@@ -35,7 +35,7 @@ window.addEventListener("error", (e) => errToast(e.message));
 window.addEventListener("unhandledrejection", (e) => errToast(e.reason));
 
 // Right-click is disabled everywhere inside the app (tiles re-enable it).
-window.addEventListener("contextmenu", (e) => e.preventDefault());
+window.addEventListener("contextmenu", blockNativeContextMenu);
 
 applyBrand();
 
