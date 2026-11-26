@@ -1768,6 +1768,7 @@ pub(crate) fn run_import(
 // locked the store) go too instead of surviving next to the imported set.
 // The trash rows go in the same transaction as the prompt rows: an import takes back trash
 // entries that return as live prompts, and the two tables must never both hold one id.
+#[cfg(test)]
 pub(crate) fn db_write_import(
     conn: &mut Connection, store: &Store, prompts: &[Prompt], trash: &[Prompt], write_prompts: bool, write_settings: bool, replace_prompts: bool,
 ) -> rusqlite::Result<()> {

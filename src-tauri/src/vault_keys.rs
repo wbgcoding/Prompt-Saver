@@ -106,7 +106,9 @@ pub(crate) fn recovery_file_bytes(recovery: &[u8; 32], vault_id: &str) -> zeroiz
 pub(crate) fn recovery_from_file(raw: &[u8]) -> Result<RecoveryFile, String> {
     let bad = || "bad-recovery-file".to_string();
     let raw = raw.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(raw);
-    let (mut key_text, mut vault_id, mut check): (Option<&[u8]>, Option<&[u8]>, Option<&[u8]>) = (None, None, None);
+    let mut key_text: Option<&[u8]> = None;
+    let mut vault_id: Option<&[u8]> = None;
+    let mut check: Option<&[u8]> = None;
     for line in raw.split(|&b| b == b'\n').map(|l| l.trim_ascii()) {
         if let Some(rest) = line.strip_prefix(RECOVERY_TAG) {
             key_text.get_or_insert(rest.trim_ascii());
@@ -184,7 +186,6 @@ pub(crate) fn commit_recovery_file(
 pub(crate) fn vault_ids_differ(live: Option<&str>, theirs: Option<&str>) -> bool {
     matches!((live, theirs), (Some(a), Some(b)) if a != b)
 }
-
 
 // Every vault has an id that outlives its password changes. Two sets of vault rows with the same
 // id are the same vault (the same data key) in different states, so restoring an older one must
