@@ -340,11 +340,11 @@ pub(crate) fn parse_import_bytes(bytes: &[u8], path: &std::path::Path) -> Result
         "json" => parse_json_data(content)?,
         _ => parse_txt(content),
     };
-    // A file from an older version still spells placeholders the old way.
+    // A file from an older version or another tool spells placeholders another way.
     for p in &mut data.prompts {
-        p.text = upgrade_placeholders(&p.text);
+        p.text = upgrade_imported_placeholders(&p.text);
         for v in &mut p.variants {
-            *v = upgrade_placeholders(v);
+            *v = upgrade_imported_placeholders(v);
         }
     }
     if data.prompts.is_empty() {

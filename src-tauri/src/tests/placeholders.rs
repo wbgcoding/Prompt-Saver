@@ -170,3 +170,30 @@ fn an_old_snapshot_reads_in_the_new_spelling_before_the_upgrade_has_run() {
     assert_eq!(text, "Old {?a}");
     assert_eq!(variants, vec!["E {?b}".to_string()]);
 }
+
+// ---- {{name}} from another tool: taken over on import only, never on a save ----
+
+#[test]
+fn imported_text_turns_double_brace_names_into_placeholders() {
+    assert_eq!(upgrade_imported_placeholders("Write about {{topic}} now"), "Write about {?topic} now");
+    assert_eq!(upgrade_imported_placeholders("{{ first name }} and {{tone-2}}"), "{?first name} and {?tone-2}");
+    // Self-filling names keep their meaning, the old spelling still upgrades in the same pass.
+    assert_eq!(upgrade_imported_placeholders("{{date}} {#{who}#}"), "{?@date} {?who}");
+    // Anything that is not a plain name stays as typed: template code, raw triples, shell and
+    // workflow expressions, dotted or piped bodies, empty and multi-line ones.
+    for text in ["{{.Name}}", "{{{raw}}}", "${{ secrets }}", "{{ x | upper }}", "{{}}", "{{ }}", "{{a\nb}}", "{{a=b}}", "{{unclosed"] {
+        assert_eq!(upgrade_imported_placeholders(text), text, "{text:?} must stay untouched");
+    }
+    let long = format!("{{{{{}}}}}", "a".repeat(201));
+    assert_eq!(upgrade_imported_placeholders(&long), long);
+    assert_eq!(upgrade_imported_placeholders("plain {?name} text"), "plain {?name} text");
+}
+
+#[test]
+fn a_file_import_reads_double_brace_names_and_a_save_keeps_them() {
+    let data = parse_import_bytes("### Intro\n{{topic}} again\n".as_bytes(), std::path::Path::new("p.txt")).expect("parses");
+    assert_eq!(data.prompts[0].text, "{?topic} again");
+    // The ordinary save path leaves the text exactly as typed.
+    assert_eq!(upgrade_placeholders("keep {{x}}"), "keep {{x}}");
+    assert!(find_var_tokens("keep {{x}}").is_empty());
+}

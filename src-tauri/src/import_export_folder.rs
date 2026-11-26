@@ -249,7 +249,7 @@ pub(crate) fn folder_file_item(name: String, tags: Vec<String>, content: &str) -
     let (text, note) = split_folder_note(&raw_text);
     ImportedPrompt {
         name,
-        text: upgrade_placeholders(&text),
+        text: upgrade_imported_placeholders(&text),
         color: String::new(),
         font: String::new(),
         font_size: 0,
@@ -263,7 +263,7 @@ pub(crate) fn folder_file_item(name: String, tags: Vec<String>, content: &str) -
         image: String::new(),
         tags,
         notes: note,
-        variants: variants.iter().map(|v| upgrade_placeholders(v)).collect(),
+        variants: variants.iter().map(|v| upgrade_imported_placeholders(v)).collect(),
         rotate_mode: String::new(),
         favorite: false,
         secret: false,
