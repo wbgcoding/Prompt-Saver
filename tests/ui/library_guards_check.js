@@ -54,15 +54,15 @@ function pagedRender() {
     IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} },
     prompts: Array.from({ length: 1000 }, (_, i) => ({ id: `p${i}`, name: `n${i}` })),
     archiveTagName: () => "arch", t: (k) => k, libScoreCache: new Map(), fillLibrarySort() {}, fillLibraryType() {}, syncLibraryCols() {},
-    makeVideoObserver: () => ({ disconnect() {} }), makeTileImgObserver: () => ({ disconnect() {} }),
-    flag: () => false, val: () => 100, libViewMode: "list", renderTagFilter() {}, libMatches: () => true,
+    makeVideoObserver: () => ({ disconnect() {} }),
+    flag: () => false, val: () => 100, renderTagFilter() {}, libMatches: () => true,
     updateLibraryCount() {}, sortLibraryItems() {}, layoutOf: () => ({}), activeView: () => ({ id: "v" }),
     foldersOfView: () => [], libQuery: "", tagsOn: () => false, buildLibRow: (p) => ({ id: p.id }),
   };
   vm.createContext(sandbox);
   const code = [
     "const LIB_PAGE = 200; let libItems = [], libShown = 0, libCtx = null, libById = new Map(), libMoreObs = null;",
-    "let libDisplayOrder = [], _libObs = null, _activeVidObs = null, _tileImgObs = null;",
+    "let libDisplayOrder = [], _libObs = null, _activeVidObs = null;",
     stripExport(extractBlock(librarySrc, "export function renderLibrary(")),
     extractBlock(librarySrc, "function appendLibRows("),
     "this.api = { renderLibrary, appendLibRows, shown: () => libShown };",
@@ -108,7 +108,7 @@ async function checkOpenParallel() {
     $: (id) => (id === "library-btn" ? { addEventListener: (_, fn) => { handler = fn; } } : el()),
     refreshLastEdited: slow, refreshClipInbox: slow,
     libPresetQuery: null, libTypes: new Set(), libSelected: new Set(), libraryEl: { classList: { remove() {} } },
-    typeFilterOf: () => [], paintTypeChips() {}, fillLibraryType() {}, syncLibViewMode() {}, syncLibraryToggle() {}, setLibraryTab() {},
+    typeFilterOf: () => [], paintTypeChips() {}, fillLibraryType() {}, syncLibraryToggle() {}, setLibraryTab() {},
     libraryTab: "history", flag: () => false,
   };
   vm.createContext(sandbox);

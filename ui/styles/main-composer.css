@@ -526,7 +526,6 @@ body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal).over
 .flag-quickGridHoverOnly .header #quick-grid { opacity: 0; pointer-events: none; }
 .flag-quickGridHoverOnly .header:hover #quick-grid, .flag-quickGridHoverOnly .header:focus-within #quick-grid { opacity: 1; pointer-events: auto; }
 .noflag-searchSuggest #library-search-pin { display: none; }
-.noflag-libraryTiles #library-view-toggle { display: none; }
 /* Hide only the type chips; the favorites chip stays. */
 .noflag-libraryTypeFilter .lib-type-field { display: none; }
 

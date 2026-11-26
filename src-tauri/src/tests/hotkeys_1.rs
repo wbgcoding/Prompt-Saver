@@ -1071,6 +1071,24 @@ fn stored_favorites_view_settings_are_gone_after_load() {
 }
 
 #[test]
+fn stored_library_tile_settings_are_gone_after_load() {
+    // The library has no tile view any more: its switch, tile size and remembered mode are
+    // dropped on load.
+    let json = r#"{"ui_flags": {"libraryTiles": true, "copyFlash": false},
+        "ui_values": {"libraryTileSize": 200.0},
+        "ui_texts": {"libraryViewMode": "{}", "copyFont": "Consolas"}}"#;
+    let mut s: Settings = serde_json::from_str(json).unwrap();
+    assert!(s.has_removed_ui_values());
+    s.migrate();
+    assert!(!s.has_removed_ui_values());
+    assert!(!s.ui_flags.contains_key("libraryTiles"));
+    assert!(!s.ui_values.contains_key("libraryTileSize"));
+    assert!(!s.ui_texts.contains_key("libraryViewMode"));
+    assert_eq!(s.ui_flags.get("copyFlash"), Some(&false));
+    assert_eq!(s.ui_texts.get("copyFont").map(String::as_str), Some("Consolas"));
+}
+
+#[test]
 fn removed_fine_tuning_values_keep_their_former_defaults() {
     assert_eq!(ERROR_LOG_MAX, 100);
     assert_eq!(OCR_LANG_CACHE_H, 24.0);

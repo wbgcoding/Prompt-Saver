@@ -890,6 +890,8 @@ pub(crate) fn removed_ui_value_keys() -> &'static [&'static str] {
         "favStarSize",
         // The favorites view is gone, with its column cap.
         "favMaxCols",
+        // The library tile size.
+        "libraryTileSize",
         "viewBorder",
         "tileHotkeyBadgeOpacity",
         "mediaRadius",
@@ -978,6 +980,7 @@ pub(crate) fn removed_ui_flag_keys() -> &'static [&'static str] {
         "tileReorder",
         "favViewReorder",
         "favViewButton",
+        "libraryTiles",
         "snipEditor",
         // Core functions that can no longer be switched off.
         "librarySearch",
@@ -1029,6 +1032,8 @@ pub(crate) fn removed_ui_text_keys() -> &'static [&'static str] {
         "varFixed",
         // The favorites view free-form layout.
         "favLayout",
+        // The library list/tiles choice per type filter.
+        "libraryViewMode",
     ]
 }
 
