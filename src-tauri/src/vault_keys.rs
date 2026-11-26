@@ -109,3 +109,53 @@ pub(crate) fn commit_recovery_file(
     }
     Ok(())
 }
+
+// ---------- Vault identity ----------
+// Every vault has an id that outlives its password changes. Two sets of vault rows with the same
+// id are the same vault (the same data key) in different states, so restoring an older one must
+// not replace the rows that work now. A vault from before ids has none stored: its id is taken
+// from the salt it has at that moment, and written once at the next unlock or password change.
+
+fn id_from_salt(salt_row: &str) -> String {
+    hex_lower(&sha256(salt_row.as_bytes()))
+}
+
+pub(crate) fn new_vault_id() -> String {
+    let mut raw = [0u8; 16];
+    os_random(&mut raw);
+    hex_lower(&raw)
+}
+
+// None when the settings hold no vault.
+pub(crate) fn vault_identity(settings: &Settings) -> Option<String> {
+    let row = |k: &str| settings.ui_texts.get(k).filter(|v| !v.is_empty());
+    match row(SECRET_ID_KEY) {
+        Some(id) => Some(id.clone()),
+        None => row(SECRET_SALT_KEY).map(|salt| id_from_salt(salt)),
+    }
+}
+
+// The identity row a vault without one should be given: derived from the salt it has now.
+pub(crate) fn id_row_if_missing(settings: &Settings) -> Option<(&'static str, String)> {
+    if settings.ui_texts.get(SECRET_ID_KEY).is_some_and(|v| !v.is_empty()) {
+        return None;
+    }
+    vault_identity(settings).map(|id| (SECRET_ID_KEY, id))
+}
+
+// Decides which vault rows a restore ends with. `local` holds this machine's vault rows only,
+// `theirs` the backup's, `target` the settings being built. The backup's own rows come along with
+// its prompts, except when it is the same vault as this machine's: then the rows that work now
+// stay, and the backup's older password or recovery rows are not brought back. A backup without
+// a vault leaves the local rows.
+pub(crate) fn vault_rows_for_restore(local: &Settings, theirs: &Settings, target: &mut Settings) {
+    let same = match (vault_identity(local), vault_identity(theirs)) {
+        (Some(a), Some(b)) => a == b,
+        _ => false,
+    };
+    if same || !has_vault_keys(theirs) {
+        carry_vault_keys(local, target);
+    } else {
+        carry_vault_keys(theirs, target);
+    }
+}

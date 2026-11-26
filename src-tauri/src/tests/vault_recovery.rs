@@ -290,3 +290,111 @@ fn the_vault_rows_come_back_from_a_snapshot() {
     assert!(!settings.ui_texts.contains_key(SECRET_RECOVERY_KEY));
     assert!(!settings.ui_texts.contains_key(SECRET_RECOVERY_ASKED_KEY));
 }
+
+// ---- vault identity: an older state of the same vault never replaces the rows that work ----
+
+fn plain_store(settings: Settings, prompt: Prompt) -> Store {
+    Store { prompts: vec![prompt], trash: Vec::new(), settings, prompts_locked: false, written: Default::default() }
+}
+
+fn reset_password(settings: &mut Settings, key: &SecretKey, pw: &str, salt: &[u8]) {
+    let kek = secret_derive_key(pw, salt).unwrap();
+    secret_vault_set_password(settings, key, salt, &kek, |_| true).unwrap();
+}
+
+#[test]
+fn a_new_vault_gets_a_random_identity_that_a_password_reset_keeps() {
+    let (mut settings, key) = vault_with_password("pw1", SALT_A);
+    let id = settings.ui_texts.get(SECRET_ID_KEY).cloned().expect("an identity is written at setup");
+    assert_eq!(id.len(), 32);
+    assert_ne!(vault_with_password("pw1", SALT_A).0.ui_texts.get(SECRET_ID_KEY), Some(&id), "random per vault");
+    reset_password(&mut settings, &key, "pw2", SALT_B);
+    assert_eq!(settings.ui_texts.get(SECRET_ID_KEY), Some(&id));
+    assert_eq!(vault_identity(&settings), Some(id));
+    assert_eq!(vault_identity(&Settings::default()), None);
+}
+
+#[test]
+fn a_vault_from_before_identities_is_identified_by_its_salt_and_keeps_that_id_through_a_reset() {
+    let (mut settings, key) = vault_with_password("pw1", SALT_A);
+    settings.ui_texts.remove(SECRET_ID_KEY);
+    let legacy_snapshot = settings.clone();
+    let derived = vault_identity(&settings).expect("derived from the salt");
+    assert_eq!(id_row_if_missing(&settings), Some((SECRET_ID_KEY, derived.clone())));
+    reset_password(&mut settings, &key, "pw2", SALT_B);
+    assert_eq!(settings.ui_texts.get(SECRET_ID_KEY), Some(&derived), "written from the old salt before it was replaced");
+    assert_eq!(vault_identity(&settings), vault_identity(&legacy_snapshot), "the old snapshot is still the same vault");
+    assert_eq!(id_row_if_missing(&settings), None);
+}
+
+#[test]
+fn restoring_a_backup_from_before_a_password_reset_keeps_the_new_password_and_the_recovery_file_working() {
+    let _serial = SETTINGS_LOCK_TEST.lock().unwrap_or_else(|e| e.into_inner());
+    let (mut settings, key) = vault_with_password("pw1", SALT_A);
+    let prompt = sealed_prompt(&key);
+    let snapshot = settings.clone();
+    reset_password(&mut settings, &key, "pw2", SALT_B);
+    secret_recovery_store(&mut settings, &key, &recovery_key(5), |_| true).unwrap();
+    let current = settings.clone();
+    for (want_data, want_settings) in [(true, true), (true, false)] {
+        let mut store = plain_store(current.clone(), prompt.clone());
+        let mut trashed = sealed_prompt(&key);
+        trashed.id = "trashed".into();
+        store.trash.push(trashed);
+        let backup = Backup { prompts: vec![prompt.clone()], settings: snapshot.clone() };
+        let (_, _, _, vault_mismatch) = run_import(&mut store, backup, want_data, want_settings, &[], |_, _, _| true).unwrap();
+        assert!(!vault_mismatch, "the trash is still sealed with the key that works");
+        assert!(!vault_keys_differ(&current, &store.settings), "scope {want_data}/{want_settings}: the current rows stay");
+        let opened = open_with(&store.settings, "pw2").expect("the new password still opens it");
+        assert_eq!(*opened, *key);
+        assert_eq!(open_with(&store.settings, "pw1").map(|k| *k), Err("wrong-password".to_string()));
+        let from_file = secret_recovery_data_key(&store.settings, &recovery_key(5)).expect("the recovery file still works");
+        assert_eq!(*from_file, *key);
+        assert!(reveal_secret_text(&store.prompts[0], Some(&*opened)).is_ok());
+    }
+}
+
+#[test]
+fn restoring_a_backup_of_another_vault_still_takes_that_vaults_rows() {
+    let _serial = SETTINGS_LOCK_TEST.lock().unwrap_or_else(|e| e.into_inner());
+    let (mut settings, key) = vault_with_password("pw1", SALT_A);
+    secret_recovery_store(&mut settings, &key, &recovery_key(5), |_| true).unwrap();
+    let prompt = sealed_prompt(&key);
+    let (foreign, foreign_key) = vault_with_password("other", SALT_B);
+    assert_ne!(vault_identity(&settings), vault_identity(&foreign));
+    for (want_data, want_settings) in [(true, true), (true, false)] {
+        let mut store = plain_store(settings.clone(), prompt.clone());
+        let backup = Backup { prompts: vec![test_prompt("theirs")], settings: foreign.clone() };
+        run_import(&mut store, backup, want_data, want_settings, &[], |_, _, _| true).unwrap();
+        for row in SECRET_VAULT_KEYS {
+            assert_eq!(store.settings.ui_texts.get(row), foreign.ui_texts.get(row), "scope {want_data}/{want_settings}: {row}");
+        }
+        assert_eq!(open_with(&store.settings, "other").map(|k| *k), Ok(*foreign_key));
+        assert!(!store.settings.ui_texts.contains_key(SECRET_RECOVERY_KEY), "the old vault's recovery row does not stay");
+    }
+}
+
+#[test]
+fn a_backup_without_a_vault_leaves_the_local_rows() {
+    let _serial = SETTINGS_LOCK_TEST.lock().unwrap_or_else(|e| e.into_inner());
+    let (settings, key) = vault_with_password("pw1", SALT_A);
+    let prompt = sealed_prompt(&key);
+    let mut store = plain_store(settings.clone(), prompt);
+    let backup = Backup { prompts: vec![test_prompt("theirs")], settings: Settings::default() };
+    run_import(&mut store, backup, true, true, &[], |_, _, _| true).unwrap();
+    assert!(!vault_keys_differ(&settings, &store.settings));
+}
+
+#[test]
+fn the_session_ends_only_when_the_vault_itself_changes() {
+    let (settings, key) = vault_with_password("pw1", SALT_A);
+    let mut later = settings.clone();
+    reset_password(&mut later, &key, "pw2", SALT_B);
+    let (other, _) = vault_with_password("pw1", SALT_A);
+    let _serial = SETTINGS_LOCK_TEST.lock().unwrap_or_else(|e| e.into_inner());
+    *SECRET_SESSION.lock().unwrap_or_else(|e| e.into_inner()) = Some(SecretSession { key: key.clone(), unlocked_at: std::time::Instant::now() });
+    end_session_if_vault_changed(&settings, &later);
+    assert!(SECRET_SESSION.lock().unwrap_or_else(|e| e.into_inner()).is_some(), "the same vault keeps its key");
+    end_session_if_vault_changed(&settings, &other);
+    assert!(SECRET_SESSION.lock().unwrap_or_else(|e| e.into_inner()).is_none(), "another vault drops it");
+}

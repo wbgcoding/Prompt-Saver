@@ -1112,6 +1112,12 @@ pub(crate) fn keep_machine_in_staged(target: &std::path::Path, staged: &std::pat
     let conn = Connection::open(staged).map_err(|e| e.to_string())?;
     if let Some(mut restored) = read_settings_row(&conn, "main") {
         keep_machine_settings(&local, &mut restored);
+        // The same vault in an older state keeps the rows that work now.
+        let mut ours = Settings::default();
+        carry_vault_keys(&local, &mut ours);
+        let mut theirs = Settings::default();
+        carry_vault_keys(&restored, &mut theirs);
+        vault_rows_for_restore(&ours, &theirs, &mut restored);
         db_write_settings(&conn, &restored).map_err(|e| e.to_string())?;
     }
     Ok(())
@@ -1171,9 +1177,14 @@ pub(crate) fn restore_selective(target: &std::path::Path, staged: &std::path::Pa
             }
             // The vault keys follow the prompts: confidential prompts are sealed with the key derived
             // from the salt of the settings they came with.
+            // The same vault in an older state (before a password reset) keeps the rows that work now.
             if let (Some(mut local), Some(theirs)) = (read_settings_row(&tx, "main"), read_settings_row(&tx, "backup")) {
                 if has_vault_keys(&theirs) {
-                    carry_vault_keys(&theirs, &mut local);
+                    let mut ours = Settings::default();
+                    carry_vault_keys(&local, &mut ours);
+                    let mut theirs_vault = Settings::default();
+                    carry_vault_keys(&theirs, &mut theirs_vault);
+                    vault_rows_for_restore(&ours, &theirs_vault, &mut local);
                     db_write_settings(&tx, &local)?;
                 }
             }

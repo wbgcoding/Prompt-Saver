@@ -215,12 +215,22 @@ pub(crate) const SECRET_VERIFY_MARKER: &str = "prompt-saver-secret-vault-ok";
 pub(crate) const SECRET_WRAP_KEY: &str = "secretVaultWrap";
 pub(crate) const SECRET_RECOVERY_KEY: &str = "secretVaultRecovery";
 pub(crate) const SECRET_RECOVERY_ASKED_KEY: &str = "secretVaultRecoveryAsked";
-pub(crate) const SECRET_VAULT_KEYS: [&str; 5] = [
+// ID: the vault's identity, random at setup and kept through every password change, so two
+// copies of the same vault are told apart from two different vaults. KDF: the version of the
+// password-stretching settings the salt was used with (absent = the first version). RECOVERY_AT:
+// when the recovery file was last saved (seconds since 1970).
+pub(crate) const SECRET_ID_KEY: &str = "secretVaultId";
+pub(crate) const SECRET_KDF_KEY: &str = "secretVaultKdf";
+pub(crate) const SECRET_RECOVERY_AT_KEY: &str = "secretVaultRecoveryAt";
+pub(crate) const SECRET_VAULT_KEYS: [&str; 8] = [
     SECRET_SALT_KEY,
     SECRET_VERIFY_KEY,
     SECRET_WRAP_KEY,
     SECRET_RECOVERY_KEY,
     SECRET_RECOVERY_ASKED_KEY,
+    SECRET_ID_KEY,
+    SECRET_KDF_KEY,
+    SECRET_RECOVERY_AT_KEY,
 ];
 
 pub(crate) fn secret_derive_key(password: &str, salt: &[u8]) -> Result<SecretKey, String> {
@@ -517,10 +527,12 @@ pub(crate) fn secret_vault_first_setup(
     }
     let old_salt = settings.ui_texts.get(SECRET_SALT_KEY).cloned();
     let old_verify = settings.ui_texts.get(SECRET_VERIFY_KEY).cloned();
+    let old_id = settings.ui_texts.get(SECRET_ID_KEY).cloned();
     settings.ui_texts.insert(SECRET_SALT_KEY.to_string(), base64_encode(salt));
     settings.ui_texts.insert(SECRET_VERIFY_KEY.to_string(), verify);
+    settings.ui_texts.insert(SECRET_ID_KEY.to_string(), new_vault_id());
     if !save(settings) {
-        for (k, old) in [(SECRET_SALT_KEY, old_salt), (SECRET_VERIFY_KEY, old_verify)] {
+        for (k, old) in [(SECRET_SALT_KEY, old_salt), (SECRET_VERIFY_KEY, old_verify), (SECRET_ID_KEY, old_id)] {
             match old {
                 Some(v) => { settings.ui_texts.insert(k.to_string(), v); }
                 None => { settings.ui_texts.remove(k); }
@@ -617,11 +629,10 @@ pub(crate) fn secret_vault_set_password(
 ) -> Result<(), String> {
     let verify = secret_try_encrypt(SECRET_VERIFY_MARKER, kek)?;
     let wrap = key_wrap(data_key, kek)?;
-    set_vault_rows(
-        settings,
-        &[(SECRET_SALT_KEY, base64_encode(salt)), (SECRET_VERIFY_KEY, verify), (SECRET_WRAP_KEY, wrap)],
-        save,
-    )
+    // A vault from before identities gets its one now, from the salt it is about to lose.
+    let mut rows = vec![(SECRET_SALT_KEY, base64_encode(salt)), (SECRET_VERIFY_KEY, verify), (SECRET_WRAP_KEY, wrap)];
+    rows.extend(id_row_if_missing(settings));
+    set_vault_rows(settings, &rows, save)
 }
 
 // Records a new recovery key for the vault: the data key sealed under it. An earlier recovery
@@ -633,7 +644,9 @@ pub(crate) fn secret_recovery_store(
     save: impl FnOnce(&Settings) -> bool,
 ) -> Result<(), String> {
     let wrap = key_wrap(data_key, recovery)?;
-    set_vault_rows(settings, &[(SECRET_RECOVERY_KEY, wrap), (SECRET_RECOVERY_ASKED_KEY, "1".to_string())], save)
+    let mut rows = vec![(SECRET_RECOVERY_KEY, wrap), (SECRET_RECOVERY_ASKED_KEY, "1".to_string())];
+    rows.extend(id_row_if_missing(settings));
+    set_vault_rows(settings, &rows, save)
 }
 
 // The data key a recovery key opens. no-recovery: the vault has none stored; wrong-recovery: the
@@ -835,6 +848,11 @@ fn complete_unlock(app: &AppHandle, state: &State<'_, Db>, key: SecretKey) -> Ap
     });
     schedule_session_expiry(app.clone());
     let mut store = lock(state);
+    // A vault from before identities gets its one at the first unlock, from its current salt. A
+    // failed save only leaves it to the next unlock: the same value is derived until then.
+    if let Some(row) = id_row_if_missing(&store.settings) {
+        let _ = set_vault_rows(&mut store.settings, &[row], |s| save_settings(app, s));
+    }
     // Sealing rewrites (and drops undecodable) version rows: not in a folder another machine owns.
     if let Some(mut conn) = db_conn_write(app) {
         let all: Vec<Prompt> = store.prompts.iter().chain(store.trash.iter()).filter(|p| p.secret).cloned().collect();
@@ -1334,10 +1352,11 @@ pub(crate) fn vault_keys_differ(a: &Settings, b: &Settings) -> bool {
     SECRET_VAULT_KEYS.iter().any(|k| a.ui_texts.get(*k) != b.ui_texts.get(*k))
 }
 
-// The session key belongs to the salt it was derived from: whenever another store
-// replaces the settings, a key from the old salt must not outlive the swap.
+// The session key belongs to the vault it was derived for: whenever another store replaces the
+// settings with those of a different vault, the key must not outlive the swap. Rows of the same
+// vault (an older or newer password) keep it, since the data key does not change with them.
 pub(crate) fn end_session_if_vault_changed(old: &Settings, new: &Settings) {
-    if vault_keys_differ(old, new) {
+    if vault_identity(old) != vault_identity(new) {
         *SECRET_SESSION.lock().unwrap_or_else(|e| e.into_inner()) = None;
     }
 }
@@ -1522,6 +1541,8 @@ pub(crate) fn apply_import(store: &mut Store, backup: Backup, want_data: bool, w
     // key derived from the salt that was in the settings they were saved with.
     let mut backup_vault = Settings::default();
     carry_vault_keys(&backup.settings, &mut backup_vault);
+    let mut local_vault = Settings::default();
+    carry_vault_keys(&store.settings, &mut local_vault);
     if want_settings {
         // A full backup can come from another machine, or be a hostile file the
         // user was talked into restoring: network exposure, credentials, folder
@@ -1534,18 +1555,19 @@ pub(crate) fn apply_import(store: &mut Store, backup: Backup, want_data: bool, w
         store.settings.migrate();
         keep_machine_settings(&local, &mut store.settings);
         // The backup's own vault keys belong to its own prompts: they travel
-        // with them, and a backup without any keeps the local ones. With the
-        // current prompts staying, the local ones stay whatever the file says.
-        if !want_data {
+        // with them, unless it is the same vault as this machine's (an older state of its
+        // password: the current rows keep working), and a backup without any keeps the local
+        // ones. With the current prompts staying, the local ones stay whatever the file says.
+        if want_data {
+            vault_rows_for_restore(&local_vault, &backup_vault, &mut store.settings);
+        } else {
             clear_vault_keys(&mut store.settings);
-        }
-        if !want_data || !has_vault_keys(&backup_vault) {
             carry_vault_keys(&local, &mut store.settings);
         }
         load_pick_history(&store.settings); // restore brings its own history mirror
     }
     if want_data && !want_settings {
-        carry_vault_keys(&backup_vault, &mut store.settings);
+        vault_rows_for_restore(&local_vault, &backup_vault, &mut store.settings);
     }
     // A colliding or unusable accelerator must not fail the restore: drop
     // it and let the summary say so. Runs regardless of scope: an imported
@@ -1590,7 +1612,7 @@ pub(crate) fn run_import(
     let ocr_cleared = want_settings && clear_ocr_text_if_switched_off(ocr_was_on, store);
     // The trash is not part of an import: confidential entries in it stay sealed
     // with the key that was in use, which a replaced vault no longer matches.
-    let vault_mismatch = want_data && store.trash.iter().any(|p| p.secret) && vault_keys_differ(&original_settings, &store.settings);
+    let vault_mismatch = want_data && store.trash.iter().any(|p| p.secret) && vault_identity(&original_settings) != vault_identity(&store.settings);
     if want_settings {
         SETTINGS_LOCKED.store(false, Ordering::Relaxed); // a full settings import supersedes any corrupt-row lock
     }
