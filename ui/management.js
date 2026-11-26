@@ -82,7 +82,7 @@ export function recordToolUsage(tool) {
   invoke("record_tool_usage", { tool }).catch(() => {});
 }
 
-// The usage statistics dialog: the export row, eight figures, the most used prompts by name
+// The usage statistics dialog: the export row, four figures, the most used prompts by name
 // and the never used ones. The full numbers stay in the export.
 const STATS_TOP_CHOICES = [5, 10, 20];
 // The period choice (ui text `statsPeriod`) and the day count the backend takes for it.
@@ -185,9 +185,8 @@ export async function renderStatsPanel(body) {
   exportRow.append(exportSelect, exportBtn);
   body.appendChild(exportRow);
   const nf = (n) => Number(n).toLocaleString(LANG);
-  // Row 1: the library itself. Row 2: copies over time. The dated counts come from the per-day
-  // counts (or, before any exist, the copy history), so they show a dash only when neither is there.
-  const fromHistory = (n) => nf(n ?? 0);
+  // Four figures: the library size, the copies in the chosen period, the prompts never copied and
+  // the favourites; the chart below carries the course over time.
   const cardRow = (list) => {
     const row = document.createElement("div");
     row.className = "stat-cards";
@@ -199,17 +198,9 @@ export async function renderStatsPanel(body) {
   body.append(
     cardRow([
       statCard(nf(s.total_prompts), t("statTotalPrompts")),
+      statCard(nf(s.period_copies ?? 0), t("statCopiesPeriod")),
+      statCard(nf(Math.max(0, s.total_prompts - (s.used_prompts ?? 0))), t("statNeverUsed")),
       statCard(nf(s.favorites ?? 0), t("expGroupFavorites")),
-      // Archived only while its feature is on.
-      statCard(`${nf(s.used_prompts ?? 0)} / ${nf(s.total_prompts)}`, t("statUsedPrompts")),
-      ...(flag("archiveTag") ? [statCard(nf(s.archived ?? 0), t("statArchived"))] : []),
-    ]),
-    cardRow([
-      ...(periodKey === "all" ? [] : [statCard(nf(s.period_copies ?? 0), t("statCopiesPeriod"))]),
-      statCard(fromHistory(s.copies_today), t("statCopiesToday")),
-      statCard(fromHistory(s.copies7), t("statCopies7")),
-      statCard(fromHistory(s.copies30), t("statCopies30")),
-      statCard(nf(s.copies_total ?? 0), t("statCopiesTotal")),
     ]),
   );
   if (s.daily && s.daily.length) {

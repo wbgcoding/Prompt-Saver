@@ -118,7 +118,7 @@ SECTION = """\
         const bodies = document.querySelectorAll('#stats-panel .stats-panel-body');
         if (bodies.length !== 1) out.errors.push('toggling stats twice left ' + bodies.length + ' stats-panel-body elements instead of 1');
         const cardEls = document.querySelectorAll('#stats-panel .stat-cards .stat-card');
-        if (cardEls.length !== 9) out.errors.push('the statistics show ' + cardEls.length + ' figure cards instead of 9');
+        if (cardEls.length !== 4) out.errors.push('the statistics show ' + cardEls.length + ' figure cards instead of 4');
         const lists = [...document.querySelectorAll('#stats-panel .stat-bars')];
         const names = lists[0] ? [...lists[0].querySelectorAll('.stat-bar-name')].map((n) => n.textContent) : [];
         if (names.join(',') !== 'Prompt 1,Prompt 2,Prompt 3') out.errors.push('903: the most used list does not show the prompt names: ' + names.join(','));
@@ -166,7 +166,7 @@ SECTION = """\
         const chips = () => [...document.querySelectorAll('#stats-panel .stats-period-row .expert-chip')];
         if (chips().map((c) => c.dataset.period).join(',') !== '7,30,365,all') out.errors.push('the period pills are ' + chips().map((c) => c.dataset.period).join(','));
         else if (chips().find((c) => c.classList.contains('active'))?.dataset.period !== '30') out.errors.push('the period does not start at 30 days');
-        for (const [key, days, cols, cardsN] of [['7', 7, 7, 9], ['365', 365, 52, 9], ['all', 0, 4, 8], ['30', 30, 14, 9]]) {
+        for (const [key, days, cols, cardsN] of [['7', 7, 7, 4], ['365', 365, 52, 4], ['all', 0, 4, 4], ['30', 30, 14, 4]]) {
           window.__SMOKE_ARGS__ = [];
           chips().find((c) => c.dataset.period === key)?.click();
           await waitFor(() => document.querySelector('#stats-panel .stats-period-row .expert-chip.active')?.dataset.period === key
@@ -243,7 +243,7 @@ SECTION = """\
     } else {
       layoutScan('backups');
       mustReach('backups', '#expert-back');
-      // The overview card holds Create backup, Open in Explorer, Save backup,
+      // The overview card holds Back up now, Open in Explorer, Export backup,
       // Import backup, in that order, inside the card and without overlap.
       {
         const col = document.querySelector('#backup-panel .backup-overview .backup-actions');
@@ -304,7 +304,7 @@ SECTION = """\
         if (!(window.__SMOKE_CALLS__ || []).includes('open_backups_folder')) {
           out.errors.push('the "open backups folder" button did not call the backend');
         }
-        // 102: "Create backup" used to shrink to its own text while "Open in
+        // 102: "Back up now" used to shrink to its own text while "Open in
         // Explorer" (a plain ghost-btn) took the full column width.
         const nowBtn = document.querySelector('#backup-panel .backup-now-btn');
         if (!nowBtn) {
