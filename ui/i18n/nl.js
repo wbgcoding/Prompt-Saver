@@ -1387,6 +1387,7 @@ export default {
     valClipMin: "Minimale lengte",
     valClipMax: "Max. opgeslagen kopieën",
     sortBy: "Sorteren",
+    libTypeLabel: "Type",
     sortDefault: "Standaardvolgorde",
     sortName: "Naam (A-Z)",
     sortMostUsed: "Meest gebruikt",

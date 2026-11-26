@@ -250,13 +250,32 @@ export function paintTypeChips(box, set) {
   }
 }
 
+function storeTypeFilter(set, key) {
+  const value = [...set].join(",");
+  settings.ui_texts = { ...(settings.ui_texts || {}), [key]: value };
+  invoke("set_ui_text", { key, value }).catch(() => {});
+}
+
 export function toggleTypeFilter(set, type, box, key) {
   if (type === "all") set.clear();
   else if (!set.delete(type)) set.add(type);
   paintTypeChips(box, set);
-  const value = [...set].join(",");
-  settings.ui_texts = { ...(settings.ui_texts || {}), [key]: value };
-  invoke("set_ui_text", { key, value }).catch(() => {});
+  storeTypeFilter(set, key);
+}
+
+// The library picks one type from a dropdown; the set keeps holding it so the filter and the
+// per-type view mode read it the same way as before.
+const LIB_TYPE_OPTIONS = [["all", "filterAll"], ["text", "statTypeText"], ["image", "filterImage"], ["video", "filterVideo"], ["pdf", "filterPdf"], ["file", "filterFile"]];
+export function fillLibraryType() {
+  const sel = $("library-type");
+  if (!sel) return;
+  sel.innerHTML = "";
+  for (const [v, k] of LIB_TYPE_OPTIONS) {
+    const o = document.createElement("option");
+    o.value = v; o.textContent = t(k);
+    sel.appendChild(o);
+  }
+  sel.value = libTypes.size ? [...libTypes][0] : "all";
 }
 
 // A prompt passes when no type is picked, or when its own type is among them.
@@ -688,6 +707,7 @@ export function renderLibrary({ keepPlace = false } = {}) {
   list.innerHTML = "";
   libScoreCache.clear(); // fresh scores each render (query / prompt content may have changed)
   fillLibrarySort();
+  fillLibraryType();
   syncLibraryCols();
   libMoreObs?.disconnect();
   libMoreObs = null;
@@ -1529,9 +1549,10 @@ export function bindLibrary() {
     libQuery = preset;
     $("library-q").value = preset;
     // The type pick is remembered per window; search, colour and favourites are not.
+    // A pick stored by an older version may hold several types: the first one stays.
     libTypes.clear();
-    for (const type of typeFilterOf("libTypeFilter")) libTypes.add(type);
-    paintTypeChips($("library-types"), libTypes);
+    for (const type of typeFilterOf("libTypeFilter")) { libTypes.add(type); break; }
+    fillLibraryType();
     syncLibViewMode();
     libFav = false;
     $("library-fav").classList.remove("active");
@@ -1576,25 +1597,22 @@ export function bindLibrary() {
     invoke("set_ui_text", { key: "librarySort", value: e.target.value }).catch((err) => errToast(err));
     renderLibrary();
   });
-  $("library-types").addEventListener("click", (e) => {
-    if (e.target.closest("#library-fav")) {
-      libFav = !libFav;
-      $("library-fav").classList.toggle("active", libFav);
-      renderLibrary();
-      return;
-    }
-    if (e.target.closest("#library-archive")) {
-      libShowArchive = !libShowArchive;
-      $("library-archive").classList.toggle("active", libShowArchive);
-      renderLibrary();
-      return;
-    }
-    const btn = e.target.closest(".lib-type");
-    if (btn) {
-      toggleTypeFilter(libTypes, btn.dataset.type, $("library-types"), "libTypeFilter");
-      syncLibViewMode();
-      renderLibrary();
-    }
+  $("library-type").addEventListener("change", (e) => {
+    libTypes.clear();
+    if (e.target.value !== "all") libTypes.add(e.target.value);
+    storeTypeFilter(libTypes, "libTypeFilter");
+    syncLibViewMode();
+    renderLibrary();
+  });
+  $("library-fav").addEventListener("click", () => {
+    libFav = !libFav;
+    $("library-fav").classList.toggle("active", libFav);
+    renderLibrary();
+  });
+  $("library-archive").addEventListener("click", () => {
+    libShowArchive = !libShowArchive;
+    $("library-archive").classList.toggle("active", libShowArchive);
+    renderLibrary();
   });
   $("library-view-toggle").addEventListener("click", () => toggleLibViewMode());
   $("library-select-btn").addEventListener("click", () => setLibSelectMode(!libSelectMode));
@@ -1700,6 +1718,7 @@ export function bindLibrary() {
   attachSelectPicker($("grid-batch-format"));
 
   attachSelectPicker($("library-sort"));
+  attachSelectPicker($("library-type"));
   fillVideoFormatSelect($("batch-export-format"));
   attachSelectPicker($("batch-export-format"));
   attachSelectPicker($("batch-export-quality"));

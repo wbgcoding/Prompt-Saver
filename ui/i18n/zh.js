@@ -1387,6 +1387,7 @@ export default {
     valClipMin: "最小长度",
     valClipMax: "最多保存的复制内容",
     sortBy: "排序",
+    libTypeLabel: "类型",
     sortDefault: "默认顺序",
     sortName: "名称 (A-Z)",
     sortMostUsed: "最常使用",

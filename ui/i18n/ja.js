@@ -1387,6 +1387,7 @@ export default {
     valClipMin: "最小の長さ",
     valClipMax: "コピーの最大保存数",
     sortBy: "並べ替え",
+    libTypeLabel: "種類",
     sortDefault: "既定の順序",
     sortName: "名前 (A-Z)",
     sortMostUsed: "使用回数順",

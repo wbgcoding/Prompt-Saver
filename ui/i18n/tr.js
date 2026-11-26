@@ -1387,6 +1387,7 @@ export default {
     valClipMin: "Minimum uzunluk",
     valClipMax: "En çok saklanan kopya",
     sortBy: "Sırala",
+    libTypeLabel: "Tür",
     sortDefault: "Varsayılan sıra",
     sortName: "Ad (A-Z)",
     sortMostUsed: "En çok kullanılan",

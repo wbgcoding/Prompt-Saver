@@ -352,7 +352,10 @@
 .lib-toolbar { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
 .lib-toolbar > .lib-q-wrap { flex: 1 1 120px; min-width: 120px; }
 .lib-toolbar > .head-sort > .lib-sort { align-self: stretch; }
-.lib-filter-rows { display: flex; flex-direction: column; gap: 6px; }
+/* One line: the type pick and the star first, the tag chips take the rest and wrap on their own. */
+.lib-filter-rows { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.lib-filter-pick { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.lib-filter-rows > .lib-tagbar { flex: 1 1 0; min-width: 200px; }
 .lib-filter-rows.hidden { display: none; }
 /* Foot of the prompts tab: the compact options that apply to the whole list. */
 .lib-foot { display: flex; justify-content: flex-end; flex: 0 0 auto; }

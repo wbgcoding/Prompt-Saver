@@ -1387,6 +1387,7 @@ export default {
     valClipMin: "Lunghezza minima",
     valClipMax: "Max copie memorizzate",
     sortBy: "Ordina",
+    libTypeLabel: "Tipo",
     sortDefault: "Ordine predefinito",
     sortName: "Nome (A-Z)",
     sortMostUsed: "Più usati",

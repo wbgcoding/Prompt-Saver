@@ -394,6 +394,34 @@ SECTION = """\
         if (Math.min(...hs369) > 50) out.errors.push('369r: library rows are not compact, the smallest is ' + Math.min(...hs369) + 'px');
       }
     }
+    // 371r: the type filter is one dropdown, and it shares a line with the star and the tag chips.
+    {
+      const sel371 = document.getElementById('library-type');
+      const rowsNow371 = () => document.querySelectorAll('#library-list .lib-item').length;
+      if (document.getElementById('library-types')) out.errors.push('371r: the old type chips are still there');
+      if (!sel371) out.errors.push('371r: the type dropdown is missing');
+      else {
+        const vals371 = [...sel371.options].map((o) => o.value).join(',');
+        if (vals371 !== 'all,text,image,video,pdf,file') out.errors.push('371r: the type options are ' + vals371);
+        const label371 = sel371.closest('label') && sel371.closest('label').querySelector('[data-i18n="libTypeLabel"]');
+        if (!label371 || !label371.textContent.trim()) out.errors.push('371r: the type dropdown has no visible label');
+        const all371 = rowsNow371();
+        sel371.value = 'video';
+        sel371.dispatchEvent(new Event('change'));
+        await sleep(300);
+        const video371 = rowsNow371();
+        if (!(video371 >= 1 && video371 < all371)) out.errors.push('371r: picking Video did not narrow the list (' + all371 + ' -> ' + video371 + ')');
+        sel371.value = 'all';
+        sel371.dispatchEvent(new Event('change'));
+        await sleep(300);
+        if (rowsNow371() !== all371) out.errors.push('371r: picking All did not bring the list back (' + rowsNow371() + ' vs ' + all371 + ')');
+        const fav371 = document.getElementById('library-fav');
+        const top371 = sel371.getBoundingClientRect().top;
+        if (Math.abs(fav371.getBoundingClientRect().top - top371) > 12) out.errors.push('371r: the star is not on the type dropdown line');
+        const tagChip371 = document.querySelector('#library-tagbar button');
+        if (tagChip371 && Math.abs(tagChip371.getBoundingClientRect().top - top371) > 14) out.errors.push('371r: the tag chips are not on the type dropdown line');
+      }
+    }
     // 271: the tiles toggle is a labelled button whose pressed state follows the mode.
     {
       const tg271 = document.getElementById('library-view-toggle');

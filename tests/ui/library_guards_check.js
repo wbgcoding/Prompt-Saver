@@ -53,7 +53,7 @@ function pagedRender() {
     document: { createDocumentFragment: () => ({ isFrag: true, children: [], appendChild(c) { this.children.push(c); } }), createElement: () => fakeEl() },
     IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} },
     prompts: Array.from({ length: 1000 }, (_, i) => ({ id: `p${i}`, name: `n${i}` })),
-    archiveTagName: () => "arch", t: (k) => k, libScoreCache: new Map(), fillLibrarySort() {}, syncLibraryCols() {},
+    archiveTagName: () => "arch", t: (k) => k, libScoreCache: new Map(), fillLibrarySort() {}, fillLibraryType() {}, syncLibraryCols() {},
     makeVideoObserver: () => ({ disconnect() {} }), makeTileImgObserver: () => ({ disconnect() {} }),
     flag: () => false, val: () => 100, libViewMode: "list", renderTagFilter() {}, libMatches: () => true,
     updateLibraryCount() {}, sortLibraryItems() {}, layoutOf: () => ({}), activeView: () => ({ id: "v" }),
@@ -108,7 +108,7 @@ async function checkOpenParallel() {
     $: (id) => (id === "library-btn" ? { addEventListener: (_, fn) => { handler = fn; } } : el()),
     refreshLastEdited: slow, refreshClipInbox: slow,
     libPresetQuery: null, libTypes: new Set(), libSelected: new Set(), libraryEl: { classList: { remove() {} } },
-    typeFilterOf: () => [], paintTypeChips() {}, syncLibViewMode() {}, syncLibraryToggle() {}, setLibraryTab() {},
+    typeFilterOf: () => [], paintTypeChips() {}, fillLibraryType() {}, syncLibViewMode() {}, syncLibraryToggle() {}, setLibraryTab() {},
     libraryTab: "history", flag: () => false,
   };
   vm.createContext(sandbox);
