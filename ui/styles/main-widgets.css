@@ -633,6 +633,8 @@ select.modal-input { padding-right: 30px; }
    password across both columns. */
 .backup-card { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: color-mix(in srgb, var(--surface-2) 45%, transparent); }
 .backup-card-title { margin: 0 0 2px; font-size: 13px; font-weight: 700; color: var(--fg); }
+.backup-bind-card > .modal-hint { margin: 0; }
+.backup-bind-card > button { align-self: flex-start; }
 .backup-card-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: stretch; }
 .backup-card-grid > .backup-pw-card { grid-column: 1 / -1; }
 @media (max-width: 720px) { .backup-card-grid { grid-template-columns: minmax(0, 1fr); } }

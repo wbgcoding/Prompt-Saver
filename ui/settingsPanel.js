@@ -285,6 +285,31 @@ export async function runExportAll() {
   }
 }
 
+// Export meant for another PC or a fresh Windows: the file must carry a password, or anyone with
+// the app could open it. Without a backup password one is asked for first (an empty answer asks
+// again) and stored as the backup password, then the normal export runs.
+export async function runExportForOtherPc() {
+  const hasPw = await invoke("has_backup_password").catch(() => true);
+  if (!hasPw) {
+    let pw;
+    for (;;) {
+      pw = await confirmDialog({
+        title: t("backupOtherPcPwTitle"), message: t("backupOtherPcPwBody"), confirmLabel: t("backupOtherPcPwGo"),
+        icon: LOCK_SVG, input: { placeholder: t("backupPasswordLabel") }, danger: false,
+      });
+      if (pw === null) return; // dismissed
+      if (pw) break;
+    }
+    try { await invoke("set_backup_password", { password: pw }); } catch (e) { errToast(e); return; }
+    clearBackupPwDraft();
+  }
+  try {
+    await withDialog(() => invoke("export_all"));
+  } catch (err) {
+    if (String(err) !== "canceled") toast(t("exportFailed"));
+  }
+}
+
 export async function runImportAll() {
   const path = await withDialog(() => invoke("pick_backup_file")).catch(() => null);
   if (!path) return;

@@ -6,7 +6,7 @@ import { openScreenshotManager, openVideoCleanup } from "./recordingTools.js";
 import { collapsibleHead, numRow, PROMPT_TYPE_LABELS, recordToolUsage } from "./management.js";
 import { fmtBytes, fmtUnit } from "./floatShared.js";
 import { restoreClipInbox } from "./journal.js";
-import { runExportAll, runImportAll } from "./settingsPanel.js";
+import { runExportAll, runExportForOtherPc, runImportAll } from "./settingsPanel.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { confirmDialog, EYE_SVG } from "./dialog.js";
 import { wireClearButtons } from "./windowChrome.js";
@@ -476,7 +476,19 @@ export async function renderBackupPanel(body) {
   overview.appendChild(await backupFolderRow(body));
   body.appendChild(overview);
 
-  const set = document.createElement("div"); set.className = "backup-settings backup-card-grid";
+  // The library is sealed with the Windows account, so a reinstall or another PC can only read
+  // an exported backup: say so here, next to the button that makes one with a password.
+  const bindCard = card(t("backupSecBinding"), "backup-bind-card");
+  const bindInfo = document.createElement("p"); bindInfo.className = "modal-hint"; bindInfo.textContent = t("backupBindInfo");
+  const otherPcBtn = document.createElement("button");
+  otherPcBtn.type = "button"; otherPcBtn.id = "backup-for-other-pc"; otherPcBtn.className = "ghost-btn";
+  otherPcBtn.dataset.settingRow = "backup-for-other-pc";
+  otherPcBtn.textContent = t("backupForOtherPc");
+  otherPcBtn.addEventListener("click", async () => { await runExportForOtherPc(); renderBackupPanel(body); });
+  bindCard.append(bindInfo, otherPcBtn);
+  body.appendChild(bindCard);
+
+  const set =document.createElement("div"); set.className = "backup-settings backup-card-grid";
   const left = card(t("backupSecSchedule"), "backup-schedule");
   const right = card(t("backupSecKeep"), "backup-keep");
   set.append(left, right);

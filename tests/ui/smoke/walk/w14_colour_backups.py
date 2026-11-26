@@ -267,6 +267,56 @@ SECTION = """\
         if (titles.length < 4) out.errors.push('backup manager: expected overview, schedule, keep and password cards, got ' + titles.join(' | '));
         if (document.querySelectorAll('#backup-panel .backup-overview .stat-card').length !== 4) out.errors.push('backup manager: the overview does not show 4 figure cards');
       }
+      // The Windows-account binding card: says the data is bound to the account and offers a
+      // password-protected export for another PC. Without a backup password the button asks
+      // for one first (an empty answer asks again); with one it exports at once.
+      {
+        const bind = document.querySelector('#backup-panel .backup-bind-card');
+        const bbtn = document.getElementById('backup-for-other-pc');
+        if (!bind || !bbtn) {
+          out.errors.push('bind card: the backup page has no Windows-account card with its export button');
+        } else {
+          if (!bind.textContent.includes('Your data is encrypted with your Windows account. After reinstalling Windows or on another PC you need an exported backup.')) out.errors.push('bind card: the explanation text is missing: ' + bind.textContent);
+          if (bbtn.textContent !== 'Back up for another PC…') out.errors.push('bind card: the button reads ' + bbtn.textContent);
+          if (!bind.contains(bbtn)) out.errors.push('bind card: the button is outside the card');
+          const R = window.__STUB_RESULTS__;
+          const had = R.has_backup_password;
+          const cm = document.getElementById('confirm-modal');
+          const calls = () => (window.__SMOKE_CALLS__ || []).slice(mark);
+          R.has_backup_password = () => false;
+          let mark = (window.__SMOKE_CALLS__ || []).length;
+          document.getElementById('backup-for-other-pc').click();
+          await sleep(150);
+          if (cm.classList.contains('hidden') || document.getElementById('confirm-input-row').classList.contains('hidden')) out.errors.push('bind card: no password prompt opened without a backup password');
+          if (calls().includes('export_all')) out.errors.push('bind card: exported before a password was given');
+          document.getElementById('confirm-ok').click(); // empty answer
+          await sleep(150);
+          if (cm.classList.contains('hidden')) out.errors.push('bind card: an empty password closed the prompt');
+          if (calls().includes('export_all')) out.errors.push('bind card: exported with an empty password');
+          document.getElementById('confirm-input').value = 'pw-for-other-pc';
+          document.getElementById('confirm-ok').click();
+          await sleep(250);
+          const seq = calls().filter((c) => c === 'set_backup_password' || c === 'export_all');
+          if (seq.join(',') !== 'set_backup_password,export_all') out.errors.push('bind card: the password is not stored before the export: ' + seq.join(','));
+          const setArgs = (window.__SMOKE_ARGS__ || []).filter((a) => a[0] === 'set_backup_password').pop();
+          if (!setArgs || !setArgs[1] || setArgs[1].password !== 'pw-for-other-pc') out.errors.push('bind card: the typed password was not the one stored');
+          // A dismissed prompt exports nothing.
+          mark = (window.__SMOKE_CALLS__ || []).length;
+          document.getElementById('backup-for-other-pc').click();
+          await sleep(150);
+          document.getElementById('confirm-cancel').click();
+          await sleep(150);
+          if (calls().includes('export_all') || calls().includes('set_backup_password')) out.errors.push('bind card: cancelling the prompt still wrote or exported');
+          // With a password already set the export starts directly.
+          R.has_backup_password = () => true;
+          mark = (window.__SMOKE_CALLS__ || []).length;
+          document.getElementById('backup-for-other-pc').click();
+          await sleep(250);
+          if (!cm.classList.contains('hidden')) out.errors.push('bind card: asked for a password although one is set');
+          if (!calls().includes('export_all')) out.errors.push('bind card: the export did not start with a password set');
+          R.has_backup_password = had;
+        }
+      }
       // P63: the consequence of forgetting the backup password is spelled out
       // right where the field is, not just in a toast after saving it.
       const pwHint = document.querySelector('#backup-panel .backup-pw-hint');
