@@ -144,6 +144,18 @@ SECTION = """\
       {
         const actionIds = [...document.querySelectorAll('#rec-modal .modal-actions button')].map((b) => b.id).join(',');
         if (actionIds !== 'rec-modal-discard,rec-modal-more,rec-modal-edit,rec-modal-save') out.errors.push('674: the recording dialog actions are ' + actionIds);
+        // The folder row is a link button that reveals the held file, with the Windows path as tooltip.
+        const showLink = document.getElementById('rec-modal-folder');
+        if (!showLink || showLink.tagName !== 'BUTTON' || showLink.disabled) out.errors.push('401: the result lacks an enabled Show in Explorer button');
+        else {
+          if (showLink.title !== 'C:\\\\fake\\\\raw3.mp4') out.errors.push('401: the Show in Explorer tooltip is ' + showLink.title);
+          if (!showLink.textContent.trim()) out.errors.push('401: the Show in Explorer button has no label');
+          window.__SMOKE_ARGS__ = [];
+          showLink.click();
+          await sleep(30);
+          const reveal = window.__SMOKE_ARGS__.find((c) => c[0] === 'reveal_export_output');
+          if (!reveal || !reveal[1] || reveal[1].path !== 'C:/fake/raw3.mp4') out.errors.push('401: Show in Explorer did not reveal the pending file');
+        }
         const morePop = document.getElementById('rec-modal-more-pop');
         const moreBtn = document.getElementById('rec-modal-more');
         if (!morePop.classList.contains('hidden')) out.errors.push('674: the More menu is open before it was asked for');

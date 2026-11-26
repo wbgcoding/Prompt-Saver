@@ -789,6 +789,7 @@ export default {
     veGoExport: "Exportieren",
     veOpening: "Video-Editor wird geöffnet…",
     recAsTile: "Als Kachel",
+    showInExplorer: "Im Explorer zeigen",
     recConvertFailedKeepRaw: "Konvertierung fehlgeschlagen, Originalaufnahme bleibt erhalten.",
     recEncodeError: "Aufnahme vorzeitig gestoppt, weil ein Schreibfehler sie unterbrochen hat. Das bisher Aufgenommene bleibt erhalten.",
     flagRecTargetSwitch: "Aufnahmeziel wechseln",

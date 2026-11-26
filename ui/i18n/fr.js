@@ -788,6 +788,7 @@ export default {
     veGoExport: "Exporter",
     veOpening: "Ouverture de l'éditeur vidéo…",
     recAsTile: "Comme vignette",
+    showInExplorer: "Afficher dans l'Explorateur",
     recConvertFailedKeepRaw: "Échec de la conversion, l'enregistrement d'origine est conservé.",
     recEncodeError: "Enregistrement arrêté plus tôt : une erreur d'écriture l'a interrompu, mais ce qui a été capturé jusque-là est conservé.",
     flagRecTargetSwitch: "Changer la cible de l'enregistrement",

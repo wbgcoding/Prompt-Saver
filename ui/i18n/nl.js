@@ -811,6 +811,7 @@ export default {
     veGoExport: "Exporteren",
     veOpening: "Video-editor wordt geopend…",
     recAsTile: "Als tegel",
+    showInExplorer: "Tonen in Verkenner",
     recConvertFailedKeepRaw: "Conversie mislukt, oorspronkelijke opname blijft behouden.",
     recEncodeError: "Opname vroegtijdig gestopt: een schrijffout onderbrak de opname, maar wat tot nu toe is vastgelegd blijft behouden.",
     flagRecTargetSwitch: "Opnamedoel wisselen",

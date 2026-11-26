@@ -811,6 +811,7 @@ export default {
     veGoExport: "Eksportuj",
     veOpening: "Otwieranie edytora wideo…",
     recAsTile: "Jako kafelek",
+    showInExplorer: "Pokaż w Eksploratorze",
     recConvertFailedKeepRaw: "Konwersja nie powiodła się, zachowano oryginalne nagranie.",
     recEncodeError: "Nagrywanie zostało przerwane przedwcześnie: przerwał je błąd zapisu, ale to, co nagrano do tej pory, zostało zachowane.",
     flagRecTargetSwitch: "Zmieniaj nagrywane okno",

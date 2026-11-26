@@ -811,6 +811,7 @@ export default {
     veGoExport: "Exportar",
     veOpening: "A abrir o editor de vídeo…",
     recAsTile: "Como bloco",
+    showInExplorer: "Mostrar no Explorador",
     recConvertFailedKeepRaw: "Falha na conversão, a gravação original foi mantida.",
     recEncodeError: "Gravação interrompida antes do tempo: um erro de gravação a interrompeu, mas o que foi capturado até agora foi mantido.",
     flagRecTargetSwitch: "Trocar janela da gravação",

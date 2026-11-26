@@ -811,6 +811,7 @@ export default {
     veGoExport: "Dışa aktar",
     veOpening: "Video düzenleyici açılıyor…",
     recAsTile: "Kutucuk olarak",
+    showInExplorer: "Gezginde göster",
     recConvertFailedKeepRaw: "Dönüştürme başarısız oldu, orijinal kayıt korunuyor.",
     recEncodeError: "Kayıt erken durduruldu: bir yazma hatası kaydı kesti, ancak o ana kadar yakalanan kısım korunuyor.",
     flagRecTargetSwitch: "Kayıt hedefini değiştir",

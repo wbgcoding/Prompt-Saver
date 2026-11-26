@@ -811,6 +811,7 @@ export default {
     veGoExport: "Exportar",
     veOpening: "Abriendo el editor de vídeo…",
     recAsTile: "Como mosaico",
+    showInExplorer: "Mostrar en el Explorador",
     recConvertFailedKeepRaw: "La conversión falló, se conserva la grabación original.",
     recEncodeError: "Grabación detenida antes de tiempo: un error de escritura la interrumpió, pero se conserva lo grabado hasta ahora.",
     flagRecTargetSwitch: "Cambiar ventana de grabación",

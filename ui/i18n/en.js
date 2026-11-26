@@ -789,6 +789,7 @@ export default {
     veGoExport: "Export",
     veOpening: "Opening the video editor…",
     recAsTile: "As tile",
+    showInExplorer: "Show in Explorer",
     recConvertFailedKeepRaw: "Conversion failed, keeping the original recording.",
     recEncodeError: "Recording stopped early: a write error interrupted it, but what was captured so far is kept.",
     flagRecTargetSwitch: "Switch recording target",

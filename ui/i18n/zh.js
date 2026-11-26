@@ -811,6 +811,7 @@ export default {
     veGoExport: "导出",
     veOpening: "正在打开视频编辑器…",
     recAsTile: "作为磁贴",
+    showInExplorer: "在资源管理器中显示",
     recConvertFailedKeepRaw: "转换失败，已保留原始录制文件。",
     recEncodeError: "录制提前停止：写入错误中断了录制，但到目前为止捕获的内容已保留。",
     flagRecTargetSwitch: "切换录制目标",
