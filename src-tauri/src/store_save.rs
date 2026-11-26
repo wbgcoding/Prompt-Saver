@@ -1,0 +1,410 @@
+use super::*;
+
+// load_store()'s half of the relative to absolute file_path round trip (the other half is
+// strip_data_dir_prefix), run over both prompts and trash and unit-testable without an
+// AppHandle.
+pub(crate) fn resolve_relative_file_paths(dir: &Path, rows: &mut [Prompt]) {
+    for p in rows.iter_mut() {
+        if !p.file_path.is_empty() && Path::new(&p.file_path).is_relative() {
+            // Only a bare file name is meant here (demo rows). A path with a parent or sub
+            // folder would resolve outside the data folder, so that row loses the path.
+            let mut parts = Path::new(&p.file_path).components();
+            let bare = matches!(
+                (parts.next(), parts.next()),
+                (Some(std::path::Component::Normal(_)), None)
+            );
+            if bare {
+                p.file_path = dir.join(&p.file_path).to_string_lossy().to_string();
+            } else {
+                p.file_path.clear();
+            }
+        }
+    }
+}
+
+// True when dir is exactly where demo mode's redirect points: an exact path comparison,
+// never a folder-name guess.
+pub(crate) fn data_dir_is_demo(app: &AppHandle, dir: &Path) -> bool {
+    dir == default_data_dir(app).join(DEMO_SUBFOLDER)
+}
+
+// The other half of load_store()'s relative to absolute file_path resolution, reversed
+// right before anything is persisted or exported, so a demo prompt's attachment is never
+// saved as an absolute path containing the Windows account name. It only touches a path
+// whose parent is exactly the live data dir. Every caller of db_write_prompts,
+// db_write_prompts_and_trash, sync_write_all_impl and export_prompts must run its prompts
+// through this first.
+// Only in demo mode (is_demo, an exact path check made by the caller): in portable mode the
+// data dir is the exe folder and custom data dirs are common, so a real attachment picked
+// from directly inside it would otherwise be stripped to a bare filename that breaks after
+// a data-dir move.
+pub(crate) fn strip_data_dir_prefix<'a>(dir: &Path, is_demo: bool, prompts: &'a [Prompt]) -> std::borrow::Cow<'a, [Prompt]> {
+    if !is_demo {
+        return std::borrow::Cow::Borrowed(prompts);
+    }
+    if !prompts.iter().any(|p| !p.file_path.is_empty() && Path::new(&p.file_path).parent() == Some(dir)) {
+        return std::borrow::Cow::Borrowed(prompts);
+    }
+    let mut out = prompts.to_vec();
+    for p in out.iter_mut() {
+        if Path::new(&p.file_path).parent() == Some(dir) {
+            if let Some(name) = Path::new(&p.file_path).file_name() {
+                p.file_path = name.to_string_lossy().to_string();
+            }
+        }
+    }
+    std::borrow::Cow::Owned(out)
+}
+
+// Returns whether the prompts made it to durable storage (DB or JSON fallback):
+// callers that follow a save with a destructive step (deleting an orphaned
+// attachment file) must skip that step when this is false, or the deletion can
+// outlive the very change that made the file orphaned.
+pub(crate) fn save_prompts(app: &AppHandle, store: &Store) -> bool {
+    if data_dir_write_blocked(app) {
+        return false;
+    }
+    // Safety valve: if some rows failed to decrypt at load, the in-memory list is a subset of
+    // what is on disk, and rewriting the table would delete the unreadable rows. Prompt
+    // changes are not persisted until that is resolved.
+    if store.prompts_locked {
+        return false;
+    }
+    let dir = data_dir(app);
+    let prompts = strip_data_dir_prefix(&dir, data_dir_is_demo(app, &dir), &store.prompts);
+    if let Some(mut conn) = db_conn(app) {
+        // The map only advances on a committed write, so a failure leaves it describing what the
+        // rolled-back table holds; the JSON fallback below must not touch it either.
+        let ok = {
+            let mut written = store.written.borrow_mut();
+            db_write_prompts(&mut conn, &prompts, &mut written).is_ok()
+        };
+        if ok {
+            drop_stale_fallback(&dir, "prompts.json");
+            crate::asset_scope::allow_store_files(app, store);
+            spawn_sync_write_all(app, store); // Prompt-folders-as-Markdown: no-op unless the feature is on
+            return true;
+        }
+    }
+    // Last resort: the JSON fallback, which load_store() reads back and retries into the DB on
+    // the next launch. If even this fails the change is lost, so leave a trace in the log.
+    if !write_sealed_json(&dir.join("prompts.json"), &prompts) {
+        append_crash_log("persist failed: prompts could not be written to the database or the JSON fallback");
+        let _ = app.emit("persist-failed", "prompts");
+        return false;
+    }
+    crate::asset_scope::allow_store_files(app, store);
+    spawn_sync_write_all(app, store);
+    true
+}
+
+pub(crate) fn save_trash(app: &AppHandle, store: &Store) -> bool {
+    if data_dir_write_blocked(app) {
+        return false;
+    }
+    // Same lock as save_prompts: an unreadable-row situation must never trigger a
+    // destructive rewrite of a second table either.
+    if store.prompts_locked {
+        return false;
+    }
+    let dir = data_dir(app);
+    let trash = strip_data_dir_prefix(&dir, data_dir_is_demo(app, &dir), &store.trash);
+    if let Some(mut conn) = db_conn(app) {
+        let mut written = store.written.borrow_mut();
+        if db_write_trash(&mut conn, &trash, &mut written).is_ok() {
+            return true;
+        }
+    }
+    append_crash_log("persist failed: trash could not be written to the database");
+    let _ = app.emit("persist-failed", "trash");
+    false
+}
+
+// The atomic counterpart to save_prompts + save_trash for delete_prompt/restore_prompt
+// (see db_write_prompts_and_trash).
+pub(crate) fn save_prompts_and_trash(app: &AppHandle, store: &Store) -> bool {
+    if data_dir_write_blocked(app) {
+        return false;
+    }
+    if store.prompts_locked {
+        return false;
+    }
+    let dir = data_dir(app);
+    let demo = data_dir_is_demo(app, &dir);
+    let prompts = strip_data_dir_prefix(&dir, demo, &store.prompts);
+    let trash = strip_data_dir_prefix(&dir, demo, &store.trash);
+    if let Some(mut conn) = db_conn(app) {
+        let ok = {
+            let mut written = store.written.borrow_mut();
+            db_write_prompts_and_trash(&mut conn, &prompts, &trash, &mut written).is_ok()
+        };
+        if ok {
+            drop_stale_fallback(&dir, "prompts.json");
+            crate::asset_scope::allow_store_files(app, store);
+            spawn_sync_write_all(app, store); // Prompt-folders-as-Markdown mirrors prompts, same as save_prompts
+            return true;
+        }
+    }
+    append_crash_log("persist failed: trash move could not be written to the database");
+    let _ = app.emit("persist-failed", "trash");
+    false
+}
+
+// Same shape as save_prompts (database first, JSON fallback second) and the choke point for
+// every settings mutation. Returning bool plus the persist-failed event lets the frontend
+// listener cover all callers.
+pub(crate) fn save_settings(app: &AppHandle, settings: &Settings) -> bool {
+    let _writing = settings_write_lock();
+    let outcome = write_settings_outcome(app, settings);
+    SETTINGS_DELAY.settle_immediate(outcome);
+    outcome == SettingsWrite::Written
+}
+
+// A settings write that accompanies a prompt/trash write. A locked settings row (present but
+// unreadable) refuses every settings write by design and has its own notice, so it counts as
+// written here: rolling the prompt side back would block adding and deleting prompts for the whole
+// session. Only a real write failure returns false and makes the caller undo the pair.
+pub(crate) fn save_settings_paired(app: &AppHandle, settings: &Settings) -> bool {
+    settings_pair_written(save_settings(app, settings), SETTINGS_LOCKED.load(Ordering::Relaxed))
+}
+
+pub(crate) fn settings_pair_written(written: bool, locked: bool) -> bool {
+    written || locked
+}
+
+// What a settings write did. Refused is a by-design no-op (read-only data folder, demo
+// transition, locked settings row) that a retry cannot change; only Failed is worth owing again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SettingsWrite {
+    Written,
+    Refused,
+    Failed,
+}
+
+// The write itself, without the "cancel a collected write" step: the collecting
+// path below calls this one so it does not clear its own mark twice.
+pub(crate) fn write_settings_outcome(app: &AppHandle, settings: &Settings) -> SettingsWrite {
+    mirror_minimize_to_tray(settings);
+    if data_dir_write_blocked(app) {
+        return SettingsWrite::Refused;
+    }
+    // Safety valve: the row on disk is present but unreadable, so the in-memory Settings are
+    // defaults. Rewriting would destroy the real row.
+    if SETTINGS_LOCKED.load(Ordering::Relaxed) {
+        return SettingsWrite::Refused;
+    }
+    if let Some(conn) = db_conn(app) {
+        if db_write_settings(&conn, settings).is_ok() {
+            drop_stale_fallback(&data_dir(app), "settings.json");
+            crate::asset_scope::allow_app_dirs(app, settings);
+            // Announced only on the true to false transition (swap), not on every successful write.
+            if SETTINGS_WRITE_FAILED.swap(false, Ordering::Relaxed) {
+                let _ = app.emit("settings-write-recovered", ());
+            }
+            return SettingsWrite::Written;
+        }
+    }
+    if !write_sealed_json(&data_dir(app).join("settings.json"), settings) {
+        append_crash_log("persist failed: settings could not be written to the database or the JSON fallback");
+        SETTINGS_WRITE_FAILED.store(true, Ordering::Relaxed);
+        let _ = app.emit("persist-failed", "settings");
+        return SettingsWrite::Failed;
+    }
+    if SETTINGS_WRITE_FAILED.swap(false, Ordering::Relaxed) {
+        let _ = app.emit("settings-write-recovered", ());
+    }
+    crate::asset_scope::allow_app_dirs(app, settings);
+    SettingsWrite::Written
+}
+
+// Counter writes are collected instead of going to disk one at a time. save_settings
+// re-encrypts and rewrites the whole settings block, but rotation pointers, usage counters
+// and "last used" stamps change on every copy. They mark the block dirty instead, and the
+// shared timer thread writes it once the marking has been quiet for a moment.
+//
+// Only the disk write waits: callers update store.settings under the store lock before
+// marking. If the process is killed outright, up to one second of counter state is lost (a
+// rotation pointer, a use count, a "last used" stamp), never a prompt, text or a setting
+// the user changed. User edits write through at once, and orderly exit, session end,
+// backup, export, import, reset and data-folder move flush what is owed first.
+pub(crate) const SETTINGS_QUIET_MS: u64 = 1000;
+// How often the timer thread checks the mark: finer than the quiet window so the write
+// lands just behind it. A round with nothing owed costs one uncontended mutex.
+pub(crate) const SETTINGS_FLUSH_TICK_MS: u64 = 250;
+// After a collected write failed, the timer thread waits this long before trying again, so a
+// broken disk is not hit (and logged) every tick. Exit and backup flushes ignore it.
+pub(crate) const SETTINGS_RETRY_MS: u64 = 30_000;
+
+// Marked = a settings write is owed since that instant. Each mark inside the quiet window
+// pushes the write out, so a burst of copies becomes one write.
+pub(crate) struct SettingsDelay {
+    pub(crate) marked: Mutex<Option<Instant>>,
+    pub(crate) quiet: Mutex<Duration>,
+    // Earliest instant the timer thread may retry after a failed write.
+    pub(crate) retry_at: Mutex<Option<Instant>>,
+}
+
+impl SettingsDelay {
+    pub(crate) const fn new(quiet_ms: u64) -> Self {
+        SettingsDelay {
+            marked: Mutex::new(None),
+            quiet: Mutex::new(Duration::from_millis(quiet_ms)),
+            retry_at: Mutex::new(None),
+        }
+    }
+
+    pub(crate) fn mark(&self) {
+        *self.marked.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
+    }
+
+    // Is anything owed at all? Cheap enough for the idle tick to ask every round.
+    pub(crate) fn owed(&self) -> bool {
+        self.marked.lock().unwrap_or_else(|e| e.into_inner()).is_some()
+    }
+
+    // Owed and past the retry backoff: the idle tick asks this before taking any lock, so a
+    // debt waiting out its backoff costs nothing. `take(false)` still decides.
+    pub(crate) fn due(&self) -> bool {
+        if !self.owed() {
+            return false;
+        }
+        let retry_at = self.retry_at.lock().unwrap_or_else(|e| e.into_inner());
+        !retry_at.is_some_and(|t| Instant::now() < t)
+    }
+
+    // The ONE place that decides whether a collected write happens, so the number
+    // of `true` answers is exactly the number of disk writes on this path.
+    // `force` skips the quiet window and the retry backoff: an exit or a backup cannot wait
+    // them out. A `true` answer clears the backoff; the caller reports a failed write
+    // through `failed`.
+    pub(crate) fn take(&self, force: bool) -> bool {
+        let quiet = *self.quiet.lock().unwrap_or_else(|e| e.into_inner());
+        let mut marked = self.marked.lock().unwrap_or_else(|e| e.into_inner());
+        let mut retry_at = self.retry_at.lock().unwrap_or_else(|e| e.into_inner());
+        if !force && retry_at.is_some_and(|t| Instant::now() < t) {
+            return false;
+        }
+        match *marked {
+            Some(at) if force || at.elapsed() >= quiet => {
+                *marked = None;
+                *retry_at = None;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    // The write that `take` approved did not land: it is owed again, but not before the
+    // backoff has passed. A newer mark that arrived during the write is kept as it is.
+    pub(crate) fn failed(&self) {
+        let mut marked = self.marked.lock().unwrap_or_else(|e| e.into_inner());
+        if marked.is_none() {
+            *marked = Some(Instant::now());
+        }
+        *self.retry_at.lock().unwrap_or_else(|e| e.into_inner()) =
+            Some(Instant::now() + Duration::from_millis(SETTINGS_RETRY_MS));
+    }
+
+    // After a write that `take` approved: only a real failure is owed again. A refusal by
+    // design would refuse every retry too (and toast each time), so its debt stays dropped.
+    pub(crate) fn settle_collected(&self, outcome: SettingsWrite) {
+        if outcome == SettingsWrite::Failed {
+            self.failed();
+        }
+    }
+
+    // After an immediate write of the whole block: written or refused leaves nothing owed; a
+    // failed one covers nothing, so the collected change stays owed.
+    pub(crate) fn settle_immediate(&self, outcome: SettingsWrite) {
+        if outcome != SettingsWrite::Failed {
+            self.discard();
+        }
+    }
+
+    // An immediate write of the same block has just happened: nothing left owed.
+    pub(crate) fn discard(&self) {
+        *self.marked.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        *self.retry_at.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+}
+
+pub(crate) static SETTINGS_DELAY: SettingsDelay = SettingsDelay::new(SETTINGS_QUIET_MS);
+
+// Serializes the writes, so a collected write on the timer thread cannot land on a newer
+// immediate one. Lock order: store lock first, this one second.
+pub(crate) static SETTINGS_WRITE: Mutex<()> = Mutex::new(());
+
+pub(crate) fn settings_write_lock() -> std::sync::MutexGuard<'static, ()> {
+    SETTINGS_WRITE.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+// A counter or pointer change, already correct in memory: one disk write per quiet second
+// instead of one per copy. The caller must update store.settings first.
+pub(crate) fn save_settings_soon() {
+    SETTINGS_DELAY.mark();
+}
+
+// Write a collected change out now. `settings` is the live block, which the
+// caller already holds under the store lock.
+pub(crate) fn flush_settings(app: &AppHandle, settings: &Settings) {
+    let _writing = settings_write_lock();
+    if SETTINGS_DELAY.take(true) {
+        SETTINGS_DELAY.settle_collected(write_settings_outcome(app, settings));
+    }
+}
+
+// Same, for a caller that does not hold the store lock itself.
+pub(crate) fn flush_settings_now(app: &AppHandle) {
+    if !SETTINGS_DELAY.owed() {
+        return;
+    }
+    if let Some(state) = app.try_state::<Db>() {
+        let store = state.lock().unwrap_or_else(|e| e.into_inner());
+        flush_settings(app, &store.settings);
+    }
+}
+
+// The flush for a Windows session end: the system waits only a few seconds for the answer, so
+// the store lock is tried for a bounded time instead of waited on. A store still busy after that
+// (a backup or import holding it) is left alone; its own save writes the settings when it ends.
+// Geometry the window handler had to hold back is merged first so the write carries it.
+pub(crate) fn flush_settings_for_session_end(app: &AppHandle) {
+    if !SETTINGS_DELAY.owed() {
+        return;
+    }
+    if let Some(state) = app.try_state::<Db>() {
+        if let Some(mut store) = try_lock_within(&state, Duration::from_millis(1500)) {
+            merge_pending_geom(&mut store.settings);
+            flush_settings(app, &store.settings);
+        }
+    }
+}
+
+// try_lock polled until the budget runs out; None when the mutex stayed held.
+pub(crate) fn try_lock_within<T>(m: &Mutex<T>, budget: Duration) -> Option<std::sync::MutexGuard<'_, T>> {
+    let start = Instant::now();
+    loop {
+        if let Some(g) = try_lock_ignoring_poison(m) {
+            return Some(g);
+        }
+        if start.elapsed() >= budget {
+            return None;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+// One round of the timer thread's flush job.
+pub(crate) fn settings_flush_tick(app: &AppHandle) {
+    if !SETTINGS_DELAY.due() {
+        return;
+    }
+    let Some(state) = app.try_state::<Db>() else {
+        return;
+    };
+    let store = state.lock().unwrap_or_else(|e| e.into_inner());
+    let _writing = settings_write_lock();
+    if SETTINGS_DELAY.take(false) {
+        SETTINGS_DELAY.settle_collected(write_settings_outcome(app, &store.settings));
+    }
+}

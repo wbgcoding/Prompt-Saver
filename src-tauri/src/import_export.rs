@@ -143,7 +143,7 @@ pub(crate) fn find_var_tokens(text: &str) -> Vec<(usize, usize, String)> {
     out
 }
 
-// The retired spelling `{#{` + body + `}#}`, kept only so the one-time upgrade (store.rs
+// The retired spelling `{#{` + body + `}#}`, kept only so the one-time upgrade (store_upgrade.rs
 // `upgrade_placeholders`) can find what to rewrite. Same return shape as find_var_tokens.
 pub(crate) fn find_old_var_tokens(text: &str) -> Vec<(usize, usize, String)> {
     let chars: Vec<char> = text.chars().collect();

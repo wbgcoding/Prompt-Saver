@@ -542,7 +542,7 @@ fn legacy_and_fallback_prompts_are_deduped_before_they_are_cloned_for_the_startu
     let ids: std::collections::HashSet<_> = list.iter().map(|p| p.id.clone()).collect();
     assert_eq!(ids.len(), 3);
     assert_eq!(list[0].id, "same");
-    let src = include_str!("../store.rs").replace("\r\n", "\n");
+    let src = include_str!("../store_load.rs").replace("\r\n", "\n");
     let load = &src[src.find("let mut j_prompts = match j_prompts_r").unwrap()..];
     let (legacy, rest) = load.split_once("startup.legacy_import = Some").unwrap();
     assert!(legacy.contains("dedupe_prompt_ids(&mut j_prompts)"), "legacy list deduped before the clone");

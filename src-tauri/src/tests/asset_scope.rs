@@ -183,7 +183,7 @@ fn attachment_source_trust_compares_resolved_paths() {
 // The scope is widened after the write went through, never for a refused or failed one.
 #[test]
 fn the_scope_widens_only_after_a_write_succeeded() {
-    let src = include_str!("../store.rs").replace("\r\n", "\n");
+    let src = include_str!("../store_save.rs").replace("\r\n", "\n");
     for name in ["pub(crate) fn save_prompts(", "pub(crate) fn save_prompts_and_trash(", "pub(crate) fn write_settings_outcome("] {
         let start = src.find(name).unwrap_or_else(|| panic!("{name} exists"));
         let body = &src[start..];
