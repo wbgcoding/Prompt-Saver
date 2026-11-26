@@ -1811,13 +1811,13 @@ def run(browser, tmp):
     const shownRow = (act) => { const e = document.querySelector('#ctx [data-act="' + act + '"]'); return !!e && !e.classList.contains('hidden'); };
     const activeId = coreC.settings.active_view;
     await menuAt('p1');
-    if (!shownRow('views')) errs.push('252: the tile menu has no Views entry with two or more views');
+    if (!shownRow('moveTo')) errs.push('252: the tile menu has no Move to entry with two or more views');
     if (shownRow('hide')) errs.push('252: the tile menu still shows a direct hide row next to Views');
-    document.querySelector('#ctx [data-act="views"]').click();
+    document.querySelector('#ctx [data-act="moveTo"]').click();
     await sleep(200);
-    const pop = document.querySelector('.views-pop:not(.hidden)');
+    const pop = document.querySelector('.move-pop:not(.hidden)');
     const first = pop && pop.firstElementChild;
-    if (!first || first.getAttribute('role') !== 'menuitem') errs.push('252: the Views popover does not start with the hide row');
+    if (!first || first.getAttribute('role') !== 'menuitem') errs.push('252: the Move to popover does not start with the hide row');
     else {
       window.__SMOKE_ARGS__.length = 0;
       first.click();
@@ -1830,10 +1830,12 @@ def run(browser, tmp):
       if (tileEl('p1')) errs.push('252: p1 is still on the grid after hiding it');
     }
     await menuAt('p2');
-    document.querySelector('#ctx [data-act="views"]').click();
+    document.querySelector('#ctx [data-act="moveTo"]').click();
     await sleep(200);
-    const moveRows = [...document.querySelectorAll('.views-pop .view-move-row')];
-    if (!document.querySelector('.views-pop .views-pop-head')) errs.push('252: the Views popover has no heading');
+    const moveRows = [...document.querySelectorAll('.move-pop .view-move-row')];
+    if (!document.querySelector('.move-pop .pop-head')) errs.push('252: the Move to popover has no heading');
+    if (!document.querySelector('.move-pop .move-folder-row')) errs.push('252: with several views the Move to popover has no Folders section');
+    if (document.querySelectorAll('.move-pop .pop-head').length < 2) errs.push('252: the Move to popover does not head both sections');
     if (!moveRows.length) errs.push('252: with multiViewPrompt off the popover offers no move rows');
     else {
       window.__SMOKE_ARGS__.length = 0;
@@ -1846,9 +1848,15 @@ def run(browser, tmp):
     coreC.settings.views = coreC.settings.views.filter((v) => v.id === activeId);
     await menuAt('p3');
     if (!shownRow('hide')) errs.push('252: with one view only the hide row must stay a direct entry');
-    if (shownRow('views')) errs.push('252: with one view only the Views entry must be hidden');
+    // One view only: the Move to popover (folders are on) has no Views section left.
+    if (shownRow('moveTo')) {
+      document.querySelector('#ctx [data-act="moveTo"]').click();
+      await sleep(200);
+      if (document.querySelector('.move-pop:not(.hidden) .move-pop-hide, .move-pop:not(.hidden) .view-row')) errs.push('252: with one view only the Move to popover still shows the Views section');
+      if (!document.querySelector('.move-pop:not(.hidden) .move-folder-row')) errs.push('252: with one view only the Move to popover shows no folder rows');
+    }
 """
-    failed += ar_probe('ctx252', '252: the tile menu groups hide and move under Views', 'index', '880x600', '', views_menu_body)
+    failed += ar_probe('ctx252', '252: the tile menu groups hide and move under Move to', 'index', '880x600', '', views_menu_body)
     # Screenshot editor probes share one opener: a plain canvas fired as a capture.
     snip_common = r"""
     await bootReady();

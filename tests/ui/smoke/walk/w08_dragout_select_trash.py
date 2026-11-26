@@ -763,13 +763,13 @@ SECTION = """\
         } else {
           t0.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
           await sleep(150);
-          const viewsBtn = document.querySelector('#ctx [data-act="views"]');
+          const viewsBtn = document.querySelector('#ctx [data-act="moveTo"]');
           if (!viewsBtn || viewsBtn.classList.contains('hidden')) {
             out.errors.push('the "Also show in…" tile action did not appear with the flag on');
           } else {
             viewsBtn.click();
             await sleep(150);
-            const popRows = () => [...document.querySelectorAll('.views-pop .view-row')];
+            const popRows = () => [...document.querySelectorAll('.move-pop .view-row')];
             if (popRows().length !== 3) {
               out.errors.push('the "also show in" popover shows ' + popRows().length + ' rows instead of 3');
             } else {
@@ -810,15 +810,15 @@ SECTION = """\
         if (t0b) {
           t0b.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
           await sleep(150);
-          const viewsBtnOff = document.querySelector('#ctx [data-act="views"]');
+          const viewsBtnOff = document.querySelector('#ctx [data-act="moveTo"]');
           if (!viewsBtnOff || viewsBtnOff.classList.contains('hidden')) {
             out.errors.push('the "Views…" tile entry is gone with the flag off, it must offer moving');
           } else {
             viewsBtnOff.click();
             await sleep(150);
-            if (!document.querySelector('.views-pop .views-pop-head')) out.errors.push('the views popover has no heading with the flag off');
-            if (document.querySelectorAll('.views-pop .view-move-row').length < 1) out.errors.push('the views popover offers no "Move to" rows with the flag off');
-            if (document.querySelectorAll('.views-pop .view-row:not(.view-move-row)').length) out.errors.push('the views popover shows checkbox rows with the flag off');
+            if (!document.querySelector('.move-pop .pop-head')) out.errors.push('the views popover has no heading with the flag off');
+            if (document.querySelectorAll('.move-pop .view-move-row').length < 1) out.errors.push('the views popover offers no "Move to" rows with the flag off');
+            if (document.querySelectorAll('.move-pop .view-row:not(.view-move-row)').length) out.errors.push('the views popover shows checkbox rows with the flag off');
           }
           document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
           await sleep(100);

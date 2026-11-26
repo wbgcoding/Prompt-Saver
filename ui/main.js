@@ -27,7 +27,7 @@ import { bgOpsPop, closeBgOpsPop, wireBgOps } from "./bgOps.js";
 import { bindTour, openTour, wireTour } from "./tour.js";
 import { bindGlobalSearch, closeGlobalSearch } from "./globalSearch.js";
 import { bindCapture, wireCapture } from "./capture.js";
-import { bindGridMenus, closeCtx, closeMoveToFolderPop, closeToolbarMenu, closeViewsPop, moveToFolderPop, toolbarMenu, viewsPop, wireGridMenus } from "./gridMenus.js";
+import { bindGridMenus, closeCtx, closeMovePop, closeMoveToFolderPop, closeToolbarMenu, movePop, moveToFolderPop, toolbarMenu, wireGridMenus } from "./gridMenus.js";
 primeLang("en", EN);
 
 // Surface unexpected errors as a toast instead of failing silently.
@@ -114,7 +114,7 @@ function bind() {
     if (!tileFolderPop.classList.contains("hidden") && !tileFolderPop.contains(e.target) &&
         !e.target.closest(".folder-tile")) closeTileFolderPop();
     // Opened from the (already-closed) tile context menu, so nothing else needs excluding.
-    if (!viewsPop.classList.contains("hidden") && !viewsPop.contains(e.target)) closeViewsPop();
+    if (!movePop.classList.contains("hidden") && !movePop.contains(e.target)) closeMovePop();
     if (!moveToFolderPop.classList.contains("hidden") && !moveToFolderPop.contains(e.target)) closeMoveToFolderPop();
     // The two composer buttons toggle it themselves (their own contextmenu handler).
     if (!openEditorPop.classList.contains("hidden") && !openEditorPop.contains(e.target) &&
@@ -181,7 +181,7 @@ function bind() {
     // A member's menu sits above its open folder, so Tab stays in the menu first.
     if (!tileFolderPop.classList.contains("hidden") && !ctxEl.classList.contains("hidden")) { trapTabWithin(ctxEl, e); return; }
     if (!tileFolderPop.classList.contains("hidden")) { trapTabWithin(tileFolderPop, e); return; }
-    if (!viewsPop.classList.contains("hidden")) { trapTabWithin(viewsPop, e); return; }
+    if (!movePop.classList.contains("hidden")) { trapTabWithin(movePop, e); return; }
     if (!moveToFolderPop.classList.contains("hidden")) { trapTabWithin(moveToFolderPop, e); return; }
     if (!openEditorPop.classList.contains("hidden")) { trapTabWithin(openEditorPop, e); return; }
     if (!voicePop.classList.contains("hidden")) { trapTabWithin(voicePop, e); return; }
@@ -222,7 +222,7 @@ function bind() {
     // A member's menu sits above its open folder, so it goes first.
     if (!tileFolderPop.classList.contains("hidden") && !ctxEl.classList.contains("hidden")) { closeCtx(); return; }
     if (!tileFolderPop.classList.contains("hidden")) { closeTileFolderPop(); return; }
-    if (!viewsPop.classList.contains("hidden")) { closeViewsPop(); return; }
+    if (!movePop.classList.contains("hidden")) { closeMovePop(); return; }
     if (!moveToFolderPop.classList.contains("hidden")) { closeMoveToFolderPop(); return; }
     if (!openEditorPop.classList.contains("hidden")) { closeOpenEditorPop(); return; }
     if (!voicePop.classList.contains("hidden")) { closeVoicePop(); return; }

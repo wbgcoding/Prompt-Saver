@@ -72,14 +72,10 @@ export function openCtx(id, x, y) {
   archiveBtn.classList.toggle("hidden", !flag("archiveTag"));
   const archivedNow = isArchived(cp || {});
   archiveBtn.querySelector(".ctx-label").textContent = t(archivedNow ? "unarchiveAction" : "archiveAction");
-  // With other views to go to, hiding lives in the "Views..." submenu next to placing; with
+  // With other views to go to, hiding lives in the "Move to..." popover next to placing; with
   // only this view it stays a direct row.
-  const otherViews = settings.views.filter((v) => v.id !== settings.active_view);
-  ctxEl.querySelector('[data-act="hide"]').classList.toggle("hidden", otherViews.length > 0);
-  ctxEl.querySelector('[data-act="views"]').classList.toggle("hidden", otherViews.length === 0);
-  // Keyboard path for the mouse drag-onto-a-folder move.
-  const moveFolderBtn = ctxEl.querySelector('[data-act="moveToFolder"]');
-  moveFolderBtn.classList.toggle("hidden", !tileFoldersOn());
+  ctxEl.querySelector('[data-act="hide"]').classList.toggle("hidden", otherViewsOf().length > 0);
+  ctxEl.querySelector('[data-act="moveTo"]').classList.toggle("hidden", !moveTargetsAvailable(id));
   // Only visible when this prompt actually rotates and both auto gates are on:
   // grey-and-disabled would still be a control the user cannot act on.
   const rmenuBtn = ctxEl.querySelector('[data-act="rotateAutoMenu"]');
@@ -118,20 +114,31 @@ export async function hideInActiveView(id) {
   await renderGrid(true);
 }
 
-// ---- "Views..." popover: hide here, then place the prompt on (or move it to) other views ----
-export const viewsPop = document.createElement("div");
+// ---- "Move to..." popover: one list with a Views section (hide here, place the prompt on or move it
+// to other views) and a Folders section (join a folder in this view, or start a new one; the
+// keyboard path of dragging a tile onto an armed cell) ----
+export const movePop = document.createElement("div");
 
 const HIDE_ICON =
   '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/></svg>';
 
-export function closeViewsPop() {
-  viewsPop.classList.add("hidden");
+export function closeMovePop() {
+  movePop.classList.add("hidden");
 }
-export function renderViewsPop(id) {
-  viewsPop.innerHTML = "";
+// Other views the prompt could go to; with none, hiding stays a direct row in the tile menu.
+const otherViewsOf = () => settings.views.filter((v) => v.id !== settings.active_view);
+// A folder needs two prompts: "New folder" is only offered while another one can join
+// (favorites' free-form layout has no cell to replace, so none there either).
+const canStartFolder = (id) => !!layoutOf(activeView())[id] && folderCandidates(id).length > 0;
+// Whether the Folders section has a row for this prompt.
+const hasFolderRows = (id) => tileFoldersOn() && (canStartFolder(id) || foldersOfView(activeView().id).length > 0);
+// The tile menu offers "Move to..." whenever either section has something in it.
+export const moveTargetsAvailable = (id) => otherViewsOf().length > 0 || hasFolderRows(id);
+
+function renderViewsSection(id) {
   const hide = document.createElement("button");
   hide.type = "button";
-  hide.className = "has-icon views-pop-hide";
+  hide.className = "has-icon move-pop-hide";
   hide.setAttribute("role", "menuitem");
   const hideIcon = document.createElement("span");
   hideIcon.className = "menu-icon";
@@ -141,17 +148,17 @@ export function renderViewsPop(id) {
   hideLabel.className = "ctx-label";
   hideLabel.textContent = t("hideInView");
   hide.append(hideIcon, hideLabel);
-  hide.addEventListener("click", () => { closeViewsPop(); hideInActiveView(id); });
-  viewsPop.appendChild(hide);
+  hide.addEventListener("click", () => { closeMovePop(); hideInActiveView(id); });
+  movePop.appendChild(hide);
   const sep = document.createElement("div");
   sep.className = "ctx-sep";
   sep.setAttribute("role", "separator");
-  viewsPop.appendChild(sep);
+  movePop.appendChild(sep);
   const multi = optFlag("multiViewPrompt");
   const head = document.createElement("div");
-  head.className = "views-pop-head";
-  head.textContent = t(multi ? "alsoShowIn" : "moveToView");
-  viewsPop.appendChild(head);
+  head.className = "pop-head";
+  head.textContent = t(multi ? "alsoShowIn" : "moveHeadViews");
+  movePop.appendChild(head);
   for (const v of settings.views) {
     if (v.id === settings.active_view) continue; // already here: that's why the menu was opened
     if (!multi) {
@@ -163,11 +170,11 @@ export function renderViewsPop(id) {
         try {
           assignSettings(await invoke("batch_prompts", { ids: [id], action: "moveView", color: null, favorite: null, viewId: v.id, fromViewId: settings.active_view }));
         } catch (e) { batchErrorToast(e); return; }
-        closeViewsPop();
+        closeMovePop();
         await renderGrid(true);
         toast(t("movedToView").replace("{view}", () => v.name));
       });
-      viewsPop.appendChild(move);
+      movePop.appendChild(move);
       continue;
     }
     const on = (v.members || []).includes(id); // members decide belonging, never the layout
@@ -178,18 +185,23 @@ export function renderViewsPop(id) {
       try {
         assignSettings(await invoke("batch_prompts", { ids: [id], action: on ? "removeView" : "addView", color: null, favorite: null, viewId: v.id }));
       } catch (e) { batchErrorToast(e); return; }
-      renderViewsPop(id);
+      renderMovePop(id);
     });
-    viewsPop.appendChild(row);
+    movePop.appendChild(row);
   }
 }
-export function openViewsPop(id, rect) {
-  renderViewsPop(id);
-  placePopover(viewsPop, rect);
+export function renderMovePop(id) {
+  movePop.innerHTML = "";
+  if (otherViewsOf().length) renderViewsSection(id);
+  if (hasFolderRows(id)) renderFoldersSection(id);
+}
+export function openMovePop(id, rect) {
+  renderMovePop(id);
+  placePopover(movePop, rect);
 }
 
-// ---- Move a tile into an existing folder by keyboard (the mouse path is a
-// drag onto an armed cell, see dropIntoFolder above) ----
+// ---- The "pick a second prompt" list that follows "New folder" (the Folders section of the
+// Move to popover is renderFoldersSection below) ----
 export const moveToFolderPop = document.createElement("div");
 
 let secondPicked = null; // resolver of the open "pick a second prompt" list
@@ -206,7 +218,7 @@ function pickSecondPrompt(firstId, rect) {
   closeMoveToFolderPop();
   moveToFolderPop.innerHTML = "";
   const head = document.createElement("div");
-  head.className = "views-pop-head";
+  head.className = "pop-head";
   head.textContent = t("tileFolderPickSecond");
   moveToFolderPop.appendChild(head);
   return new Promise((resolve) => {
@@ -227,43 +239,48 @@ function pickSecondPrompt(firstId, rect) {
     moveToFolderPop.querySelector("button")?.focus();
   });
 }
-export function renderMoveToFolderPop(id) {
-  moveToFolderPop.innerHTML = "";
-  const cell = layoutOf(activeView())[id];
-  // A folder needs two prompts: the row is only offered while another one can join
-  // (favorites' free-form layout has no cell to replace, so none there either).
-  if (cell && folderCandidates(id).length) {
+function renderFoldersSection(id) {
+  if (movePop.firstElementChild) {
+    const sep = document.createElement("div");
+    sep.className = "ctx-sep";
+    sep.setAttribute("role", "separator");
+    movePop.appendChild(sep);
+  }
+  const head = document.createElement("div");
+  head.className = "pop-head";
+  head.textContent = t("moveHeadFolders");
+  movePop.appendChild(head);
+  if (canStartFolder(id)) {
+    const cell = layoutOf(activeView())[id];
     const newRow = document.createElement("button");
     newRow.type = "button";
+    newRow.className = "move-folder-row";
     newRow.setAttribute("role", "menuitem");
     newRow.textContent = t("tileFolderNew");
     newRow.addEventListener("click", async () => {
-      const rect = moveToFolderPop.getBoundingClientRect();
-      closeMoveToFolderPop();
+      const rect = movePop.getBoundingClientRect();
+      closeMovePop();
       await newTileFolder([id], cell, () => pickSecondPrompt(id, rect));
     });
-    moveToFolderPop.appendChild(newRow);
+    movePop.appendChild(newRow);
   }
   for (const f of foldersOfView(activeView().id)) {
     const row = document.createElement("button");
     row.type = "button";
+    row.className = "move-folder-row";
     row.setAttribute("role", "menuitem");
     row.textContent = folderTitle(f);
     row.disabled = f.members.includes(id);
     row.addEventListener("click", async () => {
       if (row.disabled) return;
-      closeMoveToFolderPop();
+      closeMovePop();
       if (await saveFolder(f, { members: [...f.members, id] })) {
         await renderGrid(true);
         toast(t("movedToFolderToast").replace("{folder}", () => folderTitle(f)));
       }
     });
-    moveToFolderPop.appendChild(row);
+    movePop.appendChild(row);
   }
-}
-export function openMoveToFolderPop(id, rect) {
-  renderMoveToFolderPop(id);
-  placePopover(moveToFolderPop, rect);
 }
 
 // ---- Right-click toolbar menu: show or hide header buttons. Whole features (views, quick grid, clipboard watcher, chaining) are switched in the expert menu, never here. ----
@@ -369,18 +386,12 @@ export function bindGridMenus({ openExternalFileInEditor }) {
       await renderGrid();
       return;
     }
-    if (act === "views") {
+    if (act === "moveTo") {
       // Anchored on the clicked row: the whole menu can reach the window bottom,
       // which would leave no room below it and push the list to the top corner.
       const rect = btn.getBoundingClientRect();
       closeCtx();
-      openViewsPop(id, rect);
-      return;
-    }
-    if (act === "moveToFolder") {
-      const rect = btn.getBoundingClientRect();
-      closeCtx();
-      openMoveToFolderPop(id, rect);
+      openMovePop(id, rect);
       return;
     }
     closeCtx();
@@ -451,9 +462,9 @@ export function bindGridMenus({ openExternalFileInEditor }) {
 }
 
 export function wireGridMenus() {
-  viewsPop.className = "ctx views-pop hidden";
-  viewsPop.setAttribute("role", "menu");
-  document.body.appendChild(viewsPop);
+  movePop.className = "ctx move-pop hidden";
+  movePop.setAttribute("role", "menu");
+  document.body.appendChild(movePop);
   moveToFolderPop.className = "ctx move-to-folder-pop hidden";
   moveToFolderPop.setAttribute("role", "menu");
   document.body.appendChild(moveToFolderPop);

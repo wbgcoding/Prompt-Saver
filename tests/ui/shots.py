@@ -144,9 +144,9 @@ ACTS = {
     "library_pins": "const core = await import('./core.js'); core.settings.state = { ...core.settings.state, recentSearches: JSON.stringify(['Invoice', 'Weekly report', 'Beta']), pinnedSearches: JSON.stringify([{ query: 'meeting notes', tags: ['work', 'weekly', 'team'], sort: '' }, { query: '', tags: ['private'], sort: '' }]) };"
                       "$('library-btn').click(); await sleep(400); $('library-q').dispatchEvent(new Event('pointerdown')); await sleep(300);",
     "tilemenu": TILE_MENU,
-    "movefolder": TILE_MENU + "document.querySelector('#ctx [data-act=\"moveToFolder\"]').click(); await sleep(300);",
-    "folderpick": TILE_MENU + "document.querySelector('#ctx [data-act=\"moveToFolder\"]').click(); await sleep(300);"
-                  "document.querySelector('.move-to-folder-pop button').click(); await sleep(300);"
+    "movefolder": TILE_MENU + "document.querySelector('#ctx [data-act=\"moveTo\"]').click(); await sleep(300);",
+    "folderpick": TILE_MENU + "document.querySelector('#ctx [data-act=\"moveTo\"]').click(); await sleep(300);"
+                  "document.querySelector('.move-pop .move-folder-row').click(); await sleep(300);"
                   "$('confirm-ok').click(); await sleep(400);",
     "editor": TILE_MENU + "document.querySelector('#ctx [data-act=\"edit\"]')?.click(); await sleep(500);",
     "editor_long": TILE_MENU + "document.querySelector('#ctx [data-act=\"edit\"]')?.click(); await sleep(500);"
