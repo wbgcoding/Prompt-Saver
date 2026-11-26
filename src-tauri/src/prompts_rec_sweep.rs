@@ -120,8 +120,19 @@ pub(crate) fn sweep_stale_recordings_in(
 // into, so the frontend collects it early in its init via take_recording_sweep_notice().
 pub(crate) static PENDING_SWEEP_NOTICE: Mutex<Option<(u32, u64)>> = Mutex::new(None);
 
-#[tauri::command]
+// True while the startup sweep thread is still walking the recording folder.
+pub(crate) static STARTUP_SWEEP_RUNNING: AtomicBool = AtomicBool::new(false);
+
+// The sweep runs off the setup thread, so the window's one early ask may come before it is done:
+// wait for it briefly (a slow share past the bound simply shows no notice this run).
+#[tauri::command(async)]
 pub(crate) fn take_recording_sweep_notice() -> Option<(u32, u64)> {
+    for _ in 0..60 {
+        if !STARTUP_SWEEP_RUNNING.load(Ordering::SeqCst) {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
     PENDING_SWEEP_NOTICE.lock().unwrap_or_else(|e| e.into_inner()).take()
 }
 

@@ -28,16 +28,22 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
     // A one-off pass over whatever the log already holds (see its own comment for why it cannot
     // just check today's account name).
     scrub_user_paths_from_crash_log();
-    // The same for undecided and broken recordings. Db is not managed yet, so this reads off the
-    // just-loaded `store`.
+    // The same for undecided and broken recordings. Db is not managed yet, so the referenced set
+    // is read off the just-loaded `store`; the folder walk itself runs off the setup thread (the
+    // recording folder may be a slow share). The read-only guard sits inside the sweep.
     {
         let referenced = orphan_referenced_set(&store);
         let retention_age = recording_retention_age(&store.settings);
-        let (count, bytes) = sweep_stale_recordings(&handle, &referenced, recording_broken_grace(), retention_age);
-        if count > 0 {
-            append_crash_log(&format!("startup recording sweep: removed {count} file(s), {bytes} bytes"));
-            *PENDING_SWEEP_NOTICE.lock().unwrap_or_else(|e| e.into_inner()) = Some((count, bytes));
-        }
+        let h = handle.clone();
+        STARTUP_SWEEP_RUNNING.store(true, Ordering::SeqCst);
+        std::thread::spawn(move || {
+            let (count, bytes) = sweep_stale_recordings(&h, &referenced, recording_broken_grace(), retention_age);
+            if count > 0 {
+                append_crash_log(&format!("startup recording sweep: removed {count} file(s), {bytes} bytes"));
+                *PENDING_SWEEP_NOTICE.lock().unwrap_or_else(|e| e.into_inner()) = Some((count, bytes));
+            }
+            STARTUP_SWEEP_RUNNING.store(false, Ordering::SeqCst);
+        });
     }
 
     // The discard trash inside the capture staging folder (an older layout) joins the recording

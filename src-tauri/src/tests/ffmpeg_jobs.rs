@@ -783,6 +783,20 @@ fn start_up_moves_old_media_tools_off_the_ui_thread() {
 }
 
 #[test]
+fn start_up_sweeps_the_recording_folder_off_the_ui_thread() {
+    let startup = source!("../startup.rs");
+    let at = startup.find("sweep_stale_recordings(&h,").expect("the sweep call in setup");
+    assert!(startup[..at].rfind("std::thread::spawn").is_some_and(|t| at - t < 300), "a slow recording share must not block setup");
+    assert!(startup[at..].find("PENDING_SWEEP_NOTICE").is_some_and(|n| n < 600), "the notice is set from the sweep thread");
+    let referenced = startup.find("orphan_referenced_set(&store)").expect("referenced set");
+    assert!(referenced < startup.find("std::thread::spawn").unwrap(), "the referenced set is read before the thread starts");
+    let sweep = source!("../prompts_rec_sweep.rs");
+    let body = &sweep[sweep.find("pub(crate) fn sweep_stale_recordings(").unwrap()..];
+    assert!(body.find("data_dir_write_blocked_quiet()").is_some_and(|g| g < body.find("sweep_stale_recordings_in(").unwrap()), "read-only guard kept");
+    assert!(sweep.contains("#[tauri::command(async)]\npub(crate) fn take_recording_sweep_notice"), "the notice ask may wait for the sweep");
+}
+
+#[test]
 fn every_progress_block_keeps_a_silent_looking_export_alive() {
     // GIF palettegen prints out_time_ms=N/A until the whole input is read; the block's closing
     // "progress=continue" line is the heartbeat that still arrives.
