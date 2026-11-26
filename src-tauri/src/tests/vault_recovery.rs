@@ -198,3 +198,95 @@ fn a_backup_password_needs_the_minimum_length_and_a_matching_repeat() {
     assert_eq!(check_backup_password(&"ü".repeat(15), &"ü".repeat(15)), Ok(()));
     assert_eq!(check_backup_password(&"ü".repeat(8), &"ü".repeat(8)), Err("password-too-short".to_string()));
 }
+
+#[test]
+fn a_recovery_key_text_round_trips_through_the_fixed_size_codec() {
+    for byte in [0u8, 1, 0x7f, 0xff] {
+        let key = [byte; 32];
+        let text = key_to_b64(&key);
+        assert_eq!(&text[..], base64_encode(&key).as_bytes(), "same text as the general encoder");
+        assert_eq!(key_from_b64(&*text).map(|k| *k), Some(key));
+    }
+    let mut ramp = [0u8; 32];
+    for (i, b) in ramp.iter_mut().enumerate() {
+        *b = (i * 7 + 3) as u8;
+    }
+    assert_eq!(key_from_b64(&*key_to_b64(&ramp)).map(|k| *k), Some(ramp));
+    let good = base64_encode(&ramp);
+    assert!(key_from_b64(good.trim_end_matches('=').as_bytes()).is_some(), "the pad is optional");
+    let longer = format!("{good}A");
+    let starred = format!("*{}", &good[1..]);
+    for bad in ["", "AAAA", &good[..40], longer.as_str(), starred.as_str()] {
+        assert!(key_from_b64(bad.as_bytes()).is_none(), "{bad:?}");
+    }
+}
+
+#[test]
+fn a_recovery_file_is_read_into_an_exact_buffer_and_oversized_files_are_refused() {
+    let dir = std::env::temp_dir().join(format!("ps-rf-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let ok = dir.join("ok.txt");
+    let bytes = recovery_file_bytes(&recovery_key(9));
+    fs::write(&ok, &*bytes).unwrap();
+    let read = read_recovery_file(&ok).unwrap();
+    assert_eq!(&read[..], &bytes[..]);
+    assert_eq!(read.capacity(), read.len(), "no spare capacity that could hold a stale copy");
+    let big = dir.join("big.txt");
+    fs::write(&big, vec![b'x'; RECOVERY_FILE_MAX as usize + 1]).unwrap();
+    assert_eq!(read_recovery_file(&big).map(|_| ()), Err("bad-recovery-file".to_string()));
+    let empty = dir.join("empty.txt");
+    fs::write(&empty, b"").unwrap();
+    assert_eq!(read_recovery_file(&empty).map(|_| ()), Err("bad-recovery-file".to_string()));
+    assert_eq!(read_recovery_file(&dir.join("missing.txt")).map(|_| ()), Err("bad-recovery-file".to_string()));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_failed_store_leaves_the_existing_recovery_file_untouched() {
+    let dir = std::env::temp_dir().join(format!("ps-rc-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let target = dir.join("recovery-key.txt");
+    fs::write(&target, b"the file the user keeps").unwrap();
+    let mut undone = false;
+    let r = commit_recovery_file(&target, b"new file", || Err("save-failed".to_string()), || undone = true);
+    assert_eq!(r, Err("save-failed".to_string()));
+    assert!(!undone, "nothing was stored, so nothing to take back");
+    assert_eq!(fs::read(&target).unwrap(), b"the file the user keeps");
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 1, "the temporary file is gone");
+    // A store that works replaces the target and leaves no temporary file.
+    let mut stored = false;
+    assert_eq!(commit_recovery_file(&target, b"new file", || { stored = true; Ok(()) }, || {}), Ok(()));
+    assert!(stored);
+    assert_eq!(fs::read(&target).unwrap(), b"new file");
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_failed_replace_takes_the_stored_wrap_back() {
+    let dir = std::env::temp_dir().join(format!("ps-rr-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    // A non-empty folder at the target makes the final replace fail.
+    let target = dir.join("recovery-key.txt");
+    fs::create_dir_all(target.join("inner")).unwrap();
+    let mut undone = false;
+    let r = commit_recovery_file(&target, b"new file", || Ok(()), || undone = true);
+    assert!(r.is_err());
+    assert!(undone, "the wrap stored for a file that never arrived is taken back");
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 1, "the temporary file is gone");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_vault_rows_come_back_from_a_snapshot() {
+    let (mut settings, key) = vault_with_password("pw", SALT_A);
+    let before = vault_row_snapshot(&settings);
+    secret_recovery_store(&mut settings, &key, &recovery_key(1), |_| true).unwrap();
+    assert!(settings.ui_texts.contains_key(SECRET_RECOVERY_KEY));
+    assert!(restore_vault_rows(&mut settings, before, |_| true));
+    assert!(!settings.ui_texts.contains_key(SECRET_RECOVERY_KEY));
+    assert!(!settings.ui_texts.contains_key(SECRET_RECOVERY_ASKED_KEY));
+}

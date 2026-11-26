@@ -234,6 +234,9 @@ use import_export::*;
 mod vault;
 use vault::*;
 
+mod vault_keys;
+use vault_keys::*;
+
 mod logging;
 use logging::*;
 

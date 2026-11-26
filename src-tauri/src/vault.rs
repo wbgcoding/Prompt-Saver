@@ -222,8 +222,6 @@ pub(crate) const SECRET_VAULT_KEYS: [&str; 5] = [
     SECRET_RECOVERY_KEY,
     SECRET_RECOVERY_ASKED_KEY,
 ];
-const SECRET_RECOVERY_TAG: &str = "PSRK1:";
-const SECRET_RECOVERY_FILE_MAX: u64 = 4096;
 
 pub(crate) fn secret_derive_key(password: &str, salt: &[u8]) -> Result<SecretKey, String> {
     use argon2::Argon2;
@@ -589,6 +587,24 @@ fn set_vault_rows(settings: &mut Settings, values: &[(&str, String)], save: impl
     Err("save-failed".to_string())
 }
 
+// The vault rows as they are now, to put back when a later step fails.
+pub(crate) type RowSnapshot = Vec<(&'static str, Option<String>)>;
+
+pub(crate) fn vault_row_snapshot(settings: &Settings) -> RowSnapshot {
+    SECRET_VAULT_KEYS.iter().map(|k| (*k, settings.ui_texts.get(*k).cloned())).collect()
+}
+
+// Puts a snapshot back and saves it; whether the saved state is the snapshot.
+pub(crate) fn restore_vault_rows(settings: &mut Settings, snapshot: RowSnapshot, save: impl FnOnce(&Settings) -> bool) -> bool {
+    for (k, v) in snapshot {
+        match v {
+            Some(v) => { settings.ui_texts.insert(k.to_string(), v); }
+            None => { settings.ui_texts.remove(k); }
+        }
+    }
+    save(settings)
+}
+
 // Replaces the vault's password: a new salt and verifier for the new password's key, and the
 // unchanged data key wrapped under it. Every sealed field keeps reading with the same key, and
 // the recovery wrap stays valid; the old password no longer verifies.
@@ -625,36 +641,6 @@ pub(crate) fn secret_recovery_store(
 pub(crate) fn secret_recovery_data_key(settings: &Settings, recovery: &[u8; 32]) -> Result<SecretKey, String> {
     let wrap = settings.ui_texts.get(SECRET_RECOVERY_KEY).filter(|w| !w.is_empty()).ok_or_else(|| "no-recovery".to_string())?;
     key_unwrap(wrap, recovery).ok_or_else(|| "wrong-recovery".to_string())
-}
-
-// The recovery file: a header that says what it is and one line with the key. Plain text on
-// purpose, so a user can read why it matters and keep it anywhere.
-pub(crate) fn recovery_file_bytes(recovery: &[u8; 32]) -> zeroize::Zeroizing<Vec<u8>> {
-    let mut text = zeroize::Zeroizing::new(String::new());
-    text.push_str(&format!("{} recovery key\n", brand::DISPLAY_NAME));
-    text.push_str("Anyone with this file can open your confidential prompts. Keep it safe and away from this PC.\n");
-    text.push_str(SECRET_RECOVERY_TAG);
-    text.push_str(&zeroize::Zeroizing::new(base64_encode(recovery)));
-    text.push('\n');
-    zeroize::Zeroizing::new(text.as_bytes().to_vec())
-}
-
-pub(crate) fn recovery_from_file(raw: &[u8]) -> Result<SecretKey, String> {
-    let bad = || "bad-recovery-file".to_string();
-    let text = zeroize::Zeroizing::new(std::str::from_utf8(raw).map_err(|_| bad())?.to_string());
-    let line = text
-        .trim_start_matches('\u{feff}')
-        .lines()
-        .map(str::trim)
-        .find_map(|l| l.strip_prefix(SECRET_RECOVERY_TAG))
-        .ok_or_else(bad)?;
-    let bytes = zeroize::Zeroizing::new(base64_decode(line));
-    if bytes.len() != 32 {
-        return Err(bad());
-    }
-    let mut key = SecretKey::new([0u8; 32]);
-    key.copy_from_slice(&bytes);
-    Ok(key)
 }
 
 // Converts a copy of one prompt to the requested confidential state, every field encrypted
@@ -900,17 +886,19 @@ pub(crate) async fn secret_recovery_save(app: AppHandle, state: State<'_, Db>) -
     let Some(path) = file else {
         return Err("canceled".to_string());
     };
-    write_bytes_atomic_strict(&path, &bytes).map_err(|e| e.to_string())?;
-    let stored = {
-        let mut store = lock(&state);
-        secret_recovery_store(&mut store.settings, &key, &recovery, |s| save_settings(&app, s))
-    };
-    if let Err(e) = stored {
-        // A file whose key the vault does not know would only mislead.
-        let _ = std::fs::remove_file(&path);
-        return Err(e);
-    }
-    Ok(())
+    let before = vault_row_snapshot(&lock(&state).settings);
+    commit_recovery_file(
+        &path,
+        &bytes,
+        || {
+            let mut store = lock(&state);
+            secret_recovery_store(&mut store.settings, &key, &recovery, |s| save_settings(&app, s))
+        },
+        || {
+            let mut store = lock(&state);
+            restore_vault_rows(&mut store.settings, before, |s| save_settings(&app, s));
+        },
+    )
 }
 
 // Notes that the offer to save a recovery file was shown, so an existing vault is asked once.
@@ -938,11 +926,7 @@ pub(crate) async fn secret_recovery_unlock(app: AppHandle, state: State<'_, Db>,
     let Some(path) = picked else {
         return Err("canceled".to_string());
     };
-    let bad = || "bad-recovery-file".to_string();
-    if std::fs::metadata(&path).map_err(|_| bad())?.len() > SECRET_RECOVERY_FILE_MAX {
-        return Err(bad());
-    }
-    let raw = zeroize::Zeroizing::new(std::fs::read(&path).map_err(|_| bad())?);
+    let raw = read_recovery_file(Path::new(&path))?;
     let recovery = recovery_from_file(&raw)?;
     drop(raw);
     let data_key = secret_recovery_data_key(&lock(&state).settings, &recovery)?;
