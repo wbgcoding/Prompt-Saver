@@ -8,6 +8,9 @@ const { pathToFileURL } = require("url");
 
 const uiDir = process.env.UI_CHECK_DIR || path.join(__dirname, "..", "..", "ui");
 const read = (name) => fs.readFileSync(path.join(uiDir, name), "utf8").replace(/\r\n/g, "\n");
+// The editor is split into several modules; its checks read the parts as one text, in source order.
+const readEditor = () => ["editorKernel.js", "editorFields.js", "editorDraft.js", "editorSession.js", "editorVault.js", "editorMd.js", "editorHistory.js", "editorFile.js", "editorRotate.js", "editorBind.js", "editor.js"]
+  .map((n) => read(n)).join("\n");
 // The library is split into several modules; its checks read the parts as one text, in source order.
 const readLibrary = () => ["libraryKernel.js", "libraryThumbs.js", "libraryFilters.js", "librarySearch.js", "libraryList.js", "libraryBatch.js", "libraryCopy.js", "libraryBind.js"]
   .map((n) => read(n)).join("\n").replace(/^import .*$/gm, "");
@@ -88,7 +91,7 @@ later(async () => {
 
 // editor.js openFileCreate: a slower preview never opens over a newer file.
 later(async () => {
-  const src = read("editor.js");
+  const src = readEditor();
   const from = src.includes("let fileCreateSeq") ? src.indexOf("let fileCreateSeq") : src.indexOf("export async function openFileCreate");
   const code = src.slice(from, src.indexOf("// Left click: open the file dialog directly."));
   const opened = [];

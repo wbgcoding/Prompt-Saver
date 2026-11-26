@@ -1,0 +1,431 @@
+// Editor wiring: the modal's event handlers and the window drag and drop.
+import { $, autoGrow, errToast, flag, inputEl, invoke, libraryEl, listen, modal, modalState, PDF_EXT, saveBtn, t, toast } from "./core.js";
+import { ROTATE_MAX_ENTRIES } from "./copyDefaults.js";
+import { EXPERT_DROPDOWNS } from "./expertMenuRegistry.js";
+import { bindHotkeyField, setPromptHotkey } from "./hotkeys.js";
+import { confirmDialog } from "./dialog.js";
+import { renderGrid } from "./views.js";
+import { mediaKind } from "./media.js";
+import { stopVoice, voiceState, voiceTargetEl } from "./dictation.js";
+import { applyAutoBadge, applyRotateState, autoActiveIds, rotateReqs, rotateState } from "./tiles.js";
+import { renderLibrary, trashPromptWithUndo } from "./library.js";
+import { hotkeyClearX, openAllShortcuts, openLightbox } from "./windowChrome.js";
+import { attachSelectPicker } from "./selectpop.js";
+import { attachColorDot } from "./colorDot.js";
+import { modalSession, mdEditing, assignMdEditing, assignVarsRevealed } from "./editorKernel.js";
+import { updateCaptionPreview } from "./editorFields.js";
+import { openModal, closeModal, confirmDiscardIfDirty, confirmDiscardOrProceed, startCreate, confirmModal } from "./editorSession.js";
+import { onModalSecretToggle } from "./editorVault.js";
+import { updateLenCounter, scheduleLenCounter, scheduleMdPreview, syncMdUi, syncVarsUi, setNotesOpen, fitEditorTextHeight, scheduleFitText } from "./editorMd.js";
+import { loadHistory } from "./editorHistory.js";
+import { syncModalImageUi, withDialog, loadFilePreview, openFileCreate } from "./editorFile.js";
+import { rotationActive, rotationUiOn, renderRotateUi, renderRotateAutoBtn, renderRotateEntries, refreshRotateNext } from "./editorRotate.js";
+
+export function bindEditor() {
+  inputEl.addEventListener("input", () => {
+    autoGrow(inputEl);
+    saveBtn.disabled = !inputEl.value.trim();
+  });
+  inputEl.addEventListener("keydown", (e) => {
+    if (e.ctrlKey && e.key === "Enter" && !e.isComposing) { e.preventDefault(); startCreate(); }
+    // Escape ends a dictation session targeting this field, instead of
+    // falling through to whatever the global Escape handler would otherwise do.
+    if (e.key === "Escape" && voiceState !== "idle" && voiceTargetEl === inputEl) {
+      e.stopPropagation();
+      stopVoice();
+    }
+  });
+  // Paste an image or file (Ctrl+V) to save it as a button; plain text pastes
+  // normally. A broken/unreadable image is reported, never saved.
+  inputEl.addEventListener("paste", async (e) => {
+    const dt = e.clipboardData;
+    if (!dt) return;
+    // Only intercept when the clipboard carries a file/image payload; plain text
+    // keeps pasting normally.
+    const hasPayload = dt.files?.length > 0 || [...(dt.items || [])].some((it) => it.kind === "file");
+    if (!hasPayload) return;
+    e.preventDefault();
+    await withDialog(async () => {
+      // Pasted bitmaps (screenshots) arrive as a file item with an empty type,
+      // so try the image clipboard first, then fall back to a real file path.
+      const img = await invoke("get_clipboard_image").catch(() => "");
+      if (img) {
+        openModal({ mode: "image-create", title: t("imageModalTitle"), name: t("filterImage"), image: img, showImage: true, copyImage: true });
+        return;
+      }
+      const path = await invoke("get_clipboard_file_path").catch(() => "");
+      if (path) await openFileCreate(path);
+      else toast(t("imagePasteFailed"));
+    });
+  });
+  saveBtn.addEventListener("click", startCreate);
+
+  modal.confirm.addEventListener("click", confirmModal);
+  modal.closeX.addEventListener("click", () => confirmDiscardIfDirty().then((ok) => { if (ok) closeModal(); }));
+  modal.cancel.addEventListener("click", () => confirmDiscardIfDirty().then((ok) => { if (ok) closeModal(); }));
+  modal.fav.addEventListener("click", () => {
+    const on = modal.fav.classList.toggle("active");
+    modal.fav.setAttribute("aria-pressed", String(on));
+  });
+  modal.secret.addEventListener("click", onModalSecretToggle);
+  // Rotating prompts.
+  modal.rotateSwitch.addEventListener("change", async () => {
+    if (modal.rotateSwitch.checked) {
+      modalState.rotateEntries = [modal.text.value];
+      // Only a prompt that never rotated before takes the shipped/expert default:
+      // re-checking the box mid-edit must not clobber a mode already chosen.
+      if (!modalState.rotateMode) {
+        modalState.rotateMode = EXPERT_DROPDOWNS.rotateDefaultMode.get() === "random" ? "random" : "";
+      }
+    } else {
+      const hasExtra = (modalState.rotateEntries || []).length > 1;
+      if (hasExtra) {
+        const ok = await confirmDialog({
+          title: t("rotateToggle"),
+          message: t("rotateDiscardConfirm"),
+          confirmLabel: t("discardConfirm"),
+          danger: true,
+        });
+        if (!ok) { modal.rotateSwitch.checked = true; return; }
+      }
+      modal.text.value = (modalState.rotateEntries || [])[0] ?? modal.text.value;
+      modalState.rotateEntries = [];
+    }
+    renderRotateUi();
+    // The switch row only exists for a text prompt, so textVisible is true here. Flipping it has
+    // to move the same three surfaces syncModalImageUi does: hiding only the textarea left the
+    // clear-X wrapper (an empty 120px box) and the rendered pane showing entry 1 above the colours.
+    const rotating = rotationActive();
+    modal.text.classList.toggle("hidden", rotating);
+    modal.voiceRow.classList.toggle("hidden", rotating);
+    $("modal-text-label").classList.toggle("hidden", rotating);
+    syncVarsUi(true, rotating);
+    syncMdUi(true, rotating);
+    scheduleFitText();
+    if (!modal.rotateSwitch.checked) modal.text.focus();
+    // Must hide/show the readout on the same tick as the toggle: a rAF-deferred
+    // scheduleLenCounter() left it visible for one frame.
+    updateLenCounter();
+  });
+  modal.rotateAdd.addEventListener("click", () => {
+    const max = ROTATE_MAX_ENTRIES;
+    if ((modalState.rotateEntries || []).length >= max) return;
+    modalState.rotateEntries.push("");
+    renderRotateEntries();
+    renderRotateAutoBtn();
+    const rows = modal.rotateEntries.querySelectorAll(".rotate-entry-input");
+    rows[rows.length - 1]?.focus();
+  });
+  modal.rotateMode.addEventListener("change", () => {
+    if (!modalState) return;
+    modalState.rotateMode = modal.rotateMode.value === "random" ? "random" : "";
+  });
+  modal.rotateAuto.addEventListener("click", () => {
+    if (modal.rotateAuto.disabled) return;
+    modalState.rotateAuto = !modalState.rotateAuto;
+    renderRotateAutoBtn();
+  });
+  modal.rotateReset.addEventListener("click", async () => {
+    if (!modalState?.id) return;
+    try {
+      await invoke("rotation_reset", { id: modalState.id });
+    } catch (err) {
+      errToast(err);
+      return;
+    }
+    toast(t("rotateResetDone"));
+    refreshRotateNext();
+  });
+  modal.img.addEventListener("click", () => { if (modal.img.src) openLightbox(modal.img.src, false); });
+  modal.video.addEventListener("click", () => { if (modal.video.src) openLightbox(modal.video.src, true); });
+  modal.name.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) confirmModal(); });
+  modal.text.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && voiceState !== "idle" && voiceTargetEl === modal.text) {
+      e.stopPropagation();
+      stopVoice();
+    }
+  });
+  modal.notesText.addEventListener("input", () => autoGrow(modal.notesText));
+  modal.notesAdd.addEventListener("click", () => {
+    setNotesOpen(true);
+    modal.notesText.focus();
+  });
+  attachColorDot(modal.colorDot, modal.colorPopEl);
+  modal.text.addEventListener("input", scheduleLenCounter); // live length readout
+  modal.text.addEventListener("input", scheduleMdPreview);  // live preview (short timer, see scheduleMdPreview)
+  modal.text.addEventListener("input", scheduleFitText);    // the field follows its content
+  // Same 60 ms settle as the preview: a long prompt is not rescanned for placeholders per key.
+  let varsTimer = 0;
+  modal.text.addEventListener("input", () => {
+    clearTimeout(varsTimer);
+    varsTimer = setTimeout(() => syncVarsUi(modal.root.classList.contains("tall"), rotationUiOn(), true), 60);
+  });
+  $("modal-vars-link").addEventListener("click", () => {
+    assignVarsRevealed(true);
+    syncVarsUi(true, false);
+    modal.varsBody.classList.remove("hidden");
+    modal.varsHead.setAttribute("aria-expanded", "true");
+    modal.textBar.classList.add("open");
+    $("modal-var-name").focus();
+  });
+  window.addEventListener("resize", scheduleFitText);
+  // Replace layout: the rendered pane IS the resting state, so it has to hand the
+  // textarea over on a click and take back over once the user is done typing.
+  const mdSwap = (editing) => {
+    const from = editing ? modal.mdPreview : modal.text;
+    const span = from.scrollHeight - from.clientHeight;
+    const ratio = span > 0 ? from.scrollTop / span : 0;
+    assignMdEditing(editing);
+    syncMdUi(true);
+    scheduleFitText();
+    const to = editing ? modal.text : modal.mdPreview;
+    if (editing) to.focus(); // never behind a frame callback: see scheduleMdPreview
+    // Only the scroll position waits for layout; losing it costs nothing.
+    requestAnimationFrame(() => {
+      fitEditorTextHeight();
+      const s = to.scrollHeight - to.clientHeight;
+      to.scrollTop = s > 0 ? Math.round(ratio * s) : 0;
+    });
+  };
+  modal.mdPreview.addEventListener("click", () => { if (flag("mdPreview")) mdSwap(true); });
+  modal.mdPreview.addEventListener("focus", () => { if (flag("mdPreview")) mdSwap(true); });
+  // Swapping back changes the height of the block, so doing it on the blur that a
+  // mousedown produces moves whatever the user is halfway through clicking: the
+  // click then lands somewhere else, or nowhere. Wait for the pointer to come up.
+  let swapAfterClick = false;
+  let pointerIsDown = false;
+  // A dictation into the field keeps it on screen: the preview hides the textarea, and a hidden
+  // target takes no more recognized text, so leaving the window would end the dictation.
+  const dictatingHere = () => voiceState !== "idle" && voiceTargetEl === modal.text;
+  window.addEventListener("pointerdown", () => { pointerIsDown = true; }, true);
+  window.addEventListener("pointerup", () => {
+    pointerIsDown = false;
+    if (!swapAfterClick) return;
+    swapAfterClick = false;
+    if (mdEditing && document.activeElement !== modal.text && !dictatingHere()) mdSwap(false);
+  }, true);
+  modal.text.addEventListener("blur", () => {
+    if (!mdEditing || dictatingHere()) return;
+    if (pointerIsDown) { swapAfterClick = true; return; }
+    mdSwap(false);
+  });
+  // Variable helper collapsible (same convention as the notes row).
+  modal.varsHead.addEventListener("click", () => {
+    const open = !modal.varsBody.classList.toggle("hidden");
+    modal.varsHead.setAttribute("aria-expanded", String(open));
+    modal.textBar.classList.toggle("open", open);
+  });
+  // Capture: the field is read-only, the key press itself is the input.
+  bindHotkeyField(modal.hotkeyInput, {
+    id: () => modalState?.id || null,
+    errEl: modal.hotkeyErr,
+    showAllEl: $("modal-hotkey-showall"),
+    current: () => modalState?.hotkey || "",
+    onCommit: async (accel) => {
+      const before = modalState?.id;
+      try {
+        await invoke("check_hotkey", { hotkey: accel, id: modalState?.id || null });
+      } catch (err) {
+        if (modalState?.id !== before) return null; // moved on: nothing to show for it
+        throw err;
+      }
+      if (modalState?.id !== before) return null; // moved on between the check and here
+      setPromptHotkey(accel);
+      return accel;
+    },
+  });
+  hotkeyClearX($("modal-hotkey-input"), () => setPromptHotkey(""), "modal-hotkey-clear");
+  $("modal-hotkey-showall").addEventListener("click", () => openAllShortcuts());
+  modal.hotkeyAction.addEventListener("change", () => {
+    if (modalState) modalState.hotkeyPaste = modal.hotkeyAction.value;
+  });
+  // Tags/hotkey/history collapsible, combined into one "Advanced options".
+  modal.advancedHead.addEventListener("click", () => {
+    const open = !modal.advancedBody.classList.toggle("hidden");
+    modal.advancedHead.setAttribute("aria-expanded", String(open));
+    modal.advanced.classList.toggle("open", open);
+    // In tall (text-edit) mode the textarea flex-grows and eats the height the open
+    // history needs; history-open caps it (CSS) so the list + Save row stay reachable.
+    // Only relevant when history itself applies to this prompt (mode/type/flag).
+    const histApplies = !$("modal-history").classList.contains("hidden");
+    modal.root.classList.toggle("history-open", open && histApplies);
+    scheduleFitText();
+    if (open) {
+      if (histApplies) loadHistory(modalState?.id);
+      // Scroll the modal's own container to the bottom so the freshly opened section (and the Save
+      // row) come fully into view on small windows; scrollIntoView("nearest") only nudged the
+      // visible head.
+      const scroller = modal.advanced.closest(".modal");
+      if (scroller) requestAnimationFrame(() => requestAnimationFrame(() => {
+        scroller.scrollTo({ top: scroller.scrollHeight, behavior: "smooth" });
+      }));
+    }
+  });
+
+  // Image / Text display toggle (text mode shows the name on the tile).
+  modal.showImage.addEventListener("click", () => {
+    if (!modalState) return;
+    modalState.showImage = true;
+    syncModalImageUi(modalState.mode);
+  });
+  modal.showText.addEventListener("click", () => {
+    if (!modalState) return;
+    modalState.showImage = false;
+    syncModalImageUi(modalState.mode);
+  });
+  // Shared media pick: image, gif or video. Stills are stored as a preview,
+  // gif/video become the icon path (shown, never copied). An image keeps the
+  // prompt's copy behaviour; a gif/video icon switches copying back to text.
+  async function pickReplacementMedia() {
+    const session = modalSession;
+    const path = await withDialog(() => invoke("pick_file_path"));
+    if (!path || !modalState || session !== modalSession) return false;
+    const kind = mediaKind(path);
+    if (!kind) {
+      toast(t("unsupportedFile"));
+      return false;
+    }
+    if (kind === "image") {
+      const data = await loadFilePreview(path);
+      if (!data || !modalState || session !== modalSession) return false;
+      modalState.image = data;
+      modalState.iconPath = "";
+    } else {
+      modalState.image = "";
+      modalState.iconPath = path;
+      modalState.copyImage = false;
+    }
+    modalState.showImage = true;
+    return true;
+  }
+  // "Replace media" (preview exists) and "Choose a tile picture" (no media yet).
+  modal.replaceImg.addEventListener("click", async () => {
+    if (modalState && (await pickReplacementMedia())) syncModalImageUi(modalState.mode);
+  });
+  modal.addIcon.addEventListener("click", async () => {
+    if (modalState && (await pickReplacementMedia())) syncModalImageUi(modalState.mode);
+  });
+  modal.removeImg.addEventListener("click", () => {
+    if (!modalState) return;
+    modalState.image = "";
+    modalState.iconPath = "";
+    modalState.showImage = false;
+    syncModalImageUi(modalState.mode);
+  });
+
+  // Replacing the attached file re-classifies the prompt by file type:
+  // stills/gifs/videos switch to the media layout, anything else to plain file.
+  modal.replaceFile.addEventListener("click", async () => {
+    if (!modalState) return;
+    const session = modalSession;
+    const path = await withDialog(() => invoke("pick_file_path"));
+    if (!path || !modalState || session !== modalSession) return;
+    modalState.filePath = path;
+    modalState.pdfPage = 0; // a different file starts back at its own first page
+    const kind = mediaKind(path);
+    const data = await loadFilePreview(path);
+    if (!modalState || session !== modalSession) return;
+    modalState.image = data;
+    modalState.copyImage = false; // the file itself is what gets copied
+    modalState.showImage = !!kind || (PDF_EXT.test(path) && !!data); // same rule as openFileCreate
+    syncModalImageUi(modalState.mode);
+  });
+
+  // Re-requests the preview at the chosen page and saves it into pdf_page (the field only shows
+  // for a PDF attachment, see syncModalImageUi). The request token stops a slower older reply
+  // from overwriting a fresher preview after a fast second change.
+  let pdfPageReq = 0;
+  modal.pdfPage.addEventListener("change", async () => {
+    if (!modalState) return;
+    const session = modalSession;
+    const page = Math.max(0, (Number(modal.pdfPage.value) || 1) - 1);
+    modalState.pdfPage = page;
+    const req = ++pdfPageReq;
+    const data = await loadFilePreview(modalState.filePath, page);
+    if (req !== pdfPageReq || !modalState || session !== modalSession) return;
+    if (data) { modalState.image = data; modal.img.src = data; }
+  });
+
+  // Delete from the edit dialog: goes to the trash at once, Undo brings it back.
+  modal.delete.addEventListener("click", async () => {
+    if (!modalState || modalState.mode !== "edit") return;
+    const id = modalState.id;
+    const typedName = modal.name ? modal.name.value : "";
+    // false = the delete failed: keep the editor open so the user can retry ("gone" closes like a success)
+    if (!(await trashPromptWithUndo(id, typedName))) return;
+    closeModal();
+    await renderGrid();
+    if (!libraryEl.classList.contains("hidden")) renderLibrary();
+  });
+  modal.root.addEventListener("pointerdown", async (e) => {
+    if (e.target !== modal.root) return;
+    if (await confirmDiscardIfDirty()) closeModal();
+  });
+
+  // Any window's copy of a rotating prompt lands here: refresh every tile of
+  // that id (usually one, but "prompt in multiple views" can place several).
+  listen("rotation-changed", (e) => {
+    const { id, index, pos, total, text } = e.payload || {};
+    if (!id) return;
+    // Invalidates any in-flight primeRotateState peek for this id, so its reply
+    // can no longer overwrite the fresher position this push just delivered.
+    rotateReqs.set(id, (rotateReqs.get(id) || 0) + 1);
+    rotateState.set(id, { index, pos, total, text });
+    document.querySelectorAll(`.tile[data-id="${CSS.escape(id)}"]`).forEach((tile) => applyRotateState(tile, id));
+  });
+  // Auto-advance session start/end: drives the badge's is-auto accent and,
+  // on start only, a toast (no toast on end: that would just be noise).
+  listen("rotation-auto", (e) => {
+    const { id, active } = e.payload || {};
+    if (!id) return;
+    if (active) autoActiveIds.add(id); else autoActiveIds.delete(id);
+    document.querySelectorAll(`.tile[data-id="${CSS.escape(id)}"]`).forEach((tile) => applyAutoBadge(tile, id));
+    if (active) toast(t("rotateAutoStarted"));
+  });
+  listen("rotation-auto-blocked", () => {
+    toast(t("rotateAutoBlocked"));
+  });
+
+  attachSelectPicker(modal.sizeSel);
+  attachSelectPicker(modal.captionSize);
+  attachSelectPicker(modal.hotkeyAction);
+  attachSelectPicker(modal.rotateMode);
+  modal.caption.addEventListener("input", updateCaptionPreview);
+  modal.captionSize.addEventListener("change", updateCaptionPreview);
+
+  attachSelectPicker(modal.fontSel);
+}
+
+// Drag & drop onto the window: a dropped file/image/PDF becomes a button right
+// away (same dialog as the paperclip); dropped text fills the composer and opens
+// the save dialog. Extends the existing clipboard/screenshot paths.
+// A text drag that ends inside a field (the editor textarea, the library search) belongs
+// to that field: the window must not swallow it and offer to discard the editor.
+function dropTargetsField(e) {
+  return !!e.target?.closest?.("input, textarea, [contenteditable]");
+}
+export function setupDragDrop() {
+  const wv = window.__TAURI__?.webview?.getCurrentWebview?.();
+  wv?.onDragDropEvent?.((e) => {
+    const kind = e.payload?.type;
+    document.body.classList.toggle("drag-over", kind === "enter" || kind === "over");
+    if (kind === "drop") {
+      document.body.classList.remove("drag-over");
+      const path = e.payload?.paths?.[0];
+      if (!path) return;
+      // A drop replaces whatever the editor is showing with a new create dialog; if it is open with
+      // unsaved changes, ask first, like the X button/backdrop/Escape.
+      confirmDiscardOrProceed(() => openFileCreate(path).catch((err) => errToast(err)));
+    }
+  }).catch?.(() => {});
+  // Text dropped from another app (no file paths): native handler ignores it.
+  window.addEventListener("dragover", (e) => e.preventDefault());
+  window.addEventListener("drop", (e) => {
+    if (dropTargetsField(e)) return;
+    const text = e.dataTransfer?.getData("text");
+    if (text && !(e.dataTransfer.files && e.dataTransfer.files.length)) {
+      e.preventDefault();
+      confirmDiscardOrProceed(() => startCreate(text));
+    }
+  });
+}

@@ -40,7 +40,7 @@ function run(state, units = "all") {
     modal, $: () => counter, flag: () => true, rotationUiOn: () => false, txt: () => units,
     t: (k) => k, LANG: "en", mdLastText: "stale", mdTimer: 0,
     setTimeout: (fn) => { timers.push(fn); return timers.length; }, clearTimeout() {},
-    renderMdPreview() {},
+    renderMdPreview() {}, assignMdLastText() {},
   };
   vm.createContext(sandbox);
   vm.runInContext(code, sandbox);

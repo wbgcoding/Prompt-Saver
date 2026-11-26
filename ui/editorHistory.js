@@ -1,0 +1,286 @@
+// Editor history: word diff and the version history panel.
+import { $, errToast, HISTORY_PREVIEW_LEN, invoke, LANG, modal, modalState, prompts, t, toast } from "./core.js";
+import { openMiniMenu, renderGrid } from "./views.js";
+import { focusTile } from "./copyFlow.js";
+import { invalidateLibrarySearch } from "./library.js";
+import { modalInitial, assignModalInitial, assignMdLastText } from "./editorKernel.js";
+import { SNAP_RESTORED, modalSnapshot } from "./editorFields.js";
+import { closeModal } from "./editorSession.js";
+import { updateLenCounter } from "./editorMd.js";
+import { syncModalImageUi } from "./editorFile.js";
+
+// Word-level diff between two texts via a classic LCS backtrack, no dependency. O(n*m) on word
+// count, so a pathologically huge text falls back to plain text (DIFF_WORD_CAP) instead of
+// freezing the editor when the history panel opens.
+export const DIFF_WORD_CAP = 2000;
+export function diffWords(oldText, newText) {
+  const tokenize = (s) => (s || "").split(/(\s+)/).filter((t) => t !== "");
+  const a = tokenize(oldText);
+  const b = tokenize(newText);
+  const n = a.length, m = b.length;
+  // Cap on the PRODUCT n*m (the actual DP cost), not each side independently --
+  // a long old text diffed against a short new one (or vice versa) is cheap either way.
+  if (n * m > DIFF_WORD_CAP * DIFF_WORD_CAP) return null;
+  const dp = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+  const out = [];
+  let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (a[i] === b[j]) { out.push({ type: "same", text: a[i] }); i++; j++; }
+    else if (dp[i + 1][j] >= dp[i][j + 1]) { out.push({ type: "del", text: a[i] }); i++; }
+    else { out.push({ type: "add", text: b[j] }); j++; }
+  }
+  while (i < n) out.push({ type: "del", text: a[i++] });
+  while (j < m) out.push({ type: "add", text: b[j++] });
+  return out;
+}
+// One word-diff computed once, split into each side's highlighted tokens: the left keeps
+// "same"/"del", the right "same"/"add". The duplicate finder's columns and the "compare two
+// entries" view both call this instead of running their own comparison.
+export function splitDiffSides(leftText, rightText) {
+  const tokens = diffWords(leftText, rightText);
+  if (!tokens) return null; // DIFF_WORD_CAP fallback -- caller shows plain text
+  return {
+    left: tokens.filter((tk) => tk.type !== "add"),
+    right: tokens.filter((tk) => tk.type !== "del"),
+  };
+}
+// Text nodes only: never innerHTML on prompt content, same rule the Markdown
+// preview follows (a prompt's own text is fully user-controlled).
+export function renderDiffInto(el, tokens) {
+  el.textContent = "";
+  for (const t of tokens) {
+    if (t.type === "same") {
+      el.appendChild(document.createTextNode(t.text));
+      continue;
+    }
+    const span = document.createElement("span");
+    span.className = t.type === "add" ? "diff-add" : "diff-del";
+    span.textContent = t.text;
+    el.appendChild(span);
+  }
+}
+
+// A snapshot's full entry list: index 0 is the base text, 1..n are rotation variants.
+export const versionEntries = (v) => (v.variants?.length ? [v.text || "", ...v.variants] : [v.text || ""]);
+// The editor's current, unsaved state: the "newer" side of the newest row's diff.
+export const liveEntries = () => (modalState?.rotateEntries?.length ? [...modalState.rotateEntries] : [modal.text.value || ""]);
+let historySeq = 0;
+// Versions listed before the "show more" button.
+const HISTORY_VISIBLE = 3;
+export async function loadHistory(id) {
+  const body = $("modal-history-body");
+  if (!body || !id) return;
+  body.innerHTML = "";
+  body.classList.remove("hist-all");
+  const seq = ++historySeq;
+  let list = [];
+  try { list = await invoke("list_versions", { promptId: id }); } catch (_) {}
+  // A slower response for a since-abandoned prompt must not land in the editor
+  // after it has already moved on to a different one, and of two overlapping loads
+  // for the same prompt only the newest draws its rows.
+  if (modalState?.id !== id || seq !== historySeq) return;
+  if (!list.length) {
+    const e = document.createElement("div");
+    e.className = "hint";
+    e.textContent = t("historyEmpty");
+    body.appendChild(e);
+    return;
+  }
+  // The newest few show at once; the rest wait behind one button and then scroll inside the
+  // section instead of stretching the dialog.
+  const extra = list.length - HISTORY_VISIBLE;
+  let moreBtn = null;
+  if (extra > 0) {
+    moreBtn = document.createElement("button");
+    moreBtn.type = "button";
+    moreBtn.className = "ghost-btn hist-more";
+    moreBtn.setAttribute("aria-expanded", "false");
+    const moreLabel = () => (extra === 1 ? t("historyShowMoreOne") : t("historyShowMore").replace("{n}", String(extra)));
+    moreBtn.textContent = moreLabel();
+    moreBtn.addEventListener("click", () => {
+      const showing = body.classList.toggle("hist-all");
+      moreBtn.setAttribute("aria-expanded", String(showing));
+      moreBtn.textContent = showing ? t("historyShowLess") : moreLabel();
+      if (!showing) body.scrollTop = 0;
+    });
+  }
+  list.forEach((v, idx) => {
+    // Diff against whatever came right after this snapshot: the live editor
+    // state for the newest row, the next-newer snapshot for every other one. Each
+    // side is the FULL entry list (rotation variants included), not just entry 1.
+    const olderEntries = versionEntries(v);
+    const newerEntries = idx === 0 ? liveEntries() : versionEntries(list[idx - 1]);
+    const newerName = idx === 0 ? modal.name.value : list[idx - 1].name;
+    const row = document.createElement("div");
+    row.className = "hist-row";
+    const head = document.createElement("div");
+    head.className = "hist-head";
+    const time = document.createElement("span");
+    time.className = "hist-time";
+    time.textContent = new Date(v.ts * 1000).toLocaleString(LANG);
+    const prev = document.createElement("span");
+    prev.className = "hist-preview";
+    prev.textContent = (v.name ? v.name + ": " : "") + olderEntries[0].slice(0, HISTORY_PREVIEW_LEN);
+    head.append(time, prev);
+    if (olderEntries.length > 1) {
+      const chip = document.createElement("span");
+      chip.className = "hist-entries";
+      chip.textContent = t("historyEntriesN").replace("{n}", String(olderEntries.length));
+      head.appendChild(chip);
+    }
+    // Explicit expand chevron (collapsed by default) → reveals the COMPLETE text.
+    const expand = document.createElement("button");
+    expand.type = "button";
+    expand.className = "hist-expand";
+    expand.title = t("historyExpandToggle");
+    expand.setAttribute("aria-expanded", "false");
+    expand.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg>';
+    const restore = document.createElement("button");
+    restore.type = "button";
+    restore.className = "ghost-btn hist-restore row-acts";
+    restore.textContent = t("historyRestore");
+    restore.addEventListener("click", async () => {
+      try {
+        const p = await invoke("restore_version", { versionId: v.id });
+        // The editor may have moved on to a different (or no) prompt while this
+        // invoke was in flight: never write a stale restore into the wrong modal.
+        if (modalState?.id !== id) return;
+        if (p) {
+          const pIdx = prompts.findIndex((x) => x.id === p.id);
+          if (pIdx >= 0) prompts[pIdx] = p;
+          invalidateLibrarySearch();
+          modal.name.value = p.name;
+          modal.text.value = p.text;
+          // The open editor must pick up the restored rotation entries too, or the
+          // next save writes the still-open (stale) entries back over them.
+          modalState.rotateEntries = (p.variants || []).length ? [p.text, ...p.variants] : [];
+          modalState.rotateMode = p.rotate_mode || "";
+          // Everything derived from the text is rebuilt from the restored values: the rendered Markdown
+          // pane, the placeholder bar and the entry list.
+          assignMdLastText(null);
+          syncModalImageUi(modalState.mode);
+          updateLenCounter();
+          // The restore is already stored: the fields it wrote are no unsaved change
+          // (other edits made in the open editor still are).
+          try {
+            const now = JSON.parse(modalSnapshot()), base = JSON.parse(modalInitial);
+            for (const i of Object.values(SNAP_RESTORED)) base[i] = now[i];
+            assignModalInitial(JSON.stringify(base));
+          } catch { assignModalInitial(modalSnapshot()); }
+          toast(t("historyRestored"));
+          await renderGrid(true);
+          loadHistory(id); // the restore itself added a fresh snapshot
+        }
+      } catch (err) {
+        errToast(err);
+      }
+    });
+    // Keeps the current entry untouched and adds the snapshot as a separate one
+    // instead, for comparing them side by side rather than losing whichever
+    // version restore_version would have overwritten.
+    const saveAsNew = async () => {
+      try {
+        const suffix = t("historyRestoreAsNewSuffix").replace("{date}", () => new Date(v.ts * 1000).toLocaleString(LANG));
+        const created = await invoke("restore_version_as_new", { versionId: v.id, suffix });
+        // Same staleness guard as the restore button above: the editor may have
+        // moved on while this invoke was in flight.
+        if (modalState?.id !== id) return;
+        if (created) {
+          closeModal();
+          await renderGrid();
+          focusTile(created.id); // "gets selected after creation" -- see what happened
+          toast(t("historyRestoredAsNew"));
+        }
+      } catch (err) {
+        errToast(err);
+      }
+    };
+    row.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      openMiniMenu([{ label: t("historyRestoreAsNew"), run: saveAsNew }], e.clientX, e.clientY);
+    });
+    row.title = t("historyRowTip");
+    head.append(expand, restore);
+    const full = document.createElement("div");
+    full.className = "hist-full hidden";
+    // Building this (word-diffing every entry) is expensive at long prompts /
+    // many rotation entries; each row starts collapsed, so defer it to first expand
+    // and cache the result: most rows are never opened at all.
+    let fullBuilt = false;
+    const buildFull = () => {
+      if (fullBuilt) return;
+      fullBuilt = true;
+      if (v.name !== newerName) {
+        const nameRow = document.createElement("div");
+        nameRow.className = "hist-name-change";
+        const label = document.createElement("span");
+        label.className = "hist-name-label";
+        label.textContent = t("historyNameChanged") + ": ";
+        const oldSpan = document.createElement("span");
+        oldSpan.className = "diff-del";
+        oldSpan.textContent = v.name || "";
+        const newSpan = document.createElement("span");
+        newSpan.className = "diff-add";
+        newSpan.textContent = newerName || "";
+        nameRow.append(label, oldSpan, document.createTextNode(" → "), newSpan);
+        full.appendChild(nameRow);
+      }
+      if (olderEntries.every((e) => !e) && newerEntries.every((e) => !e)) {
+        const hint = document.createElement("div");
+        hint.className = "hint";
+        hint.textContent = t("historyNoText");
+        full.appendChild(hint);
+      } else {
+        const maxLen = Math.max(olderEntries.length, newerEntries.length);
+        for (let i = 0; i < maxLen; i++) {
+          const hasOlder = i < olderEntries.length;
+          const hasNewer = i < newerEntries.length;
+          const block = document.createElement("div");
+          if (maxLen > 1) {
+            block.className = "hist-entry-block";
+            const num = document.createElement("div");
+            num.className = "hist-entry-num";
+            num.textContent = String(i + 1);
+            block.appendChild(num);
+          }
+          const content = document.createElement("div");
+          content.className = "hist-entry-content";
+          if (!hasNewer) {
+            const span = document.createElement("span");
+            span.className = "diff-del";
+            span.textContent = olderEntries[i];
+            content.appendChild(span);
+          } else if (!hasOlder) {
+            const span = document.createElement("span");
+            span.className = "diff-add";
+            span.textContent = newerEntries[i];
+            content.appendChild(span);
+          } else {
+            const tokens = diffWords(olderEntries[i], newerEntries[i]);
+            if (tokens) renderDiffInto(content, tokens);
+            else content.textContent = olderEntries[i]; // DIFF_WORD_CAP fallback: plain text
+          }
+          block.appendChild(content);
+          full.appendChild(block);
+        }
+      }
+    };
+    const toggle = () => {
+      const open = !full.classList.toggle("hidden");
+      if (open) buildFull();
+      expand.setAttribute("aria-expanded", String(open));
+      row.classList.toggle("open", open);
+    };
+    expand.addEventListener("click", toggle);
+    prev.addEventListener("click", toggle); // clicking the preview also expands
+    row.append(head, full);
+    if (idx >= HISTORY_VISIBLE) row.classList.add("hist-older");
+    body.appendChild(row);
+  });
+  if (moreBtn) body.appendChild(moreBtn);
+}

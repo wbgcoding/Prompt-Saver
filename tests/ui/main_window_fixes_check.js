@@ -8,6 +8,9 @@ const vm = require("vm");
 
 const uiDir = process.env.UI_CHECK_DIR || path.join(__dirname, "..", "..", "ui");
 const read = (name) => fs.readFileSync(path.join(uiDir, name), "utf8").replace(/\r\n/g, "\n");
+// The editor is split into several modules; its checks read the parts as one text, in source order.
+const readEditor = () => ["editorKernel.js", "editorFields.js", "editorDraft.js", "editorSession.js", "editorVault.js", "editorMd.js", "editorHistory.js", "editorFile.js", "editorRotate.js", "editorBind.js", "editor.js"]
+  .map((n) => read(n)).join("\n");
 // The library is split into several modules; its checks read the parts as one text, in source order.
 const readLibrary = () => ["libraryKernel.js", "libraryThumbs.js", "libraryFilters.js", "librarySearch.js", "libraryList.js", "libraryBatch.js", "libraryCopy.js", "libraryBind.js"]
   .map((n) => read(n)).join("\n").replace(/^import .*$/gm, "");
@@ -440,7 +443,7 @@ section(() => {
 
 // 17. A text dropped into a field stays with the field.
 section(() => {
-  const ed = read("editor.js");
+  const ed = readEditor();
   const sb = run(extractBlock(ed, "function dropTargetsField("), {});
   const target = (matches) => ({ target: { closest: (sel) => (sel.split(",").some((x) => matches.includes(x.trim())) ? {} : null) } });
   check(sb.dropTargetsField(target(["textarea"])) === true, "a drop on a textarea is left to the field");
@@ -452,7 +455,7 @@ section(() => {
 
 // 18. U7: a close request is ignored while a save is in flight.
 section(() => {
-  const ed = read("editor.js");
+  const ed = readEditor();
   const mk = (saving) => run(
     `let modalSaving = ${saving};\nvar confirmAsked = 0;\nfunction flag() { return true; }\nconst modalState = { mode: "create" };\nfunction modalSnapshot() { return "x"; }\nlet modalInitial = "";\nconst confirmDialog = async () => { confirmAsked++; return "alt"; };\nfunction t(k) { return k; }\n${extractBlock(ed, "export async function confirmDiscardIfDirty(").replace("export ", "")}`,
     {},
@@ -538,7 +541,7 @@ section(() => {
 
 // 23. U8: closing the editor drops the draft only after a tick's write has landed.
 section(() => {
-  const ed = read("editor.js");
+  const ed = readEditor();
   const src = ["let draftWrite = null;", extractBlock(ed, "export async function saveDraftNow(").replace("export ", ""), extractBlock(ed, "export async function discardEditorDraft(").replace("export ", "")].join("\n");
   later(async () => {
     const log = [];
@@ -566,7 +569,7 @@ section(() => {
 
 // 24. U9: typing keeps the chip row; only a flag change or an explicit refresh rebuilds it.
 section(() => {
-  const ed = read("editor.js");
+  const ed = readEditor();
   const src = extractBlock(ed, "export function renderVarHelper(").replace("export ", "");
   const make = (dynOn) => {
     const chips = { childElementCount: 0, classList: { toggle() {} }, appendChild() { this.childElementCount++; }, set innerHTML(_) { this.childElementCount = 0; } };
@@ -1016,7 +1019,7 @@ section(() => {
 
 // 50. Rotation entry inputs carry an accessible name.
 section(() => {
-  const src = read("editor.js");
+  const src = readEditor();
   check(src.includes('ta.setAttribute("aria-label", t("rotateEntryN").replace("{n}", () => String(i + 1)))'), "a rotation text field is named by its position");
 });
 
@@ -1334,7 +1337,7 @@ section(() => {
 // 72. A text attachment whose preview read fails shows the unreadable note, not a blank frame;
 // closeModal ends the editor session so a late reply cannot land in it.
 section(() => {
-  const ed = read("editor.js");
+  const ed = readEditor();
   const src = extractBlock(ed, "export async function renderAttachTextPreview(").replace("export ", "");
   const el = () => { const s = new Set(["hidden"]); return { textContent: "x", classList: { add: (c) => s.add(c), remove: (c) => s.delete(c), toggle: (c, on) => (on ? s.add(c) : s.delete(c)), contains: (c) => s.has(c) } }; };
   const modal = { textAttachPreview: el(), textAttachContent: el(), textAttachTruncated: el(), textAttachUnreadable: el() };
@@ -1352,7 +1355,7 @@ section(() => {
     check(modal.textAttachUnreadable.classList.contains("hidden"), "a failed preview of a replaced editor stays quiet");
   });
   const close = extractBlock(ed, "export function closeModal(");
-  check(/modalSession\+\+/.test(close), "closeModal bumps the editor session");
+  check(/bumpModalSession\(\)/.test(close), "closeModal bumps the editor session");
 });
 
 // 73. A batch delete works on the ids it snapshotted placements for, not on a selection that

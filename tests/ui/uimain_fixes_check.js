@@ -9,6 +9,9 @@ const vm = require("vm");
 
 const uiDir = process.env.UI_CHECK_DIR || path.join(__dirname, "..", "..", "ui");
 const read = (name) => fs.readFileSync(path.join(uiDir, name), "utf8").replace(/\r\n/g, "\n");
+// The editor is split into several modules; its checks read the parts as one text, in source order.
+const readEditor = () => ["editorKernel.js", "editorFields.js", "editorDraft.js", "editorSession.js", "editorVault.js", "editorMd.js", "editorHistory.js", "editorFile.js", "editorRotate.js", "editorBind.js", "editor.js"]
+  .map((n) => read(n)).join("\n");
 function extractBlock(src, marker) {
   const start = src.indexOf(marker);
   if (start === -1) throw new Error(`could not find (text changed?): ${marker}`);
@@ -48,11 +51,11 @@ section(() => {
 
 // 2. A recovered draft: the stored prompt is the baseline, so the recovered edits count as changed.
 section(() => {
-  const src = read("editor.js");
+  const src = readEditor();
   const snapAt = src.indexOf("const SNAP_RESTORED");
   const snapLine = src.slice(snapAt, src.indexOf("\n", snapAt));
   const ctx = run(
-    `let modalInitial = "";\n${snapLine}\n${extractBlock(src, "export function rebaseModalOnStored(").replace("export ", "")}\nthis.api = { rebase: rebaseModalOnStored, get: () => modalInitial, set: (v) => { modalInitial = v; } };`,
+    `let modalInitial = "";\nfunction assignModalInitial(v) { modalInitial = v; }\n${snapLine}\n${extractBlock(src, "export function rebaseModalOnStored(").replace("export ", "")}\nthis.api = { rebase: rebaseModalOnStored, get: () => modalInitial, set: (v) => { modalInitial = v; } };`,
     {},
   );
   const snap = (name, text, entries) => JSON.stringify([name, text, "", "0", "", "", "", "", false, "", "", false, [], "", "", "", entries, "", false, 0]);
@@ -71,7 +74,7 @@ section(() => {
 
 // 3. Dropped text: the create dialog opens with it and the composer input is not touched.
 section(() => {
-  const src = read("editor.js");
+  const src = readEditor();
   const opened = [];
   const inputEl = { value: "half typed" };
   const ctx = run(`${extractBlock(src, "export function startCreate(").replace("export ", "")}\nthis.api = { startCreate };`,

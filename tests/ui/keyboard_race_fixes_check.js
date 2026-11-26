@@ -8,6 +8,9 @@ const vm = require("vm");
 
 const uiDir = process.env.UI_CHECK_DIR || path.join(__dirname, "..", "..", "ui");
 const read = (name) => fs.readFileSync(path.join(uiDir, name), "utf8").replace(/\r\n/g, "\n");
+// The editor is split into several modules; its checks read the parts as one text, in source order.
+const readEditor = () => ["editorKernel.js", "editorFields.js", "editorDraft.js", "editorSession.js", "editorVault.js", "editorMd.js", "editorHistory.js", "editorFile.js", "editorRotate.js", "editorBind.js", "editor.js"]
+  .map((n) => read(n)).join("\n");
 function extractBlock(src, marker) {
   const start = src.indexOf(marker);
   if (start === -1) throw new Error(`could not find (text changed?): ${marker}`);
@@ -106,7 +109,7 @@ later(async () => {
 
 // editor.js editPrompt: an editor opened while the fetch is pending is not overwritten.
 later(async () => {
-  const code = extractBlock(read("editor.js"), "export async function editPrompt").replace(/export /g, "");
+  const code = extractBlock(readEditor(), "export async function editPrompt").replace(/export /g, "");
   const gate = deferred();
   const opened = [];
   const sandbox = run("let modalSession = 0;\n" + code + "\n;globalThis.edit = editPrompt; globalThis.bump = () => { modalSession++; };", {
@@ -130,10 +133,10 @@ later(async () => {
 // editor.js onModalSecretToggle: closing and reopening the same prompt while the vault answers
 // leaves the new session alone.
 later(async () => {
-  const code = extractBlock(read("editor.js"), "export async function onModalSecretToggle").replace(/export /g, "");
+  const code = extractBlock(readEditor(), "export async function onModalSecretToggle").replace(/export /g, "");
   const gate = deferred();
   const log = { closed: 0, ui: 0 };
-  const sandbox = run("let modalSession = 0; let modalInitial = '';\n" + code + "\n;globalThis.toggle = onModalSecretToggle; globalThis.reopen = () => { modalSession += 2; };", {
+  const sandbox = run("let modalSession = 0; let modalInitial = ''; function assignModalInitial(v) { modalInitial = v; }\n" + code + "\n;globalThis.toggle = onModalSecretToggle; globalThis.reopen = () => { modalSession += 2; };", {
     modalState: { mode: "edit", id: "p1", secret: false },
     modalSnapshot: () => "", modalInitial: "",
     toast() {}, t: (k) => k, errToast() {},
@@ -153,7 +156,7 @@ later(async () => {
 
 // editor.js loadHistory: two overlapping loads for one prompt draw their rows once.
 later(async () => {
-  const src = read("editor.js");
+  const src = readEditor();
   const from = src.indexOf("let historySeq") >= 0 ? src.indexOf("let historySeq") : src.indexOf("export async function loadHistory");
   const code = src.slice(from, src.indexOf("  list.forEach((v, idx)", from)).replace(/export /g, "") + "}";
   const gates = [deferred(), deferred()];
@@ -174,7 +177,7 @@ later(async () => {
 // editor.js modalSnapshot: the positions a version restore rewrites still hold name, text, entry
 // list and rotate mode.
 later(async () => {
-  const src = read("editor.js");
+  const src = readEditor();
   const from = src.indexOf("const SNAP_RESTORED") >= 0 ? src.indexOf("const SNAP_RESTORED") : src.indexOf("export function modalSnapshot");
   const code = src.slice(from, src.indexOf("// ---- Editor variable helper")).replace(/export /g, "");
   const fld = (value) => ({ value, classList: { contains: () => false } });

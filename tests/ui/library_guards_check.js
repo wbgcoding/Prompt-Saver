@@ -8,6 +8,9 @@ const path = require("path");
 const vm = require("vm");
 
 const read = (rel) => fs.readFileSync(path.join(__dirname, "..", "..", "ui", rel), "utf8").replace(/\r\n/g, "\n");
+// The editor is split into several modules; its checks read the parts as one text, in source order.
+const readEditor = () => ["editorKernel.js", "editorFields.js", "editorDraft.js", "editorSession.js", "editorVault.js", "editorMd.js", "editorHistory.js", "editorFile.js", "editorRotate.js", "editorBind.js", "editor.js"]
+  .map((n) => read(n)).join("\n");
 // The library is split into several modules; its checks read the parts as one text, in source order.
 const readLibrary = () => ["libraryKernel.js", "libraryThumbs.js", "libraryFilters.js", "librarySearch.js", "libraryList.js", "libraryBatch.js", "libraryCopy.js", "libraryBind.js"]
   .map((n) => read(n)).join("\n").replace(/^import .*$/gm, "");
@@ -233,7 +236,7 @@ async function checkAlreadyGoneIsDone() {
   // The editor's delete button.
   let handler = null;
   const ed = world({ modalState: { mode: "edit", id: "p1" }, modal: { name: { value: "N" }, delete: { addEventListener: (_, fn) => { handler = fn; } } } });
-  vm.runInContext(extractBlock(read("editor.js"), 'modal.delete.addEventListener("click", async () => {') + ");", ed);
+  vm.runInContext(extractBlock(readEditor(), 'modal.delete.addEventListener("click", async () => {') + ");", ed);
   await handler();
   check(ed.closed === 1, `the editor closes when the prompt was already gone (closed ${ed.closed})`);
   check(ed.grids === 1 && ed.renders === 1, `the grid and the library refresh (grid ${ed.grids}, library ${ed.renders})`);
