@@ -1002,6 +1002,27 @@ body.chain-mode:not(.grid-selecting) .tile .tile-select { opacity: 0; pointer-ev
   inherits: false;
   initial-value: 0turn;
 }
+/* The reminder that a new folder needs Shift: shown while a dragged tile rests on another
+   tile's centre without it. */
+.folder-drag-hint {
+  position: fixed;
+  left: 50%;
+  bottom: 76px;
+  z-index: 120;
+  max-width: min(92vw, 440px);
+  padding: 8px 14px;
+  background: var(--surface);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  font-size: 13px;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(-50%) translateY(8px);
+  transition: opacity var(--transition), transform var(--transition);
+}
+.folder-drag-hint.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 /* The tile a dragged one would be dropped INTO: same scrim, same mark, same reason.
    Everything is drawn INSIDE the tile: the cell clips anything larger. */
 .tile.folder-arm { border-color: var(--accent); }

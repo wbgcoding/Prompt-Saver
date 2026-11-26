@@ -821,6 +821,8 @@ export async function placeTile(id, col, row) {
   return false;
 }
 
+let dragPoint = null; // the last pointer position of a tile drag, for the Shift key handlers
+
 export function wireTiles() {
   window.addEventListener("resize", () => {
     cancelAnimationFrame(fitRaf);
@@ -884,7 +886,8 @@ export function wireTiles() {
     drag.ghost.style.transform =
       `translate(${e.clientX - drag.offX}px, ${e.clientY - drag.offY}px)`;
     setHoverCell(cellAt(e.clientX, e.clientY));
-    armFolderDrop(e); // Hovering the middle of a tile offers a folder
+    dragPoint = { clientX: e.clientX, clientY: e.clientY };
+    armFolderDrop(e); // Hovering the middle of a tile with Shift held offers a folder
     // An already-placed tile (not a folder, not fresh from the library) can also be dropped on a
     // view tab above.
     if (flag("dragToView") && flag("multiView") && !drag.folderId && !drag.fromLibrary) {
@@ -893,6 +896,13 @@ export function wireTiles() {
       clearViewDropHover();
     }
   });
+  // Pressing or releasing Shift while the pointer rests over a tile centre arms or drops the folder.
+  const onShiftKey = (e) => {
+    if (e.key !== "Shift" || !drag || !drag.moved || drag.out || !dragPoint) return;
+    armFolderDrop({ ...dragPoint, shiftKey: e.shiftKey });
+  };
+  window.addEventListener("keydown", onShiftKey);
+  window.addEventListener("keyup", onShiftKey);
   window.addEventListener("pointerup", async (e) => {
     if (!drag) return;
     const { id, moved, el, ghost, folderId, viewTarget, viewTargetTitle } = drag;

@@ -253,11 +253,11 @@ export const HELP_CONTENT = {
       whatItIs: "The same gesture groups things in two places: drop one item onto another of its own kind to gather it into a folder.",
       howTo: [
         "Drag one floating button onto another to make a folder on the desktop.",
-        "On the main grid, drag one tile onto another to make a folder in the grid.",
+        "On the main grid, hold Shift and drag one tile onto another to make a folder in the grid.",
         "Drag a member back out to free it.",
       ],
       whatHappens:
-        "A folder lives where it was made, in the grid or on the desktop. A desktop folder shows up to four member previews and a count. A grid folder shows its members as small cards, with the name where there is room, and a count badge in the corner. Dragging a member out frees it, and the folder dissolves once one member is left; a tile belongs to only one grid folder at a time.",
+        "Without Shift a tile dragged onto another just swaps places, while a tile dropped onto an existing folder joins it with no key. A folder lives where it was made, in the grid or on the desktop. A desktop folder shows up to four member previews and a count. A grid folder shows its members as small cards, with the name where there is room, and a count badge in the corner. Dragging a member out frees it, and the folder dissolves once one member is left; a tile belongs to only one grid folder at a time.",
       settings: ["Folders: Expert menu → Features → Floating buttons & folders"],
       sketches: ["folderTypes"],
     },

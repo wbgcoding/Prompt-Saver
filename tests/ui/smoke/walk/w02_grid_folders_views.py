@@ -173,6 +173,39 @@ SECTION = """\
           if (tr708.bottom > fr708.bottom + 1) out.errors.push('708: the folder title leaves its tile');
         }
       }
+      // 364-shift: a new folder needs Shift held over a tile's centre; without it the tile is only
+      // swapped (nothing arms). Dropping onto an existing folder tile works without a key.
+      {
+        const plain364 = [...document.querySelectorAll('.tile:not(.folder-tile)[data-id]')];
+        const a364 = plain364[0], b364 = plain364[1];
+        const mid364 = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+        if (!a364 || !b364) out.errors.push('364-shift: need two plain tiles to drag');
+        else {
+          const [ax, ay] = mid364(a364), [bx, by] = mid364(b364), [fx, fy] = mid364(fTile);
+          const move364 = (x, y, shift) => window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: x, clientY: y, shiftKey: shift }));
+          const armed364 = (el) => el.classList.contains('folder-arm') || el.classList.contains('folder-arming');
+          a364.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, clientX: ax, clientY: ay }));
+          move364(ax + 14, ay + 14, false);
+          move364(bx, by, false);
+          await sleep(450);
+          if (armed364(b364)) out.errors.push('364-shift: a tile centre armed a folder without Shift');
+          const hint364 = document.querySelector('.folder-drag-hint');
+          if (!hint364 || !hint364.classList.contains('show') || !hint364.textContent.trim()) out.errors.push('364-shift: no Shift hint over a tile centre');
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', shiftKey: true, bubbles: true }));
+          await sleep(450);
+          if (!b364.classList.contains('folder-arm')) out.errors.push('364-shift: Shift held over a tile centre did not arm a folder');
+          if (hint364 && hint364.classList.contains('show')) out.errors.push('364-shift: the hint stays while Shift is held');
+          window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Shift', shiftKey: false, bubbles: true }));
+          await sleep(100);
+          if (armed364(b364)) out.errors.push('364-shift: releasing Shift left the folder armed');
+          move364(fx, fy, false);
+          await sleep(450);
+          if (!fTile.classList.contains('folder-arm')) out.errors.push('364-shift: an existing folder did not arm without Shift');
+          window.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true }));
+          await sleep(120);
+          if (armed364(fTile) || (hint364 && hint364.classList.contains('show'))) out.errors.push('364-shift: cancelling the drag left the arm or the hint');
+        }
+      }
       const anchor = fTile.getBoundingClientRect();
       fTile.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, clientX: 5, clientY: 5 }));
       window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, clientX: 5, clientY: 5 }));
