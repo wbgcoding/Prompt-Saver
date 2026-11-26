@@ -298,7 +298,7 @@ export function bindCapture() {
   const recFolderChangeBtn = $("rec-modal-folder-change");
   const recMoreBtn = $("rec-modal-more");
   const recMorePop = $("rec-modal-more-pop");
-  // The menu behind "More...": editing, Save as, Copy and the save folder.
+  // The menu behind "More...": keeping the recording as a tile, Save as, Copy and the save folder.
   function closeRecMorePop() {
     if (recMorePop.classList.contains("hidden")) return;
     const hadFocus = recMorePop.contains(document.activeElement);

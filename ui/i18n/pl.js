@@ -810,7 +810,7 @@ export default {
     veDontSave: "Nie zapisuj",
     veGoExport: "Eksportuj",
     veOpening: "Otwieranie edytora wideo…",
-    recAttach: "Dodaj jako kafelek",
+    recAsTile: "Jako kafelek",
     recConvertFailedKeepRaw: "Konwersja nie powiodła się, zachowano oryginalne nagranie.",
     recEncodeError: "Nagrywanie zostało przerwane przedwcześnie: przerwał je błąd zapisu, ale to, co nagrano do tej pory, zostało zachowane.",
     flagRecTargetSwitch: "Zmieniaj nagrywane okno",

@@ -810,7 +810,7 @@ export default {
     veDontSave: "保存しない",
     veGoExport: "書き出す",
     veOpening: "動画エディターを開いています…",
-    recAttach: "タイルとして追加",
+    recAsTile: "タイルとして",
     recConvertFailedKeepRaw: "変換に失敗しました。元の録画を保持します。",
     recEncodeError: "書き込みエラーにより録画が途中で停止しました。それまでに録画された内容は保持されます。",
     flagRecTargetSwitch: "録画対象を切り替える",

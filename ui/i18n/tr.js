@@ -810,7 +810,7 @@ export default {
     veDontSave: "Kaydetme",
     veGoExport: "Dışa aktar",
     veOpening: "Video düzenleyici açılıyor…",
-    recAttach: "Kutucuk olarak ekle",
+    recAsTile: "Kutucuk olarak",
     recConvertFailedKeepRaw: "Dönüştürme başarısız oldu, orijinal kayıt korunuyor.",
     recEncodeError: "Kayıt erken durduruldu: bir yazma hatası kaydı kesti, ancak o ana kadar yakalanan kısım korunuyor.",
     flagRecTargetSwitch: "Kayıt hedefini değiştir",

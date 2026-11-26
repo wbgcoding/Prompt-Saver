@@ -810,7 +810,7 @@ export default {
     veDontSave: "不保存",
     veGoExport: "导出",
     veOpening: "正在打开视频编辑器…",
-    recAttach: "添加为磁贴",
+    recAsTile: "作为磁贴",
     recConvertFailedKeepRaw: "转换失败，已保留原始录制文件。",
     recEncodeError: "录制提前停止：写入错误中断了录制，但到目前为止捕获的内容已保留。",
     flagRecTargetSwitch: "切换录制目标",

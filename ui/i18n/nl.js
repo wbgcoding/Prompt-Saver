@@ -810,7 +810,7 @@ export default {
     veDontSave: "Niet opslaan",
     veGoExport: "Exporteren",
     veOpening: "Video-editor wordt geopend…",
-    recAttach: "Toevoegen als tegel",
+    recAsTile: "Als tegel",
     recConvertFailedKeepRaw: "Conversie mislukt, oorspronkelijke opname blijft behouden.",
     recEncodeError: "Opname vroegtijdig gestopt: een schrijffout onderbrak de opname, maar wat tot nu toe is vastgelegd blijft behouden.",
     flagRecTargetSwitch: "Opnamedoel wisselen",

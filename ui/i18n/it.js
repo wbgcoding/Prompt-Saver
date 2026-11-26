@@ -810,7 +810,7 @@ export default {
     veDontSave: "Non salvare",
     veGoExport: "Esporta",
     veOpening: "Apertura dell'editor video…",
-    recAttach: "Allega come riquadro",
+    recAsTile: "Come riquadro",
     recConvertFailedKeepRaw: "Conversione non riuscita, viene mantenuta la registrazione originale.",
     recEncodeError: "Registrazione interrotta anzitempo: un errore di scrittura l'ha interrotta, ma quanto registrato finora viene mantenuto.",
     flagRecTargetSwitch: "Cambia finestra da registrare",

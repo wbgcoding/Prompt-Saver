@@ -810,7 +810,7 @@ export default {
     veDontSave: "Nu salva",
     veGoExport: "Exportă",
     veOpening: "Se deschide editorul video…",
-    recAttach: "Adaugă ca dală",
+    recAsTile: "Ca dală",
     recConvertFailedKeepRaw: "Conversia a eșuat, înregistrarea originală este păstrată.",
     recEncodeError: "Înregistrarea s-a oprit mai devreme: o eroare de scriere a întrerupt-o, dar ce a fost înregistrat până acum este păstrat.",
     flagRecTargetSwitch: "Schimbă fereastra înregistrată",

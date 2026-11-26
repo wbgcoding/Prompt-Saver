@@ -787,7 +787,7 @@ export default {
     veDontSave: "Ne pas enregistrer",
     veGoExport: "Exporter",
     veOpening: "Ouverture de l'éditeur vidéo…",
-    recAttach: "Joindre comme vignette",
+    recAsTile: "Comme vignette",
     recConvertFailedKeepRaw: "Échec de la conversion, l'enregistrement d'origine est conservé.",
     recEncodeError: "Enregistrement arrêté plus tôt : une erreur d'écriture l'a interrompu, mais ce qui a été capturé jusque-là est conservé.",
     flagRecTargetSwitch: "Changer la cible de l'enregistrement",
