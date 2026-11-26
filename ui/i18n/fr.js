@@ -1373,7 +1373,6 @@ export default {
     valCounterUnits: "Unités du compteur",
     lenChars: "car.",
     lenWords: "mots",
-    lenTokens: "jetons",
     flagSmartSort: "Trier par utilisation",
     flagFuzzySearch: "Recherche approximative",
     flagBatchOps: "Opérations groupées (sélection multiple)",

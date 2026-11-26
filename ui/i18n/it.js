@@ -1369,7 +1369,6 @@ export default {
     valCounterUnits: "Unità di conteggio",
     lenChars: "caratteri",
     lenWords: "parole",
-    lenTokens: "token",
     flagSmartSort: "Ordina per utilizzo",
     flagFuzzySearch: "Ricerca fuzzy",
     flagBatchOps: "Operazioni batch (selezione multipla)",

@@ -1369,7 +1369,6 @@ export default {
     valCounterUnits: "计数单位",
     lenChars: "字符",
     lenWords: "单词",
-    lenTokens: "Token",
     flagSmartSort: "按使用频率排序",
     flagFuzzySearch: "模糊搜索",
     flagBatchOps: "批量操作（多选）",

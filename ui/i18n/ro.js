@@ -1369,7 +1369,6 @@ export default {
     valCounterUnits: "Unități contor",
     lenChars: "caractere",
     lenWords: "cuvinte",
-    lenTokens: "tokenuri",
     flagSmartSort: "Sortare după utilizare",
     flagFuzzySearch: "Căutare aproximativă",
     flagBatchOps: "Operațiuni în lot (selecție multiplă)",

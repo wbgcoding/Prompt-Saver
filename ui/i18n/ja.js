@@ -1369,7 +1369,6 @@ export default {
     valCounterUnits: "カウント単位",
     lenChars: "文字",
     lenWords: "単語",
-    lenTokens: "トークン",
     flagSmartSort: "使用状況で並べ替え",
     flagFuzzySearch: "あいまい検索",
     flagBatchOps: "一括操作（複数選択）",

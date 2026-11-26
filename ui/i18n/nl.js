@@ -1369,7 +1369,6 @@ export default {
     valCounterUnits: "Tellereenheden",
     lenChars: "tekens",
     lenWords: "woorden",
-    lenTokens: "tokens",
     flagSmartSort: "Sorteren op gebruik",
     flagFuzzySearch: "Fuzzy zoeken",
     flagBatchOps: "Batchbewerkingen (meervoudige selectie)",

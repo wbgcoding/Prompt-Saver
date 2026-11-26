@@ -1376,7 +1376,6 @@ export default {
     valCounterUnits: "Zähler-Einheiten",
     lenChars: "Zeichen",
     lenWords: "Wörter",
-    lenTokens: "Tokens",
     flagSmartSort: "Sortierung nach Nutzung",
     flagFuzzySearch: "Unscharfe Suche",
     flagBatchOps: "Stapelaktionen (Mehrfachauswahl)",

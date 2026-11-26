@@ -1369,7 +1369,6 @@ export default {
     valCounterUnits: "Unidades do contador",
     lenChars: "caracteres",
     lenWords: "palavras",
-    lenTokens: "tokens",
     flagSmartSort: "Ordenar por uso",
     flagFuzzySearch: "Busca aproximada",
     flagBatchOps: "Operações em lote (seleção múltipla)",

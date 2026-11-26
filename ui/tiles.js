@@ -388,13 +388,12 @@ export function buildTile(p) {
   // The prompt's own hotkey rides along as a line after the body; the corner badge cannot show
   // it (it ignores the pointer).
   if (p.hotkey && promptHotkeysOn()) tile.dataset.tipHotkey = t("tileHotkeyBadgeTitle").replace("{accel}", () => prettyAccel(p.hotkey));
-  // Two prompts of very different length look identical on the tile: show the same
-  // char/~token readout the editor shows, so there is one formula for "how long is this".
+  // Two prompts of very different length look identical on the tile: show the character
+  // count the editor's counter shows.
   if (p.text) {
     const chars = [...p.text].length;
-    const tokens = Math.ceil(chars / 4);
     const nf = (n) => n.toLocaleString(LANG);
-    tile.dataset.tipLen = `${nf(chars)} ${t("lenChars")} · ~${nf(tokens)} ${t("lenTokens")}`;
+    tile.dataset.tipLen = `${nf(chars)} ${t("lenChars")}`;
   }
   // The private note rides along as its own dimmed section (opt-out flag).
   const note = notesOn() && flag("notesInTooltip") ? (p.notes || "").trim() : "";

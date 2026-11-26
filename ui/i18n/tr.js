@@ -1369,7 +1369,6 @@ export default {
     valCounterUnits: "Sayaç birimleri",
     lenChars: "karakter",
     lenWords: "kelime",
-    lenTokens: "belirteç",
     flagSmartSort: "Kullanıma göre sırala",
     flagFuzzySearch: "Bulanık arama",
     flagBatchOps: "Toplu işlemler (çoklu seçim)",
