@@ -35,6 +35,7 @@ function sandbox() {
     snipEditFinishTextIfOpen() {},
     snipEditDirty: () => true,
     snipEditExportDataUrl: () => "data:image/png;base64,AA==",
+    snipEditDefaultFormat: () => "png",
     snipEditSyncDirty() {},
     snipEditApply: async () => { sb.log.push("apply"); },
     snipEditCancel: () => { sb.log.push("cancel"); },

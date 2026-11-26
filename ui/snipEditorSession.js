@@ -1,5 +1,4 @@
 // Screenshot editor: open, close, export, the resize popover and the action bar.
-import { attachSelectPicker } from "./selectpop.js";
 import { numberField } from "./floatShared.js";
 import { placePopover } from "./popover.js";
 import { $, closeColorPop, getCurrentWindow, ResizeDirection, t, toast, txt, withShortcut } from "./core.js";
@@ -10,7 +9,7 @@ import { insertWinButtons, wireWinButtons } from "./winButtons.js";
 import { confirmDialog } from "./dialog.js";
 
 export function initSnipSession(ctx) {
-  const { SE, SNIP_EDIT_DEFAULT_TOOL, snipEdit, snipEditActionsBar, snipEditBaseCv, snipEditLiveCv, snipEditReleaseMarkerLayer, snipEditWrap, snipOriginalToggle, snipWheelOn, snipZoomStepFactor } = ctx;
+  const { SE, SNIP_EDIT_DEFAULT_TOOL, snipEdit, snipEditBaseCv, snipEditLiveCv, snipEditReleaseMarkerLayer, snipEditWrap, snipOriginalToggle, snipWheelOn, snipZoomStepFactor } = ctx;
   // ---- open / cancel / apply / export ----
   // onClose(editedDataUrl | null, { writeFile }): the editor closed (Close, Esc, X); null = nothing was
   // edited. actions: { save, saveAs, keep, retry } called with the current edited image;
@@ -23,19 +22,9 @@ export function initSnipSession(ctx) {
   let snipEditOpenSeq = 0;
   // Hides what the crop view for text recognition does not use and swaps its title, apply label
   // and hint; every other open restores them all.
-  // The words of Save as, Keep and New screenshot turn into their icons the moment the bottom
-  // row would wrap, so Close stays on the row down to the smallest window in every language.
-  function snipEditFitActions() {
-    const bar = snipEditActionsBar;
-    bar.classList.remove("compact");
-    const kids = [...bar.children].filter((c) => c.getClientRects().length);
-    if (kids.length < 2) return;
-    const firstBottom = kids[0].getBoundingClientRect().bottom;
-    if (kids.some((c) => c.getBoundingClientRect().top >= firstBottom - 1)) bar.classList.add("compact");
-  }
   function snipEditApplyMode() {
     const ocr = SE.mode === "ocr";
-    for (const id of ["snip-edit-saveas-format", "snip-edit-saveas", "snip-edit-keep"]) $(id).classList.toggle("hidden", ocr);
+    for (const id of ["snip-edit-saveas", "snip-edit-keep"]) $(id).classList.toggle("hidden", ocr);
     snipEdit.querySelector(".snip-edit-view").classList.toggle("hidden", ocr); // resize and original
     $("snip-edit-retry").classList.toggle("hidden", ocr || !SE.actions.retry);
     const title = $("snip-edit-title");
@@ -54,7 +43,6 @@ export function initSnipSession(ctx) {
       apply.dataset.shortcut = "snipCancel";
       withShortcut(apply, "snipCancel");
     }
-    snipEditFitActions();
   }
   function snipEditOpen(dataUrl, { onClose, onCancel, actions, autoSaves, mode }) {
     const img = new Image();
@@ -97,7 +85,6 @@ export function initSnipSession(ctx) {
       SE.onCancel = onCancel;
       SE.actions = actions || {};
       snipEditApplyMode();
-      $("snip-edit-saveas-format").value = normScreenshotFormat(txt("screenshotFormat"));
       SE.active = true;
       snipEditWrap.style.cursor = ""; // clear a cursor left inline by the previous session
 
@@ -121,7 +108,6 @@ export function initSnipSession(ctx) {
       // take every key typed over the editor.
       ctx.snipEditHandKeysBack();
       snipSyncWinButtons();
-      snipEditFitActions(); // the bar settles first: the fit reads the area it leaves
       ctx.snipEditFit();
       snipEditWrap.scrollLeft = 0;
       snipEditWrap.scrollTop = 0;
@@ -144,6 +130,7 @@ export function initSnipSession(ctx) {
     ctx.closeSnipCtxPop();
     ctx.closeSnipEditContext();
     closeSnipScalePop(); // its Apply would scale a canvas that is gone
+    closeSnipSavePop();
     ctx.closeSnipColorPop();
     closeColorPop(); // the custom picker opened from a swatch outlives the editor otherwise
     // Nothing of the session stays alive behind the hidden editor.
@@ -292,7 +279,7 @@ export function initSnipSession(ctx) {
       await leave({ writeFile: false });
       return true;
     }
-    const path = await SE.actions.saveAs?.(snipEditExportDataUrl(), $("snip-edit-saveas-format").value || undefined);
+    const path = await SE.actions.saveAs?.(snipEditExportDataUrl(), snipEditDefaultFormat());
     if (!path) return false;
     await leave({ writeFile: false });
     return true;
@@ -316,14 +303,6 @@ export function initSnipSession(ctx) {
     snipEditApply((url) => keep?.(url));
   });
   $("snip-edit-retry").addEventListener("click", () => SE.actions?.retry?.());
-  attachSelectPicker($("snip-edit-saveas-format"));
-  // Deferred a tick: the fit changes the bar itself, which an observer callback must not do inline.
-  let snipEditFitQueued = false;
-  new ResizeObserver(() => {
-    if (snipEditFitQueued) return;
-    snipEditFitQueued = true;
-    setTimeout(() => { snipEditFitQueued = false; snipEditFitActions(); }, 0);
-  }).observe(snipEditActionsBar);
   $("snip-edit-undo").addEventListener("click", ctx.snipEditUndo);
   $("snip-edit-redo").addEventListener("click", ctx.snipEditRedo);
   $("snip-edit-zoom-in").addEventListener("click", () => ctx.snipEditZoomBy(snipZoomStepFactor));
@@ -461,12 +440,60 @@ export function initSnipSession(ctx) {
     if (snipScalePop.contains(e.target) || e.target.closest("#snip-edit-scale")) return;
     closeSnipScalePop();
   });
-  $("snip-edit-saveas").addEventListener("click", async () => {
+  // Save as opens a small menu of formats; the one from the settings is marked and takes the
+  // focus. Picking a format saves the image in it.
+  const snipSavePop = document.createElement("div");
+  snipSavePop.className = "ctx snip-save-pop hidden";
+  snipSavePop.setAttribute("role", "menu");
+  document.body.appendChild(snipSavePop);
+  const snipSaveBtn = $("snip-edit-saveas");
+  function snipEditDefaultFormat() { return normScreenshotFormat(txt("screenshotFormat")); }
+  function snipSavePopIsOpen() { return !snipSavePop.classList.contains("hidden"); }
+  function closeSnipSavePop() {
+    if (!snipSavePopIsOpen()) return;
+    snipSavePop.classList.add("hidden");
+    snipSaveBtn.setAttribute("aria-expanded", "false");
+  }
+  async function snipEditSaveAs(format) {
     ctx.snipEditFinishTextIfOpen();
     if (SE.tool === "crop") ctx.snipEditCropCommit(); // a pending crop box counts as a change before the save
     const rev = SE.rev;
-    const path = await snipEditAction("saveAs", $("snip-edit-saveas-format").value || undefined);
+    const path = await snipEditAction("saveAs", format);
     if (path && SE.active) { SE.savedRev = rev; ctx.snipEditSyncDirty(); }
+  }
+  function openSnipSavePop() {
+    snipSavePop.innerHTML = "";
+    const current = snipEditDefaultFormat();
+    for (const [format, key] of [["png", "optScreenshotFormatPng"], ["jpeg", "optScreenshotFormatJpeg"], ["webp", "optScreenshotFormatWebp"], ["bmp", "optScreenshotFormatBmp"]]) {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.setAttribute("role", "menuitem");
+      item.dataset.format = format;
+      item.textContent = t(key);
+      if (format === current) { item.classList.add("current"); item.setAttribute("aria-current", "true"); }
+      item.addEventListener("click", () => { closeSnipSavePop(); snipEditSaveAs(format); });
+      snipSavePop.appendChild(item);
+    }
+    placePopover(snipSavePop, snipSaveBtn.getBoundingClientRect(), 6);
+    snipSaveBtn.setAttribute("aria-expanded", "true");
+    (snipSavePop.querySelector("button.current") || snipSavePop.querySelector("button"))?.focus();
+  }
+  snipSaveBtn.addEventListener("click", () => {
+    if (snipSavePopIsOpen()) { closeSnipSavePop(); return; }
+    openSnipSavePop();
+  });
+  snipSavePop.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    const items = [...snipSavePop.querySelectorAll("button")];
+    const at = items.indexOf(document.activeElement);
+    const next = e.key === "ArrowDown" ? (at + 1) % items.length : (at - 1 + items.length) % items.length;
+    items[next].focus();
+  });
+  document.addEventListener("pointerdown", (e) => {
+    if (!snipSavePopIsOpen()) return;
+    if (snipSavePop.contains(e.target) || snipSaveBtn.contains(e.target)) return;
+    closeSnipSavePop();
   });
   // South-east resize handle. Moving the window needs no JS (data-tauri-drag-region), but
   // resizing has no HTML-attribute equivalent, so this calls the window API directly.
@@ -497,7 +524,7 @@ export function initSnipSession(ctx) {
     return { resizes: heldResizes([...SE.ops, ...SE.redo]), ops: SE.ops.length, redo: SE.redo.length, img: !!SE.img, raw: !!SE.rawCanvas };
   };
   Object.assign(ctx, {
-    snipScalePop, closeSnipScalePop, snipEditCancel, snipEditExportDataUrlAsync, snipEditOpen, snipEditRequestClose,
+    snipScalePop, closeSnipScalePop, snipSavePop, closeSnipSavePop, snipSavePopIsOpen, snipEditCancel, snipEditExportDataUrlAsync, snipEditOpen, snipEditRequestClose,
     snipEditState, snipScalePopIsOpen,
   });
 }

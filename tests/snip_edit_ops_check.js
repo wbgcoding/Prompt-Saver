@@ -41,6 +41,7 @@ function sandbox() {
     trapTabWithin(container) { sb.trapped = container.name || "editor"; },
     snipEdit: { name: "editor", classList: { contains: () => false } },
     snipCtxPop: { classList: { contains: () => true } },
+    snipSavePop: { classList: { contains: () => true } }, closeSnipSavePop() {},
     snipEditTextInput: {}, document: { activeElement: null },
     $: () => ({ classList: { contains: () => true } }),
     snipEditContextIsOpen: () => false, snipColorPopIsOpen: () => false,
