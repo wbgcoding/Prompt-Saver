@@ -79,9 +79,9 @@ fn the_wipe_repack_gives_up_within_its_budget_and_finishes_on_the_next_start() {
     let _ = std::fs::remove_dir_all(&dir);
 
     // delete_all_data marks an unfinished scrub, and the start-up runs the pending one.
-    let trash = include_str!("../trash.rs").replace("\r\n", "\n");
-    let at = trash.find("pub(crate) async fn delete_all_data").unwrap();
-    let body = &trash[at..];
+    let data = include_str!("../data_cmds.rs").replace("\r\n", "\n");
+    let at = data.find("pub(crate) async fn delete_all_data").unwrap();
+    let body = &data[at..];
     let body = &body[..body.find("\n}\n").unwrap()];
     assert!(body.contains("mark_scrub_pending("), "an unfinished repack is remembered");
     assert!(include_str!("../startup.rs").replace("\r\n", "\n").contains("finish_pending_scrub("), "the start-up finishes it");
@@ -135,7 +135,7 @@ fn adopting_a_running_store_takes_a_snapshot_with_its_wal_rows() {
 // between cannot be replaced by the adopted database.
 #[test]
 fn adopting_checks_and_swaps_under_one_store_lock() {
-    let src = include_str!("../trash.rs").replace("\r\n", "\n");
+    let src = include_str!("../data_cmds.rs").replace("\r\n", "\n");
     let at = src.find("pub(crate) fn takeover_apply").unwrap();
     let body = &src[at..];
     let body = &body[..body.find("\n}\n").unwrap()];
@@ -230,7 +230,7 @@ fn an_unreadable_snapshot_keeps_the_files_older_than_it() {
 // The pills and folders on screen read the tile font and size only on a settings-changed event.
 #[test]
 fn changing_the_tile_style_tells_the_floating_windows() {
-    let src = include_str!("../trash.rs").replace("\r\n", "\n");
+    let src = include_str!("../settings_cmds.rs").replace("\r\n", "\n");
     let body = &src[src.find("pub(crate) fn set_tile_style").unwrap()..];
     let body = &body[..body.find("\n}\n").unwrap()];
     assert!(body.contains("notify_float_settings(&app)"));

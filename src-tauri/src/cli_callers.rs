@@ -493,7 +493,7 @@ pub(super) async fn run_in_process_inner(app: &AppHandle, argv: Vec<String>, cwd
             SettingRepaint::Theme => {
                 crate::theme::push_theme(app, &settings);
             }
-            SettingRepaint::Language => crate::trash::announce_language(app, crate::resolve_lang(&settings.language)),
+            SettingRepaint::Language => crate::settings_cmds::announce_language(app, crate::resolve_lang(&settings.language)),
         }
     }
     if outcome.code == 0 && (outcome.mutated_prompts || outcome.mutated_trash || outcome.mutated_settings) {

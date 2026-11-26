@@ -113,7 +113,7 @@ fn hot_path_commands_run_off_the_main_thread() {
         (include_str!("../settings_cmds.rs"), "get_settings"),
         (include_str!("../autostart.rs"), "set_always_on_top"),
         (include_str!("../theme.rs"), "current_theme"),
-        (include_str!("../update.rs"), "set_ui_value"),
+        (include_str!("../settings_cmds.rs"), "set_ui_value"),
         (include_str!("../views.rs"), "add_view"),
         (include_str!("../views.rs"), "remap_colors"),
         (include_str!("../views.rs"), "delete_view"),

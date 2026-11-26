@@ -932,14 +932,14 @@ fn retention_arithmetic_cannot_overflow() {
 #[test]
 fn the_ui_value_setter_refuses_non_finite_numbers_and_clamps_the_rest() {
     for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
-        assert!(update::checked_ui_value("hoverLift", bad).is_err());
-        assert!(update::checked_ui_value("someKeyWithoutARange", bad).is_err());
+        assert!(settings_cmds::checked_ui_value("hoverLift", bad).is_err());
+        assert!(settings_cmds::checked_ui_value("someKeyWithoutARange", bad).is_err());
     }
-    assert_eq!(update::checked_ui_value("importFolderMax", 1e18), Ok(2000.0));
-    assert_eq!(update::checked_ui_value("trashRetentionDays", 0.5), Ok(0.0));
-    assert_eq!(update::checked_ui_value("backupIntervalH", 1e9), Ok(3650.0));
-    assert_eq!(update::checked_ui_value("hoverLift", 7.0), Ok(7.0));
-    assert_eq!(update::checked_ui_value("someKeyWithoutARange", 12345.5), Ok(12345.5));
+    assert_eq!(settings_cmds::checked_ui_value("importFolderMax", 1e18), Ok(2000.0));
+    assert_eq!(settings_cmds::checked_ui_value("trashRetentionDays", 0.5), Ok(0.0));
+    assert_eq!(settings_cmds::checked_ui_value("backupIntervalH", 1e9), Ok(3650.0));
+    assert_eq!(settings_cmds::checked_ui_value("hoverLift", 7.0), Ok(7.0));
+    assert_eq!(settings_cmds::checked_ui_value("someKeyWithoutARange", 12345.5), Ok(12345.5));
 }
 
 // A folder change must not hold the store lock while it writes the library: the write

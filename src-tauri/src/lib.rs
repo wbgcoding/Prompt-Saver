@@ -79,6 +79,9 @@ use prompts::*;
 mod trash;
 use trash::*;
 
+mod data_cmds;
+use data_cmds::*;
+
 mod views;
 use views::*;
 
@@ -425,10 +428,10 @@ pub fn run() {
             main_window::open_repo,
             main_window::third_party_notices,
             main_window::set_ui_zoom,
-            trash::delete_all_data,
-            trash::reset_settings,
-            trash::set_language,
-            trash::set_tile_style,
+            data_cmds::delete_all_data,
+            settings_cmds::reset_settings,
+            settings_cmds::set_language,
+            settings_cmds::set_tile_style,
             views::set_layout,
             views::set_view_grid,
             views::rename_tag,
@@ -544,17 +547,17 @@ pub fn run() {
             var_prompt::var_window_result,
             var_prompt::var_window_fit,
             var_prompt::os_user_name,
-            update::set_bars,
+            settings_cmds::set_bars,
             autostart::set_minimize_on_close,
             autostart::set_always_on_top,
-            update::set_ui_flag,
-            update::set_ui_value,
-            update::set_ui_text,
-            update::set_state,
-            update::set_screenshot_dir,
-            update::set_video_export_dir,
-            update::set_recording_dir,
-            update::reset_expert,
+            settings_cmds::set_ui_flag,
+            settings_cmds::set_ui_value,
+            settings_cmds::set_ui_text,
+            settings_cmds::set_state,
+            settings_cmds::set_screenshot_dir,
+            settings_cmds::set_video_export_dir,
+            settings_cmds::set_recording_dir,
+            settings_cmds::reset_expert,
             update::skip_version,
             update::whats_new_check,
             update::whats_new_current,
@@ -592,8 +595,8 @@ pub fn run() {
             vault::pick_settings_import_file,
             vault::preview_settings_import,
             vault::apply_settings_import,
-            trash::takeover_offer,
-            trash::takeover_apply,
+            data_cmds::takeover_offer,
+            data_cmds::takeover_apply,
             vault::set_backup_password,
             vault::has_backup_password,
             images::get_clipboard_image,

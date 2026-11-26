@@ -1250,7 +1250,7 @@ fn modal_file_dialogs_wait_on_a_blocking_thread() {
 
 #[test]
 fn folder_setters_run_off_the_ui_thread() {
-    let src = include_str!("../update.rs");
+    let src = include_str!("../settings_cmds.rs");
     for name in ["set_screenshot_dir", "set_video_export_dir", "set_recording_dir"] {
         let at = src.find(&format!("fn {name}(")).unwrap();
         let before = &src[..at];

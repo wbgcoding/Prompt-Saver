@@ -884,7 +884,7 @@ fn reset_expert_keeps_the_keys_and_drops_the_preferences() {
 // leave a demo store saved without it (or a real store marked as demo).
 #[test]
 fn set_ui_flag_refuses_the_demo_marker() {
-    let src = include_str!("../update.rs").replace("\r\n", "\n");
+    let src = include_str!("../settings_cmds.rs").replace("\r\n", "\n");
     let at = src.find("pub(crate) fn set_ui_flag(").expect("set_ui_flag exists");
     let rest = &src[at..];
     let body = &rest[..rest.find("\n}\n").unwrap_or(rest.len())];

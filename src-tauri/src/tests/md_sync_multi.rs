@@ -1646,8 +1646,8 @@ fn multi_the_activation_hold_ends_only_what_it_raised() {
 
 #[test]
 fn multi_the_flag_is_set_only_after_writes_are_held_back_and_released_before_the_poll_starts() {
-    let src = include_str!("../update.rs").replace("\r\n", "\n");
-    let at = |needle: &str| src.find(needle).unwrap_or_else(|| panic!("update.rs lost `{needle}`"));
+    let src = include_str!("../settings_cmds.rs").replace("\r\n", "\n");
+    let at = |needle: &str| src.find(needle).unwrap_or_else(|| panic!("settings_cmds.rs lost `{needle}`"));
     let hold = at("sync_hold_writes_for_activation");
     let flag = at("store.settings.ui_flags.insert(key.clone(), enabled)");
     let release = at("drop(sync_hold)");

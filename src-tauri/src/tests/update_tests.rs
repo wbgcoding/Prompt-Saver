@@ -181,7 +181,7 @@ fn a_pre_release_suffix_does_not_zero_its_component() {
 // them does: register the per-prompt hotkeys and re-plan the pill windows.
 #[test]
 fn the_expert_reset_redoes_the_hotkey_and_folder_effects() {
-    let src = include_str!("../update.rs").replace("\r\n", "\n");
+    let src = include_str!("../settings_cmds.rs").replace("\r\n", "\n");
     let body = &src[src.find("pub(crate) fn reset_expert(").unwrap()..];
     let body = &body[..body.find("\n}\n").unwrap()];
     assert!(body.contains("rearm_hotkeys(&app)"));
