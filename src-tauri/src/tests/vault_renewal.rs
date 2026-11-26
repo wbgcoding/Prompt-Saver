@@ -100,6 +100,7 @@ fn the_renewed_rows_open_only_with_the_new_password_and_the_new_recovery_key() {
         trash: vec![sealed_prompt("t", &old)],
         settings: vault_with_recovery(&old, &old_recovery),
         prompts_locked: false,
+        search_index: Default::default(),
         written: Default::default(),
     };
     let old_id = vault_identity(&store.settings).unwrap();
@@ -141,6 +142,7 @@ fn the_database_side_commits_with_the_prompts_or_not_at_all() {
         trash: Vec::new(),
         settings: Settings::default(),
         prompts_locked: false,
+        search_index: Default::default(),
         written: Default::default(),
     };
     db_write_prompts(&mut conn, &store.prompts, &mut store.written.borrow_mut()).unwrap();

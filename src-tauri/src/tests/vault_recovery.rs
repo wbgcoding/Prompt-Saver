@@ -329,7 +329,7 @@ fn the_vault_rows_come_back_from_a_snapshot() {
 // ---- vault identity: an older state of the same vault never replaces the rows that work ----
 
 fn plain_store(settings: Settings, prompt: Prompt) -> Store {
-    Store { prompts: vec![prompt], trash: Vec::new(), settings, prompts_locked: false, written: Default::default() }
+    Store { prompts: vec![prompt], trash: Vec::new(), settings, prompts_locked: false, search_index: Default::default(), written: Default::default() }
 }
 
 fn reset_password(settings: &mut Settings, key: &SecretKey, pw: &str, salt: &[u8]) {
