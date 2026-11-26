@@ -1536,14 +1536,14 @@ section(() => {
 // 83. A restore with neither box checked restores nothing.
 section(() => {
   const src = read("backups.js");
-  const fn = extractBlock(src, "export async function restoreBackup(name) {").replace("export ", "");
+  const fn = extractBlock(src, "export async function restoreBackup(name, vaultOther) {").replace("export ", "");
   later(async () => {
     const run1 = async (data, settings) => {
       const calls = [];
       const sb = run("let restoreBusy = false;\n" + fn + "\nglobalThis.go = restoreBackup;", {
         t: (k) => k, confirmDialog: async () => true,
         $: (id) => ({ checked: id === "confirm-cb-data" ? data : settings }),
-        withTaskbarBusy: async (_k, f) => f(), invoke: async (c, a) => { calls.push([c, a.scope]); },
+        withTaskbarBusy: async (_k, f) => f(), invoke: async (c, a) => { if (c === "restore_backup") calls.push([c, a.scope]); },
         val: () => 5, errToast() {},
       });
       await sb.go("snap");
@@ -1553,6 +1553,19 @@ section(() => {
     check((await run1(true, false))[0][1] === "data", "data only keeps scope data");
     check((await run1(false, true))[0][1] === "settings", "settings only keeps scope settings");
     check((await run1(true, true))[0][1] === "all", "both keeps scope all");
+    // A snapshot of another vault adds the vault warning to the confirm text; same vault does not.
+    const msg = async (vaultOther) => {
+      let text = "";
+      const sb = run("let restoreBusy = false;\n" + fn + "\nglobalThis.go = restoreBackup;", {
+        t: (k) => k, confirmDialog: async (o) => { text = o.message; return false; },
+        $: () => ({ checked: true }), withTaskbarBusy: async (_k, f) => f(), invoke: async () => ({}),
+        val: () => 5, errToast() {},
+      });
+      await sb.go("snap", vaultOther);
+      return text;
+    };
+    check((await msg(true)) === "backupRestoreConfirm backupRestoreVaultOther", "another vault: the warning joins the confirm text");
+    check((await msg(false)) === "backupRestoreConfirm", "same vault: no warning");
   });
 });
 

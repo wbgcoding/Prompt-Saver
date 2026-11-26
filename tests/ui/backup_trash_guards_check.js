@@ -46,7 +46,8 @@ async function checkRestoreOnce() {
     confirmDialog: async () => true,
     $: () => ({ checked: true }),
     withTaskbarBusy: (_, f) => f(),
-    invoke: async () => {
+    invoke: async (cmd) => {
+      if (cmd !== "restore_backup") return { vault_other: false };
       calls++;
       await sleep(50);
       if (calls === 1) throw new Error("restore failed");

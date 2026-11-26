@@ -435,7 +435,7 @@ export async function ensureSecretVaultUnlocked({ offerRecovery = true } = {}) {
 
 // "Recovery file last saved on <date>.", or "" when no date is known.
 export function recoverySavedOn(secs) {
-  return secs ? t("secretRecoverySavedOn").replace("{date}", new Date(secs * 1000).toLocaleDateString(LANG)) : "";
+  return secs ? t("secretRecoverySavedOn").replace("{date}", () => new Date(secs * 1000).toLocaleDateString(LANG)) : "";
 }
 
 function recoveryDateSuffix(secs) {

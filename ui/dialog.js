@@ -132,7 +132,7 @@ function showConfirmDialog({ title, message, confirmLabel, cancelLabel, altLabel
     const mismatch = !!(input && input.confirm) && field2.value !== field.value;
     if (input && input.hint) {
       const extra = mismatch && field2.value && input.confirm.mismatchHint ? ` ${input.confirm.mismatchHint}` : "";
-      hint.textContent = input.hint.replace("{n}", typed) + extra;
+      hint.textContent = input.hint.replace("{n}", () => typed) + extra;
     }
     ok.disabled = (!checkboxesOptional && !!checkboxes && !cbRow.querySelector("input:checked"))
       || typed < minLength || mismatch;
