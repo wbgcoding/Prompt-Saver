@@ -849,7 +849,7 @@ export default {
     previewAttachHint: "Obraz powyżej to własna miniatura kafelka. Wszystko inne, co dołączysz, to osobny plik: skopiowanie promptu umieszcza ten plik w schowku albo miniaturę, jeśli kafelek ma kopiować swój obraz.",
     tipPdfPage: "Która strona PDF jest pokazywana w podglądzie",
     fileMissing: "Nie znaleziono pliku",
-    addIcon: "Wybierz obraz kafelka",
+    tileImage: "Obraz kafelka",
     replaceMedia: "Zamień multimedia",
     captionPh: "Podpis (opcjonalnie)",
     unsupportedFile: "Ten typ pliku nie jest obsługiwany",

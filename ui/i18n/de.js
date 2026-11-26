@@ -828,7 +828,7 @@ export default {
     tipPdfPage: "Welche Seite des PDFs in der Vorschau gezeigt wird",
     noClipboardFile: "Keine Datei in der Zwischenablage.",
     fileMissing: "Datei nicht gefunden",
-    addIcon: "Kachelbild wählen",
+    tileImage: "Kachelbild",
     replaceMedia: "Medien ersetzen",
     captionPh: "Beschriftung (optional)",
     unsupportedFile: "Dieser Dateityp wird nicht unterstützt",

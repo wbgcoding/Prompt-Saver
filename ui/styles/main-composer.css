@@ -334,12 +334,11 @@ body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal).over
    gap matches the name row, so every entry input starts at the name input's x. */
 .rotate-entry-row { display: flex; align-items: center; gap: 8px; }
 .rotate-entry-num {
-  flex: 0 0 var(--modal-lead-w);
+  flex: 0 0 22px;
   font-size: 12px;
   color: var(--muted);
   text-align: center;
 }
-.modal:has(#modal-add-icon.hidden) .rotate-entry-num { display: none; }
 .rotate-entry-input {
   flex: 1 1 auto;
   min-width: 0;

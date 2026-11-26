@@ -827,7 +827,7 @@ export default {
     tipPdfPage: "Page du PDF à afficher en aperçu",
     noClipboardFile: "Aucun fichier dans le presse-papiers.",
     fileMissing: "Fichier introuvable",
-    addIcon: "Choisir une image de vignette",
+    tileImage: "Image de la vignette",
     replaceMedia: "Remplacer le média",
     captionPh: "Légende (facultatif)",
     unsupportedFile: "Ce type de fichier n'est pas pris en charge",

@@ -849,7 +849,7 @@ export default {
     previewAttachHint: "La imagen de arriba es la vista previa propia del mosaico. Todo lo demás que adjuntes es un archivo aparte: al copiar el prompt, ese archivo va al portapapeles, o la imagen de vista previa si el mosaico está configurado para copiar su imagen.",
     tipPdfPage: "Qué página del PDF se muestra en la vista previa",
     fileMissing: "Archivo no encontrado",
-    addIcon: "Elegir imagen del mosaico",
+    tileImage: "Imagen del mosaico",
     replaceMedia: "Reemplazar contenido multimedia",
     captionPh: "Subtítulo (opcional)",
     unsupportedFile: "Este tipo de archivo no es compatible",

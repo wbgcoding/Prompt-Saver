@@ -849,7 +849,7 @@ export default {
     previewAttachHint: "上の画像はタイル自体のプレビューです。それ以外に添付したものは別のファイルです。プロンプトをコピーするとそのファイルがクリップボードに入ります。タイルが画像をコピーする設定ならプレビュー画像が入ります。",
     tipPdfPage: "プレビューに表示するPDFのページ",
     fileMissing: "ファイルが見つかりません",
-    addIcon: "タイルの画像を選択",
+    tileImage: "タイル画像",
     replaceMedia: "メディアを置き換え",
     captionPh: "キャプション（任意）",
     unsupportedFile: "このファイル形式には対応していません",

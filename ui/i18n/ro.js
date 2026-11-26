@@ -849,7 +849,7 @@ export default {
     previewAttachHint: "Imaginea de mai sus este propria previzualizare a dalei. Orice altceva atașezi este un fișier separat: copierea promptului pune acel fișier în clipboard, sau previzualizarea dacă dala este setată să-și copieze imaginea.",
     tipPdfPage: "Ce pagină din PDF este afișată în previzualizare",
     fileMissing: "Fișierul nu a fost găsit",
-    addIcon: "Alege imaginea dalei",
+    tileImage: "Imaginea dalei",
     replaceMedia: "Înlocuiește media",
     captionPh: "Subtitrare (opțional)",
     unsupportedFile: "Acest tip de fișier nu este acceptat",

@@ -849,7 +849,7 @@ export default {
     previewAttachHint: "L'immagine in alto è l'anteprima del riquadro. Tutto ciò che alleghi in più è un file a parte: copiando il prompt quel file va negli appunti, oppure l'immagine di anteprima se il riquadro è impostato per copiare la sua immagine.",
     tipPdfPage: "Quale pagina del PDF viene mostrata nell'anteprima",
     fileMissing: "File non trovato",
-    addIcon: "Scegli l'immagine del riquadro",
+    tileImage: "Immagine del riquadro",
     replaceMedia: "Sostituisci media",
     captionPh: "Didascalia (facoltativa)",
     unsupportedFile: "Questo tipo di file non è supportato",

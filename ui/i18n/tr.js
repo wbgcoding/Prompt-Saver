@@ -849,7 +849,7 @@ export default {
     previewAttachHint: "Yukarıdaki görsel, kutucuğun kendi önizlemesidir. Eklediğiniz başka her şey ayrı bir dosyadır: istemi kopyalamak o dosyayı panoya koyar; kutucuk görselini kopyalayacak şekilde ayarlıysa önizlemeyi koyar.",
     tipPdfPage: "Önizlemede PDF'in hangi sayfasının gösterileceği",
     fileMissing: "Dosya bulunamadı",
-    addIcon: "Kutucuk resmi seç",
+    tileImage: "Kutucuk resmi",
     replaceMedia: "Medyayı değiştir",
     captionPh: "Altyazı (isteğe bağlı)",
     unsupportedFile: "Bu dosya türü desteklenmiyor",

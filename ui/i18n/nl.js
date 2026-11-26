@@ -849,7 +849,7 @@ export default {
     previewAttachHint: "De afbeelding hierboven is de eigen voorvertoning van de tegel. Alles wat je verder bijvoegt, is een apart bestand: het kopiëren van de prompt zet dat bestand op het klembord, of de voorvertoning als de tegel zijn afbeelding moet kopiëren.",
     tipPdfPage: "Welke pagina van de PDF in de voorbeeldweergave staat",
     fileMissing: "Bestand niet gevonden",
-    addIcon: "Tegelafbeelding kiezen",
+    tileImage: "Tegelafbeelding",
     replaceMedia: "Media vervangen",
     captionPh: "Bijschrift (optioneel)",
     unsupportedFile: "Dit bestandstype wordt niet ondersteund",

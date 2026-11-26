@@ -849,7 +849,7 @@ export default {
     previewAttachHint: "A imagem acima é a prévia do próprio bloco. Tudo o mais que você anexar é um arquivo separado: copiar o prompt coloca esse arquivo na área de transferência, ou a prévia se o bloco estiver configurado para copiar a imagem.",
     tipPdfPage: "Qual página do PDF é mostrada na pré-visualização",
     fileMissing: "Arquivo não encontrado",
-    addIcon: "Escolher imagem do bloco",
+    tileImage: "Imagem do bloco",
     replaceMedia: "Substituir mídia",
     captionPh: "Legenda (opcional)",
     unsupportedFile: "Este tipo de arquivo não é suportado",

@@ -353,25 +353,11 @@
 .modal-x { flex: 0 0 auto; color: var(--muted); }
 .modal-x:hover { color: var(--fg); }
 /* Name input + favorite star on one row (star moved out of the titlebar). */
-/* `stretch`, not `center`: the media and favourite buttons take the height of the
-   name field beside them, so the row reads as one control group instead of two tiny
+/* `stretch`, not `center`: the secret and favourite buttons take the height of the
+   name field beside them, so the row reads as one control group instead of tiny
    glyphs next to a tall box. */
 .modal-name-row { display: flex; align-items: stretch; gap: 8px; }
 .modal-name-row .clear-wrap, .modal-name-row > #modal-name { flex: 1 1 auto; min-width: 0; }
-.modal { --modal-lead-w: 42px; }
-.modal-name-row .modal-name-icon {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  aspect-ratio: 1;
-  padding: 0;
-}
-.modal-name-row .modal-name-icon { width: var(--modal-lead-w); aspect-ratio: auto; }
-.modal-name-row .modal-name-icon svg { width: 58%; height: 58%; }
-/* A dashed well reads as a picture slot. */
-.modal-name-row .modal-name-icon { border: 1.5px dashed var(--border); border-radius: 8px; color: var(--muted); background: transparent; }
-.modal-name-row .modal-name-icon:hover { border-color: var(--accent); color: var(--accent); }
 .modal-fav-star {
   flex: 0 0 auto;
   border: none;
