@@ -1,5 +1,6 @@
 // Terms check: the shipped texts name the unit this app stores ("prompt", and its
 // forms in each language). Run:  node tests/terms_check.js   Exit: 0 = clean, 1 = problems.
+const fs = require("fs");
 const path = require("path");
 
 const REPO = path.resolve(__dirname, "..");
@@ -65,8 +66,56 @@ function formsIn(lang) {
   return found;
 }
 
+// One term per thing (the glossary): Prompt = the content, tile = a cell of the
+// grid, floating button = the small always-on-top copy button over other apps (German
+// "Schwebeknopf", English "floating button"). A tile is never called a button, and the
+// floating button has no second name. Plain controls ("Button", "button") stay as they are.
+const FORBIDDEN = {
+  de: [
+    [/[Ss]chwebend\w*\s+Buttons?/, "floating button is Schwebeknopf, not schwebender Button"],
+    [/\bKn(?:opf|öpfe|opfs|öpfen)\b/, "a bare Knopf is no term; say Schwebeknopf, or Button for a control"],
+    [/\bPill/i, "floating button is Schwebeknopf, not Pill"],
+    [/[Aa]ls Button\b/, "a tile is a Kachel, not a Button"],
+  ],
+  en: [
+    [/\bpills?\b/i, "floating button, not pill"],
+    [/\bfloating (?:tile|icon|bubble|pill)s?\b/i, "floating button, not floating tile or icon"],
+    [/\b(?:attach|save|add)(?:ed)? as (?:a )?button\b/i, "a tile is a tile, not a button"],
+  ],
+};
+
+// The word for "tile" in each language; the two actions that create a tile from a capture
+// ("save as ...", "attach as ...") must use it instead of the word for a button.
+const TILE = {
+  en: /\btile\b/i, de: /Kachel/, es: /mosaico/i, fr: /vignette/i, it: /riquadro/i, pt: /bloco/i,
+  nl: /tegel/i, pl: /kafelek/i, ro: /dală/i, tr: /kutucuk/i, ja: /タイル/, zh: /磁贴/,
+};
+const TILE_KEYS = ["recAttach", "snipKeepBtn"];
+
 const problems = [];
 const notes = [];
+
+const helpSrc = fs.readFileSync(path.join(REPO, "ui", "help.js"), "utf8");
+for (const [lang, rules] of Object.entries(FORBIDDEN)) {
+  const texts = [
+    ...Object.entries(withoutExempt(I18N[lang])),
+    ...Object.entries(withoutExempt(FLOAT[lang])),
+  ];
+  for (const [re, why] of rules) {
+    for (const [key, v] of texts) if (re.test(String(v))) problems.push(`${lang} ${key}: ${why}`);
+    // help.js carries both languages in one file; only a language's own forbidden
+    // pattern can match its own text, so the raw source is scanned for German and English.
+    helpSrc.split("\n").forEach((line, i) => {
+      if (re.test(line)) problems.push(`help.js:${i + 1} (${lang}): ${why}`);
+    });
+  }
+}
+for (const lang of Object.keys(TILE)) {
+  for (const key of TILE_KEYS) {
+    const v = I18N[lang] && I18N[lang][key];
+    if (!v || !TILE[lang].test(v)) problems.push(`${lang} ${key}: must name the tile ("${v}")`);
+  }
+}
 
 for (const lang of Object.keys(FAMILY)) {
   const found = formsIn(lang);
