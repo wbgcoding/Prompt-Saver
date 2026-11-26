@@ -676,7 +676,7 @@ export const HELP_CONTENT = {
       howTo: [
         "Open the Backup manager from Settings.",
         "Set automatic backups under Schedule and how many to keep under How many to keep, or create one manually.",
-        "The overview shows the newest and next backup, their count and size, plus Create backup, Open folder, Save to file and Import from file.",
+        "The overview shows the newest and next backup, their count and size, plus Back up now, Open in Explorer, Export backup and Import backup.",
         "Restore from the snapshot list, choosing data only, settings only, or both.",
       ],
       whatHappens:

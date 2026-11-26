@@ -420,7 +420,7 @@ export async function renderBackupPanel(body) {
   const right = card(t("backupSecKeep"), "backup-keep");
   set.append(left, right);
 
-  const nowBtn = document.createElement("button"); nowBtn.type = "button"; nowBtn.className = "primary-btn backup-now-btn"; nowBtn.textContent = t("backupNow");
+  const nowBtn = document.createElement("button"); nowBtn.type = "button"; nowBtn.className = "primary-btn backup-now-btn"; nowBtn.textContent = t("backupNow"); nowBtn.title = t("backupNowTip");
   nowBtn.addEventListener("click", async () => {
     // A second click while the first backup is still being written would start another one.
     nowBtn.disabled = true;
@@ -445,6 +445,7 @@ export async function renderBackupPanel(body) {
   saveFileBtn.className = "ghost-btn";
   saveFileBtn.dataset.settingRow = "backup-save-file";
   saveFileBtn.textContent = t("backupSave");
+  saveFileBtn.title = t("backupSaveTip");
   saveFileBtn.addEventListener("click", () => runExportAll());
   actions.appendChild(saveFileBtn);
   const importFileBtn = document.createElement("button");
