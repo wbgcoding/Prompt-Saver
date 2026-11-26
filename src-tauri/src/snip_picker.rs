@@ -241,7 +241,7 @@ pub(crate) async fn pick_color(app: AppHandle, state: State<'_, SnipState>, x: i
 
 // The popover behind #picker-btn's right-click: the persisted history,
 // respecting a cap the user may have lowered since the last pick.
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn pick_history(app: AppHandle) -> Vec<String> {
     let max = app
         .try_state::<Db>()

@@ -922,7 +922,7 @@ pub(crate) fn store_has_no_real_prompts(prompts: &[Prompt], example_prompt_ids: 
 // present elsewhere → the UI offers to adopt it, naming its size and prompt count
 // so the question is answerable without opening the app twice. Nothing here
 // copies or moves anything: see takeover_apply for that, after an answer.
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn takeover_offer(app: AppHandle, state: State<Db>) -> Option<TakeoverOffer> {
     // Adopting copies a database over the folder another machine has open: not offered at all.
     // Quiet, since an offer is not a refused action.
