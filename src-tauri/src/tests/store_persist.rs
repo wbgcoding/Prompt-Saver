@@ -175,3 +175,39 @@ fn the_save_and_load_paths_know_no_json_fallback() {
     assert!(!load.contains("write_sealed_json") && !load.contains("load_store_from_json"), "the load path only imports the legacy files once");
     assert!(save.contains("persist(app, \"prompts\"") && save.contains("persist(app, \"settings\""));
 }
+
+// A move between prompts and trash is one write; when it fails, both tables are behind.
+#[test]
+fn a_failed_move_flags_prompts_and_trash_with_one_announcement() {
+    let _turn = persist_guard();
+    let events = RefCell::new(Vec::new());
+    let emit = |event: &str, kind: &str| events.borrow_mut().push(format!("{event}:{kind}"));
+
+    persist_report_all(&["prompts", "trash"], Err("disk full"), &emit);
+    assert_eq!(persist_failures_now(), ["prompts", "trash"]);
+    assert_eq!(*events.borrow(), ["persist-failed:prompts"], "one failed write is one toast");
+    assert!(persist_pending("trash") && persist_pending("prompts"));
+
+    events.borrow_mut().clear();
+    persist_report_all(&["prompts", "trash"], Ok(()), &emit);
+    assert!(persist_failures_now().is_empty(), "both kinds clear together");
+    assert_eq!(*events.borrow(), ["persist-recovered:prompts", "persist-recovered:trash"]);
+}
+
+// While the trash table is behind, a prompts-only write would delete the moved prompt's row
+// from `prompts` and leave it in neither table. The two tables are written together then.
+#[test]
+fn a_prompts_write_while_trash_is_behind_commits_both_tables() {
+    let _turn = persist_guard();
+    assert!(!prompts_write_needs_trash(), "nothing pending: prompts alone");
+    persist_report("prompts", Err("disk full"), &|_, _| {});
+    assert!(!prompts_write_needs_trash(), "a prompts-only failure is retried by prompts alone");
+    persist_report("trash", Err("disk full"), &|_, _| {});
+    assert!(prompts_write_needs_trash());
+
+    let src = include_str!("../store_save.rs");
+    let body = &src[src.find("pub(crate) fn save_prompts(").unwrap()..src.find("pub(crate) fn save_trash(").unwrap()];
+    assert!(body.contains("prompts_write_needs_trash()") && body.contains("save_prompts_and_trash"));
+    let both = &src[src.find("pub(crate) fn save_prompts_and_trash(").unwrap()..src.find("pub(crate) fn save_settings(").unwrap()];
+    assert!(both.contains("persist_all(app, &[\"prompts\", \"trash\"]"), "a failed move reports both tables");
+}

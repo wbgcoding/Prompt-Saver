@@ -70,6 +70,11 @@ pub(crate) fn save_prompts(app: &AppHandle, store: &Store) -> bool {
     if store.prompts_locked {
         return false;
     }
+    // A move that failed to reach the trash table is still pending: writing `prompts` alone now
+    // would drop the moved row from both tables, so the pair is written together.
+    if prompts_write_needs_trash() {
+        return save_prompts_and_trash(app, store);
+    }
     let dir = data_dir(app);
     let prompts = strip_data_dir_prefix(&dir, data_dir_is_demo(app, &dir), &store.prompts);
     // The map only advances on a committed write, so a failed attempt leaves it describing what
@@ -111,11 +116,12 @@ pub(crate) fn save_prompts_and_trash(app: &AppHandle, store: &Store) -> bool {
     let demo = data_dir_is_demo(app, &dir);
     let prompts = strip_data_dir_prefix(&dir, demo, &store.prompts);
     let trash = strip_data_dir_prefix(&dir, demo, &store.trash);
-    let written = persist(app, "prompts", |conn| db_write_prompts_and_trash(conn, &prompts, &trash, &mut store.written.borrow_mut()));
+    let written = persist_all(app, &["prompts", "trash"], |conn| {
+        db_write_prompts_and_trash(conn, &prompts, &trash, &mut store.written.borrow_mut())
+    });
     if written.is_none() {
         return false;
     }
-    persist_report_ok(app, "trash");
     store.sync_search_index();
     crate::asset_scope::allow_store_files(app, store);
     spawn_sync_write_all(app, store); // Prompt-folders-as-Markdown mirrors prompts, same as save_prompts

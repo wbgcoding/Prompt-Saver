@@ -70,14 +70,46 @@ pub(crate) fn persist_report(kind: &'static str, outcome: Result<(), &str>, emit
     }
 }
 
+// One write that spans several kinds (a prompt moved between the library and the trash is a
+// single transaction): every kind is flagged on a failure and cleared on a success, so a later
+// write of one table alone cannot hide that the other is behind. The window hears of a failure
+// once, under the first kind.
+pub(crate) fn persist_report_all(kinds: &[&'static str], outcome: Result<(), &str>, emit: &dyn Fn(&str, &str)) {
+    match outcome {
+        Err(reason) => {
+            for (i, kind) in kinds.iter().enumerate() {
+                if i == 0 {
+                    persist_report(kind, Err(reason), emit);
+                } else {
+                    persist_report(kind, Err(reason), &|_, _| {});
+                }
+            }
+        }
+        Ok(()) => {
+            for kind in kinds {
+                persist_report(kind, Ok(()), emit);
+            }
+        }
+    }
+}
+
 // Writes through the app's database connection with the retry above and reports the outcome.
 pub(crate) fn persist<T>(
     app: &AppHandle,
     kind: &'static str,
     write: impl FnMut(&mut Connection) -> rusqlite::Result<T>,
 ) -> Option<T> {
-    let result = persist_with_retry(&DB_WRITE_BACKOFF_MS, || db_conn(app), write);
-    persist_report(kind, result.as_ref().map(|_| ()).map_err(String::as_str), &|event, k| {
+    persist_all(app, &[kind], write)
+}
+
+// `persist` for a write that belongs to several kinds at once.
+pub(crate) fn persist_all<T>(
+    app: &AppHandle,
+    kinds: &[&'static str],
+    write: impl FnMut(&mut Connection) -> rusqlite::Result<T>,
+) -> Option<T> {
+    let result = persist_with_retry(&DB_WRITE_BACKOFF_MS, || db_conn_write(app), write);
+    persist_report_all(kinds, result.as_ref().map(|_| ()).map_err(String::as_str), &|event, k| {
         let _ = app.emit(event, k);
     });
     result.ok()
@@ -93,6 +125,16 @@ pub(crate) fn persist_report_ok(app: &AppHandle, kind: &'static str) {
 
 pub(crate) fn persist_failures_now() -> Vec<String> {
     kinds_guard().iter().map(|k| k.to_string()).collect()
+}
+
+pub(crate) fn persist_pending(kind: &'static str) -> bool {
+    kinds_guard().contains(&kind)
+}
+
+// True while the trash table is behind: a write of `prompts` alone would then drop a moved
+// prompt from both tables, so the two are committed together.
+pub(crate) fn prompts_write_needs_trash() -> bool {
+    persist_pending("trash")
 }
 
 #[cfg(test)]
