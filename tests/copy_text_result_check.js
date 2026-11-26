@@ -25,9 +25,6 @@ for (const name of fs.readdirSync(uiDir).filter((f) => f.endsWith(".js")).sort()
       const next = lines.slice(i, i + 4).join("\n");
       if (!/=== false\) errToast\(CLIPBOARD_BUSY\)/.test(next)) problems.push(`${name}:${i + 1}: copy_prompt without a busy-clipboard toast on a false answer`);
     }
-    if (/invoke\("copy_formatted"/.test(line) && name !== "floatShared.js") {
-      problems.push(`${name}:${i + 1}: invoke("copy_formatted") outside copyFormattedChecked drops a false answer`);
-    }
     if (/serialInvoke\("chain-clipboard", "copy_text"/.test(line)) {
       const next = lines.slice(i, i + 7).join("\n");
       if (!/ok === false/.test(next)) problems.push(`${name}:${i + 1}: chain-clipboard copy_text without an ok === false branch`);

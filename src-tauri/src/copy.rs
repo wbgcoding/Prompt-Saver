@@ -190,7 +190,19 @@ pub(crate) fn put_text(state: &State<Db>, id: Option<&str>, text: &str) -> bool 
     if !clipwatch::private_formats(secret).is_empty() {
         return clipwatch::write_private_text(text);
     }
-    arboard::Clipboard::new().and_then(|mut c| c.set_text(text.to_string())).is_ok()
+    put_text_and_html(text)
+}
+
+// A normal text copy: the text always, plus its rendered HTML when the text has Markdown
+// syntax. CF_UNICODETEXT goes first, so an app that reads only plain text gets exactly
+// what it always got. An HTML write that fails after the text is on the clipboard still
+// leaves the text there; the copy then reports the failure.
+#[cfg(windows)]
+pub(crate) fn put_text_and_html(text: &str) -> bool {
+    match copy_html::markdown_to_html(text) {
+        Some(html) => put_formatted(text, &html),
+        None => arboard::Clipboard::new().and_then(|mut c| c.set_text(text.to_string())).is_ok(),
+    }
 }
 
 // The most-called command (every tile/pill/hotkey copy), so it clones only the one field
@@ -466,7 +478,7 @@ pub(crate) fn build_cf_html(fragment: &str) -> String {
 
 // Puts both the plain Markdown text (CF_UNICODETEXT) and its rendered form (CF_HTML) on the
 // clipboard, so an app reading only CF_HTML sees formatting and one reading plain text sees
-// what a normal copy gives. `html` is already escaped and sanitised by the caller, so it is
+// what a normal copy gives. `html` comes from copy_html, which escapes everything, so it is
 // passed to Windows unchanged. set_string empties the clipboard and claims CF_UNICODETEXT;
 // CF_HTML is then added under its registered format without clearing what was just set.
 #[cfg(windows)]
@@ -482,14 +494,6 @@ pub(crate) fn put_formatted(text: &str, html: &str) -> bool {
     };
     let payload = build_cf_html(html);
     clipboard_win::raw::set_without_clear(html_fmt.code(), payload.as_bytes()).is_ok()
-}
-
-#[tauri::command]
-pub(crate) async fn copy_formatted(text: String, html: String) -> Result<bool, String> {
-    // Noted first: the clipboard-update message can arrive before put_formatted returns,
-    // and an own write that is not yet noted would be stored as an outside copy.
-    note_own_copy(&text);
-    Ok(put_formatted(&text, &html))
 }
 
 // `{?@clipboard}`: the clipboard's current text for the placeholder resolver.

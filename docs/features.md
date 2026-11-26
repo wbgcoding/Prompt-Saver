@@ -36,7 +36,6 @@ Everything the app does, grouped by what you use it for. The [README](../README.
 | **Drag-out** | Ctrl-drag a tile, library row or floating button into any other app to drop its text |
 | **Folders** | Drag one floating button onto another, or one tile onto another with Shift held, and they merge into a folder that opens in place |
 | **Chaining** | Combine several prompts into one clipboard entry, with a strip that shows what each picked step needs and fills before you start it; the expert menu sets what goes between two steps |
-| **Copy formatted** | For a prompt with real Markdown syntax: a second copy that puts the rendered version on the clipboard too, so Word, Outlook or a browser shows the formatting while a plain text field still gets the Markdown source |
 | **Copy history** | A tab of the library listing recent and most-used prompts, with optional timestamps and adjustable retention; with the watcher on it also records copies from other apps, filterable by source |
 
 ## 🖼️ More than text
@@ -58,6 +57,7 @@ Everything the app does, grouped by what you use it for. The [README](../README.
 | **Voice input** | Speak into the composer or the editor through Windows' online speech recognition (your audio goes to Microsoft while you speak, and only after you agree) or through the offline Whisper engine (your audio never leaves the PC). Spoken punctuation and formatting commands, auto-capitalization, a global hotkey and a soft start and stop sound (switchable) included. The Whisper model is downloaded once from Hugging Face after you agree and checked against a pinned hash, with a recommendation for your PC. On by default; shares OCR's language-pack dialog |
 | **Color picker** | A pipette freezes the screen, magnifies the pixel under the cursor and copies it as hex, rgb or hsl |
 | **Markdown preview** | Render a prompt in the editor: headings, lists, quotes and syntax-colored code, toggled or side by side |
+| **Rich copy** | A prompt with Markdown syntax also lands on the clipboard as formatted text, so Word, Outlook or a browser shows the formatting while a plain text field still gets the Markdown source; confidential prompts copy text only |
 | **Full-screen viewer** | Click any preview to open it full-screen: scroll to zoom up to 8×, drag to pan |
 
 ## 🎨 Make it yours

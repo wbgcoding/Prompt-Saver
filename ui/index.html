@@ -298,10 +298,6 @@
           <div id="modal-md-preview" class="md-preview" tabindex="0" aria-live="off"
                data-i18n-title="mdClickToEdit" data-i18n-aria="promptTextLabel"></div>
         </div>
-        <!-- Only shown while the rendered preview is on screen for a prompt
-             that actually contains Markdown syntax, and only while
-             copyFormatted itself is on (updateCopyFormattedBtn toggles it). -->
-        <button type="button" id="modal-copy-formatted" class="ghost-btn modal-copy-formatted hidden" data-i18n="copyFormattedAction">Copy formatted</button>
       </div>
       <!-- Counter left, mic right, directly under the text field. The wrapper is
            never hidden by script; it collapses by CSS when both children are hidden. -->
@@ -1453,11 +1449,6 @@
     <button data-act="chain" role="menuitem" class="has-icon hidden"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path transform="rotate(-45 12 12)" d="M9 17H7A5 5 0 0 1 7 7h2M15 7h2a5 5 0 0 1 0 10h-2M8 12h1.6M14.4 12H16"/></svg></span><span class="ctx-label" data-i18n="startChainHere">Start chain here</span></button>
     <!-- The label names the action (openCtx sets it). -->
     <button data-act="favorite" role="menuitem" class="has-icon"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l2.5 5.2 5.7.8-4.1 4 1 5.7L12 16.9l-5.1 2.6 1-5.7-4.1-4 5.7-.8z"/></svg></span><span class="ctx-label" data-i18n="favoriteAdd">Add to favorites</span></button>
-    <!-- Only shown for a text prompt whose body actually contains Markdown
-         syntax, and only while copyFormatted itself is on (openCtx toggles
-         .hidden). Puts both the Markdown text and its rendered form on the
-         clipboard in one copy. -->
-    <button data-act="copyFormatted" role="menuitem" class="has-icon hidden"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h11M9.5 5v9M4 18h16M4 21h10"/></svg></span><span class="ctx-label" data-i18n="copyFormattedAction">Copy formatted</span></button>
     <div class="ctx-sep" role="separator"></div>
     <button data-act="edit" role="menuitem" class="has-icon"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L18.5 9.5a2 2 0 0 0-2.8-2.8L5 17.2V20Zm9.5-12.5 3 3"/></svg></span><span class="ctx-label" data-i18n="edit">Edit</span></button>
     <!-- Only shown for an image or GIF prompt (openCtx toggles .hidden) -- opens

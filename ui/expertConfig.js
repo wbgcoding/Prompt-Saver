@@ -149,9 +149,6 @@ export const FLAG_LABELS = {
   videoEditSnap: "flagVideoEditSnap",
   // Plain-text preview (txt/md/json/csv) for a file attachment, next to the image/PDF preview.
   attachTextPreview: "flagAttachTextPreview",
-  // A second copy entry that puts both the Markdown text and its rendered form on the
-  // clipboard, for apps that read CF_HTML.
-  copyFormatted: "flagCopyFormatted",
   // Keeps a ring buffer of the last error messages shown, reachable from the expert menu's
   // "Recent messages" action. Off collects nothing.
   // The thin frame around a region recording; its window is excluded from capture, so it is
@@ -414,7 +411,7 @@ export const EXPERT_TABS = [
     { title: "expGroupVars", flags: ["promptVars", { key: "varDefaults", gate: "promptVars" }, { key: "dynVars", gate: "promptVars" }, { key: "choiceVars", gate: "promptVars" }, { key: "choiceRemember", gate: "choiceVars" }], dropdowns: ["dateStyle", "timeStyle"] },
     // The editor: what it shows beside the text box. Preview and highlighter belong together; the
     // highlighter only ever paints inside the preview.
-    { title: "expGroupEditor", flags: ["mdPreview", { key: "codeHighlight", gate: "mdPreview" }, { key: "codeAutoDetect", gate: "mdPreview" }, { key: "copyFormatted", gate: "mdPreview" }, "lengthCounter", "promptHistory", "promptNotes", { key: "notesInTooltip", gate: "promptNotes" }, "editorMonospace"], values: ["historyPerPrompt", "notesTipLen", "nameMaxLen"], dropdowns: ["counterUnits"] },
+    { title: "expGroupEditor", flags: ["mdPreview", { key: "codeHighlight", gate: "mdPreview" }, { key: "codeAutoDetect", gate: "mdPreview" }, "lengthCounter", "promptHistory", "promptNotes", { key: "notesInTooltip", gate: "promptNotes" }, "editorMonospace"], values: ["historyPerPrompt", "notesTipLen", "nameMaxLen"], dropdowns: ["counterUnits"] },
     // Everything that happens between a click and the clipboard.
     { title: "expGroupCopy", flags: ["promptHotkeys", { key: "promptHotkeyPaste", gate: "promptHotkeys" }, "dragOut", { key: "dragOutInvert", gate: "dragOut" }, "autoPaste", { key: "autoPasteEnter", gate: "autoPaste" }, "hideWindowOnCopy", "copyFlash", "copySound"], values: ["autoPasteDelayMs", "copySoundVolume"], dropdowns: ["dragOutModifier", "copySizeLevel"] },
     // Copying several different prompts as one text.
@@ -501,7 +498,7 @@ export const EXPERT_TIPS = [
   "storeFiles", "attachTextPreview", "attachPreviewSize", "varDefaults", "dynVars", "choiceVars", "choiceRemember",
   "lengthCounter", "promptHistory", "editorMonospace",
   "promptNotes", "notesInTooltip", "notesTipLen",
-  "mdPreview", "codeHighlight", "codeAutoDetect", "copyFormatted",
+  "mdPreview", "codeHighlight", "codeAutoDetect",
   "screenshotSave", "colorPicker", "pickerFormat", "loupeZoom", "pickHistoryN",
   "screenRecord", "recCursor", "recCountdownS", "recFps", "recAudioSystem", "recAudioMic", "recMicDevice",
   "recQuality", "recBitrateKbps", "recFormat", "recordingDir",

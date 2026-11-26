@@ -124,8 +124,8 @@ export const HELP_CONTENT = {
         "Adjust Markdown preview, syntax highlighting, versions, or private notes in the expert menu.",
       ],
       whatHappens:
-        "Versions keep every saved change up to the expert-menu cap (20 by default); the oldest go first, all go when the tile leaves the trash. Restore brings one back; the button beside it keeps it as a new tile. Private notes are never copied or exported with the text. Open text is autosaved as a draft every few seconds; if the window or app closes first, the next start offers it back once (never for a confidential tile). \"Copy formatted\" also puts the rendered Markdown on the clipboard for Word or a mail app.",
-      settings: ["Markdown preview, syntax highlighting, versions and how many per prompt, private notes, monospace text box, formatted copy, live length counter, confirm discarding changes, draft autosave and its interval: Expert menu → Features → Editor", "Similar-prompt hint on save: Expert menu → System & data → Data & maintenance"],
+        "Versions keep every saved change up to the expert-menu cap (20 by default); the oldest go first, all go when the tile leaves the trash. Restore brings one back; the button beside it keeps it as a new tile. Private notes are never copied or exported with the text. Open text is autosaved as a draft every few seconds; if the window or app closes first, the next start offers it back once (never for a confidential tile). A copy of Markdown text also carries the rendered version for Word or a mail app, while a plain text field still gets the Markdown text; a confidential tile always copies text only.",
+      settings: ["Markdown preview, syntax highlighting, versions and how many per prompt, private notes, monospace text box, live length counter, confirm discarding changes, draft autosave and its interval: Expert menu → Features → Editor", "Similar-prompt hint on save: Expert menu → System & data → Data & maintenance"],
     },
     {
       section: "basics",
@@ -922,8 +922,8 @@ export const HELP_CONTENT = {
         "Markdown-Vorschau, Syntax-Hervorhebung, Versionen oder private Notizen im Expertenmenü anpassen.",
       ],
       whatHappens:
-        "Die Versionen speichern jede Änderung bis zur Obergrenze im Expertenmenü (Standard 20); die ältesten fallen zuerst weg, alle, wenn die Kachel den Papierkorb verlässt. Wiederherstellen holt eine zurück; der Button daneben behält sie als neue Kachel. Private Notizen werden nie mit dem Text kopiert oder exportiert. Der offene Text wird alle paar Sekunden als Entwurf gespeichert; schließt sich das Fenster oder die App zuvor, bietet der nächste Start ihn einmal wieder an (nie bei einer vertraulichen Kachel). „Formatiert kopieren“ legt zusätzlich die gerenderte Fassung in die Zwischenablage, für Word oder eine Mail-App.",
-      settings: ["Markdown-Vorschau, Syntax-Hervorhebung, Versionen und wie viele je Prompt, private Notizen, Textfeld in dicktengleicher Schrift, formatiert kopieren, Live-Längenzähler, Verwerfen bestätigen, Entwurf automatisch sichern und wie oft: Expertenmenü → Funktionen → Editor", "Hinweis auf ähnliche Prompts beim Speichern: Expertenmenü → System & Daten → Daten & Wartung"],
+        "Die Versionen speichern jede Änderung bis zur Obergrenze im Expertenmenü (Standard 20); die ältesten fallen zuerst weg, alle, wenn die Kachel den Papierkorb verlässt. Wiederherstellen holt eine zurück; der Button daneben behält sie als neue Kachel. Private Notizen werden nie mit dem Text kopiert oder exportiert. Der offene Text wird alle paar Sekunden als Entwurf gespeichert; schließt sich das Fenster oder die App zuvor, bietet der nächste Start ihn einmal wieder an (nie bei einer vertraulichen Kachel). Ein Text mit Markdown legt beim Kopieren zusätzlich die gerenderte Fassung ab, für Word oder eine Mail-App; ein Textfeld bekommt weiter den Markdown-Text, eine vertrauliche Kachel nur Text.",
+      settings: ["Markdown-Vorschau, Syntax-Hervorhebung, Versionen und wie viele je Prompt, private Notizen, Textfeld in dicktengleicher Schrift, Live-Längenzähler, Verwerfen bestätigen, Entwurf automatisch sichern und wie oft: Expertenmenü → Funktionen → Editor", "Hinweis auf ähnliche Prompts beim Speichern: Expertenmenü → System & Daten → Daten & Wartung"],
     },
     {
       section: "basics",

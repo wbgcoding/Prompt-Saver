@@ -53,7 +53,6 @@ export const modal = {
   captionPreview: $("modal-caption-preview"),
   showImage: $("modal-show-image"),
   showText: $("modal-show-text"),
-  copyFormattedBtn: $("modal-copy-formatted"),
   replaceImg: $("modal-replace-img"),
   removeImg: $("modal-remove-img"),
   addIcon: $("modal-add-icon"),

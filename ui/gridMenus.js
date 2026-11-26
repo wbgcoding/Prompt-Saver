@@ -1,7 +1,6 @@
 // Tile context menu, views popup, move-to-folder popup and the toolbar menu.
 import { $, assignSettings, ctxEl, errToast, flag, invoke, libraryEl, openVideoEditor, optFlag, prompts, settings, t, TB_CHECK, toast } from "./core.js";
 import { chainMode, isTextPrompt, startChainWith } from "./chain.js";
-import { hasMarkdownSyntax } from "./markdown.js";
 import { batchErrorToast, ensureArchiveTagName, isArchived, renderLibrary, toggleFavoritePrompt, trashPromptWithUndo } from "./library.js";
 import { cacheFloatingState, closeTileFolderPop, folderCandidates, foldersOfView, folderTitle, newTileFolder, saveFolder, tileFoldersOn } from "./gridFolders.js";
 import { mediaKind } from "./media.js";
@@ -11,7 +10,7 @@ import { tagKey } from "./tags.js";
 import { FLAG_LABELS, OPT_FLAG_KEYS, OPT_FLAG_LABELS } from "./expertConfig.js";
 import { applyFlags } from "./expertMenuRegistry.js";
 import { duplicatePrompt, editPrompt } from "./editor.js";
-import { activateTile, copyFormattedPrompt } from "./copyFlow.js";
+import { activateTile } from "./copyFlow.js";
 import { recordToolUsage } from "./management.js";
 import { prettyAccel, promptHotkeysOn, toggleRotateAutoDirect } from "./hotkeys.js";
 import { setBars } from "./windowChrome.js";
@@ -57,10 +56,6 @@ export function openCtx(id, x, y) {
   favBtn.querySelector(".ctx-label").textContent = t(cp?.favorite ? "favoriteRemove" : "favoriteAdd");
   // Starting a chain here only makes sense for a text prompt while no chain runs.
   ctxEl.querySelector('[data-act="chain"]').classList.toggle("hidden", !(isTextPrompt(cp) && flag("chainPrompts") && flag("chainQuickStart") && !chainMode));
-  // Only a text prompt whose body actually contains Markdown syntax, same
-  // check the formatted-copy entry in the editor uses.
-  const cfEligible = flag("copyFormatted") && isTextPrompt(cp) && hasMarkdownSyntax(cp?.text);
-  ctxEl.querySelector('[data-act="copyFormatted"]').classList.toggle("hidden", !cfEligible);
   // Hide the floating-button action when that feature is switched off; otherwise
   // name the actual effect of a click instead of a state-less "toggle".
   const pinBtn = ctxEl.querySelector('[data-act="pin"]');
@@ -408,8 +403,6 @@ export function bindGridMenus({ openExternalFileInEditor }) {
       if (p) await startChainWith(p);
     } else if (act === "edit") {
       await editPrompt(id);
-    } else if (act === "copyFormatted") {
-      await copyFormattedPrompt(id);
     } else if (act === "editVideo") {
       const p = prompts.find((x) => x.id === id);
       if (p?.file_path) {

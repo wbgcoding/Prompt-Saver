@@ -145,7 +145,6 @@
     "allow-rotation-arm-session",
     "allow-rotation-end-auto",
     "allow-copy-text",
-    "allow-copy-formatted",
     "allow-clipboard-text",
     "allow-record-copy",
     "allow-clear-copy-history",
