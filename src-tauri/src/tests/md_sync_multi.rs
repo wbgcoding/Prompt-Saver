@@ -47,7 +47,7 @@ impl SyncInst {
         first.name = "Main".to_string();
         settings.active_view = first.id.clone();
         settings.views.push(first);
-        let store = Store { prompts: Vec::new(), trash: Vec::new(), settings, prompts_locked: false, written: Default::default() };
+        let store = Store { prompts: Vec::new(), trash: Vec::new(), settings, prompts_locked: false, search_index: Default::default(), written: Default::default() };
         SyncInst {
             name,
             // One per instance for the life of the test process, which is what the
@@ -1742,7 +1742,7 @@ fn multi_the_poll_reads_the_folder_on_a_blocking_thread() {
 fn the_folder_check_never_waits_on_a_busy_store() {
     let mut settings = Settings::default();
     settings.ui_flags.insert("promptSync".to_string(), true);
-    let store = Store { prompts: Vec::new(), trash: Vec::new(), settings, prompts_locked: false, written: Default::default() };
+    let store = Store { prompts: Vec::new(), trash: Vec::new(), settings, prompts_locked: false, search_index: Default::default(), written: Default::default() };
     let db = std::sync::Arc::new(Mutex::new(store));
     let dir = PathBuf::from("sync-dir");
     assert!(sync_target_current_in(&db, &dir, |_| PathBuf::from("sync-dir")));

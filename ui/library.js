@@ -28,6 +28,9 @@ export function presetLibQuery(q) { libPresetQuery = q; }
 // so this is the only trace of a hit computeLibSearchScore sees.
 export let imageHitIds = new Set();
 export let imageHitQuery = "";
+const LIB_INDEX_THRESHOLD = 300;
+let libIndexRequest = null;
+let libIndexedScores = null;
 // Type filters are ADDITIVE and identical in both windows: an empty set means every
 // type, each chip toggles its own, and the pick is stored per window.
 export const libTypes = new Set();
@@ -300,6 +303,57 @@ export function libSearchScore(p) {
   libScoreCache.set(p.id, res);
   return res;
 }
+
+export function invalidateLibrarySearch() {
+  libIndexRequest = null;
+}
+
+function prepareIndexedSearch(keepPlace) {
+  const ctx = libQueryContext();
+  const ocr = optFlag("ocrIndex");
+  const flags = [ctx.fuzzy, tagsOn(), notesOn(), flag("choiceVars"), ocr].join(",");
+  const previous = libIndexRequest;
+  if (previous?.query === ctx.raw && previous.prompts === prompts && previous.flags === flags) {
+    previous.keepPlace &&= keepPlace;
+    return previous.done;
+  }
+  const request = { query: ctx.raw, prompts, flags, keepPlace, done: false, scores: null };
+  libIndexRequest = request;
+  Promise.all([
+    invoke("search_prompts", { query: ctx.raw }).catch(() => null),
+    ocr ? invoke("search_image_text", { query: ctx.raw }).catch(() => []) : [],
+  ]).then(([hits, imageIds]) => {
+    if (libIndexRequest !== request) return;
+    if (libQuery.trim().toLowerCase() !== request.query) {
+      invalidateLibrarySearch();
+      return;
+    }
+    if (Array.isArray(hits)) {
+      const q = foldSearchText(ctx.q);
+      request.scores = new Map(hits.map((hit) => [hit.id, { ...hit, q, folded: true }]));
+    }
+    imageHitIds = new Set(imageIds || []);
+    imageHitQuery = request.query;
+    request.done = true;
+    renderLibrary({ keepPlace: request.keepPlace });
+  });
+  return false;
+}
+
+const NO_SEARCH_HIT = { score: 0, fuzzy: false, entryIndex: 0 };
+function libraryRowScore(p) {
+  if (!libIndexedScores || p.secret) return libSearchScore(p);
+  const hit = libIndexedScores.get(p.id);
+  if (hit) return hit;
+  if (optFlag("ocrIndex") && imageHitQuery === libQueryContext().raw && imageHitIds.has(p.id)) {
+    return libSearchScore(p);
+  }
+  return NO_SEARCH_HIT;
+}
+
+function foldSearchText(s) {
+  return s.toLowerCase().normalize("NFD").replace(/\p{M}+/gu, "").replaceAll("ß", "ss");
+}
 // Lowercased searchable fields of one prompt, kept while its text stays the same: a keystroke
 // re-scores every prompt, and lowercasing every body (or tokenizing it in fuzzy mode) each time
 // is what made a big store lag. Keyed by the prompt object and re-checked against the source
@@ -421,19 +475,33 @@ export function computeLibSearchScore(p, imageHits = null) {
 }
 // Fills `el` with `str`, every case-insensitive occurrence of `q` wrapped in a mark.
 // Text nodes only, never markup, so a name or preview can not inject anything.
-function markHits(el, str, q) {
+function markHits(el, str, q, folded) {
   el.textContent = "";
   // Folded per character and only where the length stays: toLowerCase() on the whole
   // string turns U+0130 into two code units and would shift every later index.
-  const low = Array.from(str, (ch) => { const l = ch.toLowerCase(); return l.length === ch.length ? l : ch; }).join("");
+  const offsets = [];
+  let low;
+  if (folded) {
+    low = foldSearchText(str);
+    for (const m of str.matchAll(/\P{M}\p{M}*|\p{M}+/gu)) {
+      const length = foldSearchText(m[0]).length;
+      for (let i = 0; i < length; i++) offsets.push(m);
+    }
+  } else {
+    low = Array.from(str, (ch) => { const l = ch.toLowerCase(); return l.length === ch.length ? l : ch; }).join("");
+  }
   let at = 0;
-  for (let i = low.indexOf(q); q && i >= 0; i = low.indexOf(q, at)) {
-    if (i > at) el.appendChild(document.createTextNode(str.slice(at, i)));
+  for (let i = low.indexOf(q); q && i >= 0; i = low.indexOf(q, i + q.length)) {
+    const start = folded ? offsets[i].index : i;
+    const last = folded ? offsets[i + q.length - 1] : null;
+    const end = last ? last.index + last[0].length : i + q.length;
+    if (start < at) continue;
+    if (start > at) el.appendChild(document.createTextNode(str.slice(at, start)));
     const m = document.createElement("mark");
     m.className = "lib-hit";
-    m.textContent = str.slice(i, i + q.length);
+    m.textContent = str.slice(start, end);
     el.appendChild(m);
-    at = i + q.length;
+    at = end;
   }
   if (at < str.length) el.appendChild(document.createTextNode(str.slice(at)));
 }
@@ -508,7 +576,7 @@ export function libMatches(p) {
   // An archived prompt is hidden unless the show-archive toggle is on, but a typed query still
   // finds it.
   if (archiveHidden() && isArchived(p)) return false;
-  return libSearchScore(p).score > 0;
+  return libraryRowScore(p).score > 0;
 }
 
 // Pinned searches (see recentSearches.js): query text, active tag filters and sort.
@@ -569,7 +637,7 @@ export function sortLibraryItems(items) {
   const byName = (a, b) => collator.compare(nameOf(a), nameOf(b));
   if (mode === "default") {
     // Default + active query = relevance order (exact/prefix above fuzzy).
-    if (q) items.sort((a, b) => (libSearchScore(b).score - libSearchScore(a).score) || byName(a, b));
+    if (q) items.sort((a, b) => (libraryRowScore(b).score - libraryRowScore(a).score) || byName(a, b));
     return;
   }
   if (mode === "name") { items.sort(byName); return; }
@@ -676,6 +744,13 @@ function updateLibraryCount(shown) {
 // the rows that were already paged in and puts the scroll position back, instead of falling
 // back to the first page at the top. Search, filter, sort and view changes keep the reset.
 export function renderLibrary({ keepPlace = false } = {}) {
+  if (libQuery.trim() && prompts.length > LIB_INDEX_THRESHOLD) {
+    if (!prepareIndexedSearch(keepPlace)) return;
+    libIndexedScores = libIndexRequest.scores;
+  } else {
+    invalidateLibrarySearch();
+    libIndexedScores = null;
+  }
   // The archive chip names the tag it filters by, so a renamed archive tag shows where it is used.
   const archiveChip = $("library-archive");
   $("library-archive-label").textContent = archiveTagName();
@@ -791,7 +866,8 @@ function buildLibRow(p, { tilesMode, placed, hasQuery }) {
   row.className = "lib-item";
   row.dataset.id = p.id; // In-place selection toggle finds the row by id
   // Dim rows that only matched via the typo-tolerant tier.
-  if (hasQuery && libSearchScore(p).fuzzy) row.classList.add("lib-fuzzy");
+  const scoreHit = hasQuery ? libraryRowScore(p) : null;
+  if (scoreHit?.fuzzy) row.classList.add("lib-fuzzy");
   // Selection state (the checkbox is a CSS ::before shown while the list has .selecting, so
   // toggling select mode never re-renders).
   if (libSelectMode && libSelected.has(p.id)) row.classList.add("lib-selected");
@@ -808,7 +884,7 @@ function buildLibRow(p, { tilesMode, placed, hasQuery }) {
   name.textContent = libLabel(p);
   // A search hit inside entry 2+ shows that entry (why the row matched) plus a small
   // "n/total" tag naming it.
-  const hitEntry = hasQuery ? libSearchScore(p).entryIndex : 0;
+  const hitEntry = scoreHit?.entryIndex || 0;
   const hitVariant = hitEntry > 0 ? (p.variants || [])[hitEntry - 1] : null;
   // file_path still wins over a variant hit: a file/image prompt never has variants (the
   // editor gates rotation to text-only prompts).
@@ -817,11 +893,10 @@ function buildLibRow(p, { tilesMode, placed, hasQuery }) {
   text.textContent = p.file_path || varPreview(hitVariant ?? p.text);
   // Literal hits are marked in the name and the preview; a typo-tolerant or picture hit has
   // no substring to mark. A hit that only lives in the private note gets a label instead.
-  const scoreHit = hasQuery ? libSearchScore(p) : null;
   const markQ = scoreHit && !scoreHit.fuzzy && !scoreHit.fromImage ? scoreHit.q : "";
   if (markQ) {
-    markHits(name, libLabel(p), markQ);
-    markHits(text, text.textContent, markQ);
+    markHits(name, libLabel(p), markQ, scoreHit.folded);
+    markHits(text, text.textContent, markQ, scoreHit.folded);
   }
   const nameRow = document.createElement("span");
   nameRow.className = "lib-name-row";
@@ -835,7 +910,7 @@ function buildLibRow(p, { tilesMode, placed, hasQuery }) {
   }
   // Otherwise this hit would look like a random match, since neither the name nor the body
   // contains the query.
-  if (hasQuery && libSearchScore(p).fromImage) {
+  if (scoreHit?.fromImage) {
     const imgTag = document.createElement("span");
     imgTag.className = "lib-image-hit-tag";
     imgTag.textContent = t("libFoundInImage");
@@ -1172,6 +1247,7 @@ async function mirrorBatch(action, ids, extra = {}) {
     const key = tagKey(extra.tag);
     for (const p of prompts) if (idset.has(p.id)) p.tags = (p.tags || []).filter((t) => tagKey(t) !== key);
   }
+  if (action === "tag-add" || action === "tag-remove") invalidateLibrarySearch();
   return true;
 }
 
@@ -1250,6 +1326,7 @@ export async function restoreBatchTag(inverseAction, ids, tag) {
     if (inverseAction === "tag-add" && !(p.tags || []).some((x) => tagKey(x) === key)) p.tags = [...(p.tags || []), tag];
     else if (inverseAction === "tag-remove") p.tags = (p.tags || []).filter((x) => tagKey(x) !== key);
   }
+  invalidateLibrarySearch();
   if (libraryEl.classList.contains("hidden")) {
     gridDirty = false;
     await renderGrid(true); // the undo came from the grid's own selection bar
@@ -1557,7 +1634,10 @@ export function bindLibrary() {
     libQuery = e.target.value;
     // With picture text search on and a query typed, the lookup renders once its answer is in;
     // rendering first too would draw the library twice.
-    if (optFlag("ocrIndex") && libQuery.trim()) {
+    if (prompts.length > LIB_INDEX_THRESHOLD) {
+      refreshImageHitsDebounced.cancel();
+      renderLibraryDebounced();
+    } else if (optFlag("ocrIndex") && libQuery.trim()) {
       renderLibraryDebounced.cancel(); // a render queued by an earlier blank query
       refreshImageHitsDebounced();
     } else {

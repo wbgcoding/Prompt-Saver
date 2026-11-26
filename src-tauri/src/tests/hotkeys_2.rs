@@ -94,6 +94,7 @@ fn stats_export_entries_sorts_by_copies_and_carries_last_used() {
         trash: Vec::new(),
         settings: Settings::default(),
         prompts_locked: false,
+        search_index: Default::default(),
         written: Default::default(),
     };
     store.settings.usage.insert("b".into(), 9);
@@ -117,6 +118,7 @@ fn stats_export_entries_break_copy_ties_by_lowercase_name() {
         trash: Vec::new(),
         settings: Settings::default(),
         prompts_locked: false,
+        search_index: Default::default(),
         written: Default::default(),
     };
     for (id, name) in [("1", "beta"), ("2", "Alpha"), ("3", "alpine")] {
@@ -1137,7 +1139,7 @@ fn a_dragged_position_lands_only_on_a_pill_or_folder_that_exists() {
 
 #[test]
 fn a_float_scale_is_stored_only_for_an_existing_prompt() {
-    let mut store = Store { prompts: vec![Prompt { id: "p1".into(), ..Default::default() }], trash: Vec::new(), settings: Settings::default(), prompts_locked: false, written: Default::default() };
+    let mut store = Store { prompts: vec![Prompt { id: "p1".into(), ..Default::default() }], trash: Vec::new(), settings: Settings::default(), prompts_locked: false, search_index: Default::default(), written: Default::default() };
     store.settings.float_size.insert("p1".into(), [300.0, 80.0]);
     assert_eq!(store_float_scale(&mut store, "gone", 1.5), None);
     assert!(store.settings.float_scale.is_empty(), "no orphan entry for an unknown id");

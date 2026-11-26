@@ -464,6 +464,7 @@ pub(super) fn secret_test_store(prompts: Vec<Prompt>) -> Store {
         trash: Vec::new(),
         settings: Settings::default(),
         prompts_locked: false,
+        search_index: Default::default(),
         written: Default::default(),
     }
 }
@@ -732,7 +733,7 @@ fn a_failed_settings_write_keeps_the_old_settings_and_the_corrupt_row_lock_on_re
     let mut settings = Settings::default();
     settings.migrate();
     settings.ui_texts.insert("marker".into(), "OLD".into());
-    let mut store = Store { prompts: vec![test_prompt("keep")], trash: Vec::new(), settings, prompts_locked: false, written: Default::default() };
+    let mut store = Store { prompts: vec![test_prompt("keep")], trash: Vec::new(), settings, prompts_locked: false, search_index: Default::default(), written: Default::default() };
     SETTINGS_LOCKED.store(true, Ordering::Relaxed);
 
     let r = reset_settings_core(&mut store, |_| false);
@@ -752,7 +753,7 @@ fn a_failed_settings_write_keeps_the_old_settings_and_the_corrupt_row_lock_on_re
 fn a_failed_trash_restore_keeps_the_receiver_secrets_in_the_live_settings() {
     let mut settings = Settings::default();
     settings.migrate();
-    let mut store = Store { prompts: Vec::new(), trash: Vec::new(), settings, prompts_locked: false, written: Default::default() };
+    let mut store = Store { prompts: Vec::new(), trash: Vec::new(), settings, prompts_locked: false, search_index: Default::default(), written: Default::default() };
     let mut p = test_prompt("trashed");
     p.id = "t1".into();
     p.trashed_at = 5;
@@ -792,7 +793,7 @@ pub(super) fn placement_fixture() -> Store {
     settings.floating.insert("p3".into(), Pos { x: 40, y: 50, screen: String::new() });
     settings.float_scale.insert("p3".into(), 1.5);
     let prompts = ["p1", "p2", "p3", "p4", "p5", "p6"].iter().map(|id| test_prompt(id)).collect();
-    Store { prompts, trash: Vec::new(), settings, prompts_locked: false, written: Default::default() }
+    Store { prompts, trash: Vec::new(), settings, prompts_locked: false, search_index: Default::default(), written: Default::default() }
 }
 
 pub(super) fn view_of<'a>(store: &'a Store, id: &str) -> &'a View {

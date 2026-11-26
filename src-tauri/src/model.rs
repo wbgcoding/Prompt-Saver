@@ -1463,6 +1463,8 @@ pub(crate) fn tour_should_be_marked_seen(has_prompts: bool, examples_seeded: boo
 // In-memory store, flushed to disk on mutations.
 pub(crate) struct Store {
     pub(crate) prompts: Vec<Prompt>,
+    // Kept under the store lock so a search sees the same committed rows as the library.
+    pub(crate) search_index: std::cell::RefCell<crate::search_index::SearchIndex>,
     // Prompts the user deleted, kept whole (media and version history untouched) until a real
     // purge. Newest-deleted first, like the other "most recent on top" lists.
     pub(crate) trash: Vec<Prompt>,
@@ -1480,6 +1482,10 @@ pub(crate) struct Store {
 }
 
 impl Store {
+    pub(crate) fn sync_search_index(&self) {
+        self.search_index.borrow_mut().sync(&self.prompts);
+    }
+
     // Void everything believed to be on disk, so the next save rewrites every row. The keys stay
     // (only the hashes go), so a row this process knew about is still deletable by the first
     // save. Mandatory wherever the tables change without going through write_rows: a wholesale

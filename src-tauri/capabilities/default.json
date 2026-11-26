@@ -26,6 +26,7 @@
     "core:window:allow-theme",
     "core:event:default",
     "allow-get-prompt",
+    "allow-search-prompts",
     "allow-add-prompt",
     "allow-seed-example-prompts",
     "allow-dismiss-example-prompts",

@@ -252,7 +252,7 @@ fn an_error_after_a_finished_run_starts_a_fresh_entry() {
 // gives the default.
 #[test]
 fn bg_tick_settings_fall_back_to_defaults_while_the_store_is_busy() {
-    let mut store = Store { prompts: Vec::new(), trash: Vec::new(), settings: Settings::default(), prompts_locked: false, written: Default::default() };
+    let mut store = Store { prompts: Vec::new(), trash: Vec::new(), settings: Settings::default(), prompts_locked: false, search_index: Default::default(), written: Default::default() };
     store.settings.ui_flags.insert("taskbarProgress".to_string(), false);
     let db: Db = Mutex::new(store);
     assert!(!bg_taskbar_progress_if_free(&db));

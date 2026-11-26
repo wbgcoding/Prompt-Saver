@@ -52,10 +52,10 @@ pub(super) fn load_store_headless_checked(dir: &Path) -> (Store, StoreHealth) {
         let mut settings = settings_opt.unwrap_or_default();
         settings.migrate();
         migrate_prompts(&mut prompts);
-        let store = Store { prompts, trash, settings, prompts_locked: decrypt_fails > 0 || settings_unreadable, written: std::cell::RefCell::new(written) };
+        let store = Store { prompts, trash, settings, prompts_locked: decrypt_fails > 0 || settings_unreadable, search_index: Default::default(), written: std::cell::RefCell::new(written) };
         (store, StoreHealth { settings_ok: !settings_unreadable, rows_unreadable: decrypt_fails > 0 })
     } else {
-        let store = Store { prompts: Vec::new(), trash: Vec::new(), settings: crate::Settings::default(), prompts_locked: true, written: std::cell::RefCell::new(WrittenRows::new()) };
+        let store = Store { prompts: Vec::new(), trash: Vec::new(), settings: crate::Settings::default(), prompts_locked: true, search_index: Default::default(), written: std::cell::RefCell::new(WrittenRows::new()) };
         (store, StoreHealth { settings_ok: false, rows_unreadable: true })
     }
 }

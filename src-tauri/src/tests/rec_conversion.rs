@@ -383,6 +383,7 @@ fn rec_bar_size_threshold_is_the_fixed_constant() {
         trash: Vec::new(),
         settings: Settings::default(),
         prompts_locked: false,
+        search_index: Default::default(),
         written: Default::default(),
     };
     assert_eq!(rec_bar::REC_BAR_SIZE_FROM_MB, 500.0);
@@ -398,6 +399,7 @@ fn unset_rec_max_mb_defaults_to_50000_at_both_readers() {
         trash: Vec::new(),
         settings: Settings::default(),
         prompts_locked: false,
+        search_index: Default::default(),
         written: Default::default(),
     };
     assert_eq!(ui_default("recMaxMb"), 50000.0);

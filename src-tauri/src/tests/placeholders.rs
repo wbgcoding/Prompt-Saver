@@ -90,7 +90,7 @@ fn every_inbound_path_upgrades_the_old_spelling() {
     // Trash: the entry comes back in the new spelling.
     let mut settings = Settings::default();
     settings.migrate();
-    let mut store = Store { prompts: Vec::new(), trash: Vec::new(), settings, prompts_locked: false, written: Default::default() };
+    let mut store = Store { prompts: Vec::new(), trash: Vec::new(), settings, prompts_locked: false, search_index: Default::default(), written: Default::default() };
     let mut t = test_prompt("t");
     t.id = "t1".into();
     t.text = "Old {#{x}#}".into();

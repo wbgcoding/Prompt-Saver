@@ -73,6 +73,7 @@ mod images;
 use images::*;
 
 mod prompts;
+mod search_index;
 use prompts::*;
 
 mod trash;
@@ -794,6 +795,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             prompts::get_prompt,
+            search_index::search_prompts,
             prompts::add_prompt,
             prompts::seed_example_prompts,
             prompts::dismiss_example_prompts,

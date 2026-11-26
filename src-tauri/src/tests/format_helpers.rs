@@ -3,7 +3,7 @@
 use super::*;
 
 fn fmt_store() -> Store {
-    Store { prompts: Vec::new(), trash: Vec::new(), settings: Settings::default(), prompts_locked: false, written: Default::default() }
+    Store { prompts: Vec::new(), trash: Vec::new(), settings: Settings::default(), prompts_locked: false, search_index: Default::default(), written: Default::default() }
 }
 
 fn fmt_scratch(tag: &str) -> PathBuf {

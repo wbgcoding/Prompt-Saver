@@ -461,7 +461,7 @@ fn imported(name: &str, file: &str, icon: &str) -> crate::import_export::Importe
 }
 
 fn empty_store() -> Store {
-    Store { prompts: Vec::new(), trash: Vec::new(), settings: Settings::default(), prompts_locked: false, written: Default::default() }
+    Store { prompts: Vec::new(), trash: Vec::new(), settings: Settings::default(), prompts_locked: false, search_index: Default::default(), written: Default::default() }
 }
 
 // A prompt file naming a local file outside the app's folders keeps the path, but the path is
