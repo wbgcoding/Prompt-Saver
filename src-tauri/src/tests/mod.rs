@@ -22,6 +22,22 @@ fn video_editor_source() -> String {
     .replace("\r\n", "\n")
 }
 
+// The floating windows live in several part files; source-text checks read them as one text.
+fn floating_source() -> String {
+    [
+        include_str!("../floating_basics.rs"),
+        include_str!("../floating_reveal.rs"),
+        include_str!("../floating_windows.rs"),
+        include_str!("../floating_layout.rs"),
+        include_str!("../floating_state.rs"),
+        include_str!("../floating_sync.rs"),
+        include_str!("../floating_resize.rs"),
+        include_str!("../floating_capture.rs"),
+    ]
+    .concat()
+    .replace("\r\n", "\n")
+}
+
 mod shots;
 mod asset_scope;
 mod ffmpeg_jobs;
