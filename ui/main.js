@@ -314,7 +314,9 @@ function bind() {
   // event on refusal: one toast, the same wording every time, instead of
   // each action failing quietly in its own different way.
   listen("data-dir-readonly-write-blocked", (e) => {
-    toast(t("dataDirReadOnlyToast").replace("{host}", () => e.payload || dataDirLockStatus.otherHost || "?"));
+    const [host, newerDatabase] = e.payload;
+    const key = newerDatabase ? "errNewerDatabase" : "dataDirReadOnlyToast";
+    toast(t(key).replace("{host}", () => host || dataDirLockStatus.otherHost || "?"));
   });
   // This process took the data folder over from a machine that went away, and the backend
   // reloaded the library from disk: drop the read-only banner (the grid itself refetches on the

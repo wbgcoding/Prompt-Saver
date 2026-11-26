@@ -1497,6 +1497,7 @@ export default {
     errBackupTooLarge: "This backup is larger than 512 MB and was not restored",
     errStoreTooLargeForBackup: "The data store is larger than 512 MB and cannot be backed up",
     errBackupSchemaMismatch: "This file does not look like a {app} database and was not restored",
+    errNewerDatabase: "This data was saved by a newer {app}. Update the app to edit it; until then it opens read-only.",
     errCorruptBackup: "This backup file is damaged and was not restored",
     errBackupNotPicked: "Please pick the backup file again",
     errUnknownBackupFormat: "This backup file has an unknown format and was not restored",

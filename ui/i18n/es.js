@@ -1490,6 +1490,7 @@ export default {
     errBackupTooLarge: "Esta copia de seguridad supera los 512 MB y no se restauró",
     errStoreTooLargeForBackup: "El almacén de datos supera los 512 MB y no se puede respaldar",
     errBackupSchemaMismatch: "Este archivo no parece una base de datos de {app} y no se restauró",
+    errNewerDatabase: "Estos datos se guardaron con una versión más reciente de {app}. Actualiza la aplicación para editarlos; hasta entonces se abren solo en modo lectura.",
     errCorruptBackup: "Este archivo de copia de seguridad está dañado y no se restauró",
     errBackupNotPicked: "Vuelve a elegir el archivo de copia de seguridad",
     errUnknownBackupFormat: "Este archivo de copia de seguridad tiene un formato desconocido y no se restauró",

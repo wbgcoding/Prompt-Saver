@@ -1490,6 +1490,7 @@ export default {
     errBackupTooLarge: "Ta kopia zapasowa przekracza 512 MB i nie została przywrócona",
     errStoreTooLargeForBackup: "Magazyn danych przekracza 512 MB i nie można wykonać kopii zapasowej",
     errBackupSchemaMismatch: "Ten plik nie wygląda na bazę danych {app} i nie został przywrócony",
+    errNewerDatabase: "Te dane zostały zapisane w nowszej wersji aplikacji {app}. Zaktualizuj aplikację, aby je edytować; do tego czasu otwierają się tylko do odczytu.",
     errCorruptBackup: "Ten plik kopii zapasowej jest uszkodzony i nie został przywrócony",
     errBackupNotPicked: "Wybierz plik kopii zapasowej jeszcze raz",
     errUnknownBackupFormat: "Ten plik kopii zapasowej ma nieznany format i nie został przywrócony",

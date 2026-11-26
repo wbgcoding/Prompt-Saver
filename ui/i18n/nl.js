@@ -1490,6 +1490,7 @@ export default {
     errBackupTooLarge: "Deze back-up is groter dan 512 MB en is niet hersteld",
     errStoreTooLargeForBackup: "De gegevensopslag is groter dan 512 MB en kan niet worden geback-upt",
     errBackupSchemaMismatch: "Dit bestand lijkt geen {app}-database te zijn en is niet hersteld",
+    errNewerDatabase: "Deze gegevens zijn opgeslagen door een nieuwere versie van {app}. Werk de app bij om ze te bewerken; tot die tijd worden ze alleen-lezen geopend.",
     errCorruptBackup: "Dit back-upbestand is beschadigd en is niet teruggezet",
     errBackupNotPicked: "Kies het back-upbestand opnieuw",
     errUnknownBackupFormat: "Dit back-upbestand heeft een onbekend formaat en is niet teruggezet",

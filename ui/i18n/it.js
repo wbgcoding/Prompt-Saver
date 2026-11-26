@@ -1490,6 +1490,7 @@ export default {
     errBackupTooLarge: "Questo backup supera i 512 MB e non è stato ripristinato",
     errStoreTooLargeForBackup: "L'archivio dati supera i 512 MB e non può essere sottoposto a backup",
     errBackupSchemaMismatch: "Questo file non sembra un database di {app} e non è stato ripristinato",
+    errNewerDatabase: "Questi dati sono stati salvati da una versione più recente di {app}. Aggiorna l'app per modificarli; fino ad allora si aprono in sola lettura.",
     errCorruptBackup: "Questo file di backup è danneggiato e non è stato ripristinato",
     errBackupNotPicked: "Scegli di nuovo il file di backup",
     errUnknownBackupFormat: "Questo file di backup ha un formato sconosciuto e non è stato ripristinato",

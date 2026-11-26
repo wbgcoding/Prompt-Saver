@@ -136,6 +136,10 @@ pub(crate) fn run_standalone_with(resolve_dir: impl FnOnce() -> PathBuf, argv: &
         return 0;
     }
     let dir = resolve_dir();
+    if writes_data_folder(&cmd) && crate::db_schema_is_newer(&dir.join("data.db")) {
+        errln(format_args!("{}", crate::newer_db_message()));
+        return 3;
+    }
     let (store, health) = load_store_headless_checked(&dir);
     // Only a command that writes claims the folder. A read claimed it too and left a lock naming a
     // process that was gone a moment later, which held the app's next start read-only on this
@@ -322,6 +326,9 @@ pub(super) async fn run_in_process_inner(app: &AppHandle, argv: Vec<String>, cwd
         Parsed::Help(text) => return (0, format!("{text}\n"), String::new()),
         Parsed::Run(cmd) => cmd,
     };
+    if writes_data_folder(&cmd) && crate::newer_database() {
+        return (3, String::new(), format!("{}\n", crate::newer_db_message()));
+    }
     if matches!(cmd, Cmd::Version) {
         return (0, format!("{} {}\n", crate::brand::DISPLAY_NAME, env!("CARGO_PKG_VERSION")), String::new());
     }

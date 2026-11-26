@@ -1490,6 +1490,7 @@ export default {
     errBackupTooLarge: "Bu yedek 512 MB'tan büyük olduğu için geri yüklenmedi",
     errStoreTooLargeForBackup: "Veri deposu 512 MB'tan büyük olduğu için yedeklenemiyor",
     errBackupSchemaMismatch: "Bu dosya bir {app} veritabanına benzemiyor ve geri yüklenmedi",
+    errNewerDatabase: "Bu veriler {app} uygulamasının daha yeni bir sürümüyle kaydedildi. Düzenlemek için uygulamayı güncelle; o zamana kadar yalnızca okunur olarak açılır.",
     errCorruptBackup: "Bu yedek dosyası bozuk ve geri yüklenmedi",
     errBackupNotPicked: "Lütfen yedek dosyasını yeniden seçin",
     errUnknownBackupFormat: "Bu yedek dosyasının biçimi bilinmiyor ve geri yüklenmedi",

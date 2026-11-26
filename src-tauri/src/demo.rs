@@ -178,13 +178,7 @@ pub(crate) fn build_demo_store(dir: &Path, ffmpeg: Option<&Path>, lang: &str) ->
     fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     // Written unconditionally, whatever the cleanup above did or did not remove.
     fs::write(dir.join(DEMO_MARKER_FILE), b"").map_err(|e| e.to_string())?;
-    // Not db_conn_at(): its schema-init guard runs once per process, right for the app's single
-    // real connection but it would skip creating the tables here whenever another store was
-    // opened first (every test in this file, a session that enters demo mode twice).
-    let mut conn = Connection::open(dir.join("data.db")).map_err(|e| e.to_string())?;
-    if !db_conn_init_schema(&conn) {
-        return Err("could not prepare the demo store".to_string());
-    }
+    let mut conn = db_conn_at(dir).ok_or_else(|| "could not prepare the demo store".to_string())?;
     let mut written = WrittenRows::new();
     let prompts = demo_prompts(dir, ffmpeg, lang);
     let has_video = prompts.iter().any(|p| p.id == "demo-video");

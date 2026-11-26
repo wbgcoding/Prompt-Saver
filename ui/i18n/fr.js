@@ -1494,6 +1494,7 @@ export default {
     errBackupTooLarge: "Cette sauvegarde dépasse 512 Mo et n'a pas été restaurée",
     errStoreTooLargeForBackup: "Le magasin de données dépasse 512 Mo et ne peut pas être sauvegardé",
     errBackupSchemaMismatch: "Ce fichier ne ressemble pas à une base de données {app} et n'a pas été restauré",
+    errNewerDatabase: "Ces données ont été enregistrées par une version plus récente de {app}. Mettez l'application à jour pour les modifier ; d'ici là, elles s'ouvrent en lecture seule.",
     errCorruptBackup: "Ce fichier de sauvegarde est endommagé et n'a pas été restauré",
     errBackupNotPicked: "Veuillez choisir à nouveau le fichier de sauvegarde",
     errUnknownBackupFormat: "Ce fichier de sauvegarde a un format inconnu et n'a pas été restauré",

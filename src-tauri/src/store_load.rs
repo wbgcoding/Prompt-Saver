@@ -253,7 +253,9 @@ fn load_store_inner(app: &AppHandle) -> Store {
         let mut settings_defaulted = settings_opt.is_none();
         // Empty DB but legacy JSON present: import it once. A corrupt settings row must not count
         // as "nothing here yet", or an unrelated legacy JSON file would paper over SETTINGS_LOCKED.
-        if prompts.is_empty() && settings_opt.is_none() && !settings_unreadable && decrypt_fails == 0 {
+        // A newer database may hold data in places this version cannot read, so nothing is imported over it.
+        let use_legacy_json = !newer_database();
+        if use_legacy_json && prompts.is_empty() && settings_opt.is_none() && !settings_unreadable && decrypt_fails == 0 {
             let j_settings_r: SealedRead<Settings> = read_sealed_json(&dir.join("settings.json"));
             let j_prompts_r: SealedRead<Vec<Prompt>> = read_sealed_json(&dir.join("prompts.json"));
             // An unreadable legacy file (wrong Windows account, corruption) is not "nothing to
@@ -284,7 +286,7 @@ fn load_store_inner(app: &AppHandle) -> Store {
                 prompts = j_prompts;
                 settings = j_settings;
             }
-        } else {
+        } else if use_legacy_json {
             // prompts.json and settings.json otherwise exist only as a fallback from a failed DB write
             // earlier, deleted once the DB accepts the data again. Their presence means the DB never
             // got that change, so the file is the truth. Retry the write; if the DB still refuses, keep

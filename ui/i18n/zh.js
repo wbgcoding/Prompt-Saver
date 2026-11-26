@@ -1490,6 +1490,7 @@ export default {
     errBackupTooLarge: "此备份超过 512 MB，未能恢复",
     errStoreTooLargeForBackup: "数据存储超过 512 MB，无法备份",
     errBackupSchemaMismatch: "此文件看起来不是 {app} 的数据库，未能恢复",
+    errNewerDatabase: "这些数据由较新版本的 {app} 保存。请更新应用后再编辑；在此之前将以只读方式打开。",
     errCorruptBackup: "此备份文件已损坏，未能还原",
     errBackupNotPicked: "请重新选择备份文件",
     errUnknownBackupFormat: "此备份文件的格式未知，未能还原",

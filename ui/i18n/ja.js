@@ -1490,6 +1490,7 @@ export default {
     errBackupTooLarge: "このバックアップは512MBを超えるため復元されませんでした",
     errStoreTooLargeForBackup: "データストアが512MBを超えているため、バックアップできません",
     errBackupSchemaMismatch: "このファイルは{app}のデータベースではないようなので、復元されませんでした",
+    errNewerDatabase: "このデータは新しいバージョンの{app}で保存されました。編集するにはアプリを更新してください。それまでは読み取り専用で開きます。",
     errCorruptBackup: "このバックアップファイルは壊れているため、復元されませんでした",
     errBackupNotPicked: "バックアップファイルをもう一度選んでください",
     errUnknownBackupFormat: "このバックアップファイルは形式が不明なため、復元されませんでした",

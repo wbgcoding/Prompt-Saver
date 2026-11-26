@@ -70,9 +70,10 @@ export function assignSettingsWriteFailed(v) { settingsWriteFailed = v; }
 // Whether another machine's fresh lock on the data folder makes this process read-only, and
 // which machine. Decided once at load (or right after set_data_dir points at a new folder);
 // nothing changes it mid-session, so a poll at those two moments is enough.
-export let dataDirLockStatus = { readOnly: false, otherHost: null, unreachableDir: null };
+const writableDataDirStatus = { readOnly: false, otherHost: null, unreachableDir: null, newerDatabase: false };
+export let dataDirLockStatus = writableDataDirStatus;
 export async function refreshDataDirLock() {
-  dataDirLockStatus = (await invoke("data_dir_lock_status").catch(() => null)) || { readOnly: false, otherHost: null, unreachableDir: null };
+  dataDirLockStatus = (await invoke("data_dir_lock_status").catch(() => null)) || writableDataDirStatus;
   renderDataDirReadOnlyBanner();
   if (!$("settings-expert").classList.contains("hidden")) renderExpert();
 }
@@ -90,7 +91,8 @@ export function renderDataDirReadOnlyBanner() {
   const banner = $("data-dir-readonly-banner");
   if (!banner) { syncBannerStack(); return; }
   if (!dataDirLockStatus.readOnly) { banner.classList.add("hidden"); syncBannerStack(); return; }
-  setStatusText($("data-dir-readonly-text"), "dataDirReadOnlyBanner", "host", dataDirLockStatus.otherHost || "?");
+  const key = dataDirLockStatus.newerDatabase ? "errNewerDatabase" : "dataDirReadOnlyBanner";
+  setStatusText($("data-dir-readonly-text"), key, "host", dataDirLockStatus.otherHost || "?");
   banner.classList.remove("hidden");
   syncBannerStack();
 }

@@ -23,6 +23,7 @@ pub(crate) struct DdlockGuard {
     was_readonly: bool,
     was_owned: bool,
     was_host: Option<String>,
+    was_newer: bool,
 }
 impl DdlockGuard {
     pub(crate) fn capture() -> Self {
@@ -31,6 +32,7 @@ impl DdlockGuard {
             was_readonly: DATA_DIR_READONLY.load(Ordering::Relaxed),
             was_owned: DATA_DIR_LOCK_OWNED.load(Ordering::Relaxed),
             was_host: DATA_DIR_LOCK_HOST.lock().unwrap_or_else(|e| e.into_inner()).clone(),
+            was_newer: newer_database(),
         }
     }
 }
@@ -39,6 +41,7 @@ impl Drop for DdlockGuard {
         DATA_DIR_READONLY.store(self.was_readonly, Ordering::Relaxed);
         DATA_DIR_LOCK_OWNED.store(self.was_owned, Ordering::Relaxed);
         *DATA_DIR_LOCK_HOST.lock().unwrap_or_else(|e| e.into_inner()) = self.was_host.clone();
+        DATA_DIR_NEWER_DATABASE.store(self.was_newer, Ordering::Relaxed);
     }
 }
 

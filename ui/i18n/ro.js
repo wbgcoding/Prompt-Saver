@@ -1490,6 +1490,7 @@ export default {
     errBackupTooLarge: "Această copie de rezervă depășește 512 MB și nu a fost restaurată",
     errStoreTooLargeForBackup: "Depozitul de date depășește 512 MB și nu poate fi copiat de rezervă",
     errBackupSchemaMismatch: "Acest fișier nu pare a fi o bază de date {app} și nu a fost restaurat",
+    errNewerDatabase: "Aceste date au fost salvate de o versiune mai nouă a {app}. Actualizează aplicația pentru a le edita; până atunci se deschid doar pentru citire.",
     errCorruptBackup: "Acest fișier de backup este deteriorat și nu a fost restaurat",
     errBackupNotPicked: "Alege din nou fișierul de backup",
     errUnknownBackupFormat: "Acest fișier de backup are un format necunoscut și nu a fost restaurat",

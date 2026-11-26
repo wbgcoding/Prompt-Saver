@@ -8,9 +8,9 @@ use super::*;
 // folder from APPDATA/portable detection. Those touch process-global state
 // (env vars, the exe's own folder) that a parallel test run must not poke,
 // so the directory is passed in here rather than faked through them.
-// db_conn_at() runs the schema batch once per data folder, so a fresh TempDir
-// per test would get its tables anyway; creating them here first keeps the
-// tests that open the file directly independent of that.
+// db_conn_at() migrates the file on open, so a fresh TempDir per test would get
+// its tables anyway; creating them here first keeps the tests that open the
+// file directly independent of that.
 pub(super) fn ensure_test_schema(dir: &Path) {
     let conn = rusqlite::Connection::open(dir.join("data.db")).expect("open db for test schema");
     assert!(crate::db_conn_init_schema(&conn), "schema init failed for test directory");

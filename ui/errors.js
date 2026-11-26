@@ -21,6 +21,7 @@ export const ERROR_MSG_KEYS = {
   "backup expands to more than 512 MB": "errBackupTooLarge",
   "store-too-large-for-backup": "errStoreTooLargeForBackup",
   "backup-schema-mismatch": "errBackupSchemaMismatch",
+  "newer-database": "errNewerDatabase",
   "not in a folder": "errNotInFolder",
   "not a member of this folder": "errNotFolderMember",
   "color picker is off": "errColorPickerOff",

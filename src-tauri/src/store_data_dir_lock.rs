@@ -54,6 +54,18 @@ pub(crate) fn write_data_dir_lock(path: &Path, info: &DataDirLockInfo) -> bool {
 
 pub(crate) static DATA_DIR_READONLY: AtomicBool = AtomicBool::new(false);
 pub(crate) static DATA_DIR_LOCK_HOST: Mutex<Option<String>> = Mutex::new(None);
+pub(crate) static DATA_DIR_NEWER_DATABASE: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn newer_database() -> bool {
+    DATA_DIR_NEWER_DATABASE.load(Ordering::Relaxed)
+}
+
+pub(crate) fn mark_newer_database() {
+    DATA_DIR_NEWER_DATABASE.store(true, Ordering::Relaxed);
+    DATA_DIR_READONLY.store(true, Ordering::Relaxed);
+    DATA_DIR_LOCK_OWNED.store(false, Ordering::Relaxed);
+    *DATA_DIR_LOCK_HOST.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
 
 // Set by restore_backup after its swap and before the relaunch. From then on nothing may
 // write: the in-memory store is the one being replaced, so a write (the exit flush, a settings
@@ -321,7 +333,13 @@ fn claim_with_process_state(dir: &Path) -> LockOutcome {
 pub(crate) fn acquire_data_dir_lock(dir: &Path) {
     *DATA_DIR_LOCK_WATCH.lock().unwrap_or_else(|e| e.into_inner()) = None;
     DATA_DIR_LOCK_OWNED.store(false, Ordering::Relaxed);
+    // A newer store must remain untouched, including its folder lock.
+    if db_schema_is_newer(&dir.join("data.db")) {
+        mark_newer_database();
+        return;
+    }
     apply_lock_outcome(claim_with_process_state(dir));
+    DATA_DIR_NEWER_DATABASE.store(false, Ordering::Relaxed);
 }
 
 // Scheduler tick. An owner reads the lock first and gives up the folder when it names
@@ -331,6 +349,9 @@ pub(crate) fn acquire_data_dir_lock(dir: &Path) {
 // store in memory is still the one loaded before the old owner's last changes, so the
 // read-only flag stays up until reload_after_takeover() has replaced the store.
 pub(crate) fn refresh_data_dir_lock(dir: &Path) -> bool {
+    if newer_database() {
+        return false;
+    }
     let path = data_dir_lock_path(dir);
     if DATA_DIR_LOCK_OWNED.load(Ordering::Relaxed) {
         let host = local_host_name();
@@ -414,6 +435,7 @@ impl Drop for ReloadSaveBlock {
 pub(crate) struct DataDirLockStatus {
     pub(crate) read_only: bool,
     pub(crate) other_host: Option<String>,
+    pub(crate) newer_database: bool,
     // The custom data folder the app could not reach at startup, so this session runs on
     // the default folder.
     pub(crate) unreachable_dir: Option<String>,
@@ -425,6 +447,7 @@ pub(crate) fn data_dir_lock_status() -> DataDirLockStatus {
     DataDirLockStatus {
         read_only: DATA_DIR_READONLY.load(Ordering::Relaxed),
         other_host: DATA_DIR_LOCK_HOST.lock().unwrap_or_else(|e| e.into_inner()).clone(),
+        newer_database: newer_database(),
         unreachable_dir: unreachable_data_dir(),
     }
 }
@@ -455,7 +478,7 @@ pub(crate) fn data_dir_write_blocked(app: &AppHandle) -> bool {
         return false;
     }
     let host = DATA_DIR_LOCK_HOST.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    let _ = app.emit("data-dir-readonly-write-blocked", host);
+    let _ = app.emit("data-dir-readonly-write-blocked", (host, newer_database()));
     true
 }
 
