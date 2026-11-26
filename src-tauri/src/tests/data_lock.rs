@@ -1684,9 +1684,9 @@ fn every_read_only_gated_writer_uses_the_write_connection() {
         assert!(b.contains("db_conn_write(") && !b.contains("db_conn(&app)"), "{file}::{name} must write through db_conn_write");
     }
     assert!(body(watch, "on_clipboard_update").contains("db_conn_write("), "the clipboard watcher writes through db_conn_write");
-    let lib = include_str!("../lib.rs");
-    let guard = lib.find("if !DATA_DIR_READONLY.load(Ordering::Relaxed) {").expect("read-only guard in setup");
-    assert!(lib.find("cleanup_incomplete_backups(&backups_dir").unwrap() > guard, "backup cleanup runs inside the read-only guard");
+    let startup = include_str!("../startup.rs");
+    let guard = startup.find("if !DATA_DIR_READONLY.load(Ordering::Relaxed) {").expect("read-only guard in setup");
+    assert!(startup.find("cleanup_incomplete_backups(&backups_dir").unwrap() > guard, "backup cleanup runs inside the read-only guard");
 }
 
 // The owner clears takeover markers on its second refresh beat. The beat counter is process-wide,

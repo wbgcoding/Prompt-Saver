@@ -499,8 +499,8 @@ fn old_pdfium_copies_in_the_shared_temp_folder_are_removed_once_at_start() {
     remove_old_temp_pdfium_in(&root.join("absent"));
     let _ = fs::remove_dir_all(&root);
     // The start-up setup runs the pass, and the snip sweep comment names where the copy lives now.
-    let lib = source!("../lib.rs");
-    assert!(lib.contains("remove_old_temp_pdfium()"));
+    let startup = source!("../startup.rs");
+    assert!(startup.contains("remove_old_temp_pdfium()"));
     let snip = source!("../snip.rs");
     assert!(!snip.contains("next to the versioned pdfium cache"), "the comment no longer places the cache in TEMP");
 }
