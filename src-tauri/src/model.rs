@@ -510,8 +510,7 @@ pub(crate) const FLOAT_IMG: f64 = 400.0; // square box for image pills: S 300 / 
 pub(crate) const MAX_FLOAT_FOLDERS: usize = 100;
 pub(crate) const MAX_FOLDER_NAME: usize = 40;
 pub(crate) const FOLDER_BOX: f64 = 96.0; // collapsed folder icon (square, logical px at scale 1)
-// Brand-owned identifiers: every product name in the Rust code comes from src/brand.rs,
-// which tools/brand.js writes from brands/<brand>.json.
+// Product identifiers: every product name in the Rust code comes from src/brand.rs.
 pub(crate) const AUTOSTART_KEY: &str = brand::AUTOSTART_KEY;
 // Local data folder under %APPDATA%\Roaming, used by the pre-app panic hook (no AppHandle)
 // and the store path; deliberately not the bundle identifier.

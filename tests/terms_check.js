@@ -1,23 +1,8 @@
-// Fork vocabulary check.
-//
-// The shipped texts name the unit this app stores ("prompt", and its forms in each
-// language). A brand that calls it something else supplies a per-language table of
-// those forms in brands/<slug>.json → terms.forms.
-//
-// Contract, and what this enforces:
-//   * a language listed in terms.forms must cover EVERY form that appears in that
-//     language's strings: a half-translated language would ship a mixed sentence;
-//   * a form that must stay as it is (the "promt/prompt" typo example) is mapped to
-//     itself, so leaving it alone is a decision, not an oversight;
-//   * languages not listed are reported as still to do, and do not fail the run.
-//
-// Run:  node tests/terms_check.js      Exit: 0 = clean, 1 = problems.
-const fs = require("fs");
+// Terms check: the shipped texts name the unit this app stores ("prompt", and its
+// forms in each language). Run:  node tests/terms_check.js   Exit: 0 = clean, 1 = problems.
 const path = require("path");
-const vm = require("vm");
 
 const REPO = path.resolve(__dirname, "..");
-const UI = path.join(REPO, "ui");
 
 // How the unit is written in each language TODAY. Not derived: Polish and Romanian
 // inflect it, Turkish agglutinates, and Chinese has a near-miss word (提示 = "hint")
@@ -82,30 +67,10 @@ function formsIn(lang) {
 
 const problems = [];
 const notes = [];
-const brands = fs.readdirSync(path.join(REPO, "brands")).filter((f) => f.endsWith(".json"));
 
-for (const file of brands) {
-  const slug = file.replace(/\.json$/, "");
-  const b = JSON.parse(fs.readFileSync(path.join(REPO, "brands", file), "utf8"));
-  if (!b.terms) continue; // this brand's own word is the one the texts already use
-  if (!b.terms.item || !b.terms.itemPlural) {
-    problems.push(`${slug}: terms needs both item and itemPlural`);
-  }
-  const forms = b.terms.forms || {};
-  const todo = [];
-  for (const lang of Object.keys(FAMILY)) {
-    const found = formsIn(lang);
-    if (!found.size) continue;
-    if (!forms[lang]) { todo.push(`${lang} (${found.size} form(s))`); continue; }
-    const missing = [...found].filter((f) => !(f in forms[lang]));
-    for (const m of missing) problems.push(`${slug}: ${lang} leaves "${m}" untranslated`);
-    // A multi-word key is a context override ("eines Prompts" → genitive), matched
-    // before the bare form. It is meant not to appear on its own.
-    const spare = Object.keys(forms[lang])
-      .filter((f) => !f.includes(" ") && !found.has(f));
-    for (const sp of spare) notes.push(`${slug}: ${lang} maps "${sp}", which no string contains`);
-  }
-  if (todo.length) notes.push(`${slug}: still to translate: ${todo.join(", ")}`);
+for (const lang of Object.keys(FAMILY)) {
+  const found = formsIn(lang);
+  if (found.size) notes.push(`${lang}: ${found.size} form(s) of the word in use`);
 }
 
 for (const n of notes) console.log("note:", n);
