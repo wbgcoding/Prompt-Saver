@@ -382,17 +382,19 @@ export function updateSecretToggleUi(mode, secret, copyImage, filePath) {
 
 // Ensures the vault has a live session key, asking to set one up on first use
 // or to unlock it otherwise. Returns false on cancel or a wrong password --
-// the caller must not proceed with anything that needs the key.
-export async function ensureSecretVaultUnlocked() {
+// the caller must not proceed with anything that needs the key. `offerRecovery: false` leaves
+// out the offer to save a recovery file (the caller asks for one itself).
+export async function ensureSecretVaultUnlocked({ offerRecovery = true } = {}) {
   const status = await invoke("secret_vault_status").catch(() => null);
   if (!status) return false;
   if (status.unlocked) return true;
-  const pw = await confirmDialog(
+  const answer = await confirmDialog(
     status.configured
       ? {
           title: t("secretUnlockTitle"),
           message: t("secretUnlockMsg"),
           confirmLabel: t("secretUnlockConfirmBtn"),
+          altLabel: status.recovery ? t("secretUnlockWithFile") : undefined,
           input: { type: "password", placeholder: t("secretPasswordPh") },
           danger: false,
         }
@@ -405,17 +407,68 @@ export async function ensureSecretVaultUnlocked() {
           danger: false,
         }
   );
+  if (answer && answer.alt) return unlockWithRecoveryFile();
+  const pw = answer;
   if (!pw) return false;
   try {
     await invoke("secret_vault_unlock", { password: pw });
-    // Refetch so the tiles drop their lock badges and the cache holds the
-    // readable text, even when the caller's dialog is then cancelled.
-    renderGrid().catch(() => {});
-    return true;
   } catch (e) {
     toast(t("secretWrongPassword"));
     return false;
   }
+  // Refetch so the tiles drop their lock badges and the cache holds the
+  // readable text, even when the caller's dialog is then cancelled.
+  renderGrid().catch(() => {});
+  // A new vault is offered a recovery file right away, an older one once.
+  if (offerRecovery && (!status.configured || (!status.recovery && !status.recovery_offered))) await offerRecoverySave();
+  return true;
+}
+
+// Asks the backend to write a recovery key file (it opens the save dialog itself, so the key
+// never reaches this window). Resolves true once the file is saved; a cancelled dialog is silent.
+export async function saveSecretRecoveryKey() {
+  try {
+    await invoke("secret_recovery_save");
+    toast(t("secretRecoverySaved"));
+    return true;
+  } catch (e) {
+    if (String(e) !== "canceled") errToast(e);
+    return false;
+  }
+}
+
+async function offerRecoverySave() {
+  const save = await confirmDialog({
+    title: t("secretRecoveryOfferTitle"),
+    message: t("secretRecoveryOfferMsg"),
+    confirmLabel: t("secretRecoverySave"),
+    cancelLabel: t("secretRecoveryLater"),
+    danger: false,
+  });
+  await invoke("secret_recovery_offered").catch(() => {});
+  if (save) await saveSecretRecoveryKey();
+}
+
+// The way back in after a forgotten password: a new password first, then the backend asks for
+// the recovery file and opens the vault with it. The old password stops working.
+async function unlockWithRecoveryFile() {
+  const pw = await confirmDialog({
+    title: t("secretRecoveryNewPwTitle"),
+    message: t("secretRecoveryNewPwMsg"),
+    confirmLabel: t("secretRecoveryPickBtn"),
+    input: { type: "password", placeholder: t("secretPasswordPh") },
+    danger: false,
+  });
+  if (!pw || typeof pw !== "string") return false;
+  try {
+    await invoke("secret_recovery_unlock", { newPassword: pw });
+  } catch (e) {
+    if (String(e) !== "canceled") errToast(e);
+    return false;
+  }
+  toast(t("secretRecoveryUnlocked"));
+  renderGrid().catch(() => {});
+  return true;
 }
 
 // The one click handler for the editor's confidential toggle, on or off: both directions

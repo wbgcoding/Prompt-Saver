@@ -1100,7 +1100,8 @@ fn import_truncates_an_over_long_note_on_a_char_boundary() {
 fn backup_export_writers_use_the_strict_replace() {
     let src = include_str!("../vault.rs");
     assert!(!src.contains("write_bytes_atomic(&path"), "a backup export must not fall back to an in-place write");
-    assert_eq!(src.matches("write_bytes_atomic_strict(&path").count(), 2);
+    // The two backup exports and the recovery key file.
+    assert_eq!(src.matches("write_bytes_atomic_strict(&path").count(), 3);
 }
 
 #[test]

@@ -783,8 +783,12 @@ Its text and any variants are then encrypted with a vault password, asked
 once per session the first time a confidential prompt is opened or copied,
 and forgotten again on quit or after an idle timeout set in the expert menu
 (default: 15 minutes). Forgetting the vault password means those entries
-are lost for good: there is no recovery, and the setup dialog says so before
-it lets you continue. While the vault is locked, a confidential tile shows a
+are lost for good, unless a recovery key file was saved: the app offers to
+save one after the first setup, and the backup manager can save a new one at
+any time (it replaces the earlier file). "Unlock with recovery file" in the
+password dialog then sets a new password; the old one stops working and
+nothing is re-encrypted. The setup dialog says all this before it lets you
+continue. While the vault is locked, a confidential tile shows a
 redacted bar instead of its name, does not copy, and is left out of search.
 It is also left out of Markdown sync, and out of a plain export by default;
 exporting offers a choice to keep it encrypted instead, and a full backup
@@ -1589,9 +1593,13 @@ Tresor-Passwort verschlüsselt, das einmal je Sitzung abgefragt wird, sobald
 zum ersten Mal ein vertraulicher Prompt geöffnet oder kopiert wird, und beim
 Beenden oder nach einer im Expertenmenü einstellbaren Ruhezeit wieder
 vergessen wird (Vorgabe: 15 Minuten). Ein vergessenes Tresor-Passwort
-bedeutet den endgültigen Verlust dieser Einträge: Es gibt keine
-Wiederherstellung, und der Einrichtungsdialog sagt das, bevor er weitermachen
-lässt. Solange der Tresor gesperrt ist, zeigt eine vertrauliche Kachel einen
+bedeutet den endgültigen Verlust dieser Einträge, außer es wurde eine
+Wiederherstellungsdatei gespeichert: Die App bietet das nach der ersten
+Einrichtung an, und die Sicherungsverwaltung kann jederzeit eine neue speichern
+(sie ersetzt die frühere Datei). "Mit Wiederherstellungsdatei entsperren" im
+Passwortdialog setzt damit ein neues Passwort; das alte funktioniert dann nicht
+mehr, und nichts wird neu verschlüsselt. Der Einrichtungsdialog sagt das, bevor
+er weitermachen lässt. Solange der Tresor gesperrt ist, zeigt eine vertrauliche Kachel einen
 abgedeckten Balken statt ihres Namens, kopiert nicht und bleibt bei der Suche
 außen vor. Sie bleibt auch bei der Markdown-Synchronisierung außen vor und
 wird bei einem einfachen Export standardmäßig ausgelassen; der Export bietet

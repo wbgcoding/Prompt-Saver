@@ -634,7 +634,7 @@ fn a_full_import_that_switches_ocr_index_off_erases_prompt_and_trash_text() {
 
 #[test]
 fn the_generic_text_setter_refuses_every_row_with_a_dedicated_writer() {
-    for k in ["remoteAllowedRanges", "remotePasswordHash", "backupPw", "secretVaultSalt", "secretVaultVerify", "remoteTlsKey", "screenshotDir", "syncDir"] {
+    for k in ["remoteAllowedRanges", "remotePasswordHash", "backupPw", "secretVaultSalt", "secretVaultVerify", "secretVaultWrap", "secretVaultRecovery", "remoteTlsKey", "screenshotDir", "syncDir"] {
         assert!(is_generic_text_write_denied(k), "{k} must not be writable generically");
     }
     for k in ["recentSearches", "pinnedSearches", "varDefaults", "pickHistory"] {

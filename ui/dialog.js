@@ -62,7 +62,8 @@ let confirmCleanup = null;
 // button.
 // `altLabel` adds a third choice between Cancel and confirm and resolves to the string
 // "alt": a question with two ways to go ahead (delete the old sync folder, keep it) plus
-// the way out. `altDanger` gives it the red text of a destructive choice.
+// the way out. With an `input` the alt answer is the object `{ alt: true }`, so it can never be
+// mistaken for a typed text. `altDanger` gives it the red text of a destructive choice.
 // `focusCancel` puts the initial focus on Cancel, so a stray Enter declines a destructive question.
 function showConfirmDialog({ title, message, confirmLabel, cancelLabel, altLabel, altDanger = false, icon, input, checkboxes, checkboxesOptional = false, danger = true, oneButton = false, focusCancel = false }, onClosed) {
   // Restored once this dialog resolves, so a keyboard user's next Tab
@@ -154,7 +155,7 @@ function showConfirmDialog({ title, message, confirmLabel, cancelLabel, altLabel
     const onOk = () => finish(true);
     const onCancel = () => finish(false);
     // The third choice is its own answer, never true and never the cancel answer.
-    const onAlt = () => done("alt");
+    const onAlt = () => done(input ? { alt: true } : "alt");
     const onBg = (e) => { if (e.target === root) finish(false); };
     const onKey = (e) => { if (e.key === "Enter" && !e.isComposing && !ok.disabled) { e.preventDefault(); finish(true); } };
     const onEye = () => {

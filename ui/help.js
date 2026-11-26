@@ -609,11 +609,11 @@ export const HELP_CONTENT = {
       howTo: [
         "Turn on confidential tiles in the expert menu.",
         "Tick \"Confidential\" in a tile's editor and save.",
-        "The first time, set a vault password and confirm that a lost password cannot be recovered.",
+        "The first time, set a vault password and save the recovery key file it offers.",
         "Later, enter the password once per session to view or copy those tiles.",
       ],
       whatHappens:
-        "The password is never stored. Forgetting it loses those tiles for good, there is no recovery. After the lock timeout the tiles lock again. An export that contains confidential tiles asks whether to keep them encrypted or leave them out. They are never written to the sync folder and never get an editor draft. Resetting settings keeps the vault, so the tiles stay readable.",
+        "The password is never stored. Forgetting it loses those tiles for good, unless you saved the recovery key: \"Unlock with recovery file\" in the password dialog sets a new password with it. Save a new key any time from the backup manager; it replaces the old one. After the lock timeout the tiles lock again. An export that contains confidential tiles asks whether to keep them encrypted or leave them out. They are never written to the sync folder and never get an editor draft. Resetting settings keeps the vault, so the tiles stay readable.",
       settings: ["Confidential tiles, lock after how many minutes: Expert menu → System & data → Privacy"],
       tip: "Write the vault password down somewhere safe before marking anything confidential.",
     },
@@ -1391,11 +1391,11 @@ export const HELP_CONTENT = {
       howTo: [
         "Vertrauliche Kacheln im Expertenmenü einschalten.",
         "Im Editor einer Kachel \"Vertraulich\" anhaken und speichern.",
-        "Beim ersten Mal ein Tresor-Passwort festlegen und bestätigen, dass ein verlorenes Passwort nicht wiederherstellbar ist.",
+        "Beim ersten Mal ein Tresor-Passwort festlegen und die angebotene Wiederherstellungsdatei speichern.",
         "Danach das Passwort einmal pro Sitzung eingeben, um diese Kacheln zu sehen oder zu kopieren.",
       ],
       whatHappens:
-        "Das Passwort wird nie gespeichert. Wer es vergisst, verliert diese Kacheln endgültig, es gibt keine Wiederherstellung. Nach der Sperrzeit sind die Kacheln wieder gesperrt. Ein Export mit vertraulichen Kacheln fragt, ob sie verschlüsselt bleiben oder weggelassen werden. Sie werden nie in den Sync-Ordner geschrieben und bekommen nie einen Editor-Entwurf. Das Zurücksetzen der Einstellungen behält den Tresor, die Kacheln bleiben also lesbar.",
+        "Das Passwort wird nie gespeichert. Wer es vergisst, verliert diese Kacheln endgültig, außer die Wiederherstellungsdatei wurde gespeichert: \"Mit Wiederherstellungsdatei entsperren\" im Passwortdialog setzt damit ein neues Passwort. Eine neue Datei lässt sich jederzeit in der Sicherungsverwaltung speichern, sie ersetzt die alte. Nach der Sperrzeit sind die Kacheln wieder gesperrt. Ein Export mit vertraulichen Kacheln fragt, ob sie verschlüsselt bleiben oder weggelassen werden. Sie werden nie in den Sync-Ordner geschrieben und bekommen nie einen Editor-Entwurf. Das Zurücksetzen der Einstellungen behält den Tresor, die Kacheln bleiben also lesbar.",
       settings: ["Vertrauliche Kacheln, Sperre nach wie vielen Minuten: Expertenmenü → System & Daten → Datenschutz"],
       tip: "Das Tresor-Passwort sicher notieren, bevor etwas als vertraulich markiert wird.",
     },

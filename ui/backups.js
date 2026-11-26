@@ -9,6 +9,7 @@ import { restoreClipInbox } from "./journal.js";
 import { runExportAll, runExportForOtherPc, runImportAll } from "./settingsPanel.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { confirmDialog, EYE_SVG } from "./dialog.js";
+import { ensureSecretVaultUnlocked, saveSecretRecoveryKey } from "./editor.js";
 import { wireClearButtons } from "./windowChrome.js";
 
 // ---- Backups & restore ----
@@ -487,6 +488,23 @@ export async function renderBackupPanel(body) {
   otherPcBtn.addEventListener("click", async () => { await runExportForOtherPc(); renderBackupPanel(body); });
   bindCard.append(bindInfo, otherPcBtn);
   body.appendChild(bindCard);
+
+  // A vault of confidential prompts has no reset: the recovery file is the only way back in
+  // after a forgotten password, so it can be saved again from here at any time.
+  const vault = flag("secretPrompts") ? await invoke("secret_vault_status").catch(() => null) : null;
+  if (vault && vault.configured) {
+    const recCard = card(t("backupSecRecovery"), "backup-bind-card");
+    const recInfo = document.createElement("p"); recInfo.className = "modal-hint"; recInfo.textContent = t("backupRecoveryInfo");
+    const recBtn = document.createElement("button");
+    recBtn.type = "button"; recBtn.id = "backup-recovery-save"; recBtn.className = "ghost-btn";
+    recBtn.dataset.settingRow = "backup-recovery-save";
+    recBtn.textContent = t("secretRecoverySave");
+    recBtn.addEventListener("click", async () => {
+      if (await ensureSecretVaultUnlocked({ offerRecovery: false })) await saveSecretRecoveryKey();
+    });
+    recCard.append(recInfo, recBtn);
+    body.appendChild(recCard);
+  }
 
   const set =document.createElement("div"); set.className = "backup-settings backup-card-grid";
   const left = card(t("backupSecSchedule"), "backup-schedule");

@@ -204,6 +204,24 @@ pub(crate) const SECRET_PW_MAX: usize = 128;
 pub(crate) const SECRET_SALT_KEY: &str = "secretVaultSalt";
 pub(crate) const SECRET_VERIFY_KEY: &str = "secretVaultVerify";
 pub(crate) const SECRET_VERIFY_MARKER: &str = "prompt-saver-secret-vault-ok";
+// More vault slots, neither a secret nor DPAPI-sealed (they must survive a Windows reinstall and
+// travel in backups with the salt). WRAP: the data key sealed under the password's key, present
+// once the password was reset through a recovery file (a vault older than that uses the
+// password's key as the data key directly). RECOVERY: the data key sealed under the random
+// recovery key whose only copy is the file the user saved. ASKED: the one-time offer to save
+// that file was shown.
+pub(crate) const SECRET_WRAP_KEY: &str = "secretVaultWrap";
+pub(crate) const SECRET_RECOVERY_KEY: &str = "secretVaultRecovery";
+pub(crate) const SECRET_RECOVERY_ASKED_KEY: &str = "secretVaultRecoveryAsked";
+const SECRET_VAULT_KEYS: [&str; 5] = [
+    SECRET_SALT_KEY,
+    SECRET_VERIFY_KEY,
+    SECRET_WRAP_KEY,
+    SECRET_RECOVERY_KEY,
+    SECRET_RECOVERY_ASKED_KEY,
+];
+const SECRET_RECOVERY_TAG: &str = "PSRK1:";
+const SECRET_RECOVERY_FILE_MAX: u64 = 4096;
 
 pub(crate) fn secret_derive_key(password: &str, salt: &[u8]) -> Result<SecretKey, String> {
     use argon2::Argon2;
@@ -441,6 +459,9 @@ pub(crate) struct SecretVaultStatus {
     // While unlocked with a timeout: how long until the key is dropped. The window schedules a
     // refetch for then, since the backend notices the expiry only when asked.
     pub(crate) remaining_secs: Option<u64>,
+    // A recovery file was saved for this vault / the offer to save one was already shown.
+    pub(crate) recovery: bool,
+    pub(crate) recovery_offered: bool,
 }
 
 #[tauri::command(async)]
@@ -460,7 +481,14 @@ pub(crate) fn secret_vault_status(state: State<Db>) -> SecretVaultStatus {
     } else {
         None
     };
-    SecretVaultStatus { configured, unlocked, remaining_secs }
+    let has_text = |k: &str| store.settings.ui_texts.get(k).map(|v| !v.is_empty()).unwrap_or(false);
+    SecretVaultStatus {
+        configured,
+        unlocked,
+        remaining_secs,
+        recovery: has_text(SECRET_RECOVERY_KEY),
+        recovery_offered: has_text(SECRET_RECOVERY_ASKED_KEY),
+    }
 }
 
 // Verifies a password against the stored salt and verifier and returns the key.
@@ -501,6 +529,130 @@ pub(crate) fn secret_vault_first_setup(
         return Err("save-failed".to_string());
     }
     Ok(true)
+}
+
+// Seals one 32-byte key under another: base64(nonce(12) | AES-256-GCM ciphertext). Used for the
+// password wrap and the recovery wrap; neither hides anything a wrong key could open.
+fn key_wrap(inner: &[u8; 32], outer: &[u8; 32]) -> Result<String, String> {
+    let mut nonce = [0u8; 12];
+    os_random(&mut nonce);
+    let ct = aead_seal(outer, nonce, inner).ok_or_else(|| "secret-seal-failed".to_string())?;
+    let mut out = Vec::with_capacity(nonce.len() + ct.len());
+    out.extend_from_slice(&nonce);
+    out.extend_from_slice(&ct);
+    Ok(base64_encode(&out))
+}
+
+// None for a wrong outer key, a changed byte or a value that is not a wrapped 32-byte key.
+fn key_unwrap(wrap_b64: &str, outer: &[u8; 32]) -> Option<SecretKey> {
+    let raw = base64_decode(wrap_b64);
+    if raw.len() < 12 {
+        return None;
+    }
+    let plain = zeroize::Zeroizing::new(aead_open(outer, &raw[..12], &raw[12..])?);
+    if plain.len() != 32 {
+        return None;
+    }
+    let mut key = SecretKey::new([0u8; 32]);
+    key.copy_from_slice(&plain);
+    Some(key)
+}
+
+// Verifies the password and returns the vault's data key: the password's own key for a vault
+// that was never reset, the key unwrapped with it afterwards.
+pub(crate) fn secret_vault_open(password: &str, salt_b64: &str, verify_b64: &str, wrap_b64: &str) -> Result<SecretKey, String> {
+    let kek = secret_vault_verify(password, salt_b64, verify_b64)?;
+    if wrap_b64.is_empty() {
+        return Ok(kek);
+    }
+    key_unwrap(wrap_b64, &kek).ok_or_else(|| "corrupt-vault".to_string())
+}
+
+// Puts `values` into the vault slots, runs `save`, and puts every slot back to what it held when
+// the save fails: no unlocked state may rest on rows that never reached disk.
+fn set_vault_rows(settings: &mut Settings, values: &[(&str, String)], save: impl FnOnce(&Settings) -> bool) -> Result<(), String> {
+    let old: Vec<(&str, Option<String>)> = values.iter().map(|(k, _)| (*k, settings.ui_texts.get(*k).cloned())).collect();
+    for (k, v) in values {
+        settings.ui_texts.insert((*k).to_string(), v.clone());
+    }
+    if save(settings) {
+        return Ok(());
+    }
+    for (k, prev) in old {
+        match prev {
+            Some(v) => { settings.ui_texts.insert(k.to_string(), v); }
+            None => { settings.ui_texts.remove(k); }
+        }
+    }
+    Err("save-failed".to_string())
+}
+
+// Replaces the vault's password: a new salt and verifier for the new password's key, and the
+// unchanged data key wrapped under it. Every sealed field keeps reading with the same key, and
+// the recovery wrap stays valid; the old password no longer verifies.
+pub(crate) fn secret_vault_set_password(
+    settings: &mut Settings,
+    data_key: &[u8; 32],
+    salt: &[u8],
+    kek: &[u8; 32],
+    save: impl FnOnce(&Settings) -> bool,
+) -> Result<(), String> {
+    let verify = secret_try_encrypt(SECRET_VERIFY_MARKER, kek)?;
+    let wrap = key_wrap(data_key, kek)?;
+    set_vault_rows(
+        settings,
+        &[(SECRET_SALT_KEY, base64_encode(salt)), (SECRET_VERIFY_KEY, verify), (SECRET_WRAP_KEY, wrap)],
+        save,
+    )
+}
+
+// Records a new recovery key for the vault: the data key sealed under it. An earlier recovery
+// file stops working, since its wrap is replaced.
+pub(crate) fn secret_recovery_store(
+    settings: &mut Settings,
+    data_key: &[u8; 32],
+    recovery: &[u8; 32],
+    save: impl FnOnce(&Settings) -> bool,
+) -> Result<(), String> {
+    let wrap = key_wrap(data_key, recovery)?;
+    set_vault_rows(settings, &[(SECRET_RECOVERY_KEY, wrap), (SECRET_RECOVERY_ASKED_KEY, "1".to_string())], save)
+}
+
+// The data key a recovery key opens. no-recovery: the vault has none stored; wrong-recovery: the
+// key belongs to another vault or an earlier file.
+pub(crate) fn secret_recovery_data_key(settings: &Settings, recovery: &[u8; 32]) -> Result<SecretKey, String> {
+    let wrap = settings.ui_texts.get(SECRET_RECOVERY_KEY).filter(|w| !w.is_empty()).ok_or_else(|| "no-recovery".to_string())?;
+    key_unwrap(wrap, recovery).ok_or_else(|| "wrong-recovery".to_string())
+}
+
+// The recovery file: a header that says what it is and one line with the key. Plain text on
+// purpose, so a user can read why it matters and keep it anywhere.
+pub(crate) fn recovery_file_bytes(recovery: &[u8; 32]) -> zeroize::Zeroizing<Vec<u8>> {
+    let mut text = zeroize::Zeroizing::new(String::new());
+    text.push_str(&format!("{} recovery key\n", brand::DISPLAY_NAME));
+    text.push_str("Anyone with this file can open your confidential prompts. Keep it safe and away from this PC.\n");
+    text.push_str(SECRET_RECOVERY_TAG);
+    text.push_str(&zeroize::Zeroizing::new(base64_encode(recovery)));
+    text.push('\n');
+    zeroize::Zeroizing::new(text.as_bytes().to_vec())
+}
+
+pub(crate) fn recovery_from_file(raw: &[u8]) -> Result<SecretKey, String> {
+    let bad = || "bad-recovery-file".to_string();
+    let text = zeroize::Zeroizing::new(std::str::from_utf8(raw).map_err(|_| bad())?.to_string());
+    let line = text
+        .trim_start_matches('\u{feff}')
+        .lines()
+        .map(str::trim)
+        .find_map(|l| l.strip_prefix(SECRET_RECOVERY_TAG))
+        .ok_or_else(bad)?;
+    let bytes = zeroize::Zeroizing::new(base64_decode(line));
+    if bytes.len() != 32 {
+        return Err(bad());
+    }
+    let mut key = SecretKey::new([0u8; 32]);
+    key.copy_from_slice(&bytes);
+    Ok(key)
 }
 
 // Converts a copy of one prompt to the requested confidential state, every field encrypted
@@ -657,12 +809,10 @@ pub(crate) async fn secret_vault_unlock(app: AppHandle, state: State<'_, Db>, pa
     }
     let read_meta = || {
         let store = lock(&state);
-        (
-            store.settings.ui_texts.get(SECRET_SALT_KEY).cloned().unwrap_or_default(),
-            store.settings.ui_texts.get(SECRET_VERIFY_KEY).cloned().unwrap_or_default(),
-        )
+        let text = |k: &str| store.settings.ui_texts.get(k).cloned().unwrap_or_default();
+        (text(SECRET_SALT_KEY), text(SECRET_VERIFY_KEY), text(SECRET_WRAP_KEY))
     };
-    let (mut salt_b64, mut verify_b64) = read_meta();
+    let (mut salt_b64, mut verify_b64, mut wrap_b64) = read_meta();
     let mut fresh_key: Option<SecretKey> = None;
     if salt_b64.is_empty() {
         let mut salt = [0u8; 16];
@@ -678,21 +828,27 @@ pub(crate) async fn secret_vault_unlock(app: AppHandle, state: State<'_, Db>, pa
         } else {
             // Another call set the vault up first: verify against what it stored instead of replacing its
             // salt.
-            (salt_b64, verify_b64) = read_meta();
+            (salt_b64, verify_b64, wrap_b64) = read_meta();
         }
     }
     let key = match fresh_key {
         Some(k) => k,
-        None => derive_off_thread(&password, move |pw| secret_vault_verify(pw, &salt_b64, &verify_b64)).await?,
+        None => derive_off_thread(&password, move |pw| secret_vault_open(pw, &salt_b64, &verify_b64, &wrap_b64)).await?,
     };
+    Ok(complete_unlock(&app, &state, key))
+}
+
+// Starts the session with the data key and does what every unlock does: seals plain rows of
+// confidential prompts and returns the state the window shows.
+fn complete_unlock(app: &AppHandle, state: &State<'_, Db>, key: SecretKey) -> AppState {
     *SECRET_SESSION.lock().unwrap_or_else(|e| e.into_inner()) = Some(SecretSession {
         key: key.clone(),
         unlocked_at: std::time::Instant::now(),
     });
     schedule_session_expiry(app.clone());
-    let mut store = lock(&state);
+    let mut store = lock(state);
     // Sealing rewrites (and drops undecodable) version rows: not in a folder another machine owns.
-    if let Some(mut conn) = db_conn_write(&app) {
+    if let Some(mut conn) = db_conn_write(app) {
         let all: Vec<Prompt> = store.prompts.iter().chain(store.trash.iter()).filter(|p| p.secret).cloned().collect();
         seal_confidential_versions(&mut conn, &all, &key);
     }
@@ -703,15 +859,100 @@ pub(crate) async fn secret_vault_unlock(app: AppHandle, state: State<'_, Db>, pa
         let st = &mut *store;
         let a = seal_confidential_aux(&mut st.prompts, &key);
         let b = seal_confidential_aux(&mut st.trash, &key);
-        if (a || b) && !save_prompts_and_trash(&app, st) {
+        if (a || b) && !save_prompts_and_trash(app, st) {
             append_crash_log("could not save sealed notes of confidential prompts");
         }
     }
     let secret_key = secret_session_key(secret_timeout_min(&store.settings));
-    Ok(AppState {
+    AppState {
         prompts: slim_prompts(&store.prompts, secret_key.as_deref()),
         settings: webview_settings(&store.settings),
+    }
+}
+
+// Writes a fresh recovery key to a file the user picks and records the wrap of the data key
+// under it. The key goes to the file only: it never reaches the window, a log or the settings,
+// and the buffers holding it are wiped when this returns. Saving again replaces the key, so an
+// earlier file stops working. The row is recorded only once the file is on disk.
+#[tauri::command]
+pub(crate) async fn secret_recovery_save(app: AppHandle, state: State<'_, Db>) -> Result<(), String> {
+    let timeout = secret_timeout_min(&lock(&state).settings);
+    let Some(key) = secret_session_key(timeout) else {
+        return Err("locked".to_string());
+    };
+    let mut recovery = SecretKey::new([0u8; 32]);
+    os_random(&mut recovery[..]);
+    let bytes = recovery_file_bytes(&recovery);
+    let dialog_app = app.clone();
+    let file = tauri::async_runtime::spawn_blocking(move || {
+        crate::floating::on_dialog_thread(move || {
+            file_dialog(&dialog_app)
+                .set_file_name(format!("{}-recovery-key.txt", brand::SLUG))
+                .add_filter("Text", &["txt"])
+                .save_file()
+        })
+        .flatten()
     })
+    .await
+    .map_err(|e| e.to_string())?;
+    let Some(path) = file else {
+        return Err("canceled".to_string());
+    };
+    write_bytes_atomic_strict(&path, &bytes).map_err(|e| e.to_string())?;
+    let stored = {
+        let mut store = lock(&state);
+        secret_recovery_store(&mut store.settings, &key, &recovery, |s| save_settings(&app, s))
+    };
+    if let Err(e) = stored {
+        // A file whose key the vault does not know would only mislead.
+        let _ = std::fs::remove_file(&path);
+        return Err(e);
+    }
+    Ok(())
+}
+
+// Notes that the offer to save a recovery file was shown, so an existing vault is asked once.
+#[tauri::command(async)]
+pub(crate) fn secret_recovery_offered(app: AppHandle, state: State<Db>) -> Result<(), String> {
+    let mut store = lock(&state);
+    set_vault_rows(&mut store.settings, &[(SECRET_RECOVERY_ASKED_KEY, "1".to_string())], |s| save_settings(&app, s))
+}
+
+// Opens the vault with a recovery file and sets `new_password` as its password. The file is
+// picked here, so its path and content never pass through the window. The old password stops
+// working; the data key, and with it every sealed field, is unchanged.
+#[tauri::command]
+pub(crate) async fn secret_recovery_unlock(app: AppHandle, state: State<'_, Db>, new_password: String) -> Result<AppState, String> {
+    let new_password = zeroize::Zeroizing::new(new_password);
+    if new_password.is_empty() || new_password.len() > SECRET_PW_MAX {
+        return Err("invalid-password".to_string());
+    }
+    let dialog_app = app.clone();
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        crate::floating::on_dialog_thread(move || file_dialog(&dialog_app).add_filter("Text", &["txt"]).pick_file()).flatten()
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    let Some(path) = picked else {
+        return Err("canceled".to_string());
+    };
+    let bad = || "bad-recovery-file".to_string();
+    if std::fs::metadata(&path).map_err(|_| bad())?.len() > SECRET_RECOVERY_FILE_MAX {
+        return Err(bad());
+    }
+    let raw = zeroize::Zeroizing::new(std::fs::read(&path).map_err(|_| bad())?);
+    let recovery = recovery_from_file(&raw)?;
+    drop(raw);
+    let data_key = secret_recovery_data_key(&lock(&state).settings, &recovery)?;
+    drop(recovery);
+    let mut salt = [0u8; 16];
+    os_random(&mut salt);
+    let kek = derive_off_thread(&new_password, move |pw| secret_derive_key(pw, &salt)).await?;
+    {
+        let mut store = lock(&state);
+        secret_vault_set_password(&mut store.settings, &data_key, &salt, &kek, |s| save_settings(&app, s))?;
+    }
+    Ok(complete_unlock(&app, &state, data_key))
 }
 
 // Turns one prompt's confidential flag on or off, encrypting or decrypting its text and every
@@ -1056,22 +1297,29 @@ pub(crate) fn is_machine_text_key(key: &str) -> bool {
 // prompts on this machine are sealed with a key derived from THIS salt, so a
 // foreign one would make every confidential prompt unreadable.
 pub(crate) fn is_vault_key(key: &str) -> bool {
-    key == SECRET_SALT_KEY || key == SECRET_VERIFY_KEY
+    SECRET_VAULT_KEYS.contains(&key)
 }
 
-// Copies the vault salt and verifier of `from` into `to`, overwriting what `to`
-// has. A `from` without them leaves `to` untouched.
+// Copies the whole vault set of `from` (salt, verifier, password wrap, recovery wrap, offer
+// marker) into `to`, overwriting what `to` has: the rows only work together, so a row `from`
+// lacks is removed from `to` instead of being left from another vault. A `from` without a
+// salt or verifier leaves `to` untouched.
 pub(crate) fn carry_vault_keys(from: &Settings, to: &mut Settings) {
-    for key in [SECRET_SALT_KEY, SECRET_VERIFY_KEY] {
-        if let Some(v) = from.ui_texts.get(key) {
-            to.ui_texts.insert(key.to_string(), v.clone());
+    if !has_vault_keys(from) {
+        return;
+    }
+    for key in SECRET_VAULT_KEYS {
+        match from.ui_texts.get(key) {
+            Some(v) => { to.ui_texts.insert(key.to_string(), v.clone()); }
+            None => { to.ui_texts.remove(key); }
         }
     }
 }
 
 pub(crate) fn clear_vault_keys(settings: &mut Settings) {
-    settings.ui_texts.remove(SECRET_SALT_KEY);
-    settings.ui_texts.remove(SECRET_VERIFY_KEY);
+    for key in SECRET_VAULT_KEYS {
+        settings.ui_texts.remove(key);
+    }
 }
 
 pub(crate) fn has_vault_keys(settings: &Settings) -> bool {
@@ -1079,7 +1327,7 @@ pub(crate) fn has_vault_keys(settings: &Settings) -> bool {
 }
 
 pub(crate) fn vault_keys_differ(a: &Settings, b: &Settings) -> bool {
-    [SECRET_SALT_KEY, SECRET_VERIFY_KEY].iter().any(|k| a.ui_texts.get(*k) != b.ui_texts.get(*k))
+    SECRET_VAULT_KEYS.iter().any(|k| a.ui_texts.get(*k) != b.ui_texts.get(*k))
 }
 
 // The session key belongs to the salt it was derived from: whenever another store
