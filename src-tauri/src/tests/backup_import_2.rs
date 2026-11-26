@@ -1107,7 +1107,7 @@ fn backup_export_writers_use_the_strict_replace() {
 #[test]
 fn user_picked_exports_never_write_in_place() {
     for (name, src) in [
-        ("import_export.rs", include_str!("../import_export.rs")),
+        ("import_export.rs", import_export_source().as_str()),
         ("vault.rs", include_str!("../vault.rs")),
         ("stats.rs", include_str!("../stats.rs")),
     ] {

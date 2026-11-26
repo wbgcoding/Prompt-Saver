@@ -1326,7 +1326,7 @@ fn fn_body<'a>(src: &'a str, signature: &str) -> &'a str {
 
 #[test]
 fn the_folder_import_scans_off_the_runtime() {
-    let src = source!("../import_export.rs");
+    let src = import_export_source();
     let preview = fn_body(&src, "async fn preview_import_folder(");
     let last_spawn = preview.rfind("spawn_blocking").expect("a blocking worker");
     let grant = preview.find("grant_picked_dir(").expect("the pick grants the folder");

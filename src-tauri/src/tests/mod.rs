@@ -38,6 +38,19 @@ fn floating_source() -> String {
     .replace("\r\n", "\n")
 }
 
+// Import and export live in several part files; source-text checks read them as one text.
+fn import_export_source() -> String {
+    [
+        include_str!("../import_export_text.rs"),
+        include_str!("../import_export_export.rs"),
+        include_str!("../import_export_parse.rs"),
+        include_str!("../import_export_import.rs"),
+        include_str!("../import_export_folder.rs"),
+    ]
+    .concat()
+    .replace("\r\n", "\n")
+}
+
 mod shots;
 mod asset_scope;
 mod ffmpeg_jobs;
