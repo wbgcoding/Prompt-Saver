@@ -20,7 +20,6 @@ pub(crate) use ui_values::*;
 
 #[path = "model_settings_impl.rs"]
 mod settings_impl;
-pub(crate) use settings_impl::*;
 
 // Whether an install is marked as having seen the first-run tour, so it is never sprung on
 // an existing user. Mirrors seed_example_prompts' freshness check (prompts exist, or the
