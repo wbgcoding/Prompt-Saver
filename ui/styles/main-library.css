@@ -31,7 +31,7 @@
   align-items: flex-start;
   flex-wrap: wrap;
   gap: 10px;
-  padding: 10px 12px;
+  padding: 6px 10px;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--surface-2);
@@ -167,7 +167,9 @@
   border-radius: 50%;
   background: var(--dot-color, var(--border));
 }
-.lib-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.lib-body { display: flex; flex-direction: column; gap: 0; min-width: 0; flex: 1; }
+/* Name and first text line stack tightly so a row stays near 44px and more prompts fit. */
+.library-list .lib-name, .library-list .lib-text { line-height: 1.2; }
 .lib-thumb {
   width: 30px;
   height: 30px;

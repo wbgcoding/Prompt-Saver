@@ -384,6 +384,16 @@ SECTION = """\
       if (starred370 && op370(starred370.querySelector('.lib-fav')) !== '1') out.errors.push('370r: a starred row lost its star at rest');
       noFade370.remove();
     }
+    // 369r: library rows are compact (about 44px with a one-line preview), so more prompts fit.
+    {
+      const lst369 = document.getElementById('library-list');
+      const rows369 = [...document.querySelectorAll('#library-list .lib-item')];
+      if (!rows369.length || lst369.classList.contains('lib-tiles-view')) out.errors.push('369r: no list rows to measure');
+      else {
+        const hs369 = rows369.map((r) => Math.round(r.getBoundingClientRect().height));
+        if (Math.min(...hs369) > 50) out.errors.push('369r: library rows are not compact, the smallest is ' + Math.min(...hs369) + 'px');
+      }
+    }
     // 271: the tiles toggle is a labelled button whose pressed state follows the mode.
     {
       const tg271 = document.getElementById('library-view-toggle');
