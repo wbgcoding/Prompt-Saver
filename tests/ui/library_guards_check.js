@@ -8,7 +8,13 @@ const path = require("path");
 const vm = require("vm");
 
 const read = (rel) => fs.readFileSync(path.join(__dirname, "..", "..", "ui", rel), "utf8").replace(/\r\n/g, "\n");
-const librarySrc = read("library.js");
+// The library is split into several modules; its checks read the parts as one text, in source order.
+const readLibrary = () => ["libraryKernel.js", "libraryThumbs.js", "libraryFilters.js", "librarySearch.js", "libraryList.js", "libraryBatch.js", "libraryCopy.js", "libraryBind.js"]
+  .map((n) => read(n)).join("\n").replace(/^import .*$/gm, "");
+// The kernel setters, for a vm that stands in for the kernel by plain globals.
+const librarySetters = () => read("libraryKernel.js").split("\n").filter((l) => /^export function (assign\w+|presetLibQuery)\(/.test(l))
+  .map((l) => l.replace(/^export /, "")).join("\n");
+const librarySrc = readLibrary();
 
 // The text from `marker` to the end of the brace block that follows its parameter list.
 function extractBlock(src, marker) {
@@ -62,6 +68,7 @@ function pagedRender() {
   };
   vm.createContext(sandbox);
   const code = [
+    librarySetters(),
     "const LIB_PAGE = 200; let libItems = [], libShown = 0, libCtx = null, libById = new Map(), libMoreObs = null;",
     "let libDisplayOrder = [], _libObs = null, _activeVidObs = null, libIndexedScores = null;",
     "function invalidateLibrarySearch() {}",
@@ -126,7 +133,8 @@ async function checkOpenParallel() {
   vm.createContext(sandbox);
   const marker = '$("library-btn").addEventListener("click", async () => {';
   const block = extractBlock(librarySrc, marker);
-  vm.runInContext(`let libQuery = "", libFav = false, libShowArchive = false, libSelectMode = false, libLastId = null;\n${block});`, sandbox);
+  vm.runInContext(`${librarySetters()}
+let libQuery = "", libFav = false, libShowArchive = false, libSelectMode = false, libLastId = null;\n${block});`, sandbox);
   await handler();
   check(maxInFlight === 2, `the library open starts both reads before either finishes (max in flight ${maxInFlight}, want 2)`);
 }

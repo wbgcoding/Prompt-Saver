@@ -8,6 +8,12 @@ const vm = require("vm");
 
 const uiDir = process.env.UI_CHECK_DIR || path.join(__dirname, "..", "..", "ui");
 const read = (name) => fs.readFileSync(path.join(uiDir, name), "utf8").replace(/\r\n/g, "\n");
+// The library is split into several modules; its checks read the parts as one text, in source order.
+const readLibrary = () => ["libraryKernel.js", "libraryThumbs.js", "libraryFilters.js", "librarySearch.js", "libraryList.js", "libraryBatch.js", "libraryCopy.js", "libraryBind.js"]
+  .map((n) => read(n)).join("\n").replace(/^import .*$/gm, "");
+// The kernel setters, for a vm that stands in for the kernel by plain globals.
+const librarySetters = () => read("libraryKernel.js").split("\n").filter((l) => /^export function (assign\w+|presetLibQuery)\(/.test(l))
+  .map((l) => l.replace(/^export /, "")).join("\n");
 function extractBlock(src, marker) {
   const start = src.indexOf(marker);
   if (start === -1) throw new Error(`could not find (text changed?): ${marker}`);
@@ -134,7 +140,7 @@ later(async () => {
 
 // library.js doBatch("delete"): the paging counter follows the rows left, so the prompts that move up get their row.
 later(async () => {
-  const code = extractBlock(read("library.js"), "export async function doBatch").replace(/export /g, "") + "\n;globalThis.doBatch = doBatch;";
+  const code = librarySetters() + "\n" + extractBlock(readLibrary(), "export async function doBatch").replace(/export /g, "") + "\n;globalThis.doBatch = doBatch;";
   const mk = (id) => ({ id, dataset: { id }, remove() { rows.splice(rows.indexOf(this), 1); } });
   const rows = ["a", "b", "c"].map(mk); // rendered rows; d, e have none yet
   const sandbox = run(code, {

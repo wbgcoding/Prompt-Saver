@@ -19,6 +19,12 @@ const check = (label, actual, expected) => {
   if (a !== e) problems.push(`${label}: got ${a}, expected ${e}`);
 };
 const read = (f) => fs.readFileSync(path.join(uiDir, f), "utf8").replace(/\r\n/g, "\n");
+// The library is split into several modules; its checks read the parts as one text, in source order.
+const readLibrary = () => ["libraryKernel.js", "libraryThumbs.js", "libraryFilters.js", "librarySearch.js", "libraryList.js", "libraryBatch.js", "libraryCopy.js", "libraryBind.js"]
+  .map((n) => read(n)).join("\n").replace(/^import .*$/gm, "");
+// The kernel setters, for a vm that stands in for the kernel by plain globals.
+const librarySetters = () => read("libraryKernel.js").split("\n").filter((l) => /^export function (assign\w+|presetLibQuery)\(/.test(l))
+  .map((l) => l.replace(/^export /, "")).join("\n");
 const span = (src, from, to) => {
   const i = src.indexOf(from);
   const j = src.indexOf(to, i);
@@ -31,7 +37,7 @@ async function main() {
   const shared = await import(pathToFileURL(path.join(uiDir, "floatShared.js")).href);
   const { parseSearchQuery } = await import(pathToFileURL(path.join(uiDir, "search.js")).href);
 
-  const lib = read("library.js");
+  const lib = readLibrary();
   const libCode = span(lib, "export function fuzzyMaxTyposFor", "// Fills `el` with `str`")
     + "\n" + span(lib, "// Split into alphanumeric tokens", "// The archive is a reserved tag");
   const tagKeyLine = /export const tagKey = .*;/.exec(read("tags.js"))[0];
@@ -58,7 +64,7 @@ async function main() {
   };
   vm.createContext(sb);
   vm.runInContext(
-    pv.replace(/^export /gm, "") + "\n" + tagKeyLine.replace(/^export /, "") + "\n" + libCode.replace(/^export /gm, "")
+    librarySetters() + "\n" + pv.replace(/^export /gm, "") + "\n" + tagKeyLine.replace(/^export /, "") + "\n" + libCode.replace(/^export /gm, "")
     + "\nthis.api = { fuzzyMaxTyposFor, editDistWithin, fuzzyTokens, fuzzyWordHit, libSearchScore, searchConditionMet, computeLibSearchScore, tagKey, libScoreCache, prepareIndexedSearch, libraryRowScore, invalidateLibrarySearch };",
     sb
   );

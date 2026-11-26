@@ -8,6 +8,9 @@ const vm = require("vm");
 
 const uiDir = process.env.UI_CHECK_DIR || path.join(__dirname, "..", "..", "ui");
 const read = (name) => fs.readFileSync(path.join(uiDir, name), "utf8").replace(/\r\n/g, "\n");
+// The library is split into several modules; its checks read the parts as one text, in source order.
+const readLibrary = () => ["libraryKernel.js", "libraryThumbs.js", "libraryFilters.js", "librarySearch.js", "libraryList.js", "libraryBatch.js", "libraryCopy.js", "libraryBind.js"]
+  .map((n) => read(n)).join("\n").replace(/^import .*$/gm, "");
 // The expert menu is split into several modules; its checks read them as one text.
 const readExpert = () => ["expertMenu.js", "expertMenuRegistry.js", "expertMenuRows.js", "expertMenuLive.js", "expertMenuControls.js"]
   .filter((n) => fs.existsSync(path.join(uiDir, n))).map(read).join("\n");
@@ -70,7 +73,7 @@ section(() => {
 
 // 2. Selection Escape listeners stand back for any other open overlay.
 section(() => {
-  const lib = read("library.js");
+  const lib = readLibrary();
   const make = (open, libraryFront, popOpen = false, ctxOpen = false) => run(extractBlock(lib, "export function otherOverlayOpen(").replace("export ", ""), {
     isValuePopOpen: () => popOpen,
     $: (id) => ({ classList: { contains: (c) => id === "ctx" && c === "hidden" && !ctxOpen } }),
@@ -93,7 +96,7 @@ section(() => {
 
 // 3. Add to layout never picks a folder's cell.
 section(() => {
-  const lib = read("library.js");
+  const lib = readLibrary();
   const at = lib.indexOf("classList.contains(\"lib-add\")");
   const seg = lib.slice(at, at + 1500);
   check(/foldersOfView\(view\.id\)/.test(seg) && seg.indexOf("foldersOfView") < seg.indexOf("firstFree("), "add-to-layout must count folder cells as occupied before firstFree");
@@ -101,7 +104,7 @@ section(() => {
 
 // 4. Media-meta backfill repaints once for a burst of answers and not at all while the panel is closed.
 section(() => {
-  const lib = read("library.js");
+  const lib = readLibrary();
   const timers = new Map();
   let nextId = 1;
   let hidden = false;
@@ -512,7 +515,7 @@ section(() => {
 
 // 22. U5: the grid batch bar builds its palette once and keeps a picked view while the selection grows.
 section(() => {
-  const lib = read("library.js");
+  const lib = readLibrary();
   const bc = extractBlock(lib, "export function buildBatchColors(").replace("export ", "");
   let built = 0;
   const wrap = { childElementCount: 0 };
@@ -1009,7 +1012,7 @@ section(() => {
 
 // 51. Undo toast label is cut by code point.
 section(() => {
-  const src = read("library.js");
+  const src = readLibrary();
   check(src.includes('Array.from(String(found?.text || "").trim()).slice(0, 40).join("")'), "the undo label is cut by code point");
 });
 
@@ -1345,7 +1348,7 @@ section(() => {
 // 73. A batch delete works on the ids it snapshotted placements for, not on a selection that
 // grew during the snapshot wait.
 section(() => {
-  const lib = read("library.js");
+  const lib = readLibrary();
   const sent = [];
   const gridSelected = new Set(["a", "b"]);
   const sb = run(extractBlock(lib, "export async function doGridBatch(").replace("export ", ""), {

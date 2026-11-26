@@ -8,6 +8,9 @@ const { pathToFileURL } = require("url");
 
 const uiDir = process.env.UI_CHECK_DIR || path.join(__dirname, "..", "..", "ui");
 const read = (name) => fs.readFileSync(path.join(uiDir, name), "utf8").replace(/\r\n/g, "\n");
+// The library is split into several modules; its checks read the parts as one text, in source order.
+const readLibrary = () => ["libraryKernel.js", "libraryThumbs.js", "libraryFilters.js", "librarySearch.js", "libraryList.js", "libraryBatch.js", "libraryCopy.js", "libraryBind.js"]
+  .map((n) => read(n)).join("\n").replace(/^import .*$/gm, "");
 function extractBlock(src, marker) {
   const start = src.indexOf(marker);
   if (start === -1) throw new Error(`could not find (text changed?): ${marker}`);
@@ -240,7 +243,7 @@ section(() => {
 // library.js computeLibSearchScore: a caller can hand in its own recognized-text hits, and the
 // library's own set stays untouched.
 const scoreSandbox = (extra = {}) => {
-  const src = read("library.js");
+  const src = readLibrary();
   const code = src.slice(src.includes("const libFieldCache") ? src.indexOf("const libFieldCache") : src.indexOf("// Whether a prompt satisfies"), src.indexOf("// Fills `el` with")).replace(/export /g, "");
   return run(code + "\n;globalThis.score = computeLibSearchScore;", {
     libQuery: "sunset",
@@ -307,7 +310,7 @@ later(async () => {
 // library.js maybeBackfillMediaMeta: unmeasured media is measured a few at a time, and a batch
 // repaints once instead of once per answer.
 later(async () => {
-  const src = read("library.js");
+  const src = readLibrary();
   const code = src.slice(src.indexOf("export const mediaMetaBackfilled"), src.indexOf("// ---- Additive type filters")).replace(/export /g, "");
   let inFlight = 0, peak = 0, calls = 0, timers = 0, repaints = 0;
   const store = Array.from({ length: 10 }, (_, i) => ({ id: "m" + i, file_path: "C:/v" + i + ".mp4" }));
@@ -336,7 +339,7 @@ later(async () => {
 // library.js toastCopied: the count is what was copied (a rotation entry, filled variables),
 // the stored text only when the caller passes nothing.
 section(() => {
-  const src = read("library.js");
+  const src = readLibrary();
   const shown = [];
   const sandbox = run(extractBlock(src, "export function toastCopied(").replace("export ", "") + "\n;globalThis.say = toastCopied;", {
     toast: (m) => shown.push(m),

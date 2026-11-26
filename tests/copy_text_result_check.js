@@ -21,7 +21,7 @@ for (const name of fs.readdirSync(uiDir).filter((f) => f.endsWith(".js")).sort()
     if (!ALLOW.has(name) && /invoke\("copy_text"/.test(line)) {
       problems.push(`${name}:${i + 1}: invoke("copy_text") outside copyTextChecked drops a false answer`);
     }
-    if (name === "library.js" && /invoke\("copy_prompt"/.test(line)) {
+    if (/^library[A-Z]\w*\.js$/.test(name) && /invoke\("copy_prompt"/.test(line)) {
       const next = lines.slice(i, i + 4).join("\n");
       if (!/=== false\) errToast\(CLIPBOARD_BUSY\)/.test(next)) problems.push(`${name}:${i + 1}: copy_prompt without a busy-clipboard toast on a false answer`);
     }
