@@ -146,6 +146,10 @@
       <span data-i18n="examplesBannerText">These are example prompts to help you get started.</span>
       <button id="examples-dismiss" type="button" class="ghost-btn">Remove examples</button>
     </div>
+    <!-- Shown for as long as the database refuses writes: the changes only live in memory -->
+    <div id="persist-failed-banner" class="data-dir-readonly-banner hidden">
+      <span id="persist-failed-text"></span>
+    </div>
     <!-- Shown for as long as another machine's lock on this data folder is fresh -->
     <div id="data-dir-readonly-banner" class="data-dir-readonly-banner hidden">
       <span id="data-dir-readonly-text"></span>

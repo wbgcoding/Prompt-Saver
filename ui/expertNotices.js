@@ -54,7 +54,8 @@ export function noticeRow(id) {
   const head = document.createElement("strong");
   head.textContent = t(def.title);
   const body = document.createElement("span");
-  body.textContent = t(def.body).replace("{host}", () => dataDirLockStatus.otherHost || "?");
+  const bodyKey = id === "dataDirReadOnly" && dataDirLockStatus.newerDatabase ? "errNewerDatabase" : def.body;
+  body.textContent = t(bodyKey).replace("{host}", () => dataDirLockStatus.otherHost || "?");
   text.append(head, body);
   row.append(icon, text);
   return row;

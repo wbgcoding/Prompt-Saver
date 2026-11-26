@@ -535,6 +535,7 @@ pub fn run() {
             autopaste::double_click_time,
             bg_ops::open_bg_op_folder,
             bg_ops::confirm_quit_with_running_ops,
+            bg_ops::confirm_quit_with_unsaved,
             update::set_auto_update,
             update::set_update_consent,
             update::run_update_check,
@@ -616,7 +617,7 @@ pub fn run() {
             snip::current_data_dir,
             store::store_sealed,
             store::settings_locked,
-            store::settings_write_failed,
+            store::persist_failures,
             store::data_dir_lock_status,
             store::path_sync_folder_hint,
             store::current_data_dir_sync_hint,
@@ -751,9 +752,14 @@ pub fn run() {
                 // A recording part save that is still copying across drives finishes first
                 // (bounded), so the exit never leaves its parts in staging.
                 wait_for_part_saves(REC_PARTS_QUIT_WAIT);
+                // One last single attempt at prompt or trash rows the database still owes, ahead of
+                // the settings so the library is the first thing to land.
+                if persist_pending_prompt_data() && !retry_pending_prompt_data(app, Duration::from_millis(1500)) {
+                    append_crash_log("exit with prompt changes the database did not take");
+                }
                 // Backstop for every way out of the app: whatever counter state was
                 // still being collected goes to disk before the process does.
-                flush_settings_now(app);
+                flush_settings_at_exit(app);
                 md_sync::sync_flush_on_exit(app);
                 // Matches register_running_instance() in setup() above: an
                 // orderly exit un-registers this pid immediately; a crash or

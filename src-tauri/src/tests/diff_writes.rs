@@ -1185,20 +1185,6 @@ fn settings_locked_command_reports_the_flag() {
     SETTINGS_LOCKED.store(before, Ordering::Relaxed);
 }
 
-// Same shape as settings_locked_command_reports_the_flag above: the actual
-// flip lives in write_settings_outcome, which needs a real AppHandle no unit test
-// here constructs, so this proves the read side: whatever the flag holds is
-// exactly what the window's startup poll gets back, in both directions.
-#[test]
-fn settings_write_failed_command_reports_the_flag() {
-    let before = SETTINGS_WRITE_FAILED.load(Ordering::Relaxed);
-    SETTINGS_WRITE_FAILED.store(true, Ordering::Relaxed);
-    assert!(settings_write_failed());
-    SETTINGS_WRITE_FAILED.store(false, Ordering::Relaxed);
-    assert!(!settings_write_failed());
-    SETTINGS_WRITE_FAILED.store(before, Ordering::Relaxed);
-}
-
 #[test]
 fn a_panic_log_line_never_quotes_the_data_the_panic_choked_on() {
     let secret = "my confidential prompt text";

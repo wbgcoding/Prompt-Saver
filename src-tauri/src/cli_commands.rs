@@ -655,12 +655,15 @@ pub(crate) fn cmd_backup_list(store: &Store, dir: &Path, json: bool) -> Outcome 
 // restart. This is the standalone half: the same safety snapshot, staging and swap, minus
 // anything that needs a running app.
 pub(crate) fn restore_backup_standalone(dir: &Path, name: &str, keep: usize, scope: &str, settings: &crate::Settings) -> Result<(), String> {
+    let target = dir.join("data.db");
+    if crate::db_schema_is_newer(&target) {
+        return Err(crate::NEWER_DB_ERROR.to_string());
+    }
     let backups_root = crate::backups_dir_for(dir, settings);
     let backup_db = backup_db_file(&backups_root.join(name)).ok_or_else(|| "missing".to_string())?;
     let gfs = gfs_from_settings(settings);
     crate::do_backup_protecting_at(dir, &backups_root, keep, gfs, name)
         .map_err(|e| format!("safety-snapshot-failed: {e}"))?;
-    let target = dir.join("data.db");
     let staged = stage_and_validate_backup(&backup_db, dir)?;
     if scope == "all" {
         if let Err(e) = crate::keep_machine_in_staged(&target, &staged) {

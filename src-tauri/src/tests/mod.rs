@@ -113,6 +113,8 @@ mod win_windows;
 mod http_client;
 mod data_dir_cleanup;
 mod store_tests;
+mod db_migrations;
+mod store_persist;
 mod trash_tests;
 mod paths_tests;
 mod vault_tests;

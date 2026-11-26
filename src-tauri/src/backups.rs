@@ -109,7 +109,7 @@ pub(crate) fn backup_prompt_count(folder: &std::path::Path) -> Option<usize> {
     } else {
         db
     };
-    let n = Connection::open(&path)
+    let n = open_db_readonly(&path)
         .ok()
         .and_then(|c| c.query_row("SELECT COUNT(*) FROM prompts", [], |r| r.get::<_, i64>(0)).ok())
         .map(|n| n.max(0) as usize);
@@ -130,7 +130,7 @@ pub(crate) fn prompt_char_count(p: &Prompt) -> usize {
 // Decrypt each row (the DPAPI seal `db_load` uses) and pull out name/size/kind. Best-effort:
 // a row that fails to decrypt or parse is skipped rather than failing the list.
 pub(crate) fn read_prompt_names(path: &std::path::Path) -> Vec<BackupPrompt> {
-    let Ok(conn) = Connection::open(path) else { return Vec::new() };
+    let Ok(conn) = open_db_readonly(path) else { return Vec::new() };
     let Ok(mut stmt) = conn.prepare("SELECT data FROM prompts ORDER BY ord") else { return Vec::new() };
     let Ok(rows) = stmt.query_map([], |r| r.get::<_, String>(0)) else { return Vec::new() };
     rows.flatten()
@@ -535,7 +535,7 @@ type SnapshotCache = std::collections::HashMap<PathBuf, (u64, std::time::SystemT
 static SNAPSHOT_REFS_CACHE: Mutex<Option<SnapshotCache>> = Mutex::new(None);
 
 fn snapshot_db_refs(db: &std::path::Path, data: &std::path::Path) -> Option<std::collections::HashSet<String>> {
-    let conn = Connection::open(db).ok()?;
+    let conn = open_db_readonly(db).ok()?;
     let mut out = std::collections::HashSet::new();
     for (table, required) in [("prompts", true), ("trash", false)] {
         let Ok(mut stmt) = conn.prepare(&format!("SELECT data FROM {table}")) else {
@@ -728,7 +728,7 @@ pub(crate) fn gzip_to(src: &std::path::Path, dest: &std::path::Path) -> Result<(
 // is the true figure restore_backup would inflate; checking data.db alone (do_backup's cheap
 // early exit) under-reports when committed data sits in an uncheckpointed WAL file.
 pub(crate) fn vacuum_and_check_size(src: &std::path::Path, tmp: &std::path::Path) -> Result<(), String> {
-    let conn = Connection::open(src).map_err(|e| e.to_string())?;
+    let conn = open_db_readonly(src).map_err(|e| e.to_string())?;
     conn.execute("VACUUM INTO ?1", params![tmp.to_string_lossy()]).map_err(|e| e.to_string())?;
     if let Ok(meta) = fs::metadata(tmp) {
         if too_large_to_restore(meta.len()) {
@@ -1051,7 +1051,7 @@ pub(crate) fn stage_and_validate_backup(backup_db: &std::path::Path, dir: &std::
     // A readable SQLite file is not necessarily one of this app's backups: any valid but
     // unrelated .db (empty, wrong schema, a stray file the user picked) would pass a bare "can I
     // query it" check and, for scope "all", be renamed onto the live data.db, where
-    // db_conn_init_schema's CREATE TABLE IF NOT EXISTS would recreate the missing tables empty,
+    // the first migration would recreate the missing tables empty,
     // a restore that "succeeds" into an empty library. So the two tables every real backup has
     // (prompts, meta) are required with the exact columns every read and write assumes (a table
     // that is merely called "prompts" but has another shape would fail confusingly mid-restore),
@@ -1109,6 +1109,9 @@ pub(crate) fn read_settings_row(conn: &Connection, schema: &str) -> Option<Setti
 // vault in an older state keeps this machine's rows, a different vault (a renewed one, another
 // PC's) brings its own along with the prompts sealed under it.
 pub(crate) fn keep_machine_in_staged(target: &std::path::Path, staged: &std::path::Path) -> Result<(), String> {
+    if db_schema_is_newer(staged) {
+        return Err(NEWER_DB_ERROR.to_string());
+    }
     let local = match Connection::open(target) {
         Ok(conn) => read_settings_row(&conn, "main"),
         Err(_) => None,
@@ -1117,6 +1120,7 @@ pub(crate) fn keep_machine_in_staged(target: &std::path::Path, staged: &std::pat
     // its autostart registration along, so it gets a fresh install's values.
     let local = local.unwrap_or_default();
     let conn = Connection::open(staged).map_err(|e| e.to_string())?;
+    migrate_db(&conn).map_err(|e| e.to_string())?;
     if let Some(mut restored) = read_settings_row(&conn, "main") {
         keep_machine_settings(&local, &mut restored);
         // The same vault in an older state keeps the rows that work now.
@@ -1136,37 +1140,45 @@ pub(crate) fn keep_machine_in_staged(target: &std::path::Path, staged: &std::pat
 // the meta['copy_log_migrated'] marker. A table missing from an older backup (e.g. "trash")
 // is skipped rather than failing the restore: its live rows stay put.
 pub(crate) fn restore_selective(target: &std::path::Path, staged: &std::path::Path, scope: &str) -> Result<(), String> {
+    if db_schema_is_newer(target) || db_schema_is_newer(staged) {
+        return Err(NEWER_DB_ERROR.to_string());
+    }
+    let prepare_backup = || -> rusqlite::Result<Vec<String>> {
+        let conn = Connection::open(staged)?;
+        // An absent table means the backup has no opinion about those live rows.
+        let tables = {
+            let mut stmt = conn.prepare("SELECT lower(name) FROM sqlite_schema WHERE type = 'table'")?;
+            let rows = stmt.query_map([], |r| r.get(0))?;
+            rows.collect::<rusqlite::Result<Vec<_>>>()?
+        };
+        migrate_db(&conn)?;
+        Ok(tables)
+    };
+    let backup_tables = prepare_backup().map_err(|e| e.to_string())?;
     let mut conn = Connection::open(target).map_err(|e| e.to_string())?;
     conn.execute("ATTACH DATABASE ?1 AS backup", [staged.to_string_lossy().to_string()])
         .map_err(|e| e.to_string())?;
     let result: rusqlite::Result<()> = (|| {
-        let tx = conn.transaction()?;
+        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        migrate_db_in_transaction(&tx)?;
         if scope == "data" {
+            let backup_has = |table: &str| backup_tables.iter().any(|name| name == table);
             for table in ["prompts", "trash", "prompt_versions", "copy_log", "usage_daily", "clip_inbox"] {
-                // A snapshot's table need not have today's columns: one written before a column was added
-                // (prompt_versions and `variants`) has one fewer. `SELECT *` makes the column count part of
-                // the deal and would fail the restore outright, taking every other table in the transaction
-                // down. Copy the columns both sides share and let the rest take their defaults. The list is
-                // built from the live table's own column names, so nothing read out of the backup file ends
-                // up in the SQL text.
-                let backup_cols = table_columns(&tx, "backup", table)?;
-                let live_cols = table_columns(&tx, "main", table)?;
-                let live_has_table = !live_cols.is_empty();
-                let shared: Vec<String> = live_cols
-                    .into_iter()
-                    .filter(|c| backup_cols.iter().any(|b| b.eq_ignore_ascii_case(c)))
-                    .collect();
-                // Nothing in common, including a table missing from an older backup entirely (e.g. "trash"):
-                // leave the live rows alone rather than emptying them.
-                if shared.is_empty() {
-                    // The one exception: a backup from before the daily usage table, restored together with
-                    // its copy_log. The live daily rows would keep showing the pre-restore history, so they
-                    // go, and the seeded marker with them: the next read counts them again from the
-                    // restored copy_log.
-                    if table == "usage_daily" && live_has_table && backup_cols.is_empty() && !table_columns(&tx, "backup", "copy_log")?.is_empty() {
+                if !backup_has(table) {
+                    // Old snapshots with only copy_log need daily usage to be counted again from it.
+                    if table == "usage_daily" && backup_has("copy_log") {
                         tx.execute("DELETE FROM usage_daily", [])?;
                         tx.execute("DELETE FROM meta WHERE key = 'usage_daily_seeded'", [])?;
                     }
+                    continue;
+                }
+                // Use the live table's own column names so a backup cannot supply SQL text.
+                let backup_cols = table_columns(&tx, "backup", table)?;
+                let shared: Vec<String> = table_columns(&tx, "main", table)?
+                    .into_iter()
+                    .filter(|c| backup_cols.iter().any(|b| b.eq_ignore_ascii_case(c)))
+                    .collect();
+                if shared.is_empty() {
                     continue;
                 }
                 let cols = shared.join(", ");
@@ -1339,18 +1351,6 @@ pub(crate) async fn restore_backup(app: AppHandle, name: String, keep: usize, sc
     app.restart();
 }
 
-// A pending prompts.json / settings.json is the leftover of a failed database write. The next launch
-// reads it as the truth over the database, so one left standing after a restore would put the
-// pre-restore library or settings back. Drops the file of each half the scope replaced.
-pub(crate) fn drop_restored_fallbacks(dir: &std::path::Path, scope: &str) {
-    if scope == "all" || scope == "data" {
-        drop_stale_fallback(dir, "prompts.json");
-    }
-    if scope == "all" || scope == "settings" {
-        drop_stale_fallback(dir, "settings.json");
-    }
-}
-
 // Everything a restore does except the relaunch. The command line and the receiver call this,
 // answer their caller, and only then restart: a restart inside the call drops the connection
 // before any answer is written, and a script would read a working restore as a failure.
@@ -1365,7 +1365,7 @@ pub(crate) fn restore_backup_core(app: AppHandle, state: State<'_, Db>, name: St
     }
     // A store another machine holds locked is not ours to overwrite.
     if data_dir_write_blocked(&app) {
-        return Err("readonly".into());
+        return Err(if newer_database() { NEWER_DB_ERROR } else { "readonly" }.into());
     }
     let Some(backup_db) = backup_db_file(&backups_dir(&app).join(&name)) else {
         return Err("missing".into());
@@ -1406,7 +1406,6 @@ pub(crate) fn restore_backup_core(app: AppHandle, state: State<'_, Db>, name: St
         // Every prompt row on disk now comes from the backup. The relaunch rebuilds the store anyway,
         // but a write slipping in before it must not trust any of the old hashes.
         store.forget_written_rows();
-        drop_restored_fallbacks(&dir, &scope);
         // A restore that brings settings with it may have switched the picture-text
         // index off while the prompts that stay still carry its text.
         if ocr_was_on && scope != "data" {

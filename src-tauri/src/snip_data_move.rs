@@ -72,8 +72,7 @@ fn copy_store_files_from(
             let tmp = dst.join("data.db.adopting");
             let _ = fs::remove_file(&tmp);
             // The running copy may be mid-write: wait for its lock like the app's own connections.
-            let snap = Connection::open(&from)
-                .and_then(|c| c.busy_timeout(std::time::Duration::from_secs(3)).map(|_| c))
+            let snap = open_db_readonly(&from)
                 .and_then(|c| c.execute("VACUUM INTO ?1", params![tmp.to_string_lossy()]).map(|_| ()))
                 .map_err(|e| e.to_string());
             let copied = snap.and_then(|_| copy_file_atomic(&tmp, &dst.join(f)).map_err(|e| e.to_string()));
@@ -280,8 +279,8 @@ pub(crate) fn move_store_dir(
     DATA_MOVE_IN_PROGRESS.store(true, Ordering::SeqCst);
     // Adopt an existing store in the target, otherwise copy ours across, aborting before the
     // redirect pointer is written so a launch is never pointed at a truncated store. All store
-    // files are copied: a prompts.json or settings.json from a failed DB write may be the only
-    // copy of that change, and delete_data_dir removes the app's data from the old folder right after.
+    // files are copied, a legacy prompts.json or settings.json that was never imported included,
+    // because delete_data_dir removes the app's data from the old folder right after.
     let adopted = new.join("data.db").exists();
     if !adopted {
         // Attachments and unsaved recordings come first and are critical: stored rows name them

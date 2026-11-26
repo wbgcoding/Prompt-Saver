@@ -97,9 +97,9 @@ fn sweep_stale_pdfium_dlls_keeps_only_the_current_version() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-// A fallback file that exists but cannot be decrypted/parsed (DPAPI from a
+// A legacy file that exists but cannot be decrypted/parsed (DPAPI from a
 // different Windows account, truncated write) must never be silently treated as
-// "nothing here": that used to erase the whole DB on the next load_store.
+// "nothing here": the import would then settle for an empty list.
 #[test]
 fn sealed_json_distinguishes_missing_from_unreadable() {
     let dir = std::env::temp_dir().join(format!("ps-sealed-missing-{}", std::process::id()));

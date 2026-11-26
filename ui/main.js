@@ -19,7 +19,7 @@ import { bindHotkeys } from "./hotkeys.js";
 import { bindAbout } from "./about.js";
 import { currentSettingsPage, showSettingsPage, bindExpertMenu, renderExpert } from "./expertMenu.js";
 import { applyFlags } from "./expertMenuRegistry.js";
-import { assignCameraDevicesCache, assignCurrentDataDir, assignDefaultRecordingDir, assignDefaultScreenshotDir, assignDefaultSyncDir, assignMicDevicesCache, assignOcrLangsCache, assignSettingsWriteFailed, assignStoreSealed, assignVoiceLangsCache, assignWhisperCatalogCache, assignVoiceSupport, dataDirLockStatus, refreshDataDirLock, refreshSettingsLocked, settingsWriteFailed, storeSealed, warnDataDirSyncFolder } from "./expertMenuLive.js";
+import { assignCameraDevicesCache, assignCurrentDataDir, assignDefaultRecordingDir, assignDefaultScreenshotDir, assignDefaultSyncDir, assignMicDevicesCache, assignOcrLangsCache, assignPersistFailures, assignSettingsWriteFailed, assignStoreSealed, assignVoiceLangsCache, assignWhisperCatalogCache, assignVoiceSupport, dataDirLockStatus, persistFailureAdd, persistFailureClear, persistFailures, refreshDataDirLock, refreshSettingsLocked, settingsWriteFailed, storeSealed, warnDataDirSyncFolder } from "./expertMenuLive.js";
 import { bindManagement, bindStats, closeCompareView, wireManagement } from "./management.js";
 import { closeWhisperModels } from "./whisperModels.js";
 import { bindDictation, closeLangsModal, closeVoicePop, voicePop, wireDictation } from "./dictation.js";
@@ -292,20 +292,18 @@ function bind() {
     else delete settings.last_used[e.payload.id];
     if (!libraryEl.classList.contains("hidden")) renderLibrary();
   });
-  // save_prompts/save_trash used to fail silently to the user when both the DB
-  // and the JSON fallback failed (disk full, permissions). One toast per event:
-  // a stuck disk would otherwise spam this on every edit. A failed SETTINGS
-  // write gets the sticky treatment instead of the toast: it is a state, not a
-  // one-off event: every setting changed for the rest of this session keeps
-  // failing the same way and is lost on restart, so it stays visible in the
-  // privacy group (like storeUnsealed) rather than something a missed toast
-  // could hide.
+  // The database refused a write even after the backend retried it (disk full, a locked file,
+  // permissions); the change lives in memory only. Every kind raises the persistent banner,
+  // because the loss would otherwise only show at the next start. A failed SETTINGS write adds
+  // the told-once dialog and the privacy-group row (a state: every setting changed for the rest
+  // of this session fails the same way). Prompts and trash add a toast per failed write.
   listen("persist-failed", (e) => {
+    persistFailureAdd(e.payload);
     if (e.payload === "settings") {
       assignSettingsWriteFailed(true);
       warnSettingsWriteFailed();
       if (!$("settings-expert").classList.contains("hidden")) renderExpert();
-    } else {
+    } else if (e.payload !== "database") {
       toast(t("persistFailed"));
     }
   });
@@ -314,18 +312,23 @@ function bind() {
   // event on refusal: one toast, the same wording every time, instead of
   // each action failing quietly in its own different way.
   listen("data-dir-readonly-write-blocked", (e) => {
-    toast(t("dataDirReadOnlyToast").replace("{host}", () => e.payload || dataDirLockStatus.otherHost || "?"));
+    const [host, newerDatabase] = e.payload;
+    const key = newerDatabase ? "errNewerDatabase" : "dataDirReadOnlyToast";
+    toast(t(key).replace("{host}", () => host || dataDirLockStatus.otherHost || "?"));
   });
   // This process took the data folder over from a machine that went away, and the backend
   // reloaded the library from disk: drop the read-only banner (the grid itself refetches on the
   // store-synced event sent along).
   listen("data-dir-lock-changed", () => refreshDataDirLock());
-  // The disk problem that caused the above went away and a later settings write
-  // reached it again: the notice does not need to survive that, so it comes
-  // straight back down (the dialog itself still stays told-once for the session).
-  listen("settings-write-recovered", () => {
-    assignSettingsWriteFailed(false);
-    if (!$("settings-expert").classList.contains("hidden")) renderExpert();
+  // The disk problem went away and a later write of that kind reached the database again: the
+  // banner and the settings notice come straight back down (the dialog itself still stays
+  // told-once for the session).
+  listen("persist-recovered", (e) => {
+    persistFailureClear(e.payload);
+    if (e.payload === "settings") {
+      assignSettingsWriteFailed(false);
+      if (!$("settings-expert").classList.contains("hidden")) renderExpert();
+    }
   });
   // Sealing broke while the app was already running. The startup question is long
   // over by then, so the backend pushes it instead of this window polling for it.
@@ -523,13 +526,14 @@ async function init() {
     refreshSettingsLocked();
     refreshDataDirLock();
     // Not awaited: only a write that failed before this window was even listening
-    // (an early migration write, say) could already be true here: everything
-    // after boot arrives live through the "persist-failed" event instead. The
-    // dialog itself is NOT opened from here: it has to wait its turn in
-    // reveal()'s chain below, same as warnStoreUnsealed, or it races the
-    // takeover offer for the shared confirm-modal element.
-    invoke("settings_write_failed").then((v) => {
-      assignSettingsWriteFailed(v === true);
+    // (an early migration write, or a database that could not be opened) could already be
+    // listed here: everything after boot arrives live through the "persist-failed" event
+    // instead. The settings dialog itself is NOT opened from here: it has to wait its turn in
+    // reveal()'s chain below, same as warnStoreUnsealed, or it races the takeover offer for
+    // the shared confirm-modal element.
+    invoke("persist_failures").then((kinds) => {
+      assignPersistFailures(kinds);
+      assignSettingsWriteFailed(persistFailures.includes("settings"));
       if (!$("settings-expert").classList.contains("hidden")) renderExpert();
     }).catch(() => {});
     invoke("default_screenshot_dir").then((d) => { assignDefaultScreenshotDir(d || ""); }).catch(() => {});

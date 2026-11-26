@@ -57,9 +57,8 @@ pub(crate) fn upgrade_prompt_placeholders(p: &mut Prompt) {
 }
 
 // id is the prompts table's primary key, so a duplicate fails the whole rewrite, and
-// save_prompts then quietly writes the JSON fallback that the database path ignores: the
-// import looks fine and the old prompts return after a restart. Only an import or a
-// hand-edited backup can duplicate an id; the second prompt gets a fresh one.
+// save_prompts then fails for good and the window reports a store that cannot save. Only an
+// import or a hand-edited backup can duplicate an id; the second prompt gets a fresh one.
 pub(crate) fn dedupe_prompt_ids(prompts: &mut [Prompt]) {
     let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
     for p in prompts.iter_mut() {

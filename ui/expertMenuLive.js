@@ -65,14 +65,41 @@ export async function refreshSettingsLocked() {
 export let settingsWriteFailed = false;
 export function assignSettingsWriteFailed(v) { settingsWriteFailed = v; }
 
+// Which kinds of data the database refused to take ("prompts", "trash", "settings", or
+// "database" when it could not be opened at launch). The data stays in memory, so the banner
+// stays up for as long as any kind is listed: a toast alone is missed, and the loss only shows
+// at the next start.
+export let persistFailures = [];
+export function assignPersistFailures(list) {
+  persistFailures = Array.isArray(list) ? list.filter((k) => typeof k === "string") : [];
+  renderPersistBanner();
+}
+export function persistFailureAdd(kind) {
+  if (!persistFailures.includes(kind)) assignPersistFailures([...persistFailures, kind]);
+  else renderPersistBanner();
+}
+export function persistFailureClear(kind) {
+  assignPersistFailures(persistFailures.filter((k) => k !== kind));
+}
+export function renderPersistBanner() {
+  const banner = $("persist-failed-banner");
+  if (!banner) { syncBannerStack(); return; }
+  const text = $("persist-failed-text");
+  const key = persistFailures.includes("database") ? "persistBannerOpen" : "persistBannerWrite";
+  if (text) { text.dataset.i18n = key; text.textContent = t(key); }
+  banner.classList.toggle("hidden", persistFailures.length === 0);
+  syncBannerStack();
+}
+
 
 // ---- Data folder lock -----------------------------------------------------
 // Whether another machine's fresh lock on the data folder makes this process read-only, and
 // which machine. Decided once at load (or right after set_data_dir points at a new folder);
 // nothing changes it mid-session, so a poll at those two moments is enough.
-export let dataDirLockStatus = { readOnly: false, otherHost: null, unreachableDir: null };
+const writableDataDirStatus = { readOnly: false, otherHost: null, unreachableDir: null, newerDatabase: false };
+export let dataDirLockStatus = writableDataDirStatus;
 export async function refreshDataDirLock() {
-  dataDirLockStatus = (await invoke("data_dir_lock_status").catch(() => null)) || { readOnly: false, otherHost: null, unreachableDir: null };
+  dataDirLockStatus = (await invoke("data_dir_lock_status").catch(() => null)) || writableDataDirStatus;
   renderDataDirReadOnlyBanner();
   if (!$("settings-expert").classList.contains("hidden")) renderExpert();
 }
@@ -90,14 +117,15 @@ export function renderDataDirReadOnlyBanner() {
   const banner = $("data-dir-readonly-banner");
   if (!banner) { syncBannerStack(); return; }
   if (!dataDirLockStatus.readOnly) { banner.classList.add("hidden"); syncBannerStack(); return; }
-  setStatusText($("data-dir-readonly-text"), "dataDirReadOnlyBanner", "host", dataDirLockStatus.otherHost || "?");
+  const key = dataDirLockStatus.newerDatabase ? "errNewerDatabase" : "dataDirReadOnlyBanner";
+  setStatusText($("data-dir-readonly-text"), key, "host", dataDirLockStatus.otherHost || "?");
   banner.classList.remove("hidden");
   syncBannerStack();
 }
 
 // One slot above the grid for every notice: only the most important active one
 // shows, a counter beside it steps through the rest. Highest priority first.
-export const BANNER_PRIORITY = ["data-dir-unreachable-banner", "data-dir-readonly-banner", "demo-mode-banner", "grid-overflow", "examples-banner"];
+export const BANNER_PRIORITY = ["persist-failed-banner", "data-dir-unreachable-banner", "data-dir-readonly-banner", "demo-mode-banner", "grid-overflow", "examples-banner"];
 export let bannerFront = 0; // which of the active notices is showing (index, wraps)
 export let bannerActiveKey = ""; // joined ids of the active set the index belongs to
 export function bannerIsActive(id) {

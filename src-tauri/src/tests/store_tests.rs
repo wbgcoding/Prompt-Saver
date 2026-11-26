@@ -113,20 +113,6 @@ fn restoring_a_version_with_an_unreadable_column_is_refused() {
 }
 
 #[test]
-fn an_unreadable_settings_file_is_reported_to_the_caller_that_locks_settings_writes() {
-    let dir = std::env::temp_dir().join(format!("{}-test-fallback-settings-lock", brand::SLUG));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    let (_, unreadable) = load_store_from_json_parts(&dir);
-    assert!(!unreadable, "no settings file is a fresh install, not a corrupt one");
-    std::fs::write(dir.join("settings.json"), format!("{ENC_PREFIX}not-readable")).unwrap();
-    let (store, unreadable) = load_store_from_json_parts(&dir);
-    assert!(unreadable);
-    assert!(store.prompts_locked);
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
-#[test]
 fn a_plaintext_trash_row_is_deleted_by_a_purge_and_sealed_by_a_keep() {
     let conn = row_test_db();
     for id in ["gone", "kept"] {
@@ -532,11 +518,11 @@ fn an_unreadable_lock_file_names_no_host() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-// A repeated id in a legacy prompts.json or a fallback file must be made unique BEFORE the
-// copy handed to the startup write is taken, or that write fails on the primary key every
-// launch and the second prompt gets another fresh id each start.
+// A repeated id in a legacy prompts.json must be made unique BEFORE the copy handed to the
+// startup write is taken, or that write fails on the primary key every launch and the second
+// prompt gets another fresh id each start.
 #[test]
-fn legacy_and_fallback_prompts_are_deduped_before_they_are_cloned_for_the_startup_write() {
+fn legacy_prompts_are_deduped_before_they_are_cloned_for_the_startup_write() {
     let mut list = vec![test_prompt("same"), test_prompt("same"), test_prompt("other")];
     dedupe_prompt_ids(&mut list);
     let ids: std::collections::HashSet<_> = list.iter().map(|p| p.id.clone()).collect();
@@ -544,8 +530,6 @@ fn legacy_and_fallback_prompts_are_deduped_before_they_are_cloned_for_the_startu
     assert_eq!(list[0].id, "same");
     let src = include_str!("../store_load.rs").replace("\r\n", "\n");
     let load = &src[src.find("let mut j_prompts = match j_prompts_r").unwrap()..];
-    let (legacy, rest) = load.split_once("startup.legacy_import = Some").unwrap();
+    let (legacy, _) = load.split_once("startup.legacy_import = Some").unwrap();
     assert!(legacy.contains("dedupe_prompt_ids(&mut j_prompts)"), "legacy list deduped before the clone");
-    let (fb_before, _) = rest.split_once("startup.prompts_fallback = Some").unwrap();
-    assert!(fb_before.contains("dedupe_prompt_ids(&mut prompts)"), "fallback list deduped before the clone");
 }

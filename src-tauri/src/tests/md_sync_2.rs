@@ -486,10 +486,10 @@ fn store_crypt_roundtrip() {
     assert_eq!(dec_str("legacy plaintext"), "legacy plaintext");
 }
 
-// The store's JSON files are the DB-write fallback: they hold full prompt bodies
-// and private notes, so they must reach disk sealed, not as readable JSON.
+// The legacy JSON files hold full prompt bodies and private notes, so they were sealed on
+// disk, and the import still has to read them back that way.
 #[test]
-fn store_json_fallback_is_written_sealed() {
+fn store_json_files_are_written_sealed() {
     let _guard = SEAL_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let dir = std::env::temp_dir().join(format!("ps-sealed-{}", std::process::id()));
     let _ = fs::create_dir_all(&dir);
@@ -499,7 +499,7 @@ fn store_json_fallback_is_written_sealed() {
     assert!(write_sealed_json(&path, &secret));
     let raw = fs::read_to_string(&path).expect("written");
     assert!(raw.starts_with(ENC_PREFIX), "fallback must be sealed, got: {raw}");
-    assert!(!raw.contains("confidential"), "plaintext leaked into the fallback file");
+    assert!(!raw.contains("confidential"), "plaintext leaked into the sealed file");
     match read_sealed_json::<Vec<String>>(&path) {
         SealedRead::Loaded(back) => assert_eq!(back, secret),
         _ => panic!("expected a loaded value"),

@@ -271,20 +271,6 @@ fn schema_init_runs_for_every_data_folder() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
-// A purged prompt whose version-history DELETE failed must not keep its text
-// forever: the startup sweep drops history of ids that are in neither table.
-#[test]
-fn a_read_only_instance_never_sweeps_version_history() {
-    let root = std::env::temp_dir().join(format!("{}-test-sweep-gate", brand::SLUG));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(&root).unwrap();
-    assert!(version_sweep_allowed(&root, false));
-    assert!(!version_sweep_allowed(&root, true));
-    std::fs::write(root.join("prompts.json"), b"[]").unwrap();
-    assert!(!version_sweep_allowed(&root, false));
-    let _ = std::fs::remove_dir_all(&root);
-}
-
 #[test]
 fn startup_sweep_drops_version_history_of_vanished_prompts() {
     let conn = Connection::open_in_memory().unwrap();
@@ -1060,34 +1046,6 @@ fn new_store_gets_retention_defaults() {
     assert!(!s.ui_values.contains_key("recordingRetentionDays"));
     assert_eq!(history_max_age(&s), Some(30 * 86_400));
     assert_eq!(ui_default("recordingRetentionDays"), 90.0);
-}
-
-#[test]
-fn json_fallback_pins_retention_next_to_existing_data() {
-    let base = std::env::temp_dir().join(format!("{}-test-retention-pin", brand::SLUG));
-    let _ = std::fs::remove_dir_all(&base);
-    // No settings next to a prompt list: an existing install.
-    let with_prompts = base.join("prompts");
-    std::fs::create_dir_all(&with_prompts).unwrap();
-    assert!(write_sealed_json(&with_prompts.join("prompts.json"), &numbered_prompts(2)));
-    let store = load_store_from_json(&with_prompts);
-    assert_eq!(history_max_age(&store.settings), None);
-    assert_eq!(store.settings.ui_values.get("recordingRetentionDays"), Some(&0.0));
-    // Unreadable settings: also an existing install.
-    let garbled = base.join("garbled");
-    std::fs::create_dir_all(&garbled).unwrap();
-    std::fs::write(garbled.join("settings.json"), "not json at all").unwrap();
-    assert_eq!(history_max_age(&load_store_from_json(&garbled).settings), None);
-    // Nothing at all: a new install gets the defaults.
-    let fresh = base.join("fresh");
-    std::fs::create_dir_all(&fresh).unwrap();
-    assert_eq!(history_max_age(&load_store_from_json(&fresh).settings), Some(30 * 86_400));
-    // Settings written by this version carry the marker and are left alone.
-    let current = base.join("current");
-    std::fs::create_dir_all(&current).unwrap();
-    assert!(write_sealed_json(&current.join("settings.json"), &Settings::default()));
-    assert_eq!(history_max_age(&load_store_from_json(&current).settings), Some(30 * 86_400));
-    let _ = std::fs::remove_dir_all(&base);
 }
 
 #[test]

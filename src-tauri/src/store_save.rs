@@ -56,10 +56,10 @@ pub(crate) fn strip_data_dir_prefix<'a>(dir: &Path, is_demo: bool, prompts: &'a 
     std::borrow::Cow::Owned(out)
 }
 
-// Returns whether the prompts made it to durable storage (DB or JSON fallback):
-// callers that follow a save with a destructive step (deleting an orphaned
-// attachment file) must skip that step when this is false, or the deletion can
-// outlive the very change that made the file orphaned.
+// Returns whether the prompts made it to the database: callers that follow a save with a
+// destructive step (deleting an orphaned attachment file) must skip that step when this is
+// false, or the deletion can outlive the very change that made the file orphaned. A failed
+// write is retried, then reported to the window; the data stays in memory.
 pub(crate) fn save_prompts(app: &AppHandle, store: &Store) -> bool {
     if data_dir_write_blocked(app) {
         return false;
@@ -70,33 +70,22 @@ pub(crate) fn save_prompts(app: &AppHandle, store: &Store) -> bool {
     if store.prompts_locked {
         return false;
     }
+    // A move that failed to reach the trash table is still pending: writing `prompts` alone now
+    // would drop the moved row from both tables, so the pair is written together.
+    if prompts_write_needs_trash() {
+        return save_prompts_and_trash(app, store);
+    }
     let dir = data_dir(app);
     let prompts = strip_data_dir_prefix(&dir, data_dir_is_demo(app, &dir), &store.prompts);
-    if let Some(mut conn) = db_conn(app) {
-        // The map only advances on a committed write, so a failure leaves it describing what the
-        // rolled-back table holds; the JSON fallback below must not touch it either.
-        let ok = {
-            let mut written = store.written.borrow_mut();
-            db_write_prompts(&mut conn, &prompts, &mut written).is_ok()
-        };
-        if ok {
-            drop_stale_fallback(&dir, "prompts.json");
-            store.sync_search_index();
-            crate::asset_scope::allow_store_files(app, store);
-            spawn_sync_write_all(app, store); // Prompt-folders-as-Markdown: no-op unless the feature is on
-            return true;
-        }
-    }
-    // Last resort: the JSON fallback, which load_store() reads back and retries into the DB on
-    // the next launch. If even this fails the change is lost, so leave a trace in the log.
-    if !write_sealed_json(&dir.join("prompts.json"), &prompts) {
-        append_crash_log("persist failed: prompts could not be written to the database or the JSON fallback");
-        let _ = app.emit("persist-failed", "prompts");
+    // The map only advances on a committed write, so a failed attempt leaves it describing what
+    // the rolled-back table holds and the next attempt starts from the same state.
+    let written = persist(app, "prompts", |conn| db_write_prompts(conn, &prompts, &mut store.written.borrow_mut()));
+    if written.is_none() {
         return false;
     }
     store.sync_search_index();
     crate::asset_scope::allow_store_files(app, store);
-    spawn_sync_write_all(app, store);
+    spawn_sync_write_all(app, store); // Prompt-folders-as-Markdown: no-op unless the feature is on
     true
 }
 
@@ -111,20 +100,28 @@ pub(crate) fn save_trash(app: &AppHandle, store: &Store) -> bool {
     }
     let dir = data_dir(app);
     let trash = strip_data_dir_prefix(&dir, data_dir_is_demo(app, &dir), &store.trash);
-    if let Some(mut conn) = db_conn(app) {
-        let mut written = store.written.borrow_mut();
-        if db_write_trash(&mut conn, &trash, &mut written).is_ok() {
-            return true;
-        }
-    }
-    append_crash_log("persist failed: trash could not be written to the database");
-    let _ = app.emit("persist-failed", "trash");
-    false
+    persist(app, "trash", |conn| db_write_trash(conn, &trash, &mut store.written.borrow_mut())).is_some()
 }
 
 // The atomic counterpart to save_prompts + save_trash for delete_prompt/restore_prompt
 // (see db_write_prompts_and_trash).
 pub(crate) fn save_prompts_and_trash(app: &AppHandle, store: &Store) -> bool {
+    write_prompts_and_trash(app, store, &DB_WRITE_BACKOFF_MS, true)
+}
+
+// One quiet attempt at the prompt and trash rows that are still owed, for the background tick and
+// the exit: no back-off, no toast on a failure, and the store lock only tried for `budget` so a
+// busy store never stalls the caller. False when nothing was owed or the attempt did not land.
+pub(crate) fn retry_pending_prompt_data(app: &AppHandle, budget: Duration) -> bool {
+    if !persist_pending_prompt_data() || data_dir_write_blocked_quiet() {
+        return false;
+    }
+    let Some(state) = app.try_state::<Db>() else { return false };
+    let Some(store) = try_lock_within(&state, budget) else { return false };
+    write_prompts_and_trash(app, &store, &[], false)
+}
+
+fn write_prompts_and_trash(app: &AppHandle, store: &Store, backoff_ms: &[u64], announce: bool) -> bool {
     if data_dir_write_blocked(app) {
         return false;
     }
@@ -135,27 +132,20 @@ pub(crate) fn save_prompts_and_trash(app: &AppHandle, store: &Store) -> bool {
     let demo = data_dir_is_demo(app, &dir);
     let prompts = strip_data_dir_prefix(&dir, demo, &store.prompts);
     let trash = strip_data_dir_prefix(&dir, demo, &store.trash);
-    if let Some(mut conn) = db_conn(app) {
-        let ok = {
-            let mut written = store.written.borrow_mut();
-            db_write_prompts_and_trash(&mut conn, &prompts, &trash, &mut written).is_ok()
-        };
-        if ok {
-            drop_stale_fallback(&dir, "prompts.json");
-            store.sync_search_index();
-            crate::asset_scope::allow_store_files(app, store);
-            spawn_sync_write_all(app, store); // Prompt-folders-as-Markdown mirrors prompts, same as save_prompts
-            return true;
-        }
+    let written = persist_all_with(app, &["prompts", "trash"], backoff_ms, announce, |conn| {
+        db_write_prompts_and_trash(conn, &prompts, &trash, &mut store.written.borrow_mut())
+    });
+    if written.is_none() {
+        return false;
     }
-    append_crash_log("persist failed: trash move could not be written to the database");
-    let _ = app.emit("persist-failed", "trash");
-    false
+    store.sync_search_index();
+    crate::asset_scope::allow_store_files(app, store);
+    spawn_sync_write_all(app, store); // Prompt-folders-as-Markdown mirrors prompts, same as save_prompts
+    true
 }
 
-// Same shape as save_prompts (database first, JSON fallback second) and the choke point for
-// every settings mutation. Returning bool plus the persist-failed event lets the frontend
-// listener cover all callers.
+// The choke point for every settings mutation. Returning bool plus the persist-failed event
+// lets the frontend listener cover all callers.
 pub(crate) fn save_settings(app: &AppHandle, settings: &Settings) -> bool {
     let _writing = settings_write_lock();
     let outcome = write_settings_outcome(app, settings);
@@ -187,6 +177,11 @@ pub(crate) enum SettingsWrite {
 // The write itself, without the "cancel a collected write" step: the collecting
 // path below calls this one so it does not clear its own mark twice.
 pub(crate) fn write_settings_outcome(app: &AppHandle, settings: &Settings) -> SettingsWrite {
+    write_settings_outcome_with(app, settings, &DB_WRITE_BACKOFF_MS)
+}
+
+// The same with an own back-off; `&[]` is one attempt, for the exit and the session end.
+pub(crate) fn write_settings_outcome_with(app: &AppHandle, settings: &Settings, backoff_ms: &[u64]) -> SettingsWrite {
     mirror_minimize_to_tray(settings);
     if data_dir_write_blocked(app) {
         return SettingsWrite::Refused;
@@ -196,25 +191,8 @@ pub(crate) fn write_settings_outcome(app: &AppHandle, settings: &Settings) -> Se
     if SETTINGS_LOCKED.load(Ordering::Relaxed) {
         return SettingsWrite::Refused;
     }
-    if let Some(conn) = db_conn(app) {
-        if db_write_settings(&conn, settings).is_ok() {
-            drop_stale_fallback(&data_dir(app), "settings.json");
-            crate::asset_scope::allow_app_dirs(app, settings);
-            // Announced only on the true to false transition (swap), not on every successful write.
-            if SETTINGS_WRITE_FAILED.swap(false, Ordering::Relaxed) {
-                let _ = app.emit("settings-write-recovered", ());
-            }
-            return SettingsWrite::Written;
-        }
-    }
-    if !write_sealed_json(&data_dir(app).join("settings.json"), settings) {
-        append_crash_log("persist failed: settings could not be written to the database or the JSON fallback");
-        SETTINGS_WRITE_FAILED.store(true, Ordering::Relaxed);
-        let _ = app.emit("persist-failed", "settings");
+    if persist_all_with(app, &["settings"], backoff_ms, true, |conn| db_write_settings(conn, settings)).is_none() {
         return SettingsWrite::Failed;
-    }
-    if SETTINGS_WRITE_FAILED.swap(false, Ordering::Relaxed) {
-        let _ = app.emit("settings-write-recovered", ());
     }
     crate::asset_scope::allow_app_dirs(app, settings);
     SettingsWrite::Written
@@ -356,6 +334,26 @@ pub(crate) fn flush_settings(app: &AppHandle, settings: &Settings) {
     }
 }
 
+// flush_settings with a single write attempt: the exit and the Windows session end have seconds,
+// not a back-off schedule, and a failing disk must not hold the store lock for long.
+pub(crate) fn flush_settings_once(app: &AppHandle, settings: &Settings) {
+    let _writing = settings_write_lock();
+    if SETTINGS_DELAY.take(true) {
+        SETTINGS_DELAY.settle_collected(write_settings_outcome_with(app, settings, &[]));
+    }
+}
+
+// The orderly exit's backstop: what is still owed goes out in one attempt.
+pub(crate) fn flush_settings_at_exit(app: &AppHandle) {
+    if !SETTINGS_DELAY.owed() {
+        return;
+    }
+    if let Some(state) = app.try_state::<Db>() {
+        let store = state.lock().unwrap_or_else(|e| e.into_inner());
+        flush_settings_once(app, &store.settings);
+    }
+}
+
 // Same, for a caller that does not hold the store lock itself.
 pub(crate) fn flush_settings_now(app: &AppHandle) {
     if !SETTINGS_DELAY.owed() {
@@ -378,7 +376,7 @@ pub(crate) fn flush_settings_for_session_end(app: &AppHandle) {
     if let Some(state) = app.try_state::<Db>() {
         if let Some(mut store) = try_lock_within(&state, Duration::from_millis(1500)) {
             merge_pending_geom(&mut store.settings);
-            flush_settings(app, &store.settings);
+            flush_settings_once(app, &store.settings);
         }
     }
 }

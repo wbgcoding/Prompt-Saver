@@ -1,4 +1,5 @@
 use super::*;
+use rusqlite::{OpenFlags, TransactionBehavior, MAIN_DB};
 
 // Decrypt a stored value. Legacy (un-prefixed) values pass through for migration; an
 // undecryptable prefixed value (e.g. another Windows account) yields "" so the row is
@@ -28,14 +29,21 @@ pub(crate) fn dec_str_strict(stored: &str) -> Option<String> {
     Some(stored.to_string())
 }
 
-// Schema + migration probe for a data.db connection, run once per data folder and
-// process (see db_conn_at below). Returns false on any failure; db_conn_at then
-// fails closed for that call and tries again on the next one.
-pub(crate) fn db_conn_init_schema(conn: &Connection) -> bool {
-    if conn
-        .execute_batch(
-            "PRAGMA journal_mode=WAL;
-             CREATE TABLE IF NOT EXISTS prompts(id TEXT PRIMARY KEY, ord INTEGER NOT NULL, data TEXT NOT NULL);
+type Migration = (i32, fn(&Connection) -> rusqlite::Result<()>);
+const MIGRATIONS: &[Migration] = &[(1, migrate_schema_v1)];
+pub(crate) const LATEST_DB_VERSION: i32 = MIGRATIONS[MIGRATIONS.len() - 1].0;
+pub(crate) const NEWER_DB_ERROR: &str = "newer-database";
+// The command line's wording; the window shows the translated errNewerDatabase instead.
+pub(crate) fn newer_db_message() -> String {
+    format!(
+        "This data was saved by a newer {}. Update the app to edit it; until then it opens read-only.",
+        crate::brand::DISPLAY_NAME
+    )
+}
+
+fn migrate_schema_v1(conn: &Connection) -> rusqlite::Result<()> {
+    conn.execute_batch(
+            "CREATE TABLE IF NOT EXISTS prompts(id TEXT PRIMARY KEY, ord INTEGER NOT NULL, data TEXT NOT NULL);
              CREATE TABLE IF NOT EXISTS trash(id TEXT PRIMARY KEY, ord INTEGER NOT NULL, data TEXT NOT NULL);
              CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
              CREATE TABLE IF NOT EXISTS copy_log(ts INTEGER NOT NULL, id TEXT NOT NULL);
@@ -47,31 +55,74 @@ pub(crate) fn db_conn_init_schema(conn: &Connection) -> bool {
              CREATE TABLE IF NOT EXISTS clip_inbox(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, text TEXT NOT NULL);
              CREATE TABLE IF NOT EXISTS edit_state(id TEXT PRIMARY KEY, kind TEXT NOT NULL, target TEXT NOT NULL, size INTEGER NOT NULL, mtime INTEGER NOT NULL, ops TEXT NOT NULL, updated_at INTEGER NOT NULL, vetted TEXT);
              CREATE TABLE IF NOT EXISTS editor_drafts(id TEXT PRIMARY KEY, prompt_id TEXT NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, variants TEXT NOT NULL DEFAULT '', updated_at INTEGER NOT NULL);",
-        )
-        .is_err()
-    {
-        return false;
-    }
+    )?;
     // prompt_versions predates the variants column. A new install gets it from CREATE TABLE;
     // an existing data.db needs the ALTER. Checked via PRAGMA table_info so a real failure
     // (locked, full, corrupt disk) is not swallowed as "already migrated".
     let has_variants_column = conn
         .prepare("SELECT 1 FROM pragma_table_info('prompt_versions') WHERE name = 'variants'")
-        .and_then(|mut s| s.exists([]))
-        .unwrap_or(true); // a failing PRAGMA means the connection is already broken; skip the ALTER
+        .and_then(|mut s| s.exists([]))?;
     if !has_variants_column {
-        // A failed ALTER fails db_conn itself, which every caller treats as "DB unavailable".
-        if conn.execute("ALTER TABLE prompt_versions ADD COLUMN variants TEXT NOT NULL DEFAULT ''", []).is_err() {
-            return false;
-        }
+        conn.execute("ALTER TABLE prompt_versions ADD COLUMN variants TEXT NOT NULL DEFAULT ''", [])?;
     }
     // edit_state predates the vetted column (the files trusted when a state was saved). A row
-    // without it keeps the old restore rule; a failed ALTER fails the connection like above.
+    // without it keeps the old restore rule.
     let has_vetted_column = conn
         .prepare("SELECT 1 FROM pragma_table_info('edit_state') WHERE name = 'vetted'")
-        .and_then(|mut s| s.exists([]))
-        .unwrap_or(true);
-    has_vetted_column || conn.execute("ALTER TABLE edit_state ADD COLUMN vetted TEXT", []).is_ok()
+        .and_then(|mut s| s.exists([]))?;
+    if !has_vetted_column {
+        conn.execute("ALTER TABLE edit_state ADD COLUMN vetted TEXT", [])?;
+    }
+    Ok(())
+}
+
+pub(crate) fn db_schema_version(conn: &Connection) -> rusqlite::Result<i32> {
+    conn.pragma_query_value(None, "user_version", |row| row.get(0))
+}
+
+pub(crate) fn db_schema_is_newer(path: &Path) -> bool {
+    Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .and_then(|conn| db_schema_version(&conn))
+        .is_ok_and(|version| version > LATEST_DB_VERSION)
+}
+
+pub(crate) fn check_db_schema_version(version: i32) -> rusqlite::Result<()> {
+    if version > LATEST_DB_VERSION {
+        return Err(rusqlite::Error::SqliteFailure(
+            rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_READONLY),
+            Some(NEWER_DB_ERROR.to_string()),
+        ));
+    }
+    Ok(())
+}
+
+pub(crate) fn migrate_db_in_transaction(tx: &Transaction<'_>) -> rusqlite::Result<()> {
+    let version = db_schema_version(tx)?;
+    check_db_schema_version(version)?;
+    for &(_, migrate) in MIGRATIONS.iter().filter(|step| step.0 > version) {
+        migrate(tx)?;
+    }
+    if version < LATEST_DB_VERSION {
+        tx.pragma_update(None, "user_version", LATEST_DB_VERSION)?;
+    }
+    Ok(())
+}
+
+pub(crate) fn migrate_db(conn: &Connection) -> rusqlite::Result<()> {
+    let version = db_schema_version(conn)?;
+    check_db_schema_version(version)?;
+    if version == LATEST_DB_VERSION {
+        return Ok(());
+    }
+    // Check again under the writer lock because another opener may have upgraded the file.
+    let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+    migrate_db_in_transaction(&tx)?;
+    tx.commit()
+}
+
+#[cfg(test)]
+pub(crate) fn db_conn_init_schema(conn: &Connection) -> bool {
+    migrate_db(conn).is_ok()
 }
 
 pub(crate) fn db_conn(app: &AppHandle) -> Option<Connection> {
@@ -82,7 +133,15 @@ pub(crate) fn db_conn(app: &AppHandle) -> Option<Connection> {
     if DEMO_TRANSITION_LOCKED.load(Ordering::Relaxed) || DATA_MOVE_IN_PROGRESS.load(Ordering::SeqCst) {
         return None;
     }
-    db_conn_at(&data_dir(app))
+    let conn = db_conn_at(&data_dir(app))?;
+    // db_conn_at hands out a read-only connection only for a database newer than this app. Every
+    // writer here then fails on its own, and the first sighting raises the same read-only state a
+    // foreign lock does so the window can say why.
+    if !newer_database() && connection_is_newer(&conn) {
+        mark_newer_database();
+        let _ = app.emit("data-dir-lock-changed", ());
+    }
+    Some(conn)
 }
 
 // db_conn() for a caller that is about to WRITE. While another machine owns the data folder this
@@ -94,36 +153,48 @@ pub(crate) fn db_conn_write(app: &AppHandle) -> Option<Connection> {
     if data_dir_write_blocked_quiet() {
         return None;
     }
-    db_conn(app)
+    db_conn(app).filter(|conn| !db_connection_is_readonly(conn))
 }
 
-// Split out of db_conn() so the command line's headless path (no AppHandle) opens the same
-// connection with the same pragmas and schema init.
+// True when the file's schema version is above what this app knows. Only that makes the data
+// "from a newer version"; any other read-only connection is a file problem.
+pub(crate) fn connection_is_newer(conn: &Connection) -> bool {
+    db_schema_version(conn).is_ok_and(|version| version > LATEST_DB_VERSION)
+}
+
+// The connection when a write can go through it, otherwise None ("database unavailable"). A
+// write-protected file opens read-only by itself and must not pass for a usable database.
+pub(crate) fn writable_connection(conn: Connection) -> Option<Connection> {
+    (!db_connection_is_readonly(&conn)).then_some(conn)
+}
+
+pub(crate) fn db_connection_is_readonly(conn: &Connection) -> bool {
+    conn.is_readonly(MAIN_DB).unwrap_or(true)
+}
+
+pub(crate) fn open_db_readonly(path: &Path) -> rusqlite::Result<Connection> {
+    let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    conn.busy_timeout(Duration::from_secs(3))?;
+    Ok(conn)
+}
+
 pub(crate) fn db_conn_at(dir: &Path) -> Option<Connection> {
-    let conn = Connection::open(dir.join("data.db")).ok()?;
-    // busy_timeout is per connection (not persisted in the file), so it is set every time. The
-    // schema batch and migration probe are idempotent and run once per process.
-    conn.execute_batch("PRAGMA busy_timeout=3000;").ok()?;
-    // Keyed by folder, and only a SUCCESS is remembered: a store adopted from another
-    // folder mid-session still gets its schema run, and one transient failure at the
-    // first open (WAL switch, busy) does not disable the database for the process.
-    static SCHEMA_READY: Mutex<Option<std::collections::HashSet<PathBuf>>> = Mutex::new(None);
-    let already = SCHEMA_READY
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .as_ref()
-        .is_some_and(|set| set.contains(dir));
-    if !already {
-        if !db_conn_init_schema(&conn) {
-            return None;
+    let path = dir.join("data.db");
+    // A writable connection can checkpoint a newer database when it closes, even without DML.
+    if let Ok(conn) = open_db_readonly(&path) {
+        if connection_is_newer(&conn) {
+            return Some(conn);
         }
-        SCHEMA_READY
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .get_or_insert_with(std::collections::HashSet::new)
-            .insert(dir.to_path_buf());
     }
-    Some(conn)
+    let conn = Connection::open(&path).ok()?;
+    conn.busy_timeout(Duration::from_secs(3)).ok()?;
+    migrate_db(&conn).ok()?;
+    // WAL mode persists per file and cannot be enabled inside the migration transaction.
+    let journal: String = conn.pragma_query_value(None, "journal_mode", |row| row.get(0)).ok()?;
+    if journal != "wal" {
+        conn.pragma_update(None, "journal_mode", "WAL").ok()?;
+    }
+    writable_connection(conn)
 }
 
 // What the prompts/trash tables are known to hold: "<table>\u{1}<id>" maps to a hash of
@@ -242,20 +313,6 @@ pub(crate) fn claim_present_rows(conn: &Connection, table: &str, written: &mut W
     Ok(())
 }
 
-// Marker entry in the map of a store loaded from the JSON fallback: its prompt list came
-// from prompts.json, so nothing is known about the prompts table. The first database write
-// claims every row present there (claim_present_rows), so a prompt missing from the list is
-// deleted instead of surviving as an unknown row. The key starts with a control character,
-// so it never matches a table prefix and adopt_written_rows leaves it alone.
-pub(crate) const CLAIM_PROMPTS_KEY: &str = "\u{2}claim-prompts";
-
-pub(crate) fn claim_prompts_if_pending(conn: &Connection, written: &mut WrittenRows) -> rusqlite::Result<()> {
-    if written.contains_key(CLAIM_PROMPTS_KEY) {
-        claim_present_rows(conn, "prompts", written)?;
-    }
-    Ok(())
-}
-
 // Swap in one table's half of the map, after that table's write committed.
 pub(crate) fn adopt_written_rows(written: &mut WrittenRows, table: &str, fresh: WrittenRows) {
     let prefix = row_key(table, "");
@@ -265,11 +322,9 @@ pub(crate) fn adopt_written_rows(written: &mut WrittenRows, table: &str, fresh: 
 
 pub(crate) fn db_write_prompts(conn: &mut Connection, prompts: &[Prompt], written: &mut WrittenRows) -> rusqlite::Result<()> {
     let tx = conn.transaction()?;
-    claim_prompts_if_pending(&tx, written)?;
     let fresh = write_rows(&tx, "prompts", prompts, written)?;
     tx.commit()?;
     adopt_written_rows(written, "prompts", fresh);
-    written.remove(CLAIM_PROMPTS_KEY);
     Ok(())
 }
 
@@ -294,13 +349,11 @@ pub(crate) fn db_write_prompts_and_trash(
     written: &mut WrittenRows,
 ) -> rusqlite::Result<()> {
     let tx = conn.transaction()?;
-    claim_prompts_if_pending(&tx, written)?;
     let fresh_prompts = write_rows(&tx, "prompts", prompts, written)?;
     let fresh_trash = write_rows(&tx, "trash", trash, written)?;
     tx.commit()?;
     adopt_written_rows(written, "prompts", fresh_prompts);
     adopt_written_rows(written, "trash", fresh_trash);
-    written.remove(CLAIM_PROMPTS_KEY);
     Ok(())
 }
 

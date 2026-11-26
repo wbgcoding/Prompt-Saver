@@ -191,7 +191,6 @@ pub(crate) fn db_write_import_with(
     }
     if write_prompts {
         let tx = conn.transaction()?;
-        claim_prompts_if_pending(&tx, &mut written)?;
         extra(&tx)?;
         let fresh_prompts = write_rows(&tx, "prompts", prompts, &written)?;
         let fresh_trash = write_rows(&tx, "trash", trash, &written)?;
@@ -201,7 +200,6 @@ pub(crate) fn db_write_import_with(
         tx.commit()?;
         adopt_written_rows(&mut written, "prompts", fresh_prompts);
         adopt_written_rows(&mut written, "trash", fresh_trash);
-        written.remove(CLAIM_PROMPTS_KEY);
     } else if write_settings {
         db_write_settings(conn, &store.settings)?;
     }
@@ -241,14 +239,12 @@ pub(crate) fn save_import_with(
         return false;
     }
     if write_prompts {
-        drop_stale_fallback(&dir, "prompts.json");
+        persist_report_ok(app, "prompts");
+        persist_report_ok(app, "trash");
     }
     if write_settings {
-        drop_stale_fallback(&dir, "settings.json");
         SETTINGS_DELAY.discard();
-        if SETTINGS_WRITE_FAILED.swap(false, Ordering::Relaxed) {
-            let _ = app.emit("settings-write-recovered", ());
-        }
+        persist_report_ok(app, "settings");
     }
     if write_prompts {
         spawn_sync_write_all(app, store); // Prompt-folders-as-Markdown, only once the rows are committed

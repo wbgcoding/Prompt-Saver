@@ -256,10 +256,9 @@ pub(crate) fn data_dir_headless() -> PathBuf {
     resolve_datapath_with(default_data_dir_headless(), true, None).0
 }
 
-// The store's JSON files (the DB-write fallback and the legacy pre-SQLite format) hold full
-// prompt bodies and private notes, so they are DPAPI-sealed like the SQLite rows. `dec_str`
-// passes an un-prefixed value through, so an old plaintext install still migrates and is
-// re-sealed on its next write.
+// The legacy pre-SQLite JSON files hold full prompt bodies and private notes, so they are
+// DPAPI-sealed like the SQLite rows. `dec_str` passes an un-prefixed value through, so an old
+// plaintext install still imports and is sealed in the database.
 // "Missing" (safe to treat as empty) and "unreadable" (a file is there but DPAPI/JSON decoding
 // failed: wrong Windows account, corruption) are different: folding both into a bare default
 // would silently replace real data with an empty one.
@@ -326,36 +325,9 @@ pub(crate) fn read_text_capped(path: &std::path::Path, max: u64) -> Option<Strin
     String::from_utf8(read_file_capped(path, max).ok()?).ok()
 }
 
-// The JSON pair is only the fallback for a failed database write. Once the database has
-// accepted the same rows, a leftover file from an earlier failed write is stale and would be
-// read back as the truth on the next launch (see load_store).
-pub(crate) fn drop_stale_fallback(dir: &Path, file: &str) {
-    let path = dir.join(file);
-    if held_fallbacks().lock().unwrap_or_else(|e| e.into_inner()).contains(&path) {
-        // An unreadable file that could not be set aside at startup holds edits the database
-        // never got: it is never deleted, the move-aside is tried again instead.
-        if !path.exists() || fs::rename(&path, dir.join(format!("{file}.unreadable-{}", now_ms()))).is_ok() {
-            held_fallbacks().lock().unwrap_or_else(|e| e.into_inner()).remove(&path);
-        }
-        return;
-    }
-    if path.exists() {
-        let _ = fs::remove_file(path);
-    }
-}
-
-// Fallback files that were unreadable and could not be renamed aside (keyed by full path).
-fn held_fallbacks() -> &'static Mutex<std::collections::HashSet<PathBuf>> {
-    static HELD: std::sync::OnceLock<Mutex<std::collections::HashSet<PathBuf>>> = std::sync::OnceLock::new();
-    HELD.get_or_init(Default::default)
-}
-
-// Marks a fallback file as one drop_stale_fallback must keep and try to set aside again.
-pub(crate) fn hold_fallback(dir: &Path, file: &str) {
-    held_fallbacks().lock().unwrap_or_else(|e| e.into_inner()).insert(dir.join(file));
-}
-
-// Atomic write: returns whether the data reached disk, so callers can log a persist failure.
+// Only the tests write the legacy JSON pair now: the app reads it once when an old install is
+// imported and never writes it.
+#[cfg(test)]
 pub(crate) fn write_sealed_json<T: Serialize>(path: &Path, data: &T) -> bool {
     match serde_json::to_string(data).map(|j| enc_str(&j)) {
         Ok(json) => write_bytes_atomic(path, json.as_bytes()).is_ok(),

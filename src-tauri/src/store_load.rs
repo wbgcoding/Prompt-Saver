@@ -69,18 +69,17 @@ pub(crate) fn remove_locked_backup(dir: &Path) {
     }
 }
 
-// The writes a load defers until the data-folder lock is resolved (see load_store_inner).
+// The write a load defers until the data-folder lock is resolved (see load_store_inner).
 #[derive(Default)]
 pub(crate) struct StartupWrites {
     // Legacy prompts.json + settings.json found next to an empty database.
     pub(crate) legacy_import: Option<(Vec<Prompt>, Settings)>,
-    // A prompts.json / settings.json left by a failed database write: the file is the truth and
-    // goes back into the database.
+    // A prompts.json / settings.json an earlier build left after a failed database write: the
+    // file is the truth and goes back into the database.
     pub(crate) prompts_fallback: Option<Vec<Prompt>>,
     pub(crate) settings_fallback: Option<Settings>,
-    // Fallback files that exist but could not be read back. They hold edits the database never
-    // got, so they are renamed aside instead of being left where the next successful save
-    // would delete them.
+    // Fallback files that exist but could not be read back. They may hold edits the database
+    // never got, so they are renamed aside instead of being left or deleted.
     pub(crate) quarantine: Vec<&'static str>,
 }
 
@@ -89,24 +88,68 @@ fn fallback_has_content(path: &Path) -> bool {
     fs::metadata(path).map(|m| m.len() > 0).unwrap_or(true)
 }
 
-// Renames an unreadable fallback file to `<name>.unreadable-<ms>` so the save that drops stale
-// fallbacks can never remove it. Returns whether the rename happened.
+// Renames an unreadable fallback file to `<name>.unreadable-<ms>`. Returns whether the rename
+// happened; a file that stays is looked at again by the next launch.
 pub(crate) fn quarantine_fallback(dir: &Path, file: &str) -> bool {
-    let from = dir.join(file);
     let kept = format!("{file}.unreadable-{}", now_ms());
-    if fs::rename(&from, dir.join(&kept)).is_ok() {
+    if fs::rename(dir.join(file), dir.join(&kept)).is_ok() {
         append_crash_log(&format!("{file} fallback could not be read; kept as {kept}"));
         true
     } else {
         append_crash_log(&format!("{file} fallback could not be read and could not be set aside"));
-        hold_fallback(dir, file);
         false
     }
 }
 
+// Reads the leftover prompts.json / settings.json beside a filled database into the plan.
+// Removable at the legacy cutoff together with the rest of this file reconcile: builds from then
+// on never write these files. A readable file is the truth (the database never got that change);
+// an unreadable one, or a non-empty one that reads back as nothing, is only set aside.
+pub(crate) fn plan_fallback_reconcile(
+    dir: &Path,
+    prompts: &mut Vec<Prompt>,
+    settings: &mut Settings,
+    settings_defaulted: &mut bool,
+    startup: &mut StartupWrites,
+) {
+    let pj = dir.join("prompts.json");
+    if pj.exists() {
+        match read_sealed_json::<Vec<Prompt>>(&pj) {
+            SealedRead::Loaded(fallback) => {
+                *prompts = fallback;
+                dedupe_prompt_ids(prompts);
+                startup.prompts_fallback = Some(prompts.clone());
+            }
+            SealedRead::Unreadable => startup.quarantine.push("prompts.json"),
+            SealedRead::Missing if fallback_has_content(&pj) => startup.quarantine.push("prompts.json"),
+            SealedRead::Missing => {}
+        }
+    }
+    let sj = dir.join("settings.json");
+    if sj.exists() {
+        match read_sealed_json::<Settings>(&sj) {
+            SealedRead::Loaded(s) => {
+                *settings = s;
+                *settings_defaulted = false;
+                startup.settings_fallback = Some(settings.clone());
+            }
+            SealedRead::Unreadable => startup.quarantine.push("settings.json"),
+            SealedRead::Missing if fallback_has_content(&sj) => startup.quarantine.push("settings.json"),
+            SealedRead::Missing => {}
+        }
+    }
+}
+
+// The orphan version sweep deletes rows: never in a read-only instance (the store belongs to
+// another machine) and never while a prompts.json is still pending, because the tables are then
+// not the whole library.
+pub(crate) fn version_sweep_allowed(dir: &Path, read_only: bool) -> bool {
+    !read_only && !dir.join("prompts.json").exists()
+}
+
 // Performs the deferred writes, and only when this process may write into the folder. While
 // another machine owns it nothing is written and no file is removed, so the owner's data and the
-// fallback files stay exactly as they were; the next load that owns the folder retries.
+// fallback and legacy files stay exactly as they were; the next load that owns the folder retries.
 pub(crate) fn apply_startup_writes(dir: &Path, conn: &mut Connection, written: &std::cell::RefCell<WrittenRows>, plan: StartupWrites, may_write: bool) {
     if !may_write {
         return;
@@ -225,6 +268,7 @@ pub(crate) fn load_store(app: &AppHandle) -> Store {
 fn load_store_inner(app: &AppHandle) -> Store {
     let dir = data_dir(app);
     if let Some(mut conn) = db_conn(app) {
+        persist_report_ok(app, "database");
         // Filled from the rows as they are read, so the first save of the session
         // already only writes what changed (see WrittenRows).
         let mut written = WrittenRows::new();
@@ -253,7 +297,9 @@ fn load_store_inner(app: &AppHandle) -> Store {
         let mut settings_defaulted = settings_opt.is_none();
         // Empty DB but legacy JSON present: import it once. A corrupt settings row must not count
         // as "nothing here yet", or an unrelated legacy JSON file would paper over SETTINGS_LOCKED.
-        if prompts.is_empty() && settings_opt.is_none() && !settings_unreadable && decrypt_fails == 0 {
+        // A newer database may hold data in places this version cannot read, so nothing is imported over it.
+        let use_legacy_json = !newer_database();
+        if use_legacy_json && prompts.is_empty() && settings_opt.is_none() && !settings_unreadable && decrypt_fails == 0 {
             let j_settings_r: SealedRead<Settings> = read_sealed_json(&dir.join("settings.json"));
             let j_prompts_r: SealedRead<Vec<Prompt>> = read_sealed_json(&dir.join("prompts.json"));
             // An unreadable legacy file (wrong Windows account, corruption) is not "nothing to
@@ -284,44 +330,10 @@ fn load_store_inner(app: &AppHandle) -> Store {
                 prompts = j_prompts;
                 settings = j_settings;
             }
-        } else {
-            // prompts.json and settings.json otherwise exist only as a fallback from a failed DB write
-            // earlier, deleted once the DB accepts the data again. Their presence means the DB never
-            // got that change, so the file is the truth. Retry the write; if the DB still refuses, keep
-            // the file and loaded data so every launch retries instead of losing the edit.
-            // Skipped when rows failed to decrypt: the store is locked then (prompts_locked), and a
-            // partial retry would fight that lock.
-            if decrypt_fails == 0 {
-                let pj = dir.join("prompts.json");
-                if pj.exists() {
-                    match read_sealed_json::<Vec<Prompt>>(&pj) {
-                        SealedRead::Loaded(fallback) => {
-                            prompts = fallback;
-                            dedupe_prompt_ids(&mut prompts);
-                            startup.prompts_fallback = Some(prompts.clone());
-                        }
-                        // Unreadable, or a read error on a file that has content (a sync client
-                        // or scanner holding it): either way the file may hold the only copy of
-                        // an edit, so it is set aside once the folder is known to be writable.
-                        SealedRead::Unreadable => startup.quarantine.push("prompts.json"),
-                        SealedRead::Missing if fallback_has_content(&pj) => startup.quarantine.push("prompts.json"),
-                        SealedRead::Missing => {}
-                    }
-                }
-                let sj = dir.join("settings.json");
-                if sj.exists() {
-                    match read_sealed_json::<Settings>(&sj) {
-                        SealedRead::Loaded(s) => {
-                            settings = s;
-                            settings_defaulted = false;
-                            startup.settings_fallback = Some(settings.clone());
-                        }
-                        SealedRead::Unreadable => startup.quarantine.push("settings.json"),
-                        SealedRead::Missing if fallback_has_content(&sj) => startup.quarantine.push("settings.json"),
-                        SealedRead::Missing => {}
-                    }
-                }
-            }
+        } else if use_legacy_json && decrypt_fails == 0 && !settings_unreadable {
+            // A filled database with a prompts.json / settings.json beside it: an earlier build
+            // wrote them when a database write failed (see plan_fallback_reconcile).
+            plan_fallback_reconcile(&dir, &mut prompts, &mut settings, &mut settings_defaulted, &mut startup);
         }
         // Force a resave when the "ai" theme is rewritten to "neon", or the fix lives only in
         // memory until an unrelated change persists it.
@@ -380,8 +392,8 @@ fn load_store_inner(app: &AppHandle) -> Store {
             pin_legacy_flag_defaults(&mut store.settings.ui_flags);
         }
         // A purge whose version-history DELETE failed is not retried by the purge itself, so the
-        // text would stay in prompt_versions. Only when no JSON fallback is waiting, so the tables
-        // are the whole library.
+        // text would stay in prompt_versions. Never in a read-only instance (the store belongs to
+        // another machine) and never while a prompts.json fallback is still pending.
         if version_sweep_allowed(&dir, DATA_DIR_READONLY.load(Ordering::Relaxed)) {
             db_sweep_orphan_versions(&conn);
         }
@@ -418,100 +430,30 @@ fn load_store_inner(app: &AppHandle) -> Store {
         }
         return store;
     }
-    // Fallback: DB unavailable → read the JSON files directly.
-    let (mut store, settings_unreadable) = load_store_from_json_parts(&dir);
-    // The same write-lock the database path sets for a settings row it could not
-    // read: a later settings write must not replace the unreadable file with defaults.
-    SETTINGS_LOCKED.store(settings_unreadable, Ordering::Relaxed);
+    // The database could not be opened: there is nothing to show and nothing safe to save. An
+    // empty store with locked writes keeps a later save from replacing the real rows with
+    // emptiness; the window says so and the next launch tries again.
+    persist_report("database", Err("the database could not be opened"), &|event, kind| {
+        let _ = app.emit(event, kind);
+    });
+    SETTINGS_LOCKED.store(true, Ordering::Relaxed);
+    let mut store = unavailable_store();
     acquire_data_dir_lock(&dir);
-    if tour_should_be_marked_seen(!store.prompts.is_empty(), store.settings.examples_seeded) {
-        store.settings.state.entry("tourSeen".to_string()).or_insert(serde_json::Value::Bool(true));
-        pin_legacy_flag_defaults(&mut store.settings.ui_flags);
-    }
     store.normalize_folders();
-    sweep_trash(app, &mut store); // no-op here (fallback path never loads trash), kept for symmetry
     store
 }
 
-// What a launch can still recover when the database cannot be opened. Split out of
-// load_store so the write-lock decision is testable without an AppHandle. With no second
-// source, an unreadable file locks writes (like decrypt_fails in load_store) instead of
-// presenting and saving an empty store.
-#[cfg(test)]
-pub(crate) fn load_store_from_json(dir: &Path) -> Store {
-    load_store_from_json_parts(dir).0
-}
-
-// Also says whether settings.json was there but unreadable, so the caller that
-// owns the process-wide settings write-lock can set it.
-pub(crate) fn load_store_from_json_parts(dir: &Path) -> (Store, bool) {
-    let mut unreadable = false;
-    let mut settings_unreadable = false;
-    let mut settings_missing = false;
-    let mut settings = match read_sealed_json::<Settings>(&dir.join("settings.json")) {
-        SealedRead::Loaded(s) => s,
-        SealedRead::Unreadable => {
-            unreadable = true;
-            settings_unreadable = true;
-            Settings { retention_defaults_v2: false, ..Settings::default() }
-        }
-        SealedRead::Missing => {
-            settings_missing = true;
-            Settings::default()
-        }
-    };
-    settings.migrate();
-    load_pick_history(&settings); // restore the colour-pick history mirror
-    prune_history(&mut settings);
-    let mut prompts_missing = false;
-    let mut prompts = match read_sealed_json::<Vec<Prompt>>(&dir.join("prompts.json")) {
-        SealedRead::Loaded(p) => p,
-        SealedRead::Unreadable => {
-            unreadable = true;
-            Vec::new()
-        }
-        SealedRead::Missing => {
-            prompts_missing = true;
-            Vec::new()
-        }
-    };
-    migrate_prompts(&mut prompts);
-    // Missing settings next to existing prompts is an existing install, not a new one.
-    if settings_missing && !prompts.is_empty() {
-        settings.retention_defaults_v2 = false;
-        settings.migrate();
-    }
-    // An earlier session already wrote data.db, so its rows exist on disk and db_conn just
-    // could not open it this time. Without prompts.json either, an empty-but-unlocked store
-    // would let the next save write that emptiness over the table and to prompts.json, which
-    // load_store then trusts over the DB. settings.json is irrelevant here: a session whose
-    // settings write fell back to the file leaves settings.json without prompts.json.
-    if !unreadable && prompts_missing && dir.join("data.db").exists() {
-        unreadable = true;
-    }
-    if unreadable {
-        append_crash_log(
-            "DB unavailable and prompts.json/settings.json fallback could not be decrypted/parsed; \
-             writes locked to avoid saving an empty store over real data",
-        );
-    }
-    // No usable database was read here, so nothing is known to be on disk: the map
-    // starts empty and the next successful save writes every row. A usable prompt list
-    // also carries the claim marker, so that first database write takes over the prompts
-    // table and deletes the rows the list lacks; a locked store never writes.
-    let mut written = WrittenRows::new();
-    if !unreadable {
-        written.insert(CLAIM_PROMPTS_KEY.to_string(), STALE_ROW_HASH);
-    }
-    let store = Store {
-        prompts,
+// The store of a launch that could not read the database (also what the command line works
+// with then): empty, and locked so no write can run over the rows that are really there.
+pub(crate) fn unavailable_store() -> Store {
+    Store {
+        prompts: Vec::new(),
         trash: Vec::new(),
-        settings,
-        prompts_locked: unreadable,
+        settings: Settings::default(),
+        prompts_locked: true,
         search_index: Default::default(),
-        written: std::cell::RefCell::new(written),
-    };
-    (store, settings_unreadable)
+        written: std::cell::RefCell::new(WrittenRows::new()),
+    }
 }
 
 pub(crate) fn gen_id() -> String {

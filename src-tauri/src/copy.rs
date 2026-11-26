@@ -543,15 +543,6 @@ pub(crate) fn history_cap_and_cutoff(settings: &Settings) -> (usize, Option<u64>
     (cap, cutoff)
 }
 
-// Drop copy-history entries older than the retention window (auto-delete).
-pub(crate) fn prune_history(settings: &mut Settings) {
-    if let Some(max_age) = history_max_age(settings) {
-        let now = now_secs();
-        // ts 0 = stored without a timestamp (the privacy toggle): never aged out.
-        settings.copy_log.retain(|e| e.ts == 0 || now.saturating_sub(e.ts) <= max_age);
-    }
-}
-
 // The copy-history row's on-demand trigger. db_trim_copy runs after every insert, but only
 // against the cap/cutoff live then; lowering historyMax or historyDays trims nothing until
 // the next copy, so this applies the current settings now. Row count before/after is the

@@ -100,12 +100,6 @@ pub(crate) fn db_get_version(conn: &Connection, id: i64) -> Option<(String, Stri
         decode_variants(&variants).iter().map(|v| upgrade_placeholders(v)).collect(),
     ))
 }
-// The orphan sweep deletes rows: never in a read-only instance (the store belongs to
-// another machine) and never while a JSON fallback still holds prompts.
-pub(crate) fn version_sweep_allowed(dir: &Path, read_only: bool) -> bool {
-    !read_only && !dir.join("prompts.json").exists()
-}
-
 // Removes version history whose prompt is in neither the library nor the trash. Works on
 // the plaintext id column alone, so it is safe even when the rows could not be decrypted.
 // Returns the number of rows removed.
