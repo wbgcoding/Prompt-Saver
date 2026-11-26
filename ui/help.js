@@ -501,7 +501,7 @@ export const HELP_CONTENT = {
         "Click a row to copy.",
         "The Close after copy box at the bottom of the library decides whether copying closes the library; it remembers your choice.",
         "Use its menu to edit, drag onto the grid, tag, or delete.",
-        "Pin a search with the pin button in the field: it stays at the top of the recent searches, with its tag filter and sort order.",
+        "Pin a search with the bookmark button in the field: it stays at the top of the recent searches, with its tag filter and sort order.",
         "Pick two rows and click \"Compare\" in the selection bar to see both side by side with the differences marked.",
       ],
       whatHappens:
@@ -1278,7 +1278,7 @@ export const HELP_CONTENT = {
         "Klick auf eine Zeile zum Kopieren.",
         "Das Häkchen „Nach dem Kopieren schließen“ unten in der Bibliothek entscheidet, ob Kopieren die Bibliothek schließt, und merkt sich die Wahl.",
         "Das Menü zum Bearbeiten, auf das Raster Ziehen, Taggen oder Löschen nutzen.",
-        "Eine Suche mit dem Stecknadel-Button im Feld anheften: Sie bleibt oben in den letzten Suchen, samt Tag-Filter und Sortierung.",
+        "Eine Suche mit dem Lesezeichen-Button im Feld anheften: Sie bleibt oben in den letzten Suchen, samt Tag-Filter und Sortierung.",
         "Zwei Zeilen auswählen und in der Auswahlleiste „Vergleichen“ klicken, um beide nebeneinander mit markierten Unterschieden zu sehen.",
       ],
       whatHappens:

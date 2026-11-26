@@ -683,7 +683,7 @@ One size setting for the whole interface, in Settings.
 The library lists every tile as a searchable, filterable list: fuzzy search,
 smart sort (most-used / most-recent), and the type filter. Type -word to
 exclude matches, or tag:word / var:word to search only tags or placeholder
-names. A pin button inside the search field pins the current query, tag filters and sort; a pinned search stays at the top of the recent searches and brings the whole search back with one click. Up to ten can be pinned.
+names. A bookmark button inside the search field pins the current query, tag filters and sort; a pinned search stays at the top of the recent searches and brings the whole search back with one click. Up to ten can be pinned.
 
 ### Search everything
 
@@ -1519,7 +1519,7 @@ sobald sie zum ersten Mal angezeigt werden. Das Hauptraster bleibt unverändert.
 ### Bibliothek & Kopierverlauf
 
 **Bibliothek & Suche**: unscharfe Suche, intelligente Sortierung, Typfilter,
-`tag:`/`var:`-Suchpräfixe (mit `-` auch verneint). Ein Stecknadel-Button im Suchfeld
+`tag:`/`var:`-Suchpräfixe (mit `-` auch verneint). Ein Lesezeichen-Button im Suchfeld
 heftet Anfrage, Tag-Filter und Sortierung an; eine angeheftete Suche bleibt oben in den letzten Suchen und holt mit einem Klick die ganze Suche zurück. Bis zu zehn sind möglich.
 
 **Alles durchsuchen**: Lupensymbol in der Werkzeugleiste oder Strg+K öffnet
