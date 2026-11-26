@@ -17,6 +17,8 @@ pub(crate) use probe::{backfill_media_meta, __cmd__backfill_media_meta, __tauri_
 
 #[path = "video_editor_mux.rs"]
 mod mux;
+#[allow(unused_imports)]
+pub(crate) use mux::*;
 pub(crate) use mux::{mux_mic_track, __cmd__mux_mic_track, __tauri_command_name_mux_mic_track};
 
 #[path = "video_editor_frames.rs"]
@@ -42,6 +44,8 @@ pub(crate) use export::{export_video, __cmd__export_video, __tauri_command_name_
 
 #[path = "video_editor_batch.rs"]
 mod batch;
+#[allow(unused_imports)]
+pub(crate) use batch::*;
 pub(crate) use batch::{export_recordings_batch, __cmd__export_recordings_batch, __tauri_command_name_export_recordings_batch};
 
 #[path = "video_editor_encode.rs"]

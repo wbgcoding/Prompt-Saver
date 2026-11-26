@@ -24,6 +24,8 @@ pub(crate) use import::{import_prompts, __cmd__import_prompts, __tauri_command_n
 
 #[path = "import_export_folder.rs"]
 mod folder;
+#[allow(unused_imports)]
+pub(crate) use folder::*;
 pub(crate) use folder::{preview_import_folder, __cmd__preview_import_folder, __tauri_command_name_preview_import_folder};
 pub(crate) use folder::{import_folder_files, __cmd__import_folder_files, __tauri_command_name_import_folder_files};
 
