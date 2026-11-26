@@ -3,7 +3,7 @@ import { $, assignModalState, autoGrow, closeColorPop, COLORS, convertFileSrc, d
 import { EDITOR_DRAFT_SECS, ROTATE_MAX_ENTRIES } from "./copyDefaults.js";
 import { DYN_VARS, dynToken, extractVars, hasEmptyVarToken, resolveVars } from "./promptVars.js";
 import { ATTACH_PREVIEW_KB } from "./expertConfig.js";
-import { EXPERT_DROPDOWNS } from "./expertMenu.js";
+import { EXPERT_DROPDOWNS } from "./expertMenuRegistry.js";
 import { normSize } from "./settingsPanel.js";
 import { closeTagSuggest, renderTagChips, resetTagQuickAdd } from "./tags.js";
 import { bindHotkeyField, HOTKEY_ERRORS, hotkeyMessage, promptHotkeysOn, renderPromptHotkey, setPromptHotkey, showHotkeyError } from "./hotkeys.js";

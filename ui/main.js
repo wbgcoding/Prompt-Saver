@@ -17,7 +17,9 @@ import { applyTheme, applyTileStyle, bindTheme, closeThemeEditor, wireTheme } fr
 import { applySettingsCore, applySettingsUi, bindSettingsPanel, closeImportMenu, hideSettings, offerTakeover, runExportAll } from "./settingsPanel.js";
 import { bindHotkeys } from "./hotkeys.js";
 import { bindAbout } from "./about.js";
-import { applyFlags, currentSettingsPage, showSettingsPage, assignCameraDevicesCache, assignCurrentDataDir, assignDefaultRecordingDir, assignDefaultScreenshotDir, assignDefaultSyncDir, assignMicDevicesCache, assignOcrLangsCache, assignSettingsWriteFailed, assignStoreSealed, assignVoiceLangsCache, assignWhisperCatalogCache, assignVoiceSupport, bindExpertMenu, dataDirLockStatus, refreshDataDirLock, refreshSettingsLocked, renderExpert, settingsWriteFailed, storeSealed, warnDataDirSyncFolder } from "./expertMenu.js";
+import { currentSettingsPage, showSettingsPage, bindExpertMenu, renderExpert } from "./expertMenu.js";
+import { applyFlags } from "./expertMenuRegistry.js";
+import { assignCameraDevicesCache, assignCurrentDataDir, assignDefaultRecordingDir, assignDefaultScreenshotDir, assignDefaultSyncDir, assignMicDevicesCache, assignOcrLangsCache, assignSettingsWriteFailed, assignStoreSealed, assignVoiceLangsCache, assignWhisperCatalogCache, assignVoiceSupport, dataDirLockStatus, refreshDataDirLock, refreshSettingsLocked, settingsWriteFailed, storeSealed, warnDataDirSyncFolder } from "./expertMenuLive.js";
 import { bindManagement, bindStats, closeCompareView, wireManagement } from "./management.js";
 import { closeWhisperModels } from "./whisperModels.js";
 import { bindDictation, closeLangsModal, closeVoicePop, voicePop, wireDictation } from "./dictation.js";

@@ -8,6 +8,11 @@ const vm = require("vm");
 
 const uiDir = process.env.UI_CHECK_DIR || path.join(__dirname, "..", "..", "ui");
 const read = (name) => fs.readFileSync(path.join(uiDir, name), "utf8").replace(/\r\n/g, "\n");
+const sources = require("../ui_sources.json");
+// The video editor and the screenshot editor are split into several modules; their checks read the parts as one text.
+const readParts = (names) => names.filter((n) => fs.existsSync(path.join(uiDir, n))).map(read).join("\n");
+const readVideo = () => readParts(sources.video_window_modules.filter((n) => n === "video.js" || /^video(Core|Texts|Ops|Timeline|Playback|EditPanel|Panels|Keyboard|Events)\.js$/.test(n)));
+const readSnipEditor = () => readParts(sources.main_window_modules.filter((n) => /^snipEditor.*\.js$/.test(n)));
 function extractBlock(src, marker) {
   const start = src.indexOf(marker);
   if (start === -1) throw new Error(`could not find (text changed?): ${marker}`);
@@ -48,7 +53,7 @@ section(() => {
 // Video editor: a second "load" request queued behind the first confirm must not discard the
 // edit state of the source the first request just loaded.
 later(async () => {
-  const src = read("video.js");
+  const src = readVideo();
   let handler = null;
   const discards = [];
   const gates = [];
@@ -92,7 +97,7 @@ section(() => {
 // Video editor opened without a source: the "no recording" message waits for the texts and the
 // label's translation hook follows it, so a language pass cannot turn it back into "Loading".
 section(() => {
-  const src = read("video.js");
+  const src = readVideo();
   const at = src.indexOf('if (path) await loadRecording(path, originDir, overlayPath);');
   const tail = src.slice(at, at + 700);
   check(/await textsReady;[\s\S]*dataset\.i18n = "veNoRecording"[\s\S]*t\("veNoRecording"\)/.test(tail), "the empty-window message waits for the texts and re-points its i18n hook");
@@ -101,7 +106,7 @@ section(() => {
 
 // Video editor: a format change keeps the destination the user chose and swaps only the extension.
 section(() => {
-  const src = read("video.js");
+  const src = readVideo();
   const line = src.slice(src.indexOf("export const withExtension")).split("\n")[0].replace("export ", "");
   const sb = {};
   vm.createContext(sb);
@@ -122,7 +127,7 @@ section(() => {
 // Video editor timeline: "Add cut" clears the selection before the redraw, and the ruler labels
 // of a recording of 100 minutes or more keep their full minutes.
 section(() => {
-  const src = read("video.js");
+  const src = readVideo();
   const code = ["export const pad", "export function fmtTime(", "export function rulerLabel("]
     .map((m) => (m.includes("(") ? extractBlock(src, m) : src.slice(src.indexOf(m)).split("\n")[0].replace(/;$/, "") + ";").replace("export ", ""))
     .join("\n");
@@ -149,7 +154,7 @@ section(() => {
   sb.clearLiveOverlays(layer);
   check(vid.paused && vid.src === null && vid.loads === 1, "an inserted video node is paused and released");
   check(sb.VE.liveEls.size === 0 && layer.innerHTML === "", "the map and the layer are emptied");
-  check(/clearLiveOverlays\(\$\("ve-overlay-live"\)\)/.test(read("video.js")), "loading another source uses the helper");
+  check(/clearLiveOverlays\(\$\("ve-overlay-live"\)\)/.test(readVideo()), "loading another source uses the helper");
 });
 
 // Closing the screenshot editor gives the full-size canvases back (base, live, marker layer).
@@ -164,7 +169,7 @@ section(() => {
   const tmp = sb.grab();
   sb.release();
   check(tmp.width === 0 && tmp.height === 0, "the marker stroke layer shrinks to nothing");
-  const ed = read("snipEditor.js");
+  const ed = readSnipEditor();
   const close = extractBlock(ed, "function snipEditClose(");
   check(/snipEditBaseCv\.width = 0;[\s\S]*snipEditLiveCv\.height = 0;[\s\S]*snipEditReleaseMarkerLayer\(\)/.test(close), "closing the editor empties the base and live canvases and the marker layer");
 });
@@ -608,7 +613,7 @@ section(() => {
 });
 
 section(() => {
-  const src = read("video.js");
+  const src = readVideo();
   const block = extractBlock(src, '$("ve-still").addEventListener("click", async () =>');
   const run = async (saved) => {
     const toasts = [];
@@ -633,8 +638,8 @@ section(() => {
 });
 
 section(() => {
-  const src = read("video.js");
-  const consts = src.match(/^const (waveColors|WAVE_HEIGHT|WAVE_MAX_PX).*$/gm) || [];
+  const src = readVideo();
+  const consts = (src.match(/^(?:export )?const (waveColors|WAVE_HEIGHT|WAVE_MAX_PX).*$/gm) || []).map((l) => l.replace(/^export /, ""));
   const code = [...consts, extractBlock(src, "function waveColor("), extractBlock(src, "function drawWave(")].join(String.fromCharCode(10));
   let styleReads = 0;
   const canvas = { style: {}, getContext: () => ctx };
@@ -666,7 +671,7 @@ section(() => {
 });
 
 section(() => {
-  const vsrc = read("video.js");
+  const vsrc = readVideo();
   const ids = [...vsrc.slice(vsrc.indexOf("export const FONT_FILES"), vsrc.indexOf("];", vsrc.indexOf("export const FONT_FILES"))).matchAll(/\["(\w+)", "/g)].map((m) => m[1]);
   const labelBlock = vsrc.match(/export const FONT_LABELS = (\{[^}]*\});/);
   check(!!labelBlock, "font display names exist");

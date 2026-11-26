@@ -105,7 +105,7 @@ for (const f of ["floating.js", "folder.js", "launcher.js", "vars.js"]) {
 // compact strings).
 const stripComments = (text) => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 const COMPACT_WINDOWS = ["floating.js", "folder.js", "launcher.js", "vars.js"];
-const FULL_WINDOWS = ["camera.js", "video.js", "recbar.js", "snip.js"];
+const FULL_WINDOWS = ["camera.js", "videoCore.js", "recbar.js", "snip.js"];
 for (const f of fs.readdirSync(UI).filter((n) => n.endsWith(".js") && n !== "i18n.js" && n !== "main.js")) {
   const text = stripComments(fs.readFileSync(path.join(UI, f), "utf8"));
   if (/\bI18N\b/.test(text)) problems.push(`ui/${f} reads the I18N dictionary directly`);

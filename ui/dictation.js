@@ -3,7 +3,9 @@ import { $, autoGrow, EMPTY_VALUE, errText, errToast, EXPERT_ACTIONS, flag, inpu
 import { confirmDialog } from "./dialog.js";
 import { fmtCopyTime } from "./journal.js";
 import { copyTextChecked, fmtBytes } from "./floatShared.js";
-import { applyFlags, assignOcrLangsCache, assignVoiceLangsCache, dropdownRow, flagRow, valueRow } from "./expertMenu.js";
+import { applyFlags } from "./expertMenuRegistry.js";
+import { dropdownRow, flagRow, valueRow } from "./expertMenuRows.js";
+import { assignOcrLangsCache, assignVoiceLangsCache } from "./expertMenuLive.js";
 import { placePopover } from "./popover.js";
 import { recordToolUsage } from "./management.js";
 import { openWhisperModels, wireWhisperModels } from "./whisperModels.js";

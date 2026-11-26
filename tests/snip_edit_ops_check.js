@@ -4,6 +4,7 @@
 // inside the editor never triggers a tool shortcut.
 // Runs the real extracted source in a node vm. Run:  node tests/snip_edit_ops_check.js
 const vm = require("vm");
+const CTX_SHIM = require("./snip_ctx_shim.js");
 const src = require("./ui_sources.js").mainWindowSource().replace(/\r\n/g, "\n");
 
 function extractBlock(marker) {
@@ -52,6 +53,7 @@ function sandbox() {
     NUM_FIELD_BIG_STEP: 10, snipOriginalToggle: { press() { sb.pressed++; } }, snipEditWrap: { style: {}, classList: { add() {} } },
   };
   vm.createContext(sb);
+  vm.runInContext(CTX_SHIM, sb);
   vm.runInContext(extractBlock("function snipEditPushUniqueOp(tool, op) {"), sb);
   vm.runInContext(extractBlock("function snipEditCropDiscard() {"), sb);
   vm.runInContext(extractBlock("function snipEditRemoveOp(op) {"), sb);
@@ -233,6 +235,7 @@ function sandbox() {
 {
   const hintSb = { SE: {}, t: (k) => k, snipEditNudgeHintEl: { firstElementChild: { dataset: {}, textContent: "", classList: { toggle() {} } } } };
   vm.createContext(hintSb);
+  vm.runInContext(CTX_SHIM, hintSb);
   vm.runInContext(extractBlock("function snipEditUpdateNudgeHint() {"), hintSb);
   const hintFor = (op) => { hintSb.SE.lastNudged = op; hintSb.snipEditUpdateNudgeHint(); return hintSb.snipEditNudgeHintEl.firstElementChild.dataset.i18n; };
   check("hint: line", hintFor({ tool: "line", points: [] }), "snipEditNudgeHintLine");
@@ -270,6 +273,7 @@ function sandbox() {
     snipEditFitToCrop() {},
   };
   vm.createContext(sb);
+  vm.runInContext(CTX_SHIM, sb);
   for (const m of ["function snipEditApplyScale(targetW, targetH) {", "function snipEditRestoreScaleState(w, h, img, rawCanvas, ops) {",
     "function snipEditUndo() {", "function snipEditRedo() {", "function snipEditPushOp(op, nudge) {",
     "function snipEditPushUniqueOp(tool, op) {", "function snipEditReleaseBelowFloor() {", "function snipEditReleaseResize(op) {",

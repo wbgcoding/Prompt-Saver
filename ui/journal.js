@@ -10,7 +10,7 @@ import { wireSearchSuggest } from "./windowChrome.js";
 import { dynLocale } from "./promptVars.js";
 import { fmtRelativeStamp, fmtStamp } from "./timeFmt.js";
 import { JOURNAL_SORTS, JOURNAL_SORT_LABELS, journalOrder, journalSortGroups, journalSortMode } from "./journalSort.js";
-import { applyFlags } from "./expertMenu.js";
+import { applyFlags } from "./expertMenuRegistry.js";
 import { notesOn } from "./tiles.js";
 import { tagsOn } from "./tags.js";
 import { editPrompt, openModal } from "./editor.js";

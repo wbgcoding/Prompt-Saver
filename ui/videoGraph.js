@@ -1,7 +1,9 @@
 // Video editor: compiles the operation list into the ffmpeg filter graph of the export.
 import { contrastTextColor } from "./floatShared.js";
 import { buildKeysFilters } from "./videoKeys.js";
-import { $, clamp, FONT_FILES, fontsDir, formatHasAudio, MAX_SILENT_DIM, opOf, opsOf, outMs, overlayStack, SILENT_FORMATS, timelinePlan, totalOutMs, VE } from "./video.js";
+import { $, clamp, FONT_FILES, fontsDir, formatHasAudio, MAX_SILENT_DIM, SILENT_FORMATS, VE } from "./videoCore.js";
+import { opOf, opsOf, overlayStack } from "./videoOps.js";
+import { outMs, timelinePlan, totalOutMs } from "./videoTimeline.js";
 
 // ---------------------------------------------------------------- filter graph
 

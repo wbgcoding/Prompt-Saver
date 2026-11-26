@@ -312,7 +312,7 @@ fn the_data_folder_move_runs_off_the_runtime_and_one_at_a_time() {
     assert!(!DATA_MOVE_BUSY.load(Ordering::SeqCst), "dropping the guard frees the slot");
     let map = source!("../../../ui/errors.js");
     assert!(map.contains("\"data-move-busy\": \"errDataMoveBusy\""));
-    let menu = source!("../../../ui/expertMenu.js");
+    let menu = source!("../../../ui/expertMenuRegistry.js");
     assert!(menu.contains("dataDirMoving = true;") && menu.contains("dataDirMoving = false;"));
     assert!(menu.contains("btn.disabled = true") && menu.contains("btn.disabled = false"));
     for lang in ["en", "de", "es", "it", "pt", "pl", "zh", "ja", "nl", "tr", "ro", "fr"] {

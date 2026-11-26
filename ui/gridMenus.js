@@ -9,7 +9,7 @@ import { placePopover, placePopoverAt } from "./popover.js";
 import { activeView, layoutOf, renderGrid, renderViews, viewRowBase } from "./views.js";
 import { tagKey } from "./tags.js";
 import { FLAG_LABELS, OPT_FLAG_KEYS, OPT_FLAG_LABELS } from "./expertConfig.js";
-import { applyFlags } from "./expertMenu.js";
+import { applyFlags } from "./expertMenuRegistry.js";
 import { duplicatePrompt, editPrompt } from "./editor.js";
 import { activateTile, copyFormattedPrompt } from "./copyFlow.js";
 import { recordToolUsage } from "./management.js";

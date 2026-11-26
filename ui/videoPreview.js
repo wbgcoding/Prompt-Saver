@@ -4,7 +4,10 @@ import { contrastTextColor } from "./floatShared.js";
 import { snapMove } from "./snap.js";
 import { keysPreviewModel } from "./videoKeys.js";
 import { shapeRadius, typographicApostrophe, videoOverlayWindowOutMs } from "./videoGraph.js";
-import { clamp, convertFileSrc, even, FONT_CSS, NUM_FIELD_BIG_STEP, opOf, opsOf, outMs, overlayStack, pushCrop, pushReplacing, RECT_MIN_PX, selectOverlay, t, VE, videoEl } from "./video.js";
+import { clamp, convertFileSrc, even, FONT_CSS, NUM_FIELD_BIG_STEP, RECT_MIN_PX, t, VE, videoEl } from "./videoCore.js";
+import { opOf, opsOf, overlayStack, pushReplacing, selectOverlay } from "./videoOps.js";
+import { outMs } from "./videoTimeline.js";
+import { pushCrop } from "./videoPanels.js";
 
 // Own lookup: this module wires its listeners while it loads, before video.js has run.
 const $ = (id) => document.getElementById(id);

@@ -1,0 +1,363 @@
+// Expert menu: live backend state, the data folder lock, the banner stack and the folder rows.
+import { $, COLORS, demoActive, errText, errToast, ICON_WARN, invoke, LANG, setStatusText, settings, t } from "./core.js";
+import { confirmDialog, infoDialog } from "./dialog.js";
+import { fmtBytes } from "./floatShared.js";
+import { openScreenshotManager, openVideoCleanup } from "./recordingTools.js";
+import { renderExpert } from "./expertMenu.js";
+import { EXPERT_PATHS } from "./expertMenuRegistry.js";
+import { rowResetBtn, withTip } from "./expertMenuRows.js";
+
+// Folder-path options (expert): current path + a Change (folder picker) and,
+// where applicable, a reset-to-default button.
+export let currentDataDir = "";
+export function assignCurrentDataDir(v) { currentDataDir = v; }
+export let defaultScreenshotDir = "";
+export function assignDefaultScreenshotDir(v) { defaultScreenshotDir = v; }
+export let defaultSyncDir = "";
+export function assignDefaultSyncDir(v) { defaultSyncDir = v; }
+export let defaultRecordingDir = "";
+export function assignDefaultRecordingDir(v) { defaultRecordingDir = v; }
+export let ocrLangsCache = []; // [{tag, label}], fetched once at startup (init())
+export function assignOcrLangsCache(v) { ocrLangsCache = v; }
+export let micDevicesCache = []; // [{id, name}], fetched once at startup (init())
+export function assignMicDevicesCache(v) { micDevicesCache = v; }
+export let cameraDevicesCache = []; // [{id, name}], fetched once at startup (init())
+export function assignCameraDevicesCache(v) { cameraDevicesCache = v; }
+// Whether ffmpeg was found (see ffmpeg_status: never probed on app start, only the first time
+// a control that needs it renders, i.e. the recQuality/recFormat expert rows).
+// null = not checked yet.
+export let ffmpegAvailable = null; // null = unknown/unchecked, true/false = confirmed present/absent
+export let ffmpegChecking = false; // separate in-flight guard -- a slow probe must not render as "confirmed missing"
+export function ensureFfmpegStatusChecked() {
+  if (ffmpegAvailable !== null || ffmpegChecking) return;
+  ffmpegChecking = true;
+  invoke("ffmpeg_status")
+    .then((p) => { ffmpegAvailable = !!p; ffmpegChecking = false; renderExpert(); })
+    // A failed probe (the call itself erroring, not "ffmpeg missing") leaves this null rather than
+    // latching false, so the next render retries. It does not re-render itself: that would start
+    // the probe again at once, an endless loop of failing calls.
+    .catch(() => { ffmpegAvailable = null; ffmpegChecking = false; });
+}
+export let whisperCatalogCache = null; // whisper_catalog()'s answer, fetched at startup and on every open of the model manager
+export function assignWhisperCatalogCache(v) { whisperCatalogCache = v; }
+export let voiceLangsCache = []; // [{tag, label}], fetched once at startup (init())
+export function assignVoiceLangsCache(v) { voiceLangsCache = v; }
+// voice_support()'s answer, optimistic before it resolves (this app is
+// Windows-only, so an unsupported machine is the rare case, not the default).
+export let voiceSupport = { supported: true, engine: "", langs: [], needs_online: false };
+export function assignVoiceSupport(v) { voiceSupport = v; }
+// Whether the backend still manages to seal everything it writes. Read once at startup and
+// pushed by the "store-unsealed" event if it changes; assumed true until the backend says
+// otherwise, so a failed call never invents a warning.
+export let storeSealed = true;
+export function assignStoreSealed(v) { storeSealed = v; }
+// Whether the settings row on disk was present but unreadable at the last load (query error,
+// decrypt failure, corrupt JSON). Unlike storeSealed it only changes through reset/import,
+// which reload the whole window, so refreshSettingsLocked() is called from there instead of a
+// push event. Assumed false until the backend says otherwise.
+export let settingsLocked = false;
+export async function refreshSettingsLocked() {
+  settingsLocked = (await invoke("settings_locked").catch(() => false)) === true;
+  if (!$("settings-expert").classList.contains("hidden")) renderExpert();
+}
+// Whether the last settings write reached disk. Like storeSealed it can flip mid-session, so
+// the live state comes from the "persist-failed" event rather than a poll.
+export let settingsWriteFailed = false;
+export function assignSettingsWriteFailed(v) { settingsWriteFailed = v; }
+
+
+// ---- Data folder lock -----------------------------------------------------
+// Whether another machine's fresh lock on the data folder makes this process read-only, and
+// which machine. Decided once at load (or right after set_data_dir points at a new folder);
+// nothing changes it mid-session, so a poll at those two moments is enough.
+export let dataDirLockStatus = { readOnly: false, otherHost: null, unreachableDir: null };
+export async function refreshDataDirLock() {
+  dataDirLockStatus = (await invoke("data_dir_lock_status").catch(() => null)) || { readOnly: false, otherHost: null, unreachableDir: null };
+  renderDataDirReadOnlyBanner();
+  if (!$("settings-expert").classList.contains("hidden")) renderExpert();
+}
+// The persistent line in the window itself, not only the expert-menu notice below: a user who
+// never opens the expert menu still has to know their edits are not being saved.
+export function renderDataDirReadOnlyBanner() {
+  // A custom folder that could not be reached at start: told for the whole session, since
+  // the edits made meanwhile land in the default folder.
+  const lost = $("data-dir-unreachable-banner");
+  if (lost) {
+    const dir = dataDirLockStatus.unreachableDir;
+    if (dir) setStatusText($("data-dir-unreachable-text"), "dataDirUnreachableBanner", "dir", dir);
+    lost.classList.toggle("hidden", !dir);
+  }
+  const banner = $("data-dir-readonly-banner");
+  if (!banner) { syncBannerStack(); return; }
+  if (!dataDirLockStatus.readOnly) { banner.classList.add("hidden"); syncBannerStack(); return; }
+  setStatusText($("data-dir-readonly-text"), "dataDirReadOnlyBanner", "host", dataDirLockStatus.otherHost || "?");
+  banner.classList.remove("hidden");
+  syncBannerStack();
+}
+
+// One slot above the grid for every notice: only the most important active one
+// shows, a counter beside it steps through the rest. Highest priority first.
+export const BANNER_PRIORITY = ["data-dir-unreachable-banner", "data-dir-readonly-banner", "demo-mode-banner", "grid-overflow", "examples-banner"];
+export let bannerFront = 0; // which of the active notices is showing (index, wraps)
+export let bannerActiveKey = ""; // joined ids of the active set the index belongs to
+export function bannerIsActive(id) {
+  if (id === "demo-mode-banner") return demoActive();
+  const el = $(id);
+  return !!el && !el.classList.contains("hidden");
+}
+export function syncBannerStack() {
+  const more = $("banner-more");
+  if (!more) return;
+  const active = BANNER_PRIORITY.filter(bannerIsActive);
+  const key = active.join(",");
+  if (key !== bannerActiveKey) { bannerActiveKey = key; bannerFront = 0; }
+  const n = active.length;
+  const front = n ? active[bannerFront % n] : "";
+  for (const id of BANNER_PRIORITY) $(id)?.classList.toggle("banner-stacked", id !== front);
+  more.classList.toggle("hidden", n < 2);
+  if (n > 1) {
+    more.textContent = t("bannerMore").replace("{n}", String(n - 1));
+    more.setAttribute("aria-label", t("bannerMoreAria"));
+  }
+}
+// Told once per session: the folder's sync risk does not change on its own mid-session
+// (changing the folder does, which confirmSyncFolderChoice below warns about).
+export let dataDirSyncWarnedThisSession = false;
+export async function warnDataDirSyncFolder() {
+  if (dataDirSyncWarnedThisSession) return;
+  dataDirSyncWarnedThisSession = true;
+  const provider = await invoke("current_data_dir_sync_hint").catch(() => null);
+  if (!provider) return;
+  await infoDialog(t("dataDirSyncTitle"), t("dataDirSyncMsg").replace("{provider}", () => provider), ICON_WARN);
+}
+// Asked right before committing to a newly picked data folder.
+// Returns true when the folder is fine as-is or the user chose to use it anyway;
+// false cancels the change before set_data_dir is ever called.
+export async function confirmSyncFolderChoice(dir) {
+  const provider = await invoke("path_sync_folder_hint", { path: dir }).catch(() => null);
+  if (!provider) return true;
+  return await confirmDialog({
+    title: t("dataDirSyncTitle"),
+    message: t("dataDirSyncMsg").replace("{provider}", () => provider),
+    confirmLabel: t("dataDirSyncContinue"),
+    cancelLabel: t("cancel"),
+    icon: ICON_WARN,
+  });
+}
+
+// A capture folder the backend refused is shown as the old one again: the row only changes
+// once the command took the new path.
+export async function setDirText(key, cmd, dir) {
+  const texts = settings.ui_texts || {};
+  const had = Object.prototype.hasOwnProperty.call(texts, key);
+  const before = texts[key];
+  settings.ui_texts = { ...texts, [key]: dir };
+  try {
+    await invoke(cmd, { dir });
+  } catch (e) {
+    const back = { ...(settings.ui_texts || {}) };
+    if (had) back[key] = before; else delete back[key];
+    settings.ui_texts = back;
+    errToast(e);
+  }
+  renderExpert();
+}
+
+// A colour through the shared colorpop.js picker (never a native <input type=color>). Unlike
+// the accent palette above, each is one stored hex string in ui_texts, so it stays out of the
+// generic EXPERT_DEFS/isRowChanged machinery, like `palette`.
+export const EXPERT_COLORS = {
+  // Read by the backend when a region recording starts (see show_rec_outline).
+  recOutlineColor: { label: "valRecOutlineColor", def: "#2563eb", gate: "recOutline" },
+  // `def` is a function here because the screenshot editor's fallback (COLORS[1]) tracks the
+  // user's custom palette; a fixed hex would stop following a recoloured palette. colorRow()
+  // below resolves a function `def` before use.
+  snipDefaultColor: { label: "valSnipDefaultColor", def: () => COLORS[1] || "#ef4444", gate: "screenshot" },
+};
+
+// (folder path -> {count, bytes}) for the recordingDir video-folder readout, so switching the
+// folder and back does not re-fetch what is known. Falsy means "not fetched yet for this
+// path"; pathRow() shows a loading placeholder until refreshVideoFolderInfo() resolves.
+export let videoFolderInfo = null;
+export let videoFolderInfoDir = null;
+export let videoFolderGen = 0;
+export function refreshVideoFolderInfo(dir) {
+  videoFolderInfoDir = dir;
+  videoFolderInfo = null; // the numbers on screen belong to the folder just left
+  const gen = ++videoFolderGen;
+  invoke("video_folder_stats", { dir })
+    .then(([count, bytes]) => { if (gen === videoFolderGen) { videoFolderInfo = { count, bytes }; renderExpert(); } })
+    .catch(() => { if (gen === videoFolderGen) { videoFolderInfo = { count: 0, bytes: 0 }; renderExpert(); } });
+}
+
+// Switching the Markdown-sync folder. The files in the old folder stay unless the user says
+// otherwise, so the question comes first and its answer rides along as an explicit
+// instruction: the backend never deletes a folder by itself, and only removes files this app
+// wrote (a stranger's file in there stops the whole delete and is reported).
+// What stands in the way of deleting the old sync folder: the backend names the foreign files
+// as "sync-foreign-files:<names>|<how many more>"; any other refusal is a mapped error code.
+function syncKeptWhat(e) {
+  const m = /^sync-foreign-files:([\s\S]*)\|(\d+)$/.exec(String(e));
+  if (!m) return errText(e);
+  return Number(m[2]) > 0 ? `${m[1]} (+${m[2]})` : m[1];
+}
+
+export async function applySyncDir(dir) {
+  const next = dir || "";
+  if ((settings.ui_texts?.syncDir || "") === next) return;
+  const info = await invoke("sync_dir_info").catch(() => null);
+  let deleteOld = false;
+  if (info && info.ours > 0) {
+    const answer = await confirmDialog({
+      title: t("syncOldDirTitle"),
+      message: t("syncOldDirMsg").replace("{path}", () => info.path).replace("{n}", () => info.ours),
+      confirmLabel: t("syncOldDirDelete"),
+      altLabel: t("syncOldDirKeep"),
+      cancelLabel: t("cancel"),
+    });
+    if (answer === false) return; // cancelled: the folder is not switched at all
+    deleteOld = answer === true;
+  }
+  const previous = settings.ui_texts?.syncDir || "";
+  settings.ui_texts = { ...(settings.ui_texts || {}), syncDir: next };
+  renderExpert();
+  try {
+    await invoke("set_sync_dir", { dir: next, deleteOld });
+  } catch (e) {
+    // "dir-not-picked" means the backend refused before touching anything, so the folder shown
+    // here goes back to what it still is. Any other error means the switch went through and only
+    // the old-folder delete was refused, which the "old folder kept" dialog below covers.
+    if (String(e) === "dir-not-picked") {
+      settings.ui_texts = { ...(settings.ui_texts || {}), syncDir: previous };
+      renderExpert();
+      errToast(e);
+      refreshSyncStatus(true);
+      return;
+    }
+    // Without a delete asked for, the only thing that can fail is writing the new folder: say
+    // so as a notice. The "old folder kept" dialog below is about a refused delete.
+    if (!deleteOld) {
+      errToast(e);
+      refreshSyncStatus(true);
+      return;
+    }
+    // The switch itself went through; only the delete refused. Name what is left
+    // in the old folder and why nothing there was touched.
+    await infoDialog(
+      t("syncOldDirTitle"),
+      t("syncOldDirKept").replace("{path}", () => info?.path || "").replace("{what}", () => syncKeptWhat(e)),
+    );
+  }
+  refreshSyncStatus(true);
+}
+
+// Live state of the Markdown sync, shown under its folder row: when the folder was last read,
+// how many files it held, and why it is paused if it is. Fetched at most once per expert-menu
+// render, so a second render while the answer is on its way starts no second round trip.
+export let syncStatus = null;
+export let syncStatusPending = false;
+// Asked-at-all, not answered: a command that fails (or answers with nothing) must
+// leave the row saying so, never start the next request from the redraw its own
+// answer triggers. That would be an endless render loop, not a retry.
+export let syncStatusAsked = false;
+export function refreshSyncStatus(force) {
+  if (syncStatusPending || (syncStatusAsked && !force)) return;
+  syncStatusPending = true;
+  syncStatusAsked = true;
+  invoke("sync_status")
+    .then((s) => { syncStatus = s || null; })
+    .catch(() => { syncStatus = null; })
+    .finally(() => { syncStatusPending = false; renderExpert(); });
+}
+
+// "just now" / "3 min ago" / a plain time for anything older, from a unix second.
+export function syncAgoText(unixSecs) {
+  if (!unixSecs) return t("syncStatsNever");
+  const mins = Math.max(0, Math.round((Date.now() / 1000 - unixSecs) / 60));
+  if (mins < 1) return t("syncStatsJustNow");
+  if (mins < 60) return t("syncStatsMinsAgo").replace("{n}", () => mins);
+  const when = new Date(unixSecs * 1000);
+  const today = when.toDateString() === new Date().toDateString();
+  return today
+    ? when.toLocaleTimeString(LANG, { hour: "2-digit", minute: "2-digit" })
+    : when.toLocaleString(LANG, { dateStyle: "short", timeStyle: "short" });
+}
+
+export function pathRow(key) {
+  const cfg = EXPERT_PATHS[key];
+  const row = document.createElement("div");
+  row.className = "field value-field path-field";
+  row.dataset.settingRow = key; // the jump-to-setting hook global search scrolls to and flashes
+  const head = document.createElement("div");
+  head.className = "value-head";
+  const span = document.createElement("span");
+  span.textContent = t(cfg.label);
+  const out = document.createElement("span");
+  out.className = "value-out path-out";
+  const cur = cfg.get() || t("pathDefault");
+  out.textContent = cur;
+  out.title = cur;
+  head.append(span, out);
+  const btns = document.createElement("div");
+  btns.className = "path-btns";
+  const change = document.createElement("button");
+  change.type = "button";
+  change.className = "ghost-btn";
+  change.textContent = t("pathChange");
+  change.addEventListener("click", cfg.change);
+  btns.appendChild(change);
+  const resetBtn = rowResetBtn("paths", key);
+  if (resetBtn) btns.appendChild(resetBtn);
+  row.append(head, btns);
+  if (cfg.videoCleanup) {
+    const dir = cfg.get();
+    if (dir !== videoFolderInfoDir) refreshVideoFolderInfo(dir);
+    const info = document.createElement("div");
+    info.className = "path-video-stats";
+    const text = document.createElement("span");
+    text.textContent = videoFolderInfo
+      ? t("videoFolderStatsLine").replace("{n}", () => videoFolderInfo.count).replace("{size}", fmtBytes(videoFolderInfo.bytes, LANG))
+      : t("videoFolderStatsLoading");
+    const cleanBtn = document.createElement("button");
+    cleanBtn.type = "button";
+    cleanBtn.className = "ghost-btn";
+    cleanBtn.textContent = t("manageRecordingsItem");
+    cleanBtn.addEventListener("click", () => openVideoCleanup());
+    info.append(text, cleanBtn);
+    row.appendChild(info);
+  }
+  if (key === "screenshotDir") {
+    const info = document.createElement("div");
+    info.className = "path-shot-manage";
+    const manageBtn = document.createElement("button");
+    manageBtn.type = "button";
+    manageBtn.className = "ghost-btn";
+    manageBtn.textContent = t("manageScreenshotsItem");
+    manageBtn.addEventListener("click", () => openScreenshotManager());
+    info.appendChild(manageBtn);
+    row.appendChild(info);
+  }
+  if (cfg.syncStats) {
+    refreshSyncStatus();
+    const info = document.createElement("div");
+    info.className = "path-sync-stats";
+    info.setAttribute("role", "status");
+    const line = document.createElement("span");
+    if (!syncStatus) {
+      line.textContent = t("syncStatsLoading");
+    } else if (syncStatus.paused) {
+      line.textContent = t("syncStatsPaused").replace("{why}", () => syncStatus.reason || t("syncStatsNoFolder"));
+    } else {
+      line.textContent = t("syncStatsLine")
+        .replace("{when}", () => syncAgoText(syncStatus.last_ok))
+        .replace("{n}", () => syncStatus.files);
+    }
+    info.appendChild(line);
+    row.appendChild(info);
+  }
+  return withTip(row, key);
+}
+
+export function assignFfmpegAvailable(v) { ffmpegAvailable = v; }
+export function assignBannerFront(v) { bannerFront = v; }
+export function assignSyncStatusAsked(v) { syncStatusAsked = v; }

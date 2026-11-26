@@ -1,6 +1,7 @@
 // Video editor: the keystroke overlay, key presses recorded with a take and drawn over the
 // export.
-import { FONT_FILES, fontsDir, outMs, t, VE } from "./video.js";
+import { FONT_FILES, fontsDir, t, VE } from "./videoCore.js";
+import { outMs } from "./videoTimeline.js";
 import { commitOverlay, liveOverlay } from "./videoOverlays.js";
 import { enableExpr, ffPath, ffText, hexToFf } from "./videoGraph.js";
 

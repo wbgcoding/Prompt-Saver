@@ -4,7 +4,9 @@ import { errMessageLogged } from "./errors.js";
 import { exportNameIsValid, exportNameTooLong, stripFormatExt } from "./exportName.js";
 import { confirmDialog } from "./dialog.js";
 import { exportFormat, exportQuality, effectiveSize, scaleTarget, exportMediaPaths, buildVideoChain, buildAudioChain, buildCopyMixChain, copyAudioMode, isLosslessCopy } from "./videoGraph.js";
-import { $, clamp, ETA_MIN_PCT, ETA_MIN_SECS, EXPORT_KBPS, fmtTime, formatExt, invoke, keptSegments, LANG, showExportErrorDetails, SILENT_FORMAT_LENGTH_WARN_MS, SILENT_FORMATS, t, toast, totalOutMs, updateAudioLabels, VE } from "./video.js";
+import { $, clamp, ETA_MIN_PCT, ETA_MIN_SECS, EXPORT_KBPS, fmtTime, formatExt, invoke, LANG, showExportErrorDetails, SILENT_FORMAT_LENGTH_WARN_MS, SILENT_FORMATS, t, toast, VE } from "./videoCore.js";
+import { keptSegments, totalOutMs } from "./videoTimeline.js";
+import { updateAudioLabels } from "./videoPanels.js";
 
 // ---------------------------------------------------------------- export
 

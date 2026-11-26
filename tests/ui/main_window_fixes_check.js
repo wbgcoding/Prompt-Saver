@@ -8,6 +8,9 @@ const vm = require("vm");
 
 const uiDir = process.env.UI_CHECK_DIR || path.join(__dirname, "..", "..", "ui");
 const read = (name) => fs.readFileSync(path.join(uiDir, name), "utf8").replace(/\r\n/g, "\n");
+// The expert menu is split into several modules; its checks read them as one text.
+const readExpert = () => ["expertMenu.js", "expertMenuRegistry.js", "expertMenuRows.js", "expertMenuLive.js", "expertMenuControls.js"]
+  .filter((n) => fs.existsSync(path.join(uiDir, n))).map(read).join("\n");
 function extractBlock(src, marker) {
   const start = src.indexOf(marker);
   if (start === -1) throw new Error(`could not find (text changed?): ${marker}`);
@@ -322,7 +325,7 @@ section(() => {
 
 // 12. A refused write puts the previous value back instead of leaving UI and backend apart.
 section(() => {
-  const em = read("expertMenu.js");
+  const em = readExpert();
   const settings = { ui_values: { gridMax: 8 } };
   let rendered = 0;
   let fail = true;
@@ -587,7 +590,7 @@ section(() => {
 
 // 25. Expert menu: a refused write puts the previous value back instead of keeping the optimistic one.
 section(() => {
-  const src = read("expertMenu.js");
+  const src = readExpert();
   const persist = extractBlock(src, "export async function persistUiText(").replace("export ", "");
   const reset = extractBlock(src, "async function afterFlagWrite(") + "\n" + extractBlock(src, "async function afterValueWrite(") + "\n" + extractBlock(src, "export async function resetOneExpertValue(").replace("export ", "");
   const make = (fail, settings) => {
@@ -621,7 +624,7 @@ section(() => {
 
 // 26. Expert menu: the screenshot format toggles the quality row; a refused select write rolls back.
 section(() => {
-  const src = read("expertMenu.js");
+  const src = readExpert();
   const dd = extractBlock(src, "export function dropdownRow(");
   check(/key === "screenshotFormat"[\s\S]*snipSaveQuality[\s\S]*classList\.toggle\("hidden"/.test(dd), "the format dropdown toggles the quality row");
   const sel = extractBlock(src, "export function selectRow(").replace("export ", "");
@@ -649,7 +652,7 @@ section(() => {
 
 // 27. Expert menu: a capture folder the backend refuses is shown as the old one again.
 section(() => {
-  const src = read("expertMenu.js");
+  const src = readExpert();
   const fn = extractBlock(src, "export async function setDirText(").replace("export ", "");
   const make = (fail, settings) => {
     let renders = 0;
@@ -672,14 +675,14 @@ section(() => {
 
 // 28. Expert menu palette: themed swatch buttons, never a native colour input.
 section(() => {
-  const src = read("expertMenu.js");
+  const src = readExpert();
   const row = extractBlock(src, "export function paletteRow(");
   check(!/type\s*=\s*"color"/.test(row) && /openColorPop\(/.test(row) && /aria-label/.test(row), "the palette swatches use the themed picker with a label");
 });
 
 // 29. A refused palette write skips the colour remap and restores the stored palette.
 section(() => {
-  const src = read("expertMenu.js");
+  const src = readExpert();
   const fn = extractBlock(src, "export async function savePalette(").replace("export ", "");
   later(async () => {
     const calls = [];
@@ -696,7 +699,7 @@ section(() => {
 
 // 30. Expert group titles: a real button with aria-expanded that follows the fold state.
 section(() => {
-  const src = read("expertMenu.js");
+  const src = readExpert();
   check(/createElement\(globalView \? "span" : "button"\)/.test(src) && /setAttribute\("aria-expanded", String\(!isCollapsed\)\)/.test(src), "the collapsible group title is a button with aria-expanded");
   const fn = extractBlock(src, "export function toggleExpertGroup(").replace("export ", "");
   const attrs = {};
@@ -711,7 +714,7 @@ section(() => {
 
 // 31. A refused expert reset restores the three setting maps and shows no success toast.
 section(() => {
-  const src = read("expertMenu.js");
+  const src = readExpert();
   const fn = extractBlock(src, "export async function onResetExpert(").replace("export ", "");
   later(async () => {
     const settings = { ui_flags: { a: true }, ui_values: { b: 1 }, ui_texts: { c: "x" } };
@@ -1012,21 +1015,21 @@ section(() => {
 
 // 52. Expert value controls are named by their row label.
 section(() => {
-  const src = read("expertMenu.js");
+  const src = readExpert();
   const n = (src.match(/\.setAttribute\("aria-label", span\.textContent\)/g) || []).length;
   check(n === 5, "the input, slider, both select rows and the custom number are named (" + n + ")");
 });
 
 // 53. The expert colour swatch reopens at the colour last picked.
 section(() => {
-  const src = read("expertMenu.js");
+  const src = readExpert();
   check(src.includes("openColorPop(swatch, hexOut.textContent, setColor)"), "the popup starts at the live colour");
   check(!src.includes("openColorPop(swatch, cur, setColor)"), "no stale render-time colour is passed");
 });
 
 // 54. The custom-entry unit of a select row is localized and follows the count.
 section(() => {
-  const src = read("expertMenu.js");
+  const src = readExpert();
   check(src.includes("fmtUnitName(n, TIME_UNITS[cfg.unit], LANG)"), "the custom unit goes through the Intl unit name");
   check(!src.includes("unit.textContent = cfg.unit;"), "no raw config unit is written beside the number");
   const fn = extractBlock(src, "export function selectRow(");
@@ -1363,12 +1366,12 @@ section(() => {
 // 74. The ffmpeg download progress survives an expert-menu redraw: a rebuilt button adopts the
 // running label, and the old (detached) one no longer receives writes.
 section(() => {
-  const em = read("expertMenu.js");
+  const em = readExpert();
   const a = em.indexOf("const ffmpegBtn = {");
   const b = em.indexOf("export function recFfmpegHintEl");
   check(a > 0 && b > a, "the progress stand-in is in expertMenu.js");
   let active = false;
-  const sb = run(em.slice(a, b) + "\nthis.p = ffmpegBtnProxy; this.st = ffmpegBtn; this.adopt = adoptFfmpegButton;", { Map, Set, ffmpegDownloadActive: () => active });
+  const sb = run(em.slice(a, b).replace(/^export /gm, "") + "\nthis.p = ffmpegBtnProxy; this.st = ffmpegBtn; this.adopt = adoptFfmpegButton;", { Map, Set, ffmpegDownloadActive: () => active });
   const mkBtn = () => { const attrs = {}; return { isConnected: true, textContent: "Download", title: "", attrs, setAttribute: (k, v) => { attrs[k] = v; }, removeAttribute: (k) => { delete attrs[k]; } }; };
   const one = mkBtn();
   sb.st.live = new Set([one]);
@@ -1630,7 +1633,7 @@ section(() => {
 
 // 88. An expert reset shows what the backend kept (retention windows, keys), not empty maps.
 section(() => {
-  const src = read("expertMenu.js");
+  const src = readExpert();
   const fn = extractBlock(src, "export async function onResetExpert(").replace("export ", "");
   later(async () => {
     const settings = { ui_flags: { a: true }, ui_values: { historyDays: 0, b: 1 }, ui_texts: { c: "x" } };
@@ -1669,7 +1672,7 @@ section(() => {
 // 91. A reset flag write owes what the row's own switch owes: the refusal message and the
 // clipboard inbox cleanup offer once its watcher is off.
 section(() => {
-  const src = read("expertMenu.js");
+  const src = readExpert();
   check(/afterValueWrite\(key\)/.test(extractBlock(src, "export async function commitValue(")), "the expert slider commit runs the value side effects");
   const code = extractBlock(src, "async function afterFlagWrite(") + "\n" + extractBlock(src, "async function afterValueWrite(") + "\n"
     + extractBlock(src, "export async function resetOneExpertValue(").replace("export ", "") + "\n"
@@ -1705,7 +1708,7 @@ section(() => {
 // expert menu changes or resets the scale value.
 section(() => {
   check(/fillScaleSelect\("ui-scale", "uiScale"\)/.test(extractBlock(read("settingsPanel.js"), "export function syncSettingsControls(")), "syncSettingsControls refills the scale select");
-  const src = read("expertMenu.js");
+  const src = readExpert();
   const code = extractBlock(src, "async function afterValueWrite(") + "\n"
     + extractBlock(src, "export async function resetOneExpertValue(").replace("export ", "")
     + ";globalThis.api = { resetOneExpertValue };";
@@ -1723,7 +1726,7 @@ section(() => {
 
 // 93. Resetting the secret timeout re-renders the grid like a slider change does.
 section(() => {
-  const src = read("expertMenu.js");
+  const src = readExpert();
   const code = extractBlock(src, "async function afterValueWrite(") + "\n"
     + extractBlock(src, "export async function resetOneExpertValue(").replace("export ", "")
     + ";globalThis.api = { resetOneExpertValue };";
@@ -1741,7 +1744,7 @@ section(() => {
 
 // 94. Clearing an expert-menu hotkey: a refused clear keeps the old text and says why.
 section(() => {
-  const src = read("expertMenu.js");
+  const src = readExpert();
   const code = extractBlock(src, "export async function clearHotkeyField(").replace("export ", "")
     + ";globalThis.api = { clearHotkeyField };";
   later(async () => {

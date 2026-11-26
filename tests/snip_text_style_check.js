@@ -3,6 +3,7 @@
 // selected text, each change one undo record. Runs the real extracted source in a node vm.
 // Run:  node tests/snip_text_style_check.js
 const vm = require("vm");
+const CTX_SHIM = require("./snip_ctx_shim.js");
 const src = require("./ui_sources.js").mainWindowSource().replace(/\r\n/g, "\n");
 
 function extractBlock(marker) {
@@ -49,6 +50,7 @@ function sandbox() {
     SNIP_TEXT_TOOL_BTN: '#snip-edit-tools [data-tool="text"]',
   };
   vm.createContext(sb);
+  vm.runInContext(CTX_SHIM, sb);
   for (const marker of [
     "function snipEditTextTarget() {",
     "function snipEditSyncTextToolFrom(op) {",
