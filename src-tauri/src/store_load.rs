@@ -74,14 +74,88 @@ pub(crate) fn remove_locked_backup(dir: &Path) {
 pub(crate) struct StartupWrites {
     // Legacy prompts.json + settings.json found next to an empty database.
     pub(crate) legacy_import: Option<(Vec<Prompt>, Settings)>,
+    // A prompts.json / settings.json an earlier build left after a failed database write: the
+    // file is the truth and goes back into the database.
+    pub(crate) prompts_fallback: Option<Vec<Prompt>>,
+    pub(crate) settings_fallback: Option<Settings>,
+    // Fallback files that exist but could not be read back. They may hold edits the database
+    // never got, so they are renamed aside instead of being left or deleted.
+    pub(crate) quarantine: Vec<&'static str>,
+}
+
+// True when the file is there and not empty (an empty one never held an edit).
+fn fallback_has_content(path: &Path) -> bool {
+    fs::metadata(path).map(|m| m.len() > 0).unwrap_or(true)
+}
+
+// Renames an unreadable fallback file to `<name>.unreadable-<ms>`. Returns whether the rename
+// happened; a file that stays is looked at again by the next launch.
+pub(crate) fn quarantine_fallback(dir: &Path, file: &str) -> bool {
+    let kept = format!("{file}.unreadable-{}", now_ms());
+    if fs::rename(dir.join(file), dir.join(&kept)).is_ok() {
+        append_crash_log(&format!("{file} fallback could not be read; kept as {kept}"));
+        true
+    } else {
+        append_crash_log(&format!("{file} fallback could not be read and could not be set aside"));
+        false
+    }
+}
+
+// Reads the leftover prompts.json / settings.json beside a filled database into the plan.
+// Removable at the legacy cutoff together with the rest of this file reconcile: builds from then
+// on never write these files. A readable file is the truth (the database never got that change);
+// an unreadable one, or a non-empty one that reads back as nothing, is only set aside.
+pub(crate) fn plan_fallback_reconcile(
+    dir: &Path,
+    prompts: &mut Vec<Prompt>,
+    settings: &mut Settings,
+    settings_defaulted: &mut bool,
+    startup: &mut StartupWrites,
+) {
+    let pj = dir.join("prompts.json");
+    if pj.exists() {
+        match read_sealed_json::<Vec<Prompt>>(&pj) {
+            SealedRead::Loaded(fallback) => {
+                *prompts = fallback;
+                dedupe_prompt_ids(prompts);
+                startup.prompts_fallback = Some(prompts.clone());
+            }
+            SealedRead::Unreadable => startup.quarantine.push("prompts.json"),
+            SealedRead::Missing if fallback_has_content(&pj) => startup.quarantine.push("prompts.json"),
+            SealedRead::Missing => {}
+        }
+    }
+    let sj = dir.join("settings.json");
+    if sj.exists() {
+        match read_sealed_json::<Settings>(&sj) {
+            SealedRead::Loaded(s) => {
+                *settings = s;
+                *settings_defaulted = false;
+                startup.settings_fallback = Some(settings.clone());
+            }
+            SealedRead::Unreadable => startup.quarantine.push("settings.json"),
+            SealedRead::Missing if fallback_has_content(&sj) => startup.quarantine.push("settings.json"),
+            SealedRead::Missing => {}
+        }
+    }
+}
+
+// The orphan version sweep deletes rows: never in a read-only instance (the store belongs to
+// another machine) and never while a prompts.json is still pending, because the tables are then
+// not the whole library.
+pub(crate) fn version_sweep_allowed(dir: &Path, read_only: bool) -> bool {
+    !read_only && !dir.join("prompts.json").exists()
 }
 
 // Performs the deferred writes, and only when this process may write into the folder. While
 // another machine owns it nothing is written and no file is removed, so the owner's data and the
-// legacy files stay exactly as they were; the next load that owns the folder retries.
+// fallback and legacy files stay exactly as they were; the next load that owns the folder retries.
 pub(crate) fn apply_startup_writes(dir: &Path, conn: &mut Connection, written: &std::cell::RefCell<WrittenRows>, plan: StartupWrites, may_write: bool) {
     if !may_write {
         return;
+    }
+    for file in &plan.quarantine {
+        quarantine_fallback(dir, file);
     }
     let mut written = written.borrow_mut();
     if let Some((j_prompts, j_settings)) = plan.legacy_import {
@@ -90,6 +164,16 @@ pub(crate) fn apply_startup_writes(dir: &Path, conn: &mut Connection, written: &
         // Once the data is in the DB, drop the legacy JSON files so the import never reruns.
         if prompts_ok && settings_ok {
             let _ = fs::remove_file(dir.join("prompts.json"));
+            let _ = fs::remove_file(dir.join("settings.json"));
+        }
+    }
+    if let Some(prompts) = plan.prompts_fallback {
+        if db_write_prompts(conn, &prompts, &mut written).is_ok() {
+            let _ = fs::remove_file(dir.join("prompts.json"));
+        }
+    }
+    if let Some(settings) = plan.settings_fallback {
+        if db_write_settings(conn, &settings).is_ok() {
             let _ = fs::remove_file(dir.join("settings.json"));
         }
     }
@@ -246,6 +330,10 @@ fn load_store_inner(app: &AppHandle) -> Store {
                 prompts = j_prompts;
                 settings = j_settings;
             }
+        } else if use_legacy_json && decrypt_fails == 0 && !settings_unreadable {
+            // A filled database with a prompts.json / settings.json beside it: an earlier build
+            // wrote them when a database write failed (see plan_fallback_reconcile).
+            plan_fallback_reconcile(&dir, &mut prompts, &mut settings, &mut settings_defaulted, &mut startup);
         }
         // Force a resave when the "ai" theme is rewritten to "neon", or the fix lives only in
         // memory until an unrelated change persists it.
@@ -303,9 +391,9 @@ fn load_store_inner(app: &AppHandle) -> Store {
             store.settings.state.entry("tourSeen".to_string()).or_insert(serde_json::Value::Bool(true));
         }
         // A purge whose version-history DELETE failed is not retried by the purge itself, so the
-        // text would stay in prompt_versions. Never in a read-only instance: the store belongs to
-        // another machine.
-        if !DATA_DIR_READONLY.load(Ordering::Relaxed) {
+        // text would stay in prompt_versions. Never in a read-only instance (the store belongs to
+        // another machine) and never while a prompts.json fallback is still pending.
+        if version_sweep_allowed(&dir, DATA_DIR_READONLY.load(Ordering::Relaxed)) {
             db_sweep_orphan_versions(&conn);
         }
         // Seal every plain edit_state row an earlier version left behind, off the

@@ -1400,7 +1400,7 @@ fn startup_legacy_import_waits_for_the_lock() {
     let dir = ddlock_test_dir("startup-import");
     let mut conn = db_conn_at(&dir).unwrap();
     let written = std::cell::RefCell::new(WrittenRows::new());
-    let plan = || StartupWrites { legacy_import: Some((numbered_prompts(3), Settings::default())) };
+    let plan = || StartupWrites { legacy_import: Some((numbered_prompts(3), Settings::default())), ..Default::default() };
     assert!(write_sealed_json(&dir.join("prompts.json"), &numbered_prompts(3)));
     apply_startup_writes(&dir, &mut conn, &written, plan(), false);
     assert_eq!(prompt_rows(&conn), 0);
@@ -1634,4 +1634,112 @@ fn demo_start_arguments_are_refused_while_another_copy_runs() {
     assert!(apply_demo_launch(&canonical, DemoLaunch::Off, None, "en").is_ok(), "already off passes");
 
     let _ = std::fs::remove_dir_all(&canonical);
+}
+
+// ---- A prompts.json / settings.json left by an earlier build beside a filled database ----
+//
+// Released builds write these files when a database write fails and read them back on the next
+// launch, so an update that skips them would drop that edit. The reconcile stays until the
+// legacy cutoff.
+
+fn db_with_rows(dir: &Path, n: usize) -> (Connection, std::cell::RefCell<WrittenRows>) {
+    let mut conn = db_conn_at(dir).unwrap();
+    let written = std::cell::RefCell::new(WrittenRows::new());
+    db_write_prompts(&mut conn, &numbered_prompts(n), &mut written.borrow_mut()).unwrap();
+    (conn, written)
+}
+
+fn plan_for(dir: &Path, rows: Vec<Prompt>) -> (Vec<Prompt>, Settings, bool, StartupWrites) {
+    let (mut prompts, mut settings, mut defaulted, mut startup) = (rows, Settings::default(), true, StartupWrites::default());
+    plan_fallback_reconcile(dir, &mut prompts, &mut settings, &mut defaulted, &mut startup);
+    (prompts, settings, defaulted, startup)
+}
+
+fn leftover_names(dir: &Path, marker: &str) -> Vec<String> {
+    fs::read_dir(dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().to_string()).filter(|n| n.contains(marker)).collect()
+}
+
+#[test]
+fn a_fallback_file_beside_filled_rows_wins_and_waits_for_the_lock() {
+    let dir = ddlock_test_dir("fallback-wins");
+    let (mut conn, written) = db_with_rows(&dir, 3);
+    let mut edited = numbered_prompts(2);
+    edited[0].name = "Edited while the database was locked".into();
+    assert!(write_sealed_json(&dir.join("prompts.json"), &edited));
+    let mut leftover = Settings::default();
+    leftover.ui_texts.insert("marker".into(), "FROM-FILE".into());
+    assert!(write_sealed_json(&dir.join("settings.json"), &leftover));
+
+    let (prompts, settings, defaulted, startup) = plan_for(&dir, numbered_prompts(3));
+    assert_eq!(prompts.len(), 2, "the file is the truth, the third row was deleted in that session");
+    assert_eq!(prompts[0].name, "Edited while the database was locked");
+    assert_eq!(settings.ui_texts.get("marker").map(String::as_str), Some("FROM-FILE"));
+    assert!(!defaulted);
+
+    // While another machine owns the folder nothing is written and no file is removed.
+    apply_startup_writes(&dir, &mut conn, &written, startup, false);
+    assert!(dir.join("prompts.json").is_file() && dir.join("settings.json").is_file());
+    assert_eq!(prompt_rows(&conn), 3);
+
+    // The load that owns the folder takes the file into the database and drops it.
+    let (_, _, _, startup) = plan_for(&dir, numbered_prompts(3));
+    apply_startup_writes(&dir, &mut conn, &written, startup, true);
+    assert_eq!(prompt_rows(&conn), 2);
+    assert!(!dir.join("prompts.json").exists() && !dir.join("settings.json").exists());
+    let (rows, settings_row, ..) = db_load(&conn, &mut WrittenRows::new());
+    assert_eq!(rows[0].name, "Edited while the database was locked");
+    assert_eq!(settings_row.unwrap().ui_texts.get("marker").map(String::as_str), Some("FROM-FILE"));
+    drop(conn);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn an_unreadable_fallback_file_is_set_aside_never_deleted() {
+    let dir = ddlock_test_dir("fallback-unreadable");
+    let (mut conn, written) = db_with_rows(&dir, 3);
+    fs::write(dir.join("prompts.json"), "not json at all {").unwrap();
+    fs::write(dir.join("settings.json"), "also broken").unwrap();
+
+    let (prompts, _, _, startup) = plan_for(&dir, numbered_prompts(3));
+    assert_eq!(prompts.len(), 3, "an unreadable file never replaces the rows");
+    assert_eq!(startup.quarantine, ["prompts.json", "settings.json"]);
+
+    apply_startup_writes(&dir, &mut conn, &written, startup, false);
+    assert!(dir.join("prompts.json").is_file() && dir.join("settings.json").is_file(), "read-only: nothing moves");
+    let (_, _, _, startup) = plan_for(&dir, numbered_prompts(3));
+    apply_startup_writes(&dir, &mut conn, &written, startup, true);
+    assert!(!dir.join("prompts.json").exists() && !dir.join("settings.json").exists());
+    assert_eq!(leftover_names(&dir, "prompts.json.unreadable-").len(), 1);
+    assert_eq!(leftover_names(&dir, "settings.json.unreadable-").len(), 1);
+    assert_eq!(prompt_rows(&conn), 3);
+    drop(conn);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn no_fallback_file_leaves_the_rows_alone_and_an_empty_one_is_ignored() {
+    let dir = ddlock_test_dir("fallback-none");
+    let (conn, _written) = db_with_rows(&dir, 3);
+    let (prompts, _, defaulted, startup) = plan_for(&dir, numbered_prompts(3));
+    assert_eq!(prompts.len(), 3);
+    assert!(defaulted);
+    assert!(startup.prompts_fallback.is_none() && startup.settings_fallback.is_none() && startup.quarantine.is_empty());
+    fs::write(dir.join("prompts.json"), "").unwrap();
+    let (prompts, _, _, startup) = plan_for(&dir, numbered_prompts(3));
+    assert_eq!(prompts.len(), 3, "a zero-byte file never held an edit");
+    assert!(startup.prompts_fallback.is_none() && startup.quarantine.is_empty());
+    drop(conn);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+// The orphan sweep deletes version rows of prompts the tables no longer hold: with a fallback
+// file still pending the tables are not the whole library.
+#[test]
+fn the_version_sweep_waits_while_a_fallback_file_is_pending() {
+    let dir = ddlock_test_dir("fallback-sweep");
+    assert!(version_sweep_allowed(&dir, false));
+    assert!(!version_sweep_allowed(&dir, true), "never in a read-only instance");
+    fs::write(dir.join("prompts.json"), "x").unwrap();
+    assert!(!version_sweep_allowed(&dir, false));
+    let _ = fs::remove_dir_all(&dir);
 }
