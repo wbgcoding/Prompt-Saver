@@ -1823,7 +1823,6 @@ export default {
     tourStep1Line1: "{app} houdt je prompts binnen één klik, bovenop elke app.",
     tourStep1Line2: "Typ hieronder iets en klik op Opslaan om je eerste tegel te maken.",
     tourStep1Line3: "Je prompts blijven op deze computer en worden nooit geüpload.",
-    tourWhisper: "Spraakinvoer kan ook volledig offline werken met een lokaal Whisper-model.",
     tourStep2Title: "Een tegel gebruiken",
     tourStep2Line1: "Een tegel bevat één opgeslagen prompt, klaar voor hergebruik.",
     tourStep2Line2: "Klik op een tegel om de prompt naar het klembord te kopiëren.",

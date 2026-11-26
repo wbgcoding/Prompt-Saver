@@ -5,10 +5,20 @@ use super::*;
 // removal of a model. The logic lives in `whisper.rs`; these are the thin Tauri wrappers.
 // ---------------------------------------------------------------------------
 
-// The setting that picks the dictation engine (a `ui_texts` entry): "windows" (default) or
-// "whisper".
+// The setting that picks the dictation engine (a `ui_texts` entry): "whisper" (local, offline)
+// or "windows" (Microsoft's online recognition). A value that was never written is "windows":
+// an install from before the local engine became the default keeps working as it did.
 pub(crate) const VOICE_ENGINE_KEY: &str = "voiceEngine";
 pub(crate) const VOICE_ENGINE_WHISPER: &str = "whisper";
+
+// What a fresh install (and a settings reset) starts on: the local engine, so nothing is sent
+// anywhere until the user picks the online one. Left unset where the engine cannot run (a
+// processor without AVX2, or a build without it), which then dictates through Windows.
+pub(crate) fn seed_default_voice_engine(settings: &mut Settings, profile: &SystemProfile) {
+    if cfg!(feature = "whisper") && whisper_supported(profile) {
+        settings.ui_texts.entry(VOICE_ENGINE_KEY.to_string()).or_insert_with(|| VOICE_ENGINE_WHISPER.to_string());
+    }
+}
 
 #[derive(Serialize, Clone)]
 pub(crate) struct WhisperModelInfo {

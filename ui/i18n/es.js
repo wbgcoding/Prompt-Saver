@@ -1823,7 +1823,6 @@ export default {
     tourStep1Line1: "{app} mantiene tus prompts a un clic, siempre sobre cualquier aplicación.",
     tourStep1Line2: "Escribe algo abajo y pulsa Guardar para crear tu primera tarjeta.",
     tourStep1Line3: "Tus prompts se quedan en este ordenador y nunca se suben.",
-    tourWhisper: "El dictado también puede funcionar totalmente sin conexión con un modelo local de Whisper.",
     tourStep2Title: "Usar una ficha",
     tourStep2Line1: "Una tarjeta guarda un prompt, listo para reutilizar.",
     tourStep2Line2: "Haz clic en una tarjeta para copiar su prompt al portapapeles.",

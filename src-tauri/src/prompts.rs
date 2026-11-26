@@ -1115,6 +1115,8 @@ pub(crate) fn seed_examples_core(store: &mut Store, created: Vec<Prompt>, save: 
     // A fresh install starts with rotation off. A missing key means "on" everywhere else, so this
     // is the one place that writes it, and only for a store seeded for the first time.
     store.settings.ui_flags.entry("rotatingPrompts".to_string()).or_insert(false);
+    // Dictation starts offline: the first microphone click then opens the model window.
+    crate::whisper_cmds::seed_default_voice_engine(&mut store.settings, &crate::whisper::system_profile());
     if !save(store, &original_settings) {
         let ids: std::collections::HashSet<&str> = created.iter().map(|p| p.id.as_str()).collect();
         store.prompts.retain(|p| !ids.contains(p.id.as_str()));

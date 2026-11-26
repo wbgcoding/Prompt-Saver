@@ -198,6 +198,28 @@ def run(browser, tmp):
       if (document.getElementById('whisper-models-modal').classList.contains('hidden')) errs.push('bvm01: the models button did not open the model manager');
     }
 """)
+    # A fresh install dictates offline (the backend seeds the engine): the row reads Whisper without a
+    # modified marker, and the first microphone click without a model opens the model window instead
+    # of showing a notice.
+    failed += ar_probe('bvm02', 'dictation: a fresh install starts on Whisper and a click without a model opens the model window', 'index', '880x600', '<script>window.__SEED_SETTINGS__ = { ui_flags: { voice: true }, ui_texts: { voiceEngine: "whisper" } }; window.__VOICE_START_FAIL__ = "voice-whisper-no-model";</script>\n', r"""
+    await bootReady();
+    const modal = document.getElementById('whisper-models-modal');
+    document.getElementById('voice-btn').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    await sleep(400);
+    const sel = document.querySelector('.voice-pop:not(.hidden) [data-setting-row="voiceEngine"] select');
+    if (!sel) errs.push('bvm02: no engine choice in the dictation menu');
+    else if (sel.value !== 'whisper') errs.push('bvm02: the engine choice reads ' + sel.value + ' on a fresh install');
+    const reset = document.querySelector('.voice-pop:not(.hidden) [data-setting-row="voiceEngine"] .expert-row-reset');
+    if (reset && !reset.classList.contains('hidden')) errs.push('bvm02: the seeded engine counts as a changed value');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await sleep(300);
+    if (!modal.classList.contains('hidden')) errs.push('bvm02: the model window is open before any click');
+    window.__SMOKE_CALLS__.length = 0;
+    document.getElementById('voice-btn').click();
+    await sleep(600);
+    if (modal.classList.contains('hidden')) errs.push('bvm02: the click without a model did not open the model window');
+    if (/no model|kein Modell/i.test(document.getElementById('toast') ? document.getElementById('toast').textContent : '')) errs.push('bvm02: a notice shows instead of the model window');
+""")
     # A pulsing dot marks where the text will land from the moment a phrase is handed to the engine
     # until its text, an empty result, an error or the end of the session arrives.
     failed += ar_probe('bvd01', 'dictation: a dot at the insertion point while a phrase is recognized, gone on every result and end', 'index', '1000x780', '<script>window.__SEED_SETTINGS__ = { ui_flags: { voiceInterim: false } };</script>\n', r"""

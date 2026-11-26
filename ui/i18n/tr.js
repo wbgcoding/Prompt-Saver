@@ -1823,7 +1823,6 @@ export default {
     tourStep1Line1: "{app}, istemlerinizi her uygulamanın üstünde tek tık uzağınızda tutar.",
     tourStep1Line2: "Aşağıya bir şey yazıp Kaydet'e basarak ilk kutucuğunuzu oluşturun.",
     tourStep1Line3: "İstemleriniz bu bilgisayarda kalır ve asla yüklenmez.",
-    tourWhisper: "Sesle giriş, yerel bir Whisper modeliyle tamamen çevrimdışı da çalışabilir.",
     tourStep2Title: "Kutucuğu kullanma",
     tourStep2Line1: "Bir kutucuk, yeniden kullanıma hazır kayıtlı bir istem içerir.",
     tourStep2Line2: "İstemi panoya kopyalamak için bir kutucuğa tıklayın.",

@@ -1823,7 +1823,6 @@ export default {
     tourStep1Line1: "{app} îți ține prompturile la un clic distanță, deasupra oricărei aplicații.",
     tourStep1Line2: "Scrie ceva mai jos și apasă Salvează pentru a crea prima dală.",
     tourStep1Line3: "Prompturile tale rămân pe acest computer și nu sunt încărcate niciodată.",
-    tourWhisper: "Introducerea vocală poate rula și complet offline, cu un model Whisper local.",
     tourStep2Title: "Utilizarea unei dale",
     tourStep2Line1: "O dală păstrează un prompt salvat, gata de refolosit.",
     tourStep2Line2: "Fă clic pe o dală pentru a-i copia promptul în clipboard.",

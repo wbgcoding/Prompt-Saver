@@ -1823,7 +1823,6 @@ export default {
     tourStep1Line1: "{app} 让提示词在任何应用上方一键可用。",
     tourStep1Line2: "在下方输入内容并按“保存”，创建第一个磁贴。",
     tourStep1Line3: "你的提示词保存在这台电脑上，从不上传。",
-    tourWhisper: "语音输入也可以通过本地 Whisper 模型完全离线运行。",
     tourStep2Title: "使用磁贴",
     tourStep2Line1: "一个磁贴保存一条提示词，随时可再次使用。",
     tourStep2Line2: "点击磁贴，将其中的提示词复制到剪贴板。",

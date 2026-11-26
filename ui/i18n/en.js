@@ -1830,7 +1830,6 @@ export default {
     tourStep1Line1: "{app} keeps your prompts one click away, right on top of any app.",
     tourStep1Line2: "Type something below and press Save to create your first tile.",
     tourStep1Line3: "Your prompts stay on this computer and are never uploaded.",
-    tourWhisper: "Dictation can also run fully offline with a local Whisper model.",
     tourStep2Title: "Using a tile",
     tourStep2Line1: "A tile holds one saved prompt, ready to reuse.",
     tourStep2Line2: "Click a tile to copy its prompt to the clipboard.",

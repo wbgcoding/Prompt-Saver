@@ -1823,7 +1823,6 @@ export default {
     tourStep1Line1: "{app} daje dostęp do twoich promptów jednym kliknięciem, nad każdą aplikacją.",
     tourStep1Line2: "Wpisz coś poniżej i naciśnij Zapisz, aby utworzyć pierwszy kafelek.",
     tourStep1Line3: "Twoje prompty zostają na tym komputerze i nigdy nie są przesyłane.",
-    tourWhisper: "Wprowadzanie głosowe może też działać całkowicie offline z lokalnym modelem Whisper.",
     tourStep2Title: "Korzystanie z kafelka",
     tourStep2Line1: "Kafelek zawiera zapisany prompt, gotowy do ponownego użycia.",
     tourStep2Line2: "Kliknij kafelek, aby skopiować jego prompt do schowka.",

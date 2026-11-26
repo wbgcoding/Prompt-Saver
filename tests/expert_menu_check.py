@@ -404,7 +404,7 @@ for key in top_keys(dropdowns_src):
     if not m:
         continue  # an enumDropdown() entry, checked above
     entry = balanced(dropdowns_src, m.end() - 1, "{", "}")
-    if "def:" not in entry:
+    if "def:" not in entry and "get def()" not in entry:
         problems.append(f"dropdowns: '{key}' has no def: its reset button can never appear")
 
 # Same requirement for plain values/selects (a missing `def` would crash isRowChanged

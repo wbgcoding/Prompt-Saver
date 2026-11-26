@@ -668,8 +668,11 @@ export function routeVoiceError(err) {
     "voice-audio": "voiceErrAudio",
     "voice-no-topic": "voiceErrNoTopic",
   }[code];
-  // Model trouble is fixed in the models window, so its messages open it.
-  const modelFix = ["voice-whisper-no-model", "voice-whisper-load", "voice-whisper-damaged"].includes(code);
+  // The first use of the local engine has no model yet: the models window opens at once, with
+  // the recommendation for this PC marked, instead of a notice that only points to it.
+  if (code === "voice-whisper-no-model") { openWhisperModels(); return; }
+  // Other model trouble is fixed in the same window, so its messages open it.
+  const modelFix = ["voice-whisper-load", "voice-whisper-damaged"].includes(code);
   if (key && modelFix) toast(t(key), { label: t("whisperModelsTitle"), onClick: () => openWhisperModels() });
   else if (key) toast(t(key)); else errToast(code);
 }

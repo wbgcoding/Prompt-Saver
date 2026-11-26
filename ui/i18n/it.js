@@ -1823,7 +1823,6 @@ export default {
     tourStep1Line1: "{app} tiene i tuoi prompt a portata di clic, sopra qualsiasi app.",
     tourStep1Line2: "Scrivi qualcosa qui sotto e premi Salva per creare il primo riquadro.",
     tourStep1Line3: "I tuoi prompt restano su questo computer e non vengono mai caricati.",
-    tourWhisper: "L'input vocale può funzionare anche completamente offline con un modello Whisper locale.",
     tourStep2Title: "Usare un riquadro",
     tourStep2Line1: "Un riquadro contiene un prompt salvato, pronto da riutilizzare.",
     tourStep2Line2: "Fai clic su un riquadro per copiarne il prompt negli appunti.",

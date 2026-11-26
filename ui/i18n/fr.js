@@ -1826,7 +1826,6 @@ export default {
     tourStep1Line1: "{app} garde vos prompts à un clic, au-dessus de n'importe quelle application.",
     tourStep1Line2: "Saisissez du texte ci-dessous et cliquez sur Enregistrer pour créer votre première vignette.",
     tourStep1Line3: "Vos prompts restent sur cet ordinateur et ne sont jamais envoyés.",
-    tourWhisper: "La saisie vocale peut aussi fonctionner entièrement hors ligne avec un modèle Whisper local.",
     tourStep2Title: "Utiliser une vignette",
     tourStep2Line1: "Une vignette contient un prompt enregistré, prêt à être réutilisé.",
     tourStep2Line2: "Cliquez sur une vignette pour copier son prompt dans le presse-papiers.",

@@ -1823,7 +1823,6 @@ export default {
     tourStep1Line1: "{app} deixa seus prompts a um clique, sobre qualquer aplicativo.",
     tourStep1Line2: "Digite algo abaixo e pressione Salvar para criar seu primeiro bloco.",
     tourStep1Line3: "Seus prompts ficam neste computador e nunca são enviados.",
-    tourWhisper: "O ditado também pode funcionar totalmente offline com um modelo Whisper local.",
     tourStep2Title: "Usando um bloco",
     tourStep2Line1: "Um bloco guarda um prompt, pronto para reutilizar.",
     tourStep2Line2: "Clique em um bloco para copiar seu prompt para a área de transferência.",

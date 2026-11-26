@@ -1830,7 +1830,6 @@ export default {
     tourStep1Line1: "{app} hält deine Prompts einen Klick entfernt, direkt über jeder App.",
     tourStep1Line2: "Tippe unten etwas ein und klicke auf „Speichern“, um deine erste Kachel zu erstellen.",
     tourStep1Line3: "Deine Prompts bleiben auf diesem PC und werden nie hochgeladen.",
-    tourWhisper: "Die Spracheingabe kann auch komplett offline mit einem lokalen Whisper-Modell laufen.",
     tourStep2Title: "Eine Kachel nutzen",
     tourStep2Line1: "Eine Kachel speichert einen Prompt, bereit zur Wiederverwendung.",
     tourStep2Line2: "Klicke eine Kachel an, um ihren Prompt in die Zwischenablage zu kopieren.",
