@@ -5,6 +5,8 @@ screenshot really has (~400 KB of base64), written to test-data/data.db in the
 app's own schema. test-data/ is gitignored: keep this generator, never the corpus.
 
 Run:  python tests/gen_perf_corpus.py [--out DIR] [--prompts N] [--images N]
+Search fixtures: python tests/gen_perf_corpus.py --search-json --prompts 1000
+                 python tests/gen_perf_corpus.py --search-json --prompts 10000
 
 The rows are plain JSON, the same shape the app writes when DPAPI sealing is
 unavailable, so a build reads the file back without any further setup: point the
@@ -26,6 +28,45 @@ REPO = Path(__file__).resolve().parents[1]
 # the size range a real pasted screenshot lands in. A solid colour would compress
 # to a few KB and measure nothing.
 IMG_SIDE = 320
+SEARCH_SAMPLES = [
+    ("en", "Editorial brief", "Rewrite the passage below, then check the citations.",
+     "Private reviewer checklist", "Draft a short editorial summary."),
+    ("de", "Münchner Überblick", "Erstelle einen Überblick über die Straße und die Umgebung.",
+     "Nur für die interne Prüfung", "Vergleiche die Stichpunkte."),
+    ("fr", "Révision française", "Prépare une synthèse de la réunion et du café.",
+     "À vérifier avant février", "Propose des questions complémentaires."),
+    ("es", "Guía española", "Resume la conversación y comprueba el próximo capítulo.",
+     "Añade las observaciones", "Sugiere un título alternativo."),
+    ("pt", "Revisão de conteúdo", "Descreva a situação e proponha uma solução responsável.",
+     "Conferir a pontuação", "Liste as próximas ações."),
+    ("ja", "日本語の要約", "日本語の文章を短くまとめてください。",
+     "確認用のメモ", "文章の別案を作成する。"),
+    ("el", "Ελληνική περίληψη", "Γράψε μια σύντομη αναφορά για τη συνάντηση.",
+     "Έλεγχος πριν την έκδοση", "Δώσε έναν νέο τίτλο."),
+]
+
+
+def build_search_prompts(count: int) -> list:
+    rng = random.Random(4826)
+    prompts = build_prompts(count, 0)
+    for i, prompt in enumerate(prompts):
+        lang, heading, text, note, variant = rng.choice(SEARCH_SAMPLES)
+        label = rng.choice(["Work", "Draft", "Research", "Reference"])
+        prompt.update(
+            name=f"{heading} {i:05d}",
+            text=f"{text}\n\n{rng.choice(['Archive the output', 'Check the facts', 'Preserve the formatting'])}.",
+            tags=[label, lang],
+            notes=note if i % 3 == 0 else "",
+            variants=[variant] if i % 5 == 0 else [],
+        )
+        if i % 11 == 0:
+            prompt["text"] += " Audience: {?audience=team|team,public}."
+        if i % 19 == 0:
+            prompt["file_path"] = f"fixtures/attachment-{i:05d}.pdf"
+        if i == 529:
+            prompt["text"] += " A narrowly scoped benchmark for the zirconium ledger."
+    rng.shuffle(prompts)
+    return prompts
 
 
 def make_png(seed: int, side: int = IMG_SIDE) -> bytes:
@@ -130,7 +171,12 @@ def main() -> int:
     ap.add_argument("--out", default=str(REPO / "test-data"))
     ap.add_argument("--prompts", type=int, default=500)
     ap.add_argument("--images", type=int, default=60)
+    ap.add_argument("--search-json", action="store_true")
     args = ap.parse_args()
+
+    if args.search_json:
+        print(json.dumps(build_search_prompts(args.prompts), separators=(",", ":")))
+        return 0
 
     prompts = build_prompts(args.prompts, args.images)
     settings = build_settings(prompts)

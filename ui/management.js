@@ -5,7 +5,7 @@ import { applyFlags, applyValues, jumpToExpertSetting, renderExpert, rowResetBtn
 import { loadPalette, refreshColorUI } from "./theme.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { runStatsExport, syncSettingsControls } from "./settingsPanel.js";
-import { lastEdited, libLabel, libQuery, presetLibQuery, refreshImageHits, renderLibrary, restoreBatchDelete } from "./library.js";
+import { invalidateLibrarySearch, lastEdited, libLabel, libQuery, presetLibQuery, refreshImageHits, renderLibrary, restoreBatchDelete } from "./library.js";
 import { renderGrid, renderViews } from "./views.js";
 import { confirmDialog } from "./dialog.js";
 import { copyTextChecked, varPreview } from "./floatShared.js";
@@ -666,6 +666,7 @@ async function takeCompareSideRun(target, source) {
   if (updated) {
     const idx = prompts.findIndex((x) => x.id === updated.id);
     if (idx >= 0) prompts[idx] = updated;
+    invalidateLibrarySearch();
   }
   closeCompareView();
   await renderGrid(true);

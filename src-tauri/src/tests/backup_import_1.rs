@@ -407,6 +407,7 @@ fn import_all_data_scope_leaves_settings_untouched() {
         trash: Vec::new(),
         settings: Settings::default(),
         prompts_locked: true, // must be cleared once data is actually replaced
+        search_index: Default::default(),
         written: Default::default(),
     };
     store.settings.ui_texts.insert("marker".into(), "LIVE".into());
@@ -438,6 +439,7 @@ fn an_import_that_brings_back_a_trashed_prompt_drops_its_trash_entry() {
         trash: vec![test_prompt("back"), test_prompt("stays")],
         settings: Settings::default(),
         prompts_locked: false,
+        search_index: Default::default(),
         written: Default::default(),
     };
     let backup = Backup { prompts: vec![test_prompt("back")], settings: Settings::default() };
@@ -464,6 +466,7 @@ fn restoring_a_trash_entry_whose_id_is_live_gives_it_a_new_id() {
         trash: vec![test_prompt("x")],
         settings: migrated_settings(),
         prompts_locked: false,
+        search_index: Default::default(),
         written: Default::default(),
     };
     restore_trashed_core(&mut store, "x", |st| {
@@ -482,6 +485,7 @@ fn restoring_a_trash_entry_whose_id_is_live_gives_it_a_new_id() {
         trash: vec![test_prompt("x")],
         settings: migrated_settings(),
         prompts_locked: false,
+        search_index: Default::default(),
         written: Default::default(),
     };
     assert!(restore_trashed_core(&mut store, "x", |_| false).is_err());
@@ -496,6 +500,7 @@ fn import_all_settings_scope_leaves_data_untouched() {
         trash: Vec::new(),
         settings: Settings::default(),
         prompts_locked: false,
+        search_index: Default::default(),
         written: Default::default(),
     };
     store.settings.ui_texts.insert("marker".into(), "LIVE".into());
@@ -535,6 +540,7 @@ fn import_all_settings_scope_keeps_this_machines_own_folder_settings() {
         trash: Vec::new(),
         settings: Settings::default(),
         prompts_locked: false,
+        search_index: Default::default(),
         written: Default::default(),
     };
     store.settings.ui_texts.insert("recordingDir".into(), "D:\\mine\\recordings".into());
@@ -596,7 +602,7 @@ fn editor_only_text_rows_do_not_notify_the_float_windows() {
 #[test]
 fn outside_settings_that_switch_ocr_index_off_erase_the_picture_text() {
     let _epoch = OCR_EPOCH_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let mut store = Store { prompts: vec![sync_test_prompt()], trash: Vec::new(), settings: Settings::default(), prompts_locked: false, written: Default::default() };
+    let mut store = Store { prompts: vec![sync_test_prompt()], trash: Vec::new(), settings: Settings::default(), prompts_locked: false, search_index: Default::default(), written: Default::default() };
     store.prompts[0].image_text = "read from a picture".into();
     store.settings.ui_flags.insert("ocrIndex".into(), true);
     assert!(!clear_ocr_text_if_switched_off(true, &mut store), "still on: nothing to erase");
@@ -610,7 +616,7 @@ fn outside_settings_that_switch_ocr_index_off_erase_the_picture_text() {
 #[test]
 fn a_full_import_that_switches_ocr_index_off_erases_prompt_and_trash_text() {
     let _serial = SETTINGS_LOCK_TEST.lock().unwrap_or_else(|e| e.into_inner());
-    let mut store = Store { prompts: vec![sync_test_prompt()], trash: vec![sync_test_prompt()], settings: Settings::default(), prompts_locked: false, written: Default::default() };
+    let mut store = Store { prompts: vec![sync_test_prompt()], trash: vec![sync_test_prompt()], settings: Settings::default(), prompts_locked: false, search_index: Default::default(), written: Default::default() };
     store.prompts[0].image_text = "live".into();
     store.trash[0].image_text = "trashed".into();
     store.settings.ui_flags.insert("ocrIndex".into(), true);
@@ -710,7 +716,7 @@ fn strip_remote_secrets_removes_exactly_the_four_secret_rows() {
 
 #[test]
 fn a_full_import_never_brings_in_a_foreign_receiver_secret() {
-    let mut store = Store { prompts: vec![], trash: Vec::new(), settings: Settings::default(), prompts_locked: false, written: Default::default() };
+    let mut store = Store { prompts: vec![], trash: Vec::new(), settings: Settings::default(), prompts_locked: false, search_index: Default::default(), written: Default::default() };
     let mut foreign = Settings::default();
     for k in OLD_REMOTE_SECRETS {
         foreign.ui_texts.insert(k.to_string(), "theirs".into());
@@ -782,12 +788,12 @@ fn a_settings_file_cannot_set_consent_or_lock_switches() {
 
 #[test]
 fn a_full_import_cannot_set_consent_or_lock_switches() {
-    let mut store = Store { prompts: vec![], trash: Vec::new(), settings: local_consent_settings(), prompts_locked: false, written: Default::default() };
+    let mut store = Store { prompts: vec![], trash: Vec::new(), settings: local_consent_settings(), prompts_locked: false, search_index: Default::default(), written: Default::default() };
     apply_import(&mut store, Backup { prompts: vec![], settings: hostile_consent_settings() }, false, true, &[]);
     assert_consent_kept(&store.settings, "full import");
     assert_eq!(store.settings.ui_flags.get("copyFlash"), Some(&false));
     // A machine that never had the rows does not receive them either.
-    let mut bare = Store { prompts: vec![], trash: Vec::new(), settings: Settings::default(), prompts_locked: false, written: Default::default() };
+    let mut bare = Store { prompts: vec![], trash: Vec::new(), settings: Settings::default(), prompts_locked: false, search_index: Default::default(), written: Default::default() };
     apply_import(&mut bare, Backup { prompts: vec![], settings: hostile_consent_settings() }, false, true, &[]);
     for k in CONSENT_KEYS {
         assert!(!bare.settings.ui_flags.contains_key(k), "{k} must not arrive");
@@ -903,7 +909,7 @@ fn the_cli_refusal_and_the_import_denylist_are_one_list() {
 
 #[test]
 fn a_full_import_cannot_plant_network_or_machine_settings() {
-    let mut store = Store { prompts: vec![], trash: Vec::new(), settings: Settings::default(), prompts_locked: false, written: Default::default() };
+    let mut store = Store { prompts: vec![], trash: Vec::new(), settings: Settings::default(), prompts_locked: false, search_index: Default::default(), written: Default::default() };
     store.settings.ui_flags.insert("remoteApi".into(), false);
     store.settings.ui_texts.insert("remotePasswordHash".into(), "mine".into());
     let backup = Backup { prompts: vec![], settings: hostile_settings() };
@@ -1009,6 +1015,7 @@ pub(super) fn import_test_store(conn: &mut Connection) -> Store {
         trash: Vec::new(),
         settings,
         prompts_locked: false,
+        search_index: Default::default(),
         written: Default::default(),
     };
     db_write_prompts(conn, &store.prompts, &mut store.written.borrow_mut()).unwrap();
@@ -1045,7 +1052,7 @@ fn imported_rows_never_keep_a_network_path() {
     assert!(!is_network_path(""));
     assert!(!is_network_path("assets/demo.png"));
 
-    let mut store = Store { prompts: Vec::new(), trash: Vec::new(), settings: Settings::default(), prompts_locked: false, written: Default::default() };
+    let mut store = Store { prompts: Vec::new(), trash: Vec::new(), settings: Settings::default(), prompts_locked: false, search_index: Default::default(), written: Default::default() };
     let item = ImportedPrompt {
         name: "Pack".to_string(),
         text: "body".to_string(),
@@ -1106,7 +1113,7 @@ fn imported_prompt_colours_are_held_to_the_hex_rule() {
         favorite: false,
         secret: false,
     };
-    let mut store = Store { prompts: Vec::new(), trash: Vec::new(), settings: Settings::default(), prompts_locked: false, written: Default::default() };
+    let mut store = Store { prompts: Vec::new(), trash: Vec::new(), settings: Settings::default(), prompts_locked: false, search_index: Default::default(), written: Default::default() };
     let items = vec![item("red"), item("#fff"), item(" #A1B2C3 "), item("")];
     assert_eq!(append_imported_prompts(&mut store, items, &[]), 4);
     let colors: Vec<&str> = store.prompts.iter().map(|p| p.color.as_str()).collect();
@@ -1152,7 +1159,7 @@ fn the_remove_examples_count_skips_examples_already_deleted_by_hand() {
 
 #[test]
 fn an_imported_name_is_trimmed_to_one_line_like_an_editor_save() {
-    let mut store = Store { prompts: Vec::new(), trash: Vec::new(), settings: Settings::default(), prompts_locked: false, written: Default::default() };
+    let mut store = Store { prompts: Vec::new(), trash: Vec::new(), settings: Settings::default(), prompts_locked: false, search_index: Default::default(), written: Default::default() };
     let item = ImportedPrompt {
         name: "  Work  Pack ".to_string(),
         text: "body".to_string(),

@@ -33,6 +33,9 @@ tokio = { version = "=1.54.1", features = ["time", "net", "rt", "sync", "macros"
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.154"
 arboard = "=3.7.0"
+# Search reuses the Unicode data and regex engine already linked by the web stack.
+icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
+regex = "=1.13.1"
 rfd = "=0.17.2"
 image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg", "webp", "bmp", "ico", "tiff", "tga", "gif"] }
 ureq = { version = "=3.5.2", default-features = false, features = ["rustls"] }

@@ -13,6 +13,7 @@ mod rec_conversion;
 mod video;
 mod recording_audio;
 mod prompts_voice;
+mod search_index;
 mod md_sync_1;
 mod md_sync_2;
 mod md_sync_multi;

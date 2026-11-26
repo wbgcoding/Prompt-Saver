@@ -15,7 +15,7 @@ import { focusTile } from "./copyFlow.js";
 import { IMAGE_EXT, mediaKind } from "./media.js";
 import { stopVoice, voiceState, voiceTargetEl } from "./dictation.js";
 import { applyAutoBadge, applyRotateState, autoActiveIds, placeTile, pollMissingFiles, rotateReqs, rotateState } from "./tiles.js";
-import { refreshLastEdited, renderLibrary, trashPromptWithUndo } from "./library.js";
+import { invalidateLibrarySearch, refreshLastEdited, renderLibrary, trashPromptWithUndo } from "./library.js";
 import { maybeDupImportToast, maybeShowSimilarHint } from "./management.js";
 import { hotkeyClearX, openAllShortcuts, openLightbox } from "./windowChrome.js";
 import { attachSelectPicker } from "./selectpop.js";
@@ -745,6 +745,7 @@ export async function loadHistory(id) {
         if (p) {
           const pIdx = prompts.findIndex((x) => x.id === p.id);
           if (pIdx >= 0) prompts[pIdx] = p;
+          invalidateLibrarySearch();
           modal.name.value = p.name;
           modal.text.value = p.text;
           // The open editor must pick up the restored rotation entries too, or the

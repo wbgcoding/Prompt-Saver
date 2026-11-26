@@ -1496,6 +1496,7 @@ pub(crate) fn save_prompts(app: &AppHandle, store: &Store) -> bool {
         };
         if ok {
             drop_stale_fallback(&dir, "prompts.json");
+            store.sync_search_index();
             crate::asset_scope::allow_store_files(app, store);
             spawn_sync_write_all(app, store); // Prompt-folders-as-Markdown: no-op unless the feature is on
             return true;
@@ -1508,6 +1509,7 @@ pub(crate) fn save_prompts(app: &AppHandle, store: &Store) -> bool {
         let _ = app.emit("persist-failed", "prompts");
         return false;
     }
+    store.sync_search_index();
     crate::asset_scope::allow_store_files(app, store);
     spawn_sync_write_all(app, store);
     true
@@ -1555,6 +1557,7 @@ pub(crate) fn save_prompts_and_trash(app: &AppHandle, store: &Store) -> bool {
         };
         if ok {
             drop_stale_fallback(&dir, "prompts.json");
+            store.sync_search_index();
             crate::asset_scope::allow_store_files(app, store);
             spawn_sync_write_all(app, store); // Prompt-folders-as-Markdown mirrors prompts, same as save_prompts
             return true;
@@ -2186,6 +2189,7 @@ pub(crate) fn load_store_without_sweeps(app: &AppHandle) -> Store {
 
 pub(crate) fn load_store(app: &AppHandle) -> Store {
     let store = load_store_inner(app);
+    store.sync_search_index();
     remember_backup_dir_choice(&store.settings);
     // The windows read media through the asset protocol, whose static scope allows nothing: the
     // folders and attachments of the store just loaded are allowed here (startup, folder switch,
@@ -2320,6 +2324,7 @@ fn load_store_inner(app: &AppHandle) -> Store {
             trash,
             settings,
             prompts_locked: decrypt_fails > 0,
+            search_index: Default::default(),
             written: std::cell::RefCell::new(written),
         };
         acquire_data_dir_lock(&dir);
@@ -2477,6 +2482,7 @@ pub(crate) fn load_store_from_json_parts(dir: &Path) -> (Store, bool) {
         trash: Vec::new(),
         settings,
         prompts_locked: unreadable,
+        search_index: Default::default(),
         written: std::cell::RefCell::new(written),
     };
     (store, settings_unreadable)

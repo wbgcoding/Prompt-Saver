@@ -58,11 +58,13 @@ function pagedRender() {
     flag: () => false, val: () => 100, libViewMode: "list", renderTagFilter() {}, libMatches: () => true,
     updateLibraryCount() {}, sortLibraryItems() {}, layoutOf: () => ({}), activeView: () => ({ id: "v" }),
     foldersOfView: () => [], libQuery: "", tagsOn: () => false, buildLibRow: (p) => ({ id: p.id }),
+    LIB_INDEX_THRESHOLD: 300, prepareIndexedSearch: () => false,
   };
   vm.createContext(sandbox);
   const code = [
     "const LIB_PAGE = 200; let libItems = [], libShown = 0, libCtx = null, libById = new Map(), libMoreObs = null;",
-    "let libDisplayOrder = [], _libObs = null, _activeVidObs = null, _tileImgObs = null;",
+    "let libDisplayOrder = [], _libObs = null, _activeVidObs = null, _tileImgObs = null, libIndexedScores = null;",
+    "function invalidateLibrarySearch() {}",
     stripExport(extractBlock(librarySrc, "export function renderLibrary(")),
     extractBlock(librarySrc, "function appendLibRows("),
     "this.api = { renderLibrary, appendLibRows, shown: () => libShown };",
@@ -93,6 +95,16 @@ function checkKeepPlace() {
   check(fewer.api.shown() === 250, `keepPlace clamps to the remaining items (got ${fewer.api.shown()})`);
   // Callers that pass something else than an options object (tag bar, debounce) still work.
   check((() => { try { api.renderLibrary(undefined); api.renderLibrary({}); return true; } catch { return false; } })(), "renderLibrary accepts no options");
+  const threshold = pagedRender();
+  let requests = 0;
+  threshold.sandbox.prepareIndexedSearch = () => { requests++; return false; };
+  threshold.sandbox.libQuery = "match";
+  threshold.sandbox.prompts.length = 300;
+  threshold.api.renderLibrary();
+  check(requests === 0 && threshold.api.shown() === 200, "300 prompts render with local scores");
+  threshold.sandbox.prompts.push({ id: "301" });
+  threshold.api.renderLibrary();
+  check(requests === 1, "301 prompts request indexed scores");
 }
 
 // ---- 150: opening the library starts both reads at once

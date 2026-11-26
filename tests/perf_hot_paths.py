@@ -27,9 +27,10 @@ noise. Skips cleanly when no Chromium browser is installed, same as smoke_test.
 Requires a Chromium-family browser (Chrome or Edge) on PATH at one of the
 locations below; there is no bundled fallback.
 
-Run:  python tests/perf_hot_paths.py
+Run:  python tests/perf_hot_paths.py [--rust-only]
 Exit: 0 = all under target (or skipped), 1 = something is genuinely slow.
 """
+import argparse
 import json
 import os
 import re
@@ -75,6 +76,7 @@ PERF_SIZES = [1000] if os.environ.get("PERF_QUICK") else [1000, 5000, 10000]
 # populated, both waveforms drawn) in well under 3s. Unrelated to prompt
 # count, so it is measured once, not per stage.
 VIDEO_TARGET_MS = 3000
+RUST_SEARCH_TARGET_MS = 20
 
 # Appended after tauri_stub.js's own script tag -- overrides its 12-prompt
 # fixture with N synthetic prompts (10% carrying an image) across two views,
@@ -118,6 +120,9 @@ def perf_seed(n):
   SETTINGS.tile_folders = [];
 
   RESULTS.get_state = () => ({ prompts: PROMPTS, settings: JSON.parse(JSON.stringify(SETTINGS)) });
+  RESULTS.search_prompts = ({ query }) => PROMPTS
+    .filter((p) => p.text.toLowerCase().includes(query))
+    .map((p) => ({ id: p.id, score: 120, fuzzy: false, entryIndex: 0, field: "text" }));
   RESULTS.set_active_view = (a) => {
     if (SETTINGS.views.some((v) => v.id === (a && a.id))) SETTINGS.active_view = a.id;
     return JSON.parse(JSON.stringify(SETTINGS));
@@ -336,15 +341,38 @@ def run_stage(browser, tmp_root, n):
     return run_browser(browser, tmp / "profile", page, "1280,900", 120 + n // 100)
 
 
+def run_rust_search():
+    name = "indexedLibrarySearch"
+    try:
+        result = subprocess.run(
+            ["cargo", "test", "--offline", "--lib", "indexed_search_10k_under_20_ms",
+             "--", "--ignored", "--nocapture"],
+            cwd=REPO / "src-tauri", capture_output=True, text=True, encoding="utf-8",
+            errors="replace", timeout=900,
+        )
+    except (OSError, subprocess.TimeoutExpired) as err:
+        return ("10000", name, None, RUST_SEARCH_TARGET_MS, str(err))
+    match = re.search(r"^RUST_SEARCH_MS=([\d.]+)$", result.stdout, re.MULTILINE)
+    if result.returncode or not match:
+        print(result.stdout + result.stderr)
+        return ("10000", name, None, RUST_SEARCH_TARGET_MS, "Rust search timing test failed")
+    return ("10000", name, float(match[1]), RUST_SEARCH_TARGET_MS, None)
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--rust-only", action="store_true")
+    args = parser.parse_args()
+    rows = [run_rust_search()]
+    all_errors = []
+    if args.rust_only:
+        return report(rows, all_errors)
     browser = next((p for p in CHROME_CANDIDATES if Path(p).exists()), None)
     if not browser:
-        print("SKIP: no Chromium browser found")
-        return 0
+        print("SKIP: no Chromium browser found for UI timings")
+        return report(rows, all_errors)
 
     tmp_root = Path(tempfile.mkdtemp(prefix="ps-perf-"))
-    rows = []  # (size_label, name, ms_or_None, target, error_or_None)
-    all_errors = []
     try:
         for n in PERF_SIZES:
             r = run_stage(browser, tmp_root, n)
@@ -380,7 +408,10 @@ def main():
             rows.append(("-", "videoEditorOpen10Min1080p30", ms, VIDEO_TARGET_MS, None))
     finally:
         shutil.rmtree(tmp_root, ignore_errors=True)
+    return report(rows, all_errors)
 
+
+def report(rows, all_errors):
     for e in all_errors:
         print(f"FAIL JS error: {e}")
 
@@ -396,7 +427,8 @@ def main():
             failed += 1
             continue
         status = "ok" if ms <= target else "SLOW"
-        print(f"{size:>6}  {name:<20} {ms:>8.0f}  <= {target} ms  {status}")
+        precision = 2 if name == "indexedLibrarySearch" else 0
+        print(f"{size:>6}  {name:<20} {ms:>8.{precision}f}  <= {target} ms  {status}")
         if ms > target:
             failed += 1
 

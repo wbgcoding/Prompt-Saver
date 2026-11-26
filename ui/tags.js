@@ -1,7 +1,7 @@
 // Tags: editor chips, the type-ahead list, the library filter row and the tag manager.
 import { $, assignSettings, errToast, flag, invoke, LANG, modalState, prompts, t, toast, undoToast } from "./core.js";
 import { placePopover } from "./popover.js";
-import { libTags, renderLibrary } from "./library.js";
+import { invalidateLibrarySearch, libTags, renderLibrary } from "./library.js";
 import { renderGrid } from "./views.js";
 import { confirmDialog } from "./dialog.js";
 
@@ -376,6 +376,7 @@ export async function restoreDeletedTag(name, ids) {
     for (const p of prompts) {
       if (idset.has(p.id) && !(p.tags || []).some((x) => tagKey(x) === key)) p.tags = [...(p.tags || []), name];
     }
+    invalidateLibrarySearch();
   }
   await renderGrid();
   renderTagManager();
@@ -470,6 +471,7 @@ export function renderTagManager() {
       catch (err) { errToast(err); return; }
       libTags.delete(key);
       for (const p of prompts) p.tags = (p.tags || []).filter((x) => tagKey(x) !== key);
+      invalidateLibrarySearch();
       await refresh();
       undoToast(t("tagDeletedToast").replace("{name}", () => name), () => restoreDeletedTag(name, hadIds));
     });
