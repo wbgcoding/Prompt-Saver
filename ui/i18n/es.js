@@ -2013,7 +2013,7 @@ export default {
     optSnipToolLast: "Última usada",
     libraryTilesLabel: "Mosaicos",
     libFoundInNote: "encontrado en la nota",
-    journalRowHint: "Clic: copiar",
+    rowClickCopies: "Clic para copiar",
     journalNewestFirst: "Más recientes primero",
     journalOldestFirst: "Más antiguos primero",
     journalMostFirst: "Más usados primero",

@@ -186,7 +186,7 @@ export function recentRow(term, opts) {
   if (opts.onPin || opts.onUnpin) {
     const pin = document.createElement("button");
     pin.type = "button";
-    pin.className = "search-suggest-pin";
+    pin.className = "search-suggest-pin row-acts";
     const name = t(opts.pinned ? "searchUnpin" : "searchPin");
     pin.title = name;
     pin.setAttribute("aria-label", name);
@@ -200,7 +200,7 @@ export function recentRow(term, opts) {
   }
   const del = document.createElement("button");
   del.type = "button";
-  del.className = "search-suggest-del" + (opts.delClass ? " " + opts.delClass : "");
+  del.className = "search-suggest-del row-acts" + (opts.delClass ? " " + opts.delClass : "");
   del.textContent = "×";
   del.title = t("delete");
   del.setAttribute("aria-label", t("delete"));

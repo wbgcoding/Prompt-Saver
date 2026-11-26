@@ -2013,7 +2013,7 @@ export default {
     optSnipToolLast: "Zuletzt benutztes",
     libraryTilesLabel: "Kacheln",
     libFoundInNote: "in der Notiz gefunden",
-    journalRowHint: "Klick: kopieren",
+    rowClickCopies: "Klicken zum Kopieren",
     journalNewestFirst: "Neueste zuerst",
     journalOldestFirst: "Älteste zuerst",
     journalMostFirst: "Häufigste zuerst",

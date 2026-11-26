@@ -352,6 +352,38 @@ SECTION = """\
         if (cs270.color !== 'rgb(245, 179, 1)') out.errors.push('270: the favourite star is not gold: ' + cs270.color);
       }
     }
+    // 370r: a row's actions show only while the row is hovered, holds focus or is selected; a
+    // starred row keeps its star, and the row's tooltip says a click copies.
+    {
+      const rows370 = [...document.querySelectorAll('#library-list .lib-item')];
+      const plain370 = rows370.find((r) => r.querySelector('.lib-edit') && !r.querySelector('.lib-fav.active'));
+      const starred370 = rows370.find((r) => r.querySelector('.lib-fav.active'));
+      const op370 = (el) => getComputedStyle(el).opacity;
+      const noFade370 = document.createElement('style');
+      noFade370.textContent = '.row-acts { transition: none !important; }';
+      document.head.appendChild(noFade370);
+      document.activeElement && document.activeElement.blur && document.activeElement.blur();
+      await sleep(350);
+      if (!plain370) out.errors.push('370r: no plain row to inspect');
+      else {
+        const core370 = await import('./core.js');
+        for (const sel of ['.lib-edit', '.lib-delete', '.lib-fav']) {
+          const el = plain370.querySelector(sel);
+          if (el && op370(el) !== '0') out.errors.push('370r: ' + sel + ' is visible without hover or focus (' + op370(el) + ')');
+        }
+        if (plain370.dataset.tipHint !== core370.t('rowClickCopies')) out.errors.push('370r: the library row does not say a click copies: ' + plain370.dataset.tipHint);
+        plain370.querySelector('.lib-edit').focus();
+        await sleep(350);
+        for (const sel of ['.lib-edit', '.lib-delete']) {
+          if (op370(plain370.querySelector(sel)) !== '1') out.errors.push('370r: ' + sel + ' stays hidden while the row holds focus');
+        }
+        plain370.querySelector('.lib-edit').blur();
+        await sleep(350);
+        if (op370(plain370.querySelector('.lib-edit')) !== '0') out.errors.push('370r: the actions did not hide again after the focus left');
+      }
+      if (starred370 && op370(starred370.querySelector('.lib-fav')) !== '1') out.errors.push('370r: a starred row lost its star at rest');
+      noFade370.remove();
+    }
     // 271: the tiles toggle is a labelled button whose pressed state follows the mode.
     {
       const tg271 = document.getElementById('library-view-toggle');

@@ -111,7 +111,7 @@ function modelCard(m, active) {
     title.appendChild(badge);
   }
   const actions = document.createElement("div");
-  actions.className = "whisper-card-actions";
+  actions.className = "whisper-card-actions row-acts";
   const mine = download && download.id === m.id;
   if (!m.downloaded) {
     const busy = !!download;

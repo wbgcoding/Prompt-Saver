@@ -795,7 +795,11 @@ function buildLibRow(p, { tilesMode, placed, hasQuery }) {
   // Selection state (the checkbox is a CSS ::before shown while the list has .selecting, so
   // toggling select mode never re-renders).
   if (libSelectMode && libSelected.has(p.id)) row.classList.add("lib-selected");
-  row.title = libSelectMode ? "" : t("copy");
+  // The rich tooltip names the row and says what a click does; the row has no copy button.
+  row.dataset.tipName = libLabel(p);
+  const rowPreview = p.file_path || p.text || "";
+  if (rowPreview && rowPreview !== row.dataset.tipName) row.dataset.tipBody = rowPreview;
+  row.dataset.tipHint = t("rowClickCopies");
   const rowTimes = tileTimeLines(p.id);
   if (rowTimes) row.dataset.tipTimes = rowTimes;
   const rowMedia = mediaTipLine(p);
@@ -880,7 +884,7 @@ function buildLibRow(p, { tilesMode, placed, hasQuery }) {
   // Add-to-view icon (leftmost of the action group): place on the current layout.
   if (!placed.has(p.id)) {
     const add = document.createElement("span");
-    add.className = "icon-btn lib-add";
+    add.className = "icon-btn lib-add row-acts";
     add.title = t("addToLayout");
     putIcon(add, GRID_PLUS);
     libIconKeyable(add);
@@ -888,20 +892,20 @@ function buildLibRow(p, { tilesMode, placed, hasQuery }) {
   }
   // Star (middle): mark/unmark this prompt as a favorite.
   const fav = document.createElement("span");
-  fav.className = "icon-btn lib-fav" + (p.favorite ? " active" : "");
+  fav.className = "icon-btn lib-fav row-acts" + (p.favorite ? " active" : "");
   fav.textContent = "★";
   fav.title = t(p.favorite ? "favoriteRemove" : "favoriteAdd");
   libIconKeyable(fav);
   row.appendChild(fav);
   const edit = document.createElement("span");
-  edit.className = "icon-btn lib-edit";
+  edit.className = "icon-btn lib-edit row-acts";
   edit.title = t("edit");
   putIcon(edit, ICON_EDIT);
   libIconKeyable(edit);
   row.appendChild(edit);
 
   const del = document.createElement("span");
-  del.className = "icon-btn lib-delete";
+  del.className = "icon-btn lib-delete row-acts";
   del.title = t("delete");
   putIcon(del, ICON_TRASH);
   libIconKeyable(del);

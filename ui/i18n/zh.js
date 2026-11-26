@@ -2013,7 +2013,7 @@ export default {
     optSnipToolLast: "上次使用的",
     libraryTilesLabel: "磁贴",
     libFoundInNote: "在备注中找到",
-    journalRowHint: "点击：复制",
+    rowClickCopies: "点击复制",
     journalNewestFirst: "最新优先",
     journalOldestFirst: "最早优先",
     journalMostFirst: "最多优先",

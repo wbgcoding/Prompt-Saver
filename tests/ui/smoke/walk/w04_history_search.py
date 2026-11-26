@@ -240,7 +240,7 @@ SECTION = """\
             const nm275 = tip275.querySelector('.tile-tip-name').textContent;
             const hint275 = tip275.querySelector('.tile-tip-hint').textContent;
             if (nm275 !== prow275.dataset.tipName) out.errors.push('row275: the tooltip names ' + JSON.stringify(nm275) + ' instead of the row');
-            if (hint275 !== core275.t('journalRowHint')) out.errors.push('row275: the tooltip hint is ' + JSON.stringify(hint275));
+            if (hint275 !== core275.t('rowClickCopies')) out.errors.push('row275: the tooltip hint is ' + JSON.stringify(hint275));
           }
           prow275.dispatchEvent(new PointerEvent('pointerout', { bubbles: true, relatedTarget: document.body }));
           await sleep(50);

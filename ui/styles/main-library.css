@@ -477,10 +477,8 @@
   font-size: 16px;
   line-height: 1;
   cursor: pointer;
-  opacity: 0;
   transition: opacity var(--transition), color var(--transition), background var(--transition);
 }
-.search-suggest-item:hover .search-suggest-del, .search-suggest-item.active .search-suggest-del, .search-suggest-del:focus-visible { opacity: 1; }
 .search-suggest-del:hover { color: var(--danger); background: var(--surface); }
 /* Pin button before the x: shows on hover for a recent row, always lit for a pinned one. */
 .search-suggest-pin {
@@ -497,12 +495,10 @@
   background: transparent;
   color: var(--muted);
   cursor: pointer;
-  opacity: 0;
   transition: opacity var(--transition), color var(--transition), background var(--transition);
 }
-.search-suggest-item:hover .search-suggest-pin, .search-suggest-item.active .search-suggest-pin, .search-suggest-pin:focus-visible { opacity: 1; }
 .search-suggest-pin:hover { color: var(--accent); background: var(--surface); }
-.search-suggest-item[data-pinned="1"] .search-suggest-pin { opacity: 1; color: var(--accent); }
+.search-suggest-item[data-pinned="1"] .search-suggest-pin { color: var(--accent); }
 .search-suggest-item[data-pinned="1"] .search-suggest-text { flex: 0 1 auto; }
 .search-suggest-tags {
   flex: 1 1 auto;

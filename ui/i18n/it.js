@@ -2013,7 +2013,7 @@ export default {
     optSnipToolLast: "Ultimo usato",
     libraryTilesLabel: "Riquadri",
     libFoundInNote: "trovato nella nota",
-    journalRowHint: "Clic: copia",
+    rowClickCopies: "Clic per copiare",
     journalNewestFirst: "Più recenti prima",
     journalOldestFirst: "Più vecchi prima",
     journalMostFirst: "Più usati prima",

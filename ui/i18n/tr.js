@@ -2013,7 +2013,7 @@ export default {
     optSnipToolLast: "Son kullanılan",
     libraryTilesLabel: "Kutucuklar",
     libFoundInNote: "notta bulundu",
-    journalRowHint: "Tık: kopyala",
+    rowClickCopies: "Kopyalamak için tıklayın",
     journalNewestFirst: "En yeni önce",
     journalOldestFirst: "En eski önce",
     journalMostFirst: "En çok önce",

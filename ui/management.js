@@ -727,7 +727,7 @@ export function renderTrashList() {
     prev.className = "clip-preview";
     prev.textContent = p.file_path || varPreview(p.text);
     const actions = document.createElement("div");
-    actions.className = "clip-actions";
+    actions.className = "clip-actions row-acts";
     const restore = document.createElement("button");
     restore.type = "button"; restore.className = "ghost-btn"; restore.textContent = t("trashRestore");
     restore.addEventListener("click", () => restoreTrashItem(p.id));
@@ -809,7 +809,7 @@ export function renderErrorLogList() {
     row.append(head, prev);
     if (entry.raw && entry.raw !== entry.text) {
       const actions = document.createElement("div");
-      actions.className = "clip-actions";
+      actions.className = "clip-actions row-acts";
       const toggle = document.createElement("button");
       toggle.type = "button"; toggle.className = "ghost-btn"; toggle.textContent = t("errorLogDetails");
       const raw = document.createElement("div");

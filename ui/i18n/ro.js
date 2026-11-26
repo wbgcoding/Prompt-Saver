@@ -2013,7 +2013,7 @@ export default {
     optSnipToolLast: "Ultimul folosit",
     libraryTilesLabel: "Dale",
     libFoundInNote: "găsit în notiță",
-    journalRowHint: "Clic: copiază",
+    rowClickCopies: "Clic pentru a copia",
     journalNewestFirst: "Cele mai noi primele",
     journalOldestFirst: "Cele mai vechi primele",
     journalMostFirst: "Cele mai folosite primele",

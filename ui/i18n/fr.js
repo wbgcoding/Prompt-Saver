@@ -2006,7 +2006,7 @@ export default {
     optSnipToolLast: "Dernier utilisé",
     libraryTilesLabel: "Vignettes",
     libFoundInNote: "trouvé dans la note",
-    journalRowHint: "Clic : copier",
+    rowClickCopies: "Cliquer pour copier",
     journalNewestFirst: "Plus récents d'abord",
     journalOldestFirst: "Plus anciens d'abord",
     journalMostFirst: "Plus utilisés d'abord",

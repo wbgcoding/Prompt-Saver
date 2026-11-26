@@ -750,7 +750,7 @@ export async function renderBackupPanel(body) {
       contentBox.className = "backup-content hidden";
       let contentLoaded = false;
       const viewContent = document.createElement("button");
-      viewContent.type = "button"; viewContent.className = "ghost-btn"; viewContent.textContent = t("backupViewContent");
+      viewContent.type = "button"; viewContent.className = "ghost-btn row-acts"; viewContent.textContent = t("backupViewContent");
       viewContent.addEventListener("click", async () => {
         const opening = contentBox.classList.toggle("hidden") === false;
         if (opening && !contentLoaded) {
@@ -758,9 +758,9 @@ export async function renderBackupPanel(body) {
           contentLoaded = await renderBackupContent(contentBox, b.name) !== false; // a failed load retries on the next open
         }
       });
-      const restore = document.createElement("button"); restore.type = "button"; restore.className = "ghost-btn"; restore.textContent = t("backupRestore");
+      const restore = document.createElement("button"); restore.type = "button"; restore.className = "ghost-btn row-acts"; restore.textContent = t("backupRestore");
       restore.addEventListener("click", () => restoreBackup(b.name));
-      const del = document.createElement("button"); del.type = "button"; del.className = "ghost-btn danger-btn"; del.textContent = t("delete");
+      const del = document.createElement("button"); del.type = "button"; del.className = "ghost-btn danger-btn row-acts"; del.textContent = t("delete");
       del.addEventListener("click", async () => {
         if (!armButton(del, t("deleteConfirmArmed"))) { setTimeout(() => disarmButton(del, t("delete")), DISARM_MS); return; }
         await invoke("delete_backup", { name: b.name }).catch((e) => errToast(e));

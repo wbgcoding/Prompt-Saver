@@ -2013,7 +2013,7 @@ export default {
     optSnipToolLast: "Laatst gebruikt",
     libraryTilesLabel: "Tegels",
     libFoundInNote: "gevonden in notitie",
-    journalRowHint: "Klik: kopiëren",
+    rowClickCopies: "Klik om te kopiëren",
     journalNewestFirst: "Nieuwste eerst",
     journalOldestFirst: "Oudste eerst",
     journalMostFirst: "Meest gebruikt eerst",

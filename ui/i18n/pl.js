@@ -2013,7 +2013,7 @@ export default {
     optSnipToolLast: "Ostatnio użyte",
     libraryTilesLabel: "Kafelki",
     libFoundInNote: "znaleziono w notatce",
-    journalRowHint: "Klik: kopiuj",
+    rowClickCopies: "Kliknij, aby skopiować",
     journalNewestFirst: "Najnowsze najpierw",
     journalOldestFirst: "Najstarsze najpierw",
     journalMostFirst: "Najczęstsze najpierw",

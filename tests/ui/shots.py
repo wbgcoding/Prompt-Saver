@@ -138,6 +138,8 @@ ACTS = {
     **{f"expert_t{i}": "$('gear').click(); await sleep(300); $('expert-open').click(); await sleep(400); [...document.querySelectorAll('#expert-tabs-bar .expert-tab')][" + str(i) + "].click(); await sleep(300);" for i in range(6)},
     "library": "$('library-btn').click(); await sleep(400);",
     "history": "$('library-btn').click(); await sleep(400); $('library-tab-history').click(); await sleep(400);",
+    # The first library row with keyboard focus on its edit icon: the row shows its actions (a hovered row looks the same).
+    "library_row_actions": "$('library-btn').click(); await sleep(400); document.querySelector('#library-list .lib-item .lib-edit')?.focus(); await sleep(400);",
     # The library search dropdown with two pinned searches (one with tags) over three recent terms.
     "library_pins": "const core = await import('./core.js'); core.settings.state = { ...core.settings.state, recentSearches: JSON.stringify(['Invoice', 'Weekly report', 'Beta']), pinnedSearches: JSON.stringify([{ query: 'meeting notes', tags: ['work', 'weekly', 'team'], sort: '' }, { query: '', tags: ['private'], sort: '' }]) };"
                       "$('library-btn').click(); await sleep(400); $('library-q').dispatchEvent(new Event('pointerdown')); await sleep(300);",
@@ -221,7 +223,7 @@ ACTS = {
 # Area groups, so a review of one area shoots only its surfaces.
 GROUPS = {
     "@settings": ["settings", "settings_end", "expert", "expert_end", "expert_system", "expert_t0", "expert_t1", "expert_t2", "expert_t3", "expert_t4", "expert_t5", "help", "help_capture", "stats", "stats_7", "stats_365", "stats_all", "stats_off", "backup"],
-    "@library": ["library", "library_pins", "history"],
+    "@library": ["library", "library_row_actions", "library_pins", "history"],
     "@tiles": ["main", "tilemenu", "movefolder", "folderpick", "editor", "editor_long", "editor_tags", "editor_tags_all", "editor_adv", "editor_rotate", "folder", "folders_mix", "folders_mix_small", "voicepop", "voicepop_changed", "voicedot"],
     "@recording": ["recresult"],
     "@manager": ["manager.html:recs", "manager.html:recs_sel", "manager.html:shots", "manager.html:shots_off", "manager.html:recs_view", "manager.html:shots_view", "manager.html:shots_view_zoom"],

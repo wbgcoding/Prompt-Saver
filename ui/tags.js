@@ -414,7 +414,7 @@ export function renderTagManager() {
     count.title = t("tagUsageCount");
     const rename = document.createElement("button");
     rename.type = "button";
-    rename.className = "ghost-btn";
+    rename.className = "ghost-btn row-acts";
     rename.textContent = t("tagRename");
     rename.addEventListener("click", async () => {
       const next = await confirmDialog({
@@ -437,7 +437,7 @@ export function renderTagManager() {
     });
     const merge = document.createElement("button");
     merge.type = "button";
-    merge.className = "ghost-btn";
+    merge.className = "ghost-btn row-acts";
     merge.textContent = t("tagMerge");
     merge.addEventListener("click", async () => {
       const others = allTags().filter((n2) => tagKey(n2) !== tagKey(name));
@@ -455,7 +455,7 @@ export function renderTagManager() {
     });
     const del = document.createElement("button");
     del.type = "button";
-    del.className = "ghost-btn danger-btn";
+    del.className = "ghost-btn danger-btn row-acts";
     del.textContent = t("delete");
     del.addEventListener("click", async () => {
       const ok = await confirmDialog({
