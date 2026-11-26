@@ -1496,7 +1496,7 @@ fn saves_stay_refused_from_the_lock_claim_until_the_store_is_swapped() {
 // carries the full list (grid, hotkeys, tray, float windows, float theme and language).
 #[test]
 fn takeover_reload_and_cli_share_the_refresh_helper() {
-    let store = include_str!("../store.rs");
+    let store = include_str!("../store_data_dir_lock.rs");
     let cli = include_str!("../cli_callers.rs");
     let reload = store.split("pub(crate) fn reload_after_takeover").nth(1).expect("reload fn").split("\n}").next().unwrap();
     assert!(reload.contains("refresh_after_store_swap(app)"), "the takeover reload must refresh hotkeys, tray and float windows");
@@ -1684,9 +1684,9 @@ fn every_read_only_gated_writer_uses_the_write_connection() {
         assert!(b.contains("db_conn_write(") && !b.contains("db_conn(&app)"), "{file}::{name} must write through db_conn_write");
     }
     assert!(body(watch, "on_clipboard_update").contains("db_conn_write("), "the clipboard watcher writes through db_conn_write");
-    let lib = include_str!("../lib.rs");
-    let guard = lib.find("if !DATA_DIR_READONLY.load(Ordering::Relaxed) {").expect("read-only guard in setup");
-    assert!(lib.find("cleanup_incomplete_backups(&backups_dir").unwrap() > guard, "backup cleanup runs inside the read-only guard");
+    let startup = include_str!("../startup.rs");
+    let guard = startup.find("if !DATA_DIR_READONLY.load(Ordering::Relaxed) {").expect("read-only guard in setup");
+    assert!(startup.find("cleanup_incomplete_backups(&backups_dir").unwrap() > guard, "backup cleanup runs inside the read-only guard");
 }
 
 // The owner clears takeover markers on its second refresh beat. The beat counter is process-wide,
@@ -1694,7 +1694,7 @@ fn every_read_only_gated_writer_uses_the_write_connection() {
 // process that owned a folder before would never reach that beat again and leave its markers.
 #[test]
 fn every_new_claim_restarts_the_beat_that_clears_takeover_markers() {
-    let src = include_str!("../store.rs").replace("\r\n", "\n");
+    let src = include_str!("../store_data_dir_lock.rs").replace("\r\n", "\n");
     assert!(src.contains("RefreshOutcome::Kept if beat == 2 => remove_takeover_markers(&path)"));
     let owned_sets = src.matches("DATA_DIR_LOCK_OWNED.store(true, Ordering::Relaxed);").count();
     let resets = src.matches("DATA_DIR_LOCK_BEAT.store(0, Ordering::Relaxed);\n").count();

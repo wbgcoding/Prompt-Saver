@@ -84,7 +84,7 @@ fn the_wipe_repack_gives_up_within_its_budget_and_finishes_on_the_next_start() {
     let body = &trash[at..];
     let body = &body[..body.find("\n}\n").unwrap()];
     assert!(body.contains("mark_scrub_pending("), "an unfinished repack is remembered");
-    assert!(include_str!("../lib.rs").replace("\r\n", "\n").contains("finish_pending_scrub("), "the start-up finishes it");
+    assert!(include_str!("../startup.rs").replace("\r\n", "\n").contains("finish_pending_scrub("), "the start-up finishes it");
 }
 
 #[test]

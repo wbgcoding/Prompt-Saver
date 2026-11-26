@@ -150,7 +150,7 @@ fn a_stored_free_size_is_clamped_to_the_usable_range() {
 fn a_free_size_pill_may_be_resized_down_to_the_free_minimum_height() {
     assert_eq!(float_min_height(true), FLOAT_MIN_H);
     assert_eq!(float_min_height(false), 48.0);
-    let src = include_str!("../floating.rs").replace("\r\n", "\n");
+    let src = floating_source();
     let at = src.find("pub(crate) async fn set_float_bounds(").unwrap();
     let body = &src[at..at + 1500];
     assert!(body.contains("float_min_height(free)"), "the edge resize uses the same minimum as set_float_size");
@@ -164,7 +164,7 @@ fn fn_body<'a>(src: &'a str, signature: &str) -> &'a str {
 
 #[test]
 fn a_dragged_pill_position_is_owed_to_disk() {
-    let src = include_str!("../floating.rs").replace("\r\n", "\n");
+    let src = floating_source();
     for sig in ["fn record_float_pos(", "fn drain_pending_float_pos("] {
         let body = fn_body(&src, sig);
         let applies = body.matches("apply_float_pos(").count();

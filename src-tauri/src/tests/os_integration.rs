@@ -88,8 +88,8 @@ fn a_failed_key_sidecar_write_is_an_error_without_the_path() {
 // maximize waits for the show.
 #[test]
 fn maximized_main_window_is_restored_after_the_show() {
-    let lib = source!("../lib.rs");
-    let setup = &lib[lib.find("build_main_window(&handle)").expect("startup build")..];
+    let startup = source!("../startup.rs");
+    let setup = &startup[startup.find("build_main_window(&handle)").expect("startup build")..];
     let setup = &setup[..setup.find("start_hidden").unwrap_or(setup.len()).min(1500)];
     assert!(!setup.contains(".maximize()"), "no maximize on the hidden window at start");
     let mw = source!("../main_window.rs");
@@ -111,8 +111,8 @@ fn maximized_main_window_is_restored_after_the_show() {
 
 #[test]
 fn a_main_window_hidden_at_start_is_parked_and_put_back_before_a_direct_show() {
-    let lib = source!("../lib.rs");
-    let setup = &lib[lib.find("let geom = resolve_geometry(&main, saved_geom);").expect("startup geometry")..];
+    let startup = source!("../startup.rs");
+    let setup = &startup[startup.find("let geom = resolve_geometry(&main, saved_geom);").expect("startup geometry")..];
     let setup = &setup[..600];
     assert!(setup.find("if start_hidden {").unwrap() < setup.find("park_hidden_main(&handle, &main, &geom)").unwrap());
     let snip = source!("../snip.rs");
@@ -149,7 +149,7 @@ fn the_pointer_the_screenshot_save_as_and_the_cli_export_are_written_atomically(
     let sa = &save[save.find("fn save_screenshot_as").unwrap()..];
     let sa = &sa[..sa.find("\n}\n").unwrap()];
     assert!(sa.contains("write_bytes_atomic(&p, &out_bytes)") && !sa.contains("fs::write(&p"));
-    let cli = source!("../cli.rs");
+    let cli = source!("../cli_commands.rs");
     let ex = &cli[cli.find("fn cmd_export").unwrap()..];
     let ex = &ex[..ex.find("\n}\n").unwrap()];
     assert!(ex.contains("write_bytes_atomic(&out_path") && !ex.contains("fs::write(&out_path"));
@@ -224,7 +224,7 @@ fn no_source_starts_a_windows_tool_by_a_bare_name() {
     let mut bad = Vec::new();
     for f in files {
         let name = f.file_name().unwrap().to_string_lossy().to_string();
-        if name.ends_with("_tests.rs") {
+        if name.ends_with("_tests.rs") || name.starts_with("cli_tests_") {
             continue; // test fixtures spawn throwaway child processes
         }
         let text = std::fs::read_to_string(&f).unwrap();
@@ -247,9 +247,9 @@ fn no_source_starts_a_windows_tool_by_a_bare_name() {
 
 #[test]
 fn the_startup_safety_net_restores_the_maximize() {
-    let src = source!("../lib.rs");
-    let from = src.find("Safety net: show after 1.5s").expect("the safety net comment is there");
-    let rest = &src[from..];
+    let startup = source!("../startup.rs");
+    let from = startup.find("Safety net: show after 1.5s").expect("the safety net comment is there");
+    let rest = &startup[from..];
     let net = &rest[..rest.find("handle.try_state::<Db>()").expect("the next statement follows the net")];
     assert!(net.contains("show_main_window("), "the safety net shows the window through show_main_window");
     assert!(!net.contains(".show()"), "a bare show would skip the saved maximized state");

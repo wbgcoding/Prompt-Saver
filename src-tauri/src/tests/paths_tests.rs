@@ -71,7 +71,7 @@ fn the_apps_own_network_folders_pass_the_path_gate() {
 fn every_network_gate_that_can_meet_an_own_folder_asks_the_own_dir_rule() {
     let copy = source!("../copy.rs");
     let prompts = source!("../prompts.rs");
-    let video = source!("../video_editor.rs");
+    let video = video_editor_source();
     let images = source!("../images.rs");
     assert!(copy.contains("attachment_path_refused(&own_dirs"));
     assert!(prompts.matches("attachment_path_refused(&own_dirs").count() >= 2, "add and update");
@@ -484,7 +484,7 @@ fn the_camera_discard_removes_its_files_off_the_main_thread() {
 
 #[test]
 fn the_editor_commands_check_the_path_text_before_they_open_it() {
-    let video = source!("../video_editor.rs");
+    let video = video_editor_source();
     for sig in [
         "fn probe_recording(",
         "fn probe_extra_video_source(",
@@ -665,7 +665,7 @@ fn the_screenshot_gate_checks_the_path_text_first() {
 fn three_more_gates_check_the_path_text_first() {
     let snip = source!("../snip_data_move.rs");
     assert_text_check_first(fn_body(&snip, "fn delete_data_dir("), "delete_data_dir", &[".is_dir()"]);
-    let video = source!("../video_editor.rs");
+    let video = video_editor_source();
     assert_text_check_first(fn_body(&video, "fn is_known_export_output("), "is_known_export_output", &["canonicalize("]);
     let media = source!("../media_files.rs");
     assert_text_check_first(fn_body(&media, "fn path_matches_configured_dir("), "path_matches_configured_dir", &["canonicalize("]);

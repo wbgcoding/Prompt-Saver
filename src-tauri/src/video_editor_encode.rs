@@ -1,0 +1,209 @@
+use super::*;
+
+#[derive(serde::Serialize)]
+pub(crate) struct ExportSizeEstimate {
+    // A plain bitrate-based format gets a single number; the three image-based formats get a
+    // low/high bracket, since their size depends on motion and colour count more than on a
+    // bitrate. Exactly one of the two shapes is filled in.
+    pub(crate) bytes: Option<u64>,
+    pub(crate) low_bytes: Option<u64>,
+    pub(crate) high_bytes: Option<u64>,
+}
+
+// Mirrors export_video_blocking's per-format "-b:a" settings so the estimate cannot drift
+// from what the encoder writes. gif is silent (-an) and never reaches this function.
+pub(crate) fn export_audio_kbps(format: &str, lossless_quality: bool) -> u32 {
+    match format {
+        "mp4" if lossless_quality => 320,
+        "mp4" | "avi" => 192,
+        "webm" => 128, // libopus with no explicit -b:a: ffmpeg's own default range
+        _ => 0,
+    }
+}
+
+// Pure and window-free so the formula has a unit test. A plain stream-copy export has no
+// bitrate to estimate from; the frontend never calls this for it (see isLosslessCopy() in
+// video.js).
+pub(crate) fn estimate_export_bytes(format: &str, video_kbps: Option<u32>, lossless_quality: bool, duration_ms: u64) -> ExportSizeEstimate {
+    let secs = duration_ms as f64 / 1000.0;
+    match format {
+        "gif" => {
+            // A static, few-colour clip can run under 5 KB/s; fast full-frame motion exceeds 300 kbps
+            // once palette dithering kicks in.
+            let low = (secs * 30_000.0 / 8.0).round() as u64;
+            let high = (secs * 300_000.0 / 8.0).round() as u64;
+            ExportSizeEstimate { bytes: None, low_bytes: Some(low), high_bytes: Some(high) }
+        }
+        _ => {
+            let kbps = video_kbps.unwrap_or(8000) as f64 + export_audio_kbps(format, lossless_quality) as f64;
+            let bytes = (kbps * 1000.0 / 8.0 * secs).round() as u64;
+            ExportSizeEstimate { bytes: Some(bytes), low_bytes: None, high_bytes: None }
+        }
+    }
+}
+
+#[tauri::command]
+pub(crate) fn estimate_export_size(format: String, video_kbps: Option<u32>, lossless_quality: bool, duration_ms: u64) -> ExportSizeEstimate {
+    estimate_export_bytes(&format, video_kbps, lossless_quality, duration_ms)
+}
+
+// The "-t" length for a trim: from the start (0 when only an end is given) to the
+// end; None when there is no end or nothing is left.
+pub(crate) fn trim_duration_secs(start_ms: Option<u64>, end_ms: Option<u64>) -> Option<f64> {
+    let end = end_ms?;
+    let dur = end.saturating_sub(start_ms.unwrap_or(0)) as f64 / 1000.0;
+    (dur > 0.0).then_some(dur)
+}
+
+pub(crate) fn export_video_blocking(
+    ffmpeg: &Path, src: &Path, dst: &Path, req: &ExportRequest, my_gen: u64, mut on_progress: impl FnMut(u32),
+) -> Result<String, String> {
+    let plan = copy_plan(req);
+    let mut input_args: Vec<String> = Vec::new();
+    if plan == CopyPlan::VideoCopyMix {
+        // The sound is decoded here while the picture is copied from the keyframe before the start
+        // point. Without this the sound would start exactly at the start point and run ahead of the
+        // picture; with it both begin at that same keyframe.
+        input_args.push("-noaccurate_seek".to_string());
+    }
+    if let Some(start) = req.trim_start_ms {
+        if start > 0 {
+            input_args.push("-ss".to_string());
+            input_args.push(format!("{:.3}", start as f64 / 1000.0));
+        }
+    }
+    let mut output_args: Vec<String> = Vec::new();
+    if let Some(dur) = trim_duration_secs(req.trim_start_ms, req.trim_end_ms) {
+        output_args.push("-t".to_string());
+        output_args.push(format!("{dur:.3}"));
+    }
+    let mut filter_script: Option<PathBuf> = None;
+    if plan == CopyPlan::Plain {
+        // Without an explicit -map, ffmpeg keeps only its single "best" audio stream, and a muxed-in
+        // mic track (the second audio stream) would vanish on a lossless trim-only export.
+        output_args.extend(["-map", "0:v", "-map", "0:a?", "-c", "copy"].map(String::from));
+    } else if plan == CopyPlan::FirstAudio {
+        output_args.extend(["-map", "0:v", "-map", "0:a:0?", "-c", "copy"].map(String::from));
+    } else if plan == CopyPlan::VideoCopyMix {
+        let graph = req.audio_map.as_deref().unwrap_or_default();
+        let script = write_filter_script(dst, graph)?;
+        output_args.extend(["-/filter_complex".to_string(), script.to_string_lossy().to_string()]);
+        filter_script = Some(script);
+        output_args.extend(["-map", "0:v", "-map", "[aout]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k"].map(String::from));
+    } else {
+        // GIF carries no audio: never map or filter an audio stream into it, even if the frontend
+        // sent one.
+        let is_silent = req.format == "gif";
+        // libx264 and mpeg4 refuse an odd width or height, and only a crop or scale op evens the
+        // size, so an odd source with any other edit would fail every retry.
+        let needs_even = matches!(req.format.as_str(), "mp4" | "avi");
+        let mut graphs = Vec::new();
+        if let Some(v) = &req.filter_chain {
+            graphs.push(if needs_even { even_final_size(v) } else { v.clone() });
+        }
+        if !is_silent {
+            if let Some(a) = &req.audio_map {
+                graphs.push(a.clone());
+            }
+        }
+        if !graphs.is_empty() {
+            let script = write_filter_script(dst, &graphs.join(";"))?;
+            // "-/filter_complex <file>" reads the graph from the file; the older -filter_complex_script is gone from the pinned ffmpeg.
+            output_args.push("-/filter_complex".to_string());
+            output_args.push(script.to_string_lossy().to_string());
+            filter_script = Some(script);
+        }
+        output_args.push("-map".to_string());
+        output_args.push(if req.filter_chain.is_some() { "[vout]".to_string() } else { "0:v".to_string() });
+        if needs_even && req.filter_chain.is_none() {
+            output_args.extend(["-vf".to_string(), EVEN_SIZE_FILTER.to_string()]);
+        }
+        if !is_silent {
+            output_args.push("-map".to_string());
+            output_args.push(if req.audio_map.is_some() { "[aout]".to_string() } else { "0:a?".to_string() });
+        }
+        match req.format.as_str() {
+            // "Lossless" has no bitrate of its own; the bitrate branch below would produce an ordinary
+            // 8000kbps re-encode that still calls itself lossless. A lossless re-encode uses -crf 0, as
+            // the recording-conversion path does for mp4.
+            "mp4" if req.lossless_quality => {
+                output_args.extend(["-c:v", "libx264", "-crf", "0", "-preset", "veryfast"].map(String::from));
+                output_args.extend(["-c:a", "aac", "-b:a", "320k"].map(String::from));
+            }
+            "mp4" => {
+                output_args.extend(["-c:v", "libx264"].map(String::from));
+                let kbps = req.video_kbps.unwrap_or(8000).clamp(500, 50000);
+                output_args.extend(["-b:v".to_string(), format!("{kbps}k"), "-preset".to_string(), "medium".to_string()]);
+                output_args.extend(["-c:a", "aac", "-b:a", "192k"].map(String::from));
+            }
+            "webm" if req.lossless_quality => {
+                output_args.extend(["-c:v", "libvpx-vp9", "-lossless", "1"].map(String::from));
+                output_args.extend(["-c:a", "libopus"].map(String::from));
+            }
+            "webm" => {
+                output_args.extend(["-c:v", "libvpx-vp9"].map(String::from));
+                let kbps = req.video_kbps.unwrap_or(4000).clamp(300, 50000);
+                output_args.extend(["-b:v".to_string(), format!("{kbps}k")]);
+                output_args.extend(["-c:a", "libopus"].map(String::from));
+            }
+            // The GIF preset's filter_chain already ends in a palettegen + paletteuse pair producing
+            // [vout]; -an drops any audio.
+            "gif" => {
+                output_args.push("-an".to_string());
+            }
+            // avi: the mp4 codec family in a container older programs handle better.
+            "avi" => {
+                output_args.extend(["-c:v", "mpeg4"].map(String::from));
+                let kbps = req.video_kbps.unwrap_or(8000).clamp(500, 50000);
+                output_args.extend(["-b:v".to_string(), format!("{kbps}k")]);
+                output_args.extend(["-c:a", "libmp3lame", "-b:a", "192k"].map(String::from));
+            }
+            _ => unreachable!(),
+        }
+    }
+    let is_cancelled = || video_export_cancelled().lock().unwrap_or_else(|e| e.into_inner()).contains(&my_gen);
+    let staged = run_ffmpeg_to_staged(ffmpeg, src, dst, &input_args, &output_args, is_cancelled, &mut on_progress);
+    if let Some(script) = &filter_script {
+        remove_filter_script(script);
+    }
+    let staged = staged?;
+    place_staged_export(&staged, dst)
+}
+
+pub(super) const EVEN_SIZE_FILTER: &str = "scale=trunc(iw/2)*2:trunc(ih/2)*2";
+
+// Appends an even-size step after the graph's final [vout] label; a size that is already even
+// passes through untouched. A graph that does not end in [vout] is returned as it is.
+pub(crate) fn even_final_size(graph: &str) -> String {
+    let t = graph.trim_end().trim_end_matches(';');
+    match t.rfind("[vout]") {
+        Some(i) if i + "[vout]".len() == t.len() => format!("{}[vevenin];[vevenin]{EVEN_SIZE_FILTER}[vout]", &t[..i]),
+        _ => graph.to_string(),
+    }
+}
+
+// Moves a finished staged export to its final name. dest_path is the frontend's "<stem>.<ext>"
+// guess: two batch items with the same stem (rec.mp4 and rec.mkv both to mp4), a file already in
+// the folder, or the same source exported twice must never replace an earlier result.
+// reserve_unique_dest_path claims the final name atomically ("<stem>", then "<stem> (2)", ...),
+// unlike unique_dest_path, so a file appearing at the winning name before the rename below
+// cannot be overwritten.
+pub(crate) fn place_staged_export(staged: &Path, dst: &Path) -> Result<String, String> {
+    let dir = dst.parent().unwrap_or_else(|| Path::new("."));
+    let ext = dst.extension().and_then(|e| e.to_str()).unwrap_or("mp4");
+    let stem = dst.file_stem().and_then(|e| e.to_str()).unwrap_or("export");
+    let final_dst = reserve_unique_dest_path(dir, stem, ext).map_err(|e| {
+        let _ = fs::remove_file(staged);
+        let text = e.to_string();
+        ffmpeg_error_json(classify_ffmpeg_error(&text), None, &text)
+    })?;
+    if let Err(e) = fs::rename(staged, &final_dst) {
+        // Remove our own empty placeholder; reserve_unique_dest_path guarantees final_dst is still
+        // ours, never a file another writer claimed.
+        let _ = fs::remove_file(&final_dst);
+        let _ = fs::remove_file(staged);
+        let text = e.to_string();
+        return Err(ffmpeg_error_json(classify_ffmpeg_error(&text), None, &text));
+    }
+    Ok(final_dst.to_string_lossy().to_string())
+}

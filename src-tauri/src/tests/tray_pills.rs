@@ -1298,7 +1298,7 @@ fn float_recall_queries_monitors_before_taking_the_store_lock() {
     // Structural fix (call order), so no red test exists: monitor queries wait
     // for the main thread, which may itself be waiting on the store lock. The
     // old body queried them after the lock; this pins the order.
-    let src = include_str!("../floating.rs");
+    let src = floating_source();
     let at = src.find("fn float_recall(").expect("float_recall");
     let end = src[at..].find("\n}").expect("end") + at;
     let body = &src[at..end];

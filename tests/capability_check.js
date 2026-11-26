@@ -538,7 +538,7 @@ function checkCapabilityFiles() {
   const match = (glob, label) => glob.endsWith("*") ? label.startsWith(glob.slice(0, -1)) : glob === label;
   const builders = [
     ["src/camera.rs", "camera"], ["src/rec_bar.rs", "rec-bar"], ["src/tray.rs", "tray-menu"],
-    ["src/var_prompt.rs", "vars-0"], ["src/var_prompt.rs", "launcher"], ["src/video_editor.rs", "video-editor"],
+    ["src/var_prompt.rs", "vars-0"], ["src/var_prompt.rs", "launcher"], ["src/video_editor_window.rs", "video-editor"],
     ["src/snip_window.rs", "snip-0"], ["src/main_window.rs", "main"], ["src/media_manager.rs", "manager"],
   ];
   for (const [file, label] of builders) {

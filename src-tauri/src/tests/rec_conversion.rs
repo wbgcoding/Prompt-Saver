@@ -576,8 +576,8 @@ fn every_path_that_hides_or_shows_a_recorded_away_window_forgets_it() {
     let main_window = norm(include_str!("../main_window.rs"));
     // Close-to-tray, the tray/hotkey show, and both launcher entry points.
     assert_eq!(main_window.matches("rec_hid_forget(").count(), 4);
-    assert!(norm(include_str!("../floating.rs")).matches("rec_hid_forget(").count() >= 3, "show_without_focus plus the two Destroyed handlers");
-    let ve = norm(include_str!("../video_editor.rs"));
+    assert!(norm(&floating_source()).matches("rec_hid_forget(").count() >= 3, "show_without_focus plus the two Destroyed handlers");
+    let ve = norm(&video_editor_source());
     assert_eq!(ve.matches("rec_hid_forget(VIDEO_WIN_LABEL)").count(), 2, "opening and destroying the editor");
 }
 

@@ -6,6 +6,51 @@ use std::time::Instant;
 // at a time, or a parallel bump makes a pass look stale.
 pub(super) static OCR_EPOCH_TEST_LOCK: Mutex<()> = Mutex::new(());
 
+// The video editor lives in several part files; source-text checks read them as one text.
+fn video_editor_source() -> String {
+    [
+        include_str!("../video_editor_probe.rs"),
+        include_str!("../video_editor_mux.rs"),
+        include_str!("../video_editor_frames.rs"),
+        include_str!("../video_editor_export_guard.rs"),
+        include_str!("../video_editor_export.rs"),
+        include_str!("../video_editor_batch.rs"),
+        include_str!("../video_editor_encode.rs"),
+        include_str!("../video_editor_window.rs"),
+    ]
+    .concat()
+    .replace("\r\n", "\n")
+}
+
+// The floating windows live in several part files; source-text checks read them as one text.
+fn floating_source() -> String {
+    [
+        include_str!("../floating_basics.rs"),
+        include_str!("../floating_reveal.rs"),
+        include_str!("../floating_windows.rs"),
+        include_str!("../floating_layout.rs"),
+        include_str!("../floating_state.rs"),
+        include_str!("../floating_sync.rs"),
+        include_str!("../floating_resize.rs"),
+        include_str!("../floating_capture.rs"),
+    ]
+    .concat()
+    .replace("\r\n", "\n")
+}
+
+// Import and export live in several part files; source-text checks read them as one text.
+fn import_export_source() -> String {
+    [
+        include_str!("../import_export_text.rs"),
+        include_str!("../import_export_export.rs"),
+        include_str!("../import_export_parse.rs"),
+        include_str!("../import_export_import.rs"),
+        include_str!("../import_export_folder.rs"),
+    ]
+    .concat()
+    .replace("\r\n", "\n")
+}
+
 mod shots;
 mod asset_scope;
 mod ffmpeg_jobs;

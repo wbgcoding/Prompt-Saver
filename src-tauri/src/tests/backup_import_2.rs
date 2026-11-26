@@ -1007,7 +1007,7 @@ fn only_the_reserved_names_are_self_filling() {
     js_names.sort();
     let mut rust_names: Vec<String> = DYN_NAMES.iter().map(|s| s.to_string()).collect();
     rust_names.sort();
-    assert_eq!(js_names, rust_names, "DYN_VARS (ui/promptVars.js) and DYN_NAMES (store.rs) must list the same names");
+    assert_eq!(js_names, rust_names, "DYN_VARS (ui/promptVars.js) and DYN_NAMES (store_upgrade.rs) must list the same names");
 }
 
 #[test]
@@ -1124,7 +1124,7 @@ fn backup_export_writers_use_the_strict_replace() {
 #[test]
 fn user_picked_exports_never_write_in_place() {
     for (name, src) in [
-        ("import_export.rs", include_str!("../import_export.rs")),
+        ("import_export.rs", import_export_source().as_str()),
         ("vault.rs", include_str!("../vault.rs")),
         ("stats.rs", include_str!("../stats.rs")),
     ] {

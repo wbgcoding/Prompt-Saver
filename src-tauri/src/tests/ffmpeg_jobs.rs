@@ -648,7 +648,7 @@ fn the_export_filter_graph_travels_in_a_swept_file() {
     assert!(!written.exists());
     let _ = fs::remove_dir_all(&root);
     // Contrast: the old inline argument is gone from the export path.
-    let src = source!("../video_editor.rs");
+    let src = video_editor_source();
     assert!(!src.contains("push(\"-filter_complex\".to_string())"));
     assert!(src.contains("\"-/filter_complex\""));
 }
@@ -776,10 +776,10 @@ fn an_old_data_folder_ffmpeg_moves_only_when_it_is_the_pinned_build() {
 
 #[test]
 fn start_up_moves_old_media_tools_off_the_ui_thread() {
-    let lib = source!("../lib.rs");
-    assert!(lib.contains("migrate_old_media_tools"));
-    let at = lib.find("migrate_old_media_tools").unwrap();
-    assert!(lib[..at].rfind("std::thread::spawn").is_some_and(|t| at - t < 400), "hashing two 100 MB files must not block setup");
+    let startup = source!("../startup.rs");
+    assert!(startup.contains("migrate_old_media_tools"));
+    let at = startup.find("migrate_old_media_tools").unwrap();
+    assert!(startup[..at].rfind("std::thread::spawn").is_some_and(|t| at - t < 400), "hashing two 100 MB files must not block setup");
 }
 
 #[test]

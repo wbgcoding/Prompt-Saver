@@ -2,7 +2,7 @@
 which expert-menu group (and therefore which tab) it lives in, and the
 backup window's sections must stay in the order backups, storage, retention
 (the usage statistics have their own dialog). New rows are fine; a MOVED or
-REMOVED one is not, unless it is listed as retired in model.rs.
+REMOVED one is not, unless it is listed as retired in model_ui_values.rs.
 
 Compares the current `ui/main.js` / `ui/index.html` against the git HEAD
 versions (the tree as it stood before this round's retention-overview work
@@ -62,8 +62,8 @@ def group_membership(src):
 
 
 def retired_keys():
-    """Keys the app drops on purpose: model.rs lists them so an older store loses them once."""
-    src = (REPO / "src-tauri" / "src" / "model.rs").read_text(encoding="utf-8")
+    """Keys the app drops on purpose: model_ui_values.rs lists them so an older store loses them once."""
+    src = (REPO / "src-tauri" / "src" / "model_ui_values.rs").read_text(encoding="utf-8")
     keys = set()
     for fn in ("removed_ui_flag_keys", "removed_ui_value_keys"):
         i = src.find("fn " + fn)
