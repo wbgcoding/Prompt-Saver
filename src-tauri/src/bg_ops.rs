@@ -78,6 +78,21 @@ pub(crate) fn now_ms() -> u64 {
         .unwrap_or(0)
 }
 
+// Waits for a thread to end, but never longer than `bound`. Polls is_finished() rather than
+// join(), which has no timeout. On timeout the handle is dropped, which detaches the thread,
+// and the result is None. Free of Windows APIs so the bound is testable with an ordinary thread.
+pub(crate) fn join_bounded<T: Send + 'static>(handle: std::thread::JoinHandle<T>, bound: std::time::Duration) -> Option<T> {
+    let deadline = std::time::Instant::now() + bound;
+    while !handle.is_finished() {
+        if std::time::Instant::now() >= deadline {
+            append_crash_log("a thread did not end within its time limit and was left behind");
+            return None;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    handle.join().ok()
+}
+
 // Pure and window-free so the state machine (several operations at once, one erroring, all
 // finishing) is unit-testable without an HWND. A finished job stays in the map for the
 // popover but never affects the icon: any running error wins outright; otherwise no active

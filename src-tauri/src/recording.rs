@@ -802,20 +802,6 @@ impl StartGuard {
     }
 }
 
-// Waits for a thread to end, but never longer than `limit`: a thread that does not
-// react is left behind rather than hanging the failed start.
-fn join_bounded(handle: thread::JoinHandle<()>, limit: Duration) {
-    let deadline = Instant::now() + limit;
-    while !handle.is_finished() {
-        if Instant::now() >= deadline {
-            append_crash_log("recording: a thread did not end after a failed start");
-            return;
-        }
-        thread::sleep(Duration::from_millis(5));
-    }
-    let _ = handle.join();
-}
-
 impl Drop for StartGuard {
     fn drop(&mut self) {
         for flag in &self.flags {
@@ -826,13 +812,13 @@ impl Drop for StartGuard {
         }
         let limit = Duration::from_secs(5);
         for t in self.audio_threads.drain(..) {
-            join_bounded(t, limit);
+            let _ = crate::bg_ops::join_bounded(t, limit);
         }
         if let Some(t) = self.mic_wav_thread.take() {
-            join_bounded(t, limit);
+            let _ = crate::bg_ops::join_bounded(t, limit);
         }
         if let Some(t) = self.feeder.take() {
-            join_bounded(t, limit);
+            let _ = crate::bg_ops::join_bounded(t, limit);
         }
     }
 }

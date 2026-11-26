@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicU64, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
+use crate::bg_ops::join_bounded;
 use windows::core::{implement, Interface};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED};
@@ -1146,20 +1147,6 @@ fn start(hold_ms: u32, start_abs_ms: u64, shortcuts_only: bool) -> Option<KeyCap
 // How long stop() waits for the consumer thread: generous for a real UIA round trip, but
 // bounded so a hung provider cannot freeze the app's stop action.
 const STOP_JOIN_BOUND_MS: u64 = 5_000;
-
-// Polls is_finished() rather than join(), which has no timeout. On timeout the handle is
-// dropped, which detaches the thread. Free of Windows APIs so the bound is testable with
-// an ordinary thread.
-fn join_bounded<T: Send + 'static>(handle: JoinHandle<T>, bound: Duration) -> Option<T> {
-    let deadline = Instant::now() + bound;
-    while !handle.is_finished() {
-        if Instant::now() >= deadline {
-            return None;
-        }
-        thread::sleep(Duration::from_millis(20));
-    }
-    handle.join().ok()
-}
 
 fn stop(mut capture: KeyCapture) -> KeySidecar {
     // Already unhooked when a paused capture is stopped; the consumer waits in recv() for the
