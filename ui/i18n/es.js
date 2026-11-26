@@ -1902,6 +1902,7 @@ export default {
     statsTxtNever: "nunca",
     errUpdaterSignature: "Actualización rechazada: la descarga no está firmada por el editor",
     storageTitle: "Almacenamiento",
+    troubleshooting: "Solución de problemas",
     storageTotal: "Todo junto",
     storageMeasured: "medido {when}",
     storageRemeasure: "Medir de nuevo",

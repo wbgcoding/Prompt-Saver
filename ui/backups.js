@@ -63,12 +63,26 @@ export function clearBackupPwDraft() { backupPwDraft = ""; }
 export function openBackups() {
   settingsEl.classList.remove("hidden");
   showSettingsPage("backup");
+  // Storage, error log and the restore list sit under one section that starts closed.
+  const slot = $("troubleshooting-head-slot");
+  troubleshootHead = collapsibleHead(t("troubleshooting"), $("troubleshooting-body"), "troubleshootingOpen", false);
+  troubleshootHead.classList.add("backup-split");
+  slot.replaceChildren(troubleshootHead);
   // The promise lets a caller (settings search) wait until every section is drawn.
   return Promise.all([
     renderStoragePanel($("storage-panel")),
     renderRetentionPanel($("retention-panel")),
     renderBackupPanel($("backup-panel")),
   ]);
+}
+// Opens the troubleshooting section (and remembers it), e.g. to show a backup that was just made.
+let troubleshootHead = null;
+function revealTroubleshooting() {
+  const box = $("troubleshooting-body");
+  if (!box || !box.classList.contains("hidden")) return;
+  box.classList.remove("hidden");
+  troubleshootHead?.classList.add("open");
+  saveUiState("troubleshootingOpen", true);
 }
 
 // Remembered UI state (which panel sections are expanded, tour seen). Kept in settings.state, so
@@ -109,7 +123,7 @@ export async function renderStoragePanel(root, force) {
   const panel = document.createElement("div");
   panel.className = "stats-panel-body";
   const head = collapsibleHead(t("storageTitle"), panel, "storagePanelOpen");
-  head.classList.add("backup-split"); // divider from the backups section above
+  head.classList.add("backup-split"); // divider from the section above
   root.append(head, panel);
   const body = panel;
 
@@ -430,6 +444,7 @@ export async function renderBackupPanel(body) {
       toast(t("backupDone"));
     } catch (e) { errToast(e); } finally { nowBtn.disabled = false; }
     await saveUiState("backupListOpen", true); // reveal the fresh backup right away
+    revealTroubleshooting();
     renderBackupPanel(body);
   });
   actions.appendChild(nowBtn);
@@ -703,6 +718,7 @@ export async function renderBackupPanel(body) {
         if (!armButton(del, t("deleteConfirmArmed"))) { setTimeout(() => disarmButton(del, t("delete")), DISARM_MS); return; }
         await invoke("delete_backup", { name: b.name }).catch((e) => errToast(e));
         await saveUiState("backupListOpen", true); // stay in the list after delete
+        revealTroubleshooting();
         renderBackupPanel(body);
       });
       row.append(name, count, size, viewContent, restore, del);
@@ -711,7 +727,7 @@ export async function renderBackupPanel(body) {
       list.appendChild(contentBox);
     }
   }
-  body.append(listHead, list);
+  $("backup-list-host").replaceChildren(listHead, list);
   wireClearButtons(body); // clear-X on the number fields
 }
 // One restore at a time: it takes a safety snapshot and copies the store (seconds), and a

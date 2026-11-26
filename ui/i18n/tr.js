@@ -1902,6 +1902,7 @@ export default {
     statsTxtNever: "hiç",
     errUpdaterSignature: "Güncelleme reddedildi: indirilen dosya yayıncı tarafından imzalanmamış",
     storageTitle: "Depolama",
+    troubleshooting: "Sorun giderme",
     storageTotal: "Hepsi birlikte",
     storageMeasured: "{when} tarihinde ölçüldü",
     storageRemeasure: "Yeniden ölç",

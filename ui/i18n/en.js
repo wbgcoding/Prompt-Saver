@@ -1902,6 +1902,7 @@ export default {
     statsTxtNever: "never",
     errUpdaterSignature: "Update rejected: the download is not signed by the publisher",
     storageTitle: "Storage",
+    troubleshooting: "Troubleshooting",
     storageTotal: "Everything together",
     storageMeasured: "measured {when}",
     storageRemeasure: "Measure again",

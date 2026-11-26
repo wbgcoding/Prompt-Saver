@@ -1902,6 +1902,7 @@ export default {
     statsTxtNever: "从未",
     errUpdaterSignature: "更新被拒绝：下载内容没有发布者的签名",
     storageTitle: "存储",
+    troubleshooting: "故障排除",
     storageTotal: "全部合计",
     storageMeasured: "测量于 {when}",
     storageRemeasure: "重新测量",

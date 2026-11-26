@@ -314,7 +314,7 @@ SECTION = """\
             'px does not match open-folder width ' + Math.round(openFolderBtn.getBoundingClientRect().width) + 'px');
         }
       }
-      if (document.querySelectorAll('#backup-panel .backup-details .backup-detail').length !== 4) {
+      if (document.querySelectorAll('#backup-list-host .backup-details .backup-detail').length !== 4) {
         out.errors.push('the backup detail line does not show oldest, span, largest and smallest');
       }
       // 414: the three sections appear in the fixed order backups, storage,
@@ -322,8 +322,19 @@ SECTION = """\
       // with a "measure again" button to force a fresh scan.
       {
         const sections = [...document.querySelectorAll('#settings-backup > div')].map((d) => d.id);
-        if (sections.join(',') !== 'backup-panel,storage-panel,retention-panel') {
-          out.errors.push('903: the sections are not in backups/storage/retention order (' + sections.join(',') + ')');
+        if (sections.join(',') !== 'backup-panel,retention-panel,troubleshooting-panel') {
+          out.errors.push('903: the sections are not in backups/retention/troubleshooting order (' + sections.join(',') + ')');
+        }
+        // 381: storage, error log and the restore list sit in one section that starts closed.
+        const tsBody = document.getElementById('troubleshooting-body');
+        const tsHead = document.querySelector('#troubleshooting-head-slot .backup-list-head');
+        if (!tsBody || !tsHead) out.errors.push('381: the troubleshooting section is missing');
+        else {
+          if (!tsBody.classList.contains('hidden') || tsHead.classList.contains('open')) out.errors.push('381: the troubleshooting section does not start closed');
+          if (!tsBody.querySelector('#storage-panel') || !tsBody.querySelector('#backup-list-host .backup-row')) out.errors.push('381: storage and the restore list are not inside the troubleshooting section');
+          tsHead.click();
+          await sleep(100);
+          if (tsBody.classList.contains('hidden')) out.errors.push('381: the troubleshooting head does not open the section');
         }
         const rows = document.querySelectorAll('#storage-panel .storage-row');
         if (rows.length !== 10) {
@@ -399,7 +410,7 @@ SECTION = """\
       // 61: the count column doubles as a click-to-expand toggle for the backup's
       // prompt names, when the backend supplied any (the fixture's first entry has
       // two, the second - an "older build" stand-in - has none).
-      const rows = () => [...document.querySelectorAll('#backup-panel .backup-row')];
+      const rows = () => [...document.querySelectorAll('#backup-list-host .backup-row')];
       const withNames = rows()[0];
       const withoutNames = rows()[1];
       if (!withNames || !withoutNames) {
@@ -488,7 +499,7 @@ SECTION = """\
     {
       const calls = () => (window.__SMOKE_CALLS__ = window.__SMOKE_CALLS__ || []);
       calls().length = 0;
-      const restoreBtn = [...document.querySelectorAll('#backup-panel button')]
+      const restoreBtn = [...document.querySelectorAll('#backup-list-host button')]
         .find(b => b.textContent.trim() === 'Restore');
       if (!restoreBtn) {
         out.errors.push('the backup list has no Restore button');
@@ -517,7 +528,7 @@ SECTION = """\
     }
     // 70: unchecking one checkbox switches to a selective restore scope.
     {
-      const restoreBtn = [...document.querySelectorAll('#backup-panel button')]
+      const restoreBtn = [...document.querySelectorAll('#backup-list-host button')]
         .find(b => b.textContent.trim() === 'Restore');
       if (restoreBtn) {
         window.__SMOKE_ARGS__ = [];
@@ -534,7 +545,7 @@ SECTION = """\
     }
     // 70: unchecking both leaves nothing to restore - the confirm button must refuse.
     {
-      const restoreBtn = [...document.querySelectorAll('#backup-panel button')]
+      const restoreBtn = [...document.querySelectorAll('#backup-list-host button')]
         .find(b => b.textContent.trim() === 'Restore');
       if (restoreBtn) {
         restoreBtn.click();
@@ -554,8 +565,8 @@ SECTION = """\
     // rather than a second path -- same command, same confirm dialog.
     {
       const settleContent = async (fn) => { for (let i = 0; i < 60 && !fn(); i++) await sleep(50); return fn(); };
-      const row0 = document.querySelectorAll('#backup-panel .backup-row')[0];
-      const contentBox = document.querySelectorAll('#backup-panel .backup-content')[0];
+      const row0 = document.querySelectorAll('#backup-list-host .backup-row')[0];
+      const contentBox = document.querySelectorAll('#backup-list-host .backup-content')[0];
       const viewBtn = row0 && [...row0.querySelectorAll('button')].find(b => b.textContent.trim() === 'View content');
       if (!row0 || !contentBox || !viewBtn) {
         out.errors.push('the backup row has no View content button or content box');

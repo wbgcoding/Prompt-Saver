@@ -1902,6 +1902,7 @@ export default {
     statsTxtNever: "nooit",
     errUpdaterSignature: "Update geweigerd: de download is niet ondertekend door de uitgever",
     storageTitle: "Opslag",
+    troubleshooting: "Probleemoplossing",
     storageTotal: "Alles samen",
     storageMeasured: "gemeten op {when}",
     storageRemeasure: "Opnieuw meten",

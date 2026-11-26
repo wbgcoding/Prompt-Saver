@@ -1902,6 +1902,7 @@ export default {
     statsTxtNever: "未使用",
     errUpdaterSignature: "更新を拒否しました：ダウンロードに発行元の署名がありません",
     storageTitle: "ストレージ",
+    troubleshooting: "トラブルシューティング",
     storageTotal: "すべて合わせて",
     storageMeasured: "{when} に測定",
     storageRemeasure: "再測定",

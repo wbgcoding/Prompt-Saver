@@ -1895,6 +1895,7 @@ export default {
     statsTxtNever: "jamais",
     errUpdaterSignature: "Mise à jour refusée : le téléchargement n'est pas signé par l'éditeur",
     storageTitle: "Stockage",
+    troubleshooting: "Dépannage",
     storageTotal: "Total",
     storageMeasured: "mesuré {when}",
     storageRemeasure: "Mesurer à nouveau",

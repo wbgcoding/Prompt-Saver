@@ -1046,14 +1046,20 @@
         <div id="expert-tabs-bar"></div>
         <div id="expert-flags"></div>
       </div>
-      <!-- Backups: settings, diagnostics and the restore list. A page of this dialog like the
-           expert menu, left with the shared back arrow. Sections in this fixed order: backups,
-           then storage, then retention; each heading is built by its own render function and IS
-           the collapse head for its whole section. -->
+      <!-- Backups: settings, retention and one closed troubleshooting section holding the storage
+           breakdown (with the error log) and the restore list. A page of this dialog like the
+           expert menu, left with the shared back arrow. Each heading is built by its own render
+           function and IS the collapse head for its whole section. -->
       <div id="settings-backup" class="backup-body hidden">
         <div id="backup-panel" class="expert-custom"></div>
-        <div id="storage-panel" class="expert-custom"></div>
         <div id="retention-panel" class="expert-custom"></div>
+        <div id="troubleshooting-panel" class="expert-custom">
+          <div id="troubleshooting-head-slot"></div>
+          <div id="troubleshooting-body" class="stats-panel-body">
+            <div id="storage-panel" class="expert-custom"></div>
+            <div id="backup-list-host"></div>
+          </div>
+        </div>
       </div>
       <!-- Usage statistics: the third page of this dialog -->
       <div id="settings-stats" class="stats-body hidden">

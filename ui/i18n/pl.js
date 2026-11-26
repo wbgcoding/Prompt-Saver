@@ -1902,6 +1902,7 @@ export default {
     statsTxtNever: "nigdy",
     errUpdaterSignature: "Aktualizacja odrzucona: pobrany plik nie jest podpisany przez wydawcę",
     storageTitle: "Magazyn",
+    troubleshooting: "Rozwiązywanie problemów",
     storageTotal: "Wszystko razem",
     storageMeasured: "zmierzono {when}",
     storageRemeasure: "Zmierz ponownie",

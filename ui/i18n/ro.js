@@ -1902,6 +1902,7 @@ export default {
     statsTxtNever: "niciodată",
     errUpdaterSignature: "Actualizare respinsă: descărcarea nu este semnată de editor",
     storageTitle: "Stocare",
+    troubleshooting: "Depanare",
     storageTotal: "Totul împreună",
     storageMeasured: "măsurat la {when}",
     storageRemeasure: "Măsoară din nou",
