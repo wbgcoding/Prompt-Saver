@@ -1904,13 +1904,9 @@ pub(crate) enum EditorCloseAction {
     AskPage,
 }
 
-fn now_ms() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(1)
-}
-
 // Stamps the first unanswered question only: asking again must not restart the hung-page clock.
 fn mark_close_asked() {
-    let _ = VE_ASK_SENT_MS.compare_exchange(0, now_ms(), Ordering::SeqCst, Ordering::SeqCst);
+    let _ = VE_ASK_SENT_MS.compare_exchange(0, crate::bg_ops::now_ms().max(1), Ordering::SeqCst, Ordering::SeqCst);
 }
 
 pub(crate) fn editor_close_action(page_ready: bool, allowed: bool, unanswered_ms: Option<u64>) -> EditorCloseAction {
@@ -1931,7 +1927,7 @@ pub(crate) fn ask_editor_before_quit(app: &AppHandle) -> bool {
     }
     // A page that never confirmed an earlier question is hung: the quit goes through.
     let asked_at = VE_ASK_SENT_MS.load(Ordering::SeqCst);
-    let unanswered_ms = (asked_at != 0).then(|| now_ms().saturating_sub(asked_at));
+    let unanswered_ms = (asked_at != 0).then(|| crate::bg_ops::now_ms().saturating_sub(asked_at));
     if editor_close_action(true, false, unanswered_ms) == EditorCloseAction::Allow {
         return false;
     }
@@ -2193,7 +2189,7 @@ async fn build_video_editor(
         tauri::WindowEvent::CloseRequested { api, .. } => {
             let allowed = VE_CLOSING_OK.swap(false, Ordering::SeqCst);
             let asked_at = VE_ASK_SENT_MS.load(Ordering::SeqCst);
-            let unanswered_ms = (asked_at != 0).then(|| now_ms().saturating_sub(asked_at));
+            let unanswered_ms = (asked_at != 0).then(|| crate::bg_ops::now_ms().saturating_sub(asked_at));
             if editor_close_action(VE_CLOSE_READY.load(Ordering::SeqCst), allowed, unanswered_ms) == EditorCloseAction::AskPage {
                 api.prevent_close();
                 mark_close_asked();

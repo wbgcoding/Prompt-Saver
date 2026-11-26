@@ -918,7 +918,7 @@ pub(crate) fn voice_lang_snooze(app: AppHandle, state: State<Db>) {
 pub(crate) fn lang_snooze(app: &AppHandle, state: &State<Db>, kind: ocr::CapKind) {
     let mut store = lock(state);
     let hours = lang_snooze_hours(kind);
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let now = crate::copy::now_secs();
     let next = now + (hours * 3600.0) as u64;
     store.settings.ui_texts.insert(lang_next_check_key(kind), next.to_string());
     save_settings(app, &store.settings);
@@ -1004,7 +1004,7 @@ pub(crate) fn lang_update_tick(app: &AppHandle, kind: ocr::CapKind) {
         )
     });
     let Some((cache_hours, next_check, snapshots)) = snapshot else { return };
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let now = crate::copy::now_secs();
     if now < next_check {
         return;
     }

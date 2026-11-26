@@ -479,7 +479,7 @@ pub(crate) fn sanitize_error_log_origin(origin: &str) -> &'static str {
 // Newest first; anything past `max` is dropped from the old end.
 pub(crate) fn record_error_log(text: &str, origin: &str, raw: Option<&str>, max: usize) {
     let mut log = ERROR_LOG.lock().unwrap_or_else(|e| e.into_inner());
-    let ts = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let ts = crate::copy::now_secs();
     log.insert(
         0,
         ErrorLogEntry {
