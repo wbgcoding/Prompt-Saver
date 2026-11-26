@@ -233,7 +233,7 @@ pub(crate) fn clip_export_temp_stats_in(dir: &Path) -> (u64, u64) {
 pub(crate) const CLIP_EXPORT_TTL_SECS: u64 = 60 * 60;
 
 // The temporary-exports row's on-demand trigger.
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn sweep_clip_export_temp_now() -> (u32, u64) {
     sweep_clip_export_temp(clip_export_ttl())
 }

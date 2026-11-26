@@ -167,7 +167,7 @@ pub(crate) async fn pick_folder(app: AppHandle, win: tauri::Window, state: State
 }
 
 // Current effective store location (shown in the expert menu).
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn current_data_dir(app: AppHandle) -> String {
     data_dir(&app).to_string_lossy().to_string()
 }

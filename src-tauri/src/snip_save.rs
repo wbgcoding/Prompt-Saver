@@ -255,7 +255,7 @@ pub(crate) fn default_screenshot_dir() -> String {
 
 // Same idea for the Markdown-sync folder: without this the expert row could only
 // say "default", which tells the user nothing about where their files went.
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn default_sync_dir(app: AppHandle) -> String {
     sync_default_dir(&app).to_string_lossy().to_string()
 }
