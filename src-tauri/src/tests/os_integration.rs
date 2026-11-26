@@ -149,7 +149,7 @@ fn the_pointer_the_screenshot_save_as_and_the_cli_export_are_written_atomically(
     let sa = &save[save.find("fn save_screenshot_as").unwrap()..];
     let sa = &sa[..sa.find("\n}\n").unwrap()];
     assert!(sa.contains("write_bytes_atomic(&p, &out_bytes)") && !sa.contains("fs::write(&p"));
-    let cli = source!("../cli.rs");
+    let cli = source!("../cli_commands.rs");
     let ex = &cli[cli.find("fn cmd_export").unwrap()..];
     let ex = &ex[..ex.find("\n}\n").unwrap()];
     assert!(ex.contains("write_bytes_atomic(&out_path") && !ex.contains("fs::write(&out_path"));

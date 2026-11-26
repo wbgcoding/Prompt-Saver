@@ -1,0 +1,228 @@
+use super::*;
+
+// ---------- Launch-side entry point ----------
+
+// A launch is a GUI start only when it carries nothing, the autostart flag, a demo start
+// argument, or a first word that is a path (a file handed over by a shortcut or "Open with"). Everything else is a command: a
+// typo, `help` or a flag in front would otherwise open the window (or hand off to the running
+// instance and exit 0) and a script would read success for a command that never ran. The parser
+// answers an unknown command with exit 1.
+pub(super) fn looks_like_cli(argv: &[String]) -> bool {
+    match argv.first().map(String::as_str) {
+        None | Some("") | Some("--minimized") | Some("--demo") | Some("--demo-off") => false,
+        Some(a) if a.starts_with('-') => true,
+        Some(a) => !a.contains(['\\', '/', ':', '.']),
+    }
+}
+
+// How this launch's raw arguments read. A first word that is not valid Unicode can only be a file
+// name, so it is a GUI start; a later one inside a command is refused instead of panicking.
+#[derive(Debug, PartialEq)]
+pub(super) enum LaunchArgs {
+    Gui,
+    Cli(Vec<String>),
+    BadArgument,
+}
+
+pub(super) fn read_launch_args(raw: impl IntoIterator<Item = std::ffi::OsString>) -> LaunchArgs {
+    let mut argv: Vec<String> = Vec::new();
+    let mut non_unicode = false;
+    for a in raw {
+        match a.into_string() {
+            Ok(s) => argv.push(s),
+            Err(_) if argv.is_empty() => return LaunchArgs::Gui,
+            Err(_) => non_unicode = true,
+        }
+    }
+    if !looks_like_cli(&argv) {
+        LaunchArgs::Gui
+    } else if non_unicode {
+        LaunchArgs::BadArgument
+    } else {
+        LaunchArgs::Cli(argv)
+    }
+}
+
+// Called at the very top of run(), before anything Tauri-related exists.
+// `Some(code)` means: exit with this code, no window was ever created.
+// `None` means: this launch is an ordinary GUI start, carry on as before.
+pub(crate) fn dispatch_from_launch_args() -> Option<i32> {
+    let launch = read_launch_args(std::env::args_os().skip(1));
+    if launch == LaunchArgs::Gui {
+        return None;
+    }
+    #[cfg(windows)]
+    attach_parent_console_if_needed();
+    let argv = match launch {
+        LaunchArgs::Cli(argv) => argv,
+        _ => {
+            errln(format_args!("an argument is not valid text"));
+            return Some(1);
+        }
+    };
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+
+    // A bad image path ends here, before the running instance or any window is involved.
+    if let Some(Cmd::EditImage { path }) = run_cmd_of(&argv) {
+        if let Err((code, line)) = check_image_arg(&cwd, &path) {
+            errln(format_args!("{line}"));
+            return Some(code);
+        }
+    }
+
+    let rt = tokio::runtime::Builder::new_current_thread().enable_io().enable_time().build();
+    if let Ok(rt) = rt {
+        if let Some(code) = rt.block_on(try_forward(&argv, &cwd)) {
+            return Some(code);
+        }
+    }
+    // No instance to hand a capture to: this process becomes the app itself, started like an
+    // autostart (tray, no main window), and opens the region capture once it is up.
+    if starts_app_for(&argv) {
+        match edit_image_target(&argv, &cwd) {
+            Some(path) => {
+                set_pending_edit_image(path.to_string_lossy().to_string());
+                EDIT_IMAGE_LAUNCH.store(true, Ordering::SeqCst);
+            }
+            None => SCREENSHOT_LAUNCH.store(true, Ordering::SeqCst),
+        }
+        return None;
+    }
+    Some(run_standalone(&argv, &cwd))
+}
+
+// Set when this launch is a `screenshot` command that found no running instance.
+pub(super) static SCREENSHOT_LAUNCH: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn launched_for_screenshot() -> bool {
+    SCREENSHOT_LAUNCH.load(Ordering::SeqCst)
+}
+
+// Set when this launch is an `edit-image` command that found no running instance.
+pub(super) static EDIT_IMAGE_LAUNCH: AtomicBool = AtomicBool::new(false);
+
+// The image an `edit-image` call asked the main window to open, checked and absolute. The window
+// takes it once (take_pending_edit_image): at boot for a cold start, on the event for a running app.
+pub(super) static EDIT_IMAGE_PENDING: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+pub(crate) fn set_pending_edit_image(path: String) {
+    *EDIT_IMAGE_PENDING.lock().unwrap_or_else(|e| e.into_inner()) = Some(path);
+}
+
+pub(crate) fn take_pending_edit_image_path() -> Option<String> {
+    EDIT_IMAGE_PENDING.lock().unwrap_or_else(|e| e.into_inner()).take()
+}
+
+// A launch that keeps the main window away: the autostart flag, or a command that opens its
+// own window (the capture, the image editor).
+pub(crate) fn launch_stays_in_tray() -> bool {
+    launched_for_screenshot() || EDIT_IMAGE_LAUNCH.load(Ordering::SeqCst) || has_minimized_flag(std::env::args_os())
+}
+
+// args_os, not args: an argument that is not valid Unicode (a file opened with the app) must not
+// panic the start before any window exists.
+pub(super) fn has_minimized_flag(args: impl IntoIterator<Item = std::ffi::OsString>) -> bool {
+    args.into_iter().any(|a| a == "--minimized")
+}
+
+// Whether a command line is one of the commands that need the app itself (`screenshot`,
+// `edit-image`) and so start it when none runs. Help and malformed lines are answered as usual.
+pub(super) fn starts_app_for(argv: &[String]) -> bool {
+    matches!(run_cmd_of(argv), Some(Cmd::Screenshot | Cmd::EditImage { .. }))
+}
+
+pub(super) fn run_cmd_of(argv: &[String]) -> Option<Cmd> {
+    match parse(argv) {
+        Ok(Parsed::Run(cmd)) => Some(cmd),
+        _ => None,
+    }
+}
+
+// The file an `edit-image` line names, resolved against the caller's directory; None for any
+// other line.
+pub(super) fn edit_image_target(argv: &[String], cwd: &Path) -> Option<PathBuf> {
+    match run_cmd_of(argv) {
+        Some(Cmd::EditImage { path }) => check_image_arg(cwd, &path).ok(),
+        _ => None,
+    }
+}
+
+pub(super) const EDIT_IMAGE_EXTS: &[&str] = &["png", "jpg", "jpeg", "bmp", "webp", "gif"];
+
+// The checks `edit-image` makes before any window exists: a local path (a network spelling is
+// never touched), a supported extension, an existing readable file. Err is the exit code and
+// the single stderr line. Whether the bytes really are an image is the editor's call.
+pub(crate) fn check_image_arg(cwd: &Path, raw: &str) -> Result<PathBuf, (i32, String)> {
+    if crate::paths::is_foreign_network_path(raw, &[]) {
+        return Err((4, format!("{raw}: network paths are not opened")));
+    }
+    let path = resolve_path_arg(cwd, raw).map_err(|e| (1, e))?;
+    let ext = path.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).unwrap_or_default();
+    if !EDIT_IMAGE_EXTS.contains(&ext.as_str()) {
+        return Err((1, format!("{raw}: not a supported image (png, jpg, jpeg, bmp, webp, gif)")));
+    }
+    if !path.is_file() {
+        return Err((2, format!("{raw}: no such file")));
+    }
+    if std::fs::File::open(&path).is_err() {
+        return Err((2, format!("{raw}: the file cannot be read")));
+    }
+    Ok(path)
+}
+
+// The answer to a capture request: exit 0 once the capture was opened, otherwise one stderr line.
+pub(super) fn screenshot_answer(opened: Result<(), String>) -> (i32, String, String) {
+    match opened {
+        Ok(()) => (0, String::new(), String::new()),
+        Err(e) => {
+            let line = e.lines().next().unwrap_or("the capture could not start");
+            (3, String::new(), format!("could not start the screenshot: {line}\n"))
+        }
+    }
+}
+
+// A windows_subsystem="windows" release build starts with no console, so a launch typed into
+// an existing terminal would print nothing. Attaching to the caller's console (only that; a
+// debug build or a launch with a real std handle is left alone) makes the output show there.
+#[cfg(windows)]
+pub(super) fn attach_parent_console_if_needed() {
+    use windows::Win32::Storage::FileSystem::{
+        CreateFileW, FILE_GENERIC_READ, FILE_GENERIC_WRITE, FILE_SHARE_READ, FILE_SHARE_WRITE,
+        OPEN_EXISTING,
+    };
+    use windows::Win32::System::Console::{
+        AttachConsole, GetStdHandle, SetStdHandle, ATTACH_PARENT_PROCESS, STD_ERROR_HANDLE,
+        STD_INPUT_HANDLE, STD_OUTPUT_HANDLE,
+    };
+    unsafe {
+        // Already has a working handle (debug build or own console): attaching again would only fail.
+        if let Ok(h) = GetStdHandle(STD_OUTPUT_HANDLE) {
+            if !h.is_invalid() {
+                return;
+            }
+        }
+        // No parent console to attach to (Explorer, a shortcut, the Task Scheduler): stay silent.
+        if AttachConsole(ATTACH_PARENT_PROCESS).is_err() {
+            return;
+        }
+        let open = |name: &str| -> windows::core::Result<windows::Win32::Foundation::HANDLE> {
+            let wide: Vec<u16> = crate::win_windows::to_wide_nul(name);
+            CreateFileW(
+                windows::core::PCWSTR(wide.as_ptr()),
+                (FILE_GENERIC_READ | FILE_GENERIC_WRITE).0,
+                FILE_SHARE_READ | FILE_SHARE_WRITE,
+                None,
+                OPEN_EXISTING,
+                Default::default(),
+                None,
+            )
+        };
+        if let Ok(h) = open("CONOUT$") {
+            let _ = SetStdHandle(STD_OUTPUT_HANDLE, h);
+            let _ = SetStdHandle(STD_ERROR_HANDLE, h);
+        }
+        if let Ok(h) = open("CONIN$") {
+            let _ = SetStdHandle(STD_INPUT_HANDLE, h);
+        }
+    }
+}
