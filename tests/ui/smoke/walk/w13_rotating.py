@@ -101,16 +101,16 @@ SECTION = """\
           }
           {
             // With rotation on the head carries a Rotation badge and the entry list
-            // takes the place of the text, above the colour row.
+            // takes the place of the text, above the note row.
             const badge = document.getElementById('modal-rotate-badge');
             if (!badge || badge.classList.contains('hidden')) out.errors.push('the collapsed head shows no Rotation badge while rotation is on');
             const rl = document.getElementById('modal-rotate-list').getBoundingClientRect();
-            const cr = document.getElementById('color-row').getBoundingClientRect();
-            if (!(rl.height > 0) || rl.bottom > cr.top + 1) out.errors.push('the entry list is not visible above the colour row: list bottom ' + Math.round(rl.bottom) + ', colours top ' + Math.round(cr.top));
+            const cr = document.getElementById('modal-notes').getBoundingClientRect();
+            if (!(rl.height > 0) || rl.bottom > cr.top + 1) out.errors.push('the entry list is not visible above the note row: list bottom ' + Math.round(rl.bottom) + ', note top ' + Math.round(cr.top));
           }
           // B4: neither the clear-X wrapper around the textarea nor the rendered
           // Markdown pane may keep a box while the variants list is the editor -
-          // both used to survive and left a tall empty gap above the colour row,
+          // both used to survive and left a tall empty gap above the note row,
           // the pane still showing entry 1 as a stray field.
           // 456: scoped to modal-text's own wrapper, not the first .clear-wrap-ta
           // in the dialog - the always-visible notes field now sits earlier in the
@@ -124,9 +124,9 @@ SECTION = """\
             out.errors.push('the Markdown pane is still shown while rotation is on');
           }
           const ctrlRow = document.querySelector('.modal-rotate-controls-row');
-          const colorRow = document.getElementById('color-row');
+          const colorRow = document.getElementById('modal-advanced');
           if (ctrlRow && colorRow) {
-            // The note field sits between the entry list and the colours now.
+            // The note row sits right below the entry list.
             const notesRow = document.getElementById('modal-notes');
             const below = notesRow && notesRow.getBoundingClientRect().height > 0 ? notesRow : colorRow;
             const gap = below.getBoundingClientRect().top - ctrlRow.getBoundingClientRect().bottom;
@@ -156,11 +156,12 @@ SECTION = """\
               if (el.scrollWidth > el.clientWidth + 1) out.errors.push('the label of ' + el.id + ' is cut off');
             }
           }
-          // Entry inputs start one number column right of the name input's x; the action cluster ends on the content edge.
+          // Entry inputs start one number column right of the content's left edge (the name row's x); the action cluster ends on the content edge.
           {
             const e0 = document.querySelector('.rotate-entry-row .rotate-entry-input');
-            if (e0 && Math.abs(e0.getBoundingClientRect().left - nameIn.getBoundingClientRect().left - 30) > 1) {
-              out.errors.push('the entry input starts at ' + Math.round(e0.getBoundingClientRect().left) + ', the name input at ' + Math.round(nameIn.getBoundingClientRect().left));
+            const nameRowLeft = nameIn.closest('.modal-name-row').getBoundingClientRect().left;
+            if (e0 && Math.abs(e0.getBoundingClientRect().left - nameRowLeft - 30) > 1) {
+              out.errors.push('the entry input starts at ' + Math.round(e0.getBoundingClientRect().left) + ', the name row at ' + Math.round(nameRowLeft));
             }
             const cl = document.querySelector('.rotate-entry-btns');
             if (cl && ctrlRow && Math.abs(cl.getBoundingClientRect().right - ctrlRow.getBoundingClientRect().right) > 1) {

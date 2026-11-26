@@ -153,6 +153,11 @@ ACTS = {
     "editor": TILE_MENU + "document.querySelector('#ctx [data-act=\"edit\"]')?.click(); await sleep(500);",
     # A prompt without a note: only the "+ Note" button shows and the text field takes the room.
     "editor_nonote": TILE_MENU.replace("document.querySelector('#grid .tile[data-id]')", "document.querySelectorAll('#grid .tile[data-id]')[1]") + "document.querySelector('#ctx [data-act=\"edit\"]')?.click(); await sleep(500);",
+    # The colour dot beside the name: the editor with the palette popover open, and the view dialog
+    # with its own dot (closed, then open).
+    "editor_color": TILE_MENU + "document.querySelector('#ctx [data-act=\"edit\"]')?.click(); await sleep(500); $('modal-color-dot').click(); await sleep(300);",
+    "view_dialog": "(document.querySelector('.view-add-top') || document.querySelector('#views .view-btn')).click(); await sleep(400);",
+    "view_dialog_color": "(document.querySelector('.view-add-top') || document.querySelector('#views .view-btn')).click(); await sleep(400); $('view-color-dot').click(); await sleep(300);",
     "editor_long": TILE_MENU + "document.querySelector('#ctx [data-act=\"edit\"]')?.click(); await sleep(500);"
                    "const ta = $('modal-text'); ta.value = Array.from({ length: 60 }, (_, i) => 'Line ' + (i + 1) + ' of a long prompt').join(String.fromCharCode(10));"
                    "ta.dispatchEvent(new Event('input', { bubbles: true })); await sleep(400);",

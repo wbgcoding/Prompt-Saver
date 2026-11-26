@@ -1,6 +1,7 @@
 // Video editor: the overlay list and inserting another video as an overlay or section.
 import { numberField, parseFfmpegError } from "./floatShared.js";
 import { attachSelectPicker } from "./selectpop.js";
+import { attachColorDotLazy, closeColorDotPop, paintColorDot } from "./colorDot.js";
 import { placePopoverAt } from "./popover.js";
 import { keysPickerRow } from "./videoKeys.js";
 import { $, clamp, convertFileSrc, even, EXTRA_CLIPS_MAX, fmtTime, FONT_FILES, FONT_LABELS, invoke, openColorPop, OVERLAY_COLORS, parseTime, settings, t, textsReady, toast, TXT_READY, VE } from "./videoCore.js";
@@ -514,31 +515,42 @@ function selectInput(options, value, onChange) {
   return select;
 }
 
+// One colour dot per field: it shows the current colour and opens the shared palette popover
+// (colorDot.js) with the fixed presets plus the custom swatch, the same pattern as the
+// editor's buildSwatches().
 export function colorRow(current, onPick) {
-  const wrap = document.createElement("div");
-  wrap.className = "swatches ve-swatches";
-  for (const hex of OVERLAY_COLORS) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "swatch" + (hex.toLowerCase() === String(current).toLowerCase() ? " sel" : "");
-    btn.style.background = hex;
-    btn.title = hex;
-    btn.setAttribute("aria-label", hex);
-    btn.addEventListener("click", () => onPick(hex));
-    wrap.appendChild(btn);
-  }
-  // The shared custom-colour popup: shows the current colour when it is not one of the fixed
-  // presets above, using the same swatch pattern as editor.js's buildSwatches().
-  const isCustom = !!current && !OVERLAY_COLORS.some((c) => c.toLowerCase() === String(current).toLowerCase());
-  const custom = document.createElement("button");
-  custom.type = "button";
-  custom.className = "swatch custom" + (isCustom ? " sel" : "");
-  if (isCustom) custom.style.background = current;
-  custom.title = t("colorCustom");
-  custom.setAttribute("aria-label", t("colorCustom"));
-  custom.addEventListener("click", () => openColorPop(custom, isCustom ? current : "", onPick));
-  wrap.appendChild(custom);
-  return wrap;
+  const dot = document.createElement("button");
+  dot.type = "button";
+  dot.className = "color-dot";
+  paintColorDot(dot, current);
+  attachColorDotLazy(dot, (pop) => {
+    const wrap = document.createElement("div");
+    wrap.className = "swatches ve-swatches";
+    for (const hex of OVERLAY_COLORS) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "swatch" + (hex.toLowerCase() === String(current).toLowerCase() ? " sel" : "");
+      btn.style.background = hex;
+      btn.title = hex;
+      btn.setAttribute("aria-label", hex);
+      btn.addEventListener("click", () => { closeColorDotPop(); onPick(hex); });
+      wrap.appendChild(btn);
+    }
+    // The shared custom-colour popup: shows the current colour when it is not one of the fixed
+    // presets above.
+    const isCustom = !!current && !OVERLAY_COLORS.some((c) => c.toLowerCase() === String(current).toLowerCase());
+    const custom = document.createElement("button");
+    custom.type = "button";
+    custom.className = "swatch custom" + (isCustom ? " sel" : "");
+    if (isCustom) custom.style.background = current;
+    custom.title = t("colorCustom");
+    custom.setAttribute("aria-label", t("colorCustom"));
+    // The popup is placed from the swatch first; the palette then gives way to it.
+    custom.addEventListener("click", () => { openColorPop(custom, isCustom ? current : "", onPick); closeColorDotPop(); });
+    wrap.appendChild(custom);
+    pop.appendChild(wrap);
+  });
+  return dot;
 }
 
 // The editor panel keeps its field handlers (and the `op` they closed over)

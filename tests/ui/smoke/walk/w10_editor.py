@@ -613,6 +613,44 @@ SECTION = """\
     // The colour picker must fit the window at ANY size: it may neither scroll (the
     // knob would be out of reach) nor spill (the hex field gets cut off).
     if (await openEditor('p1')) {
+      // 388: the palette sits behind a colour dot beside the name; a click opens it as a popover.
+      const dot388 = document.getElementById('modal-color-dot');
+      const pop388 = document.getElementById('modal-color-pop');
+      if (!dot388 || !pop388) out.errors.push('388: the editor has no colour dot');
+      else {
+        if (!pop388.classList.contains('hidden')) out.errors.push('388: the palette is open before the dot is clicked');
+        if (dot388.getBoundingClientRect().left > document.getElementById('modal-name').getBoundingClientRect().left) out.errors.push('388: the colour dot is not beside the name field');
+        dot388.click();
+        await sleep(120);
+        if (pop388.classList.contains('hidden')) out.errors.push('388: clicking the colour dot did not open the palette');
+        else if (pop388.parentElement !== document.body) out.errors.push('388: the palette popover still sits inside the dialog');
+        // Escape closes only the palette (focus returns to the dot), not the editor.
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        await sleep(80);
+        if (!pop388.classList.contains('hidden')) out.errors.push('388: Escape did not close the palette');
+        if (document.activeElement !== dot388) out.errors.push('388: focus did not return to the colour dot after Escape');
+        if (document.getElementById('modal').classList.contains('hidden')) out.errors.push('388: Escape on the palette closed the editor');
+        // A preset closes the palette and shows its colour on the dot.
+        dot388.click();
+        await sleep(100);
+        const preset388 = [...pop388.querySelectorAll('.swatch:not(.none):not(.custom):not(.more)')].find((e) => !e.classList.contains('sel'));
+        if (!preset388) out.errors.push('388: no preset colour in the palette');
+        else {
+          const want388 = preset388.style.background;
+          preset388.click();
+          await sleep(100);
+          if (!pop388.classList.contains('hidden')) out.errors.push('388: picking a preset did not close the palette');
+          if (dot388.style.background !== want388) out.errors.push('388: the dot shows ' + dot388.style.background + ' after picking ' + want388);
+        }
+        // An outside press closes it as well.
+        dot388.click();
+        await sleep(80);
+        document.getElementById('modal-name').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        await sleep(80);
+        if (!pop388.classList.contains('hidden')) out.errors.push('388: an outside click did not close the palette');
+        dot388.click();
+        await sleep(100);
+      }
       // 66: every colour swatch is icon-only (a coloured square, no text) and
       // needs a real name for screen readers, not just a visible colour.
       const noneSwatch = document.querySelector('#color-row .swatch.none');

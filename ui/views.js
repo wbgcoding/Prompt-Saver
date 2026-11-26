@@ -7,6 +7,7 @@ import { hideTileTip } from "./windowChrome.js";
 import { batchErrorToast, clearGridSelection, isArchived, renderLibrary } from "./library.js";
 import { syncBannerStack } from "./expertMenuLive.js";
 import { buildSwatches } from "./editor.js";
+import { attachColorDot, closeColorDotPop, paintColorDot } from "./colorDot.js";
 import { buildFolderTile, foldersOfView, saveFolder } from "./gridFolders.js";
 
 // ---- Grid-size value picker ----
@@ -579,6 +580,8 @@ export const viewModal = {
   title: $("view-modal-title"),
   name: $("view-modal-name"),
   colorRow: $("view-color-row"),
+  colorDot: $("view-color-dot"),
+  colorPopEl: $("view-color-pop"),
   gridField: $("view-modal-grid-field"),
   cols: $("view-modal-cols"),
   rows: $("view-modal-rows"),
@@ -590,10 +593,11 @@ export let viewModalId = null; // null = create, otherwise the view being edited
 export let viewModalColor = ""; // empty = default
 
 export function renderViewColor() {
+  paintColorDot(viewModal.colorDot, viewModalColor);
   buildSwatches(
     viewModal.colorRow,
     viewModalColor,
-    (hex) => { viewModalColor = hex; renderViewColor(); },
+    (hex) => { viewModalColor = hex; renderViewColor(); closeColorDotPop(true); },
     (anchor, cur) => openColorPop(anchor, cur, (hex) => { viewModalColor = hex; renderViewColor(); })
   );
 }
@@ -631,6 +635,7 @@ export function openGridSizeFor(view) {
 }
 
 export function closeViewModal() {
+  closeColorDotPop();
   viewModal.root.classList.add("hidden");
   viewModalId = null;
 }
@@ -775,6 +780,7 @@ export function bindViews() {
   viewModal.name.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.isComposing) confirmViewModal();
   });
+  attachColorDot(viewModal.colorDot, viewModal.colorPopEl);
   viewModal.close.addEventListener("click", closeViewModal);
   viewModal.root.addEventListener("pointerdown", (e) => {
     if (e.target === viewModal.root) closeViewModal();

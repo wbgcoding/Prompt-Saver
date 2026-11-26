@@ -231,6 +231,7 @@
         </button>
       </div>
       <div class="modal-name-row">
+        <button type="button" id="modal-color-dot" class="color-dot" data-i18n-title="viewColor" data-i18n-aria="viewColor"></button>
         <input id="modal-name" class="modal-input" type="text" data-i18n-ph="namePh" maxlength="80" />
         <!-- Marks the saved prompt confidential (its text/variants get encrypted
              with the vault password). Hidden unless the feature flag is on, the
@@ -376,7 +377,9 @@
         <label for="modal-notes-text" class="modal-field-label" data-i18n="notesLabel">Note (not copied)</label>
         <textarea id="modal-notes-text" class="modal-input modal-notes-text" rows="1"></textarea>
       </div>
-      <div id="color-row" class="swatches"></div>
+      <!-- The palette opens from the colour dot beside the name (colorDot.js moves this
+           popover to the page body, so it never takes room in the dialog). -->
+      <div id="modal-color-pop" class="color-dot-pop hidden"><div id="color-row" class="swatches"></div></div>
       <!-- Tags, hotkey and version history, combined under one
            "Advanced options" toggle (collapsed by default) instead of three. -->
       <div id="modal-advanced" class="modal-collapse">
@@ -1066,7 +1069,10 @@
           </svg>
         </button>
       </div>
-      <input id="view-modal-name" class="modal-input" type="text" maxlength="30" data-i18n-ph="viewNamePh" />
+      <div class="view-name-row">
+        <button type="button" id="view-color-dot" class="color-dot" data-i18n-title="viewColor" data-i18n-aria="viewColor"></button>
+        <input id="view-modal-name" class="modal-input" type="text" maxlength="30" data-i18n-ph="viewNamePh" />
+      </div>
       <div id="view-modal-grid-field" class="view-color-field hidden">
         <span data-i18n="viewGrid">Grid (columns × rows)</span>
         <span class="view-grid">
@@ -1075,10 +1081,7 @@
           <input id="view-modal-rows" class="grid-mini" type="number" min="1" />
         </span>
       </div>
-      <div class="view-color-field">
-        <span data-i18n="viewColor">Color</span>
-        <div id="view-color-row" class="swatches"></div>
-      </div>
+      <div id="view-color-pop" class="color-dot-pop hidden"><div id="view-color-row" class="swatches"></div></div>
       <div class="modal-actions">
         <button id="view-modal-delete" class="ghost-btn danger-btn hidden" data-i18n="delete">Delete</button>
         <button id="view-modal-confirm" class="primary-btn" data-i18n="save">Save</button>

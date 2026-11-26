@@ -19,6 +19,7 @@ import { invalidateLibrarySearch, refreshLastEdited, renderLibrary, trashPromptW
 import { maybeDupImportToast, maybeShowSimilarHint } from "./management.js";
 import { hotkeyClearX, openAllShortcuts, openLightbox } from "./windowChrome.js";
 import { attachSelectPicker } from "./selectpop.js";
+import { attachColorDot, closeColorDotPop, paintColorDot } from "./colorDot.js";
 
 // Bumped by openModal/closeModal. An async pick/preview started for one editor session
 // (pickReplacementMedia, replaceFile) captures it before its awaits and rechecks after:
@@ -106,10 +107,11 @@ function colorsInUse() {
 }
 
 export function renderSwatches(selected) {
+  paintColorDot(modal.colorDot, selected);
   buildSwatches(
     $("color-row"),
     selected,
-    (hex) => { modalState.color = hex; renderSwatches(hex); },
+    (hex) => { modalState.color = hex; renderSwatches(hex); closeColorDotPop(true); },
     (anchor, cur) => openColorPop(anchor, cur, (hex) => {
       if (!modalState) return;
       modalState.color = hex;
@@ -1373,6 +1375,7 @@ export function closeModal() {
   if (modalSaving) return;
   if (voiceState !== "idle" && voiceTargetEl === modal.text) stopVoice(); // its field is about to disappear
   closeColorPop();
+  closeColorDotPop();
   closeTagSuggest();
   modal.root.classList.add("hidden");
   modalSession++; // a late reply for the closed editor must not write into it
@@ -1834,6 +1837,7 @@ export function bindEditor() {
     setNotesOpen(true);
     modal.notesText.focus();
   });
+  attachColorDot(modal.colorDot, modal.colorPopEl);
   modal.text.addEventListener("input", scheduleLenCounter); // live length readout
   modal.text.addEventListener("input", scheduleMdPreview);  // live preview (short timer, see scheduleMdPreview)
   modal.text.addEventListener("input", scheduleFitText);    // the field follows its content

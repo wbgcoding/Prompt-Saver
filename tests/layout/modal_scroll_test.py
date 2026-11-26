@@ -215,7 +215,7 @@ def build_page(out_dir: Path, n_rows: int = 8, name: str = "modal.html", vars_op
   <div class="modal-titlebar"><h2 class="modal-title">{L('editModalTitle')}</h2>
     <button type="button" id="modal-fav" class="modal-fav-star">&#9733;</button>
     <button class="icon-btn modal-x" type="button">X</button></div>
-  <div class="modal-name-row"><span class="clear-wrap">
+  <div class="modal-name-row"><button type="button" id="modal-color-dot" class="color-dot"></button><span class="clear-wrap">
     <input id="modal-name" class="modal-input" type="text" value="Code Review">
     <button type="button" class="clear-btn show">x</button></span></div>
   <div id="modal-img-wrap" class="modal-img-wrap{"" if media else " hidden"}">
@@ -252,7 +252,7 @@ def build_page(out_dir: Path, n_rows: int = 8, name: str = "modal.html", vars_op
     <div id="modal-md-preview" class="md-preview hidden"></div></div>
   <div id="modal-length" class="modal-length">26 {L('lenChars')}</div>
   <div id="modal-notes" class="{'' if notes_open else 'collapsed'}"><button type="button" id="modal-notes-add" class="ghost-btn modal-notes-add">{L('addNote')}</button><label for="modal-notes-text" class="modal-field-label">{L('notesLabel')}</label><textarea id="modal-notes-text" class="modal-input modal-notes-text" rows="1"></textarea></div>
-  <div id="color-row" class="swatches">{swatches}</div>
+  <div id="modal-color-pop" class="color-dot-pop hidden"><div id="color-row" class="swatches">{swatches}</div></div>
   <div id="modal-tags" class="modal-tags"><span class="modal-tags-label">{L('tagsLabel')}</span>
     <div id="modal-tag-chips" class="tag-chips">{tag_chips}</div>
     <input id="modal-tag-input" class="modal-input tag-input" type="text"></div>

@@ -43,6 +43,40 @@
 .swatch.custom:not([style*="background"]) {
   background: conic-gradient(#ef4444, #f59e0b, #eab308, #22c55e, #06b6d4, #3b82f6, #8b5cf6, #ec4899, #ef4444);
 }
+/* Colour dot: the current colour as one round button beside a name field; the palette opens in
+   .color-dot-pop (colorDot.js), below the shared custom-colour popup (.color-pop, 140). */
+.color-dot {
+  flex: none;
+  position: relative;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  background: var(--surface-2);
+  cursor: pointer;
+  transition: transform var(--transition), border-color var(--transition);
+}
+.color-dot:hover { border-color: var(--accent); transform: scale(1.08); }
+.color-dot[aria-expanded="true"] { border-color: var(--fg); }
+.color-dot.none::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, transparent 45%, var(--danger) 45%, var(--danger) 55%, transparent 55%);
+}
+.color-dot-pop {
+  position: fixed;
+  z-index: 135;
+  max-width: calc(100vw - 12px);
+  padding: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+.color-dot-pop .swatches { margin: 0; }
 /* View color: label + palette in the view dialog. */
 .view-color-field { display: flex; flex-direction: column; gap: 6px; }
 .view-color-field > span { color: var(--muted); font-size: 12px; }

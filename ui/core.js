@@ -75,6 +75,8 @@ export const modal = {
   mdWrap: $("modal-md-wrap"),
   notesRow: $("modal-notes"),
   notesAdd: $("modal-notes-add"),
+  colorDot: $("modal-color-dot"),
+  colorPopEl: $("modal-color-pop"),
   notesText: $("modal-notes-text"),
   advanced: $("modal-advanced"),
   advancedHead: $("modal-advanced-head"),

@@ -732,9 +732,9 @@ SECTION = """\
         }
         // Expanding it must PUSH the rows below it down, never land on them. The
         // textarea sits inside a display:contents wrapper, so the generic row scan
-        // cannot see it - compare it with the colour row directly.
+        // cannot see it - compare it with the note row below directly.
         const taField = document.getElementById('modal-text');
-        const colorRow = document.getElementById('color-row');
+        const colorRow = document.getElementById('modal-notes');
         const field = taField && taField.getClientRects().length
           ? taField
           : document.getElementById('modal-md-wrap');
@@ -744,7 +744,7 @@ SECTION = """\
             const wrap = field.closest('.clear-wrap-ta') || field.parentElement;
             const w = wrap.getBoundingClientRect();
             const cs = getComputedStyle(field), cw = getComputedStyle(wrap);
-            out.errors.push('the expanded variable helper left the text field over the colour row by ' +
+            out.errors.push('the expanded variable helper left the text field over the note row by ' +
               Math.round(a.bottom - b.top) + 'px [modal=' + document.getElementById('modal').className +
               ' field=' + Math.round(a.height) + '/' + cs.minHeight + '/' + cs.flex +
               ' wrap=' + wrap.className + ':' + Math.round(w.height) + '/' + cw.minHeight + '/' + cw.flex + ']');
@@ -790,15 +790,15 @@ SECTION = """\
       if (!ta.value.includes('{?tone|formal,casual}')) {
         out.errors.push('the helper did not insert a choice variable: ' + ta.value);
       }
-      // 456: the notes field sits directly above the colour row, full width, no
+      // 456: the notes field sits directly above the advanced options, full width, no
       // heading, always visible (no more collapse) and holds the stored note.
       const nRow = document.getElementById('modal-notes');
       const nText = document.getElementById('modal-notes-text');
       const nameRow = document.querySelector('.modal-name-row');
       if (!nRow || getComputedStyle(nRow).display === 'none') {
         out.errors.push('the editor has no notes row');
-      } else if (nRow.nextElementSibling !== document.getElementById('color-row')) {
-        out.errors.push('the notes field is not right above the colour row');
+      } else if (nRow.nextElementSibling !== document.getElementById('modal-advanced')) {
+        out.errors.push('the notes field is not right above the advanced options');
       } else if (document.getElementById('modal-notes-head')) {
         out.errors.push('the notes field still has a collapse header');
       } else if (!nText.value.includes('Moonshot')) {
