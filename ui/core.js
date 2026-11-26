@@ -73,6 +73,8 @@ export const modal = {
   varsHint: $("modal-vars-hint"),
   mdPreview: $("modal-md-preview"),
   mdWrap: $("modal-md-wrap"),
+  notesRow: $("modal-notes"),
+  notesAdd: $("modal-notes-add"),
   notesText: $("modal-notes-text"),
   advanced: $("modal-advanced"),
   advancedHead: $("modal-advanced-head"),

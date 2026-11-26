@@ -151,6 +151,8 @@ ACTS = {
                   "document.querySelector('.move-pop .move-folder-row').click(); await sleep(300);"
                   "$('confirm-ok').click(); await sleep(400);",
     "editor": TILE_MENU + "document.querySelector('#ctx [data-act=\"edit\"]')?.click(); await sleep(500);",
+    # A prompt without a note: only the "+ Note" button shows and the text field takes the room.
+    "editor_nonote": TILE_MENU.replace("document.querySelector('#grid .tile[data-id]')", "document.querySelectorAll('#grid .tile[data-id]')[1]") + "document.querySelector('#ctx [data-act=\"edit\"]')?.click(); await sleep(500);",
     "editor_long": TILE_MENU + "document.querySelector('#ctx [data-act=\"edit\"]')?.click(); await sleep(500);"
                    "const ta = $('modal-text'); ta.value = Array.from({ length: 60 }, (_, i) => 'Line ' + (i + 1) + ' of a long prompt').join(String.fromCharCode(10));"
                    "ta.dispatchEvent(new Event('input', { bubbles: true })); await sleep(400);",

@@ -2000,6 +2000,7 @@ export default {
     recBarHotkeyShort: "Atajo bloqueado",
     camChooseFolder: "Elegir la carpeta de grabaciones",
     notesLabel: "Nota (no se copia)",
+    addNote: "+ Nota",
     varsInsertLink: "Insertar marcador",
     optSnipToolLast: "Última usada",
     libFoundInNote: "encontrado en la nota",

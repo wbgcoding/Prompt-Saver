@@ -2000,6 +2000,7 @@ export default {
     recBarHotkeyShort: "Hotkey blocked",
     camChooseFolder: "Choose the recording folder",
     notesLabel: "Note (not copied)",
+    addNote: "+ Note",
     varsInsertLink: "Insert placeholder",
     optSnipToolLast: "Last used",
     libFoundInNote: "found in note",

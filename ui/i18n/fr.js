@@ -1993,6 +1993,7 @@ export default {
     recBarHotkeyShort: "Raccourci bloqué",
     camChooseFolder: "Choisir le dossier d'enregistrement",
     notesLabel: "Note (non copiée)",
+    addNote: "+ Note",
     varsInsertLink: "Insérer un espace réservé",
     optSnipToolLast: "Dernier utilisé",
     libFoundInNote: "trouvé dans la note",

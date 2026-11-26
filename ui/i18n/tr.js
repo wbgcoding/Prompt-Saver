@@ -2000,6 +2000,7 @@ export default {
     recBarHotkeyShort: "Kısayol engellendi",
     camChooseFolder: "Kayıt klasörünü seç",
     notesLabel: "Not (kopyalanmaz)",
+    addNote: "+ Not",
     varsInsertLink: "Yer tutucu ekle",
     optSnipToolLast: "Son kullanılan",
     libFoundInNote: "notta bulundu",

@@ -2000,6 +2000,7 @@ export default {
     recBarHotkeyShort: "ホットキーがブロック中",
     camChooseFolder: "録画フォルダーを選択",
     notesLabel: "メモ（コピーされません）",
+    addNote: "+ メモ",
     varsInsertLink: "プレースホルダーを挿入",
     optSnipToolLast: "前回使用したもの",
     libFoundInNote: "メモ内で発見",

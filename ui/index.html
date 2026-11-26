@@ -371,7 +371,8 @@
       <!-- Private note, full width, labelled: never copied, gated on promptNotes.
            The gate's display:none sits on this wrapper, not the textarea, so an
            empty gap never appears when the flag is off (the label hides with it). -->
-      <div id="modal-notes">
+      <div id="modal-notes" class="collapsed">
+        <button type="button" id="modal-notes-add" class="ghost-btn modal-notes-add" data-i18n="addNote">+ Note</button>
         <label for="modal-notes-text" class="modal-field-label" data-i18n="notesLabel">Note (not copied)</label>
         <textarea id="modal-notes-text" class="modal-input modal-notes-text" rows="1"></textarea>
       </div>

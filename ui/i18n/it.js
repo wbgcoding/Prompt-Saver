@@ -2000,6 +2000,7 @@ export default {
     recBarHotkeyShort: "Scelta rapida bloccata",
     camChooseFolder: "Scegli la cartella delle registrazioni",
     notesLabel: "Nota (non viene copiata)",
+    addNote: "+ Nota",
     varsInsertLink: "Inserisci segnaposto",
     optSnipToolLast: "Ultimo usato",
     libFoundInNote: "trovato nella nota",

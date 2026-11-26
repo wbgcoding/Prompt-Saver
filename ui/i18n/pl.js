@@ -2000,6 +2000,7 @@ export default {
     recBarHotkeyShort: "Skrót zablokowany",
     camChooseFolder: "Wybierz folder nagrań",
     notesLabel: "Notatka (nie jest kopiowana)",
+    addNote: "+ Notatka",
     varsInsertLink: "Wstaw symbol zastępczy",
     optSnipToolLast: "Ostatnio użyte",
     libFoundInNote: "znaleziono w notatce",

@@ -2000,6 +2000,7 @@ export default {
     recBarHotkeyShort: "Sneltoets geblokkeerd",
     camChooseFolder: "Opnamemap kiezen",
     notesLabel: "Notitie (wordt niet gekopieerd)",
+    addNote: "+ Notitie",
     varsInsertLink: "Plaatsaanduiding invoegen",
     optSnipToolLast: "Laatst gebruikt",
     libFoundInNote: "gevonden in notitie",

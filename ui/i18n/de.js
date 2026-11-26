@@ -2000,6 +2000,7 @@ export default {
     recBarHotkeyShort: "Tastenkürzel blockiert",
     camChooseFolder: "Aufnahmeordner wählen",
     notesLabel: "Notiz (wird nicht kopiert)",
+    addNote: "+ Notiz",
     varsInsertLink: "Platzhalter einfügen",
     optSnipToolLast: "Zuletzt benutztes",
     libFoundInNote: "in der Notiz gefunden",

@@ -319,6 +319,7 @@ export function openModal({ mode, id, name = "", text = "", color = "", image = 
   mdEditing = false; // every prompt opens rendered; a click on the pane starts editing
   mdLastText = null;
   modal.notesText.value = notes;
+  setNotesOpen(!!notes.trim());
   // A note of several lines opens at its full height (a one-row field would crush it).
   requestAnimationFrame(() => autoGrow(modal.notesText));
   modal.caption.value = caption;
@@ -715,6 +716,13 @@ function syncVarsUi(textVisible, rotating, fromTyping = false) {
   modal.varsHint.classList.toggle("hidden", !showBar);
   $("modal-vars-link").classList.toggle("hidden", !varsUi || showBar);
   if (showBar) renderVarHelper(!fromTyping); // chips + insert row follow their flags
+}
+
+// The private note is one "+ Note" button until it holds text or the button is pressed; the
+// freed height goes to the prompt field.
+function setNotesOpen(open) {
+  modal.notesRow.classList.toggle("collapsed", !open);
+  scheduleFitText();
 }
 
 // The prompt field grows with its content up to the visible dialog height; past
@@ -1822,6 +1830,10 @@ export function bindEditor() {
     }
   });
   modal.notesText.addEventListener("input", () => autoGrow(modal.notesText));
+  modal.notesAdd.addEventListener("click", () => {
+    setNotesOpen(true);
+    modal.notesText.focus();
+  });
   modal.text.addEventListener("input", scheduleLenCounter); // live length readout
   modal.text.addEventListener("input", scheduleMdPreview);  // live preview (short timer, see scheduleMdPreview)
   modal.text.addEventListener("input", scheduleFitText);    // the field follows its content

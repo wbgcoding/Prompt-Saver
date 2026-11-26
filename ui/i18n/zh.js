@@ -2000,6 +2000,7 @@ export default {
     recBarHotkeyShort: "快捷键被占用",
     camChooseFolder: "选择录制文件夹",
     notesLabel: "备注（不会被复制）",
+    addNote: "+ 备注",
     varsInsertLink: "插入占位符",
     optSnipToolLast: "上次使用的",
     libFoundInNote: "在备注中找到",

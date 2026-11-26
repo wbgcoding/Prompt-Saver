@@ -2000,6 +2000,7 @@ export default {
     recBarHotkeyShort: "Tastă rapidă blocată",
     camChooseFolder: "Alege folderul înregistrărilor",
     notesLabel: "Notiță (nu se copiază)",
+    addNote: "+ Notiță",
     varsInsertLink: "Inserează substituent",
     optSnipToolLast: "Ultimul folosit",
     libFoundInNote: "găsit în notiță",
