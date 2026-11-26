@@ -2119,4 +2119,5 @@ export default {
     pwMismatchHint: "Die Passwörter stimmen noch nicht überein.",
     backupPasswordMinHint: "Nimm mindestens 15 Zeichen. Das Passwort lässt sich später nicht mehr anzeigen.",
     errRecoveryOtherVault: "Diese Wiederherstellungsdatei wurde für einen anderen Tresor gespeichert",
+    errVaultChanged: "Der Tresor hat sich währenddessen geändert, daher wurde nichts gespeichert. Versuche es noch einmal",
 };

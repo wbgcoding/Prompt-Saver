@@ -918,7 +918,11 @@ pub(crate) async fn secret_recovery_save(app: AppHandle, state: State<'_, Db>) -
     };
     let mut recovery = SecretKey::new([0u8; 32]);
     os_random(&mut recovery[..]);
-    let bytes = recovery_file_bytes(&recovery, &vault_identity(&lock(&state).settings).unwrap_or_default());
+    let (expected, vault_id) = {
+        let store = lock(&state);
+        (vault_fingerprint(&store.settings), vault_identity(&store.settings).unwrap_or_default())
+    };
+    let bytes = recovery_file_bytes(&recovery, &vault_id);
     let dialog_app = app.clone();
     let file = tauri::async_runtime::spawn_blocking(move || {
         crate::floating::on_dialog_thread(move || {
@@ -939,8 +943,11 @@ pub(crate) async fn secret_recovery_save(app: AppHandle, state: State<'_, Db>) -
         &path,
         &bytes,
         || {
+            // The dialog may have stayed open while another window swapped the vault or ended
+            // the session: the wrap is only stored for the vault and key this call started with.
             let mut store = lock(&state);
-            secret_recovery_store(&mut store.settings, &key, &recovery, |s| save_settings(&app, s))
+            let live = secret_session_key(secret_timeout_min(&store.settings));
+            secret_recovery_store_checked(&mut store.settings, &expected, live.as_deref(), &key, &recovery, |s| save_settings(&app, s))
         },
         || {
             let mut store = lock(&state);
@@ -978,16 +985,18 @@ pub(crate) async fn secret_recovery_unlock(app: AppHandle, state: State<'_, Db>,
     let raw = read_recovery_file(Path::new(&path))?;
     let file = recovery_from_file(&raw)?;
     drop(raw);
-    let data_key = secret_recovery_open(&lock(&state).settings, &file)?;
+    let (data_key, expected) = {
+        let store = lock(&state);
+        (secret_recovery_open(&store.settings, &file)?, vault_fingerprint(&store.settings))
+    };
     let recovery_key = file.key;
     let mut salt = [0u8; 16];
     os_random(&mut salt);
     let kek = derive_off_thread(&new_password, move |pw| secret_derive_key(pw, &salt, KDF_CURRENT)).await?;
     {
         let mut store = lock(&state);
-        secret_vault_set_password(&mut store.settings, &data_key, &salt, &kek, KDF_CURRENT, |s| save_settings(&app, s))?;
-        // The file stays valid: its wrap is written again in the current format.
-        let _ = secret_recovery_rewrap(&mut store.settings, &data_key, &recovery_key, |s| save_settings(&app, s));
+        let reset = PasswordReset { data_key: &data_key, recovery: &recovery_key, salt: &salt, kek: &kek, kdf: KDF_CURRENT };
+        secret_recovery_reset(&mut store.settings, &expected, &reset, |s| save_settings(&app, s))?;
     }
     drop(recovery_key);
     Ok(complete_unlock(&app, &state, data_key))

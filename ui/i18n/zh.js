@@ -2119,4 +2119,5 @@ export default {
     pwMismatchHint: "两次密码还不一致。",
     backupPasswordMinHint: "请至少使用 15 个字符。密码之后无法再显示。",
     errRecoveryOtherVault: "这个恢复文件是为另一个保险库保存的",
+    errVaultChanged: "保险库在此期间发生了变化，因此未保存任何内容。请重试",
 };

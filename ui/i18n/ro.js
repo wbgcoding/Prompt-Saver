@@ -2119,4 +2119,5 @@ export default {
     pwMismatchHint: "Parolele nu se potrivesc încă.",
     backupPasswordMinHint: "Folosește cel puțin 15 caractere. Parola nu va mai putea fi afișată ulterior.",
     errRecoveryOtherVault: "Acest fișier de recuperare a fost salvat pentru alt seif",
+    errVaultChanged: "Seiful s-a schimbat între timp, așa că nu s-a salvat nimic. Încearcă din nou",
 };

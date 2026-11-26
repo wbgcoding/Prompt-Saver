@@ -2119,4 +2119,5 @@ export default {
     pwMismatchHint: "As palavras-passe ainda não coincidem.",
     backupPasswordMinHint: "Usa pelo menos 15 caracteres. Mais tarde não será possível mostrar a palavra-passe.",
     errRecoveryOtherVault: "Este ficheiro de recuperação foi guardado para outro cofre",
+    errVaultChanged: "O cofre mudou entretanto, por isso nada foi guardado. Tente novamente",
 };

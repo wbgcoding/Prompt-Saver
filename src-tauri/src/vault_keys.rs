@@ -343,3 +343,75 @@ pub(crate) fn secret_recovery_open(settings: &Settings, file: &RecoveryFile) -> 
     }
     secret_recovery_data_key(settings, &file.key)
 }
+
+// ---------- Vault state checks ----------
+// A key captured before an await belongs to the vault that was live then. An import, a restore or
+// a folder switch can install another vault in between, so a step that writes the key's wrap
+// compares the vault rows with what they were at the start and refuses when they differ.
+
+pub(crate) type VaultFingerprint = Vec<Option<String>>;
+
+// The rows that make a vault this vault: salt, verifier, both wraps and the identity.
+pub(crate) fn vault_fingerprint(settings: &Settings) -> VaultFingerprint {
+    let row = |k: &str| settings.ui_texts.get(k).filter(|v| !v.is_empty()).cloned();
+    vec![
+        row(SECRET_SALT_KEY),
+        row(SECRET_VERIFY_KEY),
+        row(SECRET_WRAP_KEY),
+        row(SECRET_RECOVERY_KEY),
+        vault_identity(settings),
+    ]
+}
+
+pub(crate) fn ensure_vault_unchanged(settings: &Settings, expected: &VaultFingerprint) -> Result<(), String> {
+    if vault_fingerprint(settings) == *expected {
+        Ok(())
+    } else {
+        Err("vault-changed".to_string())
+    }
+}
+
+pub(crate) fn same_key(a: &[u8; 32], b: &[u8; 32]) -> bool {
+    ring::constant_time::verify_slices_are_equal(a, b).is_ok()
+}
+
+// Records a recovery key's wrap only when the vault is still the one it was made for and the live
+// session still holds the same data key. vault-changed otherwise; nothing is written then.
+pub(crate) fn secret_recovery_store_checked(
+    settings: &mut Settings,
+    expected: &VaultFingerprint,
+    session_key: Option<&[u8; 32]>,
+    data_key: &[u8; 32],
+    recovery: &[u8; 32],
+    save: impl FnOnce(&Settings) -> bool,
+) -> Result<(), String> {
+    ensure_vault_unchanged(settings, expected)?;
+    if !session_key.is_some_and(|k| same_key(k, data_key)) {
+        return Err("vault-changed".to_string());
+    }
+    secret_recovery_store(settings, data_key, recovery, save)
+}
+
+// What a password reset through the recovery file puts in place.
+pub(crate) struct PasswordReset<'a> {
+    pub(crate) data_key: &'a [u8; 32],
+    pub(crate) recovery: &'a [u8; 32],
+    pub(crate) salt: &'a [u8],
+    pub(crate) kek: &'a [u8; 32],
+    pub(crate) kdf: u32,
+}
+
+// Sets the new password, only when the vault is still the one the recovery file was checked
+// against. The recovery wrap is written again in the current format (the file stays valid); a
+// failed save of that second row is left for the next time.
+pub(crate) fn secret_recovery_reset(
+    settings: &mut Settings,
+    expected: &VaultFingerprint,
+    reset: &PasswordReset,
+    mut save: impl FnMut(&Settings) -> bool,
+) -> Result<(), String> {
+    ensure_vault_unchanged(settings, expected)?;
+    secret_vault_set_password(settings, reset.data_key, reset.salt, reset.kek, reset.kdf, &mut save)?;
+    let _ = secret_recovery_rewrap(settings, reset.data_key, reset.recovery, &mut save);
+    Ok(())
+}

@@ -2119,4 +2119,5 @@ export default {
     pwMismatchHint: "Hasła nie są jeszcze takie same.",
     backupPasswordMinHint: "Użyj co najmniej 15 znaków. Hasła nie będzie można później wyświetlić.",
     errRecoveryOtherVault: "Ten plik odzyskiwania zapisano dla innego skarbca",
+    errVaultChanged: "Skarbiec zmienił się w międzyczasie, więc nic nie zapisano. Spróbuj ponownie",
 };

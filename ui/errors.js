@@ -110,6 +110,7 @@ export const ERROR_MSG_KEYS = {
   "wrong-recovery": "errRecoveryWrong",
   "recovery-other-vault": "errRecoveryOtherVault",
   "bad-recovery-file": "errRecoveryBad",
+  "vault-changed": "errVaultChanged",
   "safety-snapshot-failed: {e}": "errSafetySnapshot",
   "copy store: {}": "errCopyStore",
   "no {} found": "errNothingToImport",

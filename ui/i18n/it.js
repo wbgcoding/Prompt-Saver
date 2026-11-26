@@ -2119,4 +2119,5 @@ export default {
     pwMismatchHint: "Le password non coincidono ancora.",
     backupPasswordMinHint: "Usa almeno 15 caratteri. In seguito la password non potrà più essere mostrata.",
     errRecoveryOtherVault: "Questo file di ripristino è stato salvato per un altro caveau",
+    errVaultChanged: "Il caveau è cambiato nel frattempo, quindi non è stato salvato nulla. Riprova",
 };

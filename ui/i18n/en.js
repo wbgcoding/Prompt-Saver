@@ -2119,4 +2119,5 @@ export default {
     pwMismatchHint: "The passwords do not match yet.",
     backupPasswordMinHint: "Use at least 15 characters. The password cannot be shown again later.",
     errRecoveryOtherVault: "This recovery file was saved for a different vault",
+    errVaultChanged: "The vault changed while this was in progress, so nothing was saved. Try again",
 };

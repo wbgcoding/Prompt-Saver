@@ -2119,4 +2119,5 @@ export default {
     pwMismatchHint: "De wachtwoorden komen nog niet overeen.",
     backupPasswordMinHint: "Gebruik minstens 15 tekens. Het wachtwoord kan later niet meer worden getoond.",
     errRecoveryOtherVault: "Dit herstelbestand is opgeslagen voor een andere kluis",
+    errVaultChanged: "De kluis is intussen veranderd, dus er is niets opgeslagen. Probeer het opnieuw",
 };

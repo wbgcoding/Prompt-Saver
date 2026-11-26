@@ -2112,4 +2112,5 @@ export default {
     pwMismatchHint: "Les mots de passe ne correspondent pas encore.",
     backupPasswordMinHint: "Utilise au moins 15 caractères. Le mot de passe ne pourra plus être affiché ensuite.",
     errRecoveryOtherVault: "Ce fichier de récupération a été enregistré pour un autre coffre",
+    errVaultChanged: "Le coffre a changé entre-temps, rien n'a été enregistré. Réessayez",
 };

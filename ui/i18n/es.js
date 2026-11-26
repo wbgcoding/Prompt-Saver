@@ -2119,4 +2119,5 @@ export default {
     pwMismatchHint: "Las contraseñas aún no coinciden.",
     backupPasswordMinHint: "Usa al menos 15 caracteres. Más adelante no se podrá volver a mostrar la contraseña.",
     errRecoveryOtherVault: "Este archivo de recuperación se guardó para otra bóveda",
+    errVaultChanged: "La bóveda cambió mientras tanto, así que no se guardó nada. Inténtalo de nuevo",
 };

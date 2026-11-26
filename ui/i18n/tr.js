@@ -2119,4 +2119,5 @@ export default {
     pwMismatchHint: "Parolalar henüz eşleşmiyor.",
     backupPasswordMinHint: "En az 15 karakter kullan. Parola daha sonra gösterilemez.",
     errRecoveryOtherVault: "Bu kurtarma dosyası başka bir kasa için kaydedilmişti",
+    errVaultChanged: "Kasa bu sırada değişti, bu yüzden hiçbir şey kaydedilmedi. Tekrar dene",
 };

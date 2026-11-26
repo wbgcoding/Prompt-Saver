@@ -2119,4 +2119,5 @@ export default {
     pwMismatchHint: "パスワードがまだ一致していません。",
     backupPasswordMinHint: "15文字以上にしてください。パスワードは後から表示できません。",
     errRecoveryOtherVault: "この復元ファイルは別の保管庫用に保存されたものです",
+    errVaultChanged: "処理中に保管庫が変更されたため、何も保存されませんでした。もう一度お試しください",
 };
