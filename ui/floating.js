@@ -7,7 +7,7 @@ import { applyFloatTheme, inkForColor, onInkChange } from "./floattheme.js";
 import { APP_NAME } from "./brand.js";
 import { LANGS, compactTexts } from "./i18n.js";
 import { DRAG_THRESHOLD_DEFAULT, loadDblClickMs } from "./copyDefaults.js";
-import { COPIED_MS, RING_MIN, RING_MAX, DRAG_OUT_MODS, resolveLang, fileUri, playCopySound, applyCopySizeLevel, markSelectedSize, readCopyPrefs, copyGate, needsMainWindowCopy, pasteFailText, rotateBadgeLabel } from "./floatShared.js";
+import { COPIED_MS, RING_MIN, RING_MAX, DRAG_OUT_MODS, resolveLang, fileUri, playCopySound, applyCopySizeLevel, markSelectedSize, readCopyPrefs, copyGate, needsMainWindowCopy, pasteFailText, refreshParkedBadge, rotateBadgeLabel } from "./floatShared.js";
 
 // Frameless window: the title is invisible in the app but shows in the Alt-Tab switcher, so
 // it comes from the brand.
@@ -1069,7 +1069,7 @@ listen("language-changed", () => applySettings().catch(() => {}));
 // on screen would stay off until the next restart.
 listen("settings-changed", () => {
   applySettings().catch(() => {});
-  refreshParkedBadge();
+  refreshParkedBadge(invoke, promptId, parkedBadge);
 });
 
 // Moving onto a monitor with a different DPI can leave a stale frame:
@@ -1078,14 +1078,6 @@ appWin.onScaleChanged(() => {
   applyPillSize();
   ensureVideoPlaying();
 });
-
-// Whether the pill sits on a stand-in spot instead of its own: asked at boot and
-// again after the recall action moved it back.
-function refreshParkedBadge() {
-  invoke("is_float_parked", { id: promptId }).then((parked) => {
-    parkedBadge.classList.toggle("hidden", !parked);
-  }).catch(() => {});
-}
 
 (async () => {
   // A transient IPC failure must not leave the pill blank: guard each step independently.
@@ -1096,5 +1088,5 @@ function refreshParkedBadge() {
   loadName().catch(() => {});
   // Checked at boot and after a settings change: the window only opens freshly placed (parked
   // or on its remembered spot), so only the float-recall action changes this mid-session.
-  refreshParkedBadge();
+  refreshParkedBadge(invoke, promptId, parkedBadge);
 })();

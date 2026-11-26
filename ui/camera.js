@@ -7,18 +7,16 @@
 // in Rust (camera.rs, install_permission_handler). This file waits for
 // camera-permission-ready before calling it, so the page cannot ask before the handler
 // exists.
-import { fmtTimeMMSS, takeElapsedMs } from "./floatShared.js";
+import { createVideoEditorOpener, fmtTimeMMSS, takeElapsedMs } from "./floatShared.js";
 import { LANGS, fullTexts } from "./i18n.js";
 import { attachSelectPicker } from "./selectpop.js";
 
 const { invoke } = window.__TAURI__.core;
 
-// One editor open at a time: a second call while the first is still starting joins it.
-let veOpening = null;
-function openVideoEditor(args) {
-  if (!veOpening) veOpening = invoke("open_video_editor", args).finally(() => { veOpening = null; });
-  return veOpening;
-}
+const openVideoEditor = createVideoEditorOpener(invoke, () => {
+  statusText.textContent = t("veOpening");
+  statusText.title = t("veOpening");
+});
 const { listen } = window.__TAURI__.event;
 const { getCurrentWebviewWindow } = window.__TAURI__.webviewWindow;
 const appWin = getCurrentWebviewWindow();

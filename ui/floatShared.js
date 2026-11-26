@@ -449,6 +449,30 @@ export function orderedInvoke(cmd, args, opts) {
   return keyOf ? serialInvoke(keyOf(args), cmd, args, opts) : window.__TAURI__.core.invoke(cmd, args, opts);
 }
 
+// One video editor open at a time: a second call while the first is still starting joins it
+// instead of asking the backend again. A slow start (first window, big file) calls `notify`
+// once after 400 ms. Returns the opener for one window.
+export function createVideoEditorOpener(invoke, notify) {
+  let opening = null;
+  return (args) => {
+    if (opening) return opening;
+    const slow = notify ? setTimeout(notify, 400) : 0;
+    opening = invoke("open_video_editor", args).finally(() => {
+      clearTimeout(slow);
+      opening = null;
+    });
+    return opening;
+  };
+}
+
+// The parked badge of a pill or folder window: shown while the button sits on a stand-in
+// spot instead of its own. Asked at boot and again after the recall action moved it back.
+export function refreshParkedBadge(invoke, id, badgeEl) {
+  invoke("is_float_parked", { id }).then((parked) => {
+    badgeEl.classList.toggle("hidden", !parked);
+  }).catch(() => {});
+}
+
 // copy_text answers false when another program holds the clipboard. This turns that answer
 // into the mapped clipboard error, so the caller's catch says so and no "copied" follows a
 // copy that did not happen.

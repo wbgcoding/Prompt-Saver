@@ -8,7 +8,7 @@ import { mediaKind } from "./media.js";
 import { APP_NAME } from "./brand.js";
 import { LANGS, compactTexts } from "./i18n.js";
 import { DRAG_THRESHOLD_DEFAULT, loadDblClickMs } from "./copyDefaults.js";
-import { COPIED_MS, RING_MIN, RING_MAX, DRAG_OUT_MODS, FOLDER_SVG, resolveLang, fileUri, playCopySound, markSelectedSize, rotateBadgeLabel, readCopyPrefs, copyGate, needsMainWindowCopy, pasteFailText, serialInvoke } from "./floatShared.js";
+import { COPIED_MS, RING_MIN, RING_MAX, DRAG_OUT_MODS, FOLDER_SVG, resolveLang, fileUri, playCopySound, markSelectedSize, rotateBadgeLabel, readCopyPrefs, copyGate, needsMainWindowCopy, pasteFailText, refreshParkedBadge, serialInvoke } from "./floatShared.js";
 
 // Frameless window: the title is invisible in the app but shows in the Alt-Tab
 // switcher, so it comes from the brand rather than a hardcoded English word.
@@ -765,7 +765,7 @@ listen("language-changed", () => applySettings().catch(() => {}));
 // loadState so the window is sized for a grid drawn with the new font and animation prefs.
 listen("settings-changed", () => {
   applySettings().catch(() => {}).then(() => loadState());
-  refreshParkedBadge();
+  refreshParkedBadge(invoke, folderId, parkedBadge);
 });
 listen("prompt-updated", (e) => {
   if (e.payload && state.members.some((p) => p.id === e.payload.id)) {
@@ -794,14 +794,6 @@ appWin.onScaleChanged(() => {
   else serialInvoke("folder-geom", "set_float_folder_scale", { id: folderId, scale: state.scale }).catch(() => {});
 });
 
-// Asked at boot and again after a settings change (the recall action moves a
-// parked folder back).
-function refreshParkedBadge() {
-  invoke("is_float_parked", { id: folderId }).then((parked) => {
-    parkedBadge.classList.toggle("hidden", !parked);
-  }).catch(() => {});
-}
-
 (async () => {
   try {
     applyFloatTheme(await invoke("current_theme"), await invoke("theme_vars"));
@@ -810,5 +802,5 @@ function refreshParkedBadge() {
   // relabel.
   applySettings().catch(() => {});
   await loadState().catch(() => {});
-  refreshParkedBadge();
+  refreshParkedBadge(invoke, folderId, parkedBadge);
 })();

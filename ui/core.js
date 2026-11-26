@@ -3,7 +3,7 @@
 // Imports no feature module.
 
 import { DRAG_THRESHOLD_DEFAULT, INK_THRESHOLD_PCT, loadDblClickMs, UNDO_TOAST_MS } from "./copyDefaults.js";
-import { inkShadowFor, orderedInvoke, readableInkFor, resolveLang, serialInvoke } from "./floatShared.js";
+import { createVideoEditorOpener, inkShadowFor, orderedInvoke, readableInkFor, resolveLang, serialInvoke } from "./floatShared.js";
 import { LANGS, loadLang } from "./i18n.js";
 import { applyTerms } from "./terms.js";
 import { APP_NAME, FLAG_DEFAULTS } from "./brand.js";
@@ -456,18 +456,8 @@ export const OCR_LANG_NOTICE_MS = 8000;
 export const VOICE_LANG_NOTICE_MS = 8000;
 // Arrow-key nudge step in the screenshot editor while Shift is held.
 export const NUM_FIELD_BIG_STEP = 10;
-// One editor open at a time: a second click while the first is still starting joins it instead of
-// asking the backend again. A slow start (first window, big file) gets one short note.
-let veOpening = null;
-export function openVideoEditor(args) {
-  if (veOpening) return veOpening;
-  const slow = setTimeout(() => toast(t("veOpening")), 400);
-  veOpening = invoke("open_video_editor", args).finally(() => {
-    clearTimeout(slow);
-    veOpening = null;
-  });
-  return veOpening;
-}
+// A slow start (first window, big file) gets one short note.
+export const openVideoEditor = createVideoEditorOpener((...a) => invoke(...a), () => toast(t("veOpening")));
 export function toast(msg, action = null, tint = "", chips = null, duration = null) {
   clearTimeout(toastHideTimer);
   toastEl.textContent = "";
