@@ -16,6 +16,8 @@ pub(crate) const BACKUP_FIXED_KEY: [u8; 32] = [
 // Appended to the user's password before the KDF to harden brute force ("extend by code").
 pub(crate) const BACKUP_PEPPER: &[u8] = b"prompt-saver::backup::pepper::v1";
 pub(crate) const BACKUP_PW_MAX: usize = 128; // password length ceiling (bounds KDF input)
+// The shortest password accepted for the vault and the backup file (counted in characters).
+pub(crate) const PASSWORD_MIN_CHARS: usize = 15;
 pub(crate) const BACKUP_PW_KEY: &str = "backupPw"; // ui_texts slot (DPAPI-sealed via enc_str)
 
 // A derived key lives in a buffer that is wiped when it drops, so no stray copy outlives its use.
@@ -985,12 +987,30 @@ pub(crate) async fn set_prompt_secret(app: AppHandle, state: State<'_, Db>, id: 
     })
 }
 
-// Store (DPAPI-sealed) or clear the optional backup password. Never returned in clear.
-#[tauri::command]
-pub(crate) async fn set_backup_password(app: AppHandle, state: State<'_, Db>, password: String) -> Result<(), String> {
+// A backup password guards whole exports against offline guessing and is never shown again:
+// it needs the minimum length and a matching repeat. An empty value clears the password.
+pub(crate) fn check_backup_password(password: &str, confirm: &str) -> Result<(), String> {
+    if password.is_empty() {
+        return Ok(());
+    }
     if password.len() > BACKUP_PW_MAX {
         return Err("password too long".to_string());
     }
+    if password.chars().count() < PASSWORD_MIN_CHARS {
+        return Err("password-too-short".to_string());
+    }
+    if password != confirm {
+        return Err("password-mismatch".to_string());
+    }
+    Ok(())
+}
+
+// Store (DPAPI-sealed) or clear the optional backup password. Never returned in clear.
+#[tauri::command]
+pub(crate) async fn set_backup_password(app: AppHandle, state: State<'_, Db>, password: String, confirm: String) -> Result<(), String> {
+    let password = zeroize::Zeroizing::new(password);
+    let confirm = zeroize::Zeroizing::new(confirm);
+    check_backup_password(&password, &confirm)?;
     {
         let mut store = lock(&state);
         let original = store.settings.ui_texts.get(BACKUP_PW_KEY).cloned();

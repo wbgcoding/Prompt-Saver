@@ -293,13 +293,27 @@ SECTION = """\
           await sleep(150);
           if (cm.classList.contains('hidden')) out.errors.push('bind card: an empty password closed the prompt');
           if (calls().includes('export_all')) out.errors.push('bind card: exported with an empty password');
-          document.getElementById('confirm-input').value = 'pw-for-other-pc';
-          document.getElementById('confirm-ok').click();
+          // A short password or a repeat that differs keeps Continue off.
+          const fill = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+          const okBtn = document.getElementById('confirm-ok');
+          fill(document.getElementById('confirm-input'), 'short');
+          await sleep(80);
+          if (!okBtn.disabled) out.errors.push('bind card: a password under 15 characters can be confirmed');
+          const rep = document.getElementById('confirm-input2');
+          if (!rep || rep.closest('.hidden')) out.errors.push('bind card: the repeat field is missing');
+          fill(document.getElementById('confirm-input'), 'pw-for-other-pc');
+          fill(rep, 'pw-for-other-pX');
+          await sleep(80);
+          if (!okBtn.disabled) out.errors.push('bind card: a repeat that differs can be confirmed');
+          fill(rep, 'pw-for-other-pc');
+          await sleep(80);
+          if (okBtn.disabled) out.errors.push('bind card: a matching 15 character password cannot be confirmed');
+          okBtn.click();
           await sleep(250);
           const seq = calls().filter((c) => c === 'set_backup_password' || c === 'export_all');
           if (seq.join(',') !== 'set_backup_password,export_all') out.errors.push('bind card: the password is not stored before the export: ' + seq.join(','));
           const setArgs = (window.__SMOKE_ARGS__ || []).filter((a) => a[0] === 'set_backup_password').pop();
-          if (!setArgs || !setArgs[1] || setArgs[1].password !== 'pw-for-other-pc') out.errors.push('bind card: the typed password was not the one stored');
+          if (!setArgs || !setArgs[1] || setArgs[1].password !== 'pw-for-other-pc' || setArgs[1].confirm !== 'pw-for-other-pc') out.errors.push('bind card: the typed password was not the one stored');
           // A dismissed prompt exports nothing.
           mark = (window.__SMOKE_CALLS__ || []).length;
           document.getElementById('backup-for-other-pc').click();

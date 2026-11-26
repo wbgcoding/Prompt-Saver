@@ -67,6 +67,8 @@ export const ERROR_MSG_KEYS = {
   "extracted file is not a valid executable": "errFfmpegInvalidExe",
   "release notes too large / truncated": "errReleaseNotesTooLarge",
   "password too long": "errPasswordTooLong",
+  "password-too-short": "errPasswordTooShort",
+  "password-mismatch": "errPasswordMismatch",
   "backup-name-taken": "errBackupNameTaken",
   "folder not found": "errFolderNotFound",
   "recording file not found": "errRecordingFileNotFound",

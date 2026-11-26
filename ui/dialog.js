@@ -65,6 +65,10 @@ let confirmCleanup = null;
 // the way out. With an `input` the alt answer is the object `{ alt: true }`, so it can never be
 // mistaken for a typed text. `altDanger` gives it the red text of a destructive choice.
 // `focusCancel` puts the initial focus on Cancel, so a stray Enter declines a destructive question.
+// A new password asks more of its `input`: `minLength` keeps the confirm button off until that many
+// characters are typed, `hint` (with {n} for the count so far) shows beside it, and `confirm:
+// {placeholder, mismatchHint}` adds a second field that has to match the first. The returned value
+// is still the first field's text.
 function showConfirmDialog({ title, message, confirmLabel, cancelLabel, altLabel, altDanger = false, icon, input, checkboxes, checkboxesOptional = false, danger = true, oneButton = false, focusCancel = false }, onClosed) {
   // Restored once this dialog resolves, so a keyboard user's next Tab
   // continues from where they were instead of restarting from the page top.
@@ -78,7 +82,12 @@ function showConfirmDialog({ title, message, confirmLabel, cancelLabel, altLabel
   const row = $("confirm-input-row");
   const field = $("confirm-input");
   const eye = $("confirm-input-eye");
+  const { hint, row2, field2 } = inputExtras(row);
   row.classList.toggle("hidden", !input);
+  row2.classList.toggle("hidden", !(input && input.confirm));
+  hint.classList.toggle("hidden", !(input && input.hint));
+  field2.value = "";
+  field2.placeholder = (input && input.confirm && input.confirm.placeholder) || "";
   const ok = $("confirm-ok");
   const cancel = $("confirm-cancel");
   // Part of THIS call's own render, not toggled by the caller around await
@@ -117,7 +126,17 @@ function showConfirmDialog({ title, message, confirmLabel, cancelLabel, altLabel
   const cbRow = $("confirm-checkbox-row");
   cbRow.innerHTML = "";
   cbRow.classList.toggle("hidden", !checkboxes);
-  const syncOk = () => { ok.disabled = !checkboxesOptional && !!checkboxes && !cbRow.querySelector("input:checked"); };
+  const minLength = (input && input.minLength) || 0;
+  const syncOk = () => {
+    const typed = [...field.value].length;
+    const mismatch = !!(input && input.confirm) && field2.value !== field.value;
+    if (input && input.hint) {
+      const extra = mismatch && field2.value && input.confirm.mismatchHint ? ` ${input.confirm.mismatchHint}` : "";
+      hint.textContent = input.hint.replace("{n}", typed) + extra;
+    }
+    ok.disabled = (!checkboxesOptional && !!checkboxes && !cbRow.querySelector("input:checked"))
+      || typed < minLength || mismatch;
+  };
   if (checkboxes) {
     for (const cb of checkboxes) {
       const label = document.createElement("label");
@@ -138,13 +157,18 @@ function showConfirmDialog({ title, message, confirmLabel, cancelLabel, altLabel
       root.classList.add("hidden");
       // The answer is already read: a typed password must not linger in the hidden field.
       field.value = "";
+      field2.value = "";
       field.type = openType;
+      field2.type = "password";
       ok.disabled = false;
       ok.removeEventListener("click", onOk);
       cancel.removeEventListener("click", onCancel);
       alt.removeEventListener("click", onAlt);
       root.removeEventListener("pointerdown", onBg);
       field.removeEventListener("keydown", onKey);
+      field2.removeEventListener("keydown", onKey);
+      field.removeEventListener("input", syncOk);
+      field2.removeEventListener("input", syncOk);
       eye.removeEventListener("click", onEye);
       confirmCleanup = null;
       opener?.focus?.();
@@ -168,6 +192,7 @@ function showConfirmDialog({ title, message, confirmLabel, cancelLabel, altLabel
         return;
       }
       field.type = field.type === "password" ? "text" : "password";
+      field2.type = field.type;
       eye.title = t(field.type === "password" ? "showPassword" : "hidePassword");
       eye.setAttribute("aria-label", eye.title);
     };
@@ -176,6 +201,9 @@ function showConfirmDialog({ title, message, confirmLabel, cancelLabel, altLabel
     alt.addEventListener("click", onAlt);
     root.addEventListener("pointerdown", onBg);
     field.addEventListener("keydown", onKey);
+    field2.addEventListener("keydown", onKey);
+    field.addEventListener("input", syncOk);
+    field2.addEventListener("input", syncOk);
     eye.addEventListener("click", onEye);
     // Escape comes through here, so it must map its answer exactly like Cancel
     // does: a prompt with an input field owes its caller null, never false.
@@ -183,6 +211,28 @@ function showConfirmDialog({ title, message, confirmLabel, cancelLabel, altLabel
     (input ? field : (focusCancel ? cancel : ok)).focus();
     if (input && field.value) field.select();
   });
+}
+
+// The second password field and the hint line are added on first use, so the markup of the
+// windows that share this dialog (index.html, video.html) stays as it is.
+function inputExtras(row) {
+  if (!$("confirm-input2")) {
+    const row2 = document.createElement("div");
+    row2.id = "confirm-input2-row";
+    row2.className = "confirm-input-row hidden";
+    const field2 = document.createElement("input");
+    field2.id = "confirm-input2";
+    field2.className = "modal-input";
+    field2.type = "password";
+    field2.autocomplete = "off";
+    row2.appendChild(field2);
+    const hint = document.createElement("p");
+    hint.id = "confirm-input-hint";
+    hint.className = "modal-hint hidden";
+    row.after(row2);
+    row2.after(hint);
+  }
+  return { hint: $("confirm-input-hint"), row2: $("confirm-input2-row"), field2: $("confirm-input2") };
 }
 
 // Same dialog with nothing to decide: one button, used to report a result.

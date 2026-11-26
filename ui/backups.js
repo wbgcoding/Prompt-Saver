@@ -1,5 +1,5 @@
 // Backup dialog: storage and retention panels, restore and selective restore.
-import { $, armButton, DISARM_MS, disarmButton, EMPTY_VALUE, errText, errToast, flag, gateOpen, invoke, LANG, LOCK_SVG, optFlag, saveState, settings, settingsEl, t, toast, undoToast, val, withTaskbarBusy } from "./core.js";
+import { $, armButton, DISARM_MS, PASSWORD_MIN_CHARS, disarmButton, EMPTY_VALUE, errText, errToast, flag, gateOpen, invoke, LANG, LOCK_SVG, optFlag, saveState, settings, settingsEl, t, toast, undoToast, val, withTaskbarBusy } from "./core.js";
 import { applyFlags, applyValues, rowResetBtn, showSettingsPage, withTip } from "./expertMenu.js";
 import { EXPERT_SELECTS, EXPERT_VALUES } from "./expertConfig.js";
 import { openScreenshotManager, openVideoCleanup } from "./recordingTools.js";
@@ -630,6 +630,13 @@ export async function renderBackupPanel(body) {
   let hasPw = hadPw; // placeholder + the remove button follow this (syncPwButtons)
   pwIn.value = backupPwDraft; // survives the re-render a setting change triggers
   pwIn.addEventListener("input", () => { backupPwDraft = pwIn.value; });
+  // The repeat field is never kept as a draft: a re-render asks for it again.
+  const pwWrap2 = document.createElement("div"); pwWrap2.className = "backup-pw-wrap";
+  const pwIn2 = document.createElement("input");
+  pwIn2.type = "password"; pwIn2.className = "modal-input"; pwIn2.maxLength = 128;
+  pwIn2.autocomplete = "new-password";
+  pwIn2.placeholder = t("pwConfirmPh");
+  pwWrap2.appendChild(pwIn2);
   const eye = document.createElement("button");
   eye.type = "button"; eye.className = "icon-btn backup-pw-eye";
   eye.title = t("showPassword");
@@ -640,6 +647,7 @@ export async function renderBackupPanel(body) {
   eye.addEventListener("click", () => {
     const show = pwIn.type === "password";
     pwIn.type = show ? "text" : "password";
+    pwIn2.type = pwIn.type;
     eye.title = t(show ? "hidePassword" : "showPassword");
     eye.setAttribute("aria-label", t(show ? "hidePassword" : "showPassword"));
   });
@@ -659,13 +667,17 @@ export async function renderBackupPanel(body) {
   save.addEventListener("click", async () => {
     const pw = pwIn.value;
     if (!pw) { toast(t("backupPasswordEmpty")); return; }
+    if ([...pw].length < PASSWORD_MIN_CHARS) { toast(t("errPasswordTooShort")); return; }
+    if (pw !== pwIn2.value) { toast(t("errPasswordMismatch")); return; }
     try {
-      await invoke("set_backup_password", { password: pw });
+      await invoke("set_backup_password", { password: pw, confirm: pwIn2.value });
       toast(t("backupPasswordWarn"));
       hasPw = true;
       backupPwDraft = "";
       pwIn.value = "";
+      pwIn2.value = "";
       pwIn.type = "password";
+      pwIn2.type = "password";
       syncPwButtons();
     } catch (e) { errToast(e); }
   });
@@ -681,12 +693,14 @@ export async function renderBackupPanel(body) {
     });
     if (!ok) return;
     try {
-      await invoke("set_backup_password", { password: "" });
+      await invoke("set_backup_password", { password: "", confirm: "" });
       toast(t("backupPasswordCleared"));
       hasPw = false;
       backupPwDraft = "";
       pwIn.value = "";
+      pwIn2.value = "";
       pwIn.type = "password";
+      pwIn2.type = "password";
       syncPwButtons();
     } catch (e) { errToast(e); }
   });
@@ -695,7 +709,7 @@ export async function renderBackupPanel(body) {
   // Field and both buttons stay on one line, so the row spans both columns:
   // neither column alone is wide enough for all three.
   const pwControls = document.createElement("div"); pwControls.className = "backup-pw-controls";
-  pwControls.append(pwWrap, save, remove);
+  pwControls.append(pwWrap, pwWrap2, save, remove);
   pwRow.append(pwControls);
   const pwCard = card(pwLabel.textContent, "backup-pw-card");
   pwCard.appendChild(pwRow);
@@ -704,7 +718,7 @@ export async function renderBackupPanel(body) {
   // that is easy to miss.
   const pwWarn = document.createElement("p");
   pwWarn.className = "modal-hint backup-pw-hint";
-  pwWarn.textContent = t("backupPasswordForgetWarn");
+  pwWarn.textContent = `${t("backupPasswordForgetWarn")} ${t("backupPasswordMinHint")}`;
   pwCard.appendChild(pwWarn);
   body.appendChild(set);
 

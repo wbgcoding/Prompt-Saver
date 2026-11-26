@@ -182,3 +182,19 @@ fn the_recovery_text_never_holds_the_data_key_or_the_password_key() {
     assert!(!stored.contains(&base64_encode(&*key)));
     assert!(!base64_decode(&stored).windows(32).any(|w| w == &key[..]));
 }
+
+#[test]
+fn a_backup_password_needs_the_minimum_length_and_a_matching_repeat() {
+    let long = "a-long-enough-pw";
+    assert_eq!(check_backup_password(long, long), Ok(()));
+    assert_eq!(check_backup_password("", ""), Ok(()), "an empty value clears the password");
+    assert_eq!(check_backup_password("short", "short"), Err("password-too-short".to_string()));
+    assert_eq!(check_backup_password(&"x".repeat(14), &"x".repeat(14)), Err("password-too-short".to_string()));
+    assert_eq!(check_backup_password(&"x".repeat(15), &"x".repeat(15)), Ok(()));
+    assert_eq!(check_backup_password(long, "a-long-enough-pX"), Err("password-mismatch".to_string()));
+    assert_eq!(check_backup_password(long, ""), Err("password-mismatch".to_string()));
+    assert_eq!(check_backup_password(&"x".repeat(129), &"x".repeat(129)), Err("password too long".to_string()));
+    // Characters count, not bytes: 15 two-byte letters pass, 8 do not.
+    assert_eq!(check_backup_password(&"ü".repeat(15), &"ü".repeat(15)), Ok(()));
+    assert_eq!(check_backup_password(&"ü".repeat(8), &"ü".repeat(8)), Err("password-too-short".to_string()));
+}

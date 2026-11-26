@@ -1,5 +1,5 @@
 // Settings dialog: export and import, data wipe, scale presets, settings apply and reload.
-import { $, appVersion, armButton, assignSettings, DISARM_MS, disarmButton, errText, errToast, flag, invoke, LANG, libraryEl, LOCK_SVG, modal, setLang, setLangSelect, setStatusText, settings, settingsEl, SIZE_MAX, SIZE_MIN, SIZE_STEP, t, TAKEOVER_SVG, toast, val, withTaskbarBusy } from "./core.js";
+import { $, appVersion, armButton, assignSettings, DISARM_MS, disarmButton, errText, errToast, flag, invoke, LANG, libraryEl, LOCK_SVG, modal, PASSWORD_MIN_CHARS, setLang, setLangSelect, setStatusText, settings, settingsEl, SIZE_MAX, SIZE_MIN, SIZE_STEP, t, TAKEOVER_SVG, toast, val, withTaskbarBusy } from "./core.js";
 import { confirmSecretExport, renderLibrary } from "./library.js";
 import { favViewEnabled, refreshFavViewUi, renderGrid, seedExamplesIfNeeded } from "./views.js";
 import { applyBars, applyI18n, wireClearButtons } from "./windowChrome.js";
@@ -295,12 +295,16 @@ export async function runExportForOtherPc() {
     for (;;) {
       pw = await confirmDialog({
         title: t("backupOtherPcPwTitle"), message: t("backupOtherPcPwBody"), confirmLabel: t("backupOtherPcPwGo"),
-        icon: LOCK_SVG, input: { placeholder: t("backupPasswordLabel") }, danger: false,
+        icon: LOCK_SVG, danger: false,
+        input: {
+          placeholder: t("backupPasswordLabel"), minLength: PASSWORD_MIN_CHARS, hint: t("pwMinHint"),
+          confirm: { placeholder: t("pwConfirmPh"), mismatchHint: t("pwMismatchHint") },
+        },
       });
       if (pw === null) return; // dismissed
       if (pw) break;
     }
-    try { await invoke("set_backup_password", { password: pw }); } catch (e) { errToast(e); return; }
+    try { await invoke("set_backup_password", { password: pw, confirm: pw }); } catch (e) { errToast(e); return; }
     clearBackupPwDraft();
   }
   try {
