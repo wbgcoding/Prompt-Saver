@@ -228,6 +228,9 @@ ACTS = {
     # The composer with a 12 line prompt typed in: the tool buttons stack into rows beside the tall box.
     "composer_tall": "const core = await import('./core.js'); core.inputEl.value = Array.from({ length: 12 }, (_, i) => 'Line ' + (i + 1) + ' of a long prompt').join('\\n');"
                     "core.autoGrow(core.inputEl); await sleep(300);",
+    # A prompt past the maximum box height: the input scrolls and shows its thin scrollbar.
+    "composer_long": "const core = await import('./core.js'); core.inputEl.value = Array.from({ length: 40 }, (_, i) => 'Line ' + (i + 1) + ' of a very long prompt').join('\\n');"
+                     "core.autoGrow(core.inputEl); core.inputEl.scrollTop = 0; await sleep(300);",
 }
 # Area groups, so a review of one area shoots only its surfaces.
 GROUPS = {
@@ -238,7 +241,7 @@ GROUPS = {
     "@manager": ["manager.html:recs", "manager.html:recs_sel", "manager.html:shots", "manager.html:shots_off", "manager.html:recs_view", "manager.html:shots_view", "manager.html:shots_view_zoom"],
     "manager_shots": ["manager.html:shots"],
     "@snip": ["snipedit", "snip_edit_ocr", "snipdraw", "snipsel", "snipcrop", "sniptext", "sniptextsel"],
-    "@composer": ["main", "composer_tall"],
+    "@composer": ["main", "composer_tall", "composer_long"],
 }
 
 

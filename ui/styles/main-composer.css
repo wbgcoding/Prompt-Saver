@@ -79,12 +79,12 @@
   border: 1px solid var(--border);
   border-radius: var(--radius);
   outline: none;
-  overflow-y: auto;
-  scrollbar-width: none; /* no visible scrollbar; wheel/keys still scroll */
+  overflow-y: auto; /* autoGrow switches it to hidden while the text fits, so the bar shows only past the max height */
   transition: border-color var(--transition);
 }
 .input:focus { border-color: var(--accent); }
-.input::-webkit-scrollbar { display: none; width: 0; }
+/* A thin bar once the text outgrows the box (the themed global thumb applies). */
+.input::-webkit-scrollbar { width: 8px; }
 /* Fixed to --winctl-w so Save lines up under win-controls (same width). Holds at the default UI scale; the composer carries its
    own zoom (--composer-zoom) on top of that, so a non-default scale can still
    drift the two edges apart by a rounding pixel or two. */

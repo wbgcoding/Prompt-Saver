@@ -75,6 +75,17 @@ for (let n = 80; n <= 110; n++) {
 }
 if (flips === 0) problems.push("model never flips under the old rule: the typing check proves nothing");
 
+// A long text in the composer input scrolls with a visible bar: the input rule must not hide it.
+{
+  const fs = require("fs");
+  const css = fs.readFileSync(path.join(__dirname, "..", "ui", "styles", "main-composer.css"), "utf8");
+  const rule = (css.match(/\n\.input \{[^}]*\}/) || [""])[0];
+  if (!rule) problems.push("composer css: no .input rule found");
+  if (/scrollbar-width:\s*none/.test(rule)) problems.push("composer css: .input hides its scrollbar (scrollbar-width: none)");
+  if (/\.input::-webkit-scrollbar\s*\{[^}]*display:\s*none/.test(css)) problems.push("composer css: .input::-webkit-scrollbar is hidden");
+  if (!/\.input::-webkit-scrollbar\s*\{[^}]*width:\s*[1-9]/.test(css)) problems.push("composer css: no thin visible scrollbar on .input");
+}
+
 if (problems.length) {
   console.error("composer_stack_check FAILED:\n" + problems.join("\n"));
   process.exit(1);
