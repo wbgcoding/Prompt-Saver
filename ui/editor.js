@@ -475,6 +475,67 @@ export async function saveSecretRecoveryKey(password) {
   }
 }
 
+// Renews the vault key: a new key seals everything again and a new recovery file is saved. The
+// vault password is asked again (unless the caller just did), and a password under the minimum
+// length gets a new one chosen, which becomes the renewed vault's password. The session ends, so
+// the vault opens again with the password. Resolves true once it is renewed; a cancelled file
+// dialog is silent.
+export async function renewVaultKey(password) {
+  let pw = password;
+  if (!pw) {
+    pw = await confirmDialog({
+      title: t("secretRenewTitle"),
+      message: t("secretRenewMsg"),
+      confirmLabel: t("backupRenewBtn"),
+      input: { type: "password", placeholder: t("secretPasswordPh") },
+      danger: true,
+    });
+    if (!pw || typeof pw !== "string") return false;
+  }
+  let next = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const status = await invoke("secret_vault_status");
+      if (!status.unlocked) {
+        await invoke("secret_vault_unlock", { password: pw });
+        renderGrid().catch(() => {});
+      }
+      await invoke("secret_vault_renew", { password: pw, newPassword: next });
+      toast(t("secretRenewed"));
+      renderGrid().catch(() => {});
+      return true;
+    } catch (err) {
+      if (String(err) === "password-too-short" && next === null) {
+        next = await confirmDialog({
+          title: t("secretRenewNewPwTitle"),
+          message: t("secretRenewNewPwMsg"),
+          confirmLabel: t("backupRenewBtn"),
+          input: newPasswordInput(),
+          danger: false,
+        });
+        if (!next || typeof next !== "string") return false;
+        continue;
+      }
+      if (String(err) !== "canceled") errToast(err);
+      return false;
+    }
+  }
+  return false;
+}
+
+// After a replaced recovery file or a password reset the data key is still the old one: offers
+// the renewal once, with the password the caller already holds when there is one.
+export async function offerVaultRenew(password) {
+  const go = await confirmDialog({
+    title: t("secretRenewOfferTitle"),
+    message: t("secretRenewOfferMsg"),
+    confirmLabel: t("backupRenewBtn"),
+    cancelLabel: t("secretRecoveryLater"),
+    danger: false,
+  });
+  return go ? renewVaultKey(password) : false;
+}
+
 async function offerRecoverySave(password) {
   const save = await confirmDialog({
     title: t("secretRecoveryOfferTitle"),
@@ -488,7 +549,8 @@ async function offerRecoverySave(password) {
 }
 
 // The way back in after a forgotten password: a new password first, then the backend asks for
-// the recovery file and opens the vault with it. The old password stops working.
+// the recovery file and opens the vault with it. The old password no longer opens this vault; the
+// vault key itself is unchanged, which the renewal offered afterwards takes care of.
 async function unlockWithRecoveryFile() {
   const pw = await confirmDialog({
     title: t("secretRecoveryNewPwTitle"),
@@ -506,6 +568,7 @@ async function unlockWithRecoveryFile() {
   }
   toast(t("secretRecoveryUnlocked"));
   renderGrid().catch(() => {});
+  await offerVaultRenew(pw);
   return true;
 }
 

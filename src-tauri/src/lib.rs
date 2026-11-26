@@ -237,6 +237,9 @@ use vault::*;
 mod vault_keys;
 use vault_keys::*;
 
+mod vault_renew;
+use vault_renew::*;
+
 mod logging;
 use logging::*;
 
@@ -887,6 +890,7 @@ pub fn run() {
             vault::secret_recovery_save,
             vault::secret_recovery_offered,
             vault::secret_recovery_unlock,
+            vault_renew::secret_vault_renew,
             vault::set_prompt_secret,
             settings_cmds::launcher_items,
             theme::current_theme,

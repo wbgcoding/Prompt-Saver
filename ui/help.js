@@ -613,7 +613,7 @@ export const HELP_CONTENT = {
         "Later, enter the password once per session to view or copy those tiles.",
       ],
       whatHappens:
-        "The password is never stored. Forgetting it loses those tiles for good, unless you saved the recovery key: \"Unlock with recovery file\" in the password dialog sets a new password with it. Save a new key any time from the backup manager; it replaces the old one. After the lock timeout the tiles lock again. An export that contains confidential tiles asks whether to keep them encrypted or leave them out. They are never written to the sync folder and never get an editor draft. Resetting settings keeps the vault, so the tiles stay readable.",
+        "The password is never stored. Forgetting it loses those tiles for good, unless you saved the recovery key: \"Unlock with recovery file\" in the password dialog sets a new password with it. Save a new key any time from the backup manager; it replaces the old one on this PC, while older backups still open with the password or key they were made with. \"Renew vault key\" in the backup manager seals everything again with a new key and a new recovery file, so only the new password and file open this PC's vault. After the lock timeout the tiles lock again. An export that contains confidential tiles asks whether to keep them encrypted or leave them out. They are never written to the sync folder and never get an editor draft. Resetting settings keeps the vault, so the tiles stay readable.",
       settings: ["Confidential tiles, lock after how many minutes: Expert menu → System & data → Privacy"],
       tip: "Write the vault password down somewhere safe before marking anything confidential.",
     },

@@ -785,10 +785,15 @@ and forgotten again on quit or after an idle timeout set in the expert menu
 (default: 15 minutes). Forgetting the vault password means those entries
 are lost for good, unless a recovery key file was saved: the app offers to
 save one after the first setup, and the backup manager can save a new one at
-any time (it replaces the earlier file). "Unlock with recovery file" in the
-password dialog then sets a new password; the old one stops working and
-nothing is re-encrypted. The setup dialog says all this before it lets you
-continue. While the vault is locked, a confidential tile shows a
+any time (it replaces the earlier file on this PC). "Unlock with recovery
+file" in the password dialog then sets a new password for this PC's vault and
+nothing is re-encrypted. Replacing the file or resetting the password does not
+change the vault key itself: an older backup still opens with the password or
+file it was made with. "Renew vault key" in the backup manager (offered after
+a replaced file or a reset too) draws a new key, seals every confidential
+field again with it in one step, and needs a new recovery file; afterwards
+only the new password and the new file open this PC's vault, and the vault
+locks. The setup dialog says all this before it lets you continue. While the vault is locked, a confidential tile shows a
 redacted bar instead of its name, does not copy, and is left out of search.
 It is also left out of Markdown sync, and out of a plain export by default;
 exporting offers a choice to keep it encrypted instead, and a full backup

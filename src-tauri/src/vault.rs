@@ -603,6 +603,32 @@ pub(crate) fn secret_vault_first_setup(
     Ok(true)
 }
 
+// First-time setup of a vault with a random data key: the password only wraps it. The password's
+// own key proves the password (verifier) and opens the wrap, so changing or renewing the password
+// never touches the data key's relation to the sealed fields, and the data key is never derived
+// from anything a person chose. Ok(false) and nothing written when a vault exists already.
+pub(crate) fn secret_vault_setup_random(
+    settings: &mut Settings,
+    salt: &[u8],
+    data_key: &[u8; 32],
+    kek: &[u8; 32],
+    kdf: u32,
+    save: impl FnOnce(&Settings) -> bool,
+) -> Result<bool, String> {
+    if settings.ui_texts.get(SECRET_SALT_KEY).is_some_and(|s| !s.is_empty()) {
+        return Ok(false);
+    }
+    let id = new_vault_id();
+    let rows = [
+        (SECRET_SALT_KEY, base64_encode(salt)),
+        (SECRET_VERIFY_KEY, secret_try_encrypt(SECRET_VERIFY_MARKER, kek)?),
+        (SECRET_WRAP_KEY, key_wrap(data_key, kek, WRAP_ROLE_PASSWORD, &id)?),
+        (SECRET_ID_KEY, id),
+        (SECRET_KDF_KEY, kdf.to_string()),
+    ];
+    set_vault_rows(settings, &rows, save).map(|_| true)
+}
+
 // Puts `values` into the vault slots, runs `save`, and puts every slot back to what it held when
 // the save fails: no unlocked state may rest on rows that never reached disk.
 pub(crate) fn set_vault_rows(settings: &mut Settings, values: &[(&str, String)], save: impl FnOnce(&Settings) -> bool) -> Result<(), String> {
@@ -665,7 +691,8 @@ pub(crate) fn secret_vault_set_password(
 }
 
 // Records a new recovery key for the vault: the data key sealed under it. An earlier recovery
-// file stops working, since its wrap is replaced.
+// file no longer matches the wrap stored here; the data key itself is the same, so a copy of the
+// vault made earlier still opens with that file (renewing the vault key is what ends that).
 pub(crate) fn secret_recovery_store(
     settings: &mut Settings,
     data_key: &[u8; 32],
@@ -850,14 +877,15 @@ pub(crate) async fn secret_vault_unlock(app: AppHandle, state: State<'_, Db>, pa
         check_new_vault_password(&password)?;
         let mut salt = [0u8; 16];
         os_random(&mut salt);
-        let key = derive_off_thread(&password, move |pw| secret_derive_key(pw, &salt, KDF_CURRENT)).await?;
-        let verify = secret_try_encrypt(SECRET_VERIFY_MARKER, &key)?;
+        let kek = derive_off_thread(&password, move |pw| secret_derive_key(pw, &salt, KDF_CURRENT)).await?;
+        let mut data_key = SecretKey::new([0u8; 32]);
+        os_random(&mut data_key[..]);
         let created = {
             let mut store = lock(&state);
-            secret_vault_first_setup(&mut store.settings, &salt, verify, KDF_CURRENT, |s| save_settings(&app, s))?
+            secret_vault_setup_random(&mut store.settings, &salt, &data_key, &kek, KDF_CURRENT, |s| save_settings(&app, s))?
         };
         if created {
-            fresh_key = Some(key);
+            fresh_key = Some(data_key);
         } else {
             // Another call set the vault up first: verify against what it stored instead of replacing its
             // salt.
@@ -920,8 +948,9 @@ fn complete_unlock(app: &AppHandle, state: &State<'_, Db>, key: SecretKey) -> Ap
 
 // Writes a fresh recovery key to a file the user picks and records the wrap of the data key
 // under it. The key goes to the file only: it never reaches the window, a log or the settings,
-// and the buffers holding it are wiped when this returns. Saving again replaces the key, so an
-// earlier file stops working. The row is recorded only once the file is on disk.
+// and the buffers holding it are wiped when this returns. Saving again replaces the key stored
+// here, so an earlier file no longer opens this vault (older backups keep their own wrap). The
+// row is recorded only once the file is on disk.
 #[tauri::command]
 pub(crate) async fn secret_recovery_save(app: AppHandle, state: State<'_, Db>, password: String) -> Result<(), String> {
     let password = zeroize::Zeroizing::new(password);
@@ -987,8 +1016,9 @@ pub(crate) fn secret_recovery_offered(app: AppHandle, state: State<Db>) -> Resul
 }
 
 // Opens the vault with a recovery file and sets `new_password` as its password. The file is
-// picked here, so its path and content never pass through the window. The old password stops
-// working; the data key, and with it every sealed field, is unchanged.
+// picked here, so its path and content never pass through the window. The old password no longer
+// opens this vault; the data key, and with it every sealed field, is unchanged, so an older
+// backup still opens with the password it was made with.
 #[tauri::command]
 pub(crate) async fn secret_recovery_unlock(app: AppHandle, state: State<'_, Db>, new_password: String) -> Result<AppState, String> {
     let new_password = zeroize::Zeroizing::new(new_password);
@@ -1727,6 +1757,21 @@ pub(crate) fn run_import(
 pub(crate) fn db_write_import(
     conn: &mut Connection, store: &Store, prompts: &[Prompt], trash: &[Prompt], write_prompts: bool, write_settings: bool, replace_prompts: bool,
 ) -> rusqlite::Result<()> {
+    db_write_import_with(conn, store, prompts, trash, (write_prompts, write_settings, replace_prompts), |_| Ok(()))
+}
+
+// `extra` runs inside the same transaction as the prompt rows (so it commits with them or not at
+// all); it only runs when the prompts are written. `what` = (write_prompts, write_settings,
+// replace_prompts).
+pub(crate) fn db_write_import_with(
+    conn: &mut Connection,
+    store: &Store,
+    prompts: &[Prompt],
+    trash: &[Prompt],
+    what: (bool, bool, bool),
+    extra: impl FnOnce(&rusqlite::Transaction<'_>) -> rusqlite::Result<()>,
+) -> rusqlite::Result<()> {
+    let (write_prompts, write_settings, replace_prompts) = what;
     // Worked on as a copy and adopted only after the write succeeded, so a failed
     // import never leaves the map claiming rows this process never loaded.
     let mut written = store.written.borrow().clone();
@@ -1736,6 +1781,7 @@ pub(crate) fn db_write_import(
     if write_prompts {
         let tx = conn.transaction()?;
         claim_prompts_if_pending(&tx, &mut written)?;
+        extra(&tx)?;
         let fresh_prompts = write_rows(&tx, "prompts", prompts, &written)?;
         let fresh_trash = write_rows(&tx, "trash", trash, &written)?;
         if write_settings {
@@ -1753,6 +1799,17 @@ pub(crate) fn db_write_import(
 }
 
 pub(crate) fn save_import(app: &AppHandle, store: &Store, write_prompts: bool, write_settings: bool, replace_prompts: bool) -> bool {
+    save_import_with(app, store, (write_prompts, write_settings, replace_prompts), |_| Ok(()))
+}
+
+// `save_import` with a step that joins the prompt-rows transaction (see `db_write_import_with`).
+pub(crate) fn save_import_with(
+    app: &AppHandle,
+    store: &Store,
+    what: (bool, bool, bool),
+    extra: impl FnOnce(&rusqlite::Transaction<'_>) -> rusqlite::Result<()>,
+) -> bool {
+    let (write_prompts, write_settings, replace_prompts) = what;
     if data_dir_write_blocked(app) || (store.prompts_locked && write_prompts) {
         return false;
     }
@@ -1768,7 +1825,7 @@ pub(crate) fn save_import(app: &AppHandle, store: &Store, write_prompts: bool, w
         append_crash_log("persist failed: the import could not open the database");
         return false;
     };
-    if db_write_import(&mut conn, store, &prompts, &trash, write_prompts, write_settings, replace_prompts).is_err() {
+    if db_write_import_with(&mut conn, store, &prompts, &trash, what, extra).is_err() {
         append_crash_log("persist failed: the import could not be written to the database");
         return false;
     }

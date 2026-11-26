@@ -116,6 +116,7 @@
     "allow-secret-recovery-save",
     "allow-secret-recovery-offered",
     "allow-secret-recovery-unlock",
+    "allow-secret-vault-renew",
     "allow-set-prompt-secret",
     "allow-launcher-items",
     "allow-current-theme",

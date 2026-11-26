@@ -9,7 +9,7 @@ import { restoreClipInbox } from "./journal.js";
 import { runExportAll, runExportForOtherPc, runImportAll } from "./settingsPanel.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { confirmDialog, EYE_SVG } from "./dialog.js";
-import { recoverySavedOn, saveSecretRecoveryKey } from "./editor.js";
+import { offerVaultRenew, recoverySavedOn, renewVaultKey, saveSecretRecoveryKey } from "./editor.js";
 import { wireClearButtons } from "./windowChrome.js";
 
 // ---- Backups & restore ----
@@ -500,11 +500,26 @@ export async function renderBackupPanel(body) {
     recBtn.dataset.settingRow = "backup-recovery-save";
     recBtn.textContent = t("secretRecoverySave");
     recBtn.addEventListener("click", async () => {
-      if (await saveSecretRecoveryKey()) renderBackupPanel(body);
+      if (await saveSecretRecoveryKey()) {
+        // A replaced file leaves the vault key as it was: the renewal is offered next to it. The
+        // first file of a vault has nothing to renew.
+        if (vault.recovery) await offerVaultRenew();
+        renderBackupPanel(body);
+      }
     });
     const recDate = document.createElement("p"); recDate.className = "modal-hint"; recDate.id = "backup-recovery-date";
     recDate.textContent = recoverySavedOn(vault.recovery_at) || (vault.recovery ? "" : t("backupRecoveryNone"));
-    recCard.append(recInfo, recDate, recBtn);
+    // The key itself stays as it is when the file or the password changes; this replaces it.
+    const renewInfo = document.createElement("p"); renewInfo.className = "modal-hint"; renewInfo.id = "backup-renew-info";
+    renewInfo.textContent = t("backupRenewInfo");
+    const renewBtn = document.createElement("button");
+    renewBtn.type = "button"; renewBtn.id = "backup-vault-renew"; renewBtn.className = "ghost-btn";
+    renewBtn.dataset.settingRow = "backup-vault-renew";
+    renewBtn.textContent = t("backupRenewBtn");
+    renewBtn.addEventListener("click", async () => {
+      if (await renewVaultKey()) renderBackupPanel(body);
+    });
+    recCard.append(recInfo, recDate, recBtn, renewInfo, renewBtn);
     body.appendChild(recCard);
   }
 

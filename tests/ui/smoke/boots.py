@@ -375,6 +375,39 @@ SECRET_RECOVERY_PROBE = """
           await sleep(300);
           const when = document.getElementById('backup-recovery-date');
           if (!when || !/[0-9]{2}/.test(when.textContent) || raw(when.textContent.trim())) errs.push('the backup card does not show when the recovery file was saved');
+          // Renewing the vault key sits in the same card, asks for the password, and a password
+          // under the minimum gets a new one chosen before the key is replaced.
+          const renew = document.getElementById('backup-vault-renew');
+          if (!renew) {
+            errs.push('the backup page has no renew vault key button');
+          } else {
+            if (!renew.closest('.backup-bind-card')) errs.push('the renew button is outside the recovery card');
+            if (raw(renew.textContent.trim())) errs.push('the renew button is empty or a raw key');
+            const rinfo = document.getElementById('backup-renew-info');
+            if (!rinfo || raw(rinfo.textContent.trim())) errs.push('the renew button has no explanation');
+            renew.click();
+            if (!(await waitFor(() => visible(cm)))) {
+              errs.push('renewing the vault key did not ask for the vault password');
+            } else {
+              if (raw(title())) errs.push('the renew dialog has no title');
+              field.value = 'right';
+              document.getElementById('confirm-ok').click();
+              if (!(await waitFor(() => visible(cm) && !!document.getElementById('confirm-input2') && !document.getElementById('confirm-input2').closest('.hidden')))) {
+                errs.push('a password under the minimum was not asked for a new one when renewing');
+              } else {
+                const fill = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+                fill(field, 'renewed-vault-password');
+                fill(document.getElementById('confirm-input2'), 'renewed-vault-password');
+                await sleep(80);
+                document.getElementById('confirm-ok').click();
+                await sleep(600);
+                const renews = (window.__SMOKE_ARGS__ || []).filter((c) => c[0] === 'secret_vault_renew');
+                const last = renews[renews.length - 1];
+                if (!last || !last[1] || last[1].password !== 'right' || last[1].newPassword !== 'renewed-vault-password') errs.push('the renewal did not carry the password and the new one');
+                if (visible(cm)) errs.push('the renewal asked another question after the new password');
+              }
+            }
+          }
         }
       }
     } else {
@@ -456,6 +489,15 @@ SECRET_RECOVERY_PROBE = """
           if (SCENARIO === 'file') {
             if (!now || now.classList.contains('tile-locked')) errs.push('the recovery file did not unlock the tile');
             if (raw(toastText)) errs.push('no notice after the recovery unlock: ' + toastText);
+            // The key itself is unchanged by a reset: renewing it is offered once, and can be declined.
+            if (!visible(cm) || raw(title())) {
+              errs.push('the recovery unlock did not offer to renew the vault key');
+            } else {
+              document.getElementById('confirm-cancel').click();
+              await sleep(200);
+              if (visible(cm)) errs.push('declining the renewal offer left a dialog open');
+              if ((window.__SMOKE_ARGS__ || []).some((c) => c[0] === 'secret_vault_renew')) errs.push('declining the renewal offer renewed the vault anyway');
+            }
           } else {
             if (!now || !now.classList.contains('tile-locked')) errs.push('a recovery file that does not fit unlocked the tile');
             if (raw(toastText) || !/recovery/i.test(toastText)) errs.push('a wrong recovery file shows no recovery message: ' + toastText);

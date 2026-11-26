@@ -455,6 +455,22 @@ const RESULTS = {
     SECRET_OFFERED = true;
     return null;
   },
+  // Renewing: the password is asked again, a password under the minimum cannot be kept for the
+  // renewed vault, and the session ends afterwards (the real command re-seals the data).
+  secret_vault_renew: (a) => {
+    if (!SECRET_UNLOCKED) throw "locked";
+    if (!a || a.password !== SECRET_PASSWORD) throw "wrong-password";
+    const chosen = a.newPassword || a.password;
+    if ([...chosen].length < 15) throw "password-too-short";
+    if (window.__RECOVERY_CANCEL__) throw "canceled";
+    SECRET_PASSWORD = chosen;
+    SECRET_RECOVERY = true;
+    SECRET_RECOVERY_AT = Math.floor(Date.now() / 1000);
+    SECRET_OFFERED = true;
+    SECRET_UNLOCKED = false;
+    SECRET_EXPIRES_AT = 0;
+    return null;
+  },
   secret_recovery_offered: () => { SECRET_OFFERED = true; return null; },
   secret_recovery_unlock: (a) => {
     if (!a || !a.newPassword) throw "invalid-password";
