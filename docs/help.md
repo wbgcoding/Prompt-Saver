@@ -118,11 +118,11 @@ The editor is a plain text box at heart; a few features such as Markdown preview
 1. Open a tile's editor: double-click the tile, or Edit from its menu.
 2. Adjust Markdown preview, syntax highlighting, versions, or private notes in the expert menu.
 
-Versions keep every saved change up to the expert-menu cap (20 by default); the oldest go first, all go when the tile leaves the trash. Restore brings one back; the button beside it keeps it as a new tile. Private notes are never copied or exported with the text. Open text is autosaved as a draft every few seconds; if the window or app closes first, the next start offers it back once (never for a confidential tile). "Copy formatted" also puts the rendered Markdown on the clipboard for Word or a mail app.
+Versions keep every saved change up to the expert-menu cap (20 by default); the oldest go first, all go when the tile leaves the trash. Restore brings one back; the button beside it keeps it as a new tile. Private notes are never copied or exported with the text. Open text is autosaved as a draft every few seconds; if the window or app closes first, the next start offers it back once (never for a confidential tile). A copy of Markdown text also carries the rendered version for Word or a mail app, while a plain text field still gets the Markdown text; a confidential tile always copies text only.
 
 **Settings**
 
-- Markdown preview, syntax highlighting, versions and how many per prompt, private notes, monospace text box, formatted copy, live length counter, confirm discarding changes, draft autosave and its interval: Expert menu → Features → Editor
+- Markdown preview, syntax highlighting, versions and how many per prompt, private notes, monospace text box, live length counter, confirm discarding changes, draft autosave and its interval: Expert menu → Features → Editor
 - Similar-prompt hint on save: Expert menu → System & data → Data & maintenance
 
 ### The expert menu
@@ -163,7 +163,7 @@ Copying is the sequence between clicking a tile and its text landing on the clip
 
 1. Click a tile once to copy.
 2. If auto-paste is switched on (off by default), click again quickly or press Enter to also paste.
-3. Ctrl-drag a tile onto another window to drop its text directly, with no clipboard round-trip.
+3. Alt-drag a tile onto another window to drop its text directly, with no clipboard round-trip.
 
 Chaining combines tiles clicked in a row into one clipboard entry instead of each overwriting the last. The chain button in the top bar starts a chain and the next tap ends it; "Start chain here" in a text tile's right-click menu starts one with that tile first. A chain survives switching apps; Ctrl+V in the app window ends it.
 
@@ -251,10 +251,10 @@ Positions survive app restarts. A button whose saved screen is no longer connect
 The same gesture groups things in two places: drop one item onto another of its own kind to gather it into a folder.
 
 1. Drag one floating button onto another to make a folder on the desktop.
-2. On the main grid, drag one tile onto another to make a folder in the grid.
+2. On the main grid, hold Shift and drag one tile onto another to make a folder in the grid.
 3. Drag a member back out to free it.
 
-A folder lives where it was made, in the grid or on the desktop. A desktop folder shows up to four member previews and a count. A grid folder shows its members as small cards, with the name where there is room, and a count badge in the corner. Dragging a member out frees it, and the folder dissolves once one member is left; a tile belongs to only one grid folder at a time.
+Without Shift a tile dragged onto another just swaps places, while a tile dropped onto an existing folder joins it with no key. A folder lives where it was made, in the grid or on the desktop. A desktop folder shows up to four member previews and a count. A grid folder shows its members as small cards, with the name where there is room, and a count badge in the corner. Dragging a member out frees it, and the folder dissolves once one member is left; a tile belongs to only one grid folder at a time.
 
 **Settings**
 
@@ -981,11 +981,11 @@ Der Editor ist im Kern ein einfaches Textfeld; einige Funktionen wie Markdown-Vo
 1. Editor einer Kachel öffnen: Doppelklick auf die Kachel oder Bearbeiten in ihrem Menü.
 2. Markdown-Vorschau, Syntax-Hervorhebung, Versionen oder private Notizen im Expertenmenü anpassen.
 
-Die Versionen speichern jede Änderung bis zur Obergrenze im Expertenmenü (Standard 20); die ältesten fallen zuerst weg, alle, wenn die Kachel den Papierkorb verlässt. Wiederherstellen holt eine zurück; der Button daneben behält sie als neue Kachel. Private Notizen werden nie mit dem Text kopiert oder exportiert. Der offene Text wird alle paar Sekunden als Entwurf gespeichert; schließt sich das Fenster oder die App zuvor, bietet der nächste Start ihn einmal wieder an (nie bei einer vertraulichen Kachel). „Formatiert kopieren“ legt zusätzlich die gerenderte Fassung in die Zwischenablage, für Word oder eine Mail-App.
+Die Versionen speichern jede Änderung bis zur Obergrenze im Expertenmenü (Standard 20); die ältesten fallen zuerst weg, alle, wenn die Kachel den Papierkorb verlässt. Wiederherstellen holt eine zurück; der Button daneben behält sie als neue Kachel. Private Notizen werden nie mit dem Text kopiert oder exportiert. Der offene Text wird alle paar Sekunden als Entwurf gespeichert; schließt sich das Fenster oder die App zuvor, bietet der nächste Start ihn einmal wieder an (nie bei einer vertraulichen Kachel). Ein Text mit Markdown legt beim Kopieren zusätzlich die gerenderte Fassung ab, für Word oder eine Mail-App; ein Textfeld bekommt weiter den Markdown-Text, eine vertrauliche Kachel nur Text.
 
 **Einstellungen**
 
-- Markdown-Vorschau, Syntax-Hervorhebung, Versionen und wie viele je Prompt, private Notizen, Textfeld in dicktengleicher Schrift, formatiert kopieren, Live-Längenzähler, Verwerfen bestätigen, Entwurf automatisch sichern und wie oft: Expertenmenü → Funktionen → Editor
+- Markdown-Vorschau, Syntax-Hervorhebung, Versionen und wie viele je Prompt, private Notizen, Textfeld in dicktengleicher Schrift, Live-Längenzähler, Verwerfen bestätigen, Entwurf automatisch sichern und wie oft: Expertenmenü → Funktionen → Editor
 - Hinweis auf ähnliche Prompts beim Speichern: Expertenmenü → System & Daten → Daten & Wartung
 
 #### Das Expertenmenü
@@ -1030,7 +1030,7 @@ Kopieren ist der Ablauf zwischen dem Klick auf eine Kachel und dem Eintreffen ih
 
 1. Einmaliger Klick auf eine Kachel kopiert sie.
 2. Schneller zweiter Klick oder Enter fügt den Text zusätzlich ein, falls Auto-Einfügen eingeschaltet ist (standardmäßig aus).
-3. Strg-Ziehen einer Kachel auf ein anderes Fenster legt ihren Text direkt dort ab.
+3. Alt-Ziehen einer Kachel auf ein anderes Fenster legt ihren Text direkt dort ab.
 
 Verketten fasst nacheinander angeklickte Kacheln zu einem Eintrag in der Zwischenablage zusammen, statt dass jede die vorige überschreibt. Der Ketten-Button in der oberen Leiste startet eine Kette, der nächste Tipp beendet sie; „Kette hier starten“ im Rechtsklickmenü einer Textkachel beginnt eine mit dieser Kachel. Eine Kette übersteht den Wechsel in eine andere App; Strg+V im App-Fenster beendet sie.
 

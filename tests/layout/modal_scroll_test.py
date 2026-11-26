@@ -140,6 +140,7 @@ function measure() {
     histContentH: hb.scrollHeight,
     saveReachable: sr.top >= top - 1 && sr.bottom <= bottom + 1,
     overlaps,
+    textH: Math.round(document.getElementById('modal-text').getBoundingClientRect().height),
   };
   out.historyUsable = out.histBodyH >= %d;
   out.PASS = out.saveReachable && out.historyUsable && !overlaps.length;
@@ -161,7 +162,7 @@ requestAnimationFrame(() => requestAnimationFrame(() => {
 
 
 def build_page(out_dir: Path, n_rows: int = 8, name: str = "modal.html", vars_open: bool = False,
-               history_open: bool = True, lang: str = "en") -> Path:
+               history_open: bool = True, lang: str = "en", notes_open: bool = True, media: bool = True) -> Path:
     if not (out_dir / "styles").exists():
         shutil.copytree(STYLES, out_dir / "styles")
 
@@ -205,19 +206,19 @@ def build_page(out_dir: Path, n_rows: int = 8, name: str = "modal.html", vars_op
 
     # The .clear-wrap / .clear-wrap-ta spans mirror what wireClear() injects at
     # runtime -- the textarea wrapper is the actual flex item, so the harness is
-    # only faithful with it in place. The notes field is not collapsible: it sits
-    # right above the colour row and always takes its space; font and size live in
-    # the collapsed advanced options and take no room here.
+    # only faithful with it in place. The notes field sits right above the colour row;
+    # without a note it is only the "+ Note" button (notes_open=False). Font and size
+    # live in the collapsed advanced options and take no room here.
     html = f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8">
 {MAIN_LINKS}<style>body{{margin:0}}</style></head><body class="flag-tags">
 <div id="modal" class="overlay tall{' history-open' if history_open else ''}" role="dialog" aria-modal="true"><div class="modal">
   <div class="modal-titlebar"><h2 class="modal-title">{L('editModalTitle')}</h2>
     <button type="button" id="modal-fav" class="modal-fav-star">&#9733;</button>
     <button class="icon-btn modal-x" type="button">X</button></div>
-  <div class="modal-name-row"><span class="clear-wrap">
+  <div class="modal-name-row"><button type="button" id="modal-color-dot" class="color-dot"></button><span class="clear-wrap">
     <input id="modal-name" class="modal-input" type="text" value="Code Review">
     <button type="button" class="clear-btn show">x</button></span></div>
-  <div id="modal-img-wrap" class="modal-img-wrap">
+  <div id="modal-img-wrap" class="modal-img-wrap{"" if media else " hidden"}">
     <div class="modal-media-stage">
       <img id="modal-img" class="modal-preview-img" alt="" src="{preview_src}">
       <div id="modal-caption-preview" class="tile-caption modal-caption-preview">Caption</div></div>
@@ -250,8 +251,8 @@ def build_page(out_dir: Path, n_rows: int = 8, name: str = "modal.html", vars_op
       <button type="button" class="clear-btn show">x</button></span>
     <div id="modal-md-preview" class="md-preview hidden"></div></div>
   <div id="modal-length" class="modal-length">26 {L('lenChars')}</div>
-  <div id="modal-notes"><label for="modal-notes-text" class="modal-field-label">{L('notesLabel')}</label><textarea id="modal-notes-text" class="modal-input modal-notes-text" rows="1"></textarea></div>
-  <div id="color-row" class="swatches">{swatches}</div>
+  <div id="modal-notes" class="{'' if notes_open else 'collapsed'}"><button type="button" id="modal-notes-add" class="ghost-btn modal-notes-add">{L('addNote')}</button><label for="modal-notes-text" class="modal-field-label">{L('notesLabel')}</label><textarea id="modal-notes-text" class="modal-input modal-notes-text" rows="1"></textarea></div>
+  <div id="modal-color-pop" class="color-dot-pop hidden"><div id="color-row" class="swatches">{swatches}</div></div>
   <div id="modal-tags" class="modal-tags"><span class="modal-tags-label">{L('tagsLabel')}</span>
     <div id="modal-tag-chips" class="tag-chips">{tag_chips}</div>
     <input id="modal-tag-input" class="modal-input tag-input" type="text"></div>
@@ -433,6 +434,21 @@ def main() -> int:
                 print(f"{status} [{lang}] win={size[0]}x{size[1]} vp={r['viewport']} history={r['histBodyH']}px "
                       f"saveReachable={r['saveReachable']}")
                 if not r["PASS"]:
+                    failed += 1
+
+            # A note-less prompt shows only the "+ Note" button: the prompt field takes the
+            # freed height, so it must come out taller than with the note field open.
+            closed = build_page(tmp, name=f"notes-closed-{lang}.html", history_open=False, lang=lang, notes_open=False, media=False)
+            opened = build_page(tmp, name=f"notes-open-{lang}.html", history_open=False, lang=lang, media=False)
+            r_closed, r_open = measure(browser, tmp, closed, (820, 900)), measure(browser, tmp, opened, (820, 900))
+            if not r_closed or not r_open:
+                print(f"FAIL [{lang}] note collapsed: no measurement")
+                failed += 1
+            else:
+                ok = r_closed["textH"] > r_open["textH"] and not r_closed["overlaps"]
+                print(f"{'ok  ' if ok else 'FAIL'} [{lang}] note collapsed: prompt field {r_closed['textH']}px "
+                      f"vs {r_open['textH']}px with the note open")
+                if not ok:
                     failed += 1
 
             # A short history must hug its content: a fixed floor left a dead band

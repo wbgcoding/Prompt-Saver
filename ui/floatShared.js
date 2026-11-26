@@ -9,6 +9,10 @@ export const COPIED_MS = 900; // "copied!" tile/pill flash duration
 export const RING_MIN = 8;    // smallest resize-ring thickness (px)
 export const RING_MAX = 60;   // largest resize-ring thickness (px)
 export const DRAG_OUT_MODS = { ctrl: "ctrlKey", alt: "altKey", shift: "shiftKey" };
+// The key that arms a drag into another app when none is stored. Alt, not Ctrl: Ctrl at a drop
+// on a view tab already means "copy there", and a stored choice always wins over this.
+export const DRAG_OUT_DEFAULT = "alt";
+export const dragOutModKey = (v) => DRAG_OUT_MODS[Object.hasOwn(DRAG_OUT_MODS, v) ? v : DRAG_OUT_DEFAULT];
 // "Copied!" text size: the share of the size that fits the tile or button.
 // A stored level outside the list reads as large.
 export const COPY_SIZE_FACTORS = { small: 0.6, medium: 0.8, large: 1 };
@@ -490,11 +494,6 @@ export async function copyTextChecked(invoke, text, extra = {}) {
 // The error code for a copy that did not reach the clipboard because another program holds
 // it; errors.js maps it to the "try again in a moment" text.
 export const CLIPBOARD_BUSY = "clipboard busy";
-
-// copy_formatted answers false for the same reason; the same translation as copyTextChecked.
-export async function copyFormattedChecked(invoke, text, html) {
-  if ((await invoke("copy_formatted", { text, html })) === false) throw CLIPBOARD_BUSY;
-}
 
 // Turns a rejected export_video/convert_recording call into what a person should see. The
 // backend wraps a classified ffmpeg (or ffmpeg-adjacent Windows IO) failure as

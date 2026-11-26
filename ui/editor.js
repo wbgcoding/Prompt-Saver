@@ -1,14 +1,13 @@
 // Prompt editor modal: drafts, variable helpers, diff and history, file preview and dialogs.
 import { $, assignModalState, autoGrow, closeColorPop, COLORS, convertFileSrc, disarmButton, errToast, flag, HISTORY_PREVIEW_LEN, ICON_DOWN, ICON_FILE, ICON_PDF, ICON_TRASH, ICON_UP, inputEl, invoke, LANG, libraryEl, listen, modal, modalState, openColorPop, optFlag, PASSWORD_MIN_CHARS, PDF_EXT, prompts, putIcon, saveBtn, t, toast, txt } from "./core.js";
 import { EDITOR_DRAFT_SECS, ROTATE_MAX_ENTRIES } from "./copyDefaults.js";
-import { DYN_VARS, dynToken, extractVars, hasEmptyVarToken, resolveVars } from "./promptVars.js";
+import { DYN_VARS, dynToken, extractVars, hasEmptyVarToken } from "./promptVars.js";
 import { ATTACH_PREVIEW_KB } from "./expertConfig.js";
 import { EXPERT_DROPDOWNS } from "./expertMenuRegistry.js";
 import { normSize } from "./settingsPanel.js";
 import { closeTagSuggest, renderTagChips, resetTagQuickAdd } from "./tags.js";
 import { bindHotkeyField, HOTKEY_ERRORS, hotkeyMessage, promptHotkeysOn, renderPromptHotkey, setPromptHotkey, showHotkeyError } from "./hotkeys.js";
 import { confirmDialog } from "./dialog.js";
-import { copyFormattedChecked } from "./floatShared.js";
 import { openMiniMenu, renderGrid } from "./views.js";
 import { hasMarkdownSyntax, renderMarkdown } from "./markdown.js";
 import { focusTile } from "./copyFlow.js";
@@ -19,6 +18,7 @@ import { invalidateLibrarySearch, refreshLastEdited, renderLibrary, trashPromptW
 import { maybeDupImportToast, maybeShowSimilarHint } from "./management.js";
 import { hotkeyClearX, openAllShortcuts, openLightbox } from "./windowChrome.js";
 import { attachSelectPicker } from "./selectpop.js";
+import { attachColorDot, closeColorDotPop, paintColorDot } from "./colorDot.js";
 
 // Bumped by openModal/closeModal. An async pick/preview started for one editor session
 // (pickReplacementMedia, replaceFile) captures it before its awaits and rechecks after:
@@ -106,10 +106,11 @@ function colorsInUse() {
 }
 
 export function renderSwatches(selected) {
+  paintColorDot(modal.colorDot, selected);
   buildSwatches(
     $("color-row"),
     selected,
-    (hex) => { modalState.color = hex; renderSwatches(hex); },
+    (hex) => { modalState.color = hex; renderSwatches(hex); closeColorDotPop(true); },
     (anchor, cur) => openColorPop(anchor, cur, (hex) => {
       if (!modalState) return;
       modalState.color = hex;
@@ -319,6 +320,7 @@ export function openModal({ mode, id, name = "", text = "", color = "", image = 
   mdEditing = false; // every prompt opens rendered; a click on the pane starts editing
   mdLastText = null;
   modal.notesText.value = notes;
+  setNotesOpen(!!notes.trim());
   // A note of several lines opens at its full height (a one-row field would crush it).
   requestAnimationFrame(() => autoGrow(modal.notesText));
   modal.caption.value = caption;
@@ -693,13 +695,6 @@ export function syncMdUi(textVisible, rotating = false) {
   // keystroke).
   clearTimeout(mdTimer);
   if (on) renderMdPreview(true);
-  if (modal.copyFormattedBtn) {
-    // Independent of `on`/`mdEditing` on purpose: tying it to which of preview/textarea is showing
-    // would flip the button's visibility exactly when the field hands over and cause the same
-    // field jump the wrapper-hiding rule above avoids.
-    const cfShow = textVisible && !rotating && flag("copyFormatted") && hasMarkdownSyntax(modal.text.value);
-    modal.copyFormattedBtn.classList.toggle("hidden", !cfShow);
-  }
 }
 
 // The placeholder bar shows when the text holds a placeholder, or once the user asked for
@@ -715,6 +710,13 @@ function syncVarsUi(textVisible, rotating, fromTyping = false) {
   modal.varsHint.classList.toggle("hidden", !showBar);
   $("modal-vars-link").classList.toggle("hidden", !varsUi || showBar);
   if (showBar) renderVarHelper(!fromTyping); // chips + insert row follow their flags
+}
+
+// The private note is one "+ Note" button until it holds text or the button is pressed; the
+// freed height goes to the prompt field.
+function setNotesOpen(open) {
+  modal.notesRow.classList.toggle("collapsed", !open);
+  scheduleFitText();
 }
 
 // The prompt field grows with its content up to the visible dialog height; past
@@ -1365,6 +1367,7 @@ export function closeModal() {
   if (modalSaving) return;
   if (voiceState !== "idle" && voiceTargetEl === modal.text) stopVoice(); // its field is about to disappear
   closeColorPop();
+  closeColorDotPop();
   closeTagSuggest();
   modal.root.classList.add("hidden");
   modalSession++; // a late reply for the closed editor must not write into it
@@ -1822,6 +1825,11 @@ export function bindEditor() {
     }
   });
   modal.notesText.addEventListener("input", () => autoGrow(modal.notesText));
+  modal.notesAdd.addEventListener("click", () => {
+    setNotesOpen(true);
+    modal.notesText.focus();
+  });
+  attachColorDot(modal.colorDot, modal.colorPopEl);
   modal.text.addEventListener("input", scheduleLenCounter); // live length readout
   modal.text.addEventListener("input", scheduleMdPreview);  // live preview (short timer, see scheduleMdPreview)
   modal.text.addEventListener("input", scheduleFitText);    // the field follows its content
@@ -1943,14 +1951,6 @@ export function bindEditor() {
     if (!modalState) return;
     modalState.showImage = false;
     syncModalImageUi(modalState.mode);
-  });
-  // Editor's own "Copy formatted" button: same resolveVars() path every other
-  // copy goes through, not the raw stored text.
-  modal.copyFormattedBtn.addEventListener("click", async () => {
-    const text = await resolveVars(modal.text.value);
-    if (text === null) return; // the placeholder dialog was cancelled
-    const ok = await copyFormattedChecked(invoke, text, renderMarkdown(text)).then(() => true, (e) => { errToast(e); return false; });
-    if (ok) toast(t("copied"));
   });
   // Shared media pick: image, gif or video. Stills are stored as a preview,
   // gif/video become the icon path (shown, never copied). An image keeps the

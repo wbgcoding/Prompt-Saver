@@ -59,9 +59,9 @@ pub(crate) fn apply_md_with_tags(base: &Prompt, content: &str, known: &HashMap<S
     // never consulted, so a stale count after a hand-edit is harmless. rotate_mode is not part
     // of this sync (like favorite, hotkey and font).
     let (text, variants) = split_variants(body);
-    // A file written by an older version still holds the old placeholder spelling.
-    p.text = upgrade_placeholders(&text);
-    p.variants = sanitize_variants(variants.iter().map(|v| upgrade_placeholders(v)).collect());
+    // A file written by an older version or another tool holds another placeholder spelling.
+    p.text = upgrade_imported_placeholders(&text);
+    p.variants = sanitize_variants(variants.iter().map(|v| upgrade_imported_placeholders(v)).collect());
     // A hand-edit that removed every `<!-- next -->` marker must not leave a
     // "random" mode stranded on an empty list: the same invariant
     // sanitize_rotate_mode already enforces for every other entry point.

@@ -48,6 +48,54 @@ pub(crate) fn upgrade_placeholders(text: &str) -> String {
     out
 }
 
+// Text from a file or folder written in another tool spells a placeholder {{name}}. Only a
+// plain name (letters, digits, underscore, inner space or hyphen, at most 200 characters)
+// becomes {?name}; a self-filling name becomes {?@name}. A body with a dot, pipe, equals sign
+// or brace, a ${{ ... }} expression and a {{{ ... }}} triple stay as typed, so template and
+// workflow code survives an import. Run on imported text only: a prompt typed or saved in
+// the app keeps {{x}} as it is.
+pub(crate) fn upgrade_mustache_placeholders(text: &str) -> String {
+    if !text.contains("{{") {
+        return text.to_string();
+    }
+    let chars: Vec<char> = text.chars().collect();
+    let n = chars.len();
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0usize;
+    while i < n {
+        if chars[i] == '{' && chars.get(i + 1) == Some(&'{') && (i == 0 || !matches!(chars[i - 1], '{' | '$')) {
+            let mut j = i + 2;
+            while j < n && j - i <= 204 && chars[j] != '}' && chars[j] != '\n' && chars[j] != '{' {
+                j += 1;
+            }
+            if j + 1 < n && chars[j] == '}' && chars[j + 1] == '}' && chars.get(j + 2) != Some(&'}') {
+                let body: String = chars[i + 2..j].iter().collect();
+                let name = body.trim();
+                let plain = name.chars().next().is_some_and(|c| c.is_alphanumeric() || c == '_')
+                    && name.chars().count() <= 200
+                    && name.chars().all(|c| c.is_alphanumeric() || matches!(c, '_' | '-' | ' '));
+                if plain {
+                    if DYN_NAMES.contains(&name) {
+                        out.push_str(&format!("{{?@{name}}}"));
+                    } else {
+                        out.push_str(&format!("{{?{name}}}"));
+                    }
+                    i = j + 2;
+                    continue;
+                }
+            }
+        }
+        out.push(chars[i]);
+        i += 1;
+    }
+    out
+}
+
+// Imported text: the retired {#{name}#} spelling and {{name}} both become {?name}.
+pub(crate) fn upgrade_imported_placeholders(text: &str) -> String {
+    upgrade_mustache_placeholders(&upgrade_placeholders(text))
+}
+
 // The same rewrite for one prompt's text and every rotation entry.
 pub(crate) fn upgrade_prompt_placeholders(p: &mut Prompt) {
     p.text = upgrade_placeholders(&p.text);

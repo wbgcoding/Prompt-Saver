@@ -97,6 +97,8 @@ use backups::*;
 mod copy;
 use copy::*;
 
+mod copy_html;
+
 mod rec_bar;
 use rec_bar::*;
 
@@ -483,7 +485,6 @@ pub fn run() {
             copy::rotation_arm_session,
             copy::rotation_end_auto,
             copy::copy_text,
-            copy::copy_formatted,
             copy::clipboard_text,
             copy::record_copy,
             copy::clear_copy_history,

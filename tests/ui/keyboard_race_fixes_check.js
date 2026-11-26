@@ -84,7 +84,7 @@ later(async () => {
 later(async () => {
   const src = read("copyFlow.js");
   const from = src.indexOf("let varsPendingId") >= 0 ? src.indexOf("// The prompt whose fill-in window") : src.indexOf("export async function copyTextWithVars");
-  const code = src.slice(from, src.indexOf("// Copy formatted (context menu")).replace(/export /g, "");
+  const code = src.slice(from, src.indexOf("// ---- Keyboard navigation")).replace(/export /g, "");
   const started = [];
   const gate = deferred();
   const ctx = {

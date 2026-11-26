@@ -152,10 +152,10 @@
 /* Keyboard-only focus ring, themed: replaces WebView2's default blue outline that
    clashes with most of the 16 themes. Mouse clicks don't trigger :focus-visible. */
 .icon-btn:focus-visible, .ghost-btn:focus-visible, .primary-btn:focus-visible,
-.view-btn:focus-visible, .view-add-top:focus-visible,
+.view-btn:focus-visible, .view-add-top:focus-visible, .view-more:focus-visible,
 .lib-type:focus-visible, .head-toggle:focus-visible,
 .expert-tab:focus-visible, .tile:focus-visible, .switch:focus-visible,
-.win-btn:focus-visible, .swatch:focus-visible, .toolbar-item:focus-visible,
+.win-btn:focus-visible, .swatch:focus-visible, .color-dot:focus-visible, .toolbar-item:focus-visible,
 .color-swatch:focus-visible, .expert-group-title-btn:focus-visible, .palette-swatch:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -362,6 +362,9 @@
    glyphs next to a tall box. */
 .modal-name-row { display: flex; align-items: stretch; gap: 8px; }
 .modal-name-row .clear-wrap, .modal-name-row > #modal-name { flex: 1 1 auto; min-width: 0; }
+.modal-name-row > .color-dot, .view-name-row > .color-dot { align-self: center; }
+.view-name-row { display: flex; align-items: center; gap: 8px; }
+.view-name-row > #view-modal-name { flex: 1 1 auto; min-width: 0; }
 .modal-fav-star {
   flex: 0 0 auto;
   border: none;

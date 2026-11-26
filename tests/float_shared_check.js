@@ -22,6 +22,15 @@ async function main() {
   const S = await import(pathToFileURL(path.join(root, "floatShared.js")).href);
   const en = (await import(pathToFileURL(path.join(root, "i18n", "en.js")).href)).default;
 
+  // ---- drag-out key: a missing or unknown stored name reads as Alt (Ctrl at a drop already means copy)
+  check("the drag-out default is alt", S.DRAG_OUT_DEFAULT, "alt");
+  check("a stored ctrl stays ctrl", S.dragOutModKey("ctrl"), "ctrlKey");
+  check("a stored shift stays shift", S.dragOutModKey("shift"), "shiftKey");
+  check("a stored alt is alt", S.dragOutModKey("alt"), "altKey");
+  check("no stored value reads as alt", S.dragOutModKey(undefined), "altKey");
+  check("an unknown stored value reads as alt", S.dragOutModKey("meta"), "altKey");
+  check("an inherited property name reads as alt", S.dragOutModKey("toString"), "altKey");
+
   // ---- copy text size level
   check("size factors", S.COPY_SIZE_FACTORS, { small: 0.6, medium: 0.8, large: 1 });
   check("a known level is kept (small)", S.normCopySizeLevel("small"), "small");
@@ -140,17 +149,6 @@ async function main() {
   thrown = null;
   try { await S.copyTextChecked(inv(false), "x", { id: "a" }); } catch (e) { thrown = e; }
   check("extra args reach copy_text and a false answer still throws", [thrown, sent[0]], ["clipboard write failed", ["copy_text", { text: "x", id: "a" }]]);
-
-  // ---- checked formatted copy
-  sent.length = 0;
-  await S.copyFormattedChecked(inv(true), "t", "<p>t</p>");
-  check("the text and html go to copy_formatted", sent[0], ["copy_formatted", { text: "t", html: "<p>t</p>" }]);
-  thrown = null;
-  try { await S.copyFormattedChecked(inv(false), "t", "<p>t</p>"); } catch (e) { thrown = e; }
-  check("a false answer throws the busy-clipboard code", thrown, S.CLIPBOARD_BUSY);
-  thrown = null;
-  try { await S.copyFormattedChecked(() => Promise.reject("boom"), "t", "h"); } catch (e) { thrown = e; }
-  check("a rejected formatted copy reaches the caller", thrown, "boom");
 
   // ---- shared ink rule
   const rule = { auto: true, threshold: 0.25, halo: true, haloStrength: 75 };

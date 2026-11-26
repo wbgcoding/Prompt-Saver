@@ -197,6 +197,7 @@ pub(crate) fn removed_ui_flag_keys() -> &'static [&'static str] {
         "favViewButton",
         "libraryTiles",
         "snipEditor",
+        "copyFormatted",
         // Core functions that can no longer be switched off.
         "librarySearch",
         "globalSearch",

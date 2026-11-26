@@ -8,7 +8,7 @@ import { mediaKind } from "./media.js";
 import { APP_NAME } from "./brand.js";
 import { LANGS, compactTexts } from "./i18n.js";
 import { DRAG_THRESHOLD_DEFAULT, loadDblClickMs } from "./copyDefaults.js";
-import { blockNativeContextMenu, COPIED_MS, RING_MIN, RING_MAX, DRAG_OUT_MODS, FOLDER_SVG, resolveLang, fileUri, playCopySound, markSelectedSize, rotateBadgeLabel, readCopyPrefs, copyGate, needsMainWindowCopy, pasteFailText, refreshParkedBadge, serialInvoke } from "./floatShared.js";
+import { blockNativeContextMenu, COPIED_MS, RING_MIN, RING_MAX, dragOutModKey, FOLDER_SVG, resolveLang, fileUri, playCopySound, markSelectedSize, rotateBadgeLabel, readCopyPrefs, copyGate, needsMainWindowCopy, pasteFailText, refreshParkedBadge, serialInvoke } from "./floatShared.js";
 
 // Frameless window: the title is invisible in the app but shows in the Alt-Tab
 // switcher, so it comes from the brand rather than a hardcoded English word.
@@ -65,7 +65,7 @@ let copyPrefs = readCopyPrefs({});
 let animMs = 150;
 // Drag-out: the modifier hands a member to the OS instead of pulling it out of
 // the folder, so the two gestures never fight over the same drag.
-let dragOutOn = false, dragOutMod = "ctrlKey";
+let dragOutOn = false, dragOutMod = dragOutModKey();
 
 // Rotating prompt: "next entry" badge per member, kept live by the backend's
 // rotation-changed event (any window's copy can move another member's pointer).
@@ -440,7 +440,7 @@ function applyPrefs(s) {
   document.body.style.fontFamily = FONTS[s.tile_font] || FONTS.system;
   copyPrefs = readCopyPrefs(s);
   dragOutOn = s.ui_flags?.dragOut === true;
-  dragOutMod = DRAG_OUT_MODS[s.ui_texts?.dragOutModifier] || "ctrlKey";
+  dragOutMod = dragOutModKey(s.ui_texts?.dragOutModifier);
   // rotateBadge is a sub-toggle of rotatingPrompts: the parent off must freeze the whole
   // feature (nothing dependent stays visible with its parent off).
   rotateBadgeOn = s.ui_flags?.rotateBadge !== false && s.ui_flags?.rotatingPrompts !== false;

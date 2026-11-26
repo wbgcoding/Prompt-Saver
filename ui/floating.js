@@ -7,7 +7,7 @@ import { applyFloatTheme, inkForColor, onInkChange } from "./floattheme.js";
 import { APP_NAME } from "./brand.js";
 import { LANGS, compactTexts } from "./i18n.js";
 import { DRAG_THRESHOLD_DEFAULT, loadDblClickMs } from "./copyDefaults.js";
-import { COPIED_MS, RING_MIN, RING_MAX, DRAG_OUT_MODS, resolveLang, fileUri, playCopySound, applyCopySizeLevel, markSelectedSize, readCopyPrefs, copyGate, needsMainWindowCopy, pasteFailText, refreshParkedBadge, rotateBadgeLabel } from "./floatShared.js";
+import { COPIED_MS, RING_MIN, RING_MAX, dragOutModKey, resolveLang, fileUri, playCopySound, applyCopySizeLevel, markSelectedSize, readCopyPrefs, copyGate, needsMainWindowCopy, pasteFailText, refreshParkedBadge, rotateBadgeLabel } from "./floatShared.js";
 
 // Frameless window: the title is invisible in the app but shows in the Alt-Tab switcher, so
 // it comes from the brand.
@@ -46,7 +46,7 @@ let pCaptionSize = 0; // per-prompt caption size (0 = default, 1 = auto)
 let menuOpen = false;
 // Drag-out (default off): the modifier separates "drag the prompt into another app" from the
 // plain drag, which moves this window.
-let dragOutOn = false, dragOutMod = "ctrlKey";
+let dragOutOn = false, dragOutMod = dragOutModKey();
 let foldersOn = false; // pill folders; applyPrefs turns it on unless the setting says off
 let pText = "", pFile = "", pVariants = [];
 const dragOutHeld = (e) => dragOutOn && e[dragOutMod] === true;
@@ -281,7 +281,7 @@ function applyPrefs(s) {
   copySizeLevel = s.ui_texts?.copySizeLevel;
   copyPrefs = readCopyPrefs(s);
   dragOutOn = s.ui_flags?.dragOut === true;
-  dragOutMod = DRAG_OUT_MODS[s.ui_texts?.dragOutModifier] || "ctrlKey";
+  dragOutMod = dragOutModKey(s.ui_texts?.dragOutModifier);
   foldersOn = s.ui_flags?.folders !== false; // default ON, mirrors folders_on() in floating.rs
   // rotateBadge is a sub-toggle of rotatingPrompts: the parent off freezes the whole feature,
   // not just the badge.

@@ -101,6 +101,7 @@ mod cli_tests;
 mod keylog_tests;
 mod backup_import_1;
 mod backup_import_2;
+mod copy_html;
 mod rotation_settings;
 mod hotkeys_1;
 mod hotkeys_2;

@@ -1,10 +1,9 @@
-// Copying a prompt: usage log, formatted copy, variable paste, keyboard focus ring and
+// Copying a prompt: usage log, variable paste, keyboard focus ring and
 // close-on-copy.
-import { $, ctxEl, errToast, flag, gridEl, invoke, KB_FOCUS_FADE_MS, optFlag, prompts, t, toast, val } from "./core.js";
+import { $, ctxEl, errToast, flag, gridEl, invoke, KB_FOCUS_FADE_MS, optFlag, prompts, val } from "./core.js";
 import { COOLDOWN_MS } from "./copyDefaults.js";
-import { copyFormattedChecked, copyTextChecked, playCopySound } from "./floatShared.js";
+import { copyTextChecked, playCopySound } from "./floatShared.js";
 import { dialogTokens, peekRotatedText, resolveVars, varsWindowPending } from "./promptVars.js";
-import { renderMarkdown } from "./markdown.js";
 import { activeView, layoutOf, miniMenu } from "./views.js";
 import { chainLock, chainMode, chainSel, onChainClick, setChainLock, setChainMode, toggleChainPick } from "./chain.js";
 import { autoPasteNow, showCopied } from "./tiles.js";
@@ -115,22 +114,6 @@ export async function copyTextWithVars(p, el, paste = false) {
     recordCopy(p.id);
     if (pasteAfter) await autoPasteNow(el);
     maybeCloseOnCopy();
-  }
-}
-
-// Copy formatted (context menu + editor): puts the Markdown text AND its rendered HTML on
-// the clipboard in one go. Placeholders go through resolveVars(), and the HTML comes from
-// the Markdown preview's own renderer, so the app has one Markdown interpretation.
-export async function copyFormattedPrompt(id) {
-  const p = prompts.find((x) => x.id === id);
-  if (!p) return;
-  const ok = await peekResolveCommit(
-    p,
-    (text) => copyFormattedChecked(invoke, text, renderMarkdown(text)).then(() => true, (e) => { errToast(e); return false; }),
-  );
-  if (ok) {
-    toast(t("copied"));
-    recordCopy(id);
   }
 }
 

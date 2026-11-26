@@ -151,6 +151,13 @@ ACTS = {
                   "document.querySelector('.move-pop .move-folder-row').click(); await sleep(300);"
                   "$('confirm-ok').click(); await sleep(400);",
     "editor": TILE_MENU + "document.querySelector('#ctx [data-act=\"edit\"]')?.click(); await sleep(500);",
+    # A prompt without a note: only the "+ Note" button shows and the text field takes the room.
+    "editor_nonote": TILE_MENU.replace("document.querySelector('#grid .tile[data-id]')", "document.querySelectorAll('#grid .tile[data-id]')[1]") + "document.querySelector('#ctx [data-act=\"edit\"]')?.click(); await sleep(500);",
+    # The colour dot beside the name: the editor with the palette popover open, and the view dialog
+    # with its own dot (closed, then open).
+    "editor_color": TILE_MENU + "document.querySelector('#ctx [data-act=\"edit\"]')?.click(); await sleep(500); $('modal-color-dot').click(); await sleep(300);",
+    "view_dialog": "(document.querySelector('.view-add-top') || document.querySelector('#views .view-btn')).click(); await sleep(400);",
+    "view_dialog_color": "(document.querySelector('.view-add-top') || document.querySelector('#views .view-btn')).click(); await sleep(400); $('view-color-dot').click(); await sleep(300);",
     "editor_long": TILE_MENU + "document.querySelector('#ctx [data-act=\"edit\"]')?.click(); await sleep(500);"
                    "const ta = $('modal-text'); ta.value = Array.from({ length: 60 }, (_, i) => 'Line ' + (i + 1) + ' of a long prompt').join(String.fromCharCode(10));"
                    "ta.dispatchEvent(new Event('input', { bubbles: true })); await sleep(400);",
@@ -221,6 +228,16 @@ ACTS = {
     # The composer with a 12 line prompt typed in: the tool buttons stack into rows beside the tall box.
     "composer_tall": "const core = await import('./core.js'); core.inputEl.value = Array.from({ length: 12 }, (_, i) => 'Line ' + (i + 1) + ' of a long prompt').join('\\n');"
                     "core.autoGrow(core.inputEl); await sleep(300);",
+    # A prompt past the maximum box height: the input scrolls and shows its thin scrollbar.
+    # Twenty views: the tabs that do not fit move behind the "More views" button, the active one stays.
+    "views_many": "const core = await import('./core.js'); const vw = await import('./views.js');"
+                  "core.settings.views = Array.from({ length: 20 }, (_, i) => ({ id: 'v' + i, name: 'View number ' + (i + 1), cols: 4, rows: 3, layouts: {}, color: i % 5 === 2 ? '#ef4444' : '', members: [] }));"
+                  "core.settings.active_view = 'v12'; vw.renderViews(); await sleep(300);",
+    "views_many_menu": "const core = await import('./core.js'); const vw = await import('./views.js');"
+                  "core.settings.views = Array.from({ length: 20 }, (_, i) => ({ id: 'v' + i, name: 'View number ' + (i + 1), cols: 4, rows: 3, layouts: {}, color: i % 5 === 2 ? '#ef4444' : '', members: [] }));"
+                  "core.settings.active_view = 'v12'; vw.renderViews(); await sleep(300); document.querySelector('#views .view-more').click(); await sleep(300);",
+    "composer_long": "const core = await import('./core.js'); core.inputEl.value = Array.from({ length: 40 }, (_, i) => 'Line ' + (i + 1) + ' of a very long prompt').join('\\n');"
+                     "core.autoGrow(core.inputEl); core.inputEl.scrollTop = 0; await sleep(300);",
 }
 # Area groups, so a review of one area shoots only its surfaces.
 GROUPS = {
@@ -231,7 +248,7 @@ GROUPS = {
     "@manager": ["manager.html:recs", "manager.html:recs_sel", "manager.html:shots", "manager.html:shots_off", "manager.html:recs_view", "manager.html:shots_view", "manager.html:shots_view_zoom"],
     "manager_shots": ["manager.html:shots"],
     "@snip": ["snipedit", "snip_edit_ocr", "snipdraw", "snipsel", "snipcrop", "sniptext", "sniptextsel"],
-    "@composer": ["main", "composer_tall"],
+    "@composer": ["main", "composer_tall", "composer_long"],
 }
 
 

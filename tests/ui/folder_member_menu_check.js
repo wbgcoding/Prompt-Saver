@@ -18,7 +18,7 @@ for (let i = src.indexOf("{", start); i < src.length; i++) {
 const cls = new Set();
 const sb = {
   memberMenu: { classList: { add: (c) => cls.add(c), remove: (c) => cls.delete(c), contains: (c) => cls.has(c) } },
-  dragOutOn: false, dragOutMod: "ctrlKey", memberDrag: null,
+  dragOutOn: false, dragOutMod: "altKey", memberDrag: null,
   gridEl: { addEventListener: (_t, f) => { sb.handler = f; } },
 };
 vm.createContext(sb);

@@ -431,7 +431,23 @@ export function openTileFolderPop(f, anchor) {
   if (fitTiles.length && boxW > 0 && boxH > 0) fitTilesShared(fitTiles, boxW, boxH);
 }
 
+// A small pill at the bottom of the window while a dragged tile hovers another tile's centre
+// without Shift: it names the key a new folder needs.
+let folderHintEl = null;
+function showFolderHint(on) {
+  if (!on && !folderHintEl) return;
+  if (!folderHintEl) {
+    folderHintEl = document.createElement("div");
+    folderHintEl.className = "folder-drag-hint";
+    folderHintEl.setAttribute("aria-hidden", "true");
+    document.body.appendChild(folderHintEl);
+  }
+  if (on) folderHintEl.textContent = t("folderDragHint");
+  folderHintEl.classList.toggle("show", on);
+}
+
 export function disarmFolder() {
+  showFolderHint(false);
   if (!folderArm) return;
   clearTimeout(folderArm.timer);
   folderArm.el.classList.remove("folder-arm", "folder-arming");
@@ -448,6 +464,14 @@ export function armFolderDrop(e) {
     Math.abs(e.clientX - (r.left + r.width / 2)) <= (r.width * zone) / 2 &&
     Math.abs(e.clientY - (r.top + r.height / 2)) <= (r.height * zone) / 2;
   if (!inside) return disarmFolder();
+  // A new folder needs Shift; dropping onto an existing folder tile works without a key, and a
+  // plain drop elsewhere just swaps the tiles.
+  if (!host.dataset.folderId && !e.shiftKey) {
+    disarmFolder();
+    if (host.dataset.id) showFolderHint(true);
+    return;
+  }
+  showFolderHint(false);
   if (folderArm && folderArm.el === host) return;
   disarmFolder();
   const arm = { el: host, armed: false, timer: 0 };

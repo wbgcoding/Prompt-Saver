@@ -79,12 +79,12 @@
   border: 1px solid var(--border);
   border-radius: var(--radius);
   outline: none;
-  overflow-y: auto;
-  scrollbar-width: none; /* no visible scrollbar; wheel/keys still scroll */
+  overflow-y: auto; /* autoGrow switches it to hidden while the text fits, so the bar shows only past the max height */
   transition: border-color var(--transition);
 }
 .input:focus { border-color: var(--accent); }
-.input::-webkit-scrollbar { display: none; width: 0; }
+/* A thin bar once the text outgrows the box (the themed global thumb applies). */
+.input::-webkit-scrollbar { width: 8px; }
 /* Fixed to --winctl-w so Save lines up under win-controls (same width). Holds at the default UI scale; the composer carries its
    own zoom (--composer-zoom) on top of that, so a non-default scale can still
    drift the two edges apart by a rounding pixel or two. */
@@ -361,6 +361,11 @@ body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal).over
 .modal-field-label { color: var(--muted); font-size: 12px; margin-bottom: -6px; }
 #modal-notes { display: flex; flex-direction: column; gap: 4px; }
 #modal-notes .modal-field-label { margin-bottom: 0; }
+/* Without a note the row is one small "+ Note" button, so the prompt text takes the freed
+   height; with a note (or after the click) the labelled field replaces the button. */
+#modal-notes .modal-notes-add { align-self: flex-start; }
+#modal-notes.collapsed > :not(.modal-notes-add) { display: none; }
+#modal-notes:not(.collapsed) > .modal-notes-add { display: none; }
 /* Counter left, mic right, one row right under the text field. The row is never
    hidden by script: it takes no room when both children are hidden. */
 .modal-text-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 0; }
@@ -399,8 +404,6 @@ body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal).over
 #modal.tall .md-wrap { flex: 1 1 auto; min-height: var(--ta-fit, 120px); }
 #modal.tall .md-wrap > .md-preview { max-height: none; }
 #modal.tall.history-open .md-wrap { flex: 0 1 auto; min-height: 96px; max-height: 26vh; }
-/* "Copy formatted" button under the rendered Markdown pane. */
-.modal-copy-formatted { align-self: flex-start; margin-top: 6px; }
 .md-preview::-webkit-scrollbar { width: var(--sb-width, 12px); }
 .md-preview::-webkit-scrollbar-thumb { background: var(--border); border-radius: 6px; border: 3px solid var(--surface-2); }
 .md-preview::-webkit-scrollbar-thumb:hover { background: var(--muted); }

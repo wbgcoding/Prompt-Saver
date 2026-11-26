@@ -607,13 +607,17 @@ VIDEO_PROBE = """
       }
     }
 
-    // 370: the overlay colour row's custom swatch opens the same shared
-    // colour popup the main window uses, and picking a hex both updates the
-    // live preview and shows on the swatch itself.
+    // 370 + 388: the overlay colour dot opens the palette popover; its custom swatch opens the
+    // same shared colour popup the main window uses, and picking a hex both updates the
+    // live preview and shows on the dot itself.
     {
       ovRows[textRowIdx].click();
       await sleep(30);
-      const customSwatch = document.querySelector('#ve-ov-editor .ve-swatches .swatch.custom');
+      const ovDot = document.querySelector('#ve-ov-editor .color-dot');
+      if (!ovDot) errs.push('388: no colour dot in the overlay colour field');
+      else ovDot.click();
+      await sleep(30);
+      const customSwatch = document.querySelector('.color-dot-pop:not(.hidden) .swatch.custom');
       if (!customSwatch) {
         errs.push('370: no custom-colour swatch in the overlay colour row');
       } else {
@@ -633,9 +637,9 @@ VIDEO_PROBE = """
           } else if (liveText.style.color !== 'rgb(63, 167, 150)') {
             errs.push('370: picking a custom colour did not update the live overlay preview, got ' + liveText.style.color);
           }
-          const freshSwatch = document.querySelector('#ve-ov-editor .ve-swatches .swatch.custom');
-          if (!freshSwatch || !freshSwatch.classList.contains('sel') || freshSwatch.style.background !== 'rgb(63, 167, 150)') {
-            errs.push('370: the custom swatch does not show the picked colour after the row refreshes');
+          const freshDot = document.querySelector('#ve-ov-editor .color-dot');
+          if (!freshDot || freshDot.style.background !== 'rgb(63, 167, 150)') {
+            errs.push('370: the colour dot does not show the picked colour after the row refreshes');
           }
           document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
           await sleep(30);
@@ -1308,7 +1312,10 @@ VIDEO_PROBE = """
       } else {
         textRowRem.click();
         await sleep(30);
-        const pick = document.querySelector('#ve-ov-editor .swatch[title="#ef4444"]');
+        const pickDot = document.querySelector('#ve-ov-editor .color-dot');
+        if (pickDot) pickDot.click();
+        await sleep(30);
+        const pick = document.querySelector('.color-dot-pop .swatch[title="#ef4444"]');
         if (!pick) {
           errs.push('392: no red swatch to pick for the remembered-colour check');
         } else {
@@ -1323,10 +1330,10 @@ VIDEO_PROBE = """
           // click handler flips VE.selOv when it already matches).
           document.getElementById('ve-ov-add-text').click();
           await sleep(30);
-          const selSwatch = document.querySelector('#ve-ov-editor .swatch.sel');
-          if (!selSwatch || selSwatch.title !== '#ef4444') {
+          const selDot = document.querySelector('#ve-ov-editor .color-dot');
+          if (!selDot || selDot.style.background !== 'rgb(239, 68, 68)') {
             errs.push('392: a new text overlay did not start with the remembered colour, got ' +
-              (selSwatch && selSwatch.title));
+              (selDot && selDot.style.background));
           }
         }
       }
@@ -2532,8 +2539,8 @@ def run_expert(browser, tmp):
     await until(() => overlayRows() === 4, 60);
     const font = fieldOf('Font');
     if (!font || font.value !== 'segoeui') errs.push('537: a new text overlay did not start with the fixed font segoeui, got ' + (font && font.value));
-    const sel = document.querySelector('#ve-ov-editor .swatch.sel');
-    if (!sel || String(sel.title).toLowerCase() !== '#ef4444') errs.push('537: a new text overlay did not use the remembered colour #ef4444, got ' + (sel && sel.title));
+    const sel = document.querySelector('#ve-ov-editor .color-dot');
+    if (!sel || sel.style.background !== 'rgb(239, 68, 68)') errs.push('537: a new text overlay did not use the remembered colour #ef4444, got ' + (sel && sel.style.background));
     document.getElementById('ve-ov-add-image').click();
     await until(() => overlayRows() === 5, 60);
     const opac = fieldOf('Opacity (%)');

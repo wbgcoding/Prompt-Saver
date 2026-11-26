@@ -5,7 +5,7 @@ import { applyChainToTile, chainMode, toggleChainPick } from "./chain.js";
 import { applyVideoPrefs, buildMediaBar, mediaKind } from "./media.js";
 import { fitText, FONTS } from "./fonts.js";
 import { FLAG_GATES } from "./expertConfig.js";
-import { applyCopySizeLevel, DRAG_OUT_MODS, fileUri, rotateBadgeLabel } from "./floatShared.js";
+import { applyCopySizeLevel, dragOutModKey, fileUri, rotateBadgeLabel } from "./floatShared.js";
 import { activeView, clearViewDropHover, dropTilesOnView, gridKeyOf, layoutOf, openGridSizeFor, openMiniMenu, renderGrid, resolveViewDropTarget, updateViewDropHover, viewsContaining } from "./views.js";
 import { dialogTokens, peekRotatedText } from "./promptVars.js";
 import { blockedByCooldown, copyTextWithVars, maybeCloseOnCopy, recordCopy } from "./copyFlow.js";
@@ -631,7 +631,7 @@ export function endDragVisuals() {
 // becomes a prompt); starting a drag is untouched, so a plain HTML5 dragstart hands the
 // prompt to the OS. A modifier is required because every drag source already owns its plain
 // drag: tiles reorder, library rows get placed on the grid, the pill moves its window.
-export const dragOutMod = () => DRAG_OUT_MODS[txt("dragOutModifier")] || "ctrlKey";
+export const dragOutMod = () => dragOutModKey(txt("dragOutModifier"));
 export const dragOutWired = new WeakSet();
 
 // A rotating prompt's peeked "next entry" text, prefetched on arm (see armDragOut) so
@@ -821,6 +821,8 @@ export async function placeTile(id, col, row) {
   return false;
 }
 
+let dragPoint = null; // the last pointer position of a tile drag, for the Shift key handlers
+
 export function wireTiles() {
   window.addEventListener("resize", () => {
     cancelAnimationFrame(fitRaf);
@@ -884,7 +886,8 @@ export function wireTiles() {
     drag.ghost.style.transform =
       `translate(${e.clientX - drag.offX}px, ${e.clientY - drag.offY}px)`;
     setHoverCell(cellAt(e.clientX, e.clientY));
-    armFolderDrop(e); // Hovering the middle of a tile offers a folder
+    dragPoint = { clientX: e.clientX, clientY: e.clientY };
+    armFolderDrop(e); // Hovering the middle of a tile with Shift held offers a folder
     // An already-placed tile (not a folder, not fresh from the library) can also be dropped on a
     // view tab above.
     if (flag("dragToView") && flag("multiView") && !drag.folderId && !drag.fromLibrary) {
@@ -893,6 +896,13 @@ export function wireTiles() {
       clearViewDropHover();
     }
   });
+  // Pressing or releasing Shift while the pointer rests over a tile centre arms or drops the folder.
+  const onShiftKey = (e) => {
+    if (e.key !== "Shift" || !drag || !drag.moved || drag.out || !dragPoint) return;
+    armFolderDrop({ ...dragPoint, shiftKey: e.shiftKey });
+  };
+  window.addEventListener("keydown", onShiftKey);
+  window.addEventListener("keyup", onShiftKey);
   window.addEventListener("pointerup", async (e) => {
     if (!drag) return;
     const { id, moved, el, ghost, folderId, viewTarget, viewTargetTitle } = drag;

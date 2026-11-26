@@ -276,15 +276,17 @@ body.noflag-showLibrary #library-btn { display: none; }
   box-shadow: inset 0 0 0 calc(var(--view-border, 3px) * 0.95) var(--active-view-color, transparent);
 }
 /* Trailing "+" that opens the add-view popup. */
-.view-add-top {
+.view-add-top, .view-more {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   padding: 5px 9px;
   color: var(--muted);
 }
-.view-add-top > svg { width: 17px; height: 17px; }
-.view-add-top:hover { color: var(--accent); }
+/* A tab that did not fit the strip: reachable through the "More views" menu instead. */
+.view-btn.view-overflow { display: none; }
+.view-add-top > svg, .view-more > svg { width: 17px; height: 17px; }
+.view-add-top:hover, .view-more:hover { color: var(--accent); }
 
 /* Drag feedback: the dragged tab fades, the tab under the cursor lights up.
    Everything the drop target paints stays INSIDE its own box: an outer ring or a
@@ -1002,6 +1004,27 @@ body.chain-mode:not(.grid-selecting) .tile .tile-select { opacity: 0; pointer-ev
   inherits: false;
   initial-value: 0turn;
 }
+/* The reminder that a new folder needs Shift: shown while a dragged tile rests on another
+   tile's centre without it. */
+.folder-drag-hint {
+  position: fixed;
+  left: 50%;
+  bottom: 76px;
+  z-index: 120;
+  max-width: min(92vw, 440px);
+  padding: 8px 14px;
+  background: var(--surface);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  font-size: 13px;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(-50%) translateY(8px);
+  transition: opacity var(--transition), transform var(--transition);
+}
+.folder-drag-hint.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 /* The tile a dragged one would be dropped INTO: same scrim, same mark, same reason.
    Everything is drawn INSIDE the tile: the cell clips anything larger. */
 .tile.folder-arm { border-color: var(--accent); }
