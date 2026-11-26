@@ -954,7 +954,7 @@ fn resolved_image_text_only_recognizes_a_non_empty_picture_with_the_switch_on() 
 // that no longer fits is replaced by empty text, which the picture-text backfill fills later.
 #[test]
 fn picture_recognition_never_runs_while_the_store_lock_is_held() {
-    let src = include_str!("../prompts.rs").replace("\r\n", "\n");
+    let src = prompts_source();
     for (name, locked_from) in [
         ("pub(crate) async fn add_prompt(", "    let prompt = {\n        let mut store = lock(&state);"),
         ("pub(crate) async fn update_prompt(", "    let updated = {\n        let mut store = lock(&state);"),
@@ -1739,7 +1739,7 @@ fn fn_body<'a>(src: &'a str, signature: &str) -> &'a str {
 
 #[test]
 fn adding_a_prompt_runs_copy_probe_and_ocr_off_the_runtime() {
-    let src = source!("../prompts.rs");
+    let src = prompts_source();
     for signature in ["async fn add_prompt(", "async fn update_prompt("] {
         let body = fn_body(&src, signature);
         let spawn = body.find("spawn_blocking").unwrap_or_else(|| panic!("{signature} spawns a blocking worker"));

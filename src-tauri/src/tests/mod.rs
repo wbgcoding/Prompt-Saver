@@ -51,6 +51,21 @@ fn import_export_source() -> String {
     .replace("\r\n", "\n")
 }
 
+// Prompts live in several part files; source-text checks read them as one text.
+fn prompts_source() -> String {
+    [
+        include_str!("../prompts_crud.rs"),
+        include_str!("../prompts_view.rs"),
+        include_str!("../prompts_files.rs"),
+        include_str!("../prompts_rec_sweep.rs"),
+        include_str!("../prompts_examples.rs"),
+        include_str!("../prompts_versions.rs"),
+        include_str!("../prompts_batch.rs"),
+    ]
+    .concat()
+    .replace("\r\n", "\n")
+}
+
 mod shots;
 mod asset_scope;
 mod ffmpeg_jobs;

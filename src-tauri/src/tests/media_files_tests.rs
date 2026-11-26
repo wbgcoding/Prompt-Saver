@@ -407,7 +407,7 @@ fn the_discard_sweep_and_restore_commands_run_off_the_main_thread() {
         let at = media.find(&format!("pub(crate) fn {name}(")).unwrap();
         assert!(media[..at].trim_end().ends_with("#[tauri::command(async)]"), "{name} must be an async command");
     }
-    let prompts = source!("../prompts.rs");
+    let prompts = prompts_source();
     let at = prompts.find("pub(crate) fn sweep_discarded_recordings_now(").unwrap();
     assert!(prompts[..at].trim_end().ends_with("#[tauri::command(async)]"));
 }

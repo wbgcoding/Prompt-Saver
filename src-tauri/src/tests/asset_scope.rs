@@ -200,7 +200,7 @@ fn the_scope_widens_only_after_a_write_succeeded() {
 // one vet it, and every backend door that hands a path to the user records it as picked.
 #[test]
 fn attachment_commands_vet_sources_and_pickers_record_grants() {
-    let prompts = include_str!("../prompts.rs").replace("\r\n", "\n");
+    let prompts = prompts_source();
     for name in ["pub(crate) async fn add_prompt(", "pub(crate) async fn update_prompt("] {
         let start = prompts.find(name).unwrap_or_else(|| panic!("{name} exists"));
         let body = &prompts[start..];
@@ -646,7 +646,7 @@ fn a_network_path_is_never_resolved_by_the_trust_checks() {
     let keys = &asset[asset.find("fn picked_keys").unwrap()..];
     let keys = &keys[..keys.find("\n}\n").unwrap()];
     assert!(keys.find("is_network_path").unwrap() < keys.find("canonicalize").unwrap(), "the network check comes before any resolving");
-    let prompts = include_str!("../prompts.rs").replace("\r\n", "\n");
+    let prompts = prompts_source();
     let race = &prompts[prompts.find("let open = |v: &str|").unwrap()..];
     assert!(race[..race.find("let media_source").unwrap()].contains("attachment_path_refused"), "the locked fallback applies the same gate as the staged path");
 }

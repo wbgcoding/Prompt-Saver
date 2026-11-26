@@ -70,7 +70,7 @@ fn the_apps_own_network_folders_pass_the_path_gate() {
 #[test]
 fn every_network_gate_that_can_meet_an_own_folder_asks_the_own_dir_rule() {
     let copy = source!("../copy.rs");
-    let prompts = source!("../prompts.rs");
+    let prompts = prompts_source();
     let video = video_editor_source();
     let images = source!("../images.rs");
     assert!(copy.contains("attachment_path_refused(&own_dirs"));
@@ -99,7 +99,7 @@ fn only_the_apps_own_store_files_are_refused_inside_the_data_folder() {
 
 #[test]
 fn an_update_does_not_re_vet_the_path_the_prompt_already_holds() {
-    let src = source!("../prompts.rs");
+    let src = prompts_source();
     let at = src.find("pub(crate) async fn update_prompt").unwrap();
     let body = &src[at..];
     let body = &body[..body.find("\n}\n").unwrap()];
@@ -333,7 +333,7 @@ fn an_attachment_path_naming_the_store_or_a_network_share_is_refused() {
     let _ = fs::remove_dir_all(&root);
 
     // Every path that stores or uses an attachment asks the gate before touching it.
-    let prompts = source!("../prompts.rs");
+    let prompts = prompts_source();
     for f in ["pub(crate) async fn update_prompt", "pub(crate) async fn add_prompt"] {
         let at = prompts.find(f).unwrap_or_else(|| panic!("{f}"));
         let body = &prompts[at..];

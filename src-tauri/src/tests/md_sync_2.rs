@@ -724,14 +724,14 @@ fn add_and_update_prompt_do_the_slow_work_before_the_insert_lock() {
         let b = a + src[a..].find(to).expect("end marker");
         src[a..b].to_string()
     };
-    let add = body("async fn add_prompt(", "// One example prompt as the frontend supplies it");
+    let add = body("async fn add_prompt(", "pub(crate) fn add_placed_prompt_core(");
     let insert_lock = add.rfind(concat!("let mut store = lock(&", "state);")).expect("insert lock");
     for call in ["staged_copies.stage(", "probe_media_meta(", "ocr_index_text(img"] {
         let at = add.find(call).unwrap_or_else(|| panic!("{call} missing"));
         assert!(at < insert_lock, "add_prompt must run {call} before taking the insert lock");
         assert!(!add[insert_lock..].contains(call), "add_prompt must not run {call} under the insert lock");
     }
-    let upd = body("async fn update_prompt(", "// List a prompt's version snapshots");
+    let upd = body("async fn update_prompt(", "// One example prompt as the frontend supplies it");
     let staged_end = upd.find("let updated = {").expect("locked section");
     for call in ["staged_copies.stage(", "probe_media_meta(", "ocr_index_text(img"] {
         assert!(upd[..staged_end].contains(call), "update_prompt must stage {call} before its locked section");
@@ -747,7 +747,7 @@ fn add_and_update_prompt_refuse_a_read_only_folder_before_staging() {
         let b = a + src[a..].find(to).expect("end marker");
         src[a..b].to_string()
     };
-    for (from, to) in [("async fn add_prompt(", "// One example prompt as the frontend supplies it"), ("async fn update_prompt(", "// List a prompt's version snapshots")] {
+    for (from, to) in [("async fn add_prompt(", "pub(crate) fn add_placed_prompt_core("), ("async fn update_prompt(", "// One example prompt as the frontend supplies it")] {
         let text = body(from, to);
         let gate = text.find("data_dir_write_blocked(&app)").unwrap_or_else(|| panic!("{from} has no read-only gate"));
         let stage = text.find("staged_copies.stage(").expect("staging call");
