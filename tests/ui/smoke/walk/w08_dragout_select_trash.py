@@ -519,10 +519,10 @@ SECTION = """\
         const seps = [...document.querySelectorAll('#ctx .ctx-sep')].filter((s) => getComputedStyle(s).display !== 'none');
         if (seps.length !== 3) out.errors.push('698: the tile menu has ' + seps.length + ' visible separators, expected 3');
         const shown = [...document.querySelectorAll('#ctx > button')].filter(ctxVisible);
-        // Order: use (copy, chain, select, favorite), change, place, remove.
+        // Order: use (copy, chain, favorite), change, place, remove.
         const order = shown.map((b) => b.dataset.act);
-        if (order.slice(0, 4).join(',') !== 'copy,chain,select,favorite') {
-          out.errors.push('698: the tile menu starts with ' + order.slice(0, 4).join(',') + ', expected copy,chain,select,favorite');
+        if (order.slice(0, 4).join(',') !== 'copy,chain,favorite,edit') {
+          out.errors.push('698: the tile menu starts with ' + order.slice(0, 4).join(',') + ', expected copy,chain,favorite,edit');
         }
         const lastBtn = shown[shown.length - 1];
         if (!lastBtn || lastBtn.dataset.act !== 'delete') {
@@ -605,17 +605,17 @@ SECTION = """\
         if (document.body.classList.contains('grid-selecting')) out.errors.push('699: a second Ctrl+click did not unselect the tile');
       }
     }
-    // 702: the type badge and the hotkey badge are 16px, and the tile tooltip carries a hotkey line.
+    // 702: the type badge and the hotkey badge icons are 14px, and the tile tooltip carries a hotkey line.
     {
       const typeSvg = document.querySelector('#grid .tile .tile-type svg');
       if (!typeSvg) {
         out.errors.push('702: no tile shows a type badge');
-      } else if (Math.round(typeSvg.getBoundingClientRect().width) !== 16) {
-        out.errors.push('702: the type badge icon is ' + typeSvg.getBoundingClientRect().width + 'px wide, expected 16');
+      } else if (Math.round(typeSvg.getBoundingClientRect().width) !== 14) {
+        out.errors.push('702: the type badge icon is ' + typeSvg.getBoundingClientRect().width + 'px wide, expected 14');
       }
       const hkSvg = document.querySelector('#grid .tile .tile-hotkey-badge svg');
-      if (hkSvg && Math.round(hkSvg.getBoundingClientRect().width) !== 16) {
-        out.errors.push('702: the hotkey badge icon is ' + hkSvg.getBoundingClientRect().width + 'px wide, expected 16');
+      if (hkSvg && Math.round(hkSvg.getBoundingClientRect().width) !== 14) {
+        out.errors.push('702: the hotkey badge icon is ' + hkSvg.getBoundingClientRect().width + 'px wide, expected 14');
       }
       const hkTile = gridTile('p0'); // fixture: carries the hotkey Ctrl+Shift+9
       const plainHk = gridTile('p2');

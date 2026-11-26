@@ -178,7 +178,7 @@ SECTION = """\
       if (varHoverTile) {
         await hover(varHoverTile, 90);
         const lenText = (document.querySelector('.tile-tip .tile-tip-len') || {}).textContent || '';
-        if (!/^[0-9][0-9,.]* chars/.test(lenText) || !/~[0-9][0-9,.]* tokens$/.test(lenText)) {
+        if (!/^[0-9][0-9,.]* chars$/.test(lenText)) {
           out.errors.push('the tile tooltip length readout looks wrong: "' + lenText + '"');
         }
         const varSpans = [...document.querySelectorAll('.tile-tip .tile-tip-body .var-token')];
