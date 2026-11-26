@@ -22,6 +22,15 @@ async function main() {
   const S = await import(pathToFileURL(path.join(root, "floatShared.js")).href);
   const en = (await import(pathToFileURL(path.join(root, "i18n", "en.js")).href)).default;
 
+  // ---- drag-out key: a missing or unknown stored name reads as Alt (Ctrl at a drop already means copy)
+  check("the drag-out default is alt", S.DRAG_OUT_DEFAULT, "alt");
+  check("a stored ctrl stays ctrl", S.dragOutModKey("ctrl"), "ctrlKey");
+  check("a stored shift stays shift", S.dragOutModKey("shift"), "shiftKey");
+  check("a stored alt is alt", S.dragOutModKey("alt"), "altKey");
+  check("no stored value reads as alt", S.dragOutModKey(undefined), "altKey");
+  check("an unknown stored value reads as alt", S.dragOutModKey("meta"), "altKey");
+  check("an inherited property name reads as alt", S.dragOutModKey("toString"), "altKey");
+
   // ---- copy text size level
   check("size factors", S.COPY_SIZE_FACTORS, { small: 0.6, medium: 0.8, large: 1 });
   check("a known level is kept (small)", S.normCopySizeLevel("small"), "small");

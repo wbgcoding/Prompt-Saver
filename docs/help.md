@@ -163,7 +163,7 @@ Copying is the sequence between clicking a tile and its text landing on the clip
 
 1. Click a tile once to copy.
 2. If auto-paste is switched on (off by default), click again quickly or press Enter to also paste.
-3. Ctrl-drag a tile onto another window to drop its text directly, with no clipboard round-trip.
+3. Alt-drag a tile onto another window to drop its text directly, with no clipboard round-trip.
 
 Chaining combines tiles clicked in a row into one clipboard entry instead of each overwriting the last. The chain button in the top bar starts a chain and the next tap ends it; "Start chain here" in a text tile's right-click menu starts one with that tile first. A chain survives switching apps; Ctrl+V in the app window ends it.
 
@@ -1030,7 +1030,7 @@ Kopieren ist der Ablauf zwischen dem Klick auf eine Kachel und dem Eintreffen ih
 
 1. Einmaliger Klick auf eine Kachel kopiert sie.
 2. Schneller zweiter Klick oder Enter fügt den Text zusätzlich ein, falls Auto-Einfügen eingeschaltet ist (standardmäßig aus).
-3. Strg-Ziehen einer Kachel auf ein anderes Fenster legt ihren Text direkt dort ab.
+3. Alt-Ziehen einer Kachel auf ein anderes Fenster legt ihren Text direkt dort ab.
 
 Verketten fasst nacheinander angeklickte Kacheln zu einem Eintrag in der Zwischenablage zusammen, statt dass jede die vorige überschreibt. Der Ketten-Button in der oberen Leiste startet eine Kette, der nächste Tipp beendet sie; „Kette hier starten“ im Rechtsklickmenü einer Textkachel beginnt eine mit dieser Kachel. Eine Kette übersteht den Wechsel in eine andere App; Strg+V im App-Fenster beendet sie.
 

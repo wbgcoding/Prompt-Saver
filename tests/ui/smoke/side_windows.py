@@ -119,15 +119,15 @@ FLOAT_PROBE = """
     // A pill reads the expert settings when it opens, so a feature switched on later
     // only reaches it through `settings-changed` -- without that, drag-out (and the
     // merge above) stay dead on every pill already on screen.
-    down({ screenX: 400, screenY: 400, ctrlKey: true });
+    down({ screenX: 400, screenY: 400, altKey: true });
     if (pill.draggable) errs.push('a pill armed a drag-out although the feature is off');
     up();
     await sleep(150);
     // Flip it exactly the way the main window does, then deliver the broadcast.
     await window.__TAURI__.core.invoke('set_ui_flag', { key: 'dragOut', enabled: true });
     window.__FIRE__('settings-changed');
-    await until(() => { down({ screenX: 400, screenY: 400, ctrlKey: true }); const on = pill.draggable; up(); return on; });
-    down({ screenX: 400, screenY: 400, ctrlKey: true });
+    await until(() => { down({ screenX: 400, screenY: 400, altKey: true }); const on = pill.draggable; up(); return on; });
+    down({ screenX: 400, screenY: 400, altKey: true });
     if (!pill.draggable) errs.push('switching drag-out on never reached a pill that was already open');
     else {
       const ev = new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() });

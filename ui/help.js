@@ -171,7 +171,7 @@ export const HELP_CONTENT = {
       howTo: [
         "Click a tile once to copy.",
         "If auto-paste is switched on (off by default), click again quickly or press Enter to also paste.",
-        "Ctrl-drag a tile onto another window to drop its text directly, with no clipboard round-trip.",
+        "Alt-drag a tile onto another window to drop its text directly, with no clipboard round-trip.",
       ],
       whatHappens:
         "Chaining combines tiles clicked in a row into one clipboard entry instead of each overwriting the last. The chain button in the top bar starts a chain and the next tap ends it; \"Start chain here\" in a text tile's right-click menu starts one with that tile first. A chain survives switching apps; Ctrl+V in the app window ends it.",
@@ -969,7 +969,7 @@ export const HELP_CONTENT = {
       howTo: [
         "Einmaliger Klick auf eine Kachel kopiert sie.",
         "Schneller zweiter Klick oder Enter fügt den Text zusätzlich ein, falls Auto-Einfügen eingeschaltet ist (standardmäßig aus).",
-        "Strg-Ziehen einer Kachel auf ein anderes Fenster legt ihren Text direkt dort ab.",
+        "Alt-Ziehen einer Kachel auf ein anderes Fenster legt ihren Text direkt dort ab.",
       ],
       whatHappens:
         "Verketten fasst nacheinander angeklickte Kacheln zu einem Eintrag in der Zwischenablage zusammen, statt dass jede die vorige überschreibt. Der Ketten-Button in der oberen Leiste startet eine Kette, der nächste Tipp beendet sie; „Kette hier starten“ im Rechtsklickmenü einer Textkachel beginnt eine mit dieser Kachel. Eine Kette übersteht den Wechsel in eine andere App; Strg+V im App-Fenster beendet sie.",

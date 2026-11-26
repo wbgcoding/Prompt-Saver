@@ -33,7 +33,7 @@ Everything the app does, grouped by what you use it for. The [README](../README.
 | **Prompt hotkeys** | Give a prompt its own global key combination that copies, and optionally pastes, from any app, with a small keyboard badge on its tile |
 | **Tray menu** | Copy a recent or favorite prompt straight from the tray, without opening the window; a filter field at the top searches every prompt as you type |
 | **Quick launcher** | The global hotkey opens a small search window over any app: type to find a prompt, Enter copies it |
-| **Drag-out** | Ctrl-drag a tile, library row or floating button into any other app to drop its text |
+| **Drag-out** | Alt-drag a tile, library row or floating button into any other app to drop its text |
 | **Folders** | Drag one floating button onto another, or one tile onto another with Shift held, and they merge into a folder that opens in place |
 | **Chaining** | Combine several prompts into one clipboard entry, with a strip that shows what each picked step needs and fills before you start it; the expert menu sets what goes between two steps |
 | **Copy history** | A tab of the library listing recent and most-used prompts, with optional timestamps and adjustable retention; with the watcher on it also records copies from other apps, filterable by source |

@@ -2096,7 +2096,7 @@ FOLDER_DRAGOUT_PROBE = """
       errs.push('the open folder rendered no members');
     } else {
       calls().length = 0;
-      tile.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, buttons: 1, ctrlKey: true }));
+      tile.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, buttons: 1, altKey: true }));
       window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0, buttons: 0 }));
       await until(() => calls().includes('copy_prompt'));
       if (!calls().includes('copy_prompt')) errs.push('a modifier-click without movement did not copy the member');

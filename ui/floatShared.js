@@ -9,6 +9,10 @@ export const COPIED_MS = 900; // "copied!" tile/pill flash duration
 export const RING_MIN = 8;    // smallest resize-ring thickness (px)
 export const RING_MAX = 60;   // largest resize-ring thickness (px)
 export const DRAG_OUT_MODS = { ctrl: "ctrlKey", alt: "altKey", shift: "shiftKey" };
+// The key that arms a drag into another app when none is stored. Alt, not Ctrl: Ctrl at a drop
+// on a view tab already means "copy there", and a stored choice always wins over this.
+export const DRAG_OUT_DEFAULT = "alt";
+export const dragOutModKey = (v) => DRAG_OUT_MODS[Object.hasOwn(DRAG_OUT_MODS, v) ? v : DRAG_OUT_DEFAULT];
 // "Copied!" text size: the share of the size that fits the tile or button.
 // A stored level outside the list reads as large.
 export const COPY_SIZE_FACTORS = { small: 0.6, medium: 0.8, large: 1 };

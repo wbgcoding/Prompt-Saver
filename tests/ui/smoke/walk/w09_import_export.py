@@ -213,7 +213,7 @@ SECTION = """\
     const offTile = gridTile('p1');
     if (offTile) {
       // Ships off: the modifier must not arm anything.
-      press(offTile, { ctrlKey: true });
+      press(offTile, { altKey: true });
       if (offTile.draggable) out.errors.push('a tile is drag-out armed although the feature is off');
       abort();
       await sleep(100);
@@ -266,7 +266,11 @@ SECTION = """\
       // Modifier drag: armed, and the payload is the raw text - placeholders included,
       // because filling them needs a dialog no drag can open.
       const varTile2 = gridTile('p1');
+      // Alt is the default key: Ctrl on a tile already selects it or copies it to a view.
       press(varTile2, { ctrlKey: true });
+      if (varTile2.draggable) out.errors.push('Ctrl armed a drag-out although Alt is the default key');
+      abort();
+      press(varTile2, { altKey: true });
       if (!varTile2.draggable) out.errors.push('the modifier did not arm the drag-out');
       const ev = fireDragStart(varTile2);
       const dropped = ev.dataTransfer.getData('text/plain');
@@ -293,7 +297,7 @@ SECTION = """\
       if (!fileTile) {
         out.errors.push('the file-backed prompt is missing from the grid');
       } else {
-        press(fileTile, { ctrlKey: true });
+        press(fileTile, { altKey: true });
         const fev = fireDragStart(fileTile);
         if (fev.dataTransfer.getData('text/plain') !== 'C:\\\\Notes\\\\brief.txt') {
           out.errors.push('a file prompt did not drop its path: ' + fev.dataTransfer.getData('text/plain'));
@@ -309,7 +313,7 @@ SECTION = """\
       if (!libRow) {
         out.errors.push('the library has no row for the drag-out check');
       } else {
-        press(libRow, { ctrlKey: true });
+        press(libRow, { altKey: true });
         if (!libRow.draggable) out.errors.push('a library row cannot be dragged out');
         if (!fireDragStart(libRow).dataTransfer.getData('text/plain')) {
           out.errors.push('a library row dropped no text');
@@ -320,7 +324,7 @@ SECTION = """\
       // Switching it off takes the whole behaviour with it - including on a tile that
       // is already wired up, which is the only way a stale drag could still fire.
       await setExpertFlag(DRAG_OUT, false);
-      press(varTile2, { ctrlKey: true });
+      press(varTile2, { altKey: true });
       if (varTile2.draggable) out.errors.push('the modifier still arms a drag-out after switching it off');
       if (!fireDragStart(varTile2).defaultPrevented) {
         out.errors.push('a drag-out was not refused after switching the feature off');

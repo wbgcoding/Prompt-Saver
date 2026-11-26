@@ -71,7 +71,7 @@ export const EXPERT_DROPDOWNS = {
   timeStyle: enumDropdown("timeStyle", "valTimeStyle", STYLE_OPTS, "short", "dynVars"),
   // Which key turns a press into a drag-out instead of the plain drag.
   dragOutModifier: enumDropdown("dragOutModifier", "valDragOutModifier",
-    [["ctrl", "keyCtrl"], ["alt", "keyAlt"], ["shift", "keyShift"]], "ctrl", "dragOut"),
+    [["ctrl", "keyCtrl"], ["alt", "keyAlt"], ["shift", "keyShift"]], "alt", "dragOut"),
   // Mode a NEW rotating prompt starts with (each prompt can still switch its
   // own mode afterward in the editor).
   rotateDefaultMode: enumDropdown("rotateDefaultMode", "valRotateDefaultMode",

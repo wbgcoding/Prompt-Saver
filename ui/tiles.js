@@ -5,7 +5,7 @@ import { applyChainToTile, chainMode, toggleChainPick } from "./chain.js";
 import { applyVideoPrefs, buildMediaBar, mediaKind } from "./media.js";
 import { fitText, FONTS } from "./fonts.js";
 import { FLAG_GATES } from "./expertConfig.js";
-import { applyCopySizeLevel, DRAG_OUT_MODS, fileUri, rotateBadgeLabel } from "./floatShared.js";
+import { applyCopySizeLevel, dragOutModKey, fileUri, rotateBadgeLabel } from "./floatShared.js";
 import { activeView, clearViewDropHover, dropTilesOnView, gridKeyOf, layoutOf, openGridSizeFor, openMiniMenu, renderGrid, resolveViewDropTarget, updateViewDropHover, viewsContaining } from "./views.js";
 import { dialogTokens, peekRotatedText } from "./promptVars.js";
 import { blockedByCooldown, copyTextWithVars, maybeCloseOnCopy, recordCopy } from "./copyFlow.js";
@@ -631,7 +631,7 @@ export function endDragVisuals() {
 // becomes a prompt); starting a drag is untouched, so a plain HTML5 dragstart hands the
 // prompt to the OS. A modifier is required because every drag source already owns its plain
 // drag: tiles reorder, library rows get placed on the grid, the pill moves its window.
-export const dragOutMod = () => DRAG_OUT_MODS[txt("dragOutModifier")] || "ctrlKey";
+export const dragOutMod = () => dragOutModKey(txt("dragOutModifier"));
 export const dragOutWired = new WeakSet();
 
 // A rotating prompt's peeked "next entry" text, prefetched on arm (see armDragOut) so
