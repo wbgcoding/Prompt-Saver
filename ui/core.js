@@ -3,7 +3,7 @@
 // Imports no feature module.
 
 import { DRAG_THRESHOLD_DEFAULT, INK_THRESHOLD_PCT, loadDblClickMs, UNDO_TOAST_MS } from "./copyDefaults.js";
-import { hexLuminance, inkFor, orderedInvoke, resolveLang, serialInvoke } from "./floatShared.js";
+import { inkShadowFor, orderedInvoke, readableInkFor, resolveLang, serialInvoke } from "./floatShared.js";
 import { LANGS, loadLang } from "./i18n.js";
 import { applyTerms } from "./terms.js";
 import { APP_NAME, FLAG_DEFAULTS } from "./brand.js";
@@ -424,23 +424,18 @@ export const TOAST_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-
 // sits just above the point where black and white reach the same contrast, so a colour that
 // white text only reaches with a shadow gets black text instead.
 export function readableInk(hex) {
-  if (hexLuminance(hex) === null) return "#fff";
-  if (!flag("autoInk")) return "#fff";
-  return inkFor(hex, INK_THRESHOLD_PCT / 100) === "#000000" ? "#000" : "#fff";
+  return readableInkFor(hex, { auto: flag("autoInk"), threshold: INK_THRESHOLD_PCT / 100 });
 }
 
-// White ink stays white up to the user's threshold (a deliberate look), but on a colour past
-// the contrast crossover it gets a dark halo so it reads. The halo can be switched off
-// (inkHalo) or dialed in strength (inkHaloStrength, percent); the second alpha keeps the same
-// ratio to the first at any strength.
-export const INK_HALO_RATIO = 0.7 / 0.85;
+// The halo rule is shared with the small windows (see inkShadowFor); here it reads the
+// main window's settings.
 export function inkShadow(hex) {
-  if (!flag("inkHalo")) return "none";
-  const l = hexLuminance(hex);
-  if (l === null || l <= 0.179 || readableInk(hex) !== "#fff") return "none";
-  const a1 = val("inkHaloStrength") / 100;
-  const a2 = Number((a1 * INK_HALO_RATIO).toFixed(2));
-  return `0 0 2px rgba(0, 0, 0, ${Number(a1.toFixed(2))}), 0 1px 3px rgba(0, 0, 0, ${a2})`;
+  return inkShadowFor(hex, {
+    auto: flag("autoInk"),
+    threshold: INK_THRESHOLD_PCT / 100,
+    halo: flag("inkHalo"),
+    haloStrength: val("inkHaloStrength"),
+  });
 }
 
 // Optional action: { label, onClick } adds a button and keeps the toast longer. `tint` (a

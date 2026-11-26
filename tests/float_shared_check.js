@@ -152,6 +152,15 @@ async function main() {
   try { await S.copyFormattedChecked(() => Promise.reject("boom"), "t", "h"); } catch (e) { thrown = e; }
   check("a rejected formatted copy reaches the caller", thrown, "boom");
 
+  // ---- shared ink rule
+  const rule = { auto: true, threshold: 0.25, halo: true, haloStrength: 75 };
+  check("white stays white below the threshold", S.readableInkFor("#303030", rule), "#fff");
+  check("black above the threshold", S.readableInkFor("#ffffff", rule), "#000");
+  check("rule off is always white", S.readableInkFor("#ffffff", { ...rule, auto: false }), "#fff");
+  check("no halo on a dark colour", S.inkShadowFor("#101010", rule), "none");
+  check("halo between the crossover and the threshold", S.inkShadowFor("#808080", rule), "0 0 2px rgba(0, 0, 0, 0.75), 0 1px 3px rgba(0, 0, 0, 0.62)");
+  check("halo off", S.inkShadowFor("#808080", { ...rule, halo: false }), "none");
+
   // ---- luminance and ink
   check("white", round(S.hexLuminance("#ffffff")), 1);
   check("black", S.hexLuminance("#000000"), 0);

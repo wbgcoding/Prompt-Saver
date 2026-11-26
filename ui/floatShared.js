@@ -779,6 +779,29 @@ export function inkFor(hex, cut = INK_CROSSOVER) {
   return l !== null && l > cut ? "#000000" : "#ffffff";
 }
 
+// The text ink for `hex` under the user's ink rule: "#fff" with the rule off (`auto` false),
+// otherwise black ("#000") only above `threshold` (a relative luminance, 0 to 1).
+export function readableInkFor(hex, { auto, threshold }) {
+  if (!auto) return "#fff";
+  return inkFor(hex, threshold) === "#000000" ? "#000" : "#fff";
+}
+
+// Ratio of the second halo layer's alpha to the first, at any halo strength.
+export const INK_HALO_RATIO = 0.7 / 0.85;
+
+// White ink stays white up to the threshold (a deliberate look), but on a colour past the
+// contrast crossover it gets a dark halo so it reads. `halo` switches the halo off,
+// `haloStrength` (percent) dials it. One rule for the main window and the small windows, so
+// the same colour gets the same ink everywhere.
+export function inkShadowFor(hex, { auto, threshold, halo, haloStrength }) {
+  if (!halo) return "none";
+  const l = hexLuminance(hex);
+  if (!(l > INK_CROSSOVER) || readableInkFor(hex, { auto, threshold }) !== "#fff") return "none";
+  const a1 = haloStrength / 100;
+  const a2 = Number((a1 * INK_HALO_RATIO).toFixed(2));
+  return `0 0 2px rgba(0, 0, 0, ${Number(a1.toFixed(2))}), 0 1px 3px rgba(0, 0, 0, ${a2})`;
+}
+
 // Black or white, whichever reads better on the given colour. Full 6-digit hex on purpose:
 // the result also feeds ffmpeg's colour parser, which does not expand 3-digit hex.
 export function contrastTextColor(hex) {

@@ -1,7 +1,8 @@
 // Theme mapping for the small always-on-top windows (pills, pill folders and the other satellite windows). They carry
 // their OWN tokens (floating.css), so a custom theme's colours are mapped onto them; a
 // floating button follows the main window's palette instead of the base theme's.
-import { hexLuminance, INK_CROSSOVER, inkFor, themeColorScheme } from "./floatShared.js";
+import { INK_THRESHOLD_PCT } from "./copyDefaults.js";
+import { inkShadowFor, readableInkFor, themeColorScheme } from "./floatShared.js";
 
 const FLOAT_THEME_MAP = {
   accent: "--pill-bg",
@@ -18,33 +19,15 @@ const FLOAT_HEX = /^#[0-9a-fA-F]{6}$/;
 // "Shadow strength"), kept fresh from two sources: the theme-changed event's
 // payload and one ink_prefs() fetch at module load (covers the window before
 // the first event arrives). Defaults match the backend's own shipped default.
-const INK_DEFAULTS = { auto: true, threshold: 25, halo: true, haloStrength: 75 };
+const INK_DEFAULTS = { auto: true, threshold: INK_THRESHOLD_PCT, halo: true, haloStrength: 75 };
 let INK = { ...INK_DEFAULTS };
 let lastTheme = null;
 let lastVars = null;
 let applied = false; // true once applyFloatTheme has run at least once
 
-// Relative luminance -> the ink that stays readable on `hex`. This module ships
-// to every satellite window, none of which load core.js (which has its own
-// readableInk on the same luminance helper).
-function readableInk(hex) {
-  if (!INK.auto) return "#fff";
-  return inkFor(hex, INK.threshold / 100) === "#000000" ? "#000" : "#fff";
-}
-
-// White ink stays white up to the user's threshold (a deliberate look), but
-// on a colour past the contrast crossover it gets a dark halo so it reads,
-// unless the halo is switched off (INK.halo) or dialed to a different
-// strength (INK.haloStrength, percent).
-const INK_HALO_RATIO = 0.7 / 0.85;
-function inkShadow(hex) {
-  if (!INK.halo) return "none";
-  const l = hexLuminance(hex);
-  if (!(l > INK_CROSSOVER) || readableInk(hex) !== "#fff") return "none";
-  const a1 = INK.haloStrength / 100;
-  const a2 = Number((a1 * INK_HALO_RATIO).toFixed(2));
-  return `0 0 2px rgba(0, 0, 0, ${Number(a1.toFixed(2))}), 0 1px 3px rgba(0, 0, 0, ${a2})`;
-}
+// The ink rule lives in floatShared.js (shared with core.js); these read the kept INK.
+const readableInk = (hex) => readableInkFor(hex, { auto: INK.auto, threshold: INK.threshold / 100 });
+const inkShadow = (hex) => inkShadowFor(hex, { auto: INK.auto, threshold: INK.threshold / 100, halo: INK.halo, haloStrength: INK.haloStrength });
 
 // Ink for a surface of its own colour (a floating button with a chosen colour):
 // the same rule the theme accent gets. Null when the colour is not a plain hex,
