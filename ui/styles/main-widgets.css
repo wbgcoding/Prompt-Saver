@@ -820,6 +820,27 @@ input[type="password"]::-ms-clear { display: none; }
   font-size: 9px; font-weight: 700; line-height: 1;
   pointer-events: none;
 }
+/* Row actions (edit, delete, restore and the like) of every long list: hidden at rest, shown
+   while the row is hovered, holds focus, is selected or is the active one. Touch screens have
+   no hover, so they always show them. The class sits on the action or on its container, always
+   a direct child of the row; hidden actions keep their place in the row and their tab stop,
+   so keyboard users still reach them (focus-within shows the group). */
+.row-acts { opacity: 0; pointer-events: none; transition: opacity var(--transition); }
+:hover > .row-acts,
+.hist-row:hover .row-acts,
+.hist-row:focus-within .row-acts,
+:focus-within > .row-acts,
+.active > .row-acts,
+.selected > .row-acts,
+.lib-selected > .row-acts,
+.is-active > .row-acts,
+.row-acts:focus-within,
+.row-acts.active,
+.row-acts.confirm,
+.row-acts[aria-pressed="true"] { opacity: 1; pointer-events: auto; }
+@media (hover: none) {
+  .row-acts { opacity: 1; pointer-events: auto; }
+}
 .clip-list { max-height: 66vh; overflow-y: auto; scrollbar-gutter: stable; display: flex; flex-direction: column; gap: 6px; }
 .clip-row { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
 .clip-time { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }

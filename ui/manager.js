@@ -680,12 +680,12 @@ function renderDiscarded() {
     size.textContent = fmtBytes(d.size, LANG);
     const restore = document.createElement("button");
     restore.type = "button";
-    restore.className = "ghost-btn";
+    restore.className = "ghost-btn row-acts";
     restore.textContent = t("videoDiscardedRestore");
     restore.addEventListener("click", () => restoreNames([d.name], true));
     const del = document.createElement("button");
     del.type = "button";
-    del.className = "ghost-btn mm-disc-del";
+    del.className = "ghost-btn mm-disc-del row-acts";
     del.textContent = t("videoDiscardedDeleteNow");
     del.addEventListener("click", () => deleteNow(d.name));
     li.append(name, size, restore, del);

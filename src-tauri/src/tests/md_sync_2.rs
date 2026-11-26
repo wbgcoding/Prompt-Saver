@@ -344,14 +344,12 @@ fn a_thousand_entries_cost_metadata_and_not_a_full_read_each_round() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-// Every identifier a rebrand may NOT quietly change. These literals are a
+// Every identifier that may NOT quietly change. These literals are a
 // deliberate second copy of brand.rs: an installation finds its data, its
 // autostart entry and its update source through them, so a refactor that moves
-// one has to fail here instead of in someone's %APPDATA%. tools/brand.js
-// rewrites this block (BRAND-PIN markers) when a different brand is stamped.
+// one has to fail here instead of in someone's %APPDATA%.
 #[test]
 fn brand_values_are_pinned() {
-    // BRAND-PIN-START
     assert_eq!(brand::DISPLAY_NAME, "Prompt Saver");
     assert_eq!(brand::SLUG, "prompt-saver");
     assert_eq!(brand::IDENTIFIER, "com.bgcoding.promptsaver");
@@ -371,7 +369,6 @@ fn brand_values_are_pinned() {
     assert!(conf.contains("\"identifier\": \"com.bgcoding.promptsaver\""));
     let js = include_str!("../../../ui/brand.js");
     assert!(js.contains("APP_NAME = \"Prompt Saver\";"));
-    // BRAND-PIN-END
     // The consts the app actually reads must be the ones pinned above.
     assert_eq!(AUTOSTART_KEY, brand::AUTOSTART_KEY);
     assert_eq!(DATA_FOLDER, brand::DATA_FOLDER);

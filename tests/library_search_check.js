@@ -45,6 +45,9 @@ async function main() {
     tagsOn: () => !!sb.FLAGS.tags,
     notesOn: () => !!sb.FLAGS.promptNotes,
     libQuery: "",
+    libIndexRequest: null,
+    libIndexedScores: null,
+    prompts: [],
     imageHitIds: new Set(),
     imageHitQuery: "",
     parseSearchQuery,
@@ -56,12 +59,46 @@ async function main() {
   vm.createContext(sb);
   vm.runInContext(
     pv.replace(/^export /gm, "") + "\n" + tagKeyLine.replace(/^export /, "") + "\n" + libCode.replace(/^export /gm, "")
-    + "\nthis.api = { fuzzyMaxTyposFor, editDistWithin, fuzzyTokens, fuzzyWordHit, libSearchScore, searchConditionMet, computeLibSearchScore, tagKey, libScoreCache };",
+    + "\nthis.api = { fuzzyMaxTyposFor, editDistWithin, fuzzyTokens, fuzzyWordHit, libSearchScore, searchConditionMet, computeLibSearchScore, tagKey, libScoreCache, prepareIndexedSearch, libraryRowScore, invalidateLibrarySearch };",
     sb
   );
   const api = sb.api;
 
   const setFlags = (o) => { sb.FLAGS = Object.assign({ fuzzySearch: false, tags: true, promptNotes: true, promptVars: true, choiceVars: true, dynVars: true }, o); };
+  if (process.argv.includes("--corpus")) {
+    const prompts = JSON.parse(fs.readFileSync(0, "utf8"));
+    const collator = new Intl.Collator("en");
+    const cases = [
+      "", " ", "editorial brief 000", "MÜNCHNER ÜBERBLICK 000", "0042", "rewrite the pas", "check the citations",
+      "check   the\tfacts", "preserve the formatting.", "citations -archive",
+      "tag:work", "-tag:draft", "tag:de tag:work überblick", "tag:fr -tag:work réunion",
+      "tag:ja 日本語", "tag:el σύντομη αναφορά", "münchner über", "straße",
+      "révision française", "café", "próximo capítulo", "revisão de conteúdo",
+      "verifica", "avant février", "nur für", "確認用", "stichpunkte", "questions complémentaires",
+      "fixtures/attachment-000", "attachment-00000.pdf", "-archive", "-formatting tag:en",
+      "var:audience", "-var:audience tag:en", "var:audience archive the out",
+      "unknown-term", "zirconium led", ["rewirte", { fuzzySearch: true }],
+      ["citations rewrite", { fuzzySearch: true }], ["tag:en outpt arcihve", { fuzzySearch: true }],
+      ["tag:de überblck", { fuzzySearch: true }], ["private reviewer", { promptNotes: false }],
+      ["work", { tags: false }], ["tag:work", { tags: false }],
+      ["var:audience", { choiceVars: false }],
+    ];
+    const results = cases.map((test) => {
+      const [query, flags] = Array.isArray(test) ? test : [test];
+      setFlags(flags || {});
+      sb.libQuery = query;
+      api.libScoreCache.clear();
+      const hits = prompts.map((p) => {
+        const { score, fuzzy, entryIndex, field } = api.libSearchScore(p);
+        return { name: p.name.toLowerCase(), hit: { id: p.id, score, fuzzy, entryIndex, field } };
+      }).filter(({ hit }) => hit.score > 0)
+        .sort((a, b) => b.hit.score - a.hit.score || collator.compare(a.name, b.name))
+        .map(({ hit }) => hit);
+      return { query, flags: sb.FLAGS, hits };
+    });
+    process.stdout.write(JSON.stringify(results));
+    return;
+  }
   const score = (p, q, flags, imageHits) => {
     setFlags(flags || {});
     sb.libQuery = q;
@@ -256,13 +293,59 @@ async function main() {
   api.libScoreCache.clear();
   sb.libQuery = "zzz";
   check("after the memo is cleared the new query scores", api.libSearchScore(pa).score, 0);
+
+  const calls = [], paints = [];
+  sb.invoke = (cmd, { query }) => new Promise((resolve) => calls.push({ cmd, query, resolve }));
+  sb.renderLibrary = ({ keepPlace }) => {
+    paints.push(keepPlace);
+    sb.libIndexedScores = sb.libIndexRequest.scores;
+    api.libScoreCache.clear();
+  };
+  sb.OPT.ocrIndex = false;
+  sb.libQuery = "first";
+  check("first query waits for Rust", api.prepareIndexedSearch(false), false);
+  check("a second render joins the pending lookup", api.prepareIndexedSearch(false), false);
+  sb.libQuery = "café";
+  check("an edited query starts a new lookup", api.prepareIndexedSearch(true), false);
+  check("one Rust call per query", calls.map(({ cmd, query }) => [cmd, query]),
+    [["search_prompts", "first"], ["search_prompts", "café"]]);
+  calls[0].resolve([{ id: "old", score: 120, fuzzy: false, entryIndex: 0 }]);
+  await new Promise(setImmediate);
+  check("outdated results do not redraw the list", paints, []);
+
+  calls[1].resolve([{ id: "hit", score: 40, fuzzy: true, entryIndex: 2, field: "variant" }]);
+  await new Promise(setImmediate);
+  check("the query response preserves the requested scroll behavior", paints, [true]);
+  check("indexed scores reach the row with fuzzy and rotation metadata",
+    api.libraryRowScore({ id: "hit" }), { id: "hit", score: 40, fuzzy: true, entryIndex: 2, field: "variant", q: "cafe", folded: true });
+  check("an ordinary prompt missing from the index response scores zero", api.libraryRowScore({ id: "miss", name: "Café" }), none);
+  check("a confidential prompt still uses its visible local fields", api.libraryRowScore({ id: "secret", name: "Café", secret: true }).score, 360);
+  check("rendering with the same query and prompts reuses the answer", api.prepareIndexedSearch(false), true);
+  api.invalidateLibrarySearch();
+  check("a prompt edit invalidates the cached lookup", api.prepareIndexedSearch(false), false);
+  calls[2].resolve(null);
+  await new Promise(setImmediate);
+  check("a failed backend lookup falls back to local scoring", api.libraryRowScore({ id: "local", name: "Café" }).score, 360);
+
+  sb.OPT.ocrIndex = true;
+  sb.libQuery = "lighthouse";
+  api.prepareIndexedSearch(false);
+  check("picture lookup runs alongside the Rust scorer", calls.slice(3).map(({ cmd }) => cmd),
+    ["search_prompts", "search_image_text"]);
+  calls[3].resolve([]);
+  calls[4].resolve(["photo"]);
+  await new Promise(setImmediate);
+  check("a recognized picture still supplies a last-resort match",
+    api.libraryRowScore({ id: "photo", name: "Screenshot" }),
+    { score: 90, fuzzy: false, entryIndex: 0, fromImage: true });
 }
 
 main().then(() => {
+  if (process.argv.includes("--corpus")) return;
   if (problems.length) {
     console.log(`${problems.length} problem(s):`);
     for (const p of problems) console.log(" - " + p);
     process.exit(1);
   }
   console.log(`library_search_check: ${count} assertions OK`);
-}).catch((e) => { console.log(e.stack || e); process.exit(1); });
+}).catch((e) => { console.error(e.stack || e); process.exit(1); });

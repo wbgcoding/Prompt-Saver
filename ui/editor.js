@@ -15,7 +15,7 @@ import { focusTile } from "./copyFlow.js";
 import { IMAGE_EXT, mediaKind } from "./media.js";
 import { stopVoice, voiceState, voiceTargetEl } from "./dictation.js";
 import { applyAutoBadge, applyRotateState, autoActiveIds, placeTile, pollMissingFiles, rotateReqs, rotateState } from "./tiles.js";
-import { refreshLastEdited, renderLibrary, trashPromptWithUndo } from "./library.js";
+import { invalidateLibrarySearch, refreshLastEdited, renderLibrary, trashPromptWithUndo } from "./library.js";
 import { maybeDupImportToast, maybeShowSimilarHint } from "./management.js";
 import { hotkeyClearX, openAllShortcuts, openLightbox } from "./windowChrome.js";
 import { attachSelectPicker } from "./selectpop.js";
@@ -734,7 +734,7 @@ export async function loadHistory(id) {
     expand.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg>';
     const restore = document.createElement("button");
     restore.type = "button";
-    restore.className = "ghost-btn hist-restore";
+    restore.className = "ghost-btn hist-restore row-acts";
     restore.textContent = t("historyRestore");
     restore.addEventListener("click", async () => {
       try {
@@ -745,6 +745,7 @@ export async function loadHistory(id) {
         if (p) {
           const pIdx = prompts.findIndex((x) => x.id === p.id);
           if (pIdx >= 0) prompts[pIdx] = p;
+          invalidateLibrarySearch();
           modal.name.value = p.name;
           modal.text.value = p.text;
           // The open editor must pick up the restored rotation entries too, or the
@@ -1052,7 +1053,7 @@ export function renderRotateEntries() {
     // a placeholder (the button's hint tooltip): both must stay live, not just on open.
     ta.addEventListener("input", () => { list[i] = ta.value; autoGrow(ta); renderRotateAutoBtn(); });
     const btns = document.createElement("div");
-    btns.className = "rotate-entry-btns";
+    btns.className = "rotate-entry-btns row-acts";
     const up = document.createElement("button");
     up.type = "button";
     up.className = "icon-btn rotate-entry-move";

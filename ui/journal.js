@@ -62,7 +62,7 @@ export function journalRow(p, meta, onClick) {
   const preview = p.file_path || p.text || "";
   if (preview && preview !== row.dataset.tipName) row.dataset.tipBody = preview;
   if (meta && meta.title) row.dataset.tipTimes = meta.title;
-  row.dataset.tipHint = t("journalRowHint");
+  row.dataset.tipHint = t("rowClickCopies");
   const rowMedia = mediaTipLine(p);
   if (rowMedia) row.dataset.tipMedia = rowMedia;
   const body = document.createElement("span");
@@ -98,7 +98,7 @@ export function journalRow(p, meta, onClick) {
   maybeBackfillMediaMeta(p, renderJournal);
   row.addEventListener("click", onClick);
   const edit = document.createElement("span");
-  edit.className = "icon-btn lib-edit";
+  edit.className = "icon-btn lib-edit row-acts";
   edit.title = t("edit");
   putIcon(edit, ICON_EDIT);
   edit.addEventListener("pointerdown", (e) => e.stopPropagation());
@@ -109,7 +109,7 @@ export function journalRow(p, meta, onClick) {
   // usage-count aggregate with no single copy_log row a delete could target.
   if (meta && meta.rowid != null) {
     const del = document.createElement("span");
-    del.className = "icon-btn journal-delete";
+    del.className = "icon-btn journal-delete row-acts";
     del.title = t("delete");
     del.setAttribute("aria-label", t("delete"));
     putIcon(del, ICON_TRASH);
@@ -246,7 +246,7 @@ export function journalClipRow(it) {
   row.dataset.tipName = t("sourceElsewhere");
   row.dataset.tipBody = it.text;
   row.dataset.tipTimes = fmtFull(it.ts);
-  row.dataset.tipHint = t("journalRowHint");
+  row.dataset.tipHint = t("rowClickCopies");
   const main = document.createElement("div");
   main.className = "clip-main";
   const time = document.createElement("span");
@@ -260,7 +260,7 @@ export function journalClipRow(it) {
   row.addEventListener("click", () => { copyTextChecked(invoke, it.text).then(() => toast(t("copied"))).catch((e) => errToast(e)); });
   makeKeyboardActivatable(row);
   const actions = document.createElement("div");
-  actions.className = "clip-actions";
+  actions.className = "clip-actions row-acts";
   const icon = (svg, label, onClick) => {
     const b = document.createElement("span");
     b.className = "icon-btn";

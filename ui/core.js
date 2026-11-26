@@ -5,8 +5,7 @@
 import { DRAG_THRESHOLD_DEFAULT, INK_THRESHOLD_PCT, loadDblClickMs, UNDO_TOAST_MS } from "./copyDefaults.js";
 import { createVideoEditorOpener, inkShadowFor, orderedInvoke, readableInkFor, resolveLang, serialInvoke } from "./floatShared.js";
 import { LANGS, loadLang } from "./i18n.js";
-import { applyTerms } from "./terms.js";
-import { APP_NAME, FLAG_DEFAULTS } from "./brand.js";
+import { APP_NAME } from "./brand.js";
 import { errMessage } from "./errors.js";
 import { rowsForScope as rowsForScopeRaw, sectionsForScopes as sectionsForScopesRaw, withShortcut as withShortcutRaw } from "./shortcuts.js";
 import { fitComposerTools } from "./composerTools.js";
@@ -265,8 +264,7 @@ export async function setLang(pref) {
 }
 // {app} stands for the product name in every translation, so no string spells it; callers
 // never pass it.
-export const t = (key) =>
-  applyTerms(String(DICT[key] ?? EN[key] ?? key).replaceAll("{app}", APP_NAME), LANG);
+export const t = (key) => String(DICT[key] ?? EN[key] ?? key).replaceAll("{app}", APP_NAME);
 
 // buildMediaBar (media.js) is shared with the floating pill, which has no synchronous access
 // to t(), so it takes resolved strings, not keys.
@@ -645,13 +643,8 @@ export function disarmButton(btn, label) {
   btn.textContent = label;
 }
 
-// A brand may ship a feature the other way round than this app does (see
-// brands/<slug>.json "flagDefaults"). A stored value always wins; the default only decides
-// what an untouched install starts with.
-export const shipsOn = (key) => {
-  const v = FLAG_DEFAULTS[key];
-  return typeof v === "boolean" ? v : !isOptFlag(key);
-};
+// A stored value always wins; the default only decides what an untouched install starts with.
+export const shipsOn = (key) => !isOptFlag(key);
 export const optFlag = (key) => (settings.ui_flags?.[key] ?? shipsOn(key)) === true;
 // Current state + label key, whichever kind of flag this is.
 export const flagState = (key) => (isOptFlag(key) ? optFlag(key) : flag(key));

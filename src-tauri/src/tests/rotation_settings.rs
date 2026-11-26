@@ -746,6 +746,7 @@ fn close_decision_returns_while_the_store_is_locked() {
         trash: Vec::new(),
         settings: Settings::default(),
         prompts_locked: false,
+        search_index: Default::default(),
         written: Default::default(),
     }));
     let held = store.lock().unwrap();
@@ -861,6 +862,7 @@ fn an_import_refreshes_the_close_handlers_tray_setting() {
             trash: Vec::new(),
             settings: Settings { minimize_to_tray: before, ..Settings::default() },
             prompts_locked: false,
+            search_index: Default::default(),
             written: Default::default(),
         };
         mirror_minimize_to_tray(&store.settings);
@@ -951,6 +953,7 @@ fn set_sync_dir_core_writes_without_holding_the_store_lock() {
         trash: Vec::new(),
         settings,
         prompts_locked: false,
+        search_index: Default::default(),
         written: Default::default(),
     });
     let saved = std::cell::Cell::new(0usize);

@@ -1303,7 +1303,7 @@ fn pending_result_file_survives_the_sweep_even_when_old() {
 pub(super) fn paired_fixture() -> Store {
     let mut settings = Settings::default();
     settings.migrate();
-    Store { prompts: Vec::new(), trash: Vec::new(), settings, prompts_locked: false, written: Default::default() }
+    Store { prompts: Vec::new(), trash: Vec::new(), settings, prompts_locked: false, search_index: Default::default(), written: Default::default() }
 }
 
 pub(super) fn paired_save<'a>(settings_fails: bool, rows_fail: bool, rows_called: &'a std::cell::Cell<bool>, undone: &'a std::cell::Cell<bool>) -> impl Fn(&Store, &Settings) -> bool + 'a {

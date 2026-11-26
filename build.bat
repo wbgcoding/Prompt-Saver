@@ -2,8 +2,7 @@
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
 
-rem Product identity. GENERATED - run `node tools/brand.js <brand>` to change it;
-rem the values live in brands\<brand>.json.
+rem Product identity. Keep in step with src-tauri/src/brand.rs.
 set "APP_NAME=Prompt Saver"
 set "APP_SLUG=prompt-saver"
 

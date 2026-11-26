@@ -297,7 +297,7 @@ fn tray_custom_menu_defaults_on_and_the_flag_turns_it_off() {
 // a unit test cannot stage deterministically. This pins the new contract instead.
 #[test]
 fn tray_open_prep_skips_while_the_custom_window_is_off_and_carries_the_plan_when_on() {
-    let mut store = Store { prompts: Vec::new(), trash: Vec::new(), settings: Settings::default(), prompts_locked: false, written: Default::default() };
+    let mut store = Store { prompts: Vec::new(), trash: Vec::new(), settings: Settings::default(), prompts_locked: false, search_index: Default::default(), written: Default::default() };
     store.settings.ui_flags.insert(ALLOW_SCREENSHOT_KEY.to_string(), true);
     let (plan, excluded) = tray_open_prep_from_store(&store, None).expect("custom window ships on");
     assert!(!excluded, "a window that may be captured is not excluded");
@@ -1317,7 +1317,7 @@ fn float_recall_queries_monitors_before_taking_the_store_lock() {
 fn the_tray_inputs_skip_the_plan_for_the_custom_window() {
     let mut prompts = sample_prompts();
     prompts[0].favorite = true;
-    let mut store = Store { prompts, trash: Vec::new(), settings: Settings::default(), prompts_locked: false, written: Default::default() };
+    let mut store = Store { prompts, trash: Vec::new(), settings: Settings::default(), prompts_locked: false, search_index: Default::default(), written: Default::default() };
     store.settings.ui_flags.insert(TRAY_CUSTOM_MENU_KEY.to_string(), true);
     let (_, plan, custom, _) = tray_inputs(&store);
     assert!(custom && plan.is_empty());

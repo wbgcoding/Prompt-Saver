@@ -1,6 +1,4 @@
-// Product identity. GENERATED: run `node tools/brand.js <brand>` to change it;
-// the values live in brands/<brand>.json. Nothing else in the Rust code may spell
-// the product name.
+// Product identity. Nothing else in the Rust code may spell the product name.
 //
 // These strings decide where an installation keeps its data and how Windows knows
 // the app. Changing one strands every existing install; brand_values_are_pinned in
@@ -24,9 +22,9 @@ pub const USER_AGENT: &str = "PromptSaver";
 /// GitHub `owner/name` the update check is pinned to.
 pub const REPO: &str = "wbgcoding/Prompt-Saver";
 
-// Historical identifiers. Empty means this brand never had one, so the matching
+// Historical identifiers. Empty means there never was one, so the matching
 // migration is skipped. They are frozen: a value here describes what an older
-// version of THIS product wrote, so it can never be re-derived from the name.
+// version wrote, so it can never be re-derived from the name.
 /// Store folder an earlier version used under %APPDATA%.
 pub const LEGACY_DATA_FOLDER: &str = "com.bgcoding.promptsaver";
 /// Autostart value name an earlier version registered.
@@ -34,9 +32,8 @@ pub const LEGACY_AUTOSTART_KEY: &str = "";
 /// File-name prefix of screenshots an earlier version saved.
 pub const LEGACY_SCREENSHOT_PREFIX: &str = "PromptSaver-";
 
-// What this brand calls the thing it stores. The backend only needs it for the few
-// English messages it hands back to the UI; every translated string is handled by
-// TERMS in ui/brand.js.
+// What the app calls the thing it stores. The backend only needs it for the few
+// English messages it hands back to the UI.
 /// Singular, lowercase.
 pub const ITEM: &str = "prompt";
 /// Plural, lowercase.

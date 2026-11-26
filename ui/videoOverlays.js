@@ -384,7 +384,7 @@ export const OV_X_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hi
 function ovRemoveButton(op) {
   const del = document.createElement("button");
   del.type = "button";
-  del.className = "icon-btn ve-ov-del";
+  del.className = "icon-btn ve-ov-del row-acts";
   del.innerHTML = OV_X_SVG;
   del.title = t("veOvRemove");
   del.setAttribute("aria-label", t("veOvRemove"));
@@ -434,7 +434,7 @@ export function renderClipList() {
     row.appendChild(label);
     const del = document.createElement("button");
     del.type = "button";
-    del.className = "icon-btn ve-op-del";
+    del.className = "icon-btn ve-op-del row-acts";
     del.innerHTML = OV_X_SVG;
     del.title = t("veOpRemove");
     del.setAttribute("aria-label", `${t("veOpRemove")}: ${op.name}`);

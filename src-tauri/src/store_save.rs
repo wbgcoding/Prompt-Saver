@@ -81,6 +81,7 @@ pub(crate) fn save_prompts(app: &AppHandle, store: &Store) -> bool {
         };
         if ok {
             drop_stale_fallback(&dir, "prompts.json");
+            store.sync_search_index();
             crate::asset_scope::allow_store_files(app, store);
             spawn_sync_write_all(app, store); // Prompt-folders-as-Markdown: no-op unless the feature is on
             return true;
@@ -93,6 +94,7 @@ pub(crate) fn save_prompts(app: &AppHandle, store: &Store) -> bool {
         let _ = app.emit("persist-failed", "prompts");
         return false;
     }
+    store.sync_search_index();
     crate::asset_scope::allow_store_files(app, store);
     spawn_sync_write_all(app, store);
     true
@@ -140,6 +142,7 @@ pub(crate) fn save_prompts_and_trash(app: &AppHandle, store: &Store) -> bool {
         };
         if ok {
             drop_stale_fallback(&dir, "prompts.json");
+            store.sync_search_index();
             crate::asset_scope::allow_store_files(app, store);
             spawn_sync_write_all(app, store); // Prompt-folders-as-Markdown mirrors prompts, same as save_prompts
             return true;

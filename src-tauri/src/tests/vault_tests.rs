@@ -365,7 +365,7 @@ fn a_failed_import_write_leaves_the_trash_rows_and_the_trash_list_as_they_were()
 
 #[test]
 fn a_backup_password_sealed_for_another_user_does_not_count_as_set() {
-    let mut store = Store { prompts: Vec::new(), trash: Vec::new(), settings: Settings::default(), prompts_locked: false, written: Default::default() };
+    let mut store = Store { prompts: Vec::new(), trash: Vec::new(), settings: Settings::default(), prompts_locked: false, search_index: Default::default(), written: Default::default() };
     assert_eq!(stored_backup_password(&store), None);
     // A DPAPI row from another PC or Windows user: present, but not readable here.
     store.settings.ui_texts.insert(BACKUP_PW_KEY.into(), format!("{ENC_PREFIX}AAAAAAAAAAAAAAAA"));

@@ -97,6 +97,7 @@ fn fixture_store() -> Store {
         trash: Vec::new(),
         settings: crate::Settings::default(),
         prompts_locked: false,
+        search_index: Default::default(),
         written: std::cell::RefCell::new(WrittenRows::new()),
     };
     store.settings.views.push(crate::View {

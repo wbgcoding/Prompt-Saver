@@ -595,21 +595,23 @@
               <span class="cols-label" data-i18n="sortBy">Sort</span>
               <select id="library-sort" class="lib-sort" data-i18n-aria="sortBy"></select>
             </label>
+            <div class="lib-toolbar-checks">
+              <!-- Archived prompts stay out of the list unless this is ticked (needs the archive feature). -->
+              <label class="head-check lib-archive-check"><input type="checkbox" id="library-archive"><span data-i18n="showArchived">Show archived</span></label>
+              <label class="head-check"><input type="checkbox" id="library-close-toggle"><span data-i18n="closeAfterCopy">Close after copy</span></label>
+            </div>
             <button id="library-view-toggle" type="button" class="head-toggle lib-view-toggle" aria-pressed="false" data-i18n-title="libraryTilesToggle"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span data-i18n="libraryTilesLabel">Tiles</span></button>
             <button id="library-select-btn" type="button" class="head-toggle" aria-pressed="false" data-i18n="selectMode">Select</button>
           </div>
           <div id="library-filter-rows" class="lib-filter-rows">
-            <!-- Type chips are additive (several at once); the colours sit on the same
-                 line, exactly as in the copy history. -->
-            <div class="journal-filters">
-              <div id="library-types" class="lib-types">
-                <button type="button" class="lib-type active" data-type="all" data-i18n="filterAll">All</button>
-                <button type="button" class="lib-type" data-type="image" data-i18n="filterImage">Image</button>
-                <button type="button" class="lib-type" data-type="video" data-i18n="filterVideo">Video</button>
-                <button type="button" class="lib-type" data-type="pdf" data-i18n="filterPdf">PDF</button>
-                <button type="button" class="lib-type" data-type="file" data-i18n="filterFile">File</button>
+            <!-- One type pick, the favourites star and the tag chips share this line. -->
+            <div class="lib-filter-pick">
+              <label class="head-sort lib-type-field">
+                <span class="cols-label" data-i18n="libTypeLabel">Type</span>
+                <select id="library-type" class="lib-sort" data-i18n-aria="libTypeLabel"></select>
+              </label>
+              <div class="lib-types">
                 <button id="library-fav" type="button" class="lib-type lib-fav-chip" data-i18n-title="favoritesOnly" data-i18n-aria="favoritesOnly">★</button>
-                <button id="library-archive" type="button" class="lib-type lib-archive-chip"><span id="library-archive-label">Archive</span></button>
               </div>
             </div>
             <!-- Tag filter chips + manager button (feature-gated via body.flag-tags) -->
@@ -645,9 +647,6 @@
                selected, updateBatchBar disables it otherwise. -->
           <button id="lib-batch-compare" type="button" class="ghost-btn" data-i18n="compareBtn">Compare</button>
           <button id="lib-batch-delete" type="button" class="ghost-btn danger-btn" data-i18n="delete">Delete</button>
-        </div>
-        <div id="library-foot" class="lib-foot">
-          <label class="head-check"><input type="checkbox" id="library-close-toggle"><span data-i18n="closeAfterCopy">Close after copy</span></label>
         </div>
       </div>
       <div id="library-panel-history" class="lib-panel hidden" role="tabpanel">
@@ -1245,7 +1244,7 @@
         <button id="rec-modal-more" class="ghost-btn" type="button" data-i18n="recMore" aria-haspopup="menu" aria-expanded="false">More…</button>
         <button id="rec-modal-edit" class="ghost-btn" type="button" data-i18n="recEdit">Video editor</button>
         <button id="rec-modal-save" class="ghost-btn" data-i18n="recSave">Save</button>
-        <button id="rec-modal-yes" class="primary-btn" data-i18n="recAttach">Attach as button</button>
+        <button id="rec-modal-yes" class="primary-btn" data-i18n="recAttach">Attach as tile</button>
       </div>
     </div>
     <!-- The rarer actions: editing, Save as, Copy and the save folder. -->

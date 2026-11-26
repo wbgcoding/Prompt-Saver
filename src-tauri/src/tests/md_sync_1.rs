@@ -609,6 +609,7 @@ fn sync_write_all_is_a_no_op_when_the_feature_is_off() {
         trash: Vec::new(),
         settings,
         prompts_locked: false,
+        search_index: Default::default(),
         written: Default::default(),
     };
     // No AppHandle in a unit test, so exercise the same guard sync_write_all()
@@ -742,7 +743,7 @@ fn sync_sweep_leaves_a_users_own_copy_of_one_of_our_files() {
 }
 
 pub(super) fn sync_apply_store(prompts: Vec<Prompt>, trash: Vec<Prompt>) -> Store {
-    Store { prompts, trash, settings: Settings::default(), prompts_locked: false, written: Default::default() }
+    Store { prompts, trash, settings: Settings::default(), prompts_locked: false, search_index: Default::default(), written: Default::default() }
 }
 
 pub(super) fn sync_apply(store: &mut Store, stem: &str, content: String, is_new: bool) -> (bool, bool) {

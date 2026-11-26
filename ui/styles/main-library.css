@@ -31,7 +31,7 @@
   align-items: flex-start;
   flex-wrap: wrap;
   gap: 10px;
-  padding: 10px 12px;
+  padding: 6px 10px;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--surface-2);
@@ -167,7 +167,9 @@
   border-radius: 50%;
   background: var(--dot-color, var(--border));
 }
-.lib-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.lib-body { display: flex; flex-direction: column; gap: 0; min-width: 0; flex: 1; }
+/* Name and first text line stack tightly so a row stays near 44px and more prompts fit. */
+.library-list .lib-name, .library-list .lib-text { line-height: 1.2; }
 .lib-thumb {
   width: 30px;
   height: 30px;
@@ -224,11 +226,6 @@
 /* Favorites filter chip in the search bar. */
 .lib-fav-chip { color: var(--muted); }
 .lib-fav-chip.active { background: #f5b301; border-color: #f5b301; color: #1a1a1a; }
-/* Show-archive filter chip: same idea, its own neutral accent. */
-.lib-archive-chip { color: var(--muted); }
-/* The tag glyph in front of the name; a pseudo-element keeps the chip text to the name alone. */
-#library-archive-label::before { content: "#"; opacity: 0.7; margin-inline-end: 1px; }
-.lib-archive-chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 /* Pinned searches: a pin button inside the search field pins the current query, tag
    filters and sort; pinned searches sit at the top of the recent-searches list. */
 .lib-q-wrap { position: relative; }
@@ -350,13 +347,22 @@
 .lib-toolbar { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
 .lib-toolbar > .lib-q-wrap { flex: 1 1 120px; min-width: 120px; }
 .lib-toolbar > .head-sort > .lib-sort { align-self: stretch; }
-.lib-filter-rows { display: flex; flex-direction: column; gap: 6px; }
+/* The two list options (Show archived, Close after copy) stack into one slot of the toolbar. */
+.lib-toolbar-checks { display: flex; flex-direction: column; justify-content: center; gap: 2px; flex: 0 0 auto; }
+/* One control height across the library and history headers: the search field, the dropdowns,
+   the toggles and the filter chips all share it, with their content centred. */
+.library-search { --ctl-h: 36px; }
+.lib-toolbar > *, .lib-type, .lib-filter-pick .lib-sort, .lib-tagbar .tag-chip, .journal-search-row > * {
+  min-height: var(--ctl-h);
+  box-sizing: border-box;
+}
+.lib-q-wrap .modal-input, .journal-search-row .modal-input { height: var(--ctl-h); padding-block: 0; }
+.lib-type, .lib-toolbar > .head-toggle { display: inline-flex; align-items: center; justify-content: center; }
+/* One line: the type pick and the star first, the tag chips take the rest and wrap on their own. */
+.lib-filter-rows { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.lib-filter-pick { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.lib-filter-rows > .lib-tagbar { flex: 1 1 0; min-width: 200px; }
 .lib-filter-rows.hidden { display: none; }
-/* Foot of the prompts tab: the compact options that apply to the whole list. */
-.lib-foot { display: flex; justify-content: flex-end; flex: 0 0 auto; }
-/* The list bleeds into the dialog padding so its scrollbar reaches the corner; with a foot
-   below it the bleed would run under the foot. */
-#library-panel-prompts .library-list { margin-bottom: 0; padding-bottom: 0; }
 #library-search.library-search { margin-bottom: 0; }
 .lib-sort {
   padding: 5px 30px 5px 8px;
@@ -477,10 +483,8 @@
   font-size: 16px;
   line-height: 1;
   cursor: pointer;
-  opacity: 0;
   transition: opacity var(--transition), color var(--transition), background var(--transition);
 }
-.search-suggest-item:hover .search-suggest-del, .search-suggest-item.active .search-suggest-del, .search-suggest-del:focus-visible { opacity: 1; }
 .search-suggest-del:hover { color: var(--danger); background: var(--surface); }
 /* Pin button before the x: shows on hover for a recent row, always lit for a pinned one. */
 .search-suggest-pin {
@@ -497,12 +501,10 @@
   background: transparent;
   color: var(--muted);
   cursor: pointer;
-  opacity: 0;
   transition: opacity var(--transition), color var(--transition), background var(--transition);
 }
-.search-suggest-item:hover .search-suggest-pin, .search-suggest-item.active .search-suggest-pin, .search-suggest-pin:focus-visible { opacity: 1; }
 .search-suggest-pin:hover { color: var(--accent); background: var(--surface); }
-.search-suggest-item[data-pinned="1"] .search-suggest-pin { opacity: 1; color: var(--accent); }
+.search-suggest-item[data-pinned="1"] .search-suggest-pin { color: var(--accent); }
 .search-suggest-item[data-pinned="1"] .search-suggest-text { flex: 0 1 auto; }
 .search-suggest-tags {
   flex: 1 1 auto;

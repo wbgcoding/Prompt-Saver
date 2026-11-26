@@ -316,7 +316,7 @@ export const HELP_CONTENT = {
         "\"Resize\" changes the image's real pixel size; \"Show original\" (or V) shows the untouched capture while held, a tap locks it.",
         "Undo/redo steps back through edits.",
         "Edits reach the clipboard as you make them: half a second after the last change the edited image is copied, so you can paste it right away.",
-        "The bottom bar saves the shot as a file in the format you pick, turns it into a button or starts a new screenshot.",
+        "The bottom bar saves the shot as a file in the format you pick, turns it into a tile or starts a new screenshot.",
         "\"Close\" (also ESC) keeps the result; with unsaved edits it asks first.",
       ],
       whatHappens:
@@ -976,32 +976,32 @@ export const HELP_CONTENT = {
         "Die Kachel wie gewohnt kopieren: sie liefert immer den nächsten Eintrag, ohne zu fragen, welchen.",
       ],
       whatHappens:
-        "Ein kleines Badge wie „2/5“ zählt auf einer Raster-Kachel, einem schwebenden Button und einem Mitglied eines Desktop-Ordners hoch; ein Raster-Ordner-Mitglied zeigt nur sein Dateityp-Symbol. Im Reihenfolge-Modus zeigt es die Position, im Misch-Modus zählt es die Ziehungen im aktuellen Durchlauf und beginnt wieder bei 1, sobald jeder Text einmal drankam. Der Zählerstand übersteht Neustarts und vollständige Sicherungen; ein CSV- oder TXT-Import startet die neue Kachel beim ersten Text. Wird die Rotation ausgeschaltet, bleiben alle Texte erhalten, genutzt wird nur der erste, bis sie wieder an ist. Mit „Beim Einfügen rotieren“ wechselt eine Kachel auch bei jedem echten Einfügen zum nächsten Text, nicht nur beim Kopieren.",
+        "Ein kleines Badge wie „2/5“ zählt auf einer Raster-Kachel, einem Schwebeknopf und einem Mitglied eines Desktop-Ordners hoch; ein Raster-Ordner-Mitglied zeigt nur sein Dateityp-Symbol. Im Reihenfolge-Modus zeigt es die Position, im Misch-Modus zählt es die Ziehungen im aktuellen Durchlauf und beginnt wieder bei 1, sobald jeder Text einmal drankam. Der Zählerstand übersteht Neustarts und vollständige Sicherungen; ein CSV- oder TXT-Import startet die neue Kachel beim ersten Text. Wird die Rotation ausgeschaltet, bleiben alle Texte erhalten, genutzt wird nur der erste, bis sie wieder an ist. Mit „Beim Einfügen rotieren“ wechselt eine Kachel auch bei jedem echten Einfügen zum nächsten Text, nicht nur beim Kopieren.",
       settings: ["Rotation, Standard Reihenfolge oder Mischen, Badge, maximale Rotationstexte, beim Einfügen rotieren: Expertenmenü → Funktionen → Rotation. Der Schalter pro Kachel steht im Editor unter „Erweiterte Optionen“."],
     },
     {
       section: "features",
-      title: "Schwebende Buttons",
-      whatItIs: "Schwebende Buttons sind kleine, immer im Vordergrund liegende Kopier-Buttons außerhalb des Hauptfensters, über jeder anderen App.",
+      title: "Schwebeknöpfe",
+      whatItIs: "Schwebeknöpfe liegen immer im Vordergrund, außerhalb des Hauptfensters, über jeder anderen App, und kopieren mit einem Klick.",
       howTo: [
-        "Rechtsklick auf eine Kachel, dann „Schwebenden Button anzeigen“, um sie als schwebenden Button anzuheften.",
-        "Den schwebenden Button ziehen, um ihn zu bewegen; Rechtsklick für Größe, Bearbeiten oder Entfernen.",
+        "Rechtsklick auf eine Kachel, dann „Schwebeknopf anzeigen“, um sie als Schwebeknopf anzuheften.",
+        "Den Schwebeknopf ziehen, um ihn zu bewegen; Rechtsklick für Größe, Bearbeiten oder Entfernen.",
       ],
-      whatHappens: "Positionen bleiben nach Neustarts erhalten. Ein Button, dessen gespeicherter Bildschirm nicht mehr angeschlossen ist, öffnet sich auf dem Hauptbildschirm, als geparkt markiert, und springt von selbst zurück, sobald dieser Bildschirm wieder da ist. Eine Aktion im Expertenmenü holt alle schwebenden Fenster auf einmal auf den Hauptbildschirm.",
-      settings: ["Schwebende Buttons: Expertenmenü → Funktionen → Schwebende Buttons & Ordner", "Lange geparkte Buttons ausblenden, alle zurückholen: Expertenmenü → Funktionen → Schwebende Buttons & Ordner"],
+      whatHappens: "Positionen bleiben nach Neustarts erhalten. Ein Schwebeknopf, dessen gespeicherter Bildschirm nicht mehr angeschlossen ist, öffnet sich auf dem Hauptbildschirm, als geparkt markiert, und springt von selbst zurück, sobald dieser Bildschirm wieder da ist. Eine Aktion im Expertenmenü holt alle schwebenden Fenster auf einmal auf den Hauptbildschirm.",
+      settings: ["Schwebeknöpfe: Expertenmenü → Funktionen → Schwebeknöpfe & Ordner", "Lange geparkte Schwebeknöpfe ausblenden, alle zurückholen: Expertenmenü → Funktionen → Schwebeknöpfe & Ordner"],
     },
     {
       section: "features",
       title: "Ordner",
       whatItIs: "Dieselbe Geste gruppiert an zwei Stellen: ein Element auf ein gleichartiges ziehen, um es in einen Ordner aufzunehmen.",
       howTo: [
-        "Einen schwebenden Button auf einen anderen ziehen, um einen Ordner auf dem Desktop zu bilden.",
+        "Einen Schwebeknopf auf einen anderen ziehen, um einen Ordner auf dem Desktop zu bilden.",
         "Im Hauptfenster eine Kachel auf eine andere ziehen, um einen Ordner im Raster zu bilden.",
         "Ein Mitglied wieder herausziehen, um es freizugeben.",
       ],
       whatHappens:
         "Ein Ordner liegt dort, wo er angelegt wurde, im Raster oder auf dem Desktop. Ein Desktop-Ordner zeigt bis zu vier Vorschauen seiner Mitglieder und eine Anzahl. Ein Raster-Ordner zeigt seine Mitglieder als kleine Karten, mit Namen, wo Platz ist, und eine Zähl-Plakette in der Ecke. Das Herausziehen eines Mitglieds gibt es frei, und der Ordner löst sich auf, sobald nur noch eines übrig ist. Eine Kachel gehört immer nur zu einem Raster-Ordner gleichzeitig.",
-      settings: ["Ordner: Expertenmenü → Funktionen → Schwebende Buttons & Ordner"],
+      settings: ["Ordner: Expertenmenü → Funktionen → Schwebeknöpfe & Ordner"],
       sketches: ["folderTypes"],
     },
     {
@@ -1090,7 +1090,7 @@ export const HELP_CONTENT = {
         "„Größe ändern“ ändert die echte Pixelgröße des Bildes; „Original zeigen“ (oder V) zeigt die unbearbeitete Aufnahme, solange gedrückt, ein Tippen hält sie fest.",
         "Mit Rückgängig/Wiederholen schrittweise durch die Bearbeitungen gehen.",
         "Änderungen landen sofort in der Zwischenablage: eine halbe Sekunde nach der letzten Änderung wird das bearbeitete Bild kopiert und lässt sich direkt einfügen.",
-        "Die untere Leiste speichert den Screenshot als Datei im gewählten Format, macht ihn zum Button oder startet einen neuen Screenshot.",
+        "Die untere Leiste speichert den Screenshot als Datei im gewählten Format, macht ihn zur Kachel oder startet einen neuen Screenshot.",
         "„Schließen“ (auch ESC) übernimmt das Ergebnis; bei ungespeicherten Änderungen fragt der Editor vorher.",
       ],
       whatHappens:
@@ -1279,7 +1279,7 @@ export const HELP_CONTENT = {
         "Das Häkchen „Nach dem Kopieren schließen“ unten in der Bibliothek entscheidet, ob Kopieren die Bibliothek schließt, und merkt sich die Wahl.",
         "Das Menü zum Bearbeiten, auf das Raster Ziehen, Taggen oder Löschen nutzen.",
         "Eine Suche mit dem Stecknadel-Button im Feld anheften: Sie bleibt oben in den letzten Suchen, samt Tag-Filter und Sortierung.",
-        "Der Knopf „Kacheln“ neben dem Sortieren wechselt zu großen Vorschaukacheln.",
+        "Der Button „Kacheln“ neben dem Sortieren wechselt zu großen Vorschaukacheln.",
         "Zwei Zeilen auswählen und in der Auswahlleiste „Vergleichen“ klicken, um beide nebeneinander mit markierten Unterschieden zu sehen.",
       ],
       whatHappens:
@@ -1365,7 +1365,7 @@ export const HELP_CONTENT = {
       ],
       whatHappens: "Das Ausblenden eines Buttons blendet ihn nur aus; die Funktion dahinter läuft weiter über ihr eigenes Tastenkürzel oder ihren Menüeintrag.",
       settings: [
-        "Bibliotheksknopf und Doppelklick auf die Leisten-Buttons: Expertenmenü → System & Daten → Werkzeugleiste; Logo, Titel und Leisten-Buttons: Rechtsklick auf die obere Leiste.",
+        "Bibliotheks-Button und Doppelklick auf die Leisten-Buttons: Expertenmenü → System & Daten → Werkzeugleiste; Logo, Titel und Leisten-Buttons: Rechtsklick auf die obere Leiste.",
         "Schnelle Rastergrößen-Steuerung und sie erst beim Überfahren zeigen, mehrere Ansichten: Expertenmenü → Funktionen → Ansichten und Schnellraster",
       ],
     },
@@ -1509,7 +1509,7 @@ export const HELP_CONTENT = {
         "Eine Kachel dort wiederherstellen oder sie durch die Aufbewahrungsdauer automatisch löschen lassen.",
       ],
       whatHappens:
-        "Die Aufbewahrungsdauer wird in Tagen festgelegt; null bedeutet für immer behalten. Das Wiederherstellen setzt die Kachel in die erste freie Zelle der aktiven Ansicht, nicht zwingend in die ursprüngliche Ansicht oder Zelle. Schwebender Button, Ordner-Mitgliedschaft und Hotkey von vorher kommen nicht zurück; die müssen neu eingerichtet werden.",
+        "Die Aufbewahrungsdauer wird in Tagen festgelegt; null bedeutet für immer behalten. Das Wiederherstellen setzt die Kachel in die erste freie Zelle der aktiven Ansicht, nicht zwingend in die ursprüngliche Ansicht oder Zelle. Schwebeknopf, Ordner-Mitgliedschaft und Hotkey von vorher kommen nicht zurück; die müssen neu eingerichtet werden.",
       settings: ["Papierkorb-Aufbewahrung: Expertenmenü → System & Daten → Daten & Wartung"],
     },
     {

@@ -33,7 +33,7 @@ function fakeEl() {
   const el = {
     children: [], style: { setProperty() {} }, dataset: {}, scrollTop: 0, textContent: "", title: "",
     classList: { toggle() {}, add() {}, remove() {}, contains: () => false },
-    setAttribute() {}, remove() {}, querySelector: () => null,
+    setAttribute() {}, remove() {}, querySelector: () => null, closest() { return el; },
     appendChild(c) { el.children.push(...(c.isFrag ? c.children : [c])); return c; },
   };
   let html = "";
@@ -53,16 +53,18 @@ function pagedRender() {
     document: { createDocumentFragment: () => ({ isFrag: true, children: [], appendChild(c) { this.children.push(c); } }), createElement: () => fakeEl() },
     IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} },
     prompts: Array.from({ length: 1000 }, (_, i) => ({ id: `p${i}`, name: `n${i}` })),
-    archiveTagName: () => "arch", t: (k) => k, libScoreCache: new Map(), fillLibrarySort() {}, syncLibraryCols() {},
+    archiveTagName: () => "arch", t: (k) => k, libScoreCache: new Map(), fillLibrarySort() {}, fillLibraryType() {}, syncLibraryCols() {},
     makeVideoObserver: () => ({ disconnect() {} }), makeTileImgObserver: () => ({ disconnect() {} }),
     flag: () => false, val: () => 100, libViewMode: "list", renderTagFilter() {}, libMatches: () => true,
     updateLibraryCount() {}, sortLibraryItems() {}, layoutOf: () => ({}), activeView: () => ({ id: "v" }),
     foldersOfView: () => [], libQuery: "", tagsOn: () => false, buildLibRow: (p) => ({ id: p.id }),
+    LIB_INDEX_THRESHOLD: 300, prepareIndexedSearch: () => false,
   };
   vm.createContext(sandbox);
   const code = [
     "const LIB_PAGE = 200; let libItems = [], libShown = 0, libCtx = null, libById = new Map(), libMoreObs = null;",
-    "let libDisplayOrder = [], _libObs = null, _activeVidObs = null, _tileImgObs = null;",
+    "let libDisplayOrder = [], _libObs = null, _activeVidObs = null, _tileImgObs = null, libIndexedScores = null;",
+    "function invalidateLibrarySearch() {}",
     stripExport(extractBlock(librarySrc, "export function renderLibrary(")),
     extractBlock(librarySrc, "function appendLibRows("),
     "this.api = { renderLibrary, appendLibRows, shown: () => libShown };",
@@ -93,6 +95,16 @@ function checkKeepPlace() {
   check(fewer.api.shown() === 250, `keepPlace clamps to the remaining items (got ${fewer.api.shown()})`);
   // Callers that pass something else than an options object (tag bar, debounce) still work.
   check((() => { try { api.renderLibrary(undefined); api.renderLibrary({}); return true; } catch { return false; } })(), "renderLibrary accepts no options");
+  const threshold = pagedRender();
+  let requests = 0;
+  threshold.sandbox.prepareIndexedSearch = () => { requests++; return false; };
+  threshold.sandbox.libQuery = "match";
+  threshold.sandbox.prompts.length = 300;
+  threshold.api.renderLibrary();
+  check(requests === 0 && threshold.api.shown() === 200, "300 prompts render with local scores");
+  threshold.sandbox.prompts.push({ id: "301" });
+  threshold.api.renderLibrary();
+  check(requests === 1, "301 prompts request indexed scores");
 }
 
 // ---- 150: opening the library starts both reads at once
@@ -108,7 +120,7 @@ async function checkOpenParallel() {
     $: (id) => (id === "library-btn" ? { addEventListener: (_, fn) => { handler = fn; } } : el()),
     refreshLastEdited: slow, refreshClipInbox: slow,
     libPresetQuery: null, libTypes: new Set(), libSelected: new Set(), libraryEl: { classList: { remove() {} } },
-    typeFilterOf: () => [], paintTypeChips() {}, syncLibViewMode() {}, syncLibraryToggle() {}, setLibraryTab() {},
+    typeFilterOf: () => [], paintTypeChips() {}, fillLibraryType() {}, syncLibViewMode() {}, syncLibraryToggle() {}, setLibraryTab() {},
     libraryTab: "history", flag: () => false,
   };
   vm.createContext(sandbox);

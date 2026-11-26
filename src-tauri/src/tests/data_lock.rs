@@ -349,6 +349,7 @@ fn the_first_save_after_forgetting_the_row_map_still_deletes_a_removed_prompt() 
         trash: Vec::new(),
         settings: Settings::default(),
         prompts_locked: false,
+        search_index: Default::default(),
         written: std::cell::RefCell::new(written),
     };
     store.forget_written_rows();
@@ -1425,7 +1426,7 @@ fn a_half_copied_takeover_reports_what_already_landed() {
 }
 
 fn blank_store() -> Store {
-    Store { prompts: Vec::new(), trash: Vec::new(), settings: Settings::default(), prompts_locked: false, written: std::cell::RefCell::new(WrittenRows::new()) }
+    Store { prompts: Vec::new(), trash: Vec::new(), settings: Settings::default(), prompts_locked: false, search_index: Default::default(), written: std::cell::RefCell::new(WrittenRows::new()) }
 }
 
 // The takeover reload's build runs the trash and orphan-file sweeps, and the orphan sweep asks

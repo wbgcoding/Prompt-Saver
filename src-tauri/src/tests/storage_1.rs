@@ -111,6 +111,7 @@ fn import_folder_files_appends_a_prompt_with_tags_note_and_variants() {
         trash: Vec::new(),
         settings: Settings::default(),
         prompts_locked: false,
+        search_index: Default::default(),
         written: Default::default(),
     };
     let path = sub.join("Cake.txt");

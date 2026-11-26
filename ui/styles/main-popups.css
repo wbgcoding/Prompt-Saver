@@ -408,7 +408,7 @@ body.noflag-tags .lib-tagbar { display: none; }
 body.noflag-promptNotes #modal-notes { display: none; }
 /* Archive: reserved-tag feature is opt-in, so its chip/menu/batch controls
    only exist once it is switched on. */
-body:not(.flag-archiveTag) #library-archive,
+body:not(.flag-archiveTag) .lib-archive-check,
 body:not(.flag-archiveTag) #lib-batch-archive,
 body:not(.flag-archiveTag) #lib-batch-unarchive,
 body:not(.flag-archiveTag) #grid-batch-archive { display: none; }

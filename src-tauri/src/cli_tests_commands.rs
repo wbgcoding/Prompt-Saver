@@ -588,7 +588,7 @@ fn import_requires_yes_and_appends_exported_prompts() {
     let e = exec(&mut store, tmp.path(), &Cmd::Export { path: export_path.to_string_lossy().to_string(), format: "json".to_string(), ids: None, confirmed: false }, Path::new("."));
     assert_eq!(e.code, 0);
 
-    let mut fresh = Store { prompts: Vec::new(), trash: Vec::new(), settings: crate::Settings::default(), prompts_locked: false, written: std::cell::RefCell::new(WrittenRows::new()) };
+    let mut fresh = Store { prompts: Vec::new(), trash: Vec::new(), settings: crate::Settings::default(), prompts_locked: false, search_index: Default::default(), written: std::cell::RefCell::new(WrittenRows::new()) };
     let refused = run_cmd(&mut fresh, tmp.path(), &["import", export_path.to_str().unwrap()]);
     assert_eq!(refused.code, 4);
     assert_eq!(fresh.prompts.len(), 0);

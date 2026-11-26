@@ -135,11 +135,11 @@ SECTION = """\
         }
       }
       const closeBox267 = document.getElementById('library-close-toggle');
-      const list267 = document.getElementById('library-list');
-      if (!closeBox267 || !closeBox267.closest('#library-foot')) {
-        out.errors.push('lay267: the close-after-copy box is not inside the foot');
-      } else if (closeBox267.getBoundingClientRect().top < list267.getBoundingClientRect().bottom - 1) {
-        out.errors.push('lay267: the close-after-copy box is not below the list');
+      if (document.getElementById('library-foot')) out.errors.push('437: the library foot is still there');
+      if (!closeBox267 || !closeBox267.closest('#library-search .lib-toolbar')) {
+        out.errors.push('437: the close-after-copy box is not inside the search toolbar');
+      } else if (Math.abs(closeBox267.getBoundingClientRect().top - q267.getBoundingClientRect().top) > q267.getBoundingClientRect().height) {
+        out.errors.push('437: the close-after-copy box does not sit on the search line');
       }
       const dup267 = document.getElementById('library-dupes');
       const tabs267 = document.getElementById('library-tabs');
@@ -170,18 +170,20 @@ SECTION = """\
     }
     // 920: the library has no colour filter any more; colours are for looks only.
     if (document.getElementById('library-colors')) out.errors.push('920: the library still has a colour filter');
-    // 712: the archive chip carries a word, not the file-cabinet emoji.
+    // 712: the archive switch is a labelled checkbox beside the sort; its title names the archive tag.
     {
-      const archiveChip = document.getElementById('library-archive');
-      const chipText = archiveChip ? archiveChip.textContent.trim() : '';
-      if (chipText.length < 2 || chipText.charCodeAt(0) >= 0xD800) { // a word, not the emoji (a surrogate pair)
-        out.errors.push('712: the archive chip does not show a word: "' + chipText + '"');
-      }
-      // 919: the chip names the archive tag it filters by, and its title says so.
-      const archiveLabel = document.getElementById('library-archive-label');
-      const labelText = archiveLabel ? archiveLabel.textContent.trim() : '';
-      if (!labelText || !archiveChip.title.includes(labelText) || getComputedStyle(archiveLabel, '::before').content !== '"#"') {
-        out.errors.push('919: the archive chip does not carry the tag name and glyph: "' + chipText + '" / title "' + archiveChip.title + '"');
+      const archiveBox = document.getElementById('library-archive');
+      const archiveWrap = archiveBox ? archiveBox.closest('label') : null;
+      const coreA = await import('./core.js');
+      const libA = await import('./library.js');
+      if (!archiveBox || archiveBox.type !== 'checkbox') out.errors.push('712: the archive control is not a checkbox');
+      else {
+        const wrapText = archiveWrap.textContent.trim();
+        if (wrapText !== coreA.t('showArchived')) out.errors.push('712: the archive switch is not labelled "show archived": "' + wrapText + '"');
+        if (!archiveWrap.closest('#library-search .lib-toolbar')) out.errors.push('712: the archive switch is not in the toolbar');
+        if (document.getElementById('library-archive-label')) out.errors.push('712: the old archive chip label is still there');
+        // 919: the switch names the archive tag it filters by in its title.
+        if (!archiveWrap.title.includes(libA.archiveTagName())) out.errors.push('919: the archive switch title does not name the archive tag: "' + archiveWrap.title + '"');
       }
     }
     // 714: the Prompts tab carries the count, the header spans only keep it for readers.
@@ -350,6 +352,87 @@ SECTION = """\
         const cs270 = getComputedStyle(fav270);
         if (!(cs270.borderTopColor === 'transparent' || cs270.borderTopColor.endsWith(', 0)'))) out.errors.push('270: the favourite star still has a frame: ' + cs270.borderTopColor);
         if (cs270.color !== 'rgb(245, 179, 1)') out.errors.push('270: the favourite star is not gold: ' + cs270.color);
+      }
+    }
+    // 370r: a row's actions show only while the row is hovered, holds focus or is selected; a
+    // starred row keeps its star, and the row's tooltip says a click copies.
+    {
+      const rows370 = [...document.querySelectorAll('#library-list .lib-item')];
+      const plain370 = rows370.find((r) => r.querySelector('.lib-edit') && !r.querySelector('.lib-fav.active'));
+      const starred370 = rows370.find((r) => r.querySelector('.lib-fav.active'));
+      const op370 = (el) => getComputedStyle(el).opacity;
+      const noFade370 = document.createElement('style');
+      noFade370.textContent = '.row-acts { transition: none !important; }';
+      document.head.appendChild(noFade370);
+      document.activeElement && document.activeElement.blur && document.activeElement.blur();
+      await sleep(350);
+      if (!plain370) out.errors.push('370r: no plain row to inspect');
+      else {
+        const core370 = await import('./core.js');
+        for (const sel of ['.lib-edit', '.lib-delete', '.lib-fav']) {
+          const el = plain370.querySelector(sel);
+          if (el && op370(el) !== '0') out.errors.push('370r: ' + sel + ' is visible without hover or focus (' + op370(el) + ')');
+        }
+        if (plain370.dataset.tipHint !== core370.t('rowClickCopies')) out.errors.push('370r: the library row does not say a click copies: ' + plain370.dataset.tipHint);
+        plain370.querySelector('.lib-edit').focus();
+        await sleep(350);
+        for (const sel of ['.lib-edit', '.lib-delete']) {
+          if (op370(plain370.querySelector(sel)) !== '1') out.errors.push('370r: ' + sel + ' stays hidden while the row holds focus');
+        }
+        plain370.querySelector('.lib-edit').blur();
+        await sleep(350);
+        if (op370(plain370.querySelector('.lib-edit')) !== '0') out.errors.push('370r: the actions did not hide again after the focus left');
+      }
+      if (starred370 && op370(starred370.querySelector('.lib-fav')) !== '1') out.errors.push('370r: a starred row lost its star at rest');
+      noFade370.remove();
+    }
+    // 369r: library rows are compact (about 44px with a one-line preview), so more prompts fit.
+    {
+      const lst369 = document.getElementById('library-list');
+      const rows369 = [...document.querySelectorAll('#library-list .lib-item')];
+      if (!rows369.length || lst369.classList.contains('lib-tiles-view')) out.errors.push('369r: no list rows to measure');
+      else {
+        const hs369 = rows369.map((r) => Math.round(r.getBoundingClientRect().height));
+        if (Math.min(...hs369) > 50) out.errors.push('369r: library rows are not compact, the smallest is ' + Math.min(...hs369) + 'px');
+      }
+    }
+    // 438r: the header controls of the library share one height.
+    {
+      const ids438 = ['library-q', 'library-sort', 'library-view-toggle', 'library-select-btn', 'library-type', 'library-fav'];
+      const hs438 = ids438.map((id) => {
+        const el = document.getElementById(id);
+        return el ? Math.round(el.getBoundingClientRect().height) : -1;
+      });
+      if (hs438.some((h) => h < 0)) out.errors.push('438r: a library header control is missing');
+      else if (Math.max(...hs438) - Math.min(...hs438) > 1) out.errors.push('438r: the library header controls differ in height: ' + ids438.map((id, i) => id + '=' + hs438[i]).join(' '));
+      else if (hs438[0] < 34) out.errors.push('438r: the header control height is below 34px: ' + hs438[0]);
+    }
+    // 371r: the type filter is one dropdown, and it shares a line with the star and the tag chips.
+    {
+      const sel371 = document.getElementById('library-type');
+      const rowsNow371 = () => document.querySelectorAll('#library-list .lib-item').length;
+      if (document.getElementById('library-types')) out.errors.push('371r: the old type chips are still there');
+      if (!sel371) out.errors.push('371r: the type dropdown is missing');
+      else {
+        const vals371 = [...sel371.options].map((o) => o.value).join(',');
+        if (vals371 !== 'all,text,image,video,pdf,file') out.errors.push('371r: the type options are ' + vals371);
+        const label371 = sel371.closest('label') && sel371.closest('label').querySelector('[data-i18n="libTypeLabel"]');
+        if (!label371 || !label371.textContent.trim()) out.errors.push('371r: the type dropdown has no visible label');
+        const all371 = rowsNow371();
+        sel371.value = 'video';
+        sel371.dispatchEvent(new Event('change'));
+        await sleep(300);
+        const video371 = rowsNow371();
+        if (!(video371 >= 1 && video371 < all371)) out.errors.push('371r: picking Video did not narrow the list (' + all371 + ' -> ' + video371 + ')');
+        sel371.value = 'all';
+        sel371.dispatchEvent(new Event('change'));
+        await sleep(300);
+        if (rowsNow371() !== all371) out.errors.push('371r: picking All did not bring the list back (' + rowsNow371() + ' vs ' + all371 + ')');
+        const fav371 = document.getElementById('library-fav');
+        const top371 = sel371.getBoundingClientRect().top;
+        if (Math.abs(fav371.getBoundingClientRect().top - top371) > 12) out.errors.push('371r: the star is not on the type dropdown line');
+        const tagChip371 = document.querySelector('#library-tagbar button');
+        if (tagChip371 && Math.abs(tagChip371.getBoundingClientRect().top - top371) > 14) out.errors.push('371r: the tag chips are not on the type dropdown line');
       }
     }
     // 271: the tiles toggle is a labelled button whose pressed state follows the mode.

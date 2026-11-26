@@ -160,7 +160,7 @@ fn a_reset_never_shortens_what_the_old_settings_kept() {
 }
 
 pub(super) fn vault_store(settings: Settings, p: Prompt) -> Store {
-    Store { prompts: vec![p], trash: Vec::new(), settings, prompts_locked: false, written: Default::default() }
+    Store { prompts: vec![p], trash: Vec::new(), settings, prompts_locked: false, search_index: Default::default(), written: Default::default() }
 }
 
 pub(super) fn foreign_backup(with_salt: bool) -> Backup {
@@ -403,7 +403,7 @@ fn a_snapshot_restore_keeps_this_machines_network_and_credential_values() {
 
 #[test]
 fn a_full_import_keeps_the_update_choices_and_the_clipboard_watcher_of_this_machine() {
-    let mut store = Store { prompts: vec![], trash: Vec::new(), settings: local_machine_settings(), prompts_locked: false, written: Default::default() };
+    let mut store = Store { prompts: vec![], trash: Vec::new(), settings: local_machine_settings(), prompts_locked: false, search_index: Default::default(), written: Default::default() };
     apply_import(&mut store, Backup { prompts: vec![], settings: old_snapshot_settings() }, false, true, &[]);
     assert_machine_values_are_local(&store.settings);
 }
@@ -478,6 +478,7 @@ fn import_all_data_scope_deletes_the_prompts_it_replaces_from_disk() {
         trash: Vec::new(),
         settings: Settings::default(),
         prompts_locked: false,
+        search_index: Default::default(),
         written: std::cell::RefCell::new(written),
     };
     // A one-prompt backup, with an id neither original prompt had.
@@ -1059,7 +1060,7 @@ fn an_import_with_edited_rotation_entries_is_not_an_exact_duplicate() {
 }
 
 pub(super) fn bare_import_store() -> Store {
-    Store { prompts: Vec::new(), trash: Vec::new(), settings: Settings::default(), prompts_locked: false, written: Default::default() }
+    Store { prompts: Vec::new(), trash: Vec::new(), settings: Settings::default(), prompts_locked: false, search_index: Default::default(), written: Default::default() }
 }
 
 #[test]

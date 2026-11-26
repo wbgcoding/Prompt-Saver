@@ -1,7 +1,7 @@
 // Tags: editor chips, the type-ahead list, the library filter row and the tag manager.
 import { $, assignSettings, errToast, flag, invoke, LANG, modalState, prompts, t, toast, undoToast } from "./core.js";
 import { placePopover } from "./popover.js";
-import { libTags, renderLibrary } from "./library.js";
+import { invalidateLibrarySearch, libTags, renderLibrary } from "./library.js";
 import { renderGrid } from "./views.js";
 import { confirmDialog } from "./dialog.js";
 
@@ -376,6 +376,7 @@ export async function restoreDeletedTag(name, ids) {
     for (const p of prompts) {
       if (idset.has(p.id) && !(p.tags || []).some((x) => tagKey(x) === key)) p.tags = [...(p.tags || []), name];
     }
+    invalidateLibrarySearch();
   }
   await renderGrid();
   renderTagManager();
@@ -414,7 +415,7 @@ export function renderTagManager() {
     count.title = t("tagUsageCount");
     const rename = document.createElement("button");
     rename.type = "button";
-    rename.className = "ghost-btn";
+    rename.className = "ghost-btn row-acts";
     rename.textContent = t("tagRename");
     rename.addEventListener("click", async () => {
       const next = await confirmDialog({
@@ -437,7 +438,7 @@ export function renderTagManager() {
     });
     const merge = document.createElement("button");
     merge.type = "button";
-    merge.className = "ghost-btn";
+    merge.className = "ghost-btn row-acts";
     merge.textContent = t("tagMerge");
     merge.addEventListener("click", async () => {
       const others = allTags().filter((n2) => tagKey(n2) !== tagKey(name));
@@ -455,7 +456,7 @@ export function renderTagManager() {
     });
     const del = document.createElement("button");
     del.type = "button";
-    del.className = "ghost-btn danger-btn";
+    del.className = "ghost-btn danger-btn row-acts";
     del.textContent = t("delete");
     del.addEventListener("click", async () => {
       const ok = await confirmDialog({
@@ -470,6 +471,7 @@ export function renderTagManager() {
       catch (err) { errToast(err); return; }
       libTags.delete(key);
       for (const p of prompts) p.tags = (p.tags || []).filter((x) => tagKey(x) !== key);
+      invalidateLibrarySearch();
       await refresh();
       undoToast(t("tagDeletedToast").replace("{name}", () => name), () => restoreDeletedTag(name, hadIds));
     });

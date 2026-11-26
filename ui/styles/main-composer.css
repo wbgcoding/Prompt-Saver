@@ -534,7 +534,7 @@ body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal).over
 .noflag-searchSuggest #library-search-pin { display: none; }
 .noflag-libraryTiles #library-view-toggle { display: none; }
 /* Hide only the type chips; the favorites chip stays. */
-.noflag-libraryTypeFilter #library-types .lib-type[data-type] { display: none; }
+.noflag-libraryTypeFilter .lib-type-field { display: none; }
 
 /* Always-on-top pin: tints to the accent (filled look) while active. */
 .pin-toggle.active {

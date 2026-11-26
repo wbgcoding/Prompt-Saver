@@ -1,23 +1,9 @@
-// Fork vocabulary check.
-//
-// The shipped texts name the unit this app stores ("prompt", and its forms in each
-// language). A brand that calls it something else supplies a per-language table of
-// those forms in brands/<slug>.json → terms.forms.
-//
-// Contract, and what this enforces:
-//   * a language listed in terms.forms must cover EVERY form that appears in that
-//     language's strings: a half-translated language would ship a mixed sentence;
-//   * a form that must stay as it is (the "promt/prompt" typo example) is mapped to
-//     itself, so leaving it alone is a decision, not an oversight;
-//   * languages not listed are reported as still to do, and do not fail the run.
-//
-// Run:  node tests/terms_check.js      Exit: 0 = clean, 1 = problems.
+// Terms check: the shipped texts name the unit this app stores ("prompt", and its
+// forms in each language). Run:  node tests/terms_check.js   Exit: 0 = clean, 1 = problems.
 const fs = require("fs");
 const path = require("path");
-const vm = require("vm");
 
 const REPO = path.resolve(__dirname, "..");
-const UI = path.join(REPO, "ui");
 
 // How the unit is written in each language TODAY. Not derived: Polish and Romanian
 // inflect it, Turkish agglutinates, and Chinese has a near-miss word (提示 = "hint")
@@ -80,32 +66,60 @@ function formsIn(lang) {
   return found;
 }
 
+// One term per thing (the glossary): Prompt = the content, tile = a cell of the
+// grid, floating button = the small always-on-top copy button over other apps (German
+// "Schwebeknopf", English "floating button"). A tile is never called a button, and the
+// floating button has no second name. Plain controls ("Button", "button") stay as they are.
+const FORBIDDEN = {
+  de: [
+    [/[Ss]chwebend\w*\s+Buttons?/, "floating button is Schwebeknopf, not schwebender Button"],
+    [/\bKn(?:opf|öpfe|opfs|öpfen)\b/, "a bare Knopf is no term; say Schwebeknopf, or Button for a control"],
+    [/\bPill/i, "floating button is Schwebeknopf, not Pill"],
+    [/[Aa]ls Button\b/, "a tile is a Kachel, not a Button"],
+  ],
+  en: [
+    [/\bpills?\b/i, "floating button, not pill"],
+    [/\bfloating (?:tile|icon|bubble|pill)s?\b/i, "floating button, not floating tile or icon"],
+    [/\b(?:attach|save|add)(?:ed)? as (?:a )?button\b/i, "a tile is a tile, not a button"],
+  ],
+};
+
+// The word for "tile" in each language; the two actions that create a tile from a capture
+// ("save as ...", "attach as ...") must use it instead of the word for a button.
+const TILE = {
+  en: /\btile\b/i, de: /Kachel/, es: /mosaico/i, fr: /vignette/i, it: /riquadro/i, pt: /bloco/i,
+  nl: /tegel/i, pl: /kafelek/i, ro: /dală/i, tr: /kutucuk/i, ja: /タイル/, zh: /磁贴/,
+};
+const TILE_KEYS = ["recAttach", "snipKeepBtn"];
+
 const problems = [];
 const notes = [];
-const brands = fs.readdirSync(path.join(REPO, "brands")).filter((f) => f.endsWith(".json"));
 
-for (const file of brands) {
-  const slug = file.replace(/\.json$/, "");
-  const b = JSON.parse(fs.readFileSync(path.join(REPO, "brands", file), "utf8"));
-  if (!b.terms) continue; // this brand's own word is the one the texts already use
-  if (!b.terms.item || !b.terms.itemPlural) {
-    problems.push(`${slug}: terms needs both item and itemPlural`);
+const helpSrc = fs.readFileSync(path.join(REPO, "ui", "help.js"), "utf8");
+for (const [lang, rules] of Object.entries(FORBIDDEN)) {
+  const texts = [
+    ...Object.entries(withoutExempt(I18N[lang])),
+    ...Object.entries(withoutExempt(FLOAT[lang])),
+  ];
+  for (const [re, why] of rules) {
+    for (const [key, v] of texts) if (re.test(String(v))) problems.push(`${lang} ${key}: ${why}`);
+    // help.js carries both languages in one file; only a language's own forbidden
+    // pattern can match its own text, so the raw source is scanned for German and English.
+    helpSrc.split("\n").forEach((line, i) => {
+      if (re.test(line)) problems.push(`help.js:${i + 1} (${lang}): ${why}`);
+    });
   }
-  const forms = b.terms.forms || {};
-  const todo = [];
-  for (const lang of Object.keys(FAMILY)) {
-    const found = formsIn(lang);
-    if (!found.size) continue;
-    if (!forms[lang]) { todo.push(`${lang} (${found.size} form(s))`); continue; }
-    const missing = [...found].filter((f) => !(f in forms[lang]));
-    for (const m of missing) problems.push(`${slug}: ${lang} leaves "${m}" untranslated`);
-    // A multi-word key is a context override ("eines Prompts" → genitive), matched
-    // before the bare form. It is meant not to appear on its own.
-    const spare = Object.keys(forms[lang])
-      .filter((f) => !f.includes(" ") && !found.has(f));
-    for (const sp of spare) notes.push(`${slug}: ${lang} maps "${sp}", which no string contains`);
+}
+for (const lang of Object.keys(TILE)) {
+  for (const key of TILE_KEYS) {
+    const v = I18N[lang] && I18N[lang][key];
+    if (!v || !TILE[lang].test(v)) problems.push(`${lang} ${key}: must name the tile ("${v}")`);
   }
-  if (todo.length) notes.push(`${slug}: still to translate: ${todo.join(", ")}`);
+}
+
+for (const lang of Object.keys(FAMILY)) {
+  const found = formsIn(lang);
+  if (found.size) notes.push(`${lang}: ${found.size} form(s) of the word in use`);
 }
 
 for (const n of notes) console.log("note:", n);

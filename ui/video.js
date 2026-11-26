@@ -694,7 +694,7 @@ function renderOps() {
     row.appendChild(label);
     const del = document.createElement("button");
     del.type = "button";
-    del.className = "icon-btn ve-op-del";
+    del.className = "icon-btn ve-op-del row-acts";
     del.innerHTML = OV_X_SVG;
     del.title = t("veOpRemove");
     del.setAttribute("aria-label", `${t("veOpRemove")}: ${opLabel(op)}`);
