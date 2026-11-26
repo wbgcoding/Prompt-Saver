@@ -6,8 +6,8 @@
 // the backend; a recording plays straight from its file through the asset protocol.
 
 // Formats the webview plays or draws itself.
-const VIDEO_TAG_EXTS = new Set(["mp4", "webm"]);
-const IMG_TAG_EXTS = new Set(["gif", "webp", "apng", "png", "jpg", "jpeg", "bmp"]);
+export const VIDEO_TAG_EXTS = new Set(["mp4", "webm"]);
+export const IMG_TAG_EXTS = new Set(["gif", "webp", "apng", "png", "jpg", "jpeg", "bmp"]);
 
 export function createPreview(ctx) {
   const { $, t, fill, invoke, convertFileSrc } = ctx;

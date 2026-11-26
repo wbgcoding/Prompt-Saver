@@ -13,7 +13,7 @@ import { insertWinButtons, wireWinButtons } from "./winButtons.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { placePopoverAt } from "./popover.js";
 import { confirmDialog, initDialogs } from "./dialog.js";
-import { createPreview } from "./managerPreview.js";
+import { createPreview, IMG_TAG_EXTS, VIDEO_TAG_EXTS } from "./managerPreview.js";
 
 // Frameless window: the title shows in the Alt-Tab switcher, so it comes from the brand.
 document.title = APP_NAME;
@@ -35,9 +35,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const PROBE_CHUNK = 24;
 const REFOCUS_RELIST_MS = 2000;
 const TOAST_PLAIN_MS = 3500;
-// Formats a webview can show itself when ffmpeg is missing for a poster.
-const VIDEO_TAG_EXTS = new Set(["mp4", "webm"]);
-const IMG_TAG_EXTS = new Set(["gif", "webp", "apng", "png", "jpg", "jpeg", "bmp", "tiff"]);
 
 const SORTS_COMMON = ["newest", "oldest", "largest", "smallest", "name"];
 const SORTS_VIDEO = ["newest", "oldest", "largest", "smallest", "longest", "shortest", "name"];
