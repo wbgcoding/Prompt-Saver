@@ -1473,6 +1473,8 @@ export default {
     persistFailed: "Je wijziging kon niet worden opgeslagen. Controleer de beschikbare schijfruimte en of de app naar de gegevensmap kan schrijven en probeer het daarna opnieuw.",
     persistBannerWrite: "Wijzigingen konden niet in de database worden opgeslagen en bestaan alleen in deze sessie. Mogelijk is de schijf vol of is de gegevensmap vergrendeld door een ander programma. Maak ruimte vrij of sluit dat programma, dan probeert de volgende wijziging het opnieuw.",
     persistBannerOpen: "De database kon niet worden geopend, dus je bibliotheek wordt niet getoond en er kan niets worden opgeslagen. Sluit andere programma's die de gegevensmap kunnen gebruiken of maak schijfruimte vrij en start {app} daarna opnieuw.",
+    persistQuitTitle: "Niet-opgeslagen wijzigingen",
+    persistQuitUnsaved: "Sommige wijzigingen konden nog niet worden opgeslagen. Als je nu afsluit, kunnen ze verloren gaan.",
     errLastView: "De laatste weergave kan niet worden verwijderd",
     errThemeNameEmpty: "Themanaam mag niet leeg zijn",
     errThemeNameControlChar: "Themanaam bevat een ongeldig teken",

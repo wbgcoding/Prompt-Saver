@@ -1473,6 +1473,8 @@ export default {
     persistFailed: "Modificarea nu a putut fi salvată. Verifică spațiul disponibil pe disc și dacă aplicația poate scrie în folderul său de date, apoi încearcă din nou.",
     persistBannerWrite: "Modificările nu au putut fi salvate în baza de date, așa că există doar în această sesiune. Discul poate fi plin sau folderul de date blocat de alt program. Eliberează spațiu sau închide acel program, iar următoarea modificare va încerca din nou.",
     persistBannerOpen: "Baza de date nu a putut fi deschisă, așa că biblioteca nu este afișată și nu se poate salva nimic. Închide alte programe care ar putea folosi folderul de date sau eliberează spațiu pe disc, apoi repornește {app}.",
+    persistQuitTitle: "Modificări nesalvate",
+    persistQuitUnsaved: "Unele modificări nu au putut fi salvate încă. Dacă închizi acum, e posibil să se piardă.",
     errLastView: "Ultima vizualizare nu poate fi ștearsă",
     errThemeNameEmpty: "Numele temei nu poate fi gol",
     errThemeNameControlChar: "Numele temei conține un caracter nevalid",

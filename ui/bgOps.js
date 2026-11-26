@@ -164,4 +164,14 @@ export function wireBgOps() {
     });
     if (ok) invoke("confirm_quit_with_running_ops").catch(() => {});
   });
+  // The database still owes prompt or trash changes, so closing now may lose them.
+  listen("bg-quit-unsaved", async () => {
+    const ok = await confirmDialog({
+      title: t("persistQuitTitle"),
+      message: t("persistQuitUnsaved"),
+      confirmLabel: t("bgQuitAnyway"),
+      danger: true,
+    });
+    if (ok) invoke("confirm_quit_with_unsaved").catch(() => {});
+  });
 }

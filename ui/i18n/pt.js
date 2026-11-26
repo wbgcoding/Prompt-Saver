@@ -1473,6 +1473,8 @@ export default {
     persistFailed: "Não foi possível salvar a alteração. Verifique o espaço disponível em disco e se o aplicativo pode gravar na pasta de dados e tente novamente.",
     persistBannerWrite: "Não foi possível salvar as alterações no banco de dados, então elas existem apenas nesta sessão. O disco pode estar cheio ou a pasta de dados bloqueada por outro programa. Libere espaço ou feche esse programa, e a próxima alteração tentará de novo.",
     persistBannerOpen: "Não foi possível abrir o banco de dados, por isso sua biblioteca não é exibida e nada pode ser salvo. Feche outros programas que possam usar a pasta de dados ou libere espaço em disco e reinicie o {app}.",
+    persistQuitTitle: "Alterações não salvas",
+    persistQuitUnsaved: "Algumas alterações ainda não puderam ser salvas. Se você fechar agora, elas podem ser perdidas.",
     errLastView: "Não é possível excluir a última visualização",
     errThemeNameEmpty: "O nome do tema não pode estar vazio",
     errThemeNameControlChar: "O nome do tema contém um caractere inválido",

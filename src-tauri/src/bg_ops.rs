@@ -448,6 +448,15 @@ pub(crate) fn open_bg_op_folder(app: AppHandle, state: State<'_, Db>, path: Stri
 // prompt, so later quit attempts during shutdown pass without asking again. Never reset.
 pub(crate) static QUIT_CONFIRMED: AtomicBool = AtomicBool::new(false);
 
+// Set once the user answered "quit anyway" to the unsaved-changes question of this quit attempt.
+static UNSAVED_QUIT_CONFIRMED: AtomicBool = AtomicBool::new(false);
+
+// The window warns before the quit when the database still owes prompt or trash rows, unless the
+// user already chose to leave.
+pub(crate) fn quit_unsaved_warning_due(pending: bool, confirmed: bool) -> bool {
+    pending && !confirmed
+}
+
 // The app's one real shutdown sequence: same three steps whether it runs
 // straight from CloseRequested (nothing was running) or from
 // confirm_quit_with_running_ops (the user chose to quit anyway).
@@ -509,15 +518,34 @@ pub(crate) fn request_app_quit(app: &AppHandle) {
     if crate::snip::ask_snip_editor_before_quit(app) {
         return;
     }
+    // Rows the database refused earlier get one more quiet attempt; if they still do not go in,
+    // the window says so before it closes, because after the quit nothing keeps them.
+    if persist_pending_prompt_data() {
+        let _ = retry_pending_prompt_data(app, Duration::from_millis(500));
+    }
+    if quit_unsaved_warning_due(persist_pending_prompt_data(), UNSAVED_QUIT_CONFIRMED.load(Ordering::SeqCst)) {
+        show_main(app);
+        let _ = app.emit_to("main", "bg-quit-unsaved", ());
+        return;
+    }
     // A live recording is lost as an unplayable file when the process just
     // ends, so it counts as a running job and gets the same question.
     let running = quit_blockers(bg_ops_running_count(), recording_active(app) || REC_STARTING.load(Ordering::SeqCst));
     if running > 0 && !QUIT_CONFIRMED.load(Ordering::SeqCst) {
+        UNSAVED_QUIT_CONFIRMED.store(false, Ordering::SeqCst);
         show_main(app);
         let _ = app.emit_to("main", "bg-quit-requested", running);
     } else {
         do_full_exit(app);
     }
+}
+
+// The window's answer "quit anyway" to the unsaved-changes warning; the quit goes on from the top
+// (a running job may still ask its own question).
+#[tauri::command]
+pub(crate) async fn confirm_quit_with_unsaved(app: AppHandle) {
+    UNSAVED_QUIT_CONFIRMED.store(true, Ordering::SeqCst);
+    request_app_quit(&app);
 }
 
 pub(crate) fn quit_blockers(jobs: usize, recording: bool) -> usize {

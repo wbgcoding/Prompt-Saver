@@ -1473,6 +1473,8 @@ export default {
     persistFailed: "Non è stato possibile salvare la modifica. Controlla lo spazio disponibile su disco e che l'app possa scrivere nella sua cartella dati, quindi riprova.",
     persistBannerWrite: "Non è stato possibile salvare le modifiche nel database, quindi esistono solo in questa sessione. Il disco potrebbe essere pieno o la cartella dei dati bloccata da un altro programma. Libera spazio o chiudi quel programma e la modifica successiva riproverà.",
     persistBannerOpen: "Non è stato possibile aprire il database, quindi la libreria non viene mostrata e non si può salvare nulla. Chiudi gli altri programmi che potrebbero usare la cartella dei dati o libera spazio su disco, poi riavvia {app}.",
+    persistQuitTitle: "Modifiche non salvate",
+    persistQuitUnsaved: "Alcune modifiche non sono ancora state salvate. Se chiudi ora, potrebbero andare perse.",
     errLastView: "Non è possibile eliminare l'ultima vista",
     errThemeNameEmpty: "Il nome del tema non può essere vuoto",
     errThemeNameControlChar: "Il nome del tema contiene un carattere non valido",

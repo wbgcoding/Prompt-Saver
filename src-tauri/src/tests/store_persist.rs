@@ -208,6 +208,97 @@ fn a_prompts_write_while_trash_is_behind_commits_both_tables() {
     let src = include_str!("../store_save.rs");
     let body = &src[src.find("pub(crate) fn save_prompts(").unwrap()..src.find("pub(crate) fn save_trash(").unwrap()];
     assert!(body.contains("prompts_write_needs_trash()") && body.contains("save_prompts_and_trash"));
-    let both = &src[src.find("pub(crate) fn save_prompts_and_trash(").unwrap()..src.find("pub(crate) fn save_settings(").unwrap()];
-    assert!(both.contains("persist_all(app, &[\"prompts\", \"trash\"]"), "a failed move reports both tables");
+    let both = &src[src.find("fn write_prompts_and_trash(").unwrap()..src.find("pub(crate) fn save_settings(").unwrap()];
+    assert!(both.contains("persist_all_with(app, &[\"prompts\", \"trash\"]"), "a failed move reports both tables");
+}
+
+// ---- Pending prompt edits are retried in the background and warned about at quit ----
+
+#[test]
+fn a_quiet_retry_stays_silent_on_failure_and_announces_the_recovery() {
+    let _turn = persist_guard();
+    let events = RefCell::new(Vec::new());
+    let emit = |event: &str, kind: &str| events.borrow_mut().push(format!("{event}:{kind}"));
+    assert!(!persist_pending_prompt_data());
+
+    persist_report_all(&["prompts", "trash"], Err("disk full"), &emit);
+    events.borrow_mut().clear();
+    assert!(persist_pending_prompt_data());
+
+    persist_outcome(&["prompts", "trash"], Err("still full"), false, &emit);
+    assert!(events.borrow().is_empty(), "a background retry that fails again adds no toast");
+    assert!(persist_pending_prompt_data(), "and the kinds stay listed");
+
+    persist_outcome(&["prompts", "trash"], Ok(()), false, &emit);
+    assert_eq!(*events.borrow(), ["persist-recovered:prompts", "persist-recovered:trash"]);
+    assert!(!persist_pending_prompt_data());
+}
+
+#[test]
+fn settings_alone_are_not_pending_prompt_data() {
+    let _turn = persist_guard();
+    persist_report("settings", Err("disk full"), &|_, _| {});
+    assert!(!persist_pending_prompt_data(), "settings have their own retry");
+    persist_report("trash", Err("disk full"), &|_, _| {});
+    assert!(persist_pending_prompt_data());
+}
+
+// One attempt with no pause, the way the retry tick and the exit flush write.
+#[test]
+fn a_single_attempt_writes_both_tables_and_clears_the_pending_kinds() {
+    let _turn = persist_guard();
+    let dir = persist_dir("single-attempt");
+    drop(db_conn_at(&dir).expect("a fresh folder opens"));
+    persist_report_all(&["prompts", "trash"], Err("disk full"), &|_, _| {});
+
+    let blocker = lock_writes(&dir);
+    let attempts = Cell::new(0usize);
+    let blocked = persist_with_retry(&[], || db_conn_at(&dir), |conn| {
+        attempts.set(attempts.get() + 1);
+        conn.busy_timeout(Duration::ZERO)?;
+        db_write_prompts_and_trash(conn, &numbered_prompts(2), &[], &mut WrittenRows::new())
+    });
+    assert!(blocked.is_err() && attempts.get() == 1, "no retry, no waiting");
+    persist_outcome(&["prompts", "trash"], blocked.as_ref().map(|_| ()).map_err(String::as_str), false, &|_, _| {});
+    assert!(persist_pending_prompt_data(), "the lock held, so the edit is still owed");
+    drop(blocker);
+
+    let done = persist_with_retry(&[], || db_conn_at(&dir), |conn| {
+        db_write_prompts_and_trash(conn, &numbered_prompts(2), &[], &mut WrittenRows::new())
+    });
+    assert!(done.is_ok());
+    persist_outcome(&["prompts", "trash"], Ok(()), false, &|_, _| {});
+    assert!(!persist_pending_prompt_data());
+    let conn = db_conn_at(&dir).unwrap();
+    let rows: i64 = conn.query_row("SELECT COUNT(*) FROM prompts", [], |r| r.get(0)).unwrap();
+    assert_eq!(rows, 2);
+    drop(conn);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_quit_warning_is_due_only_while_edits_are_owed_and_unconfirmed() {
+    assert!(quit_unsaved_warning_due(true, false));
+    assert!(!quit_unsaved_warning_due(true, true), "the user already chose to leave");
+    assert!(!quit_unsaved_warning_due(false, false), "nothing owed, nothing to warn about");
+}
+
+// The retry tick, the exit flush and the quit warning are wired up, with the capability and
+// the text in every language.
+#[test]
+fn the_retry_tick_the_exit_flush_and_the_quit_warning_are_wired() {
+    let startup = include_str!("../startup.rs");
+    assert!(startup.contains("\"prompt-save-retry\"") && startup.contains("retry_pending_prompt_data"));
+    let lib = include_str!("../lib.rs");
+    let exit = &lib[lib.find("RunEvent::Exit)").unwrap()..];
+    assert!(exit.find("retry_pending_prompt_data").unwrap() < exit.find("flush_settings_now").unwrap(), "prompts before settings at exit");
+    assert!(lib.contains("bg_ops::confirm_quit_with_unsaved"));
+    let quit = include_str!("../bg_ops.rs");
+    assert!(quit.contains("\"bg-quit-unsaved\""));
+    let caps = include_str!("../../capabilities/default.json");
+    assert!(caps.contains("\"allow-confirm-quit-with-unsaved\""));
+    for lang in ["de", "en", "es", "fr", "it", "ja", "nl", "pl", "pt", "ro", "tr", "zh"] {
+        let file = fs::read_to_string(format!("{}/../ui/i18n/{lang}.js", env!("CARGO_MANIFEST_DIR"))).unwrap();
+        assert!(file.contains("persistQuitUnsaved:") && file.contains("persistQuitTitle:"), "{lang} has the quit warning text");
+    }
 }

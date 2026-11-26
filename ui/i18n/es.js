@@ -1473,6 +1473,8 @@ export default {
     persistFailed: "No se pudo guardar el cambio. Comprueba el espacio disponible en disco y que la aplicación pueda escribir en su carpeta de datos y vuelve a intentarlo.",
     persistBannerWrite: "No se han podido guardar los cambios en la base de datos, así que solo existen en esta sesión. Puede que el disco esté lleno o que otro programa bloquee la carpeta de datos. Libera espacio o cierra ese programa y el siguiente cambio lo intentará de nuevo.",
     persistBannerOpen: "No se ha podido abrir la base de datos, por lo que no se muestra tu biblioteca y no se puede guardar nada. Cierra otros programas que puedan usar la carpeta de datos o libera espacio en disco y reinicia {app}.",
+    persistQuitTitle: "Cambios sin guardar",
+    persistQuitUnsaved: "Algunos cambios aún no se han podido guardar. Si cierras ahora, es posible que se pierdan.",
     errLastView: "No se puede eliminar la última vista",
     errThemeNameEmpty: "El nombre del tema no puede estar vacío",
     errThemeNameControlChar: "El nombre del tema contiene un carácter no válido",

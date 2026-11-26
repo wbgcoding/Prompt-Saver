@@ -6,6 +6,9 @@ use super::*;
 // memory, the window shows a persistent banner, and nothing is written anywhere else.
 pub(crate) const DB_WRITE_BACKOFF_MS: [u64; 3] = [200, 500, 1200];
 
+// How often the background tick tries again while prompt or trash rows are still owed.
+pub(crate) const PENDING_SAVE_RETRY_SECS: u64 = 15;
+
 // What a failed write belonged to, as the window gets it: "prompts", "trash", "settings", or
 // "database" when the file could not be opened at launch at all.
 type FailedKinds = Mutex<Vec<&'static str>>;
@@ -93,6 +96,15 @@ pub(crate) fn persist_report_all(kinds: &[&'static str], outcome: Result<(), &st
     }
 }
 
+// Reports an outcome the way `persist_report_all` does, except that a failure is announced only
+// when `announce` is set. A background retry that fails again stays quiet: the window already
+// shows the banner, and a toast every few seconds would only be noise.
+pub(crate) fn persist_outcome(kinds: &[&'static str], outcome: Result<(), &str>, announce: bool, emit: &dyn Fn(&str, &str)) {
+    if outcome.is_ok() || announce {
+        persist_report_all(kinds, outcome, emit);
+    }
+}
+
 // Writes through the app's database connection with the retry above and reports the outcome.
 pub(crate) fn persist<T>(
     app: &AppHandle,
@@ -108,8 +120,20 @@ pub(crate) fn persist_all<T>(
     kinds: &[&'static str],
     write: impl FnMut(&mut Connection) -> rusqlite::Result<T>,
 ) -> Option<T> {
-    let result = persist_with_retry(&DB_WRITE_BACKOFF_MS, || db_conn_write(app), write);
-    persist_report_all(kinds, result.as_ref().map(|_| ()).map_err(String::as_str), &|event, k| {
+    persist_all_with(app, kinds, &DB_WRITE_BACKOFF_MS, true, write)
+}
+
+// The same with an own back-off and a say in whether a failure is announced. `&[]` is one
+// attempt with no pause, for the paths that must not stall (the background tick, the exit).
+pub(crate) fn persist_all_with<T>(
+    app: &AppHandle,
+    kinds: &[&'static str],
+    backoff_ms: &[u64],
+    announce: bool,
+    write: impl FnMut(&mut Connection) -> rusqlite::Result<T>,
+) -> Option<T> {
+    let result = persist_with_retry(backoff_ms, || db_conn_write(app), write);
+    persist_outcome(kinds, result.as_ref().map(|_| ()).map_err(String::as_str), announce, &|event, k| {
         let _ = app.emit(event, k);
     });
     result.ok()
@@ -129,6 +153,11 @@ pub(crate) fn persist_failures_now() -> Vec<String> {
 
 pub(crate) fn persist_pending(kind: &'static str) -> bool {
     kinds_guard().contains(&kind)
+}
+
+// Prompt or trash rows the database has not taken yet (settings have their own retry).
+pub(crate) fn persist_pending_prompt_data() -> bool {
+    persist_pending("prompts") || persist_pending("trash")
 }
 
 // True while the trash table is behind: a write of `prompts` alone would then drop a moved

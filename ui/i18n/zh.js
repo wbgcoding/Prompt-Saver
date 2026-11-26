@@ -1473,6 +1473,8 @@ export default {
     persistFailed: "无法保存您的更改。请检查可用磁盘空间，并确认本应用可写入其数据文件夹，然后重试。",
     persistBannerWrite: "更改无法保存到数据库，因此只保留在本次会话中。可能是磁盘已满，或数据文件夹被其他程序锁定。请释放空间或关闭该程序，下一次更改时会自动重试。",
     persistBannerOpen: "无法打开数据库，因此不会显示你的库，也无法保存任何内容。请关闭可能正在使用数据文件夹的其他程序，或释放磁盘空间，然后重新启动 {app}。",
+    persistQuitTitle: "有未保存的更改",
+    persistQuitUnsaved: "部分更改尚未保存。现在关闭可能会丢失这些更改。",
     errLastView: "无法删除最后一个视图",
     errThemeNameEmpty: "主题名称不能为空",
     errThemeNameControlChar: "主题名称包含无效字符",

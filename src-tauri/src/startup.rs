@@ -420,6 +420,18 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
         );
     }
 
+    // Prompt or trash rows the database refused (a scanner or sync client holding the file) are
+    // tried again while the app runs, so a lock that goes away does not leave them owed until quit.
+    {
+        let h = handle.clone();
+        scheduler::register_periodic(
+            "prompt-save-retry",
+            Duration::from_secs(PENDING_SAVE_RETRY_SECS),
+            Duration::from_secs(PENDING_SAVE_RETRY_SECS),
+            move || { retry_pending_prompt_data(&h, Duration::from_millis(500)); },
+        );
+    }
+
     // Sweep the temp dir now and then, not only at launch: an instance left running for days would
     // otherwise never collect what a crashed sibling dropped after it started.
     scheduler::register_periodic(

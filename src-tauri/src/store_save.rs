@@ -106,6 +106,22 @@ pub(crate) fn save_trash(app: &AppHandle, store: &Store) -> bool {
 // The atomic counterpart to save_prompts + save_trash for delete_prompt/restore_prompt
 // (see db_write_prompts_and_trash).
 pub(crate) fn save_prompts_and_trash(app: &AppHandle, store: &Store) -> bool {
+    write_prompts_and_trash(app, store, &DB_WRITE_BACKOFF_MS, true)
+}
+
+// One quiet attempt at the prompt and trash rows that are still owed, for the background tick and
+// the exit: no back-off, no toast on a failure, and the store lock only tried for `budget` so a
+// busy store never stalls the caller. False when nothing was owed or the attempt did not land.
+pub(crate) fn retry_pending_prompt_data(app: &AppHandle, budget: Duration) -> bool {
+    if !persist_pending_prompt_data() || data_dir_write_blocked_quiet() {
+        return false;
+    }
+    let Some(state) = app.try_state::<Db>() else { return false };
+    let Some(store) = try_lock_within(&state, budget) else { return false };
+    write_prompts_and_trash(app, &store, &[], false)
+}
+
+fn write_prompts_and_trash(app: &AppHandle, store: &Store, backoff_ms: &[u64], announce: bool) -> bool {
     if data_dir_write_blocked(app) {
         return false;
     }
@@ -116,7 +132,7 @@ pub(crate) fn save_prompts_and_trash(app: &AppHandle, store: &Store) -> bool {
     let demo = data_dir_is_demo(app, &dir);
     let prompts = strip_data_dir_prefix(&dir, demo, &store.prompts);
     let trash = strip_data_dir_prefix(&dir, demo, &store.trash);
-    let written = persist_all(app, &["prompts", "trash"], |conn| {
+    let written = persist_all_with(app, &["prompts", "trash"], backoff_ms, announce, |conn| {
         db_write_prompts_and_trash(conn, &prompts, &trash, &mut store.written.borrow_mut())
     });
     if written.is_none() {
