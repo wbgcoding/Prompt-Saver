@@ -573,6 +573,7 @@ pub(crate) fn secret_vault_verify(password: &str, salt_b64: &str, verify_b64: &s
 // Ok(false) means metadata already exists and nothing was touched (never replace an existing
 // salt: it would orphan every ciphertext). On a failed save both slots return to what they
 // held, so no unlocked state rests on a salt that is not durable.
+#[cfg(test)]
 pub(crate) fn secret_vault_first_setup(
     settings: &mut Settings,
     salt: &[u8],
@@ -870,8 +871,12 @@ pub(crate) async fn secret_vault_unlock(app: AppHandle, state: State<'_, Db>, pa
     if password.is_empty() || password.len() > SECRET_PW_MAX {
         return Err("invalid-password".to_string());
     }
-    let read_meta = || VaultMeta::from_settings(&lock(&state).settings);
-    let mut meta = read_meta();
+    // The meta and the fingerprint of the vault they belong to are read in one go.
+    let read_meta = || {
+        let store = lock(&state);
+        (VaultMeta::from_settings(&store.settings), vault_fingerprint(&store.settings))
+    };
+    let (mut meta, mut expected) = read_meta();
     let mut fresh_key: Option<SecretKey> = None;
     if meta.salt.is_empty() {
         check_new_vault_password(&password)?;
@@ -882,14 +887,16 @@ pub(crate) async fn secret_vault_unlock(app: AppHandle, state: State<'_, Db>, pa
         os_random(&mut data_key[..]);
         let created = {
             let mut store = lock(&state);
-            secret_vault_setup_random(&mut store.settings, &salt, &data_key, &kek, KDF_CURRENT, |s| save_settings(&app, s))?
+            let made = secret_vault_setup_random(&mut store.settings, &salt, &data_key, &kek, KDF_CURRENT, |s| save_settings(&app, s))?;
+            made.then(|| vault_fingerprint(&store.settings))
         };
-        if created {
+        if let Some(fingerprint) = created {
             fresh_key = Some(data_key);
+            expected = fingerprint;
         } else {
             // Another call set the vault up first: verify against what it stored instead of replacing its
             // salt.
-            meta = read_meta();
+            (meta, expected) = read_meta();
         }
     }
     let key = match fresh_key {
@@ -901,23 +908,29 @@ pub(crate) async fn secret_vault_unlock(app: AppHandle, state: State<'_, Db>, pa
             // role and vault from now on. A failed save leaves it for the next unlock.
             if let Some(kek) = &opened.upgrade {
                 let mut store = lock(&state);
+                ensure_vault_unchanged(&store.settings, &expected)?;
                 let _ = upgrade_password_wrap(&mut store.settings, &opened.key, kek, &old_wrap, |s| save_settings(&app, s));
+                // The wrap row is part of the fingerprint and may just have changed.
+                expected = vault_fingerprint(&store.settings);
             }
             opened.key
         }
     };
-    Ok(complete_unlock(&app, &state, key))
+    complete_unlock(&app, &state, key, &expected)
 }
 
 // Starts the session with the data key and does what every unlock does: seals plain rows of
 // confidential prompts and returns the state the window shows.
-fn complete_unlock(app: &AppHandle, state: &State<'_, Db>, key: SecretKey) -> AppState {
+// `expected` is the vault the key was opened for; when an import, a restore or a folder switch
+// replaced it meanwhile, no session starts (vault-changed): the key would sit over another vault's data.
+fn complete_unlock(app: &AppHandle, state: &State<'_, Db>, key: SecretKey, expected: &VaultFingerprint) -> Result<AppState, String> {
+    let mut store = lock(state);
+    ensure_vault_unchanged(&store.settings, expected)?;
     *SECRET_SESSION.lock().unwrap_or_else(|e| e.into_inner()) = Some(SecretSession {
         key: key.clone(),
         unlocked_at: std::time::Instant::now(),
     });
     schedule_session_expiry(app.clone());
-    let mut store = lock(state);
     // A vault from before identities gets its one at the first unlock, from its current salt. A
     // failed save only leaves it to the next unlock: the same value is derived until then.
     if let Some(row) = id_row_if_missing(&store.settings) {
@@ -940,10 +953,10 @@ fn complete_unlock(app: &AppHandle, state: &State<'_, Db>, key: SecretKey) -> Ap
         }
     }
     let secret_key = secret_session_key(secret_timeout_min(&store.settings));
-    AppState {
+    Ok(AppState {
         prompts: slim_prompts(&store.prompts, secret_key.as_deref()),
         settings: webview_settings(&store.settings),
-    }
+    })
 }
 
 // Writes a fresh recovery key to a file the user picks and records the wrap of the data key
@@ -957,23 +970,22 @@ pub(crate) async fn secret_recovery_save(app: AppHandle, state: State<'_, Db>, p
     if password.is_empty() || password.len() > SECRET_PW_MAX {
         return Err("wrong-password".to_string());
     }
-    let (timeout, meta) = {
+    // One lock for everything the password check and the store step compare against: a password
+    // reset between the two would otherwise let the old password through.
+    let (key, meta, expected, before) = {
         let store = lock(&state);
-        (secret_timeout_min(&store.settings), VaultMeta::from_settings(&store.settings))
+        let Some(key) = secret_session_key(secret_timeout_min(&store.settings)) else {
+            return Err("locked".to_string());
+        };
+        (key, VaultMeta::from_settings(&store.settings), vault_fingerprint(&store.settings), vault_row_snapshot(&store.settings))
     };
-    let Some(key) = secret_session_key(timeout) else {
-        return Err("locked".to_string());
-    };
+    let vault_id = meta.id.clone();
     // An unlocked app is not enough to mint a file that opens the vault for good: the vault
     // password is asked again, and it must open the very key this session holds.
     let session = key.clone();
     derive_off_thread(&password, move |pw| secret_reauth(pw, &meta, &session)).await?;
     let mut recovery = SecretKey::new([0u8; 32]);
     os_random(&mut recovery[..]);
-    let (expected, vault_id) = {
-        let store = lock(&state);
-        (vault_fingerprint(&store.settings), vault_identity(&store.settings).unwrap_or_default())
-    };
     let bytes = recovery_file_bytes(&recovery, &vault_id);
     let dialog_app = app.clone();
     let file = tauri::async_runtime::spawn_blocking(move || {
@@ -990,7 +1002,6 @@ pub(crate) async fn secret_recovery_save(app: AppHandle, state: State<'_, Db>, p
     let Some(path) = file else {
         return Err("canceled".to_string());
     };
-    let before = vault_row_snapshot(&lock(&state).settings);
     commit_recovery_file(
         &path,
         &bytes,
@@ -1003,7 +1014,7 @@ pub(crate) async fn secret_recovery_save(app: AppHandle, state: State<'_, Db>, p
         },
         || {
             let mut store = lock(&state);
-            restore_vault_rows(&mut store.settings, before, |s| save_settings(&app, s));
+            restore_vault_rows(&mut store.settings, before, |s| save_settings(&app, s))
         },
     )
 }
@@ -1046,13 +1057,14 @@ pub(crate) async fn secret_recovery_unlock(app: AppHandle, state: State<'_, Db>,
     let mut salt = [0u8; 16];
     os_random(&mut salt);
     let kek = derive_off_thread(&new_password, move |pw| secret_derive_key(pw, &salt, KDF_CURRENT)).await?;
-    {
+    let after = {
         let mut store = lock(&state);
         let reset = PasswordReset { data_key: &data_key, recovery: &recovery_key, salt: &salt, kek: &kek, kdf: KDF_CURRENT };
         secret_recovery_reset(&mut store.settings, &expected, &reset, |s| save_settings(&app, s))?;
-    }
+        vault_fingerprint(&store.settings)
+    };
     drop(recovery_key);
-    Ok(complete_unlock(&app, &state, data_key))
+    complete_unlock(&app, &state, data_key, &after)
 }
 
 // Turns one prompt's confidential flag on or off, encrypting or decrypting its text and every
@@ -1061,11 +1073,13 @@ pub(crate) async fn secret_recovery_unlock(app: AppHandle, state: State<'_, Db>,
 // text field holds.
 #[tauri::command]
 pub(crate) async fn set_prompt_secret(app: AppHandle, state: State<'_, Db>, id: String, secret: bool) -> Result<AppState, String> {
-    let timeout = secret_timeout_min(&lock(&state).settings);
+    // The key is read under the store lock: a renewal swaps keys and ends the session inside it,
+    // so a key read before the lock could seal with the key that was just replaced.
+    let mut store = lock(&state);
+    let timeout = secret_timeout_min(&store.settings);
     let Some(key) = secret_session_key(timeout) else {
         return Err("locked".to_string());
     };
-    let mut store = lock(&state);
     apply_prompt_secret(&mut store, &id, secret, &key, |st| save_prompts(&app, st))?;
     if secret {
         // A draft written before the entry turned confidential holds its plain text.

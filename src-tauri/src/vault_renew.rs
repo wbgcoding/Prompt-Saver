@@ -147,8 +147,13 @@ fn save_key_change(app: &AppHandle, store: &Store, change: &KeyChange) -> bool {
         reseal_version_rows(tx, &from, &to).map(|_| ())
     });
     if saved {
-        if let Some(conn) = db_conn(app) {
-            let _ = conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()));
+        // A busy checkpoint (a reader holds the log) leaves frames with the old key's ciphertext
+        // behind: one more try, then the log says so.
+        let folded = db_conn(app).is_some_and(|conn| {
+            (0..2).any(|_| conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |r| r.get::<_, i64>(0)).is_ok_and(|busy| busy == 0))
+        });
+        if !folded {
+            append_crash_log("could not fold the database log after a vault key change");
         }
     }
     saved
@@ -182,12 +187,13 @@ pub(crate) async fn secret_vault_renew(app: AppHandle, state: State<'_, Db>, pas
         return Err("invalid-password".to_string());
     }
     check_new_vault_password(chosen)?;
-    let (timeout, meta) = {
+    // One lock for everything the password check and the later steps compare against.
+    let (old_key, meta, expected, before) = {
         let store = lock(&state);
-        (secret_timeout_min(&store.settings), VaultMeta::from_settings(&store.settings))
-    };
-    let Some(old_key) = secret_session_key(timeout) else {
-        return Err("locked".to_string());
+        let Some(key) = secret_session_key(secret_timeout_min(&store.settings)) else {
+            return Err("locked".to_string());
+        };
+        (key, VaultMeta::from_settings(&store.settings), vault_fingerprint(&store.settings), vault_row_snapshot(&store.settings))
     };
     let session = old_key.clone();
     derive_off_thread(&password, move |pw| secret_reauth(pw, &meta, &session)).await?;
@@ -203,7 +209,6 @@ pub(crate) async fn secret_vault_renew(app: AppHandle, state: State<'_, Db>, pas
     let fresh = NewVault { data_key: &new_key, kek: &kek, salt: &salt, recovery: &recovery, kdf: KDF_CURRENT, id: &id };
     let rows = renewed_vault_rows(&fresh)?;
     let bytes = recovery_file_bytes(&recovery, &id);
-    let expected = vault_fingerprint(&lock(&state).settings);
 
     let dialog_app = app.clone();
     let file = tauri::async_runtime::spawn_blocking(move || {
@@ -222,7 +227,6 @@ pub(crate) async fn secret_vault_renew(app: AppHandle, state: State<'_, Db>, pas
     };
 
     let forward = KeyChange { from: old_key.clone(), to: new_key.clone(), rows };
-    let before = vault_row_snapshot(&lock(&state).settings);
     commit_recovery_file(
         &path,
         &bytes,
@@ -234,21 +238,31 @@ pub(crate) async fn secret_vault_renew(app: AppHandle, state: State<'_, Db>, pas
             if !live.as_deref().is_some_and(|k| same_key(k, &old_key)) {
                 return Err("vault-changed".to_string());
             }
-            switch_keys(&app, &mut store, &forward)
+            switch_keys(&app, &mut store, &forward)?;
+            // The old key is gone from the vault. The session ends here, still under the lock: a
+            // command that sealed with it after this point would write what no key opens.
+            *SECRET_SESSION.lock().unwrap_or_else(|e| e.into_inner()) = None;
+            Ok(())
         },
         || {
             // The file could not be put in place after the vault was renewed: go back to the
             // old key, so the vault and the file the user still holds agree.
             let back = KeyChange { from: new_key.clone(), to: old_key.clone(), rows: before };
             let mut store = lock(&state);
-            if switch_keys(&app, &mut store, &back).is_err() {
+            let undone = switch_keys(&app, &mut store, &back).is_ok();
+            if !undone {
                 append_crash_log("could not undo a vault key renewal after its recovery file failed");
             }
+            undone
         },
     )
-    // Error codes pass through; anything else is the operating system's text about the file.
-    .map_err(|e| if e.chars().all(|c| c.is_ascii_lowercase() || c == '-') { e } else { "renew-file-failed".to_string() })?;
-    // The old key is gone from the vault: the session holding it ends.
-    *SECRET_SESSION.lock().unwrap_or_else(|e| e.into_inner()) = None;
-    Ok(())
+    // Error codes and the kept-file notice pass through; anything else is the operating system's
+    // text about the file.
+    .map_err(|e| {
+        if e.starts_with(RECOVERY_FILE_KEPT) || e.chars().all(|c| c.is_ascii_lowercase() || c == '-') {
+            e
+        } else {
+            "renew-file-failed".to_string()
+        }
+    })
 }

@@ -250,14 +250,14 @@ fn a_failed_store_leaves_the_existing_recovery_file_untouched() {
     let target = dir.join("recovery-key.txt");
     fs::write(&target, b"the file the user keeps").unwrap();
     let mut undone = false;
-    let r = commit_recovery_file(&target, b"new file", || Err("save-failed".to_string()), || undone = true);
+    let r = commit_recovery_file(&target, b"new file", || Err("save-failed".to_string()), || { undone = true; true });
     assert_eq!(r, Err("save-failed".to_string()));
     assert!(!undone, "nothing was stored, so nothing to take back");
     assert_eq!(fs::read(&target).unwrap(), b"the file the user keeps");
     assert_eq!(fs::read_dir(&dir).unwrap().count(), 1, "the temporary file is gone");
     // A store that works replaces the target and leaves no temporary file.
     let mut stored = false;
-    assert_eq!(commit_recovery_file(&target, b"new file", || { stored = true; Ok(()) }, || {}), Ok(()));
+    assert_eq!(commit_recovery_file(&target, b"new file", || { stored = true; Ok(()) }, || true), Ok(()));
     assert!(stored);
     assert_eq!(fs::read(&target).unwrap(), b"new file");
     assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
@@ -273,11 +273,46 @@ fn a_failed_replace_takes_the_stored_wrap_back() {
     let target = dir.join("recovery-key.txt");
     fs::create_dir_all(target.join("inner")).unwrap();
     let mut undone = false;
-    let r = commit_recovery_file(&target, b"new file", || Ok(()), || undone = true);
+    let r = commit_recovery_file(&target, b"new file", || Ok(()), || { undone = true; true });
     assert!(r.is_err());
     assert!(undone, "the wrap stored for a file that never arrived is taken back");
     assert_eq!(fs::read_dir(&dir).unwrap().count(), 1, "the temporary file is gone");
     let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_failed_replace_and_a_failed_undo_keep_the_new_file() {
+    let dir = std::env::temp_dir().join(format!("ps-rk-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let target = dir.join("recovery-key.txt");
+    fs::create_dir_all(target.join("inner")).unwrap();
+    let r = commit_recovery_file(&target, b"new file", || Ok(()), || false);
+    let err = r.unwrap_err();
+    let kept = err.strip_prefix(RECOVERY_FILE_KEPT).expect("the error names the kept file");
+    assert_eq!(fs::read(kept).unwrap(), b"new file", "the only copy of the new key stays");
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn keys_compare_over_every_byte() {
+    let a = [7u8; 32];
+    assert!(same_key(&a, &a));
+    for i in 0..32 {
+        let mut b = a;
+        b[i] ^= 1;
+        assert!(!same_key(&a, &b), "byte {i}");
+    }
+}
+
+#[test]
+fn only_two_known_and_unequal_ids_name_different_vaults() {
+    assert!(vault_ids_differ(Some("a"), Some("b")));
+    assert!(!vault_ids_differ(Some("a"), Some("a")));
+    assert!(!vault_ids_differ(None, Some("b")));
+    assert!(!vault_ids_differ(Some("a"), None));
+    assert!(!vault_ids_differ(None, None));
 }
 
 #[test]

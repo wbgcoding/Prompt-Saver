@@ -56,15 +56,34 @@ pub(crate) struct RecoveryFile {
     pub(crate) vault_id: Option<String>,
 }
 
+// Prefix of the error that names a recovery file left next to its target.
+pub(crate) const RECOVERY_FILE_KEPT: &str = "recovery-file-kept: ";
+
 // A short checksum over the key line and the vault id: it tells a damaged or edited file from a
 // file that is intact but does not fit. Four bytes of a hash say nothing useful about the key.
 fn recovery_check(key_text: &[u8], vault_id: &str) -> String {
+    let check = recovery_check_hash(key_text, vault_id);
+    scrub_stack();
+    check
+}
+
+// The digest keeps the text it hashed in its own buffer, on this function's stack frame, and
+// gives no way to wipe it. This frame is left before the scrub below runs over the same stack
+// depth, which is as far as safe code can go.
+#[inline(never)]
+fn recovery_check_hash(key_text: &[u8], vault_id: &str) -> String {
     let mut ctx = ring::digest::Context::new(&ring::digest::SHA256);
     ctx.update(RECOVERY_TAG);
     ctx.update(key_text);
     ctx.update(b":");
     ctx.update(vault_id.as_bytes());
     hex_lower(&ctx.finish().as_ref()[..4])
+}
+
+#[inline(never)]
+fn scrub_stack() {
+    let pad = [0u8; 1024];
+    std::hint::black_box(&pad);
 }
 
 // The file's bytes: a header that says what it is, the vault it belongs to, the key line and a
@@ -131,12 +150,14 @@ pub(crate) fn read_recovery_file(path: &Path) -> Result<zeroize::Zeroizing<Vec<u
 // Puts the recovery file in place without ever losing the user's current one: the new file is
 // written next to the target first, `store` records its wrap, and only then does it replace the
 // target. A failed store removes just the new file; a failed replace takes the wrap back with
-// `undo`. The target is untouched until the last step.
+// `undo` (true when the vault is back as it was). The target is untouched until the last step.
+// When the undo fails too, the vault holds a wrap for the new file's key: the new file is then
+// the only copy of that key, so it stays and the error (recovery-file-kept) names it.
 pub(crate) fn commit_recovery_file(
     path: &Path,
     bytes: &[u8],
     store: impl FnOnce() -> Result<(), String>,
-    undo: impl FnOnce(),
+    undo: impl FnOnce() -> bool,
 ) -> Result<(), String> {
     let mut name = path.file_name().unwrap_or_default().to_os_string();
     name.push(format!(".new-{}", gen_id()));
@@ -147,14 +168,23 @@ pub(crate) fn commit_recovery_file(
         return Err(e);
     }
     if let Err(e) = fs::rename(&temp, path) {
-        undo();
-        let _ = fs::remove_file(&temp);
-        return Err(e.to_string());
+        if undo() {
+            let _ = fs::remove_file(&temp);
+            return Err(e.to_string());
+        }
+        return Err(format!("{RECOVERY_FILE_KEPT}{}", temp.display()));
     }
     Ok(())
 }
 
 // ---------- Vault identity ----------
+// Whether two vault ids name different vaults: both known, and not equal. An unknown id (no
+// vault, or a backup from before there were any) never counts as different.
+pub(crate) fn vault_ids_differ(live: Option<&str>, theirs: Option<&str>) -> bool {
+    matches!((live, theirs), (Some(a), Some(b)) if a != b)
+}
+
+
 // Every vault has an id that outlives its password changes. Two sets of vault rows with the same
 // id are the same vault (the same data key) in different states, so restoring an older one must
 // not replace the rows that work now. A vault from before ids has none stored: its id is taken
