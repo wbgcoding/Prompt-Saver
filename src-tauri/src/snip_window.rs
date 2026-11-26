@@ -1,8 +1,8 @@
 use super::*;
 
-// The overlay window: prewarm, opening a session, the capture flow and the editor close handshake.
+// The overlay window: its resting spec, opening a session, the capture flow and the editor close handshake.
 
-// Where the idle, pre-warmed snip overlay sits: a few pixels far outside every monitor with
+// Where the idle, hidden snip overlay sits: a few pixels far outside every monitor with
 // an opaque dark backdrop, so if anything shows it outside a snip it is an invisible speck,
 // not a default 800x600 white window.
 pub(crate) struct SnipPrewarmSpec {
@@ -313,8 +313,7 @@ pub(crate) async fn begin_capture(
         return Ok(());
     }
 
-    // The startup pre-warm has not built the overlay yet: build it now, paying the WebView2
-    // cold start once. SNIP_ACTIVE is already set, so the page's load-time snip_should_begin
+    // The first capture of this run: build the overlay now, paying the WebView2 cold start once. SNIP_ACTIVE is already set, so the page's load-time snip_should_begin
     // check drives this session.
     let win = match build_snip_window(&app) {
         Ok(w) => w,
@@ -384,7 +383,7 @@ pub(crate) fn spawn_reveal_watchdog(app: AppHandle, gen: u64) {
 
 // The overlay page asks this on load: begin a session immediately only if one is
 // already active (the cold-build path), otherwise stay idle: this is what lets the
-// window be pre-warmed at startup without auto-triggering a bogus snip. Reused
+// window be built hidden without auto-triggering a bogus snip. Reused
 // windows are driven per-snip by the "snip-begin" event instead.
 #[tauri::command]
 pub(crate) fn snip_should_begin() -> bool {
