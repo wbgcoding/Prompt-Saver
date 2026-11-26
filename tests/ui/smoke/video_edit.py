@@ -18,7 +18,8 @@ SCAFFOLD = r"""
         document.querySelectorAll('#ve-filmstrip .ve-thumb').length > 0 &&
         !!hint && hint.textContent && hint.textContent !== 'veOpsEmpty';
     }, 300);
-    const mod = await import('./video.js');
+    const mod = Object.assign({}, ...(await Promise.all(['videoCore', 'videoOps', 'videoTimeline', 'videoPlayback', 'videoOverlays']
+      .map((n) => import('./' + n + '.js')))));
     const { VE } = mod;
     const ptr = (type, x, y, el, extra) => (el || window).dispatchEvent(new PointerEvent(type, Object.assign({
       bubbles: true, cancelable: true, button: 0, isPrimary: true, pointerId: 7, clientX: x, clientY: y,

@@ -10,7 +10,7 @@ macro_rules! source {
 
 #[test]
 fn a_very_long_waveform_never_passes_the_canvas_cap() {
-    let video = source!("../../../ui/video.js");
+    let video = source!("../../../ui/videoTimeline.js");
     assert!(video.contains("Math.min(window.devicePixelRatio || 1, WAVE_MAX_PX / width)"));
     assert!(!video.contains("Math.max(1, WAVE_MAX_PX / width)"));
 }

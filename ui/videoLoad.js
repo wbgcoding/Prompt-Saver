@@ -2,7 +2,12 @@
 // interrupted edit reopens where it was left.
 import { confirmDialog } from "./dialog.js";
 import { noteFfmpeg } from "./videoExport.js";
-import { $, afterOpsChanged, applyDefaultScale, convertFileSrc, fitZoom, fmtTime, invoke, layoutTrack, loadStrip, resetForNewSource, scheduleWaves, setZoom, t, textsReady, toast, TXT_READY, updateAudioLabels, VE, videoEl } from "./video.js";
+import { $, convertFileSrc, fmtTime, invoke, t, textsReady, toast, TXT_READY, VE, videoEl } from "./videoCore.js";
+import { afterOpsChanged } from "./videoOps.js";
+import { fitZoom, layoutTrack, loadStrip, scheduleWaves, setZoom } from "./videoTimeline.js";
+import { applyDefaultScale } from "./videoEditPanel.js";
+import { updateAudioLabels } from "./videoPanels.js";
+import { resetForNewSource } from "./videoEvents.js";
 import { addAlignedCameraOverlay, renderClipList, renderOverlayList } from "./videoOverlays.js";
 import { renderRects } from "./videoPreview.js";
 

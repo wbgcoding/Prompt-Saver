@@ -3,7 +3,10 @@ import { numberField, parseFfmpegError } from "./floatShared.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { placePopoverAt } from "./popover.js";
 import { keysPickerRow } from "./videoKeys.js";
-import { $, clamp, convertFileSrc, deleteOp, even, EXTRA_CLIPS_MAX, extraClipCount, fmtTime, FONT_FILES, FONT_LABELS, invoke, keptSegments, openColorPop, opOf, opsOf, OVERLAY_COLORS, overlayLabelKey, overlayName, parseTime, pushOp, pushReplacing, removeOps, renderRegions, settings, showPanel, speedRate, t, textsReady, toast, TXT_READY, updateNudgeHint, VE } from "./video.js";
+import { $, clamp, convertFileSrc, even, EXTRA_CLIPS_MAX, fmtTime, FONT_FILES, FONT_LABELS, invoke, openColorPop, OVERLAY_COLORS, parseTime, settings, t, textsReady, toast, TXT_READY, VE } from "./videoCore.js";
+import { deleteOp, extraClipCount, opOf, opsOf, overlayLabelKey, overlayName, pushOp, pushReplacing, removeOps, updateNudgeHint } from "./videoOps.js";
+import { keptSegments, renderRegions, speedRate } from "./videoTimeline.js";
+import { showPanel } from "./videoPanels.js";
 import { renderRects, snapRect } from "./videoPreview.js";
 
 // ---------------------------------------------------------------- overlays

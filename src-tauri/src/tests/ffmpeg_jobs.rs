@@ -833,7 +833,7 @@ fn ffmpeg_download_needs_a_fresh_one_shot_consent() {
     let cmd = cmd.split("push_bg_op").next().unwrap();
     assert!(cmd.contains("take_ffmpeg_consent(&FFMPEG_CONSENT_AT_MS"), "download_ffmpeg consumes the consent before starting");
     // Only the confirm dialogs' accept paths grant it.
-    for (name, js) in [("expertMenu.js", source!("../../../ui/expertMenu.js")), ("video.js", source!("../../../ui/video.js"))] {
+    for (name, js) in [("expertMenu.js", source!("../../../ui/expertMenu.js")), ("videoPanels.js", source!("../../../ui/videoPanels.js"))] {
         let at = js.find("grant_ffmpeg_download_consent").unwrap_or_else(|| panic!("{name} grants consent"));
         assert!(js[..at].rfind("confirmDialog").is_some_and(|c| at - c < 600), "{name}: consent is granted right after the dialog");
     }

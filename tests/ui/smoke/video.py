@@ -65,7 +65,7 @@ VIDEO_DE_PROBE = """
       }
       // gfzoom: a clip so long that Fit lands below one pixel per second still reads 100% at Fit
       {
-        const { VE: veZ } = await import('./video.js');
+        const { VE: veZ } = await import('./videoCore.js');
         const keptDur = veZ.dur;
         veZ.dur = 20 * 60 * 1000;
         fit.click();
@@ -1494,7 +1494,7 @@ VIDEO_PROBE = """
       errs.push('"Export to..." did not build the path from the picked folder');
     }
     // An externally opened file suggests its own folder, but a folder picked here wins.
-    const { VE } = await import('./video.js');
+    const { VE } = await import('./videoCore.js');
     const { updateExportNote } = await import('./videoExport.js');
     VE.originDir = 'C:\\\\Elsewhere';
     updateExportNote();
@@ -1577,7 +1577,7 @@ VIDEO_PROBE = """
     // the file just written.
     {
       const doneRow = document.getElementById('ve-export-done-row');
-      const exportedPath = (await import('./video.js')).VE.lastExport;
+      const exportedPath = (await import('./videoCore.js')).VE.lastExport;
       if (doneRow.classList.contains('hidden')) errs.push('open-file: the folder/file buttons are hidden after a file export');
       if (doneRow.previousElementSibling.id !== 've-export-status') errs.push('open-file: the buttons do not sit directly under the status line');
       window.__SMOKE_ARGS__ = [];
@@ -1590,7 +1590,7 @@ VIDEO_PROBE = """
       if (opens.length !== 1 || opens[0][1].path !== exportedPath) errs.push('open-file: Open file did not open the exported file once: ' + JSON.stringify(opens));
     }
     {
-      const keptDest = String((await import('./video.js')).VE.destOverride || '');
+      const keptDest = String((await import('./videoCore.js')).VE.destOverride || '');
       if (!keptDest.includes('Retry')) errs.push('F-dest: the typed destination kept its refused folder after the retry: ' + keptDest);
     }
     // The one control that acts on a finished export reads "Save as..." (it moves
@@ -1630,7 +1630,7 @@ VIDEO_PROBE = """
     // gfexp: an auto-named export whose folder was refused keeps the picked folder for the
     // next export of the same recording instead of asking again
     {
-      const { VE: veGf } = await import('./video.js');
+      const { VE: veGf } = await import('./videoCore.js');
       const { destPath: destPathGf } = await import('./videoExport.js');
       destInput.value = '';
       destInput.dispatchEvent(new Event('change'));
@@ -1870,7 +1870,7 @@ VIDEO_PROBE = """
     // file and lands that file on the clipboard, without touching destInput ----
     window.__CLIP_EXPORT_COPIED__ = undefined;
     // The clipboard file is a temp file that gets swept: it never counts as saving the edits.
-    const clipVE = (await import('./video.js')).VE;
+    const clipVE = (await import('./videoCore.js')).VE;
     clipVE.dirty = true;
     clipVE.editStateKeepOn = true;
     window.__EDIT_STATE_DISCARDED__ = undefined;

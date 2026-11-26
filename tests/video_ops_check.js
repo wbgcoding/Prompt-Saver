@@ -883,7 +883,7 @@ async function exportIdleCheck() {
   const html = fs.readFileSync(path.join(__dirname, "..", "ui", "video.html"), "utf8");
   const tag = (id) => (html.match(new RegExp(`<[^>]*id="${id}"[^>]*>`)) || [""])[0];
   for (const id of ["ve-trim-a", "ve-trim-b"]) expect(`${id} is a slider`, /role="slider"/.test(tag(id)), tag(id));
-  expect("the timeline group carries no value attributes", !/aria-value/.test(tag("ve-timeline")) && !/aria-valuenow/.test(fs.readFileSync(path.join(__dirname, "..", "ui", "video.js"), "utf8").replace(/\r\n/g, "\n").split("function renderPlayhead")[1].split("\n}\n")[0]));
+  expect("the timeline group carries no value attributes", !/aria-value/.test(tag("ve-timeline")) && !/aria-valuenow/.test(src.split("function renderPlayhead")[1].split("\n}\n")[0]));
   expect("the mute buttons start with aria-pressed", /aria-pressed=/.test(tag("ve-mute-sys")) && /aria-pressed=/.test(tag("ve-mute-mic")));
   expect("the export name label points at its field", /<label for="ve-export-name"/.test(html));
   expect("the shortcuts close button is a plain button", /<button[^>]*id="shortcuts-modal-close"[^>]*type="button"|<button[^>]*type="button"[^>]*id="shortcuts-modal-close"/.test(html));
@@ -948,7 +948,6 @@ async function exportIdleCheck() {
   vm.runInContext("deleteOp(__cr)", osb);
   vm.runInContext("deleteOp(__tr)", osb);
   expect("deleting a crop goes through the crop change", log.join() === "crop,remove,remove", log.join());
-  const src = fs.readFileSync(path.join(__dirname, "..", "ui", "video.js"), "utf8").replace(/\r\n/g, "\n");
   expect("the op row label is a button handling Delete", /label = document\.createElement\("button"\)[\s\S]{0,400}"Delete"/.test(src));
   expect("the fade label takes its unit from the translation", /\$\{t\("veUnitMs"\)\}/.test(src) && !/op\.outMs\} ms`/.test(src));
 }
