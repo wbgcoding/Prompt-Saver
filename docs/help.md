@@ -134,7 +134,7 @@ tile is focused. The ring fades out a short while after the window loses focus.
 - Drag-out: hold the modifier key and drag a tile onto another window to paste
   directly, no clipboard round-trip. An expert switch swaps the two gestures, so a
   plain drag leaves the app and the key moves the tile instead.
-- Auto-paste: after copying, the app switches to the last active window and
+- Auto-paste (off by default, switch it on in the expert menu): after copying, the app switches to the last active window and
   presses paste automatically
 - Copy formatted: a second copy entry, in the tile's right-click menu and in
   the editor, only offered for a prompt whose text actually contains Markdown

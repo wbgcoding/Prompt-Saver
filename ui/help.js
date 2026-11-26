@@ -137,7 +137,7 @@ export const HELP_CONTENT = {
       whatItIs: "Copying is the sequence between clicking a tile and its text landing on the clipboard.",
       howTo: [
         "Click a tile once to copy.",
-        "If auto-paste is on, click again quickly or press Enter to also paste.",
+        "If auto-paste is switched on (off by default), click again quickly or press Enter to also paste.",
         "Ctrl-drag a tile onto another window to drop its text directly, with no clipboard round-trip.",
       ],
       whatHappens:
@@ -909,7 +909,7 @@ export const HELP_CONTENT = {
       whatItIs: "Kopieren ist der Ablauf zwischen dem Klick auf eine Kachel und dem Eintreffen ihres Texts in der Zwischenablage.",
       howTo: [
         "Einmaliger Klick auf eine Kachel kopiert sie.",
-        "Schneller zweiter Klick oder Enter fügt den Text zusätzlich ein, falls Auto-Einfügen aktiv ist.",
+        "Schneller zweiter Klick oder Enter fügt den Text zusätzlich ein, falls Auto-Einfügen eingeschaltet ist (standardmäßig aus).",
         "Strg-Ziehen einer Kachel auf ein anderes Fenster legt ihren Text direkt dort ab.",
       ],
       whatHappens:

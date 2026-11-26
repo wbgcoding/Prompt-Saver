@@ -1146,6 +1146,29 @@ fn tour_is_not_marked_seen_for_a_blank_store() {
     assert!(!tour_should_be_marked_seen(false, false));
 }
 
+// Double-click auto-paste is off for a new install, so an existing one is pinned to on once.
+#[test]
+fn existing_store_keeps_auto_paste_on() {
+    let mut flags = HashMap::new();
+    pin_legacy_flag_defaults(&mut flags);
+    assert_eq!(flags.get("autoPaste"), Some(&true));
+}
+
+#[test]
+fn pin_never_overrides_a_saved_auto_paste_choice() {
+    let mut flags = HashMap::new();
+    flags.insert("autoPaste".to_string(), false);
+    pin_legacy_flag_defaults(&mut flags);
+    assert_eq!(flags.get("autoPaste"), Some(&false));
+}
+
+#[test]
+fn blank_store_has_no_auto_paste_flag() {
+    let settings = Settings::default();
+    assert!(!settings.ui_flags.contains_key("autoPaste"));
+    assert!(!tour_should_be_marked_seen(false, settings.examples_seeded));
+}
+
 // ---- Colour-picker history ----
 
 // PICK_HISTORY is one process-wide list: the tests that fill and clear it take turns.

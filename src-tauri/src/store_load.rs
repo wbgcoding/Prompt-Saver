@@ -377,6 +377,7 @@ fn load_store_inner(app: &AppHandle) -> Store {
         // write the flag for a store discovered this way.
         if tour_should_be_marked_seen(!store.prompts.is_empty(), store.settings.examples_seeded) {
             store.settings.state.entry("tourSeen".to_string()).or_insert(serde_json::Value::Bool(true));
+            pin_legacy_flag_defaults(&mut store.settings.ui_flags);
         }
         // A purge whose version-history DELETE failed is not retried by the purge itself, so the
         // text would stay in prompt_versions. Only when no JSON fallback is waiting, so the tables
@@ -425,6 +426,7 @@ fn load_store_inner(app: &AppHandle) -> Store {
     acquire_data_dir_lock(&dir);
     if tour_should_be_marked_seen(!store.prompts.is_empty(), store.settings.examples_seeded) {
         store.settings.state.entry("tourSeen".to_string()).or_insert(serde_json::Value::Bool(true));
+        pin_legacy_flag_defaults(&mut store.settings.ui_flags);
     }
     store.normalize_folders();
     sweep_trash(app, &mut store); // no-op here (fallback path never loads trash), kept for symmetry

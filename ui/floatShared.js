@@ -110,7 +110,7 @@ export function readCopyPrefs(s) {
   const f = s?.ui_flags || {};
   return {
     cooldownMs: COOLDOWN_MS,
-    apOn: f.autoPaste !== false, // default on
+    apOn: f.autoPaste === true, // default off; installs that predate this are pinned on
     apEnter: f.autoPasteEnter === true,
     apDelay: num(v.autoPasteDelayMs, AUTO_PASTE_DELAY_MS_DEFAULT),
     apDblMs: dblClickMs(),
