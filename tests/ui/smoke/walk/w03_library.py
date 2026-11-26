@@ -135,11 +135,11 @@ SECTION = """\
         }
       }
       const closeBox267 = document.getElementById('library-close-toggle');
-      const list267 = document.getElementById('library-list');
-      if (!closeBox267 || !closeBox267.closest('#library-foot')) {
-        out.errors.push('lay267: the close-after-copy box is not inside the foot');
-      } else if (closeBox267.getBoundingClientRect().top < list267.getBoundingClientRect().bottom - 1) {
-        out.errors.push('lay267: the close-after-copy box is not below the list');
+      if (document.getElementById('library-foot')) out.errors.push('437: the library foot is still there');
+      if (!closeBox267 || !closeBox267.closest('#library-search .lib-toolbar')) {
+        out.errors.push('437: the close-after-copy box is not inside the search toolbar');
+      } else if (Math.abs(closeBox267.getBoundingClientRect().top - q267.getBoundingClientRect().top) > q267.getBoundingClientRect().height) {
+        out.errors.push('437: the close-after-copy box does not sit on the search line');
       }
       const dup267 = document.getElementById('library-dupes');
       const tabs267 = document.getElementById('library-tabs');
