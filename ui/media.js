@@ -156,13 +156,15 @@ export function buildMediaBar(video, { onChange, labels } = {}) {
   vol.value = 100;
   // While the slider is held, the popup must not close, even if the cursor
   // leaves it. Released: CSS :hover takes over again (closes unless on it).
+  const endVolDrag = () => {
+    soundWrap.classList.remove("dragging");
+    window.removeEventListener("pointerup", endVolDrag);
+    window.removeEventListener("pointercancel", endVolDrag);
+  };
   vol.addEventListener("pointerdown", () => {
     soundWrap.classList.add("dragging");
-    window.addEventListener(
-      "pointerup",
-      () => soundWrap.classList.remove("dragging"),
-      { once: true }
-    );
+    window.addEventListener("pointerup", endVolDrag);
+    window.addEventListener("pointercancel", endVolDrag);
   });
   vol.addEventListener("input", () => {
     const v = Number(vol.value);
