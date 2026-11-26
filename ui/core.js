@@ -604,7 +604,6 @@ export async function runPendingUndo() {
     errToast(err);
   }
 }
-// Shows `msg` with an Undo button wired to `restore`.
 export function undoToast(msg, restore) {
   pendingUndo = { restore };
   toast(msg, { label: t("undo"), onClick: runPendingUndo }, "", null, UNDO_TOAST_MS);

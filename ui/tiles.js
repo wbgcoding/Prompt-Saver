@@ -875,7 +875,6 @@ export function wireTiles() {
         v.removeAttribute("autoplay");
         v.removeAttribute("src");
       });
-      // Pause the original too for the duration of the drag.
       drag.el.querySelectorAll("video").forEach((v) => {
         if (!v.paused) {
           v.pause();

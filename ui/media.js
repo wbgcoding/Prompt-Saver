@@ -115,7 +115,6 @@ export function buildMediaBar(video, { onChange, labels } = {}) {
     time.textContent = `${fmtTime(video.currentTime)} / ${fmtTime(video.duration)}`;
   });
 
-  // Debounced persistence of the player state.
   let saveTimer = 0;
   const persist = () => {
     if (!onChange) return;

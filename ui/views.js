@@ -754,7 +754,6 @@ export function openViewModal(view) {
     viewModal.cols.value = String(view.cols);
     viewModal.rows.value = String(view.rows);
   }
-  // Delete only when editing and at least two views remain.
   const canDelete = !!view && settings.views.length > 1;
   viewModal.delete.classList.toggle("hidden", !canDelete);
   disarmButton(viewModal.delete, t("delete"));

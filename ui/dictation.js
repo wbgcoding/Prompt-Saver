@@ -925,7 +925,6 @@ export function bindDictation() {
     voiceHotkeyBuffer.value = "";
     startVoice(voiceHotkeyBuffer, null);
   });
-  // Management dialog chrome.
   $("ocr-langs-close-x").addEventListener("click", closeLangsModal);
   $("ocr-langs-modal").addEventListener("pointerdown", (e) => { if (e.target === $("ocr-langs-modal")) closeLangsModal(); });
   $("ocr-langs-recheck").addEventListener("click", () => loadLangCaps(langDialogKind, true));

@@ -36,7 +36,6 @@ export let libFav = false; // prompt library "favorites only" filter
 export let libShowArchive = false; // show archived prompts even while browsing (not persisted)
 export let libViewMode = "list"; // "list" or "tiles" -- kept in sync with the type filter by syncLibViewMode()
 export const libTags = new Set(); // Selected tag filters, as lowercase tag keys
-// Batch operations state.
 export let libSelectMode = false;
 export let libSelected = new Set();
 export let libLastId = null;          // anchor for shift-click range select
@@ -1043,7 +1042,6 @@ export function updateBatchBar() {
     if (["lib-batch-all", "lib-batch-none"].includes(el.id)) return; // always usable
     el.disabled = n === 0;
   });
-  // Comparing needs exactly two entries, not "one or more".
   $("lib-batch-compare").disabled = n !== 2;
 }
 // Same free-color palette as the editor (buildSwatches + openColorPop). No selection is
@@ -1538,7 +1536,6 @@ export function bindLibrary() {
     $("library-fav").classList.remove("active");
     libShowArchive = false;
     $("library-archive").classList.remove("active");
-    // Always open in normal (non-select) mode.
     libSelectMode = false; libSelected.clear(); libLastId = null;
     $("library-select-btn").classList.remove("active");
     $("library-select-btn").setAttribute("aria-pressed", "false");
@@ -1599,7 +1596,6 @@ export function bindLibrary() {
     }
   });
   $("library-view-toggle").addEventListener("click", () => toggleLibViewMode());
-  // Batch operations wiring.
   $("library-select-btn").addEventListener("click", () => setLibSelectMode(!libSelectMode));
   $("lib-batch-all").addEventListener("click", () => { for (const id of libDisplayOrder) libSelected.add(id); applyLibSelectionDom(); updateBatchBar(); });
   $("lib-batch-none").addEventListener("click", () => { libSelected.clear(); libLastId = null; applyLibSelectionDom(); updateBatchBar(); });

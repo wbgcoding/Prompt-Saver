@@ -106,7 +106,6 @@ export function loadPalette() {
   assignCOLORS(custom ? ["", ...custom] : [...DEFAULT_COLORS]);
 }
 
-// Refresh any open list after a palette change.
 export function refreshColorUI() {
   if (!libraryEl.classList.contains("hidden")) renderLibrary();
   if (isHistoryTabOpen()) renderJournal();

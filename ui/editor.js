@@ -1743,7 +1743,6 @@ export function bindEditor() {
     toast(t("rotateResetDone"));
     refreshRotateNext();
   });
-  // Click the preview media → fullscreen zoom/pan viewer.
   modal.img.addEventListener("click", () => { if (modal.img.src) openLightbox(modal.img.src, false); });
   modal.video.addEventListener("click", () => { if (modal.video.src) openLightbox(modal.video.src, true); });
   modal.name.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) confirmModal(); });

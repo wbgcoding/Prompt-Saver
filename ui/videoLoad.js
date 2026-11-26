@@ -65,7 +65,7 @@ async function refreshExtraSourceAvailability(myGen) {
         const probe = await invoke("probe_extra_video_source", { path: op.path });
         if (VE.loadGen === myGen) op.rotQuarters = Number(probe.rotation_quarters) || 0;
       } catch (_) {
-        // Left unset.
+        // Stays unset: no turn is applied and the next open probes again.
       }
     }
     if (VE.loadGen !== myGen) return;
