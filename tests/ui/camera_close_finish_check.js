@@ -10,7 +10,7 @@ const { pathToFileURL } = require("url");
 const uiDir = path.join(__dirname, "..", "..", "ui");
 const src = fs.readFileSync(path.join(uiDir, "camera.js"), "utf8").replace(/\r\n/g, "\n");
 const code = src
-  .replace(/^import \{[^}]*\} from "\.\/floatShared\.js";$/m, "const { fmtTimeMMSS, takeElapsedMs } = __shared;")
+  .replace(/^import \{[^}]*\} from "\.\/floatShared\.js";$/m, "const { createVideoEditorOpener, fmtTimeMMSS, takeElapsedMs } = __shared;")
   .replace(/^import \{ LANGS, fullTexts \} from "\.\/i18n\.js";$/m, "const { LANGS, fullTexts } = __i18n;")
   .replace(/^import \{[^}]*\} from "\.\/selectpop\.js";$/m, "const attachSelectPicker = () => {};")
   .replace(/import\("\.\/([\w.]+)"\)/g, "__imp(\"$1\")");

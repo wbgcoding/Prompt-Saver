@@ -1845,7 +1845,8 @@ section(() => {
 // The video editor opens through one in-flight promise: a burst of clicks asks the backend once.
 later(async () => {
   const core = read("core.js");
-  const src = "let veOpening = null;\n" + extractBlock(core, "export function openVideoEditor(").replace("export ", "") + ";globalThis.api = { openVideoEditor };";
+  check(core.includes("createVideoEditorOpener("), "core.js opens the editor through the shared opener");
+  const src = extractBlock(read("floatShared.js"), "export function createVideoEditorOpener(").replace("export ", "") + ";globalThis.api = { openVideoEditor: createVideoEditorOpener(invoke, () => toast(t(\"veOpening\"))) };";
   let calls = 0;
   const toasts = [];
   const invoke = () => { calls++; return new Promise((resolve) => setTimeout(() => resolve(true), 5)); };
