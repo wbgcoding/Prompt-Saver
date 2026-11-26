@@ -14,7 +14,7 @@ import { attachSelectPicker } from "./selectpop.js";
 import { ffmpegDownloadActive, fmtBytes, fmtUnit, fmtUnitName, normCopySizeLevel, normRecFormat, runFfmpegDownload, VIDEO_FORMATS, videoFormatLabelKey } from "./floatShared.js";
 import { fillScaleSelect, reloadEverything, syncSettingsControls } from "./settingsPanel.js";
 import { bindHotkeyField, commitRecPauseHotkey, commitRecStopHotkey, hotkeyMessage, prettyAccel } from "./hotkeys.js";
-import { closeBackups } from "./backups.js";
+import { clearBackupPwDraft } from "./backups.js";
 import { varFixedListRow } from "./editor.js";
 import { openScreenshotManager, openVideoCleanup } from "./recordingTools.js";
 import { i18nHit, settingHit, SETTINGS_DIRECTORY, settingsDirectoryHit, flashSettingsRow, openSettingsDirectoryEntry } from "./settingsSearch.js";
@@ -1568,13 +1568,12 @@ export function expertTabIndexOf(key, kind) {
   return 0;
 }
 
-// A click on the retention overview's "go to setting" button: close the
-// backup window, open the expert menu on the right tab (query and "only
+// A click on the retention overview's "go to setting" button: leave the
+// backup page, open the expert menu on the right tab (query and "only
 // changed" cleared so the row cannot be filtered out of view), then scroll
 // it into view and flash it: same shape as openSettingsDirectoryEntry
 // above, for a setting the expert search already owns.
 export function jumpToExpertSetting(key, kind) {
-  closeBackups();
   settingsEl.classList.remove("hidden");
   expertTab = expertTabIndexOf(key, kind);
   expertQuery = "";
@@ -1583,7 +1582,7 @@ export function jumpToExpertSetting(key, kind) {
   expertShownChanged.clear();
   $("expert-only-changed").checked = false;
   syncOnlyChangedChip();
-  showExpertPage(true);
+  showSettingsPage("expert");
   flashSettingsRow(document.querySelector(`#settings-expert [data-setting-row="${key}"]`));
 }
 
@@ -2053,17 +2052,28 @@ export async function onResetExpert() {
   if (!refused) toast(t("expertResetDone"));
 }
 
-// Switch between the main settings page and the expert sub-page.
-export function showExpertPage(on) {
-  $("settings-main").classList.toggle("hidden", on);
-  $("settings-expert").classList.toggle("hidden", !on);
-  $("expert-back").classList.toggle("hidden", !on);
+// The settings dialog is one window with four pages: the main page and the sub-pages
+// expert menu, backups and statistics, each left with the shared back arrow.
+const SETTINGS_PAGES = ["main", "expert", "backup", "stats"];
+const SETTINGS_PAGE_TITLE = { main: "settings", expert: "expertMenu", backup: "settingsBackupBtn", stats: "statsSection" };
+let settingsPage = "main";
+export function currentSettingsPage() { return settingsPage; }
+export function showSettingsPage(name) {
+  if (!SETTINGS_PAGES.includes(name)) name = "main";
+  const was = settingsPage;
+  settingsPage = name;
+  $("settings-main").classList.toggle("hidden", name !== "main");
+  $("settings-expert").classList.toggle("hidden", name !== "expert");
+  $("settings-backup").classList.toggle("hidden", name !== "backup");
+  $("settings-stats").classList.toggle("hidden", name !== "stats");
+  $("expert-back").classList.toggle("hidden", name === "main");
   // Expert rows are single-line; keep the panel ~2 columns wide instead of the
   // wider 3-across settings width.
-  settingsEl.classList.toggle("expert-active", on);
-  $("settings-title").textContent = on ? t("expertMenu") : t("settings");
-  if (!on) expertShownChanged.clear();
-  if (on) {
+  settingsEl.classList.toggle("expert-active", name === "expert");
+  $("settings-title").textContent = t(SETTINGS_PAGE_TITLE[name]);
+  if (was === "backup" && name !== "backup") clearBackupPwDraft();
+  if (name !== "expert") expertShownChanged.clear();
+  if (name === "expert") {
     syncStatusAsked = false; // the sync readout is live: ask again on every open
     renderExpert();
   }
@@ -2077,9 +2087,9 @@ export function bindExpertMenu() {
     expertShownChanged.clear();
     $("expert-only-changed").checked = false;
     syncOnlyChangedChip();
-    showExpertPage(true);
+    showSettingsPage("expert");
   });
-  $("expert-back").addEventListener("click", () => showExpertPage(false));
+  $("expert-back").addEventListener("click", () => showSettingsPage("main"));
   const renderExpertDebounced = debounced(renderExpert);
   $("expert-search").addEventListener("input", (e) => { expertQuery = e.target.value; expertShownChanged.clear(); renderExpertDebounced(); });
   $("expert-only-changed").addEventListener("change", (e) => {

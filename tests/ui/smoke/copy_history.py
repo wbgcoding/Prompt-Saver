@@ -24,7 +24,7 @@ def run(browser, tmp):
       if (/cleared/i.test(msg)) errs.push('564-c3: the storage panel reported a clear that failed: ' + msg);
     }
     // 2) the copy history itself, under the Elsewhere filter
-    document.getElementById('backup-modal').classList.add('hidden');
+    document.getElementById('expert-back').click();
     document.getElementById('toast').classList.remove('show');
     document.getElementById('library-btn').click(); await sleep(400);
     document.getElementById('library-tab-history').click(); await sleep(400);

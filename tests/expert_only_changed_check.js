@@ -87,7 +87,7 @@ const oldRule = (changed) => changed;
 
 // Every place where the view changes clears the set.
 const clearSites = {
-  "showExpertPage": "export function showExpertPage(on) {",
+  "showSettingsPage": "export function showSettingsPage(name) {",
   "jumpToExpertSetting": "export function jumpToExpertSetting(key, kind) {",
   "#expert-open click": "$(\"expert-open\").addEventListener(\"click\", () => {",
   "#expert-search input": "$(\"expert-search\").addEventListener(\"input\", (e) => {",

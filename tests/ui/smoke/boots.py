@@ -1702,8 +1702,8 @@ RETENTION_PANEL_PROBE = """
     await sleep(150);
     document.getElementById('settings-backup-btn').click();
     await sleep(300);
-    if (document.getElementById('backup-modal').classList.contains('hidden')) {
-      errs.push('413: the backups dialog did not open');
+    if (document.getElementById('settings-backup').classList.contains('hidden')) {
+      errs.push('413: the backups page did not open');
     }
 
     const order = ['trash', 'copyHistory', 'clipInbox', 'recordings', 'discardedRecordings', 'tempExports', 'editStates'];

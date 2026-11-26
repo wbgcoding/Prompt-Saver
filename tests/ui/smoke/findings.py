@@ -1386,7 +1386,7 @@ def run(browser, tmp):
       go.click();
       await sleep(500);
       if (!visible(document.getElementById('settings-expert'))) errs.push('654: the expert menu did not open');
-      if (visible(document.getElementById('stats-modal'))) errs.push('654: the statistics dialog stayed open');
+      if (visible(document.getElementById('settings-stats'))) errs.push('654: the statistics page stayed open');
       const row = document.querySelector('#settings-expert [data-setting-row="usageStats"]');
       if (!row) errs.push('654: the usageStats row is not in the expert menu');
       else {

@@ -12,8 +12,7 @@ import { copyOnCooldown, peekResolveCommit, recordCopy } from "./copyFlow.js";
 import { attachSelectPicker, isValuePopOpen } from "./selectpop.js";
 import { allTags, renderTagFilter, tagKey, tagsOn } from "./tags.js";
 import { refreshClipInbox, setLibraryTab, tileTimeLines } from "./journal.js";
-import { closeStats, openCompareView, recordToolUsage, renderStatsPanel } from "./management.js";
-import { closeBackups } from "./backups.js";
+import { openCompareView, recordToolUsage, renderStatsPanel } from "./management.js";
 import { buildSwatches, editPrompt, ensureSecretVaultUnlocked } from "./editor.js";
 import { foldersOfView } from "./gridFolders.js";
 import { openCtx } from "./gridMenus.js";
@@ -599,15 +598,13 @@ export function fillLibrarySort() {
   sel.value = libSortMode();
 }
 
-// The library was raised over the statistics dialog by jumpToPrompt. Put it back down;
-// `closeBehind` also dismisses the dialogs underneath (dragging onto the grid needs the
+// The library was raised over the statistics page by jumpToPrompt. Put it back down;
+// `closeBehind` also dismisses the settings underneath (dragging onto the grid needs the
 // grid). Returns true if the library was raised at all.
 export function dropLibraryFront(closeBehind) {
   if (!document.body.classList.contains("library-front")) return false;
   document.body.classList.remove("library-front");
   if (closeBehind) {
-    closeBackups();
-    closeStats();
     settingsEl.classList.add("hidden");
   }
   return true;
@@ -1127,12 +1124,12 @@ export function updateGridBatchBar() {
   }
 }
 // True when a dialog other than `selfId` is open, so Escape belongs to the main
-// dispatcher and a selection must stay alive. A library raised over the backup,
-// statistics or duplicate dialogs is the topmost thing, so those do not count.
+// dispatcher and a selection must stay alive. A library raised over the settings
+// (statistics page) or the duplicate dialog is the topmost thing, so those do not count.
 export function otherOverlayOpen(selfId) {
   if (isValuePopOpen()) return true; // an open value list takes Escape first
   if (!$("ctx").classList.contains("hidden")) return true; // so does an open tile menu
-  const under = document.body.classList.contains("library-front") ? ["backup-modal", "stats-modal", "dupes-modal"] : [];
+  const under = document.body.classList.contains("library-front") ? ["settings", "dupes-modal"] : [];
   return [...document.querySelectorAll(".overlay:not(.hidden)")].some((o) => o.id !== selfId && !under.includes(o.id));
 }
 export function clearGridSelection() {

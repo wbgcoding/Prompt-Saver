@@ -539,37 +539,17 @@ select.modal-input { padding-right: 30px; }
 
 /* Duplicate finder. */
 .dupes-body { max-height: 70vh; overflow-y: auto; scrollbar-gutter: stable; display: flex; flex-direction: column; gap: 12px; }
-/* Backups dialog: wider than a plain popup; it holds the backup settings, the
-   diagnostics cards and the restore list, and it scrolls inside its body so the
-   title row and the close X stay put. Above the settings overlay it was opened
-   from, like the other feature dialogs. The usage statistics dialog is built the
-   same way. */
-#backup-modal.overlay, #stats-modal.overlay { z-index: 65; }
-#backup-modal .modal { width: min(700px, 94vw); overflow: hidden; }
-#stats-modal .modal { width: min(640px, 94vw); overflow: hidden; }
-/* The scroller reaches the modal's right + bottom edge (negative margin, inset
-   re-added as padding) so the scrollbar hugs the far edge instead of floating in
-   a band of surface: same trick as the settings/expert lists. */
+/* Backups and usage statistics are pages of the settings dialog (see showSettingsPage). The
+   dialog scrolls as a whole, so a page is a plain column of its sections. */
 .backup-body,
 .stats-body {
-  max-height: 74vh;
-  overflow-y: auto;
-  overflow-x: hidden;
-  scrollbar-gutter: stable;
-  margin: 0 -20px -20px 0;
-  padding: 0 20px 20px 0;
   display: flex;
   flex-direction: column;
   gap: 14px;
+  flex: 1 1 auto;
 }
-.backup-body::-webkit-scrollbar,
-.stats-body::-webkit-scrollbar { width: var(--sb-width, 12px); }
-.backup-body::-webkit-scrollbar-thumb,
-.stats-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 6px; border: 3px solid var(--surface); }
-.backup-body::-webkit-scrollbar-thumb:hover,
-.stats-body::-webkit-scrollbar-thumb:hover { background: var(--muted); }
-.backup-body::-webkit-scrollbar-track,
-.stats-body::-webkit-scrollbar-track { background: transparent; }
+.backup-body.hidden,
+.stats-body.hidden { display: none; }
 /* One rhythm for both panels: a section head always sits the same distance above
    its content, and the cards below it line up with the rows above. */
 .backup-body .expert-custom,

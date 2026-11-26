@@ -1,7 +1,7 @@
 // Statistics, duplicate finder, compare view, trash, error log.
-import { $, assignLibraryTab, assignPrompts, assignSettings, errToast, EXPERT_ACTIONS, flag, hideToast, invoke, LANG, libraryEl, optFlag, prompts, rememberOpener, settings, stateFlag, t, toast, txt, undoToast, val } from "./core.js";
+import { $, assignLibraryTab, assignPrompts, assignSettings, errToast, EXPERT_ACTIONS, flag, hideToast, invoke, LANG, libraryEl, optFlag, prompts, rememberOpener, settings, settingsEl, stateFlag, t, toast, txt, undoToast, val } from "./core.js";
 import { EXPERT_VALUES } from "./expertConfig.js";
-import { applyFlags, applyValues, jumpToExpertSetting, renderExpert, rowResetBtn } from "./expertMenu.js";
+import { applyFlags, applyValues, jumpToExpertSetting, renderExpert, rowResetBtn, showSettingsPage } from "./expertMenu.js";
 import { loadPalette, refreshColorUI } from "./theme.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { runStatsExport, syncSettingsControls } from "./settingsPanel.js";
@@ -127,7 +127,7 @@ export async function renderStatsPanel(body) {
     openBtn.id = "stats-off-open";
     openBtn.className = "ghost-btn";
     openBtn.textContent = t("statsOffOpen");
-    openBtn.addEventListener("click", () => { closeStats(); jumpToExpertSetting("usageStats", "flags"); });
+    openBtn.addEventListener("click", () => jumpToExpertSetting("usageStats", "flags"));
     body.append(hint, openBtn);
     return;
   }
@@ -355,21 +355,15 @@ export function dailyChart(daily, kind = "days") {
   return chart;
 }
 export async function openStats() {
-  $("stats-modal").classList.remove("hidden");
+  settingsEl.classList.remove("hidden");
+  showSettingsPage("stats");
   await renderStatsPanel($("stats-panel"));
 }
-export function closeStats() {
-  $("stats-modal").classList.add("hidden");
-}
 export function bindStats() {
-  $("stats-close").addEventListener("click", closeStats);
   $("settings-stats-btn").addEventListener("click", openStats);
-  $("stats-modal").addEventListener("pointerdown", (e) => {
-    if (e.target === $("stats-modal")) closeStats();
-  });
 }
 export function jumpToPrompt(name) {
-  // The settings and the statistics dialog stay open underneath: the library is only
+  // The settings dialog stays open underneath, on its statistics page: the library is only
   // raised above them, so closing it lands back on the statistics it was opened from.
   document.body.classList.add("library-front");
   assignLibraryTab("prompts");

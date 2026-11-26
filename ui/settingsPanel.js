@@ -11,9 +11,9 @@ import { attachSelectPicker } from "./selectpop.js";
 import { placePopover } from "./popover.js";
 import { FONT_LABELS, FONTS } from "./fonts.js";
 import { fitAllTiles, fitCache } from "./tiles.js";
-import { applyFlags, applyValues, refreshSettingsLocked, showExpertPage } from "./expertMenu.js";
+import { applyFlags, applyValues, refreshSettingsLocked, showSettingsPage } from "./expertMenu.js";
 import { collapsibleHead, maybeDupImportToast } from "./management.js";
-import { openBackups } from "./backups.js";
+import { clearBackupPwDraft, openBackups } from "./backups.js";
 import { withDialog } from "./editor.js";
 
 export let deleteAllTimer = null;
@@ -38,6 +38,7 @@ export function closeImportMenu() {
 }
 export function hideSettings() {
   settingsEl.classList.add("hidden");
+  clearBackupPwDraft(); // an unsaved backup password never outlives the page
   closeImportMenu();
   const uv = $("update-version");
   if (uv && appVersion && !uv.classList.contains("update-avail")) setStatusText(uv, "versionInstalled", "v", appVersion);
@@ -521,7 +522,7 @@ export const scaleChanged = (key) => async (e) => {
 export function bindSettingsPanel() {
   $("gear").addEventListener("click", () => {
     settingsOpener = document.activeElement;
-    showExpertPage(false); // always open on the main page
+    showSettingsPage("main"); // always open on the main page
     settingsEl.classList.remove("hidden");
   });
 

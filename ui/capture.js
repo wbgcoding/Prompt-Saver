@@ -5,7 +5,7 @@ import { placePopover } from "./popover.js";
 import { recordToolUsage } from "./management.js";
 import { confirmDialog } from "./dialog.js";
 import { copyTextChecked, fmtBytes, normRecFormat, parseFfmpegError } from "./floatShared.js";
-import { EXPERT_PATHS, showExpertPage } from "./expertMenu.js";
+import { EXPERT_PATHS, showSettingsPage } from "./expertMenu.js";
 import { bindMediaManagerEvents, openScreenshotManager, openVideoCleanup } from "./recordingTools.js";
 import { flashSettingsRow } from "./settingsSearch.js";
 import { initSnipEditor } from "./snipEditor.js";
@@ -180,7 +180,7 @@ export function bindCapture() {
     const key = String(e.payload || "");
     if (!key) return;
     settingsEl.classList.remove("hidden");
-    showExpertPage(true);
+    showSettingsPage("expert");
     flashSettingsRow(document.querySelector(`#settings-expert [data-setting-row="${key}"]`));
   });
   // Driven by the recording state, not the click: the backend announces every change with

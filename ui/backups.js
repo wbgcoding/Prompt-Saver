@@ -1,6 +1,6 @@
 // Backup dialog: storage and retention panels, restore and selective restore.
-import { $, armButton, DISARM_MS, disarmButton, EMPTY_VALUE, errText, errToast, flag, gateOpen, invoke, LANG, LOCK_SVG, optFlag, saveState, settings, t, toast, undoToast, val, withTaskbarBusy } from "./core.js";
-import { applyFlags, applyValues, rowResetBtn, withTip } from "./expertMenu.js";
+import { $, armButton, DISARM_MS, disarmButton, EMPTY_VALUE, errText, errToast, flag, gateOpen, invoke, LANG, LOCK_SVG, optFlag, saveState, settings, settingsEl, t, toast, undoToast, val, withTaskbarBusy } from "./core.js";
+import { applyFlags, applyValues, rowResetBtn, showSettingsPage, withTip } from "./expertMenu.js";
 import { EXPERT_SELECTS, EXPERT_VALUES } from "./expertConfig.js";
 import { openScreenshotManager, openVideoCleanup } from "./recordingTools.js";
 import { collapsibleHead, numRow, PROMPT_TYPE_LABELS, recordToolUsage } from "./management.js";
@@ -53,24 +53,22 @@ export async function saveBackupSetting(kind, key, value) {
   }
   if (flag) applyFlags(); else applyValues();
 }
-// Backups live in their own dialog (opened from settings), not in the expert menu:
-// the page carries settings, diagnostics and a restore list and needs the room.
+// Backups are a page of the settings dialog (reached from the main page, left with the back
+// arrow): the page carries settings, diagnostics and a restore list and needs the room.
 // What is typed into the backup-password field but not saved yet. The panel is
 // rebuilt on every setting change, which would otherwise throw the input away
-// mid-typing. Cleared on save and when the dialog closes.
+// mid-typing. Cleared on save and when the page is left.
 export let backupPwDraft = "";
+export function clearBackupPwDraft() { backupPwDraft = ""; }
 export function openBackups() {
-  $("backup-modal").classList.remove("hidden");
+  settingsEl.classList.remove("hidden");
+  showSettingsPage("backup");
   // The promise lets a caller (settings search) wait until every section is drawn.
   return Promise.all([
     renderStoragePanel($("storage-panel")),
     renderRetentionPanel($("retention-panel")),
     renderBackupPanel($("backup-panel")),
   ]);
-}
-export function closeBackups() {
-  $("backup-modal").classList.add("hidden");
-  backupPwDraft = ""; // never keep an unsaved password around after the dialog is gone
 }
 
 // Remembered UI state (which panel sections are expanded, tour seen). Kept in settings.state, so
@@ -170,7 +168,7 @@ export async function renderStoragePanel(root, force) {
       manageBtn.type = "button";
       manageBtn.className = "ghost-btn storage-open-btn";
       manageBtn.textContent = t("manageScreenshotsItem");
-      manageBtn.addEventListener("click", () => { closeBackups(); openScreenshotManager(); });
+      manageBtn.addEventListener("click", () => openScreenshotManager());
       row.appendChild(manageBtn);
     }
     // The error log is the one row the user can empty here: it holds nothing the app needs.
@@ -246,7 +244,7 @@ export const RETENTION_CLEANUP = {
     try { await invoke("clip_inbox_clear"); } catch (e) { errToast(e); return; }
     undoToast(t("clipInboxClearedToast"), () => restoreClipInbox(items));
   },
-  recordings: () => { closeBackups(); openVideoCleanup(); },
+  recordings: () => openVideoCleanup(),
   discardedRecordings: () => retentionCleanupResult(invoke("sweep_discarded_recordings_now"), "recSweepNothing"),
   tempExports: () => retentionCleanupResult(invoke("sweep_clip_export_temp_now"), "recSweepNothing"),
   editStates: async () => {
@@ -854,11 +852,4 @@ export async function renderBackupContent(box, name) {
   search.addEventListener("input", renderRows);
   renderRows();
   return true; // content shown
-}
-
-export function bindBackups() {
-  $("backup-close").addEventListener("click", closeBackups);
-  $("backup-modal").addEventListener("pointerdown", (e) => {
-    if (e.target === $("backup-modal")) closeBackups();
-  });
 }

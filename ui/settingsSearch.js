@@ -5,7 +5,7 @@ import { EXPERT_TIP_SET } from "./expertConfig.js";
 import { hideSettings } from "./settingsPanel.js";
 import EN from "./i18n/en.js";
 import { openBackups } from "./backups.js";
-import { showExpertPage } from "./expertMenu.js";
+import { showSettingsPage } from "./expertMenu.js";
 
 // A search matches if the term is in the active language OR in English: English
 // is the lingua franca, so a non-native speaker's query still finds the setting.
@@ -66,7 +66,7 @@ export function settingsDirectoryHit(entry, q) {
 // The DOM node to scroll to and flash for one directory entry. Only valid
 // once that entry's own area is already open (see openSettingsDirectoryEntry).
 export function settingsDirectoryTarget(entry) {
-  if (entry.area === "backup") return document.querySelector(`#backup-modal [data-setting-row="${entry.key}"]`);
+  if (entry.area === "backup") return document.querySelector(`#settings-backup [data-setting-row="${entry.key}"]`);
   const el = $(entry.key);
   return el ? (el.closest(".field") || el) : null;
 }
@@ -84,7 +84,7 @@ export function flashSettingsRow(el) {
 export async function openSettingsDirectoryEntry(entry) {
   if (entry.area === "normal") {
     settingsEl.classList.remove("hidden");
-    showExpertPage(false);
+    showSettingsPage("main");
   } else if (entry.area === "toolbar") {
     hideSettings();
   } else if (entry.area === "library") {
@@ -92,7 +92,6 @@ export async function openSettingsDirectoryEntry(entry) {
     assignLibraryTab("prompts");
     $("library-btn").click();
   } else if (entry.area === "backup") {
-    hideSettings();
     await openBackups();
   }
   flashSettingsRow(settingsDirectoryTarget(entry));

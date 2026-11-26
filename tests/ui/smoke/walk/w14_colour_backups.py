@@ -85,25 +85,25 @@ SECTION = """\
       if (document.getElementById('export-all') || document.getElementById('import-all')) out.errors.push('settings: the old save/import backup buttons are still in the settings row');
       if (wasHidden) settingsEl.classList.add('hidden');
     }
-    // 903: the usage statistics have their own dialog, opened from the settings. It
-    // shows two figures, the most used prompts by name and the never used ones;
-    // the backups dialog is not involved.
+    // 903: the usage statistics are a page of the settings dialog, reached from the main
+    // page. It shows the figure cards, the most used prompts by name and the never used ones;
+    // the backup page is not involved and no overlay sits above the settings.
     {
-      const sm = document.getElementById('stats-modal');
+      const sm = document.getElementById('settings-stats');
       const settingsOpen = !document.getElementById('settings').classList.contains('hidden');
       const waitFor = async (fn) => { for (let i = 0; i < 40 && !fn(); i++) await sleep(50); return fn(); };
       document.getElementById('settings-stats-btn').click();
       await sleep(250);
       if (sm.classList.contains('hidden')) {
-        out.errors.push('903: the statistics dialog did not open from the settings');
+        out.errors.push('903: the statistics page did not open from the settings');
       } else {
         layoutScan('statistics');
-        mustReach('statistics', '#stats-modal .modal-head > button');
-        if (!document.getElementById('backup-modal').classList.contains('hidden')) out.errors.push('903: the backups dialog is open next to the statistics');
-        if (!document.getElementById('stats-panel').closest('#stats-modal')) out.errors.push('903: the statistics panel is not inside its own dialog');
-        if (Number(getComputedStyle(sm).zIndex) <= Number(getComputedStyle(document.getElementById('settings')).zIndex)) {
-          out.errors.push('903: the statistics dialog sits behind the settings it was opened from');
-        }
+        mustReach('statistics', '#expert-back');
+        if (!document.getElementById('settings-backup').classList.contains('hidden')) out.errors.push('903: the backup page is open next to the statistics');
+        if (!document.getElementById('stats-panel').closest('#settings-stats')) out.errors.push('903: the statistics panel is not inside its own page');
+        const stray = [...document.querySelectorAll('.overlay:not(.hidden)')].map((o) => o.id).filter((id) => id !== 'settings');
+        if (stray.length) out.errors.push('376: an overlay sits above the settings on the statistics page: ' + stray.join(','));
+        if (document.getElementById('stats-modal') || document.getElementById('backup-modal')) out.errors.push('376: the old statistics or backup overlay is still in the page');
         // 45: a re-render used to render into the inner panel from the previous render
         // instead of the real container, nesting one deeper each time. The top-N picker
         // re-renders the panel; re-query fresh each time, a re-render replaces the subtree.
@@ -217,31 +217,32 @@ SECTION = """\
           if (document.body.classList.contains('library-front')) out.errors.push('the raised-library state outlives the library');
           if (sm.classList.contains('hidden')) out.errors.push('there is no statistics dialog left to jump back to');
         }
-        // Escape closes the statistics first, the settings underneath stay.
+        // Escape steps back to the main page, the settings stay.
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         await sleep(100);
-        if (!sm.classList.contains('hidden')) out.errors.push('903: Escape did not close the statistics dialog');
+        if (!sm.classList.contains('hidden')) out.errors.push('903: Escape did not leave the statistics page');
         if (settingsOpen && document.getElementById('settings').classList.contains('hidden')) out.errors.push('903: Escape closed the settings along with the statistics');
+        if (document.getElementById('settings-main').classList.contains('hidden')) out.errors.push('376: Escape on the statistics page did not land on the main page');
       }
-      if (!sm.classList.contains('hidden')) { document.getElementById('stats-close').click(); await sleep(100); }
+      if (!sm.classList.contains('hidden')) { document.getElementById('expert-back').click(); await sleep(100); }
     }
     document.getElementById('settings-backup-btn').click();
     await sleep(400);
-    const bm = document.getElementById('backup-modal');
-    document.querySelector('.backup-body').scrollTop = 0; // an earlier visit may have left it scrolled
+    const bm = document.getElementById('settings-backup');
+    document.querySelector('#settings .modal').scrollTop = 0; // an earlier visit may have left it scrolled
     if (bm.classList.contains('hidden')) {
-      out.errors.push('the backups dialog did not open');
+      out.errors.push('the backups page did not open');
     } else if (!document.getElementById('backup-panel').children.length) {
-      out.errors.push('the backups dialog stayed empty');
+      out.errors.push('the backups page stayed empty');
     } else if (!document.getElementById('storage-panel').children.length) {
       // 414: usage, storage and backups are three separate sections of the
       // same window, in that order.
-      out.errors.push('414: the backups dialog has no storage section');
-    } else if (getComputedStyle(bm).zIndex <= getComputedStyle(document.getElementById('settings')).zIndex) {
-      out.errors.push('the backups dialog sits behind the settings it was opened from');
+      out.errors.push('414: the backups page has no storage section');
+    } else if ([...document.querySelectorAll('.overlay:not(.hidden)')].some((o) => o.id !== 'settings')) {
+      out.errors.push('376: an overlay sits above the settings on the backup page');
     } else {
       layoutScan('backups');
-      mustReach('backups', '#backup-modal .modal-head-actions > button');
+      mustReach('backups', '#expert-back');
       // The overview card holds Create backup, Open in Explorer, Save backup,
       // Import backup, in that order, inside the card and without overlap.
       {
@@ -320,7 +321,7 @@ SECTION = """\
       // retention, and the storage section lists every row the backend sent
       // with a "measure again" button to force a fresh scan.
       {
-        const sections = [...document.querySelectorAll('#backup-modal > .modal > .backup-body > div')].map((d) => d.id);
+        const sections = [...document.querySelectorAll('#settings-backup > div')].map((d) => d.id);
         if (sections.join(',') !== 'backup-panel,storage-panel,retention-panel') {
           out.errors.push('903: the sections are not in backups/storage/retention order (' + sections.join(',') + ')');
         }
@@ -446,7 +447,7 @@ SECTION = """\
     }
     // The X is positioned against its wrapper, so a field narrower than the wrapper
     // pushes it outside the box it belongs to.
-    for (const w of document.querySelectorAll('#backup-modal .clear-wrap')) {
+    for (const w of document.querySelectorAll('#settings-backup .clear-wrap')) {
       const inp = w.querySelector('input');
       if (!inp) continue;
       const ir = inp.getBoundingClientRect(), br = w.querySelector('.clear-btn').getBoundingClientRect();
@@ -658,7 +659,7 @@ SECTION = """\
         }
       }
     }
-    await click('backup-close');
+    await click('expert-back');
     // Restoring a password-protected backup: the prompt must appear, reject a wrong
     // password with a new message, then accept the right one and confirm the result.
     const until = async (fn) => { for (let i = 0; i < 40 && !fn(); i++) await sleep(100); return fn(); };
@@ -696,5 +697,5 @@ SECTION = """\
       }
       await click('confirm-ok');
     }
-    if (!document.getElementById('backup-modal').classList.contains('hidden')) { await click('backup-close'); await sleep(150); }
+    if (!document.getElementById('settings-backup').classList.contains('hidden')) { await click('expert-back'); await sleep(150); }
 """
