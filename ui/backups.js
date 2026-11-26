@@ -500,10 +500,11 @@ export async function renderBackupPanel(body) {
     recBtn.dataset.settingRow = "backup-recovery-save";
     recBtn.textContent = t("secretRecoverySave");
     recBtn.addEventListener("click", async () => {
-      if (await saveSecretRecoveryKey()) {
-        // A replaced file leaves the vault key as it was: the renewal is offered next to it. The
-        // first file of a vault has nothing to renew.
-        if (vault.recovery) await offerVaultRenew();
+      const pw = await saveSecretRecoveryKey();
+      if (pw) {
+        // A replaced file leaves the vault key as it was: the renewal is offered next to it, with
+        // the password just given. The first file of a vault has nothing to renew.
+        if (vault.recovery) await offerVaultRenew(pw);
         renderBackupPanel(body);
       }
     });
@@ -842,14 +843,21 @@ export async function renderBackupPanel(body) {
 // second one in parallel would rotate the chosen snapshot away and relaunch twice. A cancel
 // or an error clears the flag so the user can retry.
 let restoreBusy = false;
-export async function restoreBackup(name) {
+// `vaultOther` (the content viewer already knows it) says the snapshot holds a different vault
+// than this PC has now; undefined = ask.
+export async function restoreBackup(name, vaultOther) {
   if (restoreBusy) return;
   restoreBusy = true;
   try {
+    if (vaultOther === undefined) {
+      vaultOther = await invoke("backup_contents", { name }).then((d) => !!(d && d.vault_other)).catch(() => false);
+    }
     // Both checked (the default) = full "all" restore; only one checked = selective merge;
     // the dialog refuses zero checked.
     const ok = await confirmDialog({
-      title: t("backupRestore"), message: t("backupRestoreConfirm"), confirmLabel: t("backupRestore"),
+      title: t("backupRestore"),
+      message: vaultOther ? `${t("backupRestoreConfirm")} ${t("backupRestoreVaultOther")}` : t("backupRestoreConfirm"),
+      confirmLabel: t("backupRestore"),
       checkboxes: [
         { key: "data", label: t("backupRestoreData"), checked: true },
         { key: "settings", label: t("backupRestoreSettings"), checked: true },
@@ -893,7 +901,7 @@ export async function renderBackupContent(box, name) {
   search.placeholder = t("backupContentSearch");
   const restoreBtn = document.createElement("button");
   restoreBtn.type = "button"; restoreBtn.className = "ghost-btn"; restoreBtn.textContent = t("backupRestore");
-  restoreBtn.addEventListener("click", () => restoreBackup(name));
+  restoreBtn.addEventListener("click", () => restoreBackup(name, !!data.vault_other));
   toolbar.append(search, restoreBtn);
   box.appendChild(toolbar);
 

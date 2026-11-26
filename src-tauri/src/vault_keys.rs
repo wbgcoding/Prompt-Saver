@@ -172,7 +172,8 @@ pub(crate) fn commit_recovery_file(
             let _ = fs::remove_file(&temp);
             return Err(e.to_string());
         }
-        return Err(format!("{RECOVERY_FILE_KEPT}{}", temp.display()));
+        let path = temp.display();
+        return Err(format!("recovery-file-kept: {path}"));
     }
     Ok(())
 }

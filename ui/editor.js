@@ -446,7 +446,8 @@ function recoveryDateSuffix(secs) {
 // Asks the backend to write a recovery key file (it opens the save dialog itself, so the key
 // never reaches this window). The vault password is asked again first, because a recovery file
 // opens the vault for good; `password` is passed when the caller just asked for it. Resolves
-// true once the file is saved; a cancelled dialog is silent.
+// with the password used once the file is saved (so a follow-up step need not ask again), false
+// otherwise; a cancelled dialog is silent.
 export async function saveSecretRecoveryKey(password) {
   let pw = password;
   if (!pw) {
@@ -468,7 +469,7 @@ export async function saveSecretRecoveryKey(password) {
     }
     await invoke("secret_recovery_save", { password: pw });
     toast(t("secretRecoverySaved"));
-    return true;
+    return pw;
   } catch (e) {
     if (String(e) !== "canceled") errToast(e);
     return false;

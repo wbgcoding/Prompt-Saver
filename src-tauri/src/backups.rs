@@ -47,6 +47,12 @@ pub(crate) struct BackupContents {
     // fallback); never about a password, since a local snapshot has none.
     pub(crate) encrypted: bool,
     pub(crate) items: Vec<BackupContentItem>,
+    // The vault the snapshot holds (None without one); only used to fill `vault_other`.
+    #[serde(skip)]
+    pub(crate) vault_id: Option<String>,
+    // The snapshot holds a different vault than this PC has now (a renewed vault, or another
+    // PC's): restoring it brings its password, key and recovery file back.
+    pub(crate) vault_other: bool,
 }
 
 #[derive(Serialize)]
@@ -1099,8 +1105,9 @@ pub(crate) fn read_settings_row(conn: &Connection, schema: &str) -> Option<Setti
 
 // Before a whole snapshot replaces the database: the settings row in the staged copy gets
 // this machine's network, credential and registration values back, so an old snapshot cannot
-// bring back an old receiver password or switch. The vault keys stay with the snapshot's
-// prompts.
+// bring back an old receiver password or switch. The vault rows follow the vault: the same
+// vault in an older state keeps this machine's rows, a different vault (a renewed one, another
+// PC's) brings its own along with the prompts sealed under it.
 pub(crate) fn keep_machine_in_staged(target: &std::path::Path, staged: &std::path::Path) -> Result<(), String> {
     let local = match Connection::open(target) {
         Ok(conn) => read_settings_row(&conn, "main"),
@@ -1282,6 +1289,8 @@ pub(crate) fn backup_contents_from(conn: &Connection, folder: &std::path::Path) 
             .filter(|s| !s.is_empty()),
         encrypted: !plaintext,
         items,
+        vault_id: settings.as_ref().and_then(vault_identity),
+        vault_other: false,
     }
 }
 
@@ -1289,7 +1298,7 @@ pub(crate) fn backup_contents_from(conn: &Connection, folder: &std::path::Path) 
 // restore_backup/restore_selective open, never a second path onto the raw .gz. Nothing here
 // writes: the staged copy is removed once the query is done, success or not.
 #[tauri::command]
-pub(crate) async fn backup_contents(app: AppHandle, name: String) -> Result<BackupContents, String> {
+pub(crate) async fn backup_contents(app: AppHandle, state: State<'_, Db>, name: String) -> Result<BackupContents, String> {
     if !valid_backup_name(&name) {
         return Err("bad-name".into());
     }
@@ -1299,7 +1308,7 @@ pub(crate) async fn backup_contents(app: AppHandle, name: String) -> Result<Back
     };
     let dir = unpack_dir(&data_dir(&app), data_dir_write_blocked_quiet());
     // Off the async runtime: inflating the snapshot (up to its size cap) blocks.
-    tauri::async_runtime::spawn_blocking(move || {
+    let mut contents = tauri::async_runtime::spawn_blocking(move || {
         let staged = stage_and_validate_backup(&backup_db, &dir)?;
         let result = Connection::open(&staged)
             .map(|conn| backup_contents_from(&conn, &folder))
@@ -1308,7 +1317,10 @@ pub(crate) async fn backup_contents(app: AppHandle, name: String) -> Result<Back
         result
     })
     .await
-    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())??;
+    let live = vault_identity(&lock(&state).settings);
+    contents.vault_other = vault_ids_differ(live.as_deref(), contents.vault_id.as_deref());
+    Ok(contents)
 }
 
 // Restore: snapshot the current store first (safety), then either swap the whole data.db

@@ -793,7 +793,10 @@ file it was made with. "Renew vault key" in the backup manager (offered after
 a replaced file or a reset too) draws a new key, seals every confidential
 field again with it in one step, and needs a new recovery file; afterwards
 only the new password and the new file open this PC's vault, and the vault
-locks. The setup dialog says all this before it lets you continue. While the vault is locked, a confidential tile shows a
+locks. Backups and snapshots made before the renewal are not changed: they
+still open with the old password or file, and restoring one brings the old
+vault back (the restore asks first). Delete them if someone else may know the
+old password or file. The setup dialog says all this before it lets you continue. While the vault is locked, a confidential tile shows a
 redacted bar instead of its name, does not copy, and is left out of search.
 It is also left out of Markdown sync, and out of a plain export by default;
 exporting offers a choice to keep it encrypted instead, and a full backup
