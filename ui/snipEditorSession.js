@@ -42,7 +42,7 @@ export function initSnipSession(ctx) {
     title.dataset.i18n = ocr ? "ocrCropTitle" : "snipEditTitle";
     title.textContent = t(title.dataset.i18n);
     const apply = $("snip-edit-apply");
-    apply.dataset.i18n = ocr ? "ocrRecognize" : "close";
+    apply.dataset.i18n = ocr ? "ocrRecognize" : "snipEditCopyClose";
     apply.textContent = t(apply.dataset.i18n);
     // The close tooltip promises to keep a result, which is not what this button does here.
     if (ocr) {

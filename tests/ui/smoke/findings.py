@@ -966,7 +966,7 @@ def run(browser, tmp):
       for (const gone of ['snip-edit-copy', 'snip-edit-save', 'snip-edit-ocr']) if (document.getElementById(gone)) errs.push('980: ' + gone + ' is still in the bar');
       if (document.getElementById('snip-modal')) errs.push('980: the screenshot dialog is still in the page');
       const apply = document.getElementById('snip-edit-apply');
-      if (apply.textContent.trim() !== 'Close' || !apply.classList.contains('primary-btn')) errs.push('980: the primary button reads ' + JSON.stringify(apply.textContent));
+      if (apply.textContent.trim() !== 'Copy and close' || !apply.classList.contains('primary-btn')) errs.push('980: the primary button reads ' + JSON.stringify(apply.textContent));
       // an untouched Close leaves the clipboard and the saved file alone
       window.__SMOKE_ARGS__.length = 0;
       apply.click(); await sleep(400);
