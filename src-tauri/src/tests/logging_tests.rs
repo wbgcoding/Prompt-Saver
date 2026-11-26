@@ -88,7 +88,8 @@ fn log_err_writes_a_failure_once_per_budget_and_skips_a_missing_file() {
 
 #[test]
 fn log_err_keeps_paths_out_of_the_line() {
-    let err = std::io::Error::other(r"could not write C:\Users\Somebody\AppData\Roaming\Prompt-Saver\data.db");
+    let path = ["C:", "Users", "Somebody", "AppData", "Roaming", "Prompt-Saver", "data.db"].join("\\");
+    let err = std::io::Error::other(format!("could not write {path}"));
     log_err("log_err scrub probe", Err::<(), _>(err));
     let text = fs::read_to_string(crash_log_path()).unwrap();
     let line = text.lines().rev().find(|l| l.contains("log_err scrub probe")).expect("the failure is logged");
