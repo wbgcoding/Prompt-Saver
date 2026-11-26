@@ -8,6 +8,7 @@
 //      wiring used, so the checks show the difference.
 // Run:  node tests/ui/snip_cancel_check.js      Exit: 0 = clean, 1 = problems.
 const vm = require("vm");
+const CTX_SHIM = require("../snip_ctx_shim.js");
 const src = require("../ui_sources.js").mainWindowSource().replace(/\r\n/g, "\n");
 
 function extractBlock(marker) {
@@ -49,6 +50,7 @@ function liveSandbox() {
     Promise, Error,
   };
   vm.createContext(sb);
+  vm.runInContext(CTX_SHIM, sb);
   vm.runInContext("let snipCopyChain = Promise.resolve();" + extractBlock("function snipCopyImage(dataUrl, transient) {"), sb);
   const from = src.indexOf("  const SNIP_LIVE_COPY_MS");
   const to = src.indexOf("  function snipEditNoteChange()");
@@ -129,6 +131,7 @@ function pointerSandbox() {
     JSON, Math,
   };
   vm.createContext(sb);
+  vm.runInContext(CTX_SHIM, sb);
   for (const marker of [
     "function snipEditOnPointerDown(e) {", "function snipEditOnPointerMove(e) {", "function snipEditOnPointerUp() {",
     "function snipEditOnPointerCancel() {",

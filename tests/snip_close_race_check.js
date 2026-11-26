@@ -4,6 +4,7 @@
 // clipboard after the new shot. Runs the real extracted source in a node vm.
 // Run:  node tests/snip_close_race_check.js
 const vm = require("vm");
+const CTX_SHIM = require("./snip_ctx_shim.js");
 const src = require("./ui_sources.js").mainWindowSource().replace(/\r\n/g, "\n");
 
 function extractBlock(marker) {
@@ -41,6 +42,7 @@ function sandbox() {
     confirmDialog: () => new Promise((res) => { sb.answer = res; sb.answers.push(res); }),
   };
   vm.createContext(sb);
+  vm.runInContext(CTX_SHIM, sb);
   const decl = "  let snipCloseRun = null;";
   const declStart = src.indexOf(decl);
   if (declStart === -1) throw new Error("could not find the close-run state (source text changed?)");

@@ -4,6 +4,7 @@
 // the handle element or on the image next to it, starts the matching drag through one function.
 // Runs the real extracted source in a node vm. Run:  node tests/snip_handles_check.js
 const vm = require("vm");
+const CTX_SHIM = require("./snip_ctx_shim.js");
 const src = require("./ui_sources.js").mainWindowSource().replace(/\r\n/g, "\n");
 
 function extractBlock(marker) {
@@ -30,6 +31,7 @@ const sb = {
   snipEditUpdateNudgeHint() { sb.hints++; },
 };
 vm.createContext(sb);
+vm.runInContext(CTX_SHIM, sb);
 vm.runInContext("const SNIP_HANDLE_PX = 10;", sb);
 for (const marker of [
   "function snipEditCropHandlePoints(r) {",
@@ -113,6 +115,7 @@ for (const n of ["a", "b"]) {
     t: (k) => k,
   };
   vm.createContext(hsb);
+  vm.runInContext(CTX_SHIM, hsb);
   vm.runInContext("const SNIP_HANDLE_PX = 10;", hsb);
   for (const marker of ["function snipEditUpdateNudgeHint() {", "function snipEditStartHandleDrag(kind, handle, pt) {"]) {
     vm.runInContext(extractBlock(marker), hsb);
