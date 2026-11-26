@@ -280,8 +280,8 @@ pub(crate) fn move_store_dir(
     DATA_MOVE_IN_PROGRESS.store(true, Ordering::SeqCst);
     // Adopt an existing store in the target, otherwise copy ours across, aborting before the
     // redirect pointer is written so a launch is never pointed at a truncated store. All store
-    // files are copied: a prompts.json or settings.json from a failed DB write may be the only
-    // copy of that change, and delete_data_dir removes the app's data from the old folder right after.
+    // files are copied, a legacy prompts.json or settings.json that was never imported included,
+    // because delete_data_dir removes the app's data from the old folder right after.
     let adopted = new.join("data.db").exists();
     if !adopted {
         // Attachments and unsaved recordings come first and are critical: stored rows name them

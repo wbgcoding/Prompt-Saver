@@ -821,7 +821,7 @@ const RESULTS = {
   // fresh on every call for the same reason ocr_capabilities is.
   store_sealed: () => window.__STORE_SEALED__ !== false,
   // Same fresh-read idea as store_sealed, for the write-fail probe below.
-  settings_write_failed: () => window.__SETTINGS_WRITE_FAILED__ === true,
+  persist_failures: () => (window.__SETTINGS_WRITE_FAILED__ === true ? ["settings"] : []),
   // Read-only unless a probe sets window.__DATA_DIR_READONLY__ = true before
   // boot, for the read-only-banner probe below. Read fresh for the same
   // reason as store_sealed.

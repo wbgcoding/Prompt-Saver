@@ -371,127 +371,6 @@ fn the_first_save_after_forgetting_the_row_map_still_deletes_a_removed_prompt() 
     assert_eq!(stored_rows(&conn, "trash").len(), 1);
 }
 
-// A settings write that once fell back to settings.json leaves that file behind
-// while prompts.json (which nothing wrote) stays absent. If the database is
-// then unopenable for one launch, the prompts are invisible but very much still
-// on disk, so the store has to refuse prompt writes regardless: write_rows itself
-// now only deletes a row it can prove it once knew about (see the
-// allowMultipleInstances fix), so an empty `written` map on its own no longer
-// wipes the table: but a partially-known list (some rows genuinely loaded, one
-// instance's own explicit delete mixed in) still relies entirely on the lock,
-// which is why it stays unconditional here. Whether settings.json happens to be
-// lying there says nothing about that, which is exactly what this used to hinge on.
-#[test]
-fn a_missing_prompts_json_beside_a_database_locks_prompt_writes() {
-    let dir = std::env::temp_dir().join(format!("{}-test-fallback-lock", brand::SLUG));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-
-    // The real prompts live in the database this launch cannot open.
-    let db = dir.join("data.db");
-    let mine = numbered_prompts(3);
-    {
-        let mut conn = Connection::open(&db).unwrap();
-        conn.execute_batch(
-            "CREATE TABLE prompts(id TEXT PRIMARY KEY, ord INTEGER NOT NULL, data TEXT NOT NULL);
-                 CREATE TABLE trash(id TEXT PRIMARY KEY, ord INTEGER NOT NULL, data TEXT NOT NULL);",
-        )
-        .unwrap();
-        db_write_prompts(&mut conn, &mine, &mut WrittenRows::new()).unwrap();
-    }
-    // Only settings.json is on disk, left by an earlier failed settings write.
-    let mut leftover = Settings::default();
-    leftover.ui_texts.insert("marker".into(), "FROM-FILE".into());
-    assert!(write_sealed_json(&dir.join("settings.json"), &leftover));
-    assert!(!dir.join("prompts.json").exists());
-
-    let store = load_store_from_json(&dir);
-    assert_eq!(
-        store.settings.ui_texts.get("marker").map(String::as_str),
-        Some("FROM-FILE"),
-        "the settings file is still the best source there is and must be read"
-    );
-    assert!(store.prompts.is_empty(), "there is nothing readable to load the prompts from");
-    assert!(
-        store.prompts_locked,
-        "an empty prompt list with a database behind it must never be saveable"
-    );
-
-    // Even bypassing the lock, write_rows' own "only delete a row I can prove I
-    // knew about" guard now protects this exact case too: `store.written` is
-    // empty (this Store never read the table), so nothing gets deleted. The
-    // lock remains the real, necessary defense for a partially-known list.
-    {
-        let mut conn = Connection::open(&db).unwrap();
-        db_write_prompts(&mut conn, &store.prompts, &mut store.written.borrow_mut()).unwrap();
-        assert_eq!(
-            stored_rows(&conn, "prompts").len(),
-            3,
-            "write_rows must not delete rows it never learned about, even with the lock bypassed"
-        );
-    }
-
-    // A genuinely fresh folder has no database behind it, so nothing is hidden
-    // and writes must stay open.
-    let fresh = std::env::temp_dir().join(format!("{}-test-fallback-fresh", brand::SLUG));
-    let _ = std::fs::remove_dir_all(&fresh);
-    std::fs::create_dir_all(&fresh).unwrap();
-    assert!(
-        !load_store_from_json(&fresh).prompts_locked,
-        "a first launch with no data at all must be able to save"
-    );
-
-    let _ = std::fs::remove_dir_all(&dir);
-    let _ = std::fs::remove_dir_all(&fresh);
-}
-
-// A session loaded from prompts.json knows nothing about the prompts table. Its first
-// database write must take the table over, or a prompt deleted from the list would stay
-// behind as a row the write never dares to remove, and come back on the next launch.
-#[test]
-fn a_json_loaded_store_deletes_table_rows_its_list_lacks_on_first_write() {
-    let dir = std::env::temp_dir().join(format!("{}-test-json-claim", brand::SLUG));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    let db = dir.join("data.db");
-    let all = numbered_prompts(3);
-    {
-        let mut conn = Connection::open(&db).unwrap();
-        conn.execute_batch(
-            "CREATE TABLE prompts(id TEXT PRIMARY KEY, ord INTEGER NOT NULL, data TEXT NOT NULL);
-                 CREATE TABLE trash(id TEXT PRIMARY KEY, ord INTEGER NOT NULL, data TEXT NOT NULL);",
-        )
-        .unwrap();
-        db_write_prompts(&mut conn, &all, &mut WrittenRows::new()).unwrap();
-    }
-    // The fallback file lacks the last prompt: it was deleted in the session that wrote it.
-    assert!(write_sealed_json(&dir.join("prompts.json"), &all[..2].to_vec()));
-    let (store, _) = load_store_from_json_parts(&dir);
-    assert!(!store.prompts_locked);
-    assert_eq!(store.prompts.len(), 2);
-
-    let mut conn = Connection::open(&db).unwrap();
-    db_write_prompts(&mut conn, &store.prompts, &mut store.written.borrow_mut()).unwrap();
-    let ids: Vec<String> = stored_rows(&conn, "prompts").into_iter().map(|r| r.0).collect();
-    assert_eq!(ids.len(), 2, "the row the list lacks must be deleted");
-    assert!(!ids.contains(&all[2].id));
-    assert!(
-        !store.written.borrow().contains_key(CLAIM_PROMPTS_KEY),
-        "the claim is spent after the first committed write"
-    );
-
-    // Claiming is one-shot: a row added by someone else later is spared again.
-    conn.execute(
-        "INSERT INTO prompts(id, ord, data) VALUES('foreign', 9, '{}')",
-        [],
-    )
-    .unwrap();
-    db_write_prompts(&mut conn, &store.prompts, &mut store.written.borrow_mut()).unwrap();
-    assert_eq!(stored_rows(&conn, "prompts").len(), 3);
-
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
 // A data-folder move first writes the live state into the folder it is leaving,
 // and the cleanup offered afterwards deletes exactly that folder. So a flush
 // that could not write (a folder gone read-only, a permission change) has to
@@ -933,8 +812,7 @@ fn demo_settings_written_before_the_flip_land_in_the_demo_dir_not_the_real_one()
 // review's own point: db_conn() is the actual single choke point, not
 // just the four functions that also call data_dir_write_blocked()) --
 // this reads it back exactly like settings_locked_command_reports_the_flag
-// and settings_write_failed_command_reports_the_flag do for their own
-// flags (db_conn/data_dir_write_blocked themselves need a real AppHandle,
+// does for its own flag (db_conn/data_dir_write_blocked themselves need a real AppHandle,
 // which no unit test in this file constructs).
 #[test]
 fn demo_transition_locked_flag_round_trips() {
@@ -1517,94 +1395,12 @@ fn prompt_rows(conn: &Connection) -> i64 {
     conn.query_row("SELECT COUNT(*) FROM prompts", [], |r| r.get(0)).unwrap()
 }
 
-fn fallback_plan(dir: &Path) -> StartupWrites {
-    assert!(write_sealed_json(&dir.join("prompts.json"), &numbered_prompts(2)));
-    assert!(write_sealed_json(&dir.join("settings.json"), &Settings::default()));
-    StartupWrites {
-        legacy_import: None,
-        prompts_fallback: Some(numbered_prompts(2)),
-        settings_fallback: Some(Settings::default()),
-        quarantine: Vec::new(),
-    }
-}
-
-// The fallback files are the only copy of an edit the database never took. A read-only load
-// must neither write them into the owner's database nor delete them.
-#[test]
-fn startup_fallback_retry_leaves_files_and_rows_alone_while_read_only() {
-    let dir = ddlock_test_dir("startup-ro");
-    let mut conn = db_conn_at(&dir).unwrap();
-    let written = std::cell::RefCell::new(WrittenRows::new());
-    apply_startup_writes(&dir, &mut conn, &written, fallback_plan(&dir), false);
-    assert!(dir.join("prompts.json").is_file() && dir.join("settings.json").is_file(), "a skipped write must keep the fallback files");
-    assert_eq!(prompt_rows(&conn), 0, "nothing reaches the folder's database");
-    // The owning load then takes them in and drops the files.
-    apply_startup_writes(&dir, &mut conn, &written, fallback_plan(&dir), true);
-    assert_eq!(prompt_rows(&conn), 2);
-    assert!(!dir.join("prompts.json").exists() && !dir.join("settings.json").exists());
-    drop(conn);
-    let _ = fs::remove_dir_all(&dir);
-}
-
-// An unreadable fallback file is the only copy of an edit the database never took. It is set
-// aside under a new name, so the save that clears stale fallbacks cannot delete it.
-#[test]
-fn an_unreadable_fallback_is_set_aside_not_left_for_the_next_save_to_drop() {
-    let dir = ddlock_test_dir("startup-quarantine");
-    let mut conn = db_conn_at(&dir).unwrap();
-    let written = std::cell::RefCell::new(WrittenRows::new());
-    fs::write(dir.join("prompts.json"), "not json at all {").unwrap();
-    fs::write(dir.join("settings.json"), "also broken").unwrap();
-    let plan = || StartupWrites { quarantine: vec!["prompts.json", "settings.json"], ..Default::default() };
-    // While another machine owns the folder nothing moves.
-    apply_startup_writes(&dir, &mut conn, &written, plan(), false);
-    assert!(dir.join("prompts.json").is_file() && dir.join("settings.json").is_file());
-    apply_startup_writes(&dir, &mut conn, &written, plan(), true);
-    assert!(!dir.join("prompts.json").exists() && !dir.join("settings.json").exists());
-    let names: Vec<String> = fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect();
-    assert!(names.iter().any(|n| n.starts_with("prompts.json.unreadable-")), "{names:?}");
-    assert!(names.iter().any(|n| n.starts_with("settings.json.unreadable-")), "{names:?}");
-    // Nothing is left for drop_stale_fallback to delete.
-    drop_stale_fallback(&dir, "prompts.json");
-    let kept = fs::read_dir(&dir).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().contains(".unreadable-")).count();
-    assert_eq!(kept, 2);
-    drop(conn);
-    let _ = fs::remove_dir_all(&dir);
-}
-
-// A fallback that is locked by another program cannot be set aside at startup. It must then
-// survive the next successful save, which is told to keep it and try the move-aside again.
-#[test]
-fn a_fallback_that_could_not_be_set_aside_is_never_deleted_by_the_next_save() {
-    use std::os::windows::fs::OpenOptionsExt;
-    let dir = ddlock_test_dir("startup-held");
-    let path = dir.join("prompts.json");
-    fs::write(&path, "edits the database never got").unwrap();
-    let unreadable = || fs::read_dir(&dir).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().contains(".unreadable-")).count();
-    let lock = fs::OpenOptions::new().read(true).share_mode(0).open(&path).unwrap();
-    assert!(!quarantine_fallback(&dir, "prompts.json"));
-    // Still locked: the save finds the file kept in place.
-    drop_stale_fallback(&dir, "prompts.json");
-    assert!(path.is_file());
-    drop(lock);
-    // Released: the next save sets it aside instead of deleting it.
-    drop_stale_fallback(&dir, "prompts.json");
-    assert!(!path.exists());
-    assert_eq!(unreadable(), 1);
-    // The mark is gone once the file was set aside; a fresh fallback is dropped as usual.
-    fs::write(&path, "stale").unwrap();
-    drop_stale_fallback(&dir, "prompts.json");
-    assert!(!path.exists());
-    assert_eq!(unreadable(), 1);
-    let _ = fs::remove_dir_all(&dir);
-}
-
 #[test]
 fn startup_legacy_import_waits_for_the_lock() {
     let dir = ddlock_test_dir("startup-import");
     let mut conn = db_conn_at(&dir).unwrap();
     let written = std::cell::RefCell::new(WrittenRows::new());
-    let plan = || StartupWrites { legacy_import: Some((numbered_prompts(3), Settings::default())), ..Default::default() };
+    let plan = || StartupWrites { legacy_import: Some((numbered_prompts(3), Settings::default())) };
     assert!(write_sealed_json(&dir.join("prompts.json"), &numbered_prompts(3)));
     apply_startup_writes(&dir, &mut conn, &written, plan(), false);
     assert_eq!(prompt_rows(&conn), 0);

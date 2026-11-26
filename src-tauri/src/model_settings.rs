@@ -142,7 +142,7 @@ pub(crate) struct Settings {
     #[serde(default)]
     pub(crate) last_used: HashMap<String, u64>,
     // Rotation pointer for "variants" prompts, kept out of Prompt (see rotation_next) so a copy
-    // does not rewrite prompts.json, bump the version history or touch the Markdown sync file.
+    // does not rewrite the prompt rows, bump the version history or touch the Markdown sync file.
     // Index of the next entry to serve.
     #[serde(default)]
     pub(crate) rotate_pos: HashMap<String, u32>,

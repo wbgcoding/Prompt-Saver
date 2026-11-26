@@ -282,7 +282,7 @@
     "allow-current-data-dir",
     "allow-store-sealed",
     "allow-settings-locked",
-    "allow-settings-write-failed",
+    "allow-persist-failures",
     "allow-data-dir-lock-status",
     "allow-path-sync-folder-hint",
     "allow-current-data-dir-sync-hint",

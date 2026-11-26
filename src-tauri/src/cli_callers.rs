@@ -55,7 +55,7 @@ pub(super) fn load_store_headless_checked(dir: &Path) -> (Store, StoreHealth) {
         let store = Store { prompts, trash, settings, prompts_locked: decrypt_fails > 0 || settings_unreadable, search_index: Default::default(), written: std::cell::RefCell::new(written) };
         (store, StoreHealth { settings_ok: !settings_unreadable, rows_unreadable: decrypt_fails > 0 })
     } else {
-        let store = Store { prompts: Vec::new(), trash: Vec::new(), settings: crate::Settings::default(), prompts_locked: true, search_index: Default::default(), written: std::cell::RefCell::new(WrittenRows::new()) };
+        let store = crate::unavailable_store();
         (store, StoreHealth { settings_ok: false, rows_unreadable: true })
     }
 }

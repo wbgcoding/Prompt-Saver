@@ -5,8 +5,8 @@ use super::*;
 #[test]
 fn importing_duplicate_prompt_ids_gives_each_one_its_own() {
     // `id` is the prompts table PRIMARY KEY: a duplicate made the whole rewrite
-    // fail, and the failure was swallowed into the ignored JSON fallback, so the
-    // import "succeeded" and the old prompts came back after a restart.
+    // fail, and the failure went unnoticed, so the import "succeeded" and the old
+    // prompts came back after a restart.
     let mut ps = sample_prompts();
     ps[1].id = ps[0].id.clone();
     ps.push({

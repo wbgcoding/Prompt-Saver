@@ -893,11 +893,11 @@ UPDATE_CONSENT_PROBE = """
 """
 
 
-# 276: same idea as SEAL_PROBE just above, for the settings-write-failure notice.
+# Same idea as SEAL_PROBE just above, for the failed-write notices.
 # A failed disk write is backend-only, so the probe cannot trigger a real one --
-# it only proves the two states the window itself can show: the startup dialog
-# and the permanent settings-page row, driven by the settings_write_failed()
-# poll the stub answers from window.__SETTINGS_WRITE_FAILED__.
+# it only proves the states the window itself can show: the startup dialog, the
+# banner above the grid and the permanent settings-page row, driven by the
+# persist_failures() poll the stub answers from window.__SETTINGS_WRITE_FAILED__.
 WRITE_FAIL_PROBE = """
 <script>
 (async () => {
@@ -943,6 +943,18 @@ WRITE_FAIL_PROBE = """
       await sleep(400);
       // Once per session: it must not come straight back after being closed.
       if (visible(cm)) errs.push(which + 'the dialog reopened after it was closed');
+    }
+    // ---- the banner above the grid: stays up while the database refuses writes
+    const banner = document.getElementById('persist-failed-banner');
+    const bannerText = (document.getElementById('persist-failed-text') || {}).textContent || '';
+    if (!banner) errs.push(which + 'the page has no persist-failed banner');
+    else if (failed) {
+      if (!visible(banner)) errs.push(which + 'the banner is hidden although the write failed');
+      if (!bannerText.trim()) errs.push(which + 'the banner is empty');
+      if (/^persistBanner/.test(bannerText.trim())) errs.push(which + 'the banner renders a raw i18n key: ' + bannerText);
+      if (banner.classList.contains('banner-stacked')) errs.push(which + 'the banner is not in front of the other notices');
+    } else if (visible(banner)) {
+      errs.push(which + 'the banner is shown although every write succeeded');
     }
     // ---- the permanent record in the settings dialog ------------------------
     document.getElementById('gear').click();

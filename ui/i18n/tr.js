@@ -1471,6 +1471,8 @@ export default {
     backupDone: "Yedek oluşturuldu",
     autoBackupFailed: "Otomatik yedekleme başarısız oldu",
     persistFailed: "Değişikliğiniz kaydedilemedi. Kullanılabilir disk alanını ve uygulamanın veri klasörüne yazabildiğini kontrol edip yeniden deneyin.",
+    persistBannerWrite: "Değişiklikler veritabanına kaydedilemedi, bu yüzden yalnızca bu oturumda var. Disk dolu olabilir veya veri klasörü başka bir program tarafından kilitlenmiş olabilir. Yer açın ya da o programı kapatın, bir sonraki değişiklik yeniden dener.",
+    persistBannerOpen: "Veritabanı açılamadı, bu yüzden kitaplığınız gösterilmiyor ve hiçbir şey kaydedilemiyor. Veri klasörünü kullanabilecek diğer programları kapatın veya disk alanı açın, ardından {app} uygulamasını yeniden başlatın.",
     errLastView: "Son görünüm silinemez",
     errThemeNameEmpty: "Tema adı boş olamaz",
     errThemeNameControlChar: "Tema adı geçersiz bir karakter içeriyor",

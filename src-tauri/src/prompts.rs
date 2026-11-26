@@ -1531,7 +1531,7 @@ pub(crate) async fn update_prompt(
                 if let Some(h) = hotkey { p.hotkey = h; }
                 if p.hotkey.is_empty() { p.hotkey_paste.clear(); } // no binding, no action
                 let clone = p.clone();
-                // Nothing reached disk (or the JSON fallback) - restore the pre-edit
+                // Nothing reached the database - restore the pre-edit
                 // snapshot instead of handing back an id the editor will believe is
                 // safely saved.
                 if !save_prompts(&app, &store) {

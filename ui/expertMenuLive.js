@@ -65,6 +65,32 @@ export async function refreshSettingsLocked() {
 export let settingsWriteFailed = false;
 export function assignSettingsWriteFailed(v) { settingsWriteFailed = v; }
 
+// Which kinds of data the database refused to take ("prompts", "trash", "settings", or
+// "database" when it could not be opened at launch). The data stays in memory, so the banner
+// stays up for as long as any kind is listed: a toast alone is missed, and the loss only shows
+// at the next start.
+export let persistFailures = [];
+export function assignPersistFailures(list) {
+  persistFailures = Array.isArray(list) ? list.filter((k) => typeof k === "string") : [];
+  renderPersistBanner();
+}
+export function persistFailureAdd(kind) {
+  if (!persistFailures.includes(kind)) assignPersistFailures([...persistFailures, kind]);
+  else renderPersistBanner();
+}
+export function persistFailureClear(kind) {
+  assignPersistFailures(persistFailures.filter((k) => k !== kind));
+}
+export function renderPersistBanner() {
+  const banner = $("persist-failed-banner");
+  if (!banner) { syncBannerStack(); return; }
+  const text = $("persist-failed-text");
+  const key = persistFailures.includes("database") ? "persistBannerOpen" : "persistBannerWrite";
+  if (text) { text.dataset.i18n = key; text.textContent = t(key); }
+  banner.classList.toggle("hidden", persistFailures.length === 0);
+  syncBannerStack();
+}
+
 
 // ---- Data folder lock -----------------------------------------------------
 // Whether another machine's fresh lock on the data folder makes this process read-only, and
@@ -99,7 +125,7 @@ export function renderDataDirReadOnlyBanner() {
 
 // One slot above the grid for every notice: only the most important active one
 // shows, a counter beside it steps through the rest. Highest priority first.
-export const BANNER_PRIORITY = ["data-dir-unreachable-banner", "data-dir-readonly-banner", "demo-mode-banner", "grid-overflow", "examples-banner"];
+export const BANNER_PRIORITY = ["persist-failed-banner", "data-dir-unreachable-banner", "data-dir-readonly-banner", "demo-mode-banner", "grid-overflow", "examples-banner"];
 export let bannerFront = 0; // which of the active notices is showing (index, wraps)
 export let bannerActiveKey = ""; // joined ids of the active set the index belongs to
 export function bannerIsActive(id) {

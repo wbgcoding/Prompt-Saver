@@ -409,26 +409,6 @@ fn a_full_import_keeps_the_update_choices_and_the_clipboard_watcher_of_this_mach
 }
 
 #[test]
-fn a_successful_write_removes_the_stale_fallback_file_and_a_reload_matches() {
-    let dir = std::env::temp_dir().join(format!("{}-test-stale-fallback", brand::SLUG));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    let stale = vec![test_prompt("stale")];
-    assert!(write_sealed_json(&dir.join("prompts.json"), &stale));
-    assert!(write_sealed_json(&dir.join("settings.json"), &Settings::default()));
-    let mut conn = import_test_db();
-    let fresh = vec![test_prompt("fresh")];
-    db_write_prompts(&mut conn, &fresh, &mut WrittenRows::new()).unwrap();
-    drop_stale_fallback(&dir, "prompts.json");
-    drop_stale_fallback(&dir, "settings.json");
-    drop_stale_fallback(&dir, "never-there.json"); // absent file: no effect, no panic
-    assert!(!dir.join("prompts.json").exists() && !dir.join("settings.json").exists());
-    let (loaded, _, _, _, _) = db_load(&conn, &mut WrittenRows::new());
-    assert_eq!(loaded.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), vec!["fresh"]);
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
-#[test]
 fn a_settings_export_carries_no_password_hash_or_sealed_backup_password() {
     let mut s = Settings::default();
     s.ui_texts.insert("remotePasswordHash".into(), "hash".into());
@@ -1239,23 +1219,6 @@ fn a_refused_import_reloads_the_pick_history_from_the_restored_settings() {
     let restore = rollback.find("store.settings = original_settings;").unwrap();
     let reload = rollback.find("load_pick_history(&store.settings)").expect("the rollback must reload the pick history");
     assert!(reload > restore, "the reload reads the restored settings");
-}
-
-#[test]
-fn a_restore_drops_the_fallback_files_of_the_halves_it_replaced() {
-    let dir = std::env::temp_dir().join(format!("{}-test-restore-fallback", brand::SLUG));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    for (scope, prompts_gone, settings_gone) in [("all", true, true), ("data", true, false), ("settings", false, true)] {
-        assert!(write_sealed_json(&dir.join("prompts.json"), &vec![test_prompt("stale")]));
-        assert!(write_sealed_json(&dir.join("settings.json"), &Settings::default()));
-        drop_restored_fallbacks(&dir, scope);
-        assert_eq!(!dir.join("prompts.json").exists(), prompts_gone, "prompts.json after scope {scope}");
-        assert_eq!(!dir.join("settings.json").exists(), settings_gone, "settings.json after scope {scope}");
-        let _ = std::fs::remove_file(dir.join("prompts.json"));
-        let _ = std::fs::remove_file(dir.join("settings.json"));
-    }
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]

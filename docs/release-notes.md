@@ -24,6 +24,7 @@ A maintenance release: a full pass over the code fixed many small faults in savi
 - **Rotation** starts switched off on a new installation.
 - **Faster** images in the editor, large libraries, the grid, the launcher and the tray.
 - **FFmpeg 9.1** ships with the installer and the portable download.
+- **Saving** goes to the database only. A write the database refuses is retried a few times, then a banner above the grid says the change exists only in this session, instead of side files appearing in the data folder. Older databases upgrade in numbered steps.
 
 ### Fixed
 

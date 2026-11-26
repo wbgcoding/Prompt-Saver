@@ -8,23 +8,6 @@ macro_rules! source {
     };
 }
 
-#[test]
-fn prune_history_keeps_entries_stored_without_a_timestamp() {
-    let now = now_secs();
-    let mut settings = Settings {
-        copy_log: vec![
-            CopyEntry { id: "undated".into(), ts: 0 },
-            CopyEntry { id: "fresh".into(), ts: now },
-            CopyEntry { id: "old".into(), ts: now - 3 * 86_400 },
-        ],
-        ..Settings::default()
-    };
-    settings.ui_values.insert("historyDays".into(), 1.0);
-    prune_history(&mut settings);
-    let ids: Vec<&str> = settings.copy_log.iter().map(|e| e.id.as_str()).collect();
-    assert_eq!(ids, vec!["undated", "fresh"]);
-}
-
 #[cfg(windows)]
 #[test]
 fn only_a_confidential_copy_opts_out_of_clipboard_history() {

@@ -2,7 +2,7 @@ use super::*;
 use std::time::Instant;
 
 // SQLite store: one row per prompt (ordered), settings as a single JSON row. The legacy
-// JSON files are imported once on upgrade and used only if the DB cannot be opened.
+// JSON files are imported once on upgrade; after that the database is the only store.
 
 
 #[path = "store_data_dir_lock.rs"]
@@ -28,6 +28,10 @@ pub(crate) use stats::*;
 #[path = "store_versions.rs"]
 mod versions;
 pub(crate) use versions::*;
+
+#[path = "store_persist.rs"]
+mod persist_mod;
+pub(crate) use persist_mod::*;
 
 #[path = "store_save.rs"]
 mod save;
@@ -130,12 +134,10 @@ pub(crate) fn settings_locked() -> bool {
     SETTINGS_LOCKED.load(Ordering::Relaxed)
 }
 
-// Whether the last settings write reached disk: set when both the database and the JSON
-// fallback fail, cleared when a write succeeds. Not sticky like STORE_SEALED. The window
-// reads it at startup and gets live changes through the persist-failed event.
-pub(crate) static SETTINGS_WRITE_FAILED: AtomicBool = AtomicBool::new(false);
-
+// Which kinds of data the database refused to take (see persist_report). The window reads it
+// at startup, because a write that failed before it was listening is only visible here, and
+// gets later changes through the persist-failed and persist-recovered events.
 #[tauri::command]
-pub(crate) fn settings_write_failed() -> bool {
-    SETTINGS_WRITE_FAILED.load(Ordering::Relaxed)
+pub(crate) fn persist_failures() -> Vec<String> {
+    persist_failures_now()
 }
