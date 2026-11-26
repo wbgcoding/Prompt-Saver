@@ -1395,6 +1395,7 @@ export default {
     pasted: "Wklejono!",
     pasteNoTarget: "Brak okna docelowego do wklejenia",
     pasteFocusFail: "Nie udało się aktywować okna docelowego",
+    copyClipboardBusy: "Nie udało się skopiować: inny program używa schowka. Spróbuj ponownie za chwilę.",
     autoPasteHint: "Dwukrotne kliknięcie wkleja do ostatniej aplikacji",
     selectMode: "Wybierz",
     selectAll: "Wszystko",

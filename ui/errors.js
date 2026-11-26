@@ -117,6 +117,7 @@ export const ERROR_MSG_KEYS = {
   "empty image": "errCaptureFailed",
   "blocked": "errCaptureBlocked",
   "clipboard write failed": "errClipboardFailed",
+  "clipboard busy": "copyClipboardBusy",
   "empty region": "errRegionEmpty",
   "region has no size": "errRegionEmpty",
   "could not decode image": "errImageDecode",

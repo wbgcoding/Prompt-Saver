@@ -2,7 +2,7 @@
 // close-on-copy.
 import { $, ctxEl, errToast, favView, flag, gridEl, invoke, KB_FOCUS_FADE_MS, optFlag, prompts, t, toast, val } from "./core.js";
 import { COOLDOWN_MS } from "./copyDefaults.js";
-import { copyTextChecked, playCopySound } from "./floatShared.js";
+import { copyFormattedChecked, copyTextChecked, playCopySound } from "./floatShared.js";
 import { dialogTokens, peekRotatedText, resolveVars, varsWindowPending } from "./promptVars.js";
 import { renderMarkdown } from "./markdown.js";
 import { activeView, favLayoutMap, layoutOf, miniMenu } from "./views.js";
@@ -126,7 +126,7 @@ export async function copyFormattedPrompt(id) {
   if (!p) return;
   const ok = await peekResolveCommit(
     p,
-    (text) => invoke("copy_formatted", { text, html: renderMarkdown(text) }).catch((e) => { errToast(e); return false; }),
+    (text) => copyFormattedChecked(invoke, text, renderMarkdown(text)).then(() => true, (e) => { errToast(e); return false; }),
   );
   if (ok) {
     toast(t("copied"));

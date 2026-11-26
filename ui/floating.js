@@ -859,6 +859,8 @@ async function activatePill() {
   } else if (r === "copied") {
     showCopied();
     invoke("record_copy", { id: promptId }).catch(() => {});
+  } else if (r === "failed") {
+    showCopied(pillTexts.copyClipboardBusy);
   }
 }
 pill.addEventListener("click", (e) => { if (e.detail === 0) activatePill(); });

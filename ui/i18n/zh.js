@@ -1395,6 +1395,7 @@ export default {
     pasted: "已粘贴！",
     pasteNoTarget: "没有可粘贴的目标窗口",
     pasteFocusFail: "无法聚焦目标窗口",
+    copyClipboardBusy: "无法复制：另一个程序正在使用剪贴板。请稍后再试。",
     autoPasteHint: "双击将粘贴到上一个应用",
     selectMode: "选择",
     selectAll: "全部",

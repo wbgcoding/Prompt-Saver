@@ -1395,6 +1395,7 @@ export default {
     pasted: "Colado!",
     pasteNoTarget: "Nenhuma janela para colar",
     pasteFocusFail: "Não foi possível focar na janela de destino",
+    copyClipboardBusy: "Não foi possível copiar: outro programa está usando a área de transferência. Tente de novo em instantes.",
     autoPasteHint: "O clique duplo cola no último aplicativo",
     selectMode: "Selecionar",
     selectAll: "Todos",

@@ -141,6 +141,17 @@ async function main() {
   try { await S.copyTextChecked(inv(false), "x", { id: "a" }); } catch (e) { thrown = e; }
   check("extra args reach copy_text and a false answer still throws", [thrown, sent[0]], ["clipboard write failed", ["copy_text", { text: "x", id: "a" }]]);
 
+  // ---- checked formatted copy
+  sent.length = 0;
+  await S.copyFormattedChecked(inv(true), "t", "<p>t</p>");
+  check("the text and html go to copy_formatted", sent[0], ["copy_formatted", { text: "t", html: "<p>t</p>" }]);
+  thrown = null;
+  try { await S.copyFormattedChecked(inv(false), "t", "<p>t</p>"); } catch (e) { thrown = e; }
+  check("a false answer throws the busy-clipboard code", thrown, S.CLIPBOARD_BUSY);
+  thrown = null;
+  try { await S.copyFormattedChecked(() => Promise.reject("boom"), "t", "h"); } catch (e) { thrown = e; }
+  check("a rejected formatted copy reaches the caller", thrown, "boom");
+
   // ---- luminance and ink
   check("white", round(S.hexLuminance("#ffffff")), 1);
   check("black", S.hexLuminance("#000000"), 0);

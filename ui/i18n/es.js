@@ -1395,6 +1395,7 @@ export default {
     pasted: "¡Pegado!",
     pasteNoTarget: "No hay ventana para pegar",
     pasteFocusFail: "No se pudo enfocar la ventana de destino",
+    copyClipboardBusy: "No se pudo copiar: otro programa está usando el portapapeles. Inténtalo de nuevo en un momento.",
     autoPasteHint: "El doble clic pega en la última aplicación",
     selectMode: "Seleccionar",
     selectAll: "Todos",

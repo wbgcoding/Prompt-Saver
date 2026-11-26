@@ -1402,6 +1402,7 @@ export default {
     pasted: "Pasted!",
     pasteNoTarget: "No window to paste into",
     pasteFocusFail: "Couldn't focus the target window",
+    copyClipboardBusy: "Could not copy: another program is using the clipboard. Try again in a moment.",
     autoPasteHint: "Double-click pastes into the last app",
     selectMode: "Select",
     selectAll: "All",

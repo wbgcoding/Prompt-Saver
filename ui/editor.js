@@ -8,6 +8,7 @@ import { normSize } from "./settingsPanel.js";
 import { closeTagSuggest, renderTagChips, resetTagQuickAdd } from "./tags.js";
 import { bindHotkeyField, HOTKEY_ERRORS, hotkeyMessage, promptHotkeysOn, renderPromptHotkey, setPromptHotkey, showHotkeyError } from "./hotkeys.js";
 import { confirmDialog } from "./dialog.js";
+import { copyFormattedChecked } from "./floatShared.js";
 import { openMiniMenu, renderGrid } from "./views.js";
 import { hasMarkdownSyntax, renderMarkdown } from "./markdown.js";
 import { focusTile } from "./copyFlow.js";
@@ -1880,8 +1881,7 @@ export function bindEditor() {
   modal.copyFormattedBtn.addEventListener("click", async () => {
     const text = await resolveVars(modal.text.value);
     if (text === null) return; // the placeholder dialog was cancelled
-    const html = renderMarkdown(text);
-    const ok = await invoke("copy_formatted", { text, html }).catch((e) => { errToast(e); return false; });
+    const ok = await copyFormattedChecked(invoke, text, renderMarkdown(text)).then(() => true, (e) => { errToast(e); return false; });
     if (ok) toast(t("copied"));
   });
   // Shared media pick: image, gif or video. Stills are stored as a preview,

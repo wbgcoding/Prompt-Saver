@@ -4,7 +4,7 @@ import { mediaKind } from "./media.js";
 import { armDragOut, autoPasteDouble, autoPasteNow, fitAllTiles, hasImage, imageOf, notesOn, placeTile } from "./tiles.js";
 import { openLightbox, wireSearchSuggest } from "./windowChrome.js";
 import { PINNED_SEARCH_MAX, pinSearch } from "./recentSearches.js";
-import { copyTextChecked, fillVideoFormatSelect, fmtBytes, varPreview } from "./floatShared.js";
+import { CLIPBOARD_BUSY, copyTextChecked, fillVideoFormatSelect, fmtBytes, varPreview } from "./floatShared.js";
 import { anyEntryHasVars, dialogTokens, extractVars, parseVar, peekRotatedText, resolveVars, resolveVarsList, varTokens } from "./promptVars.js";
 import { confirmDialog } from "./dialog.js";
 import { activeView, firstFree, layoutOf, renderGrid, renderViews } from "./views.js";
@@ -1482,7 +1482,9 @@ export async function copyResolved(p, out = null) {
     if (text === null) return false;
     return copyText(text);
   }
-  const ok = await invoke("copy_prompt", { id: p.id }).catch((e) => { errToast(e); return false; });
+  const res = await invoke("copy_prompt", { id: p.id }).catch((e) => { errToast(e); return null; });
+  if (res === false) errToast(CLIPBOARD_BUSY);
+  const ok = res === true;
   if (ok && out) out.text = p.text || "";
   return ok;
 }

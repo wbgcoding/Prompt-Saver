@@ -365,6 +365,8 @@ async function copyMember(id) {
   } else if (r === "copied") {
     flash(id);
     invoke("record_copy", { id }).catch(() => {});
+  } else if (r === "failed") {
+    flash(id, TXT.copyClipboardBusy);
   }
 }
 

@@ -1395,6 +1395,7 @@ export default {
     pasted: "貼り付けました！",
     pasteNoTarget: "貼り付け先のウィンドウがありません",
     pasteFocusFail: "ターゲットウィンドウをフォーカスできませんでした",
+    copyClipboardBusy: "コピーできませんでした。別のプログラムがクリップボードを使用中です。しばらくしてからもう一度お試しください。",
     autoPasteHint: "ダブルクリックすると最後のアプリに貼り付けます",
     selectMode: "選択",
     selectAll: "すべて",

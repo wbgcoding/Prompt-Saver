@@ -456,6 +456,15 @@ export async function copyTextChecked(invoke, text, extra = {}) {
   if ((await invoke("copy_text", { text, ...extra })) === false) throw "clipboard write failed";
 }
 
+// The error code for a copy that did not reach the clipboard because another program holds
+// it; errors.js maps it to the "try again in a moment" text.
+export const CLIPBOARD_BUSY = "clipboard busy";
+
+// copy_formatted answers false for the same reason; the same translation as copyTextChecked.
+export async function copyFormattedChecked(invoke, text, html) {
+  if ((await invoke("copy_formatted", { text, html })) === false) throw CLIPBOARD_BUSY;
+}
+
 // Turns a rejected export_video/convert_recording call into what a person should see. The
 // backend wraps a classified ffmpeg (or ffmpeg-adjacent Windows IO) failure as
 // `{"key":..., "code":..., "raw":...}` JSON (ffmpeg_error_json in ffmpeg.rs); this is the one

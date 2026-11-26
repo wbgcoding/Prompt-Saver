@@ -1395,6 +1395,7 @@ export default {
     pasted: "Incollato!",
     pasteNoTarget: "Nessuna finestra di destinazione",
     pasteFocusFail: "Impossibile attivare la finestra di destinazione",
+    copyClipboardBusy: "Impossibile copiare: un altro programma sta usando gli appunti. Riprova tra un momento.",
     autoPasteHint: "Il doppio clic incolla nell'ultima app",
     selectMode: "Seleziona",
     selectAll: "Tutti",

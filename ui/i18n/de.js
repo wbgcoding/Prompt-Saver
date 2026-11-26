@@ -1402,6 +1402,7 @@ export default {
     pasted: "Eingefügt!",
     pasteNoTarget: "Kein Fenster zum Einfügen",
     pasteFocusFail: "Zielfenster nicht fokussierbar",
+    copyClipboardBusy: "Kopieren nicht möglich: Ein anderes Programm benutzt gerade die Zwischenablage. Versuch es gleich noch einmal.",
     autoPasteHint: "Doppelklick fügt in die letzte App ein",
     selectMode: "Auswählen",
     selectAll: "Alle",

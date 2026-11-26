@@ -1399,6 +1399,7 @@ export default {
     pasted: "Collé !",
     pasteNoTarget: "Aucune fenêtre où coller",
     pasteFocusFail: "Impossible de placer le focus sur la fenêtre cible",
+    copyClipboardBusy: "Copie impossible : un autre programme utilise le presse-papiers. Réessaie dans un instant.",
     autoPasteHint: "Un double-clic colle dans la dernière application",
     selectMode: "Sélectionner",
     selectAll: "Tout",

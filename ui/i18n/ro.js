@@ -1395,6 +1395,7 @@ export default {
     pasted: "Lipit!",
     pasteNoTarget: "Nicio fereastră în care să se lipească",
     pasteFocusFail: "Nu s-a putut focaliza fereastra țintă",
+    copyClipboardBusy: "Nu s-a putut copia: un alt program folosește clipboardul. Încearcă din nou peste un moment.",
     autoPasteHint: "Dublu-clic lipește în ultima aplicație",
     selectMode: "Selectare",
     selectAll: "Toate",

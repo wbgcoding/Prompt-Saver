@@ -1395,6 +1395,7 @@ export default {
     pasted: "Geplakt!",
     pasteNoTarget: "Geen venster om in te plakken",
     pasteFocusFail: "Kon doelvenster niet focussen",
+    copyClipboardBusy: "Kopiëren mislukt: een ander programma gebruikt het klembord. Probeer het zo meteen opnieuw.",
     autoPasteHint: "Dubbelklik plakt in de laatste app",
     selectMode: "Selecteren",
     selectAll: "Alle",

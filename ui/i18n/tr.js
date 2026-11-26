@@ -1395,6 +1395,7 @@ export default {
     pasted: "Yapıştırıldı!",
     pasteNoTarget: "Yapıştırılacak pencere yok",
     pasteFocusFail: "Hedef pencereye odaklanılamadı",
+    copyClipboardBusy: "Kopyalanamadı: başka bir program panoyu kullanıyor. Biraz sonra tekrar dene.",
     autoPasteHint: "Çift tıklama son uygulamaya yapıştırır",
     selectMode: "Seç",
     selectAll: "Tümü",
