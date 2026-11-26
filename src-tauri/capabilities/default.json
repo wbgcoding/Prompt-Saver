@@ -65,6 +65,8 @@
     "allow-ignore-dups",
     "allow-list-backups",
     "allow-open-backups-folder",
+    "allow-backup-dir-status",
+    "allow-set-backup-dir",
     "allow-create-backup",
     "allow-delete-backup",
     "allow-restore-backup",

@@ -226,7 +226,7 @@ fn a_tiff_reaches_the_editor_as_a_png() {
 
 #[test]
 fn every_folder_dialog_title_is_translated_in_every_language() {
-    let purposes = ["screenshot", "videoExport", "recording", "sync", "data"];
+    let purposes = ["screenshot", "videoExport", "recording", "sync", "data", "backups"];
     let en: Vec<&str> = purposes.iter().map(|p| crate::snip::folder_picker_title(p, "en").unwrap()).collect();
     for lang in crate::model::LANG_CODES {
         let titles: Vec<&str> = purposes.iter().map(|p| crate::snip::folder_picker_title(p, lang).unwrap()).collect();

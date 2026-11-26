@@ -369,6 +369,52 @@ export async function renderRetentionPanel(root, force) {
   panel.appendChild(list);
 }
 
+// The snapshot folder: where it is, a button to choose another one, one to go back to the
+// built-in one, and a warning while it shares a drive with the data.
+async function backupFolderRow(body) {
+  const info = await invoke("backup_dir_status").catch(() => null);
+  const row = document.createElement("div");
+  row.className = "field value-field path-field backup-folder-row";
+  row.dataset.settingRow = "backup-folder";
+  const head = document.createElement("div"); head.className = "value-head";
+  const label = document.createElement("span"); label.textContent = t("backupFolderLabel");
+  const out = document.createElement("span"); out.className = "value-out path-out";
+  out.textContent = info ? info.path : t("pathDefault");
+  out.title = out.textContent;
+  head.append(label, out);
+  const btns = document.createElement("div"); btns.className = "path-btns";
+  const apply = async (dir) => {
+    try {
+      const res = await invoke("set_backup_dir", { dir });
+      if (res && res.moved) toast(t("backupFolderMoved").replace("{n}", () => res.moved));
+      if (res && res.left) toast(t("backupFolderLeft").replace("{n}", () => res.left));
+    } catch (e) { errToast(e); }
+    renderBackupPanel(body);
+  };
+  const change = document.createElement("button");
+  change.type = "button"; change.className = "ghost-btn"; change.textContent = t("pathChange");
+  change.addEventListener("click", async () => {
+    const dir = await invoke("pick_folder", { purpose: "backups" }).catch(() => null);
+    if (dir) await apply(dir);
+  });
+  btns.appendChild(change);
+  if (info && info.custom) {
+    const reset = document.createElement("button");
+    reset.type = "button"; reset.className = "ghost-btn"; reset.textContent = t("backupFolderUseDefault");
+    reset.addEventListener("click", () => apply(""));
+    btns.appendChild(reset);
+  }
+  row.append(head, btns);
+  if (info && info.sameDrive) {
+    const hint = document.createElement("div");
+    hint.className = "expert-row-hint backup-folder-hint";
+    hint.setAttribute("role", "status");
+    hint.textContent = t("backupFolderSameDrive");
+    row.appendChild(hint);
+  }
+  return row;
+}
+
 export async function renderBackupPanel(body) {
   // Fetch BEFORE clearing: emptying first and then awaiting lets the browser paint the
   // empty state, a visible flash on every re-render.
@@ -427,6 +473,7 @@ export async function renderBackupPanel(body) {
   overview.appendChild(cards);
   const actions = document.createElement("div"); actions.className = "backup-actions";
   overview.appendChild(actions);
+  overview.appendChild(await backupFolderRow(body));
   body.appendChild(overview);
 
   const set = document.createElement("div"); set.className = "backup-settings backup-card-grid";

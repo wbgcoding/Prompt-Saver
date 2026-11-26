@@ -301,7 +301,7 @@ fn only_receiver_rows_are_denied_as_imported_values() {
 
 #[test]
 fn machine_text_keys_cover_secrets_folders_and_the_sealed_password() {
-    for key in ["backupPw", "screenshotDir", "videoExportDir", "recordingDir", "syncDir", "remoteTlsKey", "remoteTlsCert", "remoteTlsCa", "remoteAnythingNew"] {
+    for key in ["backupPw", "screenshotDir", "videoExportDir", "recordingDir", "syncDir", "backupDir", "remoteTlsKey", "remoteTlsCert", "remoteTlsCa", "remoteAnythingNew"] {
         assert!(is_machine_text_key(key), "{key}");
     }
     for key in ["", "theme", "BackupPw", "backupPw2", "screenshotDirs", "secretVaultSalt", "myremoteTlsKey", "customPrompt"] {

@@ -833,6 +833,8 @@ pub fn run() {
             stats::ignore_dups,
             backups::list_backups,
             backups::open_backups_folder,
+            backups::backup_dir_status,
+            backups::set_backup_dir,
             backups::create_backup,
             backups::delete_backup,
             backups::restore_backup,

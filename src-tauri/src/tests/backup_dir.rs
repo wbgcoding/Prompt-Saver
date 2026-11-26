@@ -1,0 +1,114 @@
+use super::*;
+
+fn bdir_scratch(tag: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("{}-bdir-{tag}", brand::SLUG));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+#[test]
+fn backups_dir_falls_back_to_the_data_folder_without_a_usable_choice() {
+    let data = bdir_scratch("resolve-data");
+    let default = data.join("backups");
+    assert_eq!(resolve_backups_dir(&data, ""), default);
+    assert_eq!(resolve_backups_dir(&data, "   "), default, "blank text is no choice");
+    assert_eq!(resolve_backups_dir(&data, "relative\\folder"), default, "a relative path is never taken");
+    let gone = data.join("missing-drive").join("snapshots");
+    assert_eq!(resolve_backups_dir(&data, &gone.to_string_lossy()), default, "a folder that vanished falls back");
+}
+
+#[test]
+fn backups_dir_uses_an_existing_chosen_folder() {
+    let data = bdir_scratch("resolve-pick-data");
+    let pick = bdir_scratch("resolve-pick-target");
+    assert_eq!(resolve_backups_dir(&data, &pick.to_string_lossy()), pick);
+    assert_eq!(resolve_backups_dir(&data, &format!("  {}  ", pick.to_string_lossy())), pick, "surrounding blanks are ignored");
+}
+
+#[test]
+fn moving_snapshots_carries_only_snapshot_folders() {
+    let old = bdir_scratch("move-old");
+    let new = bdir_scratch("move-new");
+    diff_writes::fake_snapshot(&old, "2026-01-01_10-00-00");
+    diff_writes::fake_snapshot(&old, "2026-01-02_10-00-00");
+    fs::write(old.join("notes.txt"), b"mine").unwrap();
+    fs::create_dir_all(old.join("not a snapshot")).unwrap();
+
+    let outcome = move_snapshots(&old, &new);
+
+    assert_eq!((outcome.moved, outcome.left), (2, 0));
+    assert!(new.join("2026-01-01_10-00-00").join(BACKUP_DB_GZ).exists());
+    assert!(new.join("2026-01-02_10-00-00").join(BACKUP_DB_GZ).exists());
+    assert!(!old.join("2026-01-01_10-00-00").exists(), "a moved snapshot leaves the old folder");
+    assert!(old.join("notes.txt").exists(), "a foreign file stays where it is");
+    assert!(old.join("not a snapshot").exists(), "a foreign folder stays where it is");
+    assert!(!new.join("notes.txt").exists() && !new.join("not a snapshot").exists());
+}
+
+#[test]
+fn moving_snapshots_never_overwrites_a_snapshot_of_the_same_name() {
+    let old = bdir_scratch("move-clash-old");
+    let new = bdir_scratch("move-clash-new");
+    diff_writes::fake_snapshot(&old, "2026-01-01_10-00-00");
+    diff_writes::fake_snapshot(&old, "2026-01-02_10-00-00");
+    diff_writes::fake_snapshot(&new, "2026-01-01_10-00-00");
+    fs::write(new.join("2026-01-01_10-00-00").join(BACKUP_DB_GZ), b"theirs").unwrap();
+
+    let outcome = move_snapshots(&old, &new);
+
+    assert_eq!((outcome.moved, outcome.left), (1, 1));
+    assert_eq!(fs::read(new.join("2026-01-01_10-00-00").join(BACKUP_DB_GZ)).unwrap(), b"theirs");
+    assert!(old.join("2026-01-01_10-00-00").exists(), "the clashing one stays in the old folder");
+}
+
+#[test]
+fn moving_snapshots_from_a_missing_folder_moves_nothing() {
+    let new = bdir_scratch("move-missing-new");
+    let old = new.join("never-made");
+    let outcome = move_snapshots(&old, &new);
+    assert_eq!((outcome.moved, outcome.left), (0, 0));
+}
+
+#[test]
+fn moving_snapshots_into_themselves_is_refused() {
+    let old = bdir_scratch("move-nest-old");
+    diff_writes::fake_snapshot(&old, "2026-01-01_10-00-00");
+    assert!(!backup_dir_change_allowed(&old, &old.join("inner")), "a folder inside the old one would swallow it");
+    assert!(!backup_dir_change_allowed(&old, &old));
+    let other = bdir_scratch("move-nest-other");
+    assert!(backup_dir_change_allowed(&old, &other));
+}
+
+#[test]
+fn same_drive_compares_the_drive_letter_ignoring_case() {
+    assert!(same_drive(Path::new("C:\\Users\\a\\data"), Path::new("c:\\Backups")));
+    assert!(!same_drive(Path::new("C:\\Users\\a\\data"), Path::new("D:\\Backups")));
+    assert!(same_drive(Path::new("\\\\nas\\share\\a"), Path::new("\\\\NAS\\share\\b")));
+    assert!(!same_drive(Path::new("\\\\nas\\share\\a"), Path::new("C:\\b")));
+}
+
+#[test]
+fn backup_folder_is_a_protected_machine_setting() {
+    assert!(is_protected_folder_key("backupDir"));
+    assert!(is_machine_text_key("backupDir"), "never part of a settings export or import");
+    let mut s = Settings::default();
+    s.ui_texts.insert("backupDir".into(), "D:\\Snapshots".into());
+    s.ui_texts.insert("copyFont".into(), "Consolas".into());
+    let payload = settings_only_payload(&s);
+    assert!(!payload.ui_texts.contains_key("backupDir"), "the export leaves the folder out");
+    assert!(payload.ui_texts.contains_key("copyFont"));
+}
+
+#[test]
+fn a_settings_reset_keeps_the_backup_folder() {
+    let mut s = Settings::default();
+    s.ui_texts.insert("backupDir".into(), "D:\\Snapshots".into());
+    s.ui_texts.insert("copyFont".into(), "Consolas".into());
+    let fresh = settings_after_reset(&s);
+    assert_eq!(fresh.ui_texts.get("backupDir").map(String::as_str), Some("D:\\Snapshots"), "snapshots must not be stranded by a reset");
+    assert!(!fresh.ui_texts.contains_key("copyFont"));
+    reset_expert_settings(&mut s);
+    assert_eq!(s.ui_texts.get("backupDir").map(String::as_str), Some("D:\\Snapshots"));
+    assert!(!s.ui_texts.contains_key("copyFont"));
+}

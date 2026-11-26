@@ -776,6 +776,10 @@ pub(crate) fn settings_after_reset(old: &Settings) -> Settings {
         fresh.ui_texts.insert(BACKUP_PW_KEY.to_string(), pw.clone());
     }
     carry_vault_keys(old, &mut fresh);
+    // The snapshots live where the folder points: a reset must not strand them.
+    if let Some(dir) = old.ui_texts.get("backupDir") {
+        fresh.ui_texts.insert("backupDir".to_string(), dir.clone());
+    }
     // What the app remembers about its own use is no setting: tour seen, pins and the rest survive.
     fresh.state.clone_from(&old.state);
     fresh

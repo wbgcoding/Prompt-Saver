@@ -683,7 +683,7 @@ fn settings_set_refuses_every_key_with_its_own_dedicated_writer() {
     let mut store = fixture_store();
     let dir = std::env::temp_dir();
     for key in [
-        "syncDir", "recordingDir", "screenshotDir", "videoExportDir", "secretVaultSalt", "secretVaultVerify",
+        "syncDir", "recordingDir", "screenshotDir", "videoExportDir", "backupDir", "secretVaultSalt", "secretVaultVerify",
         "backupPw", "remoteNetworkFilter", "remoteApi", "remoteAllowedRanges", "remotePort", "remoteRateLimit", "remoteTlsShortLived",
         "clipWatcher", "urlSchemeCopyAllowed", "urlScheme", "demoMode", "promptSync",
         "voiceOnlineOk",
@@ -857,7 +857,7 @@ fn backup_create_then_list_finds_the_new_snapshot() {
     let store = fixture_store();
     let created = cmd_backup_create(&store, tmp.path(), Some(1), true);
     assert_eq!(created.code, 0, "stderr: {}", created.stderr);
-    let listed = cmd_backup_list(tmp.path(), true);
+    let listed = cmd_backup_list(&store, tmp.path(), true);
     assert_eq!(listed.code, 0);
     let rows: Vec<serde_json::Value> = serde_json::from_str(listed.stdout.trim()).unwrap();
     assert_eq!(rows.len(), 1);

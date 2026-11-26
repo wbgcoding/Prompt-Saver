@@ -1557,7 +1557,7 @@ fn exec(store: &mut Store, dir: &Path, cmd: &Cmd, cwd: &Path) -> Outcome {
         Cmd::Export { path, format, ids, confirmed } => cmd_export(store, cwd, path, format, ids.as_deref(), *confirmed),
         Cmd::Import { path, .. } => cmd_import(store, dir, cwd, path),
         Cmd::BackupCreate { keep, json } => cmd_backup_create(store, dir, *keep, *json),
-        Cmd::BackupList { json } => cmd_backup_list(dir, *json),
+        Cmd::BackupList { json } => cmd_backup_list(store, dir, *json),
         Cmd::BackupRestore { .. } => Outcome::err(1, "backup restore is handled by its own caller\n"), // never reached: special-cased before exec()
         // Nothing is running to protect here; the running instance answers these itself (see
         // run_in_process_inner) so a recording in progress stays out of the sweep.
@@ -2046,7 +2046,7 @@ struct BackupSummary {
 fn cmd_backup_create(store: &Store, dir: &Path, keep: Option<usize>, json: bool) -> Outcome {
     let keep = keep.unwrap_or_else(|| default_keep(&store.settings));
     let gfs = gfs_from_settings(&store.settings);
-    match do_backup_at(dir, &dir.join("backups"), keep, gfs) {
+    match do_backup_at(dir, &crate::backups_dir_for(dir, &store.settings), keep, gfs) {
         Ok(name) => {
             let body = if json { format!("{{\"name\":\"{name}\"}}\n") } else { format!("{name}\n") };
             Outcome::ok(body)
@@ -2055,8 +2055,8 @@ fn cmd_backup_create(store: &Store, dir: &Path, keep: Option<usize>, json: bool)
     }
 }
 
-fn cmd_backup_list(dir: &Path, json: bool) -> Outcome {
-    let items = list_backups_impl_at(&dir.join("backups"));
+fn cmd_backup_list(store: &Store, dir: &Path, json: bool) -> Outcome {
+    let items = list_backups_impl_at(&crate::backups_dir_for(dir, &store.settings));
     if json {
         let rows: Vec<BackupSummary> = items.iter().map(|b| BackupSummary { name: b.name.clone(), size: b.size, prompts: b.prompts }).collect();
         Outcome::ok(format!("{}\n", serde_json::to_string(&rows).unwrap_or_default()))
@@ -2075,7 +2075,7 @@ fn cmd_backup_list(dir: &Path, json: bool) -> Outcome {
 // restart. This is the standalone half: the same safety snapshot, staging and swap, minus
 // anything that needs a running app.
 fn restore_backup_standalone(dir: &Path, name: &str, keep: usize, scope: &str, settings: &crate::Settings) -> Result<(), String> {
-    let backups_root = dir.join("backups");
+    let backups_root = crate::backups_dir_for(dir, settings);
     let backup_db = backup_db_file(&backups_root.join(name)).ok_or_else(|| "missing".to_string())?;
     let gfs = gfs_from_settings(settings);
     crate::do_backup_protecting_at(dir, &backups_root, keep, gfs, name)
