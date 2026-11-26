@@ -336,6 +336,12 @@ saving, backups, recordings, the editors and the installer.
   from the app's own folders, never the app's settings or backups.
 - **Saved video editor state** allows again only the files that were trusted when it was saved.
 
+### Removed
+
+- **Favorites view.** The separate grid of starred prompts, its header star, its Settings switch and its
+  column cap in the Expert menu are gone. Stars stay: the tile badge and the library's star filter still
+  show favorites, and stored favorites view settings are dropped on the next start.
+
 ## 3.1.0 (2026-10-31)
 
 New in 3.1: tags, custom themes, folders for grid tiles, view tabs and

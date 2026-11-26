@@ -172,7 +172,7 @@ body {
 ::-webkit-scrollbar-corner { background: transparent; }
 .primary-btn { zoom: var(--primary-zoom, 1); }
 .icon-btn:focus-visible, .ghost-btn:focus-visible, .primary-btn:focus-visible,
-.view-btn:focus-visible, .view-add-top:focus-visible, .fav-view-toggle:focus-visible,
+.view-btn:focus-visible, .view-add-top:focus-visible,
 .lib-type:focus-visible, .head-toggle:focus-visible,
 .expert-tab:focus-visible, .tile:focus-visible, .switch:focus-visible,
 .win-btn:focus-visible, .swatch:focus-visible, .toolbar-item:focus-visible,

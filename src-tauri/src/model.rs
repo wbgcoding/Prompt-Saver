@@ -888,6 +888,8 @@ pub(crate) fn removed_ui_value_keys() -> &'static [&'static str] {
         "rotateTipLen",
         "trayLabelMax",
         "favStarSize",
+        // The favorites view is gone, with its column cap.
+        "favMaxCols",
         "viewBorder",
         "tileHotkeyBadgeOpacity",
         "mediaRadius",
@@ -975,6 +977,7 @@ pub(crate) fn removed_ui_flag_keys() -> &'static [&'static str] {
         "urlSchemeCopyAllowed",
         "tileReorder",
         "favViewReorder",
+        "favViewButton",
         "snipEditor",
         // Core functions that can no longer be switched off.
         "librarySearch",
@@ -1024,6 +1027,8 @@ pub(crate) fn removed_ui_text_keys() -> &'static [&'static str] {
         "remoteTlsCa",
         // The list of fixed placeholder values: a remembered or typed value replaces it.
         "varFixed",
+        // The favorites view free-form layout.
+        "favLayout",
     ]
 }
 
@@ -1229,19 +1234,6 @@ impl Settings {
                     self.ui_texts.insert("tileStyle".into(), style.into());
                     break;
                 }
-            }
-        }
-        //
-        // The favorites view merged "favView" and "favViewButton" (header star, on unless stored
-        // false) into "favViewButton", off by default. It stays on exactly when it was visible
-        // before: favView on and the star not hidden. Runs only while favView is stored, and removes
-        // it, so it happens once.
-        if let Some(on) = self.ui_flags.remove("favView") {
-            let star = self.ui_flags.get("favViewButton") != Some(&false);
-            if on && star {
-                self.ui_flags.insert("favViewButton".into(), true);
-            } else {
-                self.ui_flags.remove("favViewButton");
             }
         }
         if !self.retention_defaults_v2 {

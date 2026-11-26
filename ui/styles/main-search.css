@@ -148,7 +148,7 @@
 /* Keyboard-only focus ring, themed: replaces WebView2's default blue outline that
    clashes with most of the 16 themes. Mouse clicks don't trigger :focus-visible. */
 .icon-btn:focus-visible, .ghost-btn:focus-visible, .primary-btn:focus-visible,
-.view-btn:focus-visible, .view-add-top:focus-visible, .fav-view-toggle:focus-visible,
+.view-btn:focus-visible, .view-add-top:focus-visible,
 .lib-type:focus-visible, .head-toggle:focus-visible,
 .expert-tab:focus-visible, .tile:focus-visible, .switch:focus-visible,
 .win-btn:focus-visible, .swatch:focus-visible, .toolbar-item:focus-visible,

@@ -32,7 +32,7 @@ export const HELP_CONTENT = {
       whatItIs: "The settings window holds the everyday choices; everything optional lives in the expert menu, opened from the same window.",
       howTo: [
         "Click the gear button in the top bar to open it.",
-        "Appearance: theme, language, interface size, tile font and size, tooltips and the favorites view.",
+        "Appearance: theme, language, interface size, tile font and size and tooltips.",
         "Behavior: always on top, keep running in the background when closed, all hotkeys, start with Windows and start in the background.",
         "Data: import, export, the backup manager and the usage statistics.",
         "System: the About window, the update check and automatic updates.",
@@ -446,9 +446,9 @@ export const HELP_CONTENT = {
       section: "tiles",
       title: "Favorites",
       whatItIs: "A star marks a tile as a favorite for quick access later.",
-      howTo: ["Use \"Add to favorites\" from a tile's right-click menu, or the star in the library.", "A favorite tile shows a small star in its top-right corner.", "Open the dedicated favorites view to see only starred tiles."],
-      whatHappens: "Favorites get their own reorderable view, independent of wherever else the tile lives.",
-      settings: ["Favorites view: Settings. Its own reordering: Expert menu → Tiles → Favorites"],
+      howTo: ["Use \"Add to favorites\" from a tile's right-click menu, or the star in the library.", "A favorite tile shows a small star in its top-right corner.", "Filter the library by the star chip to see only favorites."],
+      whatHappens: "Starred prompts can be filtered in the library with the star chip.",
+      settings: ["Star badge on tiles: Expert menu → Tiles → Favorites"],
     },
     {
       section: "tiles",
@@ -803,7 +803,7 @@ export const HELP_CONTENT = {
       whatItIs: "Das Einstellungsfenster enthält die alltäglichen Entscheidungen; alles Optionale liegt im Expertenmenü, das sich im selben Fenster öffnet.",
       howTo: [
         "Auf das Zahnrad in der oberen Leiste klicken, um es zu öffnen.",
-        "Aussehen: Design, Sprache, Größe der Oberfläche, Schriftart und Größe der Kacheln, Kurzinfos und die Favoriten-Ansicht.",
+        "Aussehen: Design, Sprache, Größe der Oberfläche, Schriftart und Größe der Kacheln und Kurzinfos.",
         "Verhalten: immer im Vordergrund, beim Schließen im Hintergrund weiterlaufen, alle Tastenkürzel, mit Windows starten und im Hintergrund starten.",
         "Daten: Import, Export, die Sicherungen und die Nutzungsstatistik.",
         "System: das Info-Fenster, die Update-Suche und automatische Updates.",
@@ -1223,9 +1223,9 @@ export const HELP_CONTENT = {
       section: "tiles",
       title: "Favoriten",
       whatItIs: "Ein Stern markiert eine Kachel als Favorit für schnellen späteren Zugriff.",
-      howTo: ["„Zu Favoriten hinzufügen“ im Rechtsklickmenü einer Kachel oder den Stern in der Bibliothek nutzen.", "Eine Favoriten-Kachel zeigt oben rechts einen kleinen Stern.", "Die eigene Favoriten-Ansicht öffnen, um nur markierte Kacheln zu sehen."],
-      whatHappens: "Favoriten erhalten ihre eigene sortierbare Ansicht, unabhängig davon, wo die Kachel sonst liegt.",
-      settings: ["Favoriten-Ansicht: Einstellungen. Eigene Sortierung: Expertenmenü → Kacheln → Favoriten"],
+      howTo: ["„Zu Favoriten hinzufügen“ im Rechtsklickmenü einer Kachel oder den Stern in der Bibliothek nutzen.", "Eine Favoriten-Kachel zeigt oben rechts einen kleinen Stern.", "In der Bibliothek mit dem Stern-Filter nur Favoriten anzeigen."],
+      whatHappens: "Markierte Prompts lassen sich in der Bibliothek mit dem Stern-Filter herausfiltern.",
+      settings: ["Stern-Markierung auf Kacheln: Expertenmenü → Kacheln → Favoriten"],
     },
     {
       section: "tiles",

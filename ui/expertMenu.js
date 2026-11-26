@@ -2,7 +2,7 @@
 import { $, armButton, autoGrow, assignPrompts, assignSettings, COLORS, debounced, DEFAULT_COLORS, demoActive, DISARM_MS, disarmButton, errText, errToast, EXPERT_ACTIONS, flag, flagState, gateOpen, HEADER_PAD_Y, HEX_RE, ICON_UNDO, ICON_WARN, inputEl, invoke, LANG, openColorPop, optFlag, PALETTE_LEN, prompts, putIcon, setStatusText, settings, settingsEl, shipsOn, showActiveTab, syncEdgeFade, t, toast, txt, val } from "./core.js";
 import { ALL_FLAG_KEYS, normScreenshotFormat, EXPERT_SELECTS, EXPERT_TABS, EXPERT_TIP_SET, EXPERT_VALUES, FLAG_GATES, flagLabelKey, GRID_DOM_VALUES, groupFlags, OPT_FLAG_KEYS, REC_QUALITY_BITRATE, SELECT_CUSTOM_MAX, SELECT_CUSTOM_MIN, SETTINGS_AREA_LABEL, STYLE_OPTS, TILE_DOM_FLAGS, TILE_STYLES } from "./expertConfig.js";
 import { confirmDialog, infoDialog } from "./dialog.js";
-import { refreshFavViewUi, renderGrid, renderViews } from "./views.js";
+import { renderGrid, renderViews } from "./views.js";
 import { fitAllTiles, fitBox, fitCache } from "./tiles.js";
 import { loadPalette, refreshColorUI, refreshCustomThemes } from "./theme.js";
 import { assignChainLock, chainLock, chainMode, setChainMode } from "./chain.js";
@@ -2036,7 +2036,6 @@ export async function onResetExpert() {
   // favourites view). Wiping it resets those too, so the settings page has to be
   // redrawn or its checkboxes keep showing the old, no longer stored state.
   syncSettingsControls();
-  refreshFavViewUi();
   renderViews();
   await renderGrid(true);
   if (!refused) toast(t("expertResetDone"));

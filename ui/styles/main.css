@@ -215,38 +215,6 @@ body.noflag-showLogo .logo { display: none; }
 body.noflag-showTitle .title { display: none; }
 body.noflag-showLibrary #library-btn { display: none; }
 
-/* Favorites-view star, hugging the title / first view (negative margin trims the
-   brand's 10px gap right down); size is expert-tunable. */
-.fav-view-toggle {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2px;
-  margin: 0 -8px;
-  border: none;
-  background: transparent;
-  color: var(--muted);
-  font-size: var(--fav-star-size, 22px);
-  line-height: 1;
-  cursor: pointer;
-  border-radius: 8px;
-  transition: color var(--transition), transform var(--transition), background var(--transition);
-}
-/* Just a colour change on hover/active, like the view tabs beside it, no lift,
-   no glow. */
-.fav-view-toggle:hover { color: var(--accent); }
-.fav-view-toggle.active { color: var(--accent); }
-/* Settings "Views" heading row: title left, favorites-view toggle on the right. */
-/* Placeholder shown when the favorites view has no starred prompts yet. */
-.fav-empty {
-  grid-column: 1 / -1;
-  align-self: center;
-  text-align: center;
-  color: var(--muted);
-  padding: 24px;
-}
-
 /* View switcher buttons (hidden while only one view exists) */
 /* Takes the free brand width and keeps a floor: a strip narrower than one tab is a
    strip no pointer can land on, so it scrolls sideways instead of being crushed. */
@@ -498,7 +466,7 @@ body.win-maximized .win-ico-restore { display: inline; }
 }
 
 /* Quick grid-size control (header, active view). Height is pinned to the icon
-   buttons so the header never changes size when it hides in the favorites view. */
+   buttons so the header keeps its size. */
 .quick-grid {
   display: flex;
   align-items: center;
@@ -514,11 +482,6 @@ body.win-maximized .win-ico-restore { display: inline; }
 .quick-grid .grid-mini { width: 38px; padding: 2px; font-size: 13px; }
 .quick-grid .times { color: var(--fg); display: flex; align-items: center; justify-content: center; align-self: stretch; }
 .quick-grid .times svg { display: block; }
-/* Favorites view: size is shown but not editable (no interaction, no spinners). */
-.quick-grid.qg-readonly { opacity: 0.6; }
-.quick-grid.qg-readonly .grid-mini { pointer-events: none; }
-.quick-grid.qg-readonly .grid-mini::-webkit-inner-spin-button,
-.quick-grid.qg-readonly .grid-mini::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .grid {
   display: grid;
   gap: var(--gap);

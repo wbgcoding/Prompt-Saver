@@ -38,7 +38,7 @@ A tiny, local prompt manager for Windows. No account, no cloud, no telemetry.
 | **Archive** | Set a prompt aside without deleting it, hidden from the library and grid but still findable by search and included in export and backups |
 | **Trash** | A deleted prompt goes to a trash first: restore it or delete it for good, or let it clear itself after a retention period you choose (30 days by default, or never) |
 | **Private notes** | A notes field per prompt for context you keep but never copy, searchable and shown in the tooltip |
-| **Favorites** | Star prompts for a live favorites view |
+| **Favorites** | Star prompts and filter the library down to them |
 | **Batch editing** | Multi-select in the library to recolor, favorite, move between views, export or delete in one go |
 | **Undo** | Deleting a prompt (single or batch), deleting a view, clearing the copy history, deleting or merging tags, or a batch tag change offers an Undo button right on the confirmation |
 | **Duplicate finder** | Finds near-identical prompts, shows them side by side, keeps the one you pick; the same threshold also drives a quiet "similar to..." hint right after saving a prompt |

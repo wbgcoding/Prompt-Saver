@@ -1052,31 +1052,22 @@ fn stored_rows_of_the_removed_receiver_are_gone_after_load() {
 }
 
 #[test]
-fn fav_view_merges_into_star() {
-    let run = |view: Option<bool>, star: Option<bool>| {
-        let mut s = Settings::default();
-        if let Some(v) = view {
-            s.ui_flags.insert("favView".into(), v);
-        }
-        if let Some(v) = star {
-            s.ui_flags.insert("favViewButton".into(), v);
-        }
-        let dirty = s.has_removed_ui_values();
-        s.migrate();
-        assert!(!s.ui_flags.contains_key("favView"));
-        assert_eq!(dirty, view.is_some());
-        s.ui_flags.get("favViewButton").copied()
-    };
-    // Visible before (view on, star never hidden): stays on.
-    assert_eq!(run(Some(true), None), Some(true));
-    assert_eq!(run(Some(true), Some(true)), Some(true));
-    // View on but star hidden, or view off: falls to the new default (off, no key).
-    assert_eq!(run(Some(true), Some(false)), None);
-    assert_eq!(run(Some(false), None), None);
-    assert_eq!(run(Some(false), Some(true)), None);
-    // No old key: a stored star value is the one source and is left alone.
-    assert_eq!(run(None, Some(true)), Some(true));
-    assert_eq!(run(None, None), None);
+fn stored_favorites_view_settings_are_gone_after_load() {
+    // The favorites view was removed: its switches, column cap and saved layout are dropped on
+    // load, whatever they held.
+    let json = r#"{"ui_flags": {"favView": true, "favViewButton": true, "copyFlash": false},
+        "ui_values": {"favMaxCols": 3.0},
+        "ui_texts": {"favLayout": "{}", "copyFont": "Consolas"}}"#;
+    let mut s: Settings = serde_json::from_str(json).unwrap();
+    assert!(s.has_removed_ui_values());
+    s.migrate();
+    assert!(!s.has_removed_ui_values());
+    assert!(!s.ui_flags.contains_key("favView"));
+    assert!(!s.ui_flags.contains_key("favViewButton"));
+    assert!(!s.ui_values.contains_key("favMaxCols"));
+    assert!(!s.ui_texts.contains_key("favLayout"));
+    assert_eq!(s.ui_flags.get("copyFlash"), Some(&false));
+    assert_eq!(s.ui_texts.get("copyFont").map(String::as_str), Some("Consolas"));
 }
 
 #[test]

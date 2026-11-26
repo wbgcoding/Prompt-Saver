@@ -39,7 +39,6 @@ export const SETTINGS_DIRECTORY = [
   { key: "opt-autostart", area: "normal", label: "autostart" },
   { key: "opt-startmin", area: "normal", label: "startMinimized", when: () => $("opt-autostart").checked },
   { key: "opt-tooltips", area: "normal", label: "showTooltips", tip: "tipTooltips" },
-  { key: "opt-favview", area: "normal", label: "favViewTitle", tip: "favViewOption" },
   { key: "hotkey-list-btn", area: "normal", label: "hotkeysAllBtn", tip: "hotkeysAllTitle" },
   { key: "opt-autoupdate", area: "normal", label: "autoUpdate", tip: "autoUpdateHint" },
   { key: "quick-grid", area: "toolbar", label: "gridSize", gate: "quickGrid" },

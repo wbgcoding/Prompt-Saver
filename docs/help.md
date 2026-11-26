@@ -650,9 +650,9 @@ main grid stays as it always was.
 
 ### Favorites
 
-A star marks a tile as a favorite; an optional dedicated view lists only
-starred tiles. Use "Add to favorites" from a tile's right-click menu, or the
-star in the library. A favorite tile shows a small star in its top-right corner.
+A star marks a tile as a favorite. Use "Add to favorites" from a tile's right-click menu, or the
+star in the library. A favorite tile shows a small star in its top-right corner, and the
+library's star chip filters the list down to favorites.
 
 ### Tooltips
 
@@ -1497,7 +1497,7 @@ zeigen außerdem die Länge eines Videos auf seinem Vorschaubild sowie Auflösun
 und Dateigröße in der Kurzhilfe; ältere Anhänge holen das im Hintergrund nach,
 sobald sie zum ersten Mal angezeigt werden. Das Hauptraster bleibt unverändert.
 
-**Favoriten**: Stern-Markierung, eigene Favoriten-Ansicht. „Zu Favoriten hinzufügen“ im Rechtsklickmenü einer Kachel oder den Stern in der Bibliothek nutzen; eine Favoriten-Kachel zeigt oben rechts einen kleinen Stern.
+**Favoriten**: Stern-Markierung, Stern-Filter in der Bibliothek. „Zu Favoriten hinzufügen“ im Rechtsklickmenü einer Kachel oder den Stern in der Bibliothek nutzen; eine Favoriten-Kachel zeigt oben rechts einen kleinen Stern.
 
 **Kurzinfos**: voller Text, Länge und private Notiz beim Überfahren einer Kachel.
 

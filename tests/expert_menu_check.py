@@ -44,8 +44,6 @@ NOT_IN_EXPERT = {
     "closeAfterCopy",
     # The tooltip switch on the normal settings page.
     "tooltipsEnabled",
-    # Favorites view switch: the normal settings page and the top-bar right-click menu.
-    "favViewButton",
     # Switched from the header right-click menu.
     "barToggles", "showLogo", "showTitle",
 }
@@ -105,7 +103,6 @@ DEPENDENCIES = {
     "promptHotkeyPaste": "promptHotkeys",
     "dragOutModifier": "dragOut",
     "dragOutInvert": "dragOut",
-    "favMaxCols": "favViewButton",
     # Appearance
     "frostedBlur": "frostedModals",
     # Library, history, privacy
@@ -223,7 +220,7 @@ colors = set(top_keys(colors_src))
 problems = []
 
 # ---- a value whose 0 means something special must say so ------------------------
-ZERO_LABELS = {"editStateKeepDays": "retentionForever", "favMaxCols": "valAuto", "notesTipLen": "valWholeNote", "recCountdownS": "valOff", "pickHistoryN": "valOff"}
+ZERO_LABELS = {"editStateKeepDays": "retentionForever", "notesTipLen": "valWholeNote", "recCountdownS": "valOff", "pickHistoryN": "valOff"}
 for key, label in ZERO_LABELS.items():
     if not re.search(r'\b' + key + r'\s*:\s*\{[^{}]*\bzeroLabel:\s*"' + label + '"', values_src):
         problems.append(f"{key}: its 0 means something special but shows a bare 0 (zeroLabel {label} missing)")

@@ -1,12 +1,12 @@
 // Grid tiles: building, auto-fit, images, video thumbs, drag-out and auto-paste.
-import { assignDrag, assignMemberDrag, assignSettings, convertFileSrc, drag, DRAG_THRESHOLD, errToast, favView, flag, folderArm, gateOpen, gridEl, gridSelected, ICON_FILE, ICON_IMAGE, ICON_KEYBOARD, ICON_PDF, ICON_VIDEO, IMG_WAIT, inkShadow, invoke, journalThumbCache, LANG, libraryEl, libThumbCache, LOCK_SVG, mediaBarLabels, memberDrag, optFlag, PDF_EXT, prompts, readableInk, ROTATE_SHORT_MAX, settings, t, toast, txt, undoToast, val, videoCache } from "./core.js";
+import { assignDrag, assignMemberDrag, assignSettings, convertFileSrc, drag, DRAG_THRESHOLD, errToast, flag, folderArm, gateOpen, gridEl, gridSelected, ICON_FILE, ICON_IMAGE, ICON_KEYBOARD, ICON_PDF, ICON_VIDEO, IMG_WAIT, inkShadow, invoke, journalThumbCache, LANG, libraryEl, libThumbCache, LOCK_SVG, mediaBarLabels, memberDrag, optFlag, PDF_EXT, prompts, readableInk, ROTATE_SHORT_MAX, settings, t, toast, txt, undoToast, val, videoCache } from "./core.js";
 import { BUBBLE_MS, dblClickMs } from "./copyDefaults.js";
 import { applyChainToTile, chainMode, toggleChainPick } from "./chain.js";
 import { applyVideoPrefs, buildMediaBar, mediaKind } from "./media.js";
 import { fitText, FONTS } from "./fonts.js";
 import { FLAG_GATES } from "./expertConfig.js";
 import { applyCopySizeLevel, DRAG_OUT_MODS, fileUri, rotateBadgeLabel } from "./floatShared.js";
-import { activeView, clearViewDropHover, dropTilesOnView, gridKeyOf, layoutOf, openGridSizeFor, openMiniMenu, placeFav, renderGrid, resolveViewDropTarget, updateViewDropHover, viewsContaining } from "./views.js";
+import { activeView, clearViewDropHover, dropTilesOnView, gridKeyOf, layoutOf, openGridSizeFor, openMiniMenu, renderGrid, resolveViewDropTarget, updateViewDropHover, viewsContaining } from "./views.js";
 import { dialogTokens, peekRotatedText } from "./promptVars.js";
 import { blockedByCooldown, copyTextWithVars, maybeCloseOnCopy, recordCopy } from "./copyFlow.js";
 import { copyResolved, dropLibraryFront, thumbEl, toggleGridSelect } from "./library.js";
@@ -494,9 +494,8 @@ export function buildTile(p) {
   }
 
   // A favorite shows a small star in the top-right corner, like the library row. Display only:
-  // it takes no clicks, so pressing near the corner still copies. Hidden in the favourites
-  // view, where every tile is a favorite.
-  if (p.favorite && flag("tileFavBadge") && !favView) {
+  // it takes no clicks, so pressing near the corner still copies.
+  if (p.favorite && flag("tileFavBadge")) {
     const favBadge = document.createElement("span");
     favBadge.className = "tile-fav-badge";
     favBadge.setAttribute("aria-hidden", "true");
@@ -887,9 +886,9 @@ export function wireTiles() {
       `translate(${e.clientX - drag.offX}px, ${e.clientY - drag.offY}px)`;
     setHoverCell(cellAt(e.clientX, e.clientY));
     armFolderDrop(e); // Hovering the middle of a tile offers a folder
-    // An already-placed tile (not a folder, not fresh from the library, not in the free-form
-    // favorites grid) can also be dropped on a view tab above.
-    if (flag("dragToView") && flag("multiView") && !drag.folderId && !drag.fromLibrary && !favView) {
+    // An already-placed tile (not a folder, not fresh from the library) can also be dropped on a
+    // view tab above.
+    if (flag("dragToView") && flag("multiView") && !drag.folderId && !drag.fromLibrary) {
       updateViewDropHover(e.clientX, e.clientY, e.ctrlKey);
     } else if (drag.viewTarget) {
       clearViewDropHover();
@@ -965,7 +964,6 @@ export function wireTiles() {
     }
     const cell = cellAt(e.clientX, e.clientY);
     if (!cell) return;
-    if (favView) { await placeFav(id, Number(cell.dataset.col), Number(cell.dataset.row)); return; }
     if (armed) { await dropIntoFolder(id, armed, cell); return; }
     // Only a genuine reorder of an already-placed tile gets an undo offer; a new placement has
     // nothing to move back from, so prevCell stays undefined and the toast is skipped.
@@ -979,7 +977,7 @@ export function wireTiles() {
       // after a tab switch it would pull the tile out of its own view.
       const movedIn = activeView().id;
       undoToast(t("tileMoved"), () => {
-        if (favView || activeView().id !== movedIn) { toast(t("undoNotHere")); return; }
+        if (activeView().id !== movedIn) { toast(t("undoNotHere")); return; }
         return placeTile(id, fromCol, fromRow);
       });
     }
@@ -1004,7 +1002,6 @@ export function wireTiles() {
   // Double-click an empty cell to create a prompt right there. `.cell` has no children while
   // nothing occupies it (renderGrid appends a tile or folder tile only to a filled one).
   gridEl.addEventListener("dblclick", (e) => {
-    if (favView) return; // free-form favorites layout has its own placement rules
     const cell = e.target.closest(".cell");
     if (!cell || cell.firstElementChild) return;
     openModal({
@@ -1014,9 +1011,9 @@ export function wireTiles() {
     });
   });
   // Right-click on an empty spot of the grid offers the grid size. Tiles and folder
-  // tiles stop their own contextmenu event; the favorites grid sizes itself.
+  // tiles stop their own contextmenu event.
   gridEl.addEventListener("contextmenu", (e) => {
-    if (favView || e.target.closest(".tile")) return;
+    if (e.target.closest(".tile")) return;
     e.preventDefault();
     openMiniMenu([{ label: t("gridSizeMenu"), run: () => openGridSizeFor(activeView()) }], e.clientX, e.clientY);
   });
