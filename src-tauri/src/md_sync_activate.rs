@@ -56,7 +56,7 @@ pub(crate) fn sync_seed_seen(dir: &Path, prompts: &[Prompt], settings: &Settings
         let Some(bytes) = read_file_capped(&path, MAX_SYNC_MD_BYTES).ok() else { continue };
         let ours = sync_decode_text(bytes).and_then(|c| parse_frontmatter(&c)).is_some_and(|(fields, _)| md_is_ours(&fields));
         if ours {
-            let _ = fs::remove_file(&path);
+            log_err("md_sync_activate remove file path", fs::remove_file(&path));
         }
     }
 }

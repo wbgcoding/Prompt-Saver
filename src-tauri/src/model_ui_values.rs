@@ -136,6 +136,8 @@ pub(crate) fn removed_ui_value_keys() -> &'static [&'static str] {
 pub(crate) fn removed_ui_flag_keys() -> &'static [&'static str] {
     &[
         "tileFolders",
+        // The capture exclusion switch moved from the expert flags into the settings.
+        "captureExclusion",
         "pillFolders",
         "colorFilter",
         "pinButton",
@@ -250,6 +252,8 @@ pub(crate) fn removed_ui_text_keys() -> &'static [&'static str] {
         "favLayout",
         // The library list/tiles choice per type filter.
         "libraryViewMode",
+        // The marker of the old sync-folder adoption, which is gone.
+        "syncDirLegacyChecked",
     ]
 }
 

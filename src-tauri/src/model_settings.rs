@@ -78,10 +78,9 @@ pub(crate) struct Settings {
     pub(crate) rec_pause_hotkey: String,
     #[serde(default = "default_on")]
     pub(crate) auto_update: bool,
-    // Whether the user allowed the automatic update check. A fresh profile starts Unasked and
-    // never goes online until answered; a stored blob without the key is an existing install
-    // (Legacy), which `migrate` turns into Yes or No from its `auto_update` value.
-    #[serde(default = "legacy_update_consent")]
+    // Whether the user allowed the automatic update check. A profile starts Unasked and
+    // never goes online until answered.
+    #[serde(default)]
     pub(crate) update_consent: UpdateConsent,
     // How far the one-time rewrites of stored content have run (see DATA_VERSION).
     // A stored settings blob without the key is at step 0.
@@ -130,11 +129,6 @@ pub(crate) struct Settings {
     // each carries only the variables that differ from its built-in base.
     #[serde(default)]
     pub(crate) custom_themes: Vec<CustomTheme>,
-    // Legacy in-blob copy history: read once on upgrade to migrate into the `copy_log` table,
-    // never written back (the table owns it, so a huge history does not bloat this encrypted
-    // settings blob).
-    #[serde(default, skip_serializing)]
-    pub(crate) copy_log: Vec<CopyEntry>,
     // Per-prompt copy count + last-used time (unix seconds). Both bounded by the
     // number of prompts, so they stay small in the blob.
     #[serde(default)]
@@ -220,17 +214,13 @@ pub(crate) fn default_rec_pause_hotkey() -> String {
     "Ctrl+Alt+O".to_string()
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug)]
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug, Default)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum UpdateConsent {
+    #[default]
     Unasked,
     Yes,
     No,
-    Legacy,
-}
-
-pub(crate) fn legacy_update_consent() -> UpdateConsent {
-    UpdateConsent::Legacy
 }
 
 impl Default for Settings {
@@ -272,7 +262,6 @@ impl Default for Settings {
             example_prompt_seeds: HashMap::new(),
             dup_ignored: Vec::new(),
             custom_themes: Vec::new(),
-            copy_log: Vec::new(),
             usage: HashMap::new(),
             last_used: HashMap::new(),
             rotate_pos: HashMap::new(),

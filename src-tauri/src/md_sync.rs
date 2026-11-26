@@ -84,49 +84,12 @@ pub(crate) fn sync_default_dir(app: &AppHandle) -> PathBuf {
     data_dir(app).join(sync_dir_leaf(brand::SLUG))
 }
 
-// What earlier versions used before the folder was named after the brand. Adopted
-// once for anyone who already syncs (sync_adopt_legacy_dir), never written to again.
-pub(crate) const SYNC_LEGACY_DIR_NAME: &str = "Prompts";
-// Set to "1" the first time the legacy folder was considered, so the adoption
-// below can never run twice and move a folder the user has since changed.
-pub(crate) const SYNC_LEGACY_MARK: &str = "syncDirLegacyChecked";
-
 pub(crate) fn sync_dir_path(app: &AppHandle, settings: &Settings) -> PathBuf {
     let custom = settings.ui_texts.get("syncDir").cloned().unwrap_or_default();
     let resolved = if custom.is_empty() { sync_default_dir(app) } else { PathBuf::from(custom) };
     // Recorded for `append_crash_log`'s scrubbing, see `LAST_KNOWN_SYNC_DIR`.
     *LAST_KNOWN_SYNC_DIR.lock().unwrap_or_else(|e| e.into_inner()) = Some(resolved.clone());
     resolved
-}
-
-// Whether a folder holds at least one file this feature could have written. Used
-// by the one-time legacy adoption, which must not claim an empty leftover folder.
-pub(crate) fn sync_dir_has_md(dir: &Path) -> bool {
-    let Ok(entries) = fs::read_dir(dir) else { return false };
-    entries.flatten().any(|e| {
-        let name = e.file_name().to_string_lossy().to_string();
-        name != "AGENTS.md"
-            && name.ends_with(".md")
-            && Path::new(&name).file_stem().and_then(|s| s.to_str()).is_some_and(sync_safe_id)
-    })
-}
-
-// Adopts the old default folder as the explicit choice for anyone who synced into it
-// without ever picking a folder, so they do not silently start over in an empty new one.
-// Runs once (marked in ui_texts), only with no custom folder set and when the old folder
-// holds our files. Returns the adopted path for the log line.
-pub(crate) fn sync_adopt_legacy_dir(settings: &mut Settings, legacy: &Path) -> Option<String> {
-    if settings.ui_texts.contains_key(SYNC_LEGACY_MARK) {
-        return None;
-    }
-    settings.ui_texts.insert(SYNC_LEGACY_MARK.into(), "1".into());
-    let custom = settings.ui_texts.get("syncDir").cloned().unwrap_or_default();
-    if !custom.is_empty() || !sync_dir_has_md(legacy) {
-        return None;
-    }
-    let path = legacy.to_string_lossy().into_owned();
-    settings.ui_texts.insert("syncDir".into(), path.clone());
-    Some(path)
 }
 
 // A media prompt syncs only as a reference: the file/icon headers carry the picked paths,
@@ -188,7 +151,7 @@ the file is yours to keep or delete.
 pub(crate) fn sync_write_agents_md(dir: &Path) {
     let path = dir.join("AGENTS.md");
     if !path.exists() {
-        let _ = fs::write(&path, sync_agents_md());
+        log_err("md_sync write path", fs::write(&path, sync_agents_md()));
     }
 }
 
@@ -297,7 +260,7 @@ pub(crate) fn sync_delete_dir(dir: &Path, data: &Path) -> Result<usize, String> 
     // Only ever the one folder, and only when nothing is left in it. A failure here
     // (something appeared in the meantime) leaves the folder standing, which is the
     // harmless outcome.
-    let _ = fs::remove_dir(dir);
+    log_err("md_sync remove dir dir", fs::remove_dir(dir));
     Ok(removed)
 }
 

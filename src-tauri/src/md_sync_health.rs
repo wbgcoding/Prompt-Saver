@@ -256,7 +256,7 @@ pub(crate) fn sync_lock_refused_by_folder(md_path: &Path) -> bool {
     match fs::OpenOptions::new().write(true).create_new(true).open(&probe) {
         Ok(f) => {
             drop(f);
-            let _ = fs::remove_file(&probe);
+            log_err("md_sync_health remove file probe", fs::remove_file(&probe));
             false
         }
         Err(e) => e.kind() == std::io::ErrorKind::PermissionDenied,
@@ -271,7 +271,7 @@ fn sync_lock_create(lock_path: &Path, token: &str) -> bool {
         return true;
     }
     drop(f);
-    let _ = fs::remove_file(lock_path);
+    log_err("md_sync_health remove file lock_path", fs::remove_file(lock_path));
     false
 }
 
@@ -305,7 +305,7 @@ fn sync_claim_win(claim: &Path) -> bool {
     if fs::rename(claim, &aside).is_err() {
         return false;
     }
-    let _ = fs::remove_file(&aside);
+    log_err("md_sync_health remove file aside", fs::remove_file(&aside));
     create().is_ok()
 }
 
@@ -321,12 +321,12 @@ pub(crate) fn sync_lock_take_over(lock_path: &Path, dead: &str, token: &str) -> 
     let taken = match now {
         Some(text) if text != dead => false,
         Some(_) => {
-            let _ = fs::remove_file(lock_path);
+            log_err("md_sync_health remove file lock_path", fs::remove_file(lock_path));
             sync_lock_create(lock_path, token)
         }
         None => sync_lock_create(lock_path, token),
     };
-    let _ = fs::remove_file(&claim);
+    log_err("md_sync_health remove file claim", fs::remove_file(&claim));
     taken
 }
 
@@ -337,6 +337,6 @@ pub(crate) fn sync_lock_release(md_path: &Path) {
     let Some(mine) = sync_state().locks.lock().unwrap_or_else(|e| e.into_inner()).remove(&sync_seen_key(&lock_path)) else { return };
     let now = fs::read(&lock_path).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
     if now == mine {
-        let _ = fs::remove_file(&lock_path);
+        log_err("md_sync_health remove file lock_path", fs::remove_file(&lock_path));
     }
 }

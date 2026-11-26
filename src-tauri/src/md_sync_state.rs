@@ -267,7 +267,7 @@ pub(crate) fn sync_write_conflict_copy(dir: &Path, id: &str, tag: &str, bytes: &
                 if write_bytes_atomic(&copy, bytes).is_ok() {
                     return Some(copy);
                 }
-                let _ = fs::remove_file(&copy);
+                log_err("md_sync_state remove file copy", fs::remove_file(&copy));
                 return None;
             }
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,

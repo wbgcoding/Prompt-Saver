@@ -55,12 +55,6 @@ pub(crate) fn apply_autostart(enabled: bool, minimized: bool, approve: bool) -> 
     use crate::registry::{Hive, Key};
     let run = Key::open_write(Hive::CurrentUser, r"Software\Microsoft\Windows\CurrentVersion\Run")
         .map_err(|e| e.to_string())?;
-    // A value an earlier name of this product registered would keep launching the
-    // app twice; drop it whichever way the setting goes.
-    if !brand::LEGACY_AUTOSTART_KEY.is_empty() {
-        let _ = run.delete_value(brand::LEGACY_AUTOSTART_KEY);
-        let _ = delete_startup_approved(brand::LEGACY_AUTOSTART_KEY);
-    }
     if enabled {
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
         let flag = if minimized { " --minimized" } else { "" };
@@ -329,61 +323,6 @@ pub(crate) fn autostart_effective(app: AppHandle, state: State<Db>) -> Result<bo
     }
     Ok(effective)
 }
-
-// ---------- Leftover address-scheme registration ----------
-//
-// An earlier version registered a per-user URL scheme named `promptsaver`. The feature is
-// gone, so start-up takes the registration out again, but only when its open command starts
-// this very exe: another program (or another copy of this one) may own the scheme now, and
-// that entry is none of our business.
-const LEGACY_PROTOCOL_KEY: &str = "Software\\Classes\\promptsaver";
-
-// True when a registered open command starts `this_exe`. A missing, empty or unreadable
-// command is never ours.
-pub(crate) fn legacy_protocol_points_at_us(command: Option<&str>, this_exe: &str) -> bool {
-    command.and_then(command_program).is_some_and(|program| same_program_path(&program, this_exe))
-}
-
-// The cleanup with its two registry touches passed in, so every branch is provable without
-// the registry. Returns whether the key was removed.
-pub(crate) fn remove_legacy_protocol_with(
-    this_exe: &str,
-    read_command: impl FnOnce() -> Result<Option<String>, String>,
-    delete_key: impl FnOnce() -> Result<(), String>,
-) -> Result<bool, String> {
-    let command = read_command()?;
-    if !legacy_protocol_points_at_us(command.as_deref(), this_exe) {
-        return Ok(false);
-    }
-    delete_key()?;
-    Ok(true)
-}
-
-#[cfg(windows)]
-pub(crate) fn remove_legacy_protocol_key() {
-    use crate::registry::{delete_tree, Hive, Key};
-    let Ok(exe) = std::env::current_exe() else { return };
-    let read_command = || {
-        match Key::open_read(Hive::CurrentUser, &format!("{LEGACY_PROTOCOL_KEY}\\shell\\open\\command")) {
-            Ok(key) => match key.get_string("") {
-                Ok(v) => Ok(Some(v)),
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-                Err(e) => Err(e.to_string()),
-            },
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            Err(e) => Err(e.to_string()),
-        }
-    };
-    let delete_key = || match delete_tree(Hive::CurrentUser, LEGACY_PROTOCOL_KEY) {
-        Ok(()) => Ok(()),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(e) => Err(e.to_string()),
-    };
-    if let Err(e) = remove_legacy_protocol_with(&exe.display().to_string(), read_command, delete_key) {
-        append_crash_log(&format!("old address scheme entry could not be removed: {e}"));
-    }
-}
-
 
 #[tauri::command(async)]
 pub(crate) fn set_autostart(app: AppHandle, state: State<Db>, enabled: bool) -> Result<bool, String> {

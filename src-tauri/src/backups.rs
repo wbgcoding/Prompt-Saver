@@ -102,7 +102,7 @@ pub(crate) fn backup_prompt_count(folder: &std::path::Path) -> Option<usize> {
     let tmp = unpack_dir(folder, data_dir_write_blocked_quiet()).join(format!("count.tmp-{}", gen_id()));
     let path = if db.extension().map(|e| e == "gz").unwrap_or(false) {
         if gunzip_to(&db, &tmp).is_err() {
-            let _ = fs::remove_file(&tmp);
+            log_err("backups remove file tmp", fs::remove_file(&tmp));
             return None;
         }
         tmp.clone()
@@ -113,10 +113,10 @@ pub(crate) fn backup_prompt_count(folder: &std::path::Path) -> Option<usize> {
         .ok()
         .and_then(|c| c.query_row("SELECT COUNT(*) FROM prompts", [], |r| r.get::<_, i64>(0)).ok())
         .map(|n| n.max(0) as usize);
-    let _ = fs::remove_file(&tmp);
+    log_err("backups remove file tmp", fs::remove_file(&tmp));
     // The note is a cache in the snapshot folder: not written into a folder another machine owns.
     if let (Some(n), false) = (n, data_dir_write_blocked_quiet()) {
-        let _ = fs::write(folder.join(BACKUP_COUNT_FILE), n.to_string());
+        log_err("backups write BACKUP_COUNT_FILE", fs::write(folder.join(BACKUP_COUNT_FILE), n.to_string()));
     }
     n
 }
@@ -144,7 +144,7 @@ pub(crate) fn read_prompt_names(path: &std::path::Path) -> Vec<BackupPrompt> {
 // from an earlier build still reads and is re-sealed on the next write.
 pub(crate) fn write_prompt_names(cache: &std::path::Path, items: &[BackupPrompt]) {
     if let Ok(json) = serde_json::to_string(items) {
-        let _ = fs::write(cache, enc_str(&json));
+        log_err("backups write cache", fs::write(cache, enc_str(&json)));
     }
 }
 // An older build's cache is a plain Vec<String>: try the current shape first, then fall back
@@ -178,7 +178,7 @@ pub(crate) fn backup_prompt_names(folder: &std::path::Path) -> Vec<BackupPrompt>
     let tmp = unpack_dir(folder, data_dir_write_blocked_quiet()).join(format!("names.tmp-{}", gen_id()));
     let path = if db.extension().map(|e| e == "gz").unwrap_or(false) {
         if gunzip_to(&db, &tmp).is_err() {
-            let _ = fs::remove_file(&tmp);
+            log_err("backups remove file tmp", fs::remove_file(&tmp));
             return Vec::new();
         }
         tmp.clone()
@@ -186,7 +186,7 @@ pub(crate) fn backup_prompt_names(folder: &std::path::Path) -> Vec<BackupPrompt>
         db
     };
     let items = read_prompt_names(&path);
-    let _ = fs::remove_file(&tmp);
+    log_err("backups remove file tmp", fs::remove_file(&tmp));
     // An empty list is cached only when the snapshot really holds no prompt: a failed read looks
     // the same and must not be pinned. Never into a folder another machine owns.
     if data_dir_write_blocked_quiet() {
@@ -274,7 +274,7 @@ pub(crate) struct SnapshotMove {
 pub(crate) fn move_snapshots(old: &std::path::Path, new: &std::path::Path) -> SnapshotMove {
     let mut out = SnapshotMove::default();
     let Ok(entries) = fs::read_dir(old) else { return out };
-    let _ = fs::create_dir_all(new);
+    log_err("backups create dir all new", fs::create_dir_all(new));
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
         let src = entry.path();
@@ -290,7 +290,7 @@ pub(crate) fn move_snapshots(old: &std::path::Path, new: &std::path::Path) -> Sn
             || match copy_dir_all(&src, &dest) {
                 Ok(()) => fs::remove_dir_all(&src).is_ok() || !src.exists(),
                 Err(_) => {
-                    let _ = fs::remove_dir_all(&dest);
+                    log_err("backups remove dir all dest", fs::remove_dir_all(&dest));
                     false
                 }
             };
@@ -515,7 +515,7 @@ pub(crate) fn rotate_backups_at(dir: &std::path::Path, keep: usize, gfs: Option<
         if protect == Some(name.as_str()) {
             continue;
         }
-        let _ = fs::remove_dir_all(dir.join(name));
+        log_err("backups remove dir all name", fs::remove_dir_all(dir.join(name)));
     }
 }
 // What the retained snapshots hold of the attachment folder. Snapshots keep data.db only, so the
@@ -574,7 +574,7 @@ pub(crate) fn snapshot_file_refs(backups: &std::path::Path, data: &std::path::Pa
             }
             let tmp = unpack_dir(&folder, data_dir_write_blocked_quiet()).join(format!("refs.tmp-{}", gen_id()));
             let read = gunzip_to(&db, &tmp).ok().and_then(|_| snapshot_db_refs(&tmp, data));
-            let _ = fs::remove_file(&tmp);
+            log_err("backups remove file tmp", fs::remove_file(&tmp));
             read
         });
         match refs {
@@ -678,14 +678,14 @@ pub(crate) fn cleanup_incomplete_backups(root: &std::path::Path, min_age: Durati
             for inner in fs::read_dir(&folder).into_iter().flatten().flatten() {
                 let f = inner.path();
                 if is_backup_stray(&inner.file_name().to_string_lossy()) && old_enough(&f) {
-                    let _ = fs::remove_file(&f);
+                    log_err("backups remove file f", fs::remove_file(&f));
                 }
             }
             continue;
         }
         let newest_inside_is_old = fs::read_dir(&folder).into_iter().flatten().flatten().all(|e| old_enough(&e.path()));
         if old_enough(&folder) && newest_inside_is_old {
-            let _ = fs::remove_dir_all(&folder);
+            log_err("backups remove dir all folder", fs::remove_dir_all(&folder));
         }
     }
 }
@@ -713,11 +713,11 @@ pub(crate) fn gzip_to(src: &std::path::Path, dest: &std::path::Path) -> Result<(
         enc.finish()?.sync_all()
     })();
     if let Err(e) = packed {
-        let _ = fs::remove_file(&tmp);
+        log_err("backups remove file tmp", fs::remove_file(&tmp));
         return Err(e.to_string());
     }
     fs::rename(&tmp, dest).map_err(|e| {
-        let _ = fs::remove_file(&tmp);
+        log_err("backups remove file tmp", fs::remove_file(&tmp));
         e.to_string()
     })
 }
@@ -732,7 +732,7 @@ pub(crate) fn vacuum_and_check_size(src: &std::path::Path, tmp: &std::path::Path
     conn.execute("VACUUM INTO ?1", params![tmp.to_string_lossy()]).map_err(|e| e.to_string())?;
     if let Ok(meta) = fs::metadata(tmp) {
         if too_large_to_restore(meta.len()) {
-            let _ = fs::remove_file(tmp);
+            log_err("backups remove file tmp", fs::remove_file(tmp));
             return Err("store-too-large-for-backup".into());
         }
     }
@@ -768,7 +768,7 @@ pub(crate) fn gunzip_to_capped(src: &std::path::Path, dest: &std::path::Path, ca
         out.sync_all().map_err(|e| e.to_string())
     })();
     if result.is_err() {
-        let _ = fs::remove_file(dest);
+        log_err("backups remove file dest", fs::remove_file(dest));
     }
     result
 }
@@ -845,11 +845,11 @@ pub(crate) fn backup_snapshot(dir: &std::path::Path, root: &std::path::Path) -> 
         }
     }
     let tmp = folder.join("data.db.tmp");
-    let _ = fs::remove_file(&tmp);
+    log_err("backups remove file tmp", fs::remove_file(&tmp));
     // As with the packed-copy failure below: a folder was already claimed, so any failure before
     // a real snapshot exists must remove it, or the list offers a restore from one never written.
     if let Err(e) = vacuum_and_check_size(&src, &tmp) {
-        let _ = fs::remove_dir_all(&folder);
+        log_err("backups remove dir all folder", fs::remove_dir_all(&folder));
         return Err(e);
     }
     Ok(PendingBackup { name, folder, tmp })
@@ -871,7 +871,7 @@ pub(crate) fn backup_pack_protecting(pending: PendingBackup, root: &std::path::P
     let mut counted = None;
     if let Ok(conn) = Connection::open(&tmp) {
         if let Ok(n) = conn.query_row("SELECT COUNT(*) FROM prompts", [], |r| r.get::<_, i64>(0)) {
-            let _ = fs::write(folder.join(BACKUP_COUNT_FILE), n.max(0).to_string());
+            log_err("backups write BACKUP_COUNT_FILE", fs::write(folder.join(BACKUP_COUNT_FILE), n.max(0).to_string()));
             counted = Some(n);
         }
     }
@@ -883,12 +883,12 @@ pub(crate) fn backup_pack_protecting(pending: PendingBackup, root: &std::path::P
     }
     // The app version that made this snapshot, so the content viewer can show it without
     // guessing from the running build. Plain text like the count file: a version is not sensitive.
-    let _ = fs::write(folder.join(BACKUP_VERSION_FILE), APP_VERSION);
-    let _ = fs::remove_file(&tmp);
+    log_err("backups write BACKUP_VERSION_FILE", fs::write(folder.join(BACKUP_VERSION_FILE), APP_VERSION));
+    log_err("backups remove file tmp", fs::remove_file(&tmp));
     if let Err(e) = packed {
         // No snapshot is better than a folder that looks like one: the list reads folders, and an
         // empty one would offer a restore that cannot work.
-        let _ = fs::remove_dir_all(&folder);
+        log_err("backups remove dir all folder", fs::remove_dir_all(&folder));
         return Err(e);
     }
     rotate_backups_at(root, keep.clamp(1, 50), gfs, protect);
@@ -1015,7 +1015,7 @@ pub(crate) fn remove_stale_staged_restores(dir: &std::path::Path, min_age: Durat
             .and_then(|t| t.elapsed().ok())
             .is_some_and(|age| age >= min_age);
         if old_enough && entry.path().is_file() {
-            let _ = fs::remove_file(entry.path());
+            log_err("backups remove file path", fs::remove_file(entry.path()));
         }
     }
 }
@@ -1027,7 +1027,7 @@ pub(crate) fn stage_and_validate_backup(backup_db: &std::path::Path, dir: &std::
     // A name of its own per call: two "view contents" clicks, or a view still unpacking while a
     // restore runs, must not share (and overwrite) one file.
     let staged = dir.join(format!("{STAGED_RESTORE_PREFIX}-{}", gen_id()));
-    let _ = fs::remove_file(&staged);
+    log_err("backups remove file staged", fs::remove_file(&staged));
     let unpack = if backup_db.extension().is_some_and(|e| e == "gz") {
         gunzip_to(backup_db, &staged)
     } else {
@@ -1040,7 +1040,7 @@ pub(crate) fn stage_and_validate_backup(backup_db: &std::path::Path, dir: &std::
         }
     };
     if let Err(e) = unpack {
-        let _ = fs::remove_file(&staged);
+        log_err("backups remove file staged", fs::remove_file(&staged));
         return Err(e);
     }
     // fs::copy keeps the source's modified time, which would make a fresh copy look old to
@@ -1071,7 +1071,7 @@ pub(crate) fn stage_and_validate_backup(backup_db: &std::path::Path, dir: &std::
             && c.query_row("PRAGMA quick_check", [], |r| r.get::<_, String>(0)).as_deref() == Ok("ok")
     });
     if !has_expected_schema {
-        let _ = fs::remove_file(&staged);
+        log_err("backups remove file staged", fs::remove_file(&staged));
         return Err("backup-schema-mismatch".to_string());
     }
     Ok(staged)
@@ -1137,7 +1137,7 @@ pub(crate) fn keep_machine_in_staged(target: &std::path::Path, staged: &std::pat
 // Merge only the tables `scope` asks for from `staged` into the live `target` database,
 // inside one transaction: any failure leaves `target` untouched. "data" mirrors the tables
 // delete_all_data treats as data; "settings" touches only the meta['settings'] row, never
-// the meta['copy_log_migrated'] marker. A table missing from an older backup (e.g. "trash")
+// any other meta row. A table missing from an older backup (e.g. "trash")
 // is skipped rather than failing the restore: its live rows stay put.
 pub(crate) fn restore_selective(target: &std::path::Path, staged: &std::path::Path, scope: &str) -> Result<(), String> {
     if db_schema_is_newer(target) || db_schema_is_newer(staged) {
@@ -1325,7 +1325,7 @@ pub(crate) async fn backup_contents(app: AppHandle, state: State<'_, Db>, name: 
         let result = Connection::open(&staged)
             .map(|conn| backup_contents_from(&conn, &folder))
             .map_err(|e| e.to_string());
-        let _ = fs::remove_file(&staged);
+        log_err("backups remove file staged", fs::remove_file(&staged));
         result
     })
     .await
@@ -1388,19 +1388,19 @@ pub(crate) fn restore_backup_core(app: AppHandle, state: State<'_, Db>, name: St
             // Writing straight onto data.db truncates it first, so a disk that fills up halfway would
             // leave neither the old nor the restored database: swap via rename instead.
             if let Err(e) = keep_machine_in_staged(&target, &staged) {
-                let _ = fs::remove_file(&staged);
+                log_err("backups remove file staged", fs::remove_file(&staged));
                 return Err(e);
             }
             if let Err(e) = fs::rename(&staged, &target) {
-                let _ = fs::remove_file(&staged);
+                log_err("backups remove file staged", fs::remove_file(&staged));
                 return Err(e.to_string());
             }
             // The renamed-in file must not pair with the old database's journal.
-            let _ = fs::remove_file(dir.join("data.db-wal"));
-            let _ = fs::remove_file(dir.join("data.db-shm"));
+            log_err("backups remove file wal", fs::remove_file(dir.join("data.db-wal")));
+            log_err("backups remove file shm", fs::remove_file(dir.join("data.db-shm")));
         } else {
             let result = restore_selective(&target, &staged, &scope);
-            let _ = fs::remove_file(&staged);
+            log_err("backups remove file staged", fs::remove_file(&staged));
             result?;
         }
         // Every prompt row on disk now comes from the backup. The relaunch rebuilds the store anyway,
