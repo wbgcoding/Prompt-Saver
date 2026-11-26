@@ -42,6 +42,7 @@ export default {
     hideInView: "在此视图中隐藏",
     alsoShowIn: "同时显示于…",
     addView: "+ 添加视图",
+    moreViews: "更多视图",
     editViewTitle: "编辑视图",
     toolbarMenuTitle: "工具栏",
     viewNamePh: "视图名称",

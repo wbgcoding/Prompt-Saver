@@ -42,6 +42,7 @@ export default {
     hideInView: "Verbergen in deze weergave",
     alsoShowIn: "Ook tonen in…",
     addView: "+ Weergave toevoegen",
+    moreViews: "Meer weergaven",
     editViewTitle: "Weergave bewerken",
     toolbarMenuTitle: "Werkbalk",
     viewNamePh: "Naam van de weergave",

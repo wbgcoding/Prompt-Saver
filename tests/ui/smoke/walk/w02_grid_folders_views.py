@@ -52,7 +52,7 @@ SECTION = """\
     // ~45px sliver of a 244px strip, and every tab after the first became untouchable.
     const strip = document.getElementById('views');
     if (strip && !strip.classList.contains('hidden')) {
-      const stripTabs = [...strip.querySelectorAll('.view-btn')];
+      const stripTabs = [...strip.querySelectorAll('.view-btn:not(.view-overflow)')];
       const widest = Math.max(0, ...stripTabs.map(t => t.getBoundingClientRect().width));
       if (strip.clientWidth < Math.min(widest, 90)) {
         out.layout.push('main window: the view tab strip is only ' + strip.clientWidth +
@@ -345,7 +345,7 @@ SECTION = """\
       if (!homeTab) {
         out.errors.push('the "home" view tab is missing for the duplicate-view check');
       } else {
-        const tabCountBefore = document.querySelectorAll('#views .view-btn:not(.view-add-top)').length;
+        const tabCountBefore = document.querySelectorAll('#views .view-btn:not(.view-add-top):not(.view-more)').length;
         const menuItem = (text) => [...document.querySelectorAll('.tab-menu button[role="menuitem"]')]
           .find(el => el.textContent.trim() === text);
         homeTab.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }));
@@ -362,7 +362,7 @@ SECTION = """\
         } else {
           dupItem.click();
           await sleep(300);
-          const tabsAfter = [...document.querySelectorAll('#views .view-btn:not(.view-add-top)')];
+          const tabsAfter = [...document.querySelectorAll('#views .view-btn:not(.view-add-top):not(.view-more)')];
           if (tabsAfter.length !== tabCountBefore + 1) {
             out.errors.push('duplicating a view did not add exactly one tab');
           } else {
@@ -390,7 +390,7 @@ SECTION = """\
               } else {
                 viewUndoBtn.click();
                 await sleep(300);
-                const tabsRestored = [...document.querySelectorAll('#views .view-btn:not(.view-add-top)')];
+                const tabsRestored = [...document.querySelectorAll('#views .view-btn:not(.view-add-top):not(.view-more)')];
                 if (tabsRestored.length !== tabCountBefore + 1) {
                   out.errors.push('434: undoing a deleted view did not bring the tab back');
                 } else if (!tabsRestored.some(b => (b.querySelector('span') || {}).textContent === 'Home (copy)')) {
@@ -414,7 +414,7 @@ SECTION = """\
                   }
                 }
               }
-              const tabsFinal = document.querySelectorAll('#views .view-btn:not(.view-add-top)').length;
+              const tabsFinal = document.querySelectorAll('#views .view-btn:not(.view-add-top):not(.view-more)').length;
               if (tabsFinal !== tabCountBefore) {
                 out.errors.push('cleanup after the duplicate-view check left an extra tab behind');
               }
@@ -690,5 +690,40 @@ SECTION = """\
         }
       }
       await click('tag-modal-close');
+    }
+    // 402: with many views, the tabs that do not fit move into a "More views" menu, the
+    // active view's tab stays on the bar and nothing is left scrolling sideways.
+    {
+      const core402 = await import('./core.js');
+      const views402 = await import('./views.js');
+      const keep402 = { views: core402.settings.views, active: core402.settings.active_view };
+      core402.settings.views = Array.from({ length: 20 }, (_, i) => ({ id: 'v402-' + i, name: 'View number ' + (i + 1), cols: 4, rows: 3, layouts: {}, color: '', members: [] }));
+      core402.settings.active_view = 'v402-15';
+      views402.renderViews();
+      await sleep(150);
+      const bar402 = document.getElementById('views');
+      const more402 = bar402.querySelector('.view-more');
+      const shown402 = [...bar402.querySelectorAll('.view-btn[data-view-id]:not(.view-overflow)')];
+      if (!more402) {
+        out.errors.push('402: 20 views at ' + window.innerWidth + ' px show no "More views" button');
+      } else {
+        if (!shown402.some((b) => b.dataset.viewId === 'v402-15')) out.errors.push('402: the active view has no tab on the bar');
+        if (shown402.length < 1 || shown402.length >= 20) out.errors.push('402: ' + shown402.length + ' of 20 tabs on the bar');
+        if (bar402.scrollWidth > bar402.clientWidth + 1 && bar402.clientWidth > 200) out.errors.push('402: the bar still scrolls sideways (' + bar402.scrollWidth + ' of ' + bar402.clientWidth + ', ' + shown402.length + ' tabs)');
+        if (!more402.getAttribute('aria-label')) out.errors.push('402: the "More views" button has no label');
+        const order402 = shown402.map((b) => Number(b.dataset.viewId.slice(5)));
+        if (order402.some((n, i) => i && n < order402[i - 1])) out.errors.push('402: the tabs on the bar lost their order');
+        more402.click();
+        await sleep(150);
+        const items402 = [...document.querySelectorAll('.tab-menu:not(.hidden) button[role="menuitem"]')];
+        if (items402.length !== 20 - shown402.length) out.errors.push('402: the menu lists ' + items402.length + ' views, ' + (20 - shown402.length) + ' are hidden');
+        if (items402.some((b) => shown402.some((s) => s.textContent.trim() === b.textContent.trim()))) out.errors.push('402: the menu lists a view that is on the bar');
+        document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        await sleep(100);
+      }
+      core402.settings.views = keep402.views;
+      core402.settings.active_view = keep402.active;
+      views402.renderViews();
+      await sleep(100);
     }
 """

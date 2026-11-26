@@ -1,5 +1,5 @@
 // View tabs, the view modal, the grid-size number popup and the examples banner.
-import { $, assignPrompts, assignSettings, cellKey, clampGrid, disarmButton, drag, DRAG_THRESHOLD, errToast, flag, gridEl, gridSelected, inkShadow, invoke, journalThumbCache, libraryEl, libThumbCache, openColorPop, PLUS_ICON, prompts, pruneThumbCache, readableInk, settings, syncEdgeFade, t, TB_CHECK, toast, undoToast, val, viewsEl } from "./core.js";
+import { $, assignPrompts, assignSettings, cellKey, clampGrid, disarmButton, drag, DRAG_THRESHOLD, errToast, flag, gridEl, gridSelected, inkShadow, invoke, journalThumbCache, libraryEl, libThumbCache, openColorPop, MORE_ICON, PLUS_ICON, prompts, pruneThumbCache, readableInk, settings, syncEdgeFade, t, TB_CHECK, toast, undoToast, val, viewsEl } from "./core.js";
 import { placePopover, placePopoverAt } from "./popover.js";
 import { EXAMPLE_IMAGE_DATA_URL } from "./exampleAssets.js";
 import { buildTile, fitAllTiles, pruneVideoCache } from "./tiles.js";
@@ -280,7 +280,8 @@ export async function renderGrid(skipFetch = false) {
 }
 
 // Header view switcher: one button per view (switch on click, manage on right-click) plus a
-// trailing "+" to add a view via the name popup.
+// trailing "+" to add a view via the name popup. Tabs that do not fit the free width move into
+// a "More views" menu; the active view's tab always stays on the bar.
 export function renderViews() {
   viewsEl.innerHTML = "";
   // Multi-view disabled (expert menu): no switcher, no add button.
@@ -288,9 +289,11 @@ export function renderViews() {
     viewsEl.classList.add("hidden");
     return;
   }
-  for (const v of settings.views) viewsEl.appendChild(viewTabEl(v));
+  const tabs = settings.views.map((v) => viewTabEl(v));
+  for (const tab of tabs) viewsEl.appendChild(tab);
+  let add = null;
   if (settings.views.length < val("maxViews")) {
-    const add = document.createElement("button");
+    add = document.createElement("button");
     add.className = "view-btn view-add-top";
     add.innerHTML = PLUS_ICON;
     add.setAttribute("aria-label", t("addView")); // aria only: no hover tooltip
@@ -298,7 +301,54 @@ export function renderViews() {
     viewsEl.appendChild(add);
   }
   viewsEl.classList.toggle("hidden", viewsEl.childElementCount === 0);
+  fitViewTabs(tabs, add);
   syncEdgeFade(viewsEl);
+}
+
+// Tucks the tabs that overflow the strip away behind a "More views" button placed before the
+// "+". The strip shrinks to the free header width, so its clientWidth is the room there is.
+// Tabs leave from the end, never the active one; they stay in the DOM, only not drawn. Widths
+// are measured once, then summed.
+function fitViewTabs(tabs, add) {
+  const room = viewsEl.clientWidth;
+  if (!room || viewsEl.scrollWidth <= room + 1) return;
+  const more = document.createElement("button");
+  more.className = "view-btn view-more";
+  more.type = "button";
+  more.innerHTML = MORE_ICON;
+  more.title = t("moreViews");
+  more.setAttribute("aria-label", t("moreViews"));
+  more.setAttribute("aria-haspopup", "menu");
+  viewsEl.insertBefore(more, add);
+  const gap = parseFloat(getComputedStyle(viewsEl).columnGap) || 0;
+  const widths = tabs.map((tab) => tab.getBoundingClientRect().width);
+  const fixed = more.getBoundingClientRect().width + (add ? add.getBoundingClientRect().width : 0);
+  const limit = room;
+  let total = widths.reduce((a, w) => a + w, 0) + fixed + gap * (tabs.length + (add ? 1 : 0));
+  const hidden = [];
+  for (let i = tabs.length - 1; i >= 0 && total > limit; i--) {
+    if (tabs[i].classList.contains("active")) continue;
+    total -= widths[i] + gap;
+    hidden.unshift(i);
+  }
+  if (!hidden.length) {
+    more.remove();
+    return;
+  }
+  for (const i of hidden) tabs[i].classList.add("view-overflow");
+  // The summed widths can fall a few pixels short of what the browser lays out (the header's
+  // title also claims width back once the strip is shorter): check the laid-out strip and tuck
+  // away one more tab at a time until it really fits.
+  for (let j = tabs.length - 1; j >= 0 && viewsEl.scrollWidth > viewsEl.clientWidth + 1; j--) {
+    if (tabs[j].classList.contains("active") || hidden.includes(j)) continue;
+    tabs[j].classList.add("view-overflow");
+    hidden.push(j);
+  }
+  hidden.sort((a, b) => a - b);
+  more.addEventListener("click", () => {
+    const r = more.getBoundingClientRect();
+    openMiniMenu(hidden.map((i) => ({ label: settings.views[i].name, run: () => switchToView(settings.views[i].id) })), r.left, r.bottom + 4);
+  });
 }
 
 export async function switchToView(id) {
@@ -474,7 +524,10 @@ export function makeTabDraggable(el, viewId) {
 
 // A tab-bar button: the hit test shared by tab-to-tab and tile-to-tab drags, so hovering
 // either looks and behaves identically.
-export const tabDropTarget = (x, y) => document.elementFromPoint(x, y)?.closest(".view-btn") || null;
+export const tabDropTarget = (x, y) => {
+  const hit = document.elementFromPoint(x, y)?.closest(".view-btn");
+  return hit && !hit.classList.contains("view-more") ? hit : null;
+};
 
 // Which half of `el` the pointer sits over: the left half drops before the tab, the right
 // half after it.
@@ -855,7 +908,20 @@ export function wireNumPop() {
 export function wireViews() {
   // A narrow window scrolls the view tabs sideways; a soft fade marks the hidden side.
   viewsEl.addEventListener("scroll", () => syncEdgeFade(viewsEl), { passive: true });
-  if (typeof ResizeObserver === "function") new ResizeObserver(() => syncEdgeFade(viewsEl)).observe(viewsEl);
+  if (typeof ResizeObserver === "function") {
+    new ResizeObserver(() => syncEdgeFade(viewsEl)).observe(viewsEl);
+    // The free width decides which tabs fit, so a resized header lays the bar out again. The
+    // bar's own box follows its content, hence the header's brand block is what is watched.
+    let lastW = 0;
+    new ResizeObserver(() => {
+      const w = viewsEl.parentElement.clientWidth;
+      if (w === lastW || !settings.views) return;
+      lastW = w;
+      // Next frame: laying the bar out inside the observer's own delivery would resize the
+      // strip it also watches and trip the browser's loop guard.
+      requestAnimationFrame(renderViews);
+    }).observe(viewsEl.parentElement);
+  }
   miniMenu.className = "ctx tab-menu hidden";
   miniMenu.setAttribute("role", "menu");
   document.body.appendChild(miniMenu);

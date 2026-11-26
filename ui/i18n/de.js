@@ -19,6 +19,7 @@ export default {
     hideInView: "In dieser Ansicht ausblenden",
     alsoShowIn: "Auch zeigen in…",
     addView: "+ Ansicht hinzufügen",
+    moreViews: "Weitere Ansichten",
     editViewTitle: "Ansicht bearbeiten",
     toolbarMenuTitle: "Werkzeugleiste",
     viewNamePh: "Name der Ansicht",

@@ -42,6 +42,7 @@ export default {
     hideInView: "Bu görünümde gizle",
     alsoShowIn: "Şurada da göster…",
     addView: "+ Görünüm ekle",
+    moreViews: "Diğer görünümler",
     editViewTitle: "Görünümü düzenle",
     toolbarMenuTitle: "Araç çubuğu",
     viewNamePh: "Görünüm adı",

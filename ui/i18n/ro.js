@@ -42,6 +42,7 @@ export default {
     hideInView: "Ascunde în această vizualizare",
     alsoShowIn: "Arată și în…",
     addView: "+ Adaugă vizualizare",
+    moreViews: "Mai multe vizualizări",
     editViewTitle: "Editează vizualizarea",
     toolbarMenuTitle: "Bară de instrumente",
     viewNamePh: "Numele vizualizării",

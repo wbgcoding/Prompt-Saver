@@ -939,7 +939,13 @@ SECTION = """\
     document.getElementById('settings').classList.add('hidden');
     // The tab bar: one plain tab per view, a right-click menu with the move entries,
     // and a drag that only ever reorders.
-    const viewTabs = () => [...document.querySelectorAll('#views .view-btn:not(.view-add-top)')];
+    const viewTabs = () => [...document.querySelectorAll('#views .view-btn:not(.view-add-top):not(.view-more)')];
+    // A narrow window tucks tabs behind "More views"; this block drags and hit-tests every tab,
+    // so the header actions step aside (and come back below) to give the strip the full row.
+    const headerActions402 = document.querySelector('.header-actions');
+    headerActions402.style.display = 'none';
+    await (await import('./views.js')).renderViews();
+    await sleep(60);
     const tabIds = () => viewTabs().map(b => b.dataset.viewId);
     if (viewTabs().length !== 4) {
       out.errors.push('the tab bar shows ' + viewTabs().length + ' tabs instead of 4');
@@ -1036,6 +1042,8 @@ SECTION = """\
       viewTabs().find(b => b.dataset.viewId === 'archive')?.click();
       await sleep(300);
     }
+    headerActions402.style.display = '';
+    await (await import('./views.js')).renderViews();
     document.getElementById('settings').classList.remove('hidden');
     // Custom themes: the stored one is offered in the theme list, the editor opens
     // with a colour row per themable token, and editing previews on the spot.

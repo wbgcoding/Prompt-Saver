@@ -42,6 +42,7 @@ export default {
     hideInView: "Ocultar en esta vista",
     alsoShowIn: "Mostrar también en…",
     addView: "+ Añadir vista",
+    moreViews: "Más vistas",
     editViewTitle: "Editar vista",
     toolbarMenuTitle: "Barra de herramientas",
     viewNamePh: "Nombre de la vista",

@@ -42,6 +42,7 @@ export default {
     hideInView: "このビューで隠す",
     alsoShowIn: "他のビューにも表示…",
     addView: "+ ビューを追加",
+    moreViews: "その他のビュー",
     editViewTitle: "ビューを編集",
     toolbarMenuTitle: "ツールバー",
     viewNamePh: "ビュー名",

@@ -229,6 +229,13 @@ ACTS = {
     "composer_tall": "const core = await import('./core.js'); core.inputEl.value = Array.from({ length: 12 }, (_, i) => 'Line ' + (i + 1) + ' of a long prompt').join('\\n');"
                     "core.autoGrow(core.inputEl); await sleep(300);",
     # A prompt past the maximum box height: the input scrolls and shows its thin scrollbar.
+    # Twenty views: the tabs that do not fit move behind the "More views" button, the active one stays.
+    "views_many": "const core = await import('./core.js'); const vw = await import('./views.js');"
+                  "core.settings.views = Array.from({ length: 20 }, (_, i) => ({ id: 'v' + i, name: 'View number ' + (i + 1), cols: 4, rows: 3, layouts: {}, color: i % 5 === 2 ? '#ef4444' : '', members: [] }));"
+                  "core.settings.active_view = 'v12'; vw.renderViews(); await sleep(300);",
+    "views_many_menu": "const core = await import('./core.js'); const vw = await import('./views.js');"
+                  "core.settings.views = Array.from({ length: 20 }, (_, i) => ({ id: 'v' + i, name: 'View number ' + (i + 1), cols: 4, rows: 3, layouts: {}, color: i % 5 === 2 ? '#ef4444' : '', members: [] }));"
+                  "core.settings.active_view = 'v12'; vw.renderViews(); await sleep(300); document.querySelector('#views .view-more').click(); await sleep(300);",
     "composer_long": "const core = await import('./core.js'); core.inputEl.value = Array.from({ length: 40 }, (_, i) => 'Line ' + (i + 1) + ' of a very long prompt').join('\\n');"
                      "core.autoGrow(core.inputEl); core.inputEl.scrollTop = 0; await sleep(300);",
 }
