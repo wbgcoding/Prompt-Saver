@@ -228,7 +228,7 @@ SECTION = """\
       if (!times1.includes('Last copied') || !times1.includes('Last edited')) {
         out.errors.push('428: a prompt with both timestamps is missing one of the tooltip lines: "' + times1 + '"');
       }
-      const expected = new Date(1700000000 * 1000).toLocaleString('en', { dateStyle: 'short', timeStyle: 'short' });
+      const expected = new Date(1700000000 * 1000).toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' });
       if (!times1.includes(expected)) {
         out.errors.push('428: the copy time is not a localized date string: "' + times1 + '"');
       }

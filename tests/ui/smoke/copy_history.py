@@ -330,10 +330,10 @@ def run(browser, tmp):
     const fiveAgo = nowS - 300;
     if (new Date(fiveAgo * 1000).toDateString() !== new Date().toDateString()) { errs.push('722: skipped, the run straddles midnight'); }
     else {
-      const rtf = new Intl.RelativeTimeFormat('de', { numeric: 'auto' });
+      const rtf = new Intl.RelativeTimeFormat('de', { numeric: 'auto', style: 'short' });
       const want = rtf.format(-5, 'minute');
       if (jr.fmtWhen(fiveAgo) !== want) errs.push('722: five minutes ago reads ' + JSON.stringify(jr.fmtWhen(fiveAgo)) + ' instead of ' + JSON.stringify(want));
-      if (!/5 Minuten/.test(jr.fmtWhen(fiveAgo))) errs.push('722: the German wording is not "vor 5 Minuten": ' + jr.fmtWhen(fiveAgo));
+      if (jr.fmtWhen(fiveAgo) !== 'vor 5 Min.') errs.push('722: the German wording is not "vor 5 Min.": ' + jr.fmtWhen(fiveAgo));
       const row = jr.journalClipRow({ id: 9, ts: fiveAgo, text: 'abc' });
       const timeEl = row.querySelector('.clip-time');
       if (timeEl.textContent !== want) errs.push('722: the elsewhere row shows ' + JSON.stringify(timeEl.textContent));

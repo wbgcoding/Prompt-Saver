@@ -8,6 +8,7 @@ import { JOURNAL_ROWS_MAX } from "./expertConfig.js";
 import { copyOnCooldown, recordCopy } from "./copyFlow.js";
 import { wireSearchSuggest } from "./windowChrome.js";
 import { dynLocale } from "./promptVars.js";
+import { fmtRelativeStamp, fmtStamp } from "./timeFmt.js";
 import { JOURNAL_SORTS, JOURNAL_SORT_LABELS, journalOrder, journalSortGroups, journalSortMode } from "./journalSort.js";
 import { applyFlags } from "./expertMenu.js";
 import { notesOn } from "./tiles.js";
@@ -135,24 +136,13 @@ export function journalRow(p, meta, onClick) {
   return row;
 }
 
-// Format a unix-seconds copy timestamp for the history column.
-export const fmtCopyTime = (ts) => {
-  if (!ts) return "";
-  return new Date(ts * 1000).toLocaleString(LANG, { dateStyle: "short", timeStyle: "short" });
-};
+// A unix-seconds copy timestamp as day, month name and time this year, with the four-digit
+// year for older ones.
+export const fmtCopyTime = (ts) => fmtStamp(ts, dynLocale());
 
-// The history's time wording: today reads relative ("5 minutes ago", "2 hours ago"), any
-// other day the usual short date and time. The full stamp rides along as a tooltip.
-export const fmtWhen = (ts) => {
-  if (!ts) return "";
-  const then = new Date(ts * 1000);
-  const now = new Date();
-  if (then.toDateString() !== now.toDateString()) return fmtCopyTime(ts);
-  const mins = Math.max(0, Math.round((now - then) / 60000));
-  let rtf;
-  try { rtf = new Intl.RelativeTimeFormat(dynLocale(), { numeric: "auto" }); } catch (_) { rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" }); }
-  return mins < 60 ? rtf.format(-mins, "minute") : rtf.format(-Math.floor(mins / 60), "hour");
-};
+// The history's time wording: today reads relative ("vor 5 Min."), any other day the stamp
+// above. The full stamp rides along as a tooltip.
+export const fmtWhen = (ts) => fmtRelativeStamp(ts, dynLocale());
 const fmtFull = (ts) => (ts ? new Date(ts * 1000).toLocaleString(LANG) : "");
 
 // The "last copied" / "last edited" lines of a tile or library row tooltip, each hanging
