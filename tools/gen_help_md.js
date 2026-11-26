@@ -43,9 +43,15 @@ const LABELS = {
 
 function article(art, lang, level) {
   const out = [];
-  if (art.id) out.push(`<a id="${art.id}"></a>`, "");
+  // German anchors carry a prefix so both languages can use the same article id.
+  const anchor = (id) => (lang === "de" ? `de-${id}` : id);
+  if (art.id) out.push(`<a id="${anchor(art.id)}"></a>`, "");
   out.push(`${"#".repeat(level)} ${plain(art.title)}`, "");
   out.push(plain(art.whatItIs), "");
+  if (art.goals && art.goals.length) {
+    art.goals.forEach(([text, id]) => out.push(`- [${plain(text)}](#${anchor(id)})`));
+    out.push("");
+  }
   if (art.howTo && art.howTo.length) {
     art.howTo.forEach((s, i) => out.push(`${i + 1}. ${plain(s)}`));
     out.push("");

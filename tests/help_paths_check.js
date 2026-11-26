@@ -194,6 +194,17 @@ const NOT_LABELS = {
       if (JSON.stringify(deHeads) !== JSON.stringify(wantDe)) problems.push(`docs/help.md DE area headings [${deHeads.join(" | ")}] differ from the tab labels [${wantDe.join(" | ")}]`);
     }
   }
+  // Quick start first, then the goal index; every goal links an article id that exists, in both languages.
+  for (const lang of ["en", "de"]) {
+    const ids = HELP[lang].map((a) => a.id);
+    if (ids[0] !== "quickstart") problems.push(`${lang}: the first article must have the id "quickstart"`);
+    if (ids[1] !== "goals") problems.push(`${lang}: the second article must be the goal index (id "goals")`);
+    if (new Set(ids.filter(Boolean)).size !== ids.filter(Boolean).length) problems.push(`${lang}: duplicate article id`);
+    const goals = (HELP[lang].find((a) => a.id === "goals") || {}).goals || [];
+    if (goals.length < 12 || goals.length > 18) problems.push(`${lang}: the goal index has ${goals.length} goals, expected about 15`);
+    for (const [text, id] of goals) if (!ids.includes(id)) problems.push(`${lang}: goal "${text}" links the unknown article id "${id}"`);
+  }
+  if (HELP.en.map((a) => a.id).join() !== HELP.de.map((a) => a.id).join()) problems.push("EN and DE article ids differ");
   for (const p of problems) console.log("FAIL:", p);
   console.log(`${quotes} quoted labels checked, ${checked} paths checked, ${problems.length} problem(s)`);
   process.exit(problems.length ? 1 : 0);

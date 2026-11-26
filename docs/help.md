@@ -8,15 +8,45 @@ version follows the same rule and falls back to English in every other language.
 
 ## Basics
 
-### Getting started
+<a id="quickstart"></a>
 
-A tile is a saved item on the grid; clicking it copies its text to the clipboard.
+### Quick start
 
-1. Double-click an empty grid cell, or type into the box at the bottom and press Save, to create one.
-2. Type or paste the text, then save.
-3. Click any tile to copy it.
+Save a prompt as a tile, click the tile to copy it, paste it anywhere.
 
-Three sample tiles ship on first launch: an email with placeholders, an image, and a Markdown template. Remove them with one click above the grid once they are no longer needed.
+1. Type or paste text into the box at the bottom and press Enter (or Save): it becomes a tile.
+2. Click a tile to copy its text, then paste it into any app.
+3. Right-click a tile to rename it, change its color or delete it.
+4. Drag a tile to move it; drop it on a view tab at the top to file it there.
+5. The library button opens the library: search and filter every prompt.
+6. The gear button opens the settings; everything optional lives in the expert menu.
+
+Three sample tiles are there on first launch (an email with placeholders, an image, a Markdown template); a button above the grid removes them. Everything stays on this computer.
+
+**Tip:** Not sure where something is? Search this help, or start from "I want to…" below.
+
+<a id="goals"></a>
+
+### I want to…
+
+Pick a goal to jump to the article that explains it.
+
+- [Save my first prompt](#creatingTiles)
+- [Put changing parts into a prompt](#placeholders)
+- [Paste a prompt with a hotkey](#hotkeys)
+- [Go through several prompts in turn](#rotation)
+- [Find an older prompt](#librarySearch)
+- [Sort tiles into folders](#folders)
+- [Take a screenshot and mark it up](#screenshotEditor)
+- [Record my screen](#screenRecording)
+- [Dictate text](#voiceDictation)
+- [Read text from an image](#ocr)
+- [Keep a prompt private](#confidentialTiles)
+- [Back up my prompts](#backupManager)
+- [Take my prompts to another PC](#importExport)
+- [Change colors and look](#appearanceThemes)
+- [Get a deleted tile back](#trash)
+- [Solve a problem](#commonQuestions)
 
 ### Settings
 
@@ -62,6 +92,8 @@ A tile keeps its cell until moved; the grid never rearranges itself. Shrinking t
 
 - Quick grid-size control, grid border, maximum grid size: Expert menu → Features → Views and quick grid
 
+<a id="creatingTiles"></a>
+
 ### Creating tiles
 
 Beyond plain text, a tile can carry an attached file, a screenshot, or a picked screen color.
@@ -86,13 +118,11 @@ The editor is a plain text box at heart; a few features such as Markdown preview
 1. Open a tile's editor: double-click the tile, or Edit from its menu.
 2. Adjust Markdown preview, syntax highlighting, versions, or private notes in the expert menu.
 
-Versions keep every saved change, up to the cap set in the expert menu (20 by default); the oldest go once a save passes it, and all go when the tile leaves the trash. The list shows the newest 3, a button below shows the rest. Restore brings an earlier one back, and the button next to it keeps that version as a new tile instead. Markdown preview shows next to or instead of the text box and never changes what is stored. Private notes are never copied or exported with the text. The open text is saved as a draft every few seconds; if the window or the app closes before saving, the next start offers it back once. A confidential tile never gets a draft. "Copy formatted" also puts the rendered Markdown on the clipboard, so Word or a mail app shows the formatting. Saving a new tile that closely matches an existing one shows a hint but still saves.
+Versions keep every saved change up to the expert-menu cap (20 by default); the oldest go first, all go when the tile leaves the trash. Restore brings one back; the button beside it keeps it as a new tile. Private notes are never copied or exported with the text. Open text is autosaved as a draft every few seconds; if the window or app closes first, the next start offers it back once (never for a confidential tile). "Copy formatted" also puts the rendered Markdown on the clipboard for Word or a mail app.
 
 **Settings**
 
-- Markdown preview, syntax highlighting, versions and how many per prompt, private notes: Expert menu → Features → Editor
-- Monospace text box: Expert menu → Features → Editor
-- Formatted copy, live length counter, confirm discarding changes, draft autosave and its interval: Expert menu → Features → Editor
+- Markdown preview, syntax highlighting, versions and how many per prompt, private notes, monospace text box, formatted copy, live length counter, confirm discarding changes, draft autosave and its interval: Expert menu → Features → Editor
 - Similar-prompt hint on save: Expert menu → System & data → Data & maintenance
 
 ### The expert menu
@@ -114,6 +144,8 @@ Arrow keys move a focus ring across the grid for keyboard-only copying.
 
 The focus ring fades out a short while after the window loses focus, so it does not linger over a tile once another app is in use.
 
+<a id="commonQuestions"></a>
+
 ### Common questions
 
 This section answers the questions that come up most often.
@@ -133,16 +165,14 @@ Copying is the sequence between clicking a tile and its text landing on the clip
 2. If auto-paste is on, click again quickly or press Enter to also paste.
 3. Ctrl-drag a tile onto another window to drop its text directly, with no clipboard round-trip.
 
-A short bubble or flash confirms the copy. Chaining combines several tiles clicked in a row into one clipboard entry instead of each overwriting the last. The chain button in the top bar starts a chain and ends it on the next tap; "Start chain here" in a text tile's right-click menu starts one with that tile first. A chain survives switching to another app; Ctrl+V in the app window ends it. While chaining, drag a step in the strip above the grid to reorder it, or right-click it to remove it. A red step needs a placeholder that no earlier step fills; the chain still runs. Chaining is not rotation: rotation changes what one tile holds from copy to copy (see Rotation).
+Chaining combines tiles clicked in a row into one clipboard entry instead of each overwriting the last. The chain button in the top bar starts a chain and the next tap ends it; "Start chain here" in a text tile's right-click menu starts one with that tile first. A chain survives switching apps; Ctrl+V in the app window ends it.
 
 **Settings**
 
-- Chaining, and starting a chain from the tile menu: Expert menu → Features → Chain
-- What goes between two chained steps: Expert menu → Features → Chain
-- Keep chain mode on after copying: Expert menu → Features → Chain
-- Auto-paste on double-click: Expert menu → Features → Copying
-- Per-tile hotkeys, press Enter after auto-paste, drag-out, hide the window after copying, size of the copy bubble: Expert menu → Features → Copying
-- Which key drags a tile out, and whether that key drags out or moves it: Expert menu → Features → Copying
+- Chaining, a chain started from the tile menu, what goes between chained steps, keeping chain mode on after copying: Expert menu → Features → Chain
+- Auto-paste on double-click, per-tile hotkeys, Enter after auto-paste, drag-out and which key does it (and whether it drags out or moves), hiding the window after copying, size of the copy bubble: Expert menu → Features → Copying
+
+<a id="placeholders"></a>
 
 ### Placeholders
 
@@ -159,6 +189,8 @@ Only the filled-in text reaches the clipboard; the raw {?...} markup is never co
 **Settings**
 
 - Dynamic placeholders, choice placeholders, remember choices, remember typed values, date and time style: Expert menu → Features → Placeholders
+
+<a id="hotkeys"></a>
 
 ### Hotkeys
 
@@ -179,6 +211,8 @@ A combination must include Ctrl or Alt; Shift alone, or a bare key, is refused s
 - Per-tile hotkeys, paste-after-copy: Expert menu → Features → Copying
 - Hotkey badge: Expert menu → Tiles → Tiles
 
+<a id="rotation"></a>
+
 ### Rotation
 
 A tile can hold a list of texts instead of one; each copy serves the next rotation text.
@@ -190,7 +224,7 @@ A tile can hold a list of texts instead of one; each copy serves the next rotati
 5. Choose order (sequential) or shuffle (random, no repeats until every rotation text is used).
 6. Copy the tile as normal: it always serves the next rotation text, never asks which one.
 
-A small badge like "2/5" counts up on a grid tile, a floating button and a desktop folder member; a grid folder member shows only its file-type icon. In order mode it shows the position; in shuffle mode it counts draws in the current round and restarts at 1 once every text was used. The count survives restarts and full backups; a CSV or TXT import starts the new tile at its first text. Turning rotation off keeps all texts but uses only the first until it is back on. With "Rotate on paste", a tile also moves to its next text on every real paste, not only on copy.
+A badge like "2/5" counts up on a grid tile, a floating button and a desktop folder member. In order mode it shows the position; in shuffle mode it counts draws in the current round and restarts at 1 once every text was used. The count survives restarts and full backups. With "Rotate on paste", a tile also moves on at every real paste, not only on copy.
 
 **Settings**
 
@@ -209,6 +243,8 @@ Positions survive app restarts. A button whose saved screen is no longer connect
 
 - Floating buttons: Expert menu → Features → Floating buttons & folders
 - Hide long-parked buttons, bring all back: Expert menu → Features → Floating buttons & folders
+
+<a id="folders"></a>
 
 ### Folders
 
@@ -270,7 +306,7 @@ The microphone button turns speech into text through Microsoft's online speech r
 2. Speak; the text appears as it is recognized.
 3. Click the icon again, press ESC, or save/close to stop.
 
-Voice input uses Microsoft's online speech recognition, so your audio goes to Microsoft while you speak. It starts only after you agree in the consent dialog, which also turns on online speech recognition in Windows. Switching off "Allow online recognition" withdraws that consent. Spoken words like "comma" or "new line" become punctuation; say "literal" before a word to type it instead. A missing language pack opens the language pack dialog. An optional global hotkey starts and stops voice input without opening the window. The text goes to the clipboard, is pasted, or lands in the input bar; while it runs, the tray icon's tooltip shows "Recording…". Under Voice input in the expert menu, "Recognition" chooses between a local Whisper model that runs fully on your PC, so no audio leaves it, and Microsoft's online speech recognition. A new installation starts on Whisper: the first click on the microphone opens the model manager with the model for your PC marked. A PC without AVX2 starts on the online recognition, and an installation from before keeps the one it had. "Whisper models…" opens the model manager: it marks the model that suits your PC, asks once before a model is downloaded, and lets you switch between downloaded models or delete one. The first download also turns the local recognition on. With it, the text appears sentence by sentence after each pause, and you can pick the microphone. It needs a processor with AVX2.
+Voice input uses Microsoft's online speech recognition, so your audio goes to Microsoft while you speak. It starts only after you agree in the consent dialog, which also turns on online speech recognition in Windows; switching off "Allow online recognition" withdraws that consent. Spoken words like "comma" or "new line" become punctuation; say "literal" before a word to type it instead. The text goes to the clipboard, is pasted, or lands in the input bar; the tray tooltip shows "Recording…" meanwhile. "Recognition" under Voice input in the expert menu chooses between a local Whisper model that runs fully on your PC, so no audio leaves it, and the online recognition. A new installation starts on Whisper (a PC without AVX2 starts online, an older installation keeps its choice): the first click on the microphone opens the model manager with the model for your PC marked. "Whisper models…" opens it any time: it asks once before a download and lets you switch between downloaded models or delete one. It needs a processor with AVX2.
 
 **Settings**
 
@@ -316,12 +352,11 @@ Opens right after a capture, before the shot is saved: crop, mark up, and annota
 4. Right-click a rectangle, ellipse, line, arrow or pixelated area to duplicate or delete it; a focus area can only be deleted.
 5. Arrow keys move the selected shape, Ctrl+arrow resizes it, Shift takes bigger steps, ESC deselects.
 6. "Resize" changes the image's real pixel size; "Show original" (or V) shows the untouched capture while held, a tap locks it.
-7. Undo/redo steps back through edits.
-8. Edits reach the clipboard as you make them: half a second after the last change the edited image is copied, so you can paste it right away.
-9. The bottom bar saves the shot as a file in the format you pick, turns it into a tile or starts a new screenshot.
-10. "Close" (also ESC) keeps the result; with unsaved edits it asks first.
+7. Half a second after the last change the edited image is copied, so you can paste it right away.
+8. The bottom bar saves the shot as a file, turns it into a tile or starts a new screenshot.
+9. "Close" (also ESC) keeps the result; with unsaved edits it asks first.
 
-Every edit is one step in an undo/redo list capped by its own setting; pixelate always samples the original screenshot, never an already-edited layer, so blurring a spot never smears earlier marks. Snap-to-edges lines a shape up with the image border, its center and the other shapes while dragging, with a thin guide line; hold Alt to drag freely. A text label can get a background plate or an outline, so light text stays readable on a light background. Undo covers every step, including a duplicate, a delete, a resize and a run of arrow-key moves, which counts as one step. Once zoomed in, the hand tool, Space held down or the middle mouse button drags the view around for pixel-precise work. The crop tool shows a resize cursor at each handle and a move cursor inside the current selection.
+Every edit is one undo step, capped by its own setting; a duplicate, a delete, a resize and a run of arrow-key moves each count as one. Pixelate always samples the original screenshot, never an edited layer, so blurring never smears earlier marks. Snap-to-edges lines a shape up with the image border, its center and other shapes, with a thin guide line; hold Alt to drag freely.
 
 **Settings**
 
@@ -350,14 +385,13 @@ Records a window, a monitor, or a dragged region as a video, next to the screens
 
 1. Click the record button.
 2. Pick a window, drag a region, or click empty desktop for the whole screen, in the same overlay as the screenshot tool.
-3. An optional countdown runs before the recording starts.
-4. A small control bar shows elapsed time and file size, two audio mute buttons, and Pause/Resume, Stop and Discard.
-5. Two optional global hotkeys and the tray menu can also stop or pause it while a recording runs.
-6. A window recording over all screens or the current screen also gets a button that switches its target without starting over.
-7. Stopping offers Save, Save as…, Copy, Edit or Discard.
-8. Right-click the record button and choose "Manage recordings…" to browse, play, export or delete your recordings.
+3. An optional countdown runs first; a small control bar then shows time and size, two audio mute buttons, and Pause/Resume, Stop and Discard.
+4. Two optional global hotkeys and the tray menu can also stop or pause it.
+5. A window recording over all screens or the current screen gets a button that switches its target without starting over.
+6. Stopping offers Save, Save as…, Copy, Edit or Discard.
+7. Right-click the record button and choose "Manage recordings…" to browse, play, export or delete your recordings.
 
-The recording is always written as MP4 (H.264); the quality steps Small, High and Lossless trade file size for detail. A format setting can convert it afterward to WebM, AVI or GIF; GIF is capped at 30 seconds and has no sound. Every format other than MP4, and Lossless, needs ffmpeg, which the installer brings along; where it is missing, the app offers the download. A failed or cancelled conversion keeps the original recording. System audio and microphone record into separate tracks; the microphone track stays silent until you add it in the video editor. The two audio buttons in the bar mute a source at once and unmute it again; an unplugged microphone only ends its own track. Save and Copy use the recording folder; Edit opens the clip in the video editor, and closing the dialog without saving or copying still discards it. Drag the bar to move it anywhere; it then stops following the window for that recording and is never part of the video. If the recorded window closes, the recording stops and keeps what it has. A recording left behind by a crash or a forced shutdown is removed after a grace period. The recording folder row in the expert menu shows how many videos it holds and their size. Its "Manage recordings…" button opens the recordings manager: a preview tile per recording, sorting, filters and a search by name. A click shows a recording large in the same window, where it plays, with buttons to edit, copy, open in the player, export, show in folder or delete; the arrow keys step to the next one. Deleted files wait in "Recently discarded" and can be restored for a while. "Export selected" converts the selected files in one go. By default, unused recordings are deleted after 90 days (0 keeps them forever). The optional keys overlay records key names and times, typed letters included, and skips a password field only when Windows reports it. For a recording with confidential input, turn on "Shortcuts only".
+The recording is always written as MP4 (H.264); the quality steps Small, High and Lossless trade file size for detail. A format setting can convert it afterward to WebM, AVI or GIF (GIF: at most 30 seconds, no sound). Every format other than MP4, and Lossless, needs ffmpeg, which the installer brings along; where it is missing, the app offers the download. System audio and microphone record into separate tracks; the microphone track stays silent until you add it in the video editor. An unplugged microphone only ends its own track. Edit opens the video editor; closing the dialog without saving or copying discards the clip. Drag the bar anywhere; it is never part of the video. If the recorded window closes, the recording stops and keeps what it has. "Manage recordings…" opens the recordings manager: a preview tile per recording, sorting, filters and search by name. A click shows a recording large and playable, with buttons to edit, copy, export or delete. Deleted files wait in "Recently discarded" for a while. Unused recordings are deleted after 90 days by default (0 keeps them forever). The optional keys overlay records key names and times, typed letters included, and skips a password field only when Windows reports it; for a recording with confidential input, turn on "Shortcuts only".
 
 **Settings**
 
@@ -382,13 +416,12 @@ The camera window, or its status dot in the recording bar, stays visible the who
 
 A small editor for a finished recording or any attached video, opened from the recording's own result dialog or a video prompt's right-click menu.
 
-1. From a fresh recording: click More, then Video editor, in the result dialog.
-2. From any video already saved as a prompt: right-click it and choose "Edit video".
-3. Trim, crop, change speed, fade in or out, and resize by typed dimensions, a percentage or a quick preset.
-4. Add image, freeze-frame, text, pixelate or focus area overlays on the timeline.
-5. Export: a lossless fast path applies when only trimming; otherwise the whole clip re-encodes once.
+1. From a fresh recording: click More, then Video editor, in the result dialog; from a saved video prompt: right-click it and choose "Edit video".
+2. Trim, crop, change speed, fade in or out, and resize by typed dimensions, a percentage or a preset.
+3. Add image, freeze-frame, text, pixelate or focus area overlays on the timeline.
+4. Export: only trimming takes a lossless fast path; otherwise the clip re-encodes once.
 
-Nothing is processed until you export: the live preview plays your edits directly. A filmstrip and waveform give a zoomable overview of the whole clip for frame-exact navigation. The preview itself also zooms with the scroll wheel (up to 8×) and pans by dragging (the middle mouse button always, the left button once zoomed in) for placing a small overlay precisely on a large recording. The export destination is an editable field: type a path directly, or use "Export to…" to keep the file name and change only the folder; once an export has finished, "Save as…" moves that finished video to another place. Switching format only rewrites the extension. The "Copy" button next to the export field skips naming entirely. It exports into a temporary copy that cleans itself up after an hour and on the next launch, and places the finished file straight on the clipboard. A few ready-made export presets (unchanged quality, a smaller size for chat, an animated GIF) remember your last choice. The export format list offers MP4, WebM, GIF and AVI, each with a short note on what it is for. GIF never carries audio, warns once the clip runs past ten seconds, and is capped to a maximum resolution since it grows large fast. Undo/redo covers every editing step, capped by an adjustable limit. "Add a video" lays another clip on top as an overlay, and the Keys overlay turns the keys pressed during a recording into a keyboard picture. Right-click an overlay's row to duplicate or delete it. Dragging a crop box or overlay snaps to the frame edges, its center and other overlays; hold Alt to drag freely. A new overlay starts from the color, thickness and size last used for its kind. Unfinished cuts and overlays are remembered, so reopening the same recording offers to continue. The export file name has its own field; an existing file is never replaced, the export takes the next free name.
+Nothing is processed until you export: the live preview plays your edits directly. The preview itself zooms with the scroll wheel (up to 8×) and pans by dragging (middle button always, left button once zoomed in), for placing a small overlay precisely. The export destination is an editable field: type a path, or use "Export to…" to keep the file name and change only the folder; after an export, "Save as…" moves the finished video elsewhere. "Copy" next to the field skips naming: it exports into a temporary copy (cleaned up after an hour and on the next launch) and puts the finished file on the clipboard. GIF never carries audio and is capped in resolution. "Add a video" lays another clip on top as an overlay, and the Keys overlay turns the keys pressed during a recording into a keyboard picture. Dragging a crop box or overlay snaps to the frame edges, its center and other overlays; hold Alt to drag freely. Unfinished edits are remembered: reopening the same recording offers to continue. An existing file is never replaced; the export takes the next free name.
 
 **Settings**
 
@@ -488,6 +521,8 @@ The tooltip auto-hides after its timeout even if the mouse stays put.
 
 ## Appearance
 
+<a id="appearanceThemes"></a>
+
 ### Appearance & themes
 
 Seven built-in themes cover System, Light, Dark and four accent styles: Programmer, Neon Violet, Ocean and Cyberpunk.
@@ -530,6 +565,8 @@ The main window, the dialogs and the other windows grow or shrink together.
 
 ## Library & copy history
 
+<a id="librarySearch"></a>
+
 ### Library & search
 
 The library lists every tile as a searchable, filterable list, unlike the grid, which shows only what fits.
@@ -537,21 +574,18 @@ The library lists every tile as a searchable, filterable list, unlike the grid, 
 1. Click the library button in the toolbar to open it.
 2. Type to search, or use the type filter to narrow the list.
 3. Click a row to copy.
-4. The Close after copy box at the bottom of the library decides whether copying closes the library; it remembers your choice.
+4. The Close after copy box at the bottom decides whether copying closes the library.
 5. Use its menu to edit, drag onto the grid, tag, or delete.
-6. Pin a search with the pin button in the field: it stays at the top of the recent searches, with its tag filter and sort order.
+6. Pin a search with the pin button in the field: it stays at the top of the recent searches.
 7. The Tiles button next to Sort switches to large preview tiles.
 8. Pick two rows and click "Compare" in the selection bar to see both side by side with the differences marked.
 
-Search is typo-tolerant and, unless turned off, sorts by most-used or most-recently-used. In the comparison, either side's text can be taken over into the other. Tiles view behaves exactly like the list for clicks, menus and multi-select. An optional setting reads text out of attached pictures so the search finds it too; a hit found only there carries a "found in image" badge. That text is never shown, exported or synchronized, and its length is capped. Removing or replacing the picture clears it, and switching the setting off removes it from every tile, the trash included.
+In the comparison, either side's text can be taken over into the other. An optional setting reads text out of attached pictures so the search finds it too; a hit found only there carries a "found in image" badge. That text is never shown, exported or synchronized, and its length is capped. Removing or replacing the picture clears it; switching the setting off removes it from every tile, the trash included.
 
 **Settings**
 
-- Fuzzy search, type filter, recent searches: Expert menu → Library & copy history → Search
-- Focus the search field on opening: Expert menu → Library & copy history → Search
-- Entries per search list (library, Search everything, quick launcher): Expert menu → Library & copy history → Search
+- Fuzzy search, type filter, recent searches, focus on opening, entries per search list (library, Search everything, quick launcher), index text inside attached pictures: Expert menu → Library & copy history → Search
 - Smart sort, multi-select for batch actions, image and video previews in the rows, tiles view: Expert menu → Library & copy history → Display
-- Index text inside attached pictures for search: Expert menu → Library & copy history → Search
 
 ### Search everything
 
@@ -648,6 +682,8 @@ Screen-capture exclusion makes the window invisible to screenshot and recording 
 - Exclude from screen capture, blur media: Expert menu → System & data → Privacy
 - Mark a tile confidential, vault lock timeout: Expert menu → System & data → Privacy
 
+<a id="confidentialTiles"></a>
+
 ### Confidential tiles
 
 A confidential tile keeps its text encrypted with a vault password that only you know.
@@ -657,7 +693,7 @@ A confidential tile keeps its text encrypted with a vault password that only you
 3. The first time, set a vault password and save the recovery key file it offers.
 4. Later, enter the password once per session to view or copy those tiles.
 
-The password is never stored. Forgetting it loses those tiles for good, unless you saved the recovery key: "Unlock with recovery file" in the password dialog sets a new password with it. Save a new key any time from the backup manager; it replaces the old one on this PC, while older backups still open with the password or key they were made with. "Renew vault key" in the backup manager seals everything again with a new key and a new recovery file, so only the new password and file open this PC's vault. Backups made before still open with the old password or file, and restoring one brings the old vault back; delete them if someone else may know the old secret. After the lock timeout the tiles lock again. An export that contains confidential tiles asks whether to keep them encrypted or leave them out. They are never written to the sync folder and never get an editor draft. Resetting settings keeps the vault, so the tiles stay readable.
+The password is never stored. Forgetting it loses those tiles for good, unless you saved the recovery key: "Unlock with recovery file" in the password dialog sets a new password with it. Save a new key any time from the backup manager; it replaces the old one on this PC, while older backups still open with the password or key they were made with. "Renew vault key" in the backup manager seals everything again with a new key and recovery file, so only the new password and file open this PC's vault. Backups made before still open with the old ones, and restoring one brings the old vault back: delete them if someone else may know the old secret. An export containing confidential tiles asks whether to keep them encrypted or leave them out. They are never written to the sync folder and never get an editor draft.
 
 **Settings**
 
@@ -673,7 +709,7 @@ An optional update check looks for a newer version and only talks to the update 
 2. The app checks once a day; switch off "Check for updates automatically" in Settings to stop the automatic checks.
 3. Accept an offered update to download and install it with one click.
 
-On first launch the app asks whether it may check for updates; until you answer, it never goes online. The update check and, if that runtime is missing, a first-run download of the Microsoft WebView2 installer are the only network traffic the app starts on its own. A downloaded update is verified against a published checksum before it runs: a missing or mismatching checksum blocks the install instead of running an unverified file. Everything else waits for you. ffmpeg, used for video export and conversion, ships with an installed build, so it never touches the network for it. A portable build offers a one-time download only when a video feature needs it, never automatically and never in the background. Voice input sends audio to Microsoft's online speech recognition, only after you agree. A language pack for text recognition or voice input comes from Windows Update, only when you start the install. After an update, a small notice links to what changed. The About window, next to "Check for updates" in Settings, shows the version, the full history of changes and every bundled open-source component with its license.
+On first launch the app asks whether it may check for updates; until you answer, it never goes online. The update check and, if that runtime is missing, a first-run download of the Microsoft WebView2 installer are the only network traffic the app starts on its own. A downloaded update is verified against a published checksum before it runs. A missing or mismatching checksum blocks the install. ffmpeg, used for video export and conversion, ships with an installed build. A portable build offers a one-time download only when a video feature needs it, never in the background. The About window, next to "Check for updates" in Settings, shows the version, the full history of changes and every bundled open-source component with its license.
 
 **Settings**
 
@@ -714,6 +750,8 @@ Moving from portable to installed, or back, is detected automatically and offere
 
 - Data folder: Expert menu → System & data → System
 
+<a id="backupManager"></a>
+
 ### Backup manager
 
 The backup manager creates encrypted, compressed snapshots of the entire library and settings.
@@ -724,11 +762,13 @@ The backup manager creates encrypted, compressed snapshots of the entire library
 4. Under Windows account, "Back up for another PC" saves a password-protected file for a Windows reinstall or another PC.
 5. Restore from the snapshot list, choosing data only, settings only, or both.
 
-Retention tiers (daily, weekly, monthly, yearly) thin out older snapshots automatically instead of keeping every one forever. A backup is either whole or absent; a failed one leaves nothing behind. The same window also has a storage breakdown of what is taking up disk space. Each snapshot can open its contents: counts, the newest change inside it, the version that made it, and every tile it holds, searchable and sortable, with a button to restore one tile on its own. One row per kind of kept data shows how much it holds and how long it is kept, jumps to its setting and can clean it up on the spot. The kinds are trash, copy history, copies from other apps, recordings, temporary exports and edit states. Your data is tied to your Windows account, so after reinstalling Windows or on another PC only an exported backup opens; without a backup password, one is asked for first.
+Retention tiers (daily, weekly, monthly, yearly) thin out older snapshots automatically. The same window has a storage breakdown of what takes up disk space. One row per kind of kept data (trash, copy history, copies from other apps, recordings, temporary exports, edit states) shows its size and retention. It jumps to its setting and can clean it up on the spot. Each snapshot can open its contents: counts, the newest change, the version that made it, and every tile it holds, searchable and sortable, with a button to restore one tile on its own. Your data is tied to your Windows account, so after reinstalling Windows or on another PC only an exported backup opens; without a backup password, one is asked for first.
 
 **Settings**
 
 - Interval, retention tiers, password, restore scope: Backup manager (its own window, opened from Settings)
+
+<a id="importExport"></a>
 
 ### Import & export
 
@@ -754,11 +794,13 @@ Folder sync mirrors every text tile as its own readable Markdown file in a chose
 1. Turn it on and pick a folder in the expert menu.
 2. Edit a tile normally, or edit its Markdown file directly; both directions stay in sync.
 
-The Markdown files are plain text: anyone with access to the folder can read them, so keep sensitive tiles out of a shared or cloud folder. A confidential tile is never written there, and a file never changes one. A tile with an attached file, image or PDF syncs as a reference to its path, so another computer needs the same path; a pasted screenshot stays in the database only. Views and folders named in a file are created here if missing, and a view renamed on another computer is renamed here too. The file name is the tile's fixed id: renaming a file by hand makes a second tile. Deleting a file does not delete its tile, which is written again on the next round. Deleting a tile removes its file and moves the tile to the trash on every other computer using the folder. If both sides changed, one wins and the losing text is kept as a version of the tile or as a conflict copy beside the file. Files this app did not write are never changed or deleted, and a file over 8 MB is skipped. Picking another folder asks whether to delete the old one; only files this app wrote are removed, and nothing at all if anything unknown is in it. An unreachable folder pauses the sync after a few failed rounds.
+The Markdown files are plain text: anyone with access to the folder can read them, so keep sensitive tiles out of a shared or cloud folder. A confidential tile is never written there, and a file never changes one. A tile with an attached file, image or PDF syncs as a reference to its path, so another computer needs the same path. The file name is the tile's fixed id: renaming a file by hand makes a second tile. Deleting a file does not delete its tile (it is written again next round); deleting a tile removes its file and moves the tile to the trash on every other computer using the folder. If both sides changed, one wins and the losing text is kept as a version or as a conflict copy beside the file. Files this app did not write are never changed or deleted, and a file over 8 MB is skipped. Picking another folder asks whether to delete the old one; only files this app wrote are removed, and nothing if anything unknown is in it.
 
 **Settings**
 
 - Markdown folder, sync folder: Expert menu → System & data → Data & maintenance
+
+<a id="trash"></a>
 
 ### Trash & restoring tiles
 
@@ -830,15 +872,45 @@ Data maintenance gathers housekeeping tools in the expert menu.
 
 ### Grundlagen
 
-#### Erste Schritte
+<a id="de-quickstart"></a>
 
-Eine Kachel ist ein gespeicherter Eintrag im Raster; ein Klick darauf kopiert ihren Text in die Zwischenablage.
+#### Schnellstart
 
-1. Doppelklick auf eine leere Rasterzelle oder Text ins Feld unten tippen und „Speichern“ drücken erstellt eine Kachel.
-2. Text eingeben oder einfügen, dann Speichern.
-3. Klick auf eine beliebige Kachel kopiert sie.
+Einen Prompt als Kachel speichern, die Kachel anklicken, um ihn zu kopieren, und überall einfügen.
 
-Drei Beispielkacheln sind beim ersten Start bereits da: eine E-Mail mit Platzhaltern, ein Bild und eine Markdown-Vorlage. Ein Button über dem Raster entfernt sie mit einem Klick, sobald sie nicht mehr gebraucht werden.
+1. Text ins Feld unten tippen oder einfügen und Enter (oder „Speichern“) drücken: es wird eine Kachel.
+2. Eine Kachel anklicken kopiert ihren Text; dann in einer beliebigen App einfügen.
+3. Rechtsklick auf eine Kachel: umbenennen, umfärben oder löschen.
+4. Eine Kachel ziehen verschiebt sie; auf einem Ansichtsreiter oben abgelegt wird sie dort einsortiert.
+5. Der Bibliothek-Button öffnet die Bibliothek: alle Prompts suchen und filtern.
+6. Das Zahnrad öffnet die Einstellungen; alles Optionale liegt im Expertenmenü.
+
+Drei Beispielkacheln sind beim ersten Start da (eine E-Mail mit Platzhaltern, ein Bild, eine Markdown-Vorlage); ein Button über dem Raster entfernt sie. Alles bleibt auf diesem PC.
+
+**Tipp:** Du findest etwas nicht? Durchsuche diese Hilfe oder starte unten bei „Ich will…“.
+
+<a id="de-goals"></a>
+
+#### Ich will…
+
+Wähle ein Ziel und springe zum passenden Artikel.
+
+- [Meinen ersten Prompt speichern](#de-creatingTiles)
+- [Veränderliche Teile in einen Prompt einbauen](#de-placeholders)
+- [Einen Prompt per Tastenkürzel einfügen](#de-hotkeys)
+- [Mehrere Prompts der Reihe nach durchgehen](#de-rotation)
+- [Einen älteren Prompt wiederfinden](#de-librarySearch)
+- [Kacheln in Ordnern sortieren](#de-folders)
+- [Einen Screenshot aufnehmen und markieren](#de-screenshotEditor)
+- [Meinen Bildschirm aufnehmen](#de-screenRecording)
+- [Text diktieren](#de-voiceDictation)
+- [Text aus einem Bild lesen](#de-ocr)
+- [Einen Prompt vertraulich halten](#de-confidentialTiles)
+- [Meine Prompts sichern](#de-backupManager)
+- [Meine Prompts auf einen anderen PC mitnehmen](#de-importExport)
+- [Farben und Aussehen ändern](#de-appearanceThemes)
+- [Eine gelöschte Kachel zurückholen](#de-trash)
+- [Ein Problem lösen](#de-commonQuestions)
 
 #### Einstellungen
 
@@ -884,6 +956,8 @@ Eine Kachel behält ihre Zelle, bis sie bewegt wird; das Raster ordnet sich nie 
 
 - Schnelle Rastergrößen-Steuerung, Rasterrahmen, maximale Rastergröße: Expertenmenü → Funktionen → Ansichten und Schnellraster
 
+<a id="de-creatingTiles"></a>
+
 #### Kacheln anlegen
 
 Über reinen Text hinaus kann eine Kachel eine angehängte Datei, einen Screenshot oder eine gepickte Bildschirmfarbe tragen.
@@ -908,13 +982,11 @@ Der Editor ist im Kern ein einfaches Textfeld; einige Funktionen wie Markdown-Vo
 1. Editor einer Kachel öffnen: Doppelklick auf die Kachel oder Bearbeiten in ihrem Menü.
 2. Markdown-Vorschau, Syntax-Hervorhebung, Versionen oder private Notizen im Expertenmenü anpassen.
 
-Die Versionen speichern jede Änderung bis zur Obergrenze im Expertenmenü (Standard 20); die ältesten fallen weg, sobald ein Speichern sie überschreitet, und alle, wenn die Kachel den Papierkorb verlässt. Die Liste zeigt die neuesten 3, ein Button darunter den Rest. Wiederherstellen holt eine frühere zurück, und der Button daneben behält diese Fassung stattdessen als neue Kachel. Die Markdown-Vorschau erscheint neben oder anstelle des Textfelds und ändert nie den gespeicherten Inhalt. Private Notizen werden nie mit dem Text kopiert oder exportiert. Der offene Text wird alle paar Sekunden als Entwurf gespeichert; schließt sich das Fenster oder die App vor dem Speichern, bietet der nächste Start ihn einmal wieder an. Eine vertrauliche Kachel bekommt nie einen Entwurf. „Formatiert kopieren“ legt zusätzlich die gerenderte Fassung in die Zwischenablage, sodass Word oder eine Mail-App die Formatierung zeigt. Wer eine neue Kachel speichert, die einer vorhandenen sehr ähnelt, sieht einen Hinweis, gespeichert wird trotzdem.
+Die Versionen speichern jede Änderung bis zur Obergrenze im Expertenmenü (Standard 20); die ältesten fallen zuerst weg, alle, wenn die Kachel den Papierkorb verlässt. Wiederherstellen holt eine zurück; der Button daneben behält sie als neue Kachel. Private Notizen werden nie mit dem Text kopiert oder exportiert. Der offene Text wird alle paar Sekunden als Entwurf gespeichert; schließt sich das Fenster oder die App zuvor, bietet der nächste Start ihn einmal wieder an (nie bei einer vertraulichen Kachel). „Formatiert kopieren“ legt zusätzlich die gerenderte Fassung in die Zwischenablage, für Word oder eine Mail-App.
 
 **Einstellungen**
 
-- Markdown-Vorschau, Syntax-Hervorhebung, Versionen und wie viele je Prompt, private Notizen: Expertenmenü → Funktionen → Editor
-- Textfeld in dicktengleicher Schrift: Expertenmenü → Funktionen → Editor
-- Formatiert kopieren, Live-Längenzähler, Verwerfen bestätigen, Entwurf automatisch sichern und wie oft: Expertenmenü → Funktionen → Editor
+- Markdown-Vorschau, Syntax-Hervorhebung, Versionen und wie viele je Prompt, private Notizen, Textfeld in dicktengleicher Schrift, formatiert kopieren, Live-Längenzähler, Verwerfen bestätigen, Entwurf automatisch sichern und wie oft: Expertenmenü → Funktionen → Editor
 - Hinweis auf ähnliche Prompts beim Speichern: Expertenmenü → System & Daten → Daten & Wartung
 
 #### Das Expertenmenü
@@ -940,6 +1012,8 @@ Der Fokusring blendet sich kurz nach Fokusverlust des Fensters aus, damit er nic
 
 - Tastaturnavigation, Ausblend-Verzögerung: Expertenmenü → System & Daten → System
 
+<a id="de-commonQuestions"></a>
+
 #### Häufige Fragen
 
 Dieser Abschnitt beantwortet die am häufigsten auftauchenden Fragen.
@@ -959,16 +1033,14 @@ Kopieren ist der Ablauf zwischen dem Klick auf eine Kachel und dem Eintreffen ih
 2. Schneller zweiter Klick oder Enter fügt den Text zusätzlich ein, falls Auto-Einfügen aktiv ist.
 3. Strg-Ziehen einer Kachel auf ein anderes Fenster legt ihren Text direkt dort ab.
 
-Eine kurze Blase oder ein Aufblinken bestätigt das Kopieren. Verketten fasst mehrere nacheinander angeklickte Kacheln zu einem Eintrag in der Zwischenablage zusammen, statt dass jede die vorige überschreibt. Der Ketten-Button in der oberen Leiste startet eine Kette, der nächste Tipp beendet sie; „Kette hier starten“ im Rechtsklickmenü einer Textkachel beginnt eine mit dieser Kachel. Eine Kette bleibt beim Wechsel in eine andere App bestehen; Strg+V im App-Fenster beendet sie. Beim Verketten lässt sich ein Schritt in der Leiste über dem Raster ziehen, um ihn umzusortieren, oder per Rechtsklick entfernen. Ein roter Schritt braucht einen Platzhalter, den kein früherer Schritt füllt; die Kette läuft trotzdem. Verketten ist nicht Rotation: Rotation ändert, was eine einzelne Kachel von Kopie zu Kopie enthält (siehe Rotation).
+Verketten fasst nacheinander angeklickte Kacheln zu einem Eintrag in der Zwischenablage zusammen, statt dass jede die vorige überschreibt. Der Ketten-Button in der oberen Leiste startet eine Kette, der nächste Tipp beendet sie; „Kette hier starten“ im Rechtsklickmenü einer Textkachel beginnt eine mit dieser Kachel. Eine Kette übersteht den Wechsel in eine andere App; Strg+V im App-Fenster beendet sie.
 
 **Einstellungen**
 
-- Verketten und der Kettenstart im Kachelmenü: Expertenmenü → Funktionen → Kette
-- Was zwischen zwei verketteten Schritten steht: Expertenmenü → Funktionen → Kette
-- Kettenmodus nach dem Kopieren eingeschaltet lassen: Expertenmenü → Funktionen → Kette
-- Auto-Einfügen bei Doppelklick: Expertenmenü → Funktionen → Kopieren
-- Eigene Tastenkürzel pro Kachel, Enter nach Auto-Einfügen, Drag-out, Fenster nach dem Kopieren ausblenden, Größe der Kopierblase: Expertenmenü → Funktionen → Kopieren
-- Welche Taste eine Kachel herauszieht und ob diese Taste herauszieht oder sie verschiebt: Expertenmenü → Funktionen → Kopieren
+- Verketten, Kettenstart im Kachelmenü, was zwischen verketteten Schritten steht, Kettenmodus nach dem Kopieren eingeschaltet lassen: Expertenmenü → Funktionen → Kette
+- Auto-Einfügen bei Doppelklick, Tastenkürzel pro Kachel, Enter nach Auto-Einfügen, Drag-out und welche Taste herauszieht oder verschiebt, Fenster nach dem Kopieren ausblenden, Größe der Kopierblase: Expertenmenü → Funktionen → Kopieren
+
+<a id="de-placeholders"></a>
 
 #### Platzhalter
 
@@ -985,6 +1057,8 @@ Nur der ausgefüllte Text erreicht die Zwischenablage; das rohe {?...}-Markup wi
 **Einstellungen**
 
 - Dynamische Platzhalter, Auswahl-Platzhalter, Auswahl merken, eingetippte Werte merken, Datums- und Zeitformat: Expertenmenü → Funktionen → Platzhalter
+
+<a id="de-hotkeys"></a>
 
 #### Tastenkürzel
 
@@ -1006,6 +1080,8 @@ Eine Kombination muss Strg oder Alt enthalten; Shift allein oder eine bloße Tas
 - Eigene Tastenkürzel pro Kachel, Einfügen nach Kopieren: Expertenmenü → Funktionen → Kopieren
 - Tastenkürzel-Abzeichen: Expertenmenü → Kacheln → Kacheln
 
+<a id="de-rotation"></a>
+
 #### Rotation
 
 Eine Kachel kann eine Liste von Texten statt nur einem tragen; jede Kopie liefert den nächsten Eintrag.
@@ -1017,7 +1093,7 @@ Eine Kachel kann eine Liste von Texten statt nur einem tragen; jede Kopie liefer
 5. Reihenfolge (der Reihe nach) oder Mischen (zufällig, ohne Wiederholung) wählen.
 6. Die Kachel wie gewohnt kopieren: sie liefert immer den nächsten Eintrag, ohne zu fragen, welchen.
 
-Ein kleines Badge wie „2/5“ zählt auf einer Raster-Kachel, einem Schwebeknopf und einem Mitglied eines Desktop-Ordners hoch; ein Raster-Ordner-Mitglied zeigt nur sein Dateityp-Symbol. Im Reihenfolge-Modus zeigt es die Position, im Misch-Modus zählt es die Ziehungen im aktuellen Durchlauf und beginnt wieder bei 1, sobald jeder Text einmal drankam. Der Zählerstand übersteht Neustarts und vollständige Sicherungen; ein CSV- oder TXT-Import startet die neue Kachel beim ersten Text. Wird die Rotation ausgeschaltet, bleiben alle Texte erhalten, genutzt wird nur der erste, bis sie wieder an ist. Mit „Beim Einfügen rotieren“ wechselt eine Kachel auch bei jedem echten Einfügen zum nächsten Text, nicht nur beim Kopieren.
+Ein Badge wie „2/5“ zählt auf einer Raster-Kachel, einem Schwebeknopf und einem Mitglied eines Desktop-Ordners hoch. Im Reihenfolge-Modus zeigt es die Position, im Misch-Modus die Ziehungen im aktuellen Durchlauf und beginnt wieder bei 1, sobald jeder Text einmal drankam. Der Zählerstand übersteht Neustarts und vollständige Sicherungen. Mit „Beim Einfügen rotieren“ wechselt eine Kachel auch bei jedem echten Einfügen zum nächsten Text, nicht nur beim Kopieren.
 
 **Einstellungen**
 
@@ -1036,6 +1112,8 @@ Positionen bleiben nach Neustarts erhalten. Ein Schwebeknopf, dessen gespeichert
 
 - Schwebeknöpfe: Expertenmenü → Funktionen → Schwebeknöpfe & Ordner
 - Lange geparkte Schwebeknöpfe ausblenden, alle zurückholen: Expertenmenü → Funktionen → Schwebeknöpfe & Ordner
+
+<a id="de-folders"></a>
 
 #### Ordner
 
@@ -1087,7 +1165,7 @@ Eine Kachel sitzt normalerweise in genau einer Ansicht (wird sie woanders abgele
 
 - Mehrere Ansichten, Kachel in mehreren Ansichten, höchste Zahl an Ansichten: Expertenmenü → Funktionen → Ansichten und Schnellraster
 
-<a id="voiceDictation"></a>
+<a id="de-voiceDictation"></a>
 
 #### Spracheingabe
 
@@ -1097,7 +1175,7 @@ Der Mikrofon-Button verwandelt Sprache in Text, über die Online-Spracherkennung
 2. Sprechen; der Text erscheint, während er erkannt wird.
 3. Erneut klicken, ESC drücken, oder speichern/schließen, um zu stoppen.
 
-Die Spracheingabe nutzt die Online-Spracherkennung von Microsoft, deine Sprachaufnahme geht also an Microsoft, während du sprichst. Sie startet erst, wenn du im Zustimmungsdialog einwilligst; dabei wird auch die Online-Spracherkennung in Windows eingeschaltet. Das Ausschalten von „Online-Erkennung erlauben“ zieht diese Zustimmung zurück. Gesprochene Wörter wie „Komma“ oder „neue Zeile“ werden zu Satzzeichen; „wörtlich“ vor einem Wort tippt es stattdessen. Ein fehlendes Sprachpaket öffnet den Sprachpaket-Dialog. Ein optionales globales Tastenkürzel startet und stoppt die Spracheingabe, ohne das Fenster zu öffnen. Der Text landet in der Zwischenablage, wird eingefügt oder geht in die Eingabeleiste; währenddessen zeigt die Kurzinfo des Infobereich-Symbols „Aufnahme läuft…“. Im Expertenmenü unter Spracheingabe schaltet „Erkennung“ zwischen einem lokalen Whisper-Modell, das komplett auf deinem PC läuft, sodass keine Aufnahme den PC verlässt, und der Online-Spracherkennung von Microsoft um. Eine neue Installation startet mit Whisper: Der erste Klick auf das Mikrofon öffnet die Modellverwaltung, in der das Modell für deinen PC markiert ist. Ein PC ohne AVX2 startet mit der Online-Erkennung, und eine bestehende Installation behält ihre bisherige. „Whisper-Modelle…“ öffnet die Modellverwaltung: Sie markiert das Modell, das zu deinem PC passt, fragt einmal vor dem Download nach und lässt dich zwischen geladenen Modellen wechseln oder eines löschen. Der erste Download schaltet die lokale Erkennung auch gleich ein. Dann erscheint der Text satzweise nach jeder Sprechpause, und du kannst das Mikrofon wählen. Sie braucht einen Prozessor mit AVX2.
+Die Spracheingabe nutzt die Online-Spracherkennung von Microsoft, deine Sprachaufnahme geht also an Microsoft, während du sprichst. Sie startet erst nach deiner Einwilligung im Zustimmungsdialog; dabei wird auch die Online-Spracherkennung in Windows eingeschaltet. Das Ausschalten von „Online-Erkennung erlauben“ zieht die Zustimmung zurück. Gesprochene Wörter wie „Komma“ oder „neue Zeile“ werden zu Satzzeichen; „wörtlich“ vor einem Wort tippt es stattdessen. Der Text landet in der Zwischenablage, wird eingefügt oder geht in die Eingabeleiste; die Kurzinfo des Infobereich-Symbols zeigt dabei „Aufnahme läuft…“. Im Expertenmenü unter Spracheingabe wählt „Erkennung“ zwischen einem lokalen Whisper-Modell, das komplett auf deinem PC läuft, und der Online-Spracherkennung von Microsoft. Eine neue Installation startet mit Whisper (ein PC ohne AVX2 startet online, eine ältere Installation behält ihre Wahl): Der erste Klick auf das Mikrofon öffnet die Modellverwaltung mit markiertem Modell für deinen PC. „Whisper-Modelle…“ öffnet sie jederzeit: Sie fragt einmal vor dem Download nach und lässt dich zwischen geladenen Modellen wechseln oder eines löschen. Sie braucht einen Prozessor mit AVX2.
 
 **Einstellungen**
 
@@ -1131,7 +1209,7 @@ Die eigenen Fenster der App werden für den Moment der Aufnahme ausgeblendet, so
 - Screenshot-Tool, Speicherort, Format und Qualität, Aufnahmeverzögerung: Expertenmenü → Aufnehmen → Screenshot
 - Screenshots immer speichern: Expertenmenü → Aufnehmen → Screenshot
 
-<a id="screenshotEditor"></a>
+<a id="de-screenshotEditor"></a>
 
 #### Screenshot-Editor
 
@@ -1140,16 +1218,14 @@ Die eigenen Fenster der App werden für den Moment der Aufnahme ausgeblendet, so
 1. Einen Screenshot aufnehmen; der Editor öffnet sich automatisch über der Aufnahme.
 2. Ein Werkzeug aus der Symbolleiste wählen: Zuschneiden, Stift, Marker, Linie, Pfeil, Rechteck, Ellipse, Text, Schrittnummer, Verpixeln, Fokusbereich oder Hand.
 3. Ziehe die Ränder oder Ecken des Rahmens, um zuzuschneiden.
-4. Rechtsklick auf ein Rechteck, eine Ellipse, Linie, einen Pfeil oder eine verpixelte Fläche dupliziert oder löscht es.
-5. Ein Fokusbereich lässt sich nur löschen.
-6. Pfeiltasten verschieben die gewählte Form, Strg+Pfeil ändert ihre Größe, Umschalt macht größere Schritte, ESC hebt die Auswahl auf.
-7. „Größe ändern“ ändert die echte Pixelgröße des Bildes; „Original zeigen“ (oder V) zeigt die unbearbeitete Aufnahme, solange gedrückt, ein Tippen hält sie fest.
-8. Mit Rückgängig/Wiederholen schrittweise durch die Bearbeitungen gehen.
-9. Änderungen landen sofort in der Zwischenablage: eine halbe Sekunde nach der letzten Änderung wird das bearbeitete Bild kopiert und lässt sich direkt einfügen.
-10. Die untere Leiste speichert den Screenshot als Datei im gewählten Format, macht ihn zur Kachel oder startet einen neuen Screenshot.
-11. „Schließen“ (auch ESC) übernimmt das Ergebnis; bei ungespeicherten Änderungen fragt der Editor vorher.
+4. Rechtsklick auf ein Rechteck, eine Ellipse, Linie, einen Pfeil oder eine verpixelte Fläche dupliziert oder löscht es; ein Fokusbereich lässt sich nur löschen.
+5. Pfeiltasten verschieben die gewählte Form, Strg+Pfeil ändert ihre Größe, Umschalt macht größere Schritte, ESC hebt die Auswahl auf.
+6. „Größe ändern“ ändert die echte Pixelgröße des Bildes; „Original zeigen“ (oder V) zeigt die unbearbeitete Aufnahme, solange gedrückt, ein Tippen hält sie fest.
+7. Eine halbe Sekunde nach der letzten Änderung wird das bearbeitete Bild kopiert und lässt sich direkt einfügen.
+8. Die untere Leiste speichert den Screenshot als Datei, macht ihn zur Kachel oder startet einen neuen Screenshot.
+9. „Schließen“ (auch ESC) übernimmt das Ergebnis; bei ungespeicherten Änderungen fragt der Editor vorher.
 
-Jede Bearbeitung ist ein Schritt in einer Rückgängig/Wiederholen-Liste, deren Höchstzahl separat einstellbar ist. Beim Verpixeln wird immer der ursprüngliche Screenshot verwendet, nie eine bereits bearbeitete Ebene; dadurch werden frühere Markierungen beim Unkenntlichmachen einer Stelle nicht verschmiert. Das Einrasten an Kanten richtet eine Form beim Ziehen am Bildrand, an der Mitte und an den anderen Formen aus, mit einer dünnen Hilfslinie; mit gehaltener Alt-Taste wird frei gezogen. Eine Textbeschriftung kann eine Hintergrundfläche oder einen Umriss bekommen, damit heller Text auch auf hellem Grund lesbar bleibt. Rückgängig deckt jeden Schritt ab, auch Duplizieren, Löschen, Größe ändern und eine Folge von Pfeiltasten-Schritten, die als ein Schritt zählt. Beim Hineinzoomen verschiebt das Hand-Werkzeug, die gehaltene Leertaste oder die mittlere Maustaste die Ansicht für pixelgenaues Arbeiten. Das Zuschneide-Werkzeug zeigt an jedem Anfasser einen Richtungspfeil und innerhalb des Ausschnitts einen Verschieben-Zeiger.
+Jede Bearbeitung ist ein Rückgängig-Schritt, die Höchstzahl ist separat einstellbar; Duplizieren, Löschen, Größe ändern und eine Folge von Pfeiltasten-Schritten zählen je als ein Schritt. Beim Verpixeln wird immer der ursprüngliche Screenshot verwendet, nie eine bearbeitete Ebene; frühere Markierungen werden so nicht verschmiert. Das Einrasten richtet eine Form beim Ziehen am Bildrand, an der Mitte und an anderen Formen aus, mit dünner Hilfslinie; mit gehaltener Alt-Taste wird frei gezogen.
 
 **Einstellungen**
 
@@ -1170,7 +1246,7 @@ Der Inhalt der Datei entscheidet, welcher Editor sich öffnet, nicht ihre Endung
 
 - Größte zu öffnende Datei: Expertenmenü → Aufnehmen → Beide Editoren
 
-<a id="screenRecording"></a>
+<a id="de-screenRecording"></a>
 
 #### Bildschirmaufnahme
 
@@ -1178,14 +1254,14 @@ Nimmt ein Fenster, einen Monitor oder einen gezogenen Bereich als Video auf, neb
 
 1. Auf den Aufnahme-Button klicken.
 2. Ein Fenster anklicken, einen Bereich ziehen oder für den ganzen Bildschirm auf den freien Desktop klicken, in derselben Übersicht wie beim Screenshot-Werkzeug.
-3. Ein Countdown zählt optional herunter, bevor die Aufnahme wirklich startet.
-4. Eine kleine Bedienleiste zeigt Laufzeit und Dateigröße, zwei Ton-Stummschalt-Buttons sowie Pause/Fortsetzen, Stopp und Verwerfen.
-5. Zwei optionale globale Tastenkürzel und das Infobereich-Menü können die Aufnahme ebenfalls stoppen oder pausieren, solange sie läuft.
+3. Ein Countdown zählt optional herunter, bevor die Aufnahme startet.
+4. Eine kleine Bedienleiste zeigt Laufzeit und Größe, zwei Ton-Stummschalt-Buttons sowie Pause/Fortsetzen, Stopp und Verwerfen.
+5. Zwei optionale globale Tastenkürzel und das Infobereich-Menü können die Aufnahme ebenfalls stoppen oder pausieren.
 6. Eine Fensteraufnahme über alle Bildschirme oder den aktuellen Bildschirm bekommt einen Button, der das Ziel wechselt, ohne neu zu beginnen.
 7. Stopp bietet Speichern, Speichern unter…, Kopieren, Bearbeiten oder Verwerfen an.
 8. Rechtsklick auf den Aufnahme-Button und „Aufnahmen verwalten…“ wählen, um Aufnahmen zu durchsuchen, abzuspielen, zu exportieren oder zu löschen.
 
-Aufgenommen wird immer MP4 (H.264); die Qualitätsstufen Klein, Hoch und Verlustfrei tauschen Dateigröße gegen Bildschärfe. Ein Format-Feld kann das Ergebnis danach in WebM, AVI oder GIF umwandeln; GIF ist auf 30 Sekunden begrenzt und hat keinen Ton. Jedes Format außer MP4 sowie Verlustfrei braucht ffmpeg, das der Installer mitbringt; fehlt es, bietet die App den Download an. Eine fehlgeschlagene oder abgebrochene Umwandlung behält die Originalaufnahme. Systemton und Mikrofon landen in getrennten Spuren; die Mikrofonspur bleibt stumm, bis du sie im Video-Editor dazunimmst. Die beiden Ton-Buttons der Leiste schalten eine Quelle sofort stumm und wieder zu; ein abgezogenes Mikrofon beendet nur seine eigene Spur. Speichern und Kopieren nutzen den Aufnahmeordner; Bearbeiten öffnet den Clip im Video-Editor, und wer den Dialog danach ohne Speichern oder Kopieren schließt, verwirft ihn trotzdem. Die Leiste lässt sich überallhin ziehen, folgt dann für diese Aufnahme nicht mehr dem Fenster und ist nie Teil des Videos. Schließt sich das aufgenommene Fenster, stoppt die Aufnahme und behält, was sie hat. Eine nach einem Absturz oder erzwungenen Beenden liegengebliebene Aufnahme wird nach einer Schonfrist entfernt. Die Zeile des Aufnahmeordners im Expertenmenü zeigt Anzahl und Größe der Videos. Der Button „Aufnahmen verwalten…“ öffnet den Aufnahmen-Manager: eine Vorschau-Kachel pro Aufnahme, Sortierung, Filter und eine Namenssuche. Ein Klick zeigt die Aufnahme groß im selben Fenster und spielt sie dort ab, mit Buttons zum Bearbeiten, Kopieren, Öffnen im Player, Exportieren, Zeigen im Ordner und Löschen; die Pfeiltasten blättern zur nächsten. Gelöschte Dateien warten unter „Kürzlich verworfen“ und lassen sich eine Zeit lang wiederherstellen. „Auswahl exportieren“ wandelt die ausgewählten Dateien in einem Rutsch um. Standardmäßig werden nicht verwendete Aufnahmen nach 90 Tagen gelöscht (0 behält sie für immer). Die optionale Tastenanzeige zeichnet Tastennamen und Zeiten auf, auch getippte Buchstaben, und lässt ein Passwortfeld nur aus, wenn Windows es meldet. Für Aufnahmen mit vertraulichen Eingaben „Nur Tastenkürzel“ einschalten.
+Aufgenommen wird immer MP4 (H.264); die Qualitätsstufen Klein, Hoch und Verlustfrei tauschen Dateigröße gegen Bildschärfe. Ein Format-Feld kann das Ergebnis danach in WebM, AVI oder GIF umwandeln (GIF: höchstens 30 Sekunden, kein Ton). Jedes Format außer MP4 sowie Verlustfrei braucht ffmpeg, das der Installer mitbringt; fehlt es, bietet die App den Download an. Systemton und Mikrofon landen in getrennten Spuren; die Mikrofonspur bleibt stumm, bis du sie im Video-Editor dazunimmst. Ein abgezogenes Mikrofon beendet nur seine eigene Spur. Bearbeiten öffnet den Video-Editor; wer den Dialog ohne Speichern oder Kopieren schließt, verwirft den Clip. Die Leiste lässt sich überallhin ziehen, folgt dann nicht mehr dem Fenster und ist nie Teil des Videos. Schließt sich das aufgenommene Fenster, stoppt die Aufnahme und behält, was sie hat. „Aufnahmen verwalten…“ öffnet den Aufnahmen-Manager: eine Vorschau-Kachel pro Aufnahme, Sortierung, Filter und Namenssuche. Ein Klick zeigt die Aufnahme groß und spielbar, mit Buttons zum Bearbeiten, Kopieren, Exportieren und Löschen. Gelöschte Dateien warten eine Zeit lang unter „Kürzlich verworfen“. Nicht verwendete Aufnahmen werden standardmäßig nach 90 Tagen gelöscht (0 behält sie für immer). Die optionale Tastenanzeige zeichnet Tastennamen und Zeiten auf, auch getippte Buchstaben, und lässt ein Passwortfeld nur aus, wenn Windows es meldet; bei vertraulichen Eingaben „Nur Tastenkürzel“ einschalten.
 
 **Einstellungen**
 
@@ -1211,19 +1287,19 @@ Das Kamerafenster oder sein Statuspunkt in der Aufnahmeleiste bleibt die ganze Z
 Ein kleiner Editor für eine fertige Aufnahme oder ein angehängtes Video, geöffnet aus dem Ergebnisdialog einer Aufnahme oder über das Rechtsklick-Menü eines Video-Prompts.
 
 1. Bei einer frischen Aufnahme: im Ergebnisdialog auf Mehr, dann auf Video-Editor klicken.
-2. Bei einem bereits gespeicherten Video-Prompt: rechtsklicken und „Video bearbeiten“ wählen.
-3. Zuschneiden, Kürzen, Geschwindigkeit ändern, Ein- und Ausblenden sowie die Größe ändern, per eingegebenen Maßen, Prozentwert oder Schnellauswahl.
+2. Bei einem gespeicherten Video-Prompt: rechtsklicken und „Video bearbeiten“ wählen.
+3. Zuschneiden, Kürzen, Geschwindigkeit ändern, Ein- und Ausblenden sowie die Größe ändern, per Maßen, Prozentwert oder Schnellauswahl.
 4. Bild-, Standbild-, Text-, Verpixelungs- oder Fokusbereich-Overlays auf der Zeitleiste hinzufügen.
-5. Exportieren: bei reinem Kürzen greift ein verlustfreier Schnellpfad, sonst wird der ganze Clip einmal neu kodiert.
+5. Exportieren: Bei reinem Kürzen greift ein verlustfreier Schnellpfad, sonst wird der Clip einmal neu kodiert.
 
-Bis zum Export wird nichts verarbeitet: Die Live-Vorschau spielt die Bearbeitungen direkt ab. Filmstreifen und Wellenform geben eine zoombare Übersicht über den ganzen Clip für bildgenaue Navigation. Die Vorschau zoomt außerdem mit dem Mausrad bis 8× und lässt sich durch Ziehen verschieben, mit der mittleren Maustaste immer und mit der linken, sobald hineingezoomt ist. So lässt sich ein kleines Overlay bei einer großen Aufnahme genau platzieren. Das Exportziel ist ein Eingabefeld: den Pfad direkt eintippen, oder „Exportieren nach…“ wählen, um nur den Ordner zu wechseln und den Dateinamen zu behalten. Nach einem fertigen Export verschiebt „Speichern unter…“ das Video an einen anderen Ort. Ein Formatwechsel ändert nur die Endung. Der Button „Kopieren“ daneben verzichtet ganz auf einen Namen. Er exportiert in eine temporäre Kopie, die nach einer Stunde und beim nächsten Start wieder entfernt wird, und legt sie direkt in die Zwischenablage. Ein paar fertige Export-Voreinstellungen (unveränderte Qualität, kleiner für Chat, animiertes GIF) merken sich die letzte Wahl. Die Formatauswahl beim Export bietet MP4, WebM, GIF und AVI, jeweils mit einem kurzen Hinweis, wofür es gedacht ist. GIF hat nie Ton, warnt ab zehn Sekunden Länge und ist auf eine Höchstauflösung begrenzt, da es schnell groß wird. Rückgängig/Wiederholen deckt jeden Bearbeitungsschritt ab, begrenzt durch ein einstellbares Limit. „Video hinzufügen“ legt einen weiteren Clip als Überlagerung darüber, und die Überlagerung „Tasten“ macht aus den während einer Aufnahme gedrückten Tasten ein Tastaturbild. Rechtsklick auf die Zeile einer Überlagerung dupliziert oder löscht sie. Ein Zuschnitt oder eine Überlagerung rastet beim Ziehen an den Bildkanten, an der Mitte und an anderen Überlagerungen ein; mit gehaltener Alt-Taste wird frei gezogen. Eine neue Überlagerung startet mit der zuletzt für ihre Art benutzten Farbe, Stärke und Größe. Unfertige Schnitte und Überlagerungen werden gemerkt, sodass das erneute Öffnen derselben Aufnahme das Weitermachen anbietet. Der Name der Exportdatei hat ein eigenes Feld; eine vorhandene Datei wird nie ersetzt, der Export nimmt den nächsten freien Namen.
+Bis zum Export wird nichts verarbeitet: Die Live-Vorschau spielt die Bearbeitungen direkt ab. Die Vorschau zoomt mit dem Mausrad bis 8× und lässt sich durch Ziehen verschieben (mittlere Taste immer, linke, sobald hineingezoomt ist), um ein kleines Overlay genau zu platzieren. Das Exportziel ist ein Eingabefeld: den Pfad eintippen, oder „Exportieren nach…“ wählen, um nur den Ordner zu wechseln; nach einem Export verschiebt „Speichern unter…“ das Video an einen anderen Ort. „Kopieren“ daneben verzichtet auf einen Namen: Es exportiert in eine temporäre Kopie (nach einer Stunde und beim nächsten Start entfernt) und legt sie in die Zwischenablage. GIF hat nie Ton und ist in der Auflösung begrenzt. „Video hinzufügen“ legt einen weiteren Clip als Überlagerung darüber, und die Überlagerung „Tasten“ macht aus den während einer Aufnahme gedrückten Tasten ein Tastaturbild. Zuschnitt und Überlagerungen rasten beim Ziehen an Bildkanten, Mitte und anderen Überlagerungen ein; mit gehaltener Alt-Taste wird frei gezogen. Unfertige Schnitte werden gemerkt: Das erneute Öffnen derselben Aufnahme bietet das Weitermachen an. Eine vorhandene Datei wird nie ersetzt, der Export nimmt den nächsten freien Namen.
 
 **Einstellungen**
 
 - Video-Editor, Einrasten an Kanten: Expertenmenü → Aufnehmen → Video-Editor
 - Unfertige Video-Bearbeitungen merken, und wie viele Tage: Expertenmenü → Aufnehmen → Beide Editoren
 
-<a id="ocr"></a>
+<a id="de-ocr"></a>
 
 #### Texterkennung (OCR)
 
@@ -1238,7 +1314,7 @@ Die Erkennung läuft vollständig auf dem Gerät über die eigene Erkennungs-Eng
 
 - Texterkennung, Ergebnis automatisch kopieren, Zeilen verbinden, Erkennungssprache: Expertenmenü → Aufnehmen → Texterkennung
 
-<a id="colorPicker"></a>
+<a id="de-colorPicker"></a>
 
 #### Farbpipette & Auswahlverlauf
 
@@ -1316,6 +1392,8 @@ Die Kurzinfo blendet sich nach ihrem Timeout automatisch aus, selbst wenn die Ma
 
 ### Aussehen
 
+<a id="de-appearanceThemes"></a>
+
 #### Aussehen & Designs
 
 Sieben integrierte Designs decken System, Hell, Dunkel und vier Akzent-Varianten ab: Programmierer, Neon-Violett, Ozean und Cyberpunk.
@@ -1358,6 +1436,8 @@ Hauptfenster, Dialoge und die anderen Fenster werden gemeinsam größer oder kle
 
 ### Bibliothek & Kopierverlauf
 
+<a id="de-librarySearch"></a>
+
 #### Bibliothek & Suche
 
 Die Bibliothek listet jede Kachel als durchsuchbare, filterbare Liste, anders als das Raster, das nur zeigt, was passt.
@@ -1365,21 +1445,18 @@ Die Bibliothek listet jede Kachel als durchsuchbare, filterbare Liste, anders al
 1. Klick auf den Bibliothek-Button in der Werkzeugleiste öffnet sie.
 2. Tippen zum Suchen, oder die Liste mit dem Typfilter eingrenzen.
 3. Klick auf eine Zeile zum Kopieren.
-4. Das Häkchen „Nach dem Kopieren schließen“ unten in der Bibliothek entscheidet, ob Kopieren die Bibliothek schließt, und merkt sich die Wahl.
+4. Das Häkchen „Nach dem Kopieren schließen“ unten entscheidet, ob Kopieren die Bibliothek schließt.
 5. Das Menü zum Bearbeiten, auf das Raster Ziehen, Taggen oder Löschen nutzen.
-6. Eine Suche mit dem Stecknadel-Button im Feld anheften: Sie bleibt oben in den letzten Suchen, samt Tag-Filter und Sortierung.
+6. Eine Suche mit dem Stecknadel-Button im Feld anheften: Sie bleibt oben in den letzten Suchen.
 7. Der Button „Kacheln“ neben dem Sortieren wechselt zu großen Vorschaukacheln.
 8. Zwei Zeilen auswählen und in der Auswahlleiste „Vergleichen“ klicken, um beide nebeneinander mit markierten Unterschieden zu sehen.
 
-Die Suche ist fehlertolerant und sortiert, falls nicht deaktiviert, nach am häufigsten oder zuletzt Verwendetem. Im Vergleich lässt sich der Text einer Seite in die andere übernehmen. Die Kachelansicht verhält sich bei Klicks, Menüs und Mehrfachauswahl genau wie die Liste. Eine optionale Einstellung liest Text aus angehängten Bildern, damit die Suche ihn auch findet; ein Treffer nur dort trägt die Kennzeichnung „im Bild gefunden“. Dieser Text wird nie angezeigt, exportiert oder synchronisiert, und seine Länge ist begrenzt. Wird das Bild entfernt oder ersetzt, ist er sofort weg, und das Ausschalten der Einstellung entfernt ihn aus jeder Kachel, auch im Papierkorb.
+Im Vergleich lässt sich der Text einer Seite in die andere übernehmen. Eine optionale Einstellung liest Text aus angehängten Bildern, damit die Suche ihn auch findet; ein Treffer nur dort trägt die Kennzeichnung „im Bild gefunden“. Dieser Text wird nie angezeigt, exportiert oder synchronisiert, und seine Länge ist begrenzt. Wird das Bild entfernt oder ersetzt, ist er weg; das Ausschalten der Einstellung entfernt ihn aus jeder Kachel, auch im Papierkorb.
 
 **Einstellungen**
 
-- Unscharfe Suche, Typfilter, letzte Suchen: Expertenmenü → Bibliothek & Kopierverlauf → Suche
-- Suchfeld beim Öffnen fokussieren: Expertenmenü → Bibliothek & Kopierverlauf → Suche
-- Einträge je Suchliste (Bibliothek, Alles durchsuchen, Schnellstarter): Expertenmenü → Bibliothek & Kopierverlauf → Suche
+- Unscharfe Suche, Typfilter, letzte Suchen, Fokus beim Öffnen, Einträge je Suchliste (Bibliothek, Alles durchsuchen, Schnellstarter), Text in angehängten Bildern für die Suche erfassen: Expertenmenü → Bibliothek & Kopierverlauf → Suche
 - Clevere Sortierung, Mehrfachauswahl für Stapelaktionen, Bild- und Video-Vorschau in den Zeilen, Kachelansicht: Expertenmenü → Bibliothek & Kopierverlauf → Anzeige
-- Text in angehängten Bildern für die Suche erfassen: Expertenmenü → Bibliothek & Kopierverlauf → Suche
 
 #### Alles durchsuchen
 
@@ -1480,6 +1557,8 @@ Der Ausschluss von Bildschirmaufnahmen macht das Fenster für Screenshot- und Au
 - Von Bildschirmaufnahmen ausschließen, Medien unscharf machen: Expertenmenü → System & Daten → Datenschutz
 - Eine Kachel als vertraulich markieren, Sperr-Zeit des Tresors: Expertenmenü → System & Daten → Datenschutz
 
+<a id="de-confidentialTiles"></a>
+
 #### Vertrauliche Kacheln
 
 Eine vertrauliche Kachel hält ihren Text verschlüsselt, mit einem Tresor-Passwort, das nur der Besitzer kennt.
@@ -1489,7 +1568,7 @@ Eine vertrauliche Kachel hält ihren Text verschlüsselt, mit einem Tresor-Passw
 3. Beim ersten Mal ein Tresor-Passwort festlegen und die angebotene Wiederherstellungsdatei speichern.
 4. Danach das Passwort einmal pro Sitzung eingeben, um diese Kacheln zu sehen oder zu kopieren.
 
-Das Passwort wird nie gespeichert. Wer es vergisst, verliert diese Kacheln endgültig, außer die Wiederherstellungsdatei wurde gespeichert: "Mit Wiederherstellungsdatei entsperren" im Passwortdialog setzt damit ein neues Passwort. Eine neue Datei lässt sich jederzeit in der Sicherungsverwaltung speichern, sie ersetzt die alte. Nach der Sperrzeit sind die Kacheln wieder gesperrt. Ein Export mit vertraulichen Kacheln fragt, ob sie verschlüsselt bleiben oder weggelassen werden. Sie werden nie in den Sync-Ordner geschrieben und bekommen nie einen Editor-Entwurf. Das Zurücksetzen der Einstellungen behält den Tresor, die Kacheln bleiben also lesbar.
+Das Passwort wird nie gespeichert. Wer es vergisst, verliert diese Kacheln endgültig, außer die Wiederherstellungsdatei wurde gespeichert: "Mit Wiederherstellungsdatei entsperren" im Passwortdialog setzt damit ein neues Passwort. Eine neue Datei lässt sich jederzeit in der Sicherungsverwaltung speichern, sie ersetzt die alte. Ein Export mit vertraulichen Kacheln fragt, ob sie verschlüsselt bleiben oder weggelassen werden. Sie werden nie in den Sync-Ordner geschrieben und bekommen nie einen Editor-Entwurf.
 
 **Einstellungen**
 
@@ -1505,7 +1584,7 @@ Eine optionale Prüfung sucht nach einer neueren Version und kommuniziert nur mi
 2. Die App prüft einmal täglich; „Automatisch nach Updates suchen“ in den Einstellungen ausschalten, um die automatischen Prüfungen zu beenden.
 3. Ein angebotenes Update annehmen, um es mit einem Klick herunterzuladen und zu installieren.
 
-Beim ersten Start fragt die App, ob es nach Updates suchen darf; bis zur Antwort geht es nie online. Die Update-Prüfung und, falls diese Laufzeit fehlt, ein Download des Microsoft-WebView2-Installers beim ersten Start sind der einzige Netzwerkverkehr, den die App von sich aus startet. Ein heruntergeladenes Update wird vor der Ausführung anhand einer veröffentlichten Prüfsumme verifiziert: eine fehlende oder falsche Prüfsumme blockiert die Installation, statt eine unbestätigte Datei auszuführen. Alles andere wartet auf dich. ffmpeg, für Videoexport und -umwandlung, bringt eine installierte Version mit und greift dafür nie auf das Netzwerk zu. Eine portable Version bietet einen einmaligen Download nur an, wenn eine Videofunktion es braucht, nie automatisch und nie im Hintergrund. Die Spracheingabe schickt Ton an die Online-Spracherkennung von Microsoft, erst nach deiner Zustimmung. Ein Sprachpaket für Texterkennung oder Spracheingabe kommt über Windows Update, nur wenn du die Installation startest. Nach einem Update verlinkt eine kleine Meldung auf die Änderungen. Das Fenster Über, neben „Updates suchen“ in den Einstellungen, zeigt die Version, die ganze Änderungsgeschichte und jeden mitgelieferten Open-Source-Bestandteil mit seiner Lizenz.
+Beim ersten Start fragt die App, ob sie nach Updates suchen darf; bis zur Antwort geht sie nie online. Die Update-Prüfung und, falls diese Laufzeit fehlt, ein Download des Microsoft-WebView2-Installers beim ersten Start sind der einzige Netzwerkverkehr, den die App von sich aus startet. Ein heruntergeladenes Update wird vor der Ausführung anhand einer veröffentlichten Prüfsumme verifiziert. Eine fehlende oder falsche Prüfsumme blockiert die Installation. ffmpeg, für Videoexport und -umwandlung, bringt eine installierte Version mit. Eine portable Version bietet einen einmaligen Download nur an, wenn eine Videofunktion es braucht, nie im Hintergrund. Das Fenster Über, neben „Updates suchen“ in den Einstellungen, zeigt Version, Änderungsgeschichte und jeden mitgelieferten Open-Source-Bestandteil mit Lizenz.
 
 **Einstellungen**
 
@@ -1547,6 +1626,8 @@ Ein Wechsel von portabel zu installiert, oder zurück, wird automatisch erkannt 
 
 - Daten-Ordner: Expertenmenü → System & Daten → System
 
+<a id="de-backupManager"></a>
+
 #### Sicherungen
 
 Das Fenster „Sicherungen“ erstellt verschlüsselte, komprimierte Snapshots der gesamten Bibliothek und Einstellungen.
@@ -1557,11 +1638,13 @@ Das Fenster „Sicherungen“ erstellt verschlüsselte, komprimierte Snapshots d
 4. Aus der Snapshot-Liste wiederherstellen und dabei nur Daten, nur Einstellungen oder beides wählen.
 5. Unter „Windows-Konto“ speichert „Für anderen PC sichern“ eine passwortgeschützte Datei für eine Windows-Neuinstallation oder einen anderen PC.
 
-Aufbewahrungsstufen (täglich, wöchentlich, monatlich, jährlich) dünnen ältere Snapshots automatisch aus, statt jeden für immer zu behalten. Eine Sicherung ist entweder vollständig oder gar nicht vorhanden; eine fehlgeschlagene hinterlässt nichts. Dasselbe Fenster enthält außerdem einen Speicherüberblick, was auf der Festplatte wie viel Platz belegt. Jeder Snapshot kann seinen Inhalt zeigen: Anzahlen, die jüngste Änderung darin, die Version, die ihn erstellt hat, und jede enthaltene Kachel. Die Liste ist durchsuchbar und sortierbar, und ein Button stellt eine einzelne Kachel wieder her. Je eine Zeile pro Art aufbewahrter Daten zeigt, wie viel sie enthält und wie lange sie bleibt, springt zu ihrer Einstellung und kann sie sofort aufräumen. Die Arten sind Papierkorb, Kopierverlauf, Kopien aus anderen Apps, Aufnahmen, temporäre Exporte und Bearbeitungsstände. Deine Daten sind an dein Windows-Konto gebunden: Nach einer Windows-Neuinstallation oder auf einem anderen PC lässt sich nur eine exportierte Sicherung öffnen; ohne Sicherungspasswort wird zuerst eines abgefragt.
+Aufbewahrungsstufen (täglich, wöchentlich, monatlich, jährlich) dünnen ältere Snapshots automatisch aus. Dasselbe Fenster enthält einen Speicherüberblick, was auf der Festplatte wie viel Platz belegt. Je eine Zeile pro Art aufbewahrter Daten (Papierkorb, Kopierverlauf, Kopien aus anderen Apps, Aufnahmen, temporäre Exporte, Bearbeitungsstände) zeigt Größe und Aufbewahrung, springt zur Einstellung und räumt sofort auf. Jeder Snapshot kann seinen Inhalt zeigen: Anzahlen, die jüngste Änderung, die erstellende Version und jede enthaltene Kachel, durchsuchbar und sortierbar, mit einem Button, der eine einzelne Kachel wiederherstellt. Deine Daten sind an dein Windows-Konto gebunden: Nach einer Windows-Neuinstallation oder auf einem anderen PC lässt sich nur eine exportierte Sicherung öffnen; ohne Sicherungspasswort wird zuerst eines abgefragt.
 
 **Einstellungen**
 
 - Intervall, Aufbewahrungsstufen, Passwort, Wiederherstellungsumfang: Sicherungen (eigenes Fenster, geöffnet aus Einstellungen)
+
+<a id="de-importExport"></a>
 
 #### Import & Export
 
@@ -1588,11 +1671,13 @@ Der Ordner-Sync spiegelt jede Text-Kachel als eigene lesbare Markdown-Datei in e
 1. Im Expertenmenü einschalten und einen Ordner wählen.
 2. Eine Kachel normal bearbeiten, oder ihre Markdown-Datei direkt bearbeiten; beide Richtungen bleiben synchron.
 
-Die Markdown-Dateien sind Klartext: wer Zugriff auf den Ordner hat, kann sie lesen, also gehören sensible Kacheln nicht in einen geteilten oder Cloud-Ordner. Eine vertrauliche Kachel wird nie dorthin geschrieben, und eine Datei ändert nie eine. Eine Kachel mit angehängter Datei, Bild oder PDF wird als Verweis auf ihren Pfad synchronisiert, ein anderer PC braucht also denselben Pfad; ein eingefügter Screenshot bleibt nur in der Datenbank. In einer Datei genannte Ansichten und Ordner werden hier angelegt, falls sie fehlen, und eine auf einem anderen PC umbenannte Ansicht wird hier mit umbenannt. Der Dateiname ist die feste Kennung der Kachel: eine von Hand umbenannte Datei ergibt eine zweite Kachel. Eine gelöschte Datei löscht ihre Kachel nicht, sie wird im nächsten Durchlauf neu geschrieben. Eine gelöschte Kachel nimmt ihre Datei mit und landet auf jedem anderen PC mit demselben Ordner im Papierkorb. Wurden beide Seiten geändert, gewinnt eine, und der unterlegene Text bleibt als Version der Kachel oder als Konfliktkopie neben der Datei erhalten. Dateien, die diese App nicht geschrieben hat, werden nie geändert oder gelöscht, und eine Datei über 8 MB wird übersprungen. Ein Ordnerwechsel fragt, ob der alte Ordner gelöscht werden soll; entfernt wird nur, was diese App geschrieben hat, und gar nichts, wenn etwas Fremdes darin liegt. Ein nicht erreichbarer Ordner pausiert den Sync nach einigen Fehlversuchen.
+Die Markdown-Dateien sind Klartext: Wer Zugriff auf den Ordner hat, kann sie lesen, also gehören sensible Kacheln nicht in einen geteilten oder Cloud-Ordner. Eine vertrauliche Kachel wird nie dorthin geschrieben, und eine Datei ändert nie eine. Eine Kachel mit angehängter Datei, Bild oder PDF wird als Verweis auf ihren Pfad synchronisiert, ein anderer PC braucht also denselben Pfad. Der Dateiname ist die feste Kennung der Kachel: Eine von Hand umbenannte Datei ergibt eine zweite Kachel. Eine gelöschte Datei löscht ihre Kachel nicht (sie wird im nächsten Durchlauf neu geschrieben); eine gelöschte Kachel nimmt ihre Datei mit und landet auf jedem anderen PC mit demselben Ordner im Papierkorb. Wurden beide Seiten geändert, gewinnt eine, und der unterlegene Text bleibt als Version oder als Konfliktkopie neben der Datei erhalten. Dateien, die diese App nicht geschrieben hat, werden nie geändert oder gelöscht, und eine Datei über 8 MB wird übersprungen. Ein Ordnerwechsel fragt, ob der alte Ordner gelöscht werden soll; entfernt wird nur, was diese App geschrieben hat, und nichts, wenn etwas Fremdes darin liegt.
 
 **Einstellungen**
 
 - Markdown-Ordner, Sync-Ordner: Expertenmenü → System & Daten → Daten & Wartung
+
+<a id="de-trash"></a>
 
 #### Papierkorb & Kacheln wiederherstellen
 
