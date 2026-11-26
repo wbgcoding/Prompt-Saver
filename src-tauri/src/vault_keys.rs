@@ -166,12 +166,12 @@ pub(crate) fn commit_recovery_file(
     let temp = path.with_file_name(name);
     write_bytes_atomic_strict(&temp, bytes).map_err(|e| e.to_string())?;
     if let Err(e) = store() {
-        let _ = fs::remove_file(&temp);
+        log_err("vault_keys remove file temp", fs::remove_file(&temp));
         return Err(e);
     }
     if let Err(e) = fs::rename(&temp, path) {
         if undo() {
-            let _ = fs::remove_file(&temp);
+            log_err("vault_keys remove file temp", fs::remove_file(&temp));
             return Err(e.to_string());
         }
         let path = temp.display();

@@ -447,7 +447,7 @@ pub(crate) fn sync_sweep_orphans_checked(dir: &Path, wanted: &std::collections::
         if name.strip_suffix(".deleted").is_some_and(sync_safe_id) {
             let path = e.path();
             if sync_tomb_read(&path).is_some_and(|c| sync_tomb_expired(&path, &c)) {
-                let _ = fs::remove_file(&path);
+                log_err("md_sync_write remove file path", fs::remove_file(&path));
             }
             continue;
         }
@@ -481,7 +481,7 @@ pub(crate) fn sync_sweep_orphans_checked(dir: &Path, wanted: &std::collections::
             if !sync_tomb_put(dir, stem) {
                 continue;
             }
-            let _ = fs::remove_file(&path);
+            log_err("md_sync_write remove file path", fs::remove_file(&path));
             sync_known_lock().remove(&sync_seen_key(&path));
         }
     }

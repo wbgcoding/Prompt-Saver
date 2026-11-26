@@ -151,7 +151,7 @@ the file is yours to keep or delete.
 pub(crate) fn sync_write_agents_md(dir: &Path) {
     let path = dir.join("AGENTS.md");
     if !path.exists() {
-        let _ = fs::write(&path, sync_agents_md());
+        log_err("md_sync write path", fs::write(&path, sync_agents_md()));
     }
 }
 
@@ -260,7 +260,7 @@ pub(crate) fn sync_delete_dir(dir: &Path, data: &Path) -> Result<usize, String> 
     // Only ever the one folder, and only when nothing is left in it. A failure here
     // (something appeared in the meantime) leaves the folder standing, which is the
     // harmless outcome.
-    let _ = fs::remove_dir(dir);
+    log_err("md_sync remove dir dir", fs::remove_dir(dir));
     Ok(removed)
 }
 

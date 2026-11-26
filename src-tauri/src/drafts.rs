@@ -530,7 +530,7 @@ pub(crate) fn purge_clip_inbox_from_backups_impl(dir: &std::path::Path) -> (usiz
                 Err(_) => {
                     failed += 1;
                     // The half-written copy holds clip text in plain form: it must not stay.
-                    let _ = fs::remove_file(&staged_tmp);
+                    log_err("drafts remove file staged_tmp", fs::remove_file(&staged_tmp));
                     continue;
                 }
             }
@@ -572,7 +572,7 @@ pub(crate) fn purge_clip_inbox_from_backups_impl(dir: &std::path::Path) -> (usiz
             }
         }
         if is_gz {
-            let _ = fs::remove_file(&staged_tmp);
+            log_err("drafts remove file staged_tmp", fs::remove_file(&staged_tmp));
         }
     }
     (purged, failed)

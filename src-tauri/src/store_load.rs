@@ -40,7 +40,7 @@ fn locked_backups(dir: &Path) -> Vec<(u64, PathBuf)> {
 pub(crate) fn prune_locked_backups(dir: &Path, now: u64) {
     for (i, (ts, path)) in locked_backups(dir).into_iter().enumerate() {
         if i >= LOCKED_BAK_KEEP || now.saturating_sub(ts) > LOCKED_BAK_MAX_AGE_SECS {
-            let _ = fs::remove_file(path);
+            log_err("store_load remove file path", fs::remove_file(path));
         }
     }
 }
@@ -55,8 +55,8 @@ pub(crate) fn keep_locked_backup(dir: &Path, now: u64, conn: Option<&Connection>
         let dest = dir.join(format!("data.db.locked.{now}.bak"));
         let snapshot = conn.is_some_and(|c| c.execute("VACUUM INTO ?1", params![dest.to_string_lossy()]).is_ok());
         if !snapshot {
-            let _ = fs::remove_file(&dest);
-            let _ = fs::copy(dir.join("data.db"), &dest);
+            log_err("store_load remove file dest", fs::remove_file(&dest));
+            log_err("store_load copy db", fs::copy(dir.join("data.db"), &dest));
         }
     }
     prune_locked_backups(dir, now);
@@ -65,7 +65,7 @@ pub(crate) fn keep_locked_backup(dir: &Path, now: u64, conn: Option<&Connection>
 // Removes every locked copy: the data wipe only.
 pub(crate) fn remove_locked_backup(dir: &Path) {
     for (_, path) in locked_backups(dir) {
-        let _ = fs::remove_file(path);
+        log_err("store_load remove file path", fs::remove_file(path));
     }
 }
 
@@ -163,18 +163,18 @@ pub(crate) fn apply_startup_writes(dir: &Path, conn: &mut Connection, written: &
         let settings_ok = db_write_settings(conn, &j_settings).is_ok();
         // Once the data is in the DB, drop the legacy JSON files so the import never reruns.
         if prompts_ok && settings_ok {
-            let _ = fs::remove_file(dir.join("prompts.json"));
-            let _ = fs::remove_file(dir.join("settings.json"));
+            log_err("store_load remove file json", fs::remove_file(dir.join("prompts.json")));
+            log_err("store_load remove file json", fs::remove_file(dir.join("settings.json")));
         }
     }
     if let Some(prompts) = plan.prompts_fallback {
         if db_write_prompts(conn, &prompts, &mut written).is_ok() {
-            let _ = fs::remove_file(dir.join("prompts.json"));
+            log_err("store_load remove file json", fs::remove_file(dir.join("prompts.json")));
         }
     }
     if let Some(settings) = plan.settings_fallback {
         if db_write_settings(conn, &settings).is_ok() {
-            let _ = fs::remove_file(dir.join("settings.json"));
+            log_err("store_load remove file json", fs::remove_file(dir.join("settings.json")));
         }
     }
 }

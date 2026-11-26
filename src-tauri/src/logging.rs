@@ -202,6 +202,66 @@ pub(crate) fn append_crash_log(msg: &str) {
     append_line_locked(&path, cap, &format!("[t={} v{}] {}", secs, env!("CARGO_PKG_VERSION"), clean));
 }
 
+// How many lines one `log_err` context may write per window; the rest is counted and named
+// in the next line that does get through, so a folder that fails on every file cannot fill
+// the log.
+pub(crate) const FS_LOG_PER_WINDOW: u32 = 3;
+pub(crate) const FS_LOG_WINDOW: Duration = Duration::from_secs(60);
+
+pub(crate) struct FsLogSlot {
+    pub(crate) ctx: &'static str,
+    pub(crate) start: std::time::Instant,
+    pub(crate) logged: u32,
+    pub(crate) skipped: u32,
+}
+
+static FS_LOG_SLOTS: Mutex<Vec<FsLogSlot>> = Mutex::new(Vec::new());
+
+// Decides whether a failure of `ctx` at `now` is written: `Some(n)` when it is (n = how many
+// earlier ones the rate limit swallowed since the last written line), `None` when it is not.
+pub(crate) fn fs_log_gate(slots: &mut Vec<FsLogSlot>, ctx: &'static str, now: std::time::Instant) -> Option<u32> {
+    let i = match slots.iter().position(|s| s.ctx == ctx) {
+        Some(i) => i,
+        None => {
+            slots.push(FsLogSlot { ctx, start: now, logged: 0, skipped: 0 });
+            slots.len() - 1
+        }
+    };
+    let s = &mut slots[i];
+    if now.saturating_duration_since(s.start) >= FS_LOG_WINDOW {
+        s.start = now;
+        s.logged = 0;
+    }
+    if s.logged >= FS_LOG_PER_WINDOW {
+        s.skipped = s.skipped.saturating_add(1);
+        return None;
+    }
+    s.logged += 1;
+    Some(std::mem::take(&mut s.skipped))
+}
+
+// The one place a best-effort file operation reports its failure (remove, rename, write,
+// copy). The operation stays best-effort: the caller carries on either way. A file that is
+// already gone is the normal case of a cleanup and is not logged. The line goes to the crash
+// log, which scrubs paths, and carries only the context and the OS error text.
+pub(crate) fn log_err<T>(ctx: &'static str, result: std::io::Result<T>) {
+    let Err(e) = result else { return };
+    if e.kind() == std::io::ErrorKind::NotFound {
+        return;
+    }
+    let verdict = {
+        let mut slots = FS_LOG_SLOTS.lock().unwrap_or_else(|p| p.into_inner());
+        fs_log_gate(&mut slots, ctx, std::time::Instant::now())
+    };
+    if let Some(skipped) = verdict {
+        if skipped > 0 {
+            append_crash_log(&format!("{ctx} failed: {e} ({skipped} more suppressed)"));
+        } else {
+            append_crash_log(&format!("{ctx} failed: {e}"));
+        }
+    }
+}
+
 // The data and sync folders `append_crash_log`'s ~50 call sites have no `AppHandle`
 // to resolve on the spot: `data_dir` and `sync_dir_path` record whatever they last
 // resolved here instead, as a side effect, so a log line can be scrubbed without

@@ -18,7 +18,7 @@ pub(crate) fn default_data_dir(app: &AppHandle) -> PathBuf {
         .map(|p| p.join(DATA_FOLDER))
         .or_else(|| app.path().app_data_dir().ok())
         .unwrap_or_else(|| std::env::temp_dir().join(DATA_FOLDER));
-    let _ = fs::create_dir_all(&dir);
+    log_err("paths create dir all dir", fs::create_dir_all(&dir));
     dir
 }
 
@@ -31,7 +31,7 @@ pub(crate) fn dir_is_writable(dir: &std::path::Path) -> bool {
     }
     let probe = dir.join(format!(".write-probe-{}", std::process::id()));
     let ok = fs::write(&probe, b"").is_ok();
-    let _ = fs::remove_file(&probe);
+    log_err("paths remove file probe", fs::remove_file(&probe));
     ok
 }
 
@@ -173,7 +173,7 @@ pub(crate) fn default_data_dir_headless() -> PathBuf {
         .map(PathBuf::from)
         .map(|p| p.join(DATA_FOLDER))
         .unwrap_or_else(|| std::env::temp_dir().join(DATA_FOLDER));
-    let _ = fs::create_dir_all(&dir);
+    log_err("paths create dir all dir", fs::create_dir_all(&dir));
     dir
 }
 
@@ -312,7 +312,7 @@ fn replace_via_temp(path: &Path, content: &[u8]) -> std::io::Result<()> {
         fs::rename(&tmp, path)
     })();
     if result.is_err() {
-        let _ = fs::remove_file(&tmp);
+        log_err("paths remove file tmp", fs::remove_file(&tmp));
     }
     result
 }

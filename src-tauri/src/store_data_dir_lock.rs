@@ -153,7 +153,7 @@ fn win_takeover(lock: &Path, dead_key: &str, me: &LockMe, obs: &mut LockObserver
     if fs::rename(&marker, &aside).is_err() {
         return false;
     }
-    let _ = fs::remove_file(&aside);
+    log_err("store_data_dir_lock remove file aside", fs::remove_file(&aside));
     obs.lost_since = None;
     create_marker(&marker).is_ok()
 }
@@ -165,7 +165,7 @@ pub(crate) fn remove_takeover_markers(lock: &Path) {
     let Ok(entries) = fs::read_dir(dir) else { return };
     for entry in entries.flatten() {
         if entry.file_name().to_str().is_some_and(|n| is_takeover_marker_name(&n.to_lowercase())) {
-            let _ = fs::remove_file(entry.path());
+            log_err("store_data_dir_lock remove file path", fs::remove_file(entry.path()));
         }
     }
 }
@@ -188,7 +188,7 @@ pub(crate) fn claim_data_dir_lock(path: &Path, me: &LockMe, obs: &mut LockObserv
     if let Ok(mut f) = fs::OpenOptions::new().write(true).create_new(true).open(path) {
         if f.write_all(json.as_bytes()).and_then(|_| f.sync_all()).is_err() {
             drop(f);
-            let _ = fs::remove_file(path);
+            log_err("store_data_dir_lock remove file path", fs::remove_file(path));
             return unknown();
         }
         return LockOutcome::Owned;
@@ -277,7 +277,7 @@ pub(crate) fn refresh_owned_lock(path: &Path, me: &LockMe, beat: u64) -> Refresh
                 Ok(mut f) => {
                     if f.write_all(json.as_bytes()).and_then(|_| f.sync_all()).is_err() {
                         drop(f);
-                        let _ = fs::remove_file(path);
+                        log_err("store_data_dir_lock remove file path", fs::remove_file(path));
                         return RefreshOutcome::Skipped;
                     }
                     RefreshOutcome::Kept

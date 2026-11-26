@@ -60,7 +60,7 @@ impl Drop for StagedCopies {
         // keep the file and let a later sweep collect a true orphan.
         if !self.committed && !std::thread::panicking() {
             for p in &self.paths {
-                let _ = fs::remove_file(p);
+                log_err("prompts_files remove file p", fs::remove_file(p));
             }
         }
         let mut guard = PENDING_ATTACHMENTS.lock().unwrap_or_else(|e| e.into_inner());
@@ -104,7 +104,7 @@ pub(crate) fn store_attached_file_in(files_dir: &std::path::Path, path: &str, st
     match fs::copy(src, &dest) {
         Ok(_) => dest_str,
         Err(_) => {
-            let _ = fs::remove_file(&dest);
+            log_err("prompts_files remove file dest", fs::remove_file(&dest));
             path.to_string()
         }
     }
@@ -187,7 +187,7 @@ pub(crate) fn sweep_orphan_files_in(
                 continue;
             }
         }
-        let _ = fs::remove_file(&path);
+        log_err("prompts_files remove file path", fs::remove_file(&path));
     }
 }
 
