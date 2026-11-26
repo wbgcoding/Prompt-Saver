@@ -247,48 +247,37 @@ SECTION = """\
         }
       }
     }
-    // hd276: "Grouped" is a checkbox that follows the flag, and the order button names the order.
+    // hd276: one sort field with four entries replaces the Grouped box and the order button.
     {
       const core276 = await import('./core.js');
-      const cb276 = document.getElementById('journal-grouped');
+      const sortSel276 = () => document.getElementById('journal-sort');
       const sortBtn276 = () => document.querySelector('#journal-body .journal-sort');
-      const sortSel276 = document.getElementById('journal-sort');
-      if (!cb276 || cb276.type !== 'checkbox' || !cb276.closest('label.head-check')) {
-        out.errors.push('hd276: Grouped is not a checkbox inside a head-check label');
+      const pick276 = async (v) => { const sel = sortSel276(); sel.value = v; sel.dispatchEvent(new Event('change')); await sleep(300); };
+      const rowNames276 = () => [...document.querySelectorAll('#journal-body .journal-item')].map((r) => r.dataset.tipName || '');
+      if (document.getElementById('journal-grouped')) out.errors.push('hd276: the old Grouped checkbox is still there');
+      if (!sortSel276()) {
+        out.errors.push('hd276: the history has no sort field');
       } else {
-        const flagOn276 = () => (core276.settings.ui_flags || {}).historyGrouped !== false;
-        if (cb276.checked !== flagOn276()) out.errors.push('hd276: the Grouped box does not show the flag');
-        const before276 = flagOn276();
+        const keys276 = ['histSortNewest', 'histSortOldest', 'histSortUsed', 'histSortGrouped'];
+        const got276 = [...sortSel276().options].map((o) => o.value + ':' + o.textContent).join('|');
+        const want276 = ['new', 'old', 'used', 'grouped'].map((v, i) => v + ':' + core276.t(keys276[i])).join('|');
+        if (got276 !== want276) out.errors.push('hd276: the sort entries read ' + got276 + ' instead of ' + want276);
+        await pick276('new');
+        if (sortBtn276()) out.errors.push('hd276: a newest-first list still carries an order button');
+        const newest276 = rowNames276();
+        await pick276('old');
+        if (JSON.stringify(rowNames276()) !== JSON.stringify(newest276.slice().reverse())) out.errors.push('hd276: oldest first is not the newest-first list reversed');
         window.__SMOKE_ARGS__ = [];
-        cb276.click();
-        await sleep(300);
-        if (!window.__SMOKE_ARGS__.some(([cmd, a]) => cmd === 'set_ui_flag' && a.key === 'historyGrouped' && a.enabled === !before276)) {
-          out.errors.push('hd276: ticking Grouped did not store historyGrouped');
-        }
-        const cbAfter276 = document.getElementById('journal-grouped');
-        if (!cbAfter276 || cbAfter276.checked !== !before276) out.errors.push('hd276: the Grouped box did not follow the click');
-        if (cbAfter276) { cbAfter276.click(); await sleep(300); }
-        if (flagOn276() !== before276) out.errors.push('hd276: Grouped did not come back to its first state');
-      }
-      if (!sortBtn276() || !sortBtn276().textContent.includes(core276.t('journalNewestFirst'))) {
-        out.errors.push('hd276: the order button does not say ' + core276.t('journalNewestFirst') + ': ' + (sortBtn276() ? sortBtn276().textContent : 'missing'));
-      } else {
-        sortBtn276().click();
-        await sleep(200);
-        if (!sortBtn276() || !sortBtn276().textContent.includes(core276.t('journalOldestFirst'))) out.errors.push('hd276: after a click the order button does not say ' + core276.t('journalOldestFirst'));
-        else { sortBtn276().click(); await sleep(200); }
+        await pick276('grouped');
+        if (!window.__SMOKE_ARGS__.some(([cmd, a]) => cmd === 'recent_copies' && a.grouped === true)) out.errors.push('hd276: the grouped entry did not ask for one row per prompt');
+        window.__SMOKE_ARGS__ = [];
+        await pick276('new');
+        if (!window.__SMOKE_ARGS__.some(([cmd, a]) => cmd === 'recent_copies' && a.grouped === false)) out.errors.push('hd276: leaving the grouped entry did not ask for every copy');
+        await pick276('used');
+        if (!sortBtn276() || !sortBtn276().textContent.includes(core276.t('journalMostFirst'))) out.errors.push('hd276: in most-used mode the order button does not say ' + core276.t('journalMostFirst'));
+        await pick276('new');
         const headKids276 = [...document.querySelectorAll('#journal-body .journal-head > *, #journal-body .journal-head-extras > *')].map((e) => e.getBoundingClientRect().top);
         if (Math.max(...headKids276) - Math.min(...headKids276) > 4) out.errors.push('hd276: the history head is not one line (tops ' + headKids276.map(Math.round).join(', ') + ')');
-      }
-      if (sortSel276) {
-        sortSel276.value = 'used';
-        sortSel276.dispatchEvent(new Event('change'));
-        await sleep(200);
-        if (!sortBtn276() || !sortBtn276().textContent.includes(core276.t('journalMostFirst'))) out.errors.push('hd276: in most-used mode the order button does not say ' + core276.t('journalMostFirst'));
-        const sel2 = document.getElementById('journal-sort');
-        sel2.value = 'recent';
-        sel2.dispatchEvent(new Event('change'));
-        await sleep(200);
       }
     }
     // 279: a video whose thumbnail shows its duration needs no VIDEO chip; other types keep theirs.
@@ -333,7 +322,7 @@ SECTION = """\
         await sleep(200);
         if (!range946.classList.contains('hidden')) out.errors.push('946: the range field stays visible in most-used mode');
         const back946 = document.getElementById('journal-sort');
-        back946.value = 'recent';
+        back946.value = 'new';
         back946.dispatchEvent(new Event('change'));
         await sleep(200);
         if (range946.classList.contains('hidden')) out.errors.push('946: the range field stays hidden in recently-copied mode');
@@ -384,7 +373,7 @@ SECTION = """\
         counts = usedCounts();
         if (!counts.length) out.errors.push('716: most used is empty after reopening');
         const back = document.getElementById('journal-sort');
-        if (back) { back.value = 'recent'; back.dispatchEvent(new Event('change')); await sleep(200); }
+        if (back) { back.value = 'new'; back.dispatchEvent(new Event('change')); await sleep(200); }
         if (!document.querySelector('#journal-body .journal-col-recent')) out.errors.push('716: switching back to recent lost the recent column');
       }
     }

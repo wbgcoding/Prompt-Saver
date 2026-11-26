@@ -927,6 +927,7 @@ pub(crate) fn removed_ui_flag_keys() -> &'static [&'static str] {
         "editorDraft",
         "tooltipDelay",
         "tilePreview",
+        "historyGrouped",
         "iconTooltips",
         "tooltipTimeout",
         "tileTimeTip",

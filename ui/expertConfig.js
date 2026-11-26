@@ -25,7 +25,6 @@ export const FLAG_LABELS = {
   animations: "flagAnimations",
   promptVars: "flagPromptVars",
   historyTimestamps: "flagHistoryTimestamps",
-  historyGrouped: "flagHistoryGrouped",
   searchAutofocus: "flagSearchAutofocus",
   searchSuggest: "flagSearchSuggest",
   libraryTiles: "flagLibraryTiles",
@@ -472,7 +471,7 @@ export const EXPERT_TABS = [
       actions: [{ id: "ocr-index-backfill", label: "ocrIndexBackfillAction", gate: "ocrIndex" }] },
     { title: "expGroupLibrary", flags: ["smartSort", "batchOps", "imagePreview", "libraryVideoPreview", "libraryTiles", "tags", "archiveTag"], values: ["libraryWidth", "libPreviewLines", "libraryTileSize"] },
     // Everything that records or shows copy history lives with the history view.
-    { title: "expGroupJournal", flags: ["historyTimestamps", "historyGrouped", "dedupCopyLog", "confirmClearHistory", "clipWatcher"], values: ["historyMax", "clipMinChars", "clipInboxMax"], selects: ["historyDays"] },
+    { title: "expGroupJournal", flags: ["historyTimestamps", "dedupCopyLog", "confirmClearHistory", "clipWatcher"], values: ["historyMax", "clipMinChars", "clipInboxMax"], selects: ["historyDays"] },
   ] },
   { title: "expTabSystem", groups: [
     // Toolbar button visibility (mirrors the header right-click tool list).
@@ -547,7 +546,7 @@ export const EXPERT_TIPS = [
   "mediaMeta", "ocrIndex",
   "smartSort", "fuzzySearch", "batchOps", "searchSuggest", "searchAutofocus",
   "tags",
-  "allowScreenshot", "historyTimestamps", "historyGrouped",
+  "allowScreenshot", "historyTimestamps",
   "dedupCopyLog", "cleanupFiles",
   // Tools / data
   "dupFinder", "clipWatcher", "backupGfs",

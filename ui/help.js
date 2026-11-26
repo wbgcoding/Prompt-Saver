@@ -550,8 +550,8 @@ export const HELP_CONTENT = {
         "A time range narrows the recently copied list to today or the last 7 or 30 days.",
         "Delete a single row, or clear the whole copy history.",
       ],
-      whatHappens: "Grouped view shows one row per tile (its most recent copy) instead of every event. Copy history older than the retention setting is dropped automatically (30 days for a new install, adjustable, 0 keeps everything). The copy history is one list; the sort field switches between Recently copied and Most used (top 20).",
-      settings: ["Grouped view, retention: Expert menu → Library & copy history → Copy history", "Skip an entry that repeats the copy before it: Expert menu → Library & copy history → Copy history"],
+      whatHappens: "Copy history older than the retention setting is dropped automatically (30 days for a new install, adjustable, 0 keeps everything). The copy history is one list. The sort field switches between Newest first, Oldest first, Most used (top 20) and Grouped by prompt. Grouped shows one row per prompt (its most recent copy) instead of every event.",
+      settings: ["Retention: Expert menu → Library & copy history → Copy history", "Skip an entry that repeats the copy before it: Expert menu → Library & copy history → Copy history"],
     },
     {
       section: "library",
@@ -1327,8 +1327,8 @@ export const HELP_CONTENT = {
         "Ein Zeitraum grenzt die zuletzt kopierten Einträge auf heute oder die letzten 7 oder 30 Tage ein.",
         "Eine einzelne Zeile löschen oder den gesamten Kopierverlauf leeren.",
       ],
-      whatHappens: "Die gruppierte Ansicht zeigt eine Zeile pro Kachel (ihre letzte Kopie) statt jedes einzelnen Ereignisses. Älterer Kopierverlauf als die Aufbewahrungs-Einstellung wird automatisch gelöscht (bei einer neuen Installation 30 Tage, einstellbar, 0 behält alles). Der Kopierverlauf ist eine Liste; das Sortierfeld wechselt zwischen Zuletzt kopiert und Meistgenutzt (die 20 häufigsten).",
-      settings: ["Gruppierte Ansicht, Aufbewahrungsdauer: Expertenmenü → Bibliothek & Kopierverlauf → Kopierverlauf", "Einen Eintrag überspringen, der die Kopie davor wiederholt: Expertenmenü → Bibliothek & Kopierverlauf → Kopierverlauf"],
+      whatHappens: "Älterer Kopierverlauf als die Aufbewahrungs-Einstellung wird automatisch gelöscht (bei einer neuen Installation 30 Tage, einstellbar, 0 behält alles). Der Kopierverlauf ist eine Liste. Das Sortierfeld wechselt zwischen Neueste zuerst, Älteste zuerst, Am häufigsten (die 20 häufigsten) und Nach Prompt gruppiert. Gruppiert zeigt eine Zeile pro Prompt (ihre letzte Kopie) statt jedes einzelnen Ereignisses.",
+      settings: ["Aufbewahrungsdauer: Expertenmenü → Bibliothek & Kopierverlauf → Kopierverlauf", "Einen Eintrag überspringen, der die Kopie davor wiederholt: Expertenmenü → Bibliothek & Kopierverlauf → Kopierverlauf"],
     },
     {
       section: "library",
