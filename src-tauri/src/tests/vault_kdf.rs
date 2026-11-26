@@ -31,7 +31,7 @@ fn a_new_vault_password_needs_the_minimum_length() {
     assert_eq!(check_new_vault_password(&"\u{fc}".repeat(15)), Ok(()), "counted in characters, not bytes");
     assert_eq!(check_new_vault_password(&"\u{fc}".repeat(14)), Err("password-too-short".to_string()));
     // Setup and the recovery reset both ask for it; an unlock of an existing vault does not.
-    let src = include_str!("../vault.rs");
+    let src = vault_source();
     assert!(src.contains("check_new_vault_password(&password)?;"), "setup");
     assert!(src.contains("check_new_vault_password(&new_password)?;"), "recovery reset");
     assert!(src.contains("KDF_CURRENT, |s| save_settings"), "new vault and reset use the current settings");

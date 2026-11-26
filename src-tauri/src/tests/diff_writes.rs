@@ -968,8 +968,8 @@ fn switching_off_leaves_another_copys_entry_alone() {
 
 #[test]
 fn the_full_backup_file_is_written_from_a_copy_without_leftover_receiver_secrets() {
-    let src = include_str!("../vault.rs");
-    let body = fn_text(src, "export_all");
+    let src = vault_source();
+    let body = fn_text(&src, "export_all");
     let strip = body.find("strip_remote_secrets(&mut backup_settings.ui_texts)").expect("export_all must strip the leftover receiver secrets");
     let write = body.find("Backup {").expect("export_all builds the backup value");
     assert!(strip < write, "the secrets must be stripped before the backup value is built");
@@ -1237,9 +1237,10 @@ fn forwarded_backup_restore_runs_off_the_async_runtime() {
 #[test]
 fn modal_file_dialogs_wait_on_a_blocking_thread() {
     let import_export = import_export_source();
+    let vault = vault_source();
     let cases: [(&str, &str, &[&str]); 2] = [
         (import_export.as_str(), "import_export", &["export_prompts", "pick_export_file", "preview_import", "preview_import_folder"]),
-        (include_str!("../vault.rs"), "vault", &["export_all", "pick_backup_file", "export_settings_only", "pick_settings_import_file"]),
+        (vault.as_str(), "vault", &["export_all", "pick_backup_file", "export_settings_only", "pick_settings_import_file"]),
     ];
     for (src, file, names) in cases {
         for name in names {

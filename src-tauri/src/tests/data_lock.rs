@@ -1748,7 +1748,7 @@ fn the_leftover_sweep_knows_the_per_call_copy_names() {
 // Both ways in, the password and the recovery file, end in the same step.
 #[test]
 fn unlocking_the_vault_seals_versions_only_through_the_write_gate() {
-    let src = include_str!("../vault.rs").replace("\r\n", "\n");
+    let src = vault_source();
     for entry in ["fn secret_vault_unlock(", "fn secret_recovery_unlock("] {
         let at = src.find(entry).expect(entry);
         let end = at + src[at..].find("\n}\n").expect("end of fn");

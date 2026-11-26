@@ -48,7 +48,7 @@ fn the_save_date_is_recorded_with_the_wrap_and_rolled_back_with_it() {
 
 #[test]
 fn the_recovery_save_command_asks_for_the_password_before_the_file_dialog() {
-    let src = include_str!("../vault.rs");
+    let src = vault_source();
     let start = src.find("pub(crate) async fn secret_recovery_save").expect("command");
     let body = &src[start..];
     let reauth = body.find("secret_reauth(").expect("re-auth step");

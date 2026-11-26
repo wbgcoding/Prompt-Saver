@@ -372,18 +372,10 @@ fn a_backup_password_sealed_for_another_user_does_not_count_as_set() {
     assert_eq!(stored_backup_password(&store), None);
     store.settings.ui_texts.insert(BACKUP_PW_KEY.into(), enc_str("hunter2"));
     assert_eq!(stored_backup_password(&store).as_deref(), Some("hunter2"));
-    let src = include_str!("../vault.rs");
+    let src = vault_source();
     let cmd = &src[src.find("fn has_backup_password").unwrap()..];
     let cmd = &cmd[..cmd.find("\n}").unwrap()];
     assert!(cmd.contains("stored_backup_password(&store).is_some()"), "the command must use the readable check");
-}
-
-// The checks below compare multi-line source text; a checkout with Windows line endings
-// must read the same as one with Unix endings.
-macro_rules! source {
-    ($path:literal) => {
-        include_str!($path).replace("\r\n", "\n")
-    };
 }
 
 fn fn_body<'a>(src: &'a str, signature: &str) -> &'a str {
@@ -394,7 +386,7 @@ fn fn_body<'a>(src: &'a str, signature: &str) -> &'a str {
 
 #[test]
 fn password_backups_run_the_kdf_off_the_runtime() {
-    let src = source!("../vault.rs");
+    let src = vault_source();
     let export = fn_body(&src, "async fn export_all(");
     let spawn = export.find("spawn_blocking").expect("export_all spawns a blocking worker");
     let encrypt = export.find("backup_encrypt(").expect("export_all encrypts");

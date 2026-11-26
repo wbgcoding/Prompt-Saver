@@ -51,7 +51,7 @@ fn import_export_source() -> String {
     .replace("\r\n", "\n")
 }
 
-// Prompts live in several part files; source-text checks read them as one text.
+// Prompts and the vault live in several part files; source-text checks read them as one text.
 fn prompts_source() -> String {
     [
         include_str!("../prompts_crud.rs"),
@@ -61,6 +61,19 @@ fn prompts_source() -> String {
         include_str!("../prompts_examples.rs"),
         include_str!("../prompts_versions.rs"),
         include_str!("../prompts_batch.rs"),
+    ]
+    .concat()
+    .replace("\r\n", "\n")
+}
+
+fn vault_source() -> String {
+    [
+        include_str!("../vault_backup.rs"),
+        include_str!("../vault_secret.rs"),
+        include_str!("../vault_session.rs"),
+        include_str!("../vault_unlock.rs"),
+        include_str!("../vault_export.rs"),
+        include_str!("../vault_import.rs"),
     ]
     .concat()
     .replace("\r\n", "\n")

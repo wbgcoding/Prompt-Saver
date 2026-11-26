@@ -1114,7 +1114,7 @@ fn import_truncates_an_over_long_note_on_a_char_boundary() {
 
 #[test]
 fn backup_export_writers_use_the_strict_replace() {
-    let src = include_str!("../vault.rs");
+    let src = vault_source();
     assert!(!src.contains("write_bytes_atomic(&path"), "a backup export must not fall back to an in-place write");
     // The two backup exports; the recovery key file goes through its own temp-and-rename step.
     assert_eq!(src.matches("write_bytes_atomic_strict(&path").count(), 2);
@@ -1125,7 +1125,7 @@ fn backup_export_writers_use_the_strict_replace() {
 fn user_picked_exports_never_write_in_place() {
     for (name, src) in [
         ("import_export.rs", import_export_source().as_str()),
-        ("vault.rs", include_str!("../vault.rs")),
+        ("vault.rs", vault_source().as_str()),
         ("stats.rs", include_str!("../stats.rs")),
     ] {
         assert!(!src.contains("fs::write(&path"), "{name} writes a user-picked file in place instead of through write_bytes_atomic");
@@ -1232,7 +1232,7 @@ fn a_read_only_data_folder_unpacks_snapshots_into_the_local_temp_folder() {
 // a refused import has to put the previous settings' history back with them.
 #[test]
 fn a_refused_import_reloads_the_pick_history_from_the_restored_settings() {
-    let src = include_str!("../vault.rs").replace("\r\n", "\n");
+    let src = vault_source();
     let run = &src[src.find("pub(crate) fn run_import(").unwrap()..];
     let rollback = &run[run.find("if !persist(store").unwrap()..];
     let rollback = &rollback[..rollback.find("return Err(\"save-failed\"").unwrap()];
