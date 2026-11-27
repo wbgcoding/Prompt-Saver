@@ -20,16 +20,32 @@ const problems = [];
 function check(label, ok, detail) {
   if (!ok) problems.push(label + (detail === undefined ? "" : ": " + detail));
 }
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-// A gap of about `ms` that keeps the event loop turning (a plain setTimeout of 2 ms lasts ~15 ms
-// on Windows, which would stretch 20 calls over several coalescing windows).
-async function gap(ms) {
-  const end = performance.now() + ms;
-  while (performance.now() < end) await new Promise((r) => setImmediate(r));
+// A virtual clock instead of real timers: the arrivals are spaced on it, so a loaded machine that
+// stalls this process cannot stretch a burst across several coalescing windows. Timers fire in
+// due order while the clock advances.
+function makeClock() {
+  const clock = {
+    now: 0,
+    queue: [],
+    setTimeout(fn, ms) { clock.queue.push({ at: clock.now + (ms || 0), fn }); return clock.queue.length; },
+    advance(ms) {
+      const target = clock.now + ms;
+      for (;;) {
+        const due = clock.queue.filter((t) => t.at <= target).sort((x, y) => x.at - y.at)[0];
+        if (!due) break;
+        clock.queue.splice(clock.queue.indexOf(due), 1);
+        clock.now = due.at;
+        due.fn();
+      }
+      clock.now = target;
+    },
+  };
+  return clock;
 }
 
-// `timers` = null: real timers. An array: setTimeout only records the callback (for timing one paint).
-function makeSandbox(waiting, promptCount, timers) {
+// The sandbox runs on a virtual clock: `clock.advance(ms)` moves time and fires due timers.
+function makeSandbox(waiting, promptCount) {
+  const clock = makeClock();
   const prompts = [];
   for (let i = 0; i < promptCount; i++) prompts.push({ id: "p" + i });
   const rows = [];
@@ -49,42 +65,41 @@ function makeSandbox(waiting, promptCount, timers) {
     libThumbCache: new Map(), journalThumbCache: new Map(),
     fitAllTiles() { state.fits++; },
     document: { querySelectorAll() { state.paints++; return rows; } },
-    setTimeout: timers ? (fn) => { timers.push(fn); return 0; } : setTimeout,
+    setTimeout: clock.setTimeout,
   };
   const ctx = vm.createContext(sb);
   // Module-level state of tiles.js that sits outside the extracted function.
   const m = /const IMAGE_PAINT_MS = \d+;/.exec(src);
   const prefix = "let imagePaintQueued = false;\n" + (m ? m[0] : "const IMAGE_PAINT_MS = 40;") + "\n";
   vm.runInContext(prefix + extract("scheduleImagePaint") + "\nthis.scheduleImagePaint = scheduleImagePaint;", ctx);
-  return { ctx, state };
+  return { ctx, state, clock };
 }
 
 (async () => {
   try {
     // Rows only: 20 arrivals 2 ms apart (inside one window), then settle.
     {
-      const { ctx, state } = makeSandbox(300, 1500, null);
-      for (let i = 0; i < 20; i++) { ctx.scheduleImagePaint(); await gap(2); }
-      await sleep(100);
+      const { ctx, state, clock } = makeSandbox(300, 1500);
+      for (let i = 0; i < 20; i++) { ctx.scheduleImagePaint(); clock.advance(2); }
+      clock.advance(100);
       check("rows only: fitAllTiles never runs", state.fits === 0, "ran " + state.fits + " times");
       check("a burst inside one window paints at most twice", state.paints >= 1 && state.paints <= 2, "painted " + state.paints + " times");
       check("every waiting row got its replacement", state.rows.every((r) => r.replaced), "some rows were not replaced");
     }
     // A tile is replaced: the refit happens once.
     {
-      const { ctx, state } = makeSandbox(3, 10, null);
+      const { ctx, state, clock } = makeSandbox(3, 10);
       state.rows[0].classList = { contains: (c) => c === "tile" };
       ctx.scheduleImagePaint();
-      await sleep(100);
+      clock.advance(100);
       check("a replaced tile triggers one refit", state.fits === 1, "ran " + state.fits + " times");
     }
     // Perf note: one paint with 300 waiting elements and 1,500 prompts.
     {
-      const timers = [];
-      const { ctx } = makeSandbox(300, 1500, timers);
+      const { ctx, clock } = makeSandbox(300, 1500);
       ctx.scheduleImagePaint();
       const t0 = performance.now();
-      timers[0]();
+      clock.queue[0].fn();
       console.log("info: one paint, 300 waiting x 1500 prompts: " + (performance.now() - t0).toFixed(2) + " ms");
     }
   } catch (e) {
