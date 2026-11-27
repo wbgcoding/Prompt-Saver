@@ -139,6 +139,7 @@ INDEX_PROBE = """
     await keyboardCheck(document.getElementById('library-sort'), 'library sort');
     // Screenshot editor: the text tool builds selects through a helper.
     const TINY_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+    await window.__CAPTURE_READY__;
     window.__FIRE__('snip-captured', { data_url: TINY_PNG, path: '', name: 'test.png' });
     await until(() => { const e = document.getElementById('snip-edit'); return e && !e.classList.contains('hidden'); }, 60);
     await sleep(200);

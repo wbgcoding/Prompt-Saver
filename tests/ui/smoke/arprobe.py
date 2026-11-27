@@ -43,6 +43,7 @@ const dragTo = async (tile, tx, ty) => {
 };
 const endDrag = async (x, y) => { ptr('pointerup', x, y, window); await sleep(300); };
 const bootReady = async () => {
+  await window.__CAPTURE_READY__;
   await until(() => document.querySelectorAll('#grid .tile').length > 0, 200);
   const cm = document.getElementById('confirm-modal');
   for (let i = 0; i < 60 && !visible(cm); i++) await sleep(50);

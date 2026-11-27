@@ -1820,3 +1820,16 @@ window.__TAURI__ = {
   webviewWindow: { getCurrentWebviewWindow: () => noopWindow },
 };
 window.__TAURI__.invoke = window.__TAURI__.core.invoke;
+
+// The app loads the capture UI on first use. Probes fire capture results right after
+// boot with short fixed waits, so the main window preloads it here once the capture
+// switch reads on; a probe that checks the lazy load itself sets __KEEP_CAPTURE_LAZY__.
+window.__CAPTURE_READY__ = (async () => {
+  await new Promise((resolve) => document.addEventListener("DOMContentLoaded", resolve, { once: true }));
+  if (window.__KEEP_CAPTURE_LAZY__ || !document.getElementById("snip-btn")) return;
+  const loader = await import("./captureUi.js");
+  for (let i = 0; i < 100 && !loader.captureUi; i++) {
+    await loader.ensureCaptureUi();
+    if (!loader.captureUi) await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+})().catch((e) => (window.__SMOKE_ERRORS__ = window.__SMOKE_ERRORS__ || []).push("capture preload: " + e));

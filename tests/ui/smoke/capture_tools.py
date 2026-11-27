@@ -6,7 +6,7 @@ def run(browser, tmp):
     probe = make_ar_probe(browser, tmp)
     return probe("capture-tools", "capture tools: disabled boot, live enable and live disable",
                  "index", "1000x780",
-                 '<script>window.__SEED_SETTINGS__ = { ui_flags: { captureTools: false, cameraRecord: true } };</script>\n', r"""
+                 '<script>window.__KEEP_CAPTURE_LAZY__ = true; window.__SEED_SETTINGS__ = { ui_flags: { captureTools: false, cameraRecord: true } };</script>\n', r"""
     await bootReady();
     const byId = (id) => document.getElementById(id);
     const shown = (el) => !!el && el.getClientRects().length > 0;
