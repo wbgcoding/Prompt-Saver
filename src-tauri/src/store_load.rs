@@ -207,10 +207,8 @@ pub(crate) fn drop_saved_leftovers(dir: &Path, kinds: &[&'static str]) {
     }
     for (kind, file) in [("prompts", "prompts.json"), ("settings", "settings.json")] {
         let path = dir.join(file);
-        if kinds.contains(&kind) && pending.contains(&path) {
-            if remove_leftover(&path) {
-                pending.retain(|f| *f != path);
-            }
+        if kinds.contains(&kind) && pending.contains(&path) && remove_leftover(&path) {
+            pending.retain(|f| *f != path);
         }
     }
 }
