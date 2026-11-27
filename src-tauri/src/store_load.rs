@@ -223,6 +223,13 @@ pub(crate) fn report_startup_failures(failures: &[(&'static str, String)], emit:
     }
 }
 
+// Default settings standing in for those of an existing install: the retention defaults of a
+// fresh install and its newest-first history must not apply, so the old behaviour is kept once.
+pub(crate) fn mark_existing_install(settings: &mut Settings) {
+    settings.retention_defaults_v2 = false;
+    settings.history_sort_seeded = false;
+}
+
 // A refused startup settings write is owed like any collected change: the flush tick retries it
 // after the back-off and writes the loaded block (the file's content), which then removes the
 // leftover. Prompts are retried by their own pending write.
@@ -381,7 +388,7 @@ fn load_store_inner(app: &AppHandle) -> Store {
         if settings_unreadable
             || (settings_defaulted && (!prompts.is_empty() || copy_log_has_rows(&conn)))
         {
-            settings.retention_defaults_v2 = false;
+            mark_existing_install(&mut settings);
         }
         let pin_retention = !settings.retention_defaults_v2;
         settings.migrate();
