@@ -43,7 +43,7 @@ pub(crate) use activate::*;
 // hotkey sync (it has its own conflict invariants); conflicts resolve as "whichever side
 // changed since the last successful sync wins this cycle, the other is retried next".
 // Worst case a change waits one poll interval. Several instances sharing one folder are
-// exercised by the two-instance rig in tests/md_sync_multi.rs (crashes, clock skew, locks,
+// exercised by the two-instance rig in tests/md_sync_multi_common.rs and the md_sync_* files (crashes, clock skew, locks,
 // deletes, renames).
 pub(crate) const SYNC_POLL_SECS: u64 = 5;
 

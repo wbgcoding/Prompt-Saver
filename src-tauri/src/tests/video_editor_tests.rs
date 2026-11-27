@@ -567,7 +567,7 @@ fn an_odd_sized_source_exports_to_mp4_once_an_edit_forces_a_re_encode() {
         src_path: src.to_string_lossy().to_string(),
         dest_path: dest.to_string_lossy().to_string(),
         ops: vec![crate::video_graph::EditOp::Speed { rate: 1.0, pitch: None }],
-        source: super::video::test_graph_source(1000, 65, 47, false),
+        source: super::video_common::test_graph_source(1000, 65, 47, false),
         lossless_copy: false,
         copy_audio: CopyAudio::All,
         lossless_quality: false,
@@ -578,11 +578,11 @@ fn an_odd_sized_source_exports_to_mp4_once_an_edit_forces_a_re_encode() {
         total_ms: 1000,
     };
     let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
-    super::video::run_editor_export(&ffmpeg, &src, &dest, &req, my_gen, |_| {}).expect("an odd source exports");
+    super::video_common::run_editor_export(&ffmpeg, &src, &dest, &req, my_gen, |_| {}).expect("an odd source exports");
     // The no-graph re-encode takes the same fix through -vf.
     let req2 = ExportRequest { ops: Vec::new(), dest_path: dir.join("out2.mp4").to_string_lossy().to_string(), ..req };
     let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
-    super::video::run_editor_export(&ffmpeg, &src, &dir.join("out2.mp4"), &req2, my_gen, |_| {}).expect("an odd source exports without a graph");
+    super::video_common::run_editor_export(&ffmpeg, &src, &dir.join("out2.mp4"), &req2, my_gen, |_| {}).expect("an odd source exports without a graph");
     let _ = fs::remove_dir_all(&dir);
 }
 

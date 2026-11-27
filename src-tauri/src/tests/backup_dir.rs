@@ -30,8 +30,8 @@ fn backups_dir_uses_an_existing_chosen_folder() {
 fn moving_snapshots_carries_only_snapshot_folders() {
     let old = bdir_scratch("move-old");
     let new = bdir_scratch("move-new");
-    diff_writes::fake_snapshot(&old, "2026-01-01_10-00-00");
-    diff_writes::fake_snapshot(&old, "2026-01-02_10-00-00");
+    diff_writes_common::fake_snapshot(&old, "2026-01-01_10-00-00");
+    diff_writes_common::fake_snapshot(&old, "2026-01-02_10-00-00");
     fs::write(old.join("notes.txt"), b"mine").unwrap();
     fs::create_dir_all(old.join("not a snapshot")).unwrap();
 
@@ -50,9 +50,9 @@ fn moving_snapshots_carries_only_snapshot_folders() {
 fn moving_snapshots_never_overwrites_a_snapshot_of_the_same_name() {
     let old = bdir_scratch("move-clash-old");
     let new = bdir_scratch("move-clash-new");
-    diff_writes::fake_snapshot(&old, "2026-01-01_10-00-00");
-    diff_writes::fake_snapshot(&old, "2026-01-02_10-00-00");
-    diff_writes::fake_snapshot(&new, "2026-01-01_10-00-00");
+    diff_writes_common::fake_snapshot(&old, "2026-01-01_10-00-00");
+    diff_writes_common::fake_snapshot(&old, "2026-01-02_10-00-00");
+    diff_writes_common::fake_snapshot(&new, "2026-01-01_10-00-00");
     fs::write(new.join("2026-01-01_10-00-00").join(BACKUP_DB_GZ), b"theirs").unwrap();
 
     let outcome = move_snapshots(&old, &new);
@@ -73,7 +73,7 @@ fn moving_snapshots_from_a_missing_folder_moves_nothing() {
 #[test]
 fn moving_snapshots_into_themselves_is_refused() {
     let old = bdir_scratch("move-nest-old");
-    diff_writes::fake_snapshot(&old, "2026-01-01_10-00-00");
+    diff_writes_common::fake_snapshot(&old, "2026-01-01_10-00-00");
     assert!(!backup_dir_change_allowed(&old, &old.join("inner")), "a folder inside the old one would swallow it");
     assert!(!backup_dir_change_allowed(&old, &old));
     let other = bdir_scratch("move-nest-other");

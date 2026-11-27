@@ -2,7 +2,7 @@
 // variable window width, recording folder file rules, grid placement and folder
 // normalising, and the small store codecs.
 
-use super::hotkeys_2::{test_tile_folder, test_view};
+use super::hotkeys_common::{test_tile_folder, test_view};
 use super::util_helpers::util_dir;
 use super::*;
 

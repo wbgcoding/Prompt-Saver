@@ -555,7 +555,7 @@ fn a_synced_prompt_with_a_foreign_attachment_path_is_marked_untrusted() {
     incoming.file_path = foreign.clone();
     let content = prompt_to_md(&incoming, &SyncPlacement::default());
     let mut store = sync_apply_store(Vec::new(), Vec::new());
-    store.settings.views.push(super::hotkeys_2::test_view("v1"));
+    store.settings.views.push(super::hotkeys_common::test_view("v1"));
     store.settings.active_view = "v1".to_string();
     let (changed, settings_changed) = crate::md_sync::sync_poll_apply(
         &mut store,
