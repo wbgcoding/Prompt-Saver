@@ -25,7 +25,7 @@ SECTION = """\
     if (pickBtn) {
       pickBtn.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
       await sleep(150);
-      const pop = document.querySelector('.pick-history-pop');
+      const pop = document.getElementById('pick-history-pop');
       const rows = pop ? [...pop.querySelectorAll('.pick-history-row')] : [];
       if (rows.length !== 2) {
         out.errors.push('19: the pick-history popover shows ' + rows.length + ' entries instead of 2');
@@ -46,7 +46,7 @@ SECTION = """\
       await sleep(120);
       document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
       await sleep(120);
-      if (!document.querySelector('.pick-history-pop').classList.contains('hidden')) {
+      if (!document.getElementById('pick-history-pop').classList.contains('hidden')) {
         out.errors.push('19: clicking outside the pick-history popover did not close it');
       }
     }

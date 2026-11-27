@@ -1083,6 +1083,7 @@ export function bindCapture() {
 }
 
 export function wireCapture() {
+  pickHistoryPop.id = "pick-history-pop";
   pickHistoryPop.className = "pick-history-pop hidden";
   document.body.appendChild(pickHistoryPop);
   document.addEventListener("pointerdown", (e) => {
