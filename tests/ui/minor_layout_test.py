@@ -9,6 +9,8 @@ Boots the real index.html against tests/ui/tauri_stub.js in headless Chromium an
     fade on the edge that has more content, the active tab scrolled into view when the
     menu opens and when a tab is chosen,
   * expert menu search field at 680 px (German): the whole placeholder is visible,
+  * large Windows text (1.5) at 680x460: the settings dialog stays in the window and the
+    backup overview cards do not clip their values,
   * settings System section at 680 px: one line, every item centred on it,
   * expert menu cards: two grid tracks at 880 px, one at 680 px, groups drawn as cards,
   * grid tile names at 880x600 and 680x460: every name of the demo tiles shares one font
@@ -418,6 +420,34 @@ FOLDER_NAMES = """
 </script>
 """
 
+# Large Windows text at the minimum window: the backup overview cards drop to fewer columns
+# instead of clipping their values, and the settings dialog stays inside the window.
+TEXT_SCALE = """
+<script>
+(async () => {""" + COMMON + """
+  try {
+    document.documentElement.style.setProperty('--text-scale', '1.5');
+    await until(() => $('gear'));
+    await sleep(500);
+    $('gear').click();
+    await sleep(400);
+    const m = document.querySelector('#settings .modal').getBoundingClientRect();
+    if (m.left < -1 || m.right > innerWidth + 1) errs.push('text-scale: the settings dialog leaves the window (' + Math.round(m.left) + '..' + Math.round(m.right) + ' of ' + innerWidth + ')');
+    $('settings-backup-btn').click();
+    await sleep(700);
+    const cards = [...document.querySelectorAll('#backup-panel .backup-overview-cards .stat-card')];
+    if (cards.length < 4) errs.push('text-scale: expected the 4 overview cards, found ' + cards.length);
+    for (const c of cards) {
+      for (const el of c.children) {
+        if (el.scrollWidth > el.clientWidth + 1) errs.push('text-scale: "' + el.textContent.trim() + '" is clipped in its overview card');
+      }
+    }
+  } catch (e) { errs.push('probe: ' + e.message); }
+  finish();
+})();
+</script>
+"""
+
 # (name, probe, width, height, UI language)
 CASES = (
     ("tag-manager", TAG_MANAGER, MIN_W, 800, "de"),
@@ -425,6 +455,7 @@ CASES = (
     ("expert-strip", EXPERT_STRIP, MIN_W, 800, "de"),
     ("expert-search", EXPERT_SEARCH, MIN_W, 800, "de"),
     ("about", ABOUT, MIN_W, 800, "en"),
+    ("text-scale", TEXT_SCALE, MIN_W, 460, "en"),
     ("expert-cards-wide", EXPERT_CARDS.replace("__TRACKS__", "2"), 880, 600, "en"),
     ("expert-cards-narrow", EXPERT_CARDS.replace("__TRACKS__", "1"), 680, 460, "en"),
     ("tile-names-wide", TILE_NAMES, 880, 600, "en"),

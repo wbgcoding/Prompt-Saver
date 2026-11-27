@@ -210,7 +210,7 @@ body:has(#snip-edit:not(.hidden)) #confirm-modal.overlay { z-index: 95; }
    follow-up) over the still-open editor. */
 body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal).overlay { z-index: 94; }
 .modal {
-  width: min(520px, 92vw);
+  width: min(37.1428571rem, 92vw);
   max-height: var(--modal-max-vh, 88vh);
   overflow-y: auto;
   /* Reserve the gutter only when a scrollbar is actually shown. A stable gutter on
@@ -228,7 +228,7 @@ body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal).over
   animation: pop-in var(--transition);
 }
 /* Compact popups (e.g. the view name dialog). */
-.modal-narrow { width: min(380px, 92vw); }
+.modal-narrow { width: min(27.1428571rem, 92vw); }
 /* Prompt library always fills the window height (small even margin), so its
    size never jumps with the number of prompts; the list scrolls inside. */
 /* `hidden auto`, not `hidden`: on a short window the head + filter rows alone can eat
@@ -276,10 +276,10 @@ body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal).over
    the popup (content scrolls inside instead). */
 /* Settings sizes to its content (no dead space on a tall window) but never taller than
    the window; the inner body scrolls when it would overflow. Centred by the overlay. */
-#settings .modal { width: min(760px, 94vw); height: auto; max-height: calc(100vh - 24px); }
+#settings .modal { width: min(54.2857143rem, 94vw); height: auto; max-height: calc(100vh - 24px); container: setm / inline-size; }
 /* Expert page: the dialog grows with the window, the groups flow into as many columns as fit
    (see #expert-flags); a narrow window keeps the single column. */
-#settings.expert-active .modal { width: min(1280px, 96vw); }
+#settings.expert-active .modal { width: min(91.4285714rem, 96vw); }
 /* Labels/headings in settings aren't selectable (accidental selection looked odd);
    the actual editable fields stay selectable. */
 #settings { user-select: none; }
@@ -288,7 +288,7 @@ body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal).over
    possible; the textarea grows to take all the free space. */
 #modal.tall .modal { height: var(--full-modal-h); max-height: var(--full-modal-h); }
 /* Rotation replaces the textarea with a short list: the box hugs it instead of staying tall. */
-#modal.tall .modal:has(#modal-rotate-list:not(.hidden)) { height: auto; width: min(640px, 92vw); }
+#modal.tall .modal:has(#modal-rotate-list:not(.hidden)) { height: auto; width: min(45.7142857rem, 92vw); }
 #modal.tall .modal-text { flex: 1 1 auto; min-height: var(--ta-fit, 120px); max-height: none; resize: none; }
 /* With the version history open the textarea must stop hogging the height, or the
    expanded list + Save row get pushed out of reach on short windows. Cap it and let
@@ -350,7 +350,7 @@ body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal).over
 /* Three equal columns over the full content width, every control as tall as the inputs. */
 .modal-rotate-controls-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; gap: 8px; }
 .modal-rotate-controls-row > * { min-width: 0; width: 100%; box-sizing: border-box; padding: 10px 4px; font-size: 0.92857143rem; text-align: center; text-align-last: center; line-height: normal; }
-.modal-rotate-controls-row > .ghost-btn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.modal-rotate-controls-row > .ghost-btn { overflow: hidden; overflow-wrap: anywhere; }
 /* The saved position and the reset button: one muted line under the controls. */
 .modal-rotate-status { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: -2px; }
 .modal-rotate-status:not(:has(> :not(.hidden))) { display: none; }
@@ -543,14 +543,14 @@ body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal).over
 }
 .pin-toggle.active:hover { color: var(--accent-fg); background: var(--accent); filter: brightness(1.08); }
 /* Quick voice settings: the right-click menu of the microphone buttons. */
-.ctx.voice-pop { width: 320px; max-width: calc(100vw - 12px); padding: 10px 12px; gap: 8px; z-index: 90; }
+.ctx.voice-pop { width: 22.8571429rem; max-width: calc(100vw - 12px); padding: 10px 12px; gap: 8px; z-index: 90; }
 .voice-pop-title { font-weight: 600; font-size: 0.92857143rem; }
 .voice-pop .field { margin: 0; }
 /* Narrow box: the label sits above the field, same as paired expert rows. */
 .voice-pop .field.expert-dropdown-row { flex-direction: column; align-items: stretch; }
 .voice-pop .field.expert-dropdown-row .expert-select { align-self: stretch; width: 100%; flex: 0 0 auto; }
 /* The engine choice with the model manager button on its right. */
-.voice-pop-engine-line { display: flex; align-items: stretch; gap: 8px; }
+.voice-pop-engine-line { display: flex; align-items: stretch; gap: 8px; min-width: 0; max-width: 100%; }
 .voice-pop .field.expert-dropdown-row .voice-pop-engine-line .expert-select { flex: 1 1 auto; width: auto; min-width: 0; }
 .voice-pop .voice-pop-engine-line .voice-pop-models { flex: 0 0 auto; white-space: nowrap; }
 /* The dot where recognized text will land; the global reduced-motion rule makes it static. */

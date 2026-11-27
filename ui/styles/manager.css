@@ -11,6 +11,8 @@ body.mm-body {
   height: 100vh;
   overflow: hidden;
   user-select: none;
+  /* The width thresholds below are in rem, so the layout follows the Windows text size. */
+  container: mm / inline-size;
 }
 .mm-body .hidden { display: none !important; }
 .mm-spacer { flex: 1 1 auto; }
@@ -25,8 +27,8 @@ body.mm-body {
   flex: 0 0 auto;
   min-width: 0;
 }
-.mm-title { font-size: 1.07142857rem; font-weight: 700; white-space: nowrap; }
-.mm-kind { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-2); }
+.mm-title { font-size: 1.07142857rem; font-weight: 700; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mm-kind { display: inline-flex; flex: 0 0 auto; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-2); }
 .mm-kind button {
   padding: 4px 12px;
   border: none;
@@ -36,6 +38,7 @@ body.mm-body {
   font: inherit;
   font-size: 0.85714286rem;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
 }
 .mm-kind button:hover { color: var(--fg); }
@@ -53,8 +56,8 @@ body.mm-body {
 }
 .mm-search {
   flex: 1 1 auto;
-  min-width: 60px;
-  max-width: 320px;
+  min-width: 4.28571429rem;
+  max-width: 22.8571429rem;
   padding: 6px 10px;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -66,7 +69,9 @@ body.mm-body {
 }
 .mm-search:focus { outline: none; border-color: var(--accent); }
 .mm-field { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85714286rem; color: var(--muted); flex: 0 1 auto; min-width: 0; white-space: nowrap; }
-#mm-format { min-width: 58px; }
+#mm-format { min-width: 4.14285714rem; }
+/* The sort choices are the longest option texts; they get more room than the filters. */
+#mm-sort { max-width: 13.2857143rem; }
 .mm-field select {
   padding: 5px 8px;
   border: 1px solid var(--border);
@@ -75,11 +80,12 @@ body.mm-body {
   color: var(--fg);
   font: inherit;
   font-size: 0.85714286rem;
-  max-width: 112px;
+  max-width: 8rem;
   min-width: 0;
 }
-/* Narrow window: the field names give way to tooltips so every control stays on one row. */
-@media (max-width: 800px) {
+/* Narrow window: the field names give way to tooltips so every control stays on one row;
+   below the smallest window at the normal text size the row may wrap instead of clipping. */
+@container mm (max-width: 57.1428572rem) {
   .mm-field > span {
     position: absolute;
     width: 1px;
@@ -88,6 +94,10 @@ body.mm-body {
     clip-path: inset(50%);
     white-space: nowrap;
   }
+}
+@container mm (max-width: 45rem) {
+  .mm-toolbar { flex-wrap: wrap; }
+  .mm-field select { max-width: 100%; }
 }
 .mm-note {
   padding: 4px 14px;
