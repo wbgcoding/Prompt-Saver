@@ -70,6 +70,8 @@ body.mm-body {
 .mm-search:focus { outline: none; border-color: var(--accent); }
 .mm-field { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85714286rem; color: var(--muted); flex: 0 1 auto; min-width: 0; white-space: nowrap; }
 #mm-format { min-width: 4.14285714rem; }
+/* The sort choices are the longest option texts; they get more room than the filters. */
+#mm-sort { max-width: 13.2857143rem; }
 .mm-field select {
   padding: 5px 8px;
   border: 1px solid var(--border);
