@@ -470,7 +470,7 @@ SECTION = """\
       // The dialog opens with a short scale-in animation. On a loaded machine it can still be
       // running when the rects are read, which shows up as a 7 to 14 px shift of every edge.
       // Finish it first so both reads see the settled layout.
-      const settle = () => { try { document.getAnimations().forEach((a) => a.finish()); } catch (e) {} };
+      const settle = () => { for (const a of document.getAnimations()) { try { a.finish(); } catch (e) {} } };
       settle();
       const scroll = box.scrollTop;
       const before = pv.getBoundingClientRect();

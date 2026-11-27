@@ -93,7 +93,7 @@ CHROME_CANDIDATES = [
 # start state in virtual time and can tick between reads), wait for fonts, then measure.
 RUN = """
 function run() {
-  try { document.getAnimations().forEach((a) => a.finish()); } catch (e) {}
+  for (const a of document.getAnimations()) { try { a.finish(); } catch (e) {} }
   measure();
 }
 (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(run, run);

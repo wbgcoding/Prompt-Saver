@@ -247,7 +247,7 @@ as `--jobs`.
 ### Flake rules (found by running the suite under load)
 - Never wait on frame production in a virtual-time suite; layout reads are synchronous. A CSS
   animation sits at its start state under virtual time and can still tick between two reads, so a
-  probe that compares two rects calls `document.getAnimations().forEach((a) => a.finish())` first.
+  probe that compares two rects finishes every animation first, each in its own try (an endless one throws on `finish()` and would stop a shared loop before the dialog animation).
 - A probe that switches the UI language at run time lists the target language in `LANG_PRELOADS`
   (`tests/ui/smoke/harness.py`): a dynamic `import()` that is not preloaded can fail to resolve
   under virtual time and the page then never reports ("no probe result"). The probe runner names
