@@ -1337,7 +1337,7 @@ export default {
     syncStatsNever: "încă nu",
     syncStatsJustNow: "chiar acum",
     syncStatsMinsAgo: "acum {n} min.",
-    syncStatsLoading: "Se citește folderul...",
+    syncStatsLoading: "Se citește folderul…",
     syncStatsNoFolder: "folderul nu a putut fi citit",
     copy: "Copiază",
     flagCloseAfterCopy: "Închide biblioteca după copiere",

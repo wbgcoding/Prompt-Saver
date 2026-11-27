@@ -1337,7 +1337,7 @@ export default {
     syncStatsNever: "尚未",
     syncStatsJustNow: "刚刚",
     syncStatsMinsAgo: "{n} 分钟前",
-    syncStatsLoading: "正在读取文件夹...",
+    syncStatsLoading: "正在读取文件夹…",
     syncStatsNoFolder: "无法读取文件夹",
     copy: "复制",
     flagCloseAfterCopy: "复制后关闭库",

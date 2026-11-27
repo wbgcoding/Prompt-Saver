@@ -1337,7 +1337,7 @@ export default {
     syncStatsNever: "ainda não",
     syncStatsJustNow: "agora mesmo",
     syncStatsMinsAgo: "há {n} min",
-    syncStatsLoading: "Lendo a pasta...",
+    syncStatsLoading: "Lendo a pasta…",
     syncStatsNoFolder: "não foi possível ler a pasta",
     copy: "Copiar",
     flagCloseAfterCopy: "Fechar a biblioteca após copiar",
