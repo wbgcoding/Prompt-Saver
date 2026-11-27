@@ -127,3 +127,44 @@ fn fresh_install_history_is_newest_first() {
     old.migrate();
     assert!(!old.ui_texts.contains_key("journalSort"));
 }
+
+#[test]
+fn headless_writes_are_refused_while_a_leftover_json_file_waits() {
+    let _g = DdlockGuard::capture();
+    let dir = cli_store_fixture("cli-leftover-json", "old", &Settings::default());
+    for file in ["prompts.json", "settings.json"] {
+        fs::write(dir.join(file), "x").unwrap();
+        assert_eq!(cli_run(&dir, &["edit", "p1", "--text", "new", "--yes"]), 3, "{file} waits for the app");
+        assert_eq!(cli_run(&dir, &["settings", "set", "theme", "dark", "--yes"]), 3, "{file}");
+        assert_eq!(cli_run(&dir, &["get", "p1"]), 0, "a read still works");
+        assert_eq!(cli_run(&dir, &["list"]), 0);
+        fs::remove_file(dir.join(file)).unwrap();
+    }
+    assert_eq!(cli_run(&dir, &["edit", "p1", "--text", "new", "--yes"]), 0, "nothing waits any more");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_recent_sort_from_the_old_select_still_gets_the_grouping() {
+    // 3.1.0 stored "recent" once the select was touched, and grouped that mode on its own.
+    let mut recent: Settings = serde_json::from_str(r#"{"ui_texts":{"journalSort":"recent"}}"#).unwrap();
+    recent.migrate();
+    assert_eq!(recent.ui_texts.get("journalSort").map(String::as_str), Some("grouped"));
+    let mut used: Settings = serde_json::from_str(r#"{"ui_texts":{"journalSort":"used"}}"#).unwrap();
+    used.migrate();
+    assert_eq!(used.ui_texts.get("journalSort").map(String::as_str), Some("used"));
+    let mut off: Settings =
+        serde_json::from_str(r#"{"ui_flags":{"historyGrouped":false},"ui_texts":{"journalSort":"recent"}}"#).unwrap();
+    off.migrate();
+    assert_eq!(off.ui_texts.get("journalSort").map(String::as_str), Some("recent"));
+}
+
+#[test]
+fn defaults_standing_in_for_an_existing_install_keep_the_grouped_history() {
+    // A settings row missing next to existing data is read as the defaults of a fresh install.
+    let mut fresh = Settings::default();
+    mark_existing_install(&mut fresh);
+    assert!(!fresh.retention_defaults_v2);
+    fresh.migrate();
+    assert_eq!(fresh.ui_texts.get("journalSort").map(String::as_str), Some("grouped"));
+}

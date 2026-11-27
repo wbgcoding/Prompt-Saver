@@ -1351,6 +1351,29 @@ pub(crate) async fn restore_backup(app: AppHandle, name: String, keep: usize, sc
     app.restart();
 }
 
+// A prompts.json / settings.json beside the database holds edits from before the restore. Left
+// there, the next launch would reconcile it over the restored rows (and the text-recognition
+// reload inside the restore would already), so the file of each restored half is renamed aside,
+// never deleted, and is no longer owed a removal.
+pub(crate) fn set_aside_restored_leftovers(dir: &Path, scope: &str) {
+    for (kind, file, restored) in [
+        ("prompts", "prompts.json", scope != "settings"),
+        ("settings", "settings.json", scope != "data"),
+    ] {
+        let path = dir.join(file);
+        if restored && path.exists() {
+            let aside = dir.join(format!("{file}.pre-restore-{}", now_ms()));
+            log_err("backups set aside leftover", fs::rename(&path, aside));
+        }
+        if restored {
+            drop_saved_leftovers(dir, &[kind]);
+            if kind == "prompts" {
+                drop_saved_leftovers(dir, &["trash"]);
+            }
+        }
+    }
+}
+
 // Everything a restore does except the relaunch. The command line and the receiver call this,
 // answer their caller, and only then restart: a restart inside the call drops the connection
 // before any answer is written, and a script would read a working restore as a failure.
@@ -1403,6 +1426,7 @@ pub(crate) fn restore_backup_core(app: AppHandle, state: State<'_, Db>, name: St
             log_err("backups remove file staged", fs::remove_file(&staged));
             result?;
         }
+        set_aside_restored_leftovers(&dir, &scope);
         // Every prompt row on disk now comes from the backup. The relaunch rebuilds the store anyway,
         // but a write slipping in before it must not trust any of the old hashes.
         store.forget_written_rows();

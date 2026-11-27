@@ -64,10 +64,12 @@ impl Settings {
         }
         // The copy history used to be grouped by prompt unless its switch was off; the switch is
         // gone and the history sort field took its place with newest first as the default. A store
-        // from before that keeps its grouping once, unless a sort was already picked. Runs before
-        // the removal below drops the old flag.
+        // from before that keeps its grouping once, unless a sort other than the old "recent" was
+        // picked (the old select stored "recent", which the grouping covered on its own). Runs
+        // before the removal below drops the old flag.
         if !self.history_sort_seeded {
-            if self.ui_flags.get("historyGrouped") != Some(&false) && !self.ui_texts.contains_key("journalSort") {
+            let sort = self.ui_texts.get("journalSort").map(String::as_str);
+            if self.ui_flags.get("historyGrouped") != Some(&false) && matches!(sort, None | Some("recent")) {
                 self.ui_texts.insert("journalSort".into(), "grouped".into());
             }
             self.history_sort_seeded = true;

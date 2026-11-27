@@ -156,6 +156,19 @@ fn leftovers_pending() -> std::sync::MutexGuard<'static, Vec<PathBuf>> {
     LEFTOVERS_PENDING.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+// Removes a leftover file; true once it is gone. A file another process still holds open stays,
+// and the caller keeps it pending so the next successful save tries again.
+fn remove_leftover(path: &Path) -> bool {
+    match fs::remove_file(path) {
+        Ok(()) => true,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => true,
+        Err(e) => {
+            append_crash_log(&format!("leftover {} not removed: {e}", path.display()));
+            false
+        }
+    }
+}
+
 // A startup write of `kind` ("prompts" / "settings") from its leftover `file`: a success removes
 // the file, a failure keeps it, remembers it and is handed back so it gets reported.
 fn settle_startup_write(
@@ -168,8 +181,12 @@ fn settle_startup_write(
     let path = dir.join(file);
     match outcome {
         Ok(()) => {
-            leftovers_pending().retain(|f| *f != path);
-            log_err("store_load remove file json", fs::remove_file(&path));
+            if !remove_leftover(&path) {
+                let mut pending = leftovers_pending();
+                if !pending.contains(&path) {
+                    pending.push(path);
+                }
+            }
         }
         Err(e) => {
             let mut pending = leftovers_pending();
@@ -190,9 +207,8 @@ pub(crate) fn drop_saved_leftovers(dir: &Path, kinds: &[&'static str]) {
     }
     for (kind, file) in [("prompts", "prompts.json"), ("settings", "settings.json")] {
         let path = dir.join(file);
-        if kinds.contains(&kind) && pending.contains(&path) {
+        if kinds.contains(&kind) && pending.contains(&path) && remove_leftover(&path) {
             pending.retain(|f| *f != path);
-            log_err("store_load remove file json", fs::remove_file(&path));
         }
     }
 }
@@ -202,6 +218,22 @@ pub(crate) fn drop_saved_leftovers(dir: &Path, kinds: &[&'static str]) {
 pub(crate) fn report_startup_failures(failures: &[(&'static str, String)], emit: &dyn Fn(&str, &str)) {
     for (kind, reason) in failures {
         persist_report(kind, Err(reason), emit);
+    }
+}
+
+// Default settings standing in for those of an existing install: the retention defaults of a
+// fresh install and its newest-first history must not apply, so the old behaviour is kept once.
+pub(crate) fn mark_existing_install(settings: &mut Settings) {
+    settings.retention_defaults_v2 = false;
+    settings.history_sort_seeded = false;
+}
+
+// A refused startup settings write is owed like any collected change: the flush tick retries it
+// after the back-off and writes the loaded block (the file's content), which then removes the
+// leftover. Prompts are retried by their own pending write.
+pub(crate) fn owe_refused_startup_settings(failures: &[(&'static str, String)], delay: &SettingsDelay) {
+    if failures.iter().any(|(kind, _)| *kind == "settings") {
+        delay.failed();
     }
 }
 
@@ -354,7 +386,7 @@ fn load_store_inner(app: &AppHandle) -> Store {
         if settings_unreadable
             || (settings_defaulted && (!prompts.is_empty() || copy_log_has_rows(&conn)))
         {
-            settings.retention_defaults_v2 = false;
+            mark_existing_install(&mut settings);
         }
         let pin_retention = !settings.retention_defaults_v2;
         settings.migrate();
@@ -390,6 +422,7 @@ fn load_store_inner(app: &AppHandle) -> Store {
         report_startup_failures(&startup_failures, &|event, kind| {
             let _ = app.emit(event, kind);
         });
+        owe_refused_startup_settings(&startup_failures, &SETTINGS_DELAY);
         if may_write {
             // Enforce the cap + retention window on the table at startup (e.g. after
             // the cap was lowered, or right after a large legacy import).

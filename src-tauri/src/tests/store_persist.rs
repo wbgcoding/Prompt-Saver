@@ -404,3 +404,106 @@ fn a_leftover_whose_startup_write_succeeded_is_removed_at_once() {
     drop(conn);
     let _ = fs::remove_dir_all(&dir);
 }
+
+// A file another process holds open without share-delete cannot be removed: it stays pending and
+// the next save that lands takes it away, so it is never reconciled over newer database rows.
+#[cfg(windows)]
+#[test]
+fn a_leftover_that_cannot_be_removed_stays_pending_until_a_later_save() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let _turn = persist_guard();
+    let dir = persist_dir("leftover-locked");
+    let (mut conn, written) = db_with_rows(&dir, 3);
+    assert!(write_sealed_json(&dir.join("prompts.json"), &numbered_prompts(2)));
+    let (_, _, _, startup) = plan_for(&dir, numbered_prompts(3));
+
+    let holder = fs::OpenOptions::new().read(true).share_mode(1).open(dir.join("prompts.json")).unwrap();
+    let failures = apply_startup_writes(&dir, &mut conn, &written, startup, true);
+    assert!(failures.is_empty(), "the database write itself landed");
+    assert_eq!(prompt_rows(&conn), 2);
+    assert!(dir.join("prompts.json").is_file(), "the open file could not be removed");
+
+    drop_saved_leftovers(&dir, &["prompts"]);
+    assert!(dir.join("prompts.json").is_file(), "still held, still pending");
+
+    drop(holder);
+    drop_saved_leftovers(&dir, &["prompts", "trash"]);
+    assert!(!dir.join("prompts.json").exists(), "the next save removed it");
+    let (_, _, _, startup) = plan_for(&dir, numbered_prompts(2));
+    assert!(startup.prompts_fallback.is_none());
+    drop(conn);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+// An import replaces the rows, so the leftover of a refused startup write must not outlive it.
+#[test]
+fn an_import_drops_the_leftovers_of_the_halves_it_wrote() {
+    let _turn = persist_guard();
+    let dir = persist_dir("leftover-import");
+    let (mut conn, written) = db_with_rows(&dir, 3);
+    assert!(write_sealed_json(&dir.join("prompts.json"), &numbered_prompts(2)));
+    assert!(write_sealed_json(&dir.join("settings.json"), &Settings::default()));
+    let (_, _, _, startup) = plan_for(&dir, numbered_prompts(3));
+    conn.busy_timeout(Duration::ZERO).unwrap();
+    let blocker = lock_writes(&dir);
+    let failures = apply_startup_writes(&dir, &mut conn, &written, startup, true);
+    assert_eq!(failures.len(), 2);
+    drop(blocker);
+
+    drop_imported_leftovers(&dir, false, true);
+    assert!(dir.join("prompts.json").is_file() && !dir.join("settings.json").exists());
+    drop_imported_leftovers(&dir, true, false);
+    assert!(!dir.join("prompts.json").exists());
+    let (_, _, _, startup) = plan_for(&dir, numbered_prompts(3));
+    assert!(startup.prompts_fallback.is_none() && startup.settings_fallback.is_none(), "nothing is reconciled over the import");
+    drop(conn);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+// A restore replaces the rows, so the file from before it is moved aside and never reconciled.
+#[test]
+fn a_restore_sets_the_leftovers_of_the_restored_halves_aside() {
+    let _turn = persist_guard();
+    let dir = persist_dir("leftover-restore");
+    let (mut conn, written) = db_with_rows(&dir, 3);
+    assert!(write_sealed_json(&dir.join("prompts.json"), &numbered_prompts(2)));
+    assert!(write_sealed_json(&dir.join("settings.json"), &Settings::default()));
+    let (_, _, _, startup) = plan_for(&dir, numbered_prompts(3));
+    conn.busy_timeout(Duration::ZERO).unwrap();
+    let blocker = lock_writes(&dir);
+    assert_eq!(apply_startup_writes(&dir, &mut conn, &written, startup, true).len(), 2);
+    drop(blocker);
+
+    // Only the prompts half comes back: the settings file stays for the next launch.
+    set_aside_restored_leftovers(&dir, "data");
+    assert!(!dir.join("prompts.json").exists() && dir.join("settings.json").is_file());
+    assert_eq!(leftover_names(&dir, "prompts.json.pre-restore-").len(), 1);
+    assert!(leftover_names(&dir, "settings.json.pre-restore-").is_empty());
+    let (_, _, _, startup) = plan_for(&dir, numbered_prompts(3));
+    assert!(startup.prompts_fallback.is_none(), "the restored rows are not reconciled over");
+
+    set_aside_restored_leftovers(&dir, "settings");
+    assert!(!dir.join("settings.json").exists());
+    assert_eq!(leftover_names(&dir, "settings.json.pre-restore-").len(), 1);
+
+    // Nothing is owed any more: a file that shows up later is left alone by a later save.
+    fs::write(dir.join("prompts.json"), "x").unwrap();
+    drop_saved_leftovers(&dir, &["prompts", "trash", "settings"]);
+    assert!(dir.join("prompts.json").is_file());
+    set_aside_restored_leftovers(&dir, "all");
+    assert!(!dir.join("prompts.json").exists());
+    drop(conn);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+// A refused startup settings write is retried by the flush tick, not left until the next change.
+#[test]
+fn a_refused_startup_settings_write_is_owed_to_the_flush_tick() {
+    let delay = SettingsDelay::new(0);
+    owe_refused_startup_settings(&[("prompts", "locked".into())], &delay);
+    assert!(!delay.owed(), "a refused prompts write has its own retry");
+    owe_refused_startup_settings(&[("prompts", "locked".into()), ("settings", "locked".into())], &delay);
+    assert!(delay.owed());
+    assert!(!delay.due(), "it waits out the retry back-off");
+    assert!(delay.take(true), "a forced flush (exit, backup) still writes it at once");
+}
