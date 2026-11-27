@@ -1197,6 +1197,10 @@ body.drag-over::after {
 @media (max-width: 468px) {
   #impexp-field .export-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
+/* Large Windows text makes the dialog narrow in rem: two columns before a long word clips. */
+@container setm (max-width: 40rem) {
+  #impexp-field .export-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
 /* System, row 1: the check button and the version status on the left, the auto-update switch
    and its interval flush right. A narrow window or a long translation moves the right group to
    a line of its own instead of cutting a label. */
