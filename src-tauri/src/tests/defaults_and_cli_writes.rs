@@ -127,3 +127,19 @@ fn fresh_install_history_is_newest_first() {
     old.migrate();
     assert!(!old.ui_texts.contains_key("journalSort"));
 }
+
+#[test]
+fn headless_writes_are_refused_while_a_leftover_json_file_waits() {
+    let _g = DdlockGuard::capture();
+    let dir = cli_store_fixture("cli-leftover-json", "old", &Settings::default());
+    for file in ["prompts.json", "settings.json"] {
+        fs::write(dir.join(file), "x").unwrap();
+        assert_eq!(cli_run(&dir, &["edit", "p1", "--text", "new", "--yes"]), 3, "{file} waits for the app");
+        assert_eq!(cli_run(&dir, &["settings", "set", "theme", "dark", "--yes"]), 3, "{file}");
+        assert_eq!(cli_run(&dir, &["get", "p1"]), 0, "a read still works");
+        assert_eq!(cli_run(&dir, &["list"]), 0);
+        fs::remove_file(dir.join(file)).unwrap();
+    }
+    assert_eq!(cli_run(&dir, &["edit", "p1", "--text", "new", "--yes"]), 0, "nothing waits any more");
+    let _ = fs::remove_dir_all(&dir);
+}

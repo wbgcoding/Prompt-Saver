@@ -86,6 +86,12 @@ pub(crate) fn locked_write_message(rows_unreadable: bool) -> &'static str {
     }
 }
 
+const LEFTOVER_FILES_MESSAGE: &str = "start the app once so it can take in prompts.json/settings.json; writes are refused until then\n";
+
+pub(crate) fn leftover_files_beside(dir: &Path) -> bool {
+    dir.join("prompts.json").exists() || dir.join("settings.json").exists()
+}
+
 // Gives back the data-folder claim a standalone run made, so the folder is free for the app or
 // another machine the moment the command is done. Only a lock that still carries this
 // process's claim id is removed.
@@ -176,6 +182,12 @@ pub(crate) fn run_standalone_with(resolve_dir: impl FnOnce() -> PathBuf, argv: &
 
     if is_mutating(&cmd) && store.prompts_locked {
         errln(format_args!("{}", locked_write_message(health.rows_unreadable)));
+        return 3;
+    }
+    // The rows loaded here are the database's: a prompts.json / settings.json beside it is taken in
+    // only by the app at its next start, and would then be reconciled over this change.
+    if is_mutating(&cmd) && leftover_files_beside(&dir) {
+        errln(format_args!("{LEFTOVER_FILES_MESSAGE}"));
         return 3;
     }
     if let Some(msg) = unreadable_store_message(&cmd, health.rows_unreadable, health.settings_ok) {
