@@ -147,36 +147,96 @@ pub(crate) fn version_sweep_allowed(dir: &Path, read_only: bool) -> bool {
     !read_only && !dir.join("prompts.json").exists()
 }
 
+// Leftover files whose database write failed at startup. The file stays (it holds the only copy
+// of the edits), and the first later write of that table that succeeds takes it away: from then
+// on the database holds everything the file did.
+static LEFTOVERS_PENDING: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+fn leftovers_pending() -> std::sync::MutexGuard<'static, Vec<PathBuf>> {
+    LEFTOVERS_PENDING.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+// A startup write of `kind` ("prompts" / "settings") from its leftover `file`: a success removes
+// the file, a failure keeps it, remembers it and is handed back so it gets reported.
+fn settle_startup_write(
+    dir: &Path,
+    kind: &'static str,
+    file: &'static str,
+    outcome: rusqlite::Result<()>,
+    failures: &mut Vec<(&'static str, String)>,
+) {
+    let path = dir.join(file);
+    match outcome {
+        Ok(()) => {
+            leftovers_pending().retain(|f| *f != path);
+            log_err("store_load remove file json", fs::remove_file(&path));
+        }
+        Err(e) => {
+            let mut pending = leftovers_pending();
+            if !pending.contains(&path) {
+                pending.push(path);
+            }
+            failures.push((kind, e.to_string()));
+        }
+    }
+}
+
+// After a successful database write of `kinds`: removes the leftover file of each kind whose
+// startup write had failed.
+pub(crate) fn drop_saved_leftovers(dir: &Path, kinds: &[&'static str]) {
+    let mut pending = leftovers_pending();
+    if pending.is_empty() {
+        return;
+    }
+    for (kind, file) in [("prompts", "prompts.json"), ("settings", "settings.json")] {
+        let path = dir.join(file);
+        if kinds.contains(&kind) && pending.contains(&path) {
+            pending.retain(|f| *f != path);
+            log_err("store_load remove file json", fs::remove_file(&path));
+        }
+    }
+}
+
+// Reports the startup writes that failed the way every other failed save is reported, so the
+// window shows the save-failed banner and the retry runs.
+pub(crate) fn report_startup_failures(failures: &[(&'static str, String)], emit: &dyn Fn(&str, &str)) {
+    for (kind, reason) in failures {
+        persist_report(kind, Err(reason), emit);
+    }
+}
+
 // Performs the deferred writes, and only when this process may write into the folder. While
 // another machine owns it nothing is written and no file is removed, so the owner's data and the
 // fallback and legacy files stay exactly as they were; the next load that owns the folder retries.
-pub(crate) fn apply_startup_writes(dir: &Path, conn: &mut Connection, written: &std::cell::RefCell<WrittenRows>, plan: StartupWrites, may_write: bool) {
+// Returns the writes the database refused, per kind with the reason.
+pub(crate) fn apply_startup_writes(
+    dir: &Path,
+    conn: &mut Connection,
+    written: &std::cell::RefCell<WrittenRows>,
+    plan: StartupWrites,
+    may_write: bool,
+) -> Vec<(&'static str, String)> {
+    let mut failures = Vec::new();
     if !may_write {
-        return;
+        return failures;
     }
     for file in &plan.quarantine {
         quarantine_fallback(dir, file);
     }
     let mut written = written.borrow_mut();
+    // Each file goes once its own table is in the database, so a refused half never leaves the
+    // other file behind to be reconciled over newer edits at the next launch.
     if let Some((j_prompts, j_settings)) = plan.legacy_import {
-        let prompts_ok = db_write_prompts(conn, &j_prompts, &mut written).is_ok();
-        let settings_ok = db_write_settings(conn, &j_settings).is_ok();
-        // Once the data is in the DB, drop the legacy JSON files so the import never reruns.
-        if prompts_ok && settings_ok {
-            log_err("store_load remove file json", fs::remove_file(dir.join("prompts.json")));
-            log_err("store_load remove file json", fs::remove_file(dir.join("settings.json")));
-        }
+        settle_startup_write(dir, "prompts", "prompts.json", db_write_prompts(conn, &j_prompts, &mut written), &mut failures);
+        settle_startup_write(dir, "settings", "settings.json", db_write_settings(conn, &j_settings), &mut failures);
     }
     if let Some(prompts) = plan.prompts_fallback {
-        if db_write_prompts(conn, &prompts, &mut written).is_ok() {
-            log_err("store_load remove file json", fs::remove_file(dir.join("prompts.json")));
-        }
+        settle_startup_write(dir, "prompts", "prompts.json", db_write_prompts(conn, &prompts, &mut written), &mut failures);
     }
     if let Some(settings) = plan.settings_fallback {
-        if db_write_settings(conn, &settings).is_ok() {
-            log_err("store_load remove file json", fs::remove_file(dir.join("settings.json")));
-        }
+        settle_startup_write(dir, "settings", "settings.json", db_write_settings(conn, &settings), &mut failures);
     }
+    failures
 }
 
 thread_local! {
@@ -326,7 +386,10 @@ fn load_store_inner(app: &AppHandle) -> Store {
                 prune_locked_backups(&dir, crate::copy::now_secs());
             }
         }
-        apply_startup_writes(&dir, &mut conn, &store.written, startup, may_write);
+        let startup_failures = apply_startup_writes(&dir, &mut conn, &store.written, startup, may_write);
+        report_startup_failures(&startup_failures, &|event, kind| {
+            let _ = app.emit(event, kind);
+        });
         if may_write {
             // Enforce the cap + retention window on the table at startup (e.g. after
             // the cap was lowered, or right after a large legacy import).
