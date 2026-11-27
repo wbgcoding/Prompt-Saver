@@ -2,8 +2,10 @@
 
 The README table is the authority: this runner reads its commands instead of
 keeping a second list. Commands that are tools rather than gates are skipped
-(see SKIP). Node checks run in parallel; the Python suites (several of them
-start a browser) run one after another.
+(see SKIP). Node checks run in parallel, at most half the CPU cores at a time; the Python
+suites (several of them start a browser) run one after another. The runner lowers
+its own priority class (TEST_PRIORITY=normal keeps it) and starts every child
+without a console window, so a run never lags the desktop.
 
 Every row of the table names its group (logic, ui or integration, see GROUPS);
 `cargo test --lib` is the Rust half of the logic group and stays its own command.
@@ -23,6 +25,26 @@ import sys
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# Parallel jobs never exceed half the cores, so a run leaves the machine usable.
+JOBS = max(1, min(6, (os.cpu_count() or 2) // 2))
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+BELOW_NORMAL = 0x00004000
+
+
+def lower_priority():
+    """Below-normal priority for this process; children inherit it. Never raises."""
+    if os.name != "nt" or (os.environ.get("TEST_PRIORITY") or "").lower() == "normal":
+        return
+    try:
+        import ctypes
+        k = ctypes.WinDLL("kernel32")
+        k.GetCurrentProcess.restype = ctypes.c_void_p
+        k.SetPriorityClass.argtypes = (ctypes.c_void_p, ctypes.c_uint32)
+        k.SetPriorityClass(k.GetCurrentProcess(), BELOW_NORMAL)
+    except Exception:  # noqa: BLE001  a priority call never breaks a run
+        pass
+
 
 # Commands in the table that are no pass/fail gate.
 SKIP = {
@@ -60,14 +82,34 @@ def run(cmd):
     t0 = time.time()
     try:
         p = subprocess.run(argv, cwd=ROOT, capture_output=True, text=True,
-                           encoding="utf-8", errors="replace", timeout=1800)
+                           encoding="utf-8", errors="replace", timeout=1800,
+                           creationflags=NO_WINDOW)
         code, out = p.returncode, (p.stdout + p.stderr)
     except subprocess.TimeoutExpired:
         code, out = 124, "timeout after 1800 s"
     return cmd, code, time.time() - t0, out
 
 
+def failure_summary(out):
+    """The lines of a failed suite worth keeping: every problem line together with the
+    probe or case label printed above it ("-- label", "[label]"), so a failure in a long
+    walk still names what failed after the output is cut."""
+    lines = out.strip().splitlines()
+    keep, label = [], None
+    for ln in lines:
+        if ln.startswith("-- ") or re.match(r"^\s*(ok|FAIL)\s+\[", ln):
+            label = ln
+        if re.search(r"\b(FAIL|FAILED|Error|problem|no probe result|no measurement)", ln):
+            if label and label is not ln and (not keep or keep[-1] != label):
+                keep.append(label)
+            keep.append(ln)
+    if not keep:
+        return lines[-25:]
+    return keep[-40:] + ["..."] + lines[-10:]
+
+
 def main():
+    lower_priority()
     ap = argparse.ArgumentParser()
     ap.add_argument("--quick", action="store_true")
     ap.add_argument("--filter", default="")
@@ -87,7 +129,7 @@ def main():
     py = [c for c in cmds if not c.startswith("node ")]
 
     results = []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=JOBS) as pool:
         for r in pool.map(run, node):
             results.append(r)
             print(("ok   " if r[1] == 0 else "FAIL ") + f"{r[2]:6.1f}s  {r[0]}", flush=True)
@@ -99,10 +141,9 @@ def main():
     failed = [r for r in results if r[1] != 0]
     for cmd, code, _, out in failed:
         print(f"\n--- {cmd} (exit {code}) ---")
-        lines = out.strip().splitlines()
-        # A long suite ends in its last checks, which passed; the failing lines can sit far above.
-        marked = [ln for ln in lines if re.search(r"\b(FAIL|FAILED|Error|problem)", ln)]
-        print("\n".join(marked[-25:] + ["..."] + lines[-10:] if marked else lines[-25:]))
+        print("\n".join(failure_summary(out)))
+    slow = sorted(results, key=lambda r: -r[2])[:10]
+    print("\nslowest: " + ", ".join(f"{r[0].split('/')[-1]} {r[2]:.0f}s" for r in slow))
     per = ", ".join(f"{g} {n}" for g in GROUPS
                     if (n := sum(1 for r in results if group_of[r[0]] == g)))
     print(f"\n{len(results) - len(failed)}/{len(results)} passed ({per}), {len(SKIP)} skipped")
