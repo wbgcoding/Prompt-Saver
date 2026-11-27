@@ -1,5 +1,6 @@
 """Copy history probes: filters, clearing with and without the confirmation, the backup purge and the source switch."""
 from .arprobe import make_ar_probe
+from .harness import LANG_PRELOADS
 
 
 def run(browser, tmp):
@@ -324,7 +325,7 @@ def run(browser, tmp):
     box.click(); await sleep(300);
     if (!box.checked) errs.push('721: the box does not tick again after switching on');
 ''')
-    failed += ar_probe('bx722', 'copy history: today reads relative, other days keep the short date, the full stamp sits in the tooltip', 'index', '1000x780', '', r"""
+    failed += ar_probe('bx722', 'copy history: today reads relative, other days keep the short date, the full stamp sits in the tooltip', 'index', '1000x780', LANG_PRELOADS, r"""
     await bootReady();
     const core = await import('./core.js');
     const jr = await import('./journal.js');
