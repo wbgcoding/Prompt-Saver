@@ -683,6 +683,7 @@ pub(crate) fn restore_backup_standalone(dir: &Path, name: &str, keep: usize, sco
         let _ = std::fs::remove_file(&staged);
         result?;
     }
+    crate::set_aside_restored_leftovers(dir, scope);
     // A restore that brings settings may have switched the picture-text index off while the
     // prompts that stay still carry its text.
     if scope != "data" {

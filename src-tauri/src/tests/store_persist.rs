@@ -459,3 +459,39 @@ fn an_import_drops_the_leftovers_of_the_halves_it_wrote() {
     drop(conn);
     let _ = fs::remove_dir_all(&dir);
 }
+
+// A restore replaces the rows, so the file from before it is moved aside and never reconciled.
+#[test]
+fn a_restore_sets_the_leftovers_of_the_restored_halves_aside() {
+    let _turn = persist_guard();
+    let dir = persist_dir("leftover-restore");
+    let (mut conn, written) = db_with_rows(&dir, 3);
+    assert!(write_sealed_json(&dir.join("prompts.json"), &numbered_prompts(2)));
+    assert!(write_sealed_json(&dir.join("settings.json"), &Settings::default()));
+    let (_, _, _, startup) = plan_for(&dir, numbered_prompts(3));
+    conn.busy_timeout(Duration::ZERO).unwrap();
+    let blocker = lock_writes(&dir);
+    assert_eq!(apply_startup_writes(&dir, &mut conn, &written, startup, true).len(), 2);
+    drop(blocker);
+
+    // Only the prompts half comes back: the settings file stays for the next launch.
+    set_aside_restored_leftovers(&dir, "data");
+    assert!(!dir.join("prompts.json").exists() && dir.join("settings.json").is_file());
+    assert_eq!(leftover_names(&dir, "prompts.json.pre-restore-").len(), 1);
+    assert!(leftover_names(&dir, "settings.json.pre-restore-").is_empty());
+    let (_, _, _, startup) = plan_for(&dir, numbered_prompts(3));
+    assert!(startup.prompts_fallback.is_none(), "the restored rows are not reconciled over");
+
+    set_aside_restored_leftovers(&dir, "settings");
+    assert!(!dir.join("settings.json").exists());
+    assert_eq!(leftover_names(&dir, "settings.json.pre-restore-").len(), 1);
+
+    // Nothing is owed any more: a file that shows up later is left alone by a later save.
+    fs::write(dir.join("prompts.json"), "x").unwrap();
+    drop_saved_leftovers(&dir, &["prompts", "trash", "settings"]);
+    assert!(dir.join("prompts.json").is_file());
+    set_aside_restored_leftovers(&dir, "all");
+    assert!(!dir.join("prompts.json").exists());
+    drop(conn);
+    let _ = fs::remove_dir_all(&dir);
+}
