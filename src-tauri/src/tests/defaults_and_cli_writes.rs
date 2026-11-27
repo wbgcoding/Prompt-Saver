@@ -1,0 +1,97 @@
+use super::*;
+use super::timer_common::*;
+
+#[test]
+fn fresh_settings_close_to_tray() {
+    assert!(Settings::default().minimize_to_tray);
+    let bare: Settings = serde_json::from_str("{}").unwrap();
+    assert!(bare.minimize_to_tray, "a store without the field gets the new default");
+    let kept: Settings = serde_json::from_str(r#"{"minimize_to_tray":false}"#).unwrap();
+    assert!(!kept.minimize_to_tray, "a stored false stays false");
+}
+
+#[test]
+fn old_store_keeps_retention_forever() {
+    let mut s: Settings = serde_json::from_str("{}").unwrap();
+    assert!(!s.retention_defaults_v2, "a store without the marker predates the new defaults");
+    s.migrate();
+    assert_eq!(s.ui_values.get("historyDays"), Some(&0.0));
+    assert_eq!(s.ui_values.get("recordingRetentionDays"), Some(&0.0));
+    assert_eq!(history_max_age(&s), None);
+    assert!(s.retention_defaults_v2);
+}
+
+#[test]
+fn old_store_keeps_explicit_retention() {
+    let mut s: Settings = serde_json::from_str(r#"{"ui_values":{"historyDays":7.0}}"#).unwrap();
+    s.migrate();
+    assert_eq!(s.ui_values.get("historyDays"), Some(&7.0), "a stored value is never touched");
+    assert_eq!(s.ui_values.get("recordingRetentionDays"), Some(&0.0));
+    assert_eq!(history_max_age(&s), Some(7 * 86_400));
+}
+
+#[test]
+fn new_store_gets_retention_defaults() {
+    let mut s = Settings::default();
+    s.migrate();
+    assert!(!s.ui_values.contains_key("historyDays"));
+    assert!(!s.ui_values.contains_key("recordingRetentionDays"));
+    assert_eq!(history_max_age(&s), Some(30 * 86_400));
+    assert_eq!(ui_default("recordingRetentionDays"), 90.0);
+}
+
+#[test]
+fn secret_timeout_defaults_to_15() {
+    let mut s = Settings::default();
+    assert_eq!(secret_timeout_min(&s), 15, "an untouched store locks after 15 minutes");
+    s.ui_values.insert("secretTimeoutMin".into(), 0.0);
+    assert_eq!(secret_timeout_min(&s), 0, "a stored 0 stays 'only on quit'");
+    s.ui_values.insert("secretTimeoutMin".into(), 60.0);
+    assert_eq!(secret_timeout_min(&s), 60);
+}
+
+#[test]
+fn cli_delete_drops_the_pill_size_like_the_app() {
+    let _g = DdlockGuard::capture();
+    let mut settings = Settings::default();
+    settings.float_size.insert("p1".to_string(), [320.0, 90.0]);
+    let dir = cli_store_fixture("cli-delete-size", "T", &settings);
+    assert_eq!(cli_run(&dir, &["delete", "p1", "--yes"]), 0);
+    let conn = db_conn_at(&dir).expect("store");
+    let mut written = WrittenRows::new();
+    let (prompts, settings, ..) = db_load(&conn, &mut written);
+    let (trash, ..) = db_load_trash(&conn, &mut written);
+    assert!(prompts.is_empty(), "the prompt left the library");
+    assert_eq!(trash.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["p1"]);
+    assert!(!settings.unwrap_or_default().float_size.contains_key("p1"), "the pill size is let go like the app's own delete does");
+    assert_eq!(cli_run(&dir, &["delete", "nope", "--yes"]), 2, "an unknown id stays a not-found answer");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn cli_edit_keeps_a_restore_point() {
+    let _g = DdlockGuard::capture();
+    let dir = cli_store_fixture("cli-edit-history", "old", &Settings::default());
+    assert_eq!(cli_run(&dir, &["edit", "p1", "--text", "new", "--yes"]), 0);
+    let versions = cli_versions_of(&dir, "p1");
+    assert_eq!(versions.len(), 1, "one edit, one restore point");
+    assert_eq!((versions[0].name.as_str(), versions[0].text.as_str()), ("N", "old"));
+    // The edit itself landed, and an edit that changes neither name nor text adds nothing.
+    assert_eq!(cli_run(&dir, &["edit", "p1", "--text", "new", "--yes"]), 0);
+    assert_eq!(cli_run(&dir, &["edit", "p1", "--favorite", "--yes"]), 0);
+    assert_eq!(cli_versions_of(&dir, "p1").len(), 1);
+    let (prompts, ..) = db_load(&db_conn_at(&dir).expect("store"), &mut WrittenRows::new());
+    assert_eq!(prompts[0].text, "new");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn cli_edit_keeps_no_restore_point_with_history_off() {
+    let _g = DdlockGuard::capture();
+    let mut settings = Settings::default();
+    settings.ui_flags.insert("promptHistory".to_string(), false);
+    let dir = cli_store_fixture("cli-edit-history-off", "old", &settings);
+    assert_eq!(cli_run(&dir, &["edit", "p1", "--text", "new", "--yes"]), 0);
+    assert!(cli_versions_of(&dir, "p1").is_empty(), "history is switched off");
+    let _ = fs::remove_dir_all(&dir);
+}

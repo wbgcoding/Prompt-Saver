@@ -83,34 +83,113 @@ mod shots;
 mod asset_scope;
 mod ffmpeg_jobs;
 mod rec_conversion;
-mod video;
+mod video_common;
+mod media_kind_probe;
+mod media_meta_export;
+mod video_overlay_export;
+mod video_export_cancel_batch;
 mod video_graph;
-mod recording_audio;
-mod prompts_voice;
+mod recording_audio_common;
+mod rec_state_limits;
+mod audio_convert_mix;
+mod rec_audio_real;
+mod frame_canvas_ops;
+mod export_paths_names;
+mod rec_start_stop_guards;
+mod prompts_voice_common;
+mod slim_prompt_takeover;
+mod ocr_text_helpers;
+mod voice_dictation;
+mod language_pack_elevation;
+mod image_text_search;
+mod first_run_defaults;
+mod pick_history_failed_writes;
 mod search_index;
-mod md_sync_1;
-mod md_sync_2;
-mod md_sync_multi;
-mod storage_1;
-mod storage_2;
+mod md_sync_common;
+mod md_sync_placement;
+mod md_sync_crash_media;
+mod md_sync_sweep_conflicts;
+mod md_sync_poll_decode;
+mod md_sync_folder_ops;
+mod pins_and_seals;
+mod temp_sweeps_video_folder;
+mod prompt_writes_misc;
+mod md_sync_multi_common;
+mod md_sync_two_copies;
+mod md_sync_lock_file;
+mod md_sync_names_views;
+mod md_sync_restarts_markers;
+mod md_sync_failed_io;
+mod storage_common;
+mod folder_import_scan;
+mod storage_stats_discard;
+mod folder_pickers_grants;
+mod recording_sweeps;
+mod backup_retention_crypto;
+mod confidential_secrets;
+mod settings_reset_ocr;
+mod edit_state_drafts;
+mod trash_placement;
 mod app_state;
 mod text_scale_tests;
-mod diff_writes;
+mod diff_writes_common;
+mod diff_writes_sealing;
+mod crash_log_scrub;
+mod log_rotation_strip;
+mod backup_pack_rotation;
+mod startup_registry_two_state;
+mod db_load_flags_checks;
 mod backup_dir;
-mod data_lock;
+mod data_lock_common;
+mod data_dir_lock;
+mod row_diff_writes;
+mod data_folder_move;
+mod demo_mode;
+mod instance_detection;
+mod read_only_gate;
+mod fallback_files;
 mod cli_tests;
 mod command_threads;
 #[cfg(windows)]
-mod keylog_tests;
-mod backup_import_1;
-mod backup_import_2;
+mod keylog_common;
+#[cfg(windows)]
+mod keylog_capture_gaps;
+#[cfg(windows)]
+mod keylog_control_stalls;
+#[cfg(windows)]
+mod keylog_clock_ledger;
+mod backup_import_common;
+mod restore_selective;
+mod similar_prompts;
+mod import_all_scope;
+mod import_denied_keys;
+mod import_vault_atomic;
+mod copy_log_journal;
+mod import_formats_misc;
 mod copy_html;
 mod rotation_settings;
-mod hotkeys_1;
-mod hotkeys_2;
-mod tray_pills;
+mod hotkeys_common;
+mod hotkeys_prompt;
+mod settings_load_prune;
+mod clip_history_writes;
+mod export_roundtrip_formats;
+mod stats_tool_usage;
+mod vars_tags_notes_themes;
+mod views_layout;
+mod float_spots_tiles;
+mod tray_pills_common;
+mod tray_menu;
+mod pill_folders;
+mod color_picker_loupe;
 mod media_manager;
-mod timer;
+mod timer_common;
+mod timer_thread;
+mod release_notes_startup;
+mod view_folder_cells;
+mod staged_restore_files;
+mod txt_roundtrip_escape;
+mod snip_overlay_float;
+mod defaults_and_cli_writes;
 mod placeholders;
 mod fonts_tests;
 #[cfg(windows)]
@@ -144,7 +223,11 @@ mod os_integration;
 mod float_resize;
 mod clipboard_image;
 mod format_helpers;
-mod format_helpers_2;
+mod format_helpers_common;
+mod sync_file_format;
+mod filter_graph;
+mod cli_arg_checks;
+mod backup_dates_retention;
 mod util_helpers;
 mod util_helpers_2;
 mod util_helpers_3;
@@ -159,41 +242,9 @@ pub(super) use ffmpeg_jobs::*;
 #[allow(unused_imports)]
 pub(super) use rec_conversion::*;
 #[allow(unused_imports)]
-pub(super) use video::*;
-#[allow(unused_imports)]
-pub(super) use recording_audio::*;
-#[allow(unused_imports)]
-pub(super) use prompts_voice::*;
-#[allow(unused_imports)]
-pub(super) use md_sync_1::*;
-#[allow(unused_imports)]
-pub(super) use md_sync_2::*;
-#[allow(unused_imports)]
-pub(super) use md_sync_multi::*;
-#[allow(unused_imports)]
-pub(super) use storage_1::*;
-#[allow(unused_imports)]
-pub(super) use storage_2::*;
-#[allow(unused_imports)]
-pub(super) use diff_writes::*;
-#[allow(unused_imports)]
-pub(super) use data_lock::*;
-#[allow(unused_imports)]
-pub(super) use backup_import_1::*;
-#[allow(unused_imports)]
-pub(super) use backup_import_2::*;
-#[allow(unused_imports)]
 pub(super) use rotation_settings::*;
 #[allow(unused_imports)]
-pub(super) use hotkeys_1::*;
-#[allow(unused_imports)]
-pub(super) use hotkeys_2::*;
-#[allow(unused_imports)]
-pub(super) use tray_pills::*;
-#[allow(unused_imports)]
 pub(super) use media_manager::*;
-#[allow(unused_imports)]
-pub(super) use timer::*;
 #[allow(unused_imports)]
 pub(super) use placeholders::*;
 #[allow(unused_imports)]
@@ -225,3 +276,27 @@ pub(super) use stats_tests::*;
 pub(super) use update_tests::*;
 #[allow(unused_imports)]
 pub(super) use os_integration::*;
+#[allow(unused_imports)]
+pub(super) use hotkeys_common::*;
+#[allow(unused_imports)]
+pub(super) use md_sync_multi_common::*;
+#[allow(unused_imports)]
+pub(super) use md_sync_common::*;
+#[allow(unused_imports)]
+pub(super) use backup_import_common::*;
+#[allow(unused_imports)]
+pub(super) use storage_common::*;
+#[allow(unused_imports)]
+pub(super) use prompts_voice_common::*;
+#[allow(unused_imports)]
+pub(super) use data_lock_common::*;
+#[allow(unused_imports)]
+pub(super) use video_common::*;
+#[allow(unused_imports)]
+pub(super) use recording_audio_common::*;
+#[allow(unused_imports)]
+pub(super) use timer_common::*;
+#[allow(unused_imports)]
+pub(super) use tray_pills_common::*;
+#[allow(unused_imports)]
+pub(super) use diff_writes_common::*;

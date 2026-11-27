@@ -1,0 +1,429 @@
+use super::*;
+
+// Reusing a zoomed-in filmstrip's cache for a zoomed-out request served
+// thumbnails spaced for the WRONG count, silently covering only part of the
+// clip: count must be part of the cache key, same as path and mtime.
+#[test]
+fn filmstrip_cache_dir_keys_on_requested_count_too() {
+    let dir = std::env::temp_dir();
+    let src = dir.join(format!("ps-filmstrip-key-test-{}.mp4", std::process::id()));
+    fs::write(&src, b"x").unwrap();
+    let a = filmstrip_cache_dir(&src, 12).unwrap();
+    let b = filmstrip_cache_dir(&src, 40).unwrap();
+    assert_ne!(a, b, "different requested counts must not collide on the same cache dir");
+    assert_eq!(filmstrip_cache_dir(&src, 12).unwrap(), a, "the same (path, mtime, count) must be stable");
+    let _ = fs::remove_file(&src);
+}
+
+// filmstrip_cache_dir's own comment used to claim an existing sweep
+// already covered this folder: it never actually recursed into it, so a
+// cache entry for a since-deleted/renamed/re-encoded recording sat forever.
+#[test]
+fn sweep_stale_temp_files_also_reclaims_stale_filmstrip_cache_dirs() {
+    let dir = sweep_test_root("filmstrip");
+    let pid = std::process::id();
+    let thumb_root = dir.join(brand::TEMP_DIR).join("video-thumbs");
+    let stale_entry = thumb_root.join(format!("stale-{pid}"));
+    let fresh_entry = thumb_root.join(format!("fresh-{pid}"));
+    fs::create_dir_all(&stale_entry).unwrap();
+    fs::write(stale_entry.join("thumb-0000.jpg"), b"jpeg").unwrap();
+    fs::create_dir_all(&fresh_entry).unwrap();
+    fs::write(fresh_entry.join("thumb-0000.jpg"), b"jpeg").unwrap();
+    backdate(&stale_entry, STALE_TEMP_FILE_AGE + Duration::from_secs(60));
+
+    sweep_stale_temp_files_in(&dir);
+
+    assert!(!stale_entry.exists(), "an old, unrevisited filmstrip cache dir must be swept");
+    assert!(fresh_entry.exists(), "a recently-touched filmstrip cache dir must survive");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+// A recording nobody decided on (attach/save/discard) yet, old enough that
+// it can only be a crash/abnormal-exit leftover, is swept; one still fresh
+// (the post-capture menu could genuinely still be open) and one a prompt
+// already references (storeFiles off, so file_path points straight into
+// this folder) both survive.
+#[test]
+fn sweep_stale_recordings_removes_only_old_unreferenced_files() {
+    let dir = std::env::temp_dir().join(format!("ps-test-rec-sweep-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let abandoned = dir.join("2026-09-04_09-00-00.mp4");
+    let fresh = dir.join("2026-09-04_09-30-00.mp4");
+    let referenced = dir.join("2026-09-04_08-00-00.mp4");
+    fs::write(&abandoned, b"video").unwrap();
+    fs::write(&fresh, b"video").unwrap();
+    fs::write(&referenced, b"video").unwrap();
+    backdate(&abandoned, STALE_TEMP_FILE_AGE + Duration::from_secs(60));
+    backdate(&referenced, STALE_TEMP_FILE_AGE + Duration::from_secs(60));
+
+    let mut wanted = std::collections::HashSet::new();
+    wanted.insert(referenced.to_string_lossy().replace('/', "\\").to_lowercase());
+    sweep_stale_recordings_in(&dir, &wanted, &[], Duration::from_secs(300), None);
+
+    assert!(!abandoned.exists(), "an old, unreferenced recording must be swept");
+    assert!(fresh.exists(), "a fresh recording (menu possibly still open) must survive");
+    assert!(referenced.exists(), "a recording a prompt still references must survive however old");
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+// recordingRetentionDays at 0 (None, keep forever) lets a kept but
+// unreferenced recording age well past STALE_TEMP_FILE_AGE untouched --
+// once a caller passes a retention window, an unreferenced file past it is
+// swept even though it is nowhere near that fixed constant, and a
+// REFERENCED file survives regardless of how far past the window it is.
+#[test]
+fn sweep_stale_recordings_in_retention_age_only_removes_unreferenced_files_past_it() {
+    let dir = std::env::temp_dir().join(format!("ps-test-rec-retention-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let old_unreferenced = dir.join("2026-09-04_07-00-00.mp4");
+    let old_referenced = dir.join("2026-09-04_07-30-00.mp4");
+    let young_unreferenced = dir.join("2026-09-04_07-45-00.mp4");
+    fs::write(&old_unreferenced, b"video").unwrap();
+    fs::write(&old_referenced, b"video").unwrap();
+    fs::write(&young_unreferenced, b"video").unwrap();
+    // Both ages stay well under STALE_TEMP_FILE_AGE (one hour), and the
+    // broken-file grace below is a day: none of these three plain (not a
+    // real mp4) files can be swept for any reason other than retention,
+    // which is exactly what this test means to isolate.
+    backdate(&old_unreferenced, Duration::from_secs(45 * 60));
+    backdate(&old_referenced, Duration::from_secs(45 * 60));
+    backdate(&young_unreferenced, Duration::from_secs(10 * 60));
+
+    let mut referenced = std::collections::HashSet::new();
+    referenced.insert(old_referenced.to_string_lossy().replace('/', "\\").to_lowercase());
+
+    // Off (None): nothing here is anywhere near STALE_TEMP_FILE_AGE or the
+    // broken-file grace, so all three survive.
+    let (count_off, _) = sweep_stale_recordings_in(&dir, &referenced, &[], Duration::from_secs(86_400), None);
+    assert_eq!(count_off, 0, "retention off must not remove anything by age alone");
+    assert!(old_unreferenced.exists());
+
+    // On, at thirty minutes: only the old, unreferenced file is past it.
+    let (count_on, bytes_on) =
+        sweep_stale_recordings_in(&dir, &referenced, &[], Duration::from_secs(86_400), Some(Duration::from_secs(30 * 60)));
+    assert_eq!(count_on, 1);
+    assert!(bytes_on > 0);
+    assert!(!old_unreferenced.exists(), "an old, unreferenced recording past the retention window must be swept");
+    assert!(old_referenced.exists(), "a recording a prompt still references must survive however old");
+    assert!(young_unreferenced.exists(), "a recording under the retention window must survive");
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+// The box parser against a valid file, a truncated (crash) one, and a
+// non-mp4: exactly the three cases that matter for detection.
+#[test]
+fn mp4_has_moov_detects_present_and_missing_atom() {
+    let dir = std::env::temp_dir().join(format!("ps-test-moov-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+
+    let mut valid = Vec::new();
+    valid.extend_from_slice(&16u32.to_be_bytes());
+    valid.extend_from_slice(b"ftyp");
+    valid.extend_from_slice(&[0u8; 8]);
+    valid.extend_from_slice(&8u32.to_be_bytes());
+    valid.extend_from_slice(b"moov");
+    let valid_path = dir.join("valid.mp4");
+    fs::write(&valid_path, &valid).unwrap();
+    assert!(mp4_has_moov(&valid_path), "a moov box present at the top level must be found");
+
+    let mut truncated = Vec::new();
+    truncated.extend_from_slice(&16u32.to_be_bytes());
+    truncated.extend_from_slice(b"ftyp");
+    truncated.extend_from_slice(&[0u8; 8]);
+    truncated.extend_from_slice(&8u32.to_be_bytes());
+    truncated.extend_from_slice(b"mdat");
+    let truncated_path = dir.join("truncated.mp4");
+    fs::write(&truncated_path, &truncated).unwrap();
+    assert!(!mp4_has_moov(&truncated_path), "a crash leftover with no moov must be reported as such");
+
+    let garbage_path = dir.join("not-a-video.txt");
+    fs::write(&garbage_path, b"just plain text, no box structure at all here").unwrap();
+    assert!(!mp4_has_moov(&garbage_path), "non-box-shaped bytes must not be mistaken for a moov box");
+
+    // The header claims a large moov box, but the file ends right
+    // after the header itself: a crash mid-write, not a healthy file.
+    let mut cut_short = Vec::new();
+    cut_short.extend_from_slice(&16u32.to_be_bytes());
+    cut_short.extend_from_slice(b"ftyp");
+    cut_short.extend_from_slice(&[0u8; 8]);
+    cut_short.extend_from_slice(&5000u32.to_be_bytes());
+    cut_short.extend_from_slice(b"moov");
+    let cut_short_path = dir.join("cut-short.mp4");
+    fs::write(&cut_short_path, &cut_short).unwrap();
+    assert!(!mp4_has_moov(&cut_short_path), "a moov header whose declared size overruns the file must be reported as broken");
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn recording_is_broken_only_flags_moov_less_mp4() {
+    let dir = std::env::temp_dir().join(format!("ps-test-broken-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+
+    let mut valid = Vec::new();
+    valid.extend_from_slice(&8u32.to_be_bytes());
+    valid.extend_from_slice(b"moov");
+    let mp4_ok = dir.join("ok.mp4");
+    fs::write(&mp4_ok, &valid).unwrap();
+    assert!(!recording_is_broken(&mp4_ok), "an mp4 with a moov box is not broken");
+
+    let mp4_broken = dir.join("broken.mp4");
+    fs::write(&mp4_broken, b"not a real box structure").unwrap();
+    assert!(recording_is_broken(&mp4_broken), "an mp4 with no moov box is broken");
+
+    let other = dir.join("clip.webm");
+    fs::write(&other, b"not a real box structure").unwrap();
+    assert!(!recording_is_broken(&other), "only mp4 is judged by the moov check");
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn rec_wav_writer_roundtrips_a_valid_header_and_sample_data() {
+    let dir = std::env::temp_dir().join(format!("ps-test-wav-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("mic.wav");
+
+    let mut w = RecWavWriter::create(&path, 48_000, 2).expect("create");
+    let samples: Vec<i16> = vec![1, -1, 100, -100];
+    w.write_samples(&samples).expect("write");
+    w.write_samples(&[42]).expect("write more");
+    w.finish().expect("finish");
+
+    let bytes = fs::read(&path).unwrap();
+    assert_eq!(&bytes[0..4], b"RIFF");
+    assert_eq!(&bytes[8..12], b"WAVE");
+    assert_eq!(&bytes[12..16], b"JUNK", "room for the 64-bit size table");
+    assert_eq!(u32::from_le_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]), 28);
+    assert_eq!(&bytes[48..52], b"fmt ");
+    assert_eq!(u16::from_le_bytes([bytes[56], bytes[57]]), 1, "PCM format tag");
+    assert_eq!(u16::from_le_bytes([bytes[58], bytes[59]]), 2, "channel count");
+    assert_eq!(u32::from_le_bytes([bytes[60], bytes[61], bytes[62], bytes[63]]), 48_000, "sample rate");
+    assert_eq!(&bytes[72..76], b"data");
+    let data_size = u32::from_le_bytes([bytes[76], bytes[77], bytes[78], bytes[79]]);
+    assert_eq!(data_size, (samples.len() as u32 + 1) * 2, "data chunk size must cover every written sample");
+    let riff_size = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
+    assert_eq!(riff_size, 72 + data_size, "RIFF size is the fixed 72-byte remainder of the header plus the data chunk");
+    assert_eq!(bytes.len() as u32, 80 + data_size, "file length must match header + data exactly");
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+// Past 4 GiB the header turns into RF64: the ds64 table carries the 64-bit sizes and
+// the 32-bit size fields hold the all-ones marker.
+#[test]
+fn rec_wav_writer_writes_an_rf64_header_past_four_gib() {
+    let dir = std::env::temp_dir().join(format!("ps-test-wav-rf64-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("mic.wav");
+
+    let mut w = RecWavWriter::create(&path, 48_000, 2).expect("create");
+    w.write_samples(&[1, 2]).expect("write");
+    let data: u64 = u32::MAX as u64 + 1_000;
+    w.data_bytes = data;
+    w.finish().expect("finish");
+
+    let bytes = fs::read(&path).unwrap();
+    let u64_at = |at: usize| u64::from_le_bytes(bytes[at..at + 8].try_into().unwrap());
+    assert_eq!(&bytes[0..4], b"RF64");
+    assert_eq!(u32::from_le_bytes(bytes[4..8].try_into().unwrap()), u32::MAX);
+    assert_eq!(&bytes[8..12], b"WAVE");
+    assert_eq!(&bytes[12..16], b"ds64");
+    assert_eq!(u32::from_le_bytes(bytes[16..20].try_into().unwrap()), 28);
+    assert_eq!(u64_at(20), 72 + data, "riff size");
+    assert_eq!(u64_at(28), data, "data size");
+    assert_eq!(u64_at(36), data / 4, "sample count (4 bytes per stereo frame)");
+    assert_eq!(u32::from_le_bytes(bytes[44..48].try_into().unwrap()), 0, "no table entries");
+    assert_eq!(&bytes[48..52], b"fmt ");
+    assert_eq!(&bytes[72..76], b"data");
+    assert_eq!(u32::from_le_bytes(bytes[76..80].try_into().unwrap()), u32::MAX);
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn mic_sidecar_video_path_only_matches_the_mic_wav_suffix() {
+    assert_eq!(
+        mic_sidecar_video_path(Path::new("C:/rec/2026-09-04_10-00-00.mic.wav")),
+        Some(PathBuf::from("C:/rec/2026-09-04_10-00-00.mp4"))
+    );
+    assert_eq!(mic_sidecar_video_path(Path::new("C:/rec/2026-09-04_10-00-00.mp4")), None);
+    assert_eq!(mic_sidecar_video_path(Path::new("C:/rec/other.wav")), None);
+}
+
+#[test]
+fn keys_sidecar_video_path_only_matches_the_keys_json_suffix() {
+    assert_eq!(
+        keys_sidecar_video_path(Path::new("C:/rec/2026-09-04_10-00-00.keys.json")),
+        Some(PathBuf::from("C:/rec/2026-09-04_10-00-00.mp4"))
+    );
+    assert_eq!(keys_sidecar_video_path(Path::new("C:/rec/2026-09-04_10-00-00.mp4")), None);
+    assert_eq!(keys_sidecar_video_path(Path::new("C:/rec/other.json")), None);
+}
+
+// A key-overlay sidecar must never be swept away while its own recording
+// is still referenced: the same rule sweep_stale_recordings_in already
+// gives the mic sidecar, tested below.
+#[test]
+fn sweep_stale_recordings_in_keeps_keys_sidecar_of_a_referenced_recording() {
+    let dir = std::env::temp_dir().join(format!("ps-test-keys-sidecar-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let video = dir.join("2026-09-04_12-00-00.mp4");
+    let sidecar = dir.join("2026-09-04_12-00-00.keys.json");
+    fs::write(&video, b"not a real box structure").unwrap();
+    fs::write(&sidecar, b"{}").unwrap();
+    backdate(&video, Duration::from_secs(3600));
+    backdate(&sidecar, Duration::from_secs(3600));
+
+    let mut referenced = std::collections::HashSet::new();
+    referenced.insert(video.to_string_lossy().replace('/', "\\").to_lowercase());
+    let (count, _bytes) = sweep_stale_recordings_in(&dir, &referenced, &[], Duration::from_secs(60), None);
+
+    assert_eq!(count, 0, "neither the referenced mp4 nor its key-overlay sidecar may be swept");
+    assert!(video.exists());
+    assert!(sidecar.exists(), "the key-overlay sidecar rides along with its referenced recording");
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+// A mic sidecar must never be swept away while its own recording is still
+// referenced (e.g. already attached to a prompt) even though the sidecar
+// itself is never directly referenced by anything.
+#[test]
+fn sweep_stale_recordings_in_keeps_mic_sidecar_of_a_referenced_recording() {
+    let dir = std::env::temp_dir().join(format!("ps-test-mic-sidecar-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let video = dir.join("2026-09-04_12-00-00.mp4");
+    let sidecar = dir.join("2026-09-04_12-00-00.mic.wav");
+    fs::write(&video, b"not a real box structure").unwrap();
+    fs::write(&sidecar, b"RIFF....WAVE").unwrap();
+    backdate(&video, Duration::from_secs(3600));
+    backdate(&sidecar, Duration::from_secs(3600));
+
+    let mut referenced = std::collections::HashSet::new();
+    referenced.insert(video.to_string_lossy().replace('/', "\\").to_lowercase());
+    let (count, _bytes) = sweep_stale_recordings_in(&dir, &referenced, &[], Duration::from_secs(60), None);
+
+    assert_eq!(count, 0, "neither the referenced mp4 nor its sidecar may be swept");
+    assert!(video.exists());
+    assert!(sidecar.exists(), "the sidecar rides along with its referenced recording");
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+// A recording open in the video editor (or the mic sidecar of any
+// protected recording, muxed in or not) must survive the sweep exactly
+// like the actively-recording session's own output already did: none of
+// these four carry a db reference and all are well past every threshold.
+#[test]
+fn sweep_stale_recordings_in_never_touches_editor_source_or_any_mic_sidecar() {
+    let dir = std::env::temp_dir().join(format!("ps-test-editor-sweep-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let active = dir.join("2026-09-04_09-00-00.mp4");
+    let active_sidecar = dir.join("2026-09-04_09-00-00.mic.wav");
+    let editor_src = dir.join("2026-09-04_08-00-00.mp4");
+    let editor_sidecar = dir.join("2026-09-04_08-00-00.mic.wav");
+    for p in [&active, &active_sidecar, &editor_src, &editor_sidecar] {
+        fs::write(p, b"not a real box structure").unwrap();
+        backdate(p, Duration::from_secs(3600));
+    }
+
+    let empty = std::collections::HashSet::new();
+    let protected = [active.clone(), active_sidecar.clone(), editor_src.clone(), editor_sidecar.clone()];
+    let (count, bytes) = sweep_stale_recordings_in(&dir, &empty, &protected, Duration::from_secs(60), None);
+
+    assert_eq!(count, 0);
+    assert_eq!(bytes, 0);
+    for p in [&active, &active_sidecar, &editor_src, &editor_sidecar] {
+        assert!(p.exists(), "protected path must survive the sweep: {p:?}");
+    }
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+// The running session's own output is excluded unconditionally, not by
+// age or by moov presence: a recording in progress has no moov either.
+#[test]
+fn sweep_stale_recordings_in_never_touches_the_active_path() {
+    let dir = std::env::temp_dir().join(format!("ps-test-active-sweep-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let active = dir.join("2026-09-04_10-00-00.mp4");
+    fs::write(&active, b"not a real box structure").unwrap();
+    backdate(&active, Duration::from_secs(3600));
+
+    let empty = std::collections::HashSet::new();
+    let (count, bytes) = sweep_stale_recordings_in(&dir, &empty, std::slice::from_ref(&active), Duration::from_secs(60), None);
+
+    assert_eq!(count, 0);
+    assert_eq!(bytes, 0);
+    assert!(active.exists(), "the currently recording session's own file must survive every sweep");
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+// A camera take abandoned after a failed chunk write keeps its partial
+// file (and its marker) through every sweep, however old; an ordinary
+// stale file next to it is still removed.
+#[test]
+fn sweep_stale_recordings_in_keeps_an_abandoned_camera_take() {
+    let dir = std::env::temp_dir().join(format!("ps-test-abandoned-sweep-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let kept = dir.join("rec-cam-2026-09-29_100000.webm");
+    let marker = camera::abandoned_marker_path(&kept);
+    let stale = dir.join("rec-cam-2026-09-29_090000.webm");
+    for p in [&kept, &marker, &stale] {
+        fs::write(p, b"partial").unwrap();
+        backdate(p, Duration::from_secs(3 * 24 * 3600));
+    }
+
+    let empty = std::collections::HashSet::new();
+    let (count, _) = sweep_stale_recordings_in(&dir, &empty, &[], Duration::from_secs(60), Some(Duration::from_secs(3600)));
+
+    assert_eq!(count, 1);
+    assert!(kept.exists(), "the abandoned take must survive the sweep");
+    assert!(marker.exists(), "its marker must survive too");
+    assert!(!stale.exists(), "an ordinary stale file is still swept");
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+// A broken (moov-less) mp4 past the short grace period is removed even
+// though it is nowhere near STALE_TEMP_FILE_AGE: the whole point of 281.
+#[test]
+fn sweep_stale_recordings_in_removes_broken_past_grace_period() {
+    let dir = std::env::temp_dir().join(format!("ps-test-broken-sweep-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let broken = dir.join("2026-09-04_11-00-00.mp4");
+    fs::write(&broken, b"not a real box structure").unwrap();
+    backdate(&broken, Duration::from_secs(10 * 60));
+    let healthy_young = dir.join("2026-09-04_11-05-00.mp4");
+    let mut moov = Vec::new();
+    moov.extend_from_slice(&8u32.to_be_bytes());
+    moov.extend_from_slice(b"moov");
+    fs::write(&healthy_young, &moov).unwrap();
+    backdate(&healthy_young, Duration::from_secs(10 * 60));
+
+    let empty = std::collections::HashSet::new();
+    let (count, bytes) = sweep_stale_recordings_in(&dir, &empty, &[], Duration::from_secs(5 * 60), None);
+
+    assert_eq!(count, 1);
+    assert!(bytes > 0);
+    assert!(!broken.exists(), "a broken mp4 past the grace period must be swept");
+    assert!(healthy_young.exists(), "a healthy mp4 well under STALE_TEMP_FILE_AGE must survive");
+
+    let _ = fs::remove_dir_all(&dir);
+}

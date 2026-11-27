@@ -1,0 +1,384 @@
+use super::*;
+use super::md_sync_multi_common::*;
+
+#[test]
+fn multi_a_delete_made_just_before_closing_the_app_is_not_undone_on_the_next_start() {
+    let mut rig = Rig::new();
+    let id = rig.a.add("Doomed", "gone for good");
+    rig.settle();
+    assert!(leftover_of(&rig, &id).exists());
+    // The user deletes it and the app closes before the folder write ran.
+    rig.a.delete(&id);
+    rig.a.restart();
+    rig.a.start(&rig.dir);
+    rig.settle();
+    assert!(rig.a.in_trash(&id), "the deleted prompt left the trash after a restart");
+    assert!(rig.a.get(&id).is_none(), "the deleted prompt came back into the grid");
+    assert!(rig.b.get(&id).is_none(), "the deleted prompt is still live on B");
+    assert!(!leftover_of(&rig, &id).exists(), "the file of a deleted prompt stayed in the folder");
+}
+
+#[test]
+fn multi_a_delete_made_while_the_feature_was_off_is_not_undone_by_switching_it_on() {
+    let mut rig = Rig::new();
+    let id = rig.a.add("Old", "text");
+    rig.settle();
+    // The feature is switched off, the prompt deleted, the feature switched on again.
+    rig.a.settings(|s| {
+        s.ui_flags.insert("promptSync".to_string(), false);
+    });
+    rig.a.delete(&id);
+    // The app ran without the feature, so nothing remembers the folder.
+    rig.a.restart();
+    rig.a.settings(|s| {
+        s.ui_flags.insert("promptSync".to_string(), true);
+    });
+    rig.a.activate(&rig.dir);
+    rig.settle();
+    assert!(rig.a.in_trash(&id), "switching the feature on restored a deleted prompt");
+    assert!(rig.a.get(&id).is_none());
+}
+
+#[test]
+fn multi_a_machine_offline_for_over_thirty_days_does_not_pull_a_deleted_prompt_out_of_the_trash() {
+    let rig = Rig::new();
+    let id = rig.a.add("Old news", "same text");
+    rig.settle();
+    // A is off. B deletes the prompt and the marker is written.
+    rig.b.delete(&id);
+    rig.b.step(&rig.dir);
+    rig.tick(3);
+    rig.b.step(&rig.dir);
+    assert!(rig.dir.join(format!("{id}.deleted")).exists());
+    // Thirty-one days later B runs a round, the marker expires and is swept.
+    rig.tick(31 * 86400);
+    rig.b.settings(|_| {});
+    rig.b.step(&rig.dir);
+    rig.tick(3);
+    rig.b.step(&rig.dir);
+    assert!(!rig.dir.join(format!("{id}.deleted")).exists(), "the old marker was not swept");
+    // A comes back, saves something, and writes the prompt's file again unchanged.
+    rig.a.settings(|_| {});
+    rig.a.step(&rig.dir);
+    rig.tick(3);
+    rig.b.step(&rig.dir);
+    rig.tick(3);
+    rig.b.step(&rig.dir);
+    assert!(rig.b.in_trash(&id), "a stale machine's untouched file restored the prompt on B");
+    assert!(rig.b.get(&id).is_none());
+}
+
+#[test]
+fn multi_an_edit_of_a_prompt_the_other_side_deleted_long_ago_still_restores_it() {
+    let rig = Rig::new();
+    let id = rig.a.add("Old news", "same text");
+    rig.settle();
+    rig.b.delete(&id);
+    rig.b.step(&rig.dir);
+    rig.tick(3);
+    rig.b.step(&rig.dir);
+    rig.tick(31 * 86400);
+    rig.b.settings(|_| {});
+    rig.b.step(&rig.dir);
+    rig.tick(3);
+    rig.b.step(&rig.dir);
+    // A edits the prompt after all that time: that is a decision, not a leftover.
+    rig.a.edit(&id, |p| p.text = "new words".into());
+    rig.settle();
+    assert_eq!(rig.b.get(&id).map(|p| p.text), Some("new words".to_string()), "an edited file did not restore the prompt");
+    assert!(!rig.b.in_trash(&id));
+}
+
+#[test]
+fn multi_a_leftover_file_of_a_deleted_prompt_is_cleaned_up_when_its_owner_starts_again() {
+    let mut rig = Rig::new();
+    let id = rig.a.add("Crashed", "left over");
+    rig.a.step(&rig.dir);
+    let bytes = fs::read(leftover_of(&rig, &id)).unwrap();
+    rig.a.delete(&id);
+    rig.tick(3);
+    rig.a.step(&rig.dir);
+    rig.tick(3);
+    rig.a.step(&rig.dir);
+    fs::write(leftover_of(&rig, &id), &bytes).unwrap();
+    rig.a.restart();
+    rig.a.start(&rig.dir);
+    rig.tick(3);
+    rig.a.step(&rig.dir);
+    rig.tick(3);
+    rig.a.step(&rig.dir);
+    assert!(!leftover_of(&rig, &id).exists(), "the leftover file stayed");
+    assert!(rig.dir.join(format!("{id}.deleted")).exists(), "the delete marker went missing");
+    assert!(rig.a.in_trash(&id));
+}
+
+#[test]
+fn multi_a_save_in_the_first_seconds_after_start_keeps_the_newer_folder_text() {
+    let mut rig = Rig::new();
+    let x = rig.a.add("Shared", "yesterday");
+    let y = rig.a.add("Other", "o");
+    rig.settle();
+    // B is closed over night and A changes X.
+    rig.b.restart();
+    rig.a.edit(&x, |p| p.text = "today".into());
+    rig.a.step(&rig.dir);
+    rig.tick(10);
+    // B opens and saves something else before its first poll came round.
+    rig.b.start(&rig.dir);
+    rig.b.edit(&y, |p| p.text = "o2".into());
+    rig.b.flush(&rig.dir);
+    let file = fs::read_to_string(leftover_of(&rig, &x)).unwrap();
+    assert!(file.contains("today"), "the older library overwrote the newer folder text:\n{file}");
+    assert!(rig.conflict_copies().is_empty(), "the newer text was pushed into a conflict copy: {:?}", rig.conflict_copies());
+    rig.settle();
+    assert_eq!(rig.b.get(&x).map(|p| p.text), Some("today".to_string()));
+    assert_eq!(rig.a.get(&x).map(|p| p.text), Some("today".to_string()));
+    rig.assert_converged();
+}
+
+#[test]
+fn multi_nothing_is_written_to_the_folder_before_its_first_read_is_done() {
+    let rig = Rig::new();
+    let id = rig.a.add("Held back", "x");
+    rig.a.state.booting.store(true, Ordering::SeqCst);
+    assert!(rig.a.flush(&rig.dir) > 0, "a write before the first read must count as failed so it is retried");
+    assert!(!leftover_of(&rig, &id).exists(), "the folder was written before it was read");
+    rig.a.state.booting.store(false, Ordering::SeqCst);
+    assert_eq!(rig.a.flush(&rig.dir), 0);
+    assert!(leftover_of(&rig, &id).exists());
+}
+
+#[test]
+fn multi_a_writer_whose_clock_is_far_behind_still_deletes_on_the_other_machine() {
+    let rig = Rig::new();
+    let id = rig.a.add("Clocked", "x");
+    rig.settle();
+    // B's clock was reset: its delete marker is dated forty days before A's now.
+    rig.b.skew(-40 * 86400);
+    rig.b.delete(&id);
+    rig.settle();
+    assert!(rig.a.in_trash(&id), "A ignored a delete marker from a slow clock");
+    assert!(rig.b.in_trash(&id), "B got the prompt back from a slow clock");
+    assert!(rig.a.get(&id).is_none() && rig.b.get(&id).is_none());
+    assert!(!leftover_of(&rig, &id).exists(), "the file of the deleted prompt came back");
+}
+
+#[test]
+fn multi_a_reader_whose_clock_is_far_ahead_does_not_sweep_a_fresh_delete_marker() {
+    let rig = Rig::new();
+    let id = rig.a.add("Clocked", "x");
+    rig.settle();
+    rig.a.skew(40 * 86400);
+    rig.b.delete(&id);
+    rig.settle();
+    assert!(rig.a.in_trash(&id), "A ignored a fresh delete marker because its own clock runs ahead");
+    assert!(rig.dir.join(format!("{id}.deleted")).exists(), "A swept a fresh delete marker");
+    assert!(!leftover_of(&rig, &id).exists());
+}
+
+#[test]
+fn multi_a_file_left_beside_a_delete_marker_is_not_imported_by_a_machine_that_never_had_it() {
+    let rig = Rig::new();
+    let id = rig.a.add("Crashed", "left over");
+    rig.a.step(&rig.dir);
+    let bytes = fs::read(leftover_of(&rig, &id)).unwrap();
+    rig.a.delete(&id);
+    rig.tick(3);
+    rig.a.step(&rig.dir);
+    assert!(rig.dir.join(format!("{id}.deleted")).exists());
+    assert!(!leftover_of(&rig, &id).exists());
+    // A crash between writing the marker and removing the file leaves both.
+    fs::write(leftover_of(&rig, &id), &bytes).unwrap();
+    rig.tick(3);
+    rig.b.step(&rig.dir);
+    rig.tick(3);
+    rig.b.step(&rig.dir);
+    rig.tick(3);
+    rig.b.step(&rig.dir);
+    assert!(rig.b.get(&id).is_none(), "B imported a prompt that was deleted");
+    assert_eq!(rig.b.count(), 0);
+}
+
+#[test]
+fn multi_making_a_prompt_confidential_takes_it_off_the_other_machine_and_undoing_it_brings_it_back() {
+    let rig = Rig::new();
+    let id = rig.a.add("Maybe secret", "plain words");
+    rig.settle();
+    assert!(rig.b.get(&id).is_some());
+    rig.a.edit(&id, |p| p.secret = true);
+    rig.settle();
+    assert!(!leftover_of(&rig, &id).exists(), "a confidential prompt has a file in the folder");
+    assert!(rig.b.get(&id).is_none(), "B kept a prompt A made confidential");
+    assert!(rig.b.in_trash(&id), "B dropped the prompt instead of trashing it");
+    assert!(rig.a.get(&id).is_some_and(|p| p.secret));
+    rig.a.edit(&id, |p| p.secret = false);
+    rig.settle();
+    assert!(rig.b.get(&id).is_some(), "B did not get the prompt back after A made it plain again");
+    assert!(!rig.b.in_trash(&id));
+    rig.assert_converged();
+}
+
+#[test]
+fn multi_two_machines_that_name_their_first_view_differently_agree_on_one_id() {
+    let rig = Rig::new();
+    rig.b.settings(|s| {
+        s.views[0].id = "bmain".to_string();
+        s.active_view = "bmain".to_string();
+    });
+    let ia = rig.a.add("Tile A", "a");
+    put_in_view(&rig.a, "main", &ia, [0, 0]);
+    let ib = rig.b.add("Tile B", "b");
+    put_in_view(&rig.b, "bmain", &ib, [1, 0]);
+    // Both write their files, and both read the other's before either writes again.
+    rig.a.flush(&rig.dir);
+    rig.b.flush(&rig.dir);
+    rig.tick(3);
+    rig.a.poll(&rig.dir);
+    rig.b.poll(&rig.dir);
+    rig.tick(3);
+    rig.a.poll(&rig.dir);
+    rig.b.poll(&rig.dir);
+    rig.a.flush(&rig.dir);
+    rig.b.flush(&rig.dir);
+    rig.settle();
+    assert_eq!(view_names(&rig.a), vec!["Main".to_string()]);
+    assert_eq!(view_names(&rig.b), vec!["Main".to_string()]);
+    // The files carry one view id, and it stays put once the machines have agreed.
+    let ids_in_files = |rig: &Rig| -> Vec<String> {
+        [&ia, &ib]
+            .iter()
+            .map(|id| {
+                let text = std::fs::read_to_string(rig.dir.join(format!("{id}.md"))).unwrap_or_default();
+                text.lines().find(|l| l.starts_with("view_id:")).unwrap_or("").to_string()
+            })
+            .collect()
+    };
+    let first = ids_in_files(&rig);
+    assert!(!first[0].is_empty() && first[0] == first[1], "the two files name different view ids: {first:?}");
+    for _ in 0..3 {
+        rig.settle();
+    }
+    assert_eq!(ids_in_files(&rig), first, "the view id kept changing between the machines");
+    rig.assert_converged();
+}
+
+#[test]
+fn multi_two_machines_switching_the_feature_on_at_the_same_moment_end_up_with_both_libraries() {
+    let rig = Rig::new();
+    let x = rig.a.add("From A", "a");
+    let y = rig.b.add("From B", "b");
+    rig.a.activate(&rig.dir);
+    rig.b.activate(&rig.dir);
+    rig.settle();
+    assert!(rig.a.get(&y).is_some() && rig.b.get(&x).is_some(), "a library did not arrive on the other machine");
+    rig.assert_converged();
+}
+
+#[test]
+fn multi_delete_markers_that_did_not_change_are_not_read_again_every_round() {
+    let rig = Rig::new();
+    let ids: Vec<String> = (0..5).map(|n| rig.a.add(&format!("Prompt {n}"), "text")).collect();
+    rig.settle();
+    for id in &ids {
+        rig.a.delete(id);
+    }
+    rig.settle();
+    for id in &ids {
+        assert!(rig.b.in_trash(id), "B did not follow the delete");
+    }
+    let reads = |inst: &SyncInst| inst.run(|| sync_state().tomb_reads.load(Ordering::SeqCst));
+    let (a0, b0) = (reads(&rig.a), reads(&rig.b));
+    for _ in 0..3 {
+        rig.cycle();
+    }
+    assert_eq!(reads(&rig.a), a0, "A read unchanged delete markers again");
+    assert_eq!(reads(&rig.b), b0, "B read unchanged delete markers again");
+}
+
+#[test]
+fn multi_a_prompt_purged_before_its_delete_marker_was_written_stays_gone_after_a_restart() {
+    let mut rig = Rig::new();
+    let id = rig.a.add("Doomed", "gone for good");
+    rig.settle();
+    assert!(leftover_of(&rig, &id).exists());
+    // Deleted and purged while no folder write ran (the folder was away), then a poll round.
+    rig.a.delete(&id);
+    purge_from_trash(&rig.a, &id);
+    rig.tick(3);
+    rig.a.poll(&rig.dir);
+    // Closed and opened again, folder back.
+    rig.a.restart();
+    rig.a.start(&rig.dir);
+    rig.settle();
+    assert!(rig.a.get(&id).is_none(), "the purged prompt came back on A as a new prompt");
+    assert!(rig.b.get(&id).is_none(), "the purged prompt came back on B");
+    assert!(!leftover_of(&rig, &id).exists(), "the file of a purged prompt stayed in the folder");
+    assert!(rig.dir.join(format!("{id}.deleted")).exists(), "the delete marker of a purged prompt was never written");
+    assert!(!rig.a.lock().settings.sync_trash_marks.contains_key(&id), "an owed mark outlived its marker");
+}
+
+#[test]
+fn multi_an_owed_mark_of_a_purged_prompt_with_no_file_left_is_let_go() {
+    let rig = Rig::new();
+    let id = rig.a.add("Short lived", "never written");
+    rig.a.delete(&id);
+    purge_from_trash(&rig.a, &id);
+    assert_eq!(rig.a.lock().settings.sync_trash_marks.get(&id), Some(&0));
+    rig.tick(3);
+    rig.a.poll(&rig.dir);
+    assert!(!rig.a.lock().settings.sync_trash_marks.contains_key(&id), "an owed mark with nothing to mark stayed");
+}
+
+// ---- a delete marker's first sighting survives restarts ----
+
+#[test]
+fn multi_a_delete_marker_expires_on_a_machine_that_restarts_every_few_weeks() {
+    let mut rig = Rig::new();
+    let id = rig.a.add("Old news", "text");
+    rig.settle();
+    rig.b.delete(&id);
+    rig.settle();
+    let marker = rig.dir.join(format!("{id}.deleted"));
+    assert!(marker.exists());
+    // A is restarted every twenty days and saves something each time.
+    for n in 1..=4 {
+        rig.tick(20 * 86400);
+        rig.a.restart();
+        rig.a.start(&rig.dir);
+        rig.a.settings(|_| {});
+        rig.a.step(&rig.dir);
+        rig.tick(3);
+        rig.a.step(&rig.dir);
+        if n == 1 {
+            assert!(marker.exists(), "the marker went before it was thirty days old");
+        }
+    }
+    assert!(!marker.exists(), "a restart every few weeks kept the delete marker for good");
+}
+
+// ---- a marker that cannot be removed holds the write back ----
+
+#[cfg(windows)]
+#[test]
+fn multi_a_restored_prompt_is_not_written_while_its_old_delete_marker_cannot_be_removed() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let rig = Rig::new();
+    let id = rig.a.add("Back again", "text");
+    rig.settle();
+    rig.b.delete(&id);
+    rig.settle();
+    let marker = rig.dir.join(format!("{id}.deleted"));
+    assert!(marker.exists() && rig.a.in_trash(&id));
+    rig.a.restore(&id);
+    // Something holds the marker open without letting it be deleted (a virus scanner, a sync client).
+    let held = fs::OpenOptions::new().read(true).share_mode(3).open(&marker).unwrap();
+    rig.tick(3);
+    let failed = rig.a.flush(&rig.dir);
+    assert!(failed > 0, "a write that could not clear the marker was counted as done");
+    assert!(!leftover_of(&rig, &id).exists(), "the prompt was written beside a marker that was still there");
+    drop(held);
+    rig.tick(3);
+    assert_eq!(rig.a.flush(&rig.dir), 0);
+    assert!(leftover_of(&rig, &id).exists(), "the write did not go through once the marker could be removed");
+    assert!(!marker.exists());
+}

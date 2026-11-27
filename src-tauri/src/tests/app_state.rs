@@ -1,5 +1,5 @@
 use super::*;
-use super::prompts_voice::PICK_HISTORY_LOCK;
+use super::prompts_voice_common::PICK_HISTORY_LOCK;
 use serde_json::Value;
 
 fn state_fixture() -> Settings {

@@ -5,7 +5,7 @@ fn the_stats_and_theme_file_dialogs_wait_on_a_blocking_thread() {
     let stats = include_str!("../stats.rs");
     let theme = include_str!("../theme.rs");
     for (src, name) in [(stats, "export_stats"), (theme, "export_custom_theme"), (theme, "import_custom_theme")] {
-        let body = diff_writes::fn_text(src, name);
+        let body = diff_writes_common::fn_text(src, name);
         assert!(body.contains("spawn_blocking"), "{name} must not hold an async worker for the dialog");
         assert!(body.contains("file_dialog("), "{name} still opens the dialog");
     }
