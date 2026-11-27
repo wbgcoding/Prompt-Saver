@@ -643,7 +643,7 @@ def english_titles():
 def source_problems():
     """Help texts must not name a group that no longer exists."""
     out = []
-    for rel in ("ui/help.js", "docs/help.md", "README.md", "ui/i18n/*"):
+    for rel in ("ui/helpContentEn.js", "ui/helpContentDe.js", "docs/help.md", "README.md", "ui/i18n/*"):
         text = combined_source() if rel == "ui/i18n/*" else (REPO / rel).read_text(encoding="utf-8")
         for old in ("Tiles & copying", "Kacheln & Kopieren", "Tiles &amp; copying"):
             if old in text:

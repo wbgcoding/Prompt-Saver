@@ -142,7 +142,7 @@ def raw_error_display():
     out = []
     for path in sorted(glob.glob(os.path.join(ROOT, "ui", "*.js"))):
         name = "ui/" + os.path.basename(path)
-        if name in ("ui/help.js", "ui/errors.js"):
+        if name in ("ui/help.js", "ui/helpContentEn.js", "ui/helpContentDe.js", "ui/errors.js"):
             continue
         with open(path, encoding="utf8") as fh:
             lines = fh.read().split("\n")
