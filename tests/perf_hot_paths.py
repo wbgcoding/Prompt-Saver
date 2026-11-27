@@ -22,7 +22,12 @@ listener of the runner, which then stops the browser.
 
 This does not hard-fail on ordinary machine-to-machine speed variance -- only
 on numbers far enough past a generous target to mean an actual regression, not
-noise. Skips cleanly when no Chromium browser is installed, same as smoke_test.
+noise. Load on the machine is measured, not guessed: every probe times a fixed
+CPU workload in the same page (CALIBRATE_JS) before, between and after the timed
+paths, and every target scales by how much slower the slowest sample ran than on
+an idle machine (CALIB_REF_MS, the slowest idle sample), never below 1. A busy PC stretches the workload
+and the paths alike, so a loaded run no longer reads as a regression; a real
+slowdown of one path leaves the workload alone and still fails. Skips cleanly when no Chromium browser is installed, same as smoke_test.
 
 Requires a Chromium-family browser (Chrome or Edge) on PATH at one of the
 locations below; there is no bundled fallback.
@@ -68,6 +73,30 @@ BASE_TARGETS_MS = {
     "expertMenuOpen": 800,
 }
 STAGE_MULTIPLIER = {1000: 1, 5000: 3, 10000: 6}
+
+# A fixed CPU workload (string build + sort + detached DOM) timed in the page itself.
+# CALIB_REF_MS is the slowest sample seen on an idle machine; the ratio of a sample to it is how much
+# slower this run's CPU currently is.
+CALIB_REF_MS = 20.0
+CALIBRATE_JS = """
+  const calibrate = () => {
+    const t = performance.now();
+    const a = [];
+    for (let i = 0; i < 60000; i++) a.push("k" + ((i * 7919) % 10007));
+    a.sort();
+    const d = document.createElement("div");
+    for (let i = 0; i < 400; i++) {
+      const s = document.createElement("span");
+      s.textContent = a[i * 7];
+      d.appendChild(s);
+    }
+    d.querySelectorAll("span");
+    return performance.now() - t;
+  };
+  calibrate();
+  calibrate();
+"""
+CALIBRATE_TOKEN = "__CALIBRATE__"
 PERF_SIZES = [1000] if os.environ.get("PERF_QUICK") else [1000, 5000, 10000]
 
 # The video editor opens a full 10-minute 1080p30 recording (filmstrip
@@ -133,7 +162,7 @@ def perf_seed(n):
 PROBE = """
 <script>
 (async () => {
-  const out = { timings: {}, errors: [], counts: {} };
+  const out = { timings: {}, errors: [], counts: {}, calib: [] };
   window.addEventListener("error", (e) => out.errors.push(String(e.message)));
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const waitFor = async (check, timeoutMs) => {
@@ -144,6 +173,7 @@ PROBE = """
     }
     return false;
   };
+__CALIBRATE__
   const rowCount = () => document.querySelectorAll("#library-list .lib-item").length;
   // The library draws its rows a page at a time, so "fully rendered" means the first page
   // (or every row of a smaller store); the header count says how many rows match.
@@ -152,6 +182,7 @@ PROBE = """
 
   await waitFor(() => document.querySelectorAll(".tile").length > 0, 20000);
   await sleep(300);
+  for (let i = 0; i < 3; i++) { out.calib.push(calibrate()); await sleep(20); }
 
   // 1) Library open -- all N unfiltered rows.
   let t0 = performance.now();
@@ -159,6 +190,7 @@ PROBE = """
   await waitFor(() => rowCount() >= firstPage, 20000);
   out.timings.libraryOpen = performance.now() - t0;
   out.counts.libraryOpen = rowCount();
+  out.calib.push(calibrate());
 
   // 2) Search filter, library already open.
   const q = document.getElementById("library-q");
@@ -170,6 +202,7 @@ PROBE = """
   await waitFor(() => countText() !== countAll && rowCount() > 0, 15000);
   out.timings.librarySearch = performance.now() - t0;
   out.counts.librarySearch = rowCount();
+  out.calib.push(calibrate());
   nativeSetter.call(q, "");
   q.dispatchEvent(new Event("input", { bubbles: true }));
   await waitFor(() => countText() === countAll && rowCount() >= firstPage, 20000);
@@ -191,6 +224,7 @@ PROBE = """
   await waitFor(() => gsRowCount() > 0, 15000);
   out.timings.globalSearch = performance.now() - t0;
   out.counts.globalSearch = gsRowCount();
+  out.calib.push(calibrate());
   document.getElementById("gs-close").click();
   await sleep(100);
 
@@ -201,6 +235,7 @@ PROBE = """
   await waitFor(() => document.querySelector('.view-btn[data-view-id="work"]').classList.contains("active"), 15000);
   await sleep(50); // renderGrid's own async tail (image lookups etc.)
   out.timings.viewSwitch = performance.now() - t0;
+  out.calib.push(calibrate());
   const homeTab = document.querySelector('.view-btn[data-view-id="home"]');
   homeTab.click();
   await waitFor(() => homeTab.classList.contains("active"), 15000);
@@ -212,6 +247,7 @@ PROBE = """
   document.getElementById("expert-open").click();
   await waitFor(() => document.getElementById("expert-flags").children.length > 0, 15000);
   out.timings.expertMenuOpen = performance.now() - t0;
+  for (let i = 0; i < 3; i++) { out.calib.push(calibrate()); await sleep(20); }
 
   fetch("http://127.0.0.1:__PERF_PORT__/", { method: "POST", mode: "no-cors", body: JSON.stringify(out) });
 })();
@@ -228,7 +264,7 @@ PROBE = """
 VIDEO_PROBE = """
 <script>
 (async () => {
-  const out = { timings: {}, errors: [], counts: {} };
+  const out = { timings: {}, errors: [], counts: {}, calib: [] };
   window.addEventListener("error", (e) => out.errors.push(String(e.message)));
   window.addEventListener("unhandledrejection", (e) =>
     out.errors.push(String((e.reason && e.reason.message) || e.reason)));
@@ -241,6 +277,7 @@ VIDEO_PROBE = """
     }
     return false;
   };
+__CALIBRATE__
   // Both waveform canvases carry a hardcoded placeholder width of 10 in the
   // markup, so "still 10" is what an un-rendered waveform looks like.
   const ready = () =>
@@ -253,12 +290,16 @@ VIDEO_PROBE = """
   await waitFor(ready, 15000);
   out.timings.videoEditorOpen10Min1080p30 = performance.now() - t0;
   out.counts.videoEditorOpen10Min1080p30 = document.querySelectorAll("#ve-filmstrip .ve-thumb").length;
+  for (let i = 0; i < 3; i++) { out.calib.push(calibrate()); await sleep(20); }
 
   fetch("http://127.0.0.1:__PERF_PORT__/", { method: "POST", mode: "no-cors", body: JSON.stringify(out) });
 })();
 </script>
 """
 
+
+PROBE = PROBE.replace(CALIBRATE_TOKEN, CALIBRATE_JS)
+VIDEO_PROBE = VIDEO_PROBE.replace(CALIBRATE_TOKEN, CALIBRATE_JS)
 
 RESULT_PORT_TOKEN = "__PERF_PORT__"
 
@@ -333,7 +374,8 @@ def run_rust_search():
     name = "indexedLibrarySearch"
     try:
         result = subprocess.run(
-            ["cargo", "test", "--offline", "--lib", "indexed_search_10k_under_20_ms",
+            ["cargo", "test", "--offline", "--jobs", str(max(1, (os.cpu_count() or 2) // 2)),
+             "--lib", "indexed_search_10k_under_20_ms",
              "--", "--ignored", "--nocapture"],
             cwd=REPO / "src-tauri", capture_output=True, text=True, encoding="utf-8",
             errors="replace", timeout=900,
@@ -353,12 +395,13 @@ def main():
     args = parser.parse_args()
     rows = [run_rust_search()]
     all_errors = []
+    calib = []
     if args.rust_only:
-        return report(rows, all_errors)
+        return report(rows, all_errors, calib)
     browser = next((p for p in CHROME_CANDIDATES if Path(p).exists()), None)
     if not browser:
         print("SKIP: no Chromium browser found for UI timings")
-        return report(rows, all_errors)
+        return report(rows, all_errors, calib)
 
     tmp_root = Path(tempfile.mkdtemp(prefix="ps-perf-"))
     try:
@@ -367,6 +410,7 @@ def main():
             if r is None:
                 rows.append((str(n), None, None, None, "the UI produced no perf result"))
                 continue
+            calib.extend(r.get("calib", []))
             for e in r["errors"]:
                 all_errors.append(f"n={n}: {e}")
             mult = STAGE_MULTIPLIER.get(n, 1)
@@ -391,21 +435,33 @@ def main():
             rows.append(("-", "videoEditorOpen10Min1080p30", None, VIDEO_TARGET_MS,
                          "the video editor produced no perf result"))
         else:
+            calib.extend(r_video.get("calib", []))
             all_errors.extend(f"video: {e}" for e in r_video["errors"])
             ms = r_video["timings"].get("videoEditorOpen10Min1080p30")
             rows.append(("-", "videoEditorOpen10Min1080p30", ms, VIDEO_TARGET_MS, None))
     finally:
         shutil.rmtree(tmp_root, ignore_errors=True)
-    return report(rows, all_errors)
+    return report(rows, all_errors, calib)
 
 
-def report(rows, all_errors):
+def load_factor(calib):
+    """How much slower the slowest calibration sample ran than on an idle machine (>= 1)."""
+    return max(1.0, max(calib) / CALIB_REF_MS) if calib else 1.0
+
+
+def report(rows, all_errors, calib):
     for e in all_errors:
         print(f"FAIL JS error: {e}")
 
     failed = len(all_errors)
+    factor = load_factor(calib)
+    if calib:
+        print(f"machine load factor x{factor:.2f} (calibration {min(calib):.1f}-{max(calib):.1f} ms "
+              f"against {CALIB_REF_MS} ms idle); every target below is scaled by it")
     print(f"{'size':>6}  {'path':<20} {'ms':>8}  target")
     for size, name, ms, target, err in rows:
+        if target is not None:
+            target = target * factor
         if err is not None:
             print(f"{size:>6}  {name or '':<20} FAIL: {err}")
             failed += 1
@@ -416,7 +472,7 @@ def report(rows, all_errors):
             continue
         status = "ok" if ms <= target else "SLOW"
         precision = 2 if name == "indexedLibrarySearch" else 0
-        print(f"{size:>6}  {name:<20} {ms:>8.{precision}f}  <= {target} ms  {status}")
+        print(f"{size:>6}  {name:<20} {ms:>8.{precision}f}  <= {target:.0f} ms  {status}")
         if ms > target:
             failed += 1
 
