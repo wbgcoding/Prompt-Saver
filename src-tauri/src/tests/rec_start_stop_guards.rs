@@ -329,7 +329,8 @@ fn the_feeder_never_misses_the_stop() {
             })
         };
         shared.request_stop();
-        match rx.recv_timeout(Duration::from_secs(2)) {
+        // A lost wakeup hangs for good, so the timeout only has to outlast a busy scheduler.
+        match rx.recv_timeout(Duration::from_secs(30)) {
             Ok(stopped_empty) => assert!(stopped_empty, "round {round}: an empty queue answers None"),
             Err(_) => panic!("round {round}: the feeder slept through the stop"),
         }
