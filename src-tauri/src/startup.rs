@@ -17,7 +17,6 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
             }));
     }
     sweep_stale_temp_files(); // crash/abnormal-exit leftovers from a previous run
-    std::thread::spawn(remove_old_pdfium_copies); // copies an earlier version unpacked
     // Registered in the canonical dir (never the "datapath" redirect, which demo mode flips) so
     // the demo start arguments can tell a real second running instance (see
     // other_instance_running).
@@ -65,6 +64,9 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
 
     // One startup pass; the periodic job below keeps it up afterwards.
     sweep_clip_export_temp(clip_export_ttl());
+
+    // pdfium copies an earlier version unpacked into the app and temp folders.
+    std::thread::spawn(remove_old_pdfium_copies);
 
     // Hash the old data-folder download off the setup thread before moving it into use.
     {
