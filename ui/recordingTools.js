@@ -1,6 +1,6 @@
 // Recording folder tools in the expert menu: the old-recordings cleanup and the batch
 // re-export.
-import { $, errToast, invoke, LANG, listen, t, toast } from "./core.js";
+import { $, errToast, invoke, LANG, t, toast } from "./core.js";
 import { confirmDialog } from "./dialog.js";
 import { fmtBytes, requestFfmpegDownload } from "./floatShared.js";
 import { refreshVideoFolderInfo } from "./expertMenuLive.js";
@@ -19,14 +19,14 @@ export function openScreenshotManager() {
 // What the manager window asks of this window: export the files it selected through the
 // batch dialog here, and refresh the folder readout after it moved something to or from the
 // holding folder.
-export function bindMediaManagerEvents({ recordingDir }) {
+export function bindMediaManagerEvents({ onCapture, recordingDir }) {
   // The event is only a signal: the folder and names are pulled from the backend, which kept
   // the validated ones, never read from an event payload any window could emit.
-  listen("manager-export", async () => {
+  onCapture("manager-export", async () => {
     const { dir, names } = (await invoke("take_manager_export").catch(() => null)) || {};
     if (dir && Array.isArray(names) && names.length) runBatchExportRecordings(dir, names);
   });
-  listen("manager-changed", (e) => {
+  onCapture("manager-changed", (e) => {
     if (e.payload === "recordings") refreshVideoFolderInfo(recordingDir());
   });
 }

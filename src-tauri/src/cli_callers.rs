@@ -335,6 +335,9 @@ pub(super) async fn run_in_process_inner(app: &AppHandle, argv: Vec<String>, cwd
     if matches!(cmd, Cmd::Describe) {
         return (0, format!("{}\n", describe_json()), String::new());
     }
+    if matches!(cmd, Cmd::Screenshot | Cmd::EditImage { .. }) && crate::require_capture_tools_for(app).is_err() {
+        return capture_tools_refusal();
+    }
     // The same entry the screenshot button uses; it returns once the capture is under way.
     if matches!(cmd, Cmd::Screenshot) {
         return screenshot_answer(crate::snip::open_snip(app.clone(), app.state(), app.state()).await);
@@ -601,6 +604,7 @@ pub(crate) fn exec_persisted(store: &mut Store, dir: &Path, cmd: &Cmd, cwd: &Pat
 #[tauri::command]
 pub(crate) fn take_pending_edit_image(app: AppHandle) -> Option<String> {
     let path = take_pending_edit_image_path()?;
+    crate::require_capture_tools_for(&app).ok()?;
     crate::snip::reveal_main_for_result(&app);
     Some(path)
 }

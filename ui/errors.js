@@ -24,6 +24,7 @@ export const ERROR_MSG_KEYS = {
   "newer-database": "errNewerDatabase",
   "not in a folder": "errNotInFolder",
   "not a member of this folder": "errNotFolderMember",
+  "capture tools are switched off": "errCaptureToolsOff",
   "color picker is off": "errColorPickerOff",
   "autostart is only supported on Windows": "errAutostartWindowsOnly",
   "delete-incomplete": "errDeleteIncomplete",

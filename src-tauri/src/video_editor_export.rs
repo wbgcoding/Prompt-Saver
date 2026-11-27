@@ -77,6 +77,7 @@ pub(crate) fn vet_editor_open(
 // keeps reporting after the window that started it has closed.
 #[tauri::command]
 pub(crate) async fn export_video(app: AppHandle, state: State<'_, Db>, req: ExportRequest) -> Result<String, String> {
+    crate::require_capture_tools(&lock(&state).settings.ui_flags)?;
     if !is_video_format(&req.format) {
         return Err("unsupported format".to_string());
     }

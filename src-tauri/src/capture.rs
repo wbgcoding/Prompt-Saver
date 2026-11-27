@@ -1,5 +1,62 @@
 use super::*;
 
+pub(crate) const CAPTURE_TOOLS_KEY: &str = "captureTools";
+pub(crate) const CAPTURE_TOOLS_OFF: &str = "capture tools are switched off";
+
+pub(crate) fn capture_tools_enabled(flags: &HashMap<String, bool>) -> bool {
+    flags.get(CAPTURE_TOOLS_KEY) != Some(&false)
+}
+
+pub(crate) fn require_capture_tools(flags: &HashMap<String, bool>) -> Result<(), String> {
+    if capture_tools_enabled(flags) {
+        Ok(())
+    } else {
+        Err(CAPTURE_TOOLS_OFF.to_string())
+    }
+}
+
+pub(crate) fn require_capture_tools_for(app: &AppHandle) -> Result<(), String> {
+    require_capture_tools(&lock(&app.state::<Db>()).settings.ui_flags)
+}
+
+// Preserve the take when the controls that could finish it are being removed.
+pub(crate) fn apply_capture_tools_state(app: &AppHandle) {
+    let flags = lock(&app.state::<Db>()).settings.ui_flags.clone();
+    #[cfg(windows)]
+    keylog::flag_changed(keylog::enabled(&flags));
+    if capture_tools_enabled(&flags) {
+        return;
+    }
+    snip::close_all_snip(app);
+    cancel_ocr_index_backfill();
+    rec_bar::hide_rec_bar(app.clone());
+    for label in [camera::CAMERA_WIN_LABEL, media_manager::MANAGER_WIN_LABEL] {
+        if let Some(win) = app.get_webview_window(label) {
+            let _ = win.close();
+        }
+    }
+    // The editor can still hold unsaved changes; keep its session for when capture is enabled.
+    if let Some(win) = app.get_webview_window(video_editor::VIDEO_WIN_LABEL) {
+        rec_bar::rec_hid_forget(video_editor::VIDEO_WIN_LABEL);
+        let _ = win.hide();
+    }
+    if let Some(win) = app.get_webview_window(TRAY_WIN_LABEL) {
+        let _ = win.hide();
+    }
+    #[cfg(windows)]
+    {
+        let app = app.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            stop_until_settled(
+                25,
+                || stop_recording_now(&app).is_ok(),
+                || (recording_active(&app), REC_STARTING.load(Ordering::SeqCst)),
+                || std::thread::sleep(Duration::from_millis(200)),
+            );
+        });
+    }
+}
+
 // Local wall-clock stamp for screenshot names: "YYYY-MM-DD_HH-MM-SS" (filename-safe).
 #[cfg(windows)]
 pub(crate) fn local_stamp() -> String {
@@ -241,6 +298,7 @@ pub(crate) async fn capture_region(
     width: u32,
     height: u32,
 ) -> Result<(), String> {
+    crate::require_capture_tools_for(&app)?;
     let gen = SNIP_GEN.load(Ordering::SeqCst);
     let crop = crop_frozen(&state, index, x, y, width, height).ok_or("empty region")?;
     let ocr_armed = *snip_mode.0.lock().unwrap_or_else(|e| e.into_inner()) == SnipMode::Ocr;
@@ -405,6 +463,7 @@ pub(crate) async fn capture_window(
     snip_mode: State<'_, SnipModeState>,
     id: u32,
 ) -> Result<(), String> {
+    crate::require_capture_tools_for(&app)?;
     // Each of this function's four capture paths must branch on the armed OCR mode (set_snip_mode)
     // before calling finalize_capture, or clicking a window in OCR mode would produce a normal
     // screenshot instead of running OCR.

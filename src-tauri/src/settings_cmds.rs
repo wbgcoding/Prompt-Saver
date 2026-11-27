@@ -368,6 +368,11 @@ pub(crate) fn set_bars(app: AppHandle, state: State<Db>, header: bool, composer:
 // the settings window and the command line, so a `settings set` takes effect
 // without a restart there too.
 pub(crate) fn apply_flag_effects(app: &AppHandle, key: &str, enabled: bool) {
+    if key == CAPTURE_TOOLS_KEY {
+        apply_capture_tools_state(app);
+        rearm_hotkeys(app);
+        apply_tray_menu(app);
+    }
     // Capture exclusion applies live to every open window; never hold the store lock across
     // window API calls (deadlock risk). The flag says "allow screenshots", so the exclusion is
     // its opposite.
@@ -377,7 +382,7 @@ pub(crate) fn apply_flag_effects(app: &AppHandle, key: &str, enabled: bool) {
     // A running key capture must not outlive the switch.
     #[cfg(windows)]
     if key == "keyOverlay" {
-        keylog::flag_changed(enabled);
+        keylog::flag_changed(enabled && require_capture_tools_for(app).is_ok());
     }
     // Turning either gate off must not leave a session silently running.
     #[cfg(windows)]

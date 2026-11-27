@@ -393,13 +393,32 @@ def self_test():
     return True
 
 
+def capture_boot_imports():
+    """Follow static imports from the main window, including shared modules."""
+    static_import = re.compile(
+        r'''^(?:import\s+(?:[^;]*?\bfrom\s+)?|export\s+[^;]*?\bfrom\s+)["']\./([^"']+)["']''', re.M
+    )
+    capture_module = re.compile(r"^(?:capture\.js$|snip|video|camera\.js$|recbar\.js$|recordingTools\.js$)")
+    pending = ["main.js"]
+    seen = set()
+    while pending:
+        name = pending.pop()
+        if name in seen:
+            continue
+        seen.add(name)
+        if capture_module.match(name):
+            yield f"module_guard: main.js statically reaches capture module {name}"
+            continue
+        pending.extend(static_import.findall((UI / name).read_text(encoding="utf-8")))
+
+
 def main():
     if not self_test():
         return 1
     cfg = json.loads((Path(__file__).resolve().parent / "ui_sources.json").read_text(encoding="utf-8"))
     names = cfg["main_window_modules"]
     files = {n: (UI / n).read_text(encoding="utf-8") for n in names}
-    findings = check(files)
+    findings = check(files) + list(capture_boot_imports())
     # (f) any ui/*.js importing ./core.js must be listed
     for p in sorted(UI.glob("*.js")):
         if p.name in names:

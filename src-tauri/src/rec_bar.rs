@@ -193,7 +193,7 @@ pub(crate) fn spawn_rec_bar_follow(app: AppHandle, hwnd: isize) {
 // the recording_active() check makes every tick a no-op outside a recording, so the cost is
 // one cheap state read every few seconds.
 pub(crate) fn rec_bar_heal_tick(app: &AppHandle) {
-    if !recording_active(app) {
+    if !recording_active(app) || require_capture_tools_for(app).is_err() {
         return;
     }
     if let Some(win) = app.get_webview_window("rec-bar") {
@@ -215,6 +215,7 @@ pub(crate) static REC_BAR_TARGET: Mutex<(String, isize)> = Mutex::new((String::n
 // leaving an invisible bar and a recording with no way to stop it.
 #[tauri::command]
 pub(crate) async fn show_rec_bar(app: AppHandle, target_kind: String, id: i64) -> Result<(), String> {
+    crate::require_capture_tools_for(&app)?;
     #[cfg(windows)]
     {
         let label = "rec-bar";

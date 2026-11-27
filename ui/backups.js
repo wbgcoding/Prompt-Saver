@@ -4,7 +4,7 @@ import { showSettingsPage } from "./expertMenu.js";
 import { applyFlags, applyValues } from "./expertMenuRegistry.js";
 import { rowResetBtn, withTip } from "./expertMenuRows.js";
 import { EXPERT_SELECTS, EXPERT_VALUES } from "./expertConfig.js";
-import { openScreenshotManager, openVideoCleanup } from "./recordingTools.js";
+import { openCaptureManager } from "./captureUi.js";
 import { collapsibleHead, numRow, PROMPT_TYPE_LABELS, recordToolUsage } from "./management.js";
 import { fmtBytes, fmtUnit } from "./floatShared.js";
 import { restoreClipInbox } from "./journal.js";
@@ -186,8 +186,9 @@ export async function renderStoragePanel(root, force) {
       const manageBtn = document.createElement("button");
       manageBtn.type = "button";
       manageBtn.className = "ghost-btn storage-open-btn";
+      manageBtn.dataset.captureControl = "";
       manageBtn.textContent = t("manageScreenshotsItem");
-      manageBtn.addEventListener("click", () => openScreenshotManager());
+      manageBtn.addEventListener("click", () => openCaptureManager("screenshots"));
       row.appendChild(manageBtn);
     }
     // The error log is the one row the user can empty here: it holds nothing the app needs.
@@ -263,7 +264,7 @@ export const RETENTION_CLEANUP = {
     try { await invoke("clip_inbox_clear"); } catch (e) { errToast(e); return; }
     undoToast(t("clipInboxClearedToast"), () => restoreClipInbox(items));
   },
-  recordings: () => openVideoCleanup(),
+  recordings: () => openCaptureManager("recordings"),
   discardedRecordings: () => retentionCleanupResult(invoke("sweep_discarded_recordings_now"), "recSweepNothing"),
   tempExports: () => retentionCleanupResult(invoke("sweep_clip_export_temp_now"), "recSweepNothing"),
   editStates: async () => {
@@ -338,6 +339,7 @@ export async function renderRetentionPanel(root, force) {
     const item = byKey[row.key] || { count: 0, bytes: 0 };
     const wrap = document.createElement("div");
     wrap.dataset.settingRow = `retention-${row.key}`;
+    if (["recordings", "discardedRecordings", "tempExports", "editStates"].includes(row.key)) wrap.dataset.captureControl = "";
 
     const top = document.createElement("div");
     top.className = "storage-row";

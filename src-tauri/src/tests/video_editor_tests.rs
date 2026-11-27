@@ -285,9 +285,10 @@ fn the_editor_opens_one_window_per_burst_and_shows_it_after_the_page_loaded() {
     let lookup = src.find("app.get_webview_window(VIDEO_WIN_LABEL) else").expect("then looks for the window");
     let build = src.find("WebviewWindowBuilder::new(app, VIDEO_WIN_LABEL").expect("and builds");
     assert!(lock < lookup && lookup < build, "lock, lookup, build in this order");
-    let builder = &src[build..build + 900];
+    let (builder, _) = src[build..].split_once(".build()").expect("the builder creates the window");
     assert!(builder.contains(".on_page_load("), "the window is shown when its page has loaded");
-    assert!(builder.find(".visible(false)").unwrap() < builder.find(".build()").unwrap());
+    assert!(builder.contains(".visible(false)"));
+    assert!(builder.contains("require_capture_tools_for"));
     assert!(src.contains("VE_WIN_GEN.load(Ordering::SeqCst) == my_gen"));
 }
 

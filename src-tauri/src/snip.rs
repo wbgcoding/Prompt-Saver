@@ -338,7 +338,8 @@ pub(crate) struct SnipWindow {
 // opens the overlay for the OCR menu's "Screenshot" entry. close_all_snip ensures it never
 // stays armed past that session.
 #[tauri::command]
-pub(crate) fn set_snip_mode(state: State<'_, SnipModeState>, mode: String) -> Result<(), String> {
+pub(crate) fn set_snip_mode(app: AppHandle, state: State<'_, SnipModeState>, mode: String) -> Result<(), String> {
+    crate::require_capture_tools_for(&app)?;
     let requested = if mode == "ocr" { SnipMode::Ocr } else { SnipMode::Capture };
     let mut slot = state.0.lock().unwrap_or_else(|e| e.into_inner());
     *slot = snip_mode_after_request(SNIP_ACTIVE.load(Ordering::SeqCst), *slot, requested);

@@ -258,11 +258,15 @@ pub(crate) fn reserved_hotkeys(settings: &Settings) -> Vec<String> {
 // therefore free to reuse. Mirrors rearm_hotkeys' own gating minus
 // recording_active(): a prompt hotkey is set long before any recording runs.
 pub(crate) fn active_rec_hotkey<'a>(hk: &'a str, flag_key: &str, flags: &HashMap<String, bool>) -> &'a str {
-    if flags.get("screenRecord") != Some(&false) && flags.get(flag_key) != Some(&false) {
+    if rec_hotkey_enabled(flags, flag_key) {
         hk
     } else {
         ""
     }
+}
+
+fn rec_hotkey_enabled(flags: &HashMap<String, bool>, flag_key: &str) -> bool {
+    capture_tools_enabled(flags) && flags.get("screenRecord") != Some(&false) && flags.get(flag_key) != Some(&false)
 }
 
 // What a prompt hotkey does after copying. Empty = follow the global setting, so a
@@ -421,12 +425,9 @@ fn rearm_hotkeys_once(app: &AppHandle) -> bool {
                 || parse_accel(&store.settings.voice_hotkey).is_some();
             // Registered only while a recording is actually running: see
             // recording_active above: AND their own toggle is on (both ship ON).
-            let rec_stop_on = rec_active
-                && store.settings.ui_flags.get("screenRecord") != Some(&false)
-                && store.settings.ui_flags.get("recStopHotkey") != Some(&false);
-            let rec_pause_on = rec_active
-                && store.settings.ui_flags.get("screenRecord") != Some(&false)
-                && store.settings.ui_flags.get("recPauseHotkey") != Some(&false);
+            let flags = &store.settings.ui_flags;
+            let rec_stop_on = rec_active && rec_hotkey_enabled(flags, "recStopHotkey");
+            let rec_pause_on = rec_active && rec_hotkey_enabled(flags, "recPauseHotkey");
             let rec_stop_hotkey = rec_stop_on.then_some(store.settings.rec_stop_hotkey.as_str());
             let rec_pause_hotkey = rec_pause_on.then_some(store.settings.rec_pause_hotkey.as_str());
             let rec_stop_ok = !rec_stop_on
@@ -595,6 +596,7 @@ const HOTKEY_STOP_TRIES: u32 = 25;
 pub(crate) fn trigger_rec_stop_hotkey(app: &AppHandle) {
     let app = app.clone();
     let _ = std::thread::Builder::new().name("rec-hotkey-stop".into()).spawn(move || {
+        if require_capture_tools_for(&app).is_err() { return; }
         // A continue holds the session out of the state for about a second; the press is retried
         // until the new part is published (then it stops that one) instead of being lost. A stop
         // still refused after that leaves the bar up: it still controls the recording.
@@ -633,6 +635,7 @@ pub(crate) fn do_resume_recording(session: &mut recording::RecSession) {
 
 #[cfg(windows)]
 pub(crate) fn trigger_rec_pause_hotkey(app: &AppHandle) {
+    if require_capture_tools_for(app).is_err() { return; }
     let toggled = if let Some(rstate) = app.try_state::<RecordingState>() {
         let mut guard = rstate.0.lock().unwrap_or_else(|e| e.into_inner());
         match guard.as_mut() {

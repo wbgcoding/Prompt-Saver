@@ -421,7 +421,8 @@ pub(crate) async fn ocr_languages() -> Result<Vec<OcrLang>, String> {
 // upscale_under_px, join_lines, lang and auto_pick_lang are sent by the frontend on every
 // call (it holds the live values) instead of the backend re-reading them from Db state.
 #[tauri::command]
-pub(crate) async fn ocr_image(path: String, upscale_under_px: u32, join_lines: bool, lang: String, auto_pick_lang: bool) -> Result<OcrResult, String> {
+pub(crate) async fn ocr_image(app: AppHandle, path: String, upscale_under_px: u32, join_lines: bool, lang: String, auto_pick_lang: bool) -> Result<OcrResult, String> {
+    crate::require_capture_tools_for(&app)?;
     let validated = ocr_picked_path(&path)?;
     let upscale_under_px = upscale_under_px.clamp(100, 800);
     #[cfg(windows)]
@@ -445,7 +446,8 @@ pub(crate) fn ocr_decode_data_url(data_url: &str) -> Result<image::RgbaImage, St
 // Same read as ocr_image, on the image the crop view hands over as a data URL (the chosen
 // area, or the whole picture when the frame was left alone).
 #[tauri::command]
-pub(crate) async fn ocr_image_data(data_url: String, upscale_under_px: u32, join_lines: bool, lang: String, auto_pick_lang: bool) -> Result<OcrResult, String> {
+pub(crate) async fn ocr_image_data(app: AppHandle, data_url: String, upscale_under_px: u32, join_lines: bool, lang: String, auto_pick_lang: bool) -> Result<OcrResult, String> {
+    crate::require_capture_tools_for(&app)?;
     let upscale_under_px = upscale_under_px.clamp(100, 800);
     #[cfg(windows)]
     {
@@ -686,6 +688,7 @@ pub(crate) fn apply_ocr_backfill_and_save(
 // (push_bg_op), so there is no progress UI of its own.
 #[tauri::command]
 pub(crate) async fn ocr_index_backfill(app: AppHandle, state: State<'_, Db>) -> Result<usize, String> {
+    crate::require_capture_tools(&lock(&state).settings.ui_flags)?;
     let Some(_pass) = OcrIndexPass::claim() else {
         return Err("ocr-index-busy".to_string());
     };

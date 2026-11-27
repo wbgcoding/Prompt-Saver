@@ -112,8 +112,8 @@ tests/automation_doc_check.py` fails the build if someone forgets.
 | `backfill-media-meta` | `prompt-saver backfill-media-meta --yes [--json]` | yes (needs `--yes`) | Measure the attached videos and images that have no duration, size or dimensions stored yet. Prints how many prompts got a measurement; files that cannot be read are skipped. |
 | `settings get` | `prompt-saver settings get <key> [--json]` | no | Read one setting. Exit 2 if the key is unknown. |
 | `settings set` | `prompt-saver settings set <key> <value> --yes` | yes (needs `--yes`) | Write one setting. The value is read as a whole number/decimal, true/false, or plain text, in that order, unless the key is one of the app's own fixed settings (theme, language, autostart, alwaysOnTop). Settings that grant access (folders, the vault, the backup password, the clipboard switches, the voice consent and the data folder lock) are refused; change them in the app. |
-| `screenshot` | `prompt-saver screenshot` | no | Start a screenshot: the region selection opens at once, in the running app or, if it is not running, in a freshly started one that stays in the tray. With the app running, exit 0 once the capture was opened, 3 if it could not start; otherwise this call becomes the app and keeps running, so do not wait for it. |
-| `edit-image` | `prompt-saver edit-image <path>` | no | Open an existing image (png, jpg, jpeg, bmp, webp, gif) in the screenshot editor, in the running app or, if it is not running, in a freshly started one that stays in the tray. Nothing is saved until you save in the editor. Exit 1 for another file type, 2 if the file is missing or unreadable, 4 for a network path. With the app running, exit 0 once the image was handed over; otherwise this call becomes the app and keeps running, so do not wait for it. |
+| `screenshot` | `prompt-saver screenshot` | no | Start a screenshot: the region selection opens at once, in the running app or, if it is not running, in a freshly started one that stays in the tray. With the app running, exit 0 once the capture was opened, 3 if it could not start; otherwise this call becomes the app and keeps running, so do not wait for it. Exit 4 if capture tools are switched off. |
+| `edit-image` | `prompt-saver edit-image <path>` | no | Open an existing image (png, jpg, jpeg, bmp, webp, gif) in the screenshot editor, in the running app or, if it is not running, in a freshly started one that stays in the tray. Nothing is saved until you save in the editor. Exit 1 for another file type, 2 if the file is missing or unreadable, 4 for a network path. With the app running, exit 0 once the image was handed over; otherwise this call becomes the app and keeps running, so do not wait for it. Exit 4 if capture tools are switched off. |
 | `version` | `prompt-saver version` | no | Print the app name and version. |
 <!-- COMMANDS:END -->
 
@@ -174,6 +174,10 @@ A lock written by another computer counts as live until it has been seen unchang
 
 ## Limits
 
+- `screenshot` and `edit-image` require Capture tools in the expert menu. They exit 4 with
+  `refused: capture tools are switched off` on stderr when the switch is off, whether the app
+  is running or closed. A refused cold launch exits without opening the app.
+  `settings get captureTools` returns the switch state, which defaults to `true`.
 - `add`, `edit`, `delete`, `restore`, `tag add`, `tag remove`, `view add`,
   `view remove`, `import`, `backup restore` and `settings set` all need
   `--yes`; without it the command is refused (exit 4) and the output says

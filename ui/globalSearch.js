@@ -156,6 +156,7 @@ export function gsSettingsHits(q) {
   }
   for (const tab of EXPERT_TABS) {
     for (const group of tab.groups) {
+      if (!gateOpen(group.gate)) continue;
       for (const f of groupFlags(group)) {
         if (!gateOpen(f.gate)) continue;
         const labelKey = flagLabelKey(f.key);

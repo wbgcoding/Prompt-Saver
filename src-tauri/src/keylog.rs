@@ -1257,7 +1257,7 @@ pub(super) fn slot() -> &'static Mutex<Option<KeyCapture>> {
 }
 
 pub fn enabled(flags: &std::collections::HashMap<String, bool>) -> bool {
-    flags.get("keyOverlay") == Some(&true)
+    crate::capture_tools_enabled(flags) && flags.get("keyOverlay") == Some(&true)
 }
 
 // How long the key overlay shows a key press, in milliseconds.

@@ -152,6 +152,7 @@ pub async fn camera_begin_recording(
     cam: State<'_, CameraState>,
     ext: String,
 ) -> Result<CamBeginResult, String> {
+    crate::require_capture_tools(&lock(&db).settings.ui_flags)?;
     if ext != "webm" && ext != "mp4" {
         return Err("unsupported container".to_string());
     }
@@ -383,7 +384,7 @@ pub fn read_camera_sidecar(app: AppHandle, state: State<'_, Db>, path: String) -
 
 // ---------- window + WebView2 permission handling ----------
 
-const CAMERA_WIN_LABEL: &str = "camera";
+pub(crate) const CAMERA_WIN_LABEL: &str = "camera";
 const PERMISSION_READY_EVENT: &str = "camera-permission-ready";
 
 // True once the permission handler is attached to the open camera window. The one-shot event
@@ -414,6 +415,7 @@ fn report_permission_failure(app: &AppHandle) {
 
 #[tauri::command]
 pub async fn open_camera_window(app: AppHandle, db: State<'_, Db>) -> Result<(), String> {
+    crate::require_capture_tools(&lock(&db).settings.ui_flags)?;
     let enabled = lock(&db).settings.ui_flags.get("cameraRecord") == Some(&true);
     if !enabled {
         return Err("cameraRecord is off".to_string());

@@ -114,6 +114,7 @@ export function renderExpert() {
   let shown = 0;
   for (const tab of tabs) {
     for (const group of tab.groups) {
+      if (!gateOpen(group.gate)) continue;
       const groupHit = searching && i18nHit(group.title, q);
       // A row whose gating feature is off is dropped in every mode, search included:
       // a setting the user cannot act on has no business being on screen. "Only

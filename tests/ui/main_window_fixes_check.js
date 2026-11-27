@@ -65,7 +65,7 @@ section(() => {
     const closeMap = Object.fromEntries(ids.map((id) => [id, () => closed.push(id)]));
     const sandbox = run(
       `const STACKED_DIALOGS = ${listMatch[1]};\nconst STACKED_DIALOG_CLOSE = closeMap;\n${extractBlock(main, "function closeStackedDialog(")}`,
-      { closeMap, $: (id) => ({ classList: { contains: () => hiddenSet.has(id) } }) },
+      { closeMap, stackedOpen: (id) => !hiddenSet.has(id) },
     );
     check(sandbox.closeStackedDialog() === false && closed.length === 0, "closeStackedDialog with nothing open must do nothing");
     hiddenSet.delete("import-preview-modal");
@@ -1011,10 +1011,10 @@ section(() => {
 
 // 49. Camera fallback names use a keyed template and the draft preview cuts by code point.
 section(() => {
-  const src = read("main.js");
-  check(src.includes('t("cameraDeviceN").replace("{n}", () => String(i + 1))'), "the camera fallback name uses the {n} template");
-  check(!src.includes('${t("cameraMenuItem")} ${i + 1}'), "no hard-coded word order remains");
-  check(/Array\.from\([^;]*\.trim\(\)\)\.slice\(0, 140\)\.join\(""\)/.test(src), "the draft preview is cut by code point");
+  const cameraSettings = read("expertMenuLive.js");
+  check(cameraSettings.includes('t("cameraDeviceN").replace("{n}", () => String(i + 1))'), "the camera fallback name uses the {n} template");
+  check(!cameraSettings.includes('${t("cameraMenuItem")} ${i + 1}'), "no hard-coded word order remains");
+  check(/Array\.from\([^;]*\.trim\(\)\)\.slice\(0, 140\)\.join\(""\)/.test(read("main.js")), "the draft preview is cut by code point");
 });
 
 // 50. Rotation entry inputs carry an accessible name.
@@ -1808,7 +1808,7 @@ section(() => {
 // 96. The language-pack update notices offer the manage dialog as their action and put the snooze
 // under "Later" instead of "Cancel".
 section(() => {
-  const src = read("capture.js");
+  const src = read("dictation.js");
   const code = extractBlock(src, "function langUpdateNotice(") + ";globalThis.api = { langUpdateNotice };";
   const log = [];
   let shown;

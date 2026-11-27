@@ -347,7 +347,8 @@ pub(crate) fn tray_custom_menu_on(settings: &Settings) -> bool {
 // Whether the Stop/Pause rows show while a recording runs: one rule for the native and the
 // custom menu, which must agree on it.
 pub(crate) fn tray_rec_entries_on(settings: &Settings) -> bool {
-    settings.ui_flags.get("screenRecord") != Some(&false) && settings.ui_flags.get("recTrayEntries") != Some(&false)
+    capture_tools_enabled(&settings.ui_flags)
+        && settings.ui_flags.get("screenRecord") != Some(&false) && settings.ui_flags.get("recTrayEntries") != Some(&false)
 }
 
 // Whether a data change has any native menu to refresh: the custom window is built fresh on

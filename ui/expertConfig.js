@@ -5,6 +5,7 @@ import { AUTO_PASTE_DELAY_MS_DEFAULT, COPY_SOUND_VOLUME_DEFAULT } from "./copyDe
 // pieces off. A missing flag means enabled, so old configs keep everything on.
 export const FLAG_LABELS = {
   fileAttach: "flagFileAttach",
+  captureTools: "flagCaptureTools",
   screenshot: "flagScreenshot",
   snipEditSnap: "flagSnipEditSnap",
   multiView: "flagMultiView",
@@ -428,24 +429,25 @@ export const EXPERT_TABS = [
       actions: [{ id: "whisper-models-open", label: "whisperModels", gate: "voice" }, { id: "voice-langs-open", label: "voiceLangsManage", gate: "voice" }, { id: "voice-hotkey-set", label: "voiceHotkeySet", gate: "voiceHotkey" }] },
   ] },
   { title: "expTabCapture", groups: [
+    { title: "expGroupCaptureTools", flags: ["captureTools"] },
     // Everything below is a capture tool: it reads something off the screen or the
     // microphone rather than putting typed content into the app.
-    { title: "expGroupScreenshot", flags: ["screenshot", { key: "screenshotSave", gate: "screenshot" }], values: ["snipSaveQuality", "snipDelayMs"], dropdowns: ["screenshotFormat"], paths: ["screenshotDir"] },
-    { title: "expGroupSnipEditor", flags: [{ key: "snipEditSnap", gate: "screenshot" }], dropdowns: ["snipEditDefaultTool", "snipTextBack"], colors: ["snipDefaultColor"] },
+    { title: "expGroupScreenshot", gate: "captureTools", flags: ["screenshot", { key: "screenshotSave", gate: "screenshot" }], values: ["snipSaveQuality", "snipDelayMs"], dropdowns: ["screenshotFormat"], paths: ["screenshotDir"] },
+    { title: "expGroupSnipEditor", gate: "captureTools", flags: [{ key: "snipEditSnap", gate: "screenshot" }], dropdowns: ["snipEditDefaultTool", "snipTextBack"], colors: ["snipDefaultColor"] },
     // Opens #ocr-langs-modal: same gate as the rest of the feature.
-    { title: "expGroupOcr", flags: ["ocr", { key: "ocrAutoCopy", gate: "ocr" }, { key: "ocrJoinLines", gate: "ocr" }, { key: "ocrCropFirst", gate: "ocr" }], dropdowns: ["ocrLang"],
+    { title: "expGroupOcr", gate: "captureTools", flags: ["ocr", { key: "ocrAutoCopy", gate: "ocr" }, { key: "ocrJoinLines", gate: "ocr" }, { key: "ocrCropFirst", gate: "ocr" }], dropdowns: ["ocrLang"],
       actions: [{ id: "ocr-langs-open", label: "ocrLangsManage", gate: "ocr" }] },
-    { title: "expGroupPicker", flags: ["colorPicker"], values: ["loupeZoom", "pickHistoryN"], dropdowns: ["pickerFormat"] },
+    { title: "expGroupPicker", gate: "captureTools", flags: ["colorPicker"], values: ["loupeZoom", "pickHistoryN"], dropdowns: ["pickerFormat"] },
     // The recording hotkeys render their own capture row (hotkeyRow()) instead of a button that
     // jumps to a settings field.
-    { title: "expGroupRecording", flags: ["screenRecord"], values: ["recCountdownS", "recFps", "recBitrateKbps", "recMaxMin", "recMaxMb", "recDiscardKeepH"], selects: ["recordingRetentionDays"], dropdowns: ["recQuality", "recFormat", "recCanvasMode"], paths: ["recordingDir"] },
-    { title: "expGroupRecWhile", flags: [{ key: "recCursor", gate: "screenRecord" }, { key: "recAudioSystem", gate: "screenRecord" }, { key: "recAudioMic", gate: "screenRecord" }, { key: "recStopHotkey", gate: "screenRecord" }, { key: "recPauseHotkey", gate: "screenRecord" }, { key: "recTrayEntries", gate: "screenRecord" }, { key: "recCropNotice", gate: "screenRecord" }, { key: "recBarSize", gate: "screenRecord" }, { key: "recTargetSwitch", gate: "screenRecord" }, { key: "recAutoCrop", gate: "screenRecord" }, { key: "recOutline", gate: "screenRecord" }, { key: "keyOverlay", gate: "screenRecord" }, { key: "keyOverlayShortcutsOnly", gate: "keyOverlay" }], dropdowns: ["recMicDevice"], colors: ["recOutlineColor"],
+    { title: "expGroupRecording", gate: "captureTools", flags: ["screenRecord"], values: ["recCountdownS", "recFps", "recBitrateKbps", "recMaxMin", "recMaxMb", "recDiscardKeepH"], selects: ["recordingRetentionDays"], dropdowns: ["recQuality", "recFormat", "recCanvasMode"], paths: ["recordingDir"] },
+    { title: "expGroupRecWhile", gate: "captureTools", flags: [{ key: "recCursor", gate: "screenRecord" }, { key: "recAudioSystem", gate: "screenRecord" }, { key: "recAudioMic", gate: "screenRecord" }, { key: "recStopHotkey", gate: "screenRecord" }, { key: "recPauseHotkey", gate: "screenRecord" }, { key: "recTrayEntries", gate: "screenRecord" }, { key: "recCropNotice", gate: "screenRecord" }, { key: "recBarSize", gate: "screenRecord" }, { key: "recTargetSwitch", gate: "screenRecord" }, { key: "recAutoCrop", gate: "screenRecord" }, { key: "recOutline", gate: "screenRecord" }, { key: "keyOverlay", gate: "screenRecord" }, { key: "keyOverlayShortcutsOnly", gate: "keyOverlay" }], dropdowns: ["recMicDevice"], colors: ["recOutlineColor"],
       actions: [{ id: "rec-stop-hotkey-row", type: "hotkey", hotkeyKey: "recStopHotkey", label: "recHotkeyFieldLabel", gate: "recStopHotkey" }, { id: "rec-pause-hotkey-row", type: "hotkey", hotkeyKey: "recPauseHotkey", label: "recHotkeyFieldLabel", gate: "recPauseHotkey" }] },
-    { title: "expGroupCamera", flags: ["cameraRecord"], values: ["cameraFramerate"], dropdowns: ["cameraDevice", "cameraResolution"] },
-    { title: "expGroupVideoEditor", flags: ["videoEditor", { key: "videoEditSnap", gate: "videoEditor" }], paths: ["videoExportDir"] },
+    { title: "expGroupCamera", gate: "captureTools", flags: ["cameraRecord"], values: ["cameraFramerate"], dropdowns: ["cameraDevice", "cameraResolution"] },
+    { title: "expGroupVideoEditor", gate: "captureTools", flags: ["videoEditor", { key: "videoEditSnap", gate: "videoEditor" }], paths: ["videoExportDir"] },
     // Settings the screenshot and video editors share, declared once so no key sits in two groups
     // (expert_menu_check.py).
-    { title: "expGroupEditors", flags: ["numFieldWheel", "editStateKeep"], values: ["editStateKeepDays"] },
+    { title: "expGroupEditors", gate: "captureTools", flags: ["numFieldWheel", "editStateKeep"], values: ["editStateKeepDays"] },
   ] },
   { title: "expTabTiles", groups: [
     // Split by what a setting does: acting on a tile and pure looks.
@@ -458,7 +460,7 @@ export const EXPERT_TABS = [
     { title: "expGroupAppearanceDetails", flags: ["animations", "hideScrollbars", "frostedModals", "customThemes"], values: ["frostedBlur"], dropdowns: ["toastPos"], palette: true },
   ] },
   { title: "expTabLibrary", groups: [
-    { title: "expGroupLibSearch", flags: ["searchSuggest", "fuzzySearch", "libraryTypeFilter", "searchAutofocus", "ocrIndex"], values: ["searchListMax", "libraryCols"],
+    { title: "expGroupLibSearch", flags: ["searchSuggest", "fuzzySearch", "libraryTypeFilter", "searchAutofocus", { key: "ocrIndex", gate: "captureTools" }], values: ["searchListMax", "libraryCols"],
       actions: [{ id: "ocr-index-backfill", label: "ocrIndexBackfillAction", gate: "ocrIndex" }] },
     { title: "expGroupLibrary", flags: ["smartSort", "batchOps", "imagePreview", "libraryVideoPreview", "tags", "archiveTag"], values: ["libraryWidth", "libPreviewLines"] },
     // Everything that records or shows copy history lives with the history view.
@@ -499,7 +501,7 @@ export const EXPERT_TIPS = [
   "lengthCounter", "promptHistory", "editorMonospace",
   "promptNotes", "notesInTooltip", "notesTipLen",
   "mdPreview", "codeHighlight", "codeAutoDetect",
-  "screenshotSave", "colorPicker", "pickerFormat", "loupeZoom", "pickHistoryN",
+  "captureTools", "screenshotSave", "colorPicker", "pickerFormat", "loupeZoom", "pickHistoryN",
   "screenRecord", "recCursor", "recCountdownS", "recFps", "recAudioSystem", "recAudioMic", "recMicDevice",
   "recQuality", "recBitrateKbps", "recFormat", "recordingDir",
   "recStopHotkey", "recPauseHotkey", "recTrayEntries", "recCropNotice", "recBarSize", "recTargetSwitch",

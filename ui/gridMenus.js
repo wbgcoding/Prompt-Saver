@@ -1,5 +1,6 @@
 // Tile context menu, views popup, move-to-folder popup and the toolbar menu.
-import { $, assignSettings, ctxEl, errToast, flag, invoke, libraryEl, openVideoEditor, optFlag, prompts, settings, t, TB_CHECK, toast } from "./core.js";
+import { openCaptureVideoEditor, openCaptureFileInEditor } from "./captureUi.js";
+import { $, assignSettings, ctxEl, errToast, flag, invoke, libraryEl, optFlag, prompts, settings, t, TB_CHECK, toast } from "./core.js";
 import { chainMode, isTextPrompt, startChainWith } from "./chain.js";
 import { batchErrorToast, ensureArchiveTagName, isArchived, renderLibrary, toggleFavoritePrompt, trashPromptWithUndo } from "./library.js";
 import { cacheFloatingState, closeTileFolderPop, folderCandidates, foldersOfView, folderTitle, newTileFolder, saveFolder, tileFoldersOn } from "./gridFolders.js";
@@ -74,8 +75,8 @@ export function openCtx(id, x, y) {
   // Only visible when this prompt actually rotates and both auto gates are on:
   // grey-and-disabled would still be a control the user cannot act on.
   const rmenuBtn = ctxEl.querySelector('[data-act="rotateAutoMenu"]');
-  ctxEl.querySelector('[data-act="editVideo"]').classList.toggle("hidden", !(flag("videoEditor") && cp?.file_path && mediaKind(cp.file_path) === "video"));
-  ctxEl.querySelector('[data-act="editImage"]').classList.toggle("hidden", !(flag("screenshot") && cp?.file_path && ["image", "gif"].includes(mediaKind(cp.file_path))));
+  ctxEl.querySelector('[data-act="editVideo"]').classList.toggle("hidden", !(flag("captureTools") && flag("videoEditor") && cp?.file_path && mediaKind(cp.file_path) === "video"));
+  ctxEl.querySelector('[data-act="editImage"]').classList.toggle("hidden", !(flag("captureTools") && flag("screenshot") && cp?.file_path && ["image", "gif"].includes(mediaKind(cp.file_path))));
   const rotateMenuEligible = !!cp && (cp.variants || []).length > 0 && flag("rotatingPrompts") && flag("rotateAuto");
   rmenuBtn.classList.toggle("hidden", !rotateMenuEligible);
   if (rotateMenuEligible) {
@@ -363,7 +364,7 @@ export function openToolbarMenu(x, y) {
 }
 export function closeToolbarMenu() { toolbarMenu.classList.add("hidden"); }
 
-export function bindGridMenus({ openExternalFileInEditor }) {
+export function bindGridMenus() {
   ctxEl.addEventListener("contextmenu", (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -405,14 +406,14 @@ export function bindGridMenus({ openExternalFileInEditor }) {
       await editPrompt(id);
     } else if (act === "editVideo") {
       const p = prompts.find((x) => x.id === id);
-      if (p?.file_path) {
-        await openVideoEditor({ srcPath: p.file_path })
+      if (flag("captureTools") && p?.file_path) {
+        await openCaptureVideoEditor({ srcPath: p.file_path })
           .then(() => recordToolUsage("video_editor"))
           .catch((e) => errToast(e));
       }
     } else if (act === "editImage") {
       const p = prompts.find((x) => x.id === id);
-      if (p?.file_path) await openExternalFileInEditor(p.file_path);
+      if (p?.file_path) await openCaptureFileInEditor(p.file_path);
     } else if (act === "duplicate") {
       await duplicatePrompt(id);
     } else if (act === "hide") {

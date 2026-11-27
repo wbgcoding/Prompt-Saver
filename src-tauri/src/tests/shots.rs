@@ -570,3 +570,13 @@ fn png_and_webp_keep_the_transparent_corner() {
         assert_eq!(px.get_pixel(1, 0).0[3], 255, "{format}");
     }
 }
+
+#[test]
+fn capture_tools_guard_allows_default_and_explicit_on_and_refuses_off() {
+    let mut flags = std::collections::HashMap::new();
+    assert!(crate::require_capture_tools(&flags).is_ok());
+    flags.insert(crate::CAPTURE_TOOLS_KEY.to_string(), false);
+    assert_eq!(crate::require_capture_tools(&flags), Err(crate::CAPTURE_TOOLS_OFF.to_string()));
+    flags.insert(crate::CAPTURE_TOOLS_KEY.to_string(), true);
+    assert!(crate::require_capture_tools(&flags).is_ok());
+}

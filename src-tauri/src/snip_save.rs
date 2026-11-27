@@ -59,6 +59,7 @@ pub(crate) fn data_url_bytes(data_url: &str) -> Vec<u8> {
 // file an earlier auto-save wrote: the new image takes its name.
 #[tauri::command]
 pub(crate) async fn save_screenshot_now(state: State<'_, Db>, data_url: String, format: Option<String>, stem: Option<String>, replace: Option<String>) -> Result<Option<String>, String> {
+    crate::require_capture_tools(&lock(&state).settings.ui_flags)?;
     if !data_url_within_limit(&data_url, MAX_IMAGE_DATA_URL_BYTES) {
         return Err(image_data_too_large(&data_url));
     }
@@ -104,6 +105,7 @@ pub(crate) async fn save_screenshot_as(
     default_dir: Option<String>,
     default_name: Option<String>,
 ) -> Result<Option<String>, String> {
+    crate::require_capture_tools(&lock(&state).settings.ui_flags)?;
     if !data_url_within_limit(&data_url, MAX_IMAGE_DATA_URL_BYTES) {
         return Err(image_data_too_large(&data_url));
     }

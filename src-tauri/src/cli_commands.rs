@@ -729,6 +729,7 @@ pub(super) fn cmd_settings_get(store: &Store, key: &str, json: bool) -> Outcome 
         "language" => serde_json::Value::String(s.language.clone()),
         "autostart" => serde_json::Value::Bool(s.autostart),
         "alwaysOnTop" => serde_json::Value::Bool(s.always_on_top),
+        crate::CAPTURE_TOOLS_KEY => serde_json::Value::Bool(crate::capture_tools_enabled(&s.ui_flags)),
         _ => {
             if let Some(v) = s.ui_flags.get(key) {
                 serde_json::Value::Bool(*v)
@@ -782,7 +783,7 @@ pub(super) fn cmd_settings_set(store: &mut Store, key: &str, value: &str) -> Out
         _ => {
             // A key that already holds a value keeps its kind: a text setting "2024" stays text, and a
             // switch never turns into a stray number.
-            let held = if s.ui_flags.contains_key(key) {
+            let held = if key == crate::CAPTURE_TOOLS_KEY || s.ui_flags.contains_key(key) {
                 "flag"
             } else if s.ui_values.contains_key(key) {
                 "number"

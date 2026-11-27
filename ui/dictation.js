@@ -1,5 +1,5 @@
 // Voice dictation and the OCR and speech language packs.
-import { $, autoGrow, EMPTY_VALUE, errText, errToast, EXPERT_ACTIONS, flag, inputEl, invoke, LANG, listen, modal, settings, t, toast, txt, val } from "./core.js";
+import { $, autoGrow, EMPTY_VALUE, errText, errToast, EXPERT_ACTIONS, flag, hideToast, inputEl, invoke, LANG, listen, modal, OCR_LANG_NOTICE_MS, settings, t, toast, txt, val, VOICE_LANG_NOTICE_MS } from "./core.js";
 import { confirmDialog } from "./dialog.js";
 import { fmtCopyTime } from "./journal.js";
 import { copyTextChecked, fmtBytes } from "./floatShared.js";
@@ -376,7 +376,7 @@ export function pollLangInstall(kind, name) {
   st.installTimers[name] = setTimeout(tick, 3000);
 }
 // Thin OCR-flavoured wrapper so the expert-action entry below keeps working.
-export function openOcrLangsModal() { openLangsModal("ocr"); }
+export function openOcrLangsModal() { if (flag("captureTools")) openLangsModal("ocr"); }
 export function openVoiceLangsModal() { openLangsModal("speech"); }
 
 // "ocr-no-language" and "voice-no-language" always have the same fix: open this dialog. Used
@@ -852,7 +852,21 @@ export async function deliverVoiceHotkeyText(text) {
   else toast(t("copied"));
 }
 
+// Language packs are shared with dictation, so the speech notice also works with capture off.
+function langUpdateNotice(due, manageKey, openManage, snoozeCmd, ms) {
+  if (!due?.length) return;
+  const msg = due.length === 1
+    ? t("ocrLangUpdateOne").replace("{lang}", () => due[0].label)
+    : t("ocrLangUpdateMany").replace("{n}", String(due.length));
+  const later = { label: t("later"), onClick: () => { hideToast(); invoke(snoozeCmd).catch(() => {}); } };
+  toast(msg, { label: t(manageKey), onClick: openManage }, "", [later], ms);
+}
+
 export function bindDictation() {
+  listen("ocr-lang-update-due", (e) => {
+    if (flag("captureTools")) langUpdateNotice(e.payload, "ocrLangsManage", openOcrLangsModal, "ocr_lang_snooze", OCR_LANG_NOTICE_MS);
+  });
+  listen("voice-lang-update-due", (e) => langUpdateNotice(e.payload, "voiceLangsManage", openVoiceLangsModal, "voice_lang_snooze", VOICE_LANG_NOTICE_MS));
   voicePop.className = "ctx voice-pop hidden";
   voicePop.setAttribute("role", "dialog");
   voicePop.setAttribute("aria-label", t("voicePopTitle"));
