@@ -19,7 +19,7 @@ import { bindHotkeys } from "./hotkeys.js";
 import { bindAbout } from "./about.js";
 import { currentSettingsPage, showSettingsPage, bindExpertMenu, renderExpert } from "./expertMenu.js";
 import { applyFlags } from "./expertMenuRegistry.js";
-import { assignCurrentDataDir, assignDefaultSyncDir, assignMicDevicesCache, assignPersistFailures, assignSettingsWriteFailed, assignStoreSealed, assignVoiceLangsCache, assignWhisperCatalogCache, assignVoiceSupport, dataDirLockStatus, persistFailureAdd, persistFailureClear, persistFailures, refreshDataDirLock, refreshSettingsLocked, settingsWriteFailed, storeSealed, warnDataDirSyncFolder } from "./expertMenuLive.js";
+import { assignCurrentDataDir, assignDefaultSyncDir, assignMicDevicesCache, assignPersistFailures, assignSettingsWriteFailed, assignStoreSealed, assignVoiceLangsCache, assignWhisperCatalogCache, assignVoiceSupport, dataDirLockStatus, persistFailureAdd, persistFailureClear, persistFailures, refreshDataDirLock, refreshSettingsLocked, settingsWriteFailed, showDemoLaunchNotice, storeSealed, warnDataDirSyncFolder } from "./expertMenuLive.js";
 import { bindManagement, bindStats, closeCompareView, wireManagement } from "./management.js";
 import { closeWhisperModels } from "./whisperModels.js";
 import { bindDictation, closeLangsModal, closeVoicePop, voicePop, wireDictation } from "./dictation.js";
@@ -528,6 +528,7 @@ async function init() {
     assignStoreSealed((await invoke("store_sealed").catch(() => true)) !== false);
     refreshSettingsLocked();
     refreshDataDirLock();
+    showDemoLaunchNotice();
     // Not awaited: only a write that failed before this window was even listening
     // (an early migration write, or a database that could not be opened) could already be
     // listed here: everything after boot arrives live through the "persist-failed" event

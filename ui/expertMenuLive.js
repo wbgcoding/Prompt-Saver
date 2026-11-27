@@ -1,11 +1,22 @@
 // Expert menu: live backend state, the data folder lock, the banner stack and the folder rows.
 import { $, COLORS, demoActive, errText, errToast, flag, ICON_WARN, invoke, LANG, listen, noticeToast, setStatusText, settings, t } from "./core.js";
 import { confirmDialog, infoDialog } from "./dialog.js";
+import { errMessage } from "./errors.js";
 import { fmtBytes } from "./floatShared.js";
 import { openCaptureManager } from "./captureUi.js";
 import { renderExpert } from "./expertMenu.js";
 import { EXPERT_PATHS } from "./expertMenuRegistry.js";
 import { rowResetBtn, withTip } from "./expertMenuRows.js";
+
+// A `--demo` / `--demo-off` start that was refused leaves the app in the other mode; the page
+// asks once on boot and says why. The reason text comes from the shared error map.
+export async function showDemoLaunchNotice() {
+  const notice = await invoke("take_demo_launch_notice").catch(() => null);
+  if (!notice) return;
+  const [direction, code] = notice;
+  const text = t(direction === "off" ? "demoSwitchOffFailed" : "demoSwitchOnFailed");
+  noticeToast(text.replace("{reason}", () => errMessage(code, t)));
+}
 
 // Folder-path options (expert): current path + a Change (folder picker) and,
 // where applicable, a reset-to-default button.

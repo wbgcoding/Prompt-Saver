@@ -186,6 +186,9 @@ export const ERROR_MSG_KEYS = {
   "whisper-damaged": "whisperDamaged",
   "whisper-busy": "whisperBusy",
   "whisper-model-in-use": "whisperModelInUse",
+  "demo-mode-multiple-instances": "errDemoRunning",
+  "demo-folder-foreign": "errDemoForeign",
+  "demo-switch-failed": "errDemoOther",
 };
 // Entries whose key holds a "{...}" part (the Rust side formats a value into the
 // sentence) match any text in that spot; the captured values fill {n}, then {m}, in

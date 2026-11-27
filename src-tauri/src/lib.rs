@@ -741,6 +741,7 @@ pub fn run() {
             media_files::restore_discarded_recording,
             media_files::delete_discarded_recording_now,
             prompts::take_recording_sweep_notice,
+            demo::take_demo_launch_notice,
             rec_bar::show_rec_bar,
             rec_bar::fit_rec_bar,
             rec_bar::hide_rec_bar,
