@@ -53,7 +53,7 @@ const seedTexts = new Set();
 
 // Files whose literals are the translated text itself: the help articles carry their
 // EN and DE text in one table (tests/help_style_check.js and help_paths_check.js guard it).
-const CONTENT_FILES = new Set(["help.js"]);
+const CONTENT_FILES = new Set(["help.js", "helpContentEn.js", "helpContentDe.js"]);
 const WORD = /\p{L}{3,}/u;
 const hits = [...seedProblems];
 const used = new Set();

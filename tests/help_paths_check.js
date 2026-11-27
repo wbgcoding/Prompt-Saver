@@ -1,10 +1,9 @@
-// Every expert-menu path quoted in the in-app help (ui/help.js), EN and DE, must name a
+// Every expert-menu path quoted in the in-app help (ui/helpContentEn.js, ui/helpContentDe.js), EN and DE, must name a
 // real tab and a real group of that tab, with the label the menu shows in that language.
 // Run:  node tests/help_paths_check.js      Exit: 0 = clean, 1 = problems.
 const fs = require("fs");
 const path = require("path");
-const os = require("os");
-const { pathToFileURL } = require("url");
+const { loadHelp } = require("./help_load.js");
 
 const root = path.join(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(root, rel), "utf8");
@@ -57,10 +56,7 @@ const NOT_LABELS = {
 };
 
 (async () => {
-  const tmp = path.join(os.tmpdir(), `help-paths-${process.pid}.mjs`);
-  fs.writeFileSync(tmp, read("ui/help.js"));
-  let HELP;
-  try { HELP = (await import(pathToFileURL(tmp).href)).HELP_CONTENT; } finally { fs.unlinkSync(tmp); }
+  const HELP = await loadHelp();
 
   const problems = [];
   let checked = 0;

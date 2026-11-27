@@ -1,0 +1,813 @@
+// In-app help articles, German. Assembled with the other language in ui/help.js.
+
+export const HELP_DE = [
+  {
+    id: "quickstart",
+    section: "basics",
+    title: "Schnellstart",
+    whatItIs: "Einen Prompt als Kachel speichern, die Kachel anklicken, um ihn zu kopieren, und überall einfügen.",
+    howTo: [
+      "Text ins Feld unten tippen oder einfügen und Enter (oder „Speichern“) drücken: es wird eine Kachel.",
+      "Eine Kachel anklicken kopiert ihren Text; dann in einer beliebigen App einfügen.",
+      "Rechtsklick auf eine Kachel: umbenennen, umfärben oder löschen.",
+      "Eine Kachel ziehen verschiebt sie; auf einem Ansichtsreiter oben abgelegt wird sie dort einsortiert.",
+      "Der Bibliothek-Button {icon:library} öffnet die Bibliothek: alle Prompts suchen und filtern.",
+      "Das Zahnrad öffnet die Einstellungen; alles Optionale liegt im Expertenmenü.",
+    ],
+    whatHappens:
+      "Drei Beispielkacheln sind beim ersten Start da (eine E-Mail mit Platzhaltern, ein Bild, eine Markdown-Vorlage); ein Button über dem Raster entfernt sie. Alles bleibt auf diesem PC.",
+    tip: "Du findest etwas nicht? Durchsuche diese Hilfe oder starte unten bei „Ich will…“.",
+    settings: [],
+  },
+  {
+    id: "goals",
+    section: "basics",
+    title: "Ich will…",
+    whatItIs: "Wähle ein Ziel und springe zum passenden Artikel.",
+    goals: [
+      ["Meinen ersten Prompt speichern", "creatingTiles"],
+      ["Veränderliche Teile in einen Prompt einbauen", "placeholders"],
+      ["Einen Prompt per Tastenkürzel einfügen", "hotkeys"],
+      ["Mehrere Prompts der Reihe nach durchgehen", "rotation"],
+      ["Einen älteren Prompt wiederfinden", "librarySearch"],
+      ["Kacheln in Ordnern sortieren", "folders"],
+      ["Einen Screenshot aufnehmen und markieren", "screenshotEditor"],
+      ["Meinen Bildschirm aufnehmen", "screenRecording"],
+      ["Text diktieren", "voiceDictation"],
+      ["Text aus einem Bild lesen", "ocr"],
+      ["Einen Prompt vertraulich halten", "confidentialTiles"],
+      ["Meine Prompts sichern", "backupManager"],
+      ["Meine Prompts auf einen anderen PC mitnehmen", "importExport"],
+      ["Farben und Aussehen ändern", "appearanceThemes"],
+      ["Eine gelöschte Kachel zurückholen", "trash"],
+      ["Ein Problem lösen", "commonQuestions"],
+    ],
+    settings: [],
+  },
+  {
+    section: "basics",
+    title: "Einstellungen",
+    whatItIs: "Das Einstellungsfenster enthält die alltäglichen Entscheidungen; alles Optionale liegt im Expertenmenü, das sich im selben Fenster öffnet.",
+    howTo: [
+      "Auf das Zahnrad in der oberen Leiste klicken, um es zu öffnen.",
+      "Aussehen: Design, Sprache, Größe der Oberfläche, Schriftart und Größe der Kacheln und Kurzinfos.",
+      "Verhalten: immer im Vordergrund, beim Schließen im Hintergrund weiterlaufen, alle Tastenkürzel, mit Windows starten und im Hintergrund starten.",
+      "Daten: Import, Export, die Sicherungen und die Nutzungsstatistik.",
+      "System: das Info-Fenster, die Update-Suche und automatische Updates.",
+      "Eine portable Kopie beendet sich beim Schließen immer, statt im Hintergrund weiterzulaufen.",
+    ],
+    whatHappens:
+      "Jede Änderung gilt sofort, ohne Speichern-Button. „Automatisch“ als Sprache folgt Windows und fällt auf Englisch zurück. Zurücksetzen stellt jede Einstellung auf die Vorgabe zurück und behält die Kacheln; Löschen entfernt alle Daten und fragt vorher nach.",
+    settings: [],
+  },
+  {
+    section: "basics",
+    title: "Einführung",
+    whatItIs: "Drei kurze Hinweise direkt an den echten Bedienelementen (Eingabefeld, erste Kachel und Bibliothek-Button), die direkt nach dem Erstellen der Beispiel-Kacheln einmal automatisch angezeigt werden.",
+    howTo: [
+      "Beim ersten Start: öffnet sich direkt nach dem Anlegen der Beispiel-Prompts automatisch.",
+      "Später: über die Aktion „Einführung erneut zeigen“ im Expertenmenü erneut öffnen.",
+      "Weiter, Enter oder → geht zum nächsten Hinweis, ← zurück.",
+      "ESC oder „Überspringen“ beendet die Einführung jederzeit; ESC zeigt dazu eine Meldung mit Rückgängig, die sie wieder öffnet.",
+    ],
+    whatHappens:
+      "Die Hinweise ändern keine Einstellung; der Button am letzten Hinweis und „Überspringen“ merken sie nur als gesehen. Ein beim ersten Start erscheinender Hinweis zum Datenordner oder zu WebView2 hat immer Vorrang; die Einführung wartet dann auf ihren Zeitpunkt. Ein Hinweis, dessen Bedienelement nicht zu sehen ist (noch keine Kachel), entfällt.",
+    settings: ["Beim ersten Start automatisch öffnen: Expertenmenü → System & Daten → System"],
+  },
+  {
+    section: "basics",
+    title: "Das Raster",
+    whatItIs: "Das Raster des Hauptfensters ist eine frei platzierbare Tafel für Kacheln, mit eigener Größe pro Ansicht.",
+    howTo: [
+      "Eine Kachel in eine beliebige leere Zelle ziehen.",
+      "Eine Kachel auf einer besetzten Zelle loslassen, um beide zu tauschen.",
+      "Eine Kachel auf einen Ansichts-Tab über dem Raster ziehen, um sie stattdessen in diese Ansicht zu verschieben.",
+      "Beim Ziehen auf einen Ansichts-Tab Strg gedrückt halten, um die Kachel dorthin zu kopieren, statt zu verschieben, sodass sie an beiden Stellen bleibt.",
+      "Die Rastergröße per Rechtsklick auf einen Ansichtsreiter oder eine freie Stelle im Raster unter Rastergröße ändern.",
+    ],
+    whatHappens:
+      "Eine Kachel behält ihre Zelle, bis sie bewegt wird; das Raster ordnet sich nie selbst neu. Das Verkleinern löscht keine außerhalb liegenden Kacheln; sie bleiben zugewiesen und erscheinen beim Vergrößern wieder. Die Standardgröße von 20x20 ist nur ein Startwert; die Limit-Einstellung im Expertenmenü hebt sie auf bis zu 200x200 an.",
+    settings: ["Schnelle Rastergrößen-Steuerung, Rasterrahmen, maximale Rastergröße: Expertenmenü → Funktionen → Ansichten und Schnellraster"],
+  },
+  {
+    id: "creatingTiles",
+    section: "basics",
+    title: "Kacheln anlegen",
+    whatItIs: "Über reinen Text hinaus kann eine Kachel eine angehängte Datei, einen Screenshot oder eine gepickte Bildschirmfarbe tragen.",
+    howTo: [
+      "Dateianhang: ein Klick auf die Kachel kopiert die Datei selbst, nicht den Text.",
+      "Screenshot-Tool: einen Bereich oder ein ganzes Fenster direkt in eine neue Kachel erfassen.",
+      "Farbpipette: einen beliebigen Bildschirmpixel picken; kopiert als Hex, RGB oder HSL.",
+      "Ziehen und Ablegen: eine Datei oder ein Bild direkt auf das Raster ziehen.",
+    ],
+    whatHappens: "Die angehängte Datei, der Screenshot oder die Farbe wird zum Inhalt der Kachel; ein späteres Kopieren liefert diese Datei, dieses Bild oder diese Farbe, nie Text. Ein Anhang aus reinem Text, Markdown, JSON oder CSV zeigt seine ersten Zeilen direkt im Editor unter der Dateizeile, immer als reiner Text.",
+    settings: ["Dateianhang, Kopie einer angehängten Datei behalten und mit der Kachel löschen, Textvorschau für Anhänge, Einfügen, Ziehen und Ablegen: Expertenmenü → Funktionen → Anhänge und Eingabe", "Screenshot-Tool: Expertenmenü → Aufnehmen → Screenshot", "Farbpipette: Expertenmenü → Aufnehmen → Farbpipette"],
+  },
+  {
+    section: "basics",
+    title: "Der Editor",
+    whatItIs: "Der Editor ist im Kern ein einfaches Textfeld; einige Funktionen wie Markdown-Vorschau und private Notizen verleihen ihm Struktur und Versionen.",
+    howTo: [
+      "Editor einer Kachel öffnen: Doppelklick auf die Kachel oder Bearbeiten in ihrem Menü.",
+      "Markdown-Vorschau, Syntax-Hervorhebung, Versionen oder private Notizen im Expertenmenü anpassen.",
+    ],
+    whatHappens:
+      "Die Versionen speichern jede Änderung bis zur Obergrenze im Expertenmenü (Standard 20); die ältesten fallen zuerst weg, alle, wenn die Kachel den Papierkorb verlässt. Wiederherstellen holt eine zurück; der Button daneben behält sie als neue Kachel. Private Notizen werden nie mit dem Text kopiert oder exportiert. Der offene Text wird alle paar Sekunden als Entwurf gespeichert; schließt sich das Fenster oder die App zuvor, bietet der nächste Start ihn einmal wieder an (nie bei einer vertraulichen Kachel). Ein Text mit Markdown legt beim Kopieren zusätzlich die gerenderte Fassung ab, für Word oder eine Mail-App; ein Textfeld bekommt weiter den Markdown-Text, eine vertrauliche Kachel nur Text.",
+    settings: ["Markdown-Vorschau, Syntax-Hervorhebung, Versionen und wie viele je Prompt, private Notizen, Textfeld in dicktengleicher Schrift, Live-Längenzähler, Verwerfen bestätigen, Entwurf automatisch sichern und wie oft: Expertenmenü → Funktionen → Editor", "Hinweis auf ähnliche Prompts beim Speichern: Expertenmenü → System & Daten → Daten & Wartung"],
+  },
+  {
+    section: "basics",
+    title: "Das Expertenmenü",
+    whatItIs: "Das Expertenmenü hält jede optionale Funktion hinter einem eigenen Schalter mit ihren Parametern.",
+    howTo: [
+      "Einstellungen, dann das Expertenmenü öffnen.",
+      "Einen Tab wählen, oder im Suchfeld tippen, um alle Tabs auf einmal zu durchsuchen.",
+      "„Nur geänderte“ einschalten, um nur das zu sehen, was an den Standardwerten angepasst wurde.",
+    ],
+    whatHappens:
+      "Eine standardmäßig deaktivierte Funktion trägt ein kleines Punkt-Badge an ihrer Beschriftung, mit einer erklärenden Kurzinfo. Zurücksetzen funktioniert auf drei Ebenen: das eigene Rückgängig-Symbol eines Werts, das Zurücksetzen-Symbol einer ganzen Gruppe in ihrer Überschrift, oder alles auf einmal über die allgemeine Zurücksetzen-Aktion. Die Suche findet auch Einstellungen außerhalb des Expertenmenüs, etwa im Einstellungsfenster oder im Fenster der Sicherungen, mit einem Hinweis, wo sie liegen; ein Klick öffnet diese Stelle.",
+    settings: [],
+  },
+  {
+    section: "basics",
+    title: "Tastaturnavigation",
+    whatItIs: "Pfeiltasten bewegen einen Fokusring über das Raster für rein tastaturbasiertes Kopieren.",
+    howTo: [
+      "Die Pfeiltasten bewegen den Fokusring, Enter oder Leertaste kopiert.",
+      "Tab springt wie gewohnt weiterhin durch Buttons und Felder überall sonst in der App.",
+    ],
+    whatHappens: "Der Fokusring blendet sich kurz nach Fokusverlust des Fensters aus, damit er nicht auf einer Kachel verweilt, sobald eine andere App genutzt wird.",
+    settings: ["Tastaturnavigation, Ausblend-Verzögerung: Expertenmenü → System & Daten → System"],
+  },
+  {
+    id: "commonQuestions",
+    section: "basics",
+    title: "Häufige Fragen",
+    whatItIs: "Dieser Abschnitt beantwortet die am häufigsten auftauchenden Fragen.",
+    howTo: [
+      "„Mein Screenshot ist leer“: der Bildschirmaufnahme-Ausschluss funktioniert wie vorgesehen; bei Bedarf im Expertenmenü ausschalten.",
+      "„Die App startet nicht“: sie benötigt die Microsoft-WebView2-Laufzeit, vom Installer automatisch angeboten.",
+      "„Ich finde eine Einstellung nicht“: das Suchfeld im Expertenmenü durchsucht alle Tabs auf einmal.",
+      "„Ein Tastenkürzel bewirkt nichts“: eine andere App hält diese Kombination möglicherweise bereits; der Editor erklärt, warum.",
+    ],
+    settings: [],
+  },
+  {
+    section: "features",
+    title: "Kopieren",
+    whatItIs: "Kopieren ist der Ablauf zwischen dem Klick auf eine Kachel und dem Eintreffen ihres Texts in der Zwischenablage.",
+    howTo: [
+      "Einmaliger Klick auf eine Kachel kopiert sie.",
+      "Schneller zweiter Klick oder Enter fügt den Text zusätzlich ein, falls Auto-Einfügen eingeschaltet ist (standardmäßig aus).",
+      "Alt-Ziehen einer Kachel auf ein anderes Fenster legt ihren Text direkt dort ab.",
+    ],
+    whatHappens:
+      "Verketten fasst nacheinander angeklickte Kacheln zu einem Eintrag in der Zwischenablage zusammen, statt dass jede die vorige überschreibt. Der Ketten-Button in der oberen Leiste startet eine Kette, der nächste Tipp beendet sie; „Kette hier starten“ im Rechtsklickmenü einer Textkachel beginnt eine mit dieser Kachel. Eine Kette übersteht den Wechsel in eine andere App; Strg+V im App-Fenster beendet sie.",
+    settings: ["Verketten, Kettenstart im Kachelmenü, was zwischen verketteten Schritten steht, Kettenmodus nach dem Kopieren eingeschaltet lassen: Expertenmenü → Funktionen → Kette", "Auto-Einfügen bei Doppelklick, Tastenkürzel pro Kachel, Enter nach Auto-Einfügen, Drag-out und welche Taste herauszieht oder verschiebt, Fenster nach dem Kopieren ausblenden, Größe der Kopierblase: Expertenmenü → Funktionen → Kopieren"],
+    sketches: ["flowToTarget", "chainSteps"],
+  },
+  {
+    id: "placeholders",
+    section: "features",
+    title: "Platzhalter",
+    whatItIs:
+      "Platzhalter-Markup im Text einer Kachel öffnet ein Ausfüll-Popup, bevor der fertige Text die Zwischenablage erreicht.",
+    howTo: [
+      "{?PlatzhalterName} irgendwo in den Text eintippen.",
+      "Oder unter dem Textfeld auf „Platzhalter einfügen“ klicken: das öffnet den Platzhalterbereich.",
+      "Für einen sich selbst ausfüllenden Wert einen dynamischen Chip unter dem Textfeld anklicken statt zu tippen.",
+      "Klick auf die Kachel zum Kopieren: das Ausfüll-Popup öffnet sich automatisch.",
+      "Pro Platzhalter einen Wert eingeben, bei Auswahl-Platzhaltern einen wählen, dann bestätigen.",
+    ],
+    whatHappens:
+      "Nur der ausgefüllte Text erreicht die Zwischenablage; das rohe {?...}-Markup wird nie kopiert. Ein dynamischer Platzhalter (Datum, Uhrzeit, Zwischenablage, UUID) wird mit einem @ davor geschrieben, {?@date}, und füllt sich ganz ohne Popup selbst aus. Das Popup kann sich den zuletzt eingetippten Wert eines Platzhalters merken und ihn wieder anbieten. Prompts mit der älteren Schreibweise {#{Name}#} werden automatisch umgeschrieben.",
+    settings: ["Dynamische Platzhalter, Auswahl-Platzhalter, Auswahl merken, eingetippte Werte merken, Datums- und Zeitformat: Expertenmenü → Funktionen → Platzhalter"],
+    sketches: ["placeholderAnatomy"],
+  },
+  {
+    id: "hotkeys",
+    section: "features",
+    title: "Tastenkürzel",
+    whatItIs:
+      "Zwei unabhängige Arten von Tastenkürzeln: eine globale Kombination, die den schnellen Launcher öffnet, und eine Kombination pro Kachel.",
+    howTo: [
+      "Das globale Tastenkürzel in Einstellungen → Tastenkürzel, Zeile „Schnellstarter“, festlegen (Standard: Strg+Alt+P).",
+      "Einer Kachel im Editor ein eigenes Tastenkürzel geben.",
+      "Wählen, ob er nach dem Kopieren auch einfügen soll.",
+      "„Tastenkürzel“ in den Einstellungen öffnet eine Liste.",
+      "Oben stehen globale Tastenkürzel und die der Kacheln, durchsuchbar, darunter die Tasten jedes Fensters.",
+      "Jede Zeile wird dort direkt umbelegt oder gelöscht.",
+      "Ist eine Kombination bereits vergeben, erklärt das Feld den Grund, statt sie stillschweigend zu akzeptieren.",
+    ],
+    whatHappens:
+      "Eine Kombination muss Strg oder Alt enthalten; Shift allein oder eine bloße Taste wird abgelehnt, damit normales Tippen nie verschluckt wird. Das App-Tastenkürzel gewinnt bei einem Konflikt immer; bei Kacheln behält die erste in der Liste eine geteilte Kombination. Der Import einer Sicherung mit kollidierendem Tastenkürzel verwirft das verlierende, statt den Import abzubrechen, und die Zusammenfassung nennt die Anzahl der verworfenen. Eine Kachel mit eigenem Tastenkürzel zeigt ein kleines Tastatursymbol.",
+    settings: [
+      "Globales Tastenkürzel, alle Tastenkürzel: Einstellungen → Tastenkürzel",
+      "Eigene Tastenkürzel pro Kachel, Einfügen nach Kopieren: Expertenmenü → Funktionen → Kopieren",
+      "Tastenkürzel-Abzeichen: Expertenmenü → Kacheln → Kacheln",
+    ],
+  },
+  {
+    id: "rotation",
+    section: "features",
+    title: "Rotation",
+    whatItIs: "Eine Kachel kann eine Liste von Texten statt nur einem tragen; jede Kopie liefert den nächsten Eintrag.",
+    howTo: [
+      "Zuerst die Rotation einschalten (neu installiert ist sie aus): Expertenmenü → Funktionen → Rotation.",
+      "Im Editor einer Kachel „Rotation“ über dem Textbereich einschalten.",
+      "Die Liste der Rotationstexte ersetzt dann das normale Textfeld.",
+      "Mit „+ Rotationstext“ weitere Rotationstexte hinzufügen; Symbole daneben sortieren um oder entfernen sie.",
+      "Reihenfolge (der Reihe nach) oder Mischen (zufällig, ohne Wiederholung) wählen.",
+      "Die Kachel wie gewohnt kopieren: sie liefert immer den nächsten Eintrag, ohne zu fragen, welchen.",
+    ],
+    whatHappens:
+      "Ein Badge wie „2/5“ zählt auf einer Raster-Kachel, einem Schwebeknopf und einem Mitglied eines Desktop-Ordners hoch. Im Reihenfolge-Modus zeigt es die Position, im Misch-Modus die Ziehungen im aktuellen Durchlauf und beginnt wieder bei 1, sobald jeder Text einmal drankam. Der Zählerstand übersteht Neustarts und vollständige Sicherungen. Mit „Beim Einfügen rotieren“ wechselt eine Kachel auch bei jedem echten Einfügen zum nächsten Text, nicht nur beim Kopieren.",
+    settings: ["Rotation, Standard Reihenfolge oder Mischen, Badge, maximale Rotationstexte, beim Einfügen rotieren: Expertenmenü → Funktionen → Rotation. Der Schalter pro Kachel steht im Editor unter „Erweiterte Optionen“."],
+  },
+  {
+    section: "features",
+    title: "Schwebeknöpfe",
+    whatItIs: "Schwebeknöpfe liegen immer im Vordergrund, außerhalb des Hauptfensters, über jeder anderen App, und kopieren mit einem Klick.",
+    howTo: [
+      "Rechtsklick auf eine Kachel, dann „Schwebeknopf anzeigen“, um sie als Schwebeknopf anzuheften.",
+      "Den Schwebeknopf ziehen, um ihn zu bewegen; Rechtsklick für Größe, Bearbeiten oder Entfernen.",
+    ],
+    whatHappens: "Positionen bleiben nach Neustarts erhalten. Ein Schwebeknopf, dessen gespeicherter Bildschirm nicht mehr angeschlossen ist, öffnet sich auf dem Hauptbildschirm, als geparkt markiert, und springt von selbst zurück, sobald dieser Bildschirm wieder da ist. Eine Aktion im Expertenmenü holt alle schwebenden Fenster auf einmal auf den Hauptbildschirm.",
+    settings: ["Schwebeknöpfe: Expertenmenü → Funktionen → Schwebeknöpfe & Ordner", "Lange geparkte Schwebeknöpfe ausblenden, alle zurückholen: Expertenmenü → Funktionen → Schwebeknöpfe & Ordner"],
+  },
+  {
+    id: "folders",
+    section: "features",
+    title: "Ordner",
+    whatItIs: "Dieselbe Geste gruppiert an zwei Stellen: ein Element auf ein gleichartiges ziehen, um es in einen Ordner aufzunehmen.",
+    howTo: [
+      "Einen Schwebeknopf auf einen anderen ziehen, um einen Ordner auf dem Desktop zu bilden.",
+      "Im Hauptfenster eine Kachel auf eine andere ziehen, um einen Ordner im Raster zu bilden.",
+      "Ein Mitglied wieder herausziehen, um es freizugeben.",
+    ],
+    whatHappens:
+      "Ein Ordner liegt dort, wo er angelegt wurde, im Raster oder auf dem Desktop. Ein Desktop-Ordner zeigt bis zu vier Vorschauen seiner Mitglieder und eine Anzahl. Ein Raster-Ordner zeigt seine Mitglieder als kleine Karten, mit Namen, wo Platz ist, und eine Zähl-Plakette in der Ecke. Das Herausziehen eines Mitglieds gibt es frei, und der Ordner löst sich auf, sobald nur noch eines übrig ist. Eine Kachel gehört immer nur zu einem Raster-Ordner gleichzeitig.",
+    settings: ["Ordner: Expertenmenü → Funktionen → Schwebeknöpfe & Ordner"],
+    sketches: ["folderTypes"],
+  },
+  {
+    section: "features",
+    title: "Infobereich-Menü",
+    whatItIs: "Das Rechtsklick-Menü des Infobereich-Symbols bietet schnellen Zugriff, ohne das Hauptfenster zu öffnen.",
+    howTo: ["Rechtsklick auf das Infobereich-Symbol.", "Einen Eintrag aus „Zuletzt kopiert“ oder „Favoriten“ wählen, um ihn sofort zu kopieren."],
+    whatHappens: "Das Menü kopiert direkt aus dem Infobereich; das Hauptfenster muss dafür nicht geöffnet werden. Das Menü erscheint als abgerundetes Fenster im Design der App; ausgeschaltet kommt das schlichte Windows-Menü. Tippen ins Suchfeld des Infobereich-Menüs öffnet den Schnellstarter mit dem Getippten.",
+    settings: ["Infobereich-Menü im Windows-11-Stil, Suchfeld, Bereich für zuletzt Kopiertes, Bereich für Favoriten, Anzahl der Einträge: Expertenmenü → Funktionen → Infobereich-Menü"],
+  },
+  {
+    section: "features",
+    title: "Schneller Launcher",
+    whatItIs:
+      "Der schnelle Launcher ist ein kleines, immer im Vordergrund liegendes Popup, das beim Tippen Name und Text jeder Kachel durchsucht: ein einfacher Text-Treffer, kein unscharfer Abgleich. Ein Treffer im Namen steht über einem Treffer im Text, aber ein Tippfehler findet nichts.",
+    howTo: ["Strg+Alt+P, oder das konfigurierte Tastenkürzel, von überall drücken.", "Tippen zum Suchen, dann Klick oder Enter auf einem Ergebnis zum Kopieren."],
+    whatHappens: "Der Launcher schließt sich direkt nach dem Kopieren selbst, sodass er nie auf dem Bildschirm bleibt. Eine Zeile unten nennt die Tasten.",
+    settings: [],
+  },
+  {
+    section: "features",
+    title: "Mehrere Ansichten",
+    whatItIs:
+      "Eine Ansicht ist eine Rasterseite mit eigener Größe und Anordnung.",
+    howTo: [
+      "Klick auf Plus neben den Ansichts-Tabs fügt eine Ansicht hinzu.",
+      "Rechtsklick auf einen Tab zum Umbenennen, Größenändern, Umfärben oder Löschen.",
+      "Einen Tab mit „weiter nach links“ oder „weiter nach rechts“ aus seinem Menü verschieben, oder ihn auf einen anderen Tab ziehen.",
+    ],
+    whatHappens: "Eine Kachel sitzt normalerweise in genau einer Ansicht (wird sie woanders abgelegt, wandert sie dorthin), außer „Prompt in mehreren Ansichten“ ist aktiv. Das Löschen einer Ansicht löscht nicht die dort platzierten Kacheln; eine auch anderswo gezeigte Kachel funktioniert dort weiter.",
+    settings: ["Mehrere Ansichten, Kachel in mehreren Ansichten, höchste Zahl an Ansichten: Expertenmenü → Funktionen → Ansichten und Schnellraster"],
+  },
+  {
+    section: "features",
+    title: "Spracheingabe",
+    id: "voiceDictation",
+    whatItIs: "Der Mikrofon-Button {icon:mic} verwandelt Sprache in Text, über die Online-Spracherkennung von Microsoft.",
+    howTo: [
+      "Auf das Mikrofonsymbol neben der Eingabeleiste klicken, oder im Editor einer Kachel.",
+      "Sprechen; der Text erscheint, während er erkannt wird.",
+      "Erneut klicken, ESC drücken, oder speichern/schließen, um zu stoppen.",
+    ],
+    whatHappens:
+      "Die Spracheingabe nutzt die Online-Spracherkennung von Microsoft, deine Sprachaufnahme geht also an Microsoft, während du sprichst. Sie startet erst nach deiner Einwilligung im Zustimmungsdialog; dabei wird auch die Online-Spracherkennung in Windows eingeschaltet. Das Ausschalten von „Online-Erkennung erlauben“ zieht die Zustimmung zurück. Gesprochene Wörter wie „Komma“ oder „neue Zeile“ werden zu Satzzeichen; „wörtlich“ vor einem Wort tippt es stattdessen. Der Text landet in der Zwischenablage, wird eingefügt oder geht in die Eingabeleiste; die Kurzinfo des Infobereich-Symbols zeigt dabei „Aufnahme läuft…“. Im Expertenmenü unter Spracheingabe wählt „Erkennung“ zwischen einem lokalen Whisper-Modell, das komplett auf deinem PC läuft, und der Online-Spracherkennung von Microsoft. Eine neue Installation startet mit Whisper (ein PC ohne AVX2 startet online, eine ältere Installation behält ihre Wahl): Der erste Klick auf das Mikrofon öffnet die Modellverwaltung mit markiertem Modell für deinen PC. „Whisper-Modelle…“ öffnet sie jederzeit: Sie fragt einmal vor dem Download nach und lässt dich zwischen geladenen Modellen wechseln oder eines löschen. Sie braucht einen Prozessor mit AVX2.",
+    settings: ["Spracheingabe, Erkennungs-Engine, Whisper-Modelle, Mikrofon, Satzzeichen-Befehle, automatische Großschreibung, Stille-Auto-Stopp, Einfügeposition, globales Tastenkürzel: Expertenmenü → Funktionen → Spracheingabe"],
+  },
+  {
+    section: "features",
+    title: "Sprachpakete",
+    whatItIs: "Texterkennung und Spracheingabe verwenden dieselben Windows-Sprachpakete und denselben Installationsdialog.",
+    howTo: [
+      "Eine Sprache im Dropdown für die Erkennungssprache auswählen; fehlt das Paket, öffnet sich der Installationsdialog automatisch.",
+      "Zum Installieren eines Pakets sind Administratorrechte erforderlich: Windows fragt einmal über den eigenen Bestätigungsdialog danach.",
+      "„Sprachen der Texterkennung verwalten…“ oder „Sprachen der Spracheingabe verwalten…“ unter dem Sprach-Dropdown im Expertenmenü öffnet diesen Dialog erneut.",
+    ],
+    whatHappens:
+      "Bei manchen Windows-Versionen sind selbst zum Auflisten der installierten Pakete Administratorrechte erforderlich. In diesem Fall führt ein Button die Prüfung über dieselbe Administratorabfrage erneut aus. Eine Hintergrundüberwachung erkennt, wenn sich die Version eines installierten Pakets geändert hat oder ein Windows-Update es unbemerkt entfernt hat, und kennzeichnet es, ohne sofort zur Neuinstallation aufzufordern. Mit „Abbrechen“ im Hinweis lässt sich der Hinweis vorübergehend ausblenden; die Überwachung kann auch vollständig deaktiviert werden.",
+    settings: [],
+  },
+  {
+    section: "capture",
+    title: "Screenshot-Tool",
+    whatItIs: "Das Screenshot-Tool erfasst einen Teil oder den gesamten Bildschirm direkt in eine neue Kachel.",
+    howTo: [
+      "Auf das Kamerasymbol klicken.",
+      "Einen Bereich ziehen oder ein Fenster anklicken, um es ganz zu erfassen.",
+      "Der Screenshot-Editor öffnet sich: dort die Aufnahme als Datei oder Kachel speichern, oder ihn einfach schließen und einfügen.",
+      "Rechtsklick auf das Kamerasymbol und „Screenshots verwalten…“ wählen, um gespeicherte Screenshots zu durchsuchen, zu öffnen, zu kopieren oder zu löschen.",
+    ],
+    whatHappens:
+      "Die eigenen Fenster der App werden für den Moment der Aufnahme ausgeblendet, sodass sie nie im Bild landen. Das Ergebnis erreicht sofort die Zwischenablage; das Speichern als Kachel oder Datei ist ein separater, optionaler Schritt. Beim Speichern im Screenshots-Ordner wird nie eine vorhandene Datei ersetzt; die Aufnahme bekommt den nächsten freien Namen.",
+    settings: ["Screenshot-Tool, Speicherort, Format und Qualität, Aufnahmeverzögerung: Expertenmenü → Aufnehmen → Screenshot", "Screenshots immer speichern: Expertenmenü → Aufnehmen → Screenshot"],
+  },
+  {
+    section: "capture",
+    title: "Screenshot-Editor",
+    id: "screenshotEditor",
+    whatItIs: "Öffnet sich direkt nach einer Aufnahme, bevor der Screenshot gespeichert wird: zum Zuschneiden, Markieren und Beschriften, bevor daraus eine Kachel wird.",
+    howTo: [
+      "Einen Screenshot aufnehmen; der Editor öffnet sich automatisch über der Aufnahme.",
+      "Ein Werkzeug aus der Symbolleiste wählen: Zuschneiden, Stift, Marker, Linie, Pfeil, Rechteck, Ellipse, Text, Schrittnummer, Verpixeln, Fokusbereich oder Hand.",
+      "Ziehe die Ränder oder Ecken des Rahmens, um zuzuschneiden.",
+      "Rechtsklick auf ein Rechteck, eine Ellipse, Linie, einen Pfeil oder eine verpixelte Fläche dupliziert oder löscht es; ein Fokusbereich lässt sich nur löschen.",
+      "Pfeiltasten verschieben die gewählte Form, Strg+Pfeil ändert ihre Größe, Umschalt macht größere Schritte, ESC hebt die Auswahl auf.",
+      "„Größe ändern“ ändert die echte Pixelgröße des Bildes; „Original zeigen“ (oder V) zeigt die unbearbeitete Aufnahme, solange gedrückt, ein Tippen hält sie fest.",
+      "Eine halbe Sekunde nach der letzten Änderung wird das bearbeitete Bild kopiert und lässt sich direkt einfügen.",
+      "Die untere Leiste speichert den Screenshot als Datei, macht ihn zur Kachel oder startet einen neuen Screenshot.",
+      "„Kopieren und schließen“ (auch ESC) legt das Ergebnis in die Zwischenablage; bei ungespeicherten Änderungen fragt der Editor vorher.",
+    ],
+    whatHappens:
+      "Jede Bearbeitung ist ein Rückgängig-Schritt, die Höchstzahl ist separat einstellbar; Duplizieren, Löschen, Größe ändern und eine Folge von Pfeiltasten-Schritten zählen je als ein Schritt. Beim Verpixeln wird immer der ursprüngliche Screenshot verwendet, nie eine bearbeitete Ebene; frühere Markierungen werden so nicht verschmiert. Das Einrasten richtet eine Form beim Ziehen am Bildrand, an der Mitte und an anderen Formen aus, mit dünner Hilfslinie; mit gehaltener Alt-Taste wird frei gezogen.",
+    settings: ["Screenshot-Editor, Standardwerkzeug, Einrasten an Kanten, Hintergrund für Text, Standardfarbe: Expertenmenü → Aufnehmen → Screenshot-Editor. Der Editor merkt sich die zuletzt benutzte Größe jedes Werkzeugs. Er öffnet auch mit dem zuletzt benutzten Werkzeug, außer es ist ein festes Standardwerkzeug eingestellt.", "Mausrad in Zahlenfeldern: Expertenmenü → Aufnehmen → Beide Editoren"],
+  },
+  {
+    section: "capture",
+    title: "Datei im Editor öffnen",
+    whatItIs: "Öffnet ein vorhandenes Bild oder Video in dem Editor, den sein Inhalt verlangt, statt einen Editor nur über eine frische Aufnahme zu erreichen.",
+    howTo: [
+      "Rechtsklick auf den Screenshot- {icon:screenshot} oder Aufnahme-Button {icon:record}, „Datei im Editor öffnen“ wählen und die Datei aussuchen.",
+      "Oder per Rechtsklick auf eine Bild- oder Videokachel oder eine Bibliothekszeile Bild bearbeiten oder Video bearbeiten wählen.",
+      "Wie gewohnt bearbeiten; beim Speichern wird nach dem Ziel gefragt.",
+    ],
+    whatHappens:
+      "Der Inhalt der Datei entscheidet, welcher Editor sich öffnet, nicht ihre Endung: ein Video mit einer Bild-Endung öffnet trotzdem den Video-Editor. Der Editor arbeitet immer auf einer Kopie, das Original wird also nie verändert; der Speichern-Dialog startet im Ordner der Ausgangsdatei. Eine Datei über der eingestellten Größe wird abgelehnt, bevor sie geladen wird.",
+    settings: ["Größte zu öffnende Datei: Expertenmenü → Aufnehmen → Beide Editoren"],
+  },
+  {
+    section: "capture",
+    title: "Bildschirmaufnahme",
+    id: "screenRecording",
+    whatItIs: "Nimmt ein Fenster, einen Monitor oder einen gezogenen Bereich als Video auf, neben dem Screenshot-Werkzeug.",
+    howTo: [
+      "Auf den Aufnahme-Button {icon:record} klicken.",
+      "Ein Fenster anklicken, einen Bereich ziehen oder für den ganzen Bildschirm auf den freien Desktop klicken, in derselben Übersicht wie beim Screenshot-Werkzeug.",
+      "Ein Countdown zählt optional herunter, bevor die Aufnahme startet.",
+      "Eine kleine Bedienleiste zeigt Laufzeit und Größe, zwei Ton-Stummschalt-Buttons sowie Pause/Fortsetzen, Stopp und Verwerfen.",
+      "Zwei optionale globale Tastenkürzel und das Infobereich-Menü können die Aufnahme ebenfalls stoppen oder pausieren.",
+      "Eine Fensteraufnahme über alle Bildschirme oder den aktuellen Bildschirm bekommt einen Button, der das Ziel wechselt, ohne neu zu beginnen.",
+      "Stopp bietet Speichern, Speichern unter…, Kopieren, Bearbeiten oder Verwerfen an.",
+      "Rechtsklick auf den Aufnahme-Button und „Aufnahmen verwalten…“ wählen, um Aufnahmen zu durchsuchen, abzuspielen, zu exportieren oder zu löschen.",
+    ],
+    whatHappens:
+      "Aufgenommen wird immer MP4 (H.264); die Qualitätsstufen Klein, Hoch und Verlustfrei tauschen Dateigröße gegen Bildschärfe. Ein Format-Feld kann das Ergebnis danach in WebM, AVI oder GIF umwandeln (GIF: höchstens 30 Sekunden, kein Ton). Jedes Format außer MP4 sowie Verlustfrei braucht ffmpeg. Bei Bedarf bietet dir die App den Download an. Systemton und Mikrofon landen in getrennten Spuren; die Mikrofonspur bleibt stumm, bis du sie im Video-Editor dazunimmst. Ein abgezogenes Mikrofon beendet nur seine eigene Spur. Bearbeiten öffnet den Video-Editor; wer den Dialog ohne Speichern oder Kopieren schließt, verwirft den Clip. Die Leiste lässt sich überallhin ziehen, folgt dann nicht mehr dem Fenster und ist nie Teil des Videos. Schließt sich das aufgenommene Fenster, stoppt die Aufnahme und behält, was sie hat. „Aufnahmen verwalten…“ öffnet den Aufnahmen-Manager: eine Vorschau-Kachel pro Aufnahme, Sortierung, Filter und Namenssuche. Ein Klick zeigt die Aufnahme groß und spielbar, mit Buttons zum Bearbeiten, Kopieren, Exportieren und Löschen. Gelöschte Dateien warten eine Zeit lang unter „Kürzlich verworfen“. Nicht verwendete Aufnahmen werden standardmäßig nach 90 Tagen gelöscht (0 behält sie für immer). Die optionale Tastenanzeige zeichnet Tastennamen und Zeiten auf, auch getippte Buchstaben, und lässt ein Passwortfeld nur aus, wenn Windows es meldet; bei vertraulichen Eingaben „Nur Tastenkürzel“ einschalten.",
+    settings: [
+      "Bildschirmaufnahme, Countdown, Bitrate, Qualität, Format, Aufnahmeordner: Expertenmenü → Aufnehmen → Bildschirmaufnahme",
+      "Mauszeiger, Tonquellen und -gerät, Stopp-/Pause-Tastenkürzel, Einträge im Infobereich-Menü, Tastenanzeige, Rahmen um einen aufgenommenen Bereich und seine Farbe: Expertenmenü → Aufnehmen → Während der Aufnahme",
+    ],
+  },
+  {
+    section: "capture",
+    title: "Kameraaufnahme",
+    whatItIs: "Nimmt die Webcam in ein eigenes Video auf, allein oder neben einer Bildschirmaufnahme.",
+    howTo: [
+      "Die Kameraaufnahme im Expertenmenü einschalten.",
+      "Rechtsklick auf den Aufnahme-Button {icon:record} und „Kamera aufnehmen“ wählen.",
+      "Im eigenen Fenster die Vorschau prüfen, Tonquelle, Auflösung und Ordner wählen, dann Start.",
+    ],
+    whatHappens:
+      "Das Kamerafenster oder sein Statuspunkt in der Aufnahmeleiste bleibt die ganze Zeit sichtbar, die Kamera läuft also nie unbemerkt. Die Kamera landet in einer eigenen Datei und wird nie in eine Bildschirmaufnahme eingebrannt. Während einer Bildschirmaufnahme gestartet, teilen beide einen Startpunkt, und der Video-Editor öffnet dann die Bildschirmaufnahme mit der Kamera als verschiebbarer Überlagerung darüber.",
+    settings: ["Kameraaufnahme, Standardkamera, Auflösung, Bildrate: Expertenmenü → Aufnehmen → Kameraaufnahme"],
+  },
+  {
+    section: "capture",
+    title: "Video-Editor",
+    whatItIs: "Ein kleiner Editor für eine fertige Aufnahme oder ein angehängtes Video, geöffnet aus dem Ergebnisdialog einer Aufnahme oder über das Rechtsklick-Menü eines Video-Prompts.",
+    howTo: [
+      "Bei einer frischen Aufnahme: im Ergebnisdialog auf Mehr, dann auf Video-Editor klicken.",
+      "Bei einem gespeicherten Video-Prompt: rechtsklicken und „Video bearbeiten“ wählen.",
+      "Zuschneiden, Kürzen, Geschwindigkeit ändern, Ein- und Ausblenden sowie die Größe ändern, per Maßen, Prozentwert oder Schnellauswahl.",
+      "Bild-, Standbild-, Text-, Verpixelungs- oder Fokusbereich-Overlays auf der Zeitleiste hinzufügen.",
+      "Exportieren: Bei reinem Kürzen greift ein verlustfreier Schnellpfad, sonst wird der Clip einmal neu kodiert.",
+    ],
+    whatHappens:
+      "Bis zum Export wird nichts verarbeitet: Die Live-Vorschau spielt die Bearbeitungen direkt ab. Die Vorschau zoomt mit dem Mausrad bis 8× und lässt sich durch Ziehen verschieben (mittlere Taste immer, linke, sobald hineingezoomt ist), um ein kleines Overlay genau zu platzieren. Das Exportziel ist ein Eingabefeld: den Pfad eintippen, oder „Exportieren nach…“ wählen, um nur den Ordner zu wechseln; nach einem Export verschiebt „Speichern unter…“ das Video an einen anderen Ort. „Kopieren“ daneben verzichtet auf einen Namen: Es exportiert in eine temporäre Kopie (nach einer Stunde und beim nächsten Start entfernt) und legt sie in die Zwischenablage. GIF hat nie Ton und ist in der Auflösung begrenzt. „Video hinzufügen“ legt einen weiteren Clip als Überlagerung darüber, und die Überlagerung „Tasten“ macht aus den während einer Aufnahme gedrückten Tasten ein Tastaturbild. Zuschnitt und Überlagerungen rasten beim Ziehen an Bildkanten, Mitte und anderen Überlagerungen ein; mit gehaltener Alt-Taste wird frei gezogen. Unfertige Schnitte werden gemerkt: Das erneute Öffnen derselben Aufnahme bietet das Weitermachen an. Eine vorhandene Datei wird nie ersetzt, der Export nimmt den nächsten freien Namen.",
+    settings: ["Video-Editor, Einrasten an Kanten: Expertenmenü → Aufnehmen → Video-Editor", "Unfertige Video-Bearbeitungen merken, und wie viele Tage: Expertenmenü → Aufnehmen → Beide Editoren"],
+    sketches: ["editorTimeline"],
+  },
+  {
+    section: "capture",
+    title: "Texterkennung (OCR)",
+    id: "ocr",
+    whatItIs: "Liest mit der geräteeigenen Erkennung von Windows Text aus einem Screenshot oder einer Bilddatei. Das läuft vollständig offline und nichts verlässt das Gerät.",
+    howTo: [
+      "Über die Eingabeleiste: ein Klick auf den OCR-Button {icon:ocr} erkennt Text in einem Screenshot, ein Rechtsklick darauf wählt eine vorhandene Bilddatei.",
+      "Das Ergebnis prüfen und anschließend kopieren oder direkt einfügen.",
+    ],
+    whatHappens:
+      "Die Erkennung läuft vollständig auf dem Gerät über die eigene Erkennungs-Engine von Windows. Der Ergebnisdialog kann den Text automatisch kopieren und getrennte Zeilen wieder zu Absätzen verbinden; beides lässt sich separat ein- und ausschalten. Fehlt ein Sprachpaket, öffnet sich derselbe Dialog wie bei der Spracheingabe; siehe „Sprachpakete“.",
+    settings: ["Texterkennung, Ergebnis automatisch kopieren, Zeilen verbinden, Erkennungssprache: Expertenmenü → Aufnehmen → Texterkennung"],
+  },
+  {
+    section: "capture",
+    title: "Farbpipette & Auswahlverlauf",
+    id: "colorPicker",
+    whatItIs: "Die Farbpipette liest jeden Bildschirmpixel als Hex, RGB oder HSL aus.",
+    howTo: [
+      "Auf das Pipettensymbol in der Eingabeleiste klicken.",
+      "Die Lupe zum gewünschten Pixel bewegen; scrollen oder Plus/Minus zum Zoomen nutzen.",
+      "Klick kopiert die Farbe; Rechtsklick auf das Pipettensymbol öffnet die letzten paar Auswahlen erneut.",
+    ],
+    whatHappens:
+      "Es wird nie automatisch etwas in einer Kachel gespeichert; eine Auswahl landet nur in der Zwischenablage. Der Auswahlverlauf hält die letzten paar Farben und übersteht einen Neustart, begrenzt durch eine eigene Einstellung.",
+    settings: ["Farbpipette, Zoom, Format, Länge des Auswahlverlaufs: Expertenmenü → Aufnehmen → Farbpipette"],
+    tip: "Farbformat (Hex, RGB oder HSL) im Hinweis wählen, der direkt nach der Auswahl erscheint.",
+  },
+  {
+    section: "tiles",
+    title: "Kachel-Verhalten & -Aussehen",
+    whatItIs: "Diese Einstellungen regeln, wie eine Kachel auf die Maus reagiert und wie sie aussieht.",
+    howTo: [
+      "Rechtsklick auf eine Kachel für ihr Menü: Bearbeiten, Anheften, Verbergen, Löschen und mehr.",
+      "Zwei schnelle Rechtsklicks auf eine Kachel öffnen direkt ihren Editor.",
+      "Strg+Klick auf eine Kachel wählt sie aus; solange du auswählst, zeigt jede Kachel ihr Kästchen.",
+      "Eine Kachel auf eine beliebige Rasterzelle ziehen; auf einer besetzten Zelle loslassen, um zu tauschen.",
+      "Hover-Lift, Schatten, Badges und ähnliche Optiken im Expertenmenü einschalten.",
+      "Dort einen Kachelstil wählen: fett, Großbuchstaben, Monospace, kursiv, Namen mit Schatten, kompakt oder Verlauf.",
+    ],
+    whatHappens: "Das sind nur Interaktion und Optik; nichts davon ändert, was eine Kachel kopiert.",
+    settings: [
+      "Kachel-Menü, Drag-to-Reorder: Expertenmenü → Kacheln → Kacheln",
+      "Abblenden bis zum Überfahren, Anheben beim Überfahren: Expertenmenü → Kacheln → Kacheln",
+      "Typ-Badges, Schatten, abgerundete Ecken, Kachelstil (fett, Großbuchstaben, Monospace, kursiv, Namen mit Schatten, kompakt, Verlauf): Expertenmenü → Kacheln → Kachel-Aussehen",
+    ],
+  },
+  {
+    section: "tiles",
+    title: "Medien",
+    whatItIs: "Diese Einstellungen betreffen Kacheln, die ein Video oder Bild tragen.",
+    howTo: [
+      "Ein Video oder Bild an eine Kachel anhängen: Dateianhang, Screenshot, Einfügen oder Ziehen und Ablegen.",
+      "Wiedergabe und privatsphärefreundliche Optiken im Expertenmenü anpassen.",
+    ],
+    whatHappens: "Video-Einstellungen (Autoplay, Stumm, Schleife, Lautstärke) gelten für jede Video-Kachel; Unschärfe ändert nur das Aussehen, nie den kopierten Inhalt. Bibliothek und Kopierverlauf zeigen außerdem die Länge eines Videos auf dem Vorschaubild sowie Auflösung und Dateigröße in der Kurzhilfe; das Hauptraster zeigt keins von beidem.",
+    settings: ["Video-Steuerung, Autoplay und Schleife, Stumm: Expertenmenü → Kacheln → Medien", "Akzentrahmen und abgerundete Ecken um Medien: Expertenmenü → Kacheln → Medien", "Dauer/Auflösung/Größe in Bibliothek und Kopierverlauf: Expertenmenü → Kacheln → Medien"],
+  },
+  {
+    section: "tiles",
+    title: "Favoriten",
+    whatItIs: "Ein Stern markiert eine Kachel als Favorit für schnellen späteren Zugriff.",
+    howTo: ["„Zu Favoriten hinzufügen“ im Rechtsklickmenü einer Kachel oder den Stern in der Bibliothek nutzen.", "Eine Favoriten-Kachel zeigt oben rechts einen kleinen Stern.", "In der Bibliothek mit dem Stern-Filter nur Favoriten anzeigen."],
+    whatHappens: "Markierte Prompts lassen sich in der Bibliothek mit dem Stern-Filter herausfiltern.",
+    settings: ["Stern-Markierung auf Kacheln: Expertenmenü → Kacheln → Favoriten"],
+  },
+  {
+    section: "tiles",
+    title: "Kurzinfos",
+    whatItIs: "Das Überfahren einer Kachel mit der Maus zeigt ihren vollständigen Text, ihre Länge und eine eventuelle private Notiz.",
+    howTo: ["Über eine Kachel fahren und einen Moment warten."],
+    whatHappens: "Die Kurzinfo blendet sich nach ihrem Timeout automatisch aus, selbst wenn die Maus stehen bleibt.",
+    settings: [],
+  },
+  {
+    id: "appearanceThemes",
+    section: "appearance",
+    title: "Aussehen & Designs",
+    whatItIs: "Sieben integrierte Designs decken System, Hell, Dunkel und vier Akzent-Varianten ab: Programmierer, Neon-Violett, Ozean und Cyberpunk.",
+    howTo: ["Ein Design in den Einstellungen wählen.", "Den Design-Editor, sobald aktiviert, öffnen, um Farben eines Designs anzupassen und ein eigenes zu speichern."],
+    whatHappens: "\"System\" folgt live der Hell-/Dunkel-Einstellung des Betriebssystems. Ein benutzerdefiniertes Design wird separat gespeichert; das integrierte, auf dem es basierte, bleibt unangetastet.",
+    settings: [
+      "Design-Wahl: Einstellungen",
+      "Design-Editor: Expertenmenü → Aussehen → Visuell",
+      "Milchige Dialoge, versteckte Scrollbalken: Expertenmenü → Aussehen → Visuell",
+    ],
+    tip: "Ausgeschaltete benutzerdefinierte Designs entfernen auch den Eintrag „Eigenes Design…“ aus der Design-Auswahl.",
+  },
+  {
+    section: "appearance",
+    title: "Design-Editor",
+    whatItIs: "Der Design-Editor passt die Farben eines beliebigen integrierten Designs an und speichert das Ergebnis als neues Design.",
+    howTo: [
+      "Den Design-Editor öffnen: Expertenmenü → Aussehen → Visuell.",
+      "Benutzerdefinierte Designs müssen an sein.",
+      "Ein Basis-Design wählen, Farben anpassen und unter neuem Namen speichern.",
+    ],
+    whatHappens: "Ein benutzerdefiniertes Design erscheint im regulären Design-Auswahl neben den integrierten; sein Löschen betrifft nicht das Design, auf dem es basierte.",
+    settings: [],
+  },
+  {
+    section: "appearance",
+    title: "Skalierung & Zoom",
+    whatItIs: "Eine Größeneinstellung skaliert die ganze Oberfläche.",
+    howTo: ["Einstellungen öffnen und die Größe der Oberfläche finden.", "Eine größere oder kleinere Stufe wählen."],
+    whatHappens: "Hauptfenster, Dialoge und die anderen Fenster werden gemeinsam größer oder kleiner.",
+    settings: ["Größe der Oberfläche: Einstellungen"],
+  },
+  {
+    id: "librarySearch",
+    section: "library",
+    title: "Bibliothek & Suche",
+    whatItIs: "Die Bibliothek listet jede Kachel als durchsuchbare, filterbare Liste, anders als das Raster, das nur zeigt, was passt.",
+    howTo: [
+      "Klick auf den Bibliothek-Button {icon:library} in der Werkzeugleiste öffnet sie.",
+      "Tippen zum Suchen, oder die Liste mit dem Typfilter eingrenzen.",
+      "Klick auf eine Zeile zum Kopieren.",
+      "Das Häkchen „Nach dem Kopieren schließen“ unten entscheidet, ob Kopieren die Bibliothek schließt.",
+      "Das Menü zum Bearbeiten, auf das Raster Ziehen, Taggen oder Löschen nutzen.",
+      "Eine Suche mit dem Lesezeichen-Button im Feld anheften: Sie bleibt oben in den letzten Suchen.",
+      "Zwei Zeilen auswählen und in der Auswahlleiste „Vergleichen“ klicken, um beide nebeneinander mit markierten Unterschieden zu sehen.",
+    ],
+    whatHappens:
+      "Im Vergleich lässt sich der Text einer Seite in die andere übernehmen. Eine optionale Einstellung liest Text aus angehängten Bildern, damit die Suche ihn auch findet; ein Treffer nur dort trägt die Kennzeichnung „im Bild gefunden“. Dieser Text wird nie angezeigt, exportiert oder synchronisiert, und seine Länge ist begrenzt. Wird das Bild entfernt oder ersetzt, ist er weg; das Ausschalten der Einstellung entfernt ihn aus jeder Kachel, auch im Papierkorb.",
+    settings: ["Unscharfe Suche, Typfilter, letzte Suchen, Fokus beim Öffnen, Einträge je Suchliste (Bibliothek, Alles durchsuchen, Schnellstarter), Text in angehängten Bildern für die Suche erfassen: Expertenmenü → Bibliothek & Kopierverlauf → Suche", "Clevere Sortierung, Mehrfachauswahl für Stapelaktionen, Bild- und Video-Vorschau in den Zeilen: Expertenmenü → Bibliothek & Kopierverlauf → Anzeige"],
+  },
+  {
+    section: "library",
+    title: "Alles durchsuchen",
+    whatItIs: "Ein Suchfeld für Kacheln, Kopierverlauf, Anhänge, Ansichten, Einstellungen und diese Hilfe, alles auf einmal.",
+    howTo: [
+      "Auf die Lupe in der Werkzeugleiste klicken oder Strg+K drücken.",
+      "Mindestens zwei Zeichen tippen; die Treffer erscheinen in Gruppen.",
+      "Mit den Pfeiltasten wählen und Enter drücken, oder einen Treffer anklicken.",
+    ],
+    whatHappens:
+      "Enter tut, was zum Treffer passt: Es kopiert eine Kachel oder einen Eintrag im Kopierverlauf, öffnet einen Anhang, wechselt in eine Ansicht, öffnet und markiert eine Einstellung oder öffnet den Hilfeartikel. Jede Gruppe zeigt einige Treffer und ein „… weitere anzeigen“. Ist das Feld leer, werden die letzten Suchen angeboten. ESC, ein Klick daneben oder die Lupe schließt es wieder.",
+    settings: ["Alles durchsuchen: Expertenmenü → Bibliothek & Kopierverlauf → Suche"],
+  },
+  {
+    section: "library",
+    title: "Tags",
+    whatItIs: "Tags sind Freitext-Etiketten, die Kacheln zugewiesen werden, um die Bibliothek zu filtern.",
+    howTo: [
+      "Editor einer Kachel öffnen und einen Tag-Namen eintippen, um ihn hinzuzufügen, oder einen vorhandenen wählen.",
+      "Die Tag-Filterleiste in der Bibliothek nutzen, um die Liste auf ein oder mehrere Tags einzugrenzen.",
+      "Zum Archivieren im Menü einer Kachel „Archivieren“ wählen: sie bekommt den Archiv-Tag und verschwindet aus Raster und Liste, bis du sie wieder anzeigst.",
+    ],
+    whatHappens: "Umbenennen, Zusammenführen oder Löschen eines Tags in der Tag-Verwaltung wirkt überall dort, wo er genutzt wird, in einem Schritt. Das Archiv ist ein gewöhnlicher Tag mit reserviertem Namen: Eine archivierte Kachel taucht weiterhin in der Suche auf und bleibt in Exporten und Sicherungen, und „Aus dem Archiv holen“ im selben Menü holt sie zurück.",
+    settings: ["Archiv-Tag: Expertenmenü → Bibliothek & Kopierverlauf → Anzeige"],
+  },
+  {
+    section: "library",
+    title: "Kopierverlauf",
+    whatItIs: "Der Kopierverlauf protokolliert, was wann kopiert wurde, in der App und, wenn eingeschaltet, in anderen Apps.",
+    howTo: [
+      "Bibliothek öffnen und den Reiter Kopierverlauf wählen.",
+      "Suchen oder nach Typ filtern, und solange Kopien aus anderen Apps aufgezeichnet werden, auch nach Quelle.",
+      "Ein Zeitraum grenzt die zuletzt kopierten Einträge auf heute oder die letzten 7 oder 30 Tage ein.",
+      "Eine einzelne Zeile löschen oder den gesamten Kopierverlauf leeren.",
+    ],
+    whatHappens: "Älterer Kopierverlauf als die Aufbewahrungs-Einstellung wird automatisch gelöscht (bei einer neuen Installation 30 Tage, einstellbar, 0 behält alles). Der Kopierverlauf ist eine Liste. Das Sortierfeld wechselt zwischen Neueste zuerst, Älteste zuerst, Am häufigsten (die 20 häufigsten) und Nach Prompt gruppiert. Gruppiert zeigt eine Zeile pro Prompt (ihre letzte Kopie) statt jedes einzelnen Ereignisses.",
+    settings: ["Aufbewahrungsdauer: Expertenmenü → Bibliothek & Kopierverlauf → Kopierverlauf", "Einen Eintrag überspringen, der die Kopie davor wiederholt: Expertenmenü → Bibliothek & Kopierverlauf → Kopierverlauf"],
+  },
+  {
+    section: "library",
+    title: "Kopien aus anderen Apps",
+    whatItIs:
+      "Eingeschaltet nimmt der Kopierverlauf auch Text auf, der irgendwo im System kopiert wurde, markiert als anderswo kopiert.",
+    howTo: [
+      "„Kopien aus anderen Apps aufnehmen“ im Expertenmenü einschalten.",
+      "Text wie gewohnt irgendwo im System kopieren.",
+      "Bibliothek → Kopierverlauf öffnen, den Herkunftsfilter auf „Anderswo“ stellen und nützliche Einträge als Kacheln speichern.",
+    ],
+    whatHappens:
+      "Es wird nichts überwacht, bis die Funktion eingeschaltet ist. Kopien unter der Mindestlänge werden ignoriert, und die ältesten dieser Einträge fallen weg, sobald sie ihre Obergrenze überschreiten. Eine Kopie, die wie ein Passwort aussieht, landet nie unter den Kopien aus anderen Apps. Als Passwort gilt eine Zeile ohne Leerzeichen mit gemischten Buchstaben, Ziffern und Zeichen; das ist eine Schätzung, die im Zweifel lieber überspringt. Beim Ausschalten fragt die App, ob das Gesammelte behalten oder gelöscht werden soll; wer die Frage schließt, behält es. Nach dem Leeren der Kopien aus anderen Apps bietet die Meldung einen Rückgängig-Button.",
+    settings: ["Mindestlänge, Obergrenze: Expertenmenü → Bibliothek & Kopierverlauf → Kopierverlauf"],
+  },
+  {
+    section: "system",
+    title: "System",
+    whatItIs: "System-Einstellungen betreffen das Verhalten der ganzen App, nicht einer einzelnen Kachel.",
+    howTo: ["Die System-Gruppe des Expertenmenüs für Tastaturnavigation, Daten-Ordner, Fortschritt am Taskleistensymbol und den Download der Video-Werkzeuge öffnen."],
+    whatHappens:
+      "Die Update-Suche unter Einstellungen → System installiert nie etwas, ohne vorher zu fragen. Ein Wechsel des Daten-Ordners verschiebt die bestehende Datenbank dorthin. Lange Aufgaben können das Taskleistensymbol als Fortschrittsbalken füllen und die Restzeit schätzen.",
+    settings: [
+      "Tastaturnavigation, Daten-Ordner, Fortschritt am Taskleistensymbol, Download der Video-Werkzeuge: Expertenmenü → System & Daten → System",
+    ],
+  },
+  {
+    section: "system",
+    title: "Werkzeugleiste",
+    whatItIs: "Die Werkzeugleiste bestimmt, welche Buttons die obere Leiste und die Eingabeleiste zeigen.",
+    howTo: [
+      "Rechtsklick auf die obere Leiste blendet ihre Buttons ein oder aus; die Funktionen selbst schaltet das Expertenmenü.",
+      "Obere Leiste oder Eingabeleiste ausblenden: Rechtsklick auf das Zahnrad oder die obere Leiste.",
+    ],
+    whatHappens: "Das Ausblenden eines Buttons blendet ihn nur aus; die Funktion dahinter läuft weiter über ihr eigenes Tastenkürzel oder ihren Menüeintrag.",
+    settings: [
+      "Bibliotheks-Button und Doppelklick auf die Leisten-Buttons: Expertenmenü → System & Daten → Werkzeugleiste; Logo, Titel und Leisten-Buttons: Rechtsklick auf die obere Leiste.",
+      "Schnelle Rastergrößen-Steuerung und sie erst beim Überfahren zeigen, mehrere Ansichten: Expertenmenü → Funktionen → Ansichten und Schnellraster",
+    ],
+  },
+  {
+    section: "system",
+    title: "Datenschutz",
+    whatItIs: "Diese Einstellungen halten den Inhalt dieses Fensters aus Screenshots, Screen-Shares und dem Blick von Passanten heraus.",
+    howTo: [
+      "Bei Bedarf Unschärfe für Medien im Expertenmenü aktivieren.",
+    ],
+    whatHappens:
+      "Der Ausschluss von Bildschirmaufnahmen macht das Fenster für Screenshot- und Aufnahme-Apps unsichtbar, auch für die eigenen. Bleibt eine Aufnahme also leer, zuerst diese Einstellung prüfen. Eine einzelne Kachel kann außerdem als vertraulich markiert werden; siehe „Vertrauliche Kacheln“.",
+    settings: [
+      "Von Bildschirmaufnahmen ausschließen, Medien unscharf machen: Expertenmenü → System & Daten → Datenschutz",
+      "Eine Kachel als vertraulich markieren, Sperr-Zeit des Tresors: Expertenmenü → System & Daten → Datenschutz",
+    ],
+  },
+  {
+    id: "confidentialTiles",
+    section: "system",
+    title: "Vertrauliche Kacheln",
+    whatItIs: "Eine vertrauliche Kachel hält ihren Text verschlüsselt, mit einem Tresor-Passwort, das nur der Besitzer kennt.",
+    howTo: [
+      "Vertrauliche Kacheln im Expertenmenü einschalten.",
+      "Im Editor einer Kachel \"Vertraulich\" anhaken und speichern.",
+      "Beim ersten Mal ein Tresor-Passwort festlegen und die angebotene Wiederherstellungsdatei speichern.",
+      "Danach das Passwort einmal pro Sitzung eingeben, um diese Kacheln zu sehen oder zu kopieren.",
+    ],
+    whatHappens:
+      "Das Passwort wird nie gespeichert. Wer es vergisst, verliert diese Kacheln endgültig, außer die Wiederherstellungsdatei wurde gespeichert: \"Mit Wiederherstellungsdatei entsperren\" im Passwortdialog setzt damit ein neues Passwort. Eine neue Datei lässt sich jederzeit in der Sicherungsverwaltung speichern; sie ersetzt die alte auf diesem PC, ältere Backups öffnen weiter mit dem Passwort oder der Datei, mit denen sie entstanden sind. \"Tresorschlüssel erneuern\" in der Sicherungsverwaltung verschlüsselt alles neu, mit neuem Schlüssel und neuer Wiederherstellungsdatei. Danach öffnen nur noch das neue Passwort und die neue Datei den Tresor dieses PCs. Frühere Backups öffnen weiter mit den alten, und wer eines davon wiederherstellt, holt den alten Tresor zurück: lösche sie, falls jemand anderes das alte Geheimnis kennen könnte. Ein Export mit vertraulichen Kacheln fragt, ob sie verschlüsselt bleiben oder weggelassen werden. Sie werden nie in den Sync-Ordner geschrieben und bekommen nie einen Editor-Entwurf.",
+    settings: ["Vertrauliche Kacheln, Sperre nach wie vielen Minuten: Expertenmenü → System & Daten → Datenschutz"],
+    tip: "Das Tresor-Passwort sicher notieren, bevor etwas als vertraulich markiert wird.",
+  },
+  {
+    section: "system",
+    title: "Updates & Sicherheit",
+    whatItIs: "Eine optionale Prüfung sucht nach einer neueren Version und kommuniziert nur mit dem Update-Server.",
+    howTo: [
+      "Beim ersten Start auf die Frage nach Updates mit Ja antworten, für eine Benachrichtigung bei neuer Version.",
+      "Die App prüft einmal täglich; „Automatisch nach Updates suchen“ in den Einstellungen ausschalten, um die automatischen Prüfungen zu beenden.",
+      "Ein angebotenes Update annehmen, um es mit einem Klick herunterzuladen und zu installieren.",
+    ],
+    whatHappens:
+      "Beim ersten Start fragt die App, ob sie nach Updates suchen darf; bis zur Antwort geht sie nie online. Die Update-Prüfung und, falls diese Laufzeit fehlt, ein Download des Microsoft-WebView2-Installers beim ersten Start sind der einzige Netzwerkverkehr, den die App von sich aus startet. Ein heruntergeladenes Update wird vor der Ausführung anhand einer veröffentlichten Prüfsumme verifiziert. Eine fehlende oder falsche Prüfsumme blockiert die Installation. Die installierte und die portable Version bieten dir den einmaligen Download von ffmpeg an, sobald eine Videofunktion es braucht. Der Download startet erst, wenn du zustimmst. Das Fenster Über, neben „Updates suchen“ in den Einstellungen, zeigt Version, Änderungsgeschichte und jeden mitgelieferten Open-Source-Bestandteil mit Lizenz.",
+    settings: ["Automatische Update-Prüfung: Einstellungen"],
+  },
+  {
+    section: "system",
+    title: "Befehlszeile",
+    whatItIs: "Die Programmdatei funktioniert auch als Kommandozeilen-Werkzeug, für Skripte und schnelle Aufgaben, ohne das Fenster zu öffnen.",
+    howTo: [
+      "Eine Eingabeaufforderung öffnen und die Programmdatei mit --help starten, um jeden Befehl zu sehen.",
+      "Kacheln auflisten, lesen, kopieren, anlegen, ändern, löschen und wiederherstellen.",
+      "Tags und Ansichten verwalten, suchen, exportieren, importieren und Sicherungen anlegen oder wiederherstellen.",
+      "--json für maschinenlesbare Ausgabe anhängen, und --yes an jeden Befehl, der etwas ändert.",
+    ],
+    whatHappens:
+      "Läuft die App bereits, geht der Befehl an sie und ihre Antwort wird ausgegeben; sonst läuft der Befehl allein, ohne Fenster. Es greift immer nur eine Kopie auf die Daten zu. Ohne --yes sagt ein ändernder Befehl nur, was er täte. Ordnerorte, der Tresor, das Sicherungspasswort und das Aufnehmen von Kopien aus anderen Apps lassen sich hier nicht ändern, nur in der App.",
+    settings: [],
+  },
+  {
+    section: "system",
+    title: "Vorführmodus",
+    whatItIs:
+      "Der Vorführmodus schaltet das ganze Fenster auf eine Beispiel-Bibliothek um, damit eine Vorführung oder ein Screenshot nie etwas Echtes zeigt.",
+    howTo: [
+      "Den Vorführmodus im Expertenmenü einschalten; die App startet neu in die Beispiel-Bibliothek.",
+      "Alles zeigen oder ausprobieren; eine Markierung bleibt die ganze Zeit sichtbar.",
+      "Zum Zurückkehren ausschalten; die App fragt zuerst nach und startet neu in die eigenen Daten.",
+    ],
+    whatHappens:
+      "Die Beispiel-Bibliothek wird jedes Mal frisch erzeugt und deckt die meisten Funktionen ab. Sie enthält Kacheln mit und ohne Bild, einen Platzhalter, Tags, einen Favoriten, zwei Ansichten, einen Ordner, einen Anhang und ein Video. Die eigenen Daten werden währenddessen nie geöffnet oder geändert. Was im Vorführmodus geändert wurde, wird beim Beenden verworfen.",
+    settings: [],
+  },
+  {
+    section: "data",
+    title: "Wo die Daten liegen",
+    whatItIs:
+      "Alles liegt in einer einzigen lokalen SQLite-Datenbank plus ihrer kleinen Begleitdatei.",
+    howTo: [
+      "Installiert: der Daten-Ordner liegt unter AppData, im Expertenmenü einsehbar und änderbar.",
+      "Portabel: der Daten-Ordner liegt direkt neben der exe, sodass alles auf einen USB-Stick passt.",
+    ],
+    whatHappens:
+      "Ein Wechsel von portabel zu installiert, oder zurück, wird automatisch erkannt und als einmalige Migration angeboten: bestehende Daten werden nie stillschweigend zurückgelassen. Zeigt der Daten-Ordner auf einen Cloud-synchronisierten Ordner, erscheint einmal eine Warnung, und eine kleine Sperrdatei hält dann fest, welcher PC die Datenbank nutzt. Ein anderer PC, der eine frische Sperre findet, öffnet alles nur lesend und zeigt das in einem Banner; eine Sperre, die länger niemand erneuert hat, wird übernommen.",
+    settings: ["Daten-Ordner: Expertenmenü → System & Daten → System"],
+  },
+  {
+    id: "backupManager",
+    section: "data",
+    title: "Sicherungen",
+    whatItIs: "Das Fenster „Sicherungen“ erstellt verschlüsselte, komprimierte Snapshots der gesamten Bibliothek und Einstellungen.",
+    howTo: [
+      "„Sicherungen“ in den Einstellungen öffnen.",
+      "Automatische Sicherungen unter „Zeitplan“ einstellen und unter „Wie viele behalten“ die Anzahl festlegen, oder manuell eine erstellen.",
+      "Der Überblick zeigt neueste und nächste Sicherung, Anzahl und Größe, dazu Erstellen, Ordner öffnen, in Datei speichern und aus Datei importieren.",
+      "Aus der Snapshot-Liste wiederherstellen und dabei nur Daten, nur Einstellungen oder beides wählen.",
+      "Unter „Windows-Konto“ speichert „Für anderen PC sichern“ eine passwortgeschützte Datei für eine Windows-Neuinstallation oder einen anderen PC.",
+    ],
+    whatHappens:
+      "Aufbewahrungsstufen (täglich, wöchentlich, monatlich, jährlich) dünnen ältere Snapshots automatisch aus. Dasselbe Fenster enthält einen Speicherüberblick, was auf der Festplatte wie viel Platz belegt. Je eine Zeile pro Art aufbewahrter Daten (Papierkorb, Kopierverlauf, Kopien aus anderen Apps, Aufnahmen, temporäre Exporte, Bearbeitungsstände) zeigt Größe und Aufbewahrung, springt zur Einstellung und räumt sofort auf. Jeder Snapshot kann seinen Inhalt zeigen: Anzahlen, die jüngste Änderung, die erstellende Version und jede enthaltene Kachel, durchsuchbar und sortierbar, mit einem Button, der eine einzelne Kachel wiederherstellt. Deine Daten sind an dein Windows-Konto gebunden: Nach einer Windows-Neuinstallation oder auf einem anderen PC lässt sich nur eine exportierte Sicherung öffnen; ohne Sicherungspasswort wird zuerst eines abgefragt.",
+    settings: [
+      "Intervall, Aufbewahrungsstufen, Passwort, Wiederherstellungsumfang: Sicherungen (eigenes Fenster, geöffnet aus Einstellungen)",
+    ],
+  },
+  {
+    id: "importExport",
+    section: "data",
+    title: "Import & Export",
+    whatItIs: "Einfacher CSV-, TXT- oder JSON-Export deckt nur den Text ab; eine vollständige Sicherungsdatei deckt alles ab.",
+    howTo: [
+      "In den Einstellungen unter Daten auf Importieren oder Exportieren klicken.",
+      "Ein Format aus der Auswahl neben dem Export-Button wählen (JSON behält am meisten); ein CSV- oder JSON-Import zeigt zuerst Name und Duplikat-Status je Eintrag.",
+      "Eine vollständige Sicherung wird in ihrem eigenen Fenster wiederhergestellt.",
+      "Zum tatsächlichen Import bestätigen, oder abbrechen, wodurch sich nichts ändert.",
+      "„Importieren“ → „Aus Ordner…“ in den Einstellungen macht aus einem Ordner mit .md- oder .txt-Dateien Kacheln, eine pro Datei.",
+      "Vorher zeigt eine Vorschau jede Datei mit einem Häkchen.",
+    ],
+    whatHappens: "CSV und TXT transportieren nur Text; JSON trägt zusätzlich die vollen Rotationstexte einer Kachel mit Rotation, Tags, Notiz, Tastenkürzel und Farbe, die in den anderen beiden nicht sauber Platz finden. Bilder, Dateien, Layout und Einstellungen benötigen weiterhin das vollständige Sicherungsformat. Der Import entscheidet anhand des Dateiinhalts zwischen CSV und JSON, nie anhand der Endung. Ein Ordner-Import liest nur: Nichts wird verschoben oder gelöscht. Der Dateiname wird zum Namen, jeder Unterordner zum Tag, und eine unlesbare Datei erscheint ausgegraut mit dem Grund.",
+    settings: [
+      "Import und Export ein- oder ausschalten: Expertenmenü → System & Daten → Daten & Wartung",
+      "Tiefe und Dateigrenze des Ordner-Imports: Expertenmenü → System & Daten → Daten & Wartung",
+    ],
+  },
+  {
+    section: "data",
+    title: "Markdown-Ordner-Sync",
+    whatItIs:
+      "Der Ordner-Sync spiegelt jede Text-Kachel als eigene lesbare Markdown-Datei in einem gewählten Ordner.",
+    howTo: [
+      "Im Expertenmenü einschalten und einen Ordner wählen.",
+      "Eine Kachel normal bearbeiten, oder ihre Markdown-Datei direkt bearbeiten; beide Richtungen bleiben synchron.",
+    ],
+    whatHappens:
+      "Die Markdown-Dateien sind Klartext: Wer Zugriff auf den Ordner hat, kann sie lesen, also gehören sensible Kacheln nicht in einen geteilten oder Cloud-Ordner. Eine vertrauliche Kachel wird nie dorthin geschrieben, und eine Datei ändert nie eine. Eine Kachel mit angehängter Datei, Bild oder PDF wird als Verweis auf ihren Pfad synchronisiert, ein anderer PC braucht also denselben Pfad. Der Dateiname ist die feste Kennung der Kachel: Eine von Hand umbenannte Datei ergibt eine zweite Kachel. Eine gelöschte Datei löscht ihre Kachel nicht (sie wird im nächsten Durchlauf neu geschrieben); eine gelöschte Kachel nimmt ihre Datei mit und landet auf jedem anderen PC mit demselben Ordner im Papierkorb. Wurden beide Seiten geändert, gewinnt eine, und der unterlegene Text bleibt als Version oder als Konfliktkopie neben der Datei erhalten. Dateien, die diese App nicht geschrieben hat, werden nie geändert oder gelöscht, und eine Datei über 8 MB wird übersprungen. Ein Ordnerwechsel fragt, ob der alte Ordner gelöscht werden soll; entfernt wird nur, was diese App geschrieben hat, und nichts, wenn etwas Fremdes darin liegt.",
+    settings: ["Markdown-Ordner, Sync-Ordner: Expertenmenü → System & Daten → Daten & Wartung"],
+  },
+  {
+    id: "trash",
+    section: "data",
+    title: "Papierkorb & Kacheln wiederherstellen",
+    whatItIs: "Eine gelöschte Kachel wandert zuerst in den Papierkorb, nicht direkt in die endgültige Löschung.",
+    howTo: [
+      "Eine Kachel wie gewohnt löschen: sie landet im Papierkorb, Rückgängig holt sie zurück.",
+      "Den Papierkorb aus der Daten-Gruppe des Expertenmenüs öffnen.",
+      "Eine Kachel dort wiederherstellen oder sie durch die Aufbewahrungsdauer automatisch löschen lassen.",
+    ],
+    whatHappens:
+      "Die Aufbewahrungsdauer wird in Tagen festgelegt; null bedeutet für immer behalten. Das Wiederherstellen setzt die Kachel in die erste freie Zelle der aktiven Ansicht, nicht zwingend in die ursprüngliche Ansicht oder Zelle. Schwebeknopf, Ordner-Mitgliedschaft und Hotkey von vorher kommen nicht zurück; die müssen neu eingerichtet werden.",
+    settings: ["Papierkorb-Aufbewahrung: Expertenmenü → System & Daten → Daten & Wartung"],
+  },
+  {
+    section: "data",
+    title: "Rückgängig-Button",
+    whatItIs: "Einige Aktionen außerhalb des Papierkorbs bieten direkt in ihrer Bestätigungsmeldung ein einstufiges Rückgängig.",
+    howTo: [
+      "Eine Ansicht löschen, den Kopierverlauf leeren, einen Tag löschen oder mehrere Einträge auf einmal löschen oder taggen.",
+      "In der erscheinenden Meldung auf Rückgängig klicken.",
+    ],
+    whatHappens:
+      "Nur die letzte Aktion lässt sich zurücknehmen; eine neuere ersetzt sie, und der Button verschwindet mit der Meldung. Steht die Rückgängig-Zeit auf Aus, fragen das Löschen einer Ansicht und das Zusammenführen von Tags vorher nach.",
+    settings: ["Rückgängig-Button, wie lange die Meldung bleibt: Expertenmenü → System & Daten → Daten & Wartung"],
+  },
+  {
+    section: "data",
+    title: "Duplikat-Finder",
+    whatItIs: "Der Duplikat-Finder markiert textlich sehr ähnliche Kacheln, ohne selbst etwas zu löschen.",
+    howTo: [
+      "In der Bibliothek auf „Duplikate finden“ klicken.",
+      "Jedes markierte Paar Seite an Seite prüfen.",
+      "Eine Kachel behalten, oder das Paar als kein Duplikat markieren, damit es nicht erneut markiert wird.",
+    ],
+    whatHappens:
+      "Der Abgleich vergleicht den Haupttext jeder Kachel (oder ihren Namen, falls sie keinen Text hat) nach Ähnlichkeit, nicht nach exakter Übereinstimmung; der Schwellenwert steuert, wie nah als nah genug gilt. Eine Kachel mit Rotation wird nur nach ihrem ersten Text verglichen. Der einzige Zugang ist der Button „Duplikate finden“ in der Bibliothek; das Expertenmenü enthält nur den Schalter und die Schwelle.",
+    settings: ["Duplikat-Finder, Ähnlichkeitsschwelle: Expertenmenü → System & Daten → Daten & Wartung"],
+  },
+  {
+    section: "data",
+    title: "Nutzungsstatistik",
+    whatItIs: "Ein kleines Fenster mit acht Kennzahlen oben: Prompts, Favoriten, genutzte, archivierte und Kopien heute, in 7 und 30 Tagen und gesamt. Darunter folgen ein 14-Tage-Diagramm, meist- und nie genutzte Prompts und die meistgenutzten Werkzeuge.",
+    howTo: [
+      "Im Expertenmenü unter „Daten & Wartung“ „Statistik anzeigen“ einschalten.",
+      "Einstellungen öffnen und „Nutzungsstatistik“ anklicken.",
+      "Wählen, wie viele Prompts die Liste der meistgenutzten zeigt: 5, 10 oder 20.",
+      "Einen nie genutzten Prompt anklicken, um ihn in der Bibliothek zu finden.",
+    ],
+    whatHappens:
+      "Alles bleibt auf diesem PC. Der Export-Button speichert die vollständigen Zahlen samt Tageswerten und Werkzeugnutzung als CSV, TXT oder JSON.",
+    settings: [],
+  },
+  {
+    section: "data",
+    title: "Datenwartung",
+    whatItIs: "Die Datenwartung bündelt Wartungswerkzeuge im Expertenmenü.",
+    howTo: [
+      "Im Expertenmenü unter System & Daten die Gruppe Daten & Wartung öffnen.",
+      "Von dort den Papierkorb öffnen, nur die Einstellungen exportieren oder importieren, oder „Letzte Meldungen“ öffnen.",
+    ],
+    whatHappens:
+      "„Letzte Meldungen“ hält eine kurze Liste der Fehlermeldungen fest, die nur kurz erschienen, mit Zeit und Ort; die Liste lässt sich in ihrem Fenster kopieren oder leeren. Die Einstellungen allein lassen sich in eine Datei speichern und wieder laden. Vor einem Zurücksetzen oder Alles-Löschen kann die App zuerst eine Sicherung anlegen.",
+    settings: [
+      "Papierkorb-Aufbewahrung, letzte Meldungen, Einstellungen exportieren und importieren, Rückgängig-Button: Expertenmenü → System & Daten → Daten & Wartung",
+      "Vor einem Zurücksetzen oder Alles-Löschen eine Sicherung anlegen: Expertenmenü → System & Daten → Daten & Wartung",
+    ],
+  },
+];

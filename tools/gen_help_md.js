@@ -7,9 +7,8 @@
 // Section names come from the UI language files (the same labels the help dialog shows).
 "use strict";
 const fs = require("fs");
-const os = require("os");
 const path = require("path");
-const { pathToFileURL } = require("url");
+const { loadHelp } = require("../tests/help_load.js");
 
 const REPO = path.resolve(__dirname, "..");
 const OUT = path.join(REPO, "docs", "help.md");
@@ -17,16 +16,6 @@ const read = (rel) => fs.readFileSync(path.join(REPO, rel), "utf8");
 
 // Button picture placeholders have no picture in a text file; the sentence names the button.
 const plain = (s) => s.replace(/ ?\{icon:[a-zA-Z0-9]+\}/g, "");
-
-async function loadHelp() {
-  const tmp = path.join(os.tmpdir(), `gen-help-md-${process.pid}.mjs`);
-  fs.writeFileSync(tmp, read("ui/help.js"));
-  try {
-    return (await import(pathToFileURL(tmp).href)).HELP_CONTENT;
-  } finally {
-    fs.unlinkSync(tmp);
-  }
-}
 
 // [section ids in order, id -> i18n key] straight from ui/helpView.js.
 function sectionTable() {

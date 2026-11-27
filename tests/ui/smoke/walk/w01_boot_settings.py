@@ -248,7 +248,7 @@ SECTION = """\
               }
             }
           }
-          // 500: a {icon:key} placeholder in ui/help.js is swapped for the real
+          // 500: a {icon:key} placeholder in the ui/helpContent files is swapped for the real
           // button's own svg at render time, never left as raw text, never empty.
           const icons = [...document.querySelectorAll('#help-body .help-icon')];
           if (icons.length) {
@@ -298,7 +298,7 @@ SECTION = """\
         if (!sawSketch) out.errors.push('no help category shows a diagram');
         if (!sawIcon) out.errors.push('500: no help category shows a real button icon inline');
         // 500: every icon a placeholder can point at is a button that actually
-        // exists in the program, not a name help.js made up.
+        // exists in the program, not a name the help made up.
         for (const id of ['snip-btn', 'record-btn', 'ocr-btn', 'voice-btn', 'library-btn']) {
           if (!document.getElementById(id)) out.errors.push('500: help icon source button #' + id + ' does not exist');
         }

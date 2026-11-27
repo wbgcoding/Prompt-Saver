@@ -1669,7 +1669,7 @@ section(() => {
 
 // 89. The tour help names only the route that exists: the settings dialog has no tour entry.
 section(() => {
-  const src = read("help.js");
+  const src = read("helpContentEn.js") + read("helpContentDe.js");
   check(!/reopen it from the settings dialog/.test(src) && !/Später: über den Einstellungsdialog/.test(src), "the tour help does not send people to the settings dialog");
   check(/Later: reopen it with the expert menu's/.test(src) && /Später: über die Aktion/.test(src), "the tour help names the expert menu action");
 });

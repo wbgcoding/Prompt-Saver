@@ -95,7 +95,8 @@ const TILE_KEYS = ["recAsTile", "snipKeepBtn"];
 const problems = [];
 const notes = [];
 
-const helpSrc = fs.readFileSync(path.join(REPO, "ui", "help.js"), "utf8");
+const { HELP_FILES } = require("./help_load.js");
+const helpSrc = HELP_FILES.map((name) => [name, fs.readFileSync(path.join(REPO, "ui", name), "utf8")]);
 for (const [lang, rules] of Object.entries(FORBIDDEN)) {
   const texts = [
     ...Object.entries(withoutExempt(I18N[lang])),
@@ -107,11 +108,13 @@ for (const [lang, rules] of Object.entries(FORBIDDEN)) {
       const text = lang === "de" && key === "tipCaptureTools" ? v.replace("Erfassen-Knöpfe", "") : v;
       if (re.test(String(text))) problems.push(`${lang} ${key}: ${why}`);
     }
-    // help.js carries both languages in one file; only a language's own forbidden
-    // pattern can match its own text, so the raw source is scanned for German and English.
-    helpSrc.split("\n").forEach((line, i) => {
-      if (re.test(line)) problems.push(`help.js:${i + 1} (${lang}): ${why}`);
-    });
+    // The help files carry both languages; only a language's own forbidden
+    // pattern can match its own text, so the raw sources are scanned for German and English.
+    for (const [name, src] of helpSrc) {
+      src.split("\n").forEach((line, i) => {
+        if (re.test(line)) problems.push(`${name}:${i + 1} (${lang}): ${why}`);
+      });
+    }
   }
 }
 for (const lang of Object.keys(TILE)) {

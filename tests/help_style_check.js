@@ -5,8 +5,7 @@
 // Run:  node tests/help_style_check.js      Exit: 0 = clean, 1 = hits.
 const fs = require("fs");
 const path = require("path");
-const os = require("os");
-const { pathToFileURL } = require("url");
+const { loadHelp } = require("./help_load.js");
 
 const STEP_MAX = 160;
 const SENTENCE_MAX = 220;
@@ -45,10 +44,7 @@ function nestedParens(text) {
 }
 
 (async () => {
-  const tmp = path.join(os.tmpdir(), `help-style-${process.pid}.mjs`);
-  fs.writeFileSync(tmp, fs.readFileSync(path.join(__dirname, "..", "ui", "help.js"), "utf8"));
-  let HELP;
-  try { HELP = (await import(pathToFileURL(tmp).href)).HELP_CONTENT; } finally { fs.unlinkSync(tmp); }
+  const HELP = await loadHelp();
 
   const hits = [];
   let steps = 0, prose = 0;
