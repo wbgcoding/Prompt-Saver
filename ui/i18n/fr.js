@@ -1389,7 +1389,6 @@ export default {
     flagAutoPaste: "Collage automatique au double-clic",
     flagAutoPasteEnter: "Appuyer sur Entrée après le collage automatique",
     valAutoPasteDelay: "Délai de collage",
-    valAuto: "Auto",
     flagClipWatcher: "Enregistrer les copies d'autres applications",
     clipWatchSwitch: "Enregistrer aussi les copies d'autres applications",
     valClipMin: "Longueur minimale",

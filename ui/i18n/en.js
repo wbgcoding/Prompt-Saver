@@ -1392,7 +1392,6 @@ export default {
     flagAutoPaste: "Auto-paste on double-click",
     flagAutoPasteEnter: "Press Enter after auto-paste",
     valAutoPasteDelay: "Paste delay",
-    valAuto: "Auto",
     flagClipWatcher: "Record copies from other apps",
     clipWatchSwitch: "Also record copies from other apps",
     valClipMin: "Minimum length",

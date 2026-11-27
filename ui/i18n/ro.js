@@ -1385,7 +1385,6 @@ export default {
     flagAutoPaste: "Lipire automată la dublu-clic",
     flagAutoPasteEnter: "Apasă Enter după lipirea automată",
     valAutoPasteDelay: "Întârziere lipire",
-    valAuto: "Automat",
     flagClipWatcher: "Înregistrează copierile din alte aplicații",
     clipWatchSwitch: "Înregistrează și copierile din alte aplicații",
     valClipMin: "Lungime minimă",

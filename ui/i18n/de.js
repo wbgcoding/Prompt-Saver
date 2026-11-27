@@ -1392,7 +1392,6 @@ export default {
     flagAutoPaste: "Auto-Einfügen bei Doppelklick",
     flagAutoPasteEnter: "Nach Auto-Einfügen Enter drücken",
     valAutoPasteDelay: "Einfüge-Verzögerung",
-    valAuto: "Automatisch",
     flagClipWatcher: "Kopien aus anderen Apps aufnehmen",
     clipWatchSwitch: "Auch Kopien aus anderen Apps aufzeichnen",
     valClipMin: "Mindestlänge",

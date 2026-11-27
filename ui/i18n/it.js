@@ -1385,7 +1385,6 @@ export default {
     flagAutoPaste: "Incolla automatico con doppio clic",
     flagAutoPasteEnter: "Premi Invio dopo incolla automatico",
     valAutoPasteDelay: "Ritardo di incollamento",
-    valAuto: "Automatico",
     flagClipWatcher: "Registra le copie da altre app",
     clipWatchSwitch: "Registra anche le copie da altre app",
     valClipMin: "Lunghezza minima",

@@ -1385,7 +1385,6 @@ export default {
     flagAutoPaste: "Colar automático com clique duplo",
     flagAutoPasteEnter: "Pressionar Enter após colar automático",
     valAutoPasteDelay: "Atraso ao colar",
-    valAuto: "Automático",
     flagClipWatcher: "Registrar cópias de outros aplicativos",
     clipWatchSwitch: "Gravar também as cópias de outros apps",
     valClipMin: "Tamanho mínimo",

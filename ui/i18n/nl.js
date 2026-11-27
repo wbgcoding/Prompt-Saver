@@ -1385,7 +1385,6 @@ export default {
     flagAutoPaste: "Auto-plakken bij dubbelklik",
     flagAutoPasteEnter: "Enter indrukken na automatisch plakken",
     valAutoPasteDelay: "Plakvertraging",
-    valAuto: "Automatisch",
     flagClipWatcher: "Kopieën uit andere apps vastleggen",
     clipWatchSwitch: "Ook kopieën uit andere apps vastleggen",
     valClipMin: "Minimale lengte",
