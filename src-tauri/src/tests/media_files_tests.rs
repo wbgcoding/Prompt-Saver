@@ -92,7 +92,7 @@ fn video_folder_cleanup_takes_the_sidecars_of_a_deleted_recording() {
 pub(super) fn part_info(dir: &Path, name: &str) -> RecordingPartInfo {
     let path = dir.join(name);
     fs::write(&path, b"video").unwrap();
-    RecordingPartInfo { path: path.to_string_lossy().to_string(), mic_wav_path: None, take: String::new() }
+    RecordingPartInfo { path: path.to_string_lossy().to_string(), mic_wav_path: None, pending_crop: None, take: String::new() }
 }
 
 #[test]
@@ -272,7 +272,7 @@ fn the_media_dialogs_wait_on_a_blocking_thread() {
 
 #[test]
 fn a_running_parts_save_is_marked_in_flight_and_quit_waits_for_it() {
-    let part = |n: &str| RecordingPartInfo { path: n.to_string(), mic_wav_path: None, take: String::new() };
+    let part = |n: &str| RecordingPartInfo { path: n.to_string(), mic_wav_path: None, pending_crop: None, take: String::new() };
     let shared = std::sync::Mutex::new(vec![part("ps-q6-inflight.mp4")]);
     let (started_tx, started_rx) = std::sync::mpsc::channel::<()>();
     let (go_tx, go_rx) = std::sync::mpsc::channel::<()>();

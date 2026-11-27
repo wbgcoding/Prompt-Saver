@@ -10,22 +10,11 @@ use super::*;
 pub(crate) const FFMPEG_URL: &str =
     "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip";
 pub(crate) const FFMPEG_SHA256: &str = "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd";
-// SHA-256 of the two executables inside that archive (the copies shipped beside the installer).
+// Accept existing downloads from the current release and the previous pinned build.
 pub(crate) const FFMPEG_EXE_SHA256: &str = "ed8f66cb877087a96f5bbb40a2944f0e764f2ad8870d5cb647360d912e62bc07";
-pub(crate) const FFPROBE_EXE_SHA256: &str = "df0199f606faa88e9ad192732a7c3987acfb647663534c297772e17730611a08";
-// A copy an earlier version left in the data folder moves to the per-user folder only when it is
-// byte for byte a build this app pinned at some point: the current one or the 9.0.1 build before
-// it (see `migrate_old_media_tools`).
 pub(crate) const FFMPEG_EXE_KNOWN_SHA256: [&str; 2] =
     [FFMPEG_EXE_SHA256, "72a489eccd008c2ec2c0a5856c5c75bc3d8bbfa90166c4566865c246445e6aa3"];
-pub(crate) const FFPROBE_EXE_KNOWN_SHA256: [&str; 2] =
-    [FFPROBE_EXE_SHA256, "19202b23c0043f15ad1b7bce2344f406fd52bd6efd8f995ce02e7392a1cec52f"];
 pub(crate) const FFMPEG_ZIP_ENTRY: &str = "ffmpeg-9.1-essentials_build/bin/ffmpeg.exe";
-// The video editor needs structured probing (duration, fps, dimensions, stream count for the
-// mic-mux check) that ffmpeg's banner text cannot give reliably but ffprobe's JSON can. Same
-// zip and already verified hash (FFMPEG_SHA256 covers the whole archive), so a second entry
-// needs no extra pinned hash.
-pub(crate) const FFPROBE_ZIP_ENTRY: &str = "ffmpeg-9.1-essentials_build/bin/ffprobe.exe";
 // The zip is ~120 MB (it also carries ffplay.exe, never extracted); the cap is generous so a
 // legitimate download is never mistaken for a truncation attempt.
 pub(crate) const FFMPEG_ZIP_MAX_BYTES: u64 = 160 * 1024 * 1024;
@@ -80,73 +69,37 @@ pub(crate) fn ct_eq(a: &[u8], b: &[u8]) -> bool {
     diff == 0
 }
 
-// The app-owned folders a media tool may live in, in search order: next to the exe, then the
-// per-user app folder. Never the data folder: that one can be a shared or network folder, so
-// anyone able to write there could plant an executable that runs as the local user.
-pub(crate) fn media_tool_dirs(exe_dir: Option<PathBuf>, local_dir: Option<PathBuf>) -> Vec<PathBuf> {
-    exe_dir.into_iter().chain(local_dir).collect()
+// A local download is shared by portable and installed runs. Never launch an executable
+// from PATH, a shared data directory or an old installer. Hash once per file revision so
+// listing a folder of recordings does not reread the same executable for every request.
+#[derive(PartialEq, Eq)]
+struct FfmpegFile {
+    path: PathBuf,
+    len: u64,
+    created: SystemTime,
+    modified: SystemTime,
 }
 
-// The export graph is passed as a script file (`-/filter_complex`), which ffmpeg reads from 7.0 on.
-pub(crate) const FFMPEG_MIN_MAJOR: u32 = 7;
-
-// The major version in an `ffmpeg -version` banner ("ffmpeg version 7.1-essentials_build",
-// "ffmpeg version n6.1.1"). A development build named by revision has none.
-pub(crate) fn ffmpeg_major_version(banner: &str) -> Option<u32> {
-    let rest = banner.lines().next()?.trim().strip_prefix("ffmpeg version ")?;
-    let token = rest.split_whitespace().next()?;
-    let token = token.strip_prefix(['n', 'N']).unwrap_or(token);
-    let digits: String = token.chars().take_while(|c| c.is_ascii_digit()).collect();
-    digits.parse().ok()
-}
-
-// Whether the ffmpeg at `path` is new enough, asked once per path and remembered: a short
-// `-version` run, so a broken or hanging binary simply counts as unusable.
-fn path_ffmpeg_is_current(path: &Path) -> bool {
-    use std::os::windows::process::CommandExt;
-    static VERDICTS: Mutex<Vec<(PathBuf, bool)>> = Mutex::new(Vec::new());
-    if let Some((_, ok)) = VERDICTS.lock().unwrap_or_else(|e| e.into_inner()).iter().find(|(p, _)| p == path) {
-        return *ok;
+pub(crate) fn find_ffmpeg() -> Option<PathBuf> {
+    static VERIFIED: Mutex<Option<(FfmpegFile, bool)>> = Mutex::new(None);
+    let path = local_app_dir()?.join("ffmpeg.exe");
+    let meta = fs::symlink_metadata(&path).ok()?;
+    if !meta.is_file() {
+        return None;
     }
-    let mut cmd = std::process::Command::new(path);
-    cmd.arg("-version");
-    cmd.creation_flags(CREATE_NO_WINDOW);
-    cmd.stdin(std::process::Stdio::null());
-    let ok = output_in_job(&mut cmd, Duration::from_secs(5))
-        .ok()
-        .and_then(|out| ffmpeg_major_version(&String::from_utf8_lossy(&out.stdout)))
-        .is_some_and(|major| major >= FFMPEG_MIN_MAJOR);
-    VERDICTS.lock().unwrap_or_else(|e| e.into_inner()).push((path.to_path_buf(), ok));
-    ok
-}
-
-// The first `name` on a PATH-style list that exists and passes `usable`.
-pub(crate) fn first_usable_on_path(paths: &std::ffi::OsStr, name: &str, usable: impl Fn(&Path) -> bool) -> Option<PathBuf> {
-    std::env::split_paths(paths).map(|dir| dir.join(name)).find(|p| p.is_file() && usable(p))
-}
-
-// Discovery order: next to the exe, then the per-user app folder, then PATH; first hit wins.
-// Never touches the network (only `download_ffmpeg` does, after explicit user consent). The
-// installer's bundled copy lands next to the exe, so an installed build never reaches the
-// "not found" case. An ffmpeg found only on PATH must be version 7 or newer; an older one is
-// skipped like a missing one (the app-owned copies are the pinned build).
-pub(crate) fn find_media_tool(name: &str) -> Option<PathBuf> {
-    let exe_dir = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf));
-    let dirs = media_tool_dirs(exe_dir, local_app_dir());
-    if let Some(p) = dirs.iter().map(|d| d.join(name)).find(|p| p.is_file()) {
-        return Some(p);
+    let file = FfmpegFile { path: path.clone(), len: meta.len(), created: meta.created().ok()?, modified: meta.modified().ok()? };
+    let mut cached = VERIFIED.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((previous, valid)) = cached.as_ref().filter(|(previous, _)| *previous == file) {
+        return (*valid).then(|| previous.path.clone());
     }
-    let needs_current = name.eq_ignore_ascii_case("ffmpeg.exe");
-    std::env::var_os("PATH").and_then(|paths| first_usable_on_path(&paths, name, |p| !needs_current || path_ffmpeg_is_current(p)))
+    let hash = sha256_file_hex(&path).ok()?;
+    let valid = FFMPEG_EXE_KNOWN_SHA256.contains(&hash.as_str());
+    *cached = Some((file, valid));
+    valid.then_some(path)
 }
+
 pub(crate) fn ffmpeg_search_path(_app: &AppHandle) -> Option<PathBuf> {
-    find_media_tool("ffmpeg.exe")
-}
-// Alongside ffmpeg.exe once download_ffmpeg_blocking has run, with the same discovery order.
-// An install from before ffprobe support has only ffmpeg.exe; probing and editor features
-// degrade to "ffmpeg-missing" until the user re-runs the idempotent download.
-pub(crate) fn ffprobe_search_path(_app: &AppHandle) -> Option<PathBuf> {
-    find_media_tool("ffprobe.exe")
+    find_ffmpeg()
 }
 
 // Reports where ffmpeg was found (if anywhere) so the frontend knows whether to offer the
@@ -159,22 +112,6 @@ pub(crate) async fn ffmpeg_status(app: AppHandle) -> Option<String> {
 #[tauri::command]
 pub(crate) fn cancel_ffmpeg_download() {
     FFMPEG_DOWNLOAD_CANCEL.store(true, Ordering::SeqCst);
-}
-
-// Where a downloaded ffmpeg.exe is written: beside the exe when that folder is writable (the
-// portable case), otherwise the per-user app folder. Never the data folder, PATH, a system
-// directory or elevated.
-pub(crate) fn ffmpeg_install_dir() -> Option<PathBuf> {
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            let probe = dir.join(format!(".wtest-{}", std::process::id()));
-            if fs::write(&probe, b"").is_ok() {
-                let _ = fs::remove_file(&probe);
-                return Some(dir.to_path_buf());
-            }
-        }
-    }
-    local_app_dir()
 }
 
 // How long an accepted download dialog stays valid for the download that follows it.
@@ -206,6 +143,9 @@ pub(crate) async fn download_ffmpeg(app: AppHandle) -> Result<String, String> {
     let _claim = FlagClaim::take(&FFMPEG_DOWNLOAD_RUNNING).ok_or_else(|| "ffmpeg-busy".to_string())?;
     if !take_ffmpeg_consent(&FFMPEG_CONSENT_AT_MS, crate::bg_ops::now_ms()) {
         return Err("ffmpeg-consent-missing".to_string());
+    }
+    if let Some(path) = find_ffmpeg() {
+        return Ok(path.to_string_lossy().to_string());
     }
     // Only the claim holder may clear a cancel request.
     FFMPEG_DOWNLOAD_CANCEL.store(false, Ordering::SeqCst);
@@ -309,7 +249,7 @@ pub(crate) fn download_ffmpeg_blocking(app: &AppHandle) -> Result<String, String
     );
     push_bg_op(app, "ffmpeg-download", "ffmpeg-download", "indeterminate", None, None);
     verify_ffmpeg_zip(&bytes)?;
-    let dir = ffmpeg_install_dir().ok_or_else(|| format!("target dir: {}", "no per-user folder"))?;
+    let dir = local_app_dir().ok_or_else(|| "target dir: no per-user folder".to_string())?;
     fs::create_dir_all(&dir).map_err(|e| format!("target dir: {}", e))?;
     install_ffmpeg_from_zip(&bytes, &dir)
 }
@@ -339,41 +279,21 @@ fn extract_entry_to(bytes: &[u8], entry_name: &str, staged: &Path) -> Result<(),
     })
 }
 
-// Extracts ffmpeg.exe and (best-effort) ffprobe.exe from a verified archive into `dir`, both
-// in parallel, each staged under a unique temp name in the same directory and renamed into
-// place: an interrupted write never leaves a half-written executable at the real name, and a
-// same-directory rename is atomic on NTFS. A build without ffprobe.exe still converts via
-// ffmpeg.exe alone, just without video-editor probing until a fresh download.
+// Stage beside the destination so an interrupted write cannot leave an executable at the
+// final name and a same-directory rename installs it atomically.
 pub(crate) fn install_ffmpeg_from_zip(bytes: &[u8], dir: &Path) -> Result<String, String> {
     let stamp = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
     let staged = dir.join(format!(".ffmpeg-{}-{}.tmp", std::process::id(), stamp));
-    let probe_staged = dir.join(format!(".ffprobe-{}-{}.tmp", std::process::id(), stamp));
-    let (exe, probe) = std::thread::scope(|s| {
-        let probe = s.spawn(|| extract_entry_to(bytes, FFPROBE_ZIP_ENTRY, &probe_staged));
-        let exe = extract_entry_to(bytes, FFMPEG_ZIP_ENTRY, &staged);
-        (exe, probe.join().unwrap_or_else(|_| Err("extract: panicked".to_string())))
-    });
-    if let Err(e) = exe {
-        if probe.is_ok() {
-            let _ = fs::remove_file(&probe_staged);
-        }
-        return Err(match e.as_str() {
-            "missing" => "ffmpeg.exe not found inside the downloaded archive".to_string(),
-            "invalid-exe" => "extracted file is not a valid executable".to_string(),
-            _ => e,
-        });
-    }
+    extract_entry_to(bytes, FFMPEG_ZIP_ENTRY, &staged).map_err(|e| match e.as_str() {
+        "missing" => "ffmpeg.exe not found inside the downloaded archive".to_string(),
+        "invalid-exe" => "extracted file is not a valid executable".to_string(),
+        _ => e,
+    })?;
     let final_path = dir.join("ffmpeg.exe");
     fs::rename(&staged, &final_path).map_err(|e| {
         let _ = fs::remove_file(&staged);
-        if probe.is_ok() {
-            let _ = fs::remove_file(&probe_staged);
-        }
         format!("install: {}", e)
     })?;
-    if probe.is_ok() && fs::rename(&probe_staged, dir.join("ffprobe.exe")).is_err() {
-        let _ = fs::remove_file(&probe_staged);
-    }
     Ok(final_path.to_string_lossy().to_string())
 }
 
@@ -404,7 +324,7 @@ pub(crate) enum OldToolFate {
     Kept,
 }
 
-// An ffmpeg or ffprobe an earlier version downloaded into the data folder is no longer searched
+// An ffmpeg an earlier version downloaded into the data folder is no longer searched
 // there (that folder can be shared, so a planted program could run as the user). A copy whose
 // SHA-256 equals the pinned build moves to the per-user folder, so nobody downloads 100 MB again;
 // any other file under that name might be the user's own ffmpeg, so it is only renamed out of
@@ -449,19 +369,17 @@ pub(crate) fn migrate_old_media_tool(old: &Path, new_dir: &Path, known_hex: &[&s
     OldToolFate::Moved
 }
 
-// The start-up pass over both tools. A portable run keeps its data beside the exe, where the
-// tools are still searched, so nothing there is touched.
-pub(crate) fn migrate_old_media_tools(data_dir: &Path, exe_dir: Option<&Path>, local_dir: Option<&Path>) {
+// A portable app's data and executable can share a folder. Leave the old executable there
+// because it may have been placed there manually.
+pub(crate) fn migrate_old_ffmpeg(data_dir: &Path, exe_dir: Option<&Path>, local_dir: Option<&Path>) {
     let Some(local_dir) = local_dir else { return };
     let same = |a: &Path, b: &Path| matches!((a.canonicalize(), b.canonicalize()), (Ok(x), Ok(y)) if x == y);
     if exe_dir.is_some_and(|e| same(e, data_dir)) || same(local_dir, data_dir) {
         return;
     }
-    for (name, known) in [("ffmpeg.exe", &FFMPEG_EXE_KNOWN_SHA256), ("ffprobe.exe", &FFPROBE_EXE_KNOWN_SHA256)] {
-        let fate = migrate_old_media_tool(&data_dir.join(name), local_dir, known);
-        if fate != OldToolFate::Absent {
-            append_crash_log(&format!("old {name} in the data folder: {fate:?}"));
-        }
+    let fate = migrate_old_media_tool(&data_dir.join("ffmpeg.exe"), local_dir, &FFMPEG_EXE_KNOWN_SHA256);
+    if fate != OldToolFate::Absent {
+        append_crash_log(&format!("old ffmpeg.exe in the data folder: {fate:?}"));
     }
 }
 
@@ -530,17 +448,24 @@ pub(crate) fn cancel_recording_crop() {
 #[tauri::command]
 pub(crate) async fn crop_recording_to_used_area(app: AppHandle, path: String) -> Result<String, String> {
     let src = PathBuf::from(&path);
+    // Keep the pending crop available for the retry after a consented download.
+    let ffmpeg = ffmpeg_search_path(&app).ok_or_else(|| "ffmpeg-missing".to_string())?;
     let rect = {
         let mut pending = PENDING_REC_CROP.lock().unwrap_or_else(|e| e.into_inner());
         match pending.take() {
-            Some((p, r)) if p == src => r,
+            Some((p, r)) if p == src => Some(r),
             other => {
                 *pending = other;
-                return Err("nothing to crop".to_string());
+                None
             }
         }
     };
-    let ffmpeg = ffmpeg_search_path(&app).ok_or_else(|| "ffmpeg-missing".to_string())?;
+    let rect = rect.or_else(|| {
+        REC_RESULT_PARTS.lock().unwrap_or_else(|e| e.into_inner())
+            .iter_mut()
+            .find(|part| Path::new(&part.path) == src)
+            .and_then(|part| part.pending_crop.take())
+    }).ok_or_else(|| "nothing to crop".to_string())?;
     REC_CROP_CANCEL.store(false, Ordering::SeqCst);
     tauri::async_runtime::spawn_blocking(move || {
         crop_recording_blocking(&ffmpeg, &src, rect, || REC_CROP_CANCEL.load(Ordering::SeqCst), |ms| {

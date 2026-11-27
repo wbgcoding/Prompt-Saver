@@ -1216,7 +1216,7 @@ export default {
     expertResetGroupDone: "Kategori sıfırlandı",
     ffmpegDownloadAction: "ffmpeg indir",
     ffmpegOfferTitle: "ffmpeg indirilsin mi?",
-    ffmpegOfferMsg: "Video dışa aktarma ve format dönüştürme için ffmpeg gereklidir. {app}, github.com/GyanD/codexffmpeg adresinden resmi gyan.dev derlemesini (~106 MB, GPL lisanslı) indirir. Bu isteğe bağlıdır ve yalnızca onayınızla gerçekleşir: hiçbir şey otomatik olarak indirilmez.",
+    ffmpegOfferMsg: "Bu video özelliği için ffmpeg gerekiyor. {app}, github.com/GyanD/codexffmpeg adresinden resmi gyan.dev derlemesini (~106 MB, GPL lisanslı) indirir. Bu isteğe bağlıdır ve yalnızca onayınızla gerçekleşir: hiçbir şey otomatik olarak indirilmez.",
     ffmpegOfferConfirm: "İndir",
     ffmpegFoundMsg: "ffmpeg bulundu: {path}",
     ffmpegDownloading: "İndiriliyor… %{pct} (iptal etmek için tıklayın)",

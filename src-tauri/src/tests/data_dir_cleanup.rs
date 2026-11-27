@@ -349,7 +349,7 @@ fn a_verbatim_share_is_the_same_place_as_the_plain_one() {
 }
 
 #[test]
-fn an_update_uninstall_keeps_the_downloaded_ffmpeg() {
+fn an_upgrade_cleans_up_legacy_ffmpeg_even_when_reusing_the_install_folder() {
     let nsi = include_str!("../../installer.nsi");
     // The silent uninstall of the old version always precedes a fresh install, so it
     // carries a keep marker, and the uninstall section reads it before deleting the tools.
@@ -361,6 +361,13 @@ fn an_update_uninstall_keeps_the_downloaded_ffmpeg() {
     let guard = &nsi[un..del];
     assert!(guard.contains("$KeepTools"), "the ffmpeg delete is guarded by the keep marker");
     assert!(nsi.contains("GetOptions} $CMDLINE \"/KEEPTOOLS\""), "un.onInit reads the marker");
+    let install = nsi.split("Section Install").nth(1).expect("install section").split("SectionEnd").next().unwrap();
+    assert!(install.contains("Call RemoveKeptTools"));
+    assert!(install.contains("Delete \"$LOCALAPPDATA\\${DATAFOLDER}\\ffprobe.exe\""));
+    assert!(!install.contains("$ToolsKeptIn != $INSTDIR"));
+    let bundle: serde_json::Value = serde_json::from_str(include_str!("../../tauri.conf.json")).unwrap();
+    let resources = bundle["bundle"]["resources"].to_string().to_ascii_lowercase();
+    assert!(!resources.contains("ffmpeg") && !resources.contains("ffprobe"));
 }
 
 #[test]

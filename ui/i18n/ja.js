@@ -1216,7 +1216,7 @@ export default {
     expertResetGroupDone: "カテゴリをリセットしました",
     ffmpegDownloadAction: "ffmpeg をダウンロード",
     ffmpegOfferTitle: "ffmpeg をダウンロードしますか？",
-    ffmpegOfferMsg: "動画のエクスポートと形式変換には ffmpeg が必要です。{app} は github.com/GyanD/codexffmpeg から公式の gyan.dev ビルド（約106 MB、GPLライセンス）をダウンロードします。これは任意であり、同意した場合にのみ実行されます。自動でダウンロードされることはありません。",
+    ffmpegOfferMsg: "この動画機能には ffmpeg が必要です。{app} は github.com/GyanD/codexffmpeg から公式の gyan.dev ビルド（約106 MB、GPLライセンス）をダウンロードします。これは任意であり、同意した場合にのみ実行されます。自動でダウンロードされることはありません。",
     ffmpegOfferConfirm: "ダウンロード",
     ffmpegFoundMsg: "ffmpeg が見つかりました: {path}",
     ffmpegDownloading: "ダウンロード中… {pct}%（クリックでキャンセル）",

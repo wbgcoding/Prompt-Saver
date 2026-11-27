@@ -8,15 +8,9 @@ and put it in `src-tauri/` before building, since the build fails without it.
 
 Local speech recognition is whisper.cpp compiled into the exe. Its bindings need libclang: set `LIBCLANG_PATH` to the folder holding `libclang.dll` (an LLVM install's `bin`), or place that folder at `.tools/libclang/bin` in the repo (gitignored, `build.bat` finds it there), and have CMake on the PATH (Visual Studio ships it).
 
-Video export/conversion shells out to ffmpeg, which the installer ships as a
-plain file rather than compiling in. Download the gyan.dev "essentials" build
-(currently pinned to release
-[9.1](https://github.com/GyanD/codexffmpeg/releases/tag/9.1)), extract
-`ffmpeg.exe` and `ffprobe.exe` from the zip's `bin/` folder and the zip's root `LICENSE` file (save it as
-`ffmpeg-LICENSE`) and put all three in `src-tauri/` before building, since the installer
-bundle step fails without them (the portable exe still builds fine; it offers to
-download ffmpeg itself on first need instead). The installer carries the license text
-beside ffmpeg.exe, and the notices list the source of the pinned build.
+Video probing, export and conversion use ffmpeg. On first use, the app offers to
+download its pinned build and verifies the archive's SHA-256 before extracting
+ffmpeg into the per-user app folder. The notices link to the release and source.
 
 ```bat
 build.bat
@@ -70,7 +64,7 @@ point the app's data folder at it, or copy the file next to the portable exe.
 
 ## Tech stack
 
-[Tauri 2](https://tauri.app) (Rust backend, WebView2 frontend) · vanilla HTML/CSS/JS, no bundler, no framework · SQLite store · `arboard` (clipboard), `rfd` (native dialogs), `pdfium-render` (PDF previews), `winreg` (autostart), `windows` (on-device OCR, WASAPI audio), `zip` (ffmpeg/ffprobe download extraction).
+[Tauri 2](https://tauri.app) (Rust backend, WebView2 frontend) · vanilla HTML/CSS/JS, no bundler, no framework · SQLite store · `arboard` (clipboard), `rfd` (native dialogs), `pdfium-render` (PDF previews), `winreg` (autostart), `windows` (on-device OCR, WASAPI audio), `zip` (ffmpeg download extraction).
 
 Third-party components and their licenses: [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md)
 

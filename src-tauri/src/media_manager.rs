@@ -141,14 +141,14 @@ pub(crate) struct MediaProbe {
 
 // Duration and pixel size per name, probed in parallel (a video costs one process each). A name
 // that is not one of this kind's file names, or a file that cannot be read, answers 0.
-pub(crate) fn media_probe_in(kind: MediaKind, ffprobe: Option<&Path>, root: &Path, names: &[String]) -> Vec<MediaProbe> {
+pub(crate) fn media_probe_in(kind: MediaKind, ffmpeg: Option<&Path>, root: &Path, names: &[String]) -> Vec<MediaProbe> {
     crate::parallel::par_map(names, |name| {
         let (duration_ms, width, height) = if !is_media_name(kind, name) {
             (0, 0, 0)
         } else if kind == MediaKind::Screenshots {
             image::image_dimensions(root.join(name)).map(|(w, h)| (0, w, h)).unwrap_or((0, 0, 0))
         } else {
-            let (d, w, h, _) = probe_media_meta(ffprobe, &root.join(name));
+            let (d, w, h, _) = probe_media_meta(ffmpeg, &root.join(name));
             (d, w, h)
         };
         MediaProbe { name: name.clone(), duration_ms, width, height }
@@ -290,7 +290,7 @@ fn make_video_poster(ffmpeg: &Path, src: &Path, dest: &Path, duration_ms: u64) -
 // The cached poster of one file, made when missing. None: no ffmpeg (a video), an unreadable
 // file, or the grid it was asked for is gone.
 pub(crate) fn media_poster_blocking(
-    kind: MediaKind, ffmpeg: Option<&Path>, ffprobe: Option<&Path>, root: &Path, name: &str, stale: impl Fn() -> bool,
+    kind: MediaKind, ffmpeg: Option<&Path>, root: &Path, name: &str, stale: impl Fn() -> bool,
 ) -> Option<String> {
     if !is_media_name(kind, name) {
         return None;
@@ -310,10 +310,7 @@ pub(crate) fn media_poster_blocking(
     let _slot = acquire_poster_slot(stale)?;
     let made = match kind {
         MediaKind::Screenshots => make_image_poster(&src, &dest),
-        MediaKind::Recordings => {
-            let duration_ms = if ffprobe.is_some() { probe_media_meta(ffprobe, &src).0 } else { 0 };
-            make_video_poster(ffmpeg?, &src, &dest, duration_ms)
-        }
+        MediaKind::Recordings => make_video_poster(ffmpeg?, &src, &dest, probe_media_meta(ffmpeg, &src).0),
     };
     made.then(|| dest.to_string_lossy().to_string())
 }
@@ -450,9 +447,13 @@ pub(crate) fn list_media(state: State<'_, Db>, kind: String) -> Result<Vec<Media
 #[tauri::command]
 pub(crate) async fn media_probe(app: AppHandle, kind: String, names: Vec<String>) -> Result<Vec<MediaProbe>, String> {
     let (kind, root) = kind_and_root(&app.state::<Db>(), &kind)?;
-    let ffprobe = ffprobe_search_path(&app);
+    let ffmpeg = if kind == MediaKind::Recordings {
+        Some(ffmpeg_search_path(&app).ok_or_else(|| "ffmpeg-missing".to_string())?)
+    } else {
+        None
+    };
     // Off the async runtime: one process spawn per recording would hold a worker.
-    tauri::async_runtime::spawn_blocking(move || media_probe_in(kind, ffprobe.as_deref(), &root, &names))
+    tauri::async_runtime::spawn_blocking(move || media_probe_in(kind, ffmpeg.as_deref(), &root, &names))
         .await
         .map_err(|e| e.to_string())
 }
@@ -460,11 +461,10 @@ pub(crate) async fn media_probe(app: AppHandle, kind: String, names: Vec<String>
 #[tauri::command]
 pub(crate) async fn media_poster(app: AppHandle, kind: String, name: String) -> Result<Option<String>, String> {
     let (kind, root) = kind_and_root(&app.state::<Db>(), &kind)?;
-    let ffmpeg = ffmpeg_search_path(&app);
-    let ffprobe = ffprobe_search_path(&app);
+    let ffmpeg = (kind == MediaKind::Recordings).then(|| ffmpeg_search_path(&app)).flatten();
     let my_gen = MEDIA_POSTER_GEN.load(Ordering::SeqCst);
     tauri::async_runtime::spawn_blocking(move || {
-        media_poster_blocking(kind, ffmpeg.as_deref(), ffprobe.as_deref(), &root, &name, || MEDIA_POSTER_GEN.load(Ordering::SeqCst) != my_gen)
+        media_poster_blocking(kind, ffmpeg.as_deref(), &root, &name, || MEDIA_POSTER_GEN.load(Ordering::SeqCst) != my_gen)
     })
     .await
     .map_err(|e| e.to_string())

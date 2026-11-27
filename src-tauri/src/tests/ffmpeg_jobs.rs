@@ -302,33 +302,23 @@ pub(super) fn ffmpeg_dir_names(dir: &Path) -> Vec<String> {
 }
 
 #[test]
-fn ffmpeg_install_extracts_both_tools_and_leaves_no_temp() {
+fn ffmpeg_install_extracts_only_ffmpeg_and_leaves_no_temp() {
     let mut exe = b"MZ".to_vec();
     exe.extend(stream_test_bytes(3 << 20));
     let mut probe = b"MZ".to_vec();
     probe.extend(stream_test_bytes(1 << 20));
-    let zip_bytes = ffmpeg_install_zip(&[(FFMPEG_ZIP_ENTRY, &exe), (FFPROBE_ZIP_ENTRY, &probe)]);
+    let zip_bytes = ffmpeg_install_zip(&[(FFMPEG_ZIP_ENTRY, &exe), ("bin/ffprobe.exe", &probe)]);
     let dir = stream_test_dir("ffmpeg-install-both");
     let path = install_ffmpeg_from_zip(&zip_bytes, &dir).unwrap();
     assert_eq!(PathBuf::from(path), dir.join("ffmpeg.exe"));
     assert_eq!(std::fs::read(dir.join("ffmpeg.exe")).unwrap(), exe);
-    assert_eq!(std::fs::read(dir.join("ffprobe.exe")).unwrap(), probe);
-    assert_eq!(ffmpeg_dir_names(&dir), vec!["ffmpeg.exe", "ffprobe.exe"]);
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn ffmpeg_install_without_ffprobe_still_installs_ffmpeg() {
-    let zip_bytes = ffmpeg_install_zip(&[(FFMPEG_ZIP_ENTRY, b"MZ-fake-exe")]);
-    let dir = stream_test_dir("ffmpeg-install-noprobe");
-    install_ffmpeg_from_zip(&zip_bytes, &dir).unwrap();
     assert_eq!(ffmpeg_dir_names(&dir), vec!["ffmpeg.exe"]);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
 fn ffmpeg_install_rejects_non_executable_and_cleans_up() {
-    let zip_bytes = ffmpeg_install_zip(&[(FFMPEG_ZIP_ENTRY, b"not an exe"), (FFPROBE_ZIP_ENTRY, b"MZ-probe")]);
+    let zip_bytes = ffmpeg_install_zip(&[(FFMPEG_ZIP_ENTRY, b"not an exe"), ("bin/ffprobe.exe", b"MZ-probe")]);
     let dir = stream_test_dir("ffmpeg-install-bad");
     let err = install_ffmpeg_from_zip(&zip_bytes, &dir).unwrap_err();
     assert!(err.contains("not a valid executable"), "{err}");
@@ -399,17 +389,6 @@ fn dialog_parent_falls_back_to_main_when_the_label_is_unknown() {
 fn dialog_parent_is_none_when_neither_window_is_open() {
     let chosen = resolve_dialog_parent_label(|_| false, "video-editor");
     assert_eq!(chosen, None);
-}
-
-#[test]
-fn ffmpeg_search_path_never_touches_path_or_a_system_directory() {
-    // Discovery only ever looks beside the exe, in the app's own data folder,
-    // and in PATH: confirming the constants/logic never reference a system
-    // directory or attempt to modify PATH is a static-shape check, not a
-    // runtime one (there is no writable AppHandle in this pure unit test).
-    assert_eq!(FFMPEG_ZIP_ENTRY, "ffmpeg-9.1-essentials_build/bin/ffmpeg.exe");
-    assert!(FFMPEG_URL.starts_with("https://github.com/GyanD/codexffmpeg/releases/download/"));
-    assert_eq!(FFMPEG_SHA256.len(), 64);
 }
 
 #[test]
@@ -607,16 +586,15 @@ fn wait_with_deadline_leaves_no_child_running() {
 }
 
 #[test]
-fn media_tools_are_searched_only_in_app_owned_folders() {
-    let exe = PathBuf::from("C:/app");
-    let local = PathBuf::from("C:/local/app");
-    assert_eq!(media_tool_dirs(Some(exe.clone()), Some(local.clone())), vec![exe.clone(), local.clone()]);
-    assert_eq!(media_tool_dirs(None, Some(local.clone())), vec![local]);
-    assert!(media_tool_dirs(None, None).is_empty());
-    // The data folder is not a parameter any more: a planted copy there cannot be found.
+fn ffmpeg_lookup_verifies_only_the_per_user_download() {
     let src = source!("../ffmpeg.rs");
-    let discovery = src.split("pub(crate) fn find_media_tool").nth(1).unwrap().split("pub(crate) fn ffmpeg_search_path").next().unwrap();
-    assert!(!discovery.contains("data_dir"));
+    let discovery = src.split("pub(crate) fn find_ffmpeg").nth(1).unwrap().split("pub(crate) fn ffmpeg_search_path").next().unwrap();
+    assert!(discovery.contains("local_app_dir()"));
+    assert!(discovery.contains("sha256_file_hex(&path)"));
+    assert!(discovery.contains("FFMPEG_EXE_KNOWN_SHA256.contains"));
+    for other_source in ["PATH", "data_dir", "current_exe"] {
+        assert!(!discovery.contains(other_source));
+    }
 }
 
 #[test]
@@ -681,35 +659,6 @@ fn a_failed_wait_removes_the_staged_export() {
 }
 
 #[test]
-fn an_ffmpeg_older_than_the_export_graph_syntax_is_skipped_on_path() {
-    assert_eq!(ffmpeg_major_version("ffmpeg version 7.1-essentials_build-www.gyan.dev Copyright (c) 2000-2024"), Some(7));
-    assert_eq!(ffmpeg_major_version("ffmpeg version n6.1.1 Copyright (c) 2000-2023"), Some(6));
-    assert_eq!(ffmpeg_major_version("ffmpeg version 9.0.1-essentials_build"), Some(9));
-    assert_eq!(ffmpeg_major_version("ffmpeg version N-113000-gabcdef Copyright"), None);
-    assert_eq!(ffmpeg_major_version("not an ffmpeg banner"), None);
-    assert_eq!(ffmpeg_major_version(""), None);
-
-    let root = std::env::temp_dir().join(format!("ps-pathff-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
-    let (old, new) = (root.join("old"), root.join("new"));
-    fs::create_dir_all(&old).unwrap();
-    fs::create_dir_all(&new).unwrap();
-    fs::write(old.join("ffmpeg.exe"), b"x").unwrap();
-    fs::write(new.join("ffmpeg.exe"), b"x").unwrap();
-    let paths = std::env::join_paths([&old, &new]).unwrap();
-    let only_new = |p: &Path| p.starts_with(&new);
-    assert_eq!(first_usable_on_path(&paths, "ffmpeg.exe", only_new), Some(new.join("ffmpeg.exe")));
-    assert_eq!(first_usable_on_path(&paths, "ffmpeg.exe", |_| false), None);
-    assert_eq!(first_usable_on_path(&paths, "missing.exe", |_| true), None);
-    let _ = fs::remove_dir_all(&root);
-
-    // The real lookup applies that check to ffmpeg only; ffprobe has no version floor.
-    let src = source!("../ffmpeg.rs");
-    let finder = src.split("pub(crate) fn find_media_tool").nth(1).unwrap().split("pub(crate) fn ffmpeg_search_path").next().unwrap();
-    assert!(finder.contains("path_ffmpeg_is_current"));
-}
-
-#[test]
 fn an_old_data_folder_ffmpeg_moves_only_when_it_is_the_pinned_build() {
     let root = std::env::temp_dir().join(format!("ps-oldtool-{}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
@@ -728,23 +677,23 @@ fn an_old_data_folder_ffmpeg_moves_only_when_it_is_the_pinned_build() {
     // A build pinned by an earlier version counts as well, not only the current one.
     let older = b"older pinned build";
     let older_hex = crate::ffmpeg::hex_lower(&crate::ffmpeg::sha256(older));
-    fs::write(data.join("ffprobe.exe"), older).unwrap();
-    assert_eq!(migrate_old_media_tool(&data.join("ffprobe.exe"), &local, &[hex.as_str(), older_hex.as_str()]), OldToolFate::Moved);
-    assert_eq!(fs::read(local.join("ffprobe.exe")).unwrap(), older);
-    fs::remove_file(local.join("ffprobe.exe")).unwrap();
+    fs::write(data.join("ffmpeg.exe"), older).unwrap();
+    assert_eq!(migrate_old_media_tool(&data.join("ffmpeg.exe"), &local, &[hex.as_str(), older_hex.as_str()]), OldToolFate::Moved);
+    assert_eq!(fs::read(local.join("ffmpeg.exe")).unwrap(), older);
+    fs::remove_file(local.join("ffmpeg.exe")).unwrap();
 
     // Any other file under the name is never moved to the per-user folder and no longer sits
     // under a program name, but it is kept (it may be the user's own ffmpeg), not deleted.
-    fs::write(data.join("ffprobe.exe"), b"something else").unwrap();
-    assert_eq!(migrate_old_media_tool(&data.join("ffprobe.exe"), &local, &want), OldToolFate::SetAside);
-    assert!(!data.join("ffprobe.exe").exists());
-    assert!(!local.join("ffprobe.exe").exists());
-    assert_eq!(fs::read(data.join("ffprobe.exe.unused")).unwrap(), b"something else");
+    fs::write(data.join("ffmpeg.exe"), b"something else").unwrap();
+    assert_eq!(migrate_old_media_tool(&data.join("ffmpeg.exe"), &local, &want), OldToolFate::SetAside);
+    assert!(!data.join("ffmpeg.exe").exists());
+    assert!(!local.join("ffmpeg.exe").exists());
+    assert_eq!(fs::read(data.join("ffmpeg.exe.unused")).unwrap(), b"something else");
     // A second one never overwrites the first set-aside file.
-    fs::write(data.join("ffprobe.exe"), b"another one").unwrap();
-    assert_eq!(migrate_old_media_tool(&data.join("ffprobe.exe"), &local, &want), OldToolFate::SetAside);
-    assert_eq!(fs::read(data.join("ffprobe.exe.unused")).unwrap(), b"something else");
-    assert_eq!(fs::read(data.join("ffprobe.exe.unused2")).unwrap(), b"another one");
+    fs::write(data.join("ffmpeg.exe"), b"another one").unwrap();
+    assert_eq!(migrate_old_media_tool(&data.join("ffmpeg.exe"), &local, &want), OldToolFate::SetAside);
+    assert_eq!(fs::read(data.join("ffmpeg.exe.unused")).unwrap(), b"something else");
+    assert_eq!(fs::read(data.join("ffmpeg.exe.unused2")).unwrap(), b"another one");
 
     // A copy already at the new place wins; the old one is removed.
     fs::write(data.join("ffmpeg.exe"), bytes).unwrap();
@@ -756,19 +705,16 @@ fn an_old_data_folder_ffmpeg_moves_only_when_it_is_the_pinned_build() {
 
     // The pass leaves a data folder that is also the exe folder (portable) alone.
     fs::write(data.join("ffmpeg.exe"), b"portable copy").unwrap();
-    migrate_old_media_tools(&data, Some(&data), Some(&local));
+    migrate_old_ffmpeg(&data, Some(&data), Some(&local));
     assert!(data.join("ffmpeg.exe").exists());
 
-    // The pinned hashes are the shipped executables' hashes.
+    // The pinned hashes are the executable hashes.
     assert_eq!(FFMPEG_EXE_SHA256.len(), 64);
-    assert_eq!(FFPROBE_EXE_SHA256.len(), 64);
     // The current build is always one of the known ones, and the 9.0.1 copies earlier versions
     // downloaded still move instead of being set aside.
     assert_eq!(FFMPEG_EXE_KNOWN_SHA256[0], FFMPEG_EXE_SHA256);
-    assert_eq!(FFPROBE_EXE_KNOWN_SHA256[0], FFPROBE_EXE_SHA256);
     assert!(FFMPEG_EXE_KNOWN_SHA256.contains(&"72a489eccd008c2ec2c0a5856c5c75bc3d8bbfa90166c4566865c246445e6aa3"));
-    assert!(FFPROBE_EXE_KNOWN_SHA256.contains(&"19202b23c0043f15ad1b7bce2344f406fd52bd6efd8f995ce02e7392a1cec52f"));
-    for h in FFMPEG_EXE_KNOWN_SHA256.iter().chain(FFPROBE_EXE_KNOWN_SHA256.iter()) {
+    for h in &FFMPEG_EXE_KNOWN_SHA256 {
         assert!(h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit()));
     }
     let _ = fs::remove_dir_all(&root);
@@ -777,9 +723,9 @@ fn an_old_data_folder_ffmpeg_moves_only_when_it_is_the_pinned_build() {
 #[test]
 fn start_up_moves_old_media_tools_off_the_ui_thread() {
     let startup = source!("../startup.rs");
-    assert!(startup.contains("migrate_old_media_tools"));
-    let at = startup.find("migrate_old_media_tools").unwrap();
-    assert!(startup[..at].rfind("std::thread::spawn").is_some_and(|t| at - t < 400), "hashing two 100 MB files must not block setup");
+    assert!(startup.contains("migrate_old_ffmpeg"));
+    let at = startup.find("migrate_old_ffmpeg").unwrap();
+    assert!(startup[..at].rfind("std::thread::spawn").is_some_and(|t| at - t < 400), "hashing the old executable must not block setup");
 }
 
 #[test]
@@ -832,11 +778,11 @@ fn ffmpeg_download_needs_a_fresh_one_shot_consent() {
     let cmd = src.split("pub(crate) async fn download_ffmpeg").nth(1).unwrap();
     let cmd = cmd.split("push_bg_op").next().unwrap();
     assert!(cmd.contains("take_ffmpeg_consent(&FFMPEG_CONSENT_AT_MS"), "download_ffmpeg consumes the consent before starting");
-    // Only the confirm dialogs' accept paths grant it.
-    for (name, js) in [("expertMenu.js", source!("../../../ui/expertMenu.js")), ("videoPanels.js", source!("../../../ui/videoPanels.js"))] {
-        let at = js.find("grant_ffmpeg_download_consent").unwrap_or_else(|| panic!("{name} grants consent"));
-        assert!(js[..at].rfind("confirmDialog").is_some_and(|c| at - c < 600), "{name}: consent is granted right after the dialog");
-    }
+    let js = source!("../../../ui/floatShared.js");
+    let offer = js.split("export function requestFfmpegDownload").nth(1).unwrap();
+    let at = offer.find("grant_ffmpeg_download_consent").expect("the shared dialog grants consent");
+    assert!(offer[..at].contains("const accepted = await confirmDialog("));
+    assert!(offer[..at].contains("if (!accepted) return false;"));
 }
 
 // A window must not be able to name the folder the header's "open folder" button opens: the

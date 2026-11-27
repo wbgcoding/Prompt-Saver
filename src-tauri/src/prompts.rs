@@ -860,7 +860,7 @@ pub(crate) async fn add_prompt(
     // placeholder spelling; the stored prompt never does.
     let text = upgrade_placeholders(&text);
     let variants = variants.map(|v| v.iter().map(|s| upgrade_placeholders(s)).collect::<Vec<String>>());
-    // The slow steps (copying a large attachment, ffprobe, OCR) run before the store lock is
+    // The slow steps (copying a large attachment, ffmpeg, OCR) run before the store lock is
     // taken so other windows keep working; the lock is retaken only to validate and insert.
     let (store_files, ocr_index_on, max_chars) = {
         let store = lock(&state);
@@ -886,10 +886,10 @@ pub(crate) async fn add_prompt(
     if data_dir_write_blocked(&app) {
         return Err("readonly".into());
     }
-    // Copying the attachment (possibly many GB), ffprobe and OCR run on a blocking worker, never
+    // Copying the attachment (possibly many GB), ffmpeg and OCR run on a blocking worker, never
     // on an async one; the staged copies come back with the results and stay owned here.
     let files_dir = data_dir(&app).join("files");
-    let ffprobe = ffprobe_search_path(&app);
+    let ffmpeg = ffmpeg_search_path(&app);
     let image_value = image.unwrap_or_default();
     let (mut staged_copies, fp, ip, (media_duration_ms, media_width, media_height, media_size_bytes), image_value, image_text) =
         tauri::async_runtime::spawn_blocking(move || {
@@ -901,7 +901,7 @@ pub(crate) async fn add_prompt(
             // Measured once, right here, never again on a render.
             let media_source = if !fp.is_empty() { Some(fp.as_str()) } else if !ip.is_empty() { Some(ip.as_str()) } else { None };
             let media = match media_source {
-                Some(p) => probe_media_meta(ffprobe.as_deref(), Path::new(p)),
+                Some(p) => probe_media_meta(ffmpeg.as_deref(), Path::new(p)),
                 None => (0, 0, 0, 0),
             };
             // Read and indexed once, here: an OCR pass on every render would defeat the search index.
@@ -1385,12 +1385,12 @@ pub(crate) async fn update_prompt(
         return Err("readonly".into());
     }
     let files_dir = store_dir.join("files");
-    let ffprobe = ffprobe_search_path(&app);
+    let ffmpeg = ffmpeg_search_path(&app);
     // The copy, the probe and the OCR read run on a blocking worker, never on an async one. What
     // the closure needs moves in as owned values and comes back with its results; the staged
     // copies return too, so they stay owned here until the save has landed.
     let (mut staged_copies, file_path, icon_path, image, staged_cur, staged_image_text, staged_media) = {
-        let (ffprobe, own_dirs, store_dir, marked_paths) = (ffprobe.clone(), own_dirs.clone(), store_dir.clone(), marked_paths.clone());
+        let (ffmpeg, own_dirs, store_dir, marked_paths) = (ffmpeg.clone(), own_dirs.clone(), store_dir.clone(), marked_paths.clone());
         tauri::async_runtime::spawn_blocking(move || {
             let mut staged_copies = StagedCopies::new();
             let file_path = file_path.map(|p| if store_files && !keep_as_is[0] { staged_copies.stage(&files_dir, &p) } else { p });
@@ -1413,7 +1413,7 @@ pub(crate) async fn update_prompt(
                 };
                 let source = if usable(&fp_now) { Some(fp_now) } else if usable(&ip_now) { Some(ip_now) } else { None };
                 Some(match source {
-                    Some(mp) => probe_media_meta(ffprobe.as_deref(), Path::new(&mp)),
+                    Some(mp) => probe_media_meta(ffmpeg.as_deref(), Path::new(&mp)),
                     None => (0, 0, 0, 0),
                 })
             });
@@ -1488,7 +1488,7 @@ pub(crate) async fn update_prompt(
                 if let Some(si) = show_image { p.show_image = si; }
                 if let Some(ci) = copy_image { p.copy_image = ci; }
                 // A real change to either path re-measures the attachment; a save that never touched it
-                // must not re-run ffprobe on every save.
+                // must not re-run ffmpeg on every save.
                 let attachment_changed = file_path.as_deref().is_some_and(|v| v != p.file_path)
                     || icon_path.as_deref().is_some_and(|v| v != p.icon_path);
                 if let Some(fp) = file_path { p.file_path = fp; }
@@ -1505,7 +1505,7 @@ pub(crate) async fn update_prompt(
                             };
                             let media_source = if open(&p.file_path) { Some(p.file_path.as_str()) } else if open(&p.icon_path) { Some(p.icon_path.as_str()) } else { None };
                             match media_source {
-                                Some(mp) => probe_media_meta(ffprobe.as_deref(), Path::new(mp)),
+                                Some(mp) => probe_media_meta(ffmpeg.as_deref(), Path::new(mp)),
                                 None => (0, 0, 0, 0),
                             }
                         }

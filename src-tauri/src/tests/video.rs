@@ -1,12 +1,5 @@
 use super::*;
 
-// ---- Video editor: real ffmpeg/ffprobe, no capture hardware needed ----
-
-pub(super) fn test_ffprobe() -> Option<PathBuf> {
-    let p = Path::new(env!("CARGO_MANIFEST_DIR")).join("ffprobe.exe");
-    p.is_file().then_some(p)
-}
-
 // ---- detect_media_kind / exceeds_open_edit_limit: opening an existing file for editing ----
 
 #[test]
@@ -53,13 +46,12 @@ fn detect_media_kind_rejects_an_empty_file() {
 #[test]
 fn detect_media_kind_recognizes_an_mp4_saved_with_the_wrong_extension() {
     let Some(ffmpeg) = test_ffmpeg() else { return };
-    let Some(ffprobe) = test_ffprobe() else { return };
     let dir = std::env::temp_dir().join(format!("ps-openedit-mp4-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let real = make_test_mp4(&ffmpeg, &dir, "clip.mp4", 1, "64x64");
     let path = dir.join("clip.jpg"); // real mp4 bytes, misleading extension
     fs::rename(&real, &path).unwrap();
-    let kind = detect_media_kind(&path, Some(&ffprobe));
+    let kind = detect_media_kind(&path, Some(&ffmpeg));
     assert_eq!(kind.map(|(k, _)| k), Some("video"), "content, not the .jpg extension, must decide");
     let _ = fs::remove_dir_all(&dir);
 }
@@ -196,21 +188,65 @@ fn encode_screenshot_jpeg_still_uses_the_fast_encoder_and_ignores_alpha_lossless
 }
 
 #[test]
-fn parse_ffprobe_rate_reads_a_fraction_and_rejects_zero_denominator() {
-    assert_eq!(parse_ffprobe_rate("30/1"), Some(30.0));
-    assert_eq!(parse_ffprobe_rate("30000/1001"), Some(30000.0 / 1001.0));
-    assert_eq!(parse_ffprobe_rate("0/0"), None);
-    assert_eq!(parse_ffprobe_rate("not-a-rate"), None);
+fn ffmpeg_probe_reads_silent_video_at_a_fractional_rate() {
+    let probe = parse_ffmpeg_probe(include_str!("fixtures/ffmpeg-silent.txt")).unwrap();
+    assert_eq!((probe.duration_ms, probe.width, probe.height), (1000, 64, 48));
+    assert!((probe.fps - 23.98).abs() < 0.001);
+    assert!(!probe.has_audio && !probe.has_mic_track);
+    assert!(probe.stream_copy_safe);
+}
+
+#[test]
+fn ffmpeg_probe_reads_a_display_matrix_and_one_audio_stream() {
+    let sample = include_str!("fixtures/ffmpeg-rotated.txt");
+    for (degrees, turns, size) in [
+        ("-90.00", 3, (48, 64)),
+        ("90.00", 1, (48, 64)),
+        ("270.00", 3, (48, 64)),
+        ("180.00", 2, (64, 48)),
+        ("-180.00", 2, (64, 48)),
+        ("0.00", 0, (64, 48)),
+        ("45.00", 0, (64, 48)),
+    ] {
+        let stderr = sample.replace("-90.00", degrees);
+        let probe = parse_ffmpeg_probe(&stderr).unwrap();
+        assert_eq!((probe.width, probe.height), size);
+        assert_eq!(probe.rotation_quarters, turns);
+        assert!(probe.has_audio && !probe.has_mic_track);
+        assert!(probe.stream_copy_safe);
+    }
+    let later_rotation = sample.replace(
+        "At least one output",
+        "    Side data:\n      displaymatrix: rotation of 90.00 degrees\nAt least one output",
+    );
+    assert_eq!(parse_ffmpeg_probe(&later_rotation).unwrap().rotation_quarters, 3);
+}
+
+#[test]
+fn ffmpeg_probe_ignores_a_bare_rotate_tag_and_counts_two_audio_streams() {
+    let probe = parse_ffmpeg_probe(include_str!("fixtures/ffmpeg-tagged.txt")).unwrap();
+    assert_eq!((probe.duration_ms, probe.width, probe.height, probe.rotation_quarters), (1010, 64, 48, 0));
+    assert!(probe.has_audio && probe.has_mic_track);
+    assert!(!probe.stream_copy_safe);
+}
+
+#[test]
+fn ffmpeg_probe_allows_missing_duration_and_rejects_unreadable_inputs() {
+    let stderr = include_str!("fixtures/ffmpeg-no-duration.txt");
+    let probe = parse_ffmpeg_probe(stderr).unwrap();
+    assert_eq!((probe.duration_ms, probe.width, probe.height), (0, 64, 48));
+    assert!((probe.fps - 25.0).abs() < f64::EPSILON);
+    assert!(parse_ffmpeg_probe("Error opening input: Invalid data found when processing input").is_none());
+    assert!(parse_ffmpeg_probe(stderr.lines().next().unwrap()).is_none());
 }
 
 #[test]
 fn probe_recording_real_ffmpeg_reports_duration_dimensions_and_no_mic_sidecar() {
     let Some(ffmpeg) = test_ffmpeg() else { return };
-    let Some(ffprobe) = test_ffprobe() else { return };
     let dir = std::env::temp_dir().join(format!("ps-probetest-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let src = make_test_mp4(&ffmpeg, &dir, "src.mp4", 2, "64x48");
-    let probe = probe_recording_blocking(&ffprobe, &src).expect("probe should succeed");
+    let probe = probe_recording_blocking(&ffmpeg, &src).expect("probe should succeed");
     assert!(probe.duration_ms >= 1500 && probe.duration_ms <= 3000, "duration_ms was {}", probe.duration_ms);
     assert_eq!((probe.width, probe.height), (64, 48));
     assert!(!probe.has_audio, "the lavfi testsrc fixture has no audio stream");
@@ -227,7 +263,6 @@ fn probe_recording_real_ffmpeg_reports_duration_dimensions_and_no_mic_sidecar() 
 #[test]
 fn probe_recording_real_ffmpeg_reports_a_non_h264_source_as_not_stream_copy_safe() {
     let Some(ffmpeg) = test_ffmpeg() else { return };
-    let Some(ffprobe) = test_ffprobe() else { return };
     let dir = std::env::temp_dir().join(format!("ps-probetest-vp9-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     use std::os::windows::process::CommandExt;
@@ -240,7 +275,7 @@ fn probe_recording_real_ffmpeg_reports_a_non_h264_source_as_not_stream_copy_safe
         .status()
         .expect("could not run ffmpeg to build the vp9 test fixture");
     assert!(status.success(), "ffmpeg failed to build the vp9 test fixture clip");
-    let probe = probe_recording_blocking(&ffprobe, &out).expect("probe should succeed");
+    let probe = probe_recording_blocking(&ffmpeg, &out).expect("probe should succeed");
     assert!(!probe.stream_copy_safe, "a vp9 source must never be reported safe for an mp4 stream copy");
     let _ = fs::remove_dir_all(&dir);
 }
@@ -248,13 +283,12 @@ fn probe_recording_real_ffmpeg_reports_a_non_h264_source_as_not_stream_copy_safe
 #[test]
 fn probe_recording_real_ffmpeg_reports_a_mic_sidecar_when_present_and_not_yet_muxed() {
     let Some(ffmpeg) = test_ffmpeg() else { return };
-    let Some(ffprobe) = test_ffprobe() else { return };
     let dir = std::env::temp_dir().join(format!("ps-probetest-sidecar-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let src = make_test_mp4(&ffmpeg, &dir, "src.mp4", 1, "64x48");
     let sidecar = src.with_extension("mic.wav");
     fs::write(&sidecar, b"not real wav data, only existence matters here").unwrap();
-    let probe = probe_recording_blocking(&ffprobe, &src).expect("probe should succeed");
+    let probe = probe_recording_blocking(&ffmpeg, &src).expect("probe should succeed");
     assert_eq!(probe.mic_sidecar, Some(sidecar.to_string_lossy().to_string()));
     let _ = fs::remove_dir_all(&dir);
 }
@@ -279,12 +313,11 @@ fn probe_media_meta_reads_a_real_images_dimensions_and_size() {
 #[test]
 fn probe_media_meta_reads_a_real_videos_duration_and_dimensions() {
     let Some(ffmpeg) = test_ffmpeg() else { return };
-    let Some(ffprobe) = test_ffprobe() else { return };
     let dir = std::env::temp_dir().join(format!("ps-mediameta-vid-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let src = make_test_mp4(&ffmpeg, &dir, "src.mp4", 2, "64x48");
     let expected_size = fs::metadata(&src).unwrap().len();
-    let (duration_ms, width, height, size) = probe_media_meta(Some(&ffprobe), &src);
+    let (duration_ms, width, height, size) = probe_media_meta(Some(&ffmpeg), &src);
     assert!((1500..=3000).contains(&duration_ms), "duration_ms was {duration_ms}");
     assert_eq!((width, height), (64, 48));
     assert_eq!(size, expected_size);
@@ -318,13 +351,12 @@ fn probe_media_meta_on_a_missing_file_returns_all_zeros() {
 #[test]
 fn video_folder_file_durations_ms_reads_each_files_real_duration_and_zeros_a_missing_one() {
     let Some(ffmpeg) = test_ffmpeg() else { return };
-    let Some(ffprobe) = test_ffprobe() else { return };
     let dir = std::env::temp_dir().join(format!("ps-batch-durations-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     make_test_mp4(&ffmpeg, &dir, "rec-a.mp4", 1, "64x48");
     make_test_mp4(&ffmpeg, &dir, "rec-b.mp4", 2, "64x48");
     let names = vec!["rec-a.mp4".to_string(), "rec-b.mp4".to_string(), "rec-missing.mp4".to_string()];
-    let durations = video_folder_file_durations_ms_impl(Some(&ffprobe), &dir, &names, &dir);
+    let durations = video_folder_file_durations_ms_impl(Some(&ffmpeg), &dir, &names, &dir);
     assert_eq!(durations.len(), 3);
     assert!((500..=1500).contains(&durations[0]), "a.mp4 duration was {}", durations[0]);
     assert!((1500..=2500).contains(&durations[1]), "b.mp4 duration was {}", durations[1]);
@@ -335,7 +367,6 @@ fn video_folder_file_durations_ms_reads_each_files_real_duration_and_zeros_a_mis
 #[test]
 fn mux_mic_track_real_ffmpeg_produces_two_distinct_audio_streams_and_removes_the_sidecar() {
     let Some(ffmpeg) = test_ffmpeg() else { return };
-    let Some(ffprobe) = test_ffprobe() else { return };
     let dir = std::env::temp_dir().join(format!("ps-muxtest-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let video = make_test_mp4_with_audio(&ffmpeg, &dir, "video.mp4", 2, "64x48");
@@ -343,7 +374,7 @@ fn mux_mic_track_real_ffmpeg_produces_two_distinct_audio_streams_and_removes_the
     mux_mic_track_blocking(&ffmpeg, &video, &sidecar, 128).expect("mux should succeed");
     assert!(video.is_file(), "muxed output must replace the video at the same path");
     assert!(!sidecar.is_file(), "the sidecar must be removed once muxed in");
-    let probe = probe_recording_blocking(&ffprobe, &video).expect("probe of the muxed file should succeed");
+    let probe = probe_recording_blocking(&ffmpeg, &video).expect("probe of the muxed file should succeed");
     assert!(probe.has_audio);
     assert!(probe.has_mic_track, "the muxed file must report two audio streams");
     assert_eq!(probe.mic_sidecar, None);
@@ -353,7 +384,6 @@ fn mux_mic_track_real_ffmpeg_produces_two_distinct_audio_streams_and_removes_the
 #[test]
 fn export_video_real_ffmpeg_lossless_trim_shortens_the_clip_via_stream_copy() {
     let Some(ffmpeg) = test_ffmpeg() else { return };
-    let Some(ffprobe) = test_ffprobe() else { return };
     let dir = std::env::temp_dir().join(format!("ps-exporttest-trim-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let src = make_test_mp4(&ffmpeg, &dir, "src.mp4", 4, "64x48");
@@ -376,7 +406,7 @@ fn export_video_real_ffmpeg_lossless_trim_shortens_the_clip_via_stream_copy() {
     let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     let out = export_video_blocking(&ffmpeg, &src, &dest, &req, my_gen, |_| {}).expect("export should succeed");
     assert_eq!(PathBuf::from(&out), dest);
-    let probe = probe_recording_blocking(&ffprobe, &dest).expect("probe of the exported file should succeed");
+    let probe = probe_recording_blocking(&ffmpeg, &dest).expect("probe of the exported file should succeed");
     assert!(probe.duration_ms <= 1500, "trimmed export should be roughly 1s, was {}ms", probe.duration_ms);
     assert!(src.is_file(), "export must never touch the source file");
     let _ = fs::remove_dir_all(&dir);
@@ -385,7 +415,6 @@ fn export_video_real_ffmpeg_lossless_trim_shortens_the_clip_via_stream_copy() {
 #[test]
 fn export_video_real_ffmpeg_filter_chain_crops_via_the_v_output_label() {
     let Some(ffmpeg) = test_ffmpeg() else { return };
-    let Some(ffprobe) = test_ffprobe() else { return };
     let dir = std::env::temp_dir().join(format!("ps-exporttest-crop-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let src = make_test_mp4(&ffmpeg, &dir, "src.mp4", 1, "64x48");
@@ -408,7 +437,7 @@ fn export_video_real_ffmpeg_filter_chain_crops_via_the_v_output_label() {
     let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     let out = export_video_blocking(&ffmpeg, &src, &dest, &req, my_gen, |_| {}).expect("export should succeed");
     assert_eq!(PathBuf::from(&out), dest);
-    let probe = probe_recording_blocking(&ffprobe, &dest).expect("probe of the exported file should succeed");
+    let probe = probe_recording_blocking(&ffmpeg, &dest).expect("probe of the exported file should succeed");
     assert_eq!((probe.width, probe.height), (32, 32), "the [v]-labelled crop must actually be applied");
     let _ = fs::remove_dir_all(&dir);
 }
@@ -416,7 +445,6 @@ fn export_video_real_ffmpeg_filter_chain_crops_via_the_v_output_label() {
 #[test]
 fn export_video_real_ffmpeg_filter_chain_scales_to_the_requested_dimensions() {
     let Some(ffmpeg) = test_ffmpeg() else { return };
-    let Some(ffprobe) = test_ffprobe() else { return };
     let dir = std::env::temp_dir().join(format!("ps-exporttest-scale-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let src = make_test_mp4(&ffmpeg, &dir, "src.mp4", 1, "64x48");
@@ -439,7 +467,7 @@ fn export_video_real_ffmpeg_filter_chain_scales_to_the_requested_dimensions() {
     let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     let out = export_video_blocking(&ffmpeg, &src, &dest, &req, my_gen, |_| {}).expect("export should succeed");
     assert_eq!(PathBuf::from(&out), dest);
-    let probe = probe_recording_blocking(&ffprobe, &dest).expect("probe of the exported file should succeed");
+    let probe = probe_recording_blocking(&ffmpeg, &dest).expect("probe of the exported file should succeed");
     // ui/video.js's setScaleOp() always emits an explicit W:H pair (never
     // ffmpeg's -2 auto-side), so the real output must match both exactly.
     assert_eq!((probe.width, probe.height), (32, 24), "the [v]-labelled scale must actually be applied");
@@ -448,25 +476,28 @@ fn export_video_real_ffmpeg_filter_chain_scales_to_the_requested_dimensions() {
 
 // ---- the five newer export formats, one real-ffmpeg test each ----
 
-pub(super) fn ffprobe_format_and_video_codec(ffprobe: &Path, path: &Path) -> (String, String, usize) {
+fn ffmpeg_format_and_video_codec(ffmpeg: &Path, path: &Path) -> (String, String, usize) {
     use std::os::windows::process::CommandExt;
-    let mut cmd = std::process::Command::new(ffprobe);
-    cmd.args(["-v", "quiet", "-print_format", "json", "-show_format", "-show_streams"]).arg(path);
-    cmd.creation_flags(CREATE_NO_WINDOW);
-    let output = cmd.output().expect("could not run ffprobe");
-    assert!(output.status.success(), "ffprobe failed to read {}", path.display());
-    let json: serde_json::Value =
-        serde_json::from_slice(&output.stdout).expect("ffprobe output was not valid json");
-    let format_name = json["format"]["format_name"].as_str().unwrap_or("").to_string();
-    let streams = json["streams"].as_array().cloned().unwrap_or_default();
-    let video_codec = streams
-        .iter()
-        .find(|s| s["codec_type"] == "video")
-        .and_then(|v| v["codec_name"].as_str())
-        .unwrap_or("")
-        .to_string();
-    let audio_count = streams.iter().filter(|s| s["codec_type"] == "audio").count();
-    (format_name, video_codec, audio_count)
+    let output = std::process::Command::new(ffmpeg)
+        .args(["-hide_banner", "-nostdin", "-i"])
+        .arg(path)
+        .args(["-t", "0", "-c", "copy", "-f", "null", "-"])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .expect("could not run ffmpeg");
+    assert!(output.status.success(), "ffmpeg failed to read {}", path.display());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let input = stderr.split("Stream mapping:").next().unwrap();
+    let format = input.lines().find_map(|line| line.strip_prefix("Input #0, "))
+        .and_then(|line| line.split_once(", from "))
+        .expect("input container").0;
+    let streams: Vec<_> = input.lines().filter_map(|line| {
+        line.trim_start().strip_prefix("Stream #0:")?.split_once(": ").map(|(_, kind)| kind)
+    }).collect();
+    let codec = streams.iter().find_map(|stream| stream.strip_prefix("Video: "))
+        .and_then(|video| video.split([' ', ',']).next()).expect("video codec");
+    let audio_count = streams.iter().filter(|stream| stream.starts_with("Audio: ")).count();
+    (format.to_string(), codec.to_string(), audio_count)
 }
 
 pub(super) fn run_format_export(ffmpeg: &Path, src: &Path, dest: &Path, format: &str) -> String {
@@ -493,14 +524,13 @@ pub(super) fn run_format_export(ffmpeg: &Path, src: &Path, dest: &Path, format: 
 #[test]
 fn export_video_real_ffmpeg_avi_format_carries_mpeg4_video_and_its_audio() {
     let Some(ffmpeg) = test_ffmpeg() else { return };
-    let Some(ffprobe) = test_ffprobe() else { return };
     let dir = std::env::temp_dir().join(format!("ps-exporttest-avi-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let src = make_test_mp4_with_audio(&ffmpeg, &dir, "src.mp4", 2, "64x48");
     let dest = dir.join("out.avi");
     let out = run_format_export(&ffmpeg, &src, &dest, "avi");
     assert_eq!(PathBuf::from(&out), dest);
-    let (format_name, video_codec, audio_count) = ffprobe_format_and_video_codec(&ffprobe, &dest);
+    let (format_name, video_codec, audio_count) = ffmpeg_format_and_video_codec(&ffmpeg, &dest);
     assert!(format_name.contains("avi"), "format_name was {format_name}");
     assert_eq!(video_codec, "mpeg4");
     assert_eq!(audio_count, 1, "avi export must keep the source's audio track");
@@ -829,24 +859,19 @@ pub(super) fn ff_path_for_test(path: &Path) -> String {
     path.to_string_lossy().replace('\\', "/").replace(':', "\\:")
 }
 
-pub(super) fn ffprobe_stream_durations_secs(ffprobe: &Path, path: &Path) -> (Option<f64>, Option<f64>) {
+fn ffmpeg_stream_duration_secs(ffmpeg: &Path, path: &Path, stream: &str) -> f64 {
     use std::os::windows::process::CommandExt;
-    let mut cmd = std::process::Command::new(ffprobe);
-    cmd.args(["-v", "quiet", "-print_format", "json", "-show_streams"]).arg(path);
-    cmd.creation_flags(CREATE_NO_WINDOW);
-    let output = cmd.output().expect("could not run ffprobe");
-    assert!(output.status.success(), "ffprobe failed to read {}", path.display());
-    let json: serde_json::Value =
-        serde_json::from_slice(&output.stdout).expect("ffprobe output was not valid json");
-    let streams = json["streams"].as_array().cloned().unwrap_or_default();
-    let dur_of = |kind: &str| {
-        streams
-            .iter()
-            .find(|s| s["codec_type"] == kind)
-            .and_then(|s| s["duration"].as_str())
-            .and_then(|s| s.parse::<f64>().ok())
-    };
-    (dur_of("video"), dur_of("audio"))
+    let output = std::process::Command::new(ffmpeg)
+        .args(["-hide_banner", "-nostdin", "-loglevel", "error", "-progress", "pipe:1", "-i"])
+        .arg(path)
+        .args(["-map", stream, "-f", "null", "-"])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .expect("could not run ffmpeg");
+    assert!(output.status.success(), "ffmpeg failed to decode {stream}");
+    String::from_utf8_lossy(&output.stdout).lines().rev()
+        .find_map(|line| line.strip_prefix("out_time_us=")?.parse::<f64>().ok())
+        .expect("stream duration in microseconds") / 1_000_000.0
 }
 
 pub(super) fn sample_pixel_rgb24_at(ffmpeg: &Path, path: &Path, seconds: f64, x: u32, y: u32) -> [u8; 3] {
@@ -867,7 +892,6 @@ pub(super) fn sample_pixel_rgb24_at(ffmpeg: &Path, path: &Path, seconds: f64, x:
 #[test]
 fn export_video_real_ffmpeg_two_clips_of_different_resolution_and_rate_concatenate_cleanly() {
     let Some(ffmpeg) = test_ffmpeg() else { return };
-    let Some(ffprobe) = test_ffprobe() else { return };
     let dir = std::env::temp_dir().join(format!("ps-clip-concat-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let main = make_test_mp4_with_audio(&ffmpeg, &dir, "main.mp4", 2, "64x48");
@@ -903,10 +927,10 @@ fn export_video_real_ffmpeg_two_clips_of_different_resolution_and_rate_concatena
     };
     let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     export_video_blocking(&ffmpeg, &main, &dest, &req, my_gen, |_| {}).expect("concat export should succeed");
-    let (_, video_codec, audio_count) = ffprobe_format_and_video_codec(&ffprobe, &dest);
+    let (_, video_codec, audio_count) = ffmpeg_format_and_video_codec(&ffmpeg, &dest);
     assert_eq!(video_codec, "h264");
     assert_eq!(audio_count, 1, "the two source audio tracks must end up mixed into one output track");
-    let probe = probe_recording_blocking(&ffprobe, &dest).expect("probe of the exported file should succeed");
+    let probe = probe_recording_blocking(&ffmpeg, &dest).expect("probe of the exported file should succeed");
     assert_eq!((probe.width, probe.height), (64, 48), "the joined clip must carry the MAIN video's own size, not the inserted clip's");
     assert!((2700..=3300).contains(&probe.duration_ms), "expected roughly 3s (2s main + 1s inserted), was {}ms", probe.duration_ms);
     let _ = fs::remove_dir_all(&dir);
@@ -915,7 +939,6 @@ fn export_video_real_ffmpeg_two_clips_of_different_resolution_and_rate_concatena
 #[test]
 fn export_video_real_ffmpeg_a_silent_inserted_clip_gets_silence_and_does_not_shift_the_track() {
     let Some(ffmpeg) = test_ffmpeg() else { return };
-    let Some(ffprobe) = test_ffprobe() else { return };
     let dir = std::env::temp_dir().join(format!("ps-clip-silence-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let main = make_test_mp4_with_audio(&ffmpeg, &dir, "main.mp4", 2, "64x48");
@@ -951,9 +974,8 @@ fn export_video_real_ffmpeg_a_silent_inserted_clip_gets_silence_and_does_not_shi
     };
     let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     export_video_blocking(&ffmpeg, &main, &dest, &req, my_gen, |_| {}).expect("export should succeed");
-    let (video_dur, audio_dur) = ffprobe_stream_durations_secs(&ffprobe, &dest);
-    let video_dur = video_dur.expect("video stream must report a duration");
-    let audio_dur = audio_dur.expect("the silence-padded audio stream must still exist");
+    let video_dur = ffmpeg_stream_duration_secs(&ffmpeg, &dest, "0:v:0");
+    let audio_dur = ffmpeg_stream_duration_secs(&ffmpeg, &dest, "0:a:0");
     assert!((video_dur - audio_dur).abs() < 0.3, "audio must not drift from video once silence is inserted: video={video_dur}s audio={audio_dur}s");
     assert!((2.7..=3.3).contains(&video_dur), "expected roughly 3s total, was {video_dur}s");
     let _ = fs::remove_dir_all(&dir);
@@ -1095,7 +1117,6 @@ fn raw_frame_of_graph(ffmpeg: &Path, src: &Path, graph: &str) -> Vec<u8> {
 #[test]
 fn real_ffmpeg_the_probe_quarter_turns_match_what_autorotate_does_to_a_movie_source() {
     let Some(ffmpeg) = test_ffmpeg() else { return };
-    let Some(ffprobe) = test_ffprobe() else { return };
     let dir = std::env::temp_dir().join(format!("ps-rot-sign-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     // testsrc is asymmetric, so a wrong turn direction cannot hide behind a symmetric picture.
@@ -1103,7 +1124,7 @@ fn real_ffmpeg_the_probe_quarter_turns_match_what_autorotate_does_to_a_movie_sou
     for degrees in [90, -90, 180] {
         let rotated = dir.join(format!("rot{degrees}.mp4"));
         remux_with_display_rotation(&ffmpeg, &base, &rotated, degrees);
-        let probe = probe_recording_blocking(&ffprobe, &rotated).expect("probe");
+        let probe = probe_recording_blocking(&ffmpeg, &rotated).expect("probe");
         let ff = ff_path_for_test(&rotated);
         // Reference: ffmpeg's own autorotate of a plain `-i` input.
         let reference = raw_frame_of_graph(&ffmpeg, &rotated, "[1:v]null,format=rgb24[o]");
@@ -1125,7 +1146,6 @@ fn real_ffmpeg_the_probe_quarter_turns_match_what_autorotate_does_to_a_movie_sou
 #[test]
 fn export_video_real_ffmpeg_a_rotated_inserted_clip_comes_out_portrait() {
     let Some(ffmpeg) = test_ffmpeg() else { return };
-    let Some(ffprobe) = test_ffprobe() else { return };
     use std::os::windows::process::CommandExt;
     let dir = std::env::temp_dir().join(format!("ps-rot-clip-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
@@ -1142,7 +1162,7 @@ fn export_video_real_ffmpeg_a_rotated_inserted_clip_comes_out_portrait() {
     assert!(status.success());
     let extra = dir.join("extra.mp4");
     remux_with_display_rotation(&ffmpeg, &flat, &extra, 90);
-    let probe = probe_recording_blocking(&ffprobe, &extra).expect("probe");
+    let probe = probe_recording_blocking(&ffmpeg, &extra).expect("probe");
     assert_eq!((probe.width, probe.height, probe.rotation_quarters), (32, 64, 1));
     let extra_ff = ff_path_for_test(&extra);
     let is_green = |p: [u8; 3]| p[0] < 30 && p[1] > 90 && p[2] < 30;
@@ -1155,7 +1175,7 @@ fn export_video_real_ffmpeg_a_rotated_inserted_clip_comes_out_portrait() {
                  [v0][v1]concat=n=2:v=1:a=0[vout]"
         );
         run_overlay_export(&ffmpeg, &main, &dest, video_chain);
-        let out = probe_recording_blocking(&ffprobe, &dest).expect("probe of the export");
+        let out = probe_recording_blocking(&ffmpeg, &dest).expect("probe of the export");
         assert_eq!((out.width, out.height), (32, 64));
         // Second 2.5 is inside the inserted clip; y=2 is the top edge of the portrait frame.
         let top = sample_pixel_rgb24_at(&ffmpeg, &dest, 2.5, 15, 2);
@@ -1477,13 +1497,12 @@ fn copy_audio_arrives_from_the_frontend_by_name_and_defaults_to_all() {
 #[test]
 fn export_video_real_ffmpeg_copy_with_a_mic_track_leaves_one_audible_stream() {
     let Some(ffmpeg) = test_ffmpeg() else { return };
-    let Some(ffprobe) = test_ffprobe() else { return };
     let dir = std::env::temp_dir().join(format!("ps-exporttest-micmix-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let src = make_test_mp4_with_audio(&ffmpeg, &dir, "src.mp4", 3, "64x48");
     let sidecar = make_test_wav(&dir, "src.mic.wav", 3);
     mux_mic_track_blocking(&ffmpeg, &src, &sidecar, 128).expect("mux should succeed");
-    assert!(probe_recording_blocking(&ffprobe, &src).unwrap().has_mic_track);
+    assert!(probe_recording_blocking(&ffmpeg, &src).unwrap().has_mic_track);
     let mix = "[0:a:0][0:a:1]amix=inputs=2:normalize=0[aout]";
     for (name, copy_audio, audio_map, expect_mic_track) in [
         ("mix.mp4", CopyAudio::Mix, Some(mix), false),
@@ -1496,7 +1515,7 @@ fn export_video_real_ffmpeg_copy_with_a_mic_track_leaves_one_audible_stream() {
         req.dest_path = dest.to_string_lossy().to_string();
         let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
         export_video_blocking(&ffmpeg, &src, &dest, &req, my_gen, |_| {}).unwrap_or_else(|e| panic!("{name}: {e}"));
-        let probe = probe_recording_blocking(&ffprobe, &dest).unwrap();
+        let probe = probe_recording_blocking(&ffmpeg, &dest).unwrap();
         assert!(probe.has_audio, "{name} must keep sound");
         assert_eq!(probe.has_mic_track, expect_mic_track, "{name}: audio stream count");
         assert!(probe.duration_ms <= 1600, "{name} was {}ms", probe.duration_ms);

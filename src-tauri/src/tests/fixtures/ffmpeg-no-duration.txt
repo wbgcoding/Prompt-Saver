@@ -1,0 +1,4 @@
+Input #0, h264, from 'no-duration.h264':
+  Duration: N/A, bitrate: N/A
+  Stream #0:0: Video: h264 (High), yuv420p(progressive), 64x48 [SAR 1:1 DAR 4:3], 25 fps, 47.95 tbr, 1200k tbn
+At least one output file must be specified

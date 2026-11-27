@@ -41,13 +41,10 @@ fn a_conversion_target_never_replaces_another_file_with_that_name() {
 // ---- Recording conversion: real ffmpeg, no capture hardware needed ----
 //
 // These exercise the actual subprocess, against the local build's own
-// ffmpeg.exe (gitignored, downloaded the same way `download_ffmpeg` does
-//: see the README's "Building from source" section). A clean checkout
-// without it present skips these rather than failing.
+// ffmpeg.exe fixture (gitignored). These tests skip in a clean checkout.
 
 pub(super) fn test_ffmpeg() -> Option<PathBuf> {
     let p = Path::new(env!("CARGO_MANIFEST_DIR")).join("ffmpeg.exe");
-    // An empty file is the CI placeholder that only satisfies the bundle check.
     p.metadata().is_ok_and(|m| m.is_file() && m.len() > 0).then_some(p)
 }
 
@@ -226,13 +223,12 @@ fn crop_recording_real_ffmpeg_produces_the_requested_size_in_place() {
     let _guard = REC_CROP_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     REC_CROP_CANCEL.store(false, Ordering::SeqCst);
     let Some(ffmpeg) = test_ffmpeg() else { return };
-    let Some(ffprobe) = test_ffprobe() else { return };
     let dir = std::env::temp_dir().join(format!("ps-croptest-size-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let src = make_test_mp4(&ffmpeg, &dir, "src.mp4", 1, "64x48");
     let out = crop_recording_blocking(&ffmpeg, &src, (8, 8, 32, 24), || REC_CROP_CANCEL.load(Ordering::SeqCst), |_| {}).expect("crop should succeed");
     assert_eq!(PathBuf::from(&out), src, "the crop must replace the source path, not a new one");
-    let probe = probe_recording_blocking(&ffprobe, &src).expect("probe should succeed");
+    let probe = probe_recording_blocking(&ffmpeg, &src).expect("probe should succeed");
     assert_eq!((probe.width, probe.height), (32, 24));
     let _ = fs::remove_dir_all(&dir);
 }
@@ -242,7 +238,6 @@ fn crop_recording_real_ffmpeg_floors_odd_rect_values_to_even() {
     let _guard = REC_CROP_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     REC_CROP_CANCEL.store(false, Ordering::SeqCst);
     let Some(ffmpeg) = test_ffmpeg() else { return };
-    let Some(ffprobe) = test_ffprobe() else { return };
     let dir = std::env::temp_dir().join(format!("ps-croptest-odd-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     // libx264 needs even dimensions; an odd rect (from an odd window
@@ -251,7 +246,7 @@ fn crop_recording_real_ffmpeg_floors_odd_rect_values_to_even() {
     let src = make_test_mp4(&ffmpeg, &dir, "src.mp4", 1, "64x48");
     let out = crop_recording_blocking(&ffmpeg, &src, (7, 5, 31, 23), || REC_CROP_CANCEL.load(Ordering::SeqCst), |_| {}).expect("crop should succeed");
     assert_eq!(PathBuf::from(&out), src);
-    let probe = probe_recording_blocking(&ffprobe, &src).expect("probe should succeed");
+    let probe = probe_recording_blocking(&ffmpeg, &src).expect("probe should succeed");
     assert_eq!((probe.width, probe.height), (30, 22), "odd rect values must floor to even");
     let _ = fs::remove_dir_all(&dir);
 }

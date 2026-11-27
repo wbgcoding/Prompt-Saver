@@ -1216,7 +1216,7 @@ export default {
     expertResetGroupDone: "Categoría restablecida",
     ffmpegDownloadAction: "Descargar ffmpeg",
     ffmpegOfferTitle: "¿Descargar ffmpeg?",
-    ffmpegOfferMsg: "ffmpeg es necesario para exportar vídeo y convertir formatos. {app} descargaría la compilación oficial de gyan.dev (~106 MB, licencia GPL) desde github.com/GyanD/codexffmpeg. Esto es opcional y solo ocurre con tu consentimiento: nada se descarga automáticamente.",
+    ffmpegOfferMsg: "Esta función de vídeo necesita ffmpeg. {app} descargaría la compilación oficial de gyan.dev (~106 MB, licencia GPL) desde github.com/GyanD/codexffmpeg. Esto es opcional y solo ocurre con tu consentimiento: nada se descarga automáticamente.",
     ffmpegOfferConfirm: "Descargar",
     ffmpegFoundMsg: "ffmpeg encontrado: {path}",
     ffmpegDownloading: "Descargando… {pct}% (clic para cancelar)",

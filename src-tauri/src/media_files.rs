@@ -34,15 +34,14 @@ pub(crate) fn exceeds_open_edit_limit(bytes: u64, max_mb: f64) -> bool {
 
 // Content, never the extension, decides what opens: a real image (any format the `image`
 // crate reads, sniffed as decode_image_file does) wins first as the cheaper check, then
-// ffprobe is asked whether it is a readable video. `ffprobe` is None in a unit test without
-// the bundled ffprobe.exe, so every video case falls through to "not media" there. An image
-// whose header reads but whose pixels do not still gets the probe, in `editor_image_or_video`.
-pub(crate) fn detect_media_kind(path: &Path, ffprobe: Option<&Path>) -> Option<(&'static str, Option<image::ImageFormat>)> {
+// ffmpeg probes video when available. An image whose header reads but whose pixels do not
+// still gets the probe in `editor_image_or_video`.
+pub(crate) fn detect_media_kind(path: &Path, ffmpeg: Option<&Path>) -> Option<(&'static str, Option<image::ImageFormat>)> {
     if let Some(fmt) = image_format_from_header(path) {
         return Some(("image", Some(fmt)));
     }
-    if let Some(ffprobe) = ffprobe {
-        if probe_recording_blocking(ffprobe, path).is_ok() {
+    if let Some(ffmpeg) = ffmpeg {
+        if probe_recording_blocking(ffmpeg, path).is_ok() {
             return Some(("video", None));
         }
     }
@@ -200,11 +199,11 @@ pub(crate) async fn open_file_in_editor(app: AppHandle, path: String) -> Result<
     }
     let origin_dir = p.parent().map(|d| d.to_string_lossy().to_string()).unwrap_or_default();
     let name = p.file_stem().and_then(|s| s.to_str()).unwrap_or("file").to_string();
-    let ffprobe = ffprobe_search_path(&app);
+    let ffmpeg = ffmpeg_search_path(&app);
     let kind = tauri::async_runtime::spawn_blocking({
         let p = p.clone();
-        let ffprobe = ffprobe.clone();
-        move || detect_media_kind(&p, ffprobe.as_deref())
+        let ffmpeg = ffmpeg.clone();
+        move || detect_media_kind(&p, ffmpeg.as_deref())
     })
     .await
     .map_err(|e| e.to_string())?;
@@ -214,8 +213,8 @@ pub(crate) async fn open_file_in_editor(app: AppHandle, path: String) -> Result<
         // read, the video probe: off the async runtime.
         let shown = tauri::async_runtime::spawn_blocking({
             let p = p.clone();
-            let ffprobe = ffprobe.clone();
-            move || editor_image_or_video(&p, fmt, |f| ffprobe.as_deref().is_some_and(|probe| probe_recording_blocking(probe, f).is_ok()))
+            let ffmpeg = ffmpeg.clone();
+            move || editor_image_or_video(&p, fmt, |f| ffmpeg.as_deref().is_some_and(|probe| probe_recording_blocking(probe, f).is_ok()))
         })
         .await
         .map_err(|e| e.to_string())??;
@@ -254,6 +253,7 @@ pub(crate) async fn open_file_in_editor(app: AppHandle, path: String) -> Result<
             }
             Ok(OpenEditResult::Video { copied_path: dest.to_string_lossy().to_string(), origin_dir, name })
         }
+        None if ffmpeg.is_none() => Err("ffmpeg-missing".to_string()),
         _ => Err("not-media".to_string()),
     }
 }
@@ -463,16 +463,16 @@ pub(crate) fn video_folder_cleanup(state: State<'_, Db>, dir: String, age_days: 
 
 // The batch-export dialog needs each selected recording's real duration for
 // export_recordings_batch's per-item total_ms and the disk-space check; this reuses the
-// ffprobe path probe_media_meta uses. A file that cannot be probed (missing, corrupt) comes
+// ffmpeg path probe_media_meta uses. A file that cannot be probed (missing, corrupt) comes
 // back as 0, probe_media_meta's "unknown", rather than failing the batch. `dir` must be the
 // configured recording folder and every name a bare recording file name; anything else
 // reads as 0 without being probed.
-pub(crate) fn video_folder_file_durations_ms_impl(ffprobe: Option<&Path>, dir: &Path, names: &[String], configured: &Path) -> Vec<u64> {
+pub(crate) fn video_folder_file_durations_ms_impl(ffmpeg: Option<&Path>, dir: &Path, names: &[String], configured: &Path) -> Vec<u64> {
     let dir_ok = path_matches_configured_dir(dir, configured);
     // Probed in parallel (each one is a child process); collect keeps the order of `names`.
     crate::parallel::par_map(names, |name| {
         if dir_ok && is_bare_recording_name(name) {
-            probe_media_meta(ffprobe, &dir.join(name)).0
+            probe_media_meta(ffmpeg, &dir.join(name)).0
         } else {
             0
         }
@@ -480,15 +480,15 @@ pub(crate) fn video_folder_file_durations_ms_impl(ffprobe: Option<&Path>, dir: &
 }
 
 #[tauri::command]
-pub(crate) async fn video_folder_file_durations_ms(app: AppHandle, dir: String, names: Vec<String>) -> Vec<u64> {
-    let ffprobe = ffprobe_search_path(&app);
+pub(crate) async fn video_folder_file_durations_ms(app: AppHandle, dir: String, names: Vec<String>) -> Result<Vec<u64>, String> {
+    let ffmpeg = ffmpeg_search_path(&app).ok_or_else(|| "ffmpeg-missing".to_string())?;
     let configured = configured_recording_dir(&app.state::<Db>());
     // Off the async runtime: one process spawn per file would otherwise hold a worker.
     tauri::async_runtime::spawn_blocking(move || {
-        video_folder_file_durations_ms_impl(ffprobe.as_deref(), Path::new(&dir), &names, &configured)
+        video_folder_file_durations_ms_impl(Some(&ffmpeg), Path::new(&dir), &names, &configured)
     })
     .await
-    .unwrap_or_default()
+    .map_err(|e| e.to_string())
 }
 
 // Never overwrite an existing file at the target: "<stem>.<ext>", then "<stem> (2).<ext>",

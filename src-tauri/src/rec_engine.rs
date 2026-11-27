@@ -1008,6 +1008,9 @@ pub(crate) struct RecordingStoppedPayload {
 pub(crate) struct RecordingPartInfo {
     pub(crate) path: String,
     pub(crate) mic_wav_path: Option<String>,
+    // The result dialog can retry a crop that could not start during the recording.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) pending_crop: Option<(u32, u32, u32, u32)>,
     // The last file of the take this part belongs to, set when the take stops. Two takes can
     // wait in the result list at once (a new result while the dialog still shows the earlier
     // take), and Save or Discard of one must not move the other's parts.

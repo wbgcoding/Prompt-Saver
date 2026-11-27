@@ -4,7 +4,7 @@ import { mediaKind } from "./media.js";
 import { armDragOut, autoPasteDouble, autoPasteNow, fitAllTiles, hasImage, imageOf, notesOn, placeTile } from "./tiles.js";
 import { openLightbox, wireSearchSuggest } from "./windowChrome.js";
 import { PINNED_SEARCH_MAX, pinSearch } from "./recentSearches.js";
-import { CLIPBOARD_BUSY, copyTextChecked, fillVideoFormatSelect, fmtBytes, varPreview } from "./floatShared.js";
+import { CLIPBOARD_BUSY, copyTextChecked, fillVideoFormatSelect, fmtBytes, requestFfmpegDownload, varPreview } from "./floatShared.js";
 import { anyEntryHasVars, dialogTokens, extractVars, parseVar, peekRotatedText, resolveVars, resolveVarsList, varTokens } from "./promptVars.js";
 import { confirmDialog } from "./dialog.js";
 import { activeView, firstFree, layoutOf, renderGrid, renderViews } from "./views.js";
@@ -206,8 +206,10 @@ function scheduleBackfillRepaint(rerender) {
 // Measured a few at a time, so a library of unmeasured media does not fire one backend call per
 // row at once; each batch repaints once when it is done.
 const BACKFILL_BATCH = 3;
+const BACKFILL_VIDEO_EXT = /\.(mp4|m4v|mov|webm|ogv|ogg|ogm|avi|mkv|gif|webp|apng)$/i;
 const backfillQueue = [];
 let backfillBusy = false;
+let backfillOfferedFfmpeg = false;
 async function measureOne({ p, rerender }) {
   try {
     const updated = await invoke("backfill_media_meta", { id: p.id });
@@ -216,8 +218,20 @@ async function measureOne({ p, rerender }) {
     if (idx === -1) return null;
     prompts[idx] = { ...prompts[idx], ...updated };
     return rerender;
-  } catch {
-    return null; // best-effort -- a failed catch-up just tries again next session
+  } catch (err) {
+    if (String(err) === "ffmpeg-missing" && !backfillOfferedFfmpeg) {
+      backfillOfferedFfmpeg = true;
+      toast(t("recFfmpegMissingHint"), {
+        label: t("ffmpegDownloadAction"),
+        onClick: async () => {
+          if (!await requestFfmpegDownload(t, errToast)) return;
+          toast(t("ffmpegDownloadDone"));
+          mediaMetaBackfilled.clear();
+          scheduleBackfillRepaint(rerender);
+        },
+      });
+    }
+    return null;
   }
 }
 async function drainBackfill() {
@@ -234,8 +248,9 @@ async function drainBackfill() {
 }
 export function maybeBackfillMediaMeta(p, rerender) {
   if (mediaMetaBackfilled.has(p.id)) return;
-  if (p.media_duration_ms || p.media_width || p.media_size_bytes) return; // already measured
-  if (!p.file_path && !p.icon_path) return; // nothing to measure
+  if (p.media_duration_ms || p.media_width) return;
+  const path = p.file_path || p.icon_path;
+  if (!path || (p.media_size_bytes && !BACKFILL_VIDEO_EXT.test(path))) return;
   mediaMetaBackfilled.add(p.id);
   backfillQueue.push({ p, rerender });
   drainBackfill();

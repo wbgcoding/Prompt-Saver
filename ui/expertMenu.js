@@ -5,7 +5,7 @@ import { confirmDialog } from "./dialog.js";
 import { renderGrid, renderViews } from "./views.js";
 import { fitAllTiles } from "./tiles.js";
 import { loadPalette, refreshColorUI } from "./theme.js";
-import { ffmpegDownloadActive, runFfmpegDownload } from "./floatShared.js";
+import { ffmpegDownloadActive, requestFfmpegDownload } from "./floatShared.js";
 import { syncSettingsControls } from "./settingsPanel.js";
 import { clearBackupPwDraft } from "./backups.js";
 import { i18nHit, settingHit, SETTINGS_DIRECTORY, settingsDirectoryHit } from "./settingsSearch.js";
@@ -455,38 +455,11 @@ export function bindExpertMenu() {
   $("banner-more").addEventListener("click", () => { assignBannerFront(bannerFront + 1); syncBannerStack(); });
 
   // ---------- ffmpeg ----------
-  // Fetched on demand only: never on app start, never in the background. Discovery (next to the
-  // exe, data folder, PATH) runs on the Rust side and touches no network; this only runs when
-  // the user clicks the expert menu's action. Any video feature that shells out to ffmpeg should
-  // call the same three commands (ffmpeg_status / download_ffmpeg / cancel_ffmpeg_download)
-  // where it first finds ffmpeg missing.
-  const ffmpegRun = (btn) => {
-    if (!ffmpegDownloadActive()) {
-      ffmpegBtn.text = btn.textContent;
-      ffmpegBtn.title = btn.title;
-      ffmpegBtn.attrs.clear();
-      ffmpegBtn.live = new Set([btn]);
-    }
-    const run = runFfmpegDownload(ffmpegBtnProxy, {
-      t,
-      onDone: () => {
-        assignFfmpegAvailable(true);
-        toast(t("ffmpegDownloadDone"));
-        renderExpert();
-      },
-      onError: errToast,
-    // Every live button got the clicked one's idle label back: redraw so each shows its own.
-    }).finally(() => { if (!ffmpegDownloadActive()) renderExpert(); });
-    // The clicked button may be gone already (a redraw during the consent question): redraw so a
-    // live one carries the progress.
-    if (!btn.isConnected) renderExpert();
-    return run;
-  };
   // Set across the status and consent awaits, so a double click cannot queue a second offer.
   let ffmpegOffering = false;
   EXPERT_ACTIONS["ffmpeg-download"] = async (btn) => {
     if (ffmpegDownloadActive()) {
-      ffmpegRun(btn); // a click on the running download cancels it
+      invoke("cancel_ffmpeg_download").catch(() => {});
       return;
     }
     if (ffmpegOffering) return;
@@ -496,24 +469,20 @@ export function bindExpertMenu() {
       assignFfmpegAvailable(!!found);
       if (found) {
         toast(t("ffmpegFoundMsg").replace("{path}", () => found));
-        renderExpert();
         return;
       }
-      const ok = await confirmDialog({
-        title: t("ffmpegOfferTitle"),
-        message: t("ffmpegOfferMsg"),
-        confirmLabel: t("ffmpegOfferConfirm"),
-        cancelLabel: t("cancel"),
-        danger: false,
-      });
-      if (!ok) return;
-      // The backend starts the download only after this recorded consent.
-      await invoke("grant_ffmpeg_download_consent").catch(() => {});
-      // The offer is over once the download runs: from here a click means cancel.
-      ffmpegOffering = false;
-      await ffmpegRun(btn);
+      ffmpegBtn.text = btn.textContent;
+      ffmpegBtn.title = btn.title;
+      ffmpegBtn.attrs.clear();
+      ffmpegBtn.live = new Set([btn]);
+      if (!btn.isConnected) renderExpert();
+      if (await requestFfmpegDownload(t, errToast, ffmpegBtnProxy)) {
+        assignFfmpegAvailable(true);
+        toast(t("ffmpegDownloadDone"));
+      }
     } finally {
       ffmpegOffering = false;
+      renderExpert();
     }
   };
 }
