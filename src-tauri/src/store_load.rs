@@ -156,6 +156,19 @@ fn leftovers_pending() -> std::sync::MutexGuard<'static, Vec<PathBuf>> {
     LEFTOVERS_PENDING.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+// Removes a leftover file; true once it is gone. A file another process still holds open stays,
+// and the caller keeps it pending so the next successful save tries again.
+fn remove_leftover(path: &Path) -> bool {
+    match fs::remove_file(path) {
+        Ok(()) => true,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => true,
+        Err(e) => {
+            append_crash_log(&format!("leftover {} not removed: {e}", path.display()));
+            false
+        }
+    }
+}
+
 // A startup write of `kind` ("prompts" / "settings") from its leftover `file`: a success removes
 // the file, a failure keeps it, remembers it and is handed back so it gets reported.
 fn settle_startup_write(
@@ -168,8 +181,12 @@ fn settle_startup_write(
     let path = dir.join(file);
     match outcome {
         Ok(()) => {
-            leftovers_pending().retain(|f| *f != path);
-            log_err("store_load remove file json", fs::remove_file(&path));
+            if !remove_leftover(&path) {
+                let mut pending = leftovers_pending();
+                if !pending.contains(&path) {
+                    pending.push(path);
+                }
+            }
         }
         Err(e) => {
             let mut pending = leftovers_pending();
@@ -191,8 +208,9 @@ pub(crate) fn drop_saved_leftovers(dir: &Path, kinds: &[&'static str]) {
     for (kind, file) in [("prompts", "prompts.json"), ("settings", "settings.json")] {
         let path = dir.join(file);
         if kinds.contains(&kind) && pending.contains(&path) {
-            pending.retain(|f| *f != path);
-            log_err("store_load remove file json", fs::remove_file(&path));
+            if remove_leftover(&path) {
+                pending.retain(|f| *f != path);
+            }
         }
     }
 }

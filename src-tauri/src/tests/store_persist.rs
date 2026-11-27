@@ -404,3 +404,33 @@ fn a_leftover_whose_startup_write_succeeded_is_removed_at_once() {
     drop(conn);
     let _ = fs::remove_dir_all(&dir);
 }
+
+// A file another process holds open without share-delete cannot be removed: it stays pending and
+// the next save that lands takes it away, so it is never reconciled over newer database rows.
+#[cfg(windows)]
+#[test]
+fn a_leftover_that_cannot_be_removed_stays_pending_until_a_later_save() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let _turn = persist_guard();
+    let dir = persist_dir("leftover-locked");
+    let (mut conn, written) = db_with_rows(&dir, 3);
+    assert!(write_sealed_json(&dir.join("prompts.json"), &numbered_prompts(2)));
+    let (_, _, _, startup) = plan_for(&dir, numbered_prompts(3));
+
+    let holder = fs::OpenOptions::new().read(true).share_mode(1).open(dir.join("prompts.json")).unwrap();
+    let failures = apply_startup_writes(&dir, &mut conn, &written, startup, true);
+    assert!(failures.is_empty(), "the database write itself landed");
+    assert_eq!(prompt_rows(&conn), 2);
+    assert!(dir.join("prompts.json").is_file(), "the open file could not be removed");
+
+    drop_saved_leftovers(&dir, &["prompts"]);
+    assert!(dir.join("prompts.json").is_file(), "still held, still pending");
+
+    drop(holder);
+    drop_saved_leftovers(&dir, &["prompts", "trash"]);
+    assert!(!dir.join("prompts.json").exists(), "the next save removed it");
+    let (_, _, _, startup) = plan_for(&dir, numbered_prompts(2));
+    assert!(startup.prompts_fallback.is_none());
+    drop(conn);
+    let _ = fs::remove_dir_all(&dir);
+}
