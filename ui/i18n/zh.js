@@ -325,7 +325,7 @@ export default {
     snipOcrNoLang: "未安装 OCR 语言。在专家菜单中打开“管理文本识别语言”，然后重试。",
     tipStoreFiles: "将附加文件复制到应用的数据文件夹中，而不是只保存路径。",
     tipVarDefaults: "记住你上次为占位符输入的值，下次会预先填好供你使用。",
-    tipLengthCounter: "在编辑器下方显示字符数、字数和估算的 token 数。",
+    tipLengthCounter: "输入时显示字符数和字数。",
     tipPromptHistory: "保留提示词的历史版本，方便预览和恢复。",
     tipEditorMonospace: "在提示词编辑器中使用等宽字体，便于编写代码和模板。",
     tipQuickGridHoverOnly: "标题栏中的网格大小控件仅在指向标题栏时出现，让工具栏更整洁。",

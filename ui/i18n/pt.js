@@ -325,7 +325,7 @@ export default {
     snipOcrNoLang: "Nenhum idioma de OCR está instalado. Abra Gerenciar idiomas de reconhecimento de texto no menu avançado, e tente de novo.",
     tipStoreFiles: "Copia os arquivos anexados para a pasta de dados do app em vez de salvar só o caminho.",
     tipVarDefaults: "Lembra o último valor que você digitou para um marcador e o sugere novamente da próxima vez.",
-    tipLengthCounter: "Mostra caracteres, palavras e uma contagem estimada de tokens sob o editor.",
+    tipLengthCounter: "Mostra o número de caracteres e palavras enquanto você digita.",
     tipPromptHistory: "Guarda versões anteriores de um prompt para você visualizar e restaurar.",
     tipEditorMonospace: "Usa uma fonte de largura fixa no editor de prompts, útil para código e modelos.",
     tipQuickGridHoverOnly: "O controle de tamanho da grade no cabeçalho só aparece enquanto você aponta para o cabeçalho, para uma barra mais organizada.",

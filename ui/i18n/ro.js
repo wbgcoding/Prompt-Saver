@@ -325,7 +325,7 @@ export default {
     snipOcrNoLang: "Nu este instalată nicio limbă pentru OCR. Deschide Gestionează limbile de recunoaștere a textului din meniul expert, apoi încearcă din nou.",
     tipStoreFiles: "Copiază fișierele atașate în folderul de date al aplicației în loc să salveze doar calea.",
     tipVarDefaults: "Reține ultima valoare pe care ai scris-o pentru un substituent și o oferă din nou data viitoare.",
-    tipLengthCounter: "Afișează caractere, cuvinte și un număr estimat de tokeni sub editor.",
+    tipLengthCounter: "Afișează numărul de caractere și cuvinte în timp ce scrii.",
     tipPromptHistory: "Păstrează versiunile anterioare ale unui prompt ca să le poți previzualiza și restaura.",
     tipEditorMonospace: "Folosește un font monospațiat în editorul de prompturi, util pentru cod și șabloane.",
     tipQuickGridHoverOnly: "Controlul dimensiunii grilei din antet apare doar când indici anteta, pentru o bară mai ordonată.",

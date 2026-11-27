@@ -325,7 +325,7 @@ export default {
     snipOcrNoLang: "Żaden język OCR nie jest zainstalowany. Otwórz Zarządzaj językami rozpoznawania tekstu w menu eksperckim, a następnie spróbuj ponownie.",
     tipStoreFiles: "Kopiuje załączone pliki do folderu danych aplikacji zamiast zapisywać tylko ścieżkę.",
     tipVarDefaults: "Zapamiętuje ostatnią wpisaną wartość symbolu zastępczego i proponuje ją następnym razem.",
-    tipLengthCounter: "Pokazuje znaki, słowa i szacowaną liczbę tokenów pod edytorem.",
+    tipLengthCounter: "Pokazuje liczbę znaków i słów podczas pisania.",
     tipPromptHistory: "Zachowuje wcześniejsze wersje promptu, by móc je podejrzeć i przywrócić.",
     tipEditorMonospace: "Używa czcionki o stałej szerokości w edytorze promptów, co jest przydatne przy kodzie i szablonach.",
     tipQuickGridHoverOnly: "Kontrolka rozmiaru siatki w nagłówku pojawia się tylko po najechaniu na nagłówek, aby pasek narzędzi był mniej zatłoczony.",

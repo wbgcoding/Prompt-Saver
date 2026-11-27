@@ -302,7 +302,7 @@ export default {
     snipOcrNoLang: "Aucune langue d'OCR n'est installée. Ouvrez « Gérer les langues de reconnaissance de texte » dans le menu expert, puis réessayez.",
     tipStoreFiles: "Copie les fichiers joints dans le dossier de données de l'application au lieu d'enregistrer seulement le chemin.",
     tipVarDefaults: "Mémorise la dernière valeur saisie pour un espace réservé et la propose à nouveau la fois suivante.",
-    tipLengthCounter: "Affiche les caractères, les mots et une estimation du nombre de tokens sous l'éditeur.",
+    tipLengthCounter: "Affiche le nombre de caractères et de mots pendant la saisie.",
     tipPromptHistory: "Conserve les versions précédentes d'un prompt pour les prévisualiser et les restaurer.",
     tipEditorMonospace: "Utilise une police à chasse fixe dans l'éditeur de prompts, pratique pour le code et les modèles.",
     tipQuickGridHoverOnly: "N'affiche le réglage de la taille de la grille dans la barre supérieure que lorsque vous pointez la barre supérieure.",

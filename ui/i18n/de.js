@@ -303,7 +303,7 @@ export default {
     snipOcrNoLang: "Es ist keine OCR-Sprache installiert. Öffne „Sprachen der Texterkennung verwalten“ im Expertenmenü und versuche es erneut.",
     tipStoreFiles: "Kopiert angehängte Dateien in den Datenordner der App, statt nur den Pfad zu speichern.",
     tipVarDefaults: "Merkt sich den zuletzt eingegebenen Wert eines Platzhalters und schlägt ihn beim nächsten Mal wieder vor.",
-    tipLengthCounter: "Zeigt Zeichen, Wörter und geschätzte Tokens unter dem Editor.",
+    tipLengthCounter: "Zeigt beim Tippen die Anzahl der Zeichen und Wörter.",
     tipPromptHistory: "Behält frühere Versionen eines Prompts zum Ansehen und Wiederherstellen.",
     tipEditorMonospace: "Nutzt im Editor eine Schrift mit fester Zeichenbreite, praktisch für Code und Vorlagen.",
     tipQuickGridHoverOnly: "Zeigt den Regler für die Rastergröße in der oberen Leiste nur, solange der Zeiger auf der oberen Leiste liegt.",

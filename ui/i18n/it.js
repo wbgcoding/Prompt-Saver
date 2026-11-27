@@ -325,7 +325,7 @@ export default {
     snipOcrNoLang: "Nessuna lingua OCR installata. Apri Gestisci lingue di riconoscimento testo nel menu esperti, quindi riprova.",
     tipStoreFiles: "Copia i file allegati nella cartella dati dell'app invece di salvare solo il percorso.",
     tipVarDefaults: "Ricorda l'ultimo valore digitato per un segnaposto e lo ripropone la volta successiva.",
-    tipLengthCounter: "Mostra caratteri, parole e un conteggio stimato di token sotto l'editor.",
+    tipLengthCounter: "Mostra il numero di caratteri e parole mentre scrivi.",
     tipPromptHistory: "Conserva le versioni precedenti di un prompt per poterle vedere e ripristinare.",
     tipEditorMonospace: "Usa un carattere a spaziatura fissa nell'editor dei prompt, utile per codice e modelli.",
     tipQuickGridHoverOnly: "Il controllo delle dimensioni della griglia nell'intestazione appare solo quando la punti, per una barra più ordinata.",
