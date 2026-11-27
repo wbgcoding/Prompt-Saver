@@ -530,11 +530,11 @@ select.modal-input { padding-right: 30px; }
 .expert-custom .stat-cards { margin-top: 2px; }
 
 /* Usage statistics dashboard. */
-.stat-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+.stat-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.57142857rem, 1fr)); gap: 10px; }
 /* Fixed column counts so the grids come out as full rows (backup overview 4, the
    statistics figures 2x4) instead of a ragged last row. Narrow windows fall back to the
    auto-fit above. */
-@media (min-width: 640px) {
+@container setm (min-width: 40rem) {
   #backup-panel .stat-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   #stats-panel .stat-cards { grid-template-columns: repeat(var(--stat-cols, 4), minmax(0, 1fr)); }
 }
