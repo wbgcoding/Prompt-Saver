@@ -1872,7 +1872,7 @@ export default {
     // --- remembered unfinished video edits ---
     flagEditStateKeep: "Reține editările video nefinalizate",
     valEditStateKeepDays: "Păstrează editările nefinalizate timp de",
-    tipEditStateKeep: "Reține tăieturile și suprapunerile pe care nu le-ați exportat încă, astfel încât închiderea accidentală a editorului video să nu le piardă. Redeschiderea aceleiași înregistrări oferă posibilitatea de a continua de unde ați rămas.",
+    tipEditStateKeep: "Reține tăieturile și suprapunerile pe care nu le-ai exportat încă, astfel încât închiderea accidentală a editorului video să nu le piardă. Redeschiderea aceleiași înregistrări oferă posibilitatea de a continua de unde ai rămas.",
     tipEditStateKeepDays: "Editările nefinalizate mai vechi de această perioadă sunt șterse automat. Valoarea zero le păstrează permanent.",
     editStateRestoreTitle: "Continui de unde ai rămas?",
     editStateRestoreMsg: "Această înregistrare are modificări nefinalizate din sesiunea anterioară ({count}). Continui editarea sau începi de la capăt?",
