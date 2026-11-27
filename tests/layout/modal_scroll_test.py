@@ -278,8 +278,8 @@ def build_page(out_dir: Path, n_rows: int = 8, name: str = "modal.html", vars_op
     return page
 
 
-# 80: two-column colour grid in the theme editor: a narrow window falls back to one
-# column (auto-fit), a wide one gets two, and Save must stay reachable either way.
+# 80: the theme editor's colour list (two rows and a hint): a narrow window falls back to one
+# column (auto-fit), a wide one puts the rows side by side, and Save must stay reachable either way.
 THEME_SIZES = [(520, 600), (900, 600)]
 MEASURE_THEME = """
 function measure() {
@@ -310,8 +310,7 @@ requestAnimationFrame(() => requestAnimationFrame(() => {
 """
 
 
-def build_theme_page(out_dir: Path, name: str = "theme.html", n_groups: int = 4, rows_per_group: int = 5,
-                     lang: str = "en") -> Path:
+def build_theme_page(out_dir: Path, name: str = "theme.html", lang: str = "en") -> Path:
     if not (out_dir / "styles").exists():
         shutil.copytree(STYLES, out_dir / "styles")
     txt = strings(lang)
@@ -319,22 +318,17 @@ def build_theme_page(out_dir: Path, name: str = "theme.html", n_groups: int = 4,
     def L(key: str) -> str:
         return escape(txt[key])
 
-    # The colour rows carry the real token names, cycled to fill the grid; their
-    # length is what a narrow column has to cope with.
-    groups = ["themeGroupBg", "themeGroupSurface", "themeGroupText", "themeGroupAccent"]
-    names = ["themeVarBg", "themeVarSurface", "themeVarSurface2", "themeVarFg", "themeVarMuted",
-             "themeVarAccent", "themeVarAccentFg", "themeVarBorder", "themeVarDanger"]
+    # The two colour rows (background, accent) carry the real texts; their length is what a
+    # narrow column has to cope with. The hint line below them is the longest text of the list.
+    names = ["themeVarBg", "themeVarAccent"]
     rows = "\n".join(
-        f'<div class="theme-var-group">{L(groups[g % len(groups)])}</div>' + "\n".join(
-            f'<div class="theme-var-row">'
-            f'<span class="theme-var-name">{L(names[(g * rows_per_group + i) % len(names)])}</span>'
-            f'<button type="button" class="theme-swatch"></button>'
-            f'<input type="text" class="modal-input theme-hex" value="#336699">'
-            f'<button type="button" class="icon-btn theme-var-reset" disabled></button></div>'
-            for i in range(rows_per_group)
-        )
-        for g in range(n_groups)
-    )
+        f'<div class="theme-var-row">'
+        f'<span class="theme-var-name">{L(name)}</span>'
+        f'<button type="button" class="theme-swatch"></button>'
+        f'<input type="text" class="modal-input theme-hex" value="#336699">'
+        f'<button type="button" class="icon-btn theme-var-reset" disabled></button></div>'
+        for name in names
+    ) + f'\n<div class="theme-var-hint">{L("themeDerivedHint")}</div>'
     html = f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8">
 {MAIN_LINKS}<style>body{{margin:0}}</style></head><body>
 <div id="theme-modal" class="overlay" role="dialog" aria-modal="true"><div class="modal modal-narrow">
@@ -466,9 +460,9 @@ def main() -> int:
                 if not ok:
                     failed += 1
 
-            # 80: theme editor colour grid: one column on a narrow window, two on a wide
-            # one, Save reachable either way. The colour names are the widest thing in a
-            # column, so the fallback has to hold in a wordy language as well.
+            # 80: theme editor colour list: one column on a narrow window, two on a wide one,
+            # Save reachable either way. The colour names and the hint are the widest texts,
+            # so the fallback has to hold in a wordy language as well.
             theme_page = build_theme_page(tmp, name=f"theme-{lang}.html", lang=lang)
             for size in THEME_SIZES:
                 r = measure(browser, tmp, theme_page, size)

@@ -5,7 +5,7 @@
 --size, --lang, --theme and --scale take a comma list and shoot every combination;
 `--lang all` and `--theme all` mean every UI language and every built-in theme.
 
-A surface is `main`, `settings`, `settings_end`, `expert`, `library`, `history`,
+A surface is `main`, `settings`, `settings_end`, `themeedit`, `expert`, `library`, `history`,
 `library_pins`, `tilemenu`, `editor`, `editor_long`, `editor_tags`, `editor_adv`, `folder`, `folders_mix`, `folders_mix_small`, `help`, `help_capture`, `backup`, `recresult`, `snipedit`, `snipdraw`, `snipsel`, `snipcrop`, `snip_edit_ocr`, `sniptext`, `sniptextsel`, or another
 page such as `video.html` (`video.html:vehelp_cut` shoots the help dialog at one section).
 A group (`@settings`, `@library`, `@tiles`, `@recording`, `@snip`) shoots its surfaces.
@@ -136,6 +136,7 @@ ACTS = {
     "whisper_models_dl": "SETTINGS.ui_flags.voice = true; window.__WHISPER_HAVE__ = ['small']; window.__WHISPER_GATE__ = []; " + OPEN_WHISPER + " [...document.querySelectorAll('#whisper-models-body .whisper-card')].find((c) => c.dataset.model === 'turbo').querySelector('button').click(); await sleep(300); $('confirm-ok').click(); await sleep(500);",
     "whisper_models_nocpu": "SETTINGS.ui_flags.voice = true; window.__WHISPER_SUPPORTED__ = false; " + OPEN_WHISPER,
     "expert_system": "$('gear').click(); await sleep(300); $('expert-open').click(); await sleep(400); [...document.querySelectorAll('#expert-tabs-bar .expert-tab')].at(-1).click(); await sleep(300); $('expert-flags').scrollTop = 1e6; await sleep(200);",
+    "themeedit": "$('gear').click(); await sleep(300); const tsel = $('theme-select'); tsel.value = '__theme-editor'; tsel.dispatchEvent(new Event('change', { bubbles: true })); await sleep(500);",
     "expert_end": "$('gear').click(); await sleep(300); $('expert-open').click(); await sleep(400); $('expert-flags').scrollTop = 1e6; await sleep(200);",
     **{f"expert_t{i}": "$('gear').click(); await sleep(300); $('expert-open').click(); await sleep(400); [...document.querySelectorAll('#expert-tabs-bar .expert-tab')][" + str(i) + "].click(); await sleep(300);" for i in range(6)},
     "library": "$('library-btn').click(); await sleep(400);",
@@ -241,7 +242,7 @@ ACTS = {
 }
 # Area groups, so a review of one area shoots only its surfaces.
 GROUPS = {
-    "@settings": ["settings", "settings_end", "expert", "expert_end", "expert_system", "expert_t0", "expert_t1", "expert_t2", "expert_t3", "expert_t4", "expert_t5", "help", "help_capture", "stats", "stats_7", "stats_365", "stats_all", "stats_off", "backup"],
+    "@settings": ["settings", "settings_end", "themeedit", "expert", "expert_end", "expert_system", "expert_t0", "expert_t1", "expert_t2", "expert_t3", "expert_t4", "expert_t5", "help", "help_capture", "stats", "stats_7", "stats_365", "stats_all", "stats_off", "backup"],
     "@library": ["library", "library_row_actions", "library_pins", "history"],
     "@tiles": ["main", "tilemenu", "movefolder", "folderpick", "editor", "editor_long", "editor_tags", "editor_tags_all", "editor_adv", "editor_rotate", "folder", "folders_mix", "folders_mix_small", "voicepop", "voicepop_changed", "voicedot"],
     "@recording": ["recresult"],

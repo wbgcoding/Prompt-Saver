@@ -7,18 +7,15 @@ import { fontStack } from "./fonts.js";
 import { fitCache } from "./tiles.js";
 import { confirmDialog } from "./dialog.js";
 import { attachSelectPicker } from "./selectpop.js";
+import { deriveTheme } from "./themeDerive.js";
 
 // ---- Helpers ----
 // Custom themes: the colour tokens of the `:root` block in main.css that a
 // custom theme may override. Everything else stays with the inherited base theme.
 export const THEME_VARS = ["bg", "surface", "surface-2", "fg", "muted", "border", "accent", "accent-fg", "danger"];
-// Editor layout: which tokens belong together, in the order they are shown.
-export const THEME_VAR_GROUPS = [
-  ["themeGroupBg", ["bg"]],
-  ["themeGroupSurface", ["surface", "surface-2", "border"]],
-  ["themeGroupText", ["fg", "muted"]],
-  ["themeGroupAccent", ["accent", "accent-fg", "danger"]],
-];
+// The two colours a theme is authored from, in the order the editor shows them. The other
+// seven tokens are derived from them (themeDerive.js) and stored with the theme.
+export const THEME_EDIT_VARS = ["bg", "accent"];
 // The built-in themes a custom theme can inherit from ("system" is not one of
 // them: it has no rules of its own). Order matches the settings dropdown.
 export const BUILTIN_THEMES = ["light", "dark", "programmer", "neon", "cyberpunk", "ocean"];
@@ -124,11 +121,7 @@ export const THEME_LABELS = {
   light: "themeLight", dark: "themeDark", programmer: "themeProgrammer", neon: "themeNeon",
   cyberpunk: "themeCyberpunk", ocean: "themeOcean",
 };
-export const THEME_VAR_LABELS = {
-  bg: "themeVarBg", surface: "themeVarSurface", "surface-2": "themeVarSurface2",
-  fg: "themeVarFg", muted: "themeVarMuted", border: "themeVarBorder",
-  accent: "themeVarAccent", "accent-fg": "themeVarAccentFg", danger: "themeVarDanger",
-};
+export const THEME_VAR_LABELS = { bg: "themeVarBg", accent: "themeVarAccent" };
 
 // The theme tokens are authored as hex or rgba(), and a color picker needs hex.
 // Alpha is dropped: only a value the user actually overrides is ever stored.
@@ -294,20 +287,24 @@ export function renderThemeEditor() {
   renderThemeVars();
 }
 
+// Repaint callbacks of the rows on screen: setting one colour re-derives the stored palette,
+// so both rows have to follow without being rebuilt (the hex field being typed in keeps focus).
+let themeRowPainters = [];
+const paintThemeRows = () => themeRowPainters.forEach((paint) => paint());
+
 export function renderThemeVars() {
   const box = $("theme-edit-vars");
   box.innerHTML = "";
+  themeRowPainters = [];
   const defaults = baseThemeColors(themeDraft.base);
-  for (const [groupKey, keys] of THEME_VAR_GROUPS) {
-    const head = document.createElement("div");
-    head.className = "theme-var-group";
-    head.textContent = t(groupKey);
-    box.appendChild(head);
-    for (const key of keys) box.appendChild(themeVarRow(key, defaults[key]));
-  }
+  for (const key of THEME_EDIT_VARS) box.appendChild(themeVarRow(key, defaults[key], defaults));
+  const hint = document.createElement("div");
+  hint.className = "theme-var-hint";
+  hint.textContent = t("themeDerivedHint");
+  box.appendChild(hint);
 }
 
-export function themeVarRow(key, fallback) {
+export function themeVarRow(key, fallback, defaults = {}) {
   const row = document.createElement("div");
   row.className = "theme-var-row";
   const name = document.createElement("span");
@@ -338,15 +335,19 @@ export function themeVarRow(key, fallback) {
     row.classList.toggle("overridden", overridden);
     reset.disabled = !overridden;
   };
+  // Both authored colours (the base theme's own where one is not set yet) give the whole palette.
   const setVar = (value) => {
-    themeDraft.vars[key] = value;
-    paint();
+    const bg = key === "bg" ? value : themeDraft.vars.bg || defaults.bg;
+    const accent = key === "accent" ? value : themeDraft.vars.accent || defaults.accent;
+    themeDraft.vars = deriveTheme(bg, accent);
+    paintThemeRows();
     previewThemeDraft();
   };
+  // Back to the base theme: the derived colours go with the two authored ones.
   const clearVar = () => {
-    delete themeDraft.vars[key];
+    themeDraft.vars = {};
     hex.value = fallback;
-    paint();
+    paintThemeRows();
     previewThemeDraft();
   };
 
@@ -367,6 +368,7 @@ export function themeVarRow(key, fallback) {
     paint();
   });
   reset.addEventListener("click", clearVar);
+  themeRowPainters.push(paint);
   paint();
   row.append(name, swatch, hex, reset);
   return row;

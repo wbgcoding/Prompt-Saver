@@ -102,9 +102,9 @@ SECTION = """\
       out.errors.push('the theme editor did not open');
     } else {
       const rows = [...document.querySelectorAll('#theme-edit-vars .theme-var-row')];
-      if (rows.length !== 9) out.errors.push('the theme editor shows ' + rows.length + ' colour rows instead of 9');
-      if (document.querySelectorAll('#theme-edit-vars .theme-var-group').length !== 4) {
-        out.errors.push('the theme colours are not split into four groups');
+      if (rows.length !== 2) out.errors.push('the theme editor shows ' + rows.length + ' colour rows instead of 2');
+      if (!document.querySelector('#theme-edit-vars .theme-var-hint')) {
+        out.errors.push('the theme editor has no hint about the derived colours');
       }
       const hex = rows[0] && rows[0].querySelector('.theme-hex');
       if (!hex) {
@@ -141,19 +141,23 @@ SECTION = """\
       }
       // 277: a custom theme's own --muted must re-derive the select chevron too,
       // not just apply directly like the other colour tokens (a data-URI SVG
-      // cannot hold a var(), so this is its own derivation path). Re-queries the
-      // rows fresh -- the earlier revert rebuilt them, so `rows` above is stale.
+      // cannot hold a var(), so this is its own derivation path). The muted colour is
+      // derived from the background now, so setting the background moves it. Re-queries
+      // the rows fresh -- the earlier revert rebuilt them, so `rows` above is stale.
       {
         const freshRows = [...document.querySelectorAll('#theme-edit-vars .theme-var-row')];
-        const mutedHex = freshRows[5] && freshRows[5].querySelector('.theme-hex');
-        if (!mutedHex) {
-          out.errors.push('the muted colour row is missing');
+        const bgHex = freshRows[0] && freshRows[0].querySelector('.theme-hex');
+        if (!bgHex) {
+          out.errors.push('the background colour row is missing');
         } else {
-          mutedHex.value = '#334455';
-          mutedHex.dispatchEvent(new Event('input', { bubbles: true }));
+          bgHex.value = '#334455';
+          bgHex.dispatchEvent(new Event('input', { bubbles: true }));
           await sleep(120);
-          const chevron = getComputedStyle(document.documentElement).getPropertyValue('--select-chevron');
-          if (!/334455/i.test(chevron)) {
+          const rootStyle = getComputedStyle(document.documentElement);
+          const muted = rootStyle.getPropertyValue('--muted').trim().replace('#', '');
+          if (!/^[0-9a-f]{6}$/i.test(muted)) out.errors.push('the muted colour was not derived from the background: ' + muted);
+          const chevron = rootStyle.getPropertyValue('--select-chevron');
+          if (!muted || !chevron.toLowerCase().includes(muted.toLowerCase())) {
             out.errors.push('a custom theme muted colour does not re-derive the select chevron: ' + chevron);
           }
           await click('theme-edit-revert');
