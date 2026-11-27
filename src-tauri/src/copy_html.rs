@@ -222,7 +222,16 @@ pub(crate) fn markdown_to_html(text: &str) -> Option<String> {
                 out.push(format!("<{want}>"));
                 list = want;
             }
-            out.push(format!("<li>{}</li>", inline(&item[1])));
+            // Task list markers become check boxes; plain HTML has no list syntax for them.
+            let body = &item[1];
+            let (mark, rest) = if let Some(rest) = body.strip_prefix("[ ] ") {
+                ("\u{2610} ", rest)
+            } else if let Some(rest) = body.strip_prefix("[x] ").or_else(|| body.strip_prefix("[X] ")) {
+                ("\u{2611} ", rest)
+            } else {
+                ("", body)
+            };
+            out.push(format!("<li>{mark}{}</li>", inline(rest)));
             continue;
         }
         flush(&mut out, &mut para, &mut quote, &mut list, 6);

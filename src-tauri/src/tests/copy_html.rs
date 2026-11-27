@@ -97,3 +97,12 @@ fn a_plain_copy_puts_text_only_on_the_clipboard() {
     assert_eq!(read_back, text);
     assert!(!html_on_clipboard(), "plain text carries no HTML format");
 }
+
+#[test]
+fn task_list_markers_become_check_boxes() {
+    let html = markdown_to_html("- [ ] open\n- [x] done\n- plain").unwrap();
+    assert!(html.contains("<li>\u{2610} open</li>"), "{html}");
+    assert!(html.contains("<li>\u{2611} done</li>"), "{html}");
+    assert!(html.contains("<li>plain</li>"), "{html}");
+    assert!(!html.contains("[ ]") && !html.contains("[x]"), "{html}");
+}
