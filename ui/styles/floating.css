@@ -905,7 +905,7 @@ body.tray-menu-body {
 }
 #rows { display: flex; flex: none; flex-direction: column; }
 .tray-menu-search {
-  flex: 0 0 30px;
+  flex: 0 0 calc(30px * var(--text-scale, 1));
   box-sizing: border-box;
   margin: 0 10px;
   padding: 0 8px;
@@ -920,7 +920,7 @@ body.tray-menu-body {
 .tray-menu-search:focus { outline: none; border-bottom-color: var(--pill-bg, var(--menu-fg)); }
 .tray-menu-search::placeholder { color: var(--menu-fg); opacity: 0.5; }
 .tray-menu-head {
-  flex: 0 0 22px;
+  flex: 0 0 calc(22px * var(--text-scale, 1));
   box-sizing: border-box;
   padding: 4px 14px 2px;
   font-size: 0.85714286rem;
@@ -931,7 +931,7 @@ body.tray-menu-body {
 }
 .tray-menu-row {
   display: flex;
-  flex: 0 0 30px;
+  flex: 0 0 calc(30px * var(--text-scale, 1));
   box-sizing: border-box;
   align-items: center;
   gap: 8px;

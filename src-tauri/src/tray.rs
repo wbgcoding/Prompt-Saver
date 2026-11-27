@@ -628,17 +628,21 @@ pub(crate) fn tray_open_prep_from_store(store: &Store, phase: Option<RecPhase>) 
 
 // Pure, so the row/header/separator arithmetic stays testable without an app
 // handle: mirrors tray_plan's own reasoning for why it takes plain data.
-pub(crate) fn tray_window_logical_height(plan: &TrayWinPlan) -> f64 {
+// The rows, headers and the filter row grow with the Windows text size (`text_scale`, 1.0 at
+// 100 %), as the stylesheet does; the card padding and the separator lines stay as they are.
+pub(crate) fn tray_window_logical_height(plan: &TrayWinPlan, text_scale: f64) -> f64 {
+    let row = TRAY_WIN_ROW_H * text_scale;
+    let head = TRAY_WIN_HEAD_H * text_scale;
     // show + quit always present, with the separator between them
-    let mut logical_h = TRAY_WIN_CHROME + 2.0 * TRAY_WIN_ROW_H + TRAY_WIN_SEP_H;
+    let mut logical_h = TRAY_WIN_CHROME + 2.0 * row + TRAY_WIN_SEP_H;
     if plan.search_on {
-        logical_h += TRAY_WIN_ROW_H; // the filter row at the very top
+        logical_h += row; // the filter row at the very top
     }
     if !plan.rec_entries.is_empty() {
-        logical_h += plan.rec_entries.len() as f64 * TRAY_WIN_ROW_H + TRAY_WIN_SEP_H;
+        logical_h += plan.rec_entries.len() as f64 * row + TRAY_WIN_SEP_H;
     }
     for s in &plan.sections {
-        logical_h += TRAY_WIN_HEAD_H + s.entries.len() as f64 * TRAY_WIN_ROW_H + TRAY_WIN_SEP_H;
+        logical_h += head + s.entries.len() as f64 * row + TRAY_WIN_SEP_H;
     }
     logical_h
 }
@@ -649,14 +653,21 @@ pub(crate) fn tray_window_logical_height(plan: &TrayWinPlan) -> f64 {
 // Capped to the work area with an 8px margin so it never sits flush against the edge;
 // floating.css makes the card scroll once content no longer fits. Split out of
 // tray_window_rect so the cap math is testable without an AppHandle.
-pub(crate) fn tray_window_capped_height(plan: &TrayWinPlan, work_h: f64, dpi: f64) -> f64 {
-    (tray_window_logical_height(plan) * dpi).min((work_h - 8.0 * dpi).max(TRAY_WIN_ROW_H * dpi))
+pub(crate) fn tray_window_capped_height(plan: &TrayWinPlan, work_h: f64, dpi: f64, text_scale: f64) -> f64 {
+    (tray_window_logical_height(plan, text_scale) * dpi).min((work_h - 8.0 * dpi).max(TRAY_WIN_ROW_H * text_scale * dpi))
+}
+
+// The window width: the 240 px card at 100 % text size, wider as the text grows, held inside the
+// work area with the same 8 px margin.
+pub(crate) fn tray_window_width(work_w: f64, dpi: f64, text_scale: f64) -> f64 {
+    (TRAY_WIN_W * text_scale * dpi).min((work_w - 8.0 * dpi).max(TRAY_WIN_W * dpi))
 }
 
 pub(crate) fn tray_window_rect(app: &AppHandle, plan: &TrayWinPlan) -> Rect {
     let (work, dpi, cursor) = work_and_dpi_at_cursor(app);
-    let w = TRAY_WIN_W * dpi;
-    let h = tray_window_capped_height(plan, work.h, dpi);
+    let text_scale = current_text_scale();
+    let w = tray_window_width(work.w, dpi, text_scale);
+    let h = tray_window_capped_height(plan, work.h, dpi, text_scale);
     let (x, y) = clamp_to_work(work, w, h, cursor.x, cursor.y);
     Rect { x, y, w, h }
 }

@@ -329,7 +329,7 @@ fn tray_window_height_accounts_for_every_row_header_and_separator() {
     // No sections at all: just the two terminal rows with the separator between
     // them, plus the card's own padding.
     let empty = TrayWinPlan { rec_entries: Vec::new(), sections: Vec::new(), show_label: "Show".into(), quit_label: "Quit".into(), search_on: false, search_ph: String::new() };
-    assert_eq!(tray_window_logical_height(&empty), TRAY_WIN_CHROME + 2.0 * TRAY_WIN_ROW_H + TRAY_WIN_SEP_H);
+    assert_eq!(tray_window_logical_height(&empty, 1.0), TRAY_WIN_CHROME + 2.0 * TRAY_WIN_ROW_H + TRAY_WIN_SEP_H);
 
     // One section, two entries: its own header, both rows, and the one separator
     // that always follows a section (matching push_tray_section's native shape).
@@ -342,7 +342,7 @@ fn tray_window_height_accounts_for_every_row_header_and_separator() {
         search_ph: String::new(),
     };
     let want_one = TRAY_WIN_CHROME + 2.0 * TRAY_WIN_ROW_H + TRAY_WIN_SEP_H + TRAY_WIN_HEAD_H + 2.0 * TRAY_WIN_ROW_H + TRAY_WIN_SEP_H;
-    assert_eq!(tray_window_logical_height(&one_section), want_one);
+    assert_eq!(tray_window_logical_height(&one_section, 1.0), want_one);
 
     // Two sections must each add their own header, rows and separator: never
     // shared, since the native menu (push_tray_section) never shares one either.
@@ -361,7 +361,7 @@ fn tray_window_height_accounts_for_every_row_header_and_separator() {
         + 2.0 * TRAY_WIN_ROW_H + TRAY_WIN_SEP_H // show + quit and the line between them
         + (TRAY_WIN_HEAD_H + 1.0 * TRAY_WIN_ROW_H + TRAY_WIN_SEP_H) // 1-entry section
         + (TRAY_WIN_HEAD_H + 3.0 * TRAY_WIN_ROW_H + TRAY_WIN_SEP_H); // 3-entry section
-    assert_eq!(tray_window_logical_height(&two_sections), want_two);
+    assert_eq!(tray_window_logical_height(&two_sections, 1.0), want_two);
 }
 
 #[test]
@@ -380,7 +380,7 @@ fn tray_window_height_adds_one_row_for_search_when_on() {
     };
     let with_search = TrayWinPlan { search_on: true, ..base.clone() };
     assert_eq!(
-        tray_window_logical_height(&with_search) - tray_window_logical_height(&base),
+        tray_window_logical_height(&with_search, 1.0) - tray_window_logical_height(&base, 1.0),
         TRAY_WIN_ROW_H,
         "turning the search row on must add exactly one row of height, no more"
     );
@@ -403,15 +403,15 @@ fn tray_window_capped_height_never_exceeds_the_work_area() {
         search_ph: String::new(),
     };
     let dpi = 1.5;
-    let uncapped = tray_window_logical_height(&full) * dpi;
+    let uncapped = tray_window_logical_height(&full, 1.0) * dpi;
     let small_work_h = 680.0 * dpi; // a real reported 1366x768@150% work-area height
-    let h = tray_window_capped_height(&full, small_work_h, dpi);
+    let h = tray_window_capped_height(&full, small_work_h, dpi, 1.0);
     assert!(uncapped > small_work_h, "the fixture must actually be taller than the work area, or this test proves nothing");
     assert!(h <= small_work_h, "the window must never be sized past the work area it opens in: got {h}, work area {small_work_h}");
     assert!(h > 0.0, "must still leave a usable window, not collapse to nothing");
 
     // A tall enough monitor must not clip content that would otherwise fit.
-    let roomy = tray_window_capped_height(&full, 2000.0, dpi);
+    let roomy = tray_window_capped_height(&full, 2000.0, dpi, 1.0);
     assert_eq!(roomy, uncapped, "plenty of room must not shrink the window below its real content height");
 }
 
@@ -588,4 +588,28 @@ fn the_tray_inputs_skip_the_plan_for_the_custom_window() {
 fn the_portuguese_recording_tooltip_is_brazilian() {
     assert_eq!(tray_recording_label("pt"), "Gravando…");
     assert_eq!(tray_recording_label("xx"), "Recording…");
+}
+
+#[test]
+fn the_tray_window_grows_with_the_windows_text_size() {
+    let entry = |id: &str| TrayWinEntry { id: id.into(), label: id.into(), kind: "text".into(), color: String::new() };
+    let plan = TrayWinPlan {
+        rec_entries: Vec::new(),
+        sections: vec![TrayWinSection { title: "Favorites".into(), entries: (0..3).map(|i| entry(&i.to_string())).collect() }],
+        show_label: "Show".into(),
+        quit_label: "Quit".into(),
+        search_on: true,
+        search_ph: String::new(),
+    };
+    // 150 % text: every row, the header and the filter row are 1.5 times as tall, the card padding
+    // and the separators are not (one section: head + 3 rows, a search row, show and quit rows).
+    let rows = 2.0 + 3.0 + 1.0;
+    let want = TRAY_WIN_CHROME + 2.0 * TRAY_WIN_SEP_H + 1.5 * (rows * TRAY_WIN_ROW_H + TRAY_WIN_HEAD_H);
+    assert!((tray_window_logical_height(&plan, 1.5) - want).abs() < 1e-9);
+    assert!(tray_window_logical_height(&plan, 2.25) > tray_window_logical_height(&plan, 1.5));
+    // Wider with the text too, but never past the work area.
+    assert_eq!(tray_window_width(1920.0, 1.0, 1.0), TRAY_WIN_W);
+    assert_eq!(tray_window_width(1920.0, 1.0, 1.5), TRAY_WIN_W * 1.5);
+    assert!(tray_window_width(300.0, 1.0, 2.25) <= 292.0);
+    assert!(tray_window_width(100.0, 1.0, 2.25) >= TRAY_WIN_W, "a tiny work area still keeps the base width");
 }

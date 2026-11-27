@@ -61,12 +61,20 @@ pub(crate) fn work_and_dpi_at_cursor(app: &AppHandle) -> (Rect, f64, PhysicalPos
     (work, dpi, cursor)
 }
 
+// The launcher box in physical pixels: the 560x420 card grows with the Windows text size so the
+// same number of rows and the footer fit the larger text, held inside the work area.
+pub(crate) fn launcher_size(work_w: f64, work_h: f64, dpi: f64, text_scale: f64) -> (f64, f64) {
+    let margin = 16.0 * dpi;
+    let w = (LAUNCHER_WIN_W * text_scale * dpi).min((work_w - margin).max(1.0));
+    let h = (LAUNCHER_WIN_H * text_scale * dpi).min((work_h - margin).max(1.0));
+    (w, h)
+}
+
 // Centred horizontally on the cursor's monitor, in the upper third like a quick launcher:
 // a search box at screen centre reads as a dialog, not a launcher.
 pub(crate) fn launcher_rect(app: &AppHandle) -> Rect {
     let (work, dpi, _cursor) = work_and_dpi_at_cursor(app);
-    let w = LAUNCHER_WIN_W * dpi;
-    let h = LAUNCHER_WIN_H * dpi;
+    let (w, h) = launcher_size(work.w, work.h, dpi, current_text_scale());
     let x = work.x + (work.w - w) / 2.0;
     let y = work.y + (work.h - h) * 0.28;
     let (x, y) = clamp_to_work(work, w, h, x, y);

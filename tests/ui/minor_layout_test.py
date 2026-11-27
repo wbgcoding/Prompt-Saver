@@ -11,6 +11,10 @@ Boots the real index.html against tests/ui/tauri_stub.js in headless Chromium an
   * expert menu search field at 680 px (German): the whole placeholder is visible,
   * large Windows text (1.5) at 680x460: the settings dialog stays in the window and the
     backup overview cards do not clip their values,
+  * Windows text 100/150/225 %: the main grid keeps tile titles inside their tiles and the header
+    title uncut; the launcher (560x420 grown by the factor) shows its search field, four whole
+    rows and the key hints; the tray menu (sized like the backend sizes it) neither scrolls nor
+    cuts a row,
   * settings System section at 680 px: one line, every item centred on it,
   * expert menu cards: two grid tracks at 880 px, one at 680 px, groups drawn as cards,
   * grid tile names at 880x600 and 680x460: every name of the demo tiles shares one font
@@ -448,6 +452,119 @@ TEXT_SCALE = """
 </script>
 """
 
+# Large Windows text in a window as small as the app lets it get (the minimum grows by 60 % of the
+# extra text size): with the examples banner up, the tile rows keep a height a title fits in and no
+# tile name is cut at the bottom; whatever does not fit scrolls.
+TEXT_SCALE_GRID = """
+<script>
+(async () => {""" + COMMON + """
+  try {
+    const ts = __TS__;
+    document.documentElement.style.setProperty('--text-scale', String(ts));
+    await until(() => document.querySelectorAll('#grid .tile[data-id] .tile-name').length > 3);
+    $('examples-banner').classList.remove('hidden');
+    // Six rows: more than the window has room for at a large text size.
+    $('qg-rows').dispatchEvent(new Event('focus'));
+    $('qg-rows').value = '6';
+    $('qg-rows').dispatchEvent(new Event('blur'));
+    await sleep(1200);
+    const wrap = document.querySelector('.grid-wrap');
+    const cells = [...document.querySelectorAll('#grid .cell')];
+    const minH = Math.min(...cells.map((c) => c.getBoundingClientRect().height));
+    info.push('ts ' + ts + ' ' + innerWidth + 'x' + innerHeight + ' cell height ' + Math.round(minH) + ' wrap ' + wrap.scrollHeight + '/' + wrap.clientHeight);
+    // A line of tile text is ~1.3 em at the tile font (15px) and the tile has 6px padding.
+    // (At 100 % the rows keep sharing the height as before: the control case checks the text only.)
+    if (ts > 1 && minH < 15 * 1.3 * 2 + 12) errs.push('text-scale grid: the tile rows are squeezed to ' + Math.round(minH) + 'px at text size ' + ts);
+    for (const t of document.querySelectorAll('#grid .tile[data-id]')) {
+      const n = t.querySelector('.tile-name');
+      if (!n || t.classList.contains('has-image')) continue;
+      const rg = document.createRange();
+      rg.selectNodeContents(n);
+      const box = t.getBoundingClientRect();
+      for (const q of rg.getClientRects()) {
+        if (q.bottom > box.bottom + 1 || q.top < box.top - 1) errs.push('text-scale grid: "' + n.textContent.trim() + '" leaves its tile (' + Math.round(q.top) + '..' + Math.round(q.bottom) + ' of ' + Math.round(box.top) + '..' + Math.round(box.bottom) + ')');
+      }
+    }
+    const title = document.querySelector('.brand .title');
+    if (title && title.scrollHeight > title.clientHeight + 1) errs.push('text-scale grid: the header title is cut at its bottom (' + title.scrollHeight + ' > ' + title.clientHeight + ')');
+    const ex = document.getElementById('examples-banner').getBoundingClientRect();
+    if (ex.right > innerWidth + 1) errs.push('text-scale grid: the banner leaves the window');
+  } catch (e) { errs.push('probe: ' + e.message); }
+  finish();
+})();
+</script>
+"""
+
+# The quick launcher in the window the backend gives it at a Windows text size (560x420 logical,
+# grown by the factor): the search field, at least four result rows and the key hints all sit
+# inside the window, and the result list is what scrolls.
+LAUNCHER_FIT = """
+<script>
+(async () => {""" + COMMON + """
+  try {
+    const ts = __TS__;
+    document.documentElement.style.setProperty('--text-scale', String(ts));
+    await until(() => document.querySelectorAll('.launcher-row').length > 3 && document.getElementById('keys').textContent.trim());
+    await sleep(400);
+    const card = document.getElementById('card').getBoundingClientRect();
+    const keys = document.getElementById('keys').getBoundingClientRect();
+    const search = document.getElementById('search').getBoundingClientRect();
+    info.push('ts ' + ts + ' ' + innerWidth + 'x' + innerHeight + ' card ' + Math.round(card.top) + '..' + Math.round(card.bottom) + ' keys ' + Math.round(keys.top) + '..' + Math.round(keys.bottom));
+    if (card.bottom > innerHeight + 1 || card.right > innerWidth + 1) errs.push('launcher: the card leaves the window at text size ' + ts);
+    if (keys.bottom > card.bottom + 1 || keys.height < 8) errs.push('launcher: the key hints are cut off at text size ' + ts);
+    if (search.height < 14 * ts) errs.push('launcher: the search field is squeezed to ' + Math.round(search.height) + 'px');
+    const list = document.getElementById('results').getBoundingClientRect();
+    const rows = [...document.querySelectorAll('.launcher-row')];
+    const whole = rows.filter((r) => { const q = r.getBoundingClientRect(); return q.top >= list.top - 1 && q.bottom <= list.bottom + 1; });
+    if (whole.length < 4) errs.push('launcher: only ' + whole.length + ' result rows are fully visible at text size ' + ts);
+    for (const r of rows.slice(0, 4)) {
+      const n = r.querySelector('.launcher-row-name');
+      const rg = document.createRange();
+      rg.selectNodeContents(n);
+      const box = r.getBoundingClientRect();
+      for (const q of rg.getClientRects()) if (q.bottom > box.bottom + 1) errs.push('launcher: a row title is cut at its bottom edge');
+    }
+  } catch (e) { errs.push('probe: ' + e.message); }
+  finish();
+})();
+</script>
+"""
+
+# The custom tray menu in the window the backend gives it (rows, headers and the filter row grow
+# with the factor): every row is whole, the last one (Quit) is inside the card and the card does
+# not scroll.
+TRAY_FIT = """
+<script>
+(async () => {""" + COMMON + """
+  try {
+    const ts = __TS__;
+    document.documentElement.style.setProperty('--text-scale', String(ts));
+    await until(() => document.querySelectorAll('.tray-menu-row').length > 3);
+    await sleep(400);
+    const card = document.querySelector('.tray-menu-card');
+    const cr = card.getBoundingClientRect();
+    const rows = [...document.querySelectorAll('.tray-menu-row')];
+    info.push('ts ' + ts + ' ' + innerWidth + 'x' + innerHeight + ' card ' + Math.round(cr.height) + ' scroll ' + card.scrollHeight + ' rows ' + rows.length);
+    if (card.scrollHeight > card.clientHeight + 1) errs.push('tray: the menu scrolls (' + card.scrollHeight + ' > ' + card.clientHeight + ') at text size ' + ts);
+    const last = rows[rows.length - 1].getBoundingClientRect();
+    if (last.bottom > cr.bottom + 1 || last.bottom > innerHeight + 1) errs.push('tray: the last row is cut off at text size ' + ts);
+    for (const r of rows) {
+      const q = r.getBoundingClientRect();
+      const n = r.querySelector('.tray-menu-row-name');
+      const rg = document.createRange();
+      rg.selectNodeContents(n);
+      for (const t of rg.getClientRects()) {
+        if (t.bottom > q.bottom + 1 || t.top < q.top - 1) errs.push('tray: "' + n.textContent.trim() + '" does not fit its row (' + Math.round(t.height) + ' in ' + Math.round(q.height) + ')');
+      }
+    }
+    const search = document.querySelector('.tray-menu-search');
+    if (search && search.getBoundingClientRect().height < 20 * ts) errs.push('tray: the filter row is squeezed');
+  } catch (e) { errs.push('probe: ' + e.message); }
+  finish();
+})();
+</script>
+"""
+
 # (name, probe, width, height, UI language)
 CASES = (
     ("tag-manager", TAG_MANAGER, MIN_W, 800, "de"),
@@ -456,6 +573,17 @@ CASES = (
     ("expert-search", EXPERT_SEARCH, MIN_W, 800, "de"),
     ("about", ABOUT, MIN_W, 800, "en"),
     ("text-scale", TEXT_SCALE, MIN_W, 460, "en"),
+    ("text-scale-grid-100", TEXT_SCALE_GRID.replace("__TS__", "1"), MIN_W, 460, "de"),
+    ("text-scale-grid-150", TEXT_SCALE_GRID.replace("__TS__", "1.5"), 884, 598, "de"),
+    ("text-scale-grid-225", TEXT_SCALE_GRID.replace("__TS__", "2.25"), 1190, 805, "de"),
+    # Window sizes the backend computes: launcher 560x420 and tray 240 wide, grown by the factor;
+    # the tray height for this fixture (6 rows, 2 headers, 3 separators, card padding).
+    ("launcher-fit-100", LAUNCHER_FIT.replace("__TS__", "1"), 560, 420, "de"),
+    ("launcher-fit-150", LAUNCHER_FIT.replace("__TS__", "1.5"), 840, 630, "de"),
+    ("launcher-fit-225", LAUNCHER_FIT.replace("__TS__", "2.25"), 1260, 945, "de"),
+    ("tray-fit-100", TRAY_FIT.replace("__TS__", "1"), 240, 271, "de"),
+    ("tray-fit-150", TRAY_FIT.replace("__TS__", "1.5"), 360, 383, "de"),
+    ("tray-fit-225", TRAY_FIT.replace("__TS__", "2.25"), 540, 551, "de"),
     ("expert-cards-wide", EXPERT_CARDS.replace("__TRACKS__", "2"), 880, 600, "en"),
     ("expert-cards-narrow", EXPERT_CARDS.replace("__TRACKS__", "1"), 680, 460, "en"),
     ("tile-names-wide", TILE_NAMES, 880, 600, "en"),
@@ -469,10 +597,11 @@ PRELOADS = "".join(f'<link rel="modulepreload" href="i18n/{c}.js" />' for c in L
 
 
 def run(browser, tmp, name, probe, w, h, lang):
+    source = "launcher.html" if name.startswith("launcher") else "tray.html" if name.startswith("tray") else "index.html"
     page = tmp / "ui" / f"index-{name}.html"
     pre = '<script src="tauri_stub.js"></script>' + PRELOADS + '\n<script>SETTINGS.language = "%s";</script>' % lang
     page.write_text(
-        (REPO / "ui" / "index.html").read_text(encoding="utf-8")
+        (REPO / "ui" / source).read_text(encoding="utf-8")
         .replace("<script", pre + "\n<script", 1)
         .replace("</body>", probe + "</body>"),
         encoding="utf-8")
@@ -507,6 +636,8 @@ def main():
         shutil.copytree(REPO / "ui", tmp / "ui")
         shutil.copy(HERE / "tauri_stub.js", tmp / "ui" / "tauri_stub.js")
         for name, probe, w, h, lang in CASES:
+            if sys.argv[1:] and not any(a in name for a in sys.argv[1:]):
+                continue  # `python tests/ui/minor_layout_test.py text-scale` runs the matching cases only
             errs, info = run(browser, tmp, name, probe, w, h, lang)
             print(f"-- {name} ({w}x{h}, {lang})")
             if verbose:
