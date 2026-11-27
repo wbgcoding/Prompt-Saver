@@ -147,6 +147,7 @@ export const ERROR_MSG_KEYS = {
   "nothing to cancel": "errNoRecording",
   "{source} audio is not active this recording": "errAudioNotActive",
   "export destination not recognized": "errExportDest",
+  "invalid export timeline": "errUnexpected",
   "could not read the recording": "errRecordingUnreadable",
   "ffprobe failed to read the recording": "errRecordingUnreadable",
   "ffprobe output: {e}": "errRecordingUnreadable",

@@ -363,7 +363,6 @@
     "allow-camera-abandon-recording",
     "allow-read-camera-sidecar",
     "allow-camera-screen-elapsed-ms",
-    "allow-windows-fonts-dir",
     "allow-mux-mic-track",
     "allow-generate-filmstrip",
     "allow-generate-waveform-peaks",

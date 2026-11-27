@@ -1,0 +1,75 @@
+use crate::export_graph::{av_token, parse_filter_args, parse_graph, validate_export_graph};
+use crate::video_graph::{build_graphs, path_arg, EditOp, ExportGraphs, GraphSource};
+use serde::Deserialize;
+use serde_json::json;
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Case {
+    name: String,
+    format: String,
+    copy_audio: Option<String>,
+    source: GraphSource,
+    ops: Vec<EditOp>,
+    video: Option<String>,
+    audio: Option<String>,
+}
+
+#[test]
+fn export_graphs_match_the_editor_corpus_byte_for_byte() {
+    let corpus = include_str!("../../../tests/fixtures/video_graph_corpus.json");
+    let cases: Vec<Case> = serde_json::from_str(corpus).expect("valid export graph corpus");
+    assert!(!cases.is_empty());
+    for case in cases {
+        let graphs = match case.copy_audio.as_deref() {
+            Some("mix") => ExportGraphs::copy_mix(),
+            Some("all" | "first") => ExportGraphs::default(),
+            None => build_graphs(&case.source, &case.ops, &case.format, "C:/fonts")
+                .unwrap_or_else(|error| panic!("{}: {error}", case.name)),
+            Some(mode) => panic!("unknown copy mode in corpus: {mode}"),
+        };
+        assert_eq!(graphs.video, case.video, "{} video", case.name);
+        assert_eq!(graphs.audio, case.audio, "{} audio", case.name);
+    }
+}
+
+#[test]
+fn nested_filter_options_preserve_paths_and_literal_caption_text() {
+    for path in [r"C:\Media\plain.mp4", "C:/Media/It's a clip.mp4", "D:/it''s/a'b'c.png", "E:/x/'.png"] {
+        let quoted: Vec<_> = format!("'{}'[out]", path_arg(path)).chars().collect();
+        let option: Vec<_> = av_token(&quoted, &mut 0, &['[']).chars().collect();
+        let mut end = 0;
+        assert_eq!(av_token(&option, &mut end, &[':']), path.replace('\\', "/"));
+        assert_eq!(end, option.len());
+    }
+
+    let source = serde_json::from_value(json!({"durationMs": 1000, "width": 640, "height": 480, "fps": 30})).unwrap();
+    for caption in ["   Step 1", "Step 1   ", "  both  ", "a: b", "C:\\x  ", "\t", ""] {
+        let op = serde_json::from_value(json!({
+            "type": "text", "startMs": 0, "endMs": 1000, "x": 12, "y": 32,
+            "fontPx": 18, "color": "#ffffff", "text": caption,
+        })).unwrap();
+        let video = build_graphs(&source, &[op], "mp4", "C:/fonts").unwrap().video.unwrap();
+        validate_export_graph(&video, &[], &[]).unwrap();
+        let text = parse_graph(&video).unwrap().into_iter().find(|filter| filter.name == "drawtext").unwrap();
+        let args = parse_filter_args(&text.args.unwrap());
+        assert!(args.iter().any(|(key, value)| key.as_deref() == Some("text") && value == caption), "{caption:?}");
+    }
+}
+
+#[test]
+fn speed_preserves_pitch_with_bounded_tempo_stages() {
+    let source = serde_json::from_value(json!({
+        "durationMs": 1000, "width": 640, "height": 480, "fps": 30,
+        "sys": {"mute": false, "vol": 100},
+    })).unwrap();
+    for rate in [0.1, 0.13, 0.25, 0.3, 0.49, 0.5, 0.75, 1.3, 1.9, 2.0, 2.01, 3.0, 4.0, 7.7, 10.0] {
+        let op = EditOp::Speed { rate, pitch: Some(true) };
+        let audio = build_graphs(&source, &[op], "mp4", "C:/fonts").unwrap().audio.unwrap();
+        let stages: Vec<f64> = parse_graph(&audio).unwrap().into_iter().filter(|filter| filter.name == "atempo")
+            .map(|filter| filter.args.unwrap().parse().unwrap()).collect();
+        assert!(!stages.is_empty(), "{rate}");
+        assert!(stages.iter().all(|stage| (0.4999..=2.0001).contains(stage)), "{rate}: {stages:?}");
+        assert!((stages.iter().product::<f64>() / rate - 1.0).abs() < 1e-4, "{rate}: {stages:?}");
+    }
+}

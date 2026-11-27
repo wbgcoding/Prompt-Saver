@@ -64,7 +64,6 @@
     "allow-video-editor-add-tile",
     "allow-video-editor-close-ack",
     "allow-video-editor-load-ack",
-    "allow-video-editor-source",
-    "allow-windows-fonts-dir"
+    "allow-video-editor-source"
   ]
 }

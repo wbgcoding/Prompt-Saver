@@ -8,7 +8,6 @@ use super::*;
 #[path = "video_editor_probe.rs"]
 mod probe;
 pub(crate) use probe::*;
-pub(crate) use probe::{windows_fonts_dir, __cmd__windows_fonts_dir, __tauri_command_name_windows_fonts_dir};
 pub(crate) use probe::{probe_recording, __cmd__probe_recording, __tauri_command_name_probe_recording};
 pub(crate) use probe::{probe_extra_video_source, __cmd__probe_extra_video_source, __tauri_command_name_probe_extra_video_source};
 #[cfg(windows)]

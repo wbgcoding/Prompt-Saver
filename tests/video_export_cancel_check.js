@@ -44,7 +44,7 @@ function sandbox(over) {
     destPath: () => "C:/out/a.mp4", formatExt: () => "mp4", winPath: (p) => p,
     errMessageLogged: (e) => String(e), syncExportButton() {}, applyExportGate() {},
     showExportErrorDetails() {}, exportEta: { reset() {} }, setProgress() {},
-    buildVideoChain: () => "", buildAudioChain: () => "", buildCopyMixChain: () => "", exportMediaPaths: () => [],
+    exportOperations: () => [], exportGraphSource: () => ({}),
     videoKbps: () => 1000, keptSegments: () => [{ a: 0, b: 5000 }], fmtBytes: () => "1 MB", LANG: "en",
     confirmDialog: async () => true, noteFfmpeg() {}, parseFfmpegError: (e) => ({ message: String(e), details: "" }),
     addExportTile: async () => {}, exportRun: null,

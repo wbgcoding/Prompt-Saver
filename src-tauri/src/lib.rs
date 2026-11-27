@@ -218,6 +218,7 @@ mod video_editor;
 use video_editor::*;
 
 mod export_graph;
+mod video_graph;
 use export_graph::*;
 
 mod media_files;
@@ -704,7 +705,6 @@ pub fn run() {
             camera::camera_abandon_recording,
             camera::read_camera_sidecar,
             camera::camera_screen_elapsed_ms,
-            video_editor::windows_fonts_dir,
             video_editor::mux_mic_track,
             video_editor::generate_filmstrip,
             video_editor::generate_waveform_peaks,

@@ -1,29 +1,17 @@
 use super::*;
+use crate::video_graph::{build_graphs, EditOp, ExportGraphs, GraphSource};
 
-// Export request built by the frontend from its own operation list. filter_chain and
-// audio_map are raw -filter_complex fragments; this backend only wires them together and
-// maps their outputs, after export_video has checked each against export_graph (allowed
-// filters, readable files).
-//   filter_chain: ends with [vout] if present, else the source video is mapped unfiltered.
-//   audio_map:    ends with [aout] if present, else the source audio (if any) is mapped
-//                 unfiltered. Never sent for gif, which carries no audio.
-// trim_start_ms is an input-side "-ss" and trim_end_ms an output-side "-t <duration>", both
-// applied before any filter graph, so a plain trim with lossless_copy never touches a filter
-// graph or re-encodes the picture. With a stream copy the start is not moved to a keyframe by
-// this code: ffmpeg begins at the nearest keyframe before it and the mp4 edit list hides the
-// lead-in, which is why the copy note tells the user where the cut really starts.
-// With lossless_copy the picture is always copied; copy_audio says what happens to the sound
-// (see copy_plan).
+// Stream-copy trims use input seek and output duration so the picture can keep its packets.
+// FFmpeg starts copying at the preceding keyframe and the MP4 edit list hides the lead-in.
 #[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct ExportRequest {
     pub(crate) src_path: String,
     pub(crate) dest_path: String,
-    pub(crate) filter_chain: Option<String>,
-    pub(crate) audio_map: Option<String>,
-    // Every media file the graph reads besides the source (overlay pictures and videos, inserted
-    // clips, extra audio). A movie=/amovie= source may only open the source itself or one of these.
     #[serde(default)]
-    pub(crate) media_paths: Vec<String>,
+    pub(crate) ops: Vec<EditOp>,
+    #[serde(default)]
+    pub(crate) source: GraphSource,
     pub(crate) lossless_copy: bool,
     #[serde(default)]
     pub(crate) copy_audio: CopyAudio,
@@ -40,6 +28,26 @@ pub(crate) struct ExportRequest {
     pub(crate) total_ms: u64,
 }
 
+impl ExportRequest {
+    pub(crate) fn media_paths(&self) -> Vec<String> {
+        let mut seen = std::collections::HashSet::new();
+        self.ops.iter().filter_map(EditOp::media_path)
+            .filter(|path| !path.is_empty() && seen.insert(*path))
+            .map(str::to_owned).collect()
+    }
+
+    pub(crate) fn validated_graphs(&self, src: &Path, media_paths: &[String]) -> Result<ExportGraphs, String> {
+        let graphs = match copy_plan(self) {
+            CopyPlan::Plain | CopyPlan::FirstAudio => ExportGraphs::default(),
+            CopyPlan::VideoCopyMix => ExportGraphs::copy_mix(),
+            CopyPlan::Reencode => build_graphs(&self.source, &self.ops, &self.format, &windows_fonts_dir())?,
+        };
+        let fragments: Vec<_> = [graphs.video.as_deref(), graphs.audio.as_deref()].into_iter().flatten().collect();
+        validate_export_request_graphs(src, media_paths, &fragments)?;
+        Ok(graphs)
+    }
+}
+
 // What a stream-copy export does with the recording's audio tracks. A recording with a mic has
 // two audio streams, and most players only play the first one.
 #[derive(serde::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -50,7 +58,7 @@ pub(crate) enum CopyAudio {
     All,
     // Only the first stream is kept: the mic is muted, so the other track would only be dead weight.
     First,
-    // Both tracks are audible: the sound goes through audio_map into one AAC stream.
+    // Both tracks are audible and mixed into one AAC stream.
     Mix,
 }
 
@@ -64,19 +72,18 @@ pub(crate) enum CopyPlan {
     Plain,
     // Picture and the first audio stream copied untouched.
     FirstAudio,
-    // Picture copied, sound mixed down by audio_map and encoded to AAC.
+    // Picture copied, sound mixed down and encoded to AAC.
     VideoCopyMix,
 }
 
 pub(crate) fn copy_plan(req: &ExportRequest) -> CopyPlan {
-    if !req.lossless_copy || req.filter_chain.is_some() {
+    if !req.lossless_copy || !req.ops.is_empty() || req.format != "mp4" {
         return CopyPlan::Reencode;
     }
-    match (req.copy_audio, req.audio_map.is_some()) {
-        (CopyAudio::Mix, true) => CopyPlan::VideoCopyMix,
-        (CopyAudio::First, false) => CopyPlan::FirstAudio,
-        (CopyAudio::All, false) => CopyPlan::Plain,
-        _ => CopyPlan::Reencode,
+    match req.copy_audio {
+        CopyAudio::Mix => CopyPlan::VideoCopyMix,
+        CopyAudio::First => CopyPlan::FirstAudio,
+        CopyAudio::All => CopyPlan::Plain,
     }
 }
 

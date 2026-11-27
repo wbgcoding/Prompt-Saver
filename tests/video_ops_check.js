@@ -1,4 +1,4 @@
-// Video editor export graph (ui/video.js): checks that pull the real source of the
+// Video editor behaviour: checks that pull the real source of the
 // functions involved out of the file and run them against a fake editor state.
 // video.js boots a real window on load, so there is nothing to import.
 // Run:  node tests/video_ops_check.js      Exit: 0 = clean, 1 = problems.
@@ -35,7 +35,7 @@ const expect = (label, ok, detail) => {
 
 // Fresh sandbox per scenario so one state never leaks into the next.
 function makeSandbox(extra) {
-  const sandbox = Object.assign({ VE: null, KEPT_CUTS_BUF: [], KEPT_SEGMENTS_BUF: [], fontsDir: "C:/fonts" }, extra || {});
+  const sandbox = Object.assign({ VE: null, KEPT_CUTS_BUF: [], KEPT_SEGMENTS_BUF: [] }, extra || {});
   vm.createContext(sandbox);
   vm.runInContext(
     [
@@ -49,34 +49,18 @@ function makeSandbox(extra) {
       extractBlock("planEntryOutMs", "function planEntryOutMs(entry) {"),
       extractBlock("outMs", "function outMs(srcMs, atEnd) {"),
       extractLine("totalOutMs", "const totalOutMs = () => timelinePlan().reduce((sum, e) => sum + planEntryOutMs(e), 0);"),
-      extractLine("secs", "const secs = (ms) => (ms / 1000).toFixed(3);"),
-      extractBlock("ffPath", "function ffPath(path) {"),
       extractBlock("videoOverlayWindowOutMs", "function videoOverlayWindowOutMs(op) {"),
-      extractBlock("videoOverlayEnable", "function videoOverlayEnable(op) {"),
-      extractBlock("videoOverlayLoopArg", "function videoOverlayLoopArg(op) {"),
+      extractBlock("exportOperations", "function exportOperations() {"),
       extractBlock("copyAudioMode", "function copyAudioMode() {"),
       extractBlock("isLosslessCopy", "function isLosslessCopy() {"),
-      extractBlock("buildCopyMixChain", "function buildCopyMixChain() {"),
-      extractBlock("silentGapLabel", "function silentGapLabel(entry, label, parts) {"),
-      extractBlock("silentSpanLabel", "function silentSpanLabel(ms, label, parts) {"),
-      extractBlock("clipAudioLabel", "function clipAudioLabel(entry, label, parts) {"),
-      extractBlock("atempoChain", "function atempoChain(rate) {"),
-      extractBlock("buildAudioChain", "function buildAudioChain() {"),
       extractBlock("pushOp", "function pushOp(op, opts) {"),
       extractBlock("pushReplacing", "function pushReplacing(match, op, opts) {"),
       extractLine("liveOverlay", "const liveOverlay = (op) => VE.ops.find((o) => o.id === op.id) || op;"),
       extractBlock("commitOverlay", "function commitOverlay(op, changes) {"),
       extractBlock("capPrevChain", "function capPrevChain(op, max) {"),
       extractLine("overlayStack", "const overlayStack = () => opsOf(\"overlay\").sort((a, b) => (a.z || 0) - (b.z || 0));"),
-      extractBlock("enableExpr", "function enableExpr(op) {"),
-      extractLine("hexToFf", "const hexToFf = (hex, opacity) => `0x${String(hex).replace(\"#\", \"\")}@${(clamp(opacity ?? 100, 0, 100) / 100).toFixed(2)}`;"),
       extractBlock("scaleTarget", "function scaleTarget() {"),
-      extractBlock("rotationFilter", "function rotationFilter(quarters) {"),
-      extractBlock("turnedMovieLabel", "function turnedMovieLabel(op, src, label, parts) {"),
-      extractBlock("clipVideoLabel", "function clipVideoLabel(op, label, parts, fps) {"),
       extractBlock("shapeRadius", "function shapeRadius(rect) {"),
-      extractBlock("shapeMask", "function shapeMask(rect, shape) {"),
-      extractBlock("buildVideoChain", "function buildVideoChain() {"),
       extractLine("editDragActive", "const editDragActive = () => !!VE.drag && [\"rect\", \"resize\", \"trim\"].includes(VE.drag.kind);"),
       extractBlock("undo", "function undo() {"),
       extractBlock("redo", "function redo() {"),
@@ -164,7 +148,6 @@ function baseState(ops) {
   expect("a changed mic volume needs a real re-encode", mode(true, true, on, { mute: false, vol: 80 }) === null);
   expect("a changed sys volume without a mic needs a real re-encode", mode(true, false, { mute: false, vol: 80 }, on) === null);
   expect("a mic-only recording is copied as it is", mode(false, true, on, on) === "all", String(mode(false, true, on, on)));
-  expect("the mix graph joins both tracks without gain loss", vm.runInContext("buildCopyMixChain()", sb) === "[0:a:0][0:a:1]amix=inputs=2:normalize=0[aout]");
   sb.VE = { ...baseState([]), hasSys: false, hasMic: false, audio: { sys: { mute: true, vol: 50 }, mic: { mute: true, vol: 100 } } };
   expect("isLosslessCopy ignores the state of absent tracks", vm.runInContext("isLosslessCopy()", sb) === true);
 }
@@ -173,70 +156,12 @@ function baseState(ops) {
 // 2t..3t like the export's second drawbox.
 expect("double frame preview puts its outline inside the border", src.includes("el.style.outlineOffset = `${-3 * px}px`;"));
 
-// A video overlay's footage runs at native speed on the output clock: its
-// enable window must end at start + footage length in OUTPUT seconds, whatever
-// speed op sits on the main timeline.
-{
-  const sb = makeSandbox({});
-  const overlay = { tool: "overlay", kind: "video", startMs: 0, endMs: 20000, loop: false, videoDurationMs: 8000 };
-  const endOf = (ops) => {
-    sb.VE = baseState(ops);
-    const m = /between\(t,([\d.]+),([\d.]+)\)/.exec(vm.runInContext("videoOverlayEnable", sb)(overlay) || "");
-    return m ? Number(m[2]) : null;
-  };
-  expect("overlay window ends at its footage length at 2x speed", endOf([{ tool: "speed", rate: 2 }, overlay]) === 8, String(endOf([{ tool: "speed", rate: 2 }, overlay])));
-  expect("overlay window ends at its footage length at 0.5x speed", endOf([{ tool: "speed", rate: 0.5 }, overlay]) === 8, String(endOf([{ tool: "speed", rate: 0.5 }, overlay])));
-  expect("overlay window at native speed is unchanged", endOf([overlay]) === 8);
-  sb.VE = baseState([{ tool: "speed", rate: 2 }]);
-  const looping = Object.assign({}, overlay, { loop: true, videoDurationMs: 3000 });
-  // 20 s source at 2x = 10 s of output, repeated 3 s footage: 4 reads = loop=4.
-  expect("loop count follows the output window", vm.runInContext("videoOverlayLoopArg", sb)(looping) === ":loop=4", vm.runInContext("videoOverlayLoopArg", sb)(looping));
-  // A clip that already covers the window is read once: no loop option at all (loop=1 is the default).
-  const fits = Object.assign({}, looping, { videoDurationMs: 12000 });
-  expect("a clip longer than the window needs no loop option", vm.runInContext("videoOverlayLoopArg", sb)(fits) === "");
-}
-
-// A movie= source is not autorotated by ffmpeg (only a `-i` input is), so a clip or video overlay
-// stored sideways needs its own transpose right after the movie= step; an unrotated one, or an op
-// saved before the probe reported a rotation, gets none.
-{
-  const sb = makeSandbox({
-    exportFormat: () => "mp4", exportQuality: () => "high", formatHasAudio: () => true,
-    SILENT_FORMATS: new Set(["gif"]), MAX_SILENT_DIM: 1280, afterOpsChanged: () => {},
-  });
-  const build = (ops) => {
-    sb.VE = baseState(ops);
-    Object.assign(sb.VE, { floor: 0, undoMax: 50, redo: [], w: 1080, h: 1920, fps: 30 });
-    return vm.runInContext("buildVideoChain()", sb) || "";
-  };
-  const clip = (extra) => Object.assign({ tool: "clip", position: "end", missing: false, hasAudio: false, path: "C:/x/phone.mp4", durationMs: 3000 }, extra);
-  const overlay = (extra) => Object.assign({ tool: "overlay", kind: "video", id: "V", startMs: 0, endMs: 5000, rect: { x: 10, y: 10, w: 200, h: 100 }, opacity: 100, volume: 0, loop: false, missing: false, path: "C:/x/phone.mp4", videoDurationMs: 3000 }, extra);
-  // The turn must sit between the movie= source and the step that follows it.
-  const turnedRight = (g, filter) => new RegExp(String.raw`movie='C[^']*phone\.mp4'\[(v\d+)\];\[\1\]${filter}\[(v\d+)\];\[\2\](fps=|setpts=)`).test(g);
-  const plain = (g) => /movie='C[^']*phone\.mp4'\[(v\d+)\];\[\1\](fps=|setpts=)/.test(g);
-  for (const [q, filter] of [[1, "transpose=cclock"], [2, "hflip,vflip"], [3, "transpose=clock"]]) {
-    let g = build([clip({ rotQuarters: q })]);
-    expect(`a clip rotated ${q} quarter(s) gets ${filter} after its movie=`, turnedRight(g, filter), g);
-    g = build([overlay({ rotQuarters: q })]);
-    expect(`a video overlay rotated ${q} quarter(s) gets ${filter} after its movie=`, turnedRight(g, filter), g);
-  }
-  for (const [what, extra] of [["rotated 0", { rotQuarters: 0 }], ["saved without a rotation", {}], ["rotated 4 (a full turn)", { rotQuarters: 4 }]]) {
-    let g = build([clip(extra)]);
-    expect(`a clip ${what} has no turn step`, plain(g) && !g.includes("transpose") && !g.includes("hflip"), g);
-    g = build([overlay(extra)]);
-    expect(`a video overlay ${what} has no turn step`, plain(g) && !g.includes("transpose") && !g.includes("hflip"), g);
-  }
-  const both = build([clip({ rotQuarters: 1 }), overlay({ rotQuarters: 3 })]);
-  expect("a rotated clip and a rotated overlay each keep their own turn", both.includes("transpose=cclock") && both.includes("transpose=clock"), both);
-}
-
 // Overlays stack by a number given at creation, not by position in the op list:
 // editing the lower one re-pushes it at the end of the list, and the export must
 // still draw it below the one added later.
 {
   const sb = makeSandbox({
-    exportFormat: () => "mp4", exportQuality: () => "high", formatHasAudio: () => true,
-    SILENT_FORMATS: new Set(["gif"]), MAX_SILENT_DIM: 1280, afterOpsChanged: () => {},
+    exportFormat: () => "mp4", exportQuality: () => "high", afterOpsChanged: () => {},
   });
   sb.VE = baseState([]);
   Object.assign(sb.VE, { floor: 0, undoMax: 50, redo: [], w: 1920, h: 1080, fps: 30 });
@@ -246,8 +171,9 @@ expect("double frame preview puts its outline inside the border", src.includes("
   const a = sb.VE.ops.find((o) => o.id === "A");
   vm.runInContext("pushReplacing", sb)((o) => o.id === "A", Object.assign({}, a, { opacity: 50 }));
   expect("the edited overlay moved to the end of the op list", sb.VE.ops[sb.VE.ops.length - 1].id === "A");
-  const g = vm.runInContext("buildVideoChain()", sb) || "";
-  expect("the edited lower overlay is still drawn first", g.indexOf("0xff0000") !== -1 && g.indexOf("0xff0000") < g.indexOf("0x00ff00"), g);
+  const ops = vm.runInContext("exportOperations()", sb);
+  expect("the export retains both overlays and their stacking order", ops.length === 2 && ops[0].z === 2 && ops[1].z === 1);
+  expect("the export carries the edited frame without undo history", ops[1].color === "#ff0000" && ops[1].opacity === 50 && !("_prev" in ops[1]));
 }
 
 // Dragging an overlay must leave a real undo step that restores where it was.
@@ -297,66 +223,6 @@ expect("double frame preview puts its outline inside the border", src.includes("
   expect("undoing a frame drag restores the original rect", back.rect.x === 10 && back.rect.w === 100, JSON.stringify(back.rect));
 }
 
-// An inserted clip that carries sound must be decoded into the audio graph,
-// into exactly one track, not replaced by silence.
-{
-  const sb = makeSandbox({ exportFormat: () => "mp4", exportQuality: () => "high", formatHasAudio: () => true });
-  const clip = { tool: "clip", position: "end", missing: false, hasAudio: true, path: "C:/x/clip.mp4", durationMs: 3000 };
-  const state = (hasSys, hasMic) => Object.assign(baseState([clip]), { hasSys, hasMic });
-  const count = (s, needle) => s.split(needle).length - 1;
-  sb.VE = state(true, true);
-  let g = vm.runInContext("buildAudioChain()", sb);
-  expect("clip audio is decoded with amovie", g && /amovie='C[^']*clip\.mp4'/.test(g), g);
-  expect("clip audio is used in exactly one track", g && count(g, "amovie=") === 1, g);
-  expect("the other track keeps a silent gap", g && count(g, "anullsrc=") === 1, g);
-  sb.VE = state(false, false);
-  g = vm.runInContext("buildAudioChain()", sb);
-  expect("a recording without audio still gets the clip sound", g && /amovie='C[^']*clip\.mp4'/.test(g), g);
-  sb.VE = state(true, false);
-  sb.VE.ops = [Object.assign({}, clip, { hasAudio: false })];
-  g = vm.runInContext("buildAudioChain()", sb);
-  expect("a clip without audio stays a silent gap", g && !g.includes("amovie=") && g.includes("anullsrc="), g);
-}
-
-// A speed change that lets the pitch move relabels the samples, so the audio
-// must be brought to 48 kHz first or a 44.1 kHz source drifts out of sync.
-{
-  const sb = makeSandbox({ exportFormat: () => "mp4", exportQuality: () => "high", formatHasAudio: () => true });
-  const speed = (pitch) => ({ tool: "speed", rate: 2, pitch });
-  sb.VE = Object.assign(baseState([speed(false)]), { hasSys: true, hasMic: false });
-  let g = vm.runInContext("buildAudioChain()", sb);
-  expect("a pitch-moving speed resamples to 48 kHz before relabelling", g && g.includes("aresample=48000,asetrate=48000*2,aresample=48000"), g);
-  sb.VE = Object.assign(baseState([speed(true)]), { hasSys: true, hasMic: false });
-  g = vm.runInContext("buildAudioChain()", sb);
-  expect("a pitch-keeping speed uses atempo only", g && g.includes("atempo=") && !g.includes("asetrate"), g);
-}
-
-// Overlays are applied after the inserted clips are concatenated in, so their
-// time range has to move later by every clip that sits in front of them.
-{
-  const sb = makeSandbox({ exportFormat: () => "mp4", exportQuality: () => "high" });
-  const text = { tool: "overlay", kind: "text", startMs: 10000, endMs: 12000 };
-  const clip = (over) => Object.assign({ tool: "clip", position: "start", missing: false, hasAudio: false, path: "C:/x/clip.mp4", durationMs: 5000 }, over);
-  sb.VE = baseState([clip(), text]);
-  let e = vm.runInContext("enableExpr", sb)(text);
-  expect("overlay window moves behind a start clip", e === "enable='between(t,15.000,17.000)'", e);
-  sb.VE = baseState([clip({ position: "end" }), text]);
-  e = vm.runInContext("enableExpr", sb)(text);
-  expect("an end clip does not move an overlay", e === "enable='between(t,10.000,12.000)'", e);
-  sb.VE = baseState([clip({ position: "cut", atMs: 4000 }), text]);
-  e = vm.runInContext("enableExpr", sb)(text);
-  expect("a clip cut in before the overlay moves it", e === "enable='between(t,15.000,17.000)'", e);
-  sb.VE = baseState([clip({ position: "cut", atMs: 11000 }), text]);
-  e = vm.runInContext("enableExpr", sb)(text);
-  expect("a clip inside the overlay range stretches it", e === "enable='between(t,10.000,17.000)'", e);
-  sb.VE = baseState([clip({ position: "cut", atMs: 12000 }), text]);
-  e = vm.runInContext("enableExpr", sb)(text);
-  expect("a clip right at the overlay end is not covered by it", e === "enable='between(t,10.000,12.000)'", e);
-  sb.VE = baseState([clip(), { tool: "speed", rate: 2 }, text]);
-  e = vm.runInContext("enableExpr", sb)(text);
-  expect("clip length and speed combine", e === "enable='between(t,7.500,8.500)'", e);
-}
-
 // A cut-position clip whose stored position now lies past the end (trimmed away
 // after the insert) is placed at the end, not dropped from the plan.
 {
@@ -366,28 +232,6 @@ expect("double frame preview puts its outline inside the border", src.includes("
   const plan = vm.runInContext("timelinePlan()", sb);
   expect("a clip past the total goes to the end", plan.length === 2 && plan[1].type === "clip" && plan[1].op.atMs === 30000, JSON.stringify(plan.map((e) => e.type)));
   expect("the total counts that clip", vm.runInContext("totalOutMs()", sb) === 15000);
-}
-
-// With every recorded track muted (or turned down), the inserted clip's sound
-// still plays at full level: it gets its own host instead of a muted track.
-{
-  const sb = makeSandbox({ exportFormat: () => "mp4", exportQuality: () => "high", formatHasAudio: () => true });
-  const clip = { tool: "clip", position: "end", missing: false, hasAudio: true, path: "C:/x/clip.mp4", durationMs: 3000 };
-  sb.VE = Object.assign(baseState([clip]), { hasSys: true, hasMic: false });
-  sb.VE.audio.sys.mute = true;
-  let g = vm.runInContext("buildAudioChain()", sb);
-  expect("clip sound survives a muted recording track", g && g.includes("volume=1.00") && /amovie=/.test(g), g);
-  expect("the muted track stays muted", g && g.includes("volume=0.00"), g);
-  sb.VE.audio.sys = { mute: true, vol: 20 };
-  g = vm.runInContext("buildAudioChain()", sb);
-  expect("clip sound ignores the muted track's slider", g && !g.includes("volume=0.20"), g);
-  sb.VE.audio.sys = { mute: false, vol: 20 };
-  g = vm.runInContext("buildAudioChain()", sb);
-  expect("an unmuted track still hosts the clip with its own volume", g && g.includes("volume=0.20") && !g.includes("volume=1.00"), g);
-  sb.VE.audio.sys = { mute: false, vol: 0 };
-  g = vm.runInContext("buildAudioChain()", sb);
-  expect("a recording track at volume zero does not silence the clip", g && g.includes("volume=1.00") && /amovie=/.test(g), g);
-  expect("the zeroed track stays silent", g && g.includes("volume=0.00"), g);
 }
 
 // Closing while an export runs: with the edit state not kept, the confirm must
@@ -551,14 +395,15 @@ async function exportLoadRaceCheck() {
   let release;
   const held = new Promise((r) => { release = r; });
   const calls = [];
+  const rect = { x: 0, y: 0, w: 960, h: 540 };
   const sb = {
-    VE: { exporting: false, ffmpeg: true, src: "C:/a.mp4", dirty: false, editStateKeepOn: true, loadGen: 1, lastExport: "" },
+    VE: { exporting: false, ffmpeg: true, src: "C:/a.mp4", dirty: false, editStateKeepOn: true, loadGen: 1, lastExport: "",
+      w: 1280, h: 720, dur: 5000, fps: 30, ops: [{ tool: "crop", rect }, { tool: "speed", rate: 1.3, pitch: false }] },
     $: el, t: (k) => k, toast: () => {},
     invoke: (cmd, args) => { calls.push([cmd, args]); return cmd === "export_video" ? held : Promise.resolve(null); },
-    totalOutMs: () => 5000, copyAudioMode: () => "all", buildCopyMixChain: () => "mix", exportFormat: () => "mp4", exportQuality: () => "high",
+    totalOutMs: () => 5000, copyAudioMode: () => null, exportFormat: () => "mp4", exportQuality: () => "high",
     formatExt: () => "mp4", destPath: () => "C:/out/a.mp4", showExportErrorDetails: () => {},
     exportEta: { reset() {} }, setProgress: () => {},
-    buildVideoChain: () => null, buildAudioChain: () => null, exportMediaPaths: () => [], keptSegments: () => [{ a: 0, b: 5000 }],
     videoKbps: () => 1000, fmtBytes: String, LANG: "en", confirmDialog: async () => false, noteFfmpeg: () => {},
     parseFfmpegError: () => ({ message: "x", details: "" }), applyExportGate: () => {}, syncExportButton: () => {},
   };
@@ -567,12 +412,18 @@ async function exportLoadRaceCheck() {
     [
       extractBlock("clearExportStatus", "function clearExportStatus() {"),
       extractBlock("startExport", "async function startExport(toClipboard) {"),
+      extractBlock("exportOperations", "function exportOperations() {"),
+      extractBlock("exportGraphSource", "function exportGraphSource(ops) {"),
     ].join(String.fromCharCode(10)),
     sb,
     { filename: "video.js (extracted)" }
   );
   const running = vm.runInContext("startExport(false)", sb);
   await new Promise((r) => setTimeout(r, 0));
+  const request = calls.find(([cmd]) => cmd === "export_video")?.[1].req;
+  expect("the export sends the crop and speed as operations",
+    JSON.stringify(request?.ops) === JSON.stringify([{ type: "crop", rect }, { type: "speed", rate: 1.3, pitch: false }]));
+  expect("the export sends the source shape", request?.source?.width === 1280 && request.source.height === 720);
   // Recording B is opened while A still exports, and gets edited.
   sb.VE.loadGen = 2;
   sb.VE.src = "C:/b.mp4";
@@ -603,10 +454,10 @@ async function exportIdleCheck() {
     const sb = {
       VE: { exporting: false, ffmpeg: true, src: "C:/a.mp4" },
       $: el, t: (k) => k, toast: () => {}, invoke: invokeStub,
-      totalOutMs: () => 5000, copyAudioMode: () => (lossless ? "all" : null), buildCopyMixChain: () => "mix", exportFormat: () => "mp4", exportQuality: () => "high",
+      totalOutMs: () => 5000, copyAudioMode: () => (lossless ? "all" : null), exportFormat: () => "mp4", exportQuality: () => "high",
       formatExt: () => "mp4", destPath: () => "C:/out/a.mp4", showExportErrorDetails: () => {},
       exportEta: { reset() {} }, setProgress: () => el("ve-export-progress-row").classList.remove("hidden"),
-      buildVideoChain: () => null, buildAudioChain: () => null, exportMediaPaths: () => [], keptSegments: () => [{ a: 0, b: 5000 }],
+      exportOperations: () => [], exportGraphSource: () => ({}), keptSegments: () => [{ a: 0, b: 5000 }],
       videoKbps: () => 1000, fmtBytes: String, LANG: "en", confirmDialog: async () => false, noteFfmpeg: () => {},
       parseFfmpegError: () => ({ message: "x", details: "" }), applyExportGate: () => {}, syncExportButton: () => {},
     };
@@ -692,72 +543,22 @@ async function exportIdleCheck() {
   expect("Escape with nothing left closes the window", run("handleEscape()") === "close" && log.includes("close"));
 }
 
-// The key overlay: fill under the label, label centred by its own size, no stray key for an empty
-// pick, and a preview that draws the same grid. videoKeys.js is loaded whole with its imports stubbed.
+// The key overlay preview uses the selected layout and fits labels to their cells.
 {
   const keysSrc = fs.readFileSync(path.join(__dirname, "..", "ui", "videoKeys.js"), "utf8")
     .replace(/\r\n/g, "\n")
     .replace(/^import .*$/gm, "")
     .replace(/^export /gm, "");
-  const sb = {
-    FONT_FILES: [["segoeui", "segoeui.ttf"]], fontsDir: "F", outMs: (ms) => ms, t: (k) => k,
-    VE: { keySidecar: { hold_ms: 400, events: [{ vk: 0x41, down: true, t_ms: 1000 }, { vk: 0x41, down: false, t_ms: 1200 }] } },
-    commitOverlay: () => {}, liveOverlay: (o) => o,
-    ffPath: (p) => p, ffText: (s) => String(s), hexToFf: (hex, pct) => `${hex}@${pct}`,
-    enableExpr: (o) => (o.endMs > o.startMs ? `enable='between(t,${o.startMs / 1000},${o.endMs / 1000})'` : null),
-  };
-  vm.createContext(sb);
+  const sb = vm.createContext({});
   vm.runInContext(keysSrc, sb, { filename: "videoKeys.js (extracted)" });
   const run = (code) => vm.runInContext(code, sb);
   sb.__op = { kind: "keys", preset: "game", rect: { x: 0, y: 0, w: 400, h: 250 }, color: "#ffffff", activeColor: "#0000ff", opacity: 100, startMs: 0, endMs: 5000, keys: [] };
-  const filters = run("buildKeysFilters(__op)");
-  const labelIdx = (ch) => filters.findIndex((f) => f.startsWith("drawtext") && f.endsWith(`text='${ch}'`));
-  const aIdx = labelIdx("A");
-  const fillBefore = (i) => { for (let j = i - 1; j >= 0 && !filters[j].startsWith("drawtext"); j--) if (filters[j].includes("t=fill")) return j; return -1; };
-  expect("the key overlay has a label for key A", aIdx > 0);
-  expect("a pressed key's fill is drawn before its label", fillBefore(aIdx) >= 0 && fillBefore(aIdx) < aIdx, filters.slice(aIdx - 3, aIdx + 1).join(" | "));
-  expect("the fill sits right after the key outline", filters[fillBefore(aIdx) - 1].includes("t=2"));
-  expect("a key that is never pressed gets no fill", fillBefore(labelIdx("Q")) === -1);
-  // The export must match the preview, which hides the whole overlay outside its own range.
-  sb.__ranged = { ...sb.__op, startMs: 10000, endMs: 20000 };
-  const ranged = run("buildKeysFilters(__ranged)");
-  expect("every key outline and label is limited to the overlay's range", ranged.length > 0 && ranged.filter((f) => f.includes("t=2") || f.startsWith("drawtext")).every((f) => f.includes("enable='between(t,10,20)'")), ranged.slice(0, 2).join(" | "));
-  sb.__nothing = { ...sb.__op, startMs: 5000, endMs: 5000 };
-  expect("an overlay with an empty range adds no filter", run("buildKeysFilters(__nothing)").length === 0);
-  expect("the label is centred horizontally on its own width", /:x=\d+\+\(\d+-text_w\)\/2:/.test(filters[aIdx]), filters[aIdx]);
-  expect("the label is centred vertically on its own height", /:y=\d+\+\(\d+-text_h\)\/2:/.test(filters[aIdx]), filters[aIdx]);
-  expect("no fixed label offset is left", !/x=\d+:y=\d+:fontsize/.test(filters[aIdx]));
-  // A long name shrinks to its key; a single letter keeps the larger size.
-  sb.__wide = { ...sb.__op, preset: "custom", rect: { x: 0, y: 0, w: 200, h: 100 }, keys: [0x41, 0x20, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4a, 0x4b, 0x4c, 0x4d, 0x4e, 0x4f, 0x50, 0x51, 0x52, 0x53] };
-  const crowded = run("buildKeysFilters(__wide)");
-  const sizeOf = (list, ch) => Number((list.find((f) => f.startsWith("drawtext") && f.endsWith(`text='${ch}'`)).match(/fontsize=(\d+)/) || [])[1]);
-  expect("a long label is smaller than a letter on the same keys", sizeOf(crowded, "Space") < sizeOf(crowded, "A"), `${sizeOf(crowded, "Space")} vs ${sizeOf(crowded, "A")}`);
-  // A left or right modifier in the sidecar lights the generic Shift/Ctrl/Alt key of a grid preset.
-  const keptSidecar = sb.VE.keySidecar;
-  sb.VE.keySidecar = { hold_ms: 400, events: [
-    { vk: 0xa0, down: true, t_ms: 2000 }, { vk: 0xa0, down: false, t_ms: 2300 },
-    { vk: 0xa3, down: true, t_ms: 3000 }, { vk: 0xa3, down: false, t_ms: 3100 },
-    { vk: 0x41, down: true, t_ms: 4000 }, { vk: 0x41, down: false, t_ms: 4100 },
-  ] };
-  expect("a left Shift event lights the generic Shift key", JSON.stringify(run("keyPressSpans(0x10, 400)")) === "[[2000,2700]]", JSON.stringify(run("keyPressSpans(0x10, 400)")));
-  expect("a right Ctrl event lights the generic Ctrl key", JSON.stringify(run("keyPressSpans(0x11, 400)")) === "[[3000,3500]]", JSON.stringify(run("keyPressSpans(0x11, 400)")));
-  expect("a modifier event does not light a letter key", JSON.stringify(run("keyPressSpans(0x41, 400)")) === "[[4000,4500]]");
-  sb.VE.keySidecar = keptSidecar;
   // A key box narrower than its grid never rounds to zero: ffmpeg's drawbox reads a width of 0 as
   // the whole frame width.
   const tiny = run("keysGridRects([new Array(14).fill(0x41), new Array(14).fill(0x42)], { x: 0, y: 0, w: 30, h: 3 })");
   expect("no key cell has a zero or negative size", tiny.length === 28 && tiny.every((c) => c.w >= 1 && c.h >= 1), JSON.stringify(tiny[0]));
-  // A press that lies completely inside a cut has no output time and must not flash on the
-  // frame at the cut boundary.
-  const keptOutMs = sb.outMs;
-  sb.outMs = (ms) => (ms >= 1000 && ms <= 2000 ? 1000 : ms);
-  sb.__enableOp = { startMs: 0, endMs: 5000 };
-  expect("a press fully inside a cut adds no enable window", run("keysEnable(__enableOp, [[1200, 1600]])") === null, String(run("keysEnable(__enableOp, [[1200, 1600]])")));
-  expect("a press outside the cut keeps its window", /between\(t,3\.000,3\.500\)/.test(run("keysEnable(__enableOp, [[3000, 3500]])")));
-  sb.outMs = keptOutMs;
   // An empty custom pick draws nothing, and the preview says so.
   sb.__empty = { ...sb.__op, preset: "custom", keys: [] };
-  expect("an empty custom pick adds no filter", run("buildKeysFilters(__empty)").length === 0);
   expect("an empty custom pick is flagged in the preview model", run("keysPreviewModel(__empty)").empty === true);
   // The preview model: same grid, the W key pressed; the pressed preset gets one sample bar.
   const grid = run("keysPreviewModel(__op)");
@@ -766,10 +567,6 @@ async function exportIdleCheck() {
   sb.__pressed = { ...sb.__op, preset: "pressed" };
   const bar = run("keysPreviewModel(__pressed)");
   expect("the pressed preset previews a sample bar", bar.cells.length === 0 && bar.bar && bar.bar.w === 400 && bar.bar.label === "A");
-  expect("the pressed preset still exports a fill before its label", (() => {
-    const f = run("buildKeysFilters(__pressed)");
-    return f.length === 2 && f[0].includes("t=fill") && f[1].startsWith("drawtext");
-  })());
 }
 
 // Remembered key colours and opacity, and an overlay range that must span something.
@@ -1100,22 +897,7 @@ const pending = [];
   }
 }
 
-// The export looks like the preview: the soft frame is a halo OUTSIDE the main border (the
-// preview draws a glow), the two overlay selects refresh in place, the copy note names the
-// keyframe start, and the narrow-window stage and the tab radii follow the design.
 {
-  const sb = makeSandbox({
-    exportFormat: () => "mp4", exportQuality: () => "high", formatHasAudio: () => true,
-    SILENT_FORMATS: new Set(["gif"]), MAX_SILENT_DIM: 1280, afterOpsChanged: () => {},
-  });
-  sb.VE = baseState([]);
-  Object.assign(sb.VE, { floor: 0, undoMax: 50, redo: [], w: 1920, h: 1080, fps: 30 });
-  vm.runInContext("pushOp", sb)({ tool: "overlay", id: "S", kind: "frame", startMs: 0, endMs: 10000, rect: { x: 100, y: 80, w: 400, h: 300 }, color: "#ff0000", opacity: 100, thickness: 4, style: "soft" });
-  const g = vm.runInContext("buildVideoChain()", sb) || "";
-  const boxes = (g.match(/drawbox=[^,;\[\]]*/g) || []);
-  expect("a soft frame draws the border and one outer box", boxes.length === 2, boxes.join(" | "));
-  expect("the soft halo starts outside the frame by three borders", /drawbox=x=88:y=68:w=424:h=324:color=0xff0000@0\.4\d*:t=12/.test(g), g);
-  expect("the soft halo does not paint over the picture inside the border", /drawbox=x=88:y=68:w=424:h=324:[^,;]*:t=12/.test(g), g);
   const overlays = fs.readFileSync(path.join(__dirname, "..", "ui", "videoOverlays.js"), "utf8").replace(/\r\n/g, "\n");
   expect("the text background select refreshes in place", /ovTrack\("back", selectInput\(/.test(overlays));
   expect("the keys preset select refreshes in place", /ovTrack\("preset", selectInput\(/.test(overlays));
@@ -1129,37 +911,7 @@ const pending = [];
   expect("the mixed-sound copy has its own note", /copyMode === "mix" \? "veCopyMixNote" : "veCopyNote"/.test(exportSrc) && /veCopyMixNote: "[^"]*mixed into one\./.test(en));
 }
 
-// Focus area and pixelate can be a rectangle, rounded or an ellipse. The rectangle keeps the
-// old graph text exactly; the other two cut the clear/mosaic part with a mask built once.
 {
-  const graphFor = (op) => {
-    const sb = makeSandbox({
-      exportFormat: () => "mp4", exportQuality: () => "high", formatHasAudio: () => true,
-      SILENT_FORMATS: new Set(["gif"]), MAX_SILENT_DIM: 1280, afterOpsChanged: () => {},
-    });
-    sb.VE = baseState([]);
-    Object.assign(sb.VE, { floor: 0, undoMax: 50, redo: [], w: 1920, h: 1080, fps: 30 });
-    vm.runInContext("pushOp", sb)(Object.assign({ tool: "overlay", id: "S", startMs: 0, endMs: 10000, rect: { x: 100, y: 80, w: 400, h: 300 } }, op));
-    return vm.runInContext("buildVideoChain()", sb) || "";
-  };
-  const spot = { kind: "spotlight", dim: 0.6 };
-  const plainSpot = graphFor(spot);
-  expect("a focus area without a shape has no mask", !/alphamerge|geq/.test(plainSpot) && /overlay=100:80:/.test(plainSpot), plainSpot);
-  expect("a rect shape equals no shape", graphFor({ ...spot, shape: "rect" }) === plainSpot);
-  const ell = graphFor({ ...spot, shape: "ellipse" });
-  expect("an elliptical focus area merges a mask", /alphamerge/.test(ell) && /geq=lum=/.test(ell), ell);
-  expect("the ellipse mask is the size of the area", /color=c=black:s=400x300:d=1,format=gray,geq=lum='/.test(ell), ell);
-  expect("the mask is built once and looped", /loop=loop=-1:size=1/.test(ell), ell);
-  const rnd = graphFor({ ...spot, shape: "round" });
-  expect("a rounded focus area carries its radius", /alphamerge/.test(rnd) && /max\(0,max\(50-X/.test(rnd), rnd);
-  expect("the rounded radius has a floor", vm.runInContext("shapeRadius", makeSandbox({}))({ w: 6, h: 6 }) === 2);
-  const pix = { kind: "pixelate", blockPx: 16 };
-  const plainPix = graphFor(pix);
-  expect("pixelate without a shape stays a plain overlay", !/alphamerge/.test(plainPix) && /flags=neighbor\[/.test(plainPix) && /overlay=100:80:enable/.test(plainPix), plainPix);
-  expect("a rect shape pixelates like no shape", graphFor({ ...pix, shape: "rect" }) === plainPix);
-  const pe = graphFor({ ...pix, shape: "ellipse" });
-  expect("an elliptical pixelation merges a mask over the mosaic", /alphamerge/.test(pe) && /flags=neighbor,format=yuva420p/.test(pe) && /overlay=100:80:shortest=1:/.test(pe), pe);
-  expect("a rounded pixelation carries the radius", /alphamerge/.test(graphFor({ ...pix, shape: "round" })) && /max\(0,max\(50-X/.test(graphFor({ ...pix, shape: "round" })));
   const prev = fs.readFileSync(path.join(__dirname, "..", "ui", "videoPreview.js"), "utf8");
   expect("the pixelate canvas takes and resets its radius", /canvas\.style\.borderRadius = /.test(prev));
   expect("the preview reads the shape for the mosaic and the focus area", /shapeRadius/.test(prev) && /borderRadius/.test(prev) && /clipPath = `path\(evenodd/.test(prev));
@@ -1457,66 +1209,6 @@ const pending = [];
   expect("a field mid-typing keeps its text", els["ve-crop-w"].value === "6", els["ve-crop-w"].value);
   expect("only the uncommitted crop field is spared", els["ve-crop-h"].value === 1080);
   expect("no refresh guard is tied to focus any more", !/document\.activeElement\s*!==\s*\$\("ve-(trim|speed|fade|scale)/.test(src));
-}
-
-// A path with an apostrophe must survive both of ffmpeg's parsing levels (graph, then option
-// list), read the way the backend's graph check reads them: av_get_token with quotes and
-// backslash escapes.
-{
-  const avToken = (text, from, terms) => {
-    let i = from;
-    let out = "";
-    while (i < text.length && !terms.includes(text[i])) {
-      const ch = text[i++];
-      if (ch === "\\" && i < text.length) out += text[i++];
-      else if (ch === "'") {
-        while (i < text.length && text[i] !== "'") out += text[i++];
-        if (i < text.length) i++;
-      } else out += ch;
-    }
-    return { value: out, end: i };
-  };
-  const sb = makeSandbox();
-  for (const p of ["C:/Users/Example/clip.mp4", "C:/Users/Example's/Example's logo.png", "D:/it''s/a'b'c.png", "E:/x/'.png"]) {
-    const arg = vm.runInContext("ffPath", sb)(p);
-    const lvl1 = avToken(`'${arg}'[a]`, 0, ["[", "]", ",", ";"]).value;
-    const lvl2 = avToken(lvl1, 0, [":"]);
-    expect(`ffPath survives both parsing levels: ${p}`, lvl2.value === p && lvl2.end === lvl1.length, lvl2.value);
-  }
-}
-
-// A caption's leading and trailing blanks must reach the picture: ffmpeg's option reader drops
-// unescaped whitespace at both ends of a value (even one that was quoted at the graph level),
-// so ffText escapes them. Read here the way av_get_token does.
-{
-  const WS = " \t\n\r";
-  const lvl1 = (text) => {
-    let i = 0, out = "";
-    while (i < text.length) {
-      const ch = text[i++];
-      if (ch === "\\" && i < text.length) out += text[i++];
-      else if (ch === "'") { while (i < text.length && text[i] !== "'") out += text[i++]; i++; } else out += ch;
-    }
-    return out;
-  };
-  const lvl2 = (text) => {
-    let i = 0, out = "", keep = 0;
-    while (i < text.length && WS.includes(text[i])) i++;
-    while (i < text.length) {
-      const ch = text[i++];
-      if (ch === "\\" && i < text.length) { out += text[i++]; keep = out.length; } else { out += ch; if (!WS.includes(ch)) keep = out.length; }
-    }
-    return out.slice(0, keep);
-  };
-  const sb = makeSandbox();
-  vm.runInContext([
-    extractLine("typographicApostrophe", "const typographicApostrophe = (text) => String(text).replace(/'/g, \"\u2019\");"),
-    extractBlock("ffText", "function ffText(text) {"),
-  ].join("\n"), sb);
-  for (const s of ["   Step 1", "Step 1   ", "  both  ", "a: b", "C:\\x  ", "plain"]) {
-    const got = lvl2(lvl1(`'${vm.runInContext("ffText", sb)(s)}'`));
-    expect(`ffText keeps the blanks of ${JSON.stringify(s)}`, got === s, JSON.stringify(got));
-  }
 }
 
 cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(() => {

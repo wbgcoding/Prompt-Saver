@@ -84,6 +84,7 @@ mod asset_scope;
 mod ffmpeg_jobs;
 mod rec_conversion;
 mod video;
+mod video_graph;
 mod recording_audio;
 mod prompts_voice;
 mod search_index;

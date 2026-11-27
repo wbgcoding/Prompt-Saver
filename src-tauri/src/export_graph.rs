@@ -1,17 +1,13 @@
 use super::*;
 
-// The video editor hands the backend its filter graph as text. The graph can name
-// files (movie=, amovie=, drawtext textfile=, subtitles=, sendcmd ...), so a page
-// that was taken over could make ffmpeg read any local file into an export that the
-// page may then play back. The graph is therefore parsed here the way ffmpeg parses
-// it and refused unless it only uses the filters the editor itself builds, reads no
-// file but the source and the media the request names, and names no text file.
+// Parse the generated graph as FFmpeg will. A bad option escape must never turn
+// operation data into a new filter or an unexpected file read.
 
-// Every filter the video editor (ui/videoGraph.js) builds, and nothing else.
-const EXPORT_GRAPH_FILTERS: [&str; 37] = [
+const EXPORT_GRAPH_FILTERS: [&str; 40] = [
     "fps", "split", "trim", "setpts", "concat", "movie", "amovie", "scale", "format", "colorchannelmixer", "overlay", "drawbox",
     "drawtext", "crop", "fade", "palettegen", "paletteuse", "null", "anullsrc", "atrim", "asetpts", "aresample", "aformat", "apad",
     "asplit", "volume", "asetrate", "atempo", "afade", "adelay", "amix", "anull", "pad", "color", "geq", "loop", "alphamerge",
+    "transpose", "hflip", "vflip",
 ];
 
 // Extensions a media file named by the request may have. Text-like extensions are

@@ -446,7 +446,7 @@ function buildLiveOverlayEl(op, vb, reuse) {
     el.className = "ve-live ve-live-video";
     rectStyle(el, op.rect);
     el.style.opacity = String(clamp(op.opacity, 5, 100) / 100);
-    // Muted in the preview even when the export mixes its audio in (see buildAudioChain): a
+    // Muted in the preview even when the export mixes its audio in: a
     // second, unsynced audio source would only sound wrong.
     el.muted = true;
     el.playsInline = true;
@@ -519,7 +519,7 @@ function buildLiveOverlayEl(op, vb, reuse) {
     rectStyle(canvas, op.rect);
     canvas.style.borderRadius = op.shape === "ellipse" ? "50%" : op.shape === "round" ? `${shapeRadius(op.rect) * vb.scale}px` : "";
     // Down-sample the live video frame to the real block grid, then blow it back up with smoothing
-    // off: the same two-step mosaic buildVideoChain() asks ffmpeg for. The small sampling canvas
+    // off: the same two-step mosaic used in export. The small sampling canvas
     // is cached on the element, so it is resized rather than reallocated per frame.
     const bw = Math.max(1, Math.round(op.rect.w / op.blockPx)), bh = Math.max(1, Math.round(op.rect.h / op.blockPx));
     try {

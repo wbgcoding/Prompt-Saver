@@ -1,7 +1,6 @@
 // Live video-overlay preview style (ui/styles/video.css .ve-live-video):
 // export scales a video overlay with force_original_aspect_ratio=decrease and
-// pads the rest black (see the video branch of buildVideoChain() in
-// ui/video.js), so the preview must not stretch the footage to fill its box.
+// pads the rest black, so the preview must keep the footage's aspect ratio.
 // Run:  node tests/video_overlay_style_check.js      Exit: 0 = clean, 1 = problems.
 const fs = require("fs");
 const path = require("path");
@@ -24,7 +23,7 @@ if (!match) {
   }
 }
 
-// Export's own pad color for a video overlay (see buildVideoChain) is black --
+// Export's own pad color for a video overlay is black --
 // the letterboxed bars the preview now shows via object-fit: contain must be
 // the same color, or a bright-background window would visibly disagree with
 // what export actually produces.

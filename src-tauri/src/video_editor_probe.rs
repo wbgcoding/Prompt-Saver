@@ -17,13 +17,12 @@ pub(crate) struct RecordingProbe {
     pub(crate) has_keys_sidecar: bool,
     // Counter-clockwise quarter turns (0..3) the stored picture needs for display, the sense
     // ffmpeg's own autorotate uses. A `movie=` source in the export graph is not autorotated, so
-    // the editor adds the matching transpose itself for an inserted clip or video overlay.
+    // the export adds the matching transpose for an inserted clip or video overlay.
     pub(crate) rotation_quarters: u8,
 }
 
 // The text-overlay font list is built from SystemRoot (or windir), which Windows sets
 // itself, so exports work when Windows is installed on another drive.
-#[tauri::command]
 pub(crate) fn windows_fonts_dir() -> String {
     let root = std::env::var("SystemRoot")
         .or_else(|_| std::env::var("windir"))

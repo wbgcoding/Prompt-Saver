@@ -66,24 +66,15 @@ export const FONT_CSS = {
   segoeui: '"Segoe UI", sans-serif', arial: "Arial, sans-serif", arialbd: "Arial, sans-serif",
   consola: "Consolas, monospace", georgia: "Georgia, serif",
 };
-// Windows fonts folder, resolved once from the backend (SystemRoot/windir) because Windows may
-// live on another drive; this fallback only covers the time before that resolves.
-export let fontsDir = "C:/Windows/Fonts";
-invoke("windows_fonts_dir").then((d) => { if (d) fontsDir = d; }).catch(() => {});
 export const EXPORT_KBPS = { high: 12000, small: 4000, lossless: null };
 
 // GIF never carries sound. Every format key is also the file extension it writes.
 export const SILENT_FORMATS = new Set(["gif"]);
-export const formatHasAudio = (fmt) => !SILENT_FORMATS.has(fmt);
 export const formatExt = (fmt) => fmt;
 // A chosen destination path with only its extension swapped: the folder and file name stay.
 export const withExtension = (path, ext) => `${String(path).replace(/\.[^\\/.]+$/, "")}.${ext}`;
 // A length above which a GIF tends to balloon in size: shown as a warning, never enforced.
 export const SILENT_FORMAT_LENGTH_WARN_MS = 10000;
-// Enforced, unlike the length warning: these formats never encode above this on their long
-// side (on top of any scale op); it only shrinks, never upscales.
-export const MAX_SILENT_DIM = 1280;
-
 // ---------------------------------------------------------------- state
 
 // Populated once the boot IIFE fetches it; read by numberInput() and the wheel-toggle setup

@@ -59,17 +59,6 @@ const overlayTimeLines = extractLine(
   "let t = (outMs(clamp(VE.playhead, 0, VE.dur)) - outMs(clamp(op.startMs, 0, VE.dur))) / 1000;\n    if (t < 0) t = 0;\n    if (op.loop && op.videoDurationMs) t %= op.videoDurationMs / 1000;"
 );
 
-// The export's own movie= filter chain must shift the overlay's picture by
-// the same startOutSec used for its audio's adelay, or the fix above would
-// only be a preview-side band-aid while the actual export stayed desynced.
-extractLine(
-  "video overlay export setpts shift",
-  "const startOutSec = (outMs(clamp(op.startMs, 0, VE.dur)) / 1000).toFixed(3);"
-);
-extractLine(
-  "video overlay export movie filter using the setpts shift",
-  "parts.push(`[${turned}]setpts=PTS-STARTPTS+${startOutSec}/TB,scale=${op.rect.w}:${op.rect.h}:force_original_aspect_ratio=decrease,pad=${op.rect.w}:${op.rect.h}:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=${(clamp(op.opacity, 5, 100) / 100).toFixed(2)}[${scaled}]`);"
-);
 
 const sandbox = { VE: null, KEPT_CUTS_BUF: [], KEPT_SEGMENTS_BUF: [] };
 vm.createContext(sandbox);
@@ -79,8 +68,7 @@ vm.runInContext(
   { filename: "video.js (extracted)" }
 );
 
-// A cut early in the clip plus a 2x speed op: the two things buildVideoChain
-// comments say already make the output timeline diverge from the source one
+// A cut early in the clip plus a 2x speed op: two edits that make the output timeline diverge from the source one
 // (see the "outMs" doc comment in video.js). If the live preview ever goes
 // back to reading VE.playhead directly, this cut+speed combination is exactly
 // what would make it visibly drift from the export.
@@ -101,9 +89,7 @@ function overlayClipTimeAtPlayhead(playheadMs) {
   return sandbox.result;
 }
 
-// What the export's own videoOverlayEnable()/enableExpr() use as the
-// overlay's window boundaries on the output timeline -- outMs() run on the
-// exact same VE state.
+// The overlay window boundaries use the adjusted output timeline.
 function exportOutputSeconds(srcMs) {
   vm.runInContext(`result = outMs(clamp(${srcMs}, 0, VE.dur)) / 1000;`, sandbox);
   return sandbox.result;

@@ -1,4 +1,5 @@
 use super::*;
+use crate::video_graph::ExportGraphs;
 
 #[derive(serde::Serialize)]
 pub(crate) struct ExportSizeEstimate {
@@ -56,7 +57,7 @@ pub(crate) fn trim_duration_secs(start_ms: Option<u64>, end_ms: Option<u64>) -> 
 }
 
 pub(crate) fn export_video_blocking(
-    ffmpeg: &Path, src: &Path, dst: &Path, req: &ExportRequest, my_gen: u64, mut on_progress: impl FnMut(u32),
+    ffmpeg: &Path, src: &Path, dst: &Path, req: &ExportRequest, graphs: &ExportGraphs, my_gen: u64, mut on_progress: impl FnMut(u32),
 ) -> Result<String, String> {
     let plan = copy_plan(req);
     let mut input_args: Vec<String> = Vec::new();
@@ -85,42 +86,41 @@ pub(crate) fn export_video_blocking(
     } else if plan == CopyPlan::FirstAudio {
         output_args.extend(["-map", "0:v", "-map", "0:a:0?", "-c", "copy"].map(String::from));
     } else if plan == CopyPlan::VideoCopyMix {
-        let graph = req.audio_map.as_deref().unwrap_or_default();
+        let graph = graphs.audio.as_deref().expect("mixed copy has an audio graph");
         let script = write_filter_script(dst, graph)?;
         output_args.extend(["-/filter_complex".to_string(), script.to_string_lossy().to_string()]);
         filter_script = Some(script);
         output_args.extend(["-map", "0:v", "-map", "[aout]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k"].map(String::from));
     } else {
-        // GIF carries no audio: never map or filter an audio stream into it, even if the frontend
-        // sent one.
+        // GIF carries no audio streams.
         let is_silent = req.format == "gif";
         // libx264 and mpeg4 refuse an odd width or height, and only a crop or scale op evens the
         // size, so an odd source with any other edit would fail every retry.
         let needs_even = matches!(req.format.as_str(), "mp4" | "avi");
-        let mut graphs = Vec::new();
-        if let Some(v) = &req.filter_chain {
-            graphs.push(if needs_even { even_final_size(v) } else { v.clone() });
+        let mut fragments = Vec::new();
+        if let Some(v) = &graphs.video {
+            fragments.push(if needs_even { even_final_size(v) } else { v.clone() });
         }
         if !is_silent {
-            if let Some(a) = &req.audio_map {
-                graphs.push(a.clone());
+            if let Some(a) = &graphs.audio {
+                fragments.push(a.clone());
             }
         }
-        if !graphs.is_empty() {
-            let script = write_filter_script(dst, &graphs.join(";"))?;
+        if !fragments.is_empty() {
+            let script = write_filter_script(dst, &fragments.join(";"))?;
             // "-/filter_complex <file>" reads the graph from the file; the older -filter_complex_script is gone from the pinned ffmpeg.
             output_args.push("-/filter_complex".to_string());
             output_args.push(script.to_string_lossy().to_string());
             filter_script = Some(script);
         }
         output_args.push("-map".to_string());
-        output_args.push(if req.filter_chain.is_some() { "[vout]".to_string() } else { "0:v".to_string() });
-        if needs_even && req.filter_chain.is_none() {
+        output_args.push(if graphs.video.is_some() { "[vout]".to_string() } else { "0:v".to_string() });
+        if needs_even && graphs.video.is_none() {
             output_args.extend(["-vf".to_string(), EVEN_SIZE_FILTER.to_string()]);
         }
         if !is_silent {
             output_args.push("-map".to_string());
-            output_args.push(if req.audio_map.is_some() { "[aout]".to_string() } else { "0:a?".to_string() });
+            output_args.push(if graphs.audio.is_some() { "[aout]".to_string() } else { "0:a?".to_string() });
         }
         match req.format.as_str() {
             // "Lossless" has no bitrate of its own; the bitrate branch below would produce an ordinary
@@ -146,8 +146,6 @@ pub(crate) fn export_video_blocking(
                 output_args.extend(["-b:v".to_string(), format!("{kbps}k")]);
                 output_args.extend(["-c:a", "libopus"].map(String::from));
             }
-            // The GIF preset's filter_chain already ends in a palettegen + paletteuse pair producing
-            // [vout]; -an drops any audio.
             "gif" => {
                 output_args.push("-an".to_string());
             }
