@@ -601,7 +601,7 @@ fn refused_start_maps_to_a_direction_and_a_known_reason() {
     assert_eq!(known(DemoLaunch::Off, "demo-mode-multiple-instances"), ("off".to_string(), "demo-mode-multiple-instances".to_string()));
     assert_eq!(known(DemoLaunch::On, "demo-folder-foreign"), ("on".to_string(), "demo-folder-foreign".to_string()));
     // A disk error with a path in it never reaches the window.
-    assert_eq!(known(DemoLaunch::Off, "Access is denied. (os error 5) C:\x"), ("off".to_string(), "demo-switch-failed".to_string()));
+    assert_eq!(known(DemoLaunch::Off, "Access is denied. (os error 5) C:\\x"), ("off".to_string(), "demo-switch-failed".to_string()));
 }
 
 #[test]
