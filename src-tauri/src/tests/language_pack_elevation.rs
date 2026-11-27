@@ -244,3 +244,8 @@ fn elevation_required_listing_failure_is_told_apart_from_other_failures() {
     assert!(!need("PowerShell command failed"));
     assert!(!need(""));
 }
+
+#[test]
+fn the_listing_script_checks_the_real_elevation_hresult() {
+    assert_eq!(ocr::ELEVATION_REQUIRED_HRESULT, -2_147_024_156);
+}

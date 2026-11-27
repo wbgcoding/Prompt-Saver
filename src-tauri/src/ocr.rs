@@ -330,12 +330,15 @@ fn fetch_capabilities(kind: CapKind) -> Result<Vec<OcrCap>, String> {
     // locale-specific PowerShell blob; the raw text rides along (second field, "|"-joined) for
     // the details disclosure and the crash log.
     // ERROR_ELEVATION_REQUIRED (0x800702E4) is told apart from every other failure by its HRESULT,
-    // not by the localized message: the catch writes a fixed marker and exits 740.
+    // not by the localized message: the catch writes a fixed marker and exits 740. Some builds
+    // wrap that refusal in an exception without the HRESULT, so any failure of a process without
+    // administrator rights gets the same marker: the elevated route is its only remedy anyway.
     let script = format!(
-        r#"try {{ Get-WindowsCapability -Online -Name "{filter}" {logargs} -ErrorAction Stop | Select-Object Name, State, Version, DownloadSize, InstallSize | ConvertTo-Json }} catch {{ $e = $_.Exception; $need = $false; while ($e) {{ if ($e.HResult -eq -2147023636) {{ $need = $true }}; $e = $e.InnerException }}; if ($need) {{ [Console]::Error.WriteLine('{marker}'); exit 740 }}; throw }}"#,
+        r#"try {{ Get-WindowsCapability -Online -Name "{filter}" {logargs} -ErrorAction Stop | Select-Object Name, State, Version, DownloadSize, InstallSize | ConvertTo-Json }} catch {{ $e = $_.Exception; $need = $false; while ($e) {{ if ($e.HResult -eq {hresult}) {{ $need = $true }}; $e = $e.InnerException }}; $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator); if ($need -or -not $admin) {{ [Console]::Error.WriteLine('{marker}'); exit 740 }}; throw }}"#,
         filter = kind.filter(),
         logargs = dism_log_args(kind),
         marker = CAPS_ELEVATION_MARKER,
+        hresult = ELEVATION_REQUIRED_HRESULT,
     );
     run_powershell_command(&script).and_then(|output| caps_from_json(kind, &output)).map_err(|raw| {
         // A plain account that Windows refuses the listing is an expected state, not a fault: the
@@ -350,6 +353,8 @@ fn fetch_capabilities(kind: CapKind) -> Result<Vec<OcrCap>, String> {
         caps_elevation_error(&raw)
     })
 }
+// ERROR_ELEVATION_REQUIRED as the signed HRESULT .NET reports in `Exception.HResult`.
+pub(super) const ELEVATION_REQUIRED_HRESULT: i32 = 0x8007_02E4_u32 as i32;
 // What the listing script writes when Windows answers with ERROR_ELEVATION_REQUIRED.
 pub(super) const CAPS_ELEVATION_MARKER: &str = "capability listing requires elevation (0x800702E4)";
 
