@@ -390,7 +390,7 @@ fn apply_ui_zoom(app: &AppHandle, factor: f64) -> Result<(), String> {
     if let Some(win) = app.get_webview_window("main") {
         let area = work_area_logical(win.current_monitor().ok().flatten().or_else(|| win.primary_monitor().ok().flatten()));
         let f = zoom_fit(factor, area);
-        win.set_zoom(f).map_err(|e| e.to_string())?;
+        set_wanted_zoom(&win, f)?;
         // Grow the window's minimum by the zoom factor, and the window itself if it is smaller, so
         // the header and composer stay reachable (the fixed OS minimum shows fewer CSS pixels as
         // zoom climbs). Capped against the monitor the window is on now, falling back to primary.

@@ -54,3 +54,36 @@ fn the_page_script_sets_the_root_property() {
     assert!(text_scale_script(9.0).contains("'2.2500'"));
     assert!(text_scale_script(0.2).contains("'1.0000'"));
 }
+
+#[test]
+fn the_launcher_grows_with_the_text_size_and_stays_inside_the_work_area() {
+    assert_eq!(launcher_size(1920.0, 1080.0, 1.0, 1.0), (LAUNCHER_WIN_W, LAUNCHER_WIN_H));
+    let (w, h) = launcher_size(1920.0, 1080.0, 1.0, 1.5);
+    assert_eq!((w, h), (LAUNCHER_WIN_W * 1.5, LAUNCHER_WIN_H * 1.5));
+    // 225 % at 125 % display scaling on a 1366x768 laptop: the work area caps both sides.
+    let (w, h) = launcher_size(1366.0, 728.0, 1.25, 2.25);
+    assert!(w <= 1366.0 - 16.0 * 1.25 + 1e-9 && h <= 728.0 - 16.0 * 1.25 + 1e-9);
+    assert!(w > 0.0 && h > 0.0);
+}
+
+#[test]
+fn a_zoom_the_engine_changed_is_corrected_back_to_the_wanted_one() {
+    // The engine multiplied 1.5 onto the zoom set (1.0): measured 1.5, wanted 1.0.
+    assert!((corrected_webview_zoom(1.0, 1.5, 1.0) - 2.0 / 3.0).abs() < 1e-9);
+    // Already on target: unchanged.
+    assert_eq!(corrected_webview_zoom(2.0 / 3.0, 1.0, 1.0), 2.0 / 3.0);
+    // The engine gave its share back (text size 100 % again): the zoom goes back up.
+    assert!((corrected_webview_zoom(2.0 / 3.0, 2.0 / 3.0, 1.0) - 1.0).abs() < 1e-9);
+    // An engine that adds nothing leaves the wanted zoom as set.
+    assert_eq!(corrected_webview_zoom(1.25, 1.25, 1.25), 1.25);
+    // Nonsense measurements fall back to the wanted zoom, and the result stays in the allowed range.
+    assert_eq!(corrected_webview_zoom(1.0, 0.0, 1.0), 1.0);
+    assert_eq!(corrected_webview_zoom(1.0, f64::NAN, 1.0), 1.0);
+    assert_eq!(corrected_webview_zoom(1.0, 0.01, 3.0), 5.0);
+}
+
+#[test]
+fn the_zoom_probe_asks_the_page_for_its_pixel_ratio() {
+    let s = zoom_probe_script();
+    assert!(s.contains("devicePixelRatio") && s.contains("text-zoom-probe"));
+}
