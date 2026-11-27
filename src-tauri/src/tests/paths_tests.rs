@@ -437,7 +437,7 @@ fn the_clipboard_file_and_its_previews_check_the_path_text_first() {
     for (sig, opens) in [
         ("fn get_clipboard_file_path(", &["grant_picked_file", "allow_file"][..]),
         ("fn load_image_file(", &["spawn_blocking", "image_file_preview"][..]),
-        ("fn pdf_preview(", &["pdfium_lib_path", "load_pdf_from_file"][..]),
+        ("fn pdf_preview(", &["spawn_blocking", "render_pdf_page"][..]),
         ("fn attachment_text_preview(", &["spawn_blocking", "read_bytes_preview"][..]),
     ] {
         let body = fn_body(&images, sig);

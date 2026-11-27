@@ -218,13 +218,8 @@ if defined DIST_SETUP (
     node "%~dp0tools\sign_update.js" sign "%DIST_SETUP%"
     if errorlevel 1 echo [WARN] Installer not signed - it cannot be published as an update.
 )
-rem pdfium.dll is compiled INTO the exe (see pdfium_lib_path in images.rs) and unpacked
-rem on first use, so nothing has to travel next to the portable exe any more.
-rem ffmpeg.exe is the opposite: it is NOT embedded (100+ MB). If src-tauri\ffmpeg.exe
-rem and src-tauri\ffprobe.exe are present, tauri.conf.json's bundle.resources ships them inside the installer
-rem automatically, together with src-tauri\ffmpeg-LICENSE (the LICENSE file from the
-rem zip root, saved under that name); the portable exe here in dist\ never gets a copy and instead
-rem offers to download ffmpeg itself on first need (see ffmpeg_search_path in ffmpeg.rs).
+rem The installer bundles ffmpeg.exe, ffprobe.exe and ffmpeg-LICENSE from src-tauri.
+rem The portable exe offers to download FFmpeg on first use.
 
 rem === build freshness: save (skipped while the new exe is still waiting for its swap) ===
 if exist "%DIST%\%APP_NAME%.new.exe" goto :bs_nosave

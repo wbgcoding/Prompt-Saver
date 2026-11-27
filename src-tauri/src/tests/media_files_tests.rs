@@ -187,9 +187,6 @@ fn native_helpers_live_in_the_per_user_app_folder() {
     assert!(dir.starts_with("C:/Users/x/AppData/Local") && dir.ends_with(brand::DATA_FOLDER));
     assert!(local_app_dir_in(None).is_none());
     assert!(local_app_dir_in(Some(std::ffi::OsString::new())).is_none());
-    if let Some(p) = pdfium_cache_path() {
-        assert!(!p.starts_with(std::env::temp_dir()), "the shared temp folder is not trusted for a loaded DLL");
-    }
 }
 
 #[test]

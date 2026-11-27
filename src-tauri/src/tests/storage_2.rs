@@ -76,27 +76,6 @@ fn sweep_stale_recordings_in_removes_broken_past_grace_period() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-#[test]
-fn sweep_stale_pdfium_dlls_keeps_only_the_current_version() {
-    let dir = std::env::temp_dir().join(format!("ps-test-pdfium-sweep-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    let current = dir.join("pdfium-2.7.0.dll");
-    let older = dir.join("pdfium-2.6.3.dll");
-    let unrelated = dir.join("pdfium-LICENSE");
-    fs::write(&current, b"current").unwrap();
-    fs::write(&older, b"stale").unwrap();
-    fs::write(&unrelated, b"license text").unwrap();
-
-    sweep_stale_pdfium_dlls(&current);
-
-    assert!(current.exists(), "the current version's own DLL must survive its own sweep");
-    assert!(!older.exists(), "a previous version's DLL must be removed");
-    assert!(unrelated.exists(), "a same-prefix non-.dll file must survive");
-
-    let _ = fs::remove_dir_all(&dir);
-}
-
 // A fallback file that exists but cannot be decrypted/parsed (DPAPI from a
 // different Windows account, truncated write) must never be silently treated as
 // "nothing here": that used to erase the whole DB on the next load_store.

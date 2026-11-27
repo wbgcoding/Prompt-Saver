@@ -978,10 +978,8 @@ pub(crate) async fn copy_file_to_clipboard(path: String) -> bool {
     set_clipboard_file(&path, &[])
 }
 
-// The per-user, non-roaming app folder (LocalAppData, then the app name): where native
-// helpers the app loads or runs (pdfium, ffmpeg) are kept. Unlike the temp folder it is not
-// writable by other users' processes, and unlike the data folder it never holds user content
-// or follows a redirected store. None when the profile folder is not set.
+// FFmpeg and speech recognition models live in the per-user app folder. The folder is
+// independent of the chosen data folder and is unavailable when the profile path is unset.
 pub(crate) fn local_app_dir() -> Option<PathBuf> {
     local_app_dir_in(std::env::var_os("LOCALAPPDATA"))
 }

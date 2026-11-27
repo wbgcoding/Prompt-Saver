@@ -1085,7 +1085,6 @@ fn sweep_stale_temp_files_removes_only_its_own_stale_leftovers() {
     let ocr_script = ocr_subdir.join(format!("{}-ocr-install-{}.ps1", brand::TEMP_PREFIX, pid));
     let caps_json = ocr_subdir.join(format!("{}-ocr-caps.json", brand::TEMP_PREFIX));
     let fresh_ocr_png = ocr_subdir.join(format!("{}-ocr-{}-fresh.png", brand::TEMP_PREFIX, pid));
-    let pdfium_cache = ocr_subdir.join(format!("pdfium-test-{}.dll", pid));
 
     fs::write(&snip, b"jpeg").unwrap();
     fs::create_dir_all(&update_dir).unwrap();
@@ -1101,7 +1100,6 @@ fn sweep_stale_temp_files_removes_only_its_own_stale_leftovers() {
     fs::write(&ocr_script, b"# elevated install").unwrap();
     fs::write(&caps_json, b"[]").unwrap();
     fs::write(&fresh_ocr_png, b"png").unwrap();
-    fs::write(&pdfium_cache, b"dll").unwrap();
     backdate(&snip, STALE_TEMP_FILE_AGE + Duration::from_secs(60));
     backdate(&update_dir, STALE_TEMP_FILE_AGE + Duration::from_secs(60));
     backdate(&wv2_dir, STALE_TEMP_FILE_AGE + Duration::from_secs(60));
@@ -1109,7 +1107,6 @@ fn sweep_stale_temp_files_removes_only_its_own_stale_leftovers() {
     backdate(&ocr_json, STALE_TEMP_FILE_AGE + Duration::from_secs(60));
     backdate(&ocr_script, STALE_TEMP_FILE_AGE + Duration::from_secs(60));
     backdate(&caps_json, STALE_TEMP_FILE_AGE + Duration::from_secs(60));
-    backdate(&pdfium_cache, STALE_TEMP_FILE_AGE + Duration::from_secs(60));
 
     sweep_stale_temp_files_in(&dir);
 
@@ -1124,7 +1121,6 @@ fn sweep_stale_temp_files_removes_only_its_own_stale_leftovers() {
     assert!(fresh_ocr_png.exists(), "an OCR image still in active use must survive");
     assert!(unrelated_ext.exists(), "a differently-suffixed file must survive");
     assert!(unrelated_file.exists(), "an unrelated file must survive");
-    assert!(pdfium_cache.exists(), "the pdfium dll cache must never be touched by this sweep");
 
     let _ = fs::remove_dir_all(&dir);
 }

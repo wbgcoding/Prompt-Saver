@@ -431,158 +431,72 @@ pub(crate) fn image_file_preview(path: &str) -> Option<String> {
     if result.is_empty() { None } else { Some(result) }
 }
 
-// pdfium is only needed for PDF previews, and it is a plain DLL: so it travels
-// inside the exe and is unpacked on first use. That keeps the portable build a
-// single self-contained file instead of "exe plus a DLL you must not lose".
-pub(crate) static PDFIUM_DLL: &[u8] = include_bytes!("../pdfium.dll");
+pub(crate) fn render_pdf_page(path: &str, page: Option<u32>) -> windows::core::Result<Option<Vec<u8>>> {
+    use windows::core::HSTRING;
+    use windows::Data::Pdf::{PdfDocument, PdfPageRenderOptions};
+    use windows::Graphics::Imaging::BitmapEncoder;
+    use windows::Storage::Streams::{DataReader, InMemoryRandomAccessStream};
+    use windows::Storage::StorageFile;
 
-// Where the embedded copy is unpacked: the per-user app folder, never the shared temp folder
-// where any process could swap the file between the content check and the load. Versioned,
-// so a newer build never binds against a stale DLL left behind by an older one. None when
-// the profile folder is unknown (the preview is then skipped).
-pub(crate) fn pdfium_cache_path() -> Option<PathBuf> {
-    Some(local_app_dir()?.join(format!("pdfium-{APP_VERSION}.dll")))
-}
-
-// Each app version writes its own pdfium-<version>.dll (so an update never loads a stale
-// binary); this removes the previous versions' copies. Best-effort, called when the current
-// cache path is about to be used, and a failure never blocks the pdfium lookup.
-pub(crate) fn sweep_stale_pdfium_dlls(current: &std::path::Path) {
-    let Some(dir) = current.parent() else { return };
-    let Some(keep) = current.file_name() else { return };
-    let Ok(entries) = fs::read_dir(dir) else { return };
-    for entry in entries.flatten() {
-        let name = entry.file_name();
-        let name_str = name.to_string_lossy();
-        if name != keep && name_str.starts_with("pdfium-") && name_str.ends_with(".dll") {
-            let _ = fs::remove_file(entry.path());
-        }
-    }
-}
-
-// Earlier versions unpacked pdfium into the shared temp folder's app subfolder. The copies there
-// (about 7 MB each) are orphaned once the per-user folder is used, so they are deleted at start.
-// Best-effort; only pdfium-*.dll names directly inside that subfolder are touched.
-pub(crate) fn remove_old_temp_pdfium_in(temp_root: &std::path::Path) {
-    let Ok(entries) = fs::read_dir(temp_root.join(brand::TEMP_DIR)) else { return };
-    for entry in entries.flatten() {
-        let name = entry.file_name();
-        let name = name.to_string_lossy();
-        if name.starts_with("pdfium-") && name.ends_with(".dll") && entry.path().is_file() {
-            let _ = fs::remove_file(entry.path());
-        }
-    }
-}
-
-pub(crate) fn remove_old_temp_pdfium() {
-    remove_old_temp_pdfium_in(&std::env::temp_dir());
-}
-
-// A DLL next to the exe wins (lets a user drop in a newer pdfium); otherwise the
-// embedded copy is written to the cache path once and reused.
-// The unpacked copy, once its content was compared with the compiled-in one: every later page
-// flip skips the 7 MB read and the folder sweep. It is dropped for a re-check if the file vanishes.
-static PDFIUM_VERIFIED: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
-// The handle the content check ran on, kept for the whole run: while it is open (sharing
-// read only) no other process can write, rename or delete the file, so the bytes compared
-// are the bytes the loader later maps.
-static PDFIUM_HOLD: std::sync::OnceLock<fs::File> = std::sync::OnceLock::new();
-static PDFIUM_UNPACK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
-// Opens `path` so that others may read it but not write, rename or delete it, reads it from
-// that very handle and returns the handle only when the content equals `expected`.
-pub(crate) fn open_verified_pdfium(path: &std::path::Path, expected: &[u8]) -> Option<fs::File> {
-    use std::io::Read;
-    use std::os::windows::fs::OpenOptionsExt;
-    let mut file = fs::OpenOptions::new().read(true).share_mode(1).open(path).ok()?;
-    let mut got = Vec::with_capacity(expected.len());
-    file.read_to_end(&mut got).ok()?;
-    (got == expected).then_some(file)
-}
-
-pub(crate) fn pdfium_lib_path(app: &AppHandle) -> Option<PathBuf> {
-    let name = "pdfium.dll";
-    let mut candidates: Vec<PathBuf> = Vec::new();
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            candidates.push(dir.join(name));
-        }
-    }
-    if let Ok(res) = app.path().resource_dir() {
-        candidates.push(res.join(name));
-    }
-    if let Some(found) = candidates.into_iter().find(|p| p.exists()) {
-        return Some(found);
-    }
-    if let Some(done) = PDFIUM_VERIFIED.get().filter(|p| p.exists()) {
-        return Some(done.clone());
-    }
-    // Two first-time previews must not unpack at once: one holds the verified copy open (read
-    // only) while the other tries to write it, or reads it half written.
-    let _unpack = PDFIUM_UNPACK.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(done) = PDFIUM_VERIFIED.get().filter(|p| p.exists()) {
-        return Some(done.clone());
-    }
-    let cached = pdfium_cache_path()?;
-    sweep_stale_pdfium_dlls(&cached);
-    // The cache path is predictable, so the file found there is only trusted when its
-    // CONTENT matches the copy compiled into this exe: a length check alone would let a
-    // pre-planted same-size DLL get loaded as native code. Rewritten otherwise, which also
-    // repairs a truncated write from an interrupted first run.
-    if let Some(held) = open_verified_pdfium(&cached, PDFIUM_DLL) {
-        let _ = PDFIUM_HOLD.set(held);
-        let _ = PDFIUM_VERIFIED.set(cached.clone());
-        return Some(cached);
-    }
-    fs::create_dir_all(cached.parent()?).ok()?;
-    if let Err(e) = fs::write(&cached, PDFIUM_DLL) {
-        // Release builds have no console (windows_subsystem = "windows"), so this has
-        // to reach the rolling log or it is lost. The preview is skipped, app runs on.
-        append_crash_log(&format!("pdfium unpack failed: {e}"));
-        return None;
-    }
-    // The fresh copy is checked and locked through one handle too, so it cannot be swapped
-    // between the write and the load.
-    let Some(held) = open_verified_pdfium(&cached, PDFIUM_DLL) else {
-        append_crash_log("pdfium unpack could not be verified");
-        return None;
+    crate::ocr::ensure_winrt();
+    let file = StorageFile::GetFileFromPathAsync(&HSTRING::from(path))?.join()?;
+    let document = PdfDocument::LoadFromFileAsync(&file)?.join()?;
+    let Some(last) = document.PageCount()?.checked_sub(1) else {
+        return Ok(None);
     };
-    let _ = PDFIUM_HOLD.set(held);
-    let _ = PDFIUM_VERIFIED.set(cached.clone());
-    Some(cached)
+    // A replacement attachment may have fewer pages than the stored selection.
+    let page = document.GetPage(page.unwrap_or(0).min(last))?;
+    let size = page.Size()?;
+    let (width, height) = (f64::from(size.Width), f64::from(size.Height));
+    if !width.is_finite() || !height.is_finite() || width <= 0.0 || height <= 0.0 {
+        return Ok(None);
+    }
+
+    // Preserve the page's proportions within the raster limits before thumbnail scaling.
+    let scale = (1000.0 / width).min(1400.0 / height);
+    let options = PdfPageRenderOptions::new()?;
+    options.SetDestinationWidth((width * scale).round().clamp(1.0, 1000.0) as u32)?;
+    options.SetDestinationHeight((height * scale).round().clamp(1.0, 1400.0) as u32)?;
+    options.SetBitmapEncoderId(BitmapEncoder::PngEncoderId()?)?;
+    let stream = InMemoryRandomAccessStream::new()?;
+    page.RenderWithOptionsToStreamAsync(&stream, &options)?.join()?;
+
+    let Ok(len) = u32::try_from(stream.Size()?) else {
+        return Ok(None);
+    };
+    let reader = DataReader::CreateDataReader(&stream.GetInputStreamAt(0)?)?;
+    if len == 0 || reader.LoadAsync(len)?.join()? != len {
+        return Ok(None);
+    }
+    let mut png = vec![0; len as usize];
+    reader.ReadBytes(&mut png)?;
+    Ok(Some(png))
 }
 
-// Render one page of a PDF to a preview image (data URL), or None if pdfium is unavailable or
-// the file cannot be read (the caller then keeps a plain attachment). `page` is clamped to
-// the real page count here: the stored number and the file can disagree (a shorter PDF
-// re-attached at the same path), and clamping shows the last page instead of nothing. Loading
-// and rendering run on a blocking worker; pdfium's types are not `Send`, so they are created
-// and dropped inside the closure and only the `PathBuf` and `page` cross the boundary.
+// The caller keeps a plain attachment when Windows cannot render the preview.
 #[tauri::command]
 pub(crate) async fn pdf_preview(app: AppHandle, path: String, page: Option<u32>) -> Option<String> {
-    use pdfium_render::prelude::*;
-    if is_foreign_network_path(&path, &own_storage_dirs(&app, &app.state::<Db>())) {
+    let own_dirs = own_storage_dirs(&app, &app.state::<Db>());
+    if is_foreign_network_path(&path, &own_dirs) {
         return None;
     }
     if !crate::asset_scope::source_trusted_now(&app, &app.state::<Db>(), &path) || crate::asset_scope::preview_forbidden(&app, &path) {
         return None;
     }
     tauri::async_runtime::spawn_blocking(move || {
-        let lib = pdfium_lib_path(&app)?;
-        let bindings = Pdfium::bind_to_library(lib).ok()?;
-        let pdfium = Pdfium::new(bindings);
-        let document = pdfium.load_pdf_from_file(&path, None).ok()?;
-        let pages = document.pages();
-        let count = pages.len();
-        if count == 0 {
+        let absolute = std::path::absolute(&path).ok()?;
+        let render_path = winrt_file_path(absolute.to_str()?);
+        // WinRT requires an absolute, non-verbatim spelling. Check that it still names
+        // the approved file before handing it to StorageFile.
+        if render_path != path
+            && (is_foreign_network_path(&render_path, &own_dirs)
+                || crate::asset_scope::preview_forbidden(&app, &render_path)
+                || fs::canonicalize(&path).ok()? != fs::canonicalize(&render_path).ok()?)
+        {
             return None;
         }
-        let index = page.unwrap_or(0).min(count as u32 - 1);
-        let page = pages.get(index as i32).ok()?;
-        let config = PdfRenderConfig::new()
-            .set_target_width(1000)
-            .set_maximum_height(1400);
-        let image = page.render_with_config(&config).ok()?.as_image().ok()?;
+        let png = render_pdf_page(&render_path, page).ok().flatten()?;
+        let image = image::load_from_memory_with_format(&png, image::ImageFormat::Png).ok()?;
         let result = scale_and_encode(image);
         if result.is_empty() { None } else { Some(result) }
     })

@@ -15,7 +15,6 @@ row must be in that tree.
 Everything else (the hand-maintained rows from src-tauri/third-party-manual.json)
 needs proof in the sources that it really ships, and everything the app embeds
 or bundles from outside needs a row:
-  - PDFium: the DLL compiled in with include_bytes!
   - SQLite: rusqlite built with its "bundled" feature
   - FFmpeg: ffmpeg.exe in the installer resources or the consented download
   - whisper.cpp: the whisper-rs crate linked in
@@ -38,7 +37,6 @@ FILE_OWNERS = {
     "ffmpeg.exe": "FFmpeg",
     "ffprobe.exe": "FFmpeg",
     "ffmpeg-LICENSE": "FFmpeg",
-    "pdfium.dll": "PDFium",
 }
 
 
@@ -95,7 +93,6 @@ def main():
     embedded = re.findall(r'include_bytes!\("([^"]+\.(?:dll|exe))"\)', sources)
 
     proofs = {
-        "PDFium": bool(re.search(r'include_bytes!\("[^"]*pdfium\.dll"\)', sources)),
         "SQLite": bool(re.search(r'^rusqlite\s*=.*"bundled"', cargo_toml, re.M)) and "rusqlite" in crates,
         "FFmpeg": "ffmpeg.exe" in resources or "codexffmpeg/releases/download" in sources,
         "whisper.cpp": bool(re.search(r'^whisper-rs\s*=.*optional', cargo_toml, re.M)) and "whisper-rs" in crates,

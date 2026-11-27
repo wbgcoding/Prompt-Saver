@@ -372,28 +372,17 @@ fn the_camera_page_asks_for_the_permission_state_and_has_no_timer_fallback() {
     camera::camera_permission_ready();
 }
 
-// Structural fix, no red unit test: the cost is a 7 MB read per call, not a visible result.
 #[test]
-fn the_verified_pdfium_copy_is_remembered_after_the_first_check() {
-    let src = source!("../images.rs");
-    let body = &src[src.find("pub(crate) fn pdfium_lib_path").unwrap()..];
-    let lookup = body.find("PDFIUM_VERIFIED.get()").expect("lookup");
-    let read = body.find("open_verified_pdfium(&cached").expect("content check");
-    assert!(lookup < read, "the remembered path is consulted before the content check");
-    assert_eq!(body.matches("PDFIUM_VERIFIED.set(").count(), 2);
-}
-
-// Structural fix, no red unit test: the unpack needs a live app handle and a race to show.
-#[test]
-fn the_first_pdfium_unpack_is_serialized_and_runs_off_the_async_worker() {
-    let src = source!("../images.rs");
-    let body = &src[src.find("pub(crate) fn pdfium_lib_path").unwrap()..];
-    let lock = body.find("PDFIUM_UNPACK.lock()").expect("unpack lock");
-    let write = body.find("fs::write(&cached").expect("unpack write");
-    assert!(lock < write, "the lock is taken before the file is written");
-    let cmd = &src[src.find("async fn pdf_preview(").unwrap()..];
-    let blocking = cmd.find("spawn_blocking").unwrap();
-    assert!(blocking < cmd.find("pdfium_lib_path(").unwrap(), "the 7 MB check belongs on the blocking worker");
+fn pdf_preview_renders_the_first_page_as_png() {
+    let fixture = concat!(env!("CARGO_MANIFEST_DIR"), "/src/tests/fixtures/preview.pdf");
+    let path = winrt_file_path(fixture);
+    let png = render_pdf_page(&path, Some(0))
+        .expect("Windows PDF rendering succeeds")
+        .expect("the fixture has a renderable first page");
+    assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
+    let image = image::load_from_memory_with_format(&png, image::ImageFormat::Png).unwrap();
+    assert!((995..=1000).contains(&image.width()), "width: {}", image.width());
+    assert!((745..=755).contains(&image.height()), "height: {}", image.height());
 }
 
 // Structural fix, no red unit test: a z-order cycle cannot be provoked from a test.
@@ -453,56 +442,6 @@ fn a_failed_camera_finish_leaves_the_take_protected_from_the_sweep() {
     assert!(crate::camera::finalize_session(&session, 5, None).is_err());
     assert!(crate::camera::is_kept_abandoned(&video), "the unreferenced take must not age out");
     let _ = std::fs::remove_dir_all(&root);
-}
-
-#[test]
-fn the_verified_pdfium_copy_is_held_open_so_it_cannot_be_swapped() {
-    let dir = std::env::temp_dir().join(format!("ps-pdfhold-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("pdfium-test.dll");
-    fs::write(&path, b"expected bytes").unwrap();
-    // Content that differs is refused, and the refused open keeps nothing locked.
-    assert!(open_verified_pdfium(&path, b"other bytes").is_none());
-    assert!(fs::write(&path, b"expected bytes").is_ok());
-    let held = open_verified_pdfium(&path, b"expected bytes").expect("matches");
-    assert!(fs::write(&path, b"swapped").is_err(), "no write while the handle is held");
-    assert!(fs::remove_file(&path).is_err(), "no delete while the handle is held");
-    assert!(fs::rename(&path, dir.join("moved.dll")).is_err(), "no rename while the handle is held");
-    assert_eq!(fs::read(&path).unwrap(), b"expected bytes", "readers still get the file");
-    drop(held);
-    assert!(fs::remove_file(&path).is_ok());
-    let _ = fs::remove_dir_all(&dir);
-    // The lookup keeps the handle for the whole run, and never re-reads the path to verify.
-    let src = source!("../images.rs");
-    let body = &src[src.find("pub(crate) fn pdfium_lib_path").unwrap()..];
-    assert!(body.contains("PDFIUM_HOLD.set("));
-    assert!(!body.contains("fs::read(&cached)"));
-}
-
-#[test]
-fn old_pdfium_copies_in_the_shared_temp_folder_are_removed_once_at_start() {
-    let root = std::env::temp_dir().join(format!("ps-oldpdf-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
-    let dir = root.join(brand::TEMP_DIR);
-    fs::create_dir_all(&dir).unwrap();
-    fs::write(dir.join("pdfium-1.2.3.dll"), b"old").unwrap();
-    fs::write(dir.join("pdfium-1.2.4.dll"), b"old").unwrap();
-    fs::write(dir.join("pdfium-notes.txt"), b"keep").unwrap();
-    fs::write(dir.join(format!("{}-ocr-1.png", brand::TEMP_PREFIX)), b"keep").unwrap();
-    remove_old_temp_pdfium_in(&root);
-    assert!(!dir.join("pdfium-1.2.3.dll").exists());
-    assert!(!dir.join("pdfium-1.2.4.dll").exists());
-    assert!(dir.join("pdfium-notes.txt").exists(), "only the dll copies go");
-    assert!(dir.join(format!("{}-ocr-1.png", brand::TEMP_PREFIX)).exists(), "other scratch files are not this pass's business");
-    // A missing folder is not an error.
-    remove_old_temp_pdfium_in(&root.join("absent"));
-    let _ = fs::remove_dir_all(&root);
-    // The start-up setup runs the pass, and the snip sweep comment names where the copy lives now.
-    let startup = source!("../startup.rs");
-    assert!(startup.contains("remove_old_temp_pdfium()"));
-    let snip = source!("../snip.rs");
-    assert!(!snip.contains("next to the versioned pdfium cache"), "the comment no longer places the cache in TEMP");
 }
 
 #[test]
