@@ -49,6 +49,11 @@
 }
 
 * { box-sizing: border-box; }
+html {
+  /* The root size every rem below is measured against (px / 14): 14px at the Windows text size of 100 %,
+     larger as the app hands over a factor in --text-scale. Pills, menus and tiles keep their pixel sizes. */
+  font-size: calc(14px * var(--text-scale, 1));
+}
 html, body {
   margin: 0;
   height: 100%;
@@ -59,6 +64,8 @@ html, body {
   user-select: none;
   cursor: grab;
 }
+/* Text without a size of its own keeps the 16px it always had (16 / 14 rem), growing with the text size. */
+body { font-size: 1.14285714rem; }
 
 .hidden { display: none !important; }
 
@@ -626,7 +633,7 @@ body.vars-body {
 }
 .vars-title {
   margin: 0;
-  font-size: 15px;
+  font-size: 1.07142857rem;
   font-weight: 600;
 }
 .vars-fields {
@@ -660,7 +667,7 @@ body.vars-body {
   min-width: 0;
 }
 .vars-name {
-  font-size: 12px;
+  font-size: 0.85714286rem;
   opacity: 0.75;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -674,7 +681,7 @@ body.vars-body {
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 14px;
+  font-size: 1rem;
 }
 /* The ring stays inside the field: the scrolling list clips anything past its left edge. */
 .vars-input:focus { outline: 2px solid var(--pill-bg); outline-offset: -2px; }
@@ -720,7 +727,7 @@ body.vars-body {
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 14px;
+  font-size: 1rem;
   text-align: left;
   cursor: pointer;
 }
@@ -729,14 +736,14 @@ body.vars-body {
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 12px;
+  font-size: 0.85714286rem;
   opacity: 0.8;
   cursor: pointer;
 }
 .vars-remember input[type="checkbox"] { accent-color: var(--pill-bg, currentColor); }
 .vars-note {
   margin: 0;
-  font-size: 12px;
+  font-size: 0.85714286rem;
   color: var(--danger);
 }
 .vars-actions {
@@ -751,7 +758,7 @@ body.vars-body {
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 14px;
+  font-size: 1rem;
   cursor: pointer;
 }
 .vars-btn:hover { background: var(--menu-line); }
@@ -805,7 +812,7 @@ body.launcher-body {
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 16px;
+  font-size: 1.14285714rem;
 }
 .launcher-search:focus { outline: 2px solid var(--pill-bg); outline-offset: -1px; }
 .launcher-results {
@@ -828,7 +835,7 @@ body.launcher-body {
 .launcher-row:hover { background: var(--menu-line); }
 .launcher-row-name {
   flex: 0 1 auto;
-  font-size: 14px;
+  font-size: 1rem;
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -837,7 +844,7 @@ body.launcher-body {
 .launcher-row-preview {
   flex: 1 1 auto;
   min-width: 0;
-  font-size: 12px;
+  font-size: 0.85714286rem;
   opacity: 0.65;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -845,7 +852,7 @@ body.launcher-body {
 }
 .launcher-empty {
   padding: 10px 9px;
-  font-size: 13px;
+  font-size: 0.92857143rem;
   opacity: 0.65;
   text-align: center;
 }
@@ -855,7 +862,7 @@ body.launcher-body {
   gap: 14px;
   padding: 6px 0 0;
   border-top: 1px solid var(--menu-line);
-  font-size: 12px;
+  font-size: 0.85714286rem;
   opacity: 0.6;
 }
 .launcher-keys kbd {
@@ -908,7 +915,7 @@ body.tray-menu-body {
   background: transparent;
   color: var(--menu-fg);
   font: inherit;
-  font-size: 13px;
+  font-size: 0.92857143rem;
 }
 .tray-menu-search:focus { outline: none; border-bottom-color: var(--pill-bg, var(--menu-fg)); }
 .tray-menu-search::placeholder { color: var(--menu-fg); opacity: 0.5; }
@@ -916,7 +923,7 @@ body.tray-menu-body {
   flex: 0 0 22px;
   box-sizing: border-box;
   padding: 4px 14px 2px;
-  font-size: 12px;
+  font-size: 0.85714286rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -938,7 +945,7 @@ body.tray-menu-body {
 .tray-menu-row-name {
   flex: 1 1 auto;
   min-width: 0;
-  font-size: 13px;
+  font-size: 0.92857143rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
