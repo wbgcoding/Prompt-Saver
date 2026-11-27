@@ -351,7 +351,7 @@
 .lib-name-row { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
 .lib-name-row > .lib-name { flex: 0 1 auto; min-width: 0; }
 .lib-tag-marks { display: inline-flex; gap: 4px; flex: 0 0 auto; pointer-events: none; }
-.tag-mark { padding: 0 6px; border-radius: 4px; font-size: 0.85714286rem; font-weight: 500; line-height: 1.6; color: var(--muted); background: var(--surface); white-space: nowrap; max-width: 14ch; overflow: hidden; text-overflow: ellipsis; }
+.tag-mark { padding: 0 6px; border-radius: 4px; font-size: 0.85714286rem; font-weight: 500; line-height: 1.4; color: var(--muted); background: var(--surface); white-space: nowrap; max-width: 14ch; overflow: hidden; text-overflow: ellipsis; }
 .lib-sub-right { flex: 0 0 auto; font-weight: 600; }
 .lib-text {
   color: var(--muted);
