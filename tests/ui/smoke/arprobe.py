@@ -65,10 +65,14 @@ def make_ar_probe(browser, tmp):
         w, h = size.split("x")
         proc = run_chrome(browser, tmp / ('profile-ar-' + tag), f"{w},{h}", 45000, side.as_uri(), 180)
         m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
-        errs = json.loads(unescape(m.group(1))) if m else ["no probe result"]
+        # No verdict = the page never finished or the browser ended without a dump. Name the
+        # probe and what the browser said, so a flake in a long run stays traceable.
+        errs = json.loads(unescape(m.group(1))) if m else [
+            f"no probe result ({tag}: browser exit {proc.returncode}, dump {len(proc.stdout)} chars"
+            f"{', stderr: ' + proc.stderr.strip()[-200:] if proc.stderr.strip() else ''})"]
         print(f"-- {label}")
         for e in errs:
-            print(f"   FAIL: {e}")
+            print(f"   FAIL: [{tag}] {e}")
         if not errs:
             print("   ok")
         return len(errs)

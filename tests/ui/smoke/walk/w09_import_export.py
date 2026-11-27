@@ -467,6 +467,11 @@ SECTION = """\
       const pv = document.getElementById('modal-md-preview');
       const tx = document.getElementById('modal-text');
       const box = document.querySelector('#modal .modal');
+      // The dialog opens with a short scale-in animation. On a loaded machine it can still be
+      // running when the rects are read, which shows up as a 7 to 14 px shift of every edge.
+      // Finish it first so both reads see the settled layout.
+      const settle = () => { for (const a of document.getAnimations()) { try { a.finish(); } catch (e) {} } };
+      settle();
       const scroll = box.scrollTop;
       const before = pv.getBoundingClientRect();
       pv.click();
@@ -474,6 +479,7 @@ SECTION = """\
       // Focusing the textarea scrolls the dialog; put it back or the comparison
       // measures the scroll instead of the layout.
       box.scrollTop = scroll;
+      settle();
       const after = tx.getBoundingClientRect();
       for (const k of ['left', 'right', 'top', 'width']) {
         if (Math.abs(before[k] - after[k]) > 1) {

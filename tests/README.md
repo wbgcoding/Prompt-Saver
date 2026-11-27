@@ -4,7 +4,15 @@ Backend: `cargo test --lib` (logic group, its own command, not in the table). JS
 from the project root. The browser-driven suites skip cleanly when no Chrome/Edge is
 installed. Run the whole list after any UI change: `python tests/run_all.py` runs every
 command of the table below (`--quick` leaves out the slow browser walks, `--filter <text>`
-picks commands) and prints one line per suite plus the tail of each failure.
+picks commands) and prints one line per suite, the problem lines of each failure (each next to the
+probe or case label printed above it, so a failure in a long walk keeps its name), and the ten
+slowest suites.
+
+How the runner treats the machine: the node checks run in parallel, at most half the CPU cores at a
+time (`JOBS`, never above 6); the Python suites run one after another. The runner sets its own priority
+class to below normal (children inherit it, so a browser walk never makes the desktop lag;
+`TEST_PRIORITY=normal` keeps normal priority, for a latency measurement) and starts every child
+without a console window. `tests/run_all_check.py` pins the job cap and the failure summary.
 
 Every table row names its group in the second column, so a change runs only what it can break:
 `logic` (pure helpers and static source gates, plus the Rust tests), `ui` (suites that drive or parse
@@ -34,6 +42,7 @@ sweep the temp folder take their own root (`sweep_test_root`).
 | --- | --- | --- |
 | `node tests/i18n_check.js` | logic | Key parity across all UI languages, substitution tokens matching `en`, keys used in `ui/` that do not exist, unreferenced strings, the same key and token parity for the compact strings in `ui/i18n/float.js`, and one language file per code in `LANGS`. Every window loads texts through `compactTexts` or `fullTexts` from `ui/i18n.js`; the tray is fed by the backend. Every static `data-i18n` fallback text in `ui/*.html` matches its `en` string (keys containing `{app}` excepted). |
 | `node tests/hardcoded_text_check.js` | logic | No literal user-facing text bypasses the dictionaries: `ui/*.html` text nodes without `data-i18n`/`data-brand` and `title`/`placeholder`/`aria-label`/`alt` attributes without their `data-i18n-*` twin, and in `ui/*.js` every string literal assigned to a text sink (`textContent`, `title`, `placeholder`, `aria-label`, `alt`, `label`, `innerHTML`), passed to `toast()`/`confirmDialog()`/`infoDialog()`/`alert()`, or set as a message/label/tip property. Keys, ids, comparisons and `t()` arguments are cut out first. Technical leftovers (a language's own name, the copyright line, a color notation) sit in the test's `ALLOW` list with a reason, `help.js` is exempt (its EN and DE articles are the text), and the snip overlay's pre-load seed texts must equal the real `en`/`de` strings. A stale `ALLOW` entry fails too. |
+| `python tests/run_all_check.py` | logic | The runner itself: parallel jobs stay at half the cores or below, and a failure summary keeps the label of the failing probe even when hundreds of passing probes sit above and below it. |
 | `node tests/ui_ranges_check.js` | integration | `src-tauri/src/ui_ranges.rs` (the slider ranges the backend clamps stored and imported expert values to) equals what `tools/gen_ui_ranges.js` produces from `EXPERT_VALUES` in `ui/expertConfig.js`. Fails after a `min`/`max`/`stops` edit or a added or removed value until the generator is re-run. |
 | `node tests/terms_check.js` | integration | One term per thing: no second name for the floating button in German or English (no `schwebender Button`, bare `Knopf`, `Pill`, `floating tile`), and the two capture actions (`recAsTile`, `snipKeepBtn`) name the tile in every language, never a button. |
 | `node tools/gen_help_md.js --check` | logic | One source for the help: `docs/help.md` (English, then German) equals what `tools/gen_help_md.js` writes from `HELP_CONTENT` (`ui/help.js`, articles in `ui/helpContentEn.js` and `ui/helpContentDe.js`). Fails after a help edit until the generator is re-run. |
@@ -228,6 +237,26 @@ Chromium-family browser (Chrome or Edge); skips cleanly if neither is found. The
 wall clock (the page runs in real time, not under a virtual-time budget), so they grow with N
 and vary a little from run to run.
 
+Load on the machine does not read as a regression: each probe times a fixed CPU workload
+(`CALIBRATE_JS`, a string build, a sort and a detached DOM) in the same page before, between and
+after the timed paths, and every target is multiplied by how much slower the slowest sample ran than
+the slowest sample of an idle machine (`CALIB_REF_MS`), never by less than 1. The run prints that
+`machine load factor`. A real slowdown of one path leaves the workload alone, so it still fails
+its unscaled target; the Rust search target scales the same way. `cargo` runs with half the cores
+as `--jobs`.
+
+### Flake rules (found by running the suite under load)
+- Never wait on frame production in a virtual-time suite; layout reads are synchronous. A CSS
+  animation sits at its start state under virtual time and can still tick between two reads, so a
+  probe that compares two rects finishes every animation first, each in its own try (an endless one throws on `finish()` and would stop a shared loop before the dialog animation).
+- A probe that switches the UI language at run time lists the target language in `LANG_PRELOADS`
+  (`tests/ui/smoke/harness.py`): a dynamic `import()` that is not preloaded can fail to resolve
+  under virtual time and the page then never reports ("no probe result"). The probe runner names
+  the probe and what the browser said (exit code, dump size, stderr tail) in that failure.
+- Timing checks in node use a virtual clock (`tile_image_paint_check.js`), never real timers whose
+  spacing a stalled process can stretch; timing checks in a browser scale by the measured load
+  (`perf_hot_paths.py`), never by a retry or a looser absolute limit.
+
 ## Main-window sources
 The main window is several modules under `ui/`. Tests that scan its source text never open
 `ui/main.js` directly: they read the list `main_window_modules` in `tests/ui_sources.json`
@@ -254,9 +283,10 @@ printed with its old line number.
 
 ## Harness constraints (all three browser suites)
 - `smoke_test.py` and `modal_scroll_test.py` load the page in an IFRAME of the exact
-  viewport size, because headless Chrome refuses windows narrower than ~500 px, and they
-  keep a heartbeat dirtying an unused custom property, because a small quiet frame stops
-  producing frames and the app reveals its window from a nested `requestAnimationFrame`.
+  viewport size, because headless Chrome refuses windows narrower than ~500 px.
+  `modal_scroll_test.py` needs no frame at all: its page finishes the CSS animations, waits for
+  the fonts and reads the layout, which is synchronous. (A `requestAnimationFrame` chain there
+  ran out of virtual time under load and the page never reported.)
   `perf_hot_paths.py` loads `index.html` directly in a normal-sized window instead, since
   its own window is never below that floor.
 - Timers run on Chrome's virtual clock in `smoke_test.py` and `modal_scroll_test.py`, so a

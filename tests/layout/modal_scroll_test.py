@@ -86,6 +86,19 @@ CHROME_CANDIDATES = [
     r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
 ]
 
+# Measuring needs layout and nothing else, and a forced layout read is synchronous, so no
+# frame has to be produced first. A requestAnimationFrame chain made the result depend on
+# frame production keeping up with virtual time: under load the budget ran out before the
+# second frame and the page never reported. Finish the CSS animations (they sit at their
+# start state in virtual time and can tick between reads), wait for fonts, then measure.
+RUN = """
+function run() {
+  for (const a of document.getAnimations()) { try { a.finish(); } catch (e) {} }
+  measure();
+}
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(run, run);
+"""
+
 MEASURE = """
 function measure() {
   const m = document.querySelector('#modal .modal');
@@ -146,19 +159,7 @@ function measure() {
   out.PASS = out.saveReachable && out.historyUsable && !overlaps.length;
   document.getElementById('RESULT').textContent = JSON.stringify(out);
 }
-// In a small headless frame Chromium stops producing frames once the page is quiet,
-// so a bare rAF chain can stall before the second callback. Dirty an unused custom
-// property to keep frames coming; it touches no geometry.
-const tick = setInterval(() => {
-  document.documentElement.style.setProperty('--tick', String(Date.now()));
-  document.body.getBoundingClientRect();
-}, 30);
-requestAnimationFrame(() => requestAnimationFrame(() => {
-  clearInterval(tick);
-  document.documentElement.style.removeProperty('--tick');
-  measure();
-}));
-""" % MIN_HISTORY_H
+""" % MIN_HISTORY_H + RUN
 
 
 def build_page(out_dir: Path, n_rows: int = 8, name: str = "modal.html", vars_open: bool = False,
@@ -298,16 +299,7 @@ function measure() {
   };
   document.getElementById('RESULT').textContent = JSON.stringify(out);
 }
-const tick = setInterval(() => {
-  document.documentElement.style.setProperty('--tick', String(Date.now()));
-  document.body.getBoundingClientRect();
-}, 30);
-requestAnimationFrame(() => requestAnimationFrame(() => {
-  clearInterval(tick);
-  document.documentElement.style.removeProperty('--tick');
-  measure();
-}));
-"""
+""" + RUN
 
 
 def build_theme_page(out_dir: Path, name: str = "theme.html", lang: str = "en") -> Path:
