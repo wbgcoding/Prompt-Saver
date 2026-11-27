@@ -1,0 +1,2633 @@
+[
+  {
+    "name": "untouched without audio",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031
+    },
+    "ops": [],
+    "video": null,
+    "audio": null
+  },
+  {
+    "name": "untouched with one track",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031,
+      "sys": {
+        "mute": false,
+        "vol": 100
+      }
+    },
+    "ops": [],
+    "video": null,
+    "audio": null
+  },
+  {
+    "name": "two unedited tracks mix on reencode",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031,
+      "sys": {
+        "mute": false,
+        "vol": 100
+      },
+      "mic": {
+        "mute": false,
+        "vol": 100
+      }
+    },
+    "ops": [],
+    "video": null,
+    "audio": "[0:a:0]atrim=start=0.000:end=20.000,asetpts=PTS-STARTPTS[a0];[a0]volume=1.00[a1];[0:a:1]atrim=start=0.000:end=20.000,asetpts=PTS-STARTPTS[a2];[a2]volume=1.00[a3];[a1][a3]amix=inputs=2:normalize=0[aout]"
+  },
+  {
+    "name": "stream copy all",
+    "format": "mp4",
+    "copyAudio": "all",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031
+    },
+    "ops": [],
+    "video": null,
+    "audio": null
+  },
+  {
+    "name": "stream copy first",
+    "format": "mp4",
+    "copyAudio": "first",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031
+    },
+    "ops": [],
+    "video": null,
+    "audio": null
+  },
+  {
+    "name": "stream copy mix",
+    "format": "mp4",
+    "copyAudio": "mix",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031
+    },
+    "ops": [],
+    "video": null,
+    "audio": "[0:a:0][0:a:1]amix=inputs=2:normalize=0[aout]"
+  },
+  {
+    "name": "trim, overlapping and reversed cuts, crop, downscale and fades",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031,
+      "sys": {
+        "mute": false,
+        "vol": 155
+      },
+      "mic": {
+        "mute": true,
+        "vol": 68
+      }
+    },
+    "ops": [
+      {
+        "type": "trim",
+        "startMs": 1001,
+        "endMs": 19555
+      },
+      {
+        "type": "cut",
+        "startMs": 5500,
+        "endMs": 2200
+      },
+      {
+        "type": "cut",
+        "startMs": 3900,
+        "endMs": 7000
+      },
+      {
+        "type": "cut",
+        "startMs": 14001,
+        "endMs": 15002
+      },
+      {
+        "type": "cut",
+        "startMs": -100,
+        "endMs": 500
+      },
+      {
+        "type": "crop",
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        }
+      },
+      {
+        "type": "scale",
+        "w": 100,
+        "h": 50
+      },
+      {
+        "type": "fade",
+        "inMs": 300,
+        "outMs": 13000
+      }
+    ],
+    "video": "[0:v]fps=29.97,split=3[v1][v2][v3];[v1]trim=start=1.001:end=2.200,setpts=PTS-STARTPTS[v4];[v2]trim=start=7.000:end=14.001,setpts=PTS-STARTPTS[v5];[v3]trim=start=15.002:end=19.555,setpts=PTS-STARTPTS[v6];[v4][v5][v6]concat=n=3:v=1:a=0[v7];[v7]crop=200:100:10:20[v8];[v8]fade=t=in:st=0:d=0.300[v9];[v9]fade=t=out:st=0.000:d=13.000[v10];[v10]scale=100:50[v11];[v11]null[vout]",
+    "audio": "[0:a:0]asplit=3[a0][a1][a2];[a0]atrim=start=1.001:end=2.200,asetpts=PTS-STARTPTS[a3];[a1]atrim=start=7.000:end=14.001,asetpts=PTS-STARTPTS[a4];[a2]atrim=start=15.002:end=19.555,asetpts=PTS-STARTPTS[a5];[a3][a4][a5]concat=n=3:v=0:a=1[a6];[a6]volume=1.55[a7];[a7]afade=t=in:st=0:d=0.300[a8];[a8]afade=t=out:st=0.000:d=13.000[a9];[0:a:1]asplit=3[a10][a11][a12];[a10]atrim=start=1.001:end=2.200,asetpts=PTS-STARTPTS[a13];[a11]atrim=start=7.000:end=14.001,asetpts=PTS-STARTPTS[a14];[a12]atrim=start=15.002:end=19.555,asetpts=PTS-STARTPTS[a15];[a13][a14][a15]concat=n=3:v=0:a=1[a16];[a16]volume=0.00[a17];[a17]afade=t=in:st=0:d=0.300[a18];[a18]afade=t=out:st=0.000:d=13.000[a19];[a9][a19]amix=inputs=2:normalize=0[aout]"
+  },
+  {
+    "name": "upscale after crop with fallback fps",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 0
+    },
+    "ops": [
+      {
+        "type": "crop",
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        }
+      },
+      {
+        "type": "scale",
+        "w": 204,
+        "h": 102
+      }
+    ],
+    "video": "[0:v]fps=30,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];[v1]crop=200:100:10:20[v2];[v2]scale=204:102:flags=lanczos[v3];[v3]null[vout]",
+    "audio": null
+  },
+  {
+    "name": "last single-instance operations win",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031,
+      "sys": {
+        "mute": false,
+        "vol": 100
+      }
+    },
+    "ops": [
+      {
+        "type": "trim",
+        "startMs": 0,
+        "endMs": 10000
+      },
+      {
+        "type": "trim",
+        "startMs": 2000,
+        "endMs": 16000
+      },
+      {
+        "type": "speed",
+        "rate": 2
+      },
+      {
+        "type": "speed",
+        "rate": 1
+      },
+      {
+        "type": "crop",
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        }
+      },
+      {
+        "type": "crop",
+        "rect": {
+          "x": 52,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        }
+      },
+      {
+        "type": "scale",
+        "w": 100,
+        "h": 50
+      },
+      {
+        "type": "scale",
+        "w": 220,
+        "h": 120
+      },
+      {
+        "type": "fade",
+        "inMs": 300,
+        "outMs": 400
+      },
+      {
+        "type": "fade",
+        "inMs": 0,
+        "outMs": 300
+      }
+    ],
+    "video": "[0:v]fps=29.97,trim=start=2.000:end=16.000,setpts=PTS-STARTPTS[v1];[v1]crop=200:100:52:20[v2];[v2]fade=t=out:st=13.700:d=0.300[v3];[v3]scale=220:120:flags=lanczos[v4];[v4]null[vout]",
+    "audio": "[0:a:0]atrim=start=2.000:end=16.000,asetpts=PTS-STARTPTS[a0];[a0]volume=1.00[a1];[a1]afade=t=out:st=13.700:d=0.300[a2];[a2]anull[aout]"
+  },
+  {
+    "name": "gif scale and palette discard audio",
+    "format": "gif",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031,
+      "sys": {
+        "mute": false,
+        "vol": 100
+      }
+    },
+    "ops": [
+      {
+        "type": "scale",
+        "w": 1500,
+        "h": 900
+      }
+    ],
+    "video": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];[v1]scale=1500:900[v2];[v2]scale='min(iw,1280)':'min(ih,1280)':force_original_aspect_ratio=decrease[v3];[v3]fps=15,split[v4][v5];[v4]palettegen=stats_mode=diff[v6];[v5][v6]paletteuse=dither=bayer[vout]",
+    "audio": null
+  },
+  {
+    "name": "all main footage removed",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031
+    },
+    "ops": [
+      {
+        "type": "cut",
+        "startMs": 0,
+        "endMs": 20000
+      }
+    ],
+    "video": "[0:v]fps=29.97,trim=start=0:end=0,setpts=PTS-STARTPTS[v0];[v0]null[vout]",
+    "audio": null
+  },
+  {
+    "name": "only an inserted clip survives",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031,
+      "sys": {
+        "mute": false,
+        "vol": 100
+      }
+    },
+    "ops": [
+      {
+        "type": "cut",
+        "startMs": 0,
+        "endMs": 20000
+      },
+      {
+        "type": "clip",
+        "path": "C:/media/clip.mp4",
+        "position": "end",
+        "durationMs": 3000,
+        "hasAudio": true
+      }
+    ],
+    "video": "movie='C\\:/media/clip.mp4'[v1];[v1]fps=29.97,scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,setpts=PTS-STARTPTS[v2];[v2]null[vout]",
+    "audio": "amovie='C\\:/media/clip.mp4',aresample=48000,aformat=channel_layouts=stereo,apad,atrim=0:3.000,asetpts=PTS-STARTPTS[a0];[a0]volume=1.00[a1];[a1]anull[aout]"
+  },
+  {
+    "name": "pitch moves",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031,
+      "sys": {
+        "mute": false,
+        "vol": 100
+      }
+    },
+    "ops": [
+      {
+        "type": "speed",
+        "rate": 2,
+        "pitch": false
+      }
+    ],
+    "video": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];[v1]setpts=PTS/2[v2];[v2]null[vout]",
+    "audio": "[0:a:0]atrim=start=0.000:end=20.000,asetpts=PTS-STARTPTS[a0];[a0]volume=1.00[a1];[a1]aresample=48000,asetrate=48000*2,aresample=48000[a2];[a2]anull[aout]"
+  },
+  {
+    "name": "pitch stays",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031,
+      "sys": {
+        "mute": false,
+        "vol": 100
+      }
+    },
+    "ops": [
+      {
+        "type": "speed",
+        "rate": 2,
+        "pitch": true
+      }
+    ],
+    "video": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];[v1]setpts=PTS/2[v2];[v2]null[vout]",
+    "audio": "[0:a:0]atrim=start=0.000:end=20.000,asetpts=PTS-STARTPTS[a0];[a0]volume=1.00[a1];[a1]atempo=2[a2];[a2]anull[aout]"
+  },
+  {
+    "name": "stacked fast tempo and fractional trim",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031,
+      "sys": {
+        "mute": false,
+        "vol": 100
+      }
+    },
+    "ops": [
+      {
+        "type": "speed",
+        "rate": 7.3
+      },
+      {
+        "type": "clip",
+        "path": "C:/media/clip.mp4",
+        "position": "cut",
+        "durationMs": 3000,
+        "hasAudio": false,
+        "atMs": 111.1
+      },
+      {
+        "type": "fade",
+        "inMs": 10,
+        "outMs": 110
+      }
+    ],
+    "video": "[0:v]fps=29.97,split=2[v1][v2];[v1]trim=start=0.000:end=0.811,setpts=PTS-STARTPTS[v3];[v2]trim=start=0.811:end=20.000,setpts=PTS-STARTPTS[v4];movie='C\\:/media/clip.mp4'[v5];[v5]fps=29.97,scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,setpts=PTS-STARTPTS[v6];[v3][v6][v4]concat=n=3:v=1:a=0[v7];[v7]setpts=PTS/7.3[v8];[v8]fade=t=in:st=0:d=0.010[v9];[v9]fade=t=out:st=3.041:d=0.110[v10];[v10]null[vout]",
+    "audio": "[0:a:0]asplit=2[a0][a1];[a0]atrim=start=0.000:end=0.811,asetpts=PTS-STARTPTS[a2];anullsrc=channel_layout=stereo:sample_rate=48000,atrim=0:3.000,asetpts=PTS-STARTPTS[a3];[a1]atrim=start=0.811:end=20.000,asetpts=PTS-STARTPTS[a4];[a2][a3][a4]concat=n=3:v=0:a=1[a5];[a5]volume=1.00[a6];[a6]atempo=2,atempo=2,atempo=1.825[a7];[a7]afade=t=in:st=0:d=0.010[a8];[a8]afade=t=out:st=3.041:d=0.110[a9];[a9]anull[aout]"
+  },
+  {
+    "name": "stacked slow tempo, tall source, mic gain",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1080,
+      "height": 1920,
+      "fps": 29.970031,
+      "mic": {
+        "mute": false,
+        "vol": 240
+      }
+    },
+    "ops": [
+      {
+        "type": "speed",
+        "rate": 0.13
+      }
+    ],
+    "video": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];[v1]setpts=PTS/0.13[v2];[v2]null[vout]",
+    "audio": "[0:a:1]atrim=start=0.000:end=20.000,asetpts=PTS-STARTPTS[a0];[a0]volume=2.00[a1];[a1]atempo=0.5,atempo=0.5,atempo=0.52[a2];[a2]anull[aout]"
+  },
+  {
+    "name": "speed within filter tolerance",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031,
+      "sys": {
+        "mute": false,
+        "vol": 100
+      }
+    },
+    "ops": [
+      {
+        "type": "speed",
+        "rate": 1.0001
+      }
+    ],
+    "video": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];[v1]null[vout]",
+    "audio": null
+  },
+  {
+    "name": "clip and overlay rotation undefined",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1080,
+      "height": 1920,
+      "fps": 29.970031
+    },
+    "ops": [
+      {
+        "type": "clip",
+        "path": "C:\\Video Demo\\it's 日本.mp4",
+        "position": "end",
+        "durationMs": 3000,
+        "hasAudio": false
+      },
+      {
+        "type": "video",
+        "startMs": 500,
+        "endMs": 5000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 100,
+        "path": "C:/media/phone.mp4",
+        "videoDurationMs": 3000
+      }
+    ],
+    "video": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];movie='C\\:/Video Demo/it'\\\\\\''s 日本.mp4'[v2];[v2]fps=29.97,scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=black,setpts=PTS-STARTPTS[v3];[v1][v3]concat=n=2:v=1:a=0[v4];movie='C\\:/media/phone.mp4'[v5];[v5]setpts=PTS-STARTPTS+0.500/TB,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=1.00[v6];[v4][v6]overlay=10:20:enable='between(t,0.500,3.500)'[v7];[v7]null[vout]",
+    "audio": null
+  },
+  {
+    "name": "clip and overlay rotation 0",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1080,
+      "height": 1920,
+      "fps": 29.970031
+    },
+    "ops": [
+      {
+        "type": "clip",
+        "path": "C:\\Video Demo\\it's 日本.mp4",
+        "position": "end",
+        "durationMs": 3000,
+        "hasAudio": false,
+        "rotQuarters": 0
+      },
+      {
+        "type": "video",
+        "startMs": 500,
+        "endMs": 5000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 100,
+        "path": "C:/media/phone.mp4",
+        "videoDurationMs": 3000,
+        "rotQuarters": 0
+      }
+    ],
+    "video": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];movie='C\\:/Video Demo/it'\\\\\\''s 日本.mp4'[v2];[v2]fps=29.97,scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=black,setpts=PTS-STARTPTS[v3];[v1][v3]concat=n=2:v=1:a=0[v4];movie='C\\:/media/phone.mp4'[v5];[v5]setpts=PTS-STARTPTS+0.500/TB,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=1.00[v6];[v4][v6]overlay=10:20:enable='between(t,0.500,3.500)'[v7];[v7]null[vout]",
+    "audio": null
+  },
+  {
+    "name": "clip and overlay rotation 1",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1080,
+      "height": 1920,
+      "fps": 29.970031
+    },
+    "ops": [
+      {
+        "type": "clip",
+        "path": "C:\\Video Demo\\it's 日本.mp4",
+        "position": "end",
+        "durationMs": 3000,
+        "hasAudio": false,
+        "rotQuarters": 1
+      },
+      {
+        "type": "video",
+        "startMs": 500,
+        "endMs": 5000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 100,
+        "path": "C:/media/phone.mp4",
+        "videoDurationMs": 3000,
+        "rotQuarters": 1
+      }
+    ],
+    "video": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];movie='C\\:/Video Demo/it'\\\\\\''s 日本.mp4'[v2];[v2]transpose=cclock[v4];[v4]fps=29.97,scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=black,setpts=PTS-STARTPTS[v3];[v1][v3]concat=n=2:v=1:a=0[v5];movie='C\\:/media/phone.mp4'[v6];[v6]transpose=cclock[v9];[v9]setpts=PTS-STARTPTS+0.500/TB,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=1.00[v7];[v5][v7]overlay=10:20:enable='between(t,0.500,3.500)'[v8];[v8]null[vout]",
+    "audio": null
+  },
+  {
+    "name": "clip and overlay rotation 2",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1080,
+      "height": 1920,
+      "fps": 29.970031
+    },
+    "ops": [
+      {
+        "type": "clip",
+        "path": "C:\\Video Demo\\it's 日本.mp4",
+        "position": "end",
+        "durationMs": 3000,
+        "hasAudio": false,
+        "rotQuarters": 2
+      },
+      {
+        "type": "video",
+        "startMs": 500,
+        "endMs": 5000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 100,
+        "path": "C:/media/phone.mp4",
+        "videoDurationMs": 3000,
+        "rotQuarters": 2
+      }
+    ],
+    "video": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];movie='C\\:/Video Demo/it'\\\\\\''s 日本.mp4'[v2];[v2]hflip,vflip[v4];[v4]fps=29.97,scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=black,setpts=PTS-STARTPTS[v3];[v1][v3]concat=n=2:v=1:a=0[v5];movie='C\\:/media/phone.mp4'[v6];[v6]hflip,vflip[v9];[v9]setpts=PTS-STARTPTS+0.500/TB,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=1.00[v7];[v5][v7]overlay=10:20:enable='between(t,0.500,3.500)'[v8];[v8]null[vout]",
+    "audio": null
+  },
+  {
+    "name": "clip and overlay rotation 3",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1080,
+      "height": 1920,
+      "fps": 29.970031
+    },
+    "ops": [
+      {
+        "type": "clip",
+        "path": "C:\\Video Demo\\it's 日本.mp4",
+        "position": "end",
+        "durationMs": 3000,
+        "hasAudio": false,
+        "rotQuarters": 3
+      },
+      {
+        "type": "video",
+        "startMs": 500,
+        "endMs": 5000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 100,
+        "path": "C:/media/phone.mp4",
+        "videoDurationMs": 3000,
+        "rotQuarters": 3
+      }
+    ],
+    "video": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];movie='C\\:/Video Demo/it'\\\\\\''s 日本.mp4'[v2];[v2]transpose=clock[v4];[v4]fps=29.97,scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=black,setpts=PTS-STARTPTS[v3];[v1][v3]concat=n=2:v=1:a=0[v5];movie='C\\:/media/phone.mp4'[v6];[v6]transpose=clock[v9];[v9]setpts=PTS-STARTPTS+0.500/TB,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=1.00[v7];[v5][v7]overlay=10:20:enable='between(t,0.500,3.500)'[v8];[v8]null[vout]",
+    "audio": null
+  },
+  {
+    "name": "clip and overlay rotation 4",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1080,
+      "height": 1920,
+      "fps": 29.970031
+    },
+    "ops": [
+      {
+        "type": "clip",
+        "path": "C:\\Video Demo\\it's 日本.mp4",
+        "position": "end",
+        "durationMs": 3000,
+        "hasAudio": false,
+        "rotQuarters": 4
+      },
+      {
+        "type": "video",
+        "startMs": 500,
+        "endMs": 5000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 100,
+        "path": "C:/media/phone.mp4",
+        "videoDurationMs": 3000,
+        "rotQuarters": 4
+      }
+    ],
+    "video": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];movie='C\\:/Video Demo/it'\\\\\\''s 日本.mp4'[v2];[v2]fps=29.97,scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=black,setpts=PTS-STARTPTS[v3];[v1][v3]concat=n=2:v=1:a=0[v4];movie='C\\:/media/phone.mp4'[v5];[v5]setpts=PTS-STARTPTS+0.500/TB,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=1.00[v6];[v4][v6]overlay=10:20:enable='between(t,0.500,3.500)'[v7];[v7]null[vout]",
+    "audio": null
+  },
+  {
+    "name": "clip and overlay rotation -1",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1080,
+      "height": 1920,
+      "fps": 29.970031
+    },
+    "ops": [
+      {
+        "type": "clip",
+        "path": "C:\\Video Demo\\it's 日本.mp4",
+        "position": "end",
+        "durationMs": 3000,
+        "hasAudio": false,
+        "rotQuarters": -1
+      },
+      {
+        "type": "video",
+        "startMs": 500,
+        "endMs": 5000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 100,
+        "path": "C:/media/phone.mp4",
+        "videoDurationMs": 3000,
+        "rotQuarters": -1
+      }
+    ],
+    "video": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];movie='C\\:/Video Demo/it'\\\\\\''s 日本.mp4'[v2];[v2]transpose=clock[v4];[v4]fps=29.97,scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=black,setpts=PTS-STARTPTS[v3];[v1][v3]concat=n=2:v=1:a=0[v5];movie='C\\:/media/phone.mp4'[v6];[v6]transpose=clock[v9];[v9]setpts=PTS-STARTPTS+0.500/TB,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=1.00[v7];[v5][v7]overlay=10:20:enable='between(t,0.500,3.500)'[v8];[v8]null[vout]",
+    "audio": null
+  },
+  {
+    "name": "independent rotations",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031
+    },
+    "ops": [
+      {
+        "type": "clip",
+        "path": "C:/media/clip.mp4",
+        "position": "end",
+        "durationMs": 3000,
+        "hasAudio": false,
+        "rotQuarters": 1
+      },
+      {
+        "type": "video",
+        "startMs": 0,
+        "endMs": 10000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 100,
+        "path": "C:/media/phone.mp4",
+        "videoDurationMs": 3000,
+        "rotQuarters": 3
+      }
+    ],
+    "video": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];movie='C\\:/media/clip.mp4'[v2];[v2]transpose=cclock[v4];[v4]fps=29.97,scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,setpts=PTS-STARTPTS[v3];[v1][v3]concat=n=2:v=1:a=0[v5];movie='C\\:/media/phone.mp4'[v6];[v6]transpose=clock[v9];[v9]setpts=PTS-STARTPTS+0.000/TB,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=1.00[v7];[v5][v7]overlay=10:20:enable='between(t,0.000,3.000)'[v8];[v8]null[vout]",
+    "audio": null
+  },
+  {
+    "name": "clip audio host: two tracks",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031,
+      "sys": {
+        "mute": false,
+        "vol": 100
+      },
+      "mic": {
+        "mute": false,
+        "vol": 100
+      }
+    },
+    "ops": [
+      {
+        "type": "clip",
+        "path": "C:/media/clip.mp4",
+        "position": "end",
+        "durationMs": 3000,
+        "hasAudio": true
+      }
+    ],
+    "video": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];movie='C\\:/media/clip.mp4'[v2];[v2]fps=29.97,scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,setpts=PTS-STARTPTS[v3];[v1][v3]concat=n=2:v=1:a=0[v4];[v4]null[vout]",
+    "audio": "[0:a:0]atrim=start=0.000:end=20.000,asetpts=PTS-STARTPTS[a0];amovie='C\\:/media/clip.mp4',aresample=48000,aformat=channel_layouts=stereo,apad,atrim=0:3.000,asetpts=PTS-STARTPTS[a1];[a0][a1]concat=n=2:v=0:a=1[a2];[a2]volume=1.00[a3];[0:a:1]atrim=start=0.000:end=20.000,asetpts=PTS-STARTPTS[a4];anullsrc=channel_layout=stereo:sample_rate=48000,atrim=0:3.000,asetpts=PTS-STARTPTS[a5];[a4][a5]concat=n=2:v=0:a=1[a6];[a6]volume=1.00[a7];[a3][a7]amix=inputs=2:normalize=0[aout]"
+  },
+  {
+    "name": "clip audio host: no tracks",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031
+    },
+    "ops": [
+      {
+        "type": "clip",
+        "path": "C:/media/clip.mp4",
+        "position": "end",
+        "durationMs": 3000,
+        "hasAudio": true
+      }
+    ],
+    "video": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];movie='C\\:/media/clip.mp4'[v2];[v2]fps=29.97,scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,setpts=PTS-STARTPTS[v3];[v1][v3]concat=n=2:v=1:a=0[v4];[v4]null[vout]",
+    "audio": "anullsrc=channel_layout=stereo:sample_rate=48000,atrim=0:20.000,asetpts=PTS-STARTPTS[a0];amovie='C\\:/media/clip.mp4',aresample=48000,aformat=channel_layouts=stereo,apad,atrim=0:3.000,asetpts=PTS-STARTPTS[a1];[a0][a1]concat=n=2:v=0:a=1[a2];[a2]volume=1.00[a3];[a3]anull[aout]"
+  },
+  {
+    "name": "clip audio host: silent clip",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031,
+      "sys": {
+        "mute": false,
+        "vol": 100
+      }
+    },
+    "ops": [
+      {
+        "type": "clip",
+        "path": "C:/media/clip.mp4",
+        "position": "end",
+        "durationMs": 3000,
+        "hasAudio": false
+      }
+    ],
+    "video": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];movie='C\\:/media/clip.mp4'[v2];[v2]fps=29.97,scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,setpts=PTS-STARTPTS[v3];[v1][v3]concat=n=2:v=1:a=0[v4];[v4]null[vout]",
+    "audio": "[0:a:0]atrim=start=0.000:end=20.000,asetpts=PTS-STARTPTS[a0];anullsrc=channel_layout=stereo:sample_rate=48000,atrim=0:3.000,asetpts=PTS-STARTPTS[a1];[a0][a1]concat=n=2:v=0:a=1[a2];[a2]volume=1.00[a3];[a3]anull[aout]"
+  },
+  {
+    "name": "clip audio host: muted",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031,
+      "sys": {
+        "mute": true,
+        "vol": 100
+      }
+    },
+    "ops": [
+      {
+        "type": "clip",
+        "path": "C:/media/clip.mp4",
+        "position": "end",
+        "durationMs": 3000,
+        "hasAudio": true
+      }
+    ],
+    "video": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];movie='C\\:/media/clip.mp4'[v2];[v2]fps=29.97,scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,setpts=PTS-STARTPTS[v3];[v1][v3]concat=n=2:v=1:a=0[v4];[v4]null[vout]",
+    "audio": "[0:a:0]atrim=start=0.000:end=20.000,asetpts=PTS-STARTPTS[a0];anullsrc=channel_layout=stereo:sample_rate=48000,atrim=0:3.000,asetpts=PTS-STARTPTS[a1];[a0][a1]concat=n=2:v=0:a=1[a2];[a2]volume=0.00[a3];anullsrc=channel_layout=stereo:sample_rate=48000,atrim=0:20.000,asetpts=PTS-STARTPTS[a4];amovie='C\\:/media/clip.mp4',aresample=48000,aformat=channel_layouts=stereo,apad,atrim=0:3.000,asetpts=PTS-STARTPTS[a5];[a4][a5]concat=n=2:v=0:a=1[a6];[a6]volume=1.00[a7];[a3][a7]amix=inputs=2:normalize=0[aout]"
+  },
+  {
+    "name": "clip audio host: muted gain",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031,
+      "sys": {
+        "mute": true,
+        "vol": 20
+      }
+    },
+    "ops": [
+      {
+        "type": "clip",
+        "path": "C:/media/clip.mp4",
+        "position": "end",
+        "durationMs": 3000,
+        "hasAudio": true
+      }
+    ],
+    "video": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];movie='C\\:/media/clip.mp4'[v2];[v2]fps=29.97,scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,setpts=PTS-STARTPTS[v3];[v1][v3]concat=n=2:v=1:a=0[v4];[v4]null[vout]",
+    "audio": "[0:a:0]atrim=start=0.000:end=20.000,asetpts=PTS-STARTPTS[a0];anullsrc=channel_layout=stereo:sample_rate=48000,atrim=0:3.000,asetpts=PTS-STARTPTS[a1];[a0][a1]concat=n=2:v=0:a=1[a2];[a2]volume=0.00[a3];anullsrc=channel_layout=stereo:sample_rate=48000,atrim=0:20.000,asetpts=PTS-STARTPTS[a4];amovie='C\\:/media/clip.mp4',aresample=48000,aformat=channel_layouts=stereo,apad,atrim=0:3.000,asetpts=PTS-STARTPTS[a5];[a4][a5]concat=n=2:v=0:a=1[a6];[a6]volume=1.00[a7];[a3][a7]amix=inputs=2:normalize=0[aout]"
+  },
+  {
+    "name": "clip audio host: quiet",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031,
+      "sys": {
+        "mute": false,
+        "vol": 20
+      }
+    },
+    "ops": [
+      {
+        "type": "clip",
+        "path": "C:/media/clip.mp4",
+        "position": "end",
+        "durationMs": 3000,
+        "hasAudio": true
+      }
+    ],
+    "video": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];movie='C\\:/media/clip.mp4'[v2];[v2]fps=29.97,scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,setpts=PTS-STARTPTS[v3];[v1][v3]concat=n=2:v=1:a=0[v4];[v4]null[vout]",
+    "audio": "[0:a:0]atrim=start=0.000:end=20.000,asetpts=PTS-STARTPTS[a0];amovie='C\\:/media/clip.mp4',aresample=48000,aformat=channel_layouts=stereo,apad,atrim=0:3.000,asetpts=PTS-STARTPTS[a1];[a0][a1]concat=n=2:v=0:a=1[a2];[a2]volume=0.20[a3];[a3]anull[aout]"
+  },
+  {
+    "name": "clip audio host: zero",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031,
+      "sys": {
+        "mute": false,
+        "vol": 0
+      }
+    },
+    "ops": [
+      {
+        "type": "clip",
+        "path": "C:/media/clip.mp4",
+        "position": "end",
+        "durationMs": 3000,
+        "hasAudio": true
+      }
+    ],
+    "video": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];movie='C\\:/media/clip.mp4'[v2];[v2]fps=29.97,scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,setpts=PTS-STARTPTS[v3];[v1][v3]concat=n=2:v=1:a=0[v4];[v4]null[vout]",
+    "audio": "[0:a:0]atrim=start=0.000:end=20.000,asetpts=PTS-STARTPTS[a0];anullsrc=channel_layout=stereo:sample_rate=48000,atrim=0:3.000,asetpts=PTS-STARTPTS[a1];[a0][a1]concat=n=2:v=0:a=1[a2];[a2]volume=0.00[a3];anullsrc=channel_layout=stereo:sample_rate=48000,atrim=0:20.000,asetpts=PTS-STARTPTS[a4];amovie='C\\:/media/clip.mp4',aresample=48000,aformat=channel_layouts=stereo,apad,atrim=0:3.000,asetpts=PTS-STARTPTS[a5];[a4][a5]concat=n=2:v=0:a=1[a6];[a6]volume=1.00[a7];[a3][a7]amix=inputs=2:normalize=0[aout]"
+  },
+  {
+    "name": "caption clock: start",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031
+    },
+    "ops": [
+      {
+        "type": "clip",
+        "path": "C:/media/clip.mp4",
+        "position": "start",
+        "durationMs": 5000,
+        "hasAudio": false
+      },
+      {
+        "type": "text",
+        "startMs": 10000,
+        "endMs": 12000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 100,
+        "x": 32,
+        "y": 48,
+        "fontPx": 21,
+        "font": "arial",
+        "color": "#F0f0f0",
+        "text": "  It's 100%: {x}\\a\r\nnext\t",
+        "back": "outline",
+        "outlinePx": 0
+      }
+    ],
+    "video": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];movie='C\\:/media/clip.mp4'[v2];[v2]fps=29.97,scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,setpts=PTS-STARTPTS[v3];[v3][v1]concat=n=2:v=1:a=0[v4];[v4]drawtext=fontfile='C\\:/fonts/arial.ttf':x=32:y=48:fontsize=21:fontcolor=0xF0f0f0@1.00:expansion=none:borderw=3:bordercolor=0x111111@1.00:enable='between(t,15.000,17.000)':text='\\ \\ It’s 100%\\: {x}\\\\a next\\\t'[v5];[v5]null[vout]",
+    "audio": null
+  },
+  {
+    "name": "caption clock: end",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031
+    },
+    "ops": [
+      {
+        "type": "clip",
+        "path": "C:/media/clip.mp4",
+        "position": "end",
+        "durationMs": 5000,
+        "hasAudio": false
+      },
+      {
+        "type": "text",
+        "startMs": 10000,
+        "endMs": 12000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 100,
+        "x": 32,
+        "y": 48,
+        "fontPx": 21,
+        "font": "arial",
+        "color": "#F0f0f0",
+        "text": "  It's 100%: {x}\\a\r\nnext\t",
+        "back": "outline",
+        "outlinePx": 0
+      }
+    ],
+    "video": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];movie='C\\:/media/clip.mp4'[v2];[v2]fps=29.97,scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,setpts=PTS-STARTPTS[v3];[v1][v3]concat=n=2:v=1:a=0[v4];[v4]drawtext=fontfile='C\\:/fonts/arial.ttf':x=32:y=48:fontsize=21:fontcolor=0xF0f0f0@1.00:expansion=none:borderw=3:bordercolor=0x111111@1.00:enable='between(t,10.000,12.000)':text='\\ \\ It’s 100%\\: {x}\\\\a next\\\t'[v5];[v5]null[vout]",
+    "audio": null
+  },
+  {
+    "name": "caption clock: cut 4000",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031
+    },
+    "ops": [
+      {
+        "type": "clip",
+        "path": "C:/media/clip.mp4",
+        "position": "cut",
+        "durationMs": 5000,
+        "hasAudio": false,
+        "atMs": 4000
+      },
+      {
+        "type": "text",
+        "startMs": 10000,
+        "endMs": 12000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 100,
+        "x": 32,
+        "y": 48,
+        "fontPx": 21,
+        "font": "arial",
+        "color": "#F0f0f0",
+        "text": "  It's 100%: {x}\\a\r\nnext\t",
+        "back": "outline",
+        "outlinePx": 0
+      }
+    ],
+    "video": "[0:v]fps=29.97,split=2[v1][v2];[v1]trim=start=0.000:end=4.000,setpts=PTS-STARTPTS[v3];[v2]trim=start=4.000:end=20.000,setpts=PTS-STARTPTS[v4];movie='C\\:/media/clip.mp4'[v5];[v5]fps=29.97,scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,setpts=PTS-STARTPTS[v6];[v3][v6][v4]concat=n=3:v=1:a=0[v7];[v7]drawtext=fontfile='C\\:/fonts/arial.ttf':x=32:y=48:fontsize=21:fontcolor=0xF0f0f0@1.00:expansion=none:borderw=3:bordercolor=0x111111@1.00:enable='between(t,15.000,17.000)':text='\\ \\ It’s 100%\\: {x}\\\\a next\\\t'[v8];[v8]null[vout]",
+    "audio": null
+  },
+  {
+    "name": "caption clock: cut 11000",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031
+    },
+    "ops": [
+      {
+        "type": "clip",
+        "path": "C:/media/clip.mp4",
+        "position": "cut",
+        "durationMs": 5000,
+        "hasAudio": false,
+        "atMs": 11000
+      },
+      {
+        "type": "text",
+        "startMs": 10000,
+        "endMs": 12000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 100,
+        "x": 32,
+        "y": 48,
+        "fontPx": 21,
+        "font": "arial",
+        "color": "#F0f0f0",
+        "text": "  It's 100%: {x}\\a\r\nnext\t",
+        "back": "outline",
+        "outlinePx": 0
+      }
+    ],
+    "video": "[0:v]fps=29.97,split=2[v1][v2];[v1]trim=start=0.000:end=11.000,setpts=PTS-STARTPTS[v3];[v2]trim=start=11.000:end=20.000,setpts=PTS-STARTPTS[v4];movie='C\\:/media/clip.mp4'[v5];[v5]fps=29.97,scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,setpts=PTS-STARTPTS[v6];[v3][v6][v4]concat=n=3:v=1:a=0[v7];[v7]drawtext=fontfile='C\\:/fonts/arial.ttf':x=32:y=48:fontsize=21:fontcolor=0xF0f0f0@1.00:expansion=none:borderw=3:bordercolor=0x111111@1.00:enable='between(t,10.000,17.000)':text='\\ \\ It’s 100%\\: {x}\\\\a next\\\t'[v8];[v8]null[vout]",
+    "audio": null
+  },
+  {
+    "name": "caption clock: cut 12000",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031
+    },
+    "ops": [
+      {
+        "type": "clip",
+        "path": "C:/media/clip.mp4",
+        "position": "cut",
+        "durationMs": 5000,
+        "hasAudio": false,
+        "atMs": 12000
+      },
+      {
+        "type": "text",
+        "startMs": 10000,
+        "endMs": 12000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 100,
+        "x": 32,
+        "y": 48,
+        "fontPx": 21,
+        "font": "arial",
+        "color": "#F0f0f0",
+        "text": "  It's 100%: {x}\\a\r\nnext\t",
+        "back": "outline",
+        "outlinePx": 0
+      }
+    ],
+    "video": "[0:v]fps=29.97,split=2[v1][v2];[v1]trim=start=0.000:end=12.000,setpts=PTS-STARTPTS[v3];[v2]trim=start=12.000:end=20.000,setpts=PTS-STARTPTS[v4];movie='C\\:/media/clip.mp4'[v5];[v5]fps=29.97,scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,setpts=PTS-STARTPTS[v6];[v3][v6][v4]concat=n=3:v=1:a=0[v7];[v7]drawtext=fontfile='C\\:/fonts/arial.ttf':x=32:y=48:fontsize=21:fontcolor=0xF0f0f0@1.00:expansion=none:borderw=3:bordercolor=0x111111@1.00:enable='between(t,10.000,12.000)':text='\\ \\ It’s 100%\\: {x}\\\\a next\\\t'[v8];[v8]null[vout]",
+    "audio": null
+  },
+  {
+    "name": "caption clock: start  2",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031
+    },
+    "ops": [
+      {
+        "type": "clip",
+        "path": "C:/media/clip.mp4",
+        "position": "start",
+        "durationMs": 5000,
+        "hasAudio": false
+      },
+      {
+        "type": "speed",
+        "rate": 2
+      },
+      {
+        "type": "text",
+        "startMs": 10000,
+        "endMs": 12000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 100,
+        "x": 32,
+        "y": 48,
+        "fontPx": 21,
+        "font": "arial",
+        "color": "#F0f0f0",
+        "text": "  It's 100%: {x}\\a\r\nnext\t",
+        "back": "outline",
+        "outlinePx": 0
+      }
+    ],
+    "video": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];movie='C\\:/media/clip.mp4'[v2];[v2]fps=29.97,scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,setpts=PTS-STARTPTS[v3];[v3][v1]concat=n=2:v=1:a=0[v4];[v4]setpts=PTS/2[v5];[v5]drawtext=fontfile='C\\:/fonts/arial.ttf':x=32:y=48:fontsize=21:fontcolor=0xF0f0f0@1.00:expansion=none:borderw=3:bordercolor=0x111111@1.00:enable='between(t,7.500,8.500)':text='\\ \\ It’s 100%\\: {x}\\\\a next\\\t'[v6];[v6]null[vout]",
+    "audio": null
+  },
+  {
+    "name": "caption clock: cut 30000",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031
+    },
+    "ops": [
+      {
+        "type": "clip",
+        "path": "C:/media/clip.mp4",
+        "position": "cut",
+        "durationMs": 5000,
+        "hasAudio": false,
+        "atMs": 30000
+      },
+      {
+        "type": "text",
+        "startMs": 10000,
+        "endMs": 12000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 100,
+        "x": 32,
+        "y": 48,
+        "fontPx": 21,
+        "font": "arial",
+        "color": "#F0f0f0",
+        "text": "  It's 100%: {x}\\a\r\nnext\t",
+        "back": "outline",
+        "outlinePx": 0
+      }
+    ],
+    "video": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];movie='C\\:/media/clip.mp4'[v2];[v2]fps=29.97,scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,setpts=PTS-STARTPTS[v3];[v1][v3]concat=n=2:v=1:a=0[v4];[v4]drawtext=fontfile='C\\:/fonts/arial.ttf':x=32:y=48:fontsize=21:fontcolor=0xF0f0f0@1.00:expansion=none:borderw=3:bordercolor=0x111111@1.00:enable='between(t,10.000,12.000)':text='\\ \\ It’s 100%\\: {x}\\\\a next\\\t'[v5];[v5]null[vout]",
+    "audio": null
+  },
+  {
+    "name": "source ordering at shared insert position and removed clips",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031
+    },
+    "ops": [
+      {
+        "type": "clip",
+        "path": "a.mp4",
+        "position": "cut",
+        "durationMs": 3000,
+        "hasAudio": false,
+        "atMs": 1000
+      },
+      {
+        "type": "clip",
+        "path": "b.mp4",
+        "position": "cut",
+        "durationMs": 3000,
+        "hasAudio": false,
+        "atMs": 1000
+      },
+      {
+        "type": "clip",
+        "path": "C:/media/clip.mp4",
+        "position": "end",
+        "durationMs": 3000,
+        "hasAudio": false,
+        "missing": true
+      },
+      {
+        "type": "text",
+        "startMs": 10000,
+        "endMs": 12000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 100,
+        "x": 32,
+        "y": 48,
+        "fontPx": 21,
+        "font": "unknown",
+        "color": "#112233",
+        "text": "\tx: \\:",
+        "back": "plate"
+      }
+    ],
+    "video": "[0:v]fps=29.97,split=2[v1][v2];[v1]trim=start=0.000:end=1.000,setpts=PTS-STARTPTS[v3];[v2]trim=start=1.000:end=20.000,setpts=PTS-STARTPTS[v4];movie='a.mp4'[v5];[v5]fps=29.97,scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,setpts=PTS-STARTPTS[v6];movie='b.mp4'[v7];[v7]fps=29.97,scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,setpts=PTS-STARTPTS[v8];[v3][v6][v8][v4]concat=n=4:v=1:a=0[v9];[v9]drawtext=fontfile='C\\:/fonts/segoeui.ttf':x=32:y=48:fontsize=21:fontcolor=0x112233@1.00:expansion=none:box=1:boxcolor=black@0.5:boxborderw=5:enable='between(t,16.000,18.000)':text='\\\tx\\: \\\\\\:'[v10];[v10]null[vout]",
+    "audio": null
+  },
+  {
+    "name": "z order, solid, double, and soft frames",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031
+    },
+    "ops": [
+      {
+        "type": "frame",
+        "startMs": 0,
+        "endMs": 10000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 12,
+          "h": 10
+        },
+        "opacity": 100,
+        "color": "#00ff00",
+        "thickness": 4,
+        "z": 2,
+        "style": "double"
+      },
+      {
+        "type": "frame",
+        "startMs": 0,
+        "endMs": 10000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 50.5,
+        "color": "#ff0000",
+        "thickness": 4,
+        "z": 1,
+        "style": "soft"
+      },
+      {
+        "type": "frame",
+        "startMs": 0,
+        "endMs": 10000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": -20,
+        "color": "#ff0000",
+        "thickness": 4,
+        "style": "solid"
+      }
+    ],
+    "video": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];[v1]drawbox=x=10:y=20:w=200:h=100:color=0xff0000@0.00:t=4:enable='between(t,0.000,10.000)'[v2];[v2]drawbox=x=10:y=20:w=200:h=100:color=0xff0000@0.51:t=4:enable='between(t,0.000,10.000)'[v3];[v3]drawbox=x=-2:y=8:w=224:h=124:color=0xff0000@0.20:t=12:enable='between(t,0.000,10.000)'[v4];[v4]drawbox=x=10:y=20:w=12:h=10:color=0x00ff00@1.00:t=4:enable='between(t,0.000,10.000)'[v5];[v5]drawbox=x=18:y=28:w=2:h=2:color=0x00ff00@1.00:t=4:enable='between(t,0.000,10.000)'[v6];[v6]null[vout]",
+    "audio": null
+  },
+  {
+    "name": "overlay images, color and caption escaping",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031
+    },
+    "ops": [
+      {
+        "type": "image",
+        "startMs": 0,
+        "endMs": 10000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 1,
+        "path": "D:\\My Clips\\a'b.png"
+      },
+      {
+        "type": "text",
+        "startMs": 10000,
+        "endMs": 12000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 100,
+        "x": 32,
+        "y": 48,
+        "fontPx": 21,
+        "font": "georgia",
+        "color": "#F0f0f0",
+        "text": "\t  It's 100%: {x}\\\r\nü日本😀  ",
+        "back": "plate"
+      },
+      {
+        "type": "text",
+        "startMs": 10000,
+        "endMs": 12000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 100,
+        "x": 32,
+        "y": 48,
+        "fontPx": 21,
+        "font": "consola",
+        "color": "#111111",
+        "text": "  ",
+        "back": "outline",
+        "outlinePx": 6
+      },
+      {
+        "type": "text",
+        "startMs": 10000,
+        "endMs": 12000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 100,
+        "x": 32,
+        "y": 48,
+        "fontPx": 21,
+        "font": "arialbd",
+        "color": "#F0f0f0",
+        "text": "a\n",
+        "back": "none"
+      }
+    ],
+    "video": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];movie='D\\:/My Clips/a'\\\\\\''b.png'[v2];[v2]scale=200:100,format=rgba,colorchannelmixer=aa=0.05[v3];[v1][v3]overlay=10:20:enable='between(t,0.000,10.000)'[v4];[v4]drawtext=fontfile='C\\:/fonts/georgia.ttf':x=32:y=48:fontsize=21:fontcolor=0xF0f0f0@1.00:expansion=none:box=1:boxcolor=black@0.5:boxborderw=5:enable='between(t,10.000,12.000)':text='\\\t\\ \\ It’s 100%\\: {x}\\\\ ü日本😀\\ \\ '[v5];[v5]drawtext=fontfile='C\\:/fonts/consola.ttf':x=32:y=48:fontsize=21:fontcolor=0x111111@1.00:expansion=none:borderw=6:bordercolor=0xffffff@1.00:enable='between(t,10.000,12.000)':text='\\ \\ '[v6];[v6]drawtext=fontfile='C\\:/fonts/arialbd.ttf':x=32:y=48:fontsize=21:fontcolor=0xF0f0f0@1.00:expansion=none:enable='between(t,10.000,12.000)':text='a\\ '[v7];[v7]null[vout]",
+    "audio": null
+  },
+  {
+    "name": "masks: undefined",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031
+    },
+    "ops": [
+      {
+        "type": "spotlight",
+        "startMs": 0,
+        "endMs": 10000,
+        "rect": {
+          "x": 100,
+          "y": 80,
+          "w": 400,
+          "h": 300
+        },
+        "opacity": 100,
+        "dim": 0.625
+      },
+      {
+        "type": "pixelate",
+        "startMs": 0,
+        "endMs": 10000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 100,
+        "blockPx": 16
+      },
+      {
+        "type": "pixelate",
+        "startMs": 0,
+        "endMs": 10000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 6,
+          "h": 6
+        },
+        "opacity": 100,
+        "blockPx": 24
+      }
+    ],
+    "video": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];[v1]split[v2][v3];[v3]crop=400:300:100:80[v4];[v2]drawbox=x=0:y=0:w=iw:h=ih:color=black@0.63:t=fill:enable='between(t,0.000,10.000)'[v5];[v5][v4]overlay=100:80:enable='between(t,0.000,10.000)'[v6];[v6]split[v7][v8];[v8]crop=200:100:10:20,scale=13:6,scale=200:100:flags=neighbor[v9];[v7][v9]overlay=10:20:enable='between(t,0.000,10.000)'[v10];[v10]split[v11][v12];[v12]crop=6:6:10:20,scale=1:1,scale=6:6:flags=neighbor[v13];[v11][v13]overlay=10:20:enable='between(t,0.000,10.000)'[v14];[v14]null[vout]",
+    "audio": null
+  },
+  {
+    "name": "masks: rect",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031
+    },
+    "ops": [
+      {
+        "type": "spotlight",
+        "startMs": 0,
+        "endMs": 10000,
+        "rect": {
+          "x": 100,
+          "y": 80,
+          "w": 400,
+          "h": 300
+        },
+        "opacity": 100,
+        "shape": "rect",
+        "dim": 0.625
+      },
+      {
+        "type": "pixelate",
+        "startMs": 0,
+        "endMs": 10000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 100,
+        "shape": "rect",
+        "blockPx": 16
+      },
+      {
+        "type": "pixelate",
+        "startMs": 0,
+        "endMs": 10000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 6,
+          "h": 6
+        },
+        "opacity": 100,
+        "shape": "rect",
+        "blockPx": 24
+      }
+    ],
+    "video": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];[v1]split[v2][v3];[v3]crop=400:300:100:80[v4];[v2]drawbox=x=0:y=0:w=iw:h=ih:color=black@0.63:t=fill:enable='between(t,0.000,10.000)'[v5];[v5][v4]overlay=100:80:enable='between(t,0.000,10.000)'[v6];[v6]split[v7][v8];[v8]crop=200:100:10:20,scale=13:6,scale=200:100:flags=neighbor[v9];[v7][v9]overlay=10:20:enable='between(t,0.000,10.000)'[v10];[v10]split[v11][v12];[v12]crop=6:6:10:20,scale=1:1,scale=6:6:flags=neighbor[v13];[v11][v13]overlay=10:20:enable='between(t,0.000,10.000)'[v14];[v14]null[vout]",
+    "audio": null
+  },
+  {
+    "name": "masks: ellipse",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031
+    },
+    "ops": [
+      {
+        "type": "spotlight",
+        "startMs": 0,
+        "endMs": 10000,
+        "rect": {
+          "x": 100,
+          "y": 80,
+          "w": 400,
+          "h": 300
+        },
+        "opacity": 100,
+        "shape": "ellipse",
+        "dim": 0.625
+      },
+      {
+        "type": "pixelate",
+        "startMs": 0,
+        "endMs": 10000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 100,
+        "shape": "ellipse",
+        "blockPx": 16
+      },
+      {
+        "type": "pixelate",
+        "startMs": 0,
+        "endMs": 10000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 6,
+          "h": 6
+        },
+        "opacity": 100,
+        "shape": "ellipse",
+        "blockPx": 24
+      }
+    ],
+    "video": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];[v1]split[v2][v3];[v3]crop=400:300:100:80,format=yuva420p[v7];color=c=black:s=400x300:d=1,format=gray,geq=lum='255*lte(pow((X-W/2+0.5)/(W/2),2)+pow((Y-H/2+0.5)/(H/2),2),1)',loop=loop=-1:size=1[v8];[v7][v8]alphamerge[v4];[v2]drawbox=x=0:y=0:w=iw:h=ih:color=black@0.63:t=fill:enable='between(t,0.000,10.000)'[v5];[v5][v4]overlay=100:80:shortest=1:enable='between(t,0.000,10.000)'[v6];[v6]split[v9][v10];[v10]crop=200:100:10:20,scale=13:6,scale=200:100:flags=neighbor,format=yuva420p[v11];color=c=black:s=200x100:d=1,format=gray,geq=lum='255*lte(pow((X-W/2+0.5)/(W/2),2)+pow((Y-H/2+0.5)/(H/2),2),1)',loop=loop=-1:size=1[v13];[v11][v13]alphamerge[v14];[v9][v14]overlay=10:20:shortest=1:enable='between(t,0.000,10.000)'[v12];[v12]split[v15][v16];[v16]crop=6:6:10:20,scale=1:1,scale=6:6:flags=neighbor,format=yuva420p[v17];color=c=black:s=6x6:d=1,format=gray,geq=lum='255*lte(pow((X-W/2+0.5)/(W/2),2)+pow((Y-H/2+0.5)/(H/2),2),1)',loop=loop=-1:size=1[v19];[v17][v19]alphamerge[v20];[v15][v20]overlay=10:20:shortest=1:enable='between(t,0.000,10.000)'[v18];[v18]null[vout]",
+    "audio": null
+  },
+  {
+    "name": "masks: round",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031
+    },
+    "ops": [
+      {
+        "type": "spotlight",
+        "startMs": 0,
+        "endMs": 10000,
+        "rect": {
+          "x": 100,
+          "y": 80,
+          "w": 400,
+          "h": 300
+        },
+        "opacity": 100,
+        "shape": "round",
+        "dim": 0.625
+      },
+      {
+        "type": "pixelate",
+        "startMs": 0,
+        "endMs": 10000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 100,
+        "shape": "round",
+        "blockPx": 16
+      },
+      {
+        "type": "pixelate",
+        "startMs": 0,
+        "endMs": 10000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 6,
+          "h": 6
+        },
+        "opacity": 100,
+        "shape": "round",
+        "blockPx": 24
+      }
+    ],
+    "video": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];[v1]split[v2][v3];[v3]crop=400:300:100:80,format=yuva420p[v7];color=c=black:s=400x300:d=1,format=gray,geq=lum='255*lte(pow(max(0,max(50-X,X-(W-1-50))),2)+pow(max(0,max(50-Y,Y-(H-1-50))),2),2500)',loop=loop=-1:size=1[v8];[v7][v8]alphamerge[v4];[v2]drawbox=x=0:y=0:w=iw:h=ih:color=black@0.63:t=fill:enable='between(t,0.000,10.000)'[v5];[v5][v4]overlay=100:80:shortest=1:enable='between(t,0.000,10.000)'[v6];[v6]split[v9][v10];[v10]crop=200:100:10:20,scale=13:6,scale=200:100:flags=neighbor,format=yuva420p[v11];color=c=black:s=200x100:d=1,format=gray,geq=lum='255*lte(pow(max(0,max(17-X,X-(W-1-17))),2)+pow(max(0,max(17-Y,Y-(H-1-17))),2),289)',loop=loop=-1:size=1[v13];[v11][v13]alphamerge[v14];[v9][v14]overlay=10:20:shortest=1:enable='between(t,0.000,10.000)'[v12];[v12]split[v15][v16];[v16]crop=6:6:10:20,scale=1:1,scale=6:6:flags=neighbor,format=yuva420p[v17];color=c=black:s=6x6:d=1,format=gray,geq=lum='255*lte(pow(max(0,max(2-X,X-(W-1-2))),2)+pow(max(0,max(2-Y,Y-(H-1-2))),2),4)',loop=loop=-1:size=1[v19];[v17][v19]alphamerge[v20];[v15][v20]overlay=10:20:shortest=1:enable='between(t,0.000,10.000)'[v18];[v18]null[vout]",
+    "audio": null
+  },
+  {
+    "name": "play-once audio/video overlay at rate 0.5",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031,
+      "sys": {
+        "mute": false,
+        "vol": 100
+      }
+    },
+    "ops": [
+      {
+        "type": "speed",
+        "rate": 0.5
+      },
+      {
+        "type": "video",
+        "startMs": 2000,
+        "endMs": 18000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 62.5,
+        "path": "C:/media/phone.mp4",
+        "videoDurationMs": 4000,
+        "hasAudio": true,
+        "volume": 50.5
+      }
+    ],
+    "video": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];[v1]setpts=PTS/0.5[v2];movie='C\\:/media/phone.mp4'[v3];[v3]setpts=PTS-STARTPTS+4.000/TB,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=0.63[v4];[v2][v4]overlay=10:20:enable='between(t,4.000,8.000)'[v5];[v5]null[vout]",
+    "audio": "[0:a:0]atrim=start=0.000:end=20.000,asetpts=PTS-STARTPTS[a0];[a0]volume=1.00[a1];[a1]atempo=0.5[a2];amovie='C\\:/media/phone.mp4'[a3];[a3]aresample=48000,aformat=channel_layouts=stereo,atrim=0:4.000,asetpts=PTS-STARTPTS,adelay=4000|4000,volume=0.51[a4];[a2][a4]amix=inputs=2:normalize=0[aout]"
+  },
+  {
+    "name": "play-once audio/video overlay at rate 1",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031,
+      "sys": {
+        "mute": false,
+        "vol": 100
+      }
+    },
+    "ops": [
+      {
+        "type": "speed",
+        "rate": 1
+      },
+      {
+        "type": "video",
+        "startMs": 2000,
+        "endMs": 18000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 62.5,
+        "path": "C:/media/phone.mp4",
+        "videoDurationMs": 4000,
+        "hasAudio": true,
+        "volume": 50.5
+      }
+    ],
+    "video": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];movie='C\\:/media/phone.mp4'[v2];[v2]setpts=PTS-STARTPTS+2.000/TB,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=0.63[v3];[v1][v3]overlay=10:20:enable='between(t,2.000,6.000)'[v4];[v4]null[vout]",
+    "audio": "[0:a:0]atrim=start=0.000:end=20.000,asetpts=PTS-STARTPTS[a0];[a0]volume=1.00[a1];amovie='C\\:/media/phone.mp4'[a2];[a2]aresample=48000,aformat=channel_layouts=stereo,atrim=0:4.000,asetpts=PTS-STARTPTS,adelay=2000|2000,volume=0.51[a3];[a1][a3]amix=inputs=2:normalize=0[aout]"
+  },
+  {
+    "name": "play-once audio/video overlay at rate 2",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031,
+      "sys": {
+        "mute": false,
+        "vol": 100
+      }
+    },
+    "ops": [
+      {
+        "type": "speed",
+        "rate": 2
+      },
+      {
+        "type": "video",
+        "startMs": 2000,
+        "endMs": 18000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 62.5,
+        "path": "C:/media/phone.mp4",
+        "videoDurationMs": 4000,
+        "hasAudio": true,
+        "volume": 50.5
+      }
+    ],
+    "video": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];[v1]setpts=PTS/2[v2];movie='C\\:/media/phone.mp4'[v3];[v3]setpts=PTS-STARTPTS+1.000/TB,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=0.63[v4];[v2][v4]overlay=10:20:enable='between(t,1.000,5.000)'[v5];[v5]null[vout]",
+    "audio": "[0:a:0]atrim=start=0.000:end=20.000,asetpts=PTS-STARTPTS[a0];[a0]volume=1.00[a1];[a1]atempo=2[a2];amovie='C\\:/media/phone.mp4'[a3];[a3]aresample=48000,aformat=channel_layouts=stereo,atrim=0:4.000,asetpts=PTS-STARTPTS,adelay=1000|1000,volume=0.51[a4];[a2][a4]amix=inputs=2:normalize=0[aout]"
+  },
+  {
+    "name": "looping video with gain, cut and fade",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031,
+      "mic": {
+        "mute": false,
+        "vol": 100
+      }
+    },
+    "ops": [
+      {
+        "type": "speed",
+        "rate": 2
+      },
+      {
+        "type": "cut",
+        "startMs": 1000,
+        "endMs": 2000
+      },
+      {
+        "type": "video",
+        "startMs": 4500,
+        "endMs": 20000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 100,
+        "path": "C:/media/phone.mp4",
+        "videoDurationMs": 3000,
+        "loop": true,
+        "hasAudio": true,
+        "volume": 250
+      },
+      {
+        "type": "video",
+        "startMs": 0,
+        "endMs": 4000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 100,
+        "path": "C:/media/phone.mp4",
+        "videoDurationMs": 12000,
+        "loop": true,
+        "hasAudio": true,
+        "volume": 60
+      },
+      {
+        "type": "video",
+        "startMs": 0,
+        "endMs": 10000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 100,
+        "path": "C:/media/phone.mp4",
+        "videoDurationMs": 3000,
+        "missing": true,
+        "hasAudio": true,
+        "volume": 100
+      },
+      {
+        "type": "fade",
+        "inMs": 500,
+        "outMs": 2200
+      }
+    ],
+    "video": "[0:v]fps=29.97,split=2[v1][v2];[v1]trim=start=0.000:end=1.000,setpts=PTS-STARTPTS[v3];[v2]trim=start=2.000:end=20.000,setpts=PTS-STARTPTS[v4];[v3][v4]concat=n=2:v=1:a=0[v5];[v5]setpts=PTS/2[v6];movie='C\\:/media/phone.mp4':loop=3[v7];[v7]setpts=PTS-STARTPTS+1.750/TB,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=1.00[v8];[v6][v8]overlay=10:20:enable='between(t,1.750,9.500)'[v9];movie='C\\:/media/phone.mp4'[v10];[v10]setpts=PTS-STARTPTS+0.000/TB,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=1.00[v11];[v9][v11]overlay=10:20:enable='between(t,0.000,1.500)'[v12];[v12]fade=t=in:st=0:d=0.500[v13];[v13]fade=t=out:st=7.300:d=2.200[v14];[v14]null[vout]",
+    "audio": "[0:a:1]asplit=2[a0][a1];[a0]atrim=start=0.000:end=1.000,asetpts=PTS-STARTPTS[a2];[a1]atrim=start=2.000:end=20.000,asetpts=PTS-STARTPTS[a3];[a2][a3]concat=n=2:v=0:a=1[a4];[a4]volume=1.00[a5];[a5]atempo=2[a6];[a6]afade=t=in:st=0:d=0.500[a7];[a7]afade=t=out:st=7.300:d=2.200[a8];amovie='C\\:/media/phone.mp4':loop=3[a9];[a9]aresample=48000,aformat=channel_layouts=stereo,atrim=0:7.750,asetpts=PTS-STARTPTS,adelay=1750|1750,volume=2.00[a10];amovie='C\\:/media/phone.mp4'[a11];[a11]aresample=48000,aformat=channel_layouts=stereo,atrim=0:1.500,asetpts=PTS-STARTPTS,adelay=0|0,volume=0.60[a12];[a8][a10][a12]amix=inputs=3:normalize=0[aout]"
+  },
+  {
+    "name": "suppressed overlay windows",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031
+    },
+    "ops": [
+      {
+        "type": "cut",
+        "startMs": 2000,
+        "endMs": 4000
+      },
+      {
+        "type": "frame",
+        "startMs": 2500,
+        "endMs": 3500,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 100,
+        "color": "#ff0000",
+        "thickness": 4
+      },
+      {
+        "type": "frame",
+        "startMs": 14000,
+        "endMs": 14000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 100,
+        "color": "#ff0000",
+        "thickness": 4
+      },
+      {
+        "type": "frame",
+        "startMs": 18000,
+        "endMs": 17000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 100,
+        "color": "#ff0000",
+        "thickness": 4
+      },
+      {
+        "type": "frame",
+        "startMs": 21000,
+        "endMs": 22000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 100,
+        "color": "#ff0000",
+        "thickness": 4
+      },
+      {
+        "type": "video",
+        "startMs": 2500,
+        "endMs": 3500,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 100,
+        "path": "C:/media/phone.mp4",
+        "videoDurationMs": 3000,
+        "hasAudio": true,
+        "volume": 100
+      },
+      {
+        "type": "frame",
+        "startMs": -1000,
+        "endMs": 2000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 100,
+        "color": "#ff0000",
+        "thickness": 4
+      },
+      {
+        "type": "frame",
+        "startMs": 19000,
+        "endMs": 27000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 100,
+        "color": "#ff0000",
+        "thickness": 4
+      }
+    ],
+    "video": "[0:v]fps=29.97,split=2[v1][v2];[v1]trim=start=0.000:end=2.000,setpts=PTS-STARTPTS[v3];[v2]trim=start=4.000:end=20.000,setpts=PTS-STARTPTS[v4];[v3][v4]concat=n=2:v=1:a=0[v5];[v5]drawbox=x=10:y=20:w=200:h=100:color=0xff0000@1.00:t=4:enable='between(t,0.000,2.000)'[v6];[v6]drawbox=x=10:y=20:w=200:h=100:color=0xff0000@1.00:t=4:enable='between(t,17.000,18.000)'[v7];[v7]null[vout]",
+    "audio": null
+  },
+  {
+    "name": "keys game",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031,
+      "keySidecar": {
+        "hold_ms": 400,
+        "events": [
+          {
+            "vk": 87,
+            "t_ms": 500,
+            "down": true
+          },
+          {
+            "vk": 160,
+            "t_ms": 510,
+            "down": true
+          },
+          {
+            "vk": 87,
+            "t_ms": 600,
+            "down": true
+          },
+          {
+            "vk": 160,
+            "t_ms": 800,
+            "down": false
+          },
+          {
+            "vk": 87,
+            "t_ms": 900,
+            "down": false
+          },
+          {
+            "vk": 87,
+            "t_ms": 1800,
+            "down": true
+          },
+          {
+            "vk": 222,
+            "t_ms": 1900,
+            "down": true
+          },
+          {
+            "vk": 87,
+            "t_ms": 2000,
+            "down": false
+          },
+          {
+            "vk": 220,
+            "t_ms": 2100,
+            "down": true
+          },
+          {
+            "vk": 37,
+            "t_ms": 2200,
+            "down": true
+          }
+        ]
+      },
+      "keysFont": "consola"
+    },
+    "ops": [
+      {
+        "type": "cut",
+        "startMs": 1800,
+        "endMs": 2250
+      },
+      {
+        "type": "keys",
+        "startMs": 550,
+        "endMs": 4000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 87.5,
+        "preset": "game",
+        "color": "#8142ff",
+        "activeColor": "#197727",
+        "keys": [
+          87,
+          16,
+          222,
+          220,
+          37
+        ]
+      }
+    ],
+    "video": "[0:v]fps=29.97,split=2[v1][v2];[v1]trim=start=0.000:end=1.800,setpts=PTS-STARTPTS[v3];[v2]trim=start=2.250:end=20.000,setpts=PTS-STARTPTS[v4];[v3][v4]concat=n=2:v=1:a=0[v5];[v5]drawbox=x=10:y=20:w=38:h=18:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v6];[v6]drawtext=fontfile='C\\:/fonts/consola.ttf':x=10+(38-text_w)/2:y=20+(18-text_h)/2:fontsize=7:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='1'[v7];[v7]drawbox=x=50:y=20:w=38:h=18:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v8];[v8]drawtext=fontfile='C\\:/fonts/consola.ttf':x=50+(38-text_w)/2:y=20+(18-text_h)/2:fontsize=7:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='2'[v9];[v9]drawbox=x=90:y=20:w=38:h=18:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v10];[v10]drawtext=fontfile='C\\:/fonts/consola.ttf':x=90+(38-text_w)/2:y=20+(18-text_h)/2:fontsize=7:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='3'[v11];[v11]drawbox=x=130:y=20:w=38:h=18:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v12];[v12]drawtext=fontfile='C\\:/fonts/consola.ttf':x=130+(38-text_w)/2:y=20+(18-text_h)/2:fontsize=7:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='4'[v13];[v13]drawbox=x=170:y=20:w=38:h=18:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v14];[v14]drawtext=fontfile='C\\:/fonts/consola.ttf':x=170+(38-text_w)/2:y=20+(18-text_h)/2:fontsize=7:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='5'[v15];[v15]drawbox=x=30:y=40:w=38:h=18:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v16];[v16]drawtext=fontfile='C\\:/fonts/consola.ttf':x=30+(38-text_w)/2:y=40+(18-text_h)/2:fontsize=7:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='Q'[v17];[v17]drawbox=x=70:y=40:w=38:h=18:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v18];[v18]drawbox=x=70:y=40:w=38:h=18:color=0x197727@0.88:t=fill:enable='between(t,0.550,1.300)+between(t,1.800,1.950)'[v19];[v19]drawtext=fontfile='C\\:/fonts/consola.ttf':x=70+(38-text_w)/2:y=40+(18-text_h)/2:fontsize=7:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='W'[v20];[v20]drawbox=x=110:y=40:w=38:h=18:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v21];[v21]drawtext=fontfile='C\\:/fonts/consola.ttf':x=110+(38-text_w)/2:y=40+(18-text_h)/2:fontsize=7:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='E'[v22];[v22]drawbox=x=150:y=40:w=38:h=18:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v23];[v23]drawtext=fontfile='C\\:/fonts/consola.ttf':x=150+(38-text_w)/2:y=40+(18-text_h)/2:fontsize=7:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='R'[v24];[v24]drawbox=x=30:y=60:w=38:h=18:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v25];[v25]drawtext=fontfile='C\\:/fonts/consola.ttf':x=30+(38-text_w)/2:y=60+(18-text_h)/2:fontsize=7:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='A'[v26];[v26]drawbox=x=70:y=60:w=38:h=18:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v27];[v27]drawtext=fontfile='C\\:/fonts/consola.ttf':x=70+(38-text_w)/2:y=60+(18-text_h)/2:fontsize=7:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='S'[v28];[v28]drawbox=x=110:y=60:w=38:h=18:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v29];[v29]drawtext=fontfile='C\\:/fonts/consola.ttf':x=110+(38-text_w)/2:y=60+(18-text_h)/2:fontsize=7:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='D'[v30];[v30]drawbox=x=150:y=60:w=38:h=18:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v31];[v31]drawtext=fontfile='C\\:/fonts/consola.ttf':x=150+(38-text_w)/2:y=60+(18-text_h)/2:fontsize=7:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='F'[v32];[v32]drawbox=x=50:y=80:w=38:h=18:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v33];[v33]drawbox=x=50:y=80:w=38:h=18:color=0x197727@0.88:t=fill:enable='between(t,0.550,1.200)'[v34];[v34]drawtext=fontfile='C\\:/fonts/consola.ttf':x=50+(38-text_w)/2:y=80+(18-text_h)/2:fontsize=7:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='Shift'[v35];[v35]drawbox=x=90:y=80:w=38:h=18:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v36];[v36]drawtext=fontfile='C\\:/fonts/consola.ttf':x=90+(38-text_w)/2:y=80+(18-text_h)/2:fontsize=7:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='Space'[v37];[v37]drawbox=x=130:y=80:w=38:h=18:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v38];[v38]drawtext=fontfile='C\\:/fonts/consola.ttf':x=130+(38-text_w)/2:y=80+(18-text_h)/2:fontsize=7:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='Ctrl'[v39];[v39]drawbox=x=30:y=100:w=38:h=18:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v40];[v40]drawbox=x=30:y=100:w=38:h=18:color=0x197727@0.88:t=fill:enable='between(t,1.800,2.150)'[v41];[v41]drawtext=fontfile='C\\:/fonts/consola.ttf':x=30+(38-text_w)/2:y=100+(18-text_h)/2:fontsize=7:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='←'[v42];[v42]drawbox=x=70:y=100:w=38:h=18:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v43];[v43]drawtext=fontfile='C\\:/fonts/consola.ttf':x=70+(38-text_w)/2:y=100+(18-text_h)/2:fontsize=7:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='↑'[v44];[v44]drawbox=x=110:y=100:w=38:h=18:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v45];[v45]drawtext=fontfile='C\\:/fonts/consola.ttf':x=110+(38-text_w)/2:y=100+(18-text_h)/2:fontsize=7:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='→'[v46];[v46]drawbox=x=150:y=100:w=38:h=18:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v47];[v47]drawtext=fontfile='C\\:/fonts/consola.ttf':x=150+(38-text_w)/2:y=100+(18-text_h)/2:fontsize=7:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='↓'[v48];[v48]null[vout]",
+    "audio": null
+  },
+  {
+    "name": "keys half",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031,
+      "keySidecar": {
+        "hold_ms": 400,
+        "events": [
+          {
+            "vk": 87,
+            "t_ms": 500,
+            "down": true
+          },
+          {
+            "vk": 160,
+            "t_ms": 510,
+            "down": true
+          },
+          {
+            "vk": 87,
+            "t_ms": 600,
+            "down": true
+          },
+          {
+            "vk": 160,
+            "t_ms": 800,
+            "down": false
+          },
+          {
+            "vk": 87,
+            "t_ms": 900,
+            "down": false
+          },
+          {
+            "vk": 87,
+            "t_ms": 1800,
+            "down": true
+          },
+          {
+            "vk": 222,
+            "t_ms": 1900,
+            "down": true
+          },
+          {
+            "vk": 87,
+            "t_ms": 2000,
+            "down": false
+          },
+          {
+            "vk": 220,
+            "t_ms": 2100,
+            "down": true
+          },
+          {
+            "vk": 37,
+            "t_ms": 2200,
+            "down": true
+          }
+        ]
+      },
+      "keysFont": "consola"
+    },
+    "ops": [
+      {
+        "type": "cut",
+        "startMs": 1800,
+        "endMs": 2250
+      },
+      {
+        "type": "keys",
+        "startMs": 550,
+        "endMs": 4000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 87.5,
+        "preset": "half",
+        "color": "#8142ff",
+        "activeColor": "#197727",
+        "keys": [
+          87,
+          16,
+          222,
+          220,
+          37
+        ]
+      }
+    ],
+    "video": "[0:v]fps=29.97,split=2[v1][v2];[v1]trim=start=0.000:end=1.800,setpts=PTS-STARTPTS[v3];[v2]trim=start=2.250:end=20.000,setpts=PTS-STARTPTS[v4];[v3][v4]concat=n=2:v=1:a=0[v5];[v5]drawbox=x=10:y=20:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v6];[v6]drawtext=fontfile='C\\:/fonts/consola.ttf':x=10+(12-text_w)/2:y=20+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='`'[v7];[v7]drawbox=x=24:y=20:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v8];[v8]drawtext=fontfile='C\\:/fonts/consola.ttf':x=24+(12-text_w)/2:y=20+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='1'[v9];[v9]drawbox=x=39:y=20:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v10];[v10]drawtext=fontfile='C\\:/fonts/consola.ttf':x=39+(12-text_w)/2:y=20+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='2'[v11];[v11]drawbox=x=53:y=20:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v12];[v12]drawtext=fontfile='C\\:/fonts/consola.ttf':x=53+(12-text_w)/2:y=20+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='3'[v13];[v13]drawbox=x=67:y=20:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v14];[v14]drawtext=fontfile='C\\:/fonts/consola.ttf':x=67+(12-text_w)/2:y=20+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='4'[v15];[v15]drawbox=x=81:y=20:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v16];[v16]drawtext=fontfile='C\\:/fonts/consola.ttf':x=81+(12-text_w)/2:y=20+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='5'[v17];[v17]drawbox=x=96:y=20:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v18];[v18]drawtext=fontfile='C\\:/fonts/consola.ttf':x=96+(12-text_w)/2:y=20+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='6'[v19];[v19]drawbox=x=110:y=20:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v20];[v20]drawtext=fontfile='C\\:/fonts/consola.ttf':x=110+(12-text_w)/2:y=20+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='7'[v21];[v21]drawbox=x=124:y=20:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v22];[v22]drawtext=fontfile='C\\:/fonts/consola.ttf':x=124+(12-text_w)/2:y=20+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='8'[v23];[v23]drawbox=x=139:y=20:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v24];[v24]drawtext=fontfile='C\\:/fonts/consola.ttf':x=139+(12-text_w)/2:y=20+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='9'[v25];[v25]drawbox=x=153:y=20:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v26];[v26]drawtext=fontfile='C\\:/fonts/consola.ttf':x=153+(12-text_w)/2:y=20+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='0'[v27];[v27]drawbox=x=167:y=20:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v28];[v28]drawtext=fontfile='C\\:/fonts/consola.ttf':x=167+(12-text_w)/2:y=20+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='-'[v29];[v29]drawbox=x=181:y=20:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v30];[v30]drawtext=fontfile='C\\:/fonts/consola.ttf':x=181+(12-text_w)/2:y=20+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='='[v31];[v31]drawbox=x=196:y=20:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v32];[v32]drawtext=fontfile='C\\:/fonts/consola.ttf':x=196+(12-text_w)/2:y=20+(23-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='Back'[v33];[v33]drawbox=x=31:y=45:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v34];[v34]drawtext=fontfile='C\\:/fonts/consola.ttf':x=31+(12-text_w)/2:y=45+(23-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='Tab'[v35];[v35]drawbox=x=46:y=45:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v36];[v36]drawtext=fontfile='C\\:/fonts/consola.ttf':x=46+(12-text_w)/2:y=45+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='Q'[v37];[v37]drawbox=x=60:y=45:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v38];[v38]drawbox=x=60:y=45:w=12:h=23:color=0x197727@0.88:t=fill:enable='between(t,0.550,1.300)+between(t,1.800,1.950)'[v39];[v39]drawtext=fontfile='C\\:/fonts/consola.ttf':x=60+(12-text_w)/2:y=45+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='W'[v40];[v40]drawbox=x=74:y=45:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v41];[v41]drawtext=fontfile='C\\:/fonts/consola.ttf':x=74+(12-text_w)/2:y=45+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='E'[v42];[v42]drawbox=x=89:y=45:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v43];[v43]drawtext=fontfile='C\\:/fonts/consola.ttf':x=89+(12-text_w)/2:y=45+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='R'[v44];[v44]drawbox=x=103:y=45:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v45];[v45]drawtext=fontfile='C\\:/fonts/consola.ttf':x=103+(12-text_w)/2:y=45+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='T'[v46];[v46]drawbox=x=117:y=45:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v47];[v47]drawtext=fontfile='C\\:/fonts/consola.ttf':x=117+(12-text_w)/2:y=45+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='Y'[v48];[v48]drawbox=x=131:y=45:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v49];[v49]drawtext=fontfile='C\\:/fonts/consola.ttf':x=131+(12-text_w)/2:y=45+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='U'[v50];[v50]drawbox=x=146:y=45:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v51];[v51]drawtext=fontfile='C\\:/fonts/consola.ttf':x=146+(12-text_w)/2:y=45+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='I'[v52];[v52]drawbox=x=160:y=45:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v53];[v53]drawtext=fontfile='C\\:/fonts/consola.ttf':x=160+(12-text_w)/2:y=45+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='O'[v54];[v54]drawbox=x=174:y=45:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v55];[v55]drawtext=fontfile='C\\:/fonts/consola.ttf':x=174+(12-text_w)/2:y=45+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='P'[v56];[v56]drawbox=x=39:y=70:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v57];[v57]drawtext=fontfile='C\\:/fonts/consola.ttf':x=39+(12-text_w)/2:y=70+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='A'[v58];[v58]drawbox=x=53:y=70:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v59];[v59]drawtext=fontfile='C\\:/fonts/consola.ttf':x=53+(12-text_w)/2:y=70+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='S'[v60];[v60]drawbox=x=67:y=70:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v61];[v61]drawtext=fontfile='C\\:/fonts/consola.ttf':x=67+(12-text_w)/2:y=70+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='D'[v62];[v62]drawbox=x=81:y=70:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v63];[v63]drawtext=fontfile='C\\:/fonts/consola.ttf':x=81+(12-text_w)/2:y=70+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='F'[v64];[v64]drawbox=x=96:y=70:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v65];[v65]drawtext=fontfile='C\\:/fonts/consola.ttf':x=96+(12-text_w)/2:y=70+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='G'[v66];[v66]drawbox=x=110:y=70:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v67];[v67]drawtext=fontfile='C\\:/fonts/consola.ttf':x=110+(12-text_w)/2:y=70+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='H'[v68];[v68]drawbox=x=124:y=70:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v69];[v69]drawtext=fontfile='C\\:/fonts/consola.ttf':x=124+(12-text_w)/2:y=70+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='J'[v70];[v70]drawbox=x=139:y=70:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v71];[v71]drawtext=fontfile='C\\:/fonts/consola.ttf':x=139+(12-text_w)/2:y=70+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='K'[v72];[v72]drawbox=x=153:y=70:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v73];[v73]drawtext=fontfile='C\\:/fonts/consola.ttf':x=153+(12-text_w)/2:y=70+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='L'[v74];[v74]drawbox=x=167:y=70:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v75];[v75]drawtext=fontfile='C\\:/fonts/consola.ttf':x=167+(12-text_w)/2:y=70+(23-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='Enter'[v76];[v76]drawbox=x=46:y=95:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v77];[v77]drawbox=x=46:y=95:w=12:h=23:color=0x197727@0.88:t=fill:enable='between(t,0.550,1.200)'[v78];[v78]drawtext=fontfile='C\\:/fonts/consola.ttf':x=46+(12-text_w)/2:y=95+(23-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='Shift'[v79];[v79]drawbox=x=60:y=95:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v80];[v80]drawtext=fontfile='C\\:/fonts/consola.ttf':x=60+(12-text_w)/2:y=95+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='Z'[v81];[v81]drawbox=x=74:y=95:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v82];[v82]drawtext=fontfile='C\\:/fonts/consola.ttf':x=74+(12-text_w)/2:y=95+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='X'[v83];[v83]drawbox=x=89:y=95:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v84];[v84]drawtext=fontfile='C\\:/fonts/consola.ttf':x=89+(12-text_w)/2:y=95+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='C'[v85];[v85]drawbox=x=103:y=95:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v86];[v86]drawtext=fontfile='C\\:/fonts/consola.ttf':x=103+(12-text_w)/2:y=95+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='V'[v87];[v87]drawbox=x=117:y=95:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v88];[v88]drawtext=fontfile='C\\:/fonts/consola.ttf':x=117+(12-text_w)/2:y=95+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='B'[v89];[v89]drawbox=x=131:y=95:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v90];[v90]drawtext=fontfile='C\\:/fonts/consola.ttf':x=131+(12-text_w)/2:y=95+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='N'[v91];[v91]drawbox=x=146:y=95:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v92];[v92]drawtext=fontfile='C\\:/fonts/consola.ttf':x=146+(12-text_w)/2:y=95+(23-text_h)/2:fontsize=9:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='M'[v93];[v93]drawbox=x=160:y=95:w=12:h=23:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v94];[v94]drawtext=fontfile='C\\:/fonts/consola.ttf':x=160+(12-text_w)/2:y=95+(23-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='Space'[v95];[v95]null[vout]",
+    "audio": null
+  },
+  {
+    "name": "keys full",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031,
+      "keySidecar": {
+        "hold_ms": 400,
+        "events": [
+          {
+            "vk": 87,
+            "t_ms": 500,
+            "down": true
+          },
+          {
+            "vk": 160,
+            "t_ms": 510,
+            "down": true
+          },
+          {
+            "vk": 87,
+            "t_ms": 600,
+            "down": true
+          },
+          {
+            "vk": 160,
+            "t_ms": 800,
+            "down": false
+          },
+          {
+            "vk": 87,
+            "t_ms": 900,
+            "down": false
+          },
+          {
+            "vk": 87,
+            "t_ms": 1800,
+            "down": true
+          },
+          {
+            "vk": 222,
+            "t_ms": 1900,
+            "down": true
+          },
+          {
+            "vk": 87,
+            "t_ms": 2000,
+            "down": false
+          },
+          {
+            "vk": 220,
+            "t_ms": 2100,
+            "down": true
+          },
+          {
+            "vk": 37,
+            "t_ms": 2200,
+            "down": true
+          }
+        ]
+      },
+      "keysFont": "consola"
+    },
+    "ops": [
+      {
+        "type": "cut",
+        "startMs": 1800,
+        "endMs": 2250
+      },
+      {
+        "type": "keys",
+        "startMs": 550,
+        "endMs": 4000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 87.5,
+        "preset": "full",
+        "color": "#8142ff",
+        "activeColor": "#197727",
+        "keys": [
+          87,
+          16,
+          222,
+          220,
+          37
+        ]
+      }
+    ],
+    "video": "[0:v]fps=29.97,split=2[v1][v2];[v1]trim=start=0.000:end=1.800,setpts=PTS-STARTPTS[v3];[v2]trim=start=2.250:end=20.000,setpts=PTS-STARTPTS[v4];[v3][v4]concat=n=2:v=1:a=0[v5];[v5]drawbox=x=17:y=20:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v6];[v6]drawtext=fontfile='C\\:/fonts/consola.ttf':x=17+(12-text_w)/2:y=20+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='ESC'[v7];[v7]drawbox=x=31:y=20:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v8];[v8]drawtext=fontfile='C\\:/fonts/consola.ttf':x=31+(12-text_w)/2:y=20+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='F1'[v9];[v9]drawbox=x=46:y=20:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v10];[v10]drawtext=fontfile='C\\:/fonts/consola.ttf':x=46+(12-text_w)/2:y=20+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='F2'[v11];[v11]drawbox=x=60:y=20:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v12];[v12]drawtext=fontfile='C\\:/fonts/consola.ttf':x=60+(12-text_w)/2:y=20+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='F3'[v13];[v13]drawbox=x=74:y=20:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v14];[v14]drawtext=fontfile='C\\:/fonts/consola.ttf':x=74+(12-text_w)/2:y=20+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='F4'[v15];[v15]drawbox=x=89:y=20:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v16];[v16]drawtext=fontfile='C\\:/fonts/consola.ttf':x=89+(12-text_w)/2:y=20+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='F5'[v17];[v17]drawbox=x=103:y=20:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v18];[v18]drawtext=fontfile='C\\:/fonts/consola.ttf':x=103+(12-text_w)/2:y=20+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='F6'[v19];[v19]drawbox=x=117:y=20:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v20];[v20]drawtext=fontfile='C\\:/fonts/consola.ttf':x=117+(12-text_w)/2:y=20+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='F7'[v21];[v21]drawbox=x=131:y=20:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v22];[v22]drawtext=fontfile='C\\:/fonts/consola.ttf':x=131+(12-text_w)/2:y=20+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='F8'[v23];[v23]drawbox=x=146:y=20:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v24];[v24]drawtext=fontfile='C\\:/fonts/consola.ttf':x=146+(12-text_w)/2:y=20+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='F9'[v25];[v25]drawbox=x=160:y=20:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v26];[v26]drawtext=fontfile='C\\:/fonts/consola.ttf':x=160+(12-text_w)/2:y=20+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='F10'[v27];[v27]drawbox=x=174:y=20:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v28];[v28]drawtext=fontfile='C\\:/fonts/consola.ttf':x=174+(12-text_w)/2:y=20+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='F11'[v29];[v29]drawbox=x=189:y=20:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v30];[v30]drawtext=fontfile='C\\:/fonts/consola.ttf':x=189+(12-text_w)/2:y=20+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='F12'[v31];[v31]drawbox=x=10:y=37:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v32];[v32]drawtext=fontfile='C\\:/fonts/consola.ttf':x=10+(12-text_w)/2:y=37+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='`'[v33];[v33]drawbox=x=24:y=37:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v34];[v34]drawtext=fontfile='C\\:/fonts/consola.ttf':x=24+(12-text_w)/2:y=37+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='1'[v35];[v35]drawbox=x=39:y=37:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v36];[v36]drawtext=fontfile='C\\:/fonts/consola.ttf':x=39+(12-text_w)/2:y=37+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='2'[v37];[v37]drawbox=x=53:y=37:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v38];[v38]drawtext=fontfile='C\\:/fonts/consola.ttf':x=53+(12-text_w)/2:y=37+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='3'[v39];[v39]drawbox=x=67:y=37:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v40];[v40]drawtext=fontfile='C\\:/fonts/consola.ttf':x=67+(12-text_w)/2:y=37+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='4'[v41];[v41]drawbox=x=81:y=37:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v42];[v42]drawtext=fontfile='C\\:/fonts/consola.ttf':x=81+(12-text_w)/2:y=37+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='5'[v43];[v43]drawbox=x=96:y=37:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v44];[v44]drawtext=fontfile='C\\:/fonts/consola.ttf':x=96+(12-text_w)/2:y=37+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='6'[v45];[v45]drawbox=x=110:y=37:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v46];[v46]drawtext=fontfile='C\\:/fonts/consola.ttf':x=110+(12-text_w)/2:y=37+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='7'[v47];[v47]drawbox=x=124:y=37:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v48];[v48]drawtext=fontfile='C\\:/fonts/consola.ttf':x=124+(12-text_w)/2:y=37+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='8'[v49];[v49]drawbox=x=139:y=37:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v50];[v50]drawtext=fontfile='C\\:/fonts/consola.ttf':x=139+(12-text_w)/2:y=37+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='9'[v51];[v51]drawbox=x=153:y=37:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v52];[v52]drawtext=fontfile='C\\:/fonts/consola.ttf':x=153+(12-text_w)/2:y=37+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='0'[v53];[v53]drawbox=x=167:y=37:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v54];[v54]drawtext=fontfile='C\\:/fonts/consola.ttf':x=167+(12-text_w)/2:y=37+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='-'[v55];[v55]drawbox=x=181:y=37:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v56];[v56]drawtext=fontfile='C\\:/fonts/consola.ttf':x=181+(12-text_w)/2:y=37+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='='[v57];[v57]drawbox=x=196:y=37:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v58];[v58]drawtext=fontfile='C\\:/fonts/consola.ttf':x=196+(12-text_w)/2:y=37+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='Back'[v59];[v59]drawbox=x=17:y=53:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v60];[v60]drawtext=fontfile='C\\:/fonts/consola.ttf':x=17+(12-text_w)/2:y=53+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='Tab'[v61];[v61]drawbox=x=31:y=53:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v62];[v62]drawtext=fontfile='C\\:/fonts/consola.ttf':x=31+(12-text_w)/2:y=53+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='Q'[v63];[v63]drawbox=x=46:y=53:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v64];[v64]drawbox=x=46:y=53:w=12:h=15:color=0x197727@0.88:t=fill:enable='between(t,0.550,1.300)+between(t,1.800,1.950)'[v65];[v65]drawtext=fontfile='C\\:/fonts/consola.ttf':x=46+(12-text_w)/2:y=53+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='W'[v66];[v66]drawbox=x=60:y=53:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v67];[v67]drawtext=fontfile='C\\:/fonts/consola.ttf':x=60+(12-text_w)/2:y=53+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='E'[v68];[v68]drawbox=x=74:y=53:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v69];[v69]drawtext=fontfile='C\\:/fonts/consola.ttf':x=74+(12-text_w)/2:y=53+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='R'[v70];[v70]drawbox=x=89:y=53:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v71];[v71]drawtext=fontfile='C\\:/fonts/consola.ttf':x=89+(12-text_w)/2:y=53+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='T'[v72];[v72]drawbox=x=103:y=53:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v73];[v73]drawtext=fontfile='C\\:/fonts/consola.ttf':x=103+(12-text_w)/2:y=53+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='Y'[v74];[v74]drawbox=x=117:y=53:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v75];[v75]drawtext=fontfile='C\\:/fonts/consola.ttf':x=117+(12-text_w)/2:y=53+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='U'[v76];[v76]drawbox=x=131:y=53:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v77];[v77]drawtext=fontfile='C\\:/fonts/consola.ttf':x=131+(12-text_w)/2:y=53+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='I'[v78];[v78]drawbox=x=146:y=53:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v79];[v79]drawtext=fontfile='C\\:/fonts/consola.ttf':x=146+(12-text_w)/2:y=53+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='O'[v80];[v80]drawbox=x=160:y=53:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v81];[v81]drawtext=fontfile='C\\:/fonts/consola.ttf':x=160+(12-text_w)/2:y=53+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='P'[v82];[v82]drawbox=x=174:y=53:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v83];[v83]drawtext=fontfile='C\\:/fonts/consola.ttf':x=174+(12-text_w)/2:y=53+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='['[v84];[v84]drawbox=x=189:y=53:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v85];[v85]drawtext=fontfile='C\\:/fonts/consola.ttf':x=189+(12-text_w)/2:y=53+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text=']'[v86];[v86]drawbox=x=17:y=70:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v87];[v87]drawtext=fontfile='C\\:/fonts/consola.ttf':x=17+(12-text_w)/2:y=70+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='Caps'[v88];[v88]drawbox=x=31:y=70:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v89];[v89]drawtext=fontfile='C\\:/fonts/consola.ttf':x=31+(12-text_w)/2:y=70+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='A'[v90];[v90]drawbox=x=46:y=70:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v91];[v91]drawtext=fontfile='C\\:/fonts/consola.ttf':x=46+(12-text_w)/2:y=70+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='S'[v92];[v92]drawbox=x=60:y=70:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v93];[v93]drawtext=fontfile='C\\:/fonts/consola.ttf':x=60+(12-text_w)/2:y=70+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='D'[v94];[v94]drawbox=x=74:y=70:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v95];[v95]drawtext=fontfile='C\\:/fonts/consola.ttf':x=74+(12-text_w)/2:y=70+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='F'[v96];[v96]drawbox=x=89:y=70:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v97];[v97]drawtext=fontfile='C\\:/fonts/consola.ttf':x=89+(12-text_w)/2:y=70+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='G'[v98];[v98]drawbox=x=103:y=70:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v99];[v99]drawtext=fontfile='C\\:/fonts/consola.ttf':x=103+(12-text_w)/2:y=70+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='H'[v100];[v100]drawbox=x=117:y=70:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v101];[v101]drawtext=fontfile='C\\:/fonts/consola.ttf':x=117+(12-text_w)/2:y=70+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='J'[v102];[v102]drawbox=x=131:y=70:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v103];[v103]drawtext=fontfile='C\\:/fonts/consola.ttf':x=131+(12-text_w)/2:y=70+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='K'[v104];[v104]drawbox=x=146:y=70:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v105];[v105]drawtext=fontfile='C\\:/fonts/consola.ttf':x=146+(12-text_w)/2:y=70+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='L'[v106];[v106]drawbox=x=160:y=70:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v107];[v107]drawtext=fontfile='C\\:/fonts/consola.ttf':x=160+(12-text_w)/2:y=70+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text=';'[v108];[v108]drawbox=x=174:y=70:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v109];[v109]drawbox=x=174:y=70:w=12:h=15:color=0x197727@0.88:t=fill:enable='between(t,1.800,2.150)'[v110];[v110]drawtext=fontfile='C\\:/fonts/consola.ttf':x=174+(12-text_w)/2:y=70+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='’'[v111];[v111]drawbox=x=189:y=70:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v112];[v112]drawtext=fontfile='C\\:/fonts/consola.ttf':x=189+(12-text_w)/2:y=70+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='Enter'[v113];[v113]drawbox=x=31:y=87:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v114];[v114]drawbox=x=31:y=87:w=12:h=15:color=0x197727@0.88:t=fill:enable='between(t,0.550,1.200)'[v115];[v115]drawtext=fontfile='C\\:/fonts/consola.ttf':x=31+(12-text_w)/2:y=87+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='Shift'[v116];[v116]drawbox=x=46:y=87:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v117];[v117]drawtext=fontfile='C\\:/fonts/consola.ttf':x=46+(12-text_w)/2:y=87+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='Z'[v118];[v118]drawbox=x=60:y=87:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v119];[v119]drawtext=fontfile='C\\:/fonts/consola.ttf':x=60+(12-text_w)/2:y=87+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='X'[v120];[v120]drawbox=x=74:y=87:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v121];[v121]drawtext=fontfile='C\\:/fonts/consola.ttf':x=74+(12-text_w)/2:y=87+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='C'[v122];[v122]drawbox=x=89:y=87:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v123];[v123]drawtext=fontfile='C\\:/fonts/consola.ttf':x=89+(12-text_w)/2:y=87+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='V'[v124];[v124]drawbox=x=103:y=87:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v125];[v125]drawtext=fontfile='C\\:/fonts/consola.ttf':x=103+(12-text_w)/2:y=87+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='B'[v126];[v126]drawbox=x=117:y=87:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v127];[v127]drawtext=fontfile='C\\:/fonts/consola.ttf':x=117+(12-text_w)/2:y=87+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='N'[v128];[v128]drawbox=x=131:y=87:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v129];[v129]drawtext=fontfile='C\\:/fonts/consola.ttf':x=131+(12-text_w)/2:y=87+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='M'[v130];[v130]drawbox=x=146:y=87:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v131];[v131]drawtext=fontfile='C\\:/fonts/consola.ttf':x=146+(12-text_w)/2:y=87+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text=','[v132];[v132]drawbox=x=160:y=87:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v133];[v133]drawtext=fontfile='C\\:/fonts/consola.ttf':x=160+(12-text_w)/2:y=87+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='.'[v134];[v134]drawbox=x=174:y=87:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v135];[v135]drawtext=fontfile='C\\:/fonts/consola.ttf':x=174+(12-text_w)/2:y=87+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='/'[v136];[v136]drawbox=x=60:y=103:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v137];[v137]drawtext=fontfile='C\\:/fonts/consola.ttf':x=60+(12-text_w)/2:y=103+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='Ctrl'[v138];[v138]drawbox=x=74:y=103:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v139];[v139]drawtext=fontfile='C\\:/fonts/consola.ttf':x=74+(12-text_w)/2:y=103+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='Alt'[v140];[v140]drawbox=x=89:y=103:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v141];[v141]drawtext=fontfile='C\\:/fonts/consola.ttf':x=89+(12-text_w)/2:y=103+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='Space'[v142];[v142]drawbox=x=103:y=103:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v143];[v143]drawbox=x=103:y=103:w=12:h=15:color=0x197727@0.88:t=fill:enable='between(t,1.800,2.150)'[v144];[v144]drawtext=fontfile='C\\:/fonts/consola.ttf':x=103+(12-text_w)/2:y=103+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='←'[v145];[v145]drawbox=x=117:y=103:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v146];[v146]drawtext=fontfile='C\\:/fonts/consola.ttf':x=117+(12-text_w)/2:y=103+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='↑'[v147];[v147]drawbox=x=131:y=103:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v148];[v148]drawtext=fontfile='C\\:/fonts/consola.ttf':x=131+(12-text_w)/2:y=103+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='→'[v149];[v149]drawbox=x=146:y=103:w=12:h=15:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v150];[v150]drawtext=fontfile='C\\:/fonts/consola.ttf':x=146+(12-text_w)/2:y=103+(15-text_h)/2:fontsize=6:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='↓'[v151];[v151]null[vout]",
+    "audio": null
+  },
+  {
+    "name": "keys custom",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031,
+      "keySidecar": {
+        "hold_ms": 400,
+        "events": [
+          {
+            "vk": 87,
+            "t_ms": 500,
+            "down": true
+          },
+          {
+            "vk": 160,
+            "t_ms": 510,
+            "down": true
+          },
+          {
+            "vk": 87,
+            "t_ms": 600,
+            "down": true
+          },
+          {
+            "vk": 160,
+            "t_ms": 800,
+            "down": false
+          },
+          {
+            "vk": 87,
+            "t_ms": 900,
+            "down": false
+          },
+          {
+            "vk": 87,
+            "t_ms": 1800,
+            "down": true
+          },
+          {
+            "vk": 222,
+            "t_ms": 1900,
+            "down": true
+          },
+          {
+            "vk": 87,
+            "t_ms": 2000,
+            "down": false
+          },
+          {
+            "vk": 220,
+            "t_ms": 2100,
+            "down": true
+          },
+          {
+            "vk": 37,
+            "t_ms": 2200,
+            "down": true
+          }
+        ]
+      },
+      "keysFont": "consola"
+    },
+    "ops": [
+      {
+        "type": "cut",
+        "startMs": 1800,
+        "endMs": 2250
+      },
+      {
+        "type": "keys",
+        "startMs": 550,
+        "endMs": 4000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 87.5,
+        "preset": "custom",
+        "color": "#8142ff",
+        "activeColor": "#197727",
+        "keys": [
+          87,
+          16,
+          222,
+          220,
+          37
+        ]
+      }
+    ],
+    "video": "[0:v]fps=29.97,split=2[v1][v2];[v1]trim=start=0.000:end=1.800,setpts=PTS-STARTPTS[v3];[v2]trim=start=2.250:end=20.000,setpts=PTS-STARTPTS[v4];[v3][v4]concat=n=2:v=1:a=0[v5];[v5]drawbox=x=10:y=20:w=38:h=98:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v6];[v6]drawbox=x=10:y=20:w=38:h=98:color=0x197727@0.88:t=fill:enable='between(t,0.550,1.300)+between(t,1.800,1.950)'[v7];[v7]drawtext=fontfile='C\\:/fonts/consola.ttf':x=10+(38-text_w)/2:y=20+(98-text_h)/2:fontsize=38:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='W'[v8];[v8]drawbox=x=50:y=20:w=38:h=98:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v9];[v9]drawbox=x=50:y=20:w=38:h=98:color=0x197727@0.88:t=fill:enable='between(t,0.550,1.200)'[v10];[v10]drawtext=fontfile='C\\:/fonts/consola.ttf':x=50+(38-text_w)/2:y=20+(98-text_h)/2:fontsize=11:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='Shift'[v11];[v11]drawbox=x=90:y=20:w=38:h=98:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v12];[v12]drawbox=x=90:y=20:w=38:h=98:color=0x197727@0.88:t=fill:enable='between(t,1.800,2.150)'[v13];[v13]drawtext=fontfile='C\\:/fonts/consola.ttf':x=90+(38-text_w)/2:y=20+(98-text_h)/2:fontsize=38:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='’'[v14];[v14]drawbox=x=130:y=20:w=38:h=98:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v15];[v15]drawbox=x=130:y=20:w=38:h=98:color=0x197727@0.88:t=fill:enable='between(t,1.800,2.150)'[v16];[v16]drawtext=fontfile='C\\:/fonts/consola.ttf':x=130+(38-text_w)/2:y=20+(98-text_h)/2:fontsize=38:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='\\\\'[v17];[v17]drawbox=x=170:y=20:w=38:h=98:color=0x8142ff@0.88:t=2:enable='between(t,0.550,3.550)'[v18];[v18]drawbox=x=170:y=20:w=38:h=98:color=0x197727@0.88:t=fill:enable='between(t,1.800,2.150)'[v19];[v19]drawtext=fontfile='C\\:/fonts/consola.ttf':x=170+(38-text_w)/2:y=20+(98-text_h)/2:fontsize=38:fontcolor=0x8142ff@0.88:expansion=none:enable='between(t,0.550,3.550)':text='←'[v20];[v20]null[vout]",
+    "audio": null
+  },
+  {
+    "name": "keys pressed",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031,
+      "keySidecar": {
+        "hold_ms": 400,
+        "events": [
+          {
+            "vk": 87,
+            "t_ms": 500,
+            "down": true
+          },
+          {
+            "vk": 160,
+            "t_ms": 510,
+            "down": true
+          },
+          {
+            "vk": 87,
+            "t_ms": 600,
+            "down": true
+          },
+          {
+            "vk": 160,
+            "t_ms": 800,
+            "down": false
+          },
+          {
+            "vk": 87,
+            "t_ms": 900,
+            "down": false
+          },
+          {
+            "vk": 87,
+            "t_ms": 1800,
+            "down": true
+          },
+          {
+            "vk": 222,
+            "t_ms": 1900,
+            "down": true
+          },
+          {
+            "vk": 87,
+            "t_ms": 2000,
+            "down": false
+          },
+          {
+            "vk": 220,
+            "t_ms": 2100,
+            "down": true
+          },
+          {
+            "vk": 37,
+            "t_ms": 2200,
+            "down": true
+          }
+        ]
+      },
+      "keysFont": "consola"
+    },
+    "ops": [
+      {
+        "type": "cut",
+        "startMs": 1800,
+        "endMs": 2250
+      },
+      {
+        "type": "keys",
+        "startMs": 550,
+        "endMs": 4000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 87.5,
+        "preset": "pressed",
+        "color": "#8142ff",
+        "activeColor": "#197727",
+        "keys": [
+          87,
+          16,
+          222,
+          220,
+          37
+        ]
+      }
+    ],
+    "video": "[0:v]fps=29.97,split=2[v1][v2];[v1]trim=start=0.000:end=1.800,setpts=PTS-STARTPTS[v3];[v2]trim=start=2.250:end=20.000,setpts=PTS-STARTPTS[v4];[v3][v4]concat=n=2:v=1:a=0[v5];[v5]drawbox=x=10:y=20:w=200:h=29:color=0x197727@0.88:t=fill:enable='between(t,0.550,1.300)'[v6];[v6]drawtext=fontfile='C\\:/fonts/consola.ttf':x=18:y=27:fontsize=17:fontcolor=0xffffff@1.00:expansion=none:enable='between(t,0.550,1.300)':text='W'[v7];[v7]drawbox=x=10:y=53:w=200:h=29:color=0x197727@0.88:t=fill:enable='between(t,0.550,1.200)'[v8];[v8]drawtext=fontfile='C\\:/fonts/consola.ttf':x=18:y=60:fontsize=17:fontcolor=0xffffff@1.00:expansion=none:enable='between(t,0.550,1.200)':text='Shift'[v9];[v9]drawbox=x=10:y=20:w=200:h=29:color=0x197727@0.88:t=fill:enable='between(t,1.800,1.950)'[v10];[v10]drawtext=fontfile='C\\:/fonts/consola.ttf':x=18:y=27:fontsize=17:fontcolor=0xffffff@1.00:expansion=none:enable='between(t,1.800,1.950)':text='W'[v11];[v11]drawbox=x=10:y=53:w=200:h=29:color=0x197727@0.88:t=fill:enable='between(t,1.800,2.150)'[v12];[v12]drawtext=fontfile='C\\:/fonts/consola.ttf':x=18:y=60:fontsize=17:fontcolor=0xffffff@1.00:expansion=none:enable='between(t,1.800,2.150)':text='’'[v13];[v13]drawbox=x=10:y=87:w=200:h=29:color=0x197727@0.88:t=fill:enable='between(t,1.800,2.150)'[v14];[v14]drawtext=fontfile='C\\:/fonts/consola.ttf':x=18:y=94:fontsize=17:fontcolor=0xffffff@1.00:expansion=none:enable='between(t,1.800,2.150)':text='\\\\'[v15];[v15]drawbox=x=10:y=20:w=200:h=29:color=0x197727@0.88:t=fill:enable='between(t,1.800,2.150)'[v16];[v16]drawtext=fontfile='C\\:/fonts/consola.ttf':x=18:y=27:fontsize=17:fontcolor=0xffffff@1.00:expansion=none:enable='between(t,1.800,2.150)':text='←'[v17];[v17]null[vout]",
+    "audio": null
+  },
+  {
+    "name": "keys empty pick and empty range",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031,
+      "keySidecar": {
+        "hold_ms": 400,
+        "events": [
+          {
+            "vk": 87,
+            "t_ms": 500,
+            "down": true
+          },
+          {
+            "vk": 160,
+            "t_ms": 510,
+            "down": true
+          },
+          {
+            "vk": 87,
+            "t_ms": 600,
+            "down": true
+          },
+          {
+            "vk": 160,
+            "t_ms": 800,
+            "down": false
+          },
+          {
+            "vk": 87,
+            "t_ms": 900,
+            "down": false
+          },
+          {
+            "vk": 87,
+            "t_ms": 1800,
+            "down": true
+          },
+          {
+            "vk": 222,
+            "t_ms": 1900,
+            "down": true
+          },
+          {
+            "vk": 87,
+            "t_ms": 2000,
+            "down": false
+          },
+          {
+            "vk": 220,
+            "t_ms": 2100,
+            "down": true
+          },
+          {
+            "vk": 37,
+            "t_ms": 2200,
+            "down": true
+          }
+        ]
+      }
+    },
+    "ops": [
+      {
+        "type": "keys",
+        "startMs": 0,
+        "endMs": 10000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 100,
+        "preset": "custom",
+        "color": "#123456",
+        "activeColor": "#ffffff",
+        "keys": []
+      },
+      {
+        "type": "keys",
+        "startMs": 3000,
+        "endMs": 3000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 100
+        },
+        "opacity": 100,
+        "preset": "pressed",
+        "color": "#123456",
+        "activeColor": "#ffffff"
+      }
+    ],
+    "video": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];[v1]null[vout]",
+    "audio": null
+  },
+  {
+    "name": "keys pressed overflow",
+    "format": "mp4",
+    "source": {
+      "durationMs": 20000,
+      "width": 1920,
+      "height": 1080,
+      "fps": 29.970031,
+      "keySidecar": {
+        "hold_ms": 0,
+        "events": [
+          {
+            "vk": 87,
+            "t_ms": 500,
+            "down": true
+          },
+          {
+            "vk": 160,
+            "t_ms": 510,
+            "down": true
+          },
+          {
+            "vk": 87,
+            "t_ms": 600,
+            "down": true
+          },
+          {
+            "vk": 160,
+            "t_ms": 800,
+            "down": false
+          },
+          {
+            "vk": 87,
+            "t_ms": 900,
+            "down": false
+          },
+          {
+            "vk": 87,
+            "t_ms": 1800,
+            "down": true
+          },
+          {
+            "vk": 222,
+            "t_ms": 1900,
+            "down": true
+          },
+          {
+            "vk": 87,
+            "t_ms": 2000,
+            "down": false
+          },
+          {
+            "vk": 220,
+            "t_ms": 2100,
+            "down": true
+          },
+          {
+            "vk": 37,
+            "t_ms": 2200,
+            "down": true
+          }
+        ]
+      }
+    },
+    "ops": [
+      {
+        "type": "keys",
+        "startMs": 0,
+        "endMs": 10000,
+        "rect": {
+          "x": 10,
+          "y": 20,
+          "w": 200,
+          "h": 27
+        },
+        "opacity": 100,
+        "preset": "pressed",
+        "color": "#123456",
+        "activeColor": "#ffffff"
+      }
+    ],
+    "video": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];[v1]drawbox=x=10:y=20:w=200:h=23:color=0xffffff@1.00:t=fill:enable='between(t,0.500,1.300)'[v2];[v2]drawtext=fontfile='C\\:/fonts/segoeui.ttf':x=18:y=26:fontsize=14:fontcolor=0xffffff@1.00:expansion=none:enable='between(t,0.500,1.300)':text='W'[v3];[v3]drawbox=x=10:y=20:w=200:h=23:color=0xffffff@1.00:t=fill:enable='between(t,0.510,1.200)'[v4];[v4]drawtext=fontfile='C\\:/fonts/segoeui.ttf':x=18:y=26:fontsize=14:fontcolor=0xffffff@1.00:expansion=none:enable='between(t,0.510,1.200)':text='Shift'[v5];[v5]drawbox=x=10:y=20:w=200:h=23:color=0xffffff@1.00:t=fill:enable='between(t,1.800,2.400)'[v6];[v6]drawtext=fontfile='C\\:/fonts/segoeui.ttf':x=18:y=26:fontsize=14:fontcolor=0xffffff@1.00:expansion=none:enable='between(t,1.800,2.400)':text='W'[v7];[v7]drawbox=x=10:y=20:w=200:h=23:color=0xffffff@1.00:t=fill:enable='between(t,1.900,2.600)'[v8];[v8]drawtext=fontfile='C\\:/fonts/segoeui.ttf':x=18:y=26:fontsize=14:fontcolor=0xffffff@1.00:expansion=none:enable='between(t,1.900,2.600)':text='’'[v9];[v9]drawbox=x=10:y=20:w=200:h=23:color=0xffffff@1.00:t=fill:enable='between(t,2.100,2.600)'[v10];[v10]drawtext=fontfile='C\\:/fonts/segoeui.ttf':x=18:y=26:fontsize=14:fontcolor=0xffffff@1.00:expansion=none:enable='between(t,2.100,2.600)':text='\\\\'[v11];[v11]drawbox=x=10:y=20:w=200:h=23:color=0xffffff@1.00:t=fill:enable='between(t,2.200,2.600)'[v12];[v12]drawtext=fontfile='C\\:/fonts/segoeui.ttf':x=18:y=26:fontsize=14:fontcolor=0xffffff@1.00:expansion=none:enable='between(t,2.200,2.600)':text='←'[v13];[v13]null[vout]",
+    "audio": null
+  }
+]

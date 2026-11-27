@@ -3,7 +3,7 @@ import { makeEtaEstimator, formatEta, a11yProgressText, parseFfmpegError, fmtByt
 import { errMessageLogged } from "./errors.js";
 import { exportNameIsValid, exportNameTooLong, stripFormatExt } from "./exportName.js";
 import { confirmDialog } from "./dialog.js";
-import { exportFormat, exportQuality, effectiveSize, scaleTarget, exportMediaPaths, buildVideoChain, buildAudioChain, buildCopyMixChain, copyAudioMode, isLosslessCopy } from "./videoGraph.js";
+import { exportFormat, exportQuality, effectiveSize, scaleTarget, exportOperations, exportGraphSource, copyAudioMode, isLosslessCopy } from "./videoGraph.js";
 import { $, clamp, ETA_MIN_PCT, ETA_MIN_SECS, EXPORT_KBPS, fmtTime, formatExt, invoke, LANG, showExportErrorDetails, SILENT_FORMAT_LENGTH_WARN_MS, SILENT_FORMATS, t, toast, VE } from "./videoCore.js";
 import { keptSegments, totalOutMs } from "./videoTimeline.js";
 import { updateAudioLabels } from "./videoPanels.js";
@@ -233,16 +233,17 @@ export async function startExport(toClipboard) {
     return true;
   };
   try {
+    const ops = lossless ? [] : exportOperations();
+    const source = lossless ? undefined : exportGraphSource(ops);
     for (;;) {
       const request = {
         src_path: src,
         dest_path: dest,
-        filter_chain: lossless ? null : buildVideoChain(),
-        audio_map: lossless ? (copyMode === "mix" ? buildCopyMixChain() : null) : buildAudioChain(),
+        ops,
+        source,
         // What a stream copy does with the audio tracks: "all" copies every stream, "first" keeps
         // the first (mic muted), "mix" mixes both into one stream.
         copy_audio: copyMode || "all",
-        media_paths: lossless ? [] : exportMediaPaths(),
         lossless_copy: lossless,
         // Distinct from lossless_copy: the "Lossless" quality tier forces a real re-encode (see
         // isLosslessCopy) that must stay lossless (-crf 0) instead of falling back to a bitrate target.

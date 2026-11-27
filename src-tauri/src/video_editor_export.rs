@@ -84,7 +84,8 @@ pub(crate) async fn export_video(app: AppHandle, state: State<'_, Db>, req: Expo
     if is_foreign_network_path(&req.src_path, &own_dirs) {
         return Err("source-not-allowed".to_string());
     }
-    if let Some(refusal) = export_request_refusal(&own_dirs, &req.dest_path, &req.media_paths) {
+    let media_paths = req.media_paths();
+    if let Some(refusal) = export_request_refusal(&own_dirs, &req.dest_path, &media_paths) {
         return Err(refusal.to_string());
     }
     let src = PathBuf::from(&req.src_path);
@@ -109,8 +110,7 @@ pub(crate) async fn export_video(app: AppHandle, state: State<'_, Db>, req: Expo
     if !export_dest_dir_is_authorized(&app, &state, &dst, &src) {
         return Err("export destination not recognized".to_string());
     }
-    let graphs: Vec<&str> = [req.filter_chain.as_deref(), req.audio_map.as_deref()].into_iter().flatten().collect();
-    validate_export_request_graphs(&src, &req.media_paths, &graphs)?;
+    let graphs = req.validated_graphs(&src, &media_paths)?;
     let ffmpeg = ffmpeg_search_path(&app).ok_or_else(|| "ffmpeg-missing".to_string())?;
     let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     register_editor_export_in(&EDITOR_EXPORT_GEN, &EDITOR_CANCEL_PENDING, my_gen);
@@ -124,7 +124,7 @@ pub(crate) async fn export_video(app: AppHandle, state: State<'_, Db>, req: Expo
     let progress_id = id.clone();
     push_bg_op(&app, &id, "export", "running", Some(0), Some(target.clone()));
     let result = tauri::async_runtime::spawn_blocking(move || {
-        export_video_blocking(&ffmpeg, &src, &dst, &req, my_gen, move |ms| {
+        export_video_blocking(&ffmpeg, &src, &dst, &req, &graphs, my_gen, move |ms| {
             let _ = progress_app.emit("recording-convert-progress", ConvertProgressPayload { ms, job: Some("export") });
             let pct = ((ms as u64 * 100) / total_ms).min(100) as u32;
             push_bg_op(&progress_app, &progress_id, "export", "running", Some(pct), Some(progress_target.clone()));

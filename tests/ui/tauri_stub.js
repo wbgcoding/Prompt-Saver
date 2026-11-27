@@ -564,7 +564,6 @@ const RESULTS = {
   // mic_sidecar stays empty unless a probe sets window.__MIC_SIDECAR__, which makes the
   // first probe report a sidecar until mux_mic_track (slowed by window.__MUX_MS__) is done.
   video_editor_source: () => ({ path: "C:\\Recordings\\ps-smoke-recording.mp4", origin_dir: "" }),
-  windows_fonts_dir: () => "C:/Windows/Fonts",
   // 334: the image-overlay "Add" button picks a file before it can add its
   // op -- a fixed fake path is enough to exercise the add flow and the live
   // preview's <img> element; the path never actually needs to resolve.

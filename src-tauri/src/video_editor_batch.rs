@@ -1,4 +1,5 @@
 use super::*;
+use crate::video_graph::{path_arg, ExportGraphs};
 
 #[derive(serde::Deserialize)]
 pub(crate) struct BatchExportItem {
@@ -29,13 +30,13 @@ pub(crate) fn run_batch_job_blocking(
     let dst = PathBuf::from(dest_path);
     // A whole-recording export still carries the microphone, mixed into one stream as the
     // editor's own copy does, because most players only play the first audio track.
-    let audio_map = if format == "gif" { None } else { batch_mic_graph(count_audio_streams(ffmpeg, &src), &src) };
+    let audio = if format == "gif" { None } else { batch_mic_graph(count_audio_streams(ffmpeg, &src), &src) };
+    let graphs = ExportGraphs { audio, video: None };
     let req = ExportRequest {
         src_path: src_path.to_string(),
         dest_path: dest_path.to_string(),
-        filter_chain: None,
-        audio_map,
-        media_paths: Vec::new(),
+        ops: Vec::new(),
+        source: Default::default(),
         lossless_copy: false,
         copy_audio: CopyAudio::All,
         lossless_quality,
@@ -45,7 +46,7 @@ pub(crate) fn run_batch_job_blocking(
         trim_end_ms: None,
         total_ms: total_ms.max(1),
     };
-    let result = export_video_blocking(ffmpeg, &src, &dst, &req, my_gen, on_progress);
+    let result = export_video_blocking(ffmpeg, &src, &dst, &req, &graphs, my_gen, on_progress);
     video_export_cancelled().lock().unwrap_or_else(|e| e.into_inner()).remove(&my_gen);
     result
 }
@@ -73,14 +74,13 @@ pub(crate) fn count_audio_lines(listing: &str) -> usize {
 // mic anywhere). Only this recording's own sidecar is taken.
 pub(crate) fn batch_mic_graph(audio_streams: usize, src: &Path) -> Option<String> {
     if audio_streams >= 2 {
-        return Some("[0:a:0][0:a:1]amix=inputs=2:normalize=0[aout]".to_string());
+        return ExportGraphs::copy_mix().audio;
     }
     let sidecar = src.with_extension("mic.wav");
     if !sidecar.is_file() || !is_own_mic_sidecar(src, &sidecar) {
         return None;
     }
-    // The same spelling the editor's graph uses for a path inside a filter option.
-    let path = sidecar.to_string_lossy().replace('\\', "/").replace(':', "\\:").replace('\'', "'\\\\\\''");
+    let path = path_arg(&sidecar.to_string_lossy());
     Some(match audio_streams {
         0 => format!("amovie='{path}'[bmic];[bmic]anull[aout]"),
         _ => format!("amovie='{path}'[bmic];[0:a:0][bmic]amix=inputs=2:normalize=0[aout]"),

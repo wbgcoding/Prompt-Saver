@@ -1,4 +1,5 @@
 use super::*;
+use crate::video_graph::{EditOp, GraphSource};
 
 // ---- Video editor: real ffmpeg/ffprobe, no capture hardware needed ----
 
@@ -361,9 +362,8 @@ fn export_video_real_ffmpeg_lossless_trim_shortens_the_clip_via_stream_copy() {
     let req = ExportRequest {
         src_path: src.to_string_lossy().to_string(),
         dest_path: dest.to_string_lossy().to_string(),
-        filter_chain: None,
-        audio_map: None,
-        media_paths: Vec::new(),
+        ops: Vec::new(),
+        source: GraphSource::default(),
         lossless_copy: true,
         copy_audio: CopyAudio::All,
         lossless_quality: false,
@@ -374,7 +374,7 @@ fn export_video_real_ffmpeg_lossless_trim_shortens_the_clip_via_stream_copy() {
         total_ms: 60_000,
     };
     let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
-    let out = export_video_blocking(&ffmpeg, &src, &dest, &req, my_gen, |_| {}).expect("export should succeed");
+    let out = run_editor_export(&ffmpeg, &src, &dest, &req, my_gen, |_| {}).expect("export should succeed");
     assert_eq!(PathBuf::from(&out), dest);
     let probe = probe_recording_blocking(&ffprobe, &dest).expect("probe of the exported file should succeed");
     assert!(probe.duration_ms <= 1500, "trimmed export should be roughly 1s, was {}ms", probe.duration_ms);
@@ -383,7 +383,7 @@ fn export_video_real_ffmpeg_lossless_trim_shortens_the_clip_via_stream_copy() {
 }
 
 #[test]
-fn export_video_real_ffmpeg_filter_chain_crops_via_the_v_output_label() {
+fn export_video_real_ffmpeg_crops_via_the_v_output_label() {
     let Some(ffmpeg) = test_ffmpeg() else { return };
     let Some(ffprobe) = test_ffprobe() else { return };
     let dir = std::env::temp_dir().join(format!("ps-exporttest-crop-{}", std::process::id()));
@@ -393,9 +393,8 @@ fn export_video_real_ffmpeg_filter_chain_crops_via_the_v_output_label() {
     let req = ExportRequest {
         src_path: src.to_string_lossy().to_string(),
         dest_path: dest.to_string_lossy().to_string(),
-        filter_chain: Some("[0:v]crop=32:32:0:0[vout]".to_string()),
-        audio_map: None,
-        media_paths: Vec::new(),
+        ops: vec![test_edit_op(serde_json::json!({"type":"crop","rect":{"x":0,"y":0,"w":32,"h":32}}))],
+        source: test_graph_source(1000, 64, 48, false),
         lossless_copy: false,
         copy_audio: CopyAudio::All,
         lossless_quality: false,
@@ -406,7 +405,7 @@ fn export_video_real_ffmpeg_filter_chain_crops_via_the_v_output_label() {
         total_ms: 60_000,
     };
     let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
-    let out = export_video_blocking(&ffmpeg, &src, &dest, &req, my_gen, |_| {}).expect("export should succeed");
+    let out = run_editor_export(&ffmpeg, &src, &dest, &req, my_gen, |_| {}).expect("export should succeed");
     assert_eq!(PathBuf::from(&out), dest);
     let probe = probe_recording_blocking(&ffprobe, &dest).expect("probe of the exported file should succeed");
     assert_eq!((probe.width, probe.height), (32, 32), "the [v]-labelled crop must actually be applied");
@@ -414,7 +413,7 @@ fn export_video_real_ffmpeg_filter_chain_crops_via_the_v_output_label() {
 }
 
 #[test]
-fn export_video_real_ffmpeg_filter_chain_scales_to_the_requested_dimensions() {
+fn export_video_real_ffmpeg_scales_to_the_requested_dimensions() {
     let Some(ffmpeg) = test_ffmpeg() else { return };
     let Some(ffprobe) = test_ffprobe() else { return };
     let dir = std::env::temp_dir().join(format!("ps-exporttest-scale-{}", std::process::id()));
@@ -424,9 +423,8 @@ fn export_video_real_ffmpeg_filter_chain_scales_to_the_requested_dimensions() {
     let req = ExportRequest {
         src_path: src.to_string_lossy().to_string(),
         dest_path: dest.to_string_lossy().to_string(),
-        filter_chain: Some("[0:v]scale=32:24[vout]".to_string()),
-        audio_map: None,
-        media_paths: Vec::new(),
+        ops: vec![EditOp::Scale { w: 32, h: 24 }],
+        source: test_graph_source(1000, 64, 48, false),
         lossless_copy: false,
         copy_audio: CopyAudio::All,
         lossless_quality: false,
@@ -437,7 +435,7 @@ fn export_video_real_ffmpeg_filter_chain_scales_to_the_requested_dimensions() {
         total_ms: 60_000,
     };
     let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
-    let out = export_video_blocking(&ffmpeg, &src, &dest, &req, my_gen, |_| {}).expect("export should succeed");
+    let out = run_editor_export(&ffmpeg, &src, &dest, &req, my_gen, |_| {}).expect("export should succeed");
     assert_eq!(PathBuf::from(&out), dest);
     let probe = probe_recording_blocking(&ffprobe, &dest).expect("probe of the exported file should succeed");
     // ui/video.js's setScaleOp() always emits an explicit W:H pair (never
@@ -473,9 +471,8 @@ pub(super) fn run_format_export(ffmpeg: &Path, src: &Path, dest: &Path, format: 
     let req = ExportRequest {
         src_path: src.to_string_lossy().to_string(),
         dest_path: dest.to_string_lossy().to_string(),
-        filter_chain: None,
-        audio_map: None,
-        media_paths: Vec::new(),
+        ops: Vec::new(),
+        source: test_graph_source(2000, 64, 48, true),
         lossless_copy: false,
         copy_audio: CopyAudio::All,
         lossless_quality: false,
@@ -486,7 +483,7 @@ pub(super) fn run_format_export(ffmpeg: &Path, src: &Path, dest: &Path, format: 
         total_ms: 60_000,
     };
     let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
-    export_video_blocking(ffmpeg, src, dest, &req, my_gen, |_| {})
+    run_editor_export(ffmpeg, src, dest, &req, my_gen, |_| {})
         .unwrap_or_else(|e| panic!("{format} export should succeed, got: {e}"))
 }
 
@@ -508,16 +505,7 @@ fn export_video_real_ffmpeg_avi_format_carries_mpeg4_video_and_its_audio() {
 }
 
 // ---- overlay export, one real-ffmpeg test per overlay kind ----
-//
-// ui/videoGraph.js's buildVideoChain() is the only place that turns an overlay
-// op into a -filter_complex fragment; this backend never inspects it (see
-// the ExportRequest doc comment above). These five tests hardcode the
-// exact fragment shape buildVideoChain() emits for each overlay kind
-// (verified by hand against a real ffmpeg run when 333 was investigated)
-// and prove on the actual encoded output that the overlay was really
-// burned into the pixels, not just that ffmpeg exited 0: a filter typo
-// that still parses (e.g. a wrong label) would pass a "did it error"
-// check but produce an unmodified frame.
+// Pixel samples prove that the export actually changed the frames.
 
 pub(super) fn sample_pixel_rgb24(ffmpeg: &Path, path: &Path, x: u32, y: u32) -> [u8; 3] {
     use std::os::windows::process::CommandExt;
@@ -550,13 +538,30 @@ pub(super) fn assert_rgb_near(got: [u8; 3], want: [u8; 3], what: &str) {
     );
 }
 
-pub(super) fn run_overlay_export(ffmpeg: &Path, src: &Path, dest: &Path, filter_chain: String) {
+pub(super) fn test_graph_source(duration_ms: u64, width: u32, height: u32, has_audio: bool) -> GraphSource {
+    let sys = has_audio.then(|| serde_json::json!({"mute": false, "vol": 100}));
+    serde_json::from_value(serde_json::json!({
+        "durationMs": duration_ms, "width": width, "height": height, "fps": 15, "sys": sys,
+    })).unwrap()
+}
+
+pub(super) fn test_edit_op(value: serde_json::Value) -> EditOp {
+    serde_json::from_value(value).unwrap()
+}
+
+pub(super) fn run_editor_export(
+    ffmpeg: &Path, src: &Path, dest: &Path, req: &ExportRequest, my_gen: u64, on_progress: impl FnMut(u32),
+) -> Result<String, String> {
+    let graphs = req.validated_graphs(src, &req.media_paths())?;
+    export_video_blocking(ffmpeg, src, dest, req, &graphs, my_gen, on_progress)
+}
+
+fn run_overlay_export(ffmpeg: &Path, src: &Path, dest: &Path, source: GraphSource, edit: EditOp) {
     let req = ExportRequest {
         src_path: src.to_string_lossy().to_string(),
         dest_path: dest.to_string_lossy().to_string(),
-        filter_chain: Some(filter_chain),
-        audio_map: None,
-        media_paths: Vec::new(),
+        ops: vec![edit],
+        source,
         lossless_copy: false,
         copy_audio: CopyAudio::All,
         lossless_quality: false,
@@ -567,7 +572,7 @@ pub(super) fn run_overlay_export(ffmpeg: &Path, src: &Path, dest: &Path, filter_
         total_ms: 60_000,
     };
     let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
-    export_video_blocking(ffmpeg, src, dest, &req, my_gen, |_| {}).expect("overlay export should succeed");
+    run_editor_export(ffmpeg, src, dest, &req, my_gen, |_| {}).expect("overlay export should succeed");
 }
 
 #[test]
@@ -577,12 +582,7 @@ fn export_video_real_ffmpeg_frame_overlay_draws_a_visible_border() {
     fs::create_dir_all(&dir).unwrap();
     let src = make_test_mp4(&ffmpeg, &dir, "src.mp4", 1, "64x48");
     let dest = dir.join("out.mp4");
-    // Mirrors buildVideoChain()'s "frame" branch: a solid drawbox, enabled
-    // for the whole (untrimmed) clip.
-    run_overlay_export(&ffmpeg, &src, &dest,
-        "[0:v]fps=15,trim=start=0.000:end=1.000,setpts=PTS-STARTPTS[v0];\
-             [v0]drawbox=x=0:y=0:w=64:h=48:color=0xffffff@1.00:t=4:enable='between(t,0.000,1.000)'[v1];\
-             [v1]null[vout]".to_string());
+    run_overlay_export(&ffmpeg, &src, &dest, test_graph_source(1000, 64, 48, false), test_edit_op(serde_json::json!({"type":"frame","startMs":0,"endMs":1000,"rect":{"x":0,"y":0,"w":64,"h":48},"color":"#ffffff","thickness":4})));
     assert_rgb_near(sample_pixel_rgb24(&ffmpeg, &dest, 0, 0), [255, 255, 255], "the drawbox border must be white");
     assert!(sample_pixel_rgb24(&ffmpeg, &src, 0, 0).iter().any(|c| *c < 255 - 2 * PIXEL_SLACK), "the source under the border is not white already");
     let _ = fs::remove_dir_all(&dir);
@@ -604,14 +604,7 @@ fn export_video_real_ffmpeg_image_overlay_composites_the_picture() {
         .expect("could not build the badge fixture");
     assert!(status.success());
     let dest = dir.join("out.mp4");
-    // Mirrors buildVideoChain()'s "image" branch: movie() pulls the file in
-    // as its own source, scaled/alpha-mixed, then overlaid at a fixed spot.
-    let badge_ff = badge.to_string_lossy().replace('\\', "/").replace(':', "\\:");
-    run_overlay_export(&ffmpeg, &src, &dest, format!(
-        "[0:v]fps=15,trim=start=0.000:end=1.000,setpts=PTS-STARTPTS[v0];\
-             movie='{badge_ff}'[img0];[img0]scale=10:10,format=rgba,colorchannelmixer=aa=1.00[img1];\
-             [v0][img1]overlay=5:5:enable='between(t,0.000,1.000)'[v1];[v1]null[vout]"
-    ));
+    run_overlay_export(&ffmpeg, &src, &dest, test_graph_source(1000, 64, 48, false), test_edit_op(serde_json::json!({"type":"image","startMs":0,"endMs":1000,"rect":{"x":5,"y":5,"w":10,"h":10},"path":badge,"opacity":100})));
     assert_rgb_near(sample_pixel_rgb24(&ffmpeg, &dest, 6, 6), [252, 0, 0], "the overlaid badge must show its red pixels");
     let under = sample_pixel_rgb24(&ffmpeg, &src, 6, 6);
     assert!(under.iter().zip([252u8, 0, 0]).any(|(g, w)| g.abs_diff(w) > 2 * PIXEL_SLACK), "the source under the badge is not red already: {under:?}");
@@ -621,21 +614,13 @@ fn export_video_real_ffmpeg_image_overlay_composites_the_picture() {
 #[test]
 fn export_video_real_ffmpeg_text_overlay_draws_its_plate_box() {
     let Some(ffmpeg) = test_ffmpeg() else { return };
-    let fonts_dir = std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".to_string()) + "/Fonts";
-    let font = PathBuf::from(&fonts_dir).join("segoeui.ttf");
+    let font = PathBuf::from(windows_fonts_dir()).join("segoeui.ttf");
     if !font.is_file() { return; } // a stripped CI image without the standard fonts skips this
     let dir = std::env::temp_dir().join(format!("ps-ovtest-text-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let src = make_test_mp4(&ffmpeg, &dir, "src.mp4", 1, "64x48");
     let dest = dir.join("out.mp4");
-    let font_ff = font.to_string_lossy().replace('\\', "/").replace(':', "\\:");
-    // Mirrors buildVideoChain()'s "text" branch, including its default
-    // semi-transparent plate box behind the caption.
-    run_overlay_export(&ffmpeg, &src, &dest, format!(
-        "[0:v]fps=15,trim=start=0.000:end=1.000,setpts=PTS-STARTPTS[v0];\
-             [v0]drawtext=fontfile='{font_ff}':x=5:y=4:fontsize=12:fontcolor=0xffffff@1.00:expansion=none\
-             :box=1:boxcolor=black@0.5:boxborderw=3:enable='between(t,0.000,1.000)':text='Test'[v1];[v1]null[vout]"
-    ));
+    run_overlay_export(&ffmpeg, &src, &dest, test_graph_source(1000, 64, 48, false), test_edit_op(serde_json::json!({"type":"text","startMs":0,"endMs":1000,"x":5,"y":4,"fontPx":12,"color":"#ffffff","text":"Test","back":"plate"})));
     // (8,2) is a non-black texel of the test pattern under the plate box --
     // a corner-of-frame black pixel would stay black under a black@0.5
     // plate and hide a completely missing overlay.
@@ -648,23 +633,13 @@ fn export_video_real_ffmpeg_text_overlay_draws_its_plate_box() {
 #[test]
 fn export_video_real_ffmpeg_text_overlay_draws_its_outline() {
     let Some(ffmpeg) = test_ffmpeg() else { return };
-    let fonts_dir = std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".to_string()) + "/Fonts";
-    let font = PathBuf::from(&fonts_dir).join("segoeui.ttf");
+    let font = PathBuf::from(windows_fonts_dir()).join("segoeui.ttf");
     if !font.is_file() { return; } // a stripped CI image without the standard fonts skips this
     let dir = std::env::temp_dir().join(format!("ps-ovtest-text-outline-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let src = make_test_mp4(&ffmpeg, &dir, "src.mp4", 1, "64x48");
     let dest = dir.join("out.mp4");
-    let font_ff = font.to_string_lossy().replace('\\', "/").replace(':', "\\:");
-    // Mirrors buildVideoChain()'s "text" branch with the background set to
-    // Outline instead of Plate: borderw/bordercolor replace the box, the
-    // colour picked for contrast against white text (dark grey, not black,
-    // to match snipEditContrastColor's own threshold on the JS side).
-    run_overlay_export(&ffmpeg, &src, &dest, format!(
-        "[0:v]fps=15,trim=start=0.000:end=1.000,setpts=PTS-STARTPTS[v0];\
-             [v0]drawtext=fontfile='{font_ff}':x=5:y=4:fontsize=12:fontcolor=0xffffff@1.00:expansion=none\
-             :borderw=3:bordercolor=0x111111@1.00:enable='between(t,0.000,1.000)':text='Test'[v1];[v1]null[vout]"
-    ));
+    run_overlay_export(&ffmpeg, &src, &dest, test_graph_source(1000, 64, 48, false), test_edit_op(serde_json::json!({"type":"text","startMs":0,"endMs":1000,"x":5,"y":4,"fontPx":12,"color":"#ffffff","text":"Test","back":"outline"})));
     // (8,2) sits just above the caption's first letter, inside the outline's
     // 3px ring but outside the letter itself: confirmed empirically against
     // this exact filter string. The plate-box test above shows the same spot
@@ -681,12 +656,7 @@ fn export_video_real_ffmpeg_pixelate_overlay_flattens_the_blocked_region() {
     fs::create_dir_all(&dir).unwrap();
     let src = make_test_mp4(&ffmpeg, &dir, "src.mp4", 1, "64x48");
     let dest = dir.join("out.mp4");
-    // Mirrors buildVideoChain()'s "pixelate" branch: split, crop the region,
-    // shrink+re-enlarge with nearest-neighbour, overlay back over the original.
-    run_overlay_export(&ffmpeg, &src, &dest,
-        "[0:v]fps=15,trim=start=0.000:end=1.000,setpts=PTS-STARTPTS[v0];\
-             [v0]split[va][vb];[vb]crop=16:16:24:16,scale=4:4,scale=16:16:flags=neighbor[vsmall];\
-             [va][vsmall]overlay=24:16:enable='between(t,0.000,1.000)'[v1];[v1]null[vout]".to_string());
+    run_overlay_export(&ffmpeg, &src, &dest, test_graph_source(1000, 64, 48, false), test_edit_op(serde_json::json!({"type":"pixelate","startMs":0,"endMs":1000,"rect":{"x":24,"y":16,"w":16,"h":16},"blockPx":4})));
     let a = sample_pixel_rgb24(&ffmpeg, &dest, 24, 16);
     let b = sample_pixel_rgb24(&ffmpeg, &dest, 26, 16);
     assert_eq!(a, b, "two texels inside the same 4px pixelation block must come out identical");
@@ -702,14 +672,7 @@ fn export_video_real_ffmpeg_spotlight_overlay_dims_outside_the_clear_rect() {
     fs::create_dir_all(&dir).unwrap();
     let src = make_test_mp4(&ffmpeg, &dir, "src.mp4", 1, "64x48");
     let dest = dir.join("out.mp4");
-    // Mirrors buildVideoChain()'s "spotlight" branch: split, darken the
-    // whole frame, then overlay a clear crop of the original back over the
-    // clear rect: everything else stays dimmed.
-    run_overlay_export(&ffmpeg, &src, &dest,
-        "[0:v]fps=15,trim=start=0.000:end=1.000,setpts=PTS-STARTPTS[v0];\
-             [v0]split[va][vb];[vb]crop=20:20:22:14[vclear];\
-             [va]drawbox=x=0:y=0:w=iw:h=ih:color=black@0.60:t=fill:enable='between(t,0.000,1.000)'[vdark];\
-             [vdark][vclear]overlay=22:14:enable='between(t,0.000,1.000)'[v1];[v1]null[vout]".to_string());
+    run_overlay_export(&ffmpeg, &src, &dest, test_graph_source(1000, 64, 48, false), test_edit_op(serde_json::json!({"type":"spotlight","startMs":0,"endMs":1000,"rect":{"x":22,"y":14,"w":20,"h":20},"dim":0.6})));
     // Outside the clear rect (50,24 is a non-black test-pattern texel, well
     // clear of the 22..42 x 14..34 clear rect) must be dimmed toward black;
     // inside the clear rect must match the untouched source.
@@ -737,9 +700,8 @@ fn export_video_real_ffmpeg_lossless_quality_is_far_larger_than_a_capped_bitrate
     let lossless_req = ExportRequest {
         src_path: src.to_string_lossy().to_string(),
         dest_path: lossless_dest.to_string_lossy().to_string(),
-        filter_chain: Some("[0:v]scale=320:240[vout]".to_string()),
-        audio_map: None,
-        media_paths: Vec::new(),
+        ops: vec![EditOp::Scale { w: 320, h: 240 }],
+        source: test_graph_source(3000, 320, 240, false),
         lossless_copy: false,
         copy_audio: CopyAudio::All,
         lossless_quality: true,
@@ -752,9 +714,8 @@ fn export_video_real_ffmpeg_lossless_quality_is_far_larger_than_a_capped_bitrate
     let capped_req = ExportRequest {
         src_path: src.to_string_lossy().to_string(),
         dest_path: capped_dest.to_string_lossy().to_string(),
-        filter_chain: Some("[0:v]scale=320:240[vout]".to_string()),
-        audio_map: None,
-        media_paths: Vec::new(),
+        ops: vec![EditOp::Scale { w: 320, h: 240 }],
+        source: test_graph_source(3000, 320, 240, false),
         lossless_copy: false,
         copy_audio: CopyAudio::All,
         lossless_quality: false,
@@ -765,9 +726,9 @@ fn export_video_real_ffmpeg_lossless_quality_is_far_larger_than_a_capped_bitrate
         total_ms: 60_000,
     };
     let gen1 = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
-    export_video_blocking(&ffmpeg, &src, &lossless_dest, &lossless_req, gen1, |_| {}).expect("lossless export should succeed");
+    run_editor_export(&ffmpeg, &src, &lossless_dest, &lossless_req, gen1, |_| {}).expect("lossless export should succeed");
     let gen2 = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
-    export_video_blocking(&ffmpeg, &src, &capped_dest, &capped_req, gen2, |_| {}).expect("capped export should succeed");
+    run_editor_export(&ffmpeg, &src, &capped_dest, &capped_req, gen2, |_| {}).expect("capped export should succeed");
     let lossless_len = fs::metadata(&lossless_dest).unwrap().len();
     let capped_len = fs::metadata(&capped_dest).unwrap().len();
     assert!(
@@ -778,7 +739,7 @@ fn export_video_real_ffmpeg_lossless_quality_is_far_larger_than_a_capped_bitrate
 }
 
 #[test]
-fn export_video_real_ffmpeg_gif_ignores_any_audio_map_and_produces_a_silent_gif() {
+fn export_video_real_ffmpeg_gif_with_an_audio_source_produces_a_silent_gif() {
     let Some(ffmpeg) = test_ffmpeg() else { return };
     let dir = std::env::temp_dir().join(format!("ps-exporttest-gif-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
@@ -787,12 +748,8 @@ fn export_video_real_ffmpeg_gif_ignores_any_audio_map_and_produces_a_silent_gif(
     let req = ExportRequest {
         src_path: src.to_string_lossy().to_string(),
         dest_path: dest.to_string_lossy().to_string(),
-        filter_chain: Some("[0:v]scale=32:32[vout]".to_string()),
-        // A gif export must never map this in: the GIF container cannot
-        // carry audio at all; without the is_gif guard this would make
-        // ffmpeg fail with "GIF muxer does not support audio".
-        audio_map: Some("[0:a]volume=1[aout]".to_string()),
-        media_paths: Vec::new(),
+        ops: vec![EditOp::Scale { w: 32, h: 32 }],
+        source: test_graph_source(1000, 64, 48, true),
         lossless_copy: false,
         copy_audio: CopyAudio::All,
         lossless_quality: false,
@@ -803,28 +760,14 @@ fn export_video_real_ffmpeg_gif_ignores_any_audio_map_and_produces_a_silent_gif(
         total_ms: 60_000,
     };
     let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
-    let out = export_video_blocking(&ffmpeg, &src, &dest, &req, my_gen, |_| {}).expect("gif export should succeed");
+    let out = run_editor_export(&ffmpeg, &src, &dest, &req, my_gen, |_| {}).expect("gif export should succeed");
     let bytes = fs::read(&out).unwrap();
     assert_eq!(&bytes[0..3], b"GIF");
     let _ = fs::remove_dir_all(&dir);
 }
 
 // ---- extra video sources: overlay + section clip, one real-ffmpeg test each ----
-//
-// timelinePlan() in ui/video.js and buildVideoChain()/buildAudioChain() in ui/videoGraph.js turn an
-// inserted video (an overlay, or a whole section spliced into the kept
-// timeline) into `movie=`/`amovie=` source filters referencing the extra
-// file directly, normalized to the main video's own size/rate before any
-// concat: no second `-i` on the ffmpeg command line at all, so nothing
-// here needs a backend change beyond the fragments themselves. These tests
-// hardcode the exact fragment shape those functions emit and prove it
-// against a real ffmpeg run, the same pattern the five overlay-kind tests
-// above already use.
 
-// Same two-level escape ui/videoGraph.js's own ffPath() applies to a filter
-// option's path: single-quoted, exactly one backslash before the drive
-// colon. A test fixture path is always local (never contains an
-// apostrophe), so this is the escaping alone, not the whole helper.
 pub(super) fn ff_path_for_test(path: &Path) -> String {
     path.to_string_lossy().replace('\\', "/").replace(':', "\\:")
 }
@@ -873,25 +816,11 @@ fn export_video_real_ffmpeg_two_clips_of_different_resolution_and_rate_concatena
     let main = make_test_mp4_with_audio(&ffmpeg, &dir, "main.mp4", 2, "64x48");
     let extra = make_test_mp4_with_audio(&ffmpeg, &dir, "extra.mp4", 1, "100x80");
     let dest = dir.join("out.mp4");
-    let extra_ff = ff_path_for_test(&extra);
-    let video_chain = format!(
-        "[0:v]fps=15,trim=start=0.000:end=2.000,setpts=PTS-STARTPTS[v0];\
-             movie='{extra_ff}'[vb];\
-             [vb]fps=15,scale=64:48:force_original_aspect_ratio=decrease,pad=64:48:(ow-iw)/2:(oh-ih)/2:color=black,setpts=PTS-STARTPTS[v1];\
-             [v0][v1]concat=n=2:v=1:a=0[vout]"
-    );
-    let audio_chain = format!(
-        "[0:a]atrim=start=0.000:end=2.000,asetpts=PTS-STARTPTS[a0];\
-             amovie='{extra_ff}'[ab];\
-             [ab]aresample=48000,aformat=channel_layouts=stereo,atrim=0:1.000,asetpts=PTS-STARTPTS[a1];\
-             [a0][a1]concat=n=2:v=0:a=1[aout]"
-    );
     let req = ExportRequest {
         src_path: main.to_string_lossy().to_string(),
         dest_path: dest.to_string_lossy().to_string(),
-        filter_chain: Some(video_chain),
-        audio_map: Some(audio_chain),
-        media_paths: Vec::new(),
+        ops: vec![test_edit_op(serde_json::json!({"type":"clip","path":extra,"position":"end","durationMs":1000,"hasAudio":true}))],
+        source: test_graph_source(2000, 64, 48, true),
         lossless_copy: false,
         copy_audio: CopyAudio::All,
         lossless_quality: false,
@@ -902,7 +831,7 @@ fn export_video_real_ffmpeg_two_clips_of_different_resolution_and_rate_concatena
         total_ms: 60_000,
     };
     let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
-    export_video_blocking(&ffmpeg, &main, &dest, &req, my_gen, |_| {}).expect("concat export should succeed");
+    run_editor_export(&ffmpeg, &main, &dest, &req, my_gen, |_| {}).expect("concat export should succeed");
     let (_, video_codec, audio_count) = ffprobe_format_and_video_codec(&ffprobe, &dest);
     assert_eq!(video_codec, "h264");
     assert_eq!(audio_count, 1, "the two source audio tracks must end up mixed into one output track");
@@ -920,26 +849,15 @@ fn export_video_real_ffmpeg_a_silent_inserted_clip_gets_silence_and_does_not_shi
     fs::create_dir_all(&dir).unwrap();
     let main = make_test_mp4_with_audio(&ffmpeg, &dir, "main.mp4", 2, "64x48");
     // No -c:a at all: the inserted clip genuinely has no audio track,
-    // the case buildAudioChain() must fill with anullsrc rather than
+    // so the graph must fill the gap with silence instead of
     // just skipping (or every track after it drifts out of sync).
     let extra = make_test_mp4(&ffmpeg, &dir, "extra.mp4", 1, "64x48");
     let dest = dir.join("out.mp4");
-    let extra_ff = ff_path_for_test(&extra);
-    let video_chain = format!(
-        "[0:v]fps=15,trim=start=0.000:end=2.000,setpts=PTS-STARTPTS[v0];\
-             movie='{extra_ff}'[vb];\
-             [vb]fps=15,scale=64:48:force_original_aspect_ratio=decrease,pad=64:48:(ow-iw)/2:(oh-ih)/2:color=black,setpts=PTS-STARTPTS[v1];\
-             [v0][v1]concat=n=2:v=1:a=0[vout]"
-    );
-    let audio_chain = "[0:a]atrim=start=0.000:end=2.000,asetpts=PTS-STARTPTS[a0];\
-             anullsrc=channel_layout=stereo:sample_rate=48000,atrim=0:1.000,asetpts=PTS-STARTPTS[a1];\
-             [a0][a1]concat=n=2:v=0:a=1[aout]".to_string();
     let req = ExportRequest {
         src_path: main.to_string_lossy().to_string(),
         dest_path: dest.to_string_lossy().to_string(),
-        filter_chain: Some(video_chain),
-        audio_map: Some(audio_chain),
-        media_paths: Vec::new(),
+        ops: vec![test_edit_op(serde_json::json!({"type":"clip","path":extra,"position":"end","durationMs":1000,"hasAudio":false}))],
+        source: test_graph_source(2000, 64, 48, true),
         lossless_copy: false,
         copy_audio: CopyAudio::All,
         lossless_quality: false,
@@ -950,7 +868,7 @@ fn export_video_real_ffmpeg_a_silent_inserted_clip_gets_silence_and_does_not_shi
         total_ms: 60_000,
     };
     let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
-    export_video_blocking(&ffmpeg, &main, &dest, &req, my_gen, |_| {}).expect("export should succeed");
+    run_editor_export(&ffmpeg, &main, &dest, &req, my_gen, |_| {}).expect("export should succeed");
     let (video_dur, audio_dur) = ffprobe_stream_durations_secs(&ffprobe, &dest);
     let video_dur = video_dur.expect("video stream must report a duration");
     let audio_dur = audio_dur.expect("the silence-padded audio stream must still exist");
@@ -978,16 +896,7 @@ fn export_video_real_ffmpeg_video_overlay_appears_only_in_its_own_time_range() {
         .expect("could not build the green overlay fixture");
     assert!(status.success());
     let dest = dir.join("out.mp4");
-    let overlay_ff = ff_path_for_test(&overlay_src);
-    // Mirrors buildVideoChain()'s "video" overlay branch: enabled only
-    // between t=1 and t=2 on the (untouched, 1x-speed) output timeline.
-    let video_chain = format!(
-        "[0:v]fps=15,trim=start=0.000:end=3.000,setpts=PTS-STARTPTS[v0];\
-             movie='{overlay_ff}'[ob];\
-             [ob]scale=8:8:force_original_aspect_ratio=decrease,pad=8:8:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=1.00[os];\
-             [v0][os]overlay=0:0:enable='between(t,1.000,2.000)'[vout]"
-    );
-    run_overlay_export(&ffmpeg, &src, &dest, video_chain);
+    run_overlay_export(&ffmpeg, &src, &dest, test_graph_source(3000, 64, 48, false), test_edit_op(serde_json::json!({"type":"video","startMs":1000,"endMs":2000,"rect":{"x":0,"y":0,"w":8,"h":8},"path":overlay_src,"opacity":100,"videoDurationMs":1000})));
     let before = sample_pixel_rgb24_at(&ffmpeg, &dest, 0.2, 0, 0);
     let during = sample_pixel_rgb24_at(&ffmpeg, &dest, 1.5, 0, 0);
     let after = sample_pixel_rgb24_at(&ffmpeg, &dest, 2.8, 0, 0);
@@ -1025,18 +934,7 @@ fn export_video_real_ffmpeg_video_overlay_starts_at_its_own_beginning() {
         .expect("could not build the red/blue overlay fixture");
     assert!(status.success());
     let dest = dir.join("out.mp4");
-    let overlay_ff = ff_path_for_test(&overlay_src);
-    // Mirrors buildVideoChain()'s "video" overlay branch after the setpts
-    // fix: the overlay's own clip starts (its own t=0, the red frame) at
-    // output t=3.000, the same start second the export uses for the
-    // overlay's adelay'd audio.
-    let video_chain = format!(
-        "[0:v]fps=15,trim=start=0.000:end=6.000,setpts=PTS-STARTPTS[v0];\
-             movie='{overlay_ff}'[ob];\
-             [ob]setpts=PTS-STARTPTS+3.000/TB,scale=8:8:force_original_aspect_ratio=decrease,pad=8:8:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=1.00[os];\
-             [v0][os]overlay=0:0:enable='between(t,3.000,5.000)'[vout]"
-    );
-    run_overlay_export(&ffmpeg, &src, &dest, video_chain);
+    run_overlay_export(&ffmpeg, &src, &dest, test_graph_source(6000, 64, 48, false), test_edit_op(serde_json::json!({"type":"video","startMs":3000,"endMs":5000,"rect":{"x":0,"y":0,"w":8,"h":8},"path":overlay_src,"opacity":100,"videoDurationMs":2000})));
     let before = sample_pixel_rgb24_at(&ffmpeg, &dest, 2.5, 0, 0);
     let just_after_start = sample_pixel_rgb24_at(&ffmpeg, &dest, 3.3, 0, 0);
     let after_its_own_midpoint = sample_pixel_rgb24_at(&ffmpeg, &dest, 4.3, 0, 0);
@@ -1048,8 +946,7 @@ fn export_video_real_ffmpeg_video_overlay_starts_at_its_own_beginning() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-// The filter ui/videoGraph.js rotationFilter() puts right after a clip's or video overlay's
-// `movie=` source, from the probe's counter-clockwise quarter turns.
+// Reference turn for comparing directly with FFmpeg autorotation.
 fn rotation_filter_for_test(quarters: u8) -> &'static str {
     match quarters {
         1 => "transpose=cclock",
@@ -1144,22 +1041,16 @@ fn export_video_real_ffmpeg_a_rotated_inserted_clip_comes_out_portrait() {
     remux_with_display_rotation(&ffmpeg, &flat, &extra, 90);
     let probe = probe_recording_blocking(&ffprobe, &extra).expect("probe");
     assert_eq!((probe.width, probe.height, probe.rotation_quarters), (32, 64, 1));
-    let extra_ff = ff_path_for_test(&extra);
     let is_green = |p: [u8; 3]| p[0] < 30 && p[1] > 90 && p[2] < 30;
-    for (turn, expect_filled) in [(rotation_filter_for_test(probe.rotation_quarters), true), ("null", false)] {
+    for (quarters, expect_filled) in [(probe.rotation_quarters, true), (0, false)] {
         let dest = dir.join(format!("out-{expect_filled}.mp4"));
-        let video_chain = format!(
-            "[0:v]fps=15,trim=start=0.000:end=2.000,setpts=PTS-STARTPTS[v0];\
-                 movie='{extra_ff}',{turn}[vb];\
-                 [vb]fps=15,scale=32:64:force_original_aspect_ratio=decrease,pad=32:64:(ow-iw)/2:(oh-ih)/2:color=black,setpts=PTS-STARTPTS[v1];\
-                 [v0][v1]concat=n=2:v=1:a=0[vout]"
-        );
-        run_overlay_export(&ffmpeg, &main, &dest, video_chain);
+        run_overlay_export(&ffmpeg, &main, &dest, test_graph_source(2000, 32, 64, false),
+            test_edit_op(serde_json::json!({"type":"clip","path":extra,"position":"end","durationMs":1000,"rotQuarters":quarters})));
         let out = probe_recording_blocking(&ffprobe, &dest).expect("probe of the export");
         assert_eq!((out.width, out.height), (32, 64));
         // Second 2.5 is inside the inserted clip; y=2 is the top edge of the portrait frame.
         let top = sample_pixel_rgb24_at(&ffmpeg, &dest, 2.5, 15, 2);
-        assert_eq!(is_green(top), expect_filled, "filter {turn:?}: top edge sampled {top:?}");
+        assert_eq!(is_green(top), expect_filled, "rotation {quarters}: top edge sampled {top:?}");
     }
     let _ = fs::remove_dir_all(&dir);
 }
@@ -1174,9 +1065,8 @@ fn export_video_real_ffmpeg_cancel_leaves_no_destination_file() {
     let req = ExportRequest {
         src_path: src.to_string_lossy().to_string(),
         dest_path: dest.to_string_lossy().to_string(),
-        filter_chain: None,
-        audio_map: None,
-        media_paths: Vec::new(),
+        ops: Vec::new(),
+        source: test_graph_source(8000, 960, 720, false),
         lossless_copy: false,
         copy_audio: CopyAudio::All,
         lossless_quality: false,
@@ -1191,7 +1081,7 @@ fn export_video_real_ffmpeg_cancel_leaves_no_destination_file() {
         std::thread::sleep(Duration::from_millis(150));
         video_export_cancelled().lock().unwrap_or_else(|e| e.into_inner()).insert(my_gen);
     });
-    let result = export_video_blocking(&ffmpeg, &src, &dest, &req, my_gen, |_| {});
+    let result = run_editor_export(&ffmpeg, &src, &dest, &req, my_gen, |_| {});
     assert_eq!(result, Err("cancelled".to_string()));
     assert!(!dest.exists(), "a cancelled export must leave no destination file");
     video_export_cancelled().lock().unwrap_or_else(|e| e.into_inner()).remove(&my_gen);
@@ -1263,9 +1153,8 @@ fn export_video_real_ffmpeg_a_stop_pending_at_registration_ends_the_export_cance
     let req = ExportRequest {
         src_path: src.to_string_lossy().to_string(),
         dest_path: dest.to_string_lossy().to_string(),
-        filter_chain: None,
-        audio_map: None,
-        media_paths: Vec::new(),
+        ops: Vec::new(),
+        source: test_graph_source(8000, 960, 720, false),
         lossless_copy: false,
         copy_audio: CopyAudio::All,
         lossless_quality: false,
@@ -1280,7 +1169,7 @@ fn export_video_real_ffmpeg_a_stop_pending_at_registration_ends_the_export_cance
     cancel_editor_export_in(&editor_gen, &pending);
     let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     register_editor_export_in(&editor_gen, &pending, my_gen);
-    let result = export_video_blocking(&ffmpeg, &src, &dest, &req, my_gen, |_| {});
+    let result = run_editor_export(&ffmpeg, &src, &dest, &req, my_gen, |_| {});
     assert_eq!(result, Err("cancelled".to_string()));
     assert!(!dest.exists(), "a cancelled export must leave no destination file");
     video_export_cancelled().lock().unwrap_or_else(|e| e.into_inner()).remove(&my_gen);
@@ -1432,13 +1321,12 @@ fn batch_export_one_broken_source_does_not_stop_the_others() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-fn copy_request(copy_audio: CopyAudio, filter_chain: Option<&str>, audio_map: Option<&str>, lossless_copy: bool) -> ExportRequest {
+fn copy_request(copy_audio: CopyAudio, ops: Vec<EditOp>, lossless_copy: bool) -> ExportRequest {
     ExportRequest {
         src_path: String::new(),
         dest_path: String::new(),
-        filter_chain: filter_chain.map(str::to_string),
-        audio_map: audio_map.map(str::to_string),
-        media_paths: Vec::new(),
+        ops,
+        source: GraphSource::default(),
         lossless_copy,
         copy_audio,
         lossless_quality: false,
@@ -1452,22 +1340,16 @@ fn copy_request(copy_audio: CopyAudio, filter_chain: Option<&str>, audio_map: Op
 
 #[test]
 fn copy_plan_picks_the_audio_handling_for_a_trim_only_export() {
-    let mix = "[0:a:0][0:a:1]amix=inputs=2:normalize=0[aout]";
-    // A source with one audio track keeps the plain copy of every stream.
-    assert_eq!(copy_plan(&copy_request(CopyAudio::All, None, None, true)), CopyPlan::Plain);
-    // A muted mic keeps only the first track.
-    assert_eq!(copy_plan(&copy_request(CopyAudio::First, None, None, true)), CopyPlan::FirstAudio);
-    // Both tracks audible: picture copied, sound mixed into one stream.
-    assert_eq!(copy_plan(&copy_request(CopyAudio::Mix, None, Some(mix), true)), CopyPlan::VideoCopyMix);
-    // Anything else, including a mix request without its graph, is the ordinary re-encode.
-    assert_eq!(copy_plan(&copy_request(CopyAudio::Mix, None, None, true)), CopyPlan::Reencode);
-    assert_eq!(copy_plan(&copy_request(CopyAudio::All, Some("[0:v]null[vout]"), None, true)), CopyPlan::Reencode);
-    assert_eq!(copy_plan(&copy_request(CopyAudio::All, None, None, false)), CopyPlan::Reencode);
+    assert_eq!(copy_plan(&copy_request(CopyAudio::All, vec![], true)), CopyPlan::Plain);
+    assert_eq!(copy_plan(&copy_request(CopyAudio::First, vec![], true)), CopyPlan::FirstAudio);
+    assert_eq!(copy_plan(&copy_request(CopyAudio::Mix, vec![], true)), CopyPlan::VideoCopyMix);
+    assert_eq!(copy_plan(&copy_request(CopyAudio::All, vec![EditOp::Scale { w: 32, h: 24 }], true)), CopyPlan::Reencode);
+    assert_eq!(copy_plan(&copy_request(CopyAudio::All, vec![], false)), CopyPlan::Reencode);
 }
 
 #[test]
 fn copy_audio_arrives_from_the_frontend_by_name_and_defaults_to_all() {
-    let base = r#"{"src_path":"a","dest_path":"b","filter_chain":null,"audio_map":null,"lossless_copy":true,"lossless_quality":false,"format":"mp4","video_kbps":null,"trim_start_ms":null,"trim_end_ms":null,"total_ms":1"#;
+    let base = r#"{"src_path":"a","dest_path":"b","lossless_copy":true,"lossless_quality":false,"format":"mp4","video_kbps":null,"trim_start_ms":null,"trim_end_ms":null,"total_ms":1"#;
     let parse = |extra: &str| serde_json::from_str::<ExportRequest>(&format!("{base}{extra}}}")).unwrap().copy_audio;
     assert_eq!(parse(""), CopyAudio::All);
     assert_eq!(parse(r#","copy_audio":"first""#), CopyAudio::First);
@@ -1484,18 +1366,17 @@ fn export_video_real_ffmpeg_copy_with_a_mic_track_leaves_one_audible_stream() {
     let sidecar = make_test_wav(&dir, "src.mic.wav", 3);
     mux_mic_track_blocking(&ffmpeg, &src, &sidecar, 128).expect("mux should succeed");
     assert!(probe_recording_blocking(&ffprobe, &src).unwrap().has_mic_track);
-    let mix = "[0:a:0][0:a:1]amix=inputs=2:normalize=0[aout]";
-    for (name, copy_audio, audio_map, expect_mic_track) in [
-        ("mix.mp4", CopyAudio::Mix, Some(mix), false),
-        ("first.mp4", CopyAudio::First, None, false),
-        ("all.mp4", CopyAudio::All, None, true),
+    for (name, copy_audio, expect_mic_track) in [
+        ("mix.mp4", CopyAudio::Mix, false),
+        ("first.mp4", CopyAudio::First, false),
+        ("all.mp4", CopyAudio::All, true),
     ] {
         let dest = dir.join(name);
-        let mut req = copy_request(copy_audio, None, audio_map, true);
+        let mut req = copy_request(copy_audio, vec![], true);
         req.src_path = src.to_string_lossy().to_string();
         req.dest_path = dest.to_string_lossy().to_string();
         let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
-        export_video_blocking(&ffmpeg, &src, &dest, &req, my_gen, |_| {}).unwrap_or_else(|e| panic!("{name}: {e}"));
+        run_editor_export(&ffmpeg, &src, &dest, &req, my_gen, |_| {}).unwrap_or_else(|e| panic!("{name}: {e}"));
         let probe = probe_recording_blocking(&ffprobe, &dest).unwrap();
         assert!(probe.has_audio, "{name} must keep sound");
         assert_eq!(probe.has_mic_track, expect_mic_track, "{name}: audio stream count");

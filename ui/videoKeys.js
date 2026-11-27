@@ -1,9 +1,7 @@
 // Video editor: the keystroke overlay, key presses recorded with a take and drawn over the
 // export.
-import { FONT_FILES, fontsDir, t, VE } from "./videoCore.js";
-import { outMs } from "./videoTimeline.js";
+import { t } from "./videoCore.js";
 import { commitOverlay, liveOverlay } from "./videoOverlays.js";
-import { enableExpr, ffPath, ffText, hexToFf } from "./videoGraph.js";
 
 // ---------------------------------------------------------------- keys overlay
 //
@@ -76,76 +74,6 @@ function keysGridRects(rows, rect) {
   return out;
 }
 
-// The sidecar stores the raw keyboard-hook code, which names the left or right modifier
-// (0xA0-0xA5), while the grid presets list the generic Shift/Ctrl/Alt (0x10-0x12).
-const SIDED_MODIFIER = { 0xa0: 0x10, 0xa1: 0x10, 0xa2: 0x11, 0xa3: 0x11, 0xa4: 0x12, 0xa5: 0x12 };
-const generalVk = (vk) => SIDED_MODIFIER[vk] ?? vk;
-
-// Every [down, up] span for one key across the whole sidecar, held visible for holdMs past
-// release; a key still down when the log ends stays visible until the last known timestamp
-// plus the hold, never forever.
-function keyPressSpans(vk, holdMs) {
-  const events = (VE.keySidecar && VE.keySidecar.events) || [];
-  const spans = [];
-  let downT = null;
-  for (const e of events) {
-    if (generalVk(e.vk) !== vk) continue;
-    if (e.down) { if (downT == null) downT = e.t_ms; } else if (downT != null) { spans.push([downT, e.t_ms + holdMs]); downT = null; }
-  }
-  if (downT != null) {
-    const lastMs = events.length ? events[events.length - 1].t_ms : downT;
-    spans.push([downT, lastMs + holdMs]);
-  }
-  return spans;
-}
-
-// Clips every span into this overlay's active range and onto the output timeline, like
-// enableExpr() does for every other overlay kind (the sidecar's timestamps are source-relative,
-// like op.startMs/op.endMs).
-function keysEnable(op, spans) {
-  const clipped = spans
-    .map(([s, e]) => [Math.max(s, op.startMs), Math.min(e, op.endMs)])
-    .filter(([s, e]) => e > s)
-    .map(([s, e]) => [outMs(s) / 1000, outMs(e, true) / 1000])
-    // a press completely inside a cut collapses to one output time; between(t,a,a) would still
-    // match the frame that lands on the cut boundary
-    .filter(([a, b]) => b > a);
-  if (!clipped.length) return null;
-  return `enable='${clipped.map(([a, b]) => `between(t,${a.toFixed(3)},${b.toFixed(3)})`).join("+")}'`;
-}
-
-function keysFontFile() {
-  const font = FONT_FILES.find(([id]) => id === (VE.ovFontDefault || FONT_FILES[0][0])) || FONT_FILES[0];
-  return ffPath(`${fontsDir}/${font[1]}`);
-}
-
-// Greedy interval assignment: each press span gets the first slot free since its start, or (an
-// overlapping run past maxSlots) the oldest slot again rather than being dropped: a crowded
-// timeline beats missing keys.
-function pressedSpans(op, maxSlots) {
-  const holdMs = (VE.keySidecar && VE.keySidecar.hold_ms) || 400;
-  const events = (VE.keySidecar && VE.keySidecar.events) || [];
-  const open = new Map();
-  const spans = [];
-  for (const e of events) {
-    if (e.down) { if (!open.has(e.vk)) open.set(e.vk, e.t_ms); } else if (open.has(e.vk)) {
-      spans.push({ vk: e.vk, start: open.get(e.vk), end: e.t_ms + holdMs });
-      open.delete(e.vk);
-    }
-  }
-  const lastMs = events.length ? events[events.length - 1].t_ms : 0;
-  for (const [vk, start] of open) spans.push({ vk, start, end: lastMs + holdMs });
-  spans.sort((a, b) => a.start - b.start);
-  const slotEnd = new Array(maxSlots).fill(-Infinity);
-  for (const s of spans) {
-    let slot = slotEnd.findIndex((end) => end <= s.start);
-    if (slot === -1) slot = 0;
-    s.slot = slot;
-    slotEnd[slot] = s.end;
-  }
-  return spans;
-}
-
 // Label size of one grid key: a share of the key height, shrunk so a long name such as "Space"
 // or "Shift" still fits the key's width.
 function keyFontSize(k, label) {
@@ -181,43 +109,6 @@ export function keysPreviewModel(op) {
     return { x: k.x, y: k.y, w: k.w, h: k.h, label, fontSize: keyFontSize(k, label), active: i === sample };
   });
   return { cells, bar: null, empty: cells.length === 0 };
-}
-
-// Produces the drawbox/drawtext filter strings this overlay adds to the chain; called once per
-// op from buildVideoChain(), factored out for length.
-export function buildKeysFilters(op) {
-  const filters = [];
-  const font = keysFontFile();
-  const color = hexToFf(op.color, op.opacity ?? 100);
-  const activeColor = hexToFf(op.activeColor, op.opacity ?? 100);
-  const textColor = hexToFf("#ffffff", 100);
-  if (op.preset === "pressed") {
-    const maxSlots = pressedBar(op, 0).maxSlots;
-    for (const s of pressedSpans(op, maxSlots)) {
-      const enable = keysEnable(op, [[s.start, s.end]]);
-      if (!enable) continue;
-      const bar = pressedBar(op, s.slot);
-      filters.push(`drawbox=x=${op.rect.x}:y=${bar.y}:w=${op.rect.w}:h=${bar.h}:color=${activeColor}:t=fill:${enable}`);
-      filters.push(`drawtext=fontfile='${font}':x=${op.rect.x + 8}:y=${bar.y + Math.round(bar.h / 4)}:fontsize=${bar.fontSize}:fontcolor=${textColor}:expansion=none:${enable}:text='${ffText(keyLabel(s.vk))}'`);
-    }
-    return filters;
-  }
-  const rows = keysLayoutRows(op);
-  const holdMs = (VE.keySidecar && VE.keySidecar.hold_ms) || 400;
-  // Outlines and labels follow the overlay's own range, like the live preview; only the press
-  // fills carry the narrower per-press spans.
-  const rangeEnable = enableExpr(op);
-  if (!rangeEnable) return filters;
-  for (const k of keysGridRects(rows, op.rect)) {
-    const label = keyLabel(k.vk);
-    filters.push(`drawbox=x=${k.x}:y=${k.y}:w=${k.w}:h=${k.h}:color=${color}:t=2:${rangeEnable}`);
-    // The press fill goes down before the label so the label stays readable on top of it, and the
-    // label is centred on the key by its own measured size rather than by a guessed offset.
-    const enable = keysEnable(op, keyPressSpans(k.vk, holdMs));
-    if (enable) filters.push(`drawbox=x=${k.x}:y=${k.y}:w=${k.w}:h=${k.h}:color=${activeColor}:t=fill:${enable}`);
-    filters.push(`drawtext=fontfile='${font}':x=${k.x}+(${k.w}-text_w)/2:y=${k.y}+(${k.h}-text_h)/2:fontsize=${keyFontSize(k, label)}:fontcolor=${color}:expansion=none:${rangeEnable}:text='${ffText(label)}'`);
-  }
-  return filters;
 }
 
 // The free-selection field for the "custom" preset: one checkbox per key of

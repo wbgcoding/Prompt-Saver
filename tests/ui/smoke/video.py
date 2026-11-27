@@ -2109,8 +2109,11 @@ SCALE_UP_PROBE = """
         document.getElementById('ve-export-start').click();
         await sleep(300);
         const call = (window.__SMOKE_ARGS__ || []).filter((c) => c[0] === 'export_video').pop();
-        const chain = call && call[1] && call[1].req ? String(call[1].req.filter_chain) : '';
-        if (!/scale=1920:1080:flags=lanczos/.test(chain)) errs.push('the export filter does not enlarge with lanczos: ' + chain);
+        const req = call?.[1]?.req;
+        const scale = req?.ops?.find((op) => op.type === 'scale');
+        if (scale?.w !== 1920 || scale?.h !== 1080 || req?.source?.width !== 1280 || req?.source?.height !== 720) {
+          errs.push('the export did not receive the source and target sizes: ' + JSON.stringify([scale, req?.source]));
+        }
         btn('720').click();
         await sleep(60);
         if (!hint.classList.contains('hidden')) errs.push('the hint shows for the preset equal to the source height');
@@ -2405,8 +2408,8 @@ def run_expert(browser, tmp):
     else {
       if (req.format !== 'webm') errs.push('537: the export format was ' + req.format + ', expected the remembered webm');
       if (req.video_kbps !== 2667) errs.push('537: the small-tier bitrate was ' + req.video_kbps + ', expected 4000 scaled to 2667');
-      const chain = String(req.filter_chain);
-      if (!/fade=t=in:st=0:d=0[.]500/.test(chain)) errs.push('537: the export fade-in did not use the fixed 500 ms: ' + chain);
+      const fade = req.ops?.find((op) => op.type === 'fade');
+      if (fade?.inMs !== 500) errs.push('537: the export fade-in did not use the fixed 500 ms: ' + JSON.stringify(fade));
     }
     await until(() => !document.getElementById('ve-export-start').disabled, 100);
     const before = exportCalls().length;
