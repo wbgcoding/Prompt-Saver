@@ -42,6 +42,29 @@ pub(crate) fn sweep_stale_temp_files() {
     sweep_stale_temp_files_in(&std::env::temp_dir());
 }
 
+// Earlier versions unpacked a pdfium-<version>.dll (about 7 MB each) into the per-user app folder
+// and into the temp subfolder; PDF previews now use the system renderer, so those copies are
+// orphans. Once per start, best effort: only files named pdfium-*.dll directly in those two
+// folders are removed, nothing deeper and nothing else.
+pub(crate) fn remove_old_pdfium_copies() {
+    if let Some(dir) = local_app_dir() {
+        remove_old_pdfium_copies_in(&dir);
+    }
+    remove_old_pdfium_copies_in(&std::env::temp_dir().join(brand::TEMP_DIR));
+}
+
+pub(crate) fn remove_old_pdfium_copies_in(dir: &Path) {
+    let Ok(entries) = fs::read_dir(dir) else { return };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+        // file_type() does not follow a link, so a link named like a copy is never followed.
+        let is_file = entry.file_type().is_ok_and(|t| t.is_file());
+        if is_file && name.starts_with("pdfium-") && name.ends_with(".dll") {
+            log_err("remove old pdfium copy", fs::remove_file(entry.path()));
+        }
+    }
+}
+
 // The sweep over an explicit temp root, so a test can point it at a folder of
 // its own instead of the shared one.
 pub(crate) fn sweep_stale_temp_files_in(dir: &Path) {

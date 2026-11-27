@@ -339,3 +339,25 @@ fn sweep_stale_temp_files_keeps_working_copies_of_living_processes() {
     assert!(!gone.exists(), "a copy whose process is gone is still swept");
     let _ = fs::remove_dir_all(&root);
 }
+
+// Old pdfium copies are removed, and only those: files named pdfium-*.dll directly in the folder.
+#[test]
+fn the_pdfium_sweep_removes_only_old_dll_copies_directly_in_the_folder() {
+    let dir = std::env::temp_dir().join(format!("ps-test-pdfium-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(dir.join("nested")).unwrap();
+    for name in ["pdfium-3.1.0.dll", "pdfium-test-7.dll", "ffmpeg.exe", "pdfium.dll", "pdfium-3.1.0.txt", "notpdfium-1.dll"] {
+        fs::write(dir.join(name), b"x").unwrap();
+    }
+    fs::write(dir.join("nested").join("pdfium-9.dll"), b"x").unwrap();
+    fs::create_dir(dir.join("pdfium-folder.dll")).unwrap();
+
+    remove_old_pdfium_copies_in(&dir);
+
+    let mut left: Vec<String> = fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+    left.sort();
+    assert_eq!(left, ["ffmpeg.exe", "nested", "notpdfium-1.dll", "pdfium-3.1.0.txt", "pdfium-folder.dll", "pdfium.dll"]);
+    assert!(dir.join("nested").join("pdfium-9.dll").exists(), "never recursive");
+    remove_old_pdfium_copies_in(&dir.join("missing")); // a missing folder is not an error
+    let _ = fs::remove_dir_all(&dir);
+}
