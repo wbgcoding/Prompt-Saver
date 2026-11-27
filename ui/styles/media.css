@@ -19,7 +19,7 @@
   cursor: pointer;
 }
 .media-time {
-  font-size: 10px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -58,4 +58,10 @@
   direction: rtl; /* slider grows upwards */
   accent-color: #fff;
   cursor: pointer;
+}
+
+/* Windows high contrast: system colours for borders, focus and states; colour swatches and status dots keep theirs. */
+@media (forced-colors: active) {
+  .media-btn:focus-visible, .media-seek:focus-visible, .media-vol:focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
+  .media-seek, .media-vol { accent-color: Highlight; }
 }

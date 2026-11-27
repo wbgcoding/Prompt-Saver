@@ -65,7 +65,7 @@ async function main() {
   };
   vm.createContext(sb);
   vm.runInContext(
-    coreBits + "\n" + src + "\nthis.api = { THEME_VARS, THEME_VAR_GROUPS, BUILTIN_THEMES, THEME_LABELS, THEME_VAR_LABELS, customThemes, customThemeId, findCustomTheme, activeThemeVars, applyTheme, applyThemeVars, themeBase, selectChevronVar, loadPalette, cssColorToHex, DEFAULT_COLORS, PALETTE_LEN, HEX_RE };",
+    coreBits + "\n" + src + "\nthis.api = { THEME_VARS, THEME_EDIT_VARS, BUILTIN_THEMES, THEME_LABELS, THEME_VAR_LABELS, customThemes, customThemeId, findCustomTheme, activeThemeVars, applyTheme, applyThemeVars, themeBase, selectChevronVar, loadPalette, cssColorToHex, DEFAULT_COLORS, PALETTE_LEN, HEX_RE };",
     sb
   );
   const api = sb.api;
@@ -226,13 +226,14 @@ async function main() {
   check("the palette length is the editable hue count", api.PALETTE_LEN, 18);
 
   // ---- the lists agree with each other and with the texts
-  check("every theme token has a label key", api.THEME_VARS.filter((k) => !api.THEME_VAR_LABELS[k]), []);
+  // The editor shows the two authored colours; the other seven tokens are derived from them.
+  check("every authored colour has a label key", Object.keys(api.THEME_VAR_LABELS).sort(), ["accent", "bg"]);
+  check("every label belongs to a theme token", Object.keys(api.THEME_VAR_LABELS).filter((k) => !api.THEME_VARS.includes(k)), []);
+  check("the derived-colours hint is a real English text", !!EN.themeDerivedHint, true);
   check("every theme token label is a real English text", Object.values(api.THEME_VAR_LABELS).filter((k) => !EN[k]), []);
   check("every built-in theme has a label key", api.BUILTIN_THEMES.filter((k) => !api.THEME_LABELS[k]), []);
   check("every built-in theme label is a real English text", Object.values(api.THEME_LABELS).filter((k) => !EN[k]), []);
-  check("every group title is a real English text", api.THEME_VAR_GROUPS.map((g) => g[0]).filter((k) => !EN[k]), []);
-  const grouped = api.THEME_VAR_GROUPS.flatMap((g) => g[1]);
-  check("the groups hold every token exactly once", [...grouped].sort(), [...api.THEME_VARS].sort());
+  check("the editor shows exactly the authored colours", [...api.THEME_EDIT_VARS].sort(), Object.keys(api.THEME_VAR_LABELS).sort());
 
   // ---- the stylesheet
   const css = require("./ui_sources.js").mainCss().replace(/\r\n/g, "\n");

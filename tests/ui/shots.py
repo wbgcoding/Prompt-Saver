@@ -1,11 +1,13 @@
 """Full-resolution screenshots of the real UI against the test stub, for a visual review.
 
-    python tests/ui/shots.py [--size 880x600] [--lang de] [--theme dark] [--scale 1] [--out .tmp/shots] [surface ...]
+    python tests/ui/shots.py [--size 880x600] [--lang de] [--theme dark] [--scale 1] [--text-scale 1] [--out .tmp/shots] [--forced] [surface ...]
 
---size, --lang, --theme and --scale take a comma list and shoot every combination;
+--size, --lang, --theme, --scale and --text-scale take a comma list and shoot every combination;
 `--lang all` and `--theme all` mean every UI language and every built-in theme.
+`--forced` shoots with the forced-colors media feature emulated (Windows high contrast; the
+file names get a `_forced` suffix); it goes through the DevTools protocol (`cdp_shot.js`).
 
-A surface is `main`, `settings`, `settings_end`, `expert`, `library`, `history`,
+A surface is `main`, `settings`, `settings_end`, `themeedit`, `expert`, `library`, `history`,
 `library_pins`, `tilemenu`, `editor`, `editor_long`, `editor_tags`, `editor_adv`, `folder`, `folders_mix`, `folders_mix_small`, `help`, `help_capture`, `backup`, `recresult`, `snipedit`, `snipdraw`, `snipsel`, `snipcrop`, `snip_edit_ocr`, `sniptext`, `sniptextsel`, or another
 page such as `video.html` (`video.html:vehelp_cut` shoots the help dialog at one section).
 A group (`@settings`, `@library`, `@tiles`, `@recording`, `@snip`) shoots its surfaces.
@@ -15,8 +17,10 @@ import argparse
 import http.server
 import itertools
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 from pathlib import Path
 
@@ -136,6 +140,7 @@ ACTS = {
     "whisper_models_dl": "SETTINGS.ui_flags.voice = true; window.__WHISPER_HAVE__ = ['small']; window.__WHISPER_GATE__ = []; " + OPEN_WHISPER + " [...document.querySelectorAll('#whisper-models-body .whisper-card')].find((c) => c.dataset.model === 'turbo').querySelector('button').click(); await sleep(300); $('confirm-ok').click(); await sleep(500);",
     "whisper_models_nocpu": "SETTINGS.ui_flags.voice = true; window.__WHISPER_SUPPORTED__ = false; " + OPEN_WHISPER,
     "expert_system": "$('gear').click(); await sleep(300); $('expert-open').click(); await sleep(400); [...document.querySelectorAll('#expert-tabs-bar .expert-tab')].at(-1).click(); await sleep(300); $('expert-flags').scrollTop = 1e6; await sleep(200);",
+    "themeedit": "$('gear').click(); await sleep(300); const tsel = $('theme-select'); tsel.value = '__theme-editor'; tsel.dispatchEvent(new Event('change', { bubbles: true })); await sleep(500);",
     "expert_end": "$('gear').click(); await sleep(300); $('expert-open').click(); await sleep(400); $('expert-flags').scrollTop = 1e6; await sleep(200);",
     **{f"expert_t{i}": "$('gear').click(); await sleep(300); $('expert-open').click(); await sleep(400); [...document.querySelectorAll('#expert-tabs-bar .expert-tab')][" + str(i) + "].click(); await sleep(300);" for i in range(6)},
     "library": "$('library-btn').click(); await sleep(400);",
@@ -241,7 +246,7 @@ ACTS = {
 }
 # Area groups, so a review of one area shoots only its surfaces.
 GROUPS = {
-    "@settings": ["settings", "settings_end", "expert", "expert_end", "expert_system", "expert_t0", "expert_t1", "expert_t2", "expert_t3", "expert_t4", "expert_t5", "help", "help_capture", "stats", "stats_7", "stats_365", "stats_all", "stats_off", "backup"],
+    "@settings": ["settings", "settings_end", "themeedit", "expert", "expert_end", "expert_system", "expert_t0", "expert_t1", "expert_t2", "expert_t3", "expert_t4", "expert_t5", "help", "help_capture", "stats", "stats_7", "stats_365", "stats_all", "stats_off", "backup"],
     "@library": ["library", "library_row_actions", "library_pins", "history"],
     "@tiles": ["main", "tilemenu", "movefolder", "folderpick", "editor", "editor_long", "editor_tags", "editor_tags_all", "editor_adv", "editor_rotate", "folder", "folders_mix", "folders_mix_small", "voicepop", "voicepop_changed", "voicedot"],
     "@recording": ["recresult"],
@@ -282,6 +287,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 head += f'<script>SETTINGS.theme = "{theme}"; window.__SHOT_THEME__ = "{theme}";</script>\n'
             # A headless shot freezes colour transitions part way (the theme fades in from the
             # light default), which paints the whole page washed out; shoot the settled state.
+            ts = q.get("ts", "")
+            if ts.replace(".", "", 1).isdigit():
+                # The Windows text size as the app hands it to a page (a root property).
+                head += f'<style>:root {{ --text-scale: {ts}; }}</style>\n'
             head += '<style>*, *::before, *::after { transition: none !important; animation: none !important; }</style>\n'
             html = page.read_text(encoding="utf-8").replace("<script", head + "<script", 1)
             act = ACTS.get(q.get("act", ""), "")
@@ -308,6 +317,8 @@ def main():
     ap.add_argument("--theme", default="dark")
     ap.add_argument("--scale", default="1")
     ap.add_argument("--out", default=str(REPO / ".tmp" / "shots"))
+    ap.add_argument("--text-scale", default="1", help="Windows text size factors to shoot, e.g. 1,1.5")
+    ap.add_argument("--forced", action="store_true", help="emulate forced colors (Windows high contrast)")
     ap.add_argument("surfaces", nargs="*")
     args = ap.parse_args()
     sizes = args.size.split(",")
@@ -315,6 +326,7 @@ def main():
     themes = (re.search(r"BUILTIN_THEMES = \[([^\]]*)\]", (UI / "theme.js").read_text(encoding="utf-8"))
               .group(1).replace('"', "").replace(" ", "").split(",")) if args.theme == "all" else args.theme.split(",")
     scales = args.scale.split(",")
+    text_scales = args.text_scale.split(",")
     chrome = next((c for c in CHROME_CANDIDATES if Path(c).exists()), None)
     if not chrome:
         print("no Chrome or Edge found")
@@ -325,19 +337,28 @@ def main():
     out = Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     picked = [x for s in args.surfaces for x in GROUPS.get(s, [s])] if args.surfaces else list(ACTS)
-    for s, size, lang, theme, scale in itertools.product(dict.fromkeys(picked), sizes, langs, themes, scales):
+    for s, size, lang, theme, scale, ts in itertools.product(dict.fromkeys(picked), sizes, langs, themes, scales, text_scales):
         w, h = size.split("x")
         if ":" in s and s.split(":", 1)[0].endswith(".html"):
             page, act = s.split(":", 1)
         else:
             page, act = (s, "main") if s.endswith(".html") else ("index.html", s)
         # The default theme and scale keep the short file name the tool always wrote.
-        extra = ("" if theme == "dark" else f"_{theme}") + ("" if scale == "1" else f"_x{scale}")
+        extra = ("" if theme == "dark" else f"_{theme}") + ("" if scale == "1" else f"_x{scale}") + ("" if ts == "1" else f"_ts{ts}") + ("_forced" if args.forced else "")
         png = out / f"{Path(page).stem}_{act}_{lang}_{w}x{h}{extra}.png"
+        url = f"http://127.0.0.1:{port}/__frame.html?w={w}&h={h}&src={page}%3Flang%3D{lang}%26theme%3D{theme}%26act%3D{act}%26ts%3D{ts}"
+        if args.forced:
+            # A fresh profile per shot: a profile a killed browser still holds blocks the next start.
+            profile = Path(tempfile.mkdtemp(prefix="profile_forced_", dir=out))
+            run = subprocess.run(["node", str(Path(__file__).resolve().parent / "cdp_shot.js"), chrome, url, str(png), w, h, scale,
+                                  str(profile)], capture_output=True, text=True, timeout=120, creationflags=0x08000000)
+            shutil.rmtree(profile, ignore_errors=True)
+            print(png if run.returncode == 0 else f"FAILED {png}: {run.stderr.strip()}")
+            continue
         subprocess.run([chrome, "--headless=new", "--disable-gpu",
                         f"--force-device-scale-factor={scale}", f"--user-data-dir={out / 'profile'}",
                         f"--window-size={w},{h}", "--virtual-time-budget=6000", f"--screenshot={png}",
-                        f"http://127.0.0.1:{port}/__frame.html?w={w}&h={h}&src={page}%3Flang%3D{lang}%26theme%3D{theme}%26act%3D{act}"],
+                        f"http://127.0.0.1:{port}/__frame.html?w={w}&h={h}&src={page}%3Flang%3D{lang}%26theme%3D{theme}%26act%3D{act}%26ts%3D{ts}"],
                        capture_output=True, timeout=90)
         print(png)
     server.shutdown()

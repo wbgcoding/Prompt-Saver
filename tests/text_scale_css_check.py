@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Source guard for the text size follow-up: text is set in rem so the Windows text size reaches it.
+
+1. The shared and camera stylesheets measure text in rem (px / 14, the root being 14px at a text
+   size of 100 %). A plain `font-size: Npx` (or a px size in a `font:` shorthand) is allowed only
+   in a rule for something that keeps its pixel size: tiles, folder cards and their badges, and
+   the favourite star glyph. The floating windows, the recording bar and the capture overlay
+   keep fixed pixel geometry and are not covered.
+2. `main.css` and `camera.css` set the root size from `--text-scale`:
+   `calc(14px * var(--text-scale, 1))`.
+
+Run: python tests/text_scale_css_check.py     Exit: 0 = clean, 1 = findings.
+"""
+import re
+import sys
+from pathlib import Path
+
+STYLES = Path(__file__).resolve().parent.parent / "ui" / "styles"
+REM_SHEETS = [
+    "main.css", "main-composer.css", "main-library.css", "main-popups.css", "main-search.css",
+    "main-snip.css", "main-widgets.css", "manager.css", "video.css", "camera.css",
+]
+ROOT_SHEETS = ["main.css", "camera.css"]
+# Rules whose text keeps its pixel size.
+PX_OK = re.compile(
+    r"\.(tile|tile-name|tile-caption|tile-fav-badge|tile-rotate-badge|tile-select|tile-chain-badge|"
+    r"tile-error|folder-card-name|folder-card-more|folder-count-badge|folder-title|"
+    r"folder-member-tile|modal-fav-star)(?![\w-])|\.swatch\.more|^html, body$"
+)
+
+
+def blank_comments(text):
+    return re.sub(r"/\*.*?\*/", lambda m: re.sub(r"[^\n]", " ", m.group(0)), text, flags=re.S)
+
+
+def px_declarations(text):
+    """(line, selector, declaration) for every font-size / font declaration holding a px size."""
+    text = blank_comments(text)
+    stack, start, found = [], 0, []
+    i = 0
+    while i < len(text):
+        c = text[i]
+        if c in "\"'":
+            end = text.find(c, i + 1)
+            i = (end if end >= 0 else len(text)) + 1
+            continue
+        if text.startswith("url(", i):
+            i = text.find(")", i) + 1
+            continue
+        if c == "{":
+            stack.append(text[start:i].strip())
+            start = i + 1
+        elif c == "}":
+            if stack:
+                stack.pop()
+            start = i + 1
+        elif c == ";":
+            start = i + 1
+        elif stack and (i == 0 or not (text[i - 1].isalnum() or text[i - 1] == "-")):
+            m = re.match(r"(font-size|font)\s*:\s*([^;}]*)", text[i:])
+            if m:
+                value = m.group(2)
+                px = re.search(r"(?<![\w.-])\d*\.?\d+px(?=[\s/,)]|$)", value)
+                # `font:` carries its size before a family; a px in a later part is not a size.
+                if px and (m.group(1) == "font-size" or re.match(r"(?:(?:italic|bold|normal|\d{3})\s+)*\d*\.?\d+px", value)):
+                    found.append((text.count("\n", 0, i) + 1, stack[-1], f"{m.group(1)}: {value.strip()}"))
+                i += m.end()
+                continue
+        i += 1
+    return found
+
+
+def main():
+    bad = []
+    for name in REM_SHEETS:
+        text = (STYLES / name).read_text(encoding="utf-8")
+        for line, selector, decl in px_declarations(text):
+            if PX_OK.search(selector):
+                continue
+            bad.append(f"ui/styles/{name}:{line} [{selector}] {decl} (use rem: px / 14)")
+    for name in ROOT_SHEETS:
+        text = blank_comments((STYLES / name).read_text(encoding="utf-8"))
+        if not re.search(r"html,\s*body\s*\{[^}]*font-size:\s*calc\(14px\s*\*\s*var\(--text-scale,\s*1\)\)", text):
+            bad.append(f"ui/styles/{name}: the root font size is not calc(14px * var(--text-scale, 1))")
+    if bad:
+        print("text size findings:")
+        for b in bad:
+            print("  " + b)
+        return 1
+    print("ok: text in rem, root size follows --text-scale")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -23,7 +23,7 @@
   background: var(--surface-2);
 }
 /* The auto margin pushes the help and close buttons together to the right edge. */
-.snip-edit-titlebar-label { margin-right: auto; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.snip-edit-titlebar-label { margin-right: auto; font-size: 0.89285714rem; font-weight: 600; color: var(--muted); }
 .snip-edit-resize-grip {
   position: absolute;
   right: 2px;
@@ -87,8 +87,8 @@
 }
 .snip-edit-view { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; margin-left: auto; }
 .snip-edit-sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; }
-.snip-edit-zoom-val { min-width: 42px; text-align: center; font-size: 12px; color: var(--muted); }
-.snip-edit-view .ghost-btn { padding: 4px 10px; font-size: 12px; }
+.snip-edit-zoom-val { min-width: 42px; text-align: center; font-size: 0.85714286rem; color: var(--muted); }
+.snip-edit-view .ghost-btn { padding: 4px 10px; font-size: 0.85714286rem; }
 /* Resize is a word in a wide window and an icon in a narrow one. */
 .snip-edit-btn-icon { display: none; }
 @media (max-width: 759px) {
@@ -102,13 +102,13 @@
   border-radius: 999px;
   background: var(--accent);
   color: var(--accent-fg);
-  font-size: 11px;
+  font-size: 0.85714286rem;
   font-weight: 600;
   white-space: nowrap;
 }
 
 /* Contextual (tool-specific) controls: swatches, width presets, toggles, sliders. */
-.snip-edit-field { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); white-space: nowrap; flex-shrink: 0; }
+.snip-edit-field { display: flex; align-items: center; gap: 8px; font-size: 0.85714286rem; color: var(--muted); white-space: nowrap; flex-shrink: 0; }
 .snip-edit-width-row { display: flex; align-items: center; gap: 4px; }
 .snip-edit-width-btn {
   display: flex;
@@ -135,7 +135,7 @@
 .snip-edit-select {
   width: auto;
   padding: 4px 30px 4px 10px;
-  font-size: 12px;
+  font-size: 0.85714286rem;
 }
 .snip-edit-color-trigger {
   display: inline-flex;
@@ -193,7 +193,7 @@
   border: 1px solid var(--border);
   border-radius: 12px;
   box-shadow: var(--shadow);
-  font-size: 12px;
+  font-size: 0.85714286rem;
 }
 .snip-scale-current { color: var(--text-2); }
 .snip-scale-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -207,7 +207,7 @@
   background: var(--surface-2);
   color: var(--text);
   cursor: pointer;
-  font-size: 11px;
+  font-size: 0.85714286rem;
 }
 .snip-scale-presets button:hover { background: var(--accent); color: var(--accent-fg); }
 .snip-scale-actions { display: flex; justify-content: flex-end; gap: 8px; }
@@ -285,7 +285,7 @@
   pointer-events: none;
   background: rgba(0, 0, 0, 0.72);
   color: #fff;
-  font-size: 11px;
+  font-size: 0.85714286rem;
   padding: 2px 6px;
   border-radius: 4px;
   z-index: 6;
@@ -313,7 +313,7 @@
   border-radius: 6px;
   background: var(--surface-2);
   color: var(--muted);
-  font-size: 11px;
+  font-size: 0.85714286rem;
   text-align: center;
 }
 .snip-edit-actions {
@@ -335,7 +335,7 @@
 .snip-edit-status { display: flex; align-items: center; gap: 2px; margin-right: auto; }
 #snip-edit .icon-btn:disabled,
 #snip-edit .icon-btn:disabled:hover { opacity: 0.35; cursor: default; background: transparent; color: var(--muted); }
-.snip-question span:last-child { color: var(--muted); font-size: 13px; }
+.snip-question span:last-child { color: var(--muted); font-size: 0.92857143rem; }
 .noflag-barToggles .bar-restore { display: none !important; }
 /* Kill all motion when animations are switched off in the expert menu. */
 .noflag-animations *,
@@ -359,7 +359,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 12px;
+  font-size: 0.85714286rem;
   font-weight: 700;
   letter-spacing: 0.03em;
   text-transform: uppercase;
@@ -372,7 +372,7 @@
 .expert-group-title-right { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
 /* Collapsible category header (click to fold the whole category away). */
 .expert-group-title.collapsible { cursor: pointer; user-select: none; }
-.expert-group-title.collapsible .expert-group-title-right::after { content: "▾"; font-size: 15px; opacity: 0.7; }
+.expert-group-title.collapsible .expert-group-title-right::after { content: "▾"; font-size: 1.07142857rem; opacity: 0.7; }
 .expert-group.collapsed .expert-group-title.collapsible .expert-group-title-right::after { content: "▸"; }
 .expert-group-title.collapsible:hover { color: var(--fg); }
 .expert-group-title-btn {
@@ -427,10 +427,10 @@
   border-radius: 5px;
 }
 .expert-foreign-row:hover { background: var(--surface-2); }
-.expert-foreign-row > span:first-child { font-size: 13px; }
+.expert-foreign-row > span:first-child { font-size: 0.92857143rem; }
 .expert-foreign-badge {
   flex: 0 0 auto;
-  font-size: 11px;
+  font-size: 0.85714286rem;
   font-weight: 600;
   padding: 2px 7px;
   border-radius: 10px;
@@ -470,7 +470,13 @@
    pinned to the right regardless of title length, scoped to #help so the expert
    menu's own group headers (no badge, different children) stay untouched. */
 #help .expert-group-title.collapsible { display: flex; align-items: center; gap: 8px; }
-.help-sec-badge { margin-left: auto; flex: 0 0 auto; font-size: 11px; color: var(--muted); }
+.help-sec-badge { margin-left: auto; flex: 0 0 auto; font-size: 0.85714286rem; color: var(--muted); }
 .help-hits { margin: 0; }
 .help-mark { background: var(--accent); color: var(--accent-fg); border-radius: 3px; padding: 0 2px; }
 
+
+/* Windows high contrast: system colours for borders, focus and states; colour swatches and status dots keep theirs. */
+@media (forced-colors: active) {
+  .snip-edit-width-btn.sel, .snip-edit-eyedrop.active { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+  #snip-edit-handles { forced-color-adjust: none; }
+}

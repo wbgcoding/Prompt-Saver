@@ -68,6 +68,8 @@ windows = { version = "=0.62.2", features = [
   # Voice dictation (Windows.Media.SpeechRecognition), same crate as OCR.
   "Media_SpeechRecognition",
   "Globalization", "Win32_System_WinRT",
+  # The Windows text size setting (UISettings.TextScaleFactor and its change event).
+  "UI_ViewManagement", "Foundation",
   # Elevated install launch (ShellExecuteW) for OCR language packs.
   "Win32_UI_Shell", "Win32_Foundation", "Win32_UI_WindowsAndMessaging",
   # Authenticode check (WinVerifyTrust) on the downloaded WebView2 bootstrapper

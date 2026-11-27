@@ -5,7 +5,7 @@ import { activeView, layoutOf, openMiniMenu, renderGrid } from "./views.js";
 import { recordToolUsage } from "./management.js";
 import { autoPasteDouble, autoPasteNow, cellAt, endDragVisuals, fitTilesShared, imageOf, missingFiles, setHoverCell, showCopied, tileMedia, tileTypeIcon } from "./tiles.js";
 import { FOLDER_SVG } from "./floatShared.js";
-import { FONTS } from "./fonts.js";
+import { fontStack } from "./fonts.js";
 import { placePopover } from "./popover.js";
 import { chainMode, toggleChainPick } from "./chain.js";
 import { dialogTokens, peekRotatedText } from "./promptVars.js";
@@ -350,7 +350,7 @@ export function openTileFolderPop(f, anchor) {
     label.textContent = p.name;
     // Same per-prompt font overrides as the grid tile (0 = follow settings,
     // 1 = auto-fit, else a fixed size that fitTilesShared leaves alone).
-    if (p.font) label.style.fontFamily = FONTS[p.font] || "";
+    if (p.font) label.style.fontFamily = fontStack(p.font, "");
     if (p.font_size === 1) {
       btn.dataset.fitMode = "auto";
     } else if (p.font_size > 1) {

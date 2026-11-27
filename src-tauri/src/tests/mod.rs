@@ -94,6 +94,7 @@ mod md_sync_multi;
 mod storage_1;
 mod storage_2;
 mod app_state;
+mod text_scale_tests;
 mod diff_writes;
 mod backup_dir;
 mod data_lock;
@@ -111,6 +112,7 @@ mod tray_pills;
 mod media_manager;
 mod timer;
 mod placeholders;
+mod fonts_tests;
 #[cfg(windows)]
 mod win_windows;
 mod http_client;

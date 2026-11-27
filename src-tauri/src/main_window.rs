@@ -373,6 +373,20 @@ fn work_area_logical(monitor: Option<tauri::window::Monitor>) -> (u32, u32) {
 // and to what the monitor's work area can hold.
 #[tauri::command]
 pub(crate) fn set_ui_zoom(app: AppHandle, factor: f64) -> Result<(), String> {
+    UI_ZOOM_BITS.store(factor.to_bits(), Ordering::Relaxed);
+    apply_ui_zoom(&app, factor)
+}
+
+// The last interface-size zoom asked for, so a change of the Windows text size can size the window
+// again without the page asking.
+static UI_ZOOM_BITS: AtomicU64 = AtomicU64::new(0x3FF0_0000_0000_0000); // 1.0
+
+// Size the main window again after the Windows text size changed.
+pub(crate) fn refit_main_window(app: &AppHandle) {
+    let _ = apply_ui_zoom(app, f64::from_bits(UI_ZOOM_BITS.load(Ordering::Relaxed)));
+}
+
+fn apply_ui_zoom(app: &AppHandle, factor: f64) -> Result<(), String> {
     if let Some(win) = app.get_webview_window("main") {
         let area = work_area_logical(win.current_monitor().ok().flatten().or_else(|| win.primary_monitor().ok().flatten()));
         let f = zoom_fit(factor, area);
@@ -381,7 +395,7 @@ pub(crate) fn set_ui_zoom(app: AppHandle, factor: f64) -> Result<(), String> {
         // the header and composer stay reachable (the fixed OS minimum shows fewer CSS pixels as
         // zoom climbs). Capped against the monitor the window is on now, falling back to primary.
         let cap = monitor_cap(win.current_monitor().ok().flatten().or_else(|| win.primary_monitor().ok().flatten()));
-        let (min_w, min_h) = zoom_min_size(f, cap);
+        let (min_w, min_h) = zoom_min_size(composed_zoom(f, current_text_scale()), cap);
         let _ = win.set_min_size(Some(tauri::LogicalSize::new(min_w, min_h)));
         if let Ok(size) = win.outer_size() {
             let scale = win.scale_factor().unwrap_or(1.0);

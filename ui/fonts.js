@@ -18,55 +18,52 @@ export function fitText(el, maxW, maxH, cap = 96) {
   el.style.fontSize = `${Math.max(7, Math.min(cap, Math.floor(s)))}px`;
 }
 
-// Shared font catalog for the grid tiles and the floating pills.
-// Keys are stored in prompts/settings; stacks fall back to common Windows fonts.
+// Shared font catalog for the grid tiles and the floating pills: six fonts that
+// read well at tile sizes. Keys are stored in prompts/settings; stacks fall back to
+// common Windows fonts. The same six keys live in src-tauri/src/fonts.rs.
 export const FONTS = {
-  // Sans serif
   system: '"Segoe UI", system-ui, sans-serif',
   arial: "Arial, Helvetica, sans-serif",
-  calibri: 'Calibri, "Segoe UI", sans-serif',
   verdana: "Verdana, Geneva, sans-serif",
-  tahoma: "Tahoma, Geneva, sans-serif",
-  trebuchet: '"Trebuchet MS", "Segoe UI", sans-serif',
-  bahnschrift: 'Bahnschrift, "Segoe UI", sans-serif',
-  candara: 'Candara, "Segoe UI", sans-serif',
-  corbel: 'Corbel, "Segoe UI", sans-serif',
-  // Serif
   georgia: "Georgia, serif",
-  times: '"Times New Roman", Times, serif',
-  cambria: "Cambria, Georgia, serif",
-  garamond: 'Garamond, "Palatino Linotype", serif',
-  palatino: '"Palatino Linotype", "Book Antiqua", serif',
-  // Monospace
   mono: 'Consolas, "Courier New", monospace',
-  courier: '"Courier New", Courier, monospace',
-  lucida: '"Lucida Console", Consolas, monospace',
-  // Script & display
-  script: '"Segoe Script", "Comic Sans MS", cursive',
-  comic: '"Comic Sans MS", "Segoe Script", cursive',
-  impact: 'Impact, "Arial Black", sans-serif',
+  script: '"Segoe Print", "Segoe Script", "Comic Sans MS", cursive',
 };
 
 // Display names; null = translated via i18n (fontSystem / fontScript).
 export const FONT_LABELS = {
   system: null,
   arial: "Arial",
-  calibri: "Calibri",
   verdana: "Verdana",
-  tahoma: "Tahoma",
-  trebuchet: "Trebuchet MS",
-  bahnschrift: "Bahnschrift",
-  candara: "Candara",
-  corbel: "Corbel",
   georgia: "Georgia",
-  times: "Times New Roman",
-  cambria: "Cambria",
-  garamond: "Garamond",
-  palatino: "Palatino",
   mono: "Consolas",
-  courier: "Courier New",
-  lucida: "Lucida Console",
   script: null,
-  comic: "Comic Sans",
-  impact: "Impact",
 };
+
+// A font stored by an older version (one of twenty keys, or a plain name) and the kept
+// font that looks closest. The list is mirrored in src-tauri/src/fonts.rs.
+const FONT_ALIASES = {
+  "segoe ui": "system", calibri: "system", bahnschrift: "system", candara: "system",
+  corbel: "system", "sans-serif": "system",
+  helvetica: "arial", impact: "arial",
+  tahoma: "verdana", trebuchet: "verdana", "trebuchet ms": "verdana",
+  times: "georgia", "times new roman": "georgia", cambria: "georgia", garamond: "georgia",
+  palatino: "georgia", "palatino linotype": "georgia", serif: "georgia",
+  consolas: "mono", courier: "mono", "courier new": "mono", lucida: "mono",
+  "lucida console": "mono", monospace: "mono",
+  "segoe print": "script", "segoe script": "script", comic: "script", "comic sans": "script",
+  "comic sans ms": "script", cursive: "script",
+};
+
+// The kept font key for a stored value; "" when it is empty or names no known font, so the
+// caller falls back to its own default.
+export function canonicalFont(stored) {
+  const name = String(stored ?? "").trim().toLowerCase();
+  if (Object.prototype.hasOwnProperty.call(FONTS, name)) return name;
+  return Object.prototype.hasOwnProperty.call(FONT_ALIASES, name) ? FONT_ALIASES[name] : "";
+}
+
+// The CSS font stack for a stored font value; `fallback` when the value maps to none.
+export function fontStack(stored, fallback = FONTS.system) {
+  return FONTS[canonicalFont(stored)] || fallback;
+}

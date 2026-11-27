@@ -1,6 +1,6 @@
 // Floating quick-copy pill. Click copies; press-and-move drags the window;
 // right-click opens a small menu (size, edit prompt, remove).
-import { FONTS, fitText } from "./fonts.js";
+import { fitText, fontStack } from "./fonts.js";
 import { mediaKind, buildMediaBar, applyVideoPrefs, setMediaDefaults } from "./media.js";
 // Custom themes: shared with the folder window (floattheme.js).
 import { applyFloatTheme, inkForColor, onInkChange } from "./floattheme.js";
@@ -81,7 +81,7 @@ function primeRotateBadge() {
 }
 
 function applyFont() {
-  pill.style.fontFamily = FONTS[pFont || globalFontKey] || FONTS.system;
+  pill.style.fontFamily = fontStack(pFont || globalFontKey);
 }
 
 // Keep in sync with the backend pill constants (FLOAT_H / FLOAT_IMG, FLOAT_SCALE_MIN /

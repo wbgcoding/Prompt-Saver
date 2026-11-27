@@ -71,7 +71,7 @@
   min-width: 0; /* a textarea's intrinsic min width would otherwise block shrinking */
   resize: none;
   min-height: 40px;
-  max-height: var(--composer-max-h, 160px);
+  max-height: var(--composer-max-h, 11.42857143rem); /* 160px at the 14px root; autoGrow reads the same limit from the root size */
   padding: 10px 12px;
   font: inherit;
   color: var(--fg);
@@ -118,7 +118,7 @@ input[type="checkbox"]:not(.switch) { accent-color: var(--accent); }
   transition: border-color var(--transition);
 }
 .grid-mini:focus { border-color: var(--accent); }
-.view-grid .times { color: var(--muted); font-size: 12px; }
+.view-grid .times { color: var(--muted); font-size: 0.85714286rem; }
 
 /* ---- Buttons ---- */
 .primary-btn {
@@ -252,7 +252,7 @@ body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal).over
   border-radius: 8px;
   background: var(--surface-2);
   color: var(--muted);
-  font-size: 12px;
+  font-size: 0.85714286rem;
   font-weight: 600;
   cursor: pointer;
   display: inline-flex;
@@ -335,7 +335,7 @@ body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal).over
 .rotate-entry-row { display: flex; align-items: center; gap: 8px; }
 .rotate-entry-num {
   flex: 0 0 22px;
-  font-size: 12px;
+  font-size: 0.85714286rem;
   color: var(--muted);
   text-align: center;
 }
@@ -349,16 +349,16 @@ body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal).over
 .rotate-entry-btns .icon-btn:disabled { opacity: 0.35; cursor: default; pointer-events: none; }
 /* Three equal columns over the full content width, every control as tall as the inputs. */
 .modal-rotate-controls-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; gap: 8px; }
-.modal-rotate-controls-row > * { min-width: 0; width: 100%; box-sizing: border-box; padding: 10px 4px; font-size: 13px; text-align: center; text-align-last: center; line-height: normal; }
+.modal-rotate-controls-row > * { min-width: 0; width: 100%; box-sizing: border-box; padding: 10px 4px; font-size: 0.92857143rem; text-align: center; text-align-last: center; line-height: normal; }
 .modal-rotate-controls-row > .ghost-btn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The saved position and the reset button: one muted line under the controls. */
 .modal-rotate-status { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: -2px; }
 .modal-rotate-status:not(:has(> :not(.hidden))) { display: none; }
-.modal-rotate-status .ghost-btn { padding: 2px 8px; font-size: 12px; color: var(--muted); }
+.modal-rotate-status .ghost-btn { padding: 2px 8px; font-size: 0.85714286rem; color: var(--muted); }
 /* Visible heading over the prompt text only: the name and the note keep a placeholder,
    so the editor does not grow taller. The negative margin pulls it against the field
    past the dialog's row gap. */
-.modal-field-label { color: var(--muted); font-size: 12px; margin-bottom: -6px; }
+.modal-field-label { color: var(--muted); font-size: 0.85714286rem; margin-bottom: -6px; }
 #modal-notes { display: flex; flex-direction: column; gap: 4px; }
 #modal-notes .modal-field-label { margin-bottom: 0; }
 /* Without a note the row is one small "+ Note" button, so the prompt text takes the freed
@@ -371,10 +371,10 @@ body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal).over
 .modal-text-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 0; }
 .modal-text-foot:not(:has(> :not(.hidden))) { display: none; }
 .modal-voice-row { display: flex; justify-content: flex-end; margin-left: auto; }
-.modal-vars-link { background: none; border: 0; padding: 2px 0; color: var(--accent-text); font: inherit; font-size: 12px; cursor: pointer; }
+.modal-vars-link { background: none; border: 0; padding: 2px 0; color: var(--accent-text); font: inherit; font-size: 0.85714286rem; cursor: pointer; }
 .modal-vars-link:hover { text-decoration: underline; }
 .modal-vars-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.modal-rotate-next { font-size: 12px; color: var(--muted); }
+.modal-rotate-next { font-size: 0.85714286rem; color: var(--muted); }
 
 /* ---- Markdown preview / syntax colours ---- */
 /* The wrapper is invisible to layout, so every flex rule the editor already had keeps
@@ -393,7 +393,7 @@ body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal).over
   background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: 8px;
-  font-size: 13px;
+  font-size: 0.92857143rem;
   line-height: 1.5;
   cursor: text;
 }
@@ -431,7 +431,7 @@ body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal).over
 .md-preview .md-trunc { color: var(--muted); font-style: italic; }
 .md-preview .md-inline-code, .md-preview .md-code {
   font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
-  font-size: var(--hl-font-px, 13px);
+  font-size: var(--hl-font-px, 0.92857143rem);
 }
 .md-preview .md-inline-code {
   padding: 1px 5px;
@@ -474,7 +474,7 @@ body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal).over
   border-radius: 999px;
   background: var(--surface-2);
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 0.89285714rem;
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
@@ -490,7 +490,7 @@ body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal).over
 .expert-chip.active { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 
 /* Explains the small dot that marks a feature shipping switched off. */
-.expert-legend { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.expert-legend { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 0.85714286rem; white-space: nowrap; }
 /* The reset button sits at the right end of the filter row. */
 /* A state a group is currently in, sitting above that group's settings. It exists
    only while the state holds, so it never leaves a gap behind when it is gone. */
@@ -502,11 +502,11 @@ body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal).over
   border: 1px solid var(--danger);
   border-radius: 8px;
   color: var(--danger);
-  font-size: 12px;
+  font-size: 0.85714286rem;
   line-height: 1.45;
 }
 .expert-notice-icon { flex: 0 0 auto; display: flex; }
-.expert-notice strong { display: block; margin-bottom: 2px; font-size: 13px; }
+.expert-notice strong { display: block; margin-bottom: 2px; font-size: 0.92857143rem; }
 .expert-notice span { min-width: 0; }
 .expert-notice-action { display: inline-flex; margin: -4px 0 4px; align-self: flex-start; color: var(--danger); border-color: var(--danger); }
 .noflag-fileAttach #file-btn { display: none; }
@@ -539,7 +539,7 @@ body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal).over
 .pin-toggle.active:hover { color: var(--accent-fg); background: var(--accent); filter: brightness(1.08); }
 /* Quick voice settings: the right-click menu of the microphone buttons. */
 .ctx.voice-pop { width: 320px; max-width: calc(100vw - 12px); padding: 10px 12px; gap: 8px; z-index: 90; }
-.voice-pop-title { font-weight: 600; font-size: 13px; }
+.voice-pop-title { font-weight: 600; font-size: 0.92857143rem; }
 .voice-pop .field { margin: 0; }
 /* Narrow box: the label sits above the field, same as paired expert rows. */
 .voice-pop .field.expert-dropdown-row { flex-direction: column; align-items: stretch; }
@@ -636,7 +636,7 @@ body.chain-mode .tile.chain-skip { opacity: 0.4; filter: grayscale(0.6); pointer
   border-bottom: 1px solid var(--border);
   flex: 0 0 auto;
 }
-.chain-ov-title { font-size: 12px; font-weight: 700; color: var(--muted); }
+.chain-ov-title { font-size: 0.85714286rem; font-weight: 700; color: var(--muted); }
 /* The X at the strip's top left ends the chain. */
 .chain-ov-head { display: flex; align-items: center; gap: 4px; }
 .chain-ov-cancel { width: 22px; height: 22px; padding: 0; margin: -4px 0 -4px -4px; align-items: center; justify-content: center; }
@@ -676,24 +676,24 @@ body.chain-mode .tile.chain-skip { opacity: 0.4; filter: grayscale(0.6); pointer
   border-radius: 9px;
   background: var(--accent);
   color: var(--accent-fg);
-  font-size: 11px;
+  font-size: 0.85714286rem;
   font-weight: 800;
 }
-.chain-ov-name { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.chain-ov-name { font-size: 0.85714286rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
 .chain-ov-badges { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-.chain-ov-label { font-size: 11px; color: var(--muted); }
+.chain-ov-label { font-size: 0.85714286rem; color: var(--muted); }
 .chain-ov-badge {
   display: inline-flex;
   align-items: center;
   padding: 1px 8px;
   border: 1px solid var(--border);
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 0.85714286rem;
   font-weight: 600;
 }
 .chain-ov-badge.chain-ov-needs { color: var(--fg); }
 .chain-ov-badge.chain-ov-fills { border-color: var(--accent); color: var(--accent-text); }
-.chain-ov-missing-note { font-size: 11px; color: var(--danger); font-weight: 600; }
+.chain-ov-missing-note { font-size: 0.85714286rem; color: var(--danger); font-weight: 600; }
 
 /* Expert toggles that hide whole sections / controls. */
 .noflag-chainPrompts #chain-btn { display: none; }
@@ -777,7 +777,7 @@ body.chain-mode .tile.chain-skip { opacity: 0.4; filter: grayscale(0.6); pointer
   border: 1px solid var(--border);
   border-radius: 10px;
   box-shadow: var(--shadow);
-  font-size: 12.5px;
+  font-size: 0.89285714rem;
   line-height: 1.45;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -795,23 +795,23 @@ body.chain-mode .tile.chain-skip { opacity: 0.4; filter: grayscale(0.6); pointer
    rest of the prompt; the only hint, short of copying, that one is asked for. */
 .var-token { color: var(--accent); font-weight: 600; }
 /* Length readout: same weight as the hint line below it, not the prompt text. */
-.tile-tip-len { margin-top: 5px; font-size: 11px; color: var(--muted); }
-.tile-tip-hotkey { margin-top: 5px; font-size: 11px; color: var(--muted); }
+.tile-tip-len { margin-top: 5px; font-size: 0.85714286rem; color: var(--muted); }
+.tile-tip-hotkey { margin-top: 5px; font-size: 0.85714286rem; color: var(--muted); }
 /* Last-copied/last-edited lines: one per line, muted like the length readout. */
-.tile-tip-times { margin-top: 5px; font-size: 11px; color: var(--muted); white-space: pre-line; }
+.tile-tip-times { margin-top: 5px; font-size: 0.85714286rem; color: var(--muted); white-space: pre-line; }
 /* Resolution + file size: same weight as the timestamps line above it,
    library/history rows only. */
-.tile-tip-media { margin-top: 5px; font-size: 11px; color: var(--muted); }
+.tile-tip-media { margin-top: 5px; font-size: 0.85714286rem; color: var(--muted); }
 /* Rotating-prompt line: accent-coloured, so it reads as live state rather
    than static metadata like the length readout next to it. */
-.tile-tip-rotate { margin-top: 5px; font-size: 11px; color: var(--accent); }
-.tile-tip-hint { margin-top: 7px; font-size: 11px; color: var(--muted); }
+.tile-tip-rotate { margin-top: 5px; font-size: 0.85714286rem; color: var(--accent); }
+.tile-tip-hint { margin-top: 7px; font-size: 0.85714286rem; color: var(--muted); }
 /* Private note: its own dimmed section under the preview, separated by a rule
    so it never reads as part of the prompt text. */
 .tile-tip-notes {
   margin-top: 7px; padding-top: 6px;
   border-top: 1px solid var(--border);
-  font-size: 11.5px; font-style: italic; color: var(--muted);
+  font-size: 0.85714286rem; font-style: italic; color: var(--muted);
 }
 .tile-tip-body:empty,
 .tile-tip-len:empty,
@@ -823,7 +823,7 @@ body.chain-mode .tile.chain-skip { opacity: 0.4; filter: grayscale(0.6); pointer
 .tile-tip-hint:empty { display: none; }
 /* Plain icon/label tooltip: compact, single line, lighter weight than a tile preview. */
 .tile-tip.plain { padding: 5px 9px; max-width: 300px; }
-.tile-tip.plain .tile-tip-name { font-weight: 500; font-size: 12px; }
+.tile-tip.plain .tile-tip-name { font-weight: 500; font-size: 0.85714286rem; }
 /* Expert visual toggles. */
 /* Without the grid size fields the first divider would open the row. */
 body:not(.flag-quickGrid) .header-actions > .header-sep:first-of-type { display: none; }
@@ -857,3 +857,12 @@ body:not(.flag-quickGrid) .header-actions > .header-sep:first-of-type { display:
    the cancel button (no separate control needed for one action). */
 .rec-status-cancellable { cursor: pointer; }
 
+
+/* Windows high contrast: system colours for borders, focus and states; colour swatches and status dots keep theirs. */
+@media (forced-colors: active) {
+  input:focus, textarea:focus { border-color: Highlight; outline: 2px solid Highlight; outline-offset: 1px; }
+  .pin-toggle.active, .chain-toggle.active, .chain-toggle.chain-locked, .lib-tab.active { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+  .pin-toggle.active:hover, .chain-toggle.active:hover, .chain-toggle.chain-locked:hover { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+  .tile.chain-picked, .tile.kb-focus { outline: 3px solid Highlight; outline-offset: -3px; }
+  .expert-chip.active { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+}

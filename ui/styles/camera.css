@@ -105,7 +105,9 @@ html, body {
   margin: 0;
   height: 100%;
   font-family: "Segoe UI", system-ui, sans-serif;
-  font-size: 14px;
+  /* The root size every rem below is measured against (px / 14): 14px at the Windows text size of 100 %,
+     larger as the app hands over a factor in --text-scale. Icons, tiles and pills keep their pixel sizes. */
+  font-size: calc(14px * var(--text-scale, 1));
   color: var(--fg);
   overflow: hidden;
   transition: background var(--transition), color var(--transition);
@@ -244,7 +246,7 @@ option:checked { background-color: var(--accent); color: var(--accent-fg); }
 .num-pop button.sep {
   padding: 3px 10px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 0.85714286rem;
   cursor: default;
 }
 .num-pop button.sep:hover { background: transparent; }
@@ -277,7 +279,7 @@ option:checked { background-color: var(--accent); color: var(--accent-fg); }
   cursor: grab;
 }
 .cam-titlebar:active { cursor: grabbing; }
-.cam-titlebar-label { font-size: 12px; opacity: 0.75; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cam-titlebar-label { font-size: 0.85714286rem; opacity: 0.75; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cam-close { margin-left: auto; }
 
 .cam-status-dot {
@@ -327,7 +329,7 @@ option:checked { background-color: var(--accent); color: var(--accent-fg); }
   padding: 24px;
   color: #fff;
   background: rgba(0, 0, 0, 0.6);
-  font-size: 13px;
+  font-size: 0.92857143rem;
 }
 .cam-no-device.hidden { display: none; }
 
@@ -342,7 +344,7 @@ option:checked { background-color: var(--accent); color: var(--accent-fg); }
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.55);
   color: #fff;
-  font-size: 12px;
+  font-size: 0.85714286rem;
   font-variant-numeric: tabular-nums;
 }
 .cam-rec-badge.hidden { display: none; }
@@ -362,7 +364,7 @@ option:checked { background-color: var(--accent); color: var(--accent-fg); }
   flex: none;
 }
 .cam-field { display: flex; flex-direction: column; gap: 4px; }
-.cam-field-label { font-size: 11px; opacity: 0.7; }
+.cam-field-label { font-size: 0.85714286rem; opacity: 0.7; }
 select.field {
   width: 100%;
   padding: 6px 30px 6px 8px;
@@ -372,7 +374,7 @@ select.field {
      rule draws. */
   background-color: var(--surface-2);
   color: var(--fg);
-  font-size: 12px;
+  font-size: 0.85714286rem;
 }
 .cam-folder-row { display: flex; align-items: center; gap: 6px; }
 .cam-folder-path {
@@ -381,7 +383,7 @@ select.field {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12px;
+  font-size: 0.85714286rem;
   opacity: 0.8;
 }
 
@@ -408,3 +410,14 @@ select.field {
 .cam-btn:hover { background: var(--surface-2); }
 .cam-btn-danger:hover { background: var(--danger); color: #fff; }
 .cam-btn:disabled { opacity: 0.35; cursor: default; }
+
+/* Windows high contrast: system colours for borders, focus and states; colour swatches and status dots keep theirs. */
+@media (forced-colors: active) {
+  .num-pop { border-color: CanvasText; box-shadow: none; }
+  .num-pop button.sel, .num-pop button.sel.kb { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+  .num-pop button.kb { outline: 2px solid Highlight; outline-offset: -2px; }
+  .cam-status-dot { forced-color-adjust: none; }
+  .head-toggle.active, .lib-type.active { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid Highlight !important; outline-offset: 2px; }
+  select:focus { border-color: Highlight; }
+}

@@ -166,7 +166,7 @@ pub(super) fn append_imported_rows(store: &mut Store, items: Vec<ImportedPrompt>
             icon_path: item.icon_path,
             caption: item.caption,
             caption_size: clamp_caption_size(item.caption_size),
-            font: item.font,
+            font: canonical_font(&item.font),
             font_size: clamp_font_size(item.font_size),
             // Only ever true for a JSON import: CSV/TXT never carry it.
             favorite: item.favorite,

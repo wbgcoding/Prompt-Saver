@@ -131,7 +131,7 @@ html, body {
 }
 
 /* Automatic caption size scales with the pill width (window = pill). */
-.pill-caption.auto { font-size: clamp(10px, 7vw, 40px); }
+.pill-caption.auto { font-size: clamp(12px, 7vw, 40px); }
 /* The caption yields while the video control bar is shown in its place. */
 .pill-caption.bar-open { opacity: 0; }
 
@@ -570,7 +570,7 @@ body.menu-open .pill { flex: 0 0 auto; }
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.65);
   color: #fff;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   line-height: 1.5;
   pointer-events: none;
@@ -855,7 +855,7 @@ body.launcher-body {
   gap: 14px;
   padding: 6px 0 0;
   border-top: 1px solid var(--menu-line);
-  font-size: 11px;
+  font-size: 12px;
   opacity: 0.6;
 }
 .launcher-keys kbd {
@@ -916,7 +916,7 @@ body.tray-menu-body {
   flex: 0 0 22px;
   box-sizing: border-box;
   padding: 4px 14px 2px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -984,4 +984,13 @@ body.tray-menu-body {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+/* Windows high contrast: system colours for borders, focus and states; colour swatches and status dots keep theirs. */
+@media (forced-colors: active) {
+  .pill { outline: 1px solid CanvasText; outline-offset: -1px; }
+  .pill:hover, .pill:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; filter: none; }
+  .launcher-row.active, .tray-menu-row.active { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid Highlight !important; outline-offset: 2px; }
+  .pill.merge-hint::before, .pill.merge-hint::after { forced-color-adjust: none; }
 }
