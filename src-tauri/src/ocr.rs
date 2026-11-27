@@ -329,13 +329,18 @@ fn fetch_capabilities(kind: CapKind) -> Result<Vec<OcrCap>, String> {
     // the elevated path below, so any failure here maps to the same code instead of a
     // locale-specific PowerShell blob; the raw text rides along (second field, "|"-joined) for
     // the details disclosure and the crash log.
+    // ERROR_ELEVATION_REQUIRED (0x800702E4) is told apart from every other failure by its HRESULT,
+    // not by the localized message: the catch writes a fixed marker and exits 740.
     let script = format!(
-        r#"Get-WindowsCapability -Online -Name "{filter}" {logargs} | Select-Object Name, State, Version, DownloadSize, InstallSize | ConvertTo-Json"#,
+        r#"try {{ Get-WindowsCapability -Online -Name "{filter}" {logargs} -ErrorAction Stop | Select-Object Name, State, Version, DownloadSize, InstallSize | ConvertTo-Json }} catch {{ $e = $_.Exception; $need = $false; while ($e) {{ if ($e.HResult -eq -2147023636) {{ $need = $true }}; $e = $e.InnerException }}; if ($need) {{ [Console]::Error.WriteLine('{marker}'); exit 740 }}; throw }}"#,
         filter = kind.filter(),
         logargs = dism_log_args(kind),
+        marker = CAPS_ELEVATION_MARKER,
     );
     run_powershell_command(&script).and_then(|output| caps_from_json(kind, &output)).map_err(|raw| {
-        if !caps_log_once(kind).swap(true, Ordering::Relaxed) {
+        // A plain account that Windows refuses the listing is an expected state, not a fault: the
+        // dialog offers the elevated route, and nothing goes to the crash log.
+        if !caps_failure_is_elevation_required(&raw) && !caps_log_once(kind).swap(true, Ordering::Relaxed) {
             super::append_crash_log(&format!(
                 "ocr caps listing failed ({}): {}",
                 kind.slug(),
@@ -345,6 +350,19 @@ fn fetch_capabilities(kind: CapKind) -> Result<Vec<OcrCap>, String> {
         caps_elevation_error(&raw)
     })
 }
+// What the listing script writes when Windows answers with ERROR_ELEVATION_REQUIRED.
+pub(super) const CAPS_ELEVATION_MARKER: &str = "capability listing requires elevation (0x800702E4)";
+
+// Whether a listing failure is just "this account may not run the query": the script's own marker,
+// the HRESULT, or the message in the languages Windows words it in (English and German; a text in
+// another language falls to the generic logged failure, which is harmless).
+pub(super) fn caps_failure_is_elevation_required(raw: &str) -> bool {
+    let low = raw.to_lowercase();
+    ["0x800702e4", "requires elevation", "elevated rights", "erhöhte rechte", "erhöhten rechten"]
+        .iter()
+        .any(|needle| low.contains(needle))
+}
+
 // The stable code the frontend matches on plus the raw PowerShell/DISM text as a second
 // "|"-joined field for the details disclosure. A pure function so the wire format is
 // unit-tested.

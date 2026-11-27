@@ -226,3 +226,21 @@ fn both_elevated_scripts_start_with_the_target_guard() {
         assert!(script.find("{guard}").unwrap() < script.find(first_call).unwrap(), "{name}");
     }
 }
+
+// A plain account that Windows refuses the capability listing is an expected state: the script's
+// marker, the HRESULT and the message in English and German all count, any other failure stays
+// a logged fault.
+#[cfg(windows)]
+#[test]
+fn elevation_required_listing_failure_is_told_apart_from_other_failures() {
+    let need = ocr::caps_failure_is_elevation_required;
+    assert!(need(ocr::CAPS_ELEVATION_MARKER));
+    assert!(need("Get-WindowsCapability : Exception from HRESULT: 0x800702E4"));
+    assert!(need("Get-WindowsCapability : The requested operation requires elevation."));
+    assert!(need("Get-WindowsCapability : Die angeforderte Operation erfordert erhöhte Rechte."));
+    assert!(need("Fehler: Dies erfordert erhöhten Rechten"));
+    assert!(!need("Der Zugriff auf den Pfad wurde verweigert."));
+    assert!(!need("timeout"));
+    assert!(!need("PowerShell command failed"));
+    assert!(!need(""));
+}
