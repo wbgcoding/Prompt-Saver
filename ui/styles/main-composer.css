@@ -206,6 +206,8 @@ body.library-front #dupes-modal.overlay { z-index: 68; }
 /* The screenshot editor is a full-window overlay at 90; a question raised while it is
    open (discard, replace) has to be drawn above it. */
 body:has(#snip-edit:not(.hidden)) #confirm-modal.overlay { z-index: 95; }
+/* Three answers (cancel, alternative, confirm) wrap instead of pushing past the box edge. */
+#confirm-modal .modal-actions { flex-wrap: wrap; row-gap: 8px; }
 /* The editor's "Recognize text" answers in the OCR dialogs (and their "new button"
    follow-up) over the still-open editor. */
 body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal).overlay { z-index: 94; }
