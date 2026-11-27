@@ -964,7 +964,7 @@ body.chain-mode:not(.grid-selecting) .tile .tile-select { opacity: 0; pointer-ev
   background: var(--bg);
   color: var(--fg);
   border: 1px solid color-mix(in srgb, var(--fg) 30%, transparent);
-  font-size: clamp(11px, 8cqi, 13px);
+  font-size: clamp(12px, 8cqi, 13px);
   font-weight: 700;
   line-height: 1;
   display: flex;

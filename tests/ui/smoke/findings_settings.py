@@ -292,7 +292,7 @@ def run(browser, tmp):
         if (r.side !== (n <= 4 ? '2' : '3')) errs.push('250: ' + n + ' members use a ' + r.side + ' column grid');
         if (n > 9 && r.last !== '+' + (n - 8)) errs.push('250: the last cell of ' + n + ' members reads ' + r.last + ', want +' + (n - 8));
         if (r.badge !== String(n)) errs.push('250: ' + n + ' members show the badge ' + r.badge);
-        if (r.badgeH < 11 || r.badgeH > 14.5) errs.push('250: the count badge is ' + r.badgeH + ' px tall, want 11 to 14');
+        if (r.badgeH < 16 || r.badgeH > 21.5) errs.push('250: the count badge is ' + r.badgeH + ' px tall, want 16 to 21 (the favorite badge size)');
         if (r.legacy) errs.push('250: the old count/dots markup is still drawn');
         if (!r.label || r.label.indexOf(String(n)) < 0) errs.push('250: the preview label does not name the count ' + n + ': ' + r.label);
         if (!r.inside) errs.push('250: ' + n + ' members: the preview is not inside the tile above the title at ' + w + 'x' + h);
