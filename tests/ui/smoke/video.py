@@ -2483,7 +2483,7 @@ def run_expert(browser, tmp):
       await until(() => !document.getElementById('ve-export-start').disabled, 100);
       await sleep(80);
       if (!document.getElementById('ve-export-progress-row').classList.contains('hidden')) errs.push('744: the progress row stayed visible after a cancel');
-      if (document.getElementById('ve-export-status').textContent !== 'Export cancelled.') errs.push('744: the cancel message was ' + document.getElementById('ve-export-status').textContent);
+      if (document.getElementById('ve-export-status').textContent !== 'Export canceled.') errs.push('744: the cancel message was ' + document.getElementById('ve-export-status').textContent);
     }
     // 745: a typed ".mp4" on an mp4 export is not doubled, in any letter case.
     {

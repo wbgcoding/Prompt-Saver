@@ -1,4 +1,5 @@
 SECTION = """\
+    await window.__CAPTURE_READY__;
     // F26: the pipette is in the composer bar, and a picked colour reports back as a
     // toast tinted with that colour.
     const pickBtn = document.getElementById('picker-btn');
