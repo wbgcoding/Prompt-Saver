@@ -270,7 +270,8 @@ ABOUT = """
 </script>
 """ % (MIN_W, MIN_W)
 
-# Tag manager at the minimum width: every tag name keeps readable room beside its buttons.
+# Tag manager at the minimum width: every tag name keeps readable room beside its buttons,
+# its action buttons stay on the same line, and no row grows a second line.
 TAG_MANAGER = """
 <script>
 (async () => {""" + COMMON + """
@@ -285,7 +286,18 @@ TAG_MANAGER = """
       if (!names.length) errs.push('tags: the tag manager lists no tags');
       for (const el of names) {
         const w = el.getBoundingClientRect().width;
-        if (w < 60) errs.push('tags: "' + el.textContent + '" gets only ' + Math.round(w) + 'px');
+        // A short name may be narrow; a cut one must still show a readable part.
+        if (el.scrollWidth > el.clientWidth + 1 && w < 60) errs.push('tags: "' + el.textContent + '" gets only ' + Math.round(w) + 'px');
+        const row = el.closest('.tag-manage-row');
+        const acts = row && row.querySelectorAll('.tag-manage-act');
+        if (!acts || acts.length !== 3) { errs.push('tags: "' + el.textContent + '" has ' + (acts ? acts.length : 0) + ' action buttons, not 3'); continue; }
+        const nr = el.getBoundingClientRect();
+        for (const b of acts) {
+          const br = b.getBoundingClientRect();
+          if (br.width < 1 || getComputedStyle(b).opacity === '0') errs.push('tags: an action of "' + el.textContent + '" is hidden');
+          if (br.top > nr.bottom || br.bottom < nr.top) errs.push('tags: an action of "' + el.textContent + '" wrapped off the name line');
+        }
+        if (row.getBoundingClientRect().height > 80) errs.push('tags: the row of "' + el.textContent + '" is ' + Math.round(row.getBoundingClientRect().height) + 'px tall');
       }
       info.push('tags widths=' + names.map((el) => Math.round(el.getBoundingClientRect().width)).join(','));
     }

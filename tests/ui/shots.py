@@ -8,7 +8,7 @@
 file names get a `_forced` suffix); it goes through the DevTools protocol (`cdp_shot.js`).
 
 A surface is `main`, `settings`, `settings_end`, `themeedit`, `expert`, `library`, `history`,
-`library_pins`, `tilemenu`, `editor`, `editor_long`, `editor_tags`, `editor_adv`, `folder`, `folders_mix`, `folders_mix_small`, `help`, `help_capture`, `backup`, `recresult`, `snipedit`, `snipdraw`, `snipsel`, `snipcrop`, `snip_edit_ocr`, `sniptext`, `sniptextsel`, or another
+`library_pins`, `tilemenu`, `editor`, `editor_long`, `editor_tags`, `editor_adv`, `folder`, `folders_mix`, `folders_mix_small`, `help`, `help_capture`, `backup`, `tagmgr`, `ocrlangs`, `ocrlangs_elev`, `recresult`, `snipedit`, `snipdraw`, `snipsel`, `snipcrop`, `snip_edit_ocr`, `sniptext`, `sniptextsel`, or another
 page such as `video.html` (`video.html:vehelp_cut` shoots the help dialog at one section).
 A group (`@settings`, `@library`, `@tiles`, `@recording`, `@snip`) shoots its surfaces.
 Without a surface every one is shot. Not a test: it never fails on what it sees.
@@ -188,6 +188,20 @@ ACTS = {
                     "const hb = $('help-body'); const gt = [...hb.querySelectorAll('.expert-group-title')].find((e) => /Screen recording|Bildschirmaufnahme/.test(e.textContent));"
                     "if (gt) hb.scrollTop = gt.offsetTop - hb.offsetTop; await sleep(300);",
     "backup": "$('gear').click(); await sleep(300); $('settings-backup-btn').click(); await sleep(600);",
+    # The tag manager with the stub's tags plus a few more, one of them long.
+    "tagmgr": "const core = await import('./core.js'); const names = ['Work', 'Draft', 'Ideas', 'Customer support', 'A rather long tag name for wrapping', 'Code'];"
+              "core.prompts.forEach((p, i) => { p.tags = [names[i % names.length], ...(i % 4 === 0 ? ['Ideas'] : [])]; });"
+              "const tg = await import('./tags.js'); tg.openTagManager(); await sleep(500);",
+    # The language pack dialog of text recognition: installed, missing and one being installed.
+    "ocrlangs": "window.__OCR_CAPS_TEST__ = ["
+                "{ name: 'Language.OCR~~~en-US~0.0.1.0', tag: 'en-US', label: 'English (United States)', state: 'Installed', version: '0.0.1.0', download_size: 1200000, install_size: 3400000 },"
+                "{ name: 'Language.OCR~~~de-DE~0.0.1.0', tag: 'de-DE', label: 'German (Germany)', state: 'Installed', version: '0.0.1.0', download_size: 1100000, install_size: 3300000 },"
+                "{ name: 'Language.OCR~~~fr-FR~0.0.1.0', tag: 'fr-FR', label: 'French (France)', state: 'NotPresent', version: '0.0.1.0', download_size: 1150000, install_size: null },"
+                "{ name: 'Language.OCR~~~ja-JP~0.0.1.0', tag: 'ja-JP', label: 'Japanese (Japan)', state: 'NotPresent', version: '0.0.1.0', download_size: 9800000, install_size: null },"
+                "{ name: 'Language.OCR~~~zh-CN~0.0.1.0', tag: 'zh-CN', label: 'Chinese (Simplified, China)', state: 'NotPresent', version: '0.0.1.0', download_size: 12500000, install_size: null }];"
+                "const dc = await import('./dictation.js'); dc.openOcrLangsModal(); await sleep(800);",
+    # The same dialog when Windows refuses the listing without administrator rights.
+    "ocrlangs_elev": "window.__OCR_CAPS_ELEV__ = true; const dc = await import('./dictation.js'); dc.openOcrLangsModal(); await sleep(800);",
     "voicepop": "$('voice-btn').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); await sleep(400);",
     "voicepop_whisper": "const core = await import('./core.js'); core.settings.ui_texts = { ...core.settings.ui_texts, voiceEngine: 'whisper' }; core.settings.ui_flags.voiceAutoStop = true; $('voice-btn').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); await sleep(400);",
     "voicepop_changed": "const core = await import('./core.js'); core.settings.ui_values = { ...core.settings.ui_values, voiceAutoStopSec: 90 }; core.settings.ui_flags.voiceAutoStop = true; $('voice-btn').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); await sleep(400);",
@@ -247,7 +261,7 @@ ACTS = {
 # Area groups, so a review of one area shoots only its surfaces.
 GROUPS = {
     "@settings": ["settings", "settings_end", "themeedit", "expert", "expert_end", "expert_system", "expert_t0", "expert_t1", "expert_t2", "expert_t3", "expert_t4", "expert_t5", "help", "help_capture", "stats", "stats_7", "stats_365", "stats_all", "stats_off", "backup"],
-    "@library": ["library", "library_row_actions", "library_pins", "history"],
+    "@library": ["library", "library_row_actions", "library_pins", "history", "tagmgr"],
     "@tiles": ["main", "tilemenu", "movefolder", "folderpick", "editor", "editor_long", "editor_tags", "editor_tags_all", "editor_adv", "editor_rotate", "folder", "folders_mix", "folders_mix_small", "voicepop", "voicepop_changed", "voicedot"],
     "@recording": ["recresult"],
     "@manager": ["manager.html:recs", "manager.html:recs_sel", "manager.html:shots", "manager.html:shots_off", "manager.html:recs_view", "manager.html:shots_view", "manager.html:shots_view_zoom"],

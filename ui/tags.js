@@ -1,5 +1,5 @@
 // Tags: editor chips, the type-ahead list, the library filter row and the tag manager.
-import { $, assignSettings, errToast, flag, invoke, LANG, modalState, prompts, t, toast, undoToast } from "./core.js";
+import { $, assignSettings, errToast, flag, ICON_EDIT, ICON_MERGE, ICON_TRASH, invoke, LANG, modalState, prompts, putIcon, t, toast, undoToast } from "./core.js";
 import { placePopover } from "./popover.js";
 import { invalidateLibrarySearch, libTags, renderLibrary } from "./library.js";
 import { renderGrid } from "./views.js";
@@ -389,9 +389,12 @@ export function renderTagManager() {
   list.innerHTML = "";
   const counts = tagUsage();
   const names = allTags();
+  // The hint explains the row actions, so it goes away with the last row.
+  const hint = $("tag-modal-hint");
+  if (hint) hint.hidden = !names.length;
   if (!names.length) {
-    const empty = document.createElement("div");
-    empty.className = "hint";
+    const empty = document.createElement("p");
+    empty.className = "modal-hint tag-manage-empty";
     empty.textContent = t("tagNone");
     list.appendChild(empty);
     return;
@@ -403,20 +406,35 @@ export function renderTagManager() {
     renderTagManager();
     renderLibrary();
   };
+  // One always-visible icon button per action, labelled by its tooltip and aria-label.
+  const actBtn = (act, icon, label, name, danger) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "icon-btn tag-manage-act" + (danger ? " danger" : "");
+    b.dataset.act = act;
+    b.title = label;
+    b.setAttribute("aria-label", label + ": " + name);
+    putIcon(b, icon);
+    return b;
+  };
   for (const name of names) {
+    const n = counts.get(tagKey(name)) || 0;
     const row = document.createElement("div");
-    row.className = "tag-manage-row";
+    row.className = "clip-row tag-manage-row";
+    const main = document.createElement("div");
+    main.className = "tag-manage-main";
     const label = document.createElement("span");
-    label.className = "tag-manage-name";
+    label.className = "tag-chip tag-manage-name";
     label.textContent = name;
+    label.title = name;
     const count = document.createElement("span");
     count.className = "tag-manage-count";
-    count.textContent = String(counts.get(tagKey(name)) || 0);
+    count.textContent = n === 1 ? t("tagUsedOne") : t("tagUsedMany").replace("{n}", String(n));
     count.title = t("tagUsageCount");
-    const rename = document.createElement("button");
-    rename.type = "button";
-    rename.className = "ghost-btn row-acts";
-    rename.textContent = t("tagRename");
+    main.append(label, count);
+    const acts = document.createElement("div");
+    acts.className = "tag-manage-acts";
+    const rename = actBtn("rename", ICON_EDIT, t("tagRename"), name);
     rename.addEventListener("click", async () => {
       const next = await confirmDialog({
         title: t("tagRenameTitle"),
@@ -436,10 +454,9 @@ export function renderTagManager() {
       catch (err) { errToast(err); return; }
       await refresh();
     });
-    const merge = document.createElement("button");
-    merge.type = "button";
-    merge.className = "ghost-btn row-acts";
-    merge.textContent = t("tagMerge");
+    const merge = actBtn("merge", ICON_MERGE, t("tagMerge"), name);
+    // Merging needs a second tag to merge into.
+    merge.disabled = names.length < 2;
     merge.addEventListener("click", async () => {
       const others = allTags().filter((n2) => tagKey(n2) !== tagKey(name));
       const target = await confirmDialog({
@@ -454,10 +471,7 @@ export function renderTagManager() {
       const existing = others.find((n2) => tagKey(n2) === tagKey(trimmed)) || trimmed;
       await mergeTagWithUndo(name, existing, refresh);
     });
-    const del = document.createElement("button");
-    del.type = "button";
-    del.className = "ghost-btn danger-btn row-acts";
-    del.textContent = t("delete");
+    const del = actBtn("delete", ICON_TRASH, t("delete"), name, true);
     del.addEventListener("click", async () => {
       const ok = await confirmDialog({
         title: t("tagDeleteTitle"),
@@ -475,7 +489,8 @@ export function renderTagManager() {
       await refresh();
       undoToast(t("tagDeletedToast").replace("{name}", () => name), () => restoreDeletedTag(name, hadIds));
     });
-    row.append(label, count, rename, merge, del);
+    acts.append(rename, merge, del);
+    row.append(main, acts);
     list.appendChild(row);
   }
 }

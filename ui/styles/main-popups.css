@@ -574,27 +574,25 @@ button.tag-chip:hover { border-color: var(--accent); }
 .tag-action:last-child { margin-left: auto; }
 
 #tag-modal.overlay { z-index: 68; }
-.tag-manager-list { display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow-y: auto; }
-.tag-manage-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 2px;
-  border-bottom: 1px solid var(--border);
-}
-.tag-manage-row:last-child { border-bottom: none; }
-/* The name keeps readable room; on a narrow window the buttons wrap below it instead. */
-.tag-manage-name {
-  flex: 1 1 120px;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--tag-chip-px, 0.85714286rem);
-}
-.tag-manage-count { flex: 0 0 auto; min-width: 22px; text-align: right; color: var(--muted); font-size: 0.85714286rem; }
-.tag-manage-row .ghost-btn { flex: 0 0 auto; padding: 3px 10px; font-size: 0.85714286rem; }
+/* Tag manager: one card per tag on the shared list chrome (.clip-list/.clip-row), like the
+   language pack and model dialogs. The tag shows as the same chip it wears in the library,
+   its prompt count sits beside it, and the three actions are always-visible icon buttons
+   on the right, so a row never grows a hidden second line. */
+.tag-manager-list { max-height: min(60vh, 30rem); }
+.tag-manage-row { flex-direction: row; align-items: center; gap: 10px; padding: 6px 6px 6px 8px; }
+.tag-manage-row:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.tag-manage-main { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; }
+/* Block, not the chip's inline-flex: only a block box cuts a long name with an ellipsis. */
+.tag-manage-name { flex: 0 1 auto; display: block; min-width: 0; max-width: 100%; padding: 3px 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag-manage-count { flex: 0 0 auto; white-space: nowrap; color: var(--muted); font-size: 0.85714286rem; font-variant-numeric: tabular-nums; }
+.tag-manage-acts { flex: 0 0 auto; display: flex; gap: 6px; }
+.tag-manage-act { border: 1px solid var(--border); border-radius: 8px; padding: 6px; }
+.tag-manage-act:hover:not(:disabled) { color: var(--accent); border-color: var(--accent); }
+.tag-manage-act.danger:hover:not(:disabled) { color: var(--danger); border-color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); }
+.tag-manage-act:disabled { opacity: 0.4; cursor: not-allowed; }
+/* In rem, so the glyphs grow with the Windows text size like the text beside them. */
+.tag-manage-act > svg { width: 1.0714rem; height: 1.0714rem; }
+.tag-manage-empty { margin: 0; padding: 18px 8px; text-align: center; }
 
 /* Import preview: a plain scrollable list, duplicates dimmed and badged. */
 .import-preview-list { display: flex; flex-direction: column; gap: 2px; max-height: 320px; overflow-y: auto; min-height: 0; }

@@ -615,15 +615,15 @@ SECTION = """\
         const rowFor = (name) => [...document.querySelectorAll('#tag-modal-list .tag-manage-row')]
           .find(r => (r.querySelector('.tag-manage-name') || {}).textContent === name);
         // 423: merge "MergeSrcTmp" into "MergeDstTmp" (the setup above) via the
-        // row's Merge button (order: Rename, Merge, Delete) -- disposable tags,
+        // row's Merge button, disposable tags,
         // never the fixture's own "Draft"/"Work" that other checks rely on.
         const srcRow = rowFor('MergeSrcTmp');
-        const mergeBtn = srcRow?.querySelectorAll('.ghost-btn')[1];
+        const mergeBtn = srcRow?.querySelector('[data-act="merge"]');
         if (!srcRow || !mergeBtn) {
           out.errors.push('423: the tag manager has no Merge button for "MergeSrcTmp"');
         } else {
           const runMerge = async () => {
-            rowFor('MergeSrcTmp').querySelectorAll('.ghost-btn')[1].click();
+            rowFor('MergeSrcTmp').querySelector('[data-act="merge"]').click();
             await sleep(150);
             document.getElementById('confirm-input').value = 'MergeDstTmp';
             document.getElementById('confirm-ok').click(); // target picker: the only dialog
@@ -654,7 +654,7 @@ SECTION = """\
         // tag text to every prompt that had it. Uses the same disposable
         // "MergeDstTmp" tag the merge check above just produced.
         const dstRow = rowFor('MergeDstTmp');
-        const delBtn = dstRow?.querySelectorAll('.ghost-btn')[2];
+        const delBtn = dstRow?.querySelector('[data-act="delete"]');
         if (!dstRow || !delBtn) {
           out.errors.push('434: the tag manager has no Delete button for "MergeDstTmp"');
         } else {
@@ -679,7 +679,7 @@ SECTION = """\
             // Delete it again for real (no undo) so the tag list ends this
             // check the way it started, minus the disposable merge source.
             const dstRow2 = rowFor('MergeDstTmp');
-            const delBtn2 = dstRow2?.querySelectorAll('.ghost-btn')[2];
+            const delBtn2 = dstRow2?.querySelector('[data-act="delete"]');
             if (delBtn2) {
               delBtn2.click();
               await sleep(150);
