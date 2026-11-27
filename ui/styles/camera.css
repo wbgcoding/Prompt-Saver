@@ -244,7 +244,7 @@ option:checked { background-color: var(--accent); color: var(--accent-fg); }
 .num-pop button.sep {
   padding: 3px 10px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   cursor: default;
 }
 .num-pop button.sep:hover { background: transparent; }
@@ -362,7 +362,7 @@ option:checked { background-color: var(--accent); color: var(--accent-fg); }
   flex: none;
 }
 .cam-field { display: flex; flex-direction: column; gap: 4px; }
-.cam-field-label { font-size: 11px; opacity: 0.7; }
+.cam-field-label { font-size: 12px; opacity: 0.7; }
 select.field {
   width: 100%;
   padding: 6px 30px 6px 8px;
@@ -408,3 +408,14 @@ select.field {
 .cam-btn:hover { background: var(--surface-2); }
 .cam-btn-danger:hover { background: var(--danger); color: #fff; }
 .cam-btn:disabled { opacity: 0.35; cursor: default; }
+
+/* Windows high contrast: system colours for borders, focus and states; colour swatches and status dots keep theirs. */
+@media (forced-colors: active) {
+  .num-pop { border-color: CanvasText; box-shadow: none; }
+  .num-pop button.sel, .num-pop button.sel.kb { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+  .num-pop button.kb { outline: 2px solid Highlight; outline-offset: -2px; }
+  .cam-status-dot { forced-color-adjust: none; }
+  .head-toggle.active, .lib-type.active { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid Highlight !important; outline-offset: 2px; }
+  select:focus { border-color: Highlight; }
+}

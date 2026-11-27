@@ -676,24 +676,24 @@ body.chain-mode .tile.chain-skip { opacity: 0.4; filter: grayscale(0.6); pointer
   border-radius: 9px;
   background: var(--accent);
   color: var(--accent-fg);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
 }
 .chain-ov-name { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
 .chain-ov-badges { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-.chain-ov-label { font-size: 11px; color: var(--muted); }
+.chain-ov-label { font-size: 12px; color: var(--muted); }
 .chain-ov-badge {
   display: inline-flex;
   align-items: center;
   padding: 1px 8px;
   border: 1px solid var(--border);
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 .chain-ov-badge.chain-ov-needs { color: var(--fg); }
 .chain-ov-badge.chain-ov-fills { border-color: var(--accent); color: var(--accent-text); }
-.chain-ov-missing-note { font-size: 11px; color: var(--danger); font-weight: 600; }
+.chain-ov-missing-note { font-size: 12px; color: var(--danger); font-weight: 600; }
 
 /* Expert toggles that hide whole sections / controls. */
 .noflag-chainPrompts #chain-btn { display: none; }
@@ -795,23 +795,23 @@ body.chain-mode .tile.chain-skip { opacity: 0.4; filter: grayscale(0.6); pointer
    rest of the prompt; the only hint, short of copying, that one is asked for. */
 .var-token { color: var(--accent); font-weight: 600; }
 /* Length readout: same weight as the hint line below it, not the prompt text. */
-.tile-tip-len { margin-top: 5px; font-size: 11px; color: var(--muted); }
-.tile-tip-hotkey { margin-top: 5px; font-size: 11px; color: var(--muted); }
+.tile-tip-len { margin-top: 5px; font-size: 12px; color: var(--muted); }
+.tile-tip-hotkey { margin-top: 5px; font-size: 12px; color: var(--muted); }
 /* Last-copied/last-edited lines: one per line, muted like the length readout. */
-.tile-tip-times { margin-top: 5px; font-size: 11px; color: var(--muted); white-space: pre-line; }
+.tile-tip-times { margin-top: 5px; font-size: 12px; color: var(--muted); white-space: pre-line; }
 /* Resolution + file size: same weight as the timestamps line above it,
    library/history rows only. */
-.tile-tip-media { margin-top: 5px; font-size: 11px; color: var(--muted); }
+.tile-tip-media { margin-top: 5px; font-size: 12px; color: var(--muted); }
 /* Rotating-prompt line: accent-coloured, so it reads as live state rather
    than static metadata like the length readout next to it. */
-.tile-tip-rotate { margin-top: 5px; font-size: 11px; color: var(--accent); }
-.tile-tip-hint { margin-top: 7px; font-size: 11px; color: var(--muted); }
+.tile-tip-rotate { margin-top: 5px; font-size: 12px; color: var(--accent); }
+.tile-tip-hint { margin-top: 7px; font-size: 12px; color: var(--muted); }
 /* Private note: its own dimmed section under the preview, separated by a rule
    so it never reads as part of the prompt text. */
 .tile-tip-notes {
   margin-top: 7px; padding-top: 6px;
   border-top: 1px solid var(--border);
-  font-size: 11.5px; font-style: italic; color: var(--muted);
+  font-size: 12px; font-style: italic; color: var(--muted);
 }
 .tile-tip-body:empty,
 .tile-tip-len:empty,
@@ -857,3 +857,12 @@ body:not(.flag-quickGrid) .header-actions > .header-sep:first-of-type { display:
    the cancel button (no separate control needed for one action). */
 .rec-status-cancellable { cursor: pointer; }
 
+
+/* Windows high contrast: system colours for borders, focus and states; colour swatches and status dots keep theirs. */
+@media (forced-colors: active) {
+  input:focus, textarea:focus { border-color: Highlight; outline: 2px solid Highlight; outline-offset: 1px; }
+  .pin-toggle.active, .chain-toggle.active, .chain-toggle.chain-locked, .lib-tab.active { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+  .pin-toggle.active:hover, .chain-toggle.active:hover, .chain-toggle.chain-locked:hover { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+  .tile.chain-picked, .tile.kb-focus { outline: 3px solid Highlight; outline-offset: -3px; }
+  .expert-chip.active { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+}

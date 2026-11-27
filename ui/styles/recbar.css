@@ -39,7 +39,7 @@
 /* The dot alone is colour only: this word carries the same "recording"
    meaning for anyone who cannot tell red from the background. */
 .rec-dot-label {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.04em;
   color: var(--menu-fg);
@@ -73,7 +73,7 @@
 .rec-audio.rec-hotkey-warn { width: auto; align-items: center; gap: 4px; }
 .rec-audio.rec-hotkey-warn:not(.hidden) { display: inline-flex; }
 /* The warning red mixed toward the bar's ink keeps the small label readable on dark bars. */
-.rec-warn-text { font-size: 11px; font-weight: 600; white-space: nowrap; color: color-mix(in srgb, var(--danger) 60%, var(--menu-fg)); }
+.rec-warn-text { font-size: 12px; font-weight: 600; white-space: nowrap; color: color-mix(in srgb, var(--danger) 60%, var(--menu-fg)); }
 
 
 /* Sets the destructive Discard button apart from the actions that keep the take. */
@@ -104,3 +104,13 @@
 .rec-btn-stop:disabled, .rec-btn-stop:disabled:hover { background: var(--danger); }
 /* A visual break between the status readout and the controls. */
 .rec-bar #pause-btn { margin-left: 6px; }
+
+/* Windows high contrast: system colours for borders, focus and states; colour swatches and status dots keep theirs. */
+@media (forced-colors: active) {
+  .rec-bar { outline: 1px solid CanvasText; outline-offset: -1px; box-shadow: none; }
+  .rec-dot, .rec-btn-stop { forced-color-adjust: none; }
+  .rec-btn { border: 1px solid ButtonText; }
+  .rec-btn:hover, .rec-btn:focus-visible { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; outline: none; }
+  .rec-btn-danger:hover { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .rec-audio.on { opacity: 1; }
+}

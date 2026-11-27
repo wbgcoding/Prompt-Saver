@@ -1,9 +1,11 @@
 """Full-resolution screenshots of the real UI against the test stub, for a visual review.
 
-    python tests/ui/shots.py [--size 880x600] [--lang de] [--theme dark] [--scale 1] [--out .tmp/shots] [surface ...]
+    python tests/ui/shots.py [--size 880x600] [--lang de] [--theme dark] [--scale 1] [--out .tmp/shots] [--forced] [surface ...]
 
 --size, --lang, --theme and --scale take a comma list and shoot every combination;
 `--lang all` and `--theme all` mean every UI language and every built-in theme.
+`--forced` shoots with the forced-colors media feature emulated (Windows high contrast; the
+file names get a `_forced` suffix); it goes through the DevTools protocol (`cdp_shot.js`).
 
 A surface is `main`, `settings`, `settings_end`, `themeedit`, `expert`, `library`, `history`,
 `library_pins`, `tilemenu`, `editor`, `editor_long`, `editor_tags`, `editor_adv`, `folder`, `folders_mix`, `folders_mix_small`, `help`, `help_capture`, `backup`, `recresult`, `snipedit`, `snipdraw`, `snipsel`, `snipcrop`, `snip_edit_ocr`, `sniptext`, `sniptextsel`, or another
@@ -15,8 +17,10 @@ import argparse
 import http.server
 import itertools
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 from pathlib import Path
 
@@ -309,6 +313,7 @@ def main():
     ap.add_argument("--theme", default="dark")
     ap.add_argument("--scale", default="1")
     ap.add_argument("--out", default=str(REPO / ".tmp" / "shots"))
+    ap.add_argument("--forced", action="store_true", help="emulate forced colors (Windows high contrast)")
     ap.add_argument("surfaces", nargs="*")
     args = ap.parse_args()
     sizes = args.size.split(",")
@@ -333,8 +338,17 @@ def main():
         else:
             page, act = (s, "main") if s.endswith(".html") else ("index.html", s)
         # The default theme and scale keep the short file name the tool always wrote.
-        extra = ("" if theme == "dark" else f"_{theme}") + ("" if scale == "1" else f"_x{scale}")
+        extra = ("" if theme == "dark" else f"_{theme}") + ("" if scale == "1" else f"_x{scale}") + ("_forced" if args.forced else "")
         png = out / f"{Path(page).stem}_{act}_{lang}_{w}x{h}{extra}.png"
+        url = f"http://127.0.0.1:{port}/__frame.html?w={w}&h={h}&src={page}%3Flang%3D{lang}%26theme%3D{theme}%26act%3D{act}"
+        if args.forced:
+            # A fresh profile per shot: a profile a killed browser still holds blocks the next start.
+            profile = Path(tempfile.mkdtemp(prefix="profile_forced_", dir=out))
+            run = subprocess.run(["node", str(Path(__file__).resolve().parent / "cdp_shot.js"), chrome, url, str(png), w, h, scale,
+                                  str(profile)], capture_output=True, text=True, timeout=120, creationflags=0x08000000)
+            shutil.rmtree(profile, ignore_errors=True)
+            print(png if run.returncode == 0 else f"FAILED {png}: {run.stderr.strip()}")
+            continue
         subprocess.run([chrome, "--headless=new", "--disable-gpu",
                         f"--force-device-scale-factor={scale}", f"--user-data-dir={out / 'profile'}",
                         f"--window-size={w},{h}", "--virtual-time-budget=6000", f"--screenshot={png}",

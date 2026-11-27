@@ -211,7 +211,7 @@ select.modal-input { padding-right: 30px; }
   max-width: 100%;
 }
 /* Live caption preview mirrors the on-tile look; only its size rules differ. */
-.modal-caption-preview { font-size: 11px; }
+.modal-caption-preview { font-size: 12px; }
 .modal-preview-img {
   display: block;
   width: auto;
@@ -282,7 +282,7 @@ select.modal-input { padding-right: 30px; }
 .modal-hint {
   margin: -4px 0 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.4;
 }
 
@@ -294,7 +294,7 @@ select.modal-input { padding-right: 30px; }
 .ffmpeg-error-details summary {
   cursor: pointer;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .ffmpeg-error-details pre {
   margin: 6px 0;
@@ -305,7 +305,7 @@ select.modal-input { padding-right: 30px; }
   border-radius: 6px;
   background: var(--surface-2);
   color: var(--muted);
-  font: 11px ui-monospace, "Cascadia Code", Consolas, monospace;
+  font: 12px ui-monospace, "Cascadia Code", Consolas, monospace;
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -314,7 +314,7 @@ select.modal-input { padding-right: 30px; }
   margin: 0 2px;
   text-align: left;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   line-height: 1.4;
   user-select: none;
@@ -479,7 +479,7 @@ select.modal-input { padding-right: 30px; }
 .modal-collapse-badge {
   padding: 1px 7px; border-radius: 999px;
   background: var(--surface); border: 1px solid var(--border);
-  color: var(--muted); font-size: 11px; font-weight: 600;
+  color: var(--muted); font-size: 12px; font-weight: 600;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px;
 }
 /* Inline capture error: the same dimmed hint slot, in the danger colour. */
@@ -491,7 +491,7 @@ select.modal-input { padding-right: 30px; }
 /* Wraps so long translations of the two restore buttons move to a second line
    instead of being cut off by the collapsible section. */
 .hist-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.hist-time { font-size: 11px; color: var(--muted); flex: 0 0 auto; font-variant-numeric: tabular-nums; }
+.hist-time { font-size: 12px; color: var(--muted); flex: 0 0 auto; font-variant-numeric: tabular-nums; }
 .hist-preview { font-size: 12px; color: var(--fg); flex: 1 1 120px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .hist-expand {
   flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
@@ -506,14 +506,14 @@ select.modal-input { padding-right: 30px; }
 .hist-restore { margin-inline-start: auto; }
 /* Chip beside the preview when a snapshot carries rotation entries, so the row
    itself hints there is more than one text before the user even expands it. */
-.hist-entries { flex: 0 0 auto; font-size: 10.5px; color: var(--muted); background: var(--surface-2); border-radius: 999px; padding: 1px 6px; }
+.hist-entries { flex: 0 0 auto; font-size: 12px; color: var(--muted); background: var(--surface-2); border-radius: 999px; padding: 1px 6px; }
 .hist-full { margin-top: 2px; padding: 8px 10px; border-radius: 6px; background: var(--bg); color: var(--fg); font-size: 12px; white-space: pre-wrap; word-break: break-word; max-height: 40vh; overflow-y: auto; }
 /* One bordered block per rotation entry (numbered); only rendered at all when
    a snapshot or its comparison side has more than one entry, so a plain text prompt
    keeps today's borderless single block. */
 .hist-entry-block { display: flex; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); }
 .hist-entry-block:last-child { border-bottom: none; }
-.hist-entry-num { flex: 0 0 auto; min-width: 14px; color: var(--muted); font-size: 11px; font-weight: 600; }
+.hist-entry-num { flex: 0 0 auto; min-width: 14px; color: var(--muted); font-size: 12px; font-weight: 600; }
 .hist-name-change { margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--border); font-size: 12px; }
 .hist-name-label { color: var(--muted); }
 /* Word-diff against whatever this version turned into next: no themed
@@ -540,7 +540,7 @@ select.modal-input { padding-right: 30px; }
 }
 .stat-card { padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); text-align: center; }
 .stat-val { font-size: 24px; font-weight: 700; color: var(--fg); font-variant-numeric: tabular-nums; }
-.stat-label { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.stat-label { font-size: 12px; color: var(--muted); margin-top: 2px; }
 .stat-card-label-first .stat-label { margin: 0 0 4px; }
 /* margin-bottom, not just the heading's own padding-bottom, so the first row of
    every section sits off the underline by the same amount instead of touching it. */
@@ -552,12 +552,12 @@ select.modal-input { padding-right: 30px; }
 .stat-daily-chart.dense .stat-daily-bar { width: min(100%, 8px); border-radius: 2px 2px 0 0; }
 .stat-daily-chart.dense .stat-daily-day { white-space: nowrap; }
 .stat-daily-col { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }
-.stat-daily-val { font-size: 10px; line-height: 12px; height: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stat-daily-val { font-size: 12px; line-height: 12px; height: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .stat-daily-slot { width: 100%; height: 74px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; }
 .stat-daily-bar { width: min(100%, 22px); border-radius: 4px 4px 0 0; background: var(--accent); opacity: 0.75; }
 .stat-daily-bar.zero { height: 2px; opacity: 1; background: var(--border); border-radius: 1px; }
 .stat-daily-col:hover .stat-daily-bar:not(.zero), .stat-daily-col.today .stat-daily-bar:not(.zero) { opacity: 1; }
-.stat-daily-day { font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.stat-daily-day { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .stat-daily-col.today .stat-daily-day { color: var(--fg); font-weight: 700; }
 .stat-bar-row { display: flex; align-items: center; gap: 8px; }
 .stat-bar-name { flex: 0 0 34%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
@@ -611,7 +611,7 @@ select.modal-input { padding-right: 30px; }
 .dup-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
 .dup-col { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
 .dup-name { font-size: 13px; font-weight: 600; color: var(--fg); }
-.dup-meta { font-size: 11px; color: var(--muted); }
+.dup-meta { font-size: 12px; color: var(--muted); }
 /* flow-root, not the plain block a div defaults to: a diff-highlighted line packs
    several inline spans with no gap between them, and a block box's own layout
    scan treats any two element children of a block as stacked rows -- flow-root
@@ -703,7 +703,7 @@ select.modal-input { padding-right: 30px; }
 .backup-pw-card .field.backup-pw-row { justify-content: flex-start; }
 .backup-pw-controls { display: flex; flex-wrap: wrap; row-gap: 8px; align-items: center; gap: 8px; min-width: 0; }
 /* The consequence-of-forgetting warning, a touch smaller under the field. */
-.backup-pw-card > .backup-pw-hint { margin: 0; font-size: 11.5px; }
+.backup-pw-card > .backup-pw-hint { margin: 0; font-size: 12px; }
 .backup-pw-wrap { position: relative; flex: 1 1 200px; min-width: 0; max-width: 320px; display: flex; align-items: center; }
 .backup-pw-wrap .modal-input { padding-right: 36px; }
 .backup-pw-eye { position: absolute; right: 4px; width: 28px; height: 28px; }
@@ -747,7 +747,7 @@ input[type="password"]::-ms-clear { display: none; }
 .storage-head-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .storage-total-wrap { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .storage-total { font-weight: 600; }
-.storage-measured { font-size: 11px; color: var(--muted); }
+.storage-measured { font-size: 12px; color: var(--muted); }
 .storage-list { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
 .storage-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; padding: 3px 2px; }
 .storage-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -763,7 +763,7 @@ input[type="password"]::-ms-clear { display: none; }
 .backups-list { display: flex; flex-direction: column; gap: 6px; }
 .backup-row { display: flex; flex-wrap: wrap; row-gap: 6px; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
 .backup-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-variant-numeric: tabular-nums; }
-.backup-size { flex: 0 0 auto; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.backup-size { flex: 0 0 auto; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 /* How many prompts are in that snapshot: its own column, right of the date. */
 .backup-count { flex: 0 0 auto; min-width: 34px; text-align: right; font-size: 12px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
 .backup-row .ghost-btn { flex: 0 0 auto; padding: 3px 10px; font-size: 12px; }
@@ -787,7 +787,7 @@ input[type="password"]::-ms-clear { display: none; }
   white-space: nowrap; color: var(--fg);
 }
 .backup-name-row-kind {
-  flex: 0 0 auto; color: var(--muted); font-size: 11px;
+  flex: 0 0 auto; color: var(--muted); font-size: 12px;
   padding: 1px 6px; border: 1px solid var(--border); border-radius: 999px;
 }
 .backup-name-row-chars {
@@ -815,7 +815,7 @@ input[type="password"]::-ms-clear { display: none; }
 .backup-content-head { position: sticky; top: 0; background: var(--surface); z-index: 1; padding: 0; }
 .backup-content-col-btn {
   flex: 1 1 auto; text-align: left; background: none; border: none; color: var(--muted);
-  font: inherit; font-size: 11px; font-weight: 700; text-transform: uppercase;
+  font: inherit; font-size: 12px; font-weight: 700; text-transform: uppercase;
   letter-spacing: 0.02em; padding: 6px 8px; cursor: pointer;
 }
 .backup-content-col-btn.backup-content-cell-date,
@@ -854,7 +854,7 @@ input[type="password"]::-ms-clear { display: none; }
   display: grid; place-items: center;
   min-width: 16px; height: 16px; padding: 0 3px;
   border-radius: 8px; background: var(--accent); color: var(--accent-fg);
-  font-size: 9px; font-weight: 700; line-height: 1;
+  font-size: 12px; font-weight: 700; line-height: 1;
   pointer-events: none;
 }
 /* Row actions (edit, delete, restore and the like) of every long list: hidden at rest, shown
@@ -880,7 +880,7 @@ input[type="password"]::-ms-clear { display: none; }
 }
 .clip-list { max-height: 66vh; overflow-y: auto; scrollbar-gutter: stable; display: flex; flex-direction: column; gap: 6px; }
 .clip-row { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
-.clip-time { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.clip-time { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .clip-preview {
   font-size: 13px; color: var(--fg); white-space: pre-wrap; overflow: hidden;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
@@ -907,16 +907,16 @@ input[type="password"]::-ms-clear { display: none; }
 .lang-row { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 10px; }
 .lang-row-main { flex: 1 1 160px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .lang-row-name { font-size: 14px; font-weight: 600; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lang-row-sub { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lang-row-sub { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .lang-row-size { flex: 0 0 auto; min-width: 56px; text-align: right; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .lang-row-chip {
   flex: 0 0 auto; padding: 2px 9px; border: 1px solid var(--border); border-radius: 10px;
-  font-size: 11px; color: var(--muted); white-space: nowrap;
+  font-size: 12px; color: var(--muted); white-space: nowrap;
 }
 .lang-row-chip.installed { border-color: var(--accent); color: var(--accent); }
 .ocr-lang-row .ghost-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .ocr-lang-check { color: var(--accent); font-weight: 700; align-self: center; }
-.ocr-lang-note { color: var(--muted); font-size: 11px; align-self: center; }
+.ocr-lang-note { color: var(--muted); font-size: 12px; align-self: center; }
 .ocr-langs-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; }
 .ocr-langs-foot .modal-hint { margin: 0; }
 /* Whisper model manager (#whisper-models-modal): a card per model on the same list chrome. */
@@ -931,25 +931,25 @@ input[type="password"]::-ms-clear { display: none; }
 .whisper-card-actions .ghost-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .whisper-badge {
   flex: 0 0 auto; padding: 1px 8px; border: 1px solid var(--accent); border-radius: 10px;
-  font-size: 11px; font-weight: 600; color: var(--accent-text); white-space: nowrap;
+  font-size: 12px; font-weight: 600; color: var(--accent-text); white-space: nowrap;
 }
 .whisper-progress { flex: 1 0 100%; display: flex; align-items: center; gap: 10px; }
 .whisper-progress-track { flex: 1 1 auto; height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
 .whisper-progress-fill { height: 100%; width: 0; background: var(--accent); transition: width 0.15s linear; }
-.whisper-progress-text { flex: 0 0 auto; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.whisper-progress-text { flex: 0 0 auto; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .whisper-progress-cancel { padding: 3px 10px; font-size: 12px; }
 @media (prefers-reduced-motion: reduce) { .whisper-progress-fill { transition: none; } }
 /* Raw PowerShell/DISM text behind an elevation-needed notice: collapsed
    by default so it never crowds out the actual instruction above it. */
 .lang-error-details { margin-top: 6px; }
-.lang-error-details > summary { color: var(--muted); font-size: 11px; cursor: pointer; }
+.lang-error-details > summary { color: var(--muted); font-size: 12px; cursor: pointer; }
 .lang-error-details-text {
   margin-top: 4px;
   padding: 6px 8px;
   background: var(--surface-2);
   border-radius: var(--radius-sm, 6px);
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
   white-space: pre-wrap;
   word-break: break-word;
@@ -970,7 +970,7 @@ input[type="password"]::-ms-clear { display: none; }
   background: var(--surface-2);
   color: var(--muted);
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.6;
   cursor: pointer;
   transition: border-color var(--transition), color var(--transition);
@@ -984,7 +984,7 @@ input[type="password"]::-ms-clear { display: none; }
 .modal-text-bar .modal-hint { margin: 0; }
 
 .lib-section {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -1039,8 +1039,8 @@ input[type="password"]::-ms-clear { display: none; }
 .journal-col .lib-item + .lib-item { border-top: 1px solid var(--border); border-radius: 0; }
 .journal-name-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .journal-name-row > .lib-name { min-width: 0; flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.journal-when { margin-left: auto; flex: 0 0 auto; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
-.journal-name-row > .lib-sub-right { flex: 0 0 auto; margin-left: auto; color: var(--muted); font-size: 11px; }
+.journal-when { margin-left: auto; flex: 0 0 auto; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.journal-name-row > .lib-sub-right { flex: 0 0 auto; margin-left: auto; color: var(--muted); font-size: 12px; }
 .journal-when + .lib-sub-right { margin-left: 0; }
 /* Names the type without repeating the thumbnail's job: text rows carry no chip. */
 .journal-kind {
@@ -1049,7 +1049,7 @@ input[type="password"]::-ms-clear { display: none; }
   border: 1px solid var(--border);
   border-radius: 999px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   line-height: 15px;
   text-transform: uppercase;
@@ -1223,3 +1223,14 @@ body.drag-over::after {
 .update-result { margin: 0; font-size: 12px; color: var(--muted); }
 .update-result.update-result-error { color: var(--danger); }
 
+
+/* Windows high contrast: system colours for borders, focus and states; colour swatches and status dots keep theirs. */
+@media (forced-colors: active) {
+  .swatch, .color-dot, .cp-hue, .cp-sv, .cp-knob { forced-color-adjust: none; }
+  .swatch { border-color: ButtonText; }
+  .swatch.sel, .color-dot[aria-expanded="true"] { border-color: Highlight; outline: 2px solid Highlight; outline-offset: 1px; }
+  .stat-bar-track, .whisper-progress-track { outline: 1px solid CanvasText; outline-offset: -1px; }
+  .stat-bar-fill, .whisper-progress-fill { background: Highlight; }
+  .modal-rotate-auto.active, .row-acts.active { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+  .tile.file-missing { border-color: Mark; }
+}

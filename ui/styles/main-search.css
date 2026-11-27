@@ -11,13 +11,13 @@
 .gs-head .modal-input,
 .gs-input-full { flex: 1 1 auto; width: 100%; font-size: 16px; }
 .gs-results { display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow-y: auto; }
-.gs-group-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 9px 2px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted); }
+.gs-group-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 9px 2px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted); }
 .gs-clear-all {
   flex: 0 0 auto;
   border: none;
   background: transparent;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   text-transform: none;
   letter-spacing: normal;
   cursor: pointer;
@@ -265,7 +265,7 @@
    competing with the dialog title above them. */
 .update-notes h3 {
   margin: 18px 0 8px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -513,11 +513,11 @@
 /* The folded head of that section reads like the other section headings. */
 .settings-sec-danger .backup-list-head {
   margin: 0; padding: 0; border-bottom: none;
-  font-size: 11px; letter-spacing: 0.03em; text-transform: uppercase; color: var(--muted);
+  font-size: 12px; letter-spacing: 0.03em; text-transform: uppercase; color: var(--muted);
 }
 .settings-sec-title {
   margin: 0;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.03em;
   text-transform: uppercase;
@@ -578,3 +578,19 @@
 #settings-main::-webkit-scrollbar-track, #expert-flags::-webkit-scrollbar-track { background: transparent; margin: 14px 0; }
 #settings-main::-webkit-scrollbar-corner, #expert-flags::-webkit-scrollbar-corner { background: transparent; }
 
+
+/* Windows high contrast: system colours for borders, focus and states; colour swatches and status dots keep theirs. */
+@media (forced-colors: active) {
+  .icon-btn:focus-visible, .ghost-btn:focus-visible, .primary-btn:focus-visible,
+  .view-btn:focus-visible, .view-add-top:focus-visible, .view-more:focus-visible,
+  .lib-type:focus-visible, .head-toggle:focus-visible, .lib-tab:focus-visible,
+  .expert-tab:focus-visible, .tile:focus-visible, .switch:focus-visible,
+  .win-btn:focus-visible, .swatch:focus-visible, .color-dot:focus-visible, .toolbar-item:focus-visible,
+  .color-swatch:focus-visible, .expert-group-title-btn:focus-visible, .palette-swatch:focus-visible,
+  button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px;
+  }
+  .gs-row.active, .search-suggest-item.active { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+  .modal-fav-star.active, .modal-secret-toggle.active { color: Highlight; }
+}

@@ -92,7 +92,7 @@ body.video-body {
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.55);
   color: #fff;
-  font-size: 11px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 .ve-preview-zoom .icon-btn { width: 22px; height: 22px; color: #fff; }
@@ -117,7 +117,7 @@ body.video-body {
   align-items: center;
   justify-content: center;
   color: #fff;
-  font-size: 11px;
+  font-size: 12px;
   text-align: center;
   padding: 2px;
   overflow: hidden;
@@ -177,7 +177,7 @@ body.video-body {
   border-radius: 4px;
   background: var(--surface);
   color: var(--fg);
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
 }
 .ve-rect-handle {
@@ -226,7 +226,7 @@ body.video-body {
   border-radius: 6px;
   background: var(--surface);
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   text-align: center;
 }
 
@@ -277,7 +277,7 @@ body.video-body {
   top: 2px;
   padding-left: 4px;
   border-left: 1px solid var(--border);
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
   line-height: 14px;
   white-space: nowrap;
@@ -347,7 +347,7 @@ body.video-body {
   border-radius: 999px;
   background: var(--accent);
   color: var(--accent-fg);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -405,11 +405,11 @@ body.video-body {
   border-radius: 6px;
   background: var(--surface-2);
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 12px;
   word-break: break-all;
 }
 /* The export target is an editable field, same look as .ve-path above but an <input>. */
-.ve-export-dest-input { width: 100%; font-size: 11.5px; color: var(--muted); }
+.ve-export-dest-input { width: 100%; font-size: 12px; color: var(--muted); }
 /* The plain-filename field sits above the full-path one: the
    extension label next to it never gets its own input, so it cannot be
    typed into or mistaken for an editable part of the name. */
@@ -537,4 +537,18 @@ button.ve-op-label:focus-visible { outline: 2px solid var(--accent); outline-off
 @media (max-width: 700px) {
   .ve-help-body { flex-direction: column; gap: 10px; }
   .ve-help-nav { flex: 0 0 auto; flex-direction: row; flex-wrap: wrap; padding: 0 0 8px; border-right: none; border-bottom: 1px solid var(--border); max-height: 96px; }
+}
+
+/* Windows high contrast: system colours for borders, focus and states; colour swatches and status dots keep theirs. */
+@media (forced-colors: active) {
+  .ve-rect, .ve-rect-handle, .ve-snap-guide, .ve-overlay-live { forced-color-adjust: none; }
+  .ve-playhead { background: Highlight; }
+  .ve-handle { background: Highlight; outline: 1px solid HighlightText; }
+  .ve-handle:focus-visible { outline: 2px solid CanvasText; outline-offset: 1px; }
+  .ve-sel, .ve-cut { border-color: Highlight; }
+  .ve-ovbar { background: GrayText; }
+  .ve-ovbar.sel { background: Highlight; }
+  .ve-timeline:focus-visible { outline: 2px solid Highlight; box-shadow: none; }
+  .ve-tab.active, .ve-step.sel, .ve-help-tab.active, .ve-tools .icon-btn.active { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+  .ve-ov-row.sel { outline: 2px solid Highlight; outline-offset: -2px; }
 }

@@ -118,7 +118,7 @@ body.pick { cursor: none; }
 .pick-alt {
   width: 16ch; /* rgb(255,255,255) */
   color: rgba(255, 255, 255, 0.55);
-  font: 11px ui-monospace, Consolas, monospace;
+  font: 12px ui-monospace, Consolas, monospace;
 }
 /* Current magnification (wheel / +/-). Fixed width too, so 4x and 16x are the same box. */
 .pick-zoom {
@@ -126,7 +126,7 @@ body.pick { cursor: none; }
   width: 3ch;
   text-align: right;
   color: rgba(255, 255, 255, 0.55);
-  font: 11px ui-monospace, Consolas, monospace;
+  font: 12px ui-monospace, Consolas, monospace;
 }
 .pick-main, .pick-alt, .pick-zoom {
   white-space: nowrap;
@@ -185,4 +185,10 @@ body.pick { cursor: none; }
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+/* Windows high contrast: system colours for borders, focus and states; colour swatches and status dots keep theirs. */
+@media (forced-colors: active) {
+  .snip-box { forced-color-adjust: none; }
+  .snip-mask, .snip-size, .snip-hint, .pick-loupe, .pick-dot, .pick-swatch, .pick-history-item { forced-color-adjust: none; }
 }

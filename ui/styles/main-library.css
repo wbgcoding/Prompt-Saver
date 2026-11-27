@@ -195,7 +195,7 @@
   border-radius: 3px;
   background: rgba(0, 0, 0, 0.65);
   color: #fff;
-  font-size: 9px;
+  font-size: 12px;
   line-height: 1.4;
   pointer-events: none;
 }
@@ -351,7 +351,7 @@
 .lib-name-row { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
 .lib-name-row > .lib-name { flex: 0 1 auto; min-width: 0; }
 .lib-tag-marks { display: inline-flex; gap: 4px; flex: 0 0 auto; pointer-events: none; }
-.tag-mark { padding: 0 6px; border-radius: 4px; font-size: 10.5px; font-weight: 500; line-height: 1.6; color: var(--muted); background: var(--surface); white-space: nowrap; max-width: 14ch; overflow: hidden; text-overflow: ellipsis; }
+.tag-mark { padding: 0 6px; border-radius: 4px; font-size: 12px; font-weight: 500; line-height: 1.6; color: var(--muted); background: var(--surface); white-space: nowrap; max-width: 14ch; overflow: hidden; text-overflow: ellipsis; }
 .lib-sub-right { flex: 0 0 auto; font-weight: 600; }
 .lib-text {
   color: var(--muted);
@@ -370,7 +370,7 @@
   border: 1px solid var(--border);
   border-radius: 999px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.5;
 }
 /* Names a search hit that only came from the picture's recognized text.
@@ -383,7 +383,7 @@
   border: 1px solid var(--border);
   border-radius: 999px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -565,3 +565,11 @@
 /* Attached-file row icon slot */
 .modal-file-icon { display: inline-flex; flex: 0 0 auto; }
 
+
+/* Windows high contrast: system colours for borders, focus and states; colour swatches and status dots keep theirs. */
+@media (forced-colors: active) {
+  .head-toggle.active, .lib-type.active, .lib-fav.active, .lib-fav-chip.active, .tag-chip.active { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+  .search-suggest-item.active { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+  .lib-thumb, .lib-thumb-wrap { outline: 1px solid CanvasText; outline-offset: -1px; }
+  .lib-item > .dot::before { forced-color-adjust: none; }
+}

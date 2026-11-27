@@ -134,7 +134,7 @@
 #ctx button.danger { color: var(--danger); }
 .ctx button.danger:hover { color: var(--danger); }
 .ctx-sep { height: 1px; margin: 4px 6px; background: var(--border); flex: 0 0 auto; }
-.ctx-kbd { margin-left: auto; padding-left: 16px; color: var(--muted); font: inherit; font-size: 11px; }
+.ctx-kbd { margin-left: auto; padding-left: 16px; color: var(--muted); font: inherit; font-size: 12px; }
 .ctx button.confirm,
 .ctx button.confirm:hover { background: var(--danger); color: #fff; }
 /* The shared folder glyph on a "group into a folder" / ungroup entry: same
@@ -147,7 +147,7 @@
 .toolbar-menu { min-width: 232px; z-index: 90; max-height: min(72vh, 460px); overflow-y: auto; }
 .toolbar-menu-head {
   padding: 4px 10px 7px;
-  font-size: 11px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase;
+  font-size: 12px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase;
   color: var(--muted);
 }
 .toolbar-item { display: flex; align-items: center; gap: 9px; }
@@ -352,7 +352,7 @@ body.toast-top .toast.show { transform: translateX(-50%) translateY(0); }
   background: var(--surface-2);
   color: var(--fg);
   font: inherit;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
@@ -442,7 +442,7 @@ body:not(.flag-archiveTag) #grid-batch-archive { display: none; }
 .tag-quickadd { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; width: 100%; }
 .tag-quickadd.expanded { max-height: 102px; overflow-y: auto; align-content: flex-start; }
 .tag-quickadd-more { color: var(--muted); }
-.tag-quickadd-label { color: var(--muted); font-size: 11.5px; }
+.tag-quickadd-label { color: var(--muted); font-size: 12px; }
 .tag-quickadd > .tag-chip { cursor: pointer; transition: border-color var(--transition), background var(--transition); }
 .tag-quickadd > .tag-chip:hover { border-color: var(--accent); background: var(--surface); }
 .tag-input-wrap { position: relative; display: flex; flex: 1 1 130px; min-width: 90px; }
@@ -466,7 +466,7 @@ body:not(.flag-archiveTag) #grid-batch-archive { display: none; }
   cursor: pointer;
 }
 .tag-pick:hover { color: var(--fg); background: var(--hover); }
-.lib-tagbar-label { flex: 0 0 auto; color: var(--muted); font-size: 11.5px; }
+.lib-tagbar-label { flex: 0 0 auto; color: var(--muted); font-size: 12px; }
 
 .tag-chip {
   display: inline-flex;
@@ -567,7 +567,7 @@ button.tag-chip:hover { border-color: var(--accent); }
   background: none;
   color: var(--muted);
   font: inherit;
-  font-size: 11.5px;
+  font-size: 12px;
   cursor: pointer;
 }
 .tag-action:hover { border-color: var(--accent); color: var(--fg); }
@@ -601,7 +601,7 @@ button.tag-chip:hover { border-color: var(--accent); }
 .import-preview-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 6px; border-radius: 6px; }
 .import-preview-row.dup { opacity: 0.55; }
 .import-preview-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
-.import-preview-badge { flex: 0 0 auto; font-size: 11px; color: var(--muted); }
+.import-preview-badge { flex: 0 0 auto; font-size: 12px; color: var(--muted); }
 /* Restore/delete-forever pair on a discarded-recording row: its own small
    group so justify-content: space-between on the row spaces name/badge/group
    apart, not the two buttons apart from each other. */
@@ -686,7 +686,7 @@ button.tag-chip:hover { border-color: var(--accent); }
 .num-pop button.sep {
   padding: 3px 10px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   cursor: default;
 }
 .num-pop button.sep:hover { background: transparent; }
@@ -708,4 +708,16 @@ button.tag-chip:hover { border-color: var(--accent); }
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+/* Windows high contrast: system colours for borders, focus and states; colour swatches and status dots keep theirs. */
+@media (forced-colors: active) {
+  .switch { background: ButtonFace; border-color: ButtonText; }
+  .switch::after { background: ButtonText; }
+  .switch:checked { background: Highlight; border-color: Highlight; }
+  .switch:checked::after { background: HighlightText; }
+  .tag-suggest-item.active, .tag-filter.active, .tag-chip.active, .expert-chip.active { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+  .danger-btn.confirm { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+  .theme-var-hint { color: GrayText; }
+  .theme-swatch { forced-color-adjust: none; border-color: CanvasText; }
 }

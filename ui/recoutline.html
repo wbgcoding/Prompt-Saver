@@ -23,6 +23,10 @@
       border: 2px solid var(--outline-color, #2563eb);
       pointer-events: none;
     }
+    /* Windows high contrast: the frame marks the recorded area in the user's chosen colour. */
+    @media (forced-colors: active) {
+      #frame { forced-color-adjust: none; }
+    }
   </style>
 </head>
 <body>

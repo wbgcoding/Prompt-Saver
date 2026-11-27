@@ -102,7 +102,7 @@
   border-radius: 999px;
   background: var(--accent);
   color: var(--accent-fg);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -207,7 +207,7 @@
   background: var(--surface-2);
   color: var(--text);
   cursor: pointer;
-  font-size: 11px;
+  font-size: 12px;
 }
 .snip-scale-presets button:hover { background: var(--accent); color: var(--accent-fg); }
 .snip-scale-actions { display: flex; justify-content: flex-end; gap: 8px; }
@@ -285,7 +285,7 @@
   pointer-events: none;
   background: rgba(0, 0, 0, 0.72);
   color: #fff;
-  font-size: 11px;
+  font-size: 12px;
   padding: 2px 6px;
   border-radius: 4px;
   z-index: 6;
@@ -313,7 +313,7 @@
   border-radius: 6px;
   background: var(--surface-2);
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   text-align: center;
 }
 .snip-edit-actions {
@@ -430,7 +430,7 @@
 .expert-foreign-row > span:first-child { font-size: 13px; }
 .expert-foreign-badge {
   flex: 0 0 auto;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   padding: 2px 7px;
   border-radius: 10px;
@@ -470,7 +470,13 @@
    pinned to the right regardless of title length, scoped to #help so the expert
    menu's own group headers (no badge, different children) stay untouched. */
 #help .expert-group-title.collapsible { display: flex; align-items: center; gap: 8px; }
-.help-sec-badge { margin-left: auto; flex: 0 0 auto; font-size: 11px; color: var(--muted); }
+.help-sec-badge { margin-left: auto; flex: 0 0 auto; font-size: 12px; color: var(--muted); }
 .help-hits { margin: 0; }
 .help-mark { background: var(--accent); color: var(--accent-fg); border-radius: 3px; padding: 0 2px; }
 
+
+/* Windows high contrast: system colours for borders, focus and states; colour swatches and status dots keep theirs. */
+@media (forced-colors: active) {
+  .snip-edit-width-btn.sel, .snip-edit-eyedrop.active { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+  #snip-edit-handles { forced-color-adjust: none; }
+}
