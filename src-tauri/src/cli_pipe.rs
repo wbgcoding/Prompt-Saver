@@ -307,6 +307,13 @@ pub(super) async fn handle_connection(mut pipe: tokio::net::windows::named_pipe:
         respond_to_show_ping(&mut pipe, &app).await;
         return;
     }
+    if req.argv.first().map(String::as_str) == Some(DEMO_REQUEST) {
+        crate::demo::note_forwarded_demo_request(&app, req.argv.iter().skip(1).map(std::ffi::OsString::from));
+        if let Ok(bytes) = serde_json::to_vec(&PipeResponse { code: 0, stdout: String::new(), stderr: String::new() }) {
+            let _ = write_frame(&mut pipe, &bytes).await;
+        }
+        return;
+    }
     let (code, stdout, stderr, restart) = run_in_process_deferred(&app, req.argv, PathBuf::from(req.cwd)).await;
     let resp = PipeResponse { code, stdout, stderr };
     let answer = async {

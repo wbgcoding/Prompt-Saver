@@ -314,6 +314,9 @@ pub fn run() {
     // detection (or, with nothing listening, into this process's own setup).
     if !early_allow_multiple_instances() {
         if let cli::LaunchDecision::HandedOff = cli::resolve_second_launch() {
+            // The running instance owns the data folder, so a demo switch asked for here was
+            // refused; it says so in its own window, this process is gone in a moment.
+            cli::forward_demo_request(std::env::args_os());
             std::process::exit(0);
         }
     }
@@ -342,8 +345,9 @@ pub fn run() {
     // early_allow_multiple_instances() reads the variable directly.
     // A second launch, when the plugin is attached, closes itself and focuses the first instance.
     if !early_allow_multiple_instances() {
-        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             show_main(app);
+            demo::note_forwarded_demo_request(app, args.into_iter().map(std::ffi::OsString::from));
         }));
     }
     builder

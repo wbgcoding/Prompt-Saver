@@ -18,6 +18,13 @@ export async function showDemoLaunchNotice() {
   noticeToast(text.replace("{reason}", () => errMessage(code, t)));
 }
 
+// The boot ask, plus the live one: a second launch with a demo argument that the running app
+// refused reaches this window while it is open.
+export function watchDemoLaunchNotice() {
+  showDemoLaunchNotice();
+  listen("demo-launch-notice", () => showDemoLaunchNotice());
+}
+
 // Folder-path options (expert): current path + a Change (folder picker) and,
 // where applicable, a reset-to-default button.
 export let currentDataDir = "";

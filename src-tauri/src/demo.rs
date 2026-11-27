@@ -445,3 +445,28 @@ pub(crate) fn apply_demo_launch_from_args() {
         *PENDING_DEMO_NOTICE.lock().unwrap_or_else(|e| e.into_inner()) = Some(demo_refusal_notice(request, &e));
     }
 }
+
+// What a RUNNING instance tells its own window about a start request another process forwarded
+// to it: any request that differs from the mode it runs in was refused (this instance holds the
+// data folder), a request that matches changes nothing and says nothing.
+pub(crate) fn forwarded_demo_notice(request: Option<DemoLaunch>, running_in_demo: bool) -> Option<(String, String)> {
+    let request = request?;
+    let matches = match request {
+        DemoLaunch::On => running_in_demo,
+        DemoLaunch::Off => !running_in_demo,
+    };
+    if matches {
+        return None;
+    }
+    Some(demo_refusal_notice(request, "demo-mode-multiple-instances"))
+}
+
+// Receives the start arguments of a second launch (through the pipe handshake or the single
+// instance plugin): keeps the notice for the page and tells a loaded page to collect it. The
+// window itself is already raised by the caller.
+pub(crate) fn note_forwarded_demo_request(app: &AppHandle, args: impl IntoIterator<Item = std::ffi::OsString>) {
+    let running_in_demo = demo_active(&default_data_dir_headless());
+    let Some(notice) = forwarded_demo_notice(demo_launch_request(args), running_in_demo) else { return };
+    *PENDING_DEMO_NOTICE.lock().unwrap_or_else(|e| e.into_inner()) = Some(notice);
+    let _ = app.emit("demo-launch-notice", ());
+}

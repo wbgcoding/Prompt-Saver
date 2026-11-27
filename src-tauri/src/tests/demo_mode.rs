@@ -610,3 +610,34 @@ fn refused_start_notice_is_taken_once() {
     assert_eq!(take_demo_launch_notice(), Some(("on".to_string(), "demo-folder-foreign".to_string())));
     assert_eq!(take_demo_launch_notice(), None);
 }
+
+#[test]
+fn forwarded_start_request_becomes_a_notice_only_when_it_differs_from_the_running_mode() {
+    let notice = |request, demo| forwarded_demo_notice(request, demo);
+    let refused = |dir: &str| Some((dir.to_string(), "demo-mode-multiple-instances".to_string()));
+    // Normal mode running: asking for demo is refused, asking for normal changes nothing.
+    assert_eq!(notice(Some(DemoLaunch::On), false), refused("on"));
+    assert_eq!(notice(Some(DemoLaunch::Off), false), None);
+    // Demo mode running: the mirror image.
+    assert_eq!(notice(Some(DemoLaunch::Off), true), refused("off"));
+    assert_eq!(notice(Some(DemoLaunch::On), true), None);
+    // A plain second launch carries no request.
+    assert_eq!(notice(None, false), None);
+    assert_eq!(notice(None, true), None);
+}
+
+#[test]
+fn forwarded_start_arguments_pick_the_notice_and_survive_the_pipe_form() {
+    use std::ffi::OsString;
+    let args = |a: &[&str]| a.iter().map(OsString::from).collect::<Vec<_>>();
+    let from_args = |a: &[&str], demo| forwarded_demo_notice(demo_launch_request(args(a)), demo);
+    assert_eq!(from_args(&["prompt-saver.exe", "--demo"], false).map(|n| n.0), Some("on".to_string()));
+    assert_eq!(from_args(&["prompt-saver.exe", "--demo-off"], true).map(|n| n.0), Some("off".to_string()));
+    assert_eq!(from_args(&["prompt-saver.exe"], false), None);
+    // The flag a launch forwards parses back to the same request on the receiving side.
+    for request in [DemoLaunch::On, DemoLaunch::Off] {
+        let flag = cli::demo_request_flag(Some(request)).unwrap();
+        assert_eq!(demo_launch_request([OsString::from(flag)]), Some(request));
+    }
+    assert_eq!(cli::demo_request_flag(None), None);
+}

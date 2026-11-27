@@ -6,6 +6,11 @@ use super::*;
 // single-instance plugin's unconditional forward-and-exit.
 
 pub(super) const SHOW_PING: &str = "\0show-ping\0"; // never a valid subcommand or path
+// A second launch that carried `--demo` / `--demo-off` and was handed off sends the request on
+// afterwards in this form ([DEMO_REQUEST, "--demo" | "--demo-off"]), so the running instance can
+// say why nothing changed. A separate request after the ping, never part of it: an older running
+// build would read an extended ping as a command and look hung.
+pub(super) const DEMO_REQUEST: &str = "\0demo-request\0";
 pub(super) const SECOND_LAUNCH_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(1500);
 
 #[derive(Debug, PartialEq)]
@@ -29,6 +34,23 @@ pub(crate) fn resolve_second_launch() -> LaunchDecision {
         return LaunchDecision::HandedOff; // could not even try -- behave as before
     };
     rt.block_on(resolve_second_launch_async())
+}
+
+// Passes the demo start request among this launch's arguments on to the running instance that
+// just took over the launch. Best effort: the instance is up, the answer carries nothing.
+pub(crate) fn forward_demo_request(args: impl IntoIterator<Item = std::ffi::OsString>) {
+    let Some(flag) = demo_request_flag(crate::demo::demo_launch_request(args)) else { return };
+    let Ok(rt) = runtime() else { return };
+    let argv = vec![DEMO_REQUEST.to_string(), flag.to_string()];
+    let _ = rt.block_on(try_forward(&argv, Path::new("")));
+}
+
+// The start argument a request was made with, as it travels in the forwarded request.
+pub(crate) fn demo_request_flag(request: Option<crate::demo::DemoLaunch>) -> Option<&'static str> {
+    request.map(|r| match r {
+        crate::demo::DemoLaunch::On => "--demo",
+        crate::demo::DemoLaunch::Off => "--demo-off",
+    })
 }
 
 pub(super) async fn resolve_second_launch_async() -> LaunchDecision {
