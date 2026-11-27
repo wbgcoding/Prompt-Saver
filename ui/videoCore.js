@@ -315,7 +315,7 @@ export function renderHelp() {
     if (sketch) {
       const fig = document.createElement("div");
       fig.className = "help-sketch";
-      fig.innerHTML = sketch(LANG === "de" ? "de" : "en");
+      fig.innerHTML = sketch(LANG === "de" || LANG === "pl" ? LANG : "en");
       list.appendChild(fig);
     }
   });

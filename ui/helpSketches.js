@@ -114,7 +114,9 @@ function videoEditorLayout(lang) {
 function videoTrimCut(lang) {
   const words = lang === "de"
     ? { trimmed: "gekürzt", sel: "Auswahl", cut: "herausgeschnitten" }
-    : { trimmed: "trimmed", sel: "Selection", cut: "cut out" };
+    : lang === "pl"
+      ? { trimmed: "przycięte", sel: "Zaznaczenie", cut: "wycięte" }
+      : { trimmed: "trimmed", sel: "Selection", cut: "cut out" };
   const shade = (x, w, o) => `<rect x="${x}" y="31" width="${w}" height="28" fill="currentColor" opacity="${o}"/>`;
   const edge = (x) => `<line x1="${x}" y1="24" x2="${x}" y2="66" stroke="currentColor" stroke-width="2"/>`;
   return `<svg viewBox="0 0 560 92" xmlns="http://www.w3.org/2000/svg" role="img">` +
