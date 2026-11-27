@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Source guard for the text size follow-up: text is set in rem so the Windows text size reaches it.
 
-1. The shared and camera stylesheets measure text in rem (px / 14, the root being 14px at a text
-   size of 100 %). A plain `font-size: Npx` (or a px size in a `font:` shorthand) is allowed only
-   in a rule for something that keeps its pixel size: tiles, folder cards and their badges, and
-   the favourite star glyph. The floating windows, the recording bar and the capture overlay
-   keep fixed pixel geometry and are not covered.
-2. `main.css` and `camera.css` set the root size from `--text-scale`:
-   `calc(14px * var(--text-scale, 1))`.
+1. The shared, camera and small-window stylesheets measure text in rem (px / 14, the root being
+   14px at a text size of 100 %). A plain `font-size: Npx` (or a px size in a `font:` shorthand)
+   is allowed only in a rule for something that keeps its pixel size: tiles, folder cards and
+   their badges, the favourite star glyph, and in the floating windows the pill captions, the
+   pill menu, the size label and the tile badges. The recording bar and the capture overlay
+   have only rem text; the media control bar (`media.css`) keeps its pixel geometry and is not
+   covered.
+2. `main.css`, `camera.css`, `floating.css` and `snip.css` set the root size from `--text-scale`:
+   `calc(14px * var(--text-scale, 1))` (the recording bar page loads `floating.css` for it).
 
 Run: python tests/text_scale_css_check.py     Exit: 0 = clean, 1 = findings.
 """
@@ -19,13 +21,15 @@ STYLES = Path(__file__).resolve().parent.parent / "ui" / "styles"
 REM_SHEETS = [
     "main.css", "main-composer.css", "main-library.css", "main-popups.css", "main-search.css",
     "main-snip.css", "main-widgets.css", "manager.css", "video.css", "camera.css",
+    "floating.css", "recbar.css", "snip.css",
 ]
-ROOT_SHEETS = ["main.css", "camera.css"]
+ROOT_SHEETS = ["main.css", "camera.css", "floating.css", "snip.css"]
 # Rules whose text keeps its pixel size.
 PX_OK = re.compile(
     r"\.(tile|tile-name|tile-caption|tile-fav-badge|tile-rotate-badge|tile-select|tile-chain-badge|"
     r"tile-error|folder-card-name|folder-card-more|folder-count-badge|folder-title|"
-    r"folder-member-tile|modal-fav-star)(?![\w-])|\.swatch\.more|^html, body$"
+    r"folder-member-tile|modal-fav-star|pill|pill-caption|feedback|file-error|menu button|size-label|"
+    r"member-face|member-ok|rotate-badge)(?![\w-])|\.swatch\.more|^html(?:, body)?$"
 )
 
 
@@ -80,7 +84,7 @@ def main():
             bad.append(f"ui/styles/{name}:{line} [{selector}] {decl} (use rem: px / 14)")
     for name in ROOT_SHEETS:
         text = blank_comments((STYLES / name).read_text(encoding="utf-8"))
-        if not re.search(r"html,\s*body\s*\{[^}]*font-size:\s*calc\(14px\s*\*\s*var\(--text-scale,\s*1\)\)", text):
+        if not re.search(r"html(?:,\s*body)?\s*\{[^}]*font-size:\s*calc\(14px\s*\*\s*var\(--text-scale,\s*1\)\)", text):
             bad.append(f"ui/styles/{name}: the root font size is not calc(14px * var(--text-scale, 1))")
     if bad:
         print("text size findings:")

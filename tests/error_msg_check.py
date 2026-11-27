@@ -15,9 +15,6 @@ SRC = os.path.join(ROOT, "src-tauri", "src")
 
 # reason -> error strings (as written in the Rust source, placeholders included).
 ALLOW = {
-    "a start argument refused before any window exists; only the crash log tells": [
-        "demo-folder-foreign", "demo-mode-multiple-instances",
-    ],
     "the caller branches on the code and shows its own text": [
         "canceled", "cancelled", "focus-failed", "no-target", "import-changed",
         "ocr-no-language", "ocr-index-busy", "voice-no-language", "voice-busy", "voice-online-required",

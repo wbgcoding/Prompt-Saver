@@ -39,7 +39,7 @@
 /* The dot alone is colour only: this word carries the same "recording"
    meaning for anyone who cannot tell red from the background. */
 .rec-dot-label {
-  font-size: 12px;
+  font-size: 0.85714286rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   color: var(--menu-fg);
@@ -47,8 +47,8 @@
 }
 .rec-bar.paused .rec-dot-label { opacity: 0.45; }
 
-.rec-time { font-size: 13px; min-width: 3.6em; }
-.rec-size { font-size: 12px; opacity: 0.7; min-width: 3.6em; }
+.rec-time { font-size: 0.92857143rem; min-width: 3.6em; }
+.rec-size { font-size: 0.85714286rem; opacity: 0.7; min-width: 3.6em; }
 /* Past three quarters of recMaxMb: the warm color the hotkey/mic warnings use, at full
    opacity. */
 .rec-size-warn { color: var(--danger); opacity: 1; }
@@ -73,7 +73,7 @@
 .rec-audio.rec-hotkey-warn { width: auto; align-items: center; gap: 4px; }
 .rec-audio.rec-hotkey-warn:not(.hidden) { display: inline-flex; }
 /* The warning red mixed toward the bar's ink keeps the small label readable on dark bars. */
-.rec-warn-text { font-size: 12px; font-weight: 600; white-space: nowrap; color: color-mix(in srgb, var(--danger) 60%, var(--menu-fg)); }
+.rec-warn-text { font-size: 0.85714286rem; font-weight: 600; white-space: nowrap; color: color-mix(in srgb, var(--danger) 60%, var(--menu-fg)); }
 
 
 /* Sets the destructive Discard button apart from the actions that keep the take. */

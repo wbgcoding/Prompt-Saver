@@ -407,9 +407,34 @@ pub(crate) fn apply_demo_launch(canonical: &Path, request: DemoLaunch, ffmpeg: O
     }
 }
 
+// What the window is told about a refused request: the direction that was asked for ("on" or
+// "off") and a reason code the central error formatter has a text for. Only the two known
+// refusals keep their own code; any other failure (a disk error with a path in it) is reduced
+// to one generic code, the details stay in the crash log.
+pub(crate) fn demo_refusal_notice(request: DemoLaunch, err: &str) -> (String, String) {
+    let direction = match request {
+        DemoLaunch::On => "on",
+        DemoLaunch::Off => "off",
+    };
+    let code = match err {
+        "demo-mode-multiple-instances" | "demo-folder-foreign" => err,
+        _ => "demo-switch-failed",
+    };
+    (direction.to_string(), code.to_string())
+}
+
+// The refusal of this start, kept for the window's one early ask: no window exists while the
+// start arguments are applied, so the notice waits here until the page collects it.
+pub(crate) static PENDING_DEMO_NOTICE: Mutex<Option<(String, String)>> = Mutex::new(None);
+
+#[tauri::command]
+pub(crate) fn take_demo_launch_notice() -> Option<(String, String)> {
+    PENDING_DEMO_NOTICE.lock().unwrap_or_else(|e| e.into_inner()).take()
+}
+
 // The start-up hook: reads the arguments, applies the request to this install's data folder and
-// writes a refusal (a foreign folder in the way, a second copy running) to the crash log, then
-// starts normally in whichever mode is left.
+// writes a refusal (a foreign folder in the way, a second copy running) to the crash log and
+// into the pending notice, then starts normally in whichever mode is left.
 pub(crate) fn apply_demo_launch_from_args() {
     let Some(request) = demo_launch_request(std::env::args_os()) else { return };
     let canonical = default_data_dir_headless();
@@ -417,5 +442,6 @@ pub(crate) fn apply_demo_launch_from_args() {
     let lang = resolve_lang("auto");
     if let Err(e) = apply_demo_launch(&canonical, request, ffmpeg.as_deref(), lang) {
         append_crash_log(&format!("demo start argument not applied: {e}"));
+        *PENDING_DEMO_NOTICE.lock().unwrap_or_else(|e| e.into_inner()) = Some(demo_refusal_notice(request, &e));
     }
 }

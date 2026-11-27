@@ -1,6 +1,9 @@
 html, body {
   margin: 0;
   height: 100%;
+  /* The root size every rem below is measured against (px / 14): 14px at the Windows text size of 100 %,
+     larger as the app hands over a factor in --text-scale. The capture frame and the picker grid keep their pixel sizes. */
+  font-size: calc(14px * var(--text-scale, 1));
   overflow: hidden;
   background: #000;
   cursor: crosshair;
@@ -37,7 +40,7 @@ html, body {
   border-radius: 5px;
   background: rgba(0, 0, 0, 0.72);
   color: #fff;
-  font: 12px system-ui, sans-serif;
+  font: 0.85714286rem system-ui, sans-serif;
   white-space: nowrap;
 }
 .snip-size.inside { top: 4px; left: 4px; }
@@ -50,7 +53,7 @@ html, body {
   border-radius: 20px;
   background: rgba(0, 0, 0, 0.72);
   color: #fff;
-  font: 14px system-ui, sans-serif;
+  font: 1rem system-ui, sans-serif;
   pointer-events: none;
 }
 /* Capture blocked (e.g. Task Manager): red banner, no defective image saved. */
@@ -97,7 +100,7 @@ body.pick { cursor: none; }
 .pick-grid { display: block; border-radius: 4px; image-rendering: pixelated; }
 /* Fixed height as well as fixed widths: switching notation (or magnification) must
    not make the loupe grow or shrink under the cursor. */
-.pick-read { display: flex; align-items: center; gap: 7px; height: 30px; }
+.pick-read { display: flex; align-items: center; gap: 7px; height: 2.14285714rem; }
 .pick-swatch {
   flex: 0 0 auto;
   width: 22px;
@@ -113,12 +116,12 @@ body.pick { cursor: none; }
 .pick-main {
   width: 18ch; /* hsl(360,100%,100%) */
   color: #fff;
-  font: 600 13px ui-monospace, Consolas, monospace;
+  font: 600 0.92857143rem ui-monospace, Consolas, monospace;
 }
 .pick-alt {
   width: 16ch; /* rgb(255,255,255) */
   color: rgba(255, 255, 255, 0.55);
-  font: 12px ui-monospace, Consolas, monospace;
+  font: 0.85714286rem ui-monospace, Consolas, monospace;
 }
 /* Current magnification (wheel / +/-). Fixed width too, so 4x and 16x are the same box. */
 .pick-zoom {
@@ -126,7 +129,7 @@ body.pick { cursor: none; }
   width: 3ch;
   text-align: right;
   color: rgba(255, 255, 255, 0.55);
-  font: 12px ui-monospace, Consolas, monospace;
+  font: 0.85714286rem ui-monospace, Consolas, monospace;
 }
 .pick-main, .pick-alt, .pick-zoom {
   white-space: nowrap;

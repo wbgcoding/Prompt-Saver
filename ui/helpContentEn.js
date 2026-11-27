@@ -478,7 +478,7 @@ export const HELP_EN = [
     section: "appearance",
     title: "Appearance & themes",
     whatItIs: "Seven built-in themes cover System, Light, Dark and four accent styles: Programmer, Neon Violet, Ocean and Cyberpunk.",
-    howTo: ["Pick a theme from Settings.", "Open the theme editor, once enabled, to adjust any theme's colors and save a custom one."],
+    howTo: ["Pick a theme from Settings.", "Open the theme editor, once enabled, to change the accent and background of any theme and save a custom one."],
     whatHappens: "\"System\" follows the OS light or dark setting live. A custom theme is saved separately; the built-in it was based on stays untouched.",
     settings: [
       "Theme choice: Settings",
@@ -490,11 +490,11 @@ export const HELP_EN = [
   {
     section: "appearance",
     title: "Theme editor",
-    whatItIs: "The theme editor adjusts any built-in theme's colors and saves the result as a new theme.",
+    whatItIs: "The theme editor changes the accent color and the background of any built-in theme and saves the result as a new theme.",
     howTo: [
       "Open the theme editor: Expert menu → Appearance → Visual.",
       "Custom themes must be on.",
-      "Pick a base theme, adjust colors, and save under a new name.",
+      "Pick a base theme, change its accent and background, and save under a new name.",
     ],
     whatHappens: "A custom theme appears in the regular theme dropdown alongside the built-ins; deleting it does not affect the theme it was based on.",
     settings: [],

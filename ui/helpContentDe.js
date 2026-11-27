@@ -484,7 +484,7 @@ export const HELP_DE = [
     section: "appearance",
     title: "Aussehen & Designs",
     whatItIs: "Sieben integrierte Designs decken System, Hell, Dunkel und vier Akzent-Varianten ab: Programmierer, Neon-Violett, Ozean und Cyberpunk.",
-    howTo: ["Ein Design in den Einstellungen wählen.", "Den Design-Editor, sobald aktiviert, öffnen, um Farben eines Designs anzupassen und ein eigenes zu speichern."],
+    howTo: ["Ein Design in den Einstellungen wählen.", "Den Design-Editor, sobald aktiviert, öffnen, um Akzent und Hintergrund eines Designs zu ändern und ein eigenes zu speichern."],
     whatHappens: "\"System\" folgt live der Hell-/Dunkel-Einstellung des Betriebssystems. Ein benutzerdefiniertes Design wird separat gespeichert; das integrierte, auf dem es basierte, bleibt unangetastet.",
     settings: [
       "Design-Wahl: Einstellungen",
@@ -496,11 +496,11 @@ export const HELP_DE = [
   {
     section: "appearance",
     title: "Design-Editor",
-    whatItIs: "Der Design-Editor passt die Farben eines beliebigen integrierten Designs an und speichert das Ergebnis als neues Design.",
+    whatItIs: "Der Design-Editor ändert Akzentfarbe und Hintergrund eines beliebigen integrierten Designs und speichert das Ergebnis als neues Design.",
     howTo: [
       "Den Design-Editor öffnen: Expertenmenü → Aussehen → Visuell.",
       "Benutzerdefinierte Designs müssen an sein.",
-      "Ein Basis-Design wählen, Farben anpassen und unter neuem Namen speichern.",
+      "Ein Basis-Design wählen, Akzent und Hintergrund ändern und unter neuem Namen speichern.",
     ],
     whatHappens: "Ein benutzerdefiniertes Design erscheint im regulären Design-Auswahl neben den integrierten; sein Löschen betrifft nicht das Design, auf dem es basierte.",
     settings: [],

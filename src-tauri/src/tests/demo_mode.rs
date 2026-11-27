@@ -593,3 +593,20 @@ fn demo_start_arguments_are_refused_while_another_copy_runs() {
 
     let _ = std::fs::remove_dir_all(&canonical);
 }
+
+#[test]
+fn refused_start_maps_to_a_direction_and_a_known_reason() {
+    let known = |d, e| demo_refusal_notice(d, e);
+    assert_eq!(known(DemoLaunch::On, "demo-mode-multiple-instances"), ("on".to_string(), "demo-mode-multiple-instances".to_string()));
+    assert_eq!(known(DemoLaunch::Off, "demo-mode-multiple-instances"), ("off".to_string(), "demo-mode-multiple-instances".to_string()));
+    assert_eq!(known(DemoLaunch::On, "demo-folder-foreign"), ("on".to_string(), "demo-folder-foreign".to_string()));
+    // A disk error with a path in it never reaches the window.
+    assert_eq!(known(DemoLaunch::Off, "Access is denied. (os error 5) C:\\x"), ("off".to_string(), "demo-switch-failed".to_string()));
+}
+
+#[test]
+fn refused_start_notice_is_taken_once() {
+    *PENDING_DEMO_NOTICE.lock().unwrap_or_else(|e| e.into_inner()) = Some(demo_refusal_notice(DemoLaunch::On, "demo-folder-foreign"));
+    assert_eq!(take_demo_launch_notice(), Some(("on".to_string(), "demo-folder-foreign".to_string())));
+    assert_eq!(take_demo_launch_notice(), None);
+}
