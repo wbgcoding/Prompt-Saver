@@ -4,7 +4,7 @@
 //   * every t("literal") / data-i18n="…" key used in ui/ must exist in `en`,
 //   * the static fallback text of every data-i18n element in ui/*.html equals its
 //     `en` string (keys with {app} excepted),
-//   * reports strings defined in `en` that nothing references (info only).
+//   * fails on strings defined in `en` that nothing references (allow-list: tests/i18n_keep.json).
 //
 // Run:  node tests/i18n_check.js      Exit: 0 = clean, 1 = problems.
 const fs = require("fs");
@@ -159,19 +159,58 @@ for (const file of fs.readdirSync(UI).filter((f) => f.endsWith(".html"))) {
   }
 }
 
-// Many keys are reached indirectly (label: "valFoo", `tip${Key}`), so an unused
-// key is a hint, not an error. Prefixes that the code builds at runtime count as
-// referenced, otherwise the note is all noise.
-const dynamic = ["tip", "flag", "val", "exp"].filter((p) => code.includes("`" + p + "${"));
-const unused = [...en].filter((k) =>
-  !used.has(k) &&
-  !code.includes(`"${k}"`) &&
-  !code.includes(`'${k}'`) &&
-  !code.includes(`.${k}`) && // read straight off the language object (snip.js)
-  !dynamic.some((p) => k.startsWith(p) && k.length > p.length && k[p.length] === k[p.length].toUpperCase()));
+// Strings that nothing references are dead weight in twelve files. A key counts as
+// used when it appears as a quoted literal (or as `.key` off the language object) in
+// the UI code, in the backend sources (tray, error and model labels travel as keys),
+// or in tools/, or when it belongs to a family the code builds at runtime. The families:
+//   tip<Setting>       one per entry of EXPERT_TIPS in ui/expertConfig.js
+//   optRecFormat<Ext>  one per entry of VIDEO_FORMATS in ui/floatShared.js
+//   optVeScale<N>[pct] one per entry of the scale presets in ui/videoEditPanel.js
+// A key used in a way this scan cannot see goes into tests/i18n_keep.json with the
+// reason; an entry that is no longer needed fails too.
+const walkFiles = (dir, exts, skip, out = []) => {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (skip.includes(e.name)) continue;
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) walkFiles(p, exts, skip, out);
+    else if (exts.some((x) => e.name.endsWith(x))) out.push(p);
+  }
+  return out;
+};
+const sourceText = [
+  ...walkFiles(UI, [".js", ".html"], ["i18n", "assets", "styles"]).filter((f) => path.basename(f) !== "i18n.js"),
+  ...walkFiles(path.join(REPO, "src-tauri", "src"), [".rs"], ["tests"]),
+  ...(fs.existsSync(path.join(REPO, "tools")) ? walkFiles(path.join(REPO, "tools"), [".js", ".py", ".ps1"], []) : []),
+].map((f) => stripComments(fs.readFileSync(f, "utf8"))).join("\n");
+
+const listIn = (file, name) => {
+  const m = fs.readFileSync(path.join(UI, file), "utf8").match(new RegExp(`\\b${name}\\s*=\\s*\\[([\\s\\S]*?)\\n?\\];?`));
+  const items = m ? stripComments(m[1]).match(/"[^"]+"|\d+/g) : null;
+  if (!items) problems.push(`ui/${file}: could not read ${name} (the unused-key scan needs it)`);
+  return (items || []).map((s) => s.replace(/"/g, ""));
+};
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+const familyKeys = new Set([
+  ...listIn("expertConfig.js", "EXPERT_TIPS").map((k) => "tip" + cap(k)),
+  ...listIn("floatShared.js", "VIDEO_FORMATS").map((f) => "optRecFormat" + cap(f)),
+  ...listIn("videoEditPanel.js", "SCALE_HEIGHT_PRESETS").map((h) => `optVeScale${h}`),
+  ...listIn("videoEditPanel.js", "SCALE_PERCENT_PRESETS").map((p) => `optVeScale${p}pct`),
+]);
+const isReferenced = (k) =>
+  used.has(k) ||
+  familyKeys.has(k) ||
+  new RegExp(`["'\`]${k}["'\`]|\\.${k}\\b`).test(sourceText);
+
+const keepFile = path.join(__dirname, "i18n_keep.json");
+const keep = fs.existsSync(keepFile) ? JSON.parse(fs.readFileSync(keepFile, "utf8")) : {};
+for (const [k, why] of Object.entries(keep)) {
+  if (!en.has(k)) problems.push(`i18n_keep.json: '${k}' is not a key of en`);
+  else if (!String(why).trim()) problems.push(`i18n_keep.json: '${k}' has no reason`);
+  else if (isReferenced(k)) problems.push(`i18n_keep.json: '${k}' is referenced after all, drop the entry`);
+}
+for (const k of en) if (!isReferenced(k) && !(k in keep)) problems.push(`unused key '${k}': remove it from every language or list it in tests/i18n_keep.json`);
 
 console.log(`languages: ${langs.length}, keys per language: ${en.size}`);
-if (unused.length) console.log(`note: ${unused.length} key(s) never referenced literally: ${unused.join(", ")}`);
 // The language picker lists "auto" first, then the Latin-script names sorted by their own
 // spelling, then the non-Latin ones (zh, ja), and offers exactly the codes in LANGS.
 {
