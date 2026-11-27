@@ -18,7 +18,7 @@
   margin: 0 -20px -20px 0;
   padding: 0 20px 20px 0;
 }
-.library-list .hint { grid-column: 1 / -1; color: var(--muted); font-size: 12px; padding: 6px 2px; }
+.library-list .hint { grid-column: 1 / -1; color: var(--muted); font-size: 0.85714286rem; padding: 6px 2px; }
 .library-list::-webkit-scrollbar { width: var(--sb-width, 12px); }
 .library-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 6px; border: 3px solid var(--surface); }
 .library-list::-webkit-scrollbar-thumb:hover { background: var(--muted); }
@@ -57,7 +57,7 @@
   border: 2px solid var(--border);
   border-radius: 5px;
   margin-right: 4px;
-  font-size: 12px; font-weight: 700; line-height: 1;
+  font-size: 0.85714286rem; font-weight: 700; line-height: 1;
   color: var(--accent-fg);
 }
 .library-list.selecting .lib-item.lib-selected::before {
@@ -77,7 +77,7 @@
   margin: 0 0 8px; padding: 2px 2px 10px;
   border-top: none; border-bottom: 1px solid var(--border);
 }
-.lib-batch-count { font-size: 12px; font-weight: 600; color: var(--fg); margin-right: 2px; }
+.lib-batch-count { font-size: 0.85714286rem; font-weight: 600; color: var(--fg); margin-right: 2px; }
 .lib-batch-sep { width: 1px; height: 18px; background: var(--border); margin: 0 2px; }
 .lib-batch-colors { display: inline-flex; gap: 4px; }
 .lib-batch-bar .ghost-btn:disabled, .lib-batch-bar select:disabled { opacity: 0.4; pointer-events: none; }
@@ -100,7 +100,7 @@
   border-radius: 10px;
   background: var(--surface-2);
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 0.89285714rem;
   flex: 0 0 auto;
 }
 /* The persistent read-only line: same shape as examples-banner, but coloured
@@ -116,7 +116,7 @@
   border-radius: 10px;
   background: var(--surface-2);
   color: var(--danger);
-  font-size: 12.5px;
+  font-size: 0.89285714rem;
   flex: 0 0 auto;
 }
 /* The demo-mode marker: an accent bar across the top, deliberately louder
@@ -136,7 +136,7 @@
   border-radius: 10px;
   background: var(--accent);
   color: var(--accent-fg, #fff);
-  font-size: 12.5px;
+  font-size: 0.89285714rem;
   font-weight: 600;
   letter-spacing: 0.02em;
   flex: 0 0 auto;
@@ -195,7 +195,7 @@
   border-radius: 3px;
   background: rgba(0, 0, 0, 0.65);
   color: #fff;
-  font-size: 12px;
+  font-size: 0.85714286rem;
   line-height: 1.4;
   pointer-events: none;
 }
@@ -218,7 +218,7 @@
   background: none;
   border-radius: 8px;
   color: var(--muted);
-  font-size: 15px;
+  font-size: 1.07142857rem;
   line-height: 1;
 }
 .lib-item .lib-fav:hover { color: var(--fav-star); border-color: transparent; background: var(--surface-2); }
@@ -259,14 +259,14 @@
   border-radius: 8px;
   background: var(--surface-2);
   color: var(--muted);
-  font-size: 12px;
+  font-size: 0.85714286rem;
   font-weight: 600;
   cursor: pointer;
 }
 .head-toggle:hover { border-color: var(--accent); }
 /* A compact option in a dialog head (the library's Close after copy): a plain themed
    checkbox with its label, since a switch there reads as another tab. */
-.head-check { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); cursor: pointer; }
+.head-check { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85714286rem; color: var(--muted); cursor: pointer; }
 .head-check input { margin: 0; accent-color: var(--accent); cursor: pointer; }
 /* Reusable busy state for a button: the label fades out and a small ring fades
    in on the same spot, so the button never changes width. Under no-animations
@@ -326,7 +326,7 @@
   background-color: var(--surface-2);
   color: var(--fg);
   font: inherit;
-  font-size: 12px;
+  font-size: 0.85714286rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -351,11 +351,11 @@
 .lib-name-row { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
 .lib-name-row > .lib-name { flex: 0 1 auto; min-width: 0; }
 .lib-tag-marks { display: inline-flex; gap: 4px; flex: 0 0 auto; pointer-events: none; }
-.tag-mark { padding: 0 6px; border-radius: 4px; font-size: 12px; font-weight: 500; line-height: 1.6; color: var(--muted); background: var(--surface); white-space: nowrap; max-width: 14ch; overflow: hidden; text-overflow: ellipsis; }
+.tag-mark { padding: 0 6px; border-radius: 4px; font-size: 0.85714286rem; font-weight: 500; line-height: 1.6; color: var(--muted); background: var(--surface); white-space: nowrap; max-width: 14ch; overflow: hidden; text-overflow: ellipsis; }
 .lib-sub-right { flex: 0 0 auto; font-weight: 600; }
 .lib-text {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 0.85714286rem;
   display: -webkit-box;
   -webkit-line-clamp: var(--lib-preview-lines, 2);
   -webkit-box-orient: vertical;
@@ -370,7 +370,7 @@
   border: 1px solid var(--border);
   border-radius: 999px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 0.85714286rem;
   line-height: 1.5;
 }
 /* Names a search hit that only came from the picture's recognized text.
@@ -383,7 +383,7 @@
   border: 1px solid var(--border);
   border-radius: 999px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 0.85714286rem;
   line-height: 1.5;
 }
 
@@ -415,7 +415,7 @@
   flex: 1;
   min-width: 0;
   padding: 7px 4px 7px 10px;
-  font-size: 13px;
+  font-size: 0.92857143rem;
   color: var(--fg);
   cursor: pointer;
   white-space: nowrap;
@@ -435,7 +435,7 @@
   border-radius: 5px;
   background: transparent;
   color: var(--muted);
-  font-size: 16px;
+  font-size: 1.14285714rem;
   line-height: 1;
   cursor: pointer;
   transition: opacity var(--transition), color var(--transition), background var(--transition);
@@ -465,7 +465,7 @@
   flex: 1 1 auto;
   min-width: 0;
   margin-left: 6px;
-  font-size: 12px;
+  font-size: 0.85714286rem;
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
@@ -481,7 +481,7 @@
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 12px;
+  font-size: 0.85714286rem;
   font-weight: 600;
   cursor: pointer;
   transition: background var(--transition), color var(--transition), border-color var(--transition);
@@ -502,14 +502,14 @@
    bindHotkeyField). The dialog drops its narrow width while this block shows. */
 #shortcuts-modal .modal:not(.modal-narrow) { width: min(460px, 92vw); }
 .shortcuts-global { display: flex; flex-direction: column; gap: 10px; }
-.shortcuts-section-title { margin: 0; font-size: 13px; font-weight: 700; }
+.shortcuts-section-title { margin: 0; font-size: 0.92857143rem; font-weight: 700; }
 .hotkeys-list { display: flex; flex-direction: column; gap: 4px; max-height: 220px; overflow-y: auto; min-height: 0; }
 .hotkeys-row { display: flex; align-items: center; gap: 8px; padding: 4px 2px; }
-.hotkeys-row-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.hotkeys-row-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.92857143rem; }
 .hotkeys-row-name.hotkeys-row-global { font-weight: 600; }
 .hotkeys-row .modal-input { flex: 0 0 150px; min-width: 0; cursor: pointer; }
 .hotkeys-row .ghost-btn { flex: 0 0 auto; }
-.hotkeys-empty { color: var(--muted); font-size: 13px; padding: 12px 4px; text-align: center; margin: 0; }
+.hotkeys-empty { color: var(--muted); font-size: 0.92857143rem; padding: 12px 4px; text-align: center; margin: 0; }
 /* Paired dropdowns now stack full-width so each keeps the label-left layout. */
 /* Runs of narrow label+control rows share a line. auto-fit means the second column
    only appears when both fit at their minimum, so a narrow window or a long
@@ -520,9 +520,9 @@
 /* Welcome hints: a transparent layer holds one popover next to the control it names. */
 .tour-layer { background: transparent; z-index: 120; animation: none; padding: 0; overflow: hidden; }
 .tour-pop { position: fixed; width: min(280px, 92vw); padding: 12px 14px; background: var(--surface); border: 1px solid var(--accent); border-radius: 10px; box-shadow: var(--shadow); }
-.tour-hint { margin: 0 0 10px; font-size: 13px; line-height: 1.5; color: var(--fg); }
+.tour-hint { margin: 0 0 10px; font-size: 0.92857143rem; line-height: 1.5; color: var(--fg); }
 .tour-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.tour-count { font-size: 12px; color: var(--muted, var(--fg)); opacity: 0.7; }
+.tour-count { font-size: 0.85714286rem; color: var(--muted, var(--fg)); opacity: 0.7; }
 .tour-nav { display: flex; gap: 8px; }
 .tour-target { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
 /* A two-column dropdown row is too narrow for label-beside-field: a short
@@ -558,7 +558,7 @@
 .palette-reset { align-self: flex-start; }
 
 /* Confirm dialog (discard unsaved changes) */
-.confirm-msg { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.confirm-msg { margin: 0; color: var(--muted); font-size: 0.92857143rem; line-height: 1.5; }
 .primary-btn.danger-confirm { background: var(--danger); color: #fff; }
 .ghost-btn.danger-confirm { color: var(--danger); border-color: var(--danger); }
 

@@ -181,7 +181,9 @@ html, body {
   margin: 0;
   height: 100%;
   font-family: "Segoe UI", system-ui, sans-serif;
-  font-size: 14px;
+  /* The root size every rem below is measured against (px / 14): 14px at the Windows text size of 100 %,
+     larger as the app hands over a factor in --text-scale. Icons, tiles and pills keep their pixel sizes. */
+  font-size: calc(14px * var(--text-scale, 1));
   color: var(--fg);
   overflow: hidden;
   transition: background var(--transition), color var(--transition);
@@ -221,7 +223,7 @@ body.win-maximized { border-radius: 0; }
 /* line-height = logo height -> text sits vertically centered next to it. The high
    shrink factor makes the name give up its width long before the tab strip beside
    it does, so on a narrow window the tabs stay clickable and the name truncates. */
-.title { font-weight: 600; font-size: 16px; letter-spacing: 0.2px; white-space: nowrap; line-height: 26px; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 200 auto; user-select: none; }
+.title { font-weight: 600; font-size: 1.14285714rem; letter-spacing: 0.2px; white-space: nowrap; line-height: 26px; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 200 auto; user-select: none; }
 /* Expert toggles: hide the header logo / title independently. */
 body.noflag-showLogo .logo { display: none; }
 body.noflag-showTitle .title { display: none; }
@@ -243,7 +245,7 @@ body.noflag-showLibrary #library-btn { display: none; }
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 12.5px;
+  font-size: 0.89285714rem;
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
@@ -353,7 +355,7 @@ body.noflag-showLibrary #library-btn { display: none; }
 /* The "Move to..." list: the views section, then the folders section; it scrolls past a handful of rows. */
 .move-pop { min-width: 210px; max-width: 320px; z-index: 90; max-height: min(70vh, calc(10 * 34px + 12px)); overflow-y: auto; }
 .move-pop .move-folder-row { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: none; }
-.pop-head { padding: 4px 10px 2px; color: var(--muted); font-size: 12px; }
+.pop-head { padding: 4px 10px 2px; color: var(--muted); font-size: 0.85714286rem; }
 .move-to-folder-pop { min-width: 180px; max-width: 320px; z-index: 90; max-height: 280px; overflow-y: auto; }
 .move-to-folder-pop button { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: none; }
 .view-row-name {
@@ -494,7 +496,7 @@ body.win-maximized .win-ico-restore { display: inline; }
   border-radius: 10px;
   background: var(--surface);
 }
-.quick-grid .grid-mini { width: 38px; padding: 2px; font-size: 13px; }
+.quick-grid .grid-mini { width: 38px; padding: 2px; font-size: 0.92857143rem; }
 .quick-grid .times { color: var(--fg); display: flex; align-items: center; justify-content: center; align-self: stretch; }
 .quick-grid .times svg { display: block; }
 .grid {
@@ -612,7 +614,7 @@ body.drag-active .cell.drag-over {
   border-radius: 10px;
   background: var(--accent);
   color: var(--accent-fg);
-  font-size: 12px;
+  font-size: 0.85714286rem;
   font-weight: 600;
   white-space: nowrap;
   pointer-events: none;
@@ -1018,7 +1020,7 @@ body.chain-mode:not(.grid-selecting) .tile .tile-select { opacity: 0; pointer-ev
   border: 1px solid var(--border);
   border-radius: 14px;
   box-shadow: var(--shadow);
-  font-size: 13px;
+  font-size: 0.92857143rem;
   pointer-events: none;
   opacity: 0;
   transform: translateX(-50%) translateY(8px);
@@ -1079,7 +1081,7 @@ body.chain-mode:not(.grid-selecting) .tile .tile-select { opacity: 0; pointer-ev
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--fg);
-  font-size: 14px;
+  font-size: 1rem;
   font-weight: 600;
 }
 /* Under .tile-folder-pop so it outranks the generic .ctx button rule. */

@@ -99,7 +99,12 @@ export const modal = {
 };
 
 export const DRAG_THRESHOLD = DRAG_THRESHOLD_DEFAULT;
-export const INPUT_MAX = 160; // keep in sync with .input max-height
+// The tallest a text box grows before it scrolls: 160px at the 14px root, in step with the .input
+// max-height (rem), so it follows the Windows text size.
+export function inputMax() {
+  const root = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  return Math.round(160 * (root > 0 ? root : 14) / 14);
+}
 // Grid-dimension and view-count limits are expert values (val("gridMax") / val("maxViews")).
 // The backend keeps a hard ceiling of 200 for both.
 export const TOOLTIP_PREVIEW_CHARS = 600; // how much of a prompt a tile tooltip shows
@@ -624,8 +629,9 @@ export function errUndoToast(err, restore) {
 function fitHeight(el) {
   el.style.height = "auto";
   const target = el.scrollHeight + 2;
-  el.style.height = `${Math.min(target, INPUT_MAX)}px`;
-  el.style.overflowY = target > INPUT_MAX ? "auto" : "hidden";
+  const max = inputMax();
+  el.style.height = `${Math.min(target, max)}px`;
+  el.style.overflowY = target > max ? "auto" : "hidden";
 }
 
 // Fits a text box to its text. The composer's tool buttons stack beside a tall input and
