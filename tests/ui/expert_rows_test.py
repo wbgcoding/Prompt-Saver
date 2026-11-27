@@ -610,7 +610,14 @@ def consumer_problems(browser, tmp):
     return out
 
 
+_runs = 0
+
+
 def run(browser, tmp, name, probe, seed, size=(1280, 900), budget=60000, head=""):
+    # A counter names each profile: a hash of the probe text could meet an earlier probe's
+    # folder, and a reused profile is a locked or stale one.
+    global _runs
+    _runs += 1
     side = tmp / "ui" / name
     pre = "<script>window.__SEED_SETTINGS__ = " + json.dumps(seed) + ";</script>\n"
     side.write_text(
@@ -621,14 +628,14 @@ def run(browser, tmp, name, probe, seed, size=(1280, 900), budget=60000, head=""
         encoding="utf-8")
     proc = subprocess.run(
         [browser, "--headless=new", "--disable-gpu", "--no-first-run",
-         f"--user-data-dir={tmp / ('profile-' + name + str(abs(hash(probe)) % 9999))}",
+         f"--user-data-dir={tmp / ('profile-' + name + '-' + str(_runs))}",
          "--allow-file-access-from-files",
          f"--window-size={size[0]},{size[1]}", f"--virtual-time-budget={budget}",
          "--dump-dom", side.as_uri()],
         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=240)
     m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
     if not m:
-        return ["no probe result"]
+        return [f"no probe result ({name}: browser exit {proc.returncode}, dump {len(proc.stdout)} chars)"]
     raw = m.group(1).replace("&quot;", '"').replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
     return json.loads(raw)
 
