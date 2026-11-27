@@ -1385,7 +1385,6 @@ export default {
     flagAutoPaste: "双击自动粘贴",
     flagAutoPasteEnter: "自动粘贴后按下 Enter 键",
     valAutoPasteDelay: "粘贴延迟",
-    valAuto: "自动",
     flagClipWatcher: "记录来自其他应用的复制内容",
     clipWatchSwitch: "同时记录来自其他应用的复制内容",
     valClipMin: "最小长度",

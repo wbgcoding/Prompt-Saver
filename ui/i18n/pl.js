@@ -1385,7 +1385,6 @@ export default {
     flagAutoPaste: "Auto-wklejanie po dwukrotnym kliknięciu",
     flagAutoPasteEnter: "Naciśnij Enter po auto-wklejeniu",
     valAutoPasteDelay: "Opóźnienie wklejania",
-    valAuto: "Automatycznie",
     flagClipWatcher: "Zapisuj kopie z innych aplikacji",
     clipWatchSwitch: "Zapisuj także kopie z innych aplikacji",
     valClipMin: "Minimalna długość",

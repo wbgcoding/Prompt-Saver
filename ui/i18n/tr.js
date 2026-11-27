@@ -1385,7 +1385,6 @@ export default {
     flagAutoPaste: "Çift tıklamada otomatik yapıştır",
     flagAutoPasteEnter: "Otomatik yapıştırmadan sonra Enter'a bas",
     valAutoPasteDelay: "Yapıştırma gecikmesi",
-    valAuto: "Otomatik",
     flagClipWatcher: "Diğer uygulamalardan kopyaları kaydet",
     clipWatchSwitch: "Diğer uygulamalardaki kopyalamaları da kaydet",
     valClipMin: "Minimum uzunluk",

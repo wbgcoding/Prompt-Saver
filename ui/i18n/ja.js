@@ -1385,7 +1385,6 @@ export default {
     flagAutoPaste: "ダブルクリックで自動貼り付け",
     flagAutoPasteEnter: "自動貼り付け後にEnterを押す",
     valAutoPasteDelay: "貼り付け遅延",
-    valAuto: "自動",
     flagClipWatcher: "他のアプリでのコピーを記録する",
     clipWatchSwitch: "他のアプリからのコピーも記録する",
     valClipMin: "最小の長さ",
