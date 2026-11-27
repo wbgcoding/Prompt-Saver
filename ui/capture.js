@@ -4,7 +4,7 @@ import { openFileCreate, openModal, startFileCreate, startFileFromClipboard, wit
 import { placePopover } from "./popover.js";
 import { recordToolUsage } from "./management.js";
 import { confirmDialog } from "./dialog.js";
-import { copyTextChecked, fmtBytes, normRecFormat, parseFfmpegError } from "./floatShared.js";
+import { copyTextChecked, fmtBytes, normRecFormat, parseFfmpegError, requestFfmpegDownload } from "./floatShared.js";
 import { showSettingsPage } from "./expertMenu.js";
 import { EXPERT_PATHS } from "./expertMenuRegistry.js";
 import { bindMediaManagerEvents, openScreenshotManager, openVideoCleanup } from "./recordingTools.js";
@@ -142,7 +142,13 @@ export function bindCapture() {
     if (!path) return;
     let res;
     try {
-      res = await invoke("open_file_in_editor", { path });
+      try {
+        res = await invoke("open_file_in_editor", { path });
+      } catch (err) {
+        if (String(err) !== "ffmpeg-missing") throw err;
+        if (!await requestFfmpegDownload(t, errToast)) return;
+        res = await invoke("open_file_in_editor", { path });
+      }
     } catch (err) {
       openFileErrToast(err);
       return;
@@ -418,7 +424,7 @@ export function bindCapture() {
   // multi-display canvas). Trim the black margin first, with a visible, cancellable status line
   // like the format conversion, before the raw preview or the conversion. A cancel or failure
   // keeps the untouched, letterboxed recording without an error toast.
-  async function runRecCrop(rawPath, gen) {
+  async function runRecCrop(rawPath, gen, offerTools) {
     let secs = 0;
     const showCropping = () => { recStatus.textContent = t("recCropping").replace("{s}", String(secs)); };
     showCropping();
@@ -432,9 +438,9 @@ export function bindCapture() {
     const myOff = recProgressOff;
     if (gen === recGen) {
       try {
-        await invoke("crop_recording_to_used_area", { path: rawPath });
+        await withRecordingFfmpeg(() => invoke("crop_recording_to_used_area", { path: rawPath }), gen, offerTools);
       } catch (e) {
-        if (e === "ffmpeg-missing") toast(t("recCropSkippedNoTools"));
+        if (gen === recGen && e === "ffmpeg-missing") toast(t("recCropSkippedNoTools"));
       }
     }
     myOff();
@@ -451,13 +457,25 @@ export function bindCapture() {
   function setRecActionsBusy(busy) {
     for (const id of REC_ACTION_IDS) $(id).disabled = busy;
   }
-  async function openRecModal(rawPath, needsCrop) {
+  async function withRecordingFfmpeg(run, gen, offerTools) {
+    try {
+      return await run();
+    } catch (err) {
+      if (String(err) !== "ffmpeg-missing" || gen !== recGen) throw err;
+      if (!await offerTools() || gen !== recGen) throw err;
+      return run();
+    }
+  }
+  async function openRecModal(rawPath, needsCrop, parts = []) {
     setPendingRec(rawPath);
     recLateOutput = "";
     recSavedOrAttached = false;
     recCopiedNotSaved = false;
     recGen += 1;
     const gen = recGen;
+    // Crop and conversion share one answer for the same recording.
+    let tools;
+    const offerTools = () => (tools ??= requestFfmpegDownload(t, errToast));
     setRecActionsBusy(false);
     renderRecFolder();
     $("rec-modal-edit").classList.toggle("hidden", !flag("videoEditor"));
@@ -469,18 +487,24 @@ export function bindCapture() {
       const lossless = (settings.ui_texts?.recQuality || "high") === "lossless";
       return { format, lossless, converting: !(format === "mp4" && !lossless) };
     };
-    const cropping = needsCrop && flag("recAutoCrop");
-    if (cropping || outputChoice().converting) setRecActionsBusy(true);
+    const crops = [];
+    if (flag("recAutoCrop")) {
+      for (const part of parts) if (part.pending_crop) crops.push(part.path);
+      if (needsCrop) crops.push(rawPath);
+    }
+    if (crops.length || outputChoice().converting) setRecActionsBusy(true);
     try {
-      if (cropping) {
+      if (crops.length) {
         recPreview.classList.add("hidden");
         showRecErrorDetails("");
-        await runRecCrop(rawPath, gen);
-        if (gen !== recGen) return;
+        for (const path of crops) {
+          await runRecCrop(path, gen, offerTools);
+          if (gen !== recGen) return;
+        }
       }
       // Read after the crop: the choice may have changed while it ran.
       const { format, lossless, converting } = outputChoice();
-      await convertRecording(rawPath, gen, format, lossless, converting);
+      await convertRecording(rawPath, gen, format, lossless, converting, offerTools);
     } finally {
       // Only the dialog still on screen is unlocked: a superseded call must not
       // undo the lock of the newer one.
@@ -520,7 +544,7 @@ export function bindCapture() {
       errToast(err);
     }
   }
-  async function convertRecording(rawPath, gen, format, lossless, converting) {
+  async function convertRecording(rawPath, gen, format, lossless, converting, offerTools) {
     if (!converting) {
       recPreview.classList.remove("hidden");
       recPreview.src = convertFileSrc(rawPath);
@@ -551,7 +575,7 @@ export function bindCapture() {
       return;
     }
     try {
-      const outPath = await invoke("convert_recording", { srcPath: rawPath, format, lossless });
+      const outPath = await withRecordingFfmpeg(() => invoke("convert_recording", { srcPath: rawPath, format, lossless }), gen, offerTools);
       if (gen !== recGen) { recLateOutput = outPath; return; }
       recStatus.classList.remove("rec-status-cancellable");
       recStatus.onclick = null;
@@ -619,7 +643,7 @@ export function bindCapture() {
       const mine = recHandoff.catch(() => {}).then(async () => {
         await keepUndecidedRecording();
         recTakeKey = path;
-        recWork = openRecModal(path, !!e.payload?.needs_crop);
+        recWork = openRecModal(path, !!e.payload?.needs_crop, e.payload?.parts || []);
       });
       recHandoff = mine;
       await mine.catch(() => {});

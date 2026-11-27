@@ -18,7 +18,7 @@ pub(crate) fn filmstrip_cache_dir(src: &Path, count: u32) -> Option<PathBuf> {
 // has been superseded (another source was loaded, or the editor closed) and stops decoding.
 pub(crate) static FILMSTRIP_GEN: AtomicU64 = AtomicU64::new(0);
 
-// The editor already ran probe_recording before reaching the timeline, so ffprobe is known to
+// The editor already ran probe_recording before reaching the timeline, so ffmpeg is known to
 // be present; it passes the duration it knows so the strip does not probe again.
 #[tauri::command]
 pub(crate) async fn generate_filmstrip(app: AppHandle, path: String, count: u32, duration_ms: Option<u64>) -> Result<Vec<String>, String> {
@@ -32,10 +32,9 @@ pub(crate) async fn generate_filmstrip(app: AppHandle, path: String, count: u32,
     }
     let count = count.clamp(1, 300);
     let ffmpeg = ffmpeg_search_path(&app).ok_or_else(|| "ffmpeg-missing".to_string())?;
-    let ffprobe = ffprobe_search_path(&app).ok_or_else(|| "ffmpeg-missing".to_string())?;
     let my_gen = FILMSTRIP_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     tauri::async_runtime::spawn_blocking(move || {
-        generate_filmstrip_blocking(&ffmpeg, &ffprobe, &src, count, duration_ms, || FILMSTRIP_GEN.load(Ordering::SeqCst) != my_gen)
+        generate_filmstrip_blocking(&ffmpeg, &src, count, duration_ms, || FILMSTRIP_GEN.load(Ordering::SeqCst) != my_gen)
     })
         .await
         .map_err(|e| e.to_string())?
@@ -57,12 +56,12 @@ pub(crate) fn reuse_previous_thumb(prev: Option<&Path>, slot: &Path) -> bool {
 pub(super) const FILMSTRIP_PARALLEL: usize = 4;
 
 pub(crate) fn generate_filmstrip_blocking(
-    ffmpeg: &Path, ffprobe: &Path, src: &Path, count: u32, duration_ms: Option<u64>, is_stale: impl Fn() -> bool,
+    ffmpeg: &Path, src: &Path, count: u32, duration_ms: Option<u64>, is_stale: impl Fn() -> bool,
 ) -> Result<Vec<String>, String> {
     use std::os::windows::process::CommandExt;
     let duration_ms = match duration_ms {
         Some(ms) if ms > 0 => ms,
-        _ => probe_recording_blocking(ffprobe, src)?.duration_ms,
+        _ => probe_recording_blocking(ffmpeg, src)?.duration_ms,
     };
     let Some(cache_dir) = filmstrip_cache_dir(src, count) else {
         return Err("could not read the recording".to_string());
@@ -144,8 +143,7 @@ pub(crate) async fn generate_waveform_peaks(app: AppHandle, path: String, track:
     }
     let buckets = buckets.clamp(8, 4000);
     let ffmpeg = ffmpeg_search_path(&app).ok_or_else(|| "ffmpeg-missing".to_string())?;
-    let ffprobe = ffprobe_search_path(&app);
-    tauri::async_runtime::spawn_blocking(move || generate_waveform_peaks_blocking(&ffmpeg, ffprobe.as_deref(), &src, track, buckets))
+    tauri::async_runtime::spawn_blocking(move || generate_waveform_peaks_blocking(&ffmpeg, &src, track, buckets))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -219,7 +217,7 @@ impl PeakAccumulator {
     }
 }
 
-pub(crate) fn generate_waveform_peaks_blocking(ffmpeg: &Path, ffprobe: Option<&Path>, src: &Path, track: u32, buckets: u32) -> Result<Vec<f32>, String> {
+pub(crate) fn generate_waveform_peaks_blocking(ffmpeg: &Path, src: &Path, track: u32, buckets: u32) -> Result<Vec<f32>, String> {
     use std::io::Read;
     use std::os::windows::process::CommandExt;
     let map = format!("0:a:{track}");
@@ -233,10 +231,9 @@ pub(crate) fn generate_waveform_peaks_blocking(ffmpeg: &Path, ffprobe: Option<&P
     cmd.stdin(std::process::Stdio::null());
     cmd.stdout(std::process::Stdio::piped());
     cmd.stderr(std::process::Stdio::null());
-    // The duration fixes the bucket edges up front. Without one (no ffprobe, or a file
-    // that reports none) the audio is collected whole and reduced afterwards.
-    let total_samples = ffprobe
-        .and_then(|p| probe_recording_blocking(p, src).ok())
+    // Without a duration to set the bucket edges, collect the audio before reducing it.
+    let total_samples = probe_recording_blocking(ffmpeg, src)
+        .ok()
         .map(|p| p.duration_ms * WAVEFORM_SAMPLE_RATE as u64 / 1000)
         .unwrap_or(0);
     if total_samples == 0 {

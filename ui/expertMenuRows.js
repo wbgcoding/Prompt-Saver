@@ -547,7 +547,7 @@ export const ffmpegBtnProxy = {
   removeAttribute(k) { ffmpegBtn.attrs.delete(k); eachLiveFfmpegBtn((b) => b.removeAttribute(k)); },
 };
 export function adoptFfmpegButton(btn) {
-  if (!ffmpegDownloadActive()) return;
+  if (!ffmpegDownloadActive() || !ffmpegBtn.attrs.has("role")) return;
   ffmpegBtn.live.add(btn);
   btn.textContent = ffmpegBtn.text;
   btn.title = ffmpegBtn.title;

@@ -3,6 +3,7 @@
 // drift into near-duplicate copies.
 import { placePopover } from "./popover.js";
 import { errMessageLogged } from "./errors.js";
+import { confirmDialog } from "./dialog.js";
 import { COOLDOWN_MS, AUTO_PASTE_DELAY_MS_DEFAULT, dblClickMs, COPY_SOUND_VOLUME_DEFAULT } from "./copyDefaults.js";
 
 export const COPIED_MS = 900; // "copied!" tile/pill flash duration
@@ -222,23 +223,46 @@ const ETA_MIN_PCT = 10; // remaining time stays hidden below this percent ...
 const ETA_MIN_SECS = 20; // ... and for this many seconds
 let ffmpegDownloadRunning = false;
 export const ffmpegDownloadActive = () => ffmpegDownloadRunning;
+let ffmpegRequest = null;
+export function requestFfmpegDownload(t, onError, btn = null) {
+  if (!ffmpegRequest) {
+    ffmpegRequest = (async () => {
+      const accepted = await confirmDialog({
+        title: t("ffmpegOfferTitle"),
+        message: t("ffmpegOfferMsg"),
+        confirmLabel: t("ffmpegOfferConfirm"),
+        cancelLabel: t("cancel"),
+        danger: false,
+      });
+      if (!accepted) return false;
+      await window.__TAURI__.core.invoke("grant_ffmpeg_download_consent");
+      return runFfmpegDownload(btn, { t, onError });
+    })()
+      .catch((err) => { onError(err); return false; })
+      .finally(() => { ffmpegRequest = null; });
+  }
+  return ffmpegRequest;
+}
+
 export async function runFfmpegDownload(btn, { onDone, onError, t }) {
   const { invoke } = window.__TAURI__.core;
   if (ffmpegDownloadRunning) {
     invoke("cancel_ffmpeg_download").catch(() => {});
-    return;
+    return false;
   }
   ffmpegDownloadRunning = true;
-  const label = btn.textContent;
-  const origTitle = btn.title;
-  btn.title = t("ffmpegCancelHint");
-  btn.setAttribute("role", "progressbar");
-  btn.setAttribute("aria-valuemin", "0");
-  btn.setAttribute("aria-valuemax", "100");
+  const label = btn?.textContent;
+  const origTitle = btn?.title;
+  if (btn) {
+    btn.title = t("ffmpegCancelHint");
+    btn.setAttribute("role", "progressbar");
+    btn.setAttribute("aria-valuemin", "0");
+    btn.setAttribute("aria-valuemax", "100");
+  }
   const dlEta = makeEtaEstimator();
   let unlisten = () => {};
   try {
-    unlisten = await window.__TAURI__.event.listen("ffmpeg-download-progress", (e) => {
+    if (btn) unlisten = await window.__TAURI__.event.listen("ffmpeg-download-progress", (e) => {
       if (e.payload?.stage === "extract") {
         btn.textContent = t("ffmpegExtracting");
         btn.removeAttribute("aria-valuenow");
@@ -255,18 +279,22 @@ export async function runFfmpegDownload(btn, { onDone, onError, t }) {
     });
     await invoke("download_ffmpeg");
     await onDone?.();
+    return true;
   } catch (err) {
     if (String(err) !== "cancelled") onError?.(err);
+    return false;
   } finally {
     unlisten();
     ffmpegDownloadRunning = false;
-    btn.textContent = label;
-    btn.title = origTitle || "";
-    btn.removeAttribute("role");
-    btn.removeAttribute("aria-valuemin");
-    btn.removeAttribute("aria-valuemax");
-    btn.removeAttribute("aria-valuenow");
-    btn.removeAttribute("aria-valuetext");
+    if (btn) {
+      btn.textContent = label;
+      btn.title = origTitle || "";
+      btn.removeAttribute("role");
+      btn.removeAttribute("aria-valuemin");
+      btn.removeAttribute("aria-valuemax");
+      btn.removeAttribute("aria-valuenow");
+      btn.removeAttribute("aria-valuetext");
+    }
   }
 }
 

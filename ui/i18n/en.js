@@ -1193,7 +1193,7 @@ export default {
     expertResetGroupDone: "Category reset",
     ffmpegDownloadAction: "Download ffmpeg",
     ffmpegOfferTitle: "Download ffmpeg?",
-    ffmpegOfferMsg: "ffmpeg is needed for video export and format conversion. {app} would download the official gyan.dev build (~106 MB, GPL-licensed) from github.com/GyanD/codexffmpeg. This is optional and only happens with your consent: nothing is downloaded automatically.",
+    ffmpegOfferMsg: "This video feature needs ffmpeg. {app} would download the official gyan.dev build (~106 MB, GPL-licensed) from github.com/GyanD/codexffmpeg. This is optional and only happens with your consent: nothing is downloaded automatically.",
     ffmpegOfferConfirm: "Download",
     ffmpegFoundMsg: "ffmpeg found: {path}",
     ffmpegDownloading: "Downloading… {pct}% (click to cancel)",

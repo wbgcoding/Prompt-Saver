@@ -101,14 +101,14 @@ fn an_image_poster_is_a_320_px_wide_jpg_and_is_reused() {
     let dir = scratch("poster");
     let name = "Screenshot-poster-test.png";
     image::RgbaImage::from_pixel(800, 400, image::Rgba([200, 30, 30, 255])).save(dir.join(name)).unwrap();
-    let first = media_poster_blocking(MediaKind::Screenshots, None, None, &dir, name, || false).expect("a poster");
+    let first = media_poster_blocking(MediaKind::Screenshots, None, &dir, name, || false).expect("a poster");
     let (w, h) = image::image_dimensions(&first).unwrap();
     assert_eq!((w, h), (320, 160));
-    let again = media_poster_blocking(MediaKind::Screenshots, None, None, &dir, name, || false).unwrap();
+    let again = media_poster_blocking(MediaKind::Screenshots, None, &dir, name, || false).unwrap();
     assert_eq!(first, again, "the cached file is reused");
-    assert!(media_poster_blocking(MediaKind::Screenshots, None, None, &dir, "../x.png", || false).is_none());
-    assert!(media_poster_blocking(MediaKind::Screenshots, None, None, &dir, "Screenshot-missing.png", || false).is_none());
-    assert!(media_poster_blocking(MediaKind::Recordings, None, None, &dir, "rec-a.mp4", || false).is_none(), "no ffmpeg, no video poster");
+    assert!(media_poster_blocking(MediaKind::Screenshots, None, &dir, "../x.png", || false).is_none());
+    assert!(media_poster_blocking(MediaKind::Screenshots, None, &dir, "Screenshot-missing.png", || false).is_none());
+    assert!(media_poster_blocking(MediaKind::Recordings, None, &dir, "rec-a.mp4", || false).is_none(), "no ffmpeg, no video poster");
     let _ = fs::remove_file(&first);
     let _ = fs::remove_dir_all(&dir);
 }
@@ -120,7 +120,7 @@ fn a_stale_poster_request_gives_up_without_working() {
     image::RgbaImage::from_pixel(640, 480, image::Rgba([10, 90, 200, 255])).save(dir.join(name)).unwrap();
     // All slots taken: a request that is stale answers None instead of waiting for one.
     let held: Vec<_> = (0..POSTER_PARALLEL).map(|_| acquire_poster_slot(|| false).expect("free slot")).collect();
-    assert!(media_poster_blocking(MediaKind::Screenshots, None, None, &dir, name, || true).is_none());
+    assert!(media_poster_blocking(MediaKind::Screenshots, None, &dir, name, || true).is_none());
     drop(held);
     let _ = fs::remove_dir_all(&dir);
 }

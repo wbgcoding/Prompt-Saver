@@ -539,14 +539,13 @@ pub(crate) async fn finish_and_continue_recording(
                 if carry_paused {
                     do_pause_recording(&mut new_session);
                 }
-                // The switch worked, so this part is interim with no result dialog: its crop runs now in
-                // the background instead of via PENDING_REC_CROP/REC_CROP_CANCEL, which stay reserved for
-                // the final file. A per-job cancel flag lets a whole-take cancel stop it cleanly instead
-                // of racing the delete against ffmpeg still reading the file.
-                if needs_crop {
+                // Crop during the next part when ffmpeg is available. A per-job cancel flag
+                // lets a whole-take cancel wait for ffmpeg before deleting the file. The
+                // result dialog can offer the download for any crop that had to wait.
+                let mut pending_crop = None;
+                if let Some(rect) = crop_rect.filter(|_| needs_crop) {
                     if let Some(ffmpeg) = ffmpeg_search_path(&app2) {
                         let crop_path = path.clone();
-                        let rect = crop_rect.unwrap();
                         let cancel_flag = Arc::new(AtomicBool::new(false));
                         let cancel_flag2 = cancel_flag.clone();
                         let spawned = std::thread::Builder::new().name("rec-continue-crop".into()).spawn(move || {
@@ -566,11 +565,14 @@ pub(crate) async fn finish_and_continue_recording(
                             }
                             Err(_) => append_crash_log("recording: could not start the interim-part crop thread"),
                         }
+                    } else {
+                        pending_crop = Some(rect);
                     }
                 }
                 REC_SESSION_PARTS.lock().unwrap_or_else(|e| e.into_inner()).push(RecordingPartInfo {
                     path: path.to_string_lossy().to_string(),
                     mic_wav_path: mic_wav_path.map(|p| p.to_string_lossy().to_string()),
+                    pending_crop,
                     take: String::new(),
                 });
                 ContinueOutcome::Continued(Box::new(new_session), RecordingContinuedPayload {

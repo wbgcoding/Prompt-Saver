@@ -543,10 +543,10 @@ async fn housekeeping_in_process(app: &AppHandle, cmd: &Cmd) -> (i32, String, St
             let done = tauri::async_runtime::spawn_blocking(move || {
                 let state: tauri::State<Db> = worker.state();
                 let jobs = crate::video_editor::media_backfill_jobs(&lock(&state));
-                let ffprobe = crate::ffmpeg::find_media_tool("ffprobe.exe");
+                let ffmpeg = crate::ffmpeg::find_ffmpeg();
                 let mut updated = 0usize;
                 for (id, path) in jobs {
-                    let meta = crate::video_editor::probe_media_meta(ffprobe.as_deref(), Path::new(&path));
+                    let meta = crate::video_editor::probe_media_meta(ffmpeg.as_deref(), Path::new(&path));
                     if crate::video_editor::apply_media_backfill(&mut lock(&state), &id, &path, meta).is_some() {
                         updated += 1;
                     }

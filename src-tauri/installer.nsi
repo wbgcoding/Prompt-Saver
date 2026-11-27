@@ -393,7 +393,7 @@ Function PageLeaveReinstall
       ReadRegStr $R1 SHCTX "${UNINSTKEY}" "UninstallString"
       ${IfThen} $UpdateMode = 1 ${|} StrCpy $R1 "$R1 /UPDATE" ${|} ; append /UPDATE
       ${IfThen} $PassiveMode = 1 ${|} StrCpy $R1 "$R1 /P" ${|} ; append /P
-      StrCpy $R1 "$R1 /KEEPTOOLS" ; a fresh install follows, so the downloaded ffmpeg tools stay
+      StrCpy $R1 "$R1 /KEEPTOOLS" ; clean up the old install folder after a successful uninstall
       StrCpy $R1 "$R1 /S" ; silent: the auto-uninstall of the old version shows no window (data kept)
       StrCpy $R1 "$R1 _?=$4" ; append uninstall directory -- forces ExecWait to actually wait
       StrCpy $ToolsKeptIn $4
@@ -1075,14 +1075,12 @@ Section WebView2
 SectionEnd
 
 Section Install
-  SetOutPath $INSTDIR
-
-  ; The old version was removed with its ffmpeg files kept for this install. When the
-  ; install goes to another folder they would be left there with no uninstaller.
+  ; The old uninstall may have left legacy tools behind even when reusing the folder.
   ${If} $ToolsKeptIn != ""
-  ${AndIf} $ToolsKeptIn != $INSTDIR
     Call RemoveKeptTools
   ${EndIf}
+  Delete "$LOCALAPPDATA\${DATAFOLDER}\ffprobe.exe"
+  SetOutPath $INSTDIR
 
   !ifmacrodef NSIS_HOOK_PREINSTALL
     !insertmacro NSIS_HOOK_PREINSTALL
@@ -1093,19 +1091,6 @@ Section Install
   ; Copy main executable
   File "${MAINBINARYSRCPATH}"
 
-  ; Copy resources
-  {{#each resources_dirs}}
-    CreateDirectory "$INSTDIR\\{{this}}"
-  {{/each}}
-  ; The resources are the ffmpeg files (100+ MB). An update or reinstall keeps them, so a
-  ; copy with the same file time is left alone instead of being unpacked again; a newer
-  ; ffmpeg in the installer carries another file time and replaces it.
-  SetOverwrite ifdiff
-  {{#each resources}}
-    File /a "/oname={{this.[1]}}" "{{no-escape @key}}"
-  {{/each}}
-  SetOverwrite on
-
   ; Copy external binaries
   {{#each binaries}}
     File /a "/oname={{this}}" "{{no-escape @key}}"
@@ -1114,11 +1099,6 @@ Section Install
   ; Portable mode: skip every registry write + the uninstaller, leave only the
   ; copied files in the chosen folder. Standard mode does the full integration.
   ${If} $PortableMode = 1
-    ; The app just removed from this very folder left its uninstaller behind (it ran
-    ; in place); with it present the app would start in installed mode.
-    ${If} $ToolsKeptIn == $INSTDIR
-      Delete "$INSTDIR\uninstall.exe"
-    ${EndIf}
   ${Else}
   ; Create uninstaller
   WriteUninstaller "$INSTDIR\uninstall.exe"
@@ -1236,13 +1216,6 @@ Section Uninstall
   ; Copy main executable
   Delete "$INSTDIR\${MAINBINARYNAME}.exe"
 
-  ; Delete resources (only the ffmpeg files; kept when an install follows right away)
-  ${If} $KeepTools <> 1
-  {{#each resources}}
-    Delete "$INSTDIR\\{{this.[1]}}"
-  {{/each}}
-  ${EndIf}
-
   ; Delete external binaries
   {{#each binaries}}
     Delete "$INSTDIR\\{{this}}"
@@ -1251,11 +1224,7 @@ Section Uninstall
   ; Delete uninstaller
   Delete "$INSTDIR\uninstall.exe"
 
-  {{#each resources_ancestors}}
-  RMDir /REBOOTOK "$INSTDIR\\{{this}}"
-  {{/each}}
-  ; ffmpeg lands beside the app when that folder is writable (downloaded on demand)
-  ; (kept when this uninstall is only the first half of an update or reinstall)
+  ; An older release may have kept media tools beside the app.
   ${If} $KeepTools <> 1
     Delete "$INSTDIR\ffmpeg.exe"
     Delete "$INSTDIR\ffmpeg-LICENSE"

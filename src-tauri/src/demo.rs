@@ -413,7 +413,7 @@ pub(crate) fn apply_demo_launch(canonical: &Path, request: DemoLaunch, ffmpeg: O
 pub(crate) fn apply_demo_launch_from_args() {
     let Some(request) = demo_launch_request(std::env::args_os()) else { return };
     let canonical = default_data_dir_headless();
-    let ffmpeg = find_media_tool("ffmpeg.exe");
+    let ffmpeg = find_ffmpeg();
     let lang = resolve_lang("auto");
     if let Err(e) = apply_demo_launch(&canonical, request, ffmpeg.as_deref(), lang) {
         append_crash_log(&format!("demo start argument not applied: {e}"));

@@ -313,7 +313,7 @@ async function closeAskChecks() {
   const loadHandler = src.slice(src.indexOf('listen("video-editor-load"'), src.indexOf('listen("ve-close-requested"'));
   expect("source switch: asks through askUnsavedEdits", loadHandler.includes("await askUnsavedEdits()") && !loadHandler.includes("confirmDialog"), "");
   expect("source switch: Save stores the draft first", /choice === "save"[\s\S]{0,160}saveEditStateNow\(\)/.test(loadHandler), "");
-  const onDone = src.slice(src.indexOf("onDone: async () => {"), src.indexOf("onError: (err) => toast(errMessageLogged(err, t, \"video\"))"));
+  const onDone = src.slice(src.indexOf('$("ve-ffmpeg-get").addEventListener'), src.indexOf("export function showPanel"));
   expect("ffmpeg download: keeps unexported edits", /if \(VE\.ops\.length && VE\.dirty\) \{ loadStrip\(\); scheduleWaves\(\); \} else await reloadCurrentSource\(\);/.test(onDone), onDone);
   // A second request while the question is open is ignored (Alt+F4 pressed twice).
   const stub = winStub();

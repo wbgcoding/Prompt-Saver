@@ -3,7 +3,7 @@
 //
 // The folder is never named here. Every command takes the kind and bare file names, and the
 // backend resolves the folder from the settings and checks each name.
-import { copyTextChecked, fmtBytes, fmtNum, orderedInvoke, resolveLang } from "./floatShared.js";
+import { copyTextChecked, ffmpegDownloadActive, fmtBytes, fmtNum, orderedInvoke, requestFfmpegDownload, resolveLang, trapTabWithin } from "./floatShared.js";
 import { UNDO_TOAST_MS } from "./copyDefaults.js";
 import { applyFloatTheme } from "./floattheme.js";
 import { APP_NAME } from "./brand.js";
@@ -12,7 +12,7 @@ import { LANGS, fullTexts, loadLang } from "./i18n.js";
 import { insertWinButtons, wireWinButtons } from "./winButtons.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { placePopoverAt } from "./popover.js";
-import { confirmDialog, initDialogs } from "./dialog.js";
+import { confirmDialog, dismissConfirm, initDialogs } from "./dialog.js";
 import { createPreview, IMG_TAG_EXTS, VIDEO_TAG_EXTS } from "./managerPreview.js";
 
 // Frameless window: the title shows in the Alt-Tab switcher, so it comes from the brand.
@@ -606,7 +606,17 @@ async function probeMissing(mine) {
     if (mine !== epoch) return;
     const chunk = todo.slice(i, i + PROBE_CHUNK);
     let out;
-    try { out = await invoke("media_probe", { kind, names: chunk }); } catch (_) { out = []; }
+    try {
+      out = await invoke("media_probe", { kind, names: chunk });
+    } catch (err) {
+      if (mine === epoch && String(err) === "ffmpeg-missing") {
+        noPosterNote = true;
+        $("mm-note").classList.remove("hidden");
+        $("mm-get-ffmpeg").classList.remove("hidden");
+        return;
+      }
+      out = [];
+    }
     if (mine !== epoch) return;
     for (const p of out) {
       const f = byName(p.name);
@@ -646,6 +656,7 @@ function setKind(next) {
   selected = new Set();
   focusName = "";
   noPosterNote = false;
+  $("mm-get-ffmpeg").classList.add("hidden");
   files = [];
   discarded = [];
   hideToast();
@@ -898,10 +909,15 @@ grid.addEventListener("contextmenu", (e) => {
 });
 
 document.addEventListener("keydown", (e) => {
+  const modal = $("confirm-modal");
+  if (!modal.classList.contains("hidden")) {
+    if (e.key === "Tab") trapTabWithin(modal, e);
+    if (e.key === "Escape") { e.preventDefault(); dismissConfirm(); }
+    return;
+  }
   const inField = e.target instanceof HTMLElement && e.target.closest("input[type=search], input[type=text], select, textarea");
   if (e.key === "Escape" && !$("mm-ctx").classList.contains("hidden")) { closeCtx(); e.preventDefault(); return; }
   if (preview.isOpen()) {
-    if (document.querySelector(".confirm-overlay, .modal:not(.hidden)")) return;
     if (preview.onKey(e)) e.preventDefault();
     return;
   }
@@ -913,13 +929,12 @@ document.addEventListener("keydown", (e) => {
       e.preventDefault();
       return;
     }
-    if (document.querySelector(".num-pop:not(.hidden), .confirm-overlay, .modal:not(.hidden)")) return;
+    if (document.querySelector(".num-pop:not(.hidden)")) return;
     if (selected.size) { clearSelection(); e.preventDefault(); return; }
     appWin.close().catch(() => {});
     return;
   }
   if (inField) return;
-  if (document.querySelector(".modal:not(.hidden), .confirm-overlay")) return;
   if (e.key === "ArrowRight") { e.preventDefault(); moveFocus(1, 0); }
   else if (e.key === "ArrowLeft") { e.preventDefault(); moveFocus(-1, 0); }
   else if (e.key === "ArrowDown") { e.preventDefault(); moveFocus(0, 1); }
@@ -954,7 +969,24 @@ for (const id of ["mm-sort", "mm-format", "mm-age", "mm-size", "mm-dur"]) {
   attachSelectPicker($(id));
   $(id).addEventListener("change", onViewChange);
 }
-$("mm-refresh").addEventListener("click", () => { posterUrls.clear(); probes.clear(); noPosterNote = false; loadList({ keepSelection: true }); });
+function refreshMedia() {
+  posterUrls.clear();
+  probes.clear();
+  noPosterNote = false;
+  $("mm-get-ffmpeg").classList.add("hidden");
+  loadList({ keepSelection: true });
+}
+$("mm-refresh").addEventListener("click", refreshMedia);
+$("mm-get-ffmpeg").addEventListener("click", async (e) => {
+  if (ffmpegDownloadActive()) {
+    invoke("cancel_ffmpeg_download").catch(() => {});
+    return;
+  }
+  if (await requestFfmpegDownload(t, errToast, e.currentTarget)) {
+    toast(t("ffmpegDownloadDone"));
+    refreshMedia();
+  }
+});
 $("mm-all").addEventListener("click", () => { selected = new Set(view.map((f) => f.name)); paintSelection(); });
 $("mm-none").addEventListener("click", clearSelection);
 $("mm-del").addEventListener("click", () => discardNames(currentTargets().filter((n) => selected.has(n))));

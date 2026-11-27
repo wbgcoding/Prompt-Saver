@@ -311,7 +311,7 @@ fn a_superseded_filmstrip_loop_stops_before_its_first_thumbnail() {
     assert!(src.contains("FILMSTRIP_GEN.fetch_add(1, Ordering::SeqCst);
         }"));
     let r = crate::video_editor::generate_filmstrip_blocking(
-        std::path::Path::new("nope-ffmpeg"), std::path::Path::new("nope-ffprobe"), std::path::Path::new("nope.mp4"), 3, None, || true,
+        std::path::Path::new("nope-ffmpeg"), std::path::Path::new("nope.mp4"), 3, None, || true,
     );
     assert!(r.is_err(), "the probe of a missing file fails first");
 }
@@ -473,39 +473,6 @@ fn the_batch_export_loop_gates_an_item_on_text_before_any_file_check() {
     let body = &batch[loop_at..loop_at + 900];
     assert!(!body.contains("!item_src.is_file() ||"), "is_file must not run ahead of the network gate");
     assert!(body.contains("export_request_paths_refused(&own_dirs, &item.dest_path"));
-}
-
-#[test]
-fn a_rotated_phone_clip_reports_its_upright_size() {
-    let side = |rot: &str| serde_json::json!({"width": 1920, "height": 1080, "side_data_list": [{"side_data_type": "Display Matrix", "rotation": rot.parse::<f64>().unwrap()}]});
-    assert_eq!(stream_display_size(&side("-90")), (1080, 1920));
-    assert_eq!(stream_display_size(&side("90")), (1080, 1920));
-    assert_eq!(stream_display_size(&side("270")), (1080, 1920));
-    assert_eq!(stream_display_size(&side("180")), (1920, 1080));
-    assert_eq!(stream_display_size(&side("0")), (1920, 1080));
-    let tag = serde_json::json!({"width": 1920, "height": 1080, "tags": {"rotate": "90"}});
-    assert_eq!(stream_display_size(&tag), (1920, 1080), "a bare rotate tag is not applied by ffmpeg or the preview");
-    let plain = serde_json::json!({"width": 1920, "height": 1080});
-    assert_eq!(stream_display_size(&plain), (1920, 1080));
-}
-
-#[test]
-fn a_rotated_clip_reports_the_quarter_turns_ffmpeg_autorotate_applies() {
-    let side = |rot: serde_json::Value| serde_json::json!({"width": 1920, "height": 1080, "side_data_list": [{"side_data_type": "Display Matrix", "rotation": rot}]});
-    // ffprobe reports the rotation counter-clockwise: 90 turns the picture left (one quarter),
-    // -90 and 270 turn it right (three quarters).
-    assert_eq!(stream_rotation_quarters(&side(serde_json::json!(90))), 1);
-    assert_eq!(stream_rotation_quarters(&side(serde_json::json!(-90))), 3);
-    assert_eq!(stream_rotation_quarters(&side(serde_json::json!(270))), 3);
-    assert_eq!(stream_rotation_quarters(&side(serde_json::json!(180))), 2);
-    assert_eq!(stream_rotation_quarters(&side(serde_json::json!(-180))), 2);
-    assert_eq!(stream_rotation_quarters(&side(serde_json::json!(0))), 0);
-    assert_eq!(stream_rotation_quarters(&side(serde_json::json!("-90"))), 3, "string form");
-    assert_eq!(stream_rotation_quarters(&side(serde_json::json!(45))), 0, "not a quarter turn");
-    let tag = serde_json::json!({"width": 1920, "height": 1080, "tags": {"rotate": "270"}});
-    assert_eq!(stream_rotation_quarters(&tag), 0, "a bare rotate tag is not applied by ffmpeg or the preview");
-    let plain = serde_json::json!({"width": 1920, "height": 1080});
-    assert_eq!(stream_rotation_quarters(&plain), 0);
 }
 
 #[test]

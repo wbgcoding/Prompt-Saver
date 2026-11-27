@@ -1389,9 +1389,13 @@ section(() => {
   let active = false;
   const sb = run(em.slice(a, b).replace(/^export /gm, "") + "\nthis.p = ffmpegBtnProxy; this.st = ffmpegBtn; this.adopt = adoptFfmpegButton;", { Map, Set, ffmpegDownloadActive: () => active });
   const mkBtn = () => { const attrs = {}; return { isConnected: true, textContent: "Download", title: "", attrs, setAttribute: (k, v) => { attrs[k] = v; }, removeAttribute: (k) => { delete attrs[k]; } }; };
+  active = true;
+  const otherSurface = mkBtn();
+  sb.adopt(otherSurface);
+  check(otherSurface.textContent === "Download", "a download launched elsewhere leaves the expert button label intact");
   const one = mkBtn();
   sb.st.live = new Set([one]);
-  active = true;
+  sb.p.setAttribute("role", "progressbar");
   sb.p.textContent = "Downloading 40%";
   sb.p.setAttribute("aria-valuenow", "40");
   check(one.textContent === "Downloading 40%" && one.attrs["aria-valuenow"] === "40", "progress lands on the live button");

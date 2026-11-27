@@ -218,8 +218,6 @@ if defined DIST_SETUP (
     node "%~dp0tools\sign_update.js" sign "%DIST_SETUP%"
     if errorlevel 1 echo [WARN] Installer not signed - it cannot be published as an update.
 )
-rem The installer bundles ffmpeg.exe, ffprobe.exe and ffmpeg-LICENSE from src-tauri.
-rem The portable exe offers to download FFmpeg on first use.
 
 rem === build freshness: save (skipped while the new exe is still waiting for its swap) ===
 if exist "%DIST%\%APP_NAME%.new.exe" goto :bs_nosave

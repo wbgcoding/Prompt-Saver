@@ -745,6 +745,7 @@ fn backfill_media_meta_measures_unmeasured_attachments_only() {
     store.prompts[0].file_path = "C:\\clips\\a.mp4".to_string();
     store.prompts[1].file_path = "C:\\clips\\b.mp4".to_string();
     store.prompts[1].media_size_bytes = 5; // already measured
+    store.prompts[1].media_duration_ms = 900;
     let seen = std::cell::RefCell::new(Vec::new());
     let probe = |p: &Path| {
         seen.borrow_mut().push(p.to_string_lossy().to_string());

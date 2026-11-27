@@ -40,8 +40,8 @@ pub(crate) async fn probe_recording(app: AppHandle, path: String) -> Result<Reco
     if !src.is_file() {
         return Err("recording file not found".to_string());
     }
-    let ffprobe = ffprobe_search_path(&app).ok_or_else(|| "ffmpeg-missing".to_string())?;
-    tauri::async_runtime::spawn_blocking(move || probe_recording_blocking(&ffprobe, &src))
+    let ffmpeg = ffmpeg_search_path(&app).ok_or_else(|| "ffmpeg-missing".to_string())?;
+    tauri::async_runtime::spawn_blocking(move || probe_recording_blocking(&ffmpeg, &src))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -59,9 +59,9 @@ pub(crate) async fn probe_extra_video_source(app: AppHandle, path: String) -> Re
     if !src.is_file() {
         return Err(ffmpeg_error_json(FfmpegErrorKey::Missing, None, ""));
     }
-    let ffprobe = ffprobe_search_path(&app).ok_or_else(|| "ffmpeg-missing".to_string())?;
+    let ffmpeg = ffmpeg_search_path(&app).ok_or_else(|| "ffmpeg-missing".to_string())?;
     tauri::async_runtime::spawn_blocking(move || {
-        probe_recording_blocking(&ffprobe, &src).map_err(|e| {
+        probe_recording_blocking(&ffmpeg, &src).map_err(|e| {
             if e == FFMPEG_TIMEOUT_ERR {
                 e
             } else {
@@ -73,87 +73,106 @@ pub(crate) async fn probe_extra_video_source(app: AppHandle, path: String) -> Re
     .map_err(|e| e.to_string())?
 }
 
-pub(crate) fn parse_ffprobe_rate(s: &str) -> Option<f64> {
-    let (num, den) = s.split_once('/')?;
-    let num: f64 = num.parse().ok()?;
-    let den: f64 = den.parse().ok()?;
-    if den == 0.0 { None } else { Some(num / den) }
+fn ffmpeg_duration_ms(time: &str) -> Option<u64> {
+    let (hours, rest) = time.split_once(':')?;
+    let (minutes, seconds) = rest.split_once(':')?;
+    let hours: u64 = hours.parse().ok()?;
+    let minutes: u64 = minutes.parse().ok()?;
+    let seconds: f64 = seconds.parse().ok()?;
+    if minutes >= 60 || !(0.0..60.0).contains(&seconds) {
+        return None;
+    }
+    hours.checked_mul(3_600_000)?.checked_add(minutes * 60_000 + (seconds * 1000.0).round() as u64)
 }
 
-// Counter-clockwise quarter turns (0..3) the stored picture needs for display, read from the
-// stream's display-matrix rotation (ffprobe reports it counter-clockwise, 90 = turn left) or the
-// older `rotate` tag. A rotation that is not a multiple of 90 degrees is ignored, as ffmpeg does.
-pub(crate) fn stream_rotation_quarters(video: &serde_json::Value) -> u8 {
-    let side = video["side_data_list"]
-        .as_array()
-        .and_then(|l| l.iter().find_map(|d| d["rotation"].as_f64().or_else(|| d["rotation"].as_str()?.parse().ok())));
-    // Only the display matrix counts: the bundled ffmpeg and the preview both ignore a bare
-    // "rotate" tag, so honouring it here would turn a clip neither of them turns.
-    let rot = side.unwrap_or(0.0);
+fn rotation_quarters(rot: f64) -> u8 {
     let quarter = (rot / 90.0).round() as i64;
     if (rot - quarter as f64 * 90.0).abs() < 1.0 { quarter.rem_euclid(4) as u8 } else { 0 }
 }
 
-// The size the picture has after the container's rotation is applied. ffmpeg's export graph and
-// the preview both autorotate, so a portrait phone clip stored as 1920x1080 + rotate 90 must be
-// reported as 1080x1920 or crop, overlay and clip coordinates land on transposed bounds.
-pub(crate) fn stream_display_size(video: &serde_json::Value) -> (u32, u32) {
-    let w = video["width"].as_u64().unwrap_or(0) as u32;
-    let h = video["height"].as_u64().unwrap_or(0) as u32;
-    if stream_rotation_quarters(video) % 2 == 1 { (h, w) } else { (w, h) }
+fn ffmpeg_stream_size(field: &str) -> Option<(u32, u32)> {
+    let (width, height) = field.split_whitespace().next()?.split_once('x')?;
+    let (width, height) = (width.parse().ok()?, height.parse().ok()?);
+    (width > 0 && height > 0).then_some((width, height))
 }
 
-pub(crate) fn probe_recording_blocking(ffprobe: &Path, src: &Path) -> Result<RecordingProbe, String> {
+pub(crate) fn parse_ffmpeg_probe(stderr: &str) -> Option<RecordingProbe> {
+    // With no output argument, ffmpeg stops after reading the input header and reports
+    // this diagnostic even on a successful read. No frames need to be decoded.
+    if stderr.lines().last()? != "At least one output file must be specified" {
+        return None;
+    }
+    let mut lines = stderr.lines();
+    lines.find(|line| line.starts_with("Input #0, "))?;
+    let mut probe = RecordingProbe {
+        duration_ms: 0,
+        width: 0,
+        height: 0,
+        fps: 30.0,
+        has_audio: false,
+        has_mic_track: false,
+        mic_sidecar: None,
+        stream_copy_safe: false,
+        has_keys_sidecar: false,
+        rotation_quarters: 0,
+    };
+    let mut video_found = false;
+    let mut first_video = false;
+    let mut non_aac_audio = false;
+    for line in lines {
+        if let Some(time) = line.strip_prefix("  Duration: ").and_then(|s| s.split(',').next()) {
+            probe.duration_ms = ffmpeg_duration_ms(time).unwrap_or(0);
+        } else if let Some((_, stream)) = line.strip_prefix("  Stream #0:").and_then(|s| s.split_once(": ")) {
+            first_video = false;
+            if let Some(video) = stream.strip_prefix("Video: ").filter(|_| !video_found) {
+                first_video = true;
+                video_found = true;
+                let fields = video.split(',').map(str::trim);
+                (probe.width, probe.height) = fields.clone().find_map(ffmpeg_stream_size).unwrap_or((0, 0));
+                probe.fps = fields
+                    .filter_map(|field| field.strip_suffix(" fps")?.parse::<f64>().ok())
+                    .find(|fps| fps.is_finite() && *fps > 0.0)
+                    .unwrap_or(30.0);
+                probe.stream_copy_safe = matches!(video.split([' ', ',']).next(), Some("h264" | "hevc"));
+            } else if let Some(audio) = stream.strip_prefix("Audio: ") {
+                probe.has_mic_track = probe.has_audio;
+                probe.has_audio = true;
+                non_aac_audio |= audio.split([' ', ',']).next() != Some("aac");
+            }
+        } else if first_video {
+            // A bare rotate tag does not affect FFmpeg autorotation or the preview.
+            let line = line.trim_ascii_start();
+            let rotation = line
+                .strip_prefix("Display Matrix: rotation of ")
+                .or_else(|| line.strip_prefix("displaymatrix: rotation of "));
+            if let Some(degrees) = rotation.and_then(|s| s.strip_suffix(" degrees")).and_then(|s| s.parse().ok()) {
+                probe.rotation_quarters = rotation_quarters(degrees);
+            }
+        }
+    }
+    if probe.rotation_quarters % 2 == 1 {
+        (probe.width, probe.height) = (probe.height, probe.width);
+    }
+    probe.stream_copy_safe &= !non_aac_audio;
+    (video_found || probe.has_audio).then_some(probe)
+}
+
+pub(crate) fn probe_recording_blocking(ffmpeg: &Path, src: &Path) -> Result<RecordingProbe, String> {
     use std::os::windows::process::CommandExt;
-    let mut cmd = std::process::Command::new(ffprobe);
-    cmd.args(["-v", "quiet", "-print_format", "json", "-show_format", "-show_streams"]).arg(src);
+    let mut cmd = std::process::Command::new(ffmpeg);
+    cmd.args(["-hide_banner", "-nostdin", "-loglevel", "info", "-protocol_whitelist", "file", "-i"]).arg(src);
+    cmd.env("AV_LOG_FORCE_NOCOLOR", "1").env_remove("AV_LOG_FORCE_COLOR").env_remove("FFREPORT");
     cmd.creation_flags(CREATE_NO_WINDOW);
     cmd.stdin(std::process::Stdio::null());
-    let output = output_in_job(&mut cmd, Duration::from_secs(30)).map_err(|e| tool_run_error("ffprobe", &e))?;
-    if !output.status.success() {
-        return Err("ffprobe failed to read the recording".to_string());
-    }
-    let json: serde_json::Value =
-        serde_json::from_slice(&output.stdout).map_err(|e| format!("ffprobe output: {e}"))?;
-    let duration_ms = json["format"]["duration"]
-        .as_str()
-        .and_then(|s| s.parse::<f64>().ok())
-        .map(|s| (s * 1000.0) as u64)
-        .unwrap_or(0);
-    let streams = json["streams"].as_array().cloned().unwrap_or_default();
-    let video = streams.iter().find(|s| s["codec_type"] == "video");
-    let (width, height) = video.map(stream_display_size).unwrap_or((0, 0));
-    let rotation_quarters = video.map(stream_rotation_quarters).unwrap_or(0);
-    let fps = video
-        .and_then(|v| v["avg_frame_rate"].as_str())
-        .and_then(parse_ffprobe_rate)
-        .filter(|f| *f > 0.0)
-        .unwrap_or(30.0);
-    let audio_count = streams.iter().filter(|s| s["codec_type"] == "audio").count();
+    let output = output_in_job(&mut cmd, Duration::from_secs(30)).map_err(|e| tool_run_error("ffmpeg", &e))?;
+    let mut probe = parse_ffmpeg_probe(&String::from_utf8_lossy(&output.stderr))
+        .ok_or_else(|| "could not read the recording".to_string())?;
     let sidecar = src.with_extension("mic.wav");
-    let mic_sidecar = if audio_count < 2 && sidecar.is_file() {
-        Some(sidecar.to_string_lossy().to_string())
-    } else {
-        None
-    };
-    let video_codec = video.and_then(|v| v["codec_name"].as_str()).unwrap_or("");
-    let non_aac_audio =
-        streams.iter().any(|s| s["codec_type"] == "audio" && s["codec_name"].as_str() != Some("aac"));
-    let stream_copy_safe = matches!(video_codec, "h264" | "hevc") && !non_aac_audio;
-    #[cfg(windows)]
-    let has_keys_sidecar = sidecar_path(src, KEYS_SIDECAR_EXT).is_file();
-    Ok(RecordingProbe {
-        duration_ms,
-        width,
-        height,
-        fps,
-        has_audio: audio_count >= 1,
-        has_mic_track: audio_count >= 2,
-        mic_sidecar,
-        stream_copy_safe,
-        has_keys_sidecar,
-        rotation_quarters,
-    })
+    if !probe.has_mic_track && sidecar.is_file() {
+        probe.mic_sidecar = Some(sidecar.to_string_lossy().to_string());
+    }
+    probe.has_keys_sidecar = sidecar_path(src, KEYS_SIDECAR_EXT).is_file();
+    Ok(probe)
 }
 
 // The one place a key-sidecar JSON file becomes a KeySidecar, shared by the read command and
@@ -192,15 +211,15 @@ pub(crate) async fn read_key_sidecar(app: AppHandle, path: String) -> Option<key
 
 // Duration, width, height and size for a media attachment (file_path or icon_path),
 // measured once when the attachment is set and stored on the Prompt, never on render. A
-// still goes through the image crate, a video through ffprobe. Nothing returns an error: an
+// still goes through the image crate, a video through ffmpeg. Nothing returns an error: an
 // unknown value is 0, which callers and the frontend treat as "show nothing".
-pub(crate) fn probe_media_meta(ffprobe: Option<&Path>, path: &Path) -> (u64, u32, u32, u64) {
+pub(crate) fn probe_media_meta(ffmpeg: Option<&Path>, path: &Path) -> (u64, u32, u32, u64) {
     let size = fs::metadata(path).map(|m| m.len()).unwrap_or(0);
     if let Ok(img) = image::image_dimensions(path) {
         return (0, img.0, img.1, size);
     }
-    if let Some(ffprobe) = ffprobe {
-        if let Ok(p) = probe_recording_blocking(ffprobe, path) {
+    if let Some(ffmpeg) = ffmpeg {
+        if let Ok(p) = probe_recording_blocking(ffmpeg, path) {
             return (p.duration_ms, p.width, p.height, size);
         }
     }
@@ -217,20 +236,21 @@ pub(crate) struct MediaMeta {
     media_size_bytes: u64,
 }
 
-// The attachment a backfill would measure: only an entry whose media meta is still all zero,
-// and its file before its icon. Asked twice (before and after the slow probe), so a result is
-// written only to the entry state it was measured for.
+// A video's size can already be known from saving the attachment while ffmpeg was missing.
+// Check again after probing so a result only updates the attachment it measured.
 pub(crate) fn media_backfill_target(p: &Prompt) -> Option<String> {
-    if p.media_duration_ms != 0 || p.media_width != 0 || p.media_size_bytes != 0 {
+    if p.media_duration_ms != 0 || p.media_width != 0 {
         return None;
     }
-    if !p.file_path.is_empty() {
-        Some(p.file_path.clone())
-    } else if !p.icon_path.is_empty() {
-        Some(p.icon_path.clone())
-    } else {
-        None
-    }
+    let path = if p.file_path.is_empty() { &p.icon_path } else { &p.file_path };
+    (!path.is_empty() && (p.media_size_bytes == 0 || is_video_attachment(Path::new(path)))).then(|| path.clone())
+}
+
+fn is_video_attachment(path: &Path) -> bool {
+    path.extension().and_then(|e| e.to_str()).is_some_and(|ext| {
+        let ext = ext.to_ascii_lowercase();
+        VIDEO_FOLDER_EXTS.contains(&ext.as_str()) || matches!(ext.as_str(), "m4v" | "ogv" | "ogg" | "ogm")
+    })
 }
 
 // One-time catch-up for an entry never measured or whose first measurement failed (source
@@ -243,12 +263,19 @@ pub(crate) async fn backfill_media_meta(app: AppHandle, state: State<'_, Db>, id
     let Some(media_path) = media_path else { return Ok(None) };
     // Network paths are cleared where a file from outside enters (import, sync folder); one that is
     // still here was picked by the user, so a NAS attachment gets its meta like any other.
-    let ffprobe = ffprobe_search_path(&app);
+    let ffmpeg = ffmpeg_search_path(&app);
     let probed_path = media_path.clone();
-    let (duration_ms, width, height, size) =
-        tauri::async_runtime::spawn_blocking(move || probe_media_meta(ffprobe.as_deref(), Path::new(&probed_path)))
-            .await
-            .map_err(|e| e.to_string())?;
+    let (duration_ms, width, height, size) = tauri::async_runtime::spawn_blocking(move || {
+        let path = Path::new(&probed_path);
+        let meta = probe_media_meta(ffmpeg.as_deref(), path);
+        if ffmpeg.is_none() && meta.1 == 0 && meta.3 > 0 && is_video_attachment(path) {
+            Err("ffmpeg-missing".to_string())
+        } else {
+            Ok(meta)
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())??;
     let mut store = lock(&state);
     let updated = apply_media_backfill(&mut store, &id, &media_path, (duration_ms, width, height, size));
     if updated.is_some() {
@@ -282,6 +309,9 @@ pub(crate) fn apply_media_backfill(store: &mut Store, id: &str, media_path: &str
         return None;
     }
     let p = store.prompts.iter_mut().find(|p| p.id == id && media_backfill_target(p).as_deref() == Some(media_path))?;
+    if duration_ms == 0 && width == 0 && p.media_size_bytes == size {
+        return None;
+    }
     p.media_duration_ms = duration_ms;
     p.media_width = width;
     p.media_height = height;

@@ -2,7 +2,7 @@
 // re-export.
 import { $, errToast, invoke, LANG, listen, t, toast } from "./core.js";
 import { confirmDialog } from "./dialog.js";
-import { fmtBytes } from "./floatShared.js";
+import { fmtBytes, requestFfmpegDownload } from "./floatShared.js";
 import { refreshVideoFolderInfo } from "./expertMenuLive.js";
 
 // Cleaning up old recordings now happens in the media manager window: filter by age or size,
@@ -112,7 +112,19 @@ export async function runBatchExportRecordings(dir, names) {
   const format = formatSel.value;
   const losslessQuality = qualitySel.value === "lossless";
   const videoKbps = losslessQuality ? null : (qualitySel.value === "small" ? BATCH_KBPS_SMALL : BATCH_KBPS_HIGH);
-  const durationsMs = await invoke("video_folder_file_durations_ms", { dir, names }).catch(() => names.map(() => 0));
+  const readDurations = () => invoke("video_folder_file_durations_ms", { dir, names });
+  let durationsMs;
+  try {
+    durationsMs = await readDurations();
+  } catch (err) {
+    if (String(err) === "ffmpeg-missing") {
+      if (!await requestFfmpegDownload(t, errToast) || call !== batchExportCall) return;
+      try { durationsMs = await readDurations(); } catch (retryErr) { errToast(retryErr); return; }
+    } else {
+      durationsMs = names.map(() => 0);
+    }
+  }
+  if (call !== batchExportCall) return;
   const diskWarn = await invoke("check_export_disk_space_batch", { destDir, format, videoKbps, losslessQuality, durationsMs }).catch(() => null);
   if (diskWarn) {
     const msg = t("recDiskWarnExportMsg")

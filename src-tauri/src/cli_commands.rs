@@ -147,8 +147,8 @@ pub(crate) fn exec(store: &mut Store, dir: &Path, cmd: &Cmd, cwd: &Path) -> Outc
             sweep_outcome(count, bytes, *json)
         }
         Cmd::BackfillMediaMeta { json, .. } => {
-            let ffprobe = crate::ffmpeg::find_media_tool("ffprobe.exe");
-            cmd_backfill_media_meta(store, &|p| crate::video_editor::probe_media_meta(ffprobe.as_deref(), p), *json)
+            let ffmpeg = crate::ffmpeg::find_ffmpeg();
+            cmd_backfill_media_meta(store, &|p| crate::video_editor::probe_media_meta(ffmpeg.as_deref(), p), *json)
         }
         Cmd::SettingsGet { key, json } => cmd_settings_get(store, key, *json),
         Cmd::SettingsSet { key, value, .. } => cmd_settings_set(store, key, value),

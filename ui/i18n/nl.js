@@ -1219,7 +1219,7 @@ export default {
     expertResetGroupDone: "Categorie teruggezet",
     ffmpegDownloadAction: "ffmpeg downloaden",
     ffmpegOfferTitle: "ffmpeg downloaden?",
-    ffmpegOfferMsg: "ffmpeg is nodig voor video-export en formaatconversie. {app} zou de officiële gyan.dev-build (~106 MB, GPL-licentie) downloaden van github.com/GyanD/codexffmpeg. Dit is optioneel en gebeurt alleen met jouw toestemming: er wordt niets automatisch gedownload.",
+    ffmpegOfferMsg: "Voor deze videofunctie heb je ffmpeg nodig. {app} zou de officiële gyan.dev-build (~106 MB, GPL-licentie) downloaden van github.com/GyanD/codexffmpeg. Dit is optioneel en gebeurt alleen met jouw toestemming: er wordt niets automatisch gedownload.",
     ffmpegOfferConfirm: "Downloaden",
     ffmpegFoundMsg: "ffmpeg gevonden: {path}",
     ffmpegDownloading: "Bezig met downloaden… {pct}% (klik om te annuleren)",

@@ -42,7 +42,10 @@
     </button>
   </div>
 
-  <div id="mm-note" class="mm-note hidden"><span data-i18n="mmNoFfmpegPosters">Previews of some formats need ffmpeg.</span></div>
+  <div id="mm-note" class="mm-note hidden">
+    <span data-i18n="mmNoFfmpegPosters">Previews of some formats need ffmpeg.</span>
+    <button id="mm-get-ffmpeg" type="button" class="ghost-btn hidden" data-i18n="ffmpegDownloadAction">Download ffmpeg</button>
+  </div>
 
   <div id="mm-scroll" class="mm-scroll" tabindex="-1">
     <div id="mm-grid" class="mm-grid" role="listbox" aria-multiselectable="true"></div>
@@ -103,6 +106,27 @@
   <div id="mm-toast" class="toast" role="status" aria-live="polite"></div>
 
   <div id="mm-ctx" class="ctx hidden" role="menu"></div>
+
+  <div id="confirm-modal" class="overlay hidden" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-msg">
+    <div class="modal modal-narrow">
+      <div class="confirm-head">
+        <span id="confirm-icon" class="confirm-icon hidden" aria-hidden="true"></span>
+        <h2 id="confirm-title" class="modal-title"></h2>
+      </div>
+      <p id="confirm-msg" class="confirm-msg"></p>
+      <div id="confirm-input-row" class="confirm-input-row hidden">
+        <input id="confirm-input" class="modal-input" type="password" autocomplete="off" list="confirm-input-datalist" />
+        <datalist id="confirm-input-datalist"></datalist>
+        <button id="confirm-input-eye" class="icon-btn pw-eye" type="button" tabindex="-1" data-i18n-aria="showPassword"></button>
+      </div>
+      <div id="confirm-checkbox-row" class="confirm-checkbox-row hidden"></div>
+      <div class="modal-actions">
+        <button id="confirm-cancel" class="ghost-btn"></button>
+        <button id="confirm-alt" class="ghost-btn hidden"></button>
+        <button id="confirm-ok" class="primary-btn danger-confirm"></button>
+      </div>
+    </div>
+  </div>
 
   <script type="module" src="manager.js"></script>
 </body>

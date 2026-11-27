@@ -1219,7 +1219,7 @@ export default {
     expertResetGroupDone: "分类已重置",
     ffmpegDownloadAction: "下载 ffmpeg",
     ffmpegOfferTitle: "下载 ffmpeg？",
-    ffmpegOfferMsg: "视频导出和格式转换需要 ffmpeg。{app} 将从 github.com/GyanD/codexffmpeg 下载官方 gyan.dev 构建版本（约 106 MB，GPL 许可）。这是可选的，仅在你同意后才会进行，不会自动下载任何内容。",
+    ffmpegOfferMsg: "此视频功能需要 ffmpeg。{app} 将从 github.com/GyanD/codexffmpeg 下载官方 gyan.dev 构建版本（约 106 MB，GPL 许可）。这是可选的，仅在你同意后才会进行，不会自动下载任何内容。",
     ffmpegOfferConfirm: "下载",
     ffmpegFoundMsg: "已找到 ffmpeg：{path}",
     ffmpegDownloading: "正在下载… {pct}%（点击取消）",

@@ -7,6 +7,7 @@ import { keysPickerRow } from "./videoKeys.js";
 import { $, clamp, convertFileSrc, even, EXTRA_CLIPS_MAX, fmtTime, FONT_FILES, FONT_LABELS, invoke, openColorPop, OVERLAY_COLORS, parseTime, settings, t, textsReady, toast, TXT_READY, VE } from "./videoCore.js";
 import { deleteOp, extraClipCount, opOf, opsOf, overlayLabelKey, overlayName, pushOp, pushReplacing, removeOps, updateNudgeHint } from "./videoOps.js";
 import { keptSegments, renderRegions, speedRate } from "./videoTimeline.js";
+import { noteFfmpeg } from "./videoExport.js";
 import { showPanel } from "./videoPanels.js";
 import { renderRects, snapRect } from "./videoPreview.js";
 
@@ -117,7 +118,7 @@ export async function addOverlay(kind) {
 
 // ---------------------------------------------------------------- add a video
 
-// At most EXTRA_CLIPS_MAX extra sources, each checked with ffprobe once up front, so an
+// At most EXTRA_CLIPS_MAX extra sources, each checked with ffmpeg once up front, so an
 // unreadable file is rejected right away with the same wording an export failure uses.
 async function pickExtraVideo() {
   if (extraClipCount() >= EXTRA_CLIPS_MAX) {
@@ -135,6 +136,7 @@ async function pickExtraVideo() {
     return { path, probe };
   } catch (err) {
     if (VE.loadGen !== gen) return null;
+    noteFfmpeg(err);
     const { message } = parseFfmpegError(err, t);
     toast(message);
     return null;
@@ -745,6 +747,8 @@ export function renderOverlayEditor() {
         if (!overlayStillInEditor(op, gen)) return;
         commitOverlay(op, { path, hasAudio: !!probe.has_audio, videoDurationMs: Number(probe.duration_ms) || 0, rotQuarters: Number(probe.rotation_quarters) || 0, missing: false });
       } catch (err) {
+        if (!overlayStillInEditor(op, gen)) return;
+        noteFfmpeg(err);
         const { message } = parseFfmpegError(err, t);
         toast(message);
       }

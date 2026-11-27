@@ -1219,7 +1219,7 @@ export default {
     expertResetGroupDone: "Categorie resetată",
     ffmpegDownloadAction: "Descarcă ffmpeg",
     ffmpegOfferTitle: "Descarci ffmpeg?",
-    ffmpegOfferMsg: "ffmpeg este necesar pentru exportul video și conversia formatelor. {app} ar descărca build-ul oficial gyan.dev (~106 MB, licență GPL) de pe github.com/GyanD/codexffmpeg. Este opțional și are loc doar cu acordul tău: nimic nu se descarcă automat.",
+    ffmpegOfferMsg: "Această funcție video are nevoie de ffmpeg. {app} ar descărca build-ul oficial gyan.dev (~106 MB, licență GPL) de pe github.com/GyanD/codexffmpeg. Este opțional și are loc doar cu acordul tău: nimic nu se descarcă automat.",
     ffmpegOfferConfirm: "Descarcă",
     ffmpegFoundMsg: "ffmpeg găsit: {path}",
     ffmpegDownloading: "Se descarcă… {pct}% (clic pentru a anula)",

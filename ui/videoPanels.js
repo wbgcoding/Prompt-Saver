@@ -1,9 +1,8 @@
 // Video editor: the side panels and their wiring.
-import { ffmpegDownloadActive, fillVideoFormatSelect, makeHoldOrTapToggle, numberField, runFfmpegDownload } from "./floatShared.js";
+import { ffmpegDownloadActive, fillVideoFormatSelect, makeHoldOrTapToggle, numberField, requestFfmpegDownload } from "./floatShared.js";
 import { errMessageLogged } from "./errors.js";
 import { insertWinButtons, wireWinButtons } from "./winButtons.js";
 import { attachSelectPicker } from "./selectpop.js";
-import { confirmDialog } from "./dialog.js";
 import { stripFormatExt } from "./exportName.js";
 import { exportFormat, exportQuality, effectiveSize } from "./videoGraph.js";
 import { destPath, winPath, applyExportGate, updateExportNote, startExport, requestExportCancel, noteFfmpeg } from "./videoExport.js";
@@ -25,32 +24,19 @@ function reloadCurrentSource() {
 }
 $("ve-ffmpeg-get").addEventListener("click", async (e) => {
   const btn = e.currentTarget;
-  // A click on the running download cancels it; a new one asks first, like the expert menu.
-  if (!ffmpegDownloadActive()) {
-    const ok = await confirmDialog({
-      title: t("ffmpegOfferTitle"),
-      message: t("ffmpegOfferMsg"),
-      confirmLabel: t("ffmpegOfferConfirm"),
-      cancelLabel: t("cancel"),
-      danger: false,
-    });
-    if (!ok) return;
-    await invoke("grant_ffmpeg_download_consent").catch(() => {});
+  if (ffmpegDownloadActive()) {
+    invoke("cancel_ffmpeg_download").catch(() => {});
+    return;
   }
-  runFfmpegDownload(btn, {
-    t,
-    onDone: async () => {
-      VE.ffmpeg = true;
-      $("ve-ffmpeg-warn").classList.add("hidden");
-      applyExportGate();
-      $("ve-still").disabled = false;
-      toast(t("ffmpegDownloadDone"));
-      // Unexported edits stay: a reload would wipe them, and the strip and waveforms are all that
-      // were waiting for ffmpeg.
-      if (VE.ops.length && VE.dirty) { loadStrip(); scheduleWaves(); } else await reloadCurrentSource();
-    },
-    onError: (err) => toast(errMessageLogged(err, t, "video")),
-  });
+  const ready = await requestFfmpegDownload(t, (err) => toast(errMessageLogged(err, t, "video")), btn);
+  if (!ready) return;
+  VE.ffmpeg = true;
+  $("ve-ffmpeg-warn").classList.add("hidden");
+  applyExportGate();
+  $("ve-still").disabled = false;
+  toast(t("ffmpegDownloadDone"));
+  // Reloading would erase edits made while the download was running.
+  if (VE.ops.length && VE.dirty) { loadStrip(); scheduleWaves(); } else await reloadCurrentSource();
 });
 
 export function showPanel(id) {

@@ -1,0 +1,18 @@
+Input #0, matroska,webm, from 'tagged.mkv':
+  Metadata:
+    ENCODER         : Lavf63.16.100
+  Duration: 00:00:01.01, start: 0.000000, bitrate: 180 kb/s
+  Stream #0:0: Video: h264 (High), yuv420p(tv, progressive), 64x48 [SAR 1:1 DAR 4:3], 23.98 fps, 23.98 tbr, 1k tbn
+    Metadata:
+      ENCODER         : Lavc63.24.100 libx264
+      ROTATE          : 90
+      DURATION        : 00:00:01.001000000
+  Stream #0:1: Audio: opus, 48000 Hz, mono, fltp (default)
+    Metadata:
+      ENCODER         : Lavc63.24.100 libopus
+      DURATION        : 00:00:01.008000000
+  Stream #0:2: Audio: opus, 48000 Hz, mono, fltp
+    Metadata:
+      ENCODER         : Lavc63.24.100 libopus
+      DURATION        : 00:00:01.008000000
+At least one output file must be specified

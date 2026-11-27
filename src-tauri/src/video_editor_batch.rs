@@ -52,7 +52,7 @@ pub(crate) fn run_batch_job_blocking(
 }
 
 // Counts the audio streams of a file from ffmpeg's own stream listing, so the batch needs no
-// ffprobe. 0 when the file cannot be read.
+// ffmpeg. 0 when the file cannot be read.
 pub(crate) fn count_audio_streams(ffmpeg: &Path, src: &Path) -> usize {
     use std::os::windows::process::CommandExt;
     let mut cmd = std::process::Command::new(ffmpeg);
