@@ -434,3 +434,28 @@ fn a_leftover_that_cannot_be_removed_stays_pending_until_a_later_save() {
     drop(conn);
     let _ = fs::remove_dir_all(&dir);
 }
+
+// An import replaces the rows, so the leftover of a refused startup write must not outlive it.
+#[test]
+fn an_import_drops_the_leftovers_of_the_halves_it_wrote() {
+    let _turn = persist_guard();
+    let dir = persist_dir("leftover-import");
+    let (mut conn, written) = db_with_rows(&dir, 3);
+    assert!(write_sealed_json(&dir.join("prompts.json"), &numbered_prompts(2)));
+    assert!(write_sealed_json(&dir.join("settings.json"), &Settings::default()));
+    let (_, _, _, startup) = plan_for(&dir, numbered_prompts(3));
+    conn.busy_timeout(Duration::ZERO).unwrap();
+    let blocker = lock_writes(&dir);
+    let failures = apply_startup_writes(&dir, &mut conn, &written, startup, true);
+    assert_eq!(failures.len(), 2);
+    drop(blocker);
+
+    drop_imported_leftovers(&dir, false, true);
+    assert!(dir.join("prompts.json").is_file() && !dir.join("settings.json").exists());
+    drop_imported_leftovers(&dir, true, false);
+    assert!(!dir.join("prompts.json").exists());
+    let (_, _, _, startup) = plan_for(&dir, numbered_prompts(3));
+    assert!(startup.prompts_fallback.is_none() && startup.settings_fallback.is_none(), "nothing is reconciled over the import");
+    drop(conn);
+    let _ = fs::remove_dir_all(&dir);
+}

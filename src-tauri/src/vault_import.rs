@@ -211,6 +211,17 @@ pub(crate) fn save_import(app: &AppHandle, store: &Store, write_prompts: bool, w
     save_import_with(app, store, (write_prompts, write_settings, replace_prompts), |_| Ok(()))
 }
 
+// The import replaced the rows of the halves it wrote, so a leftover file whose startup write was
+// refused is stale now: left behind, the next launch would reconcile it over the imported rows.
+pub(crate) fn drop_imported_leftovers(dir: &Path, write_prompts: bool, write_settings: bool) {
+    if write_prompts {
+        drop_saved_leftovers(dir, &["prompts", "trash"]);
+    }
+    if write_settings {
+        drop_saved_leftovers(dir, &["settings"]);
+    }
+}
+
 // `save_import` with a step that joins the prompt-rows transaction (see `db_write_import_with`).
 pub(crate) fn save_import_with(
     app: &AppHandle,
@@ -246,6 +257,7 @@ pub(crate) fn save_import_with(
         SETTINGS_DELAY.discard();
         persist_report_ok(app, "settings");
     }
+    drop_imported_leftovers(&dir, write_prompts, write_settings);
     if write_prompts {
         spawn_sync_write_all(app, store); // Prompt-folders-as-Markdown, only once the rows are committed
     }
