@@ -34,7 +34,7 @@ Coming from 2.x: update to 3.1 first, because data from before 3.0 is no longer 
 - **Fonts** are cut down to six; a font you picked before is replaced by one of them.
 - **Theme editor** takes an accent and a background color, and the other colors follow.
 - **High-contrast mode** of Windows is followed, and text is never smaller than 12 px.
-- **Windows text size** is followed by the main window and the camera.
+- **Windows text size** is followed by every window.
 - **Dragging a prompt out** into another app starts with Alt held.
 - **Passwords** need at least 15 characters.
 - **Welcome tour** is three short hints.
