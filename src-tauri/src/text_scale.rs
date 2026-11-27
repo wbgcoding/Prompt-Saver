@@ -1,6 +1,7 @@
 use super::*;
 use tauri::Listener;
 use std::collections::BTreeMap;
+use std::time::Instant;
 
 // The Windows "Text size" setting (Settings > Accessibility > Text size) as a factor, 1.0 being
 // 100 %. The UI turns it into the root font size (`--text-scale` on the page root, see the
@@ -42,6 +43,9 @@ const ZOOM_PROBE_EVENT: &str = "text-zoom-probe";
 
 // Per window label: the zoom the app wants, and the webview zoom set to get it.
 static WINDOW_ZOOMS: Mutex<BTreeMap<String, (f64, f64)>> = Mutex::new(BTreeMap::new());
+// When each window was last set to a zoom, and how long a measurement after that is not trusted.
+static ZOOM_SET_AT: Mutex<BTreeMap<String, Instant>> = Mutex::new(BTreeMap::new());
+const ZOOM_SETTLE: Duration = Duration::from_millis(1000);
 // What the engine multiplies onto the webview zoom (1.0 when it adds nothing), as bits.
 static ENGINE_ZOOM_BITS: AtomicU64 = AtomicU64::new(0x3FF0_0000_0000_0000);
 
@@ -70,10 +74,25 @@ pub(crate) fn zoom_probe_script() -> &'static str {
 pub(crate) fn set_wanted_zoom<R: tauri::Runtime>(win: &tauri::WebviewWindow<R>, wanted: f64) -> Result<(), String> {
     let applied = (wanted / engine_zoom()).clamp(WEBVIEW_ZOOM_MIN, WEBVIEW_ZOOM_MAX);
     win.set_zoom(applied).map_err(|e| e.to_string())?;
-    if let Ok(mut zooms) = WINDOW_ZOOMS.lock() {
-        zooms.insert(win.label().to_string(), (wanted, applied));
-    }
+    note_zoom_set(win.label(), wanted, applied);
     Ok(())
+}
+
+// Remember what a window was set to and when: the page's own zoom follows a moment later, so a
+// report that was already on its way (or measured before the change took hold) must not be
+// mistaken for the result.
+pub(crate) fn note_zoom_set(label: &str, wanted: f64, applied: f64) {
+    if let Ok(mut zooms) = WINDOW_ZOOMS.lock() {
+        zooms.insert(label.to_string(), (wanted, applied));
+    }
+    if let Ok(mut at) = ZOOM_SET_AT.lock() {
+        at.insert(label.to_string(), Instant::now());
+    }
+}
+
+// True while the last zoom change of a window is too recent for a measurement to count.
+pub(crate) fn zoom_still_settling(label: &str) -> bool {
+    ZOOM_SET_AT.lock().ok().and_then(|at| at.get(label).map(|t| t.elapsed() < ZOOM_SETTLE)).unwrap_or(false)
 }
 
 // A window reported its measured zoom: correct the webview zoom when it is off the wanted one.
@@ -81,6 +100,15 @@ fn handle_zoom_probe(app: &AppHandle, label: &str, dpr: f64) {
     let Some(win) = app.get_webview_window(label) else { return };
     let scale = win.scale_factor().unwrap_or(1.0);
     if !(scale > 0.0 && dpr.is_finite() && dpr > 0.0) {
+        return;
+    }
+    if zoom_still_settling(label) {
+        // Measure again once it has settled instead of acting on this one.
+        let again = win.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(ZOOM_SETTLE + Duration::from_millis(300));
+            let _ = again.eval(zoom_probe_script());
+        });
         return;
     }
     let measured = dpr / scale;
@@ -91,9 +119,13 @@ fn handle_zoom_probe(app: &AppHandle, label: &str, dpr: f64) {
     ENGINE_ZOOM_BITS.store((measured / applied).to_bits(), Ordering::Relaxed);
     let fixed = corrected_webview_zoom(applied, measured, wanted);
     if win.set_zoom(fixed).is_ok() {
-        if let Ok(mut zooms) = WINDOW_ZOOMS.lock() {
-            zooms.insert(label.to_string(), (wanted, fixed));
-        }
+        note_zoom_set(label, wanted, fixed);
+        // Check the result once the change has taken hold.
+        let check = win.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(ZOOM_SETTLE + Duration::from_millis(300));
+            let _ = check.eval(zoom_probe_script());
+        });
     }
 }
 

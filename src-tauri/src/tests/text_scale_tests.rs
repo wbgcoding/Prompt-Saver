@@ -87,3 +87,11 @@ fn the_zoom_probe_asks_the_page_for_its_pixel_ratio() {
     let s = zoom_probe_script();
     assert!(s.contains("devicePixelRatio") && s.contains("text-zoom-probe"));
 }
+
+#[test]
+fn a_window_just_set_to_a_zoom_is_not_measured_until_it_settles() {
+    assert!(!zoom_still_settling("settle-test-window"));
+    note_zoom_set("settle-test-window", 1.0, 0.67);
+    assert!(zoom_still_settling("settle-test-window"));
+    assert!(!zoom_still_settling("another-settle-test-window"));
+}
