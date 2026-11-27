@@ -110,6 +110,7 @@ mod tray_pills;
 mod media_manager;
 mod timer;
 mod placeholders;
+mod fonts_tests;
 #[cfg(windows)]
 mod win_windows;
 mod http_client;

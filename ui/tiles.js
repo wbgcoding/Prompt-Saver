@@ -3,7 +3,7 @@ import { assignDrag, assignMemberDrag, assignSettings, convertFileSrc, drag, DRA
 import { BUBBLE_MS, dblClickMs } from "./copyDefaults.js";
 import { applyChainToTile, chainMode, toggleChainPick } from "./chain.js";
 import { applyVideoPrefs, buildMediaBar, mediaKind } from "./media.js";
-import { fitText, FONTS } from "./fonts.js";
+import { fitText, fontStack } from "./fonts.js";
 import { FLAG_GATES } from "./expertConfig.js";
 import { applyCopySizeLevel, dragOutModKey, fileUri, rotateBadgeLabel } from "./floatShared.js";
 import { activeView, clearViewDropHover, dropTilesOnView, gridKeyOf, layoutOf, openGridSizeFor, openMiniMenu, renderGrid, resolveViewDropTarget, updateViewDropHover, viewsContaining } from "./views.js";
@@ -460,7 +460,7 @@ export function buildTile(p) {
   name.className = "tile-name";
   name.textContent = p.name;
   // Per-tile style overrides (0 = follow settings, 1 = auto-fit, else fixed).
-  if (p.font) name.style.fontFamily = FONTS[p.font] || "";
+  if (p.font) name.style.fontFamily = fontStack(p.font, "");
   if (p.font_size === 1) {
     tile.dataset.fitMode = "auto";
   } else if (p.font_size > 1) {

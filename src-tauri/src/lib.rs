@@ -63,6 +63,9 @@ use store::*;
 #[cfg(windows)]
 mod store_crypt;
 
+mod fonts;
+use fonts::*;
+
 mod theme;
 use theme::*;
 

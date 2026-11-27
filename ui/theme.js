@@ -3,7 +3,7 @@ import { $, assignCOLORS, assignSettings, CLEAR_SVG, closeColorPop, DEFAULT_COLO
 import { themeColorScheme } from "./floatShared.js";
 import { renderLibrary } from "./library.js";
 import { isHistoryTabOpen, renderJournal } from "./journal.js";
-import { FONTS } from "./fonts.js";
+import { fontStack } from "./fonts.js";
 import { fitCache } from "./tiles.js";
 import { confirmDialog } from "./dialog.js";
 import { attachSelectPicker } from "./selectpop.js";
@@ -113,7 +113,7 @@ export function refreshColorUI() {
 
 export function applyTileStyle() {
   const root = document.documentElement.style;
-  root.setProperty("--tile-font", FONTS[settings.tile_font] || FONTS.system);
+  root.setProperty("--tile-font", fontStack(settings.tile_font));
   // tile_size 0 = auto-fit (per-tile, handled after every grid render).
   root.setProperty("--tile-size", `${settings.tile_size || 15}px`);
   fitCache.clear(); // font metrics changed -> cached fit sizes are stale

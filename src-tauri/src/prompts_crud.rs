@@ -535,7 +535,7 @@ pub(crate) async fn update_prompt(
                 }
                 p.caption = edited_aux_field(p, &original.caption, caption, secret_key.as_deref());
                 if let Some(cs) = caption_size { p.caption_size = clamp_caption_size(cs); }
-                if let Some(f) = font { p.font = f; }
+                if let Some(f) = font { p.font = canonical_font(&f); }
                 if let Some(fs) = font_size {
                     p.font_size = clamp_font_size(fs);
                 }

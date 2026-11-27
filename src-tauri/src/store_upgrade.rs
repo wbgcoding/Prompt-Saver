@@ -123,6 +123,7 @@ pub(crate) fn migrate_prompts(prompts: &mut [Prompt]) {
         if !p.image.is_empty() && !p.copy_image && (p.text.is_empty() || p.text == p.name) {
             p.copy_image = true;
         }
+        p.font = canonical_font(&p.font);
         upgrade_prompt_placeholders(p);
     }
 }
@@ -152,6 +153,7 @@ pub(crate) fn upgrade_history_placeholders(conn: &mut Connection, trash: &mut [P
     let mut changed = db_upgrade_version_rows(conn)?;
     for p in trash {
         let before = (p.text.clone(), p.variants.clone());
+        p.font = canonical_font(&p.font);
         upgrade_prompt_placeholders(p);
         if before != (p.text.clone(), p.variants.clone()) {
             changed += 1;

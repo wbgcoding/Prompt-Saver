@@ -85,6 +85,11 @@ impl Settings {
         for k in removed_ui_text_keys() {
             self.ui_texts.remove(*k);
         }
+        // The font list shrank to six: a stored font that is gone becomes the closest kept one.
+        self.tile_font = match canonical_font(&self.tile_font).as_str() {
+            "" => default_tile_font(),
+            key => key.to_string(),
+        };
         if !self.retention_defaults_v2 {
             for k in ["historyDays", "recordingRetentionDays"] {
                 self.ui_values.entry(k.to_string()).or_insert(0.0);

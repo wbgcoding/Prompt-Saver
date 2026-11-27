@@ -347,7 +347,10 @@ pub(crate) fn announce_language(app: &AppHandle, resolved: &str) {
 pub(crate) fn set_tile_style(app: AppHandle, state: State<Db>, font: String, size: u32) {
     {
         let mut store = lock(&state);
-        store.settings.tile_font = font;
+        store.settings.tile_font = match canonical_font(&font).as_str() {
+            "" => default_tile_font(),
+            key => key.to_string(),
+        };
         store.settings.tile_size = if size == 0 { 0 } else { size.clamp(10, 40) };
         save_settings(&app, &store.settings);
     }

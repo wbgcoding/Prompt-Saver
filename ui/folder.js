@@ -2,7 +2,7 @@
 // clicking it grows THIS window into a grid of the member pills.
 // One window per folder keeps z-order and focus as simple as a single pill's. All geometry
 // (side, edge flipping, DPI) is decided in the backend, which knows the monitors.
-import { FONTS, fitText } from "./fonts.js";
+import { fitText, fontStack } from "./fonts.js";
 import { applyFloatTheme, inkForColor, onInkChange } from "./floattheme.js";
 import { mediaKind } from "./media.js";
 import { APP_NAME } from "./brand.js";
@@ -437,7 +437,7 @@ function applyTexts(s) {
 }
 
 function applyPrefs(s) {
-  document.body.style.fontFamily = FONTS[s.tile_font] || FONTS.system;
+  document.body.style.fontFamily = fontStack(s.tile_font);
   copyPrefs = readCopyPrefs(s);
   dragOutOn = s.ui_flags?.dragOut === true;
   dragOutMod = dragOutModKey(s.ui_texts?.dragOutModifier);
