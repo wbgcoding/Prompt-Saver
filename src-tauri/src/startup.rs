@@ -15,7 +15,6 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
             }));
     }
     sweep_stale_temp_files(); // crash/abnormal-exit leftovers from a previous run
-    remove_old_temp_pdfium(); // pdfium copies an earlier version unpacked into the temp folder
     // Registered in the canonical dir (never the "datapath" redirect, which demo mode flips) so
     // the demo start arguments can tell a real second running instance (see
     // other_instance_running).

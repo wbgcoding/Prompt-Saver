@@ -9,8 +9,7 @@
 ## Build and test
 
 You need Windows 10 or 11, Node.js, the Rust MSVC toolchain at the `rust-version` in
-`src-tauri/Cargo.toml`, and `src-tauri/pdfium.dll` from
-[pdfium-binaries](https://github.com/bblanchon/pdfium-binaries).
+`src-tauri/Cargo.toml`.
 
 ```bat
 npm ci

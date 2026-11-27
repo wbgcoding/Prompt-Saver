@@ -2,10 +2,6 @@
 
 Requirements: [Node.js](https://nodejs.org), [Rust](https://rustup.rs) (MSVC toolchain).
 
-PDF previews are rendered by PDFium, which is compiled into the exe. Download
-`pdfium.dll` (x64) from [pdfium-binaries](https://github.com/bblanchon/pdfium-binaries/releases)
-and put it in `src-tauri/` before building, since the build fails without it.
-
 Local speech recognition is whisper.cpp compiled into the exe. Its bindings need libclang: set `LIBCLANG_PATH` to the folder holding `libclang.dll` (an LLVM install's `bin`), or place that folder at `.tools/libclang/bin` in the repo (gitignored, `build.bat` finds it there), and have CMake on the PATH (Visual Studio ships it).
 
 Video export/conversion shells out to ffmpeg, which the installer ships as a
@@ -70,7 +66,7 @@ point the app's data folder at it, or copy the file next to the portable exe.
 
 ## Tech stack
 
-[Tauri 2](https://tauri.app) (Rust backend, WebView2 frontend) · vanilla HTML/CSS/JS, no bundler, no framework · SQLite store · `arboard` (clipboard), `rfd` (native dialogs), `pdfium-render` (PDF previews), `winreg` (autostart), `windows` (on-device OCR, WASAPI audio), `zip` (ffmpeg/ffprobe download extraction).
+[Tauri 2](https://tauri.app) (Rust backend, WebView2 frontend) · vanilla HTML/CSS/JS, no bundler, no framework · SQLite store · `arboard` (clipboard), `rfd` (native dialogs), `winreg` (autostart), `windows` (PDF previews, on-device OCR, WASAPI audio), `zip` (ffmpeg/ffprobe download extraction).
 
 Third-party components and their licenses: [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md)
 

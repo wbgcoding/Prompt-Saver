@@ -2,7 +2,7 @@
 
 This file is generated at build time from the real dependency manifests (`cargo tree` for the Rust crates, `cargo metadata` for their licenses, plus the hand-maintained non-Rust parts) so it can never drift from what actually ships. Do not edit it by hand; edit `src-tauri/third-party-manual.json` or the crate dependencies instead, then rebuild. The same list is shown in the app itself, in About > Third-party licenses.
 
-224 components are listed below, one row per name, sorted by name; a name that ships in several versions lists them all.
+214 components are listed below, one row per name, sorted by name; a name that ships in several versions lists them all.
 
 | Name | Version | License |
 |---|---|---|
@@ -21,12 +21,10 @@ This file is generated at build time from the real dependency manifests (`cargo 
 | brotli | 9.0.0 | BSD-3-Clause AND MIT |
 | brotli-decompressor | 6.0.1 | BSD-3-Clause/MIT |
 | bytemuck | 1.25.2 | Zlib OR Apache-2.0 OR MIT |
-| byteorder | 1.5.0 | Unlicense OR MIT |
 | byteorder-lite | 0.1.0 | Unlicense OR MIT |
 | bytes | 1.12.1 | MIT |
 | cfb | 0.14.0 | MIT |
 | cfg-if | 1.0.5 | MIT OR Apache-2.0 |
-| chrono | 0.4.45 | MIT OR Apache-2.0 |
 | clipboard-win | 5.4.3 | BSL-1.0 |
 | cmov | 0.5.4 | Apache-2.0 OR MIT |
 | color_quant | 1.1.0 | MIT |
@@ -84,19 +82,16 @@ This file is generated at build time from the real dependency manifests (`cargo 
 | image-webp | 0.2.4 | MIT OR Apache-2.0 |
 | indexmap | 2.14.2 | Apache-2.0 OR MIT |
 | infer | 0.22.0 | MIT |
-| itertools | 0.15.0 | MIT OR Apache-2.0 |
 | itoa | 1.0.18 | MIT OR Apache-2.0 |
 | jpeg-encoder | 0.7.1 | (MIT OR Apache-2.0) AND IJG |
 | json-patch | 4.2.0 | MIT/Apache-2.0 |
 | jsonptr | 0.7.1 | MIT OR Apache-2.0 |
 | keyboard-types | 0.7.0, 0.8.3 | MIT OR Apache-2.0 |
 | libc | 0.2.191 | MIT OR Apache-2.0 |
-| libloading | 0.9.0 | ISC |
 | libsqlite3-sys | 0.39.1 | MIT |
 | litemap | 0.8.3 | Unicode-3.0 |
 | lock_api | 0.4.14 | MIT OR Apache-2.0 |
 | log | 0.4.34 | MIT OR Apache-2.0 |
-| maybe-owned | 0.3.4 | MIT OR Apache-2.0 |
 | memchr | 2.8.3 | Unlicense OR MIT |
 | mime | 0.3.17 | MIT OR Apache-2.0 |
 | miniz_oxide | 0.8.9, 0.9.1 | MIT OR Zlib OR Apache-2.0 |
@@ -110,13 +105,11 @@ This file is generated at build time from the real dependency manifests (`cargo 
 | parking_lot | 0.12.5 | MIT OR Apache-2.0 |
 | parking_lot_core | 0.9.12 | MIT OR Apache-2.0 |
 | password-hash | 0.6.1 | MIT OR Apache-2.0 |
-| pdfium-render | 0.9.5 | MIT OR Apache-2.0 |
 | percent-encoding | 2.3.2 | MIT OR Apache-2.0 |
 | phc | 0.6.1 | Apache-2.0 OR MIT |
 | phf | 0.13.1 | MIT |
 | phf_shared | 0.13.1 | MIT |
 | pin-project-lite | 0.2.17 | Apache-2.0 OR MIT |
-| piston-float | 1.0.1 | MIT |
 | plist | 1.10.3 | MIT |
 | png | 0.18.1 | MIT OR Apache-2.0 |
 | potential_utf | 0.1.6 | Unicode-3.0 |
@@ -182,11 +175,9 @@ This file is generated at build time from the real dependency manifests (`cargo 
 | ureq-proto | 0.7.1 | MIT OR Apache-2.0 |
 | url | 2.5.9 | MIT OR Apache-2.0 |
 | urlpattern | 0.6.0 | MIT |
-| utf16string | 0.2.0 | MIT OR Apache-2.0 |
 | utf8-zero | 0.8.1 | MIT OR Apache-2.0 |
 | utf8_iter | 1.0.4 | Apache-2.0 OR MIT |
 | uuid | 1.29.0 | Apache-2.0 OR MIT |
-| vecmath | 1.0.0 | MIT |
 | walkdir | 2.5.0 | Unlicense/MIT |
 | web-time | 1.1.0 | MIT OR Apache-2.0 |
 | webpki-roots | 1.0.11 | CDLA-Permissive-2.0 |
@@ -224,7 +215,6 @@ This file is generated at build time from the real dependency manifests (`cargo 
 | zmij | 1.0.23 | MIT |
 | zune-core | 0.5.3 | MIT OR Apache-2.0 OR Zlib |
 | zune-jpeg | 0.5.15 | MIT OR Apache-2.0 OR Zlib |
-| PDFium | bblanchon/pdfium-binaries (pinned) | BSD-3-Clause |
 | SQLite | bundled via the rusqlite crate | Public Domain |
 | FFmpeg | 9.1 (gyan.dev essentials build) | GPL-3.0-or-later |
 | whisper.cpp | 1.8.3 (built in through the whisper-rs-sys crate) | MIT |
@@ -233,7 +223,6 @@ This file is generated at build time from the real dependency manifests (`cargo 
 
 ## Notes
 
-- **PDFium** (BSD-3-Clause): Compiled into the executable and unpacked to a temporary folder the first time a PDF preview is rendered. Source: https://github.com/bblanchon/pdfium-binaries
 - **SQLite** (Public Domain): https://www.sqlite.org/copyright.html
 - **FFmpeg** (GPL-3.0-or-later): Runs as a separate subprocess, never linked into this executable. The installer ships ffmpeg.exe and ffprobe.exe directly, together with its license text (ffmpeg-LICENSE); the portable build is not shipped with it and instead downloads it on first need, only with your explicit consent, from https://github.com/GyanD/codexffmpeg/releases/tag/9.1. Corresponding source for this build: that release page links it; the upstream tag is https://github.com/FFmpeg/FFmpeg/tree/n9.1 and the source archive is https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz
 - **whisper.cpp** (MIT): Compiled into the executable as the local speech recognition engine (CPU only, no network). Source: https://github.com/ggml-org/whisper.cpp

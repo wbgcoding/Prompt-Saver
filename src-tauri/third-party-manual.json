@@ -1,12 +1,5 @@
 [
   {
-    "name": "PDFium",
-    "version": "bblanchon/pdfium-binaries (pinned)",
-    "license": "BSD-3-Clause",
-    "licenseId": "BSD-3-Clause",
-    "note": "Compiled into the executable and unpacked to a temporary folder the first time a PDF preview is rendered. Source: https://github.com/bblanchon/pdfium-binaries"
-  },
-  {
     "name": "SQLite",
     "version": "bundled via the rusqlite crate",
     "license": "Public Domain",
