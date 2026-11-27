@@ -627,7 +627,7 @@ button.tag-chip:hover { border-color: var(--accent); }
 #theme-modal.overlay { z-index: 68; }
 /* The colour list scrolls inside the dialog so Cancel/Save stay reachable at any
    window height (a shrinking flex child would otherwise spill over them). */
-#theme-modal .modal { width: min(680px, 94vw); overflow: hidden; }
+#theme-modal .modal { width: min(48.5714286rem, 94vw); overflow: hidden; }
 .theme-edit-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
 #theme-modal .modal-actions {
   flex: 0 0 auto;

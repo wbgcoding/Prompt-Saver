@@ -173,12 +173,12 @@
 }
 /* Release notes need a little more width than a plain confirm dialog: their tables
    and headings would otherwise wrap after every other word. */
-#update-modal .modal { width: min(580px, 94vw); }
+#update-modal .modal { width: min(41.4285714rem, 94vw); }
 /* About dialog: logo, name, version, copyright, all centered like a splash,
    then a full-width column of ghost link buttons above a single primary
    Close. Wide enough that the longest locale never wraps a button label. */
-.modal.about-box { max-width: min(460px, 92vw); }
-.modal.about-box.licenses-open { width: min(640px, 92vw); max-width: min(640px, 92vw); }
+.modal.about-box { max-width: min(32.8571429rem, 92vw); }
+.modal.about-box.licenses-open { width: min(45.7142857rem, 92vw); max-width: min(45.7142857rem, 92vw); }
 .about-body { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
 .about-logo { width: 64px; height: 64px; }
 .about-name { font-size: 1.14285714rem; font-weight: 700; }
@@ -467,7 +467,7 @@
 .lib-thumb { cursor: zoom-in; }
 /* Two fields side by side, one under the other once they no longer fit. */
 .two-col { display: flex; flex-wrap: wrap; gap: 8px; }
-.two-col .field { flex: 1 1 150px; min-width: 0; }
+.two-col .field { flex: 1 1 10.7142857rem; min-width: 0; }
 /* Top settings selects laid out three across. `minmax(0, …)`, not `1fr`: a plain 1fr
    track cannot shrink below its content, so the row overflowed the dialog and the
    controls on the right were clipped out of reach. */
