@@ -77,7 +77,7 @@ const SEED = {
     failed: "This window can't be captured. Try a region or another window.",
     pick: "Click to copy the color · scroll or +/- to zoom · arrow keys move one pixel · ESC to cancel",
     pickFailed: "Couldn't copy the color. Try picking again.",
-    ocrNoLang: "No OCR language is installed. Open Manage languages in the expert menu, then try again.",
+    ocrNoLang: "No OCR language is installed. Open “Manage text recognition languages” in the expert menu, then try again.",
     recHint: "Drag a region · click a window to record · ESC to cancel",
   },
   de: {
@@ -85,7 +85,7 @@ const SEED = {
     failed: "Dieses Fenster kann nicht aufgenommen werden. Versuche einen Bereich oder ein anderes Fenster.",
     pick: "Klicken kopiert die Farbe · Scrollen oder +/- zoomt · Pfeiltasten bewegen ein Pixel · ESC zum Abbrechen",
     pickFailed: "Farbe konnte nicht kopiert werden. Bitte erneut versuchen.",
-    ocrNoLang: "Es ist keine OCR-Sprache installiert. Öffne Sprachen verwalten im Expertenmenü und versuche es erneut.",
+    ocrNoLang: "Es ist keine OCR-Sprache installiert. Öffne „Sprachen der Texterkennung verwalten“ im Expertenmenü und versuche es erneut.",
     recHint: "Bereich ziehen · Fenster zum Aufnehmen anklicken · ESC zum Abbrechen",
   },
 };
