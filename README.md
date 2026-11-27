@@ -9,6 +9,7 @@ A local, offline prompt manager for Windows. No account, no cloud, no telemetry.
 [![Latest release](https://img.shields.io/github/v/release/wbgcoding/Prompt-Saver?label=download&color=3b82f6)](../../releases/latest)
 ![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078d4)
 ![Installer size](https://img.shields.io/badge/installer-~10%20MB-8b5cf6)
+![License](https://img.shields.io/badge/license-non--commercial-f59e0b)
 
 ![Prompt Saver](docs/screenshot.png)
 
@@ -22,6 +23,8 @@ A local, offline prompt manager for Windows. No account, no cloud, no telemetry.
 - **Always within reach**: pin prompts as floating buttons that stay on top of every other window.
 - **Yours alone**: everything lives in a local file. The app only goes online for things you allow, such as the update check or voice input.
 
+Prompt Saver is made for anyone who reuses the same texts again and again: prompts for AI chats, email replies, code snippets, support answers or checklists.
+
 ## Main features
 
 - **Grid and views**: place tiles freely on a grid per view, drag them anywhere, keep several views in tabs.
@@ -32,10 +35,53 @@ A local, offline prompt manager for Windows. No account, no cloud, no telemetry.
 - **Quick launcher and hotkeys**: a global search window, per-prompt hotkeys and a tray menu.
 - **Images, files and video**: keep pictures, GIFs, PDFs and videos as tiles, with previews.
 - **Screenshots and screen recording**: capture, record and edit, with on-device text recognition.
+- **Voice input**: dictate into the composer, online through Windows or fully offline through Whisper.
 - **Themes and 12 languages**: built-in and custom themes, fonts, scaling, auto-detected language.
 - **Backups, versions and import**: encrypted rotating backups, per-prompt versions, a Markdown folder sync.
 
 The full list is in [docs/features.md](docs/features.md); the in-app help explains every setting.
+
+## Quick start
+
+1. Download the installer or the portable exe from the [latest release](../../releases/latest) and start it.
+2. Type a prompt into the input line at the bottom and press **Save** (or Ctrl+Enter). It becomes a tile.
+3. Click the tile: the text is in your clipboard, ready to paste anywhere.
+4. Right-click a tile to edit it, give it a color, a hotkey or tags, or pin it as a floating button.
+5. Press **Ctrl+Alt+P** in any app to open the quick launcher, type a few letters and press Enter to copy.
+
+A short guided tour runs on the first start, and the **Help** button in the settings explains every feature.
+
+## Capture tools
+
+The camera and record buttons next to the input line turn the app into a small capture studio:
+
+- **Screenshots** of a region or a window, with an editor for arrows, shapes, text, step numbers, pixelation and cropping.
+- **Screen recording** of a window, a region or the whole screen to MP4, with system and microphone audio and a small control bar.
+- **Video editor** to trim, crop, speed up, fade and add text, image or key overlays, exported to MP4, WebM, GIF or AVI.
+- **Text recognition** that pulls text out of any screenshot or image, offline with Windows' own recognizer.
+
+The capture tools can be switched off as a whole if you only want the prompt manager.
+
+## Keyboard shortcuts
+
+| Keys | What it does |
+|---|---|
+| Ctrl+Alt+P | Open the quick launcher from any app (changeable) |
+| Ctrl+K | Search everything inside the app: prompts, history, attachments, settings and help |
+| Ctrl+Enter | Save the prompt in the input line |
+| Your own combination | Copy (and optionally paste) one prompt from anywhere |
+
+Settings → Hotkeys lists every combination and lets you change each one.
+
+## Privacy and your data
+
+- All prompts live in one local database, sealed with Windows' own per-account encryption.
+- Installed: the data sits in your AppData folder. Portable: it sits next to the exe, so the whole app fits on a USB stick.
+- Backups rotate automatically, are compressed and encrypted, and can carry a password of their own.
+- Single prompts can be marked confidential and get their own vault password.
+- No account, no telemetry. The app only goes online for the update check (switchable off) and for downloads you approve one by one: WebView2 if it is missing, ffmpeg for video export, a Whisper speech model.
+
+[PRIVACY.md](PRIVACY.md) lists exactly what the app sends where.
 
 ## Download
 
@@ -46,18 +92,42 @@ From the [latest release](../../releases/latest):
 | `Prompt.Saver_<version>_x64-setup.exe` | **Installer**: all users or current user only, optional shortcuts, upgrades in place |
 | `prompt-saver.exe` | **Portable**: one standalone exe, no installation, keeps its data next to itself |
 
-Both need the Microsoft WebView2 runtime (preinstalled on Windows 11 and current Windows 10). Each release also ships a `.sha256` file for the installer.
+Each release also ships a `.sha256` file for the installer. The app checks it before an update installs, and you can check it yourself:
+
+```powershell
+Get-FileHash .\Prompt.Saver_<version>_x64-setup.exe -Algorithm SHA256
+```
+
+## System requirements
+
+- Windows 10 or 11, 64-bit.
+- The Microsoft WebView2 runtime, preinstalled on Windows 11 and current Windows 10. If it is missing, the app offers the official installer on the first start.
+- Optional: a Windows language pack for text recognition and ffmpeg for video export. The app offers both when a feature needs them.
+
+## FAQ
+
+**Does it work without internet?**
+Yes. Everything except the optional downloads and the Windows online speech recognition works fully offline.
+
+**Can I move my prompts to another PC?**
+Yes. Settings → Export writes one backup file with prompts, views, layouts and colors; Import on the other PC reads it back. CSV, TXT and JSON exports are available for the texts alone.
+
+**Can I script it?**
+Yes. `prompt-saver.exe --help` lists commands to list, copy, add, edit, search, export and import prompts. See [docs/automation.md](docs/automation.md).
+
+**Can I use it at work?**
+Yes, as a tool in your own job or business, free of charge. What is not allowed is making money with the app itself, see the license below.
 
 ## More
 
 - [Features and usage](docs/features.md) · [Help](docs/help.md) · [Command line](docs/automation.md)
-- [Building from source](docs/building.md) · [Changelog](CHANGELOG.md)
-- [Privacy: what the app sends where](PRIVACY.md) · [Third-party licenses](THIRD-PARTY-NOTICES.md)
+- [Building from source](docs/building.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+- [Privacy: what the app sends where](PRIVACY.md) · [Security](SECURITY.md) · [Third-party licenses](THIRD-PARTY-NOTICES.md)
 
 ## License
 
-Anyone may download, use (privately and at work), modify and share Prompt Saver, modified versions included, free of charge.
-Only BGCoding may make money with it: selling it, charging for access, hosting or a service built on it, or bundling it in a paid product needs written permission.
-This is a source-available license, not OSI open source. See [LICENSE](LICENSE).
+Prompt Saver is free for everyone: download it, use it privately or at work, modify it and share it, modified versions included, as long as every copy stays free of charge and keeps the license.
+Making money with it is not allowed for anyone: no selling, no paid access, hosting or services built on it, no bundling in paid products, no advertising in it.
+This is a source-available, non-commercial license, not OSI open source. See [LICENSE](LICENSE).
 
 <p align="right">© 2026 BGCoding · Made with Claude</p>
