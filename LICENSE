@@ -3,33 +3,48 @@ Prompt Saver license
 © 2026 BGCoding. All rights reserved, except as stated below.
 
 The source is published so anyone can see what the app does with their data.
-This is a source-available license, not an open source license in the sense of
-the Open Source Initiative: money may be made with Prompt Saver only by BGCoding.
+This is a source-available, non-commercial license, not an open source license in
+the sense of the Open Source Initiative.
+
+1. What you may do
 
 Anyone may, free of charge and without asking:
 - download, install and use Prompt Saver, privately or at work, including as a
   tool in their own job or business;
 - copy it and share it with others, privately or publicly (for example in a
   public repository);
-- modify the source, build it, and share the modified version too,
+- modify the source, build it, and share the modified version too.
 
-as long as they keep this license and the copyright line with every copy, and
-clearly mark a modified version as changed.
+2. Conditions
 
-Nobody except BGCoding may, without prior written permission from BGCoding:
-- sell Prompt Saver or a modified version;
-- charge for access to it, for its download, for hosting it, or for a service
-  built on it;
-- bundle it in a paid product;
-- remove or change the copyright line or this license.
+Every copy and every modified version must:
+- be passed on free of charge;
+- keep this license and the copyright line unchanged;
+- be clearly marked as changed, if it was modified.
 
-Using Prompt Saver as a tool in your own work is allowed use. It does not count as
-making money with it. Selling Prompt Saver itself, or access to it, does.
+3. No commercial use
 
-All commercial rights stay solely with BGCoding. Anything you contribute to the
-project may be used commercially by BGCoding under these same terms.
+Nobody may make money with Prompt Saver or with a modified version. In particular,
+it is not allowed to:
+- sell it, or a modified version of it;
+- charge for access to it, for its download, for installing or hosting it;
+- offer a paid service that is built on it or that consists of providing it;
+- bundle it in a paid product or a paid package;
+- show advertising in it or in a modified version of it.
+
+Using Prompt Saver as a tool in your own work, for example to write texts or code
+you are paid for, is allowed. That is using the app, not making money with the
+app itself.
+
+4. Contributions
+
+Anything you contribute to the project is published under this same license.
+
+5. No warranty
 
 The software is provided "as is", without warranty of any kind. BGCoding is not
 liable for any damage arising from its use or from modified versions.
+
+6. Third-party components
 
 Third-party components keep their own licenses, see THIRD-PARTY-NOTICES.md.
