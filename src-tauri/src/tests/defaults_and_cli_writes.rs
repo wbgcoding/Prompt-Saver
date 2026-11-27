@@ -95,3 +95,35 @@ fn cli_edit_keeps_no_restore_point_with_history_off() {
     assert!(cli_versions_of(&dir, "p1").is_empty(), "history is switched off");
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn old_store_keeps_grouped_history() {
+    // The grouped list was the default: an old store without the switch, or with it on, keeps it.
+    for json in ["{}", r#"{"ui_flags":{"historyGrouped":true}}"#] {
+        let mut s: Settings = serde_json::from_str(json).unwrap();
+        s.migrate();
+        assert_eq!(s.ui_texts.get("journalSort").map(String::as_str), Some("grouped"), "{json}");
+        assert!(!s.ui_flags.contains_key("historyGrouped"));
+        assert!(s.history_sort_seeded);
+    }
+    // A switch that was off, or a sort already picked, is left alone.
+    let mut off: Settings = serde_json::from_str(r#"{"ui_flags":{"historyGrouped":false}}"#).unwrap();
+    off.migrate();
+    assert!(!off.ui_texts.contains_key("journalSort"));
+    let mut picked: Settings = serde_json::from_str(r#"{"ui_texts":{"journalSort":"old"}}"#).unwrap();
+    picked.migrate();
+    assert_eq!(picked.ui_texts.get("journalSort").map(String::as_str), Some("old"));
+}
+
+#[test]
+fn fresh_install_history_is_newest_first() {
+    let mut s = Settings::default();
+    s.migrate();
+    assert!(!s.ui_texts.contains_key("journalSort"));
+    // Runs once: a later load of the same store does not bring the grouping back.
+    let mut old: Settings = serde_json::from_str("{}").unwrap();
+    old.migrate();
+    old.ui_texts.remove("journalSort");
+    old.migrate();
+    assert!(!old.ui_texts.contains_key("journalSort"));
+}

@@ -56,6 +56,10 @@ pub(crate) struct Settings {
     // store to keep-forever once.
     #[serde(default)]
     pub(crate) retention_defaults_v2: bool,
+    // False for a store written while the copy history defaulted to the grouped list; migrate()
+    // carries that choice into the history sort once. A fresh install starts at true.
+    #[serde(default)]
+    pub(crate) history_sort_seeded: bool,
     #[serde(default)]
     pub(crate) autostart: bool,
     #[serde(default)]
@@ -236,6 +240,7 @@ impl Default for Settings {
             manager_window: None,
             minimize_to_tray: true,
             retention_defaults_v2: true,
+            history_sort_seeded: true,
             autostart: false,
             start_minimized: false,
             always_on_top: false,

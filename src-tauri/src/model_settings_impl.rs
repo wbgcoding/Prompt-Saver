@@ -62,6 +62,16 @@ impl Settings {
                 }
             }
         }
+        // The copy history used to be grouped by prompt unless its switch was off; the switch is
+        // gone and the history sort field took its place with newest first as the default. A store
+        // from before that keeps its grouping once, unless a sort was already picked. Runs before
+        // the removal below drops the old flag.
+        if !self.history_sort_seeded {
+            if self.ui_flags.get("historyGrouped") != Some(&false) && !self.ui_texts.contains_key("journalSort") {
+                self.ui_texts.insert("journalSort".into(), "grouped".into());
+            }
+            self.history_sort_seeded = true;
+        }
         // The remembered use of the app used to sit among the settings. Rows already moved win.
         for k in STATE_FLAG_KEYS {
             if let Some(v) = self.ui_flags.remove(k) {
