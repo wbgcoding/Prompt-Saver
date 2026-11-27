@@ -5,6 +5,8 @@ use super::*;
 // to the builder.
 pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let handle = app.handle().clone();
+    // The Windows text size, read before the first page loads so it starts at the right size.
+    start_text_scale_watch(&handle);
     // Before load_store: a sealing failure during the first read/resave should already be able to
     // reach a window, once one exists.
     {

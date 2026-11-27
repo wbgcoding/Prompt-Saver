@@ -66,6 +66,9 @@ mod store_crypt;
 mod fonts;
 use fonts::*;
 
+mod text_scale;
+use text_scale::*;
+
 mod theme;
 use theme::*;
 
@@ -367,6 +370,7 @@ pub fn run() {
                 })
                 .build(),
         )
+        .on_page_load(text_scale::on_page_load)
         .setup(startup::setup)
         .invoke_handler(tauri::generate_handler![
             prompts::get_prompt,

@@ -93,6 +93,7 @@ mod md_sync_multi;
 mod storage_1;
 mod storage_2;
 mod app_state;
+mod text_scale_tests;
 mod diff_writes;
 mod backup_dir;
 mod data_lock;
