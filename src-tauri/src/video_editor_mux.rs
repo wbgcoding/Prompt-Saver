@@ -6,6 +6,7 @@ use super::*;
 // system-audio-only and the sidecar stays for a retry.
 #[tauri::command]
 pub(crate) async fn mux_mic_track(app: AppHandle, state: State<'_, Db>, video_path: String, sidecar_path: String) -> Result<(), String> {
+    crate::require_capture_tools(&lock(&state).settings.ui_flags)?;
     let video = PathBuf::from(&video_path);
     let sidecar = PathBuf::from(&sidecar_path);
     // Both paths are judged on their text first, so a share is never opened to find out whether
