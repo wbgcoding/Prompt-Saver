@@ -580,3 +580,54 @@ fn capture_tools_guard_allows_default_and_explicit_on_and_refuses_off() {
     flags.insert(crate::CAPTURE_TOOLS_KEY.to_string(), true);
     assert!(crate::require_capture_tools(&flags).is_ok());
 }
+
+#[test]
+fn every_capture_command_keeps_its_capture_tools_guard() {
+    // Direct guard: the body names require_capture_tools (also matches the `_for` variant).
+    // open_snip is guarded indirectly through begin_capture, which carries the guard itself.
+    const GUARDED: &[&str] = &[
+        "open_picker", "open_recorder", "open_recorder_switch", "recorder_target_picked", "set_snip_mode",
+        "pick_tile", "pick_color", "copy_pick_history_entry", "capture_region", "capture_window",
+        "save_screenshot_now", "save_screenshot_as", "open_file_in_editor", "take_pending_edit_image",
+        "ocr_image", "ocr_image_data", "ocr_index_backfill", "start_recording", "switch_recording_target",
+        "finish_and_continue_recording", "pause_recording", "resume_recording", "stop_recording",
+        "cancel_recording", "set_audio_muted", "show_rec_bar", "convert_recording",
+        "crop_recording_to_used_area", "mux_mic_track", "open_video_editor", "video_editor_add_tile",
+        "extract_still_frame", "export_video", "export_recordings_batch", "open_camera_window",
+        "camera_begin_recording", "open_media_manager", "media_open_in_main", "media_export_in_main",
+        "begin_capture",
+    ];
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let sources: Vec<String> = std::fs::read_dir(&dir)
+        .unwrap()
+        .filter_map(|e| e.ok())
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "rs"))
+        .map(|p| std::fs::read_to_string(p).unwrap().replace("\r\n", "\n"))
+        .collect();
+    // Bodies of every `fn <name>` definition across the crate, up to the next closing brace at column 0.
+    let bodies = |name: &str| -> Vec<String> {
+        let needle = format!("fn {name}(");
+        let mut out = Vec::new();
+        for s in &sources {
+            for (at, _) in s.match_indices(&needle) {
+                let end = s[at..].find("\n}\n").map_or(s.len(), |e| at + e);
+                out.push(s[at..end].to_string());
+            }
+        }
+        out
+    };
+    for name in GUARDED {
+        let found = bodies(name);
+        assert!(!found.is_empty(), "no `fn {name}` found: update the capture guard list");
+        assert!(
+            found.iter().any(|b| b.contains("require_capture_tools")),
+            "capture command `{name}` lost its require_capture_tools guard"
+        );
+    }
+    let snip = bodies("open_snip");
+    assert!(
+        !snip.is_empty() && snip.iter().any(|b| b.contains("begin_capture")),
+        "open_snip must go through begin_capture"
+    );
+}
