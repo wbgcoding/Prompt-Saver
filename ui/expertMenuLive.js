@@ -1,8 +1,8 @@
 // Expert menu: live backend state, the data folder lock, the banner stack and the folder rows.
-import { $, COLORS, demoActive, errText, errToast, ICON_WARN, invoke, LANG, setStatusText, settings, t } from "./core.js";
+import { $, COLORS, demoActive, errText, errToast, flag, ICON_WARN, invoke, LANG, listen, noticeToast, setStatusText, settings, t } from "./core.js";
 import { confirmDialog, infoDialog } from "./dialog.js";
 import { fmtBytes } from "./floatShared.js";
-import { openScreenshotManager, openVideoCleanup } from "./recordingTools.js";
+import { openCaptureManager } from "./captureUi.js";
 import { renderExpert } from "./expertMenu.js";
 import { EXPERT_PATHS } from "./expertMenuRegistry.js";
 import { rowResetBtn, withTip } from "./expertMenuRows.js";
@@ -12,17 +12,35 @@ import { rowResetBtn, withTip } from "./expertMenuRows.js";
 export let currentDataDir = "";
 export function assignCurrentDataDir(v) { currentDataDir = v; }
 export let defaultScreenshotDir = "";
-export function assignDefaultScreenshotDir(v) { defaultScreenshotDir = v; }
 export let defaultSyncDir = "";
 export function assignDefaultSyncDir(v) { defaultSyncDir = v; }
 export let defaultRecordingDir = "";
-export function assignDefaultRecordingDir(v) { defaultRecordingDir = v; }
 export let ocrLangsCache = []; // [{tag, label}], fetched once at startup (init())
 export function assignOcrLangsCache(v) { ocrLangsCache = v; }
 export let micDevicesCache = []; // [{id, name}], fetched once at startup (init())
 export function assignMicDevicesCache(v) { micDevicesCache = v; }
 export let cameraDevicesCache = []; // [{id, name}], fetched once at startup (init())
-export function assignCameraDevicesCache(v) { cameraDevicesCache = v; }
+let captureSettingsPrimed = false;
+export function primeCaptureSettings() {
+  if (captureSettingsPrimed) return;
+  captureSettingsPrimed = true;
+  invoke("default_screenshot_dir").then((d) => { defaultScreenshotDir = d || ""; }).catch(() => {});
+  function notifyRecordingSweep(count, bytes) {
+    if (flag("captureTools") && count > 0) {
+      noticeToast(t("recSweepDone").replace("{n}", String(count)).replace("{v}", fmtBytes(bytes, LANG)));
+    }
+  }
+  invoke("take_recording_sweep_notice").then((result) => notifyRecordingSweep(result?.[0], result?.[1])).catch(() => {});
+  listen("recording-sweep-done", (e) => notifyRecordingSweep(e.payload?.count, e.payload?.bytes));
+  invoke("default_recording_dir").then((d) => { defaultRecordingDir = d || ""; }).catch(() => {});
+  invoke("ocr_languages").then((langs) => { assignOcrLangsCache(langs || []); }).catch(() => {});
+  // Device enumeration supplies the expert dropdown without opening a camera stream.
+  navigator.mediaDevices?.enumerateDevices?.().then((devs) => {
+    cameraDevicesCache = devs.filter((d) => d.kind === "videoinput").map((d, i) => ({
+      id: d.deviceId, name: d.label || t("cameraDeviceN").replace("{n}", () => String(i + 1)),
+    }));
+  }).catch(() => {});
+}
 // Whether ffmpeg was found (see ffmpeg_status: never probed on app start, only the first time
 // a control that needs it renders, i.e. the recQuality/recFormat expert rows).
 // null = not checked yet.
@@ -351,7 +369,7 @@ export function pathRow(key) {
     cleanBtn.type = "button";
     cleanBtn.className = "ghost-btn";
     cleanBtn.textContent = t("manageRecordingsItem");
-    cleanBtn.addEventListener("click", () => openVideoCleanup());
+    cleanBtn.addEventListener("click", () => openCaptureManager("recordings"));
     info.append(text, cleanBtn);
     row.appendChild(info);
   }
@@ -362,7 +380,7 @@ export function pathRow(key) {
     manageBtn.type = "button";
     manageBtn.className = "ghost-btn";
     manageBtn.textContent = t("manageScreenshotsItem");
-    manageBtn.addEventListener("click", () => openScreenshotManager());
+    manageBtn.addEventListener("click", () => openCaptureManager("screenshots"));
     info.appendChild(manageBtn);
     row.appendChild(info);
   }

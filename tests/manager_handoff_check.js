@@ -10,13 +10,13 @@ const path = require("path");
 const UI = path.join(__dirname, "..", "ui");
 const problems = [];
 
-// Text of the listen("<event>", ...) call: from its start to the next two-space-indented listen/bind line.
+// Text of the onCapture("<event>", ...) call: from its start to the next two-space-indented capture listener or binding.
 function listenBlock(file, event) {
   const src = fs.readFileSync(path.join(UI, file), "utf8");
-  const at = src.indexOf(`listen("${event}"`);
+  const at = src.indexOf(`onCapture("${event}"`);
   if (at < 0) { problems.push(`${file}: no listener for ${event}`); return ""; }
   const rest = src.slice(at + 1);
-  const end = rest.search(/\n  (?:\/\/|listen\(|bind\w+\()/);
+  const end = rest.search(/\n  (?:\/\/|onCapture\(|bind\w+\()/);
   return src.slice(at, end < 0 ? src.length : at + 1 + end);
 }
 

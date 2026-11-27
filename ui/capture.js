@@ -1,6 +1,6 @@
 // Screen capture, recording, OCR and the editor hand-off.
-import { $, convertFileSrc, errText, errToast, flag, hideToast, invoke, LANG, listen, noticeToast, OCR_LANG_NOTICE_MS, openVideoEditor, optFlag, settings, settingsEl, t, toast, txt, val, VOICE_LANG_NOTICE_MS } from "./core.js";
-import { openFileCreate, openModal, startFileCreate, startFileFromClipboard, withDialog } from "./editor.js";
+import { $, convertFileSrc, errText, errToast, flag, hideToast, invoke, LANG, listen, openVideoEditor, optFlag, settings, settingsEl, t, toast, txt, val } from "./core.js";
+import { openFileCreate, openModal, withDialog } from "./editor.js";
 import { placePopover } from "./popover.js";
 import { recordToolUsage } from "./management.js";
 import { confirmDialog } from "./dialog.js";
@@ -10,46 +10,32 @@ import { EXPERT_PATHS } from "./expertMenuRegistry.js";
 import { bindMediaManagerEvents, openScreenshotManager, openVideoCleanup } from "./recordingTools.js";
 import { flashSettingsRow } from "./settingsSearch.js";
 import { initSnipEditor } from "./snipEditor.js";
-import { ocrErrToast, openOcrLangsModal, openVoiceLangsModal } from "./dictation.js";
+import { ocrErrToast, openOcrLangsModal } from "./dictation.js";
 
 // ---- Colour-pick history popover (right-click on #picker-btn) ----
 export const pickHistoryPop = document.createElement("div");
 
-// The background watcher's "language packs can be updated" toast, shared by OCR and voice: the
-// action opens the manage dialog, "Later" snoozes the next automatic notice.
-function langUpdateNotice(due, manageKey, openManage, snoozeCmd, ms) {
-  due = due || [];
-  if (!due.length) return;
-  const msg = due.length === 1
-    ? t("ocrLangUpdateOne").replace("{lang}", () => due[0].label)
-    : t("ocrLangUpdateMany").replace("{n}", String(due.length));
-  const later = { label: t("later"), onClick: () => { hideToast(); invoke(snoozeCmd).catch(() => {}); } };
-  toast(msg, { label: t(manageKey), onClick: openManage }, "", [later], ms);
-}
-
-export function closePickHistoryPop() { pickHistoryPop.classList.add("hidden"); }
+function closePickHistoryPop() { pickHistoryPop.classList.add("hidden"); }
 
 export function bindCapture() {
-  $("file-btn").addEventListener("click", startFileCreate);
-  $("file-btn").addEventListener("contextmenu", (e) => {
-    e.preventDefault();
-    startFileFromClipboard();
-  });
-
-  $("snip-btn").addEventListener("click", () => {
+  const controls = {};
+  const events = {};
+  const onControl = (id, type, handler) => { controls[`${id}:${type}`] = handler; };
+  const onCapture = (name, handler) => { events[name] = handler; };
+  onControl("snip-btn", "click", () => {
     invoke("open_snip").catch((err) => errToast(err));
   });
 
   // Pipette: the same frozen-desktop overlay in colour-pick mode. The result is a clipboard
   // value only; no prompt is created and nothing enters the history.
-  $("picker-btn").addEventListener("click", () => {
+  onControl("picker-btn", "click", () => {
     invoke("open_picker").catch((err) => errToast(err));
   });
 
   // Screen recording: the same overlay in record-target mode. The backend resolves the pick
   // into a window, monitor or region and notifies us with "recorder-target-picked"; a short
   // countdown (0 = none) then precedes the capture.
-  $("record-btn").addEventListener("click", async () => {
+  onControl("record-btn", "click", async () => {
     const btn = $("record-btn");
     // A glowing button stops the running recording instead of trying to start a second one.
     // recording_status confirms a session is still live first, so a stale glow (a missed event)
@@ -120,11 +106,11 @@ export function bindCapture() {
     closeOpenEditorPop();
     openScreenshotManager();
   });
-  $("snip-btn").addEventListener("contextmenu", (e) => {
+  onControl("snip-btn", "contextmenu", (e) => {
     e.preventDefault();
     openOpenEditorPopAt($("snip-btn"), undefined, false, false, true);
   });
-  $("record-btn").addEventListener("contextmenu", (e) => {
+  onControl("record-btn", "contextmenu", (e) => {
     e.preventDefault();
     openOpenEditorPopAt($("record-btn"), undefined, optFlag("cameraRecord"), true);
   });
@@ -138,6 +124,7 @@ export function bindCapture() {
   // Shared by the composer menu and the library's "Open in editor" on an image/video
   // attachment; existingPath hands over a path the caller already knows.
   async function openExternalFileInEditor(existingPath) {
+    if (!flag("captureTools")) return;
     const path = existingPath || (await invoke("pick_media_file_path", { filterLabel: t("pickFilterMedia") }).catch(() => null));
     if (!path) return;
     let res;
@@ -162,28 +149,23 @@ export function bindCapture() {
         .catch((e) => errToast(e));
     }
   }
-  // An `edit-image` command line leaves one image for this window: taken at boot (a cold start)
-  // and on the event (a running app). An open editor with unsaved edits is asked first, like a
-  // new capture arriving over it.
-  async function openRequestedEditImage() {
-    const path = await invoke("take_pending_edit_image").catch(() => null);
-    if (!path) return;
+  // A CLI handoff follows the same unsaved-edit check as a new capture.
+  async function openRequestedEditImage(path) {
     if (snipEditState().active && !(await snipEditRequestClose({ replacing: true }))) return;
     await openExternalFileInEditor(path);
   }
-  listen("edit-image-request", () => { openRequestedEditImage(); });
   // The media manager window hands a file over to the editors, which live in this window. The
   // event is only a signal: the path is pulled from the backend, which stored the one it
   // resolved, never read from an event payload any window could emit.
-  listen("manager-open-file", async () => {
+  onCapture("manager-open-file", async () => {
     const path = await invoke("take_manager_open_file").catch(() => null);
     if (!path) return;
     if (snipEditState().active && !(await snipEditRequestClose({ replacing: true }))) return;
     await openExternalFileInEditor(path);
   });
-  bindMediaManagerEvents({ recordingDir: () => EXPERT_PATHS.recordingDir.get() });
+  bindMediaManagerEvents({ onCapture, recordingDir: () => EXPERT_PATHS.recordingDir.get() });
   // The manager's empty state points at a setting: open the expert page and flash its row.
-  listen("manager-open-setting", (e) => {
+  onCapture("manager-open-setting", (e) => {
     const key = String(e.payload || "");
     if (!key) return;
     settingsEl.classList.remove("hidden");
@@ -209,12 +191,12 @@ export function bindCapture() {
     const status = await invoke("recording_status").catch(() => null);
     setRecordBtnState(!status ? "idle" : status.paused ? "paused" : "recording");
   }
-  listen("recording-state", (e) => setRecordBtnState(e.payload));
+  onCapture("recording-state", (e) => setRecordBtnState(e.payload));
   // Catches up when the window is shown again.
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) syncRecordBtnFromStatus();
+    if (flag("captureTools") && !document.hidden) syncRecordBtnFromStatus();
   });
-  listen("recording-cancelled", () => setRecordBtnState("idle"));
+  onCapture("recording-cancelled", () => setRecordBtnState("idle"));
   let recCountdownTimer = 0;
   function cancelRecCountdown() {
     clearTimeout(recCountdownTimer);
@@ -229,7 +211,7 @@ export function bindCapture() {
     hideToast();
   }
   document.addEventListener("keydown", recCountdownEscape);
-  listen("recorder-target-picked", async (e) => {
+  onCapture("recorder-target-picked", async (e) => {
     const p = e.payload || {};
     // A pick made from the running recording's own bar switches its target; recbar.js handles
     // that, so this window must not start a second recording from it.
@@ -282,6 +264,7 @@ export function bindCapture() {
       if (!proceed) return;
     }
     cancelRecCountdown();
+    if (!flag("captureTools")) return;
     let n = Math.round(val("recCountdownS"));
     if (n <= 0) { await startNow(); return; }
     const tick = () => {
@@ -613,14 +596,8 @@ export function bindCapture() {
   }
   // The periodic sweep and "once a recording ends" both fire this live; a toast only when it
   // removed something.
-  listen("recording-sweep-done", (e) => {
-    const { count, bytes } = e.payload || {};
-    if (count > 0) noticeToast(t("recSweepDone").replace("{n}", String(count)).replace("{v}", fmtBytes(bytes, LANG)));
-  });
-  // The control bar's target-switch button lives in a window with no toast of its own. A
-  // failed switch leaves the previous source recording; this is the "here is why" note.
-  listen("recording-target-switch-failed", (e) => errToast(e.payload));
-  listen("recording-captured", async (e) => {
+  onCapture("recording-target-switch-failed", (e) => errToast(e.payload));
+  onCapture("recording-captured", async (e) => {
     setRecordBtnState("idle"); // covers both a normal stop and the auto-stop path
     const path = e.payload?.path || "";
     // An encoder write failure (disk full, etc.) already stopped the feeder before this event;
@@ -842,14 +819,14 @@ export function bindCapture() {
       }
     }
   }
-  $("picker-btn").addEventListener("contextmenu", async (e) => {
+  onControl("picker-btn", "contextmenu", async (e) => {
     e.preventDefault();
     let hex = [];
     try { hex = (await invoke("pick_history")) || []; } catch { /* history stays empty */ }
     renderPickHistoryPop(hex);
     placePopover(pickHistoryPop, $("picker-btn").getBoundingClientRect());
   });
-  listen("color-picked", async (e) => {
+  onCapture("color-picked", async (e) => {
     const value = e.payload?.text || "";
     if (!value) return;
     // The picked notation is already on the clipboard; these chips re-copy the other notations.
@@ -931,7 +908,7 @@ export function bindCapture() {
     // holds unsaved edits; Cancel there leaves this editor as it is.
     retry: () => { invoke("open_snip").catch((err) => errToast(err)); },
   };
-  listen("snip-captured", async (e) => {
+  onCapture("snip-captured", async (e) => {
     const shot = e.payload?.data_url || "";
     // A shot arriving over an open editor must not wipe the open session's state before the user
     // agrees: the editor asks first when it holds unsaved edits, then closes without a clipboard copy.
@@ -992,7 +969,7 @@ export function bindCapture() {
 
   // A quit (tray, Alt+F4) waits for the editor: close it through the same question, then tell the
   // backend whether the quit may go on.
-  listen("snip-edit-close-requested", async () => {
+  onCapture("snip-edit-close-requested", async () => {
     const ok = snipEditState().active ? await snipEditRequestClose() : true;
     invoke("snip_edit_close_ack", { state: ok ? "allow" : "cancel" }).catch(() => {});
   });
@@ -1034,13 +1011,13 @@ export function bindCapture() {
   }
   // (b) standalone composer button: a click recognizes text in a screenshot taken right now, a
   // right-click in an image file picked from disk.
-  $("ocr-btn").addEventListener("click", async () => {
+  onControl("ocr-btn", "click", async () => {
     // Arms the next capture for OCR instead of a normal save; the backend resets this when the
     // session ends (capture or cancel).
     await invoke("set_snip_mode", { mode: "ocr" }).catch(() => {});
     invoke("open_snip").catch((err) => errToast(err));
   });
-  $("ocr-btn").addEventListener("contextmenu", async (e) => {
+  onControl("ocr-btn", "contextmenu", async (e) => {
     e.preventDefault();
     const path = await withDialog(() => invoke("pick_file_path", { imagesOnly: true, filterLabel: t("pickFilterImages") }));
     if (!path) return;
@@ -1074,15 +1051,7 @@ export function bindCapture() {
   }
   // Screenshot-into-OCR result, emitted by capture_region's OCR branch; a separate event from
   // "snip-captured" so the normal flow is unaffected.
-  listen("ocr-captured", (e) => showOcrResult(e.payload));
-  // A background thread found installed language packs that need updating (a version change,
-  // or Windows dropped one after a feature update). Only a notice: the backend never
-  // auto-installs, so an ignored toast is a complete no-op. The action opens the manage dialog
-  // where the update is started; "Later" snoozes the next automatic check.
-  listen("ocr-lang-update-due", (e) => langUpdateNotice(e.payload, "ocrLangsManage", openOcrLangsModal, "ocr_lang_snooze", OCR_LANG_NOTICE_MS));
-  // Same background-watcher notice, for voice language packs.
-  listen("voice-lang-update-due", (e) => langUpdateNotice(e.payload, "voiceLangsManage", openVoiceLangsModal, "voice_lang_snooze", VOICE_LANG_NOTICE_MS));
-
+  onCapture("ocr-captured", (e) => showOcrResult(e.payload));
   $("ocr-modal-copy").addEventListener("click", () => {
     const text = $("ocr-result-text").value;
     copyTextChecked(invoke, text).then(() => toast(t("copied"))).catch((err) => errToast(err));
@@ -1098,7 +1067,19 @@ export function bindCapture() {
     if (e.target === ocrModal) closeOcrModal();
   });
 
-  return { openEditorPop, closeOpenEditorPop, openExternalFileInEditor, openRequestedEditImage, closeRecMorePop, closeRecModal, snipEdit };
+  function suspend() {
+    if (recCountdownTimer) cancelRecCountdown();
+    closeOpenEditorPop();
+    closePickHistoryPop();
+    closeRecMorePop();
+    closeOcrModal();
+    if (!$("batch-export-modal").classList.contains("hidden")) $("batch-export-cancel").click();
+  }
+  return {
+    controls, events, openEditorPop, closeOpenEditorPop, openExternalFileInEditor,
+    openRequestedEditImage, closeRecMorePop, closeRecModal, suspend, syncRecordBtnFromStatus,
+    openScreenshotManager, openVideoCleanup, openVideoEditor,
+  };
 }
 
 export function wireCapture() {

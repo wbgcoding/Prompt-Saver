@@ -457,6 +457,11 @@ pub(crate) fn db_load(conn: &Connection, written: &mut WrittenRows) -> (Vec<Prom
         },
         Err(_) => failures += 1,
     }
+    let (settings, settings_plaintext, settings_unreadable) = read_db_settings(conn);
+    (prompts, settings, plaintext || settings_plaintext, failures, settings_unreadable)
+}
+
+pub(crate) fn read_db_settings(conn: &Connection) -> (Option<Settings>, bool, bool) {
     // A genuinely absent row (fresh install) is not a failure; only a row that is there but
     // unreadable counts (see settings_locked).
     let mut settings_unreadable = false;
@@ -470,9 +475,7 @@ pub(crate) fn db_load(conn: &Connection, written: &mut WrittenRows) -> (Vec<Prom
             None
         }
     };
-    if raw.as_deref().is_some_and(|v| !v.starts_with(ENC_PREFIX)) {
-        plaintext = true;
-    }
+    let plaintext = raw.as_deref().is_some_and(|v| !v.starts_with(ENC_PREFIX));
     let settings = raw.and_then(|s| match serde_json::from_str::<Settings>(&dec_str(&s)) {
         Ok(s) => Some(s),
         Err(_) => {
@@ -480,7 +483,7 @@ pub(crate) fn db_load(conn: &Connection, written: &mut WrittenRows) -> (Vec<Prom
             None
         }
     });
-    (prompts, settings, plaintext, failures, settings_unreadable)
+    (settings, plaintext, settings_unreadable)
 }
 
 // Name of the variable that lets several processes run side by side (set to 1). It is read

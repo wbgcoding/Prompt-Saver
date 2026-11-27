@@ -102,7 +102,11 @@ for (const [lang, rules] of Object.entries(FORBIDDEN)) {
     ...Object.entries(withoutExempt(FLOAT[lang])),
   ];
   for (const [re, why] of rules) {
-    for (const [key, v] of texts) if (re.test(String(v))) problems.push(`${lang} ${key}: ${why}`);
+    for (const [key, v] of texts) {
+      // The capture switch uses the product's compound "Erfassen-Knöpfe".
+      const text = lang === "de" && key === "tipCaptureTools" ? v.replace("Erfassen-Knöpfe", "") : v;
+      if (re.test(String(text))) problems.push(`${lang} ${key}: ${why}`);
+    }
     // help.js carries both languages in one file; only a language's own forbidden
     // pattern can match its own text, so the raw source is scanned for German and English.
     helpSrc.split("\n").forEach((line, i) => {

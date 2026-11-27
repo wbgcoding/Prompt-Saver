@@ -586,6 +586,7 @@ impl ManagerHandoff {
 // The path stays here; the main window pulls it (take_manager_open_file) on the bare signal.
 #[tauri::command(async)]
 pub(crate) fn media_open_in_main(app: AppHandle, state: State<'_, Db>, handoff: State<'_, ManagerHandoff>, kind: String, name: String) -> Result<(), String> {
+    crate::require_capture_tools(&lock(&state).settings.ui_flags)?;
     let (_, _, file) = existing_media_file(&state, &kind, &name)?;
     handoff.put_open(file.to_string_lossy().into_owned());
     let _ = app.emit_to("main", "manager-open-file", ());
@@ -595,6 +596,7 @@ pub(crate) fn media_open_in_main(app: AppHandle, state: State<'_, Db>, handoff: 
 // The batch export dialog is the main window's: it gets the recording folder and the names.
 #[tauri::command(async)]
 pub(crate) fn media_export_in_main(app: AppHandle, state: State<'_, Db>, handoff: State<'_, ManagerHandoff>, names: Vec<String>) -> Result<(), String> {
+    crate::require_capture_tools(&lock(&state).settings.ui_flags)?;
     let root = media_root(&state, MediaKind::Recordings);
     let names: Vec<String> = names.into_iter().filter(|n| is_media_name(MediaKind::Recordings, n) && root.join(n).is_file()).collect();
     if names.is_empty() {
@@ -747,6 +749,7 @@ fn manager_window_event(app: &AppHandle, win: &tauri::WebviewWindow, event: &Win
 // Opens the manager on `kind`, or brings the open one forward and switches it to that kind.
 #[tauri::command]
 pub(crate) async fn open_media_manager(app: AppHandle, db: State<'_, Db>, kind: String) -> Result<(), String> {
+    crate::require_capture_tools(&lock(&db).settings.ui_flags)?;
     let kind = MediaKind::parse(&kind)?;
     if let Some(win) = app.get_webview_window(MANAGER_WIN_LABEL) {
         MEDIA_POSTER_GEN.fetch_add(1, Ordering::SeqCst);
@@ -774,8 +777,13 @@ pub(crate) async fn open_media_manager(app: AppHandle, db: State<'_, Db>, kind: 
         // transparent frame while WebView2 loads the scripts and styles.
         .on_page_load(|win, payload| {
             if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
-                let _ = win.show();
-                let _ = win.set_focus();
+                let win = win.clone();
+                tauri::async_runtime::spawn(async move {
+                    if crate::require_capture_tools_for(win.app_handle()).is_ok() {
+                        let _ = win.show();
+                        let _ = win.set_focus();
+                    }
+                });
             }
         })
         .build()

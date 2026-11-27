@@ -389,6 +389,7 @@ pub(crate) fn refresh_data_dir_lock(dir: &Path) -> bool {
 // again.
 pub(crate) fn reload_after_takeover(app: &AppHandle) {
     swap_in_fresh_store(&app.state::<Db>(), || load_store(app));
+    crate::apply_capture_tools_state(app);
     refresh_after_store_swap(app);
     let _ = app.emit("data-dir-lock-changed", ());
 }

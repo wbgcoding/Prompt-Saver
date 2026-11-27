@@ -13,7 +13,9 @@ import { normCopySizeLevel, normRecFormat, VIDEO_FORMATS, videoFormatLabelKey } 
 import { reloadEverything } from "./settingsPanel.js";
 import { renderExpert } from "./expertMenu.js";
 import { syncRowReset } from "./expertMenuRows.js";
-import { applySyncDir, assignCurrentDataDir, cameraDevicesCache, confirmSyncFolderChoice, currentDataDir, defaultRecordingDir, defaultScreenshotDir, defaultSyncDir, micDevicesCache, ocrLangsCache, refreshDataDirLock, setDirText, syncBannerStack, voiceLangsCache, voiceSupport, whisperCatalogCache } from "./expertMenuLive.js";
+import { captureUi } from "./captureUi.js";
+import { closeLangsModal } from "./dictation.js";
+import { applySyncDir, assignCurrentDataDir, cameraDevicesCache, confirmSyncFolderChoice, currentDataDir, defaultRecordingDir, defaultScreenshotDir, defaultSyncDir, micDevicesCache, ocrLangsCache, primeCaptureSettings, refreshDataDirLock, setDirText, syncBannerStack, voiceLangsCache, voiceSupport, whisperCatalogCache } from "./expertMenuLive.js";
 
 
 // Write one ui_texts entry optimistically and put the previous value back when the store refuses
@@ -246,8 +248,16 @@ export const EXPERT_DROPDOWNS = {
 
 // Mirror each disabled flag onto a body class so CSS can hide the matching UI.
 export function applyFlags() {
+  const captureWasOff = document.body.classList.contains("noflag-captureTools");
   for (const key of ALL_FLAG_KEYS) {
     document.body.classList.toggle(`noflag-${key}`, !flag(key));
+  }
+  if (flag("captureTools")) {
+    primeCaptureSettings();
+    if (captureWasOff) captureUi?.syncRecordBtnFromStatus();
+  } else if (!captureWasOff) {
+    captureUi?.suspend();
+    if (!$("ocr-langs-modal").classList.contains("hidden")) closeLangsModal();
   }
   // Opt-in (default-off) flags: a `flag-<key>` class appears only when enabled.
   for (const key of OPT_FLAG_KEYS) {
@@ -444,6 +454,6 @@ export const GATING_FLAGS = new Set(
   [
     ...Object.values(EXPERT_DEFS).flatMap((defs) => Object.values(defs).map((d) => d.gate)),
     ...Object.values(FLAG_GATES),
-    ...EXPERT_TABS.flatMap((tab) => tab.groups.flatMap((g) => (g.actions || []).map((a) => a.gate))),
+    ...EXPERT_TABS.flatMap((tab) => tab.groups.flatMap((g) => [g.gate, ...(g.actions || []).map((a) => a.gate)])),
   ].filter(Boolean).map((g) => g.replace(/^!/, ""))
 );

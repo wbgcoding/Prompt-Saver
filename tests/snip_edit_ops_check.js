@@ -42,7 +42,7 @@ function sandbox() {
     snipEdit: { name: "editor", classList: { contains: () => false } },
     snipCtxPop: { classList: { contains: () => true } },
     snipSavePop: { classList: { contains: () => true } }, closeSnipSavePop() {},
-    snipEditTextInput: {}, document: { activeElement: null },
+    snipEditTextInput: {}, document: { activeElement: null, body: { classList: { contains: () => false } } },
     $: () => ({ classList: { contains: () => true } }),
     snipEditContextIsOpen: () => false, snipColorPopIsOpen: () => false,
     snipEditDrawShapeSelectionLive() {}, snipEditUpdateNudgeHint() {}, snipEditNoteChange() {},

@@ -104,6 +104,7 @@ pub(crate) async fn open_picker(
     state: State<'_, SnipState>,
     preview: State<'_, SnipPreview>,
 ) -> Result<(), String> {
+    crate::require_capture_tools_for(&app)?;
     let on = app
         .try_state::<Db>()
         .map(|s| s.lock().unwrap_or_else(|e| e.into_inner()).settings.ui_flags.get("colorPicker") != Some(&false))
@@ -124,6 +125,7 @@ pub(crate) async fn open_recorder(
     state: State<'_, SnipState>,
     preview: State<'_, SnipPreview>,
 ) -> Result<(), String> {
+    crate::require_capture_tools_for(&app)?;
     if recording_active(&app) {
         return Err("recording-busy".to_string());
     }
@@ -140,6 +142,7 @@ pub(crate) async fn open_recorder_switch(
     state: State<'_, SnipState>,
     preview: State<'_, SnipPreview>,
 ) -> Result<(), String> {
+    crate::require_capture_tools_for(&app)?;
     REC_SWITCH_PICK.store(true, Ordering::SeqCst);
     begin_capture(app, state, preview, false, true).await
 }
@@ -151,6 +154,7 @@ pub(crate) async fn begin_capture(
     pick: bool,
     record: bool,
 ) -> Result<(), String> {
+    crate::require_capture_tools_for(&app)?;
     // Atomically claim the session. If one is already active and its overlay still
     // exists, surface that instead of starting a second. (Stale flag with no
     // window (e.g. the overlay was destroyed) falls through: reclaim and start.)
@@ -486,6 +490,7 @@ pub(crate) fn recorder_target_picked(
     width: u32,
     height: u32,
 ) -> Result<(), String> {
+    crate::require_capture_tools_for(&app)?;
     let mut payload = match kind.as_str() {
         "window" => serde_json::json!({ "kind": "window", "id": id }),
         "monitor" => {

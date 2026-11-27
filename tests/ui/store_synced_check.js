@@ -26,11 +26,16 @@ for (let i = braceStart; i < src.length; i++) {
 }
 const handlerSrc = src.slice(fnStart, end);
 
-async function run(libraryHidden) {
+async function run(libraryHidden, captureChanged = false) {
   const calls = [];
   const sandbox = {
     renderGrid: async (skipFetch) => { calls.push(skipFetch ? "grid:cached" : "grid:fetch"); },
     renderLibrary: () => { calls.push("library"); },
+    document: { body: { classList: { contains: () => captureChanged } } },
+    flag: () => true,
+    applyFlags: () => { calls.push("flags"); },
+    renderExpert: () => { calls.push("expert"); },
+    $: () => ({ classList: { contains: () => false } }),
     libraryEl: { classList: { contains: () => libraryHidden } },
   };
   vm.createContext(sandbox);
@@ -45,6 +50,8 @@ async function run(libraryHidden) {
   if (closed.join() !== "grid:fetch") problems.push("closed library: expected one fetching grid render, got " + closed.join());
   const open = await run(false);
   if (open.join() !== "grid:fetch,library") problems.push("open library: expected grid fetch then library render, got " + open.join());
+  const captureChanged = await run(true, true);
+  if (captureChanged.join() !== "grid:fetch,flags,expert") problems.push("capture flag change must update the body and open expert menu");
   if (problems.length) {
     problems.forEach((p) => console.log("FAIL: " + p));
     process.exit(1);

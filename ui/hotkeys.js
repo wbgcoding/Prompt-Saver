@@ -347,8 +347,8 @@ export function renderHotkeysList() {
   const rows = [{ kind: "global", id: null, name: t("hotkeysGlobalRow"), accel: settings.hotkey }]
     .concat(promptHotkeysOn() ? prompts.filter((p) => p.hotkey).map((p) => ({ kind: "prompt", id: p.id, name: p.name, accel: p.hotkey })) : [])
     .concat(flagState("voiceHotkey") ? [{ kind: "voice", id: null, name: t("voiceHotkeyLabel"), accel: settings.voice_hotkey }] : [])
-    .concat(flag("screenRecord") && flag("recStopHotkey") ? [{ kind: "recStop", id: null, name: t("recStopHotkeyLabel"), accel: settings.rec_stop_hotkey }] : [])
-    .concat(flag("screenRecord") && flag("recPauseHotkey") ? [{ kind: "recPause", id: null, name: t("recPauseHotkeyLabel"), accel: settings.rec_pause_hotkey }] : []);
+    .concat(flag("captureTools") && flag("screenRecord") && flag("recStopHotkey") ? [{ kind: "recStop", id: null, name: t("recStopHotkeyLabel"), accel: settings.rec_stop_hotkey }] : [])
+    .concat(flag("captureTools") && flag("screenRecord") && flag("recPauseHotkey") ? [{ kind: "recPause", id: null, name: t("recPauseHotkeyLabel"), accel: settings.rec_pause_hotkey }] : []);
   const hit = (r) => !q || r.name.toLowerCase().includes(q) || prettyAccel(r.accel).toLowerCase().includes(q);
   const filtered = rows.filter(hit);
   // Rebuilding removes the focused row input without a blur, so the capture switch would stay
@@ -369,6 +369,7 @@ export function renderHotkeysList() {
     const kindDef = HOTKEYS_LIST_KINDS[r.kind];
     const row = document.createElement("div");
     row.className = "hotkeys-row";
+    if (r.kind === "recStop" || r.kind === "recPause") row.dataset.captureControl = "";
     const name = document.createElement("span");
     name.className = "hotkeys-row-name" + (r.kind === "global" ? " hotkeys-row-global" : "");
     name.textContent = r.name;

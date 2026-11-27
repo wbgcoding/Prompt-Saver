@@ -231,6 +231,7 @@ pub(crate) fn export_tile_has_room(settings: &Settings) -> bool {
 // export wrote is accepted. A full grid answers "view-full" and creates nothing.
 #[tauri::command]
 pub(crate) async fn video_editor_add_tile(app: AppHandle, state: State<'_, Db>, path: String) -> Result<String, String> {
+    crate::require_capture_tools(&lock(&state).settings.ui_flags)?;
     let file = PathBuf::from(&path);
     if !is_known_export_output(&file) || !file.is_file() {
         return Err("source-not-allowed".to_string());
@@ -287,6 +288,7 @@ pub(crate) async fn open_video_editor(
     origin_dir: Option<String>,
     overlay_path: Option<String>,
 ) -> Result<bool, String> {
+    crate::require_capture_tools(&lock(&state).settings.ui_flags)?;
     // Opening makes the path an allowed export source, so only files the app knows may be
     // opened: its own recordings, an editor work copy, or a prompt's attached file. A network
     // spelling is refused on its text and the disk work (canonicalizing every attachment) runs on
@@ -306,6 +308,7 @@ pub(crate) async fn open_video_editor(
     .await
     .map_err(|e| e.to_string())?
     .map_err(|e| e.to_string())?;
+    crate::require_capture_tools_for(&app)?;
     let origin_dir = origin_dir.unwrap_or_default();
     let request = (src_path, origin_dir, overlay_path);
     // The editor opens now: a recording that hid it earlier no longer owns its state.
@@ -395,6 +398,7 @@ pub(super) async fn build_video_editor(
         }
         tokio::time::sleep(Duration::from_millis(25)).await;
     }
+    crate::require_capture_tools_for(app)?;
     *pending.lock() = request;
     // Never call Tauri window APIs while holding the Db lock (deadlock risk).
     let excluded = {
@@ -414,8 +418,13 @@ pub(super) async fn build_video_editor(
         // transparent frame while WebView2 loads the scripts and styles.
         .on_page_load(|win, payload| {
             if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
-                let _ = win.show();
-                let _ = win.set_focus();
+                let win = win.clone();
+                tauri::async_runtime::spawn(async move {
+                    if crate::require_capture_tools_for(win.app_handle()).is_ok() {
+                        let _ = win.show();
+                        let _ = win.set_focus();
+                    }
+                });
             }
         })
         .build()
@@ -456,7 +465,7 @@ pub(super) async fn build_video_editor(
     let fallback = win.clone();
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(Duration::from_millis(2000)).await;
-        if matches!(fallback.is_visible(), Ok(false)) {
+        if matches!(fallback.is_visible(), Ok(false)) && crate::require_capture_tools_for(fallback.app_handle()).is_ok() {
             let _ = fallback.show();
             let _ = fallback.set_focus();
         }

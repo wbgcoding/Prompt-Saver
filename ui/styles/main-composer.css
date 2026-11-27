@@ -510,6 +510,11 @@ body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal).over
 .expert-notice span { min-width: 0; }
 .expert-notice-action { display: inline-flex; margin: -4px 0 4px; align-self: flex-start; color: var(--danger); border-color: var(--danger); }
 .noflag-fileAttach #file-btn { display: none; }
+.noflag-captureTools :is(#snip-btn, #record-btn, #picker-btn, #ocr-btn, #snip-edit, #rec-modal,
+  #rec-modal-more-pop, #ocr-modal, #ocr-langs-modal, #batch-export-modal, .open-editor-pop,
+  .pick-history-pop, [data-act="editImage"], [data-act="editVideo"], [data-capture-control]) {
+  display: none !important;
+}
 .noflag-screenshot #snip-btn { display: none; }
 .noflag-colorPicker #picker-btn { display: none; }
 .noflag-screenRecord #record-btn { display: none; }

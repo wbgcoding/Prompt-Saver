@@ -1,10 +1,10 @@
 // Main-window controller. Uses Tauri's global API (withGlobalTauri).
 import { primeLang } from "./i18n.js";
 import EN from "./i18n/en.js";
-import { FOLDER_SVG, fmtBytes, trapTabWithin, blockNativeContextMenu } from "./floatShared.js";
+import { FOLDER_SVG, trapTabWithin, blockNativeContextMenu } from "./floatShared.js";
 import { confirmDialog, infoDialog, dismissConfirm, initDialogs } from "./dialog.js";
 import { assignVarsWindowPending, varsWindowPending } from "./promptVars.js";
-import { $, applyBrand, appVersion, assignAppVersion, autoGrow, closeColorPop, colorPop, ctxEl, demoActive, errToast, flag, hideRestoringFocus, ICON_WARN, inputEl, invoke, LANG, libraryEl, listen, modal, noticeToast, prompts, setStatusText, settings, settingsEl, stateFlag, t, toast, wireColorPop } from "./core.js";
+import { $, applyBrand, appVersion, assignAppVersion, autoGrow, closeColorPop, colorPop, ctxEl, demoActive, errToast, flag, hideRestoringFocus, ICON_WARN, inputEl, invoke, LANG, libraryEl, listen, modal, prompts, setStatusText, settings, settingsEl, stateFlag, t, toast, wireColorPop } from "./core.js";
 import { assignTabDragBlockClick, bindViews, closeMiniMenu, closeViewModal, miniMenu, renderGrid, seedExamplesIfNeeded, switchToView, viewModal, viewOrder, wireNumPop, wireViews } from "./views.js";
 import { bindCopyFlow, onPromptHotkey, wireCopyFlow } from "./copyFlow.js";
 import { applyMissingFiles, fitAllTiles, fitCache, pollMissingFiles, wireTiles } from "./tiles.js";
@@ -19,7 +19,7 @@ import { bindHotkeys } from "./hotkeys.js";
 import { bindAbout } from "./about.js";
 import { currentSettingsPage, showSettingsPage, bindExpertMenu, renderExpert } from "./expertMenu.js";
 import { applyFlags } from "./expertMenuRegistry.js";
-import { assignCameraDevicesCache, assignCurrentDataDir, assignDefaultRecordingDir, assignDefaultScreenshotDir, assignDefaultSyncDir, assignMicDevicesCache, assignOcrLangsCache, assignPersistFailures, assignSettingsWriteFailed, assignStoreSealed, assignVoiceLangsCache, assignWhisperCatalogCache, assignVoiceSupport, dataDirLockStatus, persistFailureAdd, persistFailureClear, persistFailures, refreshDataDirLock, refreshSettingsLocked, settingsWriteFailed, storeSealed, warnDataDirSyncFolder } from "./expertMenuLive.js";
+import { assignCurrentDataDir, assignDefaultSyncDir, assignMicDevicesCache, assignPersistFailures, assignSettingsWriteFailed, assignStoreSealed, assignVoiceLangsCache, assignWhisperCatalogCache, assignVoiceSupport, dataDirLockStatus, persistFailureAdd, persistFailureClear, persistFailures, refreshDataDirLock, refreshSettingsLocked, settingsWriteFailed, storeSealed, warnDataDirSyncFolder } from "./expertMenuLive.js";
 import { bindManagement, bindStats, closeCompareView, wireManagement } from "./management.js";
 import { closeWhisperModels } from "./whisperModels.js";
 import { bindDictation, closeLangsModal, closeVoicePop, voicePop, wireDictation } from "./dictation.js";
@@ -28,7 +28,7 @@ import { cacheFloatingState, closeTileFolderPop, tileFolderPop, wireGridFolders 
 import { bgOpsPop, closeBgOpsPop, wireBgOps } from "./bgOps.js";
 import { bindTour, openTour, wireTour } from "./tour.js";
 import { bindGlobalSearch, closeGlobalSearch } from "./globalSearch.js";
-import { bindCapture, wireCapture } from "./capture.js";
+import { bindCaptureEntrypoints, captureUi, requestEditImage } from "./captureUi.js";
 import { bindGridMenus, closeCtx, closeMovePop, closeMoveToFolderPop, closeToolbarMenu, movePop, moveToFolderPop, toolbarMenu, wireGridMenus } from "./gridMenus.js";
 primeLang("en", EN);
 
@@ -42,8 +42,6 @@ window.addEventListener("contextmenu", blockNativeContextMenu);
 applyBrand();
 
 wireNumPop();
-
-wireCapture();
 
 wireBgOps();
 
@@ -73,15 +71,13 @@ wireTags();
 
 wireTheme();
 
-// Set by bind(): opens the image an `edit-image` command line left for this window.
-let requestEditImage = () => {};
-
 // ---- Wire events ----
 function bind() {
   bindEditor();
   bindCopyFlow();
-  const { openEditorPop, closeOpenEditorPop, openExternalFileInEditor, openRequestedEditImage, closeRecMorePop, closeRecModal, snipEdit } = bindCapture();
-  requestEditImage = openRequestedEditImage;
+  bindCaptureEntrypoints();
+  const captureOpen = (id) => flag("captureTools") && !$(id).classList.contains("hidden");
+  const editorPopOpen = () => flag("captureTools") && captureUi && !captureUi.openEditorPop.classList.contains("hidden");
   bindDictation();
   bindSettingsPanel();
   bindExpertMenu();
@@ -102,7 +98,7 @@ function bind() {
   bindTour();
   const { helpEl } = bindHelpView();
   bindGlobalSearch();
-  bindGridMenus({ openExternalFileInEditor });
+  bindGridMenus();
   bindHotkeys();
   bindStats();
   bindTheme();
@@ -119,8 +115,8 @@ function bind() {
     if (!movePop.classList.contains("hidden") && !movePop.contains(e.target)) closeMovePop();
     if (!moveToFolderPop.classList.contains("hidden") && !moveToFolderPop.contains(e.target)) closeMoveToFolderPop();
     // The two composer buttons toggle it themselves (their own contextmenu handler).
-    if (!openEditorPop.classList.contains("hidden") && !openEditorPop.contains(e.target) &&
-        !e.target.closest("#snip-btn") && !e.target.closest("#record-btn")) closeOpenEditorPop();
+    if (editorPopOpen() && !captureUi.openEditorPop.contains(e.target) &&
+        !e.target.closest("#snip-btn") && !e.target.closest("#record-btn")) captureUi.closeOpenEditorPop();
     if (!voicePop.classList.contains("hidden") && !voicePop.contains(e.target) && !e.target.closest(".select-pop") &&
         !e.target.closest("#voice-btn, #modal-voice-btn")) closeVoicePop();
   });
@@ -149,8 +145,10 @@ function bind() {
     "error-log-modal": () => $("error-log-close").click(),
     "whisper-models-modal": closeWhisperModels,
   };
+  const captureDialogs = new Set(["ocr-langs-modal", "ocr-modal", "batch-export-modal"]);
+  const stackedOpen = (id) => captureDialogs.has(id) ? captureOpen(id) : !$(id).classList.contains("hidden");
   function closeStackedDialog() {
-    const id = STACKED_DIALOGS.find((d) => !$(d).classList.contains("hidden"));
+    const id = STACKED_DIALOGS.find(stackedOpen);
     if (!id) return false;
     STACKED_DIALOG_CLOSE[id]();
     return true;
@@ -158,7 +156,7 @@ function bind() {
 
   // The screenshot editor owns Tab and Escape while it is open, except when the text recognition
   // dialogs (or the new-button dialog behind them) are up over it.
-  const editorOwnsKeys = () => !snipEdit.classList.contains("hidden")
+  const editorOwnsKeys = () => captureOpen("snip-edit")
     && !["ocr-modal", "ocr-langs-modal", "modal"].some((id) => !$(id).classList.contains("hidden"));
 
   // Keeps Tab from leaking past whichever overlay is currently topmost,
@@ -185,9 +183,10 @@ function bind() {
     if (!tileFolderPop.classList.contains("hidden")) { trapTabWithin(tileFolderPop, e); return; }
     if (!movePop.classList.contains("hidden")) { trapTabWithin(movePop, e); return; }
     if (!moveToFolderPop.classList.contains("hidden")) { trapTabWithin(moveToFolderPop, e); return; }
-    if (!openEditorPop.classList.contains("hidden")) { trapTabWithin(openEditorPop, e); return; }
+    const openEditorPop = captureUi?.openEditorPop;
+    if (editorPopOpen()) { trapTabWithin(openEditorPop, e); return; }
     if (!voicePop.classList.contains("hidden")) { trapTabWithin(voicePop, e); return; }
-    if (!$("rec-modal-more-pop").classList.contains("hidden")) { trapTabWithin($("rec-modal-more-pop"), e); return; }
+    if (captureOpen("rec-modal-more-pop")) { trapTabWithin($("rec-modal-more-pop"), e); return; }
     if (!$("import-menu-pop").classList.contains("hidden")) { trapTabWithin($("import-menu-pop"), e); return; }
     if (!bgOpsPop.classList.contains("hidden")) { trapTabWithin(bgOpsPop, e); return; }
     if (!$("lightbox").classList.contains("hidden")) { trapTabWithin($("lightbox"), e); return; }
@@ -200,10 +199,10 @@ function bind() {
     if (!ctxEl.classList.contains("hidden")) { trapTabWithin(ctxEl, e); return; }
     // Promise-based dialogs and the OCR dialogs sit at the base z-index but later in the page than the
     // dialogs below, so they are the ones on top when opened from settings, the library or a capture.
-    for (const id of STACKED_DIALOGS) if (!$(id).classList.contains("hidden")) { trapTabWithin($(id), e); return; }
+    for (const id of STACKED_DIALOGS) if (stackedOpen(id)) { trapTabWithin($(id), e); return; }
     if (!$("update-modal").classList.contains("hidden")) { trapTabWithin($("update-modal"), e); return; }
     if (!$("about-modal").classList.contains("hidden")) { trapTabWithin($("about-modal"), e); return; }
-    if (!$("rec-modal").classList.contains("hidden")) { trapTabWithin($("rec-modal"), e); return; }
+    if (captureOpen("rec-modal")) { trapTabWithin($("rec-modal"), e); return; }
     if (!viewModal.root.classList.contains("hidden")) { trapTabWithin(viewModal.root, e); return; }
     if (!modal.root.classList.contains("hidden")) { trapTabWithin(modal.root, e); return; }
     if (!$("dupes-modal").classList.contains("hidden")) { trapTabWithin($("dupes-modal"), e); return; }
@@ -226,9 +225,9 @@ function bind() {
     if (!tileFolderPop.classList.contains("hidden")) { closeTileFolderPop(); return; }
     if (!movePop.classList.contains("hidden")) { closeMovePop(); return; }
     if (!moveToFolderPop.classList.contains("hidden")) { closeMoveToFolderPop(); return; }
-    if (!openEditorPop.classList.contains("hidden")) { closeOpenEditorPop(); return; }
+    if (editorPopOpen()) { captureUi.closeOpenEditorPop(); return; }
     if (!voicePop.classList.contains("hidden")) { closeVoicePop(); return; }
-    if (!$("rec-modal-more-pop").classList.contains("hidden")) { closeRecMorePop(); return; }
+    if (captureOpen("rec-modal-more-pop")) { captureUi?.closeRecMorePop(); return; }
     if (!$("import-menu-pop").classList.contains("hidden")) { closeImportMenu(); return; }
     if (!bgOpsPop.classList.contains("hidden")) { closeBgOpsPop(); return; }
     if (!$("lightbox").classList.contains("hidden")) closeLightbox();
@@ -242,7 +241,7 @@ function bind() {
     else if (closeStackedDialog()) { /* the dialog closed itself */ }
     else if (!$("update-modal").classList.contains("hidden")) closeUpdateModal();
     else if (!$("about-modal").classList.contains("hidden")) hideRestoringFocus($("about-modal"));
-    else if (!$("rec-modal").classList.contains("hidden")) closeRecModal();
+    else if (captureOpen("rec-modal")) captureUi?.closeRecModal();
     else if (!viewModal.root.classList.contains("hidden")) closeViewModal();
     else if (!modal.root.classList.contains("hidden")) confirmDiscardIfDirty().then((ok) => { if (ok) closeModal(); });
     else if (!$("dupes-modal").classList.contains("hidden")) hideRestoringFocus($("dupes-modal"));
@@ -345,6 +344,10 @@ function bind() {
     try {
       await renderGrid();
     } finally {
+      if (document.body.classList.contains("noflag-captureTools") === flag("captureTools")) {
+        applyFlags();
+        if (!$("settings-expert").classList.contains("hidden")) renderExpert();
+      }
       // A grid that throws must not leave the open library showing the old data.
       if (!libraryEl.classList.contains("hidden")) renderLibrary();
     }
@@ -536,29 +539,9 @@ async function init() {
       assignSettingsWriteFailed(persistFailures.includes("settings"));
       if (!$("settings-expert").classList.contains("hidden")) renderExpert();
     }).catch(() => {});
-    invoke("default_screenshot_dir").then((d) => { assignDefaultScreenshotDir(d || ""); }).catch(() => {});
     invoke("default_sync_dir").then((d) => { assignDefaultSyncDir(d || ""); }).catch(() => {});
-    invoke("default_recording_dir").then((d) => { assignDefaultRecordingDir(d || ""); }).catch(() => {});
-    // Whatever the startup sweep found (if anything): collected once,
-    // here, since it ran before this window (or any of its listeners) existed.
-    invoke("take_recording_sweep_notice").then((r) => {
-      if (r && r[0] > 0) noticeToast(t("recSweepDone").replace("{n}", String(r[0])).replace("{v}", fmtBytes(r[1], LANG)));
-    }).catch(() => {});
-    // OCR language list: fetched once, cached, "Automatic" is always
-    // prepended separately (see EXPERT_DROPDOWNS.ocrLang above).
-    invoke("ocr_languages").then((langs) => { assignOcrLangsCache(langs || []); }).catch(() => {});
-    // Microphone list for recMicDevice: fetched once, cached, "Automatic"
-    // (system default) is always prepended separately (see EXPERT_DROPDOWNS.recMicDevice above).
+    // Dictation shares this device list with the recording settings.
     invoke("list_mic_devices").then((devs) => { assignMicDevicesCache(devs || []); }).catch(() => {});
-    // Camera list for EXPERT_DROPDOWNS.cameraDevice above: a browser API
-    // call, not a Rust round trip, and safe to make from this window: listing
-    // devices never opens a stream, so no camera light and no permission
-    // prompt happens here.
-    navigator.mediaDevices?.enumerateDevices?.()
-      .then((devs) => {
-        assignCameraDevicesCache(devs.filter((d) => d.kind === "videoinput").map((d, i) => ({ id: d.deviceId, name: d.label || t("cameraDeviceN").replace("{n}", () => String(i + 1)) })));
-      })
-      .catch(() => {});
     invoke("whisper_catalog").then((cat) => { assignWhisperCatalogCache(cat); }).catch(() => {});
     invoke("voice_languages").then((langs) => { assignVoiceLangsCache(langs || []); }).catch(() => {});
     // Re-applies flags once this resolves so no-voice-engine reflects reality

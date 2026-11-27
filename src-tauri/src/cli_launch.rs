@@ -62,14 +62,6 @@ pub(crate) fn dispatch_from_launch_args() -> Option<i32> {
     };
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
 
-    // A bad image path ends here, before the running instance or any window is involved.
-    if let Some(Cmd::EditImage { path }) = run_cmd_of(&argv) {
-        if let Err((code, line)) = check_image_arg(&cwd, &path) {
-            errln(format_args!("{line}"));
-            return Some(code);
-        }
-    }
-
     let rt = tokio::runtime::Builder::new_current_thread().enable_io().enable_time().build();
     if let Ok(rt) = rt {
         if let Some(code) = rt.block_on(try_forward(&argv, &cwd)) {
@@ -79,7 +71,18 @@ pub(crate) fn dispatch_from_launch_args() -> Option<i32> {
     // No instance to hand a capture to: this process becomes the app itself, started like an
     // autostart (tray, no main window), and opens the region capture once it is up.
     if starts_app_for(&argv) {
-        match edit_image_target(&argv, &cwd) {
+        if let Err((code, line)) = check_cold_capture(&data_dir_headless()) {
+            err(format_args!("{line}"));
+            return Some(code);
+        }
+        let target = match edit_image_target(&argv, &cwd) {
+            Ok(target) => target,
+            Err((code, line)) => {
+                errln(format_args!("{line}"));
+                return Some(code);
+            }
+        };
+        match target {
             Some(path) => {
                 set_pending_edit_image(path.to_string_lossy().to_string());
                 EDIT_IMAGE_LAUNCH.store(true, Ordering::SeqCst);
@@ -140,10 +143,10 @@ pub(super) fn run_cmd_of(argv: &[String]) -> Option<Cmd> {
 
 // The file an `edit-image` line names, resolved against the caller's directory; None for any
 // other line.
-pub(super) fn edit_image_target(argv: &[String], cwd: &Path) -> Option<PathBuf> {
+pub(super) fn edit_image_target(argv: &[String], cwd: &Path) -> Result<Option<PathBuf>, (i32, String)> {
     match run_cmd_of(argv) {
-        Some(Cmd::EditImage { path }) => check_image_arg(cwd, &path).ok(),
-        _ => None,
+        Some(Cmd::EditImage { path }) => check_image_arg(cwd, &path).map(Some),
+        _ => Ok(None),
     }
 }
 
@@ -170,10 +173,43 @@ pub(crate) fn check_image_arg(cwd: &Path, raw: &str) -> Result<PathBuf, (i32, St
     Ok(path)
 }
 
+pub(super) fn capture_tools_refusal() -> (i32, String, String) {
+    (4, String::new(), format!("refused: {}\n", crate::CAPTURE_TOOLS_OFF))
+}
+
+// Check just the settings row without migrating or opening the app on a refused cold launch.
+fn check_cold_capture(dir: &Path) -> Result<(), (i32, String)> {
+    let unreadable = || (3, "the capture tools setting could not be read\n".to_string());
+    let path = dir.join("data.db");
+    let settings = if path.try_exists().map_err(|_| unreadable())? {
+        let conn = crate::open_db_readonly(&path).map_err(|_| unreadable())?;
+        let (settings, _, failed) = crate::read_db_settings(&conn);
+        if failed {
+            return Err(unreadable());
+        }
+        settings
+    } else {
+        None
+    };
+    let settings = match settings {
+        Some(settings) => settings,
+        None => match crate::read_sealed_json(&dir.join("settings.json")) {
+            crate::SealedRead::Loaded(settings) => settings,
+            crate::SealedRead::Missing => crate::Settings::default(),
+            crate::SealedRead::Unreadable => return Err(unreadable()),
+        },
+    };
+    crate::require_capture_tools(&settings.ui_flags).map_err(|_| {
+        let (code, _, line) = capture_tools_refusal();
+        (code, line)
+    })
+}
+
 // The answer to a capture request: exit 0 once the capture was opened, otherwise one stderr line.
 pub(crate) fn screenshot_answer(opened: Result<(), String>) -> (i32, String, String) {
     match opened {
         Ok(()) => (0, String::new(), String::new()),
+        Err(e) if e == crate::CAPTURE_TOOLS_OFF => capture_tools_refusal(),
         Err(e) => {
             let line = e.lines().next().unwrap_or("the capture could not start");
             (3, String::new(), format!("could not start the screenshot: {line}\n"))

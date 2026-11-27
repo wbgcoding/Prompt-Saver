@@ -246,6 +246,7 @@ pub(crate) async fn start_recording(
     region_w: u32,
     region_h: u32,
 ) -> Result<(), String> {
+    crate::require_capture_tools_for(&app)?;
     {
         let guard = rstate.0.lock().unwrap_or_else(|e| e.into_inner());
         let phase = guard.as_ref().map(|s| s.phase).unwrap_or(RecPhase::Idle);
@@ -361,6 +362,7 @@ pub(crate) async fn switch_recording_target(
     target_kind: String,
     target_id: i64,
 ) -> Result<(), String> {
+    crate::require_capture_tools_for(&app)?;
     if target_kind != "window" {
         let _ = app.emit("recording-target-switch-failed", "recording-target-switch-not-supported");
         return Err("recording-target-switch-not-supported".to_string());
@@ -445,6 +447,7 @@ pub(crate) async fn finish_and_continue_recording(
     rstate: State<'_, RecordingState>,
     db: State<'_, Db>,
 ) -> Result<RecordingContinuedPayload, String> {
+    crate::require_capture_tools_for(&app)?;
     // Read once, as in start_recording: keyOverlay's setting is not re-resolved off the closing
     // session (it carries no copy), and restarting capture for the continuation part needs it.
     let (key_overlay_on, key_overlay_hold_ms, key_overlay_shortcuts_only) = {
@@ -637,6 +640,7 @@ pub(crate) async fn finish_and_continue_recording(
 #[cfg(windows)]
 #[tauri::command]
 pub(crate) fn pause_recording(app: AppHandle, rstate: State<'_, RecordingState>) -> Result<(), String> {
+    crate::require_capture_tools_for(&app)?;
     {
         let mut guard = rstate.0.lock().unwrap_or_else(|e| e.into_inner());
         let session = guard.as_mut().ok_or_else(|| "no active recording".to_string())?;
@@ -653,6 +657,7 @@ pub(crate) fn pause_recording(app: AppHandle, rstate: State<'_, RecordingState>)
 #[cfg(windows)]
 #[tauri::command]
 pub(crate) fn resume_recording(app: AppHandle, rstate: State<'_, RecordingState>) -> Result<(), String> {
+    crate::require_capture_tools_for(&app)?;
     {
         let mut guard = rstate.0.lock().unwrap_or_else(|e| e.into_inner());
         let session = guard.as_mut().ok_or_else(|| "no active recording".to_string())?;
@@ -670,7 +675,8 @@ pub(crate) fn resume_recording(app: AppHandle, rstate: State<'_, RecordingState>
 // "system" or "mic"; muting a source that was never active is a no-op.
 #[cfg(windows)]
 #[tauri::command]
-pub(crate) fn set_audio_muted(rstate: State<'_, RecordingState>, source: String, muted: bool) -> Result<(), String> {
+pub(crate) fn set_audio_muted(app: AppHandle, rstate: State<'_, RecordingState>, source: String, muted: bool) -> Result<(), String> {
+    crate::require_capture_tools_for(&app)?;
     let guard = rstate.0.lock().unwrap_or_else(|e| e.into_inner());
     let session = guard.as_ref().ok_or_else(|| "no active recording".to_string())?;
     let queue = match source.as_str() {
@@ -755,8 +761,12 @@ pub(crate) fn stop_recording_now(app: &AppHandle) -> Result<RecordingStoppedPayl
     sweep_recordings_and_notify(app);
     // Mirrors the screenshot flow's "snip-captured": the recording bar is its own window, so
     // the main window learns of the result through this event.
-    reveal_main_for_result(app);
-    let _ = app.emit("recording-captured", payload.clone());
+    if crate::require_capture_tools_for(app).is_ok() {
+        reveal_main_for_result(app);
+        let _ = app.emit("recording-captured", payload.clone());
+    } else {
+        save_take_on_quit(app, &payload);
+    }
     Ok(payload)
 }
 
@@ -800,6 +810,7 @@ pub(crate) fn wait_for_interim_crops(crops: &Mutex<InterimCrops>, timeout: std::
 #[cfg(windows)]
 #[tauri::command]
 pub(crate) async fn stop_recording(app: AppHandle, rstate: State<'_, RecordingState>) -> Result<RecordingStoppedPayload, String> {
+    crate::require_capture_tools_for(&app)?;
     let _ = &rstate; // accessed via the AppHandle inside stop_recording_now, shared with the auto-stop path
     tauri::async_runtime::spawn_blocking(move || stop_recording_now(&app))
         .await
@@ -809,6 +820,7 @@ pub(crate) async fn stop_recording(app: AppHandle, rstate: State<'_, RecordingSt
 #[cfg(windows)]
 #[tauri::command]
 pub(crate) async fn cancel_recording(app: AppHandle, rstate: State<'_, RecordingState>) -> Result<(), String> {
+    crate::require_capture_tools_for(&app)?;
     let session = {
         let mut guard = rstate.0.lock().unwrap_or_else(|e| e.into_inner());
         let s = guard.take().ok_or_else(|| "no active recording".to_string())?;

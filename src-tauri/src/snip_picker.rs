@@ -176,16 +176,17 @@ pub(crate) const PICK_TILE_MAX: u32 = 512;
 // setups and made the picker slow to open. Empty outside a pick session or for a rect not
 // fully on the frame.
 #[tauri::command]
-pub(crate) fn pick_tile(state: State<SnipState>, x: u32, y: u32, width: u32, height: u32) -> tauri::ipc::Response {
+pub(crate) fn pick_tile(app: AppHandle, state: State<SnipState>, x: u32, y: u32, width: u32, height: u32) -> Result<tauri::ipc::Response, String> {
+    crate::require_capture_tools_for(&app)?;
     if !PICK_ACTIVE.load(Ordering::SeqCst) || width > PICK_TILE_MAX || height > PICK_TILE_MAX {
-        return tauri::ipc::Response::new(Vec::new());
+        return Ok(tauri::ipc::Response::new(Vec::new()));
     }
     let guard = state.0.lock().unwrap_or_else(|e| e.into_inner());
     let bytes = guard
         .first()
         .map(|c| crop_rgb(&c.image, x, y, width, height))
         .unwrap_or_default();
-    tauri::ipc::Response::new(bytes)
+    Ok(tauri::ipc::Response::new(bytes))
 }
 
 // Sample the frozen desktop where the user clicked, format the value and put it on
@@ -193,6 +194,7 @@ pub(crate) fn pick_tile(state: State<SnipState>, x: u32, y: u32, width: u32, hei
 // clipboard result, nothing the app stores.
 #[tauri::command]
 pub(crate) async fn pick_color(app: AppHandle, state: State<'_, SnipState>, x: i32, y: i32) -> Result<String, String> {
+    crate::require_capture_tools_for(&app)?;
     if !PICK_ACTIVE.load(Ordering::SeqCst) {
         return Err("no pick session".to_string());
     }
@@ -255,6 +257,7 @@ pub(crate) fn pick_history(app: AppHandle) -> Vec<String> {
 // Re-copy one entry from that popover in the currently configured notation.
 #[tauri::command(async)]
 pub(crate) fn copy_pick_history_entry(app: AppHandle, hex: String) -> Result<String, String> {
+    crate::require_capture_tools_for(&app)?;
     let rgb = hex_to_rgb(&hex).ok_or("not a hex color")?;
     let fmt = app
         .try_state::<Db>()

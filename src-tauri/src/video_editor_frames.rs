@@ -288,6 +288,7 @@ pub(crate) fn pcm_s16le_to_peaks(pcm: &[u8], buckets: u32) -> Vec<f32> {
 
 #[tauri::command]
 pub(crate) async fn extract_still_frame(app: AppHandle, state: State<'_, Db>, path: String, at_ms: u64) -> Result<Option<String>, String> {
+    crate::require_capture_tools(&lock(&state).settings.ui_flags)?;
     // A network spelling is refused on its text, before is_file() would contact the host.
     if is_foreign_network_path(&path, &own_storage_dirs(&app, &state)) {
         return Err("source-not-allowed".to_string());

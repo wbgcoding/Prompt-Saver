@@ -382,7 +382,7 @@ export function initSnipPointer(ctx) {
   // ---- keyboard: tool shortcuts, undo/redo, Enter/Esc, nudge, pan, before/after ----
   const SNIP_EDIT_OVER_DIALOGS = ["ocr-modal", "ocr-langs-modal", "modal"];
   function snipEditKeydown(e) {
-    if (snipEdit.classList.contains("hidden")) return;
+    if (snipEdit.classList.contains("hidden") || document.body.classList.contains("noflag-captureTools")) return;
     // A question raised over the editor (replace) owns every key.
     if (!$("confirm-modal").classList.contains("hidden")) return;
     // The text recognition dialogs (and the new-button dialog they lead to) open over the editor

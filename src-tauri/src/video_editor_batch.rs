@@ -130,6 +130,7 @@ pub(crate) async fn export_recordings_batch(
     lossless_quality: bool,
     video_kbps: Option<u32>,
 ) -> Result<BatchExportResult, String> {
+    crate::require_capture_tools_for(&app)?;
     if !is_video_format(&format) {
         return Err("unsupported format".to_string());
     }
