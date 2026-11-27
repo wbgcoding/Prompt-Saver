@@ -393,7 +393,7 @@ select.modal-input { padding-right: 30px; }
 .numfield { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
 .numfield input[type="number"] {
   order: 2;
-  width: 56px;
+  width: 4rem;
   min-width: 0;
   padding: 4px 6px;
   text-align: center;
@@ -412,8 +412,8 @@ select.modal-input { padding-right: 30px; }
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: 1.57142857rem;
+  height: 1.57142857rem;
   padding: 0;
   border: 1px solid var(--border);
   border-radius: 6px;
