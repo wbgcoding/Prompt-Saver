@@ -528,7 +528,7 @@ The tooltip auto-hides after its timeout even if the mouse stays put.
 Seven built-in themes cover System, Light, Dark and four accent styles: Programmer, Neon Violet, Ocean and Cyberpunk.
 
 1. Pick a theme from Settings.
-2. Open the theme editor, once enabled, to adjust any theme's colors and save a custom one.
+2. Open the theme editor, once enabled, to change the accent and background of any theme and save a custom one.
 
 "System" follows the OS light or dark setting live. A custom theme is saved separately; the built-in it was based on stays untouched.
 
@@ -542,11 +542,11 @@ Seven built-in themes cover System, Light, Dark and four accent styles: Programm
 
 ### Theme editor
 
-The theme editor adjusts any built-in theme's colors and saves the result as a new theme.
+The theme editor changes the accent color and the background of any built-in theme and saves the result as a new theme.
 
 1. Open the theme editor: Expert menu → Appearance → Visual.
 2. Custom themes must be on.
-3. Pick a base theme, adjust colors, and save under a new name.
+3. Pick a base theme, change its accent and background, and save under a new name.
 
 A custom theme appears in the regular theme dropdown alongside the built-ins; deleting it does not affect the theme it was based on.
 
@@ -1398,7 +1398,7 @@ Die Kurzinfo blendet sich nach ihrem Timeout automatisch aus, selbst wenn die Ma
 Sieben integrierte Designs decken System, Hell, Dunkel und vier Akzent-Varianten ab: Programmierer, Neon-Violett, Ozean und Cyberpunk.
 
 1. Ein Design in den Einstellungen wählen.
-2. Den Design-Editor, sobald aktiviert, öffnen, um Farben eines Designs anzupassen und ein eigenes zu speichern.
+2. Den Design-Editor, sobald aktiviert, öffnen, um Akzent und Hintergrund eines Designs zu ändern und ein eigenes zu speichern.
 
 "System" folgt live der Hell-/Dunkel-Einstellung des Betriebssystems. Ein benutzerdefiniertes Design wird separat gespeichert; das integrierte, auf dem es basierte, bleibt unangetastet.
 
@@ -1412,11 +1412,11 @@ Sieben integrierte Designs decken System, Hell, Dunkel und vier Akzent-Varianten
 
 #### Design-Editor
 
-Der Design-Editor passt die Farben eines beliebigen integrierten Designs an und speichert das Ergebnis als neues Design.
+Der Design-Editor ändert Akzentfarbe und Hintergrund eines beliebigen integrierten Designs und speichert das Ergebnis als neues Design.
 
 1. Den Design-Editor öffnen: Expertenmenü → Aussehen → Visuell.
 2. Benutzerdefinierte Designs müssen an sein.
-3. Ein Basis-Design wählen, Farben anpassen und unter neuem Namen speichern.
+3. Ein Basis-Design wählen, Akzent und Hintergrund ändern und unter neuem Namen speichern.
 
 Ein benutzerdefiniertes Design erscheint im regulären Design-Auswahl neben den integrierten; sein Löschen betrifft nicht das Design, auf dem es basierte.
 
