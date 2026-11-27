@@ -495,3 +495,15 @@ fn a_restore_sets_the_leftovers_of_the_restored_halves_aside() {
     drop(conn);
     let _ = fs::remove_dir_all(&dir);
 }
+
+// A refused startup settings write is retried by the flush tick, not left until the next change.
+#[test]
+fn a_refused_startup_settings_write_is_owed_to_the_flush_tick() {
+    let delay = SettingsDelay::new(0);
+    owe_refused_startup_settings(&[("prompts", "locked".into())], &delay);
+    assert!(!delay.owed(), "a refused prompts write has its own retry");
+    owe_refused_startup_settings(&[("prompts", "locked".into()), ("settings", "locked".into())], &delay);
+    assert!(delay.owed());
+    assert!(!delay.due(), "it waits out the retry back-off");
+    assert!(delay.take(true), "a forced flush (exit, backup) still writes it at once");
+}

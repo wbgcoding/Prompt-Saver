@@ -223,6 +223,15 @@ pub(crate) fn report_startup_failures(failures: &[(&'static str, String)], emit:
     }
 }
 
+// A refused startup settings write is owed like any collected change: the flush tick retries it
+// after the back-off and writes the loaded block (the file's content), which then removes the
+// leftover. Prompts are retried by their own pending write.
+pub(crate) fn owe_refused_startup_settings(failures: &[(&'static str, String)], delay: &SettingsDelay) {
+    if failures.iter().any(|(kind, _)| *kind == "settings") {
+        delay.failed();
+    }
+}
+
 // Performs the deferred writes, and only when this process may write into the folder. While
 // another machine owns it nothing is written and no file is removed, so the owner's data and the
 // fallback and legacy files stay exactly as they were; the next load that owns the folder retries.
@@ -408,6 +417,7 @@ fn load_store_inner(app: &AppHandle) -> Store {
         report_startup_failures(&startup_failures, &|event, kind| {
             let _ = app.emit(event, kind);
         });
+        owe_refused_startup_settings(&startup_failures, &SETTINGS_DELAY);
         if may_write {
             // Enforce the cap + retention window on the table at startup (e.g. after
             // the cap was lowered, or right after a large legacy import).
