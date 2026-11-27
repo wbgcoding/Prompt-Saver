@@ -346,7 +346,7 @@ export const HELP_CONTENT = {
         "\"Resize\" changes the image's real pixel size; \"Show original\" (or V) shows the untouched capture while held, a tap locks it.",
         "Half a second after the last change the edited image is copied, so you can paste it right away.",
         "The bottom bar saves the shot as a file, turns it into a tile or starts a new screenshot.",
-        "\"Close\" (also ESC) keeps the result; with unsaved edits it asks first.",
+        "\"Copy and close\" (also ESC) keeps the result on the clipboard; with unsaved edits it asks first.",
       ],
       whatHappens:
         "Every edit is one undo step, capped by its own setting; a duplicate, a delete, a resize and a run of arrow-key moves each count as one. Pixelate always samples the original screenshot, never an edited layer, so blurring never smears earlier marks. Snap-to-edges lines a shape up with the image border, its center and other shapes, with a thin guide line; hold Alt to drag freely.",
@@ -1145,7 +1145,7 @@ export const HELP_CONTENT = {
         "„Größe ändern“ ändert die echte Pixelgröße des Bildes; „Original zeigen“ (oder V) zeigt die unbearbeitete Aufnahme, solange gedrückt, ein Tippen hält sie fest.",
         "Eine halbe Sekunde nach der letzten Änderung wird das bearbeitete Bild kopiert und lässt sich direkt einfügen.",
         "Die untere Leiste speichert den Screenshot als Datei, macht ihn zur Kachel oder startet einen neuen Screenshot.",
-        "„Schließen“ (auch ESC) übernimmt das Ergebnis; bei ungespeicherten Änderungen fragt der Editor vorher.",
+        "„Kopieren und schließen“ (auch ESC) legt das Ergebnis in die Zwischenablage; bei ungespeicherten Änderungen fragt der Editor vorher.",
       ],
       whatHappens:
         "Jede Bearbeitung ist ein Rückgängig-Schritt, die Höchstzahl ist separat einstellbar; Duplizieren, Löschen, Größe ändern und eine Folge von Pfeiltasten-Schritten zählen je als ein Schritt. Beim Verpixeln wird immer der ursprüngliche Screenshot verwendet, nie eine bearbeitete Ebene; frühere Markierungen werden so nicht verschmiert. Das Einrasten richtet eine Form beim Ziehen am Bildrand, an der Mitte und an anderen Formen aus, mit dünner Hilfslinie; mit gehaltener Alt-Taste wird frei gezogen.",

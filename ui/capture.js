@@ -298,7 +298,7 @@ export function bindCapture() {
   const recFolderChangeBtn = $("rec-modal-folder-change");
   const recMoreBtn = $("rec-modal-more");
   const recMorePop = $("rec-modal-more-pop");
-  // The menu behind "More...": editing, Save as, Copy and the save folder.
+  // The menu behind "More...": keeping the recording as a tile, Save as, Copy and the save folder.
   function closeRecMorePop() {
     if (recMorePop.classList.contains("hidden")) return;
     const hadFocus = recMorePop.contains(document.activeElement);
@@ -312,6 +312,7 @@ export function bindCapture() {
   function setPendingRec(path) {
     pendingRecPath = path;
     invoke("set_pending_recording", { path: path || null }).catch(() => {});
+    renderRecFolder();
   }
   window.addEventListener("pagehide", () => { invoke("set_pending_recording", { path: null }).catch(() => {}); });
   // The running crop/conversion of the open dialog and the converted file a closed dialog's
@@ -354,17 +355,11 @@ export function bindCapture() {
       errToast(err);
     }
   }
-  // Elide a long path in the middle: the last segment (the folder name) tells destinations
-  // apart and must stay visible; the title attribute carries the full path.
-  function elideMiddle(s, max = 60) {
-    if (s.length <= max) return s;
-    const head = Math.ceil((max - 1) / 2);
-    return s.slice(0, head) + "…" + s.slice(s.length - (max - 1 - head));
-  }
+  // The link reveals the file the dialog holds; its tooltip shows that path in Windows form.
   function renderRecFolder() {
-    const dir = EXPERT_PATHS.recordingDir.get();
-    recFolderOut.textContent = elideMiddle(dir);
-    recFolderOut.title = dir;
+    const path = pendingRecPath || EXPERT_PATHS.recordingDir.get();
+    recFolderOut.title = String(path || "").replace(/\//g, "\\");
+    recFolderOut.disabled = !pendingRecPath;
   }
   // Once saved or attached, nothing reaching this function may delete the file. A real Discard
   // click and an implicit close (X, backdrop, Escape) before any Save/Attach/Edit both mean
@@ -695,6 +690,13 @@ export function bindCapture() {
   recFolderChangeBtn.addEventListener("click", async () => {
     await EXPERT_PATHS.recordingDir.change();
     renderRecFolder();
+  });
+  recFolderOut.addEventListener("click", () => {
+    if (!pendingRecPath) return;
+    invoke("reveal_export_output", { path: pendingRecPath }).catch((err) => {
+      if (String(err).includes("export-not-found")) toast(t("errRecordingFileNotFound"));
+      else errToast(err);
+    });
   });
   // Update the preview and pending path to a command's returned location. Save, Save as and
   // Copy move the file, so a later action in the same open window must act on where it ended

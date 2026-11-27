@@ -149,13 +149,13 @@ SECTION = """\
             out.errors.push('928-de: ' + vid + ' tooltip "' + vtip + '" lacks name or key');
           }
         }
-        // 929-de: the finish button is called Close (Schließen in German).
+        // 929-de: the finish button is called Copy and close (Kopieren und schließen in German).
         {
           const doneBtn = document.getElementById('snip-edit-apply');
           const isDe = document.documentElement.lang === 'de';
           const doneTxt = (doneBtn.textContent || '').trim();
-          if (isDe && doneTxt !== 'Schließen') {
-            out.errors.push('929-de: finish button reads "' + doneTxt + '", expected "Schließen"');
+          if (isDe && doneTxt !== 'Kopieren und schließen') {
+            out.errors.push('929-de: finish button reads "' + doneTxt + '", expected "Kopieren und schließen"');
           }
           if (/^(Apply|Übernehmen|Done|Fertig)$/.test(doneTxt)) {
             out.errors.push('929-de: finish button still reads "' + doneTxt + '"');
@@ -364,6 +364,8 @@ SECTION = """\
         } else {
           window.__SMOKE_CALLS__ = [];
           saveAsBtn.click();
+          await sleep(60);
+          document.querySelector('.snip-save-pop button.current').click();
           await sleep(150);
           if (!(window.__SMOKE_CALLS__ || []).includes('save_screenshot_as')) {
             out.errors.push('screenshot editor: Save as did not call save_screenshot_as');

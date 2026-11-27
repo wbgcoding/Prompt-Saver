@@ -483,7 +483,7 @@ def run(browser, tmp):
     const baKey = (key, extra) => document.dispatchEvent(new KeyboardEvent('keydown', Object.assign({ key, bubbles: true, cancelable: true }, extra || {})));
     const baExport = async () => {
       window.__SMOKE_ARGS__.length = 0;
-      document.getElementById('snip-edit-saveas').click();
+      document.getElementById('snip-edit-saveas').click(); await new Promise((r) => setTimeout(r, 60)); document.querySelector('.snip-save-pop button.current').click();
       await sleep(200);
       const c = callsFor('save_screenshot_as');
       return c.length ? pixelsOf(c[c.length - 1].dataUrl) : null;
@@ -952,21 +952,21 @@ def run(browser, tmp):
     }
 """)
     failed += ar_probe('bz980a', 'screenshot editor: Close, Escape and the header X keep the edited image on the clipboard after the question, Enter never closes', 'index', '1000x780', ba_seed, ba_common + r"""
-    // 980: the bar is format + Save as, Keep as tile, New screenshot, Close.
+    // 980: the bar is Save as, Keep as tile, New screenshot, Copy and close.
     if (!(await baOpen('C:/shots/first.png'))) { errs.push('980: the editor did not open'); }
     else {
       RESULTS.save_screenshot_now = () => 'C:/shots/saved.png';
       RESULTS.delete_screenshot_file = () => true;
       const bar = document.getElementById('snip-edit-saveas').parentElement;
       const ids = [...bar.querySelectorAll('[id]')].map((e) => e.id);
-      const want = ['snip-edit-saveas-format', 'snip-edit-saveas', 'snip-edit-keep', 'snip-edit-retry', 'snip-edit-apply'];
+      const want = ['snip-edit-saveas', 'snip-edit-keep', 'snip-edit-retry', 'snip-edit-apply'];
       const got = want.map((id) => ids.indexOf(id));
       if (got.some((i, k) => i < 0 || (k && i <= got[k - 1]))) errs.push('980: the bar reads ' + ids.join() + ', expected ' + want.join());
       if (document.getElementById('snip-edit-cancel')) errs.push('980: the Cancel button is still there');
       for (const gone of ['snip-edit-copy', 'snip-edit-save', 'snip-edit-ocr']) if (document.getElementById(gone)) errs.push('980: ' + gone + ' is still in the bar');
       if (document.getElementById('snip-modal')) errs.push('980: the screenshot dialog is still in the page');
       const apply = document.getElementById('snip-edit-apply');
-      if (apply.textContent.trim() !== 'Close' || !apply.classList.contains('primary-btn')) errs.push('980: the primary button reads ' + JSON.stringify(apply.textContent));
+      if (apply.textContent.trim() !== 'Copy and close' || !apply.classList.contains('primary-btn')) errs.push('980: the primary button reads ' + JSON.stringify(apply.textContent));
       // an untouched Close leaves the clipboard and the saved file alone
       window.__SMOKE_ARGS__.length = 0;
       apply.click(); await sleep(400);
@@ -1015,10 +1015,16 @@ def run(browser, tmp):
       RESULTS.delete_screenshot_file = () => true;
       RESULTS.save_screenshot_as = () => 'D:/x/out.jpg';
       await baTool('pen'); await baDrag(20, 20, 90, 70);
-      // Save as with the chosen format
+      // Save as opens the format menu; the entry picked is the format sent
       window.__SMOKE_ARGS__.length = 0;
-      el('snip-edit-saveas-format').value = 'jpeg';
-      el('snip-edit-saveas').click(); await sleep(400);
+      el('snip-edit-saveas').click(); await sleep(200);
+      const fmtMenu = document.querySelector('.snip-save-pop');
+      const fmts = fmtMenu ? [...fmtMenu.querySelectorAll('button')].map((b) => b.dataset.format) : [];
+      if (!fmtMenu || fmtMenu.classList.contains('hidden') || fmts.join() !== 'png,jpeg,webp,bmp') errs.push('980: the Save as menu shows ' + fmts.join());
+      else if (callsFor('save_screenshot_as').length) errs.push('980: Save as saved before a format was picked');
+      if (fmtMenu && !fmtMenu.querySelector('button.current')) errs.push('980: the menu marks no default format');
+      fmtMenu.querySelector('[data-format=jpeg]').click(); await sleep(400);
+      if (!fmtMenu.classList.contains('hidden')) errs.push('980: the Save as menu stayed open after a pick');
       const sa = callsFor('save_screenshot_as');
       if (sa.length !== 1 || sa[0].format !== 'jpeg' || !/^data:image\//.test(sa[0].dataUrl)) errs.push('980: Save as sent ' + JSON.stringify(sa.map((a) => a.format)));
       if (!open()) errs.push('980: Save as closed the editor');
@@ -1073,7 +1079,7 @@ def run(browser, tmp):
       if (callsFor('ocr_image').length || callsFor('ocr_image_data').length) errs.push('ocrcrop1: the file was read before an area was chosen');
       const tools = [...document.querySelectorAll('#snip-edit-tools button[data-tool]')].filter((b) => b.offsetParent !== null).map((b) => b.dataset.tool);
       if (tools.join() !== 'crop,hand') errs.push('ocrcrop1: tools in the crop view are ' + tools.join());
-      for (const id of ['snip-edit-saveas', 'snip-edit-saveas-format', 'snip-edit-keep', 'snip-edit-retry', 'snip-edit-scale', 'snip-edit-original']) {
+      for (const id of ['snip-edit-saveas', 'snip-edit-keep', 'snip-edit-retry', 'snip-edit-scale', 'snip-edit-original']) {
         if (shown(id)) errs.push('ocrcrop1: ' + id + ' is shown in the crop view');
       }
       if (el('snip-edit-title').textContent !== 'Choose the area to read') errs.push('ocrcrop1: title is ' + el('snip-edit-title').textContent);
@@ -1266,7 +1272,7 @@ def run(browser, tmp):
       else {
         await draw();
         RESULTS.save_screenshot_as = () => 'C:/y.png';
-        document.getElementById('snip-edit-saveas').click(); await sleep(300);
+        document.getElementById('snip-edit-saveas').click(); await new Promise((r) => setTimeout(r, 60)); document.querySelector('.snip-save-pop button.current').click(); await sleep(300);
         document.getElementById('snip-edit-close').click(); await sleep(300);
         if (visible(cm)) errs.push('closeask1: Close after Save as asked again');
         if (isOpen()) errs.push('closeask1: Close after Save as left the editor open');
@@ -2023,7 +2029,7 @@ def run(browser, tmp):
     };
     const exportSize = async () => {
       window.__SMOKE_ARGS__.length = 0;
-      document.getElementById('snip-edit-saveas').click();
+      document.getElementById('snip-edit-saveas').click(); await new Promise((r) => setTimeout(r, 60)); document.querySelector('.snip-save-pop button.current').click();
       await sleepMs(250);
       const c = callsFor('save_screenshot_as');
       if (!c.length) return null;
@@ -2138,7 +2144,7 @@ def run(browser, tmp):
     fire('pointerup', sr.right, sr.bottom, window);
     await sleep(150);
     window.__SMOKE_ARGS__.length = 0;
-    document.getElementById('snip-edit-saveas').click();
+    document.getElementById('snip-edit-saveas').click(); await new Promise((r) => setTimeout(r, 60)); document.querySelector('.snip-save-pop button.current').click();
     await sleep(300);
     const calls = callsFor('save_screenshot_as');
     if (!calls.length) { errs.push('831: the export did not run'); }
@@ -2592,29 +2598,33 @@ window.__CAMX = { gum: 0, closes: 0, markGate: null, editor: null, pickDir: null
     }
 """)
     # ---- main window findings: generated block end ----
-    # The bottom bar of the screenshot editor is one row down to the smallest window in every language, and nothing sits between the image area and it.
-    failed += ar_probe('bsnbar96', 'screenshot editor: one bottom row with Close on it and no gap above it at the minimum window size in every language', 'index', '680x460', ba_seed + LANG_PRELOADS, ba_common + r"""
+    # The bottom bar of the screenshot editor keeps every label down to the smallest window in every language (it wraps to a second line instead), and nothing sits between the image area and it.
+    failed += ar_probe('bsnbar96', 'screenshot editor: every bottom button keeps its label, at most two rows, nothing outside the window, no gap above the bar at the minimum window size in every language', 'index', '680x460', ba_seed + LANG_PRELOADS, ba_common + r"""
     if (!(await baOpen('C:/shots/first.png'))) { errs.push('bsnbar96: the editor did not open'); }
     else {
       const core = await import('./core.js');
       const wc = await import('./windowChrome.js');
       const bar = document.getElementById('snip-edit-apply').parentElement;
       const wrap = document.getElementById('snip-edit-canvas-wrap');
-      const ids = ['snip-edit-saveas-format', 'snip-edit-saveas', 'snip-edit-keep', 'snip-edit-retry', 'snip-edit-apply'];
+      const ids = ['snip-edit-saveas', 'snip-edit-keep', 'snip-edit-retry', 'snip-edit-apply'];
       for (const code of ['en', 'de', 'es', 'fr', 'it', 'pt', 'pl', 'zh', 'ja', 'nl', 'tr', 'ro']) {
         await core.setLang(code);
         wc.applyI18n();
         await sleep(200);
-        const status = bar.querySelector('.snip-edit-status').getBoundingClientRect();
-        const rows = new Set();
+        const mids = [];
         for (const id of ids) {
           const el = document.getElementById(id);
           if (getComputedStyle(el).display === 'none') { errs.push('bsnbar96 ' + code + ': ' + id + ' is not shown'); continue; }
           const r = el.getBoundingClientRect();
-          if (r.top >= status.bottom - 1) rows.add(id);
-          if (r.width < 8 || r.right > innerWidth + 0.5) errs.push('bsnbar96 ' + code + ': ' + id + ' is outside the window or empty (' + Math.round(r.left) + '..' + Math.round(r.right) + ')');
+          mids.push((r.top + r.bottom) / 2);
+          if (!el.textContent.trim() && !el.querySelector('.snip-edit-act-text')?.textContent.trim()) errs.push('bsnbar96 ' + code + ': ' + id + ' has no label');
+          const txt = el.querySelector('.snip-edit-act-text') || el;
+          if (getComputedStyle(txt).display === 'none' || txt.getBoundingClientRect().width < 8) errs.push('bsnbar96 ' + code + ': the label of ' + id + ' is hidden');
+          if (r.left < -0.5 || r.right > innerWidth + 0.5) errs.push('bsnbar96 ' + code + ': ' + id + ' is outside the window (' + Math.round(r.left) + '..' + Math.round(r.right) + ')');
         }
-        if (rows.size) errs.push('bsnbar96 ' + code + ': wrapped onto a second row: ' + [...rows].join());
+        // Buttons of different heights share a row with slightly different tops: a new row starts at a jump of more than half a button.
+        const rows = mids.sort((a, b) => a - b).filter((m, i, all) => i === 0 || m - all[i - 1] > 12).length;
+        if (rows > 2) errs.push('bsnbar96 ' + code + ': the buttons run over ' + rows + ' rows');
         const gap = bar.getBoundingClientRect().top - wrap.getBoundingClientRect().bottom;
         if (Math.abs(gap) > 1) errs.push('bsnbar96 ' + code + ': ' + gap.toFixed(1) + 'px between the image area and the bar');
       }

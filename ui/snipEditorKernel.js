@@ -119,7 +119,6 @@ export function createSnipCtx() {
   const snipEditTextInput = $("snip-edit-text-input");
   const snipEditMeasureEl = $("snip-edit-measure");
   const snipEditNudgeHintEl = $("snip-edit-nudge-hint");
-  const snipEditActionsBar = $("snip-edit-apply").parentElement;
   // Right-click menu for duplicating/deleting a shape, built once like the other dynamic
   // popovers.
   const snipCtxPop = document.createElement("div");
@@ -193,7 +192,7 @@ export function createSnipCtx() {
   Object.assign(ctx, {
     SE, SNIP_DEFAULT_SIZES, SNIP_DUP_OFFSET_PX, SNIP_EDIT_DEFAULT_TOOL, SNIP_EDIT_SNAP, SNIP_EDIT_SNAP_TOL,
     SNIP_EDIT_UNDO_MAX, SNIP_EYEDROP_SVG, SNIP_SCALE_MAX_AREA, SNIP_SIZE_LIMITS, SNIP_TEXT_BACK, SNIP_TOOL_SVG,
-    SNIP_WIDTH_PRESETS_OF, snipCtxPop, snipEdit, snipEditActionsBar, snipEditBaseCtx, snipEditBaseCv,
+    SNIP_WIDTH_PRESETS_OF, snipCtxPop, snipEdit, snipEditBaseCtx, snipEditBaseCv,
     snipEditContextEl, snipEditDrawArrowOp, snipEditDrawCropDim, snipEditDrawEllipseOp, snipEditDrawLineOp,
     snipEditDrawMarkerOp, snipEditDrawOp, snipEditDrawPenOp, snipEditDrawPixelate, snipEditDrawRectOp,
     snipEditDrawSpotlight, snipEditDrawTextOp, snipEditHandlesEl, snipEditLiveCtx, snipEditLiveCv, snipEditMeasureEl,

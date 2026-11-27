@@ -174,10 +174,22 @@ pub(crate) fn export_output_to_open(own_dirs: &[PathBuf], path: &str) -> Result<
     Ok(file)
 }
 
+// The gate of the reveal button: an export this session wrote, or the recording the result
+// window shows while it sits in the capture folder or the recording folder (a fresh capture and
+// a saved one). Any other file, a foreign share and a quote in the name are refused as for the
+// open button; the recording stays limited to the app's own "rec-" files.
+pub(crate) fn export_output_to_reveal(own_dirs: &[PathBuf], recording_dirs: &[PathBuf], path: &str) -> Result<PathBuf, String> {
+    let file = PathBuf::from(path);
+    if !path.contains('"') && is_own_recording_source(recording_dirs, &file) {
+        return Ok(file);
+    }
+    export_output_to_open(own_dirs, path)
+}
+
 #[tauri::command(async)]
 pub(crate) fn reveal_export_output(app: AppHandle, state: State<'_, Db>, path: String) -> Result<(), String> {
     use std::os::windows::process::CommandExt;
-    let file = export_output_to_open(&own_storage_dirs(&app, &state), &path)?;
+    let file = export_output_to_reveal(&own_storage_dirs(&app, &state), &recording_source_dirs(&app, &state), &path)?;
     // Shows the exported file selected in its folder. raw_arg keeps Explorer's own quoting, which the
     // normal argument escaping breaks for a path with spaces.
     std::process::Command::new(crate::webview2::windows_dir_exe("explorer.exe"))

@@ -168,6 +168,9 @@
 /* The shape menu opens over the full-bleed editor overlay (z-index 90), so it
    shares the editor popovers' layer instead of the plain context menu's. */
 .ctx.snip-ctx-pop { z-index: 130; }
+/* The format menu behind Save as: one entry per format, the default one in bold. */
+.ctx.snip-save-pop { z-index: 130; min-width: 120px; }
+.snip-save-pop button.current { font-weight: 600; }
 .snip-color-pop {
   position: fixed;
   z-index: 130;
@@ -325,13 +328,9 @@
   border-top: 1px solid var(--border);
   background: var(--surface-2);
 }
-/* Save as, Keep and New screenshot are words while the row fits; the moment it would wrap
-   (snipEditFitActions sets .compact) they shrink to their icons, so Close stays on the row. */
+/* The labels of Save as, Keep and New screenshot always stay; a narrow window wraps the row to a
+   second line instead of shrinking them. */
 .snip-edit-act { display: inline-flex; align-items: center; justify-content: center; }
-.snip-edit-act-icon { display: none; }
-.snip-edit-actions.compact .snip-edit-act { padding: 6px 9px; }
-.snip-edit-actions.compact .snip-edit-act-icon { display: block; }
-.snip-edit-actions.compact .snip-edit-act-text { display: none; }
 /* Undo, redo and zoom sit at the left end of the bottom row. */
 .snip-edit-status { display: flex; align-items: center; gap: 2px; margin-right: auto; }
 #snip-edit .icon-btn:disabled,

@@ -90,7 +90,7 @@ const TILE = {
   en: /\btile\b/i, de: /Kachel/, es: /mosaico/i, fr: /vignette/i, it: /riquadro/i, pt: /bloco/i,
   nl: /tegel/i, pl: /kafelek/i, ro: /dală/i, tr: /kutucuk/i, ja: /タイル/, zh: /磁贴/,
 };
-const TILE_KEYS = ["recAttach", "snipKeepBtn"];
+const TILE_KEYS = ["recAsTile", "snipKeepBtn"];
 
 const problems = [];
 const notes = [];

@@ -395,6 +395,14 @@ export function initSnipPointer(ctx) {
       if (e.key === "Escape") { e.preventDefault(); closeShortcutsModal(); return; }
       return;
     }
+    // The Save as format menu is on document.body as well and owns every key while it is open;
+    // Escape puts the focus back on its button.
+    const snipSavePop = ctx.snipSavePop; // built by the session module, which loads after this one
+    if (!snipSavePop.classList.contains("hidden")) {
+      if (e.key === "Tab") { trapTabWithin(snipSavePop, e); return; }
+      if (e.key === "Escape") { e.preventDefault(); ctx.closeSnipSavePop(); $("snip-edit-saveas").focus(); return; }
+      return;
+    }
     // Appended to document.body, outside snipEdit's DOM subtree: the plain trap below would let
     // Tab walk back into the editor while this menu is open.
     if (!snipCtxPop.classList.contains("hidden")) {

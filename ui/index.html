@@ -1218,18 +1218,18 @@
       <!-- Preselected with the recordingDir expert setting; "Change…"
            here updates that same setting -- one place, not a second hidden one. -->
       <div id="rec-modal-folder-row" class="rec-modal-folder-row">
-        <span id="rec-modal-folder" class="rec-modal-folder-path"></span>
+        <button id="rec-modal-folder" class="rec-modal-folder-link" type="button" data-i18n="showInExplorer">Show in Explorer</button>
       </div>
       <div class="modal-actions">
         <button id="rec-modal-discard" class="ghost-btn" data-i18n="recDiscard">Discard</button>
         <button id="rec-modal-more" class="ghost-btn" type="button" data-i18n="recMore" aria-haspopup="menu" aria-expanded="false">More…</button>
         <button id="rec-modal-edit" class="ghost-btn" type="button" data-i18n="recEdit">Video editor</button>
-        <button id="rec-modal-save" class="ghost-btn" data-i18n="recSave">Save</button>
-        <button id="rec-modal-yes" class="primary-btn" data-i18n="recAttach">Attach as tile</button>
+        <button id="rec-modal-save" class="primary-btn" data-i18n="recSave">Save</button>
       </div>
     </div>
-    <!-- The rarer actions: editing, Save as, Copy and the save folder. -->
+    <!-- The rarer actions: keeping the recording as a tile, Save as, Copy and the save folder. -->
     <div id="rec-modal-more-pop" class="ctx hidden" role="menu">
+      <button id="rec-modal-yes" type="button" role="menuitem" data-i18n="recAsTile">As tile</button>
       <button id="rec-modal-saveas" type="button" role="menuitem" data-i18n="screenshotSaveAs">Save as…</button>
       <button id="rec-modal-copy" type="button" role="menuitem" data-i18n="recCopy">Copy</button>
       <button id="rec-modal-folder-change" type="button" role="menuitem" data-i18n="recChangeFolder">Change save folder…</button>
@@ -1365,26 +1365,16 @@
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
         </button>
       </div>
-      <!-- Per-save format override; defaults to the expert-menu screenshotFormat setting. -->
-      <select id="snip-edit-saveas-format" class="batch-view-select" data-i18n-aria="valScreenshotFormat">
-        <option value="png" data-i18n="optScreenshotFormatPng">PNG</option>
-        <option value="jpeg" data-i18n="optScreenshotFormatJpeg">JPEG</option>
-        <option value="webp" data-i18n="optScreenshotFormatWebp">WebP</option>
-        <option value="bmp" data-i18n="optScreenshotFormatBmp">BMP</option>
-      </select>
-      <button id="snip-edit-saveas" class="ghost-btn snip-edit-act" type="button" data-i18n-title="snipEditSaveAsTip" data-i18n-aria="screenshotSaveAs">
-        <svg class="snip-edit-act-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 4v10m0 0-4-4m4 4 4-4M5 19h14"/></svg>
+      <button id="snip-edit-saveas" class="ghost-btn snip-edit-act" type="button" aria-haspopup="menu" aria-expanded="false" data-i18n-title="snipEditSaveAsTip" data-i18n-aria="screenshotSaveAs">
         <span class="snip-edit-act-text" data-i18n="screenshotSaveAs"></span>
       </button>
       <button id="snip-edit-keep" class="ghost-btn snip-edit-act" type="button" data-i18n-title="snipKeepBtn" data-i18n-aria="snipKeepBtn">
-        <svg class="snip-edit-act-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M12 8.5v7M8.5 12h7"/></svg>
         <span class="snip-edit-act-text" data-i18n="snipKeepBtn"></span>
       </button>
       <button id="snip-edit-retry" class="ghost-btn snip-edit-act" type="button" data-i18n-title="snipRetry" data-i18n-aria="snipRetry">
-        <svg class="snip-edit-act-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 12a8 8 0 1 0 2.5-5.8M4 4v4.5h4.5"/></svg>
         <span class="snip-edit-act-text" data-i18n="snipRetry"></span>
       </button>
-      <button id="snip-edit-apply" class="primary-btn" type="button" data-i18n="close" data-i18n-title="snipEditCloseTip" data-shortcut="snipCancel"></button>
+      <button id="snip-edit-apply" class="primary-btn" type="button" data-i18n="snipEditCopyClose" data-i18n-title="snipEditCloseTip" data-shortcut="snipCancel"></button>
     </div>
     <!-- SouthEast-only, same as the app needs elsewhere -- a full 8-handle
          resize rig is native-window territory the main window itself doesn't

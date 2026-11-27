@@ -839,6 +839,7 @@ body:not(.flag-quickGrid) .header-actions > .header-sep:first-of-type { display:
 .snip-modal-box .modal-actions { flex-wrap: wrap; row-gap: 10px; }
 .snip-preview {
   display: block;
+  width: 100%;
   max-width: 100%;
   /* Cap so the header + question + actions always fit without scrolling: never taller
      than the modal's 88vh minus the ~210px of chrome around it (the expert

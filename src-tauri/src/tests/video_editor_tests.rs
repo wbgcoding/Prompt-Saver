@@ -758,12 +758,43 @@ fn export_output_to_open_takes_only_a_remembered_export() {
 }
 
 #[test]
+fn export_output_to_reveal_takes_an_export_or_the_own_recording_and_nothing_else() {
+    let root = std::env::temp_dir().join(format!("ps-reveal-rec-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    let rec_dir = root.join("recordings");
+    let other_dir = root.join("elsewhere");
+    fs::create_dir_all(&rec_dir).unwrap();
+    fs::create_dir_all(&other_dir).unwrap();
+    let rec = rec_dir.join("rec-2026-01-01-00-00-00.mp4");
+    let foreign = other_dir.join("rec-2026-01-01-00-00-01.mp4");
+    let plain = rec_dir.join("holiday.mp4");
+    for f in [&rec, &foreign, &plain] {
+        fs::write(f, b"video").unwrap();
+    }
+    let dirs = std::slice::from_ref(&rec_dir);
+    let text = |p: &Path| p.to_string_lossy().to_string();
+    assert_eq!(export_output_to_reveal(&[], dirs, &text(&rec)).unwrap(), rec, "the recording in its folder passes");
+    assert!(export_output_to_reveal(&[], dirs, &text(&foreign)).is_err(), "a recording outside the recording folders is refused");
+    assert!(export_output_to_reveal(&[], dirs, &text(&plain)).is_err(), "a file the app did not name is refused");
+    assert!(export_output_to_reveal(&[], dirs, &format!("{}\"", text(&rec))).is_err(), "a quote could break the Explorer argument");
+    assert!(export_output_to_reveal(&[], dirs, r"\\host\share\rec-x.mp4").is_err(), "a network spelling is refused");
+    fs::remove_file(&rec).unwrap();
+    assert!(export_output_to_reveal(&[], dirs, &text(&rec)).is_err(), "a recording that is gone is refused");
+    remember_export_output(&plain);
+    assert_eq!(export_output_to_reveal(&[], &[], &text(&plain)).unwrap(), plain, "an export this session wrote still passes");
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
 fn both_post_export_commands_pass_the_gate_before_they_launch_anything() {
     let src = video_editor_source();
-    for (name, launcher) in [("fn reveal_export_output", "Command::new"), ("fn open_export_output", "ShellExecuteW(")] {
+    for (name, gate_call, launcher) in [
+        ("fn reveal_export_output", "export_output_to_reveal(", "Command::new"),
+        ("fn open_export_output", "export_output_to_open(", "ShellExecuteW("),
+    ] {
         let body = src.split(name).nth(1).unwrap_or_else(|| panic!("{name} is missing"));
         let body = body.split("\n}\n").next().unwrap();
-        let gate = body.find("export_output_to_open(").unwrap_or_else(|| panic!("{name} skips the gate"));
+        let gate = body.find(gate_call).unwrap_or_else(|| panic!("{name} skips the gate"));
         let launch = body.find(launcher).unwrap_or_else(|| panic!("{name} never launches"));
         assert!(gate < launch, "{name} must check the path before {launcher}");
     }
