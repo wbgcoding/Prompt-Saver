@@ -339,3 +339,68 @@ fn writers_use_the_writable_connection_and_readers_open_read_only() {
     assert!(!include_str!("../snip_data_move.rs").contains("let snap = Connection::open(&from)"));
     assert!(backups.matches("open_db_readonly(").count() >= 4 && include_str!("../snip_data_move.rs").contains("open_db_readonly("));
 }
+
+// ---- A leftover file whose startup write was refused stays, is reported, and the next save removes it ----
+
+#[test]
+fn a_refused_startup_write_keeps_the_file_reports_and_the_next_save_removes_it() {
+    let _turn = persist_guard();
+    let dir = persist_dir("leftover");
+    let (mut conn, written) = db_with_rows(&dir, 3);
+    let mut edited = numbered_prompts(2);
+    edited[0].name = "Edited while the database was locked".into();
+    assert!(write_sealed_json(&dir.join("prompts.json"), &edited));
+    assert!(write_sealed_json(&dir.join("settings.json"), &Settings::default()));
+    let (_, _, _, startup) = plan_for(&dir, numbered_prompts(3));
+    assert!(startup.prompts_fallback.is_some() && startup.settings_fallback.is_some());
+
+    conn.busy_timeout(Duration::ZERO).unwrap();
+    let blocker = lock_writes(&dir);
+    let failures = apply_startup_writes(&dir, &mut conn, &written, startup, true);
+    assert_eq!(failures.iter().map(|(kind, _)| *kind).collect::<Vec<_>>(), ["prompts", "settings"]);
+    assert!(dir.join("prompts.json").is_file() && dir.join("settings.json").is_file(), "the only copy of the edits stays");
+    assert!(!version_sweep_allowed(&dir, false));
+
+    let events = RefCell::new(Vec::new());
+    report_startup_failures(&failures, &|event, kind| events.borrow_mut().push(format!("{event}:{kind}")));
+    assert_eq!(*events.borrow(), ["persist-failed:prompts", "persist-failed:settings"], "the window gets the banner and the retry");
+    assert_eq!(persist_failures_now(), ["prompts", "settings"]);
+
+    // A later save of the settings takes only the settings file.
+    drop(blocker);
+    drop_saved_leftovers(&dir, &["settings"]);
+    assert!(dir.join("prompts.json").is_file() && !dir.join("settings.json").exists());
+
+    // The prompts save that lands removes the other one, and the next load keeps the database rows.
+    db_write_prompts(&mut conn, &edited, &mut written.borrow_mut()).unwrap();
+    drop_saved_leftovers(&dir, &["prompts", "trash"]);
+    assert!(!dir.join("prompts.json").exists());
+    assert!(version_sweep_allowed(&dir, false));
+    let (_, _, _, startup) = plan_for(&dir, edited.clone());
+    assert!(startup.prompts_fallback.is_none() && startup.settings_fallback.is_none(), "nothing is reconciled at the next load");
+    let (rows, ..) = db_load(&conn, &mut WrittenRows::new());
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0].name, "Edited while the database was locked");
+
+    // Nothing is owed any more, so a file that shows up later is left alone.
+    fs::write(dir.join("prompts.json"), "x").unwrap();
+    drop_saved_leftovers(&dir, &["prompts"]);
+    assert!(dir.join("prompts.json").is_file());
+    drop(conn);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_leftover_whose_startup_write_succeeded_is_removed_at_once() {
+    let _turn = persist_guard();
+    let dir = persist_dir("leftover-ok");
+    let (mut conn, written) = db_with_rows(&dir, 3);
+    assert!(write_sealed_json(&dir.join("prompts.json"), &numbered_prompts(2)));
+    let (_, _, _, startup) = plan_for(&dir, numbered_prompts(3));
+    let failures = apply_startup_writes(&dir, &mut conn, &written, startup, true);
+    assert!(failures.is_empty());
+    assert!(!dir.join("prompts.json").exists());
+    assert!(persist_failures_now().is_empty());
+    drop(conn);
+    let _ = fs::remove_dir_all(&dir);
+}

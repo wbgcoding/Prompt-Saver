@@ -447,6 +447,7 @@ pub(crate) fn cancel_recording_crop() {
 // ({ms}), shaped like convert_recording's progress event.
 #[tauri::command]
 pub(crate) async fn crop_recording_to_used_area(app: AppHandle, path: String) -> Result<String, String> {
+    crate::require_capture_tools_for(&app)?;
     let src = PathBuf::from(&path);
     // Keep the pending crop available for the retry after a consented download.
     let ffmpeg = ffmpeg_search_path(&app).ok_or_else(|| "ffmpeg-missing".to_string())?;
@@ -513,6 +514,7 @@ pub(crate) async fn convert_recording(
     format: String,
     lossless: bool,
 ) -> Result<String, String> {
+    crate::require_capture_tools_for(&app)?;
     if !is_video_format(&format) {
         return Err("unsupported format".to_string());
     }

@@ -136,6 +136,9 @@ pub(crate) fn persist_all_with<T>(
     persist_outcome(kinds, result.as_ref().map(|_| ()).map_err(String::as_str), announce, &|event, k| {
         let _ = app.emit(event, k);
     });
+    if result.is_ok() {
+        drop_saved_leftovers(&data_dir(app), kinds);
+    }
     result.ok()
 }
 

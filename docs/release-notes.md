@@ -2,6 +2,8 @@
 
 A maintenance release: a full pass over the code fixed many small faults in saving, backups, recordings, the editors and the installer.
 
+Coming from 2.x: update to 3.1 first, because data from before 3.0 is no longer migrated.
+
 ### Added
 
 - **Recordings manager** replaces the old clean-up dialog: preview tiles, sorting, filters, search, a large player view, batch export and delete, and a "Recently discarded" list.
@@ -10,6 +12,7 @@ A maintenance release: a full pass over the code fixed many small faults in savi
 - **French** as a UI language, including the installer, the tray menu, voice commands and the sample library.
 - **Command line**: `prompt-saver screenshot` starts the region selection, and `prompt-saver edit-image <path>` opens an image in the screenshot editor.
 - **Quick voice settings** in the right-click menu of the microphone button.
+- **Recovery key file** for confidential prompts: save it when you set up the vault to get back in if you forget the password.
 
 ### Improved
 
@@ -23,7 +26,21 @@ A maintenance release: a full pass over the code fixed many small faults in savi
 - **Composer**: tool buttons stack when the text box grows and come in a new order; dictation is called Voice input everywhere.
 - **Rotation** starts switched off on a new installation.
 - **Faster** images in the editor, large libraries, the grid, the launcher and the tray.
-- **FFmpeg 9.1** ships with the installer and the portable download.
+- **FFmpeg 9.1** is downloaded on first use, after you agree, and checked against a pinned checksum. The installer no longer carries it.
+- **Backup folder** can be moved to another drive or a network share.
+- **Capture tools** can be switched off; while they are off, nothing of them is loaded.
+- **PDF previews** use the renderer built into Windows, which makes the app smaller.
+- **Dictation** on a new installation uses Whisper offline; the first click on the microphone opens the model download.
+- **Fonts** are cut down to six; a font you picked before is replaced by one of them.
+- **Theme editor** takes an accent and a background color, and the other colors follow.
+- **High-contrast mode** of Windows is followed, and text is never smaller than 12 px.
+- **Windows text size** is followed by the main window and the camera.
+- **Dragging a prompt out** into another app starts with Alt held.
+- **Passwords** need at least 15 characters.
+- **Welcome tour** is three short hints.
+- **History** opens with the newest copy first and has a sort menu.
+- **Views** that do not fit are in a More menu.
+- **Demo mode** starts only with the `--demo` start parameter.
 - **Saving** goes to the database only. A write the database refuses is retried a few times, then a banner above the grid says the change exists only in this session, instead of side files appearing in the data folder. Older databases upgrade in numbered steps.
 
 ### Fixed
@@ -50,6 +67,17 @@ A maintenance release: a full pass over the code fixed many small faults in savi
 - **Confidential prompts** are checked against the vault on every copy path.
 - **Windows tools** such as Explorer and PowerShell start by their full system path.
 - **Export and video options** that would write outside the chosen target are refused.
+
+### Removed
+
+- **Favorites view.** The separate grid of starred prompts, its header star, its Settings switch and its
+  column cap in the Expert menu are gone. Stars stay: the tile badge and the library's star filter still
+  show favorites, and stored favorites view settings are dropped on the next start.
+- **Library tile view.** The library stays a list; the Tiles button and its expert settings are gone.
+- **Token estimate** under the editor. Characters and words are still counted.
+- **Copy formatted** button. A copy now always carries the plain text and the formatting.
+- **Demo mode switch** in the menu. Use the `--demo` start parameter instead.
+- **Grouped switch** in the history. The sort menu replaces it.
 
 ## Prompt Saver 3.1.0
 

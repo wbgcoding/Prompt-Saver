@@ -65,6 +65,9 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
     // One startup pass; the periodic job below keeps it up afterwards.
     sweep_clip_export_temp(clip_export_ttl());
 
+    // pdfium copies an earlier version unpacked into the app and temp folders.
+    std::thread::spawn(remove_old_pdfium_copies);
+
     // Hash the old data-folder download off the setup thread before moving it into use.
     {
         let h = handle.clone();
