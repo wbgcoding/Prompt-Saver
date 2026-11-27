@@ -350,7 +350,7 @@ body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal).over
 /* Three equal columns over the full content width, every control as tall as the inputs. */
 .modal-rotate-controls-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; gap: 8px; }
 .modal-rotate-controls-row > * { min-width: 0; width: 100%; box-sizing: border-box; padding: 10px 4px; font-size: 0.92857143rem; text-align: center; text-align-last: center; line-height: normal; }
-.modal-rotate-controls-row > .ghost-btn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.modal-rotate-controls-row > .ghost-btn { overflow: hidden; overflow-wrap: anywhere; }
 /* The saved position and the reset button: one muted line under the controls. */
 .modal-rotate-status { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: -2px; }
 .modal-rotate-status:not(:has(> :not(.hidden))) { display: none; }
