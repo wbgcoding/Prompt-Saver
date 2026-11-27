@@ -267,7 +267,7 @@ export function createPreview(ctx) {
     $("mm-view-copy").textContent = t(recs ? "mmCopyFile" : "mmCopyImage");
     $("mm-view-player").classList.toggle("hidden", !recs);
     $("mm-view-export").classList.toggle("hidden", !recs);
-    $("mm-view-back").title = `${t("mmBack")} (Esc)`;
+    $("mm-view-back").title = `${t("mmBack")} (ESC)`;
     $("mm-view-edit").title = `${t("mmOpenEditor")} (Enter)`;
     for (const [id, key, keyName] of [["mm-view-prev", "mmPrev", "←"], ["mm-view-next", "mmNext", "→"]]) {
       $(id).title = `${t(key)} (${keyName})`;

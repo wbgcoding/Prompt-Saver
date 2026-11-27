@@ -82,7 +82,7 @@ export default {
     shortcutCaptureWindow: "Fenster unter dem Mauszeiger aufnehmen",
     shortcutPauseResume: "Pausieren oder fortsetzen",
     shortcutStopRecording: "Aufnahme beenden",
-    shortcutCameraEsc: "Aufnahme beenden, ohne Aufnahme schließen",
+    shortcutCameraEsc: "Aufnahme beenden, oder schließen, wenn keine läuft",
     shortcutsScopeMain: "Hauptfenster",
     shortcutsScopeLauncher: "Schnellstarter",
     shortcutsScopeTray: "Infobereich-Menü",

@@ -1341,7 +1341,7 @@ export default {
     syncStatsNever: "henüz değil",
     syncStatsJustNow: "az önce",
     syncStatsMinsAgo: "{n} dk. önce",
-    syncStatsLoading: "Klasör okunuyor...",
+    syncStatsLoading: "Klasör okunuyor…",
     syncStatsNoFolder: "klasör okunamadı",
     copy: "Kopyala",
     flagCloseAfterCopy: "Kopyaladıktan sonra kitaplığı kapat",

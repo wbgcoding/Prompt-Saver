@@ -1341,7 +1341,7 @@ export default {
     syncStatsNever: "nog niet",
     syncStatsJustNow: "zojuist",
     syncStatsMinsAgo: "{n} min. geleden",
-    syncStatsLoading: "Map wordt gelezen...",
+    syncStatsLoading: "Map wordt gelezen…",
     syncStatsNoFolder: "de map kon niet worden gelezen",
     copy: "Kopiëren",
     flagCloseAfterCopy: "Bibliotheek sluiten na kopiëren",
