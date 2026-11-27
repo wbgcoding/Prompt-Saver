@@ -199,7 +199,7 @@ check); the suites live in `tests/ui/smoke/`: `harness.py` (paths, window sizes,
 call helper `run_chrome`, the manifest recorder), `main_walk.py` (size walk and Italian pass; its
 probe is assembled from `walk/w01..w19`, one fragment per surface), `side_windows.py`, `video.py`
 (also the seeded expert boot), `boots.py` (single boots; the probe scripts live in `boots_startup.py`, `boots_vault.py`, `boots_grid.py` and `boots_dialogs.py`), `logic.py` (one main-window boot for
-page-logic checks: dialog guards, counters, cooldowns, races, expert-row sync) and `findings.py` (the generated findings
+page-logic checks: dialog guards, counters, cooldowns, races, expert-row sync) and `findings.py` (the generated findings, spread over `findings_settings.py`, `findings_snip_edit.py`, `findings_snip_close.py` and `findings_snip_tools.py`; the shared screenshot-editor fixtures sit in `findings_snip_common.py`
 block), `composer.py` (the composer tool buttons and clear X), `whisper.py` (local dictation probes and the Whisper model manager) and `arprobe.py` (the shared one-boot-per-probe runner of `findings` and `composer`). `python tests/ui/smoke_test.py --only <suite>` runs one suite (repeatable; `main_walk`,
 `side_windows`, `video`, `boots`, `logic`, `video_expert`, `composer`, `findings`, `whisper`); without it everything runs.
 
