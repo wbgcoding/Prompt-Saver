@@ -139,6 +139,11 @@ export function buildMediaBar(video, { onChange, labels } = {}) {
   const soundBtn = mkBtn(ICON_MUTED); // muted by default
   soundBtn.addEventListener("click", () => {
     video.muted = !video.muted;
+    // Unmuting after the slider went to zero would stay silent.
+    if (!video.muted && video.volume === 0) {
+      video.volume = 1;
+      vol.value = 100;
+    }
     persist();
   });
 
