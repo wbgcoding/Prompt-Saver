@@ -147,35 +147,39 @@ export async function loadHistory(id) {
     restore.addEventListener("click", async () => {
       try {
         const p = await invoke("restore_version", { versionId: v.id });
+        if (!p) return;
+        // The restore is stored either way, so the grid and the search always pick it up.
+        const pIdx = prompts.findIndex((x) => x.id === p.id);
+        if (pIdx >= 0) prompts[pIdx] = p;
+        invalidateLibrarySearch();
         // The editor may have moved on to a different (or no) prompt while this
         // invoke was in flight: never write a stale restore into the wrong modal.
-        if (modalState?.id !== id) return;
-        if (p) {
-          const pIdx = prompts.findIndex((x) => x.id === p.id);
-          if (pIdx >= 0) prompts[pIdx] = p;
-          invalidateLibrarySearch();
-          modal.name.value = p.name;
-          modal.text.value = p.text;
-          // The open editor must pick up the restored rotation entries too, or the
-          // next save writes the still-open (stale) entries back over them.
-          modalState.rotateEntries = (p.variants || []).length ? [p.text, ...p.variants] : [];
-          modalState.rotateMode = p.rotate_mode || "";
-          // Everything derived from the text is rebuilt from the restored values: the rendered Markdown
-          // pane, the placeholder bar and the entry list.
-          assignMdLastText(null);
-          syncModalImageUi(modalState.mode);
-          updateLenCounter();
-          // The restore is already stored: the fields it wrote are no unsaved change
-          // (other edits made in the open editor still are).
-          try {
-            const now = JSON.parse(modalSnapshot()), base = JSON.parse(modalInitial);
-            for (const i of Object.values(SNAP_RESTORED)) base[i] = now[i];
-            assignModalInitial(JSON.stringify(base));
-          } catch { assignModalInitial(modalSnapshot()); }
+        if (modalState?.id !== id) {
           toast(t("historyRestored"));
           await renderGrid(true);
-          loadHistory(id); // the restore itself added a fresh snapshot
+          return;
         }
+        modal.name.value = p.name;
+        modal.text.value = p.text;
+        // The open editor must pick up the restored rotation entries too, or the
+        // next save writes the still-open (stale) entries back over them.
+        modalState.rotateEntries = (p.variants || []).length ? [p.text, ...p.variants] : [];
+        modalState.rotateMode = p.rotate_mode || "";
+        // Everything derived from the text is rebuilt from the restored values: the rendered Markdown
+        // pane, the placeholder bar and the entry list.
+        assignMdLastText(null);
+        syncModalImageUi(modalState.mode);
+        updateLenCounter();
+        // The restore is already stored: the fields it wrote are no unsaved change
+        // (other edits made in the open editor still are).
+        try {
+          const now = JSON.parse(modalSnapshot()), base = JSON.parse(modalInitial);
+          for (const i of Object.values(SNAP_RESTORED)) base[i] = now[i];
+          assignModalInitial(JSON.stringify(base));
+        } catch { assignModalInitial(modalSnapshot()); }
+        toast(t("historyRestored"));
+        await renderGrid(true);
+        loadHistory(id); // the restore itself added a fresh snapshot
       } catch (err) {
         errToast(err);
       }
@@ -187,11 +191,11 @@ export async function loadHistory(id) {
       try {
         const suffix = t("historyRestoreAsNewSuffix").replace("{date}", () => new Date(v.ts * 1000).toLocaleString(LANG));
         const created = await invoke("restore_version_as_new", { versionId: v.id, suffix });
-        // Same staleness guard as the restore button above: the editor may have
-        // moved on while this invoke was in flight.
-        if (modalState?.id !== id) return;
         if (created) {
-          closeModal();
+          // Same staleness guard as the restore button above: the editor may have
+          // moved on while this invoke was in flight, so only an editor still on
+          // this prompt is closed. The copy shows in the grid either way.
+          if (modalState?.id === id) closeModal();
           await renderGrid();
           focusTile(created.id); // "gets selected after creation" -- see what happened
           toast(t("historyRestoredAsNew"));
