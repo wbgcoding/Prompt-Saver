@@ -269,34 +269,21 @@ fn is_bare_filename_rejects_a_path_traversal_attempt() {
 }
 
 #[test]
-fn discarded_stale_in_removes_only_files_past_the_configured_age() {
-    let dir = std::env::temp_dir().join(format!("ps-discarded-stale-{}", std::process::id()));
-    fs::create_dir_all(&dir).unwrap();
+fn discarded_stale_in_removes_only_files_past_the_configured_age_with_their_key_overlay_sidecar() {
+    let dir = scratch_dir("discarded-stale", "age");
     let old = dir.join("rec-old.mp4");
+    let old_keys = dir.join("rec-old.keys.json");
     let recent = dir.join("rec-recent.mp4");
     fs::write(&old, b"old").unwrap();
+    fs::write(&old_keys, b"{}").unwrap();
     fs::write(&recent, b"recent").unwrap();
     backdate(&old, Duration::from_secs(25 * 3600));
     let (count, bytes) = discarded_stale_in(&dir, Duration::from_secs(24 * 3600));
     assert_eq!(count, 1, "only the file past the retention window is removed");
     assert_eq!(bytes, 3);
     assert!(!old.exists());
-    assert!(recent.is_file(), "a recent discard must survive this sweep");
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn discarded_stale_in_removes_the_key_overlay_sidecar_alongside_an_old_discard() {
-    let dir = std::env::temp_dir().join(format!("ps-discarded-stale-keys-{}", std::process::id()));
-    fs::create_dir_all(&dir).unwrap();
-    let old = dir.join("rec-old.mp4");
-    let old_keys = dir.join("rec-old.keys.json");
-    fs::write(&old, b"old").unwrap();
-    fs::write(&old_keys, b"{}").unwrap();
-    backdate(&old, Duration::from_secs(25 * 3600));
-    let (count, _bytes) = discarded_stale_in(&dir, Duration::from_secs(24 * 3600));
-    assert_eq!(count, 1);
     assert!(!old_keys.exists(), "the key-overlay sidecar of a purged discard must not be left orphaned");
+    assert!(recent.is_file(), "a recent discard must survive this sweep");
     let _ = fs::remove_dir_all(&dir);
 }
 
