@@ -286,30 +286,26 @@ fn ocr_lang_needs_update_table() {
     assert!(!ocr_lang_needs_update(None, "NotPresent", "0.0.1.0"));
 }
 
+// Which paths the text-recognition command accepts: a real image file, and nothing else (a
+// wrong extension, a missing file, or a network path, which is refused on its text alone).
 #[test]
-fn ocr_validate_path_rejects_a_disallowed_extension() {
-    let mut p = std::env::temp_dir();
-    p.push("ocr_validate_path_test.txt");
-    fs::write(&p, b"not an image").unwrap();
-    let result = ocr_validate_path(p.to_str().unwrap());
-    let _ = fs::remove_file(&p);
-    assert!(result.is_err());
-}
+fn ocr_validate_path_accepts_only_a_real_local_image_file() {
+    let dir = scratch_dir("ocr", "validate-path");
+    let text = dir.join("ocr_validate_path_test.txt");
+    fs::write(&text, b"not an image").unwrap();
+    assert!(ocr_validate_path(text.to_str().unwrap()).is_err(), "a disallowed extension is refused");
 
-#[test]
-fn ocr_validate_path_rejects_a_missing_file() {
-    let p = std::env::temp_dir().join("ocr_validate_path_does_not_exist.png");
-    assert!(ocr_validate_path(p.to_str().unwrap()).is_err());
-}
+    let missing = dir.join("ocr_validate_path_does_not_exist.png");
+    assert!(ocr_validate_path(missing.to_str().unwrap()).is_err(), "a missing file is refused");
 
-#[test]
-fn ocr_validate_path_accepts_a_real_image_file() {
-    let mut p = std::env::temp_dir();
-    p.push("ocr_validate_path_test.png");
-    fs::write(&p, b"\x89PNG\r\n\x1a\nnot a real png body, just a valid extension/size check").unwrap();
-    let result = ocr_validate_path(p.to_str().unwrap());
-    let _ = fs::remove_file(&p);
-    assert!(result.is_ok());
+    let image = dir.join("ocr_validate_path_test.png");
+    fs::write(&image, b"\x89PNG\r\n\x1a\nnot a real png body, just a valid extension/size check").unwrap();
+    assert!(ocr_validate_path(image.to_str().unwrap()).is_ok(), "a real image file is accepted");
+
+    for p in [r"\\host\share\a.png", "//host/share/a.png", r"\\?\UNC\host\share\a.png"] {
+        assert_eq!(ocr_validate_path(p), Err("unsupported image type".to_string()), "{p}");
+    }
+    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -384,11 +380,4 @@ fn ocr_data_url_decode_accepts_a_picture_and_refuses_the_rest() {
     assert_eq!(ocr_decode_data_url("data:text/plain;base64,aGVsbG8=").map(|i| i.width()), unsupported);
     let oversized = format!("data:image/png;base64,{}", "A".repeat(MAX_OCR_IMAGE_BYTES as usize));
     assert_eq!(ocr_decode_data_url(&oversized).map(|i| i.width()), unsupported);
-}
-
-#[test]
-fn ocr_validate_path_refuses_a_network_path_on_text() {
-    for p in [r"\\host\share\a.png", "//host/share/a.png", r"\\?\UNC\host\share\a.png"] {
-        assert_eq!(ocr_validate_path(p), Err("unsupported image type".to_string()), "{p}");
-    }
 }
