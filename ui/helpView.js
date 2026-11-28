@@ -206,8 +206,11 @@ export function renderHelp() {
       head.appendChild(badge);
     }
     head.addEventListener("click", () => {
-      if (helpCollapsed.has(cat.title)) helpCollapsed.delete(cat.title);
-      else helpCollapsed.add(cat.title);
+      // While searching, folding follows the hits; the browse state stays as the user left it.
+      if (!searching) {
+        if (helpCollapsed.has(cat.title)) helpCollapsed.delete(cat.title);
+        else helpCollapsed.add(cat.title);
+      }
       sec.classList.toggle("collapsed");
       titleSpan.setAttribute("aria-expanded", String(!sec.classList.contains("collapsed")));
     });

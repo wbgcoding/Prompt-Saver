@@ -342,7 +342,7 @@ export function bindAbout() {
       row.append(toggle, body);
       licensesView.list.appendChild(row);
     }
-    filterLicenseRows("");
+    filterLicenseRows(licensesView.search.value);
   };
   const filterLicenseRows = (query) => {
     const q = query.trim().toLowerCase();
