@@ -151,20 +151,23 @@ function importedMessage(res) {
 export async function runImport() {
   const picked = await runImportPreview();
   if (!picked) return;
+  let res;
   try {
     // No withDialog: import_prompts re-reads the picked file and opens no native dialog
     // (preview_import does). hash is preview_import's digest of that file; import_prompts
     // refuses if the file changed since the preview.
-    const res = await withTaskbarBusy("import", () => invoke("import_prompts", { path: picked.path, hash: picked.hash }));
-    if (res == null) return;
-    // The import adds prompts only; settings, views and layout stay untouched.
-    await renderGrid(); // refreshes prompts AND settings
-    toast(importedMessage(res));
-    maybeDupImportToast();
+    res = await withTaskbarBusy("import", () => invoke("import_prompts", { path: picked.path, hash: picked.hash }));
   } catch (err) {
     if (String(err) === "import-changed") toast(t("importChanged"));
     else if (String(err) !== "canceled") toast(t("importFailed"));
+    return;
   }
+  if (res == null) return;
+  // The import adds prompts only; settings, views and layout stay untouched. A failed redraw
+  // after a stored import must not read as a failed import.
+  try { await renderGrid(); } catch (e) { errToast(e); } // refreshes prompts AND settings
+  toast(importedMessage(res));
+  maybeDupImportToast();
 }
 
 // Maps the backend's plain skip-reason codes to their translated row badge.
