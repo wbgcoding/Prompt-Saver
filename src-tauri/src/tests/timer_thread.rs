@@ -45,6 +45,38 @@ fn a_shortened_interval_wakes_the_thread_early() {
 }
 
 #[test]
+fn a_retime_sent_while_the_predecessor_still_runs_is_kept() {
+    let s = Scheduler::start();
+    let started = Arc::new(AtomicBool::new(false));
+    let release = Arc::new(AtomicBool::new(false));
+    {
+        let (started, release) = (started.clone(), release.clone());
+        s.register_periodic("busy", Duration::ZERO, NEVER_AGAIN, move || {
+            started.store(true, Ordering::SeqCst);
+            let deadline = Instant::now() + Duration::from_secs(5);
+            while !release.load(Ordering::SeqCst) && Instant::now() < deadline {
+                std::thread::sleep(Duration::from_millis(2));
+            }
+        });
+    }
+    assert!(wait_until(|| started.load(Ordering::SeqCst), Duration::from_secs(5)), "first job never ran");
+    let hits = Arc::new(AtomicU64::new(0));
+    {
+        let hits = hits.clone();
+        s.register_periodic("busy", Duration::ZERO, NEVER_AGAIN, move || {
+            hits.fetch_add(1, Ordering::SeqCst);
+        });
+    }
+    // The replacement is still waiting for the old run to finish when this arrives.
+    s.retime("busy", Duration::from_millis(10));
+    release.store(true, Ordering::SeqCst);
+    assert!(
+        wait_until(|| hits.load(Ordering::SeqCst) >= 2, Duration::from_secs(5)),
+        "the new interval was dropped while waiting for the predecessor"
+    );
+}
+
+#[test]
 fn shutdown_stops_the_thread_promptly() {
     let s = Scheduler::start();
     s.register_periodic("parked", NEVER_AGAIN, NEVER_AGAIN, || {});

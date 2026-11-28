@@ -124,7 +124,9 @@ fn job_loop(
                     stopped.store(true, Ordering::Release);
                     return;
                 }
-                _ => {}
+                // Kept for after the first run, which still waits out first_delay.
+                Ok(JobMsg::Retime(new_interval)) => interval = new_interval,
+                Err(RecvTimeoutError::Timeout) => {}
             }
         }
     }
