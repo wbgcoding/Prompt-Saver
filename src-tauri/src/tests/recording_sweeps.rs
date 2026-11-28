@@ -269,108 +269,61 @@ fn keys_sidecar_video_path_only_matches_the_keys_json_suffix() {
     assert_eq!(keys_sidecar_video_path(Path::new("C:/rec/other.json")), None);
 }
 
-// A key-overlay sidecar must never be swept away while its own recording
-// is still referenced: the same rule sweep_stale_recordings_in already
-// gives the mic sidecar, tested below.
+// A sidecar (key overlay or microphone) must never be swept away while its own recording is
+// still referenced (e.g. already attached to a prompt), even though the sidecar itself is never
+// directly referenced by anything.
 #[test]
-fn sweep_stale_recordings_in_keeps_keys_sidecar_of_a_referenced_recording() {
-    let dir = std::env::temp_dir().join(format!("ps-test-keys-sidecar-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    let video = dir.join("2026-09-04_12-00-00.mp4");
-    let sidecar = dir.join("2026-09-04_12-00-00.keys.json");
-    fs::write(&video, b"not a real box structure").unwrap();
-    fs::write(&sidecar, b"{}").unwrap();
-    backdate(&video, Duration::from_secs(3600));
-    backdate(&sidecar, Duration::from_secs(3600));
+fn sweep_stale_recordings_in_keeps_the_sidecar_of_a_referenced_recording() {
+    for (tag, ext, body) in [("keys", "keys.json", &b"{}"[..]), ("mic", "mic.wav", &b"RIFF....WAVE"[..])] {
+        let dir = scratch_dir("rec-sweep", &format!("{tag}-sidecar"));
+        let video = dir.join("2026-09-04_12-00-00.mp4");
+        let sidecar = dir.join(format!("2026-09-04_12-00-00.{ext}"));
+        fs::write(&video, b"not a real box structure").unwrap();
+        fs::write(&sidecar, body).unwrap();
+        backdate(&video, Duration::from_secs(3600));
+        backdate(&sidecar, Duration::from_secs(3600));
 
-    let mut referenced = std::collections::HashSet::new();
-    referenced.insert(video.to_string_lossy().replace('/', "\\").to_lowercase());
-    let (count, _bytes) = sweep_stale_recordings_in(&dir, &referenced, &[], Duration::from_secs(60), None);
+        let mut referenced = std::collections::HashSet::new();
+        referenced.insert(video.to_string_lossy().replace('/', "\\").to_lowercase());
+        let (count, _bytes) = sweep_stale_recordings_in(&dir, &referenced, &[], Duration::from_secs(60), None);
 
-    assert_eq!(count, 0, "neither the referenced mp4 nor its key-overlay sidecar may be swept");
-    assert!(video.exists());
-    assert!(sidecar.exists(), "the key-overlay sidecar rides along with its referenced recording");
+        assert_eq!(count, 0, "{tag}: neither the referenced mp4 nor its sidecar may be swept");
+        assert!(video.exists());
+        assert!(sidecar.exists(), "{tag}: the sidecar rides along with its referenced recording");
 
-    let _ = fs::remove_dir_all(&dir);
-}
-
-// A mic sidecar must never be swept away while its own recording is still
-// referenced (e.g. already attached to a prompt) even though the sidecar
-// itself is never directly referenced by anything.
-#[test]
-fn sweep_stale_recordings_in_keeps_mic_sidecar_of_a_referenced_recording() {
-    let dir = std::env::temp_dir().join(format!("ps-test-mic-sidecar-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    let video = dir.join("2026-09-04_12-00-00.mp4");
-    let sidecar = dir.join("2026-09-04_12-00-00.mic.wav");
-    fs::write(&video, b"not a real box structure").unwrap();
-    fs::write(&sidecar, b"RIFF....WAVE").unwrap();
-    backdate(&video, Duration::from_secs(3600));
-    backdate(&sidecar, Duration::from_secs(3600));
-
-    let mut referenced = std::collections::HashSet::new();
-    referenced.insert(video.to_string_lossy().replace('/', "\\").to_lowercase());
-    let (count, _bytes) = sweep_stale_recordings_in(&dir, &referenced, &[], Duration::from_secs(60), None);
-
-    assert_eq!(count, 0, "neither the referenced mp4 nor its sidecar may be swept");
-    assert!(video.exists());
-    assert!(sidecar.exists(), "the sidecar rides along with its referenced recording");
-
-    let _ = fs::remove_dir_all(&dir);
-}
-
-// A recording open in the video editor (or the mic sidecar of any
-// protected recording, muxed in or not) must survive the sweep exactly
-// like the actively-recording session's own output already did: none of
-// these four carry a db reference and all are well past every threshold.
-#[test]
-fn sweep_stale_recordings_in_never_touches_editor_source_or_any_mic_sidecar() {
-    let dir = std::env::temp_dir().join(format!("ps-test-editor-sweep-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    let active = dir.join("2026-09-04_09-00-00.mp4");
-    let active_sidecar = dir.join("2026-09-04_09-00-00.mic.wav");
-    let editor_src = dir.join("2026-09-04_08-00-00.mp4");
-    let editor_sidecar = dir.join("2026-09-04_08-00-00.mic.wav");
-    for p in [&active, &active_sidecar, &editor_src, &editor_sidecar] {
-        fs::write(p, b"not a real box structure").unwrap();
-        backdate(p, Duration::from_secs(3600));
+        let _ = fs::remove_dir_all(&dir);
     }
-
-    let empty = std::collections::HashSet::new();
-    let protected = [active.clone(), active_sidecar.clone(), editor_src.clone(), editor_sidecar.clone()];
-    let (count, bytes) = sweep_stale_recordings_in(&dir, &empty, &protected, Duration::from_secs(60), None);
-
-    assert_eq!(count, 0);
-    assert_eq!(bytes, 0);
-    for p in [&active, &active_sidecar, &editor_src, &editor_sidecar] {
-        assert!(p.exists(), "protected path must survive the sweep: {p:?}");
-    }
-
-    let _ = fs::remove_dir_all(&dir);
 }
 
-// The running session's own output is excluded unconditionally, not by
-// age or by moov presence: a recording in progress has no moov either.
+// The running session's own output (excluded unconditionally, not by age or by moov presence: a
+// recording in progress has no moov either), a recording open in the video editor, and the mic
+// sidecar of any protected recording, muxed in or not, must all survive the sweep. None of them
+// carries a db reference and all are well past every threshold.
 #[test]
-fn sweep_stale_recordings_in_never_touches_the_active_path() {
-    let dir = std::env::temp_dir().join(format!("ps-test-active-sweep-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    let active = dir.join("2026-09-04_10-00-00.mp4");
-    fs::write(&active, b"not a real box structure").unwrap();
-    backdate(&active, Duration::from_secs(3600));
+fn sweep_stale_recordings_in_never_touches_protected_paths() {
+    let cases: [(&str, &[&str]); 2] = [
+        ("active", &["2026-09-04_10-00-00.mp4"]),
+        ("editor", &["2026-09-04_09-00-00.mp4", "2026-09-04_09-00-00.mic.wav", "2026-09-04_08-00-00.mp4", "2026-09-04_08-00-00.mic.wav"]),
+    ];
+    for (tag, names) in cases {
+        let dir = scratch_dir("rec-sweep", &format!("protected-{tag}"));
+        let protected: Vec<PathBuf> = names.iter().map(|n| dir.join(n)).collect();
+        for p in &protected {
+            fs::write(p, b"not a real box structure").unwrap();
+            backdate(p, Duration::from_secs(3600));
+        }
 
-    let empty = std::collections::HashSet::new();
-    let (count, bytes) = sweep_stale_recordings_in(&dir, &empty, std::slice::from_ref(&active), Duration::from_secs(60), None);
+        let empty = std::collections::HashSet::new();
+        let (count, bytes) = sweep_stale_recordings_in(&dir, &empty, &protected, Duration::from_secs(60), None);
 
-    assert_eq!(count, 0);
-    assert_eq!(bytes, 0);
-    assert!(active.exists(), "the currently recording session's own file must survive every sweep");
+        assert_eq!(count, 0, "{tag}");
+        assert_eq!(bytes, 0, "{tag}");
+        for p in &protected {
+            assert!(p.exists(), "{tag}: protected path must survive the sweep: {p:?}");
+        }
 
-    let _ = fs::remove_dir_all(&dir);
+        let _ = fs::remove_dir_all(&dir);
+    }
 }
 
 // A camera take abandoned after a failed chunk write keeps its partial
