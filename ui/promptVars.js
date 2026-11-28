@@ -259,7 +259,13 @@ export async function resolveVarsList(texts) {
 // Values the user asked to remember, keyed by variable NAME (expert: varDefaults).
 // Both fill-in surfaces read and write them through these two helpers.
 export function readRememberedVars() {
-  try { return JSON.parse(stateText("varDefaults") || "{}"); } catch (_) { return {}; }
+  // No prototype, so a placeholder named like "constructor" never reads an inherited value.
+  const out = Object.create(null);
+  try {
+    const parsed = JSON.parse(stateText("varDefaults") || "{}");
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) Object.assign(out, parsed);
+  } catch (_) { /* unreadable state: start empty */ }
+  return out;
 }
 export function saveRememberedVars(next, prev) {
   const json = JSON.stringify(next);

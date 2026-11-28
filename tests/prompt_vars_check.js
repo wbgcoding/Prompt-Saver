@@ -379,6 +379,11 @@ async function main() {
   check("remembered vars read", api.readRememberedVars(), { a: "1" });
   sb.settings = { state: { varDefaults: "{broken" } };
   check("remembered vars garbage reads as empty", api.readRememberedVars(), {});
+  sb.settings = { state: { varDefaults: '{"a":"1"}' } };
+  const rem = api.readRememberedVars();
+  check("remembered vars inherit no Object keys", ["constructor", "toString", "valueOf"].map((k) => k in rem), [false, false, false]);
+  sb.settings = { state: { varDefaults: '["x"]' } };
+  check("remembered vars ignore a non-object", api.readRememberedVars(), {});
   sb.settings = {};
   calls.length = 0;
   api.saveRememberedVars({ a: "1" }, {});
