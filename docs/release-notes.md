@@ -57,6 +57,8 @@ Coming from 2.x: update to 3.1 first, because data from before 3.0 is no longer 
 - **Hotkeys** with Shift or AltGr fire as recorded, and arrow keys in the grid skip hidden prompts.
 - **No more freezes** during password backups, large attachments and recordings, big folder imports and the backup list.
 - **Confidential prompts** are never written to disk as a draft when duplicated.
+- **Restoring an older version** shows in the grid even if the editor was closed meanwhile.
+- **Unmuting a clip** whose volume slider sat at zero makes it audible again.
 - **Many smaller fixes** in the library, the expert menu, the editors, floating buttons, folders, imports and the command line.
 
 ### Security
@@ -65,6 +67,7 @@ Coming from 2.x: update to 3.1 first, because data from before 3.0 is no longer 
 - **Network paths** are rejected by their text before the app touches them, so a crafted window cannot make it contact a foreign machine.
 - **Attachments** from imported, restored or synced files outside the app's folders are only shown or copied after you pick them again.
 - **Confidential prompts** are checked against the vault on every copy path.
+- **Turning a prompt confidential** also wipes its old readable text from the database's free space.
 - **Windows tools** such as Explorer and PowerShell start by their full system path.
 - **Export and video options** that would write outside the chosen target are refused.
 
