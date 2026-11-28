@@ -63,7 +63,8 @@ def make_ar_probe(browser, tmp):
             .replace("</body>", AR_SCAFFOLD % (AR_COMMON, body) + "</body>"),
             encoding="utf-8")
         w, h = size.split("x")
-        proc = run_chrome(browser, tmp / ('profile-ar-' + tag), f"{w},{h}", 45000, side.as_uri(), 180)
+        proc = run_chrome(browser, tmp / ('profile-ar-' + tag), f"{w},{h}", 45000, side.as_uri(), 180,
+                           done_marker='<pre id="SMOKE">')
         m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
         # No verdict = the page never finished or the browser ended without a dump. Name the
         # probe and what the browser said, so a flake in a long run stays traceable.

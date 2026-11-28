@@ -115,7 +115,7 @@ def unescape(s):
     return s
 
 
-def run_chrome(browser, profile, window_size, budget_ms, uri, timeout):
+def run_chrome(browser, profile, window_size, budget_ms, uri, timeout, done_marker="<html"):
     def once(prof):
         return subprocess.run(
             [browser, "--headless=new", "--disable-gpu", "--no-first-run",
@@ -125,10 +125,13 @@ def run_chrome(browser, profile, window_size, budget_ms, uri, timeout):
             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
     # On a loaded machine a headless start can hang or end without dumping the page. That is a
     # browser failure, not a page verdict (it hits a random page each time), so it gets exactly
-    # one more run on a fresh profile; a page that did render is never run twice.
+    # one more run on a fresh profile. A caller whose page writes a verdict passes that verdict's
+    # marker: headless Chrome now and then dumps a rendered page before its virtual time ran
+    # out, which is the same browser failure. A page that finished is never run twice, and a
+    # probe that really hangs fails on the second run as well.
     try:
         proc = once(profile)
-        if "<html" in proc.stdout:
+        if done_marker in proc.stdout:
             return proc
     except subprocess.TimeoutExpired:
         pass
