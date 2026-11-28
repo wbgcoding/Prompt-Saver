@@ -14,7 +14,7 @@ fn a_portable_run_keeps_both_profiles_beside_the_exe_in_separate_folders() {
 
 #[test]
 fn an_installed_run_puts_the_button_profile_under_the_local_data_folder() {
-    let local = PathBuf::from(r"C:\Users\x\AppData\Local\com.bgcoding.promptsaver");
+    let local = PathBuf::from(r"D:\Profile\AppData\Local\com.bgcoding.promptsaver");
     assert_eq!(main_profile_dir_for(None), None, "installed main windows keep the default profile");
     let float = float_profile_dir_for(None, Some(local.clone())).expect("installed button profile");
     // Inside the folder the uninstaller removes, and not Tauri's own default profile folder.
