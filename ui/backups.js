@@ -422,12 +422,18 @@ async function backupFolderRow(body) {
   return row;
 }
 
+const renderGen = new WeakMap();
+
 export async function renderBackupPanel(body) {
   // Fetch BEFORE clearing: emptying first and then awaiting lets the browser paint the
   // empty state, a visible flash on every re-render.
   let backups, hadPw;
   try { [backups, hadPw] = await Promise.all([invoke("list_backups"), invoke("has_backup_password").catch(() => false)]); }
   catch (e) { errToast(e); return; }
+  // A second render started while this one awaits would append its cards to the same body.
+  const gen = (renderGen.get(body) || 0) + 1;
+  renderGen.set(body, gen);
+  const superseded = () => renderGen.get(body) !== gen;
   body.innerHTML = "";
   const nf = (n) => Number(n).toLocaleString(LANG);
   // Date/time card: label on top, then the day (named for yesterday, today and tomorrow) and the
@@ -483,7 +489,9 @@ export async function renderBackupPanel(body) {
   overview.appendChild(cards);
   const actions = document.createElement("div"); actions.className = "backup-actions";
   overview.appendChild(actions);
-  overview.appendChild(await backupFolderRow(body));
+  const folderRow = await backupFolderRow(body);
+  if (superseded()) return;
+  overview.appendChild(folderRow);
   body.appendChild(overview);
 
   // The library is sealed with the Windows account, so a reinstall or another PC can only read
@@ -501,6 +509,7 @@ export async function renderBackupPanel(body) {
   // A vault of confidential prompts has no reset: the recovery file is the only way back in
   // after a forgotten password, so it can be saved again from here at any time.
   const vault = flag("secretPrompts") ? await invoke("secret_vault_status").catch(() => null) : null;
+  if (superseded()) return;
   if (vault && vault.configured) {
     const recCard = card(t("backupSecRecovery"), "backup-bind-card");
     const recInfo = document.createElement("p"); recInfo.className = "modal-hint"; recInfo.textContent = t("backupRecoveryInfo");
