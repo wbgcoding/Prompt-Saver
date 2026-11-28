@@ -300,49 +300,51 @@ fn discarded_stale_in_removes_the_key_overlay_sidecar_alongside_an_old_discard()
     let _ = fs::remove_dir_all(&dir);
 }
 
+// The cleanup only ever meant to sweep this app's own recordings: it lists and deletes the stale
+// rec-prefixed videos and their sidecars, and leaves a fresh recording (with its sidecars), a
+// non-video file however old, and a stale video without the rec- prefix (some other app's file
+// the chosen folder already held) untouched.
 #[test]
-fn video_folder_cleanup_preview_and_cleanup_agree_and_only_touch_stale_video_files() {
-    let dir = std::env::temp_dir().join(format!("ps-video-folder-cleanup-{}", std::process::id()));
-    fs::create_dir_all(&dir).unwrap();
+fn video_folder_cleanup_previews_and_deletes_only_stale_own_recordings_with_their_sidecars() {
+    let dir = scratch_dir("video-cleanup", "own");
+    let long_ago = Duration::from_secs(40 * 24 * 3600);
     let stale = dir.join("rec-old-recording.mp4");
     let fresh = dir.join("rec-new-recording.mp4");
     let unrelated = dir.join("readme.txt");
+    let foreign = dir.join("someone-elses-video.mp4");
     fs::write(&stale, b"old").unwrap();
     fs::write(&fresh, b"new").unwrap();
     fs::write(&unrelated, b"not a video").unwrap();
-    backdate(&stale, Duration::from_secs(40 * 24 * 3600));
-    backdate(&unrelated, Duration::from_secs(40 * 24 * 3600));
+    fs::write(&foreign, b"not ours").unwrap();
+    for v in [&stale, &fresh] {
+        fs::write(v.with_extension("mic.wav"), b"w").unwrap();
+        fs::write(sidecar_path(v, KEYS_SIDECAR_EXT), b"{}").unwrap();
+        fs::write(sidecar_path(v, CAM_SIDECAR_EXT), b"{}").unwrap();
+    }
+    for p in [&stale, &unrelated, &foreign] {
+        backdate(p, long_ago);
+    }
 
     let dir_s = dir.to_string_lossy().to_string();
     let preview = video_folder_cleanup_preview_impl(&dir_s, 30, &dir);
-    assert_eq!(preview.len(), 1, "only the stale video file is older than 30 days");
+    assert_eq!(preview.len(), 1, "only the stale own video file is older than 30 days, a non-rec- file is never previewed for cleanup");
     assert_eq!(preview[0].name, "rec-old-recording.mp4");
     assert_eq!(preview[0].size, 3);
+
+    assert_eq!(video_folder_cleanup_impl(&dir_s, 30, &["someone-elses-video.mp4".to_string()], &dir), 0, "a non-rec- file must never be deleted by cleanup");
+    assert!(foreign.is_file(), "the foreign video must survive untouched");
 
     let deleted = video_folder_cleanup_impl(&dir_s, 30, &[preview[0].name.clone()], &dir);
     assert_eq!(deleted, 1, "cleanup must delete exactly what the preview listed");
     assert!(!stale.exists(), "the stale video must be gone");
     assert!(fresh.exists(), "a fresh video must survive");
     assert!(unrelated.exists(), "a non-video file must never be deleted, however old");
-    let _ = fs::remove_dir_all(&dir);
-}
-
-// Finding 3 (security pass 348): a stale file with a matching extension but
-// no "rec-" stem (some other app's video the user's chosen folder already
-// had in it) must survive the cleanup that only ever meant to sweep this
-// app's own recordings.
-#[test]
-fn video_folder_cleanup_never_touches_a_stale_file_without_the_rec_prefix() {
-    let dir = std::env::temp_dir().join(format!("ps-video-folder-cleanup-noprefix-{}", std::process::id()));
-    fs::create_dir_all(&dir).unwrap();
-    let foreign = dir.join("someone-elses-video.mp4");
-    fs::write(&foreign, b"not ours").unwrap();
-    backdate(&foreign, Duration::from_secs(40 * 24 * 3600));
-
-    let dir_s = dir.to_string_lossy().to_string();
-    assert!(video_folder_cleanup_preview_impl(&dir_s, 30, &dir).is_empty(), "a non-rec- file must never be previewed for cleanup");
-    assert_eq!(video_folder_cleanup_impl(&dir_s, 30, &["someone-elses-video.mp4".to_string()], &dir), 0, "a non-rec- file must never be deleted by cleanup");
-    assert!(foreign.is_file(), "the foreign video must survive untouched");
+    assert!(foreign.is_file(), "the foreign video must still be there");
+    assert!(!stale.with_extension("mic.wav").exists());
+    assert!(!sidecar_path(&stale, KEYS_SIDECAR_EXT).exists());
+    assert!(!sidecar_path(&stale, CAM_SIDECAR_EXT).exists());
+    assert!(fresh.with_extension("mic.wav").exists(), "a kept recording keeps its sidecars");
+    assert!(sidecar_path(&fresh, KEYS_SIDECAR_EXT).exists());
     let _ = fs::remove_dir_all(&dir);
 }
 

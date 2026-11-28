@@ -64,31 +64,6 @@ fn the_editor_work_copy_is_recognised_only_inside_its_own_temp_folders() {
     let _ = fs::remove_dir_all(&root);
 }
 
-#[test]
-fn video_folder_cleanup_takes_the_sidecars_of_a_deleted_recording() {
-    let dir = std::env::temp_dir().join(format!("ps-video-folder-cleanup-sidecars-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    let stale = dir.join("rec-old.mp4");
-    let fresh = dir.join("rec-new.mp4");
-    fs::write(&stale, b"old").unwrap();
-    fs::write(&fresh, b"new").unwrap();
-    for v in [&stale, &fresh] {
-        fs::write(v.with_extension("mic.wav"), b"w").unwrap();
-        fs::write(sidecar_path(v, KEYS_SIDECAR_EXT), b"{}").unwrap();
-        fs::write(sidecar_path(v, CAM_SIDECAR_EXT), b"{}").unwrap();
-    }
-    backdate(&stale, Duration::from_secs(40 * 24 * 3600));
-    let dir_s = dir.to_string_lossy().to_string();
-    assert_eq!(video_folder_cleanup_impl(&dir_s, 30, &["rec-old.mp4".to_string()], &dir), 1);
-    assert!(!stale.with_extension("mic.wav").exists());
-    assert!(!sidecar_path(&stale, KEYS_SIDECAR_EXT).exists());
-    assert!(!sidecar_path(&stale, CAM_SIDECAR_EXT).exists());
-    assert!(fresh.with_extension("mic.wav").exists(), "a kept recording keeps its sidecars");
-    assert!(sidecar_path(&fresh, KEYS_SIDECAR_EXT).exists());
-    let _ = fs::remove_dir_all(&dir);
-}
-
 pub(super) fn part_info(dir: &Path, name: &str) -> RecordingPartInfo {
     let path = dir.join(name);
     fs::write(&path, b"video").unwrap();
