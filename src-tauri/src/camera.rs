@@ -433,7 +433,7 @@ pub async fn open_camera_window(app: AppHandle, db: State<'_, Db>) -> Result<(),
     // so its page can never read the previous window's answer.
     CAM_PERMISSION_READY.store(false, std::sync::atomic::Ordering::SeqCst);
     CAM_PERMISSION_FAILED.store(false, std::sync::atomic::Ordering::SeqCst);
-    let win = WebviewWindowBuilder::new(&app, CAMERA_WIN_LABEL, WebviewUrl::App("camera.html".into()))
+    let win = crate::webview_profile::main_profile(WebviewWindowBuilder::new(&app, CAMERA_WIN_LABEL, WebviewUrl::App("camera.html".into())))
         .title(crate::brand::DISPLAY_NAME)
         .inner_size(420.0, 490.0)
         .min_inner_size(360.0, 420.0)

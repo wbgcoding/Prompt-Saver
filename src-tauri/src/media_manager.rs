@@ -765,7 +765,7 @@ pub(crate) async fn open_media_manager(app: AppHandle, db: State<'_, Db>, kind: 
         (capture_excluded(&store.settings), store.settings.manager_window)
     };
     let url = format!("manager.html?kind={}", kind.as_str());
-    let win = WebviewWindowBuilder::new(&app, MANAGER_WIN_LABEL, WebviewUrl::App(url.into()))
+    let win = crate::webview_profile::main_profile(WebviewWindowBuilder::new(&app, MANAGER_WIN_LABEL, WebviewUrl::App(url.into())))
         .title(brand::DISPLAY_NAME)
         .inner_size(MANAGER_WIN_W as f64, MANAGER_WIN_H as f64)
         .min_inner_size(MANAGER_WIN_MIN_W as f64, MANAGER_WIN_MIN_H as f64)

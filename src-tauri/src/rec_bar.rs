@@ -221,7 +221,7 @@ pub(crate) async fn show_rec_bar(app: AppHandle, target_kind: String, id: i64) -
         let label = "rec-bar";
         let win = match app.get_webview_window(label) {
             Some(w) => w,
-            None => WebviewWindowBuilder::new(&app, label, WebviewUrl::App("recbar.html".into()))
+            None => crate::webview_profile::main_profile(WebviewWindowBuilder::new(&app, label, WebviewUrl::App("recbar.html".into())))
                 .title("")
                 .decorations(false)
                 .transparent(true)
@@ -337,7 +337,7 @@ pub(crate) fn show_rec_outline(app: &AppHandle, rect: (i32, i32, u32, u32), colo
         return;
     }
     let gen = REC_OUTLINE_GEN.fetch_add(1, Ordering::SeqCst) + 1;
-    let win = match WebviewWindowBuilder::new(app, label, WebviewUrl::App("recoutline.html".into()))
+    let win = match crate::webview_profile::main_profile(WebviewWindowBuilder::new(app, label, WebviewUrl::App("recoutline.html".into())))
         .initialization_script(rec_outline_init_script(color))
         .title("")
         .decorations(false)

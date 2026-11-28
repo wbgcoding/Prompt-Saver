@@ -688,7 +688,7 @@ pub(crate) const TRAY_REVEAL_WATCHDOG_MS: u64 = 400;
 // right-click made the menu feel hung. Born hidden, unfocused and far off-screen,
 // so the warm-up never shows or steals anything; each open sets the real bounds.
 pub(crate) fn build_tray_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
-    let win = WebviewWindowBuilder::new(app, TRAY_WIN_LABEL, WebviewUrl::App("tray.html".into()))
+    let win = crate::webview_profile::main_profile(WebviewWindowBuilder::new(app, TRAY_WIN_LABEL, WebviewUrl::App("tray.html".into())))
         .title(brand::DISPLAY_NAME)
         .inner_size(TRAY_WIN_W, TRAY_WIN_W) // placeholder: set_bounds_phys owns the real box
         .position(-32000.0, -32000.0)

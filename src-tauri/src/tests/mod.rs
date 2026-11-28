@@ -232,6 +232,7 @@ mod backup_dates_retention;
 mod util_helpers;
 mod util_helpers_2;
 mod util_helpers_3;
+mod webview_profiles;
 mod whisper;
 mod whisper_engine;
 mod whisper_eval;

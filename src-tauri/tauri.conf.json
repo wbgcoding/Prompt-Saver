@@ -11,6 +11,7 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "Prompt Saver",
         "width": 880,
         "height": 600,

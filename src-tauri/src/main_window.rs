@@ -49,13 +49,14 @@ pub(crate) fn show_main_seam<W>(existing: Option<W>, build: impl FnOnce() -> tau
     }
 }
 
-// The one place the main window is built and wired up: setup() uses it for the window Tauri
-// created from tauri.conf.json, show_main() to replace a destroyed one. Same label, geometry,
-// decorations and event handlers either way.
+// The one place the main window is built and wired up: setup() builds it here at startup
+// (tauri.conf.json only describes it, with `create: false`, so its WebView2 profile folder can be
+// set per window), show_main() to replace a destroyed one. Same label, geometry, decorations
+// and event handlers either way.
 pub(crate) fn build_main_window(app: &AppHandle) -> tauri::Result<tauri::WebviewWindow> {
     let win = match app.get_webview_window("main") {
         Some(w) => w,
-        None => WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+        None => crate::webview_profile::main_profile(WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into())))
             .title(brand::DISPLAY_NAME)
             .inner_size(880.0, 600.0)
             .min_inner_size(f64::from(MAIN_WIN_MIN_W), f64::from(MAIN_WIN_MIN_H))
@@ -264,7 +265,7 @@ fn build_launcher_window(app: &AppHandle, deferred: bool) {
         try_lock_ignoring_poison(&state).map(|store| capture_excluded(&store.settings)).unwrap_or(true)
     };
     let rect = launcher_rect(app);
-    let win = match WebviewWindowBuilder::new(app, LAUNCHER_WIN_LABEL, WebviewUrl::App("launcher.html".into()))
+    let win = match crate::webview_profile::main_profile(WebviewWindowBuilder::new(app, LAUNCHER_WIN_LABEL, WebviewUrl::App("launcher.html".into())))
         .title(brand::DISPLAY_NAME)
         .inner_size(LAUNCHER_WIN_W, LAUNCHER_WIN_H) // placeholder: set_bounds_phys owns the real box
         .decorations(false)

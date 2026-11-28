@@ -35,6 +35,7 @@ use tauri::{
 use tauri_plugin_global_shortcut::{Code, Modifiers};
 
 mod main_window;
+mod webview_profile;
 use main_window::*;
 
 mod shortcuts;
@@ -293,15 +294,6 @@ pub fn run() {
     // single-instance plugin below, so this runs before all three.
     if let Some(code) = cli::dispatch_from_launch_args() {
         std::process::exit(code);
-    }
-    // A portable run keeps the WebView2 profile (its caches hold rendered app content) beside the
-    // exe instead of in the user profile, so the folder it runs from is all it leaves behind.
-    // The variable overrides the folder Tauri passes to WebView2; it is set before any window
-    // exists, while this process is still single-threaded.
-    if let Some(dir) = paths::portable_base_dir() {
-        if std::env::var_os("WEBVIEW2_USER_DATA_FOLDER").is_none() {
-            std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", dir.join("WebView2"));
-        }
     }
     // `--demo` / `--demo-off` flip the data folder before anything reads it; a refusal (another
     // copy running) leaves the mode as it was.

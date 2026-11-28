@@ -25,7 +25,7 @@ pub(crate) fn open_folder_window(app: &AppHandle, folder: &FloatFolder, taken: &
     taken.push(Rect { x, y, w: side * dpi, h: side * dpi });
     mark_parked(app, &folder.id, parked);
 
-    let win = WebviewWindowBuilder::new(app, &label, WebviewUrl::App("folder.html".into()))
+    let win = crate::webview_profile::float_profile(app, WebviewWindowBuilder::new(app, &label, WebviewUrl::App("folder.html".into())))
         .title(&folder.name)
         .inner_size(side, side)
         .decorations(false)

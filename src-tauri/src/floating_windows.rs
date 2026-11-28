@@ -39,7 +39,7 @@ pub(crate) fn open_floating(app: &AppHandle, prompt: &Prompt, taken: &mut Vec<Re
     taken.push(Rect { x, y, w: pw * dpi, h: ph * dpi });
     mark_parked(app, &prompt.id, parked);
 
-    let win = WebviewWindowBuilder::new(app, &label, WebviewUrl::App("floating.html".into()))
+    let win = crate::webview_profile::float_profile(app, WebviewWindowBuilder::new(app, &label, WebviewUrl::App("floating.html".into())))
         .title(&prompt.name)
         .inner_size(pw, ph)
         .decorations(false)

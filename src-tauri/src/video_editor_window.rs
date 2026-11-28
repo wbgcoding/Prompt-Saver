@@ -406,7 +406,7 @@ pub(super) async fn build_video_editor(
         let store = lock(&state);
         capture_excluded(&store.settings)
     };
-    let win = WebviewWindowBuilder::new(app, VIDEO_WIN_LABEL, WebviewUrl::App("video.html".into()))
+    let win = crate::webview_profile::main_profile(WebviewWindowBuilder::new(app, VIDEO_WIN_LABEL, WebviewUrl::App("video.html".into())))
         .title(brand::DISPLAY_NAME)
         .inner_size(VIDEO_WIN_W as f64, VIDEO_WIN_H as f64)
         .min_inner_size(VIDEO_WIN_MIN_W as f64, VIDEO_WIN_MIN_H as f64)

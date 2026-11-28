@@ -48,7 +48,7 @@ pub(crate) fn park_snip_window(win: &tauri::WebviewWindow) {
 // the overlay is ever torn down.
 pub(crate) fn build_snip_window(app: &AppHandle) -> Result<tauri::WebviewWindow, String> {
     let spec = snip_prewarm_spec();
-    let win = WebviewWindowBuilder::new(app, "snip-0", WebviewUrl::App("snip.html".into()))
+    let win = crate::webview_profile::main_profile(WebviewWindowBuilder::new(app, "snip-0", WebviewUrl::App("snip.html".into())))
         .title("")
         .inner_size(f64::from(spec.width), f64::from(spec.height))
         .position(f64::from(spec.x), f64::from(spec.y))

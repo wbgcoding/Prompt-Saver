@@ -129,7 +129,7 @@ pub(crate) async fn open_var_window(
     let gen = pending.next_gen.fetch_add(1, Ordering::Relaxed);
     *pending.lock() = Some((gen, payload));
     let rect = var_window_rect(&app, rows);
-    let built = WebviewWindowBuilder::new(&app, VAR_WIN_LABEL, WebviewUrl::App("vars.html".into()))
+    let built = crate::webview_profile::main_profile(WebviewWindowBuilder::new(&app, VAR_WIN_LABEL, WebviewUrl::App("vars.html".into())))
         .title(brand::DISPLAY_NAME)
         .inner_size(VAR_WIN_W, VAR_WIN_W) // placeholder: set_bounds_phys owns the real box
         .decorations(false)

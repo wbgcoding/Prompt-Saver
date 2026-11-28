@@ -237,8 +237,8 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
             state.lock().unwrap_or_else(|e| e.into_inner()).settings.window = Some(geom);
         }
         // Event wiring (Moved/Resized/ThemeChanged/CloseRequested/Destroyed) already happened inside
-        // build_main_window, the single place that registers it, for the window Tauri created from
-        // tauri.conf.json and one rebuilt after the process outlived it.
+        // build_main_window, the single place that builds and wires the main window, at startup
+        // and again for one rebuilt after the process outlived it.
     }
 
     // System tray: left-click or "Open" restores; "Quit" exits for real.
