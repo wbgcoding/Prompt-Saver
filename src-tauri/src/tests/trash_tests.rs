@@ -85,6 +85,15 @@ fn the_wipe_repack_gives_up_within_its_budget_and_finishes_on_the_next_start() {
     let body = &body[..body.find("\n}\n").unwrap()];
     assert!(body.contains("mark_scrub_pending("), "an unfinished repack is remembered");
     assert!(include_str!("../startup.rs").replace("\r\n", "\n").contains("finish_pending_scrub("), "the start-up finishes it");
+
+    // Turning a prompt confidential rewrites its row; the freed plain text is scrubbed the same way.
+    let vault = include_str!("../vault_unlock.rs").replace("\r\n", "\n");
+    let at = vault.find("pub(crate) async fn set_prompt_secret").unwrap();
+    let body = &vault[at..];
+    let body = &body[..body.find("\n}\n").unwrap()];
+    let secret_branch = &body[body.find("if secret {").unwrap()..];
+    assert!(secret_branch.contains("scrub_freed_pages("), "the conversion repacks the database");
+    assert!(secret_branch.contains("mark_scrub_pending("), "a busy repack is finished on the next start");
 }
 
 #[test]

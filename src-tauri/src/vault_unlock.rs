@@ -265,6 +265,16 @@ pub(crate) async fn set_prompt_secret(app: AppHandle, state: State<'_, Db>, id: 
                 db_delete_versions(&conn, &id);
             }
         }
+        // The rewritten rows leave their plain text in SQLite's free pages and the log, under
+        // the per-machine seal only. The repack runs off the store lock; a busy file is finished
+        // on the next start like an unfinished wipe.
+        let app = app.clone();
+        std::thread::spawn(move || {
+            let Some(conn) = db_conn_write(&app) else { return };
+            if !scrub_freed_pages(&conn) {
+                mark_scrub_pending(&data_dir(&app));
+            }
+        });
     }
     let secret_key = secret_session_key(timeout);
     Ok(AppState {
