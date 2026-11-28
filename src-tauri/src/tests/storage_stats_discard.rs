@@ -1,20 +1,5 @@
 use super::*;
 
-// ---- Discard trash ----
-
-#[test]
-fn video_folder_stats_includes_the_verworfen_subfolder_in_its_totals() {
-    let dir = std::env::temp_dir().join(format!("ps-video-folder-discard-stats-{}", std::process::id()));
-    let trash = dir.join("verworfen");
-    fs::create_dir_all(&trash).unwrap();
-    fs::write(dir.join("rec-a.mp4"), b"1234").unwrap();
-    fs::write(trash.join("rec-b.mp4"), b"12").unwrap();
-    let (count, bytes) = video_folder_stats_impl(&dir.to_string_lossy(), &dir);
-    assert_eq!(count, 2, "a discarded recording still occupies real disk space in this folder");
-    assert_eq!(bytes, 4 + 2);
-    let _ = fs::remove_dir_all(&dir);
-}
-
 // ---- Storage breakdown ("Speicher" section) ----
 
 #[test]

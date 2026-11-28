@@ -284,41 +284,42 @@ fn clip_export_ttl_is_one_hour() {
     assert_eq!(clip_export_ttl(), Duration::from_secs(3600));
 }
 
+// What the video folder statistics count: only this app's own rec-prefixed video files (the
+// extension alone would count and later clean up any matching file in a shared folder), the
+// discard subfolder included because a discarded recording still occupies real disk space, and
+// a missing folder reads as empty rather than as an error.
 #[test]
-fn video_folder_stats_counts_only_known_video_extensions() {
-    let dir = std::env::temp_dir().join(format!("ps-video-folder-stats-{}", std::process::id()));
-    fs::create_dir_all(&dir).unwrap();
-    fs::write(dir.join("rec-a.mp4"), b"1234").unwrap();
-    fs::write(dir.join("rec-b.webm"), b"12").unwrap();
-    fs::write(dir.join("rec-c.gif"), b"123").unwrap();
-    fs::write(dir.join("notes.txt"), b"ignored, wrong extension").unwrap();
-    fs::create_dir_all(dir.join("MP4")).unwrap(); // a directory named like an extension is not a file
-    let (count, bytes) = video_folder_stats_impl(&dir.to_string_lossy(), &dir);
-    assert_eq!(count, 3, "only the three video files must be counted, not the txt or the subfolder");
-    assert_eq!(bytes, 4 + 2 + 3);
-    let _ = fs::remove_dir_all(&dir);
-}
+fn video_folder_stats_counts_only_the_apps_own_known_video_files() {
+    // (tag, files with their sizes, folders, expected (count, bytes), why)
+    let cases: [(&str, &[(&str, usize)], &[&str], (usize, u64), &str); 3] = [
+        (
+            "ext",
+            &[("rec-a.mp4", 4), ("rec-b.webm", 2), ("rec-c.gif", 3), ("notes.txt", 24)],
+            &["MP4"], // a directory named like an extension is not a file
+            (3, 4 + 2 + 3),
+            "only the three video files must be counted, not the txt or the subfolder",
+        ),
+        ("prefix", &[("rec-mine.mp4", 4), ("someone-elses-video.mp4", 6)], &[], (1, 4), "only the app's own rec-prefixed file must be counted"),
+        ("discard", &[("rec-a.mp4", 4), ("verworfen/rec-b.mp4", 2)], &[], (2, 4 + 2), "a discarded recording still occupies real disk space in this folder"),
+    ];
+    for (tag, files, dirs, expected, why) in cases {
+        let dir = scratch_dir("video-stats", tag);
+        for d in dirs {
+            fs::create_dir_all(dir.join(d)).unwrap();
+        }
+        for (name, size) in files {
+            let path = dir.join(name);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, vec![b'x'; *size]).unwrap();
+        }
+        let (count, bytes) = video_folder_stats_impl(&dir.to_string_lossy(), &dir);
+        assert_eq!((count as usize, bytes as u64), expected, "{tag}: {why}");
+        let _ = fs::remove_dir_all(&dir);
+    }
 
-// Finding 3 (security pass 348): the extension check alone let this count
-// and clean up any matching file in a shared folder, not only the app's own
-// recordings: the same "rec-" naming proof discard already requires.
-#[test]
-fn video_folder_stats_ignores_a_video_file_without_the_rec_prefix() {
-    let dir = std::env::temp_dir().join(format!("ps-video-folder-noprefix-{}", std::process::id()));
-    fs::create_dir_all(&dir).unwrap();
-    fs::write(dir.join("rec-mine.mp4"), b"1234").unwrap();
-    fs::write(dir.join("someone-elses-video.mp4"), b"999999").unwrap();
-    let (count, bytes) = video_folder_stats_impl(&dir.to_string_lossy(), &dir);
-    assert_eq!(count, 1, "only the app's own rec-prefixed file must be counted");
-    assert_eq!(bytes, 4);
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn video_folder_stats_on_a_missing_folder_is_empty_not_an_error() {
-    let dir = std::env::temp_dir().join(format!("ps-video-folder-missing-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir); // guarantee it really does not exist
-    assert_eq!(video_folder_stats_impl(&dir.to_string_lossy(), &dir), (0, 0));
+    let missing = scratch_dir("video-stats", "missing");
+    let _ = fs::remove_dir_all(&missing); // guarantee it really does not exist
+    assert_eq!(video_folder_stats_impl(&missing.to_string_lossy(), &missing), (0, 0));
 }
 
 // The working copy of a file opened for editing keeps its folder time from the moment it was
