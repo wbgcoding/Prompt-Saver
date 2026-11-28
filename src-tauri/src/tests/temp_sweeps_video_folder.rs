@@ -116,7 +116,7 @@ fn take_still_output_removes_a_partial_frame_after_a_failed_run() {
 
 #[test]
 fn sweep_stale_temp_files_also_reclaims_an_abandoned_still_frame() {
-    let root = sweep_test_root("still");
+    let root = scratch_dir("sweeptest", "still");
     let sub = root.join(brand::TEMP_DIR);
     fs::create_dir_all(&sub).unwrap();
     let pid = std::process::id();
@@ -152,7 +152,7 @@ fn remove_own_temp_leftovers_takes_only_this_pids_files() {
 
 #[test]
 fn sweep_stale_temp_files_removes_only_its_own_stale_leftovers() {
-    let dir = sweep_test_root("own-stale");
+    let dir = scratch_dir("sweeptest", "own-stale");
     let pid = std::process::id();
     let snip = dir.join(format!("{}-snip-{}.jpg", brand::TEMP_PREFIX, pid));
     let update_dir = dir.join(format!("{}-update-{}-1", brand::SLUG, pid));
@@ -211,7 +211,7 @@ fn sweep_stale_temp_files_removes_only_its_own_stale_leftovers() {
 // whatever age it is called with rather than the fixed constant above.
 #[test]
 fn sweep_clip_export_temp_respects_its_own_configurable_age() {
-    let root = sweep_test_root("clipage");
+    let root = scratch_dir("sweeptest", "clipage");
     let dir = root.join(brand::TEMP_DIR);
     fs::create_dir_all(&dir).unwrap();
     let pid = std::process::id();
@@ -240,7 +240,7 @@ fn sweep_clip_export_temp_respects_its_own_configurable_age() {
 // regardless of age: unlike the sweep above, a fresh file still counts.
 #[test]
 fn clip_export_temp_stats_counts_every_clip_export_file_regardless_of_age() {
-    let root = sweep_test_root("clipstats");
+    let root = scratch_dir("sweeptest", "clipstats");
     let dir = root.join(brand::TEMP_DIR);
     fs::create_dir_all(&dir).unwrap();
     let pid = std::process::id();
@@ -325,7 +325,7 @@ fn video_folder_stats_on_a_missing_folder_is_empty_not_an_error() {
 // copied; the sweep must not take it away from an editor that is still running.
 #[test]
 fn sweep_stale_temp_files_keeps_working_copies_of_living_processes() {
-    let root = sweep_test_root("openedit");
+    let root = scratch_dir("sweeptest", "openedit");
     let sub = root.join(brand::TEMP_DIR);
     let mine = sub.join(format!("{}-openedit-20260101-1000-{}", brand::TEMP_PREFIX, std::process::id()));
     let gone = sub.join(format!("{}-openedit-20260101-1000-4000000001", brand::TEMP_PREFIX));

@@ -305,7 +305,7 @@ fn a_lock_text_takes_a_time_wider_than_thirty_two_bits() {
 
 #[test]
 fn a_lock_whose_file_is_gone_counts_as_stale() {
-    let dir = fmt2_scratch("lock-gone");
+    let dir = scratch_dir("fmt2", "lock-gone");
     let lock = dir.join("missing.md.lock");
     assert!(sync_lock_text_is_stale(&lock, "other-box\n1\n2\n"));
     assert!(sync_lock_text_is_stale(&lock, ""));
@@ -314,7 +314,7 @@ fn a_lock_whose_file_is_gone_counts_as_stale() {
 
 #[test]
 fn a_young_lock_with_unreadable_text_is_left_alone() {
-    let dir = fmt2_scratch("lock-young-junk");
+    let dir = scratch_dir("fmt2", "lock-young-junk");
     let lock = dir.join("a.md.lock");
     fs::write(&lock, "junk").unwrap();
     assert!(!sync_lock_text_is_stale(&lock, "junk"));
@@ -323,7 +323,7 @@ fn a_young_lock_with_unreadable_text_is_left_alone() {
 
 #[test]
 fn an_old_lock_with_unreadable_text_is_stale() {
-    let dir = fmt2_scratch("lock-old-junk");
+    let dir = scratch_dir("fmt2", "lock-old-junk");
     let lock = dir.join("a.md.lock");
     fs::write(&lock, "junk").unwrap();
     md_sync_common::backdate(&lock, Duration::from_secs(SYNC_LOCK_STALE_SECS + 30));
@@ -333,7 +333,7 @@ fn an_old_lock_with_unreadable_text_is_stale() {
 
 #[test]
 fn a_lock_of_another_computer_outlives_the_short_limit_but_not_the_long_one() {
-    let dir = fmt2_scratch("lock-foreign");
+    let dir = scratch_dir("fmt2", "lock-foreign");
     let lock = dir.join("a.md.lock");
     let text = "some-other-box-that-is-not-this\n1\n2\n";
     fs::write(&lock, text).unwrap();

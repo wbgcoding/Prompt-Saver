@@ -208,13 +208,6 @@ fn a_failed_restore_takes_its_undo_snapshot_back_out() {
     assert_eq!(db_list_versions(&conn, "p2").len(), 1, "another prompt's history is untouched");
 }
 
-pub(super) fn lock_test_dir(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("ps-lock-{tag}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    dir
-}
-
 pub(super) fn lock_info(host: &str, id: &str, beat: u64, seen: u64) -> DataDirLockInfo {
     DataDirLockInfo { host: host.into(), pid: 1, seen, id: id.into(), beat }
 }
@@ -223,7 +216,7 @@ pub(super) fn lock_info(host: &str, id: &str, beat: u64, seen: u64) -> DataDirLo
 fn two_starters_on_one_folder_never_both_own_it() {
     use std::sync::{Arc, Barrier};
     for round in 0..20 {
-        let dir = lock_test_dir(&format!("race{round}"));
+        let dir = scratch_dir("lock", &format!("race{round}"));
         let path = data_dir_lock_path(&dir);
         let gate = Arc::new(Barrier::new(2));
         let spawn = |host: &'static str, id: &'static str| {
@@ -246,7 +239,7 @@ fn two_starters_on_one_folder_never_both_own_it() {
 fn two_takeovers_of_one_dead_lock_leave_one_owner() {
     use std::sync::{Arc, Barrier};
     for round in 0..10 {
-        let dir = lock_test_dir(&format!("takeover{round}"));
+        let dir = scratch_dir("lock", &format!("takeover{round}"));
         let path = data_dir_lock_path(&dir);
         write_data_dir_lock(&path, &lock_info("OLD", "old", 7, 1));
         let t0 = Instant::now();
@@ -275,7 +268,7 @@ fn two_takeovers_of_one_dead_lock_leave_one_owner() {
 // marker for this dead lock but its lock write has not landed yet.
 #[test]
 fn a_takeover_marker_held_by_another_claimant_keeps_the_folder_read_only() {
-    let dir = lock_test_dir("marker-held");
+    let dir = scratch_dir("lock", "marker-held");
     let path = data_dir_lock_path(&dir);
     let old = lock_info("OLD", "old", 7, 1);
     write_data_dir_lock(&path, &old);
@@ -292,7 +285,7 @@ fn a_takeover_marker_held_by_another_claimant_keeps_the_folder_read_only() {
 
 #[test]
 fn a_marker_left_by_a_claimant_that_died_mid_takeover_is_cleared_after_another_stale_limit() {
-    let dir = lock_test_dir("marker-dead");
+    let dir = scratch_dir("lock", "marker-dead");
     let path = data_dir_lock_path(&dir);
     let old = lock_info("OLD", "old", 7, 1);
     write_data_dir_lock(&path, &old);
@@ -325,7 +318,7 @@ fn takeover_markers_count_as_app_data_files() {
 
 #[test]
 fn a_live_lock_with_a_changing_heartbeat_is_never_taken_over() {
-    let dir = lock_test_dir("heartbeat");
+    let dir = scratch_dir("lock", "heartbeat");
     let path = data_dir_lock_path(&dir);
     let me = LockMe { host: "A", pid: 2, id: "ida" };
     let t0 = Instant::now();
@@ -346,7 +339,7 @@ fn a_live_lock_with_a_changing_heartbeat_is_never_taken_over() {
 
 #[test]
 fn a_lock_that_stands_still_for_the_whole_limit_is_taken_over() {
-    let dir = lock_test_dir("standstill");
+    let dir = scratch_dir("lock", "standstill");
     let path = data_dir_lock_path(&dir);
     let me = LockMe { host: "A", pid: 2, id: "ida" };
     let t0 = Instant::now();
@@ -372,7 +365,7 @@ fn a_lock_that_stands_still_for_the_whole_limit_is_taken_over() {
 
 #[test]
 fn a_create_error_other_than_already_exists_is_not_ownership() {
-    let dir = lock_test_dir("createerr");
+    let dir = scratch_dir("lock", "createerr");
     // The folder is gone, so create_new fails with NotFound: nothing is known about
     // the lock, and that must never read as "free".
     let path = dir.join("missing").join(DATA_DIR_LOCK_FILE);
@@ -388,7 +381,7 @@ fn a_create_error_other_than_already_exists_is_not_ownership() {
 // claim of the other one is not a loss, or the two would trade read-only turns every tick.
 #[test]
 fn an_owner_refresh_keeps_the_folder_when_the_same_computer_took_the_claim() {
-    let dir = lock_test_dir("refresh-same-host");
+    let dir = scratch_dir("lock", "refresh-same-host");
     let path = data_dir_lock_path(&dir);
     let me = LockMe { host: "A", pid: 2, id: "ida" };
     write_data_dir_lock(&path, &lock_info("A", "idother", 9, 9));
@@ -399,7 +392,7 @@ fn an_owner_refresh_keeps_the_folder_when_the_same_computer_took_the_claim() {
 
 #[test]
 fn an_owner_refresh_never_overwrites_another_claim() {
-    let dir = lock_test_dir("refresh-foreign");
+    let dir = scratch_dir("lock", "refresh-foreign");
     let path = data_dir_lock_path(&dir);
     let me = LockMe { host: "A", pid: 2, id: "ida" };
     write_data_dir_lock(&path, &lock_info("A", "ida", 1, 1));
@@ -420,7 +413,7 @@ fn an_owner_refresh_never_overwrites_another_claim() {
 #[test]
 fn the_refresh_tick_drops_ownership_when_someone_else_took_the_lock() {
     let _g = DdlockGuard::capture();
-    let dir = ddlock_test_dir("tick-drop");
+    let dir = scratch_dir("ddlock", "tick-drop");
     acquire_data_dir_lock(&dir);
     assert!(DATA_DIR_LOCK_OWNED.load(Ordering::Relaxed) && !DATA_DIR_READONLY.load(Ordering::Relaxed));
     let path = data_dir_lock_path(&dir);
@@ -508,7 +501,7 @@ fn a_refused_lock_swap_keeps_the_old_lock_instead_of_writing_in_place() {
 // English word in every language.
 #[test]
 fn an_unreadable_lock_file_names_no_host() {
-    let dir = lock_test_dir("unreadable");
+    let dir = scratch_dir("lock", "unreadable");
     let path = data_dir_lock_path(&dir);
     fs::create_dir_all(&path).unwrap(); // exists, cannot be created or read as a file
     let t0 = Instant::now();

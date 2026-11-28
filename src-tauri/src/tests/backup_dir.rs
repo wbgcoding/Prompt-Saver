@@ -1,15 +1,8 @@
 use super::*;
 
-fn bdir_scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("{}-bdir-{tag}", brand::SLUG));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    dir
-}
-
 #[test]
 fn backups_dir_falls_back_to_the_data_folder_without_a_usable_choice() {
-    let data = bdir_scratch("resolve-data");
+    let data = scratch_dir("bdir", "resolve-data");
     let default = data.join("backups");
     assert_eq!(resolve_backups_dir(&data, ""), default);
     assert_eq!(resolve_backups_dir(&data, "   "), default, "blank text is no choice");
@@ -20,16 +13,16 @@ fn backups_dir_falls_back_to_the_data_folder_without_a_usable_choice() {
 
 #[test]
 fn backups_dir_uses_an_existing_chosen_folder() {
-    let data = bdir_scratch("resolve-pick-data");
-    let pick = bdir_scratch("resolve-pick-target");
+    let data = scratch_dir("bdir", "resolve-pick-data");
+    let pick = scratch_dir("bdir", "resolve-pick-target");
     assert_eq!(resolve_backups_dir(&data, &pick.to_string_lossy()), pick);
     assert_eq!(resolve_backups_dir(&data, &format!("  {}  ", pick.to_string_lossy())), pick, "surrounding blanks are ignored");
 }
 
 #[test]
 fn moving_snapshots_carries_only_snapshot_folders() {
-    let old = bdir_scratch("move-old");
-    let new = bdir_scratch("move-new");
+    let old = scratch_dir("bdir", "move-old");
+    let new = scratch_dir("bdir", "move-new");
     diff_writes_common::fake_snapshot(&old, "2026-01-01_10-00-00");
     diff_writes_common::fake_snapshot(&old, "2026-01-02_10-00-00");
     fs::write(old.join("notes.txt"), b"mine").unwrap();
@@ -48,8 +41,8 @@ fn moving_snapshots_carries_only_snapshot_folders() {
 
 #[test]
 fn moving_snapshots_never_overwrites_a_snapshot_of_the_same_name() {
-    let old = bdir_scratch("move-clash-old");
-    let new = bdir_scratch("move-clash-new");
+    let old = scratch_dir("bdir", "move-clash-old");
+    let new = scratch_dir("bdir", "move-clash-new");
     diff_writes_common::fake_snapshot(&old, "2026-01-01_10-00-00");
     diff_writes_common::fake_snapshot(&old, "2026-01-02_10-00-00");
     diff_writes_common::fake_snapshot(&new, "2026-01-01_10-00-00");
@@ -64,7 +57,7 @@ fn moving_snapshots_never_overwrites_a_snapshot_of_the_same_name() {
 
 #[test]
 fn moving_snapshots_from_a_missing_folder_moves_nothing() {
-    let new = bdir_scratch("move-missing-new");
+    let new = scratch_dir("bdir", "move-missing-new");
     let old = new.join("never-made");
     let outcome = move_snapshots(&old, &new);
     assert_eq!((outcome.moved, outcome.left), (0, 0));
@@ -72,11 +65,11 @@ fn moving_snapshots_from_a_missing_folder_moves_nothing() {
 
 #[test]
 fn moving_snapshots_into_themselves_is_refused() {
-    let old = bdir_scratch("move-nest-old");
+    let old = scratch_dir("bdir", "move-nest-old");
     diff_writes_common::fake_snapshot(&old, "2026-01-01_10-00-00");
     assert!(!backup_dir_change_allowed(&old, &old.join("inner")), "a folder inside the old one would swallow it");
     assert!(!backup_dir_change_allowed(&old, &old));
-    let other = bdir_scratch("move-nest-other");
+    let other = scratch_dir("bdir", "move-nest-other");
     assert!(backup_dir_change_allowed(&old, &other));
 }
 

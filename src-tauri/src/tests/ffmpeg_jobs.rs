@@ -308,7 +308,7 @@ fn ffmpeg_install_extracts_only_ffmpeg_and_leaves_no_temp() {
     let mut probe = b"MZ".to_vec();
     probe.extend(stream_test_bytes(1 << 20));
     let zip_bytes = ffmpeg_install_zip(&[(FFMPEG_ZIP_ENTRY, &exe), ("bin/ffprobe.exe", &probe)]);
-    let dir = stream_test_dir("ffmpeg-install-both");
+    let dir = scratch_dir("stream", "ffmpeg-install-both");
     let path = install_ffmpeg_from_zip(&zip_bytes, &dir).unwrap();
     assert_eq!(PathBuf::from(path), dir.join("ffmpeg.exe"));
     assert_eq!(std::fs::read(dir.join("ffmpeg.exe")).unwrap(), exe);
@@ -319,7 +319,7 @@ fn ffmpeg_install_extracts_only_ffmpeg_and_leaves_no_temp() {
 #[test]
 fn ffmpeg_install_rejects_non_executable_and_cleans_up() {
     let zip_bytes = ffmpeg_install_zip(&[(FFMPEG_ZIP_ENTRY, b"not an exe"), ("bin/ffprobe.exe", b"MZ-probe")]);
-    let dir = stream_test_dir("ffmpeg-install-bad");
+    let dir = scratch_dir("stream", "ffmpeg-install-bad");
     let err = install_ffmpeg_from_zip(&zip_bytes, &dir).unwrap_err();
     assert!(err.contains("not a valid executable"), "{err}");
     assert!(ffmpeg_dir_names(&dir).is_empty(), "{:?}", ffmpeg_dir_names(&dir));

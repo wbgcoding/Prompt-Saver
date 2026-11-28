@@ -232,7 +232,7 @@ pub(super) fn txt_round_trip(text: &str) -> ImportedPrompt {
 // with exit 3 and leave the store alone (the check used to sit behind the
 // restore arm, which returned before reaching it).
 pub(super) fn restore_fixture(name: &str) -> (PathBuf, String) {
-    let dir = ddlock_test_dir(name);
+    let dir = scratch_dir("ddlock", name);
     {
         let live = db_conn_at(&dir).expect("live store");
         live.execute("INSERT INTO meta(key, value) VALUES('marker', 'live')", []).unwrap();
@@ -327,7 +327,7 @@ pub(super) fn red_blue_separation(jpeg: &[u8]) -> i32 {
 
 // A real store folder holding one prompt "p1" with text `text`, plus `settings`.
 pub(super) fn cli_store_fixture(tag: &str, text: &str, settings: &Settings) -> PathBuf {
-    let dir = ddlock_test_dir(tag);
+    let dir = scratch_dir("ddlock", tag);
     let mut conn = db_conn_at(&dir).expect("store");
     let mut p = backup_import_common::test_prompt("p1");
     p.text = text.to_string();

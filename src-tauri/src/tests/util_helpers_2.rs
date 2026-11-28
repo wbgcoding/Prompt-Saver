@@ -1,7 +1,6 @@
 // Pure helpers, second part: statistics, text recognition, the backup vault, MP4 box
 // walking, recording file names and the ffmpeg download guards.
 
-use super::util_helpers::util_dir;
 use super::*;
 
 // ---------- statistics ----------
@@ -523,7 +522,7 @@ fn mp4_find_path_does_not_descend_into_a_truncated_box() {
 
 #[test]
 fn a_continuation_part_needs_the_stem_and_a_digit() {
-    let d = util_dir("continuation");
+    let d = scratch_dir("util", "continuation");
     assert!(!has_continuation_part(&d, "take"));
     for name in ["take_partial.mp4", "other_part1.mp4", "take_part", "TAKE_part1.mp4", "take.mp4"] {
         fs::write(d.join(name), b"x").unwrap();
@@ -538,10 +537,10 @@ fn a_continuation_part_needs_the_stem_and_a_digit() {
 
 #[test]
 fn a_recording_stem_is_taken_by_any_file_of_the_take() {
-    let d = util_dir("stemtaken");
+    let d = scratch_dir("util", "stemtaken");
     assert!(!rec_stem_taken(&d, "rec-1"));
     for name in ["rec-1.mp4", "rec-1.webm", "rec-1.gif", "rec-1.avi", "rec-1.mic.wav", "rec-1.keys.json", "rec-1.cam.json", "rec-1_part2.mp4"] {
-        let case = util_dir("stemtaken-case");
+        let case = scratch_dir("util", "stemtaken-case");
         fs::write(case.join(name), b"x").unwrap();
         assert!(rec_stem_taken(&case, "rec-1"), "{name}");
         let _ = fs::remove_dir_all(&case);
@@ -582,7 +581,7 @@ fn journal_line_writes_the_tab_format_and_cleans_the_host() {
 
 #[test]
 fn the_journal_reads_back_what_was_written_and_skips_blank_lines() {
-    let d = util_dir("journal");
+    let d = scratch_dir("util", "journal");
     let j = d.join("export.journal");
     assert!(journal_lines(&j).is_empty(), "a missing journal is empty");
     fs::write(&j, "a\t1\tx\n\nb\t2\ty\n\n").unwrap();

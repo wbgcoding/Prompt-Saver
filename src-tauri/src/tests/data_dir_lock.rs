@@ -4,7 +4,7 @@ use super::data_lock_common::*;
 #[test]
 fn acquire_data_dir_lock_reads_a_fresh_foreign_lock_as_read_only() {
     let _g = DdlockGuard::capture();
-    let dir = ddlock_test_dir("fresh-foreign");
+    let dir = scratch_dir("ddlock", "fresh-foreign");
     write_data_dir_lock(
         &data_dir_lock_path(&dir),
         &DataDirLockInfo { host: "OTHER-PC".to_string(), pid: 999, seen: now_secs(), id: String::new(), beat: 0 },
@@ -22,7 +22,7 @@ fn acquire_data_dir_lock_reads_a_fresh_foreign_lock_as_read_only() {
 #[test]
 fn acquire_data_dir_lock_does_not_trust_the_other_machines_clock() {
     let _g = DdlockGuard::capture();
-    let dir = ddlock_test_dir("stale-foreign");
+    let dir = scratch_dir("ddlock", "stale-foreign");
     let path = data_dir_lock_path(&dir);
     // A timestamp far in the past says nothing: this process has not watched the
     // lock stand still for the stale limit, so it is read-only for now.
@@ -37,7 +37,7 @@ fn acquire_data_dir_lock_does_not_trust_the_other_machines_clock() {
 #[test]
 fn acquire_data_dir_lock_never_treats_its_own_hostname_as_foreign() {
     let _g = DdlockGuard::capture();
-    let dir = ddlock_test_dir("own-host");
+    let dir = scratch_dir("ddlock", "own-host");
     // Same host, different (long-gone) pid and a timestamp that would count as
     // stale too (neither should matter); a crash-and-restart on THIS machine
     // is not the two-machine case this guards against, and single-instance
@@ -54,7 +54,7 @@ fn acquire_data_dir_lock_never_treats_its_own_hostname_as_foreign() {
 #[test]
 fn refresh_data_dir_lock_keeps_an_owned_lock_fresh() {
     let _g = DdlockGuard::capture();
-    let dir = ddlock_test_dir("owned-refresh");
+    let dir = scratch_dir("ddlock", "owned-refresh");
     acquire_data_dir_lock(&dir); // claims it -- no prior lock file
     assert!(!DATA_DIR_READONLY.load(Ordering::Relaxed));
     let path = data_dir_lock_path(&dir);
@@ -70,7 +70,7 @@ fn refresh_data_dir_lock_keeps_an_owned_lock_fresh() {
 #[test]
 fn refresh_data_dir_lock_never_touches_a_foreign_lock_while_read_only() {
     let _g = DdlockGuard::capture();
-    let dir = ddlock_test_dir("readonly-refresh");
+    let dir = scratch_dir("ddlock", "readonly-refresh");
     let path = data_dir_lock_path(&dir);
     let foreign_seen = now_secs();
     write_data_dir_lock(&path, &DataDirLockInfo { host: "OTHER-PC".to_string(), pid: 1, seen: foreign_seen, id: String::new(), beat: 0 });
@@ -86,7 +86,7 @@ fn refresh_data_dir_lock_never_touches_a_foreign_lock_while_read_only() {
 #[test]
 fn a_read_only_tick_that_wins_the_lock_reports_a_takeover_and_keeps_the_flag_up() {
     let _g = DdlockGuard::capture();
-    let dir = ddlock_test_dir("takeover-tick");
+    let dir = scratch_dir("ddlock", "takeover-tick");
     let path = data_dir_lock_path(&dir);
     write_data_dir_lock(&path, &DataDirLockInfo { host: "OTHER-PC".to_string(), pid: 1, seen: now_secs(), id: "other".to_string(), beat: 0 });
     acquire_data_dir_lock(&dir);
@@ -138,7 +138,7 @@ fn sync_folder_hint_recognises_known_cloud_folders_and_rejects_plain_ones() {
 
 #[test]
 fn startup_legacy_import_waits_for_the_lock() {
-    let dir = ddlock_test_dir("startup-import");
+    let dir = scratch_dir("ddlock", "startup-import");
     let mut conn = db_conn_at(&dir).unwrap();
     let written = std::cell::RefCell::new(WrittenRows::new());
     let plan = || StartupWrites { legacy_import: Some((numbered_prompts(3), Settings::default())), ..Default::default() };

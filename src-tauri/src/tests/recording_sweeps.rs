@@ -20,7 +20,7 @@ fn filmstrip_cache_dir_keys_on_requested_count_too() {
 // cache entry for a since-deleted/renamed/re-encoded recording sat forever.
 #[test]
 fn sweep_stale_temp_files_also_reclaims_stale_filmstrip_cache_dirs() {
-    let dir = sweep_test_root("filmstrip");
+    let dir = scratch_dir("sweeptest", "filmstrip");
     let pid = std::process::id();
     let thumb_root = dir.join(brand::TEMP_DIR).join("video-thumbs");
     let stale_entry = thumb_root.join(format!("stale-{pid}"));

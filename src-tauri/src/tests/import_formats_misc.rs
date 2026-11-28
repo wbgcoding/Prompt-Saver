@@ -91,7 +91,7 @@ fn only_the_reserved_names_are_self_filling() {
 
 #[test]
 fn a_new_empty_snapshot_gets_its_names_cache_at_creation() {
-    let dir = stream_test_dir("empty-names");
+    let dir = scratch_dir("stream", "empty-names");
     {
         let conn = Connection::open(dir.join("data.db")).unwrap();
         conn.execute_batch("CREATE TABLE prompts(id TEXT PRIMARY KEY, ord INTEGER NOT NULL, data TEXT NOT NULL);").unwrap();

@@ -6,18 +6,6 @@ fn fmt_store() -> Store {
     Store { prompts: Vec::new(), trash: Vec::new(), settings: Settings::default(), prompts_locked: false, search_index: Default::default(), written: Default::default() }
 }
 
-fn fmt_scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("{}-fmt-{tag}", brand::SLUG));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    dir
-}
-
-fn fmt_touch(path: &Path) {
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(path, "x").unwrap();
-}
-
 // ---- Import and export: spreadsheet guard ----
 
 #[test]
@@ -524,9 +512,9 @@ fn import_folder_extensions_are_md_and_txt_in_any_case() {
 
 #[test]
 fn an_import_folder_file_must_exist_and_carry_a_note_extension() {
-    let dir = fmt_scratch("folder-file");
-    fmt_touch(&dir.join("a.md"));
-    fmt_touch(&dir.join("b.json"));
+    let dir = scratch_dir("fmt", "folder-file");
+    touch(&dir.join("a.md"));
+    touch(&dir.join("b.json"));
     fs::create_dir_all(dir.join("c.md")).unwrap();
     assert!(is_import_folder_file(&dir.join("a.md")));
     assert!(!is_import_folder_file(&dir.join("b.json")));
@@ -567,9 +555,9 @@ fn fmt_walk(dir: &Path, depth: u32, files: usize) -> Vec<String> {
 }
 
 fn fmt_walk_tree(tag: &str) -> PathBuf {
-    let dir = fmt_scratch(tag);
+    let dir = scratch_dir("fmt", tag);
     for f in ["a.md", "b.txt", "c.json", "sub/d.md", "sub/deep/e.md", "sub/deep/deeper/f.md"] {
-        fmt_touch(&dir.join(f));
+        touch(&dir.join(f));
     }
     dir
 }

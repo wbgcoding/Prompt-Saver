@@ -1,12 +1,5 @@
 use super::*;
 
-fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("ps-mm-{tag}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    dir
-}
-
 #[test]
 fn media_kind_parses_only_its_two_names() {
     assert_eq!(MediaKind::parse("recordings"), Ok(MediaKind::Recordings));
@@ -47,7 +40,7 @@ fn screenshot_names_must_be_bare_own_names() {
 
 #[test]
 fn list_media_in_lists_only_own_files_of_the_kind() {
-    let dir = scratch("list");
+    let dir = scratch_dir("mm", "list");
     for n in ["rec-a.mp4", "rec-b.webm", "other.mp4", "rec-c.txt", "Screenshot-1.png"] {
         fs::write(dir.join(n), b"data").unwrap();
     }
@@ -84,7 +77,7 @@ fn poster_seek_stays_inside_short_clips() {
 
 #[test]
 fn a_screenshot_preview_is_its_own_picture_and_refuses_foreign_names() {
-    let dir = scratch("preview");
+    let dir = scratch_dir("mm", "preview");
     let name = "Screenshot-preview-test.png";
     image::RgbaImage::from_pixel(64, 32, image::Rgba([10, 200, 10, 255])).save(dir.join(name)).unwrap();
     let url = preview_image_in(&dir, name).expect("a preview");
@@ -98,7 +91,7 @@ fn a_screenshot_preview_is_its_own_picture_and_refuses_foreign_names() {
 
 #[test]
 fn an_image_poster_is_a_320_px_wide_jpg_and_is_reused() {
-    let dir = scratch("poster");
+    let dir = scratch_dir("mm", "poster");
     let name = "Screenshot-poster-test.png";
     image::RgbaImage::from_pixel(800, 400, image::Rgba([200, 30, 30, 255])).save(dir.join(name)).unwrap();
     let first = media_poster_blocking(MediaKind::Screenshots, None, &dir, name, || false).expect("a poster");
@@ -115,7 +108,7 @@ fn an_image_poster_is_a_320_px_wide_jpg_and_is_reused() {
 
 #[test]
 fn a_stale_poster_request_gives_up_without_working() {
-    let dir = scratch("poster-stale");
+    let dir = scratch_dir("mm", "poster-stale");
     let name = "Screenshot-poster-stale.png";
     image::RgbaImage::from_pixel(640, 480, image::Rgba([10, 90, 200, 255])).save(dir.join(name)).unwrap();
     // All slots taken: a request that is stale answers None instead of waiting for one.
@@ -127,7 +120,7 @@ fn a_stale_poster_request_gives_up_without_working() {
 
 #[test]
 fn media_probe_reads_image_sizes_and_refuses_foreign_names() {
-    let dir = scratch("probe");
+    let dir = scratch_dir("mm", "probe");
     image::RgbaImage::from_pixel(30, 20, image::Rgba([0, 0, 0, 255])).save(dir.join("Screenshot-p.png")).unwrap();
     fs::write(dir.join("notes.png"), b"x").unwrap();
     let names = vec!["Screenshot-p.png".to_string(), "notes.png".to_string(), "../Screenshot-p.png".to_string()];
@@ -141,7 +134,7 @@ fn media_probe_reads_image_sizes_and_refuses_foreign_names() {
 
 #[test]
 fn discarding_recordings_goes_through_the_holding_folder_and_can_be_undone() {
-    let dir = scratch("discard-rec");
+    let dir = scratch_dir("mm", "discard-rec");
     fs::write(dir.join("rec-a.mp4"), b"aaaa").unwrap();
     fs::write(dir.join("rec-a.mic.wav"), b"mic").unwrap();
     fs::write(dir.join("holiday.mp4"), b"keep").unwrap();
@@ -167,7 +160,7 @@ fn discarding_recordings_goes_through_the_holding_folder_and_can_be_undone() {
 
 #[test]
 fn discarding_screenshots_goes_through_their_own_holding_folder() {
-    let dir = scratch("discard-shot");
+    let dir = scratch_dir("mm", "discard-shot");
     fs::write(dir.join("Screenshot-a.png"), b"1234").unwrap();
     fs::write(dir.join("Screenshot 2026-01-01 at 10.00.png"), b"win").unwrap();
     fs::write(dir.join("rec-a.mp4"), b"vid").unwrap();
@@ -198,7 +191,7 @@ fn discarding_screenshots_goes_through_their_own_holding_folder() {
 
 #[test]
 fn a_discarded_screenshot_starts_its_keep_window_at_the_discard() {
-    let dir = scratch("shot-clock");
+    let dir = scratch_dir("mm", "shot-clock");
     let src = dir.join("Screenshot-old.png");
     fs::write(&src, b"x").unwrap();
     let f = fs::OpenOptions::new().write(true).open(&src).unwrap();
@@ -261,7 +254,7 @@ fn the_source_app_of_a_screenshot_comes_from_its_stem() {
 
 #[test]
 fn only_screenshot_rows_carry_a_source_app() {
-    let dir = scratch("app-field");
+    let dir = scratch_dir("mm", "app-field");
     fs::write(dir.join("Screenshot-Code-2026-01-31_10-00-59.png"), b"x").unwrap();
     fs::write(dir.join("Screenshot-2026-01-31_10-00-59.png"), b"x").unwrap();
     fs::write(dir.join("rec-a.mp4"), b"x").unwrap();
@@ -274,7 +267,7 @@ fn only_screenshot_rows_carry_a_source_app() {
 
 #[test]
 fn the_discarded_screenshots_row_counts_only_the_holding_folder() {
-    let dir = scratch("shot-row");
+    let dir = scratch_dir("mm", "shot-row");
     fs::write(dir.join("Screenshot-live.png"), b"123").unwrap();
     assert_eq!(media_discard_in(MediaKind::Screenshots, &dir, &["Screenshot-live.png".to_string()]), 1);
     fs::write(dir.join("Screenshot-kept.png"), b"12345").unwrap();

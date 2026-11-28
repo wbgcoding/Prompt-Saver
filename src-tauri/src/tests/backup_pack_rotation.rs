@@ -40,7 +40,7 @@ fn vacuum_and_check_size_writes_a_real_vacuumed_copy_at_tmp() {
 
 #[test]
 fn gzip_and_gunzip_stream_a_file_larger_than_the_copy_buffer() {
-    let dir = stream_test_dir("roundtrip");
+    let dir = scratch_dir("stream", "roundtrip");
     let raw = dir.join("raw.db");
     let data = stream_test_bytes(3 * 1024 * 1024 + 17);
     std::fs::write(&raw, &data).unwrap();
@@ -55,7 +55,7 @@ fn gzip_and_gunzip_stream_a_file_larger_than_the_copy_buffer() {
 
 #[test]
 fn gzip_to_leaves_no_part_file_when_the_source_is_missing() {
-    let dir = stream_test_dir("gzfail");
+    let dir = scratch_dir("stream", "gzfail");
     let gz = dir.join("data.db.gz");
     assert!(gzip_to(&dir.join("absent.db"), &gz).is_err());
     assert!(!gz.exists());
@@ -65,7 +65,7 @@ fn gzip_to_leaves_no_part_file_when_the_source_is_missing() {
 
 #[test]
 fn gunzip_refuses_output_one_byte_above_the_cap_and_removes_it() {
-    let dir = stream_test_dir("cap");
+    let dir = scratch_dir("stream", "cap");
     let raw = dir.join("raw.db");
     let data = stream_test_bytes(100_000);
     std::fs::write(&raw, &data).unwrap();
@@ -82,7 +82,7 @@ fn gunzip_refuses_output_one_byte_above_the_cap_and_removes_it() {
 
 #[test]
 fn gunzip_of_a_truncated_snapshot_fails_and_leaves_nothing() {
-    let dir = stream_test_dir("trunc");
+    let dir = scratch_dir("stream", "trunc");
     let raw = dir.join("raw.db");
     std::fs::write(&raw, stream_test_bytes(200_000)).unwrap();
     let gz = dir.join("data.db.gz");
@@ -99,7 +99,7 @@ fn gunzip_of_a_truncated_snapshot_fails_and_leaves_nothing() {
 // while the point-in-time copy itself is taken.
 #[test]
 fn backup_releases_the_store_lock_before_packing() {
-    let dir = stream_test_dir("lock");
+    let dir = scratch_dir("stream", "lock");
     {
         let conn = Connection::open(dir.join("data.db")).unwrap();
         conn.execute_batch("CREATE TABLE prompts(id TEXT PRIMARY KEY, ord INTEGER NOT NULL, data TEXT NOT NULL); INSERT INTO prompts VALUES('a', 0, 'x');").unwrap();
@@ -140,7 +140,7 @@ fn the_full_backup_file_is_written_from_a_copy_without_leftover_receiver_secrets
 
 #[test]
 fn rotation_ignores_an_incomplete_folder_and_keeps_good_snapshots() {
-    let dir = stream_test_dir("rotate-incomplete");
+    let dir = scratch_dir("stream", "rotate-incomplete");
     fake_snapshot(&dir, "2026-01-01_10-00-00");
     fake_snapshot(&dir, "2026-01-02_10-00-00");
     // Newer than both, but still being packed: only the raw copy exists.
@@ -157,7 +157,7 @@ fn rotation_ignores_an_incomplete_folder_and_keeps_good_snapshots() {
 
 #[test]
 fn a_restore_safety_snapshot_never_rotates_away_the_chosen_snapshot() {
-    let dir = stream_test_dir("rotate-protect");
+    let dir = scratch_dir("stream", "rotate-protect");
     let root = dir.join("backups");
     fake_snapshot(&root, "2026-01-01_10-00-00");
     fake_snapshot(&root, "2026-01-02_10-00-00");
@@ -180,7 +180,7 @@ fn a_restore_safety_snapshot_never_rotates_away_the_chosen_snapshot() {
 
 #[test]
 fn startup_cleanup_removes_leftovers_and_keeps_complete_snapshots() {
-    let dir = stream_test_dir("cleanup");
+    let dir = scratch_dir("stream", "cleanup");
     fake_snapshot(&dir, "2026-01-01_10-00-00");
     let good = dir.join("2026-01-01_10-00-00");
     std::fs::write(good.join("data.db.tmp"), b"raw").unwrap();

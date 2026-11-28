@@ -3,7 +3,6 @@
 // normalising, and the small store codecs.
 
 use super::hotkeys_common::{test_tile_folder, test_view};
-use super::util_helpers::util_dir;
 use super::*;
 
 // ---------- capture ----------
@@ -210,7 +209,7 @@ fn the_variable_window_width_stays_between_its_limits() {
 
 #[test]
 fn a_configured_folder_matches_itself_in_any_spelling() {
-    let d = util_dir("cfgdir");
+    let d = scratch_dir("util", "cfgdir");
     let sub = d.join("rec");
     fs::create_dir_all(&sub).unwrap();
     assert!(path_matches_configured_dir(&sub, &sub));
@@ -232,14 +231,14 @@ fn a_folder_that_does_not_exist_yet_matches_by_lowercase_text() {
 
 #[test]
 fn an_existing_folder_never_matches_a_missing_one() {
-    let d = util_dir("cfgdir2");
+    let d = scratch_dir("util", "cfgdir2");
     assert!(!path_matches_configured_dir(&d, &d.join("missing")));
     let _ = fs::remove_dir_all(&d);
 }
 
 #[test]
 fn only_our_own_recording_names_and_formats_count_as_video_folder_files() {
-    let d = util_dir("vidfolder");
+    let d = scratch_dir("util", "vidfolder");
     for (name, expect) in [
         ("rec-1.mp4", true),
         ("rec-2.WEBM", true),
@@ -264,7 +263,7 @@ fn only_our_own_recording_names_and_formats_count_as_video_folder_files() {
 
 #[test]
 fn a_folder_or_missing_path_is_not_a_video_folder_file() {
-    let d = util_dir("vidfolder2");
+    let d = scratch_dir("util", "vidfolder2");
     let dir = d.join("rec-1.mp4");
     fs::create_dir_all(&dir).unwrap();
     assert!(!is_video_folder_file(&dir));
@@ -275,7 +274,7 @@ fn a_folder_or_missing_path_is_not_a_video_folder_file() {
 #[cfg(windows)]
 #[test]
 fn a_well_formed_key_sidecar_is_safe_to_copy() {
-    let d = util_dir("sidecar-ok");
+    let d = scratch_dir("util", "sidecar-ok");
     let p = d.join("a.keys.json");
     fs::write(&p, r#"{"events":[{"vk":65,"down":true,"t_ms":10}],"gaps":[{"start_ms":1,"end_ms":2}]}"#).unwrap();
     assert!(key_sidecar_is_safe_to_copy(&p));
@@ -287,7 +286,7 @@ fn a_well_formed_key_sidecar_is_safe_to_copy() {
 #[cfg(windows)]
 #[test]
 fn a_malformed_missing_or_folder_key_sidecar_is_refused() {
-    let d = util_dir("sidecar-bad");
+    let d = scratch_dir("util", "sidecar-bad");
     let p = d.join("a.keys.json");
     assert!(!key_sidecar_is_safe_to_copy(&p), "missing file");
     fs::write(&p, "not json at all").unwrap();
@@ -305,7 +304,7 @@ fn a_malformed_missing_or_folder_key_sidecar_is_refused() {
 #[cfg(windows)]
 #[test]
 fn an_oversized_key_sidecar_is_refused_even_if_it_is_valid_json() {
-    let d = util_dir("sidecar-big");
+    let d = scratch_dir("util", "sidecar-big");
     let p = d.join("big.keys.json");
     // A valid document padded with whitespace past the 16 MiB ceiling.
     let mut body = String::from(r#"{"events":[],"gaps":[]}"#);
@@ -324,7 +323,7 @@ fn an_oversized_key_sidecar_is_refused_even_if_it_is_valid_json() {
 
 #[test]
 fn an_editor_work_copy_sits_directly_inside_a_prefixed_folder_of_the_temp_root() {
-    let root = util_dir("editroot");
+    let root = scratch_dir("util", "editroot");
     let work = root.join("promptsaver-openedit-42");
     fs::create_dir_all(&work).unwrap();
     let file = work.join("clip.mp4");
@@ -335,7 +334,7 @@ fn an_editor_work_copy_sits_directly_inside_a_prefixed_folder_of_the_temp_root()
 
 #[test]
 fn a_file_outside_a_work_folder_is_not_an_editor_work_copy() {
-    let root = util_dir("editroot2");
+    let root = scratch_dir("util", "editroot2");
     // Wrong folder name.
     let other = root.join("something-else");
     fs::create_dir_all(&other).unwrap();

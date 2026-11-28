@@ -354,7 +354,7 @@ fn a_protected_name_that_is_not_on_disk_changes_nothing() {
 
 #[test]
 fn rotation_of_a_missing_folder_does_nothing() {
-    let dir = fmt2_scratch("rot-missing");
+    let dir = scratch_dir("fmt2", "rot-missing");
     let gone = dir.join("nope");
     rotate_backups_at(&gone, 1, None, None);
     assert!(!gone.exists());
@@ -363,7 +363,7 @@ fn rotation_of_a_missing_folder_does_nothing() {
 
 #[test]
 fn a_folder_with_a_plain_database_counts_as_a_snapshot() {
-    let dir = fmt2_scratch("rot-plain-db");
+    let dir = scratch_dir("fmt2", "rot-plain-db");
     for n in ["2026-01-01_10-00-00", "2026-01-02_10-00-00"] {
         fs::create_dir_all(dir.join(n)).unwrap();
         fs::write(dir.join(n).join("data.db"), b"x").unwrap();
@@ -376,11 +376,11 @@ fn a_folder_with_a_plain_database_counts_as_a_snapshot() {
 
 #[test]
 fn a_compressed_snapshot_is_found_before_a_plain_one() {
-    let dir = fmt2_scratch("rot-gz-first");
+    let dir = scratch_dir("fmt2", "rot-gz-first");
     fs::write(dir.join("data.db"), b"x").unwrap();
     fs::write(dir.join(BACKUP_DB_GZ), b"x").unwrap();
     assert!(backup_db_file(&dir).is_some_and(|p| p.ends_with(BACKUP_DB_GZ)));
-    let empty = fmt2_scratch("rot-no-db");
+    let empty = scratch_dir("fmt2", "rot-no-db");
     assert!(backup_db_file(&empty).is_none());
     let _ = fs::remove_dir_all(&dir);
     let _ = fs::remove_dir_all(&empty);

@@ -3,13 +3,6 @@ use rusqlite::OpenFlags;
 
 // ---- Numbered database migrations ----
 
-fn migration_dir(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("{}-test-db-migrations-{tag}-{}", brand::SLUG, std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    dir
-}
-
 fn column_exists(conn: &Connection, table: &str, column: &str) -> bool {
     conn.prepare(&format!("SELECT 1 FROM pragma_table_info('{table}') WHERE name = '{column}'"))
         .unwrap()
@@ -56,7 +49,7 @@ fn write_newer_database(path: &Path) {
 
 #[test]
 fn a_database_from_before_the_version_stamp_keeps_its_rows_and_gets_the_latest_version() {
-    let dir = migration_dir("unversioned");
+    let dir = scratch_dir("db-migrations", "unversioned");
     // Exactly today's schema, no stamp: what every install has on disk before this change.
     {
         let conn = Connection::open(dir.join("data.db")).unwrap();
@@ -78,7 +71,7 @@ fn a_database_from_before_the_version_stamp_keeps_its_rows_and_gets_the_latest_v
 
 #[test]
 fn an_old_database_missing_the_probed_columns_is_upgraded_in_place() {
-    let dir = migration_dir("old-columns");
+    let dir = scratch_dir("db-migrations", "old-columns");
     write_old_database(&dir.join("data.db"));
     let conn = db_conn_at(&dir).expect("an old database opens");
     assert_eq!(db_schema_version(&conn).unwrap(), LATEST_DB_VERSION);
@@ -101,7 +94,7 @@ fn an_old_database_missing_the_probed_columns_is_upgraded_in_place() {
 
 #[test]
 fn a_fresh_database_is_stamped_with_the_latest_version_and_reopens_unchanged() {
-    let dir = migration_dir("fresh");
+    let dir = scratch_dir("db-migrations", "fresh");
     let conn = db_conn_at(&dir).expect("a fresh folder opens");
     assert_eq!(db_schema_version(&conn).unwrap(), LATEST_DB_VERSION);
     conn.execute_batch("INSERT INTO prompts VALUES('p1', 0, '{}');").unwrap();
@@ -129,7 +122,7 @@ fn the_migration_table_is_numbered_without_gaps_from_one() {
 
 #[test]
 fn a_newer_database_opens_read_only_and_stays_byte_for_byte_untouched() {
-    let dir = migration_dir("newer");
+    let dir = scratch_dir("db-migrations", "newer");
     let path = dir.join("data.db");
     write_newer_database(&path);
     let before = fs::read(&path).unwrap();
@@ -151,7 +144,7 @@ fn a_newer_database_opens_read_only_and_stays_byte_for_byte_untouched() {
 #[test]
 fn a_folder_holding_a_newer_database_is_read_only_and_takes_no_lock() {
     let _g = DdlockGuard::capture();
-    let dir = migration_dir("newer-lock");
+    let dir = scratch_dir("db-migrations", "newer-lock");
     write_newer_database(&dir.join("data.db"));
     acquire_data_dir_lock(&dir);
     assert!(DATA_DIR_READONLY.load(Ordering::Relaxed), "the store reports read-only");
@@ -159,7 +152,7 @@ fn a_folder_holding_a_newer_database_is_read_only_and_takes_no_lock() {
     let status = data_dir_lock_status();
     assert!(status.read_only && status.newer_database && status.other_host.is_none());
     assert!(!data_dir_lock_path(&dir).exists(), "a newer store is not even given a lock file");
-    let ordinary = migration_dir("older-lock");
+    let ordinary = scratch_dir("db-migrations", "older-lock");
     acquire_data_dir_lock(&ordinary);
     assert!(!newer_database(), "the next folder is judged on its own");
     assert!(!DATA_DIR_READONLY.load(Ordering::Relaxed));
@@ -169,7 +162,7 @@ fn a_folder_holding_a_newer_database_is_read_only_and_takes_no_lock() {
 
 #[test]
 fn restoring_an_older_backup_migrates_it_and_keeps_the_live_rows_it_has_no_table_for() {
-    let dir = migration_dir("restore-old");
+    let dir = scratch_dir("db-migrations", "restore-old");
     let target = dir.join("data.db");
     {
         let conn = db_conn_at(&dir).unwrap();
@@ -192,7 +185,7 @@ fn restoring_an_older_backup_migrates_it_and_keeps_the_live_rows_it_has_no_table
 
 #[test]
 fn restoring_everything_from_an_older_backup_leaves_a_migrated_file_to_swap_in() {
-    let dir = migration_dir("restore-all");
+    let dir = scratch_dir("db-migrations", "restore-all");
     let target = dir.join("data.db");
     drop(db_conn_at(&dir).unwrap());
     let staged = dir.join("backup.db");
@@ -207,7 +200,7 @@ fn restoring_everything_from_an_older_backup_leaves_a_migrated_file_to_swap_in()
 
 #[test]
 fn a_newer_backup_or_a_newer_live_database_is_never_restored_over() {
-    let dir = migration_dir("restore-newer");
+    let dir = scratch_dir("db-migrations", "restore-newer");
     let target = dir.join("data.db");
     {
         let conn = db_conn_at(&dir).unwrap();
@@ -220,7 +213,7 @@ fn a_newer_backup_or_a_newer_live_database_is_never_restored_over() {
     let live: String = Connection::open(&target).unwrap().query_row("SELECT id FROM prompts", [], |r| r.get(0)).unwrap();
     assert_eq!(live, "live", "a refused restore changes nothing");
 
-    let newer_dir = migration_dir("restore-newer-live");
+    let newer_dir = scratch_dir("db-migrations", "restore-newer-live");
     let newer_target = newer_dir.join("data.db");
     write_newer_database(&newer_target);
     let older = newer_dir.join("backup.db");
@@ -234,7 +227,7 @@ fn a_newer_backup_or_a_newer_live_database_is_never_restored_over() {
 // is "unavailable", so the window reports a database problem instead of blaming the app version.
 #[test]
 fn a_read_only_connection_to_a_current_database_counts_as_unavailable() {
-    let dir = migration_dir("write-protected");
+    let dir = scratch_dir("db-migrations", "write-protected");
     drop(db_conn_at(&dir).expect("a fresh folder opens"));
     let path = dir.join("data.db");
 

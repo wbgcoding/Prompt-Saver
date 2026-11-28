@@ -351,13 +351,6 @@ fn an_attachment_path_naming_the_store_or_a_network_share_is_refused() {
     assert!(head.find("is_foreign_network_path(").is_some_and(|n| n < head.find(".exists()").unwrap()), "text check before exists()");
 }
 
-fn scratch_test_dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("{}-test-scratch-{name}-{}", brand::SLUG, std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    dir
-}
-
 // The text of one function, from its signature to the closing brace at column 0.
 fn fn_body<'a>(src: &'a str, signature: &str) -> &'a str {
     let at = src.find(signature).unwrap_or_else(|| panic!("{signature} not found"));
@@ -554,7 +547,7 @@ fn the_missing_files_scan_never_stats_a_foreign_network_path() {
 // "missing": a missing prompts.json is treated as empty and then removed after the import.
 #[test]
 fn a_sealed_file_with_invalid_utf8_reads_as_unreadable_not_missing() {
-    let dir = scratch_test_dir("badutf8");
+    let dir = scratch_dir("paths", "badutf8");
     let file = dir.join("prompts.json");
     fs::write(&file, [0x5b, 0xff, 0xfe, 0x5d]).unwrap();
     assert!(matches!(read_sealed_json::<Vec<Prompt>>(&file), SealedRead::Unreadable));

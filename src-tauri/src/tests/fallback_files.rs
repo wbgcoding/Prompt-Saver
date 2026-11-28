@@ -3,7 +3,7 @@ use super::data_lock_common::*;
 
 #[test]
 fn a_fallback_file_beside_filled_rows_wins_and_waits_for_the_lock() {
-    let dir = ddlock_test_dir("fallback-wins");
+    let dir = scratch_dir("ddlock", "fallback-wins");
     let (mut conn, written) = db_with_rows(&dir, 3);
     let mut edited = numbered_prompts(2);
     edited[0].name = "Edited while the database was locked".into();
@@ -37,7 +37,7 @@ fn a_fallback_file_beside_filled_rows_wins_and_waits_for_the_lock() {
 
 #[test]
 fn an_unreadable_fallback_file_is_set_aside_never_deleted() {
-    let dir = ddlock_test_dir("fallback-unreadable");
+    let dir = scratch_dir("ddlock", "fallback-unreadable");
     let (mut conn, written) = db_with_rows(&dir, 3);
     fs::write(dir.join("prompts.json"), "not json at all {").unwrap();
     fs::write(dir.join("settings.json"), "also broken").unwrap();
@@ -60,7 +60,7 @@ fn an_unreadable_fallback_file_is_set_aside_never_deleted() {
 
 #[test]
 fn no_fallback_file_leaves_the_rows_alone_and_an_empty_one_is_ignored() {
-    let dir = ddlock_test_dir("fallback-none");
+    let dir = scratch_dir("ddlock", "fallback-none");
     let (conn, _written) = db_with_rows(&dir, 3);
     let (prompts, _, defaulted, startup) = plan_for(&dir, numbered_prompts(3));
     assert_eq!(prompts.len(), 3);
@@ -78,7 +78,7 @@ fn no_fallback_file_leaves_the_rows_alone_and_an_empty_one_is_ignored() {
 // file still pending the tables are not the whole library.
 #[test]
 fn the_version_sweep_waits_while_a_fallback_file_is_pending() {
-    let dir = ddlock_test_dir("fallback-sweep");
+    let dir = scratch_dir("ddlock", "fallback-sweep");
     assert!(version_sweep_allowed(&dir, false));
     assert!(!version_sweep_allowed(&dir, true), "never in a read-only instance");
     fs::write(dir.join("prompts.json"), "x").unwrap();
@@ -92,7 +92,7 @@ fn the_version_sweep_waits_while_a_fallback_file_is_pending() {
 #[test]
 fn a_takeover_over_a_newer_database_claims_no_lock() {
     let _g = DdlockGuard::capture();
-    let dir = ddlock_test_dir("takeover-newer");
+    let dir = scratch_dir("ddlock", "takeover-newer");
     let path = data_dir_lock_path(&dir);
     write_data_dir_lock(&path, &DataDirLockInfo { host: "OTHER-PC".to_string(), pid: 1, seen: now_secs(), id: "other".to_string(), beat: 0 });
     acquire_data_dir_lock(&dir);

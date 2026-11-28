@@ -5,13 +5,6 @@ use std::io::{Cursor, Read};
 
 // ---- helpers: no network anywhere in this file ----
 
-fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("ps-whisper-{}-{}", tag, std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).expect("scratch dir");
-    dir
-}
-
 fn data(len: usize, seed: u8) -> Vec<u8> {
     (0..len).map(|i| (i as u8).wrapping_mul(31).wrapping_add(seed)).collect()
 }
@@ -191,7 +184,7 @@ fn model_dir_is_the_whisper_folder_in_the_app_folder() {
 
 #[test]
 fn catalog_marks_only_complete_files_as_downloaded() {
-    let dir = scratch("catalog");
+    let dir = scratch_dir("whisper", "catalog");
     let base = whisper_model(WHISPER_BASE).unwrap();
     let small = whisper_model(WHISPER_SMALL).unwrap();
     // A file of the wrong size is not a model; a part file never counts.
@@ -250,7 +243,7 @@ fn granting_consent_for_an_unknown_model_is_refused() {
 
 #[test]
 fn a_matching_download_is_installed_and_reports_progress() {
-    let dir = scratch("ok");
+    let dir = scratch_dir("whisper", "ok");
     let body = data(1_000_000, 7);
     let asset = asset_for("ok.bin", &body);
     let cancel = AtomicBool::new(false);
@@ -266,7 +259,7 @@ fn a_matching_download_is_installed_and_reports_progress() {
 
 #[test]
 fn a_hash_mismatch_discards_everything() {
-    let dir = scratch("hash");
+    let dir = scratch_dir("whisper", "hash");
     let body = data(300_000, 1);
     let asset = asset_for("bad.bin", &body);
     let mut tampered = body.clone();
@@ -280,7 +273,7 @@ fn a_hash_mismatch_discards_everything() {
 
 #[test]
 fn a_short_body_is_damaged_not_installed() {
-    let dir = scratch("short");
+    let dir = scratch_dir("whisper", "short");
     let body = data(300_000, 2);
     let asset = asset_for("short.bin", &body);
     let cancel = AtomicBool::new(false);
@@ -292,7 +285,7 @@ fn a_short_body_is_damaged_not_installed() {
 
 #[test]
 fn a_body_past_the_pinned_size_aborts_and_leaves_nothing() {
-    let dir = scratch("over");
+    let dir = scratch_dir("whisper", "over");
     let body = data(300_000, 3);
     let asset = asset_for("over.bin", &body);
     let cancel = AtomicBool::new(false);
@@ -329,7 +322,7 @@ impl Read for CancelsAfter {
 
 #[test]
 fn a_cancel_in_the_middle_removes_the_part_file() {
-    let dir = scratch("cancel");
+    let dir = scratch_dir("whisper", "cancel");
     let body = data(2_000_000, 4);
     let asset = asset_for("cancel.bin", &body);
     let flag = Arc::new(AtomicBool::new(false));
@@ -348,7 +341,7 @@ fn a_cancel_in_the_middle_removes_the_part_file() {
 
 #[test]
 fn a_cancel_requested_before_the_start_never_opens_a_connection() {
-    let dir = scratch("precancel");
+    let dir = scratch_dir("whisper", "precancel");
     let asset = asset_for("pre.bin", b"abc");
     let cancel = AtomicBool::new(true);
     let opened = Cell::new(0);
@@ -364,7 +357,7 @@ fn a_cancel_requested_before_the_start_never_opens_a_connection() {
 
 #[test]
 fn a_failing_transfer_and_a_stale_part_file_leave_a_clean_folder() {
-    let dir = scratch("fail");
+    let dir = scratch_dir("whisper", "fail");
     let body = data(50_000, 5);
     let asset = asset_for("fail.bin", &body);
     let cancel = AtomicBool::new(false);
@@ -396,7 +389,7 @@ fn a_read_error_halfway_discards_the_part_file() {
             Ok(10)
         }
     }
-    let dir = scratch("reset");
+    let dir = scratch_dir("whisper", "reset");
     let asset = asset_for("reset.bin", &data(10_000, 6));
     let cancel = AtomicBool::new(false);
     let open = |_: &str| -> Result<WhisperBody, String> { Ok((Box::new(Breaks(3)), None)) };
@@ -415,7 +408,7 @@ fn plain_http_is_refused_before_any_request() {
 
 #[test]
 fn the_voice_file_comes_first_and_only_when_missing() {
-    let dir = scratch("install");
+    let dir = scratch_dir("whisper", "install");
     let vad_body = data(20_000, 11);
     let model_body = data(400_000, 12);
     let vad = asset_for("vad.bin", &vad_body);
@@ -445,7 +438,7 @@ fn the_voice_file_comes_first_and_only_when_missing() {
 
 #[test]
 fn a_damaged_voice_file_stops_the_install_before_the_model() {
-    let dir = scratch("vadbad");
+    let dir = scratch_dir("whisper", "vadbad");
     let vad = asset_for("vad.bin", &data(20_000, 1));
     let model = asset_for("model.bin", &data(40_000, 2));
     let cancel = AtomicBool::new(false);
@@ -477,7 +470,7 @@ fn only_one_download_runs_at_a_time() {
 
 #[test]
 fn a_model_in_use_cannot_be_deleted() {
-    let dir = scratch("inuse");
+    let dir = scratch_dir("whisper", "inuse");
     let m = whisper_model(WHISPER_SMALL).unwrap();
     fs::write(dir.join(m.asset.file), b"model bytes").unwrap();
     let active: Mutex<Option<String>> = Mutex::new(Some(WHISPER_SMALL.to_string()));
@@ -492,7 +485,7 @@ fn a_model_in_use_cannot_be_deleted() {
 
 #[test]
 fn deleting_removes_the_file_and_a_stale_part_and_tolerates_absence() {
-    let dir = scratch("delete");
+    let dir = scratch_dir("whisper", "delete");
     let m = whisper_model(WHISPER_BASE).unwrap();
     let other = whisper_model(WHISPER_SMALL).unwrap();
     fs::write(dir.join(m.asset.file), b"a").unwrap();
@@ -511,7 +504,7 @@ fn deleting_removes_the_file_and_a_stale_part_and_tolerates_absence() {
 
 #[test]
 fn a_model_file_matches_its_pin_only_with_the_right_bytes() {
-    let dir = scratch("pin");
+    let dir = scratch_dir("whisper", "pin");
     // SHA-256 of "abc".
     let asset = WhisperAsset { file: "t.bin", url: "", bytes: 3, sha256: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" };
     let path = dir.join(asset.file);
@@ -529,7 +522,7 @@ const ABC_PIN: WhisperAsset = WhisperAsset { file: "t.bin", url: "", bytes: 3, s
 
 #[test]
 fn a_verified_file_is_hashed_once_and_again_after_a_change() {
-    let dir = scratch("pin-once");
+    let dir = scratch_dir("whisper", "pin-once");
     let path = dir.join(ABC_PIN.file);
     assert!(!verified_against_pin(&path, &ABC_PIN), "a missing file passes");
     fs::write(&path, b"abc").unwrap();
@@ -550,7 +543,7 @@ fn a_verified_file_is_hashed_once_and_again_after_a_change() {
 
 #[test]
 fn the_engine_files_are_refused_and_removed_when_they_miss_their_pin() {
-    let dir = scratch("engine-files");
+    let dir = scratch_dir("whisper", "engine-files");
     let m = whisper_model(WHISPER_BASE).unwrap();
     // No model file at all.
     assert_eq!(verify_engine_files(&dir, m), Err(VOICE_ERR_MODEL_DAMAGED.to_string()));
@@ -573,7 +566,7 @@ fn the_engine_opens_a_model_only_after_the_pin_check() {
 
 #[test]
 fn the_sweep_removes_only_partial_downloads() {
-    let dir = scratch("sweep");
+    let dir = scratch_dir("whisper", "sweep");
     let m = whisper_model(WHISPER_BASE).unwrap();
     fs::write(dir.join(m.asset.file), b"a").unwrap();
     fs::write(dir.join(format!("{}.part", m.asset.file)), b"b").unwrap();
@@ -598,7 +591,7 @@ fn the_active_model_slot_starts_empty_and_survives_a_poisoned_lock() {
         panic!("poison");
     })
     .join();
-    let dir = scratch("poison");
+    let dir = scratch_dir("whisper", "poison");
     let m = whisper_model(WHISPER_BASE).unwrap();
     assert_eq!(delete_model_in(&dir, m, &slot), Err(WHISPER_ERR_IN_USE.to_string()));
     let _ = fs::remove_dir_all(&dir);

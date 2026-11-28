@@ -79,6 +79,7 @@ fn vault_source() -> String {
     .replace("\r\n", "\n")
 }
 
+mod common;
 mod shots;
 mod asset_scope;
 mod ffmpeg_jobs;
@@ -300,3 +301,5 @@ pub(super) use timer_common::*;
 pub(super) use tray_pills_common::*;
 #[allow(unused_imports)]
 pub(super) use diff_writes_common::*;
+#[allow(unused_imports)]
+pub(super) use common::*;

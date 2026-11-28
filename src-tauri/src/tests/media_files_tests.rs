@@ -600,16 +600,9 @@ fn recording_saves_move_off_the_runtime() {
     assert!(last < moved, "move_tracked_export_output must run on that worker");
 }
 
-fn media_test_dir(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("ps-{tag}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    dir
-}
-
 #[test]
 fn detect_media_kind_does_not_decode_the_pixels() {
-    let dir = media_test_dir("kind-header");
+    let dir = scratch_dir("media-files", "kind-header");
     let big = dir.join("big.bin");
     let pixels = image::RgbImage::from_fn(1200, 800, |x, y| image::Rgb([(x % 251) as u8, (y % 241) as u8, ((x + y) % 239) as u8]));
     image::DynamicImage::ImageRgb8(pixels).save_with_format(&big, image::ImageFormat::Jpeg).unwrap();
@@ -634,7 +627,7 @@ fn detect_media_kind_does_not_decode_the_pixels() {
 
 #[test]
 fn detect_media_kind_keeps_the_decode_size_ceiling() {
-    let dir = media_test_dir("kind-limit");
+    let dir = scratch_dir("media-files", "kind-limit");
     let wide = dir.join("wide.png");
     image::GrayImage::from_pixel(crate::images::MAX_DECODE_DIM + 1, 1, image::Luma([7])).save(&wide).unwrap();
     assert!(detect_media_kind(&wide, None).is_none(), "a picture past the decode ceiling is no editor image");
@@ -662,7 +655,7 @@ fn tiff_with_a_missing_strip(path: &Path) {
 
 #[test]
 fn an_image_that_cannot_be_decoded_still_gets_the_video_probe() {
-    let dir = media_test_dir("kind-fallback");
+    let dir = scratch_dir("media-files", "kind-fallback");
     let tif = dir.join("clip.tif");
     tiff_with_a_missing_strip(&tif);
     let (kind, fmt) = detect_media_kind(&tif, None).expect("the header alone passes as an image");
@@ -693,7 +686,7 @@ fn the_kind_check_reads_the_header_not_the_pixels() {
 
 #[test]
 fn a_failed_video_copy_leaves_no_working_folder() {
-    let root = media_test_dir("video-copy");
+    let root = scratch_dir("media-files", "video-copy");
     let work_dir = root.join("work");
     fs::create_dir_all(&work_dir).unwrap();
     let dest = work_dir.join("clip.mp4");

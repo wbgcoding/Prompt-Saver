@@ -148,9 +148,3 @@ pub(super) fn production_sources() -> String {
 // carrying the app's prefixes, so a folder shared between tests (or between two
 // test runs, or left over from an earlier one) lets one test's files change
 // another's counts; a fresh folder per test keeps each sweep to its own files.
-pub(super) fn sweep_test_root(name: &str) -> PathBuf {
-    let root = std::env::temp_dir().join(format!("ps-sweeptest-{name}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
-    fs::create_dir_all(&root).unwrap();
-    root
-}

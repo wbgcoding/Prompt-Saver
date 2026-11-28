@@ -1,13 +1,6 @@
 use super::*;
 use crate::cli::Args;
 
-pub(super) fn fmt2_scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("{}-fmt2-{tag}", brand::SLUG));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    dir
-}
-
 pub(super) fn fields_of(pairs: &[(&str, &str)]) -> HashMap<String, String> {
     pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
 }
@@ -96,7 +89,7 @@ pub(super) fn gfs_tuple(c: GfsConfig) -> (usize, usize, usize, usize) {
 // ---- Rotation on disk ----
 
 pub(super) fn rotation_dir(tag: &str, names: &[&str]) -> PathBuf {
-    let dir = fmt2_scratch(tag);
+    let dir = scratch_dir("fmt2", tag);
     for n in names {
         diff_writes_common::fake_snapshot(&dir, n);
     }

@@ -2,13 +2,6 @@ use super::*;
 
 // ---- Data folder lock --------------------------------------------------
 
-pub(super) fn ddlock_test_dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("ps-ddlock-{name}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    dir
-}
-
 // These tests all read and write the same two globals with real filesystem
 // I/O in between, so the default parallel test runner can interleave them.
 // Serialize just this group, the same way BG_OPS_TEST_LOCK already does

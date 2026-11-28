@@ -74,21 +74,6 @@ fn first_sighting_reports_a_key_only_once() {
     assert!(crate::asset_scope::first_sighting(&mut seen, "other".to_string()));
 }
 
-fn scratch_dir(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("ps-scope-{}-{}", tag, std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).expect("scratch dir");
-    dir
-}
-
-fn touch(path: &Path) -> String {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).expect("parent");
-    }
-    fs::write(path, b"x").expect("file");
-    path.to_string_lossy().to_string()
-}
-
 // The data folder counts as an app folder for the trust check, so the previews also refuse what the
 // asset protocol's own deny list names (store files, backups, key and camera sidecars): the deny
 // list is asked, not copied, and it still names the files that hold the user's data.
@@ -117,7 +102,7 @@ fn the_previews_refuse_what_the_asset_deny_list_forbids() {
 // disk, even when it sits in an app folder and exists, unless the user picked it again.
 #[test]
 fn a_marked_untrusted_path_is_refused_before_it_is_resolved() {
-    let base = scratch_dir("marked");
+    let base = scratch_dir("scope", "marked");
     let root = base.join("data");
     let roots = vec![root.clone()];
     let inside = touch(&root.join("files").join("m.png"));
@@ -136,7 +121,7 @@ fn a_marked_untrusted_path_is_refused_before_it_is_resolved() {
 // file the user picked in a dialog this session, or when a stored prompt already holds it.
 #[test]
 fn attachment_source_trust_needs_an_app_folder_a_pick_or_a_stored_path() {
-    let base = scratch_dir("trust");
+    let base = scratch_dir("scope", "trust");
     let root = base.join("data");
     let roots = vec![root.clone()];
     let none: HashSet<String> = HashSet::new();
@@ -169,7 +154,7 @@ fn attachment_source_trust_needs_an_app_folder_a_pick_or_a_stored_path() {
 // Same bytes, other spelling of the folder: a case change or a short path does not slip past.
 #[test]
 fn attachment_source_trust_compares_resolved_paths() {
-    let base = scratch_dir("resolved");
+    let base = scratch_dir("scope", "resolved");
     let root = base.join("Data");
     let inside = touch(&root.join("x.png"));
     let none: HashSet<String> = HashSet::new();
@@ -215,7 +200,7 @@ fn attachment_commands_vet_sources_and_pickers_record_grants() {
 // A saved editor state re-allows exactly the media files its overlays and clips name.
 #[test]
 fn edit_state_asset_paths_lists_only_existing_media_files_of_overlays_and_clips() {
-    let base = scratch_dir("editstate");
+    let base = scratch_dir("scope", "editstate");
     let logo = touch(&base.join("Branding").join("logo.png"));
     let take = touch(&base.join("Branding").join("take.MP4"));
     let secret = touch(&base.join("Documents").join("secret.pdf"));
@@ -246,7 +231,7 @@ fn edit_state_asset_paths_lists_only_existing_media_files_of_overlays_and_clips(
 // subverted page wrote naming some other file grants nothing for that file.
 #[test]
 fn a_restored_edit_state_reallows_only_paths_vetted_at_save() {
-    let base = scratch_dir("editvetted");
+    let base = scratch_dir("scope", "editvetted");
     let a = touch(&base.join("Branding").join("a.png"));
     let b = touch(&base.join("Documents").join("b.png"));
     let ops = serde_json::json!({
@@ -363,7 +348,7 @@ const EDIT_STATE_TABLE: &str = "CREATE TABLE edit_state(id TEXT PRIMARY KEY, kin
 // unvetted file be restored with the old allow-everything rule.
 #[test]
 fn a_hashed_id_passed_as_the_target_never_restores_another_rows_unvetted_files() {
-    let base = scratch_dir("editlegacyid");
+    let base = scratch_dir("scope", "editlegacyid");
     let secret = touch(&base.join("Documents").join("secret.mp4"));
     let conn = rusqlite::Connection::open_in_memory().unwrap();
     conn.execute_batch(EDIT_STATE_TABLE).unwrap();
@@ -395,7 +380,7 @@ fn a_hashed_id_passed_as_the_target_never_restores_another_rows_unvetted_files()
 // named, which the old rule allowed; a save never starts from another state's row.
 #[test]
 fn a_save_over_a_row_without_a_list_starts_from_the_files_its_ops_named() {
-    let base = scratch_dir("editprev");
+    let base = scratch_dir("scope", "editprev");
     let a = touch(&base.join("Branding").join("a.png"));
     let b = touch(&base.join("Documents").join("b.png"));
     let ops = |paths: &[&String]| {
@@ -469,7 +454,7 @@ fn empty_store() -> Store {
 // folder, or one a stored prompt already held, stays trusted.
 #[test]
 fn an_import_marks_a_foreign_attachment_path_untrusted() {
-    let base = scratch_dir("import-mark");
+    let base = scratch_dir("scope", "import-mark");
     let root = base.join("data");
     let roots = vec![root.clone()];
     let own = touch(&root.join("files").join("own.png"));
@@ -504,7 +489,7 @@ fn an_import_marks_a_foreign_attachment_path_untrusted() {
 // The mark survives a settings round trip and goes once the user hands the file over again.
 #[test]
 fn a_re_pick_clears_the_untrusted_mark_and_the_mark_is_saved() {
-    let base = scratch_dir("repick");
+    let base = scratch_dir("scope", "repick");
     let foreign = touch(&base.join("Documents").join("manual.pdf"));
     let mut store = empty_store();
     crate::import_export::append_imported_prompts(&mut store, vec![imported("a", &foreign, "")], &[base.join("data")]);
@@ -548,7 +533,7 @@ fn untrusted_marks_are_pruned_once_nothing_holds_the_path() {
 // before the round.
 #[test]
 fn a_synced_prompt_with_a_foreign_attachment_path_is_marked_untrusted() {
-    let base = scratch_dir("sync-mark");
+    let base = scratch_dir("scope", "sync-mark");
     let foreign = touch(&base.join("Documents").join("sheet.pdf"));
     let mut incoming = sync_test_prompt();
     incoming.id = "p9".into();
@@ -589,7 +574,7 @@ fn backup_with(prompts: Vec<Prompt>) -> Backup {
 // in-app path and one the store already held stay usable.
 #[test]
 fn a_full_restore_marks_foreign_attachment_paths_untrusted() {
-    let base = scratch_dir("restore-mark");
+    let base = scratch_dir("scope", "restore-mark");
     let root = base.join("data");
     let roots = vec![root.clone()];
     let own = touch(&root.join("files").join("own.png"));
@@ -621,7 +606,7 @@ fn a_full_restore_marks_foreign_attachment_paths_untrusted() {
 // settings replacement of a full restore.
 #[test]
 fn a_restore_keeps_local_marks_and_a_settings_only_restore_marks_nothing() {
-    let base = scratch_dir("restore-scope");
+    let base = scratch_dir("scope", "restore-scope");
     let foreign = touch(&base.join("Documents").join("secret.pdf"));
     let mut store = empty_store();
     store.settings.untrusted_paths.insert("f\u{1}d:/older.png".to_string());

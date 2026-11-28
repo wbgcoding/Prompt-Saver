@@ -3,14 +3,6 @@
 
 use super::*;
 
-// A fresh scratch folder below the sandboxed temp folder, named per test.
-pub(super) fn util_dir(tag: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("ps-util-{tag}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&d);
-    fs::create_dir_all(&d).unwrap();
-    d
-}
-
 fn set_age(path: &Path, age: Duration) {
     let f = fs::OpenOptions::new().write(true).open(path).unwrap();
     f.set_modified(SystemTime::now() - age).unwrap();
@@ -135,14 +127,14 @@ fn scrub_log_line_is_idempotent() {
 
 #[test]
 fn a_missing_crash_lock_is_not_stale() {
-    let dir = util_dir("lock-missing");
+    let dir = scratch_dir("util", "lock-missing");
     assert!(!crash_lock_is_stale(&dir.join("none.lock")));
     let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
 fn a_fresh_crash_lock_owned_by_this_process_is_not_stale() {
-    let dir = util_dir("lock-own");
+    let dir = scratch_dir("util", "lock-own");
     let lock = dir.join("a.log.lock");
     fs::write(&lock, std::process::id().to_string()).unwrap();
     assert!(!crash_lock_is_stale(&lock));
@@ -154,7 +146,7 @@ fn a_fresh_crash_lock_owned_by_this_process_is_not_stale() {
 
 #[test]
 fn a_crash_lock_whose_owner_is_gone_is_stale_at_once() {
-    let dir = util_dir("lock-gone");
+    let dir = scratch_dir("util", "lock-gone");
     let lock = dir.join("a.log.lock");
     // A process id no machine hands out.
     fs::write(&lock, "4294967000").unwrap();
@@ -170,7 +162,7 @@ fn a_crash_lock_whose_owner_is_gone_is_stale_at_once() {
 
 #[test]
 fn a_crash_lock_with_no_readable_id_waits_a_moment_for_its_creator() {
-    let dir = util_dir("lock-garbage");
+    let dir = scratch_dir("util", "lock-garbage");
     let lock = dir.join("a.log.lock");
     for body in ["", "not a number", "-5", "12x"] {
         fs::write(&lock, body).unwrap();
@@ -183,7 +175,7 @@ fn a_crash_lock_with_no_readable_id_waits_a_moment_for_its_creator() {
 
 #[test]
 fn a_crash_lock_older_than_ten_seconds_is_stale_even_with_a_live_owner() {
-    let dir = util_dir("lock-old");
+    let dir = scratch_dir("util", "lock-old");
     let lock = dir.join("a.log.lock");
     fs::write(&lock, std::process::id().to_string()).unwrap();
     set_age(&lock, Duration::from_secs(9));
@@ -288,7 +280,7 @@ fn size_error_names_the_limit_in_whole_megabytes() {
 
 #[test]
 fn check_import_size_passes_up_to_the_limit_and_refuses_beyond_it() {
-    let dir = util_dir("importsize");
+    let dir = scratch_dir("util", "importsize");
     let f = dir.join("a.bin");
     fs::write(&f, vec![0u8; 10]).unwrap();
     assert!(check_import_size(&f, 10).is_ok(), "exactly at the limit passes");

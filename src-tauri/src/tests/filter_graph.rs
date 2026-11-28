@@ -289,7 +289,7 @@ fn a_network_looking_media_source_is_refused_unless_its_text_is_allowed() {
 
 #[test]
 fn a_named_media_file_passes_and_an_unnamed_one_does_not() {
-    let dir = fmt2_scratch("graph-media");
+    let dir = scratch_dir("fmt2", "graph-media");
     let named = dir.join("named.png");
     let other = dir.join("other.png");
     fs::write(&named, b"x").unwrap();
@@ -306,7 +306,7 @@ fn a_named_media_file_passes_and_an_unnamed_one_does_not() {
 
 #[test]
 fn a_request_may_carry_no_graph_at_all() {
-    let dir = fmt2_scratch("graph-none");
+    let dir = scratch_dir("fmt2", "graph-none");
     let src = dir.join("rec.mp4");
     fs::write(&src, b"x").unwrap();
     assert_eq!(validate_export_request_graphs(&src, &[], &[]), Ok(()));
@@ -316,7 +316,7 @@ fn a_request_may_carry_no_graph_at_all() {
 
 #[test]
 fn a_request_media_file_without_a_media_extension_is_refused() {
-    let dir = fmt2_scratch("graph-ext");
+    let dir = scratch_dir("fmt2", "graph-ext");
     let src = dir.join("rec.mp4");
     let text = dir.join("notes.txt");
     fs::write(&src, b"x").unwrap();
@@ -331,7 +331,7 @@ fn a_request_media_file_without_a_media_extension_is_refused() {
 
 #[test]
 fn a_request_graph_may_read_the_source_itself() {
-    let dir = fmt2_scratch("graph-src");
+    let dir = scratch_dir("fmt2", "graph-src");
     let src = dir.join("rec.mp4");
     fs::write(&src, b"x").unwrap();
     let own = format!("movie='{}'[i0]", graph_path(&src));
@@ -345,7 +345,7 @@ fn a_request_graph_may_read_the_source_itself() {
 
 #[test]
 fn a_named_media_file_that_is_a_folder_or_missing_is_not_allowed() {
-    let dir = fmt2_scratch("graph-nofile");
+    let dir = scratch_dir("fmt2", "graph-nofile");
     let src = dir.join("rec.mp4");
     fs::write(&src, b"x").unwrap();
     let folder = dir.join("folder.png");

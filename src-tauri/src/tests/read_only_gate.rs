@@ -58,7 +58,7 @@ fn every_new_claim_restarts_the_beat_that_clears_takeover_markers() {
 #[test]
 fn listing_snapshots_read_only_writes_nothing_into_the_folder() {
     let _g = DdlockGuard::capture();
-    let dir = ddlock_test_dir("ro-backup-list");
+    let dir = scratch_dir("ddlock", "ro-backup-list");
     let folder = dir.join("20260101-000000");
     fs::create_dir_all(&folder).unwrap();
     let raw = dir.join("raw.db");

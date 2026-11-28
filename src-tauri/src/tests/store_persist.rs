@@ -11,13 +11,6 @@ fn persist_guard() -> std::sync::MutexGuard<'static, ()> {
     guard
 }
 
-fn persist_dir(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("{}-test-persist-{tag}-{}", brand::SLUG, std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    dir
-}
-
 // A second connection that holds the write lock, so the writer under test is refused at once.
 fn lock_writes(dir: &Path) -> Connection {
     let blocker = Connection::open(dir.join("data.db")).unwrap();
@@ -37,7 +30,7 @@ fn names_in(dir: &Path) -> Vec<String> {
 #[test]
 fn a_locked_database_is_retried_then_reported_and_nothing_goes_to_json() {
     let _turn = persist_guard();
-    let dir = persist_dir("locked");
+    let dir = scratch_dir("persist", "locked");
     drop(db_conn_at(&dir).expect("a fresh folder opens"));
     let blocker = lock_writes(&dir);
 
@@ -72,7 +65,7 @@ fn a_locked_database_is_retried_then_reported_and_nothing_goes_to_json() {
 #[test]
 fn a_write_that_succeeds_on_a_retry_is_not_reported() {
     let _turn = persist_guard();
-    let dir = persist_dir("retry-wins");
+    let dir = scratch_dir("persist", "retry-wins");
     drop(db_conn_at(&dir).expect("a fresh folder opens"));
     let blocker = RefCell::new(Some(lock_writes(&dir)));
 
@@ -150,7 +143,7 @@ fn the_retry_schedule_pauses_longer_each_time() {
 // it never read.
 #[test]
 fn the_store_of_an_unreadable_database_is_locked_and_deletes_nothing() {
-    let dir = persist_dir("unavailable");
+    let dir = scratch_dir("persist", "unavailable");
     {
         let mut conn = db_conn_at(&dir).unwrap();
         db_write_prompts(&mut conn, &numbered_prompts(3), &mut WrittenRows::new()).unwrap();
@@ -247,7 +240,7 @@ fn settings_alone_are_not_pending_prompt_data() {
 #[test]
 fn a_single_attempt_writes_both_tables_and_clears_the_pending_kinds() {
     let _turn = persist_guard();
-    let dir = persist_dir("single-attempt");
+    let dir = scratch_dir("persist", "single-attempt");
     drop(db_conn_at(&dir).expect("a fresh folder opens"));
     persist_report_all(&["prompts", "trash"], Err("disk full"), &|_, _| {});
 
@@ -345,7 +338,7 @@ fn writers_use_the_writable_connection_and_readers_open_read_only() {
 #[test]
 fn a_refused_startup_write_keeps_the_file_reports_and_the_next_save_removes_it() {
     let _turn = persist_guard();
-    let dir = persist_dir("leftover");
+    let dir = scratch_dir("persist", "leftover");
     let (mut conn, written) = db_with_rows(&dir, 3);
     let mut edited = numbered_prompts(2);
     edited[0].name = "Edited while the database was locked".into();
@@ -393,7 +386,7 @@ fn a_refused_startup_write_keeps_the_file_reports_and_the_next_save_removes_it()
 #[test]
 fn a_leftover_whose_startup_write_succeeded_is_removed_at_once() {
     let _turn = persist_guard();
-    let dir = persist_dir("leftover-ok");
+    let dir = scratch_dir("persist", "leftover-ok");
     let (mut conn, written) = db_with_rows(&dir, 3);
     assert!(write_sealed_json(&dir.join("prompts.json"), &numbered_prompts(2)));
     let (_, _, _, startup) = plan_for(&dir, numbered_prompts(3));
@@ -412,7 +405,7 @@ fn a_leftover_whose_startup_write_succeeded_is_removed_at_once() {
 fn a_leftover_that_cannot_be_removed_stays_pending_until_a_later_save() {
     use std::os::windows::fs::OpenOptionsExt;
     let _turn = persist_guard();
-    let dir = persist_dir("leftover-locked");
+    let dir = scratch_dir("persist", "leftover-locked");
     let (mut conn, written) = db_with_rows(&dir, 3);
     assert!(write_sealed_json(&dir.join("prompts.json"), &numbered_prompts(2)));
     let (_, _, _, startup) = plan_for(&dir, numbered_prompts(3));
@@ -439,7 +432,7 @@ fn a_leftover_that_cannot_be_removed_stays_pending_until_a_later_save() {
 #[test]
 fn an_import_drops_the_leftovers_of_the_halves_it_wrote() {
     let _turn = persist_guard();
-    let dir = persist_dir("leftover-import");
+    let dir = scratch_dir("persist", "leftover-import");
     let (mut conn, written) = db_with_rows(&dir, 3);
     assert!(write_sealed_json(&dir.join("prompts.json"), &numbered_prompts(2)));
     assert!(write_sealed_json(&dir.join("settings.json"), &Settings::default()));
@@ -464,7 +457,7 @@ fn an_import_drops_the_leftovers_of_the_halves_it_wrote() {
 #[test]
 fn a_restore_sets_the_leftovers_of_the_restored_halves_aside() {
     let _turn = persist_guard();
-    let dir = persist_dir("leftover-restore");
+    let dir = scratch_dir("persist", "leftover-restore");
     let (mut conn, written) = db_with_rows(&dir, 3);
     assert!(write_sealed_json(&dir.join("prompts.json"), &numbered_prompts(2)));
     assert!(write_sealed_json(&dir.join("settings.json"), &Settings::default()));

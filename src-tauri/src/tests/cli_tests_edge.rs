@@ -1,4 +1,5 @@
 use super::*;
+use crate::tests::common::scratch_dir;
 
 // ---- the pipe name is per account ----
 
@@ -93,13 +94,6 @@ fn a_failed_capture_start_is_one_stderr_line_and_a_non_zero_exit() {
 
 // ---- `edit-image <path>` ----
 
-fn edit_image_scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("ps-edit-image-{}-{}", tag, std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
-}
-
 #[test]
 fn edit_image_takes_exactly_one_path() {
     assert!(looks_like_cli(&args(&["edit-image", "a.png"])));
@@ -141,7 +135,7 @@ fn describe_lists_edit_image_as_a_command_that_changes_nothing() {
 
 #[test]
 fn a_missing_image_is_exit_2_with_one_stderr_line() {
-    let dir = edit_image_scratch("missing");
+    let dir = scratch_dir("edit-image", "missing");
     let (code, line) = check_image_arg(&dir, "nope.png").unwrap_err();
     assert_eq!(code, 2);
     assert!(line.contains("nope.png"), "{line}");
@@ -154,7 +148,7 @@ fn a_missing_image_is_exit_2_with_one_stderr_line() {
 
 #[test]
 fn an_image_with_another_extension_is_refused_before_any_window() {
-    let dir = edit_image_scratch("ext");
+    let dir = scratch_dir("edit-image", "ext");
     std::fs::write(dir.join("notes.txt"), b"x").unwrap();
     std::fs::write(dir.join("noext"), b"x").unwrap();
     for name in ["notes.txt", "noext"] {
@@ -167,7 +161,7 @@ fn an_image_with_another_extension_is_refused_before_any_window() {
 
 #[test]
 fn every_supported_extension_resolves_against_the_callers_directory() {
-    let dir = edit_image_scratch("ok");
+    let dir = scratch_dir("edit-image", "ok");
     for ext in ["png", "jpg", "jpeg", "bmp", "webp", "gif", "PNG", "Jpeg"] {
         let name = format!("pic.{ext}");
         std::fs::write(dir.join(&name), b"x").unwrap();

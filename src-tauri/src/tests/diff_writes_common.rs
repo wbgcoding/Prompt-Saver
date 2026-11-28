@@ -77,13 +77,6 @@ impl Drop for SealOverrideGuard {
 // tests touching it, same reasoning as SEAL_TEST_LOCK above.
 pub(super) static ERROR_LOG_TEST_LOCK: Mutex<()> = Mutex::new(());
 
-pub(super) fn stream_test_dir(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("{}-test-stream-{tag}", brand::SLUG));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
-}
-
 // Deterministic, poorly compressible bytes, well past the 8 KiB copy buffer.
 pub(super) fn stream_test_bytes(len: usize) -> Vec<u8> {
     let mut x: u32 = 0x1234_5678;

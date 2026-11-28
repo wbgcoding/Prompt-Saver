@@ -1,12 +1,5 @@
 use super::*;
 
-fn touch(p: &Path) {
-    if let Some(parent) = p.parent() {
-        fs::create_dir_all(parent).unwrap();
-    }
-    fs::write(p, b"x").unwrap();
-}
-
 #[test]
 fn cleaning_the_old_data_folder_removes_every_app_entry_and_only_those() {
     let dir = std::env::temp_dir().join(format!("ps-test-clean-old-{}", std::process::id()));
@@ -48,13 +41,6 @@ fn cleaning_the_old_data_folder_removes_every_app_entry_and_only_those() {
     let _ = fs::remove_dir_all(&canon);
 }
 
-fn media_test_dir(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("ps-test-media-{tag}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    dir
-}
-
 fn prompt_with(file: &str, icon: &str) -> Prompt {
     Prompt { file_path: file.to_string(), icon_path: icon.to_string(), ..Default::default() }
 }
@@ -66,7 +52,7 @@ fn fwd(s: &str) -> String {
 #[test]
 fn a_move_copies_attachments_and_recordings_and_runs_the_rebase() {
     let _serial = DDLOCK_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let root = media_test_dir("copy");
+    let root = scratch_dir("media", "copy");
     let (current, new, pointer) = (root.join("old"), root.join("new"), root.join("pointer"));
     touch(&current.join("data.db"));
     touch(&current.join("files/a/b.png"));
@@ -89,7 +75,7 @@ fn a_move_copies_attachments_and_recordings_and_runs_the_rebase() {
 #[test]
 fn a_failed_media_copy_aborts_before_the_pointer_is_written() {
     let _serial = DDLOCK_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let root = media_test_dir("abort");
+    let root = scratch_dir("media", "abort");
     let (current, new, pointer) = (root.join("old"), root.join("new"), root.join("pointer"));
     touch(&current.join("data.db"));
     touch(&current.join("files/a.png"));
@@ -113,7 +99,7 @@ fn a_failed_media_copy_aborts_before_the_pointer_is_written() {
 #[test]
 fn a_failed_store_copy_leaves_no_library_for_a_retry_to_adopt() {
     let _serial = DDLOCK_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let root = media_test_dir("storeundo");
+    let root = scratch_dir("media", "storeundo");
     let (current, new, pointer) = (root.join("old"), root.join("new"), root.join("pointer"));
     touch(&current.join("data.db"));
     touch(&current.join("settings.json"));
@@ -132,7 +118,7 @@ fn a_failed_store_copy_leaves_no_library_for_a_retry_to_adopt() {
 #[test]
 fn a_library_inside_the_old_media_folders_is_not_adopted() {
     let _serial = DDLOCK_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let root = media_test_dir("adoptinside");
+    let root = scratch_dir("media", "adoptinside");
     let (current, pointer) = (root.join("old"), root.join("pointer"));
     touch(&current.join("data.db"));
     let new = current.join("recordings").join("lib");
@@ -150,7 +136,7 @@ fn a_library_inside_the_old_media_folders_is_not_adopted() {
 #[test]
 fn a_target_inside_the_media_folders_is_refused() {
     let _serial = DDLOCK_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let root = media_test_dir("inside");
+    let root = scratch_dir("media", "inside");
     let (current, pointer) = (root.join("old"), root.join("pointer"));
     touch(&current.join("data.db"));
     touch(&current.join("files/a.png"));
@@ -165,7 +151,7 @@ fn a_target_inside_the_media_folders_is_refused() {
 #[test]
 fn a_target_inside_the_old_backups_folder_is_refused() {
     let _serial = DDLOCK_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let root = media_test_dir("inbackups");
+    let root = scratch_dir("media", "inbackups");
     let (current, pointer) = (root.join("old"), root.join("pointer"));
     touch(&current.join("data.db"));
     touch(&current.join("backups/b1.bak"));
@@ -187,7 +173,7 @@ fn a_target_inside_the_old_backups_folder_is_refused() {
 #[test]
 fn a_failed_rebase_keeps_the_old_folder_out_of_the_cleanup() {
     let _serial = DDLOCK_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let root = media_test_dir("keep");
+    let root = scratch_dir("media", "keep");
     let (current, new, pointer) = (root.join("old"), root.join("new"), root.join("pointer"));
     touch(&current.join("data.db"));
     touch(&current.join("files/a.png"));
