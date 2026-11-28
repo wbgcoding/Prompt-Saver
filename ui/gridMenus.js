@@ -2,7 +2,7 @@
 import { openCaptureVideoEditor, openCaptureFileInEditor } from "./captureUi.js";
 import { $, assignSettings, ctxEl, errToast, flag, invoke, libraryEl, optFlag, prompts, settings, t, TB_CHECK, toast } from "./core.js";
 import { chainMode, isTextPrompt, startChainWith } from "./chain.js";
-import { batchErrorToast, ensureArchiveTagName, isArchived, renderLibrary, toggleFavoritePrompt, trashPromptWithUndo } from "./library.js";
+import { batchErrorToast, ensureArchiveTagName, invalidateLibrarySearch, isArchived, renderLibrary, toggleFavoritePrompt, trashPromptWithUndo } from "./library.js";
 import { cacheFloatingState, closeTileFolderPop, folderCandidates, foldersOfView, folderTitle, newTileFolder, saveFolder, tileFoldersOn } from "./gridFolders.js";
 import { mediaKind } from "./media.js";
 import { placePopover, placePopoverAt } from "./popover.js";
@@ -439,6 +439,7 @@ export function bindGridMenus() {
         }));
       } catch (e) { errToast(e); return; }
       p.tags = already ? (p.tags || []).filter((x) => tagKey(x) !== key) : [...(p.tags || []), tag];
+      invalidateLibrarySearch();
       await renderGrid(true);
       if (!libraryEl.classList.contains("hidden")) renderLibrary();
     }
