@@ -290,30 +290,47 @@ fn clip_export_ttl_is_one_hour() {
 // a missing folder reads as empty rather than as an error.
 #[test]
 fn video_folder_stats_counts_only_the_apps_own_known_video_files() {
-    // (tag, files with their sizes, folders, expected (count, bytes), why)
-    let cases: [(&str, &[(&str, usize)], &[&str], (usize, u64), &str); 3] = [
-        (
-            "ext",
-            &[("rec-a.mp4", 4), ("rec-b.webm", 2), ("rec-c.gif", 3), ("notes.txt", 24)],
-            &["MP4"], // a directory named like an extension is not a file
-            (3, 4 + 2 + 3),
-            "only the three video files must be counted, not the txt or the subfolder",
-        ),
-        ("prefix", &[("rec-mine.mp4", 4), ("someone-elses-video.mp4", 6)], &[], (1, 4), "only the app's own rec-prefixed file must be counted"),
-        ("discard", &[("rec-a.mp4", 4), ("verworfen/rec-b.mp4", 2)], &[], (2, 4 + 2), "a discarded recording still occupies real disk space in this folder"),
+    struct Case {
+        tag: &'static str,
+        files: &'static [(&'static str, usize)],
+        folders: &'static [&'static str],
+        expected: (u64, u64),
+        why: &'static str,
+    }
+    let cases = [
+        Case {
+            tag: "ext",
+            files: &[("rec-a.mp4", 4), ("rec-b.webm", 2), ("rec-c.gif", 3), ("notes.txt", 24)],
+            folders: &["MP4"], // a directory named like an extension is not a file
+            expected: (3, 4 + 2 + 3),
+            why: "only the three video files must be counted, not the txt or the subfolder",
+        },
+        Case {
+            tag: "prefix",
+            files: &[("rec-mine.mp4", 4), ("someone-elses-video.mp4", 6)],
+            folders: &[],
+            expected: (1, 4),
+            why: "only the app's own rec-prefixed file must be counted",
+        },
+        Case {
+            tag: "discard",
+            files: &[("rec-a.mp4", 4), ("verworfen/rec-b.mp4", 2)],
+            folders: &[],
+            expected: (2, 4 + 2),
+            why: "a discarded recording still occupies real disk space in this folder",
+        },
     ];
-    for (tag, files, dirs, expected, why) in cases {
-        let dir = scratch_dir("video-stats", tag);
-        for d in dirs {
+    for case in cases {
+        let dir = scratch_dir("video-stats", case.tag);
+        for d in case.folders {
             fs::create_dir_all(dir.join(d)).unwrap();
         }
-        for (name, size) in files {
+        for (name, size) in case.files {
             let path = dir.join(name);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             fs::write(path, vec![b'x'; *size]).unwrap();
         }
-        let (count, bytes) = video_folder_stats_impl(&dir.to_string_lossy(), &dir);
-        assert_eq!((count as usize, bytes as u64), expected, "{tag}: {why}");
+        assert_eq!(video_folder_stats_impl(&dir.to_string_lossy(), &dir), case.expected, "{}: {}", case.tag, case.why);
         let _ = fs::remove_dir_all(&dir);
     }
 
