@@ -42,9 +42,22 @@ pub(crate) fn mux_timeout(total_bytes: u64) -> Duration {
 }
 
 // The staged mux output wears the `.export-<pid>-<stamp>` shape, so the start-up sweep of the
-// export journal (sweep_stale_exports) also removes it when the run died half way.
+// export journal (sweep_stale_exports) also removes it when the run died half way. It keeps the
+// video's own extension: ffmpeg picks the container by it, and the staged file replaces the
+// video under its name, so a converted webm or avi take must stay that container.
 pub(crate) fn mux_staged_path(video: &Path, stamp: u128) -> PathBuf {
-    video.with_file_name(format!(".export-{}-{}.mp4", std::process::id(), stamp))
+    let ext = video.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_else(|| "mp4".to_string());
+    video.with_file_name(format!(".export-{}-{}.{}", std::process::id(), stamp, ext))
+}
+
+// The codec of the added mic track, one the video's container can hold (the same pairs the
+// conversion uses: opus for webm, mp3 for avi, aac otherwise).
+pub(crate) fn mic_track_codec(video: &Path) -> &'static str {
+    match video.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).as_deref() {
+        Some("webm") => "libopus",
+        Some("avi") => "libmp3lame",
+        _ => "aac",
+    }
 }
 
 pub(crate) fn mux_mic_track_blocking(ffmpeg: &Path, video: &Path, sidecar: &Path, audio_kbps: u32) -> Result<(), String> {
@@ -56,7 +69,7 @@ pub(crate) fn mux_mic_track_blocking(ffmpeg: &Path, video: &Path, sidecar: &Path
         .arg(video)
         .arg("-i")
         .arg(sidecar)
-        .args(["-map", "0:v", "-map", "0:a?", "-map", "1:a", "-c:v", "copy", "-c:a:0", "copy", "-c:a:1", "aac", "-b:a:1"])
+        .args(["-map", "0:v", "-map", "0:a?", "-map", "1:a", "-c:v", "copy", "-c:a:0", "copy", "-c:a:1", mic_track_codec(video), "-b:a:1"])
         .arg(format!("{audio_kbps}k"))
         // No -shortest: the mic writer can stop slightly before the video, and -shortest would
         // permanently truncate the video's tail to match. Without it the mic track just ends a

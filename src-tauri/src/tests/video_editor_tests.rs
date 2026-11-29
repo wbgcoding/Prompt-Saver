@@ -768,3 +768,18 @@ fn both_post_export_commands_pass_the_gate_before_they_launch_anything() {
     let caps = source!("../../capabilities/video-editor.json");
     assert!(caps.contains("\"allow-reveal-export-output\"") && caps.contains("\"allow-open-export-output\""));
 }
+
+// A converted webm or avi take used to be muxed into an mp4 container that then replaced it
+// under its old name; the staged file and the mic codec now follow the video's container.
+#[test]
+fn the_mic_mux_keeps_the_container_of_the_video() {
+    use crate::video_editor::{mic_track_codec, mux_staged_path};
+    let pid = std::process::id();
+    let cases = [("rec.mp4", "mp4", "aac"), ("rec.WEBM", "webm", "libopus"), ("rec.avi", "avi", "libmp3lame"), ("rec", "mp4", "aac")];
+    for (name, ext, codec) in cases {
+        let video = Path::new(r"C:\r").join(name);
+        let staged = mux_staged_path(&video, 7);
+        assert_eq!(staged.file_name().unwrap().to_string_lossy(), format!(".export-{pid}-7.{ext}"), "{name}");
+        assert_eq!(mic_track_codec(&video), codec, "{name}");
+    }
+}
