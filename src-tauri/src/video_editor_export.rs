@@ -48,6 +48,24 @@ pub(crate) fn export_source_is_allowed(
         .any(|s| fs::canonicalize(s).is_ok_and(|c| c == canon))
 }
 
+// Whether every overlay or extra clip file an export names passes the same trust rule as an
+// attachment source: a file the user picked this session (or got restored from a vetted editor
+// state), a stored attachment, a file in one of the app's folders, or an export this session
+// wrote. `vetted` is the list saved with this source's editor state: files that passed that rule
+// when the state was saved and are restored with it after a restart. A subverted page cannot make
+// the export encode any other local file. The network spelling check runs before this, on the text.
+pub(crate) fn export_media_trusted(
+    media_paths: &[String],
+    vetted: &[String],
+    roots: &[PathBuf],
+    stored: &std::collections::HashSet<String>,
+    marked: &std::collections::BTreeSet<String>,
+) -> bool {
+    media_paths
+        .iter()
+        .all(|p| vetted.contains(p) || crate::asset_scope::source_trusted_unmarked(p, roots, stored, marked))
+}
+
 // Everything open_video_editor asks of the disk before it accepts a source, in one place so it
 // can run on a blocking worker: network spellings (recording or overlay) are refused on their
 // text before any file call, then the confinement check, then the file itself. Returns the
@@ -88,6 +106,25 @@ pub(crate) async fn export_video(app: AppHandle, state: State<'_, Db>, req: Expo
     let media_paths = req.media_paths();
     if let Some(refusal) = export_request_refusal(&own_dirs, &req.dest_path, &media_paths) {
         return Err(refusal.to_string());
+    }
+    // Overlay pictures and extra clips are read by ffmpeg too: each must be a file the user handed
+    // over or the app already holds, like every other path an IPC call names. The check touches
+    // the disk, so it runs on a blocking worker with one snapshot of the trust data.
+    if !media_paths.is_empty() {
+        let (roots, stored, marked) = crate::asset_scope::trust_snapshot(&app, &state);
+        let named = media_paths.clone();
+        let (check_app, check_dirs, check_src) = (app.clone(), own_dirs.clone(), req.src_path.clone());
+        let trusted = tauri::async_runtime::spawn_blocking(move || {
+            // The files a restored editor state vetted before a restart (the editor keys its state
+            // by the source path it opened).
+            let vetted = db_conn(&check_app).map(|c| edit_state_prev_vetted(&c, "video", &check_src, &check_dirs)).unwrap_or_default();
+            export_media_trusted(&named, &vetted, &roots, &stored, &marked)
+        })
+        .await
+        .map_err(|e| e.to_string())?;
+        if !trusted {
+            return Err("source-not-allowed".to_string());
+        }
     }
     let src = PathBuf::from(&req.src_path);
     if !src.is_file() {

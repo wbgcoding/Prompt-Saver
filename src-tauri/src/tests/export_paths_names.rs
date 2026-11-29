@@ -155,3 +155,50 @@ fn sanitize_canvas_mode_keeps_the_two_known_alternatives_and_rejects_the_rest() 
     assert_eq!(sanitize_canvas_mode("Monitor"), "window");
     assert_eq!(sanitize_canvas_mode("drop table settings"), "window");
 }
+
+// An overlay picture or extra clip an export names is read by ffmpeg like the source, so it needs
+// the attachment trust: an app folder, a file the user picked, a stored attachment, or a file the
+// saved editor state vetted. Any other local file the page names is refused.
+#[test]
+fn export_media_needs_the_attachment_trust() {
+    use std::collections::{BTreeSet, HashSet};
+    let base = scratch_dir("export", "mediatrust");
+    let roots = vec![base.join("data")];
+    let inside = touch(&base.join("data").join("files").join("logo.png"));
+    let picked = touch(&base.join("Pictures").join("picked.png"));
+    let stored_file = touch(&base.join("Pictures").join("stored.png"));
+    let vetted_file = touch(&base.join("Pictures").join("vetted.png"));
+    let stranger = touch(&base.join("Documents").join("private.png"));
+    let none: HashSet<String> = HashSet::new();
+    let unmarked: BTreeSet<String> = BTreeSet::new();
+    let check = |paths: &[&str], vetted: &[String], stored: &HashSet<String>| {
+        let paths: Vec<String> = paths.iter().map(|p| p.to_string()).collect();
+        crate::video_editor::export_media_trusted(&paths, vetted, &roots, stored, &unmarked)
+    };
+    assert!(check(&[], &[], &none), "no overlay, nothing to refuse");
+    assert!(check(&[&inside], &[], &none), "a file in an app folder passes");
+    assert!(!check(&[&stranger], &[], &none), "any other local file is refused");
+    assert!(!check(&[&inside, &stranger], &[], &none), "one stranger refuses the whole request");
+    assert!(!check(&[&picked], &[], &none));
+    crate::asset_scope::grant_picked_file(&picked);
+    assert!(check(&[&picked], &[], &none), "a file picked in the dialog passes");
+    assert!(!check(&[&stranger], &[], &none), "a pick grants only that file");
+    let stored: HashSet<String> = [crate::asset_scope::stored_key(&stored_file)].into_iter().collect();
+    assert!(check(&[&stored_file], &[], &stored), "a stored attachment passes");
+    assert!(check(&[&vetted_file], &[vetted_file.clone()], &none), "a file the saved editor state vetted passes");
+    assert!(!check(&[&stranger], &[vetted_file.clone()], &none), "the vetted list names files, not folders");
+    let _ = fs::remove_dir_all(&base);
+}
+
+// export_video runs that check after the text gate and before the graph is built, and answers
+// with the error the page already maps.
+#[test]
+fn export_video_vets_media_files_before_building_graphs() {
+    let src = include_str!("../video_editor_export.rs").replace("\r\n", "\n");
+    let body = &src[src.find("pub(crate) async fn export_video(").unwrap()..];
+    let body = &body[..body.find("\n}\n").unwrap()];
+    let gate = body.find("export_media_trusted(").expect("the media files are vetted");
+    assert!(body.find("export_request_refusal(").unwrap() < gate, "the text gate runs first");
+    assert!(gate < body.find("validated_graphs(").unwrap(), "the vet runs before the graphs are built");
+    assert!(body[gate..].contains("\"source-not-allowed\""), "a refusal uses the error the page maps");
+}
