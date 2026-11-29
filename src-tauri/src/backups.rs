@@ -352,6 +352,14 @@ pub(crate) async fn set_backup_dir(app: AppHandle, dir: String) -> Result<Snapsh
     .await
     .map_err(|e| e.to_string())?
 }
+// A folder the listing, the rotation and the age check count as a snapshot: a stamp name
+// (local_stamp(), maybe with a same-second counter) holding a database. The backup folder
+// can be any folder the user picks, so a folder of their own that happens to hold a
+// data.db must never be listed, let alone dropped by the rotation.
+pub(crate) fn is_snapshot_dir(e: &fs::DirEntry) -> bool {
+    let name = e.file_name().to_string_lossy().to_string();
+    valid_backup_name(&name) && stamp_secs(&name).is_some() && e.path().is_dir() && backup_db_file(&e.path()).is_some()
+}
 // A backup folder name is a local_stamp() (digits, '-', '_'): reject path separators or
 // traversal so a crafted name can never escape the backups dir.
 pub(crate) fn valid_backup_name(name: &str) -> bool {
@@ -372,7 +380,7 @@ pub(crate) fn list_backups_impl_at(dir: &std::path::Path) -> Vec<BackupInfo> {
         .into_iter()
         .flatten()
         .flatten()
-        .filter(|e| e.path().is_dir() && backup_db_file(&e.path()).is_some())
+        .filter(is_snapshot_dir)
         .map(|e| {
             let name = e.file_name().to_string_lossy().to_string();
             let size = backup_db_file(&e.path())
@@ -507,7 +515,7 @@ pub(crate) fn rotate_backups_at(dir: &std::path::Path, keep: usize, gfs: Option<
         .into_iter()
         .flatten()
         .flatten()
-        .filter(|e| e.path().is_dir() && backup_db_file(&e.path()).is_some())
+        .filter(is_snapshot_dir)
         .map(|e| e.file_name().to_string_lossy().to_string())
         .collect();
     names.sort_by(|a, b| backup_order_key(a).cmp(&backup_order_key(b))); // oldest first
@@ -934,7 +942,7 @@ pub(crate) fn newest_backup_age(app: &AppHandle) -> Option<u64> {
         .into_iter()
         .flatten()
         .flatten()
-        .filter(|e| e.path().is_dir() && backup_db_file(&e.path()).is_some())
+        .filter(is_snapshot_dir)
         .filter_map(|e| stamp_secs(&e.file_name().to_string_lossy()))
         .collect();
     newest_stamp_age(now, &stamps)

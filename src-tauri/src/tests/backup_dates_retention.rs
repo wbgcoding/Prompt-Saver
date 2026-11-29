@@ -345,6 +345,19 @@ fn a_protected_snapshot_survives_tiered_rotation_too() {
 }
 
 #[test]
+fn a_foreign_folder_holding_a_database_is_neither_listed_nor_rotated() {
+    // The backup folder is user-chosen: a folder of the user's own that holds a data.db
+    // ("2025 Archiv" sorts before every stamp, "1999" passes the character check) must survive.
+    let names = ["2025 Archiv", "1999", "2026-01-01_10-00-00", "2026-01-02_10-00-00"];
+    let dir = rotation_dir("rot-foreign", &names);
+    rotate_backups_at(&dir, 1, None, None);
+    assert_eq!(rotation_left(&dir), ["1999", "2025 Archiv", "2026-01-02_10-00-00"]);
+    let listed: Vec<String> = list_backups_impl_at(&dir).into_iter().map(|b| b.name).collect();
+    assert_eq!(listed, ["2026-01-02_10-00-00"]);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn a_protected_name_that_is_not_on_disk_changes_nothing() {
     let dir = rotation_dir("rot-protect-none", &["2026-01-01_10-00-00", "2026-01-02_10-00-00"]);
     rotate_backups_at(&dir, 1, None, Some("2030-01-01_00-00-00"));
