@@ -706,6 +706,37 @@ fn a_filmstrip_slot_without_a_frame_reuses_the_previous_thumbnail() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+// ffmpeg writes a thumbnail under a temporary name; only a clean exit moves it into the cache, and
+// a run killed at the timeout leaves nothing a later strip would serve.
+#[test]
+fn a_filmstrip_thumbnail_reaches_the_cache_only_after_a_clean_exit() {
+    let dir = std::env::temp_dir().join(format!("ps-filmstrip-part-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let slot = dir.join("thumb-0003.jpg");
+    let part = crate::video_editor::thumb_part_path(&slot);
+    assert_ne!(part, slot);
+    assert_eq!(part.parent(), slot.parent());
+    assert_eq!(part.extension().and_then(|e| e.to_str()), Some("jpg"), "ffmpeg still picks the image muxer");
+
+    fs::write(&part, b"half a pic").unwrap();
+    assert!(crate::video_editor::finish_thumb(&part, &slot, Err("timed out".to_string())).is_err());
+    assert!(!slot.exists() && !part.exists(), "a killed run leaves no cached picture and no part file");
+
+    fs::write(&part, b"half a pic").unwrap();
+    assert!(crate::video_editor::finish_thumb(&part, &slot, Ok(false)).is_err());
+    assert!(!slot.exists() && !part.exists(), "a failed exit leaves nothing behind");
+
+    assert!(crate::video_editor::finish_thumb(&part, &slot, Ok(true)).is_ok());
+    assert!(!slot.exists(), "a clean exit without a picture leaves the slot empty for the caller to fill");
+
+    fs::write(&part, b"whole pic").unwrap();
+    assert!(crate::video_editor::finish_thumb(&part, &slot, Ok(true)).is_ok());
+    assert_eq!(fs::read(&slot).unwrap(), b"whole pic");
+    assert!(!part.exists());
+    let _ = fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn export_output_to_open_takes_only_a_remembered_export() {
     let dir = std::env::temp_dir().join(format!("ps-open-export-{}", std::process::id()));

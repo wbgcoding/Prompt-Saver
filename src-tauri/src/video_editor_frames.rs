@@ -46,6 +46,37 @@ pub(crate) fn reuse_previous_thumb(prev: Option<&Path>, slot: &Path) -> bool {
     prev.is_some_and(|prev| prev.is_file() && fs::copy(prev, slot).is_ok())
 }
 
+// The name ffmpeg writes a thumbnail under until it is known to be whole (a sibling of the cache
+// name, still ending in .jpg so ffmpeg picks the image muxer from it).
+pub(crate) fn thumb_part_path(slot: &Path) -> PathBuf {
+    let stem = slot.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+    slot.with_file_name(format!("{stem}.part.jpg"))
+}
+
+// Settles one grab: on a clean exit the finished part file takes the cache name (a clean exit
+// without a picture leaves no part and no cache file, which the caller fills from the previous
+// slot); on a failed or killed run the part file is removed, so a broken picture is never served
+// from the cache.
+pub(crate) fn finish_thumb(part: &Path, slot: &Path, run: Result<bool, String>) -> Result<(), String> {
+    match run {
+        Ok(true) => {
+            if part.is_file() && fs::rename(part, slot).is_err() {
+                let _ = fs::remove_file(part);
+                return Err("thumbnail extraction failed".to_string());
+            }
+            Ok(())
+        }
+        Ok(false) => {
+            let _ = fs::remove_file(part);
+            Err("thumbnail extraction failed".to_string())
+        }
+        Err(e) => {
+            let _ = fs::remove_file(part);
+            Err(e)
+        }
+    }
+}
+
 // One short seek-and-grab ffmpeg call per thumbnail rather than a single
 // `-vf select` pass: a recording's variable frame rate (WGC capture never
 // guarantees CFR) makes frame-index-based selection unreliable, while a
@@ -80,23 +111,20 @@ pub(crate) fn generate_filmstrip_blocking(
         let dur_s = (duration_ms as f64 / 1000.0).max(0.1);
         let grab = |i: usize, p: &Path| -> Result<(), String> {
             let t = dur_s * (i as f64 + 0.5) / count as f64;
+            let part = thumb_part_path(p);
             let mut cmd = std::process::Command::new(ffmpeg);
             cmd.args(["-y", "-hide_banner", "-loglevel", "error", "-ss"])
                 .arg(format!("{t:.3}"))
                 .arg("-i")
                 .arg(src)
                 .args(["-frames:v", "1", "-vf", "scale=160:-2"])
-                .arg(p);
+                .arg(&part);
             cmd.creation_flags(CREATE_NO_WINDOW);
             cmd.stdin(std::process::Stdio::null());
             cmd.stdout(std::process::Stdio::null());
             cmd.stderr(std::process::Stdio::null());
-            let status = status_in_job(&mut cmd, Duration::from_secs(20)).map_err(|e| tool_run_error("ffmpeg", &e))?;
-            if status.success() {
-                Ok(())
-            } else {
-                Err("thumbnail extraction failed".to_string())
-            }
+            let run = status_in_job(&mut cmd, Duration::from_secs(20)).map(|s| s.success()).map_err(|e| tool_run_error("ffmpeg", &e));
+            finish_thumb(&part, p, run)
         };
         let missing: Vec<usize> = (0..out.len()).filter(|&i| !out[i].is_file()).collect();
         for chunk in missing.chunks(FILMSTRIP_PARALLEL) {
