@@ -302,11 +302,13 @@ pub(crate) fn effective_sync(owner: RegistryOwner, tm_disabled: bool, setting_on
 // an entry enabled again there turns the setting back on and refreshes the Run value.
 #[tauri::command(async)]
 pub(crate) fn autostart_effective(app: AppHandle, state: State<Db>) -> Result<bool, String> {
+    // Read and sync under one lock, like set_autostart, so a concurrent change cannot make the
+    // registry reading stale against the stored setting.
+    let mut store = lock(&state);
     let cmd = autostart_command()?;
     let owner = current_registry_owner(cmd.as_deref());
     let tm_disabled = task_manager_disabled();
     let effective = owner == RegistryOwner::ThisExe && !tm_disabled;
-    let mut store = lock(&state);
     match effective_sync(owner, tm_disabled, store.settings.autostart) {
         EffectiveSync::Keep => {}
         EffectiveSync::SettingOff => {
