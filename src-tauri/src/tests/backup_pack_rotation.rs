@@ -179,6 +179,21 @@ fn a_restore_safety_snapshot_never_rotates_away_the_chosen_snapshot() {
 }
 
 #[test]
+fn startup_cleanup_never_removes_a_folder_that_is_not_stamp_named() {
+    let dir = scratch_dir("stream", "cleanup-foreign");
+    for name in ["2024", "2023-05"] {
+        let own = dir.join(name);
+        std::fs::create_dir_all(&own).unwrap();
+        std::fs::write(own.join("photo.txt"), b"mine").unwrap();
+    }
+    cleanup_incomplete_backups(&dir, Duration::ZERO);
+    for name in ["2024", "2023-05"] {
+        assert!(dir.join(name).join("photo.txt").exists(), "{name} is the user's own folder");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn startup_cleanup_removes_leftovers_and_keeps_complete_snapshots() {
     let dir = scratch_dir("stream", "cleanup");
     fake_snapshot(&dir, "2026-01-01_10-00-00");

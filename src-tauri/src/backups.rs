@@ -687,7 +687,10 @@ pub(crate) fn cleanup_incomplete_backups(root: &std::path::Path, min_age: Durati
     };
     for entry in fs::read_dir(root).into_iter().flatten().flatten() {
         let folder = entry.path();
-        if !folder.is_dir() || !valid_backup_name(&entry.file_name().to_string_lossy()) {
+        // Only stamp-named folders are ours; an all-digit folder the user keeps in the chosen
+        // backup folder ("2024") is never swept.
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if !folder.is_dir() || !valid_backup_name(&name) || stamp_secs(&name).is_none() {
             continue;
         }
         if backup_db_file(&folder).is_some() {
