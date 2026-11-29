@@ -365,10 +365,12 @@ pub(crate) fn delete_discarded_screenshot_in(root: &Path, name: &str) -> bool {
     path.is_file() && fs::remove_file(path).is_ok()
 }
 
-// Moves each listed name to the holding folder; the number that moved.
-pub(crate) fn media_discard_in(kind: MediaKind, root: &Path, names: &[String]) -> usize {
+// Moves each listed name to the holding folder; the number that moved. A name whose file is in
+// `protected` (a take that is still being written) is left where it is.
+pub(crate) fn media_discard_in(kind: MediaKind, root: &Path, names: &[String], protected: &[PathBuf]) -> usize {
     names
         .iter()
+        .filter(|name| !protected.iter().any(|p| p == &root.join(name)))
         .filter(|name| match kind {
             MediaKind::Recordings => {
                 is_media_name(kind, name) && discard_recording_file_in(&[root.to_path_buf()], root, &root.join(name)).is_some()
@@ -642,7 +644,7 @@ fn notify_folder_changed(app: &AppHandle, kind: MediaKind) {
 #[tauri::command(async)]
 pub(crate) fn media_discard(app: AppHandle, state: State<'_, Db>, kind: String, names: Vec<String>) -> Result<(usize, f64), String> {
     let (kind, root) = kind_and_root(&state, &kind)?;
-    let n = media_discard_in(kind, &root, &names);
+    let n = media_discard_in(kind, &root, &names, &protected_recording_paths(&app));
     if n > 0 {
         notify_folder_changed(&app, kind);
     }
