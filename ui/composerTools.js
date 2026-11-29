@@ -38,8 +38,6 @@ export function pickComposerCols(visible, heightAt) {
   return choices[choices.length - 1];
 }
 
-let lastCols = 0;
-
 function visibleTools(tools) {
   let visible = 0;
   for (const b of tools.children) {
@@ -66,9 +64,6 @@ export function fitComposerTools(size) {
   });
   setCols(cols);
   resize();
-  lastCols = cols;
   return true;
 }
 
-// The column count of the last fit, for tests.
-export const composerColsNow = () => lastCols;

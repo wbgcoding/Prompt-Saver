@@ -12,7 +12,7 @@ const expect = (label, got, want) => {
 };
 
 async function main() {
-  const { fmtStamp, fmtRelativeStamp, fmtBackupParts, fmtBackupWhen } =
+  const { fmtStamp, fmtRelativeStamp, fmtBackupParts } =
     await import(pathToFileURL(path.join(__dirname, "..", "ui", "timeFmt.js")).href);
 
   const now = new Date(2026, 10, 26, 18, 30); // Thu 26 Nov 2026, 18:30 local
@@ -34,6 +34,11 @@ async function main() {
 
   // Backup cards: today and tomorrow by name, otherwise the date, never seconds.
   const night = new Date(2026, 10, 26, 22, 37, 41);
+  // The card shows both parts side by side.
+  const fmtBackupWhen = (d, locale, ref) => {
+    const p = fmtBackupParts(d, locale, ref);
+    return `${p.date} ${p.time}`;
+  };
   expect("backup de today", fmtBackupWhen(night, "de", now), "heute 22:37");
   expect("backup de tomorrow", fmtBackupWhen(new Date(2026, 10, 27, 22, 37, 41), "de", now), "morgen 22:37");
   expect("backup de yesterday", fmtBackupWhen(new Date(2026, 10, 25, 22, 37, 41), "de", now), "gestern 22:37");

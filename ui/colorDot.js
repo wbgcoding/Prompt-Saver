@@ -24,10 +24,6 @@ export function paintColorDot(dot, hex) {
   dot.style.background = hex || "";
 }
 
-export function colorDotPopOpen() {
-  return !!open;
-}
-
 export function closeColorDotPop(restoreFocus = false) {
   if (!open) return;
   const { dot, pop, lazy } = open;

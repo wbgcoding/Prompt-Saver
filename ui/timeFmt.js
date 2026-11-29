@@ -47,8 +47,3 @@ export function fmtBackupParts(d, locale, now = new Date()) {
     : withLocale((l) => new Intl.DateTimeFormat(l), locale).format(d);
   return { date, time: timeOf(d, locale) };
 }
-
-export function fmtBackupWhen(d, locale, now = new Date()) {
-  const { date, time } = fmtBackupParts(d, locale, now);
-  return `${date} ${time}`;
-}

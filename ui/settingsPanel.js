@@ -24,7 +24,6 @@ export let resetSettingsTimer = null;
 // Whatever had focus before the settings/expert panel opened, so closing it returns focus
 // there.
 export let settingsOpener = null;
-export function assignSettingsOpener(v) { settingsOpener = v; }
 
 // Hide the settings modal and reset the Updates status line to the version number, unless
 // a real update is pending, so a transient "already newest version" message does not
