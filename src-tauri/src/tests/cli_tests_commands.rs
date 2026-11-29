@@ -50,6 +50,8 @@ fn missing_required_arguments_are_a_bad_invocation() {
     parse_err(&["settings", "set", "theme"]); // no value
     parse_err(&["nonsense"]);
     parse_err(&["get", "p1", "--extra"]); // unexpected argument
+    parse_err(&["version", "--json"]); // takes no argument at all
+    parse_err(&["describe", "x"]);
     parse_err(&["edit", "p1"]); // nothing to change
 }
 

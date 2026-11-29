@@ -167,10 +167,16 @@ pub(crate) fn parse(argv: &[String]) -> Result<Parsed, String> {
         return Ok(Parsed::Help(command_help(head, None)));
     }
     let cmd = match head {
-        "version" => Cmd::Version,
+        "version" => {
+            reject_extra(&a)?;
+            Cmd::Version
+        }
         // Machine-facing only: its JSON self-description, not listed in top_level_help().
         // docs/automation.md's command table is generated from it (see command_manifest() below).
-        "describe" => Cmd::Describe,
+        "describe" => {
+            reject_extra(&a)?;
+            Cmd::Describe
+        }
         "screenshot" => {
             reject_extra(&a)?;
             Cmd::Screenshot
