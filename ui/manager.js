@@ -453,6 +453,9 @@ function setThumbImage(thumb, url) {
 // screenshot folder is not (and stays out on purpose), so a screenshot whose poster failed gets
 // the glyph instead of an asset URL that would be denied.
 function setThumbFallback(thumb, f) {
+  // buildTile already gives a cached failure its fallback, and the poster request that
+  // follows lands here again: a second element would double the hidden media loads.
+  if (thumb.querySelector(".mm-img")) return;
   thumb.querySelector("svg")?.remove();
   const src = kind === "recordings" ? convertFileSrc(f.path) : "";
   if (kind === "recordings" && VIDEO_TAG_EXTS.has(f.ext)) {
