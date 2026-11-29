@@ -333,19 +333,28 @@ pub(crate) fn sync_same_dir(a: &Path, b: &Path) -> bool {
 // The state half of a folder change, free of any window so a test can drive it:
 // under the store lock only the setting is changed and saved and the library is
 // copied; the (possibly slow) file write runs on the copies after the lock is
-// gone. Returns (old folder, new folder, files that failed, feature enabled).
+// gone. Returns (old folder, new folder, files that failed, feature enabled). A settings save
+// that fails puts the old folder back and ends the change there: the next start would read the
+// old folder again, so writing to the new one (or deleting the old one) would act on a folder
+// change that never happened.
 pub(crate) fn set_sync_dir_core(
     db: &Mutex<Store>,
     dir: &str,
-    save: &dyn Fn(&Settings),
+    save: &dyn Fn(&Settings) -> bool,
     dir_of: &dyn Fn(&Settings) -> PathBuf,
     write: impl Fn(&[Prompt], &Settings) -> usize,
-) -> (PathBuf, PathBuf, usize, bool) {
+) -> Result<(PathBuf, PathBuf, usize, bool), String> {
     let (old, new_dir, enabled, snapshot) = {
         let mut store = db.lock().unwrap_or_else(|e| e.into_inner());
         let old = dir_of(&store.settings);
-        store.settings.ui_texts.insert("syncDir".into(), dir.to_string());
-        save(&store.settings);
+        let previous = store.settings.ui_texts.insert("syncDir".into(), dir.to_string());
+        if !save(&store.settings) {
+            match previous {
+                Some(v) => store.settings.ui_texts.insert("syncDir".into(), v),
+                None => store.settings.ui_texts.remove("syncDir"),
+            };
+            return Err("save-failed".to_string());
+        }
         let enabled = sync_enabled(&store.settings);
         let snapshot = enabled.then(|| (store.prompts.clone(), store.settings.clone()));
         (old, dir_of(&store.settings), enabled, snapshot)
@@ -354,7 +363,7 @@ pub(crate) fn set_sync_dir_core(
         Some((prompts, settings)) => write(&prompts, &settings),
         None => 0,
     };
-    (old, new_dir, failures, enabled)
+    Ok((old, new_dir, failures, enabled))
 }
 
 // How a folder switch ends before any old-folder delete is considered, or None when the delete
@@ -386,12 +395,10 @@ pub(crate) fn set_sync_dir(app: AppHandle, state: State<Db>, dir: String, delete
     let (old, new_dir, write_failures, enabled) = set_sync_dir_core(
         &state,
         trimmed,
-        &|settings| {
-            save_settings(&app, settings);
-        },
+        &|settings| save_settings(&app, settings),
         &|settings| sync_dir_path(&app, settings),
         |_, _| sync_activate_impl(&app),
-    );
+    )?;
     // Whenever the folder just took a full write (also when the same folder is picked
     // again after its drive came back) it demonstrably works: the pause and its old
     // reason end now, not after up to ten intervals.

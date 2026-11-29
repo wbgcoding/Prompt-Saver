@@ -339,13 +339,21 @@ pub(crate) async fn set_backup_dir(app: AppHandle, dir: String) -> Result<Snapsh
         {
             let state = app.state::<Db>();
             let mut store = lock(&state);
-            if value.is_empty() {
-                store.settings.ui_texts.remove("backupDir");
+            let previous = if value.is_empty() {
+                store.settings.ui_texts.remove("backupDir")
             } else {
-                store.settings.ui_texts.insert("backupDir".to_string(), value);
+                store.settings.ui_texts.insert("backupDir".to_string(), value)
+            };
+            // Unsaved, the next start would look in the old folder again: the snapshots stay
+            // where they are and so does the setting.
+            if !save_settings(&app, &store.settings) {
+                match previous {
+                    Some(v) => store.settings.ui_texts.insert("backupDir".to_string(), v),
+                    None => store.settings.ui_texts.remove("backupDir"),
+                };
+                return Err("save-failed".to_string());
             }
             remember_backup_dir_choice(&store.settings);
-            save_settings(&app, &store.settings);
         }
         Ok(if same { SnapshotMove::default() } else { move_snapshots(&old, &new) })
     })

@@ -957,7 +957,10 @@ fn set_sync_dir_core_writes_without_holding_the_store_lock() {
     let (old, new_dir, failures, enabled) = set_sync_dir_core(
         &store,
         "C:/sync-new",
-        &|_| saved.set(saved.get() + 1),
+        &|_| {
+            saved.set(saved.get() + 1);
+            true
+        },
         &|s| PathBuf::from(s.ui_texts.get("syncDir").cloned().unwrap_or_default()),
         |prompts, settings| {
             assert_eq!(prompts.len(), 1);
@@ -978,12 +981,42 @@ fn set_sync_dir_core_writes_without_holding_the_store_lock() {
             });
             usize::from(!acquired)
         },
-    );
+    )
+    .unwrap();
     assert_eq!(failures, 0, "the store mutex was free while the folder write ran");
     assert!(enabled);
     assert_eq!(saved.get(), 1);
     assert_eq!(old, PathBuf::new());
     assert_eq!(new_dir, PathBuf::from("C:/sync-new"));
+}
+
+#[test]
+fn a_sync_folder_change_whose_save_fails_keeps_the_old_folder_and_writes_nothing() {
+    let mut settings = Settings::default();
+    settings.ui_flags.insert("promptSync".into(), true);
+    settings.ui_texts.insert("syncDir".into(), "C:/sync-old".into());
+    let store = Mutex::new(Store {
+        prompts: vec![sync_test_prompt()],
+        trash: Vec::new(),
+        settings,
+        prompts_locked: false,
+        search_index: Default::default(),
+        written: Default::default(),
+    });
+    let wrote = std::cell::Cell::new(false);
+    let result = set_sync_dir_core(
+        &store,
+        "C:/sync-new",
+        &|_| false,
+        &|s| PathBuf::from(s.ui_texts.get("syncDir").cloned().unwrap_or_default()),
+        |_, _| {
+            wrote.set(true);
+            0
+        },
+    );
+    assert_eq!(result, Err("save-failed".to_string()));
+    assert!(!wrote.get(), "nothing is written to a folder the settings never took");
+    assert_eq!(store.lock().unwrap().settings.ui_texts.get("syncDir").map(String::as_str), Some("C:/sync-old"));
 }
 
 #[test]
