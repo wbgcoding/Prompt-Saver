@@ -67,6 +67,10 @@ Coming from 2.x: update to 3.1 first, because data from before 3.0 is no longer 
 - **Confidential prompts** are never written to disk as a draft when duplicated.
 - **Restoring an older version** shows in the grid even if the editor was closed meanwhile.
 - **Unmuting a clip** whose volume slider sat at zero makes it audible again.
+- **Backup folder**: other folders that sit inside it are no longer listed or deleted as old backups, and a folder change that cannot be saved keeps the old folder.
+- **Sync folder**: a folder change that cannot be saved keeps the old folder and writes nothing to the new one.
+- **Recordings manager**: deleting no longer touches a recording that is still running or open in the editor, and the microphone and key tracks move along with a WebM or AVI file.
+- **Imports** recognise prompts already in the library by their cleaned name, and a vault import shows up in search at once.
 - **Many smaller fixes** in the library, the expert menu, the editors, floating buttons, folders, imports and the command line.
 
 ### Security
