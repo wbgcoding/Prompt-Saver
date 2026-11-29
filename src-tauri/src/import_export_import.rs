@@ -45,7 +45,7 @@ pub(crate) async fn preview_import(app: AppHandle, state: State<'_, Db>) -> Resu
         .prompts
         .into_iter()
         .map(|item| {
-            let dup = !seen.insert(import_sig(&item.name, &item.text, &item.file_path, &item.image, item.copy_image, &item.variants));
+            let dup = !seen.insert(imported_sig(&item));
             ImportPreviewItem { name: item.name, duplicate: dup }
         })
         .collect();
@@ -86,6 +86,15 @@ pub(crate) fn clear_network_paths(p: &mut Prompt) -> usize {
         }
     }
     n
+}
+
+// The dedup signature of a parsed item as it will be stored: the cleaned one-line name, a
+// network link already cut and the variants sanitized. Built from the raw values, a re-import of
+// the same file would never match the rows the first import stored.
+pub(crate) fn imported_sig(item: &ImportedPrompt) -> String {
+    let local = |f: &str| if is_network_path(f) { String::new() } else { f.to_string() };
+    let variants = sanitize_variants(item.variants.clone());
+    import_sig(&crate::md_sync::sync_clean_name(&item.name), &item.text, &local(&item.file_path), &local(&item.image), item.copy_image, &variants)
 }
 
 // How many links clear_network_paths would cut from these rows.
@@ -134,7 +143,7 @@ pub(super) fn append_imported_rows(store: &mut Store, items: Vec<ImportedPrompt>
     // Grows while importing so tags introduced by the file itself also settle on one casing.
     let mut known = canonical_tags(&store.prompts);
     for item in items {
-        if !seen.insert(import_sig(&item.name, &item.text, &item.file_path, &item.image, item.copy_image, &item.variants)) {
+        if !seen.insert(imported_sig(&item)) {
             continue; // duplicate of an existing (or earlier imported) prompt
         }
         let tags = lenient_import_tags(item.tags, &known);

@@ -353,6 +353,39 @@ fn imported_prompt_colours_are_held_to_the_hex_rule() {
 }
 
 #[test]
+fn a_second_import_of_the_same_file_adds_nothing_even_when_import_cleaned_the_rows() {
+    // A name with padding and a line break is stored cleaned, a share link is cut: the stored
+    // rows no longer carry the raw values, yet a re-import must still see them as present.
+    let item = || ImportedPrompt {
+        name: "  Two\nlines  ".to_string(),
+        text: "body".to_string(),
+        color: String::new(),
+        font: String::new(),
+        font_size: 0,
+        file_path: r"\\server\share\doc.pdf".to_string(),
+        pdf_page: 0,
+        icon_path: String::new(),
+        caption: String::new(),
+        caption_size: 0,
+        show_image: false,
+        copy_image: false,
+        image: String::new(),
+        tags: Vec::new(),
+        notes: String::new(),
+        variants: Vec::new(),
+        rotate_mode: String::new(),
+        favorite: false,
+        secret: false,
+    };
+    let mut store = Store { prompts: Vec::new(), trash: Vec::new(), settings: Settings::default(), prompts_locked: false, search_index: Default::default(), written: Default::default() };
+    assert_eq!(append_imported_prompts(&mut store, vec![item()], &[]), 1);
+    assert_ne!(store.prompts[0].name, item().name, "the stored name is the cleaned one");
+    assert!(store.prompts[0].file_path.is_empty(), "the share link is cut");
+    assert_eq!(append_imported_prompts(&mut store, vec![item()], &[]), 0);
+    assert_eq!(store.prompts.len(), 1);
+}
+
+#[test]
 fn a_wiped_library_leaves_no_old_row_bytes_in_the_database_or_its_log() {
     let dir = std::env::temp_dir().join(format!("ps-wipe-scrub-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
