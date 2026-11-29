@@ -163,11 +163,13 @@ impl ActiveClock {
     pub(super) fn active_ms(&self, t_ms: u64) -> u64 {
         let mut paused = 0u64;
         for (s, e) in &self.pauses {
-            if *s >= t_ms {
+            // A span before the zero point is already outside the elapsed time below.
+            let s = (*s).max(self.start_abs_ms);
+            if s >= t_ms {
                 continue;
             }
             let end = e.unwrap_or(t_ms).min(t_ms);
-            paused += end.saturating_sub(*s);
+            paused += end.saturating_sub(s);
         }
         t_ms.saturating_sub(self.start_abs_ms).saturating_sub(paused)
     }
