@@ -268,5 +268,10 @@ pub(crate) fn validate_export_request_graphs(src: &Path, media_paths: &[String],
     for g in graphs {
         validate_export_graph(g, &allowed, &allowed_texts)?;
     }
+    // The encoder runs the fragments as one script joined with ";": check that text too, so a quote
+    // one fragment leaves open cannot swallow the start of the next one unseen.
+    if graphs.len() > 1 {
+        validate_export_graph(&graphs.join(";"), &allowed, &allowed_texts)?;
+    }
     Ok(())
 }

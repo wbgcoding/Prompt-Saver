@@ -358,3 +358,18 @@ fn a_named_media_file_that_is_a_folder_or_missing_is_not_allowed() {
     }
     let _ = fs::remove_dir_all(&dir);
 }
+
+// The encoder receives the fragments as one script, so a quote one fragment leaves open must not
+// swallow the start of the next: the joined text is checked as well.
+#[test]
+fn a_quote_left_open_cannot_hide_the_next_fragment_from_the_check() {
+    let dir = scratch_dir("fmt2", "graph-joined");
+    let src = dir.join("rec.mp4");
+    fs::write(&src, b"x").unwrap();
+    let video = "[0:v]drawtext=text='x";
+    let audio = r"[0:a]anull=x'[aout];movie=C\:/secret.txt";
+    assert!(validate_export_request_graphs(&src, &[], &[video, audio]).is_err());
+    // Two ordinary fragments still pass.
+    assert_eq!(validate_export_request_graphs(&src, &[], &["[0:v]null[vout]", "[0:a]anull[aout]"]), Ok(()));
+    let _ = fs::remove_dir_all(&dir);
+}
