@@ -471,16 +471,20 @@ pub(crate) fn monitor_cap(monitor: Option<tauri::window::Monitor>) -> (u32, u32)
 // First start: 50% of the primary monitor, centered. Afterwards the saved size
 // is kept (capped at the monitor); if its monitor is gone, re-center.
 pub(crate) fn resolve_geometry(main: &tauri::WebviewWindow, saved: Option<WindowGeom>) -> WindowGeom {
-    // Hard cap: the window can never start larger than the primary monitor.
+    // Hard cap: the window can never start larger than the monitor it comes back on (the
+    // primary one when the saved spot is on no monitor any more).
     let cap = monitor_cap(main.primary_monitor().ok().flatten());
     if let Some(mut g) = saved {
         if g.width > 0 && g.height > 0 {
-            g.width = g.width.min(cap.0);
-            g.height = g.height.min(cap.1);
             let monitors = main.available_monitors().unwrap_or_default();
-            if point_on_monitor(&monitors, g.x + 40, g.y + 20) {
+            if let Some(home) = monitors.iter().find(|m| point_on_monitor(std::slice::from_ref(*m), g.x + 40, g.y + 20)) {
+                let home_cap = monitor_cap(Some(home.clone()));
+                g.width = g.width.min(home_cap.0);
+                g.height = g.height.min(home_cap.1);
                 return g;
             }
+            g.width = g.width.min(cap.0);
+            g.height = g.height.min(cap.1);
             let mut c = centered_on_primary(main, g.width, g.height);
             c.maximized = g.maximized;
             return c;
