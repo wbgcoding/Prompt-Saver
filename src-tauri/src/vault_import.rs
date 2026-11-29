@@ -259,6 +259,11 @@ pub(crate) fn save_import_with(
     }
     drop_imported_leftovers(&dir, write_prompts, write_settings);
     if write_prompts {
+        // The same follow-up every other prompt save runs: without it the search would keep
+        // answering from the rows before the import (and keep the words of a prompt that is
+        // confidential now), and imported attachments would stay outside the asset scope.
+        store.sync_search_index();
+        crate::asset_scope::allow_store_files(app, store);
         spawn_sync_write_all(app, store); // Prompt-folders-as-Markdown, only once the rows are committed
     }
     true
