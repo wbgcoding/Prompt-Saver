@@ -772,7 +772,16 @@ pub(super) fn cmd_settings_set(store: &mut Store, key: &str, value: &str) -> Out
     let s = &mut store.settings;
     match key {
         "theme" => s.theme = value.to_string(),
-        "language" => s.language = value.to_string(),
+        "language" => {
+            s.language = value.to_string();
+            // Same as the app's own switch: a start page still carrying a default name follows.
+            let home = crate::home_name(crate::resolve_lang(&s.language));
+            for view in &mut s.views {
+                if crate::HOME_NAMES.contains(&view.name.as_str()) {
+                    view.name = home.to_string();
+                }
+            }
+        }
         "autostart" => match value.parse::<bool>() {
             Ok(b) => s.autostart = b,
             Err(_) => return Outcome::err(4, "autostart takes true or false\n".to_string()),
