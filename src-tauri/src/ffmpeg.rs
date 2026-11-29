@@ -549,7 +549,7 @@ pub(crate) async fn convert_recording(
     })
     .await
     .unwrap_or_else(|e| Err(e.to_string()));
-    push_bg_op(&app_done, "convert", "convert", if result.is_ok() { "done" } else { "error" }, None, None);
+    push_bg_op(&app_done, "convert", "convert", bg_op_end_state(&result), None, None);
     result
 }
 
