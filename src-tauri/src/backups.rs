@@ -155,12 +155,15 @@ pub(crate) fn read_prompt_names_cache(cache: &std::path::Path) -> (Vec<BackupPro
     if let Ok(items) = serde_json::from_str::<Vec<BackupPrompt>>(&text) {
         return (items, false);
     }
-    let items = serde_json::from_str::<Vec<String>>(&text)
-        .unwrap_or_default()
-        .into_iter()
-        .map(|name| BackupPrompt { name, chars: 0, kind: default_backup_kind() })
-        .collect();
-    (items, true)
+    // Neither shape parses (sealed for another account, truncated): report no fallback, so the
+    // caller leaves the file alone instead of overwriting it with an empty list.
+    match serde_json::from_str::<Vec<String>>(&text) {
+        Ok(names) => (
+            names.into_iter().map(|name| BackupPrompt { name, chars: 0, kind: default_backup_kind() }).collect(),
+            true,
+        ),
+        Err(_) => (Vec::new(), false),
+    }
 }
 
 // Same cached-note treatment as `backup_prompt_count`: computed once (here, or at creation

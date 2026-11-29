@@ -63,6 +63,20 @@ fn backup_names_cache_upgrades_a_legacy_string_list() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+// A cache that cannot be read (sealed under another account, truncated) is not the old
+// string list: no fallback is reported, so the caller does not overwrite it with an empty list.
+#[test]
+fn an_unreadable_names_cache_is_not_reported_as_the_legacy_shape() {
+    let dir = std::env::temp_dir().join(format!("ps-backup-names-garbage-{}", std::process::id()));
+    let _ = fs::create_dir_all(&dir);
+    let cache = dir.join("prompts.names.json");
+    fs::write(&cache, b"garbage").unwrap();
+    let (items, legacy) = read_prompt_names_cache(&cache);
+    assert!(items.is_empty());
+    assert!(!legacy, "an unparsable cache must not trigger the re-write");
+    let _ = fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn history_retention_default_and_explicit_values() {
     // A new store prunes after 30 days; stores that predate that default are
