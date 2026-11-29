@@ -287,97 +287,15 @@ fn discarded_stale_in_removes_only_files_past_the_configured_age_with_their_key_
     let _ = fs::remove_dir_all(&dir);
 }
 
-// The cleanup only ever meant to sweep this app's own recordings: it lists and deletes the stale
-// rec-prefixed videos and their sidecars, and leaves a fresh recording (with its sidecars), a
-// non-video file however old, and a stale video without the rec- prefix (some other app's file
-// the chosen folder already held) untouched.
 #[test]
-fn video_folder_cleanup_previews_and_deletes_only_stale_own_recordings_with_their_sidecars() {
-    let dir = scratch_dir("video-cleanup", "own");
-    let long_ago = Duration::from_secs(40 * 24 * 3600);
-    let stale = dir.join("rec-old-recording.mp4");
-    let fresh = dir.join("rec-new-recording.mp4");
-    let unrelated = dir.join("readme.txt");
-    let foreign = dir.join("someone-elses-video.mp4");
-    fs::write(&stale, b"old").unwrap();
-    fs::write(&fresh, b"new").unwrap();
-    fs::write(&unrelated, b"not a video").unwrap();
-    fs::write(&foreign, b"not ours").unwrap();
-    for v in [&stale, &fresh] {
-        fs::write(v.with_extension("mic.wav"), b"w").unwrap();
-        fs::write(sidecar_path(v, KEYS_SIDECAR_EXT), b"{}").unwrap();
-        fs::write(sidecar_path(v, CAM_SIDECAR_EXT), b"{}").unwrap();
-    }
-    for p in [&stale, &unrelated, &foreign] {
-        backdate(p, long_ago);
-    }
-
-    let dir_s = dir.to_string_lossy().to_string();
-    let preview = video_folder_cleanup_preview_impl(&dir_s, 30, &dir);
-    assert_eq!(preview.len(), 1, "only the stale own video file is older than 30 days, a non-rec- file is never previewed for cleanup");
-    assert_eq!(preview[0].name, "rec-old-recording.mp4");
-    assert_eq!(preview[0].size, 3);
-
-    assert_eq!(video_folder_cleanup_impl(&dir_s, 30, &["someone-elses-video.mp4".to_string()], &dir), 0, "a non-rec- file must never be deleted by cleanup");
-    assert!(foreign.is_file(), "the foreign video must survive untouched");
-
-    let deleted = video_folder_cleanup_impl(&dir_s, 30, &[preview[0].name.clone()], &dir);
-    assert_eq!(deleted, 1, "cleanup must delete exactly what the preview listed");
-    assert!(!stale.exists(), "the stale video must be gone");
-    assert!(fresh.exists(), "a fresh video must survive");
-    assert!(unrelated.exists(), "a non-video file must never be deleted, however old");
-    assert!(foreign.is_file(), "the foreign video must still be there");
-    assert!(!stale.with_extension("mic.wav").exists());
-    assert!(!sidecar_path(&stale, KEYS_SIDECAR_EXT).exists());
-    assert!(!sidecar_path(&stale, CAM_SIDECAR_EXT).exists());
-    assert!(fresh.with_extension("mic.wav").exists(), "a kept recording keeps its sidecars");
-    assert!(sidecar_path(&fresh, KEYS_SIDECAR_EXT).exists());
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn video_folder_cleanup_deletes_only_the_listed_names_that_are_still_stale() {
-    let dir = std::env::temp_dir().join(format!("ps-video-folder-cleanup-listed-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    let listed = dir.join("rec-listed.mp4");
-    let unlisted = dir.join("rec-crossed-later.mp4");
-    let fresh = dir.join("rec-fresh.mp4");
-    for f in [&listed, &unlisted, &fresh] {
-        fs::write(f, b"x").unwrap();
-    }
-    backdate(&listed, Duration::from_secs(40 * 24 * 3600));
-    backdate(&unlisted, Duration::from_secs(40 * 24 * 3600));
-    let dir_s = dir.to_string_lossy().to_string();
-    let names = vec![
-        "rec-listed.mp4".to_string(),
-        "rec-fresh.mp4".to_string(),
-        "..\\rec-outside.mp4".to_string(),
-        "sub/rec-x.mp4".to_string(),
-    ];
-    assert_eq!(video_folder_cleanup_impl(&dir_s, 30, &names, &dir), 1);
-    assert!(!listed.exists(), "the listed stale file goes");
-    assert!(unlisted.exists(), "a stale file that was not on the confirmed list stays");
-    assert!(fresh.exists(), "a listed file that is no longer stale stays");
-    assert_eq!(video_folder_cleanup_impl(&dir_s, 30, &[], &dir), 0, "an empty list deletes nothing");
-    assert!(unlisted.exists());
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn video_folder_cleanup_refuses_a_dir_that_is_not_the_configured_recording_folder() {
+fn video_folder_stats_read_a_dir_that_is_not_the_configured_recording_folder_as_empty() {
     let configured = std::env::temp_dir().join(format!("ps-video-folder-configured-{}", std::process::id()));
     let foreign = std::env::temp_dir().join(format!("ps-video-folder-foreign-{}", std::process::id()));
     fs::create_dir_all(&configured).unwrap();
     fs::create_dir_all(&foreign).unwrap();
-    let victim = foreign.join("not-a-recording.mp4");
-    fs::write(&victim, b"old").unwrap();
-    backdate(&victim, Duration::from_secs(40 * 24 * 3600));
+    fs::write(foreign.join("not-a-recording.mp4"), b"old").unwrap();
     let foreign_s = foreign.to_string_lossy().to_string();
 
-    assert!(video_folder_cleanup_preview_impl(&foreign_s, 30, &configured).is_empty(), "a foreign folder must never be previewed");
-    assert_eq!(video_folder_cleanup_impl(&foreign_s, 30, &["not-a-recording.mp4".to_string()], &configured), 0, "a foreign folder must never be cleaned");
-    assert!(victim.is_file(), "the file in the foreign folder must survive untouched");
     assert_eq!(video_folder_stats_impl(&foreign_s, &configured), (0, 0), "stats for a foreign folder must read as empty");
 
     let _ = fs::remove_dir_all(&configured);
@@ -385,7 +303,7 @@ fn video_folder_cleanup_refuses_a_dir_that_is_not_the_configured_recording_folde
 }
 
 #[test]
-fn discarded_recording_commands_refuse_a_dir_that_is_not_the_configured_recording_folder() {
+fn discarded_recording_helpers_refuse_a_dir_that_is_not_the_configured_recording_folder() {
     let configured = std::env::temp_dir().join(format!("ps-discard-configured-{}", std::process::id()));
     let foreign = std::env::temp_dir().join(format!("ps-discard-foreign-{}", std::process::id()));
     let foreign_trash = foreign.join("verworfen");
@@ -394,7 +312,6 @@ fn discarded_recording_commands_refuse_a_dir_that_is_not_the_configured_recordin
     fs::write(foreign_trash.join("rec-x.mp4"), b"video").unwrap();
     let foreign_s = foreign.to_string_lossy().to_string();
 
-    assert!(list_discarded_recordings_impl(&foreign_s, &configured).is_empty(), "a foreign folder's trash must never be listed");
     assert!(!restore_discarded_recording_impl(&foreign_s, "rec-x.mp4", &configured), "a foreign folder must never be restored from");
     assert!(!delete_discarded_recording_now_impl(&foreign_s, "rec-x.mp4", &configured), "a foreign folder must never be deleted from");
     assert!(foreign_trash.join("rec-x.mp4").is_file(), "the file in the foreign folder must survive untouched");
@@ -472,7 +389,7 @@ fn the_trash_is_listed_restored_and_deleted_from_the_recording_folder_only() {
     fs::write(trash.join("rec-b.keys.json"), b"{}").unwrap();
     let dir_s = configured.to_string_lossy().to_string();
 
-    let mut names: Vec<String> = list_discarded_recordings_impl(&dir_s, &configured).into_iter().map(|f| f.name).collect();
+    let mut names: Vec<String> = list_discarded_in(MediaKind::Recordings, &configured).into_iter().map(|f| f.name).collect();
     names.sort();
     assert_eq!(names, vec!["rec-a.mp4".to_string(), "rec-b.mp4".to_string()]);
 

@@ -387,43 +387,6 @@ pub(crate) fn video_folder_stats(state: State<'_, Db>, dir: String) -> (u64, u64
     video_folder_stats_impl(&dir, &configured_recording_dir(&state))
 }
 
-#[derive(Serialize)]
-pub(crate) struct VideoFolderFile {
-    pub(crate) name: String,
-    pub(crate) size: u64,
-}
-
-// Shared by the preview and the real delete, so what the user confirms is exactly what is
-// removed.
-pub(crate) fn video_folder_stale(dir: &str, age_days: u32) -> Vec<(std::path::PathBuf, VideoFolderFile)> {
-    let age = Duration::from_secs(u64::from(age_days) * 24 * 3600);
-    let Ok(entries) = fs::read_dir(dir) else { return Vec::new() };
-    let mut out = Vec::new();
-    for e in entries.flatten() {
-        let path = e.path();
-        if !is_video_folder_file(&path) { continue; }
-        let Ok(meta) = e.metadata() else { continue };
-        let Ok(modified) = meta.modified() else { continue };
-        let Ok(elapsed) = SystemTime::now().duration_since(modified) else { continue };
-        if elapsed < age { continue; }
-        let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-        out.push((path, VideoFolderFile { name, size: meta.len() }));
-    }
-    out
-}
-
-pub(crate) fn video_folder_cleanup_preview_impl(dir: &str, age_days: u32, configured: &Path) -> Vec<VideoFolderFile> {
-    if !path_matches_configured_dir(std::path::Path::new(dir), configured) {
-        return Vec::new();
-    }
-    video_folder_stale(dir, age_days).into_iter().map(|(_, f)| f).collect()
-}
-
-#[tauri::command(async)]
-pub(crate) fn video_folder_cleanup_preview(state: State<'_, Db>, dir: String, age_days: u32) -> Vec<VideoFolderFile> {
-    video_folder_cleanup_preview_impl(&dir, age_days, &configured_recording_dir(&state))
-}
-
 // A single file name of the kind this app writes into the recording folder: no path part, the
 // "rec-" stem and a recording extension. IPC callers pass names, so anything path-like
 // (separators, "..", a drive prefix) is out.
@@ -432,34 +395,6 @@ pub(crate) fn is_bare_recording_name(name: &str) -> bool {
     p.file_name().and_then(|n| n.to_str()) == Some(name)
         && name.starts_with("rec-")
         && p.extension().is_some_and(|e| VIDEO_FOLDER_EXTS.contains(&e.to_string_lossy().to_lowercase().as_str()))
-}
-
-// Deletes only files the confirmation dialog listed (`names`) that are still stale: a file
-// that crossed the age threshold after the list was shown stays for next time.
-pub(crate) fn video_folder_cleanup_impl(dir: &str, age_days: u32, names: &[String], configured: &Path) -> usize {
-    if !path_matches_configured_dir(std::path::Path::new(dir), configured) {
-        return 0;
-    }
-    let stale = video_folder_stale(dir, age_days);
-    let mut n = 0;
-    for (path, file) in stale {
-        if !is_bare_recording_name(&file.name) || !names.contains(&file.name) {
-            continue;
-        }
-        if fs::remove_file(&path).is_ok() {
-            n += 1;
-            // The sidecars only mean something next to their video; left behind they would have no owner.
-            let _ = fs::remove_file(path.with_extension("mic.wav"));
-            let _ = fs::remove_file(sidecar_path(&path, KEYS_SIDECAR_EXT));
-            let _ = fs::remove_file(sidecar_path(&path, CAM_SIDECAR_EXT));
-        }
-    }
-    n
-}
-
-#[tauri::command(async)]
-pub(crate) fn video_folder_cleanup(state: State<'_, Db>, dir: String, age_days: u32, names: Vec<String>) -> usize {
-    video_folder_cleanup_impl(&dir, age_days, &names, &configured_recording_dir(&state))
 }
 
 // The batch-export dialog needs each selected recording's real duration for
@@ -1144,7 +1079,7 @@ pub(crate) fn discard_or_remove_take(path: &std::path::Path, recording_root: &Pa
 // recordingDir (Copy/Save move the working file there before the window closes), never an
 // arbitrary webview-supplied path (defense in depth, as delete_screenshot_file). It moves
 // into the recording folder's "verworfen" subfolder rather than deleting, so a wrong click
-// can be undone (see restore_discarded_recording; the sweep in sweep_recordings_now_result
+// can be undone (see restore_discarded_recording_impl; the sweep in sweep_recordings_now_result
 // eventually clears the subfolder).
 #[tauri::command(async)]
 pub(crate) fn discard_recording_file(app: AppHandle, state: State<'_, Db>, path: String) -> Option<f64> {
@@ -1165,29 +1100,6 @@ pub(crate) fn is_bare_filename(name: &str) -> bool {
 pub(crate) struct DiscardedRecording {
     pub(crate) name: String,
     pub(crate) size: u64,
-}
-
-// The recordings-folder dialog's listing of what sits in the trash waiting out its retention
-// window; same extension filter as video_folder_stats/video_folder_cleanup_preview.
-pub(crate) fn list_discarded_recordings_impl(dir: &str, configured: &Path) -> Vec<DiscardedRecording> {
-    let mut out = Vec::new();
-    if !path_matches_configured_dir(std::path::Path::new(dir), configured) {
-        return out;
-    }
-    let Ok(entries) = fs::read_dir(discard_trash_dir(std::path::Path::new(dir))) else { return out };
-    for e in entries.flatten() {
-        let path = e.path();
-        if !is_video_folder_file(&path) { continue; }
-        let Ok(meta) = e.metadata() else { continue };
-        let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-        out.push(DiscardedRecording { name, size: meta.len() });
-    }
-    out
-}
-
-#[tauri::command(async)]
-pub(crate) fn list_discarded_recordings(state: State<'_, Db>, dir: String) -> Vec<DiscardedRecording> {
-    list_discarded_recordings_impl(&dir, &configured_recording_dir(&state))
 }
 
 pub(crate) fn restore_discarded_recording_impl(dir: &str, name: &str, configured: &Path) -> bool {
@@ -1221,11 +1133,6 @@ pub(crate) fn restore_discarded_recording_impl(dir: &str, name: &str, configured
     true
 }
 
-#[tauri::command(async)]
-pub(crate) fn restore_discarded_recording(state: State<'_, Db>, dir: String, name: String) -> bool {
-    restore_discarded_recording_impl(&dir, &name, &configured_recording_dir(&state))
-}
-
 pub(crate) fn delete_discarded_recording_now_impl(dir: &str, name: &str, configured: &Path) -> bool {
     if !is_bare_filename(name) {
         return false;
@@ -1242,11 +1149,6 @@ pub(crate) fn delete_discarded_recording_now_impl(dir: &str, name: &str, configu
     let _ = fs::remove_file(sidecar_path(&path, KEYS_SIDECAR_EXT));
     let _ = fs::remove_file(sidecar_path(&path, CAM_SIDECAR_EXT));
     fs::remove_file(&path).is_ok()
-}
-
-#[tauri::command(async)]
-pub(crate) fn delete_discarded_recording_now(state: State<'_, Db>, dir: String, name: String) -> bool {
-    delete_discarded_recording_now_impl(&dir, &name, &configured_recording_dir(&state))
 }
 
 // Older builds also kept a trash inside the capture staging folder (<data>/recordings). At
