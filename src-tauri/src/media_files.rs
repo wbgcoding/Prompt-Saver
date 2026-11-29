@@ -1102,9 +1102,10 @@ pub(crate) fn discard_recording_file_in(allowed: &[PathBuf], recording_root: &Pa
         let _ = f.set_modified(SystemTime::now());
     }
     // A discarded recording takes its mic and key-overlay sidecars (if any) with it, best-effort
-    // since most recordings have neither. Both exist only next to an mp4.
+    // since most recordings have neither. Both are written next to an mp4 and stay beside the
+    // take when it is converted to webm or avi, so every video container takes them along.
     if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
-        if ext.eq_ignore_ascii_case("mp4") {
+        if ["mp4", "webm", "avi"].iter().any(|v| ext.eq_ignore_ascii_case(v)) {
             let sidecar = path.with_extension("mic.wav");
             if sidecar.is_file() {
                 let _ = move_file(&sidecar, &dest.with_extension("mic.wav"));

@@ -533,3 +533,18 @@ fn staging_trash_is_left_alone_when_it_is_the_recording_trash() {
     assert!(trash.join("rec-a.mp4").is_file());
     let _ = fs::remove_dir_all(&root);
 }
+
+#[test]
+fn a_converted_take_takes_its_mic_track_into_the_holding_area_too() {
+    let dir = std::env::temp_dir().join(format!("ps-discard-webm-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    for ext in ["webm", "avi"] {
+        let take = dir.join(format!("rec-2026-01-01-00-00-02.{ext}"));
+        fs::write(&take, b"video").unwrap();
+        fs::write(take.with_extension("mic.wav"), b"mic").unwrap();
+        discard_or_remove_take(&take, &dir);
+        assert!(!take.with_extension("mic.wav").exists(), "{ext}: the mic track leaves with the take");
+        let _ = fs::remove_dir_all(dir.join("verworfen"));
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
