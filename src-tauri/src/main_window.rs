@@ -6,6 +6,18 @@ use super::*;
 pub(crate) fn show_main(app: &AppHandle) {
     park_idle_snip_overlay(app);
     crate::rec_bar::rec_hid_forget("main");
+    // A missing window is rebuilt off the calling thread: callers include synchronous commands
+    // and the event loop itself, where a WebView2 window build waits on the very loop it blocks.
+    // The rebuilt window then comes back through this function like an existing one.
+    if app.get_webview_window("main").is_none() {
+        let app2 = app.clone();
+        tauri::async_runtime::spawn(async move {
+            if show_main_seam(None, || build_main_window(&app2)).is_some() {
+                show_main(&app2);
+            }
+        });
+        return;
+    }
     let win = show_main_seam(app.get_webview_window("main"), || build_main_window(app));
     let Some(win) = win else { return };
     // This runs on the event-loop thread (tray click, global shortcut): while a backup
