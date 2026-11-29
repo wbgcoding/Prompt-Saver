@@ -544,3 +544,11 @@ fn removing_from_a_view_strips_every_grid_size_and_adds_no_empty_layout() {
     assert_eq!(view.layouts[&grid_key(3, 1)].get("b"), Some(&[1, 0]));
     assert!(!view.layouts.contains_key(&grid_key(2, 1)), "no empty layout for the current size");
 }
+
+#[test]
+fn a_batch_view_add_keeps_only_ids_the_library_still_has() {
+    let prompts = vec![test_prompt("a"), test_prompt("c")];
+    let ids: Vec<String> = ["c", "gone", "a"].iter().map(|s| s.to_string()).collect();
+    assert_eq!(known_prompt_ids(&prompts, &ids), ["c", "a"]);
+    assert!(known_prompt_ids(&prompts, &[]).is_empty());
+}

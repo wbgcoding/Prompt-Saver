@@ -243,14 +243,18 @@ pub(crate) async fn batch_prompts(
         }
         "addView" | "removeView" => {
             let vid = view_id.unwrap_or_default();
-            apply_view_batch_action(&mut store.settings, &action, &ids, &vid, "", |s| save_settings(&app, s))?;
+            // A stale selection (a prompt deleted meanwhile) must not become a member that holds
+            // a grid cell for good; a removal of a stale id is harmless and stays as asked.
+            let view_ids = if action == "addView" { known_prompt_ids(&store.prompts, &ids) } else { ids.clone() };
+            apply_view_batch_action(&mut store.settings, &action, &view_ids, &vid, "", |s| save_settings(&app, s))?;
         }
         // Both layouts change in the same in-memory settings before the single save, so a failure
         // or crash is seen only before or after the whole move, never midway.
         "moveView" => {
             let to_id = view_id.unwrap_or_default();
             let from_id = from_view_id.unwrap_or_default();
-            apply_view_batch_action(&mut store.settings, &action, &ids, &to_id, &from_id, |s| save_settings(&app, s))?;
+            let view_ids = known_prompt_ids(&store.prompts, &ids);
+            apply_view_batch_action(&mut store.settings, &action, &view_ids, &to_id, &from_id, |s| save_settings(&app, s))?;
         }
         // Adding a tag a prompt already carries, or removing one it never had, just leaves that
         // prompt untouched. Casing follows the library's existing tag (canonical_tags), like the
@@ -310,4 +314,10 @@ pub(crate) async fn batch_prompts(
     }
     rebuild_tray(&app); // One rebuild for the whole batch, not one per prompt
     Ok(settings)
+}
+
+// The ids of a batch that still name a prompt of the library, in their given order.
+pub(crate) fn known_prompt_ids(prompts: &[Prompt], ids: &[String]) -> Vec<String> {
+    let live: std::collections::HashSet<&str> = prompts.iter().map(|p| p.id.as_str()).collect();
+    ids.iter().filter(|id| live.contains(id.as_str())).cloned().collect()
 }
