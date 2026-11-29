@@ -826,3 +826,12 @@ fn only_a_stale_journal_lock_is_taken_over() {
     assert_eq!(leftovers, 0, "the renamed lock is removed too");
     let _ = fs::remove_dir_all(&root);
 }
+
+// A cancel is the user's own doing: the background row ends as done, not as a failure that turns
+// the taskbar icon red.
+#[test]
+fn a_cancelled_background_job_ends_as_done_not_as_an_error() {
+    assert_eq!(bg_op_end_state(&Ok::<(), String>(())), "done");
+    assert_eq!(bg_op_end_state::<()>(&Err("cancelled".to_string())), "done");
+    assert_eq!(bg_op_end_state::<()>(&Err("disk full".to_string())), "error");
+}
