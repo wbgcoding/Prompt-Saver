@@ -486,7 +486,7 @@ pub(super) fn install_language(kind: CapKind, name: &str) -> Result<(), String> 
     // path a same-user process could swap between the prompt and the read.
     let script = format!(
         "{guard}try {{\r\n  Add-WindowsCapability -Online -Name {name} {logargs}\r\n  @{{ ok = $true }} | ConvertTo-Json | Out-File -Encoding utf8 {result}\r\n}} catch {{\r\n  @{{ ok = $false; error = $_.Exception.Message }} | ConvertTo-Json | Out-File -Encoding utf8 {result}\r\n}}\r\n",
-        guard = elevated_target_guard(&dism_temp_dir(), &[&result_path]),
+        guard = elevated_target_guard(&dism_temp_dir(), &[&result_path, &dism_log_path(kind)]),
         name = ps_single_quote(name),
         logargs = dism_log_args(kind),
         result = ps_single_quote(&result_path.to_string_lossy()),
@@ -641,13 +641,16 @@ pub(super) fn classify_elevation_refusal(denied_by_policy: bool) -> ElevationRef
 fn dism_temp_dir() -> PathBuf {
     std::env::temp_dir().join(brand::TEMP_DIR)
 }
+// The log sits at a fixed name, so the elevated scripts' target guard lists it like the result
+// files: a link planted there in advance would otherwise redirect the elevated write.
+pub(super) fn dism_log_path(kind: CapKind) -> PathBuf {
+    dism_temp_dir().join(format!("{}-{}-dism.log", brand::TEMP_PREFIX, kind.slug()))
+}
 pub(super) fn dism_log_args(kind: CapKind) -> String {
-    let dir = dism_temp_dir();
-    let log = dir.join(format!("{}-{}-dism.log", brand::TEMP_PREFIX, kind.slug()));
     format!(
         "-LogPath {} -ScratchDirectory {}",
-        ps_single_quote(&log.to_string_lossy()),
-        ps_single_quote(&dir.to_string_lossy()),
+        ps_single_quote(&dism_log_path(kind).to_string_lossy()),
+        ps_single_quote(&dism_temp_dir().to_string_lossy()),
     )
 }
 
@@ -676,7 +679,7 @@ pub(super) fn elevate_capabilities(kind: CapKind) -> Result<(), String> {
     let _ = fs::remove_file(&tmp_path);
     let script = format!(
         "{guard}try {{\r\n  Get-WindowsCapability -Online -Name \"{filter}\" {logargs} | Select-Object Name, State, Version, DownloadSize, InstallSize | ConvertTo-Json | Out-File -Encoding utf8 {tmp}\r\n}} catch {{\r\n  @{{ error = $_.Exception.Message }} | ConvertTo-Json | Out-File -Encoding utf8 {tmp}\r\n}}\r\nMove-Item -LiteralPath {tmp} -Destination {result} -Force\r\n",
-        guard = elevated_target_guard(&dism_temp_dir(), &[&tmp_path, &result_path]),
+        guard = elevated_target_guard(&dism_temp_dir(), &[&tmp_path, &result_path, &dism_log_path(kind)]),
         filter = kind.filter(),
         logargs = dism_log_args(kind),
         tmp = ps_single_quote(&tmp_path.to_string_lossy()),

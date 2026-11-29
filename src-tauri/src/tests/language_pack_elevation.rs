@@ -227,6 +227,26 @@ fn both_elevated_scripts_start_with_the_target_guard() {
     }
 }
 
+// DISM writes its log at a fixed name in the shared temp folder, so a link planted there ahead of
+// time would redirect an elevated write: the guard of both scripts lists that very path.
+#[test]
+fn both_elevated_scripts_guard_the_dism_log_path() {
+    let src = source!("../ocr.rs");
+    for name in ["pub(super) fn install_language", "pub(super) fn elevate_capabilities"] {
+        let body = src.split(name).nth(1).unwrap();
+        let script = &body[body.find("let script = format!(").unwrap()..];
+        let script = &script[..script.find("run_elevated_script").unwrap()];
+        let guard_call = &script[script.find("elevated_target_guard(").unwrap()..];
+        let guard_call = &guard_call[..guard_call.find('\n').unwrap()];
+        assert!(script.contains("{logargs}"), "{name}: the script passes the log to DISM");
+        assert!(guard_call.contains("dism_log_path("), "{name}: the guard lists the log path");
+    }
+    for kind in [ocr::CapKind::Ocr, ocr::CapKind::Speech] {
+        let log = ocr::dism_log_path(kind).to_string_lossy().to_string();
+        assert!(ocr::dism_log_args(kind).contains(&log), "the log DISM writes is the one the guard lists");
+    }
+}
+
 // A plain account that Windows refuses the capability listing is an expected state: the script's
 // marker, the HRESULT and the message in English and German all count, any other failure stays
 // a logged fault.
