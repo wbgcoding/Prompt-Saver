@@ -27,10 +27,14 @@ fn moving_snapshots_carries_only_snapshot_folders() {
     diff_writes_common::fake_snapshot(&old, "2026-01-02_10-00-00");
     fs::write(old.join("notes.txt"), b"mine").unwrap();
     fs::create_dir_all(old.join("not a snapshot")).unwrap();
+    fs::create_dir_all(old.join("2024")).unwrap();
+    fs::write(old.join("2024").join("photo.txt"), b"mine").unwrap();
 
     let outcome = move_snapshots(&old, &new);
 
     assert_eq!((outcome.moved, outcome.left), (2, 0));
+    assert!(old.join("2024").join("photo.txt").exists(), "an all-digit folder of the user stays where it is");
+    assert!(!new.join("2024").exists());
     assert!(new.join("2026-01-01_10-00-00").join(BACKUP_DB_GZ).exists());
     assert!(new.join("2026-01-02_10-00-00").join(BACKUP_DB_GZ).exists());
     assert!(!old.join("2026-01-01_10-00-00").exists(), "a moved snapshot leaves the old folder");

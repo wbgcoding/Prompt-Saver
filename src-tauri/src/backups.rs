@@ -278,7 +278,7 @@ pub(crate) fn move_snapshots(old: &std::path::Path, new: &std::path::Path) -> Sn
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
         let src = entry.path();
-        if !valid_backup_name(&name) || !entry.file_type().map(|t| t.is_dir()).unwrap_or(false) {
+        if !is_snapshot_dir(&entry) {
             continue;
         }
         let dest = new.join(&name);
