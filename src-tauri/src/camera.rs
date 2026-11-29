@@ -318,8 +318,11 @@ pub fn abandoned_marker_path(output_path: &Path) -> PathBuf {
     output_path.with_extension("abandoned")
 }
 
+// A kept take's alignment sidecar is protected through its video's marker as well.
 pub fn is_kept_abandoned(path: &Path) -> bool {
-    path.extension().is_some_and(|e| e == "abandoned") || abandoned_marker_path(path).is_file()
+    path.extension().is_some_and(|e| e == "abandoned")
+        || abandoned_marker_path(path).is_file()
+        || sidecar_video_path(path).is_some_and(|v| abandoned_marker_path(&v).is_file())
 }
 
 // Releases the session WITHOUT touching the file: used when the page knows a
