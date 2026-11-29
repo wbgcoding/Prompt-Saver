@@ -708,7 +708,8 @@ pub(crate) async fn ocr_index_backfill(app: AppHandle, state: State<'_, Db>) -> 
     let mut done = 0usize;
     for id in ids {
         if OCR_INDEX_CANCEL.load(Ordering::SeqCst) {
-            push_bg_op(&app, "ocr-index", "ocr-index", "error", None, None);
+            // A cancel is the user's own doing, not a failure (the taskbar icon would turn red).
+            push_bg_op(&app, "ocr-index", "ocr-index", "done", None, None);
             return Ok(done);
         }
         let image = {
