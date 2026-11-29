@@ -665,3 +665,29 @@ fn a_failed_pointer_write_leaves_no_new_backup_behind() {
     assert_eq!(std::fs::read_to_string(canonical.join(DEMO_POINTER_BACKUP)).unwrap(), custom.to_string_lossy());
     let _ = std::fs::remove_dir_all(&canonical);
 }
+
+// Leaving demo mode with a redirect that cannot be removed is a refusal, not a silent stay in demo
+// mode that also throws away the record of what came before.
+#[test]
+#[cfg(windows)]
+fn leaving_demo_mode_reports_a_redirect_that_cannot_be_removed() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let canonical = std::env::temp_dir().join(format!("{}-test-demo-exit-fails", brand::SLUG));
+    let _ = std::fs::remove_dir_all(&canonical);
+    std::fs::create_dir_all(&canonical).unwrap();
+    enter_demo_mode(&canonical, None).unwrap();
+
+    // Readable but not deletable.
+    let held = std::fs::OpenOptions::new().read(true).share_mode(1).open(canonical.join("datapath")).unwrap();
+    assert!(exit_demo_mode(&canonical).is_err());
+    assert!(canonical.join(DEMO_POINTER_BACKUP).exists(), "the record of the earlier state stays until the redirect is gone");
+
+    // The same refusal when the backup is gone and the redirect still names the demo folder.
+    std::fs::remove_file(canonical.join(DEMO_POINTER_BACKUP)).unwrap();
+    assert!(exit_demo_mode(&canonical).is_err());
+
+    drop(held);
+    exit_demo_mode(&canonical).unwrap();
+    assert!(!canonical.join("datapath").exists());
+    let _ = std::fs::remove_dir_all(&canonical);
+}
