@@ -150,8 +150,8 @@ fn adopting_checks_and_swaps_under_one_store_lock() {
     let body = &body[..body.find("\n}\n").unwrap()];
     let adopt = &body[body.find("if adopt {").unwrap()..body.find("if remember {").unwrap()];
     assert_eq!(adopt.matches("lock(&state)").count(), 1, "one acquisition for check and swap");
-    assert!(adopt.find("lock(&state)").unwrap() < adopt.find("store_has_no_real_prompts").unwrap());
-    assert!(adopt.find("store_has_no_real_prompts").unwrap() < adopt.find("copy_live_store_files").unwrap());
+    assert!(adopt.find("lock(&state)").unwrap() < adopt.find("takeover_store_empty").unwrap());
+    assert!(adopt.find("takeover_store_empty").unwrap() < adopt.find("copy_live_store_files").unwrap());
     assert!(adopt.find("copy_live_store_files").unwrap() < adopt.find("*store = fresh").unwrap());
 }
 
