@@ -375,10 +375,8 @@ fn move_file_copies_only_after_a_cross_device_rename_error() {
 #[test]
 fn the_discard_and_sweep_commands_run_off_the_main_thread() {
     let media = source!("../media_files.rs");
-    for name in ["discard_recording_file"] {
-        let at = media.find(&format!("pub(crate) fn {name}(")).unwrap();
-        assert!(media[..at].trim_end().ends_with("#[tauri::command(async)]"), "{name} must be an async command");
-    }
+    let at = media.find("pub(crate) fn discard_recording_file(").unwrap();
+    assert!(media[..at].trim_end().ends_with("#[tauri::command(async)]"), "discard_recording_file must be an async command");
     let prompts = prompts_source();
     let at = prompts.find("pub(crate) fn sweep_discarded_recordings_now(").unwrap();
     assert!(prompts[..at].trim_end().ends_with("#[tauri::command(async)]"));

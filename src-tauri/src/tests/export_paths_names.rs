@@ -185,8 +185,8 @@ fn export_media_needs_the_attachment_trust() {
     assert!(!check(&[&stranger], &[], &none), "a pick grants only that file");
     let stored: HashSet<String> = [crate::asset_scope::stored_key(&stored_file)].into_iter().collect();
     assert!(check(&[&stored_file], &[], &stored), "a stored attachment passes");
-    assert!(check(&[&vetted_file], &[vetted_file.clone()], &none), "a file the saved editor state vetted passes");
-    assert!(!check(&[&stranger], &[vetted_file.clone()], &none), "the vetted list names files, not folders");
+    assert!(check(&[&vetted_file], std::slice::from_ref(&vetted_file), &none), "a file the saved editor state vetted passes");
+    assert!(!check(&[&stranger], std::slice::from_ref(&vetted_file), &none), "the vetted list names files, not folders");
     let _ = fs::remove_dir_all(&base);
 }
 
