@@ -641,3 +641,27 @@ fn forwarded_start_arguments_pick_the_notice_and_survive_the_pipe_form() {
     }
     assert_eq!(cli::demo_request_flag(None), None);
 }
+
+// A pointer write that fails must not leave the backup this call made behind: a stale backup is
+// never refreshed, and leaving demo mode would restore a folder the user has long since moved on from.
+#[test]
+#[cfg(windows)]
+fn a_failed_pointer_write_leaves_no_new_backup_behind() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let canonical = std::env::temp_dir().join(format!("{}-test-demo-flip-fails", brand::SLUG));
+    let _ = std::fs::remove_dir_all(&canonical);
+    std::fs::create_dir_all(&canonical).unwrap();
+    let custom = canonical.join("elsewhere");
+    std::fs::write(canonical.join("datapath"), custom.to_string_lossy().as_bytes()).unwrap();
+    let demo = canonical.join(DEMO_SUBFOLDER);
+
+    // Readable (the backup copy works) but neither replaceable nor writable.
+    let held = std::fs::OpenOptions::new().read(true).share_mode(1).open(canonical.join("datapath")).unwrap();
+    assert!(flip_pointer_to_demo(&canonical, &demo).is_err());
+    assert!(!canonical.join(DEMO_POINTER_BACKUP).exists(), "a backup made by a failed flip must not stay");
+
+    drop(held);
+    flip_pointer_to_demo(&canonical, &demo).unwrap();
+    assert_eq!(std::fs::read_to_string(canonical.join(DEMO_POINTER_BACKUP)).unwrap(), custom.to_string_lossy());
+    let _ = std::fs::remove_dir_all(&canonical);
+}
