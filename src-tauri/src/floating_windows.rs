@@ -83,6 +83,17 @@ pub(crate) fn open_floating(app: &AppHandle, prompt: &Prompt, taken: &mut Vec<Re
             }
             _ => {}
         });
+    } else if let Err(e) = win {
+        append_crash_log(&format!("floating button window could not be built: {e}"));
+        // A pin saved a moment ago for a window that never came up would show the prompt as
+        // pinned with nothing on screen; an older pin stays, so the next sync tries again.
+        if is_new {
+            let state: State<Db> = app.state();
+            let mut store = lock(&state);
+            if store.settings.floating.remove(&prompt.id).is_some() {
+                save_settings(app, &store.settings);
+            }
+        }
     }
 }
 
