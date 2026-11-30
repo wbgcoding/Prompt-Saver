@@ -349,6 +349,20 @@ fn request_stop_takes_the_queue_lock_before_it_stores_the_flag() {
 
 // Structural: WGC sends a frame only when the picture changes, so a take without audio resends
 // its last frame at the stop time before the file is closed, else a still ending is cut short.
+// Structural: the window's own size tier has no placement, so the handler must be told the target
+// kind itself, or closing that window would end the take with a "source lost" notice.
+#[test]
+fn the_capture_handler_knows_a_window_target_without_a_placement() {
+    let rec = source!("../recording.rs");
+    let handler = rec.split("impl GraphicsCaptureApiHandler for RecHandler").nth(1).unwrap().split("\n}\n").next().unwrap();
+    assert!(handler.contains("note_capture_source_lost(&self.shared, self.window_target)"));
+    assert!(!handler.contains("self.placement.is_some()"), "a missing placement does not mean a monitor target");
+    let start = rec.split("fn start_inner(").nth(1).unwrap();
+    assert!(start.contains("matches!(target, RecTarget::Window(_))"), "a started take flags a window target");
+    let switch = rec.split("fn begin_switch_target(").nth(1).unwrap();
+    assert!(switch.contains("Some(first_frame.clone()), true,"), "a switch only targets windows");
+}
+
 #[test]
 fn a_take_without_audio_resends_its_last_frame_before_it_closes() {
     let rec = source!("../recording.rs");

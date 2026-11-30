@@ -177,6 +177,9 @@ pub(crate) struct RecHandler {
     // it, silently ending capture.
     enc_size: (u32, u32),
     placement: Option<WindowPlacement>,
+    // The target is a window, whichever canvas tier it records on: the tier without live
+    // placement has no `placement` either, but its closing is still the control bar's to handle.
+    window_target: bool,
     // Set only on the handler a live target switch just started, flipped once its first frame
     // is pushed, so the switch can wait for it before closing the old handler without losing
     // anything at the seam. None for every ordinary handler.
@@ -187,13 +190,14 @@ impl GraphicsCaptureApiHandler for RecHandler {
         Arc<RecordClock>, Arc<RecFeederShared>, Option<(u32, u32, u32, u32)>, (u32, u32),
         Option<(isize, (i32, i32), Arc<UsedAreaTracker>)>,
         Option<Arc<AtomicBool>>,
+        bool,
     );
     type Error = RecError;
 
     fn new(ctx: Context<Self::Flags>) -> Result<Self, Self::Error> {
-        let (clock, shared, crop, enc_size, placement, first_frame_signal) = ctx.flags;
+        let (clock, shared, crop, enc_size, placement, first_frame_signal, window_target) = ctx.flags;
         let placement = placement.map(|(hwnd, canvas_origin, used_area)| WindowPlacement { hwnd, canvas_origin, used_area });
-        Ok(Self { clock, shared, crop, enc_size, placement, first_frame_signal })
+        Ok(Self { clock, shared, crop, enc_size, placement, window_target, first_frame_signal })
     }
 
     fn on_frame_arrived(
@@ -254,7 +258,7 @@ impl GraphicsCaptureApiHandler for RecHandler {
     fn on_closed(&mut self) -> Result<(), Self::Error> {
         // A window target is watched by the control bar, and a live switch closes its old
         // handler on purpose; only a monitor or region source going away ends here.
-        note_capture_source_lost(&self.shared, self.placement.is_some());
+        note_capture_source_lost(&self.shared, self.window_target);
         Ok(())
     }
 }
@@ -953,7 +957,10 @@ fn start_inner(
         (true, RecTarget::Window(hwnd)) => Some((hwnd, canvas.origin, used_area.clone().unwrap())),
         _ => None,
     };
-    let flags = (clock.clone(), shared.clone(), crop, (width, height), placement_flags, None);
+    let flags = (
+        clock.clone(), shared.clone(), crop, (width, height), placement_flags, None,
+        matches!(target, RecTarget::Window(_)),
+    );
     let control = match resolve_capture_item(target)? {
         CaptureItem::Monitor(m) => {
             let settings = Settings::new(
@@ -1063,7 +1070,7 @@ pub fn begin_switch_target(session: &RecSession, new_hwnd: isize, new_monitor: O
     let first_frame = Arc::new(AtomicBool::new(false));
     let flags = (
         session.clock.clone(), session.shared.clone(), None, session.canvas_size,
-        Some((new_hwnd, canvas_origin, used_area)), Some(first_frame.clone()),
+        Some((new_hwnd, canvas_origin, used_area)), Some(first_frame.clone()), true,
     );
     let settings = Settings::new(
         w, cursor, DrawBorderSettings::Default, SecondaryWindowSettings::Default,
