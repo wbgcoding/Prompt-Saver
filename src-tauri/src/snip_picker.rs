@@ -39,7 +39,23 @@ pub(crate) fn rgb_to_hex(r: u8, g: u8, b: u8) -> String {
 // memory for the session, mirrored into state["pickHistory"] (comma-joined hex) so it
 // survives a restart.
 pub(crate) const PICK_HISTORY_DEFAULT: usize = 5;
-pub(crate) static PICK_HISTORY: Mutex<Vec<[u8; 3]>> = Mutex::new(Vec::new());
+#[cfg(not(test))]
+static PICK_HISTORY: Mutex<Vec<[u8; 3]>> = Mutex::new(Vec::new());
+
+#[cfg(not(test))]
+pub(crate) fn pick_history_list() -> &'static Mutex<Vec<[u8; 3]>> {
+    &PICK_HISTORY
+}
+
+// Every test thread gets its own list: the tests that import or reset settings reload the history
+// from a parallel thread, which would otherwise empty it under a test that is reading it.
+#[cfg(test)]
+pub(crate) fn pick_history_list() -> &'static Mutex<Vec<[u8; 3]>> {
+    thread_local! {
+        static HISTORY: &'static Mutex<Vec<[u8; 3]>> = Box::leak(Box::new(Mutex::new(Vec::new())));
+    }
+    HISTORY.with(|h| *h)
+}
 
 // The user-configurable cap (expert value `pickHistoryN`, 0 = history off).
 pub(crate) fn pick_history_max(settings: &Settings) -> usize {
@@ -58,7 +74,7 @@ pub(crate) fn hex_to_rgb(hex: &str) -> Option<[u8; 3]> {
 
 // Push a pick, newest first, skipping a repeat of the entry already on top.
 pub(crate) fn record_pick(rgb: [u8; 3], max: usize) {
-    let mut hist = PICK_HISTORY.lock().unwrap_or_else(|e| e.into_inner());
+    let mut hist = pick_history_list().lock().unwrap_or_else(|e| e.into_inner());
     if hist.first() == Some(&rgb) {
         return;
     }
@@ -67,7 +83,7 @@ pub(crate) fn record_pick(rgb: [u8; 3], max: usize) {
 }
 
 pub(crate) fn pick_history_hex() -> Vec<String> {
-    PICK_HISTORY
+    pick_history_list()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .iter()
@@ -78,7 +94,7 @@ pub(crate) fn pick_history_hex() -> Vec<String> {
 // One-time load from the persisted mirror: called once when the store loads.
 pub(crate) fn load_pick_history(settings: &Settings) {
     let max = pick_history_max(settings);
-    let mut hist = PICK_HISTORY.lock().unwrap_or_else(|e| e.into_inner());
+    let mut hist = pick_history_list().lock().unwrap_or_else(|e| e.into_inner());
     hist.clear();
     if let Some(saved) = settings.state_text("pickHistory") {
         hist.extend(saved.split(',').filter_map(hex_to_rgb));

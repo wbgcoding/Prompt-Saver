@@ -4,7 +4,7 @@ use super::prompts_voice_common::*;
 #[test]
 fn record_pick_keeps_five_newest_and_skips_a_repeat() {
     let _serial = PICK_HISTORY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    PICK_HISTORY.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    pick_history_list().lock().unwrap_or_else(|e| e.into_inner()).clear();
     for i in 1..=6u8 {
         record_pick([i, 0, 0], PICK_HISTORY_DEFAULT);
     }
@@ -22,13 +22,13 @@ fn record_pick_keeps_five_newest_and_skips_a_repeat() {
 #[test]
 fn pick_history_persists_across_a_reload_and_respects_a_lowered_cap() {
     let _serial = PICK_HISTORY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    PICK_HISTORY.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    pick_history_list().lock().unwrap_or_else(|e| e.into_inner()).clear();
     let mut s = Settings::default();
     record_pick([1, 0, 0], pick_history_max(&s));
     record_pick([2, 0, 0], pick_history_max(&s));
     s.state.insert("pickHistory".to_string(), serde_json::Value::String(pick_history_hex().join(",")));
     // Simulate a restart: clear the in-memory list, reload from the mirror.
-    PICK_HISTORY.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    pick_history_list().lock().unwrap_or_else(|e| e.into_inner()).clear();
     load_pick_history(&s);
     assert_eq!(pick_history_hex(), vec!["#020000", "#010000"]);
     // Lowering the cap below the stored count trims on the next load.
@@ -245,4 +245,21 @@ fn several_instances_need_the_environment_variable_set_to_one() {
     assert!(early_allow_multiple_instances());
     unsafe { std::env::remove_var(ALLOW_MULTI_ENV) };
     assert!(!early_allow_multiple_instances());
+}
+
+// The list is per thread in tests, so a parallel test that reloads the history cannot empty it
+// under a reader.
+#[test]
+fn the_pick_history_of_one_test_thread_is_not_seen_by_another() {
+    let _serial = PICK_HISTORY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    record_pick([9, 0, 0], PICK_HISTORY_DEFAULT);
+    assert!(pick_history_hex().contains(&"#090000".to_string()));
+    let other = std::thread::spawn(|| {
+        load_pick_history(&Settings::default());
+        pick_history_hex()
+    })
+    .join()
+    .unwrap();
+    assert!(other.is_empty());
+    assert!(pick_history_hex().contains(&"#090000".to_string()), "another thread's reload leaves it alone");
 }
