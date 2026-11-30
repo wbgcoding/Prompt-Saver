@@ -51,3 +51,11 @@ fn an_adopted_data_folder_is_loaded_with_saves_refused() {
     assert!(adopted.contains("swap_in_fresh_store("), "the reload must refuse saves while it builds the store");
     assert!(!adopted.contains("*store = fresh"), "a hand-rolled swap leaves a window for a stale save");
 }
+
+#[test]
+fn the_sound_switch_is_read_without_waiting_for_the_store() {
+    let src = source(include_str!("../stop_tone.rs"));
+    let body = fn_body(&src, "voice_sounds_on");
+    assert!(body.contains("try_lock_ignoring_poison"), "the audio loop must not wait for the store");
+    assert!(!body.contains(".lock()"), "a blocking lock stalls dictation while a backup runs");
+}

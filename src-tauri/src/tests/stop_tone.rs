@@ -63,3 +63,17 @@ fn the_sounds_are_valid_wav_files() {
         assert_eq!((rate, mono.len()), (44_100, 6_174));
     }
 }
+
+#[test]
+fn a_busy_store_never_stalls_the_switch_read() {
+    use std::sync::atomic::AtomicBool;
+    let last = AtomicBool::new(true);
+    // Nothing read yet and the store is busy: the default (on).
+    assert!(sounds_on_from(None, &last));
+    // A read that found the switch off is remembered ...
+    assert!(!sounds_on_from(Some(false), &last));
+    // ... and answers while the store is held by a long backup or import.
+    assert!(!sounds_on_from(None, &last));
+    assert!(sounds_on_from(Some(true), &last));
+    assert!(sounds_on_from(None, &last));
+}

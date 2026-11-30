@@ -26,12 +26,34 @@ pub(crate) fn voice_sounds_enabled(flags: &std::collections::HashMap<String, boo
     flags.get("voiceSounds") != Some(&false)
 }
 
-// Read at the moment a sound would play, so the switch takes effect without a restart.
+// The switch as last read from the store: on until a read finds it off.
+static LAST_SOUNDS_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+// A fresh read of the switch (None while the store is busy) updates the remembered value; a busy
+// store answers with the last one, so the caller never waits.
+pub(crate) fn sounds_on_from(read: Option<bool>, last: &std::sync::atomic::AtomicBool) -> bool {
+    use std::sync::atomic::Ordering::Relaxed;
+    match read {
+        Some(on) => {
+            last.store(on, Relaxed);
+            on
+        }
+        None => last.load(Relaxed),
+    }
+}
+
+// Read at the moment a sound would play, so the switch takes effect without a restart. Never
+// waits for the store: the dictation audio loop calls this, and a backup or import holding the
+// store for a long run would stall the loop until its capture queue dropped what was said.
 fn voice_sounds_on(app: &tauri::AppHandle) -> bool {
     use tauri::Manager;
-    app.try_state::<crate::Db>()
-        .map(|s| voice_sounds_enabled(&s.lock().unwrap_or_else(|e| e.into_inner()).settings.ui_flags))
-        .unwrap_or(true)
+    let read = app.try_state::<crate::Db>().map(|s| {
+        crate::try_lock_ignoring_poison(&s).map(|store| voice_sounds_enabled(&store.settings.ui_flags))
+    });
+    match read {
+        Some(read) => sounds_on_from(read, &LAST_SOUNDS_ON),
+        None => true,
+    }
 }
 
 // A soft pop as 16-bit mono samples: a sine whose pitch slides from `from` to `to` during the
