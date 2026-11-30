@@ -1,4 +1,5 @@
 use super::*;
+use super::prompts_voice_common::PICK_HISTORY_LOCK;
 
 // ---- Rotating prompts ----
 // "Kopierfehler ⇒ kein Commit" is not tested here: it is a one-line structural
@@ -863,6 +864,7 @@ fn a_settings_import_clamps_the_numbers_it_brings() {
 #[test]
 fn an_import_refreshes_the_close_handlers_tray_setting() {
     let _serial = SETTINGS_LOCK_TEST.lock().unwrap_or_else(|e| e.into_inner());
+    let _pick = PICK_HISTORY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     for (before, after) in [(true, false), (false, true)] {
         let mut store = Store {
             prompts: vec![sync_test_prompt()],

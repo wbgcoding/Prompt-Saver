@@ -1,5 +1,6 @@
 use super::*;
 use std::collections::HashSet;
+use super::prompts_voice_common::PICK_HISTORY_LOCK;
 
 fn prompt_with(file: &str, icon: &str) -> Prompt {
     Prompt { file_path: file.to_string(), icon_path: icon.to_string(), ..Default::default() }
@@ -608,6 +609,7 @@ fn a_full_restore_marks_foreign_attachment_paths_untrusted() {
 // settings replacement of a full restore.
 #[test]
 fn a_restore_keeps_local_marks_and_a_settings_only_restore_marks_nothing() {
+    let _pick = PICK_HISTORY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let base = scratch_dir("scope", "restore-scope");
     let foreign = touch(&base.join("Documents").join("secret.pdf"));
     let mut store = empty_store();
