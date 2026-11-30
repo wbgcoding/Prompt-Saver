@@ -347,6 +347,18 @@ fn request_stop_takes_the_queue_lock_before_it_stores_the_flag() {
     assert!(lock < store, "the flag has to be stored under the queue lock");
 }
 
+// Structural: WGC sends a frame only when the picture changes, so a take without audio resends
+// its last frame at the stop time before the file is closed, else a still ending is cut short.
+#[test]
+fn a_take_without_audio_resends_its_last_frame_before_it_closes() {
+    let rec = source!("../recording.rs");
+    let video_only = rec.split("fn feeder_loop(").nth(1).unwrap().split("\n}\n").next().unwrap();
+    assert!(video_only.starts_with("shared: Arc<RecFeederShared>, mut encoder: VideoEncoder, clock: Arc<RecordClock>)"));
+    let resend = video_only.find("clock.now_ticks()").expect("the final resend is stamped with the take clock");
+    let finish = video_only.find("encoder.finish()").expect("the feeder closes the file");
+    assert!(resend < finish, "the last frame goes out before finish()");
+}
+
 #[test]
 fn the_heal_tick_resets_the_reused_rec_bar_page_after_showing_it() {
     let bar = source!("../rec_bar.rs");

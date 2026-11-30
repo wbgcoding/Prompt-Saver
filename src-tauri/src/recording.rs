@@ -307,11 +307,16 @@ pub struct AudioConfig {
     pub kbps: u32,
 }
 
-fn feeder_loop(shared: Arc<RecFeederShared>, mut encoder: VideoEncoder) {
+fn feeder_loop(shared: Arc<RecFeederShared>, mut encoder: VideoEncoder, clock: Arc<RecordClock>) {
     // During a live target switch the old and new capture push for a moment, each stamping its
     // frame before its own copy work, so the queue can hold an older stamp behind a newer one,
     // which the encoder must never see.
     let mut last_sent: Option<i64> = None;
+    // WGC delivers a frame only when the surface changes and the video samples carry no
+    // duration, so a still ending would cut the track at the last changed frame. The last frame
+    // is resent once at the stop time to keep the track as long as the take.
+    let mut last_frame: Option<Vec<u8>> = None;
+    let mut failed = false;
     while let Some(item) = shared.pop_or_stop() {
         if last_sent.is_none() {
             note_first_video_frame(&shared);
@@ -321,7 +326,16 @@ fn feeder_loop(shared: Arc<RecFeederShared>, mut encoder: VideoEncoder) {
             append_crash_log(&format!("recording: send_frame_buffer failed: {e}"));
             shared.set_encode_error(e.to_string());
             shared.request_stop(); // further frames would just fail the same way
+            failed = true;
             break;
+        }
+        last_frame = Some(item.bytes);
+    }
+    if let (false, Some(bytes)) = (failed, &last_frame) {
+        let ts = strictly_increasing_ts(&mut last_sent, clock.now_ticks());
+        if let Err(e) = encoder.send_frame_buffer(bytes, ts) {
+            append_crash_log(&format!("recording: send_frame_buffer (final hold) failed: {e}"));
+            shared.set_encode_error(e.to_string());
         }
     }
     if let Err(e) = encoder.finish() {
@@ -910,9 +924,10 @@ fn start_inner(
             .map_err(|e| e.to_string())?
     } else {
         let shared2 = shared.clone();
+        let clock2 = clock.clone();
         thread::Builder::new()
             .name("rec-feeder".into())
-            .spawn(move || feeder_loop(shared2, encoder))
+            .spawn(move || feeder_loop(shared2, encoder, clock2))
             .map_err(|e| e.to_string())?
     });
 
