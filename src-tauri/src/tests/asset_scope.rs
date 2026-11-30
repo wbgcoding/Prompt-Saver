@@ -309,8 +309,10 @@ fn an_edit_state_table_without_the_vetted_column_is_upgraded_in_place() {
         "CREATE TABLE edit_state(id TEXT PRIMARY KEY, kind TEXT NOT NULL, target TEXT NOT NULL, size INTEGER NOT NULL, mtime INTEGER NOT NULL, ops TEXT NOT NULL, updated_at INTEGER NOT NULL);",
     )
     .unwrap();
-    crate::drafts::edit_state_write(&conn, "video", "E:/a/b.mp4", 1, 2, "{\"v\":1}", 5).unwrap_or(());
+    crate::drafts::edit_state_write(&conn, "video", "E:/a/b.mp4", 1, 2, "{\"v\":1}", 5).unwrap();
     assert!(crate::store::db_conn_init_schema(&conn), "the schema pass succeeds on the old table");
+    let rows: i64 = conn.query_row("SELECT COUNT(*) FROM edit_state", [], |r| r.get(0)).unwrap();
+    assert_eq!(rows, 1, "the upgrade keeps the saved row");
     let has: bool = conn.prepare("SELECT 1 FROM pragma_table_info('edit_state') WHERE name = 'vetted'").unwrap().exists([]).unwrap();
     assert!(has, "the column was added");
     assert!(crate::drafts::edit_state_vetted_read(&conn, "video", "E:/a/b.mp4").is_none(), "an old row keeps the old rule");
