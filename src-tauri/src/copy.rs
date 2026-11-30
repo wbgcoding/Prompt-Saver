@@ -542,6 +542,15 @@ pub(crate) fn history_max_age(settings: &Settings) -> Option<u64> {
 // with the retention-window cutoff: the two limits `db_trim_copy` always applies
 // together. One place for both, so startup trimming and live recording can't drift.
 pub(crate) fn history_cap_and_cutoff(settings: &Settings) -> (usize, Option<u64>) {
+    history_cap_and_cutoff_for(settings, SETTINGS_LOCKED.load(Ordering::Relaxed))
+}
+
+// While the settings row is unreadable the defaults stand in for the user's limits, so nothing
+// may be trimmed under them: the ceiling and no age cutoff apply until the row reads again.
+pub(crate) fn history_cap_and_cutoff_for(settings: &Settings, settings_locked: bool) -> (usize, Option<u64>) {
+    if settings_locked {
+        return (COPY_HISTORY_MAX, None);
+    }
     let cap = ui_value(settings, "historyMax").min(COPY_HISTORY_MAX as f64) as usize;
     let cutoff = history_max_age(settings).map(|age| now_secs().saturating_sub(age));
     (cap, cutoff)
