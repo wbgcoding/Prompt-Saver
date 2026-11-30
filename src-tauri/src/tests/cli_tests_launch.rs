@@ -1,4 +1,5 @@
 use super::*;
+use std::os::windows::process::CommandExt;
 
 // ---- the pipe server is created inside the runtime, never beside it ----
 
@@ -67,6 +68,7 @@ fn process_identity_check_recognises_this_process_and_rejects_a_foreign_exe() {
 
     let mut child = std::process::Command::new("cmd.exe")
         .args(["/c", "ping -n 20 127.0.0.1 >nul"])
+        .creation_flags(0x0800_0000)
         .spawn()
         .expect("a child process to compare against");
     let (child_user, child_exe) = process_identity_check(child.id());
@@ -88,6 +90,7 @@ fn forwarding_needs_a_known_same_user_pipe_owner() {
 fn terminating_a_process_waits_until_it_is_really_gone() {
     let mut child = std::process::Command::new("cmd.exe")
         .args(["/c", "ping -n 60 127.0.0.1 >nul"])
+        .creation_flags(0x0800_0000)
         .spawn()
         .expect("a child process to end");
     let pid = child.id();
@@ -107,6 +110,7 @@ fn terminating_a_process_waits_until_it_is_really_gone() {
     // A foreign executable is left alone, judged on the handle that would have ended it.
     let mut other = std::process::Command::new("cmd.exe")
         .args(["/c", "ping -n 20 127.0.0.1 >nul"])
+        .creation_flags(0x0800_0000)
         .spawn()
         .expect("a second child process");
     let verdict = take_over_hung_instance(other.id());
