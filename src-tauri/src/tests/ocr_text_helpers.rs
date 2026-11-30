@@ -378,6 +378,14 @@ fn ocr_data_url_decode_accepts_a_picture_and_refuses_the_rest() {
     assert_eq!(ocr_decode_data_url("").map(|i| i.width()), unsupported);
     assert_eq!(ocr_decode_data_url("data:image/png;base64,AAA").map(|i| i.width()), unsupported);
     assert_eq!(ocr_decode_data_url("data:text/plain;base64,aGVsbG8=").map(|i| i.width()), unsupported);
-    let oversized = format!("data:image/png;base64,{}", "A".repeat(MAX_OCR_IMAGE_BYTES as usize));
+    // A real picture followed by zero bytes (the PNG decoder stops at its end marker): it
+    // decodes fine, so only the size ceiling can refuse it.
+    let real = real_png_data_url();
+    let mut png = data_url_bytes(&real);
+    while png.len() % 3 != 0 {
+        png.push(0);
+    }
+    let oversized = format!("data:image/png;base64,{}{}", base64_encode(&png), "A".repeat(MAX_OCR_IMAGE_BYTES as usize));
+    assert!(oversized.len() as u64 > MAX_OCR_IMAGE_BYTES);
     assert_eq!(ocr_decode_data_url(&oversized).map(|i| i.width()), unsupported);
 }
