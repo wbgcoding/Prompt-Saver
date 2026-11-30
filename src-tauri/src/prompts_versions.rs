@@ -144,10 +144,10 @@ pub(crate) async fn restore_version(app: AppHandle, state: State<'_, Db>, versio
         }
     };
     if let Some((_, stored)) = &restored {
-        let _ = app.emit("prompt-updated", stored.clone());
+        let _ = app.emit("prompt-updated", window_prompt(stored.clone()));
         rebuild_tray(&app);
     }
-    Ok(restored.map(|(opened, _)| opened))
+    Ok(restored.map(|(opened, _)| window_prompt(opened)))
 }
 
 // The prompt "restore as new" builds from a version snapshot. Name and text/variants come

@@ -117,6 +117,40 @@ fn image_text_matches_finds_a_case_insensitive_substring_and_skips_empty_queries
     assert!(image_text_matches(&prompts, true, "zzz-no-such-word", None).is_empty());
 }
 
+#[test]
+fn window_prompt_drops_only_the_picture_text() {
+    let mut p = image_text_prompt("a", "invoice total due friday");
+    p.name = "Invoice".into();
+    p.text = "body".into();
+    let shown = window_prompt(p.clone());
+    assert!(shown.image_text.is_empty());
+    p.image_text.clear();
+    assert_eq!(serde_json::to_value(&shown).unwrap(), serde_json::to_value(&p).unwrap());
+}
+
+// The picture text never reaches a window: every command that hands a whole Prompt to the
+// caller, and every prompt-updated emit, passes it through window_prompt. These commands need
+// a running app, so the check reads their source.
+#[test]
+fn every_whole_prompt_sent_to_a_window_goes_through_window_prompt() {
+    let crud = source!("../prompts_crud.rs");
+    let versions = source!("../prompts_versions.rs");
+    let get = fn_body(&crud, "pub(crate) async fn get_prompt(");
+    assert!(get.contains("window_prompt(p.clone())"), "get_prompt returns the stored prompt");
+    let add = fn_body(&crud, "pub(crate) async fn add_prompt(");
+    assert!(add.contains("Ok(window_prompt(fresh.clone()))") && add.contains("Ok(window_prompt(prompt))"), "add_prompt returns the new prompt");
+    let update = fn_body(&crud, "pub(crate) async fn update_prompt(");
+    assert!(update.contains("app.emit(\"prompt-updated\", window_prompt(p.clone()))"), "update_prompt emits the stored prompt");
+    let restore = fn_body(&versions, "pub(crate) async fn restore_version(");
+    assert!(restore.contains("app.emit(\"prompt-updated\", window_prompt(stored.clone()))"), "restore_version emits the stored prompt");
+    assert!(restore.contains("window_prompt(opened)"), "restore_version returns the opened copy");
+    for (name, src) in [("prompts_crud.rs", &crud), ("prompts_versions.rs", &versions)] {
+        for line in src.lines().filter(|l| l.contains("\"prompt-updated\"")) {
+            assert!(line.contains("window_prompt("), "{name} emits a prompt without window_prompt: {line}");
+        }
+    }
+}
+
 // import_prompts refuses a file that changed since preview_import hashed
 // it (the real gate is a one-line `!=` compare in import_prompts itself,
 // which needs a live AppHandle to exercise directly: this proves the
