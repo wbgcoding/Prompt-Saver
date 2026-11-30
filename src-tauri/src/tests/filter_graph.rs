@@ -280,10 +280,10 @@ fn a_media_source_needs_a_file_the_request_names() {
 
 #[test]
 fn a_network_looking_media_source_is_refused_unless_its_text_is_allowed() {
-    let remote = "movie=//host/share/a.png";
+    let remote = "movie=//127.0.0.1/ps-no-such-share/a.png";
     assert_eq!(graph_refusal(remote), "export graph not allowed: media file not named by the request");
     // Named by the request, but nothing canonical exists behind it, so it still does not pass.
-    let named = ["//HOST/share/A.png".to_string()];
+    let named = ["//127.0.0.1/PS-NO-SUCH-SHARE/A.png".to_string()];
     assert!(validate_export_graph(remote, &[], &named).is_err());
 }
 
