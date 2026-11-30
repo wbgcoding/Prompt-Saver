@@ -676,6 +676,12 @@ pub(crate) fn is_backup_stray(name: &str) -> bool {
     BACKUP_STRAY_FILES.iter().any(|s| name == *s || name.strip_prefix(s).is_some_and(|rest| rest.starts_with('-')))
 }
 
+// Everything a snapshot folder holds before its database copy is complete: the stray temp files
+// and the small side files written next to them.
+fn is_own_backup_entry(name: &str) -> bool {
+    is_backup_stray(name) || [BACKUP_COUNT_FILE, BACKUP_NAMES_FILE, BACKUP_VERSION_FILE].contains(&name)
+}
+
 // Start-up sweep of what a quit or crash mid-pack leaves behind: the raw copy, the
 // half-written archive, and folders that never got a snapshot. Anything newer than `min_age`
 // may belong to a running backup and is left alone, and a folder that holds a snapshot is
@@ -706,7 +712,14 @@ pub(crate) fn cleanup_incomplete_backups(root: &std::path::Path, min_age: Durati
             continue;
         }
         let newest_inside_is_old = fs::read_dir(&folder).into_iter().flatten().flatten().all(|e| old_enough(&e.path()));
-        if old_enough(&folder) && newest_inside_is_old {
+        // A folder holding anything this app does not write before a snapshot is complete is not
+        // ours, whatever its name looks like.
+        let only_ours = fs::read_dir(&folder)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .all(|e| is_own_backup_entry(&e.file_name().to_string_lossy()));
+        if only_ours && old_enough(&folder) && newest_inside_is_old {
             log_err("backups remove dir all folder", fs::remove_dir_all(&folder));
         }
     }
