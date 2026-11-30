@@ -572,10 +572,14 @@ fn demo_start_arguments_are_refused_while_another_copy_runs() {
     let canonical = std::env::temp_dir().join(format!("{}-test-demo-args-busy", brand::SLUG));
     let _ = std::fs::remove_dir_all(&canonical);
     std::fs::create_dir_all(&canonical).unwrap();
-    let mut child = std::process::Command::new(std::env::current_exe().unwrap())
-        .args(["tests::instance_detection::__sleep_helper_for_instance_test", "--exact", "--ignored", "--test-threads=1"])
-        .spawn()
-        .unwrap();
+    let mut cmd = std::process::Command::new(std::env::current_exe().unwrap());
+    cmd.args(["tests::instance_detection::__sleep_helper_for_instance_test", "--exact", "--ignored", "--test-threads=1"]);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+    let mut child = cmd.spawn().unwrap();
     std::fs::create_dir_all(instances_dir(&canonical)).unwrap();
     std::fs::write(instances_dir(&canonical).join(child.id().to_string()), b"").unwrap();
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
