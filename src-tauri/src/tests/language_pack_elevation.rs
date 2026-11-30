@@ -87,7 +87,7 @@ fn an_elevated_result_is_only_believed_while_a_request_is_in_flight() {
     assert_ne!(first, second, "every elevated request needs its own name");
     assert!(first.len() >= 16, "too short to be unguessable: {first}");
 
-    let planted = ocr::caps_result_path(ocr::CapKind::Ocr, "planted-by-someone-else");
+    let planted = ocr::caps_result_path(ocr::CapKind::Ocr, &format!("planted-by-someone-else-{}", std::process::id()));
     if let Some(dir) = planted.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
