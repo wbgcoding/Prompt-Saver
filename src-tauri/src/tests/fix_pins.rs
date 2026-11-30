@@ -41,3 +41,13 @@ fn every_flag_the_hotkey_pass_reads_rearms_it_when_switched() {
         assert!(trigger.contains(&quoted), "switching {key} must re-arm the hotkeys");
     }
 }
+
+#[test]
+fn an_adopted_data_folder_is_loaded_with_saves_refused() {
+    let src = source(include_str!("../snip_data_move.rs"));
+    let body = fn_body(&src, "move_data_dir_blocking");
+    let adopted = &body[body.find("if adopted {").expect("the adopted branch is gone")..];
+    let adopted = &adopted[..adopted.find("acquire_data_dir_lock").expect("the lock decision follows")];
+    assert!(adopted.contains("swap_in_fresh_store("), "the reload must refuse saves while it builds the store");
+    assert!(!adopted.contains("*store = fresh"), "a hand-rolled swap leaves a window for a stale save");
+}
