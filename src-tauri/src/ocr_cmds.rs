@@ -829,7 +829,7 @@ pub(crate) async fn ocr_install_language(name: String) -> Result<(), String> {
 // `name`. None while the install is still running or never started; Some(...) once it
 // finished. A successful result is when the capability and engine caches are invalidated (see
 // the comment in mod ocr::install_result).
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn ocr_install_result(name: String) -> Option<OcrInstallResult> {
     if !ocr_capability_name_is_well_formed("Language.OCR~~~", &name) {
         return None;
@@ -898,7 +898,7 @@ pub(crate) async fn speech_install_language(name: String) -> Result<(), String> 
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn speech_install_result(name: String) -> Option<OcrInstallResult> {
     if !ocr_capability_name_is_well_formed("Language.Speech~~~", &name) {
         return None;

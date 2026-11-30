@@ -89,6 +89,17 @@ fn the_scan_sees_a_plain_command_that_locks_the_store() {
     assert!(found[0].1.contains("State<Db>"));
 }
 
+// The install pollers run every few seconds while a language pack installs. Their file reads sit in
+// the callee, which the scan above cannot see, so they are pinned here.
+#[test]
+fn the_install_pollers_run_off_the_ui_thread() {
+    let src = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join("ocr_cmds.rs")).unwrap().replace("\r\n", "\n");
+    for name in ["ocr_install_result", "speech_install_result"] {
+        let want = format!("#[tauri::command(async)]\npub(crate) fn {name}(");
+        assert!(src.contains(&want), "{name} is polled on a timer and reads a temp file: it must be async");
+    }
+}
+
 // `marker` as a whole name: `data_dir(` must not match inside `unreachable_data_dir(`.
 fn calls(body: &str, marker: &str) -> bool {
     body.match_indices(marker).any(|(i, _)| {
