@@ -423,6 +423,7 @@ fn a_refused_write_leaves_the_live_store_as_it_was() {
 
 #[test]
 fn settings_set_ocr_index_off_erases_the_picture_text() {
+    let _epoch = crate::tests::OCR_EPOCH_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut store = fixture_store();
     let dir = std::env::temp_dir();
     store.settings.ui_flags.insert("ocrIndex".into(), true);
