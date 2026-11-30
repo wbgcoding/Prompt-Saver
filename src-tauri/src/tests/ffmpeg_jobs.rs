@@ -90,6 +90,13 @@ fn ffmpeg_error_tail_lines_keeps_only_the_last_n() {
 #[test]
 fn ffmpeg_error_a_cancel_sentinel_is_not_json_and_is_never_classified() {
     assert!(serde_json::from_str::<serde_json::Value>("cancelled").is_err());
+    // The sentinel is returned before the failure branch classifies the stderr text.
+    let src = include_str!("../ffmpeg.rs").replace("\r\n", "\n");
+    let run = src.split("pub(crate) fn run_ffmpeg_to_staged").nth(1).unwrap();
+    let tail = run.split("let stderr_text").nth(1).unwrap();
+    let cancel = tail.find("return Err(\"cancelled\".to_string())").unwrap();
+    let classify = tail.find("classify_ffmpeg_error(&stderr_text)").unwrap();
+    assert!(cancel < classify, "a cancel must never be classified as an ffmpeg error");
 }
 
 // ---- taskbar progress: the pure aggregation state machine, no real window ----
