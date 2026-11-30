@@ -21,6 +21,7 @@ fn sync_sweep_leaves_a_users_own_copy_of_one_of_our_files() {
     let wanted: std::collections::HashSet<String> = ["p1.md".to_string()].into_iter().collect();
     sync_known_note(&dir.join("p1 - Copy.md"));
     sync_known_note(&dir.join("gone.md"));
+    sync_seen_record_own_write(&dir.join("p1 - Copy.md"));
     sync_seen_record_own_write(&dir.join("gone.md"));
     sync_sweep_orphans(&dir, &wanted);
     assert!(dir.join("p1.md").exists(), "a live prompt's file stays");
