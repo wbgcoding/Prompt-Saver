@@ -154,6 +154,17 @@ pub(super) fn fake_snapshot(root: &std::path::Path, name: &str) {
 pub(super) fn fn_text<'a>(src: &'a str, name: &str) -> &'a str {
     let at = src.find(&format!("fn {name}(")).unwrap_or_else(|| panic!("fn {name} not found"));
     let rest = &src[at..];
-    let end = rest[3..].find("\n}\n").map(|i| i + 3).unwrap_or(rest.len());
+    let tail = &rest[3..];
+    let end = ["\n}\n", "\n}\r\n"].iter().filter_map(|p| tail.find(p)).min().map(|i| i + 3).unwrap_or(rest.len());
     &rest[..end]
+}
+
+#[test]
+fn fn_text_ends_a_function_at_its_closing_brace_in_lf_and_crlf_sources() {
+    let lf = "fn a() {\n    x();\n}\nfn b() {\n    spawn_blocking();\n}\n";
+    let crlf = lf.replace('\n', "\r\n");
+    for src in [lf, crlf.as_str()] {
+        assert!(!fn_text(src, "a").contains("spawn_blocking"), "fn a must end at its own closing brace");
+        assert!(fn_text(src, "b").contains("spawn_blocking"));
+    }
 }
