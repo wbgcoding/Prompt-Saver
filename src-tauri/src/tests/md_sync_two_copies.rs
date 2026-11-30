@@ -195,6 +195,7 @@ fn multi_a_folder_that_vanishes_and_returns_loses_nothing() {
     rig.settle();
     assert_eq!(rig.a.count(), 2);
     rig.assert_converged();
+    let _ = fs::remove_dir_all(&hold);
 }
 
 #[test]
