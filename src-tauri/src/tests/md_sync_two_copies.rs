@@ -386,3 +386,14 @@ fn multi_leaving_a_folder_removes_the_delete_markers_it_holds_and_names_a_strang
     assert_eq!(scan.foreign, vec!["abc.deleted".to_string()]);
     assert!(scan.ours.iter().any(|p| p.file_name().is_some_and(|n| n.to_string_lossy() == format!("{id}.deleted"))));
 }
+
+#[test]
+fn multi_a_rig_removes_its_shared_folder_when_it_goes_away() {
+    let rig = Rig::new();
+    rig.a.add("Scratch", "x");
+    rig.settle();
+    let dir = rig.dir.clone();
+    assert!(dir.is_dir());
+    drop(rig);
+    assert!(!dir.exists(), "the rig left its folder in the temp dir");
+}

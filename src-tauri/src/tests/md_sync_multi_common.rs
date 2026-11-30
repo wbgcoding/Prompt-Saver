@@ -213,6 +213,13 @@ pub(super) struct Rig {
     pub(super) b: SyncInst,
 }
 
+// The shared folder is scratch: it goes with the rig, whether the test passed or not.
+impl Drop for Rig {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.dir);
+    }
+}
+
 impl Rig {
     pub(super) fn new() -> Rig {
         let rig = Rig { dir: sync_tmp_dir("multi"), a: SyncInst::new("A"), b: SyncInst::new("B") };
@@ -422,10 +429,12 @@ pub(super) struct ReadOnlyFolder(PathBuf, String);
 #[cfg(windows)]
 impl ReadOnlyFolder {
     pub(super) fn new(dir: &Path) -> ReadOnlyFolder {
+        use std::os::windows::process::CommandExt;
         let user = std::env::var("USERNAME").expect("USERNAME");
         let status = std::process::Command::new("icacls")
             .arg(dir)
             .args(["/deny", &format!("{user}:(WD,AD)")])
+            .creation_flags(0x0800_0000)
             .output()
             .expect("icacls");
         assert!(status.status.success(), "icacls could not deny writes: {}", String::from_utf8_lossy(&status.stdout));
@@ -436,6 +445,11 @@ impl ReadOnlyFolder {
 #[cfg(windows)]
 impl Drop for ReadOnlyFolder {
     fn drop(&mut self) {
-        let _ = std::process::Command::new("icacls").arg(&self.0).args(["/remove:d", &self.1]).output();
+        use std::os::windows::process::CommandExt;
+        let _ = std::process::Command::new("icacls")
+            .arg(&self.0)
+            .args(["/remove:d", &self.1])
+            .creation_flags(0x0800_0000)
+            .output();
     }
 }
