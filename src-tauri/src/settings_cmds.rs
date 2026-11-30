@@ -770,6 +770,11 @@ pub(crate) async fn reset_settings(app: AppHandle, state: State<'_, Db>) -> Resu
     }
     // Defaults mean the screenshot switch is off: open windows go back to excluded.
     apply_capture_exclusion_all(&app, true);
+    // The defaults bring back the app hotkey, the per-prompt hotkey switch, the capture tools
+    // and the tray sections: the OS registrations and the tray menu follow them (store lock
+    // released, this command is async and off the main thread).
+    rearm_hotkeys(&app);
+    apply_tray_menu(&app);
     // The key overlay defaults off too: end a running capture.
     #[cfg(windows)]
     keylog::flag_changed(false);
