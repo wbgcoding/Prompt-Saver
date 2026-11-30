@@ -209,7 +209,10 @@ pub(crate) fn sync_scan_folder(dir: &Path) -> std::io::Result<SyncScanOut> {
         if decision == SyncScan::Read {
             to_read.push(SyncToRead { path, key, stem, name, stamp });
         } else if decision == SyncScan::Settle {
-            sync_seen_lock().insert(key, SyncSeen { stamp, handled: false, hash: 0 });
+            // The byte hash stays: a touch with the same bytes is then still no edit.
+            let mut seen = sync_seen_lock();
+            let hash = seen.get(&key).map_or(0, |p| p.hash);
+            seen.insert(key, SyncSeen { stamp, handled: false, hash });
         }
     }
     // Files that are gone leave no entry behind: this map would otherwise grow for

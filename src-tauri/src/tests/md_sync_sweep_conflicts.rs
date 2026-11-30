@@ -279,6 +279,27 @@ fn sync_write_ignores_a_touch_that_left_the_bytes_alone() {
 }
 
 #[test]
+fn sync_write_ignores_a_touch_the_scan_has_settled() {
+    let dir = sync_tmp_dir("touch-scan");
+    let path = dir.join("p1.md");
+    let first = sync_test_prompt();
+    sync_write_dir(&dir, std::slice::from_ref(&first), &Settings::default());
+    let bytes = fs::read(&path).unwrap();
+    let f = fs::OpenOptions::new().write(true).open(&path).unwrap();
+    f.set_modified(std::time::SystemTime::now() + Duration::from_secs(30)).unwrap();
+    drop(f);
+    // The poll sees the new stamp (settle round) before the app saves its next edit.
+    let (to_read, _, _) = sync_scan_folder(&dir).unwrap();
+    assert!(to_read.is_empty());
+    assert_eq!(fs::read(&path).unwrap(), bytes);
+    let mut edited = first;
+    edited.text = "changed inside the app".into();
+    sync_write_dir(&dir, &[edited], &Settings::default());
+    assert_eq!(sync_conflict_copies(&dir, "p1"), 0, "a touch alone is no outside edit, scanned or not");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn sync_requeued_candidate_is_read_again_and_not_overwritten_unseen() {
     let dir = sync_tmp_dir("requeue");
     let path = dir.join("p1.md");
