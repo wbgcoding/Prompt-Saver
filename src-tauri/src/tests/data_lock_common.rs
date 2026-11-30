@@ -105,7 +105,12 @@ pub(super) fn other_instance_running_refuses_a_pid_reused_by_an_unrelated_proces
     let _ = std::fs::remove_dir_all(&canonical);
     std::fs::create_dir_all(instances_dir(&canonical)).unwrap();
 
-    let mut child = std::process::Command::new("cmd").args(["/C", "ping -n 3 127.0.0.1 >NUL"]).spawn().unwrap();
+    use std::os::windows::process::CommandExt;
+    let mut child = std::process::Command::new("cmd")
+        .args(["/C", "ping -n 3 127.0.0.1 >NUL"])
+        .creation_flags(0x0800_0000)
+        .spawn()
+        .unwrap();
     let other_pid = child.id();
     std::fs::write(instances_dir(&canonical).join(other_pid.to_string()), b"").unwrap();
     assert!(
