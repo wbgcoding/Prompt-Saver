@@ -162,6 +162,20 @@ pub(crate) fn media_probe_in(kind: MediaKind, ffmpeg: Option<&Path>, root: &Path
 // counter, which a poster run must never cancel.
 pub(crate) static MEDIA_POSTER_GEN: AtomicU64 = AtomicU64::new(0);
 
+// The kind the open manager window shows; None while no window is open.
+static MANAGER_SHOWN_KIND: Mutex<Option<MediaKind>> = Mutex::new(None);
+
+fn set_manager_shown_kind(kind: Option<MediaKind>) -> Option<MediaKind> {
+    std::mem::replace(&mut *MANAGER_SHOWN_KIND.lock().unwrap_or_else(|e| e.into_inner()), kind)
+}
+
+// Only a switch to the other kind ends the waiting posters: asking for the kind that is already
+// shown (the main window's button just brings the window forward) leaves the grid as it is, and
+// the page keeps no new request for tiles that were told to give up.
+pub(crate) fn poster_gen_bumps(shown: Option<MediaKind>, next: MediaKind) -> bool {
+    shown != Some(next)
+}
+
 struct PosterSlots {
     busy: Mutex<usize>,
     freed: Condvar,
@@ -742,6 +756,7 @@ fn manager_window_event(app: &AppHandle, win: &tauri::WebviewWindow, event: &Win
         }
         WindowEvent::Destroyed => {
             MEDIA_POSTER_GEN.fetch_add(1, Ordering::SeqCst);
+            set_manager_shown_kind(None);
             crate::rec_bar::rec_hid_forget(MANAGER_WIN_LABEL);
         }
         _ => {}
@@ -754,7 +769,9 @@ pub(crate) async fn open_media_manager(app: AppHandle, db: State<'_, Db>, kind: 
     crate::require_capture_tools(&lock(&db).settings.ui_flags)?;
     let kind = MediaKind::parse(&kind)?;
     if let Some(win) = app.get_webview_window(MANAGER_WIN_LABEL) {
-        MEDIA_POSTER_GEN.fetch_add(1, Ordering::SeqCst);
+        if poster_gen_bumps(set_manager_shown_kind(Some(kind)), kind) {
+            MEDIA_POSTER_GEN.fetch_add(1, Ordering::SeqCst);
+        }
         let _ = win.unminimize();
         let _ = win.show();
         let _ = win.set_focus();
@@ -790,6 +807,7 @@ pub(crate) async fn open_media_manager(app: AppHandle, db: State<'_, Db>, kind: 
         })
         .build()
         .map_err(|e| e.to_string())?;
+    set_manager_shown_kind(Some(kind));
     let _ = win.set_background_color(Some(tauri::webview::Color(0, 0, 0, 0)));
     set_capture_exclusion(&win, excluded);
     let geom = manager_geometry(&win, saved);
