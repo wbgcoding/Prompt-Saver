@@ -225,7 +225,16 @@ pub(crate) fn sync_resolve_cell(settings: &Settings, view_id: &str, prompt_id: &
 // duplicated the prompt across every view it was ever placed in on any machine. With the
 // flag on, multiple placements are legitimate and left alone.
 pub(crate) fn sync_place_in_view(settings: &mut Settings, prompt_id: &str, view_id: &str, wanted: [u32; 2]) {
-    let Some(cell) = sync_resolve_cell(settings, view_id, prompt_id, wanted) else { return };
+    let Some(cell) = sync_resolve_cell(settings, view_id, prompt_id, wanted) else {
+        // No free cell in a full view: the prompt still joins it as a member without a cell
+        // (shown as overflow), or it would belong to no view and never show.
+        if !settings.views.iter().any(|v| v.members.iter().any(|m| m == prompt_id)) {
+            if let Some(view) = settings.views.iter_mut().find(|v| v.id == view_id) {
+                view.members.push(prompt_id.to_string());
+            }
+        }
+        return;
+    };
     let multi_view = settings.ui_flags.get("multiViewPrompt") == Some(&true);
     if !multi_view {
         for v in settings.views.iter_mut() {
