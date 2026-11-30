@@ -244,3 +244,15 @@ fn changing_the_tile_style_tells_the_floating_windows() {
     let body = &body[..body.find("\n}\n").unwrap()];
     assert!(body.contains("notify_float_settings(&app)"));
 }
+
+// An unreadable settings row stands in as defaults (30 days of trash), which may be far shorter
+// than what the user chose: the startup sweep must leave the trash alone then.
+#[test]
+fn the_startup_trash_sweep_waits_while_the_settings_row_is_unreadable() {
+    assert!(!startup_trash_sweep_allowed(true));
+    assert!(startup_trash_sweep_allowed(false));
+    let src = include_str!("../store_load.rs").replace("\r\n", "\n");
+    let guard = src.find("if startup_trash_sweep_allowed(settings_unreadable) {").unwrap();
+    let sweep = src[guard..].find("sweep_trash(app, &mut store);").unwrap();
+    assert!(sweep < 120, "the sweep call sits inside the guard");
+}

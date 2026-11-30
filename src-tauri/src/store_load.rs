@@ -278,6 +278,12 @@ thread_local! {
     static LOAD_WITHOUT_SWEEPS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
+// The trash retention of an unreadable settings row is unknown (the defaults stand in for it), so
+// the startup sweep must not purge anything under the default window.
+pub(crate) fn startup_trash_sweep_allowed(settings_unreadable: bool) -> bool {
+    !settings_unreadable
+}
+
 pub(crate) fn startup_sweeps_allowed() -> bool {
     !LOAD_WITHOUT_SWEEPS.with(|f| f.get())
 }
@@ -452,7 +458,9 @@ fn load_store_inner(app: &AppHandle) -> Store {
             });
         }
         store.normalize_folders(); // Drop members whose prompt is gone
-        sweep_trash(app, &mut store); // drop anything past the retention window
+        if startup_trash_sweep_allowed(settings_unreadable) {
+            sweep_trash(app, &mut store); // drop anything past the retention window
+        }
         // Data upgrades that rewrite stored content, once per step. Each later step
         // adds its own `data_version < N` block under this one.
         let mut data_upgraded = false;
