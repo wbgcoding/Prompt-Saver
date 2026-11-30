@@ -1,5 +1,6 @@
 use super::*;
 use super::backup_import_common::*;
+use super::prompts_voice_common::PICK_HISTORY_LOCK;
 
 #[test]
 fn import_all_data_scope_leaves_settings_untouched() {
@@ -35,6 +36,7 @@ fn import_all_data_scope_leaves_settings_untouched() {
 // not keep a second entry with that id, or restoring it and deleting it again both collide.
 #[test]
 fn an_import_that_brings_back_a_trashed_prompt_drops_its_trash_entry() {
+    let _pick = PICK_HISTORY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut store = Store {
         prompts: vec![test_prompt("live")],
         trash: vec![test_prompt("back"), test_prompt("stays")],
@@ -96,6 +98,7 @@ fn restoring_a_trash_entry_whose_id_is_live_gives_it_a_new_id() {
 
 #[test]
 fn import_all_settings_scope_leaves_data_untouched() {
+    let _pick = PICK_HISTORY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut store = Store {
         prompts: vec![test_prompt("live")],
         trash: Vec::new(),
@@ -136,6 +139,7 @@ fn import_all_settings_scope_leaves_data_untouched() {
 // the backup password above.
 #[test]
 fn import_all_settings_scope_keeps_this_machines_own_folder_settings() {
+    let _pick = PICK_HISTORY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut store = Store {
         prompts: vec![test_prompt("live")],
         trash: Vec::new(),
@@ -217,6 +221,8 @@ fn outside_settings_that_switch_ocr_index_off_erase_the_picture_text() {
 #[test]
 fn a_full_import_that_switches_ocr_index_off_erases_prompt_and_trash_text() {
     let _serial = SETTINGS_LOCK_TEST.lock().unwrap_or_else(|e| e.into_inner());
+    let _pick = PICK_HISTORY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _epoch = OCR_EPOCH_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut store = Store { prompts: vec![sync_test_prompt()], trash: vec![sync_test_prompt()], settings: Settings::default(), prompts_locked: false, search_index: Default::default(), written: Default::default() };
     store.prompts[0].image_text = "live".into();
     store.trash[0].image_text = "trashed".into();

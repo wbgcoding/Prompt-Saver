@@ -1,5 +1,6 @@
 use super::*;
 use super::backup_import_common::*;
+use super::prompts_voice_common::PICK_HISTORY_LOCK;
 
 #[test]
 fn settings_only_payload_omits_every_leftover_receiver_secret() {
@@ -43,6 +44,7 @@ fn strip_remote_secrets_removes_exactly_the_four_secret_rows() {
 
 #[test]
 fn a_full_import_never_brings_in_a_foreign_receiver_secret() {
+    let _pick = PICK_HISTORY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut store = Store { prompts: vec![], trash: Vec::new(), settings: Settings::default(), prompts_locked: false, search_index: Default::default(), written: Default::default() };
     let mut foreign = Settings::default();
     for k in OLD_REMOTE_SECRETS {
@@ -72,6 +74,7 @@ fn a_settings_file_cannot_set_consent_or_lock_switches() {
 
 #[test]
 fn a_full_import_cannot_set_consent_or_lock_switches() {
+    let _pick = PICK_HISTORY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut store = Store { prompts: vec![], trash: Vec::new(), settings: local_consent_settings(), prompts_locked: false, search_index: Default::default(), written: Default::default() };
     apply_import(&mut store, Backup { prompts: vec![], settings: hostile_consent_settings() }, false, true, &[]);
     assert_consent_kept(&store.settings, "full import");
@@ -109,8 +112,8 @@ fn a_whole_snapshot_restore_cannot_set_consent_or_lock_switches() {
 #[test]
 fn a_whole_snapshot_restore_onto_a_machine_without_settings_drops_the_switches() {
     let dir = std::env::temp_dir();
-    let target = dir.join(format!("{}-test-consent-none-target.db", brand::SLUG));
-    let staged = dir.join(format!("{}-test-consent-none-staged.db", brand::SLUG));
+    let target = dir.join(format!("{}-test-consent-none-target-{}.db", brand::SLUG, std::process::id()));
+    let staged = dir.join(format!("{}-test-consent-none-staged-{}.db", brand::SLUG, std::process::id()));
     let _ = full_schema_db(&target, "target");
     let s = full_schema_db(&staged, "staged");
     db_write_settings(&s, &hostile_consent_settings()).unwrap();
@@ -128,8 +131,8 @@ fn a_whole_snapshot_restore_onto_a_machine_without_settings_drops_the_switches()
 #[test]
 fn a_settings_restore_onto_a_machine_without_settings_drops_the_switches() {
     let dir = std::env::temp_dir();
-    let target = dir.join(format!("{}-test-consent-selnone-target.db", brand::SLUG));
-    let staged = dir.join(format!("{}-test-consent-selnone-staged.db", brand::SLUG));
+    let target = dir.join(format!("{}-test-consent-selnone-target-{}.db", brand::SLUG, std::process::id()));
+    let staged = dir.join(format!("{}-test-consent-selnone-staged-{}.db", brand::SLUG, std::process::id()));
     let t = full_schema_db(&target, "target");
     drop(t);
     let s = full_schema_db(&staged, "staged");
@@ -152,8 +155,8 @@ fn a_settings_restore_onto_a_machine_without_settings_drops_the_switches() {
 #[test]
 fn a_snapshot_restore_onto_a_machine_without_settings_drops_the_switches() {
     let dir = std::env::temp_dir();
-    let target = dir.join(format!("{}-test-consent-stagednone-target.db", brand::SLUG));
-    let staged = dir.join(format!("{}-test-consent-stagednone-staged.db", brand::SLUG));
+    let target = dir.join(format!("{}-test-consent-stagednone-target-{}.db", brand::SLUG, std::process::id()));
+    let staged = dir.join(format!("{}-test-consent-stagednone-staged-{}.db", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_file(&target);
     let s = full_schema_db(&staged, "staged");
     let mut hostile = hostile_consent_settings();
@@ -180,6 +183,7 @@ fn the_cli_refusal_and_the_import_denylist_are_one_list() {
 
 #[test]
 fn a_full_import_cannot_plant_network_or_machine_settings() {
+    let _pick = PICK_HISTORY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut store = Store { prompts: vec![], trash: Vec::new(), settings: Settings::default(), prompts_locked: false, search_index: Default::default(), written: Default::default() };
     store.settings.ui_flags.insert("remoteApi".into(), false);
     store.settings.ui_texts.insert("remotePasswordHash".into(), "mine".into());
@@ -261,8 +265,8 @@ fn a_saved_settings_import_is_what_was_written_and_survives_a_reload() {
 fn a_snapshot_restore_keeps_this_machines_network_and_credential_values() {
     let dir = std::env::temp_dir();
     for scope in ["settings", "all"] {
-        let target = dir.join(format!("{}-test-restore-machine-{scope}-target.db", brand::SLUG));
-        let staged = dir.join(format!("{}-test-restore-machine-{scope}-staged.db", brand::SLUG));
+        let target = dir.join(format!("{}-test-restore-machine-{scope}-target-{}.db", brand::SLUG, std::process::id()));
+        let staged = dir.join(format!("{}-test-restore-machine-{scope}-staged-{}.db", brand::SLUG, std::process::id()));
         {
             let conn = full_schema_db(&target, "target");
             db_write_settings(&conn, &local_machine_settings()).unwrap();
@@ -287,6 +291,7 @@ fn a_snapshot_restore_keeps_this_machines_network_and_credential_values() {
 
 #[test]
 fn a_full_import_keeps_the_update_choices_and_the_clipboard_watcher_of_this_machine() {
+    let _pick = PICK_HISTORY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut store = Store { prompts: vec![], trash: Vec::new(), settings: local_machine_settings(), prompts_locked: false, search_index: Default::default(), written: Default::default() };
     apply_import(&mut store, Backup { prompts: vec![], settings: old_snapshot_settings() }, false, true, &[]);
     assert_machine_values_are_local(&store.settings);
