@@ -21,3 +21,23 @@ fn a_full_settings_reset_rearms_the_hotkeys_and_the_tray() {
     assert!(body.contains("rearm_hotkeys(&app);"), "the default hotkeys must replace the old registrations");
     assert!(body.contains("apply_tray_menu(&app);"), "the tray must follow the default sections");
 }
+
+#[test]
+fn every_flag_the_hotkey_pass_reads_rearms_it_when_switched() {
+    let shortcuts = source(include_str!("../shortcuts.rs"));
+    let once = fn_body(&shortcuts, "rearm_hotkeys_once");
+    let gate = fn_body(&shortcuts, "rec_hotkey_enabled");
+    let cmds = source(include_str!("../settings_cmds.rs"));
+    let set_flag = fn_body(&cmds, "set_ui_flag");
+    let trigger = set_flag
+        .lines()
+        .find(|l| l.trim_start().starts_with("let is_hotkeys"))
+        .expect("set_ui_flag decides whether a flag change re-arms the hotkeys");
+    // Each flag the pass reads must be named in that decision. Capture tools re-arm in
+    // apply_flag_effects instead.
+    for key in ["promptHotkeys", "voice", "voiceHotkey", "screenRecord", "recStopHotkey", "recPauseHotkey"] {
+        let quoted = format!("\"{key}\"");
+        assert!(once.contains(&quoted) || gate.contains(&quoted), "the pass no longer reads {key}");
+        assert!(trigger.contains(&quoted), "switching {key} must re-arm the hotkeys");
+    }
+}

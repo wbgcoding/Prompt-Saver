@@ -414,7 +414,7 @@ pub(crate) fn set_ui_flag(app: AppHandle, state: State<Db>, key: String, enabled
     if is_state_flag_key(&key) {
         return Err("state-flag".to_string());
     }
-    let is_hotkeys = key == "promptHotkeys";
+    let is_hotkeys = matches!(key.as_str(), "promptHotkeys" | "voice" | "voiceHotkey" | "screenRecord" | "recStopHotkey" | "recPauseHotkey");
     let is_tray = key == "trayRecent" || key == "trayFavs" || key == TRAY_CUSTOM_MENU_KEY;
     let is_folders = key == "folders";
     let is_sync_enable = key == "promptSync" && enabled; // Prompt-folders-as-Markdown
