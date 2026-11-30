@@ -346,3 +346,12 @@ fn request_stop_takes_the_queue_lock_before_it_stores_the_flag() {
     let store = body.find("stopping.store(").expect("request_stop must set the flag");
     assert!(lock < store, "the flag has to be stored under the queue lock");
 }
+
+#[test]
+fn the_heal_tick_resets_the_reused_rec_bar_page_after_showing_it() {
+    let bar = source!("../rec_bar.rs");
+    let heal = bar.split("fn rec_bar_heal_tick(").nth(1).unwrap().split("\n}\n").next().unwrap();
+    let show = heal.find("win.show()").expect("the heal tick shows the bar");
+    let reset = heal.find("\"rec-bar-reset\"").expect("the heal tick must reset the reused bar page");
+    assert!(show < reset, "the reset follows the show so the page re-arms its buttons and poll");
+}

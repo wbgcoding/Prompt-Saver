@@ -200,6 +200,9 @@ pub(crate) fn rec_bar_heal_tick(app: &AppHandle) {
         if !win.is_visible().unwrap_or(true) {
             append_crash_log("rec-bar: hidden while a recording is running, showing it again");
             let _ = win.show();
+            // The page outlives every take: without the reset it may still hold the
+            // last take's stopped state, with Stop disabled.
+            let _ = app.emit_to("rec-bar", "rec-bar-reset", ());
         }
     }
 }
