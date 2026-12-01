@@ -152,7 +152,14 @@ fn a_crash_lock_whose_owner_is_gone_is_stale_at_once() {
     fs::write(&lock, "4294967000").unwrap();
     assert!(crash_lock_is_stale(&lock));
     // A child that already exited.
-    let mut child = std::process::Command::new("cmd").args(["/c", "exit", "0"]).spawn().unwrap();
+    let mut cmd = std::process::Command::new("cmd");
+    cmd.args(["/c", "exit", "0"]);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+    let mut child = cmd.spawn().unwrap();
     let pid = child.id();
     child.wait().unwrap();
     fs::write(&lock, pid.to_string()).unwrap();
