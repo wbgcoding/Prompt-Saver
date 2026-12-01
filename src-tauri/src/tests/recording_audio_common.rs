@@ -53,7 +53,7 @@ pub(super) fn rec_audio_real_recording_no_audio() {
     let (path, _dropped, _encode_error, _mic_wav, _canvas_note, _crop_rect, _canvas_size, _resize_crop_at_ms) = recording::stop(session);
     let bytes = std::fs::read(&path).expect("read output file");
     let track_count = bytes.windows(4).filter(|w| *w == b"trak").count();
-    let _ = std::fs::remove_file(&path);
+    let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(track_count, 2, "expected 1 video + 1 empty audio track box, found {track_count}");
 }
 
