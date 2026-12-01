@@ -403,9 +403,11 @@ fn still_frame_at_clip_end_falls_back_to_last_frame() {
     let dir = std::env::temp_dir().join(format!("ps-still-end-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let clip = dir.join("clip.mp4");
+    use std::os::windows::process::CommandExt;
     let made = std::process::Command::new(&ffmpeg)
         .args(["-y", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=64x64:rate=30:duration=1", "-pix_fmt", "yuv420p"])
         .arg(&clip)
+        .creation_flags(CREATE_NO_WINDOW)
         .status()
         .unwrap();
     assert!(made.success());
