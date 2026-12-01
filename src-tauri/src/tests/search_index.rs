@@ -132,8 +132,18 @@ fn tests_dir() -> std::path::PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests")
 }
 
+// A console child of the test binary would open its own window when no console is inherited.
+fn hide_console(cmd: &mut Command) -> &mut Command {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+    cmd
+}
+
 fn corpus_json(count: usize) -> Vec<u8> {
-    let output = Command::new("python")
+    let output = hide_console(&mut Command::new("python"))
         .arg(tests_dir().join("gen_perf_corpus.py"))
         .args(["--search-json", "--prompts", &count.to_string()])
         .output()
@@ -157,7 +167,7 @@ struct CorpusCase {
 fn matches_library_scoring_on_the_generated_corpus() {
     let corpus = corpus_json(1_000);
     let prompts: Vec<Prompt> = serde_json::from_slice(&corpus).unwrap();
-    let mut oracle = Command::new("node")
+    let mut oracle = hide_console(&mut Command::new("node"))
         .arg(tests_dir().join("library_search_check.js"))
         .arg("--corpus")
         .stdin(Stdio::piped())
