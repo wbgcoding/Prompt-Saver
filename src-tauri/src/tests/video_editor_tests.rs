@@ -751,7 +751,7 @@ fn export_output_to_open_takes_only_a_remembered_export() {
     remember_export_output(&file);
     assert_eq!(export_output_to_open(&[], &path).unwrap(), file, "a remembered export passes");
     assert!(export_output_to_open(&[], &format!("{path}\"")).is_err(), "a quote could break the Explorer argument");
-    assert!(export_output_to_open(&[], r"\host\share\x.mp4").is_err(), "a network spelling is refused");
+    assert!(export_output_to_open(&[], r"\\host\share\x.mp4").is_err(), "a network spelling is refused");
     fs::remove_file(&file).unwrap();
     assert!(export_output_to_open(&[], &path).is_err(), "a remembered file that is gone is refused");
     let _ = fs::remove_dir_all(&dir);
