@@ -22,6 +22,18 @@ fn the_password_must_open_the_key_the_session_holds() {
     // A session that holds another vault's key is not the vault this password opens.
     let (_, key_b) = vault("correct horse battery", SALT_B);
     assert_eq!(secret_reauth("correct horse battery", &meta, &key_b), Err("wrong-password".to_string()));
+
+    // A wrapped vault (every new vault and every password reset): the session holds the data key,
+    // which is not the key the password derives.
+    let pw = "correct horse battery";
+    let kek = secret_derive_key(pw, SALT_A, KDF_V1).expect("derive");
+    let data_key = SecretKey::new([5u8; 32]);
+    let mut wrapped = Settings::default();
+    assert_eq!(secret_vault_setup_random(&mut wrapped, SALT_A, &data_key, &kek, KDF_V1, |_| true), Ok(true));
+    let meta = VaultMeta::from_settings(&wrapped);
+    assert_eq!(secret_reauth(pw, &meta, &data_key), Ok(()));
+    assert_eq!(secret_reauth(pw, &meta, &kek), Err("wrong-password".to_string()));
+    assert_eq!(secret_reauth("wrong horse battery", &meta, &data_key), Err("wrong-password".to_string()));
 }
 
 #[test]
