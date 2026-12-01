@@ -1027,20 +1027,35 @@ impl Transcribe for Slow {
     }
 }
 
+// Returns its text only once the end of listening has been reported (or after ten seconds, so a
+// regression fails instead of hanging): the order does not depend on how fast the host is.
+struct LateUntilEnded(mpsc::Receiver<()>);
+
+impl Transcribe for LateUntilEnded {
+    fn transcribe(&mut self, _: &[f32], _: Option<&str>) -> Result<String, String> {
+        let _ = self.0.recv_timeout(Duration::from_secs(10));
+        Ok("late text".to_string())
+    }
+}
+
 #[test]
 fn the_end_of_listening_is_reported_before_the_last_phrase_is_written() {
     let (_tx, rx) = mpsc::channel::<&'static str>();
+    let (ended_tx, ended_rx) = mpsc::channel::<()>();
     let log: Log = Arc::default();
     let (l1, l2) = (log.clone(), log.clone());
     let on_text: TextSink = Arc::new(move |t| l1.lock().unwrap().push(("text", t)));
-    let ended: Box<dyn Fn(&'static str) + Send> = Box::new(move |r| l2.lock().unwrap().push(("ended", r.to_string())));
+    let ended: Box<dyn Fn(&'static str) + Send> = Box::new(move |r| {
+        l2.lock().unwrap().push(("ended", r.to_string()));
+        let _ = ended_tx.send(());
+    });
     let started = Instant::now();
     let clip = cat(&[quiet(0.3), talk(1.0)]);
     let mut q: VecDeque<Vec<f32>> = clip.chunks(1600).map(|c| c.to_vec()).collect();
     // After the speech the microphone only delivers silence, until the pause limit ends it.
     let mut feed = move || -> Result<Vec<f32>, &'static str> { Ok(q.pop_front().unwrap_or_else(|| quiet(0.1))) };
     let hooks = LiveHooks { listening_ended: Some(ended), ..Default::default() };
-    let outcome = run_pipeline_with(&config(1, 600), Box::new(Slow), &mut feed, &rx, &Arc::new(AtomicBool::new(false)), on_text, hooks);
+    let outcome = run_pipeline_with(&config(1, 600), Box::new(LateUntilEnded(ended_rx)), &mut feed, &rx, &Arc::new(AtomicBool::new(false)), on_text, hooks);
     assert_eq!(outcome.reason, "silence");
     assert_eq!(outcome.phrases, 1);
     let log = log.lock().unwrap().clone();
