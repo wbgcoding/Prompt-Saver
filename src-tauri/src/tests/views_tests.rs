@@ -151,8 +151,12 @@ fn rehash_test_images(count: usize, size: usize) -> Vec<Prompt> {
         .collect()
 }
 
+// The rehash tests share the process-wide image rev cache and some ids; one at a time.
+static IMAGE_REVS_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[test]
 fn get_state_rehash_is_cached() {
+    let _serial = IMAGE_REVS_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut prompts = rehash_test_images(300, 300 * 1024);
     let t = std::time::Instant::now();
     let first = slim_prompts(&prompts, None);
@@ -180,6 +184,7 @@ fn get_state_rehash_is_cached() {
 // fingerprint samples strided windows across the whole string, the middle one included.
 #[test]
 fn a_same_length_edit_in_the_middle_of_an_image_changes_its_rev() {
+    let _serial = IMAGE_REVS_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut prompts = rehash_test_images(1, 100_000);
     prompts[0].id = "rehash-middle-edit".to_string();
     let before = slim_prompts(&prompts, None)[0].image_rev;
@@ -195,6 +200,7 @@ fn a_same_length_edit_in_the_middle_of_an_image_changes_its_rev() {
 
 #[test]
 fn a_prompt_without_an_image_keeps_rev_zero_and_gone_prompts_leave_the_cache() {
+    let _serial = IMAGE_REVS_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let prompts = rehash_test_images(3, 8 * 1024);
     let empty = Prompt { id: "rehash-cache-none".to_string(), ..Prompt::default() };
     assert_eq!(slim_prompts(std::slice::from_ref(&empty), None)[0].image_rev, 0);
