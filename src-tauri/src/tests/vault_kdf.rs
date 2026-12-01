@@ -56,6 +56,16 @@ fn an_older_vault_keeps_its_settings_and_a_reset_moves_it_to_the_current_ones() 
     assert_ne!(*weak, *kek);
 }
 
+// Frozen like the version 1 fixtures: every vault made or reset since version 2 shipped opens
+// only if this derivation stays exactly as it is (Argon2id, 64 MiB, 3 passes, 1 lane). The
+// value was cross-checked with an independent Argon2id over password + pepper.
+#[test]
+fn the_version_two_key_derivation_is_frozen() {
+    let key = secret_derive_key("fixture-pw", b"0123456789abcdef", KDF_V2).expect("derive");
+    let hex: String = key.iter().map(|b| format!("{b:02x}")).collect();
+    assert_eq!(hex, "867037c45ff1275b863413e8a66a15bf3331def0ada14427d3d63ba5a935897e");
+}
+
 #[test]
 fn a_new_vault_records_the_version_and_a_failed_save_takes_it_back() {
     let mut settings = Settings::default();
