@@ -250,6 +250,9 @@ fn cancel_all_exports_cancels_every_running_generation_not_just_the_latest() {
 
 #[test]
 fn cancel_all_exports_stops_a_batch_from_queuing_its_next_item() {
+    let _guard = BG_OPS_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    // The mark cancel_all_exports leaves is the newest generation; reserve one so that is ours.
+    let mine = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     let before = EXPORTS_CANCEL_EPOCH.load(Ordering::SeqCst);
     cancel_all_exports();
     assert_ne!(EXPORTS_CANCEL_EPOCH.load(Ordering::SeqCst), before, "a cancel-all moves the epoch");
@@ -259,7 +262,7 @@ fn cancel_all_exports_stops_a_batch_from_queuing_its_next_item() {
     let check = body.find("EXPORTS_CANCEL_EPOCH.load(Ordering::SeqCst) != cancel_epoch").unwrap();
     let reserve = body.find("VIDEO_EXPORT_GEN.fetch_add").unwrap();
     assert!(check < reserve, "the epoch is checked before a generation is reserved");
-    video_export_cancelled().lock().unwrap_or_else(|e| e.into_inner()).clear();
+    video_export_cancelled().lock().unwrap_or_else(|e| e.into_inner()).remove(&mine);
 }
 
 // Three recordings selected for a batch export, run one by one through
