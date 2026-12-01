@@ -1,5 +1,6 @@
 use super::*;
 use super::storage_common::*;
+use super::prompts_voice_common::PICK_HISTORY_LOCK;
 
 // A backfill pass is mid-recognition when the switch goes off and the clear runs:
 // the text it returns afterwards must not land anywhere.
@@ -121,6 +122,7 @@ fn reset_settings_leaves_a_usable_state() {
 #[test]
 fn a_failed_settings_write_keeps_the_old_settings_and_the_corrupt_row_lock_on_reset() {
     let _serial = SETTINGS_LOCK_TEST.lock().unwrap_or_else(|e| e.into_inner());
+    let _pick = PICK_HISTORY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut settings = Settings::default();
     settings.migrate();
     settings.ui_texts.insert("marker".into(), "OLD".into());
