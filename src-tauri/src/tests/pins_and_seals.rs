@@ -189,9 +189,8 @@ fn write_bytes_atomic_replaces_without_leaving_a_truncated_body() {
     // The temp name must not collide with sync_sweep_orphans' ".md" filter: a
     // leftover temp file from an interrupted rename must never be treated as a
     // real synced document.
-    let tmp = path.with_extension("tmp");
-    assert!(!tmp.exists(), "temp file must be gone after a successful rename");
-    assert!(!tmp.to_string_lossy().ends_with(".md"), "temp name must not look like a real sync file");
+    let left: Vec<String> = fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect();
+    assert_eq!(left, vec!["p1.md".to_string()], "the temp file must be gone after a successful rename");
 
     let _ = fs::remove_dir_all(&dir);
 }
