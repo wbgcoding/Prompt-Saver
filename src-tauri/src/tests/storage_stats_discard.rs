@@ -293,7 +293,7 @@ fn video_folder_stats_read_a_dir_that_is_not_the_configured_recording_folder_as_
     let foreign = std::env::temp_dir().join(format!("ps-video-folder-foreign-{}", std::process::id()));
     fs::create_dir_all(&configured).unwrap();
     fs::create_dir_all(&foreign).unwrap();
-    fs::write(foreign.join("not-a-recording.mp4"), b"old").unwrap();
+    fs::write(foreign.join("rec-x.mp4"), b"old").unwrap();
     let foreign_s = foreign.to_string_lossy().to_string();
 
     assert_eq!(video_folder_stats_impl(&foreign_s, &configured), (0, 0), "stats for a foreign folder must read as empty");
