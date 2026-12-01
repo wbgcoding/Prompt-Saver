@@ -84,7 +84,7 @@ fn video_folder_durations_keep_the_order_of_the_names_and_zero_a_missing_file() 
 fn video_folder_durations_skip_foreign_dirs_and_non_bare_names() {
     assert!(is_bare_recording_name("rec-1.mp4"));
     assert!(is_bare_recording_name("rec-1.MKV"));
-    for bad in ["", "rec-1", "rec-1.txt", "x.mp4", "..\rec-1.mp4", "../rec-1.mp4", "sub/rec-1.mp4", "C:\rec-1.mp4", "rec-1.mp4\\", "rec-1.mp4:s"] {
+    for bad in ["", "rec-1", "rec-1.txt", "x.mp4", r"..\rec-1.mp4", "../rec-1.mp4", "sub/rec-1.mp4", r"C:\rec-1.mp4", r"rec-1\..\rec-2.mp4", "rec-1.mp4\\", "rec-1.mp4:s"] {
         assert!(!is_bare_recording_name(bad), "{bad:?} must be refused");
     }
     let configured = std::env::temp_dir().join(format!("ps-durations-cfg-{}", std::process::id()));
@@ -92,7 +92,7 @@ fn video_folder_durations_skip_foreign_dirs_and_non_bare_names() {
     fs::create_dir_all(&configured).unwrap();
     fs::create_dir_all(&foreign).unwrap();
     // A refused entry reads 0 without any probe being spawned.
-    let names = vec!["rec-a.mp4".to_string(), "..\rec-b.mp4".to_string()];
+    let names = vec!["rec-a.mp4".to_string(), r"..\rec-b.mp4".to_string()];
     assert_eq!(video_folder_file_durations_ms_impl(None, &foreign, &names, &configured), vec![0, 0]);
     assert_eq!(video_folder_file_durations_ms_impl(None, &configured, &names, &configured), vec![0, 0]);
     let _ = fs::remove_dir_all(&configured);
