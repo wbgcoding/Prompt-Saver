@@ -105,6 +105,7 @@ fn a_new_empty_snapshot_gets_its_names_cache_at_creation() {
 
 #[test]
 fn backup_names_cache_is_written_for_an_empty_snapshot() {
+    let _g = DdlockGuard::capture();
     let dir = scratch_dir("fmt-misc", "empty-names-cache");
     let folder = dir.join("20260101-000000");
     std::fs::create_dir_all(&folder).unwrap();
