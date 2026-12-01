@@ -32,7 +32,7 @@ fn rec_audio_real_recording_produces_a_video_and_an_audio_track() {
     let durations = mp4_track_durations_secs(&bytes);
     let handlers = mp4_track_handler_types(&bytes);
     println!("track durations (s): {durations:?} handlers: {handlers:?}");
-    let _ = std::fs::remove_file(&path);
+    let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(track_count, 2, "expected 1 video + 1 audio track box, found {track_count}");
     assert_eq!(durations.len(), 2, "expected a declared duration for each track");
 }
@@ -60,7 +60,7 @@ fn rec_audio_real_recording_mic_only() {
     let bytes = std::fs::read(&path).expect("read output file");
     assert!(bytes.len() > 10_000, "output suspiciously small: {} bytes", bytes.len());
     let track_count = bytes.windows(4).filter(|w| *w == b"trak").count();
-    let _ = std::fs::remove_file(&path);
+    let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(track_count, 2, "expected 1 video + 1 audio track box, found {track_count}");
 }
 
@@ -88,7 +88,7 @@ fn rec_audio_real_recording_both_sources() {
     let bytes = std::fs::read(&path).expect("read output file");
     assert!(bytes.len() > 10_000, "output suspiciously small: {} bytes", bytes.len());
     let track_count = bytes.windows(4).filter(|w| *w == b"trak").count();
-    let _ = std::fs::remove_file(&path);
+    let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(track_count, 2, "expected 1 video + 1 mixed-audio track box, found {track_count}");
 }
 
@@ -120,7 +120,7 @@ fn rec_audio_real_10min_drift() {
     let wall_elapsed = wall_start.elapsed().as_secs_f64();
     let bytes = std::fs::read(&path).expect("read output file");
     let durations = mp4_track_durations_secs(&bytes);
-    let _ = std::fs::remove_file(&path);
+    let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(durations.len(), 2, "expected a video and an audio track, got {durations:?}");
     let (video_s, audio_s) = (durations[0], durations[1]);
     let av_drift_ms = ((video_s - audio_s).abs() * 1000.0).round();
@@ -215,6 +215,5 @@ fn rec_continue_two_parts_are_both_playable_with_matching_settings() {
         assert!(bytes.len() > 5_000, "{p:?} suspiciously small: {} bytes", bytes.len());
         assert!(mp4_has_moov(p), "{p:?} has no closed moov atom, not playable");
     }
-    let _ = std::fs::remove_file(&part1_path);
-    let _ = std::fs::remove_file(&part2_path);
+    let _ = std::fs::remove_dir_all(&dir);
 }
