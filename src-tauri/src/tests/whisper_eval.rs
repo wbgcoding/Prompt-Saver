@@ -139,7 +139,7 @@ fn stage_without_vad(eval: &Path, with_vad: &Path) -> PathBuf {
     for entry in fs::read_dir(with_vad).expect("models").flatten() {
         let name = entry.file_name();
         if !name.to_string_lossy().contains("silero") && !dir.join(&name).exists() {
-            fs::hard_link(entry.path(), dir.join(&name)).expect("stage model");
+            fs::hard_link(entry.path(), dir.join(&name)).or_else(|_| fs::copy(entry.path(), dir.join(&name)).map(|_| ())).expect("stage model");
         }
     }
     dir
