@@ -233,10 +233,11 @@ fn whisper_live_replay() {
                 };
                 let (stop_tx, stop_rx) = mpsc::channel();
                 let clip_ms = (total as u64 * 1000) / 16_000;
+                let stop_ms = clip_ms + if stop_at.is_some() { 0 } else { 200 };
                 // The stop button, pressed right after the clip; the sender stays alive so the
                 // session drains what is queued instead of treating it as a shutdown.
                 let stopper = std::thread::spawn(move || {
-                    std::thread::sleep(Duration::from_millis(clip_ms + if stop_at.is_some() { 0 } else { 200 }));
+                    std::thread::sleep(Duration::from_millis(stop_ms));
                     let _ = stop_tx.send("manual");
                     std::thread::sleep(Duration::from_secs(120));
                 });
@@ -250,7 +251,7 @@ fn whisper_live_replay() {
                     clip.file_stem().unwrap().to_string_lossy(),
                     outcome.phrases,
                     words(&reference).len(),
-                    t0.elapsed().as_millis().saturating_sub(clip_ms as u128 + 200)
+                    t0.elapsed().as_millis().saturating_sub(stop_ms as u128)
                 );
                 for line in log.lock().unwrap().iter() {
                     println!("  {line}");
