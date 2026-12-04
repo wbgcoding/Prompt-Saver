@@ -1,0 +1,77 @@
+"""Gate for the smoke harness's Chrome call (tests/ui/smoke/harness.py).
+
+A headless start that hangs gets one retry on a fresh profile. When that retry hangs as
+well, run_chrome has to hand back an empty dump so the caller counts one "no probe result";
+an exception would abort every remaining probe and suite.
+
+Run:  python tests/smoke_harness_check.py
+"""
+import os
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+from tests.ui.smoke import harness  # noqa: E402
+
+problems = []
+real_run = subprocess.run
+
+
+def fake(outputs):
+    """subprocess.run stand-in: each call pops the next item, an exception is raised."""
+    calls = []
+
+    def run(argv, **kw):
+        calls.append(argv)
+        item = outputs.pop(0)
+        if isinstance(item, Exception):
+            raise item
+        return subprocess.CompletedProcess(argv, 0, stdout=item, stderr="")
+    return run, calls
+
+
+def chrome(outputs, **kw):
+    run, calls = fake(outputs)
+    subprocess.run = run
+    try:
+        return harness.run_chrome("chrome", "prof", "100,100", 1000, "file:///x.html", 5, **kw), calls
+    finally:
+        subprocess.run = real_run
+
+
+hang = subprocess.TimeoutExpired("chrome", 5)
+
+# Both runs hang: an empty dump, no exception, exactly two attempts.
+try:
+    proc, calls = chrome([hang, hang])
+    if proc.stdout != "" or len(calls) != 2:
+        problems.append(f"two hangs: stdout {proc.stdout!r}, {len(calls)} calls, expected '' and 2")
+except subprocess.TimeoutExpired:
+    problems.append("two hangs: run_chrome raised TimeoutExpired instead of returning an empty dump")
+
+# First run hangs, the retry dumps the page: that dump is the result.
+try:
+    proc, calls = chrome([hang, "<html>ok</html>"])
+    if "ok" not in proc.stdout or len(calls) != 2:
+        problems.append("hang then dump: the retry's dump was not returned")
+except subprocess.TimeoutExpired:
+    problems.append("hang then dump: run_chrome raised")
+
+# A finished page is never run twice.
+proc, calls = chrome(["<html>done</html>"])
+if len(calls) != 1:
+    problems.append(f"finished page ran {len(calls)} times, expected 1")
+
+# A dump without the verdict marker is retried once.
+proc, calls = chrome(["<html></html>", '<html><pre id="SMOKE">[]</pre></html>'],
+                     done_marker='<pre id="SMOKE">')
+if len(calls) != 2 or '<pre id="SMOKE">' not in proc.stdout:
+    problems.append("early dump without the verdict marker was not retried")
+
+if problems:
+    print("smoke harness check: %d problem(s)" % len(problems))
+    for p in problems:
+        print("  - " + p)
+    sys.exit(1)
+print("smoke harness check ok")
