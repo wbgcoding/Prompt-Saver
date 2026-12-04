@@ -308,7 +308,7 @@ SECTION = """\
     } else {
       if (!varsHidden()) { out.errors.push('an automatic placeholder still opened the placeholder window'); await varCancel(); }
       const copied = window.__LAST_COPY__ || '';
-      if (/\\{#\\{/.test(copied)) out.errors.push('an automatic placeholder was left unresolved: ' + copied);
+      if (/\\{\\?/.test(copied)) out.errors.push('an automatic placeholder was left unresolved: ' + copied);
       if (!copied.includes('CLIPTEXT')) out.errors.push('the clipboard placeholder did not pick up the clipboard text');
       if (!/Meeting on \\S/.test(copied)) out.errors.push('the date placeholder produced nothing');
       // F12: every calendar/id placeholder has to produce a real value of its own.
