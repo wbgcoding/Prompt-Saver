@@ -359,7 +359,7 @@ fn every_video_poster_run_gets_its_own_temp_file() {
 
 #[test]
 fn the_poster_cache_drops_old_posters_and_stale_temp_files_only() {
-    let dir = std::env::temp_dir().join(format!("{}-test-poster-prune", brand::SLUG));
+    let dir = std::env::temp_dir().join(format!("{}-test-poster-prune-{}", brand::SLUG, std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     let day = Duration::from_secs(24 * 3600);
