@@ -1,5 +1,6 @@
 // Terms check: the shipped texts name the unit this app stores ("prompt", and its
-// forms in each language). Run:  node tests/terms_check.js   Exit: 0 = clean, 1 = problems.
+// forms in each language) and keep the English word out of the languages that have their own.
+// Run:  node tests/terms_check.js   Exit: 0 = clean, 1 = problems.
 const fs = require("fs");
 const path = require("path");
 
@@ -25,45 +26,39 @@ const FAMILY = {
 
 const { I18N, FLOAT_TXT: FLOAT } = require("./i18n_load.js");
 
-// 63: a stray English loanword ("Prompt"/"Prompts") can leak into ANY opted-in
-// language regardless of its own native word family -- checked in ADDITION to
-// FAMILY, never instead of it. For en/de/es/it/pt/nl this is the same pattern
-// FAMILY already uses (harmless no-op); for pl/ro it is a subset of their own
-// broader stem match (also harmless); for tr/zh/ja it is genuinely new coverage:
-// tr's own family (istem-derived forms) and zh/ja's native-script patterns cannot
-// themselves match Latin "prompt" text, which is exactly how 62 went undetected.
-const LOANWORD_LEAK = /\bprompts?\b/gi;
+// A language whose own FAMILY pattern does not match the Latin word "Prompt" (tr, zh, ja)
+// must not carry it in a visible string: a leaked "Prompt" there is a translation gap.
+// The few places where the Latin word is deliberate are listed per language below, as the
+// i18n key (or "float:<key>" for the compact floating-button strings). A new use fails
+// until it is translated or added here on purpose; an entry that no longer matches fails
+// too, so the list never goes stale.
+const LOANWORD = /\bprompts?\b/gi;
+const LOANWORD_ALLOWED = {
+  // The literal "promt" / "prompt" typo pair is the example the text is about.
+  tr: ["tipFuzzySearch"],
+  zh: ["tipFuzzySearch"],
+  ja: ["tipFuzzySearch"],
+};
 
-// tipFuzzySearch's whole point is the English "promt"/"prompt" typo pair as a
-// literal example: the one deliberate exception, not a translation gap. A
-// self-map entry ("prompt": "prompt") would "explain" it, but formsIn() below
-// only tracks distinct SURFACE FORMS across a whole language, not per string,
-// so a self-map for that one string would just as well hide any unrelated,
-// genuine "prompt" leak elsewhere in the same language. Skip the exempt key
-// instead, so the loanword scan still catches everything else.
-const LOANWORD_EXEMPT_KEYS = new Set(["tipFuzzySearch"]);
+// Languages that must not contain the loanword at all: their FAMILY pattern cannot match "Prompt".
+const nativeForm = (lang) => "Prompt".match(FAMILY[lang]) !== null;
 
-// Drop the exempt keys once, up front: every scan below, FAMILY or
-// LOANWORD_LEAK alike, must skip them the same way, or a language whose own
-// FAMILY pattern happens to equal LOANWORD_LEAK (en/de/es/it/pt/nl, and a
-// superset for pl/ro) picks tipFuzzySearch's "prompt" straight back up.
-const withoutExempt = (obj) =>
-  Object.fromEntries(Object.entries(obj || {}).filter(([k]) => !LOANWORD_EXEMPT_KEYS.has(k)));
-
-// Every distinct surface form a language's visible strings contain.
-function formsIn(lang) {
-  const found = new Set();
-  const scan = (obj, re) => {
-    for (const v of Object.values(obj || {})) {
-      for (const m of String(v).matchAll(re)) found.add(m[0]);
+// Problem lines for one language: every string with the loanword that is not allowed, and
+// every allowed key that no longer carries it. The dictionaries are passed in for the self-check.
+function loanwordProblems(lang, i18nLang, floatLang, allowed) {
+  const out = [];
+  const hits = new Set();
+  const scan = (dict, prefix) => {
+    for (const [k, v] of Object.entries(dict || {})) {
+      if (!String(v).match(LOANWORD)) continue;
+      hits.add(prefix + k);
+      if (!allowed.includes(prefix + k)) out.push(`${lang} ${prefix}${k}: contains the English word "Prompt" (translate it, or allow it in LOANWORD_ALLOWED)`);
     }
   };
-  const i18nLang = withoutExempt(I18N[lang]);
-  const floatLang = withoutExempt(FLOAT[lang]);
-  if (FAMILY[lang]) { scan(i18nLang, FAMILY[lang]); scan(floatLang, FAMILY[lang]); }
-  scan(i18nLang, LOANWORD_LEAK);
-  scan(floatLang, LOANWORD_LEAK);
-  return found;
+  scan(i18nLang, "");
+  scan(floatLang, "float:");
+  for (const k of allowed) if (!hits.has(k)) out.push(`${lang} ${k}: allowed in LOANWORD_ALLOWED but no longer contains the word (remove the entry)`);
+  return out;
 }
 
 // One term per thing (the glossary): Prompt = the content, tile = a cell of the
@@ -93,14 +88,13 @@ const TILE = {
 const TILE_KEYS = ["recAsTile", "snipKeepBtn"];
 
 const problems = [];
-const notes = [];
 
 const { HELP_FILES } = require("./help_load.js");
 const helpSrc = HELP_FILES.map((name) => [name, fs.readFileSync(path.join(REPO, "ui", name), "utf8")]);
 for (const [lang, rules] of Object.entries(FORBIDDEN)) {
   const texts = [
-    ...Object.entries(withoutExempt(I18N[lang])),
-    ...Object.entries(withoutExempt(FLOAT[lang])),
+    ...Object.entries(I18N[lang] || {}),
+    ...Object.entries(FLOAT[lang] || {}),
   ];
   for (const [re, why] of rules) {
     for (const [key, v] of texts) {
@@ -124,12 +118,17 @@ for (const lang of Object.keys(TILE)) {
   }
 }
 
+// Self-check: a leaked loanword fails, an allowed key passes, a stale allowance fails.
+if (loanwordProblems("tr", { a: "Yeni Prompt" }, {}, []).length !== 1 ||
+    loanwordProblems("tr", { a: "Prompt" }, {}, ["a"]).length !== 0 ||
+    loanwordProblems("tr", { a: "istem" }, {}, ["a"]).length !== 1) {
+  problems.push("loanwordProblems no longer separates a leak, an allowed use and a stale allowance");
+}
 for (const lang of Object.keys(FAMILY)) {
-  const found = formsIn(lang);
-  if (found.size) notes.push(`${lang}: ${found.size} form(s) of the word in use`);
+  if (nativeForm(lang)) continue;
+  problems.push(...loanwordProblems(lang, I18N[lang], FLOAT[lang], LOANWORD_ALLOWED[lang] || []));
 }
 
-for (const n of notes) console.log("note:", n);
 for (const p of problems) console.log("FAIL", p);
 console.log(problems.length ? `${problems.length} problem(s)` : "PASS");
 process.exit(problems.length ? 1 : 0);
