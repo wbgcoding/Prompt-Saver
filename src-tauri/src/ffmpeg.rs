@@ -133,6 +133,15 @@ pub(crate) fn grant_ffmpeg_download_consent() {
     FFMPEG_CONSENT_AT_MS.store(crate::bg_ops::now_ms().max(1), Ordering::SeqCst);
 }
 
+// How a finished background job is listed: a user cancel is no failure.
+pub(crate) fn bg_op_end_state<T>(result: &Result<T, String>) -> &'static str {
+    match result {
+        Ok(_) => "done",
+        Err(e) if e == "cancelled" => "done",
+        Err(_) => "error",
+    }
+}
+
 // Download, verify, extract and stage ffmpeg.exe. The frontend asks through `confirmDialog()`
 // and records the answer with grant_ffmpeg_download_consent; the command refuses to start
 // without that one-shot consent. Progress is
@@ -154,7 +163,7 @@ pub(crate) async fn download_ffmpeg(app: AppHandle) -> Result<String, String> {
     let result = tauri::async_runtime::spawn_blocking(move || download_ffmpeg_blocking(&app))
         .await
         .unwrap_or_else(|e| Err(e.to_string()));
-    push_bg_op(&app_done, "ffmpeg-download", "ffmpeg-download", if result.is_ok() { "done" } else { "error" }, None, None);
+    push_bg_op(&app_done, "ffmpeg-download", "ffmpeg-download", bg_op_end_state(&result), None, None);
     result
 }
 
@@ -540,7 +549,7 @@ pub(crate) async fn convert_recording(
     })
     .await
     .unwrap_or_else(|e| Err(e.to_string()));
-    push_bg_op(&app_done, "convert", "convert", if result.is_ok() { "done" } else { "error" }, None, None);
+    push_bg_op(&app_done, "convert", "convert", bg_op_end_state(&result), None, None);
     result
 }
 

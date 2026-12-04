@@ -134,34 +134,30 @@ pub(crate) fn examples_still_pristine<'a>(
 // delete.
 #[tauri::command]
 pub(crate) async fn dismiss_example_prompts(app: AppHandle, state: State<'_, Db>) -> Result<(), String> {
-    let (ids_to_delete, taken_ids, taken_seeds) = {
-        let mut store = lock(&state);
-        let ids = std::mem::take(&mut store.settings.example_prompt_ids);
-        let seeds = std::mem::take(&mut store.settings.example_prompt_seeds);
-        (examples_still_pristine(&ids, &seeds, &store.prompts), ids, seeds)
-    };
-    // The lists were cleared in memory above; nothing else may write the settings soon, so
-    // persist the cleared lists here or they come back on the next start.
-    let persist = |app: &AppHandle| {
+    let ids_to_delete = {
         let store = lock(&state);
+        examples_still_pristine(&store.settings.example_prompt_ids, &store.settings.example_prompt_seeds, &store.prompts)
+    };
+    // The lists are cleared (and saved) only once nothing is left to delete or the delete
+    // succeeded: a failed delete leaves the examples in the library, and the lists naming
+    // them must stay, in memory and in the saved row, or "Remove examples" could never be
+    // retried.
+    let clear_lists = |app: &AppHandle| {
+        let mut store = lock(&state);
+        store.settings.example_prompt_ids.clear();
+        store.settings.example_prompt_seeds.clear();
         save_settings(app, &store.settings);
     };
     if ids_to_delete.is_empty() {
-        persist(&app);
+        clear_lists(&app);
         return Ok(());
     }
     let app_for_save = app.clone();
     let result = batch_prompts(app, state.clone(), ids_to_delete, "delete".to_string(), None, None, None, None, None)
         .await
         .map(|_| ());
-    if result.is_err() {
-        // The delete did not happen: the examples stay, so the lists naming them must
-        // too, or "Remove examples" could never be retried.
-        let mut store = lock(&state);
-        store.settings.example_prompt_ids = taken_ids;
-        store.settings.example_prompt_seeds = taken_seeds;
-    } else {
-        persist(&app_for_save);
+    if result.is_ok() {
+        clear_lists(&app_for_save);
     }
     result
 }

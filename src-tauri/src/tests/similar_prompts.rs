@@ -141,6 +141,20 @@ fn dismiss_example_prompts_keeps_only_the_ones_the_user_never_touched() {
     assert_eq!(pristine, vec!["a".to_string(), "c".to_string()], "the edited one must be excluded, order preserved");
 }
 
+// The command needs an app handle and a failing rows write, so the order is pinned in the
+// source: the lists naming the examples stay (in memory and in the saved settings row) until
+// the batch delete has succeeded, or a failed delete leaves examples nothing can retry.
+#[test]
+fn dismiss_example_prompts_keeps_the_example_lists_until_the_delete_succeeded() {
+    let src = include_str!("../prompts_examples.rs").replace("\r\n", "\n");
+    let at = src.find("pub(crate) async fn dismiss_example_prompts(").expect("command exists");
+    let body = &src[at..];
+    let body = &body[..body.find("\n}\n").expect("function end")];
+    assert!(!body.contains("mem::take"), "the lists must not be taken before the delete ran");
+    let delete = body.find("batch_prompts(").expect("the delete runs through batch_prompts");
+    assert!(body[delete..].contains("if result.is_ok() {\n        clear_lists("), "the lists may only be cleared once the delete returned Ok");
+}
+
 #[test]
 fn dismiss_example_prompts_treats_a_missing_seed_as_unchanged() {
     // Pre-421 installs have example_prompt_ids but no example_prompt_seeds entry

@@ -155,12 +155,15 @@ pub(crate) fn read_prompt_names_cache(cache: &std::path::Path) -> (Vec<BackupPro
     if let Ok(items) = serde_json::from_str::<Vec<BackupPrompt>>(&text) {
         return (items, false);
     }
-    let items = serde_json::from_str::<Vec<String>>(&text)
-        .unwrap_or_default()
-        .into_iter()
-        .map(|name| BackupPrompt { name, chars: 0, kind: default_backup_kind() })
-        .collect();
-    (items, true)
+    // Neither shape parses (sealed for another account, truncated): report no fallback, so the
+    // caller leaves the file alone instead of overwriting it with an empty list.
+    match serde_json::from_str::<Vec<String>>(&text) {
+        Ok(names) => (
+            names.into_iter().map(|name| BackupPrompt { name, chars: 0, kind: default_backup_kind() }).collect(),
+            true,
+        ),
+        Err(_) => (Vec::new(), false),
+    }
 }
 
 // Same cached-note treatment as `backup_prompt_count`: computed once (here, or at creation
@@ -278,7 +281,7 @@ pub(crate) fn move_snapshots(old: &std::path::Path, new: &std::path::Path) -> Sn
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
         let src = entry.path();
-        if !valid_backup_name(&name) || !entry.file_type().map(|t| t.is_dir()).unwrap_or(false) {
+        if !is_snapshot_dir(&entry) {
             continue;
         }
         let dest = new.join(&name);
@@ -673,6 +676,12 @@ pub(crate) fn is_backup_stray(name: &str) -> bool {
     BACKUP_STRAY_FILES.iter().any(|s| name == *s || name.strip_prefix(s).is_some_and(|rest| rest.starts_with('-')))
 }
 
+// Everything a snapshot folder holds before its database copy is complete: the stray temp files
+// and the small side files written next to them.
+fn is_own_backup_entry(name: &str) -> bool {
+    is_backup_stray(name) || [BACKUP_COUNT_FILE, BACKUP_NAMES_FILE, BACKUP_VERSION_FILE].contains(&name)
+}
+
 // Start-up sweep of what a quit or crash mid-pack leaves behind: the raw copy, the
 // half-written archive, and folders that never got a snapshot. Anything newer than `min_age`
 // may belong to a running backup and is left alone, and a folder that holds a snapshot is
@@ -687,7 +696,10 @@ pub(crate) fn cleanup_incomplete_backups(root: &std::path::Path, min_age: Durati
     };
     for entry in fs::read_dir(root).into_iter().flatten().flatten() {
         let folder = entry.path();
-        if !folder.is_dir() || !valid_backup_name(&entry.file_name().to_string_lossy()) {
+        // Only stamp-named folders are ours; an all-digit folder the user keeps in the chosen
+        // backup folder ("2024") is never swept.
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if !folder.is_dir() || !valid_backup_name(&name) || stamp_secs(&name).is_none() {
             continue;
         }
         if backup_db_file(&folder).is_some() {
@@ -700,7 +712,14 @@ pub(crate) fn cleanup_incomplete_backups(root: &std::path::Path, min_age: Durati
             continue;
         }
         let newest_inside_is_old = fs::read_dir(&folder).into_iter().flatten().flatten().all(|e| old_enough(&e.path()));
-        if old_enough(&folder) && newest_inside_is_old {
+        // A folder holding anything this app does not write before a snapshot is complete is not
+        // ours, whatever its name looks like.
+        let only_ours = fs::read_dir(&folder)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .all(|e| is_own_backup_entry(&e.file_name().to_string_lossy()));
+        if only_ours && old_enough(&folder) && newest_inside_is_old {
             log_err("backups remove dir all folder", fs::remove_dir_all(&folder));
         }
     }

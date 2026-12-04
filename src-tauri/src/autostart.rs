@@ -2,6 +2,20 @@ use super::*;
 
 // ---------- Background / autostart ----------
 
+// The per-user Run key that holds our autostart entry.
+#[cfg(windows)]
+const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+
+// A registry open or delete that finds nothing is not a failure: None. Other errors pass on.
+#[cfg(windows)]
+pub(crate) fn not_found_as_none<T>(r: std::io::Result<T>) -> Result<Option<T>, String> {
+    match r {
+        Ok(v) => Ok(Some(v)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
 // Task Manager keeps each entry's on/off state here, next to (not inside) the Run key.
 #[cfg(windows)]
 const STARTUP_APPROVED_RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
@@ -53,9 +67,9 @@ fn delete_startup_approved(name: &str) -> Result<(), String> {
 #[cfg(windows)]
 pub(crate) fn apply_autostart(enabled: bool, minimized: bool, approve: bool) -> Result<(), String> {
     use crate::registry::{Hive, Key};
-    let run = Key::open_write(Hive::CurrentUser, r"Software\Microsoft\Windows\CurrentVersion\Run")
-        .map_err(|e| e.to_string())?;
     if enabled {
+        // The Run key can be missing on a stripped profile: switching on creates it.
+        let run = Key::create_write(Hive::CurrentUser, RUN_KEY).map_err(|e| e.to_string())?;
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
         let flag = if minimized { " --minimized" } else { "" };
         run.set_string(AUTOSTART_KEY, &format!("\"{}\"{}", exe.display(), flag))
@@ -67,10 +81,9 @@ pub(crate) fn apply_autostart(enabled: bool, minimized: bool, approve: bool) -> 
         }
         Ok(())
     } else {
-        match run.delete_value(AUTOSTART_KEY) {
-            Ok(_) => {}
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-            Err(e) => return Err(e.to_string()),
+        // No Run key means no entry to delete; the Task Manager state is still cleared.
+        if let Some(run) = not_found_as_none(Key::open_write(Hive::CurrentUser, RUN_KEY))? {
+            not_found_as_none(run.delete_value(AUTOSTART_KEY))?;
         }
         delete_startup_approved(AUTOSTART_KEY)
     }
@@ -94,8 +107,9 @@ pub(crate) fn set_always_on_top(app: AppHandle, state: State<Db>, enabled: bool)
 #[cfg(windows)]
 pub(crate) fn autostart_command() -> Result<Option<String>, String> {
     use crate::registry::{Hive, Key};
-    let run = Key::open_read(Hive::CurrentUser, r"Software\Microsoft\Windows\CurrentVersion\Run")
-        .map_err(|e| e.to_string())?;
+    let Some(run) = not_found_as_none(Key::open_read(Hive::CurrentUser, RUN_KEY))? else {
+        return Ok(None);
+    };
     match run.get_string(AUTOSTART_KEY) {
         Ok(v) => Ok(Some(v)),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
@@ -107,15 +121,16 @@ pub(crate) fn autostart_command() -> Result<Option<String>, String> {
 #[cfg(windows)]
 pub(crate) fn autostart_restore(prior: Option<String>) -> Result<(), String> {
     use crate::registry::{Hive, Key};
-    let run = Key::open_write(Hive::CurrentUser, r"Software\Microsoft\Windows\CurrentVersion\Run")
-        .map_err(|e| e.to_string())?;
     match prior {
-        Some(cmd) => run.set_string(AUTOSTART_KEY, &cmd).map_err(|e| e.to_string()),
-        None => match run.delete_value(AUTOSTART_KEY) {
-            Ok(_) => Ok(()),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Err(e) => Err(e.to_string()),
-        },
+        Some(cmd) => Key::create_write(Hive::CurrentUser, RUN_KEY)
+            .and_then(|run| run.set_string(AUTOSTART_KEY, &cmd))
+            .map_err(|e| e.to_string()),
+        None => {
+            if let Some(run) = not_found_as_none(Key::open_write(Hive::CurrentUser, RUN_KEY))? {
+                not_found_as_none(run.delete_value(AUTOSTART_KEY))?;
+            }
+            Ok(())
+        }
     }
 }
 
@@ -302,11 +317,13 @@ pub(crate) fn effective_sync(owner: RegistryOwner, tm_disabled: bool, setting_on
 // an entry enabled again there turns the setting back on and refreshes the Run value.
 #[tauri::command(async)]
 pub(crate) fn autostart_effective(app: AppHandle, state: State<Db>) -> Result<bool, String> {
+    // Read and sync under one lock, like set_autostart, so a concurrent change cannot make the
+    // registry reading stale against the stored setting.
+    let mut store = lock(&state);
     let cmd = autostart_command()?;
     let owner = current_registry_owner(cmd.as_deref());
     let tm_disabled = task_manager_disabled();
     let effective = owner == RegistryOwner::ThisExe && !tm_disabled;
-    let mut store = lock(&state);
     match effective_sync(owner, tm_disabled, store.settings.autostart) {
         EffectiveSync::Keep => {}
         EffectiveSync::SettingOff => {

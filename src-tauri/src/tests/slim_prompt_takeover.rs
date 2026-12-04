@@ -205,3 +205,24 @@ fn a_new_image_replaces_the_stored_one() {
     p.image = merge_image(&p.image, Some("data:image/png;base64,QQ==".into()));
     assert_eq!(p.image, "data:image/png;base64,QQ==");
 }
+
+// A store that could not be read has an empty list but real rows on disk: no adoption may replace it.
+#[test]
+fn takeover_never_counts_a_locked_store_as_empty() {
+    let mut store = Store {
+        prompts: Vec::new(),
+        trash: Vec::new(),
+        settings: Settings::default(),
+        prompts_locked: true,
+        search_index: Default::default(),
+        written: Default::default(),
+    };
+    assert!(!takeover_store_empty(&store), "an unreadable store is not empty");
+    store.prompts_locked = false;
+    assert!(takeover_store_empty(&store));
+    store.settings.example_prompt_ids = vec!["e1".to_string()];
+    store.prompts = vec![prompt_named("e1")];
+    assert!(takeover_store_empty(&store), "examples only stays empty");
+    store.prompts.push(prompt_named("own"));
+    assert!(!takeover_store_empty(&store));
+}

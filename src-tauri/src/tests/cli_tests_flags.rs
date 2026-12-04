@@ -180,3 +180,17 @@ fn the_backup_restore_scope_texts_match_what_the_parser_accepts() {
     }
     assert!(parse(&args(&["backup", "restore", "20260101-120000", "--scope", "data", "--yes"])).is_ok());
 }
+
+#[test]
+fn settings_set_language_renames_a_start_page_that_still_has_the_default_name() {
+    let mut store = fixture_store();
+    let dir = std::env::temp_dir();
+    store.settings.views[0].name = crate::home_name("en").to_string();
+    assert_eq!(run_cmd(&mut store, &dir, &["settings", "set", "language", "de", "--yes"]).code, 0);
+    assert_eq!(store.settings.views[0].name, crate::home_name("de"));
+    // A view the user named stays as it is.
+    store.settings.views.push(crate::View { id: "v2".into(), name: "Work".into(), ..store.settings.views[0].clone() });
+    assert_eq!(run_cmd(&mut store, &dir, &["settings", "set", "language", "en", "--yes"]).code, 0);
+    assert_eq!(store.settings.views[0].name, crate::home_name("en"));
+    assert_eq!(store.settings.views[1].name, "Work");
+}

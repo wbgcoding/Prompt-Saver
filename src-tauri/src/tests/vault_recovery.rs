@@ -1,4 +1,5 @@
 use super::*;
+use super::prompts_voice_common::PICK_HISTORY_LOCK;
 
 const SALT_A: &[u8] = b"0123456789abcdef";
 const SALT_B: &[u8] = b"fedcba9876543210";
@@ -365,6 +366,7 @@ fn a_vault_from_before_identities_is_identified_by_its_salt_and_keeps_that_id_th
 #[test]
 fn restoring_a_backup_from_before_a_password_reset_keeps_the_new_password_and_the_recovery_file_working() {
     let _serial = SETTINGS_LOCK_TEST.lock().unwrap_or_else(|e| e.into_inner());
+    let _pick = PICK_HISTORY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let (mut settings, key) = vault_with_password("pw1", SALT_A);
     let prompt = sealed_prompt(&key);
     let snapshot = settings.clone();
@@ -392,6 +394,7 @@ fn restoring_a_backup_from_before_a_password_reset_keeps_the_new_password_and_th
 #[test]
 fn restoring_a_backup_of_another_vault_still_takes_that_vaults_rows() {
     let _serial = SETTINGS_LOCK_TEST.lock().unwrap_or_else(|e| e.into_inner());
+    let _pick = PICK_HISTORY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let (mut settings, key) = vault_with_password("pw1", SALT_A);
     secret_recovery_store(&mut settings, &key, &recovery_key(5), |_| true).unwrap();
     let prompt = sealed_prompt(&key);
@@ -412,6 +415,7 @@ fn restoring_a_backup_of_another_vault_still_takes_that_vaults_rows() {
 #[test]
 fn a_backup_without_a_vault_leaves_the_local_rows() {
     let _serial = SETTINGS_LOCK_TEST.lock().unwrap_or_else(|e| e.into_inner());
+    let _pick = PICK_HISTORY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let (settings, key) = vault_with_password("pw1", SALT_A);
     let prompt = sealed_prompt(&key);
     let mut store = plain_store(settings.clone(), prompt);

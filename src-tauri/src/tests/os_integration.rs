@@ -47,6 +47,17 @@ fn start_minimized_never_repoints_another_copys_autostart_entry() {
     assert!(!start_minimized_rewrites_entry(false, RegistryOwner::ThisExe));
 }
 
+// The Run key itself can be missing (stripped profile); reading, removing and restoring
+// the entry must then see "nothing there" instead of an error.
+#[test]
+fn a_missing_run_key_reads_as_no_entry() {
+    use std::io::{Error, ErrorKind};
+    assert_eq!(not_found_as_none(Err::<u8, _>(Error::from(ErrorKind::NotFound))), Ok(None));
+    assert_eq!(not_found_as_none(Ok::<u8, Error>(7)), Ok(Some(7)));
+    let denied = not_found_as_none(Err::<u8, _>(Error::from(ErrorKind::PermissionDenied)));
+    assert!(denied.is_err(), "a real failure must still surface");
+}
+
 #[test]
 fn session_messages_only_stop_a_recording_when_the_session_really_ends() {
     use sessionend::{session_action, SessionAction};

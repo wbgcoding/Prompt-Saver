@@ -414,7 +414,7 @@ pub(crate) fn set_ui_flag(app: AppHandle, state: State<Db>, key: String, enabled
     if is_state_flag_key(&key) {
         return Err("state-flag".to_string());
     }
-    let is_hotkeys = key == "promptHotkeys";
+    let is_hotkeys = matches!(key.as_str(), "promptHotkeys" | "voice" | "voiceHotkey" | "screenRecord" | "recStopHotkey" | "recPauseHotkey");
     let is_tray = key == "trayRecent" || key == "trayFavs" || key == TRAY_CUSTOM_MENU_KEY;
     let is_folders = key == "folders";
     let is_sync_enable = key == "promptSync" && enabled; // Prompt-folders-as-Markdown
@@ -770,6 +770,11 @@ pub(crate) async fn reset_settings(app: AppHandle, state: State<'_, Db>) -> Resu
     }
     // Defaults mean the screenshot switch is off: open windows go back to excluded.
     apply_capture_exclusion_all(&app, true);
+    // The defaults bring back the app hotkey, the per-prompt hotkey switch, the capture tools
+    // and the tray sections: the OS registrations and the tray menu follow them (store lock
+    // released, this command is async and off the main thread).
+    rearm_hotkeys(&app);
+    apply_tray_menu(&app);
     // The key overlay defaults off too: end a running capture.
     #[cfg(windows)]
     keylog::flag_changed(false);

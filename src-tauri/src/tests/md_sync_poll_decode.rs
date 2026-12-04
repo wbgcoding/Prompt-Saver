@@ -303,3 +303,32 @@ fn a_new_file_that_only_renames_a_known_view_is_still_seated_in_the_active_view(
         "the new prompt landed in no view"
     );
 }
+
+#[test]
+fn sync_poll_apply_keeps_a_new_prompt_of_a_full_view_in_a_view() {
+    let p = sync_test_prompt();
+    // The sender has the prompt on cell 0,0 of view v1.
+    let mut sender = Settings::default();
+    sender.views.push(test_view("v1"));
+    let key = grid_key(sender.views[0].cols, sender.views[0].rows);
+    sender.views[0].layouts.entry(key).or_default().insert("p1".into(), [0, 0]);
+    let content = prompt_to_md(&p, &sync_placement_for(&p, &sender));
+    // Here v1 is a single cell and another prompt already sits on it.
+    let mut other = sync_test_prompt();
+    other.id = "p2".into();
+    let mut store = sync_apply_store(vec![other], Vec::new());
+    let mut view = test_view("v1");
+    view.cols = 1;
+    view.rows = 1;
+    let key = grid_key(view.cols, view.rows);
+    view.layouts.entry(key).or_default().insert("p2".into(), [0, 0]);
+    view.members.push("p2".into());
+    store.settings.views.push(view);
+    let (changed, _) = sync_apply(&mut store, "p1", content, true);
+    assert!(changed);
+    assert!(store.prompts.iter().any(|q| q.id == "p1"));
+    assert!(
+        store.settings.views.iter().any(|v| v.members.iter().any(|m| m == "p1")),
+        "a new prompt that finds its view full must still belong to a view, or it never shows"
+    );
+}

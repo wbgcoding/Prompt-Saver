@@ -1,4 +1,5 @@
 use super::*;
+use super::prompts_voice_common::PICK_HISTORY_LOCK;
 
 // ---- Rotating prompts ----
 // "Kopierfehler ⇒ kein Commit" is not tested here: it is a one-line structural
@@ -176,7 +177,7 @@ fn a_short_attachment_reads_whole_with_no_truncation() {
     fs::write(&p, "hello attachment").unwrap();
     let (bytes, truncated) = read_bytes_preview(&p, 8 * 1024).unwrap();
     assert!(!truncated);
-    assert_eq!(decode_text_preview(bytes).unwrap(), "hello attachment");
+    assert_eq!(decode_text_preview(bytes, truncated).unwrap(), "hello attachment");
     let _ = fs::remove_file(&p);
 }
 
@@ -186,7 +187,7 @@ fn an_attachment_over_the_limit_is_cut_and_flagged() {
     fs::write(&p, vec![b'a'; 5000]).unwrap();
     let (bytes, truncated) = read_bytes_preview(&p, 1024).unwrap();
     assert!(truncated);
-    let text = decode_text_preview(bytes).unwrap();
+    let text = decode_text_preview(bytes, truncated).unwrap();
     assert_eq!(text.len(), 1024);
     let _ = fs::remove_file(&p);
 }
@@ -197,7 +198,7 @@ fn an_empty_attachment_previews_as_empty_not_truncated() {
     fs::write(&p, "").unwrap();
     let (bytes, truncated) = read_bytes_preview(&p, 1024).unwrap();
     assert!(!truncated);
-    assert_eq!(decode_text_preview(bytes).unwrap(), "");
+    assert_eq!(decode_text_preview(bytes, truncated).unwrap(), "");
     let _ = fs::remove_file(&p);
 }
 
@@ -211,7 +212,7 @@ fn a_cut_made_inside_a_multibyte_character_trims_back_cleanly() {
     // 10 ascii bytes + one whole euro sign (3 bytes) + 1 byte into the next.
     let (bytes, truncated) = read_bytes_preview(&p, 14).unwrap();
     assert!(truncated);
-    let decoded = decode_text_preview(bytes).unwrap();
+    let decoded = decode_text_preview(bytes, truncated).unwrap();
     assert!(std::str::from_utf8(decoded.as_bytes()).is_ok());
     assert_eq!(decoded, "e".repeat(10) + "\u{20AC}");
     let _ = fs::remove_file(&p);
@@ -223,8 +224,18 @@ fn a_non_utf8_attachment_is_reported_unreadable_not_guessed() {
     // continuation-style byte with no valid lead byte before it).
     let p = std::env::temp_dir().join("attach_preview_binary.txt");
     fs::write(&p, [0x48u8, 0x65, 0xE9, 0x6C, 0x6C, 0x6F]).unwrap();
-    let (bytes, _truncated) = read_bytes_preview(&p, 1024).unwrap();
-    assert!(decode_text_preview(bytes).is_none());
+    let (bytes, truncated) = read_bytes_preview(&p, 1024).unwrap();
+    assert!(decode_text_preview(bytes, truncated).is_none());
+    let _ = fs::remove_file(&p);
+}
+
+#[test]
+fn an_uncut_file_ending_in_a_stray_lead_byte_is_unreadable_not_trimmed() {
+    let p = std::env::temp_dir().join("attach_preview_stray_tail.txt");
+    fs::write(&p, b"caf\xE9").unwrap();
+    let (bytes, truncated) = read_bytes_preview(&p, 1024).unwrap();
+    assert!(!truncated);
+    assert!(decode_text_preview(bytes, truncated).is_none());
     let _ = fs::remove_file(&p);
 }
 
@@ -853,6 +864,7 @@ fn a_settings_import_clamps_the_numbers_it_brings() {
 #[test]
 fn an_import_refreshes_the_close_handlers_tray_setting() {
     let _serial = SETTINGS_LOCK_TEST.lock().unwrap_or_else(|e| e.into_inner());
+    let _pick = PICK_HISTORY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     for (before, after) in [(true, false), (false, true)] {
         let mut store = Store {
             prompts: vec![sync_test_prompt()],

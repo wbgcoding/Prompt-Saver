@@ -535,12 +535,12 @@ pub(crate) fn read_bytes_preview(path: &std::path::Path, max: u64) -> Result<(Ve
 
 // Decodes a byte slice as UTF-8 text for the preview. A cut at an arbitrary byte offset can
 // split a multi-byte character (a `Utf8Error` with no `error_len()`); that is trimmed back to
-// the last full character. Any other UTF-8 error means the file is not text and is never
-// guessed at.
-pub(crate) fn decode_text_preview(mut buf: Vec<u8>) -> Option<String> {
+// the last full character, but only when the read was actually cut (`truncated`). Any other
+// UTF-8 error means the file is not text and is never guessed at.
+pub(crate) fn decode_text_preview(mut buf: Vec<u8>, truncated: bool) -> Option<String> {
     match std::str::from_utf8(&buf) {
         Ok(s) => Some(s.to_string()),
-        Err(e) if e.error_len().is_none() => {
+        Err(e) if truncated && e.error_len().is_none() => {
             buf.truncate(e.valid_up_to());
             String::from_utf8(buf).ok()
         }
@@ -576,7 +576,7 @@ pub(crate) async fn attachment_text_preview(
     tauri::async_runtime::spawn_blocking(move || -> Result<AttachTextPreview, String> {
         let p = std::path::Path::new(&path);
         let (bytes, truncated) = read_bytes_preview(p, max)?;
-        match decode_text_preview(bytes) {
+        match decode_text_preview(bytes, truncated) {
             Some(text) => Ok(AttachTextPreview { text, truncated, readable: true }),
             None => Ok(AttachTextPreview { text: String::new(), truncated: false, readable: false }),
         }

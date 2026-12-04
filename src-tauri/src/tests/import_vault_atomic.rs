@@ -1,9 +1,11 @@
 use super::*;
 use super::backup_import_common::*;
+use super::prompts_voice_common::PICK_HISTORY_LOCK;
 
 #[test]
 fn a_full_import_that_fails_on_the_settings_write_leaves_everything_as_it_was() {
     let _serial = SETTINGS_LOCK_TEST.lock().unwrap_or_else(|e| e.into_inner());
+    let _pick = PICK_HISTORY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut conn = import_test_db();
     let mut store = import_test_store(&mut conn);
     let before_prompts = serde_json::to_string(&store.prompts).unwrap();
@@ -28,6 +30,7 @@ fn a_full_import_that_fails_on_the_settings_write_leaves_everything_as_it_was() 
 #[test]
 fn a_full_import_that_fails_on_the_prompt_write_leaves_everything_as_it_was() {
     let _serial = SETTINGS_LOCK_TEST.lock().unwrap_or_else(|e| e.into_inner());
+    let _pick = PICK_HISTORY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut conn = import_test_db();
     let mut store = import_test_store(&mut conn);
     let before_prompts = serde_json::to_string(&store.prompts).unwrap();
@@ -47,6 +50,7 @@ fn a_full_import_that_fails_on_the_prompt_write_leaves_everything_as_it_was() {
 #[test]
 fn a_full_import_commits_both_halves_and_a_reopened_store_agrees() {
     let _serial = SETTINGS_LOCK_TEST.lock().unwrap_or_else(|e| e.into_inner());
+    let _pick = PICK_HISTORY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut conn = import_test_db();
     let mut store = import_test_store(&mut conn);
     let (count, _, _, _) = import_with(&mut conn, &mut store, true, true).unwrap();
@@ -60,6 +64,7 @@ fn a_full_import_commits_both_halves_and_a_reopened_store_agrees() {
 #[test]
 fn a_data_only_import_never_writes_the_settings_row_and_a_settings_only_one_never_the_prompts() {
     let _serial = SETTINGS_LOCK_TEST.lock().unwrap_or_else(|e| e.into_inner());
+    let _pick = PICK_HISTORY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut conn = import_test_db();
     let mut store = import_test_store(&mut conn);
     // A failing settings write cannot matter to a data-only import.
@@ -81,6 +86,7 @@ fn a_data_only_import_never_writes_the_settings_row_and_a_settings_only_one_neve
 #[test]
 fn a_failed_settings_only_import_puts_back_a_hotkey_it_had_dropped() {
     let _serial = SETTINGS_LOCK_TEST.lock().unwrap_or_else(|e| e.into_inner());
+    let _pick = PICK_HISTORY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut conn = import_test_db();
     let mut store = import_test_store(&mut conn);
     store.prompts[0].hotkey = "CommandOrControl+Alt+K".into();
@@ -130,6 +136,7 @@ fn a_reset_never_shortens_what_the_old_settings_kept() {
 
 #[test]
 fn a_settings_only_import_keeps_the_local_vault_whatever_the_file_carries() {
+    let _pick = PICK_HISTORY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     for with_salt in [true, false] {
         let (settings, p, _) = vault_fixture();
         let mut store = vault_store(settings, p.clone());
@@ -154,6 +161,7 @@ fn a_settings_file_cannot_replace_the_local_vault() {
 
 #[test]
 fn a_full_import_with_data_takes_the_backups_own_vault_keys() {
+    let _pick = PICK_HISTORY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let (settings, p, _) = vault_fixture();
     let mut store = vault_store(settings, p);
     let mut backup = foreign_backup(true);
@@ -168,8 +176,8 @@ fn a_full_import_with_data_takes_the_backups_own_vault_keys() {
 #[test]
 fn a_settings_only_restore_keeps_the_local_vault() {
     let dir = std::env::temp_dir();
-    let target = dir.join(format!("{}-test-restore-vault-target.db", brand::SLUG));
-    let staged = dir.join(format!("{}-test-restore-vault-staged.db", brand::SLUG));
+    let target = dir.join(format!("{}-test-restore-vault-target-{}.db", brand::SLUG, std::process::id()));
+    let staged = dir.join(format!("{}-test-restore-vault-staged-{}.db", brand::SLUG, std::process::id()));
     let (live, p, _) = vault_fixture();
     {
         let conn = full_schema_db(&target, "target");
@@ -198,6 +206,7 @@ fn a_settings_only_restore_keeps_the_local_vault() {
 
 #[test]
 fn a_data_import_takes_the_backups_vault_keys_or_keeps_local_ones_when_it_has_none() {
+    let _pick = PICK_HISTORY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let (settings, p, _) = vault_fixture();
     let mut store = vault_store(settings.clone(), p.clone());
     apply_import(&mut store, foreign_backup(true), true, false, &[]);
@@ -225,6 +234,7 @@ fn carrying_vault_keys_from_a_source_without_them_changes_nothing() {
 #[test]
 fn an_import_warns_when_trashed_confidential_prompts_lose_their_key() {
     let _serial = SETTINGS_LOCK_TEST.lock().unwrap_or_else(|e| e.into_inner());
+    let _pick = PICK_HISTORY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let (settings, p, _) = vault_fixture();
     for (trash_secret, expect) in [(true, true), (false, false)] {
         let mut store = vault_store(settings.clone(), p.clone());
@@ -245,6 +255,7 @@ fn an_import_warns_when_trashed_confidential_prompts_lose_their_key() {
 #[test]
 fn an_import_that_swaps_the_vault_keys_ends_the_unlocked_session() {
     let _serial = SETTINGS_LOCK_TEST.lock().unwrap_or_else(|e| e.into_inner());
+    let _pick = PICK_HISTORY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let (settings, p, _) = vault_fixture();
     for (foreign, expect_locked) in [(true, true), (false, false)] {
         *SECRET_SESSION.lock().unwrap_or_else(|e| e.into_inner()) =
@@ -273,8 +284,8 @@ fn adopting_another_store_ends_the_session_only_when_its_vault_differs() {
 #[test]
 fn a_data_restore_moves_the_vault_keys_along_with_the_prompts() {
     let dir = std::env::temp_dir();
-    let target = dir.join(format!("{}-test-restore-vaultdata-target.db", brand::SLUG));
-    let staged = dir.join(format!("{}-test-restore-vaultdata-staged.db", brand::SLUG));
+    let target = dir.join(format!("{}-test-restore-vaultdata-target-{}.db", brand::SLUG, std::process::id()));
+    let staged = dir.join(format!("{}-test-restore-vaultdata-staged-{}.db", brand::SLUG, std::process::id()));
     let (live, _, _) = vault_fixture();
     {
         let conn = full_schema_db(&target, "target");

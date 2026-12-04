@@ -168,3 +168,14 @@ fn defaults_standing_in_for_an_existing_install_keep_the_grouped_history() {
     fresh.migrate();
     assert_eq!(fresh.ui_texts.get("journalSort").map(String::as_str), Some("grouped"));
 }
+
+// An unreadable settings row leaves the defaults (cap 100, 30 days) in memory; trimming the copy
+// history under them would delete rows the user's real limits keep.
+#[test]
+fn the_copy_history_is_not_trimmed_while_the_settings_row_is_locked() {
+    let s = Settings::default();
+    assert_eq!(history_cap_and_cutoff_for(&s, true), (COPY_HISTORY_MAX, None));
+    let (cap, cutoff) = history_cap_and_cutoff_for(&s, false);
+    assert_eq!(cap, 100);
+    assert!(cutoff.is_some(), "readable settings keep the default retention window");
+}

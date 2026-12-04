@@ -225,7 +225,8 @@ pub(crate) fn run_standalone_with(resolve_dir: impl FnOnce() -> PathBuf, argv: &
         } else {
             true
         };
-        let settings_ok = if outcome.mutated_settings { db_write_settings(&conn, &store.settings).is_ok() } else { true };
+        // Not written after a failed row write: the pair lands together or not at all.
+        let settings_ok = if write_ok && outcome.mutated_settings { db_write_settings(&conn, &store.settings).is_ok() } else { true };
         if !write_ok || !settings_ok {
             errln(format_args!("the write did not reach the database\n"));
             return 3;
@@ -481,7 +482,7 @@ pub(super) async fn run_in_process_inner(app: &AppHandle, argv: Vec<String>, cwd
             } else {
                 true
             };
-            let settings_persisted = if o.mutated_settings { crate::save_settings(app, &st.settings) } else { true };
+            let settings_persisted = if persisted && o.mutated_settings { crate::save_settings(app, &st.settings) } else { true };
             persisted && settings_persisted
         });
         if outcome.code == 0 && outcome.version_before.is_some() {

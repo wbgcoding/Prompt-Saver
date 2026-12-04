@@ -20,7 +20,8 @@ fn __sleep_helper_for_instance_test() {
 #[test]
 #[cfg(windows)]
 fn other_instance_running_detects_a_live_pid_and_prunes_a_dead_one() {
-    let canonical = std::env::temp_dir().join(format!("{}-test-instance-registry", brand::SLUG));
+    use std::os::windows::process::CommandExt;
+    let canonical = std::env::temp_dir().join(format!("{}-test-instance-registry-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&canonical);
     assert!(!other_instance_running(&canonical), "an empty/missing registry has nothing to find");
 
@@ -38,6 +39,7 @@ fn other_instance_running_detects_a_live_pid_and_prunes_a_dead_one() {
     let exe = std::env::current_exe().unwrap();
     let mut child = std::process::Command::new(&exe)
         .args(["tests::instance_detection::__sleep_helper_for_instance_test", "--exact", "--ignored", "--test-threads=1"])
+        .creation_flags(0x0800_0000)
         .spawn()
         .unwrap();
     let other_pid = child.id();

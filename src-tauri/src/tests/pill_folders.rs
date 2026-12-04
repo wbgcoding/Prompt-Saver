@@ -452,6 +452,14 @@ fn closing_a_parked_folder_keeps_its_saved_home() {
     assert!(!collapse_stores_home(true));
     assert!(collapse_stores_home(false));
 }
+// Resizing a folder window starts from the stored home, except for a parked one: its home lies on
+// a screen that is gone, and moving the window there would be taken for a drag.
+#[test]
+fn resizing_a_parked_folder_starts_from_where_its_icon_sits() {
+    assert_eq!(folder_resize_origin(false, (100.0, 200.0), Some((5.0, 6.0))), (100.0, 200.0));
+    assert_eq!(folder_resize_origin(true, (100.0, 200.0), Some((5.0, 6.0))), (5.0, 6.0));
+    assert_eq!(folder_resize_origin(true, (100.0, 200.0), None), (100.0, 200.0), "no live window: the stored home");
+}
 #[test]
 fn a_maximized_window_keeps_its_normal_bounds() {
     // Moved/Resized used to store the full work-area bounds, so quitting while maximized

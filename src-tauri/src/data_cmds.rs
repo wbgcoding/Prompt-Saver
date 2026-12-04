@@ -268,6 +268,13 @@ pub(crate) fn store_has_no_real_prompts(prompts: &[Prompt], example_prompt_ids: 
     prompts.iter().all(|p| example_prompt_ids.contains(&p.id))
 }
 
+// The store an adoption may replace. A store whose rows could not be read (database unavailable,
+// decrypt failures) has an empty list too, but its rows are on disk and every save is refused
+// while it is locked: it is never empty.
+pub(crate) fn takeover_store_empty(store: &Store) -> bool {
+    !store.prompts_locked && store_has_no_real_prompts(&store.prompts, &store.settings.example_prompt_ids)
+}
+
 // Portable run, own store still empty (or seeded-examples-only), an installed store
 // present elsewhere → the UI offers to adopt it, naming its size and prompt count
 // so the question is answerable without opening the app twice. Nothing here
@@ -281,7 +288,7 @@ pub(crate) fn takeover_offer(app: AppHandle, state: State<Db>) -> Option<Takeove
     }
     {
         let store = lock(&state);
-        if !store_has_no_real_prompts(&store.prompts, &store.settings.example_prompt_ids) {
+        if !takeover_store_empty(&store) {
             return None;
         }
     }
@@ -309,7 +316,7 @@ pub(crate) fn takeover_apply(app: AppHandle, state: State<'_, Db>, adopt: bool, 
         // One lock from the empty-library check to the swap: the offer was made on an empty store,
         // and a prompt added in between would be replaced by the adopted database and lost.
         let mut store = lock(&state);
-        if !store_has_no_real_prompts(&store.prompts, &store.settings.example_prompt_ids) {
+        if !takeover_store_empty(&store) {
             return Err("this library already has prompts".to_string());
         }
         let mut landed = false;

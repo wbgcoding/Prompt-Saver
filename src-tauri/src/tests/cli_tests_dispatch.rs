@@ -230,3 +230,29 @@ fn delete_owes_the_sync_folder_a_marker_only_while_sync_is_on() {
         "a delete run without the app must leave the debt that stops the next start bringing the prompt back"
     );
 }
+
+// ---- a failed row write leaves the settings row alone ----
+
+#[test]
+fn a_standalone_delete_whose_row_write_fails_does_not_write_the_settings_row() {
+    let tmp = TempDir::new("f1-pair-write");
+    ensure_test_schema(tmp.path());
+    let dir = tmp.path().to_path_buf();
+    let added = run_standalone_with(move || dir, &args(&["add", "--name", "n", "--text", "t", "--yes"]), Path::new("."));
+    assert_eq!(added, 0);
+    let id = load_store_headless(tmp.path()).prompts[0].id.clone();
+    let conn = db_conn_at(tmp.path()).unwrap();
+    // The trash insert of the delete fails, as a busy or broken database would.
+    conn.execute_batch("CREATE TRIGGER no_trash BEFORE INSERT ON trash BEGIN SELECT RAISE(ABORT, 'x'); END;").unwrap();
+    let settings_row = |conn: &rusqlite::Connection| -> Option<String> {
+        conn.query_row("SELECT value FROM meta WHERE key = 'settings'", [], |r| r.get(0)).ok()
+    };
+    let before = settings_row(&conn);
+    drop(conn);
+    let dir = tmp.path().to_path_buf();
+    let code = run_standalone_with(move || dir, &args(&["delete", &id, "--yes"]), Path::new("."));
+    assert_eq!(code, 3, "the failed row write is reported");
+    let conn = db_conn_at(tmp.path()).unwrap();
+    assert_eq!(settings_row(&conn), before, "the settings half of the change must not reach the disk alone");
+    assert!(load_store_headless(tmp.path()).prompts.iter().any(|p| p.id == id), "the prompt stays");
+}

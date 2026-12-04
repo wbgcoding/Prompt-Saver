@@ -197,7 +197,8 @@ pub(crate) fn flip_pointer_to_demo(canonical: &Path, demo: &Path) -> Result<(), 
     // Never overwrite an existing backup: one exists only when an earlier enable never got its
     // exit (a crash, or a restart mid-demo), and it holds the one pointer value from before
     // demo mode, which is all exit_demo_mode must restore.
-    if !backup.exists() {
+    let created = !backup.exists();
+    if created {
         let already_demo = fs::read_to_string(&pointer)
             .map(|s| Path::new(s.trim()) == demo)
             .unwrap_or(false);
@@ -211,7 +212,14 @@ pub(crate) fn flip_pointer_to_demo(canonical: &Path, demo: &Path) -> Result<(), 
     }
     // Written through a temp file and renamed: a cut-off pointer would send a custom data folder
     // back to the empty canonical one.
-    write_bytes_atomic(&pointer, demo.to_string_lossy().as_bytes()).map_err(|e| e.to_string())?;
+    if let Err(e) = write_bytes_atomic(&pointer, demo.to_string_lossy().as_bytes()) {
+        // A backup this call just made describes a flip that never happened; kept, it would never
+        // be refreshed and a later exit would restore a stale folder.
+        if created {
+            let _ = fs::remove_file(&backup);
+        }
+        return Err(e.to_string());
+    }
     Ok(())
 }
 
@@ -325,6 +333,15 @@ pub(crate) fn other_instance_running(canonical: &Path) -> bool {
     found
 }
 
+// Removes the redirect; one already gone counts as removed, any other failure is reported so the
+// caller does not drop its record of the earlier state while demo mode is still on.
+fn remove_pointer_file(pointer: &Path) -> Result<(), String> {
+    match fs::remove_file(pointer) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
+        _ => Ok(()),
+    }
+}
+
 // Restores whatever `canonical`'s redirect held before demo mode. The demo subfolder is
 // left alone: the next enable wipes and rebuilds it, and nothing from the ended session is
 // read again.
@@ -338,13 +355,13 @@ pub(crate) fn exit_demo_mode(canonical: &Path) -> Result<(), String> {
         // just because the backup is missing, or the app would open the canonical (empty) store
         // instead of the user's real custom folder.
         if fs::read_to_string(&pointer).map(|s| Path::new(s.trim()) == demo).unwrap_or(false) {
-            let _ = fs::remove_file(&pointer);
+            remove_pointer_file(&pointer)?;
         }
         return Ok(());
     }
     let prev = fs::read_to_string(&backup).map_err(|e| e.to_string())?;
     if prev.trim().is_empty() {
-        let _ = fs::remove_file(&pointer);
+        remove_pointer_file(&pointer)?;
     } else {
         write_bytes_atomic(&pointer, prev.as_bytes()).map_err(|e| e.to_string())?;
     }

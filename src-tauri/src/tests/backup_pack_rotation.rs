@@ -179,6 +179,38 @@ fn a_restore_safety_snapshot_never_rotates_away_the_chosen_snapshot() {
 }
 
 #[test]
+fn startup_cleanup_never_removes_a_folder_that_is_not_stamp_named() {
+    let dir = scratch_dir("stream", "cleanup-foreign");
+    for name in ["2024", "2023-05"] {
+        let own = dir.join(name);
+        std::fs::create_dir_all(&own).unwrap();
+        std::fs::write(own.join("photo.txt"), b"mine").unwrap();
+    }
+    cleanup_incomplete_backups(&dir, Duration::ZERO);
+    for name in ["2024", "2023-05"] {
+        assert!(dir.join(name).join("photo.txt").exists(), "{name} is the user's own folder");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// A shared backup folder may hold another tool's stamp-named folders (photos, camera dumps).
+#[test]
+fn startup_cleanup_keeps_a_stamp_named_folder_with_foreign_files() {
+    let dir = scratch_dir("stream", "cleanup-foreign-stamp");
+    let foreign = dir.join("2024-05-01_12-30-00");
+    std::fs::create_dir_all(&foreign).unwrap();
+    std::fs::write(foreign.join("photo.txt"), b"mine").unwrap();
+    let ours = dir.join("2024-05-02_12-30-00");
+    std::fs::create_dir_all(&ours).unwrap();
+    std::fs::write(ours.join("data.db.tmp"), b"raw").unwrap();
+    std::fs::write(ours.join(BACKUP_COUNT_FILE), b"3").unwrap();
+    cleanup_incomplete_backups(&dir, Duration::ZERO);
+    assert!(foreign.join("photo.txt").exists(), "a folder with foreign files is never removed");
+    assert!(!ours.exists(), "a folder of only our own leftovers still goes");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn startup_cleanup_removes_leftovers_and_keeps_complete_snapshots() {
     let dir = scratch_dir("stream", "cleanup");
     fake_snapshot(&dir, "2026-01-01_10-00-00");

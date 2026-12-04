@@ -61,6 +61,17 @@ fn active_clock_ignores_a_pause_that_starts_after_the_queried_instant() {
 }
 
 #[test]
+fn active_clock_does_not_count_a_pause_that_ended_before_the_rebased_zero_point() {
+    // Paused right after the capture came up, resumed at 5_000, first frame at 5_100: the
+    // pause lies wholly before the new time zero and must not be subtracted again.
+    let mut clock = ActiveClock::new(1_000);
+    clock.pause(1_010);
+    clock.resume(5_000);
+    clock.rebase(5_100);
+    assert_eq!(clock.active_ms(5_600), 500);
+}
+
+#[test]
 fn active_clock_a_pause_called_twice_in_a_row_does_not_open_a_second_span() {
     let mut clock = ActiveClock::new(0);
     clock.pause(100);

@@ -13,7 +13,7 @@ pub(crate) async fn get_prompt(state: State<'_, Db>, id: String) -> Result<Optio
         return Ok(None);
     };
     if !p.secret {
-        return Ok(Some(p.clone()));
+        return Ok(Some(window_prompt(p.clone())));
     }
     let key = secret_session_key(secret_timeout_min(&store.settings));
     let (text, variants) = reveal_secret_text(p, key.as_deref())?;
@@ -23,9 +23,14 @@ pub(crate) async fn get_prompt(state: State<'_, Db>, id: String) -> Result<Optio
     plain.variants = variants;
     plain.notes = notes;
     plain.caption = caption;
-    // The recognized picture text is for the search only; no window reads it.
-    plain.image_text = String::new();
-    Ok(Some(plain))
+    Ok(Some(window_prompt(plain)))
+}
+
+// A whole prompt as a window may see it. The recognized picture text is for the library
+// search only and never leaves the backend (search_image_text is the one way it is read).
+pub(crate) fn window_prompt(mut p: Prompt) -> Prompt {
+    p.image_text = String::new();
+    p
 }
 
 // Async: persisting all prompts (base64 images) to SQLite must not block the UI thread.
@@ -193,10 +198,10 @@ pub(crate) async fn add_prompt(
         rearm_hotkeys(&app);
         let store = lock(&state);
         if let Some(fresh) = store.prompts.iter().find(|p| p.id == prompt.id) {
-            return Ok(fresh.clone());
+            return Ok(window_prompt(fresh.clone()));
         }
     }
-    Ok(prompt)
+    Ok(window_prompt(prompt))
 }
 
 // Seats a new prompt in the next free cell of the active view and persists the settings row and
@@ -612,7 +617,7 @@ pub(crate) async fn update_prompt(
     };
     let slim = updated.as_ref().map(|p| slim_one(&state, p));
     if let Some(p) = &updated {
-        let _ = app.emit("prompt-updated", p.clone());
+        let _ = app.emit("prompt-updated", window_prompt(p.clone()));
         rebuild_tray(&app); // A rename shows up in the tray entries
         // An open pill switches between text pill and image box live.
         if let Some(win) = app.get_webview_window(&flabel(&p.id)) {

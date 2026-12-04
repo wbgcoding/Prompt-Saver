@@ -451,11 +451,8 @@ fn move_data_dir_blocking(app: &AppHandle, new: PathBuf) -> Result<String, Strin
     if adopted {
         // The folder already held a library, and data_dir() points here: the in-memory store from
         // the folder just left would be written over it (or merge both libraries). Load what is
-        // really in the new folder.
-        let fresh = load_store(app);
-        let mut store = lock(&state);
-        end_session_if_vault_changed(&store.settings, &fresh.settings);
-        *store = fresh;
+        // really in the new folder. Saves stay refused while it is read, as for a takeover reload.
+        swap_in_fresh_store(&state, || load_store(app));
     }
     // Re-run the lock decision for the folder just entered, like a fresh load_store(), so a
     // move into or out of a folder someone else holds takes effect at once.

@@ -117,14 +117,21 @@ fn a_concurrent_append_during_truncation_is_never_lost() {
 #[test]
 fn rotate_log_file_leaves_no_side_file_behind() {
     let path = std::env::temp_dir().join(format!("ps-crashlog-rotate-sidefile-test-{}", std::process::id()));
-    let tmp = path.with_extension("log.tmp");
-    let _ = fs::remove_file(&tmp);
+    let side_prefix = format!("{}.tmp-", path.file_name().unwrap().to_string_lossy());
     let body: String = (0..50).map(|i| format!("line {i:03} of the log before rotation\n")).collect();
     fs::write(&path, &body).unwrap();
 
     rotate_log_file(&path, body.len() / 3);
 
-    assert!(!tmp.exists(), "the side file used during rotation must not be left behind");
+    // The side file is named `<file>.tmp-<id>`; the file name carries this process id, so no
+    // other test can own a match.
+    let left: Vec<_> = fs::read_dir(std::env::temp_dir())
+        .unwrap()
+        .filter_map(|e| e.ok())
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| n.starts_with(&side_prefix))
+        .collect();
+    assert!(left.is_empty(), "the side file used during rotation must not be left behind: {left:?}");
     let _ = fs::remove_file(&path);
 }
 

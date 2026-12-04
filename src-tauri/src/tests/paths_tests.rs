@@ -488,6 +488,7 @@ fn a_running_custom_folder_that_vanishes_is_never_swapped_for_the_default_one() 
     assert_eq!((dir, skipped), (custom.clone(), None));
     assert!(db_conn_at(&custom).is_none());
     assert!(!base.join("data.db").exists());
+    let _ = fs::remove_dir_all(base.parent().unwrap());
 }
 
 #[test]
@@ -509,6 +510,7 @@ fn a_start_with_the_custom_folder_missing_uses_the_default_one_and_names_the_ski
     fs::create_dir_all(&other).unwrap();
     fs::write(&pointer, other.to_string_lossy().as_bytes()).unwrap();
     assert_eq!(resolve_datapath_with(base.clone(), false, Some(&custom)), (other, None));
+    let _ = fs::remove_dir_all(base.parent().unwrap());
 }
 
 #[test]
@@ -516,7 +518,8 @@ fn an_empty_or_missing_pointer_means_the_default_folder() {
     let (base, _) = redirect_fixture("empty");
     assert_eq!(resolve_datapath_with(base.clone(), true, None), (base.clone(), None));
     fs::write(base.join("datapath"), b"  \n").unwrap();
-    assert_eq!(resolve_datapath_with(base.clone(), true, None), (base, None));
+    assert_eq!(resolve_datapath_with(base.clone(), true, None), (base.clone(), None));
+    let _ = fs::remove_dir_all(base.parent().unwrap());
 }
 
 #[test]

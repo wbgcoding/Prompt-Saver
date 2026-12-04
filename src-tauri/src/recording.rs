@@ -177,6 +177,9 @@ pub(crate) struct RecHandler {
     // it, silently ending capture.
     enc_size: (u32, u32),
     placement: Option<WindowPlacement>,
+    // The target is a window, whichever canvas tier it records on: the tier without live
+    // placement has no `placement` either, but its closing is still the control bar's to handle.
+    window_target: bool,
     // Set only on the handler a live target switch just started, flipped once its first frame
     // is pushed, so the switch can wait for it before closing the old handler without losing
     // anything at the seam. None for every ordinary handler.
@@ -187,13 +190,14 @@ impl GraphicsCaptureApiHandler for RecHandler {
         Arc<RecordClock>, Arc<RecFeederShared>, Option<(u32, u32, u32, u32)>, (u32, u32),
         Option<(isize, (i32, i32), Arc<UsedAreaTracker>)>,
         Option<Arc<AtomicBool>>,
+        bool,
     );
     type Error = RecError;
 
     fn new(ctx: Context<Self::Flags>) -> Result<Self, Self::Error> {
-        let (clock, shared, crop, enc_size, placement, first_frame_signal) = ctx.flags;
+        let (clock, shared, crop, enc_size, placement, first_frame_signal, window_target) = ctx.flags;
         let placement = placement.map(|(hwnd, canvas_origin, used_area)| WindowPlacement { hwnd, canvas_origin, used_area });
-        Ok(Self { clock, shared, crop, enc_size, placement, first_frame_signal })
+        Ok(Self { clock, shared, crop, enc_size, placement, window_target, first_frame_signal })
     }
 
     fn on_frame_arrived(
@@ -254,7 +258,7 @@ impl GraphicsCaptureApiHandler for RecHandler {
     fn on_closed(&mut self) -> Result<(), Self::Error> {
         // A window target is watched by the control bar, and a live switch closes its old
         // handler on purpose; only a monitor or region source going away ends here.
-        note_capture_source_lost(&self.shared, self.placement.is_some());
+        note_capture_source_lost(&self.shared, self.window_target);
         Ok(())
     }
 }
@@ -307,11 +311,16 @@ pub struct AudioConfig {
     pub kbps: u32,
 }
 
-fn feeder_loop(shared: Arc<RecFeederShared>, mut encoder: VideoEncoder) {
+fn feeder_loop(shared: Arc<RecFeederShared>, mut encoder: VideoEncoder, clock: Arc<RecordClock>) {
     // During a live target switch the old and new capture push for a moment, each stamping its
     // frame before its own copy work, so the queue can hold an older stamp behind a newer one,
     // which the encoder must never see.
     let mut last_sent: Option<i64> = None;
+    // WGC delivers a frame only when the surface changes and the video samples carry no
+    // duration, so a still ending would cut the track at the last changed frame. The last frame
+    // is resent once at the stop time to keep the track as long as the take.
+    let mut last_frame: Option<Vec<u8>> = None;
+    let mut failed = false;
     while let Some(item) = shared.pop_or_stop() {
         if last_sent.is_none() {
             note_first_video_frame(&shared);
@@ -321,7 +330,16 @@ fn feeder_loop(shared: Arc<RecFeederShared>, mut encoder: VideoEncoder) {
             append_crash_log(&format!("recording: send_frame_buffer failed: {e}"));
             shared.set_encode_error(e.to_string());
             shared.request_stop(); // further frames would just fail the same way
+            failed = true;
             break;
+        }
+        last_frame = Some(item.bytes);
+    }
+    if let (false, Some(bytes)) = (failed, &last_frame) {
+        let ts = strictly_increasing_ts(&mut last_sent, clock.now_ticks());
+        if let Err(e) = encoder.send_frame_buffer(bytes, ts) {
+            append_crash_log(&format!("recording: send_frame_buffer (final hold) failed: {e}"));
+            shared.set_encode_error(e.to_string());
         }
     }
     if let Err(e) = encoder.finish() {
@@ -910,9 +928,10 @@ fn start_inner(
             .map_err(|e| e.to_string())?
     } else {
         let shared2 = shared.clone();
+        let clock2 = clock.clone();
         thread::Builder::new()
             .name("rec-feeder".into())
-            .spawn(move || feeder_loop(shared2, encoder))
+            .spawn(move || feeder_loop(shared2, encoder, clock2))
             .map_err(|e| e.to_string())?
     });
 
@@ -938,7 +957,10 @@ fn start_inner(
         (true, RecTarget::Window(hwnd)) => Some((hwnd, canvas.origin, used_area.clone().unwrap())),
         _ => None,
     };
-    let flags = (clock.clone(), shared.clone(), crop, (width, height), placement_flags, None);
+    let flags = (
+        clock.clone(), shared.clone(), crop, (width, height), placement_flags, None,
+        matches!(target, RecTarget::Window(_)),
+    );
     let control = match resolve_capture_item(target)? {
         CaptureItem::Monitor(m) => {
             let settings = Settings::new(
@@ -1048,7 +1070,7 @@ pub fn begin_switch_target(session: &RecSession, new_hwnd: isize, new_monitor: O
     let first_frame = Arc::new(AtomicBool::new(false));
     let flags = (
         session.clock.clone(), session.shared.clone(), None, session.canvas_size,
-        Some((new_hwnd, canvas_origin, used_area)), Some(first_frame.clone()),
+        Some((new_hwnd, canvas_origin, used_area)), Some(first_frame.clone()), true,
     );
     let settings = Settings::new(
         w, cursor, DrawBorderSettings::Default, SecondaryWindowSettings::Default,

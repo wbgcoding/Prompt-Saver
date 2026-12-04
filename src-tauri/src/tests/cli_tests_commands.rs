@@ -135,10 +135,12 @@ fn copy_reports_not_found_for_an_unknown_id() {
 
 #[test]
 fn copy_never_changes_the_store() {
+    let _clip = crate::tests::rotation_settings::CLIPBOARD_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut store = fixture_store();
     let before = store.prompts.len();
     let dir = std::env::temp_dir();
-    let _ = run_cmd(&mut store, &dir, &["copy", "p1"]);
+    let out = run_cmd(&mut store, &dir, &["copy", "p1"]);
+    assert_eq!(out.code, 0, "stderr: {}", out.stderr);
     assert_eq!(store.prompts.len(), before);
 }
 
@@ -421,6 +423,7 @@ fn a_refused_write_leaves_the_live_store_as_it_was() {
 
 #[test]
 fn settings_set_ocr_index_off_erases_the_picture_text() {
+    let _epoch = crate::tests::OCR_EPOCH_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut store = fixture_store();
     let dir = std::env::temp_dir();
     store.settings.ui_flags.insert("ocrIndex".into(), true);

@@ -124,7 +124,9 @@ fn docs_example_3_fill_a_placeholder_leaves_the_stored_prompt_alone() {
     assert_eq!(got.code, 0);
     let detail: serde_json::Value = serde_json::from_str(got.stdout.trim()).unwrap();
     assert_eq!(detail["text"], "Version: {?version}", "get --json returns the template with its placeholder, as the manual shows");
+    let clip = crate::tests::rotation_settings::CLIPBOARD_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let copied = run_cmd(&mut store, dir.path(), &["copy", &id]);
+    drop(clip);
     assert_eq!(copied.code, 0, "stderr: {}", copied.stderr);
     let again = run_cmd(&mut store, dir.path(), &["get", &id, "--json"]);
     let detail2: serde_json::Value = serde_json::from_str(again.stdout.trim()).unwrap();

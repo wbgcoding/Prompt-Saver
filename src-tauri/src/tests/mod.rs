@@ -129,6 +129,7 @@ mod recording_sweeps;
 mod backup_retention_crypto;
 mod confidential_secrets;
 mod settings_reset_ocr;
+mod fix_pins;
 mod edit_state_drafts;
 mod trash_placement;
 mod app_state;

@@ -21,7 +21,9 @@ fn stage_and_validate_backup_accepts_a_real_backup_and_rejects_a_foreign_db() {
     Connection::open(&foreign).unwrap().execute_batch("CREATE TABLE unrelated(x INTEGER);").unwrap();
     let err = stage_and_validate_backup(&foreign, &root).unwrap_err();
     assert_eq!(err, "backup-schema-mismatch");
-    assert!(!staged.exists(), "a rejected file must not be left staged behind");
+    // Each call stages under a fresh name, so look for any staged copy, not the first one's path.
+    let left_staged = std::fs::read_dir(&root).unwrap().flatten().any(|e| e.file_name().to_string_lossy().starts_with(STAGED_RESTORE_PREFIX));
+    assert!(!left_staged, "a rejected file must not be left staged behind");
 
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -134,6 +136,7 @@ fn restore_selective_data_scope_leaves_settings_untouched() {
     assert_eq!(settings, "LIVE-SETTINGS", "data scope must never touch settings");
     let migrated: String = conn.query_row("SELECT value FROM meta WHERE key='copy_log_migrated'", [], |r| r.get(0)).unwrap();
     assert_eq!(migrated, "1", "data scope must never touch the migration marker");
+    drop(conn);
     let _ = std::fs::remove_file(&target);
     let _ = std::fs::remove_file(&staged);
 }
@@ -196,6 +199,7 @@ fn restore_selective_settings_scope_leaves_data_untouched() {
     assert_eq!(restored.ui_texts.get("marker").map(String::as_str), Some("BACKUP"), "settings scope must apply the backup's settings");
     let migrated: String = conn.query_row("SELECT value FROM meta WHERE key='copy_log_migrated'", [], |r| r.get(0)).unwrap();
     assert_eq!(migrated, "1", "settings scope must never touch the migration marker");
+    drop(conn);
     let _ = std::fs::remove_file(&target);
     let _ = std::fs::remove_file(&staged);
 }
@@ -386,6 +390,7 @@ fn restore_selective_skips_a_table_missing_from_an_older_backup() {
     assert_eq!(prompt_id, "backed-up", "prompts (present in the old backup) must still be replaced");
     let trash_id: String = conn.query_row("SELECT id FROM trash", [], |r| r.get(0)).unwrap();
     assert_eq!(trash_id, "live-trashed", "trash (absent from the old backup) must be left alone, not wiped");
+    drop(conn);
     let _ = std::fs::remove_file(&target);
     let _ = std::fs::remove_file(&staged);
 }
@@ -437,6 +442,7 @@ fn restore_selective_accepts_a_backup_table_that_predates_a_column() {
     assert_eq!((pid.as_str(), name.as_str(), text.as_str()), ("backed-up", "Older", "older text"));
     assert_eq!(variants, "", "the column the backup never had must fall back to its default");
 
+    drop(conn);
     let _ = std::fs::remove_file(&target);
     let _ = std::fs::remove_file(&staged);
 }
@@ -470,6 +476,7 @@ fn restore_selective_rolls_back_everything_if_one_table_fails() {
     let conn = Connection::open(&target).unwrap();
     let prompt_id: String = conn.query_row("SELECT id FROM prompts", [], |r| r.get(0)).unwrap();
     assert_eq!(prompt_id, "live", "prompts must roll back too, even though its own copy succeeded");
+    drop(conn);
     let _ = std::fs::remove_file(&target);
     let _ = std::fs::remove_file(&staged);
 }

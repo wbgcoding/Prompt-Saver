@@ -163,6 +163,10 @@ fn convert_recording_real_ffmpeg_cancel_leaves_the_source_untouched() {
     assert_eq!(result, Err("cancelled".to_string()));
     assert!(src.is_file(), "a cancelled conversion must never remove the source");
     assert!(!dir.join("src.webm").exists(), "a cancelled conversion must leave no destination file");
+    assert!(
+        fs::read_dir(&dir).unwrap().flatten().all(|e| !e.file_name().to_string_lossy().starts_with(".export-")),
+        "a cancelled conversion must leave no staged file"
+    );
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -186,6 +190,10 @@ fn convert_recording_real_ffmpeg_failure_leaves_the_source_untouched() {
     assert_eq!(payload["key"], "ffErrTruncated");
     assert!(src.is_file(), "a failed conversion must never remove the source");
     assert!(!dir.join("src.webm").exists(), "a failed conversion must leave no destination file");
+    assert!(
+        fs::read_dir(&dir).unwrap().flatten().all(|e| !e.file_name().to_string_lossy().starts_with(".export-")),
+        "a failed conversion must leave no staged file"
+    );
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -878,9 +886,18 @@ fn waiting_for_interim_crops_returns_only_after_them_and_never_cancels() {
     let flag = Arc::new(AtomicBool::new(false));
     let list: Mutex<InterimCrops> = Mutex::new(Vec::new());
     assert!(wait_for_interim_crops(&list, Duration::from_millis(10)), "an empty list is done at once");
-    let handle = std::thread::spawn(|| std::thread::sleep(Duration::from_millis(300)));
+    // The stand-in crop runs until the test lets it go (with a hard stop so a failing test never hangs).
+    let release = Arc::new(AtomicBool::new(false));
+    let release2 = release.clone();
+    let handle = std::thread::spawn(move || {
+        let started = std::time::Instant::now();
+        while !release2.load(Ordering::SeqCst) && started.elapsed() < Duration::from_secs(30) {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    });
     list.lock().unwrap().push((flag.clone(), handle, "a.mp4".to_string()));
     assert!(!wait_for_interim_crops(&list, Duration::from_millis(20)), "a running crop outlasts a short wait");
+    release.store(true, Ordering::SeqCst);
     assert!(wait_for_interim_crops(&list, Duration::from_secs(5)), "the wait ends once the crop did");
     assert!(!flag.load(Ordering::SeqCst), "waiting never signals a cancel");
     assert_eq!(list.lock().unwrap().len(), 1, "the entries stay for a cancel to find");
@@ -915,14 +932,17 @@ fn continue_closes_the_old_part_key_capture_before_the_next_part_starts() {
 fn cancelling_a_take_stops_only_its_own_interim_crops() {
     let list: Arc<Mutex<InterimCrops>> = Arc::new(Mutex::new(Vec::new()));
     let mut flags = Vec::new();
+    // The crops that are not cancelled run until the test lets them go (with a hard stop so a
+    // failing test never hangs).
+    let release = Arc::new(AtomicBool::new(false));
     // Two crops of an earlier take (parts still waiting for a decision) and one of the current take.
     for part in ["take-a-part1.mp4", "take-a-part2.mp4", "take-b-part1.mp4"] {
         let flag = Arc::new(AtomicBool::new(false));
-        let (flag2, list2) = (flag.clone(), list.clone());
+        let (flag2, list2, release2) = (flag.clone(), list.clone(), release.clone());
         let handle = std::thread::spawn(move || {
-            // A crop ends on a cancel or on its own after a while; it then drops its own entry.
+            // A crop ends on a cancel or once released; it then drops its own entry.
             let started = std::time::Instant::now();
-            while !flag2.load(Ordering::SeqCst) && started.elapsed() < std::time::Duration::from_millis(400) {
+            while !flag2.load(Ordering::SeqCst) && !release2.load(Ordering::SeqCst) && started.elapsed() < std::time::Duration::from_secs(30) {
                 std::thread::sleep(std::time::Duration::from_millis(5));
             }
             let me = std::thread::current().id();
@@ -935,6 +955,7 @@ fn cancelling_a_take_stops_only_its_own_interim_crops() {
     let cancelled: Vec<(&str, bool)> = flags.iter().map(|(p, f)| (*p, f.load(Ordering::SeqCst))).collect();
     assert_eq!(cancelled, vec![("take-a-part1.mp4", false), ("take-a-part2.mp4", false), ("take-b-part1.mp4", true)], "only the current take's crop is signalled");
     assert_eq!(list.lock().unwrap().len(), 2, "the earlier take's crops stay listed");
+    release.store(true, Ordering::SeqCst);
     assert!(wait_for_interim_crops(&list, std::time::Duration::from_secs(5)));
 }
 

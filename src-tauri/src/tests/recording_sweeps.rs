@@ -353,6 +353,33 @@ fn sweep_stale_recordings_in_keeps_an_abandoned_camera_take() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+// The alignment sidecar of a kept (marked) camera take is kept with it; the sidecar of an
+// unmarked take still ages out.
+#[test]
+fn sweep_stale_recordings_in_keeps_the_sidecar_of_an_abandoned_camera_take() {
+    let dir = std::env::temp_dir().join(format!("ps-test-abandoned-sidecar-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let kept = dir.join("rec-cam-2026-09-29_100000.webm");
+    let kept_sidecar = sidecar_path(&kept, CAM_SIDECAR_EXT);
+    let plain = dir.join("rec-cam-2026-09-29_090000.webm");
+    let plain_sidecar = sidecar_path(&plain, CAM_SIDECAR_EXT);
+    for p in [&kept, &kept_sidecar, &camera::abandoned_marker_path(&kept), &plain_sidecar] {
+        fs::write(p, b"x").unwrap();
+        backdate(p, Duration::from_secs(3 * 24 * 3600));
+    }
+    fs::write(&plain, b"x").unwrap();
+    backdate(&plain, Duration::from_secs(3 * 24 * 3600));
+
+    let empty = std::collections::HashSet::new();
+    sweep_stale_recordings_in(&dir, &empty, &[], Duration::from_secs(60), Some(Duration::from_secs(3600)));
+
+    assert!(kept_sidecar.exists(), "the sidecar of a kept take must survive");
+    assert!(!plain_sidecar.exists() && !plain.exists(), "an unmarked take is still swept");
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
 // A broken (moov-less) mp4 past the short grace period is removed even
 // though it is nowhere near STALE_TEMP_FILE_AGE: the whole point of 281.
 #[test]

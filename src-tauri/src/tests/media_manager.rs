@@ -11,6 +11,16 @@ fn media_kind_parses_only_its_two_names() {
 }
 
 #[test]
+fn only_a_switch_to_the_other_kind_ends_the_waiting_posters() {
+    use MediaKind::{Recordings, Screenshots};
+    assert!(!poster_gen_bumps(Some(Recordings), Recordings));
+    assert!(!poster_gen_bumps(Some(Screenshots), Screenshots));
+    assert!(poster_gen_bumps(Some(Recordings), Screenshots));
+    assert!(poster_gen_bumps(Some(Screenshots), Recordings));
+    assert!(poster_gen_bumps(None, Recordings));
+}
+
+#[test]
 fn recording_names_must_be_bare_own_names() {
     let k = MediaKind::Recordings;
     assert!(is_media_name(k, "rec-2026-01-01_10-00-00.mp4"));

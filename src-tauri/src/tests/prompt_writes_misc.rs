@@ -188,7 +188,10 @@ fn read_key_sidecar_at_refuses_a_file_past_the_size_cap() {
     fs::write(&small, br#"{"events":[],"gaps":[],"hold_ms":450}"#).unwrap();
     assert_eq!(read_key_sidecar_at(&small).map(|s| s.hold_ms), Some(450));
     let big = dir.join("big.keys.json");
-    fs::write(&big, vec![b' '; (KEY_SIDECAR_MAX_COPY_BYTES + 1) as usize]).unwrap();
+    // Valid JSON padded with spaces past the cap, so only the size cap can refuse it.
+    let mut body = br#"{"events":[],"gaps":[],"hold_ms":450}"#.to_vec();
+    body.resize((KEY_SIDECAR_MAX_COPY_BYTES + 1) as usize, b' ');
+    fs::write(&big, body).unwrap();
     assert!(read_key_sidecar_at(&big).is_none(), "an oversized sidecar is never read whole");
     let _ = fs::remove_dir_all(&dir);
 }

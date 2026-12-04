@@ -75,8 +75,8 @@ pub(super) fn assert_consent_kept(s: &Settings, what: &str) {
 
 pub(super) fn consent_restore_pair(tag: &str, local: &Settings, incoming: Option<&Settings>) -> (PathBuf, PathBuf) {
     let dir = std::env::temp_dir();
-    let target = dir.join(format!("{}-test-consent-{tag}-target.db", brand::SLUG));
-    let staged = dir.join(format!("{}-test-consent-{tag}-staged.db", brand::SLUG));
+    let target = dir.join(format!("{}-test-consent-{tag}-target-{}.db", brand::SLUG, std::process::id()));
+    let staged = dir.join(format!("{}-test-consent-{tag}-staged-{}.db", brand::SLUG, std::process::id()));
     let t = full_schema_db(&target, "target");
     db_write_settings(&t, local).unwrap();
     let s = full_schema_db(&staged, "staged");

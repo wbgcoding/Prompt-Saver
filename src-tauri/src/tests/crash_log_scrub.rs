@@ -77,12 +77,14 @@ fn test_runs_use_a_temp_folder_of_their_own() {
 fn a_child_copy_of_the_test_binary_leaves_the_sandbox_alone() {
     let marker = std::env::temp_dir().join(format!("ps-child-sandbox-marker-{}", std::process::id()));
     fs::write(&marker, b"x").unwrap();
-    let status = std::process::Command::new(std::env::current_exe().unwrap())
-        .args(["--list", "--quiet"])
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .status()
-        .unwrap();
+    let mut cmd = std::process::Command::new(std::env::current_exe().unwrap());
+    cmd.args(["--list", "--quiet"]).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+    let status = cmd.status().unwrap();
     assert!(status.success());
     assert!(marker.is_file(), "the child's start or exit must not touch the parent's temp folder");
     let _ = fs::remove_file(&marker);

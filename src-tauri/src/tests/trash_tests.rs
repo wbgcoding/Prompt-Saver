@@ -150,8 +150,8 @@ fn adopting_checks_and_swaps_under_one_store_lock() {
     let body = &body[..body.find("\n}\n").unwrap()];
     let adopt = &body[body.find("if adopt {").unwrap()..body.find("if remember {").unwrap()];
     assert_eq!(adopt.matches("lock(&state)").count(), 1, "one acquisition for check and swap");
-    assert!(adopt.find("lock(&state)").unwrap() < adopt.find("store_has_no_real_prompts").unwrap());
-    assert!(adopt.find("store_has_no_real_prompts").unwrap() < adopt.find("copy_live_store_files").unwrap());
+    assert!(adopt.find("lock(&state)").unwrap() < adopt.find("takeover_store_empty").unwrap());
+    assert!(adopt.find("takeover_store_empty").unwrap() < adopt.find("copy_live_store_files").unwrap());
     assert!(adopt.find("copy_live_store_files").unwrap() < adopt.find("*store = fresh").unwrap());
 }
 
@@ -243,4 +243,16 @@ fn changing_the_tile_style_tells_the_floating_windows() {
     let body = &src[src.find("pub(crate) fn set_tile_style").unwrap()..];
     let body = &body[..body.find("\n}\n").unwrap()];
     assert!(body.contains("notify_float_settings(&app)"));
+}
+
+// An unreadable settings row stands in as defaults (30 days of trash), which may be far shorter
+// than what the user chose: the startup sweep must leave the trash alone then.
+#[test]
+fn the_startup_trash_sweep_waits_while_the_settings_row_is_unreadable() {
+    assert!(!startup_trash_sweep_allowed(true));
+    assert!(startup_trash_sweep_allowed(false));
+    let src = include_str!("../store_load.rs").replace("\r\n", "\n");
+    let guard = src.find("if startup_trash_sweep_allowed(settings_unreadable) {").unwrap();
+    let sweep = src[guard..].find("sweep_trash(app, &mut store);").unwrap();
+    assert!(sweep < 120, "the sweep call sits inside the guard");
 }

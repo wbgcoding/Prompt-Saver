@@ -149,9 +149,12 @@ fn scale_to_fit_frame_top_down_letterboxes_a_mismatched_aspect_ratio() {
 
 #[test]
 fn crop_and_flip_rows_bottom_up_rejects_an_out_of_range_crop_without_panicking() {
-    let raw = vec![0u8; 16]; // 2x2, no padding
+    let raw: Vec<u8> = (1..=16).collect(); // 2x2, no padding
     let out = crop_and_flip_rows_bottom_up(&raw, 2, 2, 8, 1, 1, 5, 5);
-    assert!(out.iter().all(|&b| b == 0));
+    assert_eq!(out.len(), 5 * 5 * 4);
+    // Only the one pixel inside the frame is copied, into the bottom output row; the rest stays black.
+    assert_eq!(out[80..84], [13, 14, 15, 16]);
+    assert!(out[..80].iter().all(|&b| b == 0));
 }
 
 #[test]

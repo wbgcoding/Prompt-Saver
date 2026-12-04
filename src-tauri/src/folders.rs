@@ -345,6 +345,12 @@ pub(crate) fn collapse_stores_home(parked: bool) -> bool {
     !parked
 }
 
+// Where a resized folder window is placed: its stored home, except for a parked folder, whose home
+// lies on a screen that is gone and whose window sits at the icon's live spot.
+pub(crate) fn folder_resize_origin(parked: bool, stored: (f64, f64), live_icon: Option<(f64, f64)>) -> (f64, f64) {
+    if parked { live_icon.unwrap_or(stored) } else { stored }
+}
+
 // Per-folder size, mirroring the per-pill float_scale. `persist: Some(false)` is a drag frame:
 // the size lives in memory and on the window only, with no settings write and no
 // `folder-changed` (the release sends the call without it and does both).
@@ -382,8 +388,19 @@ pub(crate) async fn set_float_folder_scale(
     if let Some(win) = app.get_webview_window(&folder_label(&id)) {
         let dpi = win.scale_factor().unwrap_or(1.0);
         let side = folder_box(scale) * dpi;
+        // Read before the expansion is cleared: the icon's live spot depends on it.
+        let parked = float_parked(&app, &id);
+        let live_icon = window_rect(&win).map(|r| {
+            let icon = folder_icon_rect(&app, &id, r);
+            (icon.x, icon.y)
+        });
+        let (x, y) = folder_resize_origin(parked, (pos.x as f64, pos.y as f64), live_icon);
         set_folder_expansion(&app, &id, None); // a size change closes the open grid
-        set_bounds_phys(&win, Rect { x: pos.x as f64, y: pos.y as f64, w: side, h: side });
+        // A parked folder is not dragged by a size change.
+        if parked {
+            note_app_placement(&folder_label(&id), app_move_spot(true, x, y));
+        }
+        set_bounds_phys(&win, Rect { x, y, w: side, h: side });
         if persist {
             let _ = app.emit_to(folder_label(&id).as_str(), "folder-changed", ());
         }

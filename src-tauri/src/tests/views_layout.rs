@@ -274,17 +274,17 @@ fn copying_into_a_view_never_touches_a_second_view() {
     to_view.cols = 2;
     to_view.rows = 1;
     let ids: Vec<String> = vec!["a".to_string()];
-    let to_layout = to_view.layouts.entry(grid_key(2, 1)).or_default();
-    assert!(place_ids_in_view(
-        to_layout, &ids, 2, 1, &std::collections::HashSet::new(), &std::collections::HashSet::new()
-    ));
-    to_view.members.push("a".to_string());
+    let mut settings = Settings::default();
+    settings.views = vec![other_view, to_view];
+    let result = apply_view_batch_action(&mut settings, "addView", &ids, "work", "home", |_s| true);
+    assert!(result.is_ok(), "{result:?}");
 
     // The source view was never touched: View has no PartialEq of its own,
     // so the two fields a copy could plausibly disturb are compared directly.
-    assert_eq!(other_view.members, other_before.members);
-    assert_eq!(other_view.layouts, other_before.layouts);
-    assert_eq!(to_view.layouts[&grid_key(2, 1)].get("a"), Some(&[0, 0]));
+    assert_eq!(settings.views[0].members, other_before.members);
+    assert_eq!(settings.views[0].layouts, other_before.layouts);
+    assert_eq!(settings.views[1].members, vec!["a".to_string()]);
+    assert_eq!(settings.views[1].layouts[&grid_key(2, 1)].get("a"), Some(&[0, 0]));
 }
 
 #[test]

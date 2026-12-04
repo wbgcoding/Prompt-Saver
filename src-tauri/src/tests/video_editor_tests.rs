@@ -403,9 +403,11 @@ fn still_frame_at_clip_end_falls_back_to_last_frame() {
     let dir = std::env::temp_dir().join(format!("ps-still-end-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let clip = dir.join("clip.mp4");
+    use std::os::windows::process::CommandExt;
     let made = std::process::Command::new(&ffmpeg)
         .args(["-y", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=64x64:rate=30:duration=1", "-pix_fmt", "yuv420p"])
         .arg(&clip)
+        .creation_flags(CREATE_NO_WINDOW)
         .status()
         .unwrap();
     assert!(made.success());
@@ -749,7 +751,7 @@ fn export_output_to_open_takes_only_a_remembered_export() {
     remember_export_output(&file);
     assert_eq!(export_output_to_open(&[], &path).unwrap(), file, "a remembered export passes");
     assert!(export_output_to_open(&[], &format!("{path}\"")).is_err(), "a quote could break the Explorer argument");
-    assert!(export_output_to_open(&[], r"\host\share\x.mp4").is_err(), "a network spelling is refused");
+    assert!(export_output_to_open(&[], r"\\host\share\x.mp4").is_err(), "a network spelling is refused");
     fs::remove_file(&file).unwrap();
     assert!(export_output_to_open(&[], &path).is_err(), "a remembered file that is gone is refused");
     let _ = fs::remove_dir_all(&dir);

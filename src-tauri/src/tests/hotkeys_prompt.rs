@@ -19,8 +19,10 @@ fn accelerators_are_validated_before_they_reach_the_os() {
         assert!(parse_accel(bad).is_none(), "accepted an unusable accelerator: {bad:?}");
     }
     // An over-long string is rejected outright, never handed to the OS.
-    let long = format!("Ctrl+Shift+{}", "A".repeat(MAX_ACCEL_LEN));
+    // The padding keeps every token valid, so only the length gate can refuse it.
+    let long = format!("Ctrl+Shift+{}P", " ".repeat(MAX_ACCEL_LEN));
     assert!(parse_accel(&long).is_none());
+    assert!(parse_accel("Ctrl+Shift+ P").is_some(), "the padded form is only refused for its length");
     // Spelling and case do not make two accelerators different.
     assert_eq!(parse_accel("CommandOrControl+Shift+P"), parse_accel("ctrl+SHIFT+p"));
 }
