@@ -5,7 +5,7 @@ import { insertWinButtons, wireWinButtons } from "./winButtons.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { stripFormatExt } from "./exportName.js";
 import { exportFormat, exportQuality, effectiveSize } from "./videoGraph.js";
-import { destPath, winPath, applyExportGate, updateExportNote, startExport, requestExportCancel, noteFfmpeg } from "./videoExport.js";
+import { destPath, winPath, applyExportGate, syncExportQuality, updateExportNote, startExport, requestExportCancel, noteFfmpeg } from "./videoExport.js";
 import { loadRecording } from "./videoLoad.js";
 import { markedRange, centeredRect, addOverlay, startAddVideo, renderOverlayEditor } from "./videoOverlays.js";
 import { snapRect } from "./videoPreview.js";
@@ -428,6 +428,7 @@ for (const id of ["ve-export-format", "ve-export-quality"]) {
     // A full manual destination names its own extension, so a different container format makes
     // it wrong: only that extension follows the format, the folder and name the user chose stay.
     if (id === "ve-export-format" && VE.destOverride) VE.destOverride = withExtension(VE.destOverride, formatExt(exportFormat()));
+    syncExportQuality();
     persistExportSettings();
     updateExportNote();
   });
@@ -483,6 +484,7 @@ function applyPreset(format, quality, downscale) {
   // Setting the value fires no change event, so the extension fix-up of the format select runs here.
   if (VE.destOverride) VE.destOverride = withExtension(VE.destOverride, formatExt(exportFormat()));
   $("ve-export-quality").value = quality;
+  syncExportQuality();
   // These presets are about a smaller file: they only ever shrink, so a
   // source already at or below their height keeps its own size.
   const shrink = downscale && effectiveSize().h && Number(downscale) < effectiveSize().h ? downscale : "";

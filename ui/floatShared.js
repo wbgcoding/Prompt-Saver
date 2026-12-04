@@ -50,6 +50,19 @@ export function fillVideoFormatSelect(select) {
     return o;
   }));
 }
+// Formats whose encoder has no lossless mode: the export dialogs offer "Lossless" disabled
+// for them and a selection of it falls back to High.
+export const NO_LOSSLESS_FORMATS = new Set(["avi"]);
+// Keeps the quality <select> in step with the format <select>. True when it had to move the
+// selection off "Lossless".
+export function syncQualityToFormat(formatSel, qualitySel) {
+  const blocked = NO_LOSSLESS_FORMATS.has(formatSel.value);
+  const option = [...qualitySel.options].find((o) => o.value === "lossless");
+  if (option) option.disabled = blocked;
+  if (!blocked || qualitySel.value !== "lossless") return false;
+  qualitySel.value = "high";
+  return true;
+}
 // The one folder glyph. Pill folders, grid folders and view groups are three separate
 // mechanisms underneath but read as one idea, so this single drawing serves the pill-folder
 // rename dialog and the grid-folder and view-group "ungroup" and "group into a folder"

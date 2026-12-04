@@ -63,7 +63,7 @@ fn whats_new_check_impl_passes_a_non_empty_stored_version_through() {
 // the one-time init used to be remembered per process, not per folder.
 #[test]
 fn schema_init_runs_for_every_data_folder() {
-    let base = std::env::temp_dir().join(format!("{}-test-schema-per-dir", brand::SLUG));
+    let base = std::env::temp_dir().join(format!("{}-test-schema-per-dir-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let dir_a = base.join("a");
     let dir_b = base.join("b");

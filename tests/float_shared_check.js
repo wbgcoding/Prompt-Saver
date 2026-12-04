@@ -280,6 +280,22 @@ async function main() {
   }
   Date.now = realNow;
 
+  // ---- quality follows format: AVI has no lossless mode
+  {
+    const pair = (format, quality) => {
+      const lossless = { value: "lossless", disabled: false };
+      return { formatSel: { value: format }, qualitySel: { value: quality, options: [{ value: "small" }, { value: "high" }, lossless] }, lossless };
+    };
+    let p = pair("avi", "lossless");
+    check("avi moves a Lossless selection to High", [S.syncQualityToFormat(p.formatSel, p.qualitySel), p.qualitySel.value, p.lossless.disabled], [true, "high", true]);
+    p = pair("avi", "small");
+    check("avi keeps another selection and disables Lossless", [S.syncQualityToFormat(p.formatSel, p.qualitySel), p.qualitySel.value, p.lossless.disabled], [false, "small", true]);
+    p = pair("mp4", "lossless");
+    p.lossless.disabled = true;
+    check("mp4 offers Lossless again and keeps it", [S.syncQualityToFormat(p.formatSel, p.qualitySel), p.qualitySel.value, p.lossless.disabled], [false, "lossless", false]);
+    check("only avi lacks a lossless mode", [...S.NO_LOSSLESS_FORMATS], ["avi"]);
+  }
+
   delete globalThis.document;
 }
 

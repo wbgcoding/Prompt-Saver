@@ -70,6 +70,49 @@ fn session_messages_only_stop_a_recording_when_the_session_really_ends() {
     assert_eq!(session_action(0x0001, 1), SessionAction::None);
 }
 
+// A Windows session end parks the window thread inside the session-end handler, and every
+// window step of the stop (the hotkey rearm included) waits for that thread. The take has to be
+// saved before any of them or it is saved only once the process is already being ended.
+#[cfg(windows)]
+#[test]
+fn a_session_end_stop_saves_the_take_before_any_window_work() {
+    use crate::{stop_plan, StopMode, StopStep};
+    for dialog in [false, true] {
+        let plan = stop_plan(StopMode::SessionEnd, dialog);
+        assert_eq!(plan.first(), Some(&StopStep::SaveTake), "the save comes first: {plan:?}");
+        assert_eq!(plan.iter().filter(|s| **s == StopStep::SaveTake).count(), 1, "{plan:?}");
+        assert!(!plan.contains(&StopStep::ShowResult), "no result dialog at a session end: {plan:?}");
+        let save = plan.iter().position(|s| *s == StopStep::SaveTake).unwrap();
+        for window in [StopStep::HideOutline, StopStep::RestoreWindows, StopStep::Rearm, StopStep::TrayMenu, StopStep::EmitState, StopStep::Sweep] {
+            let at = plan.iter().position(|s| *s == window).unwrap_or_else(|| panic!("{window:?} missing: {plan:?}"));
+            assert!(save < at, "{window:?} must come after the save: {plan:?}");
+        }
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn a_normal_stop_keeps_its_order_and_hands_the_take_to_the_result_dialog() {
+    use crate::{stop_plan, StopMode, StopStep::*};
+    assert_eq!(stop_plan(StopMode::Normal, true), vec![HideOutline, RestoreWindows, Rearm, TrayMenu, EmitState, Sweep, ShowResult]);
+    assert_eq!(stop_plan(StopMode::Normal, false), vec![HideOutline, RestoreWindows, Rearm, TrayMenu, EmitState, Sweep, SaveTake]);
+}
+
+// The wiring around the plan: the handler uses the session-end stop, and the stop runs its
+// post-stop work only through the plan (a stray direct call would bring back the old order).
+#[cfg(windows)]
+#[test]
+fn the_session_end_handler_and_the_stop_run_through_the_plan() {
+    let handler = source!("../sessionend.rs");
+    assert!(handler.contains("stop_recording_for_session_end("), "the handler must use the session-end stop");
+    assert!(!handler.contains("stop_recording_now("), "the plain stop would bring back the window work first");
+    let rec = source!("../rec_cmds.rs");
+    let body = &rec[rec.find("fn stop_recording_with(").unwrap()..rec.find("pub(crate) type InterimCrops").unwrap()];
+    assert!(body.contains("stop_plan("));
+    assert_eq!(body.matches("rearm_hotkeys(").count(), 1, "the rearm runs as the plan's step only");
+    assert_eq!(body.matches("save_take_on_quit(").count(), 1, "the save runs as the plan's step only");
+}
+
 // Structural fix, no red unit test: counting real window listings needs a live desktop.
 #[test]
 fn a_window_click_lists_the_windows_once() {

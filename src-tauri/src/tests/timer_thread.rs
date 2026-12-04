@@ -116,7 +116,7 @@ fn a_child_outside_any_job_survives_the_same_drop() {
 
 #[test]
 fn a_cancel_stops_an_ffmpeg_that_prints_nothing() {
-    let dir = std::env::temp_dir().join(format!("{}-test-silent-ffmpeg", brand::SLUG));
+    let dir = std::env::temp_dir().join(format!("{}-test-silent-ffmpeg-{}", brand::SLUG, std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     let stub = silent_stub(&dir);

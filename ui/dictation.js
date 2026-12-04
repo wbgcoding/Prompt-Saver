@@ -853,20 +853,23 @@ export async function deliverVoiceHotkeyText(text) {
 }
 
 // Language packs are shared with dictation, so the speech notice also works with capture off.
-function langUpdateNotice(due, manageKey, openManage, snoozeCmd, ms) {
+function langUpdateNotice(due, manageKey, openManage, snoozeCmd, ackCmd, ms) {
   if (!due?.length) return;
   const msg = due.length === 1
     ? t("ocrLangUpdateOne").replace("{lang}", () => due[0].label)
     : t("ocrLangUpdateMany").replace("{n}", String(due.length));
   const later = { label: t("later"), onClick: () => { hideToast(); invoke(snoozeCmd).catch(() => {}); } };
-  toast(msg, { label: t(manageKey), onClick: openManage }, "", [later], ms);
+  // Opening the manage dialog and "Later" both answer the notice; a toast that simply times out
+  // does not, so the update is announced again on the next start.
+  const manage = { label: t(manageKey), onClick: () => { invoke(ackCmd).catch(() => {}); openManage(); } };
+  toast(msg, manage, "", [later], ms);
 }
 
 export function bindDictation() {
   listen("ocr-lang-update-due", (e) => {
-    if (flag("captureTools")) langUpdateNotice(e.payload, "ocrLangsManage", openOcrLangsModal, "ocr_lang_snooze", OCR_LANG_NOTICE_MS);
+    if (flag("captureTools")) langUpdateNotice(e.payload, "ocrLangsManage", openOcrLangsModal, "ocr_lang_snooze", "ocr_lang_ack", OCR_LANG_NOTICE_MS);
   });
-  listen("voice-lang-update-due", (e) => langUpdateNotice(e.payload, "voiceLangsManage", openVoiceLangsModal, "voice_lang_snooze", VOICE_LANG_NOTICE_MS));
+  listen("voice-lang-update-due", (e) => langUpdateNotice(e.payload, "voiceLangsManage", openVoiceLangsModal, "voice_lang_snooze", "voice_lang_ack", VOICE_LANG_NOTICE_MS));
   voicePop.className = "ctx voice-pop hidden";
   voicePop.setAttribute("role", "dialog");
   voicePop.setAttribute("aria-label", t("voicePopTitle"));

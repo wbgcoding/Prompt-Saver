@@ -929,6 +929,7 @@ const RESULTS = {
   speech_install_language: () => null,
   speech_install_result: () => ({ ok: true }),
   voice_lang_snooze: () => null,
+  voice_lang_ack: () => null,
   open_privacy_mic: () => null,
   open_sound_settings: () => { window.__SOUND_SETTINGS_OPENED__ = true; return null; },
   default_screenshot_dir: () => "C:\\Pictures",

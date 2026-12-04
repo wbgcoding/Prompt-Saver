@@ -536,6 +536,7 @@ fn the_batch_mic_graph_mixes_the_sidecar_or_the_second_track() {
 
 #[test]
 fn a_batch_export_keeps_the_microphone_that_still_sits_in_its_sidecar() {
+    let _gen = EXPORT_GEN_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let Some(ffmpeg) = test_ffmpeg() else { return };
     let dir = std::env::temp_dir().join(format!("ps-batchmic-real-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
@@ -552,6 +553,7 @@ fn a_batch_export_keeps_the_microphone_that_still_sits_in_its_sidecar() {
 
 #[test]
 fn an_odd_sized_source_exports_to_mp4_once_an_edit_forces_a_re_encode() {
+    let _gen = EXPORT_GEN_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let Some(ffmpeg) = test_ffmpeg() else { return };
     let dir = std::env::temp_dir().join(format!("ps-odd-real-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();

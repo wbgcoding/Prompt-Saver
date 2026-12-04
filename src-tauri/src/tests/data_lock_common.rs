@@ -66,7 +66,7 @@ impl Drop for EnvVarGuard {
 // and the sample library and settings load back exactly as any other store's
 // would through the normal reader.
 pub(super) fn demo_structure(lang: &str, tag: &str) -> String {
-    let dir = std::env::temp_dir().join(format!("{}-test-demo-lang-{tag}", brand::SLUG));
+    let dir = std::env::temp_dir().join(format!("{}-test-demo-lang-{tag}-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let prompts = demo_prompts(&dir, None, lang);
@@ -101,7 +101,7 @@ pub(super) fn demo_structure(lang: &str, tag: &str) -> String {
 #[test]
 #[cfg(windows)]
 pub(super) fn other_instance_running_refuses_a_pid_reused_by_an_unrelated_process() {
-    let canonical = std::env::temp_dir().join(format!("{}-test-instance-registry-reused-pid", brand::SLUG));
+    let canonical = std::env::temp_dir().join(format!("{}-test-instance-registry-reused-pid-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&canonical);
     std::fs::create_dir_all(instances_dir(&canonical)).unwrap();
 
@@ -142,7 +142,7 @@ pub(super) fn other_instance_running_refuses_a_pid_reused_by_an_unrelated_proces
 // SUBFOLDER)`) may gate this, never the shape of `dir` alone.
 #[test]
 pub(super) fn strip_data_dir_prefix_leaves_a_real_attachment_alone_outside_demo() {
-    let dir = std::env::temp_dir().join(format!("{}-test-strip-prefix-non-demo", brand::SLUG)).join(DEMO_SUBFOLDER);
+    let dir = std::env::temp_dir().join(format!("{}-test-strip-prefix-non-demo-{}", brand::SLUG, std::process::id())).join(DEMO_SUBFOLDER);
     let real = Prompt { file_path: dir.join("report.pdf").to_string_lossy().to_string(), ..test_prompt("real") };
     assert!(Path::new(&real.file_path).parent() == Some(dir.as_path()), "sanity: parent must equal dir");
     let out = strip_data_dir_prefix(&dir, false, std::slice::from_ref(&real));

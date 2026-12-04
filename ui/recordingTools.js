@@ -2,7 +2,7 @@
 // re-export.
 import { $, errToast, invoke, LANG, t, toast } from "./core.js";
 import { confirmDialog } from "./dialog.js";
-import { fmtBytes, requestFfmpegDownload } from "./floatShared.js";
+import { fmtBytes, NO_LOSSLESS_FORMATS, requestFfmpegDownload, syncQualityToFormat } from "./floatShared.js";
 import { refreshVideoFolderInfo } from "./expertMenuLive.js";
 
 // Cleaning up old recordings now happens in the media manager window: filter by age or size,
@@ -79,6 +79,8 @@ export async function runBatchExportRecordings(dir, names) {
   summary.textContent = t("batchExportSummary").replace("{n}", names.length);
   formatSel.value = "mp4";
   qualitySel.value = "high";
+  syncQualityToFormat(formatSel, qualitySel);
+  formatSel.onchange = () => syncQualityToFormat(formatSel, qualitySel);
   let destDir = "";
   destOut.textContent = "";
   chooseDestBtn.onclick = async () => {
@@ -92,6 +94,7 @@ export async function runBatchExportRecordings(dir, names) {
       if (batchExportClosePrevious === closeThis) batchExportClosePrevious = null;
       box.classList.add("hidden");
       chooseDestBtn.onclick = null;
+      formatSel.onchange = null;
       startBtn.removeEventListener("click", onOk);
       $("batch-export-cancel").removeEventListener("click", onCancel);
       $("batch-export-close").removeEventListener("click", onCancel);
@@ -110,7 +113,7 @@ export async function runBatchExportRecordings(dir, names) {
   });
   if (!started) return;
   const format = formatSel.value;
-  const losslessQuality = qualitySel.value === "lossless";
+  const losslessQuality = qualitySel.value === "lossless" && !NO_LOSSLESS_FORMATS.has(format);
   const videoKbps = losslessQuality ? null : (qualitySel.value === "small" ? BATCH_KBPS_SMALL : BATCH_KBPS_HIGH);
   const readDurations = () => invoke("video_folder_file_durations_ms", { dir, names });
   let durationsMs;

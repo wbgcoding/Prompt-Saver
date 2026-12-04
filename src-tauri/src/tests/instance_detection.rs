@@ -91,7 +91,7 @@ fn same_exe_path_ignores_casing() {
 #[test]
 fn same_exe_path_refuses_a_different_file() {
     let exe = std::env::current_exe().unwrap();
-    let other = std::env::temp_dir().join(format!("{}-test-same-exe-path-unrelated.exe", brand::SLUG));
+    let other = std::env::temp_dir().join(format!("{}-test-same-exe-path-unrelated-{}.exe", brand::SLUG, std::process::id()));
     assert!(!same_exe_path(&exe, &other));
 }
 

@@ -6,7 +6,7 @@ use super::backup_import_common::*;
 // renamed straight onto the live data.db.
 #[test]
 fn stage_and_validate_backup_accepts_a_real_backup_and_rejects_a_foreign_db() {
-    let root = std::env::temp_dir().join(format!("{}-test-stage-validate", brand::SLUG));
+    let root = std::env::temp_dir().join(format!("{}-test-stage-validate-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
 
@@ -32,7 +32,7 @@ fn stage_and_validate_backup_accepts_a_real_backup_and_rejects_a_foreign_db() {
 
 #[test]
 fn backup_contents_from_matches_the_actual_content_of_a_created_backup() {
-    let root = std::env::temp_dir().join(format!("{}-test-backup-contents-counts", brand::SLUG));
+    let root = std::env::temp_dir().join(format!("{}-test-backup-contents-counts-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     let db_path = root.join("staged.db");
@@ -79,7 +79,7 @@ fn backup_contents_from_reports_encryption_correctly_and_incorrectly() {
     if !sealing_is_randomised() {
         return; // DPAPI unavailable on this machine -- nothing to prove here
     }
-    let root = std::env::temp_dir().join(format!("{}-test-backup-contents-encrypted", brand::SLUG));
+    let root = std::env::temp_dir().join(format!("{}-test-backup-contents-encrypted-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
 
@@ -109,8 +109,8 @@ fn backup_contents_from_reports_encryption_correctly_and_incorrectly() {
 #[test]
 fn restore_selective_data_scope_leaves_settings_untouched() {
     let dir = std::env::temp_dir();
-    let target = dir.join(format!("{}-test-restore-data-target.db", brand::SLUG));
-    let staged = dir.join(format!("{}-test-restore-data-staged.db", brand::SLUG));
+    let target = dir.join(format!("{}-test-restore-data-target-{}.db", brand::SLUG, std::process::id()));
+    let staged = dir.join(format!("{}-test-restore-data-staged-{}.db", brand::SLUG, std::process::id()));
     {
         let conn = full_schema_db(&target, "target");
         conn.execute_batch(
@@ -144,9 +144,9 @@ fn restore_selective_data_scope_leaves_settings_untouched() {
 #[test]
 fn restore_selective_flushes_the_wal_while_another_connection_is_open() {
     let dir = std::env::temp_dir();
-    let target = dir.join(format!("{}-test-restore-wal-target.db", brand::SLUG));
-    let staged = dir.join(format!("{}-test-restore-wal-staged.db", brand::SLUG));
-    let wal = dir.join(format!("{}-test-restore-wal-target.db-wal", brand::SLUG));
+    let target = dir.join(format!("{}-test-restore-wal-target-{}.db", brand::SLUG, std::process::id()));
+    let staged = dir.join(format!("{}-test-restore-wal-staged-{}.db", brand::SLUG, std::process::id()));
+    let wal = dir.join(format!("{}-test-restore-wal-target-{}.db-wal", brand::SLUG, std::process::id()));
     let other = {
         let conn = full_schema_db(&target, "target");
         conn.query_row("PRAGMA journal_mode=WAL", [], |_| Ok(())).unwrap();
@@ -165,7 +165,7 @@ fn restore_selective_flushes_the_wal_while_another_connection_is_open() {
     assert_eq!(id, "backed-up");
     drop(other);
     for ext in ["", "-wal", "-shm"] {
-        let _ = std::fs::remove_file(dir.join(format!("{}-test-restore-wal-target.db{ext}", brand::SLUG)));
+        let _ = std::fs::remove_file(dir.join(format!("{}-test-restore-wal-target-{}.db{ext}", brand::SLUG, std::process::id())));
     }
     let _ = std::fs::remove_file(&staged);
 }
@@ -173,8 +173,8 @@ fn restore_selective_flushes_the_wal_while_another_connection_is_open() {
 #[test]
 fn restore_selective_settings_scope_leaves_data_untouched() {
     let dir = std::env::temp_dir();
-    let target = dir.join(format!("{}-test-restore-settings-target.db", brand::SLUG));
-    let staged = dir.join(format!("{}-test-restore-settings-staged.db", brand::SLUG));
+    let target = dir.join(format!("{}-test-restore-settings-target-{}.db", brand::SLUG, std::process::id()));
+    let staged = dir.join(format!("{}-test-restore-settings-staged-{}.db", brand::SLUG, std::process::id()));
     {
         let conn = full_schema_db(&target, "target");
         conn.execute_batch(
@@ -207,8 +207,8 @@ fn restore_selective_settings_scope_leaves_data_untouched() {
 #[test]
 fn restore_selective_settings_scope_refuses_an_unreadable_snapshot_row() {
     let dir = std::env::temp_dir();
-    let target = dir.join(format!("{}-test-restore-badrow-target.db", brand::SLUG));
-    let staged = dir.join(format!("{}-test-restore-badrow-staged.db", brand::SLUG));
+    let target = dir.join(format!("{}-test-restore-badrow-target-{}.db", brand::SLUG, std::process::id()));
+    let staged = dir.join(format!("{}-test-restore-badrow-staged-{}.db", brand::SLUG, std::process::id()));
     {
         let conn = full_schema_db(&target, "target");
         let mut live = Settings::default();
@@ -232,8 +232,8 @@ fn restore_selective_settings_scope_refuses_an_unreadable_snapshot_row() {
 #[test]
 fn restore_selective_data_scope_without_usage_daily_clears_the_live_one_and_its_marker() {
     let dir = std::env::temp_dir();
-    let target = dir.join(format!("{}-test-restore-usage-target.db", brand::SLUG));
-    let staged = dir.join(format!("{}-test-restore-usage-staged.db", brand::SLUG));
+    let target = dir.join(format!("{}-test-restore-usage-target-{}.db", brand::SLUG, std::process::id()));
+    let staged = dir.join(format!("{}-test-restore-usage-staged-{}.db", brand::SLUG, std::process::id()));
     {
         let conn = full_schema_db(&target, "target");
         conn.execute_batch(
@@ -271,8 +271,8 @@ fn restore_selective_data_scope_without_usage_daily_clears_the_live_one_and_its_
 #[test]
 fn restore_selective_data_scope_with_an_empty_usage_daily_reseeds_from_the_restored_copy_log() {
     let dir = std::env::temp_dir();
-    let target = dir.join(format!("{}-test-restore-usage3-target.db", brand::SLUG));
-    let staged = dir.join(format!("{}-test-restore-usage3-staged.db", brand::SLUG));
+    let target = dir.join(format!("{}-test-restore-usage3-target-{}.db", brand::SLUG, std::process::id()));
+    let staged = dir.join(format!("{}-test-restore-usage3-staged-{}.db", brand::SLUG, std::process::id()));
     let usage = "CREATE TABLE usage_daily(day INTEGER NOT NULL, id TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY(day, id));";
     {
         let conn = full_schema_db(&target, "target");
@@ -300,8 +300,8 @@ fn restore_selective_data_scope_with_an_empty_usage_daily_reseeds_from_the_resto
 #[test]
 fn restore_selective_data_scope_with_usage_daily_replaces_the_rows_and_keeps_the_marker() {
     let dir = std::env::temp_dir();
-    let target = dir.join(format!("{}-test-restore-usage2-target.db", brand::SLUG));
-    let staged = dir.join(format!("{}-test-restore-usage2-staged.db", brand::SLUG));
+    let target = dir.join(format!("{}-test-restore-usage2-target-{}.db", brand::SLUG, std::process::id()));
+    let staged = dir.join(format!("{}-test-restore-usage2-staged-{}.db", brand::SLUG, std::process::id()));
     let usage = "CREATE TABLE usage_daily(day INTEGER NOT NULL, id TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY(day, id));";
     {
         let conn = full_schema_db(&target, "target");
@@ -359,8 +359,8 @@ fn a_snapshot_restore_keeps_the_vault_rows_that_work_when_it_is_the_same_vault()
 #[test]
 fn restore_selective_skips_a_table_missing_from_an_older_backup() {
     let dir = std::env::temp_dir();
-    let target = dir.join(format!("{}-test-restore-oldbackup-target.db", brand::SLUG));
-    let staged = dir.join(format!("{}-test-restore-oldbackup-staged.db", brand::SLUG));
+    let target = dir.join(format!("{}-test-restore-oldbackup-target-{}.db", brand::SLUG, std::process::id()));
+    let staged = dir.join(format!("{}-test-restore-oldbackup-staged-{}.db", brand::SLUG, std::process::id()));
     {
         let conn = full_schema_db(&target, "target");
         conn.execute_batch(
@@ -402,8 +402,8 @@ fn restore_selective_skips_a_table_missing_from_an_older_backup() {
 #[test]
 fn restore_selective_accepts_a_backup_table_that_predates_a_column() {
     let dir = std::env::temp_dir();
-    let target = dir.join(format!("{}-test-restore-oldcolumns-target.db", brand::SLUG));
-    let staged = dir.join(format!("{}-test-restore-oldcolumns-staged.db", brand::SLUG));
+    let target = dir.join(format!("{}-test-restore-oldcolumns-target-{}.db", brand::SLUG, std::process::id()));
+    let staged = dir.join(format!("{}-test-restore-oldcolumns-staged-{}.db", brand::SLUG, std::process::id()));
     {
         let conn = full_schema_db(&target, "target");
         conn.execute_batch(
@@ -454,8 +454,8 @@ fn restore_selective_rolls_back_everything_if_one_table_fails() {
     // requires and has no default for, is missing) so its INSERT fails: proving
     // the whole thing runs in ONE transaction, not one commit per table.
     let dir = std::env::temp_dir();
-    let target = dir.join(format!("{}-test-restore-rollback-target.db", brand::SLUG));
-    let staged = dir.join(format!("{}-test-restore-rollback-staged.db", brand::SLUG));
+    let target = dir.join(format!("{}-test-restore-rollback-target-{}.db", brand::SLUG, std::process::id()));
+    let staged = dir.join(format!("{}-test-restore-rollback-staged-{}.db", brand::SLUG, std::process::id()));
     {
         let conn = full_schema_db(&target, "target");
         conn.execute_batch("INSERT INTO prompts VALUES('live', 0, '{}');").unwrap();

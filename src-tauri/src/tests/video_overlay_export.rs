@@ -118,6 +118,7 @@ fn export_video_real_ffmpeg_spotlight_overlay_dims_outside_the_clear_rect() {
 // a deliberately low video_kbps must produce a dramatically larger file.
 #[test]
 fn export_video_real_ffmpeg_lossless_quality_is_far_larger_than_a_capped_bitrate_reencode() {
+    let _gen = EXPORT_GEN_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let Some(ffmpeg) = test_ffmpeg() else { return };
     let dir = std::env::temp_dir().join(format!("ps-exporttest-lossless-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
@@ -167,6 +168,7 @@ fn export_video_real_ffmpeg_lossless_quality_is_far_larger_than_a_capped_bitrate
 
 #[test]
 fn export_video_real_ffmpeg_gif_with_an_audio_source_produces_a_silent_gif() {
+    let _gen = EXPORT_GEN_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let Some(ffmpeg) = test_ffmpeg() else { return };
     let dir = std::env::temp_dir().join(format!("ps-exporttest-gif-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
@@ -195,6 +197,7 @@ fn export_video_real_ffmpeg_gif_with_an_audio_source_produces_a_silent_gif() {
 
 #[test]
 fn export_video_real_ffmpeg_two_clips_of_different_resolution_and_rate_concatenate_cleanly() {
+    let _gen = EXPORT_GEN_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let Some(ffmpeg) = test_ffmpeg() else { return };
     let dir = std::env::temp_dir().join(format!("ps-clip-concat-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
@@ -228,6 +231,7 @@ fn export_video_real_ffmpeg_two_clips_of_different_resolution_and_rate_concatena
 
 #[test]
 fn export_video_real_ffmpeg_a_silent_inserted_clip_gets_silence_and_does_not_shift_the_track() {
+    let _gen = EXPORT_GEN_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let Some(ffmpeg) = test_ffmpeg() else { return };
     let dir = std::env::temp_dir().join(format!("ps-clip-silence-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();

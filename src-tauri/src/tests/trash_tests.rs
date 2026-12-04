@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn the_wipe_repack_waits_out_a_connection_that_briefly_holds_the_write_lock() {
-    let dir = std::env::temp_dir().join(format!("{}-test-scrub-busy", brand::SLUG));
+    let dir = std::env::temp_dir().join(format!("{}-test-scrub-busy-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let db = dir.join("data.db");
@@ -40,7 +40,7 @@ fn a_wipe_counts_as_incomplete_only_while_rows_are_left() {
 
 #[test]
 fn the_wipe_repack_gives_up_within_its_budget_and_finishes_on_the_next_start() {
-    let dir = std::env::temp_dir().join(format!("{}-test-scrub-budget", brand::SLUG));
+    let dir = std::env::temp_dir().join(format!("{}-test-scrub-budget-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let db = dir.join("data.db");

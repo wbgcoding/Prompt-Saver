@@ -59,9 +59,8 @@ fn finish_recording(app: &AppHandle) {
         *STOP_DONE.0.lock().unwrap_or_else(|e| e.into_inner()) = false;
         let app = app.clone();
         std::thread::spawn(move || {
-            if let Ok(take) = super::stop_recording_now(&app) {
-                super::save_take_on_quit(&app, &take);
-            }
+            // The stop saves the take itself, ahead of any window work (see stop_plan).
+            let _ = super::stop_recording_for_session_end(&app);
             *STOP_DONE.0.lock().unwrap_or_else(|e| e.into_inner()) = true;
             STOP_STARTED.store(false, Ordering::Release);
             STOP_DONE.1.notify_all();

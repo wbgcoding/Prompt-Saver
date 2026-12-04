@@ -3,7 +3,7 @@ use super::timer_common::*;
 
 #[test]
 fn two_staged_backups_never_share_one_file() {
-    let root = std::env::temp_dir().join(format!("{}-test-stage-unique", brand::SLUG));
+    let root = std::env::temp_dir().join(format!("{}-test-stage-unique-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     let (x, y) = (root.join("x.db"), root.join("y.db"));
@@ -26,7 +26,7 @@ fn two_staged_backups_never_share_one_file() {
 
 #[test]
 fn stale_staged_restores_are_swept_but_other_files_stay() {
-    let root = std::env::temp_dir().join(format!("{}-test-stage-sweep", brand::SLUG));
+    let root = std::env::temp_dir().join(format!("{}-test-stage-sweep-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     for name in ["data.db.restoring", "data.db.restoring-abc", "data.db", "data.db.locked.bak"] {
@@ -44,7 +44,7 @@ fn stale_staged_restores_are_swept_but_other_files_stay() {
 
 #[test]
 fn the_export_journal_sweeps_only_dead_staged_exports_of_this_host() {
-    let root = std::env::temp_dir().join(format!("{}-test-export-journal", brand::SLUG));
+    let root = std::env::temp_dir().join(format!("{}-test-export-journal-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     let dead = root.join(".export-4000000001-123.mp4");
@@ -92,7 +92,7 @@ fn a_journal_path_must_be_local_and_absolute() {
 
 #[test]
 fn a_staged_restore_copy_is_stamped_with_now() {
-    let root = std::env::temp_dir().join(format!("{}-test-stage-mtime", brand::SLUG));
+    let root = std::env::temp_dir().join(format!("{}-test-stage-mtime-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     let src = root.join("old.db");
@@ -180,7 +180,7 @@ fn the_answer_is_written_before_the_restart_runs() {
 
 #[test]
 fn the_locked_database_copy_is_removed_and_nothing_else() {
-    let root = std::env::temp_dir().join(format!("{}-test-locked-bak", brand::SLUG));
+    let root = std::env::temp_dir().join(format!("{}-test-locked-bak-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     for name in ["data.db", "data.db.locked.bak", "data.db.locked.1700000000.bak", "data.db.locked.1700009999.bak"] {

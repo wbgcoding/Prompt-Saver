@@ -124,6 +124,16 @@ fn docs_example_3_fill_a_placeholder_leaves_the_stored_prompt_alone() {
     assert_eq!(got.code, 0);
     let detail: serde_json::Value = serde_json::from_str(got.stdout.trim()).unwrap();
     assert_eq!(detail["text"], "Version: {?version}", "get --json returns the template with its placeholder, as the manual shows");
+}
+
+// The copy half of the manual's third example: it writes the real clipboard.
+#[test]
+#[ignore = "writes the real clipboard; run on the VM with --ignored"]
+fn docs_example_3_copy_leaves_the_stored_prompt_alone() {
+    let dir = TempDir::new("docs-ex3-copy");
+    let mut store = fixture_store();
+    let added = run_cmd(&mut store, dir.path(), &["add", "--name", "Release checklist", "--text", "Version: {?version}", "--tags", "work", "--yes", "--json"]);
+    let id: String = serde_json::from_str::<serde_json::Value>(added.stdout.trim()).unwrap()["id"].as_str().unwrap().to_string();
     let clip = crate::tests::rotation_settings::CLIPBOARD_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let copied = run_cmd(&mut store, dir.path(), &["copy", &id]);
     drop(clip);

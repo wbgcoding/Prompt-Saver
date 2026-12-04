@@ -19,7 +19,7 @@ fn a_store_past_the_restore_ceiling_refuses_to_back_up() {
 // actually gets vacuumed into `tmp`, not silently skipped or pointed at `src`.
 #[test]
 fn vacuum_and_check_size_writes_a_real_vacuumed_copy_at_tmp() {
-    let dir = std::env::temp_dir().join(format!("{}-test-vacuum-size", brand::SLUG));
+    let dir = std::env::temp_dir().join(format!("{}-test-vacuum-size-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let src = dir.join("data.db");

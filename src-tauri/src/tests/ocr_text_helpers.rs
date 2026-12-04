@@ -286,6 +286,55 @@ fn ocr_lang_needs_update_table() {
     assert!(!ocr_lang_needs_update(None, "NotPresent", "0.0.1.0"));
 }
 
+#[cfg(windows)]
+fn lang_snap(version: &str) -> HashMap<String, OcrCapSnapshot> {
+    HashMap::from([("de-DE".to_string(), OcrCapSnapshot { version: version.to_string(), installed: true })])
+}
+
+// A round that put a notice out records nothing: the update stays due after a restart until the
+// user answers, and the next-check time does not move.
+#[cfg(windows)]
+#[test]
+fn lang_round_with_a_notice_out_persists_nothing() {
+    let mut settings = Settings::default();
+    lang_save_snapshots(&mut settings, ocr::CapKind::Ocr, &lang_snap("0.0.1.0"));
+    let before = settings.ui_texts.clone();
+    assert!(!lang_settle_round(&mut settings, ocr::CapKind::Ocr, 1_000, true, &lang_snap("0.0.2.0")));
+    assert_eq!(settings.ui_texts, before);
+    let kept = lang_load_snapshots(&settings, ocr::CapKind::Ocr);
+    assert_eq!(kept["de-DE"].version, "0.0.1.0");
+}
+
+#[cfg(windows)]
+#[test]
+fn lang_quiet_round_saves_the_snapshot_and_waits_a_check_interval() {
+    let mut settings = Settings::default();
+    assert!(lang_settle_round(&mut settings, ocr::CapKind::Speech, 1_000, false, &lang_snap("0.0.2.0")));
+    assert_eq!(lang_load_snapshots(&settings, ocr::CapKind::Speech)["de-DE"].version, "0.0.2.0");
+    let next: u64 = settings.ui_texts[&lang_next_check_key(ocr::CapKind::Speech)].parse().unwrap();
+    assert_eq!(next, 1_000 + (VOICE_LANG_CHECK_H * 3600.0) as u64);
+}
+
+// The user's answer records the notice as seen; Later waits the snooze time, opening the manage
+// dialog the check interval; with no remembered notice only the next-check time changes.
+#[cfg(windows)]
+#[test]
+fn lang_answer_records_the_snapshot_and_sets_the_next_notice_time() {
+    let mut settings = Settings::default();
+    lang_save_snapshots(&mut settings, ocr::CapKind::Ocr, &lang_snap("0.0.1.0"));
+    lang_settle_answer(&mut settings, ocr::CapKind::Ocr, 5_000, Some(&lang_snap("0.0.2.0")), true);
+    assert_eq!(lang_load_snapshots(&settings, ocr::CapKind::Ocr)["de-DE"].version, "0.0.2.0");
+    let next: u64 = settings.ui_texts[&lang_next_check_key(ocr::CapKind::Ocr)].parse().unwrap();
+    assert_eq!(next, 5_000 + (OCR_LANG_SNOOZE_H * 3600.0) as u64, "Later snoozes for the snooze time");
+
+    let mut settings = Settings::default();
+    lang_save_snapshots(&mut settings, ocr::CapKind::Ocr, &lang_snap("0.0.1.0"));
+    lang_settle_answer(&mut settings, ocr::CapKind::Ocr, 5_000, None, false);
+    assert_eq!(lang_load_snapshots(&settings, ocr::CapKind::Ocr)["de-DE"].version, "0.0.1.0", "no remembered notice, no snapshot change");
+    let next: u64 = settings.ui_texts[&lang_next_check_key(ocr::CapKind::Ocr)].parse().unwrap();
+    assert_eq!(next, 5_000 + (OCR_LANG_CHECK_H * 3600.0) as u64);
+}
+
 // Which paths the text-recognition command accepts: a real image file, and nothing else (a
 // wrong extension, a missing file, or a network path, which is refused on its text alone).
 #[test]

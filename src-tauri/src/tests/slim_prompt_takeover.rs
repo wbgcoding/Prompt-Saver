@@ -56,7 +56,7 @@ fn takeover_empty_store_counts_as_empty() {
 
 #[test]
 fn takeover_offer_info_reports_the_real_size_and_prompt_count() {
-    let root = std::env::temp_dir().join(format!("{}-test-takeover-offer-info", brand::SLUG));
+    let root = std::env::temp_dir().join(format!("{}-test-takeover-offer-info-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     let mut conn = full_schema_db(&root.join("data.db"), "info");
@@ -75,7 +75,7 @@ fn takeover_offer_info_reports_the_real_size_and_prompt_count() {
 // Peeking at a folder (offer dialog) must never create the database there.
 #[test]
 fn peeking_at_a_folder_without_a_database_does_not_create_one() {
-    let root = std::env::temp_dir().join(format!("{}-test-peek-no-create", brand::SLUG));
+    let root = std::env::temp_dir().join(format!("{}-test-peek-no-create-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     std::fs::write(root.join("prompts.json"), b"[]").unwrap();
@@ -88,7 +88,7 @@ fn peeking_at_a_folder_without_a_database_does_not_create_one() {
 
 #[test]
 fn takeover_offer_info_names_an_unreadable_database_as_unknown_rather_than_failing() {
-    let root = std::env::temp_dir().join(format!("{}-test-takeover-offer-info-bad-db", brand::SLUG));
+    let root = std::env::temp_dir().join(format!("{}-test-takeover-offer-info-bad-db-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     std::fs::write(root.join("data.db"), b"not a real database").unwrap();
@@ -103,7 +103,7 @@ fn takeover_offer_info_names_an_unreadable_database_as_unknown_rather_than_faili
 // the same source is asked about: a remembered decision stops a second offer.
 #[test]
 fn takeover_decision_adopt_is_remembered_and_stops_a_future_offer() {
-    let root = std::env::temp_dir().join(format!("{}-test-takeover-decision-adopt", brand::SLUG));
+    let root = std::env::temp_dir().join(format!("{}-test-takeover-decision-adopt-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let src = root.join("src");
     let dst = root.join("dst");
@@ -128,7 +128,7 @@ fn takeover_decision_adopt_is_remembered_and_stops_a_future_offer() {
 // still remembered for that exact source so it does not nag every launch.
 #[test]
 fn takeover_decision_keep_separate_is_remembered_without_copying_anything() {
-    let root = std::env::temp_dir().join(format!("{}-test-takeover-decision-skip", brand::SLUG));
+    let root = std::env::temp_dir().join(format!("{}-test-takeover-decision-skip-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let src = root.join("src");
     let dst = root.join("dst");
@@ -155,7 +155,7 @@ fn takeover_decision_keep_separate_is_remembered_without_copying_anything() {
 // is offered again next launch, and neither side was ever touched.
 #[test]
 fn takeover_decision_no_answer_records_nothing_and_asks_again() {
-    let root = std::env::temp_dir().join(format!("{}-test-takeover-decision-none", brand::SLUG));
+    let root = std::env::temp_dir().join(format!("{}-test-takeover-decision-none-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let src = root.join("src");
     std::fs::create_dir_all(&src).unwrap();

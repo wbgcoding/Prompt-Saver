@@ -6,6 +6,11 @@ use std::time::Instant;
 // at a time, or a parallel bump makes a pass look stale.
 pub(super) static OCR_EPOCH_TEST_LOCK: Mutex<()> = Mutex::new(());
 
+// The export generation counter is global: a test that reserves a generation or cancels every
+// running export holds this lock for its whole body, or a parallel test's cancel or reservation
+// ends its export early.
+pub(super) static EXPORT_GEN_TEST_LOCK: Mutex<()> = Mutex::new(());
+
 // The video editor lives in several part files; source-text checks read them as one text.
 fn video_editor_source() -> String {
     [
@@ -89,6 +94,9 @@ mod media_kind_probe;
 mod media_meta_export;
 mod video_overlay_export;
 mod video_export_cancel_batch;
+mod export_gen_lock;
+mod source_scan;
+mod temp_dir_names;
 mod video_graph;
 mod recording_audio_common;
 mod rec_state_limits;
