@@ -320,6 +320,31 @@ fn estimate_export_bytes_falls_back_to_a_sane_default_without_a_known_bitrate() 
     assert!(est.bytes.unwrap() > 0);
 }
 
+#[test]
+fn the_size_note_shows_no_figure_for_lossless_quality() {
+    // Lossless runs at constant quality: the 8000 kbps stand-in would print a made-up number.
+    for format in ["mp4", "webm", "avi"] {
+        let est = export_size_note_estimate(format, None, true, 10_000);
+        assert!(est.bytes.is_none() && est.low_bytes.is_none() && est.high_bytes.is_none(), "{format} must show no size");
+    }
+}
+
+#[test]
+fn the_size_note_keeps_its_figure_for_a_capped_bitrate_and_the_gif_range() {
+    let capped = export_size_note_estimate("mp4", Some(1000), false, 10_000);
+    assert_eq!(capped.bytes, estimate_export_bytes("mp4", Some(1000), false, 10_000).bytes);
+    assert!(capped.bytes.is_some());
+    let gif = export_size_note_estimate("gif", None, false, 5_000);
+    assert!(gif.low_bytes.is_some() && gif.high_bytes.is_some());
+}
+
+#[test]
+fn the_disk_guard_still_reserves_room_for_a_lossless_export() {
+    // The size note shows nothing for lossless, but the free-space check must not drop to zero.
+    let est = estimate_export_bytes("mp4", None, true, 10_000);
+    assert!(est.bytes.unwrap_or(0) > 0);
+}
+
 // ---- Disk space check (recording start, mid-recording, export) ----
 
 #[test]

@@ -43,9 +43,19 @@ pub(crate) fn estimate_export_bytes(format: &str, video_kbps: Option<u32>, lossl
     }
 }
 
+// What the export dialog's size note shows. Lossless quality has no bitrate to estimate from (the
+// encoder runs at constant quality), so like a stream copy it gets no figure; the disk-space guard
+// keeps using estimate_export_bytes so it still reserves room for it.
+pub(crate) fn export_size_note_estimate(format: &str, video_kbps: Option<u32>, lossless_quality: bool, duration_ms: u64) -> ExportSizeEstimate {
+    if lossless_quality && format != "gif" {
+        return ExportSizeEstimate { bytes: None, low_bytes: None, high_bytes: None };
+    }
+    estimate_export_bytes(format, video_kbps, lossless_quality, duration_ms)
+}
+
 #[tauri::command]
 pub(crate) fn estimate_export_size(format: String, video_kbps: Option<u32>, lossless_quality: bool, duration_ms: u64) -> ExportSizeEstimate {
-    estimate_export_bytes(&format, video_kbps, lossless_quality, duration_ms)
+    export_size_note_estimate(&format, video_kbps, lossless_quality, duration_ms)
 }
 
 // The "-t" length for a trim: from the start (0 when only an end is given) to the
