@@ -1,18 +1,27 @@
 """Tooltip inventory: every icon-only control has to say what it does.
 
 A button whose whole content is an SVG shows no words, so without a tooltip and an
-accessible name it is a mystery box. This walks the real markup of every window and
-fails on any such control that carries neither.
+accessible name it is a mystery box. This walks the real markup of every window
+(every ui/*.html, so a new window is covered the day it exists) and fails on any
+such control that carries neither.
+
+A control named only after load counts when the code makes that visible to a
+static read, in one of these forms and no other: a variable bound with
+getElementById that later gets .title or aria-label, a direct $("id").title or
+$("id").setAttribute("aria-label", ...), a for-of loop over id lists whose body
+names $(id), or an empty labelled child (<span id="x"></span> inside the button)
+whose text the code sets.
 
 Run:  python tests/tooltip_check.py
 Exit: 0 = clean, 1 = problems found.
 """
+import functools
 import re
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-PAGES = ["index.html", "floating.html", "folder.html", "vars.html", "snip.html"]
+PAGES = sorted(p.name for p in (REPO / "ui").glob("*.html"))
 
 BUTTON = re.compile(r"<button\b(?P<attrs>[^>]*)>(?P<body>.*?)</button>", re.S | re.I)
 TAG = re.compile(r"<[^>]+>")
@@ -29,21 +38,73 @@ def attr(attrs, name):
     return m.group(1) if m else None
 
 
-def named_at_runtime(ident):
-    """True when JS gives this id a title or an accessible name after load.
+@functools.lru_cache(maxsize=None)
+def ui_sources():
+    return [js.read_text(encoding="utf-8") for js in sorted((REPO / "ui").glob("*.js"))]
 
-    The small windows translate their menus from FLOAT_TXT instead of data-i18n, so
-    their buttons are named in code: that counts, and only that counts: the id has
-    to be captured in a variable that then gets a title or an aria-label.
-    """
+
+GET_EL = r'(?:\$|document\.getElementById)'
+# for (const [idVar, ...] of [["a", ...], ["b", ...]]) { ... $(idVar).title = ... }
+LOOP_RE = re.compile(r'for\s*\(\s*const\s*\[\s*(\w+)[^\]]*\]\s*of\s*\[')
+
+
+def balanced(text, start, opener, closer):
+    """The text from text[start] (an opener) to its matching closer, or the rest."""
+    depth = 0
+    for j in range(start, len(text)):
+        if text[j] == opener:
+            depth += 1
+        elif text[j] == closer:
+            depth -= 1
+            if depth == 0:
+                return text[start:j + 1]
+    return text[start:]
+
+
+def names_element(src, target):
+    """True when `target` (an expression) gets a title or an aria-label in src."""
+    t = re.escape(target)
+    return bool(re.search(rf"{t}\.title\s*=", src)
+                or re.search(rf'{t}\.setAttribute\(\s*"aria-label"', src))
+
+
+def loop_named_ids(src):
+    """Ids a for-of loop over id lists names inside its body."""
+    ids = set()
+    for m in LOOP_RE.finditer(src):
+        var = m.group(1)
+        lst = balanced(src, m.end() - 1, "[", "]")
+        body_start = src.find("{", m.end() + len(lst))
+        if body_start < 0:
+            continue
+        body = balanced(src, body_start, "{", "}")
+        if re.search(rf"{GET_EL}\(\s*{var}\s*\)\.title\s*=", body) or \
+           re.search(rf'{GET_EL}\(\s*{var}\s*\)\.setAttribute\(\s*"aria-label"', body):
+            ids.update(re.findall(r'\[\s*"([\w-]+)"', lst))
+    return ids
+
+
+def named_at_runtime(ident):
+    """True when JS gives this id a title or an accessible name after load (the forms in the header)."""
     if not ident:
         return False
-    for js in (REPO / "ui").glob("*.js"):
-        src = js.read_text(encoding="utf-8")
+    for src in ui_sources():
         for m in re.finditer(rf'(?:const|let|var)\s+(\w+)\s*=\s*document\.getElementById\("{re.escape(ident)}"\)', src):
-            var = m.group(1)
-            if re.search(rf"\b{var}\.title\s*=", src) or \
-               re.search(rf'\b{var}\.setAttribute\(\s*"aria-label"', src):
+            if names_element(src, m.group(1)):
+                return True
+        if names_element(src, f'$("{ident}")') or names_element(src, f'document.getElementById("{ident}")'):
+            return True
+        if ident in loop_named_ids(src):
+            return True
+    return False
+
+
+def labelled_by_runtime_text(body):
+    """True when the button's body holds an empty element with an id whose text JS sets."""
+    for m in re.finditer(r'<(\w+)\b[^>]*\bid="([\w-]+)"[^>]*></\1>', body):
+        ident = re.escape(m.group(2))
+        for src in ui_sources():
+            if re.search(rf'{GET_EL}\(\s*"{ident}"\s*\)\.(?:textContent|innerText|innerHTML)\s*=', src):
                 return True
     return False
 
@@ -86,9 +147,10 @@ def dynamic_button_findings():
     return bad
 
 
-def main():
+def static_button_findings(pages):
+    """Icon-only <button>s in the given ui/*.html pages with neither a name nor a runtime name."""
     bad = []
-    for page in PAGES:
+    for page in pages:
         src = (REPO / "ui" / page).read_text(encoding="utf-8")
         for m in BUTTON.finditer(src):
             attrs, body = m.group("attrs"), m.group("body")
@@ -98,10 +160,14 @@ def main():
                 continue  # it says something in writing
             named = any(attr(attrs, a) for a in
                         ("title", "data-i18n-title", "aria-label", "data-i18n-aria", "data-i18n"))
-            if not named and not named_at_runtime(attr(attrs, "id")):
+            if not named and not named_at_runtime(attr(attrs, "id")) and not labelled_by_runtime_text(body):
                 ident = attr(attrs, "id") or attr(attrs, "class") or "?"
                 bad.append(f"{page}: <button {ident}> shows only an icon and has no tooltip or name")
+    return bad
 
+
+def main():
+    bad = static_button_findings(PAGES)
     bad.extend(dynamic_button_findings())
 
     for line in bad:
