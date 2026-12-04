@@ -240,6 +240,8 @@ def main():
             with open(f"{ROOT}/{rel_path}", "r", encoding="utf-8") as f:
                 text = f.read()
         except (FileNotFoundError, UnicodeDecodeError):
+            print(f"{rel_path}: unreadable as UTF-8 or missing")
+            total += 1
             continue
         violations = sorted(check_file(rel_path, text))
         for lineno, kind, snippet in violations:
