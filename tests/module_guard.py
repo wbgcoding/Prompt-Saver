@@ -38,6 +38,10 @@ REGEX_PREV = set("(,=:[!&|?{};+-*%<>~^")
 REGEX_KEYWORDS = ("return", "typeof", "case", "do", "else", "in", "of", "void", "delete", "throw", "new", "yield", "await")
 
 
+# A keyword counts only as a whole word: `margin / 2` is a division, not a regex start after "in".
+REGEX_KEYWORD_END = re.compile(r"(?<![\w$])(?:" + "|".join(REGEX_KEYWORDS) + r")$")
+
+
 def blank(src):
     """Same-length text with comment, string and regex contents replaced by spaces
     (newlines kept). Template-literal substitution code is kept."""
@@ -101,7 +105,7 @@ def blank(src):
             continue
         if c == "/":
             before = "".join(out[max(0, i - 12):i]).rstrip()
-            is_regex = last == "" or last in REGEX_PREV or any(before.endswith(k) for k in REGEX_KEYWORDS)
+            is_regex = last == "" or last in REGEX_PREV or REGEX_KEYWORD_END.search(before) is not None
             if is_regex:
                 j = i + 1
                 in_class = False
@@ -377,6 +381,9 @@ def self_test():
         ("free kernel name",
          {"core.js": "export const t = (k) => k;\n",
           "m.js": "export function f() { return t(\"x\"); }\n"}, "(b)"),
+        ("division after a name that ends in a keyword",
+         {"core.js": "export const offsetX = 1;\n",
+          "m.js": "export function f(margin) { return margin / 2 + offsetX; }\n"}, "(b)"),
         ("clean pair",
          {"core.js": "export let settings = {};\nexport function assignSettings(v) { settings = v; }\nexport const t = (k) => k;\n",
           "m.js": 'import { assignSettings, t } from "./core.js";\nexport function f() { assignSettings({ a: t("k") }); }\n'}, None),

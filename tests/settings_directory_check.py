@@ -102,6 +102,9 @@ def main():
     if not entries:
         problems.append("SETTINGS_DIRECTORY parsed to zero entries -- the regex or the array itself is broken")
 
+    # The directory itself spells every key, so the backup rows are looked up outside it.
+    outside_directory = MAIN_NC.replace(block("const SETTINGS_DIRECTORY = [", MAIN_NC), "")
+
     seen_keys = set()
     for e in entries:
         if e["key"] in seen_keys:
@@ -115,9 +118,10 @@ def main():
             # Most rows set dataset.settingRow directly with the literal key;
             # the four tier rows go through a small tierRow(..., dataKey)
             # helper instead, so a direct-assignment match would miss them --
-            # checking that the literal key string appears anywhere near a
-            # dataset.settingRow use covers both without hardcoding the helper.
-            if f'"{e["key"]}"' not in MAIN_NC or "dataset.settingRow" not in MAIN_NC:
+            # checking that the literal key string appears in the code outside the
+            # directory next to a dataset.settingRow use covers both without
+            # hardcoding the helper.
+            if f'"{e["key"]}"' not in outside_directory or "dataset.settingRow" not in outside_directory:
                 problems.append(f"{e['key']}: no matching dataset.settingRow assignment in the backup panel")
         else:
             problems.append(f"{e['key']}: unknown area '{e['area']}'")
