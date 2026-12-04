@@ -89,7 +89,7 @@ pub(crate) fn sweep_stale_recordings_in(
     let mut bytes = 0u64;
     for e in entries.flatten() {
         let path = e.path();
-        if !path.is_file() || protected.iter().any(|p| p == &path) || camera::is_kept_abandoned(&path) {
+        if !path.is_file() || protected.iter().any(|p| p == &path) || camera::is_kept_abandoned(&path) || is_kept_by_marker(&path) {
             continue;
         }
         // A "<name>.mic.wav" sidecar is referenced whenever its recording is (the mp4 may be

@@ -227,7 +227,8 @@ fn poster_cache_file(src: &Path) -> Option<PathBuf> {
 }
 
 // Cached posters of files that are gone or changed would pile up for ever: every edit of a
-// file makes a new name. A poster untouched for this long is made again on demand.
+// file makes a new name. A poster made this long ago is dropped and made again on demand (a
+// cache hit does not refresh the file's time).
 const POSTER_MAX_AGE: Duration = Duration::from_secs(30 * 24 * 3600);
 // A leftover temp file of a write that never finished: nothing is still writing it a day later.
 const POSTER_PART_MAX_AGE: Duration = Duration::from_secs(24 * 3600);

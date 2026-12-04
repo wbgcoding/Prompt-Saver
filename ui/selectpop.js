@@ -39,7 +39,7 @@ function ensurePop() {
   return pop;
 }
 
-const rowsOf = () => (pop ? [...pop.querySelectorAll("button:not(.sep)")] : []);
+const rowsOf = () => (pop ? [...pop.querySelectorAll("button:not(.sep):not(.dis)")] : []);
 
 function highlight(i) {
   const rows = rowsOf();
@@ -64,8 +64,9 @@ export function openValuePop(a, items, current, pick) {
     row.textContent = item.label;
     // Font entries preview themselves in their own typeface.
     if (item.font) row.style.fontFamily = item.font;
-    // A disabled option is a section separator, not a choice.
-    if (item.disabled) {
+    // Only an option marked data-sep is a section separator. Any other disabled option is a
+    // choice that is not available right now: it stays a greyed option, never a heading.
+    if (item.sep) {
       row.className = "sep";
       row.disabled = true;
       pop.appendChild(row);
@@ -73,6 +74,12 @@ export function openValuePop(a, items, current, pick) {
     }
     row.setAttribute("role", "option");
     row.id = `select-pop-opt-${pop.children.length}`;
+    if (item.disabled) {
+      row.className = "dis";
+      row.setAttribute("aria-disabled", "true");
+      pop.appendChild(row);
+      continue;
+    }
     if (String(item.value) === String(current)) {
       row.className = "sel";
       row.setAttribute("aria-selected", "true");
@@ -127,6 +134,7 @@ export function attachSelectPicker(sel) {
       label: o.textContent,
       font: o.style.fontFamily,
       disabled: o.disabled,
+      sep: o.dataset.sep === "1",
     }));
     openValuePop(sel, items, sel.value, (v) => {
       // Locked while the list was open (a take started): the choice is void.

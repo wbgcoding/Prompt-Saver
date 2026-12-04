@@ -452,6 +452,7 @@ export function fillThemeSelect() {
   if (list.length || editorEntry) {
     const sep = document.createElement("option");
     sep.className = "custom-theme";
+    sep.dataset.sep = "1"; // a heading row in the picker popup, not a choice
     sep.disabled = true;
     sep.textContent = t("themeCustomGroup");
     sel.appendChild(sep);

@@ -688,3 +688,101 @@ fn a_lost_video_copy_worker_removes_the_working_folder() {
     assert!(tail.contains("copy_video_working_copy("), "the worker uses the cleaning copy");
     assert!(tail.contains("remove_dir_all(&work_dir)"), "a failed join removes the working folder too");
 }
+
+fn take_payload(path: &Path) -> RecordingStoppedPayload {
+    RecordingStoppedPayload {
+        path: path.to_string_lossy().to_string(),
+        dropped_frames: 0,
+        encode_error: None,
+        mic_wav_path: None,
+        canvas_note: None,
+        needs_crop: false,
+        resize_crop_at_ms: None,
+        parts: Vec::new(),
+    }
+}
+
+// A session end has seconds in all: neither a running parts save nor a running crop may hold the
+// take back, and only a rename on the same volume is tried.
+#[test]
+fn the_session_end_save_waits_for_nothing_and_moves_by_rename() {
+    let base = std::env::temp_dir().join(format!("ps-test-session-save-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&base);
+    let staging = base.join("recordings");
+    let dest = base.join("saved");
+    fs::create_dir_all(&staging).unwrap();
+    let take = staging.join("rec-2026-01-01-00-00-00.mp4");
+    fs::write(&take, b"video").unwrap();
+    let allowed = vec![staging.clone()];
+    let shared = std::sync::Mutex::new(Vec::<RecordingPartInfo>::new());
+    let (started_tx, started_rx) = std::sync::mpsc::channel::<()>();
+    let (go_tx, go_rx) = std::sync::mpsc::channel::<()>();
+    std::thread::scope(|s| {
+        let shared = &shared;
+        s.spawn(move || {
+            with_parts_outside_lock(shared, |_| {
+                started_tx.send(()).unwrap();
+                go_rx.recv().unwrap();
+            })
+        });
+        started_rx.recv().unwrap();
+        // A parts save is running (it holds the gate for as long as it copies).
+        let began = std::time::Instant::now();
+        save_take_at_session_end(&take_payload(&take), &allowed, &dest);
+        assert!(began.elapsed() < std::time::Duration::from_secs(5), "the session-end save waited for a running save");
+        go_tx.send(()).unwrap();
+    });
+    assert!(!take.exists(), "the take left staging");
+    assert!(dest.join("rec-2026-01-01-00-00-00.mp4").is_file(), "the take is in the recordings folder");
+    assert!(!keep_marker_path(&take).exists(), "a take that moved needs no marker");
+    let src = source!("../media_files.rs");
+    let at = src.find("pub(crate) fn save_take_at_session_end(").unwrap();
+    let body = &src[at..at + src[at..].find("\n}\n").unwrap()];
+    assert!(!body.contains("wait_for_"), "the session-end save must not wait");
+    assert!(!body.contains("move_file("), "the session-end save must not copy across drives");
+    let quit = &src[src.find("pub(crate) fn save_take_on_quit(").unwrap()..];
+    let quit = &quit[..quit.find("\n}\n").unwrap()];
+    assert!(quit.find("save_take_at_session_end(").unwrap() < quit.find("wait_for_part_saves(").unwrap(), "the session end branches off before any wait");
+    let _ = fs::remove_dir_all(&base);
+}
+
+#[test]
+fn a_take_the_session_end_cannot_move_gets_a_keep_marker_and_the_start_moves_it() {
+    let base = std::env::temp_dir().join(format!("ps-test-session-keep-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&base);
+    let staging = base.join("recordings");
+    let dest = base.join("saved");
+    fs::create_dir_all(&staging).unwrap();
+    let take = staging.join("rec-2026-01-01-00-00-00.mp4");
+    let mic = staging.join("rec-2026-01-01-00-00-00.mic.wav");
+    fs::write(&take, b"video").unwrap();
+    fs::write(&mic, b"RIFF").unwrap();
+    // A destination that cannot be made (a file sits where the folder should be).
+    let blocked = base.join("blocked");
+    fs::write(&blocked, b"x").unwrap();
+    save_take_at_session_end(&take_payload(&take), std::slice::from_ref(&staging), &blocked);
+    assert!(take.is_file(), "the take stays in staging");
+    assert!(keep_marker_path(&take).is_file(), "and says it is to be kept");
+    // The sweep leaves the marked take, its sidecar and the marker alone, however old.
+    let other = staging.join("rec-2026-01-01-00-00-09.mp4");
+    fs::write(&other, b"video").unwrap();
+    for f in [&take, &mic, &keep_marker_path(&take), &other] {
+        backdate(f, STALE_TEMP_FILE_AGE + Duration::from_secs(60));
+    }
+    let empty = std::collections::HashSet::new();
+    let (count, _) = sweep_stale_recordings_in(&staging, &empty, &[], Duration::from_secs(60), None);
+    assert_eq!(count, 1, "only the unmarked old take goes");
+    assert!(take.is_file() && mic.is_file() && keep_marker_path(&take).is_file());
+    assert!(!other.exists());
+    // The next start moves it into the recordings folder, sidecar with it, and drops the marker.
+    assert_eq!(rescue_marked_takes(&staging, &dest), 1);
+    assert!(!take.exists() && !mic.exists() && !keep_marker_path(&take).exists());
+    assert!(dest.join("rec-2026-01-01-00-00-00.mp4").is_file());
+    assert!(dest.join("rec-2026-01-01-00-00-00.mic.wav").is_file());
+    // A marker whose take is gone is only removed.
+    let lone = keep_marker_path(&staging.join("rec-gone.mp4"));
+    fs::write(&lone, b"").unwrap();
+    assert_eq!(rescue_marked_takes(&staging, &dest), 0);
+    assert!(!lone.exists());
+    let _ = fs::remove_dir_all(&base);
+}

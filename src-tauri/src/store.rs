@@ -118,8 +118,10 @@ pub(crate) fn store_sealed() -> bool {
 // and write.
 pub(crate) static MINIMIZE_TO_TRAY: AtomicBool = AtomicBool::new(true);
 
+// The clipboard watcher's opt-in is mirrored at the same moments, for the same reason.
 pub(crate) fn mirror_minimize_to_tray(settings: &Settings) {
     MINIMIZE_TO_TRAY.store(settings.minimize_to_tray, Ordering::Relaxed);
+    crate::clipwatch::mirror_enabled(settings);
 }
 
 // Set at load_store() when the settings row was present but unreadable (query error,
