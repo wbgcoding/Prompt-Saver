@@ -551,3 +551,19 @@ fn a_batch_view_add_keeps_only_ids_the_library_still_has() {
     assert_eq!(known_prompt_ids(&prompts, &ids), ["c", "a"]);
     assert!(known_prompt_ids(&prompts, &[]).is_empty());
 }
+
+#[test]
+fn rebuild_view_layout_moves_a_saved_tile_off_a_cell_a_folder_now_holds() {
+    // The 3x3 layout was saved before a grid folder took cell (1,1) in this view; switching
+    // back must not leave the tile under the folder, where nothing would draw it.
+    let mut view = test_view("v1");
+    view.cols = 3;
+    view.rows = 3;
+    view.members = vec!["y".into()];
+    view.layouts.insert(grid_key(3, 3), HashMap::from([("y".to_string(), [1, 1])]));
+    let folder_cells = std::collections::HashSet::from([(1u32, 1u32)]);
+    rebuild_view_layout(&mut view, &folder_cells, &std::collections::HashSet::new());
+    let cell = *view.layouts.get(&grid_key(3, 3)).unwrap().get("y").expect("the tile keeps a cell");
+    assert_ne!(cell, [1, 1], "the folder's cell is not the tile's");
+    assert!(!folder_cells.contains(&(cell[0], cell[1])));
+}

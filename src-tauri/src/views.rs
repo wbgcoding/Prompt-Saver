@@ -58,11 +58,13 @@ pub(crate) fn rebuild_view_layout(
     let (cols, rows) = (view.cols, view.rows);
     let key = grid_key(cols, rows);
     // Keep what the current size has on record, dropping entries for ids that are no longer
-    // members, now sit inside a grid folder, or no longer fit (the grid shrank).
+    // members, now sit inside a grid folder or on a folder's cell (folders are per view, layouts
+    // per grid size, so a saved tile can lie under one), or no longer fit (the grid shrank).
     let mut layout: HashMap<String, [u32; 2]> = view.layouts.get(&key).cloned().unwrap_or_default();
     layout.retain(|pid, cell| {
         view.members.iter().any(|m| m == pid)
             && !folder_members.contains(pid)
+            && !folder_cells.contains(&(cell[0], cell[1]))
             && cell[0] < cols
             && cell[1] < rows
     });
