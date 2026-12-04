@@ -9,6 +9,10 @@ from .walk import SECTIONS
 
 ALL_LANGS = ["de", "es", "it", "pt", "pl", "zh", "ja", "nl", "tr", "ro", "fr"]
 
+# What the language pass counts as a failure from the probe's error list: page errors and
+# the walk's own abort entries (a throw that ends the walk early skips every later check).
+WALK_FAILURES = ("error: ", "rejection: ", "probe: ", "UNCAUGHT: ", "capture preload: ")
+
 
 HEAD = """
 <script>
@@ -338,7 +342,7 @@ def run(browser, tmp):
                 for it_ in items:
                     print(f"   FAIL {kind}: {it_}")
                 failed += len(items)
-            uncaught = [e for e in r["errors"] if e.startswith("error: ") or e.startswith("rejection: ")]
+            uncaught = [e for e in r["errors"] if e.startswith(WALK_FAILURES)]
             for e in uncaught:
                 print(f"   FAIL JS error: {e}")
             failed += len(uncaught)
