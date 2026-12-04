@@ -1,5 +1,5 @@
 // Video editor: the export run, its size estimate and the ffmpeg presence check.
-import { makeEtaEstimator, formatEta, a11yProgressText, parseFfmpegError, fmtBytes } from "./floatShared.js";
+import { makeEtaEstimator, formatEta, a11yProgressText, parseFfmpegError, fmtBytes, syncQualityToFormat } from "./floatShared.js";
 import { errMessageLogged } from "./errors.js";
 import { exportNameIsValid, exportNameTooLong, stripFormatExt } from "./exportName.js";
 import { confirmDialog } from "./dialog.js";
@@ -124,7 +124,14 @@ export function applyExportGate() {
   return valid;
 }
 
+// AVI has no lossless mode: the quality list offers "Lossless" disabled for it and a selection of
+// it falls back to High. True when the selection moved.
+export function syncExportQuality() {
+  return syncQualityToFormat($("ve-export-format"), $("ve-export-quality"));
+}
+
 export function updateExportNote() {
+  syncExportQuality();
   const format = exportFormat();
   $("ve-export-note").textContent = buildExportNoteBase(format).join(" ");
   $("ve-export-ext").textContent = `.${formatExt(format)}`;
