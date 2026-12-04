@@ -295,6 +295,12 @@ printed with its old line number.
   so those suites say nothing about speed. `perf_hot_paths.py` therefore runs in real time:
   no virtual-time budget, the probe posts its result to a loopback listener of the runner,
   and the numbers are wall clock.
+- The stub recording has no decodable video (its asset URL cannot be loaded), so the video
+  editor's zoomed pan check (probe 473, `smoke/video_probe_edit.py`) loads the 514-byte clip
+  `tests/fixtures/pan_probe.webm` (VP8, 160x90, 1 s) into the preview for that check only;
+  `smoke/video.py` copies it beside the staged page. A clip that does not decode fails the
+  check instead of skipping it. Regenerate with ffmpeg:
+  `ffmpeg -f lavfi -i testsrc=size=160x90:rate=10 -t 1 -c:v libvpx -b:v 50k -an pan_probe.webm`.
 - Native async completions (the canvas PNG encode behind `toBlob`, `FileReader`) do not hold
   the virtual clock either, so `tauri_stub.js` replaces `canvas.toBlob` and
   `FileReader.readAsDataURL` with timer-based versions; a probe sees the same data URL.

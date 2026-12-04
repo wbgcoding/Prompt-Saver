@@ -2,6 +2,7 @@
 superseded restore and the seeded expert values."""
 import json
 import re
+import shutil
 
 from .harness import REPO, unescape, run_chrome
 from .video_probe_boot import VIDEO_PROBE_BOOT
@@ -422,6 +423,8 @@ def run(browser, tmp):
     # in that tuple list: the file is injected once, then run at each
     # --window-size, same as the sealed/unsealed index.html pair below.
     video_side = tmp / "ui" / "video.html"
+    # The tiny decodable clip the zoomed pan check loads into the preview (see VIDEO_PROBE_EDIT).
+    shutil.copy(REPO / "tests" / "fixtures" / "pan_probe.webm", tmp / "ui" / "pan_probe.webm")
     video_side.write_text(
         video_side.read_text(encoding="utf-8")
         .replace("<script", '<script src="tauri_stub.js"></script>\n<script', 1)
