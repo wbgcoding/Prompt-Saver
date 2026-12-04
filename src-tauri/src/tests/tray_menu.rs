@@ -613,3 +613,14 @@ fn the_tray_window_grows_with_the_windows_text_size() {
     assert!(tray_window_width(300.0, 1.0, 2.25) <= 292.0);
     assert!(tray_window_width(100.0, 1.0, 2.25) >= TRAY_WIN_W, "a tiny work area still keeps the base width");
 }
+
+// A crate under "A AND B" ships both licenses, and a "(X OR Y) AND Z" one ships Z whatever it chose for X or Y.
+#[test]
+fn the_generated_license_list_carries_every_part_of_an_and_license() {
+    let json: serde_json::Value = serde_json::from_str(THIRD_PARTY_LICENSES_JSON).unwrap();
+    let texts = json["licenseTexts"].as_object().unwrap();
+    assert!(texts.contains_key("IJG"), "the text of a dual-part crate's second license is missing");
+    let ring = json["entries"].as_array().unwrap().iter().find(|e| e["name"] == "ring").expect("ring is listed");
+    let ids: Vec<&str> = ring["licenseIds"].as_array().unwrap().iter().filter_map(|v| v.as_str()).collect();
+    assert!(ids.contains(&"ISC") && ids.contains(&"Apache-2.0"), "ring lists {ids:?}");
+}

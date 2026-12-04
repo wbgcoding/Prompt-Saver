@@ -356,3 +356,30 @@ fn every_video_poster_run_gets_its_own_temp_file() {
     let body = src.split("fn make_video_poster(").nth(1).unwrap().split("\n}").next().unwrap();
     assert!(!body.contains("with_extension(\"part.jpg\")"), "the video poster must not use a shared temp name");
 }
+
+#[test]
+fn the_poster_cache_drops_old_posters_and_stale_temp_files_only() {
+    let dir = std::env::temp_dir().join(format!("{}-test-poster-prune", brand::SLUG));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let day = Duration::from_secs(24 * 3600);
+    let now = SystemTime::now();
+    let make = |name: &str, age: Duration| {
+        let f = fs::File::create(dir.join(name)).unwrap();
+        f.set_modified(now - age).unwrap();
+    };
+    make("old.jpg", day * 31);
+    make("recent.jpg", day * 29);
+    make("stale.1-1.part", day * 2);
+    make("stale-video.1-2.part.jpg", day * 2);
+    make("busy.1-3.part", Duration::from_secs(60));
+    make("other.txt", day * 90);
+
+    assert_eq!(prune_poster_cache_in(&dir, now), 3);
+    let mut left: Vec<String> = fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect();
+    left.sort();
+    assert_eq!(left, ["busy.1-3.part", "other.txt", "recent.jpg"]);
+    assert_eq!(prune_poster_cache_in(&dir.join("missing"), now), 0);
+
+    let _ = fs::remove_dir_all(&dir);
+}

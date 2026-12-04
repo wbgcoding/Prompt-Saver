@@ -46,6 +46,13 @@ fn sync_write_all_with(
     let sync_source_dir = data_dir(app);
     let prompts = strip_data_dir_prefix(&sync_source_dir, data_dir_is_demo(app, &sync_source_dir), prompts);
     let prompts = prompts.as_ref();
+    // Remembered before the write, while a prompt that is in a pill folder still is: the file of
+    // a prompt taken out of one later says so only for prompts noted here.
+    if let Some(state) = app.try_state::<Db>() {
+        if let Some(mut store) = try_lock_ignoring_poison(&state) {
+            note_float_members(&mut store.settings, prompts);
+        }
+    }
     let dir = sync_dir_path(app, settings);
     // `prompts` is a snapshot and the write can take a while: right before a file is
     // swept, ask whether the library holds that id by now (the poll may have imported
@@ -63,6 +70,14 @@ fn sync_write_all_with(
         None => true,
     };
     core(&dir, prompts, settings, &live, &current)
+}
+
+// Records which prompts sit in a pill folder right now (and forgets prompts that are gone).
+pub(crate) fn note_float_members(settings: &mut Settings, prompts: &[Prompt]) {
+    let live: std::collections::HashSet<&str> = prompts.iter().map(|p| p.id.as_str()).collect();
+    let inside: Vec<String> = settings.float_folders.iter().flat_map(|f| f.members.iter().cloned()).collect();
+    settings.sync_float_members.extend(inside.into_iter().filter(|id| live.contains(id.as_str())));
+    settings.sync_float_members.retain(|id| live.contains(id.as_str()));
 }
 
 // Whether the sync target is still `dir`. Runs while SYNC_RUN is held, so it never waits on the

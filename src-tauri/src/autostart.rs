@@ -302,11 +302,14 @@ pub(crate) enum EffectiveSync {
     SettingOnAndRefresh,
 }
 
-pub(crate) fn effective_sync(owner: RegistryOwner, tm_disabled: bool, setting_on: bool) -> EffectiveSync {
+// `own_settings` is false in demo mode and while the settings row could not be read: the
+// settings in memory are then defaults that say nothing about the real Run entry, so a stored
+// "off" must not turn it on and rewrite its value (which would drop the real --minimized).
+pub(crate) fn effective_sync(owner: RegistryOwner, tm_disabled: bool, setting_on: bool, own_settings: bool) -> EffectiveSync {
     let backed = owner == RegistryOwner::ThisExe && !tm_disabled;
     match (backed, setting_on) {
         (false, true) => EffectiveSync::SettingOff,
-        (true, false) => EffectiveSync::SettingOnAndRefresh,
+        (true, false) if own_settings => EffectiveSync::SettingOnAndRefresh,
         _ => EffectiveSync::Keep,
     }
 }
@@ -324,7 +327,8 @@ pub(crate) fn autostart_effective(app: AppHandle, state: State<Db>) -> Result<bo
     let owner = current_registry_owner(cmd.as_deref());
     let tm_disabled = task_manager_disabled();
     let effective = owner == RegistryOwner::ThisExe && !tm_disabled;
-    match effective_sync(owner, tm_disabled, store.settings.autostart) {
+    let own_settings = !data_dir_is_demo(&app, &data_dir(&app)) && !settings_locked();
+    match effective_sync(owner, tm_disabled, store.settings.autostart, own_settings) {
         EffectiveSync::Keep => {}
         EffectiveSync::SettingOff => {
             store.settings.autostart = false;

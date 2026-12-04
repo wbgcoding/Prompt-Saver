@@ -450,6 +450,25 @@ fn a_name_and_text_that_only_move_a_boundary_get_different_signatures() {
     assert_ne!(import_sig("ab", "c", "", "", false, &[]), import_sig("a", "bc", "", "", false, &[]));
 }
 
+// A TXT block without metadata loses the line breaks its text ended with, so the re-imported
+// text is shorter than the stored one: the match must not depend on them.
+#[test]
+fn a_text_file_export_does_not_import_a_prompt_twice() {
+    let mut store = fmt_store();
+    for (name, text) in [("plain", "hello\n"), ("spaced", "hello  \n\n"), ("bare", "hello")] {
+        let mut p: Prompt = serde_json::from_str(&format!(r#"{{"id":"{name}","name":"{name}","text":"x"}}"#)).unwrap();
+        p.text = text.to_string();
+        store.prompts.push(p);
+    }
+    let exported = to_txt(&store.prompts);
+    let added = crate::import_export::append_imported_counted(&mut store, parse_txt(&exported).prompts, &[]).count;
+    assert_eq!(added, 0, "an exported prompt must match itself on re-import");
+    assert_eq!(store.prompts.iter().find(|p| p.id == "plain").unwrap().text, "hello\n", "the stored text stays as it was");
+    // Only trailing whitespace is ignored: another text is still another prompt.
+    let other = parse_txt("### plain\nhello world").prompts;
+    assert_eq!(crate::import_export::append_imported_counted(&mut store, other, &[]).count, 1);
+}
+
 #[test]
 fn strip_bom_removes_one_leading_mark_only() {
     assert_eq!(strip_bom("\u{feff}abc"), "abc");

@@ -265,6 +265,19 @@ fn a_text_file_option_is_refused_in_any_case_or_position() {
 }
 
 #[test]
+fn a_network_font_file_is_refused_by_key_or_as_the_first_value() {
+    let refused = "export graph not allowed: network font file";
+    // The graph text is unescaped twice (graph parser, then option parser): one backslash is written four times.
+    assert_eq!(graph_refusal(r"drawtext=fontfile=\\\\\\\\host\\\\share\\\\a.ttf:text=a"), refused);
+    assert_eq!(graph_refusal("drawtext=FontFile=//host/share/a.ttf"), refused);
+    assert_eq!(graph_refusal(r"drawtext=fontfile=\\\\\\\\?\\\\UNC\\\\host\\\\share\\\\a.ttf"), refused);
+    assert_eq!(graph_refusal("drawtext=//host/share/a.ttf:text=a"), refused);
+    // A local font, and a text that merely looks like a path, stay allowed.
+    assert!(validate_export_graph(r"drawtext=fontfile=C\\\\:/Windows/Fonts/arial.ttf:text=a", &[], &[]).is_ok());
+    assert!(validate_export_graph("drawtext=text=//host:fontsize=20", &[], &[]).is_ok());
+}
+
+#[test]
 fn paletteuse_may_not_write_its_search_tree() {
     assert_eq!(graph_refusal("paletteuse=debug_kdtree=out"), "export graph not allowed: file-writing option");
     assert_eq!(graph_refusal("paletteuse= DEBUG_KDTREE =out"), "export graph not allowed: file-writing option");

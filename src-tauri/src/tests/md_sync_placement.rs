@@ -268,8 +268,7 @@ fn apply_md_placement_leaves_a_tile_folder_on_an_explicit_empty_field() {
     assert_eq!(settings.views[0].layouts.get(&key).and_then(|m| m.get("p1")), Some(&[3, 3]));
 }
 
-#[test]
-fn apply_md_placement_leaves_a_float_folder_on_an_explicit_empty_field() {
+fn settings_with_pill_folder() -> Settings {
     let mut settings = Settings::default();
     settings.floating.insert("p1".to_string(), Pos { x: 0, y: 0, ..Default::default() });
     settings.float_folders.push(FloatFolder {
@@ -279,10 +278,67 @@ fn apply_md_placement_leaves_a_float_folder_on_an_explicit_empty_field() {
         scale: 1.0,
         members: vec!["p1".to_string(), "p2".to_string()],
     });
+    settings
+}
+
+// An empty value is what a machine writes that never had the prompt in a pill folder, and what a
+// version from before the removal marker writes for every one: it must not take the prompt out.
+#[test]
+fn an_empty_float_folder_field_alone_never_removes_a_prompt() {
+    let mut settings = settings_with_pill_folder();
     let fields = HashMap::from([("float_folder".to_string(), String::new())]);
+    let (_, folders_touched, _) = apply_md_placement(&mut settings, "p1", &fields);
+    assert!(!folders_touched);
+    assert!(settings.float_folders[0].members.iter().any(|m| m == "p1"));
+}
+
+#[test]
+fn the_removal_marker_takes_the_prompt_out_of_its_pill_folder() {
+    let mut settings = settings_with_pill_folder();
+    settings.sync_float_members.insert("p1".to_string());
+    let fields = HashMap::from([
+        ("float_folder".to_string(), String::new()),
+        ("float_folder_removed".to_string(), "1".to_string()),
+    ]);
     let (_, folders_touched, _) = apply_md_placement(&mut settings, "p1", &fields);
     assert!(folders_touched);
     assert!(!settings.float_folders[0].members.iter().any(|m| m == "p1"));
+    assert!(!settings.sync_float_members.contains("p1"), "the removal is settled here as well");
+}
+
+#[test]
+fn only_a_prompt_taken_out_of_a_pill_folder_here_writes_the_removal_marker() {
+    let p = prompt_named("p1");
+    let mut settings = Settings::default();
+    // Never in a folder on this machine: its file says nothing about leaving.
+    let placement = sync_placement_for(&p, &settings);
+    assert!(!placement.float_removed);
+    assert!(!prompt_to_md(&p, &placement).contains("float_folder_removed"));
+    // Was in one (recorded), not any more: the marker is written.
+    settings.sync_float_members.insert("p1".to_string());
+    let placement = sync_placement_for(&p, &settings);
+    assert!(placement.float_removed);
+    assert!(prompt_to_md(&p, &placement).contains("float_folder: \nfloat_folder_removed: 1\n"));
+    // Back in a folder: the name is written, no marker.
+    let mut settings = settings_with_pill_folder();
+    settings.sync_float_members.insert("p1".to_string());
+    let placement = sync_placement_for(&p, &settings);
+    assert_eq!(placement.float_folder, "Pills");
+    assert!(!placement.float_removed);
+}
+
+#[test]
+fn the_pill_folder_record_follows_the_folders_and_forgets_deleted_prompts() {
+    let mut settings = settings_with_pill_folder();
+    let prompts = vec![prompt_named("p1"), prompt_named("p3")];
+    note_float_members(&mut settings, &prompts);
+    assert!(settings.sync_float_members.contains("p1"));
+    assert!(!settings.sync_float_members.contains("p2"), "p2 is no prompt here");
+    settings.float_folders[0].members.clear();
+    note_float_members(&mut settings, &prompts);
+    assert!(settings.sync_float_members.contains("p1"), "a prompt taken out stays recorded until the removal is written");
+    note_float_members(&mut settings, &[prompt_named("p3")]);
+    assert!(settings.sync_float_members.is_empty());
 }
 
 // A field the key is entirely ABSENT for (as opposed to present-but-empty)

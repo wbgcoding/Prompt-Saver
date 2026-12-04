@@ -127,6 +127,7 @@ fn sync_join_adopts_the_cell_and_colour_of_an_existing_grid_folder() {
         tile_folder: "F".into(),
         tile_folder_color: "#ef4444".into(),
         float_folder: String::new(),
+        float_removed: false,
     };
     let incoming = prompt_to_md(&p, &incoming_placement);
     let (_, fields_body) = parse_frontmatter(&incoming).unwrap();

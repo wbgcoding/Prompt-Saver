@@ -270,9 +270,11 @@ pub(crate) fn store_has_no_real_prompts(prompts: &[Prompt], example_prompt_ids: 
 
 // The store an adoption may replace. A store whose rows could not be read (database unavailable,
 // decrypt failures) has an empty list too, but its rows are on disk and every save is refused
-// while it is locked: it is never empty.
+// while it is locked: it is never empty. A prompt in the trash is the user's own and counts as
+// a real one: adopting replaces the database and would drop it.
 pub(crate) fn takeover_store_empty(store: &Store) -> bool {
-    !store.prompts_locked && store_has_no_real_prompts(&store.prompts, &store.settings.example_prompt_ids)
+    let examples = &store.settings.example_prompt_ids;
+    !store.prompts_locked && store_has_no_real_prompts(&store.prompts, examples) && store_has_no_real_prompts(&store.trash, examples)
 }
 
 // Portable run, own store still empty (or seeded-examples-only), an installed store

@@ -90,10 +90,20 @@ pub(crate) fn apply_md_placement(settings: &mut Settings, prompt_id: &str, field
     let mut folders_touched = false;
     if let Some(raw) = fields.get("float_folder") {
         let name = raw.trim();
-        let touched = if name.is_empty() {
+        // An empty value alone only says the other machine has the prompt in no folder (a machine
+        // that never had one writes that too, and so does a version from before the marker), so it
+        // changes nothing here. Only the marker carries a real removal.
+        let touched = if !name.is_empty() {
+            let joined = sync_join_float_folder(settings, prompt_id, name);
+            if joined {
+                settings.sync_float_members.insert(prompt_id.to_string());
+            }
+            joined
+        } else if fields.contains_key("float_folder_removed") {
+            settings.sync_float_members.remove(prompt_id);
             sync_leave_float_folder(settings, prompt_id)
         } else {
-            sync_join_float_folder(settings, prompt_id, name)
+            false
         };
         if touched {
             folders_touched = true;
