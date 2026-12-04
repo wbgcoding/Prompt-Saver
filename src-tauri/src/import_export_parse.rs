@@ -317,9 +317,14 @@ pub(crate) fn parse_csv_data(content: &str) -> ImportData {
 }
 
 // The signature a prompt is de-duplicated by, on preview and real import alike; the two
-// must agree or the preview's "new"/"duplicate" label could lie.
+// must agree or the preview's "new"/"duplicate" label could lie. The text counts without its
+// trailing whitespace: a block of a TXT file ends at the next separator, so the line breaks a
+// prompt text ended with are not part of what it reads back as.
 pub(crate) fn import_sig(name: &str, text: &str, file: &str, image: &str, copy: bool, variants: &[String]) -> String {
-    format!("{name}\u{1}{text}\u{1}{file}\u{1}{image}\u{1}{copy}\u{1}{}", variants.join(VARIANT_SEP))
+    let text = text.trim_end();
+    let variants = variants.join(VARIANT_SEP);
+    let variants = variants.trim_end();
+    format!("{name}\u{1}{text}\u{1}{file}\u{1}{image}\u{1}{copy}\u{1}{variants}")
 }
 
 // An editor's UTF-8 byte-order mark is not part of the text: left in, it sticks to the first
