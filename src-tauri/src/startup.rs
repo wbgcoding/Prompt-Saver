@@ -35,6 +35,8 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
     {
         let referenced = orphan_referenced_set(&store);
         let retention_age = recording_retention_age(&store.settings);
+        let staging = data_dir(&handle).join("recordings");
+        let rescue_to = recording_dir(&store.settings.ui_texts.get("recordingDir").cloned().unwrap_or_default());
         let h = handle.clone();
         STARTUP_SWEEP_RUNNING.store(true, Ordering::SeqCst);
         std::thread::spawn(move || {
@@ -44,6 +46,13 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
                 *PENDING_SWEEP_NOTICE.lock().unwrap_or_else(|e| e.into_inner()) = Some((count, bytes));
             }
             STARTUP_SWEEP_RUNNING.store(false, Ordering::SeqCst);
+            // After the flag: moving a take across drives can take long, and nothing waits on it.
+            if !data_dir_write_blocked_quiet() {
+                let moved = rescue_marked_takes(&staging, &rescue_to);
+                if moved > 0 {
+                    append_crash_log(&format!("start-up: moved {moved} recording(s) kept at the last session end"));
+                }
+            }
         });
     }
 

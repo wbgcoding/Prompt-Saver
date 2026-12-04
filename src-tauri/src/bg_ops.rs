@@ -574,7 +574,7 @@ pub(crate) async fn confirm_quit_with_running_ops(app: AppHandle) {
             }
             if recording_active(&app2) {
                 if let Ok(take) = stop_recording_now(&app2) {
-                    save_take_on_quit(&app2, &take);
+                    save_take_on_quit(&app2, &take, false);
                 }
             }
         })

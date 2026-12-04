@@ -527,6 +527,16 @@ pub(crate) fn move_mic_sidecar_alongside(old_video: &std::path::Path, new_video:
 // Shared by Save/Copy: a file already in the target folder (e.g. Copy after a Save) keeps its
 // name; otherwise it moves in under a name that never overwrites anything.
 pub(crate) fn place_in_dir(src: &std::path::Path, dir: &std::path::Path) -> std::io::Result<PathBuf> {
+    place_in_dir_with(src, dir, move_file)
+}
+
+// place_in_dir with the move itself chosen by the caller: the session end passes a plain rename,
+// which never turns into a copy across drives.
+fn place_in_dir_with(
+    src: &std::path::Path,
+    dir: &std::path::Path,
+    mover: fn(&std::path::Path, &std::path::Path) -> std::io::Result<()>,
+) -> std::io::Result<PathBuf> {
     fs::create_dir_all(dir)?;
     let same_dir = src
         .parent()
@@ -542,12 +552,41 @@ pub(crate) fn place_in_dir(src: &std::path::Path, dir: &std::path::Path) -> std:
     // The name is claimed up front, so a second move at the same moment takes the next free one
     // instead of replacing this file.
     let dest = reserve_unique_dest_path(dir, stem, ext)?;
-    if let Err(e) = move_file(src, &dest) {
+    if let Err(e) = mover(src, &dest) {
         let _ = fs::remove_file(&dest);
         return Err(e);
     }
     move_mic_sidecar_alongside(src, &dest);
     Ok(dest)
+}
+
+// Beside a take that the session end could not move into the recordings folder at once, this
+// empty file says "keep it": the stale sweep leaves the take (and its sidecars) alone, and the
+// next start moves it into the recordings folder (rescue_marked_takes).
+const KEEP_MARKER_SUFFIX: &str = ".keep";
+
+pub(crate) fn keep_marker_path(file: &Path) -> PathBuf {
+    let mut name = file.as_os_str().to_os_string();
+    name.push(KEEP_MARKER_SUFFIX);
+    PathBuf::from(name)
+}
+
+// The take a marker file belongs to, or None when `path` is no marker.
+pub(crate) fn keep_marker_take(path: &Path) -> Option<PathBuf> {
+    let name = path.file_name()?.to_str()?.strip_suffix(KEEP_MARKER_SUFFIX)?;
+    (!name.is_empty()).then(|| path.with_file_name(name))
+}
+
+// Whether the sweep must leave `path` alone because of a marker: the marker itself, a marked
+// take, or a sidecar of one.
+pub(crate) fn is_kept_by_marker(path: &Path) -> bool {
+    if keep_marker_take(path).is_some() || keep_marker_path(path).is_file() {
+        return true;
+    }
+    let owner = mic_sidecar_video_path(path)
+        .or_else(|| keys_sidecar_video_path(path))
+        .or_else(|| crate::camera::sidecar_video_path(path));
+    owner.is_some_and(|v| keep_marker_path(&v).is_file())
 }
 
 // Post-capture "Save as..." for a recording already in the recordings folder (raw or
@@ -637,11 +676,15 @@ pub(crate) fn place_recording_parts(parts: &mut Vec<RecordingPartInfo>, allowed:
 // Quit during a recording: the take is stopped first and no result dialog will ask what to
 // do with it, so it is saved as the dialog's Save would (last file and earlier parts into
 // the recordings folder) rather than left in staging, where the stale sweep deletes it.
-pub(crate) fn save_take_on_quit(app: &AppHandle, take: &RecordingStoppedPayload) {
+pub(crate) fn save_take_on_quit(app: &AppHandle, take: &RecordingStoppedPayload, session_end: bool) {
     let state = app.state::<Db>();
     let allowed = recording_source_dirs(app, &state);
     let custom = lock(&state).settings.ui_texts.get("recordingDir").cloned().unwrap_or_default();
     let dest = recording_dir(&custom);
+    if session_end {
+        save_take_at_session_end(take, &allowed, &dest);
+        return;
+    }
     // A Save from the result dialog may still be copying earlier parts: let it finish first, or
     // the exit would kill the copy and leave the parts in staging for the sweep.
     let saves_done = wait_for_part_saves(REC_PARTS_QUIT_WAIT);
@@ -667,6 +710,49 @@ pub(crate) fn save_take_on_quit(app: &AppHandle, take: &RecordingStoppedPayload)
     if failed > 0 {
         append_crash_log(&format!("quit: {failed} recording part(s) not saved"));
     }
+}
+
+// A Windows session end gives the process a few seconds in all, so nothing here waits (not for a
+// parts save, not for a part crop) and nothing copies across drives: a file goes into the
+// recordings folder by a rename on the same volume, or it stays in staging with a keep marker
+// that the next start acts on, instead of being cut short and swept as an undecided leftover.
+pub(crate) fn save_take_at_session_end(take: &RecordingStoppedPayload, allowed: &[PathBuf], dest: &Path) {
+    let files = std::iter::once(take.path.as_str()).chain(take.parts.iter().map(|p| p.path.as_str()));
+    for file in files {
+        let src = Path::new(file);
+        if !src.is_file() || !is_own_recording_source(allowed, src) {
+            continue;
+        }
+        if let Err(e) = place_in_dir_with(src, dest, |from, to| fs::rename(from, to)) {
+            append_crash_log(&format!("session end: recording kept in staging for the next start: {e}"));
+            if let Err(e) = fs::write(keep_marker_path(src), b"") {
+                append_crash_log(&format!("session end: keep marker not written: {e}"));
+            }
+        }
+    }
+}
+
+// Start-up counterpart: every take a session end left marked moves into the recordings folder
+// now (a marker whose take is gone is just removed). Returns how many takes were moved.
+pub(crate) fn rescue_marked_takes(staging: &Path, dest: &Path) -> u32 {
+    let Ok(entries) = fs::read_dir(staging) else { return 0 };
+    let mut moved = 0;
+    for entry in entries.flatten() {
+        let marker = entry.path();
+        let Some(take) = keep_marker_take(&marker) else { continue };
+        if !take.is_file() {
+            let _ = fs::remove_file(&marker);
+            continue;
+        }
+        match place_in_dir(&take, dest) {
+            Ok(_) => {
+                let _ = fs::remove_file(&marker);
+                moved += 1;
+            }
+            Err(e) => append_crash_log(&format!("start-up: a kept recording could not be moved: {e}")),
+        }
+    }
+    moved
 }
 
 // Save/Attach/Edit/Save as in the result dialog: the earlier parts of a "finish and continue"

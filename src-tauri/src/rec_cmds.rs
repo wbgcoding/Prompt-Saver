@@ -820,7 +820,7 @@ fn stop_recording_with(app: &AppHandle, mode: StopMode) -> Result<RecordingStopp
                 reveal_main_for_result(app);
                 let _ = app.emit("recording-captured", payload.clone());
             }
-            StopStep::SaveTake => save_take_on_quit(app, &payload),
+            StopStep::SaveTake => save_take_on_quit(app, &payload, mode == StopMode::SessionEnd),
         }
     }
     Ok(payload)
