@@ -226,6 +226,41 @@ fn poster_cache_file(src: &Path) -> Option<PathBuf> {
     Some(poster_cache_dir().join(format!("{}.jpg", poster_cache_key(&src.to_string_lossy(), mtime))))
 }
 
+// Cached posters of files that are gone or changed would pile up for ever: every edit of a
+// file makes a new name. A poster untouched for this long is made again on demand.
+const POSTER_MAX_AGE: Duration = Duration::from_secs(30 * 24 * 3600);
+// A leftover temp file of a write that never finished: nothing is still writing it a day later.
+const POSTER_PART_MAX_AGE: Duration = Duration::from_secs(24 * 3600);
+
+// Removes the old posters and the stale temp files in one cache folder; returns how many.
+pub(crate) fn prune_poster_cache_in(dir: &Path, now: SystemTime) -> u32 {
+    let Ok(entries) = fs::read_dir(dir) else { return 0 };
+    let mut removed = 0;
+    for e in entries.flatten() {
+        let Ok(meta) = e.metadata() else { continue };
+        if !meta.is_file() {
+            continue;
+        }
+        let name = e.file_name().to_string_lossy().to_lowercase();
+        let max_age = if name.ends_with(".part") || name.ends_with(".part.jpg") {
+            POSTER_PART_MAX_AGE
+        } else if name.ends_with(".jpg") {
+            POSTER_MAX_AGE
+        } else {
+            continue;
+        };
+        let old = meta.modified().ok().and_then(|t| now.duration_since(t).ok()).is_some_and(|age| age >= max_age);
+        if old && fs::remove_file(e.path()).is_ok() {
+            removed += 1;
+        }
+    }
+    removed
+}
+
+pub(crate) fn prune_poster_cache() -> u32 {
+    prune_poster_cache_in(&poster_cache_dir(), SystemTime::now())
+}
+
 // A 320 px wide JPG of a screenshot. Written beside its name and renamed, so a half-written
 // picture is never taken for a finished one.
 // A temp name of its own per write beside the poster, so two writes never share one file.
