@@ -167,8 +167,8 @@ struct Entry {
 }
 
 // One row per crate name: every shipped version and every distinct license of it.
-// Input tuples are (name, version, license, license text key).
-fn group_by_name(mut found: Vec<(String, String, String, Option<String>)>) -> Vec<Entry> {
+// Input tuples are (name, version, license, license text keys).
+fn group_by_name(mut found: Vec<(String, String, String, Vec<String>)>) -> Vec<Entry> {
     found.sort_by(|a, b| {
         a.0.to_lowercase().cmp(&b.0.to_lowercase()).then(a.0.cmp(&b.0)).then(version_order(&a.1, &b.1))
     });
@@ -176,7 +176,7 @@ fn group_by_name(mut found: Vec<(String, String, String, Option<String>)>) -> Ve
     let mut current: Option<Entry> = None;
     let mut versions: Vec<String> = Vec::new();
     let mut licenses: Vec<String> = Vec::new();
-    for (name, version, license, key) in found {
+    for (name, version, license, keys) in found {
         if current.as_ref().map(|e| e.name != name).unwrap_or(false) {
             let mut done = current.take().unwrap();
             done.version = versions.join(", ");
@@ -198,7 +198,7 @@ fn group_by_name(mut found: Vec<(String, String, String, Option<String>)>) -> Ve
         if !licenses.contains(&license) {
             licenses.push(license);
         }
-        if let Some(k) = key {
+        for k in keys {
             if !entry.license_keys.contains(&k) {
                 entry.license_keys.push(k);
             }
@@ -237,31 +237,42 @@ const LICENSE_PREFERENCE: &[&str] = &[
     "GPL-3.0-or-later",
 ];
 
-// Splits an SPDX-style expression ("MIT OR Apache-2.0", "MIT/Apache-2.0", a bare
-// id, or one with a "WITH ..." exception clause) into the plain ids it offers.
-fn split_license_expression(expr: &str) -> Vec<String> {
-    expr.split('/')
-        .flat_map(|part| part.split(" OR "))
-        .flat_map(|part| part.split(" AND "))
-        .map(|part| {
-            let part = part.trim().trim_start_matches('(').trim_end_matches(')');
-            match part.find(" WITH ") {
-                Some(i) => part[..i].trim().to_string(),
-                None => part.trim().to_string(),
-            }
+// Splits an SPDX-style expression into its AND-joined parts, each the list of ids it offers
+// as a choice ("(MIT OR Apache-2.0) AND IJG" -> [[MIT, Apache-2.0], [IJG]]; "MIT/Apache-2.0"
+// is one choice; a "WITH ..." exception clause is dropped from its id).
+fn split_license_expression(expr: &str) -> Vec<Vec<String>> {
+    expr.split(" AND ")
+        .map(|conjunct| {
+            conjunct
+                .split('/')
+                .flat_map(|part| part.split(" OR "))
+                .map(|part| {
+                    let part = part.trim().trim_start_matches('(').trim_end_matches(')');
+                    match part.find(" WITH ") {
+                        Some(i) => part[..i].trim().to_string(),
+                        None => part.trim().to_string(),
+                    }
+                })
+                .filter(|s| !s.is_empty())
+                .collect::<Vec<String>>()
         })
-        .filter(|s| !s.is_empty())
+        .filter(|ids| !ids.is_empty())
         .collect()
 }
 
-fn resolve_license_key(expr: &str) -> Option<String> {
-    let ids = split_license_expression(expr);
-    for preferred in LICENSE_PREFERENCE {
-        if ids.iter().any(|id| id == preferred) {
-            return Some((*preferred).to_string());
+// One text key per AND-joined part: all of them apply to the crate, so each needs its text.
+// Inside a part the most preferred offered license wins; a part with no known id adds none.
+fn resolve_license_keys(expr: &str) -> Vec<String> {
+    let mut keys: Vec<String> = Vec::new();
+    for ids in split_license_expression(expr) {
+        let pick = LICENSE_PREFERENCE.iter().find(|preferred| ids.iter().any(|id| id == *preferred));
+        if let Some(k) = pick {
+            if !keys.iter().any(|have| have == k) {
+                keys.push((*k).to_string());
+            }
         }
     }
-    None
+    keys
 }
 
 fn generate_third_party_notices() {
@@ -291,7 +302,7 @@ fn generate_third_party_notices() {
 
     let mut used_keys: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
     let shipped = shipped_crates(&cargo, &manifest_dir);
-    let mut found: Vec<(String, String, String, Option<String>)> = Vec::new();
+    let mut found: Vec<(String, String, String, Vec<String>)> = Vec::new();
     for pkg in &metadata.packages {
         if !shipped.contains(&(pkg.name.clone(), pkg.version.clone())) {
             continue;
@@ -310,11 +321,9 @@ fn generate_third_party_notices() {
                 }
             }
         };
-        let key = resolve_license_key(&license);
-        if let Some(k) = &key {
-            used_keys.insert(k.clone());
-        }
-        found.push((pkg.name.clone(), pkg.version.clone(), license, key));
+        let keys = resolve_license_keys(&license);
+        used_keys.extend(keys.iter().cloned());
+        found.push((pkg.name.clone(), pkg.version.clone(), license, keys));
     }
     let mut entries: Vec<Entry> = group_by_name(found);
 
