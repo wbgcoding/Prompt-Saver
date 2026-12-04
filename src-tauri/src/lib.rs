@@ -129,6 +129,7 @@ use clip::*;
 // deliberately one window and one thread for the whole session.
 #[cfg(windows)]
 mod clipwatch;
+mod work_queue;
 
 // ---- Windows session end (logoff, shutdown, restart) ----
 //

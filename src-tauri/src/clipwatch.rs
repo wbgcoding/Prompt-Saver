@@ -1,11 +1,20 @@
 use super::{append_crash_log, clip_inbox_cap, db_add_clip, db_conn_write, lock, now_secs, text_hash, ui_value, Db};
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, AtomicU64, Ordering};
+use crate::work_queue::WorkQueue;
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager};
 
 static WATCHER: Mutex<Option<std::thread::JoinHandle<()>>> = Mutex::new(None);
 static WATCHER_APP: Mutex<Option<AppHandle>> = Mutex::new(None);
 static WATCHER_HWND: AtomicIsize = AtomicIsize::new(0);
+// What the window procedure may not do itself: both jobs wait for the Db lock, and a window
+// procedure that blocks stalls every program that pastes from, or copies to, the clipboard.
+enum Job {
+    ClipUpdate,
+    Judge,
+}
+// The thread that runs those jobs once the store is free. Every queued job runs, in order.
+static WORKER: Mutex<Option<WorkQueue<Job>>> = Mutex::new(None);
 // Set by stop() so a thread that has not yet entered its message loop tears down
 // immediately instead of blocking join() forever (fast on/off toggle deadlock).
 static WATCHER_STOP: AtomicBool = AtomicBool::new(false);
@@ -799,11 +808,19 @@ pub fn end_any() {
     }
 }
 
+// Hands a job to the worker without ever waiting. A job that cannot be handed over (no worker)
+// is logged, never run on the caller's thread.
+fn queue_job(job: Job) {
+    let queued = WORKER.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(|w| w.push(job).is_ok());
+    if !queued {
+        append_crash_log("clipboard inbox: a clipboard event was dropped, the background worker is not running");
+    }
+}
+
 unsafe extern "system" fn wndproc(hwnd: isize, msg: u32, w: usize, l: isize) -> isize {
     match msg {
         WM_CLIPBOARDUPDATE => {
-            // A panic must not unwind across this extern "system" boundary (→ abort).
-            let _ = std::panic::catch_unwind(on_clipboard_update);
+            queue_job(Job::ClipUpdate);
             0
         }
         WM_RENDERFORMAT => {
@@ -830,7 +847,7 @@ unsafe extern "system" fn wndproc(hwnd: isize, msg: u32, w: usize, l: isize) -> 
             0
         }
         WM_APP_JUDGE => {
-            let _ = std::panic::catch_unwind(handle_judge);
+            queue_job(Job::Judge);
             0
         }
         WM_APP_END => {
@@ -866,6 +883,13 @@ pub fn start(app: AppHandle) {
     }
     WATCHER_STOP.store(false, Ordering::Release);
     *WATCHER_APP.lock().unwrap_or_else(|e| e.into_inner()) = Some(app);
+    match WorkQueue::spawn("psclip-worker", |job| match job {
+        Job::ClipUpdate => on_clipboard_update(),
+        Job::Judge => handle_judge(),
+    }) {
+        Ok(w) => *WORKER.lock().unwrap_or_else(|e| e.into_inner()) = Some(w),
+        Err(e) => append_crash_log(&format!("clipboard inbox: the background worker could not start: {e}")),
+    }
     let handle = std::thread::spawn(|| unsafe {
         let class = crate::win_windows::to_wide_nul(crate::brand::WINDOW_CLASS);
         let name = crate::win_windows::to_wide_nul("psclip");
@@ -921,5 +945,7 @@ pub fn stop() {
     if let Some(h) = WATCHER.lock().unwrap_or_else(|e| e.into_inner()).take() {
         let _ = h.join();
     }
+    // Dropped after the window is gone: what is still queued runs to its end, then the thread ends.
+    *WORKER.lock().unwrap_or_else(|e| e.into_inner()) = None;
     *WATCHER_APP.lock().unwrap_or_else(|e| e.into_inner()) = None;
 }

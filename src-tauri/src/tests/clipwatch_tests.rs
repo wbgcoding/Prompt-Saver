@@ -128,3 +128,58 @@ fn a_failed_message_window_is_logged() {
     let at = src.find("if hwnd == 0 {\n            append_crash_log(").expect("log before the early return");
     assert!(src[at..at + 260].contains("could not create the message window"));
 }
+
+// A window procedure that waits for the store stalls every program that touches the clipboard.
+#[test]
+fn the_window_procedure_never_takes_the_store_lock_itself() {
+    let src = source!("../clipwatch.rs");
+    let start = src.find("unsafe extern \"system\" fn wndproc").unwrap();
+    let proc_ = &src[start..src[start..].find("\n}\n").map(|n| start + n).unwrap()];
+    for direct in ["on_clipboard_update", "handle_judge", "lock(&", "app.state::<Db>"] {
+        assert!(!proc_.contains(direct), "the window procedure calls {direct} itself");
+    }
+    assert!(proc_.contains("queue_job(Job::ClipUpdate)") && proc_.contains("queue_job(Job::Judge)"));
+}
+
+#[test]
+fn queued_work_runs_in_order_and_pushing_never_waits_for_a_busy_worker() {
+    use std::sync::{mpsc, Arc, Mutex};
+    let (release_tx, release_rx) = mpsc::channel::<()>();
+    let (done_tx, done_rx) = mpsc::channel::<u32>();
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let seen_in = Arc::clone(&seen);
+    let release_rx = Mutex::new(release_rx);
+    let queue = work_queue::WorkQueue::spawn("test-worker", move |n: u32| {
+        if n == 1 {
+            // The first job holds the worker, as a store lock held elsewhere would.
+            release_rx.lock().unwrap().recv().unwrap();
+        }
+        seen_in.lock().unwrap().push(n);
+        let _ = done_tx.send(n);
+    })
+    .unwrap();
+    for n in 1..=5 {
+        assert!(queue.push(n).is_ok(), "push {n} must return at once while the worker is busy");
+    }
+    assert!(seen.lock().unwrap().is_empty(), "nothing finished while the first job is held");
+    release_tx.send(()).unwrap();
+    for _ in 0..5 {
+        done_rx.recv_timeout(std::time::Duration::from_secs(5)).expect("every queued job runs");
+    }
+    assert_eq!(*seen.lock().unwrap(), vec![1, 2, 3, 4, 5]);
+}
+
+#[test]
+fn a_panicking_job_does_not_end_the_worker() {
+    let (tx, rx) = std::sync::mpsc::channel::<u32>();
+    let queue = work_queue::WorkQueue::spawn("test-worker-panic", move |n: u32| {
+        if n == 0 {
+            panic!("a job that fails");
+        }
+        let _ = tx.send(n);
+    })
+    .unwrap();
+    queue.push(0).unwrap();
+    queue.push(7).unwrap();
+    assert_eq!(rx.recv_timeout(std::time::Duration::from_secs(5)).unwrap(), 7);
+}
