@@ -16,9 +16,11 @@ video, launcher, tray):
      wired to aria-valuenow somewhere in its window's own JS.
   3. Each window has role="status" or aria-live on exactly one element,
      static or set from JS -- never zero, never several talking at once.
-  4. Every popover/menu/modal that main.js or video.js shows and hides by
-     toggling "hidden" also has a matching trapTabWithin(...) call, so Tab
-     can never walk out of it while it is open.
+  4. Every dialog or menu of the main and video windows (static role="dialog"/
+     "menu" markup in index.html and video.html, and popovers the JS builds
+     with such a role) is reached by a trapTabWithin(...) call, directly, through
+     a variable or object field bound to it, or through the id list a
+     `for (const id of LIST)` loop traps, so Tab can never walk out of it.
   5. Every stylesheet a window loads is covered, directly or through a
      shared one, by a prefers-reduced-motion block.
 
@@ -113,27 +115,64 @@ def live_region_findings():
     return bad
 
 
-# Popovers/modals main.js and video.js show and hide by toggling a "hidden"
-# class, matched against every container name that also appears inside a
-# trapTabWithin(...) call in the same file -- the same list the Tab-key
-# dispatcher already keys off, so a new popover added to one but not the
-# other is caught here instead of silently leaking Tab out of it.
-HIDDEN_TOGGLE_RE = re.compile(r'(\w+)\.classList\.(?:add|toggle)\(\s*"hidden"')
-TRAP_CALL_RE = re.compile(r'trapTabWithin\(\s*(\w+|\$\("[\w-]+"\))')
+# Dialogs and menus of the two scripted windows, in static markup (role="dialog"/"menu" on an
+# element with an id) or built by JS (setAttribute("role", ...)). Each must be trapped: a
+# trapTabWithin(...) call names it (by $("id"), getElementById or a variable bound to it), or
+# it sits in an id list that a `for (const id of LIST)` loop traps.
+TRAP_CALL_RE = re.compile(r'trapTabWithin\(((?:[^()]|\([^()]*\))*?),\s*\w+\)')
+STATIC_ROLE_RE = re.compile(r'<\w+\b[^>]*\bid="([\w-]+)"[^>]*\brole="(?:menu|dialog)"[^>]*>|'
+                            r'<\w+\b[^>]*\brole="(?:menu|dialog)"[^>]*\bid="([\w-]+)"[^>]*>')
+LOOP_TRAP_RE = re.compile(r'for\s*\(\s*const\s+(\w+)\s+of\s+(\w+)\s*\)[^\n]*trapTabWithin\(\s*\$\(\s*\1\s*\)')
+# Dialogs whose Tab handling lives somewhere this scan cannot follow, with the reason.
+TRAP_EXEMPT = {}
+
+
+def trap_args(src):
+    return " ".join(TRAP_CALL_RE.findall(src))
+
+
+def static_dialog_ids(html):
+    return [a or b for a, b in STATIC_ROLE_RE.findall(html)]
+
+
+def is_trapped(ident, src, args):
+    """True when a trapTabWithin call in src reaches the element with this id."""
+    q = re.escape(ident)
+    if re.search(rf'(?:\$|getElementById)\(\s*"{q}"\s*\)', args):
+        return True
+    # A variable bound to the element (`const x = $("id")`, passed as `x`) or a field of the
+    # object literal that declares it (`const modal = { root: $("id") }`, passed as `modal.root`).
+    for m in re.finditer(rf'(\w+)\s*([=:])\s*(?:\$|document\.getElementById)\(\s*"{q}"\s*\)', src):
+        name = m.group(1)
+        if m.group(2) == "=":
+            if re.search(rf'(?<![\w.\-"\'$]){name}(?![\w\-"\'(])', args):
+                return True
+            continue
+        owners = re.findall(r'(?:const|let|var)\s+(\w+)\s*=\s*\{', src[:m.start()])
+        if owners and re.search(rf'\b{owners[-1]}\.{name}\b', args):
+            return True
+    for m in LOOP_TRAP_RE.finditer(src):
+        lst = re.search(rf'\b{m.group(2)}\s*=\s*\[([^\]]*)\]', src)
+        if lst and f'"{ident}"' in lst.group(1):
+            return True
+    return False
 
 
 def focus_trap_findings():
     bad = []
-    for jsfile in ("main.js", "video.js"):
-        src = main_window_source() if jsfile == "main.js" else video_window_source() if jsfile == "video.js" else (REPO / "ui" / jsfile).read_text(encoding="utf-8")
-        trapped = set(TRAP_CALL_RE.findall(src))
-        # A container is "dialog-like" if its own declaration sets role="menu"/
-        # role="dialog" (static markup) or its JS variable is built with one of
-        # those roles (dynamic popovers such as movePop/tileFolderPop).
+    for jsfile, htmlfile in (("main.js", "index.html"), ("video.js", "video.html")):
+        src = main_window_source() if jsfile == "main.js" else video_window_source()
+        args = trap_args(src)
+        # JS-built dialogs: the variable is built with role menu/dialog (movePop, tileFolderPop, ...).
         dialog_vars = set(re.findall(r'(\w+)\.setAttribute\(\s*"role"\s*,\s*"(?:menu|dialog)"\s*\)', src))
         for var in dialog_vars:
-            if var not in trapped and f'$("{var}")' not in trapped:
+            if not re.search(rf'(?<![\w.]){var}\b', args):
                 bad.append(f"{jsfile}: '{var}' has role menu/dialog but no trapTabWithin(...) call traps Tab in it")
+        html = (REPO / "ui" / htmlfile).read_text(encoding="utf-8")
+        for ident in static_dialog_ids(html):
+            if ident in TRAP_EXEMPT or is_trapped(ident, src, args):
+                continue
+            bad.append(f"{htmlfile}: #{ident} has role menu/dialog but no trapTabWithin(...) call traps Tab in it")
     return bad
 
 
