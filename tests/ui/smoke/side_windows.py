@@ -53,7 +53,8 @@ def run(browser, tmp):
             .replace("<script", '<script src="tauri_stub.js"></script>\n<script', 1)
             .replace("</body>", probe + "</body>"),
             encoding="utf-8")
-        proc = run_chrome(browser, tmp / ('profile-%s' % name), f"{size[0]},{size[1]}", budget, side.as_uri(), 180)
+        proc = run_chrome(browser, tmp / ('profile-%s' % name), f"{size[0]},{size[1]}", budget, side.as_uri(), 180,
+                           done_marker='<pre id="SMOKE">')
         m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
         errs = json.loads(unescape(m.group(1))) if m else ["no probe result"]
         print(f"-- {name}")

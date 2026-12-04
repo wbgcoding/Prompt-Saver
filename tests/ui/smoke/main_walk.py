@@ -287,7 +287,8 @@ def run(browser, tmp):
         # The dumped DOM carries all 20 languages; without an explicit
         # codec Windows decodes it as cp1252 and the reader thread dies,
         # leaving stdout empty.
-        proc = run_chrome(browser, tmp / ('profile-%s' % size_tag), f"{max(w + 30, 520)},{h + 140}", 400000, wrapper.as_uri(), 270)
+        proc = run_chrome(browser, tmp / ('profile-%s' % size_tag), f"{max(w + 30, 520)},{h + 140}", 400000, wrapper.as_uri(), 270,
+                           done_marker='<pre id="SMOKE">{')
         m = re.search(r'<pre id="SMOKE">(\{.*?\})</pre>', proc.stdout, re.S)
         if not m:
             print(f"FAIL {w}x{h}: the UI produced no probe result")
@@ -326,7 +327,8 @@ def run(browser, tmp):
             wrapper = tmp / f"wrap-{size_tag}.html"
             wrapper.write_text(WRAPPER.replace("ui/index.html", f"ui/index-{lang}.html") % (w, h), encoding="utf-8")
             # Same budget as the English sweep above: it runs the exact same probe script.
-            proc = run_chrome(browser, tmp / ('profile-%s' % size_tag), f"{max(w + 30, 520)},{h + 140}", 400000, wrapper.as_uri(), 270)
+            proc = run_chrome(browser, tmp / ('profile-%s' % size_tag), f"{max(w + 30, 520)},{h + 140}", 400000, wrapper.as_uri(), 270,
+                           done_marker='<pre id="SMOKE">{')
             m = re.search(r'<pre id="SMOKE">(\{.*?\})</pre>', proc.stdout, re.S)
             if not m:
                 print(f"FAIL {lang} {w}x{h}: the UI produced no probe result")

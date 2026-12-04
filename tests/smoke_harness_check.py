@@ -71,15 +71,18 @@ if len(calls) != 2 or '<pre id="SMOKE">' not in proc.stdout:
 
 # A suite whose page writes a verdict has to pass the marker of that verdict, or an early dump
 # (the page rendered, the probe not finished) counts as done and skips the retry.
+VERDICT = "done_marker='<pre id=\"SMOKE\">"
 VERDICT_MARKERS = {
-    "logic.py": ['done_marker=\'<pre id="SMOKE">\''],
+    "logic.py": VERDICT + "'",
+    "side_windows.py": VERDICT + "'",
+    # The wrapper page always holds an empty verdict pre, so the marker must include the JSON start.
+    "main_walk.py": VERDICT + "{'",
 }
-for fname, markers in VERDICT_MARKERS.items():
+for fname, marker in VERDICT_MARKERS.items():
     src = open(os.path.join(ROOT, "tests", "ui", "smoke", fname), encoding="utf-8").read()
     calls = src.count("run_chrome(")
-    for marker in markers:
-        if src.count(marker) != calls:
-            problems.append(f"{fname}: {calls} run_chrome call(s) but {src.count(marker)} with {marker}")
+    if src.count(marker) != calls:
+        problems.append(f"{fname}: {calls} run_chrome call(s) but {src.count(marker)} with {marker}")
 
 if problems:
     print("smoke harness check: %d problem(s)" % len(problems))
