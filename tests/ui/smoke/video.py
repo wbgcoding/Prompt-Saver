@@ -430,12 +430,10 @@ def run(browser, tmp):
     # 760x520 is below the window minimum on purpose: it is the one stacked-layout run, standing
     # for a scaled UI where the same CSS width is reached in a bigger window.
     for w, h in ((1100, 720), (920, 600), (760, 520)):
-        # Same "headless Chrome eats part of the requested window" offset
-        # the main sweep already compensates for (see WRAPPER above) --
-        # without it the requested size never actually delivers that innerWidth/
-        # innerHeight to the page, and the min-size run silently tests a
-        # bigger window than the one this feature ships with.
-        proc = run_chrome(browser, tmp / ('profile-video-%dx%d' % (w, h)), f"{w + 30},{h + 140}", 30000, video_side.as_uri(), 180)
+        # 16 and 95 px are what headless Chrome keeps for its own frame, so the page sees
+        # exactly w x h. A larger offset makes the min-size runs test a bigger window than
+        # the one this feature ships with.
+        proc = run_chrome(browser, tmp / ('profile-video-%dx%d' % (w, h)), f"{w + 16},{h + 95}", 30000, video_side.as_uri() + f"#{w}x{h}", 180)
         m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
         errs = json.loads(unescape(m.group(1))) if m else ["no probe result"]
         print(f"-- video.html {w}x{h}")

@@ -31,6 +31,11 @@ VIDEO_PROBE_BOOT = """
     return fn();
   };
   try {
+    // 517-win: the page got the window size this run asked for (the URL hash carries it).
+    const asked = location.hash.slice(1).split("x").map(Number);
+    if (asked.length === 2 && (window.innerWidth !== asked[0] || window.innerHeight !== asked[1])) {
+      errs.push("517-win: the window is " + window.innerWidth + "x" + window.innerHeight + ", this run asked for " + asked.join("x"));
+    }
     // The recording itself resolves through invoke calls (fast, deterministic),
     // but the localized text comes from a lazily imported module -- a real
     // async fetch that a flat sleep can race ahead of under the virtual clock
