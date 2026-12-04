@@ -24,7 +24,11 @@ SCAFFOLD = r"""
     const ptr = (type, x, y, el, extra) => (el || window).dispatchEvent(new PointerEvent(type, Object.assign({
       bubbles: true, cancelable: true, button: 0, isPrimary: true, pointerId: 7, clientX: x, clientY: y,
     }, extra || {})));
+    // The body runs in its own function, so an early `return` in a setup guard ends only the
+    // body and the verdict below is still written.
+    await (async () => {
 %s
+    })();
   } catch (e) { errs.push('probe threw: ' + e.message + ' ' + (e.stack || '').split('\n')[1]); }
   errs.push(...(window.__SMOKE_ERRORS__ || []));
   const pre = document.createElement('pre');
