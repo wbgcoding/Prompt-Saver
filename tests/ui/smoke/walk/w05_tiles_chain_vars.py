@@ -105,6 +105,8 @@ SECTION = """\
           }
           for (let i = 0; i < 3 && document.body.classList.contains('chain-mode'); i++) await click('chain-btn');
           await sleep(100);
+        } else {
+          out.errors.push('275: the menu of the rotating tile p10 offers no Start chain');
         }
       }
     }
