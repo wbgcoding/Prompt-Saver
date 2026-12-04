@@ -336,7 +336,7 @@ def main():
     ap.add_argument("surfaces", nargs="*")
     args = ap.parse_args()
     sizes = args.size.split(",")
-    langs = sorted(f.stem for f in (UI / "i18n").glob("*.js")) if args.lang == "all" else args.lang.split(",")
+    langs = sorted(f.stem for f in (UI / "i18n").glob("*.js") if f.stem != "float") if args.lang == "all" else args.lang.split(",")
     themes = (re.search(r"BUILTIN_THEMES = \[([^\]]*)\]", (UI / "theme.js").read_text(encoding="utf-8"))
               .group(1).replace('"', "").replace(" ", "").split(",")) if args.theme == "all" else args.theme.split(",")
     scales = args.scale.split(",")
