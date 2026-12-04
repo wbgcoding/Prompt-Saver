@@ -105,6 +105,8 @@ SECTION = """\
           }
           for (let i = 0; i < 3 && document.body.classList.contains('chain-mode'); i++) await click('chain-btn');
           await sleep(100);
+        } else {
+          out.errors.push('275: the menu of the rotating tile p10 offers no Start chain');
         }
       }
     }
@@ -308,7 +310,7 @@ SECTION = """\
     } else {
       if (!varsHidden()) { out.errors.push('an automatic placeholder still opened the placeholder window'); await varCancel(); }
       const copied = window.__LAST_COPY__ || '';
-      if (/\\{#\\{/.test(copied)) out.errors.push('an automatic placeholder was left unresolved: ' + copied);
+      if (/\\{\\?/.test(copied)) out.errors.push('an automatic placeholder was left unresolved: ' + copied);
       if (!copied.includes('CLIPTEXT')) out.errors.push('the clipboard placeholder did not pick up the clipboard text');
       if (!/Meeting on \\S/.test(copied)) out.errors.push('the date placeholder produced nothing');
       // F12: every calendar/id placeholder has to produce a real value of its own.
@@ -666,7 +668,7 @@ SECTION = """\
       if (edit) { edit.click(); await sleep(400); }
     }
     if (document.getElementById('modal').classList.contains('hidden')) {
-      out.tabs.push('(variable helper check skipped: the editor did not open)');
+      out.errors.push('(variable helper check skipped: the editor did not open)');
     } else {
       layoutScan('prompt editor');
       collapseRows('editor');

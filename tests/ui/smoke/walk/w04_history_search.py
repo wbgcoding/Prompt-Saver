@@ -771,5 +771,5 @@ SECTION = """\
     }
     const tile = document.querySelector('#grid .tile');
     if (tile) { tile.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true })); await sleep(150); }
-    document.body.click(); // dismiss the context menu
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); await sleep(50); // dismiss the context menu
 """
