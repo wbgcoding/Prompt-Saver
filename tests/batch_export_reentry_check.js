@@ -32,7 +32,7 @@ const el = (id) => els[id] || (els[id] = {
 });
 const sb = {
   $: el, t: (k) => k, toast() {}, errToast() {}, LANG: "en", fmtBytes: String, confirmDialog: async () => true,
-  BATCH_KBPS_HIGH: 1, BATCH_KBPS_SMALL: 1,
+  BATCH_KBPS_HIGH: 1, BATCH_KBPS_SMALL: 1, syncQualityToFormat() {},
   invoke: async (cmd) => {
     if (cmd === "pick_export_folder") { await new Promise((r) => setTimeout(r, 50)); return "C:\\old"; }
     throw new Error("stop here");

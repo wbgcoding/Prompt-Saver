@@ -1124,6 +1124,7 @@ const pending = [];
   sb.$ = (id) => (fields[id] = fields[id] || { value: "" });
   sb.persistExportSettings = () => {};
   sb.updateExportNote = () => {};
+  sb.syncExportQuality = () => {};
   run(extractBlock("applyPreset", "function applyPreset(format, quality, downscale) {"));
   run("applyPreset('mp4', 'small', '720')");
   expect("the chat preset on a smaller source keeps the source size", scaleOp() === null, JSON.stringify(scaleOp()));
