@@ -133,6 +133,7 @@ const DWMWA_EXTENDED_FRAME_BOUNDS: u32 = 9;
 const DWMWA_WINDOW_CORNER_PREFERENCE: u32 = 33;
 const DWMWA_VISIBLE_FRAME_BORDER_THICKNESS: u32 = 37;
 const DWMWCP_DONOTROUND: u32 = 1;
+const DWMWCP_ROUNDSMALL: u32 = 3;
 const WS_CAPTION: u32 = 0x00C0_0000;
 const WS_THICKFRAME: u32 = 0x0004_0000;
 const PW_RENDERFULLCONTENT: u32 = 2;
@@ -281,14 +282,15 @@ pub(crate) fn inset_xywh(rect: (i32, i32, i32, i32), t: i32) -> Option<(i32, i32
 /// The radius, in pixels, of the rounded window corners the system draws (Windows 11), or 0
 /// for square ones. `pref` is DWMWA_WINDOW_CORNER_PREFERENCE (None where the attribute does
 /// not exist, Windows 10); maximized windows and windows without a caption or sizing frame
-/// are square. The radius is 8 px at 100 % scale.
+/// are square. The radius is 8 px at 100 % scale, 4 px for the small-rounding preference.
 pub(crate) fn corner_radius_px(pref: Option<u32>, zoomed: bool, style: u32, dpi: u32) -> u32 {
     let Some(pref) = pref else { return 0 };
     if pref == DWMWCP_DONOTROUND || zoomed || style & (WS_CAPTION | WS_THICKFRAME) == 0 {
         return 0;
     }
     let dpi = if dpi == 0 { 96 } else { dpi };
-    (8 * dpi + 48) / 96
+    let base = if pref == DWMWCP_ROUNDSMALL { 4 } else { 8 };
+    (base * dpi + 48) / 96
 }
 
 /// Sets alpha 0 on the pixels outside a quarter circle of `radius` at each corner flagged in

@@ -404,3 +404,11 @@ fn a_standard_frame_capture_keeps_the_title_bar() {
     // title bar is inside; the client rect is not an input at all.
     assert_eq!(ww::window_capture_crop(window, frame, 1), Some((8, 1, 784, 591)));
 }
+
+#[test]
+fn the_small_rounding_preference_draws_a_4_px_radius_at_100_percent() {
+    const CAPTION: u32 = 0x00C0_0000;
+    assert_eq!(ww::corner_radius_px(Some(3), false, CAPTION, 96), 4);
+    assert_eq!(ww::corner_radius_px(Some(3), false, CAPTION, 192), 8);
+    assert_eq!(ww::corner_radius_px(Some(3), true, CAPTION, 96), 0, "maximized");
+}
