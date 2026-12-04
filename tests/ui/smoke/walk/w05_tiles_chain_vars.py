@@ -668,7 +668,7 @@ SECTION = """\
       if (edit) { edit.click(); await sleep(400); }
     }
     if (document.getElementById('modal').classList.contains('hidden')) {
-      out.tabs.push('(variable helper check skipped: the editor did not open)');
+      out.errors.push('(variable helper check skipped: the editor did not open)');
     } else {
       layoutScan('prompt editor');
       collapseRows('editor');
