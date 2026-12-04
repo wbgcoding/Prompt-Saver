@@ -147,7 +147,7 @@ fn an_unknown_restore_scope_is_refused_rather_than_guessed() {
 
 #[test]
 fn a_capped_read_decides_from_the_bytes_it_actually_read() {
-    let p = std::env::temp_dir().join("capped_read_test.bin");
+    let p = std::env::temp_dir().join(format!("capped_read_test-{}.bin", std::process::id()));
     fs::write(&p, vec![b'x'; 64]).unwrap();
 
     // Exactly at the limit is still a valid file, and the caller gets all of it.
@@ -173,7 +173,7 @@ fn attach_preview_extensions_match_the_four_text_kinds() {
 
 #[test]
 fn a_short_attachment_reads_whole_with_no_truncation() {
-    let p = std::env::temp_dir().join("attach_preview_short.txt");
+    let p = std::env::temp_dir().join(format!("attach_preview_short-{}.txt", std::process::id()));
     fs::write(&p, "hello attachment").unwrap();
     let (bytes, truncated) = read_bytes_preview(&p, 8 * 1024).unwrap();
     assert!(!truncated);
@@ -183,7 +183,7 @@ fn a_short_attachment_reads_whole_with_no_truncation() {
 
 #[test]
 fn an_attachment_over_the_limit_is_cut_and_flagged() {
-    let p = std::env::temp_dir().join("attach_preview_long.txt");
+    let p = std::env::temp_dir().join(format!("attach_preview_long-{}.txt", std::process::id()));
     fs::write(&p, vec![b'a'; 5000]).unwrap();
     let (bytes, truncated) = read_bytes_preview(&p, 1024).unwrap();
     assert!(truncated);
@@ -194,7 +194,7 @@ fn an_attachment_over_the_limit_is_cut_and_flagged() {
 
 #[test]
 fn an_empty_attachment_previews_as_empty_not_truncated() {
-    let p = std::env::temp_dir().join("attach_preview_empty.txt");
+    let p = std::env::temp_dir().join(format!("attach_preview_empty-{}.txt", std::process::id()));
     fs::write(&p, "").unwrap();
     let (bytes, truncated) = read_bytes_preview(&p, 1024).unwrap();
     assert!(!truncated);
@@ -207,7 +207,7 @@ fn a_cut_made_inside_a_multibyte_character_trims_back_cleanly() {
     // Three-byte characters throughout (the euro sign); the cap is set to
     // land one byte into the second one.
     let text = "e".repeat(10) + "\u{20AC}\u{20AC}\u{20AC}\u{20AC}"; // e's then euro signs
-    let p = std::env::temp_dir().join("attach_preview_multibyte.txt");
+    let p = std::env::temp_dir().join(format!("attach_preview_multibyte-{}.txt", std::process::id()));
     fs::write(&p, &text).unwrap();
     // 10 ascii bytes + one whole euro sign (3 bytes) + 1 byte into the next.
     let (bytes, truncated) = read_bytes_preview(&p, 14).unwrap();
@@ -222,7 +222,7 @@ fn a_cut_made_inside_a_multibyte_character_trims_back_cleanly() {
 fn a_non_utf8_attachment_is_reported_unreadable_not_guessed() {
     // Latin-1 bytes that are not valid UTF-8 (0xE9 alone is a lone
     // continuation-style byte with no valid lead byte before it).
-    let p = std::env::temp_dir().join("attach_preview_binary.txt");
+    let p = std::env::temp_dir().join(format!("attach_preview_binary-{}.txt", std::process::id()));
     fs::write(&p, [0x48u8, 0x65, 0xE9, 0x6C, 0x6C, 0x6F]).unwrap();
     let (bytes, truncated) = read_bytes_preview(&p, 1024).unwrap();
     assert!(decode_text_preview(bytes, truncated).is_none());
@@ -231,7 +231,7 @@ fn a_non_utf8_attachment_is_reported_unreadable_not_guessed() {
 
 #[test]
 fn an_uncut_file_ending_in_a_stray_lead_byte_is_unreadable_not_trimmed() {
-    let p = std::env::temp_dir().join("attach_preview_stray_tail.txt");
+    let p = std::env::temp_dir().join(format!("attach_preview_stray_tail-{}.txt", std::process::id()));
     fs::write(&p, b"caf\xE9").unwrap();
     let (bytes, truncated) = read_bytes_preview(&p, 1024).unwrap();
     assert!(!truncated);

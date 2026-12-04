@@ -90,6 +90,7 @@ mod media_meta_export;
 mod video_overlay_export;
 mod video_export_cancel_batch;
 mod source_scan;
+mod temp_dir_names;
 mod video_graph;
 mod recording_audio_common;
 mod rec_state_limits;

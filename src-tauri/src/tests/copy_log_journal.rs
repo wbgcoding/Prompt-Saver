@@ -3,7 +3,7 @@ use super::backup_import_common::*;
 
 #[test]
 fn purge_clip_inbox_from_backups_scrubs_every_snapshot() {
-    let dir = std::env::temp_dir().join(format!("{}-test-purge-backups", brand::SLUG));
+    let dir = std::env::temp_dir().join(format!("{}-test-purge-backups-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
 

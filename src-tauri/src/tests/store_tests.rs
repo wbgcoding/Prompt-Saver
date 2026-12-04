@@ -13,7 +13,7 @@ fn locked_copies(dir: &Path) -> Vec<String> {
 
 #[test]
 fn locked_database_copies_are_kept_per_incident_newest_two_and_aged_out() {
-    let root = std::env::temp_dir().join(format!("{}-test-locked-rotate", brand::SLUG));
+    let root = std::env::temp_dir().join(format!("{}-test-locked-rotate-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     std::fs::write(root.join("data.db"), b"rows").unwrap();
@@ -40,7 +40,7 @@ fn locked_database_copies_are_kept_per_incident_newest_two_and_aged_out() {
 // would not hold them.
 #[test]
 fn the_locked_copy_holds_rows_still_in_the_wal() {
-    let root = std::env::temp_dir().join(format!("{}-test-locked-wal", brand::SLUG));
+    let root = std::env::temp_dir().join(format!("{}-test-locked-wal-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     let conn = db_conn_at(&root).unwrap();

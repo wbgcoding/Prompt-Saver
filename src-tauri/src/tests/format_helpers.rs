@@ -589,6 +589,6 @@ fn walking_an_import_folder_stops_at_the_file_limit() {
 
 #[test]
 fn walking_a_missing_folder_finds_nothing() {
-    let dir = std::env::temp_dir().join(format!("{}-fmt-no-such-folder", brand::SLUG));
+    let dir = std::env::temp_dir().join(format!("{}-fmt-no-such-folder-{}", brand::SLUG, std::process::id()));
     assert!(fmt_walk(&dir, 3, 10).is_empty());
 }

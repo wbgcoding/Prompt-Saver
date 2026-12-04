@@ -7,7 +7,7 @@ use super::data_lock_common::*;
 // redirect file the whole time, is never opened by either direction.
 #[test]
 fn demo_mode_round_trip_never_touches_the_real_store() {
-    let canonical = std::env::temp_dir().join(format!("{}-test-demo-roundtrip", brand::SLUG));
+    let canonical = std::env::temp_dir().join(format!("{}-test-demo-roundtrip-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&canonical);
     std::fs::create_dir_all(&canonical).unwrap();
     let real_db = canonical.join("data.db");
@@ -53,7 +53,7 @@ fn demo_mode_round_trip_never_touches_the_real_store() {
 // when demo mode is switched off again.
 #[test]
 fn demo_mode_restores_a_pre_existing_custom_redirect() {
-    let canonical = std::env::temp_dir().join(format!("{}-test-demo-custom-redirect", brand::SLUG));
+    let canonical = std::env::temp_dir().join(format!("{}-test-demo-custom-redirect-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&canonical);
     std::fs::create_dir_all(&canonical).unwrap();
     let custom = canonical.join("elsewhere");
@@ -82,7 +82,7 @@ fn demo_mode_restores_a_pre_existing_custom_redirect() {
 // previous demo session left behind.
 #[test]
 fn demo_mode_rebuilds_fresh_on_every_enable() {
-    let canonical = std::env::temp_dir().join(format!("{}-test-demo-rebuild", brand::SLUG));
+    let canonical = std::env::temp_dir().join(format!("{}-test-demo-rebuild-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&canonical);
     std::fs::create_dir_all(&canonical).unwrap();
 
@@ -155,7 +155,7 @@ fn demo_settings_keep_the_interface_language() {
 
 #[test]
 fn demo_german_content_is_what_it_was_before_the_table() {
-    let dir = std::env::temp_dir().join(format!("{}-test-demo-de-same", brand::SLUG));
+    let dir = std::env::temp_dir().join(format!("{}-test-demo-de-same-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let prompts = demo_prompts(&dir, None, "de");
@@ -173,7 +173,7 @@ fn demo_german_content_is_what_it_was_before_the_table() {
 
 #[test]
 fn demo_store_rebuilt_in_another_language_holds_only_that_language() {
-    let dir = std::env::temp_dir().join(format!("{}-test-demo-switch", brand::SLUG));
+    let dir = std::env::temp_dir().join(format!("{}-test-demo-switch-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     build_demo_store(&dir, None, "de").unwrap();
     assert!(dir.join("Anhang.txt").is_file());
@@ -191,7 +191,7 @@ fn demo_store_rebuilt_in_another_language_holds_only_that_language() {
 
 #[test]
 fn demo_store_contains_every_sample_kind() {
-    let dir = std::env::temp_dir().join(format!("{}-test-demo-contents", brand::SLUG));
+    let dir = std::env::temp_dir().join(format!("{}-test-demo-contents-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     build_demo_store(&dir, None, "de").unwrap();
 
@@ -221,7 +221,7 @@ fn demo_store_contains_every_sample_kind() {
 // in the real store sitting right next to it, even when the redirect is flipped back after.
 #[test]
 fn demo_settings_written_before_the_flip_land_in_the_demo_dir_not_the_real_one() {
-    let canonical = std::env::temp_dir().join(format!("{}-test-demo-exit-flush", brand::SLUG));
+    let canonical = std::env::temp_dir().join(format!("{}-test-demo-exit-flush-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&canonical);
     std::fs::create_dir_all(&canonical).unwrap();
     let real_db = canonical.join("data.db");
@@ -280,7 +280,7 @@ fn demo_transition_locked_flag_round_trips() {
 // any other collision).
 #[test]
 fn build_demo_store_refuses_to_wipe_an_unmarked_existing_folder() {
-    let dir = std::env::temp_dir().join(format!("{}-test-demo-unmarked-folder", brand::SLUG));
+    let dir = std::env::temp_dir().join(format!("{}-test-demo-unmarked-folder-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let sentinel = dir.join("not-mine.txt");
@@ -297,7 +297,7 @@ fn build_demo_store_refuses_to_wipe_an_unmarked_existing_folder() {
 // be rebuildable, or every enable after the very first would fail outright.
 #[test]
 fn build_demo_store_rebuilds_its_own_marked_folder() {
-    let dir = std::env::temp_dir().join(format!("{}-test-demo-marked-folder", brand::SLUG));
+    let dir = std::env::temp_dir().join(format!("{}-test-demo-marked-folder-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     build_demo_store(&dir, None, "de").unwrap();
     std::fs::write(dir.join("left-over.txt"), b"session leftover").unwrap();
@@ -319,7 +319,7 @@ fn build_demo_store_rebuilds_its_own_marked_folder() {
 #[cfg(windows)]
 fn build_demo_store_keeps_its_marker_when_a_file_is_locked() {
     use std::os::windows::fs::OpenOptionsExt;
-    let dir = std::env::temp_dir().join(format!("{}-test-demo-locked-file", brand::SLUG));
+    let dir = std::env::temp_dir().join(format!("{}-test-demo-locked-file-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     build_demo_store(&dir, None, "de").unwrap();
 
@@ -349,7 +349,7 @@ fn build_demo_store_keeps_its_marker_when_a_file_is_locked() {
 // the real custom redirect from.
 #[test]
 fn demo_pointer_backup_survives_a_second_enable_without_an_exit() {
-    let canonical = std::env::temp_dir().join(format!("{}-test-demo-backup-vanish", brand::SLUG));
+    let canonical = std::env::temp_dir().join(format!("{}-test-demo-backup-vanish-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&canonical);
     std::fs::create_dir_all(&canonical).unwrap();
     let custom = canonical.join("elsewhere");
@@ -388,7 +388,7 @@ fn demo_pointer_backup_survives_a_second_enable_without_an_exit() {
 // deleting it and falling back to the canonical (empty) store.
 #[test]
 fn exit_demo_mode_leaves_an_unrelated_redirect_alone_when_the_backup_is_missing() {
-    let canonical = std::env::temp_dir().join(format!("{}-test-demo-no-backup", brand::SLUG));
+    let canonical = std::env::temp_dir().join(format!("{}-test-demo-no-backup-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&canonical);
     std::fs::create_dir_all(&canonical).unwrap();
     let custom = canonical.join("elsewhere");
@@ -413,7 +413,7 @@ fn exit_demo_mode_leaves_an_unrelated_redirect_alone_when_the_backup_is_missing(
 // shown to other people (screenshots, exports).
 #[test]
 fn demo_attachment_path_is_relative_not_absolute() {
-    let dir = std::env::temp_dir().join(format!("{}-test-demo-relative-path", brand::SLUG));
+    let dir = std::env::temp_dir().join(format!("{}-test-demo-relative-path-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     build_demo_store(&dir, None, "de").unwrap();
 
@@ -442,7 +442,7 @@ fn demo_attachment_path_is_relative_not_absolute() {
 // the same relative value it started from, not the resolved one.
 #[test]
 fn strip_data_dir_prefix_reverses_load_stores_own_resolution() {
-    let dir = std::env::temp_dir().join(format!("{}-test-demo-strip-prefix", brand::SLUG)).join(DEMO_SUBFOLDER);
+    let dir = std::env::temp_dir().join(format!("{}-test-demo-strip-prefix-{}", brand::SLUG, std::process::id())).join(DEMO_SUBFOLDER);
     let _ = std::fs::remove_dir_all(&dir);
     build_demo_store(&dir, None, "de").unwrap();
 
@@ -482,7 +482,7 @@ fn strip_data_dir_prefix_reverses_load_stores_own_resolution() {
 // already exactly what the file picker produced.
 #[test]
 fn strip_data_dir_prefix_leaves_an_unrelated_absolute_path_alone() {
-    let dir = std::env::temp_dir().join(format!("{}-test-strip-prefix-unrelated", brand::SLUG));
+    let dir = std::env::temp_dir().join(format!("{}-test-strip-prefix-unrelated-{}", brand::SLUG, std::process::id()));
     let real = Prompt { file_path: "C:\\Users\\someone\\Documents\\report.pdf".to_string(), ..test_prompt("real") };
     let out = strip_data_dir_prefix(&dir, true, std::slice::from_ref(&real));
     assert_eq!(out[0].file_path, real.file_path);
@@ -495,7 +495,7 @@ fn strip_data_dir_prefix_leaves_an_unrelated_absolute_path_alone() {
 // handed back, instead of a path under the live data dir.
 #[test]
 fn resolve_relative_file_paths_covers_trash_rows_too() {
-    let dir = std::env::temp_dir().join(format!("{}-test-resolve-relative-trash", brand::SLUG));
+    let dir = std::env::temp_dir().join(format!("{}-test-resolve-relative-trash-{}", brand::SLUG, std::process::id()));
     let mut trash = vec![Prompt { file_path: "Anhang.txt".to_string(), ..test_prompt("trashed-attachment") }];
     resolve_relative_file_paths(&dir, &mut trash);
     assert_eq!(trash[0].file_path, dir.join("Anhang.txt").to_string_lossy().to_string());
@@ -506,7 +506,7 @@ fn resolve_relative_file_paths_covers_trash_rows_too() {
 // must not be joined onto it: the row keeps its other fields and loses the path.
 #[test]
 fn resolve_relative_file_paths_refuses_a_path_that_leaves_the_data_dir() {
-    let dir = std::env::temp_dir().join(format!("{}-test-resolve-relative-escape", brand::SLUG));
+    let dir = std::env::temp_dir().join(format!("{}-test-resolve-relative-escape-{}", brand::SLUG, std::process::id()));
     let mut rows = vec![
         Prompt { file_path: "..\\..\\Windows\\win.ini".to_string(), ..test_prompt("up") },
         Prompt { file_path: "sub/inner.txt".to_string(), ..test_prompt("sub") },
@@ -538,7 +538,7 @@ fn the_demo_start_arguments_are_read_from_the_launch_line() {
 // already holds leaves the sample store untouched (no rebuild that would wipe the user's edits).
 #[test]
 fn demo_start_arguments_switch_once_and_never_rebuild_a_running_demo() {
-    let canonical = std::env::temp_dir().join(format!("{}-test-demo-args", brand::SLUG));
+    let canonical = std::env::temp_dir().join(format!("{}-test-demo-args-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&canonical);
     std::fs::create_dir_all(&canonical).unwrap();
     let real_db = canonical.join("data.db");
@@ -569,7 +569,7 @@ fn demo_start_arguments_switch_once_and_never_rebuild_a_running_demo() {
 // still passes.
 #[test]
 fn demo_start_arguments_are_refused_while_another_copy_runs() {
-    let canonical = std::env::temp_dir().join(format!("{}-test-demo-args-busy", brand::SLUG));
+    let canonical = std::env::temp_dir().join(format!("{}-test-demo-args-busy-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&canonical);
     std::fs::create_dir_all(&canonical).unwrap();
     let mut cmd = std::process::Command::new(std::env::current_exe().unwrap());
@@ -652,7 +652,7 @@ fn forwarded_start_arguments_pick_the_notice_and_survive_the_pipe_form() {
 #[cfg(windows)]
 fn a_failed_pointer_write_leaves_no_new_backup_behind() {
     use std::os::windows::fs::OpenOptionsExt;
-    let canonical = std::env::temp_dir().join(format!("{}-test-demo-flip-fails", brand::SLUG));
+    let canonical = std::env::temp_dir().join(format!("{}-test-demo-flip-fails-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&canonical);
     std::fs::create_dir_all(&canonical).unwrap();
     let custom = canonical.join("elsewhere");
@@ -676,7 +676,7 @@ fn a_failed_pointer_write_leaves_no_new_backup_behind() {
 #[cfg(windows)]
 fn leaving_demo_mode_reports_a_redirect_that_cannot_be_removed() {
     use std::os::windows::fs::OpenOptionsExt;
-    let canonical = std::env::temp_dir().join(format!("{}-test-demo-exit-fails", brand::SLUG));
+    let canonical = std::env::temp_dir().join(format!("{}-test-demo-exit-fails-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&canonical);
     std::fs::create_dir_all(&canonical).unwrap();
     enter_demo_mode(&canonical, None).unwrap();

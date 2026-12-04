@@ -755,7 +755,7 @@ fn free_space_bytes_returns_a_plausible_positive_number() {
 #[test]
 fn free_space_bytes_accepts_an_existing_file() {
     // The recording loop passes the live output file, not its folder.
-    let file = std::env::temp_dir().join(format!("{}-test-free-space-file.tmp", brand::SLUG));
+    let file = std::env::temp_dir().join(format!("{}-test-free-space-file-{}.tmp", brand::SLUG, std::process::id()));
     std::fs::write(&file, b"x").unwrap();
     let result = free_space_bytes(&file);
     let _ = std::fs::remove_file(&file);

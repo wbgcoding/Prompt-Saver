@@ -10,7 +10,7 @@ use super::data_lock_common::*;
 fn a_failed_flush_aborts_the_data_folder_move_and_authorises_no_cleanup() {
     // LAST_OLD_DATA_DIR is one global; the other tests that set it hold the same lock.
     let _serial = DDLOCK_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let root = std::env::temp_dir().join(format!("{}-test-datadir-move", brand::SLUG));
+    let root = std::env::temp_dir().join(format!("{}-test-datadir-move-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let current = root.join("old");
     let new = root.join("new");
@@ -70,7 +70,7 @@ fn a_failed_flush_aborts_the_data_folder_move_and_authorises_no_cleanup() {
 #[test]
 fn the_data_folder_move_shuts_database_writes_between_flush_and_pointer() {
     let _serial = DDLOCK_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let root = std::env::temp_dir().join(format!("{}-test-datadir-gate", brand::SLUG));
+    let root = std::env::temp_dir().join(format!("{}-test-datadir-gate-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let current = root.join("old");
     let new = root.join("new");
@@ -141,7 +141,7 @@ fn the_data_folder_move_shuts_the_gate_while_the_flush_still_holds_the_store_loc
 fn moving_into_a_folder_with_a_store_reports_the_adoption_and_keeps_its_files() {
     // LAST_OLD_DATA_DIR is one global; the other tests that set it hold the same lock.
     let _serial = DDLOCK_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let root = std::env::temp_dir().join(format!("{}-test-datadir-adopt", brand::SLUG));
+    let root = std::env::temp_dir().join(format!("{}-test-datadir-adopt-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let current = root.join("old");
     let new = root.join("new");
@@ -170,7 +170,7 @@ fn moving_into_a_folder_with_a_store_reports_the_adoption_and_keeps_its_files() 
 // silently carrying on with a stale, now-wrong in-memory empty list.
 #[test]
 fn a_half_copied_takeover_reports_what_already_landed() {
-    let root = std::env::temp_dir().join(format!("{}-test-takeover-partial", brand::SLUG));
+    let root = std::env::temp_dir().join(format!("{}-test-takeover-partial-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let src = root.join("installed");
     let dst = root.join("portable");
