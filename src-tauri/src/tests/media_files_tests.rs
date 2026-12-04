@@ -760,7 +760,7 @@ fn a_take_the_session_end_cannot_move_gets_a_keep_marker_and_the_start_moves_it(
     // A destination that cannot be made (a file sits where the folder should be).
     let blocked = base.join("blocked");
     fs::write(&blocked, b"x").unwrap();
-    save_take_at_session_end(&take_payload(&take), &[staging.clone()], &blocked);
+    save_take_at_session_end(&take_payload(&take), std::slice::from_ref(&staging), &blocked);
     assert!(take.is_file(), "the take stays in staging");
     assert!(keep_marker_path(&take).is_file(), "and says it is to be kept");
     // The sweep leaves the marked take, its sidecar and the marker alone, however old.
