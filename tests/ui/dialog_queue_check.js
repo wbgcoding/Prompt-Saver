@@ -46,6 +46,8 @@ const shown = () => !els["confirm-modal"].classList.contains("hidden");
 const title = () => els["confirm-title"].textContent;
 const open = (name) => confirmDialog({ title: name, message: "m", confirmLabel: "ok", cancelLabel: "no" });
 
+// A dialog answer that never arrives never reaches the verdict: the run then fails instead of passing silently.
+process.exitCode = 1;
 (async () => {
   // Two questions at once: the second waits.
   const a = open("A");
@@ -102,4 +104,5 @@ const open = (name) => confirmDialog({ title: name, message: "m", confirmLabel: 
     process.exit(1);
   }
   console.log("dialog_queue_check: ok");
-})();
+  process.exitCode = 0;
+})().catch((e) => { console.error(e); process.exit(1); });
