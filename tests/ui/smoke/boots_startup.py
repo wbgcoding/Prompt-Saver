@@ -503,7 +503,7 @@ UPDATE_INTERVAL_PROBE = """
     {
       const sw = document.getElementById('opt-autoupdate');
       const argsOf = (cmd) => (window.__SMOKE_ARGS__ || []).filter((c) => c[0] === cmd);
-      const checks = () => (window.__SMOKE_CALLS__ || []).filter((c) => c === 'check_update').length;
+      const checks = () => (window.__SMOKE_CALLS__ || []).filter((c) => c === 'check_update' || c === 'run_update_check').length;
       const checksBefore = checks();
       if (document.getElementById('opt-update-interval')) errs.push('646: the update interval select is still in Settings');
       if (!sw.checked) errs.push('646: Auto update should default to on');
@@ -515,7 +515,7 @@ UPDATE_INTERVAL_PROBE = """
       sw.dispatchEvent(new Event('change', { bubbles: true }));
       await sleep(100);
       if (!argsOf('set_auto_update').some((c) => c[1].enabled === true)) errs.push('646: switching Auto update on did not store it');
-      if (checks() !== checksBefore) errs.push('646: changing the update setting made a check_update call');
+      if (checks() !== checksBefore) errs.push('646: changing the update setting made a check_update or run_update_check call');
     }
 
     // 646-result: a manual check shows a spinner for at least 600 ms and then one result line under the version row.

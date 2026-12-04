@@ -205,13 +205,14 @@ def run(browser, tmp):
     await dragEdge('left', 100, 0);
     if (await exportSize() !== '1400x800') errs.push('830: dragging the edge back out did not restore the full image');
     // A press outside the box and inside a full box does nothing.
-    const before = undo.disabled;
+    const before = await exportSize();
     const sr = stage.getBoundingClientRect();
     firePtr('pointerdown', sr.left + sr.width / 2, sr.top + sr.height / 2, live);
     firePtr('pointermove', sr.left + sr.width / 2 + 40, sr.top + sr.height / 2 + 40, live);
     firePtr('pointerup', sr.left + sr.width / 2 + 40, sr.top + sr.height / 2 + 40, window);
     await sleepMs(100);
-    if (undo.disabled !== before) errs.push('830: a press inside the full-image box changed the crop');
+    const after = await exportSize();
+    if (after !== before) errs.push('830: a press inside the full-image box changed the crop, export ' + before + ' became ' + after);
 """)
     # The crop handles keep their on-screen size at every zoom and stay inside the image.
     failed += ar_probe('cropgrip1', 'crop handles at the image corners are full 10 px squares outside the image at every zoom', 'index', '880x600', '', snip_common + r"""

@@ -336,7 +336,7 @@ def main():
     ap.add_argument("surfaces", nargs="*")
     args = ap.parse_args()
     sizes = args.size.split(",")
-    langs = sorted(f.stem for f in (UI / "i18n").glob("*.js")) if args.lang == "all" else args.lang.split(",")
+    langs = sorted(f.stem for f in (UI / "i18n").glob("*.js") if f.stem != "float") if args.lang == "all" else args.lang.split(",")
     themes = (re.search(r"BUILTIN_THEMES = \[([^\]]*)\]", (UI / "theme.js").read_text(encoding="utf-8"))
               .group(1).replace('"', "").replace(" ", "").split(",")) if args.theme == "all" else args.theme.split(",")
     scales = args.scale.split(",")
@@ -361,20 +361,29 @@ def main():
         extra = ("" if theme == "dark" else f"_{theme}") + ("" if scale == "1" else f"_x{scale}") + ("" if ts == "1" else f"_ts{ts}") + ("_forced" if args.forced else "")
         png = out / f"{Path(page).stem}_{act}_{lang}_{w}x{h}{extra}.png"
         url = f"http://127.0.0.1:{port}/__frame.html?w={w}&h={h}&src={page}%3Flang%3D{lang}%26theme%3D{theme}%26act%3D{act}%26ts%3D{ts}"
+        png.unlink(missing_ok=True)
         if args.forced:
             # A fresh profile per shot: a profile a killed browser still holds blocks the next start.
             profile = Path(tempfile.mkdtemp(prefix="profile_forced_", dir=out))
-            run = subprocess.run(["node", str(Path(__file__).resolve().parent / "cdp_shot.js"), chrome, url, str(png), w, h, scale,
-                                  str(profile)], capture_output=True, text=True, timeout=120, creationflags=0x08000000)
-            shutil.rmtree(profile, ignore_errors=True)
-            print(png if run.returncode == 0 else f"FAILED {png}: {run.stderr.strip()}")
+            try:
+                run = subprocess.run(["node", str(Path(__file__).resolve().parent / "cdp_shot.js"), chrome, url, str(png), w, h, scale,
+                                      str(profile)], capture_output=True, text=True, timeout=120, creationflags=0x08000000)
+                print(png if run.returncode == 0 and png.exists() else f"FAILED {png}: {run.stderr.strip()}")
+            except subprocess.TimeoutExpired:
+                print(f"FAILED {png}: timeout")
+            finally:
+                shutil.rmtree(profile, ignore_errors=True)
             continue
-        subprocess.run([chrome, "--headless=new", "--disable-gpu",
-                        f"--force-device-scale-factor={scale}", f"--user-data-dir={out / 'profile'}",
-                        f"--window-size={w},{h}", "--virtual-time-budget=6000", f"--screenshot={png}",
-                        f"http://127.0.0.1:{port}/__frame.html?w={w}&h={h}&src={page}%3Flang%3D{lang}%26theme%3D{theme}%26act%3D{act}%26ts%3D{ts}"],
-                       capture_output=True, timeout=90)
-        print(png)
+        try:
+            subprocess.run([chrome, "--headless=new", "--disable-gpu",
+                            f"--force-device-scale-factor={scale}", f"--user-data-dir={out / 'profile'}",
+                            f"--window-size={w},{h}", "--virtual-time-budget=6000", f"--screenshot={png}",
+                            f"http://127.0.0.1:{port}/__frame.html?w={w}&h={h}&src={page}%3Flang%3D{lang}%26theme%3D{theme}%26act%3D{act}%26ts%3D{ts}"],
+                           capture_output=True, timeout=90)
+        except subprocess.TimeoutExpired:
+            print(f"FAILED {png}: timeout")
+            continue
+        print(png if png.exists() else f"FAILED {png}")
     server.shutdown()
     return 0
 

@@ -264,7 +264,11 @@ later(async () => {
   check(/id="cancel-btn"/.test(buttons[buttons.length - 1]), "Discard is the last recording bar button");
 }
 
-Promise.all(pending).then(() => {
+// A section awaiting a promise that never settles would let node drain its loop and exit 0 unseen.
+let guard;
+const timedOut = new Promise((resolve) => { guard = setTimeout(() => { problems.push("an async check never finished"); resolve(); }, 3000); });
+Promise.race([Promise.all(pending), timedOut]).then(() => {
+  clearTimeout(guard);
   if (problems.length) {
     console.log(`small_ui_fixes_check: ${problems.length} problem(s)`);
     for (const p of problems) console.log(" -", p);

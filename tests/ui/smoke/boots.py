@@ -33,7 +33,7 @@ def run(browser, tmp):
                  '<script src="tauri_stub.js"></script>\n<script', 1)
         .replace("</body>", DRAG_VIEW_PROBE + "</body>"),
         encoding="utf-8")
-    proc = run_chrome(browser, tmp / 'profile-drag-view', "1000,780", 45000, side.as_uri(), 180)
+    proc = run_chrome(browser, tmp / 'profile-drag-view', "1000,780", 45000, side.as_uri(), 180, done_marker='<pre id="SMOKE">')
     m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
     errs = json.loads(unescape(m.group(1))) if m else ["no probe result"]
     print("-- drag a tile onto a view tab")
@@ -57,7 +57,7 @@ def run(browser, tmp):
                      '<script src="tauri_stub.js"></script>\n<script', 1)
             .replace("</body>", SEAL_PROBE + "</body>"),
             encoding="utf-8")
-        proc = run_chrome(browser, tmp / ('profile-seal-%s' % tag), "1000,780", 45000, side.as_uri(), 180)
+        proc = run_chrome(browser, tmp / ('profile-seal-%s' % tag), "1000,780", 45000, side.as_uri(), 180, done_marker='<pre id="SMOKE">')
         m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
         errs = json.loads(unescape(m.group(1))) if m else ["no probe result"]
         print(f"-- store sealing ({tag} store)")
@@ -78,7 +78,7 @@ def run(browser, tmp):
                      '<script src="tauri_stub.js"></script>\n<script', 1)
             .replace("</body>", TOUR_FIRSTRUN_PROBE + "</body>"),
             encoding="utf-8")
-        proc = run_chrome(browser, tmp / ('profile-tour-firstrun-%s' % mode), "1000,780", 45000, side.as_uri(), 180)
+        proc = run_chrome(browser, tmp / ('profile-tour-firstrun-%s' % mode), "1000,780", 45000, side.as_uri(), 180, done_marker='<pre id="SMOKE">')
         m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
         errs = json.loads(unescape(m.group(1))) if m else ["no probe result"]
         print(f"-- first-run tour closes without writing settings ({mode})")
@@ -100,7 +100,7 @@ def run(browser, tmp):
                  '<script src="tauri_stub.js"></script>\n<script', 1)
         .replace("</body>", SECRET_PROBE + "</body>"),
         encoding="utf-8")
-    proc = run_chrome(browser, tmp / 'profile-secret', "1000,780", 45000, side.as_uri(), 180)
+    proc = run_chrome(browser, tmp / 'profile-secret', "1000,780", 45000, side.as_uri(), 180, done_marker='<pre id="SMOKE">')
     m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
     errs = json.loads(unescape(m.group(1))) if m else ["no probe result"]
     print("-- confidential prompt: locked bar, password prompt, unlock")
@@ -127,7 +127,7 @@ def run(browser, tmp):
                      '<script src="tauri_stub.js"></script>\n<script', 1)
             .replace("</body>", SECRET_RECOVERY_PROBE.replace("__SCENARIO__", scenario) + "</body>"),
             encoding="utf-8")
-        proc = run_chrome(browser, tmp / f'profile-secret-recovery-{scenario}', "1000,780", 45000, side.as_uri(), 180)
+        proc = run_chrome(browser, tmp / f'profile-secret-recovery-{scenario}', "1000,780", 45000, side.as_uri(), 180, done_marker='<pre id="SMOKE">')
         m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
         errs = json.loads(unescape(m.group(1))) if m else ["no probe result"]
         print(f"-- confidential recovery file: {scenario}")
@@ -150,7 +150,7 @@ def run(browser, tmp):
                      '<script src="tauri_stub.js"></script>\n<script', 1)
             .replace("</body>", WRITE_FAIL_PROBE + "</body>"),
             encoding="utf-8")
-        proc = run_chrome(browser, tmp / ('profile-writefail-%s' % tag), "1000,780", 45000, side.as_uri(), 180)
+        proc = run_chrome(browser, tmp / ('profile-writefail-%s' % tag), "1000,780", 45000, side.as_uri(), 180, done_marker='<pre id="SMOKE">')
         m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
         errs = json.loads(unescape(m.group(1))) if m else ["no probe result"]
         print(f"-- settings write ({tag})")
@@ -170,7 +170,7 @@ def run(browser, tmp):
                      '<script src="tauri_stub.js"></script>\n<script', 1)
             .replace("</body>", UPDATE_CONSENT_PROBE + "</body>"),
             encoding="utf-8")
-        proc = run_chrome(browser, tmp / ('profile-update-consent-%s' % mode), "1000,780", 45000, side.as_uri(), 180)
+        proc = run_chrome(browser, tmp / ('profile-update-consent-%s' % mode), "1000,780", 45000, side.as_uri(), 180, done_marker='<pre id="SMOKE">')
         m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
         errs = json.loads(unescape(m.group(1))) if m else ["no probe result"]
         print(f"-- update consent question ({mode})")
@@ -195,7 +195,7 @@ def run(browser, tmp):
             .replace("<script", extra, 1)
             .replace("</body>", DATA_DIR_READONLY_PROBE + "</body>"),
             encoding="utf-8")
-        proc = run_chrome(browser, tmp / ('profile-ddlock-%s' % tag), "1000,780", 45000, side.as_uri(), 180)
+        proc = run_chrome(browser, tmp / ('profile-ddlock-%s' % tag), "1000,780", 45000, side.as_uri(), 180, done_marker='<pre id="SMOKE">')
         m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
         errs = json.loads(unescape(m.group(1))) if m else ["no probe result"]
         print(f"-- data folder lock ({tag})")
@@ -219,7 +219,7 @@ def run(browser, tmp):
             .replace("<script", extra, 1)
             .replace("</body>", DATA_DIR_UNREACHABLE_PROBE + "</body>"),
             encoding="utf-8")
-        proc = run_chrome(browser, tmp / ('profile-ddun-%s' % tag), "1000,780", 45000, side.as_uri(), 180)
+        proc = run_chrome(browser, tmp / ('profile-ddun-%s' % tag), "1000,780", 45000, side.as_uri(), 180, done_marker='<pre id="SMOKE">')
         m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
         errs = json.loads(unescape(m.group(1))) if m else ["no probe result"]
         print(f"-- data folder unreachable ({tag})")
@@ -240,7 +240,7 @@ def run(browser, tmp):
         .replace("<script", '<script src="tauri_stub.js"></script>\n<script', 1)
         .replace("</body>", FOLDER_WORDING_PROBE + "</body>"),
         encoding="utf-8")
-    proc = run_chrome(browser, tmp / 'profile-folder-wording', "1000,780", 45000, side.as_uri(), 180)
+    proc = run_chrome(browser, tmp / 'profile-folder-wording', "1000,780", 45000, side.as_uri(), 180, done_marker='<pre id="SMOKE">')
     m = re.search(r'<pre id="SMOKE">(\{.*?\})</pre>', proc.stdout, re.S)
     result = json.loads(unescape(m.group(1))) if m else {"errs": ["no probe result"], "gridDissolve": None}
     errs = list(result.get("errs") or [])
@@ -256,7 +256,7 @@ def run(browser, tmp):
         .replace("<script", '<script src="tauri_stub.js"></script>\n<script', 1)
         .replace("</body>", PILL_WORDING_PROBE + "</body>"),
         encoding="utf-8")
-    proc = run_chrome(browser, tmp / 'profile-pill-wording', "520,420", 15000, side.as_uri(), 180)
+    proc = run_chrome(browser, tmp / 'profile-pill-wording', "520,420", 15000, side.as_uri(), 180, done_marker='<pre id="SMOKE">')
     m = re.search(r'<pre id="SMOKE">(\{.*?\})</pre>', proc.stdout, re.S)
     pill_result = json.loads(unescape(m.group(1))) if m else {"errs": ["no probe result"], "pillDissolve": None}
     errs.extend(pill_result.get("errs") or [])
@@ -285,7 +285,7 @@ def run(browser, tmp):
         .replace("<script", '<script src="tauri_stub.js"></script>\n<script', 1)
         .replace("</body>", TILE_HOTKEY_BADGE_PROBE + "</body>"),
         encoding="utf-8")
-    proc = run_chrome(browser, tmp / 'profile-tile-hotkey-badge', "1000,780", 45000, side.as_uri(), 180)
+    proc = run_chrome(browser, tmp / 'profile-tile-hotkey-badge', "1000,780", 45000, side.as_uri(), 180, done_marker='<pre id="SMOKE">')
     m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
     errs = json.loads(unescape(m.group(1))) if m else ["no probe result"]
     print("-- tile hotkey badge")
@@ -304,7 +304,7 @@ def run(browser, tmp):
                  '<script src="tauri_stub.js"></script>\n<script', 1)
         .replace("</body>", DEMO_PROBE + "</body>"),
         encoding="utf-8")
-    proc = run_chrome(browser, tmp / 'profile-demo-mode', "1000,780", 45000, side.as_uri(), 180)
+    proc = run_chrome(browser, tmp / 'profile-demo-mode', "1000,780", 45000, side.as_uri(), 180, done_marker='<pre id="SMOKE">')
     m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
     errs = json.loads(unescape(m.group(1))) if m else ["no probe result"]
     print("-- demo mode")
@@ -323,7 +323,7 @@ def run(browser, tmp):
         .replace("<script", '<script src="tauri_stub.js"></script>\n<script', 1)
         .replace("</body>", CAP_NEEDS_ADMIN_PROBE + "</body>"),
         encoding="utf-8")
-    proc = run_chrome(browser, tmp / 'profile-cap-needs-admin', "1000,780", 45000, side.as_uri(), 180)
+    proc = run_chrome(browser, tmp / 'profile-cap-needs-admin', "1000,780", 45000, side.as_uri(), 180, done_marker='<pre id="SMOKE">')
     m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
     errs = json.loads(unescape(m.group(1))) if m else ["no probe result"]
     print("-- OCR/voice elevation: no admin rights vs transient failure")
@@ -340,7 +340,7 @@ def run(browser, tmp):
         .replace("<script", '<script src="tauri_stub.js"></script>\n<script', 1)
         .replace("</body>", WHATS_NEW_PROBE + "</body>"),
         encoding="utf-8")
-    proc = run_chrome(browser, tmp / 'profile-whats-new', "1000,780", 45000, side.as_uri(), 180)
+    proc = run_chrome(browser, tmp / 'profile-whats-new', "1000,780", 45000, side.as_uri(), 180, done_marker='<pre id="SMOKE">')
     m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
     errs = json.loads(unescape(m.group(1))) if m else ["no probe result"]
     print("-- whats new: toast, window, About entry, GitHub button")
@@ -357,7 +357,7 @@ def run(browser, tmp):
         .replace("<script", '<script src="tauri_stub.js"></script>\n<script', 1)
         .replace("</body>", LICENSES_PROBE + "</body>"),
         encoding="utf-8")
-    proc = run_chrome(browser, tmp / 'profile-licenses', "1000,780", 45000, side.as_uri(), 180)
+    proc = run_chrome(browser, tmp / 'profile-licenses', "1000,780", 45000, side.as_uri(), 180, done_marker='<pre id="SMOKE">')
     m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
     errs = json.loads(unescape(m.group(1))) if m else ["no probe result"]
     print("-- third-party license list in the About window")
@@ -380,7 +380,7 @@ def run(browser, tmp):
                      '<script src="tauri_stub.js"></script>\n<script', 1)
             .replace("</body>", PARKED_BADGE_PROBE + "</body>"),
             encoding="utf-8")
-        proc = run_chrome(browser, tmp / ('profile-parked-%s' % name), f"{w},{h}", 15000, side.as_uri(), 180)
+        proc = run_chrome(browser, tmp / ('profile-parked-%s' % name), f"{w},{h}", 15000, side.as_uri(), 180, done_marker='<pre id="SMOKE">')
         m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
         errs = json.loads(unescape(m.group(1))) if m else ["no probe result"]
         print(f"-- parked marker ({name})")
@@ -397,7 +397,7 @@ def run(browser, tmp):
         .replace("<script", '<script src="tauri_stub.js"></script>\n<script', 1)
         .replace("</body>", FLOAT_RECALL_PROBE + "</body>"),
         encoding="utf-8")
-    proc = run_chrome(browser, tmp / 'profile-float-recall', "1000,780", 45000, side.as_uri(), 180)
+    proc = run_chrome(browser, tmp / 'profile-float-recall', "1000,780", 45000, side.as_uri(), 180, done_marker='<pre id="SMOKE">')
     m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
     errs = json.loads(unescape(m.group(1))) if m else ["no probe result"]
     print("-- float-recall expert action")
@@ -416,7 +416,7 @@ def run(browser, tmp):
         .replace("<script", '<script src="tauri_stub.js"></script>\n<script', 1)
         .replace("</body>", EXTRA_CLIPS_MAX_PROBE + "</body>"),
         encoding="utf-8")
-    proc = run_chrome(browser, tmp / 'profile-extra-clips-max', "1130,860", 30000, side.as_uri(), 180)
+    proc = run_chrome(browser, tmp / 'profile-extra-clips-max', "1130,860", 30000, side.as_uri(), 180, done_marker='<pre id="SMOKE">')
     m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
     errs = json.loads(unescape(m.group(1))) if m else ["no probe result"]
     print("-- video editor extra-source limit as an expert value")
@@ -435,7 +435,7 @@ def run(browser, tmp):
         .replace("<script", '<script src="tauri_stub.js"></script>\n<script', 1)
         .replace("</body>", RETENTION_PANEL_PROBE + "</body>"),
         encoding="utf-8")
-    proc = run_chrome(browser, tmp / 'profile-retention-panel', "1000,780", 45000, side.as_uri(), 180)
+    proc = run_chrome(browser, tmp / 'profile-retention-panel', "1000,780", 45000, side.as_uri(), 180, done_marker='<pre id="SMOKE">')
     m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
     errs = json.loads(unescape(m.group(1))) if m else ["no probe result"]
     print("-- retention overview in the statistics/backups window")
@@ -454,7 +454,7 @@ def run(browser, tmp):
         .replace("<script", '<script src="tauri_stub.js"></script>\n<script', 1)
         .replace("</body>", EDITOR_DRAFT_PROBE + "</body>"),
         encoding="utf-8")
-    proc = run_chrome(browser, tmp / 'profile-editor-draft', "1000,780", 45000, side.as_uri(), 180)
+    proc = run_chrome(browser, tmp / 'profile-editor-draft', "1000,780", 45000, side.as_uri(), 180, done_marker='<pre id="SMOKE">')
     m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
     errs = json.loads(unescape(m.group(1))) if m else ["no probe result"]
     print("-- editor draft: crash recovery offered once, decline discards it")
@@ -472,7 +472,7 @@ def run(browser, tmp):
         .replace("<script", '<script src="tauri_stub.js"></script>\n<script', 1)
         .replace("</body>", UPDATE_INTERVAL_PROBE + "</body>"),
         encoding="utf-8")
-    proc = run_chrome(browser, tmp / 'profile-update-interval', "1000,780", 45000, side.as_uri(), 180)
+    proc = run_chrome(browser, tmp / 'profile-update-interval', "1000,780", 45000, side.as_uri(), 180, done_marker='<pre id="SMOKE">')
     m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
     errs = json.loads(unescape(m.group(1))) if m else ["no probe result"]
     print("-- auto update switch")
@@ -489,7 +489,7 @@ def run(browser, tmp):
         .replace("<script", '<script src="tauri_stub.js"></script>\n<script', 1)
         .replace("</body>", FOLDER_DRAGOUT_PROBE + "</body>"),
         encoding="utf-8")
-    proc = run_chrome(browser, tmp / 'profile-folder-dragout', "520,420", 15000, side.as_uri(), 180)
+    proc = run_chrome(browser, tmp / 'profile-folder-dragout', "520,420", 15000, side.as_uri(), 180, done_marker='<pre id="SMOKE">')
     m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
     errs = json.loads(unescape(m.group(1))) if m else ["no probe result"]
     print("-- folder window: modifier-click without movement copies")
@@ -505,7 +505,7 @@ def run(browser, tmp):
         .replace("<script", '<script src="tauri_stub.js"></script>\n<script', 1)
         .replace("</body>", FLOAT_SCALE_RACE_PROBE + "</body>"),
         encoding="utf-8")
-    proc = run_chrome(browser, tmp / 'profile-float-scale-race', "240,60", 15000, side.as_uri(), 180)
+    proc = run_chrome(browser, tmp / 'profile-float-scale-race', "240,60", 15000, side.as_uri(), 180, done_marker='<pre id="SMOKE">')
     m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
     errs = json.loads(unescape(m.group(1))) if m else ["no probe result"]
     print("-- pill window: closing the menu during a size change")

@@ -13,9 +13,16 @@ const emulated = (features.length ? features : ["forced-colors=active"]).map((f)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 process.exitCode = 1; // a run that never reaches its end (silent browser, empty event loop) fails
 const port = 9300 + Math.floor(Math.random() * 600);
+let child = null;
+
+// The browser keeps helper processes that hold the profile folder: end the whole tree.
+function killBrowser() {
+  if (!child) return;
+  try { execFileSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true }); } catch { /* already gone */ }
+}
 
 async function main() {
-  const child = spawn(browser, [
+  child = spawn(browser, [
     "--headless=new", "--disable-gpu", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
     "--no-first-run", "about:blank",
   ], { stdio: "ignore", windowsHide: true });
@@ -68,9 +75,11 @@ async function main() {
     fs.writeFileSync(out, Buffer.from(shot.data, "base64"));
     ws.close();
   } finally {
-    // The browser keeps helper processes that hold the profile folder: end the whole tree.
-    try { execFileSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true }); } catch { /* already gone */ }
+    killBrowser();
   }
 }
+
+// An overall deadline below the 120 s the caller allows, so the browser tree never outlives node.
+setTimeout(() => { console.error("deadline exceeded"); killBrowser(); process.exit(1); }, 100000);
 
 main().then(() => process.exit(0)).catch((e) => { console.error(String(e)); process.exit(1); });
