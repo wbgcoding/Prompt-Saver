@@ -135,4 +135,8 @@ def run_chrome(browser, profile, window_size, budget_ms, uri, timeout, done_mark
             return proc
     except subprocess.TimeoutExpired:
         pass
-    return once(f"{profile}-retry")
+    try:
+        return once(f"{profile}-retry")
+    except subprocess.TimeoutExpired:
+        # No dump at all: the caller counts one "no probe result", the other probes still run.
+        return subprocess.CompletedProcess([browser], -1, stdout="", stderr="timed out")
