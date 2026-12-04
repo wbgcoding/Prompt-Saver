@@ -341,6 +341,33 @@ fn the_pill_folder_record_follows_the_folders_and_forgets_deleted_prompts() {
     assert!(settings.sync_float_members.is_empty());
 }
 
+#[test]
+fn a_change_of_the_pill_folder_record_is_reported_so_it_gets_saved() {
+    let mut settings = settings_with_pill_folder();
+    let prompts = vec![prompt_named("p1")];
+    assert!(note_float_members(&mut settings, &prompts), "a new id changes the record");
+    assert!(!note_float_members(&mut settings, &prompts), "nothing new, nothing to save");
+    assert!(note_float_members(&mut settings, &[prompt_named("p3")]), "a forgotten id changes it too");
+    assert!(!note_float_members(&mut settings, &[prompt_named("p3")]));
+    // A restart must bring the record back: it is part of the saved settings.
+    settings.sync_float_members.insert("p1".to_string());
+    let back: Settings = serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
+    assert!(back.sync_float_members.contains("p1"));
+}
+
+// The record is saved by the same write that ends the folder sync's own note, and by the drop
+// that puts a prompt into a pill folder here.
+#[test]
+fn the_pill_folder_record_is_saved_where_it_changes() {
+    let sync = include_str!("../md_sync_write.rs").replace("\r\n", "\n");
+    let at = sync.find("note_float_members(&mut store.settings, prompts)").expect("sync write notes members");
+    assert!(sync[at..at + 300].contains("save_settings_soon()"), "a changed record is not saved");
+    let folders = include_str!("../folders.rs").replace("\r\n", "\n");
+    let drop = &folders[folders.find("fn float_folder_drop(").unwrap()..];
+    let drop = &drop[..drop.find("\n}\n").unwrap()];
+    assert!(drop.contains("note_float_members("), "a local join is not recorded");
+}
+
 // A field the key is entirely ABSENT for (as opposed to present-but-empty)
 // means "this file predates the six placement fields": must NOT be read as a
 // leave instruction, or every legacy sync file would strip every prompt out

@@ -212,6 +212,9 @@ pub(crate) async fn float_folder_drop(app: AppHandle, state: State<'_, Db>, id: 
         }
         let ids: Vec<String> = store.prompts.iter().map(|p| p.id.clone()).collect();
         normalize_float_folders(&mut store.settings.float_folders, &ids);
+        // The folder sync's record of who sits in a pill folder, saved together with the folders.
+        let store = &mut *store;
+        note_float_members(&mut store.settings, &store.prompts);
         save_settings(&app, &store.settings);
     }
     sync_float_windows(&app);

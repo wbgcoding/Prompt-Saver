@@ -50,7 +50,11 @@ fn sync_write_all_with(
     // a prompt taken out of one later says so only for prompts noted here.
     if let Some(state) = app.try_state::<Db>() {
         if let Some(mut store) = try_lock_ignoring_poison(&state) {
-            note_float_members(&mut store.settings, prompts);
+            // The record only helps if it survives a restart: a removal made after one would
+            // write no marker for an id that was lost with it.
+            if note_float_members(&mut store.settings, prompts) {
+                save_settings_soon();
+            }
         }
     }
     let dir = sync_dir_path(app, settings);
@@ -73,11 +77,18 @@ fn sync_write_all_with(
 }
 
 // Records which prompts sit in a pill folder right now (and forgets prompts that are gone).
-pub(crate) fn note_float_members(settings: &mut Settings, prompts: &[Prompt]) {
+// Returns whether the record changed, so the caller knows a settings save is owed.
+pub(crate) fn note_float_members(settings: &mut Settings, prompts: &[Prompt]) -> bool {
     let live: std::collections::HashSet<&str> = prompts.iter().map(|p| p.id.as_str()).collect();
-    let inside: Vec<String> = settings.float_folders.iter().flat_map(|f| f.members.iter().cloned()).collect();
-    settings.sync_float_members.extend(inside.into_iter().filter(|id| live.contains(id.as_str())));
+    let mut changed = false;
+    for folder in &settings.float_folders {
+        for id in folder.members.iter().filter(|id| live.contains(id.as_str())) {
+            changed |= settings.sync_float_members.insert(id.clone());
+        }
+    }
+    let with_new = settings.sync_float_members.len();
     settings.sync_float_members.retain(|id| live.contains(id.as_str()));
+    changed || settings.sync_float_members.len() != with_new
 }
 
 // Whether the sync target is still `dir`. Runs while SYNC_RUN is held, so it never waits on the
