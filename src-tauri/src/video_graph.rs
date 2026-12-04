@@ -670,7 +670,7 @@ fn video_timeline(graph: &mut Graph, timeline: &Timeline<'_>, mains: &[Range], s
             graph.push(format!("movie='{path}'[{input}]"));
             let turned = turned_movie(graph, input, clip.rot_quarters);
             let GraphSource { width: w, height: h, .. } = source;
-            graph.push(format!("[{turned}]fps={fps},scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=black,setpts=PTS-STARTPTS[{out}]"));
+            graph.push(format!("[{turned}]fps={fps},scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,setpts=PTS-STARTPTS[{out}]"));
             out
         }
     }).collect();

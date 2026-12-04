@@ -73,3 +73,23 @@ fn speed_preserves_pitch_with_bounded_tempo_stages() {
         assert!((stages.iter().product::<f64>() / rate - 1.0).abs() < 1e-4, "{rate}: {stages:?}");
     }
 }
+
+#[test]
+fn an_inserted_clip_is_padded_to_square_pixels_so_concat_accepts_it() {
+    // A clip of another aspect ratio leaves a non-square SAR after scale and pad, and concat
+    // refuses the mismatch against the recording; setsar=1 after the pad makes them equal.
+    let clip = std::env::temp_dir().join(format!("clip-sar-{}.mp4", std::process::id()));
+    std::fs::write(&clip, b"x").unwrap();
+    let source = serde_json::from_value(json!({"durationMs": 5000, "width": 1920, "height": 1080, "fps": 30})).unwrap();
+    let op = serde_json::from_value(json!({
+        "type": "clip", "path": clip.to_string_lossy(), "position": "end", "durationMs": 2000, "hasAudio": false,
+    })).unwrap();
+    let built = build_graphs(&source, &[op], "mp4", "C:/fonts");
+    let verdict = built.as_ref().ok().and_then(|g| g.video.as_deref()).map(|video| {
+        validate_export_graph(video, &[std::fs::canonicalize(&clip).unwrap()], &[])
+    });
+    let _ = std::fs::remove_file(&clip);
+    let video = built.unwrap().video.unwrap();
+    assert!(video.contains("pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,setpts=PTS-STARTPTS"), "{video}");
+    verdict.unwrap().unwrap();
+}
