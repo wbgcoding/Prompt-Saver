@@ -26,7 +26,7 @@ def run(browser, tmp):
     const second = tiles()[1].dataset.name;
     tiles()[1].click();
     await until(() => viewOpen(), 40);
-    if (!viewOpen()) { errs.push('bmv01: the large view did not open'); return; }
+    if (!viewOpen()) throw new Error('bmv01: the large view did not open');
     if (name() !== second) errs.push('bmv01: shows ' + name() + ' instead of ' + second);
     await until(() => document.querySelector('#mm-view-stage img'), 40);
     const img = document.querySelector('#mm-view-stage img');
@@ -69,7 +69,7 @@ def run(browser, tmp):
     mp4.click();
     await until(() => document.querySelector('#mm-view-stage video'), 40);
     const v = document.querySelector('#mm-view-stage video');
-    if (!v) { errs.push('bmv03: no video element for an mp4'); return; }
+    if (!v) throw new Error('bmv03: no video element for an mp4');
     if (!v.controls) errs.push('bmv03: the video has no controls');
     if (document.getElementById('mm-view-player').classList.contains('hidden')) errs.push('bmv03: no player button for a recording');
     document.getElementById('mm-view-back').click();
@@ -181,7 +181,7 @@ def run(browser, tmp):
     await sleep(600);
     const tile = tiles()[0];
     const rows = tile.querySelectorAll('.mm-meta > .mm-meta-line');
-    if (rows.length !== 2) { errs.push('bmv07: expected 2 meta lines, found ' + rows.length); return; }
+    if (rows.length !== 2) throw new Error('bmv07: expected 2 meta lines, found ' + rows.length);
     for (const row of rows) {
       const cs = getComputedStyle(row);
       if (cs.whiteSpace !== 'nowrap' || cs.textOverflow !== 'ellipsis') errs.push('bmv07: a meta line can wrap: ' + cs.whiteSpace + ' ' + cs.textOverflow);
