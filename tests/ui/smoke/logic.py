@@ -581,7 +581,8 @@ def _boot(browser, tmp, tag, body, budget=45000, seed=""):
         .replace("<script", seed + '<script src="tauri_stub.js"></script>\n<script', 1)
         .replace("</body>", HEAD + body + TAIL + "</body>"),
         encoding="utf-8")
-    proc = run_chrome(browser, tmp / ("profile-logic-%s" % tag), "1000,780", budget, side.as_uri(), 180)
+    proc = run_chrome(browser, tmp / ("profile-logic-%s" % tag), "1000,780", budget, side.as_uri(), 180,
+                      done_marker='<pre id="SMOKE">')
     m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
     return json.loads(unescape(m.group(1))) if m else ["no probe result"]
 

@@ -69,6 +69,18 @@ proc, calls = chrome(["<html></html>", '<html><pre id="SMOKE">[]</pre></html>'],
 if len(calls) != 2 or '<pre id="SMOKE">' not in proc.stdout:
     problems.append("early dump without the verdict marker was not retried")
 
+# A suite whose page writes a verdict has to pass the marker of that verdict, or an early dump
+# (the page rendered, the probe not finished) counts as done and skips the retry.
+VERDICT_MARKERS = {
+    "logic.py": ['done_marker=\'<pre id="SMOKE">\''],
+}
+for fname, markers in VERDICT_MARKERS.items():
+    src = open(os.path.join(ROOT, "tests", "ui", "smoke", fname), encoding="utf-8").read()
+    calls = src.count("run_chrome(")
+    for marker in markers:
+        if src.count(marker) != calls:
+            problems.append(f"{fname}: {calls} run_chrome call(s) but {src.count(marker)} with {marker}")
+
 if problems:
     print("smoke harness check: %d problem(s)" % len(problems))
     for p in problems:
