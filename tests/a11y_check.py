@@ -7,10 +7,10 @@ real screen-reader pass (Windows Narrator against the timeline and the video
 export) is a separate, manual step -- this only catches what a static read of
 the markup and the JS that touches it can catch.
 
-Checks, over all nine windows (index, floating, folder, vars, snip, recbar,
-video, launcher, tray):
-  1. Every icon-only control has a name (same rule as tooltip_check.py, run
-     here against the four windows tooltip_check.py does not cover).
+Checks, over all eleven windows (index, floating, folder, vars, snip, recbar,
+video, launcher, tray, camera, manager):
+  1. Every icon-only control has a name (the rule of tooltip_check.py, run
+     here over exactly this window list).
   2. Every element known to carry a value (the timeline, its two trim
      handles, the two volume sliders, the background-jobs percent row) is
      wired to aria-valuenow somewhere in its window's own JS.
@@ -36,12 +36,7 @@ sys.path.insert(0, str(REPO / "tests"))
 import tooltip_check as tc  # noqa: E402 -- reuses its button/name regexes
 from ui_sources import main_window_source, video_window_source  # noqa: E402
 
-WINDOWS = ["index", "floating", "folder", "vars", "snip", "recbar", "video", "launcher", "tray"]
-# tooltip_check.py's own PAGES already cover these five with its full button
-# scan; dynamic_button_findings() below already scans every ui/*.js file, so
-# only the remaining four static pages need a pass of the same button regex.
-TOOLTIP_COVERED = set(tc.PAGES)
-EXTRA_PAGES = [f"{w}.html" for w in WINDOWS if f"{w}.html" not in TOOLTIP_COVERED]
+WINDOWS = ["index", "floating", "folder", "vars", "snip", "recbar", "video", "launcher", "tray", "camera", "manager"]
 
 LINK_RE = re.compile(r'href="styles/([\w.-]+\.css)"')
 VALUE_TARGETS = {
@@ -65,21 +60,7 @@ SR_ONLY_RE = re.compile(r'class="[^"]*\bsr-only\b')
 
 
 def named_control_findings():
-    bad = []
-    for page in EXTRA_PAGES:
-        src = (REPO / "ui" / page).read_text(encoding="utf-8")
-        for m in tc.BUTTON.finditer(src):
-            attrs, body = m.group("attrs"), m.group("body")
-            words = tc.TAG.sub("", body).strip()
-            has_svg = "<svg" in body
-            if words or not has_svg:
-                continue
-            named = any(tc.attr(attrs, a) for a in
-                        ("title", "data-i18n-title", "aria-label", "data-i18n-aria", "data-i18n"))
-            if not named and not tc.named_at_runtime(tc.attr(attrs, "id")):
-                ident = tc.attr(attrs, "id") or tc.attr(attrs, "class") or "?"
-                bad.append(f"{page}: <button {ident}> shows only an icon and has no tooltip or name")
-    return bad
+    return tc.static_button_findings([f"{w}.html" for w in WINDOWS])
 
 
 def value_findings():

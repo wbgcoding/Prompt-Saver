@@ -42,7 +42,7 @@ body.mm-body {
   cursor: pointer;
 }
 .mm-kind button:hover { color: var(--fg); }
-.mm-kind button.active { background: var(--accent); color: var(--accent-fg); }
+.mm-kind button.active { background: var(--accent-strong); color: var(--accent-fg); }
 .mm-kind button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* ---- toolbar ---- */
@@ -59,7 +59,7 @@ body.mm-body {
   min-width: 4.28571429rem;
   max-width: 22.8571429rem;
   padding: 6px 10px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 8px;
   background: var(--surface);
   color: var(--fg);
@@ -74,7 +74,7 @@ body.mm-body {
 #mm-sort { max-width: 13.2857143rem; }
 .mm-field select {
   padding: 5px 8px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 8px;
   background: var(--surface);
   color: var(--fg);

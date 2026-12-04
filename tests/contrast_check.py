@@ -67,7 +67,7 @@ BAD_PALETTE = "generated-deliberately-bad"
 
 WINDOWS = [
     "index.html", "floating.html", "snip.html", "folder.html", "vars.html",
-    "launcher.html", "tray.html", "recbar.html", "video.html",
+    "launcher.html", "tray.html", "recbar.html", "video.html", "camera.html", "manager.html",
 ]
 
 NORMAL_MIN = 4.5
