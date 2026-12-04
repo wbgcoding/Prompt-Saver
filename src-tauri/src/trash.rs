@@ -402,16 +402,27 @@ pub(crate) async fn restore_prompts_batch(app: AppHandle, state: State<'_, Db>, 
     Ok(app_state)
 }
 
+// The ids of `ids` whose rotation state and version history a purge may erase: they sit in the
+// trash and no live prompt holds them. A stale row (the prompt came back before the click) or a
+// legacy trash entry sharing its id with a live prompt must not wipe the live prompt's history.
+pub(crate) fn ids_gone_for_good(trash: &[Prompt], live: &[Prompt], ids: &[String]) -> Vec<String> {
+    ids.iter()
+        .filter(|id| trash.iter().any(|p| &p.id == *id) && !live.iter().any(|p| &p.id == *id))
+        .cloned()
+        .collect()
+}
+
 // Permanent delete: the trash entry, its media files and its whole version history are gone
 // for good. Returns the orphan-file set to sweep instead of sweeping itself, so the caller
 // can drop the store lock first and a big attachments folder does not lock out every other
 // window during the fs scan.
 pub(crate) fn purge_ids(app: &AppHandle, store: &mut Store, ids: &[String]) -> Result<Option<std::collections::HashSet<String>>, String> {
     let idset: std::collections::HashSet<&str> = ids.iter().map(|s| s.as_str()).collect();
+    let gone = ids_gone_for_good(&store.trash, &store.prompts, ids);
     let before = store.trash.clone();
     let original_settings = store.settings.clone();
     store.trash.retain(|p| !idset.contains(p.id.as_str()));
-    rotation_forget(&mut store.settings, ids); // no orphaned pointer/bag left behind
+    rotation_forget(&mut store.settings, &gone); // no orphaned pointer/bag left behind
 
     // A failed write means the purged prompt comes back on the next restart (trash has no JSON
     // fallback like save_prompts), so its rotation position and version history must come back
@@ -424,7 +435,7 @@ pub(crate) fn purge_ids(app: &AppHandle, store: &mut Store, ids: &[String]) -> R
         // prompt_versions must not pass unrecorded.
         match db_conn(app) {
             Some(c) => {
-                for id in ids {
+                for id in &gone {
                     db_delete_versions(&c, id);
                 }
             }
