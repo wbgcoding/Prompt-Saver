@@ -168,6 +168,11 @@ pub(crate) struct Settings {
     // Where a synced file put a tile that this machine had to seat elsewhere, per prompt id.
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     pub(crate) sync_file_cells: HashMap<String, crate::md_sync::SyncFileCell>,
+    // Prompts this machine has seen in a pill folder, as far as the folder sync knows. A prompt
+    // in here that sits in no folder now was taken out of one here, which is the only case its
+    // file says "left the folder"; a machine that never had the prompt in one says nothing.
+    #[serde(default, skip_serializing_if = "std::collections::HashSet::is_empty")]
+    pub(crate) sync_float_members: std::collections::HashSet<String>,
     // What the folder sync knows about the delete marker of a trashed prompt, per id: 0 while
     // the marker is still owed to the folder (the delete was made here), otherwise the time it
     // was first seen there. Lets a restart tell a delete that never reached the folder from a
@@ -280,6 +285,7 @@ impl Default for Settings {
             views: Vec::new(),
             tile_folders: Vec::new(),
             sync_file_cells: HashMap::new(),
+            sync_float_members: Default::default(),
             sync_trash_marks: HashMap::new(),
             sync_tomb_seen: HashMap::new(),
             untrusted_paths: std::collections::BTreeSet::new(),

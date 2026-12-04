@@ -107,6 +107,9 @@ pub(crate) struct SyncPlacement {
     pub(crate) tile_folder: String,
     pub(crate) tile_folder_color: String,
     pub(crate) float_folder: String,
+    /// The prompt was in a pill folder on this machine and is not any more: the one case where an
+    /// empty `float_folder` means "left it" and not just "has none here".
+    pub(crate) float_removed: bool,
 }
 
 // Views have their own size on every machine, so a file can name a cell this machine does not
@@ -138,6 +141,7 @@ pub(crate) fn sync_placement_for(p: &Prompt, settings: &Settings) -> SyncPlaceme
         .find(|f| f.members.iter().any(|m| m == &p.id))
         .map(|f| f.name.clone())
         .unwrap_or_default();
+    let float_removed = float_folder.is_empty() && settings.sync_float_members.contains(&p.id);
     if let Some(tf) = settings.tile_folders.iter().find(|f| f.members.iter().any(|m| m == &p.id)) {
         let view = settings.views.iter().find(|v| v.id == tf.view_id);
         return SyncPlacement {
@@ -148,6 +152,7 @@ pub(crate) fn sync_placement_for(p: &Prompt, settings: &Settings) -> SyncPlaceme
             tile_folder: tf.name.clone(),
             tile_folder_color: tf.color.clone(),
             float_folder,
+            float_removed,
         };
     }
     // Only the CURRENT grid size's saved layout: a view can hold one placement
@@ -170,6 +175,7 @@ pub(crate) fn sync_placement_for(p: &Prompt, settings: &Settings) -> SyncPlaceme
                     tile_folder: String::new(),
                     tile_folder_color: String::new(),
                     float_folder,
+                    float_removed,
                 };
             }
             return SyncPlacement {
@@ -180,6 +186,7 @@ pub(crate) fn sync_placement_for(p: &Prompt, settings: &Settings) -> SyncPlaceme
                 tile_folder: String::new(),
                 tile_folder_color: String::new(),
                 float_folder,
+                float_removed,
             };
         }
     }
@@ -191,6 +198,7 @@ pub(crate) fn sync_placement_for(p: &Prompt, settings: &Settings) -> SyncPlaceme
         tile_folder: String::new(),
         tile_folder_color: String::new(),
         float_folder,
+        float_removed,
     }
 }
 
@@ -239,7 +247,7 @@ pub(crate) fn prompt_to_md_form(p: &Prompt, placement: &SyncPlacement, legacy: b
     // md_is_ours()) are fixed; variants and the six placement fields are additive, which
     // md_is_ours() tolerates.
     let mut out = format!(
-        "---\nname: {}\ncolor: {}\ntags: {}\nnotes: {}\n{}variants: {}\nview: {}\n{}grid: {}\ncell: {}\ntile_folder: {}\ntile_folder_color: {}\nfloat_folder: {}\nfile: {}\nicon: {}\npdf_page: {}\n---\n",
+        "---\nname: {}\ncolor: {}\ntags: {}\nnotes: {}\n{}variants: {}\nview: {}\n{}grid: {}\ncell: {}\ntile_folder: {}\ntile_folder_color: {}\nfloat_folder: {}\n{}file: {}\nicon: {}\npdf_page: {}\n---\n",
         md_name_line(&p.name),
         md_escape_line(&p.color),
         tags,
@@ -253,6 +261,7 @@ pub(crate) fn prompt_to_md_form(p: &Prompt, placement: &SyncPlacement, legacy: b
         md_name_line(&placement.tile_folder),
         placement.tile_folder_color,
         md_name_line(&placement.float_folder),
+        if placement.float_removed { "float_folder_removed: 1\n" } else { "" },
         md_escape_line(&p.file_path),
         md_escape_line(&p.icon_path),
         p.pdf_page,
