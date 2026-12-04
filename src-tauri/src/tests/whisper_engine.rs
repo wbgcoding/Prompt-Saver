@@ -1178,3 +1178,35 @@ fn the_phrase_end_comes_before_the_empty_partial_however_slow_the_hook_is() {
     let log = run_with_phrase_hook_after(clip, Box::new(previewing("unused", "", "")), config(0, 600), Duration::from_millis(250));
     assert_eq!(log, vec![("phrase-end", String::new()), ("partial", String::new())]);
 }
+
+// An engine whose pass panics, as a crash inside the recognizer would.
+struct Panics;
+
+impl Transcribe for Panics {
+    fn transcribe(&mut self, _: &[f32], _: Option<&str>) -> Result<String, String> {
+        panic!("engine crashed");
+    }
+}
+
+#[test]
+fn a_worker_that_panics_ends_the_session_as_a_failure_not_at_the_time_limit() {
+    // The stop sender stays alive and unused, so only the dead worker can end the session early.
+    let (stop_tx, stop_rx) = mpsc::channel::<&'static str>();
+    let (done_tx, done_rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut audio: VecDeque<Vec<f32>> =
+            cat(&[quiet(0.3), tone(0.8, 0.3), quiet(1.0)]).chunks(1600).map(|c| c.to_vec()).collect();
+        let mut feed = move || -> Result<Vec<f32>, &'static str> {
+            std::thread::sleep(Duration::from_millis(5));
+            Ok(audio.pop_front().unwrap_or_else(|| quiet(0.1)))
+        };
+        let cfg = SessionConfig { lang: Some("de"), auto_stop_sec: 0, max_sec: 30, poll: Duration::from_millis(10), interim: false };
+        let (_texts, sink) = collector();
+        let outcome = run_pipeline(&cfg, Box::new(Panics), &mut feed, &stop_rx, &Arc::new(AtomicBool::new(false)), sink);
+        let _ = done_tx.send(outcome);
+    });
+    let outcome = done_rx.recv_timeout(Duration::from_secs(3)).expect("the session must end once the worker is dead");
+    drop(stop_tx);
+    assert_eq!(outcome.reason, "error");
+    assert_eq!(outcome.error, Some("voice-failed"));
+}

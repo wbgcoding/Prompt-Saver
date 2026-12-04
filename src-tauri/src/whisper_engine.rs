@@ -334,9 +334,11 @@ pub(crate) fn run_pipeline_with(
             Err(mpsc::RecvTimeoutError::Disconnected) => break "shutdown",
             Err(mpsc::RecvTimeoutError::Timeout) => {}
         }
-        if err_rx.try_recv().is_ok() {
-            // The worker reported its failure; it is read again after the wait below.
-            break "error";
+        match err_rx.try_recv() {
+            // The worker reported its failure (read again after the wait below), or it died
+            // without a word: only a panic ends it while the job channel is still open here.
+            Ok(_) | Err(mpsc::TryRecvError::Disconnected) => break "error",
+            Err(mpsc::TryRecvError::Empty) => {}
         }
         match pull() {
             Ok(samples) => {
