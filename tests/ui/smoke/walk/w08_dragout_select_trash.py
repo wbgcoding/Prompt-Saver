@@ -127,15 +127,17 @@ SECTION = """\
           // and must say so instead of the unrelated "old folder kept" text ----
           document.getElementById('toast').classList.add('hidden');
           window.__SYNC_DIR_REFUSE__ = true;
-          window.__SYNC_DIR_CALL__ = null;
+          window.__SMOKE_ARGS__ = [];
           const refusedCm = await askFor('D:/SyncRefused');
           if (refusedCm && !refusedCm.classList.contains('hidden')) {
             await click('confirm-ok');
             await sleep(300);
           }
           window.__SYNC_DIR_REFUSE__ = false;
-          if (window.__SYNC_DIR_CALL__) {
-            out.errors.push('503: a refused sync-dir switch still reached the backend as a success');
+          // The stub rejects before it records a success, so the refusal only
+          // counts when the switch was really attempted with the picked folder.
+          if (!(window.__SMOKE_ARGS__ || []).some(([c, args]) => c === 'set_sync_dir' && args && args.dir === 'D:/SyncRefused')) {
+            out.errors.push('503: the refused sync-dir switch never reached set_sync_dir with the picked folder');
           }
           const keptModal = document.getElementById('confirm-modal');
           if (keptModal && !keptModal.classList.contains('hidden')) {
