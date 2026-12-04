@@ -362,7 +362,12 @@ def main():
         try:
             with open(f"{ROOT}/{rel_path}", "r", encoding="utf-8") as f:
                 text = f.read()
-        except (FileNotFoundError, UnicodeDecodeError):
+        except FileNotFoundError:
+            continue
+        except UnicodeDecodeError as e:
+            # A file that is not UTF-8 (a dash saved as 0x96/0x97) cannot be scanned: say so.
+            print(f"{rel_path}: not valid UTF-8 ({e})")
+            total += 1
             continue
         if rel_path.endswith((".nsi", ".nsh")):
             violations = sorted(check_nsis(rel_path, text))
