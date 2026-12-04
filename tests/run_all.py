@@ -58,11 +58,13 @@ SLOW = ("smoke_test.py", "perf_hot_paths.py", "tests/layout/", "expert_rows_test
 GROUPS = ("logic", "ui", "integration")
 
 
-def table_commands():
+def table_commands(readme=None):
     """(command, group) per table row; a row without a valid group is an error."""
-    with open(os.path.join(ROOT, "tests", "README.md"), encoding="utf-8") as fh:
+    with open(readme or os.path.join(ROOT, "tests", "README.md"), encoding="utf-8") as fh:
         text = fh.read()
     rows = re.findall(r"^\| `([^`]+)` \| (\w+) \|", text, re.M)
+    if not rows:
+        sys.exit("tests/README.md: no suite rows found in the table")
     if len(rows) != len(re.findall(r"^\| `", text, re.M)):
         sys.exit("tests/README.md: a table row has no group column")
     seen, out = set(), []

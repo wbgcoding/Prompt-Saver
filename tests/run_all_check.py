@@ -8,6 +8,7 @@ Run:  python tests/run_all_check.py
 """
 import os
 import sys
+import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import run_all  # noqa: E402
@@ -46,6 +47,18 @@ for i in range(80):
 kept = run_all.failure_summary("\n".join(many))
 if "-- probe 79" not in kept or "   FAIL: [p79] broken" not in kept:
     problems.append("the last failing probe lost its label or its line")
+
+# A README whose table has no readable suite row must stop the runner, not run zero suites.
+with tempfile.TemporaryDirectory() as tmp:
+    broken = os.path.join(tmp, "README.md")
+    with open(broken, "w", encoding="utf-8") as fh:
+        fh.write("| Command | Group |\n| --- | --- |\n|`node x.js`| logic |\n")
+    try:
+        found = run_all.table_commands(broken)
+        problems.append(f"a table without suite rows returned {found!r} instead of stopping the runner")
+    except SystemExit as stop:
+        if not stop.code or "no suite rows" not in str(stop.code):
+            problems.append(f"a table without suite rows stopped with {stop.code!r}")
 
 for p in problems:
     print("FAIL:", p)
