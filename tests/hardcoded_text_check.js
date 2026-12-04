@@ -72,25 +72,52 @@ function report(file, line, kind, text) {
 }
 
 // ---- HTML ----
+const VOID_TAGS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
+// Candidate texts of a markup string, comments and script/style already blanked: text nodes
+// whose parent element carries no data-i18n / data-brand (the parent decides, also for text
+// that follows an inline child), and title / placeholder / aria-label / alt attributes
+// without their data-i18n-* twin. Yields { kind, text, index }.
+function* htmlCandidates(s) {
+  const re = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>/g;
+  const stack = [];
+  let m, last = 0;
+  while ((m = re.exec(s))) {
+    const txt = s.slice(last, m.index);
+    last = re.lastIndex;
+    const parent = stack[stack.length - 1];
+    if (parent && parent.tag !== "title" && !/data-i18n(?!-)|data-brand/.test(parent.attrs)) yield { kind: "text", text: txt, index: m.index - txt.length };
+    const tag = m[2].toLowerCase();
+    if (m[1]) {
+      for (let k = stack.length - 1; k >= 0; k--) if (stack[k].tag === tag) { stack.length = k; break; }
+    } else {
+      for (const a of m[3].matchAll(/\s(title|placeholder|aria-label|alt)="([^"]*)"/g)) {
+        const twin = a[1] === "aria-label" ? "aria" : a[1] === "placeholder" ? "ph" : a[1];
+        if (!new RegExp(`data-i18n-${twin}\\b`).test(m[3])) yield { kind: a[1], text: a[2], index: m.index };
+      }
+      if (!VOID_TAGS.has(tag) && !/\/\s*$/.test(m[3])) stack.push({ tag, attrs: m[3] });
+    }
+  }
+}
+// Fixtures: text after an inline child is still the parent's text.
+{
+  const words = (html) => [...htmlCandidates(html)].filter((c) => WORD.test(c.text)).map((c) => c.text.trim());
+  const selfTest = [
+    ["<p><b>x</b> Hardcoded words</p>", ["Hardcoded words"]],
+    ['<label><span class="ic"></span>Show grid</label>', ["Show grid"]],
+    ['<p data-i18n="k"><b>x</b> Fallback</p>', []],
+    ["<p>first<br>second line</p>", ["first", "second line"]],
+  ];
+  for (const [html, want] of selfTest) {
+    const got = words(html);
+    if (JSON.stringify(got) !== JSON.stringify(want)) hits.push(`html scan self-test ${JSON.stringify(html)}: got ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`);
+  }
+}
 for (const f of fs.readdirSync(UI).filter((n) => n.endsWith(".html"))) {
   const blank = (m) => m.replace(/[^\n]/g, " ");
   const s = fs.readFileSync(path.join(UI, f), "utf8").replace(/\r\n/g, "\n")
     .replace(/<!--[\s\S]*?-->/g, blank).replace(/<script[\s\S]*?<\/script>/g, blank).replace(/<style[\s\S]*?<\/style>/g, blank);
   const lineOf = (i) => s.slice(0, i).split("\n").length;
-  const re = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>/g;
-  let m, last = 0, prev = null;
-  while ((m = re.exec(s))) {
-    const txt = s.slice(last, m.index);
-    last = re.lastIndex;
-    if (prev && prev.tag !== "title" && !/data-i18n(?!-)|data-brand/.test(prev.attrs)) report(f, lineOf(m.index - txt.length), "text", txt);
-    if (!m[1]) {
-      for (const a of m[3].matchAll(/\s(title|placeholder|aria-label|alt)="([^"]*)"/g)) {
-        const twin = a[1] === "aria-label" ? "aria" : a[1] === "placeholder" ? "ph" : a[1];
-        if (!new RegExp(`data-i18n-${twin}\\b`).test(m[3])) report(f, lineOf(m.index), a[1], a[2]);
-      }
-    }
-    prev = m[1] ? null : { tag: m[2], attrs: m[3] };
-  }
+  for (const c of htmlCandidates(s)) report(f, lineOf(c.index), c.kind, c.text);
 }
 
 // ---- JS ----
