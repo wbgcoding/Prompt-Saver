@@ -255,7 +255,7 @@ ABOUT = """
         else rows.push({ kids: [kid], top: kr.top, bottom: kr.bottom });
       }
       if (rows.length > 2) errs.push('about: the version row wraps into ' + rows.length + ' rows');
-      if (rows.length && rows[0].kids.length < 2) errs.push('about: the version row holds only ' + rows[0].kids.length + ' items');
+      if (!rows.length || rows[0].kids.length < 2) errs.push('about: the version row holds only ' + (rows[0] ? rows[0].kids.length : 0) + ' items');
       for (const row of rows) {
         for (const kid of row.kids) {
           const kr = kid.getBoundingClientRect();
