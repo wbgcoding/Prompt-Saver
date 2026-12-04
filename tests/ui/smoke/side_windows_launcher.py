@@ -55,6 +55,7 @@ LAUNCHER_PROBE = """
     await sleep(50);
     if (window.__LAUNCHER_CLOSED__) errs.push('closing fired even though a selection already had');
   } catch (e) { errs.push('probe: ' + e.message); }
+  errs.push(...(window.__SMOKE_ERRORS__ || []));
   const pre = document.createElement('pre');
   pre.id = 'SMOKE';
   pre.textContent = JSON.stringify(errs);
@@ -85,6 +86,7 @@ window.__LAUNCHER_PREFILL__ = 'Translate';
     if (search.value !== 'Translate it') errs.push('a late prefill did not reach the search field: ' + search.value);
     if (search.selectionStart !== 12) errs.push('the caret is not at the end after a late prefill');
   } catch (e) { errs.push('probe: ' + e.message); }
+  errs.push(...(window.__SMOKE_ERRORS__ || []));
   const pre = document.createElement('pre');
   pre.id = 'SMOKE';
   pre.textContent = JSON.stringify(errs);
@@ -130,6 +132,7 @@ LAUNCHER_MD_PROBE = """
       if (prev.textContent !== 'Heading one Heading two with bold text') errs.push('943-dg: unexpected preview text: ' + prev.textContent);
     }
   } catch (e) { errs.push('probe: ' + e.message); }
+  errs.push(...(window.__SMOKE_ERRORS__ || []));
   const pre = document.createElement('pre');
   pre.id = 'SMOKE';
   pre.textContent = JSON.stringify(errs);
@@ -223,6 +226,7 @@ TRAY_PROBE = """
     }
     if (rows().length !== 5) errs.push('typing changed the tray rows, found ' + rows().length);
   } catch (e) { errs.push('probe: ' + e.message); }
+  errs.push(...(window.__SMOKE_ERRORS__ || []));
   const pre = document.createElement('pre');
   pre.id = 'SMOKE';
   pre.textContent = JSON.stringify(errs);
@@ -362,6 +366,7 @@ RECBAR_PROBE = """
     if (!window.__REC_STOPPED__) errs.push('stop button did not call stop_recording');
     if (!window.__REC_BAR_HIDDEN__) errs.push('stop did not hide the bar afterwards');
   } catch (e) { errs.push('probe: ' + e.message); }
+  errs.push(...(window.__SMOKE_ERRORS__ || []));
   clearInterval(heartbeat);
   document.documentElement.style.removeProperty('--smoke-tick');
   const pre = document.createElement('pre');

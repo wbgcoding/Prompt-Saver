@@ -128,6 +128,7 @@ CAMERA_DIRFAIL_PROBE = """
     // 942-dg-b: a failing default folder lookup no longer drops the other settings.
     if (res.value !== '1080') errs.push('942-dg: the saved resolution was lost when the default folder lookup failed (' + res.value + ')');
   } catch (e) { errs.push('probe: ' + e.message); }
+  errs.push(...(window.__SMOKE_ERRORS__ || []));
   const pre = document.createElement('pre');
   pre.id = 'SMOKE';
   pre.textContent = JSON.stringify(errs);
@@ -210,6 +211,7 @@ CAMERA_REC_PROBE = """
   let step = "boot";
   const finish = () => {
     if (document.getElementById("SMOKE")) return;
+    errs.push(...(window.__SMOKE_ERRORS__ || []));
     const pre = document.createElement("pre");
     pre.id = "SMOKE";
     pre.textContent = JSON.stringify(errs);
