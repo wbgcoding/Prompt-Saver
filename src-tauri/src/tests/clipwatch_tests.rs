@@ -183,3 +183,18 @@ fn a_panicking_job_does_not_end_the_worker() {
     queue.push(7).unwrap();
     assert_eq!(rx.recv_timeout(std::time::Duration::from_secs(5)).unwrap(), 7);
 }
+
+// stop() clears the shared app handle right after it hands the worker its last jobs, which must
+// still run to their end: they take their handle from the worker, not from that shared slot.
+#[test]
+fn queued_jobs_run_with_the_handle_the_worker_owns() {
+    let src = source!("../clipwatch.rs");
+    for head in ["fn on_clipboard_update(", "fn handle_judge("] {
+        let at = src.find(head).unwrap_or_else(|| panic!("{head}"));
+        let body = &src[at..at + src[at..].find("\n}\n").unwrap()];
+        assert!(!body.contains("WATCHER_APP"), "{head} reads the shared handle that stop() has already cleared");
+        assert!(body.starts_with(&format!("{head}app: &AppHandle")), "{head} takes the app it runs with");
+    }
+    let start = &src[src.find("pub fn start(").unwrap()..src.find("pub fn stop(").unwrap()];
+    assert!(start.contains("let job_app = app.clone();") && start.contains("move |job|"), "the worker closure owns its handle");
+}

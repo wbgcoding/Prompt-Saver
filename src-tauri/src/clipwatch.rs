@@ -251,18 +251,14 @@ pub(crate) fn should_store(text: &str, min: usize) -> bool {
     !super::looks_like_password(trimmed, super::CLIP_SECRET_MIN_LEN)
 }
 
-fn on_clipboard_update() {
+// `app` comes with the job (see start): a job still queued when stop() runs finds its app here
+// and runs to its end.
+fn on_clipboard_update(app: &AppHandle) {
     // Our own delayed-rendering promise is never inbox material, and reading it would itself
     // trigger WM_RENDERFORMAT.
     if unsafe { GetClipboardOwner() } == WATCHER_HWND.load(Ordering::Acquire) {
         return;
     }
-    // Poison-tolerant locks: a panic elsewhere must never turn a clipboard event
-    // into a process abort (this runs inside an extern "system" wndproc).
-    let app = match WATCHER_APP.lock().unwrap_or_else(|e| e.into_inner()).clone() {
-        Some(a) => a,
-        None => return,
-    };
     let (min, cap, enabled) = {
         let state = app.state::<Db>();
         let store = lock(&state);
@@ -314,7 +310,7 @@ fn on_clipboard_update() {
         return;
     }
     LAST_INSERTED.store(h, Ordering::Relaxed);
-    if let Some(conn) = db_conn_write(&app) {
+    if let Some(conn) = db_conn_write(app) {
         let _ = db_add_clip(&conn, now_secs(), trimmed, cap);
     }
     let _ = app.emit("clip-inbox-changed", ());
@@ -418,8 +414,12 @@ struct RotationAuto {
 
 fn emit_active(id: &str, active: bool) {
     if let Some(app) = WATCHER_APP.lock().unwrap_or_else(|e| e.into_inner()).clone() {
-        let _ = app.emit("rotation-auto", RotationAuto { id: id.to_string(), active });
+        emit_active_to(&app, id, active);
     }
+}
+
+fn emit_active_to(app: &AppHandle, id: &str, active: bool) {
+    let _ = app.emit("rotation-auto", RotationAuto { id: id.to_string(), active });
 }
 
 // The app's own text read (placeholder `{?@clipboard}`): rendering a pending promise
@@ -572,9 +572,8 @@ fn handle_render_format() {
 // The judgement of the last render: was it a real paste, and does the rotation go on. Runs
 // from its own posted message. The session lock is not held across the Db work, so the next
 // render never waits on it.
-fn handle_judge() {
+fn handle_judge(app: &AppHandle) {
     let Some(j) = PENDING_JUDGE.lock().unwrap_or_else(|e| e.into_inner()).take() else { return };
-    let Some(app) = WATCHER_APP.lock().unwrap_or_else(|e| e.into_inner()).clone() else { return };
     let (id, resolved, session_start, armed_at, last_paste, uncounted) = {
         let g = SESSION.lock().unwrap_or_else(|e| e.into_inner());
         let Some(s) = g.as_ref() else { return };
@@ -613,7 +612,7 @@ fn handle_judge() {
                     super::rotation_advance(&p, &mut store.settings);
                     // Once per paste: collected, never a disk write per Ctrl+V.
                     super::save_settings_soon();
-                    super::emit_rotation_changed(&app, &p, &store.settings);
+                    super::emit_rotation_changed(app, &p, &store.settings);
                     next_text = Some(next);
                     new_uncounted = 0;
                     rearm = true;
@@ -649,7 +648,7 @@ fn handle_judge() {
     } else {
         *g = None;
         drop(g);
-        emit_active(&id, false);
+        emit_active_to(app, &id, false);
         if blocked {
             #[derive(serde::Serialize, Clone)]
             struct RotationAutoBlocked {
@@ -882,10 +881,13 @@ pub fn start(app: AppHandle) {
         return; // already running
     }
     WATCHER_STOP.store(false, Ordering::Release);
+    // The worker owns its handle: stop() clears WATCHER_APP, and what is still queued then must
+    // still find an app to run with.
+    let job_app = app.clone();
     *WATCHER_APP.lock().unwrap_or_else(|e| e.into_inner()) = Some(app);
-    match WorkQueue::spawn("psclip-worker", |job| match job {
-        Job::ClipUpdate => on_clipboard_update(),
-        Job::Judge => handle_judge(),
+    match WorkQueue::spawn("psclip-worker", move |job| match job {
+        Job::ClipUpdate => on_clipboard_update(&job_app),
+        Job::Judge => handle_judge(&job_app),
     }) {
         Ok(w) => *WORKER.lock().unwrap_or_else(|e| e.into_inner()) = Some(w),
         Err(e) => append_crash_log(&format!("clipboard inbox: the background worker could not start: {e}")),
