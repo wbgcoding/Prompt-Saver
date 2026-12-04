@@ -253,8 +253,8 @@ function importsOf(rel, toks) {
         if (j < toks.length && toks[j].t === "str") out.push(toks[j].v);
       }
     } else if (t.t === "id" && t.v === "from" && toks[k + 1] && toks[k + 1].t === "str" &&
-      toks[k - 1] && toks[k - 1].t === "p" && toks[k - 1].v === "}") {
-      // export { a } from "x"
+      toks[k - 1] && toks[k - 1].t === "p" && (toks[k - 1].v === "}" || toks[k - 1].v === "*")) {
+      // export { a } from "x"  /  export * from "x"
       if (!out.includes(toks[k + 1].v)) out.push(toks[k + 1].v);
     }
   }
@@ -575,6 +575,16 @@ function checkBuildScript() {
   }
 }
 
+// A barrel that re-exports with `export *` must pull in the modules behind it.
+function checkReexportsFollowed() {
+  const src = 'export * from "./w.js";\nexport { a } from "./v.js";\nexport const z = 1;\n';
+  const deps = importsOf("barrel.js", tokenize(src));
+  for (const want of ["./w.js", "./v.js"]) {
+    if (!deps.includes(want)) fail(`importsOf does not follow the re-export of ${want}`);
+  }
+}
+
+checkReexportsFollowed();
 checkCapabilityFiles();
 checkBuildScript();
 
