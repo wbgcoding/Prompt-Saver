@@ -50,7 +50,7 @@ function fakeEl(tag = "div") {
     dispatch: (type, ev) => { for (const fn of listeners[type] || []) fn(ev); },
     dispatchEvent: (ev) => { for (const fn of listeners[ev.type] || []) fn(ev); return true; },
     appendChild: (c) => { el.children.push(c); return c; },
-    querySelectorAll: () => el.children.filter((c) => !c.classList.contains("sep")),
+    querySelectorAll: () => el.children.filter((c) => !c.classList.contains("sep") && !c.classList.contains("dis")),
     contains: (t) => t === el || el.children.includes(t),
     setAttribute: (k, v) => { el.attrs[k] = String(v); },
     removeAttribute: (k) => { delete el.attrs[k]; },
@@ -88,9 +88,26 @@ later(async () => {
   check(picks.join() === "b", "a primary click picks the entry");
   closeValuePop();
 
+  // Only a marked option is a heading; an unavailable choice (Lossless for AVI) stays a greyed,
+  // announced option that cannot be picked.
+  const picks2 = [];
+  openValuePop(fakeEl("button"), [
+    { value: "g", label: "Group", disabled: true, sep: true },
+    { value: "h", label: "High" },
+    { value: "lossless", label: "Lossless", disabled: true },
+  ], "h", (v) => picks2.push(v));
+  const [rowSep, rowHigh, rowOff] = doc.body.children[0].children;
+  check(rowSep.classList.contains("sep") && !rowSep.attrs.role, "a marked option is a heading row without option role");
+  check(rowOff.attrs.role === "option" && rowOff.attrs["aria-disabled"] === "true" && !rowOff.classList.contains("sep"), "an unavailable option stays an aria-disabled option");
+  rowOff.dispatch("pointerdown", ev("pointerdown", 0));
+  check(picks2.length === 0, "an unavailable option cannot be picked");
+  rowHigh.dispatch("pointerdown", ev("pointerdown", 0));
+  check(picks2.join() === "h", "an available option still picks");
+  closeValuePop();
+
   // A synthetic keyboard pick carries no button field set explicitly: PointerEvent default is 0.
   const sel = fakeEl("select");
-  sel.options = [{ value: "x", textContent: "X", style: {}, disabled: false }];
+  sel.options = [{ value: "x", textContent: "X", style: {}, dataset: {}, disabled: false }];
   sel.value = "x";
   attachSelectPicker(sel);
   sel.dispatch("mousedown", ev("mousedown", 2));

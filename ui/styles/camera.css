@@ -250,6 +250,9 @@ option:checked { background-color: var(--accent); color: var(--accent-fg); }
   cursor: default;
 }
 .num-pop button.sep:hover { background: transparent; }
+/* A choice that is not available right now (for example Lossless for AVI). */
+.num-pop button.dis { opacity: 0.45; cursor: not-allowed; }
+.num-pop button.dis:hover { background: transparent; }
 .hidden { display: none !important; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
