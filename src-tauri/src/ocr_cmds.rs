@@ -840,13 +840,20 @@ pub(crate) fn ocr_install_result(name: String) -> Option<OcrInstallResult> {
     }
 }
 
-// The "Later" button on the background update notice defers the next automatic notice by
-// OCR_LANG_SNOOZE_H hours so the user is not re-nagged on every restart. It does not touch
-// the check cadence; a manual check (ocr_capabilities(force: true)) is unaffected.
+// The "Later" button on the background update notice is an answer: the notice counts as seen and
+// the next automatic notice waits OCR_LANG_SNOOZE_H hours.
 #[tauri::command(async)]
 pub(crate) fn ocr_lang_snooze(app: AppHandle, state: State<Db>) {
     #[cfg(windows)]
-    lang_snooze(&app, &state, ocr::CapKind::Ocr);
+    lang_answer(&app, &state, ocr::CapKind::Ocr, true);
+}
+
+// Opening the manage dialog from the notice is an answer too: the notice counts as seen and the
+// next one waits the normal check interval.
+#[tauri::command(async)]
+pub(crate) fn ocr_lang_ack(app: AppHandle, state: State<Db>) {
+    #[cfg(windows)]
+    lang_answer(&app, &state, ocr::CapKind::Ocr, false);
 }
 
 // Speech (voice dictation) language packs: thin wrappers around the same
@@ -912,19 +919,57 @@ pub(crate) fn speech_install_result(name: String) -> Option<OcrInstallResult> {
 #[tauri::command(async)]
 pub(crate) fn voice_lang_snooze(app: AppHandle, state: State<Db>) {
     #[cfg(windows)]
-    lang_snooze(&app, &state, ocr::CapKind::Speech);
+    lang_answer(&app, &state, ocr::CapKind::Speech, true);
 }
 
-// Shared by ocr_lang_snooze/voice_lang_snooze: defer the next automatic notice by the kind's
-// snooze hours (lang_snooze_hours) so the user is not re-nagged on every restart. The check
-// cadence and a manual check (force: true) are unaffected.
+#[tauri::command(async)]
+pub(crate) fn voice_lang_ack(app: AppHandle, state: State<Db>) {
+    #[cfg(windows)]
+    lang_answer(&app, &state, ocr::CapKind::Speech, false);
+}
+
+// Snapshots of an emitted, still unanswered notice per kind slug. Memory only: after a restart
+// the notice simply comes back from the stored snapshot.
 #[cfg(windows)]
-pub(crate) fn lang_snooze(app: &AppHandle, state: &State<Db>, kind: ocr::CapKind) {
-    let mut store = lock(state);
-    let hours = lang_snooze_hours(kind);
-    let now = crate::copy::now_secs();
+fn lang_pending() -> &'static Mutex<HashMap<&'static str, HashMap<String, OcrCapSnapshot>>> {
+    static PENDING: std::sync::OnceLock<Mutex<HashMap<&'static str, HashMap<String, OcrCapSnapshot>>>> = std::sync::OnceLock::new();
+    PENDING.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+// What a watcher round persists. A round with a notice out persists nothing: the stored snapshot
+// stays as it was, so a restart or a notice the window could not show finds the update still due,
+// and only the user's answer (lang_settle_answer) records it as seen. A round with nothing due
+// remembers what Windows reports now and waits a full check interval. True = settings changed.
+#[cfg(windows)]
+pub(crate) fn lang_settle_round(settings: &mut Settings, kind: ocr::CapKind, now: u64, notice_out: bool, snapshots: &HashMap<String, OcrCapSnapshot>) -> bool {
+    if notice_out {
+        return false;
+    }
+    lang_save_snapshots(settings, kind, snapshots);
+    let next = now + (lang_check_hours(kind) * 3600.0) as u64;
+    settings.ui_texts.insert(lang_next_check_key(kind), next.to_string());
+    true
+}
+
+// The user answered the notice: the stored snapshot moves to what the notice reported, and the
+// next notice waits a check interval, or the snooze time for "Later". The check cadence and a
+// manual check (force: true) are unaffected.
+#[cfg(windows)]
+pub(crate) fn lang_settle_answer(settings: &mut Settings, kind: ocr::CapKind, now: u64, seen: Option<&HashMap<String, OcrCapSnapshot>>, later: bool) {
+    if let Some(snapshots) = seen {
+        lang_save_snapshots(settings, kind, snapshots);
+    }
+    let hours = if later { lang_snooze_hours(kind) } else { lang_check_hours(kind) };
     let next = now + (hours * 3600.0) as u64;
-    store.settings.ui_texts.insert(lang_next_check_key(kind), next.to_string());
+    settings.ui_texts.insert(lang_next_check_key(kind), next.to_string());
+}
+
+// Shared by the snooze and ack commands.
+#[cfg(windows)]
+pub(crate) fn lang_answer(app: &AppHandle, state: &State<Db>, kind: ocr::CapKind, later: bool) {
+    let seen = lang_pending().lock().unwrap_or_else(|e| e.into_inner()).remove(kind.slug());
+    let mut store = lock(state);
+    lang_settle_answer(&mut store.settings, kind, crate::copy::now_secs(), seen.as_ref(), later);
     save_settings(app, &store.settings);
 }
 
@@ -1034,20 +1079,19 @@ pub(crate) fn lang_update_tick(app: &AppHandle, kind: ocr::CapKind) {
             );
         }
     }
-    if !due.is_empty() && app.emit(kind.update_due_event(), &due).is_err() {
-        // Delivery failed: leave the snapshot and the next-check time as they were, so the next tick
-        // redoes this comparison and retries the emit. Persisting either would make the notice look
-        // handled (a since-updated snapshot no longer compares as "needs update") though nothing was
-        // shown, suppressing it for up to a full check interval.
-        return;
+    if !due.is_empty() {
+        if app.emit(kind.update_due_event(), &due).is_err() {
+            // Delivery failed: nothing was shown, so nothing is persisted and the next tick redoes
+            // this comparison and retries the emit.
+            return;
+        }
+        // Held in memory until the user answers (lang_answer).
+        lang_pending().lock().unwrap_or_else(|e| e.into_inner()).insert(kind.slug(), new_snapshots.clone());
     }
     if let Some(s) = app.try_state::<Db>() {
         let mut store = s.lock().unwrap_or_else(|e| e.into_inner());
-        lang_save_snapshots(&mut store.settings, kind, &new_snapshots);
-        // Persist the next-due time so a user who dismisses the notice any way other than "Later"
-        // (lang_snooze) is not re-nagged on every start; the in-process cadence resets on launch.
-        let next = now + (lang_check_hours(kind) * 3600.0) as u64;
-        store.settings.ui_texts.insert(lang_next_check_key(kind), next.to_string());
-        save_settings(app, &store.settings);
+        if lang_settle_round(&mut store.settings, kind, now, !due.is_empty(), &new_snapshots) {
+            save_settings(app, &store.settings);
+        }
     }
 }
