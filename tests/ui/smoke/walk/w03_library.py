@@ -193,7 +193,7 @@ SECTION = """\
       if (!nPrompts || !tabText.endsWith('(' + nPrompts + ')')) {
         out.errors.push('714: the Prompts tab does not end with the count (' + nPrompts + '): "' + tabText + '"');
       }
-      if (!headCount.classList.contains('hidden')) out.errors.push('714: the count in the library header is still visible');
+      if (headCount && !headCount.classList.contains('hidden')) out.errors.push('714: the count in the library header is still visible');
     }
     // A library row with an image attachment opens the same actions menu as any
     // other row: edit, edit image, duplicate ... delete, not just "open in editor".
@@ -232,7 +232,7 @@ SECTION = """\
           if (shown('editVideo')) out.errors.push('library image row: the menu offers Edit video for a picture');
           if (document.querySelector('.open-editor-pop:not(.hidden)')) out.errors.push('library image row: the old open-in-editor popup opened instead of the menu');
           window.__SMOKE_ARGS__ = [];
-          ctxMenu.querySelector('[data-act="editImage"]').click();
+          ctxMenu.querySelector('[data-act="editImage"]')?.click();
           await sleep(250);
           const openCall = (window.__SMOKE_ARGS__ || []).find((c) => c[0] === 'open_file_in_editor');
           if (!openCall || openCall[1].path !== imgPath) out.errors.push('library image row: Edit image did not open the attached file in the editor: ' + JSON.stringify(openCall));
@@ -610,7 +610,7 @@ SECTION = """\
         if (!window.__EXPORT_CALL__ || window.__EXPORT_CALL__.format !== 'txt') {
           out.errors.push('the library batch export did not call export_prompts with format "txt"');
         }
-        if (!Array.isArray(window.__EXPORT_CALL__.ids) || !window.__EXPORT_CALL__.ids.length) {
+        if (window.__EXPORT_CALL__ && (!Array.isArray(window.__EXPORT_CALL__.ids) || !window.__EXPORT_CALL__.ids.length)) {
           out.errors.push('the library batch export did not pass the selected ids');
         }
       }
