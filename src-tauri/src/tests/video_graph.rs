@@ -93,3 +93,20 @@ fn an_inserted_clip_is_padded_to_square_pixels_so_concat_accepts_it() {
     assert!(video.contains("pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,setpts=PTS-STARTPTS"), "{video}");
     verdict.unwrap().unwrap();
 }
+
+#[test]
+fn the_sound_of_a_video_overlay_fades_with_the_export() {
+    let source = serde_json::from_value(json!({"durationMs": 5000, "width": 640, "height": 480, "fps": 30})).unwrap();
+    let ops: Vec<EditOp> = serde_json::from_value(json!([
+        {"type": "fade", "inMs": 0, "outMs": 1000},
+        {
+            "type": "video", "startMs": 0, "endMs": 5000, "rect": {"x": 0, "y": 0, "w": 100, "h": 50},
+            "opacity": 100, "path": "C:/media/over.mp4", "videoDurationMs": 5000, "hasAudio": true, "volume": 100,
+        },
+    ])).unwrap();
+    let audio = build_graphs(&source, &ops, "mp4", "C:/fonts").unwrap().audio.expect("the overlay sound is mixed");
+    let fade = audio.find("afade=t=out").expect("the overlay sound fades out");
+    assert!(audio.find("amovie=").unwrap() < fade, "the fade follows the overlay chain: {audio}");
+    assert!(audio.find("volume=1.00").unwrap() < fade, "{audio}");
+    assert!(audio.ends_with("[aout]"), "{audio}");
+}

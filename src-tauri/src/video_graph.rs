@@ -899,7 +899,12 @@ fn audio_graph(
         let duration = secs(end - start);
         let gain = fixed(video.volume.unwrap_or_default().clamp(0.0, 200.0) / 100.0, 2);
         graph.push(format!("amovie='{path}'{loops}[{input}]"));
-        outs.push(graph.chain(&input, &format!("aresample=48000,aformat=channel_layouts=stereo,atrim=0:{duration},asetpts=PTS-STARTPTS,adelay={delay}|{delay},volume={gain}")));
+        let mut cur = graph.chain(&input, &format!("aresample=48000,aformat=channel_layouts=stereo,atrim=0:{duration},asetpts=PTS-STARTPTS,adelay={delay}|{delay},volume={gain}"));
+        // The stream starts at output time 0 (adelay), so the fade lines up with the picture's.
+        for filter in fade_filters(fade, timeline, "afade") {
+            cur = graph.chain(&cur, &filter);
+        }
+        outs.push(cur);
     }
 
     match outs.as_slice() {
