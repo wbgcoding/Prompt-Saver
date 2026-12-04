@@ -226,3 +226,19 @@ fn takeover_never_counts_a_locked_store_as_empty() {
     store.prompts.push(prompt_named("own"));
     assert!(!takeover_store_empty(&store));
 }
+
+// Adopting replaces data.db, so a prompt that only sits in the trash would be lost with it.
+#[test]
+fn takeover_counts_a_trashed_prompt_as_a_real_one() {
+    let mut store = Store {
+        prompts: Vec::new(),
+        trash: vec![prompt_named("own")],
+        settings: Settings::default(),
+        prompts_locked: false,
+        search_index: Default::default(),
+        written: Default::default(),
+    };
+    assert!(!takeover_store_empty(&store), "a trashed own prompt blocks the offer");
+    store.settings.example_prompt_ids = vec!["own".to_string()];
+    assert!(takeover_store_empty(&store), "a trashed seeded example does not");
+}
