@@ -230,6 +230,19 @@ pub(crate) fn validate_export_graph(graph: &str, allowed: &[PathBuf], allowed_te
             if base == "drawtext" && pairs.iter().enumerate().any(|(n, (k, _))| k.is_none() && n >= 2) {
                 return refuse("text file");
             }
+            // The font is read from a file as well, by key or as the first positional value: a
+            // network path there would make this machine contact a remote host.
+            if base == "drawtext"
+                && pairs.iter().enumerate().any(|(n, (k, v))| {
+                    let font = match k {
+                        Some(k) => k.trim().eq_ignore_ascii_case("fontfile"),
+                        None => n == 0,
+                    };
+                    font && crate::paths::is_network_path(v)
+                })
+            {
+                return refuse("network font file");
+            }
             // paletteuse can dump its search tree to any path (`debug_kdtree`, the sixth option); the
             // editor only sets `dither`.
             if base == "paletteuse"
