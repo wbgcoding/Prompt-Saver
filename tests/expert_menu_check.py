@@ -285,7 +285,8 @@ for title, kinds, _, _ in groups:
             group_of.setdefault(key, title)
 
 for kind, known in (("flags", all_flags), ("values", values),
-                    ("selects", selects), ("dropdowns", dropdowns), ("colors", colors)):
+                    ("selects", selects), ("dropdowns", dropdowns), ("paths", set(top_keys(paths_src))),
+                    ("colors", colors)):
     seen = set()
     for key in used.get(kind, []):
         if key not in known:
