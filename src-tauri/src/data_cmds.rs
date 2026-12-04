@@ -336,6 +336,7 @@ pub(crate) fn takeover_apply(app: AppHandle, state: State<'_, Db>, adopt: bool, 
             let fresh = load_store_without_sweeps(&app);
             end_session_if_vault_changed(&store.settings, &fresh.settings);
             *store = fresh;
+            mirror_minimize_to_tray(&store.settings);
         }
         drop(store);
         copied?;

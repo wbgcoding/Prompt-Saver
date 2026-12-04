@@ -9,9 +9,23 @@ static WATCHER_APP: Mutex<Option<AppHandle>> = Mutex::new(None);
 static WATCHER_HWND: AtomicIsize = AtomicIsize::new(0);
 // What the window procedure may not do itself: both jobs wait for the Db lock, and a window
 // procedure that blocks stalls every program that pastes from, or copies to, the clipboard.
+// A clipboard update carries the text the window procedure already read, so the worker never
+// reads the clipboard (which may hold something newer by then) and never waits on the store
+// for anything but its own settings and write.
 enum Job {
-    ClipUpdate,
+    ClipUpdate(String),
     Judge,
+}
+// Copy of the clipWatcher opt-in for the window procedure, which must not take the store lock
+// to ask. Refreshed on every settings load and write (see mirror_enabled).
+static CLIP_WATCH_ON: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn mirror_enabled(settings: &super::Settings) {
+    CLIP_WATCH_ON.store(settings.ui_flags.get("clipWatcher") == Some(&true), Ordering::Relaxed);
+}
+
+pub(crate) fn watch_enabled() -> bool {
+    CLIP_WATCH_ON.load(Ordering::Relaxed)
 }
 // The thread that runs those jobs once the store is free. Every queued job runs, in order.
 static WORKER: Mutex<Option<WorkQueue<Job>>> = Mutex::new(None);
@@ -251,24 +265,17 @@ pub(crate) fn should_store(text: &str, min: usize) -> bool {
     !super::looks_like_password(trimmed, super::CLIP_SECRET_MIN_LEN)
 }
 
-// `app` comes with the job (see start): a job still queued when stop() runs finds its app here
-// and runs to its end.
-fn on_clipboard_update(app: &AppHandle) {
+// The clipboard text of one update, or None when it is not inbox material: the watcher is off,
+// the text is our own promise, the source opted out, or there is no readable text of a sane
+// size. Runs in the window procedure, so it touches no lock the store shares.
+fn read_inbox_candidate() -> Option<String> {
+    if !watch_enabled() {
+        return None;
+    }
     // Our own delayed-rendering promise is never inbox material, and reading it would itself
     // trigger WM_RENDERFORMAT.
     if unsafe { GetClipboardOwner() } == WATCHER_HWND.load(Ordering::Acquire) {
-        return;
-    }
-    let (min, cap, enabled) = {
-        let state = app.state::<Db>();
-        let store = lock(&state);
-        let enabled = store.settings.ui_flags.get("clipWatcher") == Some(&true);
-        let min = ui_value(&store.settings, "clipMinChars") as usize;
-        let cap = clip_inbox_cap(&store.settings);
-        (min, cap, enabled)
-    };
-    if !enabled {
-        return;
+        return None;
     }
     // Honour the opt-out formats password managers set: a plain "present at all" marker
     // (KeePass, 1Password, ...) and Windows' own clipboard-history/cloud-sync opt-outs, where an
@@ -276,13 +283,13 @@ fn on_clipboard_update(app: &AppHandle) {
     unsafe {
         let excl = RegisterClipboardFormatW(crate::win_windows::to_wide_nul("ExcludeClipboardContentFromMonitorProcessing").as_ptr());
         if excl != 0 && IsClipboardFormatAvailable(excl) != 0 {
-            return;
+            return None;
         }
         for name in ["CanIncludeInClipboardHistory", "CanUploadToCloudClipboard"] {
             let fmt = RegisterClipboardFormatW(crate::win_windows::to_wide_nul(name).as_ptr());
             let available = fmt != 0 && IsClipboardFormatAvailable(fmt) != 0;
             if super::dword_format_excludes(available, read_dword_format(fmt)) {
-                return;
+                return None;
             }
         }
     }
@@ -291,17 +298,24 @@ fn on_clipboard_update(app: &AppHandle) {
     // busy) is left to the reader below, which has its own retry.
     if let Some(bytes) = clipboard_text_block_size() {
         if !text_block_within_limit(bytes) {
-            return;
+            return None;
         }
     }
     SELF_READ.store(true, Ordering::Release);
     let read = arboard::Clipboard::new().and_then(|mut c| c.get_text());
     SELF_READ.store(false, Ordering::Release);
-    let text = match read {
-        Ok(t) => t,
-        Err(_) => return,
+    read.ok()
+}
+
+// `app` comes with the job (see start): a job still queued when stop() runs finds its app here
+// and runs to its end. Only what needs the store happens here.
+fn on_clipboard_update(app: &AppHandle, text: &str) {
+    let (min, cap) = {
+        let state = app.state::<Db>();
+        let store = lock(&state);
+        (ui_value(&store.settings, "clipMinChars") as usize, clip_inbox_cap(&store.settings))
     };
-    if !should_store(&text, min) {
+    if !should_store(text, min) {
         return;
     }
     let trimmed = text.trim();
@@ -819,7 +833,9 @@ fn queue_job(job: Job) {
 unsafe extern "system" fn wndproc(hwnd: isize, msg: u32, w: usize, l: isize) -> isize {
     match msg {
         WM_CLIPBOARDUPDATE => {
-            queue_job(Job::ClipUpdate);
+            if let Some(text) = read_inbox_candidate() {
+                queue_job(Job::ClipUpdate(text));
+            }
             0
         }
         WM_RENDERFORMAT => {
@@ -886,7 +902,7 @@ pub fn start(app: AppHandle) {
     let job_app = app.clone();
     *WATCHER_APP.lock().unwrap_or_else(|e| e.into_inner()) = Some(app);
     match WorkQueue::spawn("psclip-worker", move |job| match job {
-        Job::ClipUpdate => on_clipboard_update(&job_app),
+        Job::ClipUpdate(text) => on_clipboard_update(&job_app, &text),
         Job::Judge => handle_judge(&job_app),
     }) {
         Ok(w) => *WORKER.lock().unwrap_or_else(|e| e.into_inner()) = Some(w),

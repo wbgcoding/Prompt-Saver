@@ -138,7 +138,7 @@ fn the_window_procedure_never_takes_the_store_lock_itself() {
     for direct in ["on_clipboard_update", "handle_judge", "lock(&", "app.state::<Db>"] {
         assert!(!proc_.contains(direct), "the window procedure calls {direct} itself");
     }
-    assert!(proc_.contains("queue_job(Job::ClipUpdate)") && proc_.contains("queue_job(Job::Judge)"));
+    assert!(proc_.contains("queue_job(Job::ClipUpdate(") && proc_.contains("queue_job(Job::Judge)"));
 }
 
 #[test]
@@ -197,4 +197,46 @@ fn queued_jobs_run_with_the_handle_the_worker_owns() {
     }
     let start = &src[src.find("pub fn start(").unwrap()..src.find("pub fn stop(").unwrap()];
     assert!(start.contains("let job_app = app.clone();") && start.contains("move |job|"), "the worker closure owns its handle");
+}
+
+// The window procedure decides from a copy of the opt-in, never from the store.
+#[test]
+fn the_watcher_opt_in_is_mirrored_for_the_window_procedure() {
+    let mut s = Settings::default();
+    clipwatch::mirror_enabled(&s);
+    assert!(!clipwatch::watch_enabled(), "off by default");
+    s.ui_flags.insert("clipWatcher".into(), true);
+    clipwatch::mirror_enabled(&s);
+    assert!(clipwatch::watch_enabled());
+    // Every settings load and write refreshes it together with the tray mirror.
+    s.ui_flags.insert("clipWatcher".into(), false);
+    mirror_minimize_to_tray(&s);
+    assert!(!clipwatch::watch_enabled());
+    s.ui_flags.insert("clipWatcher".into(), true);
+    mirror_minimize_to_tray(&s);
+    assert!(clipwatch::watch_enabled());
+    clipwatch::mirror_enabled(&Settings::default());
+}
+
+// The clipboard is read once, in the window procedure's step, so the worker applies the text of
+// the update it was queued for and never one that arrived later.
+#[test]
+fn the_clipboard_is_read_before_the_job_is_queued_not_by_the_worker() {
+    let src = source!("../clipwatch.rs");
+    let body_of = |head: &str| {
+        let at = src.find(head).unwrap_or_else(|| panic!("{head}"));
+        src[at..at + src[at..].find("\n}\n").unwrap()].to_string()
+    };
+    let worker = body_of("fn on_clipboard_update(");
+    for read in ["arboard", "GetClipboardOwner", "RegisterClipboardFormatW", "SELF_READ", "clipWatcher"] {
+        assert!(!worker.contains(read), "the worker job touches the clipboard or the opt-in via {read}");
+    }
+    let reader = body_of("fn read_inbox_candidate(");
+    for lock_use in ["lock(", "state::<Db>", "WATCHER_APP"] {
+        assert!(!reader.contains(lock_use), "the window procedure's read takes {lock_use}");
+    }
+    assert!(reader.contains("watch_enabled()") && reader.contains("arboard") && reader.contains("GetClipboardOwner"));
+    let proc_start = src.find("unsafe extern \"system\" fn wndproc").unwrap();
+    let proc_ = &src[proc_start..proc_start + src[proc_start..].find("\n}\n").unwrap()];
+    assert!(proc_.contains("read_inbox_candidate()"), "the update branch reads the text itself");
 }

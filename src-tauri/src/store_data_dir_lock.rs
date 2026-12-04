@@ -420,6 +420,7 @@ pub(crate) fn swap_in_fresh_store(db: &Db, build: impl FnOnce() -> Store) {
     let mut store = db.lock().unwrap_or_else(|e| e.into_inner());
     crate::vault::end_session_if_vault_changed(&store.settings, &fresh.settings);
     *store = fresh;
+    crate::store::mirror_minimize_to_tray(&store.settings);
 }
 
 // True while a takeover reload replaces the store; the write gates below refuse everything then.
