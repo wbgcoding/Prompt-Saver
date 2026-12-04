@@ -394,7 +394,10 @@ later(async () => {
   check(calls.length === 2, "with picture text search off nothing is asked");
 });
 
+// A section that awaits an answer nobody gives never reaches the verdict: the run then fails instead of passing silently.
+process.exitCode = 1;
 Promise.all(pending).then(() => {
   if (problems.length) { console.error("chain_editor_search_fixes_check FAILED:\n- " + problems.join("\n- ")); process.exit(1); }
   console.log("chain_editor_search_fixes_check: ok");
+  process.exitCode = 0;
 });

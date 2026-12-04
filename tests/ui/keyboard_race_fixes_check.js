@@ -391,7 +391,10 @@ later(async () => {
   check(shown.join() === "one,two,three", "a notice while visible shows at once");
 });
 
+// A section that awaits an answer nobody gives never reaches the verdict: the run then fails instead of passing silently.
+process.exitCode = 1;
 Promise.all(pending).then(() => {
   if (problems.length) { console.error("keyboard_race_fixes_check FAILED:\n" + problems.map((p) => "  - " + p).join("\n")); process.exit(1); }
   console.log("keyboard_race_fixes_check: ok");
+  process.exitCode = 0;
 });

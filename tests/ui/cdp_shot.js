@@ -11,6 +11,7 @@ const emulated = (features.length ? features : ["forced-colors=active"]).map((f)
   return { name, value };
 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+process.exitCode = 1; // a run that never reaches its end (silent browser, empty event loop) fails
 const port = 9300 + Math.floor(Math.random() * 600);
 
 async function main() {
@@ -40,9 +41,15 @@ async function main() {
         waiters.forEach((w) => w(msg));
       }
     };
+    // A browser that died or went silent rejects every open command, so the finally below ends its tree.
+    ws.onclose = () => {
+      for (const { rej } of pending.values()) rej(new Error("devtools socket closed"));
+      pending.clear();
+    };
     const send = (method, params = {}, sessionId) => new Promise((res, rej) => {
       const id = ++next;
-      pending.set(id, { res, rej });
+      const timer = setTimeout(() => { pending.delete(id); rej(new Error(`devtools ${method} timed out`)); }, 30000);
+      pending.set(id, { res: (v) => { clearTimeout(timer); res(v); }, rej: (e) => { clearTimeout(timer); rej(e); } });
       ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
     });
     const { targetId } = await send("Target.createTarget", { url: "about:blank" });
