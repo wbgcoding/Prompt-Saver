@@ -281,6 +281,9 @@ SECTION = """\
     await sleep(2400); // past the per-prompt copy cooldown (2000ms)
     window.__FIRE__('prompt-hotkey', 'p1');
     await sleep(300);
+    if (!calls().includes('open_var_window')) {
+      out.errors.push('the second hotkey fill-in never opened the standalone window, so the cancel check proved nothing');
+    }
     window.__FIRE__('vars-filled', null);
     await sleep(300);
     if (window.__LAST_COPY__ !== undefined) out.errors.push('a cancelled fill-in copied anyway');
@@ -313,6 +316,9 @@ SECTION = """\
       calls().length = 0;
       window.__FIRE__('prompt-hotkey', 'p2');
       await sleep(500);
+      if (!calls().includes('copy_text') && !calls().includes('copy_prompt')) {
+        out.errors.push('the hotkey with the paste option off did not copy, so the no-paste check proved nothing');
+      }
       if (calls().includes('paste_into_previous')) {
         out.errors.push('the prompt hotkey pasted although the option was just switched off');
       }

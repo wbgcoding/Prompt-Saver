@@ -524,15 +524,23 @@ SECTION = """\
         await sleep(300);
         const widthBefore552 = rescan552.getBoundingClientRect().width;
         const callsBefore552 = scanCalls552();
+        const t552 = performance.now();
         rescan552.click();
         await sleep(50);
         rescan552.click();
         await sleep(100);
         const widthDuring552 = rescan552.getBoundingClientRect().width;
-        await sleep(750);
-        if (!rescan552.classList.contains('is-busy')) out.errors.push('552: the Rescan button is not busy 900 ms after the click');
+        // The busy markers are read right after the short sleeps, far from the
+        // one second the ring lasts, so a slow timer cannot end the ring first.
+        if (!rescan552.classList.contains('is-busy')) out.errors.push('552: the Rescan button is not busy right after the click');
         if (rescan552.getAttribute('aria-busy') !== 'true') out.errors.push('552: the busy Rescan button has no aria-busy');
         if (!rescan552.querySelector('.btn-spinner')) out.errors.push('552: the Rescan button has no spinner element');
+        await sleep(750);
+        // The ring must still be on near the end of its second, but only judged
+        // while that second really has not run out on this machine's clock.
+        if (performance.now() - t552 < 950 && !rescan552.classList.contains('is-busy')) {
+          out.errors.push('552: the Rescan button stopped being busy before its second was up');
+        }
         await sleep(500);
         if (rescan552.classList.contains('is-busy')) out.errors.push('552: the Rescan button is still busy 1400 ms after the click');
         if (rescan552.hasAttribute('aria-busy')) out.errors.push('552: aria-busy stayed on after the scan');

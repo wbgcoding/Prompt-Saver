@@ -209,8 +209,11 @@ SECTION = """\
           const lib = document.getElementById('library');
           if (lib.classList.contains('hidden')) out.errors.push('a cleanup candidate does not open the library');
           if (sm.classList.contains('hidden')) out.errors.push('the statistics dialog was closed instead of stepped in front of');
-          if (Number(getComputedStyle(lib).zIndex) <= Number(getComputedStyle(sm).zIndex)) {
-            out.errors.push('the library opens behind the statistics dialog');
+          // The stacking layer is the settings overlay, not its stats body (z-index auto).
+          const libZ = Number(getComputedStyle(lib).zIndex);
+          const settingsZ = Number(getComputedStyle(document.getElementById('settings')).zIndex);
+          if (Number.isNaN(libZ) || Number.isNaN(settingsZ) || libZ <= settingsZ) {
+            out.errors.push('the library opens behind the statistics dialog (z ' + libZ + ' vs ' + settingsZ + ')');
           }
           document.getElementById('library-close').click();
           await sleep(150);
