@@ -55,7 +55,7 @@ fn the_settings_switch_follows_what_windows_backs() {
                     _ => Keep,
                 };
                 assert_eq!(
-                    effective_sync(owner, tm_disabled, setting_on),
+                    effective_sync(owner, tm_disabled, setting_on, true),
                     want,
                     "owner={owner:?} tm_disabled={tm_disabled} setting_on={setting_on}"
                 );
@@ -64,7 +64,21 @@ fn the_settings_switch_follows_what_windows_backs() {
     }
     // The case behind the rule: a boot turned the setting off, the person then enabled the
     // entry again in Task Manager.
-    assert_eq!(effective_sync(ThisExe, false, false), SettingOnAndRefresh);
+    assert_eq!(effective_sync(ThisExe, false, false, true), SettingOnAndRefresh);
+}
+
+#[test]
+fn demo_or_locked_settings_never_refresh_the_real_run_entry() {
+    use EffectiveSync::*;
+    use RegistryOwner::*;
+    // The real entry is ours and enabled while the stored setting is the in-memory default
+    // (off): turning it on and rewriting the value would drop the real start-minimized flag.
+    assert_eq!(effective_sync(ThisExe, false, false, false), Keep);
+    for owner in [Missing, ThisExe, Gone, OtherExe] {
+        for tm_disabled in [false, true] {
+            assert_ne!(effective_sync(owner, tm_disabled, false, false), SettingOnAndRefresh);
+        }
+    }
 }
 
 #[test]
