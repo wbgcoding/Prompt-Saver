@@ -22,6 +22,7 @@ ALLOW = {
         "sync-backup-failed: {e}", "sync-write-failed: {failed}", "too-large:{}",
         "sync-foreign-files:{list}|{more}",
         "view-full:{deficit}", "view-full", "invalid-exe", "export-not-found",
+        "too-large", "read-error", "bad-encoding", "voice-mic",
     ],
     "an export graph only this app's own UI builds; a refusal shows the generic export failure": [
         "export graph not allowed: {why}", "export graph not allowed: media file type",
@@ -52,7 +53,7 @@ ALLOW = {
         "the stored prompts are unreadable and cannot be rewritten",
         "the updated paths could not be saved",
         "could not open the file (ShellExecuteW code {code})",
-        "the loader ended without a result",
+        "the loader ended without a result", "the database could not be opened",
     ],
     "background save of editor state, the caller ignores the failure": [
         "db unavailable",
@@ -77,16 +78,18 @@ ALLOW = {
 }
 
 # Which Rust constructs produce an error string: Err("..".to_string()), Err(format!(".."..)),
-# ok_or("..") and the map_err forms of the same.
+# a bare Err("..") with a &'static str error type, ok_or("..") and the map_err forms of the same.
 LIT = r'"((?:[^"\\]|\\.)*)"'
 CONV = r"\s*\.(?:to_string|into|to_owned)\(\)"
 PATTERNS = [re.compile(p, re.S) for p in (
     r"Err\(\s*" + LIT + CONV + r"\s*\)",
     r"Err\(\s*format!\(\s*" + LIT,
+    r"Err\(\s*" + LIT + r"\s*\)",
     r"ok_or(?:_else)?\(\s*(?:\|\|\s*)?" + LIT + CONV,
     r"ok_or\(\s*" + LIT + r"\s*\)",
     r"map_err\(\s*\|[^|]*\|\s*" + LIT + CONV,
     r"map_err\(\s*\|[^|]*\|\s*format!\(\s*" + LIT,
+    r"map_err\(\s*\|[^|]*\|\s*" + LIT + r"\s*\)",
     # size_error() builds the "too large" refusal every import path returns.
     r"fn size_error\([^)]*\)\s*->\s*String\s*\{\s*format!\(\s*" + LIT,
 )]
