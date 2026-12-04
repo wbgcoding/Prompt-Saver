@@ -220,6 +220,7 @@ PROBE_OFF = """
       const id = kind + ':' + key;
       if (found[id] && !stays.has(id)) errs.push(id + ': still rendered with its parent switch off');
     }
+    for (const id of stays) if (!found[id]) errs.push(id + ': not rendered with the switches off');
   } catch (e) { errs.push('probe threw: ' + (e && e.stack || e)); }
   finish(errs);
 })();
