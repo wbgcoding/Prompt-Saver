@@ -127,16 +127,29 @@ VIDEO_PROBE_EDIT = """\
           document.dispatchEvent(new KeyboardEvent('keydown', { key: '+', ctrlKey: true, bubbles: true }));
           await sleep(20);
         }
-        const v = document.getElementById('ve-video');
+        const videoOrig473 = document.getElementById('ve-video');
+        let v = videoOrig473;
+        // The stub recording never decodes (its asset URL is not loadable), so
+        // the element reports no picture size. For this check only, a stand-in
+        // <video> that plays a tiny 16:9 clip shipped with the tests (same aspect
+        // as the stub probe) takes the original's place in the stage: the preview
+        // code looks the element up by id on every call, while the frame loop keeps
+        // driving the detached original, which is otherwise never touched.
+        if (v && !v.videoWidth) {
+          v = videoOrig473.cloneNode(false);
+          v.removeAttribute('src');
+          videoOrig473.replaceWith(v);
+          v.src = 'pan_probe.webm';
+          for (let i = 0; i < 100 && !v.videoWidth; i++) await sleep(50);
+        }
         if (readPct473() <= 100 || !v || !v.videoWidth) {
-          // No decoded video in this harness (or the zoom keys never reached
-          // above 100%): nothing to measure a picture box against, so this
-          // check is skipped rather than faked.
+          errs.push('473: the pan check could not run (zoom ' + readPct473() + '%, decoded picture width ' + (v ? v.videoWidth : 'no video element') + ')');
         } else {
+          // Middle button: a left press on an overlay would grab that overlay instead of the picture.
           const pan = (dx, dy) => {
-            stageVe.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 1, clientX: 0, clientY: 0 }));
-            stageVe.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, button: 0, pointerId: 1, clientX: dx, clientY: dy }));
-            stageVe.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerId: 1, clientX: dx, clientY: dy }));
+            stageVe.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 1, pointerId: 1, clientX: 0, clientY: 0 }));
+            stageVe.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, button: 1, pointerId: 1, clientX: dx, clientY: dy }));
+            stageVe.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 1, pointerId: 1, clientX: dx, clientY: dy }));
           };
           const pictureBox = () => {
             const videoRect = v.getBoundingClientRect();
@@ -169,6 +182,11 @@ VIDEO_PROBE_EDIT = """\
             errs.push('473: resetting the preview zoom left a stale transform on the video element');
           }
         }
+        // Whatever happened above, the original element goes back into the stage and
+        // the preview to its fit zoom, so the later checks start from the state they expect.
+        if (v !== videoOrig473) v.replaceWith(videoOrig473);
+        document.getElementById('ve-preview-zoom-reset')?.click();
+        await sleep(30);
       }
 
       // The video editor selects an overlay from its own list rather than by

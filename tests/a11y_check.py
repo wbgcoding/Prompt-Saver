@@ -7,18 +7,20 @@ real screen-reader pass (Windows Narrator against the timeline and the video
 export) is a separate, manual step -- this only catches what a static read of
 the markup and the JS that touches it can catch.
 
-Checks, over all nine windows (index, floating, folder, vars, snip, recbar,
-video, launcher, tray):
-  1. Every icon-only control has a name (same rule as tooltip_check.py, run
-     here against the four windows tooltip_check.py does not cover).
+Checks, over all eleven windows (index, floating, folder, vars, snip, recbar,
+video, launcher, tray, camera, manager):
+  1. Every icon-only control has a name (the rule of tooltip_check.py, run
+     here over exactly this window list).
   2. Every element known to carry a value (the timeline, its two trim
      handles, the two volume sliders, the background-jobs percent row) is
      wired to aria-valuenow somewhere in its window's own JS.
   3. Each window has role="status" or aria-live on exactly one element,
      static or set from JS -- never zero, never several talking at once.
-  4. Every popover/menu/modal that main.js or video.js shows and hides by
-     toggling "hidden" also has a matching trapTabWithin(...) call, so Tab
-     can never walk out of it while it is open.
+  4. Every dialog or menu of the main and video windows (static role="dialog"/
+     "menu" markup in index.html and video.html, and popovers the JS builds
+     with such a role) is reached by a trapTabWithin(...) call, directly, through
+     a variable or object field bound to it, or through the id list a
+     `for (const id of LIST)` loop traps, so Tab can never walk out of it.
   5. Every stylesheet a window loads is covered, directly or through a
      shared one, by a prefers-reduced-motion block.
 
@@ -34,12 +36,7 @@ sys.path.insert(0, str(REPO / "tests"))
 import tooltip_check as tc  # noqa: E402 -- reuses its button/name regexes
 from ui_sources import main_window_source, video_window_source  # noqa: E402
 
-WINDOWS = ["index", "floating", "folder", "vars", "snip", "recbar", "video", "launcher", "tray"]
-# tooltip_check.py's own PAGES already cover these five with its full button
-# scan; dynamic_button_findings() below already scans every ui/*.js file, so
-# only the remaining four static pages need a pass of the same button regex.
-TOOLTIP_COVERED = set(tc.PAGES)
-EXTRA_PAGES = [f"{w}.html" for w in WINDOWS if f"{w}.html" not in TOOLTIP_COVERED]
+WINDOWS = ["index", "floating", "folder", "vars", "snip", "recbar", "video", "launcher", "tray", "camera", "manager"]
 
 LINK_RE = re.compile(r'href="styles/([\w.-]+\.css)"')
 VALUE_TARGETS = {
@@ -63,21 +60,7 @@ SR_ONLY_RE = re.compile(r'class="[^"]*\bsr-only\b')
 
 
 def named_control_findings():
-    bad = []
-    for page in EXTRA_PAGES:
-        src = (REPO / "ui" / page).read_text(encoding="utf-8")
-        for m in tc.BUTTON.finditer(src):
-            attrs, body = m.group("attrs"), m.group("body")
-            words = tc.TAG.sub("", body).strip()
-            has_svg = "<svg" in body
-            if words or not has_svg:
-                continue
-            named = any(tc.attr(attrs, a) for a in
-                        ("title", "data-i18n-title", "aria-label", "data-i18n-aria", "data-i18n"))
-            if not named and not tc.named_at_runtime(tc.attr(attrs, "id")):
-                ident = tc.attr(attrs, "id") or tc.attr(attrs, "class") or "?"
-                bad.append(f"{page}: <button {ident}> shows only an icon and has no tooltip or name")
-    return bad
+    return tc.static_button_findings([f"{w}.html" for w in WINDOWS])
 
 
 def value_findings():
@@ -113,27 +96,64 @@ def live_region_findings():
     return bad
 
 
-# Popovers/modals main.js and video.js show and hide by toggling a "hidden"
-# class, matched against every container name that also appears inside a
-# trapTabWithin(...) call in the same file -- the same list the Tab-key
-# dispatcher already keys off, so a new popover added to one but not the
-# other is caught here instead of silently leaking Tab out of it.
-HIDDEN_TOGGLE_RE = re.compile(r'(\w+)\.classList\.(?:add|toggle)\(\s*"hidden"')
-TRAP_CALL_RE = re.compile(r'trapTabWithin\(\s*(\w+|\$\("[\w-]+"\))')
+# Dialogs and menus of the two scripted windows, in static markup (role="dialog"/"menu" on an
+# element with an id) or built by JS (setAttribute("role", ...)). Each must be trapped: a
+# trapTabWithin(...) call names it (by $("id"), getElementById or a variable bound to it), or
+# it sits in an id list that a `for (const id of LIST)` loop traps.
+TRAP_CALL_RE = re.compile(r'trapTabWithin\(((?:[^()]|\([^()]*\))*?),\s*\w+\)')
+STATIC_ROLE_RE = re.compile(r'<\w+\b[^>]*\bid="([\w-]+)"[^>]*\brole="(?:menu|dialog)"[^>]*>|'
+                            r'<\w+\b[^>]*\brole="(?:menu|dialog)"[^>]*\bid="([\w-]+)"[^>]*>')
+LOOP_TRAP_RE = re.compile(r'for\s*\(\s*const\s+(\w+)\s+of\s+(\w+)\s*\)[^\n]*trapTabWithin\(\s*\$\(\s*\1\s*\)')
+# Dialogs whose Tab handling lives somewhere this scan cannot follow, with the reason.
+TRAP_EXEMPT = {}
+
+
+def trap_args(src):
+    return " ".join(TRAP_CALL_RE.findall(src))
+
+
+def static_dialog_ids(html):
+    return [a or b for a, b in STATIC_ROLE_RE.findall(html)]
+
+
+def is_trapped(ident, src, args):
+    """True when a trapTabWithin call in src reaches the element with this id."""
+    q = re.escape(ident)
+    if re.search(rf'(?:\$|getElementById)\(\s*"{q}"\s*\)', args):
+        return True
+    # A variable bound to the element (`const x = $("id")`, passed as `x`) or a field of the
+    # object literal that declares it (`const modal = { root: $("id") }`, passed as `modal.root`).
+    for m in re.finditer(rf'(\w+)\s*([=:])\s*(?:\$|document\.getElementById)\(\s*"{q}"\s*\)', src):
+        name = m.group(1)
+        if m.group(2) == "=":
+            if re.search(rf'(?<![\w.\-"\'$]){name}(?![\w\-"\'(])', args):
+                return True
+            continue
+        owners = re.findall(r'(?:const|let|var)\s+(\w+)\s*=\s*\{', src[:m.start()])
+        if owners and re.search(rf'\b{owners[-1]}\.{name}\b', args):
+            return True
+    for m in LOOP_TRAP_RE.finditer(src):
+        lst = re.search(rf'\b{m.group(2)}\s*=\s*\[([^\]]*)\]', src)
+        if lst and f'"{ident}"' in lst.group(1):
+            return True
+    return False
 
 
 def focus_trap_findings():
     bad = []
-    for jsfile in ("main.js", "video.js"):
-        src = main_window_source() if jsfile == "main.js" else video_window_source() if jsfile == "video.js" else (REPO / "ui" / jsfile).read_text(encoding="utf-8")
-        trapped = set(TRAP_CALL_RE.findall(src))
-        # A container is "dialog-like" if its own declaration sets role="menu"/
-        # role="dialog" (static markup) or its JS variable is built with one of
-        # those roles (dynamic popovers such as movePop/tileFolderPop).
+    for jsfile, htmlfile in (("main.js", "index.html"), ("video.js", "video.html")):
+        src = main_window_source() if jsfile == "main.js" else video_window_source()
+        args = trap_args(src)
+        # JS-built dialogs: the variable is built with role menu/dialog (movePop, tileFolderPop, ...).
         dialog_vars = set(re.findall(r'(\w+)\.setAttribute\(\s*"role"\s*,\s*"(?:menu|dialog)"\s*\)', src))
         for var in dialog_vars:
-            if var not in trapped and f'$("{var}")' not in trapped:
+            if not re.search(rf'(?<![\w.]){var}\b', args):
                 bad.append(f"{jsfile}: '{var}' has role menu/dialog but no trapTabWithin(...) call traps Tab in it")
+        html = (REPO / "ui" / htmlfile).read_text(encoding="utf-8")
+        for ident in static_dialog_ids(html):
+            if ident in TRAP_EXEMPT or is_trapped(ident, src, args):
+                continue
+            bad.append(f"{htmlfile}: #{ident} has role menu/dialog but no trapTabWithin(...) call traps Tab in it")
     return bad
 
 
