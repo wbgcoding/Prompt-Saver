@@ -699,6 +699,56 @@ pub(crate) fn set_audio_muted(app: AppHandle, rstate: State<'_, RecordingState>,
 // through spawn_blocking.
 #[cfg(windows)]
 pub(crate) fn stop_recording_now(app: &AppHandle) -> Result<RecordingStoppedPayload, String> {
+    stop_recording_with(app, StopMode::Normal)
+}
+
+// Why a take is being stopped. A session end (logoff or shutdown) has no result dialog to
+// wait for, and the process is ended a moment after the window thread answers.
+#[cfg(windows)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum StopMode {
+    Normal,
+    SessionEnd,
+}
+
+// What happens after the encoder is closed, one step each, in the order the plan lists them.
+#[cfg(windows)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum StopStep {
+    HideOutline,
+    RestoreWindows,
+    Rearm,
+    TrayMenu,
+    EmitState,
+    Sweep,
+    // The result dialog takes over the take.
+    ShowResult,
+    // No dialog will ask: the take goes into the recordings folder as its Save would.
+    SaveTake,
+}
+
+// The order of the post-stop work. Every window step waits for the window thread, and during
+// a session end that thread is parked inside the session-end handler (global-shortcut's
+// rearm blocks on it), so there the take is saved first and only then does the window work
+// run; a save placed behind it would start only after the process had been told to end.
+#[cfg(windows)]
+pub(crate) fn stop_plan(mode: StopMode, result_dialog_available: bool) -> Vec<StopStep> {
+    use StopStep::*;
+    let window_work = [HideOutline, RestoreWindows, Rearm, TrayMenu, EmitState, Sweep];
+    match mode {
+        StopMode::SessionEnd => std::iter::once(SaveTake).chain(window_work).collect(),
+        StopMode::Normal => window_work.into_iter().chain(std::iter::once(if result_dialog_available { ShowResult } else { SaveTake })).collect(),
+    }
+}
+
+// The stop for a Windows session end: the take is saved before any window work (see stop_plan).
+#[cfg(windows)]
+pub(crate) fn stop_recording_for_session_end(app: &AppHandle) -> Result<RecordingStoppedPayload, String> {
+    stop_recording_with(app, StopMode::SessionEnd)
+}
+
+#[cfg(windows)]
+fn stop_recording_with(app: &AppHandle, mode: StopMode) -> Result<RecordingStoppedPayload, String> {
     let rstate = app.state::<RecordingState>();
     let session = {
         let mut guard = rstate.0.lock().unwrap_or_else(|e| e.into_inner());
@@ -721,10 +771,6 @@ pub(crate) fn stop_recording_now(app: &AppHandle) -> Result<RecordingStoppedPayl
     // the window thread, which sits in the session-end handler during a Windows
     // shutdown, and the file must be playable before the process is ended.
     let stopped = recording::stop(session);
-    // The outline window (region recordings only) goes on every end path,
-    // also when the stop failed.
-    hide_rec_outline(app);
-    restore_app_windows_after_recording(app);
     let (path, dropped, encode_error, mic_wav_path, canvas_note, crop_rect, canvas_size, resize_crop_at_ms) = stopped;
     // Stops the key-overlay hook, if running, and writes its sidecar.
     keylog::maybe_stop_and_write(&path);
@@ -751,21 +797,31 @@ pub(crate) fn stop_recording_now(app: &AppHandle) -> Result<RecordingStoppedPayl
     // The earlier parts wait for the result dialog's decision: registered before
     // the sweep below so it cannot take an old part.
     register_result_parts(&REC_RESULT_PARTS, &payload.path, &payload.parts);
-    // The stop/pause hotkeys and the tray's two extra rows go away the moment nothing is
-    // recording, on every end path (button, hotkey, auto-stop).
-    rearm_hotkeys(app);
-    apply_tray_menu(app);
-    emit_recording_state(app);
-    // Safe now: this recording is already gone from RecordingState, so a leftover cannot be
-    // the file that just finished.
-    sweep_recordings_and_notify(app);
-    // Mirrors the screenshot flow's "snip-captured": the recording bar is its own window, so
-    // the main window learns of the result through this event.
-    if crate::require_capture_tools_for(app).is_ok() {
-        reveal_main_for_result(app);
-        let _ = app.emit("recording-captured", payload.clone());
-    } else {
-        save_take_on_quit(app, &payload);
+    let result_dialog_available = mode == StopMode::Normal && crate::require_capture_tools_for(app).is_ok();
+    for step in stop_plan(mode, result_dialog_available) {
+        match step {
+            // The outline window (region recordings only) goes on every end path, also when
+            // the stop failed.
+            StopStep::HideOutline => hide_rec_outline(app),
+            StopStep::RestoreWindows => restore_app_windows_after_recording(app),
+            // The stop/pause hotkeys and the tray's two extra rows go away the moment nothing
+            // is recording, on every end path (button, hotkey, auto-stop).
+            StopStep::Rearm => {
+                rearm_hotkeys(app);
+            }
+            StopStep::TrayMenu => apply_tray_menu(app),
+            StopStep::EmitState => emit_recording_state(app),
+            // Safe after the state reads idle: this recording is already gone from
+            // RecordingState, so a leftover cannot be the file that just finished.
+            StopStep::Sweep => sweep_recordings_and_notify(app),
+            // Mirrors the screenshot flow's "snip-captured": the recording bar is its own
+            // window, so the main window learns of the result through this event.
+            StopStep::ShowResult => {
+                reveal_main_for_result(app);
+                let _ = app.emit("recording-captured", payload.clone());
+            }
+            StopStep::SaveTake => save_take_on_quit(app, &payload),
+        }
     }
     Ok(payload)
 }
