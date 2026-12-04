@@ -92,6 +92,7 @@ fn mux_mic_track_real_ffmpeg_produces_two_distinct_audio_streams_and_removes_the
 
 #[test]
 fn export_video_real_ffmpeg_lossless_trim_shortens_the_clip_via_stream_copy() {
+    let _gen = EXPORT_GEN_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let Some(ffmpeg) = test_ffmpeg() else { return };
     let dir = std::env::temp_dir().join(format!("ps-exporttest-trim-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
@@ -122,6 +123,7 @@ fn export_video_real_ffmpeg_lossless_trim_shortens_the_clip_via_stream_copy() {
 
 #[test]
 fn export_video_real_ffmpeg_crops_via_the_v_output_label() {
+    let _gen = EXPORT_GEN_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let Some(ffmpeg) = test_ffmpeg() else { return };
     let dir = std::env::temp_dir().join(format!("ps-exporttest-crop-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
@@ -151,6 +153,7 @@ fn export_video_real_ffmpeg_crops_via_the_v_output_label() {
 
 #[test]
 fn export_video_real_ffmpeg_scales_to_the_requested_dimensions() {
+    let _gen = EXPORT_GEN_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let Some(ffmpeg) = test_ffmpeg() else { return };
     let dir = std::env::temp_dir().join(format!("ps-exporttest-scale-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();

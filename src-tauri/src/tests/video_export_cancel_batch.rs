@@ -68,6 +68,7 @@ fn export_video_real_ffmpeg_a_rotated_inserted_clip_comes_out_portrait() {
 
 #[test]
 fn export_video_real_ffmpeg_cancel_leaves_no_destination_file() {
+    let _gen = EXPORT_GEN_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let Some(ffmpeg) = test_ffmpeg() else { return };
     let dir = std::env::temp_dir().join(format!("ps-exporttest-cancel-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
@@ -106,6 +107,7 @@ fn export_video_real_ffmpeg_cancel_leaves_no_destination_file() {
 // batch export (several generations running at once) relies on.
 #[test]
 fn export_video_cancelling_an_earlier_generation_does_not_cancel_a_later_one() {
+    let _gen = EXPORT_GEN_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let gen_a = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     let gen_b = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     video_export_cancelled().lock().unwrap_or_else(|e| e.into_inner()).insert(gen_a);
@@ -119,6 +121,7 @@ fn export_video_cancelling_an_earlier_generation_does_not_cancel_a_later_one() {
 // export has reserved later generations since.
 #[test]
 fn editor_cancel_targets_the_editor_generation_not_a_later_batch_one() {
+    let _gen = EXPORT_GEN_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let editor_gen = AtomicU64::new(0);
     let pending = AtomicBool::new(false);
     cancel_editor_export_in(&editor_gen, &pending);
@@ -140,6 +143,7 @@ fn editor_cancel_targets_the_editor_generation_not_a_later_batch_one() {
 // and the export, right after registering its generation, ends as cancelled.
 #[test]
 fn a_stop_before_the_export_registers_its_generation_cancels_it_on_registering() {
+    let _gen = EXPORT_GEN_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let editor_gen = AtomicU64::new(0);
     let pending = AtomicBool::new(false);
     cancel_editor_export_in(&editor_gen, &pending);
@@ -156,6 +160,7 @@ fn a_stop_before_the_export_registers_its_generation_cancels_it_on_registering()
 // consumed, export_video_blocking returns "cancelled" and leaves no file.
 #[test]
 fn export_video_real_ffmpeg_a_stop_pending_at_registration_ends_the_export_cancelled() {
+    let _gen = EXPORT_GEN_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let Some(ffmpeg) = test_ffmpeg() else { return };
     let dir = std::env::temp_dir().join(format!("ps-exporttest-pendingstop-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
@@ -191,6 +196,7 @@ fn export_video_real_ffmpeg_a_stop_pending_at_registration_ends_the_export_cance
 // not cancel the next export: the editor clears it first through clear_export_cancel.
 #[test]
 fn a_pending_stop_with_no_export_following_is_cleared_before_the_next_start() {
+    let _gen = EXPORT_GEN_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let editor_gen = AtomicU64::new(0);
     let pending = AtomicBool::new(false);
     cancel_editor_export_in(&editor_gen, &pending);
@@ -209,6 +215,7 @@ fn a_pending_stop_with_no_export_following_is_cleared_before_the_next_start() {
 // cancel a later export.
 #[test]
 fn a_stop_during_a_running_export_leaves_no_pending_mark() {
+    let _gen = EXPORT_GEN_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let editor_gen = AtomicU64::new(0);
     let pending = AtomicBool::new(false);
     let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
@@ -226,6 +233,7 @@ fn a_stop_during_a_running_export_leaves_no_pending_mark() {
 // rows must BOTH end up cancelled.
 #[test]
 fn cancel_all_exports_cancels_every_running_generation_not_just_the_latest() {
+    let _gen = EXPORT_GEN_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let _guard = BG_OPS_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let gen_a = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     let gen_b = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
@@ -250,6 +258,7 @@ fn cancel_all_exports_cancels_every_running_generation_not_just_the_latest() {
 
 #[test]
 fn cancel_all_exports_stops_a_batch_from_queuing_its_next_item() {
+    let _gen = EXPORT_GEN_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let _guard = BG_OPS_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     // The mark cancel_all_exports leaves is the newest generation; reserve one so that is ours.
     let mine = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
@@ -270,6 +279,7 @@ fn cancel_all_exports_stops_a_batch_from_queuing_its_next_item() {
 // per item: all three destination files must exist.
 #[test]
 fn batch_export_runs_every_job_and_produces_every_file() {
+    let _gen = EXPORT_GEN_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let Some(ffmpeg) = test_ffmpeg() else { return };
     let dir = std::env::temp_dir().join(format!("ps-batchtest-ok-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
@@ -310,6 +320,7 @@ fn batch_export_runs_every_job_and_produces_every_file() {
 // ok/failed count reflects exactly the one failure.
 #[test]
 fn batch_export_one_broken_source_does_not_stop_the_others() {
+    let _gen = EXPORT_GEN_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let Some(ffmpeg) = test_ffmpeg() else { return };
     let dir = std::env::temp_dir().join(format!("ps-batchtest-broken-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
@@ -355,6 +366,7 @@ fn copy_audio_arrives_from_the_frontend_by_name_and_defaults_to_all() {
 
 #[test]
 fn export_video_real_ffmpeg_copy_with_a_mic_track_leaves_one_audible_stream() {
+    let _gen = EXPORT_GEN_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let Some(ffmpeg) = test_ffmpeg() else { return };
     let dir = std::env::temp_dir().join(format!("ps-exporttest-micmix-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
