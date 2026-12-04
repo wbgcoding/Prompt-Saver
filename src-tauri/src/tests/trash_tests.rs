@@ -256,3 +256,17 @@ fn the_startup_trash_sweep_waits_while_the_settings_row_is_unreadable() {
     let sweep = src[guard..].find("sweep_trash(app, &mut store);").unwrap();
     assert!(sweep < 120, "the sweep call sits inside the guard");
 }
+
+#[test]
+fn a_purge_erases_the_history_of_gone_prompts_only() {
+    let with_id = |id: &str| Prompt { id: id.to_string(), ..Prompt::default() };
+    // "a" sits in the trash and also lives (a stale row, or a legacy entry sharing its id).
+    let live = vec![with_id("a")];
+    let trash = vec![with_id("a"), with_id("b")];
+    let ids = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    assert_eq!(ids_gone_for_good(&trash, &live, &ids(&["a", "b"])), ids(&["b"]));
+    assert_eq!(ids_gone_for_good(&trash, &live, &ids(&["b"])), ids(&["b"]));
+    assert!(ids_gone_for_good(&trash, &live, &ids(&["x"])).is_empty(), "an id in neither list");
+    // A stale row: the prompt is live again and no longer in the trash.
+    assert!(ids_gone_for_good(&[], &live, &ids(&["a"])).is_empty());
+}

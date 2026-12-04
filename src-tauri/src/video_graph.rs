@@ -670,7 +670,7 @@ fn video_timeline(graph: &mut Graph, timeline: &Timeline<'_>, mains: &[Range], s
             graph.push(format!("movie='{path}'[{input}]"));
             let turned = turned_movie(graph, input, clip.rot_quarters);
             let GraphSource { width: w, height: h, .. } = source;
-            graph.push(format!("[{turned}]fps={fps},scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=black,setpts=PTS-STARTPTS[{out}]"));
+            graph.push(format!("[{turned}]fps={fps},scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,setpts=PTS-STARTPTS[{out}]"));
             out
         }
     }).collect();
@@ -899,7 +899,12 @@ fn audio_graph(
         let duration = secs(end - start);
         let gain = fixed(video.volume.unwrap_or_default().clamp(0.0, 200.0) / 100.0, 2);
         graph.push(format!("amovie='{path}'{loops}[{input}]"));
-        outs.push(graph.chain(&input, &format!("aresample=48000,aformat=channel_layouts=stereo,atrim=0:{duration},asetpts=PTS-STARTPTS,adelay={delay}|{delay},volume={gain}")));
+        let mut cur = graph.chain(&input, &format!("aresample=48000,aformat=channel_layouts=stereo,atrim=0:{duration},asetpts=PTS-STARTPTS,adelay={delay}|{delay},volume={gain}"));
+        // The stream starts at output time 0 (adelay), so the fade lines up with the picture's.
+        for filter in fade_filters(fade, timeline, "afade") {
+            cur = graph.chain(&cur, &filter);
+        }
+        outs.push(cur);
     }
 
     match outs.as_slice() {
