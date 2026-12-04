@@ -28,6 +28,11 @@ model files in `<dir>/models` and pairs `<name>.wav` + `<name>.txt` (names start
 `<dir>/clips`, then run `WHISPER_EVAL_DIR=<dir> cargo test --lib whisper_eval -- --ignored --nocapture`
 (add `--release` for a usable speed). It prints the word error rate per model and language and needs no network.
 
+The Rust cases that write the real clipboard (a copy through `put_formatted`, `put_text_and_html` or the CLI
+`copy` command) are `#[ignore]`d with a reason, so a host `cargo test --lib` never replaces the user's clipboard.
+Run them on the VM with `cargo test --lib -- --ignored`. The check `every_real_clipboard_test_is_ignored`
+fails a test that takes `CLIPBOARD_TEST_LOCK` without the attribute.
+
 `cargo test` and `cargo clippy` create `src-tauri/target/debug/` (~4 GB). Delete it as
 soon as the run has been evaluated; only `target/release/` ships.
 

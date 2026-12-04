@@ -89,6 +89,7 @@ mod media_kind_probe;
 mod media_meta_export;
 mod video_overlay_export;
 mod video_export_cancel_batch;
+mod source_scan;
 mod video_graph;
 mod recording_audio_common;
 mod rec_state_limits;

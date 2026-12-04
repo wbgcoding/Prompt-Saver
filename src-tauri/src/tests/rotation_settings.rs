@@ -357,6 +357,7 @@ pub(super) static CLIPBOARD_TEST_LOCK: Mutex<()> = Mutex::new(());
 // only reads plain text must see precisely what a normal copy would give it.
 #[cfg(windows)]
 #[test]
+#[ignore = "writes the real clipboard; run on the VM with --ignored"]
 fn put_formatted_leaves_the_text_track_exactly_the_markdown_source() {
     let _guard = CLIPBOARD_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let text = "plain **not** rendered";

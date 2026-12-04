@@ -134,6 +134,7 @@ fn copy_reports_not_found_for_an_unknown_id() {
 }
 
 #[test]
+#[ignore = "writes the real clipboard; run on the VM with --ignored"]
 fn copy_never_changes_the_store() {
     let _clip = crate::tests::rotation_settings::CLIPBOARD_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut store = fixture_store();
