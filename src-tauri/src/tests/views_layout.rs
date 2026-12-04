@@ -274,8 +274,7 @@ fn copying_into_a_view_never_touches_a_second_view() {
     to_view.cols = 2;
     to_view.rows = 1;
     let ids: Vec<String> = vec!["a".to_string()];
-    let mut settings = Settings::default();
-    settings.views = vec![other_view, to_view];
+    let mut settings = Settings { views: vec![other_view, to_view], ..Settings::default() };
     let result = apply_view_batch_action(&mut settings, "addView", &ids, "work", "home", |_s| true);
     assert!(result.is_ok(), "{result:?}");
 

@@ -382,7 +382,7 @@ fn ocr_data_url_decode_accepts_a_picture_and_refuses_the_rest() {
     // decodes fine, so only the size ceiling can refuse it.
     let real = real_png_data_url();
     let mut png = data_url_bytes(&real);
-    while png.len() % 3 != 0 {
+    while !png.len().is_multiple_of(3) {
         png.push(0);
     }
     let oversized = format!("data:image/png;base64,{}{}", base64_encode(&png), "A".repeat(MAX_OCR_IMAGE_BYTES as usize));
