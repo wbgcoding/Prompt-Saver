@@ -263,18 +263,18 @@ SECTION = """\
         await sleep(80);
         if (!confirmModal.classList.contains('hidden')) out.errors.push('Tour: a background click opened a dialog');
         if (tourEl.classList.contains('hidden')) out.errors.push('Tour: a background click closed the tour');
-        // Escape skips at once and shows a toast with Undo. This is the block's one
-        // and only close -- a second open/close cycle in the same probe run has been
-        // observed to stall the headless browser's virtual clock, so the Undo click
-        // and the top-right Skip button are covered by inspection instead.
+        // Escape skips at once and shows a plain notice without Undo. This is the block's
+        // one and only close -- a second open/close cycle in the same probe run has been
+        // observed to stall the headless browser's virtual clock, so the top-right Skip
+        // button is covered by inspection instead.
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         await sleep(120);
         if (!confirmModal.classList.contains('hidden')) out.errors.push('Tour: Escape opened a confirm dialog');
         if (!tourEl.classList.contains('hidden')) out.errors.push('Tour: Escape did not close the tour');
         if (!window.__SMOKE_CALLS__.includes('set_state')) out.errors.push('Tour: Escape did not write tourSeen');
         const tourSkipToast = document.getElementById('toast');
-        if (!/Tour skipped|Einf.hrung .bersprungen/.test(tourSkipToast.textContent) || !tourSkipToast.querySelector('.toast-btn')) {
-          out.errors.push('Tour: Escape did not show the "Tour skipped" toast with an Undo button');
+        if (!/Tour skipped|Einf.hrung .bersprungen/.test(tourSkipToast.textContent) || tourSkipToast.querySelector('.toast-btn')) {
+          out.errors.push('Tour: Escape did not show the plain "Tour skipped" notice without Undo');
         }
       }
       document.getElementById('settings').classList.add('hidden');
