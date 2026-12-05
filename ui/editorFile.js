@@ -1,5 +1,5 @@
 // Editor attachments: image and file controls, previews and the native dialog guard.
-import { $, convertFileSrc, flag, ICON_FILE, ICON_PDF, invoke, modal, modalState, optFlag, PDF_EXT, t, toast } from "./core.js";
+import { $, convertFileSrc, flag, ICON_FILE, ICON_PDF, invoke, modal, modalState, optFlag, PDF_EXT, t } from "./core.js";
 import { ATTACH_PREVIEW_KB } from "./expertConfig.js";
 import { EXPERT_DROPDOWNS } from "./expertMenuRegistry.js";
 import { promptHotkeysOn, showHotkeyError } from "./hotkeys.js";

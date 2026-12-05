@@ -187,7 +187,8 @@ function bind() {
     if (!moveToFolderPop.classList.contains("hidden")) { trapTabWithin(moveToFolderPop, e); return; }
     const openEditorPop = captureUi?.openEditorPop;
     if (editorPopOpen()) { trapTabWithin(openEditorPop, e); return; }
-    if (ocrMenuOpen()) { trapTabWithin(captureUi.ocrMenuPop, e); return; }
+    const ocrMenuPop = captureUi?.ocrMenuPop;
+    if (ocrMenuOpen()) { trapTabWithin(ocrMenuPop, e); return; }
     if (!voicePop.classList.contains("hidden")) { trapTabWithin(voicePop, e); return; }
     if (captureOpen("rec-modal-more-pop")) { trapTabWithin($("rec-modal-more-pop"), e); return; }
     if (!$("import-menu-pop").classList.contains("hidden")) { trapTabWithin($("import-menu-pop"), e); return; }
