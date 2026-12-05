@@ -427,7 +427,7 @@ pub(super) async fn run_in_process_inner(app: &AppHandle, argv: Vec<String>, cwd
         .unwrap_or_else(|e| Err(e.to_string()));
         return match done {
             Ok(()) => {
-                let _ = tauri::Emitter::emit_to(app, "main", "store-synced", ());
+                let _ = tauri::Emitter::emit_to(app, "main", "store-synced", crate::StoreSyncRefresh::FULL);
                 (0, String::new(), String::new())
             }
             Err(e) => (3, String::new(), format!("{e}\n")),

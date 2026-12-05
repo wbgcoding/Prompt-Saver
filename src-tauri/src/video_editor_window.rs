@@ -272,7 +272,7 @@ pub(crate) async fn video_editor_add_tile(app: AppHandle, state: State<'_, Db>, 
     )
     .await?;
     // The main window holds its own copy of the grid.
-    let _ = app.emit_to("main", "store-synced", ());
+    let _ = app.emit_to("main", "store-synced", StoreSyncRefresh::FULL);
     Ok(prompt.id)
 }
 

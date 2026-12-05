@@ -4,13 +4,13 @@ import EN from "./i18n/en.js";
 import { FOLDER_SVG, trapTabWithin, blockNativeContextMenu } from "./floatShared.js";
 import { confirmDialog, infoDialog, dismissConfirm, initDialogs } from "./dialog.js";
 import { assignVarsWindowPending, varsWindowPending } from "./promptVars.js";
-import { $, applyBrand, appVersion, assignAppVersion, autoGrow, closeColorPop, colorPop, ctxEl, demoActive, errToast, flag, hideRestoringFocus, ICON_WARN, inputEl, invoke, LANG, libraryEl, listen, modal, prompts, setStatusText, settings, settingsEl, stateFlag, t, toast, wireColorPop } from "./core.js";
-import { assignTabDragBlockClick, bindViews, closeMiniMenu, closeViewModal, miniMenu, renderGrid, seedExamplesIfNeeded, switchToView, viewModal, viewOrder, wireNumPop, wireViews } from "./views.js";
+import { $, applyBrand, appVersion, assignAppVersion, autoGrow, closeColorPop, colorPop, ctxEl, demoActive, errToast, flag, gridEl, hideRestoringFocus, ICON_WARN, inputEl, invoke, LANG, libraryEl, listen, modal, prompts, setStatusText, settings, settingsEl, stateFlag, t, toast, wireColorPop } from "./core.js";
+import { assignTabDragBlockClick, bindViews, closeMiniMenu, closeViewModal, miniMenu, renderGrid, seedExamplesIfNeeded, switchToView, updateExamplesBanner, viewModal, viewOrder, wireNumPop, wireViews } from "./views.js";
 import { bindCopyFlow, onPromptHotkey, wireCopyFlow } from "./copyFlow.js";
-import { applyMissingFiles, fitAllTiles, fitCache, pollMissingFiles, wireTiles } from "./tiles.js";
-import { bindWindowChrome, closeLightbox, closeShortcutsModal, wireClearButtons, wireLightbox, wireTooltips, wireWindowControls } from "./windowChrome.js";
+import { applyMissingFiles, buildTile, fitAllTiles, fitCache, pollMissingFiles, wireTiles } from "./tiles.js";
+import { bindWindowChrome, closeLightbox, closeShortcutsModal, hideTileTip, wireClearButtons, wireLightbox, wireTooltips, wireWindowControls } from "./windowChrome.js";
 import { bindHelpView } from "./helpView.js";
-import { bindLibrary, hideLibrary, renderLibrary } from "./library.js";
+import { bindLibrary, hideLibrary, isArchived, renderLibrary } from "./library.js";
 import { closeTagManager, wireTags } from "./tags.js";
 import { bindJournal } from "./journal.js";
 import { applyTheme, applyTileStyle, bindTheme, closeThemeEditor, wireTheme } from "./theme.js";
@@ -24,7 +24,7 @@ import { bindManagement, bindStats, closeCompareView, wireManagement } from "./m
 import { closeWhisperModels } from "./whisperModels.js";
 import { bindDictation, closeLangsModal, closeVoicePop, voicePop, wireDictation } from "./dictation.js";
 import { bindEditor, restoreComposerDraft, saveComposerDraftNow, closeModal, confirmDiscardIfDirty, editPrompt, openModal, promptToModal, rebaseModalOnStored, setupDragDrop, wireEditor } from "./editor.js";
-import { cacheFloatingState, closeTileFolderPop, tileFolderPop, wireGridFolders } from "./gridFolders.js";
+import { buildFolderTile, cacheFloatingState, closeTileFolderPop, openTileFolderPop, tileFolderList, tileFolderPop, tileFolderPopId, wireGridFolders } from "./gridFolders.js";
 import { bgOpsPop, closeBgOpsPop, wireBgOps } from "./bgOps.js";
 import { bindTour, openTour, wireTour } from "./tour.js";
 import { bindGlobalSearch, closeGlobalSearch } from "./globalSearch.js";
@@ -338,14 +338,66 @@ function bind() {
     // fine until it is reopened.
     if (!$("settings-expert").classList.contains("hidden")) renderExpert();
   });
-  // The folder sync imported something behind this window: refetch instead of
-  // showing (and later saving back) a stale grid.
-  // A sync that imports several files announces each one; a burst is one refetch, not one per
-  // announcement.
+  // Combine a burst of sync events into one fetch. Settings changes and legacy
+  // events need the whole store, even when the burst also names individual prompts.
   let syncedTimer = 0;
-  const onStoreSynced = async () => {
+  let syncedWork = Promise.resolve();
+  let syncedFull = false;
+  const syncedIds = new Set();
+  const patchSyncedPrompts = async (ids) => {
+    const list = prompts;
+    const slots = new Map();
+    for (let i = 0; i < list.length; i++) {
+      if (ids.has(list[i].id)) slots.set(list[i].id, { index: i, old: list[i] });
+    }
+    if (slots.size !== ids.size) return false;
+    let rows;
     try {
-      await renderGrid();
+      rows = await invoke("get_prompts_by_ids", { ids: [...ids] });
+    } catch {
+      return false;
+    }
+    const byId = new Map(rows.map((p) => [p.id, p]));
+    // A delete, store swap or another edit can race the fetch. Validate before
+    // changing any row so a fallback never leaves the list half patched.
+    if (prompts !== list || byId.size !== slots.size) return false;
+    let archiveChanged = false;
+    const archiveOn = flag("archiveTag");
+    for (const [id, { index, old }] of slots) {
+      const saved = byId.get(id);
+      if (!saved || list[index] !== old) return false;
+      if (archiveOn && isArchived(saved) !== isArchived(old)) archiveChanged = true;
+    }
+    for (const [id, { index }] of slots) list[index] = byId.get(id);
+    if (archiveChanged) {
+      // Showing or hiding a tile changes the grid's overflow count too.
+      await renderGrid(true);
+    } else {
+      const folders = new Map(tileFolderList()
+        .filter((f) => f.members?.some((id) => ids.has(id)))
+        .map((f) => [f.id, f]));
+      let fit = false;
+      for (const tile of gridEl.querySelectorAll(".tile")) {
+        const saved = byId.get(tile.dataset.id);
+        const folder = folders.get(tile.dataset.folderId);
+        if (!saved && !folder) continue;
+        if (!fit) hideTileTip();
+        const next = saved ? buildTile(saved) : buildFolderTile(folder);
+        tile.replaceWith(next);
+        if (folder && tileFolderPopId === folder.id) {
+          closeTileFolderPop();
+          openTileFolderPop(folder, next);
+        }
+        fit = true;
+      }
+      if (fit) fitAllTiles();
+    }
+    if ((settings.example_prompt_ids || []).some((id) => ids.has(id))) await updateExamplesBanner();
+    return true;
+  };
+  const onStoreSynced = async (full, ids) => {
+    try {
+      if (full || !(await patchSyncedPrompts(ids))) await renderGrid();
     } finally {
       if (document.body.classList.contains("noflag-captureTools") === flag("captureTools")) {
         applyFlags();
@@ -355,9 +407,22 @@ function bind() {
       if (!libraryEl.classList.contains("hidden")) renderLibrary();
     }
   };
-  listen("store-synced", () => {
+  listen("store-synced", (e) => {
+    const payload = e?.payload;
+    if (payload?.full === false && Array.isArray(payload.ids) && payload.ids.length &&
+        payload.ids.every((id) => typeof id === "string" && id.length)) {
+      for (const id of payload.ids) syncedIds.add(id);
+    } else {
+      syncedFull = true;
+    }
     clearTimeout(syncedTimer);
-    syncedTimer = setTimeout(onStoreSynced, 120);
+    syncedTimer = setTimeout(() => {
+      const full = syncedFull;
+      const ids = new Set(syncedIds);
+      syncedFull = false;
+      syncedIds.clear();
+      syncedWork = syncedWork.then(() => onStoreSynced(full, ids)).catch(errToast);
+    }, 120);
   });
   // Pushed by the backend every few seconds instead of this window polling
   // missing_files on its own timer.

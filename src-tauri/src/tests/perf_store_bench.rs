@@ -144,3 +144,21 @@ fn perf_store_sync_write() {
 fn bench_sync_snapshot(prompts: &[Prompt]) -> Vec<Prompt> {
     sync_slim_prompts(prompts)
 }
+
+#[test]
+#[ignore = "timing probe, run by hand"]
+fn perf_store_slim_json() {
+    let prompts = bench_corpus(10_000);
+    let _ = slim_prompts(&prompts, None);
+    for _ in 0..5 {
+        let t = Instant::now();
+        let slim = slim_prompts(&prompts, None);
+        let slim_ms = ms(t);
+        let t = Instant::now();
+        let json = serde_json::to_vec(&slim).unwrap();
+        println!("PERF slim={slim_ms:.2} ms json={:.2} ms bytes={}", ms(t), json.len());
+        if let Ok(path) = std::env::var("PS_BENCH_JSON") {
+            fs::write(path, &json).unwrap();
+        }
+    }
+}

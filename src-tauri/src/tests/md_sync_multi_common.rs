@@ -20,6 +20,7 @@ pub(super) struct SyncInst {
     pub(super) db: Mutex<Store>,
     pub(super) dirty: AtomicBool,
     pub(super) replaced: Mutex<Vec<String>>,
+    refreshes: Mutex<Vec<(bool, Vec<String>)>>,
 }
 
 pub(super) struct RigHost<'a>(&'a SyncInst);
@@ -35,7 +36,9 @@ impl SyncRoundHost for RigHost<'_> {
             self.0.dirty.store(true, Ordering::SeqCst);
         }
     }
-    fn notify(&self) {}
+    fn notify(&self, refresh: StoreSyncRefresh<'_>) {
+        self.0.refreshes.lock().unwrap().push((refresh.full, refresh.ids.to_vec()));
+    }
 }
 
 impl SyncInst {
@@ -56,6 +59,7 @@ impl SyncInst {
             db: Mutex::new(store),
             dirty: AtomicBool::new(false),
             replaced: Mutex::new(Vec::new()),
+            refreshes: Mutex::new(Vec::new()),
         }
     }
 
@@ -218,6 +222,55 @@ impl Drop for Rig {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.dir);
     }
+}
+
+#[test]
+fn sync_refresh_fetches_one_changed_markdown_prompt_at_10000() {
+    let rig = Rig::new();
+    let id = "prompt-4200";
+    let path = rig.dir.join(format!("{id}.md"));
+    let (mut edited, mut placement) = {
+        let mut store = rig.a.lock();
+        store.prompts = (0..10_000).map(|i| Prompt {
+            id: format!("prompt-{i}"),
+            name: format!("Prompt {i}"),
+            text: "Original text".into(),
+            ..Default::default()
+        }).collect();
+        let view = &mut store.settings.views[0];
+        view.members.push(id.into());
+        view.layouts.entry(grid_key(view.cols, view.rows)).or_default().insert(id.into(), [0, 0]);
+        let prompt = store.prompts.iter().find(|p| p.id == id).unwrap().clone();
+        let placement = sync_placement_for(&prompt, &store.settings);
+        fs::write(&path, prompt_to_md(&prompt, &placement)).unwrap();
+        (prompt, placement)
+    };
+    for _ in 0..2 {
+        rig.a.poll(&rig.dir);
+    }
+    assert!(rig.a.refreshes.lock().unwrap().is_empty());
+
+    edited.text = "Edited in the Markdown folder".into();
+    fs::write(&path, prompt_to_md(&edited, &placement)).unwrap();
+    for _ in 0..2 {
+        rig.a.poll(&rig.dir);
+    }
+    let events = std::mem::take(&mut *rig.a.refreshes.lock().unwrap());
+    assert_eq!(events, vec![(false, vec![id.to_string()])]);
+    {
+        let store = rig.a.lock();
+        assert_eq!(store.prompts.len(), 10_000);
+        let fetched = slim_prompts_by_ids(&store.prompts, &events[0].1, None);
+        assert_eq!(fetched.len(), 1);
+        assert_eq!((&*fetched[0].id, &*fetched[0].text), (id, edited.text.as_str()));
+    }
+
+    placement.cell = "1,0".into();
+    fs::write(&path, prompt_to_md(&edited, &placement)).unwrap();
+    for _ in 0..2 {
+        rig.a.poll(&rig.dir);
+    }
+    assert_eq!(*rig.a.refreshes.lock().unwrap(), vec![(true, Vec::new())]);
 }
 
 impl Rig {

@@ -113,6 +113,7 @@
     "allow-delete-tile-folder",
     "allow-get-settings",
     "allow-get-state",
+    "allow-get-prompts-by-ids",
     "allow-prompt-image",
     "allow-secret-vault-status",
     "allow-secret-vault-unlock",
