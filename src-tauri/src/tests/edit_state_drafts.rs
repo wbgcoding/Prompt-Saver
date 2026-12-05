@@ -317,3 +317,41 @@ fn discard_editor_draft_if_is_a_no_op_when_no_draft_exists() {
     let count: i64 = conn.query_row("SELECT COUNT(*) FROM editor_drafts", [], |r| r.get(0)).unwrap();
     assert_eq!(count, 0);
 }
+
+#[test]
+fn composer_draft_is_sealed_and_lives_beside_the_editor_draft() {
+    let conn = editor_drafts_test_conn();
+    editor_draft_write(&conn, "p1", "Name", "Editor body", "[]", 100).unwrap();
+    composer_draft_write(&conn, "Half-typed composer text", 101).unwrap();
+    let raw: String = conn.query_row("SELECT text FROM editor_drafts WHERE id = 'composer'", [], |r| r.get(0)).unwrap();
+    assert!(!raw.contains("Half-typed"), "the composer draft must not hold the plaintext");
+    assert_eq!(composer_draft_read_with(&conn, true).as_deref(), Some("Half-typed composer text"));
+    // The editor draft is untouched by the composer row and the other way round.
+    assert_eq!(editor_draft_read(&conn).unwrap().text, "Editor body");
+    composer_draft_write(&conn, "Changed", 102).unwrap();
+    assert_eq!(composer_draft_read_with(&conn, true).as_deref(), Some("Changed"));
+    let rows: i64 = conn.query_row("SELECT COUNT(*) FROM editor_drafts", [], |r| r.get(0)).unwrap();
+    assert_eq!(rows, 2);
+}
+
+#[test]
+fn an_empty_composer_text_removes_the_draft() {
+    let conn = editor_drafts_test_conn();
+    composer_draft_write(&conn, "Something", 1).unwrap();
+    composer_draft_write(&conn, "  \n ", 2).unwrap();
+    assert!(composer_draft_read_with(&conn, true).is_none());
+    let rows: i64 = conn.query_row("SELECT COUNT(*) FROM editor_drafts WHERE id = 'composer'", [], |r| r.get(0)).unwrap();
+    assert_eq!(rows, 0);
+}
+
+#[test]
+fn an_undecryptable_composer_draft_is_dropped_only_when_healing() {
+    let conn = editor_drafts_test_conn();
+    conn.execute("INSERT INTO editor_drafts(id, prompt_id, name, text, variants, updated_at) VALUES('composer','','','enc:v1:AAAA','',5)", []).unwrap();
+    assert!(composer_draft_read_with(&conn, false).is_none());
+    let kept: i64 = conn.query_row("SELECT COUNT(*) FROM editor_drafts", [], |r| r.get(0)).unwrap();
+    assert_eq!(kept, 1, "a read-only instance never deletes");
+    assert!(composer_draft_read_with(&conn, true).is_none());
+    let left: i64 = conn.query_row("SELECT COUNT(*) FROM editor_drafts", [], |r| r.get(0)).unwrap();
+    assert_eq!(left, 0);
+}

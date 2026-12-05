@@ -500,6 +500,7 @@ const ORDERED_KEYS = {
   // global hotkey unregistered.
   set_hotkey_capture: () => "hotkey_capture",
   save_editor_draft: () => "draft",
+  save_composer_draft: () => "composer_draft",
   discard_editor_draft: () => "draft",
   set_active_view: () => "views",
   reorder_views: () => "views",

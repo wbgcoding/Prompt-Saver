@@ -417,6 +417,62 @@ pub(crate) async fn discard_editor_draft(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+// The composer's unsaved text, kept in its own editor_drafts row so a crash, power loss or forced
+// shutdown never loses it. Sealed like the editor draft; an empty text removes the row, so the
+// row exists exactly while the field holds text.
+const COMPOSER_DRAFT_ID: &str = "composer";
+
+pub(crate) fn composer_draft_write(conn: &Connection, text: &str, updated_at: i64) -> Result<(), String> {
+    if text.trim().is_empty() {
+        return conn
+            .execute("DELETE FROM editor_drafts WHERE id = ?1", params![COMPOSER_DRAFT_ID])
+            .map(|_| ())
+            .map_err(|e| e.to_string());
+    }
+    conn.execute(
+        "INSERT INTO editor_drafts(id, prompt_id, name, text, variants, updated_at) VALUES(?1,'','',?2,'',?3)
+         ON CONFLICT(id) DO UPDATE SET text=excluded.text, updated_at=excluded.updated_at",
+        params![COMPOSER_DRAFT_ID, enc_str(text), updated_at],
+    )
+    .map(|_| ())
+    .map_err(|e| e.to_string())
+}
+
+// `heal` false is the read-only instance's read: nothing is rewritten or deleted.
+pub(crate) fn composer_draft_read_with(conn: &Connection, heal: bool) -> Option<String> {
+    let (raw, updated_at): (String, i64) = conn
+        .query_row(
+            "SELECT text, updated_at FROM editor_drafts WHERE id = ?1",
+            params![COMPOSER_DRAFT_ID],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .ok()?;
+    let text = dec_str(&raw);
+    if text.is_empty() {
+        // Sealed on another account or machine: no draft to restore.
+        if heal {
+            let _ = conn.execute("DELETE FROM editor_drafts WHERE id = ?1", params![COMPOSER_DRAFT_ID]);
+        }
+        return None;
+    }
+    if heal && !raw.starts_with(ENC_PREFIX) {
+        let _ = composer_draft_write(conn, &text, updated_at);
+    }
+    Some(text)
+}
+
+#[tauri::command]
+pub(crate) async fn save_composer_draft(app: AppHandle, text: String) -> Result<(), String> {
+    let conn = db_conn_write(&app).ok_or_else(|| "db unavailable".to_string())?;
+    composer_draft_write(&conn, &text, (now_ms() / 1000) as i64)
+}
+
+#[tauri::command]
+pub(crate) async fn load_composer_draft(app: AppHandle) -> Result<Option<String>, String> {
+    let conn = db_conn(&app).ok_or_else(|| "db unavailable".to_string())?;
+    Ok(composer_draft_read_with(&conn, !data_dir_write_blocked_quiet()))
+}
+
 // Shared by delete_prompt and batch_prompts's "delete" branch: a draft outlives the modal
 // that wrote it, so it must not outlive its entry. `matches` decides on the draft's own prompt_id.
 pub(crate) fn discard_editor_draft_if(conn: &Connection, matches: impl Fn(&str) -> bool) {

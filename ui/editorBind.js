@@ -20,11 +20,13 @@ import { updateLenCounter, scheduleLenCounter, scheduleMdPreview, syncMdUi, sync
 import { loadHistory } from "./editorHistory.js";
 import { syncModalImageUi, withDialog, loadFilePreview, openFileCreate } from "./editorFile.js";
 import { rotationActive, rotationUiOn, renderRotateUi, renderRotateAutoBtn, renderRotateEntries, refreshRotateNext } from "./editorRotate.js";
+import { saveComposerDraftSoon } from "./editorDraft.js";
 
 export function bindEditor() {
   inputEl.addEventListener("input", () => {
     autoGrow(inputEl);
     saveBtn.disabled = !inputEl.value.trim();
+    saveComposerDraftSoon();
   });
   inputEl.addEventListener("keydown", (e) => {
     if (e.ctrlKey && e.key === "Enter" && !e.isComposing) { e.preventDefault(); startCreate(); }

@@ -402,3 +402,48 @@ window.__EDITOR_DRAFT_FIXTURE__ = {
 })();
 </script>
 """
+
+
+# The composer text survives a restart: a kept draft lands back in the empty
+# bottom field at boot, every edit is written shortly after typing stops, and
+# emptying the field (its clear button) removes the draft.
+COMPOSER_DRAFT_PROBE = """
+<script>
+window.__COMPOSER_DRAFT_FIXTURE__ = "Kept composer text\\nsecond line";
+(async () => {
+  const errs = [];
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  const writes = () => (window.__SMOKE_ARGS__ || []).filter((c) => c[0] === 'save_composer_draft').map((c) => c[1].text);
+  try {
+    const input = document.getElementById('input');
+    const save = document.getElementById('save');
+    let restored = false;
+    for (let i = 0; i < 40 && !restored; i++) { await sleep(150); restored = input.value === window.__COMPOSER_DRAFT_FIXTURE__; }
+    if (!restored) errs.push('the kept composer text was not restored at boot: ' + JSON.stringify(input.value));
+    if (save.disabled) errs.push('the save button stays disabled for a restored composer text');
+    if (writes().length) errs.push('restoring the composer text wrote it straight back: ' + JSON.stringify(writes()));
+
+    input.value = 'Edited composer text';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await sleep(100);
+    if (writes().length) errs.push('the composer draft was written before typing paused');
+    let last = null;
+    for (let i = 0; i < 20 && last !== 'Edited composer text'; i++) { await sleep(100); last = writes().slice(-1)[0]; }
+    if (last !== 'Edited composer text') errs.push('an edit was not saved as the composer draft: ' + JSON.stringify(writes()));
+
+    const clear = input.parentNode.querySelector('.clear-btn');
+    if (!clear) errs.push('the composer has no clear button');
+    else {
+      clear.click();
+      let gone = false;
+      for (let i = 0; i < 20 && !gone; i++) { await sleep(100); gone = writes().slice(-1)[0] === ''; }
+      if (!gone) errs.push('clearing the composer did not remove the draft: ' + JSON.stringify(writes()));
+    }
+  } catch (e) { errs.push('composer probe: ' + e.message); }
+  const pre = document.createElement('pre');
+  pre.id = 'SMOKE';
+  pre.textContent = JSON.stringify(errs);
+  document.body.appendChild(pre);
+})();
+</script>
+"""

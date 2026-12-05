@@ -432,6 +432,8 @@ pub fn run() {
             drafts::save_editor_draft,
             drafts::load_editor_draft,
             drafts::discard_editor_draft,
+            drafts::save_composer_draft,
+            drafts::load_composer_draft,
             main_window::open_repo,
             main_window::third_party_notices,
             main_window::set_ui_zoom,

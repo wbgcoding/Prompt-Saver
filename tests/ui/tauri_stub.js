@@ -1093,6 +1093,8 @@ const RESULTS = {
   // the ordinary startup chain never shows the restore dialog by surprise.
   load_editor_draft: () => window.__EDITOR_DRAFT_FIXTURE__ || null,
   save_editor_draft: () => null,
+  save_composer_draft: () => null,
+  load_composer_draft: () => window.__COMPOSER_DRAFT_FIXTURE__ || null,
   discard_editor_draft: () => null,
   // A release body in the shape GitHub delivers it, so the changelog popup has real
   // Markdown to render (heading, wrapped paragraph, table, bullets, bold, code, link).

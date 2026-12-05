@@ -1,5 +1,5 @@
 // Editor draft: the crash-recovery autosave of the open editor's text side.
-import { invoke, modal, modalState } from "./core.js";
+import { invoke, modal, modalState, inputEl, saveBtn, autoGrow } from "./core.js";
 import { EDITOR_DRAFT_SECS } from "./copyDefaults.js";
 import { rotationActive, rotationUiOn } from "./editorRotate.js";
 
@@ -59,4 +59,34 @@ export function armDraftAutosave() {
 export function disarmDraftAutosave() {
   if (draftTimer) { clearInterval(draftTimer); draftTimer = null; }
   draftLastSaved = null;
+}
+
+// Composer draft: the text in the bottom input survives a crash or power loss. Every edit is
+// written shortly after typing stops (and at once when the window hides); the row is removed
+// when the field is emptied, by the user or by a successful save of the prompt it became.
+const COMPOSER_DRAFT_DELAY_MS = 300;
+let composerTimer = null;
+let composerLastSaved = null;
+
+export function saveComposerDraftNow() {
+  if (composerTimer) { clearTimeout(composerTimer); composerTimer = null; }
+  const text = inputEl.value.trim() ? inputEl.value : "";
+  if (text === composerLastSaved) return Promise.resolve();
+  composerLastSaved = text;
+  return invoke("save_composer_draft", { text }).catch(() => { composerLastSaved = null; });
+}
+
+export function saveComposerDraftSoon() {
+  if (composerTimer) clearTimeout(composerTimer);
+  composerTimer = setTimeout(saveComposerDraftNow, COMPOSER_DRAFT_DELAY_MS);
+}
+
+// Boot: put a kept composer text back, unless something (a CLI hand-off) already filled the field.
+export async function restoreComposerDraft() {
+  const text = await invoke("load_composer_draft").catch(() => null);
+  composerLastSaved = text || "";
+  if (!text || inputEl.value) return;
+  inputEl.value = text;
+  autoGrow(inputEl);
+  saveBtn.disabled = !text.trim();
 }

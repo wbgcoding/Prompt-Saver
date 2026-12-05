@@ -15,7 +15,7 @@ import { maybeDupImportToast, maybeShowSimilarHint } from "./management.js";
 import { closeColorDotPop } from "./colorDot.js";
 import { modalSession, modalInitial, bumpModalSession, assignModalInitial, assignColorsExpanded, assignMdEditing, assignMdLastText, assignVarsRevealed } from "./editorKernel.js";
 import { renderSwatches, updateCaptionPreview, modalSnapshot } from "./editorFields.js";
-import { discardEditorDraft, armDraftAutosave, disarmDraftAutosave } from "./editorDraft.js";
+import { discardEditorDraft, armDraftAutosave, disarmDraftAutosave, saveComposerDraftNow } from "./editorDraft.js";
 import { updateSecretToggleUi, ensureSecretVaultUnlocked } from "./editorVault.js";
 import { setNotesOpen, focusModalText } from "./editorMd.js";
 import { syncModalImageUi } from "./editorFile.js";
@@ -255,6 +255,7 @@ export async function confirmModal() {
         inputEl.value = "";
         autoGrow(inputEl);
         saveBtn.disabled = true;
+        saveComposerDraftNow();
       }
     } else if (modalState.mode === "image-create" || modalState.mode === "file-create") {
       // The name doubles as the copy text when shown as text.

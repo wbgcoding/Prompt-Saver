@@ -23,7 +23,7 @@ import { assignCurrentDataDir, assignDefaultSyncDir, assignPersistFailures, assi
 import { bindManagement, bindStats, closeCompareView, wireManagement } from "./management.js";
 import { closeWhisperModels } from "./whisperModels.js";
 import { bindDictation, closeLangsModal, closeVoicePop, voicePop, wireDictation } from "./dictation.js";
-import { bindEditor, closeModal, confirmDiscardIfDirty, editPrompt, openModal, promptToModal, rebaseModalOnStored, setupDragDrop, wireEditor } from "./editor.js";
+import { bindEditor, restoreComposerDraft, saveComposerDraftNow, closeModal, confirmDiscardIfDirty, editPrompt, openModal, promptToModal, rebaseModalOnStored, setupDragDrop, wireEditor } from "./editor.js";
 import { cacheFloatingState, closeTileFolderPop, tileFolderPop, wireGridFolders } from "./gridFolders.js";
 import { bgOpsPop, closeBgOpsPop, wireBgOps } from "./bgOps.js";
 import { bindTour, openTour, wireTour } from "./tour.js";
@@ -551,6 +551,10 @@ async function init() {
     // Mic devices, the whisper catalog, the dictation languages and voice_support are not asked
     // here: expertMenuLive.js fetches them on first use (see ensureVoiceInfo).
     applyTileStyle();
+    await runGuarded(restoreComposerDraft);
+    // A hiding or closing window writes a pending composer edit at once instead of after the delay.
+    window.addEventListener("pagehide", () => { saveComposerDraftNow(); });
+    document.addEventListener("visibilitychange", () => { if (document.hidden) saveComposerDraftNow(); });
     autoGrow(inputEl);
     inputEl.focus();
     pollMissingFiles(); // this window's own first check - the ambient refresh below is a pushed event, not a timer

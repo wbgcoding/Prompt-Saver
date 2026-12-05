@@ -86,6 +86,8 @@
     "allow-save-editor-draft",
     "allow-load-editor-draft",
     "allow-discard-editor-draft",
+    "allow-save-composer-draft",
+    "allow-load-composer-draft",
     "allow-open-repo",
     "allow-third-party-notices",
     "allow-set-ui-zoom",
