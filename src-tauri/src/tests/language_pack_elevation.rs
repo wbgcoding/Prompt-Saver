@@ -269,3 +269,21 @@ fn elevation_required_listing_failure_is_told_apart_from_other_failures() {
 fn the_listing_script_checks_the_real_elevation_hresult() {
     assert_eq!(ocr::ELEVATION_REQUIRED_HRESULT, -2_147_024_156);
 }
+
+// The PowerShell child answers in the console code page unless told otherwise; the output is
+// decoded as UTF-8, so an umlaut in a message (or in a language name) turned into U+FFFD.
+#[cfg(windows)]
+#[test]
+fn powershell_output_keeps_umlauts_on_stdout_and_stderr() {
+    let out = ocr::run_powershell_command("Write-Output ('erh' + [char]0xF6 + 'hte')").unwrap();
+    assert_eq!(out.trim(), "erh\u{f6}hte");
+    let err = ocr::run_powershell_command("[Console]::Error.WriteLine('Rechte f' + [char]0xFC + 'r M' + [char]0xE4 + 'rz'); exit 3").unwrap_err();
+    assert_eq!(err, "Rechte f\u{fc}r M\u{e4}rz");
+}
+
+// A listing refusal whose umlaut was already lost to a wrong decode is still the expected state.
+#[cfg(windows)]
+#[test]
+fn elevation_required_listing_failure_survives_a_lost_umlaut() {
+    assert!(ocr::caps_failure_is_elevation_required("Get-WindowsCapability : Der angeforderte Vorgang erfordert erh\u{fffd}hte Rechte."));
+}

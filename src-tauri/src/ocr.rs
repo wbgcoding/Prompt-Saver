@@ -360,10 +360,11 @@ pub(super) const CAPS_ELEVATION_MARKER: &str = "capability listing requires elev
 
 // Whether a listing failure is just "this account may not run the query": the script's own marker,
 // the HRESULT, or the message in the languages Windows words it in (English and German; a text in
-// another language falls to the generic logged failure, which is harmless).
+// another language falls to the generic logged failure, which is harmless). The German words
+// are also matched with a replacement character for the umlaut, in case a text was decoded wrongly.
 pub(super) fn caps_failure_is_elevation_required(raw: &str) -> bool {
     let low = raw.to_lowercase();
-    ["0x800702e4", "requires elevation", "elevated rights", "erhöhte rechte", "erhöhten rechten"]
+    ["0x800702e4", "requires elevation", "elevated rights", "erhöhte rechte", "erhöhten rechten", "erh\u{fffd}hte rechte", "erh\u{fffd}hten rechten"]
         .iter()
         .any(|needle| low.contains(needle))
 }
@@ -399,12 +400,17 @@ pub(super) fn caps_from_json(kind: CapKind, output: &str) -> Result<Vec<OcrCap>,
     Ok(out)
 }
 
+// PowerShell writes in the console code page (OEM 850 on a German system) unless told otherwise,
+// and the output is read as UTF-8: this line, ahead of every script, makes the two agree so a
+// message or language name keeps its umlauts. No BOM, which would land in the first line read.
+pub(super) const PS_UTF8_PRELUDE: &str = "[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); ";
+
 // Runs a PowerShell command with no visible window and returns its stdout. The working
 // directory is our own always-writable one, not the inherited one: DISM's "could not set
 // the current directory" failure had nothing to do with the query itself.
-fn run_powershell_command(script: &str) -> Result<String, String> {
+pub(super) fn run_powershell_command(script: &str) -> Result<String, String> {
     let mut cmd = std::process::Command::new(super::webview2::powershell_exe());
-    cmd.args(["-NoProfile", "-NonInteractive", "-Command", script])
+    cmd.args(["-NoProfile", "-NonInteractive", "-Command", &format!("{PS_UTF8_PRELUDE}{script}")])
         .current_dir(dism_temp_dir())
         .creation_flags(super::CREATE_NO_WINDOW);
     run_with_deadline(cmd, POWERSHELL_DEADLINE)
