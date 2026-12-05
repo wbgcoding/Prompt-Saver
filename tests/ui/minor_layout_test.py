@@ -1,6 +1,7 @@
 """Small layout and count guards on the main window, one probe each.
 
 Boots the real index.html against tests/ui/tauri_stub.js in headless Chromium and checks:
+  * global search: pin and delete buttons of the recent rows are lit and at least 32 px,
   * library tab counts: an archived prompt hidden by the archive toggle counts neither
     in the shown number nor in the total ("12", never "12 of 13"),
   * copy history at the 680 px minimum window: the tag chip row is one line that
@@ -577,10 +578,60 @@ TRAY_FIT = """
 </script>
 """
 
+# Global search: the pin and delete buttons of the recent and pinned rows are lit at rest and
+# at least 32 px square.
+GS_BUTTONS = """
+<script>
+(async () => {""" + COMMON + """
+  try {
+    await until(() => document.querySelectorAll('#grid .tile').length > 3);
+    await sleep(400);
+    const open = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
+    const run = async (term) => {
+      open();
+      await sleep(150);
+      const inp = $('gs-input');
+      inp.value = term;
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      await sleep(200);
+      inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      await sleep(150);
+    };
+    await run('Prompt 1');
+    await run('Prompt 2');
+    open();
+    await sleep(250);
+    const first = document.querySelector('#gs-results .gs-recent-row .search-suggest-pin');
+    if (!first) { errs.push('gs: no pin button on a recent row'); }
+    else {
+      first.click();
+      await sleep(250);
+    }
+    const rows = [...document.querySelectorAll('#gs-results .gs-recent-row')];
+    info.push('rows ' + rows.length + ' pinned ' + rows.filter((r) => r.dataset.pinned === '1').length);
+    if (rows.length < 2 || !rows.some((r) => r.dataset.pinned === '1')) errs.push('gs: expected a pinned and a recent row');
+    for (const r of rows) {
+      for (const sel of ['.search-suggest-pin', '.search-suggest-del']) {
+        const b = r.querySelector(sel);
+        if (!b) { errs.push('gs: row "' + r.dataset.term + '" lacks ' + sel); continue; }
+        const q = b.getBoundingClientRect();
+        info.push(sel + ' ' + Math.round(q.width) + 'x' + Math.round(q.height) + ' op ' + getComputedStyle(b).opacity);
+        if (q.width < 32 || q.height < 32) errs.push('gs: ' + sel + ' is ' + Math.round(q.width) + 'x' + Math.round(q.height) + ', under 32 px');
+        if (getComputedStyle(b).opacity !== '1') errs.push('gs: ' + sel + ' is hidden at rest');
+      }
+    }
+  } catch (e) { errs.push('probe: ' + e.message); }
+  finish();
+})();
+</script>
+"""
+
 # (name, probe, width, height, UI language)
 CASES = (
     ("tag-manager", TAG_MANAGER, MIN_W, 800, "de"),
     ("counts", COUNTS, 1000, 800, "en"),
+    ("gs-buttons", GS_BUTTONS, 1000, 800, "en"),
+    ("gs-buttons-de", GS_BUTTONS, 1000, 800, "de"),
     ("expert-strip", EXPERT_STRIP, MIN_W, 800, "de"),
     ("expert-search", EXPERT_SEARCH, MIN_W, 800, "de"),
     ("about", ABOUT, MIN_W, 800, "en"),

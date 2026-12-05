@@ -426,17 +426,17 @@
 /* Per-entry remove button: appears on row hover, reddens on its own hover. */
 .search-suggest-del {
   flex: 0 0 auto;
-  margin-right: 6px;
-  width: 20px;
-  height: 20px;
+  margin-right: 2px;
+  width: 34px;
+  height: 34px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border: none;
-  border-radius: 5px;
+  border-radius: 7px;
   background: transparent;
   color: var(--muted);
-  font-size: 1.14285714rem;
+  font-size: 1.71428571rem;
   line-height: 1;
   cursor: pointer;
   transition: opacity var(--transition), color var(--transition), background var(--transition);
@@ -446,14 +446,14 @@
 .search-suggest-pin {
   flex: 0 0 auto;
   margin-left: auto;
-  margin-right: 2px;
-  width: 20px;
-  height: 20px;
+  margin-right: 0;
+  width: 34px;
+  height: 34px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border: none;
-  border-radius: 5px;
+  border-radius: 7px;
   background: transparent;
   color: var(--muted);
   cursor: pointer;
@@ -461,6 +461,10 @@
 }
 .search-suggest-pin:hover { color: var(--accent); background: var(--surface); }
 .search-suggest-item[data-pinned="1"] .search-suggest-pin { color: var(--accent); }
+/* Pin icon and, in the global search overlay (short list), lit at rest instead of on hover only. */
+.search-suggest-pin svg { width: 18px; height: 18px; }
+.gs-recent-row .search-suggest-pin,
+.gs-recent-row .search-suggest-del { opacity: 1; pointer-events: auto; }
 .search-suggest-item[data-pinned="1"] .search-suggest-text { flex: 0 1 auto; }
 .search-suggest-tags {
   flex: 1 1 auto;
