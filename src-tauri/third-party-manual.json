@@ -18,7 +18,14 @@
     "version": "1.8.3 (built in through the whisper-rs-sys crate)",
     "license": "MIT",
     "licenseId": "MIT",
-    "note": "Compiled into the executable as the local speech recognition engine (CPU only, no network). Source: https://github.com/ggml-org/whisper.cpp"
+    "note": "Compiled into the executable for local speech recognition on the processor or an optional Vulkan graphics card. Source: https://github.com/ggml-org/whisper.cpp"
+  },
+  {
+    "name": "Khronos Vulkan Headers and Vulkan-Hpp",
+    "version": "provided by the Vulkan SDK",
+    "license": "Apache-2.0 OR MIT",
+    "licenseId": "MIT",
+    "note": "The Vulkan backend uses headers and inline code from the Khronos Group. Copyright 2015-2026 The Khronos Group Inc. Sources: https://github.com/KhronosGroup/Vulkan-Headers and https://github.com/KhronosGroup/Vulkan-Hpp"
   },
   {
     "name": "Whisper speech models",

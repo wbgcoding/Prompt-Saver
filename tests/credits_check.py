@@ -18,6 +18,7 @@ or bundles from outside needs a row:
   - SQLite: rusqlite built with its "bundled" feature
   - FFmpeg: ffmpeg.exe in the installer resources or the consented download
   - whisper.cpp: the whisper-rs crate linked in
+  - Khronos Vulkan Headers and Vulkan-Hpp: the Vulkan feature of whisper-rs
   - Whisper models and Silero VAD: the consented model downloads in the sources
   - every bundle resource and every embedded .dll/.exe must belong to a row
 """
@@ -96,6 +97,7 @@ def main():
         "SQLite": bool(re.search(r'^rusqlite\s*=.*"bundled"', cargo_toml, re.M)) and "rusqlite" in crates,
         "FFmpeg": "ffmpeg.exe" in resources or "codexffmpeg/releases/download" in sources,
         "whisper.cpp": bool(re.search(r'^whisper-rs\s*=.*optional', cargo_toml, re.M)) and "whisper-rs" in crates,
+        "Khronos Vulkan Headers and Vulkan-Hpp": bool(re.search(r'^whisper\s*=.*"whisper-rs/vulkan"', cargo_toml, re.M)),
         "Whisper speech models": "huggingface.co/ggerganov/whisper.cpp/resolve" in sources,
         "Silero VAD": "huggingface.co/ggml-org/whisper-vad/resolve" in sources,
     }

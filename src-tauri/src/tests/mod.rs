@@ -251,6 +251,8 @@ mod webview_profiles;
 mod whisper;
 mod whisper_engine;
 mod whisper_eval;
+#[cfg(feature = "whisper")]
+mod whisper_gpu;
 
 #[allow(unused_imports)]
 pub(super) use shots::*;

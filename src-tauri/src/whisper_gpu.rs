@@ -1,0 +1,1003 @@
+use std::collections::HashSet;
+use windows::Win32::Graphics::Dxgi::{
+    CreateDXGIFactory1, IDXGIFactory1, DXGI_ADAPTER_FLAG_SOFTWARE, DXGI_ERROR_NOT_FOUND,
+};
+
+const MEMORY_RESERVE: u128 = 512 * 1024 * 1024;
+pub(crate) const SETTING: &str = "whisperGpu";
+
+#[derive(Clone, Debug)]
+pub(crate) struct Adapter {
+    pub(crate) name: String,
+    pub(crate) dedicated_bytes: u64,
+    pub(crate) software: bool,
+    pub(crate) luid: [u8; 8],
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Unavailable {
+    NoAdapter,
+    LowMemory,
+    Failed,
+}
+
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub(crate) struct WorkerKey {
+    pub(crate) model: &'static str,
+    pub(crate) luid: [u8; 8],
+}
+
+#[derive(Default)]
+pub(crate) struct FailedWorkers(HashSet<WorkerKey>);
+
+impl FailedWorkers {
+    pub(crate) fn contains(&self, key: WorkerKey) -> bool {
+        self.0.contains(&key)
+    }
+
+    pub(crate) fn record(&mut self, key: WorkerKey) -> Option<Unavailable> {
+        self.0.insert(key).then_some(Unavailable::Failed)
+    }
+}
+
+pub(crate) fn required_bytes(model_bytes: u64) -> u128 {
+    (u128::from(model_bytes) * 6).div_ceil(5) + MEMORY_RESERVE
+}
+
+pub(crate) fn choose_adapter(adapters: &[Adapter], model_bytes: u64) -> Result<&Adapter, Unavailable> {
+    let adapter = adapters
+        .iter()
+        .filter(|a| !a.software)
+        .max_by_key(|a| a.dedicated_bytes)
+        .ok_or(Unavailable::NoAdapter)?;
+    if u128::from(adapter.dedicated_bytes) < required_bytes(model_bytes) {
+        return Err(Unavailable::LowMemory);
+    }
+    Ok(adapter)
+}
+
+pub(crate) fn adapters() -> windows::core::Result<Vec<Adapter>> {
+    // SAFETY: DXGI returns reference-counted interfaces and initialized adapter descriptions.
+    unsafe {
+        let factory: IDXGIFactory1 = CreateDXGIFactory1()?;
+        let mut adapters = Vec::new();
+        for index in 0.. {
+            let adapter = match factory.EnumAdapters1(index) {
+                Err(e) if e.code() == DXGI_ERROR_NOT_FOUND => return Ok(adapters),
+                result => result?,
+            };
+            let desc = adapter.GetDesc1()?;
+            let end = desc
+                .Description
+                .iter()
+                .position(|&c| c == 0)
+                .unwrap_or(desc.Description.len());
+            let mut luid = [0; 8];
+            luid[..4].copy_from_slice(&desc.AdapterLuid.LowPart.to_le_bytes());
+            luid[4..].copy_from_slice(&desc.AdapterLuid.HighPart.to_le_bytes());
+            adapters.push(Adapter {
+                name: String::from_utf16_lossy(&desc.Description[..end]),
+                dedicated_bytes: desc.DedicatedVideoMemory as u64,
+                software: desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE.0 as u32 != 0,
+                luid,
+            });
+        }
+        unreachable!()
+    }
+}
+
+pub(crate) use worker::{adapter_name, build_engine, run_worker_if_requested};
+#[cfg(test)]
+pub(crate) use worker::{await_inference, wait_for_exit, wait_ready, InferenceError, Reply, Request};
+
+mod worker {
+    use super::*;
+    use crate::ffmpeg::KillOnCloseJob;
+    use crate::whisper::{verify_engine_files, whisper_dir, whisper_model, WhisperModel};
+    use crate::whisper_audio::Transcribe;
+    use crate::whisper_engine::real::{build_engine as build_checked_cpu_engine, WhisperTranscriber};
+    use serde::{de::DeserializeOwned, Deserialize, Serialize};
+    use std::ffi::{c_char, c_void, CStr};
+    use std::fs::File;
+    use std::io::{self, BufRead, BufReader, BufWriter, Read, Write};
+    use std::os::windows::ffi::OsStrExt;
+    use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+    use std::path::{Path, PathBuf};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{mpsc, Arc, LazyLock, Mutex, OnceLock};
+    use std::time::{Duration, Instant};
+    use tauri::{AppHandle, Emitter};
+    use windows::core::{s, w, BOOL, PCWSTR, PWSTR};
+    use windows::Win32::Foundation::{
+        SetHandleInformation, HANDLE, HANDLE_FLAGS, HANDLE_FLAG_INHERIT, WAIT_OBJECT_0, WAIT_TIMEOUT,
+    };
+    use windows::Win32::Security::SECURITY_ATTRIBUTES;
+    use windows::Win32::Storage::FileSystem::{
+        CreateFileW, FILE_ATTRIBUTE_NORMAL, FILE_GENERIC_WRITE, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
+    };
+    use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32};
+    use windows::Win32::System::Threading::{
+        CreateProcessW, DeleteProcThreadAttributeList, InitializeProcThreadAttributeList, TerminateProcess,
+        UpdateProcThreadAttribute, WaitForSingleObject, EXTENDED_STARTUPINFO_PRESENT, INFINITE,
+        LPPROC_THREAD_ATTRIBUTE_LIST, PROCESS_CREATION_FLAGS, PROCESS_INFORMATION, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+        PROC_THREAD_ATTRIBUTE_JOB_LIST, STARTF_FORCEOFFFEEDBACK, STARTF_USESTDHANDLES, STARTUPINFOEXW,
+    };
+
+    const WORKER_ARG: &str = "--whisper-vulkan-worker";
+    const POLL: Duration = Duration::from_millis(100);
+    const READY_TIMEOUT: Duration = Duration::from_secs(15);
+    const INFERENCE_TIMEOUT: Duration = Duration::from_secs(60);
+    const EXIT_TIMEOUT: Duration = Duration::from_secs(2);
+    const MAX_MESSAGE: u64 = 8 * 1024 * 1024;
+    const MAX_SAMPLES: usize =
+        (crate::whisper_audio::PHRASE_MAX_SECS + 1) * crate::whisper_audio::WHISPER_RATE as usize;
+
+    static ACTIVE_ADAPTER: Mutex<Option<(&'static str, String)>> = Mutex::new(None);
+    static FAILED_WORKERS: LazyLock<Mutex<FailedWorkers>> = LazyLock::new(Mutex::default);
+
+    pub(crate) fn adapter_name(model: &str) -> Option<String> {
+        ACTIVE_ADAPTER
+            .lock()
+            .ok()?
+            .as_ref()
+            .filter(|(id, _)| *id == model)
+            .map(|(_, name)| name.clone())
+    }
+
+    fn publish_device(app: &AppHandle, model: &'static str, adapter: Option<String>, fallback: Option<Unavailable>) {
+        let next = adapter.map(|name| (model, name));
+        let mut active = ACTIVE_ADAPTER.lock().unwrap_or_else(|e| e.into_inner());
+        let changed = *active != next;
+        *active = next;
+        drop(active);
+        if changed || fallback.is_some() {
+            let notice = fallback.map(|reason| match reason {
+                Unavailable::NoAdapter => "whisperGpuNoAdapter",
+                Unavailable::LowMemory => "whisperGpuLowMemory",
+                Unavailable::Failed => "whisperGpuFailed",
+            });
+            let _ = app.emit("whisper-device", notice);
+        }
+    }
+
+    fn record_failure(key: WorkerKey) -> Option<Unavailable> {
+        FAILED_WORKERS.lock().unwrap_or_else(|e| e.into_inner()).record(key)
+    }
+
+    fn worker_failed(key: WorkerKey) -> bool {
+        FAILED_WORKERS.lock().unwrap_or_else(|e| e.into_inner()).contains(key)
+    }
+
+    pub(crate) fn build_engine(
+        app: &AppHandle,
+        model: &'static WhisperModel,
+        dir: &Path,
+        abort: Arc<AtomicBool>,
+        use_gpu: bool,
+    ) -> Result<Box<dyn Transcribe + Send>, String> {
+        let candidate = || {
+            let size = std::fs::metadata(dir.join(model.asset.file))
+                .map_err(|_| Unavailable::NoAdapter)?
+                .len();
+            let adapters = adapters().map_err(|_| Unavailable::NoAdapter)?;
+            let adapter = choose_adapter(&adapters, size)?;
+            Ok::<_, Unavailable>((
+                WorkerKey {
+                    model: model.id,
+                    luid: adapter.luid,
+                },
+                adapter.name.clone(),
+            ))
+        };
+        let fallback = if use_gpu {
+            match candidate() {
+                Ok((key, name)) if !worker_failed(key) => match GpuWorker::start(key) {
+                    Ok(worker) => {
+                        publish_device(app, model.id, Some(name), None);
+                        return Ok(Box::new(GpuTranscriber {
+                            gpu: Some(worker),
+                            cpu: None,
+                            app: app.clone(),
+                            model,
+                            key,
+                            dir: dir.to_owned(),
+                            abort,
+                        }));
+                    }
+                    Err(_) => record_failure(key),
+                },
+                Ok(_) => None,
+                Err(reason) => Some(reason),
+            }
+        } else {
+            None
+        };
+        publish_device(app, model.id, None, fallback);
+        build_checked_cpu_engine(model, dir, abort)
+    }
+
+    struct GpuTranscriber {
+        gpu: Option<GpuWorker>,
+        cpu: Option<Box<dyn Transcribe + Send>>,
+        app: AppHandle,
+        model: &'static WhisperModel,
+        key: WorkerKey,
+        dir: PathBuf,
+        abort: Arc<AtomicBool>,
+    }
+
+    impl GpuTranscriber {
+        fn report_failure(&self) {
+            publish_device(&self.app, self.model.id, None, record_failure(self.key));
+        }
+
+        fn run(
+            &mut self,
+            samples: &[f32],
+            lang: Option<&str>,
+            cancel: Option<Arc<AtomicBool>>,
+        ) -> Result<String, String> {
+            if let Some(worker) = &mut self.gpu {
+                match worker.transcribe(samples, lang, &self.abort, cancel.as_deref()) {
+                    Ok(text) => return Ok(text),
+                    Err(InferenceError::Cancelled) => return Ok(String::new()),
+                    Err(InferenceError::Failed) => {
+                        self.report_failure();
+                        // Drop the child before loading the CPU context.
+                        self.gpu = None;
+                    }
+                }
+            }
+            if self.cpu.is_none() {
+                self.cpu = Some(build_checked_cpu_engine(self.model, &self.dir, self.abort.clone())?);
+            }
+            let cpu = self.cpu.as_mut().expect("CPU engine loaded");
+            match cancel {
+                Some(cancel) => cpu.transcribe_cancellable(samples, lang, &cancel),
+                None => cpu.transcribe(samples, lang),
+            }
+        }
+    }
+
+    impl Drop for GpuTranscriber {
+        fn drop(&mut self) {
+            if self.gpu.as_mut().is_some_and(GpuWorker::has_failed) {
+                self.report_failure();
+            }
+        }
+    }
+
+    impl Transcribe for GpuTranscriber {
+        fn transcribe(&mut self, samples: &[f32], lang: Option<&str>) -> Result<String, String> {
+            self.run(samples, lang, None)
+        }
+
+        fn transcribe_cancellable(
+            &mut self,
+            samples: &[f32],
+            lang: Option<&str>,
+            cancel: &Arc<AtomicBool>,
+        ) -> Result<String, String> {
+            self.run(samples, lang, Some(cancel.clone()))
+        }
+    }
+
+    #[derive(Serialize, Deserialize)]
+    pub(crate) enum Request {
+        Transcribe {
+            samples: Vec<f32>,
+            lang: Option<String>,
+            preview: bool,
+        },
+        Cancel,
+    }
+
+    #[derive(Serialize, Deserialize)]
+    pub(crate) enum Reply {
+        Ready([u8; 8]),
+        Text(String),
+        Cancelled,
+        Failed,
+    }
+
+    fn write_message(msg: &impl Serialize, output: &mut impl Write) -> io::Result<()> {
+        serde_json::to_writer(&mut *output, msg)?;
+        output.write_all(b"\n")?;
+        output.flush()
+    }
+
+    fn read_message<T: DeserializeOwned>(input: &mut impl BufRead) -> io::Result<T> {
+        let mut line = Vec::new();
+        input.take(MAX_MESSAGE).read_until(b'\n', &mut line)?;
+        if line.last() != Some(&b'\n') {
+            return Err(io::Error::from(io::ErrorKind::UnexpectedEof));
+        }
+        Ok(serde_json::from_slice(&line)?)
+    }
+
+    #[derive(Debug, Eq, PartialEq)]
+    pub(crate) enum InferenceError {
+        Cancelled,
+        Failed,
+    }
+
+    pub(crate) fn wait_ready(replies: &mpsc::Receiver<Reply>, luid: [u8; 8], timeout: Duration) -> io::Result<()> {
+        match replies.recv_timeout(timeout) {
+            Ok(Reply::Ready(actual)) if actual == luid => Ok(()),
+            Err(mpsc::RecvTimeoutError::Timeout) => Err(io::Error::from(io::ErrorKind::TimedOut)),
+            _ => Err(io::Error::other("Vulkan model load failed")),
+        }
+    }
+
+    pub(crate) fn await_inference(
+        replies: &mpsc::Receiver<Reply>,
+        requests: &mpsc::SyncSender<Request>,
+        deadline: Instant,
+        abort: &AtomicBool,
+        cancel: Option<&AtomicBool>,
+    ) -> Result<String, InferenceError> {
+        let mut sent_cancel = false;
+        loop {
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                return Err(InferenceError::Failed);
+            }
+            match replies.recv_timeout(POLL.min(remaining)) {
+                Ok(Reply::Text(text)) => return Ok(text),
+                Ok(Reply::Cancelled) => return Err(InferenceError::Cancelled),
+                Ok(_) | Err(mpsc::RecvTimeoutError::Disconnected) => return Err(InferenceError::Failed),
+                Err(mpsc::RecvTimeoutError::Timeout) if abort.load(Ordering::Relaxed) => {
+                    return Err(InferenceError::Cancelled);
+                }
+                Err(mpsc::RecvTimeoutError::Timeout) => {
+                    if !sent_cancel && cancel.is_some_and(|c| c.load(Ordering::Relaxed)) {
+                        requests.try_send(Request::Cancel).map_err(|_| InferenceError::Failed)?;
+                        sent_cancel = true;
+                    }
+                }
+            }
+        }
+    }
+
+    pub(crate) fn wait_for_exit(mut exited: impl FnMut() -> io::Result<bool>, timeout: Duration) -> bool {
+        let deadline = Instant::now() + timeout;
+        loop {
+            match exited() {
+                Ok(true) => return true,
+                Ok(false) => {}
+                Err(_) => return false,
+            }
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                return false;
+            }
+            std::thread::sleep(remaining.min(Duration::from_millis(25)));
+        }
+    }
+
+    struct WorkerChild(OwnedHandle);
+
+    impl WorkerChild {
+        fn handle(&self) -> HANDLE {
+            HANDLE(self.0.as_raw_handle())
+        }
+
+        fn try_wait(&self) -> io::Result<bool> {
+            // SAFETY: the owned process handle stays open for this call.
+            match unsafe { WaitForSingleObject(self.handle(), 0) } {
+                WAIT_OBJECT_0 => Ok(true),
+                WAIT_TIMEOUT => Ok(false),
+                _ => Err(io::Error::last_os_error()),
+            }
+        }
+
+        fn kill(&self) {
+            // SAFETY: the owned handle identifies the worker process.
+            let _ = unsafe { TerminateProcess(self.handle(), 1) };
+        }
+
+        fn wait(self) {
+            // SAFETY: the detached thread owns the process handle until this returns.
+            let _ = unsafe { WaitForSingleObject(self.handle(), INFINITE) };
+        }
+    }
+
+    struct SpawnAttributes(Vec<usize>);
+
+    impl SpawnAttributes {
+        fn new() -> io::Result<Self> {
+            let mut size = 0;
+            // SAFETY: querying with a null list writes the required buffer size.
+            let _ = unsafe { InitializeProcThreadAttributeList(None, 2, Some(0), &mut size) };
+            if size == 0 {
+                return Err(io::Error::last_os_error());
+            }
+            let mut storage = vec![0; size.div_ceil(std::mem::size_of::<usize>())];
+            // SAFETY: storage is aligned and at least as large as the queried size.
+            unsafe {
+                InitializeProcThreadAttributeList(
+                    Some(LPPROC_THREAD_ATTRIBUTE_LIST(storage.as_mut_ptr().cast())),
+                    2,
+                    Some(0),
+                    &mut size,
+                )?;
+            }
+            Ok(Self(storage))
+        }
+
+        fn as_ptr(&mut self) -> LPPROC_THREAD_ATTRIBUTE_LIST {
+            LPPROC_THREAD_ATTRIBUTE_LIST(self.0.as_mut_ptr().cast())
+        }
+
+        unsafe fn set_handles(&mut self, attribute: u32, handles: &[HANDLE]) -> io::Result<()> {
+            // SAFETY: the caller keeps the handle array alive until the list is deleted.
+            unsafe {
+                UpdateProcThreadAttribute(
+                    self.as_ptr(),
+                    0,
+                    attribute as usize,
+                    Some(handles.as_ptr().cast()),
+                    std::mem::size_of_val(handles),
+                    None,
+                    None,
+                )?;
+            }
+            Ok(())
+        }
+    }
+
+    impl Drop for SpawnAttributes {
+        fn drop(&mut self) {
+            // SAFETY: the initialized list is still in its original allocation.
+            unsafe { DeleteProcThreadAttributeList(self.as_ptr()) };
+        }
+    }
+
+    fn worker_pipe(security: &SECURITY_ATTRIBUTES, parent_reads: bool) -> io::Result<(File, OwnedHandle)> {
+        let (mut read, mut write) = (HANDLE::default(), HANDLE::default());
+        // SAFETY: both output pointers and the security attributes are valid for this call.
+        if !unsafe { CreatePipe(&mut read, &mut write, security, 0) }.as_bool() {
+            return Err(io::Error::last_os_error());
+        }
+        // SAFETY: success returned two distinct handles owned by this process.
+        let (read, write) = unsafe {
+            (
+                OwnedHandle::from_raw_handle(read.0),
+                OwnedHandle::from_raw_handle(write.0),
+            )
+        };
+        let (parent, child) = if parent_reads { (read, write) } else { (write, read) };
+        // SAFETY: the parent end stays open and can be marked noninheritable.
+        unsafe { SetHandleInformation(HANDLE(parent.as_raw_handle()), HANDLE_FLAG_INHERIT.0, HANDLE_FLAGS(0))? };
+        Ok((File::from(parent), child))
+    }
+
+    fn spawn_worker(key: WorkerKey) -> io::Result<(WorkerChild, KillOnCloseJob, File, File)> {
+        let security = SECURITY_ATTRIBUTES {
+            nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32,
+            bInheritHandle: true.into(),
+            ..Default::default()
+        };
+        let (input, child_input) = worker_pipe(&security, false)?;
+        let (output, child_output) = worker_pipe(&security, true)?;
+        // SAFETY: NUL and the security attributes are valid for this call.
+        let child_error = unsafe {
+            CreateFileW(
+                w!("NUL"),
+                FILE_GENERIC_WRITE.0,
+                FILE_SHARE_READ | FILE_SHARE_WRITE,
+                Some(&security),
+                OPEN_EXISTING,
+                FILE_ATTRIBUTE_NORMAL,
+                None,
+            )?
+        };
+        // SAFETY: opening NUL returned an owned handle.
+        let child_error = unsafe { OwnedHandle::from_raw_handle(child_error.0) };
+        let job = KillOnCloseJob::new().ok_or_else(|| io::Error::other("could not create Vulkan worker job"))?;
+        let inherited = [
+            HANDLE(child_input.as_raw_handle()),
+            HANDLE(child_output.as_raw_handle()),
+            HANDLE(child_error.as_raw_handle()),
+        ];
+        let jobs = [job.0];
+        let mut attributes = SpawnAttributes::new()?;
+        // SAFETY: both arrays and their handles outlive the attribute list. Assigning the job
+        // at creation prevents a parent crash from stranding an unassigned worker.
+        unsafe {
+            attributes.set_handles(PROC_THREAD_ATTRIBUTE_HANDLE_LIST, &inherited)?;
+            attributes.set_handles(PROC_THREAD_ATTRIBUTE_JOB_LIST, &jobs)?;
+        }
+        let mut startup = STARTUPINFOEXW::default();
+        startup.StartupInfo.cb = std::mem::size_of::<STARTUPINFOEXW>() as u32;
+        startup.StartupInfo.dwFlags = STARTF_USESTDHANDLES | STARTF_FORCEOFFFEEDBACK;
+        startup.StartupInfo.hStdInput = inherited[0];
+        startup.StartupInfo.hStdOutput = inherited[1];
+        startup.StartupInfo.hStdError = inherited[2];
+        startup.lpAttributeList = attributes.as_ptr();
+        let exe: Vec<u16> = std::env::current_exe()?.as_os_str().encode_wide().collect();
+        let tail = format!("\" {WORKER_ARG} {} {:016x}", key.model, u64::from_le_bytes(key.luid));
+        let mut command: Vec<u16> = std::iter::once(b'"' as u16)
+            .chain(exe.iter().copied())
+            .chain(tail.encode_utf16())
+            .chain(std::iter::once(0))
+            .collect();
+        let exe: Vec<u16> = exe.into_iter().chain(std::iter::once(0)).collect();
+        let mut process = PROCESS_INFORMATION::default();
+        // SAFETY: the string buffers, startup information, attributes and handles remain
+        // valid for creation. Only the listed standard handles can be inherited.
+        unsafe {
+            CreateProcessW(
+                PCWSTR(exe.as_ptr()),
+                Some(PWSTR(command.as_mut_ptr())),
+                None,
+                None,
+                true,
+                EXTENDED_STARTUPINFO_PRESENT | PROCESS_CREATION_FLAGS(crate::CREATE_NO_WINDOW),
+                None,
+                PCWSTR::null(),
+                &startup.StartupInfo,
+                &mut process,
+            )?;
+            let _thread = OwnedHandle::from_raw_handle(process.hThread.0);
+            Ok((
+                WorkerChild(OwnedHandle::from_raw_handle(process.hProcess.0)),
+                job,
+                input,
+                output,
+            ))
+        }
+    }
+
+    // Native Vulkan errors can terminate the process. The model and all driver calls live in a
+    // windowless child so a broken driver or lost device becomes a closed pipe in the app.
+    struct GpuWorker {
+        child: Option<WorkerChild>,
+        job: Option<KillOnCloseJob>,
+        requests: mpsc::SyncSender<Request>,
+        replies: mpsc::Receiver<Reply>,
+    }
+
+    impl GpuWorker {
+        fn start(key: WorkerKey) -> io::Result<Self> {
+            let (child, job, stdin, stdout) = spawn_worker(key)?;
+            let (send, replies) = mpsc::channel();
+            let (requests, outgoing) = mpsc::sync_channel(2);
+            let worker = Self {
+                child: Some(child),
+                job: Some(job),
+                requests,
+                replies,
+            };
+            let write_failure = send.clone();
+            std::thread::Builder::new()
+                .name("whisper-gpu-requests".into())
+                .spawn(move || {
+                    let mut output = BufWriter::new(stdin);
+                    for request in outgoing {
+                        if write_message(&request, &mut output).is_err() {
+                            let _ = write_failure.send(Reply::Failed);
+                            break;
+                        }
+                    }
+                })?;
+            std::thread::Builder::new()
+                .name("whisper-gpu-replies".into())
+                .spawn(move || {
+                    let mut input = BufReader::new(stdout);
+                    while let Ok(reply) = read_message(&mut input) {
+                        if send.send(reply).is_err() {
+                            return;
+                        }
+                    }
+                    let _ = send.send(Reply::Failed);
+                })?;
+            wait_ready(&worker.replies, key.luid, READY_TIMEOUT)?;
+            Ok(worker)
+        }
+
+        fn has_failed(&mut self) -> bool {
+            self.replies.try_iter().any(|reply| matches!(reply, Reply::Failed))
+                || self
+                    .child
+                    .as_ref()
+                    .is_some_and(|child| matches!(child.try_wait(), Ok(true)))
+        }
+
+        fn transcribe(
+            &mut self,
+            samples: &[f32],
+            lang: Option<&str>,
+            abort: &AtomicBool,
+            cancel: Option<&AtomicBool>,
+        ) -> Result<String, InferenceError> {
+            if abort.load(Ordering::Relaxed) || cancel.is_some_and(|c| c.load(Ordering::Relaxed)) {
+                return Err(InferenceError::Cancelled);
+            }
+            let deadline = Instant::now() + INFERENCE_TIMEOUT;
+            self.requests
+                .try_send(Request::Transcribe {
+                    samples: samples.to_vec(),
+                    lang: lang.map(str::to_owned),
+                    preview: cancel.is_some(),
+                })
+                .map_err(|_| InferenceError::Failed)?;
+            await_inference(&self.replies, &self.requests, deadline, abort, cancel)
+        }
+    }
+
+    impl Drop for GpuWorker {
+        fn drop(&mut self) {
+            if let Some(child) = self.child.take() {
+                child.kill();
+                drop(self.job.take());
+                if !wait_for_exit(|| child.try_wait(), EXIT_TIMEOUT) {
+                    let _ = std::thread::Builder::new()
+                        .name("whisper-gpu-reaper".into())
+                        .spawn(move || child.wait());
+                }
+            }
+        }
+    }
+
+    pub(crate) fn run_worker_if_requested() -> bool {
+        let mut args = std::env::args_os().skip(1);
+        if args.next().is_none_or(|arg| arg != WORKER_ARG) {
+            return false;
+        }
+        if let Some(model) = args.next().and_then(|id| id.into_string().ok()) {
+            if let Some(luid) = args.next().and_then(|arg| u64::from_str_radix(arg.to_str()?, 16).ok()) {
+                let _ = run_worker(&model, luid.to_le_bytes());
+            }
+        }
+        true
+    }
+
+    struct Job {
+        samples: Vec<f32>,
+        lang: Option<String>,
+        preview: bool,
+        cancel: Arc<AtomicBool>,
+    }
+
+    fn run_worker(id: &str, luid: [u8; 8]) -> Option<()> {
+        // SAFETY: these process-wide settings only affect the worker, before it loads the driver.
+        unsafe {
+            SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+            _set_abort_behavior(0, WRITE_ABORT_MSG | CALL_REPORTFAULT);
+            if WerSetFlags(WER_FAULT_REPORTING_NO_UI) < 0 {
+                return None;
+            }
+        }
+        let model = whisper_model(id)?;
+        let profile = crate::whisper::system_profile();
+        if !crate::whisper::whisper_supported(&profile) {
+            return None;
+        }
+        let dir = whisper_dir()?;
+        let size = std::fs::metadata(dir.join(model.asset.file)).ok()?.len();
+        let adapters = adapters().ok()?;
+        let expected = adapters.iter().find(|a| a.luid == luid)?;
+        choose_adapter(std::slice::from_ref(expected), size).ok()?;
+        let index = select_vulkan_device(luid)?;
+        // Index zero in Whisper refers to the adapter whose dedicated memory DXGI reported.
+        std::env::set_var("GGML_VK_VISIBLE_DEVICES", index.to_string());
+        // SAFETY: the callback only reads messages during native logging and has no user data.
+        unsafe {
+            whisper_log_set(Some(report_whisper_backend), std::ptr::null_mut());
+        }
+        let abort = Arc::new(AtomicBool::new(false));
+        verify_engine_files(&dir, model).ok()?;
+        let mut engine = WhisperTranscriber::for_gpu(model, &dir, abort.clone()).ok()?;
+        if !GPU_STARTED.load(Ordering::Relaxed) {
+            return None;
+        }
+        let mut stdout = BufWriter::new(io::stdout().lock());
+        write_message(&Reply::Ready(luid), &mut stdout).ok()?;
+        let (send, jobs) = mpsc::channel();
+        std::thread::Builder::new()
+            .name("whisper-gpu-input".into())
+            .spawn(move || {
+                let mut input = io::stdin().lock();
+                let mut cancel = Arc::new(AtomicBool::new(false));
+                while let Ok(request) = read_message::<Request>(&mut input) {
+                    match request {
+                        Request::Transcribe { samples, lang, preview } if samples.len() <= MAX_SAMPLES => {
+                            cancel = Arc::new(AtomicBool::new(false));
+                            if send
+                                .send(Job {
+                                    samples,
+                                    lang,
+                                    preview,
+                                    cancel: cancel.clone(),
+                                })
+                                .is_err()
+                            {
+                                break;
+                            }
+                        }
+                        Request::Cancel => cancel.store(true, Ordering::Relaxed),
+                        _ => break,
+                    }
+                }
+                abort.store(true, Ordering::Relaxed);
+            })
+            .ok()?;
+        for job in jobs {
+            let result = engine.run(
+                &job.samples,
+                job.lang.as_deref(),
+                job.preview.then(|| job.cancel.clone()),
+            );
+            let reply = match result {
+                _ if job.cancel.load(Ordering::Relaxed) => Reply::Cancelled,
+                Ok(text) => Reply::Text(text),
+                Err(_) => Reply::Failed,
+            };
+            write_message(&reply, &mut stdout).ok()?;
+        }
+        Some(())
+    }
+
+    const SEM_FAILCRITICALERRORS: u32 = 0x0001;
+    const SEM_NOGPFAULTERRORBOX: u32 = 0x0002;
+    const WER_FAULT_REPORTING_NO_UI: u32 = 0x0020;
+    const WRITE_ABORT_MSG: u32 = 0x0001;
+    const CALL_REPORTFAULT: u32 = 0x0002;
+
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn SetErrorMode(mode: u32) -> u32;
+        fn CreatePipe(read: *mut HANDLE, write: *mut HANDLE, security: *const SECURITY_ATTRIBUTES, size: u32) -> BOOL;
+    }
+
+    #[link(name = "wer")]
+    unsafe extern "system" {
+        fn WerSetFlags(flags: u32) -> i32;
+    }
+
+    #[link(name = "ucrt")]
+    unsafe extern "C" {
+        fn _set_abort_behavior(flags: u32, mask: u32) -> u32;
+    }
+
+    static GPU_STARTED: AtomicBool = AtomicBool::new(false);
+    type WhisperLog = unsafe extern "C" fn(u32, *const c_char, *mut c_void);
+
+    unsafe extern "C" {
+        fn whisper_log_set(callback: Option<WhisperLog>, user_data: *mut c_void);
+    }
+
+    unsafe extern "C" fn report_whisper_backend(_: u32, text: *const c_char, _: *mut c_void) {
+        // SAFETY: Whisper supplies a nul-terminated message valid until this callback returns.
+        let line = unsafe { CStr::from_ptr(text) }.to_bytes();
+        if line.starts_with(b"whisper_backend_init_gpu: using Vulkan") {
+            GPU_STARTED.store(true, Ordering::Relaxed);
+        } else if line.starts_with(b"whisper_backend_init_gpu: failed to initialize Vulkan") {
+            GPU_STARTED.store(false, Ordering::Relaxed);
+        }
+    }
+
+    type Handle = *mut c_void;
+    type VulkanFn = unsafe extern "system" fn();
+    type WindowsProc = unsafe extern "system" fn() -> isize;
+    type GetInstanceProc = unsafe extern "system" fn(Handle, *const c_char) -> Option<VulkanFn>;
+    type EnumerateVersion = unsafe extern "system" fn(*mut u32) -> i32;
+    type CopyBuffer = unsafe extern "system" fn(Handle, Handle, Handle, u32, *const c_void);
+    type GetDeviceFeatures = unsafe extern "system" fn(Handle, *mut c_void);
+
+    struct VulkanLoader {
+        get_proc: GetInstanceProc,
+        copy_buffer: CopyBuffer,
+        get_device_features: GetDeviceFeatures,
+    }
+
+    static VULKAN: OnceLock<Option<VulkanLoader>> = OnceLock::new();
+    const VERSION_1_0: u32 = 1 << 22;
+    const VERSION_1_2: u32 = VERSION_1_0 | (2 << 12);
+
+    unsafe extern "system" fn cpu_only_version(_: *mut u32) -> i32 {
+        -3 // VK_ERROR_INITIALIZATION_FAILED
+    }
+
+    // ggml asks for Vulkan while registering its backends even when use_gpu is false. Resolve
+    // the loader only in the child. In the app, the version query fails and ggml's backend
+    // registration skips Vulkan. CPU dictation also works without a Vulkan runtime.
+    #[unsafe(export_name = "vkGetInstanceProcAddr")]
+    unsafe extern "system" fn whisper_vulkan_get_proc(instance: Handle, name: *const c_char) -> Option<VulkanFn> {
+        if let Some(Some(loader)) = VULKAN.get() {
+            // SAFETY: forwarded unchanged to the real Vulkan loader.
+            return unsafe { (loader.get_proc)(instance, name) };
+        }
+        // SAFETY: callers supply a non-null nul-terminated Vulkan function name.
+        (unsafe { CStr::from_ptr(name) } == c"vkEnumerateInstanceVersion").then(|| {
+            // SAFETY: Vulkan stores untyped function pointers and restores the original signature.
+            unsafe { std::mem::transmute::<EnumerateVersion, VulkanFn>(cpu_only_version) }
+        })
+    }
+
+    // The pinned ggml build also links these two entry points directly. Resolve them here so
+    // Windows can start the app on a machine without vulkan-1.dll.
+    #[unsafe(export_name = "vkCmdCopyBuffer")]
+    unsafe extern "system" fn whisper_vulkan_copy_buffer(
+        cmd: Handle,
+        src: Handle,
+        dst: Handle,
+        count: u32,
+        regions: *const c_void,
+    ) {
+        let Some(Some(loader)) = VULKAN.get() else {
+            std::process::abort()
+        };
+        // SAFETY: forward the Vulkan arguments unchanged.
+        unsafe { (loader.copy_buffer)(cmd, src, dst, count, regions) };
+    }
+
+    #[unsafe(export_name = "vkGetPhysicalDeviceFeatures2")]
+    unsafe extern "system" fn whisper_vulkan_get_device_features(device: Handle, features: *mut c_void) {
+        let Some(Some(loader)) = VULKAN.get() else {
+            std::process::abort()
+        };
+        // SAFETY: forward the Vulkan arguments unchanged.
+        unsafe { (loader.get_device_features)(device, features) };
+    }
+
+    #[repr(C)]
+    struct ApplicationInfo {
+        kind: u32,
+        next: *const c_void,
+        name: *const c_char,
+        version: u32,
+        engine_name: *const c_char,
+        engine_version: u32,
+        api_version: u32,
+    }
+
+    #[repr(C)]
+    struct InstanceCreateInfo {
+        kind: u32,
+        next: *const c_void,
+        flags: u32,
+        app: *const ApplicationInfo,
+        layer_count: u32,
+        layers: *const *const c_char,
+        extension_count: u32,
+        extensions: *const *const c_char,
+    }
+
+    #[repr(C)]
+    struct DeviceIds {
+        kind: u32,
+        next: *mut c_void,
+        device_uuid: [u8; 16],
+        driver_uuid: [u8; 16],
+        luid: [u8; 8],
+        node_mask: u32,
+        valid_luid: u32,
+    }
+
+    #[repr(C)]
+    struct DeviceProperties {
+        kind: u32,
+        next: *mut DeviceIds,
+        // Aligned storage for VkPhysicalDeviceProperties. Only the chained IDs are read.
+        properties: [u64; 128],
+    }
+
+    fn select_vulkan_device(luid: [u8; 8]) -> Option<usize> {
+        use std::ptr::{null, null_mut};
+        VULKAN
+            .get_or_init(|| {
+                // SAFETY: keep the system DLL loaded for the life of this child and use the SDK ABI.
+                unsafe {
+                    let dll =
+                        LoadLibraryExW(windows::core::w!("vulkan-1.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok()?;
+                    let proc = GetProcAddress(dll, s!("vkGetInstanceProcAddr"))?;
+                    let copy = GetProcAddress(dll, s!("vkCmdCopyBuffer"))?;
+                    let features = GetProcAddress(dll, s!("vkGetPhysicalDeviceFeatures2"))?;
+                    Some(VulkanLoader {
+                        get_proc: std::mem::transmute::<WindowsProc, GetInstanceProc>(proc),
+                        copy_buffer: std::mem::transmute::<WindowsProc, CopyBuffer>(copy),
+                        get_device_features: std::mem::transmute::<WindowsProc, GetDeviceFeatures>(features),
+                    })
+                }
+            })
+            .as_ref()?;
+
+        macro_rules! function {
+            ($instance:expr, $name:expr, $ty:ty) => {
+                // SAFETY: Vulkan gives each named entry point the exact signature stated here.
+                unsafe { std::mem::transmute::<VulkanFn, $ty>(whisper_vulkan_get_proc($instance, $name.as_ptr())?) }
+            };
+        }
+        let version = function!(null_mut(), c"vkEnumerateInstanceVersion", EnumerateVersion);
+        let mut api_version = 0;
+        // SAFETY: output points to storage for the API version.
+        if unsafe { version(&mut api_version) } != 0 || api_version < VERSION_1_2 {
+            return None;
+        }
+        let app = ApplicationInfo {
+            kind: 0,
+            next: null(),
+            name: c"ggml-vulkan".as_ptr(),
+            version: 1,
+            engine_name: null(),
+            engine_version: 0,
+            api_version,
+        };
+        let info = InstanceCreateInfo {
+            kind: 1,
+            next: null(),
+            flags: 0,
+            app: &app,
+            layer_count: 0,
+            layers: null(),
+            extension_count: 0,
+            extensions: null(),
+        };
+        let create = function!(
+            null_mut(),
+            c"vkCreateInstance",
+            unsafe extern "system" fn(*const InstanceCreateInfo, *const c_void, *mut Handle) -> i32
+        );
+        let mut instance = null_mut();
+        // SAFETY: the structs match the Vulkan ABI. All pointers remain valid for the call.
+        if unsafe { create(&info, null(), &mut instance) } != 0 {
+            return None;
+        }
+        let destroy = function!(
+            instance,
+            c"vkDestroyInstance",
+            unsafe extern "system" fn(Handle, *const c_void)
+        );
+        let result = (|| {
+            let enumerate = function!(
+                instance,
+                c"vkEnumeratePhysicalDevices",
+                unsafe extern "system" fn(Handle, *mut u32, *mut Handle) -> i32
+            );
+            let properties = function!(
+                instance,
+                c"vkGetPhysicalDeviceProperties2",
+                unsafe extern "system" fn(Handle, *mut DeviceProperties)
+            );
+            let mut count = 0;
+            // SAFETY: null asks for the device count without writing to a device array.
+            if unsafe { enumerate(instance, &mut count, null_mut()) } != 0 || count == 0 {
+                return None;
+            }
+            let mut devices = vec![null_mut(); count as usize];
+            // SAFETY: the array has space for count handles and remains valid for the call.
+            if unsafe { enumerate(instance, &mut count, devices.as_mut_ptr()) } != 0 {
+                return None;
+            }
+            devices.truncate(count as usize);
+            devices.into_iter().enumerate().find_map(|(index, device)| {
+                let mut ids = DeviceIds {
+                    kind: 1000071004,
+                    next: null_mut(),
+                    device_uuid: [0; 16],
+                    driver_uuid: [0; 16],
+                    luid: [0; 8],
+                    node_mask: 0,
+                    valid_luid: 0,
+                };
+                let mut props = DeviceProperties {
+                    kind: 1000059001,
+                    next: &mut ids,
+                    properties: [0; 128],
+                };
+                // SAFETY: the device belongs to this instance and the chained output is writable.
+                unsafe {
+                    properties(device, &mut props);
+                }
+                (ids.valid_luid != 0 && ids.luid == luid).then_some(index)
+            })
+        })();
+        // SAFETY: the instance was created above and is no longer used.
+        unsafe {
+            destroy(instance, null());
+        }
+        result
+    }
+}

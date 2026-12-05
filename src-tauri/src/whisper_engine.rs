@@ -457,6 +457,7 @@ pub(crate) struct SessionArgs {
     pub(crate) id: u64,
     pub(crate) token: u64,
     pub(crate) model: &'static WhisperModel,
+    pub(crate) use_gpu: bool,
     pub(crate) mic_id: String,
     pub(crate) mic_name: Option<String>,
     pub(crate) lang_tag: String,
@@ -478,7 +479,7 @@ pub(crate) mod real {
     // The engine wants at least a second of audio; a short phrase is padded with silence.
     const MIN_SAMPLES: usize = 16_800;
 
-    struct WhisperTranscriber {
+    pub(crate) struct WhisperTranscriber {
         state: WhisperState,
         threads: i32,
         vad: Option<String>,
@@ -516,7 +517,7 @@ pub(crate) mod real {
 
     impl WhisperTranscriber {
         // One pass of the engine; it stops early on the session's abort or on `cancel`.
-        fn run(&mut self, samples: &[f32], lang: Option<&str>, cancel: Option<Arc<AtomicBool>>) -> Result<String, String> {
+        pub(crate) fn run(&mut self, samples: &[f32], lang: Option<&str>, cancel: Option<Arc<AtomicBool>>) -> Result<String, String> {
             let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
             params.set_language(Some(lang.unwrap_or("auto")));
             params.set_n_threads(self.threads);
@@ -562,23 +563,36 @@ pub(crate) mod real {
         }
     }
 
-    fn load(path: &Path) -> Result<WhisperContext, String> {
+    fn load(path: &Path, use_gpu: bool) -> Result<WhisperContext, String> {
         let p = path.to_str().ok_or_else(|| "model path".to_string())?;
         let mut params = WhisperContextParameters::default();
-        params.use_gpu(false);
+        params.use_gpu(use_gpu);
         WhisperContext::new_with_params(p, params).map_err(|e| e.to_string())
     }
 
-    // The model from the cache (loaded on first use) and a transcriber with its own working state.
-    pub(crate) fn build_engine(model: &'static WhisperModel, dir: &Path, abort: Arc<AtomicBool>) -> Result<Box<dyn Transcribe + Send>, String> {
-        let ctx = load_if_supported(&system_profile(), || {
-            verify_engine_files(dir, model)?;
-            CACHE.acquire(model.id, || load(&dir.join(model.asset.file)))
-        })?;
-        let state = ctx.create_state().map_err(|e| e.to_string())?;
+    fn new_transcriber(context: &WhisperContext, dir: &Path, abort: Arc<AtomicBool>) -> Result<WhisperTranscriber, String> {
+        let state = context.create_state().map_err(|e| e.to_string())?;
         let vad = vad_downloaded(dir).then(|| dir.join(WHISPER_VAD.file).to_string_lossy().into_owned());
         let threads = engine_threads(system_profile().physical_cores);
-        Ok(Box::new(WhisperTranscriber { state, threads, vad, abort }))
+        Ok(WhisperTranscriber { state, threads, vad, abort })
+    }
+
+    impl WhisperTranscriber {
+        pub(crate) fn for_gpu(model: &WhisperModel, dir: &Path, abort: Arc<AtomicBool>) -> Result<Self, String> {
+            new_transcriber(&load(&dir.join(model.asset.file), true)?, dir, abort)
+        }
+    }
+
+    fn build_cpu_engine(model: &WhisperModel, dir: &Path, abort: Arc<AtomicBool>) -> Result<WhisperTranscriber, String> {
+        let context = CACHE.acquire(model.id, || load(&dir.join(model.asset.file), false))?;
+        new_transcriber(&context, dir, abort)
+    }
+
+    pub(crate) fn build_engine(model: &'static WhisperModel, dir: &Path, abort: Arc<AtomicBool>) -> Result<Box<dyn Transcribe + Send>, String> {
+        load_if_supported(&system_profile(), || {
+            verify_engine_files(dir, model)?;
+            Ok(Box::new(build_cpu_engine(model, dir, abort)?) as Box<dyn Transcribe + Send>)
+        })
     }
 
     // The session is over: the model stays for MODEL_KEEP in case dictation starts again.
@@ -611,10 +625,18 @@ pub(crate) mod real {
         let mut early: Vec<f32> = Vec::new();
         let (load_tx, load_rx) = mpsc::channel();
         let (load_dir, load_abort) = (dir.clone(), abort.clone());
+        let (app, use_gpu) = (a.app.clone(), a.use_gpu);
+        let load = move |dir: &Path, abort| {
+            load_if_supported(&system_profile(), || {
+                verify_engine_files(dir, model)?;
+                crate::whisper_gpu::build_engine(&app, model, dir, abort, use_gpu)
+            })
+        };
+        let load_in_thread = load.clone();
         let loader = std::thread::Builder::new()
             .name("whisper-load".into())
             .spawn(move || {
-                let _ = load_tx.send(build_engine(model, &load_dir, load_abort));
+                let _ = load_tx.send(load_in_thread(&load_dir, load_abort));
             });
         let built = match loader {
             Ok(_) => loop {
@@ -626,7 +648,7 @@ pub(crate) mod real {
                     Err(mpsc::RecvTimeoutError::Disconnected) => break Err("the loader ended without a result".to_string()),
                 }
             },
-            Err(_) => build_engine(model, &dir, abort.clone()),
+            Err(_) => load(&dir, abort.clone()),
         };
         let engine = match built {
             Ok(e) => e,

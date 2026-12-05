@@ -39,6 +39,7 @@ pub(crate) struct WhisperCatalog {
     pub(crate) downloading: bool,
     // False on a processor without AVX2: the engine cannot run there.
     pub(crate) supported: bool,
+    pub(crate) adapter: Option<String>,
 }
 
 pub(crate) fn build_catalog(dir: Option<&Path>, profile: SystemProfile) -> WhisperCatalog {
@@ -60,18 +61,39 @@ pub(crate) fn build_catalog(dir: Option<&Path>, profile: SystemProfile) -> Whisp
         profile,
         vad_downloaded: dir.is_some_and(vad_downloaded),
         downloading: WHISPER_DOWNLOAD_RUNNING.load(Ordering::SeqCst),
+        adapter: None,
     }
 }
 
 // The models with their downloaded state, the one that suits this PC and the PC's profile.
 #[tauri::command(async)]
-pub(crate) fn whisper_catalog() -> WhisperCatalog {
+pub(crate) fn whisper_catalog(state: State<'_, Db>) -> WhisperCatalog {
     // A download cut off by an exit or a crash leaves its partial file behind; holding the
     // download slot while sweeping keeps a download from starting under the sweep.
     if let (Some(dir), Some(_claim)) = (whisper_dir(), FlagClaim::take(&WHISPER_DOWNLOAD_RUNNING)) {
         sweep_partial_downloads(&dir);
     }
-    build_catalog(whisper_dir().as_deref(), system_profile())
+    let dir = whisper_dir();
+    let catalog = build_catalog(dir.as_deref(), system_profile());
+    #[cfg(feature = "whisper")]
+    {
+        let mut catalog = catalog;
+        if let Some(dir) = dir {
+            let store = lock(&state);
+            let settings = &store.settings;
+            if settings.ui_flags.get(crate::whisper_gpu::SETTING) == Some(&true) {
+                let chosen = settings.ui_texts.get("whisperModel").map_or("", String::as_str);
+                catalog.adapter = pick_session_model(&|m| model_downloaded(&dir, m), chosen, catalog.recommended)
+                    .and_then(|model| crate::whisper_gpu::adapter_name(model.id));
+            }
+        }
+        catalog
+    }
+    #[cfg(not(feature = "whisper"))]
+    {
+        let _ = state;
+        catalog
+    }
 }
 
 // Called by the confirm dialog's accept path (and nowhere else) right before the download

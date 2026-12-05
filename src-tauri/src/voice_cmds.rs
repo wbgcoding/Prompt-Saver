@@ -178,10 +178,11 @@ fn start_whisper(
         if !whisper_supported(&system_profile()) {
             return release(VOICE_ERR_CPU);
         }
-        let (chosen, mic_id, ui_lang) = {
+        let (chosen, mic_id, ui_lang, use_gpu) = {
             let g = lock(state);
             let text = |k: &str| g.settings.ui_texts.get(k).cloned().unwrap_or_default();
-            (text("whisperModel"), text("voiceMic"), resolve_lang(&g.settings.language))
+            let use_gpu = g.settings.ui_flags.get(crate::whisper_gpu::SETTING).copied().unwrap_or(false);
+            (text("whisperModel"), text("voiceMic"), resolve_lang(&g.settings.language), use_gpu)
         };
         let Some(dir) = whisper_dir() else { return release("voice-whisper-no-model") };
         let Some(model) = pick_session_model(&|m| model_downloaded(&dir, m), &chosen, recommend(&system_profile())) else {
@@ -210,6 +211,7 @@ fn start_whisper(
             id,
             token,
             model,
+            use_gpu,
             mic_id,
             mic_name,
             lang_tag: lang_tag.clone(),

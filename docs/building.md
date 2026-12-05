@@ -4,6 +4,10 @@ Requirements: [Node.js](https://nodejs.org), [Rust](https://rustup.rs) (MSVC too
 
 Local speech recognition is whisper.cpp compiled into the exe. Its bindings need libclang: set `LIBCLANG_PATH` to the folder holding `libclang.dll` (an LLVM install's `bin`), or place that folder at `.tools/libclang/bin` in the repo (gitignored, `build.bat` finds it there), and have CMake on the PATH (Visual Studio ships it).
 
+The default Whisper build also compiles the Vulkan backend. Install the Windows x64 Vulkan SDK and set `VULKAN_SDK` to its root, with the SDK's `Bin` folder on PATH. CMake needs the headers, `Lib/vulkan-1.lib` and the `glslc` shader compiler. Use a short checkout path so MSVC can create the shader generator's nested build files. At runtime, Whisper uses the processor by default. Graphics card recognition needs a compatible Vulkan 1.2 driver and enough dedicated video memory for the chosen model.
+
+With Vulkan SDK 1.4.363.0, the version 3.2.0 x64 NSIS installer built by `build.bat` went from 9.17 MiB (9,610,510 bytes) with the CPU-only engine to 13.81 MiB (14,479,696 bytes) with Vulkan. The increase was 4.64 MiB (50.7%).
+
 Video probing, export and conversion use ffmpeg. On first use, the app offers to
 download its pinned build and verifies the archive's SHA-256 before extracting
 ffmpeg into the per-user app folder. The notices link to the release and source.

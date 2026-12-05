@@ -560,8 +560,12 @@ fn the_engine_opens_a_model_only_after_the_pin_check() {
     let at = src.find("fn build_engine").expect("build_engine");
     let body = &src[at..];
     let verify = body.find("verify_engine_files(").expect("no pin check in build_engine");
-    let load = body.find("load(&dir.join").expect("no load in build_engine");
+    let load = body.find("build_cpu_engine(").expect("no CPU load in build_engine");
     assert!(verify < load, "the model is loaded before its pin is checked");
+    let session = src.split_once("fn session_body").expect("session body").1;
+    let verify = session.find("verify_engine_files(").expect("no pin check in session loader");
+    let load = session.find("whisper_gpu::build_engine(").expect("no load in session loader");
+    assert!(verify < load, "the session loads the model before its pin is checked");
 }
 
 #[test]
