@@ -996,12 +996,25 @@ pub(crate) async fn list_backups(app: AppHandle) -> Result<Vec<BackupInfo>, Stri
 #[tauri::command(async)]
 pub(crate) fn open_backups_folder(app: AppHandle) -> Result<(), String> {
     let dir = backups_dir(&app);
-    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    std::process::Command::new(crate::webview2::windows_dir_exe("explorer.exe"))
-        .arg(&dir)
-        .spawn()
-        .map(|_| ())
-        .map_err(|e| e.to_string())
+    let opened = fs::create_dir_all(&dir).and_then(|_| {
+        std::process::Command::new(crate::webview2::windows_dir_exe("explorer.exe")).arg(&dir).spawn().map(|_| ())
+    });
+    opened.map_err(|e| {
+        append_crash_log(&format!("backup folder could not be opened: {e}"));
+        "backup-folder-open-failed".to_string()
+    })
+}
+
+// The stable error text for a backup folder that could not be removed: a folder another program
+// holds open (Explorer, a virus scan) is told apart from any other failure, because only the
+// first one is cured by closing things and trying again.
+pub(crate) fn backup_io_error_key(e: &std::io::Error) -> &'static str {
+    // 5 access denied, 32 sharing violation, 33 lock violation.
+    if e.kind() == std::io::ErrorKind::PermissionDenied || matches!(e.raw_os_error(), Some(5 | 32 | 33)) {
+        "backup-in-use"
+    } else {
+        "backup-delete-failed"
+    }
 }
 
 #[tauri::command]
@@ -1031,7 +1044,15 @@ pub(crate) async fn delete_backup(app: AppHandle, name: String) -> Result<(), St
     if data_dir_write_blocked(&app) {
         return Err("readonly".into());
     }
-    fs::remove_dir_all(backups_dir(&app).join(&name)).map_err(|e| e.to_string())
+    match fs::remove_dir_all(backups_dir(&app).join(&name)) {
+        Ok(()) => Ok(()),
+        // Already gone: what the user wanted.
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => {
+            append_crash_log(&format!("backup could not be deleted: {e}"));
+            Err(backup_io_error_key(&e).to_string())
+        }
+    }
 }
 
 pub(crate) const STAGED_RESTORE_PREFIX: &str = "data.db.restoring";

@@ -109,3 +109,14 @@ fn a_settings_reset_keeps_the_backup_folder() {
     assert_eq!(s.ui_texts.get("backupDir").map(String::as_str), Some("D:\\Snapshots"));
     assert!(!s.ui_texts.contains_key("copyFont"));
 }
+
+#[test]
+fn a_backup_folder_another_program_holds_is_told_apart_from_other_failures() {
+    use std::io::{Error, ErrorKind};
+    assert_eq!(backup_io_error_key(&Error::from(ErrorKind::PermissionDenied)), "backup-in-use");
+    assert_eq!(backup_io_error_key(&Error::from_raw_os_error(32)), "backup-in-use", "sharing violation");
+    assert_eq!(backup_io_error_key(&Error::from_raw_os_error(5)), "backup-in-use", "access denied");
+    assert_eq!(backup_io_error_key(&Error::from_raw_os_error(33)), "backup-in-use", "lock violation");
+    assert_eq!(backup_io_error_key(&Error::from(ErrorKind::InvalidInput)), "backup-delete-failed");
+    assert_eq!(backup_io_error_key(&Error::from_raw_os_error(112)), "backup-delete-failed", "disk full");
+}
