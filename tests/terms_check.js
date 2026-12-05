@@ -35,7 +35,6 @@ const { I18N, FLOAT_TXT: FLOAT } = require("./i18n_load.js");
 const LOANWORD = /\bprompts?\b/gi;
 const LOANWORD_ALLOWED = {
   // The literal "promt" / "prompt" typo pair is the example the text is about.
-  tr: ["tipFuzzySearch"],
   zh: ["tipFuzzySearch"],
   ja: ["tipFuzzySearch"],
 };

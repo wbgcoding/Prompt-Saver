@@ -70,7 +70,7 @@ ALLOW = {
         "target dir: no per-user folder", "no per-user folder", "model path",
     ],
     "test hook for transcribing a WAV file, only the test suites call it": [
-        "voice-whisper-no-model", "wav-invalid", "wav-too-large", "wav-unsupported",
+        "voice-whisper-no-model", "wav-invalid", "wav-too-large", "wav-not-local", "wav-unsupported",
     ],
     "demo mode switch, a rare setup failure the Expert menu shows as the generic message": [
         "could not prepare the demo store",
