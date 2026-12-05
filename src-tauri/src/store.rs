@@ -44,6 +44,10 @@ pub(crate) use upgrade::*;
 #[path = "store_load.rs"]
 mod load;
 pub(crate) use load::*;
+
+#[path = "store_rowkey.rs"]
+mod rowkey;
+pub(crate) use rowkey::*;
 // At-rest encryption (DPAPI, per user): only the same Windows account can decrypt. Falls
 // back to plaintext if DPAPI is unavailable so data is never lost; legacy plaintext rows
 // are re-encrypted on the next save.
@@ -52,6 +56,12 @@ pub(crate) const ENC_PREFIX: &str = "enc:v1:";
 // starts with ENC_PREFIX (or this marker). dec_str can then tell it from real ciphertext
 // instead of erasing it as corrupt.
 pub(crate) const PLAINTEXT_ESCAPE: &str = "\u{0}";
+
+// True for a value written by either sealing form (per-value DPAPI `enc:v1:` or row-key
+// `enc:v2:`). Readers that only need to know "was this stored sealed" use it.
+pub(crate) fn is_sealed(stored: &str) -> bool {
+    stored.starts_with(ENC_PREFIX) || stored.starts_with(ENC_PREFIX_V2)
+}
 
 // Whether every write this run went out sealed. Flipped once, by the plaintext fallback in
 // enc_str, and never flipped back: a row written in plaintext stays that way until its
@@ -100,7 +110,7 @@ pub(crate) fn enc_str(plain: &str) -> String {
             }
         }
     }
-    if plain.starts_with(ENC_PREFIX) || plain.starts_with(PLAINTEXT_ESCAPE) {
+    if is_sealed(plain) || plain.starts_with(PLAINTEXT_ESCAPE) {
         return format!("{PLAINTEXT_ESCAPE}{plain}");
     }
     plain.to_string()

@@ -47,6 +47,15 @@ fn perf_store_save_and_load() {
     let n = bench_rows();
     let mut prompts = bench_corpus(n);
     let mut conn = row_test_db();
+    // PS_BENCH_ROWKEY=1 gives the database its row key, as every migrated data.db has; without it
+    // the rows are sealed one by one with DPAPI, as before the row key.
+    let keyed = std::env::var("PS_BENCH_ROWKEY").is_ok_and(|v| v == "1");
+    if keyed {
+        conn.execute_batch("CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);").unwrap();
+        create_key_in_tx(&conn).unwrap();
+        assert!(load_row_key(&conn).is_some(), "the bench database needs its row key");
+    }
+    println!("PERF rows={n} sealing: {}", if keyed { "row key (v2)" } else { "DPAPI per row (v1)" });
     let mut written = WrittenRows::new();
 
     let t = Instant::now();
@@ -143,4 +152,45 @@ fn perf_store_sync_write() {
 
 fn bench_sync_snapshot(prompts: &[Prompt]) -> Vec<Prompt> {
     sync_slim_prompts(prompts)
+}
+
+// Where one picture row spends its load time, single threaded: read, base64, AES-GCM, UTF-8
+// check, JSON parse, row hash.
+#[test]
+#[ignore = "timing probe, run by hand"]
+fn perf_store_row_stages() {
+    let mut conn = row_test_db();
+    conn.execute_batch("CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);").unwrap();
+    create_key_in_tx(&conn).unwrap();
+    load_row_key(&conn).unwrap();
+    let mut prompts = bench_corpus(100);
+    for p in prompts.iter_mut() {
+        if p.image.is_empty() {
+            p.image = bench_image(7);
+        }
+    }
+    db_write_prompts(&mut conn, &prompts, &mut WrittenRows::new()).unwrap();
+    let t = Instant::now();
+    let raw: Vec<String> = conn
+        .prepare("SELECT data FROM prompts ORDER BY ord")
+        .unwrap()
+        .query_map([], |r| r.get::<_, String>(0))
+        .unwrap()
+        .map(|r| r.unwrap())
+        .collect();
+    let bytes: usize = raw.iter().map(String::len).sum();
+    println!("PERF stages rows=100 sealed {} MB: sqlite read {:.0} ms", bytes / 1_000_000, ms(t));
+    let t = Instant::now();
+    let decoded: Vec<Vec<u8>> = raw.iter().map(|s| b64_decode_strict(&s[ENC_PREFIX_V2.len()..]).unwrap()).collect();
+    println!("PERF stages base64 decode: {:.0} ms", ms(t));
+    drop(decoded);
+    let t = Instant::now();
+    let plain: Vec<String> = raw.iter().map(|s| dec_str_strict(s).unwrap()).collect();
+    println!("PERF stages base64 + open + utf8 (dec_str_strict): {:.0} ms", ms(t));
+    let t = Instant::now();
+    let parsed: Vec<Prompt> = plain.iter().map(|s| serde_json::from_str(s).unwrap()).collect();
+    println!("PERF stages json parse: {:.0} ms", ms(t));
+    let t = Instant::now();
+    let sum: u64 = parsed.iter().map(row_signature).fold(0, |a, h| a ^ h);
+    println!("PERF stages row hash: {:.0} ms (xor {sum})", ms(t));
 }

@@ -11,8 +11,20 @@ pub(crate) fn dec_str(stored: &str) -> String {
 // dec_str that tells "could not be read" (None) from "reads as empty" (Some("")),
 // for the callers that must never act on a value they could not read.
 pub(crate) fn dec_str_strict(stored: &str) -> Option<String> {
+    if let Some(b64) = stored.strip_prefix(ENC_PREFIX_V2) {
+        return open_v2(b64);
+    }
+    dec_str_strict_keys(stored, &[])
+}
+
+// dec_str_strict against a given key list for the v2 form, so worker threads need no shared
+// state.
+fn dec_str_strict_keys(stored: &str, keys: &[Arc<RowKey>]) -> Option<String> {
     if let Some(rest) = stored.strip_prefix(PLAINTEXT_ESCAPE) {
         return Some(rest.to_string());
+    }
+    if let Some(b64) = stored.strip_prefix(ENC_PREFIX_V2) {
+        return open_v2_keys(b64, keys);
     }
     #[cfg(windows)]
     if let Some(b64) = stored.strip_prefix(ENC_PREFIX) {
@@ -30,7 +42,7 @@ pub(crate) fn dec_str_strict(stored: &str) -> Option<String> {
 }
 
 type Migration = (i32, fn(&Connection) -> rusqlite::Result<()>);
-const MIGRATIONS: &[Migration] = &[(1, migrate_schema_v1)];
+const MIGRATIONS: &[Migration] = &[(1, migrate_schema_v1), (2, migrate_row_key_v2)];
 pub(crate) const LATEST_DB_VERSION: i32 = MIGRATIONS[MIGRATIONS.len() - 1].0;
 pub(crate) const NEWER_DB_ERROR: &str = "newer-database";
 // The command line's wording; the window shows the translated errNewerDatabase instead.
@@ -76,6 +88,15 @@ fn migrate_schema_v1(conn: &Connection) -> rusqlite::Result<()> {
     Ok(())
 }
 
+// Version 2 introduces the row key. The key (when DPAPI can seal one) and the first value
+// written under it (the settings row) land in the same commit as the version bump, so a build
+// that does not know the key can never open a database that holds values only the key reads.
+// A build older than this one meets version 2 and refuses with NEWER_DB_ERROR.
+fn migrate_row_key_v2(conn: &Connection) -> rusqlite::Result<()> {
+    create_key_in_tx(conn)?;
+    seal_settings_in_tx(conn)
+}
+
 pub(crate) fn db_schema_version(conn: &Connection) -> rusqlite::Result<i32> {
     conn.pragma_query_value(None, "user_version", |row| row.get(0))
 }
@@ -112,12 +133,16 @@ pub(crate) fn migrate_db(conn: &Connection) -> rusqlite::Result<()> {
     let version = db_schema_version(conn)?;
     check_db_schema_version(version)?;
     if version == LATEST_DB_VERSION {
+        // Make this database's key known to the process, so its values read.
+        let _ = load_row_key(conn);
         return Ok(());
     }
     // Check again under the writer lock because another opener may have upgraded the file.
     let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
     migrate_db_in_transaction(&tx)?;
-    tx.commit()
+    tx.commit()?;
+    let _ = load_row_key(conn);
+    Ok(())
 }
 
 #[cfg(test)]
@@ -346,6 +371,7 @@ pub(crate) fn write_rows(
     rows: &[Prompt],
     written: &WrittenRows,
 ) -> rusqlite::Result<WrittenRows> {
+    let sealer = RowSealer::for_conn(tx);
     let mut keep: std::collections::HashSet<&str> = std::collections::HashSet::with_capacity(rows.len());
     for p in rows {
         if !keep.insert(p.id.as_str()) {
@@ -393,9 +419,9 @@ pub(crate) fn write_rows(
                 let json = serde_json::to_string(p).unwrap_or_default();
                 note_row_serialized();
                 if known.is_some() {
-                    upd.execute(params![p.id, ord, enc_str(&json)])?;
+                    upd.execute(params![p.id, ord, sealer.seal(&json)])?;
                 } else {
-                    ins.execute(params![p.id, ord, enc_str(&json)])?;
+                    ins.execute(params![p.id, ord, sealer.seal(&json)])?;
                 }
             }
         }
@@ -468,47 +494,33 @@ pub(crate) fn db_write_prompts_and_trash(
 // write-lock decision so a trash mutation cannot erase it. The third value says a row was
 // stored unsealed, so the startup resave covers the trash table too.
 pub(crate) fn db_load_trash(conn: &Connection, written: &mut WrittenRows) -> (Vec<Prompt>, usize, bool) {
+    let _ = load_row_key(conn);
     let mut trash = Vec::new();
     let mut failures = 0usize;
     let mut plaintext = false;
-    match conn.prepare("SELECT data FROM trash ORDER BY ord") {
-        Ok(mut stmt) => match stmt.query_map([], |r| r.get::<_, String>(0)) {
-            Ok(rows) => {
-                for row in rows {
-                    match row {
-                        Ok(data) => {
-                            let encrypted = data.starts_with(ENC_PREFIX);
-                            match serde_json::from_str::<Prompt>(&dec_str(&data)) {
-                                Ok(p) => {
-                                    // An unsealed row gets the stale hash so the next write seals it; the key stays known so a
-                                    // purge still deletes it. A sealed one is hashed from its fields, whatever text it was
-                                    // stored as, so a row in an older layout is not rewritten for that alone.
-                                    let hash = if encrypted {
-                                        row_signature(&p)
-                                    } else {
-                                        plaintext = true;
-                                        STALE_ROW_HASH
-                                    };
-                                    written.insert(row_key("trash", &p.id), hash);
-                                    trash.push(p);
-                                }
-                                Err(_) if encrypted => failures += 1,
-                                Err(_) => {}
-                            }
-                        }
-                        Err(_) => failures += 1,
-                    }
+    let (rows, read_failures) = read_prompt_rows(conn, "trash");
+    failures += read_failures;
+    for row in rows {
+        match row.parsed {
+            Some((p, hash)) => {
+                // An unsealed row gets the stale hash so the next write seals it; the key stays known so a
+                // purge still deletes it. A sealed one is hashed from its fields, whatever text it was
+                // stored as, so a row in an older layout is not rewritten for that alone.
+                if !row.encrypted {
+                    plaintext = true;
                 }
+                written.insert(row_key("trash", &p.id), hash);
+                trash.push(p);
             }
-            Err(_) => failures += 1,
-        },
-        Err(_) => failures += 1,
+            None if row.encrypted => failures += 1,
+            None => {}
+        }
     }
     (trash, failures, plaintext)
 }
 
 pub(crate) fn db_write_settings(conn: &Connection, settings: &Settings) -> rusqlite::Result<()> {
-    let json = enc_str(&serde_json::to_string(settings).unwrap_or_default());
+    let json = enc_row(conn, &serde_json::to_string(settings).unwrap_or_default());
     conn.execute(
         "INSERT INTO meta(key, value) VALUES('settings', ?1)
          ON CONFLICT(key) DO UPDATE SET value = ?1",
@@ -522,48 +534,119 @@ pub(crate) fn db_write_settings(conn: &Connection, settings: &Settings) -> rusql
 // unreadable row, or the SELECT itself failing. The true prompt count is then unknown, so
 // the caller must avoid any destructive rewrite of the table.
 pub(crate) fn db_load(conn: &Connection, written: &mut WrittenRows) -> (Vec<Prompt>, Option<Settings>, bool, usize, bool) {
+    let _ = load_row_key(conn);
     let mut prompts = Vec::new();
     let mut plaintext = false; // any legacy unencrypted row → re-save once to encrypt
-    let mut failures = 0usize;
-    match conn.prepare("SELECT data FROM prompts ORDER BY ord") {
-        Ok(mut stmt) => match stmt.query_map([], |r| r.get::<_, String>(0)) {
-            Ok(rows) => {
-                for row in rows {
-                    match row {
-                        Ok(data) => {
-                            let encrypted = data.starts_with(ENC_PREFIX);
-                            if !encrypted {
-                                plaintext = true;
-                            }
-                            match serde_json::from_str::<Prompt>(&dec_str(&data)) {
-                                Ok(p) => {
-                                    // A legacy plaintext row carries the stale hash: it counts as changed and is sealed on
-                                    // the next save, and its key still lets a later delete reach it. A sealed row is hashed
-                                    // from its fields (see db_load_trash).
-                                    let hash = if encrypted {
-                                        row_signature(&p)
-                                    } else {
-                                        STALE_ROW_HASH
-                                    };
-                                    written.insert(row_key("prompts", &p.id), hash);
-                                    prompts.push(p);
-                                }
-                                // An encrypted row that won't decrypt/parse is present-but-unreadable;
-                                // a plaintext row that won't parse is genuinely corrupt (not a key issue).
-                                Err(_) if encrypted => failures += 1,
-                                Err(_) => {}
-                            }
-                        }
-                        Err(_) => failures += 1,
-                    }
-                }
+    let (rows, mut failures) = read_prompt_rows(conn, "prompts");
+    for row in rows {
+        if !row.encrypted {
+            plaintext = true;
+        }
+        match row.parsed {
+            Some((p, hash)) => {
+                written.insert(row_key("prompts", &p.id), hash);
+                prompts.push(p);
             }
-            Err(_) => failures += 1,
-        },
-        Err(_) => failures += 1,
+            // An encrypted row that won't decrypt/parse is present-but-unreadable;
+            // a plaintext row that won't parse is genuinely corrupt (not a key issue).
+            None if row.encrypted => failures += 1,
+            None => {}
+        }
     }
     let (settings, settings_plaintext, settings_unreadable) = read_db_settings(conn);
     (prompts, settings, plaintext || settings_plaintext, failures, settings_unreadable)
+}
+
+// One stored prompt row, opened and parsed. A legacy plaintext row carries the stale hash: it
+// counts as changed and is sealed on the next save, and its key still lets a later delete reach
+// it. A sealed row is hashed from its fields (see db_load_trash).
+struct LoadedRow {
+    encrypted: bool,
+    parsed: Option<(Prompt, u64)>,
+}
+
+fn parse_row(data: &str, keys: &[Arc<RowKey>]) -> LoadedRow {
+    let encrypted = is_sealed(data);
+    let parsed = serde_json::from_str::<Prompt>(&dec_str_strict_keys(data, keys).unwrap_or_default())
+        .ok()
+        .map(|p| {
+            let hash = if encrypted { row_signature(&p) } else { STALE_ROW_HASH };
+            (p, hash)
+        });
+    LoadedRow { encrypted, parsed }
+}
+
+// Rows are read in batches and each batch is opened and parsed on several threads: a row holding
+// a picture is a few hundred KB of text to decode, and the rows do not depend on each other. The
+// batch bound keeps the raw text in memory to a few tens of MB; order is preserved.
+const LOAD_BATCH_ROWS: usize = 64;
+const LOAD_BATCH_BYTES: usize = 32 * 1024 * 1024;
+const LOAD_PARALLEL_MIN_BYTES: usize = 256 * 1024;
+const LOAD_MAX_THREADS: usize = 8;
+
+fn parse_batch(batch: &[String], keys: &[Arc<RowKey>], out: &mut Vec<LoadedRow>) {
+    let bytes: usize = batch.iter().map(String::len).sum();
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(LOAD_MAX_THREADS).min(batch.len());
+    if threads < 2 || bytes < LOAD_PARALLEL_MIN_BYTES {
+        out.extend(batch.iter().map(|d| parse_row(d, keys)));
+        return;
+    }
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let mut parts: Vec<Vec<(usize, LoadedRow)>> = Vec::new();
+    std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..threads)
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut mine = Vec::new();
+                    loop {
+                        let i = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(data) = batch.get(i) else { break };
+                        mine.push((i, parse_row(data, keys)));
+                    }
+                    mine
+                })
+            })
+            .collect();
+        for worker in workers {
+            match worker.join() {
+                Ok(part) => parts.push(part),
+                Err(panic) => std::panic::resume_unwind(panic),
+            }
+        }
+    });
+    let mut slots: Vec<Option<LoadedRow>> = (0..batch.len()).map(|_| None).collect();
+    for (i, row) in parts.into_iter().flatten() {
+        slots[i] = Some(row);
+    }
+    out.extend(slots.into_iter().flatten());
+}
+
+// Every row of `table` (prompts or trash) in order, plus the count of rows the database itself
+// could not hand over.
+fn read_prompt_rows(conn: &Connection, table: &str) -> (Vec<LoadedRow>, usize) {
+    let mut out = Vec::new();
+    let mut failures = 0usize;
+    let keys = known_keys();
+    let Ok(mut stmt) = conn.prepare(&format!("SELECT data FROM {table} ORDER BY ord")) else { return (out, 1) };
+    let Ok(rows) = stmt.query_map([], |r| r.get::<_, String>(0)) else { return (out, 1) };
+    let mut batch: Vec<String> = Vec::new();
+    let mut batch_bytes = 0usize;
+    for row in rows {
+        match row {
+            Ok(data) => {
+                batch_bytes += data.len();
+                batch.push(data);
+                if batch.len() >= LOAD_BATCH_ROWS || batch_bytes >= LOAD_BATCH_BYTES {
+                    parse_batch(&batch, &keys, &mut out);
+                    batch.clear();
+                    batch_bytes = 0;
+                }
+            }
+            Err(_) => failures += 1,
+        }
+    }
+    parse_batch(&batch, &keys, &mut out);
+    (out, failures)
 }
 
 pub(crate) fn read_db_settings(conn: &Connection) -> (Option<Settings>, bool, bool) {
@@ -580,7 +663,7 @@ pub(crate) fn read_db_settings(conn: &Connection) -> (Option<Settings>, bool, bo
             None
         }
     };
-    let plaintext = raw.as_deref().is_some_and(|v| !v.starts_with(ENC_PREFIX));
+    let plaintext = raw.as_deref().is_some_and(|v| !is_sealed(v));
     let settings = raw.and_then(|s| match serde_json::from_str::<Settings>(&dec_str(&s)) {
         Ok(s) => Some(s),
         Err(_) => {

@@ -39,7 +39,7 @@ pub(crate) fn edit_state_write(conn: &Connection, kind: &str, target: &str, size
     conn.execute(
         "INSERT INTO edit_state(id, kind, target, size, mtime, ops, updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7)
          ON CONFLICT(id) DO UPDATE SET target=excluded.target, size=excluded.size, mtime=excluded.mtime, ops=excluded.ops, updated_at=excluded.updated_at",
-        params![edit_state_id(kind, target), kind, enc_str(target), size, mtime, enc_str(ops), updated_at],
+        params![edit_state_id(kind, target), kind, enc_row(conn, target), size, mtime, enc_row(conn, ops), updated_at],
     )
     .map_err(|e| e.to_string())?;
     // Drop the legacy plain-path row for the same state.
@@ -53,7 +53,7 @@ pub(crate) fn edit_state_write(conn: &Connection, kind: &str, target: &str, size
 pub(crate) fn edit_state_seal_all(conn: &Connection) -> usize {
     type Row = (String, String, i64, i64, String, String, i64);
     let rows: Vec<Row> = {
-        let Ok(mut st) = conn.prepare("SELECT kind, target, size, mtime, ops, id, updated_at FROM edit_state WHERE target NOT LIKE 'enc:v1:%' OR ops NOT LIKE 'enc:v1:%'") else {
+        let Ok(mut st) = conn.prepare("SELECT kind, target, size, mtime, ops, id, updated_at FROM edit_state WHERE NOT (target LIKE 'enc:v1:%' OR target LIKE 'enc:v2:%') OR NOT (ops LIKE 'enc:v1:%' OR ops LIKE 'enc:v2:%')") else {
             return 0;
         };
         let Ok(it) = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?))) else {
@@ -132,7 +132,7 @@ pub(crate) fn edit_state_read_with(conn: &Connection, kind: &str, target: &str, 
             let plain_ops = dec_str(&ops);
             // A row stored in clear is sealed the first time it is read: rewritten under the hashed id
             // (the legacy row is dropped), keeping its timestamp so the retention clock does not restart.
-            if !ops.starts_with(ENC_PREFIX) || !stored_target.starts_with(ENC_PREFIX) {
+            if !is_sealed(&ops) || !is_sealed(&stored_target) {
                 if !reseal {
                     return Some((id, plain_ops));
                 }
@@ -163,7 +163,7 @@ pub(crate) fn edit_state_prev_vetted(conn: &Connection, kind: &str, target: &str
     }
     let stored_ops = |id: &str| conn.query_row("SELECT ops FROM edit_state WHERE id = ?1", params![id], |r| r.get::<_, String>(0)).ok();
     let legacy = edit_state_legacy_id(kind, target);
-    let ops = stored_ops(&hashed).or_else(|| stored_ops(&legacy).filter(|raw| !raw.starts_with(ENC_PREFIX)));
+    let ops = stored_ops(&hashed).or_else(|| stored_ops(&legacy).filter(|raw| !is_sealed(&raw)));
     ops.map(|raw| edit_state_asset_paths(&dec_str(&raw), own_dirs)).unwrap_or_default()
 }
 
@@ -281,7 +281,7 @@ pub(crate) fn edit_state_write_vetted(conn: &Connection, kind: &str, target: &st
     conn.execute(
         "INSERT INTO edit_state(id, kind, target, size, mtime, ops, updated_at, vetted) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)
          ON CONFLICT(id) DO UPDATE SET target=excluded.target, size=excluded.size, mtime=excluded.mtime, ops=excluded.ops, updated_at=excluded.updated_at, vetted=excluded.vetted",
-        params![edit_state_id(kind, target), kind, enc_str(target), size, mtime, enc_str(ops), updated_at, enc_str(&list)],
+        params![edit_state_id(kind, target), kind, enc_row(conn, target), size, mtime, enc_row(conn, ops), updated_at, enc_row(conn, &list)],
     )
     .map_err(|e| e.to_string())?;
     let _ = conn.execute("DELETE FROM edit_state WHERE id = ?1", params![edit_state_legacy_id(kind, target)]);
@@ -305,7 +305,7 @@ pub(crate) fn edit_state_restore_paths(conn: &Connection, kind: &str, target: &s
 // Whether the row under `id` is stored sealed. A row that cannot be read counts as sealed.
 fn edit_state_row_is_sealed(conn: &Connection, id: &str) -> bool {
     conn.query_row("SELECT ops, target FROM edit_state WHERE id = ?1", params![id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
-        .map(|(ops, target)| ops.starts_with(ENC_PREFIX) && target.starts_with(ENC_PREFIX))
+        .map(|(ops, target)| is_sealed(&ops) && is_sealed(&target))
         .unwrap_or(true)
 }
 
@@ -359,7 +359,7 @@ pub(crate) fn editor_draft_write(conn: &Connection, prompt_id: &str, name: &str,
     conn.execute(
         "INSERT INTO editor_drafts(id, prompt_id, name, text, variants, updated_at) VALUES('current',?1,?2,?3,?4,?5)
          ON CONFLICT(id) DO UPDATE SET prompt_id=excluded.prompt_id, name=excluded.name, text=excluded.text, variants=excluded.variants, updated_at=excluded.updated_at",
-        params![prompt_id, enc_str(name), enc_str(text), enc_str(variants), updated_at],
+        params![prompt_id, enc_row(conn, name), enc_row(conn, text), enc_row(conn, variants), updated_at],
     )
     .map(|_| ())
     .map_err(|e| e.to_string())
@@ -383,7 +383,7 @@ pub(crate) fn editor_draft_read_with(conn: &Connection, heal: bool) -> Option<Ed
     let (name, text, variants) = (dec_str(&raw_name), dec_str(&raw_text), dec_str(&raw_variants));
     // A sealed draft that no longer decrypts (data.db restored on another account or
     // machine) reads back empty: that is no draft, never an empty one to "restore".
-    let sealed = [&raw_name, &raw_text, &raw_variants].iter().any(|v| v.starts_with(ENC_PREFIX));
+    let sealed = [&raw_name, &raw_text, &raw_variants].iter().any(|v| is_sealed(&v));
     if sealed && name.is_empty() && text.is_empty() && variants.is_empty() {
         if heal {
             let _ = conn.execute("DELETE FROM editor_drafts WHERE id = 'current'", []);
@@ -391,7 +391,7 @@ pub(crate) fn editor_draft_read_with(conn: &Connection, heal: bool) -> Option<Ed
         return None;
     }
     // An old draft written in clear is sealed on this first read.
-    if heal && ![&raw_name, &raw_text, &raw_variants].iter().all(|v| v.is_empty() || v.starts_with(ENC_PREFIX)) {
+    if heal && ![&raw_name, &raw_text, &raw_variants].iter().all(|v| v.is_empty() || is_sealed(&v)) {
         let _ = editor_draft_write(conn, &prompt_id, &name, &text, &variants, updated_at);
     }
     Some(EditorDraft { prompt_id, name, text, variants, updated_at })
@@ -432,7 +432,7 @@ pub(crate) fn composer_draft_write(conn: &Connection, text: &str, updated_at: i6
     conn.execute(
         "INSERT INTO editor_drafts(id, prompt_id, name, text, variants, updated_at) VALUES(?1,'','',?2,'',?3)
          ON CONFLICT(id) DO UPDATE SET text=excluded.text, updated_at=excluded.updated_at",
-        params![COMPOSER_DRAFT_ID, enc_str(text), updated_at],
+        params![COMPOSER_DRAFT_ID, enc_row(conn, text), updated_at],
     )
     .map(|_| ())
     .map_err(|e| e.to_string())
@@ -455,7 +455,7 @@ pub(crate) fn composer_draft_read_with(conn: &Connection, heal: bool) -> Option<
         }
         return None;
     }
-    if heal && !raw.starts_with(ENC_PREFIX) {
+    if heal && !is_sealed(&raw) {
         let _ = composer_draft_write(conn, &text, updated_at);
     }
     Some(text)

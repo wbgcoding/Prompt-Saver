@@ -36,7 +36,7 @@ pub(crate) fn db_add_version(conn: &Connection, prompt_id: &str, ts: u64, name: 
 pub(crate) fn db_insert_version(conn: &Connection, prompt_id: &str, ts: u64, name: &str, text: &str, variants: &[String]) -> rusqlite::Result<()> {
     conn.execute(
         "INSERT INTO prompt_versions(prompt_id, ts, name, text, variants) VALUES(?1, ?2, ?3, ?4, ?5)",
-        params![prompt_id, ts as i64, enc_str(name), enc_str(text), enc_str(&encode_variants(variants))],
+        params![prompt_id, ts as i64, enc_row(conn, name), enc_row(conn, text), enc_row(conn, &encode_variants(variants))],
     )?;
     Ok(())
 }
@@ -145,7 +145,7 @@ pub(crate) fn example_seed_fingerprint(name: &str, text: &str, image: &str) -> u
     text_hash(&format!("{name}\u{0}{text}\u{0}{image_rev}"))
 }
 pub(crate) fn db_add_clip(conn: &Connection, ts: u64, text: &str, cap: usize) -> rusqlite::Result<()> {
-    conn.execute("INSERT INTO clip_inbox(ts, text) VALUES(?1, ?2)", params![ts as i64, enc_str(text)])?;
+    conn.execute("INSERT INTO clip_inbox(ts, text) VALUES(?1, ?2)", params![ts as i64, enc_row(conn, text)])?;
     db_trim_clips(conn, cap)
 }
 // Keeps the newest `cap` rows. Counts rows, not id distance: ids have gaps after a
@@ -163,11 +163,11 @@ pub(crate) fn db_insert_clip_at(conn: &Connection, id: Option<i64>, ts: u64, tex
     if let Some(id) = id {
         let taken: bool = conn.query_row("SELECT EXISTS(SELECT 1 FROM clip_inbox WHERE id = ?1)", params![id], |r| r.get(0))?;
         if !taken {
-            conn.execute("INSERT INTO clip_inbox(id, ts, text) VALUES(?1, ?2, ?3)", params![id, ts as i64, enc_str(text)])?;
+            conn.execute("INSERT INTO clip_inbox(id, ts, text) VALUES(?1, ?2, ?3)", params![id, ts as i64, enc_row(conn, text)])?;
             return Ok(());
         }
     }
-    conn.execute("INSERT INTO clip_inbox(ts, text) VALUES(?1, ?2)", params![ts as i64, enc_str(text)])?;
+    conn.execute("INSERT INTO clip_inbox(ts, text) VALUES(?1, ?2)", params![ts as i64, enc_row(conn, text)])?;
     Ok(())
 }
 pub(crate) fn db_list_clips(conn: &Connection) -> Vec<ClipItem> {
