@@ -1,5 +1,5 @@
 // First-run welcome hints and the manual replay.
-import { $, EXPERT_ACTIONS, t, undoToast } from "./core.js";
+import { $, EXPERT_ACTIONS, t, toast } from "./core.js";
 import { TOUR_STEPS } from "./tourContent.js";
 import { trapTabWithin } from "./floatShared.js";
 import { placePopover } from "./popover.js";
@@ -63,7 +63,7 @@ export function tourKeydown(e) {
   // otherwise Escape would close both it and the hints underneath on one press.
   if (!$("confirm-modal").classList.contains("hidden")) return;
   if (e.key === "Tab") { trapTabWithin($("tour-pop"), e); return; }
-  if (e.key === "Escape") { e.preventDefault(); tourSkipWithUndo(); return; }
+  if (e.key === "Escape") { e.preventDefault(); tourSkipWithNotice(); return; }
   if (e.key === "ArrowLeft") { e.preventDefault(); tourGoto(tourStep - 1); return; }
   if (e.key === "ArrowRight") { e.preventDefault(); tourGoto(tourStep + 1); return; }
   if (e.key === "Enter" && !e.target.closest("button")) {
@@ -94,10 +94,10 @@ export async function tourSkip() {
   await saveUiState("tourSeen", true); // Skip writes nothing else
 }
 
-// Escape skips at once; the toast's Undo reopens the hints from the first one.
-export async function tourSkipWithUndo() {
+// Escape skips at once; a short notice says where the hints can be opened again.
+export async function tourSkipWithNotice() {
   await tourSkip();
-  undoToast(t("tourSkippedToast"), () => openTour());
+  toast(t("tourSkippedToast"));
 }
 
 export async function tourFinish() {

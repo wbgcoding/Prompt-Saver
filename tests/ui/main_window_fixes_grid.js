@@ -190,8 +190,7 @@ section(() => {
   const tiles = read("tiles.js");
   const cancelAt = tiles.indexOf('addEventListener("pointercancel"');
   check(/endMemberDragLayers\(\)/.test(tiles.slice(cancelAt, cancelAt + 700)), "pointercancel frees the folder layers");
-  check(/undoToast\(t\("tileMoved"\)/.test(tiles), "the tile move offers its undo through undoToast");
-  check(/toast\(t\("undoNotHere"\)\)/.test(tiles), "an undo after a view switch says so");
+  check(!/undoToast/.test(tiles), "moving a tile shows no undo toast (dragging it back is the undo)");
   check(/lock\.innerHTML = LOCK_SVG;/.test(tiles), "the tile lock badge reuses LOCK_SVG");
 });
 

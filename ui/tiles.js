@@ -1,5 +1,5 @@
 // Grid tiles: building, auto-fit, images, video thumbs, drag-out and auto-paste.
-import { assignDrag, assignMemberDrag, assignSettings, convertFileSrc, drag, DRAG_THRESHOLD, errToast, flag, folderArm, gateOpen, gridEl, gridSelected, ICON_FILE, ICON_IMAGE, ICON_KEYBOARD, ICON_PDF, ICON_VIDEO, IMG_WAIT, inkShadow, invoke, journalThumbCache, LANG, libraryEl, libThumbCache, LOCK_SVG, mediaBarLabels, memberDrag, optFlag, PDF_EXT, prompts, readableInk, ROTATE_SHORT_MAX, settings, t, toast, txt, undoToast, val, videoCache } from "./core.js";
+import { assignDrag, assignMemberDrag, assignSettings, convertFileSrc, drag, DRAG_THRESHOLD, errToast, flag, folderArm, gateOpen, gridEl, gridSelected, ICON_FILE, ICON_IMAGE, ICON_KEYBOARD, ICON_PDF, ICON_VIDEO, IMG_WAIT, inkShadow, invoke, journalThumbCache, LANG, libraryEl, libThumbCache, LOCK_SVG, mediaBarLabels, memberDrag, optFlag, PDF_EXT, prompts, readableInk, ROTATE_SHORT_MAX, settings, t, toast, txt, val, videoCache } from "./core.js";
 import { BUBBLE_MS, dblClickMs } from "./copyDefaults.js";
 import { applyChainToTile, chainMode, toggleChainPick } from "./chain.js";
 import { applyVideoPrefs, buildMediaBar, mediaKind } from "./media.js";
@@ -974,22 +974,8 @@ export function wireTiles() {
     const cell = cellAt(e.clientX, e.clientY);
     if (!cell) return;
     if (armed) { await dropIntoFolder(id, armed, cell); return; }
-    // Only a genuine reorder of an already-placed tile gets an undo offer; a new placement has
-    // nothing to move back from, so prevCell stays undefined and the toast is skipped.
-    const prevCell = layoutOf(activeView())[id];
-    const destCol = Number(cell.dataset.col);
-    const destRow = Number(cell.dataset.row);
-    const placed = await placeTile(id, destCol, destRow);
-    if (placed && prevCell && (prevCell[0] !== destCol || prevCell[1] !== destRow)) {
-      const [fromCol, fromRow] = prevCell;
-      // The undo belongs to the view the tile was moved in: placeTile reads the view on screen, so
-      // after a tab switch it would pull the tile out of its own view.
-      const movedIn = activeView().id;
-      undoToast(t("tileMoved"), () => {
-        if (activeView().id !== movedIn) { toast(t("undoNotHere")); return; }
-        return placeTile(id, fromCol, fromRow);
-      });
-    }
+    // A move is undone by dragging the tile back, so it shows no toast.
+    await placeTile(id, Number(cell.dataset.col), Number(cell.dataset.row));
   });
   window.addEventListener("pointercancel", () => {
     if (drag) {
