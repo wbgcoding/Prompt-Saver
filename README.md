@@ -119,7 +119,7 @@ Yes. `prompt-saver.exe --help` lists commands to list, copy, add, edit, search, 
 Installed, in `%APPDATA%\Prompt-Saver\`. The portable exe keeps it in a folder next to itself. There is no account and no telemetry, and the database is sealed with Windows' per-account encryption.
 
 **Does it update itself?**
-It can check for new versions, but only after you agree on first start, and you can switch the check off in the settings. A downloaded update is compared with a published checksum before it runs, and a missing or wrong checksum blocks the install.
+It can check for new versions, but only after you agree on first start, and you can switch the check off in the settings. A downloaded update runs only if its published checksum matches and its signature is valid; anything missing or wrong blocks the install.
 
 **Do dictation and text recognition stay on my PC?**
 Text recognition uses the Windows recognizer on your PC. Dictation can use the offline Whisper models, which are downloaded once and checked against a pinned hash. The online Microsoft speech recognition is the one exception: it sends your voice to Microsoft, and only after you agree to it.
