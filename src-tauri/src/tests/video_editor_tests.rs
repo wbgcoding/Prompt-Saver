@@ -818,3 +818,46 @@ fn the_mic_mux_keeps_the_container_of_the_video() {
         assert_eq!(mic_track_codec(&video), codec, "{name}");
     }
 }
+
+#[test]
+fn editor_opens_centered_over_the_main_window() {
+    let monitors = [MonitorArea { work: PhysBox { x: 0, y: 0, w: 1920, h: 1040 }, scale: 1.0 }];
+    let main = PhysBox { x: 400, y: 200, w: 800, h: 600 };
+    let b = editor_box_over_main(main, &monitors, 1100, 720).unwrap();
+    assert_eq!((b.w, b.h), (1100, 720));
+    assert_eq!((b.x + 550, b.y + 360), (800, 500));
+}
+
+#[test]
+fn editor_stays_on_a_secondary_monitor_with_negative_coordinates() {
+    let monitors = [
+        MonitorArea { work: PhysBox { x: 0, y: 0, w: 1920, h: 1040 }, scale: 1.0 },
+        MonitorArea { work: PhysBox { x: -1600, y: -200, w: 1600, h: 860 }, scale: 1.0 },
+    ];
+    // Main window at the left edge of the secondary monitor: the editor is clamped inside it.
+    let main = PhysBox { x: -1590, y: -190, w: 400, h: 300 };
+    let b = editor_box_over_main(main, &monitors, 1100, 720).unwrap();
+    assert_eq!((b.x, b.y, b.w, b.h), (-1600, -200, 1100, 720));
+    // Main window near the bottom right corner of it.
+    let main = PhysBox { x: -300, y: 400, w: 280, h: 240 };
+    let b = editor_box_over_main(main, &monitors, 1100, 720).unwrap();
+    assert_eq!((b.x + b.w as i32, b.y + b.h as i32), (0, 660));
+}
+
+#[test]
+fn editor_shrinks_to_a_small_work_area_and_uses_that_monitors_scale() {
+    let small = [MonitorArea { work: PhysBox { x: 100, y: 50, w: 1000, h: 600 }, scale: 1.0 }];
+    let b = editor_box_over_main(PhysBox { x: 300, y: 200, w: 400, h: 300 }, &small, 1100, 720).unwrap();
+    assert_eq!(b, PhysBox { x: 100, y: 50, w: 1000, h: 600 });
+    let hidpi = [MonitorArea { work: PhysBox { x: 0, y: 0, w: 3840, h: 2060 }, scale: 1.5 }];
+    let b = editor_box_over_main(PhysBox { x: 1500, y: 800, w: 600, h: 400 }, &hidpi, 1100, 720).unwrap();
+    assert_eq!((b.w, b.h), (1650, 1080));
+}
+
+#[test]
+fn editor_falls_back_when_the_main_window_is_on_no_monitor() {
+    let monitors = [MonitorArea { work: PhysBox { x: 0, y: 0, w: 1920, h: 1040 }, scale: 1.0 }];
+    let parked = PhysBox { x: 30000, y: 30000, w: 800, h: 600 };
+    assert_eq!(editor_box_over_main(parked, &monitors, 1100, 720), None);
+    assert_eq!(editor_box_over_main(parked, &[], 1100, 720), None);
+}

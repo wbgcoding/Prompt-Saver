@@ -98,17 +98,48 @@ function chainSteps(lang) {
     `</svg>`;
 }
 
+// The video editor's two sketches are drawn as small schematic screens: filled panels, an accent
+// highlight on what the section explains, and theme colours through the .sk-* classes in
+// styles/video.css (the sketches only ever show inside the video editor's help dialog).
+const sk = {
+  panel: (x, y, w, h, r = 8, cls = "sk-panel") => `<rect class="${cls}" x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/>`,
+  line: (x1, y1, x2, y2, cls = "sk-line") => `<line class="${cls}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`,
+  text: (x, y, s, opts = {}) => label(x, y, s, { size: opts.size || 12.5, anchor: opts.anchor }).replace("<text ", `<text class="${opts.muted ? "sk-text-muted" : "sk-text"}" `),
+};
+
 function videoEditorLayout(lang) {
   const words = lang === "de"
     ? { preview: "Vorschau", controls: "Wiedergabe und Ton", timeline: "Zeitleiste", tabs: ["Bearbeiten", "Überlagerungen", "Export"] }
     : { preview: "Preview", controls: "Playback and sound", timeline: "Timeline", tabs: ["Edit", "Overlays", "Export"] };
-  return `<svg viewBox="0 0 560 196" xmlns="http://www.w3.org/2000/svg" role="img">` +
-    box(10, 10, 370, 110) + label(195, 70, words.preview, { size: 14 }) +
-    box(10, 128, 370, 22) + label(195, 143, words.controls, { size: 12 }) +
-    box(10, 158, 370, 28) + label(195, 177, words.timeline, { size: 13 }) +
-    box(390, 10, 160, 176) + [398, 449, 500].map((x) => box(x, 18, 44, 18)).join("") +
-    words.tabs.map((w, i) => label(470, 74 + i * 24, w, { size: 12 })).join("") +
-    `</svg>`;
+  // The preview: a picture glyph (frame, sun, hills) over its name.
+  const preview = sk.panel(10, 10, 368, 118, 10) +
+    sk.panel(166, 28, 56, 40, 6, "sk-inset") +
+    `<circle class="sk-solid-muted" cx="181" cy="41" r="5"/>` +
+    `<path class="sk-fill-muted" d="M 170 64 L 186 50 L 196 58 L 205 47 L 218 64 Z"/>` +
+    sk.text(194, 100, words.preview, { size: 14 });
+  // The playback bar: a play button, the name, and two sound sliders (system and microphone).
+  const controls = sk.panel(10, 136, 368, 30, 8) +
+    `<circle class="sk-solid-muted" cx="30" cy="151" r="9"/><path class="sk-play" d="M 27 146.5 L 34.5 151 L 27 155.5 Z"/>` +
+    sk.text(150, 156, words.controls, { size: 12.5 }) +
+    [292, 336].map((x) => `<path class="sk-fill-muted" d="M ${x} 148 h 4 l 5 -4 v 14 l -5 -4 h -4 Z"/>` + sk.line(x + 13, 151, x + 30, 151, "sk-line sk-thin")).join("");
+  // The timeline: a ruler of ticks, the kept strip and the playhead.
+  const ticks = Array.from({ length: 11 }, (_, i) => sk.line(96 + i * 26, 191, 96 + i * 26, 195, "sk-line sk-thin")).join("");
+  const timeline = sk.panel(10, 174, 368, 54, 8) +
+    sk.text(22, 190, words.timeline, { size: 12.5, anchor: "start" }) + ticks +
+    sk.panel(22, 198, 344, 20, 5, "sk-inset") +
+    sk.line(150, 195, 150, 224, "sk-line sk-accent-line") + `<path class="sk-solid" d="M 144 192 h 12 l -6 7 Z"/>`;
+  // The side panel: the tab control (the first tab chosen) with its three names, and the empty form below.
+  const rows = words.tabs.map((w, i) => {
+    const y = 78 + i * 28;
+    return `<rect class="${i === 0 ? "sk-solid" : "sk-inset"}" x="402" y="${y - 8}" width="26" height="14" rx="7"/>` +
+      sk.text(437, y + 4, w, { size: 12.5, anchor: "start" });
+  }).join("");
+  const side = sk.panel(390, 10, 160, 218, 10) +
+    sk.panel(400, 20, 140, 28, 14, "sk-inset") + `<rect class="sk-hi" x="403" y="23" width="44" height="22" rx="11"/>` +
+    `<rect class="sk-bar" x="455" y="31" width="20" height="6" rx="3"/><rect class="sk-bar" x="500" y="31" width="30" height="6" rx="3"/>` +
+    rows +
+    [166, 186, 206].map((y, i) => `<rect class="sk-bar" x="402" y="${y}" width="${[120, 96, 108][i]}" height="8" rx="4"/>`).join("");
+  return `<svg class="ve-sk" viewBox="0 0 560 236" xmlns="http://www.w3.org/2000/svg" role="img">` + preview + controls + timeline + side + `</svg>`;
 }
 
 function videoTrimCut(lang) {
@@ -117,15 +148,28 @@ function videoTrimCut(lang) {
     : lang === "pl"
       ? { trimmed: "przycięte", sel: "Zaznaczenie", cut: "wycięte" }
       : { trimmed: "trimmed", sel: "Selection", cut: "cut out" };
-  const shade = (x, w, o) => `<rect x="${x}" y="31" width="${w}" height="28" fill="currentColor" opacity="${o}"/>`;
-  const edge = (x) => `<line x1="${x}" y1="24" x2="${x}" y2="66" stroke="currentColor" stroke-width="2"/>`;
-  return `<svg viewBox="0 0 560 92" xmlns="http://www.w3.org/2000/svg" role="img">` +
-    shade(21, 59, 0.18) + shade(480, 59, 0.18) + shade(180, 80, 0.35) +
-    `<path d="M 340 31 L 400 59 M 400 31 L 340 59" fill="none" stroke="currentColor" stroke-width="1.5"/>` +
-    box(20, 30, 520, 30) + edge(80) + edge(480) +
-    label(180, 18, "I", { size: 13 }) + label(260, 18, "O", { size: 13 }) +
-    label(50, 82, words.trimmed, { size: 12 }) + label(220, 82, words.sel, { size: 12 }) +
-    label(370, 82, words.cut, { size: 12 }) + label(510, 82, words.trimmed, { size: 12 }) +
+  const top = 38;
+  const h = 34;
+  const mid = top + h / 2;
+  // A leader from a part of the track down to its name.
+  const leader = (x) => sk.line(x, top + h + 4, x, top + h + 14, "sk-line sk-thin");
+  return `<svg class="ve-sk" viewBox="0 0 560 104" xmlns="http://www.w3.org/2000/svg" role="img">` +
+    `<defs><pattern id="ve-sk-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="sk-hatch-line" x1="0" y1="0" x2="0" y2="7"/></pattern></defs>` +
+    // The whole recording, then the two trimmed ends dimmed and hatched.
+    sk.panel(20, top, 520, h, 8) +
+    `<path class="sk-hatch" d="M 28 ${top} H 80 V ${top + h} H 28 A 8 8 0 0 1 20 ${top + h - 8} V ${top + 8} A 8 8 0 0 1 28 ${top} Z"/>` +
+    `<path class="sk-hatch" d="M 532 ${top} H 480 V ${top + h} H 532 A 8 8 0 0 0 540 ${top + h - 8} V ${top + 8} A 8 8 0 0 0 532 ${top} Z"/>` +
+    sk.line(80, top - 4, 80, top + h + 4, "sk-line sk-heavy") + sk.line(480, top - 4, 480, top + h + 4, "sk-line sk-heavy") +
+    // The selection from I to O.
+    `<rect class="sk-hi" x="180" y="${top}" width="80" height="${h}" rx="3"/>` +
+    sk.line(180, top - 8, 180, top, "sk-line sk-accent-line") + sk.line(260, top - 8, 260, top, "sk-line sk-accent-line") +
+    sk.text(180, 22, "I", { size: 14, anchor: "middle" }) + sk.text(260, 22, "O", { size: 14, anchor: "middle" }) +
+    // The cut: the part taken out of the middle, drawn as a dashed gap.
+    `<rect class="sk-cut" x="340" y="${top + 3}" width="60" height="${h - 6}" rx="4"/>` +
+    `<path class="sk-line sk-thin" d="M 361 ${mid - 6} L 379 ${mid + 6} M 379 ${mid - 6} L 361 ${mid + 6}"/>` +
+    leader(50) + leader(220) + leader(370) + leader(510) +
+    sk.text(50, 94, words.trimmed, { size: 12.5 }) + sk.text(220, 94, words.sel, { size: 12.5 }) +
+    sk.text(370, 94, words.cut, { size: 12.5 }) + sk.text(510, 94, words.trimmed, { size: 12.5 }) +
     `</svg>`;
 }
 
