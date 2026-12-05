@@ -382,6 +382,82 @@ pub(crate) async fn open_video_editor(
     Err("editor-busy".to_string())
 }
 
+// A box in physical desktop pixels (the space every monitor shares).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct PhysBox {
+    pub(crate) x: i32,
+    pub(crate) y: i32,
+    pub(crate) w: u32,
+    pub(crate) h: u32,
+}
+
+// One monitor's work area (the screen minus the taskbar) and its scale factor.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct MonitorArea {
+    pub(crate) work: PhysBox,
+    pub(crate) scale: f64,
+}
+
+// Where the editor opens: centered on the main window, on the monitor that holds the main
+// window's center, and kept inside that monitor's work area (the size shrinks when the default
+// does not fit). The default size is logical and converts with that monitor's scale. None when
+// no monitor holds the main window's center, so the caller falls back to the primary screen.
+pub(crate) fn editor_box_over_main(main: PhysBox, monitors: &[MonitorArea], logical_w: u32, logical_h: u32) -> Option<PhysBox> {
+    let cx = main.x as i64 + (main.w / 2) as i64;
+    let cy = main.y as i64 + (main.h / 2) as i64;
+    let area = monitors.iter().find(|m| {
+        let w = m.work;
+        cx >= w.x as i64 && cx < w.x as i64 + w.w as i64 && cy >= w.y as i64 && cy < w.y as i64 + w.h as i64
+    })?;
+    let w = area.work;
+    let width = ((logical_w as f64 * area.scale).round() as u32).min(w.w);
+    let height = ((logical_h as f64 * area.scale).round() as u32).min(w.h);
+    let max_x = w.x as i64 + (w.w - width) as i64;
+    let max_y = w.y as i64 + (w.h - height) as i64;
+    let x = (cx - (width / 2) as i64).clamp(w.x as i64, max_x);
+    let y = (cy - (height / 2) as i64).clamp(w.y as i64, max_y);
+    Some(PhysBox { x: x as i32, y: y as i32, w: width, h: height })
+}
+
+// The main window's current box when it is on screen: None while it is hidden, minimized or
+// missing (a tray-parked window sits outside every monitor).
+fn visible_main_box(app: &AppHandle) -> Option<PhysBox> {
+    let main = app.get_webview_window("main")?;
+    if !main.is_visible().unwrap_or(false) || main.is_minimized().unwrap_or(false) {
+        return None;
+    }
+    let (pos, size) = (main.outer_position().ok()?, main.outer_size().ok()?);
+    Some(PhysBox { x: pos.x, y: pos.y, w: size.width, h: size.height })
+}
+
+// Opens the editor over the main window when that is on screen, else centered on the primary monitor.
+fn place_video_editor(app: &AppHandle, win: &tauri::WebviewWindow) {
+    let over_main = visible_main_box(app).and_then(|main| {
+        let monitors: Vec<MonitorArea> = win
+            .available_monitors()
+            .unwrap_or_default()
+            .iter()
+            .map(|m| {
+                let a = m.work_area();
+                MonitorArea { work: PhysBox { x: a.position.x, y: a.position.y, w: a.size.width, h: a.size.height }, scale: m.scale_factor() }
+            })
+            .collect();
+        editor_box_over_main(main, &monitors, VIDEO_WIN_W, VIDEO_WIN_H)
+    });
+    match over_main {
+        Some(b) => {
+            // The box is in the target monitor's pixels: size first (a shrink to the work area),
+            // then the position, so the window is never left straddling the edge.
+            let _ = win.set_size(PhysicalSize::new(b.w, b.h));
+            let _ = win.set_position(PhysicalPosition::new(b.x, b.y));
+        }
+        None => {
+            let geom = centered_on_primary(win, VIDEO_WIN_W, VIDEO_WIN_H);
+            let _ = win.set_position(PhysicalPosition::new(geom.x, geom.y));
+        }
+    }
+}
+
 // Builds the editor window for `request` while the caller holds the open lock; the lock drops
 // when the window is registered and placed.
 pub(super) async fn build_video_editor(
@@ -459,8 +535,7 @@ pub(super) async fn build_video_editor(
         _ => {}
     });
     set_capture_exclusion(&win, excluded);
-    let geom = centered_on_primary(&win, VIDEO_WIN_W, VIDEO_WIN_H);
-    let _ = win.set_position(PhysicalPosition::new(geom.x, geom.y));
+    place_video_editor(app, &win);
     // A failed page load must never leave an invisible window.
     let fallback = win.clone();
     tauri::async_runtime::spawn(async move {
