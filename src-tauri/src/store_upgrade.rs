@@ -166,6 +166,7 @@ pub(crate) fn upgrade_history_placeholders(conn: &mut Connection, trash: &mut [P
 // in one transaction; a row that needs no change is not written.
 pub(crate) fn db_upgrade_version_rows(conn: &mut Connection) -> rusqlite::Result<usize> {
     let tx = conn.transaction()?;
+    let reader = RowReader::for_conn(&tx);
     let mut rewritten = 0usize;
     {
         let rows: Vec<(i64, String, String)> = {
@@ -174,8 +175,8 @@ pub(crate) fn db_upgrade_version_rows(conn: &mut Connection) -> rusqlite::Result
             mapped.flatten().collect()
         };
         for (id, text_enc, variants_enc) in rows {
-            let text = dec_str(&text_enc);
-            let variants_raw = dec_str(&variants_enc);
+            let text = reader.dec(&text_enc);
+            let variants_raw = reader.dec(&variants_enc);
             // dec_str answers "" for what it cannot read; a non-empty stored value that reads back
             // empty is left alone.
             if (text.is_empty() && !text_enc.is_empty()) || (variants_raw.is_empty() && !variants_enc.is_empty()) {
@@ -189,7 +190,7 @@ pub(crate) fn db_upgrade_version_rows(conn: &mut Connection) -> rusqlite::Result
             }
             tx.execute(
                 "UPDATE prompt_versions SET text = ?1, variants = ?2 WHERE id = ?3",
-                params![enc_str(&new_text), enc_str(&encode_variants(&new_variants)), id],
+                params![enc_row(&tx, &new_text), enc_row(&tx, &encode_variants(&new_variants)), id],
             )?;
             rewritten += 1;
         }

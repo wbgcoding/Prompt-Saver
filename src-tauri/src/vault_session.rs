@@ -307,9 +307,14 @@ pub(crate) fn db_seal_versions(conn: &mut Connection, prompt_id: &str, key: &[u8
         mapped.flatten().collect()
     };
     let mut n = 0;
+    let reader = RowReader::for_conn(&tx);
     for (id, text, variants) in rows {
-        let plain = dec_str_strict(&text).zip(dec_str_strict(&variants));
+        let plain = reader.dec_strict(&text).zip(reader.dec_strict(&variants));
         let Some((t, v)) = plain else {
+            // A row sealed under a key this process cannot read is not known to be foreign: keep it.
+            if !reader.has_key() && (text.starts_with(ENC_PREFIX_V2) || variants.starts_with(ENC_PREFIX_V2)) {
+                continue;
+            }
             // Only a row that cannot be decoded at all is dropped.
             tx.execute("DELETE FROM prompt_versions WHERE id = ?1", params![id])?;
             n += 1;
@@ -323,7 +328,7 @@ pub(crate) fn db_seal_versions(conn: &mut Connection, prompt_id: &str, key: &[u8
         }
         tx.execute(
             "UPDATE prompt_versions SET text = ?1, variants = ?2 WHERE id = ?3",
-            params![enc_str(&sealed_text), enc_str(&encode_variants(&items)), id],
+            params![enc_row(&tx, &sealed_text), enc_row(&tx, &encode_variants(&items)), id],
         )?;
         n += 1;
     }

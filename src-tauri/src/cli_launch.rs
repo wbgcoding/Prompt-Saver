@@ -178,7 +178,7 @@ pub(super) fn capture_tools_refusal() -> (i32, String, String) {
 }
 
 // Check just the settings row without migrating or opening the app on a refused cold launch.
-fn check_cold_capture(dir: &Path) -> Result<(), (i32, String)> {
+pub(crate) fn check_cold_capture(dir: &Path) -> Result<(), (i32, String)> {
     let unreadable = || (3, "the capture tools setting could not be read\n".to_string());
     let path = dir.join("data.db");
     let settings = if path.try_exists().map_err(|_| unreadable())? {

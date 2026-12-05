@@ -159,6 +159,7 @@ mod perf_snapshots;
 mod md_sync_write_listing;
 mod store_row_signature;
 mod perf_store_bench;
+mod store_rowkey;
 mod data_folder_move;
 mod demo_mode;
 mod instance_detection;

@@ -96,6 +96,7 @@ Coming from 3.1.0: the installer now has the name `Prompt-Saver-Setup-3.2.0.exe`
 - **Turning a prompt confidential** also wipes its old readable text from the database's free space.
 - **Windows tools** such as Explorer and PowerShell start by their full system path.
 - **Export and video options** that would write outside the chosen target are refused.
+- **Going back is not possible:** after this update, version 3.1.0 can no longer read the database; going back needs a backup made before the update.
 
 ### Removed
 

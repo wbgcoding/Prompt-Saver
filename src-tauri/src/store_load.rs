@@ -480,6 +480,12 @@ fn load_store_inner(app: &AppHandle) -> Store {
         } else if pruned_removed_values || pin_retention || data_upgraded {
             save_settings(app, &store.settings);
         }
+        // Rows sealed one by one before the row key existed are re-sealed under it in the
+        // background, a few seconds after the window is up. An interrupted run resumes at the
+        // next start, and a store with unreadable rows is left exactly as it is.
+        if may_write && !store_locked {
+            spawn_conversion(app);
+        }
         return store;
     }
     // The database could not be opened: there is nothing to show and nothing safe to save. An

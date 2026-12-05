@@ -131,6 +131,7 @@ pub(crate) fn prompt_char_count(p: &Prompt) -> usize {
 // a row that fails to decrypt or parse is skipped rather than failing the list.
 pub(crate) fn read_prompt_names(path: &std::path::Path) -> Vec<BackupPrompt> {
     let Ok(conn) = open_db_readonly(path) else { return Vec::new() };
+    let _ = load_row_key(&conn);
     let Ok(mut stmt) = conn.prepare("SELECT data FROM prompts ORDER BY ord") else { return Vec::new() };
     let Ok(rows) = stmt.query_map([], |r| r.get::<_, String>(0)) else { return Vec::new() };
     rows.flatten()
@@ -555,6 +556,7 @@ static SNAPSHOT_REFS_CACHE: Mutex<Option<SnapshotCache>> = Mutex::new(None);
 
 fn snapshot_db_refs(db: &std::path::Path, data: &std::path::Path) -> Option<std::collections::HashSet<String>> {
     let conn = open_db_readonly(db).ok()?;
+    let _ = load_row_key(&conn);
     let mut out = std::collections::HashSet::new();
     for (table, required) in [("prompts", true), ("trash", false)] {
         let Ok(mut stmt) = conn.prepare(&format!("SELECT data FROM {table}")) else {
@@ -1155,6 +1157,7 @@ pub(crate) fn valid_scope(scope: &str) -> Result<&str, String> {
 // keys to carry).
 pub(crate) fn read_settings_row(conn: &Connection, schema: &str) -> Option<Settings> {
     let schema = if schema == "backup" { "backup" } else { "main" };
+    let _ = load_row_key_schema(conn, schema);
     let raw: String = conn.query_row(&format!("SELECT value FROM {schema}.meta WHERE key = 'settings'"), [], |r| r.get(0)).ok()?;
     serde_json::from_str(&dec_str(&raw)).ok()
 }
@@ -1217,6 +1220,12 @@ pub(crate) fn restore_selective(target: &std::path::Path, staged: &std::path::Pa
     let result: rusqlite::Result<()> = (|| {
         let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         migrate_db_in_transaction(&tx)?;
+        // The backup's rows may be sealed under the backup's own key. They are sealed again under
+        // this database's key inside this transaction, so every restored row stays readable here
+        // after the backup file is gone. A live database without a key gets one first.
+        create_key_in_tx(&tx)?;
+        let live_key = load_row_key(&tx);
+        let backup_key = load_row_key_schema(&tx, "backup");
         if scope == "data" {
             let backup_has = |table: &str| backup_tables.iter().any(|name| name == table);
             for table in ["prompts", "trash", "prompt_versions", "copy_log", "usage_daily", "clip_inbox"] {
@@ -1246,6 +1255,9 @@ pub(crate) fn restore_selective(target: &std::path::Path, staged: &std::path::Pa
                 // A backup taken before any copy was counted brings an empty daily table. The live
                 // seeded marker would then keep the restored copy_log from ever being counted, so it
                 // goes and the next read reseeds (an empty copy_log just sets the marker again).
+                if SEALED_COLUMNS.iter().any(|(sealed, _)| *sealed == table) {
+                    reseal_restored(&tx, &[table], backup_key.as_ref(), live_key.as_ref())?;
+                }
                 if table == "usage_daily" && tx.query_row("SELECT NOT EXISTS(SELECT 1 FROM usage_daily)", [], |r| r.get::<_, bool>(0))? {
                     tx.execute("DELETE FROM meta WHERE key = 'usage_daily_seeded'", [])?;
                 }
@@ -1279,6 +1291,7 @@ pub(crate) fn restore_selective(target: &std::path::Path, staged: &std::path::Pa
                  ON CONFLICT(key) DO UPDATE SET value = excluded.value",
                 [],
             )?;
+            reseal_restored_settings(&tx, backup_key.as_ref(), live_key.as_ref())?;
             if let Some(mut restored) = read_settings_row(&tx, "main") {
                 match local {
                     Some(local) => {

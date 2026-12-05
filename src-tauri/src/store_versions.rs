@@ -36,7 +36,7 @@ pub(crate) fn db_add_version(conn: &Connection, prompt_id: &str, ts: u64, name: 
 pub(crate) fn db_insert_version(conn: &Connection, prompt_id: &str, ts: u64, name: &str, text: &str, variants: &[String]) -> rusqlite::Result<()> {
     conn.execute(
         "INSERT INTO prompt_versions(prompt_id, ts, name, text, variants) VALUES(?1, ?2, ?3, ?4, ?5)",
-        params![prompt_id, ts as i64, enc_str(name), enc_str(text), enc_str(&encode_variants(variants))],
+        params![prompt_id, ts as i64, enc_row(conn, name), enc_row(conn, text), enc_row(conn, &encode_variants(variants))],
     )?;
     Ok(())
 }
@@ -51,15 +51,16 @@ pub(crate) fn db_trim_versions(conn: &Connection, prompt_id: &str, cap: usize) -
 }
 pub(crate) fn db_list_versions(conn: &Connection, prompt_id: &str) -> Vec<PromptVersion> {
     let mut out = Vec::new();
+    let reader = RowReader::for_conn(conn);
     if let Ok(mut stmt) = conn.prepare("SELECT id, ts, name, text, variants FROM prompt_versions WHERE prompt_id = ?1 ORDER BY id DESC") {
         if let Ok(rows) = stmt.query_map(params![prompt_id], |r| {
             Ok(PromptVersion {
                 id: r.get::<_, i64>(0)?,
                 ts: r.get::<_, i64>(1)? as u64,
-                name: dec_str(&r.get::<_, String>(2)?),
+                name: reader.dec(&r.get::<_, String>(2)?),
                 // Display only: an old snapshot reads in the new spelling without a write.
-                text: upgrade_placeholders(&dec_str(&r.get::<_, String>(3)?)),
-                variants: decode_variants(&dec_str(&r.get::<_, String>(4)?)).iter().map(|v| upgrade_placeholders(v)).collect(),
+                text: upgrade_placeholders(&reader.dec(&r.get::<_, String>(3)?)),
+                variants: decode_variants(&reader.dec(&r.get::<_, String>(4)?)).iter().map(|v| upgrade_placeholders(v)).collect(),
             })
         }) {
             out.extend(rows.flatten());
@@ -90,9 +91,10 @@ pub(crate) fn db_get_version(conn: &Connection, id: i64) -> Option<(String, Stri
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
         )
         .ok()?;
-    let name = dec_str_strict(&name)?;
-    let text = dec_str_strict(&text)?;
-    let variants = dec_str_strict(&variants)?;
+    let reader = RowReader::for_conn(conn);
+    let name = reader.dec_strict(&name)?;
+    let text = reader.dec_strict(&text)?;
+    let variants = reader.dec_strict(&variants)?;
     Some((
         prompt_id,
         name,
@@ -145,7 +147,7 @@ pub(crate) fn example_seed_fingerprint(name: &str, text: &str, image: &str) -> u
     text_hash(&format!("{name}\u{0}{text}\u{0}{image_rev}"))
 }
 pub(crate) fn db_add_clip(conn: &Connection, ts: u64, text: &str, cap: usize) -> rusqlite::Result<()> {
-    conn.execute("INSERT INTO clip_inbox(ts, text) VALUES(?1, ?2)", params![ts as i64, enc_str(text)])?;
+    conn.execute("INSERT INTO clip_inbox(ts, text) VALUES(?1, ?2)", params![ts as i64, enc_row(conn, text)])?;
     db_trim_clips(conn, cap)
 }
 // Keeps the newest `cap` rows. Counts rows, not id distance: ids have gaps after a
@@ -163,18 +165,19 @@ pub(crate) fn db_insert_clip_at(conn: &Connection, id: Option<i64>, ts: u64, tex
     if let Some(id) = id {
         let taken: bool = conn.query_row("SELECT EXISTS(SELECT 1 FROM clip_inbox WHERE id = ?1)", params![id], |r| r.get(0))?;
         if !taken {
-            conn.execute("INSERT INTO clip_inbox(id, ts, text) VALUES(?1, ?2, ?3)", params![id, ts as i64, enc_str(text)])?;
+            conn.execute("INSERT INTO clip_inbox(id, ts, text) VALUES(?1, ?2, ?3)", params![id, ts as i64, enc_row(conn, text)])?;
             return Ok(());
         }
     }
-    conn.execute("INSERT INTO clip_inbox(ts, text) VALUES(?1, ?2)", params![ts as i64, enc_str(text)])?;
+    conn.execute("INSERT INTO clip_inbox(ts, text) VALUES(?1, ?2)", params![ts as i64, enc_row(conn, text)])?;
     Ok(())
 }
 pub(crate) fn db_list_clips(conn: &Connection) -> Vec<ClipItem> {
     let mut out = Vec::new();
+    let reader = RowReader::for_conn(conn);
     if let Ok(mut stmt) = conn.prepare("SELECT id, ts, text FROM clip_inbox ORDER BY id DESC") {
         if let Ok(rows) = stmt.query_map([], |r| {
-            Ok(ClipItem { id: r.get::<_, i64>(0)?, ts: r.get::<_, i64>(1)? as u64, text: dec_str(&r.get::<_, String>(2)?) })
+            Ok(ClipItem { id: r.get::<_, i64>(0)?, ts: r.get::<_, i64>(1)? as u64, text: reader.dec(&r.get::<_, String>(2)?) })
         }) {
             out.extend(rows.flatten());
         }
