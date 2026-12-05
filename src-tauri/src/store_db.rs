@@ -197,8 +197,8 @@ pub(crate) fn db_conn_at(dir: &Path) -> Option<Connection> {
     writable_connection(conn)
 }
 
-// What the prompts/trash tables are known to hold: "<table>\u{1}<id>" maps to a hash of
-// that row's plaintext JSON. Sealing the same text twice gives different bytes, and
+// What the prompts/trash tables are known to hold: "<table>\u{1}<id>" maps to a signature of
+// that row's fields (row_signature). Sealing the same text twice gives different bytes, and
 // decrypting the table to compare would cost what this map saves, so a save skips
 // re-sealing untouched rows by hash.
 //
@@ -208,7 +208,7 @@ pub(crate) fn db_conn_at(dir: &Path) -> Option<Connection> {
 // voids the hashes.
 pub(crate) type WrittenRows = HashMap<String, u64>;
 
-// The hash every invalidated entry carries. row_hash never returns it, so such an
+// The hash every invalidated entry carries. row_signature never returns it, so such an
 // entry matches no content and the row is rewritten by the next save.
 pub(crate) const STALE_ROW_HASH: u64 = 0;
 
