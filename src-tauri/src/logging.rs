@@ -371,6 +371,29 @@ pub(crate) fn path_starts_at(line: &str, at: usize) -> bool {
     looks_like_a_path(&line[at..])
 }
 
+// Where a path span in `s` (which starts at the path) stops short of its enclosing quote or
+// line end: a line break escape written out as text (`\n`, `\r`, `\t` followed by an uppercase
+// letter, as in JSON-serialised ffmpeg output) or a ` | ` line joiner. Without this, the span
+// would run across such an escape and swallow the text after it.
+fn path_span_break(s: &str) -> Option<usize> {
+    let bytes = s.as_bytes();
+    let escape = (0..bytes.len().saturating_sub(2))
+        .find(|&k| bytes[k] == b'\\' && matches!(bytes[k + 1], b'n' | b'r' | b't') && bytes[k + 2].is_ascii_uppercase());
+    match (escape, s.find(" | ")) {
+        (Some(e), Some(j)) => Some(e.min(j)),
+        (e, j) => e.or(j),
+    }
+}
+
+// Where an unquoted path span in `rest` (which starts at the path) stops: the next quote
+// character or `path_span_break`.
+fn unquoted_path_end(rest: &str) -> Option<usize> {
+    match (rest.find(['"', '\'']), path_span_break(rest)) {
+        (Some(q), Some(b)) => Some(q.min(b)),
+        (q, b) => q.or(b),
+    }
+}
+
 // Last, structural line of defence for `append_crash_log`: any drive-rooted, UNC or
 // Unix-style path that slipped past the named placeholders (e.g. a data or sync folder this
 // run never resolved) is cut down to its file name. A path can contain spaces ("D:\Private
@@ -386,18 +409,22 @@ pub(crate) fn shorten_stray_paths(line: &str) -> String {
         if ch == '"' || ch == '\'' {
             let after_quote = i + ch.len_utf8();
             if let Some(rel_end) = line[after_quote..].find(ch) {
-                let inner = &line[after_quote..after_quote + rel_end];
+                let whole = &line[after_quote..after_quote + rel_end];
+                // A quoted JSON string can hold more than the path: only the part up to a
+                // line break escape or joiner is the path.
+                let (inner, tail) = whole.split_at(path_span_break(whole).unwrap_or(whole.len()));
                 if looks_like_a_path(inner) {
                     let name = inner.rsplit(['\\', '/']).find(|s| !s.is_empty()).unwrap_or(inner);
                     out.push(ch);
                     out.push_str(name);
+                    out.push_str(&shorten_stray_paths(tail));
                     out.push(ch);
                     i = after_quote + rel_end + ch.len_utf8();
                     continue;
                 }
             }
         } else if path_starts_at(line, i) {
-            let end = rest.find(['"', '\'']).map(|e| i + e).unwrap_or(line.len());
+            let end = unquoted_path_end(rest).map(|e| i + e).unwrap_or(line.len());
             let raw = &line[i..end];
             let trimmed = raw.trim_end_matches(|c: char| " .,;:)]}".contains(c));
             let suffix = &raw[trimmed.len()..];

@@ -292,3 +292,27 @@ fn a_panic_log_line_never_quotes_the_data_the_panic_choked_on() {
     assert!(!panic_log_line(None, &unwrap).contains("confidential"));
     assert!(panic_log_line(None, &"a".repeat(500)).len() < 120);
 }
+
+// JSON-serialised ffmpeg stderr carries `\n` escapes as two characters. An unquoted
+// path span used to run across them to the last backslash, gluing the cut text together.
+#[test]
+fn shorten_stray_paths_stops_at_an_escaped_line_break_in_json_text() {
+    let out = shorten_stray_paths(r#"{"raw":"C:\Clips\x\a.mp4: No such file\nError opening input files"}"#);
+    assert!(out.contains("a.mp4: No such file"), "{out}");
+    assert!(out.contains(r"\nError opening input files"), "{out}");
+    assert!(!out.contains("Clips"), "{out}");
+}
+
+#[test]
+fn shorten_stray_paths_stops_at_a_line_joiner() {
+    let out = shorten_stray_paths(r"convert failed: C:\Clips\x\a.mp4: No such file | Error opening input files");
+    assert_eq!(out, "convert failed: a.mp4: No such file | Error opening input files");
+}
+
+// What follows the line break escape is scanned too: a second path there is still shortened.
+#[test]
+fn shorten_stray_paths_still_scrubs_a_path_after_an_escaped_line_break() {
+    let out = shorten_stray_paths(r#"{"raw":"C:\Clips\x\a.mp4: No such file\nError opening 'D:\Private Folder\b.mp4'"}"#);
+    assert!(out.contains("a.mp4: No such file") && out.contains("b.mp4"), "{out}");
+    assert!(!out.contains("Clips")&& !out.contains("Private"), "{out}");
+}

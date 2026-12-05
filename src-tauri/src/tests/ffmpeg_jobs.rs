@@ -842,3 +842,14 @@ fn a_cancelled_background_job_ends_as_done_not_as_an_error() {
     assert_eq!(bg_op_end_state::<()>(&Err("cancelled".to_string())), "done");
     assert_eq!(bg_op_end_state::<()>(&Err("disk full".to_string())), "error");
 }
+
+#[test]
+fn ffmpeg_error_log_text_has_no_escaped_line_break() {
+    let json = ffmpeg_error_json(FfmpegErrorKey::Other, None, "C:\\Clips\\x\\a.mp4: No such file\nError opening input files");
+    let text = ffmpeg_error_log_text(&json);
+    assert!(!text.contains("\\n"), "{text}");
+    assert!(text.contains("No such file | Error opening input files"), "{text}");
+    let scrubbed = crate::logging::scrub_log_line(&text);
+    assert!(scrubbed.contains("a.mp4: No such file | Error opening input files"), "{scrubbed}");
+    assert_eq!(ffmpeg_error_log_text("plain failure"), "plain failure");
+}

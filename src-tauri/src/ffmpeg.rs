@@ -674,6 +674,25 @@ pub(crate) fn ffmpeg_error_json(key: FfmpegErrorKey, code: Option<i32>, raw_text
     serde_json::to_string(&payload).unwrap_or_else(|_| key.as_str().to_string())
 }
 
+// The crash-log form of an ffmpeg error string: the envelope's raw lines joined with ` | `
+// instead of the JSON text, so no escaped line break reaches the path scrubber. Anything that
+// is not the envelope is returned unchanged.
+pub(crate) fn ffmpeg_error_log_text(err: &str) -> String {
+    #[derive(serde::Deserialize)]
+    struct Envelope {
+        key: String,
+        #[serde(default)]
+        raw: String,
+    }
+    match serde_json::from_str::<Envelope>(err) {
+        Ok(env) => {
+            let lines: Vec<&str> = env.raw.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+            format!("{}: {}", env.key, lines.join(" | "))
+        }
+        Err(_) => err.to_string(),
+    }
+}
+
 // A Windows job object that kills everything assigned to it when its last handle closes,
 // which includes this process ending for any reason. Without it a quit or crash during an
 // export leaves ffmpeg alive and still writing its staged file into the user's folder.
@@ -1243,7 +1262,7 @@ pub(crate) fn convert_recording_blocking(
     let staged = match run_ffmpeg_to_staged(ffmpeg, src, &dst, &[], &args, is_cancelled, &mut on_progress) {
         Ok(p) => p,
         Err(e) => {
-            append_crash_log(&format!("recording convert failed ({format}): {e}"));
+            append_crash_log(&format!("recording convert failed ({format}): {}", ffmpeg_error_log_text(&e)));
             return Err(e);
         }
     };
