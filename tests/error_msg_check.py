@@ -22,7 +22,7 @@ ALLOW = {
         "sync-backup-failed: {e}", "sync-write-failed: {failed}", "too-large:{}",
         "sync-foreign-files:{list}|{more}",
         "view-full:{deficit}", "view-full", "invalid-exe", "export-not-found",
-        "too-large", "read-error", "bad-encoding", "voice-mic",
+        "too-large", "read-error", "bad-encoding", "voice-mic", "{}:{}",
     ],
     "an export graph only this app's own UI builds; a refusal shows the generic export failure": [
         "export graph not allowed: {why}", "export graph not allowed: media file type",
@@ -41,7 +41,7 @@ ALLOW = {
         "not a folder that can be removed", "the elevated script is too long for a command line",
         "unexpected PowerShell output shape", "invalid camera chunk",
         "ffmpeg-consent-missing", "unknown media kind", "unknown setting", "not-a-media-file",
-        "not a picked file",
+        "not a picked file", "whisper-unknown-model",
     ],
     "cannot happen with a 32-byte key; refuses instead of storing an empty ciphertext": [
         "secret-seal-failed",
