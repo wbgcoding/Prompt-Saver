@@ -34,7 +34,7 @@ Coming from 3.1.0: the installer now has the name `Prompt-Saver-Setup-3.2.0.exe`
 - **Editor**: every missing tag in the quick-add row, a shorter version list, "Save as new entry" from a version, and Save in the discard question.
 - **Backup manager** is grouped into Overview, Schedule, How many to keep and Password.
 - **Composer**: tool buttons stack when the text box grows and come in a new order; dictation is called Voice input everywhere.
-- **Capture buttons**: the right-click menu of the screenshot and record buttons starts a screenshot or a recording straight away (and stops a running one).
+- **Capture buttons**: the right-click menu of the screenshot and record buttons starts a screenshot or a recording straight away (and stops a running one). The text recognition button's right-click menu reads a screenshot, an image file or the picture on the clipboard.
 - **Rotation** starts switched off on a new installation.
 - **Faster** images in the editor, large libraries, the grid, the launcher and the tray.
 - **FFmpeg 9.1** is downloaded on first use, after you agree, and checked against a pinned checksum. The installer no longer carries it.

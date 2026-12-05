@@ -98,8 +98,27 @@ export function bindCapture() {
     const shotsItem = openEditorPop.querySelector("#manage-screenshots-item");
     shotsItem.classList.toggle("hidden", !showManageShots);
     if (showManageShots) shotsItem.textContent = t("manageScreenshotsItem");
+    closeOcrMenu();
     placePopover(openEditorPop, anchorEl.getBoundingClientRect());
+    focusOpenEditorPop();
   }
+  // Arrow keys, Home and End walk the visible entries of a menu; the first entry has focus on open.
+  function bindMenuArrows(pop) {
+    const entries = () => [...pop.querySelectorAll('button[role="menuitem"]:not(.hidden)')];
+    pop.addEventListener("keydown", (e) => {
+      if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+      const items = entries();
+      if (!items.length) return;
+      e.preventDefault();
+      const at = items.indexOf(document.activeElement);
+      const next = e.key === "Home" ? 0 : e.key === "End" ? items.length - 1
+        : e.key === "ArrowDown" ? (at < 0 ? 0 : (at + 1) % items.length)
+        : (at < 0 ? items.length - 1 : (at - 1 + items.length) % items.length);
+      items[next].focus();
+    });
+    return () => entries()[0]?.focus({ preventScroll: true });
+  }
+  const focusOpenEditorPop = bindMenuArrows(openEditorPop);
   openEditorPop.querySelector("#capture-now-item").addEventListener("click", () => {
     const kind = openEditorPopCapture;
     closeOpenEditorPop();
@@ -1028,14 +1047,15 @@ export function bindCapture() {
   }
   // (b) standalone composer button: a click recognizes text in a screenshot taken right now, a
   // right-click in an image file picked from disk.
-  onControl("ocr-btn", "click", async () => {
+  // The left click and the first entry of the right-click menu run the same function.
+  const ocrFromScreenshot = async () => {
     // Arms the next capture for OCR instead of a normal save; the backend resets this when the
     // session ends (capture or cancel).
     await invoke("set_snip_mode", { mode: "ocr" }).catch(() => {});
     invoke("open_snip").catch((err) => errToast(err));
-  });
-  onControl("ocr-btn", "contextmenu", async (e) => {
-    e.preventDefault();
+  };
+  onControl("ocr-btn", "click", ocrFromScreenshot);
+  async function ocrFromFile() {
     const path = await withDialog(() => invoke("pick_file_path", { imagesOnly: true, filterLabel: t("pickFilterImages") }));
     if (!path) return;
     // With the crop step on, the picture opens in the crop view first and only the chosen area is
@@ -1045,6 +1065,47 @@ export function bindCapture() {
       showOcrResult(await invoke("ocr_image", { path, ...ocrSettings() }));
       recordToolUsage("ocr");
     } catch (err) { ocrErrToast(err); }
+  }
+  async function ocrFromClipboardImage(dataUrl) {
+    if (flag("ocrCropFirst")) { await openOcrCropOnDataUrl(dataUrl); return; }
+    try {
+      showOcrResult(await invoke("ocr_image_data", { dataUrl, ...ocrSettings() }));
+      recordToolUsage("ocr");
+    } catch (err) { ocrErrToast(err); }
+  }
+  // Right-click on the OCR button: read a screenshot, an image file or, when the clipboard holds
+  // a picture, that picture. Built like the open-in-editor menu.
+  const ocrMenuPop = document.createElement("div");
+  ocrMenuPop.className = "ctx ocr-menu-pop hidden";
+  ocrMenuPop.setAttribute("role", "menu");
+  ocrMenuPop.innerHTML =
+    '<button type="button" role="menuitem" id="ocr-menu-shot"></button>' +
+    '<button type="button" role="menuitem" id="ocr-menu-file"></button>' +
+    '<button type="button" role="menuitem" id="ocr-menu-clip" class="hidden"></button>';
+  document.body.appendChild(ocrMenuPop);
+  function closeOcrMenu() { ocrMenuPop.classList.add("hidden"); }
+  const focusOcrMenu = bindMenuArrows(ocrMenuPop);
+  // The clipboard picture seen when the menu opened; the entry reads exactly this one.
+  let ocrMenuClipImage = "";
+  ocrMenuPop.querySelector("#ocr-menu-shot").addEventListener("click", () => { closeOcrMenu(); ocrFromScreenshot(); });
+  ocrMenuPop.querySelector("#ocr-menu-file").addEventListener("click", () => { closeOcrMenu(); ocrFromFile(); });
+  ocrMenuPop.querySelector("#ocr-menu-clip").addEventListener("click", () => {
+    const dataUrl = ocrMenuClipImage;
+    closeOcrMenu();
+    if (dataUrl) ocrFromClipboardImage(dataUrl);
+  });
+  onControl("ocr-btn", "contextmenu", async (e) => {
+    e.preventDefault();
+    const img = await invoke("get_clipboard_image").catch(() => "");
+    ocrMenuClipImage = typeof img === "string" ? img : "";
+    ocrMenuPop.querySelector("#ocr-menu-shot").textContent = t("ocrMenuShot");
+    ocrMenuPop.querySelector("#ocr-menu-file").textContent = t("ocrMenuFile");
+    const clipItem = ocrMenuPop.querySelector("#ocr-menu-clip");
+    clipItem.classList.toggle("hidden", !ocrMenuClipImage);
+    if (ocrMenuClipImage) clipItem.textContent = t("ocrMenuClip");
+    closeOpenEditorPop();
+    placePopover(ocrMenuPop, $("ocr-btn").getBoundingClientRect());
+    focusOcrMenu();
   });
   async function openOcrCropView(path) {
     let res;
@@ -1055,9 +1116,13 @@ export function bindCapture() {
       return;
     }
     if (res.kind !== "image") { toast(t("openFileNotMedia")); return; }
+    await openOcrCropOnDataUrl(res.data_url);
+  }
+  // The crop view for text recognition: only the chosen area of the picture is read.
+  async function openOcrCropOnDataUrl(dataUrl) {
     // A new session replaces an open editor like any other new image does (asking about edits).
     if (snipEditState().active && !(await snipEditRequestClose({ replacing: true }))) return;
-    snipEditOpen(res.data_url, {
+    snipEditOpen(dataUrl, {
       mode: "ocr",
       actions: {
         ocr: (url) => invoke("ocr_image_data", { dataUrl: url, ...ocrSettings() })
@@ -1087,13 +1152,14 @@ export function bindCapture() {
   function suspend() {
     if (recCountdownTimer) cancelRecCountdown();
     closeOpenEditorPop();
+    closeOcrMenu();
     closePickHistoryPop();
     closeRecMorePop();
     closeOcrModal();
     if (!$("batch-export-modal").classList.contains("hidden")) $("batch-export-cancel").click();
   }
   return {
-    controls, events, openEditorPop, closeOpenEditorPop, openExternalFileInEditor,
+    controls, events, openEditorPop, closeOpenEditorPop, ocrMenuPop, closeOcrMenu, openExternalFileInEditor,
     openRequestedEditImage, closeRecMorePop, closeRecModal, suspend, syncRecordBtnFromStatus,
     openScreenshotManager, openVideoCleanup, openVideoEditor,
   };

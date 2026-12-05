@@ -513,7 +513,7 @@ body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal).over
 .expert-notice-action { display: inline-flex; margin: -4px 0 4px; align-self: flex-start; color: var(--danger); border-color: var(--danger); }
 .noflag-fileAttach #file-btn { display: none; }
 .noflag-captureTools :is(#snip-btn, #record-btn, #picker-btn, #ocr-btn, #snip-edit, #rec-modal,
-  #rec-modal-more-pop, #ocr-modal, #ocr-langs-modal, #batch-export-modal, .open-editor-pop,
+  #rec-modal-more-pop, #ocr-modal, #ocr-langs-modal, #batch-export-modal, .open-editor-pop, .ocr-menu-pop,
   .pick-history-pop, [data-act="editImage"], [data-act="editVideo"], [data-capture-control]) {
   display: none !important;
 }

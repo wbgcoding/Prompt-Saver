@@ -411,7 +411,7 @@ export const HELP_DE = [
     id: "ocr",
     whatItIs: "Liest mit der geräteeigenen Erkennung von Windows Text aus einem Screenshot oder einer Bilddatei. Das läuft vollständig offline und nichts verlässt das Gerät.",
     howTo: [
-      "Über die Eingabeleiste: ein Klick auf den OCR-Button {icon:ocr} erkennt Text in einem Screenshot, ein Rechtsklick darauf wählt eine vorhandene Bilddatei.",
+      "Ein Klick auf den OCR-Button {icon:ocr} liest einen Screenshot, ein Rechtsklick eine Bilddatei oder das Bild in der Zwischenablage.",
       "Das Ergebnis prüfen und anschließend kopieren oder direkt einfügen.",
     ],
     whatHappens:

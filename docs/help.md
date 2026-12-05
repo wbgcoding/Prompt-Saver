@@ -438,7 +438,7 @@ Nothing is processed until you export: the live preview plays your edits directl
 
 Pulls text out of a screenshot or an image file using Windows' own on-device recognizer. It runs fully offline and nothing leaves the machine.
 
-1. From the input bar: click the OCR button to recognize text in a screenshot, or right-click it to pick an existing image file.
+1. From the input bar: click the OCR button to recognize text in a screenshot, or right-click it to read an image file or the picture on the clipboard.
 2. Review the result, then copy it or insert it directly.
 
 Recognition runs entirely on the device through Windows' own engine. The result dialog can auto-copy the text and join broken lines back into paragraphs, both switchable. A missing language pack opens the same dialog voice input uses; see "Language packs".
@@ -1312,7 +1312,7 @@ Bis zum Export wird nichts verarbeitet: Die Live-Vorschau spielt die Bearbeitung
 
 Liest mit der geräteeigenen Erkennung von Windows Text aus einem Screenshot oder einer Bilddatei. Das läuft vollständig offline und nichts verlässt das Gerät.
 
-1. Über die Eingabeleiste: ein Klick auf den OCR-Button erkennt Text in einem Screenshot, ein Rechtsklick darauf wählt eine vorhandene Bilddatei.
+1. Ein Klick auf den OCR-Button liest einen Screenshot, ein Rechtsklick eine Bilddatei oder das Bild in der Zwischenablage.
 2. Das Ergebnis prüfen und anschließend kopieren oder direkt einfügen.
 
 Die Erkennung läuft vollständig auf dem Gerät über die eigene Erkennungs-Engine von Windows. Der Ergebnisdialog kann den Text automatisch kopieren und getrennte Zeilen wieder zu Absätzen verbinden; beides lässt sich separat ein- und ausschalten. Fehlt ein Sprachpaket, öffnet sich derselbe Dialog wie bei der Spracheingabe; siehe „Sprachpakete“.

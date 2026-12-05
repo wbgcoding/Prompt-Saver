@@ -405,7 +405,7 @@ export const HELP_EN = [
     id: "ocr",
     whatItIs: "Pulls text out of a screenshot or an image file using Windows' own on-device recognizer. It runs fully offline and nothing leaves the machine.",
     howTo: [
-      "From the input bar: click the OCR button {icon:ocr} to recognize text in a screenshot, or right-click it to pick an existing image file.",
+      "From the input bar: click the OCR button {icon:ocr} to recognize text in a screenshot, or right-click it to read an image file or the picture on the clipboard.",
       "Review the result, then copy it or insert it directly.",
     ],
     whatHappens:

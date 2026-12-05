@@ -125,6 +125,8 @@ def run(browser, tmp):
       window.__SMOKE_ARGS__.length = 0;
       window.__OPEN_EDIT_RESULT__ = { kind: 'image', data_url: captureFixture(), origin_dir: 'C:/Pictures', name: 'pic' };
       el('ocr-btn').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      await sleep(200);
+      el('ocr-menu-file').click();
       await sleep(600);
     };
     RESULTS.ocr_image = () => ({ text: 'whole file text', lang: 'en-US' });
@@ -199,11 +201,41 @@ def run(browser, tmp):
     window.__SMOKE_ARGS__.length = 0;
     window.__OPEN_EDIT_RESULT__ = { kind: 'image', data_url: captureFixture(), origin_dir: 'C:/Pictures', name: 'pic' };
     document.getElementById('ocr-btn').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    await sleep(200);
+    document.getElementById('ocr-menu-file').click();
     await sleep(600);
     if (callsFor('ocr_image').length !== 1) errs.push('ocrcrop2: with the step off the file was not read directly');
     if (callsFor('open_file_in_editor').length) errs.push('ocrcrop2: with the step off the file opened in the editor');
     if (!document.getElementById('snip-edit').classList.contains('hidden')) errs.push('ocrcrop2: with the step off the editor opened');
     if (document.getElementById('ocr-result-text').value !== 'whole file text') errs.push('ocrcrop2: result text is ' + document.getElementById('ocr-result-text').value);
+""")
+    failed += ar_probe('ocrmenu3', 'text recognition from the clipboard with the crop step on: the picture opens in the crop view and only the chosen area is read', 'index', '1000x780', BA_SEED, BA_COMMON + r"""
+    await bootReady();
+    const el = (id) => document.getElementById(id);
+    const editorOpen = () => !el('snip-edit').classList.contains('hidden');
+    RESULTS.get_clipboard_image = () => captureFixture();
+    window.__SMOKE_ARGS__.length = 0;
+    el('ocr-btn').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    await sleep(300);
+    el('ocr-menu-clip').click();
+    await sleep(700);
+    if (!editorOpen()) errs.push('ocrmenu3: the clipboard picture did not open the crop view');
+    else {
+      if (callsFor('ocr_image_data').length || callsFor('ocr_image').length) errs.push('ocrmenu3: the picture was read before an area was chosen');
+      if (el('snip-edit-title').textContent !== 'Choose the area to read') errs.push('ocrmenu3: title is ' + el('snip-edit-title').textContent);
+      await baCropTo(20, 10, 120, 70);
+      await sleep(700);
+      el('snip-edit-apply').click();
+      await sleep(600);
+      const od = callsFor('ocr_image_data');
+      if (od.length !== 1) errs.push('ocrmenu3: Recognize text made ' + od.length + ' ocr_image_data calls');
+      else {
+        const im = await pixelsOf(od[0].dataUrl);
+        if (im.w !== 100 || im.h !== 60) errs.push('ocrmenu3: the read area is ' + im.w + 'x' + im.h + ', expected 100x60');
+      }
+      if (editorOpen()) errs.push('ocrmenu3: the crop view stayed open');
+      if (!visible(el('ocr-modal'))) errs.push('ocrmenu3: the result dialog did not show');
+    }
 """)
     failed += ar_probe('livecopy1', 'screenshot editor: edits reach the clipboard after a quiet half second, one copy per burst, none for an untouched capture, and Close cancels a pending one', 'index', '1000x780', BA_SEED, BA_COMMON + r'''
     if (!(await baOpen('C:/shots/first.png'))) { errs.push('livecopy1: the editor did not open'); }

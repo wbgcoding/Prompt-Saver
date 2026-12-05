@@ -78,6 +78,7 @@ function bind() {
   bindCaptureEntrypoints();
   const captureOpen = (id) => flag("captureTools") && !$(id).classList.contains("hidden");
   const editorPopOpen = () => flag("captureTools") && captureUi && !captureUi.openEditorPop.classList.contains("hidden");
+  const ocrMenuOpen = () => flag("captureTools") && captureUi && !captureUi.ocrMenuPop.classList.contains("hidden");
   bindDictation();
   bindSettingsPanel();
   bindExpertMenu();
@@ -117,6 +118,7 @@ function bind() {
     // The two composer buttons toggle it themselves (their own contextmenu handler).
     if (editorPopOpen() && !captureUi.openEditorPop.contains(e.target) &&
         !e.target.closest("#snip-btn") && !e.target.closest("#record-btn")) captureUi.closeOpenEditorPop();
+    if (ocrMenuOpen() && !captureUi.ocrMenuPop.contains(e.target) && !e.target.closest("#ocr-btn")) captureUi.closeOcrMenu();
     if (!voicePop.classList.contains("hidden") && !voicePop.contains(e.target) && !e.target.closest(".select-pop") &&
         !e.target.closest("#voice-btn, #modal-voice-btn")) closeVoicePop();
   });
@@ -185,6 +187,7 @@ function bind() {
     if (!moveToFolderPop.classList.contains("hidden")) { trapTabWithin(moveToFolderPop, e); return; }
     const openEditorPop = captureUi?.openEditorPop;
     if (editorPopOpen()) { trapTabWithin(openEditorPop, e); return; }
+    if (ocrMenuOpen()) { trapTabWithin(captureUi.ocrMenuPop, e); return; }
     if (!voicePop.classList.contains("hidden")) { trapTabWithin(voicePop, e); return; }
     if (captureOpen("rec-modal-more-pop")) { trapTabWithin($("rec-modal-more-pop"), e); return; }
     if (!$("import-menu-pop").classList.contains("hidden")) { trapTabWithin($("import-menu-pop"), e); return; }
@@ -226,6 +229,7 @@ function bind() {
     if (!movePop.classList.contains("hidden")) { closeMovePop(); return; }
     if (!moveToFolderPop.classList.contains("hidden")) { closeMoveToFolderPop(); return; }
     if (editorPopOpen()) { captureUi.closeOpenEditorPop(); return; }
+    if (ocrMenuOpen()) { captureUi.closeOcrMenu(); return; }
     if (!voicePop.classList.contains("hidden")) { closeVoicePop(); return; }
     if (captureOpen("rec-modal-more-pop")) { captureUi?.closeRecMorePop(); return; }
     if (!$("import-menu-pop").classList.contains("hidden")) { closeImportMenu(); return; }
