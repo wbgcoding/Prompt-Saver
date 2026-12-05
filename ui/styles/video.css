@@ -550,6 +550,18 @@ button.ve-op-label:focus-visible { outline: 2px solid var(--accent); outline-off
 .ve-help .help-sketch { margin: 0 0 12px; }
 .ve-help-p { margin: 0 0 12px; font-size: 1rem; line-height: 1.55; overflow-wrap: anywhere; }
 .ve-help-keys { max-height: none; overflow: visible; margin-top: 4px; }
+/* A control's name in the help text: a small button-shaped chip, so it reads as something to click. */
+.ve-help-ui {
+  display: inline-block;
+  padding: 0 7px;
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent-text);
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
 @media (max-width: 700px) {
   .ve-help-body { flex-direction: column; gap: 10px; }
   .ve-help-nav { flex: 0 0 auto; flex-direction: row; flex-wrap: wrap; padding: 0 0 8px; border-right: none; border-bottom: 1px solid var(--border); max-height: 96px; }
@@ -567,6 +579,7 @@ button.ve-op-label:focus-visible { outline: 2px solid var(--accent); outline-off
   .ve-timeline:focus-visible { outline: 2px solid Highlight; box-shadow: none; }
   .ve-tab.active, .ve-step.sel, .ve-help-tab.active, .ve-tools .icon-btn.active { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
   .ve-ov-row.sel { outline: 2px solid Highlight; outline-offset: -2px; }
+  .ve-help-ui { forced-color-adjust: none; color: LinkText; border-color: ButtonText; background: ButtonFace; }
   .ve-tabs { border-color: ButtonText; }
   .ve-tab:focus-visible, .ve-tab.active:focus-visible { outline: 2px solid CanvasText; outline-offset: 1px; }
 }

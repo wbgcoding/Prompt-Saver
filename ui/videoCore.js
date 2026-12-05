@@ -291,6 +291,24 @@ const HELP_KEYS = {
 const HELP_SECTION_SKETCH = { nav: "videoEditorLayout", cut: "videoTrimCut" };
 let helpSection = "nav";
 
+// Fills a help paragraph from its translated text. A control's name sits in the text as [[Name]]
+// and becomes a chip (.ve-help-ui) so it reads as a button; everything else is plain text. The
+// pieces are DOM nodes built from the text, never parsed as HTML.
+export function appendHelpText(parent, text) {
+  const mark = /\[\[(.+?)\]\]/g;
+  let from = 0;
+  let hit;
+  while ((hit = mark.exec(text))) {
+    if (hit.index > from) parent.appendChild(document.createTextNode(text.slice(from, hit.index)));
+    const chip = document.createElement("span");
+    chip.className = "ve-help-ui";
+    chip.textContent = hit[1];
+    parent.appendChild(chip);
+    from = hit.index + hit[0].length;
+  }
+  if (from < text.length) parent.appendChild(document.createTextNode(text.slice(from)));
+}
+
 export function renderHelp() {
   const list = $("shortcuts-modal-list");
   if (!list) return;
@@ -309,7 +327,7 @@ export function renderHelp() {
   t(bodyKey).split("\n\n").forEach((para, i) => {
     const p = document.createElement("p");
     p.className = "ve-help-p";
-    p.textContent = para;
+    appendHelpText(p, para);
     list.appendChild(p);
     const sketch = i === 0 && HELP_SKETCHES[HELP_SECTION_SKETCH[helpSection]];
     if (sketch) {
