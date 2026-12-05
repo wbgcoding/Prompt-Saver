@@ -56,8 +56,8 @@ A short guided tour runs on the first start, and the **Help** button in the sett
 The camera and record buttons next to the input line turn the app into a small capture studio:
 
 - **Screenshots** of a region or a window, with an editor for arrows, shapes, text, step numbers, pixelation and cropping.
-- **Screen recording** of a window, a region or the whole screen to MP4, with system and microphone audio and a small control bar.
-- **Video editor** to trim, crop, speed up, fade and add text, image or key overlays, exported to MP4, WebM, GIF or AVI.
+- **Screen recording** of a window, a region or the whole screen to MP4, with system and microphone audio and a control bar that scales with your screen.
+- **Video editor** to cut, trim, crop, speed up, fade and add text, image or key overlays, exported to MP4, WebM, GIF or AVI, with presets for the common cases.
 - **Text recognition** that pulls text out of any screenshot or image, offline with Windows' own recognizer.
 
 The capture tools can be switched off as a whole if you only want the prompt manager.
@@ -90,7 +90,7 @@ From the [latest release](../../releases/latest):
 | File | What it is |
 |---|---|
 | `Prompt.Saver_<version>_x64-setup.exe` | **Installer**: all users or current user only, optional shortcuts, upgrades in place |
-| `prompt-saver.exe` | **Portable**: one standalone exe, no installation, keeps its data next to itself |
+| `prompt-saver.exe` | **Portable**: one standalone exe (about 28 MB), no installation, keeps its data next to itself |
 
 Each release also ships a `.sha256` file for the installer. The app checks it before an update installs, and you can check it yourself:
 
@@ -117,6 +117,18 @@ Yes. `prompt-saver.exe --help` lists commands to list, copy, add, edit, search, 
 
 **Can I use it at work?**
 Yes, as a tool in your own job or business, free of charge. What is not allowed is making money with the app itself, see the license below.
+
+## Build from source
+
+You need Node.js, Rust (MSVC toolchain) and LLVM for the offline speech engine; [docs/building.md](docs/building.md) lists the exact versions.
+
+```powershell
+.\build.bat           # portable exe + installer + .sha256, copied to dist\
+.\build.bat --force   # rebuild even when nothing changed
+npm run dev           # run from source with live reload
+```
+
+`build.bat` skips the build when nothing changed since the last run. Started by double-click it opens a small window that closes itself after a successful build and stays open on an error.
 
 ## More
 
