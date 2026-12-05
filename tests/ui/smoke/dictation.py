@@ -362,14 +362,31 @@ def run(browser, tmp):
     if (modal.classList.contains('hidden')) errs.push('bvm02: the click without a model did not open the model window');
     if (/no model|kein Modell/i.test(document.getElementById('toast') ? document.getElementById('toast').textContent : '')) errs.push('bvm02: a notice shows instead of the model window');
 """)
-    # A pulsing dot marks where the text will land from the moment a phrase is handed to the engine
+    # Three small animated dots mark where the text will land from the moment a phrase is handed to the engine
     # until its text, an empty result, an error or the end of the session arrives.
-    failed += ar_probe('bvd01', 'dictation: a dot at the insertion point while a phrase is recognized, gone on every result and end', 'index', '1000x780', '<script>window.__SEED_SETTINGS__ = { ui_flags: { voiceInterim: false } };</script>\n', r"""
+    failed += ar_probe('bvd01', 'dictation: three dots right of the insertion point while a phrase is recognized, gone on every result and end', 'index', '1000x780', '<script>window.__SEED_SETTINGS__ = { ui_flags: { voiceInterim: false } };</script>\n', r"""
     await bootReady();
     const btn = document.getElementById('voice-btn');
     const input = document.getElementById('input');
     const dot = () => document.querySelector('.voice-dot');
-    const dotC = (d) => { const r = d.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+    const dict = await import('./dictation.js');
+    const caret = () => {
+      const b = input.getBoundingClientRect(), p = dict.caretPoint(input, input.selectionStart);
+      return { x: b.left + input.clientLeft + p.x - input.scrollLeft, y: b.top + input.clientTop + p.y - input.scrollTop, h: p.h };
+    };
+    // The dots start at least 6 px right of the caret, sit in the lower part of the line, are three
+    // spans, and stay inside the field's box.
+    const checkDots = (d, tag) => {
+      const r = d.getBoundingClientRect(), c = caret(), b = input.getBoundingClientRect();
+      if (d.children.length !== 3) errs.push('bvd01: ' + tag + ': ' + d.children.length + ' dots instead of three');
+      if (d.children[0] && Math.abs(d.children[0].getBoundingClientRect().width - 4) > 0.5) errs.push('bvd01: ' + tag + ': a dot is not 4 px wide');
+      const first = d.children[0] ? d.children[0].getBoundingClientRect() : r;
+      if (first.left < Math.min(c.x + 6, b.right - r.width) - 0.5) errs.push('bvd01: ' + tag + ': the first dot starts ' + (first.left - c.x) + ' px right of the caret');
+      const cy = r.top + r.height / 2;
+      if (cy < c.y + c.h * 0.5 || cy > c.y + c.h) errs.push('bvd01: ' + tag + ': the dots are not in the lower part of the line: ' + JSON.stringify([cy, c.y, c.h]));
+      if (r.left < b.left || r.right > b.right || r.top < b.top || r.bottom > b.bottom) errs.push('bvd01: ' + tag + ': the dots leave the field: ' + JSON.stringify([r.left, r.right, b.left, b.right]));
+      return first.left - c.x;
+    };
     let token = 0;
     const begin = async (value) => {
       input.value = value;
@@ -387,12 +404,18 @@ def run(browser, tmp):
     await sleep(100);
     const d1 = dot();
     if (!d1) errs.push('bvd01: no dot after the phrase end');
-    const cs = getComputedStyle(input), box = input.getBoundingClientRect();
-    const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2;
-    const wantX = box.left + input.clientLeft + parseFloat(cs.paddingLeft);
-    const wantY = box.top + input.clientTop + parseFloat(cs.paddingTop) + lh / 2;
-    const c1 = (d1 ? dotC(d1) : { x: -999, y: -999 });
-    if (Math.abs(c1.x - wantX) > 4 || Math.abs(c1.y - wantY) > 4) errs.push('bvd01: the dot is not within 4 px of the caret: ' + JSON.stringify([c1, wantX, wantY]));
+    const cs = getComputedStyle(input);
+    let top1 = 0;
+    if (d1) {
+      const gap = checkDots(d1, 'empty field');
+      if (gap > 20) errs.push('bvd01: the dots sit ' + gap + ' px from the caret');
+      top1 = d1.getBoundingClientRect().top - input.getBoundingClientRect().top;
+      // The animation: one after another, and the global reduced-motion rule reaches the spans.
+      const a = [...d1.children].map((s) => getComputedStyle(s));
+      if (!a.every((x) => x.animationName !== 'none')) errs.push('bvd01: the dots are not animated');
+      if (!(parseFloat(a[1].animationDelay) > parseFloat(a[0].animationDelay) && parseFloat(a[2].animationDelay) > parseFloat(a[1].animationDelay))) errs.push('bvd01: the dots are not staggered');
+      if (Math.abs(parseFloat(a[0].animationDuration) - 1.2) > 0.01) errs.push('bvd01: the dot cycle is ' + a[0].animationDuration);
+    }
     // 2. The text arrives: the dot is gone.
     window.__FIRE__('voice-text', { id: 1, token, text: 'hello' });
     await sleep(100);
@@ -406,9 +429,10 @@ def run(browser, tmp):
     const d3 = dot();
     if (!d3) errs.push('bvd01: no dot below existing lines');
     else {
-      const b3 = input.getBoundingClientRect(), c3 = dotC(d3); const rowH = (input.scrollHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)) / 3;
-      const wx = b3.left + input.clientLeft + parseFloat(cs.paddingLeft), wy = b3.top + input.clientTop + parseFloat(cs.paddingTop) - input.scrollTop + 2.5 * rowH;
-      if (Math.abs(c3.x - wx) > 4 || Math.abs(c3.y - wy) > 4) errs.push('bvd01: the dot is not on the third line: ' + JSON.stringify([c3, wx, wy]));
+      checkDots(d3, 'third line');
+      const rowH = (input.scrollHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)) / 3;
+      const dy = (d3.getBoundingClientRect().top - input.getBoundingClientRect().top) + input.scrollTop - top1;
+      if (Math.abs(dy - 2 * rowH) > 4) errs.push('bvd01: the dots are not two lines lower on the third line: ' + JSON.stringify([dy, rowH]));
     }
     // 4. Two phrases waiting: the dot stays until the second one is in.
     window.__FIRE__('voice-phrase-end', { id: 1, token });
@@ -438,7 +462,18 @@ def run(browser, tmp):
     window.__FIRE__('voice-stopped', { id: 1, token, reason: 'manual' });
     await sleep(100);
     if (dot()) errs.push('bvd01: the dot stays after the session ended');
-    // 7. A phrase end of an old session shows nothing.
+    // 7. The caret at the right edge of a full line: the dots are clamped inside the field, not hidden.
+    let full = '';
+    const y0 = dict.caretPoint(input, 0).y;
+    for (let i = 0; i < 400; i++) { full += 'm'; input.value = full; if (dict.caretPoint(input, full.length).y !== y0) { full = full.slice(0, -1); break; } }
+    await begin(full);
+    window.__FIRE__('voice-phrase-end', { id: 1, token });
+    await sleep(100);
+    if (!dot()) errs.push('bvd01: the dots are hidden at the right edge of the field');
+    else checkDots(dot(), 'right edge');
+    window.__FIRE__('voice-stopped', { id: 1, token, reason: 'manual' });
+    await sleep(100);
+    // 8. A phrase end of an old session shows nothing.
     window.__FIRE__('voice-phrase-end', { id: 1, token });
     await sleep(60);
     if (dot()) errs.push('bvd01: a phrase end outside a session shows a dot');

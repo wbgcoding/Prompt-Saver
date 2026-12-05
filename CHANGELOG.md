@@ -24,7 +24,7 @@ Coming from 2.x: update to 3.1 first, because data from before 3.0 is no longer 
 
 ### Improved
 
-- **Dictation** stops later (1 minute by default), plays a soft sound when it starts and stops, and shows a pulsing dot where the text will land.
+- **Dictation** stops later (1 minute by default), plays a soft sound when it starts and stops, and shows three small animated dots where the text will land.
 - **Screenshot editor**: text follows the tool panel, a clearer crop tool, handles outside the image, and a crop view before reading an image file.
 - **Managers**: zoom and pan in the large view, and tidier tiles with date, size and resolution.
 - **Usage statistics**: a period choice, more figures (favorites, archived, copies per day) and a chart of the most used tools.
