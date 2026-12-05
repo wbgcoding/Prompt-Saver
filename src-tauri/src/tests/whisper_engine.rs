@@ -462,7 +462,7 @@ impl Transcribe for Stubborn {
 }
 
 fn config(auto_stop_sec: u32, max_sec: u32) -> SessionConfig {
-    SessionConfig { lang: Some("de"), auto_stop_sec, max_sec, poll: Duration::from_millis(1), interim: false }
+    SessionConfig { lang: Some("de"), auto_stop_sec, max_sec, poll: Duration::from_millis(1), interim: false, phrase: PhraseLimits::DEFAULT }
 }
 
 type Texts = Arc<Mutex<Vec<String>>>;
@@ -886,7 +886,7 @@ fn an_armed_download_arrives_damaged_once_and_the_hash_rejects_it() {
 fn voice_activity_detection_is_set_up_without_a_panic() {
     use whisper_rs::{FullParams, SamplingStrategy};
     let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
-    crate::whisper_engine::real::apply_vad(&mut params, "silero.bin");
+    crate::whisper_engine::real::apply_vad(&mut params, "silero.bin", VadSettings::TUNED);
 }
 
 // ---------- Live preview ----------
@@ -1211,7 +1211,7 @@ fn a_worker_that_panics_ends_the_session_as_a_failure_not_at_the_time_limit() {
             std::thread::sleep(Duration::from_millis(5));
             Ok(audio.pop_front().unwrap_or_else(|| quiet(0.1)))
         };
-        let cfg = SessionConfig { lang: Some("de"), auto_stop_sec: 0, max_sec: 30, poll: Duration::from_millis(10), interim: false };
+        let cfg = SessionConfig { lang: Some("de"), auto_stop_sec: 0, max_sec: 30, poll: Duration::from_millis(10), interim: false, phrase: PhraseLimits::DEFAULT };
         let (_texts, sink) = collector();
         let outcome = run_pipeline(&cfg, Box::new(Panics), &mut feed, &stop_rx, &Arc::new(AtomicBool::new(false)), sink);
         let _ = done_tx.send(outcome);

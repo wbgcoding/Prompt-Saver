@@ -27,6 +27,11 @@ One ignored case measures the local speech recognition on real speech (`whisper_
 model files in `<dir>/models` and pairs `<name>.wav` + `<name>.txt` (names starting with `de` or `en`) in
 `<dir>/clips`, then run `WHISPER_EVAL_DIR=<dir> cargo test --lib whisper_eval -- --ignored --nocapture`
 (add `--release` for a usable speed). It prints the word error rate per model and language and needs no network.
+A second ignored case, `whisper_eval_rig`, replays the German clips through the live path (capture format, resampler,
+phrase segmenter, final passes) once per variant and prints the word error rate (case, punctuation and numbers
+normalised), the final-pass time and the empty finals: `WHISPER_EVAL_VARIANTS="name:key=value,...;name2:..."` switches the
+language, the voice filter, the audio window, the beam, the context, the pause and cap of a phrase and the resampler
+(keys in the comment at the top of the rig); `WHISPER_EVAL_MODELS` and `WHISPER_EVAL_ONLY` narrow the run.
 
 The Rust cases that write the real clipboard (a copy through `put_formatted`, `put_text_and_html` or the CLI
 `copy` command) are `#[ignore]`d with a reason, so a host `cargo test --lib` never replaces the user's clipboard.

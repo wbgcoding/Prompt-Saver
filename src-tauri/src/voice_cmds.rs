@@ -213,7 +213,7 @@ fn start_whisper(
             mic_id,
             mic_name,
             lang_tag: lang_tag.clone(),
-            cfg: SessionConfig { lang: crate::whisper_audio::whisper_lang(&lang), auto_stop_sec, max_sec, poll: SESSION_POLL, interim },
+            cfg: SessionConfig { lang: crate::whisper_audio::whisper_lang(&lang), auto_stop_sec, max_sec, poll: SESSION_POLL, interim, phrase: crate::whisper_audio::PhraseLimits::DEFAULT },
             ended: ended.clone(),
             stop_rx,
         };

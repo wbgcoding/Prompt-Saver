@@ -12,7 +12,6 @@ const PHRASE_GAP_FRAMES: usize = 20;
 // CUT_SEARCH_FRAMES and the rest starts the next phrase, so a word is rarely split. Short
 // phrases also keep the wait after a stop short: only the last one is still to be transcribed.
 pub(crate) const PHRASE_MAX_SECS: usize = 12;
-const PHRASE_MAX_SAMPLES: usize = PHRASE_MAX_SECS * WHISPER_RATE as usize;
 const CUT_SEARCH_FRAMES: usize = 50;
 // Quiet lead-in kept before the first loud frame so the start of a word is not clipped.
 const PRE_ROLL_FRAMES: usize = 10;
@@ -28,6 +27,26 @@ const MIN_SPEECH_FRAMES: usize = 7;
 // A frame is loud above this level and above the background level times the margin.
 const SPEECH_FLOOR_RMS: f32 = 0.008;
 const NOISE_MARGIN: f32 = 3.0;
+
+// How a live stream is cut into phrases: the pause that ends one and the longest one allowed.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct PhraseLimits {
+    pub(crate) gap_frames: usize,
+    pub(crate) max_secs: usize,
+}
+
+impl PhraseLimits {
+    pub(crate) const DEFAULT: Self = Self { gap_frames: PHRASE_GAP_FRAMES, max_secs: PHRASE_MAX_SECS };
+
+    // A pause in milliseconds (rounded up to whole 30 ms frames) and a cap in seconds.
+    pub(crate) fn new(gap_ms: usize, max_secs: usize) -> Self {
+        Self { gap_frames: gap_ms.div_ceil(30).max(1), max_secs: max_secs.max(1) }
+    }
+
+    fn max_samples(&self) -> usize {
+        self.max_secs * WHISPER_RATE as usize
+    }
+}
 
 // The capture queue's fixed format (see rec_engine): 48 kHz interleaved stereo. Three input
 // frames make one output sample, so the conversion is an exact average.
@@ -88,10 +107,15 @@ pub(crate) struct Segmenter {
     levels: VecDeque<f32>,
     // Whether any frame of the most recent push was loud.
     loud_in_push: bool,
+    limits: PhraseLimits,
 }
 
 impl Segmenter {
     pub(crate) fn new() -> Self {
+        Self::with_limits(PhraseLimits::DEFAULT)
+    }
+
+    pub(crate) fn with_limits(limits: PhraseLimits) -> Self {
         Self {
             pending: Vec::new(),
             pre_roll: VecDeque::new(),
@@ -102,6 +126,7 @@ impl Segmenter {
             trailing_silence: 0,
             levels: std::iter::repeat_n(SPEECH_FLOOR_RMS / NOISE_MARGIN, FLOOR_WINDOW_FRAMES).collect(),
             loud_in_push: false,
+            limits,
         }
     }
 
@@ -173,12 +198,12 @@ impl Segmenter {
             self.trailing_silence = 0;
         } else {
             self.trailing_silence += 1;
-            if self.trailing_silence >= PHRASE_GAP_FRAMES {
+            if self.trailing_silence >= self.limits.gap_frames {
                 self.finish(done);
                 return;
             }
         }
-        if self.phrase.len() >= PHRASE_MAX_SAMPLES {
+        if self.phrase.len() >= self.limits.max_samples() {
             self.cut_at_quietest(done);
         }
     }
