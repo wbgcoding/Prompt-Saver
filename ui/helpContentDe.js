@@ -363,10 +363,10 @@ export const HELP_DE = [
       "Auf den Aufnahme-Button {icon:record} klicken.",
       "Ein Fenster anklicken, einen Bereich ziehen oder für den ganzen Bildschirm auf den freien Desktop klicken, in derselben Übersicht wie beim Screenshot-Werkzeug.",
       "Ein Countdown zählt optional herunter, bevor die Aufnahme startet.",
-      "Eine kleine Bedienleiste zeigt Laufzeit und Größe, zwei Ton-Stummschalt-Buttons sowie Pause/Fortsetzen, Stopp und Verwerfen.",
+      "Eine an den Bildschirm angepasste Bedienleiste zeigt Laufzeit und Größe, zwei Ton-Stummschalt-Buttons sowie Pause/Fortsetzen, Stopp und Verwerfen.",
       "Zwei optionale globale Tastenkürzel und das Infobereich-Menü können die Aufnahme ebenfalls stoppen oder pausieren.",
       "Eine Fensteraufnahme über alle Bildschirme oder den aktuellen Bildschirm bekommt einen Button, der das Ziel wechselt, ohne neu zu beginnen.",
-      "Stopp bietet Speichern, Speichern unter…, Kopieren, Bearbeiten oder Verwerfen an.",
+      "Nach dem Stopp: Speichern, Video-Editor, Im Explorer zeigen, Verwerfen; unter Mehr… Als Kachel, Speichern unter…, Kopieren, Speicherordner.",
       "Rechtsklick auf den Aufnahme-Button und „Aufnahmen verwalten…“ wählen, um Aufnahmen zu durchsuchen, abzuspielen, zu exportieren oder zu löschen.",
     ],
     whatHappens:
@@ -394,7 +394,7 @@ export const HELP_DE = [
     title: "Video-Editor",
     whatItIs: "Ein kleiner Editor für eine fertige Aufnahme oder ein angehängtes Video, geöffnet aus dem Ergebnisdialog einer Aufnahme oder über das Rechtsklick-Menü eines Video-Prompts.",
     howTo: [
-      "Bei einer frischen Aufnahme: im Ergebnisdialog auf Mehr, dann auf Video-Editor klicken.",
+      "Bei einer frischen Aufnahme: im Ergebnisdialog auf Video-Editor klicken.",
       "Bei einem gespeicherten Video-Prompt: rechtsklicken und „Video bearbeiten“ wählen.",
       "Zuschneiden, Kürzen, Geschwindigkeit ändern, Ein- und Ausblenden sowie die Größe ändern, per Maßen, Prozentwert oder Schnellauswahl.",
       "Bild-, Standbild-, Text-, Verpixelungs- oder Fokusbereich-Overlays auf der Zeitleiste hinzufügen.",

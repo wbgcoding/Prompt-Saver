@@ -361,10 +361,10 @@ export const HELP_EN = [
     howTo: [
       "Click the record button {icon:record}.",
       "Pick a window, drag a region, or click empty desktop for the whole screen, in the same overlay as the screenshot tool.",
-      "An optional countdown runs first; a small control bar then shows time and size, two audio mute buttons, and Pause/Resume, Stop and Discard.",
+      "An optional countdown runs first; a control bar sized to your screen then shows time and size, two audio mute buttons, and Pause/Resume, Stop and Discard.",
       "Two optional global hotkeys and the tray menu can also stop or pause it.",
       "A window recording over all screens or the current screen gets a button that switches its target without starting over.",
-      "Stopping offers Save, Save as…, Copy, Edit or Discard.",
+      "Stopping shows the result with Save, Video editor, Show in Explorer and Discard; More… holds As tile, Save as…, Copy and the save folder.",
       "Right-click the record button and choose \"Manage recordings…\" to browse, play, export or delete your recordings.",
     ],
     whatHappens:
@@ -389,7 +389,7 @@ export const HELP_EN = [
     title: "Video editor",
     whatItIs: "A small editor for a finished recording or any attached video, opened from the recording's own result dialog or a video prompt's right-click menu.",
     howTo: [
-      "From a fresh recording: click More, then Video editor, in the result dialog; from a saved video prompt: right-click it and choose \"Edit video\".",
+      "From a fresh recording: click Video editor in the result dialog; from a saved video prompt: right-click it and choose \"Edit video\".",
       "Trim, crop, change speed, fade in or out, and resize by typed dimensions, a percentage or a preset.",
       "Add image, freeze-frame, text, pixelate or focus area overlays on the timeline.",
       "Export: only trimming takes a lossless fast path; otherwise the clip re-encodes once.",

@@ -389,10 +389,10 @@ Records a window, a monitor, or a dragged region as a video, next to the screens
 
 1. Click the record button.
 2. Pick a window, drag a region, or click empty desktop for the whole screen, in the same overlay as the screenshot tool.
-3. An optional countdown runs first; a small control bar then shows time and size, two audio mute buttons, and Pause/Resume, Stop and Discard.
+3. An optional countdown runs first; a control bar sized to your screen then shows time and size, two audio mute buttons, and Pause/Resume, Stop and Discard.
 4. Two optional global hotkeys and the tray menu can also stop or pause it.
 5. A window recording over all screens or the current screen gets a button that switches its target without starting over.
-6. Stopping offers Save, Save as…, Copy, Edit or Discard.
+6. Stopping shows the result with Save, Video editor, Show in Explorer and Discard; More… holds As tile, Save as…, Copy and the save folder.
 7. Right-click the record button and choose "Manage recordings…" to browse, play, export or delete your recordings.
 
 The recording is always written as MP4 (H.264); the quality steps Small, High and Lossless trade file size for detail. A format setting can convert it afterward to WebM, AVI or GIF (GIF: at most 30 seconds, no sound). Every format other than MP4, and Lossless, needs ffmpeg. The app offers to download it when needed. System audio and microphone record into separate tracks; the microphone track stays silent until you add it in the video editor. An unplugged microphone only ends its own track. Edit opens the video editor; closing the dialog without saving or copying discards the clip. Drag the bar anywhere; it is never part of the video. If the recorded window closes, the recording stops and keeps what it has. "Manage recordings…" opens the recordings manager: a preview tile per recording, sorting, filters and search by name. A click shows a recording large and playable, with buttons to edit, copy, export or delete. Deleted files wait in "Recently discarded" for a while. Unused recordings are deleted after 90 days by default (0 keeps them forever). The optional keys overlay records key names and times, typed letters included, and skips a password field only when Windows reports it; for a recording with confidential input, turn on "Shortcuts only".
@@ -420,7 +420,7 @@ The camera window, or its status dot in the recording bar, stays visible the who
 
 A small editor for a finished recording or any attached video, opened from the recording's own result dialog or a video prompt's right-click menu.
 
-1. From a fresh recording: click More, then Video editor, in the result dialog; from a saved video prompt: right-click it and choose "Edit video".
+1. From a fresh recording: click Video editor in the result dialog; from a saved video prompt: right-click it and choose "Edit video".
 2. Trim, crop, change speed, fade in or out, and resize by typed dimensions, a percentage or a preset.
 3. Add image, freeze-frame, text, pixelate or focus area overlays on the timeline.
 4. Export: only trimming takes a lossless fast path; otherwise the clip re-encodes once.
@@ -1262,10 +1262,10 @@ Nimmt ein Fenster, einen Monitor oder einen gezogenen Bereich als Video auf, neb
 1. Auf den Aufnahme-Button klicken.
 2. Ein Fenster anklicken, einen Bereich ziehen oder für den ganzen Bildschirm auf den freien Desktop klicken, in derselben Übersicht wie beim Screenshot-Werkzeug.
 3. Ein Countdown zählt optional herunter, bevor die Aufnahme startet.
-4. Eine kleine Bedienleiste zeigt Laufzeit und Größe, zwei Ton-Stummschalt-Buttons sowie Pause/Fortsetzen, Stopp und Verwerfen.
+4. Eine an den Bildschirm angepasste Bedienleiste zeigt Laufzeit und Größe, zwei Ton-Stummschalt-Buttons sowie Pause/Fortsetzen, Stopp und Verwerfen.
 5. Zwei optionale globale Tastenkürzel und das Infobereich-Menü können die Aufnahme ebenfalls stoppen oder pausieren.
 6. Eine Fensteraufnahme über alle Bildschirme oder den aktuellen Bildschirm bekommt einen Button, der das Ziel wechselt, ohne neu zu beginnen.
-7. Stopp bietet Speichern, Speichern unter…, Kopieren, Bearbeiten oder Verwerfen an.
+7. Nach dem Stopp: Speichern, Video-Editor, Im Explorer zeigen, Verwerfen; unter Mehr… Als Kachel, Speichern unter…, Kopieren, Speicherordner.
 8. Rechtsklick auf den Aufnahme-Button und „Aufnahmen verwalten…“ wählen, um Aufnahmen zu durchsuchen, abzuspielen, zu exportieren oder zu löschen.
 
 Aufgenommen wird immer MP4 (H.264); die Qualitätsstufen Klein, Hoch und Verlustfrei tauschen Dateigröße gegen Bildschärfe. Ein Format-Feld kann das Ergebnis danach in WebM, AVI oder GIF umwandeln (GIF: höchstens 30 Sekunden, kein Ton). Jedes Format außer MP4 sowie Verlustfrei braucht ffmpeg. Bei Bedarf bietet dir die App den Download an. Systemton und Mikrofon landen in getrennten Spuren; die Mikrofonspur bleibt stumm, bis du sie im Video-Editor dazunimmst. Ein abgezogenes Mikrofon beendet nur seine eigene Spur. Bearbeiten öffnet den Video-Editor; wer den Dialog ohne Speichern oder Kopieren schließt, verwirft den Clip. Die Leiste lässt sich überallhin ziehen, folgt dann nicht mehr dem Fenster und ist nie Teil des Videos. Schließt sich das aufgenommene Fenster, stoppt die Aufnahme und behält, was sie hat. „Aufnahmen verwalten…“ öffnet den Aufnahmen-Manager: eine Vorschau-Kachel pro Aufnahme, Sortierung, Filter und Namenssuche. Ein Klick zeigt die Aufnahme groß und spielbar, mit Buttons zum Bearbeiten, Kopieren, Exportieren und Löschen. Gelöschte Dateien warten eine Zeit lang unter „Kürzlich verworfen“. Nicht verwendete Aufnahmen werden standardmäßig nach 90 Tagen gelöscht (0 behält sie für immer). Die optionale Tastenanzeige zeichnet Tastennamen und Zeiten auf, auch getippte Buchstaben, und lässt ein Passwortfeld nur aus, wenn Windows es meldet; bei vertraulichen Eingaben „Nur Tastenkürzel“ einschalten.
@@ -1293,7 +1293,7 @@ Das Kamerafenster oder sein Statuspunkt in der Aufnahmeleiste bleibt die ganze Z
 
 Ein kleiner Editor für eine fertige Aufnahme oder ein angehängtes Video, geöffnet aus dem Ergebnisdialog einer Aufnahme oder über das Rechtsklick-Menü eines Video-Prompts.
 
-1. Bei einer frischen Aufnahme: im Ergebnisdialog auf Mehr, dann auf Video-Editor klicken.
+1. Bei einer frischen Aufnahme: im Ergebnisdialog auf Video-Editor klicken.
 2. Bei einem gespeicherten Video-Prompt: rechtsklicken und „Video bearbeiten“ wählen.
 3. Zuschneiden, Kürzen, Geschwindigkeit ändern, Ein- und Ausblenden sowie die Größe ändern, per Maßen, Prozentwert oder Schnellauswahl.
 4. Bild-, Standbild-, Text-, Verpixelungs- oder Fokusbereich-Overlays auf der Zeitleiste hinzufügen.
