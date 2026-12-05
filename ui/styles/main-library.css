@@ -433,15 +433,16 @@
   align-items: center;
   justify-content: center;
   border: none;
-  border-radius: 7px;
+  border-radius: 50%;
   background: transparent;
   color: var(--muted);
-  font-size: 1.71428571rem;
   line-height: 1;
   cursor: pointer;
   transition: opacity var(--transition), color var(--transition), background var(--transition);
 }
-.search-suggest-del:hover { color: var(--danger); background: var(--surface); }
+.search-suggest-del svg { width: 16px; height: 16px; }
+.search-suggest-del:hover,
+.search-suggest-del:focus-visible { color: var(--danger); background: var(--border); }
 /* Pin button before the x: shows on hover for a recent row, always lit for a pinned one. */
 .search-suggest-pin {
   flex: 0 0 auto;
@@ -453,13 +454,14 @@
   align-items: center;
   justify-content: center;
   border: none;
-  border-radius: 7px;
+  border-radius: 50%;
   background: transparent;
   color: var(--muted);
   cursor: pointer;
   transition: opacity var(--transition), color var(--transition), background var(--transition);
 }
-.search-suggest-pin:hover { color: var(--accent); background: var(--surface); }
+.search-suggest-pin:hover,
+.search-suggest-pin:focus-visible { color: var(--accent); background: var(--border); }
 .search-suggest-item[data-pinned="1"] .search-suggest-pin { color: var(--accent); }
 /* Pin icon and, in the global search overlay (short list), lit at rest instead of on hover only. */
 .search-suggest-pin svg { width: 18px; height: 18px; }
