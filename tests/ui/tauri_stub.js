@@ -892,11 +892,17 @@ const RESULTS = {
   whisper_catalog: () => {
     const have = window.__WHISPER_HAVE__ || [];
     return {
-      models: [["base", 59707625], ["small", 190085487], ["turbo", 574041195]].map(([id, bytes]) => (
-        { id, file: "ggml-" + id + ".bin", bytes, label_key: { base: "whisperModelBase", small: "whisperModelSmall", turbo: "whisperModelTurbo" }[id],
-          quality_key: "whisperQuality" + id, downloaded: have.includes(id) })),
+      models: [
+        ["base", "ggml-base-q5_1.bin", 59707625, "Base", 2], ["small", "ggml-small-q5_1.bin", 190085487, "Small", 2],
+        ["turbo", "ggml-large-v3-turbo-q5_0.bin", 574041195, "Turbo", 2], ["turbo-q8", "ggml-large-v3-turbo-q8_0.bin", 874188075, "TurboQ8", 3],
+        ["turbo-f16", "ggml-large-v3-turbo.bin", 1624555275, "TurboF16", 3], ["large-q5", "ggml-large-v3-q5_0.bin", 1081140203, "LargeQ5", 3],
+        ["large-f16", "ggml-large-v3.bin", 3095033483, "LargeF16", window.__WHISPER_BIG_RAM__ || 5],
+      ].map(([id, file, bytes, key, min_ram_gb]) => (
+        { id, file, bytes, label_key: "whisperModel" + key, quality_key: "whisperQuality" + key, min_ram_gb,
+          page_url: "https://huggingface.co/ggerganov/whisper.cpp/blob/5359861c739e955e79d9a303bcbc70fb988958b1/" + file,
+          downloaded: have.includes(id) })),
       recommended: "small",
-      profile: { physical_cores: 8, logical_cores: 16, ram_gb: 16, avx2: true },
+      profile: { physical_cores: 8, logical_cores: 16, ram_gb: window.__WHISPER_RAM__ || 16, avx2: true },
       vad_downloaded: have.length > 0,
       downloading: !!window.__WHISPER_DOWNLOADING__,
       supported: window.__WHISPER_SUPPORTED__ !== false,

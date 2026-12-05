@@ -26,16 +26,31 @@ pub(crate) struct WhisperModel {
     pub(crate) label_key: &'static str,
     pub(crate) quality_key: &'static str,
     pub(crate) asset: WhisperAsset,
+    // The model's page on the host (the same pinned commit as the download), for the manager's link.
+    pub(crate) page_url: &'static str,
+    // Whole GB of memory the model needs to run: see `min_ram_gb`.
+    pub(crate) min_ram_gb: u32,
 }
 
 pub(crate) const WHISPER_BASE: &str = "base";
 pub(crate) const WHISPER_SMALL: &str = "small";
 pub(crate) const WHISPER_TURBO: &str = "turbo";
+pub(crate) const WHISPER_TURBO_Q8: &str = "turbo-q8";
+pub(crate) const WHISPER_TURBO_F16: &str = "turbo-f16";
+pub(crate) const WHISPER_LARGE_Q5: &str = "large-q5";
+pub(crate) const WHISPER_LARGE_F16: &str = "large-f16";
 
-// Quantised multilingual models, smallest first. Hashes are the files' own SHA-256 as listed by
+// Memory a model needs, in whole GB: its file size times 1.3 plus 1 GB for the working state,
+// rounded up. Compared with the installed memory, which is counted in the same GB.
+pub(crate) const fn min_ram_gb(bytes: u64) -> u32 {
+    const GB: u64 = 1 << 30;
+    ((bytes * 13 / 10 + GB + GB - 1) / GB) as u32
+}
+
+// Multilingual models, smallest first (quantised ones and the full-precision large ones). Hashes are the files' own SHA-256 as listed by
 // the host. Each URL names a fixed commit of its repo, so a later upload there never changes
 // what is fetched. The tiny model used by the tests is never offered here.
-pub(crate) static WHISPER_MODELS: [WhisperModel; 3] = [
+pub(crate) static WHISPER_MODELS: [WhisperModel; 7] = [
     WhisperModel {
         id: WHISPER_BASE,
         label_key: "whisperModelBase",
@@ -46,6 +61,8 @@ pub(crate) static WHISPER_MODELS: [WhisperModel; 3] = [
             bytes: 59_707_625,
             sha256: "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
         },
+        page_url: "https://huggingface.co/ggerganov/whisper.cpp/blob/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base-q5_1.bin",
+        min_ram_gb: min_ram_gb(59_707_625),
     },
     WhisperModel {
         id: WHISPER_SMALL,
@@ -57,6 +74,8 @@ pub(crate) static WHISPER_MODELS: [WhisperModel; 3] = [
             bytes: 190_085_487,
             sha256: "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb",
         },
+        page_url: "https://huggingface.co/ggerganov/whisper.cpp/blob/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small-q5_1.bin",
+        min_ram_gb: min_ram_gb(190_085_487),
     },
     WhisperModel {
         id: WHISPER_TURBO,
@@ -68,6 +87,60 @@ pub(crate) static WHISPER_MODELS: [WhisperModel; 3] = [
             bytes: 574_041_195,
             sha256: "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
         },
+        page_url: "https://huggingface.co/ggerganov/whisper.cpp/blob/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo-q5_0.bin",
+        min_ram_gb: min_ram_gb(574_041_195),
+    },
+    WhisperModel {
+        id: WHISPER_TURBO_Q8,
+        label_key: "whisperModelTurboQ8",
+        quality_key: "whisperQualityTurboQ8",
+        asset: WhisperAsset {
+            file: "ggml-large-v3-turbo-q8_0.bin",
+            url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo-q8_0.bin",
+            bytes: 874_188_075,
+            sha256: "317eb69c11673c9de1e1f0d459b253999804ec71ac4c23c17ecf5fbe24e259a1",
+        },
+        page_url: "https://huggingface.co/ggerganov/whisper.cpp/blob/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo-q8_0.bin",
+        min_ram_gb: min_ram_gb(874_188_075),
+    },
+    WhisperModel {
+        id: WHISPER_TURBO_F16,
+        label_key: "whisperModelTurboF16",
+        quality_key: "whisperQualityTurboF16",
+        asset: WhisperAsset {
+            file: "ggml-large-v3-turbo.bin",
+            url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo.bin",
+            bytes: 1_624_555_275,
+            sha256: "1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69",
+        },
+        page_url: "https://huggingface.co/ggerganov/whisper.cpp/blob/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo.bin",
+        min_ram_gb: min_ram_gb(1_624_555_275),
+    },
+    WhisperModel {
+        id: WHISPER_LARGE_Q5,
+        label_key: "whisperModelLargeQ5",
+        quality_key: "whisperQualityLargeQ5",
+        asset: WhisperAsset {
+            file: "ggml-large-v3-q5_0.bin",
+            url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-q5_0.bin",
+            bytes: 1_081_140_203,
+            sha256: "d75795ecff3f83b5faa89d1900604ad8c780abd5739fae406de19f23ecd98ad1",
+        },
+        page_url: "https://huggingface.co/ggerganov/whisper.cpp/blob/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-q5_0.bin",
+        min_ram_gb: min_ram_gb(1_081_140_203),
+    },
+    WhisperModel {
+        id: WHISPER_LARGE_F16,
+        label_key: "whisperModelLargeF16",
+        quality_key: "whisperQualityLargeF16",
+        asset: WhisperAsset {
+            file: "ggml-large-v3.bin",
+            url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3.bin",
+            bytes: 3_095_033_483,
+            sha256: "64d182b440b98d5203c4f9bd541544d84c605196c4f7b845dfa11fb23594d1e2",
+        },
+        page_url: "https://huggingface.co/ggerganov/whisper.cpp/blob/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3.bin",
+        min_ram_gb: min_ram_gb(3_095_033_483),
     },
 ];
 
@@ -79,6 +152,17 @@ pub(crate) const WHISPER_VAD: WhisperAsset = WhisperAsset {
     bytes: 885_098,
     sha256: "29940d98d42b91fbd05ce489f3ecf7c72f0a42f027e4875919a28fb4c04ea2cf",
 };
+
+// Refuses a model the installed memory cannot hold. An unknown amount (0 GB, the memory query
+// failed) never refuses: the load itself then reports a real shortage. The error carries the
+// needed GB after the code, so the message can name it.
+pub(crate) fn check_ram(model: &WhisperModel, p: &SystemProfile) -> Result<(), String> {
+    if p.ram_gb != 0 && p.ram_gb < model.min_ram_gb {
+        Err(format!("{}:{}", VOICE_ERR_RAM, model.min_ram_gb))
+    } else {
+        Ok(())
+    }
+}
 
 pub(crate) fn whisper_model(id: &str) -> Option<&'static WhisperModel> {
     WHISPER_MODELS.iter().find(|m| m.id == id)
@@ -292,6 +376,8 @@ pub(crate) const VOICE_ERR_CPU: &str = "voice-whisper-cpu";
 // A downloaded model the engine could not load: intact (most often too little free memory), or
 // damaged and removed.
 pub(crate) const VOICE_ERR_LOAD: &str = "voice-whisper-load";
+// A model that needs more memory than this PC has; sent as "voice-whisper-ram:<GB needed>".
+pub(crate) const VOICE_ERR_RAM: &str = "voice-whisper-ram";
 pub(crate) const VOICE_ERR_MODEL_DAMAGED: &str = "voice-whisper-damaged";
 
 // Whether a file still has the asset's pinned size and SHA-256. Reads the whole file, so the way

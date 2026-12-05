@@ -590,6 +590,7 @@ pub(crate) mod real {
 
     pub(crate) fn build_engine(model: &'static WhisperModel, dir: &Path, abort: Arc<AtomicBool>) -> Result<Box<dyn Transcribe + Send>, String> {
         load_if_supported(&system_profile(), || {
+            check_ram(model, &system_profile())?;
             verify_engine_files(dir, model)?;
             Ok(Box::new(build_cpu_engine(model, dir, abort)?) as Box<dyn Transcribe + Send>)
         })
@@ -628,6 +629,7 @@ pub(crate) mod real {
         let (app, use_gpu) = (a.app.clone(), a.use_gpu);
         let load = move |dir: &Path, abort| {
             load_if_supported(&system_profile(), || {
+                check_ram(model, &system_profile())?;
                 verify_engine_files(dir, model)?;
                 crate::whisper_gpu::build_engine(&app, model, dir, abort, use_gpu)
             })
@@ -708,6 +710,9 @@ pub(crate) mod real {
     fn load_failure_key(err: &str, path: &Path, asset: &WhisperAsset) -> &'static str {
         if err == VOICE_ERR_CPU {
             return VOICE_ERR_CPU;
+        }
+        if err.starts_with(VOICE_ERR_RAM) {
+            return VOICE_ERR_RAM;
         }
         if err == VOICE_ERR_MODEL_DAMAGED {
             return VOICE_ERR_MODEL_DAMAGED;
