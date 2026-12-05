@@ -716,6 +716,28 @@ window.__CAMX = { gum: 0, closes: 0, markGate: null, editor: null, pickDir: null
     await sleep(300);
     if (items().length !== 2) errs.push('ocrmenu2: ' + items().length + ' entries after the clipboard was emptied');
 """)
+    failed += ar_probe('filectx1', 'attach file right-click: a clipboard picture opens the picture dialog, an empty clipboard opens the file picker without a notice', 'index', '1000x780', '', r"""
+    await bootReady();
+    const btn = document.getElementById('file-btn');
+    const ctx = () => btn.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }));
+    const toastEl = document.getElementById('toast');
+    RESULTS.get_clipboard_image = () => 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    window.__SMOKE_ARGS__ = [];
+    ctx();
+    await sleep(500);
+    if (callsFor('pick_file_path').length) errs.push('filectx1: a clipboard picture still opened the file picker');
+    if (!visible(document.getElementById('modal'))) errs.push('filectx1: the clipboard picture did not open the dialog');
+    document.getElementById('modal-cancel').click();
+    await sleep(300);
+    RESULTS.get_clipboard_image = () => null;
+    window.__SMOKE_ARGS__ = [];
+    ctx();
+    await until(() => callsFor('pick_file_path').length > 0, 40);
+    await sleep(300);
+    if (callsFor('pick_file_path').length !== 1) errs.push('filectx1: the empty clipboard made ' + callsFor('pick_file_path').length + ' picker calls');
+    if (visible(toastEl) && toastEl.textContent.trim()) errs.push('filectx1: a notice appeared: ' + JSON.stringify(toastEl.textContent));
+    if (!/Right-click: from the clipboard, else pick a file/.test(btn.title)) errs.push('filectx1: tooltip is ' + JSON.stringify(btn.title));
+""")
     failed += ar_probe('ocrpick', 'text recognition from a file: the picker is limited to image files', 'index', '1000x780', '', r"""
     await bootReady();
     const btn = document.getElementById('ocr-btn');
