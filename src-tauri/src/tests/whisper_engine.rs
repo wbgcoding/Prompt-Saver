@@ -37,15 +37,66 @@ fn secs(n: &[f32]) -> f32 {
 
 // ---------- Resampling ----------
 
+// A stereo tone at the capture rate, both channels alike, as i16.
+fn capture_tone(freq: f32, secs: f32, amp: f32) -> Vec<i16> {
+    let frames = (48_000.0 * secs) as usize;
+    (0..frames)
+        .flat_map(|i| {
+            let v = (amp * (i as f32 * 2.0 * std::f32::consts::PI * freq / 48_000.0).sin() * 32767.0) as i16;
+            [v, v]
+        })
+        .collect()
+}
+
+fn rms_of(x: &[f32]) -> f32 {
+    (x.iter().map(|s| s * s).sum::<f32>() / x.len().max(1) as f32).sqrt()
+}
+
+// The output without the filter's start-up and tail.
+fn settled(out: &[f32]) -> &[f32] {
+    &out[out.len() / 10..out.len() - out.len() / 10]
+}
+
 #[test]
-fn capture_format_averages_every_three_stereo_frames_to_one_mono_sample() {
-    // 48 kHz stereo: a frame is 2 samples, 3 frames make one output sample.
-    let pcm: Vec<i16> = vec![16384; 6 * 4];
+fn capture_format_mixes_both_channels_and_keeps_the_level() {
+    // Left at half scale, right silent: the mono mix is a quarter, and a constant stays constant.
+    let pcm: Vec<i16> = (0..6000).flat_map(|_| [16384i16, 0]).collect();
+    let out = mono16k_from_capture(&pcm, &mut Vec::new());
+    assert!(out.len() >= 1900 && out.len() <= 2000, "{} samples", out.len());
+    assert!(settled(&out).iter().all(|s| (s - 0.25).abs() < 1e-3), "{:?}", &out[100..104]);
+}
+
+#[test]
+fn the_low_pass_keeps_speech_and_removes_what_would_fold_into_it() {
+    let rms_in = |pcm: &[i16]| pcm.iter().map(|&s| (s as f32 / 32768.0).powi(2)).sum::<f32>() / pcm.len() as f32;
+    for (freq, lo, hi) in [(1_000.0f32, 0.97f32, 1.03f32), (4_000.0, 0.97, 1.03), (6_000.0, 0.9, 1.05)] {
+        let pcm = capture_tone(freq, 1.0, 0.5);
+        let out = mono16k_from_capture(&pcm, &mut Vec::new());
+        let gain = rms_of(settled(&out)) / rms_in(&pcm).sqrt();
+        assert!((lo..=hi).contains(&gain), "{freq} Hz: gain {gain}");
+    }
+    // 9 kHz is above the new Nyquist frequency; a plain average would let it through at 0.59 and
+    // it would come back as a 7 kHz tone.
+    let pcm = capture_tone(9_000.0, 1.0, 0.5);
+    let out = mono16k_from_capture(&pcm, &mut Vec::new());
+    let gain = rms_of(settled(&out)) / rms_in(&pcm).sqrt();
+    assert!(gain < 0.01, "9 kHz tone passes with gain {gain}");
+    let mut plain = Vec::new();
+    let avg = mono16k_from_capture_avg(&pcm, &mut plain);
+    assert!(rms_of(settled(&avg)) / rms_in(&pcm).sqrt() > 0.5, "the plain average is what the filter beats");
+}
+
+#[test]
+fn capture_conversion_keeps_the_unfinished_tail_for_the_next_call() {
+    let pcm = capture_tone(1_000.0, 0.2, 0.5);
+    let whole = mono16k_from_capture(&pcm, &mut Vec::new());
     let mut carry = Vec::new();
-    let out = mono16k_from_capture(&pcm, &mut carry);
-    assert_eq!(out.len(), 4);
-    assert!(out.iter().all(|s| (s - 0.5).abs() < 1e-6));
-    assert!(carry.is_empty());
+    // Too little for the filter's look-ahead: nothing comes out yet and nothing is lost.
+    assert!(mono16k_from_capture(&pcm[..100], &mut carry).is_empty());
+    assert!(!carry.is_empty());
+    let joined = mono16k_from_capture(&pcm[100..], &mut carry);
+    assert_eq!(joined.len(), whole.len());
+    assert_eq!(joined, whole);
 }
 
 #[test]
@@ -60,16 +111,6 @@ fn capture_conversion_is_the_same_for_any_chunking() {
         }
         assert_eq!(joined, whole, "chunk size {chunk}");
     }
-}
-
-#[test]
-fn capture_conversion_keeps_a_partial_group_for_the_next_call() {
-    let mut carry = Vec::new();
-    assert!(mono16k_from_capture(&[1, 2, 3], &mut carry).is_empty());
-    assert_eq!(carry.len(), 3);
-    let out = mono16k_from_capture(&[4, 5, 6], &mut carry);
-    assert_eq!(out.len(), 1);
-    assert!(carry.is_empty());
 }
 
 #[test]
@@ -108,10 +149,10 @@ fn silence_tone_silence_is_one_phrase() {
 }
 
 #[test]
-fn a_pause_of_600_ms_or_more_splits_two_phrases_and_a_shorter_one_does_not() {
-    let split = cat(&[tone(0.8, 0.3), quiet(0.7), tone(0.8, 0.3), quiet(1.0)]);
+fn a_pause_of_a_second_or_more_splits_two_phrases_and_a_shorter_one_does_not() {
+    let split = cat(&[tone(0.8, 0.3), quiet(1.2), tone(0.8, 0.3), quiet(1.5)]);
     assert_eq!(phrases_of(&split, 1600).len(), 2);
-    let joined = cat(&[tone(0.8, 0.3), quiet(0.4), tone(0.8, 0.3), quiet(1.0)]);
+    let joined = cat(&[tone(0.8, 0.3), quiet(0.8), tone(0.8, 0.3), quiet(1.5)]);
     let phrases = phrases_of(&joined, 1600);
     assert_eq!(phrases.len(), 1);
     assert!(secs(&phrases[0]) > 2.0);
@@ -161,7 +202,8 @@ fn mix(a: &[f32], b: &[f32]) -> Vec<f32> {
 
 #[test]
 fn a_long_phrase_is_cut_at_a_quiet_moment_and_the_rest_is_kept() {
-    let signal = talk(20.0);
+    let total = PHRASE_MAX_SECS as f32 + 8.0;
+    let signal = talk(total);
     let mut seg = Segmenter::new();
     let mut done = Vec::new();
     for c in signal.chunks(1600) {
@@ -175,7 +217,7 @@ fn a_long_phrase_is_cut_at_a_quiet_moment_and_the_rest_is_kept() {
     let last_frame = &done[0][done[0].len() - 480..];
     assert!(last_frame.iter().all(|s| s.abs() < 1e-6), "cut inside a word");
     let rest = seg.flush().expect("the remainder is a phrase");
-    assert!((first + secs(&rest) - 20.0).abs() < 0.2, "{first} s + {} s", secs(&rest));
+    assert!((first + secs(&rest) - total).abs() < 0.2, "{first} s + {} s", secs(&rest));
 }
 
 #[test]
@@ -207,7 +249,7 @@ fn a_noisy_microphone_still_splits_phrases_at_pauses() {
 
 #[test]
 fn splitting_does_not_depend_on_how_the_audio_is_chunked() {
-    let signal = cat(&[quiet(0.5), tone(0.9, 0.3), quiet(0.8), tone(0.5, 0.3), quiet(1.0)]);
+    let signal = cat(&[quiet(0.5), tone(0.9, 0.3), quiet(1.2), tone(0.5, 0.3), quiet(1.5)]);
     let whole = phrases_of(&signal, 1600);
     for chunk in [1usize, 77, 480, 481, 5000] {
         assert_eq!(phrases_of(&signal, chunk), whole, "chunk size {chunk}");
@@ -499,7 +541,7 @@ fn run_clip(clip: Vec<f32>, engine: Box<dyn Transcribe + Send>, cfg: SessionConf
 #[test]
 fn each_phrase_is_transcribed_in_order_with_the_chosen_language() {
     let calls = Arc::new(Calls::default());
-    let clip = cat(&[quiet(0.5), tone(0.8, 0.3), quiet(0.9), tone(0.6, 0.3), quiet(0.9), tone(0.5, 0.3)]);
+    let clip = cat(&[quiet(0.5), tone(0.8, 0.3), quiet(1.3), tone(0.6, 0.3), quiet(1.3), tone(0.5, 0.3)]);
     let (outcome, texts) = run_clip(clip, Box::new(Numbered { calls: calls.clone(), fail: false }), config(0, 600));
     assert_eq!(texts, vec!["phrase 1", "phrase 2", "phrase 3"]);
     assert_eq!(outcome.reason, "manual");
@@ -694,7 +736,7 @@ fn a_shutdown_while_a_manual_stop_is_still_waiting_for_text_cuts_it_short() {
 
 #[test]
 fn a_wav_file_goes_through_the_same_pipeline() {
-    let clip = cat(&[quiet(0.5), tone(0.8, 0.3), quiet(0.9), tone(0.6, 0.3), quiet(0.5)]);
+    let clip = cat(&[quiet(0.5), tone(0.8, 0.3), quiet(1.3), tone(0.6, 0.3), quiet(0.5)]);
     // At 48 kHz, as most recorders write it: the resampler runs before the phrase splitter.
     let at48: Vec<f32> = clip.iter().flat_map(|s| [*s, *s, *s]).collect();
     let bytes = wav(1, 1, 48_000, 16, &pcm16(&at48));
@@ -1269,8 +1311,8 @@ fn the_recognition_language_is_the_setting_then_the_interface_language_then_dete
 
 #[test]
 fn phrase_limits_round_the_pause_up_to_whole_frames() {
-    assert_eq!(PhraseLimits::new(1000, 25), PhraseLimits { gap_frames: 34, max_secs: 25 });
-    assert_eq!(PhraseLimits::new(600, 12), PhraseLimits::DEFAULT);
+    assert_eq!(PhraseLimits::new(600, 12), PhraseLimits { gap_frames: 20, max_secs: 12 });
+    assert_eq!(PhraseLimits::new(1000, 25), PhraseLimits::DEFAULT);
     assert_eq!(PhraseLimits::new(0, 0), PhraseLimits { gap_frames: 1, max_secs: 1 });
 }
 
@@ -1288,15 +1330,15 @@ fn the_context_is_the_end_of_what_was_recognized_starting_at_a_word() {
 }
 
 #[test]
-fn only_turbo_gets_the_full_window_and_the_beam_by_default() {
+fn only_turbo_gets_the_full_window_the_beam_and_the_context_by_default() {
     let turbo = production_tuning("turbo");
-    assert_eq!((turbo.window, turbo.beam), (Window::Full, Some(5)));
+    assert_eq!((turbo.window, turbo.beam, turbo.context), (Window::Full, Some(5), true));
     for id in ["small", "base"] {
         let t = production_tuning(id);
-        assert_eq!((t.window, t.beam), (Window::Fitted, None));
+        assert_eq!((t.window, t.beam, t.context), (Window::Fitted, None, false));
     }
     for id in ["turbo", "small", "base"] {
         let t = production_tuning(id);
-        assert_eq!((t.vad, t.context), (Tuning::PRODUCTION.vad, Tuning::PRODUCTION.context));
+        assert_eq!(t.vad, Tuning::PRODUCTION.vad);
     }
 }

@@ -389,6 +389,7 @@ struct Variant {
     name: String,
     lang: Option<&'static str>,
     over: Overrides,
+    plain_average: bool,
     limits: crate::whisper_audio::PhraseLimits,
 }
 
@@ -406,7 +407,7 @@ impl Variant {
 
 // The app's own choices for German speech with the interface in German.
 fn default_variant() -> Variant {
-    Variant { name: "default".into(), lang: Some("de"), over: Overrides::default(), limits: crate::whisper_audio::PhraseLimits::DEFAULT }
+    Variant { name: "default".into(), lang: Some("de"), over: Overrides::default(), plain_average: false, limits: crate::whisper_audio::PhraseLimits::DEFAULT }
 }
 
 fn parse_variant(spec: &str) -> Variant {
@@ -431,7 +432,8 @@ fn parse_variant(spec: &str) -> Variant {
             ("context", "off") => v.over.context = Some(false),
             ("gap", n) => gap_ms = n.parse::<usize>().ok(),
             ("cap", n) => cap_s = n.parse::<usize>().ok(),
-            ("resample", "avg") => {}
+            ("resample", "avg") => v.plain_average = true,
+            ("resample", "sinc") => v.plain_average = false,
             _ => panic!("unknown variant switch {kv:?}"),
         }
     }
@@ -568,7 +570,11 @@ fn whisper_eval_rig() {
                 let mut carry: Vec<i16> = Vec::new();
                 let mut mono: Vec<f32> = Vec::new();
                 for chunk in pcm.chunks(960 * 2) {
-                    mono.extend(crate::whisper_audio::mono16k_from_capture(chunk, &mut carry));
+                    if v.plain_average {
+                        mono.extend(crate::whisper_audio::mono16k_from_capture_avg(chunk, &mut carry));
+                    } else {
+                        mono.extend(crate::whisper_audio::mono16k_from_capture(chunk, &mut carry));
+                    }
                 }
                 let mut once = Some(mono);
                 let mut pull = move || -> Result<Vec<f32>, &'static str> { Ok(once.take().unwrap_or_default()) };

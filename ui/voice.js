@@ -117,13 +117,29 @@ function applyVoiceCommandsCjk(text, commands, literalWord) {
   return out;
 }
 
-// opts: { punct: bool (voicePunct), autoCaps: bool (voiceAutoCaps), lang }
+// The local Whisper engine writes its own punctuation and numbers ("zehn Prozent" becomes "10 %",
+// "der Punkt ist" stays a sentence), so a command word means a command only when the whole phrase
+// is that word (what a person says alone after a pause), with or without the literal escape word
+// in front. Anything else is left exactly as the engine wrote it.
+const EDGE_MARKS = /^[\s\p{P}\p{S}]+|[\s\p{P}\p{S}]+$/gu;
+function applyVoiceCommandsWholePhrase(text, commands, literalWord) {
+  const bare = text.replace(EDGE_MARKS, "");
+  const key = bare.toLowerCase();
+  if (commands.has(key)) return commands.get(key).value;
+  const lead = literalWord + " ";
+  if (key.startsWith(lead) && commands.has(key.slice(lead.length))) return bare.slice(lead.length);
+  return text;
+}
+
+// opts: { punct: bool (voicePunct), autoCaps: bool (voiceAutoCaps), lang, engine: "windows" (default,
+// command words anywhere in the text) | "whisper" (only a phrase that is a command word) }
 export function applyVoiceCommands(text, opts) {
   const o = opts || {};
   const lang = o.lang || "en";
   if (!o.punct || !text) return text;
   const literalWord = (VOICE_LITERAL_WORD[lang] || VOICE_LITERAL_WORD.en).toLowerCase();
   const { map: commands, maxWords } = voiceCommandIndex(lang);
+  if (o.engine === "whisper") return applyVoiceCommandsWholePhrase(text, commands, literalWord);
   if (CJK_LANGS.has(lang)) return applyVoiceCommandsCjk(text, commands, literalWord);
   const tokens = text.split(/\s+/).filter(Boolean);
   // The escape word can itself be several words ("harfi harfine").

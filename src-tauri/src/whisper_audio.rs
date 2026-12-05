@@ -6,12 +6,14 @@ use std::collections::VecDeque;
 pub(crate) const WHISPER_RATE: u32 = 16_000;
 // One analysis frame: 30 ms.
 const FRAME: usize = 480;
-// A phrase ends after this much silence (20 frames = 600 ms).
-const PHRASE_GAP_FRAMES: usize = 20;
+// A phrase ends after this much silence (34 frames, about 1 s). A thinking pause inside a sentence
+// is shorter than that, and every cut costs accuracy: the rig scores 17.1 % wrong words with a
+// cut after 600 ms and 12.9 % with one after a second, for the same speech.
+const PHRASE_GAP_FRAMES: usize = 34;
 // A phrase never grows past this. A longer one is cut at its quietest frame within the last
 // CUT_SEARCH_FRAMES and the rest starts the next phrase, so a word is rarely split. Short
 // phrases also keep the wait after a stop short: only the last one is still to be transcribed.
-pub(crate) const PHRASE_MAX_SECS: usize = 12;
+pub(crate) const PHRASE_MAX_SECS: usize = 25;
 const CUT_SEARCH_FRAMES: usize = 50;
 // Quiet lead-in kept before the first loud frame so the start of a word is not clipped.
 const PRE_ROLL_FRAMES: usize = 10;
@@ -48,15 +50,70 @@ impl PhraseLimits {
     }
 }
 
-// The capture queue's fixed format (see rec_engine): 48 kHz interleaved stereo. Three input
-// frames make one output sample, so the conversion is an exact average.
+// The capture queue's fixed format (see rec_engine): 48 kHz interleaved stereo, three input
+// frames per 16 kHz output sample.
 const CAPTURE_RATE: u32 = crate::REC_AUDIO_SAMPLE_RATE;
 const CAPTURE_CHANNELS: u32 = crate::REC_AUDIO_CHANNELS;
 const CAPTURE_GROUP: usize = (CAPTURE_RATE / WHISPER_RATE * CAPTURE_CHANNELS) as usize;
+const DECIMATION: usize = (CAPTURE_RATE / WHISPER_RATE) as usize;
 
-// Converts captured 48 kHz stereo i16 into 16 kHz mono f32. A partial group at the end of a chunk
-// waits in `carry` for the next call, so the stream stays aligned across any chunk size.
+// The low-pass in front of the decimation: a Blackman-windowed sinc, 193 taps at 48 kHz, half
+// amplitude at 7.5 kHz and about 74 dB down from 8.2 kHz on. Whatever lies above the new Nyquist
+// frequency (8 kHz) would otherwise fold into the speech band; a plain three-sample average only
+// takes 4.6 dB off a 9 kHz tone.
+const LOWPASS_HALF: usize = 96;
+const LOWPASS_CUTOFF_HZ: f64 = 7_500.0;
+
+fn lowpass_kernel() -> &'static [f32] {
+    static KERNEL: std::sync::OnceLock<Vec<f32>> = std::sync::OnceLock::new();
+    KERNEL.get_or_init(|| {
+        use std::f64::consts::PI;
+        let fc = LOWPASS_CUTOFF_HZ / CAPTURE_RATE as f64;
+        let n = 2 * LOWPASS_HALF + 1;
+        let taps: Vec<f64> = (0..n)
+            .map(|i| {
+                let x = i as f64 - LOWPASS_HALF as f64;
+                let sinc = if x == 0.0 { 2.0 * fc } else { (2.0 * PI * fc * x).sin() / (PI * x) };
+                let a = 2.0 * PI * i as f64 / (n - 1) as f64;
+                sinc * (0.42 - 0.5 * a.cos() + 0.08 * (2.0 * a).cos())
+            })
+            .collect();
+        let sum: f64 = taps.iter().sum();
+        taps.iter().map(|t| (t / sum) as f32).collect()
+    })
+}
+
+// Converts captured 48 kHz stereo i16 into 16 kHz mono f32: both channels averaged, low-passed,
+// every third sample kept. `carry` holds what the next call still needs: the filter's look-back,
+// the frames not yet used and a partial frame, so the output is the same for any chunk size. The
+// signal is delayed by the filter's half length (2 ms), and the first call starts from silence.
 pub(crate) fn mono16k_from_capture(pcm: &[i16], carry: &mut Vec<i16>) -> Vec<f32> {
+    let ch = CAPTURE_CHANNELS as usize;
+    if carry.is_empty() && !pcm.is_empty() {
+        carry.resize(LOWPASS_HALF * ch, 0);
+    }
+    carry.extend_from_slice(pcm);
+    let frames = carry.len() / ch;
+    let mono: Vec<f32> = carry[..frames * ch]
+        .chunks_exact(ch)
+        .map(|f| f.iter().map(|&s| s as f32).sum::<f32>() / (ch as f32 * 32768.0))
+        .collect();
+    let kernel = lowpass_kernel();
+    let mut out = Vec::with_capacity(frames / DECIMATION);
+    // Output j is centred on frame LOWPASS_HALF + 3 j and needs LOWPASS_HALF frames after it.
+    let mut centre = LOWPASS_HALF;
+    while centre + LOWPASS_HALF < frames {
+        let window = &mono[centre - LOWPASS_HALF..=centre + LOWPASS_HALF];
+        out.push(window.iter().zip(kernel).map(|(a, b)| a * b).sum());
+        centre += DECIMATION;
+    }
+    carry.drain(..(centre - LOWPASS_HALF) * ch);
+    out
+}
+
+// The plain three-sample average this replaced, kept so the measuring rig can compare the two.
+#[cfg(test)]
+pub(crate) fn mono16k_from_capture_avg(pcm: &[i16], carry: &mut Vec<i16>) -> Vec<f32> {
     carry.extend_from_slice(pcm);
     let usable = carry.len() / CAPTURE_GROUP * CAPTURE_GROUP;
     let out = carry[..usable]

@@ -30,6 +30,21 @@ async function main() {
   // Disabled -> text passes through completely unchanged.
   check("disabled leaves text alone", applyVoiceCommands("Test Komma weiter.", { punct: false, lang: "de" }), "Test Komma weiter.");
 
+  // The Whisper engine writes its own punctuation: a command word counts only when the whole
+  // phrase (trimmed of punctuation) is that word; the Windows engine keeps its behaviour.
+  const wh = (text, extra) => applyVoiceCommands(text, { punct: true, autoCaps: true, lang: "de", engine: "whisper", ...extra });
+  check("whisper: lone command word", wh("Punkt."), ".");
+  check("whisper: lone word with marks around", wh("  \u201EKomma\u201C, "), ",");
+  check("whisper: lone multi-word command", wh("Neuer Absatz"), "\n\n");
+  check("whisper: bracket command", wh("Klammer auf."), "(");
+  check("whisper: percent word in a sentence stays", wh("Es sind zehn Prozent."), "Es sind zehn Prozent.");
+  check("whisper: sentence with Prozent unchanged", wh("Der Anteil liegt bei Prozent und Komma weiter"), "Der Anteil liegt bei Prozent und Komma weiter");
+  check("whisper: Punkt inside a sentence stays", wh("Der Punkt ist wichtig."), "Der Punkt ist wichtig.");
+  check("whisper: literal word before a command", wh("wörtlich Punkt"), "Punkt");
+  check("whisper: ordinary phrase unchanged", wh("Das ist gut."), "Das ist gut.");
+  check("whisper: disabled setting passes", applyVoiceCommands("Punkt.", { punct: false, lang: "de", engine: "whisper" }), "Punkt.");
+  check("windows engine keeps in-sentence commands", on("Es sind zehn Prozent", { engine: "windows" }), "Es sind zehn%");
+
   // Mixed already-punctuated text: existing marks are never touched, only bare
   // command words are still replaced.
   check("mixed text", on("Das ist ein Test. Weiter Komma dann Schluss"), "Das ist ein Test. Weiter, dann Schluss");
