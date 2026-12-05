@@ -6,3 +6,6 @@
 CMAKE_C_FLAGS_RELEASE = "-O2 -Ob2 -DNDEBUG"
 CMAKE_CXX_FLAGS_RELEASE = "-O2 -Ob2 -DNDEBUG"
 GGML_NATIVE = "OFF"
+# The Vulkan backend's shader generator gets a short build folder, else MSBuild's file tracking
+# fails on paths over 260 characters (details in the included file).
+CMAKE_PROJECT_INCLUDE = { value = "cmake/short-shader-gen-dir.cmake", relative = true }
