@@ -15,8 +15,16 @@ let catalog = null; // whisper_catalog() as last loaded
 let download = null; // { id, done, total, cancelling } while a model is coming in
 let loadFailed = false;
 
-// Sizes read in decimal megabytes, like the catalog labels ("574 MB"), so the numbers agree.
-const mb = (bytes) => Math.round(bytes / 1e6) + " MB";
+// Sizes read in decimal units, like the catalog labels ("574 MB", "1.6 GB"), so the numbers agree.
+const mb = (bytes) => (bytes >= 1e9 ? (bytes / 1e9).toFixed(1) + " GB" : Math.round(bytes / 1e6) + " MB");
+
+// A model the installed memory cannot hold: it can be downloaded but not used. An unknown
+// amount (0) never blocks, the same rule the backend applies.
+export function lowRam(model, profile) {
+  const have = profile?.ram_gb || 0;
+  return have > 0 && have < (model.min_ram_gb || 0);
+}
+export const lowRamText = (gb) => t("whisperLowRam").replace("{gb}", () => String(gb));
 
 // "Small · 190 MB · good accuracy": the first part names the model, the rest describes it.
 function splitLabel(text) {
@@ -29,7 +37,8 @@ function splitLabel(text) {
 export function activeWhisperModel(cat, chosen) {
   if (!cat) return "";
   const have = (id) => cat.models.some((m) => m.id === id && m.downloaded);
-  return [chosen, cat.recommended].find((id) => id && have(id)) || cat.models.find((m) => m.downloaded)?.id || "";
+  const fits = (id) => have(id) && !lowRam(cat.models.find((m) => m.id === id), cat.profile);
+  return [chosen, cat.recommended].find((id) => id && fits(id)) || cat.models.find((m) => m.downloaded)?.id || "";
 }
 
 async function loadCatalog() {
@@ -112,6 +121,26 @@ function modelCard(m, active) {
     badge.textContent = t("whisperRecommended");
     title.appendChild(badge);
   }
+  // The exact file name (selectable) and a link to the model's page on the host.
+  const meta = document.createElement("div");
+  meta.className = "whisper-card-meta";
+  const file = document.createElement("code");
+  file.className = "whisper-card-file";
+  file.textContent = m.file;
+  const page = document.createElement("button");
+  page.type = "button";
+  page.className = "whisper-card-link";
+  page.textContent = t("whisperDownloadPage");
+  page.addEventListener("click", () => invoke("open_repo", { page: "whisper-model", model: m.id }).catch((e) => errToast(e)));
+  meta.append(file, page);
+  main.appendChild(meta);
+  const tooBig = lowRam(m, catalog.profile);
+  if (tooBig) {
+    const warn = document.createElement("div");
+    warn.className = "whisper-card-ram";
+    warn.textContent = lowRamText(m.min_ram_gb);
+    main.appendChild(warn);
+  }
   const actions = document.createElement("div");
   actions.className = "whisper-card-actions row-acts";
   const mine = download && download.id === m.id;
@@ -120,7 +149,7 @@ function modelCard(m, active) {
     actions.appendChild(button(t("whisperDownload"), () => downloadModel(m), { disabled: busy || !catalog.supported }));
   } else {
     if (m.id === active) actions.appendChild(button(t("whisperInUse"), () => {}, { disabled: true }));
-    else actions.appendChild(button(t("whisperUse"), () => useModel(m)));
+    else actions.appendChild(button(t("whisperUse"), () => useModel(m), { disabled: tooBig }));
     actions.appendChild(button(t("whisperDelete"), () => deleteModel(m), { disabled: !!download }));
   }
   row.append(main, actions);

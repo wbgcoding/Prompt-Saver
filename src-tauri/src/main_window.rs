@@ -324,8 +324,13 @@ pub(crate) fn reveal_launcher(app: &AppHandle) {
 // Open the project's GitHub page in the default browser. The URLs are hardcoded so the
 // webview can never open an arbitrary address.
 #[tauri::command]
-pub(crate) fn open_repo(page: Option<String>) -> Result<(), String> {
+pub(crate) fn open_repo(page: Option<String>, model: Option<String>) -> Result<(), String> {
     let url = match page.as_deref() {
+        // A model's page on the model host, from the catalog only.
+        Some("whisper-model") => {
+            let m = model.as_deref().and_then(crate::whisper::whisper_model).ok_or("whisper-unknown-model")?;
+            m.page_url.to_string()
+        }
         Some("releases") => format!("{}/releases", repo_url()),
         Some("privacy") => format!("{}/blob/main/PRIVACY.md", repo_url()),
         _ => repo_url(),

@@ -202,7 +202,8 @@ fn catalog_marks_only_complete_files_as_downloaded() {
     drop(f);
     let cat = build_catalog(Some(&dir), profile(2, 4, true));
     let flags: Vec<(&str, bool)> = cat.models.iter().map(|m| (m.id, m.downloaded)).collect();
-    assert_eq!(flags, vec![(WHISPER_BASE, true), (WHISPER_SMALL, false), (WHISPER_TURBO, false)]);
+    assert_eq!(flags.iter().filter(|f| f.1).collect::<Vec<_>>(), vec![&(WHISPER_BASE, true)]);
+    assert_eq!(flags.len(), WHISPER_MODELS.len());
     assert!(any_model_downloaded(&dir));
     let none = build_catalog(None, profile(2, 4, true));
     assert!(none.models.iter().all(|m| !m.downloaded) && !none.vad_downloaded);

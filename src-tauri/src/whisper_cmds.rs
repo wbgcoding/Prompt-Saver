@@ -27,6 +27,8 @@ pub(crate) struct WhisperModelInfo {
     pub(crate) bytes: u64,
     pub(crate) label_key: &'static str,
     pub(crate) quality_key: &'static str,
+    pub(crate) page_url: &'static str,
+    pub(crate) min_ram_gb: u32,
     pub(crate) downloaded: bool,
 }
 
@@ -50,6 +52,8 @@ pub(crate) fn build_catalog(dir: Option<&Path>, profile: SystemProfile) -> Whisp
             bytes: m.asset.bytes,
             label_key: m.label_key,
             quality_key: m.quality_key,
+            page_url: m.page_url,
+            min_ram_gb: m.min_ram_gb,
             downloaded: dir.is_some_and(|d| model_downloaded(d, m)),
         })
         .collect();

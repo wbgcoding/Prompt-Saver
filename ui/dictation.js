@@ -5,10 +5,10 @@ import { fmtCopyTime } from "./journal.js";
 import { copyTextChecked, fmtBytes } from "./floatShared.js";
 import { applyFlags } from "./expertMenuRegistry.js";
 import { dropdownRow, flagRow, valueRow } from "./expertMenuRows.js";
-import { assignOcrLangsCache, assignVoiceLangsCache, ensureVoiceInfo, voiceInfoReady } from "./expertMenuLive.js";
+import { assignOcrLangsCache, assignVoiceLangsCache, ensureVoiceInfo, voiceInfoReady, whisperCatalogCache } from "./expertMenuLive.js";
 import { placePopover } from "./popover.js";
 import { recordToolUsage } from "./management.js";
-import { openWhisperModels, wireWhisperModels } from "./whisperModels.js";
+import { lowRamText, openWhisperModels, wireWhisperModels } from "./whisperModels.js";
 import { autoPasteNow } from "./tiles.js";
 import { applyVoiceCommands } from "./voice.js";
 
@@ -659,6 +659,12 @@ export function routeVoiceError(err) {
     // microphone-unavailable one.
     const msg = payload.mic ? t("voiceErrNothingHeard").replace("{mic}", () => payload.mic) : t("voiceErrMic");
     toast(msg, { label: t("voiceOpenSoundSettings"), onClick: () => invoke("open_sound_settings").catch((e) => errToast(e)) });
+    return;
+  }
+  // A model too big for this PC's memory: the same text the manager shows, with the GB it needs.
+  if (code === "voice-whisper-ram") {
+    const need = whisperCatalogCache?.models.find((m) => m.id === settings.ui_texts?.whisperModel)?.min_ram_gb;
+    toast(need ? lowRamText(need) : t("voiceWhisperLoad"), { label: t("whisperModelsTitle"), onClick: () => openWhisperModels() });
     return;
   }
   const key = {
