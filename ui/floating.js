@@ -417,7 +417,7 @@ window.addEventListener("mouseout", (e) => {
 // it stopped.
 const STALL_POLL_MS = 3000;
 let lastVideoTime = -1;
-setInterval(() => {
+const stallTick = () => {
   // Never touch the video while the window is dragged: resuming playback mid-drag makes the
   // drag stutter.
   if (videoEl.classList.contains("hidden") || document.hidden || userPaused || menuOpen || drag || resizing) {
@@ -449,7 +449,17 @@ setInterval(() => {
     return;
   }
   lastVideoTime = videoEl.currentTime;
-}, STALL_POLL_MS);
+};
+// The poll runs only while the pill shows a video: a picture or text pill has nothing to watch,
+// so its renderer is not woken every few seconds.
+let stallTimer = 0;
+function syncStallWatch() {
+  const showing = !videoEl.classList.contains("hidden");
+  if (showing && !stallTimer) stallTimer = setInterval(stallTick, STALL_POLL_MS);
+  else if (!showing && stallTimer) { clearInterval(stallTimer); stallTimer = 0; lastVideoTime = -1; }
+}
+new MutationObserver(syncStallWatch).observe(videoEl, { attributes: true, attributeFilter: ["class"] });
+syncStallWatch();
 
 function applyPrompt(p) {
   pImage = p.image || "";

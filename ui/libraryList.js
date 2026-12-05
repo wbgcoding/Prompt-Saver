@@ -32,7 +32,13 @@ export function libSortMode() {
 export function sortLibraryItems(items) {
   const mode = libSortMode();
   const q = libQuery.trim();
-  const nameOf = (p) => libLabel(p).toLowerCase();
+  // Each row's sort key is computed once, not on every comparison.
+  const keys = new Map();
+  const nameOf = (p) => {
+    let k = keys.get(p);
+    if (k === undefined) { k = libLabel(p).toLowerCase(); keys.set(p, k); }
+    return k;
+  };
   // One Collator for the whole sort: localeCompare(str, locale) builds a fresh one on every
   // call.
   const collator = new Intl.Collator(LANG);

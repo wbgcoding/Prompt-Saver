@@ -25,8 +25,19 @@ export const tileFoldersOn = () => flag("folders");
 export const tileFolderList = () => (tileFoldersOn() ? settings.tile_folders || [] : []);
 export const foldersOfView = (viewId) => tileFolderList().filter((f) => f.view_id === viewId);
 export const folderById = (id) => tileFolderList().find((f) => f.id === id);
-export const folderMembers = (f) =>
-  (f.members || []).map((id) => prompts.find((p) => p.id === id)).filter(Boolean);
+// One pass over the prompts however many members the folder lists.
+export function folderMembers(f) {
+  const ids = f.members || [];
+  if (!ids.length) return [];
+  const want = new Set(ids);
+  const found = new Map();
+  for (const p of prompts) {
+    if (!want.has(p.id)) continue;
+    found.set(p.id, p);
+    if (found.size === want.size) break;
+  }
+  return ids.map((id) => found.get(id)).filter(Boolean);
+}
 export const folderTitle = (f) => f.name || t("tileFolderDefaultName");
 
 // One write per change: name, colour, cell and members always travel together, so
