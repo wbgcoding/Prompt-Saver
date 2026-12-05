@@ -695,3 +695,24 @@ fn leaving_demo_mode_reports_a_redirect_that_cannot_be_removed() {
     assert!(!canonical.join("datapath").exists());
     let _ = std::fs::remove_dir_all(&canonical);
 }
+
+// The redirect text and the folder it is compared with can differ in nothing but spelling (the
+// portable exe launched from a shortcut in another case): that is still the demo folder.
+#[test]
+fn the_demo_state_check_ignores_the_case_and_trailing_separator_of_the_redirect() {
+    let canonical = std::env::temp_dir().join(format!("{}-test-demo-case-{}", brand::SLUG, std::process::id()));
+    let _ = std::fs::remove_dir_all(&canonical);
+    std::fs::create_dir_all(&canonical).unwrap();
+    let demo = canonical.join(DEMO_SUBFOLDER);
+    let pointer = canonical.join("datapath");
+    let upper = demo.to_string_lossy().to_uppercase();
+    std::fs::write(&pointer, upper.as_bytes()).unwrap();
+    assert!(demo_active(&canonical), "an upper-case spelling of the demo folder is the demo folder");
+    std::fs::write(&pointer, format!("{}\\", demo.to_string_lossy().to_lowercase())).unwrap();
+    assert!(demo_active(&canonical), "a trailing separator changes nothing");
+    std::fs::write(&pointer, canonical.join("elsewhere").to_string_lossy().as_bytes()).unwrap();
+    assert!(!demo_active(&canonical), "another folder is not the demo folder");
+    assert!(same_dir(Path::new("E:\\Tools\\PS\\demo"), Path::new("e:\\tools\\ps\\DEMO")));
+    assert!(!same_dir(Path::new("E:\\Tools\\PS\\demo"), Path::new("E:\\Tools\\PS\\demo2")));
+    let _ = std::fs::remove_dir_all(&canonical);
+}

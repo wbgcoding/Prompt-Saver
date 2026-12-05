@@ -199,9 +199,7 @@ pub(crate) fn flip_pointer_to_demo(canonical: &Path, demo: &Path) -> Result<(), 
     // demo mode, which is all exit_demo_mode must restore.
     let created = !backup.exists();
     if created {
-        let already_demo = fs::read_to_string(&pointer)
-            .map(|s| Path::new(s.trim()) == demo)
-            .unwrap_or(false);
+        let already_demo = fs::read_to_string(&pointer).map(|s| same_dir(Path::new(s.trim()), demo)).unwrap_or(false);
         if pointer.exists() && !already_demo {
             fs::copy(&pointer, &backup).map_err(|e| e.to_string())?;
         } else {
@@ -398,8 +396,21 @@ pub(crate) fn demo_launch_request(args: impl IntoIterator<Item = std::ffi::OsStr
 // Whether `canonical`'s redirect currently names the demo folder.
 pub(crate) fn demo_active(canonical: &Path) -> bool {
     fs::read_to_string(canonical.join("datapath"))
-        .map(|s| Path::new(s.trim()) == canonical.join(DEMO_SUBFOLDER))
+        .map(|s| same_dir(Path::new(s.trim()), &canonical.join(DEMO_SUBFOLDER)))
         .unwrap_or(false)
+}
+
+// Whether two spellings name one folder. Path equality only ignores the drive letter's case, but
+// a portable copy's folder is spelled the way the exe was launched (a shortcut, another case), so
+// the redirect text and the folder it is compared with can differ in nothing but case, slash
+// direction or a trailing separator. Compared as resolved paths when both exist, otherwise as
+// the folded spellings.
+pub(crate) fn same_dir(a: &Path, b: &Path) -> bool {
+    let folded = |p: &Path| PathBuf::from(fold_path(&p.to_string_lossy()));
+    match (fs::canonicalize(a), fs::canonicalize(b)) {
+        (Ok(a), Ok(b)) => folded(&a) == folded(&b),
+        _ => folded(a) == folded(b),
+    }
 }
 
 // Applies the request to `canonical` and leaves the store alone when it already matches. A
