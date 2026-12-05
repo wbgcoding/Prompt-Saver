@@ -690,8 +690,13 @@ pub(crate) fn save_take_on_quit(app: &AppHandle, take: &RecordingStoppedPayload,
     if !saves_done {
         append_crash_log("quit: a recording part save was still running");
     }
+    // The result dialog's crop step never runs on a quit, so a window recording trimmed to the
+    // used area is cropped here, within a time budget, before it is saved.
+    let crop_deadline = std::time::Instant::now() + QUIT_CROP_BUDGET;
+    let (take_crop, part_crops) = pending_quit_crops(take);
     let src = Path::new(&take.path);
     if src.is_file() && is_own_recording_source(&allowed, src) {
+        crop_for_quit(app, take_crop.as_slice(), crop_deadline);
         if let Err(e) = place_in_dir(src, &dest) {
             append_crash_log(&format!("quit: recording not saved: {e}"));
         }
@@ -703,6 +708,7 @@ pub(crate) fn save_take_on_quit(app: &AppHandle, take: &RecordingStoppedPayload,
     if !saves_done {
         return None;
     }
+    crop_for_quit(app, &part_crops, crop_deadline);
     // Taken out of the shared list for the copy, like the dialog's Save, so the list lock is not
     // held while a part crosses drives.
     let failed = with_parts_outside_lock(&REC_RESULT_PARTS, |parts| place_recording_parts(parts, &allowed, &dest).1);
@@ -710,6 +716,52 @@ pub(crate) fn save_take_on_quit(app: &AppHandle, take: &RecordingStoppedPayload,
         append_crash_log(&format!("quit: {failed} recording part(s) not saved"));
     }
     None
+}
+
+// How long a quit may spend cropping the take and its parts to the used area. A crop that is
+// not done by then is cancelled (the original stays untouched) and the file is saved uncropped.
+const QUIT_CROP_BUDGET: Duration = Duration::from_secs(30);
+
+type CropJob = (PathBuf, (u32, u32, u32, u32));
+
+// The crops a quit still owes: the take's own (when it needs one and its rect is still pending)
+// and, apart, every earlier part of that take that kept a pending crop.
+pub(crate) fn quit_crop_jobs(take: &RecordingStoppedPayload, pending: &PendingRecCrop, parts: &[RecordingPartInfo]) -> (Option<CropJob>, Vec<CropJob>) {
+    let take_path = Path::new(&take.path);
+    let own = take.needs_crop.then(|| pending_crop_rect(pending, &[], take_path)).flatten().map(|rect| (take_path.to_path_buf(), rect));
+    let earlier = parts.iter().filter(|p| p.take == take.path).filter_map(|p| p.pending_crop.map(|rect| (PathBuf::from(&p.path), rect))).collect();
+    (own, earlier)
+}
+
+// Runs the quit's crops one after the other until `deadline`; a crop that fails, or is cut off by
+// the deadline, leaves the file uncropped and says why in the log.
+fn crop_for_quit(app: &AppHandle, jobs: &[CropJob], deadline: std::time::Instant) {
+    if jobs.is_empty() {
+        return;
+    }
+    let Some(ffmpeg) = ffmpeg_search_path(app) else {
+        append_crash_log("recording saved on quit without crop: ffmpeg is not available");
+        return;
+    };
+    for (path, rect) in jobs {
+        if !path.is_file() {
+            continue;
+        }
+        let result = crop_recording_blocking(&ffmpeg, path, *rect, || std::time::Instant::now() >= deadline, |_| {});
+        if let Err(e) = &result {
+            append_crash_log(&format!("recording saved on quit without crop: {}", ffmpeg_error_log_text(e)));
+        }
+        let mut pending = PENDING_REC_CROP.lock().unwrap_or_else(|e| e.into_inner());
+        let mut parts = REC_RESULT_PARTS.lock().unwrap_or_else(|e| e.into_inner());
+        finish_crop_slot(&mut pending, &mut parts, path, &result);
+    }
+}
+
+// The crops a quit owes, read from the shared lists in one short look (no disk call under either lock).
+fn pending_quit_crops(take: &RecordingStoppedPayload) -> (Option<CropJob>, Vec<CropJob>) {
+    let pending = PENDING_REC_CROP.lock().unwrap_or_else(|e| e.into_inner());
+    let parts = REC_RESULT_PARTS.lock().unwrap_or_else(|e| e.into_inner());
+    quit_crop_jobs(take, &pending, &parts)
 }
 
 // A Windows session end gives the process a few seconds in all, so nothing here waits (not for a

@@ -832,3 +832,31 @@ fn a_take_the_session_end_cannot_move_gets_a_keep_marker_and_the_start_moves_it(
     assert!(!lone.exists());
     let _ = fs::remove_dir_all(&base);
 }
+
+// A quit with a cropped window recording owes the take's crop and the crop of every earlier part
+// that still has one; a take that needs none, or whose rect is gone, owes no crop of its own.
+#[test]
+fn a_quit_owes_the_crops_of_the_take_and_its_pending_parts() {
+    let take_path = PathBuf::from("C:\\Clips\\rec-take.mp4");
+    let mut take = take_payload(&take_path);
+    take.needs_crop = true;
+    let rect = (4, 6, 640, 360);
+    let pending: PendingRecCrop = Some((take_path.clone(), rect));
+    let part = |name: &str, crop: Option<(u32, u32, u32, u32)>, of: &str| RecordingPartInfo {
+        path: format!("C:\\Clips\\{name}"),
+        mic_wav_path: None,
+        pending_crop: crop,
+        take: of.to_string(),
+    };
+    let with_crop = part("rec-part1.mp4", Some((2, 2, 320, 200)), &take.path);
+    let without_crop = part("rec-part2.mp4", None, &take.path);
+    let other_take = part("rec-other.mp4", Some((8, 8, 100, 100)), "C:\\Clips\\rec-later.mp4");
+    let parts = vec![with_crop.clone(), without_crop, other_take];
+    let (own, earlier) = quit_crop_jobs(&take, &pending, &parts);
+    assert_eq!(own, Some((take_path.clone(), rect)));
+    assert_eq!(earlier, vec![(PathBuf::from(&with_crop.path), (2, 2, 320, 200))], "only this take's part that kept a crop");
+    take.needs_crop = false;
+    assert_eq!(quit_crop_jobs(&take, &pending, &parts).0, None, "a take with the full canvas needs no crop");
+    take.needs_crop = true;
+    assert_eq!(quit_crop_jobs(&take, &None, &parts).0, None, "no rect left, nothing to crop");
+}
