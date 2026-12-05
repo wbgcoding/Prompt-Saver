@@ -24,7 +24,7 @@ Only in these cases, and never with your prompts or files:
 | Installing an update you accepted | GitHub | The download request | Yes: decline the update |
 | WebView2 runtime, only if missing | Microsoft (`go.microsoft.com`) | The download request, after you agree | Install WebView2 yourself |
 | ffmpeg for video features, only if missing | GitHub (the pinned ffmpeg build) | The download request, after you agree | Yes: decline the download |
-| Voice input | Microsoft's online speech recognition | Your voice audio while you speak, after you agree | Yes: voice input is never used without your consent |
+| Voice input | Microsoft's online speech recognition | Your voice audio while you speak, after you agree. Agreeing also turns on Windows' own "Online speech recognition" setting for your account (Settings, Privacy, Speech), which other apps on this PC use too | Yes: voice input is never used without your consent, and you can turn that Windows setting off again there |
 | Offline speech model (Whisper) and its voice-activity model, only if you pick offline voice input | Hugging Face (`huggingface.co`) | The download request for the model file you chose, so Hugging Face sees your IP address and which model file you fetch; each file is checked against a pinned SHA-256 hash | Yes: decline the download, or use online voice input |
 | Recognition or speech language packs | Windows Update | Windows' own download request, when you install a pack | Yes: install none |
 | Links you click (project page, releases, this page) | GitHub, through your browser | A normal page visit | Yes |
