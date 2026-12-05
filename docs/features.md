@@ -47,7 +47,7 @@ Everything the app does, grouped by what you use it for. The [README](../README.
 | **PDF & files** | Attach any file by path; a PDF's first page becomes the tile's image. A plain text, Markdown, JSON or CSV attachment also previews its start in the editor, as plain text, never rendered |
 | **Screenshot tool** | Capture a region or a whole window, even protected ones like the Task Manager |
 | **Screen recording** | Record a window, a dragged region or the whole screen to MP4, with system and microphone audio (both on by default, each mutable live from its own button on the control bar without dropping the track), a small floating control bar with optional stop/pause hotkeys and tray entries, and an optional conversion afterward to WebM, GIF or AVI. Drag the bar itself to move it anywhere, including onto another monitor; it then stops following the recorded window for the rest of that recording, and follows again on the next one. A region recording gets a thin frame around the recorded area (never part of the video), which the expert menu can switch off or recolor |
-| **Recording folder cleanup** | The expert menu's recording-folder row shows how many videos are in it and how much space they use, with a "Clean up…" button that lists files older than 7, 30 or 90 days and the space it would free before deleting anything |
+| **Recording folder cleanup** | The expert menu's recording-folder row shows how many videos are in it and how much space they use, with a "Clean up now" button that lists files older than 7, 30 or 90 days and the space it would free before deleting anything |
 | **Key overlay** | Optional, off by default: records which keys are pressed anywhere on the screen during a recording as identifiers and timestamps only, never any text, skipping a focused password field entirely, so the video editor's "Keys" overlay can show them afterward |
 | **Camera recording** | Optional, off by default: a "Record camera" entry on the record button's right-click menu opens its own window with a live preview, Start/Pause/Stop, audio source, resolution and target folder; the window (or its status dot in the recording bar) is always visible while the camera runs. Recorded to its own file, so it can be positioned freely later; if a screen recording runs at the same time, both share one start point and the video editor opens them aligned, the camera as an overlay |
 | **Batch export recordings** | The recording folder's cleanup dialog can export several finished recordings at once: check which ones, then pick one format, quality and destination folder for all of them, with a final count of how many finished and how many failed |
@@ -85,7 +85,7 @@ Everything the app does, grouped by what you use it for. The [README](../README.
 | **Import / export** | One backup file with prompts, views, layouts, colors, styles and language. Plain CSV, TXT or JSON export for the texts alone, picked from one Export button and a format dropdown; JSON also carries the full rotation texts of a prompt with rotation, tags, notes, hotkey and color, which CSV and TXT cannot. Import decides CSV or JSON from the file's own content, never its extension |
 | **Import from a folder** | Turns a folder of .md/.txt files into tiles, one per file, read only; subfolders become tags and a short first line becomes the note |
 | **Markdown folder sync** | Optional, off by default: mirrors every prompt as its own readable `.md` file in a folder you pick and keeps both sides in sync. The files are plain text, unlike the sealed database |
-| **Careful resets** | "Delete data" and "Reset settings" are separate, both guarded, both with an optional safety backup |
+| **Careful resets** | "Delete all data" and "Reset settings" are separate, both guarded, both with an optional safety backup |
 | **Data folder lock** | Pointing the data folder at a synced folder (OneDrive, Dropbox, Google Drive, iCloud Drive, Nextcloud) shows a one-time warning about the risk of two computers writing to the same database at once. A small lock file then guards it: a second computer that finds another machine's fresh lock opens read-only instead and says so, until that lock frees up or goes stale and is taken over automatically |
 
 ## ⚙️ Under the hood
@@ -113,8 +113,8 @@ Everything the app does, grouped by what you use it for. The [README](../README.
 | Library | List icon in the header: search, edit and place every prompt |
 | Screenshot | Camera icon: drag a region or click a window to open it in the screenshot editor (copy, save, or turn it into a tile) |
 | Screen recording | Record icon next to the camera: pick a window, region or the whole screen, then Stop to save, copy, edit or discard |
-| Video editor | Edit button in a recording's result dialog, or "Edit video" on any video prompt's right-click menu |
-| Floating button | "Toggle floating button" in the tile menu; right-click it for options |
+| Video editor | Video editor button in a recording's result dialog, or "Edit video" on any video prompt's right-click menu |
+| Floating button | "Show floating button" in the tile menu ("Remove floating button" takes it away); right-click it for options |
 | Views | Tabs next to the title: **+** adds one; right-click a tab to rename, resize, recolor or delete |
 | Settings | Gear icon: theme, language, fonts, sizes, autostart, hotkey, import/export, updates, reset |
 | Backups | **Backup manager** in the settings: schedule, retention, password and restore list; **Usage statistics** in their own window |

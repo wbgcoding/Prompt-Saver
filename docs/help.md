@@ -144,13 +144,17 @@ Arrow keys move a focus ring across the grid for keyboard-only copying.
 
 The focus ring fades out a short while after the window loses focus, so it does not linger over a tile once another app is in use.
 
+**Settings**
+
+- Keyboard navigation, hide delay: Expert menu → System & data → System
+
 <a id="commonQuestions"></a>
 
 ### Common questions
 
 This section answers the questions that come up most often.
 
-1. "My screenshot came out empty": screen-capture exclusion is working as intended; switch on "Allow screenshots of Prompt Saver" in the expert menu if unwanted.
+1. "My screenshot came out empty": screen-capture exclusion is working as intended; if you do not want it, switch on "Allow screenshots" in the expert menu (search for "screenshots").
 2. "The app will not start": it needs the Microsoft WebView2 runtime, offered automatically by the installer.
 3. "I cannot find a setting": the expert menu's search box scans every tab at once.
 4. "A hotkey does not do anything": another app may already hold that combination; the editor explains why.
@@ -595,6 +599,10 @@ One search box for tiles, copy history, attachments, views, settings and this he
 3. Move with the arrow keys and press Enter, or click a hit.
 
 Enter does what fits the hit: it copies a tile or copy history entry, opens an attachment, switches to a view, opens and highlights a setting, or opens the help article. Each group shows a few hits and a "Show … more". With the box empty, recent searches are offered. ESC, a click outside, or the magnifier again closes it.
+
+**Settings**
+
+- Search everything: Expert menu → Library & copy history → Search
 
 ### Tags
 

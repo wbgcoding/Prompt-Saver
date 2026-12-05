@@ -137,7 +137,7 @@ export const HELP_EN = [
       "Tab still moves through buttons and fields everywhere else in the app, as usual.",
     ],
     whatHappens: "The focus ring fades out a short while after the window loses focus, so it does not linger over a tile once another app is in use.",
-    settings: [],
+    settings: ["Keyboard navigation, hide delay: Expert menu → System & data → System"],
   },
   {
     id: "commonQuestions",
@@ -145,7 +145,7 @@ export const HELP_EN = [
     title: "Common questions",
     whatItIs: "This section answers the questions that come up most often.",
     howTo: [
-      "\"My screenshot came out empty\": screen-capture exclusion is working as intended; switch on \"Allow screenshots of Prompt Saver\" in the expert menu if unwanted.",
+      "\"My screenshot came out empty\": screen-capture exclusion is working as intended; if you do not want it, switch on \"Allow screenshots\" in the expert menu (search for \"screenshots\").",
       "\"The app will not start\": it needs the Microsoft WebView2 runtime, offered automatically by the installer.",
       "\"I cannot find a setting\": the expert menu's search box scans every tab at once.",
       "\"A hotkey does not do anything\": another app may already hold that combination; the editor explains why.",
@@ -536,7 +536,7 @@ export const HELP_EN = [
     ],
     whatHappens:
       "Enter does what fits the hit: it copies a tile or copy history entry, opens an attachment, switches to a view, opens and highlights a setting, or opens the help article. Each group shows a few hits and a \"Show … more\". With the box empty, recent searches are offered. ESC, a click outside, or the magnifier again closes it.",
-    settings: [],
+    settings: ["Search everything: Expert menu → Library & copy history → Search"],
   },
   {
     section: "library",
