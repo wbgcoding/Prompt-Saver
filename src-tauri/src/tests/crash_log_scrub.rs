@@ -269,7 +269,7 @@ fn scrub_error_log_text_never_writes_a_long_text_whole() {
 // leaves the separator in place instead of gluing itself to the next name.
 #[test]
 fn a_known_folder_loses_its_trailing_separator_before_scrubbing() {
-    assert_eq!(without_trailing_separator(PathBuf::from("C:\\Users\\x\\Temp\\")), PathBuf::from("C:\\Users\\x\\Temp"));
+    assert_eq!(without_trailing_separator(PathBuf::from("C:\\Users\\Public\\example\\Temp\\")), PathBuf::from("C:\\Users\\Public\\example\\Temp"));
     assert_eq!(without_trailing_separator(PathBuf::from("C:/a/b/")), PathBuf::from("C:/a/b"));
     assert_eq!(without_trailing_separator(PathBuf::from("C:\\")), PathBuf::from("C:\\"), "a drive root keeps its separator");
     assert_eq!(without_trailing_separator(PathBuf::from("C:\\a")), PathBuf::from("C:\\a"));
@@ -277,8 +277,8 @@ fn a_known_folder_loses_its_trailing_separator_before_scrubbing() {
         let s = dir.to_string_lossy().into_owned();
         assert!(s.len() < 3 || !s.ends_with(['\\', '/']), "{s}");
     }
-    let dirs = [(without_trailing_separator(PathBuf::from("C:\\Users\\x\\Temp\\")), "<temp>")];
-    assert_eq!(replace_known_dirs("open C:\\Users\\x\\Temp\\name.txt", &dirs), "open <temp>\\name.txt");
+    let dirs = [(without_trailing_separator(PathBuf::from("C:\\Users\\Public\\example\\Temp\\")), "<temp>")];
+    assert_eq!(replace_known_dirs("open C:\\Users\\Public\\example\\Temp\\name.txt", &dirs), "open <temp>\\name.txt");
 }
 
 #[test]

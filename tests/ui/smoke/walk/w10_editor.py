@@ -1018,7 +1018,8 @@ SECTION = """\
       if (!document.querySelector('.tab-drop-edge.tab-drop-after')) out.errors.push('dragging onto a tab shows no reorder mark');
       if (document.querySelector('.tab-drop:not(.tab-drop-edge)')) out.errors.push('dragging onto a tab shows a merge mark');
       tabPtr('pointerup', tr.right - 3, tr.top + tr.height / 2);
-      await sleep(350);
+      const droppedBy = Date.now() + 3000;
+      while (tabIds()[2] !== startOrder[0] && Date.now() < droppedBy) await sleep(50);
       if (!calls().includes('reorder_views')) out.errors.push('dropping on a tab did not reorder the tab bar');
       if (viewTabs().length !== 4) out.errors.push('a tab drag changed the number of tabs');
       const dropped = tabIds();
@@ -1043,8 +1044,10 @@ SECTION = """\
         tabPtr('pointermove', fr.left + 3, fr.top + fr.height / 2);
         await sleep(80);
         tabPtr('pointerup', fr.left + 3, fr.top + fr.height / 2);
-        await sleep(350);
-        if (tabIds().join() !== startOrder.join()) out.errors.push('dragging a tab back did not restore the tab order');
+        // The reorder lands after a backend round trip; under parallel runs it can take longer.
+        const restoreBy = Date.now() + 3000;
+        while (tabIds().join() !== startOrder.join() && Date.now() < restoreBy) await sleep(50);
+        if (tabIds().join() !== startOrder.join()) out.errors.push('dragging a tab back did not restore the tab order (' + tabIds().join(',') + ')');
       }
       // The probes that follow want a view with free cells under them.
       viewTabs().find(b => b.dataset.viewId === 'archive')?.click();

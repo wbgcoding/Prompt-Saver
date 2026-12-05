@@ -79,8 +79,8 @@ fn moving_snapshots_into_themselves_is_refused() {
 
 #[test]
 fn same_drive_compares_the_drive_letter_ignoring_case() {
-    assert!(same_drive(Path::new("C:\\Users\\a\\data"), Path::new("c:\\Backups")));
-    assert!(!same_drive(Path::new("C:\\Users\\a\\data"), Path::new("D:\\Backups")));
+    assert!(same_drive(Path::new("C:\\Users\\Public\\example\\data"), Path::new("c:\\Backups")));
+    assert!(!same_drive(Path::new("C:\\Users\\Public\\example\\data"), Path::new("D:\\Backups")));
     assert!(same_drive(Path::new("\\\\nas\\share\\a"), Path::new("\\\\NAS\\share\\b")));
     assert!(!same_drive(Path::new("\\\\nas\\share\\a"), Path::new("C:\\b")));
 }

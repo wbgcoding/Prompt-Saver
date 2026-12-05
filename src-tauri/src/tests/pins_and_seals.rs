@@ -103,26 +103,26 @@ fn asset_scope_denies_every_store_file() {
         .expect("a deny list");
     let patterns: Vec<&str> = deny.iter().filter_map(|v| v.as_str()).collect();
     for path in [
-        "C:/Users/x/AppData/Roaming/Prompt-Saver/data.db",
-        "C:/Users/x/AppData/Roaming/Prompt-Saver/data.db-wal",
-        "C:/Users/x/AppData/Roaming/Prompt-Saver/data.db-shm",
-        "C:/Users/x/AppData/Roaming/Prompt-Saver/data.db.locked.bak",
-        "C:/Users/x/AppData/Roaming/Prompt-Saver/data.db.tmp",
-        "C:/Users/x/AppData/Roaming/Prompt-Saver/settings.json",
+        "C:/Users/Public/example/AppData/Roaming/Prompt-Saver/data.db",
+        "C:/Users/Public/example/AppData/Roaming/Prompt-Saver/data.db-wal",
+        "C:/Users/Public/example/AppData/Roaming/Prompt-Saver/data.db-shm",
+        "C:/Users/Public/example/AppData/Roaming/Prompt-Saver/data.db.locked.bak",
+        "C:/Users/Public/example/AppData/Roaming/Prompt-Saver/data.db.tmp",
+        "C:/Users/Public/example/AppData/Roaming/Prompt-Saver/settings.json",
         // The atomic-write fallback: write_sealed_json's `path.with_extension("tmp")`
         // replaces the extension, so this is "settings.tmp", never "settings.json.tmp".
-        "C:/Users/x/AppData/Roaming/Prompt-Saver/settings.tmp",
-        "C:/Users/x/AppData/Roaming/Prompt-Saver/prompts.json",
-        "C:/Users/x/AppData/Roaming/Prompt-Saver/prompts.tmp",
+        "C:/Users/Public/example/AppData/Roaming/Prompt-Saver/settings.tmp",
+        "C:/Users/Public/example/AppData/Roaming/Prompt-Saver/prompts.json",
+        "C:/Users/Public/example/AppData/Roaming/Prompt-Saver/prompts.tmp",
         // The atomic writer names its temp file "<file>.tmp-<id>" next to the target.
-        "C:/Users/x/AppData/Roaming/Prompt-Saver/settings.json.tmp-1f3a9c",
-        "C:/Users/x/AppData/Roaming/Prompt-Saver/prompts.json.tmp-1f3a9c",
+        "C:/Users/Public/example/AppData/Roaming/Prompt-Saver/settings.json.tmp-1f3a9c",
+        "C:/Users/Public/example/AppData/Roaming/Prompt-Saver/prompts.json.tmp-1f3a9c",
         // An export_all leftover beside a user-picked backup file.
         "D:/Backups/mine.psb.tmp-p1760000000000000000_3",
         "D:/Backups/mine.psb",
-        "C:/Users/x/AppData/Roaming/Prompt-Saver/backups/2026-08-19.psb",
-        "C:/Users/x/AppData/Roaming/Prompt-Saver/backups/subdir/2026-08-19.psb",
-        "C:/Users/x/AppData/Roaming/Prompt-Saver/error.log",
+        "C:/Users/Public/example/AppData/Roaming/Prompt-Saver/backups/2026-08-19.psb",
+        "C:/Users/Public/example/AppData/Roaming/Prompt-Saver/backups/subdir/2026-08-19.psb",
+        "C:/Users/Public/example/AppData/Roaming/Prompt-Saver/error.log",
     ] {
         assert!(
             patterns.iter().any(|p| covers(p, path)),

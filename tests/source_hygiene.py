@@ -86,7 +86,10 @@ FORBIDDEN_NAMES = []
 # number: say what the code does and why, not who asked for it.
 OWNER_NAME = re.compile(r"\bBen(?:'s)?\b")
 
-FORBIDDEN_PATH = "C:\\Users\\"
+# A user folder on any drive, in every form a path takes in source: one or two backslashes,
+# forward slashes, or URL-encoded. The shared Public folder is the allowed stand-in.
+_SEP = r"(?:\\{1,2}|/|%5[Cc]|%2[Ff])"
+FORBIDDEN_PATH = re.compile(rf"[A-Za-z]:{_SEP}Users{_SEP}(?![\\/]*Public\b)", re.I)
 OLD_COPYRIGHT_SPELLING = "BG Coding"
 
 # Explicit exceptions, each with its own reason. Content-matched rather than
@@ -215,7 +218,7 @@ def check_file(rel_path, text):
                 if name in line:
                     violations.append((lineno, "real name in source", line.strip()))
                     break
-            if FORBIDDEN_PATH in line:
+            if FORBIDDEN_PATH.search(line):
                 violations.append((lineno, "local build-machine path", line.strip()))
             elif OLD_COPYRIGHT_SPELLING in line:
                 violations.append((lineno, "old copyright spelling", line.strip()))

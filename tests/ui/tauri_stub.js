@@ -953,7 +953,7 @@ const RESULTS = {
   // One snapshot carries its prompt count and names (61), one is from an older
   // build and has neither: the list has to show both without a gap in the row.
   open_backups_folder: () => null,
-  backup_dir_status: () => ({ path: "C:/Users/test/AppData/Roaming/Prompt-Saver/backups", custom: false, sameDrive: false }),
+  backup_dir_status: () => ({ path: "C:/Users/Public/example/AppData/Roaming/Prompt-Saver/backups", custom: false, sameDrive: false }),
   set_backup_dir: (a) => { SETTINGS.ui_texts.backupDir = a.dir; return { moved: 0, left: 0 }; },
   // 17: p3 edited most recently, then p1, then p9: everything else has no
   // version row (never content-edited, or history was off) and sorts last.

@@ -286,7 +286,7 @@ fn imported_rows_never_keep_a_network_path() {
     assert!(is_network_path(&unc));
     assert!(is_network_path("//host.example/share/x.mp4"));
     assert!(is_network_path(&verbatim));
-    assert!(!is_network_path("C:/Users/x/clip.mp4"));
+    assert!(!is_network_path("C:/Users/Public/example/clip.mp4"));
     assert!(!is_network_path(""));
     assert!(!is_network_path("assets/demo.png"));
 

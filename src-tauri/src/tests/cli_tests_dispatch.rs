@@ -106,7 +106,7 @@ fn a_typo_or_a_leading_flag_is_a_command_not_a_gui_start() {
 
 #[test]
 fn nothing_a_start_flag_or_a_file_path_is_a_gui_start() {
-    for argv in [&[][..], &["--minimized"], &["--demo"], &["--demo-off"], &["C:\\Users\\x\\a.txt"], &["a.txt"], &["./a"], &["D:\\x"]] {
+    for argv in [&[][..], &["--minimized"], &["--demo"], &["--demo-off"], &["C:\\Users\\Public\\example\\a.txt"], &["a.txt"], &["./a"], &["D:\\x"]] {
         assert!(!looks_like_cli(&args(argv)), "{argv:?} must start the window");
     }
 }

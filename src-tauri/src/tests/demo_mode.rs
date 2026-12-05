@@ -483,7 +483,7 @@ fn strip_data_dir_prefix_reverses_load_stores_own_resolution() {
 #[test]
 fn strip_data_dir_prefix_leaves_an_unrelated_absolute_path_alone() {
     let dir = std::env::temp_dir().join(format!("{}-test-strip-prefix-unrelated-{}", brand::SLUG, std::process::id()));
-    let real = Prompt { file_path: "C:\\Users\\someone\\Documents\\report.pdf".to_string(), ..test_prompt("real") };
+    let real = Prompt { file_path: "C:\\Users\\Public\\example\\Documents\\report.pdf".to_string(), ..test_prompt("real") };
     let out = strip_data_dir_prefix(&dir, true, std::slice::from_ref(&real));
     assert_eq!(out[0].file_path, real.file_path);
 }

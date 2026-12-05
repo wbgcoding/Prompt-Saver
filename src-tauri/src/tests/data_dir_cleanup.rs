@@ -189,18 +189,18 @@ fn a_failed_rebase_keeps_the_old_folder_out_of_the_cleanup() {
 
 #[test]
 fn rebasing_handles_case_and_separator_variants_and_leaves_foreign_paths() {
-    let old = Path::new("C:/Users/x/AppData/Roaming/Prompt-Saver");
+    let old = Path::new("C:/Users/Public/example/AppData/Roaming/Prompt-Saver");
     let new = Path::new("D:/Data/PS");
     let r = |p: &str| rebase_media_path(p, old, new).map(|s| fwd(&s));
-    assert_eq!(r("C:/Users/x/AppData/Roaming/Prompt-Saver/files/a/b.png").as_deref(), Some("D:/Data/PS/files/a/b.png"));
-    let back = ["C:", "Users", "x", "AppData", "Roaming", "Prompt-Saver", "files", "b.png"].join(&char::from(92).to_string());
+    assert_eq!(r("C:/Users/Public/example/AppData/Roaming/Prompt-Saver/files/a/b.png").as_deref(), Some("D:/Data/PS/files/a/b.png"));
+    let back = ["C:", "Users", "Public", "example", "AppData", "Roaming", "Prompt-Saver", "files", "b.png"].join(&char::from(92).to_string());
     assert_eq!(r(&back).as_deref(), Some("D:/Data/PS/files/b.png"));
-    assert_eq!(r("c:/USERS/X/appdata/roaming/PROMPT-SAVER/Recordings/r.mp4").as_deref(), Some("D:/Data/PS/recordings/r.mp4"));
-    assert_eq!(r("C:/Users/x/AppData/Roaming/Prompt-Saver/files").as_deref(), Some("D:/Data/PS/files"));
-    assert_eq!(r("C:/Users/x/AppData/Roaming/Prompt-Saver/files/../data.db"), None);
-    assert_eq!(r("C:/Users/x/AppData/Roaming/Prompt-Saver/backups/x.psb"), None);
-    assert_eq!(r("C:/Users/x/AppData/Roaming/Prompt-Saver-2/files/a.png"), None);
-    assert_eq!(r("C:/Users/x/Pictures/files/a.png"), None);
+    assert_eq!(r("c:/USERS/PUBLIC/EXAMPLE/appdata/roaming/PROMPT-SAVER/Recordings/r.mp4").as_deref(), Some("D:/Data/PS/recordings/r.mp4"));
+    assert_eq!(r("C:/Users/Public/example/AppData/Roaming/Prompt-Saver/files").as_deref(), Some("D:/Data/PS/files"));
+    assert_eq!(r("C:/Users/Public/example/AppData/Roaming/Prompt-Saver/files/../data.db"), None);
+    assert_eq!(r("C:/Users/Public/example/AppData/Roaming/Prompt-Saver/backups/x.psb"), None);
+    assert_eq!(r("C:/Users/Public/example/AppData/Roaming/Prompt-Saver-2/files/a.png"), None);
+    assert_eq!(r("C:/Users/Public/example/Pictures/files/a.png"), None);
     assert_eq!(r(""), None);
 }
 

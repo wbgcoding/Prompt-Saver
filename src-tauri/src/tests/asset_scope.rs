@@ -33,8 +33,8 @@ fn the_static_asset_scope_allows_nothing_and_denies_the_sidecars() {
     for path in [
         "D:/Videos/Prompt Saver/rec.keys.json",
         "D:/Videos/Prompt Saver/rec.cam.json",
-        "C:/Users/x/AppData/Roaming/Prompt-Saver/keys.json",
-        "C:/Users/x/AppData/Roaming/Prompt-Saver/cam.json",
+        "C:/Users/Public/example/AppData/Roaming/Prompt-Saver/keys.json",
+        "C:/Users/Public/example/AppData/Roaming/Prompt-Saver/cam.json",
     ] {
         assert!(deny.iter().any(|p| covers(p, path)), "asset scope must deny {path}");
     }

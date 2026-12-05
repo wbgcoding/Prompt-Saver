@@ -157,9 +157,9 @@ fn only_clip_export_files_go_to_the_clipboard() {
 
 #[test]
 fn native_helpers_live_in_the_per_user_app_folder() {
-    let base = std::ffi::OsString::from("C:/Users/x/AppData/Local");
+    let base = std::ffi::OsString::from("C:/Users/Public/example/AppData/Local");
     let dir = local_app_dir_in(Some(base)).unwrap();
-    assert!(dir.starts_with("C:/Users/x/AppData/Local") && dir.ends_with(brand::DATA_FOLDER));
+    assert!(dir.starts_with("C:/Users/Public/example/AppData/Local") && dir.ends_with(brand::DATA_FOLDER));
     assert!(local_app_dir_in(None).is_none());
     assert!(local_app_dir_in(Some(std::ffi::OsString::new())).is_none());
 }

@@ -2057,7 +2057,7 @@ export default {
     backupSecOverview: "Overzicht",
     backupFolderLabel: "Back-upmap",
     backupFolderUseDefault: "Standaardmap gebruiken",
-    backupFolderSameDrive: "Deze map staat op dezelfde schijf als je gegevens. Als die schijf uitvalt, ben je beide kwijt. Kies een andere schijf voor echte bescherming.",
+    backupFolderSameDrive: "Deze map staat op dezelfde schijf als je gegevens. Als die schijf uitvalt, verlies je beide. Kies een andere schijf voor echte bescherming.",
     backupFolderMoved: "{n} back-ups verplaatst naar de nieuwe map.",
     backupFolderLeft: "{n} back-ups konden niet worden verplaatst en blijven in de oude map.",
     errBackupDirInside: "Kies een map buiten de huidige back-upmap.",
