@@ -322,7 +322,6 @@ pub(super) fn capabilities(kind: CapKind, force: bool, cache_hours: f64) -> Resu
 // table is kept here.
 fn fetch_capabilities(kind: CapKind) -> Result<Vec<OcrCap>, String> {
     ensure_winrt();
-    let _ = fs::create_dir_all(dism_temp_dir());
     // Listing needs no elevated rights per the docs, and with the log-path redirect above that
     // mostly holds, but some Windows builds/policies refuse the read-only query anyway (a DISM
     // log path error on one, a flat "elevated rights required" on another). The only remedy is
@@ -409,6 +408,8 @@ pub(super) const PS_UTF8_PRELUDE: &str = "[Console]::OutputEncoding = [Text.UTF8
 // directory is our own always-writable one, not the inherited one: DISM's "could not set
 // the current directory" failure had nothing to do with the query itself.
 pub(super) fn run_powershell_command(script: &str) -> Result<String, String> {
+    // The working folder must exist, or Windows refuses the start with "invalid directory name".
+    let _ = fs::create_dir_all(dism_temp_dir());
     let mut cmd = std::process::Command::new(super::webview2::powershell_exe());
     cmd.args(["-NoProfile", "-NonInteractive", "-Command", &format!("{PS_UTF8_PRELUDE}{script}")])
         .current_dir(dism_temp_dir())
