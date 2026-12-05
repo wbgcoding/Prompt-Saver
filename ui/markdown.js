@@ -136,6 +136,8 @@ export const MD_HR = /^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/;
 export const MD_QUOTE = /^\s{0,3}&gt;\s?(.*)$/; // ">" is already escaped at this point
 export const MD_UL = /^\s{0,3}[-*+]\s+(.*)$/;
 export const MD_OL = /^\s{0,3}\d{1,9}[.)]\s+(.*)$/;
+// A line indented by at least two spaces or a tab continues the list item above it.
+const MD_LIST_CONT = /^(?: {2,}|\t)\S/;
 // Underscore emphasis needs a word boundary on both sides, so snake_case names and
 // placeholder names keep their underscores.
 export const MD_INLINE = /`([^`\n]+)`|\[([^\]\n]*)\]\([^)\n]*\)|\*\*([^*\n]+)\*\*|(?<![\p{L}\p{N}_])__([^_\n]+)__(?![\p{L}\p{N}_])|\*([^*\n]+)\*|(?<![\p{L}\p{N}_])_([^_\n]+)_(?![\p{L}\p{N}_])/gu;
@@ -254,7 +256,26 @@ export function renderMarkdown(text) {
       out.push(`<pre class="md-code"><code>${colour ? hlCode(code, lang) : code}</code></pre>`);
       continue; // the loop's own i++ steps over the closing fence
     }
-    if (!line.trim()) { flushAll(); continue; }
+    if (!line.trim()) {
+      // A blank line between two items of the same list, or before an indented line that
+      // continues the item, keeps the list open: closing it here would restart a numbered
+      // list at 1 for every item.
+      if (list) {
+        let j = i + 1;
+        while (j < lines.length && !lines[j].trim()) j++;
+        const next = j < lines.length ? lines[j] : "";
+        const sameKind = list === "ul" ? MD_UL.test(next) : (!MD_UL.test(next) && MD_OL.test(next));
+        if (sameKind || MD_LIST_CONT.test(next)) { flushPara(); flushQuote(); continue; }
+      }
+      flushAll();
+      continue;
+    }
+    // An indented line right under a list item belongs to that item.
+    if (list && MD_LIST_CONT.test(line) && !MD_UL.test(line) && !MD_OL.test(line)) {
+      const last = out.length - 1;
+      out[last] = out[last].replace(/<\/li>$/, `<br>${mdInline(line.trim())}</li>`);
+      continue;
+    }
     const head = MD_HEAD.exec(line);
     if (head) { flushAll(); const n = head[1].length; out.push(`<h${n}>${mdInline(head[2])}</h${n}>`); continue; }
     if (MD_HR.test(line)) { flushAll(); out.push("<hr>"); continue; }
@@ -265,7 +286,13 @@ export function renderMarkdown(text) {
     if (ul || ol) {
       flushPara(); flushQuote();
       const want = ul ? "ul" : "ol";
-      if (list !== want) { flushList(); out.push(`<${want}>`); list = want; }
+      if (list !== want) {
+        flushList();
+        // A numbered list keeps its first number, so one cut by a paragraph counts on.
+        const start = ol ? parseInt(line.trim(), 10) : 1;
+        out.push(ol && start !== 1 ? `<ol start="${start}">` : `<${want}>`);
+        list = want;
+      }
       out.push(`<li>${mdInline((ul || ol)[1])}</li>`);
       continue;
     }
