@@ -383,3 +383,22 @@ fn the_poster_cache_drops_old_posters_and_stale_temp_files_only() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+// Two overlapping open calls must not both build the window: the second would fail on the
+// taken label (and, for the camera, reset a permission answer already given). The claim is
+// taken before anything is built or reset, and the window is looked up again once it is held.
+#[test]
+fn the_manager_and_camera_windows_are_built_under_a_one_at_a_time_claim() {
+    let manager = include_str!("../media_manager.rs").replace("\r\n", "\n");
+    let body = manager.split("pub(crate) async fn open_media_manager").nth(1).unwrap();
+    let claim = body.find("FlagClaim::take(&OPENING)").expect("manager claim");
+    assert!(body[claim..].contains("get_webview_window(MANAGER_WIN_LABEL)"), "re-check after the claim");
+    assert!(claim < body.find("WebviewWindowBuilder::new").unwrap(), "claim before the build");
+
+    let camera = include_str!("../camera.rs").replace("\r\n", "\n");
+    let body = camera.split("pub async fn open_camera_window").nth(1).unwrap();
+    let claim = body.find("FlagClaim::take(&OPENING)").expect("camera claim");
+    assert!(body[claim..].contains("get_webview_window(CAMERA_WIN_LABEL)"), "re-check after the claim");
+    assert!(claim < body.find("CAM_PERMISSION_READY.store(false").unwrap(), "claim before the permission reset");
+    assert!(claim < body.find("WebviewWindowBuilder::new").unwrap(), "claim before the build");
+}

@@ -428,6 +428,15 @@ pub async fn open_camera_window(app: AppHandle, db: State<'_, Db>) -> Result<(),
         let _ = win.set_focus();
         return Ok(());
     }
+    // A second call that overlaps the first would build the same label again and fail, and would
+    // reset the permission answer the first window's page may already have received.
+    static OPENING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    let Some(_opening) = crate::ffmpeg::FlagClaim::take(&OPENING) else { return Ok(()) };
+    if let Some(win) = app.get_webview_window(CAMERA_WIN_LABEL) {
+        let _ = win.show();
+        let _ = win.set_focus();
+        return Ok(());
+    }
     let excluded = {
         let store = lock(&db);
         crate::capture_excluded(&store.settings)

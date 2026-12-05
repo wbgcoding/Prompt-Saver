@@ -814,6 +814,15 @@ pub(crate) async fn open_media_manager(app: AppHandle, db: State<'_, Db>, kind: 
         let _ = app.emit_to(MANAGER_WIN_LABEL, "manager-kind", kind.as_str());
         return Ok(());
     }
+    // A second call that overlaps the first would build the same label again and fail.
+    static OPENING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    let Some(_opening) = crate::ffmpeg::FlagClaim::take(&OPENING) else { return Ok(()) };
+    if let Some(win) = app.get_webview_window(MANAGER_WIN_LABEL) {
+        let _ = win.unminimize();
+        let _ = win.show();
+        let _ = win.set_focus();
+        return Ok(());
+    }
     // Never call Tauri window APIs while holding the Db lock (deadlock risk).
     let (excluded, saved) = {
         let store = lock(&db);
