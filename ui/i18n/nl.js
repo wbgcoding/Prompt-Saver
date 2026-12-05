@@ -271,7 +271,7 @@ export default {
     tipVoiceInterim: "Toont de herkende tekst terwijl je spreekt en vervangt deze zodra de zin definitief is.",
     tipVoicePunct: "Zet gesproken woorden zoals “komma” of “nieuwe regel” om in interpunctie en regeleindes. Zeg “letterlijk” vóór een woord om het precies zo te typen.",
     tipVoiceAutoCaps: "Zet het volgende woord met een hoofdletter direct na een punt, vraagteken, uitroepteken of alinea-einde dat zojuist door spraakinvoer is ingevoegd.",
-    tipVoiceAutoStop: "Beëindigt de sessie vanzelf na een paar seconden stilte, in plaats van alleen bij de maximale lengte hieronder.",
+    tipVoiceAutoStop: "Beëindigt de sessie vanzelf na een tijdje stilte, in plaats van alleen bij de maximale lengte hieronder.",
     tipVoiceSounds: "Speelt een kort, zacht geluid als de microfoon gaat luisteren en nog een als het luisteren stopt, zodat je altijd weet of er wordt opgenomen. Zet het uit bij bijvoorbeeld vergaderingen.",
     tipVoiceAutoStopSec: "Hoeveel seconden stilte de sessie beëindigen.",
     tipVoiceMaxMin: "Harde bovengrens voor de lengte van een sessie, hoe lang je ook blijft praten.",

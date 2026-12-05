@@ -126,9 +126,9 @@ def run(browser, tmp):
     await sleep(100);
     if (input.value.trim() !== 'spoken before the stop') errs.push('bvp01: a final text after the stop did not land, field holds ' + JSON.stringify(input.value));
 """)
-    # The pause slider starts at 30 s and reaches ten minutes (the start and end sounds are
+    # The pause slider starts at 1 min and reaches ten minutes (the start and end sounds are
     # played by Windows, see the stop_tone unit tests).
-    failed += ar_probe('bvs01', 'dictation: the pause slider goes from 30 s to 10 min', 'index', '880x600', '<script>window.__SEED_SETTINGS__ = { ui_flags: { voice: true, voiceAutoStop: true } };</script>\n', r"""
+    failed += ar_probe('bvs01', 'dictation: the pause slider starts at 1 min and reaches 10 min', 'index', '880x600', '<script>window.__SEED_SETTINGS__ = { ui_flags: { voice: true, voiceAutoStop: true } };</script>\n', r"""
     await bootReady();
     const btn = document.getElementById('voice-btn');
     btn.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
@@ -138,7 +138,7 @@ def run(browser, tmp):
     const out = row && row.querySelector('.value-out');
     if (!slider || !out) errs.push('bvs01: the pause slider is missing');
     else {
-      if (!/^30\s?s$/.test(out.textContent.trim())) errs.push('bvs01: the pause readout starts at ' + JSON.stringify(out.textContent));
+      if (!/^1\s?min$/.test(out.textContent.trim())) errs.push('bvs01: the pause readout starts at ' + JSON.stringify(out.textContent));
       slider.value = slider.max;
       slider.dispatchEvent(new Event('input', { bubbles: true }));
       await sleep(50);
@@ -161,6 +161,148 @@ def run(browser, tmp):
       const i = icon ? icon.getBoundingClientRect() : { width: 0, height: 0 };
       if (r.width < 20 || r.height < 20) errs.push('bvr01: the reset button is only ' + r.width + 'x' + r.height);
       if (i.width < 14 || i.height < 14) errs.push('bvr01: the reset icon is only ' + i.width + 'x' + i.height);
+    }
+""")
+    # The per-row reset buttons of the quick menu act on the menu itself: the control shows the
+    # default again and the button hides, whether or not the expert menu holds the same rows.
+    reset_body = r"""
+    await bootReady();
+    const core = await import('./core.js');
+    const cfgm = await import('./expertConfig.js');
+    const rowsm = await import('./expertMenuRows.js');
+    const rowOf = (k) => document.querySelector('.voice-pop:not(.hidden) [data-setting-row="' + k + '"]');
+    const fire = (el, type) => el.dispatchEvent(new Event(type, { bubbles: true }));
+    const esc = async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(250); };
+    const open = async () => { document.getElementById('voice-btn').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); await sleep(400); };
+    const resetOf = (k) => { const r = rowOf(k); return r && r.querySelector('.expert-row-reset'); };
+    if (%(expert)s) {
+      document.getElementById('gear').click(); await sleep(300);
+      document.getElementById('expert-open').click(); await sleep(400);
+      const find = () => document.querySelector('#expert-flags [data-setting-row="voiceInsert"]');
+      for (const tab of document.querySelectorAll('#expert-tabs-bar .expert-tab')) { if (find()) break; tab.click(); await sleep(150); }
+      if (!find()) errs.push('bvx: fixture: the expert menu does not hold the voice rows');
+      await esc();
+      await esc();
+      if (!find()) errs.push('bvx: fixture: the expert rows are gone after closing the expert menu');
+    }
+    await open();
+    if (!rowOf('voiceInsert')) { errs.push('bvx: no quick menu'); return; }
+    // A value row: slider and readout fall back to the default, the button hides.
+    const cfg = cfgm.EXPERT_VALUES.voiceAutoStopSec;
+    {
+      const slider = rowOf('voiceAutoStopSec').querySelector('input[type=range]');
+      slider.value = cfg.stops.indexOf(120);
+      fire(slider, 'input'); fire(slider, 'change'); await sleep(300);
+      if (resetOf('voiceAutoStopSec').classList.contains('hidden')) errs.push('bvx: no reset button after the pause value changed');
+      resetOf('voiceAutoStopSec').click(); await sleep(400);
+      const out = rowOf('voiceAutoStopSec').querySelector('.value-out').textContent;
+      if (out !== rowsm.formatValue(cfg, cfg.def)) errs.push('bvx: the pause readout stays ' + JSON.stringify(out) + ' after the reset');
+      if (cfg.stops[Number(rowOf('voiceAutoStopSec').querySelector('input[type=range]').value)] !== cfg.def) errs.push('bvx: the pause slider does not return to its default');
+      if (!resetOf('voiceAutoStopSec').classList.contains('hidden')) errs.push('bvx: the pause reset button stays visible after the reset');
+      if (core.settings.ui_values.voiceAutoStopSec !== cfg.def) errs.push('bvx: the pause default was not stored');
+    }
+    // A switch row.
+    {
+      const def = core.shipsOn('voicePunct');
+      rowOf('voicePunct').querySelector('input').click(); await sleep(300);
+      if (resetOf('voicePunct').classList.contains('hidden')) errs.push('bvx: no reset button after the punctuation switch changed');
+      resetOf('voicePunct').click(); await sleep(400);
+      if (rowOf('voicePunct').querySelector('input').checked !== def) errs.push('bvx: the punctuation switch does not return to its default');
+      if (!resetOf('voicePunct').classList.contains('hidden')) errs.push('bvx: the punctuation reset button stays visible after the reset');
+    }
+    // A dropdown row.
+    {
+      const s = rowOf('voiceInsert').querySelector('select');
+      s.value = 'end'; fire(s, 'change'); await sleep(300);
+      if (resetOf('voiceInsert').classList.contains('hidden')) errs.push('bvx: no reset button after the insert mode changed');
+      const before = document.querySelector('.voice-pop').getBoundingClientRect();
+      resetOf('voiceInsert').focus(); resetOf('voiceInsert').click(); await sleep(400);
+      const after = document.querySelector('.voice-pop').getBoundingClientRect();
+      if (Math.abs(after.left - before.left) > 1 || Math.abs(after.top - before.top) > 1) errs.push('bvx: the menu moved after a reset');
+      if (!rowOf('voiceInsert').contains(document.activeElement)) errs.push('bvx: the focus did not return to the reset row');
+      if (rowOf('voiceInsert').querySelector('select').value !== 'caret') errs.push('bvx: the insert mode does not return to its default');
+      if (!resetOf('voiceInsert').classList.contains('hidden')) errs.push('bvx: the insert reset button stays visible after the reset');
+    }
+"""
+    seed_voice = '<script>window.__SEED_SETTINGS__ = { ui_flags: { voice: true, voiceAutoStop: true }, ui_texts: { voiceEngine: "whisper" } };</script>\n'
+    failed += ar_probe('bvx01', 'dictation menu: the reset buttons restore the default in the menu itself', 'index', '1000x780', seed_voice, reset_body % {'expert': 'false'})
+    failed += ar_probe('bvx02', 'dictation menu: the reset buttons work while the expert menu holds the same rows', 'index', '1000x780', seed_voice, reset_body % {'expert': 'true'})
+    # Every control of the quick menu once: change lands in the settings and shows in the menu
+    # and the expert menu after reopening; the reset brings the default back and hides its button.
+    failed += ar_probe('bvx03', 'dictation menu: every control writes its setting and resets', 'index', '1000x780', seed_voice, r"""
+    await bootReady();
+    const core = await import('./core.js');
+    const cfgm = await import('./expertConfig.js');
+    const rowsm = await import('./expertMenuRows.js');
+    const xm = await import('./expertMenu.js');
+    const rowOf = (k) => document.querySelector('.voice-pop:not(.hidden) [data-setting-row="' + k + '"]');
+    const fire = (el, type) => el.dispatchEvent(new Event(type, { bubbles: true }));
+    const esc = async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(250); };
+    const open = async () => { document.getElementById('voice-btn').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); await sleep(400); };
+    const expertRow = async (k) => {
+      xm.renderExpert();
+      const find = () => document.querySelector('#expert-flags [data-setting-row="' + k + '"]');
+      for (const tab of document.querySelectorAll('#expert-tabs-bar .expert-tab')) { if (find()) break; tab.click(); await sleep(120); }
+      return find();
+    };
+    const cfg = cfgm.EXPERT_VALUES.voiceAutoStopSec;
+    const dd = (k, text, to, def, gate) => ({
+      k, apply: (row) => { const s = row.querySelector('select'); s.value = to; fire(s, 'change'); },
+      read: (row) => row.querySelector('select').value, changed: to, def,
+      stored: () => core.settings.ui_texts[text], gate });
+    const sw = (k, gate) => ({
+      k, apply: (row) => row.querySelector('input').click(),
+      read: (row) => row.querySelector('input').checked, changed: !core.shipsOn(k), def: core.shipsOn(k),
+      stored: () => core.settings.ui_flags[k], gate });
+    const hiddenIs = (k, want, what) => { const r = rowOf(k); if (!r || r.classList.contains('hidden') !== want) errs.push('bvx03: ' + what); };
+    const specs = [
+      dd('voiceEngine', 'voiceEngine', 'windows', 'whisper', (changed) => {
+        hiddenIs('voiceMic', changed, 'the microphone row ' + (changed ? 'stays' : 'does not come back') + ' after the engine ' + (changed ? 'change' : 'reset'));
+        const m = document.querySelector('.voice-pop:not(.hidden) .voice-pop-models');
+        if (!m || m.classList.contains('hidden') !== changed) errs.push('bvx03: the models button does not follow the engine');
+      }),
+      dd('voiceMic', 'voiceMic', 'mic-b', ''),
+      dd('voiceLang', 'voiceLang', 'de-DE', 'auto'),
+      dd('voiceInsert', 'voiceInsert', 'end', 'caret'),
+      sw('voiceAutoStop', () => hiddenIs('voiceAutoStopSec', !core.flag('voiceAutoStop'), 'the seconds row does not follow the auto-stop switch')),
+      sw('voicePunct'), sw('voiceInterim'), sw('voiceSounds'),
+      { k: 'voiceAutoStopSec',
+        apply: (row) => { const s = row.querySelector('input[type=range]'); s.value = cfg.stops.indexOf(120); fire(s, 'input'); fire(s, 'change'); },
+        read: (row) => row.querySelector('.value-out').textContent, changed: rowsm.formatValue(cfg, 120), def: rowsm.formatValue(cfg, cfg.def),
+        stored: () => core.settings.ui_values.voiceAutoStopSec, storedChanged: 120, storedDef: cfg.def },
+    ];
+    await open();
+    // The seconds row needs the auto-stop switch on: seeded on, restored after its own audit.
+    for (const s of specs) {
+      if (s.k === 'voiceAutoStopSec' && !core.flag('voiceAutoStop')) { rowOf('voiceAutoStop').querySelector('input').click(); await sleep(300); }
+      const tag = 'bvx03: ' + s.k + ': ';
+      const wantChanged = 'storedChanged' in s ? s.storedChanged : s.changed;
+      const wantDef = 'storedDef' in s ? s.storedDef : s.def;
+      s.apply(rowOf(s.k)); await sleep(350);
+      if (s.stored() !== wantChanged) errs.push(tag + 'the change did not reach the settings: ' + JSON.stringify(s.stored()));
+      if (s.gate) s.gate(true);
+      const btn = rowOf(s.k).querySelector('.expert-row-reset');
+      if (!btn || btn.classList.contains('hidden')) errs.push(tag + 'no reset button after the change');
+      await esc(); await open();
+      if (s.read(rowOf(s.k)) !== s.changed) errs.push(tag + 'the reopened menu shows ' + JSON.stringify(s.read(rowOf(s.k))));
+      const er = await expertRow(s.k);
+      if (!er || s.read(er) !== s.changed) errs.push(tag + 'the expert menu shows ' + JSON.stringify(er && s.read(er)));
+      await esc(); await open();
+      rowOf(s.k).querySelector('.expert-row-reset').click(); await sleep(450);
+      if (s.read(rowOf(s.k)) !== s.def) errs.push(tag + 'the reset leaves ' + JSON.stringify(s.read(rowOf(s.k))));
+      if (!rowOf(s.k).querySelector('.expert-row-reset').classList.contains('hidden')) errs.push(tag + 'the reset button stays after the reset');
+      if (s.stored() !== wantDef) errs.push(tag + 'the default was not stored: ' + JSON.stringify(s.stored()));
+      if (s.gate) s.gate(false);
+    }
+    // The models button closes the menu and opens the model manager.
+    {
+      const m = document.querySelector('.voice-pop:not(.hidden) .voice-pop-models');
+      if (!m || m.classList.contains('hidden')) errs.push('bvx03: the models button is not shown for the local engine');
+      else {
+        m.click(); await sleep(400);
+        if (document.querySelector('.voice-pop:not(.hidden)')) errs.push('bvx03: the menu stays open after the models button');
+        if (document.getElementById('whisper-models-modal').classList.contains('hidden')) errs.push('bvx03: the models button did not open the model manager');
+      }
     }
 """)
     # The model manager button sits in the engine row, right of the engine choice, only for Whisper.
@@ -220,14 +362,31 @@ def run(browser, tmp):
     if (modal.classList.contains('hidden')) errs.push('bvm02: the click without a model did not open the model window');
     if (/no model|kein Modell/i.test(document.getElementById('toast') ? document.getElementById('toast').textContent : '')) errs.push('bvm02: a notice shows instead of the model window');
 """)
-    # A pulsing dot marks where the text will land from the moment a phrase is handed to the engine
+    # Three small animated dots mark where the text will land from the moment a phrase is handed to the engine
     # until its text, an empty result, an error or the end of the session arrives.
-    failed += ar_probe('bvd01', 'dictation: a dot at the insertion point while a phrase is recognized, gone on every result and end', 'index', '1000x780', '<script>window.__SEED_SETTINGS__ = { ui_flags: { voiceInterim: false } };</script>\n', r"""
+    failed += ar_probe('bvd01', 'dictation: three dots right of the insertion point while a phrase is recognized, gone on every result and end', 'index', '1000x780', '<script>window.__SEED_SETTINGS__ = { ui_flags: { voiceInterim: false } };</script>\n', r"""
     await bootReady();
     const btn = document.getElementById('voice-btn');
     const input = document.getElementById('input');
     const dot = () => document.querySelector('.voice-dot');
-    const dotC = (d) => { const r = d.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+    const dict = await import('./dictation.js');
+    const caret = () => {
+      const b = input.getBoundingClientRect(), p = dict.caretPoint(input, input.selectionStart);
+      return { x: b.left + input.clientLeft + p.x - input.scrollLeft, y: b.top + input.clientTop + p.y - input.scrollTop, h: p.h };
+    };
+    // The dots start at least 6 px right of the caret, sit in the lower part of the line, are three
+    // spans, and stay inside the field's box.
+    const checkDots = (d, tag) => {
+      const r = d.getBoundingClientRect(), c = caret(), b = input.getBoundingClientRect();
+      if (d.children.length !== 3) errs.push('bvd01: ' + tag + ': ' + d.children.length + ' dots instead of three');
+      if (d.children[0] && Math.abs(d.children[0].getBoundingClientRect().width - 4) > 0.5) errs.push('bvd01: ' + tag + ': a dot is not 4 px wide');
+      const first = d.children[0] ? d.children[0].getBoundingClientRect() : r;
+      if (first.left < Math.min(c.x + 6, b.right - r.width) - 0.5) errs.push('bvd01: ' + tag + ': the first dot starts ' + (first.left - c.x) + ' px right of the caret');
+      const cy = r.top + r.height / 2;
+      if (cy < c.y + c.h * 0.5 || cy > c.y + c.h) errs.push('bvd01: ' + tag + ': the dots are not in the lower part of the line: ' + JSON.stringify([cy, c.y, c.h]));
+      if (r.left < b.left || r.right > b.right || r.top < b.top || r.bottom > b.bottom) errs.push('bvd01: ' + tag + ': the dots leave the field: ' + JSON.stringify([r.left, r.right, b.left, b.right]));
+      return first.left - c.x;
+    };
     let token = 0;
     const begin = async (value) => {
       input.value = value;
@@ -245,12 +404,18 @@ def run(browser, tmp):
     await sleep(100);
     const d1 = dot();
     if (!d1) errs.push('bvd01: no dot after the phrase end');
-    const cs = getComputedStyle(input), box = input.getBoundingClientRect();
-    const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2;
-    const wantX = box.left + input.clientLeft + parseFloat(cs.paddingLeft);
-    const wantY = box.top + input.clientTop + parseFloat(cs.paddingTop) + lh / 2;
-    const c1 = (d1 ? dotC(d1) : { x: -999, y: -999 });
-    if (Math.abs(c1.x - wantX) > 4 || Math.abs(c1.y - wantY) > 4) errs.push('bvd01: the dot is not within 4 px of the caret: ' + JSON.stringify([c1, wantX, wantY]));
+    const cs = getComputedStyle(input);
+    let top1 = 0;
+    if (d1) {
+      const gap = checkDots(d1, 'empty field');
+      if (gap > 20) errs.push('bvd01: the dots sit ' + gap + ' px from the caret');
+      top1 = d1.getBoundingClientRect().top - input.getBoundingClientRect().top;
+      // The animation: one after another, and the global reduced-motion rule reaches the spans.
+      const a = [...d1.children].map((s) => getComputedStyle(s));
+      if (!a.every((x) => x.animationName !== 'none')) errs.push('bvd01: the dots are not animated');
+      if (!(parseFloat(a[1].animationDelay) > parseFloat(a[0].animationDelay) && parseFloat(a[2].animationDelay) > parseFloat(a[1].animationDelay))) errs.push('bvd01: the dots are not staggered');
+      if (Math.abs(parseFloat(a[0].animationDuration) - 1.2) > 0.01) errs.push('bvd01: the dot cycle is ' + a[0].animationDuration);
+    }
     // 2. The text arrives: the dot is gone.
     window.__FIRE__('voice-text', { id: 1, token, text: 'hello' });
     await sleep(100);
@@ -264,9 +429,10 @@ def run(browser, tmp):
     const d3 = dot();
     if (!d3) errs.push('bvd01: no dot below existing lines');
     else {
-      const b3 = input.getBoundingClientRect(), c3 = dotC(d3); const rowH = (input.scrollHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)) / 3;
-      const wx = b3.left + input.clientLeft + parseFloat(cs.paddingLeft), wy = b3.top + input.clientTop + parseFloat(cs.paddingTop) - input.scrollTop + 2.5 * rowH;
-      if (Math.abs(c3.x - wx) > 4 || Math.abs(c3.y - wy) > 4) errs.push('bvd01: the dot is not on the third line: ' + JSON.stringify([c3, wx, wy]));
+      checkDots(d3, 'third line');
+      const rowH = (input.scrollHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)) / 3;
+      const dy = (d3.getBoundingClientRect().top - input.getBoundingClientRect().top) + input.scrollTop - top1;
+      if (Math.abs(dy - 2 * rowH) > 4) errs.push('bvd01: the dots are not two lines lower on the third line: ' + JSON.stringify([dy, rowH]));
     }
     // 4. Two phrases waiting: the dot stays until the second one is in.
     window.__FIRE__('voice-phrase-end', { id: 1, token });
@@ -296,7 +462,18 @@ def run(browser, tmp):
     window.__FIRE__('voice-stopped', { id: 1, token, reason: 'manual' });
     await sleep(100);
     if (dot()) errs.push('bvd01: the dot stays after the session ended');
-    // 7. A phrase end of an old session shows nothing.
+    // 7. The caret at the right edge of a full line: the dots are clamped inside the field, not hidden.
+    let full = '';
+    const y0 = dict.caretPoint(input, 0).y;
+    for (let i = 0; i < 400; i++) { full += 'm'; input.value = full; if (dict.caretPoint(input, full.length).y !== y0) { full = full.slice(0, -1); break; } }
+    await begin(full);
+    window.__FIRE__('voice-phrase-end', { id: 1, token });
+    await sleep(100);
+    if (!dot()) errs.push('bvd01: the dots are hidden at the right edge of the field');
+    else checkDots(dot(), 'right edge');
+    window.__FIRE__('voice-stopped', { id: 1, token, reason: 'manual' });
+    await sleep(100);
+    // 8. A phrase end of an old session shows nothing.
     window.__FIRE__('voice-phrase-end', { id: 1, token });
     await sleep(60);
     if (dot()) errs.push('bvd01: a phrase end outside a session shows a dot');

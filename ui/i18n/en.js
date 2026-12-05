@@ -249,7 +249,7 @@ export default {
     tipVoiceInterim: "Shows the recognized text as you speak, replacing it once the sentence is final.",
     tipVoicePunct: "Turns spoken words like “comma” or “new line” into punctuation and line breaks. Say “literal” before a word to type it as is.",
     tipVoiceAutoCaps: "Capitalizes the next word right after a period, question mark, exclamation mark or paragraph break that voice input itself just inserted.",
-    tipVoiceAutoStop: "Ends the session on its own after a few seconds of silence, instead of only at the maximum length below.",
+    tipVoiceAutoStop: "Ends the session on its own after a stretch of silence, instead of only at the maximum length below.",
     tipVoiceSounds: "Plays a short soft sound when the microphone starts listening and another when listening ends, so you always know whether it is recording. Turn it off for meetings.",
     tipVoiceAutoStopSec: "How many seconds of silence end the session.",
     tipVoiceMaxMin: "Hard ceiling on one session's length, however busy it stays.",

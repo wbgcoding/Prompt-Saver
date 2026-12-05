@@ -87,7 +87,7 @@ pub(crate) const UI_VALUE_DEFAULTS: &[(&str, f64)] = &[
     ("recMaxMin", 0.0),
     ("recMaxMb", 50000.0),
     ("recDiscardKeepH", 24.0),
-    ("voiceAutoStopSec", 30.0),
+    ("voiceAutoStopSec", 60.0),
     ("voiceMaxMin", 10.0),
     ("frostedBlur", 4.0),
     ("historyPerPrompt", 20.0),

@@ -248,7 +248,7 @@ export default {
     tipVoiceInterim: "Affiche le texte reconnu pendant que vous parlez, puis le remplace une fois la phrase terminée.",
     tipVoicePunct: "Transforme les mots prononcés comme « virgule » ou « nouvelle ligne » en ponctuation et en sauts de ligne. Dites « littéralement » avant un mot pour le saisir tel quel.",
     tipVoiceAutoCaps: "Met en majuscule le mot suivant juste après un point, un point d'interrogation, un point d'exclamation ou un saut de paragraphe que la saisie vocale vient d'insérer.",
-    tipVoiceAutoStop: "Termine la session d'elle-même après quelques secondes de silence, au lieu de n'attendre que la durée maximale ci-dessous.",
+    tipVoiceAutoStop: "Termine la session d'elle-même après un moment de silence, au lieu de n'attendre que la durée maximale ci-dessous.",
     tipVoiceSounds: "Joue un son bref et doux quand le micro commence à écouter et un autre quand l'écoute s'arrête, pour que vous sachiez toujours si l'enregistrement est en cours. À désactiver par exemple pendant les réunions.",
     tipVoiceAutoStopSec: "Nombre de secondes de silence qui terminent la session.",
     tipVoiceMaxMin: "Limite stricte de la durée d'une session, même si elle reste active.",
