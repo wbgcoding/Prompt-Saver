@@ -115,8 +115,17 @@ Yes. Settings → Export writes one backup file with prompts, views, layouts and
 **Can I script it?**
 Yes. `prompt-saver.exe --help` lists commands to list, copy, add, edit, search, export and import prompts. See [docs/automation.md](docs/automation.md).
 
-**Can I use it at work?**
-Yes, as a tool in your own job or business, free of charge. What is not allowed is making money with the app itself, see the license below.
+**Where is my data stored?**
+Installed, in `%APPDATA%\Prompt-Saver\`. The portable exe keeps it in a folder next to itself. There is no account and no telemetry, and the database is sealed with Windows' per-account encryption.
+
+**Does it update itself?**
+It can check for new versions, but only after you agree on first start, and you can switch the check off in the settings. A downloaded update is compared with a published checksum before it runs, and a missing or wrong checksum blocks the install.
+
+**Do dictation and text recognition stay on my PC?**
+Text recognition uses the Windows recognizer on your PC. Dictation can use the offline Whisper models, which are downloaded once and checked against a pinned hash. The online Microsoft speech recognition is the one exception: it sends your voice to Microsoft, and only after you agree to it.
+
+**How do I reset or uninstall it cleanly?**
+Settings has separate buttons to reset the settings and to delete all data, both with an optional safety backup first. Uninstalling leaves the data folder in place, so delete `%APPDATA%\Prompt-Saver\` yourself if you want everything gone. For the portable version, delete the exe and the data files next to it.
 
 ## Build from source
 
