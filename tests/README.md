@@ -219,7 +219,9 @@ probe is assembled from `walk/w01..w19`, one fragment per surface), `side_window
 (also the seeded expert boot), `boots.py` (single boots; the probe scripts live in `boots_startup.py`, `boots_vault.py`, `boots_grid.py` and `boots_dialogs.py`), `logic.py` (one main-window boot for
 page-logic checks: dialog guards, counters, cooldowns, races, expert-row sync), `logic_focus.py` (one boot per probe: the tag manager handing focus back, the expert menu keeping keyboard focus through a rebuild, a palette-picker drag saving in order with a consistent remap chain) and `findings.py` (the generated findings, spread over `findings_settings.py`, `findings_snip_edit.py`, `findings_snip_close.py` and `findings_snip_tools.py`; the shared screenshot-editor fixtures sit in `findings_snip_common.py`),
 `composer.py` (the composer tool buttons and clear X), `whisper.py` (local dictation probes and the Whisper model manager) and `arprobe.py` (the shared one-boot-per-probe runner of `findings` and `composer`). `python tests/ui/smoke_test.py --only <suite>` runs one suite (repeatable; `main_walk`,
-`side_windows`, `video`, `boots`, `logic`, `logic_focus`, `video_expert`, `composer`, `findings`, `whisper`); without it everything runs.
+`side_windows`, `video`, `boots`, `logic`, `logic_focus`, `video_expert`, `composer`, `findings`, `whisper`, `voice_boot`, `pill_update`, `tile_patch`); without it everything runs.
+
+Suites run three at a time (`--jobs N`, capped at 3; `--jobs 1` keeps one process and the old order of work). Each suite is its own child process with its own temp tree and browsers, below normal priority and hidden, and the parent prints their output in declared order, so the log reads the same as a serial run. `SMOKE_TIMES=1` prints the seconds each suite took to stderr. A run with `SMOKE_MANIFEST` stays serial.
 
 Probe rule: a probe block starts with `// <id>:` and every failure it pushes starts with `<id>:`;
 an id is used by one block only (`<item>` or `<item>-<suffix>`). The entry fails a run that reuses an
