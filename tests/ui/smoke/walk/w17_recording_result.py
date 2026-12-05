@@ -138,13 +138,13 @@ SECTION = """\
       window.__FIRE__('recording-captured', { path: 'C:/fake/raw3.mp4' });
       await sleep(30);
       window.__SMOKE_CALLS__ = [];
-      // 674: the dialog shows Discard, More, Video editor, Save; the rarer actions sit in
+      // 674: the dialog shows Discard, More, Show in Explorer, Video editor, Save; the rarer actions sit in
       // the menu behind More, which opens, closes on Escape without closing the dialog,
       // and closes itself when an item is picked.
       {
         const actionIds = [...document.querySelectorAll('#rec-modal .modal-actions button')].map((b) => b.id).join(',');
-        if (actionIds !== 'rec-modal-discard,rec-modal-more,rec-modal-edit,rec-modal-save') out.errors.push('674: the recording dialog actions are ' + actionIds);
-        // The folder row is a link button that reveals the held file, with the Windows path as tooltip.
+        if (actionIds !== 'rec-modal-discard,rec-modal-more,rec-modal-folder,rec-modal-edit,rec-modal-save') out.errors.push('674: the recording dialog actions are ' + actionIds);
+        // The folder button sits in the action row and reveals the held file, with the Windows path as tooltip; no row of its own is left.
         const showLink = document.getElementById('rec-modal-folder');
         if (!showLink || showLink.tagName !== 'BUTTON' || showLink.disabled) out.errors.push('401: the result lacks an enabled Show in Explorer button');
         else {
@@ -156,6 +156,7 @@ SECTION = """\
           const reveal = window.__SMOKE_ARGS__.find((c) => c[0] === 'reveal_export_output');
           if (!reveal || !reveal[1] || reveal[1].path !== 'C:/fake/raw3.mp4') out.errors.push('401: Show in Explorer did not reveal the pending file');
         }
+        if (document.getElementById('rec-modal-folder-row')) out.errors.push('401: the Show in Explorer line above the action row is back');
         const morePop = document.getElementById('rec-modal-more-pop');
         const moreBtn = document.getElementById('rec-modal-more');
         if (!morePop.classList.contains('hidden')) out.errors.push('674: the More menu is open before it was asked for');

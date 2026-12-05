@@ -193,10 +193,9 @@ select.modal-input { padding-right: 30px; }
 #rec-modal .modal-actions { flex-wrap: wrap; }
 #rec-modal-discard { margin-right: auto; }
 
-/* The recording result window's folder line, above the action row. */
-.rec-modal-folder-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; }
-.rec-modal-folder-link { background: none; border: 0; padding: 0; font: inherit; font-size: 0.85714286rem; color: var(--accent, inherit); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
-.rec-modal-folder-link:disabled { opacity: 0.5; cursor: default; text-decoration: none; }
+/* Show in Explorer sits in the action row like its neighbours, with a folder icon. */
+.rec-modal-folder-btn { display: inline-flex; align-items: center; gap: 6px; }
+.rec-modal-folder-btn > svg { display: block; flex: 0 0 auto; }
 
 /* Image preview inside the save/edit modal */
 .modal-img-wrap { display: flex; flex-direction: column; gap: 8px; }

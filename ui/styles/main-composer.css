@@ -857,6 +857,9 @@ body:not(.flag-quickGrid) .header-actions > .header-sep:first-of-type { display:
   border: 1px solid var(--border);
   object-fit: contain;
 }
+/* The recording result has no extra folder line above its action row, so its preview may
+   be taller than the shared cap by that line's height. */
+#rec-modal .snip-preview { max-height: min(var(--snip-preview-vh, 74vh), calc(88vh - 176px)); }
 /* Two-line question under the preview. */
 .snip-question { margin: 0; text-align: center; line-height: 1.5; }
 .snip-question span { display: block; }

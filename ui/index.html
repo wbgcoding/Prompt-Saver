@@ -1216,14 +1216,15 @@
         <pre id="rec-modal-error-raw"></pre>
         <button id="rec-modal-error-copy" class="ghost-btn" type="button" data-i18n="copy">Copy</button>
       </details>
-      <!-- Preselected with the recordingDir expert setting; "Change…"
-           here updates that same setting -- one place, not a second hidden one. -->
-      <div id="rec-modal-folder-row" class="rec-modal-folder-row">
-        <button id="rec-modal-folder" class="rec-modal-folder-link" type="button" data-i18n="showInExplorer">Show in Explorer</button>
-      </div>
+      <!-- Show in Explorer reveals the held file; "Change save folder…" in the More menu
+           updates the recordingDir expert setting -- one place, not a second hidden one. -->
       <div class="modal-actions">
         <button id="rec-modal-discard" class="ghost-btn" data-i18n="recDiscard">Discard</button>
         <button id="rec-modal-more" class="ghost-btn" type="button" data-i18n="recMore" aria-haspopup="menu" aria-expanded="false">More…</button>
+        <button id="rec-modal-folder" class="ghost-btn rec-modal-folder-btn" type="button">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.2l2 2.4h8.8A1.5 1.5 0 0 1 21 8.9v9.6a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5Z"/></svg>
+          <span data-i18n="showInExplorer">Show in Explorer</span>
+        </button>
         <button id="rec-modal-edit" class="ghost-btn" type="button" data-i18n="recEdit">Video editor</button>
         <button id="rec-modal-save" class="primary-btn" data-i18n="recSave">Save</button>
       </div>
