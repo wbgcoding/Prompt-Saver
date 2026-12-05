@@ -51,10 +51,13 @@ export function rowResetBtn(kind, key, after) {
 // Re-checks one row's changed-from-default state and flips its already-built
 // reset button in place: no menu rebuild, so scroll position/focus survive.
 // A no-op if that row isn't on screen right now (row list is filtered, or a
-// renderExpert() elsewhere already replaced it), which is fine either way.
+// renderExpert() elsewhere already replaced it), which is fine either way. Every copy of the row
+// is flipped: the expert menu and the dictation quick menu can hold the same key at once.
 export function syncRowReset(kind, key) {
-  const btn = document.querySelector(`.expert-row-reset[data-expert-kind="${kind}"][data-expert-key="${key}"]`);
-  if (btn) btn.classList.toggle("hidden", !isRowChanged(kind, key));
+  const changed = isRowChanged(kind, key);
+  for (const btn of document.querySelectorAll(`.expert-row-reset[data-expert-kind="${kind}"][data-expert-key="${key}"]`)) {
+    btn.classList.toggle("hidden", !changed);
+  }
 }
 // What a flag write owes beyond the write itself, shared by the row's switch, the per-row reset
 // and the category reset: the message for a refused write and the offer to
@@ -123,7 +126,9 @@ export async function resetOneExpertValue(kind, key, after) {
   if (after) after(); else renderExpert();
 }
 
-export function flagRow(key) {
+// `after` is handed to the row's reset button: a menu outside the expert menu (the dictation quick
+// menu) redraws itself there instead of the expert menu.
+export function flagRow(key, after) {
   const row = document.createElement("label");
   row.className = "field switch-field";
   row.dataset.settingRow = key; // same jump-to-setting hook as valueRow
@@ -175,14 +180,14 @@ export function flagRow(key) {
     // "only changed" must recompute after every flag, not just gating ones: the row set depends on
     // this flag's own value.
     if (GATING_FLAGS.has(key) || expertOnlyChanged) renderExpert();
-    else syncRowReset("flags", key); // reset icon must not wait for an unrelated rebuild
+    syncRowReset("flags", key); // reset icon must not wait for an unrelated rebuild, nor stay stale in a second menu
     renderViews();
     // Only these flags change what a tile contains; the rest are body classes,
     // so a full grid rebuild (and its flash) is unnecessary.
     if (TILE_DOM_FLAGS.has(key)) await renderGrid(true);
     else fitAllTiles();
   });
-  const resetBtn = rowResetBtn("flags", key);
+  const resetBtn = rowResetBtn("flags", key, after);
   if (resetBtn) row.append(resetBtn);
   row.append(input);
   return row;
@@ -237,7 +242,7 @@ export async function commitValue(key, value) {
   // An off-at-zero value that crossed zero opens or closes the rows gated on it.
   const crossedZero = EXPERT_VALUES[key]?.offAtZero && wasOn !== (val(key) > 0);
   if (failed || expertOnlyChanged || crossedZero) renderExpert();
-  else syncRowReset("values", key); // reset icon must not wait for an unrelated rebuild
+  syncRowReset("values", key); // reset icon must not wait for an unrelated rebuild, nor stay stale in a second menu
 }
 
 // Config unit abbreviation to the Intl unit it stands for.
@@ -262,7 +267,7 @@ export function formatValue(cfg, v) {
   return `${v}${cfg.unit && !/^[%×]$|^\//.test(cfg.unit) ? " " : ""}${cfg.unit}`;
 }
 
-export function valueRow(key) {
+export function valueRow(key, after) {
   const cfg = EXPERT_VALUES[key];
   const fmt = (v) => formatValue(cfg, v);
   const row = document.createElement("div");
@@ -280,7 +285,7 @@ export function valueRow(key) {
   if (cfg.input) {
     const right2 = document.createElement("span");
     right2.className = "value-head-right";
-    const resetBtn2 = rowResetBtn("values", key);
+    const resetBtn2 = rowResetBtn("values", key, after);
     if (resetBtn2) right2.append(resetBtn2);
     head.append(span, right2);
     const input = document.createElement("input");
@@ -354,7 +359,7 @@ export function valueRow(key) {
   const right = document.createElement("span");
   right.className = "value-head-right";
   right.append(out);
-  const resetBtn = rowResetBtn("values", key);
+  const resetBtn = rowResetBtn("values", key, after);
   if (resetBtn) right.append(resetBtn);
   head.append(span, right);
   row.append(head, slider);
@@ -469,7 +474,7 @@ export function selectRow(key) {
 }
 
 // A plain value/font dropdown (no custom entry), like the settings selects.
-export function dropdownRow(key) {
+export function dropdownRow(key, after) {
   const cfg = EXPERT_DROPDOWNS[key];
   const row = document.createElement("div");
   row.className = "field value-field expert-dropdown-row"; // label left of the dropdown
@@ -480,7 +485,7 @@ export function dropdownRow(key) {
   const span = document.createElement("span");
   span.textContent = t(cfg.label);
   head.appendChild(span);
-  const resetBtn = rowResetBtn("dropdowns", key);
+  const resetBtn = rowResetBtn("dropdowns", key, after);
   if (resetBtn) head.appendChild(resetBtn);
   const sel = document.createElement("select");
   sel.className = "modal-input expert-select";
@@ -509,7 +514,7 @@ export function dropdownRow(key) {
       for (const el of document.querySelectorAll('[data-setting-row="voiceMic"], .voice-pop-models')) el.classList.toggle("hidden", cfg.get() !== "whisper");
     }
     if (expertOnlyChanged) renderExpert();
-    else syncRowReset("dropdowns", key); // reset icon must not wait for an unrelated rebuild
+    syncRowReset("dropdowns", key); // reset icon must not wait for an unrelated rebuild, nor stay stale in a second menu
   });
   attachSelectPicker(sel); // themed popup instead of the native OS dropdown
   row.append(head, sel);

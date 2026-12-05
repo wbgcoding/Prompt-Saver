@@ -163,6 +163,148 @@ def run(browser, tmp):
       if (i.width < 14 || i.height < 14) errs.push('bvr01: the reset icon is only ' + i.width + 'x' + i.height);
     }
 """)
+    # The per-row reset buttons of the quick menu act on the menu itself: the control shows the
+    # default again and the button hides, whether or not the expert menu holds the same rows.
+    reset_body = r"""
+    await bootReady();
+    const core = await import('./core.js');
+    const cfgm = await import('./expertConfig.js');
+    const rowsm = await import('./expertMenuRows.js');
+    const rowOf = (k) => document.querySelector('.voice-pop:not(.hidden) [data-setting-row="' + k + '"]');
+    const fire = (el, type) => el.dispatchEvent(new Event(type, { bubbles: true }));
+    const esc = async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(250); };
+    const open = async () => { document.getElementById('voice-btn').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); await sleep(400); };
+    const resetOf = (k) => { const r = rowOf(k); return r && r.querySelector('.expert-row-reset'); };
+    if (%(expert)s) {
+      document.getElementById('gear').click(); await sleep(300);
+      document.getElementById('expert-open').click(); await sleep(400);
+      const find = () => document.querySelector('#expert-flags [data-setting-row="voiceInsert"]');
+      for (const tab of document.querySelectorAll('#expert-tabs-bar .expert-tab')) { if (find()) break; tab.click(); await sleep(150); }
+      if (!find()) errs.push('bvx: fixture: the expert menu does not hold the voice rows');
+      await esc();
+      await esc();
+      if (!find()) errs.push('bvx: fixture: the expert rows are gone after closing the expert menu');
+    }
+    await open();
+    if (!rowOf('voiceInsert')) { errs.push('bvx: no quick menu'); return; }
+    // A value row: slider and readout fall back to the default, the button hides.
+    const cfg = cfgm.EXPERT_VALUES.voiceAutoStopSec;
+    {
+      const slider = rowOf('voiceAutoStopSec').querySelector('input[type=range]');
+      slider.value = cfg.stops.indexOf(120);
+      fire(slider, 'input'); fire(slider, 'change'); await sleep(300);
+      if (resetOf('voiceAutoStopSec').classList.contains('hidden')) errs.push('bvx: no reset button after the pause value changed');
+      resetOf('voiceAutoStopSec').click(); await sleep(400);
+      const out = rowOf('voiceAutoStopSec').querySelector('.value-out').textContent;
+      if (out !== rowsm.formatValue(cfg, cfg.def)) errs.push('bvx: the pause readout stays ' + JSON.stringify(out) + ' after the reset');
+      if (cfg.stops[Number(rowOf('voiceAutoStopSec').querySelector('input[type=range]').value)] !== cfg.def) errs.push('bvx: the pause slider does not return to its default');
+      if (!resetOf('voiceAutoStopSec').classList.contains('hidden')) errs.push('bvx: the pause reset button stays visible after the reset');
+      if (core.settings.ui_values.voiceAutoStopSec !== cfg.def) errs.push('bvx: the pause default was not stored');
+    }
+    // A switch row.
+    {
+      const def = core.shipsOn('voicePunct');
+      rowOf('voicePunct').querySelector('input').click(); await sleep(300);
+      if (resetOf('voicePunct').classList.contains('hidden')) errs.push('bvx: no reset button after the punctuation switch changed');
+      resetOf('voicePunct').click(); await sleep(400);
+      if (rowOf('voicePunct').querySelector('input').checked !== def) errs.push('bvx: the punctuation switch does not return to its default');
+      if (!resetOf('voicePunct').classList.contains('hidden')) errs.push('bvx: the punctuation reset button stays visible after the reset');
+    }
+    // A dropdown row.
+    {
+      const s = rowOf('voiceInsert').querySelector('select');
+      s.value = 'end'; fire(s, 'change'); await sleep(300);
+      if (resetOf('voiceInsert').classList.contains('hidden')) errs.push('bvx: no reset button after the insert mode changed');
+      const before = document.querySelector('.voice-pop').getBoundingClientRect();
+      resetOf('voiceInsert').focus(); resetOf('voiceInsert').click(); await sleep(400);
+      const after = document.querySelector('.voice-pop').getBoundingClientRect();
+      if (Math.abs(after.left - before.left) > 1 || Math.abs(after.top - before.top) > 1) errs.push('bvx: the menu moved after a reset');
+      if (!rowOf('voiceInsert').contains(document.activeElement)) errs.push('bvx: the focus did not return to the reset row');
+      if (rowOf('voiceInsert').querySelector('select').value !== 'caret') errs.push('bvx: the insert mode does not return to its default');
+      if (!resetOf('voiceInsert').classList.contains('hidden')) errs.push('bvx: the insert reset button stays visible after the reset');
+    }
+"""
+    seed_voice = '<script>window.__SEED_SETTINGS__ = { ui_flags: { voice: true, voiceAutoStop: true }, ui_texts: { voiceEngine: "whisper" } };</script>\n'
+    failed += ar_probe('bvx01', 'dictation menu: the reset buttons restore the default in the menu itself', 'index', '1000x780', seed_voice, reset_body % {'expert': 'false'})
+    failed += ar_probe('bvx02', 'dictation menu: the reset buttons work while the expert menu holds the same rows', 'index', '1000x780', seed_voice, reset_body % {'expert': 'true'})
+    # Every control of the quick menu once: change lands in the settings and shows in the menu
+    # and the expert menu after reopening; the reset brings the default back and hides its button.
+    failed += ar_probe('bvx03', 'dictation menu: every control writes its setting and resets', 'index', '1000x780', seed_voice, r"""
+    await bootReady();
+    const core = await import('./core.js');
+    const cfgm = await import('./expertConfig.js');
+    const rowsm = await import('./expertMenuRows.js');
+    const xm = await import('./expertMenu.js');
+    const rowOf = (k) => document.querySelector('.voice-pop:not(.hidden) [data-setting-row="' + k + '"]');
+    const fire = (el, type) => el.dispatchEvent(new Event(type, { bubbles: true }));
+    const esc = async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(250); };
+    const open = async () => { document.getElementById('voice-btn').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); await sleep(400); };
+    const expertRow = async (k) => {
+      xm.renderExpert();
+      const find = () => document.querySelector('#expert-flags [data-setting-row="' + k + '"]');
+      for (const tab of document.querySelectorAll('#expert-tabs-bar .expert-tab')) { if (find()) break; tab.click(); await sleep(120); }
+      return find();
+    };
+    const cfg = cfgm.EXPERT_VALUES.voiceAutoStopSec;
+    const dd = (k, text, to, def, gate) => ({
+      k, apply: (row) => { const s = row.querySelector('select'); s.value = to; fire(s, 'change'); },
+      read: (row) => row.querySelector('select').value, changed: to, def,
+      stored: () => core.settings.ui_texts[text], gate });
+    const sw = (k, gate) => ({
+      k, apply: (row) => row.querySelector('input').click(),
+      read: (row) => row.querySelector('input').checked, changed: !core.shipsOn(k), def: core.shipsOn(k),
+      stored: () => core.settings.ui_flags[k], gate });
+    const hiddenIs = (k, want, what) => { const r = rowOf(k); if (!r || r.classList.contains('hidden') !== want) errs.push('bvx03: ' + what); };
+    const specs = [
+      dd('voiceEngine', 'voiceEngine', 'windows', 'whisper', (changed) => {
+        hiddenIs('voiceMic', changed, 'the microphone row ' + (changed ? 'stays' : 'does not come back') + ' after the engine ' + (changed ? 'change' : 'reset'));
+        const m = document.querySelector('.voice-pop:not(.hidden) .voice-pop-models');
+        if (!m || m.classList.contains('hidden') !== changed) errs.push('bvx03: the models button does not follow the engine');
+      }),
+      dd('voiceMic', 'voiceMic', 'mic-b', ''),
+      dd('voiceLang', 'voiceLang', 'de-DE', 'auto'),
+      dd('voiceInsert', 'voiceInsert', 'end', 'caret'),
+      sw('voiceAutoStop', () => hiddenIs('voiceAutoStopSec', !core.flag('voiceAutoStop'), 'the seconds row does not follow the auto-stop switch')),
+      sw('voicePunct'), sw('voiceInterim'), sw('voiceSounds'),
+      { k: 'voiceAutoStopSec',
+        apply: (row) => { const s = row.querySelector('input[type=range]'); s.value = cfg.stops.indexOf(120); fire(s, 'input'); fire(s, 'change'); },
+        read: (row) => row.querySelector('.value-out').textContent, changed: rowsm.formatValue(cfg, 120), def: rowsm.formatValue(cfg, cfg.def),
+        stored: () => core.settings.ui_values.voiceAutoStopSec, storedChanged: 120, storedDef: cfg.def },
+    ];
+    await open();
+    // The seconds row needs the auto-stop switch on: seeded on, restored after its own audit.
+    for (const s of specs) {
+      if (s.k === 'voiceAutoStopSec' && !core.flag('voiceAutoStop')) { rowOf('voiceAutoStop').querySelector('input').click(); await sleep(300); }
+      const tag = 'bvx03: ' + s.k + ': ';
+      const wantChanged = 'storedChanged' in s ? s.storedChanged : s.changed;
+      const wantDef = 'storedDef' in s ? s.storedDef : s.def;
+      s.apply(rowOf(s.k)); await sleep(350);
+      if (s.stored() !== wantChanged) errs.push(tag + 'the change did not reach the settings: ' + JSON.stringify(s.stored()));
+      if (s.gate) s.gate(true);
+      const btn = rowOf(s.k).querySelector('.expert-row-reset');
+      if (!btn || btn.classList.contains('hidden')) errs.push(tag + 'no reset button after the change');
+      await esc(); await open();
+      if (s.read(rowOf(s.k)) !== s.changed) errs.push(tag + 'the reopened menu shows ' + JSON.stringify(s.read(rowOf(s.k))));
+      const er = await expertRow(s.k);
+      if (!er || s.read(er) !== s.changed) errs.push(tag + 'the expert menu shows ' + JSON.stringify(er && s.read(er)));
+      await esc(); await open();
+      rowOf(s.k).querySelector('.expert-row-reset').click(); await sleep(450);
+      if (s.read(rowOf(s.k)) !== s.def) errs.push(tag + 'the reset leaves ' + JSON.stringify(s.read(rowOf(s.k))));
+      if (!rowOf(s.k).querySelector('.expert-row-reset').classList.contains('hidden')) errs.push(tag + 'the reset button stays after the reset');
+      if (s.stored() !== wantDef) errs.push(tag + 'the default was not stored: ' + JSON.stringify(s.stored()));
+      if (s.gate) s.gate(false);
+    }
+    // The models button closes the menu and opens the model manager.
+    {
+      const m = document.querySelector('.voice-pop:not(.hidden) .voice-pop-models');
+      if (!m || m.classList.contains('hidden')) errs.push('bvx03: the models button is not shown for the local engine');
+      else {
+        m.click(); await sleep(400);
+        if (document.querySelector('.voice-pop:not(.hidden)')) errs.push('bvx03: the menu stays open after the models button');
+        if (document.getElementById('whisper-models-modal').classList.contains('hidden')) errs.push('bvx03: the models button did not open the model manager');
+      }
+    }
+""")
     # The model manager button sits in the engine row, right of the engine choice, only for Whisper.
     failed += ar_probe('bvm01', 'dictation menu: a Models button right of the engine choice opens the model manager', 'index', '880x600', '<script>window.__SEED_SETTINGS__ = { ui_flags: { voice: true }, ui_texts: { voiceEngine: "whisper" } };</script>\n', r"""
     await bootReady();

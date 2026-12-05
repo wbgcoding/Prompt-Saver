@@ -593,10 +593,9 @@ function syncVoicePopGate() {
   voicePop.querySelector('[data-setting-row="voiceMic"]')?.classList.toggle("hidden", !whisper);
   voicePop.querySelector(".voice-pop-models")?.classList.toggle("hidden", !whisper);
 }
-function openVoicePop(anchorEl) {
-  if (!flag("voice")) return;
-  // The popover's dropdowns need the device and language lists: open it once they are in.
-  if (!voiceInfoReady) { ensureVoiceInfo().then(() => openVoicePop(anchorEl)); return; }
+// Fills the menu with its rows. The rows' reset buttons redraw the menu itself (not the expert
+// menu), so the control shows the default and the button hides at once.
+function fillVoicePop() {
   voicePop.innerHTML = "";
   const title = document.createElement("div");
   title.className = "voice-pop-title";
@@ -609,7 +608,7 @@ function openVoicePop(anchorEl) {
   models.textContent = t("whisperModelsShort");
   models.title = t("whisperModels");
   models.addEventListener("click", () => { closeVoicePop(); openWhisperModels(); });
-  const engineRow = dropdownRow("voiceEngine");
+  const engineRow = dropdownRow("voiceEngine", rebuildVoicePop);
   const engineSelect = engineRow.querySelector("select");
   const engineLine = document.createElement("div");
   engineLine.className = "voice-pop-engine-line";
@@ -617,12 +616,32 @@ function openVoicePop(anchorEl) {
   engineLine.append(engineSelect, models);
   voicePop.append(
     title,
-    engineRow, dropdownRow("voiceMic"),
-    dropdownRow("voiceLang"), dropdownRow("voiceInsert"),
-    flagRow("voiceAutoStop"), valueRow("voiceAutoStopSec"),
-    flagRow("voicePunct"), flagRow("voiceInterim"), flagRow("voiceSounds"),
+    engineRow, dropdownRow("voiceMic", rebuildVoicePop),
+    dropdownRow("voiceLang", rebuildVoicePop), dropdownRow("voiceInsert", rebuildVoicePop),
+    flagRow("voiceAutoStop", rebuildVoicePop), valueRow("voiceAutoStopSec", rebuildVoicePop),
+    flagRow("voicePunct", rebuildVoicePop), flagRow("voiceInterim", rebuildVoicePop), flagRow("voiceSounds", rebuildVoicePop),
   );
   syncVoicePopGate();
+}
+// Redraws the rows in place after a reset: same anchor, same position, scroll kept, and the
+// focus goes back to the control of the row it was in.
+function rebuildVoicePop() {
+  if (voicePop.classList.contains("hidden")) return;
+  const active = voicePop.contains(document.activeElement) ? document.activeElement : null;
+  const key = active?.closest("[data-setting-row]")?.dataset.settingRow;
+  const scroll = voicePop.scrollTop;
+  fillVoicePop();
+  voicePop.scrollTop = scroll;
+  if (key) {
+    const row = [...voicePop.querySelectorAll("[data-setting-row]")].find((r) => r.dataset.settingRow === key);
+    row?.querySelector("select, input")?.focus();
+  }
+}
+function openVoicePop(anchorEl) {
+  if (!flag("voice")) return;
+  // The popover's dropdowns need the device and language lists: open it once they are in.
+  if (!voiceInfoReady) { ensureVoiceInfo().then(() => openVoicePop(anchorEl)); return; }
+  fillVoicePop();
   placePopover(voicePop, anchorEl.getBoundingClientRect());
   voicePop.querySelector("select")?.focus();
 }
