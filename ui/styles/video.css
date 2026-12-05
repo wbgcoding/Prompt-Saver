@@ -356,22 +356,38 @@ body.video-body {
 .ve-original-badge.ve-badge-off { visibility: hidden; }
 
 /* ---- side panel ---- */
-.ve-tabs { display: flex; gap: 4px; padding: 8px 10px 0; flex: 0 0 auto; }
-.ve-tab {
-  flex: 1 1 0;
-  padding: 6px 8px;
+/* The three tabs form one segmented control: a rounded track, the active tab a filled pill inside it. */
+.ve-tabs {
+  display: flex;
+  gap: 2px;
+  margin: 10px 10px 0;
+  padding: 3px;
   border: 1px solid var(--border);
-  border-radius: 6px 6px 0 0;
+  border-radius: 999px;
+  background: var(--surface-2);
+  flex: 0 0 auto;
+}
+.ve-tab {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
   background: transparent;
   color: var(--fg);
   font: inherit;
   font-size: 0.89285714rem;
   font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   cursor: pointer;
   transition: background var(--transition), color var(--transition), border-color var(--transition);
 }
 .ve-tab:hover { border-color: var(--accent); }
+.ve-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .ve-tab.active { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--accent-fg); }
+.ve-tab.active:focus-visible { outline-color: var(--fg); }
 .ve-panels { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 10px; }
 .ve-panel { display: flex; flex-direction: column; gap: 10px; }
 .ve-h { margin: 6px 0 0; font-size: 0.85714286rem; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase; color: var(--muted); }
@@ -551,4 +567,6 @@ button.ve-op-label:focus-visible { outline: 2px solid var(--accent); outline-off
   .ve-timeline:focus-visible { outline: 2px solid Highlight; box-shadow: none; }
   .ve-tab.active, .ve-step.sel, .ve-help-tab.active, .ve-tools .icon-btn.active { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
   .ve-ov-row.sel { outline: 2px solid Highlight; outline-offset: -2px; }
+  .ve-tabs { border-color: ButtonText; }
+  .ve-tab:focus-visible, .ve-tab.active:focus-visible { outline: 2px solid CanvasText; outline-offset: 1px; }
 }
