@@ -15,7 +15,7 @@ import { renderExpert } from "./expertMenu.js";
 import { syncRowReset } from "./expertMenuRows.js";
 import { captureUi } from "./captureUi.js";
 import { closeLangsModal } from "./dictation.js";
-import { applySyncDir, assignCurrentDataDir, cameraDevicesCache, confirmSyncFolderChoice, currentDataDir, defaultRecordingDir, defaultScreenshotDir, defaultSyncDir, micDevicesCache, ocrLangsCache, primeCaptureSettings, refreshDataDirLock, setDirText, syncBannerStack, voiceLangsCache, voiceSupport, whisperCatalogCache } from "./expertMenuLive.js";
+import { applySyncDir, assignCurrentDataDir, cameraDevicesCache, confirmSyncFolderChoice, currentDataDir, deferVoiceSupport, defaultRecordingDir, defaultScreenshotDir, defaultSyncDir, micDevicesCache, ocrLangsCache, primeCaptureSettings, refreshDataDirLock, setDirText, syncBannerStack, voiceLangsCache, voiceSupport, whisperCatalogCache } from "./expertMenuLive.js";
 
 
 // Write one ui_texts entry optimistically and put the previous value back when the store refuses
@@ -116,7 +116,7 @@ export const EXPERT_DROPDOWNS = {
     },
   },
   // Which microphone to capture for recAudioMic. Options are fetched once
-  // from list_mic_devices() at startup (micDevicesCache, near the recording
+  // from list_mic_devices() on first use (micDevicesCache, near the recording
   // wiring below); empty string = the system default capture device.
   recMicDevice: {
     label: "valRecMicDevice",
@@ -189,7 +189,7 @@ export const EXPERT_DROPDOWNS = {
   screenshotFormat: enumDropdown("screenshotFormat", "valScreenshotFormat",
     [["png", "optScreenshotFormatPng"], ["jpeg", "optScreenshotFormatJpeg"], ["webp", "optScreenshotFormatWebp"],
       ["bmp", "optScreenshotFormatBmp"]], "png", "screenshot", normScreenshotFormat),
-  // Same pattern as ocrLang: fetched once from voice_languages() at startup (voiceLangsCache),
+  // Same pattern as ocrLang: fetched once from voice_languages() on first use (voiceLangsCache),
   // "Automatic" first, a trailing entry opens the shared language-pack dialog instead of being stored.
   voiceLang: {
     label: "valVoiceLang",
@@ -267,6 +267,7 @@ export function applyFlags() {
   // Not a setting: a runtime fact from voice_support(). A Windows build
   // with no speech engine at all must hide the button regardless of the flag.
   document.body.classList.toggle("no-voice-engine", !voiceSupport.supported);
+  if (flag("voice")) deferVoiceSupport(); // the button is visible: learn after the first paint whether it can work
   autoGrow(inputEl); // a flag flip shows or hides composer tool buttons
   refreshCustomThemes(); // The feature may have just been switched on or off
   // Flags that change .tile-name metrics via CSS have no apply* path, so a cached fit size from

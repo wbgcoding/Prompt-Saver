@@ -5,7 +5,7 @@ import { errMessage } from "./errors.js";
 import { fmtBytes } from "./floatShared.js";
 import { openCaptureManager } from "./captureUi.js";
 import { renderExpert } from "./expertMenu.js";
-import { EXPERT_PATHS } from "./expertMenuRegistry.js";
+import { applyFlags, EXPERT_PATHS } from "./expertMenuRegistry.js";
 import { rowResetBtn, withTip } from "./expertMenuRows.js";
 
 // A `--demo` / `--demo-off` start that was refused leaves the app in the other mode; the page
@@ -35,7 +35,7 @@ export function assignDefaultSyncDir(v) { defaultSyncDir = v; }
 export let defaultRecordingDir = "";
 export let ocrLangsCache = []; // [{tag, label}], fetched once at startup (init())
 export function assignOcrLangsCache(v) { ocrLangsCache = v; }
-export let micDevicesCache = []; // [{id, name}], fetched once at startup (init())
+export let micDevicesCache = []; // [{id, name}], fetched on first use (ensureVoiceInfo)
 export function assignMicDevicesCache(v) { micDevicesCache = v; }
 export let cameraDevicesCache = []; // [{id, name}], fetched once at startup (init())
 let captureSettingsPrimed = false;
@@ -74,14 +74,60 @@ export function ensureFfmpegStatusChecked() {
     // the probe again at once, an endless loop of failing calls.
     .catch(() => { ffmpegAvailable = null; ffmpegChecking = false; });
 }
-export let whisperCatalogCache = null; // whisper_catalog()'s answer, fetched at startup and on every open of the model manager
+export let whisperCatalogCache = null; // whisper_catalog()'s answer, fetched on first use (ensureVoiceInfo) and on every open of the model manager
 export function assignWhisperCatalogCache(v) { whisperCatalogCache = v; }
-export let voiceLangsCache = []; // [{tag, label}], fetched once at startup (init())
+export let voiceLangsCache = []; // [{tag, label}], fetched on first use (ensureVoiceInfo)
 export function assignVoiceLangsCache(v) { voiceLangsCache = v; }
 // voice_support()'s answer, optimistic before it resolves (this app is
 // Windows-only, so an unsupported machine is the rare case, not the default).
 export let voiceSupport = { supported: true, engine: "", langs: [], needs_online: false };
 export function assignVoiceSupport(v) { voiceSupport = v; }
+// Voice and microphone facts the expert menu and the dictation popover list. Not asked at boot:
+// the device enumeration runs on the main thread and the catalog lists the model folder, for
+// dialogs that may never open. The first caller that needs them starts the fetch; later callers
+// share it, and an open expert menu repaints once the answers are in.
+let voiceInfoPromise = null;
+export let voiceInfoReady = false;
+export function ensureVoiceInfo() {
+  if (voiceInfoPromise) return voiceInfoPromise;
+  const settle = (call, apply) => invoke(call).then(apply).catch(() => {});
+  voiceInfoPromise = Promise.all([
+    settle("list_mic_devices", (devs) => { assignMicDevicesCache(devs || []); }),
+    settle("whisper_catalog", (cat) => { assignWhisperCatalogCache(cat); }),
+    settle("voice_languages", (langs) => { assignVoiceLangsCache(langs || []); }),
+    ensureVoiceSupport(),
+  ]).then(() => {
+    voiceInfoReady = true;
+    if ($("settings-expert").classList.contains("hidden")) return;
+    // The repaint replaces every row; a row a settings search just flashed keeps its flash.
+    const flashed = [...document.querySelectorAll("#settings-expert .settings-search-hit")].map((el) => el.dataset.settingRow);
+    renderExpert();
+    for (const key of flashed) {
+      const el = document.querySelector(`#settings-expert [data-setting-row="${key}"]`);
+      if (!el) continue;
+      el.classList.add("settings-search-hit");
+      setTimeout(() => el.classList.remove("settings-search-hit"), 1200);
+    }
+  });
+  return voiceInfoPromise;
+}
+// Re-applies the flags once voice_support() resolves, so no-voice-engine reflects reality (the
+// optimistic default above assumes support until this says otherwise). Needed as soon as the
+// voice button is visible, so it also runs on its own after the first paint while voice is on.
+let voiceSupportPromise = null;
+export function ensureVoiceSupport() {
+  if (voiceSupportPromise) return voiceSupportPromise;
+  voiceSupportPromise = invoke("voice_support")
+    .then((s) => { if (s) { assignVoiceSupport(s); applyFlags(); } })
+    .catch(() => {});
+  return voiceSupportPromise;
+}
+export function deferVoiceSupport() {
+  if (voiceSupportPromise) return;
+  const run = () => { ensureVoiceSupport(); };
+  if (typeof requestIdleCallback === "function") requestIdleCallback(run, { timeout: 3000 });
+  else setTimeout(run, 1500);
+}
 // Whether the backend still manages to seal everything it writes. Read once at startup and
 // pushed by the "store-unsealed" event if it changes; assumed true until the backend says
 // otherwise, so a failed call never invents a warning.

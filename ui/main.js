@@ -19,7 +19,7 @@ import { bindHotkeys } from "./hotkeys.js";
 import { bindAbout } from "./about.js";
 import { currentSettingsPage, showSettingsPage, bindExpertMenu, renderExpert } from "./expertMenu.js";
 import { applyFlags } from "./expertMenuRegistry.js";
-import { assignCurrentDataDir, assignDefaultSyncDir, assignMicDevicesCache, assignPersistFailures, assignSettingsWriteFailed, assignStoreSealed, assignVoiceLangsCache, assignWhisperCatalogCache, assignVoiceSupport, dataDirLockStatus, persistFailureAdd, persistFailureClear, persistFailures, refreshDataDirLock, refreshSettingsLocked, settingsWriteFailed, watchDemoLaunchNotice, storeSealed, warnDataDirSyncFolder } from "./expertMenuLive.js";
+import { assignCurrentDataDir, assignDefaultSyncDir, assignPersistFailures, assignSettingsWriteFailed, assignStoreSealed, dataDirLockStatus, persistFailureAdd, persistFailureClear, persistFailures, refreshDataDirLock, refreshSettingsLocked, settingsWriteFailed, watchDemoLaunchNotice, storeSealed, warnDataDirSyncFolder } from "./expertMenuLive.js";
 import { bindManagement, bindStats, closeCompareView, wireManagement } from "./management.js";
 import { closeWhisperModels } from "./whisperModels.js";
 import { bindDictation, closeLangsModal, closeVoicePop, voicePop, wireDictation } from "./dictation.js";
@@ -541,13 +541,8 @@ async function init() {
       if (!$("settings-expert").classList.contains("hidden")) renderExpert();
     }).catch(() => {});
     invoke("default_sync_dir").then((d) => { assignDefaultSyncDir(d || ""); }).catch(() => {});
-    // Dictation shares this device list with the recording settings.
-    invoke("list_mic_devices").then((devs) => { assignMicDevicesCache(devs || []); }).catch(() => {});
-    invoke("whisper_catalog").then((cat) => { assignWhisperCatalogCache(cat); }).catch(() => {});
-    invoke("voice_languages").then((langs) => { assignVoiceLangsCache(langs || []); }).catch(() => {});
-    // Re-applies flags once this resolves so no-voice-engine reflects reality
-    // (the optimistic default above assumes support until this says otherwise).
-    invoke("voice_support").then((s) => { if (s) { assignVoiceSupport(s); applyFlags(); } }).catch(() => {});
+    // Mic devices, the whisper catalog, the dictation languages and voice_support are not asked
+    // here: expertMenuLive.js fetches them on first use (see ensureVoiceInfo).
     applyTileStyle();
     autoGrow(inputEl);
     inputEl.focus();
