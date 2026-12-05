@@ -259,21 +259,36 @@ pub(super) fn cmd_get(store: &Store, id: &str, json: bool) -> Outcome {
     }
 }
 
-pub(super) fn cmd_copy(store: &Store, id: &str) -> Outcome {
+// The text `copy` puts on the clipboard, or the refusal. Split from the write so the running
+// instance can release the store before it touches the clipboard.
+pub(crate) fn copy_source(store: &Store, id: &str) -> Result<String, Outcome> {
     let Some(p) = store.prompts.iter().find(|p| p.id == id) else {
-        return Outcome::err(2, format!("no prompt with id {id}\n"));
+        return Err(Outcome::err(2, format!("no prompt with id {id}\n")));
     };
     // Same rule as `get`: a confidential prompt's text is only shown in the app, and the store
     // holds ciphertext for it.
     if p.secret {
-        return Outcome::err(4, format!("prompt {id} is confidential and can only be copied in the app itself\n"));
+        return Err(Outcome::err(4, format!("prompt {id} is confidential and can only be copied in the app itself\n")));
     }
+    Ok(p.text.clone())
+}
+
+// Emptying the clipboard waits for its current owner, which can be the clipboard watcher whose
+// window thread may be waiting for the store: no store lock may be held across this call.
+pub(super) fn copy_to_clipboard(text: &str) -> Outcome {
     // Our own copy: the clipboard watcher must not take it for a foreign one and can see the
     // change before the write returns, so note it first.
-    crate::note_own_copy(&p.text);
-    match arboard::Clipboard::new().and_then(|mut c| c.set_text(p.text.clone())) {
+    crate::note_own_copy(text);
+    match arboard::Clipboard::new().and_then(|mut c| c.set_text(text.to_string())) {
         Ok(()) => Outcome::ok(String::new()),
         Err(e) => Outcome::err(3, format!("clipboard unavailable: {e}\n")),
+    }
+}
+
+pub(super) fn cmd_copy(store: &Store, id: &str) -> Outcome {
+    match copy_source(store, id) {
+        Ok(text) => copy_to_clipboard(&text),
+        Err(refusal) => refusal,
     }
 }
 

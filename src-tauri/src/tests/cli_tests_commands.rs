@@ -146,6 +146,15 @@ fn copy_never_changes_the_store() {
 }
 
 #[test]
+fn copy_reads_its_text_without_touching_the_clipboard() {
+    let mut store = fixture_store();
+    assert_eq!(copy_source(&store, "p1").ok().as_deref(), Some("alpha text"));
+    assert_eq!(copy_source(&store, "nope").err().map(|o| o.code), Some(2));
+    store.prompts[0].secret = true;
+    assert_eq!(copy_source(&store, "p1").err().map(|o| o.code), Some(4), "a confidential prompt is never copied");
+}
+
+#[test]
 fn search_matches_name_text_and_tags_case_insensitively() {
     let mut store = fixture_store();
     let dir = std::env::temp_dir();

@@ -55,7 +55,7 @@ use help::{command_help, describe_json, top_level_help};
 
 #[cfg(test)]
 pub(crate) use commands::{
-    clear_ocr_text_after_restore, cmd_backfill_media_meta, cmd_backup_create, cmd_backup_list,
+    clear_ocr_text_after_restore, cmd_backfill_media_meta, cmd_backup_create, cmd_backup_list, copy_source,
     confirmed_of, dry_run_description, exec, is_mutating, restore_backup_standalone,
     writes_data_folder, Outcome,
 };
