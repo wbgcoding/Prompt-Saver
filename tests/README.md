@@ -215,9 +215,9 @@ check); the suites live in `tests/ui/smoke/`: `harness.py` (paths, window sizes,
 call helper `run_chrome`, the manifest recorder), `main_walk.py` (size walk and Italian pass; its
 probe is assembled from `walk/w01..w19`, one fragment per surface), `side_windows.py` (the probe scripts live in `side_windows_pill.py`, `side_windows_snip.py`, `side_windows_launcher.py` and `side_windows_camera.py`), `video.py` (the editor probe script is joined from `video_probe_boot.py`, `video_probe_edit.py` and `video_probe_export.py`)
 (also the seeded expert boot), `boots.py` (single boots; the probe scripts live in `boots_startup.py`, `boots_vault.py`, `boots_grid.py` and `boots_dialogs.py`), `logic.py` (one main-window boot for
-page-logic checks: dialog guards, counters, cooldowns, races, expert-row sync) and `findings.py` (the generated findings, spread over `findings_settings.py`, `findings_snip_edit.py`, `findings_snip_close.py` and `findings_snip_tools.py`; the shared screenshot-editor fixtures sit in `findings_snip_common.py`),
+page-logic checks: dialog guards, counters, cooldowns, races, expert-row sync), `logic_focus.py` (one boot per probe: the tag manager handing focus back, the expert menu keeping keyboard focus through a rebuild, a palette-picker drag saving in order with a consistent remap chain) and `findings.py` (the generated findings, spread over `findings_settings.py`, `findings_snip_edit.py`, `findings_snip_close.py` and `findings_snip_tools.py`; the shared screenshot-editor fixtures sit in `findings_snip_common.py`),
 `composer.py` (the composer tool buttons and clear X), `whisper.py` (local dictation probes and the Whisper model manager) and `arprobe.py` (the shared one-boot-per-probe runner of `findings` and `composer`). `python tests/ui/smoke_test.py --only <suite>` runs one suite (repeatable; `main_walk`,
-`side_windows`, `video`, `boots`, `logic`, `video_expert`, `composer`, `findings`, `whisper`); without it everything runs.
+`side_windows`, `video`, `boots`, `logic`, `logic_focus`, `video_expert`, `composer`, `findings`, `whisper`); without it everything runs.
 
 Probe rule: a probe block starts with `// <id>:` and every failure it pushes starts with `<id>:`;
 an id is used by one block only (`<item>` or `<item>-<suffix>`). The entry fails a run that reuses an

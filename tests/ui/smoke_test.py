@@ -26,7 +26,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from smoke import boots, capture_tools, composer, copy_history, dictation, findings, logic, main_walk, manager_view, side_windows, video, video_edit, whisper
+from smoke import boots, capture_tools, composer, copy_history, dictation, findings, logic, logic_focus, main_walk, manager_view, side_windows, video, video_edit, whisper
 from smoke.harness import REPO, HERE, CHROME_CANDIDATES, install_manifest_recorder
 
 # Run order: the single boots come before the video expert boot, the generated findings last.
@@ -37,6 +37,7 @@ SUITES = (
     ("video_edit", video_edit.run),
     ("boots", boots.run),
     ("logic", logic.run),
+    ("logic_focus", logic_focus.run),
     ("video_expert", video.run_expert),
     ("composer", composer.run),
     ("manager_view", manager_view.run),

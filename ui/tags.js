@@ -1,5 +1,5 @@
 // Tags: editor chips, the type-ahead list, the library filter row and the tag manager.
-import { $, assignSettings, errToast, flag, ICON_EDIT, ICON_MERGE, ICON_TRASH, invoke, LANG, modalState, prompts, putIcon, t, toast, undoToast } from "./core.js";
+import { $, assignSettings, errToast, flag, hideRestoringFocus, ICON_EDIT, ICON_MERGE, ICON_TRASH, invoke, LANG, modalState, prompts, putIcon, rememberOpener, t, toast, undoToast } from "./core.js";
 import { placePopover } from "./popover.js";
 import { invalidateLibrarySearch, libTags, renderLibrary } from "./library.js";
 import { renderGrid } from "./views.js";
@@ -267,7 +267,8 @@ export function renderTagFilter() {
     bar.innerHTML = "";
     _lastTagFilterSig = null;
     libTags.clear();
-    closeTagManager();
+    // The tag feature went off under an open dialog: just hide it, nothing to hand focus back to.
+    $("tag-modal")?.classList.add("hidden");
     return;
   }
   const names = allTags();
@@ -356,11 +357,15 @@ export async function undoTagMerge(from, into, fromIds, intoIds, refresh) {
 }
 
 export function openTagManager() {
-  $("tag-modal").classList.remove("hidden");
+  const modal = $("tag-modal");
+  rememberOpener(modal);
+  modal.classList.remove("hidden");
   renderTagManager();
+  $("tag-modal-close")?.focus();
 }
+// Escape, the close button and a click outside hand focus back to the button that opened it.
 export function closeTagManager() {
-  $("tag-modal").classList.add("hidden");
+  hideRestoringFocus($("tag-modal"));
 }
 
 // Undo for a deleted tag: re-adds the tag text to every prompt that had it, through the
