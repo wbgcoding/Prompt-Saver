@@ -132,6 +132,17 @@ pub(crate) fn append_imported_counted(store: &mut Store, items: Vec<ImportedProm
     counts
 }
 
+// `append_imported_counted` for a caller that resolved the paths before taking the store lock:
+// `trusted` holds the file and icon paths of `items` that passed the trust check, and every other
+// non-empty path is marked untrusted. Touches no file.
+pub(crate) fn append_imported_counted_with(store: &mut Store, items: Vec<ImportedPrompt>, trusted: &std::collections::HashSet<String>) -> ImportOutcome {
+    let first_new = store.prompts.len();
+    let counts = append_imported_rows(store, items);
+    let ids: Vec<String> = store.prompts[first_new..].iter().map(|p| p.id.clone()).collect();
+    crate::asset_scope::distrust_foreign_paths_by(store, &ids, &|raw| trusted.contains(raw));
+    counts
+}
+
 pub(super) fn append_imported_rows(store: &mut Store, items: Vec<ImportedPrompt>) -> ImportOutcome {
     let mut seen: std::collections::HashSet<String> = store
         .prompts
@@ -253,13 +264,25 @@ pub(crate) async fn import_prompts(app: AppHandle, state: State<'_, Db>, path: S
     }
     let data = parse_import_bytes(&bytes, std::path::Path::new(&path))?;
 
+    // The trust check resolves every attachment path on disk, which can block on a slow share or
+    // a sleeping drive: it runs before the store lock is taken, on what the store holds now.
+    let (roots, pre_import) = {
+        let store = lock(&state);
+        (crate::asset_scope::attachment_source_roots(&app, &store.settings), crate::asset_scope::trusted_stored_keys(&store))
+    };
+    let paths: Vec<String> = data.prompts.iter().flat_map(|p| [p.file_path.clone(), p.icon_path.clone()]).collect();
+    let trusted = tauri::async_runtime::spawn_blocking(move || {
+        crate::asset_scope::imported_trusted_set(paths.iter().map(String::as_str), &roots, &pre_import)
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+
     // Prompts-only import: settings, views and layout are never touched, even if an older
     // export still carries those blocks (parsed but ignored).
     let mut store = lock(&state);
     let before_len = store.prompts.len(); // everything imported is appended after this
     let marks_before = store.settings.untrusted_paths.clone();
-    let roots = crate::asset_scope::attachment_source_roots(&app, &store.settings);
-    let outcome = append_imported_counted(&mut store, data.prompts, &roots);
+    let outcome = append_imported_counted_with(&mut store, data.prompts, &trusted);
     // A failed save must not report N prompts imported for a write that never
     // reached disk: an appended tail is trivial to roll back exactly. The marks go first, so a
     // restart can never find an imported path without its mark.

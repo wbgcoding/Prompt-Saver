@@ -330,3 +330,29 @@ fn the_export_format_follows_the_picked_extension() {
     assert_eq!(f("prompts."), None);
     assert_eq!(f(".json"), None, "a bare dot name has no extension");
 }
+
+// The import resolves attachment paths before it takes the store lock; applying the result
+// must not look at a file again.
+#[test]
+fn an_import_with_a_precomputed_trust_set_marks_only_the_paths_outside_it() {
+    let item = |name: &str, file: &str, icon: &str| {
+        let mut it = folder_file_item(name.to_string(), vec![], "Title\nbody");
+        it.file_path = file.to_string();
+        it.icon_path = icon.to_string();
+        it
+    };
+    let trusted_file = r"Q:\no-such-drive\own\a.mp4";
+    let foreign_file = r"Q:\no-such-drive\foreign\b.mp4";
+    let mut store = bare_import_store();
+    let trusted: std::collections::HashSet<String> = [trusted_file.to_string()].into_iter().collect();
+    let out = crate::import_export::append_imported_counted_with(
+        &mut store,
+        vec![item("One", trusted_file, ""), item("Two", foreign_file, "")],
+        &trusted,
+    );
+    assert_eq!(out.count, 2);
+    let marks = &store.settings.untrusted_paths;
+    assert!(marks.contains(&crate::asset_scope::stored_key(foreign_file)), "{marks:?}");
+    assert!(!marks.contains(&crate::asset_scope::stored_key(trusted_file)), "{marks:?}");
+    assert_eq!(marks.len(), 1);
+}

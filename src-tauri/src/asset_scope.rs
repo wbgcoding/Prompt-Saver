@@ -196,6 +196,21 @@ fn imported_path_trusted(raw: &str, roots: &[PathBuf], stored: &HashSet<String>)
 // the mark of one that passes now. The paths stay in the prompts as written. Returns whether the
 // marked set changed, so the caller knows to save the settings.
 pub(crate) fn distrust_foreign_paths(store: &mut Store, ids: &[String], pre_import: &HashSet<String>, roots: &[PathBuf]) -> bool {
+    distrust_foreign_paths_by(store, ids, &|raw| imported_path_trusted(raw, roots, pre_import))
+}
+
+// Of the given attachment paths, the ones an import would trust (`imported_path_trusted`). This
+// is the part that resolves paths on disk, so a caller runs it before taking the store lock and
+// hands the result to `distrust_foreign_paths_by`.
+pub(crate) fn imported_trusted_set<'a>(raws: impl IntoIterator<Item = &'a str>, roots: &[PathBuf], stored: &HashSet<String>) -> HashSet<String> {
+    raws.into_iter()
+        .filter(|raw| !raw.trim().is_empty() && imported_path_trusted(raw, roots, stored))
+        .map(str::to_string)
+        .collect()
+}
+
+// `distrust_foreign_paths` with the trust decision supplied, so it touches no file.
+pub(crate) fn distrust_foreign_paths_by(store: &mut Store, ids: &[String], trusted: &dyn Fn(&str) -> bool) -> bool {
     let ids: HashSet<&str> = ids.iter().map(String::as_str).collect();
     let before = store.settings.untrusted_paths.clone();
     let mut marked = std::mem::take(&mut store.settings.untrusted_paths);
@@ -205,7 +220,7 @@ pub(crate) fn distrust_foreign_paths(store: &mut Store, ids: &[String], pre_impo
                 continue;
             }
             let key = stored_key(raw);
-            if imported_path_trusted(raw, roots, pre_import) {
+            if trusted(raw) {
                 marked.remove(&key);
             } else {
                 marked.insert(key);
