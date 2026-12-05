@@ -65,10 +65,44 @@ export function emitExpertRows(list, parent, actionById, depth) {
 // The tab bar is rebuilt on every render; one observer follows the current bar.
 let tabBarObserver = null;
 
+// A render empties the rows and the tab bar, which destroys the focused control. These two
+// hand focus over to its rebuilt twin: the active tab, or the same control of the same row
+// (matched by its place among the row's controls), or of the same card when it is no row.
+const FOCUSABLE = 'input, select, textarea, button, a[href], [tabindex]:not([tabindex="-1"])';
+function captureExpertFocus(box, tabBar) {
+  const el = document.activeElement;
+  if (!el || el === document.body) return null;
+  if (tabBar.contains(el)) return { tab: true };
+  if (!box.contains(el)) return null;
+  const row = el.closest("[data-setting-row]");
+  if (row && box.contains(row)) {
+    return { row: row.dataset.settingRow, at: Math.max(0, [...row.querySelectorAll(FOCUSABLE)].indexOf(el)) };
+  }
+  const card = el.closest(".expert-group");
+  const title = card?.querySelector(".expert-group-title")?.textContent;
+  if (!title) return null;
+  return { card: title, at: Math.max(0, [...card.querySelectorAll(FOCUSABLE)].indexOf(el)) };
+}
+function restoreExpertFocus(box, tabBar, was) {
+  if (!was || (document.activeElement && document.activeElement !== document.body)) return;
+  let target = null;
+  if (was.tab) target = tabBar.querySelector(".expert-tab.active");
+  else if (was.row) {
+    const row = box.querySelector('[data-setting-row="' + CSS.escape(was.row) + '"]');
+    target = row && [...row.querySelectorAll(FOCUSABLE)][was.at];
+  } else {
+    const card = [...box.querySelectorAll(".expert-group")]
+      .find((c) => c.querySelector(".expert-group-title")?.textContent === was.card);
+    target = card && [...card.querySelectorAll(FOCUSABLE)][was.at];
+  }
+  target?.focus({ preventScroll: true });
+}
+
 export function renderExpert() {
   const box = $("expert-flags");
   const tabBar = $("expert-tabs-bar");
   const keepScroll = box.scrollTop; // survive live re-renders (e.g. a toggled gate)
+  const keepFocus = captureExpertFocus(box, tabBar);
   const keepTabScroll = tabBar.querySelector(".expert-tabs")?.scrollLeft || 0;
   box.innerHTML = "";
   tabBar.innerHTML = "";
@@ -266,6 +300,7 @@ export function renderExpert() {
   }
   if (!stack.firstChild) stack.remove();
   for (const b of box.querySelectorAll('button[data-action="ffmpeg-download"]')) adoptFfmpegButton(b);
+  restoreExpertFocus(box, tabBar, keepFocus);
   box.scrollTop = keepScroll;
 }
 

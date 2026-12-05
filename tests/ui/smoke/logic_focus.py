@@ -1,5 +1,5 @@
 """Focus probes of the main window (run through smoke_test.py --only logic_focus, one boot each): the tag
-manager hands focus back to its button."""
+manager hands focus back to its button and a rebuild of the expert menu keeps keyboard focus on its twin control."""
 
 # The tag manager is a dialog like about and trash: it remembers its opener and gives focus back.
 TAG_FOCUS_PROBE = """
@@ -35,8 +35,57 @@ TAG_FOCUS_PROBE = """
     }
 """
 
+# A rebuild of the expert menu (tab switch, a gating switch) keeps keyboard focus on the same control.
+EXPERT_FOCUS_PROBE = """
+    // expert-focus:
+    {
+      const reg = await import('./expertMenuRegistry.js');
+      $('gear').click();
+      await sleep(200);
+      $('expert-open').click();
+      await sleep(300);
+      const tabs = () => [...document.querySelectorAll('#expert-tabs-bar .expert-tab')];
+      if (tabs().length < 3) throw new Error('expert-focus: the expert menu shows ' + tabs().length + ' tabs');
+      const where = () => {
+        const a = document.activeElement;
+        return a ? (a.id || a.className || a.tagName) : 'none';
+      };
+      // A tab pressed with Enter rebuilds the bar: focus stays on the (new) active tab.
+      tabs()[2].focus();
+      tabs()[2].click();
+      await sleep(150);
+      const active = document.querySelector('#expert-tabs-bar .expert-tab.active');
+      if (!active || active !== tabs()[2]) errs.push('expert-focus: the third tab is not the active one');
+      if (document.activeElement !== active) errs.push('expert-focus: after a tab press focus is on ' + where());
+      // A gating switch rebuilds the rows: focus stays on that row's switch.
+      let found = null;
+      for (let i = 0; i < tabs().length && !found; i++) {
+        tabs()[i].click();
+        await sleep(120);
+        for (const row of document.querySelectorAll('#expert-flags label.switch-field[data-setting-row]')) {
+          const key = row.dataset.settingRow;
+          if (reg.GATING_FLAGS.has(key) && key !== 'promptSync' && !row.querySelector('input').disabled) { found = key; break; }
+        }
+      }
+      if (!found) throw new Error('expert-focus: no gating switch on any tab');
+      const sw = () => document.querySelector('#expert-flags [data-setting-row="' + found + '"] input.switch');
+      const old = sw();
+      old.focus();
+      old.click();
+      await sleep(300);
+      if (sw() === old) errs.push('expert-focus: the row was not rebuilt, the case proves nothing (' + found + ')');
+      if (document.activeElement !== sw()) errs.push('expert-focus: after toggling ' + found + ' focus is on ' + where());
+      // Focus the user put elsewhere (the search box) is not taken over by a rebuild.
+      $('expert-search').focus();
+      sw().click();
+      await sleep(300);
+      if (document.activeElement !== $('expert-search')) errs.push('expert-focus: a rebuild took focus from the search box, it is on ' + where());
+    }
+"""
+
 PROBES = (
     ("tagmgr-focus", TAG_FOCUS_PROBE),
+    ("expert-focus", EXPERT_FOCUS_PROBE),
 )
 
 
