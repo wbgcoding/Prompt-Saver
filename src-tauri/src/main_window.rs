@@ -323,7 +323,7 @@ pub(crate) fn reveal_launcher(app: &AppHandle) {
 
 // Open the project's GitHub page in the default browser. The URLs are hardcoded so the
 // webview can never open an arbitrary address.
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn open_repo(page: Option<String>) -> Result<(), String> {
     let url = match page.as_deref() {
         Some("releases") => format!("{}/releases", repo_url()),

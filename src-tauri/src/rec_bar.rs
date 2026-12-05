@@ -670,7 +670,7 @@ pub(crate) struct MicDeviceInfo {
 // audio::list_mic_devices): a broken audio stack yields an empty list, and
 // the frontend falls back to "system default" rather than showing an error.
 #[cfg(windows)]
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn list_mic_devices() -> Vec<MicDeviceInfo> {
     audio::list_mic_devices().into_iter().map(|d| MicDeviceInfo { id: d.id, name: d.name }).collect()
 }
