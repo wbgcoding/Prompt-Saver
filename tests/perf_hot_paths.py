@@ -68,6 +68,9 @@ BASE_TARGETS_MS = {
     # Same budget as librarySearch above -- the overlay's prompt group reuses
     # that exact scoring pass, just capped to a handful of rows per group.
     "globalSearch": 400,
+    # One keystroke with typos and fuzzy matching on: the backend index answers, the overlay
+    # only merges and draws. Measured from the render call, without the typing debounce.
+    "globalSearchFuzzy": 50,
     "libraryOpen": 800,
     "viewSwitch": 800,
     "expertMenuOpen": 800,
@@ -76,7 +79,7 @@ BASE_TARGETS_MS = {
 }
 STAGE_MULTIPLIER = {1000: 1, 5000: 3, 10000: 6}
 # Paths that do not grow with the prompt count keep their one budget at every size.
-FLAT_TARGETS = {"singleEditSave"}
+FLAT_TARGETS = {"singleEditSave", "globalSearchFuzzy"}
 
 # A fixed CPU workload (string build + sort + detached DOM) timed in the page itself.
 # CALIB_REF_MS is the slowest sample seen on an idle machine; the ratio of a sample to it is how much
@@ -151,9 +154,15 @@ def perf_seed(n):
   SETTINGS.tile_folders = [];
 
   RESULTS.get_state = () => ({ prompts: PROMPTS, settings: JSON.parse(JSON.stringify(SETTINGS)) });
-  RESULTS.search_prompts = ({ query }) => PROMPTS
-    .filter((p) => p.text.toLowerCase().includes(query))
-    .map((p) => ({ id: p.id, score: 120, fuzzy: false, entryIndex: 0, field: "text" }));
+  // Stands in for the backend index; a few known typos are mended to give the fuzzy tier hits.
+  RESULTS.search_prompts = ({ query }) => {
+    const q = query.toLowerCase();
+    const fixed = q.replace("sampel", "sample").replace("bodey", "body").replace("numbr", "number");
+    const fuzzy = fixed !== q;
+    return PROMPTS
+      .filter((p) => p.text.toLowerCase().includes(fixed))
+      .map((p) => ({ id: p.id, score: fuzzy ? 80 : 120, fuzzy, entryIndex: 0, field: "text" }));
+  };
   RESULTS.update_prompt = (a) => {
     const p = PROMPTS.find((x) => x.id === (a && a.id));
     if (!p) return null;
@@ -235,6 +244,22 @@ __CALIBRATE__
   out.timings.globalSearch = performance.now() - t0;
   out.counts.globalSearch = gsRowCount();
   out.calib.push(calibrate());
+
+  // 2d) The same overlay with a typo query and fuzzy matching on: one keystroke from the
+  // render call to the drawn rows, the debounce excluded.
+  {
+    const gs = await import("./globalSearch.js");
+    nativeSetter.call(gsInput, "Sampel bodey numbr 5");
+    gsInput.dispatchEvent(new Event("input", { bubbles: true }));
+    gs.gsRenderDebounced.cancel();
+    const before = document.querySelector("#gs-results .gs-row");
+    t0 = performance.now();
+    gs.gsRender();
+    await waitFor(() => document.querySelector("#gs-results .gs-row") !== before && gsRowCount() > 0, 15000);
+    out.timings.globalSearchFuzzy = performance.now() - t0;
+    out.counts.globalSearchFuzzy = gsRowCount();
+    out.calib.push(calibrate());
+  }
   document.getElementById("gs-close").click();
   await sleep(100);
 

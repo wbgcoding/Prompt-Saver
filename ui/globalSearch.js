@@ -1,7 +1,9 @@
 // Search everything overlay.
 import { copyOnCooldown, recordCopy } from "./copyFlow.js";
 import { assignLibQuery, computeLibSearchScore, copyResolved, libQuery, toastCopied } from "./library.js";
-import { $, debounced, gateOpen, invoke, modal, optFlag, prompts, settings, t, val } from "./core.js";
+import { $, debounced, flag, gateOpen, invoke, modal, optFlag, prompts, settings, t, val } from "./core.js";
+import { tagsOn } from "./tags.js";
+import { notesOn } from "./tiles.js";
 import { editPrompt } from "./editor.js";
 import { switchToView } from "./views.js";
 import { varPreview } from "./floatShared.js";
@@ -74,49 +76,103 @@ function gsPromptHit(p) {
   };
 }
 
-// Reuses the library's scoring (computeLibSearchScore). It reads the module-level
-// libQuery instead of taking a query, so the query is swapped in and restored around one
-// synchronous pass; nothing async runs in between, so a library search mid-flight never
-// sees the swap.
-export function gsPromptHits(q) {
+// The prompt group is scored by the backend search index, the same one the library uses, so a
+// keystroke costs one round trip instead of a pass over every prompt on the UI thread. One
+// request is current at a time: an answer for an older query is dropped, and the current
+// answer is kept so a re-render for the same query (late picture hits, "show more") asks
+// nothing again. Prompts the index never holds (secret ones) are scored here.
+let gsPromptReq = null; // { key, q, prompts, keep, done, hits, map, byId, secret, promise }
+function gsPromptKey(q) {
+  return [q.toLowerCase(), flag("fuzzySearch"), tagsOn(), notesOn(), flag("choiceVars")].join("|");
+}
+function gsPromptRequest(q) {
+  const key = gsPromptKey(q);
+  if (gsPromptReq && gsPromptReq.key === key && gsPromptReq.prompts === prompts) return gsPromptReq;
+  const req = { key, q, prompts, keep: null, done: false, hits: [], map: new Map(), byId: new Map(), secret: [], promise: null };
+  gsPromptReq = req;
+  req.promise = Promise.resolve(invoke("search_prompts", { query: q, skipFile: true })).catch(() => null).then((hits) => {
+    if (gsPromptReq !== req) return;
+    req.hits = Array.isArray(hits) ? hits : [];
+    req.map = new Map(req.hits.map((h) => [h.id, h]));
+    req.byId = new Map(prompts.map((p) => [p.id, p]));
+    req.secret = prompts.filter((p) => p.secret);
+    req.done = true;
+    if (gsOpen && gsQuery.trim() === req.q) gsRender(req.keep);
+  });
+  return req;
+}
+
+// Reuses the library's scoring (computeLibSearchScore) for a secret prompt. It reads the
+// module-level libQuery instead of taking a query, so the query is swapped in and restored
+// around one synchronous pass. A prompt that matches only through its file path is listed
+// under attachments, as the index does with its file-less search.
+function gsSecretScore(p, q) {
   const saved = libQuery;
   assignLibQuery(q);
-  let scored;
   try {
-    scored = prompts
-      .map((p) => ({ p, r: computeLibSearchScore(p, gsImageHits) }))
-      .filter((x) => x.r.score > 0)
-      // A prompt that matches only through its file path is listed under attachments.
-      .filter((x) => x.r.field !== "file" || computeLibSearchScore({ ...x.p, file_path: "" }, gsImageHits).score > 0)
-      .sort((a, b) => b.r.score - a.r.score);
+    const r = computeLibSearchScore(p, gsImageHits);
+    if (r.score <= 0) return 0;
+    if (r.field === "file" && computeLibSearchScore({ ...p, file_path: "" }, gsImageHits).score <= 0) return 0;
+    return r.score;
   } finally {
     assignLibQuery(saved);
   }
-  return scored.map(({ p }) => gsPromptHit(p));
+}
+
+// One prompt's score for the answer of the current request, 0 = no match. A prompt only found
+// through recognized picture text scores below every text match, like the library.
+function gsScoreOf(req, p, q) {
+  if (p.secret) return gsSecretScore(p, q);
+  const hit = req.map.get(p.id);
+  if (hit) return hit.score;
+  const lower = q.toLowerCase();
+  return optFlag("ocrIndex") && gsImageHits.query === lower && gsImageHits.ids.has(p.id) ? 90 : 0;
+}
+
+function gsReadyRequest(q) {
+  return gsPromptReq && gsPromptReq.done && gsPromptReq.q === q ? gsPromptReq : null;
+}
+
+export function gsPromptHits(q) {
+  const req = gsReadyRequest(q);
+  if (!req) return [];
+  const scored = [];
+  for (const h of req.hits) {
+    const p = req.byId.get(h.id);
+    if (p && !p.secret) scored.push({ p, score: h.score });
+  }
+  const extra = [];
+  for (const p of req.secret) {
+    const score = gsSecretScore(p, q);
+    if (score > 0) extra.push({ p, score });
+  }
+  if (optFlag("ocrIndex") && gsImageHits.query === q.toLowerCase()) {
+    for (const id of gsImageHits.ids) {
+      const p = req.byId.get(id);
+      if (p && !p.secret && !req.map.has(id)) extra.push({ p, score: 90 });
+    }
+  }
+  // Stable: equal scores keep the index order, secret and picture hits after it.
+  const all = extra.length ? scored.concat(extra).sort((a, b) => b.score - a.score) : scored;
+  return all.map(({ p }) => gsPromptHit(p));
 }
 
 // The copy history has no text of its own to search: each entry is just an id
 // and a timestamp: so a hit here is "one of the recently-copied prompts whose
-// name/body/tags/notes match", scored through the very same pass as the prompt
+// name/body/tags/notes match", read from the very same answer as the prompt
 // group above. One entry per prompt (a prompt copied five times shows once).
 export function gsHistoryHits(q) {
-  const byId = new Map(prompts.map((p) => [p.id, p]));
-  const saved = libQuery;
-  assignLibQuery(q);
-  let scored;
-  try {
-    const seen = new Set();
-    scored = [];
-    for (const e of gsHistoryLog) {
-      const p = byId.get(e.id);
-      if (!p || seen.has(p.id)) continue;
-      const r = computeLibSearchScore(p, gsImageHits);
-      if (r.score > 0) { scored.push({ p, r }); seen.add(p.id); }
-    }
-    scored.sort((a, b) => b.r.score - a.r.score);
-  } finally {
-    assignLibQuery(saved);
+  const req = gsReadyRequest(q);
+  if (!req) return [];
+  const seen = new Set();
+  const scored = [];
+  for (const e of gsHistoryLog) {
+    const p = req.byId.get(e.id);
+    if (!p || seen.has(p.id)) continue;
+    const score = gsScoreOf(req, p, q);
+    if (score > 0) { scored.push({ p, score }); seen.add(p.id); }
   }
+  scored.sort((a, b) => b.score - a.score);
   return scored.map(({ p }) => gsPromptHit(p));
 }
 
@@ -337,11 +393,17 @@ const gsHitId = (group, hit) => `${group.key}:${hit.id ?? hit.label}`;
 // of the row to land on.
 export function gsRender(keep = null) {
   const keepId = keep === true ? gsFlatRows[gsActive]?.id : keep;
+  const q = gsQuery.trim();
+  if (q.length >= 2) {
+    // The rows of the previous query stay until the answer for this one is in.
+    const req = gsPromptRequest(q);
+    req.keep = keepId;
+    if (!req.done) return;
+  }
   const box = $("gs-results");
   const empty = $("gs-empty");
   box.innerHTML = "";
   gsFlatRows = [];
-  const q = gsQuery.trim();
   if (q.length < 2) {
     const list = recentList();
     const pins = pinnedList();
@@ -412,6 +474,7 @@ export async function openGlobalSearch() {
   gsQuery = "";
   gsExpanded = new Set();
   gsResetImageHits();
+  gsPromptReq = null;
   $("gs-input").value = "";
   try { gsHistoryLog = await invoke("recent_copies", { limit: 500, grouped: false }); } catch { gsHistoryLog = []; }
   // A toggle or Escape during the fetch already closed it: showing it now would leave an
@@ -455,8 +518,11 @@ export function bindGlobalSearch() {
     else if (e.key === "Enter") {
       e.preventDefault();
       if (gsRenderPending) { gsRenderDebounced.cancel(); gsRenderPending = false; gsRender(); }
-      const row = gsFlatRows[gsActive];
-      if (row) row.run();
+      const go = () => { const row = gsFlatRows[gsActive]; if (row) row.run(); };
+      const req = gsPromptReq;
+      // The answer for the typed query is still on its way: act on its rows, not the old ones.
+      if (gsQuery.trim().length >= 2 && req && !req.done) req.promise.then(() => { if (gsOpen && gsPromptReq === req) go(); });
+      else go();
     }
   });
   document.addEventListener("keydown", (e) => {

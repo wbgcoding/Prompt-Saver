@@ -67,7 +67,7 @@ function pagedRender() {
     flag: () => false, val: () => 100, renderTagFilter() {}, libMatches: () => true,
     updateLibraryCount() {}, sortLibraryItems() {}, layoutOf: () => ({}), activeView: () => ({ id: "v" }),
     foldersOfView: () => [], libQuery: "", tagsOn: () => false, buildLibRow: (p) => ({ id: p.id }),
-    LIB_INDEX_THRESHOLD: 300, prepareIndexedSearch: () => false,
+    prepareIndexedSearch: () => false,
   };
   vm.createContext(sandbox);
   const code = [
@@ -105,16 +105,16 @@ function checkKeepPlace() {
   check(fewer.api.shown() === 250, `keepPlace clamps to the remaining items (got ${fewer.api.shown()})`);
   // Callers that pass something else than an options object (tag bar, debounce) still work.
   check((() => { try { api.renderLibrary(undefined); api.renderLibrary({}); return true; } catch { return false; } })(), "renderLibrary accepts no options");
-  const threshold = pagedRender();
+  const indexed = pagedRender();
   let requests = 0;
-  threshold.sandbox.prepareIndexedSearch = () => { requests++; return false; };
-  threshold.sandbox.libQuery = "match";
-  threshold.sandbox.prompts.length = 300;
-  threshold.api.renderLibrary();
-  check(requests === 0 && threshold.api.shown() === 200, "300 prompts render with local scores");
-  threshold.sandbox.prompts.push({ id: "301" });
-  threshold.api.renderLibrary();
-  check(requests === 1, "301 prompts request indexed scores");
+  indexed.sandbox.prepareIndexedSearch = () => { requests++; return false; };
+  indexed.sandbox.libQuery = "match";
+  indexed.sandbox.prompts.length = 3;
+  indexed.api.renderLibrary();
+  check(requests === 1 && indexed.api.shown() === 0, "even 3 prompts wait for the indexed scores");
+  indexed.sandbox.libQuery = "";
+  indexed.api.renderLibrary();
+  check(requests === 1 && indexed.api.shown() === 3, "a blank query never asks the index");
 }
 
 // ---- 150: opening the library starts both reads at once

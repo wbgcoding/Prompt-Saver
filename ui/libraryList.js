@@ -9,7 +9,7 @@ import { renderStatsPanel } from "./management.js";
 import { renderTagFilter, tagsOn } from "./tags.js";
 import { tileTimeLines } from "./journal.js";
 import { varPreview } from "./floatShared.js";
-import { LIB_INDEX_THRESHOLD, _libObs, assignActiveVidObs, assignGridDirty, assignLibDisplayOrder, assignLibIndexedScores, assignLibItems, assignLibObs, assignLibShown, gridDirty, libIndexRequest, libItems, libQuery, libSelectMode, libSelected, libShown } from "./libraryKernel.js";
+import { _libObs, assignActiveVidObs, assignGridDirty, assignLibDisplayOrder, assignLibIndexedScores, assignLibItems, assignLibObs, assignLibShown, gridDirty, libIndexRequest, libItems, libQuery, libSelectMode, libSelected, libShown } from "./libraryKernel.js";
 import { archiveHidden, archiveTagName, invalidateLibrarySearch, isArchived, libMatches, libScoreCache, libraryRowScore, markHits, prepareIndexedSearch } from "./librarySearch.js";
 import { fillLibraryType } from "./libraryFilters.js";
 import { libLabel, makeVideoObserver, maybeBackfillMediaMeta, mediaThumb, mediaTipLine, thumbEl } from "./libraryThumbs.js";
@@ -110,7 +110,7 @@ export function updateLibraryCount(shown) {
 // the rows that were already paged in and puts the scroll position back, instead of falling
 // back to the first page at the top. Search, filter, sort and view changes keep the reset.
 export function renderLibrary({ keepPlace = false } = {}) {
-  if (libQuery.trim() && prompts.length > LIB_INDEX_THRESHOLD) {
+  if (libQuery.trim()) {
     if (!prepareIndexedSearch(keepPlace)) return;
     assignLibIndexedScores(libIndexRequest.scores);
   } else {

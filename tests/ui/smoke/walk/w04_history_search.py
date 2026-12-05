@@ -674,6 +674,7 @@ SECTION = """\
         copy_image: false, secret: false, locked: false,
       }));
       corePs.assignPrompts([...keepPs, ...extraPs]);
+      window.__SEARCH_CORPUS__ = [...keepPs, ...extraPs];
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
       await sleep(150);
       const inpPs = document.getElementById('gs-input');
@@ -705,6 +706,7 @@ SECTION = """\
       document.getElementById('gs-close').click();
       await sleep(100);
       corePs.assignPrompts(keepPs);
+      delete window.__SEARCH_CORPUS__;
     }
     // 439: recent-messages window -- reachable from the expert menu, shows an
     // error toast's own text, "copy all" puts it on the clipboard, "clear"

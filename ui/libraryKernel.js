@@ -10,7 +10,6 @@ export let libPresetQuery = null;
 // so this is the only trace of a hit computeLibSearchScore sees.
 export let imageHitIds = new Set();
 export let imageHitQuery = "";
-export const LIB_INDEX_THRESHOLD = 300;
 export let libIndexRequest = null;
 export let libIndexedScores = null;
 // Type filters are ADDITIVE and identical in both windows: an empty set means every

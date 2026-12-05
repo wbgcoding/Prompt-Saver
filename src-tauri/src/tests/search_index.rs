@@ -13,6 +13,7 @@ const LITERAL: SearchOptions = SearchOptions {
     tags: true,
     notes: true,
     choice_vars: true,
+    skip_file: false,
 };
 
 fn prompt(id: &str, name: &str, text: &str) -> Prompt {
@@ -81,6 +82,30 @@ fn ranks_prefix_literal_fuzzy_and_field_weights() {
         },
     );
     assert!(hits.iter().find(|hit| hit.id == "fuzzy").unwrap().fuzzy);
+}
+
+#[test]
+fn skip_file_ignores_the_attached_path() {
+    let mut only_file = prompt("only-file", "Alpha", "");
+    only_file.file_path = "C:/docs/zebra-notes.txt".into();
+    let mut both = prompt("both", "Beta", "zebra body");
+    both.file_path = "C:/docs/zebra.txt".into();
+    let mut index = SearchIndex::default();
+    index.sync(&[only_file, both]);
+    let hits = index.search("zebra", LITERAL);
+    assert_eq!(ids(&hits).len(), 2);
+    let skip = SearchOptions {
+        skip_file: true,
+        ..LITERAL
+    };
+    let hits = index.search("zebra", skip);
+    assert_eq!(ids(&hits), ["both"]);
+    assert_eq!(hits[0].score, 120, "the body starts with the query");
+    let fuzzy = SearchOptions {
+        fuzzy: true,
+        ..skip
+    };
+    assert_eq!(ids(&index.search("zebre", fuzzy)), ["both"]);
 }
 
 #[test]
