@@ -371,10 +371,13 @@ export function fmtBytes(n, lang = "en") {
 // falls back to English. Only for text a person reads: a CSS value, file name or ffmpeg
 // argument keeps toFixed.
 const numFormats = new Map();
-// A duration in the UI language's own unit spelling ("30 days", "30 Tg.", "30 日"); display "long" writes the word out ("30 Tage").
+// A duration in the UI language's own unit spelling ("30 days", "30 Tage", "30 日"); display "long" writes every unit word out. Days are always written out ("short" becomes "long"), only "narrow" asks for the bare letter ("30 T").
 // `unit` is one of day, hour, minute, second.
+// The short day form is an abbreviation in German: days use the long word unless a layout asks for narrow.
+const dayDisplay = (unit, display) => (unit === "day" && display === "short" ? "long" : display);
 const unitFormats = new Map();
 export function fmtUnit(n, unit, lang = "en", digits = 0, display = "short") {
+  display = dayDisplay(unit, display);
   const key = `${lang}|${unit}|${digits}|${display}`;
   let f = unitFormats.get(key);
   if (!f) {
@@ -385,9 +388,9 @@ export function fmtUnit(n, unit, lang = "en", digits = 0, display = "short") {
   return f.format(n);
 }
 
-// Just the unit word of fmtUnit ("Tg.", "days"), for a number field that sits beside it.
+// Just the unit word of fmtUnit ("Tage", "days"), for a number field that sits beside it.
 export function fmtUnitName(n, unit, lang = "en") {
-  const opts = { style: "unit", unit, unitDisplay: "short" };
+  const opts = { style: "unit", unit, unitDisplay: dayDisplay(unit, "short") };
   let f;
   try { f = new Intl.NumberFormat(lang, opts); } catch { f = new Intl.NumberFormat("en", opts); }
   return f.formatToParts(n).filter((p) => p.type === "unit").map((p) => p.value).join("").trim();

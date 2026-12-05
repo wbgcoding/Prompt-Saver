@@ -42,14 +42,16 @@ async function main() {
   expect("fmtNum unknown language falls back to English", fmtNum(1.5, 1, "not a language"), "1.5");
   expect("fmtNum caches one formatter per language and digits", fmtNum(1.5, 1, "de"), fmtNum(1.5, 1, "de"));
   expect("fmtUnit days in English", fmtUnit(30, "day", "en"), "30 days");
-  expect("fmtUnit days in German", fmtUnit(30, "day", "de"), "30 Tg.");
+  expect("fmtUnit days in German", fmtUnit(30, "day", "de"), "30 Tage");
   expect("fmtUnit hours in Japanese", fmtUnit(2, "hour", "ja"), "2 時間");
   expect("fmtUnit seconds with a decimal comma", fmtUnit(1.5, "second", "de", 1), "1,5 Sek.");
-  expect("fmtUnitName days in German", fmtUnitName(7, "day", "de"), "Tg.");
+  expect("fmtUnitName days in German", fmtUnitName(7, "day", "de"), "Tage");
   expect("fmtUnitName follows the count in Polish", fmtUnitName(1, "day", "pl") !== fmtUnitName(7, "day", "pl"), true);
   expect("fmtUnit long days in German", fmtUnit(1, "day", "de", 0, "long"), "1 Tag");
   expect("fmtUnit long hours in German", fmtUnit(6, "hour", "de", 0, "long"), "6 Stunden");
-  expect("fmtUnit short stays the default", fmtUnit(30, "day", "de"), "30 Tg.");
+  expect("fmtUnit short stays the default for hours", fmtUnit(2, "hour", "de"), "2 Std.");
+  expect("fmtUnit days stay long even when short is asked", fmtUnit(1, "day", "de", 0, "short"), "1 Tag");
+  expect("fmtUnit days in Polish are the long word", fmtUnit(2, "day", "pl"), "2 dni");
   expect("fmtUnit unknown language falls back to English", fmtUnit(7, "day", "not a language"), "7 days");
 
   // Every call site passes its window's language, so no size reads in English by accident.
