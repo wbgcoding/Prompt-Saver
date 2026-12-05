@@ -11,9 +11,15 @@ window.addEventListener("unhandledrejection", (e) =>
 // callback arrives. The shim encodes synchronously and answers on a timer, which the virtual
 // clock does follow. Only canvas.toBlob + FileReader.readAsDataURL are touched.
 (() => {
+  // The editor encodes through a worker when createImageBitmap exists; its answer would not hold
+  // the virtual clock either, so the page falls back to the shimmed toBlob below. A probe that
+  // wants the real route puts the natives back (window.__NATIVE__).
+  window.__NATIVE__ = { toBlob: HTMLCanvasElement.prototype.toBlob, createImageBitmap: window.createImageBitmap };
+  window.createImageBitmap = undefined;
   HTMLCanvasElement.prototype.toBlob = function (cb, type, quality) {
     const url = this.toDataURL(type, quality);
-    setTimeout(() => cb({ stubDataUrl: url, type: type || "image/png", size: url.length }), 0);
+    const bytes = () => Uint8Array.from(atob(url.slice(url.indexOf(",") + 1)), (c) => c.charCodeAt(0));
+    setTimeout(() => cb({ stubDataUrl: url, type: type || "image/png", size: url.length, arrayBuffer: async () => bytes().buffer }), 0);
   };
   const nativeRead = FileReader.prototype.readAsDataURL;
   FileReader.prototype.readAsDataURL = function (blob) {
@@ -1821,7 +1827,34 @@ window.__FIRE__ = (event, payload) => {
 
 window.__TAURI__ = {
   core: {
-    invoke: async (cmd, args) => {
+    invoke: async (cmd, args, opts) => {
+      // A raw-bytes call (the screenshot editor's image) is recorded in the shape its handlers and
+      // probes read: the bytes as a png data URL, each x-<name> header as a camelCase argument.
+      // The unchanged call is kept in __SMOKE_RAW__ for a probe that checks the wire format.
+      if (args instanceof Uint8Array || args instanceof ArrayBuffer) {
+        const bytes = args instanceof Uint8Array ? args : new Uint8Array(args);
+        (window.__SMOKE_RAW__ = window.__SMOKE_RAW__ || []).push({ cmd, size: bytes.length, headers: { ...((opts && opts.headers) || {}) }, head: Array.from(bytes.slice(0, 4)) });
+        // Built on first read only: a probe that measures the main thread must not pay for the
+        // base64 text of a large image the real backend never sees as text.
+        let url = null;
+        const decoded = {};
+        Object.defineProperty(decoded, "dataUrl", {
+          enumerable: true,
+          get() {
+            if (url === null) {
+              let bin = "";
+              for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+              url = "data:image/png;base64," + btoa(bin);
+            }
+            return url;
+          },
+        });
+        for (const [k, v] of Object.entries((opts && opts.headers) || {})) {
+          decoded[k.replace(/^x-/, "").replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = decodeURIComponent(v);
+        }
+        if (cmd === "copy_image_data") decoded.transient = decoded.transient === "1";
+        args = decoded;
+      }
       (window.__SMOKE_CALLS__ = window.__SMOKE_CALLS__ || []).push(cmd);
       (window.__SMOKE_ARGS__ = window.__SMOKE_ARGS__ || []).push([cmd, args]);
       const fn = RESULTS[cmd];

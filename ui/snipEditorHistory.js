@@ -2,6 +2,7 @@
 // undo and redo, scaling and nudging.
 import { snapMove } from "./snap.js";
 import { $, COLORS, errToast, invoke, t, toast, txt } from "./core.js";
+import { invokeImage } from "./snipImageIpc.js";
 
 export function initSnipHistory(ctx) {
   const { SE, SNIP_DEFAULT_SIZES, SNIP_EDIT_SNAP, SNIP_EDIT_SNAP_TOL, SNIP_EDIT_UNDO_MAX, SNIP_SCALE_MAX_AREA, SNIP_SIZE_LIMITS, SNIP_TEXT_BACK, SNIP_WIDTH_PRESETS_OF, snipEditBaseCtx, snipEditBaseCv, snipEditDrawCropDim, snipEditDrawOp, snipEditLiveCtx, snipEditLiveCv, snipEditNudgeHintEl, snipOriginalToggle } = ctx;
@@ -179,8 +180,9 @@ export function initSnipHistory(ctx) {
   // Every editor copy waits for the one before it, so a live copy still running can never land
   // on the clipboard after the copy made on close.
   let snipCopyChain = Promise.resolve();
-  function snipCopyImage(dataUrl, transient) {
-    const run = snipCopyChain.then(() => invoke("copy_image_data", { dataUrl, transient }));
+  // `image` is a PNG Blob; it goes to the backend as raw bytes.
+  function snipCopyImage(image, transient) {
+    const run = snipCopyChain.then(() => invokeImage("copy_image_data", image, { transient: transient ? "1" : "" }));
     snipCopyChain = run.catch(() => {});
     return run;
   }
@@ -192,12 +194,12 @@ export function initSnipHistory(ctx) {
     if (SE.drag || SE.textEdit || SE.showRaw) { ctx.snipLiveCopyTimer = setTimeout(snipEditLiveCopy, SNIP_LIVE_COPY_MS); return; }
     const gen = snipLiveCopyGen;
     try {
-      const dataUrl = await ctx.snipEditExportDataUrlAsync(false);
+      const image = await ctx.snipEditExportBlob(false);
       // An edit or the close came in while the image was encoded: that result is stale, and a
       // late one must never land after the copy made on close.
       if (gen !== snipLiveCopyGen || !SE.active) return;
       // Transient: in-between states stay out of the Windows clipboard history.
-      await snipCopyImage(dataUrl, true);
+      await snipCopyImage(image, true);
       ctx.snipLiveCopyFailed = false;
     } catch (err) {
       if (!ctx.snipLiveCopyFailed) errToast(err);
@@ -343,7 +345,7 @@ export function initSnipHistory(ctx) {
     targetW = Math.max(1, Math.round(targetW));
     targetH = Math.max(1, Math.round(targetH));
     if (targetW * targetH > SNIP_SCALE_MAX_AREA) { toast(t("snipScaleTooLarge")); return false; }
-    if (SE.tool === "crop") ctx.snipEditCropCommit(); // same guard snipEditExportDataUrl uses for a drawn-but-uncommitted crop
+    if (SE.tool === "crop") ctx.snipEditCropCommit(); // same guard snipEditExportBlob uses for a drawn-but-uncommitted crop
     ctx.snipEditFinishTextIfOpen();
     // With the original locked on, the base canvas shows only the raw capture and the bake below
     // would drop every annotation; export resets it the same way.

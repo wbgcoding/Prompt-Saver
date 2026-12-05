@@ -40,37 +40,36 @@ function liveSandbox() {
     clearTimeout: (id) => { if (id) timers[id - 1] = null; },
     errToast() {},
     snipEditSyncDirty() {},
-    invoke: (cmd, args) => { sb.calls.push({ cmd, args }); return Promise.resolve(); },
-    // An export canvas whose toBlob answers later, like a real encode, and a FileReader to match.
-    snipEditExportCanvas: () => ({ toBlob: (cb) => setTimeout(() => cb({ size: 1 }), 20) }),
-    snipEditExportDataUrl: () => "data:image/png;base64,SYNC",
-    FileReader: class {
-      readAsDataURL() { setTimeout(() => { this.result = "data:image/png;base64,AAAA"; this.onload(); }, 1); }
-    },
+    // The raw-bytes call the editor uses: the blob is the body, the rest are header fields.
+    invokeImage: (cmd, blob, fields) => { sb.calls.push({ cmd, args: { blob, ...fields } }); return Promise.resolve(); },
+    // An export whose encode answers later, like a real one.
+    snipEditExportCanvas: () => ({}),
+    canvasToPngBlob: () => new Promise((res) => setTimeout(() => res({ size: 1 }), 20)),
     Promise, Error,
   };
   vm.createContext(sb);
   vm.runInContext(CTX_SHIM, sb);
-  vm.runInContext("let snipCopyChain = Promise.resolve();" + extractBlock("function snipCopyImage(dataUrl, transient) {"), sb);
+  vm.runInContext("let snipCopyChain = Promise.resolve();" + extractBlock("function snipCopyImage(image, transient) {"), sb);
   const from = src.indexOf("  const SNIP_LIVE_COPY_MS");
   const to = src.indexOf("  function snipEditNoteChange()");
   if (from === -1 || to === -1) throw new Error("could not find the live copy state (source text changed?)");
   vm.runInContext(src.slice(from, to), sb);
   vm.runInContext(extractBlock("function snipEditNoteChange() {"), sb);
   vm.runInContext(extractBlock("async function snipEditLiveCopy() {"), sb);
-  if (src.includes("function snipEditExportDataUrlAsync(")) vm.runInContext(extractBlock("function snipEditExportDataUrlAsync("), sb);
+  // The editor's export runs as ctx.snipEditExportBlob; the shim's ctx reads it from the sandbox.
+  vm.runInContext(extractBlock("function snipEditExportBlob(commitCrop = true) {"), sb);
   return sb;
 }
 
 async function liveCopyChecks() {
-  // The encode result reaches the clipboard as a png data URL, transient.
+  // The encode result reaches the clipboard as the png blob itself (raw bytes), transient.
   {
     const sb = liveSandbox();
     await vm.runInContext("snipEditLiveCopy()", sb);
     check("one live copy", sb.calls.length, 1);
     const a = sb.calls[0] && sb.calls[0].args;
-    check("a png data URL is copied", typeof (a && a.dataUrl) === "string" && a.dataUrl.startsWith("data:image/png;base64,"), true);
-    check("the live copy is transient", a && a.transient, true);
+    check("the encoded blob is copied, not a data URL", !!(a && a.blob && a.blob.size === 1) && !("dataUrl" in a), true);
+    check("the live copy is transient", a && a.transient, "1");
   }
   // An edit during the encode: the stale result is dropped, the new timer makes the one copy.
   {

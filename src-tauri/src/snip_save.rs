@@ -53,20 +53,92 @@ pub(crate) fn data_url_bytes(data_url: &str) -> Vec<u8> {
     base64_decode(b64.trim())
 }
 
-// Save a screenshot data URL into Pictures\Screenshots now (result dialog: folder-saving was
-// enabled after the shot, or an edit changed the image after an auto-save). Returns the
-// path. format overrides the screenshotFormat setting for this one save. replace names the
-// file an earlier auto-save wrote: the new image takes its name.
-#[tauri::command]
-pub(crate) async fn save_screenshot_now(state: State<'_, Db>, data_url: String, format: Option<String>, stem: Option<String>, replace: Option<String>) -> Result<Option<String>, String> {
-    crate::require_capture_tools(&lock(&state).settings.ui_flags)?;
-    if !data_url_within_limit(&data_url, MAX_IMAGE_DATA_URL_BYTES) {
-        return Err(image_data_too_large(&data_url));
+// The screenshot editor hands its image over as the raw IPC body (PNG bytes) with the small
+// text parameters in request headers: no base64 detour, so neither side builds a 50 MB string.
+// A header value is percent-encoded UTF-8 (a stem or path can hold any character).
+fn percent_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' && i + 2 < b.len() {
+            if let Some(v) = s.get(i + 1..i + 3).and_then(|h| u8::from_str_radix(h, 16).ok()) {
+                out.push(v);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(b[i]);
+        i += 1;
     }
-    let bytes = data_url_bytes(&data_url);
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+// One header as text; absent, unreadable or empty is None.
+pub(crate) fn header_text(headers: &tauri::http::HeaderMap, name: &str) -> Option<String> {
+    let v = percent_decode(headers.get(name)?.to_str().ok()?);
+    if v.is_empty() { None } else { Some(v) }
+}
+
+// Same ceiling as the data URL had: its base64 text could be MAX_IMAGE_DATA_URL_BYTES long, which
+// is three quarters of that in image bytes.
+pub(crate) const MAX_IMAGE_BODY_BYTES: u64 = MAX_IMAGE_DATA_URL_BYTES / 4 * 3;
+
+fn image_body_too_large(len: usize) -> String {
+    format!(
+        "image is too large ({} MB); the limit is {} MB",
+        len as u64 / (1024 * 1024),
+        MAX_IMAGE_BODY_BYTES / (1024 * 1024)
+    )
+}
+
+// The image bytes of a raw request body; a JSON body (a caller that did not send bytes) or one
+// over the ceiling is refused.
+pub(crate) fn raw_image_bytes(body: &tauri::ipc::InvokeBody) -> Result<&[u8], String> {
+    match body {
+        tauri::ipc::InvokeBody::Raw(bytes) => {
+            if bytes.len() as u64 > MAX_IMAGE_BODY_BYTES {
+                return Err(image_body_too_large(bytes.len()));
+            }
+            Ok(bytes)
+        }
+        _ => Err("expected raw image bytes".to_string()),
+    }
+}
+
+// Encodes an edited shot to the chosen format and writes it into the screenshot folder: over
+// `replace` (the file an earlier auto-save wrote) when that is one of ours, else under `stem`
+// (the capture's own, or a fresh stamp). Blocking; the caller runs it on a worker thread.
+// Ok(None) when the folder cannot be written.
+pub(crate) fn store_screenshot_now(bytes: &[u8], format: &str, quality: u8, custom: &str, stem: Option<String>, replace: Option<String>) -> Result<Option<String>, String> {
+    let out_bytes = reencode_screenshot_bytes(bytes, format, quality)?;
+    // The capture's own stem keeps the source app in the name; anything else gets a fresh stamp.
+    let stem = stem.filter(|s| is_shot_stem(s)).unwrap_or_else(|| format!("Screenshot-{}", local_stamp()));
+    let ext = screenshot_format_ext(format);
+    // An edited shot takes the place of the file the capture saved, keeping its name.
+    let replaced = replace
+        .map(std::path::PathBuf::from)
+        .filter(|p| own_screenshot_in_save_dir(p, custom))
+        .and_then(|p| replace_screenshot(&out_bytes, &p, ext));
+    let path = replaced.unwrap_or_else(|| save_screenshot(&out_bytes, &screenshot_dir(custom), &stem, ext));
+    Ok(if path.is_empty() { None } else { Some(path) })
+}
+
+// Save a screenshot into Pictures\Screenshots now (result dialog: folder-saving was
+// enabled after the shot, or an edit changed the image after an auto-save). The body is the
+// image; headers: x-format overrides the screenshotFormat setting for this one save, x-stem is
+// the capture's file stem, x-replace names the file an earlier auto-save wrote (the new image
+// takes its name). Returns the path.
+#[tauri::command]
+pub(crate) async fn save_screenshot_now(state: State<'_, Db>, request: tauri::ipc::Request<'_>) -> Result<Option<String>, String> {
+    crate::require_capture_tools(&lock(&state).settings.ui_flags)?;
+    let bytes = raw_image_bytes(request.body())?.to_vec();
     if bytes.is_empty() {
         return Ok(None);
     }
+    let format = header_text(request.headers(), "x-format");
+    let stem = header_text(request.headers(), "x-stem");
+    let replace = header_text(request.headers(), "x-replace");
     let (custom, default_format, quality) = {
         let g = lock(&state);
         (
@@ -76,43 +148,25 @@ pub(crate) async fn save_screenshot_now(state: State<'_, Db>, data_url: String, 
         )
     };
     let format = format.unwrap_or(default_format);
-    let out_bytes = tauri::async_runtime::spawn_blocking(move || reencode_screenshot_bytes(&bytes, &format, quality).map(|b| (b, format)))
+    tauri::async_runtime::spawn_blocking(move || store_screenshot_now(&bytes, &format, quality, &custom, stem, replace))
         .await
-        .map_err(|e| e.to_string())?;
-    let (out_bytes, format) = out_bytes?;
-    // The capture's own stem keeps the source app in the name; anything else gets a fresh stamp.
-    let stem = stem.filter(|s| is_shot_stem(s)).unwrap_or_else(|| format!("Screenshot-{}", local_stamp()));
-    let ext = screenshot_format_ext(&format);
-    // An edited shot takes the place of the file the capture saved, keeping its name.
-    let replaced = replace
-        .map(std::path::PathBuf::from)
-        .filter(|p| own_screenshot_in_save_dir(p, &custom))
-        .and_then(|p| replace_screenshot(&out_bytes, &p, ext));
-    let path = replaced.unwrap_or_else(|| save_screenshot(&out_bytes, &screenshot_dir(&custom), &stem, ext));
-    Ok(if path.is_empty() { None } else { Some(path) })
+        .map_err(|e| e.to_string())?
 }
 
-// Save the screenshot anywhere via a native "Save as" dialog. Returns the chosen
-// path, or None if the user cancelled. `format` is this one save's own choice
-// (the save dialog's own format picker): None falls back to the setting.
+// Save the screenshot anywhere via a native "Save as" dialog. The body is the image; headers:
+// x-format is this one save's own choice (the save dialog's own format picker, absent falls back
+// to the setting), x-default-dir and x-default-name preset the dialog. Returns the chosen
+// path, or None if the user cancelled.
 #[tauri::command]
-pub(crate) async fn save_screenshot_as(
-    app: AppHandle,
-    state: State<'_, Db>,
-    win: tauri::Window,
-    data_url: String,
-    format: Option<String>,
-    default_dir: Option<String>,
-    default_name: Option<String>,
-) -> Result<Option<String>, String> {
+pub(crate) async fn save_screenshot_as(app: AppHandle, state: State<'_, Db>, win: tauri::Window, request: tauri::ipc::Request<'_>) -> Result<Option<String>, String> {
     crate::require_capture_tools(&lock(&state).settings.ui_flags)?;
-    if !data_url_within_limit(&data_url, MAX_IMAGE_DATA_URL_BYTES) {
-        return Err(image_data_too_large(&data_url));
-    }
-    let bytes = data_url_bytes(&data_url);
+    let bytes = raw_image_bytes(request.body())?.to_vec();
     if bytes.is_empty() {
         return Err("empty image".to_string());
     }
+    let format = header_text(request.headers(), "x-format");
+    let default_dir = header_text(request.headers(), "x-default-dir");
+    let default_name = header_text(request.headers(), "x-default-name");
     let (default_format, quality) = {
         let g = lock(&state);
         (
@@ -222,25 +276,19 @@ pub(crate) fn replace_screenshot(bytes: &[u8], old: &std::path::Path, ext: &str)
     Some(target.to_string_lossy().to_string())
 }
 
-fn image_data_too_large(data_url: &str) -> String {
-    format!(
-        "image is too large ({} MB); the limit is {} MB",
-        data_url.len() as u64 / (1024 * 1024),
-        MAX_IMAGE_DATA_URL_BYTES / (1024 * 1024)
-    )
-}
-
 // Screenshot editor: the live copy while editing (`transient`, kept out of the clipboard history)
 // and the final copy on close. The edited image never goes through finalize_capture, so it has
 // its own thin path onto the clipboard. Async: decoding a large image and waiting for a busy
 // clipboard must not freeze every window. A failure is an error, so the editor can say the
 // clipboard still holds the old content.
-#[tauri::command(async)]
-pub(crate) fn copy_image_data(data_url: String, transient: Option<bool>) -> Result<(), String> {
-    if !data_url_within_limit(&data_url, MAX_IMAGE_DATA_URL_BYTES) {
-        return Err(image_data_too_large(&data_url));
-    }
-    crate::images::copy_image_to_clipboard_as(&data_url, transient.unwrap_or(false)).map_err(str::to_string)
+// The body is the image (PNG bytes); header x-transient marks the live copy.
+#[tauri::command]
+pub(crate) async fn copy_image_data(request: tauri::ipc::Request<'_>) -> Result<(), String> {
+    let bytes = raw_image_bytes(request.body())?.to_vec();
+    let transient = header_text(request.headers(), "x-transient").is_some_and(|v| v == "1");
+    tauri::async_runtime::spawn_blocking(move || crate::images::copy_image_bytes_to_clipboard(bytes, transient).map_err(str::to_string))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 // Default screenshot folder path (shown greyed in the expert menu when no custom

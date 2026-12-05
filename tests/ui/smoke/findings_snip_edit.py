@@ -588,4 +588,67 @@ def run(browser, tmp):
       }
     }
 """)
+    failed += ar_probe('ba563a', 'screenshot editor: the image reaches the save and copy commands as raw png bytes with header parameters', 'index', '1000x780', BA_SEED, BA_COMMON + r"""
+    await bootReady();
+    window.__FIRE__('snip-captured', { data_url: captureFixture(), path: 'C:/shots/Caf\u00e9 1.png', name: 'ba.png', stem: 'Screenshot-Caf\u00e9-2026-01-01_00-00-00' });
+    await sleep(400);
+    RESULTS.save_screenshot_now = () => 'C:/shots/Caf\u00e9 1.png';
+    RESULTS.delete_screenshot_file = () => true;
+    await baTool('pen'); await baDrag(20, 20, 90, 70);
+    window.__SMOKE_RAW__ = [];
+    document.getElementById('snip-edit-apply').click(); await baAsk('confirm-ok'); await sleep(500);
+    const raw = (cmd) => (window.__SMOKE_RAW__ || []).filter((r) => r.cmd === cmd);
+    const sv = raw('save_screenshot_now');
+    if (sv.length !== 1) errs.push('563: expected one raw save, got ' + sv.length);
+    else {
+      if (sv[0].head.join() !== '137,80,78,71') errs.push('563: the save body does not start with the png signature: ' + sv[0].head.join());
+      if (sv[0].size < 50) errs.push('563: the save body is only ' + sv[0].size + ' bytes');
+      const h = sv[0].headers;
+      if (decodeURIComponent(h['x-stem'] || '') !== 'Screenshot-Caf\u00e9-2026-01-01_00-00-00') errs.push('563: x-stem is ' + JSON.stringify(h['x-stem']));
+      if (decodeURIComponent(h['x-replace'] || '') !== 'C:/shots/Caf\u00e9 1.png') errs.push('563: x-replace is ' + JSON.stringify(h['x-replace']));
+      if (Object.values(h).some((v) => /[^\x20-\x7e]/.test(v))) errs.push('563: a header value is not plain ASCII: ' + JSON.stringify(h));
+      if ('x-format' in h) errs.push('563: an unset format was sent: ' + h['x-format']);
+    }
+    const cp = raw('copy_image_data');
+    if (cp.length !== 1 || cp[0].head.join() !== '137,80,78,71') errs.push('563: the final clipboard copy is not one raw png (' + cp.length + ' calls)');
+    else if ('x-transient' in cp[0].headers) errs.push('563: the final copy was marked transient');
+    // Save as: the picked format travels in a header.
+    window.__FIRE__('snip-captured', { data_url: captureFixture(), path: '', name: 'b.png' });
+    await sleep(400);
+    RESULTS.save_screenshot_as = () => 'D:/x/out.jpg';
+    await baTool('pen'); await baDrag(20, 20, 90, 70);
+    window.__SMOKE_RAW__ = [];
+    document.getElementById('snip-edit-saveas').click(); await sleep(80); document.querySelector('.snip-save-pop button.current').click(); await sleep(300);
+    const sa = raw('save_screenshot_as');
+    if (sa.length !== 1 || !sa[0].headers['x-format'] || sa[0].head.join() !== '137,80,78,71') errs.push('563: Save as did not send a raw png with x-format: ' + JSON.stringify(sa));
+""")
+    failed += ar_probe('ba563b', 'screenshot editor: a 4K screenshot is saved as one raw png body and then copied from that same picture', 'index', '1000x780', BA_SEED, BA_COMMON + r"""
+    await bootReady();
+    // A screenshot-like 4K image: flat areas, a gradient and some text, so the png is a real size.
+    const big = document.createElement('canvas'); big.width = 3840; big.height = 2160;
+    const bg = big.getContext('2d');
+    const grad = bg.createLinearGradient(0, 0, 3840, 2160); grad.addColorStop(0, '#223355'); grad.addColorStop(1, '#ddeeff');
+    bg.fillStyle = grad; bg.fillRect(0, 0, 3840, 2160);
+    for (let i = 0; i < 400; i++) { bg.fillStyle = 'hsl(' + (i * 37 % 360) + ',60%,' + (30 + i % 40) + '%)'; bg.fillRect((i * 97) % 3600, (i * 53) % 2000, 200, 120); }
+    bg.fillStyle = '#000'; bg.font = '28px sans-serif';
+    for (let y = 40; y < 2160; y += 36) bg.fillText('The quick brown fox jumps over the lazy dog ' + y, 40, y);
+    window.__FIRE__('snip-captured', { data_url: big.toDataURL('image/png'), path: 'C:/shots/big.png', name: 'big.png', stem: 'Screenshot-big' });
+    await until(() => visible(document.getElementById('snip-edit')), 100);
+    await sleep(800);
+    RESULTS.save_screenshot_now = () => 'C:/shots/big.png';
+    RESULTS.delete_screenshot_file = () => true;
+    await baTool('pen'); await baDrag(200, 200, 900, 500);
+    window.__SMOKE_RAW__ = [];
+    document.getElementById('snip-edit-apply').click(); await baAsk('confirm-ok');
+    await until(() => (window.__SMOKE_RAW__ || []).some((r) => r.cmd === 'copy_image_data'), 200);
+    const raw = (cmd) => (window.__SMOKE_RAW__ || []).filter((r) => r.cmd === cmd);
+    const sv = raw('save_screenshot_now'), cp = raw('copy_image_data');
+    if (sv.length !== 1) errs.push('563: the 4K save reached the backend ' + sv.length + ' times');
+    else {
+      if (sv[0].size < 100000) errs.push('563: fixture: the 4K png is only ' + sv[0].size + ' bytes');
+      if (sv[0].head.join() !== '137,80,78,71') errs.push('563: the 4K save body is not a png');
+    }
+    if (cp.length !== 1) errs.push('563: the clipboard copy was made ' + cp.length + ' times');
+    else if (sv.length === 1 && cp[0].size !== sv[0].size) errs.push('563: the copy is another encode of the same picture (' + cp[0].size + ' vs ' + sv[0].size + ' bytes)');
+""")
     return failed
