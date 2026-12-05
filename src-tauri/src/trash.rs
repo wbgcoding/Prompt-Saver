@@ -526,34 +526,49 @@ pub(crate) fn sweep_trash(app: &AppHandle, store: &mut Store) {
 // carries none of the surprise-purge risk of the startup-only sweep: the user asked for it
 // now.
 #[tauri::command(async)]
-pub(crate) fn sweep_trash_now(app: AppHandle, state: State<'_, Db>) -> (u32, u64) {
+pub(crate) fn sweep_trash_now(app: AppHandle, state: State<'_, Db>) -> Result<(u32, u64), String> {
     // The orphan sweep locks the store itself, so it runs only after this guard is
     // gone (same shape as empty_trash): holding both froze the whole app.
     let own_dirs = own_storage_dirs(&app, &state);
-    let (count, bytes, orphan_scan) = {
+    let swept = {
         let mut store = lock(&state);
-        let Some(max_age) = trash_retention_secs(&store.settings) else {
-            return (0, 0);
-        };
-        let stale = stale_trash_ids(&store.trash, max_age, now_secs());
-        if stale.is_empty() {
-            return (0, 0);
-        }
-        let stale_paths: Vec<String> = store
-            .trash
-            .iter()
-            .filter(|p| stale.contains(&p.id))
-            .map(|p| p.file_path.clone())
-            .collect();
-        let (_, bytes) = attachments_bytes(&stale_paths, &own_dirs);
-        let count = stale.len() as u32;
-        let Ok(orphan_scan) = purge_ids(&app, &mut store, &stale) else {
-            return (0, 0);
-        };
-        (count, bytes, orphan_scan)
+        sweep_trash_core(&mut store, now_secs(), |store, ids| purge_ids(&app, store, ids))?
     };
-    if let Some(referenced) = orphan_scan {
+    let Some(swept) = swept else {
+        return Ok((0, 0));
+    };
+    // Sized after the lock is gone (stat calls on a slow share must not hold it) and before the
+    // orphan sweep removes the files.
+    let (_, bytes) = attachments_bytes(&swept.file_paths, &own_dirs);
+    if let Some(referenced) = swept.orphan_scan {
         sweep_orphan_files(&app, &referenced);
     }
-    (count, bytes)
+    Ok((swept.count, bytes))
+}
+
+// What a stale-trash purge removed, for the work that follows it outside the store lock.
+pub(crate) struct TrashSwept {
+    pub(crate) count: u32,
+    pub(crate) file_paths: Vec<String>,
+    pub(crate) orphan_scan: Option<std::collections::HashSet<String>>,
+}
+
+// The stale-trash rule of the on-demand cleanup with the purge handed in: Ok(None) when nothing is
+// due (retention off, or no entry old enough), Err when the purge could not be saved, so a failed
+// save is reported as a failure and not as "nothing to clean up".
+pub(crate) fn sweep_trash_core(
+    store: &mut Store,
+    now: u64,
+    purge: impl FnOnce(&mut Store, &[String]) -> Result<Option<std::collections::HashSet<String>>, String>,
+) -> Result<Option<TrashSwept>, String> {
+    let Some(max_age) = trash_retention_secs(&store.settings) else {
+        return Ok(None);
+    };
+    let stale = stale_trash_ids(&store.trash, max_age, now);
+    if stale.is_empty() {
+        return Ok(None);
+    }
+    let file_paths: Vec<String> = store.trash.iter().filter(|p| stale.contains(&p.id)).map(|p| p.file_path.clone()).collect();
+    let orphan_scan = purge(store, &stale)?;
+    Ok(Some(TrashSwept { count: stale.len() as u32, file_paths, orphan_scan }))
 }

@@ -270,3 +270,43 @@ fn a_purge_erases_the_history_of_gone_prompts_only() {
     // A stale row: the prompt is live again and no longer in the trash.
     assert!(ids_gone_for_good(&[], &live, &ids(&["a"])).is_empty());
 }
+
+// A cleanup whose purge could not be saved is a failure, not "nothing to clean up": the entries
+// stay and the user must be told. The file list is read before the purge (so the caller can size
+// the files after the lock is gone) and a nothing-due run is Ok(None).
+#[test]
+fn the_trash_cleanup_reports_a_failed_purge_and_keeps_the_nothing_due_case_apart() {
+    use super::backup_import_common::test_prompt;
+    let now = 10_000_000u64;
+    let build = || {
+        let mut settings = Settings::default();
+        settings.migrate();
+        settings.ui_values.insert("trashRetentionDays".to_string(), 1.0);
+        let mut old = test_prompt("old");
+        old.trashed_at = now - 1_000_000;
+        old.file_path = "C:\\Clips\\old.png".to_string();
+        let mut fresh = test_prompt("fresh");
+        fresh.trashed_at = now - 100;
+        Store { prompts: Vec::new(), trash: vec![old, fresh], settings, prompts_locked: false, search_index: Default::default(), written: Default::default() }
+    };
+    let mut store = build();
+    let err = sweep_trash_core(&mut store, now, |_, ids| {
+        assert_eq!(ids, ["old".to_string()]);
+        Err("save-failed".to_string())
+    });
+    assert_eq!(err.err().as_deref(), Some("save-failed"));
+    let mut store = build();
+    let swept = sweep_trash_core(&mut store, now, |s, ids| {
+        s.trash.retain(|p| !ids.contains(&p.id));
+        Ok(None)
+    })
+    .unwrap()
+    .expect("one stale entry");
+    assert_eq!((swept.count, swept.file_paths.clone()), (1, vec!["C:\\Clips\\old.png".to_string()]));
+    assert_eq!(store.trash.len(), 1);
+    // Nothing old enough, or retention off: nothing due, the purge is never called.
+    let mut store = build();
+    assert!(sweep_trash_core(&mut store, now - 950_000, |_, _| panic!("no purge")).unwrap().is_none());
+    store.settings.ui_values.insert("trashRetentionDays".to_string(), 0.0);
+    assert!(sweep_trash_core(&mut store, now, |_, _| panic!("no purge")).unwrap().is_none());
+}
