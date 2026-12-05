@@ -87,6 +87,9 @@ fn a_session_end_stop_saves_the_take_before_any_window_work() {
             let at = plan.iter().position(|s| *s == window).unwrap_or_else(|| panic!("{window:?} missing: {plan:?}"));
             assert!(save < at, "{window:?} must come after the save: {plan:?}");
         }
+        // The key overlay's slow stop never delays the save.
+        let keylog = plan.iter().position(|s| *s == StopStep::StopKeylog).unwrap_or_else(|| panic!("StopKeylog missing: {plan:?}"));
+        assert!(save < keylog, "the key overlay stops after the save: {plan:?}");
     }
 }
 
@@ -94,8 +97,8 @@ fn a_session_end_stop_saves_the_take_before_any_window_work() {
 #[test]
 fn a_normal_stop_keeps_its_order_and_hands_the_take_to_the_result_dialog() {
     use crate::{stop_plan, StopMode, StopStep::*};
-    assert_eq!(stop_plan(StopMode::Normal, true), vec![HideOutline, RestoreWindows, Rearm, TrayMenu, EmitState, Sweep, ShowResult]);
-    assert_eq!(stop_plan(StopMode::Normal, false), vec![HideOutline, RestoreWindows, Rearm, TrayMenu, EmitState, Sweep, SaveTake]);
+    assert_eq!(stop_plan(StopMode::Normal, true), vec![StopKeylog, HideOutline, RestoreWindows, Rearm, TrayMenu, EmitState, Sweep, ShowResult]);
+    assert_eq!(stop_plan(StopMode::Normal, false), vec![StopKeylog, HideOutline, RestoreWindows, Rearm, TrayMenu, EmitState, Sweep, SaveTake]);
 }
 
 // The wiring around the plan: the handler uses the session-end stop, and the stop runs its
@@ -111,6 +114,36 @@ fn the_session_end_handler_and_the_stop_run_through_the_plan() {
     assert!(body.contains("stop_plan("));
     assert_eq!(body.matches("rearm_hotkeys(").count(), 1, "the rearm runs as the plan's step only");
     assert_eq!(body.matches("save_take_on_quit(").count(), 1, "the save runs as the plan's step only");
+    assert_eq!(body.matches("maybe_stop_and_write(").count(), 1, "the key overlay stops as the plan's step only");
+}
+
+// A process ended mid-flush must still leave the take behind a keep marker, so the markers are
+// written before the encoder is closed (a source-order check: the stop itself needs a live
+// recording; what is pure, the paths and the marker write, has its own tests).
+#[cfg(windows)]
+#[test]
+fn a_session_end_stop_marks_the_take_before_the_encoder_closes() {
+    let rec = source!("../rec_cmds.rs");
+    let body = &rec[rec.find("fn stop_recording_with(").unwrap()..rec.find("pub(crate) type InterimCrops").unwrap()];
+    let mark = body.find("mark_takes_for_keep(").expect("the stop marks the take");
+    let stop = body.find("recording::stop(").unwrap();
+    assert!(mark < stop, "the keep marker comes before the encoder flush");
+    let guard = body[..mark].rfind("StopMode::SessionEnd").expect("only a session end marks");
+    assert!(guard < mark);
+}
+
+// Windows shows this on the shutdown screen while the take is closed: every language has its own
+// text, none empty or dash-bearing.
+#[test]
+fn the_shutdown_block_reason_exists_in_every_language() {
+    use crate::model::{shutdown_block_reason, LANG_CODES};
+    let en = shutdown_block_reason("en");
+    assert!(!en.is_empty());
+    for lang in LANG_CODES.iter().filter(|l| **l != "en") {
+        let text = shutdown_block_reason(lang);
+        assert!(!text.is_empty() && text != en, "{lang} needs its own text");
+        assert!(!text.contains('\u{2013}') && !text.contains('\u{2014}'), "{lang}");
+    }
 }
 
 // Structural fix, no red unit test: counting real window listings needs a live desktop.

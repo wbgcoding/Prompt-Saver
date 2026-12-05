@@ -739,10 +739,56 @@ fn the_session_end_save_waits_for_nothing_and_moves_by_rename() {
     let at = src.find("pub(crate) fn save_take_at_session_end(").unwrap();
     let body = &src[at..at + src[at..].find("\n}\n").unwrap()];
     assert!(!body.contains("wait_for_"), "the session-end save must not wait");
-    assert!(!body.contains("move_file("), "the session-end save must not copy across drives");
+    assert!(!body.replace("remove_file(", "").contains("move_file("), "the session-end save must not copy across drives");
     let quit = &src[src.find("pub(crate) fn save_take_on_quit(").unwrap()..];
     let quit = &quit[..quit.find("\n}\n").unwrap()];
     assert!(quit.find("save_take_at_session_end(").unwrap() < quit.find("wait_for_part_saves(").unwrap(), "the session end branches off before any wait");
+    let _ = fs::remove_dir_all(&base);
+}
+
+// The markers go down before the encoder is closed; if the process then ends, the sweep still
+// leaves the take (and its sidecars) alone and the next start moves it into the recordings folder.
+#[test]
+fn a_take_marked_before_the_flush_survives_the_sweep_and_the_start_moves_it() {
+    let base = std::env::temp_dir().join(format!("ps-test-session-premark-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&base);
+    let staging = base.join("recordings");
+    let dest = base.join("saved");
+    fs::create_dir_all(&staging).unwrap();
+    let take = staging.join("rec-2026-01-01-00-00-00.mp4");
+    let part = staging.join("rec-2026-01-01-00-00-00-part1.mp4");
+    for f in [&take, &part] {
+        fs::write(f, b"video").unwrap();
+    }
+    let parts = vec![RecordingPartInfo { path: part.to_string_lossy().to_string(), mic_wav_path: None, pending_crop: None, take: String::new() }];
+    let paths = session_end_keep_paths(&take, &parts);
+    assert_eq!(paths, vec![take.clone(), part.clone()], "the take and every earlier part");
+    assert_eq!(mark_takes_for_keep(&paths), 2);
+    assert!(keep_marker_path(&take).is_file() && keep_marker_path(&part).is_file());
+    // The process is ended here: no save ran. An old, undecided take would be swept, a marked one not.
+    for f in [&take, &part, &keep_marker_path(&take), &keep_marker_path(&part)] {
+        backdate(f, STALE_TEMP_FILE_AGE + Duration::from_secs(60));
+    }
+    let empty = std::collections::HashSet::new();
+    assert_eq!(sweep_stale_recordings_in(&staging, &empty, &[], Duration::from_secs(60), None).0, 0);
+    assert_eq!(rescue_marked_takes(&staging, &dest), 2);
+    assert!(dest.join("rec-2026-01-01-00-00-00.mp4").is_file() && dest.join("rec-2026-01-01-00-00-00-part1.mp4").is_file());
+    // When the save does run, it moves the take, hands back the new place and drops the marker.
+    let take2 = staging.join("rec-2026-01-01-00-00-09.mp4");
+    fs::write(&take2, b"video").unwrap();
+    mark_takes_for_keep(std::slice::from_ref(&take2));
+    let at = save_take_at_session_end(&take_payload(&take2), std::slice::from_ref(&staging), &dest).expect("the take's place");
+    assert!(at.starts_with(&dest) && at.is_file(), "{at:?}");
+    assert!(!take2.exists() && !keep_marker_path(&take2).exists());
+    // A take that cannot move stays marked and is reported where it stays.
+    let take3 = staging.join("rec-2026-01-01-00-00-19.mp4");
+    fs::write(&take3, b"video").unwrap();
+    mark_takes_for_keep(std::slice::from_ref(&take3));
+    let blocked = base.join("blocked");
+    fs::write(&blocked, b"x").unwrap();
+    let at = save_take_at_session_end(&take_payload(&take3), std::slice::from_ref(&staging), &blocked);
+    assert_eq!(at, Some(take3.clone()));
+    assert!(keep_marker_path(&take3).is_file());
     let _ = fs::remove_dir_all(&base);
 }
 

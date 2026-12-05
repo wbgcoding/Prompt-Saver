@@ -13,17 +13,23 @@ type WndProc = unsafe extern "system" fn(isize, u32, usize, isize) -> isize;
 extern "system" {
     fn SetWindowLongPtrW(hwnd: isize, index: i32, new: isize) -> isize;
     fn CallWindowProcW(prev: isize, hwnd: isize, msg: u32, w: usize, l: isize) -> isize;
+    fn ShutdownBlockReasonCreate(hwnd: isize, reason: *const u16) -> i32;
+    fn ShutdownBlockReasonDestroy(hwnd: isize) -> i32;
 }
 
 // The procedure we displaced; also the "already chained" marker.
 static PREV_PROC: AtomicIsize = AtomicIsize::new(0);
 static APP: Mutex<Option<AppHandle>> = Mutex::new(None);
 
-// How long the session-ending message waits for a running take to be closed. Windows
-// gives the app only a few seconds before it is terminated; the encoder's index is
-// written first inside the stop, so even a stop that outlives the wait has the part
-// that matters behind it.
-const SHUTDOWN_STOP_WAIT: Duration = Duration::from_secs(3);
+// How long the session-ending message waits for a running take to be closed. Without a block
+// reason Windows gives the app only a few seconds before it ends the process, so the stop
+// starts by marking the take "keep" (a file left in staging is moved to the recordings folder
+// by the next start, even when this stop never finishes) and saves the take before the key
+// overlay's slow stop. While a recording runs, the shutdown screen also names the app and the
+// reason (block_shutdown), which is what makes Windows wait for the flush at all.
+const SHUTDOWN_STOP_WAIT: Duration = Duration::from_secs(12);
+// The window the shutdown block reason was registered for; 0 when none is set.
+static BLOCK_HWND: AtomicIsize = AtomicIsize::new(0);
 static STOP_STARTED: AtomicBool = AtomicBool::new(false);
 static STOP_DONE: (Mutex<bool>, Condvar) = (Mutex::new(false), Condvar::new());
 
@@ -46,6 +52,29 @@ pub(crate) fn session_action(msg: u32, w: usize) -> SessionAction {
     }
 }
 
+// Tells Windows why the app is not ready to end: a take is being closed. Best effort; the keep
+// marker written by the stop is what protects the file when Windows ends the process anyway.
+#[cfg(windows)]
+fn block_shutdown(app: &AppHandle, hwnd: isize) {
+    use tauri::Manager;
+    let lang = app
+        .try_state::<super::Db>()
+        .map(|state| super::lock(&state).settings.language.clone())
+        .unwrap_or_else(|| "auto".to_string());
+    let reason: Vec<u16> = super::shutdown_block_reason(super::resolve_lang(&lang)).encode_utf16().chain(std::iter::once(0)).collect();
+    if unsafe { ShutdownBlockReasonCreate(hwnd, reason.as_ptr()) } != 0 {
+        BLOCK_HWND.store(hwnd, Ordering::Release);
+    }
+}
+
+// Releases the block reason once the take is closed (or the shutdown was cancelled).
+fn unblock_shutdown() {
+    let hwnd = BLOCK_HWND.swap(0, Ordering::AcqRel);
+    if hwnd != 0 {
+        unsafe { ShutdownBlockReasonDestroy(hwnd) };
+    }
+}
+
 // The stop runs on a worker thread (the window thread must not sit in an encoder flush);
 // a repeated call only waits for it again.
 #[cfg(windows)]
@@ -61,6 +90,7 @@ fn finish_recording(app: &AppHandle) {
         std::thread::spawn(move || {
             // The stop saves the take itself, ahead of any window work (see stop_plan).
             let _ = super::stop_recording_for_session_end(&app);
+            unblock_shutdown();
             *STOP_DONE.0.lock().unwrap_or_else(|e| e.into_inner()) = true;
             STOP_STARTED.store(false, Ordering::Release);
             STOP_DONE.1.notify_all();
@@ -79,6 +109,9 @@ unsafe extern "system" fn wndproc(hwnd: isize, msg: u32, w: usize, l: isize) -> 
             if let Some(app) = app {
                 #[cfg(windows)]
                 {
+                    if action == SessionAction::FlushOnly && super::recording_active(&app) {
+                        block_shutdown(&app, hwnd);
+                    }
                     if action == SessionAction::StopAndFlush {
                         finish_recording(&app);
                     }
@@ -86,6 +119,10 @@ unsafe extern "system" fn wndproc(hwnd: isize, msg: u32, w: usize, l: isize) -> 
                 super::flush_settings_for_session_end(&app);
             }
         });
+    }
+    // A cancelled shutdown (wParam zero) no longer needs the block reason.
+    if msg == WM_ENDSESSION && w == 0 {
+        unblock_shutdown();
     }
     let prev = PREV_PROC.load(Ordering::Acquire);
     if prev == 0 {

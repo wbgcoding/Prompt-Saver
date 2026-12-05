@@ -177,6 +177,25 @@ pub(crate) fn tray_recording_label(lang: &str) -> &'static str {
     }
 }
 
+// The reason Windows shows on its shutdown screen while a running recording is being closed
+// (drawn by the OS, so it lives here and not in ui/i18n).
+pub(crate) fn shutdown_block_reason(lang: &str) -> &'static str {
+    match lang {
+        "de" => "Die Aufnahme wird gespeichert",
+        "es" => "Guardando la grabación",
+        "it" => "Salvataggio della registrazione",
+        "pt" => "Salvando a gravação",
+        "pl" => "Zapisywanie nagrania",
+        "zh" => "正在保存录制内容",
+        "ja" => "録画を保存しています",
+        "nl" => "De opname wordt opgeslagen",
+        "tr" => "Kayıt kaydediliyor",
+        "ro" => "Se salvează înregistrarea",
+        "fr" => "Sauvegarde de l'enregistrement",
+        _ => "Saving the recording",
+    }
+}
+
 // The tray's Stop/Pause/Resume labels for a running recording. The tray is drawn by the OS,
 // not the webview, so these live here rather than in ui/i18n.js.
 pub(crate) fn tray_rec_stop_label(lang: &str) -> &'static str {

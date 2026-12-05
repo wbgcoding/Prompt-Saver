@@ -721,6 +721,8 @@ pub(crate) enum StopStep {
     TrayMenu,
     EmitState,
     Sweep,
+    // Closes the key-overlay hook, if one runs, and writes its sidecar beside the take.
+    StopKeylog,
     // The result dialog takes over the take.
     ShowResult,
     // No dialog will ask: the take goes into the recordings folder as its Save would.
@@ -730,14 +732,21 @@ pub(crate) enum StopStep {
 // The order of the post-stop work. Every window step waits for the window thread, and during
 // a session end that thread is parked inside the session-end handler (global-shortcut's
 // rearm blocks on it), so there the take is saved first and only then does the window work
-// run; a save placed behind it would start only after the process had been told to end.
+// run; a save placed behind it would start only after the process had been told to end. The
+// key overlay's stop is slow (its hook removal and consumer join each wait up to seconds, with
+// calls into apps that are shutting down) and the take does not depend on it, so at a session
+// end it runs after the save and writes its sidecar beside wherever the take ended up. A normal
+// stop closes it first, before the result dialog can show the take.
 #[cfg(windows)]
 pub(crate) fn stop_plan(mode: StopMode, result_dialog_available: bool) -> Vec<StopStep> {
     use StopStep::*;
     let window_work = [HideOutline, RestoreWindows, Rearm, TrayMenu, EmitState, Sweep];
     match mode {
-        StopMode::SessionEnd => std::iter::once(SaveTake).chain(window_work).collect(),
-        StopMode::Normal => window_work.into_iter().chain(std::iter::once(if result_dialog_available { ShowResult } else { SaveTake })).collect(),
+        StopMode::SessionEnd => [SaveTake, StopKeylog].into_iter().chain(window_work).collect(),
+        StopMode::Normal => {
+            let last = if result_dialog_available { ShowResult } else { SaveTake };
+            std::iter::once(StopKeylog).chain(window_work).chain(std::iter::once(last)).collect()
+        }
     }
 }
 
@@ -767,13 +776,18 @@ fn stop_recording_with(app: &AppHandle, mode: StopMode) -> Result<RecordingStopp
         s
     };
     let _rec_starting_guard = RecStartingGuard;
+    // At a session end the take is marked "keep" before the encoder is touched: the flush and
+    // the steps after it can outlast the time Windows grants, and an unmarked file left in
+    // staging is swept at the next start without a word.
+    if mode == StopMode::SessionEnd {
+        let parts = REC_SESSION_PARTS.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        mark_takes_for_keep(&session_end_keep_paths(&session.output_path, &parts));
+    }
     // The encoder is closed before any window work: hiding a window waits for
     // the window thread, which sits in the session-end handler during a Windows
     // shutdown, and the file must be playable before the process is ended.
     let stopped = recording::stop(session);
     let (path, dropped, encode_error, mic_wav_path, canvas_note, crop_rect, canvas_size, resize_crop_at_ms) = stopped;
-    // Stops the key-overlay hook, if running, and writes its sidecar.
-    keylog::maybe_stop_and_write(&path);
     // Crop only when the union of every placed frame is smaller than the canvas; a window that
     // used the whole canvas leaves nothing to trim.
     let needs_crop = crop_rect.is_some_and(|(x, y, w, h)| x > 0 || y > 0 || w < canvas_size.0 || h < canvas_size.1);
@@ -798,6 +812,8 @@ fn stop_recording_with(app: &AppHandle, mode: StopMode) -> Result<RecordingStopp
     // the sweep below so it cannot take an old part.
     register_result_parts(&REC_RESULT_PARTS, &payload.path, &payload.parts);
     let result_dialog_available = mode == StopMode::Normal && crate::require_capture_tools_for(app).is_ok();
+    // Where the take ended up after a session-end save; the key sidecar goes beside it.
+    let mut take_at: Option<PathBuf> = None;
     for step in stop_plan(mode, result_dialog_available) {
         match step {
             // The outline window (region recordings only) goes on every end path, also when
@@ -820,7 +836,8 @@ fn stop_recording_with(app: &AppHandle, mode: StopMode) -> Result<RecordingStopp
                 reveal_main_for_result(app);
                 let _ = app.emit("recording-captured", payload.clone());
             }
-            StopStep::SaveTake => save_take_on_quit(app, &payload, mode == StopMode::SessionEnd),
+            StopStep::StopKeylog => keylog::maybe_stop_and_write(take_at.as_deref().unwrap_or(&path)),
+            StopStep::SaveTake => take_at = save_take_on_quit(app, &payload, mode == StopMode::SessionEnd),
         }
     }
     Ok(payload)

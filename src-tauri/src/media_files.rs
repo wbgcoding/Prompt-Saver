@@ -676,14 +676,13 @@ pub(crate) fn place_recording_parts(parts: &mut Vec<RecordingPartInfo>, allowed:
 // Quit during a recording: the take is stopped first and no result dialog will ask what to
 // do with it, so it is saved as the dialog's Save would (last file and earlier parts into
 // the recordings folder) rather than left in staging, where the stale sweep deletes it.
-pub(crate) fn save_take_on_quit(app: &AppHandle, take: &RecordingStoppedPayload, session_end: bool) {
+pub(crate) fn save_take_on_quit(app: &AppHandle, take: &RecordingStoppedPayload, session_end: bool) -> Option<PathBuf> {
     let state = app.state::<Db>();
     let allowed = recording_source_dirs(app, &state);
     let custom = lock(&state).settings.ui_texts.get("recordingDir").cloned().unwrap_or_default();
     let dest = recording_dir(&custom);
     if session_end {
-        save_take_at_session_end(take, &allowed, &dest);
-        return;
+        return save_take_at_session_end(take, &allowed, &dest);
     }
     // A Save from the result dialog may still be copying earlier parts: let it finish first, or
     // the exit would kill the copy and leave the parts in staging for the sweep.
@@ -702,7 +701,7 @@ pub(crate) fn save_take_on_quit(app: &AppHandle, take: &RecordingStoppedPayload,
     }
     // A save that is still running owns the parts, and waiting on it again would hang the exit.
     if !saves_done {
-        return;
+        return None;
     }
     // Taken out of the shared list for the copy, like the dialog's Save, so the list lock is not
     // held while a part crosses drives.
@@ -710,26 +709,66 @@ pub(crate) fn save_take_on_quit(app: &AppHandle, take: &RecordingStoppedPayload,
     if failed > 0 {
         append_crash_log(&format!("quit: {failed} recording part(s) not saved"));
     }
+    None
 }
 
 // A Windows session end gives the process a few seconds in all, so nothing here waits (not for a
 // parts save, not for a part crop) and nothing copies across drives: a file goes into the
 // recordings folder by a rename on the same volume, or it stays in staging with a keep marker
 // that the next start acts on, instead of being cut short and swept as an undecided leftover.
-pub(crate) fn save_take_at_session_end(take: &RecordingStoppedPayload, allowed: &[PathBuf], dest: &Path) {
+//
+// The markers were already written before the encoder was closed (mark_takes_for_keep), so a
+// process ended mid-flush or before this runs still leaves the take for the next start. A file
+// that did move needs its marker no more. Returns where the take itself ended up: its new place,
+// or the staging path when it stayed.
+pub(crate) fn save_take_at_session_end(take: &RecordingStoppedPayload, allowed: &[PathBuf], dest: &Path) -> Option<PathBuf> {
+    let mut take_at = None;
     let files = std::iter::once(take.path.as_str()).chain(take.parts.iter().map(|p| p.path.as_str()));
-    for file in files {
+    for (i, file) in files.enumerate() {
         let src = Path::new(file);
         if !src.is_file() || !is_own_recording_source(allowed, src) {
+            let _ = fs::remove_file(keep_marker_path(src));
             continue;
         }
-        if let Err(e) = place_in_dir_with(src, dest, |from, to| fs::rename(from, to)) {
-            append_crash_log(&format!("session end: recording kept in staging for the next start: {e}"));
-            if let Err(e) = fs::write(keep_marker_path(src), b"") {
-                append_crash_log(&format!("session end: keep marker not written: {e}"));
+        let placed = match place_in_dir_with(src, dest, |from, to| fs::rename(from, to)) {
+            Ok(placed) => {
+                let _ = fs::remove_file(keep_marker_path(src));
+                placed
             }
+            Err(e) => {
+                append_crash_log(&format!("session end: recording kept in staging for the next start: {e}"));
+                if let Err(e) = fs::write(keep_marker_path(src), b"") {
+                    append_crash_log(&format!("session end: keep marker not written: {e}"));
+                }
+                src.to_path_buf()
+            }
+        };
+        if i == 0 {
+            take_at = Some(placed);
         }
     }
+    take_at
+}
+
+// The files a session end must not lose: the take and every earlier part of its chain.
+pub(crate) fn session_end_keep_paths(take: &Path, parts: &[RecordingPartInfo]) -> Vec<PathBuf> {
+    std::iter::once(take.to_path_buf()).chain(parts.iter().map(|p| PathBuf::from(&p.path))).collect()
+}
+
+// Writes the keep marker beside each file, before the encoder is closed: the flush and the key
+// overlay's stop can outlast the time Windows gives the process, and a take that is merely
+// sitting in staging unmarked is swept as an undecided leftover at the next start. A marked
+// file is saved by the session-end save, or moved into the recordings folder at the next start
+// (rescue_marked_takes). Returns how many markers were written.
+pub(crate) fn mark_takes_for_keep(files: &[PathBuf]) -> usize {
+    let mut written = 0;
+    for file in files {
+        match fs::write(keep_marker_path(file), b"") {
+            Ok(()) => written += 1,
+            Err(e) => append_crash_log(&format!("session end: keep marker not written: {e}")),
+        }
+    }
+    written
 }
 
 // Start-up counterpart: every take a session end left marked moves into the recordings folder
