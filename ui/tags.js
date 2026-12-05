@@ -357,9 +357,9 @@ export async function undoTagMerge(from, into, fromIds, intoIds, refresh) {
 }
 
 export function openTagManager() {
-  const modal = $("tag-modal");
-  rememberOpener(modal);
-  modal.classList.remove("hidden");
+  const box = $("tag-modal");
+  rememberOpener(box);
+  box.classList.remove("hidden");
   renderTagManager();
   $("tag-modal-close")?.focus();
 }
