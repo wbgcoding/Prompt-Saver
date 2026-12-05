@@ -178,6 +178,8 @@ use whisper::*;
 mod whisper_audio;
 #[cfg_attr(not(feature = "whisper"), allow(dead_code))]
 mod whisper_engine;
+#[cfg(feature = "whisper")]
+mod whisper_gpu;
 
 mod whisper_cmds;
 
@@ -288,6 +290,10 @@ pub(crate) const SCHEDULER_STOP_WAIT_MS: u64 = 500;
 mod startup;
 
 pub fn run() {
+    #[cfg(feature = "whisper")]
+    if whisper_gpu::run_worker_if_requested() {
+        return;
+    }
     whisper_cmds::init_test_hooks();
     // A launch whose own arguments name one of the command line's subcommands never becomes a
     // window: it is answered by the running instance over its named pipe or, with nothing running,

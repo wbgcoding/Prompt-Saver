@@ -2,7 +2,7 @@
 
 This file is generated at build time from the real dependency manifests (`cargo tree` for the Rust crates, `cargo metadata` for their licenses, plus the hand-maintained non-Rust parts) so it can never drift from what actually ships. Do not edit it by hand; edit `src-tauri/third-party-manual.json` or the crate dependencies instead, then rebuild. The same list is shown in the app itself, in About > Third-party licenses.
 
-214 components are listed below, one row per name, sorted by name; a name that ships in several versions lists them all.
+215 components are listed below, one row per name, sorted by name; a name that ships in several versions lists them all.
 
 | Name | Version | License |
 |---|---|---|
@@ -218,6 +218,7 @@ This file is generated at build time from the real dependency manifests (`cargo 
 | SQLite | bundled via the rusqlite crate | Public Domain |
 | FFmpeg | 9.1 (gyan.dev essentials build) | GPL-3.0-or-later |
 | whisper.cpp | 1.8.3 (built in through the whisper-rs-sys crate) | MIT |
+| Khronos Vulkan Headers and Vulkan-Hpp | provided by the Vulkan SDK | Apache-2.0 OR MIT |
 | Whisper speech models | ggml conversions of OpenAI Whisper (base, small, large-v3-turbo; 5-bit) | MIT |
 | Silero VAD | v5.1.2 (ggml conversion) | MIT |
 
@@ -225,7 +226,8 @@ This file is generated at build time from the real dependency manifests (`cargo 
 
 - **SQLite** (Public Domain): https://www.sqlite.org/copyright.html
 - **FFmpeg** (GPL-3.0-or-later): Runs as a separate subprocess, never linked into this executable. Both installed and portable builds offer to download the SHA-256-pinned build on first use, with your explicit consent, from https://github.com/GyanD/codexffmpeg/releases/tag/9.1. Corresponding source for this build: that release page links it; the upstream tag is https://github.com/FFmpeg/FFmpeg/tree/n9.1 and the source archive is https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz
-- **whisper.cpp** (MIT): Compiled into the executable as the local speech recognition engine (CPU only, no network). Source: https://github.com/ggml-org/whisper.cpp
+- **whisper.cpp** (MIT): Compiled into the executable for local speech recognition on the processor or an optional Vulkan graphics card. Source: https://github.com/ggml-org/whisper.cpp
+- **Khronos Vulkan Headers and Vulkan-Hpp** (Apache-2.0 OR MIT): The Vulkan backend uses headers and inline code from the Khronos Group. Copyright 2015-2026 The Khronos Group Inc. Sources: https://github.com/KhronosGroup/Vulkan-Headers and https://github.com/KhronosGroup/Vulkan-Hpp
 - **Whisper speech models** (MIT): Not part of the installer: downloaded only with your explicit consent, from https://huggingface.co/ggerganov/whisper.cpp, and checked against a pinned SHA-256 before use. Original models: https://github.com/openai/whisper
 - **Silero VAD** (MIT): Voice activity detection model used to cut silence before transcription. Downloaded only with your explicit consent, from https://huggingface.co/ggml-org/whisper-vad, and checked against a pinned SHA-256 before use. Original: https://github.com/snakers4/silero-vad
 

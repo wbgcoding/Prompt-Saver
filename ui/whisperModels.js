@@ -141,6 +141,8 @@ function render() {
   const pc = $("whisper-models-pc");
   const p = catalog.profile || {};
   pc.textContent = t("whisperThisPc").replace("{cores}", () => String(p.physical_cores)).replace("{ram}", () => String(p.ram_gb));
+  const device = catalog.adapter ? t("whisperDeviceGpu").replace("{name}", () => catalog.adapter) : t("whisperDeviceCpu");
+  pc.append(document.createElement("br"), device);
   const warn = $("whisper-models-cpu");
   warn.classList.toggle("hidden", catalog.supported);
   warn.textContent = catalog.supported ? "" : t("voiceWhisperCpu");
@@ -195,7 +197,7 @@ function cancelDownload() {
 }
 
 async function useModel(m) {
-  if (await persistUiText("whisperModel", m.id)) render();
+  if (await persistUiText("whisperModel", m.id)) await refreshModels();
 }
 
 async function deleteModel(m) {
@@ -228,6 +230,11 @@ export function closeWhisperModels() {
 export function wireWhisperModels() {
   $("whisper-models-close-x").addEventListener("click", closeWhisperModels);
   $("whisper-models-modal").addEventListener("pointerdown", (e) => { if (e.target === $("whisper-models-modal")) closeWhisperModels(); });
+  listen("whisper-device", (e) => {
+    if (e.payload) toast(t(e.payload));
+    if (!$("whisper-models-modal").classList.contains("hidden")) refreshModels();
+    else catalog = null;
+  });
   listen("whisper-download-progress", (e) => {
     const p = e.payload || {};
     if (!download) return;
