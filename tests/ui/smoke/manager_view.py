@@ -219,4 +219,46 @@ def run(browser, tmp):
     document.getElementById('mm-view-next').click();
     if (!vid() || !vid().controls) errs.push('bmv08: the next video has no controls after stepping from a zoomed one');
     """)
+    # A relist rebuilds the grid: keyboard focus stays on the tile the user was on, or moves to its neighbour.
+    failed += ar_probe('bmv09', 'manager: a relist keeps keyboard focus on the grid and on the neighbour of a removed file', 'manager', '880x600', '', BOOT + r"""
+    await kindReady('screenshots');
+    const base = await window.__TAURI__.core.invoke('list_media', { kind: 'screenshots' });
+    const names = () => [...tiles()].map((t) => t.dataset.name);
+    const before = names();
+    if (before.length < 6) throw new Error('bmv09: fixture has only ' + before.length + ' files');
+    const onTile = () => document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('mm-tile') ? document.activeElement.dataset.name : '(' + (document.activeElement ? document.activeElement.tagName : 'none') + ')';
+    // (b) Delete on tile 3 of the grid: focus goes to the file now at that place.
+    key('Home', document.body);
+    key('ArrowRight', document.body);
+    key('ArrowRight', document.body);
+    if (onTile() !== before[2]) throw new Error('bmv09: setup failed, focus is on ' + onTile());
+    window.__MM_FILES__ = base.filter((f) => f.name !== before[2]);
+    key('Delete', tiles()[2]);
+    await until(() => names().length === before.length - 1, 60);
+    await sleep(100);
+    if (onTile() !== before[3]) errs.push('bmv09: after deleting tile 3 focus is on ' + onTile() + ', expected ' + before[3]);
+    // (c) Delete on the last tile: focus goes to the new last one.
+    const last = names().length - 1;
+    const now = names();
+    key('End', document.body);
+    window.__MM_FILES__ = window.__MM_FILES__.filter((f) => f.name !== now[last]);
+    key('Delete', tiles()[last]);
+    await until(() => names().length === now.length - 1, 60);
+    await sleep(100);
+    if (onTile() !== now[last - 1]) errs.push('bmv09: after deleting the last tile focus is on ' + onTile() + ', expected ' + now[last - 1]);
+    // (a) A relist that changes nothing leaves DOM focus on the same tile.
+    const keep = onTile();
+    const listed = callsFor('list_media').length;
+    await sleep(2300);
+    window.dispatchEvent(new Event('focus'));
+    await sleep(300);
+    if (callsFor('list_media').length <= listed) errs.push('bmv09: the refocus did not relist, the case proves nothing');
+    if (onTile() !== keep) errs.push('bmv09: a refocus relist moved focus from ' + keep + ' to ' + onTile());
+    // Focus outside the grid stays outside: typing in the search box is not stolen.
+    document.getElementById('mm-search').focus();
+    document.getElementById('mm-search').value = 'Screenshot';
+    document.getElementById('mm-search').dispatchEvent(new Event('input', { bubbles: true }));
+    await sleep(100);
+    if (document.activeElement !== document.getElementById('mm-search')) errs.push('bmv09: the grid rebuild took focus from the search box');
+    """)
     return failed

@@ -357,14 +357,22 @@ function ensureObserver() {
 
 function renderGrid() {
   const grid = $("mm-grid");
+  // The rebuild destroys the focused tile: remember whether the grid held DOM focus and
+  // where the focused file sat, so focus lands on the same file, or on its neighbour when
+  // that file is gone.
+  const hadFocus = grid.contains(document.activeElement);
+  const oldIndex = [...grid.children].findIndex((el) => el.dataset.name === focusName);
   grid.textContent = "";
   ensureObserver();
   renderEmpty();
-  if (!view.some((f) => f.name === focusName)) focusName = view[0]?.name || "";
+  if (!view.some((f) => f.name === focusName)) {
+    focusName = view[oldIndex < 0 ? 0 : Math.min(oldIndex, view.length - 1)]?.name || "";
+  }
   const frag = document.createDocumentFragment();
   for (const f of view) frag.appendChild(buildTile(f));
   grid.appendChild(frag);
   for (const tile of grid.children) posterObserver.observe(tile);
+  if (hadFocus && focusName) setFocus(focusName, false);
 }
 
 function buildTile(f) {
