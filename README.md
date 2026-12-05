@@ -89,13 +89,13 @@ From the [latest release](../../releases/latest):
 
 | File | What it is |
 |---|---|
-| `Prompt.Saver_<version>_x64-setup.exe` | **Installer**: all users or current user only, optional shortcuts, upgrades in place |
+| `Prompt-Saver-Setup-<version>.exe` | **Installer**: all users or current user only, optional shortcuts, upgrades in place |
 | `prompt-saver.exe` | **Portable**: one standalone exe (about 28 MB), no installation, keeps its data next to itself |
 
 Each release also ships a `.sha256` file for the installer. The app checks it before an update installs, and you can check it yourself:
 
 ```powershell
-Get-FileHash .\Prompt.Saver_<version>_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Prompt-Saver-Setup-<version>.exe -Algorithm SHA256
 ```
 
 ## System requirements
