@@ -1,4 +1,4 @@
-## Unreleased
+## Prompt Saver 3.2.0
 
 A maintenance release: a full pass over the code fixed many small faults in saving, backups, recordings, the editors and the installer.
 
