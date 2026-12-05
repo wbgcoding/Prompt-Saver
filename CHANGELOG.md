@@ -12,6 +12,8 @@ A maintenance release: a full pass over the code fixed many small faults in savi
 
 Coming from 2.x: update to 3.1 first, because data from before 3.0 is no longer migrated.
 
+Coming from 3.1.0: the installer now has the name `Prompt-Saver-Setup-3.2.0.exe`, which 3.1.0 does not find on its own. Download it once by hand; later updates are found automatically again.
+
 ### Added
 
 - **Recordings manager** replaces the old clean-up dialog: preview tiles, sorting, filters, search, a large player view, batch export and delete, and a "Recently discarded" list.
