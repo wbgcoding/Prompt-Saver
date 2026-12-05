@@ -474,6 +474,17 @@ pub(super) async fn run_in_process_inner(app: &AppHandle, argv: Vec<String>, cwd
         if let Some(msg) = unreadable_store_message(&cmd, store.prompts_locked, !crate::SETTINGS_LOCKED.load(Ordering::Relaxed)) {
             return (Outcome::err(3, msg), None);
         }
+        // `copy` reads under the lock but writes the clipboard after releasing it: the clipboard
+        // watcher's window thread can wait for the store while this write waits for that thread.
+        if let Cmd::Copy { id } = &cmd {
+            let source = super::commands::copy_source(&store, id);
+            drop(store);
+            let outcome = match source {
+                Ok(text) => super::commands::copy_to_clipboard(&text),
+                Err(refusal) => refusal,
+            };
+            return (outcome, None);
+        }
         let outcome = exec_persisted(&mut store, &dir, &cmd, &cwd, |st, o| {
             let persisted = if o.mutated_trash {
                 crate::save_prompts_and_trash(app, st)
