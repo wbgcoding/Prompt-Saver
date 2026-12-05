@@ -165,6 +165,128 @@ pub(crate) struct SessionConfig {
     pub(crate) poll: Duration,
     // Live preview of the phrase being spoken (the voiceInterim setting).
     pub(crate) interim: bool,
+    // The pause and the length that cut the stream into phrases.
+    pub(crate) phrase: PhraseLimits,
+}
+
+// ---------- Per-pass engine settings ----------
+
+// Settings of the engine's own voice-activity filter.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct VadSettings {
+    pub(crate) threshold: f32,
+    pub(crate) min_silence_ms: i32,
+    pub(crate) speech_pad_ms: i32,
+}
+
+impl VadSettings {
+    // What the engine uses when nothing is set.
+    pub(crate) const ENGINE_DEFAULT: Self = Self { threshold: 0.5, min_silence_ms: 100, speech_pad_ms: 30 };
+    // Gentler: only a long pause counts as silence and every kept stretch gets generous padding.
+    pub(crate) const TUNED: Self = Self { threshold: 0.4, min_silence_ms: 500, speech_pad_ms: 300 };
+}
+
+// The voice filter on a final pass.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum FinalVad {
+    Off,
+    EngineDefault,
+    Tuned,
+}
+
+// How much of the engine's 30 s window a final pass looks at.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Window {
+    // Fitted to the phrase (see fitted_audio_ctx).
+    Fitted,
+    // The window the model was trained on.
+    Full,
+}
+
+// The recognition choices that differ between a final pass and a preview, kept apart from the
+// engine so the choice is a plain value the tests pin and the measuring rig switches.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Tuning {
+    pub(crate) vad: FinalVad,
+    pub(crate) window: Window,
+    // Beam width of the final pass; None decodes greedily.
+    pub(crate) beam: Option<i32>,
+    // Whether the text recognized so far in the session is handed to the next final pass.
+    pub(crate) context: bool,
+}
+
+impl Tuning {
+    // What the app used before the recognition quality work; the rig's baseline.
+    pub(crate) const LEGACY: Self = Self { vad: FinalVad::EngineDefault, window: Window::Fitted, beam: None, context: false };
+    // What the app runs a model with, apart from the window (see production_tuning).
+    pub(crate) const PRODUCTION: Self = Self::LEGACY;
+}
+
+// The settings a final pass runs a model with. The engine's window is 30 s, what the models were
+// trained on; shrinking it to the phrase makes turbo fall into loops ("Die. Die. Die.", a sentence
+// said three times: 49.8 % of the words wrong against 5.7 % with the full window on the measuring
+// rig), so turbo always gets the full one. The small model gains less from it (12.5 % against
+// 10.8 %) for 2.6 times the final-pass time, so it keeps the fitted window. A beam of 5 lowers
+// turbo's error a little more (5.4 % against 5.7 %) at the same mean final-pass time; for the small
+// model it changed nothing and cost time, so only turbo gets it. Handing the previous text on as the
+// start of the next phrase lowers turbo's error again (5.1 % against 4.8 %) and leaves the small model's
+// as it was or worse (12.9 % against 13.3 %), so again only turbo gets it.
+pub(crate) fn production_tuning(model_id: &str) -> Tuning {
+    if model_id == WHISPER_TURBO {
+        Tuning { window: Window::Full, beam: Some(5), context: true, ..Tuning::PRODUCTION }
+    } else {
+        Tuning::PRODUCTION
+    }
+}
+
+// What one engine pass is run with.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct PassParams {
+    pub(crate) beam: Option<i32>,
+    pub(crate) vad: Option<VadSettings>,
+    pub(crate) full_window: bool,
+    pub(crate) use_context: bool,
+    pub(crate) single_segment: bool,
+}
+
+// A preview is quick and throwaway (greedy, fitted window, one segment, no filter, no context);
+// a final pass follows the tuning.
+pub(crate) fn pass_params(final_pass: bool, t: &Tuning) -> PassParams {
+    if !final_pass {
+        return PassParams { beam: None, vad: None, full_window: false, use_context: false, single_segment: true };
+    }
+    PassParams {
+        beam: t.beam,
+        vad: match t.vad {
+            FinalVad::Off => None,
+            FinalVad::EngineDefault => Some(VadSettings::ENGINE_DEFAULT),
+            FinalVad::Tuned => Some(VadSettings::TUNED),
+        },
+        full_window: t.window == Window::Full,
+        use_context: t.context,
+        single_segment: false,
+    }
+}
+
+// How much of the session's earlier text goes into the next final pass: about 200 tokens.
+const CONTEXT_MAX_CHARS: usize = 600;
+
+// The end of `history`, at most CONTEXT_MAX_CHARS long, starting at a word.
+pub(crate) fn context_tail(history: &str) -> &str {
+    let h = history.trim();
+    if h.chars().count() <= CONTEXT_MAX_CHARS {
+        return h;
+    }
+    let cut = h.char_indices().rev().nth(CONTEXT_MAX_CHARS - 1).map_or(0, |(i, _)| i);
+    let tail = &h[cut..];
+    // A cut inside a word drops that partial word.
+    if h[..cut].ends_with(char::is_whitespace) {
+        return tail;
+    }
+    match tail.find(char::is_whitespace) {
+        Some(i) => tail[i..].trim_start(),
+        None => tail,
+    }
 }
 
 pub(crate) struct SessionOutcome {
@@ -325,7 +447,7 @@ pub(crate) fn run_pipeline_with(
 
     let started = Instant::now();
     let mut idle_since = started;
-    let mut segmenter = Segmenter::new();
+    let mut segmenter = Segmenter::with_limits(cfg.phrase);
     let mut loop_error: Option<&'static str> = None;
     let mut heard_mic = false;
     let reason: &'static str = loop {
@@ -450,6 +572,13 @@ pub(crate) fn resolved_lang_tag(setting: &str, ui_lang: &str) -> String {
     }
 }
 
+// The language the engine is told to recognize: the dictation language when one is set, else the
+// interface language when the engine knows it, and only as the last resort None (the engine
+// detects the language itself, per phrase, which short or accented phrases get wrong).
+pub(crate) fn session_lang(setting: &str, ui_lang: &str) -> Option<&'static str> {
+    crate::whisper_audio::whisper_lang(setting).or_else(|| crate::whisper_audio::whisper_lang(ui_lang))
+}
+
 // What the session thread is told at start.
 #[cfg(feature = "whisper")]
 pub(crate) struct SessionArgs {
@@ -471,7 +600,7 @@ pub(crate) struct SessionArgs {
 #[cfg(feature = "whisper")]
 pub(crate) mod real {
     use super::*;
-    use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters, WhisperState};
+    use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters, WhisperState, WhisperVadParams};
     use windows::Win32::Media::Audio::eCapture;
 
     static CACHE: ModelCache<WhisperContext> = ModelCache::new();
@@ -484,12 +613,20 @@ pub(crate) mod real {
         threads: i32,
         vad: Option<String>,
         abort: Arc<AtomicBool>,
+        tuning: Tuning,
+        // The text of this session's final passes so far, the context of the next one.
+        history: String,
     }
 
     // Voice-activity detection from the given model file. The library panics when VAD is
     // switched on before its model path is set, so the path goes first.
-    pub(crate) fn apply_vad(params: &mut FullParams, vad_model: &str) {
+    pub(crate) fn apply_vad(params: &mut FullParams, vad_model: &str, settings: VadSettings) {
         params.set_vad_model_path(Some(vad_model));
+        let mut v = WhisperVadParams::new();
+        v.set_threshold(settings.threshold);
+        v.set_min_silence_duration(settings.min_silence_ms);
+        v.set_speech_pad(settings.speech_pad_ms);
+        params.set_vad_params(v);
         params.enable_vad(true);
     }
 
@@ -518,7 +655,13 @@ pub(crate) mod real {
     impl WhisperTranscriber {
         // One pass of the engine; it stops early on the session's abort or on `cancel`.
         pub(crate) fn run(&mut self, samples: &[f32], lang: Option<&str>, cancel: Option<Arc<AtomicBool>>) -> Result<String, String> {
-            let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
+            let preview = cancel.is_some();
+            let pass = pass_params(!preview, &self.tuning);
+            let strategy = match pass.beam {
+                Some(beam_size) => SamplingStrategy::BeamSearch { beam_size, patience: -1.0 },
+                None => SamplingStrategy::Greedy { best_of: 1 },
+            };
+            let mut params = FullParams::new(strategy);
             params.set_language(Some(lang.unwrap_or("auto")));
             params.set_n_threads(self.threads);
             params.set_translate(false);
@@ -529,11 +672,15 @@ pub(crate) mod real {
             params.set_print_realtime(false);
             params.set_print_timestamps(false);
             params.set_no_timestamps(true);
-            let preview = cancel.is_some();
-            if preview {
+            if pass.single_segment {
                 params.set_single_segment(true);
-            } else if let Some(vad) = &self.vad {
-                apply_vad(&mut params, vad);
+            }
+            if let (Some(settings), Some(vad)) = (pass.vad, &self.vad) {
+                apply_vad(&mut params, vad, settings);
+            }
+            let prompt = (pass.use_context && !self.history.is_empty()).then(|| context_tail(&self.history).replace('\0', " "));
+            if let Some(p) = &prompt {
+                params.set_initial_prompt(p);
             }
             // The engine asks the watch whether to stop. The watch lives on this stack frame and the
             // engine only calls it inside `full` below, so nothing is allocated or kept per pass.
@@ -553,11 +700,25 @@ pub(crate) mod real {
             } else {
                 samples
             };
-            params.set_audio_ctx(fitted_audio_ctx(audio.len()));
+            params.set_audio_ctx(if pass.full_window { 0 } else { fitted_audio_ctx(audio.len()) });
             self.state.full(params, audio).map_err(|e| e.to_string())?;
             let mut text = String::new();
             for segment in self.state.as_iter() {
                 text.push_str(&segment.to_str_lossy().map_err(|e| e.to_string())?);
+            }
+            if !preview {
+                let heard = clean_text(&text);
+                if !heard.is_empty() {
+                    if !self.history.is_empty() {
+                        self.history.push(' ');
+                    }
+                    self.history.push_str(&heard);
+                    // Only the end is ever used; keep the string from growing over a long session.
+                    if self.history.len() > CONTEXT_MAX_CHARS * 4 {
+                        let keep = context_tail(&self.history).to_string();
+                        self.history = keep;
+                    }
+                }
             }
             Ok(text)
         }
@@ -570,29 +731,31 @@ pub(crate) mod real {
         WhisperContext::new_with_params(p, params).map_err(|e| e.to_string())
     }
 
-    fn new_transcriber(context: &WhisperContext, dir: &Path, abort: Arc<AtomicBool>) -> Result<WhisperTranscriber, String> {
+    fn new_transcriber(context: &WhisperContext, dir: &Path, abort: Arc<AtomicBool>, tuning: Tuning) -> Result<WhisperTranscriber, String> {
         let state = context.create_state().map_err(|e| e.to_string())?;
         let vad = vad_downloaded(dir).then(|| dir.join(WHISPER_VAD.file).to_string_lossy().into_owned());
         let threads = engine_threads(system_profile().physical_cores);
-        Ok(WhisperTranscriber { state, threads, vad, abort })
+        Ok(WhisperTranscriber { state, threads, vad, abort, tuning, history: String::new() })
     }
 
     impl WhisperTranscriber {
         pub(crate) fn for_gpu(model: &WhisperModel, dir: &Path, abort: Arc<AtomicBool>) -> Result<Self, String> {
-            new_transcriber(&load(&dir.join(model.asset.file), true)?, dir, abort)
+            new_transcriber(&load(&dir.join(model.asset.file), true)?, dir, abort, production_tuning(model.id))
         }
     }
 
-    fn build_cpu_engine(model: &WhisperModel, dir: &Path, abort: Arc<AtomicBool>) -> Result<WhisperTranscriber, String> {
-        let context = CACHE.acquire(model.id, || load(&dir.join(model.asset.file), false))?;
-        new_transcriber(&context, dir, abort)
+    // The model from the cache (loaded on first use) and a transcriber with its own working state.
+    pub(crate) fn build_engine(model: &'static WhisperModel, dir: &Path, abort: Arc<AtomicBool>) -> Result<Box<dyn Transcribe + Send>, String> {
+        build_engine_tuned(model, dir, abort, production_tuning(model.id))
     }
 
-    pub(crate) fn build_engine(model: &'static WhisperModel, dir: &Path, abort: Arc<AtomicBool>) -> Result<Box<dyn Transcribe + Send>, String> {
+    // The same with explicit per-pass choices, for the measuring rig.
+    pub(crate) fn build_engine_tuned(model: &'static WhisperModel, dir: &Path, abort: Arc<AtomicBool>, tuning: Tuning) -> Result<Box<dyn Transcribe + Send>, String> {
         load_if_supported(&system_profile(), || {
             check_ram(model, &system_profile())?;
             verify_engine_files(dir, model)?;
-            Ok(Box::new(build_cpu_engine(model, dir, abort)?) as Box<dyn Transcribe + Send>)
+            let context = CACHE.acquire(model.id, || load(&dir.join(model.asset.file), false))?;
+            Ok(Box::new(new_transcriber(&context, dir, abort, tuning)?) as Box<dyn Transcribe + Send>)
         })
     }
 

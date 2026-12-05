@@ -11,6 +11,7 @@ export default {
     themeCyberpunk: "Cyberpunk",
     language: "Sprache",
     langAuto: "Automatisch",
+    langSameAsApp: "Wie die App-Sprache",
     tileFont: "Kachel-Schriftart",
     tileSize: "Kachel-Textgröße",
     styleDefault: "Wie in den Einstellungen",

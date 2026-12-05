@@ -173,7 +173,7 @@ fn start_whisper(
     }
     #[cfg(feature = "whisper")]
     {
-        use crate::whisper_engine::{real, resolved_lang_tag, SessionArgs, SessionConfig, SESSION_POLL};
+        use crate::whisper_engine::{real, resolved_lang_tag, session_lang, SessionArgs, SessionConfig, SESSION_POLL};
         // Before anything else: nothing of the engine may run on a processor it would crash.
         if !whisper_supported(&system_profile()) {
             return release(VOICE_ERR_CPU);
@@ -215,7 +215,7 @@ fn start_whisper(
             mic_id,
             mic_name,
             lang_tag: lang_tag.clone(),
-            cfg: SessionConfig { lang: crate::whisper_audio::whisper_lang(&lang), auto_stop_sec, max_sec, poll: SESSION_POLL, interim },
+            cfg: SessionConfig { lang: session_lang(&lang, ui_lang), auto_stop_sec, max_sec, poll: SESSION_POLL, interim, phrase: crate::whisper_audio::PhraseLimits::DEFAULT },
             ended: ended.clone(),
             stop_rx,
         };

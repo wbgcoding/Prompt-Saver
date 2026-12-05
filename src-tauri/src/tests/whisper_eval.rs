@@ -10,14 +10,97 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+// A whole number as German words, the way it is read aloud ("neunzehnhundertneunzig" for a year,
+// "einundzwanzig" for 21), so a digit string and the spelled number count as the same word.
+// None above 999 999 (read as digits, which both sides then share).
+fn german_number(n: u64) -> Option<String> {
+    const ONES: [&str; 20] = [
+        "null", "ein", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "zwölf",
+        "dreizehn", "vierzehn", "fünfzehn", "sechzehn", "siebzehn", "achtzehn", "neunzehn",
+    ];
+    const TENS: [&str; 10] = ["", "", "zwanzig", "dreißig", "vierzig", "fünfzig", "sechzig", "siebzig", "achtzig", "neunzig"];
+    // 1 to 99, with "ein" as the attributive one.
+    fn below_100(n: u64) -> String {
+        match n {
+            0..=19 => ONES[n as usize].to_string(),
+            _ if n % 10 == 0 => TENS[(n / 10) as usize].to_string(),
+            _ => format!("{}und{}", ONES[(n % 10) as usize], TENS[(n / 10) as usize]),
+        }
+    }
+    fn below_1000(n: u64) -> String {
+        let (h, r) = (n / 100, n % 100);
+        let mut s = String::new();
+        if h > 0 {
+            s.push_str(&format!("{}hundert", ONES[h as usize]));
+        }
+        if r > 0 {
+            s.push_str(&below_100(r));
+        }
+        s
+    }
+    if n == 0 {
+        return Some("null".to_string());
+    }
+    let with_final_eins = |s: String| if s.ends_with("ein") { format!("{s}s") } else { s };
+    Some(match n {
+        1..=999 => with_final_eins(below_1000(n)),
+        1100..=1999 => with_final_eins(format!("{}hundert{}", below_100(n / 100), if n % 100 > 0 { below_100(n % 100) } else { String::new() })),
+        1000..=999_999 => {
+            let (th, r) = (n / 1000, n % 1000);
+            let mut s = format!("{}tausend", below_1000(th));
+            if r > 0 {
+                s.push_str(&below_1000(r));
+            }
+            with_final_eins(s)
+        }
+        _ => return None,
+    })
+}
+
+// The text with digits turned into words, so "10 %" and "zehn Prozent" read alike: a thousands
+// dot goes, a decimal comma or point becomes "komma", "%" becomes "prozent".
+fn spell_numbers(text: &str) -> String {
+    let c: Vec<char> = text.chars().collect();
+    let digit = |i: usize| c.get(i).is_some_and(char::is_ascii_digit);
+    let mut flat = String::new();
+    for (i, &ch) in c.iter().enumerate() {
+        let between = i > 0 && digit(i - 1) && digit(i + 1);
+        match ch {
+            '.' if between && digit(i + 2) && digit(i + 3) && !digit(i + 4) => {}
+            ',' | '.' if between => flat.push_str(" komma "),
+            '%' => flat.push_str(" prozent "),
+            _ => flat.push(ch),
+        }
+    }
+    flat.split(|ch: char| !ch.is_alphanumeric())
+        .filter(|t| !t.is_empty())
+        .map(|t| {
+            if t.chars().all(|ch| ch.is_ascii_digit()) {
+                t.parse::<u64>().ok().and_then(german_number).unwrap_or_else(|| t.to_string())
+            } else {
+                t.to_string()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+// The words of a text after the normalising that makes two spellings of the same speech equal:
+// case, punctuation and numbers.
 fn words(text: &str) -> Vec<String> {
-    text.to_lowercase()
-        .chars()
-        .map(|c| if c.is_alphanumeric() { c } else { ' ' })
-        .collect::<String>()
-        .split_whitespace()
-        .map(str::to_string)
-        .collect()
+    spell_numbers(&text.to_lowercase()).split_whitespace().map(str::to_string).collect()
+}
+
+#[test]
+fn numbers_are_compared_as_words() {
+    assert_eq!(german_number(21).as_deref(), Some("einundzwanzig"));
+    assert_eq!(german_number(1).as_deref(), Some("eins"));
+    assert_eq!(german_number(403).as_deref(), Some("vierhundertdrei"));
+    assert_eq!(german_number(1990).as_deref(), Some("neunzehnhundertneunzig"));
+    assert_eq!(german_number(2012).as_deref(), Some("zweitausendzwölf"));
+    assert_eq!(german_number(1000).as_deref(), Some("eintausend"));
+    assert_eq!(german_number(80).as_deref(), Some("achtzig"));
+    assert_eq!(words("Etwa 10 % von 1.500 und 2,5 km"), words("etwa zehn Prozent von fünfzehnhundert und zwei komma fünf km"));
 }
 
 // Word-level edit distance (substitutions, insertions, deletions).
@@ -241,7 +324,7 @@ fn whisper_live_replay() {
                     let _ = stop_tx.send("manual");
                     std::thread::sleep(Duration::from_secs(120));
                 });
-                let cfg = SessionConfig { lang: Some(lang), auto_stop_sec: 0, max_sec: 600, poll: Duration::from_millis(100), interim };
+                let cfg = SessionConfig { lang: Some(lang), auto_stop_sec: 0, max_sec: 600, poll: Duration::from_millis(100), interim, phrase: crate::whisper_audio::PhraseLimits::DEFAULT };
                 let outcome = run_pipeline_with(&cfg, engine, &mut pull, &stop_rx, &Arc::new(AtomicBool::new(false)), on_text, LiveHooks { partial: Some(on_partial), ..Default::default() });
                 drop(stopper);
                 let heard = finals.lock().unwrap().join(" ");
@@ -261,6 +344,282 @@ fn whisper_live_replay() {
                     assert!(e * 100 <= n * 15, "{} {noise} {vad}: {e}/{n} word errors in the words spoken before the stop, heard: {heard:?}", clip.display());
                 }
             }
+        }
+    }
+}
+
+// ---------- Measuring rig: live-path replay with switches ----------
+//
+// Every clip is fed the way a live session gets its audio: 48 kHz stereo i16 in 20 ms chunks
+// through `mono16k_from_capture`, then the session pipeline (phrase segmenter, worker, final
+// passes) exactly as `session_body` runs it, only without the microphone and the wait. Prints
+// the word error rate (case, punctuation and numbers normalised), the time the final passes
+// took per second of audio, and the per-phrase final pass time, per model and variant.
+//
+//   WHISPER_EVAL_DIR=<dir> cargo test --lib whisper_eval_rig -- --ignored --nocapture
+//
+// <dir>/clips holds <name>.wav (48 kHz, any channel count) + <name>.txt for German clips named
+// de*. Switches (environment):
+//   WHISPER_EVAL_MODELS    comma list of catalog ids (default small,turbo)
+//   WHISPER_EVAL_ONLY      only clips whose name contains one of these (| separated)
+//   WHISPER_EVAL_PAUSE_MS  silence of this length inserted at the quietest spot of the middle third of
+//                          every clip, like a thinking pause inside a sentence (default 0)
+//   Every clip runs all variants one after the other, so a busy machine slows them alike and the
+//   times of two variants stay comparable.
+//   WHISPER_EVAL_VARIANTS  ';' separated `name:key=value,key=value`; an empty list gives the
+//                          app's own settings as one variant called "default". Keys: lang (de, auto),
+//                          base (legacy = the settings before the quality work),
+//                          vad (off, engine, tuned), window (fitted, full), beam (0 = greedy, or a
+//                          width), context (on, off), gap (pause that ends a phrase, ms), cap (longest
+//                          phrase, s), resample (avg, sinc). Keys that are left out keep the value of
+//                          the "default" variant.
+
+// What a variant changes against the settings the app uses; a key that is left out keeps the app's.
+#[derive(Clone, Copy, Debug, Default)]
+struct Overrides {
+    legacy: bool,
+    vad: Option<crate::whisper_engine::FinalVad>,
+    window: Option<crate::whisper_engine::Window>,
+    beam: Option<Option<i32>>,
+    context: Option<bool>,
+}
+
+#[derive(Clone, Debug)]
+struct Variant {
+    name: String,
+    lang: Option<&'static str>,
+    over: Overrides,
+    plain_average: bool,
+    limits: crate::whisper_audio::PhraseLimits,
+}
+
+impl Variant {
+    // The per-pass settings for a model: what the app uses for it, then the variant's changes.
+    fn tuning_for(&self, model_id: &str) -> crate::whisper_engine::Tuning {
+        let mut t = if self.over.legacy { crate::whisper_engine::Tuning::LEGACY } else { crate::whisper_engine::production_tuning(model_id) };
+        t.vad = self.over.vad.unwrap_or(t.vad);
+        t.window = self.over.window.unwrap_or(t.window);
+        t.beam = self.over.beam.unwrap_or(t.beam);
+        t.context = self.over.context.unwrap_or(t.context);
+        t
+    }
+}
+
+// The app's own choices for German speech with the interface in German.
+fn default_variant() -> Variant {
+    Variant { name: "default".into(), lang: Some("de"), over: Overrides::default(), plain_average: false, limits: crate::whisper_audio::PhraseLimits::DEFAULT }
+}
+
+fn parse_variant(spec: &str) -> Variant {
+    use crate::whisper_engine::{FinalVad, Window};
+    let (name, keys) = spec.split_once(':').unwrap_or((spec, ""));
+    let mut v = default_variant();
+    v.name = name.trim().to_string();
+    let (mut gap_ms, mut cap_s) = (None, None);
+    for kv in keys.split(',').map(str::trim).filter(|k| !k.is_empty()) {
+        let (k, val) = kv.split_once('=').unwrap_or_else(|| panic!("variant switch {kv:?} needs key=value"));
+        match (k, val) {
+            ("lang", "auto") => v.lang = None,
+            ("lang", "de") => v.lang = Some("de"),
+            ("base", "legacy") => v.over.legacy = true,
+            ("vad", "off") => v.over.vad = Some(FinalVad::Off),
+            ("vad", "engine") => v.over.vad = Some(FinalVad::EngineDefault),
+            ("vad", "tuned") => v.over.vad = Some(FinalVad::Tuned),
+            ("window", "fitted") => v.over.window = Some(Window::Fitted),
+            ("window", "full") => v.over.window = Some(Window::Full),
+            ("beam", n) => v.over.beam = Some(n.parse::<i32>().ok().filter(|b| *b > 0)),
+            ("context", "on") => v.over.context = Some(true),
+            ("context", "off") => v.over.context = Some(false),
+            ("gap", n) => gap_ms = n.parse::<usize>().ok(),
+            ("cap", n) => cap_s = n.parse::<usize>().ok(),
+            ("resample", "avg") => v.plain_average = true,
+            ("resample", "sinc") => v.plain_average = false,
+            _ => panic!("unknown variant switch {kv:?}"),
+        }
+    }
+    if gap_ms.is_some() || cap_s.is_some() {
+        let d = crate::whisper_audio::PhraseLimits::DEFAULT;
+        v.limits = crate::whisper_audio::PhraseLimits::new(gap_ms.unwrap_or(d.gap_frames * 30), cap_s.unwrap_or(d.max_secs));
+    }
+    v
+}
+
+// The totals of one variant over all clips.
+#[derive(Default)]
+struct Acc {
+    errors: usize,
+    total: usize,
+    phrases: u32,
+    audio: f64,
+    final_ms: Vec<u128>,
+    empty: u32,
+    retries: u32,
+}
+
+// What the engine reported to the rig for one clip.
+#[derive(Default)]
+struct ProbeStats {
+    final_ms: Vec<u128>,
+    retries: u32,
+    empty_finals: u32,
+}
+
+// Wraps the real engine to time every final pass and count the empty ones and their retries.
+struct Probe {
+    inner: Box<dyn crate::whisper_audio::Transcribe + Send>,
+    stats: std::sync::Arc<std::sync::Mutex<ProbeStats>>,
+}
+
+impl crate::whisper_audio::Transcribe for Probe {
+    fn transcribe(&mut self, samples: &[f32], lang: Option<&str>) -> Result<String, String> {
+        let t0 = std::time::Instant::now();
+        let r = self.inner.transcribe(samples, lang);
+        let mut s = self.stats.lock().unwrap();
+        s.final_ms.push(t0.elapsed().as_millis());
+        if r.as_ref().is_ok_and(|t| crate::whisper_audio::clean_text(t).is_empty()) {
+            s.empty_finals += 1;
+        }
+        r
+    }
+
+    fn transcribe_cancellable(&mut self, samples: &[f32], lang: Option<&str>, cancel: &std::sync::Arc<std::sync::atomic::AtomicBool>) -> Result<String, String> {
+        self.stats.lock().unwrap().retries += 1;
+        self.inner.transcribe_cancellable(samples, lang, cancel)
+    }
+}
+
+// Capture-format audio of a clip: 48 kHz interleaved stereo i16 (the mono signal on both
+// channels), with a pause after the speech like the one before a person presses stop.
+fn capture_pcm(clip: &Path, pause_ms: usize) -> (Vec<i16>, f64) {
+    let (rate, mut mono) = crate::whisper_audio::parse_wav(&fs::read(clip).expect("clip")).expect("wav");
+    assert_eq!(rate, crate::REC_AUDIO_SAMPLE_RATE, "{} must be recorded at the capture rate", clip.display());
+    if pause_ms > 0 {
+        // The quietest 20 ms stretch of the middle third is where a speaker would hesitate.
+        let win = rate as usize / 50;
+        let (from, to) = (mono.len() / 3, (mono.len() * 2 / 3).saturating_sub(win));
+        let at = (from..to)
+            .step_by(win / 2)
+            .min_by(|a, b| {
+                let e = |i: &usize| mono[*i..*i + win].iter().map(|x| x * x).sum::<f32>();
+                e(a).total_cmp(&e(b))
+            })
+            .unwrap_or(from);
+        let gap = vec![0.0f32; rate as usize * pause_ms / 1000];
+        mono.splice(at..at, gap);
+    }
+    let secs = mono.len() as f64 / rate as f64;
+    let mut pcm = Vec::with_capacity((mono.len() + rate as usize * 2) * 2);
+    for s in mono.iter().copied().chain(std::iter::repeat_n(0.0, rate as usize * 2)) {
+        let v = (s * 32768.0).round().clamp(-32768.0, 32767.0) as i16;
+        pcm.push(v);
+        pcm.push(v);
+    }
+    (pcm, secs)
+}
+
+#[cfg(feature = "whisper")]
+#[test]
+#[ignore = "needs model files and clips on disk (WHISPER_EVAL_DIR)"]
+fn whisper_eval_rig() {
+    use crate::whisper_engine::{real, run_pipeline_with, LiveHooks, SessionConfig, TextSink};
+    use std::sync::atomic::AtomicBool;
+    use std::sync::{mpsc, Arc, Mutex};
+    use std::time::{Duration, Instant};
+    let Some(eval) = std::env::var_os("WHISPER_EVAL_DIR").map(PathBuf::from) else {
+        panic!("set WHISPER_EVAL_DIR to a folder with models/ and clips/");
+    };
+    let dir = stage_models(&eval);
+    let only = std::env::var("WHISPER_EVAL_ONLY").unwrap_or_default();
+    let pause_ms: usize = std::env::var("WHISPER_EVAL_PAUSE_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+    let mut clips: Vec<PathBuf> = fs::read_dir(eval.join("clips"))
+        .expect("clips")
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| {
+            let name = p.file_stem().unwrap().to_string_lossy().to_string();
+            p.extension().is_some_and(|e| e == "wav") && name.starts_with("de") && (only.is_empty() || only.split('|').any(|o| name.contains(o)))
+        })
+        .collect();
+    clips.sort();
+    assert!(!clips.is_empty(), "no German clips found");
+    let data: Vec<(String, Vec<i16>, f64, String)> = clips
+        .iter()
+        .map(|p| {
+            let (pcm, secs) = capture_pcm(p, pause_ms);
+            (p.file_stem().unwrap().to_string_lossy().to_string(), pcm, secs, fs::read_to_string(p.with_extension("txt")).expect("reference text"))
+        })
+        .collect();
+    let models = std::env::var("WHISPER_EVAL_MODELS").unwrap_or_else(|_| "small,turbo".into());
+    let spec = std::env::var("WHISPER_EVAL_VARIANTS").unwrap_or_default();
+    let variants: Vec<Variant> = if spec.trim().is_empty() {
+        vec![default_variant()]
+    } else {
+        spec.split(';').map(str::trim).filter(|s| !s.is_empty()).map(parse_variant).collect()
+    };
+    let audio_total: f64 = data.iter().map(|d| d.2).sum();
+    println!("RIG clips={} audio={audio_total:.1} s pause={pause_ms} ms", data.len());
+    for id in models.split(',').map(str::trim).filter(|m| !m.is_empty()) {
+        let model = crate::whisper::whisper_model(id).expect("catalog model");
+        let mut acc: Vec<Acc> = variants.iter().map(|_| Acc::default()).collect();
+        for (name, pcm, secs, reference) in &data {
+            for (v, acc) in variants.iter().zip(acc.iter_mut()) {
+                let stats: Arc<Mutex<ProbeStats>> = Arc::default();
+                let inner = real::build_engine_tuned(model, &dir, Arc::new(AtomicBool::new(false)), v.tuning_for(id)).expect("engine");
+                let engine = Box::new(Probe { inner, stats: stats.clone() });
+                // The capture path, chunk by chunk like the capture queue hands it over.
+                let mut carry: Vec<i16> = Vec::new();
+                let mut mono: Vec<f32> = Vec::new();
+                for chunk in pcm.chunks(960 * 2) {
+                    if v.plain_average {
+                        mono.extend(crate::whisper_audio::mono16k_from_capture_avg(chunk, &mut carry));
+                    } else {
+                        mono.extend(crate::whisper_audio::mono16k_from_capture(chunk, &mut carry));
+                    }
+                }
+                let mut once = Some(mono);
+                let mut pull = move || -> Result<Vec<f32>, &'static str> { Ok(once.take().unwrap_or_default()) };
+                let finals: Arc<Mutex<Vec<String>>> = Arc::default();
+                let f1 = finals.clone();
+                let on_text: TextSink = Arc::new(move |t: String| f1.lock().unwrap().push(t));
+                // The stop is already pressed when the session starts looking, so it takes the
+                // whole clip as the audio that arrived since its last look and finishes it the
+                // way a stop does; the sender stays alive so that is not taken for a shutdown.
+                let (stop_tx, stop_rx) = mpsc::channel();
+                stop_tx.send("manual").unwrap();
+                let cfg = SessionConfig { lang: v.lang, auto_stop_sec: 0, max_sec: 600, poll: Duration::from_millis(100), interim: false, phrase: v.limits };
+                let t0 = Instant::now();
+                let outcome = run_pipeline_with(&cfg, engine, &mut pull, &stop_rx, &Arc::new(AtomicBool::new(false)), on_text, LiveHooks::default());
+                let ms = t0.elapsed().as_millis();
+                drop(stop_tx);
+                let heard = finals.lock().unwrap().join(" ");
+                let (r, h) = (words(reference), words(&heard));
+                let e = edit_distance(&r, &h);
+                acc.errors += e;
+                acc.total += r.len();
+                acc.phrases += outcome.phrases;
+                acc.audio += secs;
+                let s = stats.lock().unwrap();
+                acc.final_ms.extend(s.final_ms.iter().copied());
+                acc.empty += s.empty_finals;
+                acc.retries += s.retries;
+                println!("[{id} {} {name}] {e}/{} errors, {ms} ms for {secs:.1} s, {} phrases: {}", v.name, r.len(), outcome.phrases, heard.trim());
+            }
+        }
+        for (v, a) in variants.iter().zip(&acc) {
+            let sum: u128 = a.final_ms.iter().sum();
+            let mean = sum as f64 / a.final_ms.len().max(1) as f64;
+            let max = a.final_ms.iter().copied().max().unwrap_or(0);
+            println!(
+                "RIG {id} {} | WER {:.2} % ({}/{}) | {:.0} ms per audio s | final pass mean {mean:.0} ms max {max} ms | {} phrases | {} empty finals | {} retries",
+                v.name,
+                100.0 * a.errors as f64 / a.total.max(1) as f64,
+                a.errors,
+                a.total,
+                sum as f64 / a.audio.max(1e-9),
+                a.phrases,
+                a.empty,
+                a.retries
+            );
         }
     }
 }

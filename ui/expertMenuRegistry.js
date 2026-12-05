@@ -195,7 +195,9 @@ export const EXPERT_DROPDOWNS = {
     label: "valVoiceLang",
     gate: "voice",
     def: "auto",
-    options: () => [["auto", t("langAuto")], ...voiceLangsCache.map((l) => [l.tag, l.label])],
+    // Whisper reads "Automatic" as the app language (it recognizes in one fixed language per
+    // session, not per phrase); the Windows engine picks from its installed speech packs.
+    options: () => [["auto", t(settings.ui_texts?.voiceEngine === "whisper" ? "langSameAsApp" : "langAuto")], ...voiceLangsCache.map((l) => [l.tag, l.label])],
     get: () => settings.ui_texts?.voiceLang || "auto",
     set: async (v) => {
       await persistUiText("voiceLang", v);

@@ -34,6 +34,7 @@ export default {
     themeCyberpunk: "Cyberpunk",
     language: "Lingua",
     langAuto: "Automatico",
+    langSameAsApp: "Come la lingua dell'app",
     tileFont: "Font dei riquadri",
     tileSize: "Dimensione del testo dei riquadri",
     styleDefault: "Come nelle impostazioni",

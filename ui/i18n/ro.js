@@ -34,6 +34,7 @@ export default {
     themeCyberpunk: "Cyberpunk",
     language: "Limbă",
     langAuto: "Automat",
+    langSameAsApp: "La fel ca limba aplicației",
     tileFont: "Fontul dalelor",
     tileSize: "Dimensiunea textului dalelor",
     styleDefault: "Ca în setări",

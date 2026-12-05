@@ -34,6 +34,7 @@ export default {
     themeCyberpunk: "Cyberpunk",
     language: "Taal",
     langAuto: "Automatisch",
+    langSameAsApp: "Zelfde als de app-taal",
     tileFont: "Lettertype van tegels",
     tileSize: "Tekstgrootte van tegels",
     styleDefault: "Zoals instellingen",
