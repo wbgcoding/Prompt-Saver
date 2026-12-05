@@ -311,6 +311,10 @@ pub(crate) fn db_seal_versions(conn: &mut Connection, prompt_id: &str, key: &[u8
     for (id, text, variants) in rows {
         let plain = reader.dec_strict(&text).zip(reader.dec_strict(&variants));
         let Some((t, v)) = plain else {
+            // A row sealed under a key this process cannot read is not known to be foreign: keep it.
+            if !reader.has_key() && (text.starts_with(ENC_PREFIX_V2) || variants.starts_with(ENC_PREFIX_V2)) {
+                continue;
+            }
             // Only a row that cannot be decoded at all is dropped.
             tx.execute("DELETE FROM prompt_versions WHERE id = ?1", params![id])?;
             n += 1;

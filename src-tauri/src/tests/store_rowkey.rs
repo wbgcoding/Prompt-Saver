@@ -34,13 +34,13 @@ fn rowkey_migration_creates_the_key_and_bumps_the_version_together() {
 
 #[test]
 fn rowkey_database_with_v2_values_carries_a_newer_version_number() {
-    // Builds that check the schema version (every build from this one on) refuse anything newer
-    // than they know. The one release before the row key (3.1.0) has no such check and would read
-    // `enc:v2:` text as plain: that way back is the data.db.pre-v2 copy, see the test below.
-    const PREVIOUS_RELEASE_LATEST: i32 = 1;
+    // Builds that check the schema version (every build that knows version 1 or later) refuse
+    // anything newer than they know. Going back to the release before the row key is not
+    // supported: it has no version check and cannot read `enc:v2:` values.
+    const OLDER_LATEST: i32 = 1;
     let dir = scratch_dir("rowkey", "oldrefuse");
     let conn = Connection::open(dir.join("data.db")).unwrap();
-    // A database as the previous release left it: version 1, settings sealed per value.
+    // A database at schema version 1 with its settings sealed per value.
     migrate_schema_v1_for_test(&conn);
     conn.execute_batch("PRAGMA user_version = 1").unwrap();
     let v1 = enc_str(&serde_json::to_string(&Settings::default()).unwrap());
@@ -49,7 +49,7 @@ fn rowkey_database_with_v2_values_carries_a_newer_version_number() {
     migrate_db(&conn).unwrap();
 
     let version = db_schema_version(&conn).unwrap();
-    assert!(version > PREVIOUS_RELEASE_LATEST, "a version-checking build must see a newer database");
+    assert!(version > OLDER_LATEST, "a version-checking build must see a newer database");
     // Key, first v2 value and the version bump are one commit: nothing v2 exists at version 1.
     assert!(stored_key_text_of(&conn).is_some());
     let settings = raw_cell(&conn, "SELECT value FROM meta WHERE key = 'settings'");
@@ -458,7 +458,7 @@ fn rowkey_batched_parallel_load_keeps_order_and_counts_every_failure() {
     assert_eq!(as_json_all(&rows), expect, "order and content survive the worker threads");
 }
 
-// ---- review fixes: cold openers, downgrade copy, restore without a live key, own-key reads ----
+// ---- review fixes: cold openers, restore without a live key, own-key reads ----
 
 #[test]
 fn rowkey_a_cold_capture_check_reads_the_v2_settings_row() {
@@ -482,46 +482,6 @@ fn rowkey_every_opener_makes_the_database_key_known() {
     forget_keys_for_test();
     let rw = db_conn_at(path.parent().unwrap()).unwrap();
     assert!(!read_db_settings(&rw).2, "a writable opener reads the settings row");
-}
-
-fn pre_v2_database(tag: &str) -> (PathBuf, Connection) {
-    let dir = scratch_dir("rowkey", tag);
-    let path = dir.join("data.db");
-    let conn = Connection::open(&path).unwrap();
-    migrate_schema_v1_for_test(&conn);
-    conn.execute_batch("PRAGMA user_version = 1").unwrap();
-    let v1 = enc_str(&serde_json::to_string(&Settings::default()).unwrap());
-    conn.execute("INSERT INTO meta(key, value) VALUES('settings', ?1)", params![v1]).unwrap();
-    (path, conn)
-}
-
-#[test]
-fn rowkey_migration_keeps_one_copy_of_the_pre_key_database() {
-    let (path, conn) = pre_v2_database("prev2");
-    let copy = path.with_file_name("data.db.pre-v2");
-    assert!(!copy.exists());
-    migrate_db(&conn).unwrap();
-    assert!(copy.exists(), "the database as the previous release left it is kept for a way back");
-    {
-        let old = Connection::open_with_flags(&copy, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
-        assert_eq!(db_schema_version(&old).unwrap(), 1);
-        assert!(stored_key_text_of(&old).is_none());
-        let settings = raw_cell(&old, "SELECT value FROM meta WHERE key = 'settings'");
-        assert!(settings.starts_with(ENC_PREFIX) && !settings.starts_with(ENC_PREFIX_V2), "the copy holds no v2 value");
-    }
-    // A second migration run (a start after the file was brought back to version 1) keeps the
-    // first copy as it is.
-    let first = fs::read(&copy).unwrap();
-    conn.execute("UPDATE meta SET value = 'changed' WHERE key = 'settings'", []).unwrap();
-    conn.execute_batch("PRAGMA user_version = 1").unwrap();
-    migrate_db(&conn).unwrap();
-    assert_eq!(fs::read(&copy).unwrap(), first, "an existing copy is never overwritten");
-}
-
-#[test]
-fn rowkey_a_fresh_database_leaves_no_pre_v2_copy() {
-    let (path, _conn) = migrated_db("rowkey", "nocopy");
-    assert!(!path.with_file_name("data.db.pre-v2").exists());
 }
 
 fn corrupt_live_key(conn: &Connection) {
@@ -620,6 +580,20 @@ fn rowkey_vault_version_rewrites_stay_in_the_row_key_form() {
     assert_eq!(reseal_version_rows(&conn, &key, &other).unwrap(), 1);
     assert!(raw_cell(&conn, "SELECT text FROM prompt_versions").starts_with(ENC_PREFIX_V2), "renewing the vault key");
     assert!(raw_cell(&conn, "SELECT variants FROM prompt_versions").starts_with(ENC_PREFIX_V2));
+}
+
+#[test]
+fn rowkey_a_vault_version_row_that_cannot_be_read_for_want_of_the_key_is_kept() {
+    let key = *secret_derive_key("pw", b"0123456789abcdef", KDF_V1).expect("derive");
+    let (_, mut conn) = migrated_db("rowkey", "versionkeep");
+    db_add_version(&conn, "sec", 1, "N", "body", &["a variant".to_string()], 20).unwrap();
+    assert!(raw_cell(&conn, "SELECT text FROM prompt_versions").starts_with(ENC_PREFIX_V2));
+    // The key row is unreadable: the row is v2, the key unknown, nothing says it is foreign.
+    corrupt_live_key(&conn);
+    forget_keys_for_test();
+    assert_eq!(db_seal_versions(&mut conn, "sec", &key).unwrap(), 0);
+    let kept: i64 = conn.query_row("SELECT COUNT(*) FROM prompt_versions", [], |r| r.get(0)).unwrap();
+    assert_eq!(kept, 1, "a v2 version row is not deleted while the key is unknown");
 }
 
 #[test]

@@ -41,10 +41,6 @@ pub(crate) fn dec_str_strict_keys(stored: &str, keys: &[Arc<RowKey>]) -> Option<
     Some(stored.to_string())
 }
 
-// The schema version that introduced the row key (migration `migrate_row_key_v2`).
-const ROW_KEY_DB_VERSION: i32 = 2;
-const PRE_V2_COPY: &str = "data.db.pre-v2";
-
 type Migration = (i32, fn(&Connection) -> rusqlite::Result<()>);
 const MIGRATIONS: &[Migration] = &[(1, migrate_schema_v1), (2, migrate_row_key_v2)];
 pub(crate) const LATEST_DB_VERSION: i32 = MIGRATIONS[MIGRATIONS.len() - 1].0;
@@ -95,8 +91,7 @@ fn migrate_schema_v1(conn: &Connection) -> rusqlite::Result<()> {
 // Version 2 introduces the row key. The key (when DPAPI can seal one) and the first value
 // written under it (the settings row) land in the same commit as the version bump, so a build
 // that knows version 2 never meets a half-migrated file. The release before the row key does
-// not check the version at all and would read `enc:v2:` text as plain: migrate_db therefore
-// keeps a copy of the database as that release left it (data.db.pre-v2) before this step.
+// not check the version and cannot read `enc:v2:` values: going back to it is not supported.
 fn migrate_row_key_v2(conn: &Connection) -> rusqlite::Result<()> {
     create_key_in_tx(conn)?;
     seal_settings_in_tx(conn)
@@ -134,34 +129,6 @@ pub(crate) fn migrate_db_in_transaction(tx: &Transaction<'_>) -> rusqlite::Resul
     Ok(())
 }
 
-// A consistent copy of data.db beside it, taken once before the first v2 write, so going back
-// to the release that does not know the row key is possible (put the copy in place of data.db).
-// VACUUM INTO reads one snapshot through the connection, WAL included, and cannot run inside a
-// transaction: the caller is not in one. The copy is written under a temporary name and renamed,
-// so a half-written file never passes for the copy, and an existing copy is never replaced. A
-// failure is logged and the migration goes on: an unwritable folder must not lock the user out
-// of their data.
-fn keep_pre_v2_copy(conn: &Connection) {
-    let Some(path) = conn.path().map(PathBuf::from).filter(|p| p.file_name().is_some_and(|n| n == "data.db")) else { return };
-    let copy = path.with_file_name(PRE_V2_COPY);
-    if copy.exists() {
-        return;
-    }
-    let part = path.with_file_name(format!("{PRE_V2_COPY}.part"));
-    log_err("store_db remove stale pre-v2 part", fs::remove_file(&part));
-    let made = conn
-        .execute("VACUUM INTO ?1", params![part.to_string_lossy().to_string()])
-        .map_err(|e| e.to_string())
-        .and_then(|_| fs::rename(&part, &copy).map_err(|e| e.to_string()));
-    if let Err(e) = made {
-        log_err("store_db remove pre-v2 part", fs::remove_file(&part));
-        if copy.exists() {
-            return; // another opener got there first
-        }
-        append_crash_log(&format!("could not keep a copy of the database before the row key migration: {e}"));
-    }
-}
-
 pub(crate) fn migrate_db(conn: &Connection) -> rusqlite::Result<()> {
     let version = db_schema_version(conn)?;
     check_db_schema_version(version)?;
@@ -169,9 +136,6 @@ pub(crate) fn migrate_db(conn: &Connection) -> rusqlite::Result<()> {
         // Make this database's key known to the process, so its values read.
         let _ = load_row_key(conn);
         return Ok(());
-    }
-    if (1..ROW_KEY_DB_VERSION).contains(&version) {
-        keep_pre_v2_copy(conn);
     }
     // Check again under the writer lock because another opener may have upgraded the file.
     let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
