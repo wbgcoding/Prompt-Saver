@@ -1550,7 +1550,7 @@ export default {
     errRecoveryNone: "Pentru acest seif nu a fost salvată nicio cheie de recuperare",
     errRecoveryWrong: "Acest fișier de recuperare nu deschide acest seif. Poate aparține altui seif sau a fost înlocuit pe acest PC",
     errRecoveryBad: "Acest fișier este deteriorat sau nu este un fișier de recuperare",
-    errSafetySnapshot: "Nu s-a restaurat nimic: nu s-a putut face o copie de siguranță a datelor curente",
+    errSafetySnapshot: "Nu s-a restaurat nimic: nu s-a putut face o copie de rezervă a datelor curente",
     errCopyStore: "Datele tale nu au putut fi copiate în folderul nou",
     errNothingToImport: "Nu s-a găsit niciun prompt în acel fișier",
     errImportFileInvalid: "Acel fișier nu a putut fi citit ca fișier de import",

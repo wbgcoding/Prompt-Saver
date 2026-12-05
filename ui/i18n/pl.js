@@ -1096,7 +1096,7 @@ export default {
     valHistoryMax: "Wpisy historii kopiowania",
     flagHistoryTimestamps: "Zapisuj znaczniki czasu",
     flagPromptVars: "Symbole zastępcze ({?Nazwa})",
-    varsHint: "Wskazówka: {?Nazwa} jest pytana podczas kopiowania.",
+    varsHint: "Wskazówka: o wartość {?Nazwa} aplikacja zapyta podczas kopiowania.",
     varsTitle: "Uzupełnij prompt",
     varsCopy: "Kopiuj",
     varsWindowFailed: "Nie udało się otworzyć okna symboli zastępczych.",
