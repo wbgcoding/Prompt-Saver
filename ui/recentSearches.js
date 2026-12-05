@@ -191,7 +191,7 @@ export function recentRow(term, opts) {
     pin.title = name;
     pin.setAttribute("aria-label", name);
     pin.setAttribute("aria-pressed", String(!!opts.pinned));
-    pin.innerHTML = '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M7 3h10a1 1 0 0 1 1 1v17l-6-4.2L6 21V4a1 1 0 0 1 1-1Z"/></svg>';
+    pin.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M7 3h10a1 1 0 0 1 1 1v17l-6-4.2L6 21V4a1 1 0 0 1 1-1Z"/></svg>';
     pin.addEventListener("click", (e) => {
       e.stopPropagation();
       if (opts.pinned) opts.onUnpin?.(opts.entry); else opts.onPin?.(term);
@@ -201,7 +201,7 @@ export function recentRow(term, opts) {
   const del = document.createElement("button");
   del.type = "button";
   del.className = "search-suggest-del row-acts" + (opts.delClass ? " " + opts.delClass : "");
-  del.textContent = "×";
+  del.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   del.title = t("delete");
   del.setAttribute("aria-label", t("delete"));
   // The field keeps the focus: a press must not blur it before the click lands.

@@ -8,7 +8,7 @@
 file names get a `_forced` suffix); it goes through the DevTools protocol (`cdp_shot.js`).
 
 A surface is `main`, `settings`, `settings_end`, `themeedit`, `expert`, `library`, `history`,
-`library_pins`, `tilemenu`, `editor`, `editor_long`, `editor_tags`, `editor_adv`, `folder`, `folders_mix`, `folders_mix_small`, `help`, `help_capture`, `backup`, `tagmgr`, `ocrlangs`, `ocrlangs_elev`, `recresult`, `snipedit`, `snipdraw`, `snipsel`, `snipcrop`, `snip_edit_ocr`, `sniptext`, `sniptextsel`, or another
+`library_pins`, `gs_recent`, `tilemenu`, `editor`, `editor_long`, `editor_tags`, `editor_adv`, `folder`, `folders_mix`, `folders_mix_small`, `help`, `help_capture`, `backup`, `tagmgr`, `ocrlangs`, `ocrlangs_elev`, `recresult`, `snipedit`, `snipdraw`, `snipsel`, `snipcrop`, `snip_edit_ocr`, `sniptext`, `sniptextsel`, or another
 page such as `video.html` (`video.html:vehelp_cut` shoots the help dialog at one section).
 A group (`@settings`, `@library`, `@tiles`, `@recording`, `@snip`) shoots its surfaces.
 Without a surface every one is shot. Not a test: it never fails on what it sees.
@@ -150,6 +150,9 @@ ACTS = {
     # The library search dropdown with two pinned searches (one with tags) over three recent terms.
     "library_pins": "const core = await import('./core.js'); core.settings.state = { ...core.settings.state, recentSearches: JSON.stringify(['Invoice', 'Weekly report', 'Beta']), pinnedSearches: JSON.stringify([{ query: 'meeting notes', tags: ['work', 'weekly', 'team'], sort: '' }, { query: '', tags: ['private'], sort: '' }]) };"
                       "$('library-btn').click(); await sleep(400); $('library-q').dispatchEvent(new Event('pointerdown')); await sleep(300);",
+    # Global search with two pinned searches (one with tags) over three recent terms.
+    "gs_recent": "const core = await import('./core.js'); core.settings.state = { ...core.settings.state, recentSearches: JSON.stringify(['Invoice', 'Weekly report', 'Beta']), pinnedSearches: JSON.stringify([{ query: 'meeting notes', tags: ['work', 'weekly', 'team'], sort: '' }, { query: 'Budget', tags: [], sort: '' }]) };"
+                 "document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true })); await sleep(400);",
     "tilemenu": TILE_MENU,
     "movefolder": TILE_MENU + "document.querySelector('#ctx [data-act=\"moveTo\"]').click(); await sleep(300);",
     "folderpick": TILE_MENU + "document.querySelector('#ctx [data-act=\"moveTo\"]').click(); await sleep(300);"
