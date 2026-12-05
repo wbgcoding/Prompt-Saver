@@ -19,8 +19,10 @@ GLOW = (36, 64, 120)
 
 
 def rounded(img, radius):
-    mask = Image.new("L", img.size, 0)
-    ImageDraw.Draw(mask).rounded_rectangle((0, 0, img.width - 1, img.height - 1), radius, fill=255)
+    # Drawn four times larger and scaled down, so the corners are anti-aliased.
+    big = Image.new("L", (img.width * 4, img.height * 4), 0)
+    ImageDraw.Draw(big).rounded_rectangle((0, 0, big.width - 1, big.height - 1), radius * 4, fill=255)
+    mask = big.resize(img.size, Image.LANCZOS)
     out = img.convert("RGBA")
     out.putalpha(mask)
     return out
