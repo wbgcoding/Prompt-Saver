@@ -33,7 +33,8 @@ pub(crate) const WHISPER_SMALL: &str = "small";
 pub(crate) const WHISPER_TURBO: &str = "turbo";
 
 // Quantised multilingual models, smallest first. Hashes are the files' own SHA-256 as listed by
-// the host; the tiny model used by the tests is never offered here.
+// the host. Each URL names a fixed commit of its repo, so a later upload there never changes
+// what is fetched. The tiny model used by the tests is never offered here.
 pub(crate) static WHISPER_MODELS: [WhisperModel; 3] = [
     WhisperModel {
         id: WHISPER_BASE,
@@ -41,7 +42,7 @@ pub(crate) static WHISPER_MODELS: [WhisperModel; 3] = [
         quality_key: "whisperQualityBase",
         asset: WhisperAsset {
             file: "ggml-base-q5_1.bin",
-            url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin",
+            url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base-q5_1.bin",
             bytes: 59_707_625,
             sha256: "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
         },
@@ -52,7 +53,7 @@ pub(crate) static WHISPER_MODELS: [WhisperModel; 3] = [
         quality_key: "whisperQualitySmall",
         asset: WhisperAsset {
             file: "ggml-small-q5_1.bin",
-            url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin",
+            url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small-q5_1.bin",
             bytes: 190_085_487,
             sha256: "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb",
         },
@@ -63,7 +64,7 @@ pub(crate) static WHISPER_MODELS: [WhisperModel; 3] = [
         quality_key: "whisperQualityTurbo",
         asset: WhisperAsset {
             file: "ggml-large-v3-turbo-q5_0.bin",
-            url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin",
+            url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo-q5_0.bin",
             bytes: 574_041_195,
             sha256: "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
         },
@@ -74,7 +75,7 @@ pub(crate) static WHISPER_MODELS: [WhisperModel; 3] = [
 // with the first model under the same consent.
 pub(crate) const WHISPER_VAD: WhisperAsset = WhisperAsset {
     file: "ggml-silero-v5.1.2.bin",
-    url: "https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v5.1.2.bin",
+    url: "https://huggingface.co/ggml-org/whisper-vad/resolve/9ffd54a1e1ee413ddf265af9913beaf518d1639b/ggml-silero-v5.1.2.bin",
     bytes: 885_098,
     sha256: "29940d98d42b91fbd05ce489f3ecf7c72f0a42f027e4875919a28fb4c04ea2cf",
 };
