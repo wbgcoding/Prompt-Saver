@@ -31,13 +31,14 @@ function sandbox() {
     answer: null,
     SE: { actions: { saveAs: async () => "C:\\x.png", saveToFolder: async () => "C:\\x.png" }, autoSaves: () => false, rev: 1, savedRev: 0 },
     t: (k) => k,
+    setTimeout: (f) => setImmediate(f),
     $: () => ({ value: "png" }),
     snipEditFinishTextIfOpen() {},
     snipEditDirty: () => true,
-    snipEditExportDataUrl: () => "data:image/png;base64,AA==",
+    snipEditExportBlob: () => Promise.resolve({ size: 1, type: "image/png" }),
     snipEditDefaultFormat: () => "png",
     snipEditSyncDirty() {},
-    snipEditApply: async () => { sb.log.push("apply"); },
+    snipEditApply: async (after, opts) => { sb.log.push("apply"); sb.applyOpts = opts; },
     snipEditCancel: () => { sb.log.push("cancel"); },
     answers: [],
     confirmDialog: () => new Promise((res) => { sb.answer = res; sb.answers.push(res); }),
@@ -155,6 +156,21 @@ const tick = () => new Promise((r) => setImmediate(r));
     } else {
       check("old finally: drop function exists", false, true);
     }
+  }
+  // Save of an auto-saved shot: the picture that was just saved is handed on, so the close does not
+  // encode it a second time for the clipboard.
+  {
+    const sb = sandbox();
+    sb.SE.autoSaves = () => true;
+    const blob = { size: 7 };
+    sb.snipEditExportBlob = () => Promise.resolve(blob);
+    const run = sb.snipEditRequestClose();
+    await tick();
+    sb.answer(true);
+    check("auto save: the close resolves true", await run, true);
+    const done = sb.applyOpts && sb.applyOpts.done;
+    check("auto save: the saved picture goes on to the close", [done && done.blob === blob, done && done.rev], [true, 1]);
+    check("auto save: the file is not written twice", sb.applyOpts && sb.applyOpts.writeFile, false);
   }
   if (problems.length) {
     console.error("FAIL\n" + problems.join("\n"));

@@ -10,7 +10,8 @@ const src = require("./ui_sources.js").mainWindowSource().replace(/\r\n/g, "\n")
 function extractBlock(marker) {
   const start = src.indexOf(marker);
   if (start === -1) throw new Error(`could not find ${marker} (source text changed?)`);
-  const braceStart = src.indexOf("{", start);
+  // A marker that ends in the opening brace of the body may hold braces of its own (a destructured parameter).
+  const braceStart = marker.endsWith("{") ? start + marker.length - 1 : src.indexOf("{", start);
   let depth = 0;
   for (let i = braceStart; i < src.length; i++) {
     if (src[i] === "{") depth++;
@@ -63,7 +64,7 @@ function sandbox() {
   vm.runInContext(extractBlock("function snipEditNudge(op, key, amount, resize) {"), sb);
   vm.runInContext(extractBlock("function snipEditGeom(op) {"), sb);
   vm.runInContext(extractBlock("function snipEditExportCanvas(commitCrop) {"), sb);
-  vm.runInContext(extractBlock("function snipEditExportDataUrl(commitCrop = true) {"), sb);
+  vm.runInContext(extractBlock("function snipEditExportBlob(commitCrop = true) {"), sb);
   return sb;
 }
 
@@ -256,9 +257,59 @@ function sandbox() {
   sb.snipEditClamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   sb.snipOriginalToggle = { reset() {} };
   sb.snipEditBaseCv = {};
-  sb.document = { activeElement: null, createElement: () => ({ getContext: () => ({ drawImage: () => calls.push("draw") }), toDataURL: () => "data:" }) };
-  sb.snipEditExportDataUrl();
-  check("export crop: bare redraw before the draw, dimmed one after", calls, ["bare", "draw", "dimmed"]);
+  sb.document = { activeElement: null, createElement: () => ({ getContext: () => ({ drawImage: () => calls.push("draw") }) }) };
+  sb.Promise = Promise; sb.Error = Error;
+  sb.canvasToPngBlob = () => { calls.push("encode"); return Promise.resolve({ size: 1 }); };
+  sb.snipEditExportBlob();
+  check("export crop: bare redraw before the draw, dimmed one after, then the encode", calls, ["bare", "draw", "dimmed", "encode"]);
+}
+// Without a crop the export is the base canvas itself (its snapshot is taken by the encoder); a
+// crop gets a canvas of its own with just the cropped part.
+{
+  const sb = sandbox();
+  const calls = [];
+  sb.snipEditRedrawBase = (bare) => calls.push(bare ? "bare" : "dimmed");
+  sb.SE.ops = [{ tool: "rect" }];
+  sb.SE.w = 100; sb.SE.h = 60; sb.SE.tool = "rect";
+  sb.snipEditClamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  sb.snipOriginalToggle = { reset() {} };
+  sb.snipEditBaseCv = { tag: "base" };
+  sb.document = { createElement: () => { calls.push("copy"); return { getContext: () => ({ drawImage() {} }) }; } };
+  check("export without a crop is the base canvas", sb.snipEditExportCanvas(false).tag, "base");
+  check("export without a crop makes no copy and no redraw", calls, []);
+  sb.SE.ops = [{ tool: "crop", rect: { x: 10, y: 10, w: 50, h: 30 } }];
+  check("export with a crop is a canvas of its own", sb.snipEditExportCanvas(false).tag, undefined);
+  sb.SE.ops = [{ tool: "crop", rect: { x: 0, y: 0, w: 100, h: 60 } }];
+  calls.length = 0;
+  check("a crop that covers the whole image is still bare-drawn from the base", sb.snipEditExportCanvas(false).tag, undefined);
+}
+const asyncChecks = [];
+// Close with a picture the caller just exported: it is reused while nothing changed, and a change
+// since then (the editor stays open during the save) takes a fresh export.
+{
+  const make = (rev) => {
+    const exports = [];
+    const sb = sandbox();
+    sb.SE.ops = [{ tool: "rect" }]; sb.SE.rev = rev; sb.SE.onClose = (blob) => exports.push(["close", blob && blob.tag]);
+    sb.snipEditFinishTextIfOpen = () => {};
+    sb.snipEditClose = () => {};
+    sb.errToast = () => {};
+    sb.Promise = Promise;
+    sb.snipEditExportBlob = () => { exports.push(["export"]); return Promise.resolve({ tag: "fresh" }); };
+    vm.runInContext(extractBlock("async function snipEditApply(after, { writeFile = true, done: ready = null } = {}) {"), sb);
+    return { sb, exports };
+  };
+  asyncChecks.push((async () => {
+    const same = make(5);
+    await same.sb.snipEditApply(undefined, { writeFile: false, done: { blob: { tag: "saved" }, rev: 5 } });
+    check("close reuses the picture just saved", same.exports, [["close", "saved"]]);
+    const changed = make(6);
+    await changed.sb.snipEditApply(undefined, { writeFile: false, done: { blob: { tag: "saved" }, rev: 5 } });
+    check("close encodes again after a change", changed.exports, [["export"], ["close", "fresh"]]);
+    const plain = make(6);
+    await plain.sb.snipEditApply();
+    check("a plain close encodes", plain.exports, [["export"], ["close", "fresh"]]);
+  })());
 }
 // A resize keeps its own snapshot of the surviving ops: later ops, a spotlight swap and
 // undo/redo must never leak into it (undo x3 then redo must not bring the marker back).
@@ -294,6 +345,8 @@ function sandbox() {
   check("full redo: each op once", SE.ops.map((o) => o.tool), ["scale", "step", "spotlight"]);
 }
 
-for (const p of problems) console.log("FAIL", p);
-console.log(problems.length ? `${problems.length} problem(s)` : "PASS");
-process.exit(problems.length ? 1 : 0);
+Promise.all(asyncChecks).then(() => {
+  for (const p of problems) console.log("FAIL", p);
+  console.log(problems.length ? `${problems.length} problem(s)` : "PASS");
+  process.exit(problems.length ? 1 : 0);
+});

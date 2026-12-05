@@ -169,7 +169,11 @@ pub(crate) fn dibv5_bytes(w: u32, h: u32, rgba: &[u8]) -> Vec<u8> {
 
 // The error is one of the strings the UI maps to a message.
 pub(crate) fn copy_image_to_clipboard_as(data_url: &str, transient: bool) -> Result<(), &'static str> {
-    let bytes = data_url_bytes(data_url);
+    copy_image_bytes_to_clipboard(data_url_bytes(data_url), transient)
+}
+
+// The same from already-decoded image bytes (the screenshot editor's raw IPC body).
+pub(crate) fn copy_image_bytes_to_clipboard(bytes: Vec<u8>, transient: bool) -> Result<(), &'static str> {
     let Some(img) = decode_image_mem(&bytes).map(|img| img.to_rgba8()) else {
         return Err("could not decode image");
     };

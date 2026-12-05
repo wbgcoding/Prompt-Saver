@@ -10,6 +10,8 @@ import { EXPERT_PATHS } from "./expertMenuRegistry.js";
 import { bindMediaManagerEvents, openScreenshotManager, openVideoCleanup } from "./recordingTools.js";
 import { flashSettingsRow } from "./settingsSearch.js";
 import { initSnipEditor } from "./snipEditor.js";
+import { blobToDataUrl } from "./snipImage.js";
+import { invokeImage } from "./snipImageIpc.js";
 import { ocrErrToast, openOcrLangsModal } from "./dictation.js";
 
 // ---- Colour-pick history popover (right-click on #picker-btn) ----
@@ -899,10 +901,10 @@ export function bindCapture() {
   // Writes the edited shot into the screenshot folder and drops the unedited file the capture
   // saved: the edited copy goes first, so a failed save (unwritable folder, full disk, too large)
   // never leaves neither on disk. Returns false when the save failed or a newer capture took over.
-  async function saveSnipToFolder(dataUrl) {
+  async function saveSnipToFolder(image) {
     const oldPath = pendingSnipPath;
     const gen = snipCaptureGen;
-    const saved = (await invoke("save_screenshot_now", { dataUrl, stem: pendingSnipStem || undefined, replace: oldPath || undefined }).catch(() => "")) || "";
+    const saved = (await invokeImage("save_screenshot_now", image, { stem: pendingSnipStem, replace: oldPath }).catch(() => "")) || "";
     if (saved) {
       // The edited copy replaces the old file under its own name; then the old path is the new one
       // and must stay. Only a refused replace (or another format's extension) leaves a different path.
@@ -915,20 +917,19 @@ export function bindCapture() {
   }
   // The actions of the editor's bottom bar. Each gets the image as edited so far.
   const snipEditActions = {
-    saveAs: async (dataUrl, format) => {
+    saveAs: async (image, format) => {
       try {
-        const path = await invoke("save_screenshot_as", {
-          dataUrl,
+        const path = await invokeImage("save_screenshot_as", image, {
           format,
-          defaultDir: pendingSnipOriginDir || undefined,
-          defaultName: pendingSnipOriginDir ? pendingSnipName : pendingSnipStem || undefined,
+          defaultDir: pendingSnipOriginDir,
+          defaultName: pendingSnipOriginDir ? pendingSnipName : pendingSnipStem,
         });
         if (path) toast(t("snipEditSavedTo").replace("{path}", () => path));
         return path || "";
       } catch (err) { errToast(err); return ""; }
     },
     // The automatic-save write into the screenshot folder, used by the close question's Save.
-    saveToFolder: (dataUrl) => saveSnipToFolder(dataUrl),
+    saveToFolder: (image) => saveSnipToFolder(image),
     // The screenshot becomes a button that copies the image on click. The editor has closed by now.
     keep: (dataUrl) => {
       openModal({
@@ -968,10 +969,10 @@ export function bindCapture() {
       // finalize_capture already put the unedited image on the clipboard (and optionally on disk).
       // Closing an edited shot redoes both side effects on the edited result; an untouched one
       // leaves them as they are.
-      onClose: async (editedDataUrl, { writeFile = true } = {}) => {
-        if (!editedDataUrl) return;
-        snipCopyImage(editedDataUrl, false).catch((err) => errToast(err));
-        if (writeFile && optFlag("screenshotSave")) await saveSnipToFolder(editedDataUrl);
+      onClose: async (editedImage, { writeFile = true } = {}) => {
+        if (!editedImage) return;
+        snipCopyImage(editedImage, false).catch((err) => errToast(err));
+        if (writeFile && optFlag("screenshotSave")) await saveSnipToFolder(editedImage);
       },
       autoSaves: () => optFlag("screenshotSave"),
       onCancel: () => {
@@ -993,9 +994,9 @@ export function bindCapture() {
     pendingSnipOriginDir = res.origin_dir || "";
     const { retry, saveToFolder, ...fileActions } = snipEditActions;
     snipEditOpen(res.data_url, {
-      onClose: (editedDataUrl) => {
-        if (!editedDataUrl) return;
-        snipCopyImage(editedDataUrl, false).catch((err) => errToast(err));
+      onClose: (editedImage) => {
+        if (!editedImage) return;
+        snipCopyImage(editedImage, false).catch((err) => errToast(err));
         toast(t("openedCopyNote"));
       },
       onCancel: () => {},
@@ -1125,7 +1126,8 @@ export function bindCapture() {
     snipEditOpen(dataUrl, {
       mode: "ocr",
       actions: {
-        ocr: (url) => invoke("ocr_image_data", { dataUrl: url, ...ocrSettings() })
+        ocr: (image) => blobToDataUrl(image)
+          .then((url) => invoke("ocr_image_data", { dataUrl: url, ...ocrSettings() }))
           .then((r) => { recordToolUsage("ocr"); showOcrResult(r); })
           .catch(ocrErrToast),
       },

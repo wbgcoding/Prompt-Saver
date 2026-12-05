@@ -1,18 +1,20 @@
 // Screenshot editor: open, close, export, the resize popover and the action bar.
 import { numberField } from "./floatShared.js";
 import { placePopover } from "./popover.js";
-import { $, closeColorPop, getCurrentWindow, ResizeDirection, t, toast, txt, withShortcut } from "./core.js";
+import { $, closeColorPop, errToast, getCurrentWindow, ResizeDirection, t, toast, txt, withShortcut } from "./core.js";
 import { closeShortcutsModal, openShortcutsModal } from "./windowChrome.js";
 import { normScreenshotFormat } from "./expertConfig.js";
 import { recordToolUsage } from "./management.js";
 import { insertWinButtons, wireWinButtons } from "./winButtons.js";
 import { confirmDialog } from "./dialog.js";
+import { blobToDataUrl, canvasToPngBlob } from "./snipImage.js";
 
 export function initSnipSession(ctx) {
   const { SE, SNIP_EDIT_DEFAULT_TOOL, snipEdit, snipEditBaseCv, snipEditLiveCv, snipEditReleaseMarkerLayer, snipEditWrap, snipOriginalToggle, snipWheelOn, snipZoomStepFactor } = ctx;
   // ---- open / cancel / apply / export ----
-  // onClose(editedDataUrl | null, { writeFile }): the editor closed (Close, Esc, X); null = nothing was
-  // edited. actions: { save, saveAs, keep, retry } called with the current edited image;
+  // onClose(editedPng | null, { writeFile }): the editor closed (Close, Esc, X); the image is a PNG
+  // Blob, null = nothing was edited. actions: { save, saveAs, keep, retry } called with the current
+  // edited image (a PNG Blob);
   // `retry` is absent for an opened file, which hides "New screenshot".
   // mode "ocr" is the crop view that comes before text recognition on an image file: only the
   // crop frame (forced active, whole image) and the hand, no save or keep buttons, and the
@@ -154,7 +156,7 @@ export function initSnipSession(ctx) {
     cb?.();
   }
   // Applies the crop (if any) only now; everything else stays undoable until export. The output
-  // is never larger than the source (no upscaling) and is built in one synchronous pass.
+  // is never larger than the source (no upscaling) and is fixed in one synchronous pass.
   // `commitCrop` is false for the live clipboard copy, which only mirrors what is committed and
   // must not turn a box the user is still adjusting into an edit.
   function snipEditExportCanvas(commitCrop) {
@@ -173,6 +175,10 @@ export function initSnipSession(ctx) {
       sh = Math.min(SE.h - sy, Math.round(crop.rect.h));
     }
     if (sw < 8 || sh < 8) { sx = 0; sy = 0; sw = SE.w; sh = SE.h; }
+    // The whole image: the base canvas itself is the export. Both encoders take their snapshot of
+    // it when called, so it needs no copy of its own (a copy of a 4K image costs several ms of the
+    // main thread).
+    if (!crop && sw === SE.w && sh === SE.h) return snipEditBaseCv;
     const out = document.createElement("canvas");
     out.width = sw;
     out.height = sh;
@@ -184,36 +190,36 @@ export function initSnipSession(ctx) {
     return out;
   }
   // Always lossless png regardless of screenshotFormat: the target format is applied once in
-  // Rust at the real save step (save_screenshot_now/_as re-encode from this data URL), so an
-  // edited screenshot takes no lossy detour.
-  function snipEditExportDataUrl(commitCrop = true) {
-    return snipEditExportCanvas(commitCrop).toDataURL("image/png");
-  }
-  // The same image, encoded without blocking: only building the canvas is synchronous, so the
-  // live clipboard copy does not stall a stroke that starts right after it.
-  function snipEditExportDataUrlAsync(commitCrop = true) {
-    const canvas = snipEditExportCanvas(commitCrop);
-    return new Promise((res, rej) => canvas.toBlob((b) => {
-      if (!b) return rej(new Error("encode failed"));
-      const r = new FileReader();
-      r.onload = () => res(r.result);
-      r.onerror = () => rej(r.error);
-      r.readAsDataURL(b);
-    }, "image/png"));
+  // Rust at the real save step (save_screenshot_now/_as re-encode from these bytes), so an
+  // edited screenshot takes no lossy detour. Only taking the snapshot of the image is synchronous
+  // (it commits a pending crop and fixes the image as of this moment); the encode runs off the
+  // main thread (in a worker), so a large export does not stall the window or a stroke that starts
+  // right after.
+  function snipEditExportBlob(commitCrop = true) {
+    return canvasToPngBlob(snipEditExportCanvas(commitCrop));
   }
   // Close (button, X, Esc, Enter): nothing is thrown away. The edited image goes to onClose, or null
   // when nothing was edited, and `after` (keep, with the image either way) runs once the editor is
-  // gone.
-  function snipEditApply(after, { writeFile = true } = {}) {
+  // gone. The editor closes at once; the image was fixed before that and is encoded meanwhile.
+  // `done` ({ blob, rev }) is an export the caller made a moment ago: it is used again while the
+  // image has not changed since, instead of encoding the same picture a second time.
+  async function snipEditApply(after, { writeFile = true, done: ready = null } = {}) {
     ctx.snipEditFinishTextIfOpen();
     if (SE.tool === "crop") ctx.snipEditCropCommit();
     const edited = SE.ops.length > 0;
-    const dataUrl = edited || after ? snipEditExportDataUrl() : null;
+    const encoding = ready && ready.rev === SE.rev ? ready.blob : edited || after ? snipEditExportBlob() : null;
     const cb = SE.onClose;
     snipEditClose();
+    let blob = null;
+    try {
+      blob = await encoding;
+    } catch (err) {
+      errToast(err);
+      return;
+    }
     // writeFile false tells the opener not to write the folder file on this close.
-    const done = Promise.resolve(cb?.(edited ? dataUrl : null, { writeFile }));
-    after?.(dataUrl);
+    const done = Promise.resolve(cb?.(edited ? blob : null, { writeFile }));
+    after?.(blob);
     return done;
   }
   // A bar action that hands the current edited image to the opener without closing the editor.
@@ -221,7 +227,7 @@ export function initSnipSession(ctx) {
     const fn = SE.actions?.[name];
     if (!fn) return;
     ctx.snipEditFinishTextIfOpen();
-    return fn(snipEditExportDataUrl(), ...extra);
+    return snipEditExportBlob().then((blob) => fn(blob, ...extra));
   }
   // Closes the editor; with edits that are not in a file it asks Save / Don't save / Cancel first
   // (also when the close would save by itself). Resolves true when the editor closed, false when
@@ -268,18 +274,21 @@ export function initSnipSession(ctx) {
     });
     if (answer === false) return false;
     if (answer === "alt") { await leave({ writeFile: false }); return true; }
+    // The dialog has just closed; the export gets a task of its own after the window has repainted.
+    await new Promise((r) => setTimeout(r, 0));
     if (autoSave) {
       // Exporting commits a pending crop box, which counts as a change: read the revision after it.
-      const dataUrl = snipEditExportDataUrl();
+      const encoding = snipEditExportBlob();
       const rev = SE.rev;
-      const ok = await SE.actions.saveToFolder?.(dataUrl);
+      const blob = await encoding;
+      const ok = await SE.actions.saveToFolder?.(blob);
       if (!ok) return false;
       SE.savedRev = rev;
       ctx.snipEditSyncDirty();
-      await leave({ writeFile: false });
+      await leave({ writeFile: false, done: { blob, rev } });
       return true;
     }
-    const path = await SE.actions.saveAs?.(snipEditExportDataUrl(), snipEditDefaultFormat());
+    const path = await SE.actions.saveAs?.(await snipEditExportBlob(), snipEditDefaultFormat());
     if (!path) return false;
     await leave({ writeFile: false });
     return true;
@@ -300,7 +309,8 @@ export function initSnipSession(ctx) {
   });
   $("snip-edit-keep").addEventListener("click", () => {
     const keep = SE.actions?.keep;
-    snipEditApply((url) => keep?.(url));
+    // The prompt image is stored as a data URL, so only this consumer converts.
+    snipEditApply((blob) => blobToDataUrl(blob).then((url) => keep?.(url)).catch((err) => errToast(err)));
   });
   $("snip-edit-retry").addEventListener("click", () => SE.actions?.retry?.());
   $("snip-edit-undo").addEventListener("click", ctx.snipEditUndo);
@@ -524,7 +534,7 @@ export function initSnipSession(ctx) {
     return { resizes: heldResizes([...SE.ops, ...SE.redo]), ops: SE.ops.length, redo: SE.redo.length, img: !!SE.img, raw: !!SE.rawCanvas };
   };
   Object.assign(ctx, {
-    snipScalePop, closeSnipScalePop, snipSavePop, closeSnipSavePop, snipSavePopIsOpen, snipEditCancel, snipEditExportDataUrlAsync, snipEditOpen, snipEditRequestClose,
+    snipScalePop, closeSnipScalePop, snipSavePop, closeSnipSavePop, snipSavePopIsOpen, snipEditCancel, snipEditExportBlob, snipEditOpen, snipEditRequestClose,
     snipEditState, snipScalePopIsOpen,
   });
 }

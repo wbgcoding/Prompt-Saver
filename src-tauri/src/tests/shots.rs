@@ -499,9 +499,9 @@ fn a_destroyed_overlay_resets_the_whole_session_state() {
 
 #[test]
 fn a_clipboard_copy_that_cannot_happen_is_an_error_not_a_silent_false() {
-    let undecodable = Err("could not decode image".to_string());
-    assert_eq!(crate::snip::copy_image_data("data:image/png;base64,AAAA".into(), Some(true)), undecodable);
-    assert_eq!(crate::snip::copy_image_data(String::new(), None), undecodable);
+    let undecodable = Err("could not decode image");
+    assert_eq!(crate::images::copy_image_bytes_to_clipboard(b"not an image".to_vec(), true), undecodable);
+    assert_eq!(crate::images::copy_image_bytes_to_clipboard(Vec::new(), false), undecodable);
 }
 
 #[test]
@@ -630,4 +630,94 @@ fn every_capture_command_keeps_its_capture_tools_guard() {
         !snip.is_empty() && snip.iter().any(|b| b.contains("begin_capture")),
         "open_snip must go through begin_capture"
     );
+}
+
+// ---- the screenshot editor hands its image over as a raw request body ----
+
+fn png_bytes(w: u32, h: u32) -> Vec<u8> {
+    let mut png = Vec::new();
+    image::DynamicImage::new_rgba8(w, h)
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .unwrap();
+    png
+}
+
+#[test]
+fn a_raw_body_is_the_image_and_a_json_body_is_refused() {
+    use tauri::ipc::InvokeBody;
+    let raw = InvokeBody::Raw(vec![1, 2, 3]);
+    assert_eq!(raw_image_bytes(&raw).unwrap(), &[1, 2, 3]);
+    let json = InvokeBody::Json(serde_json::json!({ "dataUrl": "data:image/png;base64,AA==" }));
+    assert!(raw_image_bytes(&json).is_err(), "the old string argument is not accepted as bytes");
+}
+
+#[test]
+fn an_oversize_raw_body_is_refused_and_the_ceiling_matches_the_old_data_url_limit() {
+    use tauri::ipc::InvokeBody;
+    // The base64 text of an image at the ceiling is the old data URL limit.
+    assert_eq!(MAX_IMAGE_BODY_BYTES / 3 * 4, MAX_IMAGE_DATA_URL_BYTES / 4 * 3 / 3 * 4);
+    assert!(MAX_IMAGE_BODY_BYTES / 3 * 4 <= MAX_IMAGE_DATA_URL_BYTES);
+    let at = InvokeBody::Raw(vec![0u8; MAX_IMAGE_BODY_BYTES as usize]);
+    assert!(raw_image_bytes(&at).is_ok());
+    let over = InvokeBody::Raw(vec![0u8; MAX_IMAGE_BODY_BYTES as usize + 1]);
+    let err = raw_image_bytes(&over).unwrap_err();
+    assert!(err.contains("too large"), "{err}");
+}
+
+#[test]
+fn header_text_decodes_percent_encoded_utf8_and_skips_empty_values() {
+    let mut h = tauri::http::HeaderMap::new();
+    h.insert("x-stem", "Screenshot-Caf%C3%A9%20%2F%25".parse().unwrap());
+    h.insert("x-empty", "".parse().unwrap());
+    h.insert("x-broken", "100%".parse().unwrap());
+    assert_eq!(header_text(&h, "x-stem").as_deref(), Some("Screenshot-Caf\u{e9} /%"));
+    assert_eq!(header_text(&h, "x-empty"), None);
+    assert_eq!(header_text(&h, "x-missing"), None);
+    assert_eq!(header_text(&h, "x-broken").as_deref(), Some("100%"));
+}
+
+#[test]
+fn the_raw_save_writes_the_bytes_under_the_capture_stem_in_the_chosen_format() {
+    let dir = std::env::temp_dir().join(format!("{}-rawsave-{}", brand::TEMP_PREFIX, std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let png = png_bytes(8, 4);
+    let custom = dir.to_string_lossy().to_string();
+    let path = store_screenshot_now(&png, "png", 90, &custom, Some("Screenshot-Edge-2026-01-01_00-00-00".to_string()), None)
+        .unwrap()
+        .expect("saved");
+    assert!(path.ends_with("Screenshot-Edge-2026-01-01_00-00-00.png"), "{path}");
+    let back = decode_image_mem(&fs::read(&path).unwrap()).expect("the file decodes");
+    assert_eq!((back.width(), back.height()), (8, 4));
+    // A stem that is not ours gets a fresh stamp; another format changes the extension.
+    let other = store_screenshot_now(&png, "jpeg", 90, &custom, Some("..\\evil".to_string()), None).unwrap().expect("saved");
+    assert!(other.contains("Screenshot-") && other.ends_with(".jpg"), "{other}");
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
+    // Undecodable bytes are an error, not an empty file.
+    assert!(store_screenshot_now(b"nope", "png", 90, &custom, None, None).is_err());
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_raw_save_replaces_the_auto_saved_file_under_its_own_name() {
+    let dir = std::env::temp_dir().join(format!("{}-rawreplace-{}", brand::TEMP_PREFIX, std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let custom = dir.to_string_lossy().to_string();
+    let old = save_screenshot(b"before", &dir, "Screenshot-2026-01-01_00-00-02", "png");
+    let png = png_bytes(3, 3);
+    let got = store_screenshot_now(&png, "png", 90, &custom, None, Some(old.clone())).unwrap().expect("replaced");
+    assert_eq!(got, old);
+    assert!(decode_image_mem(&fs::read(&old).unwrap()).is_some(), "the edited image took the file");
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_screenshot_commands_read_the_image_from_the_raw_body() {
+    let src = source!("../snip_save.rs");
+    for name in ["fn save_screenshot_now", "fn save_screenshot_as", "fn copy_image_data"] {
+        let at = src.find(name).unwrap_or_else(|| panic!("{name}"));
+        let head = &src[at..at + 400];
+        assert!(head.contains("tauri::ipc::Request") && !head.contains("data_url"), "{name} takes the raw request, not a data URL string");
+    }
 }
