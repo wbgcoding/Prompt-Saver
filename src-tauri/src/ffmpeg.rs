@@ -460,30 +460,48 @@ pub(crate) async fn crop_recording_to_used_area(app: AppHandle, path: String) ->
     let src = PathBuf::from(&path);
     // Keep the pending crop available for the retry after a consented download.
     let ffmpeg = ffmpeg_search_path(&app).ok_or_else(|| "ffmpeg-missing".to_string())?;
+    // Read, not taken: a crop that fails or is cancelled keeps its rect, so a retry from the
+    // result dialog still has something to crop.
     let rect = {
-        let mut pending = PENDING_REC_CROP.lock().unwrap_or_else(|e| e.into_inner());
-        match pending.take() {
-            Some((p, r)) if p == src => Some(r),
-            other => {
-                *pending = other;
-                None
-            }
-        }
-    };
-    let rect = rect.or_else(|| {
-        REC_RESULT_PARTS.lock().unwrap_or_else(|e| e.into_inner())
-            .iter_mut()
-            .find(|part| Path::new(&part.path) == src)
-            .and_then(|part| part.pending_crop.take())
-    }).ok_or_else(|| "nothing to crop".to_string())?;
+        let pending = PENDING_REC_CROP.lock().unwrap_or_else(|e| e.into_inner());
+        let parts = REC_RESULT_PARTS.lock().unwrap_or_else(|e| e.into_inner());
+        pending_crop_rect(&pending, &parts, &src)
+    }
+    .ok_or_else(|| "nothing to crop".to_string())?;
     REC_CROP_CANCEL.store(false, Ordering::SeqCst);
-    tauri::async_runtime::spawn_blocking(move || {
-        crop_recording_blocking(&ffmpeg, &src, rect, || REC_CROP_CANCEL.load(Ordering::SeqCst), |ms| {
+    let crop_src = src.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        crop_recording_blocking(&ffmpeg, &crop_src, rect, || REC_CROP_CANCEL.load(Ordering::SeqCst), |ms| {
             let _ = app.emit("recording-crop-progress", CropProgressPayload { ms });
         })
     })
     .await
-    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())?;
+    let mut pending = PENDING_REC_CROP.lock().unwrap_or_else(|e| e.into_inner());
+    let mut parts = REC_RESULT_PARTS.lock().unwrap_or_else(|e| e.into_inner());
+    finish_crop_slot(&mut pending, &mut parts, &src, &result);
+    result
+}
+
+// The crop still owed to `src`: the take's own (keyed by its path) or an earlier part's.
+pub(crate) fn pending_crop_rect(pending: &PendingRecCrop, parts: &[RecordingPartInfo], src: &Path) -> Option<(u32, u32, u32, u32)> {
+    match pending {
+        Some((p, rect)) if p == src => Some(*rect),
+        _ => parts.iter().find(|part| Path::new(&part.path) == src).and_then(|part| part.pending_crop),
+    }
+}
+
+// Clears the crop owed to `src` once it ran; a failed or cancelled run leaves it in place.
+pub(crate) fn finish_crop_slot(pending: &mut PendingRecCrop, parts: &mut [RecordingPartInfo], src: &Path, result: &Result<String, String>) {
+    if result.is_err() {
+        return;
+    }
+    if pending.as_ref().is_some_and(|(p, _)| p == src) {
+        *pending = None;
+    }
+    for part in parts.iter_mut().filter(|part| Path::new(&part.path) == src) {
+        part.pending_crop = None;
+    }
 }
 
 // crf 16 (not convert_recording's lossless crf 0): a crop-only pass has no reason to balloon

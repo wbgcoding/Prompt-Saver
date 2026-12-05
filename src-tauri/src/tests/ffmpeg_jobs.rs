@@ -853,3 +853,31 @@ fn ffmpeg_error_log_text_has_no_escaped_line_break() {
     assert!(scrubbed.contains("a.mp4: No such file | Error opening input files"), "{scrubbed}");
     assert_eq!(ffmpeg_error_log_text("plain failure"), "plain failure");
 }
+
+fn crop_part(path: &str, rect: Option<(u32, u32, u32, u32)>) -> RecordingPartInfo {
+    RecordingPartInfo { path: path.to_string(), mic_wav_path: None, pending_crop: rect, take: String::new() }
+}
+
+// A crop that failed or was cancelled keeps its rect, so the retry from the result dialog still
+// has a crop to run; only a finished crop clears it.
+#[test]
+fn a_failed_crop_keeps_its_rect_and_a_finished_one_clears_it() {
+    let src = Path::new("C:\\Clips\\take.mp4");
+    let rect = (4, 6, 640, 360);
+    let mut pending: PendingRecCrop = Some((src.to_path_buf(), rect));
+    let mut parts = vec![crop_part("C:\\Clips\\part1.mp4", Some((2, 2, 320, 200))), crop_part("C:\\Clips\\part2.mp4", None)];
+    assert_eq!(pending_crop_rect(&pending, &parts, src), Some(rect));
+    // Reading never removes it.
+    assert_eq!(pending_crop_rect(&pending, &parts, src), Some(rect));
+    finish_crop_slot(&mut pending, &mut parts, src, &Err("cancelled".to_string()));
+    assert_eq!(pending_crop_rect(&pending, &parts, src), Some(rect), "a failed crop leaves the rect for the retry");
+    let part1 = Path::new("C:\\Clips\\part1.mp4");
+    finish_crop_slot(&mut pending, &mut parts, part1, &Err("boom".to_string()));
+    assert_eq!(pending_crop_rect(&pending, &parts, part1), Some((2, 2, 320, 200)));
+    finish_crop_slot(&mut pending, &mut parts, src, &Ok("done".to_string()));
+    assert_eq!(pending_crop_rect(&pending, &parts, src), None, "a finished crop is not owed any more");
+    assert_eq!(pending_crop_rect(&pending, &parts, part1), Some((2, 2, 320, 200)), "another file's crop stays");
+    finish_crop_slot(&mut pending, &mut parts, part1, &Ok("done".to_string()));
+    assert_eq!(pending_crop_rect(&pending, &parts, part1), None);
+    assert_eq!(pending_crop_rect(&pending, &parts, Path::new("C:\\Clips\\other.mp4")), None);
+}
