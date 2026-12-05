@@ -171,21 +171,51 @@ pub(crate) struct SyncToRead {
     pub(crate) stamp: SyncStamp,
 }
 
-// Stat-only pass over the folder: decides which files changed and have settled, without
-// reading a file or touching the store. An unchanged folder costs one stat per file and no
+// Metadata-only pass over the folder: decides which files changed and have settled, without
+// reading a file or touching the store. An unchanged folder costs one directory read and no
 // prompt or settings copy.
 // Also returns (stem, key) of every file: the caller marks files of known prompts as known
 // (SYNC_KNOWN) every round, changed or not, so the sweep's gate stays strict.
 pub(crate) type SyncScanOut = (Vec<SyncToRead>, usize, Vec<(String, String)>);
 pub(crate) fn sync_scan_folder(dir: &Path) -> std::io::Result<SyncScanOut> {
+    sync_scan_round(dir).map(|(out, _)| out)
+}
+
+// The scan the poll runs: the files' result plus the paths of the folder's delete markers, seen
+// in the same directory read.
+pub(crate) fn sync_scan_round(dir: &Path) -> std::io::Result<(SyncScanOut, Vec<PathBuf>)> {
+    sync_scan_folder_with(dir, sync_full_stat_due("scan", dir), &|_, listed| listed)
+}
+
+// The listing hands every entry's size and date over for free, but Windows refreshes them
+// lazily for a file another program has open, so it can show an old stamp for a file that
+// changed. A stamp is believed for the cheap "nothing happened" answer only: a file whose
+// listing stamp equals the one remembered, and which was handled, is passed over. Every
+// other file is stat-ed itself, and so is every file on a `full` round (due every
+// SYNC_FULL_STAT_SECS), so a change the listing hides is found within that time. A file that
+// is about to be read is always stat-ed first, so its stamp is its own. `view` lets a test
+// replace what the listing says for a file.
+pub(crate) fn sync_scan_folder_with(
+    dir: &Path,
+    full: bool,
+    view: &dyn Fn(&Path, Option<SyncStamp>) -> Option<SyncStamp>,
+) -> std::io::Result<(SyncScanOut, Vec<PathBuf>)> {
     let entries = fs::read_dir(dir)?;
     let mut to_read = Vec::new();
     let mut all: Vec<(String, String)> = Vec::new();
+    let mut tombs: Vec<PathBuf> = Vec::new();
     let mut present: std::collections::HashSet<String> = std::collections::HashSet::new();
     let mut files = 0usize;
     for entry in entries.flatten() {
         let path = entry.path();
-        if path.extension().and_then(|e| e.to_str()) != Some("md") {
+        let ext = path.extension().and_then(|e| e.to_str());
+        if ext == Some("deleted") {
+            if path.file_stem().and_then(|s| s.to_str()).is_some_and(sync_safe_id) {
+                tombs.push(path);
+            }
+            continue;
+        }
+        if ext != Some("md") {
             continue;
         }
         let Some(stem) = path.file_stem().and_then(|s| s.to_str()).map(str::to_string) else { continue };
@@ -202,9 +232,20 @@ pub(crate) fn sync_scan_folder(dir: &Path) -> std::io::Result<SyncScanOut> {
         let key = sync_seen_key(&path);
         all.push((stem.clone(), key.clone()));
         present.insert(key.clone());
+        if !full {
+            let listed = match entry.file_type() {
+                Ok(t) if !t.is_symlink() => entry.metadata().ok().map(|m| sync_stamp_from_meta(&m)),
+                _ => None,
+            };
+            let listed = view(&path, listed);
+            let unchanged = listed.is_some_and(|l| sync_seen_lock().get(&key).is_some_and(|p| p.handled && p.stamp == l));
+            if unchanged {
+                continue;
+            }
+        }
         let Some(stamp) = sync_stamp_of(&path) else { continue };
         // Metadata only, for every file in the folder: a folder whose files have not
-        // changed since the last round costs one stat each and not a single read.
+        // changed since the last round costs not a single read.
         let decision = sync_scan_decision(sync_seen_lock().get(&key).copied(), stamp);
         if decision == SyncScan::Read {
             to_read.push(SyncToRead { path, key, stem, name, stamp });
@@ -223,7 +264,7 @@ pub(crate) fn sync_scan_folder(dir: &Path) -> std::io::Result<SyncScanOut> {
     // A file that vanished is not known any more: if it comes back it is somebody's new file,
     // not one this instance may sweep.
     sync_known_lock().retain(|key| Path::new(key).parent() != Some(dir) || present.contains(key));
-    Ok((to_read, files, all))
+    Ok(((to_read, files, all), tombs))
 }
 
 // The inbound half: files into the DB. Runs on a timer (see start_sync_poll) rather than a
@@ -342,8 +383,8 @@ fn path_of(dir: &Path, stem: &str) -> PathBuf {
 // Acts on the folder's delete markers: a prompt the library still holds is moved to its trash
 // (never dropped, so a local edit made meanwhile stays recoverable). Called with the folder
 // lock held.
-fn sync_poll_tombstones(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost) {
-    let tombs = sync_tombs_in(dir);
+fn sync_poll_tombstones(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost, tomb_files: &[PathBuf]) {
+    let tombs = sync_tombs_from(tomb_files);
     let mut trashed: Vec<String> = Vec::new();
     let mut marks_changed = false;
     {
@@ -417,7 +458,7 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
     let store_lock = || db.lock().unwrap_or_else(|e| e.into_inner());
     let dir = dir.to_path_buf();
     let run = sync_run_lock();
-    let (to_read, files, all) = match sync_scan_folder(&dir) {
+    let ((to_read, files, all), tomb_files) = match sync_scan_round(&dir) {
         Ok(r) => r,
         Err(e) => {
             // An unreachable folder (a network share that is not mounted, a removed
@@ -452,12 +493,12 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
         let ids: std::collections::HashSet<&str> = store.prompts.iter().map(|p| p.id.as_str()).collect();
         let mut known = sync_known_lock();
         for (stem, key) in &all {
-            if ids.contains(stem.as_str()) {
+            if ids.contains(stem.as_str()) && !known.contains(key) {
                 known.insert(key.clone());
             }
         }
     }
-    sync_poll_tombstones(db, &dir, host);
+    sync_poll_tombstones(db, &dir, host, &tomb_files);
     if to_read.is_empty() {
         return; // nothing changed: no prompt or settings copy is made
     }
