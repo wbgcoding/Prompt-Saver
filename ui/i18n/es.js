@@ -34,6 +34,7 @@ export default {
     themeCyberpunk: "Ciberpunk",
     language: "Idioma",
     langAuto: "Automático",
+    langSameAsApp: "Igual que el idioma de la app",
     tileFont: "Fuente del mosaico",
     tileSize: "Tamaño del texto del mosaico",
     styleDefault: "Como en ajustes",

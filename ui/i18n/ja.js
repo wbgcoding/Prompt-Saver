@@ -34,6 +34,7 @@ export default {
     themeCyberpunk: "サイバーパンク",
     language: "言語",
     langAuto: "自動",
+    langSameAsApp: "アプリの言語と同じ",
     tileFont: "タイルのフォント",
     tileSize: "タイルの文字サイズ",
     styleDefault: "設定に従う",

@@ -34,6 +34,7 @@ export default {
     themeCyberpunk: "Siberpunk",
     language: "Dil",
     langAuto: "Otomatik",
+    langSameAsApp: "Uygulama diliyle aynı",
     tileFont: "Kutucuk yazı tipi",
     tileSize: "Kutucuk metin boyutu",
     styleDefault: "Ayarlardaki gibi",

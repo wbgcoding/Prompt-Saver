@@ -362,28 +362,51 @@ fn whisper_live_replay() {
 // de*. Switches (environment):
 //   WHISPER_EVAL_MODELS    comma list of catalog ids (default small,turbo)
 //   WHISPER_EVAL_ONLY      only clips whose name contains one of these (| separated)
+//   WHISPER_EVAL_PAUSE_MS  silence of this length inserted at the quietest spot of the middle third of
+//                          every clip, like a thinking pause inside a sentence (default 0)
+//   Every clip runs all variants one after the other, so a busy machine slows them alike and the
+//   times of two variants stay comparable.
 //   WHISPER_EVAL_VARIANTS  ';' separated `name:key=value,key=value`; an empty list gives the
-//                          current defaults as one variant called "default". Keys: lang (de, auto),
+//                          app's own settings as one variant called "default". Keys: lang (de, auto),
+//                          base (legacy = the settings before the quality work),
 //                          vad (off, engine, tuned), window (fitted, full), beam (0 = greedy, or a
 //                          width), context (on, off), gap (pause that ends a phrase, ms), cap (longest
 //                          phrase, s), resample (avg, sinc). Keys that are left out keep the value of
 //                          the "default" variant.
 
+// What a variant changes against the settings the app uses; a key that is left out keeps the app's.
+#[derive(Clone, Copy, Debug, Default)]
+struct Overrides {
+    legacy: bool,
+    vad: Option<crate::whisper_engine::FinalVad>,
+    window: Option<crate::whisper_engine::Window>,
+    beam: Option<Option<i32>>,
+    context: Option<bool>,
+}
+
 #[derive(Clone, Debug)]
 struct Variant {
     name: String,
     lang: Option<&'static str>,
-    tuning: crate::whisper_engine::Tuning,
+    over: Overrides,
     limits: crate::whisper_audio::PhraseLimits,
 }
 
-fn default_variant() -> Variant {
-    Variant {
-        name: "default".into(),
-        lang: crate::whisper_audio::whisper_lang("auto"),
-        tuning: crate::whisper_engine::Tuning::PRODUCTION,
-        limits: crate::whisper_audio::PhraseLimits::DEFAULT,
+impl Variant {
+    // The per-pass settings for a model: what the app uses for it, then the variant's changes.
+    fn tuning_for(&self, model_id: &str) -> crate::whisper_engine::Tuning {
+        let mut t = if self.over.legacy { crate::whisper_engine::Tuning::LEGACY } else { crate::whisper_engine::production_tuning(model_id) };
+        t.vad = self.over.vad.unwrap_or(t.vad);
+        t.window = self.over.window.unwrap_or(t.window);
+        t.beam = self.over.beam.unwrap_or(t.beam);
+        t.context = self.over.context.unwrap_or(t.context);
+        t
     }
+}
+
+// The app's own choices for German speech with the interface in German.
+fn default_variant() -> Variant {
+    Variant { name: "default".into(), lang: Some("de"), over: Overrides::default(), limits: crate::whisper_audio::PhraseLimits::DEFAULT }
 }
 
 fn parse_variant(spec: &str) -> Variant {
@@ -397,17 +420,18 @@ fn parse_variant(spec: &str) -> Variant {
         match (k, val) {
             ("lang", "auto") => v.lang = None,
             ("lang", "de") => v.lang = Some("de"),
-            ("vad", "off") => v.tuning.vad = FinalVad::Off,
-            ("vad", "engine") => v.tuning.vad = FinalVad::EngineDefault,
-            ("vad", "tuned") => v.tuning.vad = FinalVad::Tuned,
-            ("window", "fitted") => v.tuning.window = Window::Fitted,
-            ("window", "full") => v.tuning.window = Window::Full,
-            ("beam", n) => v.tuning.beam = n.parse::<i32>().ok().filter(|b| *b > 0),
-            ("context", "on") => v.tuning.context = true,
-            ("context", "off") => v.tuning.context = false,
+            ("base", "legacy") => v.over.legacy = true,
+            ("vad", "off") => v.over.vad = Some(FinalVad::Off),
+            ("vad", "engine") => v.over.vad = Some(FinalVad::EngineDefault),
+            ("vad", "tuned") => v.over.vad = Some(FinalVad::Tuned),
+            ("window", "fitted") => v.over.window = Some(Window::Fitted),
+            ("window", "full") => v.over.window = Some(Window::Full),
+            ("beam", n) => v.over.beam = Some(n.parse::<i32>().ok().filter(|b| *b > 0)),
+            ("context", "on") => v.over.context = Some(true),
+            ("context", "off") => v.over.context = Some(false),
             ("gap", n) => gap_ms = n.parse::<usize>().ok(),
             ("cap", n) => cap_s = n.parse::<usize>().ok(),
-            ("resample", other) => rig_resample_switch(other),
+            ("resample", "avg") => {}
             _ => panic!("unknown variant switch {kv:?}"),
         }
     }
@@ -418,9 +442,16 @@ fn parse_variant(spec: &str) -> Variant {
     v
 }
 
-// The front end under test; only one exists until the resampler is replaced.
-fn rig_resample_switch(value: &str) {
-    assert!(value == "avg", "resample={value} is not available");
+// The totals of one variant over all clips.
+#[derive(Default)]
+struct Acc {
+    errors: usize,
+    total: usize,
+    phrases: u32,
+    audio: f64,
+    final_ms: Vec<u128>,
+    empty: u32,
+    retries: u32,
 }
 
 // What the engine reported to the rig for one clip.
@@ -457,9 +488,23 @@ impl crate::whisper_audio::Transcribe for Probe {
 
 // Capture-format audio of a clip: 48 kHz interleaved stereo i16 (the mono signal on both
 // channels), with a pause after the speech like the one before a person presses stop.
-fn capture_pcm(clip: &Path) -> (Vec<i16>, f64) {
-    let (rate, mono) = crate::whisper_audio::parse_wav(&fs::read(clip).expect("clip")).expect("wav");
+fn capture_pcm(clip: &Path, pause_ms: usize) -> (Vec<i16>, f64) {
+    let (rate, mut mono) = crate::whisper_audio::parse_wav(&fs::read(clip).expect("clip")).expect("wav");
     assert_eq!(rate, crate::REC_AUDIO_SAMPLE_RATE, "{} must be recorded at the capture rate", clip.display());
+    if pause_ms > 0 {
+        // The quietest 20 ms stretch of the middle third is where a speaker would hesitate.
+        let win = rate as usize / 50;
+        let (from, to) = (mono.len() / 3, (mono.len() * 2 / 3).saturating_sub(win));
+        let at = (from..to)
+            .step_by(win / 2)
+            .min_by(|a, b| {
+                let e = |i: &usize| mono[*i..*i + win].iter().map(|x| x * x).sum::<f32>();
+                e(a).total_cmp(&e(b))
+            })
+            .unwrap_or(from);
+        let gap = vec![0.0f32; rate as usize * pause_ms / 1000];
+        mono.splice(at..at, gap);
+    }
     let secs = mono.len() as f64 / rate as f64;
     let mut pcm = Vec::with_capacity((mono.len() + rate as usize * 2) * 2);
     for s in mono.iter().copied().chain(std::iter::repeat_n(0.0, rate as usize * 2)) {
@@ -483,6 +528,7 @@ fn whisper_eval_rig() {
     };
     let dir = stage_models(&eval);
     let only = std::env::var("WHISPER_EVAL_ONLY").unwrap_or_default();
+    let pause_ms: usize = std::env::var("WHISPER_EVAL_PAUSE_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
     let mut clips: Vec<PathBuf> = fs::read_dir(eval.join("clips"))
         .expect("clips")
         .flatten()
@@ -497,7 +543,7 @@ fn whisper_eval_rig() {
     let data: Vec<(String, Vec<i16>, f64, String)> = clips
         .iter()
         .map(|p| {
-            let (pcm, secs) = capture_pcm(p);
+            let (pcm, secs) = capture_pcm(p, pause_ms);
             (p.file_stem().unwrap().to_string_lossy().to_string(), pcm, secs, fs::read_to_string(p.with_extension("txt")).expect("reference text"))
         })
         .collect();
@@ -509,15 +555,14 @@ fn whisper_eval_rig() {
         spec.split(';').map(str::trim).filter(|s| !s.is_empty()).map(parse_variant).collect()
     };
     let audio_total: f64 = data.iter().map(|d| d.2).sum();
-    println!("RIG clips={} audio={audio_total:.1} s", data.len());
+    println!("RIG clips={} audio={audio_total:.1} s pause={pause_ms} ms", data.len());
     for id in models.split(',').map(str::trim).filter(|m| !m.is_empty()) {
         let model = crate::whisper::whisper_model(id).expect("catalog model");
-        for v in &variants {
-            let (mut errors, mut total, mut phrases) = (0usize, 0usize, 0u32);
-            let (mut all_final_ms, mut empty, mut retries) = (Vec::<u128>::new(), 0u32, 0u32);
-            for (name, pcm, secs, reference) in &data {
+        let mut acc: Vec<Acc> = variants.iter().map(|_| Acc::default()).collect();
+        for (name, pcm, secs, reference) in &data {
+            for (v, acc) in variants.iter().zip(acc.iter_mut()) {
                 let stats: Arc<Mutex<ProbeStats>> = Arc::default();
-                let inner = real::build_engine_tuned(model, &dir, Arc::new(AtomicBool::new(false)), v.tuning).expect("engine");
+                let inner = real::build_engine_tuned(model, &dir, Arc::new(AtomicBool::new(false)), v.tuning_for(id)).expect("engine");
                 let engine = Box::new(Probe { inner, stats: stats.clone() });
                 // The capture path, chunk by chunk like the capture queue hands it over.
                 let mut carry: Vec<i16> = Vec::new();
@@ -543,23 +588,31 @@ fn whisper_eval_rig() {
                 let heard = finals.lock().unwrap().join(" ");
                 let (r, h) = (words(reference), words(&heard));
                 let e = edit_distance(&r, &h);
-                errors += e;
-                total += r.len();
-                phrases += outcome.phrases;
+                acc.errors += e;
+                acc.total += r.len();
+                acc.phrases += outcome.phrases;
+                acc.audio += secs;
                 let s = stats.lock().unwrap();
-                all_final_ms.extend(s.final_ms.iter().copied());
-                empty += s.empty_finals;
-                retries += s.retries;
+                acc.final_ms.extend(s.final_ms.iter().copied());
+                acc.empty += s.empty_finals;
+                acc.retries += s.retries;
                 println!("[{id} {} {name}] {e}/{} errors, {ms} ms for {secs:.1} s, {} phrases: {}", v.name, r.len(), outcome.phrases, heard.trim());
             }
-            let sum: u128 = all_final_ms.iter().sum();
-            let mean = sum as f64 / all_final_ms.len().max(1) as f64;
-            let max = all_final_ms.iter().copied().max().unwrap_or(0);
+        }
+        for (v, a) in variants.iter().zip(&acc) {
+            let sum: u128 = a.final_ms.iter().sum();
+            let mean = sum as f64 / a.final_ms.len().max(1) as f64;
+            let max = a.final_ms.iter().copied().max().unwrap_or(0);
             println!(
-                "RIG {id} {} | WER {:.2} % ({errors}/{total}) | {:.0} ms per audio s | final pass mean {mean:.0} ms max {max} ms | {phrases} phrases | {empty} empty finals | {retries} retries",
+                "RIG {id} {} | WER {:.2} % ({}/{}) | {:.0} ms per audio s | final pass mean {mean:.0} ms max {max} ms | {} phrases | {} empty finals | {} retries",
                 v.name,
-                100.0 * errors as f64 / total.max(1) as f64,
-                sum as f64 / audio_total
+                100.0 * a.errors as f64 / a.total.max(1) as f64,
+                a.errors,
+                a.total,
+                sum as f64 / a.audio.max(1e-9),
+                a.phrases,
+                a.empty,
+                a.retries
             );
         }
     }

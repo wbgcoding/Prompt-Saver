@@ -218,7 +218,23 @@ pub(crate) struct Tuning {
 impl Tuning {
     // What the app used before the recognition quality work; the rig's baseline.
     pub(crate) const LEGACY: Self = Self { vad: FinalVad::EngineDefault, window: Window::Fitted, beam: None, context: false };
+    // What the app runs a model with, apart from the window (see production_tuning).
     pub(crate) const PRODUCTION: Self = Self::LEGACY;
+}
+
+// The settings a final pass runs a model with. The engine's window is 30 s, what the models were
+// trained on; shrinking it to the phrase makes turbo fall into loops ("Die. Die. Die.", a sentence
+// said three times: 49.8 % of the words wrong against 5.7 % with the full window on the measuring
+// rig), so turbo always gets the full one. The small model gains less from it (12.5 % against
+// 10.8 %) for 2.6 times the final-pass time, so it keeps the fitted window. A beam of 5 lowers
+// turbo's error a little more (5.4 % against 5.7 %) at the same mean final-pass time; for the small
+// model it changed nothing and cost time, so only turbo gets it.
+pub(crate) fn production_tuning(model_id: &str) -> Tuning {
+    if model_id == WHISPER_TURBO {
+        Tuning { window: Window::Full, beam: Some(5), ..Tuning::PRODUCTION }
+    } else {
+        Tuning::PRODUCTION
+    }
 }
 
 // What one engine pass is run with.
@@ -554,6 +570,13 @@ pub(crate) fn resolved_lang_tag(setting: &str, ui_lang: &str) -> String {
     }
 }
 
+// The language the engine is told to recognize: the dictation language when one is set, else the
+// interface language when the engine knows it, and only as the last resort None (the engine
+// detects the language itself, per phrase, which short or accented phrases get wrong).
+pub(crate) fn session_lang(setting: &str, ui_lang: &str) -> Option<&'static str> {
+    crate::whisper_audio::whisper_lang(setting).or_else(|| crate::whisper_audio::whisper_lang(ui_lang))
+}
+
 // What the session thread is told at start.
 #[cfg(feature = "whisper")]
 pub(crate) struct SessionArgs {
@@ -707,7 +730,7 @@ pub(crate) mod real {
 
     // The model from the cache (loaded on first use) and a transcriber with its own working state.
     pub(crate) fn build_engine(model: &'static WhisperModel, dir: &Path, abort: Arc<AtomicBool>) -> Result<Box<dyn Transcribe + Send>, String> {
-        build_engine_tuned(model, dir, abort, Tuning::PRODUCTION)
+        build_engine_tuned(model, dir, abort, production_tuning(model.id))
     }
 
     // The same with explicit per-pass choices, for the measuring rig.

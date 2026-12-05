@@ -11,6 +11,7 @@ export default {
     themeCyberpunk: "Cyberpunk",
     language: "Language",
     langAuto: "Automatic",
+    langSameAsApp: "Same as app language",
     tileFont: "Tile font",
     tileSize: "Tile text size",
     styleDefault: "Like settings",

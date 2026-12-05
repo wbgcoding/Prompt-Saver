@@ -1221,3 +1221,82 @@ fn a_worker_that_panics_ends_the_session_as_a_failure_not_at_the_time_limit() {
     assert_eq!(outcome.reason, "error");
     assert_eq!(outcome.error, Some("voice-failed"));
 }
+
+// ---------- Per-pass settings, language choice, context ----------
+
+fn rich_tuning() -> Tuning {
+    Tuning { vad: FinalVad::Tuned, window: Window::Full, beam: Some(5), context: true }
+}
+
+#[test]
+fn a_preview_pass_is_always_quick_whatever_the_tuning() {
+    for t in [Tuning::LEGACY, Tuning::PRODUCTION, rich_tuning()] {
+        let p = pass_params(false, &t);
+        assert_eq!(p, PassParams { beam: None, vad: None, full_window: false, use_context: false, single_segment: true });
+    }
+}
+
+#[test]
+fn a_final_pass_follows_the_tuning() {
+    let p = pass_params(true, &rich_tuning());
+    assert_eq!(p.beam, Some(5));
+    assert_eq!(p.vad, Some(VadSettings::TUNED));
+    assert!(p.full_window && p.use_context && !p.single_segment);
+    let legacy = pass_params(true, &Tuning::LEGACY);
+    assert_eq!(legacy.beam, None);
+    assert_eq!(legacy.vad, Some(VadSettings::ENGINE_DEFAULT));
+    assert!(!legacy.full_window && !legacy.use_context);
+    let off = pass_params(true, &Tuning { vad: FinalVad::Off, ..Tuning::LEGACY });
+    assert_eq!(off.vad, None);
+}
+
+#[test]
+fn the_gentler_voice_filter_waits_longer_and_pads_more_than_the_engine_default() {
+    let (t, d) = (VadSettings::TUNED, VadSettings::ENGINE_DEFAULT);
+    assert_eq!((t.threshold, t.min_silence_ms, t.speech_pad_ms), (0.4, 500, 300));
+    assert!(t.threshold < d.threshold && t.min_silence_ms > d.min_silence_ms && t.speech_pad_ms > d.speech_pad_ms);
+}
+
+#[test]
+fn the_recognition_language_is_the_setting_then_the_interface_language_then_detection() {
+    assert_eq!(session_lang("de-DE", "en"), Some("de"));
+    assert_eq!(session_lang("auto", "de"), Some("de"));
+    assert_eq!(session_lang("", "fr"), Some("fr"));
+    assert_eq!(session_lang("auto", "zz"), None);
+    // A tag the engine does not know falls through to the interface language.
+    assert_eq!(session_lang("xx-XX", "es"), Some("es"));
+}
+
+#[test]
+fn phrase_limits_round_the_pause_up_to_whole_frames() {
+    assert_eq!(PhraseLimits::new(1000, 25), PhraseLimits { gap_frames: 34, max_secs: 25 });
+    assert_eq!(PhraseLimits::new(600, 12), PhraseLimits::DEFAULT);
+    assert_eq!(PhraseLimits::new(0, 0), PhraseLimits { gap_frames: 1, max_secs: 1 });
+}
+
+#[test]
+fn the_context_is_the_end_of_what_was_recognized_starting_at_a_word() {
+    assert_eq!(context_tail("  kurz  "), "kurz");
+    assert_eq!(context_tail(""), "");
+    let long = "wort ".repeat(400);
+    let tail = context_tail(&long);
+    assert!(tail.chars().count() <= 600 && tail.chars().count() > 590, "{}", tail.chars().count());
+    assert!(tail.starts_with("wort") && tail.ends_with("wort"));
+    // A text of multibyte characters is cut on a character boundary.
+    let umlauts = "äöü ".repeat(300);
+    assert!(context_tail(&umlauts).starts_with("äöü"));
+}
+
+#[test]
+fn only_turbo_gets_the_full_window_and_the_beam_by_default() {
+    let turbo = production_tuning("turbo");
+    assert_eq!((turbo.window, turbo.beam), (Window::Full, Some(5)));
+    for id in ["small", "base"] {
+        let t = production_tuning(id);
+        assert_eq!((t.window, t.beam), (Window::Fitted, None));
+    }
+    for id in ["turbo", "small", "base"] {
+        let t = production_tuning(id);
+        assert_eq!((t.vad, t.context), (Tuning::PRODUCTION.vad, Tuning::PRODUCTION.context));
+    }
+}

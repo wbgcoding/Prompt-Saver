@@ -11,6 +11,7 @@ export default {
     themeCyberpunk: "Cyberpunk",
     language: "Langue",
     langAuto: "Automatique",
+    langSameAsApp: "Comme la langue de l'application",
     tileFont: "Police des vignettes",
     tileSize: "Taille du texte des vignettes",
     styleDefault: "Comme les paramètres",

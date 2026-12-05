@@ -34,6 +34,7 @@ export default {
     themeCyberpunk: "Cyberpunk",
     language: "Język",
     langAuto: "Automatycznie",
+    langSameAsApp: "Taki jak język aplikacji",
     tileFont: "Czcionka kafelków",
     tileSize: "Rozmiar tekstu kafelków",
     styleDefault: "Jak w ustawieniach",
