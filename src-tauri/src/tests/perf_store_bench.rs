@@ -142,5 +142,5 @@ fn perf_store_sync_write() {
 }
 
 fn bench_sync_snapshot(prompts: &[Prompt]) -> Vec<Prompt> {
-    prompts.to_vec()
+    sync_slim_prompts(prompts)
 }

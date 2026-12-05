@@ -468,7 +468,7 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
         if store.prompts_locked || !sync_enabled(&store.settings) {
             return;
         }
-        (store.prompts.clone(), store.settings.clone())
+        (sync_slim_prompts(&store.prompts), store.settings.clone())
     };
     let mut candidates: Vec<(String, String, bool)> = Vec::new(); // (stem, content, is_new)
     for SyncToRead { path, key, stem, name, stamp } in to_read {
