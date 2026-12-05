@@ -375,12 +375,15 @@ pub(crate) fn db_load_trash(conn: &Connection, written: &mut WrittenRows) -> (Ve
                     match row {
                         Ok(data) => {
                             let encrypted = data.starts_with(ENC_PREFIX);
-                            match serde_json::from_str::<Prompt>(&dec_str(&data)) {
+                            let plain = dec_str(&data);
+                            match serde_json::from_str::<Prompt>(&plain) {
                                 Ok(p) => {
                                     // An unsealed row gets the stale hash so the next write seals it; the key stays known so a
-                                    // purge still deletes it.
+                                    // purge still deletes it. A sealed one is hashed as stored, which skips a parse-and-print
+                                    // round trip per row: a row whose stored text differs from what a save would print (an
+                                    // older layout) merely hashes differently and is rewritten once, never skipped wrongly.
                                     let hash = if encrypted {
-                                        row_hash(&serde_json::to_string(&p).unwrap_or_default())
+                                        row_hash(&plain)
                                     } else {
                                         plaintext = true;
                                         STALE_ROW_HASH
@@ -431,12 +434,14 @@ pub(crate) fn db_load(conn: &Connection, written: &mut WrittenRows) -> (Vec<Prom
                             if !encrypted {
                                 plaintext = true;
                             }
-                            match serde_json::from_str::<Prompt>(&dec_str(&data)) {
+                            let plain = dec_str(&data);
+                            match serde_json::from_str::<Prompt>(&plain) {
                                 Ok(p) => {
                                     // A legacy plaintext row carries the stale hash: it counts as changed and is sealed on
-                                    // the next save, and its key still lets a later delete reach it.
+                                    // the next save, and its key still lets a later delete reach it. A sealed row is hashed
+                                    // as stored (see db_load_trash).
                                     let hash = if encrypted {
-                                        row_hash(&serde_json::to_string(&p).unwrap_or_default())
+                                        row_hash(&plain)
                                     } else {
                                         STALE_ROW_HASH
                                     };
