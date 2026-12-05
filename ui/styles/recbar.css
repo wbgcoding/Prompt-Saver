@@ -1,18 +1,24 @@
-/* Recording control bar: small always-on-top strip, WDA_EXCLUDEFROMCAPTURE
-   on the Rust side so it can never show up in the recording it controls. */
+/* Recording control bar: always-on-top strip, WDA_EXCLUDEFROMCAPTURE
+   on the Rust side so it can never show up in the recording it controls.
+   Every size below is a base value times --bar-scale (set on the root by recbar.js from the
+   work area height of the screen the bar is on), so the bar grows with big screens while
+   the window still follows the content. */
+
+:root { --bar-scale: 1.2; }
 
 .rec-bar {
   display: inline-flex;
   width: max-content;
   align-items: center;
-  gap: 10px;
-  height: 40px;
-  padding: 0 12px 0 5px;
-  margin: 8px;
+  gap: calc(10px * var(--bar-scale));
+  height: calc(44px * var(--bar-scale));
+  padding: 0 calc(14px * var(--bar-scale)) 0 calc(6px * var(--bar-scale));
+  margin: calc(8px * var(--bar-scale));
+  font-size: calc(1rem * var(--bar-scale));
   border-radius: 999px;
   background: var(--menu-bg);
   color: var(--menu-fg);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 calc(4px * var(--bar-scale)) calc(16px * var(--bar-scale)) rgba(0, 0, 0, 0.28);
   font-variant-numeric: tabular-nums;
   /* WebView2 ignores -webkit-app-region (an Electron feature); dragging is wired in
      recbar.js via startDragging(), so this is only the visual hint that the background
@@ -23,8 +29,8 @@
 .rec-bar > * { flex: none; }
 
 .rec-dot {
-  width: 10px;
-  height: 10px;
+  width: calc(11px * var(--bar-scale));
+  height: calc(11px * var(--bar-scale));
   border-radius: 50%;
   background: var(--danger);
   flex: none;
@@ -39,7 +45,7 @@
 /* The dot alone is colour only: this word carries the same "recording"
    meaning for anyone who cannot tell red from the background. */
 .rec-dot-label {
-  font-size: 0.85714286rem;
+  font-size: 0.85714286em;
   font-weight: 700;
   letter-spacing: 0.04em;
   color: var(--menu-fg);
@@ -47,15 +53,16 @@
 }
 .rec-bar.paused .rec-dot-label { opacity: 0.45; }
 
-.rec-time { font-size: 0.92857143rem; min-width: 3.6em; }
-.rec-size { font-size: 0.85714286rem; opacity: 0.7; min-width: 3.6em; }
+.rec-time { font-size: 0.92857143em; min-width: 3.6em; }
+.rec-size { font-size: 0.85714286em; opacity: 0.7; min-width: 3.6em; }
 /* Past three quarters of recMaxMb: the warm color the hotkey/mic warnings use, at full
    opacity. */
 .rec-size-warn { color: var(--danger); opacity: 1; }
 
+.rec-bar svg { width: calc(18px * var(--bar-scale)); height: calc(18px * var(--bar-scale)); }
 .rec-audio {
-  width: 16px;
-  height: 16px;
+  width: calc(18px * var(--bar-scale));
+  height: calc(18px * var(--bar-scale));
   opacity: 0.35; /* off: present but visually muted, see recbar.js's applyAudio() */
 }
 .rec-audio.hidden { display: none; }
@@ -63,28 +70,33 @@
 .rec-audio.lost { opacity: 1; color: var(--danger); }
 /* System/mic are buttons (mute mid-recording): strip the default button chrome so they
    look like plain status icons. */
-.rec-audio-btn { border: none; background: transparent; padding: 0; color: inherit; cursor: pointer; }
+.rec-audio-btn {
+  display: flex; align-items: center; justify-content: center;
+  width: calc(32px * var(--bar-scale)); height: calc(32px * var(--bar-scale));
+  border: none; border-radius: 50%; background: transparent; padding: 0; color: inherit; cursor: pointer;
+}
+.rec-audio-btn:hover:not(:disabled) { background: var(--menu-line); }
 .rec-audio-btn:disabled { cursor: default; }
 /* The stop/pause hotkey warning is either fully shown or not there at
    all -- there is no dim "off" state like the audio icons have, since a
    registration conflict is not a normal condition to sit and look muted. */
 .rec-hotkey-warn { opacity: 1; color: var(--danger); }
 /* The triangle names what it warns about, so it grows to fit its word. */
-.rec-audio.rec-hotkey-warn { width: auto; align-items: center; gap: 4px; }
+.rec-audio.rec-hotkey-warn { width: auto; height: auto; align-items: center; gap: calc(4px * var(--bar-scale)); }
 .rec-audio.rec-hotkey-warn:not(.hidden) { display: inline-flex; }
 /* The warning red mixed toward the bar's ink keeps the small label readable on dark bars. */
-.rec-warn-text { font-size: 0.85714286rem; font-weight: 600; white-space: nowrap; color: color-mix(in srgb, var(--danger) 60%, var(--menu-fg)); }
+.rec-warn-text { font-size: 0.85714286em; font-weight: 600; white-space: nowrap; color: color-mix(in srgb, var(--danger) 60%, var(--menu-fg)); }
 
 
 /* Sets the destructive Discard button apart from the actions that keep the take. */
-.rec-sep { flex: none; width: 1px; height: 18px; background: var(--menu-line); margin: 0 5px; }
+.rec-sep { flex: none; width: 1px; height: calc(22px * var(--bar-scale)); background: var(--menu-line); margin: 0 calc(5px * var(--bar-scale)); }
 
 .rec-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: calc(32px * var(--bar-scale));
+  height: calc(32px * var(--bar-scale));
   border: none;
   border-radius: 50%;
   background: transparent;
@@ -99,11 +111,12 @@
 .rec-btn:disabled { opacity: 0.35; cursor: default; }
 .rec-btn:disabled:hover { background: transparent; }
 /* Stop and save is the bar's main action: red and first, like a recorder's stop key. */
-.rec-btn-stop { width: 30px; height: 30px; background: var(--danger); color: #fff; margin-right: 2px; }
+.rec-btn-stop { width: calc(36px * var(--bar-scale)); height: calc(36px * var(--bar-scale)); background: var(--danger); color: #fff; margin-right: calc(2px * var(--bar-scale)); }
+.rec-btn-stop svg { width: calc(20px * var(--bar-scale)); height: calc(20px * var(--bar-scale)); }
 .rec-btn-stop:hover { background: color-mix(in srgb, var(--danger) 82%, #000); }
 .rec-btn-stop:disabled, .rec-btn-stop:disabled:hover { background: var(--danger); }
 /* A visual break between the status readout and the controls. */
-.rec-bar #pause-btn { margin-left: 6px; }
+.rec-bar #pause-btn { margin-left: calc(6px * var(--bar-scale)); }
 
 /* Windows high contrast: system colours for borders, focus and states; colour swatches and status dots keep theirs. */
 @media (forced-colors: active) {

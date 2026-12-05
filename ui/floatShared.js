@@ -409,6 +409,15 @@ export function fmtNum(n, digits = 0, lang = "en") {
 
 // mm:ss for an elapsed-time readout, shared by the camera bar and the recording control bar.
 // The video editor's own fmtTime needs millisecond precision and stays separate.
+// How much the recording bar grows on a screen whose work area is workHeight logical px tall:
+// 1.25 per 1080 px of height, kept between 1.15 (the buttons stay at least 36 px) and 1.8.
+// A missing or zero height reads as a 1080 px screen.
+export const REC_BAR_SCALE_MIN = 1.15;
+export const REC_BAR_SCALE_MAX = 1.8;
+export function recBarScale(workHeight) {
+  const h = Number(workHeight) > 0 ? Number(workHeight) : 1080;
+  return Math.min(REC_BAR_SCALE_MAX, Math.max(REC_BAR_SCALE_MIN, Math.round((h / 1080) * 1.25 * 100) / 100));
+}
 export function fmtTimeMMSS(ms) {
   const s = Math.max(0, Math.floor(ms / 1000));
   const m = Math.floor(s / 60);

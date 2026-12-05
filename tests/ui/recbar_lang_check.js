@@ -12,7 +12,7 @@ const { pathToFileURL } = require("url");
 const uiDir = path.join(__dirname, "..", "..", "ui");
 const src = fs.readFileSync(path.join(uiDir, "recbar.js"), "utf8").replace(/\r\n/g, "\n");
 const code = src
-  .replace(/^import \{[^}]*\} from "\.\/floatShared\.js";$/m, "const { fmtTimeMMSS, fmtSizeCompact, fmtNum } = __shared;")
+  .replace(/^import \{[^}]*\} from "\.\/floatShared\.js";$/m, "const { fmtTimeMMSS, fmtSizeCompact, fmtNum, recBarScale } = __shared;")
   .replace(/import\("\.\/([\w.]+)"\)/g, "__imp(\"$1\")");
 
 function fakeEl(attrs) {
@@ -61,8 +61,7 @@ async function main() {
     setTimeout, clearTimeout, setInterval, clearInterval,
     ResizeObserver: class { observe() {} },
     document: {
-      documentElement: {},
-      documentElement: {},
+      documentElement: { style: { setProperty() {} } },
       getElementById: (id) => (els[id] ||= fakeEl()),
       querySelectorAll: (sel) => (sel === "[data-i18n-title]" ? titledEls : sel === "[data-i18n]" ? warnTexts.map(([, el]) => el) : []),
       addEventListener() {},

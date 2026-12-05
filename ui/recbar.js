@@ -1,7 +1,7 @@
-// Recording control bar: a small always-on-top strip with a red dot, elapsed time, live
+// Recording control bar: an always-on-top strip with a red dot, elapsed time, live
 // file size, Pause/Resume, Stop and Cancel. The window carries WDA_EXCLUDEFROMCAPTURE
 // (set in Rust, unconditionally) so it never appears in the recording it controls.
-import { fmtTimeMMSS, fmtSizeCompact, fmtNum } from "./floatShared.js";
+import { fmtTimeMMSS, fmtSizeCompact, fmtNum, recBarScale } from "./floatShared.js";
 
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
@@ -179,10 +179,25 @@ function applyDiskLow(diskLow) {
 const BAR_MARGIN = 8;
 let lastFitW = 0;
 let lastFitH = 0;
+// The bar's size follows the work area height of the screen it sits on (logical px, so the
+// Windows scaling is already in it); dragging it to another screen changes both the page's
+// screen and its pixel ratio, which the poll below and the resize event pick up. The margin
+// scales with it so the shadow around the bar is never clipped.
+let barScale = 0;
+function applyBarScale() {
+  const next = recBarScale(window.screen && window.screen.availHeight);
+  if (next === barScale) return;
+  barScale = next;
+  document.documentElement.style.setProperty("--bar-scale", String(next));
+}
+window.addEventListener("resize", applyBarScale);
+applyBarScale();
 function fitBar() {
+  applyBarScale();
+  const margin = Math.ceil(BAR_MARGIN * barScale);
   const rect = bar.getBoundingClientRect();
-  const width = Math.ceil(rect.width) + BAR_MARGIN * 2;
-  const height = Math.ceil(rect.height) + BAR_MARGIN * 2;
+  const width = Math.ceil(rect.width) + margin * 2;
+  const height = Math.ceil(rect.height) + margin * 2;
   if (width === lastFitW && height === lastFitH) return;
   lastFitW = width;
   lastFitH = height;
@@ -256,6 +271,7 @@ poll();
 function resetForNewRecording() {
   clearInterval(pollTimer);
   pollGen++;
+  applyBarScale();
   stopped = false;
   autoStopping = false;
   paused = false;

@@ -8,7 +8,7 @@
 file names get a `_forced` suffix); it goes through the DevTools protocol (`cdp_shot.js`).
 
 A surface is `main`, `settings`, `settings_end`, `themeedit`, `expert`, `library`, `history`,
-`library_pins`, `gs_recent`, `tilemenu`, `editor`, `editor_long`, `editor_tags`, `editor_adv`, `folder`, `folders_mix`, `folders_mix_small`, `help`, `help_capture`, `backup`, `tagmgr`, `ocrlangs`, `ocrlangs_elev`, `recresult`, `snipedit`, `snipdraw`, `snipsel`, `snipcrop`, `snip_edit_ocr`, `sniptext`, `sniptextsel`, or another
+`library_pins`, `gs_recent`, `tilemenu`, `editor`, `editor_long`, `editor_tags`, `editor_adv`, `folder`, `folders_mix`, `folders_mix_small`, `help`, `help_capture`, `backup`, `tagmgr`, `ocrlangs`, `ocrlangs_elev`, `recresult`, `recbar.html:recbar_1080` (also `_1440`, `_4k`, `_small`, `_warn`), `snipedit`, `snipdraw`, `snipsel`, `snipcrop`, `snip_edit_ocr`, `sniptext`, `sniptextsel`, or another
 page such as `video.html` (`video.html:vehelp_cut` shoots the help dialog at one section).
 A group (`@settings`, `@library`, `@tiles`, `@recording`, `@snip`) shoots its surfaces.
 Without a surface every one is shot. Not a test: it never fails on what it sees.
@@ -96,6 +96,16 @@ def _folders_mix(small):
         "core.settings.tile_folders = [2, 3, 6, 12].map((n, k) => ({ id: 'fm' + k, name: 'Folder ' + n, color: k === 3 ? '#8b5cf6' : '', view_id: view.id, cell: cells[k], members: ids.splice(0, n) }));"
         "await views.renderGrid(true); await sleep(400);"
     )
+
+
+def _recbar_act(avail_height, warnings):
+    """Act for the recording bar page: the audio buttons on, the size readout shown, optional warnings."""
+    status = "{ audio_system: true, audio_mic: true, target_switch_enabled: true, show_size: true, bytes: 600000000 }"
+    if warnings:
+        status = "{ audio_system: true, audio_mic: true, target_switch_enabled: true, show_size: true, bytes: 600000000, stop_hotkey_ok: false, pause_hotkey_ok: true, disk_low: [900, 4] }"
+    return (f"window.__REC_STATUS_OVERRIDE__ = {status};"
+            f"Object.defineProperty(screen, 'availHeight', {{ get: () => {avail_height}, configurable: true }});"
+            "window.dispatchEvent(new Event('resize')); await sleep(900);")
 
 
 ACTS = {
@@ -221,6 +231,10 @@ ACTS = {
                  "sw().click(); await sleep(300);"
                  "$('expert-back').click(); await sleep(300); $('settings-stats-btn').click(); await sleep(600);",
     "recresult": "window.__FIRE__('recording-captured', { path: 'C:/fake/raw.mp4' }); await sleep(900);",
+    # The recording control bar (recbar.html) as it looks on a screen with the given work area
+    # height in logical px: 1040 is a 1080p screen at 100 %, 1400 a 4K one at 150 %, 2120 a 4K one at 100 %.
+    # The page reads screen.availHeight, so the act replaces it and fires the resize the window would get.
+    **{f"recbar_{k}": _recbar_act(h, k == "warn") for k, h in (("1080", 1040), ("1440", 1400), ("4k", 2120), ("small", 720), ("warn", 1040))},
     "snipedit": SNIP_OPEN,
     "snip_edit_ocr": SNIP_OCR_OPEN,
     "snipdraw": SNIP_OPEN + "document.querySelector('#snip-edit-tools [data-tool=\"rect\"]')?.click(); await sleep(300);"
@@ -266,7 +280,7 @@ GROUPS = {
     "@settings": ["settings", "settings_end", "themeedit", "expert", "expert_end", "expert_system", "expert_t0", "expert_t1", "expert_t2", "expert_t3", "expert_t4", "expert_t5", "help", "help_capture", "stats", "stats_7", "stats_365", "stats_all", "stats_off", "backup"],
     "@library": ["library", "library_row_actions", "library_pins", "history", "tagmgr"],
     "@tiles": ["main", "tilemenu", "movefolder", "folderpick", "editor", "editor_long", "editor_tags", "editor_tags_all", "editor_adv", "editor_rotate", "folder", "folders_mix", "folders_mix_small", "voicepop", "voicepop_changed", "voicedot"],
-    "@recording": ["recresult"],
+    "@recording": ["recresult", "recbar.html:recbar_1080", "recbar.html:recbar_1440", "recbar.html:recbar_4k", "recbar.html:recbar_small", "recbar.html:recbar_warn"],
     "@manager": ["manager.html:recs", "manager.html:recs_sel", "manager.html:shots", "manager.html:shots_off", "manager.html:recs_view", "manager.html:shots_view", "manager.html:shots_view_zoom"],
     "manager_shots": ["manager.html:shots"],
     "@snip": ["snipedit", "snip_edit_ocr", "snipdraw", "snipsel", "snipcrop", "sniptext", "sniptextsel"],
