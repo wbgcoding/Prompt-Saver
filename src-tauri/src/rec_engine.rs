@@ -142,157 +142,14 @@ impl RecordClock {
     }
 }
 
-// Pure byte-shuffle: crops to (crop_x, crop_y, crop_w, crop_h) within a possibly padded,
-// top-down source (row spacing `stride`), copying into a tightly packed, bottom-up
-// destination, which is what VideoEncoder::send_frame_buffer expects. A full-frame flip is
-// this with the crop set to the whole frame; region recording uses a real sub-rectangle,
-// since WGC always delivers the whole monitor. Independent of any capture-frame type, so it
-// is unit-testable without a GPU.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn crop_and_flip_rows_bottom_up(
-    raw: &[u8],
-    src_width: usize,
-    src_height: usize,
-    stride: usize,
-    crop_x: usize,
-    crop_y: usize,
-    crop_w: usize,
-    crop_h: usize,
-) -> Vec<u8> {
-    let row_bytes = crop_w * 4;
-    let mut out = vec![0u8; row_bytes * crop_h];
-    // Only the part of the crop that lies inside the frame is copied; the rest stays black.
-    let copy_w = crop_w.min(src_width.saturating_sub(crop_x));
-    let copy_bytes = copy_w * 4;
-    if copy_bytes == 0 {
-        return out;
-    }
-    for row in 0..crop_h {
-        let sy = crop_y + row;
-        if sy >= src_height {
-            break;
-        }
-        let src = sy * stride + crop_x * 4;
-        if src + copy_bytes > raw.len() {
-            break;
-        }
-        let dst_row = crop_h - 1 - row;
-        let dst = dst_row * row_bytes;
-        out[dst..dst + copy_bytes].copy_from_slice(&raw[src..src + copy_bytes]);
-    }
-    out
-}
-
-// Re-anchors a top-down BGRA frame of its live (width, height) into a fixed (target_w,
-// target_h) top-down canvas at the top-left, black-padding what the smaller frame does not
-// cover. Used when a Window target shrank mid-capture; a grown frame goes through
-// scale_to_fit_frame_top_down instead, since cropping would cut off what grew past the canvas.
-pub(crate) fn letterbox_frame_top_down(
-    raw: &[u8], width: usize, height: usize, stride: usize, target_w: usize, target_h: usize,
-) -> (Vec<u8>, usize) {
-    let dst_stride = target_w * 4;
-    let mut out = vec![0u8; dst_stride * target_h];
-    let copy_w = width.min(target_w);
-    let copy_h = height.min(target_h);
-    for row in 0..copy_h {
-        let src = row * stride;
-        let dst = row * dst_stride;
-        if src + copy_w * 4 > raw.len() {
-            break; // defensive -- a stale row_pitch must not panic the capture thread
-        }
-        out[dst..dst + copy_w * 4].copy_from_slice(&raw[src..src + copy_w * 4]);
-    }
-    (out, dst_stride)
-}
-
-// When the live frame is bigger than the encoder's fixed canvas in either dimension, scale
-// the whole frame down (aspect ratio preserved, nearest-neighbour: cheap enough for the
-// capture thread and fine for the brief span of a live resize) and centre it, so nothing
-// recorded is lost to a resize.
-pub(crate) fn scale_to_fit_frame_top_down(
-    raw: &[u8], width: usize, height: usize, stride: usize, target_w: usize, target_h: usize,
-) -> (Vec<u8>, usize) {
-    let dst_stride = target_w * 4;
-    let mut out = vec![0u8; dst_stride * target_h];
-    if width == 0 || height == 0 || target_w == 0 || target_h == 0 {
-        return (out, dst_stride);
-    }
-    let scale = (target_w as f64 / width as f64).min(target_h as f64 / height as f64);
-    let scaled_w = ((width as f64 * scale).round() as usize).clamp(1, target_w);
-    let scaled_h = ((height as f64 * scale).round() as usize).clamp(1, target_h);
-    let (off_x, off_y) = ((target_w - scaled_w) / 2, (target_h - scaled_h) / 2);
-    for dy in 0..scaled_h {
-        let sy = ((dy as f64 / scale) as usize).min(height - 1);
-        let src_row = sy * stride;
-        if src_row + width * 4 > raw.len() {
-            break; // defensive -- a stale row_pitch must not panic the capture thread
-        }
-        let dst_row = (off_y + dy) * dst_stride + off_x * 4;
-        for dx in 0..scaled_w {
-            let sx = ((dx as f64 / scale) as usize).min(width - 1);
-            let (s, d) = (src_row + sx * 4, dst_row + dx * 4);
-            out[d..d + 4].copy_from_slice(&raw[s..s + 4]);
-        }
-    }
-    (out, dst_stride)
-}
-
-// Places a top-down BGRA frame of its live (width, height) at (at_x, at_y) inside a fixed
-// (canvas_w, canvas_h) top-down output buffer, black-padding what it does not cover and
-// clipping whatever falls outside any edge. A multi-display canvas can start at a negative
-// coordinate (a display left of or above the first), and a window dragged to the canvas edge
-// can overhang it by a pixel or two; both are ordinary here. `letterbox_frame_top_down` is the
-// (0, 0) case, kept under its own name because tests call it directly.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn place_frame_in_canvas(
-    raw: &[u8], width: usize, height: usize, stride: usize,
-    canvas_w: usize, canvas_h: usize, at_x: i64, at_y: i64,
-) -> (Vec<u8>, usize) {
-    let dst_stride = canvas_w * 4;
-    let mut out = vec![0u8; dst_stride * canvas_h];
-    for row in 0..height {
-        let dy = at_y + row as i64;
-        if dy < 0 || dy as usize >= canvas_h {
-            continue;
-        }
-        let src = row * stride;
-        // Clip horizontally: skip source columns that would land left of
-        // x=0, then stop at the buffer's right edge.
-        let src_x0 = if at_x < 0 { (-at_x) as usize } else { 0 };
-        if src_x0 >= width {
-            continue;
-        }
-        let dst_x0 = (at_x + src_x0 as i64).max(0) as usize;
-        if dst_x0 >= canvas_w {
-            continue;
-        }
-        let copy_w = (width - src_x0).min(canvas_w - dst_x0);
-        if copy_w == 0 {
-            continue;
-        }
-        let src_off = src + src_x0 * 4;
-        if src_off + copy_w * 4 > raw.len() {
-            continue; // defensive -- a stale row_pitch must not panic the capture thread
-        }
-        let dst_off = (dy as usize) * dst_stride + dst_x0 * 4;
-        out[dst_off..dst_off + copy_w * 4].copy_from_slice(&raw[src_off..src_off + copy_w * 4]);
-    }
-    (out, dst_stride)
-}
-
-// The in-place variants below write the final bottom-up output (what
-// VideoEncoder::send_frame_buffer expects) straight into a caller-owned buffer, so a
-// recording needs one reusable buffer per frame instead of a zero-filled top-down canvas plus
-// a second zero-filled flipped copy. The buffer is only resized when the output size changes
-// (a window resize, a monitor switch); every byte is then either copied from the source or
-// cleared, so stale content from the previous frame can never show through. Only the margins
-// (rows and columns the source does not cover) are cleared, never the whole frame. Each is
-// byte-identical to the allocating pipeline it replaces:
-//   place_and_flip_into        == place_frame_in_canvas + full-frame crop_and_flip_rows_bottom_up
-//   letterbox_and_flip_into    == letterbox_frame_top_down + full-frame crop_and_flip_rows_bottom_up
-//   scale_to_fit_and_flip_into == scale_to_fit_frame_top_down + full-frame crop_and_flip_rows_bottom_up
-//   crop_and_flip_rows_bottom_up_into == crop_and_flip_rows_bottom_up
-// They are meant for the capture handler, which owns the per-session buffers.
+// Frame placement for the capture callback. Each writer puts the final bottom-up BGRA output
+// (what VideoEncoder::send_frame_buffer expects) straight into a caller-owned buffer, normally
+// one taken from the recording's FramePool, so a frame costs no allocation and no full-frame
+// clear. The buffer is only resized when the output size changes (a window resize, a monitor
+// switch); every byte is then either copied from the source or cleared, so stale content from
+// the previous frame can never show through. Only the margins (rows and columns the source does
+// not cover) are cleared, never the whole frame. All of them are pure byte-shuffles, independent
+// of any capture-frame type, so they are unit-testable without a GPU.
 
 // Sets the buffer's length to `len`; any byte it keeps from an earlier frame is overwritten
 // or cleared by the caller before the buffer is used.
@@ -312,7 +169,10 @@ fn write_row_with_margins(dst_row: &mut [u8], x: usize, src: &[u8]) {
     dst_row[end..].fill(0);
 }
 
-#[allow(dead_code)]
+// Crops to (crop_x, crop_y, crop_w, crop_h) within a possibly padded, top-down source (row
+// spacing `stride`) and flips it bottom-up. A full-frame flip is this with the crop set to the
+// whole frame; region recording uses a real sub-rectangle, since WGC always delivers the whole
+// monitor. Only the part of the crop that lies inside the frame is copied; the rest is black.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn crop_and_flip_rows_bottom_up_into(
     out: &mut Vec<u8>,
@@ -349,9 +209,11 @@ pub(crate) fn crop_and_flip_rows_bottom_up_into(
     out[..(crop_h - valid_rows) * row_bytes].fill(0);
 }
 
-// Places a top-down BGRA frame at (at_x, at_y) inside a (canvas_w, canvas_h) canvas, clipping
-// whatever falls outside any edge, and writes the canvas bottom-up into `out`.
-#[allow(dead_code)]
+// Places a top-down BGRA frame of its live (width, height) at (at_x, at_y) inside a fixed
+// (canvas_w, canvas_h) canvas, black-padding what it does not cover and clipping whatever falls
+// outside any edge. A multi-display canvas can start at a negative coordinate (a display left of
+// or above the first), and a window dragged to the canvas edge can overhang it by a pixel or two;
+// both are ordinary here.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn place_and_flip_into(
     out: &mut Vec<u8>,
@@ -383,17 +245,20 @@ pub(crate) fn place_and_flip_into(
     }
 }
 
-// The (0, 0) case of place_and_flip_into: a live frame that shrank is re-anchored top-left
-// and black-padded.
-#[allow(dead_code)]
+// The (0, 0) case of place_and_flip_into: re-anchors a live frame that shrank (a Window target
+// resized mid-capture) at the top-left of the encoder's fixed canvas, black-padded. A frame that
+// grew goes through scale_to_fit_and_flip_into instead, since cropping would cut off what grew
+// past the canvas.
 pub(crate) fn letterbox_and_flip_into(
     out: &mut Vec<u8>, raw: &[u8], width: usize, height: usize, stride: usize, target_w: usize, target_h: usize,
 ) {
     place_and_flip_into(out, raw, width, height, stride, target_w, target_h, 0, 0);
 }
 
-// scale_to_fit_frame_top_down, written bottom-up into `out`.
-#[allow(dead_code)]
+// When the live frame is bigger than the encoder's fixed canvas in either dimension, scales the
+// whole frame down (aspect ratio preserved, nearest-neighbour: cheap enough for the capture
+// thread and fine for the brief span of a live resize) and centres it, so nothing recorded is
+// lost to a resize.
 pub(crate) fn scale_to_fit_and_flip_into(
     out: &mut Vec<u8>, raw: &[u8], width: usize, height: usize, stride: usize, target_w: usize, target_h: usize,
 ) {
@@ -434,11 +299,9 @@ pub(crate) fn scale_to_fit_and_flip_into(
 // feeder gives it back once the encoder has read it; a buffer is only reallocated when the
 // output size changes. Bounded, so a feeder that never gives buffers back (or a stalled
 // encoder) cannot make it grow: past the cap a returned buffer is simply freed.
-#[allow(dead_code)]
 pub(crate) struct FramePool {
     free: Mutex<Vec<Vec<u8>>>,
 }
-#[allow(dead_code)]
 impl FramePool {
     // The queue, the frame the capture callback is filling, the one the feeder is encoding and
     // the held last frame.
@@ -455,6 +318,7 @@ impl FramePool {
         buf
     }
     // How many buffers are waiting to be reused.
+    #[cfg(test)]
     pub(crate) fn idle(&self) -> usize {
         self.free.lock().unwrap_or_else(|e| e.into_inner()).len()
     }
@@ -1034,7 +898,7 @@ pub(crate) struct RecFeederShared {
     // keylog::mono_ms() when that first frame was taken, plus one so 0 means "not yet". The video
     // track starts at that frame, so the key overlay's time zero has to move there too.
     pub(crate) first_frame_mono_ms_plus_one: std::sync::atomic::AtomicU64,
-    // Written only by the capture callback, in the resize safety net (scale_to_fit_frame_top_down)
+    // Written only by the capture callback, in the resize safety net (scale_to_fit_and_flip_into)
     // that shrinks a grown window's picture to fit the encoder's original canvas, which is when
     // content starts being lost off the edge. Largest frame size seen (only the timestamp is
     // shown today) plus the timestamp of the first such frame as ms + 1, so 0 means "never
@@ -1048,8 +912,7 @@ pub(crate) struct RecFeederShared {
     // is a separate threshold at warn_mb/4).
     pub(crate) disk_low: Mutex<Option<(u64, u64)>>,
     // Output buffers of this recording; a frame the queue drops is recycled here too.
-    #[allow(dead_code)]
-    pub(crate) frames: FramePool,
+        pub(crate) frames: FramePool,
 }
 impl RecFeederShared {
     pub(crate) fn new() -> Self {

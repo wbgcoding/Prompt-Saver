@@ -1,9 +1,9 @@
 use super::{
-    append_crash_log, audio_mix_i16, crop_and_flip_rows_bottom_up, free_space_bytes, letterbox_frame_top_down,
-    scale_to_fit_frame_top_down, rec_filename, free_rec_path, now_ms,
+    append_crash_log, audio_mix_i16, crop_and_flip_rows_bottom_up_into, free_space_bytes, letterbox_and_flip_into,
+    scale_to_fit_and_flip_into, rec_filename, free_rec_path, now_ms,
     AudioQueueShared, RecWavWriter,
     RecFeederShared, RecFrameItem, RecPhase, RecordClock, REC_AUDIO_CHANNELS, REC_AUDIO_SAMPLE_RATE,
-    canvas_within_ceiling, external_window_rect, monitor_rect_for_window, place_frame_in_canvas, visible_canvas_rect,
+    canvas_within_ceiling, external_window_rect, monitor_rect_for_window, place_and_flip_into, visible_canvas_rect,
     scale_bitrate_to_used_area, virtual_screen_bounds, recording_limit_reached,
     estimate_recording_seconds_remaining, recording_audio_kbps, active_tick_secs, DISK_CHECK_SECS, UsedAreaTracker,
 };
@@ -224,29 +224,33 @@ impl GraphicsCaptureApiHandler for RecHandler {
             if let Some((vx, vy, vw, vh)) = visible_canvas_rect(at_x, at_y, width, height, ew, eh) {
                 placement.used_area.update(vx, vy, vw, vh);
             }
-            let (padded, padded_stride) = place_frame_in_canvas(fb.as_raw_buffer(), width, height, stride, ew, eh, at_x, at_y);
-            crop_and_flip_rows_bottom_up(&padded, ew, eh, padded_stride, 0, 0, ew, eh)
+            let mut out = self.shared.frames.take(ew * eh * 4);
+            place_and_flip_into(&mut out, fb.as_raw_buffer(), width, height, stride, ew, eh, at_x, at_y);
+            out
         } else if self.crop.is_none() && (even_dim(width as u32), even_dim(height as u32)) != self.enc_size {
             // Live resize: re-anchor the frame into the encoder's original canvas instead of passing
             // the mismatched size through. Grown past the canvas in either dimension, the whole picture
             // is scaled down to fit; shrunk in both, it is black-padded, since a smaller frame already
             // shows everything.
             let (ew, eh) = (self.enc_size.0 as usize, self.enc_size.1 as usize);
-            let (padded, padded_stride) = if width > ew || height > eh {
+            let mut out = self.shared.frames.take(ew * eh * 4);
+            if width > ew || height > eh {
                 self.shared.mark_resize_crop(width as u32, height as u32, ts);
-                scale_to_fit_frame_top_down(fb.as_raw_buffer(), width, height, stride, ew, eh)
+                scale_to_fit_and_flip_into(&mut out, fb.as_raw_buffer(), width, height, stride, ew, eh);
             } else {
-                letterbox_frame_top_down(fb.as_raw_buffer(), width, height, stride, ew, eh)
-            };
-            crop_and_flip_rows_bottom_up(&padded, ew, eh, padded_stride, 0, 0, ew, eh)
+                letterbox_and_flip_into(&mut out, fb.as_raw_buffer(), width, height, stride, ew, eh);
+            }
+            out
         } else {
             // An odd-sized frame whose even-rounded size is the encoder size drops its last odd
             // row/column here.
             let (cx, cy, cw, ch) = self.crop.unwrap_or((0, 0, even_dim(width as u32), even_dim(height as u32)));
-            crop_and_flip_rows_bottom_up(
-                fb.as_raw_buffer(), width, height, stride,
+            let mut out = self.shared.frames.take(cw as usize * ch as usize * 4);
+            crop_and_flip_rows_bottom_up_into(
+                &mut out, fb.as_raw_buffer(), width, height, stride,
                 cx as usize, cy as usize, cw as usize, ch as usize,
-            )
+            );
+            out
         };
         self.shared.push(RecFrameItem { bytes, ts });
         if let Some(sig) = &self.first_frame_signal {
@@ -333,7 +337,9 @@ fn feeder_loop(shared: Arc<RecFeederShared>, mut encoder: VideoEncoder, clock: A
             failed = true;
             break;
         }
-        last_frame = Some(item.bytes);
+        if let Some(old) = last_frame.replace(item.bytes) {
+            shared.frames.give(old);
+        }
     }
     if let (false, Some(bytes)) = (failed, &last_frame) {
         let ts = strictly_increasing_ts(&mut last_sent, clock.now_ticks());
@@ -394,7 +400,9 @@ fn drain_pending_frames(
             shared.request_stop(); // further frames would just fail the same way
             return;
         }
-        *last_frame = Some(item.bytes);
+        if let Some(old) = last_frame.replace(item.bytes) {
+            shared.frames.give(old);
+        }
         *last_frame_at = Some(Instant::now());
     }
 }
@@ -486,6 +494,7 @@ fn feeder_loop_with_audio(
             shared.set_encode_error(e.to_string());
             break;
         }
+        shared.frames.give(item.bytes);
     }
     if let Err(e) = encoder.finish() {
         append_crash_log(&format!("recording: encoder finish failed: {e}"));
