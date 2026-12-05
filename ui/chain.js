@@ -46,7 +46,11 @@ export function pushChainClipboard(commitId, served) {
   const seq = ++chainPushSeq;
   if (!chainSel.length) { chainPendingCommits.clear(); return; }
   if (commitId) chainPendingCommits.set(commitId, served);
-  serialInvoke("chain-clipboard", "copy_text", { text: chainText() })
+  const args = { text: chainText() };
+  // With the blank-line separator the prompts go along one by one, so the formatted copy
+  // keeps the blank line between them in rich editors as well.
+  if (chainSeparator() === CHAIN_SEPARATORS.blank) args.chainParts = chainSel.map((id) => chainTexts.get(id) ?? "");
+  serialInvoke("chain-clipboard", "copy_text", args)
     .then((ok) => {
       if (seq !== chainPushSeq) return;
       if (ok === false) { errToast("clipboard write failed"); return; }

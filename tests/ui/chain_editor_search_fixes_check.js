@@ -51,6 +51,9 @@ later(async () => {
   const sandbox = run(code.replace(/export /g, "") + "\n;globalThis.push = pushChainClipboard;", {
     chainSel: sel,
     chainText: () => sel.join("+"),
+    chainTexts: new Map(),
+    CHAIN_SEPARATORS: { blank: "\n\n" },
+    chainSeparator: () => " ",
     serialInvoke: (key, cmd, args) => { const d = deferred(); calls.push({ key, cmd, args, d }); return d.promise; },
     invoke: viaCopy,
     errToast: (e) => toasts.push(String(e)),

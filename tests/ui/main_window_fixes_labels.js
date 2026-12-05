@@ -141,6 +141,19 @@ section(() => {
   const mv = extractBlock(src, "export function moveChainStep(").replace("export ", "");
   const sb = run("var chainSel = [1, 2, 3], pushed = 0; function refreshChainUi() {} function pushChainClipboard() { pushed++; } function focusChainStep() {} " + mv + "; moveChainStep(0, 1); var a = chainSel.join(); moveChainStep(2, 3); var b = chainSel.join(); moveChainStep(1, 0); var c = chainSel.join();", {});
   check(sb.a === "2,1,3" && sb.b === "2,1,3" && sb.c === "1,2,3", "a move reorders and an out of range move is ignored");
+  // A blank-line chain hands its prompts to the copy one by one (the formatted copy keeps the
+  // blank line in rich editors); any other separator sends the joined text only.
+  const sepFns = ["export const CHAIN_SEPARATORS", "export function chainSeparator(", "export function chainText("]
+    .map((h) => (h.endsWith("(") ? extractBlock(src, h) : src.slice(src.indexOf(h)).split("\n")[0]).replace("export ", ""));
+  const push = extractBlock(src, "export function pushChainClipboard(").replace("export ", "");
+  const pushRun = (sep) => run(
+    "var sent = null, chainPushSeq = 0, chainPendingCommits = new Map(); var chainSel = ['a', 'b'];" +
+    " var chainTexts = new Map([['a', '1. one'], ['b', 'two']]); var settings = { ui_texts: { chainSeparator: " + JSON.stringify(sep) + " } };" +
+    " function serialInvoke(k, c, args) { sent = args; return { then() { return { catch() {} }; } }; }" +
+    sepFns.join("\n") + "\n" + push + "\npushChainClipboard();", {});
+  const blank = pushRun("blank").sent, brk = pushRun("break").sent;
+  check(blank.text === "1. one\n\ntwo" && JSON.stringify(blank.chainParts) === '["1. one","two"]', "a blank-line chain sends its prompts one by one");
+  check(brk.text === "1. one\ntwo" && brk.chainParts === undefined, "another separator sends only the joined text");
 });
 
 // 64. The journal refetch drops stale results.

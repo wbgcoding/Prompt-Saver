@@ -445,9 +445,33 @@ pub(crate) fn rotation_end_auto(id: String) {
 // hotkeys, tray and quick-launch. `id` is the source prompt when there is one, so an
 // auto-eligible prompt still opens its session even though the copy went through variable
 // resolution (a plain copy_prompt would have resolved the placeholders twice).
+// `chain_parts` is set by a chain joined with a blank line: the prompts one by one, so the
+// rendered copy can keep that blank line visible in rich editors too.
 #[tauri::command]
-pub(crate) async fn copy_text(state: State<'_, Db>, text: String, id: Option<String>) -> Result<bool, String> {
-    Ok(put_text(&state, id.as_deref(), &text))
+pub(crate) async fn copy_text(
+    state: State<'_, Db>,
+    text: String,
+    id: Option<String>,
+    chain_parts: Option<Vec<String>>,
+) -> Result<bool, String> {
+    match chain_parts {
+        Some(parts) if id.is_none() => Ok(put_chain_text(&text, &parts)),
+        _ => Ok(put_text(&state, id.as_deref(), &text)),
+    }
+}
+
+// A chain copy: never a rotation session (no single source prompt), otherwise the same
+// clipboard rules as put_text, with the chain's own HTML when any prompt has Markdown.
+#[cfg(windows)]
+pub(crate) fn put_chain_text(text: &str, parts: &[String]) -> bool {
+    note_own_copy(text);
+    if !clipwatch::private_formats(false).is_empty() {
+        return clipwatch::write_private_text(text);
+    }
+    match copy_html::chain_html(parts) {
+        Some(html) => put_formatted(text, &html),
+        None => put_text_and_html(text),
+    }
 }
 
 // The CF_HTML clipboard payload, built by hand rather than through clipboard-win's header

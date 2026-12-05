@@ -108,3 +108,19 @@ fn task_list_markers_become_check_boxes() {
     assert!(html.contains("<li>plain</li>"), "{html}");
     assert!(!html.contains("[ ]") && !html.contains("[x]"), "{html}");
 }
+
+#[test]
+fn a_chain_keeps_an_empty_paragraph_between_its_prompts() {
+    let parts = vec!["1. one\n2. two".to_string(), "plain <b> text\nsecond line".to_string(), "**bold**".to_string()];
+    let html = chain_html(&parts).expect("a chain with Markdown renders");
+    assert_eq!(html.matches("<p><br></p>").count(), 2, "{html}");
+    assert!(html.starts_with("<ol>"), "{html}");
+    assert!(html.contains("<p>plain &lt;b&gt; text<br>second line</p>"), "{html}");
+    assert!(html.ends_with("<p><strong>bold</strong></p>"), "{html}");
+}
+
+#[test]
+fn a_chain_without_markdown_stays_text_only() {
+    let parts = vec!["first".to_string(), "second".to_string()];
+    assert_eq!(chain_html(&parts), None);
+}

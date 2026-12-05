@@ -139,6 +139,27 @@ pub(crate) fn has_markdown(text: &str) -> bool {
     }) || !inline_matches(&src).is_empty()
 }
 
+// The HTML for a chain of prompts joined by a blank line. Rich editors drop the gap
+// between two paragraphs, so an explicit empty paragraph keeps the prompts visibly apart.
+// None when no part has Markdown (the plain text already carries the blank line) or the
+// whole chain is too long to render.
+pub(crate) fn chain_html(parts: &[String]) -> Option<String> {
+    let total: usize = parts.iter().map(|p| p.chars().count()).sum();
+    if total > MD_MAX_CHARS || !parts.iter().any(|p| has_markdown(p)) {
+        return None;
+    }
+    let blocks: Vec<String> = parts
+        .iter()
+        .map(|p| {
+            markdown_to_html(p).unwrap_or_else(|| {
+                let text = esc(&normalised(p));
+                format!("<p>{}</p>", text.split('\n').collect::<Vec<_>>().join("<br>"))
+            })
+        })
+        .collect();
+    Some(blocks.join("<p><br></p>"))
+}
+
 // The HTML fragment for `text`, or None when the copy stays text only (no Markdown in it,
 // or too long to render).
 pub(crate) fn markdown_to_html(text: &str) -> Option<String> {
