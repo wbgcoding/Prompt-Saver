@@ -33,10 +33,15 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).parent
+# Cases are independent (own page, own profile): three browsers at a time, below normal
+# priority and hidden, results printed in the declared order.
+MAX_JOBS = 3
+BROWSER_FLAGS = (0x00004000 | 0x08000000) if os.name == "nt" else 0
 
 CHROME_CANDIDATES = [
     r"C:\Program Files\Google\Chrome\Application\chrome.exe",
@@ -675,7 +680,8 @@ def run(browser, tmp, name, probe, w, h, lang):
          f"--user-data-dir={tmp / ('profile-' + name)}", "--allow-file-access-from-files",
          f"--window-size={max(w + 30, 520)},{h + 140}", "--virtual-time-budget=60000",
          "--dump-dom", wrapper.as_uri()],
-        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=240)
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=240,
+        creationflags=BROWSER_FLAGS)
     m = re.search(r'<pre id="SMOKE">(\{.*?\})</pre>', proc.stdout, re.S)
     if not m:
         return ["no probe result"], []
@@ -698,19 +704,21 @@ def main():
     try:
         shutil.copytree(REPO / "ui", tmp / "ui")
         shutil.copy(HERE / "tauri_stub.js", tmp / "ui" / "tauri_stub.js")
-        for name, probe, w, h, lang in CASES:
-            if sys.argv[1:] and not any(a in name for a in sys.argv[1:]):
-                continue  # `python tests/ui/minor_layout_test.py text-scale` runs the matching cases only
-            errs, info = run(browser, tmp, name, probe, w, h, lang)
-            print(f"-- {name} ({w}x{h}, {lang})")
-            if verbose:
-                for i in info:
-                    print(f"   info: {i}")
-            for e in errs:
-                print(f"   FAIL: {e}")
-            failed += len(errs)
-            if not errs:
-                print("   ok")
+        # `python tests/ui/minor_layout_test.py text-scale` runs the matching cases only
+        chosen = [c for c in CASES if not sys.argv[1:] or any(a in c[0] for a in sys.argv[1:])]
+        with ThreadPoolExecutor(max_workers=MAX_JOBS) as pool:
+            futures = [pool.submit(run, browser, tmp, *case) for case in chosen]
+            for (name, _probe, w, h, lang), fut in zip(chosen, futures):
+                errs, info = fut.result()
+                print(f"-- {name} ({w}x{h}, {lang})")
+                if verbose:
+                    for i in info:
+                        print(f"   info: {i}")
+                for e in errs:
+                    print(f"   FAIL: {e}")
+                failed += len(errs)
+                if not errs:
+                    print("   ok")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     return 1 if failed else 0
