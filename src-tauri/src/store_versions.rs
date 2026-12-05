@@ -51,15 +51,16 @@ pub(crate) fn db_trim_versions(conn: &Connection, prompt_id: &str, cap: usize) -
 }
 pub(crate) fn db_list_versions(conn: &Connection, prompt_id: &str) -> Vec<PromptVersion> {
     let mut out = Vec::new();
+    let reader = RowReader::for_conn(conn);
     if let Ok(mut stmt) = conn.prepare("SELECT id, ts, name, text, variants FROM prompt_versions WHERE prompt_id = ?1 ORDER BY id DESC") {
         if let Ok(rows) = stmt.query_map(params![prompt_id], |r| {
             Ok(PromptVersion {
                 id: r.get::<_, i64>(0)?,
                 ts: r.get::<_, i64>(1)? as u64,
-                name: dec_str(&r.get::<_, String>(2)?),
+                name: reader.dec(&r.get::<_, String>(2)?),
                 // Display only: an old snapshot reads in the new spelling without a write.
-                text: upgrade_placeholders(&dec_str(&r.get::<_, String>(3)?)),
-                variants: decode_variants(&dec_str(&r.get::<_, String>(4)?)).iter().map(|v| upgrade_placeholders(v)).collect(),
+                text: upgrade_placeholders(&reader.dec(&r.get::<_, String>(3)?)),
+                variants: decode_variants(&reader.dec(&r.get::<_, String>(4)?)).iter().map(|v| upgrade_placeholders(v)).collect(),
             })
         }) {
             out.extend(rows.flatten());
@@ -90,9 +91,10 @@ pub(crate) fn db_get_version(conn: &Connection, id: i64) -> Option<(String, Stri
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
         )
         .ok()?;
-    let name = dec_str_strict(&name)?;
-    let text = dec_str_strict(&text)?;
-    let variants = dec_str_strict(&variants)?;
+    let reader = RowReader::for_conn(conn);
+    let name = reader.dec_strict(&name)?;
+    let text = reader.dec_strict(&text)?;
+    let variants = reader.dec_strict(&variants)?;
     Some((
         prompt_id,
         name,
@@ -172,9 +174,10 @@ pub(crate) fn db_insert_clip_at(conn: &Connection, id: Option<i64>, ts: u64, tex
 }
 pub(crate) fn db_list_clips(conn: &Connection) -> Vec<ClipItem> {
     let mut out = Vec::new();
+    let reader = RowReader::for_conn(conn);
     if let Ok(mut stmt) = conn.prepare("SELECT id, ts, text FROM clip_inbox ORDER BY id DESC") {
         if let Ok(rows) = stmt.query_map([], |r| {
-            Ok(ClipItem { id: r.get::<_, i64>(0)?, ts: r.get::<_, i64>(1)? as u64, text: dec_str(&r.get::<_, String>(2)?) })
+            Ok(ClipItem { id: r.get::<_, i64>(0)?, ts: r.get::<_, i64>(1)? as u64, text: reader.dec(&r.get::<_, String>(2)?) })
         }) {
             out.extend(rows.flatten());
         }

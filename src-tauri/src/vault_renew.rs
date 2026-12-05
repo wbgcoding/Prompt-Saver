@@ -117,8 +117,9 @@ pub(crate) fn reseal_version_rows(conn: &Connection, from: &[u8; 32], to: &[u8; 
         mapped.flatten().collect()
     };
     let mut n = 0;
+    let reader = RowReader::for_conn(conn);
     for (id, text, variants) in rows {
-        let Some((t, v)) = dec_str_strict(&text).zip(dec_str_strict(&variants)) else {
+        let Some((t, v)) = reader.dec_strict(&text).zip(reader.dec_strict(&variants)) else {
             continue;
         };
         let new_text = reseal_field(&t, from, to).map_err(seal_err)?;
@@ -129,7 +130,7 @@ pub(crate) fn reseal_version_rows(conn: &Connection, from: &[u8; 32], to: &[u8; 
         }
         conn.execute(
             "UPDATE prompt_versions SET text = ?1, variants = ?2 WHERE id = ?3",
-            params![enc_str(&new_text), enc_str(&encode_variants(&items)), id],
+            params![enc_row(conn, &new_text), enc_row(conn, &encode_variants(&items)), id],
         )?;
         n += 1;
     }

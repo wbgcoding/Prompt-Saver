@@ -1,4 +1,5 @@
 use super::*;
+use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM};
 use rusqlite::TransactionBehavior;
 use zeroize::Zeroize;
 
@@ -17,9 +18,17 @@ pub(crate) const ROW_KEY_META: &str = "row_key_v1";
 const NONCE_LEN: usize = 12;
 const TAG_LEN: usize = 16;
 
-// The data key. Wiped when dropped; deliberately no Debug, Clone or Display, so it cannot
-// reach a log line by accident.
-pub(crate) struct RowKey(pub(crate) [u8; 32]);
+// The data key and its ready AES-256-GCM key, built once per key instead of once per value. The
+// raw bytes are wiped when dropped (ring owns the expanded schedule and frees it on its own);
+// deliberately no Debug, Clone or Display, so it cannot reach a log line by accident.
+pub(crate) struct RowKey(pub(crate) [u8; 32], LessSafeKey);
+
+impl RowKey {
+    pub(crate) fn new(bytes: [u8; 32]) -> Option<RowKey> {
+        let aead = LessSafeKey::new(UnboundKey::new(&AES_256_GCM, &bytes).ok()?);
+        Some(RowKey(bytes, aead))
+    }
+}
 
 impl Drop for RowKey {
     fn drop(&mut self) {
@@ -67,7 +76,7 @@ pub(crate) fn key_from_sealed(sealed_b64: &str) -> Option<Arc<RowKey>> {
     }
     let sealed = b64_decode_strict(sealed_b64)?;
     let mut raw = store_crypt::unprotect(&sealed)?;
-    let key = <[u8; 32]>::try_from(raw.as_slice()).ok().map(|bytes| Arc::new(RowKey(bytes)));
+    let key = <[u8; 32]>::try_from(raw.as_slice()).ok().and_then(RowKey::new).map(Arc::new);
     raw.zeroize();
     let key = key?;
     let key = with_keys(|keys| {
@@ -176,17 +185,51 @@ pub(crate) fn enc_row(conn: &Connection, plain: &str) -> String {
     RowSealer::for_conn(conn).seal(plain)
 }
 
+// What a reader opens a data.db value with: the key of the database it was made for and no other.
+// A value sealed under another database's key (a backup being read, a file swapped in) is
+// unreadable here, never quietly readable because the process happened to meet that key. Taken
+// once per batch, like the sealer.
+pub(crate) struct RowReader(Option<Arc<RowKey>>);
+
+impl RowReader {
+    pub(crate) fn for_conn(conn: &Connection) -> RowReader {
+        RowReader(load_row_key(conn))
+    }
+
+    // False while the database has no key this process can read: its `enc:v2:` values are then
+    // unknown, not foreign.
+    pub(crate) fn has_key(&self) -> bool {
+        self.0.is_some()
+    }
+
+    pub(crate) fn keys(&self) -> Vec<Arc<RowKey>> {
+        self.0.iter().cloned().collect()
+    }
+
+    pub(crate) fn dec_strict(&self, stored: &str) -> Option<String> {
+        dec_str_strict_keys(stored, self.0.as_ref().map_or(&[][..], std::slice::from_ref))
+    }
+
+    pub(crate) fn dec(&self, stored: &str) -> String {
+        self.dec_strict(stored).unwrap_or_default()
+    }
+}
+
+// One value read with the key of `conn`'s own database, for a caller with a single value; a loop
+// takes a RowReader once instead.
+pub(crate) fn dec_row(conn: &Connection, stored: &str) -> String {
+    RowReader::for_conn(conn).dec(stored)
+}
+
 fn seal_v2(key: &RowKey, plain: &str) -> Option<String> {
-    use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM};
     use ring::rand::SecureRandom;
     let mut nonce = [0u8; NONCE_LEN];
     ring::rand::SystemRandom::new().fill(&mut nonce).ok()?;
-    let sealing = LessSafeKey::new(UnboundKey::new(&AES_256_GCM, &key.0).ok()?);
     let mut buf = Vec::with_capacity(NONCE_LEN + plain.len() + TAG_LEN);
     buf.extend_from_slice(&nonce);
     buf.extend_from_slice(plain.as_bytes());
     let mut body = buf.split_off(NONCE_LEN);
-    sealing.seal_in_place_append_tag(Nonce::assume_unique_for_key(nonce), Aad::empty(), &mut body).ok()?;
+    key.1.seal_in_place_append_tag(Nonce::assume_unique_for_key(nonce), Aad::empty(), &mut body).ok()?;
     buf.extend_from_slice(&body);
     Some(format!("{ENC_PREFIX_V2}{}", b64_encode(&buf)))
 }
@@ -205,7 +248,6 @@ pub(crate) fn open_v2(b64: &str) -> Option<String> {
 // The same against a given key list, which a worker thread can use without touching the
 // process-wide cache.
 pub(crate) fn open_v2_keys(b64: &str, keys: &[Arc<RowKey>]) -> Option<String> {
-    use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM};
     let mut raw = b64_decode_strict(b64)?;
     if raw.len() < NONCE_LEN + TAG_LEN {
         return None;
@@ -213,13 +255,11 @@ pub(crate) fn open_v2_keys(b64: &str, keys: &[Arc<RowKey>]) -> Option<String> {
     let mut nonce_bytes = [0u8; NONCE_LEN];
     nonce_bytes.copy_from_slice(&raw[..NONCE_LEN]);
     for (i, key) in keys.iter().enumerate() {
-        let Ok(unbound) = UnboundKey::new(&AES_256_GCM, &key.0) else { continue };
-        let opening = LessSafeKey::new(unbound);
         // A failed open leaves the buffer unspecified, so every key but the last works on a copy.
         let last = i + 1 == keys.len();
         let mut buf = if last { std::mem::take(&mut raw) } else { raw.clone() };
         let Ok(nonce) = Nonce::try_assume_unique_for_key(&nonce_bytes) else { continue };
-        if let Ok(plain) = opening.open_within(nonce, Aad::empty(), &mut buf, NONCE_LEN..) {
+        if let Ok(plain) = key.1.open_within(nonce, Aad::empty(), &mut buf, NONCE_LEN..) {
             let len = plain.len();
             buf.truncate(len);
             return String::from_utf8(buf).ok();
@@ -400,13 +440,11 @@ pub(crate) fn seal_settings_in_tx(conn: &Connection) -> rusqlite::Result<()> {
 // Restore: values the backup sealed under its own key are opened with it and sealed again under
 // the live key, inside the caller's transaction, so no restored row is left that only the
 // backup's key could read. `backup_key` None (an unreadable key) leaves the values as they came:
-// they read as unreadable, exactly like any other value this account cannot open.
+// they read as unreadable, exactly like any other value this account cannot open. A live database
+// whose stored key cannot be read (`live` None) gets the per-value form, which this account opens
+// without any row key: sealing under the backup's key would only last until the next start.
 pub(crate) fn reseal_restored(conn: &Connection, tables: &[&str], backup_key: Option<&Arc<RowKey>>, live: Option<&Arc<RowKey>>) -> rusqlite::Result<()> {
-    let (Some(backup_key), Some(live)) = (backup_key, live) else { return Ok(()) };
-    if backup_key.0 == live.0 {
-        return Ok(());
-    }
-    let sealer = RowSealer::with_key(live.clone());
+    let Some((backup_key, sealer)) = restore_sealer(backup_key, live) else { return Ok(()) };
     for &(table, columns) in SEALED_COLUMNS {
         if !tables.contains(&table) {
             continue;
@@ -428,30 +466,36 @@ pub(crate) fn reseal_restored(conn: &Connection, tables: &[&str], backup_key: Op
     Ok(())
 }
 
+// The backup key to open restored values with and the sealer to write them again, or None when
+// nothing needs to change (no readable backup key, or both databases share one key).
+fn restore_sealer<'a>(backup_key: Option<&'a Arc<RowKey>>, live: Option<&Arc<RowKey>>) -> Option<(&'a Arc<RowKey>, RowSealer)> {
+    let backup_key = backup_key?;
+    match live {
+        Some(live) if backup_key.0 == live.0 => None,
+        Some(live) => Some((backup_key, RowSealer::with_key(live.clone()))),
+        None => Some((backup_key, RowSealer(None))),
+    }
+}
+
 // The settings row of a restore, same rule.
 pub(crate) fn reseal_restored_settings(conn: &Connection, backup_key: Option<&Arc<RowKey>>, live: Option<&Arc<RowKey>>) -> rusqlite::Result<()> {
-    let (Some(backup_key), Some(live)) = (backup_key, live) else { return Ok(()) };
-    if backup_key.0 == live.0 {
-        return Ok(());
-    }
+    let Some((backup_key, sealer)) = restore_sealer(backup_key, live) else { return Ok(()) };
     let stored: Option<String> = conn.query_row("SELECT value FROM meta WHERE key = 'settings'", [], |r| r.get(0)).ok();
     let Some(stored) = stored else { return Ok(()) };
     let Some(plain) = open_v2_with(&stored, backup_key) else { return Ok(()) };
-    conn.execute("UPDATE meta SET value = ?1 WHERE key = 'settings'", params![RowSealer::with_key(live.clone()).seal(&plain)])?;
+    conn.execute("UPDATE meta SET value = ?1 WHERE key = 'settings'", params![sealer.seal(&plain)])?;
     Ok(())
 }
 
 // A v2 value opened under one named key only.
 fn open_v2_with(stored: &str, key: &RowKey) -> Option<String> {
-    use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM};
     let raw = b64_decode_strict(stored.strip_prefix(ENC_PREFIX_V2)?)?;
     if raw.len() < NONCE_LEN + TAG_LEN {
         return None;
     }
     let (nonce, body) = raw.split_at(NONCE_LEN);
-    let opening = LessSafeKey::new(UnboundKey::new(&AES_256_GCM, &key.0).ok()?);
     let mut buf = body.to_vec();
-    let n = opening.open_in_place(Nonce::try_assume_unique_for_key(nonce).ok()?, Aad::empty(), &mut buf).ok()?.len();
+    let n = key.1.open_in_place(Nonce::try_assume_unique_for_key(nonce).ok()?, Aad::empty(), &mut buf).ok()?.len();
     buf.truncate(n);
     String::from_utf8(buf).ok()
 }

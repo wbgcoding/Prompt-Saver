@@ -18,8 +18,8 @@ pub(crate) fn dec_str_strict(stored: &str) -> Option<String> {
 }
 
 // dec_str_strict against a given key list for the v2 form, so worker threads need no shared
-// state.
-fn dec_str_strict_keys(stored: &str, keys: &[Arc<RowKey>]) -> Option<String> {
+// state and a live read can name the one key it may use (RowReader).
+pub(crate) fn dec_str_strict_keys(stored: &str, keys: &[Arc<RowKey>]) -> Option<String> {
     if let Some(rest) = stored.strip_prefix(PLAINTEXT_ESCAPE) {
         return Some(rest.to_string());
     }
@@ -40,6 +40,10 @@ fn dec_str_strict_keys(stored: &str, keys: &[Arc<RowKey>]) -> Option<String> {
     }
     Some(stored.to_string())
 }
+
+// The schema version that introduced the row key (migration `migrate_row_key_v2`).
+const ROW_KEY_DB_VERSION: i32 = 2;
+const PRE_V2_COPY: &str = "data.db.pre-v2";
 
 type Migration = (i32, fn(&Connection) -> rusqlite::Result<()>);
 const MIGRATIONS: &[Migration] = &[(1, migrate_schema_v1), (2, migrate_row_key_v2)];
@@ -90,8 +94,9 @@ fn migrate_schema_v1(conn: &Connection) -> rusqlite::Result<()> {
 
 // Version 2 introduces the row key. The key (when DPAPI can seal one) and the first value
 // written under it (the settings row) land in the same commit as the version bump, so a build
-// that does not know the key can never open a database that holds values only the key reads.
-// A build older than this one meets version 2 and refuses with NEWER_DB_ERROR.
+// that knows version 2 never meets a half-migrated file. The release before the row key does
+// not check the version at all and would read `enc:v2:` text as plain: migrate_db therefore
+// keeps a copy of the database as that release left it (data.db.pre-v2) before this step.
 fn migrate_row_key_v2(conn: &Connection) -> rusqlite::Result<()> {
     create_key_in_tx(conn)?;
     seal_settings_in_tx(conn)
@@ -129,6 +134,34 @@ pub(crate) fn migrate_db_in_transaction(tx: &Transaction<'_>) -> rusqlite::Resul
     Ok(())
 }
 
+// A consistent copy of data.db beside it, taken once before the first v2 write, so going back
+// to the release that does not know the row key is possible (put the copy in place of data.db).
+// VACUUM INTO reads one snapshot through the connection, WAL included, and cannot run inside a
+// transaction: the caller is not in one. The copy is written under a temporary name and renamed,
+// so a half-written file never passes for the copy, and an existing copy is never replaced. A
+// failure is logged and the migration goes on: an unwritable folder must not lock the user out
+// of their data.
+fn keep_pre_v2_copy(conn: &Connection) {
+    let Some(path) = conn.path().map(PathBuf::from).filter(|p| p.file_name().is_some_and(|n| n == "data.db")) else { return };
+    let copy = path.with_file_name(PRE_V2_COPY);
+    if copy.exists() {
+        return;
+    }
+    let part = path.with_file_name(format!("{PRE_V2_COPY}.part"));
+    log_err("store_db remove stale pre-v2 part", fs::remove_file(&part));
+    let made = conn
+        .execute("VACUUM INTO ?1", params![part.to_string_lossy().to_string()])
+        .map_err(|e| e.to_string())
+        .and_then(|_| fs::rename(&part, &copy).map_err(|e| e.to_string()));
+    if let Err(e) = made {
+        log_err("store_db remove pre-v2 part", fs::remove_file(&part));
+        if copy.exists() {
+            return; // another opener got there first
+        }
+        append_crash_log(&format!("could not keep a copy of the database before the row key migration: {e}"));
+    }
+}
+
 pub(crate) fn migrate_db(conn: &Connection) -> rusqlite::Result<()> {
     let version = db_schema_version(conn)?;
     check_db_schema_version(version)?;
@@ -136,6 +169,9 @@ pub(crate) fn migrate_db(conn: &Connection) -> rusqlite::Result<()> {
         // Make this database's key known to the process, so its values read.
         let _ = load_row_key(conn);
         return Ok(());
+    }
+    if (1..ROW_KEY_DB_VERSION).contains(&version) {
+        keep_pre_v2_copy(conn);
     }
     // Check again under the writer lock because another opener may have upgraded the file.
     let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
@@ -200,6 +236,8 @@ pub(crate) fn db_connection_is_readonly(conn: &Connection) -> bool {
 pub(crate) fn open_db_readonly(path: &Path) -> rusqlite::Result<Connection> {
     let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     conn.busy_timeout(Duration::from_secs(3))?;
+    // This database's rows are sealed under its own key: every opener makes it known.
+    let _ = load_row_key(&conn);
     Ok(conn)
 }
 
@@ -626,7 +664,7 @@ fn parse_batch(batch: &[String], keys: &[Arc<RowKey>], out: &mut Vec<LoadedRow>)
 fn read_prompt_rows(conn: &Connection, table: &str) -> (Vec<LoadedRow>, usize) {
     let mut out = Vec::new();
     let mut failures = 0usize;
-    let keys = known_keys();
+    let keys = RowReader::for_conn(conn).keys();
     let Ok(mut stmt) = conn.prepare(&format!("SELECT data FROM {table} ORDER BY ord")) else { return (out, 1) };
     let Ok(rows) = stmt.query_map([], |r| r.get::<_, String>(0)) else { return (out, 1) };
     let mut batch: Vec<String> = Vec::new();
@@ -664,7 +702,8 @@ pub(crate) fn read_db_settings(conn: &Connection) -> (Option<Settings>, bool, bo
         }
     };
     let plaintext = raw.as_deref().is_some_and(|v| !is_sealed(v));
-    let settings = raw.and_then(|s| match serde_json::from_str::<Settings>(&dec_str(&s)) {
+    let reader = RowReader::for_conn(conn);
+    let settings = raw.and_then(|s| match serde_json::from_str::<Settings>(&reader.dec(&s)) {
         Ok(s) => Some(s),
         Err(_) => {
             settings_unreadable = true;
