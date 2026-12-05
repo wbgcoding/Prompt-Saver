@@ -100,7 +100,7 @@ fn skip_file_ignores_the_attached_path() {
     };
     let hits = index.search("zebra", skip);
     assert_eq!(ids(&hits), ["both"]);
-    assert_eq!(hits[0].score, 100);
+    assert_eq!(hits[0].score, 120, "the body starts with the query");
     let fuzzy = SearchOptions {
         fuzzy: true,
         ..skip
