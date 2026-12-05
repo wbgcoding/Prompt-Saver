@@ -144,7 +144,7 @@ pub(crate) async fn restore_version(app: AppHandle, state: State<'_, Db>, versio
         }
     };
     if let Some((_, stored)) = &restored {
-        let _ = app.emit("prompt-updated", window_prompt(stored.clone()));
+        let _ = app.emit("prompt-updated", update_payload(stored.clone()));
         rebuild_tray(&app);
     }
     Ok(restored.map(|(opened, _)| window_prompt(opened)))

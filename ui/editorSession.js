@@ -1,11 +1,11 @@
 // Editor session: opening, closing, saving and loading a prompt into the editor.
-import { $, assignModalState, autoGrow, closeColorPop, disarmButton, errToast, flag, inputEl, invoke, libraryEl, modal, modalState, PDF_EXT, saveBtn, t, toast } from "./core.js";
+import { $, assignModalState, autoGrow, closeColorPop, disarmButton, errToast, flag, inputEl, invoke, libraryEl, modal, modalState, PDF_EXT, prompts, saveBtn, t, toast } from "./core.js";
 import { hasEmptyVarToken } from "./promptVars.js";
 import { normSize } from "./settingsPanel.js";
 import { closeTagSuggest, renderTagChips, resetTagQuickAdd } from "./tags.js";
 import { HOTKEY_ERRORS, hotkeyMessage, renderPromptHotkey, setPromptHotkey, showHotkeyError } from "./hotkeys.js";
 import { confirmDialog } from "./dialog.js";
-import { renderGrid } from "./views.js";
+import { patchPromptTile, renderGrid } from "./views.js";
 import { hasMarkdownSyntax } from "./markdown.js";
 import { mediaKind } from "./media.js";
 import { stopVoice, voiceState, voiceTargetEl } from "./dictation.js";
@@ -332,10 +332,15 @@ export async function confirmModal() {
   // grid re-render below primes it fresh instead of keeping a stale badge/tooltip
   // (primeRotateState only ever peeks once per id otherwise).
   if (saved) rotateState.delete(saved.id);
+  const before = wasEdit && saved ? prompts.find((p) => p.id === saved.id) : null;
   closeModal();
-  await renderGrid();
+  // A plain edit redraws only its own tile (what update_prompt returned is the stored state);
+  // everything else, creation included, takes the fetching full render.
+  const patched = !!before && !targetCell && patchPromptTile(saved);
+  if (!patched) await renderGrid();
   if (saved && targetCell) await placeTile(saved.id, targetCell[0], targetCell[1]);
-  pollMissingFiles(); // a replaced file clears the error immediately
+  // A replaced file clears the error immediately; an edit that left both paths alone has nothing to recheck.
+  if (!patched || !before || before.file_path !== saved.file_path || before.icon_path !== saved.icon_path) pollMissingFiles();
   if (!libraryEl.classList.contains("hidden")) {
     // An edit may have changed this prompt's "last edited" rank: the library stayed open
     // underneath, so the usual refresh-on-open never fired for it.

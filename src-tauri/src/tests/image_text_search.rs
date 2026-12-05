@@ -140,13 +140,13 @@ fn every_whole_prompt_sent_to_a_window_goes_through_window_prompt() {
     let add = fn_body(&crud, "pub(crate) async fn add_prompt(");
     assert!(add.contains("Ok(window_prompt(fresh.clone()))") && add.contains("Ok(window_prompt(prompt))"), "add_prompt returns the new prompt");
     let update = fn_body(&crud, "pub(crate) async fn update_prompt(");
-    assert!(update.contains("app.emit(\"prompt-updated\", window_prompt(p.clone()))"), "update_prompt emits the stored prompt");
+    assert!(update.contains("app.emit(\"prompt-updated\", update_payload(p.clone()))"), "update_prompt emits the stored prompt");
     let restore = fn_body(&versions, "pub(crate) async fn restore_version(");
-    assert!(restore.contains("app.emit(\"prompt-updated\", window_prompt(stored.clone()))"), "restore_version emits the stored prompt");
+    assert!(restore.contains("app.emit(\"prompt-updated\", update_payload(stored.clone()))"), "restore_version emits the stored prompt");
     assert!(restore.contains("window_prompt(opened)"), "restore_version returns the opened copy");
     for (name, src) in [("prompts_crud.rs", &crud), ("prompts_versions.rs", &versions)] {
         for line in src.lines().filter(|l| l.contains("\"prompt-updated\"")) {
-            assert!(line.contains("window_prompt("), "{name} emits a prompt without window_prompt: {line}");
+            assert!(line.contains("update_payload("), "{name} emits a prompt without update_payload: {line}");
         }
     }
 }

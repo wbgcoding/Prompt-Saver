@@ -1,5 +1,5 @@
 // Expert menu: the renderer, its rows and the live-state parts of the setting registry.
-import { $, armButton, COLORS, debounced, DEFAULT_COLORS, demoActive, DISARM_MS, disarmButton, errToast, EXPERT_ACTIONS, gateOpen, ICON_UNDO, invoke, putIcon, settings, settingsEl, shipsOn, showActiveTab, syncEdgeFade, t, toast } from "./core.js";
+import { $, armButton, COLORS, debounced, DEFAULT_COLORS, demoActive, DISARM_MS, disarmButton, errToast, EXPERT_ACTIONS, flag, gateOpen, ICON_UNDO, invoke, putIcon, settings, settingsEl, shipsOn, showActiveTab, syncEdgeFade, t, toast } from "./core.js";
 import { EXPERT_SELECTS, EXPERT_TABS, EXPERT_VALUES, FLAG_GATES, flagLabelKey, groupFlags } from "./expertConfig.js";
 import { confirmDialog } from "./dialog.js";
 import { renderGrid, renderViews } from "./views.js";
@@ -12,7 +12,7 @@ import { i18nHit, settingHit, SETTINGS_DIRECTORY, settingsDirectoryHit } from ".
 import { EXPERT_NOTICES, noticeRow, noticeActionRow, actionRow } from "./expertNotices.js";
 import { EXPERT_DEFS, EXPERT_DROPDOWNS, EXPERT_LABEL_KEYS, EXPERT_PATHS, applyFlags, applyValues } from "./expertMenuRegistry.js";
 import { adoptFfmpegButton, afterFlagWrite, afterValueWrite, dropdownRow, ffmpegBtn, ffmpegBtnProxy, flagRow, selectRow, valueRow } from "./expertMenuRows.js";
-import { EXPERT_COLORS, assignBannerFront, assignFfmpegAvailable, assignSyncStatusAsked, bannerFront, pathRow, syncBannerStack } from "./expertMenuLive.js";
+import { EXPERT_COLORS, ensureVoiceInfo, assignBannerFront, assignFfmpegAvailable, assignSyncStatusAsked, bannerFront, pathRow, syncBannerStack } from "./expertMenuLive.js";
 import { assignExpertOnlyChanged, assignExpertQuery, assignExpertTab, colorRow, expertCollapsedSet, expertOnlyChanged, expertQuery, expertShownChanged, expertTab, foreignHitRow, isRowChanged, keepChangedRow, paletteRow, queuePaletteSave, syncOnlyChangedChip, toggleExpertGroup } from "./expertMenuControls.js";
 export let expertResetTimer = null;
 // the full width for its track, and anything with children must stay a full row so
@@ -99,6 +99,8 @@ function restoreExpertFocus(box, tabBar, was) {
 }
 
 export function renderExpert() {
+  // The voice and microphone dropdowns list what the backend reports; asked once, on first need.
+  if (flag("voice") || flag("recAudioMic")) ensureVoiceInfo();
   const box = $("expert-flags");
   const tabBar = $("expert-tabs-bar");
   const keepScroll = box.scrollTop; // survive live re-renders (e.g. a toggled gate)

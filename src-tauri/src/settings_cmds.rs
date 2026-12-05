@@ -77,7 +77,7 @@ fn image_fingerprint(image: &str) -> u64 {
     h.finish()
 }
 
-fn cached_image_rev(id: &str, image: &str) -> u64 {
+pub(crate) fn cached_image_rev(id: &str, image: &str) -> u64 {
     let fingerprint = image_fingerprint(image);
     {
         let cache = IMAGE_REVS.lock().unwrap_or_else(|e| e.into_inner());

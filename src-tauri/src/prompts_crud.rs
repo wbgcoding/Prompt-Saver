@@ -33,6 +33,27 @@ pub(crate) fn window_prompt(mut p: Prompt) -> Prompt {
     p
 }
 
+// What every window hears on the prompt-updated event: the prompt as a window may see it, minus the
+// picture. The event goes to every webview (main, each pill, each folder), and a PNG data URL of
+// up to a few MB parsed in all of them per edit is wasted work for the ones that never draw it.
+// `has_image` + `image_rev` (the rev a grid refresh reports too) tell a window whether its copy
+// of the picture is stale; the one that shows it fetches it with prompt_image.
+#[derive(Serialize, Clone)]
+pub(crate) struct PromptUpdate {
+    #[serde(flatten)]
+    pub(crate) prompt: Prompt,
+    pub(crate) has_image: bool,
+    pub(crate) image_rev: u64,
+}
+
+pub(crate) fn update_payload(p: Prompt) -> PromptUpdate {
+    let has_image = !p.image.is_empty();
+    let image_rev = if has_image { crate::settings_cmds::cached_image_rev(&p.id, &p.image) } else { 0 };
+    let mut prompt = window_prompt(p);
+    prompt.image = String::new();
+    PromptUpdate { prompt, has_image, image_rev }
+}
+
 // Async: persisting all prompts (base64 images) to SQLite must not block the UI thread.
 // Every field the editor form can set arrives as its own parameter, mirroring update_prompt
 // one to one.
@@ -617,7 +638,7 @@ pub(crate) async fn update_prompt(
     };
     let slim = updated.as_ref().map(|p| slim_one(&state, p));
     if let Some(p) = &updated {
-        let _ = app.emit("prompt-updated", window_prompt(p.clone()));
+        let _ = app.emit("prompt-updated", update_payload(p.clone()));
         rebuild_tray(&app); // A rename shows up in the tray entries
         // An open pill switches between text pill and image box live.
         if let Some(win) = app.get_webview_window(&flabel(&p.id)) {

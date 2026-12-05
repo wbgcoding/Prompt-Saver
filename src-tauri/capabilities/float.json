@@ -38,6 +38,7 @@
     "allow-is-float-parked",
     "allow-missing-files",
     "allow-paste-into-previous",
+    "allow-prompt-image",
     "allow-record-copy",
     "allow-resize-float-media",
     "allow-resize-float-pill",
