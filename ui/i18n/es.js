@@ -473,6 +473,8 @@ export default {
     manageRecordingsItem: "Gestionar grabaciones…",
     manageScreenshotsItem: "Gestionar capturas de pantalla…",
     captureShotNow: "Hacer captura de pantalla",
+    captureRecStart: "Iniciar grabación",
+    captureRecStop: "Detener grabación",
     mmTitleRecs: "Gestionar grabaciones",
     mmTitleShots: "Gestionar capturas de pantalla",
     mmKindRecs: "Grabaciones",

@@ -473,6 +473,8 @@ export default {
     manageRecordingsItem: "管理录制内容…",
     manageScreenshotsItem: "管理截图…",
     captureShotNow: "截图",
+    captureRecStart: "开始录制",
+    captureRecStop: "停止录制",
     mmTitleRecs: "管理录制内容",
     mmTitleShots: "管理截图",
     mmKindRecs: "录制内容",

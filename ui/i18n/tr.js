@@ -473,6 +473,8 @@ export default {
     manageRecordingsItem: "Kayıtları yönet…",
     manageScreenshotsItem: "Ekran görüntülerini yönet…",
     captureShotNow: "Ekran görüntüsü al",
+    captureRecStart: "Kaydı başlat",
+    captureRecStop: "Kaydı durdur",
     mmTitleRecs: "Kayıtları yönet",
     mmTitleShots: "Ekran görüntülerini yönet",
     mmKindRecs: "Kayıtlar",

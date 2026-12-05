@@ -473,6 +473,8 @@ export default {
     manageRecordingsItem: "録画を管理…",
     manageScreenshotsItem: "スクリーンショットを管理…",
     captureShotNow: "スクリーンショットを撮影",
+    captureRecStart: "録画を開始",
+    captureRecStop: "録画を停止",
     mmTitleRecs: "録画を管理",
     mmTitleShots: "スクリーンショットを管理",
     mmKindRecs: "録画",

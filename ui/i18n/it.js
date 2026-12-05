@@ -473,6 +473,8 @@ export default {
     manageRecordingsItem: "Gestisci registrazioni…",
     manageScreenshotsItem: "Gestisci screenshot…",
     captureShotNow: "Cattura screenshot",
+    captureRecStart: "Avvia registrazione",
+    captureRecStop: "Interrompi registrazione",
     mmTitleRecs: "Gestisci registrazioni",
     mmTitleShots: "Gestisci screenshot",
     mmKindRecs: "Registrazioni",

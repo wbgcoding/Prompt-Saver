@@ -593,6 +593,43 @@ window.__CAMX = { gum: 0, closes: 0, markGate: null, editor: null, pickDir: null
     if (item.textContent.trim() === 'Take screenshot') errs.push('capmenu1: the record menu shows Take screenshot');
     if (!/Right-click: take one/.test(snip.title)) errs.push('capmenu1: tooltip is ' + JSON.stringify(snip.title));
 """)
+    failed += ar_probe('capmenu2', 'record right-click menu: Start recording is the first entry and runs the left-click action, Stop recording while one runs', 'index', '1000x780', '', r"""
+    await bootReady();
+    const rec = document.getElementById('record-btn');
+    const pop = document.querySelector('.open-editor-pop');
+    const item = document.getElementById('capture-now-item');
+    const firstShown = () => [...pop.children].find((c) => !c.classList.contains('hidden'));
+    const openMenu = async () => { rec.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })); await sleep(200); };
+    window.__SMOKE_ARGS__ = [];
+    await openMenu();
+    if (!visible(pop)) errs.push('capmenu2: the menu did not open');
+    else if (firstShown() !== item) errs.push('capmenu2: the first entry is ' + (firstShown() && firstShown().id));
+    else {
+      if (item.textContent.trim() !== 'Start recording') errs.push('capmenu2: the idle entry reads ' + item.textContent.trim());
+      const sep = item.nextElementSibling;
+      if (!sep || !sep.classList.contains('ctx-sep') || !visible(sep)) errs.push('capmenu2: no separator below the entry');
+      item.click();
+      await until(() => callsFor('open_recorder').length > 0, 40);
+      if (callsFor('open_recorder').length !== 1) errs.push('capmenu2: the entry made ' + callsFor('open_recorder').length + ' open_recorder calls');
+      if (visible(pop)) errs.push('capmenu2: the menu stayed open after the entry');
+    }
+    window.__SMOKE_ARGS__ = [];
+    rec.click();
+    await until(() => callsFor('open_recorder').length > 0, 40);
+    if (callsFor('open_recorder').length !== 1) errs.push('capmenu2: the left click made ' + callsFor('open_recorder').length + ' open_recorder calls');
+    // A running recording: the same entry stops it, like the left click does.
+    RESULTS.recording_status = () => ({ paused: false });
+    rec.classList.add('is-recording');
+    window.__SMOKE_ARGS__ = [];
+    await openMenu();
+    if (item.textContent.trim() !== 'Stop recording') errs.push('capmenu2: the running entry reads ' + item.textContent.trim());
+    item.click();
+    await until(() => callsFor('stop_recording').length > 0, 40);
+    if (callsFor('stop_recording').length !== 1) errs.push('capmenu2: the running entry made ' + callsFor('stop_recording').length + ' stop_recording calls');
+    if (callsFor('open_recorder').length) errs.push('capmenu2: the running entry started a second recording');
+    rec.classList.remove('is-recording');
+    if (!/Right-click: start,/.test(rec.title)) errs.push('capmenu2: tooltip is ' + JSON.stringify(rec.title));
+""")
     failed += ar_probe('ocrpick', 'text recognition from a file: the picker is limited to image files', 'index', '1000x780', '', r"""
     await bootReady();
     const btn = document.getElementById('ocr-btn');

@@ -451,6 +451,8 @@ export default {
     manageRecordingsItem: "Manage recordings…",
     manageScreenshotsItem: "Manage screenshots…",
     captureShotNow: "Take screenshot",
+    captureRecStart: "Start recording",
+    captureRecStop: "Stop recording",
     mmTitleRecs: "Manage recordings",
     mmTitleShots: "Manage screenshots",
     mmKindRecs: "Recordings",

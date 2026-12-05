@@ -450,6 +450,8 @@ export default {
     manageRecordingsItem: "Gérer les enregistrements…",
     manageScreenshotsItem: "Gérer les captures d’écran…",
     captureShotNow: "Prendre une capture d'écran",
+    captureRecStart: "Démarrer l'enregistrement",
+    captureRecStop: "Arrêter l'enregistrement",
     mmTitleRecs: "Gérer les enregistrements",
     mmTitleShots: "Gérer les captures d’écran",
     mmKindRecs: "Enregistrements",

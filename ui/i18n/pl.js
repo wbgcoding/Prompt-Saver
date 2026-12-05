@@ -485,6 +485,8 @@ export default {
     manageRecordingsItem: "Zarządzaj nagraniami…",
     manageScreenshotsItem: "Zarządzaj zrzutami ekranu…",
     captureShotNow: "Zrób zrzut ekranu",
+    captureRecStart: "Rozpocznij nagrywanie",
+    captureRecStop: "Zatrzymaj nagrywanie",
     mmTitleRecs: "Zarządzaj nagraniami",
     mmTitleShots: "Zarządzaj zrzutami ekranu",
     mmKindRecs: "Nagrania",

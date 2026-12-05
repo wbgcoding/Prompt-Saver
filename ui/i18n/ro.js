@@ -473,6 +473,8 @@ export default {
     manageRecordingsItem: "Gestionează înregistrările…",
     manageScreenshotsItem: "Gestionează capturile de ecran…",
     captureShotNow: "Fă o captură de ecran",
+    captureRecStart: "Pornește înregistrarea",
+    captureRecStop: "Oprește înregistrarea",
     mmTitleRecs: "Gestionează înregistrările",
     mmTitleShots: "Gestionează capturile de ecran",
     mmKindRecs: "Înregistrări",

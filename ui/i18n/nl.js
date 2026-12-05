@@ -473,6 +473,8 @@ export default {
     manageRecordingsItem: "Opnamen beheren…",
     manageScreenshotsItem: "Schermafbeeldingen beheren…",
     captureShotNow: "Schermafbeelding maken",
+    captureRecStart: "Opname starten",
+    captureRecStop: "Opname stoppen",
     mmTitleRecs: "Opnamen beheren",
     mmTitleShots: "Schermafbeeldingen beheren",
     mmKindRecs: "Opnamen",
