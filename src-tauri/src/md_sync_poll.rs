@@ -393,10 +393,18 @@ fn sync_poll_tombstones(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost,
             return;
         }
         let now = sync_now_secs().max(1);
+        // Which marker stems name a prompt or a trashed prompt, from one pass over each list
+        // instead of a search of both per marker. A stem is looked at once and only its own
+        // deletion changes its row, so the answers hold for the whole loop.
+        let stems: std::collections::HashSet<&str> = tombs.iter().map(|(stem, _, _)| stem.as_str()).collect();
+        let in_trash_plain: std::collections::HashSet<String> =
+            store.trash.iter().filter(|p| !p.secret && stems.contains(p.id.as_str())).map(|p| p.id.clone()).collect();
+        let in_library_plain: std::collections::HashSet<String> =
+            store.prompts.iter().filter(|p| !p.secret && stems.contains(p.id.as_str())).map(|p| p.id.clone()).collect();
         for (stem, path, content) in &tombs {
             // A marker seen beside a trashed prompt: from here on its disappearance is evidence
             // that another machine restored the prompt.
-            if store.trash.iter().any(|p| &p.id == stem && !p.secret) && store.settings.sync_trash_marks.get(stem).is_none_or(|&m| m == 0) {
+            if in_trash_plain.contains(stem) && store.settings.sync_trash_marks.get(stem).is_none_or(|&m| m == 0) {
                 store.settings.sync_trash_marks.insert(stem.clone(), now);
                 marks_changed = true;
             }
@@ -408,7 +416,7 @@ fn sync_poll_tombstones(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost,
                 continue;
             }
             // A confidential prompt is not part of the folder, so a delete there is not its.
-            if store.prompts.iter().any(|p| &p.id == stem && !p.secret)
+            if in_library_plain.contains(stem)
                 && matches!(crate::prompts::delete_prompt_core(&mut store, stem, now_secs(), |_, _| true), Ok(true))
             {
                 store.settings.sync_trash_marks.insert(stem.clone(), now);
@@ -420,11 +428,15 @@ fn sync_poll_tombstones(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost,
         // and without the debt the next start would import the leftover file as a new prompt.
         // That debt ends when the marker is in the folder, or when there is no file left to
         // mark.
-        let in_trash: std::collections::HashSet<String> = store.trash.iter().map(|p| p.id.clone()).collect();
-        let live: std::collections::HashSet<String> = store.prompts.iter().map(|p| p.id.clone()).collect();
-        let marked: std::collections::HashSet<&str> = tombs.iter().map(|(stem, _, _)| stem.as_str()).collect();
+        // Only the ids the marks name matter, so the lists are filtered down to those.
         let before = store.settings.sync_trash_marks.len();
         let mut marks = std::mem::take(&mut store.settings.sync_trash_marks);
+        let named: std::collections::HashSet<&str> = marks.keys().map(String::as_str).collect();
+        let in_trash: std::collections::HashSet<String> =
+            store.trash.iter().filter(|p| named.contains(p.id.as_str())).map(|p| p.id.clone()).collect();
+        let live: std::collections::HashSet<String> =
+            store.prompts.iter().filter(|p| named.contains(p.id.as_str())).map(|p| p.id.clone()).collect();
+        let marked = &stems;
         marks.retain(|id, &mut m| {
             in_trash.contains(id)
                 || (m == 0 && !live.contains(id) && !marked.contains(id.as_str()) && path_of(dir, id).exists())
