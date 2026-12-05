@@ -1073,7 +1073,7 @@ Zwei unabhängige Arten von Tastenkürzeln: eine globale Kombination, die den sc
 
 1. Das globale Tastenkürzel in Einstellungen → Tastenkürzel, Zeile „Schnellstarter“, festlegen (Standard: Strg+Alt+P).
 2. Einer Kachel im Editor ein eigenes Tastenkürzel geben.
-3. Wählen, ob er nach dem Kopieren auch einfügen soll.
+3. Wählen, ob das Tastenkürzel nach dem Kopieren auch einfügen soll.
 4. „Tastenkürzel“ in den Einstellungen öffnet eine Liste.
 5. Oben stehen globale Tastenkürzel und die der Kacheln, durchsuchbar, darunter die Tasten jedes Fensters.
 6. Jede Zeile wird dort direkt umbelegt oder gelöscht.

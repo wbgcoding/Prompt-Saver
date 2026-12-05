@@ -193,7 +193,7 @@ export const HELP_DE = [
     howTo: [
       "Das globale Tastenkürzel in Einstellungen → Tastenkürzel, Zeile „Schnellstarter“, festlegen (Standard: Strg+Alt+P).",
       "Einer Kachel im Editor ein eigenes Tastenkürzel geben.",
-      "Wählen, ob er nach dem Kopieren auch einfügen soll.",
+      "Wählen, ob das Tastenkürzel nach dem Kopieren auch einfügen soll.",
       "„Tastenkürzel“ in den Einstellungen öffnet eine Liste.",
       "Oben stehen globale Tastenkürzel und die der Kacheln, durchsuchbar, darunter die Tasten jedes Fensters.",
       "Jede Zeile wird dort direkt umbelegt oder gelöscht.",
