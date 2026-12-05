@@ -153,6 +153,19 @@ pub(crate) fn sync_write_dir(dir: &Path, prompts: &[Prompt], settings: &Settings
     sync_write_dir_checked(dir, prompts, settings, &|_| false)
 }
 
+// A synced file's bytes for the compare before a write, never more than `MAX_SYNC_MD_BYTES`: the
+// folder is the user's and other programs write to it, so a huge file under a prompt's name must
+// not be loaded whole. A file past the cap reads as `FileTooLarge`.
+fn read_sync_file_capped(path: &Path) -> std::io::Result<Vec<u8>> {
+    use std::io::Read;
+    let mut buf = Vec::new();
+    fs::File::open(path)?.take(MAX_SYNC_MD_BYTES + 1).read_to_end(&mut buf)?;
+    if buf.len() as u64 > MAX_SYNC_MD_BYTES {
+        return Err(std::io::ErrorKind::FileTooLarge.into());
+    }
+    Ok(buf)
+}
+
 // `is_live` is asked right before a file would be swept: true means the library holds
 // that id now, so the file is not an orphan after all.
 pub(crate) fn sync_write_dir_checked(dir: &Path, prompts: &[Prompt], settings: &Settings, is_live: &dyn Fn(&str) -> bool) -> usize {
@@ -184,9 +197,16 @@ pub(crate) fn sync_write_dir_checked(dir: &Path, prompts: &[Prompt], settings: &
         // Only a file that is not there reads as empty. A read that failed for any other reason
         // (a cloud placeholder that did not download, a handle held for a moment) says nothing
         // about the file: writing over it would replace a newer version that was never seen.
-        let on_disk = match fs::read(&path) {
+        let on_disk = match read_sync_file_capped(&path) {
             Ok(bytes) => bytes,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+            Err(e) if e.kind() == std::io::ErrorKind::FileTooLarge => {
+                failed += 1;
+                append_crash_log(&format!("prompt-sync: {filename} is too large to compare, left untouched"));
+                sync_known_note(&path);
+                wanted.insert(filename);
+                continue;
+            }
             Err(e) => {
                 failed += 1;
                 append_crash_log(&format!("prompt-sync: {filename} could not be read before writing, trying again: {e}"));
@@ -236,9 +256,17 @@ pub(crate) fn sync_write_dir_checked(dir: &Path, prompts: &[Prompt], settings: &
             // One more look right before the replace: the lock file is only ours, an
             // external editor never honors it, so a save that landed after the first
             // read has to end up in the conflict copy as well, not be overwritten.
-            let latest = match fs::read(&path) {
+            let latest = match read_sync_file_capped(&path) {
                 Ok(bytes) => bytes,
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+                Err(e) if e.kind() == std::io::ErrorKind::FileTooLarge => {
+                    sync_lock_release(&path);
+                    failed += 1;
+                    append_crash_log(&format!("prompt-sync: {filename} is too large to compare, left untouched"));
+                    sync_known_note(&path);
+                    wanted.insert(filename);
+                    continue;
+                }
                 Err(e) => {
                     // Cannot tell whether the file changed since the first read: leave it.
                     sync_lock_release(&path);

@@ -203,3 +203,19 @@ fn the_folder_check_never_waits_on_a_busy_store() {
     drop(held);
     assert_eq!(answer, Ok(true), "a busy store counts as unchanged instead of blocking");
 }
+
+// The sync folder is the user's: a huge file under a prompt's name is never loaded whole, never
+// replaced, and counts as a failed write for a retry.
+#[test]
+fn a_synced_file_past_the_size_cap_is_left_untouched_and_counted_failed() {
+    let dir = sync_tmp_dir("oversize");
+    let mut a = sync_test_prompt();
+    a.id = "a".into();
+    let path = dir.join("a.md");
+    let big = vec![b'x'; MAX_SYNC_MD_BYTES as usize + 1];
+    fs::write(&path, &big).unwrap();
+    let failed = sync_write_dir(&dir, &[a], &Settings::default());
+    assert_eq!(failed, 1, "an unreadable-size file is counted for a retry");
+    assert_eq!(fs::metadata(&path).unwrap().len(), big.len() as u64, "the file must not be replaced");
+    let _ = fs::remove_dir_all(&dir);
+}
