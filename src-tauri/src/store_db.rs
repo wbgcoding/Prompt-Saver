@@ -293,8 +293,8 @@ fn fast_hash(bytes: &[u8]) -> u64 {
     use std::hash::Hasher;
     const K: u64 = 0x9E37_79B9_7F4A_7C15;
     let mut lanes = [K, K.rotate_left(13), K.rotate_left(29), K.rotate_left(47)];
-    let mut blocks = bytes.chunks_exact(32);
-    for block in &mut blocks {
+    let (blocks, rest) = bytes.as_chunks::<32>();
+    for block in blocks {
         for (i, lane) in lanes.iter_mut().enumerate() {
             let mut w = [0u8; 8];
             w.copy_from_slice(&block[i * 8..i * 8 + 8]);
@@ -305,7 +305,7 @@ fn fast_hash(bytes: &[u8]) -> u64 {
     for lane in lanes {
         h.write_u64(lane);
     }
-    h.write(blocks.remainder());
+    h.write(rest);
     h.finish()
 }
 

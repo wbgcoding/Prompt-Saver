@@ -191,11 +191,6 @@ impl SyncListing {
         Some(SyncListing { entries })
     }
 
-    #[cfg(test)]
-    pub(crate) fn from_stamps(entries: impl IntoIterator<Item = (String, Option<SyncStamp>)>) -> SyncListing {
-        SyncListing { entries: entries.into_iter().map(|(n, s)| (n.to_lowercase(), s)).collect() }
-    }
-
     pub(crate) fn contains(&self, name: &str) -> bool {
         self.entries.contains_key(&name.to_lowercase())
     }
@@ -284,6 +279,7 @@ pub(crate) fn sync_content_hash(content: &str) -> u64 {
 }
 
 // True when `path` is known to already hold the content with this hash.
+#[cfg(test)]
 pub(crate) fn sync_file_known_current(path: &Path, hash: u64) -> bool {
     sync_file_known_current_at(path, hash, sync_stamp_of(path))
 }

@@ -177,6 +177,7 @@ pub(crate) struct SyncToRead {
 // Also returns (stem, key) of every file: the caller marks files of known prompts as known
 // (SYNC_KNOWN) every round, changed or not, so the sweep's gate stays strict.
 pub(crate) type SyncScanOut = (Vec<SyncToRead>, usize, Vec<(String, String)>);
+#[cfg(test)]
 pub(crate) fn sync_scan_folder(dir: &Path) -> std::io::Result<SyncScanOut> {
     sync_scan_round(dir).map(|(out, _)| out)
 }

@@ -118,7 +118,8 @@ fn every_prompt_field_counts_as_a_change() {
         image_text: "ocr".into(),
         secret: false,
     };
-    let edits: Vec<(&str, Box<dyn Fn(&mut Prompt)>)> = vec![
+    type Edit = Box<dyn Fn(&mut Prompt)>;
+    let edits: Vec<(&str, Edit)> = vec![
         ("name", Box::new(|p| p.name.push('!'))),
         ("text", Box::new(|p| p.text.push('!'))),
         ("color", Box::new(|p| p.color = "#445566".into())),
