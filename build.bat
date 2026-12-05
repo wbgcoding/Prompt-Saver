@@ -144,6 +144,18 @@ if not errorlevel 1 (
 )
 set "CARGO_HOME=%USERPROFILE_SHORT%\.cargo"
 set "RUSTFLAGS=--remap-path-prefix=%CARGO_REG%=cargo"
+rem The C/C++ code compiled in (whisper.cpp) bakes its source paths into assert messages,
+rem and the remap above never reaches the MSVC compiler. /d1trimfile cuts the folder above
+rem the project from those paths. The flags are split on spaces, so it is skipped when
+rem that folder has one.
+for %%I in ("%~dp0..") do set "BUILD_PARENT=%%~fI\"
+echo %BUILD_PARENT%| find " " >nul
+if errorlevel 1 (
+    set "CFLAGS=/d1trimfile:%BUILD_PARENT%"
+    set "CXXFLAGS=/d1trimfile:%BUILD_PARENT%"
+) else (
+    echo [WARN] The folder above the project has a space; C/C++ source paths stay in the exe.
+)
 rem Full bundle: produces BOTH the portable exe (target\release\<slug>.exe)
 rem AND the NSIS installer (target\release\bundle\nsis). Never pass --no-bundle
 rem here or the installer is skipped (that was the "no installer created" bug).
