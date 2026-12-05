@@ -561,6 +561,38 @@ window.__CAMX = { gum: 0, closes: 0, markGate: null, editor: null, pickDir: null
       if (toastEl && /^ocr-no-language/.test(toastEl.textContent.trim())) errs.push('ocridx: the raw error key is shown');
     }
 """)
+    failed += ar_probe('capmenu1', 'screenshot right-click menu: Take screenshot is the first entry and runs the left-click action', 'index', '1000x780', '', r"""
+    await bootReady();
+    const snip = document.getElementById('snip-btn');
+    const pop = document.querySelector('.open-editor-pop');
+    const firstShown = () => [...pop.children].find((c) => !c.classList.contains('hidden'));
+    window.__SMOKE_ARGS__ = [];
+    snip.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }));
+    await sleep(200);
+    const item = document.getElementById('capture-now-item');
+    if (!visible(pop)) errs.push('capmenu1: the menu did not open');
+    else if (firstShown() !== item) errs.push('capmenu1: the first entry is ' + (firstShown() && firstShown().id));
+    else {
+      if (item.textContent.trim() !== 'Take screenshot') errs.push('capmenu1: the entry reads ' + item.textContent.trim());
+      const sep = item.nextElementSibling;
+      if (!sep || !sep.classList.contains('ctx-sep') || !visible(sep)) errs.push('capmenu1: no separator below the entry');
+      item.click();
+      await until(() => callsFor('open_snip').length > 0, 40);
+      if (callsFor('open_snip').length !== 1) errs.push('capmenu1: the entry made ' + callsFor('open_snip').length + ' open_snip calls');
+      if (visible(pop)) errs.push('capmenu1: the menu stayed open after the entry');
+    }
+    const viaMenu = JSON.stringify(callsFor('open_snip')[0]);
+    window.__SMOKE_ARGS__ = [];
+    snip.click();
+    await until(() => callsFor('open_snip').length > 0, 40);
+    if (callsFor('open_snip').length !== 1 || JSON.stringify(callsFor('open_snip')[0]) !== viaMenu) errs.push('capmenu1: the left click did not make the same call');
+    if (callsFor('set_snip_mode').length) errs.push('capmenu1: the screenshot action armed a capture mode');
+    // The other menus do not carry the entry: the library's own open-in-editor menu has none either.
+    document.getElementById('record-btn').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }));
+    await sleep(200);
+    if (item.textContent.trim() === 'Take screenshot') errs.push('capmenu1: the record menu shows Take screenshot');
+    if (!/Right-click: take one/.test(snip.title)) errs.push('capmenu1: tooltip is ' + JSON.stringify(snip.title));
+""")
     failed += ar_probe('ocrpick', 'text recognition from a file: the picker is limited to image files', 'index', '1000x780', '', r"""
     await bootReady();
     const btn = document.getElementById('ocr-btn');

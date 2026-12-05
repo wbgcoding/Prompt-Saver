@@ -100,7 +100,7 @@ def run(browser, tmp):
     window.__OPEN_EDIT_RESULT__ = { kind: 'image', data_url: captureFixture(), origin_dir: 'C:/Pictures', name: 'pic' };
     document.getElementById('snip-btn').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
     await sleep(150);
-    const openBtn = document.querySelector('.open-editor-pop button');
+    const openBtn = document.getElementById('open-editor-pop-item');
     if (!openBtn) { errs.push('980: fixture: the open-in-editor menu did not show'); }
     else {
       openBtn.click(); await sleep(500);

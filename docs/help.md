@@ -335,7 +335,7 @@ The screenshot tool captures part or all of the screen into a new tile.
 1. Click the camera icon.
 2. Drag a region, or click a window to capture it whole.
 3. The screenshot editor opens: save the shot as a file or a tile there, or just close it and paste.
-4. Right-click the camera icon and choose "Manage screenshots…" to browse, open, copy or delete the screenshots you saved.
+4. Right-click the camera icon to take a screenshot from its menu, or choose "Manage screenshots…" to browse, open, copy or delete the screenshots you saved.
 
 The app's own windows are hidden for the moment of capture so they never end up in the shot. The result reaches the clipboard immediately; saving it as a tile or file is a separate, optional step. Saving into the screenshots folder never replaces an existing file; it takes the next free name.
 
@@ -1207,7 +1207,7 @@ Das Screenshot-Tool erfasst einen Teil oder den gesamten Bildschirm direkt in ei
 1. Auf das Kamerasymbol klicken.
 2. Einen Bereich ziehen oder ein Fenster anklicken, um es ganz zu erfassen.
 3. Der Screenshot-Editor öffnet sich: dort die Aufnahme als Datei oder Kachel speichern, oder ihn einfach schließen und einfügen.
-4. Rechtsklick auf das Kamerasymbol und „Screenshots verwalten…“ wählen, um gespeicherte Screenshots zu durchsuchen, zu öffnen, zu kopieren oder zu löschen.
+4. Rechtsklick auf das Kamerasymbol: Screenshot aufnehmen oder mit „Screenshots verwalten…“ gespeicherte Screenshots öffnen, kopieren oder löschen.
 
 Die eigenen Fenster der App werden für den Moment der Aufnahme ausgeblendet, sodass sie nie im Bild landen. Das Ergebnis erreicht sofort die Zwischenablage; das Speichern als Kachel oder Datei ist ein separater, optionaler Schritt. Beim Speichern im Screenshots-Ordner wird nie eine vorhandene Datei ersetzt; die Aufnahme bekommt den nächsten freien Namen.
 

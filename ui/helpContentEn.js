@@ -314,7 +314,7 @@ export const HELP_EN = [
       "Click the camera icon.",
       "Drag a region, or click a window to capture it whole.",
       "The screenshot editor opens: save the shot as a file or a tile there, or just close it and paste.",
-      "Right-click the camera icon and choose \"Manage screenshots…\" to browse, open, copy or delete the screenshots you saved.",
+      "Right-click the camera icon to take a screenshot from its menu, or choose \"Manage screenshots…\" to browse, open, copy or delete the screenshots you saved.",
     ],
     whatHappens:
       "The app's own windows are hidden for the moment of capture so they never end up in the shot. The result reaches the clipboard immediately; saving it as a tile or file is a separate, optional step. Saving into the screenshots folder never replaces an existing file; it takes the next free name.",

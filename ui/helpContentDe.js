@@ -315,7 +315,7 @@ export const HELP_DE = [
       "Auf das Kamerasymbol klicken.",
       "Einen Bereich ziehen oder ein Fenster anklicken, um es ganz zu erfassen.",
       "Der Screenshot-Editor öffnet sich: dort die Aufnahme als Datei oder Kachel speichern, oder ihn einfach schließen und einfügen.",
-      "Rechtsklick auf das Kamerasymbol und „Screenshots verwalten…“ wählen, um gespeicherte Screenshots zu durchsuchen, zu öffnen, zu kopieren oder zu löschen.",
+      "Rechtsklick auf das Kamerasymbol: Screenshot aufnehmen oder mit „Screenshots verwalten…“ gespeicherte Screenshots öffnen, kopieren oder löschen.",
     ],
     whatHappens:
       "Die eigenen Fenster der App werden für den Moment der Aufnahme ausgeblendet, sodass sie nie im Bild landen. Das Ergebnis erreicht sofort die Zwischenablage; das Speichern als Kachel oder Datei ist ein separater, optionaler Schritt. Beim Speichern im Screenshots-Ordner wird nie eine vorhandene Datei ersetzt; die Aufnahme bekommt den nächsten freien Namen.",
