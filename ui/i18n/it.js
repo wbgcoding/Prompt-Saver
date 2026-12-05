@@ -234,7 +234,7 @@ export default {
     whisperModelsShort: "Modelli",
     whisperModelsTitle: "Modelli Whisper",
     whisperModelBase: "Base · 60 MB · veloce, per PC datati",
-    whisperModelSmall: "Small · 190 MB · buona precisione, funziona sulla maggior parte dei PC",
+    whisperModelSmall: "Piccolo · 190 MB · buona precisione, funziona sulla maggior parte dei PC",
     whisperModelTurbo: "Large Turbo · 574 MB · massima precisione, richiede un PC potente",
     whisperRecommended: "Consigliato per questo PC",
     whisperThisPc: "Questo PC: {cores} core, {ram} GB di memoria",
