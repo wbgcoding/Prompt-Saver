@@ -352,6 +352,19 @@ SECTION = """\
         if (cs270.color !== 'rgb(245, 179, 1)') out.errors.push('270: the favourite star is not gold: ' + cs270.color);
       }
     }
+    // star552: the favourite star is the rightmost action icon of every row and the last one in tab order.
+    {
+      const rowsStar552 = [...document.querySelectorAll('#library-list .lib-item')].filter((r) => r.querySelector('.lib-fav'));
+      if (!rowsStar552.length) out.errors.push('star552: no row with a star to measure');
+      for (const r of rowsStar552) {
+        const star = r.querySelector('.lib-fav').getBoundingClientRect();
+        const others = [...r.querySelectorAll('.lib-add, .lib-edit, .lib-delete')].map((e) => e.getBoundingClientRect());
+        if (!others.length || star.width < 1) { out.errors.push('star552: a row has no measurable action icons'); break; }
+        if (others.some((b) => b.right > star.right + 0.5)) { out.errors.push('star552: an action icon sits right of the star (star right ' + star.right + ')'); break; }
+        const icons = [...r.querySelectorAll('.lib-add, .lib-edit, .lib-fav, .lib-delete')];
+        if (!icons[icons.length - 1].classList.contains('lib-fav')) { out.errors.push('star552: the star is not last in DOM order'); break; }
+      }
+    }
     // 370r: a row's actions show only while the row is hovered, holds focus or is selected; a
     // starred row keeps its star, and the row's tooltip says a click copies.
     {

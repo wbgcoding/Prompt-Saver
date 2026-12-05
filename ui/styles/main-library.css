@@ -241,7 +241,7 @@
 }
 .lib-search-pin:hover { color: var(--accent); }
 .lib-search-pin svg { display: block; margin: auto; }
-/* Delete sits at the far right of a row and is the only destructive one there. */
+/* Delete is the only destructive action in a row; the favorite star follows it at the far right. */
 .lib-item .lib-delete {
   align-self: center;
   flex: 0 0 auto;

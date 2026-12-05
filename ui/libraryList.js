@@ -308,13 +308,6 @@ function buildLibRow(p, { placed, hasQuery }) {
     libIconKeyable(add);
     row.appendChild(add);
   }
-  // Star (middle): mark/unmark this prompt as a favorite.
-  const fav = document.createElement("span");
-  fav.className = "icon-btn lib-fav row-acts" + (p.favorite ? " active" : "");
-  fav.textContent = "★";
-  fav.title = t(p.favorite ? "favoriteRemove" : "favoriteAdd");
-  libIconKeyable(fav);
-  row.appendChild(fav);
   const edit = document.createElement("span");
   edit.className = "icon-btn lib-edit row-acts";
   edit.title = t("edit");
@@ -328,6 +321,14 @@ function buildLibRow(p, { placed, hasQuery }) {
   putIcon(del, ICON_TRASH);
   libIconKeyable(del);
   row.appendChild(del);
+
+  // Star (rightmost, last in tab order): mark/unmark this prompt as a favorite.
+  const fav = document.createElement("span");
+  fav.className = "icon-btn lib-fav row-acts" + (p.favorite ? " active" : "");
+  fav.textContent = "★";
+  fav.title = t(p.favorite ? "favoriteRemove" : "favoriteAdd");
+  libIconKeyable(fav);
+  row.appendChild(fav);
 
   return row;
 }
