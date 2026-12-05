@@ -71,8 +71,12 @@ BASE_TARGETS_MS = {
     "libraryOpen": 800,
     "viewSwitch": 800,
     "expertMenuOpen": 800,
+    # Saving one edited prompt redraws that tile only: no state fetch, no grid rebuild.
+    "singleEditSave": 30,
 }
 STAGE_MULTIPLIER = {1000: 1, 5000: 3, 10000: 6}
+# Paths that do not grow with the prompt count keep their one budget at every size.
+FLAT_TARGETS = {"singleEditSave"}
 
 # A fixed CPU workload (string build + sort + detached DOM) timed in the page itself.
 # CALIB_REF_MS is the slowest sample seen on an idle machine; the ratio of a sample to it is how much
@@ -150,6 +154,12 @@ def perf_seed(n):
   RESULTS.search_prompts = ({ query }) => PROMPTS
     .filter((p) => p.text.toLowerCase().includes(query))
     .map((p) => ({ id: p.id, score: 120, fuzzy: false, entryIndex: 0, field: "text" }));
+  RESULTS.update_prompt = (a) => {
+    const p = PROMPTS.find((x) => x.id === (a && a.id));
+    if (!p) return null;
+    if (a.name !== undefined) p.name = a.name;
+    return p;
+  };
   RESULTS.set_active_view = (a) => {
     if (SETTINGS.views.some((v) => v.id === (a && a.id))) SETTINGS.active_view = a.id;
     return JSON.parse(JSON.stringify(SETTINGS));
@@ -239,6 +249,25 @@ __CALIBRATE__
   const homeTab = document.querySelector('.view-btn[data-view-id="home"]');
   homeTab.click();
   await waitFor(() => homeTab.classList.contains("active"), 15000);
+
+  // 3b) One edit saved from the editor: the grid shows the new name on that tile alone, without
+  // asking the backend for the whole state again.
+  {
+    const ed = await import("./editorSession.js");
+    const target = document.querySelector("#grid .tile").dataset.id;
+    const tileText = () => document.querySelector('#grid .tile[data-id="' + target + '"]').textContent;
+    await ed.editPrompt(target);
+    await waitFor(() => !document.getElementById("modal").classList.contains("hidden"), 5000);
+    document.getElementById("modal-name").value = "Edited once";
+    const fetchesBefore = (window.__SMOKE_CALLS__ || []).filter((c) => c === "get_state").length;
+    t0 = performance.now();
+    document.getElementById("modal-confirm").click();
+    await waitFor(() => tileText().includes("Edited once"), 15000);
+    out.timings.singleEditSave = performance.now() - t0;
+    out.counts.singleEditSave = (window.__SMOKE_CALLS__ || []).filter((c) => c === "get_state").length - fetchesBefore;
+    if (out.counts.singleEditSave !== 0) out.errors.push("an edit save fetched the state " + out.counts.singleEditSave + " time(s)");
+    out.calib.push(calibrate());
+  }
 
   // 4) Expert menu open.
   t0 = performance.now();
@@ -416,7 +445,7 @@ def main():
             mult = STAGE_MULTIPLIER.get(n, 1)
             for name, base_target in BASE_TARGETS_MS.items():
                 ms = r["timings"].get(name)
-                rows.append((str(n), name, ms, base_target * mult, None))
+                rows.append((str(n), name, ms, base_target * (1 if name in FLAT_TARGETS else mult), None))
 
         # Video editor: independent of prompt count, measured once regardless
         # of PERF_SIZES.

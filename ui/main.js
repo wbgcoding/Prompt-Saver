@@ -340,7 +340,10 @@ function bind() {
   });
   // The folder sync imported something behind this window: refetch instead of
   // showing (and later saving back) a stale grid.
-  listen("store-synced", async () => {
+  // A sync that imports several files announces each one; a burst is one refetch, not one per
+  // announcement.
+  let syncedTimer = 0;
+  const onStoreSynced = async () => {
     try {
       await renderGrid();
     } finally {
@@ -351,6 +354,10 @@ function bind() {
       // A grid that throws must not leave the open library showing the old data.
       if (!libraryEl.classList.contains("hidden")) renderLibrary();
     }
+  };
+  listen("store-synced", () => {
+    clearTimeout(syncedTimer);
+    syncedTimer = setTimeout(onStoreSynced, 120);
   });
   // Pushed by the backend every few seconds instead of this window polling
   // missing_files on its own timer.

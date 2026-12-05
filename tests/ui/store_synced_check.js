@@ -10,10 +10,12 @@ const path = require("path");
 const vm = require("vm");
 
 const src = require(path.join(__dirname, "..", "ui_sources.js")).mainWindowSource().replace(/\r\n/g, "\n");
-const marker = 'listen("store-synced", ';
+// A burst of announcements is debounced; the listener schedules `onStoreSynced`, whose body is
+// what runs once the burst has settled.
+const marker = "const onStoreSynced = ";
 const start = src.indexOf(marker);
-if (start === -1) {
-  console.log("FAIL: ui/main.js has no store-synced listener");
+if (start === -1 || !/listen\("store-synced", \(\) => \{[^}]*setTimeout\(onStoreSynced, \d+\)/.test(src)) {
+  console.log("FAIL: ui/main.js has no debounced store-synced listener");
   process.exit(1);
 }
 const fnStart = start + marker.length;

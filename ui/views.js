@@ -279,6 +279,30 @@ export async function renderGrid(skipFetch = false) {
   fitAllTiles();
 }
 
+// One edited prompt shown again without refetching and rebuilding the whole grid: its entry in
+// `prompts` is replaced by what the backend stored and only its own tile is rebuilt. Answers
+// false when the change is not a plain in-place one (the tile is not on this grid, or the
+// edit moved it in or out of the archive); the caller then runs the full renderGrid().
+// Every other grid change (layout, folders, views, settings) still goes through renderGrid:
+// the sites that call it all alter more than one tile or the grid structure itself.
+export function patchPromptTile(saved) {
+  if (!saved || !saved.id) return false;
+  const idx = prompts.findIndex((p) => p.id === saved.id);
+  if (idx < 0) return false;
+  const old = prompts[idx];
+  const tile = [...gridEl.querySelectorAll(".tile")].find((el) => el.dataset.id === saved.id);
+  if (!tile || tile.parentElement?.className !== "cell") return false;
+  if (flag("archiveTag") && isArchived(saved) !== isArchived(old)) return false;
+  hideTileTip();
+  prompts[idx] = saved;
+  tile.replaceWith(buildTile(saved));
+  armVaultRelock();
+  if ((settings.example_prompt_ids || []).includes(saved.id)) updateExamplesBanner();
+  pruneVideoCache();
+  fitAllTiles();
+  return true;
+}
+
 // Header view switcher: one button per view (switch on click, manage on right-click) plus a
 // trailing "+" to add a view via the name popup. Tabs that do not fit the free width move into
 // a "More views" menu; the active view's tab always stays on the bar.
