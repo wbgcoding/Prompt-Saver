@@ -154,6 +154,7 @@ mod data_lock_common;
 mod data_dir_lock;
 mod row_diff_writes;
 mod store_load_hash;
+mod store_row_signature;
 mod perf_store_bench;
 mod data_folder_move;
 mod demo_mode;

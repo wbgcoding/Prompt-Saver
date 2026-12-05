@@ -1,8 +1,7 @@
 use super::*;
 
-// A load seeds the row map from the text as stored. These pin what that must keep true: a save
-// right after a load rewrites nothing, and a row stored in a different layout than a save prints
-// is rewritten (never skipped on a hash that matches the wrong thing).
+// A load seeds the row map from the rows' content. These pin what that must keep true: a save
+// right after a load rewrites nothing, whatever layout the stored text had.
 
 #[test]
 fn a_save_straight_after_a_load_rewrites_no_row() {
@@ -28,7 +27,7 @@ fn a_save_straight_after_a_load_rewrites_no_row() {
 }
 
 #[test]
-fn a_row_stored_in_another_layout_is_rewritten_once_and_keeps_its_content() {
+fn a_row_stored_in_another_layout_is_not_rewritten_for_that_alone() {
     let mut conn = row_test_db();
     let prompts = numbered_prompts(3);
     let mut written = WrittenRows::new();
@@ -43,10 +42,6 @@ fn a_row_stored_in_another_layout_is_rewritten_once_and_keeps_its_content() {
     assert_eq!(rows.len(), 3);
     db_write_prompts(&mut conn, &rows, &mut loaded).unwrap();
     let after = stored_rows(&conn, "prompts");
-    if sealing_is_randomised() {
-        assert_eq!(after[0].2, before[0].2, "a row already in the printed layout stays untouched");
-        assert_ne!(after[1].2, before[1].2, "the oddly printed row is rewritten");
-        assert_eq!(after[2].2, before[2].2);
-    }
-    assert_eq!(as_json(&stored_prompt(&after[1].2)), as_json(&prompts[1]), "its content survives the rewrite");
+    assert!(before == after || !sealing_is_randomised(), "same content: nothing is written");
+    assert_eq!(as_json(&stored_prompt(&after[1].2)), as_json(&prompts[1]));
 }

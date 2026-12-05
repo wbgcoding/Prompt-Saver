@@ -78,3 +78,69 @@ fn perf_store_save_and_load() {
     let rewritten = before.iter().zip(after.iter()).filter(|(b, a)| b.2 != a.2).count();
     println!("PERF rows={n} rows rewritten by that save: {rewritten}");
 }
+
+fn bench_files() -> usize {
+    std::env::var("PS_BENCH_FILES").ok().and_then(|v| v.parse().ok()).unwrap_or(10_000)
+}
+
+// The poll's stat pass over a folder of n files that were all handled already (the idle state
+// the app sits in while the feature is on).
+#[test]
+#[ignore = "timing probe, run by hand"]
+fn perf_store_sync_scan() {
+    let n = bench_files();
+    let dir = sync_tmp_dir("perf-scan");
+    for i in 0..n {
+        write_ours(&dir, &format!("p{i:06}.md"), "text");
+    }
+    let (first, ..) = sync_scan_folder(&dir).unwrap();
+    assert!(first.is_empty());
+    let (to_read, files, _) = sync_scan_folder(&dir).unwrap();
+    assert_eq!((to_read.len(), files), (n, n));
+    for r in &to_read {
+        sync_seen_lock().insert(r.key.clone(), SyncSeen { stamp: r.stamp, handled: true, hash: 0 });
+    }
+    let mut best = f64::MAX;
+    for _ in 0..5 {
+        let t = Instant::now();
+        let (to_read, files, _) = sync_scan_folder(&dir).unwrap();
+        best = best.min(ms(t));
+        assert!(to_read.is_empty() && files == n);
+    }
+    println!("PERF files={n} idle sync_scan_folder (best of 5): {best:.1} ms");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+// One save with the folder sync on and nothing outstanding: the writer's pass over every prompt.
+#[test]
+#[ignore = "timing probe, run by hand"]
+fn perf_store_sync_write() {
+    let n = bench_rows();
+    let prompts = bench_corpus(n);
+    let settings = Settings::default();
+    let dir = sync_tmp_dir("perf-write");
+    let t = Instant::now();
+    let failed = sync_write_dir_checked(&dir, &prompts, &settings, &|_| true);
+    println!("PERF rows={n} first folder write (all files created): {:.0} ms (failed {failed})", ms(t));
+    // A stamp younger than the trust window is not trusted, so let the files age first.
+    std::thread::sleep(Duration::from_millis(2500));
+    let t = Instant::now();
+    sync_write_dir_checked(&dir, &prompts, &settings, &|_| true);
+    println!("PERF rows={n} second folder write (compares and notes every file): {:.0} ms", ms(t));
+    let mut best = f64::MAX;
+    for _ in 0..3 {
+        let t = Instant::now();
+        let failed = sync_write_dir_checked(&dir, &prompts, &settings, &|_| true);
+        best = best.min(ms(t));
+        assert_eq!(failed, 0);
+    }
+    println!("PERF rows={n} steady folder write, nothing changed (best of 3): {best:.1} ms");
+    let t = Instant::now();
+    let copy = bench_sync_snapshot(&prompts);
+    println!("PERF rows={n} library snapshot for the writer queue: {:.1} ms ({} rows)", ms(t), copy.len());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+fn bench_sync_snapshot(prompts: &[Prompt]) -> Vec<Prompt> {
+    prompts.to_vec()
+}
