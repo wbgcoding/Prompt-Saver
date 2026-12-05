@@ -1,14 +1,14 @@
 // Library window wiring: header controls, list events, open and close.
-import { $, debounced, errToast, flag, gridEl, gridSelected, invoke, libraryEl, libraryTab, optFlag, prompts, settings, t, undoToast, val } from "./core.js";
+import { $, debounced, errToast, flag, gridEl, gridSelected, invoke, libraryEl, libraryTab, prompts, settings, t, undoToast, val } from "./core.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { fillVideoFormatSelect } from "./floatShared.js";
 import { openCompareView } from "./management.js";
 import { refreshClipInbox, setLibraryTab } from "./journal.js";
 import { tagKey } from "./tags.js";
 import { wireSearchSuggest } from "./windowChrome.js";
-import { LIB_INDEX_THRESHOLD, assignLibFav, assignLibLastId, assignLibQuery, assignLibSelectMode, assignLibShowArchive, libDisplayOrder, libFav, libPresetQuery, libQuery, libSelectMode, libSelected, libTypes, presetLibQuery } from "./libraryKernel.js";
+import { assignLibFav, assignLibLastId, assignLibQuery, assignLibSelectMode, assignLibShowArchive, libDisplayOrder, libFav, libPresetQuery, libSelectMode, libSelected, libTypes, presetLibQuery } from "./libraryKernel.js";
 import { applyGridSelectionDom, applyLibSelectionDom, batchArchive, batchExport, batchTagAdd, batchTagRemove, clearGridSelection, doBatch, doGridBatch, doGridMove, otherOverlayOpen, restoreBatchDelete, restoreBatchTag, setLibSelectMode, updateBatchBar, updateGridBatchBar } from "./libraryBatch.js";
-import { applyPinnedSearch, archiveTagName, pinCurrentSearch, refreshImageHits } from "./librarySearch.js";
+import { applyPinnedSearch, archiveTagName, pinCurrentSearch } from "./librarySearch.js";
 import { bindLibraryList, hideLibrary, refreshLastEdited, renderLibrary } from "./libraryList.js";
 import { fillLibraryType, storeTypeFilter, typeFilterOf } from "./libraryFilters.js";
 
@@ -60,21 +60,10 @@ export function bindLibrary() {
     syncLibraryToggle();
   });
   const renderLibraryDebounced = debounced(renderLibrary);
-  const refreshImageHitsDebounced = debounced(() => refreshImageHits(libQuery.trim().toLowerCase()));
   $("library-q").addEventListener("input", (e) => {
     assignLibQuery(e.target.value);
-    // With picture text search on and a query typed, the lookup renders once its answer is in;
-    // rendering first too would draw the library twice.
-    if (prompts.length > LIB_INDEX_THRESHOLD) {
-      refreshImageHitsDebounced.cancel();
-      renderLibraryDebounced();
-    } else if (optFlag("ocrIndex") && libQuery.trim()) {
-      renderLibraryDebounced.cancel(); // a render queued by an earlier blank query
-      refreshImageHitsDebounced();
-    } else {
-      renderLibraryDebounced();
-      refreshImageHitsDebounced();
-    }
+    // The search and the picture text lookup render once their answers are in.
+    renderLibraryDebounced();
   });
   wireSearchSuggest($("library-q"), { onPickPinned: applyPinnedSearch });
   $("library-search-pin").addEventListener("click", () => pinCurrentSearch());

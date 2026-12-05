@@ -154,8 +154,8 @@ section(() => {
   }
 });
 
-// globalSearch.js gsPromptHits: a prompt that matches only through its file path belongs to
-// the attachments group, not the prompt group.
+// globalSearch.js gsPromptHits: the index answers for ordinary prompts (already without file-path
+// hits); a secret prompt is scored here and a file-path-only one stays out of the prompt group.
 section(() => {
   const src = read("globalSearch.js");
   const score = (p) => {
@@ -165,23 +165,30 @@ section(() => {
     for (const [kind, w, val] of fields) if ((val || "").toLowerCase().includes(q) && w * 100 > best) { best = w * 100; field = kind; }
     return best ? { score: best, field } : { score: 0 };
   };
-  const hitCode = src.includes("function gsPromptHit(") ? extractBlock(src, "function gsPromptHit(") + "\n" : "";
-  const sandbox = run(hitCode + extractBlock(src, "export function gsPromptHits(").replace("export ", "") + "\n;globalThis.hits = gsPromptHits;", {
+  const list = [
+    { id: 2, name: "Beta", text: "report text", file_path: "" },
+    { id: 3, name: "Gamma", text: "see report", file_path: "C:/docs/report.pdf" },
+    { id: 4, name: "Delta report", text: "", file_path: "C:/docs/report.pdf" },
+    { id: 5, name: "Hidden", text: "x", file_path: "C:/docs/report.pdf", secret: true },
+    { id: 6, name: "Vault", text: "a report", file_path: "", secret: true },
+    { id: 7, name: "Pic", text: "", file_path: "" },
+  ];
+  const hits = [{ id: 4, score: 300 }, { id: 2, score: 100 }, { id: 3, score: 100 }];
+  const req = { q: "report", hits, map: new Map(hits.map((h) => [h.id, h])), byId: new Map(list.map((p) => [p.id, p])), secret: list.filter((p) => p.secret) };
+  const sandbox = run(extractBlock(src, "function gsPromptHit(") + "\n" + extractBlock(src, "function gsSecretScore(") + "\n" + extractBlock(src, "export function gsPromptHits(").replace("export ", "") + "\n;globalThis.hits = gsPromptHits;", {
     libQuery: "",
     assignLibQuery: (v) => { sandbox.libQuery = v; },
-    gsImageHits: { query: "", ids: new Set() },
+    gsImageHits: { query: "report", ids: new Set([7, 2]) },
+    optFlag: () => true,
     computeLibSearchScore: (p) => score(p),
+    gsReadyRequest: (q) => (q === req.q ? req : null),
     varPreview: (s) => s,
     gsCopyPrompt: () => {},
-    prompts: [
-      { id: 1, name: "Alpha", text: "x", file_path: "C:/docs/report.pdf" },
-      { id: 2, name: "Beta", text: "report text", file_path: "" },
-      { id: 3, name: "Gamma", text: "see report", file_path: "C:/docs/report.pdf" },
-      { id: 4, name: "Delta report", text: "", file_path: "C:/docs/report.pdf" },
-    ],
   });
-  const labels = sandbox.hits("report").map((h) => h.label).sort().join();
-  check(labels === "Beta,Delta report,Gamma", `a file-path-only prompt stays out of the prompt group, got ${labels}`);
+  const labels = sandbox.hits("report").map((h) => h.label).join();
+  check(labels === "Delta report,Beta,Gamma,Vault,Pic", `index order first, then secret and picture hits, file-only secret out, got ${labels}`);
+  check(sandbox.hits("other").length === 0, "no ready answer for the query lists nothing");
+  check(sandbox.libQuery === "", "the library query is restored after scoring a secret prompt");
 });
 
 // globalSearch.js gsPromptHits: the body preview is built for the rows that are drawn, not for
@@ -190,21 +197,20 @@ section(() => {
   const src = read("globalSearch.js");
   let previews = 0;
   const store = Array.from({ length: 2000 }, (_, i) => ({ id: "g" + i, name: "Note " + i, text: "body " + i, file_path: "" }));
-  const hitCode = src.includes("function gsPromptHit(") ? extractBlock(src, "function gsPromptHit(") + "\n" : "";
-  const sandbox = run(hitCode + extractBlock(src, "export function gsPromptHits(").replace("export ", "") + "\n;globalThis.hits = gsPromptHits;", {
-    libQuery: "",
-    assignLibQuery: (v) => { sandbox.libQuery = v; },
+  const hits = store.map((p) => ({ id: p.id, score: 1 }));
+  const req = { q: "no", hits, map: new Map(hits.map((h) => [h.id, h])), byId: new Map(store.map((p) => [p.id, p])), secret: [] };
+  const sandbox = run(extractBlock(src, "function gsPromptHit(") + "\n" + extractBlock(src, "export function gsPromptHits(").replace("export ", "") + "\n;globalThis.hits = gsPromptHits;", {
     gsImageHits: { query: "", ids: new Set() },
-    computeLibSearchScore: () => ({ score: 1, field: "name" }),
+    optFlag: () => false,
+    gsReadyRequest: () => req,
     varPreview: (s) => { previews++; return s; },
     gsCopyPrompt: () => {},
-    prompts: store,
   });
-  const hits = sandbox.hits("no");
-  check(hits.length === 2000, `every match is listed, got ${hits.length}`);
-  hits.slice(0, 8).forEach((h) => h.sub);
+  const out = sandbox.hits("no");
+  check(out.length === 2000, `every match is listed, got ${out.length}`);
+  out.slice(0, 8).forEach((h) => h.sub);
   check(previews === 8, `only the shown rows build a preview, got ${previews}`);
-  check(hits[3].sub === "body 3" && hits[3].id === "g3", "a drawn row still carries its preview and identity");
+  check(out[3].sub === "body 3" && out[3].id === "g3", "a drawn row still carries its preview and identity");
 });
 
 // globalSearch.js gsHelpHits: the article tip is searchable, like the help dialog's own search.
@@ -392,6 +398,40 @@ later(async () => {
   sandbox.gsQuery = "another";
   await sandbox.refresh();
   check(calls.length === 2, "with picture text search off nothing is asked");
+});
+
+// globalSearch.js prompt request: one lookup per query, cached for a re-render, and an older
+// answer that lands after a newer query is never rendered.
+later(async () => {
+  const src = read("globalSearch.js");
+  const from = src.indexOf("let gsPromptReq");
+  const code = src.slice(from, src.indexOf("// Reuses the library's scoring"));
+  const calls = [];
+  const renders = [];
+  const sandbox = run(code + "\n;globalThis.request = gsPromptRequest; globalThis.current = () => gsPromptReq;", {
+    gsQuery: "",
+    gsOpen: true,
+    prompts: [{ id: "a" }, { id: "b" }],
+    flag: () => true,
+    tagsOn: () => true,
+    notesOn: () => true,
+    gsRender: (keep) => renders.push(keep),
+    invoke: (cmd, args) => { const d = deferred(); calls.push({ cmd, args, d }); return d.promise; },
+  });
+  sandbox.gsQuery = "ab";
+  const older = sandbox.request("ab");
+  check(sandbox.request("ab") === older && calls.length === 1, "the same query is asked once");
+  check(calls[0].cmd === "search_prompts" && calls[0].args.query === "ab" && calls[0].args.skipFile === true, "the group asks the index without file-path hits");
+  sandbox.gsQuery = "abc";
+  const newer = sandbox.request("abc");
+  newer.keep = "k";
+  calls[1].d.resolve([{ id: "a", score: 100 }]);
+  await newer.promise;
+  calls[0].d.resolve([{ id: "b", score: 100 }]); // the slower, older answer arrives last
+  await older.promise;
+  check(renders.length === 1 && renders[0] === "k", `only the newer answer renders, got ${renders.length}`);
+  check(sandbox.current() === newer && newer.done && !older.done, "the older answer is dropped");
+  check(sandbox.request("abc") === newer && calls.length === 2, "a re-render for the answered query does not ask again");
 });
 
 // A section that awaits an answer nobody gives never reaches the verdict: the run then fails instead of passing silently.

@@ -810,6 +810,50 @@ const RESULTS = {
     SETTINGS.theme = "custom:" + id;
     return JSON.parse(JSON.stringify(SETTINGS));
   },
+  // A small stand-in for the backend search index: literal substring scoring with the real
+  // field weights (name 6, tags 4, notes 1, the rest 2, halved), tag:/var: conditions and
+  // -word exclusions; secret prompts are never indexed. No typo tier.
+  search_prompts: (a) => {
+    const fold = (x) => String(x || "").toLowerCase();
+    const terms = fold(a && a.query).split(/\s+/).filter(Boolean);
+    const phrase = [], excludes = [], conds = [];
+    for (const term of terms) {
+      const neg = term.length > 1 && term[0] === "-";
+      const body = neg ? term.slice(1) : term;
+      const m = /^(tag|var):(.+)$/.exec(body);
+      if (m) conds.push({ tag: m[1] === "tag", neg, value: m[2] });
+      else if (neg) excludes.push(body);
+      else phrase.push(term);
+    }
+    const q = phrase.join(" ");
+    const skipFile = !!(a && a.skipFile);
+    const hits = [];
+    for (const p of window.__SEARCH_CORPUS__ || PROMPTS) {
+      if (p.secret) continue;
+      const fields = [["name", 6, p.name], ["text", 2, p.text]];
+      if (!skipFile) fields.push(["file", 2, p.file_path]);
+      (p.variants || []).forEach((v, i) => fields.push(["variant", 2, v, i + 1]));
+      if ((p.tags || []).length) fields.push(["tags", 4, p.tags.join(" ")]);
+      if (p.notes) fields.push(["notes", 1, p.notes]);
+      const low = fields.map(([k, w, v, i]) => [k, w, fold(v), i || 0]);
+      const condOk = conds.every((c) => {
+        const has = c.tag
+          ? (p.tags || []).some((t) => fold(t).trim() === c.value)
+          : [p.text, ...(p.variants || [])].some((t) => new RegExp("\\{\\?" +c.value.replace(/[^\w]/g, "") + "[|=}]", "i").test(t || ""));
+        return has !== c.neg;
+      });
+      if (!condOk || excludes.some((ex) => low.some(([, , v]) => v.includes(ex)))) continue;
+      if (!q) { hits.push({ id: p.id, score: 1, fuzzy: false, entryIndex: 0 }); continue; }
+      let best = 0, at = null;
+      for (const f of low) {
+        if (!f[2].includes(q)) continue;
+        const score = (f[2].startsWith(q) ? 120 : 100) * f[1] / 2;
+        if (score > best) { best = score; at = f; }
+      }
+      if (best) hits.push({ id: p.id, score: best, fuzzy: false, entryIndex: at[3], field: at[0] });
+    }
+    return hits.sort((x, y) => y.score - x.score);
+  },
   // image_text never reaches the frontend, so this is the only way a search
   // hit inside a picture's recognized text can ever come back -- stubbed to
   // answer one fixed query with a fixture id nothing's name or body contains,

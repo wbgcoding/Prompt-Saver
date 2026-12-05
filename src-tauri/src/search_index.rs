@@ -45,6 +45,8 @@ pub(crate) struct SearchOptions {
     pub(crate) tags: bool,
     pub(crate) notes: bool,
     pub(crate) choice_vars: bool,
+    /// Leaves the attached file path out of the matched fields.
+    pub(crate) skip_file: bool,
 }
 
 impl From<&Settings> for SearchOptions {
@@ -55,6 +57,7 @@ impl From<&Settings> for SearchOptions {
             tags: on("tags"),
             notes: on("promptNotes"),
             choice_vars: on("choiceVars"),
+            skip_file: false,
         }
     }
 }
@@ -126,6 +129,7 @@ impl SearchField {
 
     fn enabled(self, options: SearchOptions) -> bool {
         match self {
+            Self::File => !options.skip_file,
             Self::Tags => options.tags,
             Self::Notes => options.notes,
             _ => true,
@@ -575,11 +579,16 @@ impl EditDistance {
 }
 
 #[tauri::command(async)]
-pub(crate) fn search_prompts(state: State<Db>, query: String) -> Vec<SearchHit> {
+pub(crate) fn search_prompts(
+    state: State<Db>,
+    query: String,
+    skip_file: Option<bool>,
+) -> Vec<SearchHit> {
     let store = lock(&state);
-    let hits = store
-        .search_index
-        .borrow()
-        .search(&query, SearchOptions::from(&store.settings));
+    let options = SearchOptions {
+        skip_file: skip_file.unwrap_or(false),
+        ..SearchOptions::from(&store.settings)
+    };
+    let hits = store.search_index.borrow().search(&query, options);
     hits
 }
