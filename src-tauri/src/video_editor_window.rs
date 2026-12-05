@@ -446,10 +446,10 @@ fn place_video_editor(app: &AppHandle, win: &tauri::WebviewWindow) {
     });
     match over_main {
         Some(b) => {
-            // The box is in the target monitor's pixels: size first (a shrink to the work area),
-            // then the position, so the window is never left straddling the edge.
-            let _ = win.set_size(PhysicalSize::new(b.w, b.h));
+            // The box is in the target monitor's pixels: move first, so a monitor with another
+            // scale has already rescaled the window, then set the size, which is final.
             let _ = win.set_position(PhysicalPosition::new(b.x, b.y));
+            let _ = win.set_size(PhysicalSize::new(b.w, b.h));
         }
         None => {
             let geom = centered_on_primary(win, VIDEO_WIN_W, VIDEO_WIN_H);

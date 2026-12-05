@@ -161,3 +161,12 @@ fn the_full_stat_clock_runs_per_folder_and_purpose() {
     let _ = fs::remove_dir_all(&a);
     let _ = fs::remove_dir_all(&b);
 }
+
+// An oversized file is skipped on every write round, but the log names it only once.
+#[test]
+fn an_oversized_sync_file_is_logged_once_per_name() {
+    let name = "oversized-log-once-check.md";
+    assert!(log_too_large_once(name));
+    assert!(!log_too_large_once(name));
+    assert!(log_too_large_once("oversized-log-once-other.md"));
+}

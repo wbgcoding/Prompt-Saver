@@ -912,7 +912,7 @@ pub(crate) struct RecFeederShared {
     // is a separate threshold at warn_mb/4).
     pub(crate) disk_low: Mutex<Option<(u64, u64)>>,
     // Output buffers of this recording; a frame the queue drops is recycled here too.
-        pub(crate) frames: FramePool,
+    pub(crate) frames: FramePool,
 }
 impl RecFeederShared {
     pub(crate) fn new() -> Self {

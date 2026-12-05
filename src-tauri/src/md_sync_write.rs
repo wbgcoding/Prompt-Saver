@@ -11,6 +11,18 @@ pub(crate) fn sync_run_lock() -> std::sync::MutexGuard<'static, ()> {
     SYNC_RUN.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+// An oversized file is skipped on every write round; the log names it once per session.
+static TOO_LARGE_LOGGED: Mutex<Option<std::collections::HashSet<String>>> = Mutex::new(None);
+
+pub(crate) fn log_too_large_once(filename: &str) -> bool {
+    let mut seen = TOO_LARGE_LOGGED.lock().unwrap_or_else(|e| e.into_inner());
+    if !seen.get_or_insert_with(Default::default).insert(filename.to_string()) {
+        return false;
+    }
+    append_crash_log(&format!("prompt-sync: {filename} is too large to compare, left untouched"));
+    true
+}
+
 // Takes owned data rather than a &Store borrow: the per-prompt file I/O (a read to compare,
 // sometimes a write, for every eligible prompt) scales with the library on every save, and
 // the callers all hold the store mutex. spawn_sync_write_all clones what it needs and runs
@@ -234,7 +246,7 @@ pub(crate) fn sync_write_dir_listed(
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
             Err(e) if e.kind() == std::io::ErrorKind::FileTooLarge => {
                 failed += 1;
-                append_crash_log(&format!("prompt-sync: {filename} is too large to compare, left untouched"));
+                log_too_large_once(&filename);
                 sync_known_note(&path);
                 wanted.insert(filename);
                 continue;
@@ -294,7 +306,7 @@ pub(crate) fn sync_write_dir_listed(
                 Err(e) if e.kind() == std::io::ErrorKind::FileTooLarge => {
                     sync_lock_release(&path);
                     failed += 1;
-                    append_crash_log(&format!("prompt-sync: {filename} is too large to compare, left untouched"));
+                    log_too_large_once(&filename);
                     sync_known_note(&path);
                     wanted.insert(filename);
                     continue;
