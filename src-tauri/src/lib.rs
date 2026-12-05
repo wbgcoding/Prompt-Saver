@@ -459,6 +459,7 @@ pub fn run() {
             views::delete_tile_folder,
             settings_cmds::get_settings,
             settings_cmds::get_state,
+            settings_cmds::get_prompts_by_ids,
             settings_cmds::prompt_image,
             vault::secret_vault_status,
             vault::secret_vault_unlock,

@@ -399,7 +399,7 @@ pub(crate) fn reload_after_takeover(app: &AppHandle) {
 // buttons and their theme and language re-read the new prompts and settings. Without it they keep
 // serving the old texts and the next layout write saves from a stale view.
 pub(crate) fn refresh_after_store_swap(app: &AppHandle) {
-    let _ = app.emit_to("main", "store-synced", ());
+    let _ = app.emit_to("main", "store-synced", StoreSyncRefresh::FULL);
     crate::rearm_hotkeys(app);
     crate::rebuild_tray(app);
     crate::sync_float_windows(app);

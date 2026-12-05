@@ -82,7 +82,9 @@ pub(super) fn sync_apply_store(prompts: Vec<Prompt>, trash: Vec<Prompt>) -> Stor
 }
 
 pub(super) fn sync_apply(store: &mut Store, stem: &str, content: String, is_new: bool) -> (bool, bool) {
-    sync_poll_apply(store, vec![(stem.to_string(), content, is_new)], &[], &mut |_, _, _| {})
+    let (changed, settings_changed, ..) =
+        sync_poll_apply(store, vec![(stem.to_string(), content, is_new)], &[], &mut |_, _, _| {});
+    (changed, settings_changed)
 }
 
 pub(super) fn sync_conflict_copies(dir: &Path, id: &str) -> usize {

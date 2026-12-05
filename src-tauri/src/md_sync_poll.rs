@@ -41,8 +41,8 @@ pub(crate) fn sync_blank_prompt(id: String) -> Prompt {
 // The apply half of sync_poll_once, free of any window or file access so a test can
 // drive it: takes the candidates the scan collected (stem, file content, is_new)
 // and folds them into the store. `on_replace` sees a prompt right before a file
-// replaces it (the caller keeps a restore point). Returns (prompts_changed,
-// settings_changed); the caller persists whichever is set.
+// replaces it (the caller keeps a restore point). The caller persists whichever
+// changed flag is set, then notifies the main window with the affected IDs.
 // A file or icon path a synced file names stays as written, but one this library did not trust
 // before the round (not held already, not inside one of `roots`) is marked untrusted, so the
 // folder cannot make this machine show or copy an arbitrary local file.
@@ -51,12 +51,14 @@ pub(crate) fn sync_poll_apply(
     candidates: Vec<(String, String, bool)>,
     roots: &[PathBuf],
     on_replace: &mut dyn FnMut(&Settings, &Prompt, &Prompt),
-) -> (bool, bool) {
+) -> (bool, bool, Vec<String>, bool) {
     let pre_import = crate::asset_scope::trusted_stored_keys(store);
     let mut applied: Vec<String> = Vec::new();
     let mut changed = false;
     let mut settings_changed = false;
     let mut placements_touched = false;
+    let mut full = false;
+    let mut views_before: Option<Vec<View>> = None;
     for (stem, content, is_new) in candidates {
         // parse_frontmatter is cheap string splitting and apply_md_to_prompt re-parses itself, so
         // threading one shared HashMap through it is not worth the signature change.
@@ -77,6 +79,7 @@ pub(crate) fn sync_poll_apply(
             is_new = false;
             changed = true;
             settings_changed = true;
+            full = true;
         }
         if is_new {
             if store.prompts.iter().any(|p| p.id == stem) {
@@ -99,6 +102,7 @@ pub(crate) fn sync_poll_apply(
             // A placed file changed the settings itself; an unplaced one gets a
             // view membership below. Either way the settings are dirty.
             settings_changed = true;
+            full = true;
             if !placed {
                 seat_restored_in_active_view(&mut store.settings, &id);
             }
@@ -128,6 +132,9 @@ pub(crate) fn sync_poll_apply(
                 }
             }
             if let Some(f) = fields.as_ref() {
+                if !full {
+                    views_before.get_or_insert_with(|| store.settings.views.clone());
+                }
                 let (placed, folders_touched_here, view_renamed) = apply_md_placement(&mut store.settings, &stem, f);
                 if placed || view_renamed {
                     settings_changed = true;
@@ -135,12 +142,14 @@ pub(crate) fn sync_poll_apply(
                 if folders_touched_here {
                     placements_touched = true;
                     settings_changed = true;
+                    full = true;
                 }
             }
         } // else: deleted while we were reading files; nothing left to update
     }
     if !applied.is_empty() && crate::asset_scope::distrust_foreign_paths(store, &applied, &pre_import, roots) {
         settings_changed = true;
+        full = true;
     }
     if placements_touched {
         let prompt_ids: Vec<String> = store.prompts.iter().map(|p| p.id.clone()).collect();
@@ -148,7 +157,19 @@ pub(crate) fn sync_poll_apply(
         sync_normalize_tile_folders(&mut store.settings.tile_folders, &prompt_ids, &view_ids);
         sync_normalize_float_folders(&mut store.settings.float_folders, &prompt_ids);
     }
-    (changed, settings_changed)
+    // The placement writer reports a successful placement even when the file
+    // repeated the tile's current cell. Only a change to the views needs a refetch.
+    full |= views_before.is_some_and(|before| !same_sync_views(&before, &store.settings.views));
+    (changed, settings_changed, applied, full)
+}
+
+fn same_sync_views(before: &[View], after: &[View]) -> bool {
+    before.len() == after.len()
+        && before.iter().zip(after).all(|(a, b)| {
+            a.id == b.id && a.name == b.name && a.cols == b.cols && a.rows == b.rows
+                && a.layouts == b.layouts && a.color == b.color && a.members == b.members
+                && a.sync_ids == b.sync_ids
+        })
 }
 
 // Puts the files of candidates that were never applied back to "noted, not read".
@@ -290,7 +311,7 @@ pub(crate) trait SyncRoundHost {
     /// Prompts the round moved to the trash (their pills, hotkeys and windows let go).
     fn on_trashed(&self, ids: &[String]);
     /// Every open window still holds what it fetched last.
-    fn notify(&self);
+    fn notify(&self, refresh: StoreSyncRefresh<'_>);
     /// The folders an attachment path named by a synced file may point into and stay trusted.
     /// Empty by default: then only a path the library already held is trusted.
     fn attachment_roots(&self, _settings: &Settings) -> Vec<PathBuf> {
@@ -357,9 +378,9 @@ impl SyncRoundHost for AppRoundHost<'_> {
         crate::asset_scope::attachment_source_roots(self.0, settings)
     }
 
-    fn notify(&self) {
+    fn notify(&self, refresh: StoreSyncRefresh<'_>) {
         let app = self.0;
-        let _ = app.emit_to("main", "store-synced", ());
+        let _ = app.emit_to("main", "store-synced", refresh);
         notify_float_settings(app);
         rebuild_tray(app);
     }
@@ -464,7 +485,7 @@ fn sync_poll_tombstones(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost,
         return;
     }
     host.on_trashed(&trashed);
-    host.notify();
+    host.notify(StoreSyncRefresh::FULL);
 }
 
 pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost) {
@@ -597,7 +618,8 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
     let stems: Vec<String> = candidates.iter().map(|(stem, _, _)| stem.clone()).collect();
     let trash_before = store.trash.len();
     let roots = host.attachment_roots(&store.settings);
-    let (changed, settings_changed) = sync_poll_apply(&mut store, candidates, &roots, &mut |settings, old, updated| host.on_replace(settings, old, updated));
+    let (changed, settings_changed, ids, full) =
+        sync_poll_apply(&mut store, candidates, &roots, &mut |settings, old, updated| host.on_replace(settings, old, updated));
     // The library now agrees with these files (or the file was refused): from here on a save
     // that renders the same is not a newer state than the file's.
     for stem in &stems {
@@ -609,6 +631,6 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
     host.save(&store, changed, settings_changed, trash_changed);
     drop(store);
     if changed || settings_changed {
-        host.notify();
+        host.notify(StoreSyncRefresh { full: full || ids.is_empty(), ids: &ids });
     }
 }

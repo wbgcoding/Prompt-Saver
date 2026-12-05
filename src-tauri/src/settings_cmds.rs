@@ -207,8 +207,11 @@ impl From<&Prompt> for SlimPrompt {
 // previewed or copied from the window's JSON state. Unlocked, the text is decrypted here and
 // flows like any other prompt.
 pub(crate) fn slim_prompts(prompts: &[Prompt], secret_key: Option<&[u8; 32]>) -> Vec<SlimPrompt> {
+    slim_prompt_rows(prompts.iter(), secret_key)
+}
+
+fn slim_prompt_rows<'a>(prompts: impl Iterator<Item = &'a Prompt>, secret_key: Option<&[u8; 32]>) -> Vec<SlimPrompt> {
     prompts
-        .iter()
         .map(|p| {
             let mut s = SlimPrompt::from(p);
             if p.secret {
@@ -261,6 +264,31 @@ pub(crate) async fn get_state(state: State<'_, Db>) -> Result<AppState, String> 
         },
         settings: webview_settings(&store.settings),
     })
+}
+
+pub(crate) fn slim_prompts_by_ids(prompts: &[Prompt], ids: &[String], secret_key: Option<&[u8; 32]>) -> Vec<SlimPrompt> {
+    if ids.is_empty() {
+        return Vec::new();
+    }
+    let ids: std::collections::HashSet<&str> = ids.iter().map(String::as_str).collect();
+    slim_prompt_rows(prompts.iter().filter(|p| ids.contains(p.id.as_str())), secret_key)
+}
+
+#[tauri::command]
+pub(crate) async fn get_prompts_by_ids(state: State<'_, Db>, ids: Vec<String>) -> Result<Vec<SlimPrompt>, String> {
+    let store = lock(&state);
+    let secret_key = secret_session_key(secret_timeout_min(&store.settings));
+    Ok(slim_prompts_by_ids(&store.prompts, &ids, secret_key.as_deref()))
+}
+
+#[derive(Clone, Copy, Serialize)]
+pub(crate) struct StoreSyncRefresh<'a> {
+    pub(crate) ids: &'a [String],
+    pub(crate) full: bool,
+}
+
+impl StoreSyncRefresh<'_> {
+    pub(crate) const FULL: Self = Self { ids: &[], full: true };
 }
 
 // One prompt's stored image, on demand. Empty string = it has none (or the id is

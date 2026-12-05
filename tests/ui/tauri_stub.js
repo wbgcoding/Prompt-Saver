@@ -433,6 +433,7 @@ const RESULTS = {
     return null;
   },
   get_state: () => ({ prompts: PROMPTS.map(presentPrompt), settings: JSON.parse(JSON.stringify(SETTINGS)) }),
+  get_prompts_by_ids: ({ ids }) => PROMPTS.filter((p) => ids.includes(p.id)).map(presentPrompt),
   // 458: the single in-memory session key model -- unlock/lock/status only,
   // never a real Argon2/AES round trip (that is the Rust unit tests' job).
   // remaining_secs mirrors the backend: null until the vault is open with a timeout,
