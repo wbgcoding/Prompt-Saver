@@ -1025,7 +1025,7 @@ Der Fokusring blendet sich kurz nach Fokusverlust des Fensters aus, damit er nic
 
 Dieser Abschnitt beantwortet die am häufigsten auftauchenden Fragen.
 
-1. „Mein Screenshot ist leer“: der Bildschirmaufnahme-Ausschluss funktioniert wie vorgesehen; bei Bedarf im Expertenmenü ausschalten.
+1. „Mein Screenshot ist leer“: Der Bildschirmaufnahme-Ausschluss funktioniert wie vorgesehen; wenn du das nicht willst, schalte im Expertenmenü „Screenshots erlauben“ ein (Suche nach „Screenshots“).
 2. „Die App startet nicht“: sie benötigt die Microsoft-WebView2-Laufzeit, vom Installer automatisch angeboten.
 3. „Ich finde eine Einstellung nicht“: das Suchfeld im Expertenmenü durchsucht alle Tabs auf einmal.
 4. „Ein Tastenkürzel bewirkt nichts“: eine andere App hält diese Kombination möglicherweise bereits; der Editor erklärt, warum.
@@ -1454,7 +1454,7 @@ Die Bibliothek listet jede Kachel als durchsuchbare, filterbare Liste, anders al
 3. Klick auf eine Zeile zum Kopieren.
 4. Das Häkchen „Nach dem Kopieren schließen“ unten entscheidet, ob Kopieren die Bibliothek schließt.
 5. Das Menü zum Bearbeiten, auf das Raster Ziehen, Taggen oder Löschen nutzen.
-6. Eine Suche mit dem Lesezeichen-Button im Feld anheften: Sie bleibt oben in den letzten Suchen.
+6. Eine Suche mit dem Lesezeichen-Button im Feld anheften; sie bleibt dann oben in den letzten Suchen.
 7. Zwei Zeilen auswählen und in der Auswahlleiste „Vergleichen“ klicken, um beide nebeneinander mit markierten Unterschieden zu sehen.
 
 Im Vergleich lässt sich der Text einer Seite in die andere übernehmen. Eine optionale Einstellung liest Text aus angehängten Bildern, damit die Suche ihn auch findet; ein Treffer nur dort trägt die Kennzeichnung „im Bild gefunden“. Dieser Text wird nie angezeigt, exportiert oder synchronisiert, und seine Länge ist begrenzt. Wird das Bild entfernt oder ersetzt, ist er weg; das Ausschalten der Einstellung entfernt ihn aus jeder Kachel, auch im Papierkorb.
@@ -1574,7 +1574,7 @@ Eine vertrauliche Kachel hält ihren Text verschlüsselt, mit einem Tresor-Passw
 3. Beim ersten Mal ein Tresor-Passwort festlegen und die angebotene Wiederherstellungsdatei speichern.
 4. Danach das Passwort einmal pro Sitzung eingeben, um diese Kacheln zu sehen oder zu kopieren.
 
-Das Passwort wird nie gespeichert. Wer es vergisst, verliert diese Kacheln endgültig, außer die Wiederherstellungsdatei wurde gespeichert: "Mit Wiederherstellungsdatei entsperren" im Passwortdialog setzt damit ein neues Passwort. Eine neue Datei lässt sich jederzeit in der Sicherungsverwaltung speichern; sie ersetzt die alte auf diesem PC, ältere Backups öffnen weiter mit dem Passwort oder der Datei, mit denen sie entstanden sind. "Tresorschlüssel erneuern" in der Sicherungsverwaltung verschlüsselt alles neu, mit neuem Schlüssel und neuer Wiederherstellungsdatei. Danach öffnen nur noch das neue Passwort und die neue Datei den Tresor dieses PCs. Frühere Backups öffnen weiter mit den alten, und wer eines davon wiederherstellt, holt den alten Tresor zurück: lösche sie, falls jemand anderes das alte Geheimnis kennen könnte. Ein Export mit vertraulichen Kacheln fragt, ob sie verschlüsselt bleiben oder weggelassen werden. Sie werden nie in den Sync-Ordner geschrieben und bekommen nie einen Editor-Entwurf.
+Das Passwort wird nie gespeichert. Wer es vergisst, verliert diese Kacheln endgültig, außer die Wiederherstellungsdatei wurde gespeichert: „Mit Wiederherstellungsdatei entsperren“ im Passwortdialog setzt damit ein neues Passwort. Eine neue Datei lässt sich jederzeit in der Sicherungsverwaltung speichern; sie ersetzt die alte auf diesem PC, ältere Sicherungen öffnen weiter mit dem Passwort oder der Datei, mit denen sie entstanden sind. „Tresorschlüssel erneuern“ in der Sicherungsverwaltung verschlüsselt alles neu, mit neuem Schlüssel und neuer Wiederherstellungsdatei. Danach öffnen nur noch das neue Passwort und die neue Datei den Tresor dieses PCs. Frühere Sicherungen öffnen weiter mit den alten, und wer eine davon wiederherstellt, holt den alten Tresor zurück: lösche sie, falls jemand anderes das alte Geheimnis kennen könnte. Ein Export mit vertraulichen Kacheln fragt, ob sie verschlüsselt bleiben oder weggelassen werden. Sie werden nie in den Sync-Ordner geschrieben und bekommen nie einen Editor-Entwurf.
 
 **Einstellungen**
 
