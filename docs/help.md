@@ -154,7 +154,7 @@ The focus ring fades out a short while after the window loses focus, so it does 
 
 This section answers the questions that come up most often.
 
-1. "My screenshot came out empty": screen-capture exclusion is working as intended; if you do not want it, switch on "Allow screenshots" in the expert menu (search for "screenshots").
+1. "My screenshot came out empty": screen-capture exclusion is intended; if unwanted, switch on the screenshots option in the expert menu.
 2. "The app will not start": it needs the Microsoft WebView2 runtime, offered automatically by the installer.
 3. "I cannot find a setting": the expert menu's search box scans every tab at once.
 4. "A hotkey does not do anything": another app may already hold that combination; the editor explains why.
@@ -1025,7 +1025,7 @@ Der Fokusring blendet sich kurz nach Fokusverlust des Fensters aus, damit er nic
 
 Dieser Abschnitt beantwortet die am häufigsten auftauchenden Fragen.
 
-1. „Mein Screenshot ist leer“: Der Bildschirmaufnahme-Ausschluss funktioniert wie vorgesehen; wenn du das nicht willst, schalte im Expertenmenü „Screenshots erlauben“ ein (Suche nach „Screenshots“).
+1. „Mein Screenshot ist leer“: Der Aufnahme-Ausschluss ist gewollt; wenn du ihn nicht willst, schalte im Expertenmenü die Screenshot-Option ein.
 2. „Die App startet nicht“: sie benötigt die Microsoft-WebView2-Laufzeit, vom Installer automatisch angeboten.
 3. „Ich finde eine Einstellung nicht“: das Suchfeld im Expertenmenü durchsucht alle Tabs auf einmal.
 4. „Ein Tastenkürzel bewirkt nichts“: eine andere App hält diese Kombination möglicherweise bereits; der Editor erklärt, warum.

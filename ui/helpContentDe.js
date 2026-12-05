@@ -145,7 +145,7 @@ export const HELP_DE = [
     title: "Häufige Fragen",
     whatItIs: "Dieser Abschnitt beantwortet die am häufigsten auftauchenden Fragen.",
     howTo: [
-      "„Mein Screenshot ist leer“: Der Bildschirmaufnahme-Ausschluss funktioniert wie vorgesehen; wenn du das nicht willst, schalte im Expertenmenü „Screenshots erlauben“ ein (Suche nach „Screenshots“).",
+      "„Mein Screenshot ist leer“: Der Aufnahme-Ausschluss ist gewollt; wenn du ihn nicht willst, schalte im Expertenmenü die Screenshot-Option ein.",
       "„Die App startet nicht“: sie benötigt die Microsoft-WebView2-Laufzeit, vom Installer automatisch angeboten.",
       "„Ich finde eine Einstellung nicht“: das Suchfeld im Expertenmenü durchsucht alle Tabs auf einmal.",
       "„Ein Tastenkürzel bewirkt nichts“: eine andere App hält diese Kombination möglicherweise bereits; der Editor erklärt, warum.",
