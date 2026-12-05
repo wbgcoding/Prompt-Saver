@@ -74,12 +74,15 @@ BASE_TARGETS_MS = {
     "libraryOpen": 800,
     "viewSwitch": 800,
     "expertMenuOpen": 800,
+    # The grid draws at most cols x rows tiles, so a render must not grow with the library:
+    # one full rebuild without the state fetch.
+    "gridRender": 60,
     # Saving one edited prompt redraws that tile only: no state fetch, no grid rebuild.
     "singleEditSave": 30,
 }
 STAGE_MULTIPLIER = {1000: 1, 5000: 3, 10000: 6}
 # Paths that do not grow with the prompt count keep their one budget at every size.
-FLAT_TARGETS = {"singleEditSave", "globalSearchFuzzy"}
+FLAT_TARGETS = {"singleEditSave", "globalSearchFuzzy", "gridRender"}
 
 # A fixed CPU workload (string build + sort + detached DOM) timed in the page itself.
 # CALIB_REF_MS is the slowest sample seen on an idle machine; the ratio of a sample to it is how much
@@ -274,6 +277,33 @@ __CALIBRATE__
   const homeTab = document.querySelector('.view-btn[data-view-id="home"]');
   homeTab.click();
   await waitFor(() => homeTab.classList.contains("active"), 15000);
+
+  // 3a) The grid alone: a full rebuild without the state fetch costs the same at every library
+  // size, and the layout rules hold (a prompt gone from the library, a cell outside the grid
+  // and a taken cell lose their entry; the first prompt keeps a contested cell).
+  {
+    const views = await import("./views.js");
+    const core = await import("./core.js");
+    const placed = Math.min(150, window.__PERF_N);
+    const gridTiles = () => document.querySelectorAll("#grid .tile").length;
+    const runs = [];
+    for (let i = 0; i < 5; i++) {
+      const s = performance.now();
+      await views.renderGrid(true);
+      runs.push(performance.now() - s);
+      await sleep(20);
+    }
+    out.timings.gridRender = Math.min(...runs);
+    out.counts.gridRender = gridTiles();
+    if (gridTiles() !== placed) out.errors.push("grid draws " + gridTiles() + " tiles, expected " + placed);
+    const [a, b, c] = core.prompts.slice(0, 3).map((p) => p.id);
+    const probeView = { id: "probe", cols: 3, rows: 2, layouts: { "3x2": { [a]: [0, 0], [b]: [0, 0], [c]: [5, 5], ghost: [1, 1] } } };
+    const changed = views.normalizeLayout(probeView);
+    const kept = Object.keys(probeView.layouts["3x2"]);
+    if (!changed || kept.length !== 1 || kept[0] !== a) out.errors.push("normalizeLayout kept " + JSON.stringify(kept));
+    if (views.normalizeLayout(probeView)) out.errors.push("normalizeLayout changed an already clean layout");
+    out.calib.push(calibrate());
+  }
 
   // 3b) One edit saved from the editor: the grid shows the new name on that tile alone, without
   // asking the backend for the whole state again.

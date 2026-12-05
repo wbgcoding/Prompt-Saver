@@ -1,5 +1,5 @@
 // View tabs, the view modal, the grid-size number popup and the examples banner.
-import { $, assignPrompts, assignSettings, cellKey, clampGrid, disarmButton, drag, DRAG_THRESHOLD, errToast, flag, gridEl, gridSelected, inkShadow, invoke, journalThumbCache, libraryEl, libThumbCache, openColorPop, MORE_ICON, PLUS_ICON, prompts, pruneThumbCache, readableInk, settings, syncEdgeFade, t, TB_CHECK, toast, undoToast, val, viewsEl } from "./core.js";
+import { $, assignPrompts, assignSettings, cellKey, clampGrid, disarmButton, drag, DRAG_THRESHOLD, errToast, flag, gridEl, gridSelected, inkShadow, invoke, journalThumbCache, libraryEl, libThumbCache, openColorPop, MORE_ICON, PLUS_ICON, prompts, pruneThumbCache, readableInk, settings, syncEdgeFade, t, TB_CHECK, toast, txt, undoToast, val, viewsEl } from "./core.js";
 import { placePopover, placePopoverAt } from "./popover.js";
 import { EXAMPLE_IMAGE_DATA_URL } from "./exampleAssets.js";
 import { buildTile, fitAllTiles, pruneVideoCache } from "./tiles.js";
@@ -9,6 +9,7 @@ import { syncBannerStack } from "./expertMenuLive.js";
 import { buildSwatches } from "./editor.js";
 import { attachColorDot, closeColorDotPop, paintColorDot } from "./colorDot.js";
 import { buildFolderTile, foldersOfView, saveFolder } from "./gridFolders.js";
+import { tagKey } from "./tags.js";
 
 // ---- Grid-size value picker ----
 // Scrollable popup under a grid-size input: lists every value with a visible scrollbar,
@@ -108,21 +109,35 @@ export function firstFree(occupied, cols, rows) {
   return null;
 }
 
+// The prompts that hold a cell in `layout`, in library order: one pass with one Set lookup per
+// prompt (a plain object lookup is several times slower at this size), so the grid does no
+// other per-prompt work however large the library is (a grid draws at most cols x rows tiles;
+// everything else lives in the library).
+function placedPrompts(layout) {
+  const ids = new Set(Object.keys(layout));
+  const placed = [];
+  for (const p of prompts) if (ids.has(p.id)) placed.push(p);
+  return placed;
+}
+
 export function normalizeLayout(view) {
   const { cols, rows } = view;
   const layout = { ...layoutOf(view) };
   const occupied = new Map();
-  const ids = new Set(prompts.map((p) => p.id));
   let changed = false;
 
-  for (const id of Object.keys(layout)) {
-    if (!ids.has(id)) { delete layout[id]; changed = true; }
+  const placed = placedPrompts(layout);
+  if (placed.length !== Object.keys(layout).length) {
+    const live = new Set(placed.map((p) => p.id));
+    for (const id of Object.keys(layout)) {
+      if (!live.has(id)) { delete layout[id]; changed = true; }
+    }
   }
-  for (const p of prompts) {
+  for (const p of placed) {
     const cell = layout[p.id];
-    if (cell && cell[0] < cols && cell[1] < rows && !occupied.has(cellKey(...cell))) {
+    if (cell[0] < cols && cell[1] < rows && !occupied.has(cellKey(...cell))) {
       occupied.set(cellKey(...cell), p.id);
-    } else if (cell) {
+    } else {
       delete layout[p.id];
       changed = true;
     }
@@ -133,13 +148,28 @@ export function normalizeLayout(view) {
   return changed;
 }
 
+// Ids of the prompts carrying the archive tag. Runs only while the tag is in use and compares
+// the lowered tag names directly instead of going through isArchived per prompt.
+function archivedIds() {
+  const archived = new Set();
+  const name = flag("archiveTag") ? txt("archiveTag") : "";
+  const key = name ? tagKey(name) : "";
+  if (!key) return archived;
+  for (const p of prompts) {
+    const tags = p.tags;
+    if (!tags || !tags.length) continue;
+    for (let i = 0; i < tags.length; i++) {
+      if (tagKey(tags[i]) === key) { archived.add(p.id); break; }
+    }
+  }
+  return archived;
+}
+
 // The view members the grid has to find a cell for: an archived prompt is never drawn
 // there (renderGrid skips it), so it must not count as overflow either.
 function gridMemberIds(view) {
-  if (!flag("archiveTag")) return view.members;
-  const archived = new Set();
-  for (const p of prompts) if (isArchived(p)) archived.add(p.id);
-  return view.members.filter((id) => !archived.has(id));
+  const archived = archivedIds();
+  return archived.size ? view.members.filter((id) => !archived.has(id)) : view.members;
 }
 
 // ---- Render ----
@@ -219,11 +249,11 @@ export async function renderGrid(skipFetch = false) {
   const folders = foldersOfView(view.id);
   const inFolder = new Set(folders.flatMap((f) => f.members || []));
   const byCell = new Map();
-  for (const p of prompts) {
+  const archiveOn = flag("archiveTag");
+  for (const p of placedPrompts(layout)) {
     if (inFolder.has(p.id)) continue;
-    if (flag("archiveTag") && isArchived(p)) continue;
-    const cell = layout[p.id];
-    if (cell) byCell.set(cellKey(...cell), p);
+    if (archiveOn && isArchived(p)) continue;
+    byCell.set(cellKey(...layout[p.id]), p);
   }
   // A folder whose cell fell outside a resized grid (or landed on a taken one) moves to the
   // first free cell, and that repair is written back.
@@ -912,7 +942,8 @@ export async function updateExamplesBanner() {
   const banner = $("examples-banner");
   if (!banner) return;
   const ids = settings.example_prompt_ids || [];
-  const stillHere = ids.length > 0 && ids.some((id) => prompts.some((p) => p.id === id));
+  const wanted = new Set(ids);
+  const stillHere = wanted.size > 0 && prompts.some((p) => wanted.has(p.id));
   if (!stillHere) {
     banner.classList.add("hidden");
     syncBannerStack();
