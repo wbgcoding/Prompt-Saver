@@ -13,6 +13,13 @@ async function main() {
 
   const on = (text, extra) => applyVoiceCommands(text, { punct: true, autoCaps: true, lang: "de", ...extra });
 
+  // Dictation hands the chosen engine to every post-processing call, so Whisper text gets the
+  // whole-phrase command rules.
+  const dictation = require("fs").readFileSync(path.join(__dirname, "..", "ui", "dictation.js"), "utf8");
+  const calls = dictation.match(/applyVoiceCommands\([^;]*?\}\)/gs) || [];
+  check("dictation calls found", calls.length >= 2, true);
+  for (const c of calls) check("dictation call passes the engine", /engine:\s*txt\("voiceEngine"\)/.test(c), true);
+
   // Punctuation sticks to the previous word, no space before it.
   check("punct sticks", on("Test Komma und weiter"), "Test, und weiter");
 

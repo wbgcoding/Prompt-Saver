@@ -540,6 +540,7 @@ export function deliverLateVoiceText(payload) {
     punct: flag("voicePunct"),
     autoCaps: flag("voiceAutoCaps"),
     lang: (prev.lang || LANG).slice(0, 2).toLowerCase(),
+    engine: txt("voiceEngine"),
   });
   if (prev.hotkey) {
     // The buffer was held back because it still carried the live partial of this phrase: the
@@ -937,7 +938,7 @@ export function bindDictation() {
     const payload = e.payload || {};
     if (!voiceEventIsMine(payload)) { deliverLateVoiceText(payload); return; }
     resolveVoiceArming();
-    const processed = applyVoiceCommands(payload.text || "", { punct: flag("voicePunct"), autoCaps: flag("voiceAutoCaps"), lang: voiceLangCode() });
+    const processed = applyVoiceCommands(payload.text || "", { punct: flag("voicePunct"), autoCaps: flag("voiceAutoCaps"), lang: voiceLangCode(), engine: txt("voiceEngine") });
     insertVoiceText(processed, false);
     voicePhraseResolved();
   });
