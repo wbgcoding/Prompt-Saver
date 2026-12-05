@@ -280,6 +280,192 @@ pub(crate) fn place_frame_in_canvas(
     (out, dst_stride)
 }
 
+// The in-place variants below write the final bottom-up output (what
+// VideoEncoder::send_frame_buffer expects) straight into a caller-owned buffer, so a
+// recording needs one reusable buffer per frame instead of a zero-filled top-down canvas plus
+// a second zero-filled flipped copy. The buffer is only resized when the output size changes
+// (a window resize, a monitor switch); every byte is then either copied from the source or
+// cleared, so stale content from the previous frame can never show through. Only the margins
+// (rows and columns the source does not cover) are cleared, never the whole frame. Each is
+// byte-identical to the allocating pipeline it replaces:
+//   place_and_flip_into        == place_frame_in_canvas + full-frame crop_and_flip_rows_bottom_up
+//   letterbox_and_flip_into    == letterbox_frame_top_down + full-frame crop_and_flip_rows_bottom_up
+//   scale_to_fit_and_flip_into == scale_to_fit_frame_top_down + full-frame crop_and_flip_rows_bottom_up
+//   crop_and_flip_rows_bottom_up_into == crop_and_flip_rows_bottom_up
+// They are meant for the capture handler, which owns the per-session buffers.
+
+// Sets the buffer's length to `len`; any byte it keeps from an earlier frame is overwritten
+// or cleared by the caller before the buffer is used.
+fn prepare_frame_buf(out: &mut Vec<u8>, len: usize) {
+    if out.len() > len {
+        out.truncate(len);
+    } else if out.len() < len {
+        out.resize(len, 0);
+    }
+}
+
+// One output row: black up to `x` bytes, the source bytes, black to the end of the row.
+fn write_row_with_margins(dst_row: &mut [u8], x: usize, src: &[u8]) {
+    let end = x + src.len();
+    dst_row[..x].fill(0);
+    dst_row[x..end].copy_from_slice(src);
+    dst_row[end..].fill(0);
+}
+
+#[allow(dead_code)]
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn crop_and_flip_rows_bottom_up_into(
+    out: &mut Vec<u8>,
+    raw: &[u8],
+    src_width: usize,
+    src_height: usize,
+    stride: usize,
+    crop_x: usize,
+    crop_y: usize,
+    crop_w: usize,
+    crop_h: usize,
+) {
+    let row_bytes = crop_w * 4;
+    prepare_frame_buf(out, row_bytes * crop_h);
+    let copy_bytes = crop_w.min(src_width.saturating_sub(crop_x)) * 4;
+    if copy_bytes == 0 {
+        out.fill(0);
+        return;
+    }
+    // Rows are taken from the top of the crop until the first one the source cannot supply;
+    // that row and everything below it stay black.
+    let mut valid_rows = 0;
+    for row in 0..crop_h {
+        let sy = crop_y + row;
+        let src = sy * stride + crop_x * 4;
+        if sy >= src_height || src + copy_bytes > raw.len() {
+            break;
+        }
+        let dst = (crop_h - 1 - row) * row_bytes;
+        out[dst..dst + copy_bytes].copy_from_slice(&raw[src..src + copy_bytes]);
+        out[dst + copy_bytes..dst + row_bytes].fill(0);
+        valid_rows = row + 1;
+    }
+    out[..(crop_h - valid_rows) * row_bytes].fill(0);
+}
+
+// Places a top-down BGRA frame at (at_x, at_y) inside a (canvas_w, canvas_h) canvas, clipping
+// whatever falls outside any edge, and writes the canvas bottom-up into `out`.
+#[allow(dead_code)]
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn place_and_flip_into(
+    out: &mut Vec<u8>,
+    raw: &[u8], width: usize, height: usize, stride: usize,
+    canvas_w: usize, canvas_h: usize, at_x: i64, at_y: i64,
+) {
+    let dst_stride = canvas_w * 4;
+    prepare_frame_buf(out, dst_stride * canvas_h);
+    if dst_stride == 0 {
+        return;
+    }
+    let src_x0 = if at_x < 0 { (-at_x) as usize } else { 0 };
+    let dst_x0 = (at_x + src_x0 as i64).max(0) as usize;
+    let copy_w = if src_x0 >= width || dst_x0 >= canvas_w { 0 } else { (width - src_x0).min(canvas_w - dst_x0) };
+    for (i, dst_row) in out.chunks_exact_mut(dst_stride).enumerate() {
+        let canvas_row = (canvas_h - 1 - i) as i64;
+        let src_row = canvas_row - at_y;
+        let src_off = if src_row >= 0 && (src_row as usize) < height && copy_w > 0 {
+            let off = src_row as usize * stride + src_x0 * 4;
+            // defensive -- a stale row_pitch must not panic the capture thread
+            (off + copy_w * 4 <= raw.len()).then_some(off)
+        } else {
+            None
+        };
+        match src_off {
+            Some(off) => write_row_with_margins(dst_row, dst_x0 * 4, &raw[off..off + copy_w * 4]),
+            None => dst_row.fill(0),
+        }
+    }
+}
+
+// The (0, 0) case of place_and_flip_into: a live frame that shrank is re-anchored top-left
+// and black-padded.
+#[allow(dead_code)]
+pub(crate) fn letterbox_and_flip_into(
+    out: &mut Vec<u8>, raw: &[u8], width: usize, height: usize, stride: usize, target_w: usize, target_h: usize,
+) {
+    place_and_flip_into(out, raw, width, height, stride, target_w, target_h, 0, 0);
+}
+
+// scale_to_fit_frame_top_down, written bottom-up into `out`.
+#[allow(dead_code)]
+pub(crate) fn scale_to_fit_and_flip_into(
+    out: &mut Vec<u8>, raw: &[u8], width: usize, height: usize, stride: usize, target_w: usize, target_h: usize,
+) {
+    let dst_stride = target_w * 4;
+    prepare_frame_buf(out, dst_stride * target_h);
+    if width == 0 || height == 0 || target_w == 0 || target_h == 0 {
+        out.fill(0);
+        return;
+    }
+    let scale = (target_w as f64 / width as f64).min(target_h as f64 / height as f64);
+    let scaled_w = ((width as f64 * scale).round() as usize).clamp(1, target_w);
+    let scaled_h = ((height as f64 * scale).round() as usize).clamp(1, target_h);
+    let (off_x, off_y) = ((target_w - scaled_w) / 2, (target_h - scaled_h) / 2);
+    for (i, dst_row) in out.chunks_exact_mut(dst_stride).enumerate() {
+        let top_down_row = target_h - 1 - i;
+        if top_down_row < off_y || top_down_row >= off_y + scaled_h {
+            dst_row.fill(0);
+            continue;
+        }
+        let dy = top_down_row - off_y;
+        let sy = ((dy as f64 / scale) as usize).min(height - 1);
+        let src_row = sy * stride;
+        if src_row + width * 4 > raw.len() {
+            dst_row.fill(0); // defensive -- a stale row_pitch must not panic the capture thread
+            continue;
+        }
+        dst_row[..off_x * 4].fill(0);
+        for dx in 0..scaled_w {
+            let sx = ((dx as f64 / scale) as usize).min(width - 1);
+            let (s, d) = (src_row + sx * 4, (off_x + dx) * 4);
+            dst_row[d..d + 4].copy_from_slice(&raw[s..s + 4]);
+        }
+        dst_row[(off_x + scaled_w) * 4..].fill(0);
+    }
+}
+
+// Recycled frame buffers for one recording. The capture callback takes a buffer per frame, the
+// feeder gives it back once the encoder has read it; a buffer is only reallocated when the
+// output size changes. Bounded, so a feeder that never gives buffers back (or a stalled
+// encoder) cannot make it grow: past the cap a returned buffer is simply freed.
+#[allow(dead_code)]
+pub(crate) struct FramePool {
+    free: Mutex<Vec<Vec<u8>>>,
+}
+#[allow(dead_code)]
+impl FramePool {
+    // The queue, the frame the capture callback is filling, the one the feeder is encoding and
+    // the held last frame.
+    pub(crate) const CAP: usize = REC_QUEUE_CAP + 3;
+
+    pub(crate) fn new() -> Self {
+        Self { free: Mutex::new(Vec::new()) }
+    }
+    // A buffer of exactly `len` bytes with unspecified content: the `*_into` writers above
+    // overwrite or clear every byte of it.
+    pub(crate) fn take(&self, len: usize) -> Vec<u8> {
+        let mut buf = self.free.lock().unwrap_or_else(|e| e.into_inner()).pop().unwrap_or_default();
+        prepare_frame_buf(&mut buf, len);
+        buf
+    }
+    // How many buffers are waiting to be reused.
+    pub(crate) fn idle(&self) -> usize {
+        self.free.lock().unwrap_or_else(|e| e.into_inner()).len()
+    }
+    pub(crate) fn give(&self, buf: Vec<u8>) {
+        let mut free = self.free.lock().unwrap_or_else(|e| e.into_inner());
+        if free.len() < Self::CAP {
+            free.push(buf);
+        }
+    }
+}
+
 // The combined-display rectangle (the default recording canvas for a Window target), from
 // the Windows desktop-geometry metrics: a four-integer query that is already the union of
 // every display.
@@ -861,10 +1047,14 @@ pub(crate) struct RecFeederShared {
     // control bar shows it once without stopping the recording (the hard "low-disk-space" stop
     // is a separate threshold at warn_mb/4).
     pub(crate) disk_low: Mutex<Option<(u64, u64)>>,
+    // Output buffers of this recording; a frame the queue drops is recycled here too.
+    #[allow(dead_code)]
+    pub(crate) frames: FramePool,
 }
 impl RecFeederShared {
     pub(crate) fn new() -> Self {
         Self {
+            frames: FramePool::new(),
             queue: Mutex::new(std::collections::VecDeque::new()),
             cv: std::sync::Condvar::new(),
             dropped: std::sync::atomic::AtomicU64::new(0),
@@ -933,7 +1123,9 @@ impl RecFeederShared {
     pub(crate) fn push(&self, item: RecFrameItem) {
         let mut q = self.queue.lock().unwrap_or_else(|e| e.into_inner());
         if q.len() >= REC_QUEUE_CAP {
-            q.pop_front();
+            if let Some(old) = q.pop_front() {
+                self.frames.give(old.bytes);
+            }
             self.dropped.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         }
         q.push_back(item);
