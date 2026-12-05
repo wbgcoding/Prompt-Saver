@@ -41,6 +41,12 @@ Coming from 2.x: update to 3.1 first, because data from before 3.0 is no longer 
 - **History** opens with the newest copy first and has a sort menu.
 - **Views** that do not fit are in a More menu.
 - **Demo mode** starts only with the `--demo` start parameter.
+- **Recording control bar** is larger and scales with the screen size and Windows scaling.
+- **Recording result**: "Show in Explorer" sits in the button row, so the preview keeps its height, and the video editor is one click away.
+- **Video editor** opens where the main window is, its Edit, Overlays and Export tabs are one rounded control, and its help marks every button name and has clearer sketches.
+- **Recent searches**: the pin and delete buttons are larger and easier to hit in every search list.
+- **Day units** are written out in full everywhere.
+- **Faster** saving in large libraries, Markdown folder sync, single edits in the grid, 4K screen recording, and a start that loads voice input only when you use it.
 - **Saving** goes to the database only. A write the database refuses is retried a few times, then a banner above the grid says the change exists only in this session, instead of side files appearing in the data folder. Older databases upgrade in numbered steps.
 
 ### Fixed
@@ -63,6 +69,10 @@ Coming from 2.x: update to 3.1 first, because data from before 3.0 is no longer 
 - **Sync folder**: a folder change that cannot be saved keeps the old folder and writes nothing to the new one.
 - **Recordings manager**: deleting no longer touches a recording that is still running or open in the editor, and the microphone and key tracks move along with a WebM or AVI file.
 - **Imports** recognise prompts already in the library by their cleaned name, and a vault import shows up in search at once.
+- **Signing out or shutting down during a recording** finishes and keeps the take, including a pending crop.
+- **Text recognition and voice languages** on a German or other non-English Windows show the right message when Windows asks for administrator rights.
+- **Backup errors** say whether the file is in use, could not be deleted or its folder could not be opened.
+- **Translations** were checked in all twelve languages and many wordings corrected.
 - **Many smaller fixes** in the library, the expert menu, the editors, floating buttons, folders, imports and the command line.
 
 ### Security
