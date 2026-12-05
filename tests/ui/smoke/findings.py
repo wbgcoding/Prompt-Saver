@@ -539,12 +539,191 @@ window.__CAMX = { gum: 0, closes: 0, markGate: null, editor: null, pickDir: null
       if (toastEl && /^ocr-no-language/.test(toastEl.textContent.trim())) errs.push('ocridx: the raw error key is shown');
     }
 """)
+    failed += ar_probe('capmenu1', 'screenshot right-click menu: Take screenshot is the first entry and runs the left-click action', 'index', '1000x780', '', r"""
+    await bootReady();
+    const snip = document.getElementById('snip-btn');
+    const pop = document.querySelector('.open-editor-pop');
+    const firstShown = () => [...pop.children].find((c) => !c.classList.contains('hidden'));
+    window.__SMOKE_ARGS__ = [];
+    snip.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }));
+    await sleep(200);
+    const item = document.getElementById('capture-now-item');
+    if (!visible(pop)) errs.push('capmenu1: the menu did not open');
+    else if (firstShown() !== item) errs.push('capmenu1: the first entry is ' + (firstShown() && firstShown().id));
+    else {
+      if (item.textContent.trim() !== 'Take screenshot') errs.push('capmenu1: the entry reads ' + item.textContent.trim());
+      const sep = item.nextElementSibling;
+      if (!sep || !sep.classList.contains('ctx-sep') || !visible(sep)) errs.push('capmenu1: no separator below the entry');
+      item.click();
+      await until(() => callsFor('open_snip').length > 0, 40);
+      if (callsFor('open_snip').length !== 1) errs.push('capmenu1: the entry made ' + callsFor('open_snip').length + ' open_snip calls');
+      if (visible(pop)) errs.push('capmenu1: the menu stayed open after the entry');
+    }
+    const viaMenu = JSON.stringify(callsFor('open_snip')[0]);
+    window.__SMOKE_ARGS__ = [];
+    snip.click();
+    await until(() => callsFor('open_snip').length > 0, 40);
+    if (callsFor('open_snip').length !== 1 || JSON.stringify(callsFor('open_snip')[0]) !== viaMenu) errs.push('capmenu1: the left click did not make the same call');
+    if (callsFor('set_snip_mode').length) errs.push('capmenu1: the screenshot action armed a capture mode');
+    // The other menus do not carry the entry: the library's own open-in-editor menu has none either.
+    document.getElementById('record-btn').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }));
+    await sleep(200);
+    if (item.textContent.trim() === 'Take screenshot') errs.push('capmenu1: the record menu shows Take screenshot');
+    if (!/Right-click: take one/.test(snip.title)) errs.push('capmenu1: tooltip is ' + JSON.stringify(snip.title));
+""")
+    failed += ar_probe('capmenu2', 'record right-click menu: Start recording is the first entry and runs the left-click action, Stop recording while one runs', 'index', '1000x780', '', r"""
+    await bootReady();
+    const rec = document.getElementById('record-btn');
+    const pop = document.querySelector('.open-editor-pop');
+    const item = document.getElementById('capture-now-item');
+    const firstShown = () => [...pop.children].find((c) => !c.classList.contains('hidden'));
+    const openMenu = async () => { rec.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })); await sleep(200); };
+    window.__SMOKE_ARGS__ = [];
+    await openMenu();
+    if (!visible(pop)) errs.push('capmenu2: the menu did not open');
+    else if (firstShown() !== item) errs.push('capmenu2: the first entry is ' + (firstShown() && firstShown().id));
+    else {
+      if (item.textContent.trim() !== 'Start recording') errs.push('capmenu2: the idle entry reads ' + item.textContent.trim());
+      const sep = item.nextElementSibling;
+      if (!sep || !sep.classList.contains('ctx-sep') || !visible(sep)) errs.push('capmenu2: no separator below the entry');
+      item.click();
+      await until(() => callsFor('open_recorder').length > 0, 40);
+      if (callsFor('open_recorder').length !== 1) errs.push('capmenu2: the entry made ' + callsFor('open_recorder').length + ' open_recorder calls');
+      if (visible(pop)) errs.push('capmenu2: the menu stayed open after the entry');
+    }
+    window.__SMOKE_ARGS__ = [];
+    rec.click();
+    await until(() => callsFor('open_recorder').length > 0, 40);
+    if (callsFor('open_recorder').length !== 1) errs.push('capmenu2: the left click made ' + callsFor('open_recorder').length + ' open_recorder calls');
+    // A running recording: the same entry stops it, like the left click does.
+    RESULTS.recording_status = () => ({ paused: false });
+    rec.classList.add('is-recording');
+    window.__SMOKE_ARGS__ = [];
+    await openMenu();
+    if (item.textContent.trim() !== 'Stop recording') errs.push('capmenu2: the running entry reads ' + item.textContent.trim());
+    item.click();
+    await until(() => callsFor('stop_recording').length > 0, 40);
+    if (callsFor('stop_recording').length !== 1) errs.push('capmenu2: the running entry made ' + callsFor('stop_recording').length + ' stop_recording calls');
+    if (callsFor('open_recorder').length) errs.push('capmenu2: the running entry started a second recording');
+    rec.classList.remove('is-recording');
+    if (!/Right-click: start,/.test(rec.title)) errs.push('capmenu2: tooltip is ' + JSON.stringify(rec.title));
+""")
+    failed += ar_probe('ocrmenu1', 'text recognition right-click menu: screenshot and file entries without a clipboard picture, arrows move, Escape closes, the screenshot entry is the left click', 'index', '1000x780', '', r"""
+    await bootReady();
+    const btn = document.getElementById('ocr-btn');
+    const pop = document.querySelector('.ocr-menu-pop');
+    const items = () => [...pop.querySelectorAll('button[role="menuitem"]')].filter((b) => !b.classList.contains('hidden'));
+    const key = (k, target) => (target || document.activeElement).dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+    const open = async () => { btn.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })); await sleep(250); };
+    await open();
+    if (!pop || !visible(pop)) errs.push('ocrmenu1: the menu did not open');
+    else {
+      const labels = items().map((b) => b.textContent.trim());
+      if (labels.join('|') !== 'From a screenshot|From a file…') errs.push('ocrmenu1: entries are ' + JSON.stringify(labels));
+      if (callsFor('pick_file_path').length) errs.push('ocrmenu1: the right click opened the file picker directly');
+      if (!pop.classList.contains('ctx')) errs.push('ocrmenu1: the menu is not a ctx popover');
+      const r = pop.getBoundingClientRect();
+      if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) errs.push('ocrmenu1: the menu leaves the window');
+      if (document.activeElement !== items()[0]) errs.push('ocrmenu1: the first entry has no focus');
+      key('ArrowDown');
+      if (document.activeElement !== items()[1]) errs.push('ocrmenu1: ArrowDown did not move to the second entry');
+      key('ArrowDown');
+      if (document.activeElement !== items()[0]) errs.push('ocrmenu1: ArrowDown did not wrap to the first entry');
+      key('ArrowUp');
+      if (document.activeElement !== items()[1]) errs.push('ocrmenu1: ArrowUp did not wrap to the last entry');
+      key('Escape', document.body);
+      await sleep(100);
+      if (visible(pop)) errs.push('ocrmenu1: Escape did not close the menu');
+    }
+    await open();
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+    await sleep(100);
+    if (visible(pop)) errs.push('ocrmenu1: a click outside did not close the menu');
+    // The screenshot entry does what the left click does.
+    window.__SMOKE_ARGS__ = [];
+    btn.click();
+    await until(() => callsFor('open_snip').length > 0, 40);
+    const left = JSON.stringify(window.__SMOKE_ARGS__);
+    window.__SMOKE_ARGS__ = [];
+    await open();
+    document.getElementById('ocr-menu-shot').click();
+    await until(() => callsFor('open_snip').length > 0, 40);
+    if (visible(pop)) errs.push('ocrmenu1: the menu stayed open after the screenshot entry');
+    const viaMenu = JSON.stringify(window.__SMOKE_ARGS__.filter(([c]) => c !== 'get_clipboard_image'));
+    if (viaMenu !== left) errs.push('ocrmenu1: the screenshot entry made ' + viaMenu + ' instead of ' + left);
+    if (!callsFor('set_snip_mode').some((a) => a && a.mode === 'ocr')) errs.push('ocrmenu1: the screenshot entry did not arm text recognition');
+    if (!/Right-click: from a screenshot, a file or the clipboard/.test(btn.title)) errs.push('ocrmenu1: tooltip is ' + JSON.stringify(btn.title));
+""")
+    failed += ar_probe('ocrmenu2', 'text recognition right-click menu: a clipboard picture adds a third entry that reads it directly with the crop step off', 'index', '1000x780',
+                       '<script>window.__SEED_SETTINGS__ = { ui_flags: { ocrCropFirst: false } };</script>\n', r"""
+    await bootReady();
+    const btn = document.getElementById('ocr-btn');
+    const pop = document.querySelector('.ocr-menu-pop');
+    const items = () => [...pop.querySelectorAll('button[role="menuitem"]')].filter((b) => !b.classList.contains('hidden'));
+    const CLIP = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    RESULTS.get_clipboard_image = () => CLIP;
+    RESULTS.ocr_image_data = () => ({ text: 'clipboard words', lang: 'en-US' });
+    window.__SMOKE_ARGS__ = [];
+    btn.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }));
+    await sleep(300);
+    const labels = items().map((b) => b.textContent.trim());
+    if (labels.join('|') !== 'From a screenshot|From a file…|From the clipboard') errs.push('ocrmenu2: entries are ' + JSON.stringify(labels));
+    else {
+      document.getElementById('ocr-menu-clip').click();
+      await until(() => callsFor('ocr_image_data').length > 0, 40);
+      const call = callsFor('ocr_image_data')[0];
+      if (!call || call.dataUrl !== CLIP) errs.push('ocrmenu2: ocr_image_data got ' + JSON.stringify(call && call.dataUrl));
+      if (call && !('lang' in call)) errs.push('ocrmenu2: the recognition settings were not passed');
+      await sleep(300);
+      if (visible(pop)) errs.push('ocrmenu2: the menu stayed open');
+      if (document.getElementById('ocr-result-text').value !== 'clipboard words') errs.push('ocrmenu2: result is ' + JSON.stringify(document.getElementById('ocr-result-text').value));
+    }
+    document.getElementById('ocr-modal-close').click();
+    await sleep(200);
+    // A failing read is told through the OCR error toast, not left silent.
+    RESULTS.ocr_image_data = () => { throw 'ocr-no-language'; };
+    btn.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }));
+    await sleep(300);
+    document.getElementById('ocr-menu-clip').click();
+    await sleep(500);
+    const toastEl = document.getElementById('toast');
+    if (!toastEl || /^ocr-no-language/.test(toastEl.textContent.trim()) || !toastEl.textContent.trim()) errs.push('ocrmenu2: a failed read gave no readable notice: ' + JSON.stringify(toastEl && toastEl.textContent));
+    // No picture on the clipboard: the entry is gone again.
+    RESULTS.get_clipboard_image = () => null;
+    btn.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }));
+    await sleep(300);
+    if (items().length !== 2) errs.push('ocrmenu2: ' + items().length + ' entries after the clipboard was emptied');
+""")
+    failed += ar_probe('filectx1', 'attach file right-click: a clipboard picture opens the picture dialog, an empty clipboard opens the file picker without a notice', 'index', '1000x780', '', r"""
+    await bootReady();
+    const btn = document.getElementById('file-btn');
+    const ctx = () => btn.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }));
+    const toastEl = document.getElementById('toast');
+    RESULTS.get_clipboard_image = () => 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    window.__SMOKE_ARGS__ = [];
+    ctx();
+    await sleep(500);
+    if (callsFor('pick_file_path').length) errs.push('filectx1: a clipboard picture still opened the file picker');
+    if (!visible(document.getElementById('modal'))) errs.push('filectx1: the clipboard picture did not open the dialog');
+    document.getElementById('modal-cancel').click();
+    await sleep(300);
+    RESULTS.get_clipboard_image = () => null;
+    window.__SMOKE_ARGS__ = [];
+    ctx();
+    await until(() => callsFor('pick_file_path').length > 0, 40);
+    await sleep(300);
+    if (callsFor('pick_file_path').length !== 1) errs.push('filectx1: the empty clipboard made ' + callsFor('pick_file_path').length + ' picker calls');
+    if (visible(toastEl) && toastEl.textContent.trim()) errs.push('filectx1: a notice appeared: ' + JSON.stringify(toastEl.textContent));
+    if (!/Right-click: from the clipboard, else pick a file/.test(btn.title)) errs.push('filectx1: tooltip is ' + JSON.stringify(btn.title));
+""")
     failed += ar_probe('ocrpick', 'text recognition from a file: the picker is limited to image files', 'index', '1000x780', '', r"""
     await bootReady();
     const btn = document.getElementById('ocr-btn');
     if (!btn) { errs.push('ocrpick: fixture: no ocr button'); }
     else {
       btn.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }));
+      await until(() => visible(document.getElementById('ocr-menu-file').parentElement), 40);
+      document.getElementById('ocr-menu-file').click();
       await until(() => callsFor('pick_file_path').length > 0, 40);
       const a = callsFor('pick_file_path')[0];
       if (!a) errs.push('ocrpick: the picker was not opened');

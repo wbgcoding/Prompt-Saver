@@ -314,7 +314,7 @@ export const HELP_EN = [
       "Click the camera icon.",
       "Drag a region, or click a window to capture it whole.",
       "The screenshot editor opens: save the shot as a file or a tile there, or just close it and paste.",
-      "Right-click the camera icon and choose \"Manage screenshots…\" to browse, open, copy or delete the screenshots you saved.",
+      "Right-click the camera icon to take a screenshot from its menu, or choose \"Manage screenshots…\" to browse, open, copy or delete the screenshots you saved.",
     ],
     whatHappens:
       "The app's own windows are hidden for the moment of capture so they never end up in the shot. The result reaches the clipboard immediately; saving it as a tile or file is a separate, optional step. Saving into the screenshots folder never replaces an existing file; it takes the next free name.",
@@ -365,7 +365,7 @@ export const HELP_EN = [
       "Two optional global hotkeys and the tray menu can also stop or pause it.",
       "A window recording over all screens or the current screen gets a button that switches its target without starting over.",
       "Stopping shows the result with Save, Video editor, Show in Explorer and Discard; More… holds As tile, Save as…, Copy and the save folder.",
-      "Right-click the record button and choose \"Manage recordings…\" to browse, play, export or delete your recordings.",
+      "Right-click the record button to start or stop a recording, or choose \"Manage recordings…\" to browse, play, export or delete your recordings.",
     ],
     whatHappens:
       "The recording is always written as MP4 (H.264); the quality steps Small, High and Lossless trade file size for detail. A format setting can convert it afterward to WebM, AVI or GIF (GIF: at most 30 seconds, no sound). Every format other than MP4, and Lossless, needs ffmpeg. The app offers to download it when needed. System audio and microphone record into separate tracks; the microphone track stays silent until you add it in the video editor. An unplugged microphone only ends its own track. Edit opens the video editor; closing the dialog without saving or copying discards the clip. Drag the bar anywhere; it is never part of the video. If the recorded window closes, the recording stops and keeps what it has. \"Manage recordings…\" opens the recordings manager: a preview tile per recording, sorting, filters and search by name. A click shows a recording large and playable, with buttons to edit, copy, export or delete. Deleted files wait in \"Recently discarded\" for a while. Unused recordings are deleted after 90 days by default (0 keeps them forever). The optional keys overlay records key names and times, typed letters included, and skips a password field only when Windows reports it; for a recording with confidential input, turn on \"Shortcuts only\".",
@@ -405,7 +405,7 @@ export const HELP_EN = [
     id: "ocr",
     whatItIs: "Pulls text out of a screenshot or an image file using Windows' own on-device recognizer. It runs fully offline and nothing leaves the machine.",
     howTo: [
-      "From the input bar: click the OCR button {icon:ocr} to recognize text in a screenshot, or right-click it to pick an existing image file.",
+      "From the input bar: click the OCR button {icon:ocr} to recognize text in a screenshot, or right-click it to read an image file or the picture on the clipboard.",
       "Review the result, then copy it or insert it directly.",
     ],
     whatHappens:

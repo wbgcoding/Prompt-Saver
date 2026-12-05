@@ -324,6 +324,8 @@ SECTION = """\
       if (document.querySelector('.tab-menu:not(.hidden)')) out.errors.push('OCR button click opened a menu');
       window.__SMOKE_ARGS__.length = 0;
       ocrBtn.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      await sleep(250);
+      document.getElementById('ocr-menu-file').click();
       await sleep(150);
       const ctxCalls = window.__SMOKE_ARGS__.map(([cmd]) => cmd);
       if (!ctxCalls.includes('pick_file_path')) out.errors.push('OCR button right-click did not open the file picker: ' + JSON.stringify(ctxCalls));

@@ -315,7 +315,7 @@ export const HELP_DE = [
       "Auf das Kamerasymbol klicken.",
       "Einen Bereich ziehen oder ein Fenster anklicken, um es ganz zu erfassen.",
       "Der Screenshot-Editor öffnet sich: dort die Aufnahme als Datei oder Kachel speichern, oder ihn einfach schließen und einfügen.",
-      "Rechtsklick auf das Kamerasymbol und „Screenshots verwalten…“ wählen, um gespeicherte Screenshots zu durchsuchen, zu öffnen, zu kopieren oder zu löschen.",
+      "Rechtsklick auf das Kamerasymbol: Screenshot aufnehmen oder mit „Screenshots verwalten…“ gespeicherte Screenshots öffnen, kopieren oder löschen.",
     ],
     whatHappens:
       "Die eigenen Fenster der App werden für den Moment der Aufnahme ausgeblendet, sodass sie nie im Bild landen. Das Ergebnis erreicht sofort die Zwischenablage; das Speichern als Kachel oder Datei ist ein separater, optionaler Schritt. Beim Speichern im Screenshots-Ordner wird nie eine vorhandene Datei ersetzt; die Aufnahme bekommt den nächsten freien Namen.",
@@ -367,7 +367,7 @@ export const HELP_DE = [
       "Zwei optionale globale Tastenkürzel und das Infobereich-Menü können die Aufnahme ebenfalls stoppen oder pausieren.",
       "Eine Fensteraufnahme über alle Bildschirme oder den aktuellen Bildschirm bekommt einen Button, der das Ziel wechselt, ohne neu zu beginnen.",
       "Nach dem Stopp: Speichern, Video-Editor, Im Explorer zeigen, Verwerfen; unter Mehr… Als Kachel, Speichern unter…, Kopieren, Speicherordner.",
-      "Rechtsklick auf den Aufnahme-Button und „Aufnahmen verwalten…“ wählen, um Aufnahmen zu durchsuchen, abzuspielen, zu exportieren oder zu löschen.",
+      "Rechtsklick auf den Aufnahme-Button: Aufnahme starten oder beenden, oder mit „Aufnahmen verwalten…“ Aufnahmen abspielen, exportieren oder löschen.",
     ],
     whatHappens:
       "Aufgenommen wird immer MP4 (H.264); die Qualitätsstufen Klein, Hoch und Verlustfrei tauschen Dateigröße gegen Bildschärfe. Ein Format-Feld kann das Ergebnis danach in WebM, AVI oder GIF umwandeln (GIF: höchstens 30 Sekunden, kein Ton). Jedes Format außer MP4 sowie Verlustfrei braucht ffmpeg. Bei Bedarf bietet dir die App den Download an. Systemton und Mikrofon landen in getrennten Spuren; die Mikrofonspur bleibt stumm, bis du sie im Video-Editor dazunimmst. Ein abgezogenes Mikrofon beendet nur seine eigene Spur. Bearbeiten öffnet den Video-Editor; wer den Dialog ohne Speichern oder Kopieren schließt, verwirft den Clip. Die Leiste lässt sich überallhin ziehen, folgt dann nicht mehr dem Fenster und ist nie Teil des Videos. Schließt sich das aufgenommene Fenster, stoppt die Aufnahme und behält, was sie hat. „Aufnahmen verwalten…“ öffnet den Aufnahmen-Manager: eine Vorschau-Kachel pro Aufnahme, Sortierung, Filter und Namenssuche. Ein Klick zeigt die Aufnahme groß und spielbar, mit Buttons zum Bearbeiten, Kopieren, Exportieren und Löschen. Gelöschte Dateien warten eine Zeit lang unter „Kürzlich verworfen“. Nicht verwendete Aufnahmen werden standardmäßig nach 90 Tagen gelöscht (0 behält sie für immer). Die optionale Tastenanzeige zeichnet Tastennamen und Zeiten auf, auch getippte Buchstaben, und lässt ein Passwortfeld nur aus, wenn Windows es meldet; bei vertraulichen Eingaben „Nur Tastenkürzel“ einschalten.",
@@ -411,7 +411,7 @@ export const HELP_DE = [
     id: "ocr",
     whatItIs: "Liest mit der geräteeigenen Erkennung von Windows Text aus einem Screenshot oder einer Bilddatei. Das läuft vollständig offline und nichts verlässt das Gerät.",
     howTo: [
-      "Über die Eingabeleiste: ein Klick auf den OCR-Button {icon:ocr} erkennt Text in einem Screenshot, ein Rechtsklick darauf wählt eine vorhandene Bilddatei.",
+      "Ein Klick auf den OCR-Button {icon:ocr} liest einen Screenshot, ein Rechtsklick eine Bilddatei oder das Bild in der Zwischenablage.",
       "Das Ergebnis prüfen und anschließend kopieren oder direkt einfügen.",
     ],
     whatHappens:

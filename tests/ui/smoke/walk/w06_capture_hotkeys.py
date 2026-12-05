@@ -130,12 +130,12 @@ SECTION = """\
         out.errors.push('417: right-clicking the screenshot button did not open the open-in-editor menu');
       } else if (!document.getElementById('manage-recordings-item')?.classList.contains('hidden')) {
         out.errors.push('60: the screenshot button menu shows the Manage recordings entry');
-      } else if (!(openEditPop.querySelector('button').textContent || '').trim()) {
+      } else if (!(document.getElementById('open-editor-pop-item').textContent || '').trim()) {
         out.errors.push('417: the open-in-editor menu entry has no label');
       } else {
         window.__SMOKE_CALLS__ = [];
         window.__SMOKE_ARGS__ = [];
-        openEditPop.querySelector('button').click();
+        document.getElementById('open-editor-pop-item').click();
         await sleep(200);
         if (!window.__SMOKE_CALLS__.includes('pick_media_file_path')) {
           out.errors.push('417: choosing the menu entry did not offer a file picker');

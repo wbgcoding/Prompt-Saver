@@ -22,9 +22,9 @@ export function bindCapture() {
   const events = {};
   const onControl = (id, type, handler) => { controls[`${id}:${type}`] = handler; };
   const onCapture = (name, handler) => { events[name] = handler; };
-  onControl("snip-btn", "click", () => {
-    invoke("open_snip").catch((err) => errToast(err));
-  });
+  // The left click and the first entry of the right-click menu run the same function.
+  const takeScreenshot = () => invoke("open_snip").catch((err) => errToast(err));
+  onControl("snip-btn", "click", takeScreenshot);
 
   // Pipette: the same frozen-desktop overlay in colour-pick mode. The result is a clipboard
   // value only; no prompt is created and nothing enters the history.
@@ -35,12 +35,12 @@ export function bindCapture() {
   // Screen recording: the same overlay in record-target mode. The backend resolves the pick
   // into a window, monitor or region and notifies us with "recorder-target-picked"; a short
   // countdown (0 = none) then precedes the capture.
-  onControl("record-btn", "click", async () => {
-    const btn = $("record-btn");
+  const recordBtnActive = () => $("record-btn").classList.contains("is-recording") || $("record-btn").classList.contains("is-paused");
+  const startOrStopRecording = async () => {
     // A glowing button stops the running recording instead of trying to start a second one.
     // recording_status confirms a session is still live first, so a stale glow (a missed event)
     // falls through to open_recorder like normal.
-    if (btn.classList.contains("is-recording") || btn.classList.contains("is-paused")) {
+    if (recordBtnActive()) {
       const status = await invoke("recording_status").catch(() => null);
       if (status) {
         // The control bar's own poll notices the session is gone and hides itself; nothing here has
@@ -51,7 +51,8 @@ export function bindCapture() {
       setRecordBtnState("idle");
     }
     invoke("open_recorder").catch((err) => errToast(err));
-  });
+  };
+  onControl("record-btn", "click", startOrStopRecording);
 
   // A right-click on either composer button opens a small menu: edit an existing file, and on
   // the record button also the camera and the recordings manager, on the screenshot button the
@@ -61,6 +62,9 @@ export function bindCapture() {
   openEditorPop.className = "ctx open-editor-pop hidden";
   openEditorPop.setAttribute("role", "menu");
   openEditorPop.innerHTML =
+    // Screenshot and record menus only: does what a left click on the button does.
+    '<button type="button" role="menuitem" id="capture-now-item" class="hidden"></button>' +
+    '<div class="ctx-sep hidden" id="capture-now-sep" role="separator"></div>' +
     '<button type="button" role="menuitem" id="open-editor-pop-item"></button>' +
     // A camera-only entry on the same popover, shown only when cameraRecord is on.
     '<button type="button" role="menuitem" id="camera-menu-item" class="hidden"></button>' +
@@ -75,8 +79,15 @@ export function bindCapture() {
   // path is set only when the menu is opened for a known attachment (the library's
   // right-click); left empty it lets the user pick a file.
   let openEditorPopPath = "";
-  function openOpenEditorPopAt(anchorEl, path, showCamera, showManage, showManageShots) {
+  // The capture action the first entry runs while the menu is open ("shot" or "record").
+  let openEditorPopCapture = "";
+  function openOpenEditorPopAt(anchorEl, path, { capture = "", showCamera = false, showManage = false, showManageShots = false } = {}) {
     openEditorPopPath = path || "";
+    openEditorPopCapture = capture;
+    const nowItem = openEditorPop.querySelector("#capture-now-item");
+    nowItem.classList.toggle("hidden", !capture);
+    openEditorPop.querySelector("#capture-now-sep").classList.toggle("hidden", !capture);
+    if (capture) nowItem.textContent = t(capture === "shot" ? "captureShotNow" : recordBtnActive() ? "captureRecStop" : "captureRecStart");
     openEditorPop.querySelector("#open-editor-pop-item").textContent = t("openFileInEditor");
     const camItem = openEditorPop.querySelector("#camera-menu-item");
     camItem.classList.toggle("hidden", !showCamera);
@@ -87,8 +98,33 @@ export function bindCapture() {
     const shotsItem = openEditorPop.querySelector("#manage-screenshots-item");
     shotsItem.classList.toggle("hidden", !showManageShots);
     if (showManageShots) shotsItem.textContent = t("manageScreenshotsItem");
+    closeOcrMenu();
     placePopover(openEditorPop, anchorEl.getBoundingClientRect());
+    focusOpenEditorPop();
   }
+  // Arrow keys, Home and End walk the visible entries of a menu; the first entry has focus on open.
+  function bindMenuArrows(pop) {
+    const entries = () => [...pop.querySelectorAll('button[role="menuitem"]:not(.hidden)')];
+    pop.addEventListener("keydown", (e) => {
+      if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+      const items = entries();
+      if (!items.length) return;
+      e.preventDefault();
+      const at = items.indexOf(document.activeElement);
+      const next = e.key === "Home" ? 0 : e.key === "End" ? items.length - 1
+        : e.key === "ArrowDown" ? (at < 0 ? 0 : (at + 1) % items.length)
+        : (at < 0 ? items.length - 1 : (at - 1 + items.length) % items.length);
+      items[next].focus();
+    });
+    return () => entries()[0]?.focus({ preventScroll: true });
+  }
+  const focusOpenEditorPop = bindMenuArrows(openEditorPop);
+  openEditorPop.querySelector("#capture-now-item").addEventListener("click", () => {
+    const kind = openEditorPopCapture;
+    closeOpenEditorPop();
+    if (kind === "shot") takeScreenshot();
+    else if (kind === "record") startOrStopRecording();
+  });
   openEditorPop.querySelector("#open-editor-pop-item").addEventListener("click", () => {
     const path = openEditorPopPath;
     closeOpenEditorPop();
@@ -108,11 +144,11 @@ export function bindCapture() {
   });
   onControl("snip-btn", "contextmenu", (e) => {
     e.preventDefault();
-    openOpenEditorPopAt($("snip-btn"), undefined, false, false, true);
+    openOpenEditorPopAt($("snip-btn"), undefined, { capture: "shot", showManageShots: true });
   });
   onControl("record-btn", "contextmenu", (e) => {
     e.preventDefault();
-    openOpenEditorPopAt($("record-btn"), undefined, optFlag("cameraRecord"), true);
+    openOpenEditorPopAt($("record-btn"), undefined, { capture: "record", showCamera: optFlag("cameraRecord"), showManage: true });
   });
   // The answers open_file_in_editor gives for a file the editors cannot take.
   function openFileErrToast(err) {
@@ -1011,14 +1047,15 @@ export function bindCapture() {
   }
   // (b) standalone composer button: a click recognizes text in a screenshot taken right now, a
   // right-click in an image file picked from disk.
-  onControl("ocr-btn", "click", async () => {
+  // The left click and the first entry of the right-click menu run the same function.
+  const ocrFromScreenshot = async () => {
     // Arms the next capture for OCR instead of a normal save; the backend resets this when the
     // session ends (capture or cancel).
     await invoke("set_snip_mode", { mode: "ocr" }).catch(() => {});
     invoke("open_snip").catch((err) => errToast(err));
-  });
-  onControl("ocr-btn", "contextmenu", async (e) => {
-    e.preventDefault();
+  };
+  onControl("ocr-btn", "click", ocrFromScreenshot);
+  async function ocrFromFile() {
     const path = await withDialog(() => invoke("pick_file_path", { imagesOnly: true, filterLabel: t("pickFilterImages") }));
     if (!path) return;
     // With the crop step on, the picture opens in the crop view first and only the chosen area is
@@ -1028,6 +1065,47 @@ export function bindCapture() {
       showOcrResult(await invoke("ocr_image", { path, ...ocrSettings() }));
       recordToolUsage("ocr");
     } catch (err) { ocrErrToast(err); }
+  }
+  async function ocrFromClipboardImage(dataUrl) {
+    if (flag("ocrCropFirst")) { await openOcrCropOnDataUrl(dataUrl); return; }
+    try {
+      showOcrResult(await invoke("ocr_image_data", { dataUrl, ...ocrSettings() }));
+      recordToolUsage("ocr");
+    } catch (err) { ocrErrToast(err); }
+  }
+  // Right-click on the OCR button: read a screenshot, an image file or, when the clipboard holds
+  // a picture, that picture. Built like the open-in-editor menu.
+  const ocrMenuPop = document.createElement("div");
+  ocrMenuPop.className = "ctx ocr-menu-pop hidden";
+  ocrMenuPop.setAttribute("role", "menu");
+  ocrMenuPop.innerHTML =
+    '<button type="button" role="menuitem" id="ocr-menu-shot"></button>' +
+    '<button type="button" role="menuitem" id="ocr-menu-file"></button>' +
+    '<button type="button" role="menuitem" id="ocr-menu-clip" class="hidden"></button>';
+  document.body.appendChild(ocrMenuPop);
+  function closeOcrMenu() { ocrMenuPop.classList.add("hidden"); }
+  const focusOcrMenu = bindMenuArrows(ocrMenuPop);
+  // The clipboard picture seen when the menu opened; the entry reads exactly this one.
+  let ocrMenuClipImage = "";
+  ocrMenuPop.querySelector("#ocr-menu-shot").addEventListener("click", () => { closeOcrMenu(); ocrFromScreenshot(); });
+  ocrMenuPop.querySelector("#ocr-menu-file").addEventListener("click", () => { closeOcrMenu(); ocrFromFile(); });
+  ocrMenuPop.querySelector("#ocr-menu-clip").addEventListener("click", () => {
+    const dataUrl = ocrMenuClipImage;
+    closeOcrMenu();
+    if (dataUrl) ocrFromClipboardImage(dataUrl);
+  });
+  onControl("ocr-btn", "contextmenu", async (e) => {
+    e.preventDefault();
+    const img = await invoke("get_clipboard_image").catch(() => "");
+    ocrMenuClipImage = typeof img === "string" ? img : "";
+    ocrMenuPop.querySelector("#ocr-menu-shot").textContent = t("ocrMenuShot");
+    ocrMenuPop.querySelector("#ocr-menu-file").textContent = t("ocrMenuFile");
+    const clipItem = ocrMenuPop.querySelector("#ocr-menu-clip");
+    clipItem.classList.toggle("hidden", !ocrMenuClipImage);
+    if (ocrMenuClipImage) clipItem.textContent = t("ocrMenuClip");
+    closeOpenEditorPop();
+    placePopover(ocrMenuPop, $("ocr-btn").getBoundingClientRect());
+    focusOcrMenu();
   });
   async function openOcrCropView(path) {
     let res;
@@ -1038,9 +1116,13 @@ export function bindCapture() {
       return;
     }
     if (res.kind !== "image") { toast(t("openFileNotMedia")); return; }
+    await openOcrCropOnDataUrl(res.data_url);
+  }
+  // The crop view for text recognition: only the chosen area of the picture is read.
+  async function openOcrCropOnDataUrl(dataUrl) {
     // A new session replaces an open editor like any other new image does (asking about edits).
     if (snipEditState().active && !(await snipEditRequestClose({ replacing: true }))) return;
-    snipEditOpen(res.data_url, {
+    snipEditOpen(dataUrl, {
       mode: "ocr",
       actions: {
         ocr: (url) => invoke("ocr_image_data", { dataUrl: url, ...ocrSettings() })
@@ -1070,13 +1152,14 @@ export function bindCapture() {
   function suspend() {
     if (recCountdownTimer) cancelRecCountdown();
     closeOpenEditorPop();
+    closeOcrMenu();
     closePickHistoryPop();
     closeRecMorePop();
     closeOcrModal();
     if (!$("batch-export-modal").classList.contains("hidden")) $("batch-export-cancel").click();
   }
   return {
-    controls, events, openEditorPop, closeOpenEditorPop, openExternalFileInEditor,
+    controls, events, openEditorPop, closeOpenEditorPop, ocrMenuPop, closeOcrMenu, openExternalFileInEditor,
     openRequestedEditImage, closeRecMorePop, closeRecModal, suspend, syncRecordBtnFromStatus,
     openScreenshotManager, openVideoCleanup, openVideoEditor,
   };

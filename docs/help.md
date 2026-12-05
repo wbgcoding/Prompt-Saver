@@ -335,7 +335,7 @@ The screenshot tool captures part or all of the screen into a new tile.
 1. Click the camera icon.
 2. Drag a region, or click a window to capture it whole.
 3. The screenshot editor opens: save the shot as a file or a tile there, or just close it and paste.
-4. Right-click the camera icon and choose "Manage screenshots…" to browse, open, copy or delete the screenshots you saved.
+4. Right-click the camera icon to take a screenshot from its menu, or choose "Manage screenshots…" to browse, open, copy or delete the screenshots you saved.
 
 The app's own windows are hidden for the moment of capture so they never end up in the shot. The result reaches the clipboard immediately; saving it as a tile or file is a separate, optional step. Saving into the screenshots folder never replaces an existing file; it takes the next free name.
 
@@ -393,7 +393,7 @@ Records a window, a monitor, or a dragged region as a video, next to the screens
 4. Two optional global hotkeys and the tray menu can also stop or pause it.
 5. A window recording over all screens or the current screen gets a button that switches its target without starting over.
 6. Stopping shows the result with Save, Video editor, Show in Explorer and Discard; More… holds As tile, Save as…, Copy and the save folder.
-7. Right-click the record button and choose "Manage recordings…" to browse, play, export or delete your recordings.
+7. Right-click the record button to start or stop a recording, or choose "Manage recordings…" to browse, play, export or delete your recordings.
 
 The recording is always written as MP4 (H.264); the quality steps Small, High and Lossless trade file size for detail. A format setting can convert it afterward to WebM, AVI or GIF (GIF: at most 30 seconds, no sound). Every format other than MP4, and Lossless, needs ffmpeg. The app offers to download it when needed. System audio and microphone record into separate tracks; the microphone track stays silent until you add it in the video editor. An unplugged microphone only ends its own track. Edit opens the video editor; closing the dialog without saving or copying discards the clip. Drag the bar anywhere; it is never part of the video. If the recorded window closes, the recording stops and keeps what it has. "Manage recordings…" opens the recordings manager: a preview tile per recording, sorting, filters and search by name. A click shows a recording large and playable, with buttons to edit, copy, export or delete. Deleted files wait in "Recently discarded" for a while. Unused recordings are deleted after 90 days by default (0 keeps them forever). The optional keys overlay records key names and times, typed letters included, and skips a password field only when Windows reports it; for a recording with confidential input, turn on "Shortcuts only".
 
@@ -438,7 +438,7 @@ Nothing is processed until you export: the live preview plays your edits directl
 
 Pulls text out of a screenshot or an image file using Windows' own on-device recognizer. It runs fully offline and nothing leaves the machine.
 
-1. From the input bar: click the OCR button to recognize text in a screenshot, or right-click it to pick an existing image file.
+1. From the input bar: click the OCR button to recognize text in a screenshot, or right-click it to read an image file or the picture on the clipboard.
 2. Review the result, then copy it or insert it directly.
 
 Recognition runs entirely on the device through Windows' own engine. The result dialog can auto-copy the text and join broken lines back into paragraphs, both switchable. A missing language pack opens the same dialog voice input uses; see "Language packs".
@@ -1207,7 +1207,7 @@ Das Screenshot-Tool erfasst einen Teil oder den gesamten Bildschirm direkt in ei
 1. Auf das Kamerasymbol klicken.
 2. Einen Bereich ziehen oder ein Fenster anklicken, um es ganz zu erfassen.
 3. Der Screenshot-Editor öffnet sich: dort die Aufnahme als Datei oder Kachel speichern, oder ihn einfach schließen und einfügen.
-4. Rechtsklick auf das Kamerasymbol und „Screenshots verwalten…“ wählen, um gespeicherte Screenshots zu durchsuchen, zu öffnen, zu kopieren oder zu löschen.
+4. Rechtsklick auf das Kamerasymbol: Screenshot aufnehmen oder mit „Screenshots verwalten…“ gespeicherte Screenshots öffnen, kopieren oder löschen.
 
 Die eigenen Fenster der App werden für den Moment der Aufnahme ausgeblendet, sodass sie nie im Bild landen. Das Ergebnis erreicht sofort die Zwischenablage; das Speichern als Kachel oder Datei ist ein separater, optionaler Schritt. Beim Speichern im Screenshots-Ordner wird nie eine vorhandene Datei ersetzt; die Aufnahme bekommt den nächsten freien Namen.
 
@@ -1266,7 +1266,7 @@ Nimmt ein Fenster, einen Monitor oder einen gezogenen Bereich als Video auf, neb
 5. Zwei optionale globale Tastenkürzel und das Infobereich-Menü können die Aufnahme ebenfalls stoppen oder pausieren.
 6. Eine Fensteraufnahme über alle Bildschirme oder den aktuellen Bildschirm bekommt einen Button, der das Ziel wechselt, ohne neu zu beginnen.
 7. Nach dem Stopp: Speichern, Video-Editor, Im Explorer zeigen, Verwerfen; unter Mehr… Als Kachel, Speichern unter…, Kopieren, Speicherordner.
-8. Rechtsklick auf den Aufnahme-Button und „Aufnahmen verwalten…“ wählen, um Aufnahmen zu durchsuchen, abzuspielen, zu exportieren oder zu löschen.
+8. Rechtsklick auf den Aufnahme-Button: Aufnahme starten oder beenden, oder mit „Aufnahmen verwalten…“ Aufnahmen abspielen, exportieren oder löschen.
 
 Aufgenommen wird immer MP4 (H.264); die Qualitätsstufen Klein, Hoch und Verlustfrei tauschen Dateigröße gegen Bildschärfe. Ein Format-Feld kann das Ergebnis danach in WebM, AVI oder GIF umwandeln (GIF: höchstens 30 Sekunden, kein Ton). Jedes Format außer MP4 sowie Verlustfrei braucht ffmpeg. Bei Bedarf bietet dir die App den Download an. Systemton und Mikrofon landen in getrennten Spuren; die Mikrofonspur bleibt stumm, bis du sie im Video-Editor dazunimmst. Ein abgezogenes Mikrofon beendet nur seine eigene Spur. Bearbeiten öffnet den Video-Editor; wer den Dialog ohne Speichern oder Kopieren schließt, verwirft den Clip. Die Leiste lässt sich überallhin ziehen, folgt dann nicht mehr dem Fenster und ist nie Teil des Videos. Schließt sich das aufgenommene Fenster, stoppt die Aufnahme und behält, was sie hat. „Aufnahmen verwalten…“ öffnet den Aufnahmen-Manager: eine Vorschau-Kachel pro Aufnahme, Sortierung, Filter und Namenssuche. Ein Klick zeigt die Aufnahme groß und spielbar, mit Buttons zum Bearbeiten, Kopieren, Exportieren und Löschen. Gelöschte Dateien warten eine Zeit lang unter „Kürzlich verworfen“. Nicht verwendete Aufnahmen werden standardmäßig nach 90 Tagen gelöscht (0 behält sie für immer). Die optionale Tastenanzeige zeichnet Tastennamen und Zeiten auf, auch getippte Buchstaben, und lässt ein Passwortfeld nur aus, wenn Windows es meldet; bei vertraulichen Eingaben „Nur Tastenkürzel“ einschalten.
 
@@ -1312,7 +1312,7 @@ Bis zum Export wird nichts verarbeitet: Die Live-Vorschau spielt die Bearbeitung
 
 Liest mit der geräteeigenen Erkennung von Windows Text aus einem Screenshot oder einer Bilddatei. Das läuft vollständig offline und nichts verlässt das Gerät.
 
-1. Über die Eingabeleiste: ein Klick auf den OCR-Button erkennt Text in einem Screenshot, ein Rechtsklick darauf wählt eine vorhandene Bilddatei.
+1. Ein Klick auf den OCR-Button liest einen Screenshot, ein Rechtsklick eine Bilddatei oder das Bild in der Zwischenablage.
 2. Das Ergebnis prüfen und anschließend kopieren oder direkt einfügen.
 
 Die Erkennung läuft vollständig auf dem Gerät über die eigene Erkennungs-Engine von Windows. Der Ergebnisdialog kann den Text automatisch kopieren und getrennte Zeilen wieder zu Absätzen verbinden; beides lässt sich separat ein- und ausschalten. Fehlt ein Sprachpaket, öffnet sich derselbe Dialog wie bei der Spracheingabe; siehe „Sprachpakete“.

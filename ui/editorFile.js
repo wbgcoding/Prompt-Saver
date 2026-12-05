@@ -1,5 +1,5 @@
 // Editor attachments: image and file controls, previews and the native dialog guard.
-import { $, convertFileSrc, flag, ICON_FILE, ICON_PDF, invoke, modal, modalState, optFlag, PDF_EXT, t, toast } from "./core.js";
+import { $, convertFileSrc, flag, ICON_FILE, ICON_PDF, invoke, modal, modalState, optFlag, PDF_EXT, t } from "./core.js";
 import { ATTACH_PREVIEW_KB } from "./expertConfig.js";
 import { EXPERT_DROPDOWNS } from "./expertMenuRegistry.js";
 import { promptHotkeysOn, showHotkeyError } from "./hotkeys.js";
@@ -209,16 +209,19 @@ export async function startFileCreate() {
 }
 
 // Right click: take a file from the clipboard (not text); a copied file, or a
-// copied image (screenshot) kept as a new file.
+// copied image (screenshot) kept as a new file. With neither on the clipboard the
+// file dialog opens, as on a left click. The dialog runs after the clipboard step
+// has released the dialog guard, so two dialogs never nest.
 export async function startFileFromClipboard() {
-  await withDialog(async () => {
+  const used = await withDialog(async () => {
     const path = await invoke("get_clipboard_file_path").catch(() => "");
-    if (path) { await openFileCreate(path); return; }
+    if (path) { await openFileCreate(path); return true; }
     const clipImg = await invoke("get_clipboard_image").catch(() => "");
     if (clipImg) {
       openModal({ mode: "image-create", title: t("imageModalTitle"), name: t("filterImage"), image: clipImg, showImage: true, copyImage: true });
-      return;
+      return true;
     }
-    toast(t("noClipboardFile"));
+    return false;
   });
+  if (used === false) await startFileCreate();
 }

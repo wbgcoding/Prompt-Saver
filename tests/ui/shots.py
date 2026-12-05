@@ -71,6 +71,8 @@ c.fillStyle = '#222'; c.font = '16px Segoe UI';
 for (let i = 0; i < 30; i++) c.fillText('Sample text line ' + i + ' 0123456789', 20, 30 + i * 25);
 window.__OPEN_EDIT_RESULT__ = { kind: 'image', data_url: cv.toDataURL('image/png') };
 $('ocr-btn').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+await sleep(300);
+$('ocr-menu-file').click();
 await sleep(900);
 """
 EDITOR_TAGS = (
