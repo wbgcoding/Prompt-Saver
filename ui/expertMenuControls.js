@@ -72,7 +72,7 @@ export function paletteRow() {
     c.addEventListener("click", () => openColorPop(c, hues[i], (hex) => {
       hues[i] = hex;
       paint(hex);
-      savePalette(hues.slice());
+      queuePaletteSave(hues.slice());
     }));
     grid.appendChild(c);
   }
@@ -84,12 +84,35 @@ export function paletteRow() {
     reset.type = "button";
     reset.className = "ghost-btn palette-reset";
     reset.textContent = t("paletteReset");
-    reset.addEventListener("click", () => savePalette(null));
+    reset.addEventListener("click", () => queuePaletteSave(null));
     row.append(grid, reset);
   } else {
     row.append(grid);
   }
   return row;
+}
+
+// A picker drag reports a colour on every pointer move. Saves run one after the other, and a
+// colour that arrives while one runs replaces any waiting one, so a drag costs a few saves
+// (each with its own remap) instead of one per frame, and a slow answer can never put an older
+// palette back over a newer one. Resolves when the queue has drained.
+let paletteSaving = null;
+let paletteQueued; // undefined = nothing waiting, null = reset to defaults
+export function queuePaletteSave(colors) {
+  paletteQueued = colors;
+  if (paletteSaving) return paletteSaving;
+  paletteSaving = (async () => {
+    try {
+      while (paletteQueued !== undefined) {
+        const next = paletteQueued;
+        paletteQueued = undefined;
+        try { await savePalette(next); } catch (e) { errToast(e); }
+      }
+    } finally {
+      paletteSaving = null;
+    }
+  })();
+  return paletteSaving;
 }
 
 // Persist the palette (null = reset to defaults), remap every saved prompt/view

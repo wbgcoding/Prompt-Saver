@@ -13,7 +13,7 @@ import { EXPERT_NOTICES, noticeRow, noticeActionRow, actionRow } from "./expertN
 import { EXPERT_DEFS, EXPERT_DROPDOWNS, EXPERT_LABEL_KEYS, EXPERT_PATHS, applyFlags, applyValues } from "./expertMenuRegistry.js";
 import { adoptFfmpegButton, afterFlagWrite, afterValueWrite, dropdownRow, ffmpegBtn, ffmpegBtnProxy, flagRow, selectRow, valueRow } from "./expertMenuRows.js";
 import { EXPERT_COLORS, assignBannerFront, assignFfmpegAvailable, assignSyncStatusAsked, bannerFront, pathRow, syncBannerStack } from "./expertMenuLive.js";
-import { assignExpertOnlyChanged, assignExpertQuery, assignExpertTab, colorRow, expertCollapsedSet, expertOnlyChanged, expertQuery, expertShownChanged, expertTab, foreignHitRow, isRowChanged, keepChangedRow, paletteRow, savePalette, syncOnlyChangedChip, toggleExpertGroup } from "./expertMenuControls.js";
+import { assignExpertOnlyChanged, assignExpertQuery, assignExpertTab, colorRow, expertCollapsedSet, expertOnlyChanged, expertQuery, expertShownChanged, expertTab, foreignHitRow, isRowChanged, keepChangedRow, paletteRow, queuePaletteSave, syncOnlyChangedChip, toggleExpertGroup } from "./expertMenuControls.js";
 export let expertResetTimer = null;
 // the full width for its track, and anything with children must stay a full row so
 // its subtree reads as one block.
@@ -374,7 +374,7 @@ export async function resetExpertGroup(group, changed, count) {
   // One at a time: a path reset may ask a question (the old sync folder), which must be answered
   // before the done toast claims the category is back to its defaults.
   for (const key of changed.paths) await EXPERT_PATHS[key].onReset?.();
-  if (changed.palette) await savePalette(null); // does its own remap + refresh
+  if (changed.palette) await queuePaletteSave(null); // does its own remap + refresh
   // Batched once for the whole category instead of per key: same reasoning as
   // onResetExpert()'s own full-reset refresh below.
   applyFlags();

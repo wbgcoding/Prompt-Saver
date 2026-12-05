@@ -1,5 +1,6 @@
-"""Focus probes of the main window (run through smoke_test.py --only logic_focus, one boot each): the tag
-manager hands focus back to its button and a rebuild of the expert menu keeps keyboard focus on its twin control."""
+"""Focus and save-order probes of the main window (run from logic.py, one boot each): the tag
+manager hands focus back to its button, a rebuild of the expert menu keeps keyboard focus on its
+twin control, and a drag across the palette picker saves in order."""
 
 # The tag manager is a dialog like about and trash: it remembers its opener and gives focus back.
 TAG_FOCUS_PROBE = """
@@ -83,9 +84,62 @@ EXPERT_FOCUS_PROBE = """
     }
 """
 
+# A drag across the palette picker saves one colour change at a time and ends on the last colour.
+PALETTE_PROBE = """
+    // palette-drag:
+    {
+      const core = await import('./core.js');
+      $('gear').click();
+      await sleep(200);
+      $('expert-open').click();
+      await sleep(300);
+      const tabs = () => [...document.querySelectorAll('#expert-tabs-bar .expert-tab')];
+      let swatch = null;
+      for (let i = 0; i < tabs().length && !swatch; i++) {
+        tabs()[i].click();
+        await sleep(120);
+        swatch = document.querySelector('#expert-flags .palette-swatch');
+      }
+      if (!swatch) throw new Error('palette-drag: no palette row on any tab');
+      const start = core.COLORS[1];
+      window.__STUB_DELAY_MS__ = { set_ui_text: 12, remap_colors: 8, get_state: 30 };
+      const before = argsOf('set_ui_text').length;
+      swatch.click();
+      await sleep(50);
+      const pop = document.querySelector('.color-pop:not(.hidden)');
+      if (!pop) throw new Error('palette-drag: the colour popover did not open');
+      const hue = pop.querySelector('.cp-hue');
+      const PICKS = 30;
+      for (let i = 0; i < PICKS; i++) {
+        hue.value = String(20 + i * 9);
+        hue.dispatchEvent(new Event('input', { bubbles: true }));
+        await sleep(3);
+      }
+      const want = pop.querySelector('.cp-hex').value.toLowerCase();
+      await sleep(1500);
+      window.__STUB_DELAY_MS__ = {};
+      const saves = argsOf('set_ui_text').slice(before).map((c) => c[1]).filter((a) => a.key === 'palette');
+      if (saves.length >= PICKS / 2) errs.push('palette-drag: ' + PICKS + ' picks made ' + saves.length + ' saves, not coalesced');
+      const stored = JSON.parse(saves[saves.length - 1].value)[0].toLowerCase();
+      if (stored !== want) errs.push('palette-drag: the last save holds ' + stored + ', the last pick was ' + want);
+      const live = core.COLORS[1].toLowerCase();
+      if (live !== want) errs.push('palette-drag: the live palette ends on ' + live + ', the last pick was ' + want);
+      const shown = document.querySelector('#expert-flags .palette-swatch');
+      if (shown && (shown.title || '').toLowerCase() !== want) errs.push('palette-drag: the swatch shows ' + shown.title + ', the last pick was ' + want);
+      const state = await window.__TAURI__.core.invoke('get_state');
+      const inStore = JSON.parse(state.settings.ui_texts.palette)[0].toLowerCase();
+      if (inStore !== want) errs.push('palette-drag: the store holds ' + inStore + ', the last pick was ' + want);
+      // The colour of the prompts follows the chain of remaps from the first colour to the last.
+      let at = start.toLowerCase();
+      for (const call of argsOf('remap_colors').map((c) => c[1])) for (const [from, to] of call.pairs) if (from.toLowerCase() === at) at = to.toLowerCase();
+      if (at !== want) errs.push('palette-drag: the remap chain takes ' + start + ' to ' + at + ', not to ' + want);
+    }
+"""
+
 PROBES = (
     ("tagmgr-focus", TAG_FOCUS_PROBE),
     ("expert-focus", EXPERT_FOCUS_PROBE),
+    ("palette-drag", PALETTE_PROBE),
 )
 
 
