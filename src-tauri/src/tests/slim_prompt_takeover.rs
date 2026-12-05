@@ -242,3 +242,25 @@ fn takeover_counts_a_trashed_prompt_as_a_real_one() {
     store.settings.example_prompt_ids = vec!["own".to_string()];
     assert!(takeover_store_empty(&store), "a trashed seeded example does not");
 }
+
+// The prompt-updated event reaches every window: it carries the revision of the picture, never
+// the picture, and the revision equals the one a grid refresh reports for the same prompt.
+#[test]
+fn update_payload_has_no_image_but_the_revision() {
+    let mut p = prompt_with_image();
+    p.image_text = "invoice total due friday".into();
+    let payload = update_payload(p.clone());
+    assert!(payload.prompt.image.is_empty());
+    assert!(payload.has_image);
+    assert_eq!(payload.image_rev, SlimPrompt::from(&p).image_rev);
+    let json = serde_json::to_value(&payload).unwrap();
+    assert_eq!(json["image"], "", "the event must not carry the picture: {json}");
+    assert_eq!(json["has_image"], true);
+    assert_eq!(json["id"], serde_json::Value::String(p.id.clone()), "the prompt fields stay at the top level");
+    assert!(!json.to_string().contains("invoice"), "the picture text must not leak: {json}");
+    let mut bare = p.clone();
+    bare.image = String::new();
+    let none = update_payload(bare);
+    assert!(!none.has_image);
+    assert_eq!(none.image_rev, 0);
+}

@@ -49,6 +49,8 @@ let menuOpen = false;
 let dragOutOn = false, dragOutMod = dragOutModKey();
 let foldersOn = false; // pill folders; applyPrefs turns it on unless the setting says off
 let pText = "", pFile = "", pVariants = [];
+let pImage = "", pImageRev = null; // the picture shown and the revision it belongs to (null = unknown)
+let updateSeq = 0; // the newest "prompt-updated" event wins over a slower image fetch
 const dragOutHeld = (e) => dragOutOn && e[dragOutMod] === true;
 
 // Rotating prompt: "next entry" badge. A pill window holds one prompt, so a single cached
@@ -450,6 +452,7 @@ setInterval(() => {
 }, STALL_POLL_MS);
 
 function applyPrompt(p) {
+  pImage = p.image || "";
   label.textContent = p.name;
   pill.title = p.name;
   const iconKind = !p.image && p.icon_path ? mediaKind(p.icon_path) : "";
@@ -996,15 +999,34 @@ window.addEventListener("mousemove", (e) => {
 window.addEventListener("mouseup", () => { if (resizing) endResize(); });
 
 // Refresh pill when the prompt is edited in the main window.
-listen("prompt-updated", (e) => {
+// The event never carries the picture (it goes to every window): it names whether the prompt has
+// one (`has_image`) and its revision (`image_rev`). A pill whose picture is still that revision
+// keeps it, any other fetches it once. A payload without `has_image` is a whole prompt: used as is.
+async function withUpdateImage(p) {
+  if (p.has_image === undefined) { pImageRev = null; return p; }
+  if (!p.has_image) { pImageRev = 0; return { ...p, image: "" }; }
+  if (p.image_rev !== pImageRev) {
+    try {
+      pImage = await invoke("prompt_image", { id: promptId });
+      pImageRev = p.image_rev;
+    } catch (_) { /* keep the picture on screen; the next edit tries again */ }
+  }
+  return { ...p, image: pImage };
+}
+listen("prompt-updated", async (e) => {
   const p = e.payload;
   if (!p || p.id !== promptId) return;
-  if (!p.secret) { applyPrompt(p); return; }
+  const seq = ++updateSeq;
+  if (!p.secret) {
+    const whole = await withUpdateImage(p);
+    if (seq === updateSeq) applyPrompt(whole);
+    return;
+  }
   // The event carries the stored (sealed) text of a confidential entry: the pill reloads it
   // opened, and keeps its current text when the vault is locked.
   invoke("get_prompt", { id: promptId })
-    .then((plain) => { if (plain) applyPrompt(plain); })
-    .catch(() => applyPrompt({ ...p, text: pText, variants: pVariants, caption: "" }));
+    .then((plain) => { if (plain && seq === updateSeq) { pImageRev = p.image_rev ?? null; applyPrompt(plain); } })
+    .catch(() => { if (seq === updateSeq) applyPrompt({ ...p, image: pImage, text: pText, variants: pVariants, caption: "" }); });
 });
 // This pill's own rotation pointer moved (any window may have copied it). A pushed event is
 // fresher than any in-flight peek; bump rotateReq so a slow earlier primeRotateBadge() peek
