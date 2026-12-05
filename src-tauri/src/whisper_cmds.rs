@@ -184,6 +184,13 @@ pub(crate) fn init_test_hooks() {
     TEST_HOOKS.store(std::env::var(TEST_HOOKS_ENV).is_ok_and(|v| v == "1"), Ordering::SeqCst);
 }
 
+// A UNC or device path (\\server\share, //server/share, \\?\...): the file hook reads local
+// files only, so opening it can never send the account's credentials to another machine.
+pub(crate) fn is_network_or_device_path(path: &str) -> bool {
+    let b = path.as_bytes();
+    b.len() >= 2 && matches!(b[0], b'\\' | b'/') && matches!(b[1], b'\\' | b'/')
+}
+
 pub(crate) fn require_test_hooks(on: bool) -> Result<(), String> {
     if on {
         Ok(())
@@ -197,6 +204,9 @@ pub(crate) fn require_test_hooks(on: bool) -> Result<(), String> {
 #[tauri::command(async)]
 pub(crate) fn whisper_transcribe_file(path: String, model: Option<String>, lang: Option<String>) -> Result<Vec<String>, String> {
     require_test_hooks(TEST_HOOKS.load(Ordering::SeqCst))?;
+    if is_network_or_device_path(&path) {
+        return Err("wav-not-local".to_string());
+    }
     #[cfg(feature = "whisper")]
     {
         let dir = whisper_dir().ok_or_else(|| "no per-user folder".to_string())?;

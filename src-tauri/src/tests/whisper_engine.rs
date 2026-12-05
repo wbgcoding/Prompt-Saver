@@ -844,6 +844,17 @@ fn the_test_hooks_refuse_without_the_start_up_variable() {
 }
 
 #[test]
+fn the_file_hook_treats_unc_and_device_paths_as_not_local() {
+    use crate::whisper_cmds::is_network_or_device_path;
+    for p in [r"\\server\share\a.wav", "//server/share/a.wav", r"\\?\C:\a.wav", r"\/server\a.wav"] {
+        assert!(is_network_or_device_path(p), "{p}");
+    }
+    for p in [r"C:\Users\Public\example\a.wav", "a.wav", r"\a.wav", "/a.wav", ""] {
+        assert!(!is_network_or_device_path(p), "{p}");
+    }
+}
+
+#[test]
 fn an_armed_download_arrives_damaged_once_and_the_hash_rejects_it() {
     use std::io::{Cursor, Read};
     let body: Vec<u8> = (0..5000u32).map(|i| (i % 251) as u8).collect();
