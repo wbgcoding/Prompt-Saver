@@ -25,6 +25,8 @@ pub(crate) struct SyncState {
     /// clock: lock path -> (text, time). Their age counts from here, not from the file date.
     pub(crate) lock_sighted: Mutex<HashMap<String, (String, u64)>>,
     pub(crate) health: Mutex<SyncHealth>,
+    /// When each folder last had its full per-file stat round, per purpose (`sync_full_stat_due`).
+    pub(crate) full_stat: Mutex<HashMap<String, std::time::Instant>>,
     /// True from the start of the app until the first poll has read the folder: a write before
     /// that would put a library that may be older than the folder over the folder's text.
     pub(crate) booting: std::sync::atomic::AtomicBool,
@@ -123,15 +125,80 @@ pub(crate) fn sync_scan_decision(prev: Option<SyncSeen>, now: SyncStamp) -> Sync
     }
 }
 
-pub(crate) fn sync_stamp_of(path: &Path) -> Option<SyncStamp> {
-    let meta = fs::metadata(path).ok()?;
+pub(crate) fn sync_stamp_from_meta(meta: &fs::Metadata) -> SyncStamp {
     let mtime_ns = meta
         .modified()
         .ok()
         .and_then(|m| m.duration_since(UNIX_EPOCH).ok())
         .map(|d| d.as_nanos())
         .unwrap_or(0);
-    Some(SyncStamp { mtime_ns, len: meta.len() })
+    SyncStamp { mtime_ns, len: meta.len() }
+}
+
+// The file's own metadata, read through a handle on the file itself: the one source that is
+// current even while another program holds the file open.
+pub(crate) fn sync_stamp_of(path: &Path) -> Option<SyncStamp> {
+    #[cfg(test)]
+    STAMP_STATS.with(|c| c.set(c.get() + 1));
+    fs::metadata(path).ok().map(|m| sync_stamp_from_meta(&m))
+}
+
+// How many files this thread stat-ed itself (a test counts them to prove a pass did not).
+#[cfg(test)]
+thread_local! {
+    pub(crate) static STAMP_STATS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+// How long the stamps of a directory listing are believed on their own. A listing comes with
+// every entry's size and date for free, but Windows refreshes those lazily for a file another
+// program has open (an editor, a cloud client), so a listing alone can show an old stamp for a
+// changed file. Every this many seconds each file is therefore stat-ed itself, whatever the
+// listing says.
+pub(crate) const SYNC_FULL_STAT_SECS: u64 = 30;
+
+// True when the folder `dir` is due its full per-file stat round for `kind` (one clock per
+// kind and folder); the clock restarts when it says true.
+pub(crate) fn sync_full_stat_due(kind: &str, dir: &Path) -> bool {
+    let key = format!("{kind}\u{1}{}", dir.to_string_lossy());
+    let now = std::time::Instant::now();
+    let mut clocks = sync_state().full_stat.lock().unwrap_or_else(|e| e.into_inner());
+    match clocks.get(&key) {
+        Some(at) if now.duration_since(*at) < std::time::Duration::from_secs(SYNC_FULL_STAT_SECS) => false,
+        _ => {
+            clocks.insert(key, now);
+            true
+        }
+    }
+}
+
+// One read of a folder: every entry's name (lower-cased: the folders are on Windows) with the
+// stamp the listing carried. An entry the listing cannot vouch for (a link, a failed read)
+// has no stamp and is always stat-ed itself.
+pub(crate) struct SyncListing {
+    entries: HashMap<String, Option<SyncStamp>>,
+}
+
+impl SyncListing {
+    pub(crate) fn read(dir: &Path) -> Option<SyncListing> {
+        let mut entries = HashMap::new();
+        for e in fs::read_dir(dir).ok()?.flatten() {
+            let stamp = match e.file_type() {
+                Ok(t) if !t.is_symlink() => e.metadata().ok().map(|m| sync_stamp_from_meta(&m)),
+                _ => None,
+            };
+            entries.insert(e.file_name().to_string_lossy().to_lowercase(), stamp);
+        }
+        Some(SyncListing { entries })
+    }
+
+    pub(crate) fn contains(&self, name: &str) -> bool {
+        self.entries.contains_key(&name.to_lowercase())
+    }
+
+    // What the listing says about `name`: None when it is not listed or carries no stamp.
+    pub(crate) fn stamp(&self, name: &str) -> Option<SyncStamp> {
+        self.entries.get(&name.to_lowercase()).copied().flatten()
+    }
 }
 
 pub(crate) type SyncSeenMap = HashMap<String, SyncSeen>;
@@ -212,8 +279,14 @@ pub(crate) fn sync_content_hash(content: &str) -> u64 {
 }
 
 // True when `path` is known to already hold the content with this hash.
+#[cfg(test)]
 pub(crate) fn sync_file_known_current(path: &Path, hash: u64) -> bool {
-    let Some(now) = sync_stamp_of(path) else { return false };
+    sync_file_known_current_at(path, hash, sync_stamp_of(path))
+}
+
+// The same with the file's stamp already in hand (from a folder listing or a stat of its own).
+pub(crate) fn sync_file_known_current_at(path: &Path, hash: u64, now: Option<SyncStamp>) -> bool {
+    let Some(now) = now else { return false };
     sync_written_lock().get(&sync_seen_key(path)).is_some_and(|(h, stamp)| *h == hash && *stamp == now)
 }
 

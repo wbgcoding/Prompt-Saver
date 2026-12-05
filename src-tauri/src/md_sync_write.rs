@@ -175,6 +175,38 @@ pub(crate) fn sync_write_dir_checked(dir: &Path, prompts: &[Prompt], settings: &
         return prompts.iter().filter(|p| sync_eligible(p)).count().max(1);
     }
     sync_write_agents_md(&dir);
+    // One read of the folder tells every file's stamp, instead of one stat per prompt. Every
+    // SYNC_FULL_STAT_SECS the files are stat-ed one by one anyway (see SYNC_FULL_STAT_SECS).
+    let listing = SyncListing::read(&dir);
+    let full = sync_full_stat_due("write", &dir);
+    sync_write_dir_listed(&dir, prompts, settings, is_live, listing.as_ref(), full)
+}
+
+// A file's stamp for the "is it already current" question: its own stat on a full round or
+// when the listing has no stamp for it, else the listing's. A listing stamp that is stale
+// (an editor holds the file open) can only make the writer skip a file whose render did not
+// change; the poll reads what the editor saved. It never makes the writer write over one:
+// a changed render never matches the remembered hash, and then the file is read and compared.
+fn sync_write_stamp(path: &Path, name: &str, listing: Option<&SyncListing>, full: bool) -> Option<SyncStamp> {
+    if !full {
+        if let Some(stamp) = listing.and_then(|l| l.stamp(name)) {
+            return Some(stamp);
+        }
+    }
+    sync_stamp_of(path)
+}
+
+// `listing` is the folder as one directory read showed it just before (None: it could not be
+// read); `full` forces a stat of every file itself.
+pub(crate) fn sync_write_dir_listed(
+    dir: &Path,
+    prompts: &[Prompt],
+    settings: &Settings,
+    is_live: &dyn Fn(&str) -> bool,
+    listing: Option<&SyncListing>,
+    full: bool,
+) -> usize {
+    let dir = dir.to_path_buf();
     let mut failed = 0usize;
     let mut wanted: std::collections::HashSet<String> = std::collections::HashSet::new();
     for p in prompts {
@@ -186,7 +218,7 @@ pub(crate) fn sync_write_dir_checked(dir: &Path, prompts: &[Prompt], settings: &
         let placement = sync_placement_for(p, settings);
         let content = prompt_to_md(p, &placement);
         let hash = sync_content_hash(&content);
-        if sync_file_known_current(&path, hash) {
+        if sync_file_known_current_at(&path, hash, sync_write_stamp(&path, &filename, listing, full)) {
             sync_synced_note(&path, hash);
             sync_known_note(&path);
             wanted.insert(filename);
@@ -314,10 +346,93 @@ pub(crate) fn sync_write_dir_checked(dir: &Path, prompts: &[Prompt], settings: &
         wanted.insert(filename);
     }
     sync_sweep_orphans_checked(&dir, &wanted, is_live);
-    // Entries for files that are gone (deleted prompts, swept orphans) go too.
-    sync_written_lock().retain(|key, _| Path::new(key).exists());
-    sync_synced_lock().retain(|key, _| Path::new(key).exists());
+    // Entries for files that are gone (deleted prompts, swept orphans) go too. A file of this
+    // folder is looked up in a fresh listing (the files written above are in it); any other
+    // folder's entry (the one left behind by a folder switch) is asked of the disk.
+    let after = SyncListing::read(&dir);
+    let still_there = |key: &str| {
+        let path = Path::new(key);
+        match (&after, path.parent() == Some(dir.as_path()), path.file_name()) {
+            (Some(l), true, Some(name)) => l.contains(&name.to_string_lossy()),
+            _ => path.exists(),
+        }
+    };
+    sync_written_lock().retain(|key, _| still_there(key));
+    sync_synced_lock().retain(|key, _| still_there(key));
     failed
+}
+
+// The library as the folder writer needs it: every prompt, every field, except the picture
+// (`image`, `image_text`). A Markdown file never carries picture bytes, and a library of
+// thousands of screenshots is hundreds of megabytes to copy while the store lock is held.
+// Every field is named here, so a field added to `Prompt` does not compile until it is placed.
+pub(crate) fn sync_slim_prompts(prompts: &[Prompt]) -> Vec<Prompt> {
+    prompts.iter().map(sync_slim_prompt).collect()
+}
+
+fn sync_slim_prompt(p: &Prompt) -> Prompt {
+    let Prompt {
+        id,
+        name,
+        text,
+        color,
+        image: _,
+        show_image,
+        copy_image,
+        file_path,
+        pdf_page,
+        icon_path,
+        caption,
+        caption_size,
+        font,
+        font_size,
+        favorite,
+        tags,
+        notes,
+        hotkey,
+        hotkey_paste,
+        trashed_at,
+        variants,
+        rotate_mode,
+        rotate_auto,
+        media_duration_ms,
+        media_width,
+        media_height,
+        media_size_bytes,
+        image_text: _,
+        secret,
+    } = p;
+    Prompt {
+        id: id.clone(),
+        name: name.clone(),
+        text: text.clone(),
+        color: color.clone(),
+        image: String::new(),
+        show_image: *show_image,
+        copy_image: *copy_image,
+        file_path: file_path.clone(),
+        pdf_page: *pdf_page,
+        icon_path: icon_path.clone(),
+        caption: caption.clone(),
+        caption_size: *caption_size,
+        font: font.clone(),
+        font_size: *font_size,
+        favorite: *favorite,
+        tags: tags.clone(),
+        notes: notes.clone(),
+        hotkey: hotkey.clone(),
+        hotkey_paste: hotkey_paste.clone(),
+        trashed_at: *trashed_at,
+        variants: variants.clone(),
+        rotate_mode: rotate_mode.clone(),
+        rotate_auto: *rotate_auto,
+        media_duration_ms: *media_duration_ms,
+        media_width: *media_width,
+        media_height: *media_height,
+        media_size_bytes: *media_size_bytes,
+        image_text: String::new(),
+        secret: *secret,
+    }
 }
 
 // A file holding a prompt of this feature (our header), whatever its text says. Anything else
@@ -388,7 +503,7 @@ pub(crate) fn spawn_sync_write_all(app: &AppHandle, store: &Store) {
                 if !sync_enabled(&store.settings) {
                     None // disabled since this was queued - nothing to write
                 } else {
-                    Some((store.prompts.clone(), store.settings.clone()))
+                    Some((sync_slim_prompts(&store.prompts), store.settings.clone()))
                 }
             };
             if let Some((prompts, settings)) = job {
@@ -473,7 +588,7 @@ pub(crate) fn sync_flush_on_exit(app: &AppHandle) {
         if !sync_enabled(&store.settings) {
             return;
         }
-        (store.prompts.clone(), store.settings.clone())
+        (sync_slim_prompts(&store.prompts), store.settings.clone())
     };
     let (tx, rx) = std::sync::mpsc::channel();
     let app2 = app.clone();

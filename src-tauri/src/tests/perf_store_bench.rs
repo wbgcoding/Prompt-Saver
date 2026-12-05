@@ -1,0 +1,146 @@
+// Timing probes for the store hot paths. Not part of the ordinary run (`#[ignore]`):
+//   cargo test --lib perf_store_ -- --ignored --nocapture --test-threads=1
+// The corpus matches the perf corpus shape: 10% of the rows carry a ~400 KB image data URL, the
+// text is ~120 words, and the rows are sealed with the real DPAPI.
+use super::*;
+
+fn bench_rows() -> usize {
+    std::env::var("PS_BENCH_ROWS").ok().and_then(|v| v.parse().ok()).unwrap_or(10_000)
+}
+
+fn bench_image(seed: u64) -> String {
+    let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+    let bytes: Vec<u8> = (0..300_000)
+        .map(|_| {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            (x >> 24) as u8
+        })
+        .collect();
+    format!("data:image/png;base64,{}", base64_encode(&bytes))
+}
+
+pub(super) fn bench_corpus(n: usize) -> Vec<Prompt> {
+    let words = "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau";
+    let text = std::iter::repeat_n(words, 6).collect::<Vec<_>>().join(" ");
+    let images: Vec<String> = (0..4).map(bench_image).collect();
+    (0..n)
+        .map(|i| Prompt {
+            id: format!("id{i:06}"),
+            name: format!("Prompt {i}"),
+            text: format!("{text} {i}"),
+            tags: vec!["bench".into(), format!("t{}", i % 17)],
+            image: if i % 10 == 0 { images[(i / 10) % 4].clone() } else { String::new() },
+            ..Default::default()
+        })
+        .collect()
+}
+
+fn ms(since: Instant) -> f64 {
+    since.elapsed().as_secs_f64() * 1000.0
+}
+
+#[test]
+#[ignore = "timing probe, run by hand"]
+fn perf_store_save_and_load() {
+    let n = bench_rows();
+    let mut prompts = bench_corpus(n);
+    let mut conn = row_test_db();
+    let mut written = WrittenRows::new();
+
+    let t = Instant::now();
+    db_write_prompts(&mut conn, &prompts, &mut written).unwrap();
+    println!("PERF rows={n} first full write (seal all): {:.0} ms", ms(t));
+
+    // A save that changes nothing: what every save pays for the rows it does not touch.
+    let t = Instant::now();
+    db_write_prompts(&mut conn, &prompts, &mut written).unwrap();
+    println!("PERF rows={n} save, nothing changed: {:.1} ms", ms(t));
+
+    prompts[5].name = "Edited".into();
+    let t = Instant::now();
+    db_write_prompts(&mut conn, &prompts, &mut written).unwrap();
+    println!("PERF rows={n} save, one text-only row edited: {:.1} ms", ms(t));
+
+    // Load (the startup path): unseal + parse + seed the row map.
+    let t = Instant::now();
+    let mut loaded = WrittenRows::new();
+    let (rows, _settings, _plain, failures, _unreadable) = db_load(&conn, &mut loaded);
+    println!("PERF rows={n} db_load: {:.0} ms (rows {}, failures {failures})", ms(t), rows.len());
+
+    // After a load, a save with no change must not rewrite anything.
+    let before = stored_rows(&conn, "prompts");
+    let t = Instant::now();
+    db_write_prompts(&mut conn, &rows, &mut loaded).unwrap();
+    println!("PERF rows={n} first save after load, nothing changed: {:.1} ms", ms(t));
+    let after = stored_rows(&conn, "prompts");
+    let rewritten = before.iter().zip(after.iter()).filter(|(b, a)| b.2 != a.2).count();
+    println!("PERF rows={n} rows rewritten by that save: {rewritten}");
+}
+
+fn bench_files() -> usize {
+    std::env::var("PS_BENCH_FILES").ok().and_then(|v| v.parse().ok()).unwrap_or(10_000)
+}
+
+// The poll's stat pass over a folder of n files that were all handled already (the idle state
+// the app sits in while the feature is on).
+#[test]
+#[ignore = "timing probe, run by hand"]
+fn perf_store_sync_scan() {
+    let n = bench_files();
+    let dir = sync_tmp_dir("perf-scan");
+    for i in 0..n {
+        write_ours(&dir, &format!("p{i:06}.md"), "text");
+    }
+    let (first, ..) = sync_scan_folder(&dir).unwrap();
+    assert!(first.is_empty());
+    let (to_read, files, _) = sync_scan_folder(&dir).unwrap();
+    assert_eq!((to_read.len(), files), (n, n));
+    for r in &to_read {
+        sync_seen_lock().insert(r.key.clone(), SyncSeen { stamp: r.stamp, handled: true, hash: 0 });
+    }
+    let mut best = f64::MAX;
+    for _ in 0..5 {
+        let t = Instant::now();
+        let (to_read, files, _) = sync_scan_folder(&dir).unwrap();
+        best = best.min(ms(t));
+        assert!(to_read.is_empty() && files == n);
+    }
+    println!("PERF files={n} idle sync_scan_folder (best of 5): {best:.1} ms");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+// One save with the folder sync on and nothing outstanding: the writer's pass over every prompt.
+#[test]
+#[ignore = "timing probe, run by hand"]
+fn perf_store_sync_write() {
+    let n = bench_rows();
+    let prompts = bench_corpus(n);
+    let settings = Settings::default();
+    let dir = sync_tmp_dir("perf-write");
+    let t = Instant::now();
+    let failed = sync_write_dir_checked(&dir, &prompts, &settings, &|_| true);
+    println!("PERF rows={n} first folder write (all files created): {:.0} ms (failed {failed})", ms(t));
+    // A stamp younger than the trust window is not trusted, so let the files age first.
+    std::thread::sleep(Duration::from_millis(2500));
+    let t = Instant::now();
+    sync_write_dir_checked(&dir, &prompts, &settings, &|_| true);
+    println!("PERF rows={n} second folder write (compares and notes every file): {:.0} ms", ms(t));
+    let mut best = f64::MAX;
+    for _ in 0..3 {
+        let t = Instant::now();
+        let failed = sync_write_dir_checked(&dir, &prompts, &settings, &|_| true);
+        best = best.min(ms(t));
+        assert_eq!(failed, 0);
+    }
+    println!("PERF rows={n} steady folder write, nothing changed (best of 3): {best:.1} ms");
+    let t = Instant::now();
+    let copy = bench_sync_snapshot(&prompts);
+    println!("PERF rows={n} library snapshot for the writer queue: {:.1} ms ({} rows)", ms(t), copy.len());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+fn bench_sync_snapshot(prompts: &[Prompt]) -> Vec<Prompt> {
+    sync_slim_prompts(prompts)
+}

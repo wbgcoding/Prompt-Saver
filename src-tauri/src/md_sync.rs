@@ -356,7 +356,7 @@ pub(crate) fn set_sync_dir_core(
             return Err("save-failed".to_string());
         }
         let enabled = sync_enabled(&store.settings);
-        let snapshot = enabled.then(|| (store.prompts.clone(), store.settings.clone()));
+        let snapshot = enabled.then(|| (sync_slim_prompts(&store.prompts), store.settings.clone()));
         (old, dir_of(&store.settings), enabled, snapshot)
     };
     let failures = match snapshot {

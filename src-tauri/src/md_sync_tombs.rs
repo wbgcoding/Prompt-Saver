@@ -94,18 +94,14 @@ pub(super) enum TombWrite {
     RemovalFailed,
 }
 
-// The tombstones in the folder: (prompt id, path, content).
-pub(super) fn sync_tombs_in(dir: &Path) -> Vec<(String, PathBuf, String)> {
-    let Ok(entries) = fs::read_dir(dir) else { return Vec::new() };
+// The tombstones among the given delete marker files: (prompt id, path, content). The poll's
+// directory read names the files, so the folder is not listed a second time.
+pub(crate) fn sync_tombs_from(files: &[PathBuf]) -> Vec<(String, PathBuf, String)> {
     let mut out = Vec::new();
-    for e in entries.flatten() {
-        let path = e.path();
-        if path.extension().and_then(|x| x.to_str()) != Some("deleted") {
-            continue;
-        }
+    for path in files {
         let Some(stem) = path.file_stem().and_then(|x| x.to_str()).filter(|s| sync_safe_id(s)).map(str::to_string) else { continue };
-        if let Some(content) = sync_tomb_read(&path) {
-            out.push((stem, path, content));
+        if let Some(content) = sync_tomb_read(path) {
+            out.push((stem, path.clone(), content));
         }
     }
     out

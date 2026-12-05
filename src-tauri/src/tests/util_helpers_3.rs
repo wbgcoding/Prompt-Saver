@@ -552,11 +552,24 @@ fn the_marker_path_the_store_makes_is_recognised_as_a_marker() {
 }
 
 #[test]
-fn row_hash_is_stable_per_text_and_never_the_stale_value() {
-    assert_eq!(row_hash("{\"a\":1}"), row_hash("{\"a\":1}"));
-    assert_ne!(row_hash("{\"a\":1}"), row_hash("{\"a\":2}"));
-    assert_ne!(row_hash(""), STALE_ROW_HASH);
-    assert_ne!(row_hash("x"), 0);
+fn row_signature_is_stable_per_content_and_never_the_stale_value() {
+    let a = test_prompt("a");
+    assert_eq!(row_signature(&a), row_signature(&a.clone()));
+    let b = Prompt { name: "other".into(), ..a.clone() };
+    assert_ne!(row_signature(&a), row_signature(&b));
+    assert_ne!(row_signature(&Prompt::default()), STALE_ROW_HASH);
+    // Fields that run together must not collide: "ab" + "" against "a" + "b".
+    let x = Prompt { name: "ab".into(), text: String::new(), ..a.clone() };
+    let y = Prompt { name: "a".into(), text: "b".into(), ..a.clone() };
+    assert_ne!(row_signature(&x), row_signature(&y));
+    // A long text takes the other hashing path: a single changed byte anywhere still shows.
+    let long = Prompt { text: "x".repeat(10_000), ..a.clone() };
+    for at in [0, 31, 32, 5_000, 9_999] {
+        let mut bytes = long.text.clone().into_bytes();
+        bytes[at] = b'y';
+        let edited = Prompt { text: String::from_utf8(bytes).unwrap(), ..a.clone() };
+        assert_ne!(row_signature(&long), row_signature(&edited), "byte {at}");
+    }
 }
 
 #[test]

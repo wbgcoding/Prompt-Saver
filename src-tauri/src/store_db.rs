@@ -217,12 +217,96 @@ pub(crate) fn row_key(table: &str, id: &str) -> String {
     format!("{table}\u{1}{id}")
 }
 
-pub(crate) fn row_hash(json: &str) -> u64 {
+// A 64-bit hash of a row's content, taken from the fields themselves: no json is printed to get it.
+// The map entry for a row says "the row with this id in that table holds this content", and
+// content is exactly the fields, so two prompts with equal fields hash alike however they were
+// stored. The destructuring names every field: adding one to Prompt does not compile until it
+// is hashed here too, which is what keeps a new field from being skipped by a save.
+pub(crate) fn row_signature(p: &Prompt) -> u64 {
     use std::hash::{Hash, Hasher};
+    let Prompt {
+        id,
+        name,
+        text,
+        color,
+        image,
+        show_image,
+        copy_image,
+        file_path,
+        pdf_page,
+        icon_path,
+        caption,
+        caption_size,
+        font,
+        font_size,
+        favorite,
+        tags,
+        notes,
+        hotkey,
+        hotkey_paste,
+        trashed_at,
+        variants,
+        rotate_mode,
+        rotate_auto,
+        media_duration_ms,
+        media_width,
+        media_height,
+        media_size_bytes,
+        image_text,
+        secret,
+    } = p;
     let mut h = std::collections::hash_map::DefaultHasher::new();
-    json.hash(&mut h);
+    for s in [id, name, text, color, image, file_path, icon_path, caption, font, notes, hotkey, hotkey_paste, rotate_mode, image_text]
+    {
+        hash_text(&mut h, s);
+    }
+    for list in [tags, variants] {
+        h.write_usize(list.len());
+        for s in list {
+            hash_text(&mut h, s);
+        }
+    }
+    (*show_image, *copy_image, *favorite, *rotate_auto, *secret).hash(&mut h);
+    (*pdf_page, *caption_size, *font_size, *media_width, *media_height).hash(&mut h);
+    (*trashed_at, *media_duration_ms, *media_size_bytes).hash(&mut h);
     // 0 is reserved for an invalidated entry (STALE_ROW_HASH).
     h.finish().max(1)
+}
+
+// Short text goes through the std hasher; a long one (a picture's data URL runs to hundreds of
+// kilobytes) through fast_hash, which reads it several times quicker. Both look at every byte.
+fn hash_text(h: &mut std::collections::hash_map::DefaultHasher, s: &str) {
+    use std::hash::{Hash, Hasher};
+    if s.len() <= 512 {
+        s.hash(h);
+    } else {
+        h.write_usize(s.len());
+        h.write_u64(fast_hash(s.as_bytes()));
+    }
+}
+
+// Four independent multiply chains over 32-byte blocks. A change in any single 8-byte word
+// always changes its chain (each step is invertible in the word and in the state), so an edit
+// confined to one place cannot go unnoticed; several edits could only cancel by chance, 1 in
+// 2^64 like any 64-bit hash. Not made for adversaries: it only tells two versions of one row apart.
+fn fast_hash(bytes: &[u8]) -> u64 {
+    use std::hash::Hasher;
+    const K: u64 = 0x9E37_79B9_7F4A_7C15;
+    let mut lanes = [K, K.rotate_left(13), K.rotate_left(29), K.rotate_left(47)];
+    let (blocks, rest) = bytes.as_chunks::<32>();
+    for block in blocks {
+        for (i, lane) in lanes.iter_mut().enumerate() {
+            let mut w = [0u8; 8];
+            w.copy_from_slice(&block[i * 8..i * 8 + 8]);
+            *lane = (lane.rotate_left(23) ^ u64::from_le_bytes(w)).wrapping_mul(K);
+        }
+    }
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    for lane in lanes {
+        h.write_u64(lane);
+    }
+    h.write(rest);
+    h.finish()
 }
 
 // Two prompts sharing one id can only be a caller bug; writing them would silently
@@ -233,6 +317,21 @@ pub(crate) fn duplicate_row_id_error(table: &str) -> rusqlite::Error {
         Some(format!("duplicate id in {table}")),
     )
 }
+
+// Test hook: how many rows write_rows turned into json on this thread. A row that did not
+// change must not be among them, which is what the diff-write tests assert.
+#[cfg(test)]
+thread_local! {
+    pub(crate) static ROWS_SERIALIZED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+fn note_row_serialized() {
+    ROWS_SERIALIZED.with(|c| c.set(c.get() + 1));
+}
+
+#[cfg(not(test))]
+fn note_row_serialized() {}
 
 // Bring one table in line with rows, touching as little as possible: deleted rows are
 // removed, changed rows re-sealed and rewritten, moved rows only get their ord corrected.
@@ -279,24 +378,28 @@ pub(crate) fn write_rows(
     let mut upd = tx.prepare(&format!("UPDATE {table} SET ord = ?2, data = ?3 WHERE id = ?1"))?;
     let mut moved = tx.prepare(&format!("UPDATE {table} SET ord = ?2 WHERE id = ?1"))?;
     for (i, p) in rows.iter().enumerate() {
-        let json = serde_json::to_string(p).unwrap_or_default();
-        let hash = row_hash(&json);
+        let sig = row_signature(p);
         let key = row_key(table, &p.id);
         let ord = i as i64;
         match present.get(&p.id) {
-            Some(&cur_ord) if written.get(&key) == Some(&hash) => {
+            Some(&cur_ord) if written.get(&key) == Some(&sig) => {
                 if cur_ord != ord {
                     moved.execute(params![p.id, ord])?;
                 }
             }
-            Some(_) => {
-                upd.execute(params![p.id, ord, enc_str(&json)])?;
-            }
-            None => {
-                ins.execute(params![p.id, ord, enc_str(&json)])?;
+            known => {
+                // Only a row that is new or changed is printed and sealed: the unchanged
+                // majority costs one signature each, and the rest of a save is this branch.
+                let json = serde_json::to_string(p).unwrap_or_default();
+                note_row_serialized();
+                if known.is_some() {
+                    upd.execute(params![p.id, ord, enc_str(&json)])?;
+                } else {
+                    ins.execute(params![p.id, ord, enc_str(&json)])?;
+                }
             }
         }
-        fresh.insert(key, hash);
+        fresh.insert(key, sig);
     }
     Ok(fresh)
 }
@@ -378,9 +481,10 @@ pub(crate) fn db_load_trash(conn: &Connection, written: &mut WrittenRows) -> (Ve
                             match serde_json::from_str::<Prompt>(&dec_str(&data)) {
                                 Ok(p) => {
                                     // An unsealed row gets the stale hash so the next write seals it; the key stays known so a
-                                    // purge still deletes it.
+                                    // purge still deletes it. A sealed one is hashed from its fields, whatever text it was
+                                    // stored as, so a row in an older layout is not rewritten for that alone.
                                     let hash = if encrypted {
-                                        row_hash(&serde_json::to_string(&p).unwrap_or_default())
+                                        row_signature(&p)
                                     } else {
                                         plaintext = true;
                                         STALE_ROW_HASH
@@ -434,9 +538,10 @@ pub(crate) fn db_load(conn: &Connection, written: &mut WrittenRows) -> (Vec<Prom
                             match serde_json::from_str::<Prompt>(&dec_str(&data)) {
                                 Ok(p) => {
                                     // A legacy plaintext row carries the stale hash: it counts as changed and is sealed on
-                                    // the next save, and its key still lets a later delete reach it.
+                                    // the next save, and its key still lets a later delete reach it. A sealed row is hashed
+                                    // from its fields (see db_load_trash).
                                     let hash = if encrypted {
-                                        row_hash(&serde_json::to_string(&p).unwrap_or_default())
+                                        row_signature(&p)
                                     } else {
                                         STALE_ROW_HASH
                                     };

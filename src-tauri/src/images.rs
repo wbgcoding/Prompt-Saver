@@ -594,16 +594,23 @@ pub(crate) async fn missing_files(app: AppHandle, state: State<'_, Db>) -> Resul
     // Snapshot ids + paths under the lock, then stat OUTSIDE it: a slow or dead
     // drive must never block other DB operations behind this polled command.
     let own_dirs = own_storage_dirs(&app, &state);
-    let entries: Vec<(String, String, String)> = {
+    let entries = {
         let g = lock(&state);
-        g.prompts
-            .iter()
-            .map(|p| (p.id.clone(), p.file_path.clone(), p.icon_path.clone()))
-            .collect()
+        missing_file_entries(&g.prompts)
     };
     tauri::async_runtime::spawn_blocking(move || missing_ids(entries, &own_dirs, |p| std::path::Path::new(p).exists()))
         .await
         .map_err(|e| e.to_string())
+}
+
+// (id, file path, icon path) of the prompts that have a file or an icon to look for. Taken
+// before anything is copied: nearly every prompt has neither, and the library can be large.
+pub(crate) fn missing_file_entries(prompts: &[Prompt]) -> Vec<(String, String, String)> {
+    prompts
+        .iter()
+        .filter(|p| !p.file_path.is_empty() || !p.icon_path.is_empty())
+        .map(|p| (p.id.clone(), p.file_path.clone(), p.icon_path.clone()))
+        .collect()
 }
 
 // The ids whose file or icon is gone. A foreign network spelling (a synced prompt can carry one)
