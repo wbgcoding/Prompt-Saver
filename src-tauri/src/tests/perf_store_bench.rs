@@ -212,3 +212,49 @@ fn perf_store_row_stages() {
     let sum: u64 = parsed.iter().map(row_signature).fold(0, |a, h| a ^ h);
     println!("PERF stages row hash: {:.0} ms (xor {sum})", ms(t));
 }
+
+// What a save pays to bring the search index in line after one edit: the old way (every prompt
+// hashed again) against the rows-the-write-touched way. Rows come from the bench corpus; the
+// index is built once, then one prompt is edited per round.
+#[test]
+#[ignore = "timing probe, run by hand"]
+fn perf_store_index_sync() {
+    let n = bench_rows();
+    let mut store = Store {
+        prompts: bench_corpus(n),
+        search_index: Default::default(),
+        trash: Vec::new(),
+        settings: Settings::default(),
+        prompts_locked: false,
+        written: Default::default(),
+    };
+    let t = Instant::now();
+    store.sync_search_index();
+    println!("PERF rows={n} index build (first sync): {:.0} ms", ms(t));
+    let mut conn = row_test_db();
+    let delta = db_write_prompts_delta(&mut conn, &store.prompts, &mut store.written.borrow_mut()).unwrap();
+    assert_eq!(delta.changed.len(), n);
+
+    let mut full = f64::MAX;
+    let mut incremental = f64::MAX;
+    let mut write = f64::MAX;
+    for round in 0..5 {
+        store.prompts[n / 2].text = format!("edited round {round}");
+        let t = Instant::now();
+        store.sync_search_index();
+        full = full.min(ms(t));
+        store.prompts[n / 2].text = format!("edited again {round}");
+        let t = Instant::now();
+        let delta = db_write_prompts_delta(&mut conn, &store.prompts, &mut store.written.borrow_mut()).unwrap();
+        write = write.min(ms(t));
+        assert_eq!(delta.changed, [store.prompts[n / 2].id.clone()]);
+        let t = Instant::now();
+        store.sync_search_index_delta(&delta);
+        incremental = incremental.min(ms(t));
+    }
+    println!("PERF rows={n} index sync after one edit, full re-hash of every prompt (best of 5): {full:.2} ms");
+    println!("PERF rows={n} index sync after one edit, only the written row (best of 5): {incremental:.2} ms");
+    println!("PERF rows={n} write_rows for that edit (best of 5): {write:.1} ms");
+    let hits = store.search_index.borrow().search("again", crate::search_index::SearchOptions::from(&store.settings));
+    assert_eq!(hits.len(), 1);
+}

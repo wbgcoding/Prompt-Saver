@@ -373,6 +373,26 @@ pub(crate) fn write_rows(
     rows: &[Prompt],
     written: &WrittenRows,
 ) -> rusqlite::Result<WrittenRows> {
+    write_rows_delta(tx, table, rows, written).map(|(fresh, _)| fresh)
+}
+
+// What one table write touched, by id: rows that are new or whose signature differs from the one
+// the map held, and rows deleted from the table. The search index syncs from this instead of
+// hashing every prompt again.
+#[derive(Default, Debug, PartialEq, Eq)]
+pub(crate) struct RowDelta {
+    pub(crate) changed: Vec<String>,
+    pub(crate) removed: Vec<String>,
+}
+
+// write_rows plus the delta of the write.
+pub(crate) fn write_rows_delta(
+    tx: &Transaction,
+    table: &str,
+    rows: &[Prompt],
+    written: &WrittenRows,
+) -> rusqlite::Result<(WrittenRows, RowDelta)> {
+    let mut delta = RowDelta::default();
     let sealer = RowSealer::for_conn(tx);
     let mut keep: std::collections::HashSet<&str> = std::collections::HashSet::with_capacity(rows.len());
     for p in rows {
@@ -398,6 +418,7 @@ pub(crate) fn write_rows(
         for id in present.keys() {
             if !keep.contains(id.as_str()) && written.contains_key(&row_key(table, id)) {
                 del.execute(params![id])?;
+                delta.removed.push(id.clone());
             }
         }
     }
@@ -418,6 +439,7 @@ pub(crate) fn write_rows(
             known => {
                 // Only a row that is new or changed is printed and sealed: the unchanged
                 // majority costs one signature each, and the rest of a save is this branch.
+                delta.changed.push(p.id.clone());
                 let json = serde_json::to_string(p).unwrap_or_default();
                 note_row_serialized();
                 if known.is_some() {
@@ -429,7 +451,7 @@ pub(crate) fn write_rows(
         }
         fresh.insert(key, sig);
     }
-    Ok(fresh)
+    Ok((fresh, delta))
 }
 
 // Lists every row currently in `table` as known to this process (stale hash), so
@@ -452,11 +474,16 @@ pub(crate) fn adopt_written_rows(written: &mut WrittenRows, table: &str, fresh: 
 }
 
 pub(crate) fn db_write_prompts(conn: &mut Connection, prompts: &[Prompt], written: &mut WrittenRows) -> rusqlite::Result<()> {
+    db_write_prompts_delta(conn, prompts, written).map(|_| ())
+}
+
+// db_write_prompts that also reports which rows it touched (see RowDelta).
+pub(crate) fn db_write_prompts_delta(conn: &mut Connection, prompts: &[Prompt], written: &mut WrittenRows) -> rusqlite::Result<RowDelta> {
     let tx = conn.transaction()?;
-    let fresh = write_rows(&tx, "prompts", prompts, written)?;
+    let (fresh, delta) = write_rows_delta(&tx, "prompts", prompts, written)?;
     tx.commit()?;
     adopt_written_rows(written, "prompts", fresh);
-    Ok(())
+    Ok(delta)
 }
 
 // Same schema and shape as the prompt half, in its own table. A trashed prompt is simply
@@ -479,13 +506,23 @@ pub(crate) fn db_write_prompts_and_trash(
     trash: &[Prompt],
     written: &mut WrittenRows,
 ) -> rusqlite::Result<()> {
+    db_write_prompts_and_trash_delta(conn, prompts, trash, written).map(|_| ())
+}
+
+// The same, reporting the prompts half's delta (the trash is not searched).
+pub(crate) fn db_write_prompts_and_trash_delta(
+    conn: &mut Connection,
+    prompts: &[Prompt],
+    trash: &[Prompt],
+    written: &mut WrittenRows,
+) -> rusqlite::Result<RowDelta> {
     let tx = conn.transaction()?;
-    let fresh_prompts = write_rows(&tx, "prompts", prompts, written)?;
+    let (fresh_prompts, delta) = write_rows_delta(&tx, "prompts", prompts, written)?;
     let fresh_trash = write_rows(&tx, "trash", trash, written)?;
     tx.commit()?;
     adopt_written_rows(written, "prompts", fresh_prompts);
     adopt_written_rows(written, "trash", fresh_trash);
-    Ok(())
+    Ok(delta)
 }
 
 // written collects what the table was found to hold (see WrittenRows), recorded straight

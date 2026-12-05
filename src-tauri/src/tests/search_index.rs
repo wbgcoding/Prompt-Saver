@@ -153,6 +153,101 @@ fn reconciles_committed_edits_deletes_and_confidential_transitions() {
     assert_eq!(store.trash[0].id, "live");
 }
 
+fn delta_store(prompts: Vec<Prompt>) -> Store {
+    Store {
+        prompts,
+        search_index: Default::default(),
+        trash: Vec::new(),
+        settings: Settings::default(),
+        prompts_locked: false,
+        written: Default::default(),
+    }
+}
+
+fn signatures_hashed() -> usize {
+    crate::search_index::SIGNATURES_COMPUTED.with(|c| c.get())
+}
+
+// A committed save hands the index the rows it wrote and deleted; the index then hashes those and
+// no other prompt, and answers exactly like an index rebuilt from the whole list.
+#[test]
+fn save_delta_updates_only_the_touched_prompts_in_the_index() {
+    let mut conn = super::diff_writes_common::row_test_db();
+    let mut store = delta_store(vec![
+        prompt("a", "Alpha", "gone marker"),
+        prompt("b", "Beta", "old marker"),
+        prompt("c", "Gamma", "steady marker"),
+        prompt("d", "Delta", "other marker"),
+    ]);
+    let search = |store: &Store, q| ids(&store.search_index.borrow().search(q, LITERAL)).into_iter().map(String::from).collect::<Vec<_>>();
+    let save = |conn: &mut rusqlite::Connection, store: &Store| {
+        let delta = crate::db_write_prompts_delta(conn, &store.prompts, &mut store.written.borrow_mut()).unwrap();
+        store.sync_search_index_delta(&delta);
+        delta
+    };
+    // The first save writes every row, so every row is new to the index.
+    store.sync_search_index();
+    let first = save(&mut conn, &store);
+    assert_eq!(first.changed.len(), 4);
+    assert!(first.removed.is_empty());
+
+    // Edited (b), added (e), removed (a): only b and e are hashed.
+    store.prompts[1].text = "new token".into();
+    store.prompts.push(prompt("e", "Epsilon", "added marker"));
+    store.prompts.remove(0);
+    let before = signatures_hashed();
+    let delta = save(&mut conn, &store);
+    assert_eq!(signatures_hashed() - before, 2, "untouched prompts are not hashed again");
+    let mut changed = delta.changed.clone();
+    changed.sort();
+    assert_eq!(changed, ["b", "e"]);
+    assert_eq!(delta.removed, ["a"]);
+    assert!(search(&store, "gone").is_empty(), "the removed prompt left the index");
+    assert!(search(&store, "old marker").is_empty(), "the old words of the edited prompt left");
+    assert_eq!(search(&store, "new tok"), ["b"]);
+    assert_eq!(search(&store, "added"), ["e"]);
+    assert_eq!(search(&store, "steady"), ["c"]);
+
+    // The index equals one built from scratch, positions included.
+    let fresh = delta_store(store.prompts.clone());
+    fresh.sync_search_index();
+    let everything = |s: &Store| s.search_index.borrow().search("", LITERAL).iter().map(|h| h.id.clone()).collect::<Vec<_>>();
+    assert_eq!(everything(&store), everything(&fresh));
+    assert_eq!(search(&store, "marker"), ["d", "e", "c"], "equal scores sort by name");
+
+    // Nothing changed: nothing is hashed.
+    let before = signatures_hashed();
+    let delta = save(&mut conn, &store);
+    assert_eq!(delta, Default::default());
+    assert_eq!(signatures_hashed() - before, 0);
+
+    // A move only refreshes positions: no prompt is hashed, the order follows the list.
+    store.prompts.reverse();
+    let before = signatures_hashed();
+    let delta = save(&mut conn, &store);
+    assert!(delta.changed.is_empty());
+    assert_eq!(signatures_hashed() - before, 0);
+    let fresh = delta_store(store.prompts.clone());
+    fresh.sync_search_index();
+    assert_eq!(everything(&store), everything(&fresh));
+
+    // Confidential and back, each a one-row change.
+    let before = signatures_hashed();
+    store.prompts[0].secret = true;
+    let secret_id = store.prompts[0].id.clone();
+    save(&mut conn, &store);
+    assert!(search(&store, &store.prompts[0].text.clone()).is_empty());
+    assert_eq!(signatures_hashed() - before, 0, "a prompt that left the index is not hashed");
+    store.prompts[0].secret = false;
+    save(&mut conn, &store);
+    assert!(everything(&store).contains(&secret_id));
+
+    // An index that drifted from the list is repaired by the count check.
+    *store.search_index.borrow_mut() = Default::default();
+    store.sync_search_index_delta(&Default::default());
+    assert_eq!(everything(&store).len(), 4);
+}
+
 fn tests_dir() -> std::path::PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests")
 }

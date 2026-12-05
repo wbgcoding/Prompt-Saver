@@ -63,6 +63,11 @@ impl Store {
         self.search_index.borrow_mut().sync(&self.prompts);
     }
 
+    // The sync after a committed save: only the rows that save wrote are hashed again.
+    pub(crate) fn sync_search_index_delta(&self, delta: &crate::store::RowDelta) {
+        self.search_index.borrow_mut().sync_delta(&self.prompts, &delta.changed, &delta.removed);
+    }
+
     // Void everything believed to be on disk, so the next save rewrites every row. The keys stay
     // (only the hashes go), so a row this process knew about is still deletable by the first
     // save. Mandatory wherever the tables change without going through write_rows: a wholesale

@@ -289,7 +289,16 @@ impl Document {
     }
 }
 
+// Test hook: how many prompts were hashed on this thread, so a test can prove that a sync after
+// one edit hashes that prompt and no other.
+#[cfg(test)]
+thread_local! {
+    pub(crate) static SIGNATURES_COMPUTED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 fn signature(p: &Prompt) -> u64 {
+    #[cfg(test)]
+    SIGNATURES_COMPUTED.with(|c| c.set(c.get() + 1));
     let mut hash = DefaultHasher::new();
     (
         &p.name,
@@ -357,6 +366,47 @@ impl SearchIndex {
             .collect();
         for id in removed {
             self.remove(&id);
+        }
+    }
+
+    // The same result as sync(prompts) when the rows named in `changed` and `removed` are the
+    // only ones that differ from the last sync (a committed save reports exactly those). Only
+    // those prompts are hashed; every other prompt just gets its position refreshed. A count
+    // that does not add up (an index that drifted from the list) falls back to the full sync.
+    pub(crate) fn sync_delta(&mut self, prompts: &[Prompt], changed: &[String], removed: &[String]) {
+        for id in removed {
+            if self.slots_by_id.contains_key(id) {
+                self.remove(id);
+            }
+        }
+        let changed: HashSet<&str> = changed.iter().map(String::as_str).collect();
+        let mut live = 0;
+        for (order, p) in prompts.iter().enumerate() {
+            let touched = changed.contains(p.id.as_str());
+            if p.secret {
+                if touched && self.slots_by_id.contains_key(&p.id) {
+                    self.remove(&p.id);
+                }
+                continue;
+            }
+            live += 1;
+            match self.slots_by_id.get(&p.id) {
+                Some(&slot) if !touched => self.documents[slot].as_mut().unwrap().order = order,
+                Some(&slot) => {
+                    let signature = signature(p);
+                    let entry = self.documents[slot].as_mut().unwrap();
+                    if entry.signature == signature {
+                        entry.order = order;
+                    } else {
+                        self.remove(&p.id);
+                        self.insert(Document::new(p, order, signature));
+                    }
+                }
+                None => self.insert(Document::new(p, order, signature(p))),
+            }
+        }
+        if self.slots_by_id.len() != live {
+            self.sync(prompts);
         }
     }
 

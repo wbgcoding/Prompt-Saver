@@ -79,11 +79,11 @@ pub(crate) fn save_prompts(app: &AppHandle, store: &Store) -> bool {
     let prompts = strip_data_dir_prefix(&dir, data_dir_is_demo(app, &dir), &store.prompts);
     // The map only advances on a committed write, so a failed attempt leaves it describing what
     // the rolled-back table holds and the next attempt starts from the same state.
-    let written = persist(app, "prompts", |conn| db_write_prompts(conn, &prompts, &mut store.written.borrow_mut()));
-    if written.is_none() {
+    let written = persist(app, "prompts", |conn| db_write_prompts_delta(conn, &prompts, &mut store.written.borrow_mut()));
+    let Some(delta) = written else {
         return false;
-    }
-    store.sync_search_index();
+    };
+    store.sync_search_index_delta(&delta);
     crate::asset_scope::allow_store_files(app, store);
     spawn_sync_write_all(app, store); // Prompt-folders-as-Markdown: no-op unless the feature is on
     true
@@ -133,12 +133,12 @@ fn write_prompts_and_trash(app: &AppHandle, store: &Store, backoff_ms: &[u64], a
     let prompts = strip_data_dir_prefix(&dir, demo, &store.prompts);
     let trash = strip_data_dir_prefix(&dir, demo, &store.trash);
     let written = persist_all_with(app, &["prompts", "trash"], backoff_ms, announce, |conn| {
-        db_write_prompts_and_trash(conn, &prompts, &trash, &mut store.written.borrow_mut())
+        db_write_prompts_and_trash_delta(conn, &prompts, &trash, &mut store.written.borrow_mut())
     });
-    if written.is_none() {
+    let Some(delta) = written else {
         return false;
-    }
-    store.sync_search_index();
+    };
+    store.sync_search_index_delta(&delta);
     crate::asset_scope::allow_store_files(app, store);
     spawn_sync_write_all(app, store); // Prompt-folders-as-Markdown mirrors prompts, same as save_prompts
     true
