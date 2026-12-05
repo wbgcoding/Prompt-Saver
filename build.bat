@@ -11,7 +11,7 @@ title %APP_NAME% - Build
 rem A double-clicked run (cmd /c, no automation flag) gets a small window that
 rem stays open on an error and closes itself shortly after a success.
 set "INTERACTIVE="
-if not defined PS_NONINTERACTIVE (
+if not defined PS_NONINTERACTIVE if not defined NOPAUSE (
     set "CMDLINE_SEEN=!CMDCMDLINE!"
     if /i not "!CMDLINE_SEEN:/c=!"=="!CMDLINE_SEEN!" set "INTERACTIVE=1"
 )
@@ -207,8 +207,12 @@ rem The installer is copied into dist\ first and both sidecars are made from tha
 rem hash and signature always describe the exact file that gets uploaded. Sidecars left by an
 rem earlier build of the same version are removed first: a failed step then leaves none behind
 rem instead of an old one that no longer matches.
+rem The dist name is "Prompt-Saver-Setup-<version>.exe" (no arch suffix); the version comes from package.json.
 set "DIST_SETUP="
-if defined INSTALLER for %%I in ("%INSTALLER%") do set "DIST_SETUP=%DIST%\%%~nxI"
+set "APP_VERSION="
+for /f "usebackq delims=" %%V in (`node -p "require('./package.json').version"`) do set "APP_VERSION=%%V"
+if defined INSTALLER if not defined APP_VERSION echo [WARN] Could not read the version from package.json - the installer is not copied into dist.
+if defined INSTALLER if defined APP_VERSION set "DIST_SETUP=%DIST%\Prompt-Saver-Setup-!APP_VERSION!.exe"
 if defined DIST_SETUP (
     del /q "!DIST_SETUP!.sha256" "!DIST_SETUP!.sig" 2>nul
     copy /y "%INSTALLER%" "!DIST_SETUP!" >nul
@@ -249,7 +253,9 @@ echo.
 echo ============================================
 echo  DONE
 echo  Portable : %DIST%\%APP_NAME%.exe
-if defined INSTALLER (
+if defined DIST_SETUP (
+    echo  Installer: !DIST_SETUP!
+) else if defined INSTALLER (
     echo  Installer: %INSTALLER%
 ) else (
     echo  [WARN] Installer not found - the bundle step may have failed.

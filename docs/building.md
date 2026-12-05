@@ -13,8 +13,9 @@ build.bat
 ```
 
 This is the canonical build path: it regenerates the app icons, builds both the
-portable exe and the NSIS installer, writes a `.sha256` sidecar next to the
-installer (checked by the in-app updater), and copies everything into `dist/`.
+portable exe and the NSIS installer, copies the installer into `dist/` as
+`Prompt-Saver-Setup-<version>.exe`, writes a `.sha256` and a `.sig` sidecar next to it
+(both checked by the in-app updater), and puts the portable exe there too.
 
 A second run with nothing changed reports "Build is up to date" and exits; `build.bat --force`
 (or `FORCE=1`) rebuilds anyway.
@@ -25,7 +26,8 @@ or manually:
 npm install
 npm run build              # portable exe + NSIS installer
 # -> src-tauri/target/release/prompt-saver.exe
-# -> src-tauri/target/release/bundle/nsis/Prompt Saver_<version>_x64-setup.exe
+# -> src-tauri/target/release/bundle/nsis/Prompt Saver_<version>_x64-setup.exe  (Tauri's own name)
+# -> dist/Prompt-Saver-Setup-<version>.exe  (the name build.bat publishes; the updater looks for it)
 ```
 
 ## Updating the screenshot

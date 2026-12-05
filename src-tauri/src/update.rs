@@ -37,6 +37,26 @@ pub(crate) fn body_text(resp: ureq::http::Response<ureq::Body>) -> Option<String
         .ok()
 }
 
+// The installer among a release's assets: "Prompt-Saver-Setup-<version>.exe" (case-insensitive,
+// sidecars such as ".sha256" do not end in ".exe"). Releases made before that name existed ship
+// "<name>_<version>_x64-setup.exe"; any "-setup.exe" is the fallback.
+pub(crate) fn pick_installer_url(assets: &serde_json::Value) -> Option<String> {
+    let list = assets.as_array()?;
+    let url_of = |want: &dyn Fn(&str) -> bool| {
+        list.iter().find_map(|a| {
+            let name = a["name"].as_str()?.to_ascii_lowercase();
+            if want(&name) {
+                a["browser_download_url"].as_str().map(String::from)
+            } else {
+                None
+            }
+        })
+    };
+    let prefix = format!("{}-setup-", brand::DATA_FOLDER.to_ascii_lowercase());
+    url_of(&|n| n.starts_with(&prefix) && n.ends_with(".exe"))
+        .or_else(|| url_of(&|n| n.ends_with("-setup.exe")))
+}
+
 // Latest release tag, installer asset URL and changelog body. None on any
 // failure (offline, private repo, rate limit): checks never disturb the app.
 pub(crate) fn fetch_latest() -> Option<(String, String, String)> {
@@ -51,14 +71,7 @@ pub(crate) fn fetch_latest() -> Option<(String, String, String)> {
     )?;
     let json: serde_json::Value = serde_json::from_str(&body).ok()?;
     let tag = json["tag_name"].as_str()?.trim_start_matches('v').to_string();
-    let url = json["assets"].as_array()?.iter().find_map(|a| {
-        let name = a["name"].as_str()?;
-        if name.ends_with("-setup.exe") {
-            a["browser_download_url"].as_str().map(String::from)
-        } else {
-            None
-        }
-    })?;
+    let url = pick_installer_url(&json["assets"])?;
     let notes = json["body"].as_str().unwrap_or("").trim().to_string();
     Some((tag, url, notes))
 }

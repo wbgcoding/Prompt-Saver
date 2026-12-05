@@ -236,3 +236,41 @@ fn every_early_exit_of_the_install_goes_through_the_stage_guard() {
     assert!(made < guard && guard < first_file, "the guard exists before the first file is staged");
     assert!(!body.contains("remove_dir_all(&stage)"), "the guard is the only cleanup path");
 }
+
+fn assets(names: &[&str]) -> serde_json::Value {
+    let list: Vec<_> = names
+        .iter()
+        .map(|n| serde_json::json!({ "name": n, "browser_download_url": format!("https://example.test/dl/{n}") }))
+        .collect();
+    serde_json::Value::Array(list)
+}
+
+// The installer is picked by its file name: the current "Prompt-Saver-Setup-<version>.exe" wins,
+// the older "<name>_<version>_x64-setup.exe" is only a fallback for releases made before the rename.
+#[test]
+fn the_installer_pick_takes_the_new_name() {
+    let a = assets(&["prompt-saver.exe", "Prompt-Saver-Setup-3.2.0.exe", "Prompt-Saver-Setup-3.2.0.exe.sha256", "Prompt-Saver-Setup-3.2.0.exe.sig"]);
+    assert_eq!(pick_installer_url(&a).as_deref(), Some("https://example.test/dl/Prompt-Saver-Setup-3.2.0.exe"));
+    let lower = assets(&["prompt-saver-setup-3.2.0.EXE"]);
+    assert_eq!(pick_installer_url(&lower).as_deref(), Some("https://example.test/dl/prompt-saver-setup-3.2.0.EXE"), "case does not matter");
+}
+
+#[test]
+fn the_installer_pick_falls_back_to_the_old_name() {
+    let a = assets(&["prompt-saver.exe", "Prompt Saver_3.1.0_x64-setup.exe", "Prompt Saver_3.1.0_x64-setup.exe.sha256"]);
+    assert_eq!(pick_installer_url(&a).as_deref(), Some("https://example.test/dl/Prompt Saver_3.1.0_x64-setup.exe"));
+}
+
+#[test]
+fn the_installer_pick_prefers_the_new_name_over_the_old_one() {
+    // The old-style file comes first in the list: the new name still wins.
+    let a = assets(&["Prompt Saver_3.2.0_x64-setup.exe", "Prompt-Saver-Setup-3.2.0.exe"]);
+    assert_eq!(pick_installer_url(&a).as_deref(), Some("https://example.test/dl/Prompt-Saver-Setup-3.2.0.exe"));
+}
+
+#[test]
+fn the_installer_pick_ignores_sidecars_and_the_portable_exe() {
+    let a = assets(&["prompt-saver.exe", "Prompt-Saver-Setup-3.2.0.exe.sha256", "Prompt-Saver-Setup-3.2.0.exe.sig", "notes.txt"]);
+    assert_eq!(pick_installer_url(&a), None);
+    assert_eq!(pick_installer_url(&serde_json::json!({})), None, "no asset list");
+}
