@@ -227,7 +227,7 @@ export default {
     voiceWhisperNoModel: "Aún no hay ningún modelo de Whisper descargado. En el menú experto, en Entrada de voz, abre Modelos de Whisper y descarga uno, o vuelve a cambiar el reconocimiento a Windows.",
     voiceEngine: "Reconocimiento",
     voiceEngineWindows: "Windows (en línea)",
-    voiceEngineWhisper: "Whisper (local, offline)",
+    voiceEngineWhisper: "Whisper (local, sin conexión)",
     voiceMic: "Micrófono",
     voiceMicDefault: "Predeterminado de Windows",
     whisperModels: "Modelos de Whisper…",
