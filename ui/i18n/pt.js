@@ -271,7 +271,7 @@ export default {
     tipVoiceInterim: "Mostra o texto reconhecido enquanto fala, substituindo-o quando a frase for definitiva.",
     tipVoicePunct: "Transforma palavras faladas como “vírgula” ou “nova linha” em pontuação e quebras de linha. Diga “literal” antes de uma palavra para escrevê-la como ela é.",
     tipVoiceAutoCaps: "Coloca a próxima palavra em maiúscula logo após um ponto, ponto de interrogação, ponto de exclamação ou quebra de parágrafo que a própria entrada de voz acabou de inserir.",
-    tipVoiceAutoStop: "Termina a sessão por conta própria após alguns segundos de silêncio, em vez de apenas na duração máxima abaixo.",
+    tipVoiceAutoStop: "Termina a sessão por conta própria após um tempo de silêncio, em vez de apenas na duração máxima abaixo.",
     tipVoiceSounds: "Toca um som curto e suave quando o microfone começa a ouvir e outro quando para, para que você saiba sempre se está gravando. Desative, por exemplo, em reuniões.",
     tipVoiceAutoStopSec: "Quantos segundos de silêncio terminam a sessão.",
     tipVoiceMaxMin: "Limite máximo rígido para a duração de uma sessão, por mais ativa que esteja.",

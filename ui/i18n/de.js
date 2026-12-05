@@ -249,7 +249,7 @@ export default {
     tipVoiceInterim: "Zeigt den erkannten Text schon beim Sprechen und ersetzt ihn, sobald der Satz feststeht.",
     tipVoicePunct: "Wandelt gesprochene Wörter wie „Komma“ oder „neue Zeile“ in Satzzeichen und Zeilenumbrüche um. Sag „wörtlich“ vor einem Wort, um es unverändert zu schreiben.",
     tipVoiceAutoCaps: "Schreibt das nächste Wort groß, wenn die Spracheingabe gerade selbst einen Punkt, ein Frage- oder Ausrufezeichen oder einen Absatz gesetzt hat.",
-    tipVoiceAutoStop: "Beendet die Sitzung von selbst nach ein paar Sekunden Stille, statt erst bei der maximalen Länge unten.",
+    tipVoiceAutoStop: "Beendet die Sitzung von selbst nach einer Weile Stille, statt erst bei der maximalen Länge unten.",
     tipVoiceSounds: "Spielt einen kurzen, leisen Ton, sobald das Mikrofon zuhört, und einen zweiten, wenn es aufhört, damit du immer weißt, ob aufgenommen wird. Zum Beispiel für Besprechungen ausschalten.",
     tipVoiceAutoStopSec: "Wie viele Sekunden Stille die Sitzung beenden.",
     tipVoiceMaxMin: "Feste Obergrenze für die Länge einer Sitzung, auch wenn ohne Pause gesprochen wird.",

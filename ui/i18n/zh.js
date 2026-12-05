@@ -271,7 +271,7 @@ export default {
     tipVoiceInterim: "在你说话时显示识别出的文本，一旦句子确定即替换它。",
     tipVoicePunct: "将“逗号”或“换行”等口语单词转换为标点符号和换行符。在单词前说“字面”可将其原样输入。",
     tipVoiceAutoCaps: "在语音输入刚刚插入的句号、问号、感叹号或分段符后，立即将下一个单词首字母大写。",
-    tipVoiceAutoStop: "在几秒钟的静音后自动结束会话，而不是仅在达到下方的最大长度时结束。",
+    tipVoiceAutoStop: "在静音持续一段时间后自动结束会话，而不是仅在达到下方的最大长度时结束。",
     tipVoiceSounds: "麦克风开始聆听时播放一声轻柔的短提示音，聆听结束时再播放一声，让你随时知道是否正在录音。例如开会时可以关闭。",
     tipVoiceAutoStopSec: "多少秒的静音会结束会话。",
     tipVoiceMaxMin: "单次会话时长的硬性上限，无论持续说话多久。",

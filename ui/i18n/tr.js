@@ -271,7 +271,7 @@ export default {
     tipVoiceInterim: "Konuştuğunuz sırada tanınan metni gösterir; cümle kesinleştiğinde bu metni kesin sonuçla değiştirir.",
     tipVoicePunct: "Konuşulan “virgül” veya “yeni satır” gibi kelimeleri noktalama işaretlerine ve satır sonlarına dönüştürür. Bir kelimeyi olduğu gibi yazmak için önce “harfi harfine” deyin.",
     tipVoiceAutoCaps: "Sesle girişin az önce eklediği nokta, soru işareti, ünlem işareti veya paragraf sonundan sonraki kelimenin ilk harfini büyük yapar.",
-    tipVoiceAutoStop: "Aşağıdaki maksimum uzunluğa ulaşmasını beklemek yerine, birkaç saniyelik sessizlikten sonra oturumu kendi kendine sonlandırır.",
+    tipVoiceAutoStop: "Aşağıdaki maksimum uzunluğa ulaşmasını beklemek yerine, bir süre sessizlik olduktan sonra oturumu kendi kendine sonlandırır.",
     tipVoiceSounds: "Mikrofon dinlemeye başladığında kısa ve yumuşak bir ses, dinleme bittiğinde bir ses daha çalar; böylece kaydın sürüp sürmediğini her zaman bilirsiniz. Örneğin toplantılarda kapatın.",
     tipVoiceAutoStopSec: "Kaç saniyelik sessizliğin oturumu sonlandıracağı.",
     tipVoiceMaxMin: "Ne kadar konuşulmaya devam edilirse edilsin, bir oturumun uzunluğu için kesin üst sınır.",

@@ -331,7 +331,7 @@ export const EXPERT_VALUES = {
   recMaxMb: { label: "valRecMaxMb", min: 0, max: 100000, step: 500, def: 50000, unit: "MB", zeroLabel: "valUnlimited", gate: "screenRecord" },
   // How long a discarded recording stays in its trash before the sweep removes it.
   recDiscardKeepH: { label: "valRecDiscardKeepH", min: 0, max: 720, step: 1, def: 24, unit: "h", zeroLabel: "retentionForever", gate: "screenRecord" },
-  voiceAutoStopSec: { label: "valVoiceAutoStopSec", def: 30, unit: "s", display: "secmin", stops: VOICE_AUTO_STOP_STOPS, gate: "voiceAutoStop" },
+  voiceAutoStopSec: { label: "valVoiceAutoStopSec", def: 60, unit: "s", display: "secmin", stops: VOICE_AUTO_STOP_STOPS, gate: "voiceAutoStop" },
   voiceMaxMin: { label: "valVoiceMaxMin", min: 1, max: 60, step: 1, def: 10, unit: "min", gate: "voice" },
   // Frosted-glass dialog background blur (paired with the frostedModals toggle).
   frostedBlur: { label: "valFrostedBlur", min: 0, max: 20, step: 1, def: 4, unit: "px", gate: "frostedModals" },

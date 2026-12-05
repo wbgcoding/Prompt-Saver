@@ -126,9 +126,9 @@ def run(browser, tmp):
     await sleep(100);
     if (input.value.trim() !== 'spoken before the stop') errs.push('bvp01: a final text after the stop did not land, field holds ' + JSON.stringify(input.value));
 """)
-    # The pause slider starts at 30 s and reaches ten minutes (the start and end sounds are
+    # The pause slider starts at 1 min and reaches ten minutes (the start and end sounds are
     # played by Windows, see the stop_tone unit tests).
-    failed += ar_probe('bvs01', 'dictation: the pause slider goes from 30 s to 10 min', 'index', '880x600', '<script>window.__SEED_SETTINGS__ = { ui_flags: { voice: true, voiceAutoStop: true } };</script>\n', r"""
+    failed += ar_probe('bvs01', 'dictation: the pause slider starts at 1 min and reaches 10 min', 'index', '880x600', '<script>window.__SEED_SETTINGS__ = { ui_flags: { voice: true, voiceAutoStop: true } };</script>\n', r"""
     await bootReady();
     const btn = document.getElementById('voice-btn');
     btn.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
@@ -138,7 +138,7 @@ def run(browser, tmp):
     const out = row && row.querySelector('.value-out');
     if (!slider || !out) errs.push('bvs01: the pause slider is missing');
     else {
-      if (!/^30\s?s$/.test(out.textContent.trim())) errs.push('bvs01: the pause readout starts at ' + JSON.stringify(out.textContent));
+      if (!/^1\s?min$/.test(out.textContent.trim())) errs.push('bvs01: the pause readout starts at ' + JSON.stringify(out.textContent));
       slider.value = slider.max;
       slider.dispatchEvent(new Event('input', { bubbles: true }));
       await sleep(50);

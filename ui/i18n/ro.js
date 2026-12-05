@@ -271,7 +271,7 @@ export default {
     tipVoiceInterim: "Afișează textul recunoscut în timp ce vorbești, înlocuindu-l odată ce propoziția este finalizată.",
     tipVoicePunct: "Transformă cuvintele rostite precum „virgulă” sau „rând nou” în punctuație și întreruperi de rând. Spune „literal” înaintea unui cuvânt pentru a-l scrie exact așa.",
     tipVoiceAutoCaps: "Scrie cu majusculă următorul cuvânt imediat după un punct, semn de întrebare, semn de exclamare sau pauză de paragraf pe care însăși introducerea vocală tocmai le-a inserat.",
-    tipVoiceAutoStop: "Încheie singur sesiunea după câteva secunde de liniște, în loc să o facă doar la atingerea duratei maxime de mai jos.",
+    tipVoiceAutoStop: "Încheie singur sesiunea după o vreme de liniște, în loc să o facă doar la atingerea duratei maxime de mai jos.",
     tipVoiceSounds: "Redă un sunet scurt și discret când microfonul începe să asculte și altul când se oprește, ca să știi mereu dacă se înregistrează. Dezactivează-l, de exemplu, la ședințe.",
     tipVoiceAutoStopSec: "Câte secunde de liniște încheie sesiunea.",
     tipVoiceMaxMin: "Limita maximă absolută a duratei unei sesiuni, indiferent cât de activă rămâne.",

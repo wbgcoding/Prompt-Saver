@@ -271,7 +271,7 @@ export default {
     tipVoiceInterim: "Mostra il testo riconosciuto mentre parli, sostituendolo una volta che la frase è definitiva.",
     tipVoicePunct: "Trasforma parole parlate come «virgola» o «nuova riga» in punteggiatura e interruzioni di riga. Di' «letterale» prima di una parola per scriverla così com'è.",
     tipVoiceAutoCaps: "Scrive in maiuscolo la parola successiva subito dopo un punto, punto interrogativo, punto esclamativo o interruzione di paragrafo che l'input vocale stesso ha appena inserito.",
-    tipVoiceAutoStop: "Termina la sessione da sola dopo alcuni secondi di silenzio, invece di fermarsi solo alla durata massima indicata sotto.",
+    tipVoiceAutoStop: "Termina la sessione da sola dopo un po' di silenzio, invece di fermarsi solo alla durata massima indicata sotto.",
     tipVoiceSounds: "Riproduce un suono breve e delicato quando il microfono inizia ad ascoltare e un altro quando smette, così sai sempre se si sta registrando. Disattivalo, per esempio, durante le riunioni.",
     tipVoiceAutoStopSec: "Quanti secondi di silenzio terminano la sessione.",
     tipVoiceMaxMin: "Limite massimo fisso per la durata di una sessione, per quanto attiva rimanga.",

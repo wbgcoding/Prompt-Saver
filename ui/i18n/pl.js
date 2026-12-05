@@ -271,7 +271,7 @@ export default {
     tipVoiceInterim: "Pokazuje rozpoznany tekst w trakcie mówienia, zastępując go po ostatecznym rozpoznaniu zdania.",
     tipVoicePunct: "Zamienia wypowiedziane słowa, takie jak „przecinek” lub „nowa linia”, na znaki interpunkcyjne i podziały wierszy. Powiedz „dosłownie” przed słowem, aby wpisać je bez zmian.",
     tipVoiceAutoCaps: "Zaczyna od wielkiej litery następne słowo zaraz po kropce, znaku zapytania, wykrzykniku lub podziale akapitu, które wprowadzanie głosowe właśnie wstawiło.",
-    tipVoiceAutoStop: "Samoistnie kończy sesję po kilku sekundach ciszy, zamiast czekać na osiągnięcie maksymalnej długości poniżej.",
+    tipVoiceAutoStop: "Samoistnie kończy sesję po pewnym czasie ciszy, zamiast czekać na osiągnięcie maksymalnej długości poniżej.",
     tipVoiceSounds: "Odtwarza krótki, cichy dźwięk, gdy mikrofon zaczyna słuchać, i drugi, gdy przestaje, abyś zawsze wiedział, czy trwa nagrywanie. Wyłącz go na przykład podczas spotkań.",
     tipVoiceAutoStopSec: "Ile sekund ciszy kończy sesję.",
     tipVoiceMaxMin: "Sztywny limit długości jednej sesji, niezależnie od tego, jak długo mówisz.",
