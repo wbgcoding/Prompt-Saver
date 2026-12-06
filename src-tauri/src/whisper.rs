@@ -434,12 +434,56 @@ pub(crate) fn verified_against_pin(path: &Path, asset: &WhisperAsset) -> bool {
     true
 }
 
+// A file's size and modified time: what a process that already verified the file hands to a
+// child, so the child can skip hashing the same bytes again. Any change to the file changes it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct FileStamp {
+    pub(crate) size: u64,
+    pub(crate) modified_ns: u128,
+}
+
+impl FileStamp {
+    pub(crate) fn of(path: &Path) -> Option<Self> {
+        let meta = fs::metadata(path).ok()?;
+        let modified = meta.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?;
+        Some(Self { size: meta.len(), modified_ns: modified.as_nanos() })
+    }
+
+    // "<size>-<modified ns>", one command-line word.
+    pub(crate) fn encode(&self) -> String {
+        format!("{}-{}", self.size, self.modified_ns)
+    }
+
+    pub(crate) fn decode(text: &str) -> Option<Self> {
+        let (size, modified) = text.split_once('-')?;
+        Some(Self { size: size.parse().ok()?, modified_ns: modified.parse().ok()? })
+    }
+}
+
+// Whether a file the parent verified may be loaded without hashing it again: only when its
+// current stamp is the one the parent saw.
+pub(crate) fn can_skip_hash(trusted: Option<FileStamp>, current: Option<FileStamp>) -> bool {
+    trusted.is_some() && trusted == current
+}
+
+// The stamp of a model file that matches its pin (hashed here only if this run has not yet).
+pub(crate) fn verified_stamp(dir: &Path, model: &WhisperModel) -> Option<FileStamp> {
+    let path = dir.join(model.asset.file);
+    verified_against_pin(&path, &model.asset).then(|| FileStamp::of(&path)).flatten()
+}
+
 // The checks before the engine opens a model and the voice-activity file. A file that no longer
 // matches its pin is removed, so the models window offers the download again, and the load is
 // refused with the damaged-model code, the same one a failed load of a bad file ends in.
 pub(crate) fn verify_engine_files(dir: &Path, model: &WhisperModel) -> Result<(), String> {
+    verify_engine_files_trusting(dir, model, None)
+}
+
+// As verify_engine_files, but a model file whose stamp is the one `trusted` names is not hashed
+// again (a parent process already did); the voice-activity file is always checked.
+pub(crate) fn verify_engine_files_trusting(dir: &Path, model: &WhisperModel, trusted: Option<FileStamp>) -> Result<(), String> {
     let model_path = dir.join(model.asset.file);
-    if !verified_against_pin(&model_path, &model.asset) {
+    if !can_skip_hash(trusted, FileStamp::of(&model_path)) && !verified_against_pin(&model_path, &model.asset) {
         let _ = fs::remove_file(&model_path);
         return Err(VOICE_ERR_MODEL_DAMAGED.to_string());
     }

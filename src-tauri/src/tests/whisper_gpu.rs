@@ -1,6 +1,7 @@
+use crate::whisper::{can_skip_hash, FileStamp};
 use crate::whisper_gpu::{
-    adapters, await_inference, choose_adapter, required_bytes, wait_for_exit, wait_ready, Adapter, FailedWorkers,
-    InferenceError, Reply, Request, Unavailable, WorkerKey,
+    adapters, await_inference, choose_adapter, ready_timeout, required_bytes, wait_for_exit, wait_ready, Adapter,
+    FailedWorkers, InferenceError, Reply, Request, Unavailable, WorkerKey,
 };
 use std::io;
 use std::sync::{atomic::AtomicBool, mpsc};
@@ -162,4 +163,30 @@ fn whisper_gpu_prints_host_adapter_decisions() {
             required_bytes(model.asset.bytes)
         );
     }
+}
+
+#[test]
+fn whisper_gpu_ready_wait_grows_with_the_model_file() {
+    const GB: u64 = 1 << 30;
+    assert_eq!(ready_timeout(0), Duration::from_secs(15));
+    assert_eq!(ready_timeout(GB), Duration::from_secs(25));
+    assert_eq!(ready_timeout(GB / 2), Duration::from_secs(20));
+    // The largest model (about 2.9 GiB) gets a wait well past the old fixed 15 s.
+    assert!(ready_timeout(3_095_033_483) >= Duration::from_secs(40));
+    assert!(ready_timeout(3_095_033_483) < Duration::from_secs(50));
+}
+
+#[test]
+fn whisper_gpu_worker_rehashes_only_when_the_file_stamp_differs() {
+    let stamp = FileStamp { size: 3_095_033_483, modified_ns: 1_700_000_000_123_456_789 };
+    assert!(can_skip_hash(Some(stamp), Some(stamp)));
+    assert!(!can_skip_hash(Some(stamp), Some(FileStamp { size: stamp.size + 1, ..stamp })));
+    assert!(!can_skip_hash(Some(stamp), Some(FileStamp { modified_ns: stamp.modified_ns + 1, ..stamp })));
+    // Nothing handed over, or the file gone: the hash is always taken.
+    assert!(!can_skip_hash(None, Some(stamp)));
+    assert!(!can_skip_hash(None, None));
+    assert!(!can_skip_hash(Some(stamp), None));
+    // The stamp travels as one command-line word.
+    assert_eq!(FileStamp::decode(&stamp.encode()), Some(stamp));
+    assert_eq!(FileStamp::decode("garbage"), None);
 }
