@@ -1,8 +1,9 @@
-use crate::parallel::par_map;
+use crate::parallel::{par_map, par_map_indexed};
 use crate::{find_var_tokens, lock, parse_var_token, Db, Prompt, Settings};
 use icu_normalizer::DecomposingNormalizer;
 use regex::Regex;
 use serde::Serialize;
+use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use std::hash::{BuildHasherDefault, Hash, Hasher};
 use std::ops::Range;
@@ -625,32 +626,36 @@ impl SearchIndex {
                 hits.push((doc, doc.hit(1, false, 0, None)));
             }
         } else if let Some(shortlist) = self.phrase_candidates(phrase) {
-            let mut check = |slot: usize| {
-                let Some(doc) = self.documents[slot].as_ref() else {
-                    return;
-                };
-                if !doc.allowed(&query, options) {
-                    return;
-                }
-                let score = |field: &Field| {
-                    if field.text.starts_with(phrase) {
-                        120
-                    } else if field.text.contains(phrase) {
-                        100
-                    } else {
-                        0
-                    }
-                };
-                if let Some(hit) = doc.best(options, score, false) {
-                    if options.fuzzy {
-                        exact[slot] = true;
-                    }
-                    hits.push((doc, hit));
+            let score = |field: &Field| {
+                if field.text.starts_with(phrase) {
+                    120
+                } else if field.text.contains(phrase) {
+                    100
+                } else {
+                    0
                 }
             };
-            match shortlist {
-                Shortlist::Everything => (0..self.documents.len()).for_each(&mut check),
-                Shortlist::Slots(slots) => slots.iter().for_each(|&slot| check(slot as usize)),
+            let check = |&slot: &u32| {
+                let doc = self.documents[slot as usize].as_ref()?;
+                if !doc.allowed(&query, options) {
+                    return None;
+                }
+                let hit = doc.best(options, score, false)?;
+                Some((slot as usize, doc, hit))
+            };
+            let everything: Vec<u32>;
+            let slots = match shortlist {
+                Shortlist::Everything => {
+                    everything = (0..self.documents.len() as u32).collect();
+                    &everything[..]
+                }
+                Shortlist::Slots(slots) => slots,
+            };
+            for (slot, doc, hit) in par_filter_map(slots, check) {
+                if options.fuzzy {
+                    exact[slot] = true;
+                }
+                hits.push((doc, hit));
             }
         }
 
@@ -659,13 +664,7 @@ impl SearchIndex {
         }
         // The library reapplies its locale-aware display order when it combines these
         // scores with confidential prompts and OCR results.
-        hits.sort_unstable_by(|(a_doc, a), (b_doc, b)| {
-            b.score
-                .cmp(&a.score)
-                .then_with(|| a_doc.sort_name().cmp(b_doc.sort_name()))
-                .then_with(|| a_doc.order.cmp(&b_doc.order))
-        });
-        hits.into_iter().map(|(_, hit)| hit).collect()
+        sort_hits(hits).into_iter().map(|(_, hit)| hit).collect()
     }
 
     fn fuzzy_hits<'a>(
@@ -709,31 +708,121 @@ impl SearchIndex {
         if matches.is_empty() {
             return;
         }
-        for (slot, count) in matched_terms.into_iter().enumerate() {
-            if count != matches.len() {
-                continue;
+        let complete: Vec<u32> = matched_terms
+            .iter()
+            .enumerate()
+            .filter(|&(_, &count)| count == matches.len())
+            .map(|(slot, _)| slot as u32)
+            .collect();
+        // A document can contain every token across several fields. Each field still
+        // has to match the whole fuzzy query to earn that field's weight.
+        let score = |field: &Field| {
+            if matches
+                .iter()
+                .all(|terms| field.words().any(|word| terms.contains(word)))
+            {
+                40
+            } else {
+                0
             }
-            let doc = self.documents[slot].as_ref().unwrap();
+        };
+        hits.extend(par_filter_map(&complete, |&slot| {
+            let doc = self.documents[slot as usize].as_ref().unwrap();
             if !doc.allowed(query, options) {
-                continue;
+                return None;
             }
-            // A document can contain every token across several fields. Each field still
-            // has to match the whole fuzzy query to earn that field's weight.
-            let score = |field: &Field| {
-                if matches
-                    .iter()
-                    .all(|terms| field.words().any(|word| terms.contains(word)))
-                {
-                    40
-                } else {
-                    0
-                }
-            };
-            if let Some(hit) = doc.best(options, score, true) {
-                hits.push((doc, hit));
-            }
-        }
+            Some((doc, doc.best(options, score, true)?))
+        }));
     }
+}
+
+// A result list below this size is built and sorted on the calling thread.
+const PARALLEL_HITS: usize = 8192;
+const HIT_CHUNK: usize = 1024;
+// A large result list is sorted as this many runs, merged pairwise.
+const HIT_RUNS: usize = 16;
+
+// `filter_map` over a slice, spread over all cores when the slice is long. Order is kept.
+fn par_filter_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> Option<R> + Sync) -> Vec<R> {
+    if items.len() < PARALLEL_HITS {
+        return items.iter().filter_map(f).collect();
+    }
+    par_map_indexed(items.len().div_ceil(HIT_CHUNK), |chunk| {
+        let from = chunk * HIT_CHUNK;
+        let to = (from + HIT_CHUNK).min(items.len());
+        items[from..to].iter().filter_map(&f).collect::<Vec<_>>()
+    })
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+type Ranked<'a> = (&'a Document, SearchHit);
+
+fn hit_order(a: &Ranked, b: &Ranked) -> Ordering {
+    b.1.score
+        .cmp(&a.1.score)
+        .then_with(|| a.0.sort_name().cmp(b.0.sort_name()))
+        .then_with(|| a.0.order.cmp(&b.0.order))
+}
+
+fn merge_runs<'a>(a: Vec<Ranked<'a>>, b: Vec<Ranked<'a>>) -> Vec<Ranked<'a>> {
+    let mut merged = Vec::with_capacity(a.len() + b.len());
+    let mut a = a.into_iter().peekable();
+    let mut b = b.into_iter().peekable();
+    while let (Some(left), Some(right)) = (a.peek(), b.peek()) {
+        let next = if hit_order(right, left) == Ordering::Less {
+            &mut b
+        } else {
+            &mut a
+        };
+        merged.extend(next.next());
+    }
+    merged.extend(a);
+    merged.extend(b);
+    merged
+}
+
+// Best score first, then by name, then by library order. A long list is cut into runs that are
+// sorted and merged on separate threads, since comparing names across 100,000 documents is mostly
+// waiting on memory.
+fn sort_hits(mut hits: Vec<Ranked>) -> Vec<Ranked> {
+    if hits.len() < PARALLEL_HITS {
+        hits.sort_unstable_by(hit_order);
+        return hits;
+    }
+    let run = hits.len().div_ceil(HIT_RUNS);
+    let mut runs = Vec::with_capacity(HIT_RUNS);
+    while !hits.is_empty() {
+        runs.push(hits.split_off(hits.len().saturating_sub(run)));
+    }
+    std::thread::scope(|scope| {
+        for run in &mut runs {
+            scope.spawn(|| run.sort_unstable_by(hit_order));
+        }
+    });
+    while runs.len() > 1 {
+        let mut pairs = Vec::new();
+        let mut it = runs.into_iter();
+        while let Some(a) = it.next() {
+            pairs.push((a, it.next().unwrap_or_default()));
+        }
+        runs = std::thread::scope(|scope| {
+            let handles: Vec<_> = pairs
+                .into_iter()
+                .map(|(a, b)| scope.spawn(move || merge_runs(a, b)))
+                .collect();
+            handles
+                .into_iter()
+                .map(|handle| {
+                    handle
+                        .join()
+                        .unwrap_or_else(|e| std::panic::resume_unwind(e))
+                })
+                .collect()
+        });
+    }
+    runs.pop().unwrap_or_default()
 }
 
 #[derive(Default)]

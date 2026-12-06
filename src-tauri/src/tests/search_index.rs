@@ -398,3 +398,41 @@ fn phrases_under_three_bytes_still_find_every_match() {
         );
     }
 }
+
+#[test]
+fn a_long_result_list_is_ordered_by_score_then_name_then_position() {
+    let prompts = varied_library(12_000);
+    let mut index = SearchIndex::default();
+    index.sync(&prompts);
+    let fuzzy = SearchOptions {
+        fuzzy: true,
+        ..LITERAL
+    };
+    for options in [LITERAL, fuzzy] {
+        // Every prompt matches with the same score, so the name and the position decide.
+        let hits = index.search("body", options);
+        let mut expected: Vec<_> = prompts.iter().enumerate().collect();
+        expected
+            .sort_by(|a, b| (a.1.name.to_lowercase(), a.0).cmp(&(b.1.name.to_lowercase(), b.0)));
+        let want: Vec<_> = expected.iter().map(|(_, p)| p.id.as_str()).collect();
+        assert_eq!(hits.iter().map(|h| h.id.as_str()).collect::<Vec<_>>(), want);
+
+        // Mixed scores: a name match outranks a text match.
+        let hits = index.search("a", options);
+        assert!(hits.len() > 8_192);
+        let by_id: std::collections::HashMap<_, _> = prompts
+            .iter()
+            .enumerate()
+            .map(|(i, p)| (p.id.as_str(), (i, p)))
+            .collect();
+        for pair in hits.windows(2) {
+            let (a, b) = (&pair[0], &pair[1]);
+            assert!(a.score >= b.score);
+            if a.score == b.score {
+                let (ai, ap) = by_id[a.id.as_str()];
+                let (bi, bp) = by_id[b.id.as_str()];
+                assert!((ap.name.to_lowercase(), ai) < (bp.name.to_lowercase(), bi));
+            }
+        }
+    }
+}
