@@ -443,6 +443,32 @@ struct WordPosting {
     slots: Slots,
 }
 
+fn add_word(words: &mut FastMap<String, WordPosting>, word: &str, slot: u32) {
+    if let Some(posting) = words.get_mut(word) {
+        slots_add(&mut posting.slots, slot);
+    } else {
+        let utf16: Vec<_> = word.encode_utf16().collect();
+        let posting = WordPosting { units: units_mask(&utf16), utf16, slots: vec![slot] };
+        words.insert(word.to_owned(), posting);
+    }
+}
+
+// What only `old` and what only `new` holds, of two sorted lists without duplicates.
+fn sorted_difference<'a, T: Ord + Copy>(old: &'a [T], new: &'a [T]) -> (Vec<T>, Vec<T>) {
+    let (mut gone, mut added) = (Vec::new(), Vec::new());
+    let (mut a, mut b) = (0, 0);
+    while a < old.len() && b < new.len() {
+        match old[a].cmp(&new[b]) {
+            std::cmp::Ordering::Less => { gone.push(old[a]); a += 1; }
+            std::cmp::Ordering::Greater => { added.push(new[b]); b += 1; }
+            std::cmp::Ordering::Equal => { a += 1; b += 1; }
+        }
+    }
+    gone.extend_from_slice(&old[a..]);
+    added.extend_from_slice(&new[b..]);
+    (gone, added)
+}
+
 fn units_mask(units: &[u16]) -> u64 {
     units.iter().fold(0, |mask, &u| mask | (1 << (u % 64)))
 }
@@ -505,7 +531,14 @@ pub(crate) struct SearchIndex {
     shards: [Shard; SHARDS],
     // False until the first sync, so a search or the warm-up knows the index still has to be built.
     built: bool,
+    // The order the next document added at the end of the list takes (see sync_one).
+    next_order: usize,
+    // Set while sync_one adds a prompt: it takes a new slot at the end, never a freed one.
+    append_slot: bool,
 }
+
+// How many freed slots sync_one lets pile up before it takes them again.
+const MAX_HOLES: usize = 10_000;
 
 // What a phrase can be found in: every document (too short for a trigram), or only those on one
 // posting list.
@@ -521,6 +554,7 @@ impl SearchIndex {
 
     pub(crate) fn sync(&mut self, prompts: &[Prompt]) {
         self.built = true;
+        self.next_order = prompts.len();
         let signatures: Vec<u64> = if prompts.len() >= PARALLEL_MIN {
             par_map(prompts, |p| if p.secret { 0 } else { signature(p) })
         } else {
@@ -612,15 +646,92 @@ impl SearchIndex {
             }
         }
         self.attach(fresh);
+        self.next_order = prompts.len();
         if self.slots_by_id.len() != live {
             self.sync(prompts);
         }
     }
 
+    // The sync after a save that wrote the rows of one prompt only (RowChange): that prompt is
+    // hashed again, or `removed` dropped, and no other prompt is looked at. The order of the others
+    // stays as it is, since it only breaks ties between hits of the same rank: an edited prompt
+    // keeps its own, one added at the end of the list ranks behind every other.
+    pub(crate) fn sync_one(&mut self, prompts: &[Prompt], put: Option<&Prompt>, removed: Option<&str>) {
+        if !self.built {
+            self.sync(prompts);
+            return;
+        }
+        if let Some(id) = removed {
+            if self.slots_by_id.contains_key(id) {
+                self.remove(id);
+            }
+        }
+        let Some(p) = put else { return };
+        let held = self.slots_by_id.get(&p.id).copied();
+        if p.secret {
+            if held.is_some() {
+                self.remove(&p.id);
+            }
+            return;
+        }
+        let signature = signature(p);
+        if let Some(slot) = held {
+            let entry = self.documents[slot].as_ref().unwrap();
+            if entry.signature == signature {
+                return;
+            }
+            // The same slot is kept: only the postings that differ are touched.
+            self.rework(slot, Document::new(p, entry.order, signature));
+            return;
+        }
+        self.next_order += 1;
+        // A slot of its own at the end of every posting list: a freed slot is low in the lists
+        // and taking it would shift the rest of each list one place. The holes are filled by the
+        // next bulk sync, and reused here once too many pile up.
+        self.append_slot = self.free.len() < MAX_HOLES;
+        self.attach(vec![Prepared::new(p, self.next_order - 1, signature)]);
+        self.append_slot = false;
+    }
+
+    // Swaps the document in `slot` for `new`, adding the new document's postings and dropping the
+    // old one's where the two differ, which for an edit is a few keys rather than all of them.
+    fn rework(&mut self, slot: usize, new: Document) {
+        let key = slot as u32;
+        let old = self.documents[slot].take().unwrap();
+        let (old_grams, new_grams) = (old.grams(), new.grams());
+        let (gone, added) = sorted_difference(&old_grams, &new_grams);
+        for gram in gone {
+            let grams = &mut self.shards[gram_shard(gram)].grams;
+            let posting = grams.get_mut(&gram).unwrap();
+            slots_remove(posting, key);
+            if posting.is_empty() {
+                grams.remove(&gram);
+            }
+        }
+        for gram in added {
+            slots_add(self.shards[gram_shard(gram)].grams.entry(gram).or_default(), key);
+        }
+        let (old_words, new_words) = (old.words(), new.words());
+        let (gone, added) = sorted_difference(&old_words, &new_words);
+        for word in gone {
+            let words = &mut self.shards[word_shard(word)].words;
+            let posting = words.get_mut(word).unwrap();
+            slots_remove(&mut posting.slots, key);
+            if posting.slots.is_empty() {
+                words.remove(word);
+            }
+        }
+        for word in added {
+            add_word(&mut self.shards[word_shard(word)].words, word, key);
+        }
+        self.documents[slot] = Some(new);
+    }
+
     fn attach(&mut self, items: Vec<Prepared>) {
         let mut keys = Vec::with_capacity(items.len());
         for Prepared { doc, grams, words } in items {
-            let slot = self.free.pop().unwrap_or_else(|| {
+            let reused = if self.append_slot { None } else { self.free.pop() };
+            let slot = reused.unwrap_or_else(|| {
                 self.documents.push(None);
                 self.documents.len() - 1
             });
@@ -634,17 +745,7 @@ impl SearchIndex {
                     slots_add(shard.grams.entry(gram).or_default(), *slot);
                 }
                 for word in &words[part] {
-                    if let Some(posting) = shard.words.get_mut(word.as_str()) {
-                        slots_add(&mut posting.slots, *slot);
-                    } else {
-                        let utf16: Vec<_> = word.encode_utf16().collect();
-                        let posting = WordPosting {
-                            units: units_mask(&utf16),
-                            utf16,
-                            slots: vec![*slot],
-                        };
-                        shard.words.insert(word.clone(), posting);
-                    }
+                    add_word(&mut shard.words, word, *slot);
                 }
             }
         };

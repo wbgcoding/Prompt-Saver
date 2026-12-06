@@ -68,6 +68,15 @@ impl Store {
         self.search_index.borrow_mut().sync_delta(&self.prompts, &delta.changed, &delta.removed);
     }
 
+    // The sync after a committed one-prompt save: nothing but that prompt is looked at.
+    pub(crate) fn sync_search_index_change(&self, change: RowChange) {
+        let mut index = self.search_index.borrow_mut();
+        match change {
+            RowChange::Trashed(id) => index.sync_one(&self.prompts, None, Some(id)),
+            _ => index.sync_one(&self.prompts, change.row(self), None),
+        }
+    }
+
     // Void everything believed to be on disk, so the next save rewrites every row. The keys stay
     // (only the hashes go), so a row this process knew about is still deletable by the first
     // save. Mandatory wherever the tables change without going through write_rows: a wholesale

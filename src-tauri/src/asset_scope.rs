@@ -294,7 +294,8 @@ const PORTABLE_MEDIA_SUBDIRS: [&str; 2] = ["files", "recordings"];
 // The attachment paths of a prompt list that a window may show: the file and the icon, not
 // empty, and not a foreign network path (the same refusal that keeps a path from being probed or
 // copied also keeps it out of the scope, so showing it cannot make this machine contact a host).
-pub(crate) fn prompt_asset_paths<'a>(prompts: &'a [Prompt], refused: &dyn Fn(&str) -> bool) -> Vec<&'a str> {
+// Works on any run of prompts, from the whole library to the one a narrow save touched.
+pub(crate) fn asset_paths_of<'a>(prompts: impl Iterator<Item = &'a Prompt>, refused: &dyn Fn(&str) -> bool) -> Vec<&'a str> {
     let mut seen: HashSet<&str> = HashSet::new();
     let mut out: Vec<&str> = Vec::new();
     for p in prompts {
@@ -343,6 +344,16 @@ pub(crate) fn allow_app_dirs(app: &AppHandle, settings: &Settings) {
 // Every attachment the stored prompts and the trash point at, except the paths an import named
 // that the user has not picked since.
 pub(crate) fn allow_store_files(app: &AppHandle, store: &Store) {
+    allow_files_of(app, store, store.prompts.iter().chain(store.trash.iter()));
+}
+
+// The attachments of the one prompt a narrow save wrote; every other prompt was allowed when it
+// was saved or loaded.
+pub(crate) fn allow_row_files(app: &AppHandle, store: &Store, row: &Prompt) {
+    allow_files_of(app, store, std::iter::once(row));
+}
+
+fn allow_files_of<'a>(app: &AppHandle, store: &Store, rows: impl Iterator<Item = &'a Prompt>) {
     let data = data_dir(app);
     let custom = store.settings.ui_texts.get("recordingDir").cloned().unwrap_or_default();
     let own_dirs = vec![data.clone(), crate::media_files::recording_dir(&custom)];
@@ -358,7 +369,7 @@ pub(crate) fn allow_store_files(app: &AppHandle, store: &Store) {
         drop(guard);
         attachment_path_refused(&own_dirs, &data, raw)
     };
-    for raw in prompt_asset_paths(&store.prompts, &refused).into_iter().chain(prompt_asset_paths(&store.trash, &refused)) {
+    for raw in asset_paths_of(rows, &refused) {
         allow_file(app, raw);
     }
 }

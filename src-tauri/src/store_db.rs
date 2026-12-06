@@ -240,6 +240,11 @@ pub(crate) type RowMap = HashMap<String, u64>;
 pub(crate) struct WrittenRows {
     prompts: RowMap,
     trash: RowMap,
+    // Set by invalidate_all and cleared by the next full write of that table (adopt_written_rows):
+    // while set, the map says nothing about what the table holds, so a write of one row alone
+    // cannot stand in for a save of the table.
+    prompts_voided: bool,
+    trash_voided: bool,
 }
 
 impl WrittenRows {
@@ -272,6 +277,18 @@ impl WrittenRows {
     pub(crate) fn invalidate_all(&mut self) {
         for hash in self.values_mut() {
             *hash = STALE_ROW_HASH;
+        }
+        self.prompts_voided = true;
+        self.trash_voided = true;
+    }
+
+    // Whether the map of `table` still describes the whole table: nothing voided it since the
+    // last full write (or the load that filled it).
+    pub(crate) fn describes(&self, table: &str) -> bool {
+        match table {
+            "prompts" => !self.prompts_voided,
+            "trash" => !self.trash_voided,
+            other => unreachable!("no row map for table {other}"),
         }
     }
 
@@ -315,6 +332,12 @@ impl WrittenRows {
 pub(crate) struct RowsUpdate {
     set: Vec<(String, u64)>,
     drop: Vec<String>,
+}
+
+impl RowsUpdate {
+    pub(crate) fn of(set: Vec<(String, u64)>, drop: Vec<String>) -> Self {
+        RowsUpdate { set, drop }
+    }
 }
 
 // The hash every invalidated entry carries. row_signature never returns it, so such an
@@ -430,12 +453,12 @@ thread_local! {
 }
 
 #[cfg(test)]
-fn note_row_serialized() {
+pub(crate) fn note_row_serialized() {
     ROWS_SERIALIZED.with(|c| c.set(c.get() + 1));
 }
 
 #[cfg(not(test))]
-fn note_row_serialized() {}
+pub(crate) fn note_row_serialized() {}
 
 // Bring one table in line with rows, touching as little as possible: deleted rows are
 // removed, changed rows re-sealed and rewritten, moved rows only get their ord corrected.
@@ -505,13 +528,54 @@ fn index_rows<'a>(table: &str, rows: &'a [Prompt]) -> rusqlite::Result<HashMap<&
 // create it (a full disk) only means the plain table is read, unless SQLite rolled the whole
 // transaction back with it: the writes that follow would then each commit on their own, so a
 // move between the tables could lose its row half way. That case fails the save.
-fn ensure_order_index(tx: &Transaction, table: &str) -> rusqlite::Result<()> {
+pub(crate) fn ensure_order_index(tx: &Transaction, table: &str) -> rusqlite::Result<()> {
     if let Err(e) = tx.execute_batch(&format!("CREATE INDEX IF NOT EXISTS {table}_ord ON {table}(ord, id)")) {
         if tx.is_autocommit() {
             return Err(e);
         }
     }
     Ok(())
+}
+
+// The position every row is written with. Rows keep the position they hold as long as those
+// still run in the order of `rows` (strictly rising), with rows that are new only at the end
+// taking the next free ones; a removed row leaves a gap and nothing else moves. Any other
+// layout (a row moved, one inserted in the middle, equal positions) numbers every row by its
+// place in the list.
+enum RowPositions {
+    Kept(Vec<i64>),
+    Dense,
+}
+
+impl RowPositions {
+    fn get(&self, i: usize) -> i64 {
+        match self {
+            RowPositions::Kept(v) => v[i],
+            RowPositions::Dense => i as i64,
+        }
+    }
+}
+
+fn row_positions(stored: &[Option<i64>], displaced: bool) -> RowPositions {
+    if displaced {
+        return RowPositions::Dense;
+    }
+    let mut out = Vec::with_capacity(stored.len());
+    let mut last: Option<i64> = None;
+    let mut appending = false;
+    for s in stored {
+        let ord = match *s {
+            Some(ord) if !appending && last.is_none_or(|l| ord > l) => ord,
+            None => {
+                appending = true;
+                last.map_or(0, |l| l + 1)
+            }
+            _ => return RowPositions::Dense,
+        };
+        out.push(ord);
+        last = Some(ord);
+    }
+    RowPositions::Kept(out)
 }
 
 // write_rows plus the delta of the write.
@@ -527,23 +591,28 @@ pub(crate) fn write_rows_delta(
     let sealer = RowSealer::for_conn(tx);
     ensure_order_index(tx, table)?;
     let checks = row_checks(rows, known);
-    // Ids and positions of the stored rows, nothing decrypted, read as borrowed text. Row
-    // presence comes from here, not the map, so a row missing from the table is re-inserted even
-    // if the map lists it. A stored row that sits exactly where rows has it needs no lookup; the
-    // others (moved, removed, added by another process) are `stray` and resolved below.
+    // Ids and positions of the stored rows, nothing decrypted, read as borrowed text in the
+    // table's own order. Row presence comes from here, not the map, so a row missing from the
+    // table is re-inserted even if the map lists it. The stored sequence is walked against
+    // `rows` in step: a stored row that is the next one `rows` expects keeps the position it
+    // holds (a gap left by a removed row is no reason to renumber the rest); the others (moved,
+    // removed, added by another process) are `stray` and resolved below.
     let mut stored_ord: Vec<Option<i64>> = vec![None; rows.len()];
     let mut stray: Vec<(String, i64)> = Vec::new();
     {
-        let mut stmt = tx.prepare(&format!("SELECT id, ord FROM {table}"))?;
+        let mut stmt = tx.prepare(&format!("SELECT id, ord FROM {table} ORDER BY ord, id"))?;
         let mut q = stmt.query([])?;
+        let mut next = 0usize;
         while let Some(r) = q.next()? {
             let id = r.get_ref(0)?.as_str().map_err(|e| {
                 rusqlite::Error::FromSqlConversionFailure(0, rusqlite::types::Type::Text, Box::new(e))
             })?;
             let ord: i64 = r.get(1)?;
-            match usize::try_from(ord).ok().filter(|&at| rows.get(at).is_some_and(|p| p.id == id)) {
-                Some(at) => stored_ord[at] = Some(ord),
-                None => stray.push((id.to_owned(), ord)),
+            if rows.get(next).is_some_and(|p| p.id == id) {
+                stored_ord[next] = Some(ord);
+                next += 1;
+            } else {
+                stray.push((id.to_owned(), ord));
             }
         }
     }
@@ -552,19 +621,25 @@ pub(crate) fn write_rows_delta(
     // this process's load and save; deleting on absence alone would destroy that unseen row.
     let mut gone: Vec<String> = Vec::new();
     let mut at: Option<HashMap<&str, usize>> = None;
+    // A stray that is still one of the rows sits in the wrong place: positions are renumbered.
+    let mut displaced = false;
     if !stray.is_empty() || stored_ord.iter().any(Option::is_none) {
         // Every row in place means the ids are distinct (the table's ids are). Otherwise rows may
         // repeat an id: checked before anything is written.
         let index = index_rows(table, rows)?;
         for (id, ord) in stray {
             match index.get(id.as_str()) {
-                Some(&i) => stored_ord[i] = Some(ord),
+                Some(&i) => {
+                    stored_ord[i] = Some(ord);
+                    displaced = true;
+                }
                 None if known.contains_key(&id) => gone.push(id),
                 None => {}
             }
         }
         at = Some(index);
     }
+    let targets = row_positions(&stored_ord, displaced);
     {
         let mut del = tx.prepare(&format!("DELETE FROM {table} WHERE id = ?1"))?;
         for id in &gone {
@@ -576,7 +651,7 @@ pub(crate) fn write_rows_delta(
     let mut moved = tx.prepare(&format!("UPDATE {table} SET ord = ?2 WHERE id = ?1"))?;
     let mut listed = 0usize;
     for (i, (p, check)) in rows.iter().zip(&checks).enumerate() {
-        let ord = i as i64;
+        let ord = targets.get(i);
         listed += usize::from(check.listed);
         match stored_ord[i] {
             Some(cur_ord) if check.unchanged => {
@@ -631,6 +706,20 @@ pub(crate) fn claim_present_rows(conn: &Connection, table: &str, written: &mut W
 
 // Apply one table's update to the map, after that table's write committed.
 pub(crate) fn adopt_written_rows(written: &mut WrittenRows, table: &str, update: RowsUpdate) {
+    let map = written.table_mut(table);
+    for id in &update.drop {
+        map.remove(id);
+    }
+    map.extend(update.set);
+    match table {
+        "prompts" => written.prompts_voided = false,
+        _ => written.trash_voided = false,
+    }
+}
+
+// The same for the narrow write of one row change (store_rowchange.rs): the entries move, the
+// voided flags stay as they are, since the other rows were not looked at.
+pub(crate) fn adopt_row_change(written: &mut WrittenRows, table: &str, update: RowsUpdate) {
     let map = written.table_mut(table);
     for id in &update.drop {
         map.remove(id);

@@ -198,6 +198,41 @@ pub(crate) fn canonical_tags(prompts: &[Prompt]) -> HashMap<String, String> {
     map
 }
 
+// Whether `tag` folds to `key` (a `tag_key` value) without building the folded string: plain
+// ASCII names, nearly all of them, compare byte by byte after a length check.
+fn tag_matches_key(tag: &str, key: &str) -> bool {
+    let tag = tag.trim();
+    if tag.is_ascii() && key.is_ascii() {
+        return tag.len() == key.len() && tag.eq_ignore_ascii_case(key);
+    }
+    tag.to_lowercase() == key
+}
+
+// The `canonical_tags` entries for just the tags of `wanted`: one pass over the library that
+// compares in place (no per-tag allocation) and stops once every wanted tag has its casing, so
+// saving one prompt does not cost a scan that builds the whole tag map.
+pub(crate) fn canonical_tags_for(prompts: &[Prompt], wanted: &[String]) -> HashMap<String, String> {
+    let mut found: HashMap<String, String> = HashMap::new();
+    let mut open: Vec<String> = wanted.iter().map(|t| tag_key(t)).filter(|k| !k.is_empty()).collect();
+    open.sort();
+    open.dedup();
+    if open.is_empty() {
+        return found;
+    }
+    'scan: for p in prompts {
+        for t in &p.tags {
+            let hit = open.iter().position(|k| tag_matches_key(t, k));
+            if let Some(i) = hit {
+                found.insert(open.swap_remove(i), t.clone());
+                if open.is_empty() {
+                    break 'scan;
+                }
+            }
+        }
+    }
+    found
+}
+
 // Trim, drop blank entries, fold case-insensitive duplicates onto the casing the
 // library already uses. Over-long / over-many names are rejected, never truncated.
 pub(crate) fn sanitize_tags(input: Vec<String>, known: &HashMap<String, String>) -> Result<Vec<String>, String> {

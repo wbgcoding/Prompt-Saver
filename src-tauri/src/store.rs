@@ -33,6 +33,10 @@ pub(crate) use versions::*;
 mod persist_mod;
 pub(crate) use persist_mod::*;
 
+#[path = "store_rowchange.rs"]
+mod rowchange;
+pub(crate) use rowchange::*;
+
 #[path = "store_save.rs"]
 mod save;
 pub(crate) use save::*;

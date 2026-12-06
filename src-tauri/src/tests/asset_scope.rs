@@ -63,7 +63,7 @@ fn prompt_asset_paths_skips_empty_repeated_and_refused_paths() {
         prompt_with("//host/share/x.png", "D:/b.png"),
     ];
     let refused = |raw: &str| raw.starts_with("//");
-    let got = crate::asset_scope::prompt_asset_paths(&prompts, &refused);
+    let got = crate::asset_scope::asset_paths_of(prompts.iter(), &refused);
     assert_eq!(got, vec!["D:/a.png", "D:/icon.png", "D:/b.png"]);
 }
 

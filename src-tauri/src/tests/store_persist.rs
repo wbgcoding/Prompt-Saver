@@ -500,3 +500,58 @@ fn a_refused_startup_settings_write_is_owed_to_the_flush_tick() {
     assert!(!delay.due(), "it waits out the retry back-off");
     assert!(delay.take(true), "a forced flush (exit, backup) still writes it at once");
 }
+
+#[test]
+fn the_connection_of_a_write_that_went_through_is_handed_on_exactly_once() {
+    let _turn = persist_guard();
+    let dir = scratch_dir("persist", "handed-on");
+    drop(db_conn_at(&dir).expect("a fresh folder opens"));
+    let handed = Cell::new(0usize);
+    let result = persist_with_retry_then(&[0, 0], || db_conn_at(&dir), write_two_prompts, |conn| {
+        handed.set(handed.get() + 1);
+        drop(conn);
+    });
+    assert!(result.is_ok());
+    assert_eq!(handed.get(), 1, "the finishing step runs once for the connection that wrote");
+
+    // A first attempt that fails and a retry that works still hand on one connection.
+    let handed = Cell::new(0usize);
+    let attempts = Cell::new(0usize);
+    let result = persist_with_retry_then(
+        &[0, 0],
+        || db_conn_at(&dir),
+        |conn| {
+            attempts.set(attempts.get() + 1);
+            if attempts.get() == 1 {
+                return Err(rusqlite::Error::InvalidQuery);
+            }
+            write_two_prompts(conn)
+        },
+        |_| handed.set(handed.get() + 1),
+    );
+    assert!(result.is_ok());
+    assert_eq!((attempts.get(), handed.get()), (2, 1));
+
+    // Every attempt failing hands nothing on: each failed connection is dropped where it was used.
+    let handed = Cell::new(0usize);
+    let result = persist_with_retry_then(
+        &[0],
+        || db_conn_at(&dir),
+        |_| Err::<(), _>(rusqlite::Error::InvalidQuery),
+        |_| handed.set(handed.get() + 1),
+    );
+    assert!(result.is_err());
+    assert_eq!(handed.get(), 0);
+}
+
+#[test]
+fn a_connection_closed_in_the_background_leaves_its_rows_readable() {
+    let _turn = persist_guard();
+    let dir = scratch_dir("persist", "bg-close");
+    let mut conn = db_conn_at(&dir).expect("a fresh folder opens");
+    write_two_prompts(&mut conn).unwrap();
+    close_in_background(conn);
+    let reopened = db_conn_at(&dir).expect("the folder opens while the close runs");
+    let rows: i64 = reopened.query_row("SELECT COUNT(*) FROM prompts", [], |r| r.get(0)).unwrap();
+    assert_eq!(rows, 2);
+}

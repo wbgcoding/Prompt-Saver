@@ -28,13 +28,28 @@ fn kinds_guard() -> std::sync::MutexGuard<'static, Vec<&'static str>> {
 pub(crate) fn persist_with_retry<T>(
     backoff_ms: &[u64],
     open: impl Fn() -> Option<Connection>,
+    write: impl FnMut(&mut Connection) -> rusqlite::Result<T>,
+) -> Result<T, String> {
+    persist_with_retry_then(backoff_ms, open, write, drop)
+}
+
+// The same, handing the connection of the write that went through to `finish` instead of closing
+// it here. Closing the last connection of a WAL database checkpoints the log into the database
+// file and syncs it, which at a large library takes as long as the write itself.
+pub(crate) fn persist_with_retry_then<T>(
+    backoff_ms: &[u64],
+    open: impl Fn() -> Option<Connection>,
     mut write: impl FnMut(&mut Connection) -> rusqlite::Result<T>,
+    finish: impl FnOnce(Connection),
 ) -> Result<T, String> {
     let mut pauses = backoff_ms.iter();
     loop {
         let reason = match open() {
             Some(mut conn) => match write(&mut conn) {
-                Ok(v) => return Ok(v),
+                Ok(v) => {
+                    finish(conn);
+                    return Ok(v);
+                }
                 Err(e) => e.to_string(),
             },
             None => "the database could not be opened".to_string(),
@@ -105,6 +120,14 @@ pub(crate) fn persist_outcome(kinds: &[&'static str], outcome: Result<(), &str>,
     }
 }
 
+// Closes a connection on a thread of its own, so the command that wrote through it does not wait
+// for the checkpoint the close runs. The data is durable at the commit; a process that ends
+// before the close finishes leaves a log the next open replays. A thread that cannot be started
+// drops the connection (and so closes it) right there.
+pub(crate) fn close_in_background(conn: Connection) {
+    let _ = std::thread::Builder::new().name("db-close".into()).spawn(move || drop(conn));
+}
+
 // Writes through the app's database connection with the retry above and reports the outcome.
 pub(crate) fn persist<T>(
     app: &AppHandle,
@@ -132,7 +155,7 @@ pub(crate) fn persist_all_with<T>(
     announce: bool,
     write: impl FnMut(&mut Connection) -> rusqlite::Result<T>,
 ) -> Option<T> {
-    let result = persist_with_retry(backoff_ms, || db_conn_write(app), write);
+    let result = persist_with_retry_then(backoff_ms, || db_conn_write(app), write, close_in_background);
     persist_outcome(kinds, result.as_ref().map(|_| ()).map_err(String::as_str), announce, &|event, k| {
         let _ = app.emit(event, k);
     });

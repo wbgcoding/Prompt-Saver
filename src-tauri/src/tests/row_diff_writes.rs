@@ -66,7 +66,7 @@ fn trashing_and_restoring_moves_exactly_one_row_between_the_tables() {
     let kept = stored_rows(&conn, "prompts");
     assert_eq!(kept.iter().map(|r| r.0.as_str()).collect::<Vec<_>>(), vec!["id000", "id002"]);
     assert_eq!(kept[0].2, before[0].2, "the prompt before the hole must not be rewritten");
-    assert_eq!(kept[1].1, 1, "the prompt after the hole must close the gap");
+    assert_eq!(kept[1], before[2], "the prompt after the hole keeps its row: positions only have to rise, so no renumbering is written");
     let bin = stored_rows(&conn, "trash");
     assert_eq!(bin.len(), 1);
     assert_eq!(as_json(&stored_prompt(&bin[0].2)), as_json(&trashed), "the trashed prompt must arrive whole");

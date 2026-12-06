@@ -484,6 +484,12 @@ pub(crate) async fn load_composer_draft(app: AppHandle) -> Result<Option<String>
 
 // Shared by delete_prompt and batch_prompts's "delete" branch: a draft outlives the modal
 // that wrote it, so it must not outlive its entry. `matches` decides on the draft's own prompt_id.
+// The draft of one prompt, in a single statement (the write of a delete runs it inside its own
+// transaction).
+pub(crate) fn discard_editor_draft_of(conn: &Connection, prompt_id: &str) {
+    let _ = conn.execute("DELETE FROM editor_drafts WHERE id = 'current' AND prompt_id = ?1", params![prompt_id]);
+}
+
 pub(crate) fn discard_editor_draft_if(conn: &Connection, matches: impl Fn(&str) -> bool) {
     let target: Option<String> = conn
         .query_row("SELECT prompt_id FROM editor_drafts WHERE id = 'current'", [], |r| r.get(0))

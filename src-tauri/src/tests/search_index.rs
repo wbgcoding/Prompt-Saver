@@ -606,3 +606,68 @@ fn wanted_ids_come_back_with_their_own_hits_whatever_the_page() {
     let none = index.search_page("nothing-matches-this", LITERAL, 0, Some(10), &want);
     assert!(none.hits.is_empty() && none.wanted.is_empty() && none.total == 0);
 }
+
+// A one-prompt save updates the index through sync_one: an edit swaps only the postings that
+// differ, an add takes the next position, a delete drops the postings. Every step must answer
+// exactly like an index rebuilt from the list, order of equal hits included.
+#[test]
+fn one_prompt_updates_answer_like_a_rebuild() {
+    let mut prompts = varied_library(2_000);
+    let mut index = SearchIndex::default();
+    index.sync(&prompts);
+    let everything = |index: &SearchIndex| ids(&index.search("", LITERAL)).into_iter().map(String::from).collect::<Vec<_>>();
+    let check = |index: &SearchIndex, prompts: &[Prompt], step: &str| {
+        let mut rebuilt = SearchIndex::default();
+        rebuilt.sync(prompts);
+        assert_eq!(answers(index), answers(&rebuilt), "{step}: answers");
+        assert_eq!(everything(index), everything(&rebuilt), "{step}: order");
+    };
+
+    // Edit: the name keeps most of its words, the text changes, a tag appears.
+    prompts[41].name.push_str(" renamed");
+    prompts[41].text = "completely different bravo text".into();
+    prompts[41].tags = vec!["t1".into(), "fresh".into()];
+    let edited = prompts[41].clone();
+    index.sync_one(&prompts, Some(&edited), None);
+    check(&index, &prompts, "edit");
+    assert_eq!(ids(&index.search("completely different", LITERAL)), ["id41"]);
+    assert!(index.search("number 41 2", LITERAL).is_empty(), "the old words left");
+
+    // The same edit again changes nothing and still answers the same.
+    index.sync_one(&prompts, Some(&edited), None);
+    check(&index, &prompts, "edit repeated");
+
+    // Add at the end, then delete from the middle.
+    prompts.push(prompt("added", "Added alpha", "late arrival bravo"));
+    let added = prompts.last().cloned().unwrap();
+    index.sync_one(&prompts, Some(&added), None);
+    check(&index, &prompts, "add");
+    let gone = prompts.remove(700);
+    index.sync_one(&prompts, None, Some(&gone.id));
+    check(&index, &prompts, "delete");
+    assert!(ids(&index.search(&gone.name, LITERAL)).iter().all(|id| *id != gone.id));
+
+    // Restore: the removed prompt comes back at the end.
+    prompts.push(gone.clone());
+    index.sync_one(&prompts, Some(&gone), None);
+    check(&index, &prompts, "restore");
+
+    // Confidential and back.
+    prompts[10].secret = true;
+    let hidden = prompts[10].clone();
+    index.sync_one(&prompts, Some(&hidden), None);
+    check(&index, &prompts, "secret");
+    prompts[10].secret = false;
+    let shown = prompts[10].clone();
+    index.sync_one(&prompts, Some(&shown), None);
+    check(&index, &prompts, "public again");
+}
+
+// An index not built yet takes the full sync, whatever the one-prompt call names.
+#[test]
+fn one_prompt_update_before_the_first_build_builds_everything() {
+    let prompts = varied_library(50);
+    let mut index = SearchIndex::default();
+    index.sync_one(&prompts, Some(&prompts[3]), None);
+    assert_eq!(index.search("", LITERAL).len(), 50);
+}
