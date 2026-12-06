@@ -8,7 +8,7 @@ use std::collections::{HashMap, HashSet};
 use std::hash::{BuildHasherDefault, Hash, Hasher};
 use std::ops::Range;
 use std::sync::LazyLock;
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
 
 static WORD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\p{L}\p{N}]+").unwrap());
 static MARK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\p{M}+").unwrap());
@@ -464,6 +464,8 @@ pub(crate) struct SearchIndex {
     documents: Vec<Option<Document>>,
     free: Vec<usize>,
     shards: [Shard; SHARDS],
+    // False until the first sync, so a search or the warm-up knows the index still has to be built.
+    built: bool,
 }
 
 // What a phrase can be found in: every document (too short for a trigram), or only those on one
@@ -474,7 +476,12 @@ enum Shortlist<'a> {
 }
 
 impl SearchIndex {
+    pub(crate) fn is_built(&self) -> bool {
+        self.built
+    }
+
     pub(crate) fn sync(&mut self, prompts: &[Prompt]) {
+        self.built = true;
         let signatures: Vec<u64> = if prompts.len() >= PARALLEL_MIN {
             par_map(prompts, |p| if p.secret { 0 } else { signature(p) })
         } else {
@@ -862,6 +869,30 @@ impl EditDistance {
     }
 }
 
+// Builds the index of the loaded library in the background, so neither the start nor the first
+// keystroke waits for it. The build runs on a copy of the prompts outside the store lock; the lock
+// is held only to take the copy and to bring the finished index up to date with later edits.
+pub(crate) fn warm_up(app: &AppHandle) {
+    let Some(state) = app.try_state::<Db>() else {
+        return;
+    };
+    let prompts = {
+        let store = lock(&state);
+        if store.search_index.borrow().is_built() {
+            return;
+        }
+        store.prompts.clone()
+    };
+    let mut fresh = SearchIndex::default();
+    fresh.sync(&prompts);
+    drop(prompts);
+    let store = lock(&state);
+    if !store.search_index.borrow().is_built() {
+        *store.search_index.borrow_mut() = fresh;
+        store.sync_search_index();
+    }
+}
+
 #[tauri::command(async)]
 pub(crate) fn search_prompts(
     state: State<Db>,
@@ -869,6 +900,9 @@ pub(crate) fn search_prompts(
     skip_file: Option<bool>,
 ) -> Vec<SearchHit> {
     let store = lock(&state);
+    if !store.search_index.borrow().is_built() {
+        store.sync_search_index();
+    }
     let options = SearchOptions {
         skip_file: skip_file.unwrap_or(false),
         ..SearchOptions::from(&store.settings)

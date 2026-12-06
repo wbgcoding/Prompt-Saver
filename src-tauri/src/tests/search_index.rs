@@ -436,3 +436,23 @@ fn a_long_result_list_is_ordered_by_score_then_name_then_position() {
         }
     }
 }
+
+#[test]
+fn an_index_built_from_a_snapshot_catches_up_with_later_edits() {
+    let mut prompts = varied_library(3_000);
+    let mut index = SearchIndex::default();
+    assert!(!index.is_built());
+    // The warm-up builds from a copy while the library keeps changing, then syncs once.
+    let mut snapshot_index = SearchIndex::default();
+    snapshot_index.sync(&prompts.clone());
+    prompts[10].text = "edited after the copy".into();
+    prompts.remove(20);
+    prompts.push(prompt("late", "Late arrival", "edited after the copy"));
+    snapshot_index.sync(&prompts);
+    index = snapshot_index;
+    assert!(index.is_built());
+    let mut rebuilt = SearchIndex::default();
+    rebuilt.sync(&prompts);
+    assert_eq!(answers(&index), answers(&rebuilt));
+    assert_eq!(index.search("edited after the copy", LITERAL).len(), 2);
+}

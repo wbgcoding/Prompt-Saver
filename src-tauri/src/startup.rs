@@ -210,6 +210,16 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
         });
     }
 
+    // The search index of a large library takes about a second to build. It starts once the first
+    // paint has had its share of the cores.
+    {
+        let h = handle.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(1500));
+            crate::search_index::warm_up(&h);
+        });
+    }
+
     // Launched by autostart with --minimized: stay in the tray.
     let start_hidden = cli::launch_stays_in_tray();
 
