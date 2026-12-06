@@ -115,7 +115,7 @@ function* htmlCandidates(s) {
 for (const f of fs.readdirSync(UI).filter((n) => n.endsWith(".html"))) {
   const blank = (m) => m.replace(/[^\n]/g, " ");
   const s = fs.readFileSync(path.join(UI, f), "utf8").replace(/\r\n/g, "\n")
-    .replace(/<!--[\s\S]*?-->/g, blank).replace(/<script[\s\S]*?<\/script>/g, blank).replace(/<style[\s\S]*?<\/style>/g, blank);
+    .replace(/<!--[\s\S]*?-->/g, blank).replace(/<script\b[\s\S]*?<\/script\s*>/gi, blank).replace(/<style\b[\s\S]*?<\/style\s*>/gi, blank);
   const lineOf = (i) => s.slice(0, i).split("\n").length;
   for (const c of htmlCandidates(s)) report(f, lineOf(c.index), c.kind, c.text);
 }

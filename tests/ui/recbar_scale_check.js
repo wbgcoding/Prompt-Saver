@@ -103,7 +103,7 @@ async function main() {
   // The style sheet: sizes are the base times the factor; base 32 px at the smallest factor
   // 1.15 is 36.8 px.
   const css = fs.readFileSync(path.join(uiDir, "styles", "recbar.css"), "utf8").replace(/\r\n/g, "\n");
-  const rule = (sel) => { const m = css.match(new RegExp("(?:^|\\n)" + sel.replace(/[.#]/g, "\\$&") + " \\{([^}]*)\\}")); return m ? m[1] : ""; };
+  const rule = (sel) => { const m = css.match(new RegExp("(?:^|\\n)" + sel.replace(/[\\^$.*+?()[\]{}|#\/-]/g, "\\$&") + " \\{([^}]*)\\}")); return m ? m[1] : ""; };
   const base = (decl, prop) => { const m = decl.match(new RegExp(prop + ":\\s*calc\\((\\d+)px \\* var\\(--bar-scale\\)\\)")); return m ? Number(m[1]) : 0; };
   for (const sel of [".rec-btn", ".rec-btn-stop", ".rec-audio-btn"]) {
     const w = base(rule(sel), "width");
