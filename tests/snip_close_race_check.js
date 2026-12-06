@@ -10,7 +10,8 @@ const src = require("./ui_sources.js").mainWindowSource().replace(/\r\n/g, "\n")
 function extractBlock(marker) {
   const start = src.indexOf(marker);
   if (start === -1) throw new Error(`could not find ${marker} (source text changed?)`);
-  const braceStart = src.indexOf("{", start);
+  // A marker that ends in the opening brace of the body may hold braces of its own (a destructured parameter).
+  const braceStart = marker.endsWith("{") ? start + marker.length - 1 : src.indexOf("{", start);
   let depth = 0;
   for (let i = braceStart; i < src.length; i++) {
     if (src[i] === "{") depth++;
@@ -171,6 +172,61 @@ const tick = () => new Promise((r) => setImmediate(r));
     const done = sb.applyOpts && sb.applyOpts.done;
     check("auto save: the saved picture goes on to the close", [done && done.blob === blob, done && done.rev], [true, 1]);
     check("auto save: the file is not written twice", sb.applyOpts && sb.applyOpts.writeFile, false);
+  }
+  // A close whose edit is still being encoded when a new capture lands: the old edit goes to the old
+  // shot's file under the old stem, never to the new shot's, and its clipboard copy is dropped.
+  {
+    const make = () => {
+      const calls = { save: [], copy: [], del: [] };
+      const sb = {
+        calls,
+        SE: { ops: [{ tool: "rect" }], rev: 1, tool: "rect", onClose: null },
+        t: (k) => k,
+        toast() {},
+        errToast() {},
+        optFlag: () => true,
+        Promise,
+        snipEditFinishTextIfOpen() {},
+        snipEditClose() {},
+        snipCopyImage: (img) => { calls.copy.push(img.tag); return Promise.resolve(); },
+        invokeImage: async (name, img, args) => { calls.save.push({ name, tag: img.tag, stem: args.stem, replace: args.replace }); return args.replace; },
+        invoke: async (name, args) => { calls.del.push({ name, path: args.path }); },
+        snipEditExportBlob: () => new Promise((res) => { sb.release = () => res({ tag: "old-edit" }); }),
+      };
+      vm.createContext(sb);
+      vm.runInContext(CTX_SHIM, sb);
+      vm.runInContext('let pendingSnipPath = "C:\\\\shots\\\\old.png"; let pendingSnipStem = "Screenshot-old"; let snipCaptureGen = 1;', sb);
+      for (const marker of [
+        "async function snipEditApply(after, { writeFile = true, done: ready = null } = {}) {",
+        "async function saveSnipToFolder(image, shot = { oldPath: pendingSnipPath, stem: pendingSnipStem, gen: snipCaptureGen }) {",
+        "async function onSnipShotClose(editedBytes, { writeFile = true } = {}) {",
+      ]) vm.runInContext(extractBlock(marker), sb);
+      sb.SE.onClose = sb.onSnipShotClose;
+      return sb;
+    };
+    // Without a new capture the edit replaces its own file and reaches the clipboard.
+    {
+      const sb = make();
+      const apply = sb.snipEditApply(undefined, { writeFile: true });
+      await tick();
+      sb.release();
+      await apply;
+      check("quiet close: saved over its own file", sb.calls.save, [{ name: "save_screenshot_now", tag: "old-edit", stem: "Screenshot-old", replace: "C:\\shots\\old.png" }]);
+      check("quiet close: copied to the clipboard", sb.calls.copy, ["old-edit"]);
+    }
+    // A capture lands before the encode resolves.
+    {
+      const sb = make();
+      const apply = sb.snipEditApply(undefined, { writeFile: true });
+      await tick();
+      vm.runInContext('snipCaptureGen++; pendingSnipPath = "C:\\\\shots\\\\new.png"; pendingSnipStem = "Screenshot-new";', sb);
+      sb.release();
+      await apply;
+      check("racing capture: the old edit replaces the old file under the old stem", sb.calls.save, [{ name: "save_screenshot_now", tag: "old-edit", stem: "Screenshot-old", replace: "C:\\shots\\old.png" }]);
+      check("racing capture: the stale edit never reaches the clipboard", sb.calls.copy, []);
+      check("racing capture: the new shot keeps its own path", vm.runInContext("pendingSnipPath", sb), "C:\\shots\\new.png");
+      check("racing capture: nothing deleted", sb.calls.del, []);
+    }
   }
   if (problems.length) {
     console.error("FAIL\n" + problems.join("\n"));

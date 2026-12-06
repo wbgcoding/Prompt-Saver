@@ -901,10 +901,11 @@ export function bindCapture() {
   // Writes the edited shot into the screenshot folder and drops the unedited file the capture
   // saved: the edited copy goes first, so a failed save (unwritable folder, full disk, too large)
   // never leaves neither on disk. Returns false when the save failed or a newer capture took over.
-  async function saveSnipToFolder(image) {
-    const oldPath = pendingSnipPath;
-    const gen = snipCaptureGen;
-    const saved = (await invokeImage("save_screenshot_now", image, { stem: pendingSnipStem, replace: oldPath }).catch(() => "")) || "";
+  // `shot` is the capture's { oldPath, stem, gen } as noted when the close began; without it the
+  // current capture is meant.
+  async function saveSnipToFolder(image, shot = { oldPath: pendingSnipPath, stem: pendingSnipStem, gen: snipCaptureGen }) {
+    const { oldPath, stem, gen } = shot;
+    const saved = (await invokeImage("save_screenshot_now", image, { stem, replace: oldPath }).catch(() => "")) || "";
     if (saved) {
       // The edited copy replaces the old file under its own name; then the old path is the new one
       // and must stay. Only a refused replace (or another format's extension) leaves a different path.
@@ -945,6 +946,17 @@ export function bindCapture() {
     // holds unsaved edits; Cancel there leaves this editor as it is.
     retry: () => { invoke("open_snip").catch((err) => errToast(err)); },
   };
+  // The editor of a capture closed; `editedBytes` is a Promise of the edited PNG (null = nothing
+  // edited). Called while the edit is still being encoded: what names this shot (its file, stem
+  // and generation) is read before the wait, so a capture landing meanwhile cannot redirect this
+  // edit onto its own file or clipboard.
+  async function onSnipShotClose(editedBytes, { writeFile = true } = {}) {
+    const shot = { oldPath: pendingSnipPath, stem: pendingSnipStem, gen: snipCaptureGen };
+    const editedImage = await editedBytes;
+    if (!editedImage) return;
+    if (shot.gen === snipCaptureGen) snipCopyImage(editedImage, false).catch((err) => errToast(err));
+    if (writeFile && optFlag("screenshotSave")) await saveSnipToFolder(editedImage, shot);
+  }
   onCapture("snip-captured", async (e) => {
     const shot = e.payload?.data_url || "";
     // A shot arriving over an open editor must not wipe the open session's state before the user
@@ -969,11 +981,7 @@ export function bindCapture() {
       // finalize_capture already put the unedited image on the clipboard (and optionally on disk).
       // Closing an edited shot redoes both side effects on the edited result; an untouched one
       // leaves them as they are.
-      onClose: async (editedImage, { writeFile = true } = {}) => {
-        if (!editedImage) return;
-        snipCopyImage(editedImage, false).catch((err) => errToast(err));
-        if (writeFile && optFlag("screenshotSave")) await saveSnipToFolder(editedImage);
-      },
+      onClose: onSnipShotClose,
       autoSaves: () => optFlag("screenshotSave"),
       onCancel: () => {
         pendingSnipPath = "";
@@ -994,8 +1002,11 @@ export function bindCapture() {
     pendingSnipOriginDir = res.origin_dir || "";
     const { retry, saveToFolder, ...fileActions } = snipEditActions;
     snipEditOpen(res.data_url, {
-      onClose: (editedImage) => {
-        if (!editedImage) return;
+      onClose: async (editedBytes) => {
+        const gen = snipCaptureGen;
+        const editedImage = await editedBytes;
+        // A newer capture owns the clipboard now.
+        if (!editedImage || gen !== snipCaptureGen) return;
         snipCopyImage(editedImage, false).catch((err) => errToast(err));
         toast(t("openedCopyNote"));
       },

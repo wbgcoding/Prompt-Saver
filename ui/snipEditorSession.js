@@ -12,8 +12,9 @@ import { blobToDataUrl, canvasToPngBlob } from "./snipImage.js";
 export function initSnipSession(ctx) {
   const { SE, SNIP_EDIT_DEFAULT_TOOL, snipEdit, snipEditBaseCv, snipEditLiveCv, snipEditReleaseMarkerLayer, snipEditWrap, snipOriginalToggle, snipWheelOn, snipZoomStepFactor } = ctx;
   // ---- open / cancel / apply / export ----
-  // onClose(editedPng | null, { writeFile }): the editor closed (Close, Esc, X); the image is a PNG
-  // Blob, null = nothing was edited. actions: { save, saveAs, keep, retry } called with the current
+  // onClose(editedPng, { writeFile }): the editor closed (Close, Esc, X); called at once, with a
+  // Promise of the image: a PNG Blob once encoded, null = nothing was edited (or the encode
+  // failed, already toasted). It never rejects. actions: { save, saveAs, keep, retry } called with the current
   // edited image (a PNG Blob);
   // `retry` is absent for an opened file, which hides "New screenshot".
   // mode "ocr" is the crop view that comes before text recognition on an image file: only the
@@ -210,16 +211,16 @@ export function initSnipSession(ctx) {
     const encoding = ready && ready.rev === SE.rev ? ready.blob : edited || after ? snipEditExportBlob() : null;
     const cb = SE.onClose;
     snipEditClose();
-    let blob = null;
-    try {
-      blob = await encoding;
-    } catch (err) {
-      errToast(err);
-      return;
-    }
-    // writeFile false tells the opener not to write the folder file on this close.
-    const done = Promise.resolve(cb?.(edited ? blob : null, { writeFile }));
-    after?.(blob);
+    // A failed encode is told once here and reaches the opener as "nothing edited".
+    const encoded = Promise.resolve(encoding).then((blob) => ({ blob }), (err) => { errToast(err); return null; });
+    const bytes = encoded.then((r) => (r && edited ? r.blob : null));
+    // The opener is called now, with the bytes still to come, so it can note which capture this
+    // close belongs to before a newer one lands during the encode. writeFile false tells the
+    // opener not to write the folder file on this close.
+    const done = Promise.resolve(cb?.(bytes, { writeFile }));
+    const res = await encoded;
+    if (!res) return done;
+    after?.(res.blob);
     return done;
   }
   // A bar action that hands the current edited image to the opener without closing the editor.
