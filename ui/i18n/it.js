@@ -1610,6 +1610,7 @@ export default {
     errColorPickerOff: "Il contagocce colore è disattivato. Attivalo nel menu esperto per scegliere un colore personalizzato.",
     errAutostartWindowsOnly: "L'avvio automatico è disponibile solo su Windows",
     errDeleteIncomplete: "Non è stato possibile eliminare alcuni dati. Verifica che l'app possa scrivere nella sua cartella dati e riprova.",
+    errSearchHitsIncomplete: "Non è stato possibile caricare tutti i risultati della ricerca, quindi non è stato selezionato nulla. Riprova.",
     clearAll: "Cancella tutto",
     clipPurgeBackupsDone: "Rimosso dai backup: {n}",
     clipPurgeBackupsFailed: "Backup che non è stato possibile ripulire: {n}",

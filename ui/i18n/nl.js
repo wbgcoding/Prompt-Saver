@@ -1610,6 +1610,7 @@ export default {
     errColorPickerOff: "De kleurenkiezer staat uit. Zet hem aan via het expertmenu om een aangepaste kleur te kiezen.",
     errAutostartWindowsOnly: "Automatisch starten is alleen beschikbaar op Windows",
     errDeleteIncomplete: "Sommige gegevens konden niet worden verwijderd. Controleer of de app naar de gegevensmap kan schrijven en probeer het opnieuw.",
+    errSearchHitsIncomplete: "Niet alle zoekresultaten konden worden geladen, dus er is niets geselecteerd. Probeer het opnieuw.",
     clearAll: "Alles wissen",
     clipPurgeBackupsDone: "Verwijderd uit back-ups: {n}",
     clipPurgeBackupsFailed: "Back-ups die niet konden worden opgeschoond: {n}",

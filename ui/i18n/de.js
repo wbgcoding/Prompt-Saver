@@ -1617,6 +1617,7 @@ export default {
     errColorPickerOff: "Die Farbpipette ist ausgeschaltet. Aktiviere sie im Expertenmenü, um eine eigene Farbe auszuwählen.",
     errAutostartWindowsOnly: "Der Autostart ist nur unter Windows verfügbar",
     errDeleteIncomplete: "Manche Daten konnten nicht gelöscht werden. Überprüfe, ob die App in ihren Datenordner schreiben kann, und versuche es erneut.",
+    errSearchHitsIncomplete: "Es konnten nicht alle Suchtreffer geladen werden, daher wurde nichts ausgewählt. Versuche es erneut.",
     clearAll: "Alle löschen",
     clipPurgeBackupsDone: "Aus Sicherungen entfernt: {n}",
     clipPurgeBackupsFailed: "Nicht bereinigte Sicherungen: {n}",

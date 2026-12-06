@@ -1617,6 +1617,7 @@ export default {
     errColorPickerOff: "The color picker is turned off. Turn it on in the expert menu to pick a custom color.",
     errAutostartWindowsOnly: "Autostart is only available on Windows",
     errDeleteIncomplete: "Some data could not be deleted. Check that the app can write to its data folder and try again.",
+    errSearchHitsIncomplete: "Not every search result could be loaded, so nothing was selected. Try again.",
     clearAll: "Clear all",
     clipPurgeBackupsDone: "Removed from backups: {n}",
     clipPurgeBackupsFailed: "Backups that could not be cleaned: {n}",

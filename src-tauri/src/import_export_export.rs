@@ -424,7 +424,7 @@ pub(crate) fn write_export_chunked<W: std::io::Write>(
 
 // The write_bytes_atomic guarantees for a file that is produced piece by piece: written to a
 // temp file next to the target, flushed, then renamed over it in one step; an error leaves the
-// old file and removes the temp. A symlink target is followed. Where the replace is not allowed
+// old file and removes the temp. A symlink target is followed, a dangling one is written through. Where the replace is not allowed
 // (no right to create files there, a file held open without delete sharing) the content goes
 // into the target directly.
 pub(crate) fn write_file_streamed<T>(
@@ -433,7 +433,20 @@ pub(crate) fn write_file_streamed<T>(
 ) -> std::io::Result<T> {
     use std::io::Write;
     let is_link = fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink());
-    let target = if is_link { fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf()) } else { path.to_path_buf() };
+    let target = if is_link {
+        match fs::canonicalize(path) {
+            Ok(real) => real,
+            // A dangling link: nothing to replace, write through it so the link stays.
+            Err(_) => {
+                let mut w = std::io::BufWriter::with_capacity(1 << 20, fs::File::create(path)?);
+                let value = fill(&mut w)?;
+                w.flush()?;
+                return Ok(value);
+            }
+        }
+    } else {
+        path.to_path_buf()
+    };
     let refused = |e: &std::io::Error| {
         matches!(e.kind(), std::io::ErrorKind::PermissionDenied | std::io::ErrorKind::Unsupported | std::io::ErrorKind::ResourceBusy)
     };
