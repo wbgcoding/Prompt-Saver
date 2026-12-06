@@ -339,6 +339,7 @@ pub(crate) fn takeover_apply(app: AppHandle, state: State<'_, Db>, adopt: bool, 
             mirror_minimize_to_tray(&store.settings);
         }
         drop(store);
+        crate::search_index::warm_up_in_background(&app);
         copied?;
         // An adopted store must bring its backup history along too (as set_data_dir does), or the
         // Backup panel shows 0 snapshots.

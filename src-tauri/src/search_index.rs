@@ -1064,6 +1064,14 @@ pub(crate) fn warm_up(app: &AppHandle) {
     }
 }
 
+// A store swapped in behind the running app (takeover, data folder switch) starts with an unbuilt
+// index; building it on a worker right after the swap keeps the first keystroke from building it
+// under the store lock. Call it once the lock is released.
+pub(crate) fn warm_up_in_background(app: &AppHandle) {
+    let h = app.clone();
+    std::thread::spawn(move || warm_up(&h));
+}
+
 // `limit` / `offset` cut the ranked answer into pages (no limit = every hit); `want` lists ids whose
 // own hits come back in `wanted` whatever their place.
 #[tauri::command(async)]
