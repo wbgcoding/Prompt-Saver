@@ -118,7 +118,7 @@ pub(crate) async fn restore_prompt(app: AppHandle, state: State<'_, Db>, id: Str
     // Only a restored hotkey changes what is armed; a prompt without one leaves every
     // accelerator as it is. The re-arm drops one the OS refuses, so the window is handed what
     // is stored after it.
-    if restored.hotkey.is_empty() {
+    if !restore_rearms_hotkeys(&restored.hotkey) {
         return Ok(RestoredPrompt { prompt: restored, settings });
     }
     rearm_hotkeys(&app);
@@ -129,6 +129,12 @@ pub(crate) async fn restore_prompt(app: AppHandle, state: State<'_, Db>, id: Str
         None => restored,
     };
     Ok(RestoredPrompt { prompt, settings })
+}
+
+// Whether a restore has to re-arm the accelerators: only a prompt that comes back with a hotkey
+// changes what is registered.
+pub(crate) fn restore_rearms_hotkeys(restored_hotkey: &str) -> bool {
+    !restored_hotkey.is_empty()
 }
 
 // What a restore hands back: the prompt that came back (it can carry a new id when the old one

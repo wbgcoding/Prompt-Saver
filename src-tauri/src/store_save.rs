@@ -113,15 +113,9 @@ pub(crate) fn save_prompt_change_also(app: &AppHandle, store: &Store, change: Ro
 pub(crate) fn save_settings_and_change(app: &AppHandle, store: &Store, original: &Settings, change: RowChange, also: Option<&dyn Fn(&Connection)>) -> bool {
     let apart = || {
         let saved = save_settings_then_rows(app, store, original, |s| save_prompt_change(app, s, change));
-        if let (true, Some(also)) = (saved, also) {
-            match db_conn(app) {
-                Some(conn) => also(&conn),
-                None => append_crash_log("a write that belongs to a saved change was skipped: no DB connection"),
-            }
-        }
-        saved
+        run_also(saved, also, || db_conn(app))
     };
-    if SETTINGS_LOCKED.load(Ordering::Relaxed) || persist_pending("settings") {
+    if settings_go_apart(SETTINGS_LOCKED.load(Ordering::Relaxed), persist_pending("settings")) {
         return apart();
     }
     match write_change(app, store, change, Some(&store.settings), also) {
@@ -131,11 +125,65 @@ pub(crate) fn save_settings_and_change(app: &AppHandle, store: &Store, original:
     }
 }
 
-enum Saved {
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Saved {
     Done,
     Failed,
     // Nothing was written; the caller takes the two-step path.
     Apart,
+}
+
+// The settings row cannot join the rows' transaction while it is locked or owes a write: the two
+// are then saved one after the other.
+pub(crate) fn settings_go_apart(settings_locked: bool, settings_owed: bool) -> bool {
+    settings_locked || settings_owed
+}
+
+// What is settled before anything is written. A blocked data folder or locked prompt rows fail a
+// rows-only save; a save that carries the settings takes the two-step path, which reports that
+// itself. A change whose prompt is not where it should be, or rows still owed, also take the
+// full save.
+pub(crate) fn precheck(blocked: bool, with_settings: bool, row_found: bool, rows_owed: bool) -> Option<Saved> {
+    if blocked {
+        return Some(if with_settings { Saved::Apart } else { Saved::Failed });
+    }
+    if !row_found || rows_owed {
+        return Some(Saved::Apart);
+    }
+    None
+}
+
+// persist_all answers None when the write failed for good, Some(None) when the narrow write
+// declined (nothing written), Some(Some(_)) when it landed.
+pub(crate) fn saved_of<T>(outcome: &Option<Option<T>>) -> Saved {
+    match outcome {
+        None => Saved::Failed,
+        Some(None) => Saved::Apart,
+        Some(Some(_)) => Saved::Done,
+    }
+}
+
+// What the settings write of a combined save reports to the delayed writer: only a save that
+// carried the settings and went through or failed settles it; one that was handed on writes them
+// itself.
+pub(crate) fn settle_of(with_settings: bool, saved: &Saved) -> Option<SettingsWrite> {
+    match (with_settings, saved) {
+        (true, Saved::Done) => Some(SettingsWrite::Written),
+        (true, Saved::Failed) => Some(SettingsWrite::Failed),
+        _ => None,
+    }
+}
+
+// Runs the write that belongs to a saved change on a connection of its own, for a save that did
+// not go through the change's transaction. A change that did not save runs nothing.
+pub(crate) fn run_also(saved: bool, also: Option<&dyn Fn(&Connection)>, open: impl FnOnce() -> Option<Connection>) -> bool {
+    if let (true, Some(also)) = (saved, also) {
+        match open() {
+            Some(conn) => also(&conn),
+            None => append_crash_log("a write that belongs to a saved change was skipped: no DB connection"),
+        }
+    }
+    saved
 }
 
 fn save_change(app: &AppHandle, store: &Store, change: RowChange, also: Option<&dyn Fn(&Connection)>) -> bool {
@@ -147,27 +195,19 @@ fn save_change(app: &AppHandle, store: &Store, change: RowChange, also: Option<&
                 RowChange::Edited(_) | RowChange::Added(_) => save_prompts(app, store),
                 RowChange::Trashed(_) | RowChange::Restored { .. } => save_prompts_and_trash(app, store),
             };
-            if let (true, Some(also)) = (saved, also) {
-                match db_conn(app) {
-                    Some(conn) => also(&conn),
-                    None => append_crash_log("a write that belongs to a saved change was skipped: no DB connection"),
-                }
-            }
-            saved
+            run_also(saved, also, || db_conn(app))
         }
     }
 }
 
 fn write_change(app: &AppHandle, store: &Store, change: RowChange, settings: Option<&Settings>, also: Option<&dyn Fn(&Connection)>) -> Saved {
-    if data_dir_write_blocked(app) || store.prompts_locked {
-        return if settings.is_some() { Saved::Apart } else { Saved::Failed };
+    let row = change.row(store);
+    if let Some(early) = precheck(data_dir_write_blocked(app) || store.prompts_locked, settings.is_some(), row.is_some(), persist_pending_prompt_data()) {
+        return early;
     }
-    let Some(row) = change.row(store) else {
+    let Some(row) = row else {
         return Saved::Apart;
     };
-    if persist_pending_prompt_data() {
-        return Saved::Apart;
-    }
     let dir = data_dir(app);
     let stripped = strip_data_dir_prefix(&dir, data_dir_is_demo(app, &dir), std::slice::from_ref(row));
     let alongside = |conn: &Connection| {
@@ -188,28 +228,22 @@ fn write_change(app: &AppHandle, store: &Store, change: RowChange, settings: Opt
     let outcome = persist_all(app, kinds, |conn| {
         db_write_row_change_with(conn, change, &stripped[0], store.prompts.len(), store.trash.len(), &mut store.written.borrow_mut(), &alongside)
     });
-    match outcome {
-        None => {
-            if settings.is_some() {
-                SETTINGS_DELAY.settle_immediate(SettingsWrite::Failed);
-            }
-            Saved::Failed
-        }
-        Some(None) => Saved::Apart,
-        Some(Some(_)) => {
-            if let Some(s) = settings {
-                SETTINGS_DELAY.settle_immediate(SettingsWrite::Written);
-                crate::asset_scope::allow_app_dirs(app, s);
-            }
-            drop(writing);
-            store.sync_search_index_change(change);
-            if !matches!(change, RowChange::Trashed(_)) {
-                crate::asset_scope::allow_row_files(app, store, row);
-            }
-            spawn_sync_write_all(app, store);
-            Saved::Done
-        }
+    let saved = saved_of(&outcome);
+    if let Some(write) = settle_of(settings.is_some(), &saved) {
+        SETTINGS_DELAY.settle_immediate(write);
     }
+    if saved == Saved::Done {
+        if let Some(s) = settings {
+            crate::asset_scope::allow_app_dirs(app, s);
+        }
+        drop(writing);
+        store.sync_search_index_change(change);
+        if !matches!(change, RowChange::Trashed(_)) {
+            crate::asset_scope::allow_row_files(app, store, row);
+        }
+        spawn_sync_write_all(app, store);
+    }
+    saved
 }
 
 pub(crate) fn save_trash(app: &AppHandle, store: &Store) -> bool {
