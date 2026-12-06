@@ -355,19 +355,29 @@ def measure(browser, tmp, page, size):
     # instance and prints nothing, and a FRESH one per run, or a still-closing
     # instance holds the lock and the next run comes back empty.
     global _run
-    _run += 1
     w, h = size
-    wrapper = tmp / f"wrap-{_run}.html"
-    wrapper.write_text(WRAPPER % (page.name, w, h), encoding="utf-8")
-    proc = subprocess.run(
-        [browser, "--headless=new", "--disable-gpu", "--no-first-run",
-         f"--user-data-dir={tmp / ('profile-%d' % _run)}", "--allow-file-access-from-files",
-         f"--window-size={max(w + 30, 520)},{h + 140}",
-         "--virtual-time-budget=6000", "--dump-dom", wrapper.as_uri()],
-        # Without an explicit codec Windows decodes the dumped DOM as cp1252 and
-        # the reader thread dies on the first non-Latin-1 byte.
-        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
-    )
+    # A loaded machine now and then leaves a headless instance hanging after its
+    # dump (a normal run takes a few seconds): it is killed and the page is loaded
+    # once more in a fresh instance; a second hang fails the test.
+    for attempt in range(2):
+        _run += 1
+        wrapper = tmp / f"wrap-{_run}.html"
+        wrapper.write_text(WRAPPER % (page.name, w, h), encoding="utf-8")
+        try:
+            proc = subprocess.run(
+                [browser, "--headless=new", "--disable-gpu", "--no-first-run",
+                 f"--user-data-dir={tmp / ('profile-%d' % _run)}", "--allow-file-access-from-files",
+                 f"--window-size={max(w + 30, 520)},{h + 140}",
+                 "--virtual-time-budget=6000", "--dump-dom", wrapper.as_uri()],
+                # Without an explicit codec Windows decodes the dumped DOM as cp1252 and
+                # the reader thread dies on the first non-Latin-1 byte.
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
+            )
+            break
+        except subprocess.TimeoutExpired:
+            if attempt:
+                raise
+            print(f"note: headless browser hung on {page.name} {w}x{h}, loading it once more")
     m = re.search(r'<pre id="RESULT">(\{.*?\})</pre>', proc.stdout, re.S)
     return json.loads(m.group(1)) if m else None
 
