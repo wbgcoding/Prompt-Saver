@@ -45,7 +45,7 @@ async function scenario(reopenBeforeAnswer) {
     ocrLangsCache: [], voiceLangsCache: [],
     assignOcrLangsCache: (v) => { calls.push("setter:ocr"); },
     assignVoiceLangsCache: (v) => { calls.push("setter:speech"); },
-    $: () => ({ classList: { add() {}, remove() {} } }),
+    $: () => ({ classList: { add() {}, remove() {}, toggle() {} } }),
     t: (k) => k,
     renderLangsBody: () => {},
     loadLangCaps: async (kind, force) => { calls.push(`caps:${kind}:${force}`); },
@@ -88,7 +88,7 @@ async function timeoutScenario() {
   const timers = new Map();
   const calls = [];
   let answer = null;
-  const el = { classList: { add() {}, remove() {} }, textContent: "" };
+  const el = { classList: { add() {}, remove() {}, toggle() {} }, textContent: "" };
   const sandbox = {
     LANG_DIALOG: { ocr: { cache: [], checked: 0, installTimers: {}, installErrors: {}, installing: new Set(), lateInstall: new Set(), installChain: {}, elevTimer: null, elevRunning: false } },
     LANG_CMDS: { ocr: { installResult: "ocr_install_result", languages: "ocr_languages" } },

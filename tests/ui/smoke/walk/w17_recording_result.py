@@ -456,22 +456,17 @@ SECTION = """\
               out.errors.push('OCR langs modal: row ' + i + ' size column does not show "' + expectSize + '"');
             }
             const chip = row.querySelector('.lang-row-chip');
-            if (!chip || !chip.textContent.trim()) {
-              out.errors.push('OCR langs modal: row ' + i + ' has no state chip');
-            } else if (cap.state !== 'Installed') {
-              // 230: a not-yet-installed row used to show the raw Rust-internal
-              // state string ("NotPresent") verbatim instead of a translated one.
-              // main.js is a module script (its own scope, t() unreachable from
-              // here) and this suite runs under whichever UI language the test
-              // machine resolves to (not necessarily English), so this cannot
-              // compare against one hardcoded translated string -- it checks the
-              // one language-independent property the bug actually broke: the
-              // chip must not be the raw backend enum value verbatim.
-              if (chip.textContent === cap.state) {
-                out.errors.push('OCR langs modal: row ' + i + ' chip shows the raw backend state "' + cap.state + '" instead of a translated string');
-              }
+            if (cap.state === 'Installed') {
+              if (!chip || !chip.textContent.trim()) out.errors.push('OCR langs modal: row ' + i + ' has no state chip');
+            } else {
+              // A missing pack shows no status text; its download button sits in the right-hand slot.
+              if (chip) out.errors.push('OCR langs modal: row ' + i + ' still shows a status chip while not installed');
+              const slot = row.querySelector('.clip-actions .ghost-btn');
+              if (!slot) out.errors.push('OCR langs modal: row ' + i + ' has no download button in the right slot');
+              else if (row.lastElementChild !== slot.parentElement) out.errors.push('OCR langs modal: row ' + i + ' download button is not the last cell');
             }
           });
+          if (modal.textContent.includes('voiceLangsHint')) out.errors.push('OCR langs modal shows a raw hint key');
           const buttons = [...document.querySelectorAll('#ocr-langs-body .ghost-btn')];
           if (buttons.length !== 2) {
             out.errors.push('OCR langs modal: expected 2 download buttons, found ' + buttons.length);
