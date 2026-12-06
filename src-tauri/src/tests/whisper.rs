@@ -54,16 +54,64 @@ fn recommendation_table_covers_every_boundary() {
         (0, 0, true, WHISPER_BASE),
     ];
     for (cores, ram, avx2, want) in cases {
-        assert_eq!(recommend(&profile(cores, ram, avx2)), want, "{cores} cores, {ram} GB, avx2 {avx2}");
+        assert_eq!(recommend(&profile(cores, ram, avx2), None), want, "{cores} cores, {ram} GB, avx2 {avx2}");
+    }
+}
+
+fn card(gb: f64, software: bool) -> Option<GpuFit> {
+    Some(GpuFit { dedicated_bytes: (gb * 1024.0 * 1024.0 * 1024.0) as u64, software })
+}
+
+#[test]
+fn a_strong_graphics_card_recommends_the_turbo_model() {
+    // Even a weak processor: the card does the work.
+    for (cores, ram) in [(2, 4), (4, 8), (16, 64)] {
+        assert_eq!(recommend(&profile(cores, ram, true), card(16.0, false)), WHISPER_TURBO, "{cores} cores, {ram} GB");
     }
 }
 
 #[test]
-fn the_slowest_model_is_never_recommended() {
+fn a_small_or_software_card_leaves_the_processor_rule() {
+    for gpu in [card(1.0, false), card(0.0, false), card(16.0, true), None] {
+        assert_eq!(recommend(&profile(8, 16, true), gpu), WHISPER_SMALL, "{gpu:?}");
+        assert_eq!(recommend(&profile(2, 4, true), gpu), WHISPER_BASE, "{gpu:?}");
+    }
+}
+
+#[test]
+fn the_card_must_hold_the_turbo_model_plus_its_reserve() {
+    let need = required_bytes(whisper_model(WHISPER_TURBO).unwrap().asset.bytes) as u64;
+    let p = profile(8, 16, true);
+    assert_eq!(recommend(&p, Some(GpuFit { dedicated_bytes: need, software: false })), WHISPER_TURBO);
+    assert_eq!(recommend(&p, Some(GpuFit { dedicated_bytes: need - 1, software: false })), WHISPER_SMALL);
+}
+
+#[test]
+fn a_card_does_not_make_a_processor_without_avx2_run() {
+    assert_eq!(recommend(&profile(16, 64, false), card(16.0, false)), WHISPER_BASE);
+}
+
+#[test]
+fn the_catalog_recommends_with_the_card() {
+    let with = build_catalog(None, profile(4, 8, true), card(16.0, false));
+    assert_eq!(with.recommended, WHISPER_TURBO);
+    let without = build_catalog(None, profile(4, 8, true), None);
+    assert_eq!(without.recommended, WHISPER_SMALL);
+}
+
+#[cfg(feature = "whisper")]
+#[test]
+fn the_card_is_not_counted_when_the_setting_is_off() {
+    let off = std::collections::HashMap::from([("whisperGpu".to_string(), false)]);
+    assert_eq!(gpu_fit_for_recommendation(&off), None);
+}
+
+#[test]
+fn the_slowest_model_is_never_recommended_on_the_processor() {
     for cores in [0, 4, 8, 20, 64] {
         for ram in [0, 8, 16, 128] {
             for avx2 in [false, true] {
-                assert_ne!(recommend(&profile(cores, ram, avx2)), WHISPER_TURBO);
+                assert_ne!(recommend(&profile(cores, ram, avx2), None), WHISPER_TURBO);
             }
         }
     }
@@ -74,7 +122,7 @@ fn every_recommendation_is_a_catalog_model() {
     for cores in [0, 1, 4, 8, 32] {
         for ram in [0, 8, 16, 128] {
             for avx2 in [false, true] {
-                assert!(whisper_model(recommend(&profile(cores, ram, avx2))).is_some());
+                assert!(whisper_model(recommend(&profile(cores, ram, avx2), None)).is_some());
             }
         }
     }
@@ -190,7 +238,7 @@ fn catalog_marks_only_complete_files_as_downloaded() {
     // A file of the wrong size is not a model; a part file never counts.
     fs::write(dir.join(small.asset.file), b"short").unwrap();
     fs::write(dir.join(format!("{}.part", base.asset.file)), b"x").unwrap();
-    let cat = build_catalog(Some(&dir), profile(8, 16, true));
+    let cat = build_catalog(Some(&dir), profile(8, 16, true), None);
     assert!(cat.models.iter().all(|m| !m.downloaded));
     assert_eq!(cat.recommended, WHISPER_SMALL);
     assert_eq!(cat.profile, profile(8, 16, true));
@@ -200,12 +248,12 @@ fn catalog_marks_only_complete_files_as_downloaded() {
     let f = fs::File::create(dir.join(base.asset.file)).unwrap();
     f.set_len(base.asset.bytes).unwrap();
     drop(f);
-    let cat = build_catalog(Some(&dir), profile(2, 4, true));
+    let cat = build_catalog(Some(&dir), profile(2, 4, true), None);
     let flags: Vec<(&str, bool)> = cat.models.iter().map(|m| (m.id, m.downloaded)).collect();
     assert_eq!(flags.iter().filter(|f| f.1).collect::<Vec<_>>(), vec![&(WHISPER_BASE, true)]);
     assert_eq!(flags.len(), WHISPER_MODELS.len());
     assert!(any_model_downloaded(&dir));
-    let none = build_catalog(None, profile(2, 4, true));
+    let none = build_catalog(None, profile(2, 4, true), None);
     assert!(none.models.iter().all(|m| !m.downloaded) && !none.vad_downloaded);
     let _ = fs::remove_dir_all(&dir);
 }
@@ -462,7 +510,7 @@ fn only_one_download_runs_at_a_time() {
     // The claim is process-wide; this is the only test that takes it.
     let first = FlagClaim::take(&WHISPER_DOWNLOAD_RUNNING).expect("free");
     assert!(FlagClaim::take(&WHISPER_DOWNLOAD_RUNNING).is_none());
-    assert!(build_catalog(None, profile(4, 8, true)).downloading);
+    assert!(build_catalog(None, profile(4, 8, true), None).downloading);
     drop(first);
     assert!(FlagClaim::take(&WHISPER_DOWNLOAD_RUNNING).is_some());
 }
@@ -632,7 +680,7 @@ fn a_pc_without_avx2_is_refused_and_no_engine_is_constructed() {
 
 #[test]
 fn the_catalog_reports_whether_the_engine_can_run_here() {
-    assert!(!build_catalog(None, profile(16, 32, false)).supported);
-    assert!(build_catalog(None, profile(16, 32, true)).supported);
+    assert!(!build_catalog(None, profile(16, 32, false), None).supported);
+    assert!(build_catalog(None, profile(16, 32, true), None).supported);
     assert_eq!(VOICE_ERR_CPU, "voice-whisper-cpu");
 }

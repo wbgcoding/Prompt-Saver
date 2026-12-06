@@ -44,7 +44,7 @@ pub(crate) struct WhisperCatalog {
     pub(crate) adapter: Option<String>,
 }
 
-pub(crate) fn build_catalog(dir: Option<&Path>, profile: SystemProfile) -> WhisperCatalog {
+pub(crate) fn build_catalog(dir: Option<&Path>, profile: SystemProfile, gpu: Option<GpuFit>) -> WhisperCatalog {
     let models = WHISPER_MODELS
         .iter()
         .map(|m| WhisperModelInfo {
@@ -60,7 +60,7 @@ pub(crate) fn build_catalog(dir: Option<&Path>, profile: SystemProfile) -> Whisp
         .collect();
     WhisperCatalog {
         models,
-        recommended: recommend(&profile),
+        recommended: recommend(&profile, gpu),
         supported: whisper_supported(&profile),
         profile,
         vad_downloaded: dir.is_some_and(vad_downloaded),
@@ -78,14 +78,15 @@ pub(crate) fn whisper_catalog(state: State<'_, Db>) -> WhisperCatalog {
         sweep_partial_downloads(&dir);
     }
     let dir = whisper_dir();
-    let catalog = build_catalog(dir.as_deref(), system_profile());
+    let flags = lock(&state).settings.ui_flags.clone();
+    let catalog = build_catalog(dir.as_deref(), system_profile(), gpu_fit_for_recommendation(&flags));
     #[cfg(feature = "whisper")]
     {
         let mut catalog = catalog;
         if let Some(dir) = dir {
             let store = lock(&state);
             let settings = &store.settings;
-            if settings.ui_flags.get(crate::whisper_gpu::SETTING) == Some(&true) {
+            if crate::whisper_gpu::enabled(&settings.ui_flags) {
                 let chosen = settings.ui_texts.get("whisperModel").map_or("", String::as_str);
                 catalog.adapter = pick_session_model(&|m| model_downloaded(&dir, m), chosen, catalog.recommended)
                     .and_then(|model| crate::whisper_gpu::catalog_adapter(model, &dir));
@@ -237,7 +238,7 @@ pub(crate) fn whisper_transcribe_file(path: String, model: Option<String>, lang:
     {
         let dir = whisper_dir().ok_or_else(|| "no per-user folder".to_string())?;
         let chosen = model.unwrap_or_default();
-        let m = pick_session_model(&|m| model_downloaded(&dir, m), &chosen, recommend(&system_profile()))
+        let m = pick_session_model(&|m| model_downloaded(&dir, m), &chosen, recommend(&system_profile(), None))
             .ok_or_else(|| "voice-whisper-no-model".to_string())?;
         let len = fs::metadata(&path).map_err(|e| e.to_string())?.len();
         if len > TEST_WAV_MAX_BYTES {

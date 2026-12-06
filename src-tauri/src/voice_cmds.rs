@@ -178,14 +178,15 @@ fn start_whisper(
         if !whisper_supported(&system_profile()) {
             return release(VOICE_ERR_CPU);
         }
-        let (chosen, mic_id, ui_lang, use_gpu) = {
+        let (chosen, mic_id, ui_lang, use_gpu, gpu_fit) = {
             let g = lock(state);
             let text = |k: &str| g.settings.ui_texts.get(k).cloned().unwrap_or_default();
-            let use_gpu = g.settings.ui_flags.get(crate::whisper_gpu::SETTING).copied().unwrap_or(false);
-            (text("whisperModel"), text("voiceMic"), resolve_lang(&g.settings.language), use_gpu)
+            let use_gpu = crate::whisper_gpu::enabled(&g.settings.ui_flags);
+            let gpu_fit = crate::whisper::gpu_fit_for_recommendation(&g.settings.ui_flags);
+            (text("whisperModel"), text("voiceMic"), resolve_lang(&g.settings.language), use_gpu, gpu_fit)
         };
         let Some(dir) = whisper_dir() else { return release("voice-whisper-no-model") };
-        let Some(model) = pick_session_model(&|m| model_downloaded(&dir, m), &chosen, recommend(&system_profile())) else {
+        let Some(model) = pick_session_model(&|m| model_downloaded(&dir, m), &chosen, recommend(&system_profile(), gpu_fit)) else {
             return release("voice-whisper-no-model");
         };
         let id = VOICE_SESSION_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst);

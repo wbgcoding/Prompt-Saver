@@ -50,6 +50,14 @@ pub(crate) const fn min_ram_gb(bytes: u64) -> u32 {
     ((bytes * 13 / 10 + GB + GB - 1) / GB) as u32
 }
 
+// Graphics memory the engine keeps free beside the model: scratch buffers and the display.
+const GPU_MEMORY_RESERVE: u128 = 512 * 1024 * 1024;
+
+// Dedicated graphics memory a model needs: its file size times 1.2 plus the reserve.
+pub(crate) fn required_bytes(model_bytes: u64) -> u128 {
+    (u128::from(model_bytes) * 6).div_ceil(5) + GPU_MEMORY_RESERVE
+}
+
 // Multilingual models, smallest first (quantised ones and the full-precision large ones). Hashes are the files' own SHA-256 as listed by
 // the host. Each URL names a fixed commit of its repo, so a later upload there never changes
 // what is fetched. The tiny model used by the tests is never offered here.
@@ -315,16 +323,54 @@ pub(crate) fn load_if_supported<T>(p: &SystemProfile, load: impl FnOnce() -> Res
     }
 }
 
-// The model that suits a PC, from measured speed (seconds of work per second of audio, host
-// with 20 physical cores): base 0.07 at 10 threads and 0.10 at 4; small 0.20 at 10 and 0.32 to
-// 0.37 at 4; large-v3-turbo about 1.0 at 10 and 1.6 to 2.0 at 4, so no PC reaches a comfortable
-// speed with it and it is offered but never recommended. Small is therefore the pick from 4
-// physical cores and 8 GB memory with AVX2; anything weaker gets base.
-pub(crate) fn recommend(p: &SystemProfile) -> &'static str {
-    if !p.avx2 || p.physical_cores < 4 || p.ram_gb < 8 {
+// What the recommendation needs to know about the best graphics card: its dedicated memory and
+// whether it is a software renderer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct GpuFit {
+    pub(crate) dedicated_bytes: u64,
+    pub(crate) software: bool,
+}
+
+impl GpuFit {
+    // A hardware adapter with room for the turbo model (the one a graphics card makes comfortable).
+    fn runs_turbo(&self) -> bool {
+        let turbo = whisper_model(WHISPER_TURBO).map_or(u64::MAX, |m| m.asset.bytes);
+        !self.software && u128::from(self.dedicated_bytes) >= required_bytes(turbo)
+    }
+}
+
+// The model that suits a PC. On the processor, from measured speed (seconds of work per second
+// of audio, host with 20 physical cores): base 0.07 at 10 threads and 0.10 at 4; small 0.20 at
+// 10 and 0.32 to 0.37 at 4; large-v3-turbo about 1.0 at 10 and 1.6 to 2.0 at 4, so no PC
+// reaches a comfortable speed with it there. Small is therefore the pick from 4 physical cores
+// and 8 GB memory with AVX2; anything weaker gets base. With a usable graphics card (hardware,
+// enough dedicated memory for the turbo model, not failed for it) the turbo model runs in real
+// time, so it is the pick instead. Without AVX2 the engine does not run at all, card or not.
+pub(crate) fn recommend(p: &SystemProfile, gpu: Option<GpuFit>) -> &'static str {
+    if !p.avx2 {
+        WHISPER_BASE
+    } else if gpu.is_some_and(|g| g.runs_turbo()) {
+        WHISPER_TURBO
+    } else if p.physical_cores < 4 || p.ram_gb < 8 {
         WHISPER_BASE
     } else {
         WHISPER_SMALL
+    }
+}
+
+// The graphics card the recommendation may count on: none when the setting is off or the build
+// has no graphics support.
+#[cfg_attr(not(feature = "whisper"), allow(dead_code))]
+pub(crate) fn gpu_fit_for_recommendation(ui_flags: &std::collections::HashMap<String, bool>) -> Option<GpuFit> {
+    #[cfg(feature = "whisper")]
+    {
+        use crate::whisper_gpu::{enabled, recommendation_fit};
+        enabled(ui_flags).then(|| whisper_model(WHISPER_TURBO).and_then(recommendation_fit)).flatten()
+    }
+    #[cfg(not(feature = "whisper"))]
+    {
+        let _ = ui_flags;
+        None
     }
 }
 

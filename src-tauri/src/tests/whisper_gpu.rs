@@ -265,3 +265,13 @@ fn whisper_gpu_shows_each_fallback_notice_once_per_model_and_reason() {
     assert!(shown.first("turbo", Unavailable::LowMemory));
     assert!(!shown.first("turbo", Unavailable::LowMemory));
 }
+
+#[test]
+fn whisper_gpu_reads_as_on_unless_explicitly_switched_off() {
+    let mut flags = std::collections::HashMap::new();
+    assert!(crate::whisper_gpu::enabled(&flags));
+    flags.insert("whisperGpu".to_string(), false);
+    assert!(!crate::whisper_gpu::enabled(&flags));
+    flags.insert("whisperGpu".to_string(), true);
+    assert!(crate::whisper_gpu::enabled(&flags));
+}

@@ -3,7 +3,6 @@ use windows::Win32::Graphics::Dxgi::{
     CreateDXGIFactory1, IDXGIFactory1, DXGI_ADAPTER_FLAG_SOFTWARE, DXGI_ERROR_NOT_FOUND,
 };
 
-const MEMORY_RESERVE: u128 = 512 * 1024 * 1024;
 const READY_BASE_SECS: u128 = 15;
 const READY_SECS_PER_GB: u128 = 10;
 pub(crate) const SETTING: &str = "whisperGpu";
@@ -61,9 +60,7 @@ impl ShownNotices {
     }
 }
 
-pub(crate) fn required_bytes(model_bytes: u64) -> u128 {
-    (u128::from(model_bytes) * 6).div_ceil(5) + MEMORY_RESERVE
-}
+pub(crate) use crate::whisper::required_bytes;
 
 // The adapters worth trying for a model, best first: software adapters and those without room
 // for the model are dropped, the rest sorted by dedicated memory, largest first. The sort is
@@ -121,6 +118,22 @@ pub(crate) fn adapters() -> windows::core::Result<Vec<Adapter>> {
         }
         unreachable!()
     }
+}
+
+// The best usable adapter's dedicated memory for the recommendation: the first ranked adapter
+// that has not already failed for this model.
+pub(crate) fn recommendation_fit(model: &'static crate::whisper::WhisperModel) -> Option<crate::whisper::GpuFit> {
+    let all = adapters().ok()?;
+    rank_adapters(&all, model.asset.bytes)
+        .into_iter()
+        .find(|a| !worker::worker_failed(WorkerKey { model: model.id, luid: a.luid }))
+        .map(|a| crate::whisper::GpuFit { dedicated_bytes: a.dedicated_bytes, software: a.software })
+}
+
+// Whether the user setting allows the graphics card. A setting that was never written reads as
+// on; only an explicit off is honoured.
+pub(crate) fn enabled(flags: &std::collections::HashMap<String, bool>) -> bool {
+    flags.get(SETTING).copied().unwrap_or(true)
 }
 
 pub(crate) use worker::{build_engine, catalog_adapter, run_worker_if_requested};
