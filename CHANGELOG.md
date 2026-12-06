@@ -18,7 +18,7 @@ Coming from 3.1.0: the installer now has the name `Prompt-Saver-Setup-3.2.0.exe`
 
 - **Recordings manager** replaces the old clean-up dialog: preview tiles, sorting, filters, search, a large player view, batch export and delete, and a "Recently discarded" list.
 - **Screenshots manager**: the same window lists your saved screenshots, with the app each one was taken of.
-- **Offline dictation with Whisper**: voice input can use a local model, so no audio leaves the PC; a manager downloads, switches and deletes models. Larger, more accurate models are available, each named with its exact model and a link to its download page, and the recognition language follows the app or system language. A graphics card can do the work if it has enough memory for the chosen model; otherwise recognition stays on the processor.
+- **Offline dictation with Whisper**: voice input can use a local model, so no audio leaves the PC; a manager downloads, switches and deletes models. Larger, more accurate models are available, each named with its exact model and a link to its download page, and the recognition language follows the app or system language. A graphics card can do the work if it has enough memory for the chosen model; it is on by default and falls back to the processor when the card cannot be used. The manager shows disk use, processor, memory and graphics memory with what the chosen model needs, recommends a model that suits the PC including its graphics card, queues several downloads (or all at once), and accepts your own model files.
 - **French** as a UI language, including the installer, the tray menu, voice commands and the sample library.
 - **Command line**: `prompt-saver screenshot` starts the region selection, and `prompt-saver edit-image <path>` opens an image in the screenshot editor.
 - **Quick voice settings** in the right-click menu of the microphone button.
@@ -26,7 +26,7 @@ Coming from 3.1.0: the installer now has the name `Prompt-Saver-Setup-3.2.0.exe`
 
 ### Improved
 
-- **Dictation** stops later (1 minute by default), plays a soft sound when it starts and stops, and shows three small animated dots where the text will land.
+- **Dictation** stops later (1 minute by default), plays a soft sound when it starts and stops, and shows grey dots typed in the field where the text will land.
 - **Screenshot editor**: text follows the tool panel, a clearer crop tool, handles outside the image, and a crop view before reading an image file.
 - **Managers**: zoom and pan in the large view, and tidier tiles with date, size and resolution.
 - **Usage statistics**: a period choice, more figures (favorites, archived, copies per day) and a chart of the most used tools.
