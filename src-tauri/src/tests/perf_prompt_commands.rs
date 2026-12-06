@@ -85,9 +85,8 @@ fn bench_allow_store_files(store: &Store, allowed: &RefCell<std::collections::Ha
         allowed.borrow().contains(&crate::asset_scope::stored_key(raw))
     };
     let mut n = 0;
-    for raw in crate::asset_scope::prompt_asset_paths(&store.prompts, &refused)
+    for raw in crate::asset_scope::asset_paths_of(store.prompts.iter().chain(store.trash.iter()), &refused)
         .into_iter()
-        .chain(crate::asset_scope::prompt_asset_paths(&store.trash, &refused))
     {
         allowed.borrow_mut().insert(crate::asset_scope::stored_key(raw));
         n += 1;
@@ -95,26 +94,43 @@ fn bench_allow_store_files(store: &Store, allowed: &RefCell<std::collections::Ha
     n
 }
 
-// The prompt/trash half of a save, as save_prompts / save_prompts_and_trash run it.
-fn bench_rows(rec: &Rec, dir: &Path, store: &Store, allowed: &RefCell<std::collections::HashSet<String>>, with_trash: bool) -> bool {
-    let mut conn = rec.t("rows: open the connection", || db_conn_at(dir).unwrap());
-    let delta = rec.t("rows: diff + write + commit", || {
-        let mut written = store.written.borrow_mut();
-        if with_trash {
-            db_write_prompts_and_trash_delta(&mut conn, &store.prompts, &store.trash, &mut written).unwrap()
-        } else {
-            db_write_prompts_delta(&mut conn, &store.prompts, &mut written).unwrap()
-        }
-    });
-    rec.t("rows: search index delta", || store.sync_search_index_delta(&delta));
-    rec.t("rows: allow_store_files (every prompt + trash)", || bench_allow_store_files(store, allowed));
-    true
-}
 
-// The settings row written with a prompt change (save_settings_paired).
-fn bench_settings(rec: &Rec, dir: &Path, settings: &Settings) {
-    let conn = rec.t("settings: open the connection", || db_conn_at(dir).unwrap());
-    rec.t("settings: serialise + seal + write", || db_write_settings(&conn, settings).unwrap());
+// The prompt/trash half of a save as save_prompt_change runs it: the rows of the one change are
+// written, the search index and the attachment scope look at that one prompt only.
+fn bench_narrow(rec: &Rec, dir: &Path, store: &Store, allowed: &RefCell<std::collections::HashSet<String>>, change: RowChange, with_settings: bool, version_of: Option<&Prompt>) -> bool {
+    let mut conn = rec.t("rows: open the connection", || db_conn_at(dir).unwrap());
+    let row = change.row(store).expect("the changed prompt is in the store");
+    let delta = rec.t(if with_settings { "rows + settings: one write + commit" } else { "rows: narrow write + commit" }, || {
+        let mut written = store.written.borrow_mut();
+        let alongside = |c: &Connection| {
+            if let RowChange::Trashed(id) = change {
+                discard_editor_draft_of(c, id);
+            }
+            if let Some(o) = version_of {
+                db_add_version(c, &o.id, now_secs(), &o.name, &o.text, &o.variants, 50).unwrap();
+            }
+            if with_settings { db_write_settings(c, &store.settings) } else { Ok(()) }
+        };
+        db_write_row_change_with(&mut conn, change, row, store.prompts.len(), store.trash.len(), &mut written, &alongside).unwrap()
+    });
+    assert!(delta.is_some(), "the narrow write must fit the bench store");
+    rec.t("rows: search index (one prompt)", || store.sync_search_index_change(change));
+    rec.t("rows: allow files (one prompt)", || {
+        if matches!(change, RowChange::Trashed(_)) {
+            return 0;
+        }
+        let refused = |raw: &str| {
+            crate::asset_scope::path_untrusted(&store.settings, raw) || allowed.borrow().contains(&crate::asset_scope::stored_key(raw))
+        };
+        let mut n = 0;
+        for raw in crate::asset_scope::asset_paths_of(std::iter::once(row), &refused) {
+            allowed.borrow_mut().insert(crate::asset_scope::stored_key(raw));
+            n += 1;
+        }
+        n
+    });
+    rec.t("rows: hand the connection to the background close", || close_in_background(conn));
+    true
 }
 
 // The pure part of one rearm_hotkeys pass: what it reads from the store before it registers.
@@ -145,13 +161,15 @@ fn bench_edit(p: &mut Prompt, round: usize) {
 
 fn bench_update(dir: &Path, store: &mut Store, allowed: &RefCell<std::collections::HashSet<String>>, id: &str, round: usize) -> f64 {
     let rec = Rec::new();
-    let tags = rec.t("tags: canonical_tags + sanitize_tags", || {
-        let known = canonical_tags(&store.prompts);
-        sanitize_tags(vec!["bench".into(), format!("t{round}")], &known).unwrap()
+    let tags = rec.t("tags: canonical_tags_for + sanitize_tags", || {
+        let wanted = vec!["bench".to_string(), format!("t{round}")];
+        let known = canonical_tags_for(&store.prompts, &wanted);
+        sanitize_tags(wanted, &known).unwrap()
     });
     rec.t("hotkey: others list + sanitize_hotkey", || {
-        let others: Vec<&Prompt> = store.prompts.iter().filter(|p| p.id != id).collect();
-        sanitize_hotkey("", "", "", "", "", &others).unwrap()
+        let raw = "";
+        let others: Vec<&Prompt> = if raw.is_empty() { Vec::new() } else { store.prompts.iter().filter(|p| p.id != id).collect() };
+        sanitize_hotkey(raw, "", "", "", "", &others).unwrap()
     });
     let original = rec.t("find + clone the prompt", || {
         let p = store.prompts.iter_mut().find(|p| p.id == id).unwrap();
@@ -160,11 +178,7 @@ fn bench_update(dir: &Path, store: &mut Store, allowed: &RefCell<std::collection
         p.tags = tags;
         original
     });
-    bench_rows(&rec, dir, store, allowed, false);
-    rec.t("version snapshot (open + insert + trim)", || {
-        let conn = db_conn_at(dir).unwrap();
-        db_add_version(&conn, id, now_secs(), &original.name, &original.text, &original.variants, 50).unwrap();
-    });
+    bench_narrow(&rec, dir, store, allowed, RowChange::Edited(id), false, Some(&original));
     rec.t("find again + slim + emit payload", || {
         let p = store.prompts.iter().find(|p| p.id == id).cloned().unwrap();
         slim_prompts(std::slice::from_ref(&p), None).remove(0)
@@ -174,20 +188,21 @@ fn bench_update(dir: &Path, store: &mut Store, allowed: &RefCell<std::collection
 
 fn bench_add(dir: &Path, store: &mut Store, allowed: &RefCell<std::collections::HashSet<String>>, round: usize) -> f64 {
     let rec = Rec::new();
-    let known = rec.t("tags: canonical_tags + sanitize_tags", || {
-        let known = canonical_tags(&store.prompts);
-        sanitize_tags(vec!["bench".into()], &known).unwrap()
+    let known = rec.t("tags: canonical_tags_for + sanitize_tags", || {
+        let wanted = vec!["bench".to_string()];
+        let known = canonical_tags_for(&store.prompts, &wanted);
+        sanitize_tags(wanted, &known).unwrap()
     });
     rec.t("hotkey: others list + sanitize_hotkey", || {
-        let others: Vec<&Prompt> = store.prompts.iter().collect();
-        sanitize_hotkey("", "", "", "", "", &others).unwrap()
+        let raw = "";
+        let others: Vec<&Prompt> = if raw.is_empty() { Vec::new() } else { store.prompts.iter().collect() };
+        sanitize_hotkey(raw, "", "", "", "", &others).unwrap()
     });
     let prompt = Prompt { id: gen_id(), name: format!("Added {round}"), text: "added text".into(), tags: known, ..Default::default() };
     let before = store.settings.clone();
     rec.t("add_placed_prompt_core total (cell, clone, save below)", || {
         add_placed_prompt_core(store, &prompt, |st, _original| {
-            bench_settings(&rec, dir, &st.settings);
-            bench_rows(&rec, dir, st, allowed, false)
+            bench_narrow(&rec, dir, st, allowed, RowChange::Added(&prompt.id), true, None)
         })
         .unwrap()
     });
@@ -197,39 +212,72 @@ fn bench_add(dir: &Path, store: &mut Store, allowed: &RefCell<std::collections::
 
 fn bench_delete(dir: &Path, store: &mut Store, allowed: &RefCell<std::collections::HashSet<String>>, id: &str) -> f64 {
     let rec = Rec::new();
+    let effects = rec.t("delete effects (hotkey, pill)", || DeleteEffects::of(store, id));
     rec.t("delete_prompt_core total (move, folders, save below)", || {
         delete_prompt_core(store, id, now_secs(), |st, _original| {
-            bench_settings(&rec, dir, &st.settings);
-            bench_rows(&rec, dir, st, allowed, true)
+            bench_narrow(&rec, dir, st, allowed, RowChange::Trashed(id), true, None)
         })
         .unwrap()
     });
-    rec.t("rearm_hotkeys: store reads", || bench_rearm_plan(store));
-    rec.t("sync_float_windows: store reads", || bench_float_plan(store));
-    rec.t("discard_editor_draft_if (open + select)", || {
-        let conn = db_conn_at(dir).unwrap();
-        discard_editor_draft_if(&conn, |t| t == id);
-    });
+    if effects.hotkey {
+        rec.t("rearm_hotkeys: store reads", || bench_rearm_plan(store));
+    }
+    if effects.pill {
+        rec.t("sync_float_windows: store reads", || bench_float_plan(store));
+    }
     rec.report("delete_prompt")
 }
 
 fn bench_restore(dir: &Path, store: &mut Store, allowed: &RefCell<std::collections::HashSet<String>>, id: &str) -> f64 {
     let rec = Rec::new();
-    let original_settings = rec.t("settings clone", || store.settings.clone());
     rec.t("restore_trashed_core total (seat, save below)", || {
         restore_trashed_core(store, id, |st| {
-            bench_settings(&rec, dir, &st.settings);
-            bench_rows(&rec, dir, st, allowed, true)
+            let back = st.prompts.last().unwrap().id.clone();
+            bench_narrow(&rec, dir, st, allowed, RowChange::Restored { from: id, id: &back }, true, None)
         })
         .unwrap()
     });
-    drop(original_settings);
-    let state = rec.t("AppState: slim_prompts + webview_settings", || AppState { prompts: slim_prompts(&store.prompts, None), settings: webview_settings(&store.settings) });
-    let json = rec.t("AppState: serialise to JSON", || serde_json::to_vec(&state).unwrap());
-    rec.t("rearm_hotkeys: store reads", || bench_rearm_plan(store));
+    let restored = rec.t("restored prompt: slim + webview_settings", || {
+        let back = store.prompts.last().cloned().unwrap();
+        let slim = slim_prompts(std::slice::from_ref(&back), None).remove(0);
+        RestoredPrompt { prompt: slim, settings: webview_settings(&store.settings) }
+    });
+    let json = rec.t("restored prompt: serialise to JSON", || serde_json::to_vec(&restored).unwrap());
+    if !restored.prompt.hotkey.is_empty() {
+        rec.t("rearm_hotkeys: store reads", || bench_rearm_plan(store));
+    }
     let wall = rec.report("restore_prompt");
-    println!("PERF574   AppState JSON {:.1} MB", json.len() as f64 / 1_048_576.0);
+    println!("PERF574   restore payload {:.1} KB", json.len() as f64 / 1024.0);
     wall
+}
+
+// Control run: the in-memory half of add, delete and restore with a save that does nothing, so
+// what the lists and the settings cost on their own is told apart from what the writes cost.
+// Everything is put back afterwards.
+fn control_cores(store: &mut Store, id: &str) {
+    let before = store.settings.clone();
+    for pass in 1..=2 {
+        let tmp = Prompt { id: gen_id(), name: "control".into(), ..Default::default() };
+        let t = Instant::now();
+        add_placed_prompt_core(store, &tmp, |_, _| true).unwrap();
+        println!("PERF574 control {pass}: add core {:.2} ms (prompts cap {} len {})", ms(t), store.prompts.capacity(), store.prompts.len());
+        store.prompts.pop();
+        store.settings = before.clone();
+    }
+    let pos = store.prompts.iter().position(|p| p.id == id).unwrap();
+    let t = Instant::now();
+    delete_prompt_core(store, id, now_secs(), |_, _| true).unwrap();
+    println!("PERF574 control: delete core {:.2} ms (sizeof Prompt {})", ms(t), std::mem::size_of::<Prompt>());
+    let t = Instant::now();
+    restore_trashed_core(store, id, |_| true).unwrap();
+    println!("PERF574 control: restore core {:.2} ms", ms(t));
+    let mut back = store.prompts.pop().unwrap();
+    back.trashed_at = 0;
+    store.prompts.insert(pos, back);
+    store.settings = before;
+    let t = Instant::now();
+    let hit = store.prompts.iter().any(|q| q.id == id);
+    println!("PERF574 control: one id scan over all prompts {:.2} ms ({hit})", ms(t));
 }
 
 #[test]
@@ -239,6 +287,8 @@ fn perf_prompt_commands_100k() {
     let (dir, mut store) = bench_store(n);
     let allowed = RefCell::new(std::collections::HashSet::new());
     bench_allow_store_files(&store, &allowed);
+    let ctl_id = store.prompts[n / 3].id.clone();
+    control_cores(&mut store, &ctl_id);
     println!("PERF574 rows={n} store ready, trash {}", store.trash.len());
     // The ones a user does: the edit of a prompt, a new one, a delete near the top and in the
     // middle of the list (the position decides how many rows keep their place), and the undo.

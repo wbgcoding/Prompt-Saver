@@ -1,5 +1,5 @@
 // Batch operations in the library and the grid: selection, tags, trash, export.
-import { $, LANG, assignPrompts, assignSettings, errToast, gridEl, gridSelected, invoke, libraryEl, openColorPop, prompts, settings, t, toast, undoToast } from "./core.js";
+import { $, LANG, adoptRestored, assignPrompts, assignSettings, errToast, gridEl, gridSelected, invoke, libraryEl, openColorPop, prompts, settings, t, toast, undoToast } from "./core.js";
 import { allTags, tagKey, tagsOn } from "./tags.js";
 import { buildSwatches } from "./editor.js";
 import { confirmDialog } from "./dialog.js";
@@ -321,9 +321,7 @@ export async function restoreBatchDelete(ids, placements) {
   }
   for (const id of ids) {
     try {
-      const st = await invoke("restore_prompt", { id });
-      assignPrompts(st.prompts);
-      assignSettings(st.settings);
+      adoptRestored(await invoke("restore_prompt", { id }));
     } catch (err) { errToast(err); }
   }
   assignGridDirty(true);

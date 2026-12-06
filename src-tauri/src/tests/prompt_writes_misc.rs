@@ -72,7 +72,7 @@ fn delete_prompt_closes_the_pill_only_after_the_trash_move_saved() {
     let src = production_sources();
     let a = src.find("async fn delete_prompt(").expect("delete_prompt");
     let body = &src[a..a + src[a..].find("// The in-memory half of a batch delete").expect("end marker")];
-    let saved = body.find("save_prompts_and_trash(&app, s)").expect("the trash save");
+    let saved = body.find("RowChange::Trashed(").expect("the trash save");
     let closed = body.find("close_floating_window(&app, &id)").expect("the pill close");
     assert!(closed > saved, "the pill must be closed after the save, not before it");
 }

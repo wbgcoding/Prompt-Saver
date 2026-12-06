@@ -99,21 +99,45 @@ pub(crate) fn restore_trashed_core(store: &mut Store, id: &str, save: impl FnOnc
 // library) without a grid cell, never a hard failure or a dropped prompt. Floating, folder
 // membership and hotkey were let go at delete time and are not reconstructed.
 #[tauri::command]
-pub(crate) async fn restore_prompt(app: AppHandle, state: State<'_, Db>, id: String) -> Result<AppState, String> {
-    let (app_state, restored) = {
+pub(crate) async fn restore_prompt(app: AppHandle, state: State<'_, Db>, id: String) -> Result<RestoredPrompt, String> {
+    let (restored, settings) = {
         let mut store = lock(&state);
         let original_settings = store.settings.clone();
         restore_trashed_core(&mut store, &id, |st| {
-            save_settings_then_rows(&app, st, &original_settings, |s| save_prompts_and_trash(&app, s))
+            match st.prompts.last() {
+                Some(back) => save_settings_and_change(&app, st, &original_settings, RowChange::Restored { from: &id, id: &back.id }, None),
+                None => save_settings_then_rows(&app, st, &original_settings, |s| save_prompts_and_trash(&app, s)),
+            }
         })?;
         let secret_key = secret_session_key(secret_timeout_min(&store.settings));
-        (AppState { prompts: slim_prompts(&store.prompts, secret_key.as_deref()), settings: webview_settings(&store.settings) }, true)
+        let back = store.prompts.last().cloned().ok_or_else(|| "not-found".to_string())?;
+        let slim = slim_prompts(std::slice::from_ref(&back), secret_key.as_deref()).remove(0);
+        (slim, webview_settings(&store.settings))
     };
-    if restored {
-        rearm_hotkeys(&app); // The restored prompt's own hotkey, if any, is free again to re-claim
-        rebuild_tray(&app);
+    rebuild_tray(&app);
+    // Only a restored hotkey changes what is armed; a prompt without one leaves every
+    // accelerator as it is. The re-arm drops one the OS refuses, so the window is handed what
+    // is stored after it.
+    if restored.hotkey.is_empty() {
+        return Ok(RestoredPrompt { prompt: restored, settings });
     }
-    Ok(app_state)
+    rearm_hotkeys(&app);
+    let store = lock(&state);
+    let secret_key = secret_session_key(secret_timeout_min(&store.settings));
+    let prompt = match store.prompts.iter().rev().find(|p| p.id == restored.id) {
+        Some(p) => slim_prompts(std::slice::from_ref(p), secret_key.as_deref()).remove(0),
+        None => restored,
+    };
+    Ok(RestoredPrompt { prompt, settings })
+}
+
+// What a restore hands back: the prompt that came back (it can carry a new id when the old one
+// was taken) and the settings with its place in the view, so the window patches its list instead
+// of reloading every prompt.
+#[derive(Serialize)]
+pub(crate) struct RestoredPrompt {
+    pub(crate) prompt: SlimPrompt,
+    pub(crate) settings: Settings,
 }
 
 // Where a prompt sat when it was deleted, captured BEFORE the delete so an undo can put

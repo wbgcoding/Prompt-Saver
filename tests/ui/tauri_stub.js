@@ -1251,12 +1251,12 @@ const RESULTS = {
   list_trash: () => JSON.parse(JSON.stringify(TRASH)),
   restore_prompt: (a) => {
     const idx = TRASH.findIndex((p) => p.id === (a && a.id));
-    if (idx >= 0) {
-      const [p] = TRASH.splice(idx, 1);
-      p.trashed_at = 0;
-      PROMPTS.push(p);
-    }
-    return { prompts: JSON.parse(JSON.stringify(PROMPTS)), settings: JSON.parse(JSON.stringify(SETTINGS)) };
+    if (idx < 0) throw "Prompt not found";
+    const [p] = TRASH.splice(idx, 1);
+    p.trashed_at = 0;
+    PROMPTS.push(p);
+    // The real command answers with the restored prompt and the settings, not the whole list.
+    return { prompt: JSON.parse(JSON.stringify(p)), settings: JSON.parse(JSON.stringify(SETTINGS)) };
   },
   // Undo snapshot taken before a batch delete, and the one-call restore that uses it.
   placement_snapshot: (a) => ((a && a.ids) || []).map((id) => ({ id, views: [], floating: null, float_scale: null, video_prefs: null, tile_folder: null, float_folder: null })),

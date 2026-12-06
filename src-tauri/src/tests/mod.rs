@@ -154,6 +154,8 @@ mod backup_dir;
 mod data_lock_common;
 mod data_dir_lock;
 mod row_diff_writes;
+mod row_change_writes;
+mod prompt_command_effects;
 mod store_load_hash;
 mod md_sync_scan_listing;
 mod perf_snapshots;

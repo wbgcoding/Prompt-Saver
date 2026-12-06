@@ -37,24 +37,47 @@ pub(crate) fn set_favorite(app: AppHandle, state: State<Db>, id: String, favorit
 // floating, folders, hotkeys and tray are app-level associations released as before; a
 // restored prompt gets a fresh placement.
 pub(crate) async fn delete_prompt(app: AppHandle, state: State<'_, Db>, id: String) -> Result<bool, String> {
-    let changed = {
+    let (changed, effects) = {
         let mut store = lock(&state);
-        delete_prompt_core(&mut store, &id, now_secs(), |st, original| {
-            save_settings_then_rows(&app, st, original, |s| save_prompts_and_trash(&app, s))
-        })?
+        let effects = DeleteEffects::of(&store, &id);
+        // A draft of the editor outlives its modal, so it must not outlive its prompt: it goes in
+        // the transaction that moves the rows.
+        let drop_draft = |conn: &Connection| discard_editor_draft_of(conn, &id);
+        let changed = delete_prompt_core(&mut store, &id, now_secs(), |st, original| {
+            save_settings_and_change(&app, st, original, RowChange::Trashed(&id), Some(&drop_draft))
+        })?;
+        (changed, effects)
     };
     // Only now: a failed save returned above with the prompt still in the library,
     // and its pill has to stay open then.
     close_floating_window(&app, &id);
     if changed {
-        rearm_hotkeys(&app); // A deleted prompt gives its accelerator back
+        if effects.hotkey {
+            rearm_hotkeys(&app); // A deleted prompt gives its accelerator back
+        }
         rebuild_tray(&app);
-        sync_float_windows(&app); // A folder left with one member dissolves
-        if let Some(conn) = db_conn(&app) {
-            discard_editor_draft_if(&conn, |t| t == id);
+        if effects.pill {
+            sync_float_windows(&app); // A folder left with one member dissolves
         }
     }
     Ok(changed)
+}
+
+// What a delete has to refresh beyond the rows, read before the prompt leaves the list: the
+// accelerators and the pill windows only change when this prompt held one. Everything else a
+// delete touches is a table lookup, so the cost stays flat however many prompts there are.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct DeleteEffects {
+    pub(crate) hotkey: bool,
+    pub(crate) pill: bool,
+}
+
+impl DeleteEffects {
+    pub(crate) fn of(store: &Store, id: &str) -> DeleteEffects {
+        let hotkey = store.prompts.iter().find(|p| p.id == id).is_some_and(|p| !p.hotkey.is_empty());
+        let pill = store.settings.floating.contains_key(id) || store.settings.float_folders.iter().any(|f| f.members.iter().any(|m| m == id));
+        DeleteEffects { hotkey, pill }
+    }
 }
 
 // Moves one prompt into the trash and lets go of its app-level associations (cells, membership,
@@ -84,7 +107,11 @@ pub(crate) fn delete_prompt_core(store: &mut Store, id: &str, now: u64, save: im
     store.settings.float_scale.remove(id);
     store.settings.float_size.remove(id);
     store.settings.video_prefs.remove(id);
-    store.normalize_folders(); // And out of whatever folder held it
+    // And out of whatever folder held it. The folders are kept valid after every change, so a
+    // prompt no folder names leaves them as they are and the walk over every id is skipped.
+    if in_any_folder(&store.settings, id) {
+        store.normalize_folders();
+    }
     if let Some(pos) = moved {
         if !save(store, &original_settings) {
             if !store.trash.is_empty() {
@@ -98,6 +125,12 @@ pub(crate) fn delete_prompt_core(store: &mut Store, id: &str, now: u64, save: im
         }
     }
     Ok(moved.is_some())
+}
+
+// Whether a pill folder or a grid folder lists `id` as a member.
+pub(crate) fn in_any_folder(settings: &Settings, id: &str) -> bool {
+    settings.float_folders.iter().any(|f| f.members.iter().any(|m| m == id))
+        || settings.tile_folders.iter().any(|f| f.members.iter().any(|m| m == id))
 }
 
 // The in-memory half of a batch delete: the prompts move to the trash (newest-deleted

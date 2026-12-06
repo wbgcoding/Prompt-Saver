@@ -1,5 +1,5 @@
 // Statistics, duplicate finder, compare view, trash, error log.
-import { $, assignLibraryTab, assignPrompts, assignSettings, errToast, EXPERT_ACTIONS, flag, hideToast, invoke, LANG, libraryEl, optFlag, prompts, rememberOpener, settings, settingsEl, stateFlag, t, toast, txt, undoToast, val } from "./core.js";
+import { $, adoptRestored, assignLibraryTab, assignPrompts, assignSettings, errToast, EXPERT_ACTIONS, flag, hideToast, invoke, LANG, libraryEl, optFlag, prompts, rememberOpener, settings, settingsEl, stateFlag, t, toast, txt, undoToast, val } from "./core.js";
 import { EXPERT_VALUES } from "./expertConfig.js";
 import { renderExpert, showSettingsPage } from "./expertMenu.js";
 import { applyFlags, applyValues } from "./expertMenuRegistry.js";
@@ -754,8 +754,7 @@ export async function restoreTrashItem(id) {
   try {
     let st;
     try { st = await invoke("restore_prompt", { id }); } catch (e) { errToast(e); return; }
-    assignPrompts(st.prompts);
-    assignSettings(st.settings);
+    adoptRestored(st);
     trashList = trashList.filter((p) => p.id !== id);
     renderTrashList();
     renderViews();

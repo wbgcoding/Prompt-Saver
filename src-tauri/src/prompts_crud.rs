@@ -143,18 +143,21 @@ pub(crate) async fn add_prompt(
         .map_err(|e| e.to_string())?;
     let prompt = {
         let mut store = lock(&state);
-        let tags = sanitize_tags(tags.unwrap_or_default(), &canonical_tags(&store.prompts))?;
+        let tags = tags.unwrap_or_default();
+        let tags = sanitize_tags(tags.clone(), &canonical_tags_for(&store.prompts, &tags))?;
         let notes = sanitize_notes(&notes.unwrap_or_default())?;
         // The OCR above ran against a flag snapshot: text only exists while the index is on.
         let image_text = if ocr_index_flag_on(&store) { image_text } else { String::new() };
         let variants = sanitize_variants(variants.unwrap_or_default());
         let rotate_mode = sanitize_rotate_mode(rotate_mode.unwrap_or_default(), &variants);
         let rotate_auto = sanitize_rotate_auto(rotate_auto.unwrap_or(false), &variants);
-        let others: Vec<&Prompt> = store.prompts.iter().collect();
+        let hotkey = hotkey.unwrap_or_default();
+        // The conflict list is only read for a non-empty binding; walking every prompt for none is wasted.
+        let others: Vec<&Prompt> = if hotkey.trim().is_empty() { Vec::new() } else { store.prompts.iter().collect() };
         let rec_stop_hk = active_rec_hotkey(&store.settings.rec_stop_hotkey, "recStopHotkey", &store.settings.ui_flags);
         let rec_pause_hk = active_rec_hotkey(&store.settings.rec_pause_hotkey, "recPauseHotkey", &store.settings.ui_flags);
         let voice_hk = active_voice_hotkey(&store.settings.voice_hotkey, &store.settings.ui_flags);
-        let hotkey = sanitize_hotkey(&hotkey.unwrap_or_default(), &store.settings.hotkey, voice_hk, rec_stop_hk, rec_pause_hk, &others)?;
+        let hotkey = sanitize_hotkey(&hotkey, &store.settings.hotkey, voice_hk, rec_stop_hk, rec_pause_hk, &others)?;
         let hotkey_paste = if hotkey.is_empty() {
             String::new() // no binding, no action to remember for it
         } else {
@@ -201,7 +204,7 @@ pub(crate) async fn add_prompt(
             prompt
         };
         add_placed_prompt_core(&mut store, &prompt, |st, original| {
-            save_settings_then_rows(&app, st, original, |s| save_prompts(&app, s))
+            save_settings_and_change(&app, st, original, RowChange::Added(&prompt.id), None)
         })?;
         // After the pair landed: an early return above drops the staged copies uncommitted, which
         // removes them again.
@@ -469,7 +472,10 @@ pub(crate) async fn update_prompt(
     let updated = {
         let mut store = lock(&state);
         let tags = match tags {
-            Some(list) => Some(sanitize_tags(list, &canonical_tags(&store.prompts))?),
+            Some(list) => {
+                let known = canonical_tags_for(&store.prompts, &list);
+                Some(sanitize_tags(list, &known)?)
+            }
             None => None,
         };
         let notes = match notes {
@@ -478,7 +484,7 @@ pub(crate) async fn update_prompt(
         };
         let hotkey = match hotkey {
             Some(raw) => {
-                let others: Vec<&Prompt> = store.prompts.iter().filter(|p| p.id != id).collect();
+                let others: Vec<&Prompt> = if raw.trim().is_empty() { Vec::new() } else { store.prompts.iter().filter(|p| p.id != id).collect() };
                 let rec_stop_hk = active_rec_hotkey(&store.settings.rec_stop_hotkey, "recStopHotkey", &store.settings.ui_flags);
                 let rec_pause_hk = active_rec_hotkey(&store.settings.rec_pause_hotkey, "recPauseHotkey", &store.settings.ui_flags);
                 let voice_hk = active_voice_hotkey(&store.settings.voice_hotkey, &store.settings.ui_flags);
@@ -578,7 +584,25 @@ pub(crate) async fn update_prompt(
                 // Nothing reached the database - restore the pre-edit
                 // snapshot instead of handing back an id the editor will believe is
                 // safely saved.
-                if !save_prompts(&app, &store) {
+                // The pre-edit name/text/variants are snapshotted in the transaction of the saved
+                // row, so the snapshot lands with the edit or not at all: inserting earlier left a
+                // version row for an edit that never happened when the save failed, and could push
+                // real history past hist_cap. Entries are content, so editing only entry 2 of a
+                // rotating prompt still gets a row. rotate_mode is excluded (order/random is a setting).
+                let snapshot = hist_on && (original.name != clone.name || original.text != clone.text || original.variants != clone.variants);
+                let add_version = |conn: &Connection| {
+                    if let Err(e) = db_add_version(conn, &id, now_secs(), &original.name, &original.text, &original.variants, hist_cap) {
+                        // A failure loses one version snapshot, not the saved edit; logged so a
+                        // missing restore point is traceable.
+                        append_crash_log(&format!("version history insert failed for prompt {id}: {e}"));
+                    }
+                };
+                let saved = if snapshot {
+                    save_prompt_change_also(&app, &store, RowChange::Edited(&id), &add_version)
+                } else {
+                    save_prompt_change(&app, &store, RowChange::Edited(&id))
+                };
+                if !saved {
                     if let Some(slot) = store.prompts.iter_mut().find(|x| x.id == id) {
                         *slot = original;
                     }
@@ -588,22 +612,6 @@ pub(crate) async fn update_prompt(
                 // A file the user picked again is theirs now: the mark an import left on its path goes.
                 if crate::asset_scope::trust_picked_paths(&mut store.settings, &[clone.file_path.as_str(), clone.icon_path.as_str()]) {
                     save_settings(&app, &store.settings);
-                }
-                // Snapshot the pre-edit name/text/variants only once the edit is durably saved: inserting
-                // earlier left a version row for an edit that never happened when the save failed, and
-                // could push real history past hist_cap. Entries are content, so editing only entry 2 of a
-                // rotating prompt still gets a row. rotate_mode is excluded (order/random is a setting).
-                if hist_on && (original.name != clone.name || original.text != clone.text || original.variants != clone.variants) {
-                    match db_conn(&app) {
-                        // A failure loses one version snapshot, not the saved edit; not worth failing the edit, but
-                        // logged so a missing restore point is traceable.
-                        Some(c) => {
-                            if let Err(e) = db_add_version(&c, &id, now_secs(), &original.name, &original.text, &original.variants, hist_cap) {
-                                append_crash_log(&format!("version history insert failed for prompt {id}: {e}"));
-                            }
-                        }
-                        None => append_crash_log(&format!("version history insert skipped for prompt {id}: no DB connection")),
-                    }
                 }
                 // Sweep the old attachment only once the new reference is durably saved, or a failed save
                 // leaves the DB pointing at a deleted file. Only the cheap in-memory part runs under the

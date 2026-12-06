@@ -11,6 +11,7 @@ const vm = require("vm");
 const read = (rel) => fs.readFileSync(path.join(__dirname, "..", "..", "ui", rel), "utf8").replace(/\r\n/g, "\n");
 const backupsSrc = read("backups.js");
 const mgmtSrc = read("management.js");
+const coreSrc = read("core.js");
 
 // The text from `marker` to the end of the brace block that follows its parameter list.
 function extractBlock(src, marker) {
@@ -138,9 +139,9 @@ async function checkStatsStale() {
 async function checkTrashOnce() {
   let restores = 0;
   const sandbox = {
-    t: (k) => k, errToast() {}, assignPrompts() {}, assignSettings() {}, renderTrashList() {}, renderViews() {},
+    t: (k) => k, errToast() {}, adoptRestored() {}, renderTrashList() {}, renderViews() {},
     renderGrid: async () => {}, renderLibrary() {}, libraryEl: { classList: { contains: () => true } },
-    invoke: async () => { restores++; await sleep(30); return { prompts: [], settings: {} }; },
+    invoke: async () => { restores++; await sleep(30); return { prompt: { id: "p1" }, settings: {} }; },
   };
   const restore = load(mgmtSrc, "export async function restoreTrashItem(", "restoreTrashItem", sandbox, "let trashList = []; const trashRestoring = new Set();");
   await Promise.all([restore("p1"), restore("p1")]);
@@ -159,7 +160,25 @@ async function checkTrashOnce() {
   check(dialogs === 1 && purges === 1, `two overlapping trash purges open one dialog and send one purge_prompt (dialogs ${dialogs}, purges ${purges})`);
 }
 
+// ---- the answer of restore_prompt is one prompt and the settings, patched into the list
+function checkRestoreAnswer() {
+  const sandbox = {};
+  vm.createContext(sandbox);
+  vm.runInContext([
+    'let prompts = [{ id: "a" }, { id: "b" }, { id: "c" }]; let settings = { old: true };',
+    stripExport(extractBlock(coreSrc, "export function adoptRestored(")),
+    "this.__adopt = adoptRestored; this.__state = () => ({ ids: prompts.map((p) => p.id), settings });",
+  ].join("\n"), sandbox);
+  sandbox.__adopt({ prompt: { id: "d" }, settings: { fresh: 1 } });
+  let st = sandbox.__state();
+  check(st.ids.join() === "a,b,c,d" && st.settings.fresh === 1, `a restored prompt joins the end of the list and the settings are replaced (got ${st.ids.join()})`);
+  sandbox.__adopt({ prompt: { id: "b" }, settings: { fresh: 2 } });
+  st = sandbox.__state();
+  check(st.ids.join() === "a,c,d,b", `a prompt that is already listed moves to the end instead of appearing twice (got ${st.ids.join()})`);
+}
+
 async function main() {
+  checkRestoreAnswer();
   await checkRestoreOnce();
   await checkContentRetry();
   await checkStorageWalkOnce();

@@ -127,6 +127,14 @@ export let prompts = [];
 export function assignPrompts(v) { prompts = v; }
 export let settings = { theme: "system", views: [], active_view: "" };
 export function assignSettings(v) { settings = v; }
+// The answer of restore_prompt: the one prompt that came back (at the end of the list; a taken id
+// is replaced by a new one, so the old entry is dropped by id either way) and the settings.
+export function adoptRestored(answer) {
+  const back = answer.prompt;
+  prompts = prompts.filter((p) => p.id !== back.id);
+  prompts.push(back);
+  settings = answer.settings;
+}
 
 export let modalState = null;
 export function assignModalState(v) { modalState = v; }
