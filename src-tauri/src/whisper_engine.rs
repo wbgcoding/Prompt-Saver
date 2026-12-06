@@ -882,7 +882,8 @@ pub(crate) mod real {
         if err == VOICE_ERR_MODEL_DAMAGED {
             return VOICE_ERR_MODEL_DAMAGED.to_string();
         }
-        if file_matches_pin(path, asset) {
+        // A file with no pin is the user's own: a failed load never deletes it.
+        if asset.sha256.is_empty() || file_matches_pin(path, asset) {
             VOICE_ERR_LOAD.to_string()
         } else {
             let _ = std::fs::remove_file(path);

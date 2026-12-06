@@ -1,6 +1,6 @@
 use crate::whisper::{can_skip_hash, FileStamp};
 use crate::whisper_gpu::{
-    adapters, await_inference, choose_adapter, ready_timeout, required_bytes, wait_for_exit, wait_ready, Adapter,
+    adapters, await_inference, candidates, rank_adapters, ready_timeout, required_bytes, wait_for_exit, wait_ready, Adapter,
     FailedWorkers, InferenceError, Reply, Request, ShownNotices, Unavailable, WorkerKey,
 };
 use std::io;
@@ -18,22 +18,29 @@ fn adapter(name: &str, dedicated_bytes: u64, software: bool) -> Adapter {
     }
 }
 
+fn with_luid(mut card: Adapter, luid: u8) -> Adapter {
+    card.luid = [luid; 8];
+    card
+}
+
 #[test]
 fn whisper_gpu_accepts_exactly_enough_dedicated_memory() {
     assert_eq!(required_bytes(MODEL), 1_181_116_007);
     let cards = [adapter("GPU", required_bytes(MODEL) as u64, false)];
-    assert_eq!(choose_adapter(&cards, MODEL).unwrap().name, "GPU");
+    assert_eq!(rank_adapters(&cards, MODEL)[0].name, "GPU");
+    assert_eq!(candidates(&cards, MODEL).unwrap().len(), 1);
 }
 
 #[test]
 fn whisper_gpu_rejects_too_little_dedicated_memory() {
     let cards = [adapter("GPU", required_bytes(MODEL) as u64 - 1, false)];
-    assert_eq!(choose_adapter(&cards, MODEL).unwrap_err(), Unavailable::LowMemory);
+    assert!(rank_adapters(&cards, MODEL).is_empty());
+    assert_eq!(candidates(&cards, MODEL).unwrap_err(), Unavailable::LowMemory);
 }
 
 #[test]
 fn whisper_gpu_reports_no_adapter() {
-    assert_eq!(choose_adapter(&[], MODEL).unwrap_err(), Unavailable::NoAdapter);
+    assert_eq!(candidates(&[], MODEL).unwrap_err(), Unavailable::NoAdapter);
 }
 
 #[test]
@@ -41,10 +48,64 @@ fn whisper_gpu_skips_software_adapters() {
     let software = adapter("Software", u64::MAX, true);
     let hardware = adapter("GPU", required_bytes(MODEL) as u64, false);
     assert_eq!(
-        choose_adapter(std::slice::from_ref(&software), MODEL).unwrap_err(),
+        candidates(std::slice::from_ref(&software), MODEL).unwrap_err(),
         Unavailable::NoAdapter
     );
-    assert_eq!(choose_adapter(&[software, hardware], MODEL).unwrap().name, "GPU");
+    let ranked = rank_adapters(&[software, hardware], MODEL);
+    assert_eq!(ranked.len(), 1);
+    assert_eq!(ranked[0].name, "GPU");
+}
+
+#[test]
+fn whisper_gpu_equal_memory_keeps_the_order_dxgi_listed() {
+    let gb = 1u64 << 30;
+    let cards = [
+        with_luid(adapter("First", 16 * gb, false), 1),
+        with_luid(adapter("Second", 16 * gb, false), 2),
+        with_luid(adapter("Third", 16 * gb, false), 3),
+    ];
+    let order: Vec<_> = rank_adapters(&cards, MODEL).iter().map(|a| a.luid[0]).collect();
+    assert_eq!(order, [1, 2, 3]);
+}
+
+#[test]
+fn whisper_gpu_ranks_by_memory_and_drops_software_and_small_adapters() {
+    let gb = 1u64 << 30;
+    let cards = [
+        with_luid(adapter("Small", gb, false), 1),
+        with_luid(adapter("Basic Render", 64 * gb, true), 2),
+        with_luid(adapter("Mid", 8 * gb, false), 3),
+        with_luid(adapter("Big", 16 * gb, false), 4),
+        with_luid(adapter("Tiny", 0, false), 5),
+    ];
+    let names: Vec<_> = rank_adapters(&cards, MODEL).into_iter().map(|a| a.name).collect();
+    // 1 GB is below the need of 1.1 GB (model plus reserve), 0 as well; software never counts.
+    assert_eq!(names, ["Big", "Mid"]);
+}
+
+#[test]
+fn whisper_gpu_a_failed_adapter_moves_to_the_next_candidate() {
+    let gb = 1u64 << 30;
+    // The owner's PC: one card listed twice, only the first known to Vulkan.
+    let cards = [
+        with_luid(adapter("RTX", 16 * gb, false), 1),
+        with_luid(adapter("RTX", 16 * gb, false), 2),
+        adapter("Basic Render", gb, true),
+    ];
+    let mut failures = FailedWorkers::default();
+    let pick = |failures: &FailedWorkers| {
+        rank_adapters(&cards, MODEL)
+            .into_iter()
+            .find(|a| !failures.contains(WorkerKey { model: "base", luid: a.luid }))
+            .map(|a| a.luid[0])
+    };
+    assert_eq!(pick(&failures), Some(1));
+    failures.record(WorkerKey { model: "base", luid: [1; 8] });
+    assert_eq!(pick(&failures), Some(2));
+    // Another model has its own failures.
+    assert!(!failures.contains(WorkerKey { model: "small", luid: [1; 8] }));
+    failures.record(WorkerKey { model: "base", luid: [2; 8] });
+    assert_eq!(pick(&failures), None);
 }
 
 #[test]
@@ -151,14 +212,17 @@ fn whisper_gpu_prints_host_adapter_decisions() {
     let cards = adapters().expect("enumerate DXGI adapters");
     for card in &cards {
         println!(
-            "{}: {} bytes dedicated, software={}",
-            card.name, card.dedicated_bytes, card.software
+            "{}: {} bytes dedicated, software={}, luid={:016x}",
+            card.name,
+            card.dedicated_bytes,
+            card.software,
+            u64::from_le_bytes(card.luid)
         );
     }
     for model in crate::whisper::WHISPER_MODELS.iter() {
-        let decision = choose_adapter(&cards, model.asset.bytes).map(|card| card.name.as_str());
+        let decision = candidates(&cards, model.asset.bytes).map(|c| c.into_iter().map(|card| format!("{}@{:x}", card.name, u64::from_le_bytes(card.luid))).collect::<Vec<_>>());
         println!(
-            "{}: {} bytes required, {decision:?}",
+            "{}: {} bytes required, ranked {decision:?}",
             model.id,
             required_bytes(model.asset.bytes)
         );
@@ -200,4 +264,14 @@ fn whisper_gpu_shows_each_fallback_notice_once_per_model_and_reason() {
     assert!(shown.first("small", Unavailable::NoAdapter));
     assert!(shown.first("turbo", Unavailable::LowMemory));
     assert!(!shown.first("turbo", Unavailable::LowMemory));
+}
+
+#[test]
+fn whisper_gpu_reads_as_on_unless_explicitly_switched_off() {
+    let mut flags = std::collections::HashMap::new();
+    assert!(crate::whisper_gpu::enabled(&flags));
+    flags.insert("whisperGpu".to_string(), false);
+    assert!(!crate::whisper_gpu::enabled(&flags));
+    flags.insert("whisperGpu".to_string(), true);
+    assert!(crate::whisper_gpu::enabled(&flags));
 }

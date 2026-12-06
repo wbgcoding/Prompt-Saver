@@ -35,6 +35,13 @@ pub(crate) struct WhisperModel {
     pub(crate) large_v3: bool,
 }
 
+impl WhisperModel {
+    // A model file the user picked: it stays where it is and has no pin.
+    pub(crate) fn is_custom(&self) -> bool {
+        self.id.starts_with(crate::whisper_custom::ID_PREFIX)
+    }
+}
+
 pub(crate) const WHISPER_BASE: &str = "base";
 pub(crate) const WHISPER_SMALL: &str = "small";
 pub(crate) const WHISPER_TURBO: &str = "turbo";
@@ -48,6 +55,14 @@ pub(crate) const WHISPER_LARGE_F16: &str = "large-f16";
 pub(crate) const fn min_ram_gb(bytes: u64) -> u32 {
     const GB: u64 = 1 << 30;
     ((bytes * 13 / 10 + GB + GB - 1) / GB) as u32
+}
+
+// Graphics memory the engine keeps free beside the model: scratch buffers and the display.
+const GPU_MEMORY_RESERVE: u128 = 512 * 1024 * 1024;
+
+// Dedicated graphics memory a model needs: its file size times 1.2 plus the reserve.
+pub(crate) fn required_bytes(model_bytes: u64) -> u128 {
+    (u128::from(model_bytes) * 6).div_ceil(5) + GPU_MEMORY_RESERVE
 }
 
 // Multilingual models, smallest first (quantised ones and the full-precision large ones). Hashes are the files' own SHA-256 as listed by
@@ -175,7 +190,7 @@ pub(crate) fn check_ram(model: &WhisperModel, p: &SystemProfile) -> Result<(), S
 }
 
 pub(crate) fn whisper_model(id: &str) -> Option<&'static WhisperModel> {
-    WHISPER_MODELS.iter().find(|m| m.id == id)
+    WHISPER_MODELS.iter().find(|m| m.id == id).or_else(|| crate::whisper_custom::lookup(id))
 }
 
 // ---------- PC profile and recommendation ----------
@@ -315,16 +330,54 @@ pub(crate) fn load_if_supported<T>(p: &SystemProfile, load: impl FnOnce() -> Res
     }
 }
 
-// The model that suits a PC, from measured speed (seconds of work per second of audio, host
-// with 20 physical cores): base 0.07 at 10 threads and 0.10 at 4; small 0.20 at 10 and 0.32 to
-// 0.37 at 4; large-v3-turbo about 1.0 at 10 and 1.6 to 2.0 at 4, so no PC reaches a comfortable
-// speed with it and it is offered but never recommended. Small is therefore the pick from 4
-// physical cores and 8 GB memory with AVX2; anything weaker gets base.
-pub(crate) fn recommend(p: &SystemProfile) -> &'static str {
-    if !p.avx2 || p.physical_cores < 4 || p.ram_gb < 8 {
+// What the recommendation needs to know about the best graphics card: its dedicated memory and
+// whether it is a software renderer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct GpuFit {
+    pub(crate) dedicated_bytes: u64,
+    pub(crate) software: bool,
+}
+
+impl GpuFit {
+    // A hardware adapter with room for the turbo model (the one a graphics card makes comfortable).
+    fn runs_turbo(&self) -> bool {
+        let turbo = whisper_model(WHISPER_TURBO).map_or(u64::MAX, |m| m.asset.bytes);
+        !self.software && u128::from(self.dedicated_bytes) >= required_bytes(turbo)
+    }
+}
+
+// The model that suits a PC. On the processor, from measured speed (seconds of work per second
+// of audio, host with 20 physical cores): base 0.07 at 10 threads and 0.10 at 4; small 0.20 at
+// 10 and 0.32 to 0.37 at 4; large-v3-turbo about 1.0 at 10 and 1.6 to 2.0 at 4, so no PC
+// reaches a comfortable speed with it there. Small is therefore the pick from 4 physical cores
+// and 8 GB memory with AVX2; anything weaker gets base. With a usable graphics card (hardware,
+// enough dedicated memory for the turbo model, not failed for it) the turbo model runs in real
+// time, so it is the pick instead. Without AVX2 the engine does not run at all, card or not.
+pub(crate) fn recommend(p: &SystemProfile, gpu: Option<GpuFit>) -> &'static str {
+    if !p.avx2 {
+        WHISPER_BASE
+    } else if gpu.is_some_and(|g| g.runs_turbo()) {
+        WHISPER_TURBO
+    } else if p.physical_cores < 4 || p.ram_gb < 8 {
         WHISPER_BASE
     } else {
         WHISPER_SMALL
+    }
+}
+
+// The graphics card the recommendation may count on: none when the setting is off or the build
+// has no graphics support.
+#[cfg_attr(not(feature = "whisper"), allow(dead_code))]
+pub(crate) fn gpu_fit_for_recommendation(ui_flags: &std::collections::HashMap<String, bool>) -> Option<GpuFit> {
+    #[cfg(feature = "whisper")]
+    {
+        use crate::whisper_gpu::{enabled, recommendation_fit};
+        enabled(ui_flags).then(|| whisper_model(WHISPER_TURBO).and_then(recommendation_fit)).flatten()
+    }
+    #[cfg(not(feature = "whisper"))]
+    {
+        let _ = ui_flags;
+        None
     }
 }
 
@@ -358,6 +411,10 @@ fn is_complete(dir: &Path, asset: &WhisperAsset) -> bool {
 // A model counts as downloaded when its file has exactly the pinned size; the hash was checked
 // before the file got its final name.
 pub(crate) fn model_downloaded(dir: &Path, model: &WhisperModel) -> bool {
+    if model.is_custom() {
+        // The user's own file: present is enough, its size may have changed since it was added.
+        return fs::metadata(dir.join(model.asset.file)).is_ok_and(|m| m.is_file());
+    }
     is_complete(dir, &model.asset)
 }
 
@@ -469,7 +526,7 @@ pub(crate) fn can_skip_hash(trusted: Option<FileStamp>, current: Option<FileStam
 // The stamp of a model file that matches its pin (hashed here only if this run has not yet).
 pub(crate) fn verified_stamp(dir: &Path, model: &WhisperModel) -> Option<FileStamp> {
     let path = dir.join(model.asset.file);
-    verified_against_pin(&path, &model.asset).then(|| FileStamp::of(&path)).flatten()
+    (model.is_custom() || verified_against_pin(&path, &model.asset)).then(|| FileStamp::of(&path)).flatten()
 }
 
 // The checks before the engine opens a model and the voice-activity file. A file that no longer
@@ -483,7 +540,9 @@ pub(crate) fn verify_engine_files(dir: &Path, model: &WhisperModel) -> Result<()
 // again (a parent process already did); the voice-activity file is always checked.
 pub(crate) fn verify_engine_files_trusting(dir: &Path, model: &WhisperModel, trusted: Option<FileStamp>) -> Result<(), String> {
     let model_path = dir.join(model.asset.file);
-    if !can_skip_hash(trusted, FileStamp::of(&model_path)) && !verified_against_pin(&model_path, &model.asset) {
+    if model.is_custom() {
+        crate::whisper_custom::check_before_load(&model_path)?;
+    } else if !can_skip_hash(trusted, FileStamp::of(&model_path)) && !verified_against_pin(&model_path, &model.asset) {
         let _ = fs::remove_file(&model_path);
         return Err(VOICE_ERR_MODEL_DAMAGED.to_string());
     }
@@ -497,6 +556,10 @@ pub(crate) fn verify_engine_files_trusting(dir: &Path, model: &WhisperModel, tru
 
 // Removes a model's file (and a stale partial download of it) unless `active` names it.
 pub(crate) fn delete_model_in(dir: &Path, model: &WhisperModel, active: &Mutex<Option<String>>) -> Result<(), String> {
+    // A custom file is the user's: it can be forgotten from the list, never deleted from here.
+    if model.is_custom() {
+        return Err(WHISPER_ERR_UNKNOWN.to_string());
+    }
     if active.lock().unwrap_or_else(|e| e.into_inner()).as_deref() == Some(model.id) {
         return Err(WHISPER_ERR_IN_USE.to_string());
     }
@@ -526,14 +589,21 @@ pub(crate) fn sweep_partial_downloads(dir: &Path) -> usize {
 
 // How long an accepted download dialog stays valid for the download that follows it.
 const WHISPER_CONSENT_TTL_MS: u64 = 120_000;
-// The model the dialog was accepted for and when (ms since the epoch).
-pub(crate) static WHISPER_CONSENT: Mutex<Option<(String, u64)>> = Mutex::new(None);
+// The models the dialog was accepted for and when (ms since the epoch).
+pub(crate) static WHISPER_CONSENT: Mutex<Option<(Vec<String>, u64)>> = Mutex::new(None);
 
-// Consumes the recorded consent: true only for the model it was given for, no longer than the
-// validity window before `now_ms`. One-shot, so every download needs its own accepted dialog.
-pub(crate) fn take_whisper_consent(slot: &Mutex<Option<(String, u64)>>, model: &str, now_ms: u64) -> bool {
+// Consumes the recorded consent: true only when every wanted model was among the ones it was
+// given for, no longer than the validity window before `now_ms`. One-shot, so every download
+// request needs its own accepted dialog.
+pub(crate) fn take_whisper_consent(slot: &Mutex<Option<(Vec<String>, u64)>>, models: &[String], now_ms: u64) -> bool {
     match slot.lock().unwrap_or_else(|e| e.into_inner()).take() {
-        Some((id, at)) => id == model && at != 0 && now_ms >= at && now_ms - at <= WHISPER_CONSENT_TTL_MS,
+        Some((granted, at)) => {
+            !models.is_empty()
+                && models.iter().all(|m| granted.contains(m))
+                && at != 0
+                && now_ms >= at
+                && now_ms - at <= WHISPER_CONSENT_TTL_MS
+        }
         None => false,
     }
 }

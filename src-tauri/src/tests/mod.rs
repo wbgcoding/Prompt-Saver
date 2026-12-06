@@ -259,6 +259,9 @@ mod whisper_engine;
 mod whisper_eval;
 #[cfg(feature = "whisper")]
 mod whisper_gpu;
+mod whisper_custom;
+mod whisper_queue;
+mod whisper_vram;
 
 #[allow(unused_imports)]
 pub(super) use shots::*;

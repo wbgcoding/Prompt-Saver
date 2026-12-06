@@ -155,6 +155,9 @@ export const FLAG_LABELS = {
   // The thin frame around a region recording; its window is excluded from capture, so it is
   // never part of the video.
   recOutline: "flagRecOutline",
+  // Dictation runs on the graphics card when it can and falls back to the processor on any
+  // failure; on from the start.
+  whisperGpu: "flagWhisperGpu",
 };
 export const ALL_FLAG_KEYS = Object.keys(FLAG_LABELS);
 
@@ -216,7 +219,6 @@ export const OPT_FLAG_LABELS = {
   // is a bigger commitment than the in-window button.
   voiceOnlineOk: "flagVoiceOnlineOk",
   voiceHotkey: "flagVoiceHotkey",
-  whisperGpu: "flagWhisperGpu",
   // A short synthesised beep on every successful copy, mainly for the floating
   // button (easy to miss visually) and for screen-reader users.
   copySound: "flagCopySound",
