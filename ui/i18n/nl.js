@@ -261,7 +261,6 @@ export default {
     whisperDownloadFailed: "Downloaden mislukt: {reason}",
     whisperBusy: "Er wordt al een ander model gedownload.",
     whisperModelInUse: "Het model wordt gebruikt door een spraakinvoersessie. Stop eerst de spraakinvoer.",
-    whisperPhraseHint: "De tekst verschijnt zin voor zin, kort na elke pauze.",
     voiceWhisperCpu: "Whisper heeft een processor met AVX2 nodig. Deze pc heeft die niet.",
     voiceWhisperLoad: "Het Whisper-model kon niet worden geladen, meestal door te weinig vrij geheugen. Sluit andere programma's of kies een kleiner model onder Whisper-modellen.",
     voiceWhisperDamaged: "Het Whisper-model was beschadigd en is verwijderd. Download het opnieuw onder Whisper-modellen.",

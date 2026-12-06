@@ -413,6 +413,36 @@ function mmPosterSvg(name) {
   return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
 }
 
+// The Whisper models the stub offers: id, file, bytes, label key suffix, minimum memory in GB.
+const WHISPER_STUB_MODELS = [
+  ["base", "ggml-base-q5_1.bin", 59707625, "Base", 2], ["small", "ggml-small-q5_1.bin", 190085487, "Small", 2],
+  ["turbo", "ggml-large-v3-turbo-q5_0.bin", 574041195, "Turbo", 2], ["turbo-q8", "ggml-large-v3-turbo-q8_0.bin", 874188075, "TurboQ8", 3],
+  ["turbo-f16", "ggml-large-v3-turbo.bin", 1624555275, "TurboF16", 3], ["large-q5", "ggml-large-v3-q5_0.bin", 1081140203, "LargeQ5", 3],
+  ["large-f16", "ggml-large-v3.bin", 3095033483, "LargeF16", 5],
+];
+const whisperQueue = () => (window.__WHISPER_QUEUE__ = window.__WHISPER_QUEUE__ || { current: null, queued: [] });
+const whisperQueueEmit = () => window.__FIRE__("whisper-queue", { current: whisperQueue().current, queued: [...whisperQueue().queued] });
+// Starts the next waiting model: progress at a third, then the end through the gate (or at once).
+function whisperQueueNext() {
+  const q = whisperQueue();
+  if (q.current || !q.queued.length) return;
+  const model = (q.current = q.queued.shift());
+  const total = WHISPER_STUB_MODELS.find((m) => m[0] === model)[2];
+  const end = (error) => {
+    const first = !error && !(window.__WHISPER_HAVE__ || []).length;
+    if (!error) window.__WHISPER_HAVE__ = [...(window.__WHISPER_HAVE__ || []), model];
+    if (first) SETTINGS.ui_texts = { ...SETTINGS.ui_texts, voiceEngine: "whisper" };
+    q.current = null;
+    window.__FIRE__("whisper-download-result", { model, error: error || null, engine_set: first });
+    whisperQueueEmit();
+    whisperQueueNext();
+  };
+  whisperQueueEmit();
+  window.__FIRE__("whisper-download-progress", { model, done: Math.floor(total / 3), total });
+  if (window.__WHISPER_GATE__) window.__WHISPER_GATE__.push({ model, finish: () => end(null), reject: (e) => end(e) });
+  else setTimeout(() => end(window.__WHISPER_FAIL__ || null), 50);
+}
+
 const RESULTS = {
   // Expert writes have to land in the stored blob: every later settings read (and
   // every window that re-reads them) must see the switch the user just flipped.
@@ -947,24 +977,68 @@ const RESULTS = {
   list_mic_devices: () => [{ id: "mic-a", name: "Desk microphone" }, { id: "mic-b", name: "Headset (USB)" }],
   whisper_catalog: () => {
     const have = window.__WHISPER_HAVE__ || [];
-    return {
-      models: [
-        ["base", "ggml-base-q5_1.bin", 59707625, "Base", 2], ["small", "ggml-small-q5_1.bin", 190085487, "Small", 2],
-        ["turbo", "ggml-large-v3-turbo-q5_0.bin", 574041195, "Turbo", 2], ["turbo-q8", "ggml-large-v3-turbo-q8_0.bin", 874188075, "TurboQ8", 3],
-        ["turbo-f16", "ggml-large-v3-turbo.bin", 1624555275, "TurboF16", 3], ["large-q5", "ggml-large-v3-q5_0.bin", 1081140203, "LargeQ5", 3],
-        ["large-f16", "ggml-large-v3.bin", 3095033483, "LargeF16", window.__WHISPER_BIG_RAM__ || 5],
-      ].map(([id, file, bytes, key, min_ram_gb]) => (
-        { id, file, bytes, label_key: "whisperModel" + key, quality_key: "whisperQuality" + key, min_ram_gb,
+    const custom = (window.__WHISPER_CUSTOM__ || []).map((c) => (
+      { id: c.id, file: c.path, bytes: c.bytes, label_key: "", quality_key: "", page_url: "", min_ram_gb: 5,
+        downloaded: !c.missing, vram_bytes: Math.round(c.bytes * 1.3), custom: true, name: c.name }));
+    const cat = {
+      models: WHISPER_STUB_MODELS.map(([id, file, bytes, key, min_ram_gb]) => (
+        { id, file, bytes, label_key: "whisperModel" + key, quality_key: "whisperQuality" + key,
+          min_ram_gb: id === "large-f16" ? window.__WHISPER_BIG_RAM__ || min_ram_gb : min_ram_gb,
           page_url: "https://huggingface.co/ggerganov/whisper.cpp/blob/5359861c739e955e79d9a303bcbc70fb988958b1/" + file,
-          downloaded: have.includes(id) })),
+          downloaded: have.includes(id), vram_bytes: Math.round(bytes * 1.3), custom: false })).concat(custom),
       recommended: "small",
       profile: { physical_cores: 8, logical_cores: 16, ram_gb: window.__WHISPER_RAM__ || 16, avx2: true },
       vad_downloaded: have.length > 0,
       downloading: !!window.__WHISPER_DOWNLOADING__,
       supported: window.__WHISPER_SUPPORTED__ !== false,
     };
+    if (window.__WHISPER_ADAPTER__) cat.adapter = window.__WHISPER_ADAPTER__;
+    return cat;
   },
+  // The graphics memory picture: a probe sets window.__WHISPER_SNAPSHOT__ (every field optional).
+  whisper_gpu_snapshot: () => ({ model_bytes: {}, ...(window.__WHISPER_SNAPSHOT__ || {}) }),
   grant_whisper_download_consent: () => null,
+  // The download line: one model at a time. A probe that sets window.__WHISPER_GATE__ holds each
+  // download open until it resolves the gate entry, so the running and waiting states can be read.
+  whisper_queue_state: () => ({ current: whisperQueue().current, queued: [...whisperQueue().queued] }),
+  queue_whisper_downloads: ({ models }) => {
+    const q = whisperQueue();
+    const have = window.__WHISPER_HAVE__ || [];
+    for (const id of models) if (!have.includes(id) && id !== q.current && !q.queued.includes(id)) q.queued.push(id);
+    whisperQueueEmit();
+    whisperQueueNext();
+    return { current: q.current, queued: [...q.queued] };
+  },
+  cancel_whisper_download: ({ model } = {}) => {
+    const q = whisperQueue();
+    if (model) q.queued = q.queued.filter((id) => id !== model);
+    else q.queued = [];
+    const running = q.current || window.__WHISPER_DOWNLOADING__;
+    if (running && (!model || model === running)) {
+      const gate = (window.__WHISPER_GATE__ || []).find((g) => g.model === running);
+      window.__WHISPER_DOWNLOADING__ = null;
+      if (gate) gate.reject("cancelled");
+    }
+    whisperQueueEmit();
+    return { current: q.current, queued: [...q.queued] };
+  },
+  add_whisper_custom_models: ({ paths }) => {
+    const out = { added: [], rejected: [] };
+    for (const path of paths) {
+      if (!/\.bin$/i.test(path)) { out.rejected.push({ path, error: "whisper-custom-not-ggml" }); continue; }
+      const name = path.split(/[\\/]/).pop().replace(/\.bin$/i, "");
+      const list = (window.__WHISPER_CUSTOM__ = window.__WHISPER_CUSTOM__ || []);
+      if (list.some((c) => c.path === path)) continue;
+      const model = { id: "custom:" + String(list.length + 1).padStart(8, "0"), path, name, bytes: 1624555275 };
+      list.push(model);
+      out.added.push(model);
+    }
+    return out;
+  },
+  remove_whisper_custom_model: ({ id }) => {
+    window.__WHISPER_CUSTOM__ = (window.__WHISPER_CUSTOM__ || []).filter((c) => c.id !== id);
+    return null;
+  },
   download_whisper_model: ({ model }) => new Promise((resolve, reject) => {
     window.__WHISPER_DOWNLOADING__ = model;
     const total = { base: 59707625, small: 190085487, turbo: 574041195 }[model];
@@ -977,14 +1051,9 @@ const RESULTS = {
       if (first) SETTINGS.ui_texts = { ...SETTINGS.ui_texts, voiceEngine: "whisper" };
       resolve({ model, engine_set: first });
     };
-    if (window.__WHISPER_GATE__) window.__WHISPER_GATE__.push({ finish, reject });
+    if (window.__WHISPER_GATE__) window.__WHISPER_GATE__.push({ model, finish, reject });
     else setTimeout(finish, 50);
   }),
-  cancel_whisper_download: () => {
-    const gate = (window.__WHISPER_GATE__ || []).shift();
-    if (gate) { window.__WHISPER_DOWNLOADING__ = null; gate.reject("cancelled"); }
-    return null;
-  },
   delete_whisper_model: ({ model }) => { window.__WHISPER_HAVE__ = (window.__WHISPER_HAVE__ || []).filter((m) => m !== model); return null; },
   speech_capabilities: () => window.__OCR_CAPS_TEST__ || [],
   speech_capabilities_elevate: () => { window.__OCR_CAPS_ELEV_DONE__ = true; return null; },

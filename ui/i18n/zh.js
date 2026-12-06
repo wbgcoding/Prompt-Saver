@@ -261,7 +261,6 @@ export default {
     whisperDownloadFailed: "下载失败：{reason}",
     whisperBusy: "另一个模型正在下载。",
     whisperModelInUse: "该模型正被语音输入使用，请先停止语音输入。",
-    whisperPhraseHint: "文字会逐句出现，在每次停顿后不久显示。",
     voiceWhisperCpu: "Whisper 需要支持 AVX2 的处理器，此电脑不支持。",
     voiceWhisperLoad: "无法加载 Whisper 模型，通常是可用内存不足。请关闭其他程序，或在 Whisper 模型中选择较小的模型。",
     voiceWhisperDamaged: "Whisper 模型已损坏并已删除。请在 Whisper 模型中重新下载。",

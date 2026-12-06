@@ -239,7 +239,6 @@ export default {
     whisperDownloadFailed: "Download fehlgeschlagen: {reason}",
     whisperBusy: "Es wird gerade schon ein anderes Modell geladen.",
     whisperModelInUse: "Das Modell wird gerade von einer Spracheingabe genutzt. Beende sie zuerst.",
-    whisperPhraseHint: "Der Text erscheint satzweise, kurz nach jeder Sprechpause.",
     voiceWhisperCpu: "Whisper braucht einen Prozessor mit AVX2. Dieser PC hat das nicht.",
     voiceWhisperLoad: "Das Whisper-Modell ließ sich nicht laden, meist fehlt freier Arbeitsspeicher. Schließe andere Programme oder wähle unter Whisper-Modelle ein kleineres Modell.",
     voiceWhisperDamaged: "Das Whisper-Modell war beschädigt und wurde entfernt. Lade es unter Whisper-Modelle neu herunter.",

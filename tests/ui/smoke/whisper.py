@@ -1,5 +1,6 @@
 """Local dictation probes: the listening state of a session that says nothing until a phrase is done."""
 from .arprobe import make_ar_probe
+from .harness import LANG_PRELOADS
 
 
 def run(browser, tmp):
@@ -28,7 +29,7 @@ def run(browser, tmp):
     await bootReady();
     const core = await import('./core.js');
     core.EXPERT_ACTIONS['whisper-models-open']();
-    await until(() => document.querySelectorAll('#whisper-models-body .whisper-card').length === 3, 100);
+    await until(() => document.querySelectorAll('#whisper-models-body .whisper-card').length === 7, 100);
     const card = (id) => document.querySelector('#whisper-models-body .whisper-card[data-model="' + id + '"]');
     const btn = (id, i) => card(id) && card(id).querySelectorAll('.whisper-card-actions button')[i || 0];
     """
@@ -105,5 +106,31 @@ def run(browser, tmp):
     const opt = row() && row().querySelector('option[value="whisper"]');
     if (!opt) errs.push('bwh06: the recognition row has no whisper option');
     else if (!opt.disabled) errs.push('bwh06: the whisper option is selectable on an unsupported PC');
+    """)
+    # 880x600 is the default window at 100 %; the 150 % UI scale zooms the whole WebView, so the page
+    # then sees a viewport of 587x400 CSS pixels.
+    for scale, size in (('1x', '880x600'), ('1.5x', '587x400')):
+        failed += ar_probe('bwh07-' + scale, 'whisper models: the large-f16 line stays on one line in German at ' + scale + ' UI scale', 'index', size, LANG_PRELOADS, r"""
+    await bootReady();
+    const core = await import('./core.js');
+    await core.setLang('de');
+    core.EXPERT_ACTIONS['whisper-models-open']();
+    await until(() => document.querySelectorAll('#whisper-models-body .whisper-card').length === 7, 100);
+    const el = document.querySelector('#whisper-models-body .whisper-card[data-model="large-f16"] .lang-row-sub');
+    // Lines of a text box: distinct tops of the rects of the text inside it.
+    const lines = (box) => { const r = document.createRange(); r.selectNodeContents(box); return new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size; };
+    if (!el || !/Arbeitsspeicher/.test(el.textContent)) errs.push('bwh07: NOT_MEASURED: the sub line is not the German large-f16 one: ' + (el && el.textContent));
+    else {
+      // The line must also fit with room to spare: a box a few pixels wider than the text wraps on the
+      // next font or DPI, so a bare "one line now" would pass on a layout that breaks elsewhere.
+      const probe = el.cloneNode(true);
+      probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;width:auto';
+      el.parentNode.appendChild(probe);
+      const natural = probe.getBoundingClientRect().width;
+      probe.remove();
+      const box = el.getBoundingClientRect().width;
+      if (lines(el) !== 1) errs.push('bwh07: the large-f16 sub line wraps onto ' + lines(el) + ' lines (box ' + Math.round(el.getBoundingClientRect().width) + ' px in a ' + innerWidth + ' px viewport)');
+      else if (natural * 1.15 > box) errs.push('bwh07: the large-f16 sub line fits with less than 15 % to spare (text ' + Math.round(natural) + ' px in a ' + Math.round(box) + ' px box)');
+    }
     """)
     return failed

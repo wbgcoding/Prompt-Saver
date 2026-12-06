@@ -261,7 +261,6 @@ export default {
     whisperDownloadFailed: "Pobieranie nie powiodło się: {reason}",
     whisperBusy: "Trwa już pobieranie innego modelu.",
     whisperModelInUse: "Model jest używany przez sesję wprowadzania głosowego. Najpierw ją zatrzymaj.",
-    whisperPhraseHint: "Tekst pojawia się zdanie po zdaniu, krótko po każdej pauzie.",
     voiceWhisperCpu: "Whisper wymaga procesora z AVX2. Ten komputer go nie ma.",
     voiceWhisperLoad: "Nie udało się wczytać modelu Whisper, zwykle z braku wolnej pamięci. Zamknij inne programy lub wybierz mniejszy model w Modelach Whisper.",
     voiceWhisperDamaged: "Model Whisper był uszkodzony i został usunięty. Pobierz go ponownie w Modelach Whisper.",

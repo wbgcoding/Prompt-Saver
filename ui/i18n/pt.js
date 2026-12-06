@@ -261,7 +261,6 @@ export default {
     whisperDownloadFailed: "Falha no download: {reason}",
     whisperBusy: "Outro modelo já está sendo baixado.",
     whisperModelInUse: "O modelo está sendo usado por uma sessão de ditado. Pare o ditado primeiro.",
-    whisperPhraseHint: "O texto aparece frase a frase, pouco depois de cada pausa.",
     voiceWhisperCpu: "O Whisper precisa de um processador com AVX2. Este PC não tem.",
     voiceWhisperLoad: "Não foi possível carregar o modelo Whisper, normalmente por falta de memória livre. Feche outros programas ou escolha um modelo menor em Modelos Whisper.",
     voiceWhisperDamaged: "O modelo Whisper estava danificado e foi removido. Baixe-o novamente em Modelos Whisper.",

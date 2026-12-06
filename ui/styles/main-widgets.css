@@ -919,6 +919,8 @@ input[type="password"]::-ms-clear { display: none; }
 .ocr-langs-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; }
 .ocr-langs-foot .modal-hint { margin: 0; }
 /* Whisper model manager (#whisper-models-modal): a card per model on the same list chrome. */
+/* Wide enough that a model line such as the large-f16 one stays on a single line beside its buttons. */
+#whisper-models-modal .modal { width: min(48rem, 95vw); }
 .whisper-pc { margin: 0 0 6px; }
 .whisper-cpu { margin: 0 0 6px; color: var(--danger); }
 .whisper-card { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
