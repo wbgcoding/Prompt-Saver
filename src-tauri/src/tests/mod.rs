@@ -144,6 +144,7 @@ mod app_state;
 mod text_scale_tests;
 mod diff_writes_common;
 mod diff_writes_sealing;
+mod diff_writes_delta_map;
 mod crash_log_scrub;
 mod log_rotation_strip;
 mod backup_pack_rotation;
