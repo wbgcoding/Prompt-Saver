@@ -446,6 +446,12 @@ fn perf_store_100k() {
     let t = Instant::now();
     index.sync(&prompts);
     println!("PERF100K save: index sync, one row edited: {:.0} ms", ms(t));
+    // What a save really runs: only the row the write reported as changed is hashed again.
+    prompts[6].name = "Edited too".into();
+    let changed = vec![prompts[6].id.clone()];
+    let t = Instant::now();
+    index.sync_delta(&prompts, &changed, &[]);
+    println!("PERF100K save: index delta sync, one row edited: {:.1} ms", ms(t));
 
     // Export: clone + resolve every prompt, then the JSON text.
     let t = Instant::now();
