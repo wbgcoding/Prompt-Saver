@@ -775,8 +775,8 @@ export function voiceWatchDiscard(el) {
   });
 }
 // ---- The working dots: where the recognized text will land ----
-// From the moment a phrase is handed over to be recognized until its text arrives, three small
-// dots, lit one after another like a "typing" hint, mark the spot in the field. Nothing else
+// From the moment a phrase is handed over to be recognized until its text arrives, a small grey
+// ".", "..", "..." in the field's own font, as if typed there, marks the spot. Nothing else
 // shows there while the engine works (the live preview is optional and only covers a phrase
 // still being spoken).
 let voiceDotEl = null;
@@ -809,7 +809,11 @@ export function caretPoint(el, index) {
   mark.textContent = "\u200b";
   mirror.appendChild(mark);
   document.body.appendChild(mirror);
-  const point = { x: mark.offsetLeft, y: mark.offsetTop, h: mark.offsetHeight };
+  // A zero-height inline box sits on the line's baseline, so its offsetTop is the baseline.
+  const base = document.createElement("span");
+  base.style.cssText = "display:inline-block;width:0;height:0";
+  mirror.appendChild(base);
+  const point = { x: mark.offsetLeft, y: mark.offsetTop, h: mark.offsetHeight, base: base.offsetTop };
   mirror.remove();
   return point;
 }
@@ -821,9 +825,10 @@ export function hideVoiceDot() {
   if (voiceDotEl) voiceDotEl.remove();
   voiceDotEl = null;
 }
-// Puts the dots (making them if needed) just right of the landing spot, low on the line like a
-// baseline ellipsis, and clamps them inside the field at its right edge. Hides them when the
-// field cannot show them: no visible field (the hotkey buffer), or the spot scrolled out of it.
+// Puts the dots (making them if needed) exactly where the next typed character would appear:
+// same left edge and same baseline as the text, in the field's font a little smaller. They are
+// clamped inside the field at its right edge. Hides them when the field cannot show them: no
+// visible field (the hotkey buffer), or the spot scrolled out of it.
 export function placeVoiceDot() {
   const el = voiceTargetEl;
   if (!el || !el.isConnected || el.classList.contains("hidden") || !el.getClientRects().length) { hideVoiceDot(); return; }
@@ -836,14 +841,25 @@ export function placeVoiceDot() {
     voiceDotEl = document.createElement("div");
     voiceDotEl.className = "voice-dot";
     voiceDotEl.setAttribute("aria-hidden", "true");
-    for (let i = 0; i < 3; i++) voiceDotEl.appendChild(document.createElement("span"));
+    // The widest state, invisible, so the clamp at the right edge does not jump with the cycle.
+    const size = document.createElement("span");
+    size.className = "voice-dot-size";
+    size.textContent = "...";
+    const base = document.createElement("span");
+    base.className = "voice-dot-base";
+    voiceDotEl.append(size, base);
     document.body.appendChild(voiceDotEl);
   }
-  const em = parseFloat(getComputedStyle(el).fontSize) || 14;
+  const cs = getComputedStyle(el);
+  for (const p of ["fontFamily", "fontWeight", "fontStyle", "letterSpacing"]) voiceDotEl.style[p] = cs[p];
+  voiceDotEl.style.fontSize = (parseFloat(cs.fontSize) || 14) * 0.9 + "px";
   const inner = box.left + el.clientLeft;
-  const left = Math.max(inner, Math.min(x + Math.max(6, em * 0.5), inner + el.clientWidth - voiceDotEl.offsetWidth));
+  const left = Math.max(inner, Math.min(x, inner + el.clientWidth - voiceDotEl.firstChild.offsetWidth));
   voiceDotEl.style.left = left + "px";
-  voiceDotEl.style.top = (y + pt.h * 0.75 - voiceDotEl.offsetHeight / 2) + "px";
+  voiceDotEl.style.top = "0px";
+  // Shift so the dots' baseline lands on the text baseline of the landing line.
+  const own = voiceDotEl.lastChild.getBoundingClientRect().top;
+  voiceDotEl.style.top = (box.top + el.clientTop + pt.base - el.scrollTop - own) + "px";
 }
 // A phrase was handed over to the engine: its text is on its way.
 export function voicePhraseHandedOver() {

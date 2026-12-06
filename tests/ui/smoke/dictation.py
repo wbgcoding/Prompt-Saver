@@ -364,7 +364,7 @@ def run(browser, tmp):
 """)
     # Three small animated dots mark where the text will land from the moment a phrase is handed to the engine
     # until its text, an empty result, an error or the end of the session arrives.
-    failed += ar_probe('bvd01', 'dictation: three dots right of the insertion point while a phrase is recognized, gone on every result and end', 'index', '1000x780', '<script>window.__SEED_SETTINGS__ = { ui_flags: { voiceInterim: false } };</script>\n', r"""
+    failed += ar_probe('bvd01', 'dictation: typed dots at the insertion point while a phrase is recognized, gone on every result and end', 'index', '1000x780', '<script>window.__SEED_SETTINGS__ = { ui_flags: { voiceInterim: false } };</script>\n', r"""
     await bootReady();
     const btn = document.getElementById('voice-btn');
     const input = document.getElementById('input');
@@ -374,18 +374,21 @@ def run(browser, tmp):
       const b = input.getBoundingClientRect(), p = dict.caretPoint(input, input.selectionStart);
       return { x: b.left + input.clientLeft + p.x - input.scrollLeft, y: b.top + input.clientTop + p.y - input.scrollTop, h: p.h };
     };
-    // The dots start at least 6 px right of the caret, sit in the lower part of the line, are three
-    // spans, and stay inside the field's box.
+    // The dots are text in the field's font: left edge within 2 px of the caret (or clamped inside the
+    // field), baseline within 1 px of the text baseline, grey, smaller than the field's text.
     const checkDots = (d, tag) => {
       const r = d.getBoundingClientRect(), c = caret(), b = input.getBoundingClientRect();
-      if (d.children.length !== 3) errs.push('bvd01: ' + tag + ': ' + d.children.length + ' dots instead of three');
-      if (d.children[0] && Math.abs(d.children[0].getBoundingClientRect().width - 4) > 0.5) errs.push('bvd01: ' + tag + ': a dot is not 4 px wide');
-      const first = d.children[0] ? d.children[0].getBoundingClientRect() : r;
-      if (first.left < Math.min(c.x + 6, b.right - r.width) - 0.5) errs.push('bvd01: ' + tag + ': the first dot starts ' + (first.left - c.x) + ' px right of the caret');
-      const cy = r.top + r.height / 2;
-      if (cy < c.y + c.h * 0.5 || cy > c.y + c.h) errs.push('bvd01: ' + tag + ': the dots are not in the lower part of the line: ' + JSON.stringify([cy, c.y, c.h]));
-      if (r.left < b.left || r.right > b.right || r.top < b.top || r.bottom > b.bottom) errs.push('bvd01: ' + tag + ': the dots leave the field: ' + JSON.stringify([r.left, r.right, b.left, b.right]));
-      return first.left - c.x;
+      const pt = dict.caretPoint(input, input.selectionStart);
+      const base = b.top + input.clientTop + pt.base - input.scrollTop;
+      const own = d.querySelector('.voice-dot-base').getBoundingClientRect().top;
+      if (Math.abs(own - base) > 1) errs.push('bvd01: ' + tag + ': baseline off by ' + (own - base) + ' px ' + JSON.stringify([own, base, pt, r.top, b.top]));
+      const want = Math.min(c.x, b.left + input.clientLeft + input.clientWidth - d.querySelector('.voice-dot-size').offsetWidth);
+      if (Math.abs(r.left - want) > 2) errs.push('bvd01: ' + tag + ': left edge ' + (r.left - want) + ' px off the caret');
+      if (!(parseFloat(getComputedStyle(d).fontSize) < parseFloat(getComputedStyle(input).fontSize))) errs.push('bvd01: ' + tag + ': dots not smaller than the text');
+      if (getComputedStyle(d).fontFamily !== getComputedStyle(input).fontFamily) errs.push('bvd01: ' + tag + ': another font');
+      if (getComputedStyle(d).color === getComputedStyle(input).color) errs.push('bvd01: ' + tag + ': dots not grey');
+      if (r.left < b.left - 0.5 || r.right > b.right + 0.5 || r.top < b.top || r.bottom > b.bottom) errs.push('bvd01: ' + tag + ': the dots leave the field: ' + JSON.stringify([r.left, r.right, b.left, b.right]));
+      return r.left - c.x;
     };
     let token = 0;
     const begin = async (value) => {
@@ -407,14 +410,21 @@ def run(browser, tmp):
     const cs = getComputedStyle(input);
     let top1 = 0;
     if (d1) {
-      const gap = checkDots(d1, 'empty field');
-      if (gap > 20) errs.push('bvd01: the dots sit ' + gap + ' px from the caret');
+      checkDots(d1, 'empty field');
       top1 = d1.getBoundingClientRect().top - input.getBoundingClientRect().top;
-      // The animation: one after another, and the global reduced-motion rule reaches the spans.
-      const a = [...d1.children].map((s) => getComputedStyle(s));
-      if (!a.every((x) => x.animationName !== 'none')) errs.push('bvd01: the dots are not animated');
-      if (!(parseFloat(a[1].animationDelay) > parseFloat(a[0].animationDelay) && parseFloat(a[2].animationDelay) > parseFloat(a[1].animationDelay))) errs.push('bvd01: the dots are not staggered');
-      if (Math.abs(parseFloat(a[0].animationDuration) - 1.2) > 0.01) errs.push('bvd01: the dot cycle is ' + a[0].animationDuration);
+      // The animation: ".", "..", "..." through content steps; the global reduced-motion rule reaches it.
+      const af = getComputedStyle(d1, '::after');
+      if (af.animationName === 'none') errs.push('bvd01: the dots are not animated');
+      if (Math.abs(parseFloat(af.animationDuration) - 1.2) > 0.01) errs.push('bvd01: the dot cycle is ' + af.animationDuration);
+      const anim = d1.getAnimations({ subtree: true }).find((x) => x.animationName === 'voice-dot-typing');
+      if (!anim) errs.push('bvd01: no running dot animation');
+      else {
+        // The headless page paints no frames, so the clock is set by hand: 0.4 s per step.
+        anim.pause();
+        const at = {};
+        for (const t of [100, 500, 900, 1300]) { anim.currentTime = t; at[t] = getComputedStyle(d1, '::after').content; }
+        if (at[100] !== '"."' || at[500] !== '".."' || at[900] !== '"..."' || at[1300] !== '"."') errs.push('bvd01: the cycle steps are ' + JSON.stringify(at));
+      }
     }
     // 2. The text arrives: the dot is gone.
     window.__FIRE__('voice-text', { id: 1, token, text: 'hello' });

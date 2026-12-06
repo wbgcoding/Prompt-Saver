@@ -555,20 +555,19 @@ body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal).over
 .voice-pop-engine-line { display: flex; align-items: stretch; gap: 8px; min-width: 0; max-width: 100%; }
 .voice-pop .field.expert-dropdown-row .voice-pop-engine-line .expert-select { flex: 1 1 auto; width: auto; min-width: 0; }
 .voice-pop .voice-pop-engine-line .voice-pop-models { flex: 0 0 auto; white-space: nowrap; }
-/* The three dots where recognized text will land, lit one after another; the global
-   reduced-motion rule drops the animation and leaves them static at medium opacity. */
+/* Dots typed where recognized text will land: ".", "..", "..." in the field's font, grey, one
+   step per 400 ms. The reduced-motion rule drops the animation and leaves the static "...". */
 .voice-dot {
-  position: fixed; z-index: 300; display: flex; gap: 3px; pointer-events: none;
+  position: fixed; z-index: 300; pointer-events: none; white-space: pre; line-height: normal;
+  color: var(--muted);
 }
-.voice-dot span {
-  width: 4px; height: 4px; border-radius: 50%; background: var(--accent); opacity: 0.6;
-  animation: voice-dot-typing 1.2s ease-in-out infinite;
-}
-.voice-dot span:nth-child(2) { animation-delay: 0.15s; }
-.voice-dot span:nth-child(3) { animation-delay: 0.3s; }
+.voice-dot::after { content: "..."; animation: voice-dot-typing 1.2s steps(1, end) infinite; }
+.voice-dot-size { position: absolute; visibility: hidden; }
+.voice-dot-base { display: inline-block; width: 0; height: 0; }
 @keyframes voice-dot-typing {
-  0%, 60%, 100% { opacity: 0.35; transform: translateY(0); }
-  30% { opacity: 1; transform: translateY(-2px); }
+  0% { content: "."; }
+  33.333% { content: ".."; }
+  66.666% { content: "..."; }
 }
 /* The reset button keeps its expert-menu size: the generic menu button padding would squeeze
    its icon to a sliver. */
