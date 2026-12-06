@@ -328,9 +328,11 @@ export function scheduleImagePaint() {
     // pending and is retried until the drag is over.
     if (drag) { setTimeout(paint, 150); return; }
     imagePaintQueued = false;
+    const waiting = document.querySelectorAll(`[data-img-wait]`);
+    if (!waiting.length) return;
     const byId = new Map(prompts.map((x) => [x.id, x]));
     let replacedTile = false;
-    for (const el of document.querySelectorAll(`[data-img-wait]`)) {
+    for (const el of waiting) {
       const p = byId.get(el.dataset[IMG_WAIT]);
       if (!p || !imageOf(p)) continue;
       if (el.classList.contains("tile")) {
@@ -578,8 +580,11 @@ export function getVideoWrap(p, src) {
 }
 
 export function pruneVideoCache() {
+  if (!videoCache.size) return;
+  // One pass over the prompts, not one scan per cached video.
+  const live = new Set(prompts.map((p) => p.id));
   for (const id of videoCache.keys()) {
-    if (!prompts.some((p) => p.id === id)) videoCache.delete(id);
+    if (!live.has(id)) videoCache.delete(id);
   }
 }
 

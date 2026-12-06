@@ -258,3 +258,219 @@ fn perf_store_index_sync() {
     let hits = store.search_index.borrow().search("again", crate::search_index::SearchOptions::from(&store.settings));
     assert_eq!(hits.len(), 1);
 }
+
+// ---- 100,000-prompt stages ----
+//   cargo test --lib perf_store_100k -- --ignored --nocapture --test-threads=1
+// A varied corpus (a 30,000-word vocabulary with a skewed pick, 90 to 150 words per text, one
+// prompt in a thousand with a ~400 KB picture) because the repeated 19-word corpus above makes
+// the search index and the payload look far smaller than a real library does.
+// PS_BENCH_ROWS_100K overrides the row count (the default is one hundred thousand).
+
+fn bench_rows_100k() -> usize {
+    std::env::var("PS_BENCH_ROWS_100K").ok().and_then(|v| v.parse().ok()).unwrap_or(100_000)
+}
+
+fn bench_word(k: u32) -> String {
+    const SYL: [&str; 24] = [
+        "ra", "ko", "mi", "ta", "len", "dor", "vi", "sum", "pro", "ex", "ing", "al", "ber", "con", "de", "fo", "gra", "hy",
+        "ju", "ka", "ne", "or", "pa", "qui",
+    ];
+    let mut k = k as usize + 1;
+    let mut out = String::new();
+    while k > 0 {
+        out.push_str(SYL[k % 24]);
+        k /= 24;
+    }
+    out
+}
+
+pub(super) fn bench_corpus_varied(n: usize) -> Vec<Prompt> {
+    let vocab: Vec<String> = (0..30_000).map(bench_word).collect();
+    let images: Vec<String> = (0..4).map(bench_image).collect();
+    let mut x: u64 = 0x2545_F491_4F6C_DD1D;
+    let mut next = move || {
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        x
+    };
+    (0..n)
+        .map(|i| {
+            let count = 90 + (next() % 61) as usize;
+            let mut text = String::with_capacity(count * 8);
+            for w in 0..count {
+                // Product of two draws: a few very common words, a long tail of rare ones.
+                let k = ((next() % 30_000) * (next() % 30_000) / 30_000) as usize;
+                if w > 0 {
+                    text.push(if w % 17 == 0 { '\n' } else { ' ' });
+                }
+                text.push_str(&vocab[k]);
+            }
+            Prompt {
+                id: format!("id{i:06}"),
+                name: format!("{} {} {}", vocab[(next() % 3000) as usize], vocab[(next() % 3000) as usize], i),
+                text,
+                tags: vec![format!("tag{}", i % 60), format!("topic{}", (i / 60) % 25)],
+                image: if i % 1000 == 0 { images[(i / 1000) % 4].clone() } else { String::new() },
+                ..Default::default()
+            }
+        })
+        .collect()
+}
+
+// Working set of this process in MB, read through a hidden PowerShell child.
+fn working_set_mb() -> f64 {
+    use std::os::windows::process::CommandExt;
+    let out = std::process::Command::new("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-Command", &format!("(Get-Process -Id {}).WorkingSet64", std::process::id())])
+        .creation_flags(0x0800_0000)
+        .output();
+    out.ok()
+        .and_then(|o| String::from_utf8_lossy(&o.stdout).trim().parse::<f64>().ok())
+        .map_or(0.0, |b| b / 1_048_576.0)
+}
+
+fn best_of<T>(runs: usize, mut f: impl FnMut() -> T) -> (f64, T) {
+    let mut best = f64::MAX;
+    let mut last = None;
+    for _ in 0..runs {
+        let t = Instant::now();
+        let v = std::hint::black_box(f());
+        best = best.min(ms(t));
+        last = Some(v);
+    }
+    (best, last.unwrap())
+}
+
+#[test]
+#[ignore = "timing probe, run by hand"]
+fn perf_store_100k() {
+    let n = bench_rows_100k();
+    let t = Instant::now();
+    let mut prompts = bench_corpus_varied(n);
+    println!("PERF100K rows={n} corpus built: {:.0} ms", ms(t));
+    let text_mb: usize = prompts.iter().map(|p| p.text.len() + p.name.len()).sum::<usize>() / 1_000_000;
+    println!("PERF100K text+name {text_mb} MB, working set {:.0} MB", working_set_mb());
+
+    // Seed through the production persistence path, with the row key every migrated database has.
+    let mut conn = row_test_db();
+    conn.execute_batch("CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);").unwrap();
+    create_key_in_tx(&conn).unwrap();
+    assert!(load_row_key(&conn).is_some());
+    let mut written = WrittenRows::new();
+    let t = Instant::now();
+    db_write_prompts(&mut conn, &prompts, &mut written).unwrap();
+    println!("PERF100K seed: first full write (seal all): {:.0} ms", ms(t));
+
+    // Cold load: unseal + parse + seed the row map (the startup path before the index).
+    let t = Instant::now();
+    let mut loaded = WrittenRows::new();
+    let (rows, _s, _p, failures, _u) = db_load(&conn, &mut loaded);
+    println!("PERF100K load: db_load {:.0} ms (rows {}, failures {failures})", ms(t), rows.len());
+    assert_eq!(rows.len(), n);
+    drop(rows);
+
+    // get_state: slim rows + their JSON, the payload the window parses on every full refresh.
+    let (slim_ms, slim) = best_of(3, || slim_prompts(&prompts, None));
+    let (json_ms, json) = best_of(3, || serde_json::to_vec(&slim).unwrap());
+    println!("PERF100K get_state: slim {slim_ms:.0} ms, json {json_ms:.0} ms, {:.1} MB", json.len() as f64 / 1_048_576.0);
+    drop(json);
+    let ids: Vec<String> = (0..1).map(|i| prompts[i * 7].id.clone()).collect();
+    let (by_ids_ms, _) = best_of(5, || slim_prompts_by_ids(&prompts, &ids, None));
+    println!("PERF100K get_prompts_by_ids(1): {by_ids_ms:.1} ms");
+    drop(slim);
+
+    // Search index: build, then keystrokes.
+    let mut index = crate::search_index::SearchIndex::default();
+    let before = working_set_mb();
+    let t = Instant::now();
+    index.sync(&prompts);
+    println!("PERF100K index: first sync {:.0} ms, working set +{:.0} MB", ms(t), working_set_mb() - before);
+    let (resync_ms, _) = best_of(3, || index.sync(&prompts));
+    println!("PERF100K index: sync, nothing changed: {resync_ms:.1} ms");
+
+    let literal = crate::search_index::SearchOptions { fuzzy: false, tags: true, notes: true, choice_vars: true, skip_file: false };
+    let fuzzy = crate::search_index::SearchOptions { fuzzy: true, ..literal };
+    let common = bench_word(3);
+    let rare = format!("{} {}", bench_word(20_000), bench_word(11_111));
+    let typo = format!("{}x {}", bench_word(40), bench_word(150));
+    let cases: [(&str, String); 6] = [
+        ("one letter", "a".into()),
+        ("common word", common.clone()),
+        ("two words", format!("{} {}", bench_word(2), bench_word(9))),
+        ("rare phrase", rare),
+        ("typo words", typo),
+        ("tag filter", format!("tag:tag7 {common}")),
+    ];
+    for (label, query) in &cases {
+        for (name, options) in [("literal", literal), ("fuzzy", fuzzy)] {
+            let (search_ms, hits) = best_of(5, || index.search(query, options));
+            let (hits_json_ms, bytes) = best_of(3, || serde_json::to_vec(&hits).unwrap().len());
+            println!(
+                "PERF100K search {name} \"{label}\": {search_ms:.1} ms, {} hits, hits json {hits_json_ms:.1} ms {:.2} MB",
+                hits.len(),
+                bytes as f64 / 1_048_576.0
+            );
+        }
+    }
+
+    // One save of one edited prompt: what the write path pays besides the file write.
+    let (strip_ms, _) = best_of(3, || strip_data_dir_prefix(Path::new("C:\\bench"), false, &prompts).len());
+    println!("PERF100K save: strip_data_dir_prefix (non-demo): {strip_ms:.2} ms");
+    let mut written = std::mem::take(&mut loaded);
+    let t = Instant::now();
+    db_write_prompts(&mut conn, &prompts, &mut written).unwrap();
+    println!("PERF100K save: write, nothing changed: {:.0} ms", ms(t));
+    prompts[5].name = "Edited".into();
+    let t = Instant::now();
+    db_write_prompts(&mut conn, &prompts, &mut written).unwrap();
+    println!("PERF100K save: write, one row edited: {:.0} ms", ms(t));
+    let t = Instant::now();
+    index.sync(&prompts);
+    println!("PERF100K save: index sync, one row edited: {:.0} ms", ms(t));
+
+    // Export: clone + resolve every prompt, then the JSON text.
+    let t = Instant::now();
+    let selected: Vec<Prompt> = prompts.clone();
+    let clone_ms = ms(t);
+    let remembered = HashMap::new();
+    let t = Instant::now();
+    let resolved: Vec<Prompt> = selected.iter().map(|p| resolved_for_export(p, &remembered)).collect();
+    let resolve_ms = ms(t);
+    let t = Instant::now();
+    let json = serde_json::to_vec(&resolved).unwrap();
+    println!(
+        "PERF100K export: clone {clone_ms:.0} ms, resolve {resolve_ms:.0} ms, json {:.0} ms ({:.0} MB), working set {:.0} MB",
+        ms(t),
+        json.len() as f64 / 1_048_576.0,
+        working_set_mb()
+    );
+}
+
+// The folder-as-Markdown sync at 100,000 prompts: the writer pass and the idle poll.
+#[test]
+#[ignore = "timing probe, run by hand"]
+fn perf_store_100k_sync() {
+    let n = bench_rows_100k();
+    let prompts = bench_corpus_varied(n);
+    let settings = Settings::default();
+    let dir = sync_tmp_dir("perf100k-sync");
+    let t = Instant::now();
+    let failed = sync_write_dir_checked(&dir, &prompts, &settings, &|_| true);
+    println!("PERF100K sync: first folder write ({n} files): {:.0} ms (failed {failed})", ms(t));
+    std::thread::sleep(Duration::from_millis(2500));
+    sync_write_dir_checked(&dir, &prompts, &settings, &|_| true);
+    let (steady_ms, _) = best_of(3, || sync_write_dir_checked(&dir, &prompts, &settings, &|_| true));
+    println!("PERF100K sync: steady folder write, nothing changed: {steady_ms:.0} ms");
+    let (snap_ms, rows) = best_of(3, || sync_slim_prompts(&prompts).len());
+    println!("PERF100K sync: library snapshot for the writer queue: {snap_ms:.0} ms ({rows} rows)");
+    let (first, ..) = sync_scan_folder(&dir).unwrap();
+    println!("PERF100K sync: first scan reads {} files", first.len());
+    let (to_read, files, _) = sync_scan_folder(&dir).unwrap();
+    for r in &to_read {
+        sync_seen_lock().insert(r.key.clone(), SyncSeen { stamp: r.stamp, handled: true, hash: 0 });
+    }
+    let (scan_ms, scanned) = best_of(3, || sync_scan_folder(&dir).unwrap().0.len());
+    println!("PERF100K sync: idle poll scan of {files} files: {scan_ms:.0} ms ({scanned} to read)");
+    let _ = fs::remove_dir_all(&dir);
+}

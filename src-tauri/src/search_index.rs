@@ -1,15 +1,68 @@
+use crate::parallel::{par_map, par_map_indexed};
 use crate::{find_var_tokens, lock, parse_var_token, Db, Prompt, Settings};
 use icu_normalizer::DecomposingNormalizer;
 use regex::Regex;
 use serde::Serialize;
+use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
-use std::hash::{DefaultHasher, Hash, Hasher};
+use std::hash::{BuildHasherDefault, Hash, Hasher};
 use std::ops::Range;
 use std::sync::LazyLock;
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
 
 static WORD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\p{L}\p{N}]+").unwrap());
 static MARK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\p{M}+").unwrap());
+
+// A multiply-and-rotate hasher for the index's own keys (n-gram numbers, words, signatures).
+// SipHash is built to resist crafted keys, which these never are, and it dominated the cost of
+// building and syncing a library of 100,000 prompts.
+#[derive(Default)]
+struct FastHasher(u64);
+
+impl FastHasher {
+    const K: u64 = 0x517c_c1b7_2722_0a95;
+
+    fn add(&mut self, word: u64) {
+        self.0 = (self.0.rotate_left(5) ^ word).wrapping_mul(Self::K);
+    }
+}
+
+impl Hasher for FastHasher {
+    fn finish(&self) -> u64 {
+        self.0.rotate_left(26)
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        let mut chunks = bytes.chunks_exact(8);
+        for chunk in &mut chunks {
+            self.add(u64::from_le_bytes(chunk.try_into().unwrap()));
+        }
+        let rest = chunks.remainder();
+        if !rest.is_empty() {
+            let mut tail = [0u8; 8];
+            tail[..rest.len()].copy_from_slice(rest);
+            self.add(u64::from_le_bytes(tail) ^ ((rest.len() as u64) << 56));
+        }
+    }
+
+    fn write_u8(&mut self, byte: u8) {
+        self.add(u64::from(byte));
+    }
+
+    fn write_u32(&mut self, value: u32) {
+        self.add(u64::from(value));
+    }
+
+    fn write_u64(&mut self, value: u64) {
+        self.add(value);
+    }
+
+    fn write_usize(&mut self, value: usize) {
+        self.add(value as u64);
+    }
+}
+
+type FastMap<K, V> = HashMap<K, V, BuildHasherDefault<FastHasher>>;
 
 fn fold(s: &str) -> String {
     if s.is_ascii() {
@@ -139,14 +192,16 @@ impl SearchField {
 
 struct Field {
     text: String,
-    tokens: Vec<Range<usize>>,
+    tokens: Vec<Range<u32>>,
     kind: SearchField,
     entry_index: usize,
 }
 
 impl Field {
     fn words(&self) -> impl Iterator<Item = &str> {
-        self.tokens.iter().map(|range| &self.text[range.clone()])
+        self.tokens
+            .iter()
+            .map(|range| &self.text[range.start as usize..range.end as usize])
     }
 }
 
@@ -166,7 +221,10 @@ impl Document {
         let mut add = |text: &str, kind, entry_index| {
             if !text.is_empty() {
                 let text = fold(text);
-                let tokens = WORD.find_iter(&text).map(|word| word.range()).collect();
+                let tokens = WORD
+                    .find_iter(&text)
+                    .map(|word| word.start() as u32..word.end() as u32)
+                    .collect();
                 fields.push(Field {
                     text,
                     tokens,
@@ -216,15 +274,23 @@ impl Document {
         }
     }
 
-    fn grams(&self) -> HashSet<u32> {
-        self.fields
+    // Sorted and without repeats, so a posting list takes the document once.
+    fn grams(&self) -> Vec<u32> {
+        let mut all: Vec<u32> = self
+            .fields
             .iter()
-            .flat_map(|field| (1..=3).flat_map(|size| grams(&field.text, size)))
-            .collect()
+            .flat_map(|field| grams(&field.text, 3))
+            .collect();
+        all.sort_unstable();
+        all.dedup();
+        all
     }
 
-    fn words(&self) -> HashSet<&str> {
-        self.fields.iter().flat_map(Field::words).collect()
+    fn words(&self) -> Vec<&str> {
+        let mut all: Vec<&str> = self.fields.iter().flat_map(Field::words).collect();
+        all.sort_unstable();
+        all.dedup();
+        all
     }
 
     fn sort_name(&self) -> &str {
@@ -299,7 +365,7 @@ thread_local! {
 fn signature(p: &Prompt) -> u64 {
     #[cfg(test)]
     SIGNATURES_COMPUTED.with(|c| c.set(c.get() + 1));
-    let mut hash = DefaultHasher::new();
+    let mut hash = FastHasher::default();
     (
         &p.name,
         &p.text,
@@ -323,14 +389,82 @@ pub(crate) struct SearchHit {
     pub(crate) field: Option<SearchField>,
 }
 
+// Slot numbers of the documents holding an entry, ascending.
+type Slots = Vec<u32>;
+
+fn slots_add(slots: &mut Slots, slot: u32) {
+    // A bulk build and a fresh slot both append; only a reused slot lands in the middle.
+    if slots.last().is_none_or(|&last| last < slot) {
+        slots.push(slot);
+    } else if let Err(at) = slots.binary_search(&slot) {
+        slots.insert(at, slot);
+    }
+}
+
+fn slots_remove(slots: &mut Slots, slot: u32) {
+    if let Ok(at) = slots.binary_search(&slot) {
+        slots.remove(at);
+    }
+}
+
 struct WordPosting {
     utf16: Vec<u16>,
     units: u64,
-    slots: HashSet<usize>,
+    slots: Slots,
 }
 
 fn units_mask(units: &[u16]) -> u64 {
     units.iter().fold(0, |mask, &u| mask | (1 << (u % 64)))
+}
+
+// A library at or above this size builds its documents on every core.
+const PARALLEL_MIN: usize = 2048;
+// Documents prepared per round of a parallel build, which bounds the memory held outside the index.
+const BUILD_CHUNK: usize = 8192;
+// The postings are split by key, so a bulk build fills each part on its own thread.
+const SHARDS: usize = 16;
+
+fn gram_shard(gram: u32) -> usize {
+    (gram.wrapping_mul(0x9E37_79B1) >> 28) as usize
+}
+
+fn word_shard(word: &str) -> usize {
+    let mut hash = FastHasher::default();
+    word.hash(&mut hash);
+    (hash.finish() % SHARDS as u64) as usize
+}
+
+fn by_shard<T>(items: Vec<T>, shard: impl Fn(&T) -> usize) -> Vec<Vec<T>> {
+    let mut parts: Vec<Vec<T>> = (0..SHARDS).map(|_| Vec::new()).collect();
+    for item in items {
+        parts[shard(&item)].push(item);
+    }
+    parts
+}
+
+// A document with its posting keys, grouped by shard, ready to be attached to the index.
+struct Prepared {
+    doc: Document,
+    grams: Vec<Vec<u32>>,
+    words: Vec<Vec<String>>,
+}
+
+impl Prepared {
+    fn new(p: &Prompt, order: usize, signature: u64) -> Self {
+        let doc = Document::new(p, order, signature);
+        let grams = by_shard(doc.grams(), |&gram| gram_shard(gram));
+        let words = by_shard(
+            doc.words().into_iter().map(str::to_owned).collect(),
+            |word| word_shard(word),
+        );
+        Self { doc, grams, words }
+    }
+}
+
+#[derive(Default)]
+struct Shard {
+    grams: FastMap<u32, Slots>,
+    words: FastMap<String, WordPosting>,
 }
 
 #[derive(Default)]
@@ -338,16 +472,38 @@ pub(crate) struct SearchIndex {
     slots_by_id: HashMap<String, usize>,
     documents: Vec<Option<Document>>,
     free: Vec<usize>,
-    grams: HashMap<u32, HashSet<usize>>,
-    words: HashMap<String, WordPosting>,
+    shards: [Shard; SHARDS],
+    // False until the first sync, so a search or the warm-up knows the index still has to be built.
+    built: bool,
+}
+
+// What a phrase can be found in: every document (too short for a trigram), or only those on one
+// posting list.
+enum Shortlist<'a> {
+    Everything,
+    Slots(&'a [u32]),
 }
 
 impl SearchIndex {
+    pub(crate) fn is_built(&self) -> bool {
+        self.built
+    }
+
     pub(crate) fn sync(&mut self, prompts: &[Prompt]) {
+        self.built = true;
+        let signatures: Vec<u64> = if prompts.len() >= PARALLEL_MIN {
+            par_map(prompts, |p| if p.secret { 0 } else { signature(p) })
+        } else {
+            prompts.iter().map(signature).collect()
+        };
         let mut live = HashSet::with_capacity(prompts.len());
+        let mut fresh: Vec<(&Prompt, usize, u64)> = Vec::new();
         for (order, p) in prompts.iter().enumerate().filter(|(_, p)| !p.secret) {
-            live.insert(p.id.as_str());
-            let signature = signature(p);
+            if !live.insert(p.id.as_str()) {
+                // The same id twice: the later entry wins, as it would one by one.
+                fresh.retain(|(queued, ..)| queued.id != p.id);
+            }
+            let signature = signatures[order];
             if let Some(&slot) = self.slots_by_id.get(&p.id) {
                 let entry = self.documents[slot].as_mut().unwrap();
                 if entry.signature == signature {
@@ -356,7 +512,7 @@ impl SearchIndex {
                 }
                 self.remove(&p.id);
             }
-            self.insert(Document::new(p, order, signature));
+            fresh.push((p, order, signature));
         }
         let removed: Vec<_> = self
             .slots_by_id
@@ -367,13 +523,32 @@ impl SearchIndex {
         for id in removed {
             self.remove(&id);
         }
+        if fresh.len() >= PARALLEL_MIN {
+            for chunk in fresh.chunks(BUILD_CHUNK) {
+                let prepared = par_map(chunk, |&(p, order, signature)| {
+                    Prepared::new(p, order, signature)
+                });
+                self.attach(prepared);
+            }
+        } else {
+            let prepared = fresh
+                .into_iter()
+                .map(|(p, order, signature)| Prepared::new(p, order, signature))
+                .collect();
+            self.attach(prepared);
+        }
     }
 
     // The same result as sync(prompts) when the rows named in `changed` and `removed` are the
     // only ones that differ from the last sync (a committed save reports exactly those). Only
-    // those prompts are hashed; every other prompt just gets its position refreshed. A count
-    // that does not add up (an index that drifted from the list) falls back to the full sync.
+    // those prompts are hashed; every other prompt just gets its position refreshed. An index
+    // not built yet, or a count that does not add up (an index that drifted from the list),
+    // takes the full sync.
     pub(crate) fn sync_delta(&mut self, prompts: &[Prompt], changed: &[String], removed: &[String]) {
+        if !self.built {
+            self.sync(prompts);
+            return;
+        }
         for id in removed {
             if self.slots_by_id.contains_key(id) {
                 self.remove(id);
@@ -381,6 +556,7 @@ impl SearchIndex {
         }
         let changed: HashSet<&str> = changed.iter().map(String::as_str).collect();
         let mut live = 0;
+        let mut fresh = Vec::new();
         for (order, p) in prompts.iter().enumerate() {
             let touched = changed.contains(p.id.as_str());
             if p.secret {
@@ -399,73 +575,100 @@ impl SearchIndex {
                         entry.order = order;
                     } else {
                         self.remove(&p.id);
-                        self.insert(Document::new(p, order, signature));
+                        fresh.push(Prepared::new(p, order, signature));
                     }
                 }
-                None => self.insert(Document::new(p, order, signature(p))),
+                None => fresh.push(Prepared::new(p, order, signature(p))),
             }
         }
+        self.attach(fresh);
         if self.slots_by_id.len() != live {
             self.sync(prompts);
         }
     }
 
-    fn insert(&mut self, doc: Document) {
-        let slot = self.free.pop().unwrap_or_else(|| {
-            self.documents.push(None);
-            self.documents.len() - 1
-        });
-        for gram in doc.grams() {
-            self.grams.entry(gram).or_default().insert(slot);
+    fn attach(&mut self, items: Vec<Prepared>) {
+        let mut keys = Vec::with_capacity(items.len());
+        for Prepared { doc, grams, words } in items {
+            let slot = self.free.pop().unwrap_or_else(|| {
+                self.documents.push(None);
+                self.documents.len() - 1
+            });
+            self.slots_by_id.insert(doc.id.clone(), slot);
+            self.documents[slot] = Some(doc);
+            keys.push((slot as u32, grams, words));
         }
-        for word in doc.words() {
-            if let Some(posting) = self.words.get_mut(word) {
-                posting.slots.insert(slot);
-            } else {
-                let utf16: Vec<_> = word.encode_utf16().collect();
-                self.words.insert(
-                    word.to_owned(),
-                    WordPosting {
-                        units: units_mask(&utf16),
-                        utf16,
-                        slots: HashSet::from([slot]),
-                    },
-                );
+        let fill = |part: usize, shard: &mut Shard| {
+            for (slot, grams, words) in &keys {
+                for &gram in &grams[part] {
+                    slots_add(shard.grams.entry(gram).or_default(), *slot);
+                }
+                for word in &words[part] {
+                    if let Some(posting) = shard.words.get_mut(word.as_str()) {
+                        slots_add(&mut posting.slots, *slot);
+                    } else {
+                        let utf16: Vec<_> = word.encode_utf16().collect();
+                        let posting = WordPosting {
+                            units: units_mask(&utf16),
+                            utf16,
+                            slots: vec![*slot],
+                        };
+                        shard.words.insert(word.clone(), posting);
+                    }
+                }
+            }
+        };
+        if keys.len() >= PARALLEL_MIN {
+            std::thread::scope(|scope| {
+                for (part, shard) in self.shards.iter_mut().enumerate() {
+                    let fill = &fill;
+                    scope.spawn(move || fill(part, shard));
+                }
+            });
+        } else {
+            for (part, shard) in self.shards.iter_mut().enumerate() {
+                fill(part, shard);
             }
         }
-        self.slots_by_id.insert(doc.id.clone(), slot);
-        self.documents[slot] = Some(doc);
     }
 
     fn remove(&mut self, id: &str) {
         let slot = self.slots_by_id.remove(id).unwrap();
         let doc = self.documents[slot].take().unwrap();
+        let key = slot as u32;
         for gram in doc.grams() {
-            let posting = self.grams.get_mut(&gram).unwrap();
-            posting.remove(&slot);
+            let grams = &mut self.shards[gram_shard(gram)].grams;
+            let posting = grams.get_mut(&gram).unwrap();
+            slots_remove(posting, key);
             if posting.is_empty() {
-                self.grams.remove(&gram);
+                grams.remove(&gram);
             }
         }
         for word in doc.words() {
-            let posting = self.words.get_mut(word).unwrap();
-            posting.slots.remove(&slot);
+            let words = &mut self.shards[word_shard(word)].words;
+            let posting = words.get_mut(word).unwrap();
+            slots_remove(&mut posting.slots, key);
             if posting.slots.is_empty() {
-                self.words.remove(word);
+                words.remove(word);
             }
         }
         self.free.push(slot);
     }
 
-    fn phrase_candidates(&self, phrase: &str) -> Option<&HashSet<usize>> {
-        let mut smallest: Option<&HashSet<usize>> = None;
-        for gram in grams(phrase, phrase.len().min(3)) {
-            let slots = self.grams.get(&gram)?;
+    // Phrases of one or two bytes have no trigram to look up. They match almost anything in a
+    // library of any size, so every document is checked.
+    fn phrase_candidates(&self, phrase: &str) -> Option<Shortlist<'_>> {
+        if phrase.len() < 3 {
+            return Some(Shortlist::Everything);
+        }
+        let mut smallest: Option<&Slots> = None;
+        for gram in grams(phrase, 3) {
+            let slots = self.shards[gram_shard(gram)].grams.get(&gram)?;
             if smallest.is_none_or(|best| slots.len() < best.len()) {
                 smallest = Some(slots);
             }
         }
-        smallest
+        smallest.map(|slots| Shortlist::Slots(slots.as_slice()))
     }
 
     pub(crate) fn search(&self, raw: &str, options: SearchOptions) -> Vec<SearchHit> {
@@ -486,27 +689,37 @@ impl SearchIndex {
             {
                 hits.push((doc, doc.hit(1, false, 0, None)));
             }
-        } else if let Some(candidates) = self.phrase_candidates(phrase) {
-            for &slot in candidates {
-                let doc = self.documents[slot].as_ref().unwrap();
+        } else if let Some(shortlist) = self.phrase_candidates(phrase) {
+            let score = |field: &Field| {
+                if field.text.starts_with(phrase) {
+                    120
+                } else if field.text.contains(phrase) {
+                    100
+                } else {
+                    0
+                }
+            };
+            let check = |&slot: &u32| {
+                let doc = self.documents[slot as usize].as_ref()?;
                 if !doc.allowed(&query, options) {
-                    continue;
+                    return None;
                 }
-                let score = |field: &Field| {
-                    if field.text.starts_with(phrase) {
-                        120
-                    } else if field.text.contains(phrase) {
-                        100
-                    } else {
-                        0
-                    }
-                };
-                if let Some(hit) = doc.best(options, score, false) {
-                    if options.fuzzy {
-                        exact[slot] = true;
-                    }
-                    hits.push((doc, hit));
+                let hit = doc.best(options, score, false)?;
+                Some((slot as usize, doc, hit))
+            };
+            let everything: Vec<u32>;
+            let slots = match shortlist {
+                Shortlist::Everything => {
+                    everything = (0..self.documents.len() as u32).collect();
+                    &everything[..]
                 }
+                Shortlist::Slots(slots) => slots,
+            };
+            for (slot, doc, hit) in par_filter_map(slots, check) {
+                if options.fuzzy {
+                    exact[slot] = true;
+                }
+                hits.push((doc, hit));
             }
         }
 
@@ -515,13 +728,7 @@ impl SearchIndex {
         }
         // The library reapplies its locale-aware display order when it combines these
         // scores with confidential prompts and OCR results.
-        hits.sort_unstable_by(|(a_doc, a), (b_doc, b)| {
-            b.score
-                .cmp(&a.score)
-                .then_with(|| a_doc.sort_name().cmp(b_doc.sort_name()))
-                .then_with(|| a_doc.order.cmp(&b_doc.order))
-        });
-        hits.into_iter().map(|(_, hit)| hit).collect()
+        sort_hits(hits).into_iter().map(|(_, hit)| hit).collect()
     }
 
     fn fuzzy_hits<'a>(
@@ -540,7 +747,7 @@ impl SearchIndex {
             let units = units_mask(&term_utf16);
             let max = if term_utf16.len() <= 5 { 1 } else { 2 };
             let mut edit = EditDistance::default();
-            for (word, posting) in &self.words {
+            for (word, posting) in self.shards.iter().flat_map(|shard| &shard.words) {
                 // Each missing unit needs an edit. Mask collisions only admit extra
                 // candidates, which still have to pass the substring or distance check.
                 if (units & !posting.units).count_ones() as usize > max {
@@ -549,6 +756,7 @@ impl SearchIndex {
                 if word.contains(term) || edit.within(&term_utf16, &posting.utf16, max) {
                     matching_words.insert(word.as_str());
                     for &slot in &posting.slots {
+                        let slot = slot as usize;
                         if matched_terms[slot] == i && !exact[slot] {
                             matched_terms[slot] += 1;
                             any = true;
@@ -564,31 +772,121 @@ impl SearchIndex {
         if matches.is_empty() {
             return;
         }
-        for (slot, count) in matched_terms.into_iter().enumerate() {
-            if count != matches.len() {
-                continue;
+        let complete: Vec<u32> = matched_terms
+            .iter()
+            .enumerate()
+            .filter(|&(_, &count)| count == matches.len())
+            .map(|(slot, _)| slot as u32)
+            .collect();
+        // A document can contain every token across several fields. Each field still
+        // has to match the whole fuzzy query to earn that field's weight.
+        let score = |field: &Field| {
+            if matches
+                .iter()
+                .all(|terms| field.words().any(|word| terms.contains(word)))
+            {
+                40
+            } else {
+                0
             }
-            let doc = self.documents[slot].as_ref().unwrap();
+        };
+        hits.extend(par_filter_map(&complete, |&slot| {
+            let doc = self.documents[slot as usize].as_ref().unwrap();
             if !doc.allowed(query, options) {
-                continue;
+                return None;
             }
-            // A document can contain every token across several fields. Each field still
-            // has to match the whole fuzzy query to earn that field's weight.
-            let score = |field: &Field| {
-                if matches
-                    .iter()
-                    .all(|terms| field.words().any(|word| terms.contains(word)))
-                {
-                    40
-                } else {
-                    0
-                }
-            };
-            if let Some(hit) = doc.best(options, score, true) {
-                hits.push((doc, hit));
-            }
-        }
+            Some((doc, doc.best(options, score, true)?))
+        }));
     }
+}
+
+// A result list below this size is built and sorted on the calling thread.
+const PARALLEL_HITS: usize = 8192;
+const HIT_CHUNK: usize = 1024;
+// A large result list is sorted as this many runs, merged pairwise.
+const HIT_RUNS: usize = 16;
+
+// `filter_map` over a slice, spread over all cores when the slice is long. Order is kept.
+fn par_filter_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> Option<R> + Sync) -> Vec<R> {
+    if items.len() < PARALLEL_HITS {
+        return items.iter().filter_map(f).collect();
+    }
+    par_map_indexed(items.len().div_ceil(HIT_CHUNK), |chunk| {
+        let from = chunk * HIT_CHUNK;
+        let to = (from + HIT_CHUNK).min(items.len());
+        items[from..to].iter().filter_map(&f).collect::<Vec<_>>()
+    })
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+type Ranked<'a> = (&'a Document, SearchHit);
+
+fn hit_order(a: &Ranked, b: &Ranked) -> Ordering {
+    b.1.score
+        .cmp(&a.1.score)
+        .then_with(|| a.0.sort_name().cmp(b.0.sort_name()))
+        .then_with(|| a.0.order.cmp(&b.0.order))
+}
+
+fn merge_runs<'a>(a: Vec<Ranked<'a>>, b: Vec<Ranked<'a>>) -> Vec<Ranked<'a>> {
+    let mut merged = Vec::with_capacity(a.len() + b.len());
+    let mut a = a.into_iter().peekable();
+    let mut b = b.into_iter().peekable();
+    while let (Some(left), Some(right)) = (a.peek(), b.peek()) {
+        let next = if hit_order(right, left) == Ordering::Less {
+            &mut b
+        } else {
+            &mut a
+        };
+        merged.extend(next.next());
+    }
+    merged.extend(a);
+    merged.extend(b);
+    merged
+}
+
+// Best score first, then by name, then by library order. A long list is cut into runs that are
+// sorted and merged on separate threads, since comparing names across 100,000 documents is mostly
+// waiting on memory.
+fn sort_hits(mut hits: Vec<Ranked>) -> Vec<Ranked> {
+    if hits.len() < PARALLEL_HITS {
+        hits.sort_unstable_by(hit_order);
+        return hits;
+    }
+    let run = hits.len().div_ceil(HIT_RUNS);
+    let mut runs = Vec::with_capacity(HIT_RUNS);
+    while !hits.is_empty() {
+        runs.push(hits.split_off(hits.len().saturating_sub(run)));
+    }
+    std::thread::scope(|scope| {
+        for run in &mut runs {
+            scope.spawn(|| run.sort_unstable_by(hit_order));
+        }
+    });
+    while runs.len() > 1 {
+        let mut pairs = Vec::new();
+        let mut it = runs.into_iter();
+        while let Some(a) = it.next() {
+            pairs.push((a, it.next().unwrap_or_default()));
+        }
+        runs = std::thread::scope(|scope| {
+            let handles: Vec<_> = pairs
+                .into_iter()
+                .map(|(a, b)| scope.spawn(move || merge_runs(a, b)))
+                .collect();
+            handles
+                .into_iter()
+                .map(|handle| {
+                    handle
+                        .join()
+                        .unwrap_or_else(|e| std::panic::resume_unwind(e))
+                })
+                .collect()
+        });
+    }
+    runs.pop().unwrap_or_default()
 }
 
 #[derive(Default)]
@@ -628,6 +926,30 @@ impl EditDistance {
     }
 }
 
+// Builds the index of the loaded library in the background, so neither the start nor the first
+// keystroke waits for it. The build runs on a copy of the prompts outside the store lock; the lock
+// is held only to take the copy and to bring the finished index up to date with later edits.
+pub(crate) fn warm_up(app: &AppHandle) {
+    let Some(state) = app.try_state::<Db>() else {
+        return;
+    };
+    let prompts = {
+        let store = lock(&state);
+        if store.search_index.borrow().is_built() {
+            return;
+        }
+        store.prompts.clone()
+    };
+    let mut fresh = SearchIndex::default();
+    fresh.sync(&prompts);
+    drop(prompts);
+    let store = lock(&state);
+    if !store.search_index.borrow().is_built() {
+        *store.search_index.borrow_mut() = fresh;
+        store.sync_search_index();
+    }
+}
+
 #[tauri::command(async)]
 pub(crate) fn search_prompts(
     state: State<Db>,
@@ -635,6 +957,9 @@ pub(crate) fn search_prompts(
     skip_file: Option<bool>,
 ) -> Vec<SearchHit> {
     let store = lock(&state);
+    if !store.search_index.borrow().is_built() {
+        store.sync_search_index();
+    }
     let options = SearchOptions {
         skip_file: skip_file.unwrap_or(false),
         ..SearchOptions::from(&store.settings)

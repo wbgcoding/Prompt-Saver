@@ -358,3 +358,196 @@ fn indexed_search_10k_under_20_ms() {
     println!("RUST_SEARCH_MS={worst_ms:.3}");
     assert!(worst_ms < 20.0, "worst query median was {worst_ms:.2} ms");
 }
+
+// A synthetic library whose prompts overlap in words, with tags and an attached file now and then.
+fn varied_library(count: usize) -> Vec<Prompt> {
+    let stems = [
+        "alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel", "india",
+    ];
+    (0..count)
+        .map(|i| {
+            let mut p = prompt(
+                &format!("id{i}"),
+                &format!("Prompt {} {}", stems[i % stems.len()], i),
+                &format!(
+                    "{} {} body number {i} {}",
+                    stems[(i / 3) % stems.len()],
+                    stems[(i / 7) % stems.len()],
+                    i % 13
+                ),
+            );
+            if i % 5 == 0 {
+                p.tags = vec![format!("t{}", i % 4), "common".into()];
+            }
+            if i % 11 == 0 {
+                p.file_path = format!("C:/docs/{}/file{i}.txt", stems[i % stems.len()]);
+            }
+            p
+        })
+        .collect()
+}
+
+fn answers(index: &SearchIndex) -> Vec<Vec<(String, u32)>> {
+    let fuzzy = SearchOptions {
+        fuzzy: true,
+        ..LITERAL
+    };
+    let mut all = Vec::new();
+    for query in [
+        "alpha",
+        "alp 12",
+        "charlie body",
+        "number 4",
+        "tag:t1",
+        "-echo foxtrot",
+        "docs/golf",
+        "brav0",
+        "x",
+    ] {
+        for options in [LITERAL, fuzzy] {
+            all.push(
+                index
+                    .search(query, options)
+                    .into_iter()
+                    .map(|hit| (hit.id, hit.score))
+                    .collect(),
+            );
+        }
+    }
+    all
+}
+
+#[test]
+fn bulk_build_matches_one_by_one_inserts() {
+    let prompts = varied_library(5_000);
+    let mut bulk = SearchIndex::default();
+    bulk.sync(&prompts);
+    let mut stepped = SearchIndex::default();
+    for end in (1_000..=5_000).step_by(1_000) {
+        stepped.sync(&prompts[..end]);
+    }
+    let expected = answers(&stepped);
+    assert!(expected.iter().any(|hits| hits.len() > 100));
+    assert_eq!(answers(&bulk), expected);
+}
+
+#[test]
+fn edits_removals_and_reused_slots_keep_the_postings_exact() {
+    let mut prompts = varied_library(3_000);
+    let mut index = SearchIndex::default();
+    index.sync(&prompts);
+    // Edit, drop and add in one pass: freed slots are taken by the new prompts.
+    for p in prompts.iter_mut().step_by(7) {
+        p.text = format!("rewritten {}", p.id);
+    }
+    prompts.retain(|p| !p.id.ends_with('3'));
+    prompts.extend((0..50).map(|i| {
+        prompt(
+            &format!("new{i}"),
+            &format!("Fresh alpha {i}"),
+            "added later",
+        )
+    }));
+    index.sync(&prompts);
+    let mut rebuilt = SearchIndex::default();
+    rebuilt.sync(&prompts);
+    assert_eq!(answers(&index), answers(&rebuilt));
+    assert_eq!(ids(&index.search("rewritten id2996", LITERAL)), ["id2996"]);
+    assert!(index
+        .search("id3", LITERAL)
+        .iter()
+        .all(|hit| !hit.id.ends_with('3')));
+    assert_eq!(index.search("added later", LITERAL).len(), 50);
+}
+
+#[test]
+fn a_repeated_id_keeps_the_later_entry() {
+    let mut index = SearchIndex::default();
+    index.sync(&[
+        prompt("same", "First", "one"),
+        prompt("same", "Second", "two"),
+        prompt("other", "Other", "one"),
+    ]);
+    assert_eq!(ids(&index.search("one", LITERAL)), ["other"]);
+    assert_eq!(ids(&index.search("two", LITERAL)), ["same"]);
+}
+
+#[test]
+fn phrases_under_three_bytes_still_find_every_match() {
+    let prompts = varied_library(2_500);
+    let mut index = SearchIndex::default();
+    index.sync(&prompts);
+    for phrase in ["x", "7", "id", "t1", "go", "12", "b 1"] {
+        let expected = prompts
+            .iter()
+            .filter(|p| {
+                [&p.name, &p.text, &p.file_path, &p.tags.join(" ")]
+                    .iter()
+                    .any(|field| field.to_lowercase().contains(phrase))
+            })
+            .count();
+        assert_eq!(
+            index.search(phrase, LITERAL).len(),
+            expected,
+            "phrase {phrase:?}"
+        );
+    }
+}
+
+#[test]
+fn a_long_result_list_is_ordered_by_score_then_name_then_position() {
+    let prompts = varied_library(12_000);
+    let mut index = SearchIndex::default();
+    index.sync(&prompts);
+    let fuzzy = SearchOptions {
+        fuzzy: true,
+        ..LITERAL
+    };
+    for options in [LITERAL, fuzzy] {
+        // Every prompt matches with the same score, so the name and the position decide.
+        let hits = index.search("body", options);
+        let mut expected: Vec<_> = prompts.iter().enumerate().collect();
+        expected
+            .sort_by(|a, b| (a.1.name.to_lowercase(), a.0).cmp(&(b.1.name.to_lowercase(), b.0)));
+        let want: Vec<_> = expected.iter().map(|(_, p)| p.id.as_str()).collect();
+        assert_eq!(hits.iter().map(|h| h.id.as_str()).collect::<Vec<_>>(), want);
+
+        // Mixed scores: a name match outranks a text match.
+        let hits = index.search("a", options);
+        assert!(hits.len() > 8_192);
+        let by_id: std::collections::HashMap<_, _> = prompts
+            .iter()
+            .enumerate()
+            .map(|(i, p)| (p.id.as_str(), (i, p)))
+            .collect();
+        for pair in hits.windows(2) {
+            let (a, b) = (&pair[0], &pair[1]);
+            assert!(a.score >= b.score);
+            if a.score == b.score {
+                let (ai, ap) = by_id[a.id.as_str()];
+                let (bi, bp) = by_id[b.id.as_str()];
+                assert!((ap.name.to_lowercase(), ai) < (bp.name.to_lowercase(), bi));
+            }
+        }
+    }
+}
+
+#[test]
+fn an_index_built_from_a_snapshot_catches_up_with_later_edits() {
+    let mut prompts = varied_library(3_000);
+    let mut index = SearchIndex::default();
+    assert!(!index.is_built());
+    // The warm-up builds from a copy while the library keeps changing, then syncs once.
+    let mut snapshot_index = SearchIndex::default();
+    snapshot_index.sync(&prompts.clone());
+    prompts[10].text = "edited after the copy".into();
+    prompts.remove(20);
+    prompts.push(prompt("late", "Late arrival", "edited after the copy"));
+    snapshot_index.sync(&prompts);
+    index = snapshot_index;
+    assert!(index.is_built());
+    let mut rebuilt = SearchIndex::default();
+    rebuilt.sync(&prompts);
+    assert_eq!(answers(&index), answers(&rebuilt));
+    assert_eq!(index.search("edited after the copy", LITERAL).len(), 2);
+}

@@ -306,8 +306,9 @@ pub(crate) fn load_store_without_sweeps(app: &AppHandle) -> Store {
 }
 
 pub(crate) fn load_store(app: &AppHandle) -> Store {
+    // The search index is built in the background after start (search_index::warm_up), or by the
+    // first search, so a large library does not wait for it here.
     let store = load_store_inner(app);
-    store.sync_search_index();
     remember_backup_dir_choice(&store.settings);
     // The windows read media through the asset protocol, whose static scope allows nothing: the
     // folders and attachments of the store just loaded are allowed here (startup, folder switch,

@@ -82,7 +82,43 @@ BASE_TARGETS_MS = {
 }
 STAGE_MULTIPLIER = {1000: 1, 5000: 3, 10000: 6}
 # Paths that do not grow with the prompt count keep their one budget at every size.
-FLAT_TARGETS = {"singleEditSave", "globalSearchFuzzy", "gridRender"}
+FLAT_TARGETS = {"singleEditSave", "globalSearchFuzzy", "gridRender", "tagList", "folderOpen", "libraryPage", "coldStart"}
+# Stages added with the 100,000-prompt bench (every size measures them, flat budgets).
+BASE_TARGETS_MS.update({
+    # Seeded state to the first drawn tile (the stub answers get_state at once; the backend
+    # side of the start is measured by the ignored Rust bench).
+    "coldStart": 3000,
+    "tagList": 100,
+    "folderOpen": 100,
+    # One page of library rows appended while scrolling.
+    "libraryPage": 200,
+    # A full store-synced refresh: debounce, state fetch and grid rebuild.
+    "storeSynced": 800,
+})
+# The 100,000-prompt run (`--n 100000`): the plan's budgets, flat. The typing stages include the
+# 120 ms typing debounce that the page waits out before it searches, so they carry it on top of
+# the 50 ms a keystroke may cost. A single main-thread task may not pass LONG_TASK_BUDGET_MS.
+BIG_N = 10001
+SEARCH_DEBOUNCE_MS = 120
+BIG_TARGETS_MS = {
+    "coldStart": 3000,
+    "ipcParse": 1500,
+    "gridRender": 50,
+    "libraryOpen": 300,
+    "librarySearch": 50 + SEARCH_DEBOUNCE_MS,
+    "globalSearch": 50 + SEARCH_DEBOUNCE_MS,
+    "globalSearchFuzzy": 50,
+    "viewSwitch": 300,
+    "singleEditSave": 30,
+    "storeSynced": 500 + SEARCH_DEBOUNCE_MS,
+    "tagList": 50,
+    "folderOpen": 50,
+    "libraryPage": 50,
+    "expertMenuOpen": 300,
+}
+LONG_TASK_BUDGET_MS = 50
+LONG_TASK_STAGES = ("libraryOpen", "librarySearch", "globalSearch", "globalSearchFuzzy", "viewSwitch",
+                    "gridRender", "singleEditSave", "storeSynced", "libraryScroll", "folderOpen", "tagList")
 
 # A fixed CPU workload (string build + sort + detached DOM) timed in the page itself.
 # CALIB_REF_MS is the slowest sample seen on an idle machine; the ratio of a sample to it is how much
@@ -108,6 +144,7 @@ CALIBRATE_JS = """
 """
 CALIBRATE_TOKEN = "__CALIBRATE__"
 PERF_SIZES = [1000] if os.environ.get("PERF_QUICK") else [1000, 5000, 10000]
+BIG_SIZE_NOTE = "100000-prompt run: python tests/perf_hot_paths.py --n 100000"
 
 # The video editor opens a full 10-minute 1080p30 recording (filmstrip
 # populated, both waveforms drawn) in well under 3s. Unrelated to prompt
@@ -145,8 +182,10 @@ def perf_seed(n):
   }));
   const LAYOUT_HOME = {};
   // Only the first GRID_CELLS cells of a 10x15 grid are placed -- the rest
-  // live in the library only, same as a real library that outgrew its grid.
-  PROMPTS.slice(0, GRID_CELLS).forEach((p, i) => { LAYOUT_HOME[p.id] = [i %% 10, Math.floor(i / 10)]; });
+  // live in the library only, same as a real library that outgrew its grid. The last cell holds
+  // a folder whose members sit at the far end of the library (the worst case for a member lookup).
+  PROMPTS.slice(0, GRID_CELLS - 1).forEach((p, i) => { LAYOUT_HOME[p.id] = [i %% 10, Math.floor(i / 10)]; });
+  const LOWER = PROMPTS.map((p) => p.text.toLowerCase());
 
   SETTINGS.views = [
     { id: "home", name: "Home", cols: 10, rows: 15, layouts: { "10x15": LAYOUT_HOME }, color: "", members: PROMPTS.map((p) => p.id) },
@@ -154,7 +193,9 @@ def perf_seed(n):
   ];
   SETTINGS.active_view = "home";
   SETTINGS.ui_flags.multiView = true;
-  SETTINGS.tile_folders = [];
+  SETTINGS.ui_flags.folders = true;
+  SETTINGS.tile_folders = [{ id: "pf1", name: "Bench folder", color: "", view_id: "home", cell: [(GRID_CELLS - 1) %% 10, Math.floor((GRID_CELLS - 1) / 10)],
+    members: PROMPTS.slice(-12).map((p) => p.id) }];
 
   RESULTS.get_state = () => ({ prompts: PROMPTS, settings: JSON.parse(JSON.stringify(SETTINGS)) });
   // Stands in for the backend index; a few known typos are mended to give the fuzzy tier hits.
@@ -162,10 +203,14 @@ def perf_seed(n):
     const q = query.toLowerCase();
     const fixed = q.replace("sampel", "sample").replace("bodey", "body").replace("numbr", "number");
     const fuzzy = fixed !== q;
-    return PROMPTS
-      .filter((p) => p.text.toLowerCase().includes(fixed))
-      .map((p) => ({ id: p.id, score: fuzzy ? 80 : 120, fuzzy, entryIndex: 0, field: "text" }));
+    const hits = [];
+    for (let i = 0; i < PROMPTS.length; i++) {
+      if (LOWER[i].includes(fixed)) hits.push({ id: PROMPTS[i].id, score: fuzzy ? 80 : 120, fuzzy, entryIndex: 0, field: "text" });
+    }
+    return hits;
   };
+  window.__PERF_PROMPTS__ = PROMPTS;
+  window.__PERF_SEEDED__ = performance.now();
   RESULTS.update_prompt = (a) => {
     const p = PROMPTS.find((x) => x.id === (a && a.id));
     if (!p) return null;
@@ -184,7 +229,7 @@ def perf_seed(n):
 PROBE = """
 <script>
 (async () => {
-  const out = { timings: {}, errors: [], counts: {}, calib: [] };
+  const out = { timings: {}, errors: [], counts: {}, calib: [], longTasks: {}, ipcMB: 0 };
   window.addEventListener("error", (e) => out.errors.push(String(e.message)));
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const waitFor = async (check, timeoutMs) => {
@@ -195,16 +240,46 @@ PROBE = """
     }
     return false;
   };
+  // Long tasks (main-thread tasks over 50 ms), attributed to the stage that was running when the
+  // task began; the page reports the longest per stage.
+  const marks = [[0, "boot"]];
+  const stage = (name) => marks.push([performance.now(), name]);
+  const longTaskLog = [];
+  let longObs = null;
+  try {
+    longObs = new PerformanceObserver((list) => longTaskLog.push(...list.getEntries().map((e) => [e.startTime, e.duration])));
+    longObs.observe({ type: "longtask", buffered: true });
+  } catch {}
 __CALIBRATE__
   const rowCount = () => document.querySelectorAll("#library-list .lib-item").length;
   // The library draws its rows a page at a time, so "fully rendered" means the first page
   // (or every row of a smaller store); the header count says how many rows match.
-  const firstPage = Math.min(Math.floor(window.__PERF_N * 0.9), 150);
+  const firstPage = Math.min(Math.floor(window.__PERF_N * 0.9), 100);
   const countText = () => document.getElementById("library-count").textContent;
 
   await waitFor(() => document.querySelectorAll(".tile").length > 0, 20000);
+  // Seeded state to the first drawn tile; the poll above ticks every 10 ms.
+  out.timings.coldStart = performance.now() - (window.__PERF_SEEDED__ || 0);
   await sleep(300);
   for (let i = 0; i < 3; i++) { out.calib.push(calibrate()); await sleep(20); }
+
+  // 0) What one full state answer costs the window to read: the same prompts as one JSON text of
+  // the slim shape the backend sends (bodies lengthened to a typical 800 characters), parsed.
+  stage("ipcParse");
+  if (window.__PERF_N >= 10000) {
+    const wire = JSON.stringify(window.__PERF_PROMPTS__.map((p) => ({ ...p, text: p.text.repeat(3) })));
+    out.ipcMB = wire.length / 1048576;
+    const runs = [];
+    for (let i = 0; i < 3; i++) {
+      const s0 = performance.now();
+      const parsed = JSON.parse(wire);
+      runs.push(performance.now() - s0);
+      if (parsed.length !== window.__PERF_N) out.errors.push("ipc payload lost rows");
+    }
+    out.timings.ipcParse = Math.min(...runs);
+    await sleep(100);
+  }
+  stage("libraryOpen");
 
   // 1) Library open -- all N unfiltered rows.
   let t0 = performance.now();
@@ -213,6 +288,24 @@ __CALIBRATE__
   out.timings.libraryOpen = performance.now() - t0;
   out.counts.libraryOpen = rowCount();
   out.calib.push(calibrate());
+
+  // 1b) Scrolling the library: ten more pages, one after the other.
+  stage("libraryScroll");
+  {
+    const list = document.getElementById("library-list");
+    const pages = [];
+    for (let i = 0; i < 10; i++) {
+      const before = rowCount();
+      const s0 = performance.now();
+      list.scrollTop = list.scrollHeight;
+      if (!(await waitFor(() => rowCount() > before, 5000))) break;
+      pages.push(performance.now() - s0);
+    }
+    if (pages.length) out.timings.libraryPage = Math.max(...pages);
+    list.scrollTop = 0;
+    await sleep(100);
+  }
+  stage("librarySearch");
 
   // 2) Search filter, library already open.
   const q = document.getElementById("library-q");
@@ -231,6 +324,7 @@ __CALIBRATE__
 
   document.getElementById("library-close").click();
   await sleep(150);
+  stage("globalSearch");
 
   // 2c) Search everything, opened over N prompts -- typing a query and having
   // the overlay's own prompt group settle, same target budget as the library
@@ -250,6 +344,7 @@ __CALIBRATE__
 
   // 2d) The same overlay with a typo query and fuzzy matching on: one keystroke from the
   // render call to the drawn rows, the debounce excluded.
+  stage("globalSearchFuzzy");
   {
     const gs = await import("./globalSearch.js");
     nativeSetter.call(gsInput, "Sampel bodey numbr 5");
@@ -265,6 +360,7 @@ __CALIBRATE__
   }
   document.getElementById("gs-close").click();
   await sleep(100);
+  stage("viewSwitch");
 
   // 3) Grid re-render via a view switch (N-prompt store, up to 150-tile grid).
   t0 = performance.now();
@@ -278,6 +374,7 @@ __CALIBRATE__
   homeTab.click();
   await waitFor(() => homeTab.classList.contains("active"), 15000);
 
+  stage("gridRender");
   // 3a) The grid alone: a full rebuild without the state fetch costs the same at every library
   // size, and the layout rules hold (a prompt gone from the library, a cell outside the grid
   // and a taken cell lose their entry; the first prompt keeps a contested cell).
@@ -305,6 +402,49 @@ __CALIBRATE__
     out.calib.push(calibrate());
   }
 
+  // 3c) Opening a folder tile whose members sit at the far end of the library, and the tag list.
+  stage("folderOpen");
+  {
+    const folder = document.querySelector("#grid .folder-tile");
+    if (folder) {
+      const gf = await import("./gridFolders.js");
+      const f = gf.folderById("pf1");
+      const s0 = performance.now();
+      gf.openTileFolderPop(f, folder);
+      out.timings.folderOpen = performance.now() - s0;
+      const shown = gf.tileFolderPop.querySelectorAll(".tile-folder-grid > *").length;
+      if (shown !== 12) out.errors.push("the folder popover drew " + shown + " of 12 members");
+      gf.closeTileFolderPop();
+      await sleep(100);
+    } else out.errors.push("the bench folder tile is not drawn");
+  }
+  stage("tagList");
+  {
+    const tags = await import("./tags.js");
+    const runs = [];
+    for (let i = 0; i < 5; i++) {
+      const s0 = performance.now();
+      tags.allTags();
+      runs.push(performance.now() - s0);
+    }
+    out.timings.tagList = Math.min(...runs);
+  }
+
+  // 3d) A store-synced event asking for a full refresh (the backend changed the library): the
+  // debounce, the state fetch and the grid rebuild, up to the first tile of the new render.
+  stage("storeSynced");
+  {
+    const before = document.querySelector("#grid .tile");
+    const fetches = () => (window.__SMOKE_CALLS__ || []).filter((c) => c === "get_state").length;
+    const f0 = fetches();
+    const s0 = performance.now();
+    window.__FIRE__("store-synced", { ids: [], full: true });
+    await waitFor(() => fetches() > f0 && document.querySelector("#grid .tile") !== before, 15000);
+    out.timings.storeSynced = performance.now() - s0;
+    await sleep(100);
+  }
+  stage("singleEditSave");
+
   // 3b) One edit saved from the editor: the grid shows the new name on that tile alone, without
   // asking the backend for the whole state again.
   {
@@ -325,6 +465,7 @@ __CALIBRATE__
   }
 
   // 4) Expert menu open.
+  stage("expertMenuOpen");
   t0 = performance.now();
   document.getElementById("gear").click();
   await sleep(50);
@@ -333,6 +474,14 @@ __CALIBRATE__
   out.timings.expertMenuOpen = performance.now() - t0;
   for (let i = 0; i < 3; i++) { out.calib.push(calibrate()); await sleep(20); }
 
+  await sleep(200);
+  stage("end");
+  const log = longTaskLog.concat((longObs ? longObs.takeRecords() : []).map((e) => [e.startTime, e.duration]));
+  for (const [start, dur] of log) {
+    let name = "boot";
+    for (const [at, n] of marks) if (at <= start) name = n;
+    out.longTasks[name] = Math.max(out.longTasks[name] || 0, dur);
+  }
   fetch("http://127.0.0.1:__PERF_PORT__/", { method: "POST", mode: "no-cors", body: JSON.stringify(out) });
 })();
 </script>
@@ -451,7 +600,7 @@ def run_stage(browser, tmp_root, n):
     html = html.replace("</body>", PROBE + "</body>")
     page.write_text(html, encoding="utf-8")
 
-    return run_browser(browser, tmp / "profile", page, "1280,900", 120 + n // 100)
+    return run_browser(browser, tmp / "profile", page, "1280,900", 120 + n // 20)
 
 
 def run_rust_search():
@@ -476,8 +625,11 @@ def run_rust_search():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rust-only", action="store_true")
+    parser.add_argument("--n", type=int, default=0,
+                        help="measure this one library size (e.g. 100000) instead of the default sizes")
     args = parser.parse_args()
-    rows = [run_rust_search()]
+    sizes = [args.n] if args.n else PERF_SIZES
+    rows = [run_rust_search()] if not args.n else []
     all_errors = []
     calib = []
     if args.rust_only:
@@ -489,7 +641,7 @@ def main():
 
     tmp_root = Path(tempfile.mkdtemp(prefix="ps-perf-"))
     try:
-        for n in PERF_SIZES:
+        for n in sizes:
             r = run_stage(browser, tmp_root, n)
             if r is None:
                 rows.append((str(n), None, None, None, "the UI produced no perf result"))
@@ -497,11 +649,23 @@ def main():
             calib.extend(r.get("calib", []))
             for e in r["errors"]:
                 all_errors.append(f"n={n}: {e}")
+            big = n >= BIG_N
             mult = STAGE_MULTIPLIER.get(n, 1)
-            for name, base_target in BASE_TARGETS_MS.items():
+            for name, base_target in (BIG_TARGETS_MS if big else BASE_TARGETS_MS).items():
                 ms = r["timings"].get(name)
-                rows.append((str(n), name, ms, base_target * (1 if name in FLAT_TARGETS else mult), None))
+                if ms is None and name == "ipcParse":
+                    continue  # only measured from 10,000 prompts up
+                target = base_target if big else base_target * (1 if name in FLAT_TARGETS else mult)
+                rows.append((str(n), name, ms, target, None))
+            longest = {k: v for k, v in r.get("longTasks", {}).items() if k in LONG_TASK_STAGES}
+            if big:
+                # Only the 100,000 run holds the single-task budget; the smaller sizes just list them.
+                rows.append((str(n), "maxLongTask", max(longest.values(), default=0.0), LONG_TASK_BUDGET_MS, None))
+            print(f"n={n}: longest task per stage (ms): " + ", ".join(f"{k}={v:.0f}" for k, v in sorted(r.get("longTasks", {}).items()))
+                  + (f"; state payload {r.get('ipcMB', 0):.0f} MB" if r.get("ipcMB") else ""))
 
+        if args.n:
+            return report(rows, all_errors, calib)
         # Video editor: independent of prompt count, measured once regardless
         # of PERF_SIZES.
         video_tmp = tmp_root / "video"
