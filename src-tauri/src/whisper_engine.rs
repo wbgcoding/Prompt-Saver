@@ -587,7 +587,7 @@ pub(crate) struct SessionArgs {
     pub(crate) id: u64,
     pub(crate) token: u64,
     pub(crate) model: &'static WhisperModel,
-    pub(crate) use_gpu: bool,
+    pub(crate) use_gpu: crate::whisper_gpu::GpuChoice,
     pub(crate) mic_id: String,
     pub(crate) mic_name: Option<String>,
     pub(crate) lang_tag: String,

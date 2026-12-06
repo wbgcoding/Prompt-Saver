@@ -275,3 +275,30 @@ fn whisper_gpu_reads_as_on_unless_explicitly_switched_off() {
     flags.insert("whisperGpu".to_string(), true);
     assert!(crate::whisper_gpu::enabled(&flags));
 }
+
+#[test]
+fn whisper_gpu_choice_tells_a_default_from_an_explicit_on() {
+    use crate::whisper_gpu::GpuChoice;
+    let mut flags = std::collections::HashMap::new();
+    assert_eq!(GpuChoice::from_flags(&flags), GpuChoice::Default);
+    assert!(GpuChoice::Default.uses_gpu());
+    flags.insert("whisperGpu".to_string(), true);
+    assert_eq!(GpuChoice::from_flags(&flags), GpuChoice::On);
+    flags.insert("whisperGpu".to_string(), false);
+    assert_eq!(GpuChoice::from_flags(&flags), GpuChoice::Off);
+    assert!(!GpuChoice::Off.uses_gpu());
+}
+
+#[test]
+fn a_missing_card_is_announced_only_when_the_user_switched_it_on() {
+    use crate::whisper_gpu::{announces, GpuChoice};
+    for reason in [Unavailable::NoAdapter, Unavailable::LowMemory] {
+        assert!(announces(reason, GpuChoice::On));
+        assert!(!announces(reason, GpuChoice::Default));
+        assert!(!announces(reason, GpuChoice::Off));
+    }
+    // A card that was tried and failed is always told, whatever the setting.
+    for choice in [GpuChoice::On, GpuChoice::Default, GpuChoice::Off] {
+        assert!(announces(Unavailable::Failed, choice));
+    }
+}

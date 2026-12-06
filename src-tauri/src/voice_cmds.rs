@@ -178,14 +178,15 @@ fn start_whisper(
         if !whisper_supported(&system_profile()) {
             return release(VOICE_ERR_CPU);
         }
-        let (chosen, mic_id, ui_lang, use_gpu, gpu_fit) = {
+        let (chosen, mic_id, ui_lang, flags) = {
             let g = lock(state);
             crate::whisper_custom::sync_from_settings(&g.settings);
             let text = |k: &str| g.settings.ui_texts.get(k).cloned().unwrap_or_default();
-            let use_gpu = crate::whisper_gpu::enabled(&g.settings.ui_flags);
-            let gpu_fit = crate::whisper::gpu_fit_for_recommendation(&g.settings.ui_flags);
-            (text("whisperModel"), text("voiceMic"), resolve_lang(&g.settings.language), use_gpu, gpu_fit)
+            (text("whisperModel"), text("voiceMic"), resolve_lang(&g.settings.language), g.settings.ui_flags.clone())
         };
+        // The adapter list is read with the store released.
+        let use_gpu = crate::whisper_gpu::GpuChoice::from_flags(&flags);
+        let gpu_fit = crate::whisper::gpu_fit_for_recommendation(&flags);
         let Some(dir) = whisper_dir() else { return release("voice-whisper-no-model") };
         // A chosen custom file that is gone is reported as such, not swapped for another model.
         if whisper_model(&chosen).is_some_and(|m| m.is_custom() && !model_downloaded(&dir, m)) {

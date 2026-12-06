@@ -136,6 +136,39 @@ pub(crate) fn enabled(flags: &std::collections::HashMap<String, bool>) -> bool {
     flags.get(SETTING).copied().unwrap_or(true)
 }
 
+// How the graphics card setting stands for a session: switched off, never touched (reads as on),
+// or switched on by the user. Only the last one is told about a card that cannot be used: a PC
+// that never asked for the card has no use for a notice about it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum GpuChoice {
+    Off,
+    Default,
+    On,
+}
+
+impl GpuChoice {
+    pub(crate) fn from_flags(flags: &std::collections::HashMap<String, bool>) -> Self {
+        match flags.get(SETTING) {
+            Some(false) => GpuChoice::Off,
+            Some(true) => GpuChoice::On,
+            None => GpuChoice::Default,
+        }
+    }
+
+    pub(crate) fn uses_gpu(self) -> bool {
+        self != GpuChoice::Off
+    }
+}
+
+// Whether a fallback to the processor is announced: a card that failed to start always is, a
+// missing adapter or too little memory only when the user switched the card on.
+pub(crate) fn announces(reason: Unavailable, choice: GpuChoice) -> bool {
+    match reason {
+        Unavailable::Failed => true,
+        Unavailable::NoAdapter | Unavailable::LowMemory => choice == GpuChoice::On,
+    }
+}
+
 pub(crate) use worker::{build_engine, catalog_adapter, run_worker_if_requested};
 #[cfg(test)]
 pub(crate) use worker::{await_inference, wait_for_exit, wait_ready, InferenceError, Reply, Request};
@@ -238,9 +271,9 @@ mod worker {
         model: &'static WhisperModel,
         dir: &Path,
         abort: Arc<AtomicBool>,
-        use_gpu: bool,
+        use_gpu: GpuChoice,
     ) -> Result<Box<dyn Transcribe + Send>, String> {
-        let fallback = if use_gpu {
+        let fallback = if use_gpu.uses_gpu() {
             let size = std::fs::metadata(dir.join(model.asset.file)).map(|m| m.len());
             match size
                 .map_err(|_| Unavailable::NoAdapter)
@@ -284,7 +317,7 @@ mod worker {
         } else {
             None
         };
-        publish_device(app, model.id, None, fallback);
+        publish_device(app, model.id, None, fallback.filter(|&reason| announces(reason, use_gpu)));
         build_checked_cpu_engine(model, dir, abort)
     }
 
