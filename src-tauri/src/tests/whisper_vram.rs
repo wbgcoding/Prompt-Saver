@@ -146,3 +146,15 @@ fn vram_host_snapshot_prints_plausible_numbers() {
         assert!(used <= total);
     }
 }
+
+#[cfg(windows)]
+#[test]
+fn counter_items_must_fit_the_buffer_pdh_wrote() {
+    use crate::whisper_vram::counters::items_fit;
+    // One item is 24 bytes on 64-bit (name pointer, status, padding, value).
+    let one = std::mem::size_of::<*const u16>() + 8 + 8;
+    assert!(items_fit(0, 0));
+    assert!(items_fit(2, one * 2));
+    assert!(!items_fit(2, one * 2 - 1));
+    assert!(!items_fit(u32::MAX, 1024));
+}

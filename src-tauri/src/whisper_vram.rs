@@ -130,6 +130,17 @@ pub(crate) mod counters {
         value: i64,
     }
 
+    // PDH_CSTATUS_VALID_DATA and PDH_CSTATUS_NEW_DATA: both carry a usable value.
+    fn item_status_ok(status: u32) -> bool {
+        status == 0 || status == 1
+    }
+
+    // Whether `count` items fit into the `bytes` PDH reported it wrote, so the slice read below
+    // can never run past the buffer.
+    pub(crate) fn items_fit(count: u32, bytes: usize) -> bool {
+        (count as usize).checked_mul(std::mem::size_of::<Item>()).is_some_and(|need| need <= bytes)
+    }
+
     struct Query(isize);
 
     impl Drop for Query {
@@ -179,7 +190,7 @@ pub(crate) mod counters {
         let second = unsafe {
             PdhGetFormattedCounterArrayW(counter, PDH_FMT_LARGE, &mut size, &mut count, words.as_mut_ptr().cast())
         };
-        if second != PDH_OK {
+        if second != PDH_OK || !items_fit(count, (size as usize).min(words.len() * 8)) {
             return None;
         }
         let items = words.as_ptr().cast::<Item>();
@@ -188,7 +199,7 @@ pub(crate) mod counters {
             // SAFETY: PDH wrote `count` items at the start of the buffer; each name points into
             // the same buffer and is nul-terminated.
             let item = unsafe { &*items.add(i) };
-            if item.name.is_null() || item.status != 0 || item.value < 0 {
+            if item.name.is_null() || !item_status_ok(item.status) || item.value < 0 {
                 continue;
             }
             let mut len = 0;
@@ -244,7 +255,8 @@ struct HostAdapter {
     luid: [u8; 8],
 }
 
-// The card a model would run on: hardware only, largest memory first (no model size filter).
+// The card a model would run on: hardware only, largest memory first. Asking with a model size
+// of 0 still leaves out a card without room for the engine's fixed memory reserve.
 #[cfg(feature = "whisper")]
 fn host_adapter() -> Option<HostAdapter> {
     let all = crate::whisper_gpu::adapters().ok()?;
