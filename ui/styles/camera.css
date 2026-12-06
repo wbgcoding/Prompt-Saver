@@ -200,7 +200,7 @@ select,
   border-radius: 8px;
   font: inherit;
 }
-select:focus { border-color: var(--accent); outline: none; }
+select:focus-visible { border-color: var(--accent); outline: none; }
 option, optgroup { background-color: var(--surface); color: var(--fg); }
 option:checked { background-color: var(--accent); color: var(--accent-fg); }
 .field { display: flex; flex-direction: column; gap: 6px; }
@@ -422,5 +422,5 @@ select.field {
   .cam-status-dot { forced-color-adjust: none; }
   .head-toggle.active, .lib-type.active { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
   button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid Highlight !important; outline-offset: 2px; }
-  select:focus { border-color: Highlight; }
+  select:focus-visible { border-color: Highlight; }
 }

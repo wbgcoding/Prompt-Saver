@@ -1092,7 +1092,7 @@ select,
   border-radius: 8px;
   font: inherit;
 }
-select:focus { border-color: var(--accent); outline: none; }
+select:focus-visible { border-color: var(--accent); outline: none; }
 option, optgroup { background-color: var(--surface); color: var(--fg); }
 option:checked { background-color: var(--accent); color: var(--accent-fg); }
 .expert-select { border-radius: 8px; }
