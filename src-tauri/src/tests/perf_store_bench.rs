@@ -690,3 +690,83 @@ fn perf_export_new_path() {
 fn dir_for_bench_file() -> PathBuf {
     std::env::temp_dir().join(format!("ps-export-bench-{}.json", gen_id()))
 }
+
+// Where one save of one edited prompt spends its time at 100,000 rows: the whole write against the
+// pieces it is made of (the id/position read, the id set, every row's signature serially and on all
+// cores, the per-row map keys). Run: cargo test --lib --release perf_store_save_stages -- --ignored --nocapture --exact tests::perf_store_bench::perf_store_save_stages
+#[test]
+#[ignore = "timing probe, run by hand"]
+fn perf_store_save_stages() {
+    let n = bench_rows_100k();
+    let mut prompts = bench_corpus_varied(n);
+    let mut conn = row_test_db();
+    conn.execute_batch("CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);").unwrap();
+    create_key_in_tx(&conn).unwrap();
+    assert!(load_row_key(&conn).is_some());
+    let mut written = WrittenRows::new();
+    db_write_prompts(&mut conn, &prompts, &mut written).unwrap();
+
+    let (present_ms, present) = best_of(5, || {
+        let mut m: HashMap<String, i64> = HashMap::new();
+        let mut stmt = conn.prepare("SELECT id, ord FROM prompts").unwrap();
+        let mut q = stmt.query([]).unwrap();
+        while let Some(r) = q.next().unwrap() {
+            m.insert(r.get(0).unwrap(), r.get(1).unwrap());
+        }
+        m.len()
+    });
+    println!("PERF100K save stage: SELECT id, ord into a map: {present_ms:.1} ms ({present} rows)");
+    let (count_ms, count) = best_of(5, || conn.query_row("SELECT count(*) FROM prompts", [], |r| r.get::<_, i64>(0)).unwrap());
+    println!("PERF100K save stage: SELECT count(*): {count_ms:.1} ms ({count})");
+    let (keep_ms, _) = best_of(5, || {
+        let mut keep: std::collections::HashSet<&str> = std::collections::HashSet::with_capacity(prompts.len());
+        for p in &prompts {
+            keep.insert(p.id.as_str());
+        }
+        keep.len()
+    });
+    println!("PERF100K save stage: id set: {keep_ms:.1} ms");
+    let (sig_ms, sigs) = best_of(5, || prompts.iter().map(row_signature).fold(0u64, |a, h| a ^ h));
+    println!("PERF100K save stage: row_signature, serial: {sig_ms:.1} ms (xor {sigs})");
+    let (par_ms, parsigs) = best_of(5, || crate::parallel::par_map(&prompts, row_signature).into_iter().fold(0u64, |a, h| a ^ h));
+    println!("PERF100K save stage: row_signature, all cores: {par_ms:.1} ms (xor {parsigs})");
+    assert_eq!(sigs, parsigs);
+    let (key_ms, _) = best_of(5, || {
+        let mut m: HashMap<String, u64> = HashMap::with_capacity(prompts.len());
+        for p in &prompts {
+            m.insert(format!("prompts\u{1}{}", p.id), 1);
+        }
+        m.len()
+    });
+    println!("PERF100K save stage: key string + map insert per row: {key_ms:.1} ms");
+
+    // The same read, borrowed: from the table itself, and from the (ord, id) index a write creates.
+    for (label, source) in [("table", "prompts NOT INDEXED"), ("index", "prompts")] {
+        let (read_ms, read) = best_of(5, || {
+            let mut stmt = conn.prepare(&format!("SELECT id, ord FROM {source}")).unwrap();
+            let mut q = stmt.query([]).unwrap();
+            let mut sum = 0i64;
+            let mut bytes = 0usize;
+            while let Some(r) = q.next().unwrap() {
+                bytes += r.get_ref(0).unwrap().as_str().unwrap().len();
+                sum += r.get::<_, i64>(1).unwrap();
+            }
+            (sum, bytes)
+        });
+        println!("PERF100K save stage: SELECT id, ord borrowed, from the {label}: {read_ms:.1} ms ({read:?})");
+    }
+    let (nochange_ms, _) = best_of(5, || db_write_prompts(&mut conn, &prompts, &mut written).unwrap());
+    println!("PERF100K save stage: whole write, nothing changed: {nochange_ms:.1} ms");
+    let mut round = 0;
+    let (edit_ms, _) = best_of(5, || {
+        round += 1;
+        prompts[5].name = format!("Edited {round}");
+        db_write_prompts_delta(&mut conn, &prompts, &mut written).unwrap()
+    });
+    println!("PERF100K save stage: whole write, one row edited: {edit_ms:.1} ms");
+    let (move_ms, _) = best_of(3, || {
+        prompts.swap(10, 20);
+        db_write_prompts(&mut conn, &prompts, &mut written).unwrap()
+    });
+    println!("PERF100K save stage: whole write, two rows moved: {move_ms:.1} ms");
+}

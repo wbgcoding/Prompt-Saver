@@ -224,25 +224,102 @@ pub(crate) fn db_conn_at(dir: &Path) -> Option<Connection> {
     writable_connection(conn)
 }
 
-// What the prompts/trash tables are known to hold: "<table>\u{1}<id>" maps to a signature of
+// What the prompts/trash tables are known to hold: per table, a row id maps to a signature of
 // that row's fields (row_signature). Sealing the same text twice gives different bytes, and
 // decrypting the table to compare would cost what this map saves, so a save skips
-// re-sealing untouched rows by hash.
+// re-sealing untouched rows by hash. One map per table, keyed by the id itself: a save looks a
+// row up without building a key string for it.
 //
 // Anything that changes those tables outside write_rows (a restored or swapped data.db, a
 // raw DELETE, a move to another folder) must call Store::forget_written_rows. That keeps
 // the keys, which record that this process knew the row and may delete it later, and
 // voids the hashes.
-pub(crate) type WrittenRows = HashMap<String, u64>;
+pub(crate) type RowMap = HashMap<String, u64>;
 
-// The hash every invalidated entry carries. row_signature never returns it, so such an
-// entry matches no content and the row is rewritten by the next save.
-pub(crate) const STALE_ROW_HASH: u64 = 0;
+#[derive(Default, Clone, Debug)]
+pub(crate) struct WrittenRows {
+    prompts: RowMap,
+    trash: RowMap,
+}
 
+impl WrittenRows {
+    pub(crate) fn new() -> Self {
+        Self::default()
+    }
+
+    // `table` is always one of our two hardcoded names.
+    pub(crate) fn table(&self, table: &str) -> &RowMap {
+        match table {
+            "prompts" => &self.prompts,
+            "trash" => &self.trash,
+            other => unreachable!("no row map for table {other}"),
+        }
+    }
+
+    fn table_mut(&mut self, table: &str) -> &mut RowMap {
+        match table {
+            "prompts" => &mut self.prompts,
+            "trash" => &mut self.trash,
+            other => unreachable!("no row map for table {other}"),
+        }
+    }
+
+    pub(crate) fn insert(&mut self, table: &str, id: String, hash: u64) {
+        self.table_mut(table).insert(id, hash);
+    }
+
+    // Void every hash (the ids stay): the next save rewrites every row.
+    pub(crate) fn invalidate_all(&mut self) {
+        for hash in self.values_mut() {
+            *hash = STALE_ROW_HASH;
+        }
+    }
+
+    pub(crate) fn values_mut(&mut self) -> impl Iterator<Item = &mut u64> {
+        self.prompts.values_mut().chain(self.trash.values_mut())
+    }
+}
+
+// The "<table>\u{1}<id>" key a lookup by one string uses; only the tests address the map that way.
+#[cfg(test)]
 pub(crate) fn row_key(table: &str, id: &str) -> String {
     // \u{1} cannot occur in a table name, so the two halves can never run together.
     format!("{table}\u{1}{id}")
 }
+
+#[cfg(test)]
+impl WrittenRows {
+    pub(crate) fn get(&self, key: &str) -> Option<&u64> {
+        let (table, id) = key.split_once('\u{1}')?;
+        self.table(table).get(id)
+    }
+
+    pub(crate) fn contains_key(&self, key: &str) -> bool {
+        self.get(key).is_some()
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.prompts.is_empty() && self.trash.is_empty()
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.prompts.clear();
+        self.trash.clear();
+    }
+}
+
+// What one table write changes in its half of the map once it has committed: entries to set
+// (new or changed rows) and ids to drop (rows that left the table). Everything else stays as it
+// is, so a one-row save leaves a 100,000-entry map untouched instead of rebuilding it.
+#[derive(Default, Debug)]
+pub(crate) struct RowsUpdate {
+    set: Vec<(String, u64)>,
+    drop: Vec<String>,
+}
+
+// The hash every invalidated entry carries. row_signature never returns it, so such an
+// entry matches no content and the row is rewritten by the next save.
+pub(crate) const STALE_ROW_HASH: u64 = 0;
 
 // A 64-bit hash of a row's content, taken from the fields themselves: no json is printed to get it.
 // The map entry for a row says "the row with this id in that table holds this content", and
@@ -365,15 +442,15 @@ fn note_row_serialized() {}
 // Runs inside the caller's transaction. `table` is always one of our two hardcoded names,
 // so interpolating it is safe.
 //
-// Returns the map entries for the rows as they now stand; the caller adopts them only
+// Returns what the map must change for the rows as they now stand; the caller adopts it only
 // after COMMIT succeeds.
 pub(crate) fn write_rows(
     tx: &Transaction,
     table: &str,
     rows: &[Prompt],
     written: &WrittenRows,
-) -> rusqlite::Result<WrittenRows> {
-    write_rows_delta(tx, table, rows, written).map(|(fresh, _)| fresh)
+) -> rusqlite::Result<RowsUpdate> {
+    write_rows_delta(tx, table, rows, written).map(|(update, _)| update)
 }
 
 // What one table write touched, by id: rows that are new or whose signature differs from the one
@@ -385,73 +462,159 @@ pub(crate) struct RowDelta {
     pub(crate) removed: Vec<String>,
 }
 
+// Below this many rows the per-row checks run on the calling thread: starting threads costs more.
+const CHECK_PARALLEL_MIN_ROWS: usize = 512;
+
+// What the map says about one row: its signature now, whether the map lists the id at all, and
+// whether the listed signature is the same one.
+struct RowCheck {
+    sig: u64,
+    listed: bool,
+    unchanged: bool,
+}
+
+// One check per row, in order, on all cores for a large table (a save of one edited row still
+// reads every row's fields: that is how an edit is found; the lookups ride along on the same
+// threads because each is a cache miss in a large map).
+fn row_checks(rows: &[Prompt], known: &RowMap) -> Vec<RowCheck> {
+    let check = |p: &Prompt| {
+        let sig = row_signature(p);
+        let entry = known.get(p.id.as_str());
+        RowCheck { sig, listed: entry.is_some(), unchanged: entry == Some(&sig) }
+    };
+    if rows.len() < CHECK_PARALLEL_MIN_ROWS {
+        rows.iter().map(check).collect()
+    } else {
+        crate::parallel::par_map(rows, check)
+    }
+}
+
+// Where each id sits in rows; a repeated id is rejected, before anything is written.
+fn index_rows<'a>(table: &str, rows: &'a [Prompt]) -> rusqlite::Result<HashMap<&'a str, usize>> {
+    let mut at: HashMap<&str, usize> = HashMap::with_capacity(rows.len());
+    for (i, p) in rows.iter().enumerate() {
+        if at.insert(p.id.as_str(), i).is_some() {
+            return Err(duplicate_row_id_error(table));
+        }
+    }
+    Ok(at)
+}
+
+// The rows' positions are read from this index instead of the table, which holds every row's
+// whole sealed text: reading it takes about a fifth of the time at 100,000 rows. A failure to
+// create it (a full disk) only means the plain table is read, unless SQLite rolled the whole
+// transaction back with it: the writes that follow would then each commit on their own, so a
+// move between the tables could lose its row half way. That case fails the save.
+fn ensure_order_index(tx: &Transaction, table: &str) -> rusqlite::Result<()> {
+    if let Err(e) = tx.execute_batch(&format!("CREATE INDEX IF NOT EXISTS {table}_ord ON {table}(ord, id)")) {
+        if tx.is_autocommit() {
+            return Err(e);
+        }
+    }
+    Ok(())
+}
+
 // write_rows plus the delta of the write.
 pub(crate) fn write_rows_delta(
     tx: &Transaction,
     table: &str,
     rows: &[Prompt],
     written: &WrittenRows,
-) -> rusqlite::Result<(WrittenRows, RowDelta)> {
+) -> rusqlite::Result<(RowsUpdate, RowDelta)> {
     let mut delta = RowDelta::default();
+    let mut update = RowsUpdate::default();
+    let known = written.table(table);
     let sealer = RowSealer::for_conn(tx);
-    let mut keep: std::collections::HashSet<&str> = std::collections::HashSet::with_capacity(rows.len());
-    for p in rows {
-        if !keep.insert(p.id.as_str()) {
-            return Err(duplicate_row_id_error(table));
-        }
-    }
-    // Ids and positions only, nothing decrypted. Row presence comes from here, not the map, so
-    // a row missing from the table is re-inserted even if the map lists it.
-    let mut present: HashMap<String, i64> = HashMap::new();
+    ensure_order_index(tx, table)?;
+    let checks = row_checks(rows, known);
+    // Ids and positions of the stored rows, nothing decrypted, read as borrowed text. Row
+    // presence comes from here, not the map, so a row missing from the table is re-inserted even
+    // if the map lists it. A stored row that sits exactly where rows has it needs no lookup; the
+    // others (moved, removed, added by another process) are `stray` and resolved below.
+    let mut stored_ord: Vec<Option<i64>> = vec![None; rows.len()];
+    let mut stray: Vec<(String, i64)> = Vec::new();
     {
         let mut stmt = tx.prepare(&format!("SELECT id, ord FROM {table}"))?;
         let mut q = stmt.query([])?;
         while let Some(r) = q.next()? {
-            present.insert(r.get(0)?, r.get(1)?);
-        }
-    }
-    {
-        // A row missing from keep is deleted only if this process already knew it (present in
-        // written). With several processes on one folder another process can commit a new row between this
-        // process's load and save; deleting on absence alone would destroy that unseen row.
-        let mut del = tx.prepare(&format!("DELETE FROM {table} WHERE id = ?1"))?;
-        for id in present.keys() {
-            if !keep.contains(id.as_str()) && written.contains_key(&row_key(table, id)) {
-                del.execute(params![id])?;
-                delta.removed.push(id.clone());
+            let id = r.get_ref(0)?.as_str().map_err(|e| {
+                rusqlite::Error::FromSqlConversionFailure(0, rusqlite::types::Type::Text, Box::new(e))
+            })?;
+            let ord: i64 = r.get(1)?;
+            match usize::try_from(ord).ok().filter(|&at| rows.get(at).is_some_and(|p| p.id == id)) {
+                Some(at) => stored_ord[at] = Some(ord),
+                None => stray.push((id.to_owned(), ord)),
             }
         }
     }
-    let mut fresh = WrittenRows::with_capacity(rows.len());
+    // A row missing from rows is deleted only if this process already knew it (listed in the
+    // map). With several processes on one folder another process can commit a new row between
+    // this process's load and save; deleting on absence alone would destroy that unseen row.
+    let mut gone: Vec<String> = Vec::new();
+    let mut at: Option<HashMap<&str, usize>> = None;
+    if !stray.is_empty() || stored_ord.iter().any(Option::is_none) {
+        // Every row in place means the ids are distinct (the table's ids are). Otherwise rows may
+        // repeat an id: checked before anything is written.
+        let index = index_rows(table, rows)?;
+        for (id, ord) in stray {
+            match index.get(id.as_str()) {
+                Some(&i) => stored_ord[i] = Some(ord),
+                None if known.contains_key(&id) => gone.push(id),
+                None => {}
+            }
+        }
+        at = Some(index);
+    }
+    {
+        let mut del = tx.prepare(&format!("DELETE FROM {table} WHERE id = ?1"))?;
+        for id in &gone {
+            del.execute(params![id])?;
+        }
+    }
     let mut ins = tx.prepare(&format!("INSERT INTO {table}(id, ord, data) VALUES(?1, ?2, ?3)"))?;
     let mut upd = tx.prepare(&format!("UPDATE {table} SET ord = ?2, data = ?3 WHERE id = ?1"))?;
     let mut moved = tx.prepare(&format!("UPDATE {table} SET ord = ?2 WHERE id = ?1"))?;
-    for (i, p) in rows.iter().enumerate() {
-        let sig = row_signature(p);
-        let key = row_key(table, &p.id);
+    let mut listed = 0usize;
+    for (i, (p, check)) in rows.iter().zip(&checks).enumerate() {
         let ord = i as i64;
-        match present.get(&p.id) {
-            Some(&cur_ord) if written.get(&key) == Some(&sig) => {
+        listed += usize::from(check.listed);
+        match stored_ord[i] {
+            Some(cur_ord) if check.unchanged => {
                 if cur_ord != ord {
                     moved.execute(params![p.id, ord])?;
                 }
             }
-            known => {
+            stored => {
                 // Only a row that is new or changed is printed and sealed: the unchanged
                 // majority costs one signature each, and the rest of a save is this branch.
                 delta.changed.push(p.id.clone());
                 let json = serde_json::to_string(p).unwrap_or_default();
                 note_row_serialized();
-                if known.is_some() {
+                if stored.is_some() {
                     upd.execute(params![p.id, ord, sealer.seal(&json)])?;
                 } else {
                     ins.execute(params![p.id, ord, sealer.seal(&json)])?;
                 }
             }
         }
-        fresh.insert(key, sig);
+        if !check.unchanged {
+            update.set.push((p.id.clone(), check.sig));
+        }
     }
-    Ok((fresh, delta))
+    // Entries for ids that are no longer in rows leave the map. Those just deleted are known; any
+    // other (a row another process removed) is found by one pass over the map, and only when the
+    // counts say there is one.
+    update.drop = if known.len() - listed > gone.len() {
+        let index = match at {
+            Some(index) => index,
+            None => index_rows(table, rows)?,
+        };
+        known.keys().filter(|id| !index.contains_key(id.as_str())).cloned().collect()
+    } else {
+        gone.clone()
+    };
+    delta.removed = gone;
+    Ok((update, delta))
 }
 
 // Lists every row currently in `table` as known to this process (stale hash), so
@@ -461,16 +624,18 @@ pub(crate) fn claim_present_rows(conn: &Connection, table: &str, written: &mut W
     let mut stmt = conn.prepare(&format!("SELECT id FROM {table}"))?;
     let ids: Vec<String> = stmt.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
     for id in ids {
-        written.entry(row_key(table, &id)).or_insert(STALE_ROW_HASH);
+        written.table_mut(table).entry(id).or_insert(STALE_ROW_HASH);
     }
     Ok(())
 }
 
-// Swap in one table's half of the map, after that table's write committed.
-pub(crate) fn adopt_written_rows(written: &mut WrittenRows, table: &str, fresh: WrittenRows) {
-    let prefix = row_key(table, "");
-    written.retain(|k, _| !k.starts_with(&prefix));
-    written.extend(fresh);
+// Apply one table's update to the map, after that table's write committed.
+pub(crate) fn adopt_written_rows(written: &mut WrittenRows, table: &str, update: RowsUpdate) {
+    let map = written.table_mut(table);
+    for id in &update.drop {
+        map.remove(id);
+    }
+    map.extend(update.set);
 }
 
 pub(crate) fn db_write_prompts(conn: &mut Connection, prompts: &[Prompt], written: &mut WrittenRows) -> rusqlite::Result<()> {
@@ -480,9 +645,9 @@ pub(crate) fn db_write_prompts(conn: &mut Connection, prompts: &[Prompt], writte
 // db_write_prompts that also reports which rows it touched (see RowDelta).
 pub(crate) fn db_write_prompts_delta(conn: &mut Connection, prompts: &[Prompt], written: &mut WrittenRows) -> rusqlite::Result<RowDelta> {
     let tx = conn.transaction()?;
-    let (fresh, delta) = write_rows_delta(&tx, "prompts", prompts, written)?;
+    let (update, delta) = write_rows_delta(&tx, "prompts", prompts, written)?;
     tx.commit()?;
-    adopt_written_rows(written, "prompts", fresh);
+    adopt_written_rows(written, "prompts", update);
     Ok(delta)
 }
 
@@ -548,7 +713,7 @@ pub(crate) fn db_load_trash(conn: &Connection, written: &mut WrittenRows) -> (Ve
                 if !row.encrypted {
                     plaintext = true;
                 }
-                written.insert(row_key("trash", &p.id), hash);
+                written.insert("trash", p.id.clone(), hash);
                 trash.push(p);
             }
             None if row.encrypted => failures += 1,
@@ -583,7 +748,7 @@ pub(crate) fn db_load(conn: &Connection, written: &mut WrittenRows) -> (Vec<Prom
         }
         match row.parsed {
             Some((p, hash)) => {
-                written.insert(row_key("prompts", &p.id), hash);
+                written.insert("prompts", p.id.clone(), hash);
                 prompts.push(p);
             }
             // An encrypted row that won't decrypt/parse is present-but-unreadable;

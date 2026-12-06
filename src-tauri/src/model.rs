@@ -74,9 +74,7 @@ impl Store {
     // replacement of the prompt set, a swapped or restored data.db, a raw DELETE, a move to
     // another data folder.
     pub(crate) fn forget_written_rows(&self) {
-        for hash in self.written.borrow_mut().values_mut() {
-            *hash = crate::store::STALE_ROW_HASH;
-        }
+        self.written.borrow_mut().invalidate_all();
     }
 
     // Keeps both folder lists valid against the current prompt list: call after every mutation
