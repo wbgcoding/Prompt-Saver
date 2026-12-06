@@ -549,6 +549,7 @@ pub fn run() {
             whisper_queue::queue_whisper_downloads,
             whisper_queue::cancel_whisper_download,
             whisper_queue::whisper_queue_state,
+            whisper_custom::pick_whisper_model_files,
             whisper_custom::add_whisper_custom_models,
             whisper_custom::remove_whisper_custom_model,
             whisper_cmds::delete_whisper_model,

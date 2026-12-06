@@ -423,7 +423,7 @@ def run(browser, tmp):
     }
     """)
     failed += ar_probe('bwh18', 'whisper models: adding an own file goes through the file dialog, a refused file is named with the reason', 'index', '880x600',
-                       "<script>window.__PICK_FILE_PATH__ = 'D:\\\\models\\\\new-model.bin';</script>\n", open_manager + r"""
+                       "<script>window.__PICK_WHISPER_FILES__ = ['D:\\\\models\\\\new-model.bin'];</script>\n", open_manager + r"""
     const add = () => [...document.querySelectorAll('#whisper-models-actions button')].find((b) => b.textContent === core.t('whisperAddCustom'));
     if (!add()) errs.push('bwh18: NOT_MEASURED: no add button');
     else {
@@ -432,7 +432,7 @@ def run(browser, tmp):
       if (!card('custom:00000001') || card('custom:00000001').querySelector('.whisper-card-name').textContent !== 'new-model') errs.push('bwh18: the added file has no card');
       const sent = callsFor('add_whisper_custom_models');
       if (sent.length !== 1 || sent[0].paths.join() !== 'D:\\models\\new-model.bin') errs.push('bwh18: the picked path did not reach the command: ' + JSON.stringify(sent));
-      window.__PICK_FILE_PATH__ = 'D:\\models\\notes.txt';
+      window.__PICK_WHISPER_FILES__ = ['D:\\models\\notes.txt'];
       add().click();
       await until(() => core.toastEl.classList.contains('show') && core.toastEl.textContent.includes('notes.txt'), 80);
       const text = core.toastEl.textContent;
@@ -441,6 +441,25 @@ def run(browser, tmp):
     }
     """)
     # The quick voice menu carries the same switch for the local engine only, and the models window reads the same flag.
+    failed += ar_probe('bwh20', 'whisper models: cancelling the file dialog leaves the add button usable again', 'index', '880x600', '', open_manager + r"""
+    const add = () => [...document.querySelectorAll('#whisper-models-actions button')].find((b) => b.textContent === core.t('whisperAddCustom'));
+    if (!add()) errs.push('bwh20: NOT_MEASURED: no add button');
+    else {
+      window.__PICK_WHISPER_FILES__ = [];
+      add().click();
+      await until(() => callsFor('pick_whisper_model_files').length === 1, 60);
+      await sleep(200);
+      if (!add() || add().disabled) errs.push('bwh20: the add button stays disabled after the dialog was cancelled');
+      if (callsFor('add_whisper_custom_models').length) errs.push('bwh20: a cancelled dialog still sent paths to the backend');
+      if (add() && !add().disabled) {
+        window.__PICK_WHISPER_FILES__ = ['D:\\models\\one.bin', 'D:\\models\\two.bin'];
+        add().click();
+        await until(() => card('custom:00000002'), 80);
+        const sent = callsFor('add_whisper_custom_models');
+        if (sent.length !== 1 || sent[0].paths.length !== 2) errs.push('bwh20: all picked files should reach the command in one call: ' + JSON.stringify(sent));
+      }
+    }
+    """)
     failed += ar_probe('bwh19', 'whisper models: the voice menu switch for the graphics card shows for Whisper only and flips the flag the window reads', 'index', '880x600',
                        snapshot.replace('<script>', "<script>window.__SEED_SETTINGS__ = { ui_flags: { voice: true } };", 1), r"""
     await bootReady();

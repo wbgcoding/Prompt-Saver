@@ -610,6 +610,7 @@ const RESULTS = {
   // op -- a fixed fake path is enough to exercise the add flow and the live
   // preview's <img> element; the path never actually needs to resolve.
   pick_file_path: () => window.__PICK_FILE_PATH__ || "C:\\Pictures\\ps-smoke-badge.png",
+  pick_whisper_model_files: () => window.__PICK_WHISPER_FILES__ || [],
   // Right-click the screenshot/record button (or a library attachment) to
   // open an existing file in whichever editor its content calls for.
   // window.__OPEN_EDIT_PICK__ lets a probe steer which path the "pick a

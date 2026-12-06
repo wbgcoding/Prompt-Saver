@@ -299,6 +299,28 @@ pub(crate) fn add_whisper_custom_models(
     Ok(result)
 }
 
+// The file dialog for the own models: several ggml files at once, `.bin` only. The files are
+// big and stay where they are, so unlike the picture pickers this grants the webview no access
+// to them: it only returns the paths.
+#[tauri::command]
+pub(crate) async fn pick_whisper_model_files(app: AppHandle, win: tauri::Window) -> Vec<String> {
+    let label = win.label().to_string();
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        crate::floating::on_dialog_thread(move || {
+            file_dialog_for(&app, &label)
+                .add_filter("ggml", &["bin"])
+                .pick_files()
+                .map(|files| files.into_iter().map(|p| p.to_string_lossy().into_owned()).collect::<Vec<String>>())
+        })
+        .flatten()
+    })
+    .await
+    .ok()
+    .flatten();
+    let _ = win.set_focus();
+    picked.unwrap_or_default()
+}
+
 // Forgets a custom model; the file stays where it is.
 #[tauri::command(async)]
 pub(crate) fn remove_whisper_custom_model(app: AppHandle, state: State<'_, Db>, id: String) -> Result<(), String> {

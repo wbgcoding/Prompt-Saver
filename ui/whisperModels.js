@@ -476,24 +476,28 @@ function setQueue(state) {
   if (catalog && !$("whisper-models-modal").classList.contains("hidden")) render();
 }
 
-// A file the user picked, checked by the backend; what it refused is named with the reason.
+// The files the user picked, checked by the backend; what it refused is named with the reason.
 async function addCustom() {
   if (picking) return;
   picking = true;
   renderActions();
+  let added = false;
   try {
-    const path = await invoke("pick_file_path");
-    if (!path) return;
-    const res = await invoke("add_whisper_custom_models", { paths: [path] });
-    for (const r of res?.rejected || []) {
-      toast(t("whisperCustomRejected").replace("{name}", () => r.path.split(/[\\/]/).pop()).replace("{reason}", () => errText(r.error)));
+    const paths = await invoke("pick_whisper_model_files");
+    if (paths?.length) {
+      added = true;
+      const res = await invoke("add_whisper_custom_models", { paths });
+      for (const r of res?.rejected || []) {
+        toast(t("whisperCustomRejected").replace("{name}", () => r.path.split(/[\\/]/).pop()).replace("{reason}", () => errText(r.error)));
+      }
     }
   } catch (e) {
     errToast(e);
   } finally {
     picking = false;
+    renderActions();
   }
-  await refreshModels();
+  if (added) await refreshModels();
 }
 
 async function removeCustom(m) {

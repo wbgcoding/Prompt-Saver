@@ -181,6 +181,19 @@ fn the_full_list_error_has_its_text_in_the_ui() {
 }
 
 #[test]
+fn the_model_file_picker_grants_the_webview_no_file_access() {
+    let src = source!("../whisper_custom.rs");
+    let cmd = src.split("pub(crate) async fn pick_whisper_model_files").nth(1).unwrap().split("\n}\n").next().unwrap();
+    assert!(cmd.contains("pick_files()") && cmd.contains("\"bin\""), "several .bin files at once");
+    assert!(!cmd.contains("asset_scope") && !cmd.contains("allow_file") && !cmd.contains("grant_picked_file"), "the model files stay out of the asset scope");
+    let lib = source!("../lib.rs");
+    assert!(lib.contains("whisper_custom::pick_whisper_model_files"));
+    let caps = source!("../../capabilities/default.json");
+    assert!(caps.contains("allow-pick-whisper-model-files"));
+    assert!(!caps.contains("allow-download-whisper-model\""), "the removed download command keeps no permission");
+}
+
+#[test]
 fn the_list_setting_is_written_only_by_its_own_commands() {
     assert_eq!(SETTING, "whisperCustomModels");
     assert!(is_machine_text_key(SETTING));
