@@ -41,6 +41,21 @@ jobs:
 
       - run: npm ci
 
+      # The speech engine is built with its Vulkan backend, which needs the Vulkan SDK
+      # (headers, loader library, glslc). The installer is pinned by its SHA-256.
+      - name: Vulkan SDK
+        run: |
+          $ver = '1.4.363.0'
+          $exe = Join-Path $env:RUNNER_TEMP 'vulkansdk.exe'
+          Invoke-WebRequest "https://sdk.lunarg.com/sdk/download/$ver/windows/vulkansdk-windows-X64-$ver.exe" -OutFile $exe
+          $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne '94a82d378f7a5e3e54c9db7d2fb7016af136e14ac0a18dbf0f2f67a36352d141') { throw "Vulkan SDK installer hash mismatch: $hash" }
+          $root = "C:\VulkanSDK\$ver"
+          Start-Process $exe -ArgumentList '--root', $root, '--accept-licenses', '--default-answer', '--confirm-command', 'install' -Wait
+          if (-not (Test-Path "$root\Bin\glslc.exe")) { throw 'Vulkan SDK install failed: glslc.exe missing' }
+          "VULKAN_SDK=$root" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "$root\Bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
       - name: Dependency advisories
         run: |
           cargo install cargo-audit --locked --version 0.22.2
