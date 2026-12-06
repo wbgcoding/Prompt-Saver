@@ -86,7 +86,10 @@ export function prepareIndexedSearch(keepPlace, paging = null) {
   }
   const request = { query: ctx.raw, prompts, flags, keepPlace, done: false, scores: null, paged: !!paging, loaded: 0, total: 0, floor: null, fetching: null };
   assignLibIndexRequest(request);
-  const args = paging ? { query: ctx.raw, limit: LIB_HIT_PAGE, want: paging.favorites } : { query: ctx.raw };
+  // A redraw that keeps the place (a star, an edit) asks for as many hits as the list had loaded, so
+  // the rows the user scrolled to are still there.
+  const reload = keepPlace && previous?.paged && previous.query === ctx.raw ? previous.loaded : 0;
+  const args = paging ? { query: ctx.raw, limit: Math.max(LIB_HIT_PAGE, reload), want: paging.favorites } : { query: ctx.raw };
   Promise.all([
     invoke("search_prompts", args).catch(() => null),
     ocr ? invoke("search_image_text", { query: ctx.raw }).catch(() => []) : [],

@@ -379,6 +379,24 @@ async function main() {
   check("nothing is left to fetch", await api.loadMoreSearchHits(), false);
   check("a whole answer scores a secret prompt by its own fields", api.libraryRowScore({ id: "sec", name: "a", secret: true }).score > 0, true);
 
+  // ---- a redraw that keeps the place asks for every hit the list had loaded
+  const pageOf = (from, n) => Array.from({ length: n }, (_, i) => ({ id: "p" + (from + i), score: 1000 - from - i, fuzzy: false, entryIndex: 0 }));
+  api.invalidateLibrarySearch();
+  sb.prompts = [{ id: "fav" }];
+  const keep0 = pcalls.length;
+  api.prepareIndexedSearch(false, { favorites: ["fav"] });
+  pcalls[keep0].resolve({ hits: pageOf(0, 300), total: 900, wanted: [] });
+  await new Promise(setImmediate);
+  const second = api.loadMoreSearchHits();
+  pcalls[keep0 + 1].resolve({ hits: pageOf(300, 300), total: 900, wanted: [] });
+  await second;
+  check("two pages are loaded before the star", sb.libIndexRequest.loaded, 600);
+  check("the starred redraw is a new lookup", api.prepareIndexedSearch(true, { favorites: ["fav", "p9"] }), false);
+  check("a redraw keeping the place asks for every loaded hit", pcalls[keep0 + 2].args, { query: "a", limit: 600, want: ["fav", "p9"] });
+  pcalls[keep0 + 2].resolve({ hits: pageOf(0, 600), total: 900, wanted: [] });
+  await new Promise(setImmediate);
+  check("a redraw that does not keep the place asks for one page", [api.prepareIndexedSearch(false, { favorites: [] }), pcalls[keep0 + 3].args.limit], [false, 300]);
+
 }
 
 main().then(() => {
