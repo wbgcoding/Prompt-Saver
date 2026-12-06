@@ -93,6 +93,19 @@ if not exist "%LIBCLANG_PATH%\libclang.dll" (
     goto :fail
 )
 
+rem The default speech engine build also compiles the Vulkan backend: it needs the Vulkan SDK
+rem (VULKAN_SDK set to its root) with the glslc shader compiler in its Bin folder.
+if not defined VULKAN_SDK (
+    echo [ERROR] VULKAN_SDK is not set. Install the Vulkan SDK and set VULKAN_SDK to its root;
+    echo [ERROR] see docs\building.md.
+    goto :fail
+)
+if not exist "%VULKAN_SDK%\Bin\glslc.exe" (
+    echo [ERROR] VULKAN_SDK is set to "!VULKAN_SDK!" but Bin\glslc.exe is not there;
+    echo [ERROR] see docs\building.md.
+    goto :fail
+)
+
 if not exist "node_modules\" (
     echo [INFO] node_modules missing - running npm install...
     call npm install
