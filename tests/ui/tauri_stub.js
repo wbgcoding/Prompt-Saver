@@ -1041,21 +1041,6 @@ const RESULTS = {
     window.__WHISPER_CUSTOM__ = (window.__WHISPER_CUSTOM__ || []).filter((c) => c.id !== id);
     return null;
   },
-  download_whisper_model: ({ model }) => new Promise((resolve, reject) => {
-    window.__WHISPER_DOWNLOADING__ = model;
-    const total = { base: 59707625, small: 190085487, turbo: 574041195 }[model];
-    window.__FIRE__("whisper-download-progress", { model, done: Math.floor(total / 3), total });
-    const finish = () => {
-      window.__WHISPER_DOWNLOADING__ = null;
-      if (window.__WHISPER_FAIL__) { reject(window.__WHISPER_FAIL__); return; }
-      const first = !(window.__WHISPER_HAVE__ || []).length;
-      window.__WHISPER_HAVE__ = [...(window.__WHISPER_HAVE__ || []), model];
-      if (first) SETTINGS.ui_texts = { ...SETTINGS.ui_texts, voiceEngine: "whisper" };
-      resolve({ model, engine_set: first });
-    };
-    if (window.__WHISPER_GATE__) window.__WHISPER_GATE__.push({ model, finish, reject });
-    else setTimeout(finish, 50);
-  }),
   delete_whisper_model: ({ model }) => { window.__WHISPER_HAVE__ = (window.__WHISPER_HAVE__ || []).filter((m) => m !== model); return null; },
   speech_capabilities: () => window.__OCR_CAPS_TEST__ || [],
   speech_capabilities_elevate: () => { window.__OCR_CAPS_ELEV_DONE__ = true; return null; },

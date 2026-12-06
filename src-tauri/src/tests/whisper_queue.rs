@@ -217,8 +217,6 @@ fn a_failed_model_does_not_stop_the_next_one() {
             ("c".to_string(), Ok(false)),
         ]
     );
-    assert_eq!(queue.outcome("a"), Some(Err("download: network".to_string())));
-    assert_eq!(queue.outcome("b"), Some(Ok(true)));
 }
 
 #[test]
@@ -236,22 +234,6 @@ fn a_panicking_fetch_ends_that_model_only() {
     assert!(ends[0].1.is_err());
     assert_eq!(ends[1].1, Ok(false));
     assert!(!queue.enqueue(&ids(&["c"]), &none_downloaded).0.queued.is_empty());
-}
-
-#[test]
-fn queue_remembers_how_a_model_ended_until_it_is_asked_for_again() {
-    let queue = DownloadQueue::default();
-    let cancel = AtomicBool::new(false);
-    queue.enqueue(&ids(&["a"]), &none_downloaded);
-    assert!(queue.is_pending("a"));
-    assert!(!queue.is_current("a"));
-    run(&queue, &cancel, &|_| Err("x".to_string()));
-    assert!(!queue.is_pending("a"));
-    assert_eq!(queue.outcome("a"), Some(Err("x".to_string())));
-    // Queued again: the old result is gone, so a waiter cannot read it as the new run's.
-    queue.enqueue(&ids(&["a"]), &none_downloaded);
-    assert_eq!(queue.outcome("a"), None);
-    queue.forget("a");
 }
 
 #[test]

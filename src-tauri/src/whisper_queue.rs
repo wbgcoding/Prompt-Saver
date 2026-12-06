@@ -1,6 +1,6 @@
 use super::*;
 use crate::whisper_cmds::{engine_after_download, VOICE_ENGINE_KEY};
-use std::collections::{HashMap, VecDeque};
+use std::collections::VecDeque;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 // ---------------------------------------------------------------------------
@@ -30,9 +30,6 @@ struct Inner {
     // A worker owns the line: it pops until nothing is left and then clears this under the lock,
     // so an enqueue either feeds a live worker or starts a new one, never neither.
     running: bool,
-    // How each finished model ended (true = this download switched the dictation engine on),
-    // kept until the model is queued again.
-    outcomes: HashMap<String, Result<bool, String>>,
 }
 
 impl Inner {
@@ -64,7 +61,6 @@ impl DownloadQueue {
             if known || skip(id) {
                 continue;
             }
-            inner.outcomes.remove(id);
             inner.queued.push_back(id.clone());
         }
         let start = !inner.running && !inner.queued.is_empty();
@@ -93,10 +89,9 @@ impl DownloadQueue {
         }
     }
 
-    fn finish(&self, id: &str, outcome: Result<bool, String>) -> QueueState {
+    fn finish(&self) -> QueueState {
         let mut inner = self.lock();
         inner.current = None;
-        inner.outcomes.insert(id.to_string(), outcome);
         inner.state()
     }
 
@@ -122,23 +117,8 @@ impl DownloadQueue {
         inner.state()
     }
 
-    // Drops the remembered result of a model, so a later read cannot see an older run's.
-    pub(crate) fn forget(&self, id: &str) {
-        self.lock().outcomes.remove(id);
-    }
-
-    // True while the model is downloading or waiting.
-    pub(crate) fn is_pending(&self, id: &str) -> bool {
-        let inner = self.lock();
-        inner.current.as_deref() == Some(id) || inner.queued.iter().any(|q| q == id)
-    }
-
     pub(crate) fn is_current(&self, id: &str) -> bool {
         self.lock().current.as_deref() == Some(id)
-    }
-
-    pub(crate) fn outcome(&self, id: &str) -> Option<Result<bool, String>> {
-        self.lock().outcomes.get(id).cloned()
     }
 }
 
@@ -155,7 +135,7 @@ pub(crate) fn drain(
     while let Some((id, state)) = queue.next(cancel) {
         changed(&state);
         let outcome = catch_unwind(AssertUnwindSafe(|| fetch(&id))).unwrap_or_else(|_| Err("download: internal error".to_string()));
-        let state = queue.finish(&id, outcome.clone());
+        let state = queue.finish();
         finished(&id, &outcome);
         changed(&state);
     }
@@ -320,29 +300,4 @@ pub(crate) fn cancel_whisper_download(app: AppHandle, model: Option<String>) -> 
 #[tauri::command]
 pub(crate) fn whisper_queue_state() -> QueueState {
     WHISPER_QUEUE.state()
-}
-
-#[derive(Serialize, Clone)]
-pub(crate) struct WhisperDownloadResult {
-    pub(crate) model: String,
-    // True when this download switched the dictation engine to Whisper (the first model).
-    pub(crate) engine_set: bool,
-}
-
-// One model through the line, for a caller that wants to wait for the end of it: consent as for
-// queue_whisper_downloads, then the answer once the model left the line.
-#[tauri::command]
-pub(crate) async fn download_whisper_model(app: AppHandle, model: String) -> Result<WhisperDownloadResult, String> {
-    let m = downloadable_model(&model)?;
-    WHISPER_QUEUE.forget(m.id);
-    queue_models(&app, std::slice::from_ref(&model))?;
-    while WHISPER_QUEUE.is_pending(m.id) {
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
-    match WHISPER_QUEUE.outcome(m.id) {
-        Some(Ok(engine_set)) => Ok(WhisperDownloadResult { model: m.id.to_string(), engine_set }),
-        Some(Err(e)) => Err(e),
-        // Already downloaded: nothing was queued.
-        None => Ok(WhisperDownloadResult { model: m.id.to_string(), engine_set: false }),
-    }
 }

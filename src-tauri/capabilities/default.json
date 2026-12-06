@@ -189,7 +189,6 @@
     "allow-cancel-ffmpeg-download",
     "allow-whisper-catalog",
     "allow-grant-whisper-download-consent",
-    "allow-download-whisper-model",
     "allow-cancel-whisper-download",
     "allow-queue-whisper-downloads",
     "allow-whisper-queue-state",
