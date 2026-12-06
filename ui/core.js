@@ -757,11 +757,20 @@ export const videoCache = new Map(); // prompt id -> { src, wrap }
 // thumb out of whichever panel is not rendering.
 export const libThumbCache = new Map(); // prompt id -> { key, el }
 export const journalThumbCache = new Map();
+// A cache holds one element per row that was ever built, so paging through a very large
+// library would keep every thumbnail alive. Past this many entries the oldest are dropped; a
+// row that comes back simply builds its thumbnail again.
+export const THUMB_CACHE_MAX = 1500;
 export function pruneThumbCache(cache) {
   if (!cache.size) return;
   const live = new Set(prompts.map((p) => p.id));
   for (const id of cache.keys()) {
     if (!live.has(id)) cache.delete(id);
+  }
+  // A Map iterates in insertion order, so the first keys are the oldest entries.
+  for (const id of cache.keys()) {
+    if (cache.size <= THUMB_CACHE_MAX) break;
+    cache.delete(id);
   }
 }
 

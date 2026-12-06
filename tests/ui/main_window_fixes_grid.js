@@ -471,7 +471,8 @@ section(() => {
 
 // 21. U1: the thumb cache prune builds the live id set once, not a scan per cached id.
 section(() => {
-  const src = extractBlock(read("core.js"), "export function pruneThumbCache(").replace("export ", "");
+  const core = read("core.js");
+  const src = (/export const THUMB_CACHE_MAX = [0-9]+;/.exec(core)[0] + "\n" + extractBlock(core, "export function pruneThumbCache(")).replace(/export /g, "");
   let reads = 0;
   const list = [{ id: "a" }, { id: "b" }];
   const prompts = new Proxy(list, { get(t, k) { if (k === "some") reads += 100; return t[k]; } });
@@ -480,6 +481,18 @@ section(() => {
   sb.pruneThumbCache(cache);
   check([...cache.keys()].join() === "a,b", "prune drops only ids no prompt has");
   check(reads === 0, "prune does not scan the prompts once per cached id");
+});
+
+// 21b. A very large library keeps only the newest thumbnails in each panel's cache.
+section(() => {
+  const core = read("core.js");
+  const src = (/export const THUMB_CACHE_MAX = [0-9]+;/.exec(core)[0] + "\n" + extractBlock(core, "export function pruneThumbCache(")).replace(/export /g, "");
+  const list = Array.from({ length: 4000 }, (_, i) => ({ id: "p" + i }));
+  const sb = run(src, { prompts: list });
+  const cache = new Map(list.map((p) => [p.id, 1]));
+  sb.pruneThumbCache(cache);
+  check(cache.size === Number(/THUMB_CACHE_MAX = ([0-9]+)/.exec(core)[1]), `the cache is cut to its cap (got ${cache.size})`);
+  check(cache.has("p3999") && !cache.has("p0"), "the oldest entries go first");
 });
 
 // 22. U5: the grid batch bar builds its palette once and keeps a picked view while the selection grows.

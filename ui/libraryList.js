@@ -185,7 +185,7 @@ const renderLibraryKeepPlace = () => renderLibrary({ keepPlace: true });
 // Rows are built a page at a time: a 10000-prompt library would otherwise build 10000 rows on
 // every keystroke. libDisplayOrder keeps the whole order, so select-all and range select reach
 // rows that are not on screen yet; a row built later picks its selected state up from libSelected.
-const LIB_PAGE = 200;
+const LIB_PAGE = 100;
 let libCtx = null;
 let libById = new Map();
 let libMoreObs = null;

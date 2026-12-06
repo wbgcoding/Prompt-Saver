@@ -72,7 +72,7 @@ function pagedRender() {
   vm.createContext(sandbox);
   const code = [
     librarySetters(),
-    "const LIB_PAGE = 200; let libItems = [], libShown = 0, libCtx = null, libById = new Map(), libMoreObs = null;",
+    "const LIB_PAGE = 100; let libItems = [], libShown = 0, libCtx = null, libById = new Map(), libMoreObs = null;",
     "let libDisplayOrder = [], _libObs = null, _activeVidObs = null, libIndexedScores = null;",
     "function invalidateLibrarySearch() {}",
     stripExport(extractBlock(librarySrc, "export function renderLibrary(")),
@@ -86,19 +86,20 @@ function pagedRender() {
 function checkKeepPlace() {
   const { api, list } = pagedRender();
   api.renderLibrary();
-  check(api.shown() === 200, `a plain render shows the first page (got ${api.shown()})`);
+  check(api.shown() === 100, `a plain render shows the first page (got ${api.shown()})`);
   api.appendLibRows(); api.appendLibRows(); api.appendLibRows();
-  check(api.shown() === 800, `paging three times shows 800 rows (got ${api.shown()})`);
+  check(api.shown() === 400, `paging three times shows 400 rows (got ${api.shown()})`);
   list.scrollTop = 5400;
   api.renderLibrary({ keepPlace: true });
-  check(api.shown() >= 800, `keepPlace keeps the paged rows (libShown ${api.shown()}, want >= 800)`);
+  check(api.shown() >= 400, `keepPlace keeps the paged rows (libShown ${api.shown()}, want >= 400)`);
   check(list.scrollTop === 5400, `keepPlace restores the scroll position (got ${list.scrollTop})`);
   api.renderLibrary();
-  check(api.shown() === 200 && list.scrollTop === 0, `a plain render still resets (libShown ${api.shown()}, scrollTop ${list.scrollTop})`);
+  check(api.shown() === 100 && list.scrollTop === 0, `a plain render still resets (libShown ${api.shown()}, scrollTop ${list.scrollTop})`);
   // A shrunken result: the target is clamped to what exists, no endless paging.
   const fewer = pagedRender();
   fewer.sandbox.prompts.length = 300;
   fewer.api.renderLibrary();
+  fewer.api.appendLibRows();
   fewer.api.appendLibRows();
   fewer.sandbox.prompts.length = 250;
   fewer.api.renderLibrary({ keepPlace: true });
