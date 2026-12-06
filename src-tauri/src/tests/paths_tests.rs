@@ -289,6 +289,28 @@ fn the_atomic_write_replaces_the_file_a_symlink_points_at() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+#[test]
+fn a_streamed_export_writes_through_a_dangling_symlink() {
+    let dir = std::env::temp_dir().join(format!("ps-stream-dangling-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let missing = dir.join("missing.json");
+    let link = dir.join("link.json");
+    if let Err(e) = std::os::windows::fs::symlink_file(&missing, &link) {
+        eprintln!("skipped: a symlink cannot be created here ({e}); it needs developer mode or admin rights");
+        let _ = fs::remove_dir_all(&dir);
+        return;
+    }
+    write_file_streamed(&link, |w| {
+        use std::io::Write;
+        w.write_all(b"exported")
+    })
+    .unwrap();
+    assert!(fs::symlink_metadata(&link).unwrap().file_type().is_symlink(), "the link itself stays a link");
+    assert_eq!(fs::read(&missing).unwrap(), b"exported", "the file the link points at is created");
+    let _ = fs::remove_dir_all(&dir);
+}
+
 // No behavioural red: the old text check and a failing canonicalize both end in `false`; the
 // difference is that canonicalize contacts the host first. So the contrast is on the source.
 #[test]
