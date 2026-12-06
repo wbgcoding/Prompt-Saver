@@ -173,3 +173,54 @@ fn prompts_and_trash_keep_separate_maps() {
     assert!(written.table("trash").is_empty());
     assert_eq!(ids(&conn, "prompts").len(), 5);
 }
+
+// The strongest form of the rule above: after a mixed run of saves the map a save kept equals the
+// one a fresh load of the same file builds.
+#[test]
+fn the_kept_map_equals_a_fresh_load_after_mixed_saves() {
+    let mut conn = row_test_db();
+    let mut prompts = numbered_prompts(BIG);
+    let mut trash = Vec::new();
+    let mut written = WrittenRows::new();
+    db_write_prompts_and_trash(&mut conn, &prompts, &trash, &mut written).unwrap();
+    // Edit, move, add, delete and a move into the trash, one save each.
+    prompts[10].text.push('x');
+    db_write_prompts(&mut conn, &prompts, &mut written).unwrap();
+    prompts.swap(3, 600);
+    db_write_prompts(&mut conn, &prompts, &mut written).unwrap();
+    let mut extra = numbered_prompts(BIG + 2);
+    prompts.push(extra.pop().unwrap());
+    db_write_prompts(&mut conn, &prompts, &mut written).unwrap();
+    prompts.remove(42);
+    db_write_prompts(&mut conn, &prompts, &mut written).unwrap();
+    trash.push(prompts.remove(7));
+    db_write_prompts_and_trash(&mut conn, &prompts, &trash, &mut written).unwrap();
+    // A row another process removed, next to a local delete in the same save.
+    let foreign = prompts[100].id.clone();
+    conn.execute("DELETE FROM prompts WHERE id = ?1", [&foreign]).unwrap();
+    prompts.retain(|p| p.id != foreign);
+    prompts.remove(200);
+    db_write_prompts(&mut conn, &prompts, &mut written).unwrap();
+
+    let mut fresh = WrittenRows::new();
+    let (loaded, ..) = db_load(&conn, &mut fresh);
+    let (loaded_trash, ..) = db_load_trash(&conn, &mut fresh);
+    assert_eq!(loaded_trash.len(), trash.len());
+    assert_eq!(loaded.len(), prompts.len());
+    assert_eq!(written.table("prompts"), fresh.table("prompts"));
+    assert_eq!(written.table("trash"), fresh.table("trash"));
+}
+
+#[test]
+fn a_save_adds_the_order_index_to_a_database_without_it() {
+    let mut conn = row_test_db();
+    let has_index = |conn: &Connection, name: &str| -> bool {
+        conn.query_row("SELECT count(*) FROM sqlite_master WHERE type = 'index' AND name = ?1", [name], |r| r.get::<_, i64>(0))
+            .unwrap()
+            == 1
+    };
+    assert!(!has_index(&conn, "prompts_ord"));
+    let prompts = numbered_prompts(3);
+    db_write_prompts(&mut conn, &prompts, &mut WrittenRows::new()).unwrap();
+    assert!(has_index(&conn, "prompts_ord"));
+}

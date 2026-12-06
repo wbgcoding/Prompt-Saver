@@ -249,11 +249,19 @@ impl WrittenRows {
 
     // `table` is always one of our two hardcoded names.
     pub(crate) fn table(&self, table: &str) -> &RowMap {
-        if table == "trash" { &self.trash } else { &self.prompts }
+        match table {
+            "prompts" => &self.prompts,
+            "trash" => &self.trash,
+            other => unreachable!("no row map for table {other}"),
+        }
     }
 
     fn table_mut(&mut self, table: &str) -> &mut RowMap {
-        if table == "trash" { &mut self.trash } else { &mut self.prompts }
+        match table {
+            "prompts" => &mut self.prompts,
+            "trash" => &mut self.trash,
+            other => unreachable!("no row map for table {other}"),
+        }
     }
 
     pub(crate) fn insert(&mut self, table: &str, id: String, hash: u64) {
@@ -494,9 +502,16 @@ fn index_rows<'a>(table: &str, rows: &'a [Prompt]) -> rusqlite::Result<HashMap<&
 
 // The rows' positions are read from this index instead of the table, which holds every row's
 // whole sealed text: reading it takes about a fifth of the time at 100,000 rows. A failure to
-// create it (a full disk) only means the plain table is read.
-fn ensure_order_index(tx: &Transaction, table: &str) {
-    let _ = tx.execute_batch(&format!("CREATE INDEX IF NOT EXISTS {table}_ord ON {table}(ord, id)"));
+// create it (a full disk) only means the plain table is read, unless SQLite rolled the whole
+// transaction back with it: the writes that follow would then each commit on their own, so a
+// move between the tables could lose its row half way. That case fails the save.
+fn ensure_order_index(tx: &Transaction, table: &str) -> rusqlite::Result<()> {
+    if let Err(e) = tx.execute_batch(&format!("CREATE INDEX IF NOT EXISTS {table}_ord ON {table}(ord, id)")) {
+        if tx.is_autocommit() {
+            return Err(e);
+        }
+    }
+    Ok(())
 }
 
 // write_rows plus the delta of the write.
@@ -510,7 +525,7 @@ pub(crate) fn write_rows_delta(
     let mut update = RowsUpdate::default();
     let known = written.table(table);
     let sealer = RowSealer::for_conn(tx);
-    ensure_order_index(tx, table);
+    ensure_order_index(tx, table)?;
     let checks = row_checks(rows, known);
     // Ids and positions of the stored rows, nothing decrypted, read as borrowed text. Row
     // presence comes from here, not the map, so a row missing from the table is re-inserted even
