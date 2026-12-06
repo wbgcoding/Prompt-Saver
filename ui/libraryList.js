@@ -1,5 +1,5 @@
 // Library list: sorting, paged rendering, rows and their icon actions.
-import { $, GRID_PLUS, ICON_EDIT, ICON_TRASH, LANG, assignDrag, assignPrompts, cellKey, flag, invoke, libThumbCache, libraryEl, prompts, putIcon, settings, settingsEl, t, toast } from "./core.js";
+import { $, GRID_PLUS, ICON_EDIT, ICON_TRASH, LANG, assignDrag, assignPrompts, cellKey, flag, invoke, libThumbCache, libraryEl, optFlag, prompts, putIcon, settings, settingsEl, t, toast } from "./core.js";
 import { activeView, firstFree, layoutOf, renderGrid } from "./views.js";
 import { armDragOut, placeTile } from "./tiles.js";
 import { editPrompt } from "./editor.js";
@@ -9,8 +9,8 @@ import { renderStatsPanel } from "./management.js";
 import { renderTagFilter, tagsOn } from "./tags.js";
 import { tileTimeLines } from "./journal.js";
 import { varPreview } from "./floatShared.js";
-import { _libObs, assignActiveVidObs, assignGridDirty, assignLibDisplayOrder, assignLibIndexedScores, assignLibItems, assignLibObs, assignLibShown, gridDirty, libIndexRequest, libItems, libQuery, libSelectMode, libSelected, libShown } from "./libraryKernel.js";
-import { archiveHidden, archiveTagName, invalidateLibrarySearch, isArchived, libMatches, libScoreCache, libraryRowScore, markHits, prepareIndexedSearch } from "./librarySearch.js";
+import { _libObs, assignActiveVidObs, assignGridDirty, assignLibDisplayOrder, assignLibIndexedScores, assignLibItems, assignLibObs, assignLibShown, gridDirty, libFav, libIndexRequest, libIndexedScores, libItems, libQuery, libSelectMode, libSelected, libShown, libTags, libTypes } from "./libraryKernel.js";
+import { LIB_HIT_PAGE, archiveHidden, archiveTagName, invalidateLibrarySearch, isArchived, libMatches, libScoreCache, libraryHitsPartial, libraryMatchCount, libraryRowScore, loadMoreSearchHits, markHits, prepareIndexedSearch } from "./librarySearch.js";
 import { fillLibraryType } from "./libraryFilters.js";
 import { libLabel, makeVideoObserver, maybeBackfillMediaMeta, mediaThumb, mediaTipLine, thumbEl } from "./libraryThumbs.js";
 import { libraryCopy } from "./libraryCopy.js";
@@ -106,12 +106,38 @@ export function updateLibraryCount(shown) {
   if (tabCount) tabCount.textContent = `(${count.textContent})`;
 }
 
+// A big library lets the index answer with its best hits only, when the list can be told from
+// them alone: relevance order, no filter that needs a hit's neighbours and no picture hits. The
+// starred prompts are named because they float to the top whatever their rank.
+const LIB_STARRED_MAX = 5000;
+function searchPaging() {
+  if (prompts.length < 2 * LIB_HIT_PAGE || optFlag("ocrIndex") || libSortMode() !== "default") return null;
+  if (libFav || libTypes.size || (tagsOn() && libTags.size)) return null;
+  const favorites = [];
+  for (const p of prompts) if (p.favorite && !p.secret) favorites.push(p.id);
+  return favorites.length > LIB_STARRED_MAX ? null : { favorites };
+}
+
+// The prompts the list shows, in order: filters, the chosen sort (stable), then the favorites float
+// to the top (stable otherwise, one pass, not a second sort).
+function libraryItems() {
+  // An index answer names the only prompts that can match (the confidential ones are scored here,
+  // and the picture-text index is off in this path), so the filters run on those alone.
+  const named = libIndexedScores && !optFlag("ocrIndex") ? libIndexedScores : null;
+  let items = named ? prompts.filter((p) => (p.secret || named.has(p.id)) && libMatches(p)) : prompts.filter(libMatches);
+  sortLibraryItems(items);
+  if (items.some((p) => p.favorite)) {
+    items = items.filter((p) => p.favorite).concat(items.filter((p) => !p.favorite));
+  }
+  return items;
+}
+
 // keepPlace: a change to one row (star, add, delete, image hits, thumbnail backfill) rebuilds
 // the rows that were already paged in and puts the scroll position back, instead of falling
 // back to the first page at the top. Search, filter, sort and view changes keep the reset.
 export function renderLibrary({ keepPlace = false } = {}) {
   if (libQuery.trim()) {
-    if (!prepareIndexedSearch(keepPlace)) return;
+    if (!prepareIndexedSearch(keepPlace, searchPaging())) return;
     assignLibIndexedScores(libIndexRequest.scores);
   } else {
     invalidateLibrarySearch();
@@ -148,13 +174,8 @@ export function renderLibrary({ keepPlace = false } = {}) {
     return;
   }
   // Hidden filters keep their default state, so this is inert when they are off.
-  let items = prompts.filter(libMatches);
-  updateLibraryCount(items.length);
-  sortLibraryItems(items); // chosen sort (stable), before the favorites float
-  // Favorites float to the top (stable otherwise): one pass, not a second sort.
-  if (items.some((p) => p.favorite)) {
-    items = items.filter((p) => p.favorite).concat(items.filter((p) => !p.favorite));
-  }
+  const items = libraryItems();
+  updateLibraryCount(libraryHitsPartial() ? libraryMatchCount() : items.length);
   if (!items.length) {
     const empty = document.createElement("div");
     empty.className = "hint";
@@ -205,16 +226,46 @@ function appendLibRows() {
   }
   assignLibShown(end);
   list.appendChild(frag);
-  if (libShown >= libItems.length) return;
+  if (libShown >= libItems.length && !libraryHitsPartial()) return;
   const more = document.createElement("div");
   more.className = "lib-more";
   more.style.gridColumn = "1 / -1";
   more.style.height = "1px";
   list.appendChild(more);
   libMoreObs = new IntersectionObserver((entries) => {
-    if (entries.some((e) => e.isIntersecting)) appendLibRows();
+    if (entries.some((e) => e.isIntersecting)) appendOrFetch();
   }, { root: list, rootMargin: "600px 0px" });
   libMoreObs.observe(more);
+}
+
+// The end of the rows: draw the next page of the items, or, with every item drawn and hits still
+// at the index, fetch the next page of hits and draw what they add.
+function appendOrFetch() {
+  if (libShown < libItems.length) appendLibRows();
+  else fetchMoreHits();
+}
+let libFetchingHits = false;
+async function fetchMoreHits() {
+  if (libFetchingHits) return;
+  libFetchingHits = true;
+  const request = libIndexRequest;
+  try {
+    if (!(await loadMoreSearchHits()) || libIndexRequest !== request) return;
+  } finally {
+    libFetchingHits = false;
+  }
+  // New hits usually rank below the rows already drawn: those stay and only the next page is built.
+  // One that ranks among them (a locale's name order differs from the index's) redraws the list.
+  const items = libraryItems();
+  const drawn = libItems.slice(0, libShown);
+  if (drawn.some((p, i) => items[i] !== p)) {
+    renderLibrary({ keepPlace: true });
+    return;
+  }
+  assignLibItems(items);
+  assignLibDisplayOrder(items.map((p) => p.id));
+  updateLibraryCount(libraryHitsPartial() ? libraryMatchCount() : items.length);
+  appendLibRows();
 }
 
 function buildLibRow(p, { placed, hasQuery }) {
@@ -379,7 +430,7 @@ export function bindLibraryList(list) {
   // Backs up the sentinel observer: a scroll near the end draws the next page even if the
   // observer's notification is late.
   list.addEventListener("scroll", () => {
-    if (libShown < libItems.length && list.scrollHeight - list.scrollTop - list.clientHeight < 600) appendLibRows();
+    if ((libShown < libItems.length || libraryHitsPartial()) && list.scrollHeight - list.scrollTop - list.clientHeight < 600) appendOrFetch();
   }, { passive: true });
   // Every row gets the same actions menu a grid tile has; the image and video editors are
   // entries of it.

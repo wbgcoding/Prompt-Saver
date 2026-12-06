@@ -65,7 +65,7 @@ async function main() {
   vm.createContext(sb);
   vm.runInContext(
     librarySetters() + "\n" + pv.replace(/^export /gm, "") + "\n" + tagKeyLine.replace(/^export /, "") + "\n" + libCode.replace(/^export /gm, "")
-    + "\nthis.api = { fuzzyMaxTyposFor, editDistWithin, fuzzyTokens, fuzzyWordHit, libSearchScore, searchConditionMet, computeLibSearchScore, tagKey, libScoreCache, prepareIndexedSearch, libraryRowScore, invalidateLibrarySearch };",
+    + "\nthis.api = { fuzzyMaxTyposFor, editDistWithin, fuzzyTokens, fuzzyWordHit, libSearchScore, searchConditionMet, computeLibSearchScore, tagKey, libScoreCache, prepareIndexedSearch, libraryRowScore, invalidateLibrarySearch, libraryHitsPartial, libraryMatchCount, loadMoreSearchHits };",
     sb
   );
   const api = sb.api;
@@ -344,6 +344,41 @@ async function main() {
   check("a recognized picture still supplies a last-resort match",
     api.libraryRowScore({ id: "photo", name: "Screenshot" }),
     { score: 90, fuzzy: false, entryIndex: 0, fromImage: true });
+  // ---- paged answers: a big library asks for its best hits, the starred ids and later pages
+  const pcalls = [];
+  sb.invoke = (cmd, args) => new Promise((resolve) => pcalls.push({ cmd, args, resolve }));
+  sb.OPT.ocrIndex = false;
+  setFlags({});
+  api.invalidateLibrarySearch();
+  sb.libQuery = "a";
+  sb.prompts = [{ id: "h1" }, { id: "h2" }, { id: "h3" }, { id: "h4" }, { id: "fav" }, { id: "sec", name: "a", secret: true }];
+  paints.length = 0;
+  check("a paged lookup is not done at once", api.prepareIndexedSearch(false, { favorites: ["fav"] }), false);
+  check("the paged call names the page size and the starred ids", pcalls[0].args, { query: "a", limit: 300, want: ["fav"] });
+  pcalls[0].resolve({
+    hits: [{ id: "h1", score: 300, fuzzy: false, entryIndex: 0 }, { id: "h2", score: 120, fuzzy: false, entryIndex: 0 }],
+    total: 4,
+    wanted: [{ id: "fav", score: 40, fuzzy: false, entryIndex: 0 }],
+  });
+  await new Promise(setImmediate);
+  check("the paged answer is partial and counts every match", [api.libraryHitsPartial(), api.libraryMatchCount() > 4], [true, true]);
+  check("a starred prompt outside the page has its own hit", api.libraryRowScore({ id: "fav" }).score, 40);
+  check("a prompt below the loaded page has no hit yet", api.libraryRowScore({ id: "h3" }).score, 0);
+  check("a secret prompt ranking above the last loaded hit joins", api.libraryRowScore({ id: "sec", name: "a", secret: true }).score, 360);
+  check("a secret prompt ranking at or below it waits for its page", api.libraryRowScore({ id: "sec2", text: "a", secret: true }).score, 0);
+  check("rendering again reuses the paged answer", api.prepareIndexedSearch(false, { favorites: ["fav"] }), true);
+  check("another starred set asks again", api.prepareIndexedSearch(false, { favorites: [] }), false);
+  pcalls[1].resolve({ hits: [{ id: "h1", score: 300, fuzzy: false, entryIndex: 0 }], total: 4, wanted: [] });
+  await new Promise(setImmediate);
+  const more = api.loadMoreSearchHits();
+  check("the next page continues after the loaded hits", pcalls[2].args, { query: "a", offset: 1, limit: 300 });
+  pcalls[2].resolve({ hits: [{ id: "h2", score: 120, fuzzy: false, entryIndex: 0 }, { id: "h3", score: 100, fuzzy: false, entryIndex: 0 }, { id: "h4", score: 80, fuzzy: false, entryIndex: 0 }], total: 4, wanted: [] });
+  check("a fetched page reports new hits", await more, true);
+  check("the last page makes the answer whole", api.libraryHitsPartial(), false);
+  check("the fetched hits score their rows", [api.libraryRowScore({ id: "h3" }).score, api.libraryRowScore({ id: "h4" }).score], [100, 80]);
+  check("nothing is left to fetch", await api.loadMoreSearchHits(), false);
+  check("a whole answer scores a secret prompt by its own fields", api.libraryRowScore({ id: "sec", name: "a", secret: true }).score > 0, true);
+
 }
 
 main().then(() => {

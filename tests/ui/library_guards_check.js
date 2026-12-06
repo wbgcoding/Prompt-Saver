@@ -68,6 +68,8 @@ function pagedRender() {
     updateLibraryCount() {}, sortLibraryItems() {}, layoutOf: () => ({}), activeView: () => ({ id: "v" }),
     foldersOfView: () => [], libQuery: "", tagsOn: () => false, buildLibRow: (p) => ({ id: p.id }),
     prepareIndexedSearch: () => false,
+    optFlag: () => false, libFav: false, libTypes: new Set(), libTags: new Set(), LIB_HIT_PAGE: 300,
+    libraryHitsPartial: () => false, libraryMatchCount: () => 0, libSortMode: () => "default",
   };
   vm.createContext(sandbox);
   const code = [
@@ -75,6 +77,9 @@ function pagedRender() {
     "const LIB_PAGE = 100; let libItems = [], libShown = 0, libCtx = null, libById = new Map(), libMoreObs = null;",
     "let libDisplayOrder = [], _libObs = null, _activeVidObs = null, libIndexedScores = null;",
     "function invalidateLibrarySearch() {}",
+    "const LIB_STARRED_MAX = 5000;",
+    extractBlock(librarySrc, "function searchPaging("),
+    extractBlock(librarySrc, "function libraryItems("),
     stripExport(extractBlock(librarySrc, "export function renderLibrary(")),
     extractBlock(librarySrc, "function appendLibRows("),
     "this.api = { renderLibrary, appendLibRows, shown: () => libShown, built: () => libById.size, order: () => libItems.map((p) => p.id) };",
@@ -123,6 +128,28 @@ function checkKeepPlace() {
   indexed.sandbox.libQuery = "";
   indexed.api.renderLibrary();
   check(requests === 1 && indexed.api.shown() === 3, "a blank query never asks the index");
+
+  // A big library lets the index answer with its best hits only, when the list needs nothing more.
+  const pagingOf = (setup) => {
+    const big = pagedRender();
+    big.sandbox.tagsOn = () => true;
+    big.sandbox.prompts[4].favorite = true;
+    big.sandbox.prompts[5].favorite = true;
+    big.sandbox.prompts[5].secret = true;
+    let seen = "none";
+    big.sandbox.prepareIndexedSearch = (keep, paging) => { seen = paging; return false; };
+    big.sandbox.libQuery = "a";
+    if (setup) setup(big.sandbox);
+    big.api.renderLibrary();
+    return seen;
+  };
+  check(JSON.stringify(pagingOf()) === '{"favorites":["p4"]}', "a big library in relevance order pages and names its starred prompts");
+  check(pagingOf((sb) => { sb.prompts.length = 500; }) === null, "a small library keeps the whole answer");
+  check(pagingOf((sb) => { sb.libFav = true; }) === null, "the favorites filter needs the whole answer");
+  check(pagingOf((sb) => { sb.libTypes.add("text"); }) === null, "a type filter needs the whole answer");
+  check(pagingOf((sb) => { sb.libTags.add("x"); }) === null, "a tag filter needs the whole answer");
+  check(pagingOf((sb) => { sb.optFlag = () => true; }) === null, "picture hits need the whole answer");
+  check(pagingOf((sb) => { sb.libSortMode = () => "name"; }) === null, "another sort order needs the whole answer");
 }
 
 // ---- 150: opening the library starts both reads at once

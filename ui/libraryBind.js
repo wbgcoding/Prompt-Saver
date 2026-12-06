@@ -8,7 +8,7 @@ import { tagKey } from "./tags.js";
 import { wireSearchSuggest } from "./windowChrome.js";
 import { assignLibFav, assignLibLastId, assignLibQuery, assignLibSelectMode, assignLibShowArchive, libDisplayOrder, libFav, libPresetQuery, libSelectMode, libSelected, libTypes, presetLibQuery } from "./libraryKernel.js";
 import { applyGridSelectionDom, applyLibSelectionDom, batchArchive, batchExport, batchTagAdd, batchTagRemove, clearGridSelection, doBatch, doGridBatch, doGridMove, otherOverlayOpen, restoreBatchDelete, restoreBatchTag, setLibSelectMode, updateBatchBar, updateGridBatchBar } from "./libraryBatch.js";
-import { applyPinnedSearch, archiveTagName, pinCurrentSearch } from "./librarySearch.js";
+import { applyPinnedSearch, archiveTagName, libraryHitsPartial, loadMoreSearchHits, pinCurrentSearch } from "./librarySearch.js";
 import { bindLibraryList, hideLibrary, refreshLastEdited, renderLibrary } from "./libraryList.js";
 import { fillLibraryType, storeTypeFilter, typeFilterOf } from "./libraryFilters.js";
 
@@ -88,7 +88,13 @@ export function bindLibrary() {
     renderLibrary();
   });
   $("library-select-btn").addEventListener("click", () => setLibSelectMode(!libSelectMode));
-  $("lib-batch-all").addEventListener("click", () => { for (const id of libDisplayOrder) libSelected.add(id); applyLibSelectionDom(); updateBatchBar(); });
+  $("lib-batch-all").addEventListener("click", async () => {
+    // A search answered with its best hits only: select-all means every match, so fetch the rest.
+    if (libraryHitsPartial() && await loadMoreSearchHits(true)) renderLibrary({ keepPlace: true });
+    for (const id of libDisplayOrder) libSelected.add(id);
+    applyLibSelectionDom();
+    updateBatchBar();
+  });
   $("lib-batch-none").addEventListener("click", () => { libSelected.clear(); assignLibLastId(null); applyLibSelectionDom(); updateBatchBar(); });
   $("lib-batch-fav").addEventListener("click", () => doBatch("favorite", { favorite: true }));
   $("lib-batch-unfav").addEventListener("click", () => doBatch("favorite", { favorite: false }));

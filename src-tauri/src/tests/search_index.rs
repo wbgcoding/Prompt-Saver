@@ -551,3 +551,58 @@ fn an_index_built_from_a_snapshot_catches_up_with_later_edits() {
     assert_eq!(answers(&index), answers(&rebuilt));
     assert_eq!(index.search("edited after the copy", LITERAL).len(), 2);
 }
+
+#[test]
+fn a_page_is_the_same_slice_of_the_ranking_as_the_full_answer() {
+    let fuzzy = SearchOptions {
+        fuzzy: true,
+        ..LITERAL
+    };
+    let none = std::collections::HashSet::new();
+    // 12,000 documents take the parallel path for the best hits, 300 the plain one.
+    for count in [300, 12_000] {
+        let mut index = SearchIndex::default();
+        index.sync(&varied_library(count));
+        for options in [LITERAL, fuzzy] {
+            for query in ["body", "a", "alp 12", "tag:t1", "nothing-matches-this"] {
+                let full = index.search(query, options);
+                let at = |from: usize, to: usize| -> Vec<(String, u32)> {
+                    full[from.min(full.len())..to.min(full.len())]
+                        .iter()
+                        .map(|h| (h.id.clone(), h.score))
+                        .collect()
+                };
+                for (offset, limit) in [(0, 1), (0, 100), (7, 50), (full.len().saturating_sub(5), 20), (full.len() + 3, 5)] {
+                    let page = index.search_page(query, options, offset, Some(limit), &none);
+                    assert_eq!(page.total, full.len(), "{query} total");
+                    let got: Vec<_> = page.hits.iter().map(|h| (h.id.clone(), h.score)).collect();
+                    assert_eq!(got, at(offset, offset + limit), "{query} {offset}+{limit}");
+                }
+                let rest = index.search_page(query, options, 40, None, &none);
+                let got: Vec<_> = rest.hits.iter().map(|h| (h.id.clone(), h.score)).collect();
+                assert_eq!(got, at(40, usize::MAX), "{query} rest");
+                let all = index.search_page(query, options, 0, None, &none);
+                assert_eq!(ids(&all.hits), ids(&full), "{query} everything");
+            }
+        }
+    }
+}
+
+#[test]
+fn wanted_ids_come_back_with_their_own_hits_whatever_the_page() {
+    let mut index = SearchIndex::default();
+    index.sync(&varied_library(12_000));
+    let full = index.search("a", LITERAL);
+    let last = full.last().unwrap();
+    let wanted_ids = [last.id.as_str(), full[3].id.as_str(), "not-a-prompt"];
+    let want: std::collections::HashSet<&str> = wanted_ids.into_iter().collect();
+    let page = index.search_page("a", LITERAL, 0, Some(10), &want);
+    assert_eq!(page.hits.len(), 10);
+    assert_eq!(page.total, full.len());
+    // Ranked like the full answer: the better hit first.
+    assert_eq!(ids(&page.wanted), [full[3].id.as_str(), last.id.as_str()]);
+    assert_eq!(page.wanted[1].score, last.score);
+    // Nothing wanted that does not match: an id outside the answer is left out.
+    let none = index.search_page("nothing-matches-this", LITERAL, 0, Some(10), &want);
+    assert!(none.hits.is_empty() && none.wanted.is_empty() && none.total == 0);
+}

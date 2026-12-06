@@ -321,7 +321,7 @@ impl Document {
         options: SearchOptions,
         score: impl Fn(&Field) -> u32,
         fuzzy: bool,
-    ) -> Option<SearchHit> {
+    ) -> Option<HitInfo> {
         let mut best = 0;
         let mut matched = None;
         for field in self
@@ -344,9 +344,8 @@ impl Document {
         fuzzy: bool,
         entry_index: usize,
         field: Option<SearchField>,
-    ) -> SearchHit {
-        SearchHit {
-            id: self.id.clone(),
+    ) -> HitInfo {
+        HitInfo {
             score,
             fuzzy,
             entry_index,
@@ -378,6 +377,16 @@ fn signature(p: &Prompt) -> u64 {
     hash.finish()
 }
 
+// How one document matched, without its id: a long result list is ranked on these and only the
+// page that is sent gets ids.
+#[derive(Clone, Copy)]
+struct HitInfo {
+    score: u32,
+    fuzzy: bool,
+    entry_index: usize,
+    field: Option<SearchField>,
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct SearchHit {
@@ -387,6 +396,27 @@ pub(crate) struct SearchHit {
     pub(crate) entry_index: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) field: Option<SearchField>,
+}
+
+impl SearchHit {
+    fn new(doc: &Document, info: HitInfo) -> Self {
+        Self {
+            id: doc.id.clone(),
+            score: info.score,
+            fuzzy: info.fuzzy,
+            entry_index: info.entry_index,
+            field: info.field,
+        }
+    }
+}
+
+// One page of an answer: the hits at the requested place in the ranking, how many documents matched
+// in all, and the matches among the ids the caller asked about whatever their place.
+#[derive(Serialize)]
+pub(crate) struct SearchPage {
+    pub(crate) hits: Vec<SearchHit>,
+    pub(crate) total: usize,
+    pub(crate) wanted: Vec<SearchHit>,
 }
 
 // Slot numbers of the documents holding an entry, ascending.
@@ -672,6 +702,51 @@ impl SearchIndex {
     }
 
     pub(crate) fn search(&self, raw: &str, options: SearchOptions) -> Vec<SearchHit> {
+        sort_hits(self.collect(raw, options))
+            .into_iter()
+            .map(|(doc, info)| SearchHit::new(doc, info))
+            .collect()
+    }
+
+    // `limit` hits from place `offset` of the ranking (every hit from there on without a limit).
+    // Order and scores are those of `search`. `want` names ids whose own hits are returned as well,
+    // so a caller holding a short page still knows whether a few chosen prompts matched.
+    pub(crate) fn search_page(
+        &self,
+        raw: &str,
+        options: SearchOptions,
+        offset: usize,
+        limit: Option<usize>,
+        want: &HashSet<&str>,
+    ) -> SearchPage {
+        let ranked = self.collect(raw, options);
+        let total = ranked.len();
+        let mut wanted = if want.is_empty() {
+            Vec::new()
+        } else {
+            par_filter_map(&ranked, |&(doc, info)| {
+                want.contains(doc.id.as_str()).then_some((doc, info))
+            })
+        };
+        wanted.sort_unstable_by(hit_order);
+        let page = match limit {
+            Some(limit) => top_hits(ranked, offset.saturating_add(limit).min(total)),
+            None => sort_hits(ranked),
+        };
+        let shown = |part: Vec<Ranked>| {
+            part.into_iter()
+                .map(|(doc, info)| SearchHit::new(doc, info))
+                .collect()
+        };
+        SearchPage {
+            hits: shown(page.into_iter().skip(offset).take(limit.unwrap_or(usize::MAX)).collect()),
+            total,
+            wanted: shown(wanted),
+        }
+    }
+
+    // Every hit of the query, in no particular order.
+    fn collect(&self, raw: &str, options: SearchOptions) -> Vec<Ranked<'_>> {
         let query = Query::parse(raw);
         let phrase = query.phrase.as_str();
         let mut hits = Vec::new();
@@ -726,9 +801,7 @@ impl SearchIndex {
         if options.fuzzy && !phrase.is_empty() && hits.len() < self.slots_by_id.len() {
             self.fuzzy_hits(&query, options, &exact, &mut hits);
         }
-        // The library reapplies its locale-aware display order when it combines these
-        // scores with confidential prompts and OCR results.
-        sort_hits(hits).into_iter().map(|(_, hit)| hit).collect()
+        hits
     }
 
     fn fuzzy_hits<'a>(
@@ -736,7 +809,7 @@ impl SearchIndex {
         query: &Query,
         options: SearchOptions,
         exact: &[bool],
-        hits: &mut Vec<(&'a Document, SearchHit)>,
+        hits: &mut Vec<Ranked<'a>>,
     ) {
         let mut matched_terms = vec![0; self.documents.len()];
         let mut matches = Vec::new();
@@ -821,7 +894,7 @@ fn par_filter_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> Option<R> + S
     .collect()
 }
 
-type Ranked<'a> = (&'a Document, SearchHit);
+type Ranked<'a> = (&'a Document, HitInfo);
 
 fn hit_order(a: &Ranked, b: &Ranked) -> Ordering {
     b.1.score
@@ -889,6 +962,47 @@ fn sort_hits(mut hits: Vec<Ranked>) -> Vec<Ranked> {
     runs.pop().unwrap_or_default()
 }
 
+// The `keep` best hits in order, found without ordering the rest: a long list is cut into runs
+// that each keep their own best, and only those survivors are ordered.
+fn top_hits(mut hits: Vec<Ranked>, keep: usize) -> Vec<Ranked> {
+    if keep == 0 {
+        return Vec::new();
+    }
+    if keep >= hits.len() {
+        return sort_hits(hits);
+    }
+    if hits.len() >= PARALLEL_HITS {
+        let run = hits.len().div_ceil(HIT_RUNS);
+        hits = std::thread::scope(|scope| {
+            let handles: Vec<_> = hits
+                .chunks_mut(run)
+                .map(|part| {
+                    scope.spawn(move || {
+                        if part.len() > keep {
+                            part.select_nth_unstable_by(keep - 1, hit_order);
+                        }
+                        part[..keep.min(part.len())].to_vec()
+                    })
+                })
+                .collect();
+            handles
+                .into_iter()
+                .flat_map(|handle| {
+                    handle
+                        .join()
+                        .unwrap_or_else(|e| std::panic::resume_unwind(e))
+                })
+                .collect()
+        });
+    }
+    if hits.len() > keep {
+        hits.select_nth_unstable_by(keep - 1, hit_order);
+        hits.truncate(keep);
+    }
+    hits.sort_unstable_by(hit_order);
+    hits
+}
+
 #[derive(Default)]
 struct EditDistance {
     prev: Vec<usize>,
@@ -950,12 +1064,17 @@ pub(crate) fn warm_up(app: &AppHandle) {
     }
 }
 
+// `limit` / `offset` cut the ranked answer into pages (no limit = every hit); `want` lists ids whose
+// own hits come back in `wanted` whatever their place.
 #[tauri::command(async)]
 pub(crate) fn search_prompts(
     state: State<Db>,
     query: String,
     skip_file: Option<bool>,
-) -> Vec<SearchHit> {
+    limit: Option<usize>,
+    offset: Option<usize>,
+    want: Option<Vec<String>>,
+) -> SearchPage {
     let store = lock(&state);
     if !store.search_index.borrow().is_built() {
         store.sync_search_index();
@@ -964,6 +1083,14 @@ pub(crate) fn search_prompts(
         skip_file: skip_file.unwrap_or(false),
         ..SearchOptions::from(&store.settings)
     };
-    let hits = store.search_index.borrow().search(&query, options);
-    hits
+    let want = want.unwrap_or_default();
+    let want: HashSet<&str> = want.iter().map(String::as_str).collect();
+    let page = store.search_index.borrow().search_page(
+        &query,
+        options,
+        offset.unwrap_or(0),
+        limit,
+        &want,
+    );
+    page
 }

@@ -414,6 +414,24 @@ fn perf_store_100k() {
         }
     }
 
+    // The paged answer a keystroke actually ships: the first hundred hits, the count and the
+    // favourites asked about (4,000 ids, like a library where one prompt in 25 is starred).
+    let starred: Vec<String> = prompts.iter().step_by(25).map(|p| p.id.clone()).collect();
+    let starred: std::collections::HashSet<&str> = starred.iter().map(String::as_str).collect();
+    for (label, query) in &cases[..3] {
+        for (name, options) in [("literal", literal), ("fuzzy", fuzzy)] {
+            let (page_ms, page) = best_of(5, || index.search_page(query, options, 0, Some(100), &starred));
+            let (page_json_ms, bytes) = best_of(3, || serde_json::to_vec(&page).unwrap().len());
+            println!(
+                "PERF100K search page {name} \"{label}\": {page_ms:.1} ms, {} of {} hits + {} wanted, json {page_json_ms:.2} ms {:.2} MB",
+                page.hits.len(),
+                page.total,
+                page.wanted.len(),
+                bytes as f64 / 1_048_576.0
+            );
+        }
+    }
+
     // One save of one edited prompt: what the write path pays besides the file write.
     let (strip_ms, _) = best_of(3, || strip_data_dir_prefix(Path::new("C:\\bench"), false, &prompts).len());
     println!("PERF100K save: strip_data_dir_prefix (non-demo): {strip_ms:.2} ms");

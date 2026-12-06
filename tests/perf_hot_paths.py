@@ -117,8 +117,14 @@ BIG_TARGETS_MS = {
     "expertMenuOpen": 300,
 }
 LONG_TASK_BUDGET_MS = 50
+# A one-letter query matching every prompt: the index answers a page, the list and the overlay draw
+# from it, typing debounce included. The stubbed answer is paged like the command's.
+BIG_TARGETS_MS.update({"librarySearchLetter": 50 + SEARCH_DEBOUNCE_MS, "globalSearchLetter": 50 + SEARCH_DEBOUNCE_MS})
+BASE_TARGETS_MS.update({"librarySearchLetter": 400, "globalSearchLetter": 400})
+FLAT_TARGETS.update({"librarySearchLetter", "globalSearchLetter"})
 LONG_TASK_STAGES = ("libraryOpen", "librarySearch", "globalSearch", "globalSearchFuzzy", "viewSwitch",
                     "gridRender", "singleEditSave", "storeSynced", "libraryScroll", "folderOpen", "tagList")
+LONG_TASK_STAGES += ("librarySearchLetter", "libraryLetterScroll", "globalSearchLetter")
 
 # A fixed CPU workload (string build + sort + detached DOM) timed in the page itself.
 # CALIB_REF_MS is the slowest sample seen on an idle machine; the ratio of a sample to it is how much
@@ -199,15 +205,25 @@ def perf_seed(n):
 
   RESULTS.get_state = () => ({ prompts: PROMPTS, settings: JSON.parse(JSON.stringify(SETTINGS)) });
   // Stands in for the backend index; a few known typos are mended to give the fuzzy tier hits.
-  RESULTS.search_prompts = ({ query }) => {
+  // Answers like the command: { hits, total, wanted }; `limit` and `offset` page the ranked hits (here
+  // in prompt order, every hit scoring alike) and `want` names ids whose hits come back whatever the page.
+  RESULTS.search_prompts = ({ query, limit, offset, want }) => {
     const q = query.toLowerCase();
     const fixed = q.replace("sampel", "sample").replace("bodey", "body").replace("numbr", "number");
     const fuzzy = fixed !== q;
-    const hits = [];
+    const from = offset || 0;
+    const to = limit == null ? Infinity : from + limit;
+    const wanted = new Set(want || []);
+    const hits = [], extra = [];
+    let total = 0;
     for (let i = 0; i < PROMPTS.length; i++) {
-      if (LOWER[i].includes(fixed)) hits.push({ id: PROMPTS[i].id, score: fuzzy ? 80 : 120, fuzzy, entryIndex: 0, field: "text" });
+      if (!LOWER[i].includes(fixed)) continue;
+      const hit = () => ({ id: PROMPTS[i].id, score: fuzzy ? 80 : 120, fuzzy, entryIndex: 0, field: "text" });
+      if (total >= from && total < to) hits.push(hit());
+      if (wanted.size && wanted.has(PROMPTS[i].id)) extra.push(hit());
+      total++;
     }
-    return hits;
+    return { hits, total, wanted: extra };
   };
   window.__PERF_PROMPTS__ = PROMPTS;
   window.__PERF_SEEDED__ = performance.now();
@@ -322,6 +338,34 @@ __CALIBRATE__
   q.dispatchEvent(new Event("input", { bubbles: true }));
   await waitFor(() => countText() === countAll && rowCount() >= firstPage, 20000);
 
+  // 2a) A one-letter query that matches every prompt: the first page of hits draws, and scrolling to the
+  // end of the rows loads further hits from the index.
+  stage("librarySearchLetter");
+  t0 = performance.now();
+  nativeSetter.call(q, "e");
+  q.dispatchEvent(new Event("input", { bubbles: true }));
+  await waitFor(() => document.querySelector("#library-list mark.lib-hit") !== null && rowCount() > 0, 15000);
+  out.timings.librarySearchLetter = performance.now() - t0;
+  out.counts.librarySearchLetter = rowCount();
+  out.calib.push(calibrate());
+  stage("libraryLetterScroll");
+  if (window.__PERF_N >= 1000) {
+    const letterList = document.getElementById("library-list");
+    let reached = rowCount();
+    for (let i = 0; i < 12 && reached < 340; i++) {
+      const before = rowCount();
+      letterList.scrollTop = letterList.scrollHeight;
+      if (!(await waitFor(() => rowCount() > before, 5000))) break;
+      reached = rowCount();
+    }
+    out.counts.libraryLetterRows = reached;
+    if (reached < 340) out.errors.push("scrolling a one-letter result loaded no further hits (" + reached + " rows)");
+    letterList.scrollTop = 0;
+  }
+  nativeSetter.call(q, "");
+  q.dispatchEvent(new Event("input", { bubbles: true }));
+  await waitFor(() => countText() === countAll && rowCount() >= firstPage, 20000);
+
   document.getElementById("library-close").click();
   await sleep(150);
   stage("globalSearch");
@@ -340,6 +384,24 @@ __CALIBRATE__
   await waitFor(() => gsRowCount() > 0, 15000);
   out.timings.globalSearch = performance.now() - t0;
   out.counts.globalSearch = gsRowCount();
+  out.calib.push(calibrate());
+
+  // 2c2) A two-letter query matching every prompt: the overlay draws its first page and says how many
+  // more there are.
+  stage("globalSearchLetter");
+  t0 = performance.now();
+  nativeSetter.call(gsInput, "re");
+  gsInput.dispatchEvent(new Event("input", { bubbles: true }));
+  // The row of the previous query stays until the new answer redraws, so wait for the new count.
+  const gsMoreNamed = () => ((document.querySelector("#gs-results .gs-more-row") || {}).textContent || "")
+    .includes(String(window.__PERF_N - 8));
+  await waitFor(gsMoreNamed, 15000);
+  out.timings.globalSearchLetter = performance.now() - t0;
+  out.counts.globalSearchLetter = gsRowCount();
+  const gsMoreText = (document.querySelector("#gs-results .gs-more-row") || {}).textContent || "";
+  if (!gsMoreText.includes(String(window.__PERF_N - 8))) {
+    out.errors.push("the overlay's more row does not name the whole count: " + gsMoreText);
+  }
   out.calib.push(calibrate());
 
   // 2d) The same overlay with a typo query and fuzzy matching on: one keystroke from the
