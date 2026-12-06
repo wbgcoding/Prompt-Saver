@@ -1330,15 +1330,22 @@ fn the_context_is_the_end_of_what_was_recognized_starting_at_a_word() {
 }
 
 #[test]
-fn only_turbo_gets_the_full_window_the_beam_and_the_context_by_default() {
-    let turbo = production_tuning("turbo");
-    assert_eq!((turbo.window, turbo.beam, turbo.context), (Window::Full, Some(5), true));
-    for id in ["small", "base"] {
-        let t = production_tuning(id);
-        assert_eq!((t.window, t.beam, t.context), (Window::Fitted, None, false));
+fn every_large_v3_model_gets_the_full_window_the_beam_and_the_context_by_default() {
+    assert!(WHISPER_MODELS.iter().filter(|m| m.large_v3).count() >= 5);
+    for m in WHISPER_MODELS.iter() {
+        let t = production_tuning(m.id);
+        if m.large_v3 {
+            assert_eq!((t.window, t.beam, t.context), (Window::Full, Some(5), true), "{}", m.id);
+        } else {
+            assert_eq!((t.window, t.beam, t.context), (Window::Fitted, None, false), "{}", m.id);
+        }
+        assert_eq!(t.vad, Tuning::PRODUCTION.vad, "{}", m.id);
     }
-    for id in ["turbo", "small", "base"] {
-        let t = production_tuning(id);
-        assert_eq!(t.vad, Tuning::PRODUCTION.vad);
+    // The ids the family flag must cover, so a flag dropped from an entry shows up by name.
+    for id in ["turbo", "turbo-q8", "turbo-f16", "large-q5", "large-f16"] {
+        assert!(whisper_model(id).unwrap().large_v3, "{id}");
+    }
+    for id in ["small", "base"] {
+        assert!(!whisper_model(id).unwrap().large_v3, "{id}");
     }
 }

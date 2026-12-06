@@ -30,6 +30,9 @@ pub(crate) struct WhisperModel {
     pub(crate) page_url: &'static str,
     // Whole GB of memory the model needs to run: see `min_ram_gb`.
     pub(crate) min_ram_gb: u32,
+    // Whether the model belongs to the large-v3 family (turbo and the full large ones), which
+    // loops without the full window and so gets the tuned recognition settings.
+    pub(crate) large_v3: bool,
 }
 
 pub(crate) const WHISPER_BASE: &str = "base";
@@ -63,6 +66,7 @@ pub(crate) static WHISPER_MODELS: [WhisperModel; 7] = [
         },
         page_url: "https://huggingface.co/ggerganov/whisper.cpp/blob/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base-q5_1.bin",
         min_ram_gb: min_ram_gb(59_707_625),
+        large_v3: false,
     },
     WhisperModel {
         id: WHISPER_SMALL,
@@ -76,6 +80,7 @@ pub(crate) static WHISPER_MODELS: [WhisperModel; 7] = [
         },
         page_url: "https://huggingface.co/ggerganov/whisper.cpp/blob/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small-q5_1.bin",
         min_ram_gb: min_ram_gb(190_085_487),
+        large_v3: false,
     },
     WhisperModel {
         id: WHISPER_TURBO,
@@ -89,6 +94,7 @@ pub(crate) static WHISPER_MODELS: [WhisperModel; 7] = [
         },
         page_url: "https://huggingface.co/ggerganov/whisper.cpp/blob/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo-q5_0.bin",
         min_ram_gb: min_ram_gb(574_041_195),
+        large_v3: true,
     },
     WhisperModel {
         id: WHISPER_TURBO_Q8,
@@ -102,6 +108,7 @@ pub(crate) static WHISPER_MODELS: [WhisperModel; 7] = [
         },
         page_url: "https://huggingface.co/ggerganov/whisper.cpp/blob/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo-q8_0.bin",
         min_ram_gb: min_ram_gb(874_188_075),
+        large_v3: true,
     },
     WhisperModel {
         id: WHISPER_TURBO_F16,
@@ -115,6 +122,7 @@ pub(crate) static WHISPER_MODELS: [WhisperModel; 7] = [
         },
         page_url: "https://huggingface.co/ggerganov/whisper.cpp/blob/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo.bin",
         min_ram_gb: min_ram_gb(1_624_555_275),
+        large_v3: true,
     },
     WhisperModel {
         id: WHISPER_LARGE_Q5,
@@ -128,6 +136,7 @@ pub(crate) static WHISPER_MODELS: [WhisperModel; 7] = [
         },
         page_url: "https://huggingface.co/ggerganov/whisper.cpp/blob/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-q5_0.bin",
         min_ram_gb: min_ram_gb(1_081_140_203),
+        large_v3: true,
     },
     WhisperModel {
         id: WHISPER_LARGE_F16,
@@ -141,6 +150,7 @@ pub(crate) static WHISPER_MODELS: [WhisperModel; 7] = [
         },
         page_url: "https://huggingface.co/ggerganov/whisper.cpp/blob/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3.bin",
         min_ram_gb: min_ram_gb(3_095_033_483),
+        large_v3: true,
     },
 ];
 

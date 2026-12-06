@@ -225,14 +225,14 @@ impl Tuning {
 // The settings a final pass runs a model with. The engine's window is 30 s, what the models were
 // trained on; shrinking it to the phrase makes turbo fall into loops ("Die. Die. Die.", a sentence
 // said three times: 49.8 % of the words wrong against 5.7 % with the full window on the measuring
-// rig), so turbo always gets the full one. The small model gains less from it (12.5 % against
+// rig), so every large-v3 family model (turbo included) always gets the full one. The small model gains less from it (12.5 % against
 // 10.8 %) for 2.6 times the final-pass time, so it keeps the fitted window. A beam of 5 lowers
 // turbo's error a little more (5.4 % against 5.7 %) at the same mean final-pass time; for the small
-// model it changed nothing and cost time, so only turbo gets it. Handing the previous text on as the
+// model it changed nothing and cost time, so only the large-v3 family gets it. Handing the previous text on as the
 // start of the next phrase lowers turbo's error again (5.1 % against 4.8 %) and leaves the small model's
-// as it was or worse (12.9 % against 13.3 %), so again only turbo gets it.
+// as it was or worse (12.9 % against 13.3 %), so again only the large-v3 family gets it.
 pub(crate) fn production_tuning(model_id: &str) -> Tuning {
-    if model_id == WHISPER_TURBO {
+    if whisper_model(model_id).is_some_and(|m| m.large_v3) {
         Tuning { window: Window::Full, beam: Some(5), context: true, ..Tuning::PRODUCTION }
     } else {
         Tuning::PRODUCTION
