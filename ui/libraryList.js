@@ -148,11 +148,13 @@ export function renderLibrary({ keepPlace = false } = {}) {
     return;
   }
   // Hidden filters keep their default state, so this is inert when they are off.
-  const items = prompts.filter(libMatches);
+  let items = prompts.filter(libMatches);
   updateLibraryCount(items.length);
   sortLibraryItems(items); // chosen sort (stable), before the favorites float
-  // Favorites float to the top (stable otherwise).
-  items.sort((a, b) => (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0));
+  // Favorites float to the top (stable otherwise): one pass, not a second sort.
+  if (items.some((p) => p.favorite)) {
+    items = items.filter((p) => p.favorite).concat(items.filter((p) => !p.favorite));
+  }
   if (!items.length) {
     const empty = document.createElement("div");
     empty.className = "hint";
@@ -166,7 +168,7 @@ export function renderLibrary({ keepPlace = false } = {}) {
   // would show as addable although renderGrid skips ids listed in a folder's members.
   for (const f of foldersOfView(activeView().id)) for (const id of f.members || []) placed.add(id);
   assignLibDisplayOrder(items.map((p) => p.id)); // Range-select uses display order
-  libById = new Map(prompts.map((p) => [p.id, p]));
+  libById = new Map(); // filled as rows are built; only a built row can be clicked
   assignLibItems(items);
   assignLibShown(0);
   libCtx = { placed, hasQuery: !!libQuery.trim() };
@@ -197,7 +199,10 @@ function appendLibRows() {
   const end = Math.min(libItems.length, libShown + LIB_PAGE);
   // Batch through a fragment; appending into the live list forced a reflow per row.
   const frag = document.createDocumentFragment();
-  for (let i = libShown; i < end; i++) frag.appendChild(buildLibRow(libItems[i], libCtx));
+  for (let i = libShown; i < end; i++) {
+    libById.set(libItems[i].id, libItems[i]);
+    frag.appendChild(buildLibRow(libItems[i], libCtx));
+  }
   assignLibShown(end);
   list.appendChild(frag);
   if (libShown >= libItems.length) return;

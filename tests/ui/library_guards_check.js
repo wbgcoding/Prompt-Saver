@@ -77,7 +77,7 @@ function pagedRender() {
     "function invalidateLibrarySearch() {}",
     stripExport(extractBlock(librarySrc, "export function renderLibrary(")),
     extractBlock(librarySrc, "function appendLibRows("),
-    "this.api = { renderLibrary, appendLibRows, shown: () => libShown };",
+    "this.api = { renderLibrary, appendLibRows, shown: () => libShown, built: () => libById.size, order: () => libItems.map((p) => p.id) };",
   ].join("\n");
   vm.runInContext(code, sandbox);
   return { api: sandbox.api, list, sandbox };
@@ -87,6 +87,7 @@ function checkKeepPlace() {
   const { api, list } = pagedRender();
   api.renderLibrary();
   check(api.shown() === 100, `a plain render shows the first page (got ${api.shown()})`);
+  check(api.built() === 100, `only the built rows are looked up by id (got ${api.built()})`);
   api.appendLibRows(); api.appendLibRows(); api.appendLibRows();
   check(api.shown() === 400, `paging three times shows 400 rows (got ${api.shown()})`);
   list.scrollTop = 5400;
@@ -95,6 +96,12 @@ function checkKeepPlace() {
   check(list.scrollTop === 5400, `keepPlace restores the scroll position (got ${list.scrollTop})`);
   api.renderLibrary();
   check(api.shown() === 100 && list.scrollTop === 0, `a plain render still resets (libShown ${api.shown()}, scrollTop ${list.scrollTop})`);
+  // Favorites lead, each group keeps its order.
+  const starred = pagedRender();
+  for (const i of [7, 3, 900]) starred.sandbox.prompts[i].favorite = true;
+  starred.api.renderLibrary();
+  const order = starred.api.order();
+  check(order.slice(0, 4).join() === "p3,p7,p900,p0" && order.length === 1000, `favorites float to the top in order (got ${order.slice(0, 4)})`);
   // A shrunken result: the target is clamped to what exists, no endless paging.
   const fewer = pagedRender();
   fewer.sandbox.prompts.length = 300;
