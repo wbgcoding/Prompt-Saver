@@ -88,7 +88,7 @@ pub(crate) fn whisper_catalog(state: State<'_, Db>) -> WhisperCatalog {
             if settings.ui_flags.get(crate::whisper_gpu::SETTING) == Some(&true) {
                 let chosen = settings.ui_texts.get("whisperModel").map_or("", String::as_str);
                 catalog.adapter = pick_session_model(&|m| model_downloaded(&dir, m), chosen, catalog.recommended)
-                    .and_then(|model| crate::whisper_gpu::adapter_name(model.id));
+                    .and_then(|model| crate::whisper_gpu::catalog_adapter(model, &dir));
             }
         }
         catalog

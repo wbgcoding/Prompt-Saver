@@ -65,16 +65,32 @@ pub(crate) fn required_bytes(model_bytes: u64) -> u128 {
     (u128::from(model_bytes) * 6).div_ceil(5) + MEMORY_RESERVE
 }
 
-pub(crate) fn choose_adapter(adapters: &[Adapter], model_bytes: u64) -> Result<&Adapter, Unavailable> {
-    let adapter = adapters
+// The adapters worth trying for a model, best first: software adapters and those without room
+// for the model are dropped, the rest sorted by dedicated memory, largest first. The sort is
+// stable, so adapters with equal memory keep the order DXGI listed them in. A PC can list one
+// card twice (a second driver entry the Vulkan runtime does not know), so the caller tries the
+// candidates in order instead of trusting the first.
+pub(crate) fn rank_adapters(adapters: &[Adapter], model_bytes: u64) -> Vec<Adapter> {
+    let need = required_bytes(model_bytes);
+    let mut ranked: Vec<Adapter> = adapters
         .iter()
-        .filter(|a| !a.software)
-        .max_by_key(|a| a.dedicated_bytes)
-        .ok_or(Unavailable::NoAdapter)?;
-    if u128::from(adapter.dedicated_bytes) < required_bytes(model_bytes) {
-        return Err(Unavailable::LowMemory);
+        .filter(|a| !a.software && u128::from(a.dedicated_bytes) >= need)
+        .cloned()
+        .collect();
+    ranked.sort_by_key(|a| std::cmp::Reverse(a.dedicated_bytes));
+    ranked
+}
+
+// The ranked adapters, or why there is none: no hardware adapter at all, or none with room.
+pub(crate) fn candidates(adapters: &[Adapter], model_bytes: u64) -> Result<Vec<Adapter>, Unavailable> {
+    let ranked = rank_adapters(adapters, model_bytes);
+    if !ranked.is_empty() {
+        Ok(ranked)
+    } else if adapters.iter().any(|a| !a.software) {
+        Err(Unavailable::LowMemory)
+    } else {
+        Err(Unavailable::NoAdapter)
     }
-    Ok(adapter)
 }
 
 pub(crate) fn adapters() -> windows::core::Result<Vec<Adapter>> {
@@ -107,7 +123,7 @@ pub(crate) fn adapters() -> windows::core::Result<Vec<Adapter>> {
     }
 }
 
-pub(crate) use worker::{adapter_name, build_engine, run_worker_if_requested};
+pub(crate) use worker::{build_engine, catalog_adapter, run_worker_if_requested};
 #[cfg(test)]
 pub(crate) use worker::{await_inference, wait_for_exit, wait_ready, InferenceError, Reply, Request};
 
@@ -156,7 +172,19 @@ mod worker {
     static FAILED_WORKERS: LazyLock<Mutex<FailedWorkers>> = LazyLock::new(Mutex::default);
     static SHOWN_NOTICES: LazyLock<Mutex<ShownNotices>> = LazyLock::new(Mutex::default);
 
-    pub(crate) fn adapter_name(model: &str) -> Option<String> {
+    // The adapter a model runs on: the one that worked, else the first one a start would try.
+    pub(crate) fn catalog_adapter(model: &WhisperModel, dir: &Path) -> Option<String> {
+        adapter_name(model.id).or_else(|| {
+            let size = std::fs::metadata(dir.join(model.asset.file)).ok()?.len();
+            let ranked = rank_adapters(&adapters().ok()?, size);
+            ranked
+                .into_iter()
+                .find(|a| !worker_failed(WorkerKey { model: model.id, luid: a.luid }))
+                .map(|a| a.name)
+        })
+    }
+
+    fn adapter_name(model: &str) -> Option<String> {
         ACTIVE_ADAPTER
             .lock()
             .ok()?
@@ -188,7 +216,7 @@ mod worker {
         FAILED_WORKERS.lock().unwrap_or_else(|e| e.into_inner()).record(key)
     }
 
-    fn worker_failed(key: WorkerKey) -> bool {
+    pub(super) fn worker_failed(key: WorkerKey) -> bool {
         FAILED_WORKERS.lock().unwrap_or_else(|e| e.into_inner()).contains(key)
     }
 
@@ -199,38 +227,45 @@ mod worker {
         abort: Arc<AtomicBool>,
         use_gpu: bool,
     ) -> Result<Box<dyn Transcribe + Send>, String> {
-        let candidate = || {
-            let size = std::fs::metadata(dir.join(model.asset.file))
-                .map_err(|_| Unavailable::NoAdapter)?
-                .len();
-            let adapters = adapters().map_err(|_| Unavailable::NoAdapter)?;
-            let adapter = choose_adapter(&adapters, size)?;
-            Ok::<_, Unavailable>((
-                WorkerKey {
-                    model: model.id,
-                    luid: adapter.luid,
-                },
-                adapter.name.clone(),
-            ))
-        };
         let fallback = if use_gpu {
-            match candidate() {
-                Ok((key, name)) if !worker_failed(key) => match GpuWorker::start(key, model.asset.bytes, verified_stamp(dir, model)) {
-                    Ok(worker) => {
-                        publish_device(app, model.id, Some(name), None);
-                        return Ok(Box::new(GpuTranscriber {
-                            gpu: Some(worker),
-                            cpu: None,
-                            app: app.clone(),
-                            model,
-                            key,
-                            dir: dir.to_owned(),
-                            abort,
-                        }));
+            let size = std::fs::metadata(dir.join(model.asset.file)).map(|m| m.len());
+            match size
+                .map_err(|_| Unavailable::NoAdapter)
+                .and_then(|size| candidates(&adapters().map_err(|_| Unavailable::NoAdapter)?, size))
+            {
+                Ok(ranked) => {
+                    let mut any_failed = false;
+                    for adapter in ranked {
+                        let key = WorkerKey {
+                            model: model.id,
+                            luid: adapter.luid,
+                        };
+                        if worker_failed(key) {
+                            continue;
+                        }
+                        match GpuWorker::start(key, model.asset.bytes, verified_stamp(dir, model)) {
+                            Ok(worker) => {
+                                publish_device(app, model.id, Some(adapter.name), None);
+                                return Ok(Box::new(GpuTranscriber {
+                                    gpu: Some(worker),
+                                    cpu: None,
+                                    app: app.clone(),
+                                    model,
+                                    key,
+                                    dir: dir.to_owned(),
+                                    abort,
+                                }));
+                            }
+                            Err(_) => {
+                                record_failure(key);
+                                any_failed = true;
+                            }
+                        }
                     }
-                    Err(_) => record_failure(key),
-                },
-                Ok(_) => None,
+                    // Only when every candidate failed in this call; adapters that failed
+                    // earlier were announced then and stay quiet.
+                    any_failed.then_some(Unavailable::Failed)
+                }
                 Err(reason) => Some(reason),
             }
         } else {
@@ -707,7 +742,9 @@ mod worker {
         let size = std::fs::metadata(dir.join(model.asset.file)).ok()?.len();
         let adapters = adapters().ok()?;
         let expected = adapters.iter().find(|a| a.luid == luid)?;
-        choose_adapter(std::slice::from_ref(expected), size).ok()?;
+        if rank_adapters(std::slice::from_ref(expected), size).is_empty() {
+            return None;
+        }
         let index = select_vulkan_device(luid)?;
         // Index zero in Whisper refers to the adapter whose dedicated memory DXGI reported.
         std::env::set_var("GGML_VK_VISIBLE_DEVICES", index.to_string());
