@@ -1,7 +1,9 @@
 // The Whisper model manager (#whisper-models-modal): a header with the processor and memory picture
 // and the graphics memory picture, then one card per model with its size, the recommendation for this PC,
-// and the download, use and delete actions. The first model also turns the local engine on (the
-// backend does that and reports it).
+// and the download, use and delete actions. Downloads run one after the other from a queue the backend
+// keeps; the window shows it (a running card with a progress bar, waiting cards with their place) and
+// can queue every missing model at once. The user's own model files sit in the same list. The first
+// model also turns the local engine on (the backend does that and reports it).
 import { $, errText, errToast, flagState, invoke, LANG, listen, settings, t, toast } from "./core.js";
 import { APP_NAME } from "./brand.js";
 import { confirmDialog } from "./dialog.js";
@@ -15,7 +17,10 @@ const OWN_MESSAGE = new Set(["whisper-damaged", "whisper-busy", "whisper-model-i
 const CANCELLED = "cancelled";
 
 let catalog = null; // whisper_catalog() as last loaded
-let download = null; // { id, done, total, cancelling } while a model is coming in
+let queue = { current: null, queued: [] }; // the download line: the model coming in now and the ones waiting
+const progress = { id: "", done: 0, total: 0 }; // the running download's bytes
+let cancelling = false; // a cancel of the running download is on its way
+let picking = false; // the file dialog is open
 let loadFailed = false;
 let gpu = null; // whisper_gpu_snapshot() as last read; null until the first answer
 let hostInfo = null; // whisper_host_snapshot(), the same
@@ -58,9 +63,6 @@ async function loadCatalog() {
     catalog = await invoke("whisper_catalog");
     assignWhisperCatalogCache(catalog);
     loadFailed = false;
-    if (catalog.downloading && !download) download = { id: "", done: 0, total: 0, cancelling: false };
-    // A placeholder for a download this window did not start goes once that download is over.
-    else if (!catalog.downloading && download && download.id === "") download = null;
   } catch (e) {
     loadFailed = true;
     errToast(e);
@@ -85,13 +87,13 @@ function progressEl(m) {
   bar.setAttribute("role", "progressbar");
   bar.setAttribute("aria-valuemin", "0");
   bar.setAttribute("aria-valuemax", "100");
-  bar.setAttribute("aria-label", splitLabel(t(m.label_key)).name);
+  bar.setAttribute("aria-label", modelName(m));
   const fill = document.createElement("div");
   fill.className = "whisper-progress-fill";
   bar.appendChild(fill);
   const text = document.createElement("span");
   text.className = "whisper-progress-text";
-  const cancel = button(t("cancel"), cancelDownload);
+  const cancel = button(t("cancel"), () => cancelDownload(m.id));
   cancel.classList.add("whisper-progress-cancel");
   wrap.append(bar, text, cancel);
   return wrap;
@@ -99,15 +101,15 @@ function progressEl(m) {
 
 function paintProgress() {
   const wrap = document.querySelector("#whisper-models-body .whisper-progress");
-  if (!wrap || !download) return;
-  const total = download.total || 0;
-  const pct = total > 0 ? Math.min(100, Math.floor((download.done / total) * 100)) : 0;
+  if (!wrap) return;
+  const total = progress.total || 0;
+  const pct = total > 0 ? Math.min(100, Math.floor((progress.done / total) * 100)) : 0;
   wrap.querySelector(".whisper-progress-track").setAttribute("aria-valuenow", String(pct));
   wrap.querySelector(".whisper-progress-fill").style.width = pct + "%";
   wrap.querySelector(".whisper-progress-text").textContent = total > 0
-    ? `${mb(download.done)} / ${mb(total)}`
+    ? `${mb(progress.done)} / ${mb(total)}`
     : "";
-  wrap.querySelector(".whisper-progress-cancel").disabled = download.cancelling;
+  wrap.querySelector(".whisper-progress-cancel").disabled = cancelling;
 }
 
 function modelCard(m, active) {
@@ -116,7 +118,9 @@ function modelCard(m, active) {
   row.dataset.model = m.id;
   const main = document.createElement("div");
   main.className = "whisper-card-main";
-  const { name, sub } = splitLabel(t(m.label_key));
+  const { name, sub } = m.custom
+    ? { name: m.name, sub: t("whisperCustomSub").replace("{size}", () => mb(m.bytes)) }
+    : splitLabel(t(m.label_key));
   const title = document.createElement("div");
   title.className = "lang-row-name whisper-card-name";
   title.textContent = name;
@@ -139,15 +143,24 @@ function modelCard(m, active) {
   const file = document.createElement("code");
   file.className = "whisper-card-file";
   file.textContent = m.file;
-  const page = document.createElement("button");
-  page.type = "button";
-  page.className = "whisper-card-link";
-  page.textContent = t("whisperDownloadPage");
-  page.addEventListener("click", () => invoke("open_repo", { page: "whisper-model", model: m.id }).catch((e) => errToast(e)));
-  meta.append(file, page);
+  if (m.custom) file.title = m.file;
+  meta.appendChild(file);
+  if (!m.custom) {
+    const page = document.createElement("button");
+    page.type = "button";
+    page.className = "whisper-card-link";
+    page.textContent = t("whisperDownloadPage");
+    page.addEventListener("click", () => invoke("open_repo", { page: "whisper-model", model: m.id }).catch((e) => errToast(e)));
+    meta.appendChild(page);
+  }
   main.appendChild(meta);
   const tooBig = lowRam(m, catalog.profile);
-  if (tooBig) {
+  if (m.custom && !m.downloaded) {
+    const gone = document.createElement("div");
+    gone.className = "whisper-card-ram";
+    gone.textContent = t("whisperCustomMissing");
+    main.appendChild(gone);
+  } else if (tooBig) {
     const warn = document.createElement("div");
     warn.className = "whisper-card-ram";
     warn.textContent = lowRamText(m.min_ram_gb);
@@ -155,17 +168,31 @@ function modelCard(m, active) {
   }
   const actions = document.createElement("div");
   actions.className = "whisper-card-actions row-acts";
-  const mine = download && download.id === m.id;
-  if (!m.downloaded) {
-    const busy = !!download;
-    actions.appendChild(button(t("whisperDownload"), () => downloadModel(m), { disabled: busy || !catalog.supported }));
+  const running = queue.current === m.id;
+  const place = queue.queued.indexOf(m.id) + 1;
+  if (m.custom) {
+    if (m.downloaded) {
+      if (m.id === active) actions.appendChild(button(t("whisperInUse"), () => {}, { disabled: true }));
+      else actions.appendChild(button(t("whisperUse"), () => useModel(m), { disabled: tooBig }));
+    }
+    actions.appendChild(button(t("whisperRemove"), () => removeCustom(m)));
+  } else if (running) {
+    // The progress row below carries the cancel button.
+  } else if (place > 0) {
+    const waiting = document.createElement("span");
+    waiting.className = "whisper-queued";
+    waiting.textContent = t("whisperQueued").replace("{n}", () => String(place));
+    actions.append(waiting, button(t("cancel"), () => cancelDownload(m.id)));
+  } else if (!m.downloaded) {
+    // A model asked for while another downloads joins the line behind it.
+    actions.appendChild(button(t("whisperDownload"), () => downloadModels([m]), { disabled: !catalog.supported }));
   } else {
     if (m.id === active) actions.appendChild(button(t("whisperInUse"), () => {}, { disabled: true }));
     else actions.appendChild(button(t("whisperUse"), () => useModel(m), { disabled: tooBig }));
-    actions.appendChild(button(t("whisperDelete"), () => deleteModel(m), { disabled: !!download }));
+    actions.appendChild(button(t("whisperDelete"), () => deleteModel(m), { disabled: !!queue.current }));
   }
   row.append(main, actions);
-  if (mine) row.appendChild(progressEl(m));
+  if (running) row.appendChild(progressEl(m));
   return row;
 }
 
@@ -180,13 +207,32 @@ function render() {
     return;
   }
   renderHead();
+  renderActions();
   const active = activeWhisperModel(catalog, settings.ui_texts?.whisperModel);
   for (const m of catalog.models) body.appendChild(modelCard(m, active));
   paintProgress();
 }
 
+// The models still to fetch: built-in, not on disk, not already running or waiting.
+const missingModels = () => catalog.models.filter((m) => !m.custom && !m.downloaded && queue.current !== m.id && !queue.queued.includes(m.id));
+
+// Above the list: everything at once, stop the whole line, add an own model file.
+function renderActions() {
+  const bar = $("whisper-models-actions");
+  bar.replaceChildren();
+  const missing = missingModels();
+  if (missing.length && catalog.supported) {
+    const size = mb(missing.reduce((sum, m) => sum + m.bytes, 0));
+    bar.appendChild(button(t("whisperDownloadAll").replace("{size}", () => size), () => downloadModels(missing)));
+  }
+  if (queue.current || queue.queued.length) bar.appendChild(button(t("whisperCancelAll"), () => cancelDownload("")));
+  bar.appendChild(button(t("whisperAddCustom"), addCustom, { disabled: picking }));
+}
+
 // The model's display name: a built-in one reads from its label, an own one is its file name.
-const modelName = (m) => (m.custom ? m.name : splitLabel(t(m.label_key)).name);
+function modelName(m) {
+  return m.custom ? m.name : splitLabel(t(m.label_key)).name;
+}
 
 function renderHead() {
   const onDisk = catalog.models.filter((m) => m.downloaded && !m.custom).reduce((sum, m) => sum + m.bytes, 0);
@@ -387,44 +433,82 @@ async function refreshModels() {
   render();
 }
 
-async function downloadModel(m) {
-  const { name } = splitLabel(t(m.label_key));
+// One consent for the whole list, then the backend takes the models into its line. The end of
+// each one comes as an event.
+async function downloadModels(list) {
+  const ids = list.map((m) => m.id);
+  const many = list.length > 1;
   const ok = await confirmDialog({
-    title: t("whisperConsentTitle"),
-    message: t("whisperConsentBody").replace("{name}", () => name).replace("{size}", () => mb(m.bytes)),
+    title: many ? t("whisperConsentAllTitle") : t("whisperConsentTitle"),
+    message: (many ? t("whisperConsentAllBody").replace("{n}", () => String(list.length)) : t("whisperConsentBody").replace("{name}", () => modelName(list[0])))
+      .replace("{size}", () => mb(list.reduce((sum, m) => sum + m.bytes, 0))),
     confirmLabel: t("whisperDownload"),
     danger: false,
   });
   if (!ok) return;
   try {
-    await invoke("grant_whisper_download_consent", { model: m.id });
+    await invoke("grant_whisper_download_consent", { models: ids });
+    setQueue(await invoke("queue_whisper_downloads", { models: ids }));
   } catch (e) {
     errToast(e);
-    return;
   }
-  download = { id: m.id, done: 0, total: m.bytes, cancelling: false };
-  render();
+}
+
+// An empty id stops the whole line.
+function cancelDownload(id) {
+  if (!id || queue.current === id) {
+    cancelling = true;
+    paintProgress();
+  }
+  invoke("cancel_whisper_download", id ? { model: id } : {}).then(setQueue).catch(() => {});
+}
+
+// Takes the line the backend reports and redraws the cards while the window is open.
+function setQueue(state) {
+  const next = { current: state?.current || null, queued: [...(state?.queued || [])] };
+  if (next.current !== queue.current) {
+    cancelling = false;
+    progress.id = next.current || "";
+    progress.done = 0;
+    progress.total = catalog?.models.find((m) => m.id === next.current)?.bytes || 0;
+  }
+  queue = next;
+  if (catalog && !$("whisper-models-modal").classList.contains("hidden")) render();
+}
+
+// A file the user picked, checked by the backend; what it refused is named with the reason.
+async function addCustom() {
+  if (picking) return;
+  picking = true;
+  renderActions();
   try {
-    const res = await invoke("download_whisper_model", { model: m.id });
-    // The first model switches dictation to the local engine on the backend side; mirror it here.
-    if (res && res.engine_set) {
-      settings.ui_texts = { ...(settings.ui_texts || {}), voiceEngine: "whisper" };
-      renderExpert();
+    const path = await invoke("pick_file_path");
+    if (!path) return;
+    const res = await invoke("add_whisper_custom_models", { paths: [path] });
+    for (const r of res?.rejected || []) {
+      toast(t("whisperCustomRejected").replace("{name}", () => r.path.split(/[\\/]/).pop()).replace("{reason}", () => errText(r.error)));
     }
   } catch (e) {
-    if (e !== CANCELLED) {
-      toast(OWN_MESSAGE.has(e) ? errText(e) : t("whisperDownloadFailed").replace("{reason}", () => errText(e)));
-    }
+    errToast(e);
+  } finally {
+    picking = false;
   }
-  download = null;
   await refreshModels();
 }
 
-function cancelDownload() {
-  if (!download) return;
-  download.cancelling = true;
-  paintProgress();
-  invoke("cancel_whisper_download").catch(() => {});
+async function removeCustom(m) {
+  const ok = await confirmDialog({
+    title: t("whisperRemove"),
+    message: t("whisperRemoveConfirm").replace("{name}", () => m.name),
+    confirmLabel: t("whisperRemove"),
+  });
+  if (!ok) return;
+  try {
+    await invoke("remove_whisper_custom_model", { id: m.id });
+  } catch (e) {
+    errToast(e);
+  }
+  await refreshModels();
 }
 
 async function useModel(m) {
@@ -452,6 +536,12 @@ export async function openWhisperModels() {
   render();
   startPoll();
   await refreshModels();
+  // The line may be running from before the window opened.
+  try {
+    setQueue(await invoke("whisper_queue_state"));
+  } catch {
+    // Events keep the picture current from here.
+  }
   $("whisper-models-close-x").focus();
 }
 
@@ -470,13 +560,26 @@ export function wireWhisperModels() {
     if (!$("whisper-models-modal").classList.contains("hidden")) refreshModels();
     else catalog = null;
   });
+  listen("whisper-queue", (e) => setQueue(e.payload));
   listen("whisper-download-progress", (e) => {
     const p = e.payload || {};
-    if (!download) return;
-    // A download another window or an earlier session started names its model with the first event.
-    if (!download.id) { download.id = p.model; render(); }
-    download.done = p.done || 0;
-    download.total = p.total || download.total;
+    if (progress.id && p.model !== progress.id) return;
+    progress.id = p.model;
+    progress.done = p.done || 0;
+    progress.total = p.total || progress.total;
     paintProgress();
+  });
+  listen("whisper-download-result", async (e) => {
+    const r = e.payload || {};
+    // The first model switches dictation to the local engine on the backend side; mirror it here.
+    if (r.engine_set) {
+      settings.ui_texts = { ...(settings.ui_texts || {}), voiceEngine: "whisper" };
+      renderExpert();
+    }
+    if (r.error && r.error !== CANCELLED) {
+      toast(OWN_MESSAGE.has(r.error) ? errText(r.error) : t("whisperDownloadFailed").replace("{reason}", () => errText(r.error)));
+    }
+    if ($("whisper-models-modal").classList.contains("hidden")) catalog = null;
+    else await refreshModels();
   });
 }

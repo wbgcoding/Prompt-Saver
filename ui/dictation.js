@@ -705,6 +705,7 @@ export function routeVoiceError(err) {
     "voice-whisper-cpu": "voiceWhisperCpu",
     "voice-whisper-load": "voiceWhisperLoad",
     "voice-whisper-damaged": "voiceWhisperDamaged",
+    "voice-whisper-custom-missing": "voiceWhisperCustomMissing",
     "voice-network": "voiceErrNetwork",
     "voice-mic": "voiceErrMic",
     "voice-audio": "voiceErrAudio",
@@ -714,7 +715,7 @@ export function routeVoiceError(err) {
   // the recommendation for this PC marked, instead of a notice that only points to it.
   if (code === "voice-whisper-no-model") { openWhisperModels(); return; }
   // Other model trouble is fixed in the same window, so its messages open it.
-  const modelFix = ["voice-whisper-load", "voice-whisper-damaged"].includes(code);
+  const modelFix = ["voice-whisper-load", "voice-whisper-damaged", "voice-whisper-custom-missing"].includes(code);
   if (key && modelFix) toast(t(key), { label: t("whisperModelsTitle"), onClick: () => openWhisperModels() });
   else if (key) toast(t(key)); else errToast(code);
 }

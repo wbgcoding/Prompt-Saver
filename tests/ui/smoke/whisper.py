@@ -54,7 +54,7 @@ def run(browser, tmp):
     document.getElementById('confirm-ok').click();
     await until(() => card('small') && card('small').querySelector('.whisper-progress'), 60);
     if (!card('small') || !card('small').querySelector('.whisper-progress')) errs.push('bwh03: no progress row on the downloading card');
-    if (!btn('base').disabled || !btn('turbo').disabled) errs.push('bwh03: the other downloads stay enabled while one runs');
+    if (btn('base').disabled || btn('turbo').disabled) errs.push('bwh03: the other downloads should stay enabled while one runs, they join the line');
     window.__FIRE__('whisper-download-progress', { model: 'small', done: 95042744, total: 190085487 });
     await sleep(60);
     const bar = card('small').querySelector('[role="progressbar"]');
@@ -302,5 +302,142 @@ def run(browser, tmp):
     if (!document.getElementById('whisper-host-bar').classList.contains('hidden') || !document.getElementById('whisper-host-legend').classList.contains('hidden')) errs.push('bwh13: a bar shows without a reading');
     if (document.getElementById('whisper-host-name').textContent !== core.t('whisperPcName')) errs.push('bwh13: the panel is not named after the PC: ' + document.getElementById('whisper-host-name').textContent);
     if (!/16/.test(document.getElementById('whisper-host-used').textContent)) errs.push('bwh13: the installed memory is missing: ' + document.getElementById('whisper-host-used').textContent);
+    """)
+    # The download line: one model runs, the others wait with their place, "download all" asks once and queues every
+    # missing model, "cancel all" empties the line.
+    line = ("<script>window.__WHISPER_GATE__ = [];"
+            "window.__WHISPER_QUEUE__ = { current: 'small', queued: ['base', 'turbo'] };"
+            "window.__WHISPER_GATE__.push({ model: 'small', finish() {}, reject() { window.__WHISPER_QUEUE__.current = null; } });</script>\n")
+    failed += ar_probe('bwh14', 'whisper models: a running and two waiting downloads render, cancel all empties the line', 'index', '880x600', line, open_manager + r"""
+    await until(() => card('small') && card('small').querySelector('.whisper-progress'), 80);
+    if (!card('small') || !card('small').querySelector('.whisper-progress')) errs.push('bwh14: NOT_MEASURED: the running card has no progress row');
+    else {
+      const bar = card('small').querySelector('[role="progressbar"]');
+      if (!bar || bar.getAttribute('aria-valuenow') === null) errs.push('bwh14: the progress bar has no value');
+    }
+    const waiting = (id) => card(id) && card(id).querySelector('.whisper-queued');
+    if (!waiting('base') || waiting('base').textContent !== core.t('whisperQueued').replace('{n}', '1')) errs.push('bwh14: base should wait at place 1: ' + (waiting('base') && waiting('base').textContent));
+    if (!waiting('turbo') || waiting('turbo').textContent !== core.t('whisperQueued').replace('{n}', '2')) errs.push('bwh14: turbo should wait at place 2: ' + (waiting('turbo') && waiting('turbo').textContent));
+    if (!btn('base') || btn('base').textContent !== core.t('cancel')) errs.push('bwh14: a waiting card has no cancel button');
+    if (card('small').querySelector('.whisper-card-actions button')) errs.push('bwh14: the running card shows a second action beside its progress row');
+    // The window asks for the line when it opens.
+    if (callsFor('whisper_queue_state').length < 1) errs.push('bwh14: the line was not read on open');
+    // One waiting model leaves the line, the others keep their place.
+    btn('base').click();
+    await until(() => !waiting('base'), 60);
+    const one = callsFor('cancel_whisper_download');
+    if (one.length !== 1 || one[0].model !== 'base') errs.push('bwh14: cancelling base should call cancel_whisper_download with its id: ' + JSON.stringify(one));
+    if (waiting('base')) errs.push('bwh14: the cancelled model still waits');
+    if (!waiting('turbo') || waiting('turbo').textContent !== core.t('whisperQueued').replace('{n}', '1')) errs.push('bwh14: turbo did not move up to place 1');
+    // The header offers cancel all while a line exists; it empties the line.
+    const all = [...document.querySelectorAll('#whisper-models-actions button')].find((b) => b.textContent === core.t('whisperCancelAll'));
+    if (!all) errs.push('bwh14: no cancel all button while a download runs');
+    else {
+      all.click();
+      await until(() => !document.querySelector('#whisper-models-body .whisper-progress') && !document.querySelector('#whisper-models-body .whisper-queued'), 80);
+      if (document.querySelector('#whisper-models-body .whisper-progress') || document.querySelector('#whisper-models-body .whisper-queued')) errs.push('bwh14: cancel all left a running or waiting card');
+      const calls = callsFor('cancel_whisper_download');
+      if (calls.length !== 2 || calls[1].model !== undefined) errs.push('bwh14: cancel all should call cancel_whisper_download without a model: ' + JSON.stringify(calls));
+      if (btn('small') && btn('small').textContent !== core.t('whisperDownload')) errs.push('bwh14: the cancelled card did not return to a download button');
+    }
+    if ([...document.querySelectorAll('#whisper-models-actions button')].some((b) => b.textContent === core.t('whisperCancelAll'))) errs.push('bwh14: cancel all stays after the line is empty');
+    """)
+    failed += ar_probe('bwh15', 'whisper models: download all asks once, queues every missing model and shows the total size', 'index', '880x600',
+                       "<script>window.__WHISPER_GATE__ = []; window.__WHISPER_HAVE__ = ['base'];</script>\n", open_manager + r"""
+    const allBtn = () => [...document.querySelectorAll('#whisper-models-actions button')].find((b) => b.textContent.startsWith(core.t('whisperDownloadAll').split('{')[0]));
+    if (!allBtn()) errs.push('bwh15: NOT_MEASURED: no download all button');
+    else {
+      // Six models are missing: 190 + 574 + 874 + 1625 + 1081 + 3095 MB = 7.4 GB.
+      if (!/7[.,]4 GB/.test(allBtn().textContent)) errs.push('bwh15: the button does not show the 7.4 GB total: ' + allBtn().textContent);
+      allBtn().click();
+      await until(() => !document.getElementById('confirm-modal').classList.contains('hidden'), 60);
+      const msg = document.getElementById('confirm-modal').textContent;
+      if (!/6/.test(msg) || !/7[.,]4 GB/.test(msg)) errs.push('bwh15: the consent text names neither the count nor the size: ' + msg);
+      document.getElementById('confirm-ok').click();
+      await until(() => callsFor('queue_whisper_downloads').length === 1, 60);
+      const grant = callsFor('grant_whisper_download_consent');
+      const queued = callsFor('queue_whisper_downloads');
+      if (grant.length !== 1 || grant[0].models.length !== 6) errs.push('bwh15: one consent should cover the six models: ' + JSON.stringify(grant));
+      if (queued.length !== 1 || queued[0].models.length !== 6 || queued[0].models.includes('base')) errs.push('bwh15: the queue call should list the six missing models: ' + JSON.stringify(queued));
+      await until(() => card('turbo') && card('turbo').querySelector('.whisper-queued') && card('small').querySelector('.whisper-progress'), 80);
+      // The first of the list runs (small), the five others wait at places 1 to 5.
+      if (!card('small').querySelector('.whisper-progress')) errs.push('bwh15: the first model of the list does not run');
+      const places = ['turbo', 'turbo-q8', 'turbo-f16', 'large-q5', 'large-f16'].map((id) => card(id).querySelector('.whisper-queued') && card(id).querySelector('.whisper-queued').textContent);
+      if (places.some((p) => !p)) errs.push('bwh15: not every other model waits: ' + places.join(' | '));
+      if (allBtn()) errs.push('bwh15: download all stays after every model is queued');
+    }
+    """)
+    # A single download also asks for consent and joins the line.
+    failed += ar_probe('bwh16', 'whisper models: one download joins a running line behind the other', 'index', '880x600',
+                       "<script>window.__WHISPER_GATE__ = [];</script>\n", open_manager + r"""
+    btn('base').click();
+    await until(() => !document.getElementById('confirm-modal').classList.contains('hidden'), 60);
+    document.getElementById('confirm-ok').click();
+    await until(() => card('base') && card('base').querySelector('.whisper-progress'), 60);
+    btn('small').click();
+    await until(() => !document.getElementById('confirm-modal').classList.contains('hidden'), 60);
+    document.getElementById('confirm-ok').click();
+    await until(() => card('small') && card('small').querySelector('.whisper-queued'), 60);
+    if (!card('small').querySelector('.whisper-queued')) errs.push('bwh16: the second download does not wait behind the first');
+    const q = callsFor('queue_whisper_downloads');
+    if (q.length !== 2 || q[0].models.join() !== 'base' || q[1].models.join() !== 'small') errs.push('bwh16: expected two single-model queue calls: ' + JSON.stringify(q));
+    // The first one ends: it is on disk, the second starts.
+    window.__WHISPER_GATE__.shift().finish();
+    await until(() => card('small') && card('small').querySelector('.whisper-progress'), 80);
+    await until(() => card('base') && btn('base').textContent !== core.t('whisperDownload'), 80);
+    if (!card('small').querySelector('.whisper-progress')) errs.push('bwh16: the waiting model did not start after the first ended');
+    if (card('base').querySelector('.whisper-progress') || btn('base').textContent === core.t('whisperDownload')) errs.push('bwh16: the finished model is not on disk');
+    """)
+    # Own model files: listed with the others, picked through the file dialog, removed after a confirmation.
+    own = ("<script>window.__WHISPER_HAVE__ = ['small'];"
+           "window.__WHISPER_CUSTOM__ = [ { id: 'custom:00000001', path: 'D:\\\\models\\\\my-ggml.bin', name: 'my-ggml', bytes: 1624555275 },"
+           " { id: 'custom:00000002', path: 'D:\\\\models\\\\gone.bin', name: 'gone', bytes: 1000000000, missing: true } ];</script>\n")
+    own_manager = open_manager.replace('.length === 7', '.length === 9')
+    failed += ar_probe('bwh17', 'whisper models: own model files show as cards with use and remove, a missing file says so', 'index', '880x600', own, own_manager + r"""
+    const mine = card('custom:00000001');
+    const gone = card('custom:00000002');
+    if (!mine || !gone) errs.push('bwh17: NOT_MEASURED: the own model cards are missing');
+    else {
+      if (mine.querySelector('.whisper-card-name').textContent !== 'my-ggml') errs.push('bwh17: the card is not named after the file: ' + mine.querySelector('.whisper-card-name').textContent);
+      if (!/1[.,]6 GB/.test(mine.querySelector('.lang-row-sub').textContent)) errs.push('bwh17: the size is missing: ' + mine.querySelector('.lang-row-sub').textContent);
+      if (mine.querySelector('.whisper-card-link')) errs.push('bwh17: an own model offers a download page');
+      if (mine.querySelector('.whisper-card-file').textContent !== 'D:\\models\\my-ggml.bin') errs.push('bwh17: the path is not shown: ' + mine.querySelector('.whisper-card-file').textContent);
+      const labels = [...mine.querySelectorAll('.whisper-card-actions button')].map((b) => b.textContent);
+      if (labels.join('|') !== core.t('whisperUse') + '|' + core.t('whisperRemove')) errs.push('bwh17: the own card actions are ' + labels.join('|'));
+      if (!gone.textContent.includes(core.t('whisperCustomMissing'))) errs.push('bwh17: the missing file is not announced');
+      const goneLabels = [...gone.querySelectorAll('.whisper-card-actions button')].map((b) => b.textContent);
+      if (goneLabels.join('|') !== core.t('whisperRemove')) errs.push('bwh17: a missing file should offer remove only: ' + goneLabels.join('|'));
+      // Use: the own model becomes the chosen one.
+      mine.querySelector('.whisper-card-actions button').click();
+      await until(() => card('custom:00000001') && card('custom:00000001').classList.contains('is-active'), 60);
+      if (core.settings.ui_texts.whisperModel !== 'custom:00000001') errs.push('bwh17: use did not save the own model: ' + core.settings.ui_texts.whisperModel);
+      // Remove: after the confirmation the command runs with the id and the card goes.
+      btn('custom:00000002', 0).click();
+      await until(() => !document.getElementById('confirm-modal').classList.contains('hidden'), 60);
+      if (!document.getElementById('confirm-modal').textContent.includes('gone')) errs.push('bwh17: the confirmation does not name the model');
+      document.getElementById('confirm-ok').click();
+      await until(() => !card('custom:00000002'), 80);
+      const rm = callsFor('remove_whisper_custom_model');
+      if (rm.length !== 1 || rm[0].id !== 'custom:00000002') errs.push('bwh17: remove_whisper_custom_model should run once with the id: ' + JSON.stringify(rm));
+      if (card('custom:00000002')) errs.push('bwh17: the removed card stays');
+    }
+    """)
+    failed += ar_probe('bwh18', 'whisper models: adding an own file goes through the file dialog, a refused file is named with the reason', 'index', '880x600',
+                       "<script>window.__PICK_FILE_PATH__ = 'D:\\\\models\\\\new-model.bin';</script>\n", open_manager + r"""
+    const add = () => [...document.querySelectorAll('#whisper-models-actions button')].find((b) => b.textContent === core.t('whisperAddCustom'));
+    if (!add()) errs.push('bwh18: NOT_MEASURED: no add button');
+    else {
+      add().click();
+      await until(() => card('custom:00000001'), 80);
+      if (!card('custom:00000001') || card('custom:00000001').querySelector('.whisper-card-name').textContent !== 'new-model') errs.push('bwh18: the added file has no card');
+      const sent = callsFor('add_whisper_custom_models');
+      if (sent.length !== 1 || sent[0].paths.join() !== 'D:\\models\\new-model.bin') errs.push('bwh18: the picked path did not reach the command: ' + JSON.stringify(sent));
+      window.__PICK_FILE_PATH__ = 'D:\\models\\notes.txt';
+      add().click();
+      await until(() => core.toastEl.classList.contains('show') && core.toastEl.textContent.includes('notes.txt'), 80);
+      const text = core.toastEl.textContent;
+      if (!text.includes('notes.txt') || !text.includes(core.errText('whisper-custom-not-ggml'))) errs.push('bwh18: the refusal does not name the file and the reason: ' + text);
+      if (document.querySelectorAll('#whisper-models-body .whisper-card').length !== 8) errs.push('bwh18: a refused file added a card');
+    }
     """)
     return failed
