@@ -144,9 +144,10 @@ const NO_SEARCH_HIT = { score: 0, fuzzy: false, entryIndex: 0 };
 export function libraryRowScore(p) {
   if (p.secret && libIndexedScores && libIndexRequest?.floor != null) {
     // Only part of the index answer is in: a confidential prompt joins the list once it ranks
-    // above every hit still to come, and is counted either way.
+    // above every hit still to come (a starred one at once, as the full list floats it to the top),
+    // and is counted either way.
     const own = libSearchScore(p);
-    return own.score > libIndexRequest.floor ? own : NO_SEARCH_HIT;
+    return own.score > libIndexRequest.floor || (p.favorite && own.score > 0) ? own : NO_SEARCH_HIT;
   }
   if (!libIndexedScores || p.secret) return libSearchScore(p);
   const hit = libIndexedScores.get(p.id);

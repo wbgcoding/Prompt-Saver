@@ -366,6 +366,7 @@ async function main() {
   check("a prompt below the loaded page has no hit yet", api.libraryRowScore({ id: "h3" }).score, 0);
   check("a secret prompt ranking above the last loaded hit joins", api.libraryRowScore({ id: "sec", name: "a", secret: true }).score, 360);
   check("a secret prompt ranking at or below it waits for its page", api.libraryRowScore({ id: "sec2", text: "a", secret: true }).score, 0);
+  check("a starred secret prompt at or below it joins at once", api.libraryRowScore({ id: "sec3", text: "a", secret: true, favorite: true }).score > 0, true);
   check("rendering again reuses the paged answer", api.prepareIndexedSearch(false, { favorites: ["fav"] }), true);
   check("another starred set asks again", api.prepareIndexedSearch(false, { favorites: [] }), false);
   pcalls[1].resolve({ hits: [{ id: "h1", score: 300, fuzzy: false, entryIndex: 0 }], total: 4, wanted: [] });
