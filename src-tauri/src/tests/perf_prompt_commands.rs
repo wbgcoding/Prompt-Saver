@@ -16,11 +16,12 @@ fn ms(since: Instant) -> f64 {
 struct Rec {
     phases: RefCell<Vec<(String, f64)>>,
     start: Instant,
+    paused: std::cell::Cell<f64>,
 }
 
 impl Rec {
     fn new() -> Self {
-        Rec { phases: RefCell::new(Vec::new()), start: Instant::now() }
+        Rec { phases: RefCell::new(Vec::new()), start: Instant::now(), paused: std::cell::Cell::new(0.0) }
     }
 
     fn t<T>(&self, label: &str, f: impl FnOnce() -> T) -> T {
@@ -30,8 +31,15 @@ impl Rec {
         v
     }
 
+    // A wait that is not part of the command (the app's commands are seconds apart).
+    fn pause(&self, millis: u64) {
+        let s = Instant::now();
+        std::thread::sleep(Duration::from_millis(millis));
+        self.paused.set(self.paused.get() + ms(s));
+    }
+
     fn report(&self, command: &str) -> f64 {
-        let wall = ms(self.start);
+        let wall = ms(self.start) - self.paused.get();
         let phases = self.phases.borrow();
         let sum: f64 = phases.iter().map(|(_, v)| v).sum();
         println!("PERF574 {command}: wall {wall:.1} ms (phases {sum:.1} ms, rest {:.1} ms)", wall - sum);
@@ -130,6 +138,8 @@ fn bench_narrow(rec: &Rec, dir: &Path, store: &Store, allowed: &RefCell<std::col
         n
     });
     rec.t("rows: hand the connection to the background close", || close_in_background(conn));
+    // Commands in the app are seconds apart: let the close finish before the next one is timed.
+    rec.pause(250);
     true
 }
 
