@@ -261,6 +261,7 @@ export default {
     errWhisperCustomMissing: "Het modelbestand is niet gevonden.",
     errWhisperCustomNotGgml: "Dit bestand is geen Whisper-model in ggml-indeling.",
     errWhisperCustomTooSmall: "Dit bestand is te klein voor een Whisper-model.",
+    errWhisperCustomTooMany: "De lijst is vol (64 modellen). Verwijder er eerst een.",
     voiceWhisperCustomMissing: "Het gekozen modelbestand ontbreekt. Kies een ander model onder Whisper-modellen.",
     whisperDisk: "Modellen nemen {size} in op de schijf",
     whisperVramUsed: "{used} van {total} GB in gebruik",

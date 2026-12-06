@@ -11,6 +11,13 @@ fn registry_guard() -> std::sync::MutexGuard<'static, ()> {
     REGISTRY_LOCK.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+// The checks below compare source text; a checkout with Windows line endings must read the same.
+macro_rules! source {
+    ($path:literal) => {
+        include_str!($path).replace("\r\n", "\n")
+    };
+}
+
 const MAGIC: [u8; 4] = [0x6c, 0x6d, 0x67, 0x67];
 const MB: u64 = 1 << 20;
 
@@ -144,7 +151,33 @@ fn the_list_is_capped() {
     let result = add_models(&mut list, &paths, &|p| many.iter().find(|m| m.path == p).cloned().ok_or_else(|| "x".to_string()));
     assert_eq!(list.len(), 64);
     assert_eq!(result.rejected.len(), 36);
+    // A full list says so, not "unknown".
+    assert!(result.rejected.iter().all(|r| r.error == WHISPER_ERR_CUSTOM_TOO_MANY));
     let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn files_are_checked_in_one_pass_before_any_list_edit() {
+    let dir = scratch_dir("custom", "precheck");
+    let good = make_file(&dir, "good.bin", &MAGIC, 3 * MB);
+    let bad = make_file(&dir, "bad.bin", b"GGUF", 3 * MB);
+    let paths = vec![good.clone(), bad.clone()];
+    let checked = check_all(&paths, &validate_file);
+    assert_eq!(checked.len(), 2);
+    // The merge only reads the verdicts: the refusal still reaches the caller, the good file is added.
+    let mut list = Vec::new();
+    let result = add_models(&mut list, &paths, &|p| checked.get(p).cloned().unwrap());
+    assert_eq!(result.added.len(), 1);
+    assert_eq!(result.rejected, vec![Rejected { path: bad, error: WHISPER_ERR_CUSTOM_NOT_GGML.to_string() }]);
+    assert_eq!(list.len(), 1);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_full_list_error_has_its_text_in_the_ui() {
+    assert_eq!(WHISPER_ERR_CUSTOM_TOO_MANY, "whisper-custom-too-many");
+    let errors = source!("../../../ui/errors.js");
+    assert!(errors.contains("\"whisper-custom-too-many\": \"errWhisperCustomTooMany\""));
 }
 
 #[test]

@@ -261,6 +261,7 @@ export default {
     errWhisperCustomMissing: "Model dosyası bulunamadı.",
     errWhisperCustomNotGgml: "Bu dosya ggml biçiminde bir Whisper modeli değil.",
     errWhisperCustomTooSmall: "Bu dosya bir Whisper modeli olmak için çok küçük.",
+    errWhisperCustomTooMany: "Liste dolu (64 model). Önce birini kaldırın.",
     voiceWhisperCustomMissing: "Seçtiğin model dosyası bulunamadı. Whisper modelleri bölümünden başka bir model seç.",
     whisperDisk: "Modeller diskte {size} yer kaplıyor",
     whisperVramUsed: "{used} / {total} GB kullanımda",

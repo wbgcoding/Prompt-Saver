@@ -194,6 +194,7 @@ export const ERROR_MSG_KEYS = {
   "whisper-custom-missing": "errWhisperCustomMissing",
   "whisper-custom-not-ggml": "errWhisperCustomNotGgml",
   "whisper-custom-too-small": "errWhisperCustomTooSmall",
+  "whisper-custom-too-many": "errWhisperCustomTooMany",
   "demo-mode-multiple-instances": "errDemoRunning",
   "demo-folder-foreign": "errDemoForeign",
   "demo-switch-failed": "errDemoOther",

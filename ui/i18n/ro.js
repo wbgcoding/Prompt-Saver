@@ -261,6 +261,7 @@ export default {
     errWhisperCustomMissing: "Fișierul modelului nu a fost găsit.",
     errWhisperCustomNotGgml: "Acest fișier nu este un model Whisper în format ggml.",
     errWhisperCustomTooSmall: "Acest fișier este prea mic pentru a fi un model Whisper.",
+    errWhisperCustomTooMany: "Lista este plină (64 de modele). Elimină mai întâi unul.",
     voiceWhisperCustomMissing: "Fișierul modelului ales lipsește. Alege alt model la Modele Whisper.",
     whisperDisk: "Modelele ocupă {size} pe disc",
     whisperVramUsed: "{used} din {total} GB utilizați",

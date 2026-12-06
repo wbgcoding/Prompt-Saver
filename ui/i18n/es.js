@@ -261,6 +261,7 @@ export default {
     errWhisperCustomMissing: "No se encontró el archivo del modelo.",
     errWhisperCustomNotGgml: "Este archivo no es un modelo de Whisper en formato ggml.",
     errWhisperCustomTooSmall: "Este archivo es demasiado pequeño para ser un modelo de Whisper.",
+    errWhisperCustomTooMany: "La lista está llena (64 modelos). Quita uno primero.",
     voiceWhisperCustomMissing: "Falta el archivo del modelo que elegiste. Elige otro modelo en Modelos de Whisper.",
     whisperDisk: "Los modelos ocupan {size} en el disco",
     whisperVramUsed: "{used} de {total} GB en uso",

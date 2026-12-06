@@ -261,6 +261,7 @@ export default {
     errWhisperCustomMissing: "找不到模型文件。",
     errWhisperCustomNotGgml: "此文件不是 ggml 格式的 Whisper 模型。",
     errWhisperCustomTooSmall: "此文件太小，不可能是 Whisper 模型。",
+    errWhisperCustomTooMany: "列表已满（64 个模型）。请先移除一个。",
     voiceWhisperCustomMissing: "你选择的模型文件不存在。请在 Whisper 模型中选择其他模型。",
     whisperDisk: "模型在磁盘上占用 {size}",
     whisperVramUsed: "已用 {used} / {total} GB",

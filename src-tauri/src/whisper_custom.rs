@@ -26,6 +26,8 @@ pub(crate) const WHISPER_ERR_CUSTOM_NOT_LOCAL: &str = "whisper-custom-not-local"
 pub(crate) const WHISPER_ERR_CUSTOM_MISSING: &str = "whisper-custom-missing";
 pub(crate) const WHISPER_ERR_CUSTOM_NOT_GGML: &str = "whisper-custom-not-ggml";
 pub(crate) const WHISPER_ERR_CUSTOM_TOO_SMALL: &str = "whisper-custom-too-small";
+// The list already holds the most models it takes.
+pub(crate) const WHISPER_ERR_CUSTOM_TOO_MANY: &str = "whisper-custom-too-many";
 // A dictation start with a custom model whose file is gone.
 pub(crate) const VOICE_ERR_CUSTOM_MISSING: &str = "voice-whisper-custom-missing";
 
@@ -124,7 +126,7 @@ pub(crate) fn add_models(
                     continue;
                 }
                 if list.len() >= MAX_MODELS {
-                    result.rejected.push(Rejected { path: path.clone(), error: WHISPER_ERR_UNKNOWN.to_string() });
+                    result.rejected.push(Rejected { path: path.clone(), error: WHISPER_ERR_CUSTOM_TOO_MANY.to_string() });
                     continue;
                 }
                 list.push(model.clone());
@@ -134,6 +136,15 @@ pub(crate) fn add_models(
         }
     }
     result
+}
+
+// The verdict of `validate` for every path, read once and without any lock held: the file
+// checks touch the disk (a stalled drive must not hold up the store).
+pub(crate) fn check_all(
+    paths: &[String],
+    validate: &dyn Fn(&str) -> Result<CustomModel, String>,
+) -> HashMap<String, Result<CustomModel, String>> {
+    paths.iter().map(|p| (p.clone(), validate(p))).collect()
 }
 
 // Forgets a model: the list entry goes, the file is never touched. False when it was not there.
@@ -274,9 +285,15 @@ pub(crate) fn add_whisper_custom_models(
     state: State<'_, Db>,
     paths: Vec<String>,
 ) -> Result<AddResult, String> {
+    if paths.len() > MAX_MODELS {
+        return Err(WHISPER_ERR_CUSTOM_TOO_MANY.to_string());
+    }
+    // Every file is read before the store is locked; under the lock the list only merges.
+    let checked = check_all(&paths, &validate_file);
+    let verdict = |path: &str| checked.get(path).cloned().unwrap_or_else(|| Err(WHISPER_ERR_UNKNOWN.to_string()));
     let mut result = AddResult::default();
     store_list(&app, &state, |list| {
-        result = add_models(list, &paths, &validate_file);
+        result = add_models(list, &paths, &verdict);
         !result.added.is_empty()
     })?;
     Ok(result)

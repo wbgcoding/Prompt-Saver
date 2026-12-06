@@ -261,6 +261,7 @@ export default {
     errWhisperCustomMissing: "モデルファイルが見つかりません。",
     errWhisperCustomNotGgml: "このファイルは ggml 形式の Whisper モデルではありません。",
     errWhisperCustomTooSmall: "このファイルは小さすぎて Whisper モデルではありません。",
+    errWhisperCustomTooMany: "リストがいっぱいです（64 モデル）。先に 1 つ削除してください。",
     voiceWhisperCustomMissing: "選んだモデルファイルが見つかりません。Whisper モデルで別のモデルを選んでください。",
     whisperDisk: "モデルがディスクで使用中：{size}",
     whisperVramUsed: "{used} / {total} GB 使用中",
