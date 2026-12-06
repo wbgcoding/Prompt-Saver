@@ -218,7 +218,7 @@ fn perf_store_row_stages() {
 // A varied corpus (a 30,000-word vocabulary with a skewed pick, 90 to 150 words per text, one
 // prompt in a thousand with a ~400 KB picture) because the repeated 19-word corpus above makes
 // the search index and the payload look far smaller than a real library does.
-// PS_BENCH_ROWS_100K overrides the row count (default 100,000).
+// PS_BENCH_ROWS_100K overrides the row count (the default is one hundred thousand).
 
 fn bench_rows_100k() -> usize {
     std::env::var("PS_BENCH_ROWS_100K").ok().and_then(|v| v.parse().ok()).unwrap_or(100_000)
