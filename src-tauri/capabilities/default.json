@@ -194,6 +194,7 @@
     "allow-queue-whisper-downloads",
     "allow-whisper-queue-state",
     "allow-whisper-gpu-snapshot",
+    "allow-whisper-host-snapshot",
     "allow-add-whisper-custom-models",
     "allow-remove-whisper-custom-model",
     "allow-delete-whisper-model",

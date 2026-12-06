@@ -260,6 +260,7 @@ mod whisper_eval;
 #[cfg(feature = "whisper")]
 mod whisper_gpu;
 mod whisper_custom;
+mod whisper_host;
 mod whisper_queue;
 mod whisper_vram;
 

@@ -42,6 +42,24 @@ for (let i = 0; i < 40; i++) {
 }
 await sleep(300);
 """
+# A graphics card with 8 GiB: three big programs, two small ones, and the model either not loaded
+# (hatched "would use" segment) or loaded (inside this app's own entry). The processor and main
+# memory get the same: 16 GiB, five programs, the model needing 1.2 GiB.
+GIB_DECL = "const G = 1073741824; "
+GPU_FAKE = (
+    "window.__WHISPER_SNAPSHOT__ = { adapter: 'NVIDIA GeForce RTX 3060', total_bytes: 8 * G, used_bytes: 5.5 * G, "
+    "model_bytes: { small: 0.6 * G, turbo: 1.7 * G }, loaded_model: LOADED, other_bytes: 0.1 * G, "
+    "top: [ { name: 'Browser', bytes: 1.6 * G }, { name: 'Game', bytes: 2.0 * G }, { name: 'Explorer', bytes: 0.3 * G }, { name: 'Prompt Saver', bytes: OWN } ] }; "
+)
+HOST_FAKE = (
+    "window.__WHISPER_HOST__ = { cpu_name: 'AMD Ryzen 7 5800X 8-Core Processor', cpu_load_pct: 23, ram_total_bytes: 16 * G, ram_used_bytes: 9 * G, "
+    "model_ram_bytes: { small: 1.2 * G, turbo: 2.6 * G }, loaded_model: LOADED, ram_other_bytes: 0.3 * G, "
+    "ram_top: [ { name: 'Browser', bytes: 3 * G }, { name: 'Game', bytes: 2.5 * G }, { name: 'Editor', bytes: 1 * G }, { name: 'Chat', bytes: 0.8 * G }, { name: 'Prompt Saver', bytes: RAMOWN } ] }; "
+)
+HOST_COLD = HOST_FAKE.replace("LOADED", "null").replace("RAMOWN", "0.4 * G")
+HOST_WARM = HOST_FAKE.replace("LOADED", "'small'").replace("RAMOWN", "1.6 * G")
+GPU_COLD = GIB_DECL + GPU_FAKE.replace("LOADED", "null").replace("OWN", "0.2 * G") + HOST_COLD
+GPU_WARM = GIB_DECL + GPU_FAKE.replace("LOADED", "'small'").replace("OWN", "0.8 * G") + HOST_WARM
 OPEN_WHISPER = (
     "$('gear').click(); await sleep(300); $('expert-open').click(); await sleep(400); "
     "const find = () => document.querySelector(\".expert-action[data-action='whisper-models-open']\"); let wb = find(); "
@@ -148,8 +166,10 @@ ACTS = {
     # and the Whisper model manager: nothing downloaded yet, then one model installed and another
     # coming in (the download is held open so the progress row is on screen).
     "expert_dictation": "const core = await import('./core.js'); core.settings.ui_flags.voice = true; core.settings.ui_texts = { ...core.settings.ui_texts, voiceEngine: 'whisper' }; $('gear').click(); await sleep(300); $('expert-open').click(); await sleep(400); const find = () => document.querySelector(\".expert-action[data-action='whisper-models-open']\"); let wb = find(); for (const tab of document.querySelectorAll('#expert-tabs-bar .expert-tab')) { if (wb) break; tab.click(); await sleep(150); wb = find(); } document.querySelector('[data-setting-row=\"voice\"]').closest('.expert-group').scrollIntoView({ block: 'start' }); await sleep(200);",
-    "whisper_models": "SETTINGS.ui_flags.voice = true; " + OPEN_WHISPER,
-    "whisper_models_dl": "SETTINGS.ui_flags.voice = true; window.__WHISPER_HAVE__ = ['small']; window.__WHISPER_GATE__ = []; " + OPEN_WHISPER + " [...document.querySelectorAll('#whisper-models-body .whisper-card')].find((c) => c.dataset.model === 'turbo').querySelector('button').click(); await sleep(300); $('confirm-ok').click(); await sleep(500);",
+    "whisper_models": "SETTINGS.ui_flags.voice = true; window.__WHISPER_HAVE__ = ['small']; " + GPU_COLD + OPEN_WHISPER,
+    "whisper_models_loaded": "SETTINGS.ui_flags.voice = true; window.__WHISPER_HAVE__ = ['small']; " + GPU_WARM + OPEN_WHISPER,
+    "whisper_models_nogpu": "SETTINGS.ui_flags.voice = true; " + GIB_DECL + "window.__WHISPER_SNAPSHOT__ = {}; " + HOST_COLD + OPEN_WHISPER,
+    "whisper_models_dl": "SETTINGS.ui_flags.voice = true; window.__WHISPER_HAVE__ = ['small']; window.__WHISPER_GATE__ = []; " + GPU_WARM + OPEN_WHISPER + " [...document.querySelectorAll('#whisper-models-body .whisper-card')].find((c) => c.dataset.model === 'turbo').querySelector('button').click(); await sleep(300); $('confirm-ok').click(); await sleep(500);",
     "whisper_models_nocpu": "SETTINGS.ui_flags.voice = true; window.__WHISPER_SUPPORTED__ = false; " + OPEN_WHISPER,
     "expert_system": "$('gear').click(); await sleep(300); $('expert-open').click(); await sleep(400); [...document.querySelectorAll('#expert-tabs-bar .expert-tab')].at(-1).click(); await sleep(300); $('expert-flags').scrollTop = 1e6; await sleep(200);",
     "themeedit": "$('gear').click(); await sleep(300); const tsel = $('theme-select'); tsel.value = '__theme-editor'; tsel.dispatchEvent(new Event('change', { bubbles: true })); await sleep(500);",

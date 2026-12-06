@@ -1297,8 +1297,32 @@
           </svg>
         </button>
       </div>
-      <p id="whisper-models-pc" class="modal-hint whisper-pc"></p>
-      <p id="whisper-models-cpu" class="modal-hint whisper-cpu hidden"></p>
+      <div class="whisper-head">
+        <p id="whisper-models-disk" class="modal-hint whisper-pc"></p>
+        <p id="whisper-models-cpu" class="modal-hint whisper-cpu hidden"></p>
+        <div class="whisper-panels">
+          <section id="whisper-host" class="whisper-gpu whisper-host">
+            <div class="whisper-gpu-top">
+              <span id="whisper-host-name" class="whisper-gpu-name"></span>
+              <span id="whisper-host-load" class="whisper-host-load"></span>
+            </div>
+            <p id="whisper-host-used" class="modal-hint whisper-gpu-used"></p>
+            <div id="whisper-host-bar" class="whisper-vram-bar" role="img"></div>
+            <div id="whisper-host-legend" class="whisper-vram-legend"></div>
+          </section>
+          <section id="whisper-gpu" class="whisper-gpu">
+            <div class="whisper-gpu-top">
+              <span id="whisper-gpu-name" class="whisper-gpu-name"></span>
+              <div id="whisper-gpu-switch" class="whisper-gpu-switch"></div>
+            </div>
+            <p id="whisper-gpu-used" class="modal-hint whisper-gpu-used"></p>
+            <div id="whisper-gpu-bar" class="whisper-vram-bar" role="img"></div>
+            <div id="whisper-gpu-legend" class="whisper-vram-legend"></div>
+            <p id="whisper-gpu-note" class="modal-hint whisper-gpu-note hidden"></p>
+          </section>
+        </div>
+      </div>
+      <div id="whisper-models-actions" class="whisper-actions"></div>
       <div id="whisper-models-body" class="clip-list"></div>
     </div>
   </div>

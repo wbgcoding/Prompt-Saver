@@ -923,6 +923,39 @@ input[type="password"]::-ms-clear { display: none; }
 #whisper-models-modal .modal { width: min(48rem, 95vw); }
 .whisper-pc { margin: 0 0 6px; }
 .whisper-cpu { margin: 0 0 6px; color: var(--danger); }
+.whisper-head { display: flex; flex-direction: column; gap: 4px; }
+.whisper-head .whisper-pc { margin: 0; }
+/* The graphics memory panel: the card's name and switch, the bar, and the figures under it. */
+.whisper-gpu { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.whisper-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 10px; align-items: start; }
+.whisper-panels .whisper-gpu { margin-top: 0; min-width: 0; }
+/* Name on the first line, the switch or the processor figures on the second, so both panels share one rhythm. */
+.whisper-gpu-top { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.whisper-gpu-name { max-width: 100%; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.whisper-host-load { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.whisper-host-load, .whisper-gpu-switch { display: flex; align-items: center; min-height: 28px; }
+.whisper-gpu-switch .switch-field { padding: 0; margin: 0; gap: 10px; }
+.whisper-gpu .whisper-gpu-used, .whisper-gpu .whisper-gpu-note { margin: 0; }
+.whisper-gpu-note { color: var(--danger); }
+.whisper-gpu-line { margin: 0; }
+.whisper-vram-bar { display: flex; gap: 1px; height: 14px; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; background: color-mix(in srgb, var(--fg) 6%, var(--surface)); }
+.vram-seg { flex: 0 0 auto; min-width: 2px; height: 100%; }
+.vram-seg.is-free { background: transparent; }
+.vram-model { background: var(--accent); }
+.vram-would { background: repeating-linear-gradient(135deg, var(--accent) 0 3px, color-mix(in srgb, var(--accent) 22%, transparent) 3px 6px); }
+.vram-o1 { background: color-mix(in srgb, var(--fg) 62%, transparent); }
+.vram-o2 { background: color-mix(in srgb, var(--fg) 42%, transparent); }
+.vram-o3 { background: color-mix(in srgb, var(--fg) 28%, transparent); }
+.vram-rest { background: color-mix(in srgb, var(--fg) 18%, transparent); }
+.whisper-vram-legend { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto auto; column-gap: 8px; row-gap: 3px; align-items: center; font-size: 0.85714286rem; }
+.vram-row { display: contents; }
+.vram-swatch { width: 10px; height: 10px; border-radius: 2px; border: 1px solid color-mix(in srgb, var(--fg) 30%, transparent); }
+.vram-swatch.is-free { background: transparent; }
+.vram-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); }
+.vram-num, .vram-unit { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+.vram-num { text-align: right; }
+.whisper-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.whisper-actions:empty { display: none; }
 .whisper-card { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
 .whisper-card.is-active { border-color: var(--accent); }
 .whisper-card-main { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -1240,6 +1273,12 @@ body.drag-over::after {
   .swatch.sel, .color-dot[aria-expanded="true"] { border-color: Highlight; outline: 2px solid Highlight; outline-offset: 1px; }
   .stat-bar-track, .whisper-progress-track { outline: 1px solid CanvasText; outline-offset: -1px; }
   .stat-bar-fill, .whisper-progress-fill { background: Highlight; }
+  .whisper-vram-bar { outline: 1px solid CanvasText; outline-offset: -1px; }
+  .vram-seg, .vram-swatch { forced-color-adjust: none; }
+  .vram-model { background: Highlight; }
+  .vram-would { background: repeating-linear-gradient(135deg, Highlight 0 3px, Canvas 3px 6px); }
+  .vram-o1, .vram-o2, .vram-o3, .vram-rest { background: GrayText; }
+  .vram-swatch { border-color: CanvasText; }
   .modal-rotate-auto.active, .row-acts.active { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
   .tile.file-missing { border-color: Mark; }
 }

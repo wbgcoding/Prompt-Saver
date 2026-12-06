@@ -997,6 +997,8 @@ const RESULTS = {
   },
   // The graphics memory picture: a probe sets window.__WHISPER_SNAPSHOT__ (every field optional).
   whisper_gpu_snapshot: () => ({ model_bytes: {}, ...(window.__WHISPER_SNAPSHOT__ || {}) }),
+  // The processor and main memory picture: a probe sets window.__WHISPER_HOST__ (every field optional).
+  whisper_host_snapshot: () => ({ model_ram_bytes: {}, ...(window.__WHISPER_HOST__ || {}) }),
   grant_whisper_download_consent: () => null,
   // The download line: one model at a time. A probe that sets window.__WHISPER_GATE__ holds each
   // download open until it resolves the gate entry, so the running and waiting states can be read.

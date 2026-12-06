@@ -43,7 +43,8 @@ def run(browser, tmp):
       const b = btn(id);
       if (!b || b.disabled) errs.push('bwh02: ' + id + ' should offer an enabled download button');
     }
-    if (!document.getElementById('whisper-models-pc').textContent.includes('8')) errs.push('bwh02: the PC line misses the core count: ' + document.getElementById('whisper-models-pc').textContent);
+    if (!document.getElementById('whisper-host-load').textContent.includes('8')) errs.push('bwh02: the processor line misses the core count: ' + document.getElementById('whisper-host-load').textContent);
+    if (!document.getElementById('whisper-host-used').textContent.includes('16')) errs.push('bwh02: the memory line misses the installed amount: ' + document.getElementById('whisper-host-used').textContent);
     if (!document.getElementById('whisper-models-cpu').classList.contains('hidden')) errs.push('bwh02: the AVX2 warning shows on a capable PC');
     """)
     failed += ar_probe('bwh03', 'whisper models: a download shows progress, then the model is in use and the engine is local', 'index', '880x600',
@@ -132,5 +133,174 @@ def run(browser, tmp):
       if (lines(el) !== 1) errs.push('bwh07: the large-f16 sub line wraps onto ' + lines(el) + ' lines (box ' + Math.round(el.getBoundingClientRect().width) + ' px in a ' + innerWidth + ' px viewport)');
       else if (natural * 1.15 > box) errs.push('bwh07: the large-f16 sub line fits with less than 15 % to spare (text ' + Math.round(natural) + ' px in a ' + Math.round(box) + ' px box)');
     }
+    """)
+    # The graphics memory picture in the header: one fake snapshot (model not loaded, three big programs,
+    # a few small ones, free rest), read in both languages and both themes.
+    snapshot = ("<script>window.__WHISPER_HAVE__ = ['small'];"
+                "const G = 1073741824;"
+                "window.__WHISPER_SNAPSHOT__ = { adapter: 'Test GPU 8 GB', total_bytes: 8 * G, used_bytes: 5.5 * G,"
+                " model_bytes: { small: 0.6 * G }, loaded_model: null, other_bytes: 0.1 * G,"
+                " top: [ { name: 'Browser', bytes: 1.6 * G }, { name: 'Game', bytes: 2.0 * G },"
+                " { name: 'Explorer', bytes: 0.3 * G }, { name: 'Editor', bytes: 0.2 * G } ] };"
+                "window.__WHISPER_HOST__ = { cpu_name: 'Test CPU 8-Core', cpu_load_pct: 23, ram_total_bytes: 16 * G, ram_used_bytes: 9 * G,"
+                " model_ram_bytes: { small: 1.2 * G }, loaded_model: null, ram_other_bytes: 0.3 * G,"
+                " ram_top: [ { name: 'Browser', bytes: 3 * G }, { name: 'Game', bytes: 2.5 * G }, { name: 'Editor', bytes: 1 * G },"
+                " { name: 'Chat', bytes: 0.8 * G }, { name: 'Mail', bytes: 0.4 * G } ] };</script>\n")
+    failed += ar_probe('bwh08', 'whisper models: the graphics memory bar and legend, figures in one right-aligned column, light+dark, DE+EN',
+                       'index', '880x600', LANG_PRELOADS + snapshot, r"""
+    await bootReady();
+    const core = await import('./core.js');
+    const modal = () => document.getElementById('whisper-models-modal');
+    const root = document.documentElement;
+    const surfaces = {};
+    for (const lang of ['de', 'en']) {
+      for (const theme of ['light', 'dark']) {
+        const tag = 'bwh08 ' + lang + '/' + theme + ': ';
+        await core.setLang(lang);
+        root.setAttribute('data-theme', theme);
+        surfaces[theme] = getComputedStyle(root).getPropertyValue('--surface').trim();
+        core.EXPERT_ACTIONS['whisper-models-open']();
+        await until(() => document.querySelectorAll('#whisper-models-body .whisper-card').length === 7 && document.querySelectorAll('#whisper-gpu-legend .vram-row').length > 0, 100);
+        const rows = [...document.querySelectorAll('#whisper-gpu-legend .vram-row')];
+        // Would-use model, the three named programs, the rest summed, free.
+        if (rows.length !== 6) { errs.push(tag + 'NOT_MEASURED: expected 6 legend rows, found ' + rows.length); }
+        else {
+          const names = rows.map((r) => r.querySelector('.vram-name').textContent);
+          const would = lang === 'de' ? /würde belegen/ : /would use/;
+          if (!would.test(names[0])) errs.push(tag + 'the first row is not the would-use model: ' + names[0]);
+          if (names[1] !== 'Game' || names[2] !== 'Browser' || names[3] !== 'Explorer') errs.push(tag + 'the named programs are not the three largest: ' + names.join(' | '));
+          if (names[4] !== core.t('whisperVramOthers')) errs.push(tag + 'the summed row is not labelled as other programs: ' + names[4]);
+          if (names[5] !== core.t('whisperVramFree')) errs.push(tag + 'the last row is not the free rest: ' + names[5]);
+          const nums = rows.map((r) => r.querySelector('.vram-num'));
+          const units = rows.map((r) => r.querySelector('.vram-unit'));
+          const right = nums.map((n) => Math.round(n.getBoundingClientRect().right * 10) / 10);
+          if (Math.max(...right) - Math.min(...right) > 0.6) errs.push(tag + 'the figures do not share one right edge: ' + right.join(', '));
+          const left = units.map((u) => Math.round(u.getBoundingClientRect().left * 10) / 10);
+          if (Math.max(...left) - Math.min(...left) > 0.6) errs.push(tag + 'the units do not share one left edge: ' + left.join(', '));
+          if (units.some((u) => u.textContent !== 'GB')) errs.push(tag + 'a unit column cell is not GB');
+          const dec = lang === 'de' ? ',' : '.';
+          if (nums.some((n) => !n.textContent.includes(dec))) errs.push(tag + 'the figures are not formatted for ' + lang + ': ' + nums.map((n) => n.textContent).join(' '));
+          if (getComputedStyle(nums[0]).fontVariantNumeric.indexOf('tabular-nums') < 0) errs.push(tag + 'the figures have no tabular digits');
+          if (nums[0].textContent !== (lang === 'de' ? '0,6' : '0.6')) errs.push(tag + 'the model figure is ' + nums[0].textContent);
+          if (nums[5].textContent !== (lang === 'de' ? '1,9' : '1.9')) errs.push(tag + 'the free figure is ' + nums[5].textContent);
+        }
+        const bar = document.getElementById('whisper-gpu-bar');
+        const segs = [...bar.querySelectorAll('.vram-seg')];
+        const would = bar.querySelector('.vram-would');
+        if (!would) errs.push(tag + 'the bar has no hatched model segment');
+        else {
+          if (getComputedStyle(would).backgroundImage.indexOf('repeating-linear-gradient') < 0) errs.push(tag + 'the model segment is not hatched');
+          const share = would.getBoundingClientRect().width / (bar.clientWidth || 1);
+          if (Math.abs(share - 0.075) > 0.02) errs.push(tag + 'the model segment is ' + Math.round(share * 1000) / 10 + ' % of the bar, expected about 7.5 %');
+        }
+        if (segs.length !== 6) errs.push(tag + 'the bar has ' + segs.length + ' segments, expected 6');
+        const sum = segs.reduce((s, e) => s + e.getBoundingClientRect().width, 0);
+        if (sum > bar.clientWidth + 1) errs.push(tag + 'the segments overflow the bar: ' + Math.round(sum) + ' of ' + bar.clientWidth + ' px');
+        if (bar.getAttribute('role') !== 'img' || !/Browser/.test(bar.getAttribute('aria-label') || '')) errs.push(tag + 'the bar has no descriptive aria-label: ' + bar.getAttribute('aria-label'));
+        const used = document.getElementById('whisper-gpu-used').textContent;
+        if (used !== core.t('whisperVramUsed').replace('{used}', lang === 'de' ? '5,5' : '5.5').replace('{total}', lang === 'de' ? '8,0' : '8.0')) errs.push(tag + 'the used line reads ' + used);
+        if (document.getElementById('whisper-gpu-name').textContent !== 'Test GPU 8 GB') errs.push(tag + 'the adapter name is missing');
+        if (!document.getElementById('whisper-gpu-note').classList.contains('hidden')) errs.push(tag + 'the no-room note shows although the model fits');
+        const sw = document.querySelector('#whisper-gpu-switch input.switch');
+        if (!sw) errs.push(tag + 'the graphics card switch is missing');
+        else {
+          const row = sw.closest('[data-setting-row]');
+          if (!row || !row.title) errs.push(tag + 'the switch has no tooltip');
+          if (row && row.textContent.trim() !== core.t('flagWhisperGpu')) errs.push(tag + 'the switch label is ' + row.textContent.trim());
+        }
+        // The panel and the cards stay inside the modal (nothing clipped sideways).
+        const box = document.querySelector('#whisper-models-modal .modal').getBoundingClientRect();
+        for (const id of ['whisper-gpu', 'whisper-gpu-legend']) {
+          const r = document.getElementById(id).getBoundingClientRect();
+          if (r.right > box.right + 0.5 || r.left < box.left - 0.5) errs.push(tag + id + ' leaves the modal sideways');
+        }
+        // The processor and memory panel: same build as the graphics one.
+        const hrows = [...document.querySelectorAll('#whisper-host-legend .vram-row')];
+        if (hrows.length !== 6) errs.push(tag + 'the memory legend has ' + hrows.length + ' rows, expected 6');
+        else {
+          const hn = hrows.map((r) => r.querySelector('.vram-name').textContent);
+          if (!(lang === 'de' ? /würde belegen/ : /would use/).test(hn[0])) errs.push(tag + 'the memory model row is not would-use: ' + hn[0]);
+          if (hn[1] !== 'Browser' || hn[2] !== 'Game' || hn[3] !== 'Editor') errs.push(tag + 'the memory programs are not the three largest: ' + hn.join(' | '));
+          const hnums = hrows.map((r) => r.querySelector('.vram-num'));
+          const hright = hnums.map((n) => Math.round(n.getBoundingClientRect().right * 10) / 10);
+          if (Math.max(...hright) - Math.min(...hright) > 0.6) errs.push(tag + 'the memory figures do not share one right edge: ' + hright.join(', '));
+          const dec = lang === 'de' ? ',' : '.';
+          const want = ['1' + dec + '2', '3' + dec + '0', '2' + dec + '5', '1' + dec + '0', '1' + dec + '5', '5' + dec + '8'];
+          if (hnums.map((n) => n.textContent).join(' ') !== want.join(' ')) errs.push(tag + 'the memory figures read ' + hnums.map((n) => n.textContent).join(' ') + ', expected ' + want.join(' '));
+        }
+        if (document.getElementById('whisper-host-name').textContent !== 'Test CPU 8-Core') errs.push(tag + 'the processor name is missing');
+        const load = document.getElementById('whisper-host-load').textContent;
+        if (!load.includes('23') || !load.includes('8')) errs.push(tag + 'the processor line misses cores or load: ' + load);
+        if (document.getElementById('whisper-host-used').textContent !== core.t('whisperVramUsed').replace('{used}', lang === 'de' ? '9,0' : '9.0').replace('{total}', lang === 'de' ? '16,0' : '16.0')) errs.push(tag + 'the memory line reads ' + document.getElementById('whisper-host-used').textContent);
+        const hbar = document.getElementById('whisper-host-bar');
+        if (!hbar.querySelector('.vram-would')) errs.push(tag + 'the memory bar has no hatched model segment');
+        if (hbar.getAttribute('role') !== 'img' || !/Browser/.test(hbar.getAttribute('aria-label') || '')) errs.push(tag + 'the memory bar has no descriptive aria-label');
+        for (const id of ['whisper-host', 'whisper-gpu']) {
+          const r = document.getElementById(id).getBoundingClientRect();
+          if (r.right > box.right + 0.5 || r.left < box.left - 0.5) errs.push(tag + id + ' panel leaves the modal sideways');
+        }
+        document.getElementById('whisper-models-close-x').click();
+        await sleep(60);
+      }
+    }
+    if (surfaces.light === surfaces.dark) errs.push('bwh08: NOT_MEASURED: the light and dark themes have the same surface colour');
+    """)
+    # The flag path: the window's switch writes through the same call as the expert menu, and the bar follows it.
+    failed += ar_probe('bwh09', 'whisper models: the graphics card switch persists through the flag path and the bar follows', 'index', '880x600',
+                       snapshot, open_manager + r"""
+    const sw = () => document.querySelector('#whisper-gpu-switch input.switch');
+    await until(() => document.querySelector('#whisper-gpu-bar .vram-would'), 60);
+    if (!sw() || !sw().checked) errs.push('bwh09: the switch should start on (default on)');
+    if (!document.querySelector('#whisper-gpu-bar .vram-would')) errs.push('bwh09: NOT_MEASURED: no would-use segment with the switch on');
+    sw().click();
+    await until(() => !document.querySelector('#whisper-gpu-bar .vram-would'), 60);
+    const writes = callsFor('set_ui_flag').filter((a) => a.key === 'whisperGpu');
+    if (writes.length !== 1 || writes[0].enabled !== false) errs.push('bwh09: expected one set_ui_flag whisperGpu=false, got ' + JSON.stringify(writes));
+    if (core.flagState('whisperGpu') !== false) errs.push('bwh09: the flag did not change in the settings the app reads');
+    if (document.querySelector('#whisper-gpu-bar .vram-would')) errs.push('bwh09: the would-use segment stays with the switch off');
+    sw().click();
+    await until(() => document.querySelector('#whisper-gpu-bar .vram-would'), 60);
+    if (core.flagState('whisperGpu') !== true || !document.querySelector('#whisper-gpu-bar .vram-would')) errs.push('bwh09: switching back on did not bring the segment back');
+    """)
+    # A card that cannot hold the model says so; a PC without a usable card gets one line and no bar.
+    tight = ("<script>window.__WHISPER_HAVE__ = ['small'];"
+             "const G = 1073741824;"
+             "window.__WHISPER_SNAPSHOT__ = { adapter: 'Small GPU', total_bytes: 2 * G, used_bytes: 1.8 * G,"
+             " model_bytes: { small: 0.6 * G }, loaded_model: null, top: [ { name: 'Game', bytes: 1.8 * G } ] };</script>\n")
+    failed += ar_probe('bwh10', 'whisper models: a model that does not fit shows the note, free reads zero', 'index', '880x600', tight, open_manager + r"""
+    await until(() => document.querySelectorAll('#whisper-gpu-legend .vram-row').length > 0, 60);
+    const note = document.getElementById('whisper-gpu-note');
+    if (note.classList.contains('hidden') || note.textContent !== core.t('whisperVramNoRoom')) errs.push('bwh10: no note although the model does not fit');
+    const rows = [...document.querySelectorAll('#whisper-gpu-legend .vram-row .vram-num')].map((n) => n.textContent);
+    if (rows[rows.length - 1] !== '0.0') errs.push('bwh10: the free figure should read 0.0, figures ' + rows.join(' '));
+    """)
+    failed += ar_probe('bwh11', 'whisper models: no graphics card gives one line and no bar', 'index', '880x600',
+                       "<script>window.__WHISPER_SNAPSHOT__ = {}; window.__WHISPER_HOST__ = { cpu_name: 'Test CPU', ram_total_bytes: 16 * 1073741824, ram_used_bytes: 8 * 1073741824, model_ram_bytes: { small: 1073741824 }, loaded_model: null };</script>\n", open_manager + r"""
+    await until(() => document.getElementById('whisper-gpu-used').textContent !== '', 60);
+    if (document.getElementById('whisper-host-bar').classList.contains('hidden') || !document.querySelector('#whisper-host-legend .vram-row')) errs.push('bwh11: the memory panel is gone without a card');
+    if (document.getElementById('whisper-gpu-used').textContent !== core.t('whisperGpuNone')) errs.push('bwh11: the one line reads ' + JSON.stringify(document.getElementById('whisper-gpu-used').textContent));
+    for (const id of ['whisper-gpu-bar', 'whisper-gpu-legend', 'whisper-gpu-switch', 'whisper-gpu-name']) {
+      if (!document.getElementById(id).classList.contains('hidden')) errs.push('bwh11: ' + id + ' shows without a card');
+    }
+    """)
+    # The picture is read again every two seconds while the window is open, and not after it is closed.
+    failed += ar_probe('bwh12', 'whisper models: the snapshot is polled while the window is open only', 'index', '880x600', snapshot, open_manager + r"""
+    await until(() => callsFor('whisper_gpu_snapshot').length >= 1, 40);
+    const G = 1073741824;
+    window.__WHISPER_SNAPSHOT__ = { ...window.__WHISPER_SNAPSHOT__, used_bytes: 6.5 * G };
+    await sleep(2600);
+    if (callsFor('whisper_gpu_snapshot').length < 2) errs.push('bwh12: the snapshot was not read again while open');
+    if (!/6\.5/.test(document.getElementById('whisper-gpu-used').textContent)) errs.push('bwh12: the used line did not follow the new snapshot: ' + document.getElementById('whisper-gpu-used').textContent);
+    document.getElementById('whisper-models-close-x').click();
+    const n = callsFor('whisper_gpu_snapshot').length;
+    await sleep(2600);
+    if (callsFor('whisper_gpu_snapshot').length !== n) errs.push('bwh12: the snapshot is still polled after the window closed');
+    """)
+    failed += ar_probe('bwh13', 'whisper models: without a host reading the processor panel shows the installed memory in one line', 'index', '880x600',
+                       "<script>window.__WHISPER_HOST__ = {};</script>\n", open_manager + r"""
+    await until(() => document.getElementById('whisper-host-used').textContent !== '', 60);
+    if (!document.getElementById('whisper-host-bar').classList.contains('hidden') || !document.getElementById('whisper-host-legend').classList.contains('hidden')) errs.push('bwh13: a bar shows without a reading');
+    if (document.getElementById('whisper-host-name').textContent !== core.t('whisperPcName')) errs.push('bwh13: the panel is not named after the PC: ' + document.getElementById('whisper-host-name').textContent);
+    if (!/16/.test(document.getElementById('whisper-host-used').textContent)) errs.push('bwh13: the installed memory is missing: ' + document.getElementById('whisper-host-used').textContent);
     """)
     return failed

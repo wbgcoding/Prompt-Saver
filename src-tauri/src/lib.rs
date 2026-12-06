@@ -183,6 +183,7 @@ mod whisper_gpu;
 
 mod whisper_cmds;
 mod whisper_custom;
+mod whisper_host;
 mod whisper_queue;
 mod whisper_vram;
 
@@ -543,6 +544,7 @@ pub fn run() {
             ffmpeg::cancel_ffmpeg_download,
             whisper_cmds::whisper_catalog,
             whisper_vram::whisper_gpu_snapshot,
+            whisper_host::whisper_host_snapshot,
             whisper_queue::grant_whisper_download_consent,
             whisper_queue::queue_whisper_downloads,
             whisper_queue::download_whisper_model,

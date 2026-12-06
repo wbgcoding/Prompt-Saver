@@ -54,7 +54,12 @@ pub(crate) const WHISPER_LARGE_F16: &str = "large-f16";
 // rounded up. Compared with the installed memory, which is counted in the same GB.
 pub(crate) const fn min_ram_gb(bytes: u64) -> u32 {
     const GB: u64 = 1 << 30;
-    ((bytes * 13 / 10 + GB + GB - 1) / GB) as u32
+    ((ram_need_bytes(bytes) + GB - 1) / GB) as u32
+}
+
+// The same need in bytes, before the round-up: what the memory picture shows for a model.
+pub(crate) const fn ram_need_bytes(bytes: u64) -> u64 {
+    bytes * 13 / 10 + (1 << 30)
 }
 
 // Graphics memory the engine keeps free beside the model: scratch buffers and the display.

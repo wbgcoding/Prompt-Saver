@@ -126,6 +126,13 @@ export async function resetOneExpertValue(kind, key, after) {
   if (after) after(); else renderExpert();
 }
 
+// Every copy of a switch on screen (the expert menu, the dictation quick menu, the model window)
+// follows the stored state after a write, and a window that shows the effect hears about it.
+function syncFlagSwitches(key) {
+  for (const sw of document.querySelectorAll(`[data-setting-row="${key}"] > input.switch`)) sw.checked = flagState(key);
+  document.dispatchEvent(new CustomEvent("flag-written", { detail: { key } }));
+}
+
 // `after` is handed to the row's reset button: a menu outside the expert menu (the dictation quick
 // menu) redraws itself there instead of the expert menu.
 export function flagRow(key, after) {
@@ -176,6 +183,7 @@ export function flagRow(key, after) {
       input.checked = !enabled;
     }
     applyFlags();
+    syncFlagSwitches(key);
     await afterFlagWrite(key, enabled, failure === undefined, failure);
     // "only changed" must recompute after every flag, not just gating ones: the row set depends on
     // this flag's own value.

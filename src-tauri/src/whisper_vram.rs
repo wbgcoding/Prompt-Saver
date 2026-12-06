@@ -98,7 +98,7 @@ pub(crate) fn top_with_other(entries: Vec<(String, u64)>, limit: usize) -> (Vec<
 }
 
 #[cfg(windows)]
-mod counters {
+pub(crate) mod counters {
     use std::ffi::c_void;
     use std::os::windows::ffi::OsStrExt;
 
@@ -142,7 +142,12 @@ mod counters {
     // Every instance of "GPU Process Memory\Dedicated Usage": (instance name, bytes). None when
     // the counter set does not exist (older Windows, the counters switched off) or a call fails.
     pub(super) fn dedicated_usage() -> Option<Vec<(String, u64)>> {
-        let path: Vec<u16> = std::ffi::OsStr::new("\\GPU Process Memory(*)\\Dedicated Usage")
+        instances("\\GPU Process Memory(*)\\Dedicated Usage")
+    }
+
+    // Every instance of a wildcard counter that reports a current value: (instance name, value).
+    pub(crate) fn instances(counter_path: &str) -> Option<Vec<(String, u64)>> {
+        let path: Vec<u16> = std::ffi::OsStr::new(counter_path)
             .encode_wide()
             .chain(std::iter::once(0))
             .collect();

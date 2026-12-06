@@ -1,9 +1,12 @@
-// The Whisper model manager (#whisper-models-modal): one card per model with its size, the
-// recommendation for this PC, and the download, use and delete actions. The first model also
-// turns the local engine on (the backend does that and reports it).
-import { $, errText, errToast, invoke, listen, settings, t, toast } from "./core.js";
+// The Whisper model manager (#whisper-models-modal): a header with the processor and memory picture
+// and the graphics memory picture, then one card per model with its size, the recommendation for this PC,
+// and the download, use and delete actions. The first model also turns the local engine on (the
+// backend does that and reports it).
+import { $, errText, errToast, flagState, invoke, LANG, listen, settings, t, toast } from "./core.js";
+import { APP_NAME } from "./brand.js";
 import { confirmDialog } from "./dialog.js";
 import { renderExpert } from "./expertMenu.js";
+import { flagRow } from "./expertMenuRows.js";
 import { persistUiText } from "./expertMenuRegistry.js";
 import { assignWhisperCatalogCache } from "./expertMenuLive.js";
 
@@ -14,9 +17,18 @@ const CANCELLED = "cancelled";
 let catalog = null; // whisper_catalog() as last loaded
 let download = null; // { id, done, total, cancelling } while a model is coming in
 let loadFailed = false;
+let gpu = null; // whisper_gpu_snapshot() as last read; null until the first answer
+let hostInfo = null; // whisper_host_snapshot(), the same
+let pollBusy = false;
+let pollTimer = 0;
+const POLL_MS = 2000;
 
 // Sizes read in decimal units, like the catalog labels ("574 MB", "1.6 GB"), so the numbers agree.
-const mb = (bytes) => (bytes >= 1e9 ? (bytes / 1e9).toFixed(1) + " GB" : Math.round(bytes / 1e6) + " MB");
+const decimalText = (value, digits) => new Intl.NumberFormat(LANG, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+const mb = (bytes) => (bytes >= 1e9 ? decimalText(bytes / 1e9, 1) + " GB" : decimalText(Math.round(bytes / 1e6), 0) + " MB");
+// Graphics memory is counted the way Windows shows it (1 GB = 1024 MB).
+const GIB = 1024 ** 3;
+const gb = (bytes) => decimalText(bytes / GIB, 1);
 
 // A model the installed memory cannot hold: it can be downloaded but not used. An unknown
 // amount (0) never blocks, the same rule the backend applies.
@@ -167,17 +179,207 @@ function render() {
     }
     return;
   }
-  const pc = $("whisper-models-pc");
-  const p = catalog.profile || {};
-  pc.textContent = t("whisperThisPc").replace("{cores}", () => String(p.physical_cores)).replace("{ram}", () => String(p.ram_gb));
-  const device = catalog.adapter ? t("whisperDeviceGpu").replace("{name}", () => catalog.adapter) : t("whisperDeviceCpu");
-  pc.append(document.createElement("br"), device);
-  const warn = $("whisper-models-cpu");
-  warn.classList.toggle("hidden", catalog.supported);
-  warn.textContent = catalog.supported ? "" : t("voiceWhisperCpu");
+  renderHead();
   const active = activeWhisperModel(catalog, settings.ui_texts?.whisperModel);
   for (const m of catalog.models) body.appendChild(modelCard(m, active));
   paintProgress();
+}
+
+// The model's display name: a built-in one reads from its label, an own one is its file name.
+const modelName = (m) => (m.custom ? m.name : splitLabel(t(m.label_key)).name);
+
+function renderHead() {
+  const onDisk = catalog.models.filter((m) => m.downloaded && !m.custom).reduce((sum, m) => sum + m.bytes, 0);
+  $("whisper-models-disk").textContent = t("whisperDisk").replace("{size}", () => mb(onDisk));
+  const warn = $("whisper-models-cpu");
+  warn.classList.toggle("hidden", catalog.supported);
+  warn.textContent = catalog.supported ? "" : t("voiceWhisperCpu");
+  const slot = $("whisper-gpu-switch");
+  // The row's reset button hands control back here: draw the row again from the stored state.
+  const drawSwitch = () => { slot.replaceChildren(flagRow("whisperGpu", drawSwitch)); paintGpu(); };
+  // Built again on every render so the label and tooltip follow the interface language.
+  slot.replaceChildren(flagRow("whisperGpu", drawSwitch));
+  paintHost();
+  paintGpu();
+}
+
+// The bar's plan from one snapshot: the model that is (or would be) on the card, up to three other
+// programs by name, the rest of them summed, and what is free. `model` is { name, need, id }.
+export function vramLayout(snap, model, gpuOn) {
+  const total = snap.total_bytes || 0;
+  const known = typeof snap.used_bytes === "number";
+  const used = known ? Math.min(snap.used_bytes, total) : 0;
+  const others = (snap.top || []).map((e) => ({ ...e }));
+  let rest = snap.other_bytes || 0;
+  const loaded = !!model && snap.loaded_model === model.id;
+  let modelBytes = 0;
+  if (model && loaded) {
+    // The loaded model sits inside this app's own entry: cut it out so it is not counted twice.
+    const own = others.find((e) => e.name === APP_NAME);
+    modelBytes = Math.min(model.need, own ? own.bytes : known ? used : model.need);
+    if (own) own.bytes -= modelBytes;
+  } else if (model && gpuOn) {
+    modelBytes = Math.min(model.need, Math.max(0, total - used));
+  }
+  const named = others.filter((e) => e.name && e.bytes > 0).sort((a, b) => b.bytes - a.bytes);
+  for (const e of others) if (!e.name) rest += e.bytes;
+  const shown = named.slice(0, 3);
+  for (const e of named.slice(3)) rest += e.bytes;
+  // The loaded model is already inside the used figure; one that would load adds on top of it.
+  const occupied = known ? used : loaded ? modelBytes : 0;
+  const free = Math.max(0, total - occupied - (loaded ? 0 : modelBytes));
+  return {
+    total, known, used, loaded, modelBytes, shown, rest, free,
+    fits: !model || loaded || !gpuOn || model.need <= Math.max(0, total - used),
+  };
+}
+
+// The model both pictures are about: the one a session holds open, else the one that would load.
+// `needs` maps model ids to bytes from the snapshot; `fallback` covers a snapshot that lacks one.
+function pictureModel(snap, needs, fallback) {
+  if (!catalog) return null;
+  const id = snap?.loaded_model || activeWhisperModel(catalog, settings.ui_texts?.whisperModel);
+  const m = catalog.models.find((x) => x.id === id);
+  return m ? { id: m.id, name: modelName(m), need: needs?.[m.id] || fallback(m) } : null;
+}
+
+function legendRow(cls, label, bytes, tip) {
+  const row = document.createElement("div");
+  row.className = "vram-row";
+  const sw = document.createElement("span");
+  sw.className = "vram-swatch " + cls;
+  sw.setAttribute("aria-hidden", "true");
+  const name = document.createElement("span");
+  name.className = "vram-name";
+  name.textContent = label;
+  name.title = tip || label;
+  const n = document.createElement("span");
+  n.className = "vram-num";
+  n.textContent = gb(bytes);
+  const unit = document.createElement("span");
+  unit.className = "vram-unit";
+  unit.textContent = t("whisperUnitGb");
+  row.append(sw, name, n, unit);
+  return row;
+}
+
+// Fills one bar and its legend from a plan: the model, up to three programs, the rest, the free part.
+function paintBar(bar, legend, title, plan, model) {
+  bar.replaceChildren();
+  legend.replaceChildren();
+  const rows = []; // { cls, label, bytes, tip }
+  if (model && plan.modelBytes > 0) {
+    rows.push(plan.loaded
+      ? { cls: "vram-model", label: model.name, bytes: plan.modelBytes }
+      : { cls: "vram-would", label: t("whisperVramWould").replace("{name}", () => model.name), bytes: plan.modelBytes, tip: model.name });
+  }
+  plan.shown.forEach((e, i) => rows.push({ cls: "vram-o" + (i + 1), label: e.name, bytes: e.bytes }));
+  if (plan.rest > 0) rows.push({ cls: "vram-rest", label: t("whisperVramOthers"), bytes: plan.rest });
+  rows.push({ cls: "is-free", label: t("whisperVramFree"), bytes: plan.free });
+  for (const r of rows) {
+    if (r.cls !== "is-free") {
+      const seg = document.createElement("span");
+      seg.className = "vram-seg " + r.cls;
+      seg.style.flexBasis = (r.bytes / plan.total) * 100 + "%";
+      bar.appendChild(seg);
+    }
+    legend.appendChild(legendRow(r.cls, r.label, r.bytes, r.tip));
+  }
+  const freeSeg = document.createElement("span");
+  freeSeg.className = "vram-seg is-free";
+  freeSeg.style.flex = "1 1 0";
+  bar.appendChild(freeSeg);
+  bar.setAttribute("aria-label", `${title}: ` + rows.map((r) => `${r.label} ${gb(r.bytes)} ${t("whisperUnitGb")}`).join(", "));
+}
+
+// The "{used} of {total} GB in use" line, or just the total when the used figure could not be read.
+function usedLine(title, plan) {
+  return plan.known
+    ? t("whisperVramUsed").replace("{used}", () => gb(plan.used)).replace("{total}", () => gb(plan.total))
+    : `${title}: ${gb(plan.total)} ${t("whisperUnitGb")}`;
+}
+
+// The processor and main memory panel: always there. The model's memory need is shown whether it
+// runs on the card or not, so the numbers can be compared with the graphics memory beside it.
+function paintHost() {
+  if (!catalog) return;
+  const profile = catalog.profile || {};
+  const name = $("whisper-host-name");
+  name.textContent = hostInfo?.cpu_name || t("whisperPcName");
+  name.title = name.textContent;
+  const bits = [t("whisperCores").replace("{n}", () => String(profile.physical_cores))];
+  if (typeof hostInfo?.cpu_load_pct === "number") bits.push(t("whisperCpuLoad").replace("{pct}", () => String(hostInfo.cpu_load_pct)));
+  $("whisper-host-load").textContent = bits.join(" · ");
+  const used = $("whisper-host-used");
+  const bar = $("whisper-host-bar");
+  const legend = $("whisper-host-legend");
+  const total = hostInfo?.ram_total_bytes || 0;
+  bar.classList.toggle("hidden", !total);
+  legend.classList.toggle("hidden", !total);
+  if (!total) {
+    // No reading: the installed amount from the profile, in one line.
+    used.textContent = profile.ram_gb ? `${t("whisperRamTitle")}: ${gb(profile.ram_gb * GIB)} ${t("whisperUnitGb")}` : "";
+    return;
+  }
+  const model = pictureModel(hostInfo, hostInfo.model_ram_bytes, (m) => (m.min_ram_gb || 0) * GIB);
+  const plan = vramLayout(
+    { total_bytes: total, used_bytes: hostInfo.ram_used_bytes, top: hostInfo.ram_top, other_bytes: hostInfo.ram_other_bytes, loaded_model: hostInfo.loaded_model },
+    model,
+    true,
+  );
+  used.textContent = usedLine(t("whisperRamTitle"), plan);
+  paintBar(bar, legend, t("whisperRamTitle"), plan, model);
+}
+
+function paintGpu() {
+  if (!catalog) return;
+  const adapter = gpu?.adapter || catalog.adapter || "";
+  const total = gpu?.total_bytes || 0;
+  const parts = ["whisper-gpu-name", "whisper-gpu-switch", "whisper-gpu-bar", "whisper-gpu-legend"].map($);
+  const used = $("whisper-gpu-used");
+  const note = $("whisper-gpu-note");
+  if (!adapter || !total) {
+    // No usable card (or no reading yet): one line, no bar.
+    for (const el of parts) el.classList.add("hidden");
+    note.classList.add("hidden");
+    used.textContent = gpu ? t("whisperGpuNone") : "";
+    return;
+  }
+  for (const el of parts) el.classList.remove("hidden");
+  $("whisper-gpu-name").textContent = adapter;
+  $("whisper-gpu-name").title = adapter;
+  const model = pictureModel(gpu, gpu.model_bytes, (m) => m.vram_bytes || 0);
+  const plan = vramLayout(gpu, model, flagState("whisperGpu"));
+  used.textContent = usedLine(t("whisperVramTitle"), plan);
+  paintBar($("whisper-gpu-bar"), $("whisper-gpu-legend"), t("whisperVramTitle"), plan, model);
+  note.textContent = t("whisperVramNoRoom");
+  note.classList.toggle("hidden", plan.fits);
+}
+
+// Both snapshots, read together; a failed read keeps the last picture, because the panels are a
+// diagnosis aid and never an error source.
+async function pollSnapshots() {
+  if (pollBusy) return;
+  pollBusy = true;
+  const [g, h] = await Promise.allSettled([invoke("whisper_gpu_snapshot"), invoke("whisper_host_snapshot")]);
+  if (g.status === "fulfilled") gpu = g.value;
+  if (h.status === "fulfilled") hostInfo = h.value;
+  pollBusy = false;
+  if (pollTimer) {
+    paintHost();
+    paintGpu();
+  }
+}
+
+function startPoll() {
+  stopPoll();
+  pollTimer = setInterval(pollSnapshots, POLL_MS);
+  pollSnapshots();
+}
+
+function stopPoll() {
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = 0;
 }
 
 async function refreshModels() {
@@ -248,17 +450,21 @@ async function deleteModel(m) {
 export async function openWhisperModels() {
   $("whisper-models-modal").classList.remove("hidden");
   render();
+  startPoll();
   await refreshModels();
   $("whisper-models-close-x").focus();
 }
 
 export function closeWhisperModels() {
   $("whisper-models-modal").classList.add("hidden");
+  stopPoll();
 }
 
 export function wireWhisperModels() {
   $("whisper-models-close-x").addEventListener("click", closeWhisperModels);
   $("whisper-models-modal").addEventListener("pointerdown", (e) => { if (e.target === $("whisper-models-modal")) closeWhisperModels(); });
+  // The switch is written by the expert menu, the dictation quick menu or this window: the picture follows.
+  document.addEventListener("flag-written", (e) => { if (e.detail?.key === "whisperGpu") paintGpu(); });
   listen("whisper-device", (e) => {
     if (e.payload) toast(t(e.payload));
     if (!$("whisper-models-modal").classList.contains("hidden")) refreshModels();
