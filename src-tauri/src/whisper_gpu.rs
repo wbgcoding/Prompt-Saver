@@ -16,7 +16,7 @@ pub(crate) struct Adapter {
     pub(crate) luid: [u8; 8],
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub(crate) enum Unavailable {
     NoAdapter,
     LowMemory,
@@ -47,6 +47,18 @@ impl FailedWorkers {
 pub(crate) fn ready_timeout(model_bytes: u64) -> std::time::Duration {
     let millis = READY_BASE_SECS * 1000 + u128::from(model_bytes) * READY_SECS_PER_GB * 1000 / (1 << 30);
     std::time::Duration::from_millis(millis as u64)
+}
+
+// The fallback notices already shown in this run, per model and reason, so a PC without a usable
+// adapter is told once and not at every dictation start.
+#[derive(Default)]
+pub(crate) struct ShownNotices(HashSet<(&'static str, Unavailable)>);
+
+impl ShownNotices {
+    // True the first time a (model, reason) pair is seen.
+    pub(crate) fn first(&mut self, model: &'static str, reason: Unavailable) -> bool {
+        self.0.insert((model, reason))
+    }
 }
 
 pub(crate) fn required_bytes(model_bytes: u64) -> u128 {
@@ -142,6 +154,7 @@ mod worker {
 
     static ACTIVE_ADAPTER: Mutex<Option<(&'static str, String)>> = Mutex::new(None);
     static FAILED_WORKERS: LazyLock<Mutex<FailedWorkers>> = LazyLock::new(Mutex::default);
+    static SHOWN_NOTICES: LazyLock<Mutex<ShownNotices>> = LazyLock::new(Mutex::default);
 
     pub(crate) fn adapter_name(model: &str) -> Option<String> {
         ACTIVE_ADAPTER
@@ -158,6 +171,9 @@ mod worker {
         let changed = *active != next;
         *active = next;
         drop(active);
+        let fallback = fallback.filter(|&reason| {
+            SHOWN_NOTICES.lock().unwrap_or_else(|e| e.into_inner()).first(model, reason)
+        });
         if changed || fallback.is_some() {
             let notice = fallback.map(|reason| match reason {
                 Unavailable::NoAdapter => "whisperGpuNoAdapter",

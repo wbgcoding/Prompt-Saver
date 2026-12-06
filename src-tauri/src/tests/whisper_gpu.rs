@@ -1,7 +1,7 @@
 use crate::whisper::{can_skip_hash, FileStamp};
 use crate::whisper_gpu::{
     adapters, await_inference, choose_adapter, ready_timeout, required_bytes, wait_for_exit, wait_ready, Adapter,
-    FailedWorkers, InferenceError, Reply, Request, Unavailable, WorkerKey,
+    FailedWorkers, InferenceError, Reply, Request, ShownNotices, Unavailable, WorkerKey,
 };
 use std::io;
 use std::sync::{atomic::AtomicBool, mpsc};
@@ -189,4 +189,15 @@ fn whisper_gpu_worker_rehashes_only_when_the_file_stamp_differs() {
     // The stamp travels as one command-line word.
     assert_eq!(FileStamp::decode(&stamp.encode()), Some(stamp));
     assert_eq!(FileStamp::decode("garbage"), None);
+}
+
+#[test]
+fn whisper_gpu_shows_each_fallback_notice_once_per_model_and_reason() {
+    let mut shown = ShownNotices::default();
+    assert!(shown.first("small", Unavailable::LowMemory));
+    assert!(!shown.first("small", Unavailable::LowMemory));
+    // Another reason or another model is a new notice.
+    assert!(shown.first("small", Unavailable::NoAdapter));
+    assert!(shown.first("turbo", Unavailable::LowMemory));
+    assert!(!shown.first("turbo", Unavailable::LowMemory));
 }
