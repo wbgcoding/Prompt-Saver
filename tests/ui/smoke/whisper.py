@@ -440,4 +440,35 @@ def run(browser, tmp):
       if (document.querySelectorAll('#whisper-models-body .whisper-card').length !== 8) errs.push('bwh18: a refused file added a card');
     }
     """)
+    # The quick voice menu carries the same switch for the local engine only, and the models window reads the same flag.
+    failed += ar_probe('bwh19', 'whisper models: the voice menu switch for the graphics card shows for Whisper only and flips the flag the window reads', 'index', '880x600',
+                       snapshot.replace('<script>', "<script>window.__SEED_SETTINGS__ = { ui_flags: { voice: true } };", 1), r"""
+    await bootReady();
+    const core = await import('./core.js');
+    document.getElementById('voice-btn').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    await sleep(400);
+    const row = () => document.querySelector('.voice-pop:not(.hidden) [data-setting-row="whisperGpu"]');
+    if (!row()) errs.push('bwh19: the voice menu has no graphics card row');
+    else {
+      if (!row().classList.contains('hidden')) errs.push('bwh19: the graphics card row shows for the Windows engine');
+      const eng = document.querySelector('.voice-pop [data-setting-row="voiceEngine"] select');
+      eng.value = 'whisper';
+      eng.dispatchEvent(new Event('change', { bubbles: true }));
+      await sleep(300);
+      if (row().classList.contains('hidden')) errs.push('bwh19: the graphics card row stays hidden after picking Whisper');
+      const sw = row().querySelector('input');
+      if (!sw || !sw.checked) errs.push('bwh19: the menu switch should start on (default on)');
+      else {
+        sw.click();
+        await until(() => core.flagState('whisperGpu') === false, 60);
+        const writes = callsFor('set_ui_flag').filter((a) => a.key === 'whisperGpu');
+        if (writes.length !== 1 || writes[0].enabled !== false) errs.push('bwh19: expected one set_ui_flag whisperGpu=false, got ' + JSON.stringify(writes));
+        if (core.flagState('whisperGpu') !== false) errs.push('bwh19: the menu switch did not change the flag the app reads');
+        core.EXPERT_ACTIONS['whisper-models-open']();
+        await until(() => document.querySelectorAll('#whisper-models-body .whisper-card').length === 7, 100);
+        const winSw = document.querySelector('#whisper-gpu-switch input.switch');
+        if (!winSw || winSw.checked) errs.push('bwh19: the models window does not show the flag the menu wrote');
+      }
+    }
+    """)
     return failed

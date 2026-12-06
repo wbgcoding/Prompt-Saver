@@ -601,6 +601,7 @@ function syncVoicePopGate() {
   const whisper = txt("voiceEngine") === "whisper";
   voicePop.querySelector('[data-setting-row="voiceMic"]')?.classList.toggle("hidden", !whisper);
   voicePop.querySelector(".voice-pop-models")?.classList.toggle("hidden", !whisper);
+  voicePop.querySelector('[data-setting-row="whisperGpu"]')?.classList.toggle("hidden", !whisper);
 }
 // Fills the menu with its rows. The rows' reset buttons redraw the menu itself (not the expert
 // menu), so the control shows the default and the button hides at once.
@@ -627,6 +628,7 @@ function fillVoicePop() {
     title,
     engineRow, dropdownRow("voiceMic", rebuildVoicePop),
     dropdownRow("voiceLang", rebuildVoicePop), dropdownRow("voiceInsert", rebuildVoicePop),
+    flagRow("whisperGpu", rebuildVoicePop),
     flagRow("voiceAutoStop", rebuildVoicePop), valueRow("voiceAutoStopSec", rebuildVoicePop),
     flagRow("voicePunct", rebuildVoicePop), flagRow("voiceInterim", rebuildVoicePop), flagRow("voiceSounds", rebuildVoicePop),
   );

@@ -519,7 +519,7 @@ export function dropdownRow(key, after) {
     // The microphone choice and the model manager belong to the local engine only; both the
     // expert menu and the dictation button's quick menu may show them.
     if (key === "voiceEngine") {
-      for (const el of document.querySelectorAll('[data-setting-row="voiceMic"], .voice-pop-models')) el.classList.toggle("hidden", cfg.get() !== "whisper");
+      for (const el of document.querySelectorAll('[data-setting-row="voiceMic"], .voice-pop-models, .voice-pop [data-setting-row="whisperGpu"]')) el.classList.toggle("hidden", cfg.get() !== "whisper");
     }
     if (expertOnlyChanged) renderExpert();
     syncRowReset("dropdowns", key); // reset icon must not wait for an unrelated rebuild, nor stay stale in a second menu
