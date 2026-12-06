@@ -306,9 +306,20 @@ for kind, known in (("flags", all_flags), ("values", values),
 # moving in beside it -- unlike a local flag (chainPrompts, promptHotkeys, ...)
 # whose only sensible dependents are its own immediate parameters.
 # A group also counts when its other flags are all gated on its first one (the
-# Screenshot group: the tool switch, then "always save" gated on it).
+# Screenshot group: the tool switch, then "always save" gated on it). A gate chain through
+# another flag of the same group counts too (voice > punctuation > auto-capitalize).
+def _chains_to(key, root):
+    seen_keys = set()
+    while key not in seen_keys:
+        seen_keys.add(key)
+        key = declared.get(key, "").lstrip("!")
+        if key == root:
+            return True
+    return False
+
+
 subsystem_toggles = {ks[0] for _, kinds, _, _ in groups for ks in [kinds.get("flags", [])]
-                     if len(ks) == 1 or (ks and all(declared.get(k, "").lstrip("!") == ks[0] for k in ks[1:]))}
+                     if len(ks) == 1 or (ks and all(_chains_to(k, ks[0]) for k in ks[1:]))}
 
 for key, gate in sorted(declared.items()):
     parent = gate.lstrip("!")

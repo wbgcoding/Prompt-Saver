@@ -300,7 +300,7 @@ export const HELP_EN = [
     howTo: [
       "Pick a language from the recognition-language dropdown; a missing pack opens the install dialog automatically.",
       "Installing a pack needs administrator rights: Windows asks for them once, through its own confirmation prompt.",
-      "\"Manage text recognition languages…\" or \"Manage voice input languages…\", below the language dropdown in the expert menu, reopens this dialog any time.",
+      "\"Manage text recognition languages…\" or \"Manage Windows speech packs…\", below the language dropdown in the expert menu, reopens this dialog any time.",
     ],
     whatHappens:
       "On some Windows builds even listing what is installed needs administrator rights; if so, a button re-runs that check through the same elevation prompt. A background watcher notices when an installed pack's version changed or a Windows update silently removed it, and flags it without reinstalling right away. Dismiss it for a while with the notice's \"Cancel\" button, or turn the watcher off entirely.",
