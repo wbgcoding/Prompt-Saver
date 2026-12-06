@@ -613,6 +613,8 @@ pub fn run() {
             vault::set_backup_password,
             vault::has_backup_password,
             images::get_clipboard_image,
+            images::clipboard_has_image,
+            images::ocr_clipboard_image,
             images::get_clipboard_file_path,
             images::pick_file_path,
             images::pick_media_file_path,

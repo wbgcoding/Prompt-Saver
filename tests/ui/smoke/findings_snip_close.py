@@ -213,7 +213,8 @@ def run(browser, tmp):
     await bootReady();
     const el = (id) => document.getElementById(id);
     const editorOpen = () => !el('snip-edit').classList.contains('hidden');
-    RESULTS.get_clipboard_image = () => captureFixture();
+    RESULTS.clipboard_has_image = () => true;
+    RESULTS.ocr_clipboard_image = () => captureFixture();
     window.__SMOKE_ARGS__.length = 0;
     el('ocr-btn').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
     await sleep(300);

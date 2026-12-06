@@ -1097,19 +1097,23 @@ export function bindCapture() {
   document.body.appendChild(ocrMenuPop);
   function closeOcrMenu() { ocrMenuPop.classList.add("hidden"); }
   const focusOcrMenu = bindMenuArrows(ocrMenuPop);
-  // The clipboard picture seen when the menu opened; the entry reads exactly this one.
-  let ocrMenuClipImage = "";
+  // Whether the clipboard held a picture when the menu opened; only a format check, the picture
+  // itself is read at full size when the entry is clicked.
+  let ocrMenuClipImage = false;
   ocrMenuPop.querySelector("#ocr-menu-shot").addEventListener("click", () => { closeOcrMenu(); ocrFromScreenshot(); });
   ocrMenuPop.querySelector("#ocr-menu-file").addEventListener("click", () => { closeOcrMenu(); ocrFromFile(); });
-  ocrMenuPop.querySelector("#ocr-menu-clip").addEventListener("click", () => {
-    const dataUrl = ocrMenuClipImage;
+  ocrMenuPop.querySelector("#ocr-menu-clip").addEventListener("click", async () => {
     closeOcrMenu();
-    if (dataUrl) ocrFromClipboardImage(dataUrl);
+    if (!ocrMenuClipImage) return;
+    let dataUrl;
+    try {
+      dataUrl = await invoke("ocr_clipboard_image");
+    } catch (err) { ocrErrToast(err); return; }
+    if (typeof dataUrl === "string" && dataUrl) ocrFromClipboardImage(dataUrl);
   });
   onControl("ocr-btn", "contextmenu", async (e) => {
     e.preventDefault();
-    const img = await invoke("get_clipboard_image").catch(() => "");
-    ocrMenuClipImage = typeof img === "string" ? img : "";
+    ocrMenuClipImage = (await invoke("clipboard_has_image").catch(() => false)) === true;
     ocrMenuPop.querySelector("#ocr-menu-shot").textContent = t("ocrMenuShot");
     ocrMenuPop.querySelector("#ocr-menu-file").textContent = t("ocrMenuFile");
     const clipItem = ocrMenuPop.querySelector("#ocr-menu-clip");

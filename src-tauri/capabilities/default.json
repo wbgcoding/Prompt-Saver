@@ -261,6 +261,8 @@
     "allow-set-backup-password",
     "allow-has-backup-password",
     "allow-get-clipboard-image",
+    "allow-clipboard-has-image",
+    "allow-ocr-clipboard-image",
     "allow-get-clipboard-file-path",
     "allow-pick-file-path",
     "allow-pick-media-file-path",
