@@ -646,9 +646,39 @@ fn png_bytes(w: u32, h: u32) -> Vec<u8> {
 fn a_raw_body_is_the_image_and_a_json_body_is_refused() {
     use tauri::ipc::InvokeBody;
     let raw = InvokeBody::Raw(vec![1, 2, 3]);
-    assert_eq!(raw_image_bytes(&raw).unwrap(), &[1, 2, 3]);
+    assert_eq!(&*raw_image_bytes(&raw).unwrap(), &[1u8, 2, 3][..]);
     let json = InvokeBody::Json(serde_json::json!({ "dataUrl": "data:image/png;base64,AA==" }));
     assert!(raw_image_bytes(&json).is_err(), "the old string argument is not accepted as bytes");
+}
+
+#[test]
+fn a_json_number_array_body_is_read_as_bytes_after_the_postmessage_fallback() {
+    use tauri::ipc::InvokeBody;
+    // After a failed fetch-based call the page's Uint8Array arrives as a JSON array of numbers.
+    let ok = InvokeBody::Json(serde_json::json!([0, 1, 254, 255]));
+    assert_eq!(&*raw_image_bytes(&ok).unwrap(), &[0u8, 1, 254, 255][..]);
+    for bad in [
+        serde_json::json!([1, 256]),
+        serde_json::json!([1, -1]),
+        serde_json::json!([1, 2.5]),
+        serde_json::json!([1, "2"]),
+        serde_json::json!("abc"),
+    ] {
+        assert!(raw_image_bytes(&InvokeBody::Json(bad.clone())).is_err(), "{bad}");
+    }
+}
+
+#[test]
+fn an_oversize_json_number_array_is_refused_by_its_length() {
+    // A real array at the ceiling would need gigabytes of JSON values, so the limit is a parameter.
+    let items = vec![serde_json::Value::from(7u8); 4];
+    assert_eq!(json_array_bytes(&items, 4).unwrap(), vec![7u8; 4]);
+    let err = json_array_bytes(&items, 3).unwrap_err();
+    assert!(err.contains("too large"), "{err}");
+    // The oversize array is refused on its length even when an item is not a byte.
+    let mut bad = items.clone();
+    bad[3] = serde_json::Value::from("x");
+    assert!(json_array_bytes(&bad, 3).unwrap_err().contains("too large"));
 }
 
 #[test]

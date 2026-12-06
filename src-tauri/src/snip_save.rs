@@ -84,7 +84,7 @@ pub(crate) fn header_text(headers: &tauri::http::HeaderMap, name: &str) -> Optio
 // is three quarters of that in image bytes.
 pub(crate) const MAX_IMAGE_BODY_BYTES: u64 = MAX_IMAGE_DATA_URL_BYTES / 4 * 3;
 
-fn image_body_too_large(len: usize) -> String {
+pub(crate) fn image_body_too_large(len: usize) -> String {
     format!(
         "image is too large ({} MB); the limit is {} MB",
         len as u64 / (1024 * 1024),
@@ -92,18 +92,37 @@ fn image_body_too_large(len: usize) -> String {
     )
 }
 
-// The image bytes of a raw request body; a JSON body (a caller that did not send bytes) or one
-// over the ceiling is refused.
-pub(crate) fn raw_image_bytes(body: &tauri::ipc::InvokeBody) -> Result<&[u8], String> {
+// The image bytes of a request body; one over the ceiling is refused. Tauri sends a byte array as
+// a raw body, but after a failed fetch-based call the page falls back to postMessage for good and
+// the same array arrives as a JSON array of numbers, so that shape is accepted too. Any other
+// JSON (a caller that did not send bytes) is refused.
+pub(crate) fn raw_image_bytes(body: &tauri::ipc::InvokeBody) -> Result<std::borrow::Cow<'_, [u8]>, String> {
+    use std::borrow::Cow;
     match body {
         tauri::ipc::InvokeBody::Raw(bytes) => {
             if bytes.len() as u64 > MAX_IMAGE_BODY_BYTES {
                 return Err(image_body_too_large(bytes.len()));
             }
-            Ok(bytes)
+            Ok(Cow::Borrowed(bytes))
+        }
+        tauri::ipc::InvokeBody::Json(serde_json::Value::Array(items)) => {
+            json_array_bytes(items, MAX_IMAGE_BODY_BYTES).map(Cow::Owned)
         }
         _ => Err("expected raw image bytes".to_string()),
     }
+}
+
+// A JSON array of integers 0..=255 as bytes. The length is checked against `limit` before
+// anything is converted; any other item is refused.
+pub(crate) fn json_array_bytes(items: &[serde_json::Value], limit: u64) -> Result<Vec<u8>, String> {
+    if items.len() as u64 > limit {
+        return Err(image_body_too_large(items.len()));
+    }
+    items
+        .iter()
+        .map(|v| v.as_u64().and_then(|n| u8::try_from(n).ok()))
+        .collect::<Option<Vec<u8>>>()
+        .ok_or_else(|| "expected raw image bytes".to_string())
 }
 
 // Encodes an edited shot to the chosen format and writes it into the screenshot folder: over
@@ -132,7 +151,7 @@ pub(crate) fn store_screenshot_now(bytes: &[u8], format: &str, quality: u8, cust
 #[tauri::command]
 pub(crate) async fn save_screenshot_now(state: State<'_, Db>, request: tauri::ipc::Request<'_>) -> Result<Option<String>, String> {
     crate::require_capture_tools(&lock(&state).settings.ui_flags)?;
-    let bytes = raw_image_bytes(request.body())?.to_vec();
+    let bytes = raw_image_bytes(request.body())?.into_owned();
     if bytes.is_empty() {
         return Ok(None);
     }
@@ -160,7 +179,7 @@ pub(crate) async fn save_screenshot_now(state: State<'_, Db>, request: tauri::ip
 #[tauri::command]
 pub(crate) async fn save_screenshot_as(app: AppHandle, state: State<'_, Db>, win: tauri::Window, request: tauri::ipc::Request<'_>) -> Result<Option<String>, String> {
     crate::require_capture_tools(&lock(&state).settings.ui_flags)?;
-    let bytes = raw_image_bytes(request.body())?.to_vec();
+    let bytes = raw_image_bytes(request.body())?.into_owned();
     if bytes.is_empty() {
         return Err("empty image".to_string());
     }
@@ -284,7 +303,7 @@ pub(crate) fn replace_screenshot(bytes: &[u8], old: &std::path::Path, ext: &str)
 // The body is the image (PNG bytes); header x-transient marks the live copy.
 #[tauri::command]
 pub(crate) async fn copy_image_data(request: tauri::ipc::Request<'_>) -> Result<(), String> {
-    let bytes = raw_image_bytes(request.body())?.to_vec();
+    let bytes = raw_image_bytes(request.body())?.into_owned();
     let transient = header_text(request.headers(), "x-transient").is_some_and(|v| v == "1");
     tauri::async_runtime::spawn_blocking(move || crate::images::copy_image_bytes_to_clipboard(bytes, transient).map_err(str::to_string))
         .await

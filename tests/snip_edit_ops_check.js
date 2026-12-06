@@ -290,7 +290,7 @@ const asyncChecks = [];
   const make = (rev) => {
     const exports = [];
     const sb = sandbox();
-    sb.SE.ops = [{ tool: "rect" }]; sb.SE.rev = rev; sb.SE.onClose = (blob) => exports.push(["close", blob && blob.tag]);
+    sb.SE.ops = [{ tool: "rect" }]; sb.SE.rev = rev; sb.SE.onClose = async (bytes) => { const blob = await bytes; exports.push(["close", blob && blob.tag]); };
     sb.snipEditFinishTextIfOpen = () => {};
     sb.snipEditClose = () => {};
     sb.errToast = () => {};

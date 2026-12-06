@@ -249,6 +249,62 @@ pub(crate) async fn get_clipboard_image() -> Option<String> {
     .flatten()
 }
 
+// True when the clipboard holds a picture in a format the readers understand (CF_DIB, CF_DIBV5
+// or a registered "PNG"). Only asks Windows which formats are present: no data is read or
+// converted, so the menu that offers the picture opens at once.
+pub(crate) fn clipboard_image_format_present() -> bool {
+    #[cfg(windows)]
+    {
+        const CF_DIB: u32 = 8;
+        const CF_DIBV5: u32 = 17;
+        let png = clipboard_win::raw::register_format("PNG").map(|f| f.get());
+        [Some(CF_DIB), Some(CF_DIBV5), png]
+            .into_iter()
+            .flatten()
+            .any(clipboard_win::is_format_avail)
+    }
+    #[cfg(not(windows))]
+    {
+        arboard::Clipboard::new().and_then(|mut c| c.get_image().map(|_| ())).is_ok()
+    }
+}
+
+#[tauri::command]
+pub(crate) async fn clipboard_has_image() -> bool {
+    clipboard_image_format_present()
+}
+
+// The picture at its own size as a PNG data URL (no fitting, unlike scale_and_encode): text
+// recognition needs the small print of a large screenshot. Refused above the same ceiling the
+// editor bodies use, with the message the UI turns into its "too large" notice.
+pub(crate) fn full_size_png_data_url(img: image::DynamicImage) -> Result<String, String> {
+    let mut buf = std::io::Cursor::new(Vec::<u8>::new());
+    img.write_to(&mut buf, image::ImageFormat::Png).map_err(|_| "unsupported image type".to_string())?;
+    let png = buf.into_inner();
+    if png.len() as u64 > crate::snip::MAX_IMAGE_BODY_BYTES {
+        return Err(crate::snip::image_body_too_large(png.len()));
+    }
+    Ok(format!("data:image/png;base64,{}", base64_encode(&png)))
+}
+
+// The clipboard picture at full resolution, read only when the user picks it for text
+// recognition. Ok(None) when the clipboard holds no picture any more.
+#[tauri::command]
+pub(crate) async fn ocr_clipboard_image() -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(data) = arboard::Clipboard::new().ok().and_then(|mut cb| cb.get_image().ok()) else {
+            return Ok(None);
+        };
+        let bytes: Vec<u8> = data.bytes.into_owned();
+        let Some(img) = image::RgbaImage::from_raw(data.width as u32, data.height as u32, bytes) else {
+            return Ok(None);
+        };
+        full_size_png_data_url(image::DynamicImage::ImageRgba8(img)).map(Some)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 // ---------- File clipboard (CF_HDROP) ----------
 
 // Put a file on the clipboard, exactly like Ctrl+C in Explorer.

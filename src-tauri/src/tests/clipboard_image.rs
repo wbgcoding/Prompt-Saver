@@ -56,3 +56,23 @@ fn dibv5_rows_run_bottom_up_as_bgra() {
     assert_eq!(&d[132..136], &[0, 0, 255, 255]);
     assert_eq!(&d[136..140], &[0, 255, 0, 255]);
 }
+
+// ---- Text recognition from the clipboard reads the picture at its own size ----
+
+#[test]
+fn ocr_clipboard_picture_keeps_its_full_resolution() {
+    let img = image::RgbaImage::from_pixel(2000, 1200, image::Rgba([10, 20, 30, 255]));
+    let url = crate::images::full_size_png_data_url(image::DynamicImage::ImageRgba8(img)).unwrap();
+    assert!(url.starts_with("data:image/png;base64,"));
+    let decoded = crate::images::decode_image_mem(&crate::snip::data_url_bytes(&url)).unwrap();
+    assert_eq!((decoded.width(), decoded.height()), (2000, 1200));
+}
+
+#[test]
+fn tile_encoder_still_fits_to_1024() {
+    // The picture-tile path keeps shrinking; only the recognition read must not.
+    let img = image::RgbaImage::from_pixel(2000, 1200, image::Rgba([10, 20, 30, 255]));
+    let url = crate::images::scale_and_encode(image::DynamicImage::ImageRgba8(img));
+    let decoded = crate::images::decode_image_mem(&crate::snip::data_url_bytes(&url)).unwrap();
+    assert_eq!(decoded.width(), 1024);
+}

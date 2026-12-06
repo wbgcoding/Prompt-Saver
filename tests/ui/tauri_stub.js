@@ -1616,6 +1616,10 @@ const RESULTS = {
     return true;
   },
   clipboard_text: () => "CLIPTEXT",
+  // The text-recognition menu: a format check that decides whether its clipboard entry shows,
+  // and the full-size read that runs only on that entry's click. No picture unless a probe sets one.
+  clipboard_has_image: () => false,
+  ocr_clipboard_image: () => null,
   // Always offer the portable take-over so the dialog is exercised on every run.
   takeover_offer: () => ({ path: "C:\\Users\\Public\\AppData\\Roaming\\Example-Store", size: 812345, prompts: 7 }),
   takeover_apply: () => null,
