@@ -474,3 +474,219 @@ fn perf_store_100k_sync() {
     println!("PERF100K sync: idle poll scan of {files} files: {scan_ms:.0} ms ({scanned} to read)");
     let _ = fs::remove_dir_all(&dir);
 }
+
+// The export without the store lock (import_export_export.rs): the lock covers only the row
+// copy; resolving and encoding stream to the file in chunks. The reference below is the old
+// path, everything built under the lock and as one string.
+fn export_test_store(prompts: Vec<Prompt>, remembered: Option<&str>, var_defaults_flag: Option<bool>) -> Store {
+    let mut settings = Settings::default();
+    if let Some(json) = remembered {
+        settings.state.insert("varDefaults".into(), serde_json::Value::String(json.into()));
+    }
+    if let Some(flag) = var_defaults_flag {
+        settings.ui_flags.insert("varDefaults".into(), flag);
+    }
+    Store { prompts, trash: Vec::new(), settings, prompts_locked: false, search_index: Default::default(), written: Default::default() }
+}
+
+fn export_reference(store: &Store, kind: ExportKind, ids: Option<&[String]>, keep_secrets: bool, dir: &Path, demo: bool) -> Vec<u8> {
+    let selected: Vec<Prompt> = match ids {
+        Some(list) if !list.is_empty() => {
+            let set: std::collections::HashSet<&str> = list.iter().map(|s| s.as_str()).collect();
+            store.prompts.iter().filter(|p| set.contains(p.id.as_str())).cloned().collect()
+        }
+        _ => store.prompts.clone(),
+    };
+    let selected = filter_export_secrets(selected, keep_secrets);
+    let remembered = if store.settings.ui_flags.get("varDefaults") != Some(&false) {
+        parse_ui_text_map(&store.settings, "varDefaults")
+    } else {
+        HashMap::new()
+    };
+    let resolved: Vec<Prompt> = selected.iter().map(|p| resolved_for_export(p, &remembered)).collect();
+    let resolved = strip_data_dir_prefix(dir, demo, &resolved).into_owned();
+    match kind {
+        ExportKind::Csv => to_csv(&resolved),
+        ExportKind::Txt => to_txt(&resolved),
+        ExportKind::Json => to_json(&resolved),
+    }
+    .into_bytes()
+}
+
+fn export_streamed(store: &Store, kind: ExportKind, ids: Option<&[String]>, keep_secrets: bool, dir: &Path, demo: bool, chunk: usize) -> Vec<u8> {
+    let snapshot = export_snapshot(store, ids, keep_secrets);
+    let mut out = Vec::new();
+    write_export_chunked(&mut out, kind, snapshot, dir, demo, chunk).unwrap();
+    out
+}
+
+fn export_mixed_corpus(n: usize, dir: &Path) -> Vec<Prompt> {
+    let mut rows = bench_corpus_varied(n);
+    for (i, p) in rows.iter_mut().enumerate() {
+        match i % 7 {
+            0 => p.text = format!("Hello {{?name}}, {{?tone|formal,casual,witty}} {}", p.text),
+            1 => {
+                p.variants = vec![format!("Second {{?name}} {i}"), "plain \"quoted\", entry\nwith a line".into()];
+                p.notes = format!("note {i}\nline two");
+            }
+            2 => p.secret = true,
+            3 => p.file_path = dir.join(format!("att{i}.pdf")).to_string_lossy().to_string(),
+            4 => {
+                p.image = format!("data:image/png;base64,QUJD{i}");
+                p.show_image = true;
+                p.copy_image = i % 2 == 0;
+                p.caption = format!("caption {i}");
+                p.caption_size = 18;
+            }
+            5 => {
+                p.color = "#ef4444".into();
+                p.font = "mono".into();
+                p.font_size = 24;
+                p.pdf_page = 3;
+                p.rotate_mode = "random".into();
+                p.favorite = true;
+            }
+            _ => {}
+        }
+    }
+    rows
+}
+
+#[test]
+fn export_streamed_bytes_equal_the_old_path_for_every_format_and_chunk_size() {
+    let dir = PathBuf::from("C:\\bench-demo-dir");
+    let rows = export_mixed_corpus(60, &dir);
+    let ids: Vec<String> = rows.iter().step_by(3).map(|p| p.id.clone()).chain(["id-missing".to_string()]).collect();
+    for (remembered, flag) in [(None, None), (Some("{\"name\":\"Ann\",\"tone\":\"witty\"}"), None), (Some("{\"name\":\"Ann\"}"), Some(false))] {
+        let store = export_test_store(rows.clone(), remembered, flag);
+        for kind in [ExportKind::Csv, ExportKind::Txt, ExportKind::Json] {
+            for keep_secrets in [false, true] {
+                for selection in [None, Some(&ids[..]), Some(&[][..])] {
+                    for demo in [false, true] {
+                        let want = export_reference(&store, kind, selection, keep_secrets, &dir, demo);
+                        for chunk in [1, 2, 7, 59, 60, 61, EXPORT_CHUNK] {
+                            let got = export_streamed(&store, kind, selection, keep_secrets, &dir, demo, chunk);
+                            assert!(
+                                got == want,
+                                "{kind:?} secrets={keep_secrets} ids={} demo={demo} chunk={chunk}: {} bytes, want {}",
+                                selection.map_or(0, <[String]>::len),
+                                got.len(),
+                                want.len()
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn export_streamed_empty_selection_matches_the_old_path() {
+    let dir = PathBuf::from("C:\\bench-demo-dir");
+    let store = export_test_store(Vec::new(), None, None);
+    for kind in [ExportKind::Csv, ExportKind::Txt, ExportKind::Json] {
+        let want = export_reference(&store, kind, None, true, &dir, false);
+        assert_eq!(export_streamed(&store, kind, None, true, &dir, false, 4), want, "{kind:?}");
+    }
+    assert_eq!(export_streamed(&store, ExportKind::Json, None, true, &dir, false, 4), b"[]");
+    // Nothing selected after the secret filter reads the same as an empty library.
+    let only_secret = Prompt { id: "s1".into(), secret: true, name: "S".into(), ..Default::default() };
+    let store = export_test_store(vec![only_secret], None, None);
+    assert_eq!(export_streamed(&store, ExportKind::Json, None, false, &dir, false, 4), b"[]");
+}
+
+#[test]
+fn export_snapshot_keeps_the_library_order_and_never_the_live_rows() {
+    let dir = PathBuf::from("C:\\x");
+    let store = export_test_store(export_mixed_corpus(20, &dir), None, None);
+    let ids = vec!["id000007".to_string(), "id000003".to_string()];
+    let snap = export_snapshot(&store, Some(&ids), true);
+    let got: Vec<&str> = snap.rows.iter().map(|p| p.id.as_str()).collect();
+    assert_eq!(got, ["id000003", "id000007"], "library order, not the order of the id list");
+    assert!(export_snapshot(&store, None, false).rows.iter().all(|p| !p.secret));
+    assert_eq!(export_snapshot(&store, None, true).rows.len(), 20);
+}
+
+#[test]
+fn export_file_is_replaced_atomically_and_an_error_keeps_the_old_file() {
+    let dir = sync_tmp_dir("export-stream");
+    let path = dir.join("out.json");
+    fs::write(&path, b"old").unwrap();
+    let n = write_file_streamed(&path, |w| {
+        use std::io::Write;
+        w.write_all(b"new content")?;
+        Ok(11usize)
+    })
+    .unwrap();
+    assert_eq!(n, 11);
+    assert_eq!(fs::read(&path).unwrap(), b"new content");
+    let failed: std::io::Result<()> = write_file_streamed(&path, |w| {
+        use std::io::Write;
+        w.write_all(b"half")?;
+        Err(std::io::Error::other("disk full"))
+    });
+    assert!(failed.is_err());
+    assert_eq!(fs::read(&path).unwrap(), b"new content", "a failed export leaves the old file");
+    let names: Vec<String> = fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().to_string()).collect();
+    assert_eq!(names, ["out.json"], "no temp file stays behind");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+// Export at 100,000 prompts. The old path is the whole pipeline under the lock; the new one holds
+// the lock for the snapshot only. Run each in its own process to read its peak memory:
+//   cargo test --release --lib perf_export_old_path -- --ignored --nocapture
+//   cargo test --release --lib perf_export_new_path -- --ignored --nocapture
+fn peak_working_set_mb() -> f64 {
+    use std::os::windows::process::CommandExt;
+    let out = std::process::Command::new("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-Command", &format!("(Get-Process -Id {}).PeakWorkingSet64", std::process::id())])
+        .creation_flags(0x0800_0000)
+        .output();
+    out.ok()
+        .and_then(|o| String::from_utf8_lossy(&o.stdout).trim().parse::<f64>().ok())
+        .map_or(0.0, |b| b / 1_048_576.0)
+}
+
+#[test]
+#[ignore = "timing probe, run by hand"]
+fn perf_export_old_path() {
+    let dir = PathBuf::from("C:\\bench");
+    let store = export_test_store(bench_corpus_varied(bench_rows_100k()), None, None);
+    println!("PERF100K export old: corpus built, working set {:.0} MB, peak {:.0} MB", working_set_mb(), peak_working_set_mb());
+    let t = Instant::now();
+    let bytes = export_reference(&store, ExportKind::Json, None, true, &dir, false);
+    println!(
+        "PERF100K export old: lock held for the whole build {:.0} ms ({:.0} MB json), peak {:.0} MB",
+        ms(t),
+        bytes.len() as f64 / 1_048_576.0,
+        peak_working_set_mb()
+    );
+}
+
+#[test]
+#[ignore = "timing probe, run by hand"]
+fn perf_export_new_path() {
+    let dir = PathBuf::from("C:\\bench");
+    let store = export_test_store(bench_corpus_varied(bench_rows_100k()), None, None);
+    println!("PERF100K export new: corpus built, working set {:.0} MB, peak {:.0} MB", working_set_mb(), peak_working_set_mb());
+    let (lock_ms, snapshot) = best_of(3, || export_snapshot(&store, None, true));
+    println!("PERF100K export new: lock held for the row copy {lock_ms:.1} ms (best of 3), {} rows", snapshot.rows.len());
+    let out = dir_for_bench_file();
+    let t = Instant::now();
+    let rows = write_file_streamed(&out, |w| write_export(w, ExportKind::Json, snapshot, &dir, false)).unwrap();
+    let size = fs::metadata(&out).map_or(0, |m| m.len());
+    println!(
+        "PERF100K export new: resolve + stream to file {:.0} ms ({rows} rows, {:.0} MB json), peak {:.0} MB",
+        ms(t),
+        size as f64 / 1_048_576.0,
+        peak_working_set_mb()
+    );
+    let reference = export_reference(&store, ExportKind::Json, None, true, &dir, false);
+    assert!(fs::read(&out).unwrap() == reference, "the streamed file differs from the old path at 100,000 rows");
+    let _ = fs::remove_file(&out);
+}
+
+fn dir_for_bench_file() -> PathBuf {
+    std::env::temp_dir().join(format!("ps-export-bench-{}.json", gen_id()))
+}
