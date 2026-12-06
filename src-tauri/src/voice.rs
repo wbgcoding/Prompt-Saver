@@ -177,7 +177,7 @@ pub(super) fn emit_end(app: &AppHandle, id: u64, token: u64, reason: &str, error
 }
 
 // The end events alone, for an engine that already played the chime when listening ended.
-pub(crate) fn emit_end_events(app: &AppHandle, id: u64, token: u64, reason: &str, error: Option<&'static str>, mic: Option<&str>) {
+pub(crate) fn emit_end_events(app: &AppHandle, id: u64, token: u64, reason: &str, error: Option<&str>, mic: Option<&str>) {
     if let Some(code) = error {
         let mic = if code == "voice-nothing-heard" { mic.map(str::to_string) } else { None };
         let _ = app.emit("voice-error", VoiceErrorEvent { id, token, code: code.to_string(), mic });

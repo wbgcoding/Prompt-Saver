@@ -4,6 +4,8 @@ use windows::Win32::Graphics::Dxgi::{
 };
 
 const MEMORY_RESERVE: u128 = 512 * 1024 * 1024;
+const READY_BASE_SECS: u128 = 15;
+const READY_SECS_PER_GB: u128 = 10;
 pub(crate) const SETTING: &str = "whisperGpu";
 
 #[derive(Clone, Debug)]
@@ -14,7 +16,7 @@ pub(crate) struct Adapter {
     pub(crate) luid: [u8; 8],
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub(crate) enum Unavailable {
     NoAdapter,
     LowMemory,
@@ -37,6 +39,25 @@ impl FailedWorkers {
 
     pub(crate) fn record(&mut self, key: WorkerKey) -> Option<Unavailable> {
         self.0.insert(key).then_some(Unavailable::Failed)
+    }
+}
+
+// How long the worker may take to report ready: it loads the whole model, so a bigger file on a
+// slow disk needs longer than a fixed wait. 15 s plus 10 s per GB of the model file.
+pub(crate) fn ready_timeout(model_bytes: u64) -> std::time::Duration {
+    let millis = READY_BASE_SECS * 1000 + u128::from(model_bytes) * READY_SECS_PER_GB * 1000 / (1 << 30);
+    std::time::Duration::from_millis(millis as u64)
+}
+
+// The fallback notices already shown in this run, per model and reason, so a PC without a usable
+// adapter is told once and not at every dictation start.
+#[derive(Default)]
+pub(crate) struct ShownNotices(HashSet<(&'static str, Unavailable)>);
+
+impl ShownNotices {
+    // True the first time a (model, reason) pair is seen.
+    pub(crate) fn first(&mut self, model: &'static str, reason: Unavailable) -> bool {
+        self.0.insert((model, reason))
     }
 }
 
@@ -93,7 +114,7 @@ pub(crate) use worker::{await_inference, wait_for_exit, wait_ready, InferenceErr
 mod worker {
     use super::*;
     use crate::ffmpeg::KillOnCloseJob;
-    use crate::whisper::{verify_engine_files, whisper_dir, whisper_model, WhisperModel};
+    use crate::whisper::{verify_engine_files_trusting, verified_stamp, whisper_dir, whisper_model, FileStamp, WhisperModel};
     use crate::whisper_audio::Transcribe;
     use crate::whisper_engine::real::{build_engine as build_checked_cpu_engine, WhisperTranscriber};
     use serde::{de::DeserializeOwned, Deserialize, Serialize};
@@ -125,7 +146,6 @@ mod worker {
 
     const WORKER_ARG: &str = "--whisper-vulkan-worker";
     const POLL: Duration = Duration::from_millis(100);
-    const READY_TIMEOUT: Duration = Duration::from_secs(15);
     const INFERENCE_TIMEOUT: Duration = Duration::from_secs(60);
     const EXIT_TIMEOUT: Duration = Duration::from_secs(2);
     const MAX_MESSAGE: u64 = 8 * 1024 * 1024;
@@ -134,6 +154,7 @@ mod worker {
 
     static ACTIVE_ADAPTER: Mutex<Option<(&'static str, String)>> = Mutex::new(None);
     static FAILED_WORKERS: LazyLock<Mutex<FailedWorkers>> = LazyLock::new(Mutex::default);
+    static SHOWN_NOTICES: LazyLock<Mutex<ShownNotices>> = LazyLock::new(Mutex::default);
 
     pub(crate) fn adapter_name(model: &str) -> Option<String> {
         ACTIVE_ADAPTER
@@ -150,6 +171,9 @@ mod worker {
         let changed = *active != next;
         *active = next;
         drop(active);
+        let fallback = fallback.filter(|&reason| {
+            SHOWN_NOTICES.lock().unwrap_or_else(|e| e.into_inner()).first(model, reason)
+        });
         if changed || fallback.is_some() {
             let notice = fallback.map(|reason| match reason {
                 Unavailable::NoAdapter => "whisperGpuNoAdapter",
@@ -191,7 +215,7 @@ mod worker {
         };
         let fallback = if use_gpu {
             match candidate() {
-                Ok((key, name)) if !worker_failed(key) => match GpuWorker::start(key) {
+                Ok((key, name)) if !worker_failed(key) => match GpuWorker::start(key, model.asset.bytes, verified_stamp(dir, model)) {
                     Ok(worker) => {
                         publish_device(app, model.id, Some(name), None);
                         return Ok(Box::new(GpuTranscriber {
@@ -472,7 +496,7 @@ mod worker {
         Ok((File::from(parent), child))
     }
 
-    fn spawn_worker(key: WorkerKey) -> io::Result<(WorkerChild, KillOnCloseJob, File, File)> {
+    fn spawn_worker(key: WorkerKey, trusted: Option<FileStamp>) -> io::Result<(WorkerChild, KillOnCloseJob, File, File)> {
         let security = SECURITY_ATTRIBUTES {
             nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32,
             bInheritHandle: true.into(),
@@ -516,7 +540,11 @@ mod worker {
         startup.StartupInfo.hStdError = inherited[2];
         startup.lpAttributeList = attributes.as_ptr();
         let exe: Vec<u16> = std::env::current_exe()?.as_os_str().encode_wide().collect();
-        let tail = format!("\" {WORKER_ARG} {} {:016x}", key.model, u64::from_le_bytes(key.luid));
+        let mut tail = format!("\" {WORKER_ARG} {} {:016x}", key.model, u64::from_le_bytes(key.luid));
+        if let Some(stamp) = trusted {
+            tail.push(' ');
+            tail.push_str(&stamp.encode());
+        }
         let mut command: Vec<u16> = std::iter::once(b'"' as u16)
             .chain(exe.iter().copied())
             .chain(tail.encode_utf16())
@@ -559,8 +587,8 @@ mod worker {
     }
 
     impl GpuWorker {
-        fn start(key: WorkerKey) -> io::Result<Self> {
-            let (child, job, stdin, stdout) = spawn_worker(key)?;
+        fn start(key: WorkerKey, model_bytes: u64, trusted: Option<FileStamp>) -> io::Result<Self> {
+            let (child, job, stdin, stdout) = spawn_worker(key, trusted)?;
             let (send, replies) = mpsc::channel();
             let (requests, outgoing) = mpsc::sync_channel(2);
             let worker = Self {
@@ -592,7 +620,7 @@ mod worker {
                     }
                     let _ = send.send(Reply::Failed);
                 })?;
-            wait_ready(&worker.replies, key.luid, READY_TIMEOUT)?;
+            wait_ready(&worker.replies, key.luid, ready_timeout(model_bytes))?;
             Ok(worker)
         }
 
@@ -647,7 +675,8 @@ mod worker {
         }
         if let Some(model) = args.next().and_then(|id| id.into_string().ok()) {
             if let Some(luid) = args.next().and_then(|arg| u64::from_str_radix(arg.to_str()?, 16).ok()) {
-                let _ = run_worker(&model, luid.to_le_bytes());
+                let trusted = args.next().and_then(|arg| FileStamp::decode(arg.to_str()?));
+                let _ = run_worker(&model, luid.to_le_bytes(), trusted);
             }
         }
         true
@@ -660,7 +689,7 @@ mod worker {
         cancel: Arc<AtomicBool>,
     }
 
-    fn run_worker(id: &str, luid: [u8; 8]) -> Option<()> {
+    fn run_worker(id: &str, luid: [u8; 8], trusted: Option<FileStamp>) -> Option<()> {
         // SAFETY: these process-wide settings only affect the worker, before it loads the driver.
         unsafe {
             SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
@@ -687,7 +716,7 @@ mod worker {
             whisper_log_set(Some(report_whisper_backend), std::ptr::null_mut());
         }
         let abort = Arc::new(AtomicBool::new(false));
-        verify_engine_files(&dir, model).ok()?;
+        verify_engine_files_trusting(&dir, model, trusted).ok()?;
         let mut engine = WhisperTranscriber::for_gpu(model, &dir, abort.clone()).ok()?;
         if !GPU_STARTED.load(Ordering::Relaxed) {
             return None;

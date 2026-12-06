@@ -626,7 +626,7 @@ fn a_lost_microphone_ends_the_session_with_the_mic_error() {
         sink,
     );
     assert_eq!(outcome.reason, "error");
-    assert_eq!(outcome.error, Some("voice-mic"));
+    assert_eq!(outcome.error.as_deref(), Some("voice-mic"));
 }
 
 #[test]
@@ -634,7 +634,7 @@ fn a_failing_engine_ends_the_session_with_an_error() {
     let clip = cat(&[tone(0.8, 0.3), quiet(1.0), tone(0.8, 0.3), quiet(1.0)]);
     let (outcome, texts) = run_clip(clip, Box::new(Numbered { calls: Arc::default(), fail: true }), config(0, 600));
     assert_eq!(outcome.reason, "error");
-    assert_eq!(outcome.error, Some("voice-failed"));
+    assert_eq!(outcome.error.as_deref(), Some("voice-failed"));
     assert!(texts.is_empty());
 }
 
@@ -929,6 +929,18 @@ fn voice_activity_detection_is_set_up_without_a_panic() {
     use whisper_rs::{FullParams, SamplingStrategy};
     let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
     crate::whisper_engine::real::apply_vad(&mut params, "silero.bin", VadSettings::TUNED);
+}
+
+// A memory shortage reaches the window with the GB the failing model needs, so the message
+// names that model even when a fallback model was the one loaded.
+#[cfg(feature = "whisper")]
+#[test]
+fn a_memory_shortage_keeps_its_gb_suffix_through_the_load_failure_key() {
+    use crate::whisper_engine::real::load_failure_key;
+    let asset = &WHISPER_MODELS[0].asset;
+    let missing = std::path::Path::new("no-such-dir").join("none.bin");
+    assert_eq!(load_failure_key("voice-whisper-ram:6", &missing, asset), "voice-whisper-ram:6");
+    assert_eq!(load_failure_key(VOICE_ERR_CPU, &missing, asset), VOICE_ERR_CPU);
 }
 
 // ---------- Live preview ----------
@@ -1261,7 +1273,7 @@ fn a_worker_that_panics_ends_the_session_as_a_failure_not_at_the_time_limit() {
     let outcome = done_rx.recv_timeout(Duration::from_secs(3)).expect("the session must end once the worker is dead");
     drop(stop_tx);
     assert_eq!(outcome.reason, "error");
-    assert_eq!(outcome.error, Some("voice-failed"));
+    assert_eq!(outcome.error.as_deref(), Some("voice-failed"));
 }
 
 // ---------- Per-pass settings, language choice, context ----------
@@ -1330,15 +1342,22 @@ fn the_context_is_the_end_of_what_was_recognized_starting_at_a_word() {
 }
 
 #[test]
-fn only_turbo_gets_the_full_window_the_beam_and_the_context_by_default() {
-    let turbo = production_tuning("turbo");
-    assert_eq!((turbo.window, turbo.beam, turbo.context), (Window::Full, Some(5), true));
-    for id in ["small", "base"] {
-        let t = production_tuning(id);
-        assert_eq!((t.window, t.beam, t.context), (Window::Fitted, None, false));
+fn every_large_v3_model_gets_the_full_window_the_beam_and_the_context_by_default() {
+    assert!(WHISPER_MODELS.iter().filter(|m| m.large_v3).count() >= 5);
+    for m in WHISPER_MODELS.iter() {
+        let t = production_tuning(m.id);
+        if m.large_v3 {
+            assert_eq!((t.window, t.beam, t.context), (Window::Full, Some(5), true), "{}", m.id);
+        } else {
+            assert_eq!((t.window, t.beam, t.context), (Window::Fitted, None, false), "{}", m.id);
+        }
+        assert_eq!(t.vad, Tuning::PRODUCTION.vad, "{}", m.id);
     }
-    for id in ["turbo", "small", "base"] {
-        let t = production_tuning(id);
-        assert_eq!(t.vad, Tuning::PRODUCTION.vad);
+    // The ids the family flag must cover, so a flag dropped from an entry shows up by name.
+    for id in ["turbo", "turbo-q8", "turbo-f16", "large-q5", "large-f16"] {
+        assert!(whisper_model(id).unwrap().large_v3, "{id}");
+    }
+    for id in ["small", "base"] {
+        assert!(!whisper_model(id).unwrap().large_v3, "{id}");
     }
 }

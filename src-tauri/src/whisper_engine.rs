@@ -225,14 +225,14 @@ impl Tuning {
 // The settings a final pass runs a model with. The engine's window is 30 s, what the models were
 // trained on; shrinking it to the phrase makes turbo fall into loops ("Die. Die. Die.", a sentence
 // said three times: 49.8 % of the words wrong against 5.7 % with the full window on the measuring
-// rig), so turbo always gets the full one. The small model gains less from it (12.5 % against
+// rig), so every large-v3 family model (turbo included) always gets the full one. The small model gains less from it (12.5 % against
 // 10.8 %) for 2.6 times the final-pass time, so it keeps the fitted window. A beam of 5 lowers
 // turbo's error a little more (5.4 % against 5.7 %) at the same mean final-pass time; for the small
-// model it changed nothing and cost time, so only turbo gets it. Handing the previous text on as the
+// model it changed nothing and cost time, so only the large-v3 family gets it. Handing the previous text on as the
 // start of the next phrase lowers turbo's error again (5.1 % against 4.8 %) and leaves the small model's
-// as it was or worse (12.9 % against 13.3 %), so again only turbo gets it.
+// as it was or worse (12.9 % against 13.3 %), so again only the large-v3 family gets it.
 pub(crate) fn production_tuning(model_id: &str) -> Tuning {
-    if model_id == WHISPER_TURBO {
+    if whisper_model(model_id).is_some_and(|m| m.large_v3) {
         Tuning { window: Window::Full, beam: Some(5), context: true, ..Tuning::PRODUCTION }
     } else {
         Tuning::PRODUCTION
@@ -294,7 +294,8 @@ pub(crate) struct SessionOutcome {
     pub(crate) reason: &'static str,
     // How many phrases produced text.
     pub(crate) phrases: u32,
-    pub(crate) error: Option<&'static str>,
+    // The code the window gets; a RAM shortage carries the GB needed ("voice-whisper-ram:6").
+    pub(crate) error: Option<String>,
 }
 
 // A preview needs this much speech before the first pass, and this much more for each later one.
@@ -425,7 +426,7 @@ pub(crate) fn run_pipeline_with(
         }
     });
     let Ok(worker) = spawned else {
-        return SessionOutcome { reason: "error", phrases: 0, error: Some("voice-failed") };
+        return SessionOutcome { reason: "error", phrases: 0, error: Some("voice-failed".to_string()) };
     };
 
     let previews = cfg.interim && on_partial.is_some();
@@ -542,12 +543,12 @@ pub(crate) fn run_pipeline_with(
     let worker_panicked = worker.join().is_err();
     let worker_failed = worker_panicked || err_rx.try_recv().is_ok() || (reason == "error" && loop_error.is_none());
     let (reason, error) = if let Some(key) = loop_error {
-        ("error", Some(key))
+        ("error", Some(key.to_string()))
     } else if shutdown {
         // The engine failing to finish an aborted phrase is not an error.
         ("shutdown", None)
     } else if worker_failed {
-        ("error", Some("voice-failed"))
+        ("error", Some("voice-failed".to_string()))
     } else {
         (reason, None)
     };
@@ -768,13 +769,13 @@ pub(crate) mod real {
 
     fn session_body(a: &SessionArgs) -> SessionOutcome {
         let (model, mic_id, cfg) = (a.model, a.mic_id.as_str(), &a.cfg);
-        let fail = |key: &'static str| SessionOutcome { reason: "error", phrases: 0, error: Some(key) };
-        let Some(dir) = whisper_dir() else { return fail("voice-failed") };
+        let fail = |key: String| SessionOutcome { reason: "error", phrases: 0, error: Some(key) };
+        let Some(dir) = whisper_dir() else { return fail("voice-failed".to_string()) };
         // The microphone opens first, so what is said while the model loads is not lost.
         let queue = Arc::new(AudioQueueShared::new());
         let cap_stop = Arc::new(AtomicBool::new(false));
         if crate::audio::spawn_capture("dictation", eCapture, false, mic_id.to_string(), queue.clone(), cap_stop.clone()).is_err() {
-            return fail("voice-mic");
+            return fail("voice-mic".to_string());
         }
         // The window shows "listening" on the first event of a session; this engine says nothing
         // until a phrase is transcribed, so the open microphone announces itself with an empty
@@ -869,22 +870,23 @@ pub(crate) mod real {
 
     // The error a failed model load is reported with. A model file that no longer matches its
     // pinned checksum is damaged: it is removed so the models window offers the download again.
-    // Anything else (most often too little free memory) gets its own message.
-    fn load_failure_key(err: &str, path: &Path, asset: &WhisperAsset) -> &'static str {
+    // Anything else (most often too little free memory) gets its own message. A memory shortage
+    // keeps its ":<GB needed>" suffix, so the window names the model that actually failed.
+    pub(crate) fn load_failure_key(err: &str, path: &Path, asset: &WhisperAsset) -> String {
         if err == VOICE_ERR_CPU {
-            return VOICE_ERR_CPU;
+            return VOICE_ERR_CPU.to_string();
         }
         if err.starts_with(VOICE_ERR_RAM) {
-            return VOICE_ERR_RAM;
+            return err.to_string();
         }
         if err == VOICE_ERR_MODEL_DAMAGED {
-            return VOICE_ERR_MODEL_DAMAGED;
+            return VOICE_ERR_MODEL_DAMAGED.to_string();
         }
         if file_matches_pin(path, asset) {
-            VOICE_ERR_LOAD
+            VOICE_ERR_LOAD.to_string()
         } else {
             let _ = std::fs::remove_file(path);
-            VOICE_ERR_MODEL_DAMAGED
+            VOICE_ERR_MODEL_DAMAGED.to_string()
         }
     }
 
@@ -900,19 +902,19 @@ pub(crate) mod real {
             a.cfg.max_sec
         ));
         let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| session_body(&a)))
-            .unwrap_or(SessionOutcome { reason: "error", phrases: 0, error: Some("voice-failed") });
+            .unwrap_or(SessionOutcome { reason: "error", phrases: 0, error: Some("voice-failed".to_string()) });
         release_model();
         drop(active);
-        let error = outcome.error.or((outcome.reason == "silence" && outcome.phrases == 0).then_some("voice-nothing-heard"));
+        let error = outcome.error.or_else(|| (outcome.reason == "silence" && outcome.phrases == 0).then(|| "voice-nothing-heard".to_string()));
         append_crash_log(&format!(
             "voice: local session end reason={} phrases={} error={} after {} ms",
             outcome.reason,
             outcome.phrases,
-            error.unwrap_or("-"),
+            error.as_deref().unwrap_or("-"),
             started.elapsed().as_millis()
         ));
         a.ended.store(true, Ordering::SeqCst);
-        crate::voice::emit_end_events(&a.app, a.id, a.token, outcome.reason, error, a.mic_name.as_deref());
+        crate::voice::emit_end_events(&a.app, a.id, a.token, outcome.reason, error.as_deref(), a.mic_name.as_deref());
     }
 
     // A WAV file through the live pipeline, for the test hook.
