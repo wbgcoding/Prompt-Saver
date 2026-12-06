@@ -90,7 +90,12 @@ export function bindLibrary() {
   $("library-select-btn").addEventListener("click", () => setLibSelectMode(!libSelectMode));
   $("lib-batch-all").addEventListener("click", async () => {
     // A search answered with its best hits only: select-all means every match, so fetch the rest.
-    if (libraryHitsPartial() && await loadMoreSearchHits(true)) renderLibrary({ keepPlace: true });
+    if (libraryHitsPartial()) {
+      if (await loadMoreSearchHits(true)) renderLibrary({ keepPlace: true });
+      // The rest did not arrive: selecting only the loaded hits would let a batch act on a subset
+      // of the count shown, so nothing is selected.
+      if (libraryHitsPartial()) { errToast("search-hits-incomplete"); return; }
+    }
     for (const id of libDisplayOrder) libSelected.add(id);
     applyLibSelectionDom();
     updateBatchBar();

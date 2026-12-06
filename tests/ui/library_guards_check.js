@@ -335,12 +335,38 @@ async function checkBusyClipboard() {
   check(ok2 === true && fine.toasts.length === 0 && out2.text === "{{x}}", `a successful copy stays silent and reports the text (ok ${ok2}, toasts ${fine.toasts.length}, text ${out2.text})`);
 }
 
+// ---- select-all on a search answered with its best hits only: every match or nothing
+async function checkSelectAllPartial() {
+  const run = async (fetchWorks) => {
+    let handler = null, partial = true;
+    const sb = {
+      $: () => ({ addEventListener: (_, fn) => { handler = fn; } }),
+      libDisplayOrder: ["a", "b", "c"], libSelected: new Set(), errors: [], renders: 0,
+      libraryHitsPartial: () => partial,
+      loadMoreSearchHits: async () => { if (fetchWorks) partial = false; return fetchWorks; },
+      renderLibrary() { sb.renders++; }, applyLibSelectionDom() {}, updateBatchBar() {},
+      errToast(e) { sb.errors.push(String(e)); },
+    };
+    vm.createContext(sb);
+    vm.runInContext(extractBlock(librarySrc, '$("lib-batch-all").addEventListener("click", async () => {') + ");", sb);
+    await handler();
+    return sb;
+  };
+  const ok = await run(true);
+  check([...ok.libSelected].join() === "a,b,c" && ok.errors.length === 0 && ok.renders === 1, `select-all with the rest fetched selects every id (got ${[...ok.libSelected]}, errors ${ok.errors})`);
+  const failed = await run(false);
+  check(failed.libSelected.size === 0, `select-all selects nothing when the rest did not arrive (got ${[...failed.libSelected]})`);
+  check(failed.errors.join() === "search-hits-incomplete", `a failed fetch shows the error toast (got ${failed.errors})`);
+  check(/"search-hits-incomplete": "errSearchHitsIncomplete"/.test(read("errors.js")), "the failure code has a translated text");
+}
+
 async function main() {
   checkKeepPlace();
   await checkBusyClipboard();
   await checkViewDeleteOnce();
   await checkOpenParallel();
   await checkBatchBar();
+  await checkSelectAllPartial();
   await checkTrashOnce();
   await checkAlreadyGoneIsDone();
   if (problems.length) {

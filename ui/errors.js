@@ -28,6 +28,7 @@ export const ERROR_MSG_KEYS = {
   "color picker is off": "errColorPickerOff",
   "autostart is only supported on Windows": "errAutostartWindowsOnly",
   "delete-incomplete": "errDeleteIncomplete",
+  "search-hits-incomplete": "errSearchHitsIncomplete",
   "unsupported-export-format": "exportUnsupportedFormat",
   "recording-target-switch-not-supported": "recTargetSwitchUnsupported",
   "recording-target-switch-different-monitor": "recTargetSwitchDifferentMonitor",

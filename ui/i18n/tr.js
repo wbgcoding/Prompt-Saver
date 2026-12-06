@@ -1610,6 +1610,7 @@ export default {
     errColorPickerOff: "Renk seçici kapalı. Özel bir renk seçmek için uzman menüsünden etkinleştirin.",
     errAutostartWindowsOnly: "Otomatik başlatma yalnızca Windows'ta kullanılabilir",
     errDeleteIncomplete: "Bazı veriler silinemedi. Uygulamanın veri klasörüne yazabildiğini kontrol edip yeniden deneyin.",
+    errSearchHitsIncomplete: "Tüm arama sonuçları yüklenemedi, bu yüzden hiçbir şey seçilmedi. Yeniden deneyin.",
     clearAll: "Tümünü temizle",
     clipPurgeBackupsDone: "{n} yedekten silindi",
     clipPurgeBackupsFailed: "{n} yedek temizlenemedi",

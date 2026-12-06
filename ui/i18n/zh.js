@@ -1610,6 +1610,7 @@ export default {
     errColorPickerOff: "颜色拾取器已关闭。请在专家菜单中将其开启，以选取自定义颜色。",
     errAutostartWindowsOnly: "开机自启仅支持 Windows",
     errDeleteIncomplete: "部分数据未能删除。请确认本应用可写入其数据文件夹，然后重试。",
+    errSearchHitsIncomplete: "未能加载全部搜索结果，因此没有选中任何项目。请重试。",
     clearAll: "清空全部",
     clipPurgeBackupsDone: "已从 {n} 个备份中删除",
     clipPurgeBackupsFailed: "{n} 个备份未能清除",

@@ -1610,6 +1610,7 @@ export default {
     errColorPickerOff: "Selectorul de culoare este dezactivat. Activează-l din meniul expert pentru a alege o culoare personalizată.",
     errAutostartWindowsOnly: "Pornirea automată este disponibilă doar pe Windows",
     errDeleteIncomplete: "Unele date nu au putut fi șterse. Verifică dacă aplicația poate scrie în folderul său de date și încearcă din nou.",
+    errSearchHitsIncomplete: "Nu au putut fi încărcate toate rezultatele căutării, deci nu s-a selectat nimic. Încearcă din nou.",
     clearAll: "Șterge tot",
     clipPurgeBackupsDone: "Șters din copiile de rezervă: {n}",
     clipPurgeBackupsFailed: "Copii de rezervă care nu au putut fi curățate: {n}",

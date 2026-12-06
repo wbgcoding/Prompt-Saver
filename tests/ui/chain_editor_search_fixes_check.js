@@ -453,6 +453,50 @@ later(async () => {
   check(await sandbox.more(paged) === false && calls.length === 4, "a complete answer asks nothing more");
 });
 
+// globalSearch.js gsRender: the "show more" row of a partial prompt answer, with its group already
+// expanded, asks the index for the page after the loaded hits and draws the new rows.
+later(async () => {
+  const src = read("globalSearch.js");
+  const from = src.indexOf("const GS_HIT_PAGE");
+  const code = src.slice(from, src.indexOf("// Reuses the library's scoring"))
+    + "\n" + extractBlock(src, "function gsReadyRequest(")
+    + "\n" + src.slice(src.indexOf("const gsHitId"), src.indexOf("const gsHitId") + 80).split("\n")[0]
+    + "\n" + extractBlock(src, "export function gsRender(").replace(/^export /, "");
+  const calls = [];
+  const shown = [];
+  const box = { appendChild: (el) => shown.push(el), set innerHTML(v) { shown.length = 0; } };
+  const row = (label) => ({ label, more: false, classList: { add: () => { row.last.more = true; } } });
+  const sandbox = run(`let gsFlatRows = [], gsActive = -1, gsExpanded = new Set();
+const GS_GROUPS = [{ key: "prompts", headerKey: "g", hits: () => (gsPromptReq ? gsPromptReq.hits.map((h) => ({ id: h.id, label: h.id })) : []), unloaded: gsUnloadedPrompts }];
+${code}
+globalThis.expandedNow = () => gsExpanded; globalThis.expand = () => gsExpanded.add("prompts");`, {
+    gsQuery: "ab", gsHistoryLog: [], gsOpen: true, prompts: [{ id: "a" }],
+    flag: () => true, tagsOn: () => true, notesOn: () => true,
+    val: () => 50, t: (k) => k, recentList: () => [], pinnedList: () => [],
+    gsRefreshImageHits() {}, gsSetActive() {},
+    $: (id) => (id === "gs-results" ? box : { textContent: "", classList: { add() {}, remove() {}, toggle() {} } }),
+    gsGroupHead: () => ({ head: true }),
+    gsRow: (label, sub, color, runRow) => { const r = row(label); row.last = r; r.run = runRow; return r; },
+    gsActivate() {},
+    invoke: (cmd, args) => { const d = deferred(); calls.push({ cmd, args, d }); return d.promise; },
+  });
+  sandbox.expand();
+  sandbox.gsRender();
+  calls[0].d.resolve({ hits: [{ id: "h1", score: 300 }, { id: "h2", score: 200 }], total: 5, wanted: [] });
+  await tick(); await tick();
+  const labels = () => shown.filter((r) => !r.head).map((r) => r.label);
+  check(labels().join() === "h1,h2,globalSearchMore", `the partial answer draws its hits and the more row, got ${labels()}`);
+  const more = shown.find((r) => r.more);
+  check(!!more, "the more row is drawn for the prompts the index still holds");
+  const clicked = more.run();
+  await tick();
+  check(calls.length === 2 && calls[1].cmd === "search_prompts" && calls[1].args.offset === 2 && calls[1].args.limit === 200 && calls[1].args.query === "ab",
+    `the more row asks for the page after the loaded hits, got ${JSON.stringify(calls[1] && calls[1].args)}`);
+  calls[1].d.resolve({ hits: [{ id: "h3", score: 150 }, { id: "h4", score: 100 }, { id: "h5", score: 90 }], total: 5, wanted: [] });
+  await clicked;
+  check(labels().join() === "h1,h2,h3,h4,h5" && !shown.some((r) => r.more), `the next rows render and the more row is gone, got ${labels()}`);
+});
+
 // A section that awaits an answer nobody gives never reaches the verdict: the run then fails instead of passing silently.
 process.exitCode = 1;
 Promise.all(pending).then(() => {

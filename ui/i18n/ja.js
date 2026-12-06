@@ -1610,6 +1610,7 @@ export default {
     errColorPickerOff: "カラーピッカーはオフになっています。カスタムカラーを選択するには、エキスパートメニューでオンにしてください。",
     errAutostartWindowsOnly: "自動起動はWindowsでのみ利用できます",
     errDeleteIncomplete: "一部のデータを削除できませんでした。アプリがデータフォルダーに書き込めることを確認し、もう一度お試しください。",
+    errSearchHitsIncomplete: "検索結果をすべて読み込めなかったため、何も選択されませんでした。もう一度お試しください。",
     clearAll: "すべてクリア",
     clipPurgeBackupsDone: "{n} 件のバックアップから削除しました",
     clipPurgeBackupsFailed: "{n} 件のバックアップをクリアできませんでした",

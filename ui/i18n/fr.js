@@ -1614,6 +1614,7 @@ export default {
     errColorPickerOff: "Le sélecteur de couleur est désactivé. Activez-le dans le menu expert pour choisir une couleur personnalisée.",
     errAutostartWindowsOnly: "Le démarrage automatique n'est disponible que sous Windows",
     errDeleteIncomplete: "Certaines données n'ont pas pu être supprimées. Vérifiez que l'application peut écrire dans son dossier de données et réessayez.",
+    errSearchHitsIncomplete: "Tous les résultats de la recherche n'ont pas pu être chargés, rien n'a donc été sélectionné. Réessayez.",
     clearAll: "Tout effacer",
     clipPurgeBackupsDone: "Retirés des sauvegardes : {n}",
     clipPurgeBackupsFailed: "Sauvegardes qui n'ont pas pu être nettoyées : {n}",

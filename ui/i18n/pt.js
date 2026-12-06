@@ -1610,6 +1610,7 @@ export default {
     errColorPickerOff: "O conta-gotas de cor está desativado. Ative-o no menu avançado para escolher uma cor personalizada.",
     errAutostartWindowsOnly: "A inicialização automática só está disponível no Windows",
     errDeleteIncomplete: "Não foi possível excluir alguns dados. Verifique se o aplicativo pode gravar na pasta de dados e tente novamente.",
+    errSearchHitsIncomplete: "Não foi possível carregar todos os resultados da busca, então nada foi selecionado. Tente novamente.",
     clearAll: "Limpar tudo",
     clipPurgeBackupsDone: "Removido dos backups: {n}",
     clipPurgeBackupsFailed: "Backups que não puderam ser limpos: {n}",

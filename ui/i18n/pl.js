@@ -1610,6 +1610,7 @@ export default {
     errColorPickerOff: "Próbnik kolorów jest wyłączony. Włącz go w menu eksperta, aby wybrać własny kolor.",
     errAutostartWindowsOnly: "Autostart jest dostępny tylko w systemie Windows",
     errDeleteIncomplete: "Nie udało się usunąć niektórych danych. Sprawdź, czy aplikacja może zapisywać w swoim folderze danych, i spróbuj ponownie.",
+    errSearchHitsIncomplete: "Nie udało się wczytać wszystkich wyników wyszukiwania, więc nic nie zaznaczono. Spróbuj ponownie.",
     clearAll: "Wyczyść wszystko",
     clipPurgeBackupsDone: "Usunięto z kopii zapasowych: {n}",
     clipPurgeBackupsFailed: "Kopie zapasowe, których nie udało się wyczyścić: {n}",
