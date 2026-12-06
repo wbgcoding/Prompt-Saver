@@ -555,3 +555,56 @@ fn a_connection_closed_in_the_background_leaves_its_rows_readable() {
     let rows: i64 = reopened.query_row("SELECT COUNT(*) FROM prompts", [], |r| r.get(0)).unwrap();
     assert_eq!(rows, 2);
 }
+
+// ---- A connection still closing in the background is waited for ----
+
+#[test]
+fn a_pending_close_is_waited_for_and_a_short_wait_gives_up() {
+    let (release, hold) = std::sync::mpsc::channel::<()>();
+    let (done, finished) = std::sync::mpsc::channel::<()>();
+    close_with(move || {
+        let _ = hold.recv();
+        let _ = done.send(());
+    });
+    assert!(!wait_for_closes(Duration::from_millis(30)), "a close that is still running is reported as pending");
+    release.send(()).unwrap();
+    assert!(wait_for_closes(Duration::from_secs(10)), "the wait returns once the close is done");
+    assert!(finished.try_recv().is_ok(), "the closure had run to its end when the wait returned");
+}
+
+#[test]
+fn a_wait_with_nothing_pending_returns_at_once() {
+    let started = std::time::Instant::now();
+    assert!(wait_for_closes(Duration::from_secs(10)));
+    assert!(started.elapsed() < Duration::from_secs(5));
+}
+
+#[test]
+fn a_connection_closed_in_the_background_lets_go_of_the_file() {
+    let dir = std::env::temp_dir().join(format!("ps-bgclose-{}", gen_id()));
+    fs::create_dir_all(&dir).unwrap();
+    let conn = Connection::open(dir.join("data.db")).unwrap();
+    conn.execute_batch("PRAGMA journal_mode=WAL; CREATE TABLE t(a); INSERT INTO t VALUES(1);").unwrap();
+    close_in_background(conn);
+    assert!(wait_for_closes(CLOSE_WAIT));
+    // The file can be renamed and the folder removed right after the wait (a sharing violation otherwise).
+    fs::rename(dir.join("data.db"), dir.join("moved.db")).unwrap();
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn the_rename_the_remove_the_copy_and_the_exit_wait_for_the_closes() {
+    // (file, the code that needs the file free, how far before it the wait must stand)
+    for (file, anchor, window) in [
+        (include_str!("../backups.rs").replace("\r\n", "\n"), "fn keep_machine_in_staged", 400),
+        (include_str!("../snip_data_move.rs").replace("\r\n", "\n"), "fn remove_app_data_in", 200),
+        (include_str!("../data_cmds.rs").replace("\r\n", "\n"), "copy_live_store_files(&src, &dir, &mut landed)", 400),
+        (include_str!("../lib.rs").replace("\r\n", "\n"), "remove_own_temp_leftovers();", 400),
+    ] {
+        let at = file.find(anchor).unwrap_or_else(|| panic!("{anchor} is gone"));
+        let (before, after) = (&file[at.saturating_sub(window)..at], &file[at..(at + window).min(file.len())]);
+        // The helper's own definition sits after its name, a call site before the work.
+        let waits = if anchor.starts_with("fn ") { after } else { before };
+        assert!(waits.contains("wait_for_closes(CLOSE_WAIT)"), "{anchor} must wait for the closes first");
+    }
+}

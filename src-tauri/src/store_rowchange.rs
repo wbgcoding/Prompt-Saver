@@ -74,6 +74,7 @@ fn change_fits(change: RowChange, live: usize, trashed: usize, written: &Written
 // and `live` / `trashed` are the sizes of the two lists after the change. Returns None, with
 // nothing written, when the map or the tables do not match what the change expects (the caller
 // then runs the full save), otherwise the rows the search index has to look at again.
+#[cfg(test)]
 pub(crate) fn db_write_row_change(
     conn: &mut Connection,
     change: RowChange,

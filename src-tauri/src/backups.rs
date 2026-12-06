@@ -1168,6 +1168,8 @@ pub(crate) fn read_settings_row(conn: &Connection, schema: &str) -> Option<Setti
 // vault in an older state keeps this machine's rows, a different vault (a renewed one, another
 // PC's) brings its own along with the prompts sealed under it.
 pub(crate) fn keep_machine_in_staged(target: &std::path::Path, staged: &std::path::Path) -> Result<(), String> {
+    // The caller renames the staged file over the target next: no connection may still hold it.
+    wait_for_closes(CLOSE_WAIT);
     if db_schema_is_newer(staged) {
         return Err(NEWER_DB_ERROR.to_string());
     }

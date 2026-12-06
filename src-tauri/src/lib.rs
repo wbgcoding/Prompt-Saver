@@ -783,6 +783,8 @@ pub fn run() {
                 // The timer thread is normally parked for hours; tell it to leave
                 // rather than tearing the process down around a sleeping thread.
                 scheduler::shutdown(Duration::from_millis(SCHEDULER_STOP_WAIT_MS));
+                // Connections handed to a close thread still have their checkpoint to run.
+                wait_for_closes(CLOSE_WAIT);
                 remove_own_temp_leftovers();
             }
         });

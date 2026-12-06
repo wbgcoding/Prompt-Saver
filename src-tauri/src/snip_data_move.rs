@@ -492,6 +492,7 @@ pub(crate) fn is_app_data_file(name: &str, keep_pointer: bool) -> bool {
 // backups/, files/ and recordings/ subfolders. A file or folder the app did not create stays,
 // and the folder itself goes only when it is empty afterwards. True when everything went.
 pub(crate) fn remove_app_data_in(dir: &Path, keep_pointer: bool) -> bool {
+    wait_for_closes(CLOSE_WAIT); // a connection still closing holds data.db
     let Ok(rd) = fs::read_dir(dir) else { return false };
     let mut ok = true;
     for e in rd.flatten() {

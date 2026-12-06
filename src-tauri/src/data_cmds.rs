@@ -323,6 +323,7 @@ pub(crate) fn takeover_apply(app: AppHandle, state: State<'_, Db>, adopt: bool, 
         }
         let mut landed = false;
         // The installed app may be running in the tray and writing to this store.
+        wait_for_closes(CLOSE_WAIT); // the copy replaces data.db, which a connection still closing holds
         let copied = copy_live_store_files(&src, &dir, &mut landed);
         // Whatever arrived is the store on disk now, while the one in memory (and its row
         // bookkeeping) still describes the empty one it replaced, so the next save would delete

@@ -25,6 +25,7 @@ fn kinds_guard() -> std::sync::MutexGuard<'static, Vec<&'static str>> {
 // Runs `write` on a fresh connection, and again after each pause in `backoff_ms` while it keeps
 // failing. A new connection per attempt, so a file that could not be opened at first is opened
 // again. Returns the reason of the last failure when every attempt failed.
+#[cfg(test)]
 pub(crate) fn persist_with_retry<T>(
     backoff_ms: &[u64],
     open: impl Fn() -> Option<Connection>,
@@ -124,9 +125,63 @@ pub(crate) fn persist_outcome(kinds: &[&'static str], outcome: Result<(), &str>,
 // for the checkpoint the close runs. The data is durable at the commit; a process that ends
 // before the close finishes leaves a log the next open replays. A thread that cannot be started
 // drops the connection (and so closes it) right there.
+//
+// Until the close is done the connection still holds the database file, so what renames, removes
+// or copies the file calls wait_for_closes first, and so does the exit.
 pub(crate) fn close_in_background(conn: Connection) {
-    let _ = std::thread::Builder::new().name("db-close".into()).spawn(move || drop(conn));
+    close_with(move || drop(conn));
 }
+
+// The closes that have been handed to a thread and are not done yet.
+static CLOSES_OPEN: Mutex<usize> = Mutex::new(0);
+static CLOSES_DONE: std::sync::Condvar = std::sync::Condvar::new();
+
+fn closes_open() -> std::sync::MutexGuard<'static, usize> {
+    CLOSES_OPEN.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+pub(crate) fn close_with(close: impl FnOnce() + Send + 'static) {
+    *closes_open() += 1;
+    let finish = || {
+        *closes_open() -= 1;
+        CLOSES_DONE.notify_all();
+    };
+    let slot = std::sync::Arc::new(Mutex::new(Some(close)));
+    let handed = slot.clone();
+    let started = std::thread::Builder::new().name("db-close".into()).spawn(move || {
+        let close = handed.lock().unwrap_or_else(|e| e.into_inner()).take();
+        if let Some(close) = close {
+            close();
+        }
+        *closes_open() -= 1;
+        CLOSES_DONE.notify_all();
+    });
+    if started.is_err() {
+        let close = slot.lock().unwrap_or_else(|e| e.into_inner()).take();
+        if let Some(close) = close {
+            close();
+        }
+        finish();
+    }
+}
+
+// Waits, at most `limit`, until every close handed to close_in_background is done. True when none
+// is left.
+pub(crate) fn wait_for_closes(limit: Duration) -> bool {
+    let deadline = std::time::Instant::now() + limit;
+    let mut open = closes_open();
+    while *open > 0 {
+        let left = deadline.saturating_duration_since(std::time::Instant::now());
+        if left.is_zero() {
+            return false;
+        }
+        open = CLOSES_DONE.wait_timeout(open, left).unwrap_or_else(|e| e.into_inner()).0;
+    }
+    true
+}
+
+// How long a rename, a remove or the exit gives the closes to finish.
+pub(crate) const CLOSE_WAIT: Duration = Duration::from_secs(5);
 
 // Writes through the app's database connection with the retry above and reports the outcome.
 pub(crate) fn persist<T>(
