@@ -166,3 +166,123 @@ fn the_first_save_after_forgetting_the_row_map_still_deletes_a_removed_prompt() 
     );
     assert_eq!(stored_rows(&conn, "trash").len(), 1);
 }
+
+// How many rows of `before` ended up with another position.
+fn changed_positions(before: &[Option<i64>], after: &[i64]) -> usize {
+    before.iter().zip(after).filter(|(b, a)| **b != Some(**a)).count()
+}
+
+#[test]
+fn positions_with_gaps_stay_and_a_new_row_at_the_end_takes_the_next_one() {
+    let stored = vec![Some(3), Some(9), Some(10), Some(40), None, None];
+    assert_eq!(row_positions(&stored), [3, 9, 10, 40, 41, 42]);
+    assert_eq!(row_positions(&[None, None]), [0, 1]);
+    assert_eq!(row_positions(&[]), Vec::<i64>::new());
+}
+
+#[test]
+fn a_new_row_in_the_middle_takes_a_free_gap_or_pushes_only_its_neighbours() {
+    // A gap between 10 and 20 is free: nothing else moves.
+    assert_eq!(row_positions(&[Some(10), None, Some(20), Some(21)]), [10, 11, 20, 21]);
+    // No gap: the rows behind the new one move up by one, and the ones in front keep theirs.
+    let stored: Vec<Option<i64>> = vec![Some(0), Some(1), None, Some(2), Some(3), Some(4), Some(5), Some(6)];
+    let after = row_positions(&stored);
+    assert_eq!(after, [0, 1, 2, 3, 4, 5, 6, 7]);
+    assert_eq!(changed_positions(&stored, &after), 6, "the new row and the five behind it");
+    // A gap three rows further on ends the shift there.
+    let stored: Vec<Option<i64>> = vec![Some(0), Some(1), None, Some(2), Some(3), Some(9), Some(10), Some(11)];
+    let after = row_positions(&stored);
+    assert_eq!(after, [0, 1, 2, 3, 4, 9, 10, 11]);
+}
+
+#[test]
+fn a_drag_in_a_dense_table_renumbers_only_the_span_it_crossed() {
+    // Row 40 of 100 moved down to place 60, and row 70 up to place 20 (the lists as a drag leaves them).
+    let mut down_list: Vec<Option<i64>> = (0..100).map(Some).collect();
+    let row = down_list.remove(40);
+    down_list.insert(60, row);
+    let after = row_positions(&down_list);
+    assert!(after.windows(2).all(|w| w[0] < w[1]));
+    assert!(changed_positions(&down_list, &after) <= 2 * 21, "a drag over 20 rows moved {} rows", changed_positions(&down_list, &after));
+    let mut up_list: Vec<Option<i64>> = (0..100).map(Some).collect();
+    let row = up_list.remove(70);
+    up_list.insert(20, row);
+    let after = row_positions(&up_list);
+    assert!(after.windows(2).all(|w| w[0] < w[1]));
+    assert!(changed_positions(&up_list, &after) <= 2 * 51, "moved {}", changed_positions(&up_list, &after));
+}
+
+#[test]
+fn a_drag_over_gaps_costs_one_write_when_the_gaps_have_room() {
+    // Positions in steps of 10 (a table that had rows removed): the dragged row takes a free place.
+    let mut list: Vec<Option<i64>> = (0..50).map(|i| Some(i * 10)).collect();
+    let row = list.remove(30);
+    list.insert(5, row);
+    let after = row_positions(&list);
+    assert!(after.windows(2).all(|w| w[0] < w[1]));
+    assert_eq!(changed_positions(&list, &after), 1, "only the dragged row is written again");
+}
+
+#[test]
+fn any_order_comes_out_strictly_rising() {
+    // A fixed pseudo-random permutation, with gaps and rows without a position mixed in.
+    let mut seed = 12345u64;
+    let mut next = move || {
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (seed >> 33) as usize
+    };
+    for round in 0..40 {
+        let n = 1 + next() % 60;
+        let mut ords: Vec<i64> = (0..n as i64).map(|i| i * (1 + (round % 3) as i64)).collect();
+        for i in (1..n).rev() {
+            ords.swap(i, next() % (i + 1));
+        }
+        let stored: Vec<Option<i64>> = ords.iter().map(|&o| if next() % 7 == 0 { None } else { Some(o) }).collect();
+        let after = row_positions(&stored);
+        assert_eq!(after.len(), n);
+        assert!(after.windows(2).all(|w| w[0] < w[1]), "round {round}: {stored:?} gave {after:?}");
+        assert!(after.iter().all(|&o| o >= 0));
+    }
+}
+
+#[test]
+fn a_drag_after_gaps_writes_only_the_moved_rows() {
+    let mut conn = row_test_db();
+    let mut prompts = numbered_prompts(2000);
+    let mut written = WrittenRows::new();
+    db_write_prompts(&mut conn, &prompts, &mut written).unwrap();
+    // Ten rows removed make gaps; the rest keep their positions.
+    for at in [1990usize, 1500, 1200, 900, 700, 500, 300, 200, 100, 10] {
+        prompts.remove(at);
+    }
+    db_write_prompts(&mut conn, &prompts, &mut written).unwrap();
+    let before: HashMap<String, i64> = stored_rows(&conn, "prompts").into_iter().map(|(id, o, _)| (id, o)).collect();
+    // One prompt dragged from place 400 to place 1000.
+    let row = prompts.remove(400);
+    prompts.insert(1000, row);
+    db_write_prompts(&mut conn, &prompts, &mut written).unwrap();
+    let after = stored_rows(&conn, "prompts");
+    assert_eq!(
+        after.iter().map(|r| r.0.as_str()).collect::<Vec<_>>(),
+        prompts.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(),
+        "the stored order follows the list"
+    );
+    assert!(after.windows(2).all(|w| w[0].1 < w[1].1));
+    let rewritten = after.iter().filter(|r| before.get(&r.0) != Some(&r.1)).count();
+    assert!(rewritten <= 2 * 601, "a drag over 600 rows rewrote {rewritten} of {}", after.len());
+    assert!(rewritten >= 1);
+}
+
+#[test]
+fn rows_with_one_position_load_in_id_order() {
+    let conn = row_test_db();
+    let sealer = RowSealer::for_conn(&conn);
+    for id in ["id_c", "id_a", "id_b"] {
+        let p = test_prompt(id);
+        conn.execute("INSERT INTO prompts(id, ord, data) VALUES(?1, 7, ?2)", params![id, sealer.seal(&serde_json::to_string(&p).unwrap())]).unwrap();
+    }
+    let (rows, failures) = read_prompt_rows(&conn, "prompts");
+    assert_eq!(failures, 0);
+    let ids: Vec<String> = rows.into_iter().map(|r| r.parsed.unwrap().0.id).collect();
+    assert_eq!(ids, ["id_a", "id_b", "id_c"], "a tie in position is broken by id, the same way every time");
+}

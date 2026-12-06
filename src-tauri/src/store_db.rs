@@ -537,45 +537,90 @@ pub(crate) fn ensure_order_index(tx: &Transaction, table: &str) -> rusqlite::Res
     Ok(())
 }
 
-// The position every row is written with. Rows keep the position they hold as long as those
-// still run in the order of `rows` (strictly rising), with rows that are new only at the end
-// taking the next free ones; a removed row leaves a gap and nothing else moves. Any other
-// layout (a row moved, one inserted in the middle, equal positions) numbers every row by its
-// place in the list.
-enum RowPositions {
-    Kept(Vec<i64>),
-    Dense,
+// The position every row is written with. A row keeps the position it holds as long as the
+// rows that keep theirs run in the order of `rows` (strictly rising): a removed row leaves a gap
+// and nothing else moves, and a row that is new at the end takes the next free position. Rows
+// that are out of that order (a row dragged elsewhere, one inserted in the middle) are numbered
+// again, and only they: the run of such rows takes the free positions between its neighbours, and
+// when there are too few, the run grows one neighbour at a time, alternately to either side,
+// until there are enough (the place the dragged row came from is free again, so a drag renumbers
+// about the rows it passed). Never more than all rows, which is a plain renumbering.
+pub(crate) fn row_positions(stored: &[Option<i64>]) -> Vec<i64> {
+    let n = stored.len();
+    let keeps = rows_that_keep_their_place(stored);
+    let mut ord: Vec<i64> = stored.iter().map(|s| s.unwrap_or(0)).collect();
+    let mut open: Vec<bool> = keeps.iter().map(|k| !k).collect();
+    let mut i = 0;
+    while i < n {
+        if !open[i] {
+            i += 1;
+            continue;
+        }
+        let (mut a, mut b) = (i, i);
+        let mut to_left = true;
+        loop {
+            while b + 1 < n && open[b + 1] {
+                b += 1;
+            }
+            let lo = if a == 0 { -1 } else { ord[a - 1] };
+            let hi = if b + 1 >= n { i64::MAX } else { ord[b + 1] };
+            if hi.saturating_sub(lo) - 1 >= (b - a + 1) as i64 {
+                for (k, slot) in ord[a..=b].iter_mut().enumerate() {
+                    *slot = lo + 1 + k as i64;
+                }
+                break;
+            }
+            // The neighbour on the other side when one side is at the end of the list.
+            if (to_left && a > 0) || b + 1 >= n {
+                a -= 1;
+            } else {
+                b += 1;
+            }
+            to_left = !to_left;
+        }
+        for flag in &mut open[a..=b] {
+            *flag = false;
+        }
+        i = b + 1;
+    }
+    ord
 }
 
-impl RowPositions {
-    fn get(&self, i: usize) -> i64 {
-        match self {
-            RowPositions::Kept(v) => v[i],
-            RowPositions::Dense => i as i64,
+// The rows that keep the position they hold: all of them when the positions already rise
+// strictly with the new rows only at the end, else the longest strictly rising run of them
+// (patience sorting; tails[k] ends the best run of length k + 1, each row remembers the one
+// before it). A row without a position is new and never keeps one.
+fn rows_that_keep_their_place(stored: &[Option<i64>]) -> Vec<bool> {
+    let held: Vec<(usize, i64)> = stored
+        .iter()
+        .enumerate()
+        .filter_map(|(i, s)| s.map(|ord| (i, ord)))
+        .collect();
+    let mut keeps = vec![false; stored.len()];
+    let new_only_at_end = held.last().is_none_or(|&(i, _)| i + 1 == held.len());
+    if new_only_at_end && held.windows(2).all(|w| w[0].1 < w[1].1) {
+        for &(i, _) in &held {
+            keeps[i] = true;
+        }
+        return keeps;
+    }
+    let mut tails: Vec<usize> = Vec::new();
+    let mut before: Vec<Option<usize>> = vec![None; held.len()];
+    for (k, &(_, ord)) in held.iter().enumerate() {
+        let at = tails.partition_point(|&t| held[t].1 < ord);
+        before[k] = at.checked_sub(1).map(|p| tails[p]);
+        if at == tails.len() {
+            tails.push(k);
+        } else {
+            tails[at] = k;
         }
     }
-}
-
-fn row_positions(stored: &[Option<i64>], displaced: bool) -> RowPositions {
-    if displaced {
-        return RowPositions::Dense;
+    let mut cursor = tails.last().copied();
+    while let Some(k) = cursor {
+        keeps[held[k].0] = true;
+        cursor = before[k];
     }
-    let mut out = Vec::with_capacity(stored.len());
-    let mut last: Option<i64> = None;
-    let mut appending = false;
-    for s in stored {
-        let ord = match *s {
-            Some(ord) if !appending && last.is_none_or(|l| ord > l) => ord,
-            None => {
-                appending = true;
-                last.map_or(0, |l| l + 1)
-            }
-            _ => return RowPositions::Dense,
-        };
-        out.push(ord);
-        last = Some(ord);
-    }
-    RowPositions::Kept(out)
+    keeps
 }
 
 // write_rows plus the delta of the write.
@@ -621,25 +666,21 @@ pub(crate) fn write_rows_delta(
     // this process's load and save; deleting on absence alone would destroy that unseen row.
     let mut gone: Vec<String> = Vec::new();
     let mut at: Option<HashMap<&str, usize>> = None;
-    // A stray that is still one of the rows sits in the wrong place: positions are renumbered.
-    let mut displaced = false;
     if !stray.is_empty() || stored_ord.iter().any(Option::is_none) {
         // Every row in place means the ids are distinct (the table's ids are). Otherwise rows may
         // repeat an id: checked before anything is written.
         let index = index_rows(table, rows)?;
         for (id, ord) in stray {
             match index.get(id.as_str()) {
-                Some(&i) => {
-                    stored_ord[i] = Some(ord);
-                    displaced = true;
-                }
+                // Still one of the rows, in the wrong place: row_positions numbers it again.
+                Some(&i) => stored_ord[i] = Some(ord),
                 None if known.contains_key(&id) => gone.push(id),
                 None => {}
             }
         }
         at = Some(index);
     }
-    let targets = row_positions(&stored_ord, displaced);
+    let targets = row_positions(&stored_ord);
     {
         let mut del = tx.prepare(&format!("DELETE FROM {table} WHERE id = ?1"))?;
         for id in &gone {
@@ -651,7 +692,7 @@ pub(crate) fn write_rows_delta(
     let mut moved = tx.prepare(&format!("UPDATE {table} SET ord = ?2 WHERE id = ?1"))?;
     let mut listed = 0usize;
     for (i, (p, check)) in rows.iter().zip(&checks).enumerate() {
-        let ord = targets.get(i);
+        let ord = targets[i];
         listed += usize::from(check.listed);
         match stored_ord[i] {
             Some(cur_ord) if check.unchanged => {
@@ -853,9 +894,9 @@ pub(crate) fn db_load(conn: &Connection, written: &mut WrittenRows) -> (Vec<Prom
 // One stored prompt row, opened and parsed. A legacy plaintext row carries the stale hash: it
 // counts as changed and is sealed on the next save, and its key still lets a later delete reach
 // it. A sealed row is hashed from its fields (see db_load_trash).
-struct LoadedRow {
+pub(crate) struct LoadedRow {
     encrypted: bool,
-    parsed: Option<(Prompt, u64)>,
+    pub(crate) parsed: Option<(Prompt, u64)>,
 }
 
 fn parse_row(data: &str, keys: &[Arc<RowKey>]) -> LoadedRow {
@@ -916,11 +957,11 @@ fn parse_batch(batch: &[String], keys: &[Arc<RowKey>], out: &mut Vec<LoadedRow>)
 
 // Every row of `table` (prompts or trash) in order, plus the count of rows the database itself
 // could not hand over.
-fn read_prompt_rows(conn: &Connection, table: &str) -> (Vec<LoadedRow>, usize) {
+pub(crate) fn read_prompt_rows(conn: &Connection, table: &str) -> (Vec<LoadedRow>, usize) {
     let mut out = Vec::new();
     let mut failures = 0usize;
     let keys = RowReader::for_conn(conn).keys();
-    let Ok(mut stmt) = conn.prepare(&format!("SELECT data FROM {table} ORDER BY ord")) else { return (out, 1) };
+    let Ok(mut stmt) = conn.prepare(&format!("SELECT data FROM {table} ORDER BY ord, id")) else { return (out, 1) };
     let Ok(rows) = stmt.query_map([], |r| r.get::<_, String>(0)) else { return (out, 1) };
     let mut batch: Vec<String> = Vec::new();
     let mut batch_bytes = 0usize;
