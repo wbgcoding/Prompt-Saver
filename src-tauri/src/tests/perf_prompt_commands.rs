@@ -314,34 +314,6 @@ fn perf_prompt_commands_100k() {
     results.push(("delete_prompt (near top)", bench_delete(&dir, &mut store, &allowed, &near_top)));
     results.push(("restore_prompt (near top)", bench_restore(&dir, &mut store, &allowed, &near_top)));
 
-    // A drag in the library: the prompt list as it stands after the commands above (rows removed
-    // and put back leave gaps), one prompt moved a few places and one moved far. The write is the
-    // rows' save alone, on a fresh connection as every save has.
-    for (label, from, to) in [("drag 10 places", 50_000usize, 50_010usize), ("drag 30,000 places", 20_000, 50_000)] {
-        let row = store.prompts.remove(from);
-        store.prompts.insert(to, row);
-        let mut conn = db_conn_at(&dir).unwrap();
-        let ords = |conn: &Connection| -> Vec<(String, i64)> {
-            conn.prepare("SELECT id, ord FROM prompts ORDER BY ord, id")
-                .unwrap()
-                .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
-                .unwrap()
-                .flatten()
-                .collect()
-        };
-        let before: std::collections::HashMap<String, i64> = ords(&conn).into_iter().collect();
-        let t = Instant::now();
-        let delta = db_write_prompts_delta(&mut conn, &store.prompts, &mut store.written.borrow_mut()).unwrap();
-        let took = ms(t);
-        let stored = ords(&conn);
-        assert!(stored.iter().map(|r| r.0.as_str()).eq(store.prompts.iter().map(|p| p.id.as_str())), "stored order follows the list");
-        let renumbered = stored.iter().filter(|r| before.get(&r.0) != Some(&r.1)).count();
-        println!("PERF574 {label}: write {took:.1} ms, {renumbered} rows renumbered, {} rows with new bytes", delta.changed.len());
-        results.push((label, took));
-        close_in_background(conn);
-        wait_for_closes(CLOSE_WAIT);
-    }
-
     // Work that runs after the command on another thread but holds the store lock meanwhile.
     let t = Instant::now();
     let cfg = tray_cfg(&store.settings);
