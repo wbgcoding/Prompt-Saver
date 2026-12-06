@@ -10,7 +10,7 @@ Coming from 3.1.0: the installer now has the name `Prompt-Saver-Setup-3.2.0.exe`
 
 - **Recordings manager** replaces the old clean-up dialog: preview tiles, sorting, filters, search, a large player view, batch export and delete, and a "Recently discarded" list.
 - **Screenshots manager**: the same window lists your saved screenshots, with the app each one was taken of.
-- **Offline dictation with Whisper**: voice input can use a local model, so no audio leaves the PC; a manager downloads, switches and deletes models.
+- **Offline dictation with Whisper**: voice input can use a local model, so no audio leaves the PC; a manager downloads, switches and deletes models. Larger, more accurate models are available, each named with its exact model and a link to its download page, and the recognition language follows the app or system language. A graphics card can do the work if it has enough memory for the chosen model; otherwise recognition stays on the processor.
 - **French** as a UI language, including the installer, the tray menu, voice commands and the sample library.
 - **Command line**: `prompt-saver screenshot` starts the region selection, and `prompt-saver edit-image <path>` opens an image in the screenshot editor.
 - **Quick voice settings** in the right-click menu of the microphone button.
@@ -35,6 +35,9 @@ Coming from 3.1.0: the installer now has the name `Prompt-Saver-Setup-3.2.0.exe`
 - **Capture tools** can be switched off; while they are off, nothing of them is loaded.
 - **PDF previews** use the renderer built into Windows, which makes the app smaller.
 - **Dictation** on a new installation uses Whisper offline; the first click on the microphone opens the model download.
+- **Very large libraries** stay quick up to 100,000 prompts: faster start, search, saving and export.
+- **Chain copy** puts an empty line between the prompts.
+- **Moving a tile** by drag and drop no longer shows an undo message.
 - **Fonts** are cut down to six; a font you picked before is replaced by one of them.
 - **Theme editor** takes an accent and a background color, and the other colors follow.
 - **High-contrast mode** of Windows is followed, and text is never smaller than 12 px.
