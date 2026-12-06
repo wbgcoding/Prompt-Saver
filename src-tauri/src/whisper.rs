@@ -572,14 +572,21 @@ pub(crate) fn sweep_partial_downloads(dir: &Path) -> usize {
 
 // How long an accepted download dialog stays valid for the download that follows it.
 const WHISPER_CONSENT_TTL_MS: u64 = 120_000;
-// The model the dialog was accepted for and when (ms since the epoch).
-pub(crate) static WHISPER_CONSENT: Mutex<Option<(String, u64)>> = Mutex::new(None);
+// The models the dialog was accepted for and when (ms since the epoch).
+pub(crate) static WHISPER_CONSENT: Mutex<Option<(Vec<String>, u64)>> = Mutex::new(None);
 
-// Consumes the recorded consent: true only for the model it was given for, no longer than the
-// validity window before `now_ms`. One-shot, so every download needs its own accepted dialog.
-pub(crate) fn take_whisper_consent(slot: &Mutex<Option<(String, u64)>>, model: &str, now_ms: u64) -> bool {
+// Consumes the recorded consent: true only when every wanted model was among the ones it was
+// given for, no longer than the validity window before `now_ms`. One-shot, so every download
+// request needs its own accepted dialog.
+pub(crate) fn take_whisper_consent(slot: &Mutex<Option<(Vec<String>, u64)>>, models: &[String], now_ms: u64) -> bool {
     match slot.lock().unwrap_or_else(|e| e.into_inner()).take() {
-        Some((id, at)) => id == model && at != 0 && now_ms >= at && now_ms - at <= WHISPER_CONSENT_TTL_MS,
+        Some((granted, at)) => {
+            !models.is_empty()
+                && models.iter().all(|m| granted.contains(m))
+                && at != 0
+                && now_ms >= at
+                && now_ms - at <= WHISPER_CONSENT_TTL_MS
+        }
         None => false,
     }
 }

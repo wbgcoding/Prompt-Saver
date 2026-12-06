@@ -1,5 +1,6 @@
 use super::*;
 use crate::whisper_cmds::*;
+use crate::whisper_queue::grant_whisper_download_consent;
 use std::cell::Cell;
 use std::io::{Cursor, Read};
 
@@ -262,30 +263,55 @@ fn catalog_marks_only_complete_files_as_downloaded() {
 
 #[test]
 fn download_needs_a_fresh_consent_for_that_model() {
-    let slot: Mutex<Option<(String, u64)>> = Mutex::new(None);
+    let slot: Mutex<Option<(Vec<String>, u64)>> = Mutex::new(None);
+    let ids = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+    let grant = |names: &[&str], at: u64| *slot.lock().unwrap() = Some((ids(names), at));
     // No dialog accepted: refused.
-    assert!(!take_whisper_consent(&slot, "small", 1_000));
+    assert!(!take_whisper_consent(&slot, &ids(&["small"]), 1_000));
     // Accepted, used once.
-    *slot.lock().unwrap() = Some(("small".into(), 1_000));
-    assert!(take_whisper_consent(&slot, "small", 1_500));
-    assert!(!take_whisper_consent(&slot, "small", 1_501));
+    grant(&["small"], 1_000);
+    assert!(take_whisper_consent(&slot, &ids(&["small"]), 1_500));
+    assert!(!take_whisper_consent(&slot, &ids(&["small"]), 1_501));
     // Accepted for another model: refused, and the consent is spent.
-    *slot.lock().unwrap() = Some(("base".into(), 1_000));
-    assert!(!take_whisper_consent(&slot, "small", 1_100));
-    assert!(!take_whisper_consent(&slot, "base", 1_100));
+    grant(&["base"], 1_000);
+    assert!(!take_whisper_consent(&slot, &ids(&["small"]), 1_100));
+    assert!(!take_whisper_consent(&slot, &ids(&["base"]), 1_100));
     // Too old, and from the future (clock moved back).
-    *slot.lock().unwrap() = Some(("small".into(), 1_000));
-    assert!(!take_whisper_consent(&slot, "small", 1_000 + 120_001));
-    *slot.lock().unwrap() = Some(("small".into(), 1_000));
-    assert!(take_whisper_consent(&slot, "small", 1_000 + 120_000));
-    *slot.lock().unwrap() = Some(("small".into(), 5_000));
-    assert!(!take_whisper_consent(&slot, "small", 4_000));
+    grant(&["small"], 1_000);
+    assert!(!take_whisper_consent(&slot, &ids(&["small"]), 1_000 + 120_001));
+    grant(&["small"], 1_000);
+    assert!(take_whisper_consent(&slot, &ids(&["small"]), 1_000 + 120_000));
+    grant(&["small"], 5_000);
+    assert!(!take_whisper_consent(&slot, &ids(&["small"]), 4_000));
+}
+
+#[test]
+fn one_consent_covers_a_whole_list_but_nothing_outside_it() {
+    let slot: Mutex<Option<(Vec<String>, u64)>> = Mutex::new(None);
+    let ids = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+    // A part of the granted list is fine.
+    *slot.lock().unwrap() = Some((ids(&["base", "small", "turbo"]), 1_000));
+    assert!(take_whisper_consent(&slot, &ids(&["base", "turbo"]), 1_001));
+    // One model beyond it refuses the whole request.
+    *slot.lock().unwrap() = Some((ids(&["base", "small"]), 1_000));
+    assert!(!take_whisper_consent(&slot, &ids(&["base", "turbo"]), 1_001));
+    // An empty request never counts as consented.
+    *slot.lock().unwrap() = Some((ids(&["base"]), 1_000));
+    assert!(!take_whisper_consent(&slot, &[], 1_001));
 }
 
 #[test]
 fn granting_consent_for_an_unknown_model_is_refused() {
-    assert_eq!(grant_whisper_download_consent("tiny".into()), Err(WHISPER_ERR_UNKNOWN.to_string()));
-    assert_eq!(grant_whisper_download_consent("../../x".into()), Err(WHISPER_ERR_UNKNOWN.to_string()));
+    let one = |id: &str| grant_whisper_download_consent(None, Some(id.to_string()));
+    assert_eq!(one("tiny"), Err(WHISPER_ERR_UNKNOWN.to_string()));
+    assert_eq!(one("../../x"), Err(WHISPER_ERR_UNKNOWN.to_string()));
+    // One bad id in a list refuses the list and records nothing; so does an empty one.
+    assert_eq!(
+        grant_whisper_download_consent(Some(vec!["base".into(), "tiny".into()]), None),
+        Err(WHISPER_ERR_UNKNOWN.to_string())
+    );
+    assert_eq!(grant_whisper_download_consent(Some(Vec::new()), None), Err(WHISPER_ERR_UNKNOWN.to_string()));
+    assert_eq!(grant_whisper_download_consent(None, None), Err(WHISPER_ERR_UNKNOWN.to_string()));
 }
 
 // ---- download core ----

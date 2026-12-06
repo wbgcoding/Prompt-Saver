@@ -101,95 +101,18 @@ pub(crate) fn whisper_catalog(state: State<'_, Db>) -> WhisperCatalog {
     }
 }
 
-// Called by the confirm dialog's accept path (and nowhere else) right before the download
-// starts. A renderer that skips the dialog has no consent for download_whisper_model to use.
-#[tauri::command]
-pub(crate) fn grant_whisper_download_consent(model: String) -> Result<(), String> {
-    let m = whisper_model(&model).ok_or_else(|| WHISPER_ERR_UNKNOWN.to_string())?;
-    *WHISPER_CONSENT.lock().unwrap_or_else(|e| e.into_inner()) = Some((m.id.to_string(), crate::bg_ops::now_ms().max(1)));
-    Ok(())
-}
-
-#[tauri::command]
-pub(crate) fn cancel_whisper_download() {
-    WHISPER_DOWNLOAD_CANCEL.store(true, Ordering::SeqCst);
-}
-
-#[derive(Serialize, Clone)]
-pub(crate) struct WhisperDownloadResult {
-    pub(crate) model: String,
-    // True when this download switched the dictation engine to Whisper (the first model).
-    pub(crate) engine_set: bool,
-}
-
 // The first model a user downloads also switches dictation to Whisper; later downloads leave
 // a deliberate choice of engine alone.
 pub(crate) fn engine_after_download(was_first: bool, current: Option<&str>) -> Option<&'static str> {
     (was_first && current != Some(VOICE_ENGINE_WHISPER)).then_some(VOICE_ENGINE_WHISPER)
 }
 
-// Downloads the model (and the voice-activity file with the first one), verifies and installs
-// it. The frontend asks through its confirm dialog and records the answer with
-// grant_whisper_download_consent; the command refuses to start without that one-shot consent.
-// Progress goes out as "whisper-download-progress" ({model, done, total}); a cancel or any
-// failure leaves nothing behind.
-#[tauri::command]
-pub(crate) async fn download_whisper_model(
-    app: AppHandle,
-    state: State<'_, Db>,
-    model: String,
-) -> Result<WhisperDownloadResult, String> {
-    let m = whisper_model(&model).ok_or_else(|| WHISPER_ERR_UNKNOWN.to_string())?;
-    let _claim = FlagClaim::take(&WHISPER_DOWNLOAD_RUNNING).ok_or_else(|| WHISPER_ERR_BUSY.to_string())?;
-    if !take_whisper_consent(&WHISPER_CONSENT, m.id, crate::bg_ops::now_ms()) {
-        return Err(WHISPER_ERR_CONSENT.to_string());
-    }
-    // Only the claim holder may clear a cancel request.
-    WHISPER_DOWNLOAD_CANCEL.store(false, Ordering::SeqCst);
-    let dir = whisper_dir().ok_or_else(|| "target dir: no per-user folder".to_string())?;
-    let was_first = !any_model_downloaded(&dir);
-    let progress_app = app.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        // The test hook damages the model file only, never the voice-activity file.
-        let open = |url: &str| -> Result<WhisperBody, String> {
-            let body = open_https(url)?;
-            Ok(if url == m.asset.url { maybe_corrupt(body, &WHISPER_CORRUPT_NEXT) } else { body })
-        };
-        install_model(&dir, &WHISPER_VAD, &m.asset, &WHISPER_DOWNLOAD_CANCEL, &open, &mut |done, total| {
-            let _ = progress_app
-                .emit("whisper-download-progress", serde_json::json!({ "model": m.id, "done": done, "total": total }));
-        })
-    })
-    .await
-    .unwrap_or_else(|e| Err(e.to_string()))?;
-    let mut engine_set = false;
-    {
-        let mut store = lock(&state);
-        let current = store.settings.ui_texts.get(VOICE_ENGINE_KEY).cloned();
-        if let Some(engine) = engine_after_download(was_first, current.as_deref()) {
-            store.settings.ui_texts.insert(VOICE_ENGINE_KEY.to_string(), engine.to_string());
-            engine_set = save_settings(&app, &store.settings);
-            if !engine_set {
-                // Not on disk, so not in memory either: the window keeps showing what is in effect.
-                match current {
-                    Some(v) => store.settings.ui_texts.insert(VOICE_ENGINE_KEY.to_string(), v),
-                    None => store.settings.ui_texts.remove(VOICE_ENGINE_KEY),
-                };
-            }
-        }
-    }
-    if engine_set {
-        notify_float_settings(&app);
-    }
-    Ok(WhisperDownloadResult { model: m.id.to_string(), engine_set })
-}
-
-// Deletes a downloaded model; refused while a dictation session holds it or a download runs
-// (the delete would take the partial file the download is writing).
+// Deletes a downloaded model; refused while a dictation session holds it or while that very
+// model downloads (the delete would take the partial file the download is writing).
 #[tauri::command(async)]
 pub(crate) fn delete_whisper_model(model: String) -> Result<(), String> {
     let m = whisper_model(&model).ok_or_else(|| WHISPER_ERR_UNKNOWN.to_string())?;
-    if WHISPER_DOWNLOAD_RUNNING.load(Ordering::SeqCst) {
+    if crate::whisper_queue::WHISPER_QUEUE.is_current(m.id) {
         return Err(WHISPER_ERR_BUSY.to_string());
     }
     let dir = whisper_dir().ok_or_else(|| "target dir: no per-user folder".to_string())?;

@@ -182,6 +182,7 @@ mod whisper_engine;
 mod whisper_gpu;
 
 mod whisper_cmds;
+mod whisper_queue;
 mod whisper_vram;
 
 // Windows.Media.SpeechRecognition binding. Same shape as mod ocr: COM init confined to the
@@ -541,9 +542,11 @@ pub fn run() {
             ffmpeg::cancel_ffmpeg_download,
             whisper_cmds::whisper_catalog,
             whisper_vram::whisper_gpu_snapshot,
-            whisper_cmds::grant_whisper_download_consent,
-            whisper_cmds::download_whisper_model,
-            whisper_cmds::cancel_whisper_download,
+            whisper_queue::grant_whisper_download_consent,
+            whisper_queue::queue_whisper_downloads,
+            whisper_queue::download_whisper_model,
+            whisper_queue::cancel_whisper_download,
+            whisper_queue::whisper_queue_state,
             whisper_cmds::delete_whisper_model,
             whisper_cmds::whisper_transcribe_file,
             whisper_cmds::whisper_test_corrupt_next_download,
