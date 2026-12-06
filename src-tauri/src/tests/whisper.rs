@@ -94,9 +94,9 @@ fn a_card_does_not_make_a_processor_without_avx2_run() {
 
 #[test]
 fn the_catalog_recommends_with_the_card() {
-    let with = build_catalog(None, profile(4, 8, true), card(16.0, false));
+    let with = build_catalog(None, profile(4, 8, true), card(16.0, false), &[]);
     assert_eq!(with.recommended, WHISPER_TURBO);
-    let without = build_catalog(None, profile(4, 8, true), None);
+    let without = build_catalog(None, profile(4, 8, true), None, &[]);
     assert_eq!(without.recommended, WHISPER_SMALL);
 }
 
@@ -239,7 +239,7 @@ fn catalog_marks_only_complete_files_as_downloaded() {
     // A file of the wrong size is not a model; a part file never counts.
     fs::write(dir.join(small.asset.file), b"short").unwrap();
     fs::write(dir.join(format!("{}.part", base.asset.file)), b"x").unwrap();
-    let cat = build_catalog(Some(&dir), profile(8, 16, true), None);
+    let cat = build_catalog(Some(&dir), profile(8, 16, true), None, &[]);
     assert!(cat.models.iter().all(|m| !m.downloaded));
     assert_eq!(cat.recommended, WHISPER_SMALL);
     assert_eq!(cat.profile, profile(8, 16, true));
@@ -249,12 +249,12 @@ fn catalog_marks_only_complete_files_as_downloaded() {
     let f = fs::File::create(dir.join(base.asset.file)).unwrap();
     f.set_len(base.asset.bytes).unwrap();
     drop(f);
-    let cat = build_catalog(Some(&dir), profile(2, 4, true), None);
+    let cat = build_catalog(Some(&dir), profile(2, 4, true), None, &[]);
     let flags: Vec<(&str, bool)> = cat.models.iter().map(|m| (m.id, m.downloaded)).collect();
     assert_eq!(flags.iter().filter(|f| f.1).collect::<Vec<_>>(), vec![&(WHISPER_BASE, true)]);
     assert_eq!(flags.len(), WHISPER_MODELS.len());
     assert!(any_model_downloaded(&dir));
-    let none = build_catalog(None, profile(2, 4, true), None);
+    let none = build_catalog(None, profile(2, 4, true), None, &[]);
     assert!(none.models.iter().all(|m| !m.downloaded) && !none.vad_downloaded);
     let _ = fs::remove_dir_all(&dir);
 }
@@ -536,7 +536,7 @@ fn only_one_download_runs_at_a_time() {
     // The claim is process-wide; this is the only test that takes it.
     let first = FlagClaim::take(&WHISPER_DOWNLOAD_RUNNING).expect("free");
     assert!(FlagClaim::take(&WHISPER_DOWNLOAD_RUNNING).is_none());
-    assert!(build_catalog(None, profile(4, 8, true), None).downloading);
+    assert!(build_catalog(None, profile(4, 8, true), None, &[]).downloading);
     drop(first);
     assert!(FlagClaim::take(&WHISPER_DOWNLOAD_RUNNING).is_some());
 }
@@ -706,7 +706,7 @@ fn a_pc_without_avx2_is_refused_and_no_engine_is_constructed() {
 
 #[test]
 fn the_catalog_reports_whether_the_engine_can_run_here() {
-    assert!(!build_catalog(None, profile(16, 32, false), None).supported);
-    assert!(build_catalog(None, profile(16, 32, true), None).supported);
+    assert!(!build_catalog(None, profile(16, 32, false), None, &[]).supported);
+    assert!(build_catalog(None, profile(16, 32, true), None, &[]).supported);
     assert_eq!(VOICE_ERR_CPU, "voice-whisper-cpu");
 }

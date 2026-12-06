@@ -323,7 +323,7 @@ pub(crate) fn is_import_denied_value(key: &str) -> bool {
 // authority keys (see PROTECTED_FOLDER_KEYS), plus the remembered app state (STATE_TEXT_KEYS),
 // which only set_state writes.
 pub(crate) fn is_machine_text_key(key: &str) -> bool {
-    is_remote_secret_key(key) || key.starts_with("remote") || is_protected_folder_key(key) || key == BACKUP_PW_KEY || is_state_text_key(key)
+    is_remote_secret_key(key) || key.starts_with("remote") || is_protected_folder_key(key) || key == BACKUP_PW_KEY || is_state_text_key(key) || key == crate::whisper_custom::SETTING
 }
 
 // The confidential-prompt vault's salt and verifier. Not secrets, but the

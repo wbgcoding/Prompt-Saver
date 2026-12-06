@@ -1,5 +1,7 @@
+use crate::{lock, Db};
 use serde::Serialize;
 use std::collections::HashMap;
+use tauri::State;
 
 // ---------------------------------------------------------------------------
 // Graphics memory snapshot for the speech models window: the card's name, its dedicated memory,
@@ -257,9 +259,18 @@ pub(crate) fn model_needs() -> HashMap<String, u64> {
         .collect()
 }
 
+// The built-in models' needs plus those of the custom models registered right now.
+pub(crate) fn all_model_needs() -> HashMap<String, u64> {
+    let mut needs = model_needs();
+    for m in crate::whisper_custom::registered() {
+        needs.insert(m.id.to_string(), crate::whisper::required_bytes(m.asset.bytes).min(u128::from(u64::MAX)) as u64);
+    }
+    needs
+}
+
 fn take_snapshot() -> GpuSnapshot {
     let mut snapshot = GpuSnapshot {
-        model_bytes: model_needs(),
+        model_bytes: all_model_needs(),
         loaded_model: crate::whisper::WHISPER_ACTIVE_MODEL
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -291,7 +302,8 @@ fn take_snapshot() -> GpuSnapshot {
 // The graphics card's memory picture for the models window. Never fails: a missing value is
 // absent from the answer.
 #[tauri::command(async)]
-pub(crate) fn whisper_gpu_snapshot() -> GpuSnapshot {
+pub(crate) fn whisper_gpu_snapshot(state: State<'_, Db>) -> GpuSnapshot {
+    crate::whisper_custom::sync_from_settings(&lock(&state).settings);
     take_snapshot()
 }
 

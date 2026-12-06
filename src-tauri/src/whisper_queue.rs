@@ -11,6 +11,11 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 // order and cancel rules are tested with a fake fetcher.
 // ---------------------------------------------------------------------------
 
+// A catalog model that can be downloaded: a custom file is the user's own and never is.
+fn downloadable_model(id: &str) -> Result<&'static WhisperModel, String> {
+    whisper_model(id).filter(|m| !m.is_custom()).ok_or_else(|| WHISPER_ERR_UNKNOWN.to_string())
+}
+
 // What the window shows: the model downloading now and the ones waiting, in order.
 #[derive(Serialize, Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct QueueState {
@@ -212,7 +217,7 @@ fn run_worker(app: AppHandle) {
     let mut first_pending = dir.as_deref().is_some_and(|d| !any_model_downloaded(d));
     let progress_app = app.clone();
     let mut fetch = |id: &str| -> Result<bool, String> {
-        let m = whisper_model(id).ok_or_else(|| WHISPER_ERR_UNKNOWN.to_string())?;
+        let m = downloadable_model(id)?;
         let dir = dir.as_deref().ok_or_else(|| "target dir: no per-user folder".to_string())?;
         // The test hook damages the model file only, never the voice-activity file.
         let open = |url: &str| -> Result<WhisperBody, String> {
@@ -248,7 +253,7 @@ fn run_worker(app: AppHandle) {
 fn queue_models(app: &AppHandle, models: &[String]) -> Result<QueueState, String> {
     let mut ids: Vec<String> = Vec::new();
     for id in models {
-        let m = whisper_model(id).ok_or_else(|| WHISPER_ERR_UNKNOWN.to_string())?;
+        let m = downloadable_model(id)?;
         if !ids.iter().any(|i| i == m.id) {
             ids.push(m.id.to_string());
         }
@@ -284,7 +289,7 @@ pub(crate) fn grant_whisper_download_consent(models: Option<Vec<String>>, model:
     }
     let mut ids = Vec::new();
     for id in &wanted {
-        let m = whisper_model(id).ok_or_else(|| WHISPER_ERR_UNKNOWN.to_string())?;
+        let m = downloadable_model(id)?;
         ids.push(m.id.to_string());
     }
     *WHISPER_CONSENT.lock().unwrap_or_else(|e| e.into_inner()) = Some((ids, crate::bg_ops::now_ms().max(1)));
@@ -328,7 +333,7 @@ pub(crate) struct WhisperDownloadResult {
 // queue_whisper_downloads, then the answer once the model left the line.
 #[tauri::command]
 pub(crate) async fn download_whisper_model(app: AppHandle, model: String) -> Result<WhisperDownloadResult, String> {
-    let m = whisper_model(&model).ok_or_else(|| WHISPER_ERR_UNKNOWN.to_string())?;
+    let m = downloadable_model(&model)?;
     WHISPER_QUEUE.forget(m.id);
     queue_models(&app, std::slice::from_ref(&model))?;
     while WHISPER_QUEUE.is_pending(m.id) {

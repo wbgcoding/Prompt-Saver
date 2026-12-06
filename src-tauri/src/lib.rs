@@ -182,6 +182,7 @@ mod whisper_engine;
 mod whisper_gpu;
 
 mod whisper_cmds;
+mod whisper_custom;
 mod whisper_queue;
 mod whisper_vram;
 
@@ -547,6 +548,8 @@ pub fn run() {
             whisper_queue::download_whisper_model,
             whisper_queue::cancel_whisper_download,
             whisper_queue::whisper_queue_state,
+            whisper_custom::add_whisper_custom_models,
+            whisper_custom::remove_whisper_custom_model,
             whisper_cmds::delete_whisper_model,
             whisper_cmds::whisper_transcribe_file,
             whisper_cmds::whisper_test_corrupt_next_download,

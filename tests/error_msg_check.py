@@ -69,6 +69,9 @@ ALLOW = {
         "download: {e}", "delete: {e}", "read: {e}", "write: {e}", "target dir: {e}",
         "target dir: no per-user folder", "no per-user folder", "model path", "download: internal error",
     ],
+    "raw reason a custom model list could not be saved, shown inside the generic failure text": [
+        "settings: not saved",
+    ],
     "test hook for transcribing a WAV file, only the test suites call it": [
         "voice-whisper-no-model", "wav-invalid", "wav-too-large", "wav-not-local", "wav-unsupported",
     ],

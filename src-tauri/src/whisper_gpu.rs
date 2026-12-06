@@ -593,6 +593,10 @@ mod worker {
             tail.push(' ');
             tail.push_str(&stamp.encode());
         }
+        if let Some(custom) = crate::whisper_custom::lookup(key.model) {
+            tail.push(' ');
+            tail.push_str(&crate::whisper_custom::encode_path_arg(custom.asset.file));
+        }
         let mut command: Vec<u16> = std::iter::once(b'"' as u16)
             .chain(exe.iter().copied())
             .chain(tail.encode_utf16())
@@ -723,8 +727,16 @@ mod worker {
         }
         if let Some(model) = args.next().and_then(|id| id.into_string().ok()) {
             if let Some(luid) = args.next().and_then(|arg| u64::from_str_radix(arg.to_str()?, 16).ok()) {
-                let trusted = args.next().and_then(|arg| FileStamp::decode(arg.to_str()?));
-                let _ = run_worker(&model, luid.to_le_bytes(), trusted);
+                let mut trusted = None;
+                let mut path = None;
+                for arg in args {
+                    let Some(text) = arg.to_str() else { continue };
+                    match crate::whisper_custom::decode_path_arg(text) {
+                        Some(custom) => path = Some(custom),
+                        None => trusted = trusted.or_else(|| FileStamp::decode(text)),
+                    }
+                }
+                let _ = run_worker(&model, luid.to_le_bytes(), trusted, path);
             }
         }
         true
@@ -737,7 +749,7 @@ mod worker {
         cancel: Arc<AtomicBool>,
     }
 
-    fn run_worker(id: &str, luid: [u8; 8], trusted: Option<FileStamp>) -> Option<()> {
+    fn run_worker(id: &str, luid: [u8; 8], trusted: Option<FileStamp>, custom_path: Option<String>) -> Option<()> {
         // SAFETY: these process-wide settings only affect the worker, before it loads the driver.
         unsafe {
             SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
@@ -746,7 +758,10 @@ mod worker {
                 return None;
             }
         }
-        let model = whisper_model(id)?;
+        let model = match custom_path {
+            Some(path) => crate::whisper_custom::register_for_worker(id, &path)?,
+            None => whisper_model(id)?,
+        };
         let profile = crate::whisper::system_profile();
         if !crate::whisper::whisper_supported(&profile) {
             return None;

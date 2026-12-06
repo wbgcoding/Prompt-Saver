@@ -30,6 +30,13 @@ pub(crate) struct WhisperModelInfo {
     pub(crate) page_url: &'static str,
     pub(crate) min_ram_gb: u32,
     pub(crate) downloaded: bool,
+    // Dedicated graphics memory the model needs to run on the card.
+    pub(crate) vram_bytes: u64,
+    // A file the user picked: listed after the built-in models, never downloaded or deleted.
+    pub(crate) custom: bool,
+    // The name of a custom model (its file name without the extension).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) name: Option<String>,
 }
 
 #[derive(Serialize, Clone)]
@@ -44,9 +51,15 @@ pub(crate) struct WhisperCatalog {
     pub(crate) adapter: Option<String>,
 }
 
-pub(crate) fn build_catalog(dir: Option<&Path>, profile: SystemProfile, gpu: Option<GpuFit>) -> WhisperCatalog {
+pub(crate) fn build_catalog(
+    dir: Option<&Path>,
+    profile: SystemProfile,
+    gpu: Option<GpuFit>,
+    custom: &[&'static WhisperModel],
+) -> WhisperCatalog {
     let models = WHISPER_MODELS
         .iter()
+        .chain(custom.iter().copied())
         .map(|m| WhisperModelInfo {
             id: m.id,
             file: m.asset.file,
@@ -56,6 +69,12 @@ pub(crate) fn build_catalog(dir: Option<&Path>, profile: SystemProfile, gpu: Opt
             page_url: m.page_url,
             min_ram_gb: m.min_ram_gb,
             downloaded: dir.is_some_and(|d| model_downloaded(d, m)),
+            vram_bytes: required_bytes(m.asset.bytes).min(u128::from(u64::MAX)) as u64,
+            custom: m.is_custom(),
+            name: m
+                .is_custom()
+                .then(|| Path::new(m.asset.file).file_stem().map(|s| s.to_string_lossy().into_owned()))
+                .flatten(),
         })
         .collect();
     WhisperCatalog {
@@ -78,8 +97,12 @@ pub(crate) fn whisper_catalog(state: State<'_, Db>) -> WhisperCatalog {
         sweep_partial_downloads(&dir);
     }
     let dir = whisper_dir();
-    let flags = lock(&state).settings.ui_flags.clone();
-    let catalog = build_catalog(dir.as_deref(), system_profile(), gpu_fit_for_recommendation(&flags));
+    let (flags, custom) = {
+        let store = lock(&state);
+        crate::whisper_custom::sync_from_settings(&store.settings);
+        (store.settings.ui_flags.clone(), crate::whisper_custom::registered())
+    };
+    let catalog = build_catalog(dir.as_deref(), system_profile(), gpu_fit_for_recommendation(&flags), &custom);
     #[cfg(feature = "whisper")]
     {
         let mut catalog = catalog;
