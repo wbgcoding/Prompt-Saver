@@ -264,6 +264,9 @@ the full sync): it seeds 100000 prompts through the production save path and pri
 line per stage (load, `get_state`, index build, search per query kind, save, export). Run it with
 `cargo test --lib --release perf_store_100k -- --ignored --nocapture --test-threads=1`; debug
 builds read 5 to 30 times slower and say nothing about the budgets.
+The probe also types a one-letter query into the library (`librarySearchLetter`, then scrolls the result
+list until further hit pages arrive) and a two-letter query into the global search (`globalSearchLetter`):
+its stubbed `search_prompts` pages like the command (`limit`, `offset`, `want`; answer `{ hits, total, wanted }`).
 
 Load on the machine does not read as a regression: each probe times a fixed CPU workload
 (`CALIBRATE_JS`, a string build, a sort and a detached DOM) in the same page before, between and

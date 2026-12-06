@@ -407,12 +407,13 @@ later(async () => {
 // answer that lands after a newer query is never rendered.
 later(async () => {
   const src = read("globalSearch.js");
-  const from = src.indexOf("let gsPromptReq");
+  const from = src.indexOf("const GS_HIT_PAGE");
   const code = src.slice(from, src.indexOf("// Reuses the library's scoring"));
   const calls = [];
   const renders = [];
-  const sandbox = run(code + "\n;globalThis.request = gsPromptRequest; globalThis.current = () => gsPromptReq;", {
+  const sandbox = run(code + "\n;globalThis.request = gsPromptRequest; globalThis.current = () => gsPromptReq; globalThis.more = gsLoadMoreHits;", {
     gsQuery: "",
+    gsHistoryLog: [{ id: "b" }, { id: "b" }, { id: "a" }],
     gsOpen: true,
     prompts: [{ id: "a" }, { id: "b" }],
     flag: () => true,
@@ -425,6 +426,7 @@ later(async () => {
   const older = sandbox.request("ab");
   check(sandbox.request("ab") === older && calls.length === 1, "the same query is asked once");
   check(calls[0].cmd === "search_prompts" && calls[0].args.query === "ab" && calls[0].args.skipFile === true, "the group asks the index without file-path hits");
+  check(calls[0].args.limit === 200 && calls[0].args.want.join() === "b,a", "the group asks for a page and names the history ids once");
   sandbox.gsQuery = "abc";
   const newer = sandbox.request("abc");
   newer.keep = "k";
@@ -435,6 +437,20 @@ later(async () => {
   check(renders.length === 1 && renders[0] === "k", `only the newer answer renders, got ${renders.length}`);
   check(sandbox.current() === newer && newer.done && !older.done, "the older answer is dropped");
   check(sandbox.request("abc") === newer && calls.length === 2, "a re-render for the answered query does not ask again");
+
+  // A paged answer: the count is kept, the next page appends, the last one closes the answer.
+  sandbox.gsQuery = "pg";
+  const paged = sandbox.request("pg");
+  calls[2].d.resolve({ hits: [{ id: "a", score: 300 }, { id: "b", score: 200 }], total: 5, wanted: [{ id: "z", score: 10 }] });
+  await paged.promise;
+  check(paged.loaded === 2 && paged.total === 5 && paged.floor === 200, `the page sets count and floor, got ${paged.loaded}/${paged.total}/${paged.floor}`);
+  check(paged.map.has("z") && paged.hits.length === 2, "a history hit is kept in the map but not in the ranked list");
+  const next = sandbox.more(paged);
+  await Promise.resolve();
+  check(calls[3].args.offset === 2 && calls[3].args.limit === 200 && calls[3].args.query === "pg", "the next page continues after the loaded hits");
+  calls[3].d.resolve({ hits: [{ id: "c", score: 150 }, { id: "d", score: 100 }, { id: "e", score: 90 }], total: 5, wanted: [] });
+  check(await next === true && paged.hits.length === 5 && paged.floor === null, "the last page completes the answer");
+  check(await sandbox.more(paged) === false && calls.length === 4, "a complete answer asks nothing more");
 });
 
 // A section that awaits an answer nobody gives never reaches the verdict: the run then fails instead of passing silently.

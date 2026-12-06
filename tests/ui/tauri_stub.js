@@ -859,7 +859,13 @@ const RESULTS = {
       }
       if (best) hits.push({ id: p.id, score: best, fuzzy: false, entryIndex: at[3], field: at[0] });
     }
-    return hits.sort((x, y) => y.score - x.score);
+    // Like the command: { hits, total, wanted }, `limit`/`offset` page the ranked hits and `want`
+    // names ids whose hits come back whatever the page.
+    hits.sort((x, y) => y.score - x.score);
+    const offset = Math.max(0, (a && a.offset) || 0);
+    const page = a && a.limit != null ? hits.slice(offset, offset + a.limit) : hits.slice(offset);
+    const want = new Set((a && a.want) || []);
+    return { hits: page, total: hits.length, wanted: want.size ? hits.filter((h) => want.has(h.id)) : [] };
   },
   // image_text never reaches the frontend, so this is the only way a search
   // hit inside a picture's recognized text can ever come back -- stubbed to

@@ -81,25 +81,60 @@ function gsPromptHit(p) {
 // request is current at a time: an answer for an older query is dropped, and the current
 // answer is kept so a re-render for the same query (late picture hits, "show more") asks
 // nothing again. Prompts the index never holds (secret ones) are scored here.
-let gsPromptReq = null; // { key, q, prompts, keep, done, hits, map, byId, secret, promise }
+// The index answers a page of hits at a time: a query that matches nearly everything (one letter)
+// does not ship every hit. Its count is kept, and "show more" asks for the next page.
+const GS_HIT_PAGE = 200;
+let gsPromptReq = null; // { key, q, prompts, keep, done, hits, map, byId, secret, loaded, total, floor, fetching, promise }
 function gsPromptKey(q) {
   return [q.toLowerCase(), flag("fuzzySearch"), tagsOn(), notesOn(), flag("choiceVars")].join("|");
 }
 function gsPromptRequest(q) {
   const key = gsPromptKey(q);
   if (gsPromptReq && gsPromptReq.key === key && gsPromptReq.prompts === prompts) return gsPromptReq;
-  const req = { key, q, prompts, keep: null, done: false, hits: [], map: new Map(), byId: new Map(), secret: [], promise: null };
+  const req = { key, q, prompts, keep: null, done: false, hits: [], map: new Map(), byId: new Map(), secret: [], loaded: 0, total: 0, floor: null, fetching: null, promise: null };
   gsPromptReq = req;
-  req.promise = Promise.resolve(invoke("search_prompts", { query: q, skipFile: true })).catch(() => null).then((hits) => {
+  // The copy history lists prompts by their own score, so its ids are named: their hits come
+  // with the answer whatever the page.
+  const want = [...new Set(gsHistoryLog.map((e) => e.id))];
+  req.promise = Promise.resolve(invoke("search_prompts", { query: q, skipFile: true, limit: GS_HIT_PAGE, want })).catch(() => null).then((answer) => {
     if (gsPromptReq !== req) return;
-    req.hits = Array.isArray(hits) ? hits : [];
-    req.map = new Map(req.hits.map((h) => [h.id, h]));
+    gsTakeHits(req, answer);
     req.byId = new Map(prompts.map((p) => [p.id, p]));
     req.secret = prompts.filter((p) => p.secret);
     req.done = true;
     if (gsOpen && gsQuery.trim() === req.q) gsRender(req.keep);
   });
   return req;
+}
+
+// Adds an answer of search_prompts ({ hits, total, wanted }, or a bare list of hits) to a request.
+function gsTakeHits(req, answer) {
+  const page = Array.isArray(answer) ? { hits: answer, total: answer.length, wanted: [] } : (answer || {});
+  const hits = page.hits || [];
+  req.hits = req.hits.concat(hits);
+  for (const h of hits.concat(page.wanted || [])) req.map.set(h.id, h);
+  req.loaded += hits.length;
+  req.total = Math.max(page.total || 0, req.loaded);
+  // Every hit not loaded yet ranks at or below the last one that is.
+  req.floor = req.loaded >= req.total || !hits.length ? null : hits[hits.length - 1].score;
+}
+
+// Fetches the next page of the prompt hits. True when new hits arrived.
+async function gsLoadMoreHits(req) {
+  while (req.fetching) await req.fetching;
+  if (gsPromptReq !== req || req.floor === null) return false;
+  req.fetching = Promise.resolve(invoke("search_prompts", { query: req.q, skipFile: true, offset: req.loaded, limit: GS_HIT_PAGE })).catch(() => null);
+  const answer = await req.fetching;
+  req.fetching = null;
+  if (gsPromptReq !== req || !answer || !(answer.hits || []).length) return false;
+  gsTakeHits(req, answer);
+  return true;
+}
+
+// How many prompt hits the index still holds beyond the loaded pages.
+function gsUnloadedPrompts(q) {
+  const req = gsReadyRequest(q);
+  return req && req.floor !== null ? req.total - req.loaded : 0;
 }
 
 // Reuses the library's scoring (computeLibSearchScore) for a secret prompt. It reads the
@@ -141,12 +176,14 @@ export function gsPromptHits(q) {
     const p = req.byId.get(h.id);
     if (p && !p.secret) scored.push({ p, score: h.score });
   }
+  // With hits still at the index, a prompt scored here joins once it ranks above all of them.
+  const floor = req.floor ?? 0;
   const extra = [];
   for (const p of req.secret) {
     const score = gsSecretScore(p, q);
-    if (score > 0) extra.push({ p, score });
+    if (score > floor) extra.push({ p, score });
   }
-  if (optFlag("ocrIndex") && gsImageHits.query === q.toLowerCase()) {
+  if (optFlag("ocrIndex") && gsImageHits.query === q.toLowerCase() && 90 > floor) {
     for (const id of gsImageHits.ids) {
       const p = req.byId.get(id);
       if (p && !p.secret && !req.map.has(id)) extra.push({ p, score: 90 });
@@ -253,7 +290,7 @@ export function gsOpenHelp(cat) {
 }
 
 export const GS_GROUPS = [
-  { key: "prompts", headerKey: "globalSearchGroupPrompts", hits: gsPromptHits },
+  { key: "prompts", headerKey: "globalSearchGroupPrompts", hits: gsPromptHits, unloaded: gsUnloadedPrompts },
   { key: "history", headerKey: "globalSearchGroupHistory", hits: gsHistoryHits },
   { key: "attachments", headerKey: "globalSearchGroupAttachments", hits: gsAttachmentHits },
   { key: "views", headerKey: "globalSearchGroupViews", hits: gsViewHits },
@@ -438,16 +475,25 @@ export function gsRender(keep = null) {
     any = true;
     box.appendChild(gsGroupHead(group.headerKey, group.key));
     const expanded = gsExpanded.has(group.key);
+    const unloaded = group.unloaded ? group.unloaded(q) : 0;
     const shown = expanded ? hits : hits.slice(0, limit);
     for (const hit of shown) {
       const row = gsRow(hit.label, hit.sub, hit.color, () => gsActivate(hit));
       box.appendChild(row);
       gsFlatRows.push({ el: row, run: () => gsActivate(hit), id: gsHitId(group, hit) });
     }
-    if (!expanded && hits.length > limit) {
-      // Expanding lands on the first row it reveals, the one the user was heading for.
-      const run = () => { gsExpanded.add(group.key); gsRender(gsHitId(group, hits[limit])); };
-      const row = gsRow(t("globalSearchMore").replace("{n}", String(hits.length - limit)), "", "", run);
+    const hidden = !expanded && hits.length > limit ? hits.length - limit : 0;
+    if (hidden || unloaded) {
+      // Expanding lands on the first row it reveals, the one the user was heading for; with
+      // every loaded hit already shown, that is the first of the next page.
+      const run = async () => {
+        gsExpanded.add(group.key);
+        if (hidden) { gsRender(gsHitId(group, hits[limit])); return; }
+        const had = hits.length;
+        if (!(await gsLoadMoreHits(gsPromptReq)) || !gsOpen) return;
+        gsRender(gsHitId(group, group.hits(q)[had] || hits[had - 1]));
+      };
+      const row = gsRow(t("globalSearchMore").replace("{n}", String(hidden + unloaded)), "", "", run);
       row.classList.add("gs-more-row");
       box.appendChild(row);
       gsFlatRows.push({ el: row, run, id: `${group.key}:more` });

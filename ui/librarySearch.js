@@ -52,29 +52,54 @@ export function invalidateLibrarySearch() {
   assignLibIndexRequest(null);
 }
 
-export function prepareIndexedSearch(keepPlace) {
+// A library of more prompts than this asks the index for its best hits a page at a time, so a
+// query matching nearly everything (one letter) does not ship every hit record.
+export const LIB_HIT_PAGE = 300;
+
+// The answer of search_prompts: a page of hits, how many prompts matched, and the hits of the ids
+// asked about. A failed call is null.
+function hitPage(answer) {
+  if (!answer) return null;
+  if (Array.isArray(answer)) return { hits: answer, total: answer.length, wanted: [] };
+  return { hits: answer.hits || [], total: answer.total || 0, wanted: answer.wanted || [] };
+}
+function takeHits(request, page, q) {
+  for (const hit of page.hits.concat(page.wanted)) request.scores.set(hit.id, { ...hit, q, folded: true });
+  request.loaded += page.hits.length;
+  request.total = Math.max(page.total, request.loaded);
+  // Every hit not loaded yet ranks at or below the last one that is.
+  const last = page.hits[page.hits.length - 1];
+  request.floor = request.loaded >= request.total || !last ? null : last.score;
+}
+
+// `paging` ({ favorites }) lets the list work from the best hits alone: the caller has checked that
+// nothing needs the whole answer (relevance order, no other filter, no picture hits) and names the
+// starred prompts, which the list floats to the top whatever their rank.
+export function prepareIndexedSearch(keepPlace, paging = null) {
   const ctx = libQueryContext();
   const ocr = optFlag("ocrIndex");
-  const flags = [ctx.fuzzy, tagsOn(), notesOn(), flag("choiceVars"), ocr].join(",");
+  const flags = [ctx.fuzzy, tagsOn(), notesOn(), flag("choiceVars"), ocr, paging ? paging.favorites.join(",") : "all"].join(",");
   const previous = libIndexRequest;
   if (previous?.query === ctx.raw && previous.prompts === prompts && previous.flags === flags) {
     previous.keepPlace &&= keepPlace;
     return previous.done;
   }
-  const request = { query: ctx.raw, prompts, flags, keepPlace, done: false, scores: null };
+  const request = { query: ctx.raw, prompts, flags, keepPlace, done: false, scores: null, paged: !!paging, loaded: 0, total: 0, floor: null, fetching: null };
   assignLibIndexRequest(request);
+  const args = paging ? { query: ctx.raw, limit: LIB_HIT_PAGE, want: paging.favorites } : { query: ctx.raw };
   Promise.all([
-    invoke("search_prompts", { query: ctx.raw }).catch(() => null),
+    invoke("search_prompts", args).catch(() => null),
     ocr ? invoke("search_image_text", { query: ctx.raw }).catch(() => []) : [],
-  ]).then(([hits, imageIds]) => {
+  ]).then(([answer, imageIds]) => {
     if (libIndexRequest !== request) return;
     if (libQuery.trim().toLowerCase() !== request.query) {
       invalidateLibrarySearch();
       return;
     }
-    if (Array.isArray(hits)) {
-      const q = foldSearchText(ctx.q);
-      request.scores = new Map(hits.map((hit) => [hit.id, { ...hit, q, folded: true }]));
+    const page = hitPage(answer);
+    if (page) {
+      request.scores = new Map();
+      takeHits(request, page, foldSearchText(ctx.q));
     }
     assignImageHitIds(new Set(imageIds || []));
     assignImageHitQuery(request.query);
@@ -84,8 +109,42 @@ export function prepareIndexedSearch(keepPlace) {
   return false;
 }
 
+// True while the answer holds only the best hits of the query.
+export function libraryHitsPartial() {
+  return !!(libIndexRequest?.done && libIndexRequest.floor !== null);
+}
+// The number of prompts matching the query when the answer is partial: the index's own count plus the
+// confidential prompts, which are scored here.
+export function libraryMatchCount() {
+  let secret = 0;
+  for (const p of prompts) if (p.secret && libSearchScore(p).score > 0) secret++;
+  return libIndexRequest.total + secret;
+}
+// Fetches the next page of hits (every remaining hit with `all`). True when new hits arrived, so the
+// caller redraws; false when there is nothing more, the call failed or the query moved on.
+export async function loadMoreSearchHits(all = false) {
+  const request = libIndexRequest;
+  if (!request?.done || !request.paged) return false;
+  while (request.fetching) await request.fetching;
+  if (libIndexRequest !== request || request.floor === null) return false;
+  const args = { query: request.query, offset: request.loaded };
+  if (!all) args.limit = LIB_HIT_PAGE;
+  request.fetching = invoke("search_prompts", args).catch(() => null);
+  const page = hitPage(await request.fetching);
+  request.fetching = null;
+  if (libIndexRequest !== request || !page || !page.hits.length) return false;
+  takeHits(request, page, foldSearchText(libQueryContext().q));
+  return true;
+}
+
 const NO_SEARCH_HIT = { score: 0, fuzzy: false, entryIndex: 0 };
 export function libraryRowScore(p) {
+  if (p.secret && libIndexedScores && libIndexRequest?.floor != null) {
+    // Only part of the index answer is in: a confidential prompt joins the list once it ranks
+    // above every hit still to come, and is counted either way.
+    const own = libSearchScore(p);
+    return own.score > libIndexRequest.floor ? own : NO_SEARCH_HIT;
+  }
   if (!libIndexedScores || p.secret) return libSearchScore(p);
   const hit = libIndexedScores.get(p.id);
   if (hit) return hit;
