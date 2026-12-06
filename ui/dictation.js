@@ -682,8 +682,11 @@ export function routeVoiceError(err) {
     return;
   }
   // A model too big for this PC's memory: the same text the manager shows, with the GB it needs.
-  if (code === "voice-whisper-ram") {
-    const need = whisperCatalogCache?.models.find((m) => m.id === settings.ui_texts?.whisperModel)?.min_ram_gb;
+  // The code carries the GB the loaded model needs ("voice-whisper-ram:6"): a fallback model may
+  // have been the one that failed, so the chosen model's catalog entry is only the last resort.
+  const ram = /^voice-whisper-ram(?::(\d+))?$/.exec(code);
+  if (ram) {
+    const need = Number(ram[1]) || whisperCatalogCache?.models.find((m) => m.id === settings.ui_texts?.whisperModel)?.min_ram_gb;
     toast(need ? lowRamText(need) : t("voiceWhisperLoad"), { label: t("whisperModelsTitle"), onClick: () => openWhisperModels() });
     return;
   }
