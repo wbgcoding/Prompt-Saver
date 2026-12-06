@@ -322,7 +322,7 @@ Text recognition and voice input share Windows' own language packs and the same 
 
 1. Pick a language from the recognition-language dropdown; a missing pack opens the install dialog automatically.
 2. Installing a pack needs administrator rights: Windows asks for them once, through its own confirmation prompt.
-3. "Manage text recognition languages…" or "Manage voice input languages…", below the language dropdown in the expert menu, reopens this dialog any time.
+3. "Manage text recognition languages…" or "Manage Windows speech packs…", below the language dropdown in the expert menu, reopens this dialog any time.
 
 On some Windows builds even listing what is installed needs administrator rights; if so, a button re-runs that check through the same elevation prompt. A background watcher notices when an installed pack's version changed or a Windows update silently removed it, and flags it without reinstalling right away. Dismiss it for a while with the notice's "Cancel" button, or turn the watcher off entirely.
 
@@ -1194,7 +1194,7 @@ Texterkennung und Spracheingabe verwenden dieselben Windows-Sprachpakete und den
 
 1. Eine Sprache im Dropdown für die Erkennungssprache auswählen; fehlt das Paket, öffnet sich der Installationsdialog automatisch.
 2. Zum Installieren eines Pakets sind Administratorrechte erforderlich: Windows fragt einmal über den eigenen Bestätigungsdialog danach.
-3. „Sprachen der Texterkennung verwalten…“ oder „Sprachen der Spracheingabe verwalten…“ unter dem Sprach-Dropdown im Expertenmenü öffnet diesen Dialog erneut.
+3. „Sprachen der Texterkennung verwalten…“ oder „Windows-Sprachpakete verwalten…“ unter dem Sprach-Dropdown im Expertenmenü öffnet diesen Dialog erneut.
 
 Bei manchen Windows-Versionen sind selbst zum Auflisten der installierten Pakete Administratorrechte erforderlich. In diesem Fall führt ein Button die Prüfung über dieselbe Administratorabfrage erneut aus. Eine Hintergrundüberwachung erkennt, wenn sich die Version eines installierten Pakets geändert hat oder ein Windows-Update es unbemerkt entfernt hat, und kennzeichnet es, ohne sofort zur Neuinstallation aufzufordern. Mit „Abbrechen“ im Hinweis lässt sich der Hinweis vorübergehend ausblenden; die Überwachung kann auch vollständig deaktiviert werden.
 

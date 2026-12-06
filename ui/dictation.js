@@ -47,7 +47,10 @@ export let langDialogKind = "ocr"; // which kind #ocr-langs-modal currently disp
 export function openLangsModal(kind) {
   langDialogKind = kind;
   $("ocr-langs-title").textContent = t(kind === "speech" ? "voiceLangsManage" : "ocrLangsManage");
-  $("ocr-langs-hint").textContent = t(kind === "speech" ? "voiceLangsHint" : "ocrLangsHint");
+  // The speech dialog has no intro line; the OCR one explains the admin prompt.
+  const hint = $("ocr-langs-hint");
+  hint.textContent = kind === "speech" ? "" : t("ocrLangsHint");
+  hint.classList.toggle("hidden", kind === "speech");
   $("ocr-langs-modal").classList.remove("hidden");
   const st = LANG_DIALOG[kind];
   // A scan started on a previous open (or from the elevation retry button) may still be running
@@ -231,12 +234,17 @@ export function langRow(kind, cap) {
   sizeEl.className = "lang-row-size";
   // Windows does not always report a size; never guess one, show the dash.
   sizeEl.textContent = size == null ? EMPTY_VALUE : fmtBytes(size, LANG);
-  const chip = document.createElement("span");
-  chip.className = installed ? "lang-row-chip installed" : "lang-row-chip";
-  chip.textContent = installed ? t("ocrLangsInstalled") : t("ocrLangsNotInstalled");
   const actions = document.createElement("div");
   actions.className = "clip-actions";
-  row.append(main, sizeEl, chip, actions);
+  row.append(main, sizeEl);
+  // A missing pack shows no status text: its download button takes that right-hand slot.
+  if (installed) {
+    const chip = document.createElement("span");
+    chip.className = "lang-row-chip installed";
+    chip.textContent = t("ocrLangsInstalled");
+    row.appendChild(chip);
+  }
+  row.appendChild(actions);
   if (installed) {
     const check = document.createElement("span");
     check.className = "ocr-lang-check";

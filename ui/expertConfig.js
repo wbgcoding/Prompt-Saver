@@ -426,8 +426,14 @@ export const EXPERT_TABS = [
     // Auto-advancing through a rotation. Not a capture tool, so it stays in tab 1.
     { title: "expGroupRotation", flags: ["rotatingPrompts", { key: "rotateBadge", gate: "rotatingPrompts" }, { key: "rotateAuto", gate: "rotatingPrompts" }], dropdowns: ["rotateDefaultMode"] },
     // Voice dictation puts text into the composer like typing does, so it stays in tab 1.
-    { title: "expGroupVoice", flags: ["voice", { key: "voiceInterim", gate: "voice" }, { key: "voicePunct", gate: "voice" }, { key: "voiceAutoCaps", gate: "voicePunct" }, { key: "voiceAutoStop", gate: "voice" }, { key: "voiceSounds", gate: "voice" }, { key: "voiceOnlineOk", gate: "voice" }, { key: "voiceHotkey", gate: "voice" }, { key: "whisperGpu", gate: "voice" }], values: ["voiceAutoStopSec", "voiceMaxMin"], dropdowns: ["voiceEngine", "voiceMic", "voiceLang", "voiceInsert", "voiceHotkeyTarget"],
-      actions: [{ id: "whisper-models-open", label: "whisperModels", gate: "voice" }, { id: "voice-langs-open", label: "voiceLangsManage", gate: "voice" }, { id: "voice-hotkey-set", label: "voiceHotkeySet", gate: "voiceHotkey" }] },
+    { title: "expGroupVoice", flags: ["voice", { key: "voiceInterim", gate: "voice" }, { key: "voicePunct", gate: "voice" }, { key: "voiceAutoCaps", gate: "voicePunct" }, { key: "voiceAutoStop", gate: "voice" }, { key: "voiceSounds", gate: "voice" }, { key: "voiceHotkey", gate: "voice" }], values: ["voiceAutoStopSec", "voiceMaxMin"], dropdowns: ["voiceEngine", "voiceMic", "voiceInsert", "voiceHotkeyTarget"],
+      actions: [{ id: "voice-hotkey-set", label: "voiceHotkeySet", gate: "voiceHotkey" }] },
+    // Local Whisper engine: its model downloads and the GPU switch.
+    { title: "expGroupWhisper", gate: "voice", flags: ["whisperGpu"],
+      actions: [{ id: "whisper-models-open", label: "whisperModels" }] },
+    // The built-in Windows recognizer: online switch, its language and the pack dialog.
+    { title: "expGroupVoiceWindows", gate: "voice", flags: ["voiceOnlineOk"], dropdowns: ["voiceLang"],
+      actions: [{ id: "voice-langs-open", label: "voiceLangsManage" }] },
   ] },
   { title: "expTabCapture", groups: [
     { title: "expGroupCaptureTools", flags: ["captureTools"] },
