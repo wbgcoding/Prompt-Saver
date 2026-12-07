@@ -85,7 +85,7 @@ fn a_delete_moves_one_row_to_the_front_of_the_trash_without_renumbering() {
     reset_serialized();
     let delta = db_write_row_change(&mut conn, RowChange::Trashed(&gone.id), &gone, 59, 2, &mut written).unwrap().unwrap();
     assert_eq!(serialized(), 1, "only the trashed prompt is printed");
-    assert_eq!(delta.removed, [gone.id.clone()]);
+    assert_eq!(delta.removed, std::slice::from_ref(&gone.id));
     assert!(delta.changed.is_empty());
     let after = stored_rows(&conn, "prompts");
     assert_eq!(after.len(), 59);
@@ -113,7 +113,7 @@ fn a_restore_puts_the_prompt_at_the_end_and_a_full_save_agrees() {
         reset_serialized();
         let delta = db_write_row_change(&mut conn, RowChange::Restored { from: &gone.id, id: &back }, &returned, 40, 0, &mut written).unwrap().unwrap();
         assert_eq!(serialized(), 1);
-        assert_eq!(delta.changed, [back.clone()]);
+        assert_eq!(delta.changed, std::slice::from_ref(&back));
         assert_eq!(ids(&conn, "prompts").last(), Some(&back), "at the end of the list");
         assert!(ids(&conn, "trash").is_empty(), "the trash entry is gone");
         assert_full_save_is_a_no_op(&mut conn, &mut written, &live, &[]);

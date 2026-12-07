@@ -507,8 +507,7 @@ fn a_long_result_list_is_ordered_by_score_then_name_then_position() {
         // Every prompt matches with the same score, so the name and the position decide.
         let hits = index.search("body", options);
         let mut expected: Vec<_> = prompts.iter().enumerate().collect();
-        expected
-            .sort_by(|a, b| (a.1.name.to_lowercase(), a.0).cmp(&(b.1.name.to_lowercase(), b.0)));
+        expected.sort_by_key(|a| (a.1.name.to_lowercase(), a.0));
         let want: Vec<_> = expected.iter().map(|(_, p)| p.id.as_str()).collect();
         assert_eq!(hits.iter().map(|h| h.id.as_str()).collect::<Vec<_>>(), want);
 

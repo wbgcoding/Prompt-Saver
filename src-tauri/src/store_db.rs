@@ -564,7 +564,7 @@ pub(crate) fn row_positions(stored: &[Option<i64>]) -> Vec<i64> {
             }
             let lo = if a == 0 { -1 } else { ord[a - 1] };
             let hi = if b + 1 >= n { i64::MAX } else { ord[b + 1] };
-            if hi.saturating_sub(lo) - 1 >= (b - a + 1) as i64 {
+            if hi.saturating_sub(lo) > (b - a + 1) as i64 {
                 for (k, slot) in ord[a..=b].iter_mut().enumerate() {
                     *slot = lo + 1 + k as i64;
                 }

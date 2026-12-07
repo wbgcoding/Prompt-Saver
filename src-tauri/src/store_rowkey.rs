@@ -207,7 +207,7 @@ impl RowReader {
     }
 
     pub(crate) fn dec_strict(&self, stored: &str) -> Option<String> {
-        dec_str_strict_keys(stored, self.0.as_ref().map_or(&[][..], std::slice::from_ref))
+        dec_str_strict_keys(stored, self.0.as_slice())
     }
 
     pub(crate) fn dec(&self, stored: &str) -> String {
@@ -284,7 +284,9 @@ pub(crate) fn b64_decode_strict(s: &str) -> Option<Vec<u8>> {
     let tail = bytes.len() % 4;
     let mut out = vec![0u8; full * 3 + tail.saturating_sub(1)];
     let mut bad = 0u8;
-    for (c, o) in bytes.chunks_exact(4).zip(out.chunks_exact_mut(3)) {
+    let (in_groups, _) = bytes.as_chunks::<4>();
+    let (out_groups, _) = out.as_chunks_mut::<3>();
+    for (c, o) in in_groups.iter().zip(out_groups.iter_mut()) {
         let (a, b, c2, d) = (
             B64_DECODE_TABLE[c[0] as usize],
             B64_DECODE_TABLE[c[1] as usize],
@@ -513,13 +515,10 @@ pub(crate) fn spawn_conversion(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_secs(4));
-        match db_conn_write(&app) {
-            Some(conn) => {
-                if let Err(e) = convert_v1_rows(&conn) {
-                    append_crash_log(&format!("row key conversion stopped, resumes at the next start: {e}"));
-                }
+        if let Some(conn) = db_conn_write(&app) {
+            if let Err(e) = convert_v1_rows(&conn) {
+                append_crash_log(&format!("row key conversion stopped, resumes at the next start: {e}"));
             }
-            None => {}
         }
         CONVERTING.store(false, Ordering::SeqCst);
     });

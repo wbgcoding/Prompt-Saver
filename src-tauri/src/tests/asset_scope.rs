@@ -56,7 +56,7 @@ fn media_dirs_lists_data_recording_and_temp_once_without_empties() {
 
 #[test]
 fn prompt_asset_paths_skips_empty_repeated_and_refused_paths() {
-    let prompts = vec![
+    let prompts = [
         prompt_with("D:/a.png", "D:/icon.png"),
         prompt_with("D:/a.png", "  "),
         prompt_with("", ""),

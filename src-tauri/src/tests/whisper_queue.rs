@@ -10,12 +10,14 @@ fn none_downloaded(_: &str) -> bool {
     false
 }
 
+type RunLog = (Vec<String>, Vec<QueueState>, Vec<(String, Result<bool, String>)>);
+
 // Runs the line with a fetcher that records what it was asked for; `result` decides each model's end.
 fn run(
     queue: &DownloadQueue,
     cancel: &AtomicBool,
     result: &dyn Fn(&str) -> Result<bool, String>,
-) -> (Vec<String>, Vec<QueueState>, Vec<(String, Result<bool, String>)>) {
+) -> RunLog {
     let fetched = RefCell::new(Vec::new());
     let states = RefCell::new(Vec::new());
     let mut ends = Vec::new();

@@ -183,14 +183,17 @@ impl VadSettings {
     // What the engine uses when nothing is set.
     pub(crate) const ENGINE_DEFAULT: Self = Self { threshold: 0.5, min_silence_ms: 100, speech_pad_ms: 30 };
     // Gentler: only a long pause counts as silence and every kept stretch gets generous padding.
+    #[cfg(test)]
     pub(crate) const TUNED: Self = Self { threshold: 0.4, min_silence_ms: 500, speech_pad_ms: 300 };
 }
 
 // The voice filter on a final pass.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum FinalVad {
+    #[cfg(test)]
     Off,
     EngineDefault,
+    #[cfg(test)]
     Tuned,
 }
 
@@ -258,8 +261,10 @@ pub(crate) fn pass_params(final_pass: bool, t: &Tuning) -> PassParams {
     PassParams {
         beam: t.beam,
         vad: match t.vad {
+            #[cfg(test)]
             FinalVad::Off => None,
             FinalVad::EngineDefault => Some(VadSettings::ENGINE_DEFAULT),
+            #[cfg(test)]
             FinalVad::Tuned => Some(VadSettings::TUNED),
         },
         full_window: t.window == Window::Full,

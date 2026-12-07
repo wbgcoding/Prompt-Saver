@@ -686,7 +686,7 @@ fn an_oversize_raw_body_is_refused_and_the_ceiling_matches_the_old_data_url_limi
     use tauri::ipc::InvokeBody;
     // The base64 text of an image at the ceiling is the old data URL limit.
     assert_eq!(MAX_IMAGE_BODY_BYTES / 3 * 4, MAX_IMAGE_DATA_URL_BYTES / 4 * 3 / 3 * 4);
-    assert!(MAX_IMAGE_BODY_BYTES / 3 * 4 <= MAX_IMAGE_DATA_URL_BYTES);
+    const { assert!(MAX_IMAGE_BODY_BYTES / 3 * 4 <= MAX_IMAGE_DATA_URL_BYTES) };
     let at = InvokeBody::Raw(vec![0u8; MAX_IMAGE_BODY_BYTES as usize]);
     assert!(raw_image_bytes(&at).is_ok());
     let over = InvokeBody::Raw(vec![0u8; MAX_IMAGE_BODY_BYTES as usize + 1]);

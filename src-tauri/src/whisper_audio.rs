@@ -41,6 +41,7 @@ impl PhraseLimits {
     pub(crate) const DEFAULT: Self = Self { gap_frames: PHRASE_GAP_FRAMES, max_secs: PHRASE_MAX_SECS };
 
     // A pause in milliseconds (rounded up to whole 30 ms frames) and a cap in seconds.
+    #[cfg(test)]
     pub(crate) fn new(gap_ms: usize, max_secs: usize) -> Self {
         Self { gap_frames: gap_ms.div_ceil(30).max(1), max_secs: max_secs.max(1) }
     }
@@ -54,6 +55,7 @@ impl PhraseLimits {
 // frames per 16 kHz output sample.
 const CAPTURE_RATE: u32 = crate::REC_AUDIO_SAMPLE_RATE;
 const CAPTURE_CHANNELS: u32 = crate::REC_AUDIO_CHANNELS;
+#[cfg(test)]
 const CAPTURE_GROUP: usize = (CAPTURE_RATE / WHISPER_RATE * CAPTURE_CHANNELS) as usize;
 const DECIMATION: usize = (CAPTURE_RATE / WHISPER_RATE) as usize;
 

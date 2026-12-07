@@ -261,14 +261,14 @@ pub(super) fn cmd_get(store: &Store, id: &str, json: bool) -> Outcome {
 
 // The text `copy` puts on the clipboard, or the refusal. Split from the write so the running
 // instance can release the store before it touches the clipboard.
-pub(crate) fn copy_source(store: &Store, id: &str) -> Result<String, Outcome> {
+pub(crate) fn copy_source(store: &Store, id: &str) -> Result<String, Box<Outcome>> {
     let Some(p) = store.prompts.iter().find(|p| p.id == id) else {
-        return Err(Outcome::err(2, format!("no prompt with id {id}\n")));
+        return Err(Box::new(Outcome::err(2, format!("no prompt with id {id}\n"))));
     };
     // Same rule as `get`: a confidential prompt's text is only shown in the app, and the store
     // holds ciphertext for it.
     if p.secret {
-        return Err(Outcome::err(4, format!("prompt {id} is confidential and can only be copied in the app itself\n")));
+        return Err(Box::new(Outcome::err(4, format!("prompt {id} is confidential and can only be copied in the app itself\n"))));
     }
     Ok(p.text.clone())
 }
@@ -288,7 +288,7 @@ pub(super) fn copy_to_clipboard(text: &str) -> Outcome {
 pub(super) fn cmd_copy(store: &Store, id: &str) -> Outcome {
     match copy_source(store, id) {
         Ok(text) => copy_to_clipboard(&text),
-        Err(refusal) => refusal,
+        Err(refusal) => *refusal,
     }
 }
 

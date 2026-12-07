@@ -255,7 +255,7 @@ fn rowkey_flipped_byte_is_rejected() {
         assert_eq!(dec_str_strict(&tampered), None, "flipping byte {at} must fail the tag");
         raw[at] ^= 1;
     }
-    for bad in [format!("{ENC_PREFIX_V2}"), format!("{ENC_PREFIX_V2}AAAA"), format!("{ENC_PREFIX_V2}!!!!not base64")] {
+    for bad in [ENC_PREFIX_V2.to_string(), format!("{ENC_PREFIX_V2}AAAA"), format!("{ENC_PREFIX_V2}!!!!not base64")] {
         assert_eq!(dec_str_strict(&bad), None);
     }
 }

@@ -165,7 +165,7 @@ pub(crate) fn edit_state_prev_vetted(conn: &Connection, kind: &str, target: &str
     }
     let stored_ops = |id: &str| conn.query_row("SELECT ops FROM edit_state WHERE id = ?1", params![id], |r| r.get::<_, String>(0)).ok();
     let legacy = edit_state_legacy_id(kind, target);
-    let ops = stored_ops(&hashed).or_else(|| stored_ops(&legacy).filter(|raw| !is_sealed(&raw)));
+    let ops = stored_ops(&hashed).or_else(|| stored_ops(&legacy).filter(|raw| !is_sealed(raw)));
     ops.map(|raw| edit_state_asset_paths(&dec_row(conn, &raw), own_dirs)).unwrap_or_default()
 }
 
@@ -386,7 +386,7 @@ pub(crate) fn editor_draft_read_with(conn: &Connection, heal: bool) -> Option<Ed
     let (name, text, variants) = (reader.dec(&raw_name), reader.dec(&raw_text), reader.dec(&raw_variants));
     // A sealed draft that no longer decrypts (data.db restored on another account or
     // machine) reads back empty: that is no draft, never an empty one to "restore".
-    let sealed = [&raw_name, &raw_text, &raw_variants].iter().any(|v| is_sealed(&v));
+    let sealed = [&raw_name, &raw_text, &raw_variants].iter().any(|v| is_sealed(v));
     if sealed && name.is_empty() && text.is_empty() && variants.is_empty() {
         // A v2 value while this database has no readable key is unknown, not foreign: the key may
         // come back (another start, a repaired key row), the draft may not.
@@ -397,7 +397,7 @@ pub(crate) fn editor_draft_read_with(conn: &Connection, heal: bool) -> Option<Ed
         return None;
     }
     // An old draft written in clear is sealed on this first read.
-    if heal && ![&raw_name, &raw_text, &raw_variants].iter().all(|v| v.is_empty() || is_sealed(&v)) {
+    if heal && ![&raw_name, &raw_text, &raw_variants].iter().all(|v| v.is_empty() || is_sealed(v)) {
         let _ = editor_draft_write(conn, &prompt_id, &name, &text, &variants, updated_at);
     }
     Some(EditorDraft { prompt_id, name, text, variants, updated_at })

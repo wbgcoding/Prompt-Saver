@@ -23,7 +23,7 @@ fn german_number(n: u64) -> Option<String> {
     fn below_100(n: u64) -> String {
         match n {
             0..=19 => ONES[n as usize].to_string(),
-            _ if n % 10 == 0 => TENS[(n / 10) as usize].to_string(),
+            _ if n.is_multiple_of(10) => TENS[(n / 10) as usize].to_string(),
             _ => format!("{}und{}", ONES[(n % 10) as usize], TENS[(n / 10) as usize]),
         }
     }
@@ -44,7 +44,7 @@ fn german_number(n: u64) -> Option<String> {
     let with_final_eins = |s: String| if s.ends_with("ein") { format!("{s}s") } else { s };
     Some(match n {
         1..=999 => with_final_eins(below_1000(n)),
-        1100..=1999 => with_final_eins(format!("{}hundert{}", below_100(n / 100), if n % 100 > 0 { below_100(n % 100) } else { String::new() })),
+        1100..=1999 => with_final_eins(format!("{}hundert{}", below_100(n / 100), if !n.is_multiple_of(100) { below_100(n % 100) } else { String::new() })),
         1000..=999_999 => {
             let (th, r) = (n / 1000, n % 1000);
             let mut s = format!("{}tausend", below_1000(th));

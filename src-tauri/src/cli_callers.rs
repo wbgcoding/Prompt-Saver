@@ -481,7 +481,7 @@ pub(super) async fn run_in_process_inner(app: &AppHandle, argv: Vec<String>, cwd
             drop(store);
             let outcome = match source {
                 Ok(text) => super::commands::copy_to_clipboard(&text),
-                Err(refusal) => refusal,
+                Err(refusal) => *refusal,
             };
             return (outcome, None);
         }

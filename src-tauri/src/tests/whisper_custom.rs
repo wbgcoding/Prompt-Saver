@@ -106,7 +106,7 @@ fn add_and_remove_round_trip_without_touching_the_file() {
     assert_eq!(result.rejected, vec![Rejected { path: bad, error: WHISPER_ERR_CUSTOM_NOT_GGML.to_string() }]);
     assert_eq!(list.len(), 2);
     // Adding again changes nothing.
-    let again = add_models(&mut list, &[a.clone()], &validate_file);
+    let again = add_models(&mut list, std::slice::from_ref(&a), &validate_file);
     assert!(again.added.is_empty() && again.rejected.is_empty());
     assert_eq!(list.len(), 2);
     // The list survives its own text form.

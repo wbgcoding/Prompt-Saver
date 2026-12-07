@@ -182,6 +182,7 @@ pub(crate) fn decode_path_arg(word: &str) -> Option<String> {
 }
 
 // Graphics memory a custom model needs: the same rule as the built-in ones.
+#[cfg(test)]
 pub(crate) fn vram_bytes(model: &CustomModel) -> u64 {
     required_bytes(model.bytes).min(u128::from(u64::MAX)) as u64
 }
