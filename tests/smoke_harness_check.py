@@ -84,6 +84,14 @@ for fname, marker in VERDICT_MARKERS.items():
     if src.count(marker) != calls:
         problems.append(f"{fname}: {calls} run_chrome call(s) but {src.count(marker)} with {marker}")
 
+# Suites at once: one per four cores, so a four-core CI runner never runs browsers side by side.
+sys.path.insert(0, os.path.join(ROOT, "tests", "ui"))
+import smoke_test  # noqa: E402
+for cores, want in ((1, 1), (4, 1), (7, 1), (8, 2), (12, 3), (28, 3)):
+    got = smoke_test.default_jobs(cores)
+    if got != want:
+        problems.append(f"default_jobs({cores}) = {got}, expected {want}")
+
 if problems:
     print("smoke harness check: %d problem(s)" % len(problems))
     for p in problems:

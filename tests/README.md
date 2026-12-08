@@ -230,7 +230,7 @@ page-logic checks: dialog guards, counters, cooldowns, races, expert-row sync), 
 `composer.py` (the composer tool buttons and clear X), `whisper.py` (local dictation probes and the Whisper model manager) and `arprobe.py` (the shared one-boot-per-probe runner of `findings` and `composer`). `python tests/ui/smoke_test.py --only <suite>` runs one suite (repeatable; `main_walk`,
 `side_windows`, `video`, `boots`, `logic`, `logic_focus`, `video_expert`, `composer`, `findings`, `whisper`, `voice_boot`, `pill_update`, `tile_patch`); without it everything runs.
 
-Suites run three at a time (`--jobs N`, capped at 3; `--jobs 1` keeps one process and the old order of work). Each suite is its own child process with its own temp tree and browsers, below normal priority and hidden, and the parent prints their output in declared order, so the log reads the same as a serial run. `SMOKE_TIMES=1` prints the seconds each suite took to stderr. A run with `SMOKE_MANIFEST` stays serial.
+Suites run up to three at a time, one per four CPU cores, so a four-core CI runner runs them one after the other (`--jobs N`, capped at 3; `--jobs 1` keeps one process and the old order of work). Each suite is its own child process with its own temp tree and browsers, below normal priority and hidden, and the parent prints their output in declared order, so the log reads the same as a serial run. `SMOKE_TIMES=1` prints the seconds each suite took to stderr. A run with `SMOKE_MANIFEST` stays serial.
 
 Probe rule: a probe block starts with `// <id>:` and every failure it pushes starts with `<id>:`;
 an id is used by one block only (`<item>` or `<item>-<suffix>`). The entry fails a run that reuses an

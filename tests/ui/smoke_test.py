@@ -84,6 +84,15 @@ def check_probe_ids():
 # At most this many browsers at once, whatever --jobs asks for: more would starve the
 # machine and make the page timeouts flaky.
 MAX_JOBS = 3
+# A headless Chrome keeps about four cores busy while a probe runs; a small machine (a
+# four-core CI runner) gets one suite at a time, otherwise its probes miss their verdicts.
+CORES_PER_JOB = 4
+
+
+def default_jobs(cores=None):
+    return max(1, min(MAX_JOBS, (cores or os.cpu_count() or 1) // CORES_PER_JOB))
+
+
 PROBLEMS_RE = re.compile(r"^(\d+) problem\(s\)$")
 BELOW_NORMAL_PRIORITY = 0x00004000
 CREATE_NO_WINDOW = 0x08000000
@@ -135,8 +144,9 @@ def main():
     ap = argparse.ArgumentParser(description="Headless smoke test of the real UI.")
     ap.add_argument("--only", action="append", choices=[name for name, _ in SUITES],
                     help="run only this suite (repeatable); default is every suite")
-    ap.add_argument("--jobs", type=int, default=MAX_JOBS,
-                    help=f"suites run at once (default and cap {MAX_JOBS}; 1 = one after the other in this process)")
+    ap.add_argument("--jobs", type=int, default=default_jobs(),
+                    help=f"suites run at once (default one per {CORES_PER_JOB} cores, cap {MAX_JOBS}; "
+                         "1 = one after the other in this process)")
     ap.add_argument("--skip-id-check", action="store_true", help=argparse.SUPPRESS)
     args = ap.parse_args()
     only = args.only
