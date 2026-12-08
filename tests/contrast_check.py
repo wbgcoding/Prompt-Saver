@@ -473,6 +473,8 @@ def run_window(browser, tmp, name):
 
 
 def main():
+    # Findings quote UI text (stars, arrows); a cp1252 console must not crash on them.
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     browser = next((p for p in CHROME_CANDIDATES if Path(p).exists()), None)
     if not browser:
         if os.environ.get("CI"):
