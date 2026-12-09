@@ -62,7 +62,7 @@ clipboard-win = "=5.4.3"
 # OCR: Windows' own built-in text recognizer, fully offline. Version
 # pinned exactly -- a newer release may need a newer compiler than this project's
 # rust-version = "1.99".
-windows = { version = "=0.62.2", features = [
+windows = { version = "=0.101.0", features = [
   "Media_Ocr", "Graphics_Imaging", "Storage",
   "Data_Pdf", "Storage_Streams",
   # Voice dictation (Windows.Media.SpeechRecognition), same crate as OCR.
