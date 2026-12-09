@@ -1,11 +1,16 @@
 """Capture controls remain hidden until the expert switch is enabled."""
 from .arprobe import make_ar_probe
+from .harness import module_preloads
 
 
 def run(browser, tmp):
     probe = make_ar_probe(browser, tmp)
+    # The capture modules stay lazy here, so they are preloaded (fetched, not run): the
+    # first right click on Record imports them, and an import that was not preloaded can
+    # stall under virtual time on a slow machine.
     return probe("capture-tools", "capture tools: disabled boot, live enable and live disable",
                  "index", "1000x780",
+                 module_preloads("captureUi.js", "capture.js") +
                  '<script>window.__KEEP_CAPTURE_LAZY__ = true; window.__SEED_SETTINGS__ = { ui_flags: { captureTools: false, cameraRecord: true } };</script>\n', r"""
     await bootReady();
     const byId = (id) => document.getElementById(id);

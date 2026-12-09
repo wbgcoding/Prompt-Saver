@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -13,6 +14,23 @@ HERE = Path(__file__).resolve().parents[1]
 LANG_PRELOADS = "".join(
     f'<link rel="modulepreload" href="i18n/{c}.js" />'
     for c in ("en", "de", "es", "it", "pt", "pl", "zh", "ja", "nl", "tr", "ro", "fr"))
+
+_STATIC_IMPORT = re.compile(r'^\s*import\b[^;]*?from\s+"\./([\w.]+)"|^\s*import\s+"\./([\w.]+)"', re.M)
+
+
+def module_preloads(*entries):
+    """modulepreload links for every ui module the entries reach by static import. A probe
+    that keeps a module lazy still has it fetched up front, so its first dynamic import
+    resolves under virtual time; preloading never runs the module."""
+    seen, todo = [], list(entries)
+    while todo:
+        name = todo.pop(0)
+        path = REPO / "ui" / name
+        if name in seen or not path.exists():
+            continue
+        seen.append(name)
+        todo += [a or b for a, b in _STATIC_IMPORT.findall(path.read_text(encoding="utf-8"))]
+    return "".join(f'<link rel="modulepreload" href="{n}" />' for n in seen)
 
 # The floor is the app's own minimum window size: read it, so this sweep follows
 # tauri.conf.json instead of drifting away from it.
