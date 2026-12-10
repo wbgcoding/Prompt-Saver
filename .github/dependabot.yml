@@ -41,6 +41,13 @@ updates:
       timezone: "Europe/Berlin"
     cooldown:
       default-days: 7
+    # tauri, wry, webview2-com and windows-capture all build on one windows release; the app
+    # follows that release, since a second copy would break the WebView2 COM types it shares.
+    ignore:
+      - dependency-name: "windows"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "windows-core"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     groups:
       cargo-minor-patch:
         patterns:
