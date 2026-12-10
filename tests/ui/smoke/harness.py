@@ -133,7 +133,15 @@ def unescape(s):
     return s
 
 
+# Virtual time also runs on while a probe polls for real work (a module fetch, a file read),
+# so a slow runner can spend a page's whole budget before the verdict lands. An idle page
+# burns the rest of its budget in well under a second, so the slack costs no real time.
+BUDGET_SCALE = 3
+
+
 def run_chrome(browser, profile, window_size, budget_ms, uri, timeout, done_marker="<html"):
+    budget_ms *= BUDGET_SCALE
+
     def once(prof):
         return subprocess.run(
             [browser, "--headless=new", "--disable-gpu", "--no-first-run",
