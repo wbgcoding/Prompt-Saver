@@ -52,7 +52,7 @@ flate2 = "=1.1.11"
 # Fast snip preview: SIMD JPEG encoder.
 jpeg-encoder = "=0.7.1"
 # Local SQLite store (bundled engine, no system dependency).
-rusqlite = { version = "=0.41.1", features = ["bundled"] }
+rusqlite = { version = "=0.43.0", features = ["bundled"] }
 # Extract ffmpeg.exe from its downloaded release zip. Deflate only:
 # gyan.dev's archive needs no other compression method.
 zip = { version = "=9.7.0", default-features = false, features = ["deflate-flate2"] }
