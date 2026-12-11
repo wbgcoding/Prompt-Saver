@@ -59,6 +59,29 @@ fn moving_snapshots_never_overwrites_a_snapshot_of_the_same_name() {
     assert!(old.join("2026-01-01_10-00-00").exists(), "the clashing one stays in the old folder");
 }
 
+// A complete copy in the new folder is a moved snapshot even when something keeps the old folder
+// from being deleted (here an open handle that forbids deleting): it is not "left behind".
+#[cfg(windows)]
+#[test]
+fn a_snapshot_whose_old_folder_cannot_be_removed_still_counts_as_moved() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let old = scratch_dir("bdir", "move-held-old");
+    let new = scratch_dir("bdir", "move-held-new");
+    diff_writes_common::fake_snapshot(&old, "2026-01-01_10-00-00");
+    let held = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(1) // FILE_SHARE_READ: others may read it, none may delete or rename it
+        .open(old.join("2026-01-01_10-00-00").join(BACKUP_DB_GZ))
+        .unwrap();
+
+    let outcome = move_snapshots(&old, &new);
+    drop(held);
+
+    assert_eq!((outcome.moved, outcome.left), (1, 0));
+    assert!(new.join("2026-01-01_10-00-00").join(BACKUP_DB_GZ).exists(), "the copy is complete");
+    assert!(old.join("2026-01-01_10-00-00").exists(), "the held source stays: that is the case under test");
+}
+
 #[test]
 fn moving_snapshots_from_a_missing_folder_moves_nothing() {
     let new = scratch_dir("bdir", "move-missing-new");

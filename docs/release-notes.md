@@ -24,7 +24,7 @@ Coming from 3.1.0: the installer now has the name `Prompt-Saver-Setup-3.2.0.exe`
 - **Usage statistics**: a period choice, more figures (favorites, archived, copies per day) and a chart of the most used tools.
 - **Folders in the grid** show their members as small cards with a count badge.
 - **Editor**: every missing tag in the quick-add row, a shorter version list, "Save as new entry" from a version, and Save in the discard question.
-- **Backup manager** is grouped into Overview, Schedule, How many to keep and Password.
+- **Backup manager** is grouped into Overview, Schedule, Keep backups and Password; the retention section reads in plain words, with steppers and pickers and a one-line summary of what is kept.
 - **Composer**: tool buttons stack when the text box grows and come in a new order; dictation is called Voice input everywhere.
 - **Capture buttons**: the right-click menu of the screenshot and record buttons starts a screenshot or a recording straight away (and stops a running one). The text recognition button's right-click menu reads a screenshot, an image file or the picture on the clipboard.
 - **Attach file**: right-clicking the button opens the file picker when the clipboard holds no file or picture, instead of showing a notice.

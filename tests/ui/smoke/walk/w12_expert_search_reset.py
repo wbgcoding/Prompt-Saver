@@ -210,11 +210,11 @@ SECTION = """\
       // A hit that lives in the backup manager -- a dialog of its own, not the
       // settings page -- must close Settings entirely and open that dialog.
       const search2 = document.getElementById('expert-search');
-      search2.value = 'weekly, monthly';
+      search2.value = 'one per period';
       search2.dispatchEvent(new Event('input', { bubbles: true }));
       await sleep(200);
       const backupRow = [...document.querySelectorAll('.expert-foreign-row')]
-        .find(r => (r.querySelector('span') || {}).textContent === 'Keep daily, weekly, monthly and yearly backups');
+        .find(r => (r.querySelector('span') || {}).textContent === 'Keep one per period');
       if (!backupRow) {
         out.errors.push('403: search for a backup-only word found no foreign hit');
       } else {

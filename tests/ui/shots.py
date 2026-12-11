@@ -229,6 +229,9 @@ ACTS = {
                     "const hb = $('help-body'); const gt = [...hb.querySelectorAll('.expert-group-title')].find((e) => /Screen recording|Bildschirmaufnahme/.test(e.textContent));"
                     "if (gt) hb.scrollTop = gt.offsetTop - hb.offsetTop; await sleep(300);",
     "backup": "$('gear').click(); await sleep(300); $('settings-backup-btn').click(); await sleep(600);",
+    # The same page with the per-period keeping switched on (the tier steppers and the longer summary).
+    "backup_gfs": "const core = await import('./core.js'); core.settings.ui_flags = { ...core.settings.ui_flags, backupGfs: true };"
+                  "$('gear').click(); await sleep(300); $('settings-backup-btn').click(); await sleep(600);",
     # The tag manager with the stub's tags plus a few more, one of them long.
     "tagmgr": "const core = await import('./core.js'); const names = ['Work', 'Draft', 'Ideas', 'Customer support', 'A rather long tag name for wrapping', 'Code'];"
               "core.prompts.forEach((p, i) => { p.tags = [names[i % names.length], ...(i % 4 === 0 ? ['Ideas'] : [])]; });"
@@ -305,7 +308,7 @@ ACTS = {
 }
 # Area groups, so a review of one area shoots only its surfaces.
 GROUPS = {
-    "@settings": ["settings", "settings_end", "themeedit", "expert", "expert_end", "expert_system", "expert_t0", "expert_t1", "expert_t2", "expert_t3", "expert_t4", "expert_t5", "help", "help_capture", "stats", "stats_7", "stats_365", "stats_all", "stats_off", "backup"],
+    "@settings": ["settings", "settings_end", "themeedit", "expert", "expert_end", "expert_system", "expert_t0", "expert_t1", "expert_t2", "expert_t3", "expert_t4", "expert_t5", "help", "help_capture", "stats", "stats_7", "stats_365", "stats_all", "stats_off", "backup", "backup_gfs"],
     "@library": ["library", "library_row_actions", "library_pins", "history", "tagmgr"],
     "@tiles": ["main", "tilemenu", "movefolder", "folderpick", "editor", "editor_discard", "editor_long", "editor_tags", "editor_tags_all", "editor_adv", "editor_rotate", "folder", "folders_mix", "folders_mix_small", "voicepop", "voicepop_changed", "voicedot"],
     "@recording": ["recresult", "recbar.html:recbar_1080", "recbar.html:recbar_1440", "recbar.html:recbar_4k", "recbar.html:recbar_small", "recbar.html:recbar_warn"],
