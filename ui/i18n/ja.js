@@ -1043,7 +1043,7 @@ export default {
     helpNoResults: "一致するヘルプトピックはありません。",
     imagePasteFailed: "貼り付けた画像を読み込めませんでした",
     discardTitle: "変更を破棄しますか？",
-    discardMsg: "保存していない変更があります。保存せずに閉じますか？",
+    discardMsg: "保存していない変更があります。\n保存せずに閉じますか？",
     discardConfirm: "破棄",
     keepEditing: "編集を続ける",
     snipFailed: "このウィンドウはキャプチャできません。範囲指定か別のウィンドウをお試しください。",

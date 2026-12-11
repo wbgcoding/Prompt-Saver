@@ -1043,7 +1043,7 @@ export default {
     helpNoResults: "Eşleşen yardım konusu yok.",
     imagePasteFailed: "Yapıştırılan resim okunamadı",
     discardTitle: "Değişiklikler silinsin mi?",
-    discardMsg: "Kaydedilmemiş değişiklikleriniz var. Kaydetmeden çıkmak istiyor musunuz?",
+    discardMsg: "Kaydedilmemiş değişiklikleriniz var.\nKaydetmeden çıkmak istiyor musunuz?",
     discardConfirm: "At",
     keepEditing: "Düzenlemeye devam et",
     snipFailed: "Bu pencere yakalanamıyor. Bir bölgeyi veya başka bir pencereyi deneyin.",

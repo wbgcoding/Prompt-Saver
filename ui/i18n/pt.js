@@ -1043,7 +1043,7 @@ export default {
     helpNoResults: "Nenhum tópico de ajuda correspondente.",
     imagePasteFailed: "Não foi possível ler a imagem colada",
     discardTitle: "Descartar alterações?",
-    discardMsg: "Você tem alterações não salvas. Sair sem salvar?",
+    discardMsg: "Você tem alterações não salvas.\nSair sem salvar?",
     discardConfirm: "Descartar",
     keepEditing: "Continuar editando",
     snipFailed: "Esta janela não pode ser capturada. Tente uma região ou outra janela.",

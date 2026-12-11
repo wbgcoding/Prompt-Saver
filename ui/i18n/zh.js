@@ -1043,7 +1043,7 @@ export default {
     helpNoResults: "没有匹配的帮助主题。",
     imagePasteFailed: "无法读取粘贴的图片",
     discardTitle: "放弃更改？",
-    discardMsg: "你有未保存的更改。要不保存就离开吗？",
+    discardMsg: "你有未保存的更改。\n要不保存就离开吗？",
     discardConfirm: "放弃",
     keepEditing: "继续编辑",
     snipFailed: "无法捕获此窗口。请尝试区域截图或其他窗口。",

@@ -1043,7 +1043,7 @@ export default {
     helpNoResults: "Nessun argomento della guida corrispondente.",
     imagePasteFailed: "Impossibile leggere l'immagine incollata",
     discardTitle: "Scartare le modifiche?",
-    discardMsg: "Hai modifiche non salvate. Vuoi uscire senza salvare?",
+    discardMsg: "Hai modifiche non salvate.\nVuoi uscire senza salvare?",
     discardConfirm: "Scarta",
     keepEditing: "Continua a modificare",
     snipFailed: "Impossibile catturare questa finestra. Prova con una regione o un'altra finestra.",

@@ -1400,7 +1400,7 @@ export default {
     helpNoResults: "No help topic matches.",
     imagePasteFailed: "Couldn't read the pasted image",
     discardTitle: "Discard changes?",
-    discardMsg: "You have unsaved changes. Leave without saving?",
+    discardMsg: "You have unsaved changes.\nLeave without saving?",
     discardConfirm: "Discard",
     keepEditing: "Keep editing",
     snipFailed: "This window can't be captured. Try a region or another window.",

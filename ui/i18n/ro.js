@@ -1043,7 +1043,7 @@ export default {
     helpNoResults: "Niciun subiect de ajutor nu se potrivește.",
     imagePasteFailed: "Imaginea lipită nu a putut fi citită",
     discardTitle: "Renunți la modificări?",
-    discardMsg: "Ai modificări nesalvate. Ieși fără să salvezi?",
+    discardMsg: "Ai modificări nesalvate.\nIeși fără să salvezi?",
     discardConfirm: "Renunță",
     keepEditing: "Continuă editarea",
     snipFailed: "Această fereastră nu poate fi capturată. Încearcă o regiune sau altă fereastră.",

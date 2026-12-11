@@ -1043,7 +1043,7 @@ export default {
     helpNoResults: "Geen overeenkomend helponderwerp.",
     imagePasteFailed: "Kan de geplakte afbeelding niet lezen",
     discardTitle: "Wijzigingen verwerpen?",
-    discardMsg: "Je hebt niet-opgeslagen wijzigingen. Sluiten zonder opslaan?",
+    discardMsg: "Je hebt niet-opgeslagen wijzigingen.\nSluiten zonder opslaan?",
     discardConfirm: "Verwerpen",
     keepEditing: "Verder bewerken",
     snipFailed: "Dit venster kan niet worden vastgelegd. Probeer een gebied of een ander venster.",

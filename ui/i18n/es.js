@@ -1043,7 +1043,7 @@ export default {
     helpNoResults: "Ningún tema de ayuda coincide.",
     imagePasteFailed: "No se pudo leer la imagen pegada",
     discardTitle: "¿Descartar cambios?",
-    discardMsg: "Tienes cambios sin guardar. ¿Salir sin guardar?",
+    discardMsg: "Tienes cambios sin guardar.\n¿Salir sin guardar?",
     discardConfirm: "Descartar",
     keepEditing: "Seguir editando",
     snipFailed: "No se puede capturar esta ventana. Prueba con una región u otra ventana.",

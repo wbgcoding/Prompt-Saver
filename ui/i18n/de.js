@@ -1400,7 +1400,7 @@ export default {
     helpNoResults: "Kein Hilfe-Eintrag passt dazu.",
     imagePasteFailed: "Eingefügtes Bild konnte nicht gelesen werden",
     discardTitle: "Änderungen verwerfen?",
-    discardMsg: "Du hast ungespeicherte Änderungen. Ohne Speichern verlassen?",
+    discardMsg: "Du hast ungespeicherte Änderungen.\nOhne Speichern verlassen?",
     discardConfirm: "Verwerfen",
     keepEditing: "Weiter bearbeiten",
     snipFailed: "Dieses Fenster kann nicht aufgenommen werden. Versuche einen Bereich oder ein anderes Fenster.",

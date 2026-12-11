@@ -1398,7 +1398,7 @@ export default {
     helpNoResults: "Aucun sujet d'aide ne correspond.",
     imagePasteFailed: "Impossible de lire l'image collée",
     discardTitle: "Abandonner les modifications ?",
-    discardMsg: "Vous avez des modifications non enregistrées. Quitter sans enregistrer ?",
+    discardMsg: "Vous avez des modifications non enregistrées.\nQuitter sans enregistrer ?",
     discardConfirm: "Abandonner",
     keepEditing: "Continuer la modification",
     snipFailed: "Cette fenêtre ne peut pas être capturée. Essayez une région ou une autre fenêtre.",

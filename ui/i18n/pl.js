@@ -1043,7 +1043,7 @@ export default {
     helpNoResults: "Brak pasujących tematów pomocy.",
     imagePasteFailed: "Nie udało się odczytać wklejonego obrazu",
     discardTitle: "Odrzucić zmiany?",
-    discardMsg: "Masz niezapisane zmiany. Wyjść bez zapisywania?",
+    discardMsg: "Masz niezapisane zmiany.\nWyjść bez zapisywania?",
     discardConfirm: "Odrzuć",
     keepEditing: "Edytuj dalej",
     snipFailed: "Nie można przechwycić tego okna. Spróbuj zaznaczyć obszar lub inne okno.",
