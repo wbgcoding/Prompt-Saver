@@ -1,7 +1,7 @@
 use crate::whisper::{can_skip_hash, FileStamp};
 use crate::whisper_gpu::{
     adapters, await_inference, candidates, rank_adapters, ready_timeout, required_bytes, wait_for_exit, wait_ready, warm_timeout, Adapter,
-    FailedWorkers, InferenceError, MAX_GPU_FAILURES, Reply, Request, ShownNotices, Unavailable, WorkerKey,
+    FailedWorkers, InferenceError, PoolKey, MAX_GPU_FAILURES, Reply, Request, ShownNotices, Unavailable, WorkerKey,
 };
 use std::io;
 use std::sync::{atomic::AtomicBool, mpsc};
@@ -426,4 +426,15 @@ fn whisper_gpu_the_trial_passes_get_their_own_wait_once_the_load_is_over() {
     assert_eq!(result.unwrap_err().kind(), io::ErrorKind::TimedOut);
     assert!(started.elapsed() < Duration::from_secs(4));
     assert!(warm_timeout() >= Duration::from_secs(20));
+}
+
+#[test]
+fn whisper_gpu_a_worker_started_without_the_voice_file_is_not_reused_once_it_is_there() {
+    use crate::whisper_pool::WorkerPool;
+    let key = |vad| PoolKey { worker: WorkerKey { model: "turbo", luid: [1; 8] }, stamp: None, vad };
+    assert_ne!(key(false), key(true));
+    let pool: WorkerPool<PoolKey, u8> = WorkerPool::new();
+    pool.put(key(false), 7, Instant::now());
+    assert_eq!(pool.take(&key(true)), None, "the worker has no voice filter and would skip it");
+    assert_eq!(pool.take(&key(false)), Some(7));
 }

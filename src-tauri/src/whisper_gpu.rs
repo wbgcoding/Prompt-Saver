@@ -220,12 +220,14 @@ pub(crate) use worker::{
     setting_flag_written, setting_text_written, settings_epoch,
 };
 #[cfg(test)]
-pub(crate) use worker::{await_inference, wait_for_exit, wait_ready, InferenceError, Reply, Request};
+pub(crate) use worker::{await_inference, wait_for_exit, wait_ready, InferenceError, PoolKey, Reply, Request};
 
 mod worker {
     use super::*;
     use crate::ffmpeg::KillOnCloseJob;
-    use crate::whisper::{verify_engine_files_trusting, verified_stamp, whisper_dir, whisper_model, FileStamp, WhisperModel};
+    use crate::whisper::{
+        vad_downloaded, verify_engine_files_trusting, verified_stamp, whisper_dir, whisper_model, FileStamp, WhisperModel,
+    };
     use crate::whisper_progress::{process_read_bytes, LoadReporter};
     use crate::whisper_audio::Transcribe;
     use crate::whisper_engine::real::{build_engine as build_checked_cpu_engine, build_engine_reporting, WhisperTranscriber};
@@ -272,12 +274,14 @@ mod worker {
     // The worker of the last session, kept loaded for MODEL_KEEP so the next dictation starts at once.
     static POOL: WorkerPool<PoolKey, GpuWorker> = WorkerPool::new();
 
-    // What a pooled worker was built for: the model on an adapter, and the model file as it was
-    // when the worker loaded it (a replaced file is not the model the worker holds).
+    // What a pooled worker was built for: the model on an adapter, the model file as it was when
+    // the worker loaded it (a replaced file is not the model the worker holds), and whether the
+    // voice-activity file was there (the worker decides on it once, when it starts).
     #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-    struct PoolKey {
-        worker: WorkerKey,
-        stamp: Option<FileStamp>,
+    pub(crate) struct PoolKey {
+        pub(crate) worker: WorkerKey,
+        pub(crate) stamp: Option<FileStamp>,
+        pub(crate) vad: bool,
     }
 
     // Frees the idle worker before a model file is deleted.
@@ -397,11 +401,12 @@ mod worker {
                 Ok(ranked) => {
                     let mut any_failed = false;
                     let stamp = verified_stamp(dir, model);
+                    let vad = vad_downloaded(dir);
                     let usable: Vec<(Adapter, PoolKey)> = ranked
                         .into_iter()
                         .map(|adapter| {
                             let worker = WorkerKey { model: model.id, luid: adapter.luid };
-                            (adapter, PoolKey { worker, stamp })
+                            (adapter, PoolKey { worker, stamp, vad })
                         })
                         .filter(|(_, pool_key)| !worker_failed(pool_key.worker))
                         .collect();
@@ -427,6 +432,7 @@ mod worker {
                                     model,
                                     key,
                                     stamp,
+                                    vad,
                                     epoch,
                                     dir: dir.to_owned(),
                                     abort,
@@ -461,6 +467,7 @@ mod worker {
         model: &'static WhisperModel,
         key: WorkerKey,
         stamp: Option<FileStamp>,
+        vad: bool,
         // The settings epoch when the session began.
         epoch: u64,
         dir: PathBuf,
@@ -509,7 +516,7 @@ mod worker {
                 clear_failures(self.key);
                 // The model stays loaded for the next session; the worker is freed after MODEL_KEEP.
                 // A card, engine or model switched during the session means it is not wanted.
-                let key = PoolKey { worker: self.key, stamp: self.stamp };
+                let key = PoolKey { worker: self.key, stamp: self.stamp, vad: self.vad };
                 if POOL.put_while(key, worker, Instant::now(), || session_may_pool(self.epoch, settings_epoch())) {
                     POOL.spawn_sweeper(MODEL_KEEP);
                 }
