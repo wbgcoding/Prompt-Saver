@@ -208,6 +208,9 @@ body.library-front #dupes-modal.overlay { z-index: 68; }
 body:has(#snip-edit:not(.hidden)) #confirm-modal.overlay { z-index: 95; }
 /* Three answers (cancel, alternative, confirm) wrap instead of pushing past the box edge. */
 #confirm-modal .modal-actions { flex-wrap: wrap; row-gap: 8px; }
+/* With the third choice shown the three buttons get a wider box so they stay in one row; the wrap
+   above only takes over when the box is genuinely too narrow (long languages, large scale). */
+#confirm-modal .modal-narrow:has(#confirm-alt:not(.hidden)) { width: min(36rem, 92vw); }
 /* The editor's "Recognize text" answers in the OCR dialogs (and their "new button"
    follow-up) over the still-open editor. */
 body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal).overlay { z-index: 94; }

@@ -196,6 +196,8 @@ ACTS = {
                   "$('confirm-ok').click(); await sleep(400);",
     "editor": TILE_MENU + "document.querySelector('#ctx [data-act=\"edit\"]')?.click(); await sleep(500);",
     # A prompt without a note: only the "+ Note" button shows and the text field takes the room.
+    # The three-answer "discard changes?" question (Keep editing, Discard, Save) over the editor.
+    "editor_discard": TILE_MENU + "document.querySelector('#ctx [data-act=\"edit\"]')?.click(); await sleep(500); const dlg = await import('./dialog.js'); const i18n = await import('./core.js'); dlg.confirmDialog({ title: i18n.t('discardTitle'), message: i18n.t('discardMsg'), confirmLabel: i18n.t('save'), altLabel: i18n.t('discardConfirm'), altDanger: true, cancelLabel: i18n.t('keepEditing'), danger: false }); await sleep(400);",
     "editor_nonote": TILE_MENU.replace("document.querySelector('#grid .tile[data-id]')", "document.querySelectorAll('#grid .tile[data-id]')[1]") + "document.querySelector('#ctx [data-act=\"edit\"]')?.click(); await sleep(500);",
     # The colour dot beside the name: the editor with the palette popover open, and the view dialog
     # with its own dot (closed, then open).
@@ -305,7 +307,7 @@ ACTS = {
 GROUPS = {
     "@settings": ["settings", "settings_end", "themeedit", "expert", "expert_end", "expert_system", "expert_t0", "expert_t1", "expert_t2", "expert_t3", "expert_t4", "expert_t5", "help", "help_capture", "stats", "stats_7", "stats_365", "stats_all", "stats_off", "backup"],
     "@library": ["library", "library_row_actions", "library_pins", "history", "tagmgr"],
-    "@tiles": ["main", "tilemenu", "movefolder", "folderpick", "editor", "editor_long", "editor_tags", "editor_tags_all", "editor_adv", "editor_rotate", "folder", "folders_mix", "folders_mix_small", "voicepop", "voicepop_changed", "voicedot"],
+    "@tiles": ["main", "tilemenu", "movefolder", "folderpick", "editor", "editor_discard", "editor_long", "editor_tags", "editor_tags_all", "editor_adv", "editor_rotate", "folder", "folders_mix", "folders_mix_small", "voicepop", "voicepop_changed", "voicedot"],
     "@recording": ["recresult", "recbar.html:recbar_1080", "recbar.html:recbar_1440", "recbar.html:recbar_4k", "recbar.html:recbar_small", "recbar.html:recbar_warn"],
     "@manager": ["manager.html:recs", "manager.html:recs_sel", "manager.html:shots", "manager.html:shots_off", "manager.html:recs_view", "manager.html:shots_view", "manager.html:shots_view_zoom"],
     "manager_shots": ["manager.html:shots"],
