@@ -350,7 +350,12 @@ export async function renderRetentionPanel(root, force) {
       cleanBtn.type = "button";
       cleanBtn.className = "ghost-btn retention-clean";
       cleanBtn.textContent = t("recSweepNowAction");
-      cleanBtn.disabled = item.count === 0 && row.key !== "recordings";
+      // Nothing stored means nothing to sweep: the button is off and says why. The recordings row
+      // stays live because it opens the manager rather than deleting by itself. A re-render
+      // after the count changes turns it back on.
+      const nothingToClean = item.count === 0 && row.key !== "recordings";
+      cleanBtn.disabled = nothingToClean;
+      if (nothingToClean) cleanBtn.title = t("recSweepNothing");
       cleanBtn.addEventListener("click", async () => {
         await RETENTION_CLEANUP[row.key]();
         if (row.key !== "recordings") renderRetentionPanel(root, true);

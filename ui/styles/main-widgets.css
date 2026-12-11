@@ -705,6 +705,9 @@ select.modal-input { padding-right: 30px; }
 .ret-ctl .modal-input { height: 32px; padding-block: 0; min-width: 96px; width: auto; }
 .ret-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .ret-side .retention-clean { padding: 3px 10px; font-size: 0.85714286rem; }
+/* Nothing to sweep: dimmed like the other off buttons, but still hoverable so the tooltip says why. */
+.ret-side .retention-clean:disabled { opacity: 0.5; cursor: not-allowed; }
+.ret-side .retention-clean:disabled:hover { background: transparent; color: inherit; border-color: var(--border); }
 /* The switch row keeps its own look; its effect line sits right under it. */
 .ret-switch { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-top: 1px solid var(--border); }
 .ret-switch > .switch-field { margin: 0; }
