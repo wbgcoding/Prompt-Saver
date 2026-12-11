@@ -451,7 +451,11 @@ mod worker {
                         parked.then_some(Unavailable::Parked)
                     }
                 }
-                Err(reason) => Some(reason),
+                // The processor runs this session: a worker kept for another one would only hold video memory.
+                Err(reason) => {
+                    release_pool();
+                    Some(reason)
+                }
             }
         } else {
             None
