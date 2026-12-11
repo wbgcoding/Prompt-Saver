@@ -406,6 +406,12 @@ select.modal-input { padding-right: 30px; }
 .numfield-dec { order: 1; }
 .numfield-inc { order: 3; }
 .numfield-list { order: 4; }
+/* The clear-X wrapper (wireClear()) takes the input's place between the step buttons. Its field
+   is wider and keeps the room on the right, so the X sits clear of the border and of up to four
+   digits; the number is right-aligned against it. */
+.numfield > .clear-wrap { order: 2; flex: 0 0 auto; }
+.numfield .clear-wrap > input[type="number"] { width: 7rem; padding: 4px 38px 4px 8px; text-align: right; font-variant-numeric: tabular-nums; }
+.numfield .clear-wrap > .clear-btn { right: 10px; }
 .numfield-dec, .numfield-inc, .numfield-list {
   flex: 0 0 auto;
   display: flex;
@@ -694,7 +700,7 @@ select.modal-input { padding-right: 30px; }
 .ret-title .storage-size { margin-left: 0; font-size: 0.85714286rem; }
 .ret-hint { margin: 0; font-size: 0.85714286rem; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
 .ret-ctl { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
-.ret-ctl .numfield input[type="number"] { width: 4.5rem; height: 32px; box-sizing: border-box; font-variant-numeric: tabular-nums; }
+.ret-ctl .numfield input[type="number"] { height: 32px; box-sizing: border-box; font-variant-numeric: tabular-nums; }
 .ret-ctl .numfield-dec, .ret-ctl .numfield-inc { width: 32px; height: 32px; }
 .ret-ctl .modal-input { height: 32px; padding-block: 0; min-width: 96px; width: auto; }
 .ret-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }

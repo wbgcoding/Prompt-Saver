@@ -364,6 +364,7 @@ export async function renderRetentionPanel(root, force) {
     }
     panel.append(section);
   }
+  wireClearButtons(panel); // the number fields get the same clear-X as the ones of the schedule cards
 }
 
 // The snapshot folder: where it is, a button to choose another one, one to go back to the
