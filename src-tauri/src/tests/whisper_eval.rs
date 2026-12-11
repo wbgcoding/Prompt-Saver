@@ -623,3 +623,121 @@ fn whisper_eval_rig() {
         }
     }
 }
+
+// ---------- Measuring rig: live session on the graphics card ----------
+//
+// Streams every clip in real time through the session pipeline (live preview on) with the engine on
+// a real Vulkan worker, one session per clip, the worker kept between sessions the way the app's
+// pool keeps it. The worker is the app's own build, named by WHISPER_RIG_WORKER_EXE.
+//
+//   WHISPER_RIG_WORKER_EXE=<app exe> WHISPER_RIG_MODEL_DIR=<models> WHISPER_RIG_CLIPS=<dir> WHISPER_EVAL_MODEL=turbo \
+//     cargo test --lib whisper_gpu_live_rig -- --ignored --nocapture
+//
+// <dir> holds <name>.wav (48 kHz) and <name>.txt (the spoken text). Switches: WHISPER_EVAL_ONLY
+// (names, | separated), WHISPER_EVAL_INTERIM=0 (no live preview), WHISPER_EVAL_LANG=auto,
+// WHISPER_RIG_FRESH=1 (a new worker for every clip, no reuse).
+#[cfg(feature = "whisper")]
+#[test]
+#[ignore = "needs a graphics card, model files, clips and the app build (WHISPER_RIG_*)"]
+fn whisper_gpu_live_rig() {
+    use crate::whisper_engine::{run_pipeline_with, LiveHooks, SessionConfig, TextSink};
+    use std::sync::atomic::AtomicBool;
+    use std::sync::{mpsc, Arc, Mutex};
+    use std::time::{Duration, Instant};
+    assert!(std::env::var_os("WHISPER_RIG_WORKER_EXE").is_some(), "set WHISPER_RIG_WORKER_EXE to the app build");
+    let clips_dir = PathBuf::from(std::env::var_os("WHISPER_RIG_CLIPS").expect("set WHISPER_RIG_CLIPS"));
+    let model_id = std::env::var("WHISPER_EVAL_MODEL").unwrap_or_else(|_| "turbo".into());
+    let model = crate::whisper::whisper_model(&model_id).expect("catalog model");
+    // The test process runs in a sandboxed app-data folder, which the worker inherits: the models
+    // of the named folder are linked into it, so nothing is copied.
+    let dir = crate::whisper::whisper_dir().expect("model folder");
+    fs::create_dir_all(&dir).expect("sandbox model folder");
+    let models = PathBuf::from(std::env::var_os("WHISPER_RIG_MODEL_DIR").expect("set WHISPER_RIG_MODEL_DIR to the folder with the model files"));
+    for file in [model.asset.file, crate::whisper::WHISPER_VAD.file] {
+        let to = dir.join(file);
+        if !to.exists() {
+            fs::hard_link(models.join(file), &to).or_else(|_| fs::copy(models.join(file), &to).map(|_| ())).expect("link model");
+        }
+    }
+    let only = std::env::var("WHISPER_EVAL_ONLY").unwrap_or_default();
+    let interim = std::env::var("WHISPER_EVAL_INTERIM").map_or(true, |v| v != "0");
+    let auto = std::env::var("WHISPER_EVAL_LANG").is_ok_and(|v| v == "auto");
+    let fresh = std::env::var("WHISPER_RIG_FRESH").is_ok_and(|v| v == "1");
+    let mut clips: Vec<PathBuf> = fs::read_dir(&clips_dir)
+        .expect("clips")
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|e| e == "wav") && (only.is_empty() || only.split('|').any(|o| p.to_string_lossy().contains(o))))
+        .collect();
+    clips.sort();
+    let (mut errors, mut total) = (0usize, 0usize);
+    for clip in &clips {
+        if fresh {
+            crate::whisper_gpu::rig_release();
+        }
+        let (rate, mono) = crate::whisper_audio::parse_wav(&fs::read(clip).expect("clip")).expect("wav");
+        let audio = crate::whisper_audio::resample_to_16k(&mono, rate);
+        let reference = fs::read_to_string(clip.with_extension("txt")).unwrap_or_default();
+        let abort = Arc::new(AtomicBool::new(false));
+        let (engine, adapter, reused, start_ms) = crate::whisper_gpu::rig_engine(model, &dir, abort.clone()).expect("worker");
+        let t0 = Instant::now();
+        let log: Arc<Mutex<Vec<String>>> = Arc::default();
+        let finals: Arc<Mutex<Vec<String>>> = Arc::default();
+        let previews: Arc<Mutex<u32>> = Arc::default();
+        let (l1, f1, l2, p2) = (log.clone(), finals.clone(), log.clone(), previews.clone());
+        let on_text: TextSink = Arc::new(move |t: String| {
+            l1.lock().unwrap().push(format!("{:>6} ms FINAL   {t}", t0.elapsed().as_millis()));
+            f1.lock().unwrap().push(t);
+        });
+        let on_partial: TextSink = Arc::new(move |t: String| {
+            if !t.is_empty() {
+                *p2.lock().unwrap() += 1;
+            }
+            l2.lock().unwrap().push(format!("{:>6} ms preview {t}", t0.elapsed().as_millis()));
+        });
+        let total_samples = audio.len();
+        let mut fed = 0usize;
+        let mut pull = move || -> Result<Vec<f32>, &'static str> {
+            let due = ((t0.elapsed().as_secs_f64() * 16_000.0) as usize).min(total_samples);
+            let out = audio[fed..due].to_vec();
+            fed = due;
+            Ok(out)
+        };
+        let (stop_tx, stop_rx) = mpsc::channel();
+        let stop_ms = (total_samples as u64 * 1000) / 16_000 + 200;
+        let stopper = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(stop_ms));
+            let _ = stop_tx.send("manual");
+            std::thread::sleep(Duration::from_secs(300));
+        });
+        let cfg = SessionConfig {
+            lang: if auto { None } else { Some("de") },
+            auto_stop_sec: 0,
+            max_sec: 600,
+            poll: Duration::from_millis(100),
+            interim,
+            phrase: crate::whisper_audio::PhraseLimits::DEFAULT,
+        };
+        let outcome = run_pipeline_with(&cfg, Box::new(engine), &mut pull, &stop_rx, &abort, on_text, LiveHooks { partial: Some(on_partial), ..Default::default() });
+        drop(stopper);
+        let heard = finals.lock().unwrap().join(" ");
+        let e = edit_distance(&words(&reference), &words(&heard));
+        errors += e;
+        total += words(&reference).len();
+        println!(
+            "=== {} on {adapter}, worker {} (start {} ms): {} phrases, {} previews, {e}/{} word errors, done {} ms after the stop",
+            clip.file_stem().unwrap().to_string_lossy(),
+            if reused { "reused" } else { "new" },
+            start_ms.as_millis(),
+            outcome.phrases,
+            previews.lock().unwrap(),
+            words(&reference).len(),
+            t0.elapsed().as_millis().saturating_sub(stop_ms as u128)
+        );
+        for line in log.lock().unwrap().iter() {
+            println!("  {line}");
+        }
+    }
+    crate::whisper_gpu::rig_release();
+    println!("RIG {model_id} interim={interim} lang={} fresh={fresh} | WER {:.2} % ({errors}/{total})", if auto { "auto" } else { "de" }, 100.0 * errors as f64 / total.max(1) as f64);
+}
