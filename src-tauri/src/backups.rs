@@ -274,7 +274,7 @@ pub(crate) struct SnapshotMove {
 
 // Carries every snapshot folder of `old` into `new`. A rename, or a copy then delete when the
 // drives differ. A snapshot whose name already exists in `new` stays in `old` untouched, as
-// does a failed one; nothing else in `old` is touched.
+// does one that could not be copied; nothing else in `old` is touched.
 pub(crate) fn move_snapshots(old: &std::path::Path, new: &std::path::Path) -> SnapshotMove {
     let mut out = SnapshotMove::default();
     let Ok(entries) = fs::read_dir(old) else { return out };
@@ -292,7 +292,14 @@ pub(crate) fn move_snapshots(old: &std::path::Path, new: &std::path::Path) -> Sn
         }
         let landed = fs::rename(&src, &dest).is_ok()
             || match copy_dir_all(&src, &dest) {
-                Ok(()) => fs::remove_dir_all(&src).is_ok() || !src.exists(),
+                // The whole copy is in the new folder, so the snapshot counts as moved even when
+                // the old one cannot be removed (a scanner or Explorer holds a file): counting it
+                // as left behind would show a snapshot that exists twice as not moved. The
+                // leftover goes to the error log.
+                Ok(()) => {
+                    log_err("backups remove dir all src", fs::remove_dir_all(&src));
+                    true
+                }
                 Err(_) => {
                     log_err("backups remove dir all dest", fs::remove_dir_all(&dest));
                     false
