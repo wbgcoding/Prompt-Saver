@@ -217,6 +217,7 @@ export default {
     voicePopTitle: "音声入力",
     voiceBtnTip: "音声入力\n右クリック：設定",
     voiceStopTitle: "音声入力を停止",
+    voiceLoadingModel: "モデルを読み込み中 … {n} %",
     voiceLangsManage: "Windows 音声パックの管理…",
     voiceOnlineTitle: "オンライン認識を許可しますか？",
     voiceOnlineInfo: "音声入力には Microsoft のオンライン音声認識を使用します。音声入力中、音声は Microsoft に送信されます。許可すると、すべてのアプリに適用される Windows の設定「オンライン音声認識」もオンになります。エキスパートメニューの「オンライン認識を許可する」でいつでも取り消せます。Windows の設定は Windows のプライバシー設定で変更します。",

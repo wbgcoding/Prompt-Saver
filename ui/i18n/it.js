@@ -217,6 +217,7 @@ export default {
     voicePopTitle: "Input vocale",
     voiceBtnTip: "Input vocale\nClic destro: impostazioni",
     voiceStopTitle: "Interrompi input vocale",
+    voiceLoadingModel: "Caricamento del modello … {n} %",
     voiceLangsManage: "Gestisci pacchetti vocali di Windows…",
     voiceOnlineTitle: "Consenti il riconoscimento online?",
     voiceOnlineInfo: "L'input vocale usa il riconoscimento vocale online di Microsoft: mentre parli, l'audio viene inviato a Microsoft. Consentendolo si attiva anche l'impostazione di Windows «Riconoscimento vocale online», valida per tutte le app. Puoi revocare il consenso in qualsiasi momento con «Consenti il riconoscimento online» nel menu esperto; l'impostazione di Windows si cambia nelle impostazioni della privacy di Windows.",

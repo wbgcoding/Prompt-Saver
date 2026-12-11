@@ -195,6 +195,7 @@ export default {
     voicePopTitle: "Voice input",
     voiceBtnTip: "Voice input\nRight-click: settings",
     voiceStopTitle: "Stop voice input",
+    voiceLoadingModel: "Loading model … {n} %",
     voiceLangsManage: "Manage Windows speech packs…",
     voiceOnlineTitle: "Allow online recognition?",
     voiceOnlineInfo: "Voice input uses Microsoft's online speech recognition: while you speak, the audio is sent to Microsoft. Allowing it also turns on the Windows setting “Online speech recognition”, which applies to all apps. You can withdraw it at any time with “Allow online recognition” in the expert menu; the Windows setting is changed in the Windows privacy settings.",

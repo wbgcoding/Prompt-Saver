@@ -217,6 +217,7 @@ export default {
     voicePopTitle: "Introducere vocală",
     voiceBtnTip: "Introducere vocală\nClic dreapta: setări",
     voiceStopTitle: "Oprește introducerea vocală",
+    voiceLoadingModel: "Se încarcă modelul … {n} %",
     voiceLangsManage: "Gestionează pachetele de vorbire Windows…",
     voiceOnlineTitle: "Permiți recunoașterea online?",
     voiceOnlineInfo: "Introducerea vocală folosește recunoașterea vocală online de la Microsoft: cât timp vorbești, sunetul este trimis către Microsoft. Dacă permiți, se activează și setarea Windows „Recunoaștere vocală online”, valabilă pentru toate aplicațiile. Îți poți retrage acordul oricând cu „Permite recunoașterea online” din meniul expert; setarea Windows se schimbă din setările de confidențialitate Windows.",

@@ -194,6 +194,7 @@ export default {
     voicePopTitle: "Saisie vocale",
     voiceBtnTip: "Saisie vocale\nClic droit : paramètres",
     voiceStopTitle: "Arrêter la saisie vocale",
+    voiceLoadingModel: "Chargement du modèle … {n} %",
     voiceLangsManage: "Gérer les packs vocaux de Windows…",
     voiceOnlineTitle: "Autoriser la reconnaissance en ligne ?",
     voiceOnlineInfo: "La saisie vocale utilise la reconnaissance vocale en ligne de Microsoft : pendant que vous parlez, l'audio est envoyé à Microsoft. L'autoriser active aussi le paramètre Windows « Reconnaissance vocale en ligne », qui s'applique à toutes les applications. Vous pouvez la retirer à tout moment avec « Autoriser la reconnaissance en ligne » dans le menu expert ; le paramètre Windows se modifie dans les paramètres de confidentialité de Windows.",

@@ -217,6 +217,7 @@ export default {
     voicePopTitle: "Wprowadzanie głosowe",
     voiceBtnTip: "Wprowadzanie głosowe\nKliknięcie prawym przyciskiem: ustawienia",
     voiceStopTitle: "Zatrzymaj wprowadzanie głosowe",
+    voiceLoadingModel: "Ładowanie modelu … {n} %",
     voiceLangsManage: "Zarządzaj pakietami mowy systemu Windows…",
     voiceOnlineTitle: "Zezwolić na rozpoznawanie online?",
     voiceOnlineInfo: "Wprowadzanie głosowe korzysta z rozpoznawania mowy online firmy Microsoft: podczas mówienia dźwięk jest wysyłany do firmy Microsoft. Zgoda włącza też ustawienie systemu Windows „Rozpoznawanie mowy online”, które dotyczy wszystkich aplikacji. Zgodę możesz w każdej chwili wycofać przełącznikiem „Zezwalaj na rozpoznawanie online” w menu eksperta; ustawienie systemu Windows zmienisz w ustawieniach prywatności systemu Windows.",

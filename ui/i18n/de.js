@@ -195,6 +195,7 @@ export default {
     voicePopTitle: "Spracheingabe",
     voiceBtnTip: "Spracheingabe\nRechtsklick: Einstellungen",
     voiceStopTitle: "Spracheingabe beenden",
+    voiceLoadingModel: "Modell wird geladen … {n} %",
     voiceLangsManage: "Windows-Sprachpakete verwalten…",
     voiceOnlineTitle: "Online-Erkennung erlauben?",
     voiceOnlineInfo: "Die Spracheingabe nutzt die Online-Spracherkennung von Microsoft: Während du sprichst, wird das Audio an Microsoft geschickt. Mit der Zustimmung wird auch die Windows-Einstellung „Online-Spracherkennung“ eingeschaltet, die für alle Apps gilt. Du kannst sie jederzeit mit „Online-Erkennung erlauben“ im Expertenmenü zurücknehmen; die Windows-Einstellung änderst du in den Datenschutzeinstellungen von Windows.",

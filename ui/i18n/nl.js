@@ -217,6 +217,7 @@ export default {
     voicePopTitle: "Spraakinvoer",
     voiceBtnTip: "Spraakinvoer\nRechtsklik: instellingen",
     voiceStopTitle: "Spraakinvoer stoppen",
+    voiceLoadingModel: "Model wordt geladen … {n} %",
     voiceLangsManage: "Windows-spraakpakketten beheren…",
     voiceOnlineTitle: "Online herkenning toestaan?",
     voiceOnlineInfo: "Spraakinvoer gebruikt de online spraakherkenning van Microsoft: terwijl je spreekt, wordt de audio naar Microsoft gestuurd. Als je dit toestaat, wordt ook de Windows-instelling ‘Online spraakherkenning’ ingeschakeld, die voor alle apps geldt. Je kunt je toestemming altijd intrekken met ‘Online herkenning toestaan’ in het expertmenu; de Windows-instelling wijzig je in de privacyinstellingen van Windows.",

@@ -217,6 +217,7 @@ export default {
     voicePopTitle: "语音输入",
     voiceBtnTip: "语音输入\n右键：设置",
     voiceStopTitle: "停止语音输入",
+    voiceLoadingModel: "正在加载模型 … {n} %",
     voiceLangsManage: "管理 Windows 语音包…",
     voiceOnlineTitle: "允许在线识别？",
     voiceOnlineInfo: "语音输入使用 Microsoft 的在线语音识别：说话期间，音频会发送给 Microsoft。允许后，适用于所有应用的 Windows 设置“联机语音识别”也会打开。你可以随时通过专家菜单中的“允许在线识别”撤回同意；Windows 设置需在 Windows 隐私设置中更改。",

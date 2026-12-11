@@ -217,6 +217,7 @@ export default {
     voicePopTitle: "Entrada de voz",
     voiceBtnTip: "Entrada de voz\nClic derecho: ajustes",
     voiceStopTitle: "Detener entrada de voz",
+    voiceLoadingModel: "Cargando el modelo … {n} %",
     voiceLangsManage: "Administrar paquetes de voz de Windows…",
     voiceOnlineTitle: "¿Permitir reconocimiento en línea?",
     voiceOnlineInfo: "La entrada de voz usa el reconocimiento de voz en línea de Microsoft: mientras hablas, el audio se envía a Microsoft. Al permitirlo también se activa la opción de Windows «Reconocimiento de voz en línea», que se aplica a todas las aplicaciones. Puedes retirar el permiso en cualquier momento con «Permitir reconocimiento en línea» en el menú experto; la opción de Windows se cambia en la configuración de privacidad de Windows.",

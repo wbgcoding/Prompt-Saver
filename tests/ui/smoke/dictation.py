@@ -496,4 +496,74 @@ def run(browser, tmp):
     await sleep(60);
     if (dot()) errs.push('bvd01: a phrase end outside a session shows a dot');
 """)
+    # A cold model takes a while to load: a small bar above the field shows the percent until text arrives.
+    failed += ar_probe('bvl01', 'dictation: a bar with the percent shows while the speech model loads', 'index', '1000x780', '<script>window.__SEED_SETTINGS__ = { ui_flags: { voiceInterim: false } };</script>\n', r"""
+    await bootReady();
+    const btn = document.getElementById('voice-btn');
+    const input = document.getElementById('input');
+    const bar = () => document.querySelector('.voice-load');
+    const text = () => (bar() && bar().textContent) || '';
+    let token = 0;
+    const begin = async () => {
+      btn.click(); await sleep(150);
+      token += 1;
+      window.__FIRE__('voice-partial', { id: 1, token, text: '' });
+      await sleep(50);
+    };
+    await begin();
+    if (bar()) errs.push('bvl01: a bar shows before any progress arrived');
+    window.__FIRE__('voice-loading', { id: 1, token, stage: 'load', pct: 42 });
+    await sleep(80);
+    if (!bar()) errs.push('bvl01: no bar after a progress event');
+    else {
+      if (!/42/.test(text())) errs.push('bvl01: the text lacks the percent: ' + text());
+      if (/\{n\}/.test(text())) errs.push('bvl01: the placeholder was not filled: ' + text());
+      const fill = bar().querySelector('.whisper-progress-fill');
+      if (!fill || Math.abs(parseFloat(fill.style.width) - 42) > 0.5) errs.push('bvl01: the fill is not at 42 %: ' + (fill && fill.style.width));
+      if (bar().getAttribute('aria-valuenow') !== '42') errs.push('bvl01: aria-valuenow is ' + bar().getAttribute('aria-valuenow'));
+      const r = bar().getBoundingClientRect(), b = input.getBoundingClientRect();
+      if (r.bottom > b.top + 1 || r.left < 0 || r.right > innerWidth || r.top < 0) errs.push('bvl01: the bar is not above the field: ' + JSON.stringify([r.top, r.bottom, b.top]));
+    }
+    // Progress only grows; an event of another session is ignored.
+    window.__FIRE__('voice-loading', { id: 1, token, stage: 'load', pct: 30 });
+    await sleep(60);
+    if (!/42/.test(text())) errs.push('bvl01: the bar went back: ' + text());
+    window.__FIRE__('voice-loading', { id: 1, token: token + 7, stage: 'load', pct: 90 });
+    await sleep(60);
+    if (!/42/.test(text())) errs.push('bvl01: an event of another session moved the bar: ' + text());
+    window.__FIRE__('voice-loading', { id: 1, token, stage: 'verify', pct: 77 });
+    await sleep(60);
+    if (!/77/.test(text())) errs.push('bvl01: the bar did not follow: ' + text());
+    // A desktop grab keeps it out of the picture.
+    window.__FIRE__('capture-grab', true);
+    await sleep(60);
+    if (bar()) errs.push('bvl01: the bar shows during a desktop grab');
+    window.__FIRE__('capture-grab', false);
+    await sleep(60);
+    if (!bar()) errs.push('bvl01: the bar does not return after the desktop grab');
+    // The last event ends it.
+    window.__FIRE__('voice-loading', { id: 1, token, stage: 'load', pct: 100 });
+    await sleep(60);
+    if (bar()) errs.push('bvl01: the bar stays after the load ended');
+    // Text, an error and the end of the session each remove it too.
+    window.__FIRE__('voice-loading', { id: 1, token, stage: 'load', pct: 10 });
+    await sleep(60);
+    window.__FIRE__('voice-text', { id: 1, token, text: 'hello' });
+    await sleep(80);
+    if (bar()) errs.push('bvl01: the bar stays after the first text');
+    window.__FIRE__('voice-loading', { id: 1, token, stage: 'load', pct: 10 });
+    await sleep(60);
+    window.__FIRE__('voice-error', { id: 1, token, code: 'voice-failed' });
+    await sleep(150);
+    if (bar()) errs.push('bvl01: the bar stays after an error');
+    await begin();
+    window.__FIRE__('voice-loading', { id: 1, token, stage: 'load', pct: 10 });
+    await sleep(60);
+    window.__FIRE__('voice-stopped', { id: 1, token, reason: 'manual' });
+    await sleep(100);
+    if (bar()) errs.push('bvl01: the bar stays after the session ended');
+    window.__FIRE__('voice-loading', { id: 1, token, stage: 'load', pct: 50 });
+    await sleep(60);
+    if (bar()) errs.push('bvl01: a progress event outside a session shows a bar');
+""")
     return failed

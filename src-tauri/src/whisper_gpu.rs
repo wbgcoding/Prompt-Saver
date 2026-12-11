@@ -177,8 +177,9 @@ mod worker {
     use super::*;
     use crate::ffmpeg::KillOnCloseJob;
     use crate::whisper::{verify_engine_files_trusting, verified_stamp, whisper_dir, whisper_model, FileStamp, WhisperModel};
+    use crate::whisper_progress::{process_read_bytes, LoadReporter};
     use crate::whisper_audio::Transcribe;
-    use crate::whisper_engine::real::{build_engine as build_checked_cpu_engine, WhisperTranscriber};
+    use crate::whisper_engine::real::{build_engine_reporting as build_checked_cpu_engine, WhisperTranscriber};
     use serde::{de::DeserializeOwned, Deserialize, Serialize};
     use std::ffi::{c_char, c_void, CStr};
     use std::fs::File;
@@ -272,6 +273,7 @@ mod worker {
         dir: &Path,
         abort: Arc<AtomicBool>,
         use_gpu: GpuChoice,
+        progress: &LoadReporter,
     ) -> Result<Box<dyn Transcribe + Send>, String> {
         let fallback = if use_gpu.uses_gpu() {
             let size = std::fs::metadata(dir.join(model.asset.file)).map(|m| m.len());
@@ -289,7 +291,7 @@ mod worker {
                         if worker_failed(key) {
                             continue;
                         }
-                        match GpuWorker::start(key, model.asset.bytes, verified_stamp(dir, model)) {
+                        match GpuWorker::start(key, model.asset.bytes, verified_stamp(dir, model), progress) {
                             Ok(worker) => {
                                 publish_device(app, model.id, Some(adapter.name), None);
                                 return Ok(Box::new(GpuTranscriber {
@@ -318,7 +320,7 @@ mod worker {
             None
         };
         publish_device(app, model.id, None, fallback.filter(|&reason| announces(reason, use_gpu)));
-        build_checked_cpu_engine(model, dir, abort)
+        build_checked_cpu_engine(model, dir, abort, progress)
     }
 
     struct GpuTranscriber {
@@ -426,11 +428,28 @@ mod worker {
         Failed,
     }
 
-    pub(crate) fn wait_ready(replies: &mpsc::Receiver<Reply>, luid: [u8; 8], timeout: Duration) -> io::Result<()> {
-        match replies.recv_timeout(timeout) {
-            Ok(Reply::Ready(actual)) if actual == luid => Ok(()),
-            Err(mpsc::RecvTimeoutError::Timeout) => Err(io::Error::from(io::ErrorKind::TimedOut)),
-            _ => Err(io::Error::other("Vulkan model load failed")),
+    // How often `poll` runs while the worker has not answered yet.
+    const READY_POLL: Duration = Duration::from_millis(100);
+
+    pub(crate) fn wait_ready(
+        replies: &mpsc::Receiver<Reply>,
+        luid: [u8; 8],
+        timeout: Duration,
+        poll: &mut dyn FnMut(),
+    ) -> io::Result<()> {
+        let deadline = Instant::now() + timeout;
+        loop {
+            let slice = deadline.saturating_duration_since(Instant::now()).min(READY_POLL);
+            match replies.recv_timeout(slice) {
+                Ok(Reply::Ready(actual)) if actual == luid => return Ok(()),
+                Err(mpsc::RecvTimeoutError::Timeout) => {
+                    if Instant::now() >= deadline {
+                        return Err(io::Error::from(io::ErrorKind::TimedOut));
+                    }
+                    poll();
+                }
+                _ => return Err(io::Error::other("Vulkan model load failed")),
+            }
         }
     }
 
@@ -672,7 +691,7 @@ mod worker {
     }
 
     impl GpuWorker {
-        fn start(key: WorkerKey, model_bytes: u64, trusted: Option<FileStamp>) -> io::Result<Self> {
+        fn start(key: WorkerKey, model_bytes: u64, trusted: Option<FileStamp>, progress: &LoadReporter) -> io::Result<Self> {
             let (child, job, stdin, stdout) = spawn_worker(key, trusted)?;
             let (send, replies) = mpsc::channel();
             let (requests, outgoing) = mpsc::sync_channel(2);
@@ -705,7 +724,12 @@ mod worker {
                     }
                     let _ = send.send(Reply::Failed);
                 })?;
-            wait_ready(&worker.replies, key.luid, ready_timeout(model_bytes))?;
+            // The worker reads the model file once from front to back; what it has read says how far the load is.
+            wait_ready(&worker.replies, key.luid, ready_timeout(model_bytes), &mut || {
+                if let Some(read) = worker.child.as_ref().and_then(|child| process_read_bytes(Some(child.handle()))) {
+                    progress.read_so_far(read, model_bytes);
+                }
+            })?;
             Ok(worker)
         }
 

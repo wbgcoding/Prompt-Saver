@@ -217,6 +217,7 @@ export default {
     voicePopTitle: "Entrada de voz",
     voiceBtnTip: "Entrada de voz\nClique direito: configurações",
     voiceStopTitle: "Parar entrada de voz",
+    voiceLoadingModel: "A carregar o modelo … {n} %",
     voiceLangsManage: "Gerenciar pacotes de voz do Windows…",
     voiceOnlineTitle: "Permitir reconhecimento online?",
     voiceOnlineInfo: "A entrada de voz usa o reconhecimento de fala online da Microsoft: enquanto você fala, o áudio é enviado à Microsoft. Ao permitir, a configuração do Windows “Reconhecimento de fala online” também é ativada e vale para todos os aplicativos. Você pode retirar a permissão a qualquer momento com “Permitir reconhecimento online” no menu avançado; a configuração do Windows é alterada nas configurações de privacidade do Windows.",

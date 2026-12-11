@@ -184,6 +184,8 @@ mod whisper_gpu;
 mod whisper_cmds;
 mod whisper_custom;
 mod whisper_host;
+#[cfg_attr(not(feature = "whisper"), allow(dead_code))]
+mod whisper_progress;
 mod whisper_queue;
 mod whisper_vram;
 

@@ -465,6 +465,7 @@ export function endVoiceUi() {
   voiceInterim = null;
   voiceResolvedLang = "";
   resetVoiceDot();
+  hideVoiceLoad();
   setVoiceBtnState(null, null);
   voiceActiveBtn = null;
 }
@@ -833,6 +834,7 @@ export function setVoiceDotGrab(on) {
   voiceDotGrabUntil = on ? Date.now() + GRAB_MAX_MS : 0;
   if (on) hideVoiceDot();
   else if (voiceDotWaiting > 0 && !voiceInterim) placeVoiceDot();
+  placeVoiceLoad();
 }
 // The field whose placeholder the dots currently cover, so it can be given back on every way out.
 let voiceDotField = null;
@@ -898,6 +900,60 @@ export function voicePhraseResolved() {
 export function resetVoiceDot() {
   voiceDotWaiting = 0;
   hideVoiceDot();
+}
+// The local engine loads its model when a dictation starts and it is not in memory yet; that can
+// take several seconds. A small bar above the field says how far it is, until the first text
+// arrives or the load ends. A model already in memory sends no progress, so nothing shows then.
+let voiceLoadEl = null;
+let voiceLoadPct = null;
+const VOICE_LOAD_GAP = 6;
+export function hideVoiceLoad() {
+  voiceLoadPct = null;
+  if (voiceLoadEl) voiceLoadEl.remove();
+  voiceLoadEl = null;
+}
+// Sits right above the field the text will land in (below it when there is no room above).
+// Nothing shows for a field that is not on screen (the hotkey buffer) or during a desktop grab.
+export function placeVoiceLoad() {
+  const el = voiceTargetEl;
+  if (voiceLoadPct === null || voiceDotGrabbing() || !el || !el.isConnected || el.classList.contains("hidden") || !el.getClientRects().length) {
+    if (voiceLoadEl) voiceLoadEl.remove();
+    voiceLoadEl = null;
+    return;
+  }
+  if (!voiceLoadEl) {
+    voiceLoadEl = document.createElement("div");
+    voiceLoadEl.className = "voice-load";
+    voiceLoadEl.setAttribute("role", "progressbar");
+    voiceLoadEl.setAttribute("aria-valuemin", "0");
+    voiceLoadEl.setAttribute("aria-valuemax", "100");
+    const text = document.createElement("span");
+    text.className = "voice-load-text";
+    const track = document.createElement("span");
+    track.className = "whisper-progress-track";
+    const fill = document.createElement("span");
+    fill.className = "whisper-progress-fill";
+    track.appendChild(fill);
+    voiceLoadEl.append(text, track);
+    document.body.appendChild(voiceLoadEl);
+  }
+  const label = t("voiceLoadingModel").replace("{n}", String(voiceLoadPct));
+  voiceLoadEl.setAttribute("aria-valuenow", String(voiceLoadPct));
+  voiceLoadEl.setAttribute("aria-label", label);
+  voiceLoadEl.firstChild.textContent = label;
+  voiceLoadEl.lastChild.firstChild.style.width = voiceLoadPct + "%";
+  const box = el.getBoundingClientRect();
+  voiceLoadEl.style.width = Math.min(box.width, 280) + "px";
+  const h = voiceLoadEl.offsetHeight;
+  const above = box.top - h - VOICE_LOAD_GAP;
+  voiceLoadEl.style.left = Math.max(0, Math.min(box.left, innerWidth - voiceLoadEl.offsetWidth)) + "px";
+  voiceLoadEl.style.top = (above >= 0 ? above : box.bottom + VOICE_LOAD_GAP) + "px";
+}
+// The loading progress of this session (0 to 99, then 100 when the engine is ready).
+export function setVoiceLoadPct(pct) {
+  if (!Number.isFinite(pct) || pct >= 100) { hideVoiceLoad(); return; }
+  voiceLoadPct = Math.max(voiceLoadPct ?? 0, Math.max(0, Math.round(pct)));
+  placeVoiceLoad();
 }
 // The global dictation hotkey has no visible field (the window is never brought forward), so
 // it targets this detached textarea. It is never added to the DOM but rides the same
@@ -970,6 +1026,7 @@ export function bindDictation() {
     const payload = e.payload || {};
     if (!voiceEventIsMine(payload)) return; // a late partial is ignored, not delivered
     resolveVoiceArming();
+    if (payload.text) hideVoiceLoad();
     // An empty partial is a sign of life (the local engine sends one when the microphone
     // opens) or, after a phrase was handed over, that the phrase held no text.
     if (!payload.text && voiceDotWaiting > 0) voicePhraseResolved();
@@ -987,13 +1044,20 @@ export function bindDictation() {
     const payload = e.payload || {};
     if (!voiceEventIsMine(payload)) { deliverLateVoiceText(payload); return; }
     resolveVoiceArming();
+    hideVoiceLoad();
     const processed = applyVoiceCommands(payload.text || "", { punct: flag("voicePunct"), autoCaps: flag("voiceAutoCaps"), lang: voiceLangCode(), engine: txt("voiceEngine") });
     insertVoiceText(processed, false);
     voicePhraseResolved();
   });
+  listen("voice-loading", (e) => {
+    const payload = e.payload || {};
+    if (!voiceEventIsMine(payload)) return;
+    resolveVoiceArming();
+    setVoiceLoadPct(Number(payload.pct));
+  });
   listen("capture-grab", (e) => setVoiceDotGrab(!!e.payload));
   // The dot follows its spot when the field scrolls or resizes, or the cursor moves.
-  const refreshVoiceDot = () => { if (voiceDotEl) placeVoiceDot(); };
+  const refreshVoiceDot = () => { if (voiceDotEl) placeVoiceDot(); if (voiceLoadEl) placeVoiceLoad(); };
   window.addEventListener("resize", refreshVoiceDot);
   document.addEventListener("scroll", refreshVoiceDot, true);
   document.addEventListener("keyup", refreshVoiceDot, true);

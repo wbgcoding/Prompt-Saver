@@ -217,6 +217,7 @@ export default {
     voicePopTitle: "Sesle giriş",
     voiceBtnTip: "Sesle giriş\nSağ tık: ayarlar",
     voiceStopTitle: "Sesle girişi durdur",
+    voiceLoadingModel: "Model yükleniyor … %{n}",
     voiceLangsManage: "Windows konuşma paketlerini yönet…",
     voiceOnlineTitle: "Çevrimiçi tanımaya izin verilsin mi?",
     voiceOnlineInfo: "Sesle giriş, Microsoft'un çevrimiçi konuşma tanımasını kullanır: konuşurken ses Microsoft'a gönderilir. İzin verdiğinizde tüm uygulamalar için geçerli olan “Çevrimiçi konuşma tanıma” Windows ayarı da açılır. İzni istediğiniz zaman uzman menüsündeki “Çevrimiçi tanımaya izin ver” ile geri alabilirsiniz; Windows ayarı Windows gizlilik ayarlarından değiştirilir.",
