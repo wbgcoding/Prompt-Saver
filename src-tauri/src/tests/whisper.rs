@@ -710,3 +710,21 @@ fn the_catalog_reports_whether_the_engine_can_run_here() {
     assert!(build_catalog(None, profile(16, 32, true), None, &[]).supported);
     assert_eq!(VOICE_ERR_CPU, "voice-whisper-cpu");
 }
+
+#[test]
+fn an_idle_worker_is_freed_before_its_model_file_goes_and_never_for_a_model_in_use() {
+    let dir = scratch_dir("whisper", "release-idle");
+    let m = whisper_model(WHISPER_SMALL).unwrap();
+    fs::write(dir.join(m.asset.file), b"model bytes").unwrap();
+    let released: Mutex<Vec<(String, bool)>> = Mutex::new(Vec::new());
+    let file = dir.join(m.asset.file);
+    let release = |id: &str| released.lock().unwrap().push((id.to_string(), file.exists()));
+    let busy: Mutex<Option<String>> = Mutex::new(Some(WHISPER_SMALL.to_string()));
+    assert_eq!(delete_model_releasing(&dir, m, &busy, &release), Err(WHISPER_ERR_IN_USE.to_string()));
+    assert!(released.lock().unwrap().is_empty(), "a session's model keeps its worker and its file");
+    let idle: Mutex<Option<String>> = Mutex::new(None);
+    assert_eq!(delete_model_releasing(&dir, m, &idle, &release), Ok(()));
+    assert_eq!(*released.lock().unwrap(), vec![(WHISPER_SMALL.to_string(), true)], "released while the file still exists");
+    assert!(!file.exists());
+    let _ = fs::remove_dir_all(&dir);
+}

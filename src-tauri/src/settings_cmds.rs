@@ -415,6 +415,9 @@ pub(crate) fn apply_flag_effects(app: &AppHandle, key: &str, enabled: bool) {
     if key == "keyOverlay" {
         keylog::flag_changed(enabled && require_capture_tools_for(app).is_ok());
     }
+    // Switching the graphics card off frees the worker that keeps a model loaded on it.
+    #[cfg(feature = "whisper")]
+    crate::whisper_gpu::setting_flag_written(key, enabled);
     // Turning either gate off must not leave a session silently running.
     #[cfg(windows)]
     if !enabled && (key == "rotatingPrompts" || key == "rotateAuto") {
@@ -575,11 +578,16 @@ pub(crate) fn set_ui_text(app: AppHandle, state: State<Db>, key: String, value: 
         return;
     }
     let notify = text_write_notifies(&key);
+    #[cfg(feature = "whisper")]
+    let (written_key, written_value) = (key.clone(), value.clone());
     {
         let mut store = lock(&state);
         store.settings.ui_texts.insert(key, value);
         save_settings(&app, &store.settings);
     }
+    // A model or engine change frees the worker that keeps the old model loaded.
+    #[cfg(feature = "whisper")]
+    crate::whisper_gpu::setting_text_written(&written_key, &written_value);
     if notify {
         notify_float_settings(&app);
     }

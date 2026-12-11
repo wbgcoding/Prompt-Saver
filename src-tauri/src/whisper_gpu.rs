@@ -169,7 +169,26 @@ pub(crate) fn announces(reason: Unavailable, choice: GpuChoice) -> bool {
     }
 }
 
-pub(crate) use worker::{build_engine, catalog_adapter, run_worker_if_requested};
+// Whether writing this text setting frees the idle worker: the dictation engine leaves Whisper, or
+// another model is chosen than the one the worker holds (an empty choice means "the recommended
+// one", which can still be this one).
+pub(crate) fn text_setting_frees_worker(key: &str, value: &str, held_model: &str) -> bool {
+    match key {
+        "voiceEngine" => value != crate::whisper_cmds::VOICE_ENGINE_WHISPER,
+        "whisperModel" => !value.is_empty() && value != held_model,
+        _ => false,
+    }
+}
+
+// Whether switching a flag frees the idle worker: only the graphics card going off does.
+pub(crate) fn flag_setting_frees_worker(key: &str, enabled: bool) -> bool {
+    key == SETTING && !enabled
+}
+
+pub(crate) use worker::{
+    build_engine, catalog_adapter, pooled_model, release_pool, release_pooled_model, run_worker_if_requested,
+    setting_flag_written, setting_text_written,
+};
 #[cfg(test)]
 pub(crate) use worker::{await_inference, wait_for_exit, wait_ready, InferenceError, Reply, Request};
 
@@ -180,6 +199,8 @@ mod worker {
     use crate::whisper_progress::{process_read_bytes, LoadReporter};
     use crate::whisper_audio::Transcribe;
     use crate::whisper_engine::real::{build_engine as build_checked_cpu_engine, build_engine_reporting, WhisperTranscriber};
+    use crate::whisper_engine::MODEL_KEEP;
+    use crate::whisper_pool::WorkerPool;
     use serde::{de::DeserializeOwned, Deserialize, Serialize};
     use std::ffi::{c_char, c_void, CStr};
     use std::fs::File;
@@ -218,6 +239,43 @@ mod worker {
     static ACTIVE_ADAPTER: Mutex<Option<(&'static str, String)>> = Mutex::new(None);
     static FAILED_WORKERS: LazyLock<Mutex<FailedWorkers>> = LazyLock::new(Mutex::default);
     static SHOWN_NOTICES: LazyLock<Mutex<ShownNotices>> = LazyLock::new(Mutex::default);
+    // The worker of the last session, kept loaded for MODEL_KEEP so the next dictation starts at once.
+    static POOL: WorkerPool<PoolKey, GpuWorker> = WorkerPool::new();
+
+    // What a pooled worker was built for: the model on an adapter, and the model file as it was
+    // when the worker loaded it (a replaced file is not the model the worker holds).
+    #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+    struct PoolKey {
+        worker: WorkerKey,
+        stamp: Option<FileStamp>,
+    }
+
+    // Frees the idle worker before a model file is deleted.
+    pub(crate) fn release_pooled_model(model: &str) {
+        POOL.remove_if(|key| key.worker.model == model);
+    }
+
+    // Frees the idle worker whatever it holds (the app exits, the card is switched off).
+    pub(crate) fn release_pool() {
+        POOL.remove_if(|_| true);
+    }
+
+    // The model the idle worker holds in video memory.
+    pub(crate) fn pooled_model() -> Option<&'static str> {
+        POOL.held_key().map(|key| key.worker.model)
+    }
+
+    // A text setting was written: frees the idle worker when it no longer fits the settings.
+    pub(crate) fn setting_text_written(key: &str, value: &str) {
+        POOL.remove_if(|held| text_setting_frees_worker(key, value, held.worker.model));
+    }
+
+    // A flag was written: frees the idle worker when the card was switched off.
+    pub(crate) fn setting_flag_written(key: &str, enabled: bool) {
+        if flag_setting_frees_worker(key, enabled) {
+            release_pool();
+        }
+    }
 
     // The adapter a model runs on: the one that worked, else the first one a start would try.
     pub(crate) fn catalog_adapter(model: &WhisperModel, dir: &Path) -> Option<String> {
@@ -275,6 +333,9 @@ mod worker {
         use_gpu: GpuChoice,
         progress: &LoadReporter,
     ) -> Result<Box<dyn Transcribe + Send>, String> {
+        if !use_gpu.uses_gpu() {
+            release_pool();
+        }
         let fallback = if use_gpu.uses_gpu() {
             let size = std::fs::metadata(dir.join(model.asset.file)).map(|m| m.len());
             match size
@@ -283,15 +344,26 @@ mod worker {
             {
                 Ok(ranked) => {
                     let mut any_failed = false;
-                    for adapter in ranked {
-                        let key = WorkerKey {
-                            model: model.id,
-                            luid: adapter.luid,
+                    let stamp = verified_stamp(dir, model);
+                    let usable: Vec<(Adapter, PoolKey)> = ranked
+                        .into_iter()
+                        .map(|adapter| {
+                            let worker = WorkerKey { model: model.id, luid: adapter.luid };
+                            (adapter, PoolKey { worker, stamp })
+                        })
+                        .filter(|(_, pool_key)| !worker_failed(pool_key.worker))
+                        .collect();
+                    // A worker for another model or file goes before this one loads, so two models
+                    // never sit in video memory at once.
+                    POOL.remove_if(|held| usable.iter().all(|(_, pool_key)| pool_key != held));
+                    for (adapter, pool_key) in usable {
+                        let key = pool_key.worker;
+                        let reused = POOL.take(&pool_key).and_then(GpuWorker::reuse);
+                        let started = match reused {
+                            Some(worker) => Ok(worker),
+                            None => GpuWorker::start(key, model.asset.bytes, stamp, progress),
                         };
-                        if worker_failed(key) {
-                            continue;
-                        }
-                        match GpuWorker::start(key, model.asset.bytes, verified_stamp(dir, model), progress) {
+                        match started {
                             Ok(worker) => {
                                 publish_device(app, model.id, Some(adapter.name), None);
                                 return Ok(Box::new(GpuTranscriber {
@@ -300,6 +372,7 @@ mod worker {
                                     app: app.clone(),
                                     model,
                                     key,
+                                    stamp,
                                     dir: dir.to_owned(),
                                     abort,
                                 }));
@@ -329,6 +402,7 @@ mod worker {
         app: AppHandle,
         model: &'static WhisperModel,
         key: WorkerKey,
+        stamp: Option<FileStamp>,
         dir: PathBuf,
         abort: Arc<AtomicBool>,
     }
@@ -368,8 +442,14 @@ mod worker {
 
     impl Drop for GpuTranscriber {
         fn drop(&mut self) {
-            if self.gpu.as_mut().is_some_and(GpuWorker::has_failed) {
+            let Some(mut worker) = self.gpu.take() else { return };
+            if worker.has_failed() {
                 self.report_failure();
+            } else if worker.is_reusable() {
+                // The model stays loaded for the next session; the worker is freed after MODEL_KEEP.
+                if POOL.put(PoolKey { worker: self.key, stamp: self.stamp }, worker, Instant::now()) {
+                    POOL.spawn_sweeper(MODEL_KEEP);
+                }
             }
         }
     }
@@ -397,6 +477,8 @@ mod worker {
             preview: bool,
         },
         Cancel,
+        // A new session starts on a worker that served an earlier one: forget what it heard.
+        Reset,
     }
 
     #[derive(Serialize, Deserialize)]
@@ -688,6 +770,9 @@ mod worker {
         job: Option<KillOnCloseJob>,
         requests: mpsc::SyncSender<Request>,
         replies: mpsc::Receiver<Reply>,
+        // A request was sent and its answer has not been read: the worker is busy or an answer
+        // is still on its way, so it cannot serve another session.
+        outstanding: bool,
     }
 
     impl GpuWorker {
@@ -700,6 +785,7 @@ mod worker {
                 job: Some(job),
                 requests,
                 replies,
+                outstanding: false,
             };
             let write_failure = send.clone();
             std::thread::Builder::new()
@@ -741,6 +827,17 @@ mod worker {
                     .is_some_and(|child| matches!(child.try_wait(), Ok(true)))
         }
 
+        // Whether the worker can serve the next session: alive and with no answer owed.
+        fn is_reusable(&mut self) -> bool {
+            !self.outstanding && !self.has_failed()
+        }
+
+        // A worker taken from the pool, told to forget the earlier session; None when it cannot
+        // take the message or has died meanwhile.
+        fn reuse(mut self) -> Option<Self> {
+            (self.is_reusable() && self.requests.try_send(Request::Reset).is_ok()).then_some(self)
+        }
+
         fn transcribe(
             &mut self,
             samples: &[f32],
@@ -759,7 +856,12 @@ mod worker {
                     preview: cancel.is_some(),
                 })
                 .map_err(|_| InferenceError::Failed)?;
-            await_inference(&self.replies, &self.requests, deadline, abort, cancel)
+            self.outstanding = true;
+            let result = await_inference(&self.replies, &self.requests, deadline, abort, cancel);
+            // Text and the worker's own "cancelled" are answers; a stop that cut the wait short
+            // (the session's abort) leaves the answer on its way.
+            self.outstanding = !(result.is_ok() || (result == Err(InferenceError::Cancelled) && !abort.load(Ordering::Relaxed)));
+            result
         }
     }
 
@@ -804,6 +906,11 @@ mod worker {
         lang: Option<String>,
         preview: bool,
         cancel: Arc<AtomicBool>,
+    }
+
+    enum Work {
+        Run(Job),
+        Reset,
     }
 
     fn run_worker(id: &str, luid: [u8; 8], trusted: Option<FileStamp>, custom_path: Option<String>) -> Option<()> {
@@ -856,14 +963,19 @@ mod worker {
                         Request::Transcribe { samples, lang, preview } if samples.len() <= MAX_SAMPLES => {
                             cancel = Arc::new(AtomicBool::new(false));
                             if send
-                                .send(Job {
+                                .send(Work::Run(Job {
                                     samples,
                                     lang,
                                     preview,
                                     cancel: cancel.clone(),
-                                })
+                                }))
                                 .is_err()
                             {
+                                break;
+                            }
+                        }
+                        Request::Reset => {
+                            if send.send(Work::Reset).is_err() {
                                 break;
                             }
                         }
@@ -874,7 +986,14 @@ mod worker {
                 abort.store(true, Ordering::Relaxed);
             })
             .ok()?;
-        for job in jobs {
+        for work in jobs {
+            let job = match work {
+                Work::Run(job) => job,
+                Work::Reset => {
+                    engine.reset_session();
+                    continue;
+                }
+            };
             let result = engine.run(
                 &job.samples,
                 job.lang.as_deref(),

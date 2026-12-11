@@ -315,3 +315,23 @@ fn a_missing_card_is_announced_only_when_the_user_switched_it_on() {
         assert!(announces(Unavailable::Failed, choice));
     }
 }
+
+#[test]
+fn whisper_gpu_idle_worker_goes_when_the_engine_or_model_setting_changes() {
+    use crate::whisper_gpu::{flag_setting_frees_worker, text_setting_frees_worker};
+    assert!(text_setting_frees_worker("voiceEngine", "browser", "turbo"));
+    assert!(!text_setting_frees_worker("voiceEngine", "whisper", "turbo"));
+    assert!(text_setting_frees_worker("whisperModel", "large", "turbo"));
+    assert!(!text_setting_frees_worker("whisperModel", "turbo", "turbo"), "the same choice keeps the model loaded");
+    assert!(!text_setting_frees_worker("whisperModel", "", "turbo"), "the automatic choice is checked at the next start");
+    assert!(!text_setting_frees_worker("copyFont", "mono", "turbo"));
+    assert!(flag_setting_frees_worker("whisperGpu", false));
+    assert!(!flag_setting_frees_worker("whisperGpu", true));
+    assert!(!flag_setting_frees_worker("voice", false));
+}
+
+#[test]
+fn whisper_gpu_new_session_message_travels_the_pipe() {
+    let line = serde_json::to_string(&Request::Reset).unwrap();
+    assert!(matches!(serde_json::from_str::<Request>(&line), Ok(Request::Reset)));
+}

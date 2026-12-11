@@ -435,6 +435,15 @@ pub(crate) fn any_model_downloaded(dir: &Path) -> bool {
 // cleared by the session itself.
 pub(crate) static WHISPER_ACTIVE_MODEL: Mutex<Option<String>> = Mutex::new(None);
 
+// The model that sits in memory right now: the one a session holds, else the one an idle GPU
+// worker keeps loaded for the next session.
+pub(crate) fn loaded_model_now() -> Option<String> {
+    let active = WHISPER_ACTIVE_MODEL.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    #[cfg(feature = "whisper")]
+    let active = active.or_else(|| crate::whisper_gpu::pooled_model().map(str::to_owned));
+    active
+}
+
 pub(crate) const WHISPER_ERR_BUSY: &str = "whisper-busy";
 pub(crate) const WHISPER_ERR_CONSENT: &str = "whisper-consent-missing";
 pub(crate) const WHISPER_ERR_UNKNOWN: &str = "whisper-unknown-model";
@@ -593,7 +602,19 @@ pub(crate) fn verify_engine_files_reporting(
 }
 
 // Removes a model's file (and a stale partial download of it) unless `active` names it.
+#[cfg(test)]
 pub(crate) fn delete_model_in(dir: &Path, model: &WhisperModel, active: &Mutex<Option<String>>) -> Result<(), String> {
+    delete_model_releasing(dir, model, active, &|_| {})
+}
+
+// Like `delete_model_in`, but first lets `release_idle` free a worker that keeps the model loaded
+// without a session (the file is mapped while it does), once the model is known to be deletable.
+pub(crate) fn delete_model_releasing(
+    dir: &Path,
+    model: &WhisperModel,
+    active: &Mutex<Option<String>>,
+    release_idle: &dyn Fn(&str),
+) -> Result<(), String> {
     // A custom file is the user's: it can be forgotten from the list, never deleted from here.
     if model.is_custom() {
         return Err(WHISPER_ERR_UNKNOWN.to_string());
@@ -601,6 +622,7 @@ pub(crate) fn delete_model_in(dir: &Path, model: &WhisperModel, active: &Mutex<O
     if active.lock().unwrap_or_else(|e| e.into_inner()).as_deref() == Some(model.id) {
         return Err(WHISPER_ERR_IN_USE.to_string());
     }
+    release_idle(model.id);
     let part = dir.join(format!("{}.part", model.asset.file));
     for path in [dir.join(model.asset.file), part] {
         match fs::remove_file(&path) {

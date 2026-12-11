@@ -660,6 +660,12 @@ pub(crate) mod real {
     }
 
     impl WhisperTranscriber {
+        // Starts a new session on a loaded engine: what the last one heard no longer
+        // serves as context.
+        pub(crate) fn reset_session(&mut self) {
+            self.history.clear();
+        }
+
         // One pass of the engine; it stops early on the session's abort or on `cancel`.
         pub(crate) fn run(&mut self, samples: &[f32], lang: Option<&str>, cancel: Option<Arc<AtomicBool>>) -> Result<String, String> {
             let preview = cancel.is_some();

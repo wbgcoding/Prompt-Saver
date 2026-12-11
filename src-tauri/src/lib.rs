@@ -180,6 +180,8 @@ mod whisper_audio;
 mod whisper_engine;
 #[cfg(feature = "whisper")]
 mod whisper_gpu;
+#[cfg_attr(not(feature = "whisper"), allow(dead_code))]
+mod whisper_pool;
 
 mod whisper_cmds;
 mod whisper_custom;
@@ -787,6 +789,9 @@ pub fn run() {
                 // Backstop for every way out of the app: whatever counter state was
                 // still being collected goes to disk before the process does.
                 flush_settings_at_exit(app);
+                // The idle recognition worker leaves with the app, not with the job object alone.
+                #[cfg(feature = "whisper")]
+                whisper_gpu::release_pool();
                 md_sync::sync_flush_on_exit(app);
                 // Matches register_running_instance() in setup() above: an
                 // orderly exit un-registers this pid immediately; a crash or

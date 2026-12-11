@@ -139,7 +139,11 @@ pub(crate) fn delete_whisper_model(model: String) -> Result<(), String> {
         return Err(WHISPER_ERR_BUSY.to_string());
     }
     let dir = whisper_dir().ok_or_else(|| "target dir: no per-user folder".to_string())?;
-    delete_model_in(&dir, m, &WHISPER_ACTIVE_MODEL)
+    #[cfg(feature = "whisper")]
+    let release_idle = crate::whisper_gpu::release_pooled_model;
+    #[cfg(not(feature = "whisper"))]
+    let release_idle = |_: &str| {};
+    delete_model_releasing(&dir, m, &WHISPER_ACTIVE_MODEL, &release_idle)
 }
 
 // Hands the user to the folder that holds the downloaded models, so a file can be copied out or

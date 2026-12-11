@@ -288,10 +288,7 @@ pub(crate) fn all_model_needs() -> HashMap<String, u64> {
 fn take_snapshot() -> GpuSnapshot {
     let mut snapshot = GpuSnapshot {
         model_bytes: all_model_needs(),
-        loaded_model: crate::whisper::WHISPER_ACTIVE_MODEL
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone(),
+        loaded_model: crate::whisper::loaded_model_now(),
         ..GpuSnapshot::default()
     };
     let Some(adapter) = host_adapter() else { return snapshot };

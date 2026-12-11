@@ -180,7 +180,7 @@ fn take_snapshot() -> HostSnapshot {
     let mut snapshot = HostSnapshot {
         cpu_name: cpu_name(),
         model_ram_bytes: all_model_ram(),
-        loaded_model: crate::whisper::WHISPER_ACTIVE_MODEL.lock().unwrap_or_else(|e| e.into_inner()).clone(),
+        loaded_model: crate::whisper::loaded_model_now(),
         ..HostSnapshot::default()
     };
     #[cfg(windows)]
