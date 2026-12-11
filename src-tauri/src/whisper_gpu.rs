@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use windows::Win32::Graphics::Dxgi::{
     CreateDXGIFactory1, IDXGIFactory1, DXGI_ADAPTER_FLAG_SOFTWARE, DXGI_ERROR_NOT_FOUND,
 };
@@ -20,6 +20,8 @@ pub(crate) enum Unavailable {
     NoAdapter,
     LowMemory,
     Failed,
+    // The card failed so often in this run that it is not tried again.
+    Parked,
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -28,16 +30,29 @@ pub(crate) struct WorkerKey {
     pub(crate) luid: [u8; 8],
 }
 
+// Failures in a row after which a worker is not started again in this run of the app: a card
+// that hiccuped once gets another try at the next dictation start, one that keeps failing does not.
+pub(crate) const MAX_GPU_FAILURES: u32 = 2;
+
 #[derive(Default)]
-pub(crate) struct FailedWorkers(HashSet<WorkerKey>);
+pub(crate) struct FailedWorkers(HashMap<WorkerKey, u32>);
 
 impl FailedWorkers {
+    // True once the worker has failed MAX_GPU_FAILURES times in a row.
     pub(crate) fn contains(&self, key: WorkerKey) -> bool {
-        self.0.contains(&key)
+        self.0.get(&key).is_some_and(|&n| n >= MAX_GPU_FAILURES)
     }
 
+    // Counts one more failure; every one is announced.
     pub(crate) fn record(&mut self, key: WorkerKey) -> Option<Unavailable> {
-        self.0.insert(key).then_some(Unavailable::Failed)
+        let count = self.0.entry(key).or_insert(0);
+        *count = count.saturating_add(1);
+        Some(Unavailable::Failed)
+    }
+
+    // A session ran to its end on this worker: the failures in a row start from zero again.
+    pub(crate) fn clear(&mut self, key: WorkerKey) {
+        self.0.remove(&key);
     }
 }
 
@@ -49,14 +64,15 @@ pub(crate) fn ready_timeout(model_bytes: u64) -> std::time::Duration {
 }
 
 // The fallback notices already shown in this run, per model and reason, so a PC without a usable
-// adapter is told once and not at every dictation start.
+// adapter is told once and not at every dictation start. A card that stopped working is told at
+// every failure: each one moves that session to the processor.
 #[derive(Default)]
 pub(crate) struct ShownNotices(HashSet<(&'static str, Unavailable)>);
 
 impl ShownNotices {
-    // True the first time a (model, reason) pair is seen.
+    // True the first time a (model, reason) pair is seen, and every time for a failure.
     pub(crate) fn first(&mut self, model: &'static str, reason: Unavailable) -> bool {
-        self.0.insert((model, reason))
+        self.0.insert((model, reason)) || reason == Unavailable::Failed
     }
 }
 
@@ -164,7 +180,7 @@ impl GpuChoice {
 // missing adapter or too little memory only when the user switched the card on.
 pub(crate) fn announces(reason: Unavailable, choice: GpuChoice) -> bool {
     match reason {
-        Unavailable::Failed => true,
+        Unavailable::Failed | Unavailable::Parked => true,
         Unavailable::NoAdapter | Unavailable::LowMemory => choice == GpuChoice::On,
     }
 }
@@ -311,7 +327,7 @@ mod worker {
             let notice = fallback.map(|reason| match reason {
                 Unavailable::NoAdapter => "whisperGpuNoAdapter",
                 Unavailable::LowMemory => "whisperGpuLowMemory",
-                Unavailable::Failed => "whisperGpuFailed",
+                Unavailable::Failed | Unavailable::Parked => "whisperGpuFailed",
             });
             let _ = app.emit("whisper-device", notice);
         }
@@ -319,6 +335,10 @@ mod worker {
 
     fn record_failure(key: WorkerKey) -> Option<Unavailable> {
         FAILED_WORKERS.lock().unwrap_or_else(|e| e.into_inner()).record(key)
+    }
+
+    fn clear_failures(key: WorkerKey) {
+        FAILED_WORKERS.lock().unwrap_or_else(|e| e.into_inner()).clear(key);
     }
 
     pub(super) fn worker_failed(key: WorkerKey) -> bool {
@@ -353,6 +373,8 @@ mod worker {
                         })
                         .filter(|(_, pool_key)| !worker_failed(pool_key.worker))
                         .collect();
+                    // Every candidate has failed too often in this run: the processor it is, said once.
+                    let parked = usable.is_empty();
                     // A worker for another model or file goes before this one loads, so two models
                     // never sit in video memory at once.
                     POOL.remove_if(|held| usable.iter().all(|(_, pool_key)| pool_key != held));
@@ -383,9 +405,12 @@ mod worker {
                             }
                         }
                     }
-                    // Only when every candidate failed in this call; adapters that failed
-                    // earlier were announced then and stay quiet.
-                    any_failed.then_some(Unavailable::Failed)
+                    // Failures are announced when they happen, once per failed start.
+                    if any_failed {
+                        Some(Unavailable::Failed)
+                    } else {
+                        parked.then_some(Unavailable::Parked)
+                    }
                 }
                 Err(reason) => Some(reason),
             }
@@ -446,6 +471,7 @@ mod worker {
             if worker.has_failed() {
                 self.report_failure();
             } else if worker.is_reusable() {
+                clear_failures(self.key);
                 // The model stays loaded for the next session; the worker is freed after MODEL_KEEP.
                 if POOL.put(PoolKey { worker: self.key, stamp: self.stamp }, worker, Instant::now()) {
                     POOL.spawn_sweeper(MODEL_KEEP);

@@ -1,7 +1,7 @@
 use crate::whisper::{can_skip_hash, FileStamp};
 use crate::whisper_gpu::{
     adapters, await_inference, candidates, rank_adapters, ready_timeout, required_bytes, wait_for_exit, wait_ready, Adapter,
-    FailedWorkers, InferenceError, Reply, Request, ShownNotices, Unavailable, WorkerKey,
+    FailedWorkers, InferenceError, MAX_GPU_FAILURES, Reply, Request, ShownNotices, Unavailable, WorkerKey,
 };
 use std::io;
 use std::sync::{atomic::AtomicBool, mpsc};
@@ -100,25 +100,41 @@ fn whisper_gpu_a_failed_adapter_moves_to_the_next_candidate() {
             .map(|a| a.luid[0])
     };
     assert_eq!(pick(&failures), Some(1));
-    failures.record(WorkerKey { model: "base", luid: [1; 8] });
+    for _ in 0..MAX_GPU_FAILURES {
+        failures.record(WorkerKey { model: "base", luid: [1; 8] });
+    }
     assert_eq!(pick(&failures), Some(2));
     // Another model has its own failures.
     assert!(!failures.contains(WorkerKey { model: "small", luid: [1; 8] }));
-    failures.record(WorkerKey { model: "base", luid: [2; 8] });
+    for _ in 0..MAX_GPU_FAILURES {
+        failures.record(WorkerKey { model: "base", luid: [2; 8] });
+    }
     assert_eq!(pick(&failures), None);
 }
 
 #[test]
-fn whisper_gpu_marks_failures_once_per_model_and_adapter() {
+fn whisper_gpu_retries_a_failed_card_once_and_parks_it_after_two_failures_in_a_row() {
     let mut failures = FailedWorkers::default();
     let failed = WorkerKey {
         model: "small",
         luid: [1; 8],
     };
+    assert_eq!(MAX_GPU_FAILURES, 2);
     assert!(!failures.contains(failed));
+    // The first failure is announced and the next session tries the card again.
+    assert_eq!(failures.record(failed), Some(Unavailable::Failed));
+    assert!(!failures.contains(failed), "one failure parked the card");
+    // The second one in a row is announced too, and now the run stays on the processor.
     assert_eq!(failures.record(failed), Some(Unavailable::Failed));
     assert!(failures.contains(failed));
-    assert_eq!(failures.record(failed), None);
+    assert_eq!(failures.record(failed), Some(Unavailable::Failed));
+    assert!(failures.contains(failed));
+    // A session that ran to its end starts the count again.
+    failures.clear(failed);
+    assert!(!failures.contains(failed));
+    assert_eq!(failures.record(failed), Some(Unavailable::Failed));
+    assert!(!failures.contains(failed), "the count survived a clean session");
+    failures.clear(WorkerKey { luid: [2; 8], ..failed });
     assert!(!failures.contains(WorkerKey {
         model: "turbo",
         ..failed
@@ -277,6 +293,11 @@ fn whisper_gpu_shows_each_fallback_notice_once_per_model_and_reason() {
     assert!(shown.first("small", Unavailable::NoAdapter));
     assert!(shown.first("turbo", Unavailable::LowMemory));
     assert!(!shown.first("turbo", Unavailable::LowMemory));
+    // A card that failed is announced at every failure, the parked card once.
+    assert!(shown.first("small", Unavailable::Failed));
+    assert!(shown.first("small", Unavailable::Failed));
+    assert!(shown.first("small", Unavailable::Parked));
+    assert!(!shown.first("small", Unavailable::Parked));
 }
 
 #[test]
@@ -313,6 +334,27 @@ fn a_missing_card_is_announced_only_when_the_user_switched_it_on() {
     // A card that was tried and failed is always told, whatever the setting.
     for choice in [GpuChoice::On, GpuChoice::Default, GpuChoice::Off] {
         assert!(announces(Unavailable::Failed, choice));
+        assert!(announces(Unavailable::Parked, choice));
+    }
+}
+
+#[test]
+fn a_failed_card_is_tried_again_and_a_clean_session_clears_the_count() {
+    let src = include_str!("../whisper_gpu.rs").replace("\r\n", "\n");
+    // The start path skips only parked cards and says so once when nothing is left to try.
+    let build = src.split_once("pub(crate) fn build_engine(").expect("build_engine").1;
+    assert!(build.contains("let parked = usable.is_empty();"));
+    assert!(build.contains("parked.then_some(Unavailable::Parked)"));
+    // A session that ends with a healthy worker resets the failures in a row.
+    let drop_body = src.split_once("impl Drop for GpuTranscriber").expect("drop").1;
+    let clean = drop_body.split_once("else if worker.is_reusable()").expect("clean end").1;
+    assert!(clean.split_once("POOL.put").expect("pool put").0.contains("clear_failures(self.key)"));
+    // The notice is the existing one-line toast; no new text is needed for the retry.
+    for lang in std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../ui/i18n")).unwrap().flatten() {
+        let text = std::fs::read_to_string(lang.path()).unwrap();
+        if lang.file_name().to_string_lossy().ends_with(".js") && text.contains("whisperGpuNoAdapter") {
+            assert!(text.contains("whisperGpuFailed"), "{:?} has no text for the failed card", lang.file_name());
+        }
     }
 }
 
