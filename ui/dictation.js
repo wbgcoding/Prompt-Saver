@@ -674,6 +674,8 @@ export async function openVoiceOnlineConsent() {
 export function routeVoiceError(err) {
   const payload = err && typeof err === "object" ? err : {};
   const code = String(err && typeof err === "object" ? payload.code : err);
+  // The user stopped the session while it was still starting: nothing went wrong, nothing to say.
+  if (code === "cancelled") return;
   // No error toast: the fix is always the same, so the first click just opens the dialog that
   // offers it (the OCR button does the same).
   if (code === "voice-no-language") { openVoiceLangsModal(); return; }

@@ -76,6 +76,13 @@ def run(browser, tmp):
       await sleep(60);
       if (!toastMsg() || toastMsg().indexOf('voice-') >= 0) errs.push('bvq01: ' + code + ' shows no message of its own: ' + toastMsg());
     }
+    // A start the user cancelled is no failure: neither the string nor the payload form shows anything.
+    const coreMod = await import('./core.js');
+    coreMod.hideToast(); await sleep(100);
+    dict.routeVoiceError('cancelled');
+    dict.routeVoiceError({ code: 'cancelled' });
+    await sleep(100);
+    if (coreMod.toastEl.classList.contains('show')) errs.push('bvq01: a cancelled start raised a toast: ' + toastMsg());
     // From the editor: the menu sits above the dialog.
     document.querySelector('#grid .tile') && document.querySelector('#grid .tile').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 40 }));
     await sleep(300);
