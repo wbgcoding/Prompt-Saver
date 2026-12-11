@@ -1129,7 +1129,8 @@ const RESULTS = {
   delete_screenshot_file: () => true,
   // The real command answers with the name of the backup it just made.
   create_backup: () => "2026-07-26_12-00-00",
-  list_backups: () => [
+  // A test sets window.__BACKUPS_TEST__ to shoot a long list.
+  list_backups: () => window.__BACKUPS_TEST__ || [
     { name: "2026-07-25_18-30-00", size: 812345, prompts: 12, items: [
       { name: "Draft reply", chars: 214, kind: "text" },
       { name: "Meeting notes", chars: 0, kind: "text" }, // 103: legacy-cache stand-in (chars unknown -> "-")
