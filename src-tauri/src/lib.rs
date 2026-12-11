@@ -183,6 +183,9 @@ mod whisper_gpu;
 #[cfg_attr(not(feature = "whisper"), allow(dead_code))]
 mod whisper_keep;
 #[cfg_attr(not(feature = "whisper"), allow(dead_code))]
+mod whisper_move;
+mod whisper_move_cmds;
+#[cfg_attr(not(feature = "whisper"), allow(dead_code))]
 mod whisper_pool;
 #[cfg_attr(not(feature = "whisper"), allow(dead_code))]
 mod whisper_prehash;
@@ -564,6 +567,8 @@ pub fn run() {
             whisper_custom::remove_whisper_custom_model,
             whisper_cmds::delete_whisper_model,
             whisper_cmds::open_whisper_folder,
+            whisper_move_cmds::whisper_dir_status,
+            whisper_move_cmds::move_whisper_dir,
             whisper_cmds::whisper_transcribe_file,
             whisper_cmds::whisper_test_corrupt_next_download,
             bg_ops::set_taskbar_progress,

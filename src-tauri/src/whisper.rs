@@ -421,10 +421,11 @@ pub(crate) fn session_model_for(
 
 // ---------- Model files on disk ----------
 
-// Where the models live: the per-user app folder, never the data folder (which can be shared)
-// and never beside the exe.
+// Where the models live: the per-user app folder unless the user moved them (see whisper_move),
+// never the data folder (which can be shared) and never beside the exe. None while the files are
+// on the move.
 pub(crate) fn whisper_dir() -> Option<PathBuf> {
-    local_app_dir().map(|d| d.join("whisper"))
+    crate::whisper_move::current_dir()
 }
 
 fn is_complete(dir: &Path, asset: &WhisperAsset) -> bool {

@@ -1001,6 +1001,17 @@ const RESULTS = {
   // The processor and main memory picture: a probe sets window.__WHISPER_HOST__ (every field optional).
   whisper_host_snapshot: () => ({ model_ram_bytes: {}, ...(window.__WHISPER_HOST__ || {}) }),
   grant_whisper_download_consent: () => null,
+  // The storage folder: window.__WHISPER_DIR__ holds the chosen folder ("" = the default); a move
+  // stores it, window.__WHISPER_MOVE_FAIL__ makes it fail with that code.
+  whisper_dir_status: () => {
+    const chosen = window.__WHISPER_DIR__ || "";
+    return { path: chosen || "C:\\Users\\x\\AppData\\Local\\Prompt-Saver\\whisper", defaultPath: "C:\\Users\\x\\AppData\\Local\\Prompt-Saver\\whisper", custom: !!chosen, missing: false, moving: false };
+  },
+  move_whisper_dir: ({ dir }) => {
+    if (window.__WHISPER_MOVE_FAIL__) throw window.__WHISPER_MOVE_FAIL__;
+    window.__WHISPER_DIR__ = dir || "";
+    return { moved: 3, left: window.__WHISPER_LEFT__ || 0, path: dir || "C:\\Users\\x\\AppData\\Local\\Prompt-Saver\\whisper" };
+  },
   // The download line: one model at a time. A probe that sets window.__WHISPER_GATE__ holds each
   // download open until it resolves the gate entry, so the running and waiting states can be read.
   whisper_queue_state: () => ({ current: whisperQueue().current, queued: [...whisperQueue().queued] }),

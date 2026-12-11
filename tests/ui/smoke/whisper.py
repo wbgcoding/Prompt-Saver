@@ -503,4 +503,40 @@ def run(browser, tmp):
       }
     }
     """)
+    # The storage folder: shown in the window, moved after one confirmation, restorable, and a refusal reads in the toast.
+    failed += ar_probe('bwh20', 'whisper models: the storage folder is shown, a move asks once and restores the default', 'index', '880x600',
+                       "<script>window.__PICK_FOLDER__ = 'D:\\\\Models';</script>\n", open_manager + r"""
+    const btnByText = (label) => [...document.querySelectorAll('#whisper-models-actions button')].find((b) => b.textContent === core.t(label));
+    const pathText = () => document.getElementById('whisper-models-path').textContent;
+    if (!pathText().includes('Prompt-Saver')) errs.push('bwh20: the default storage folder is not shown: ' + pathText());
+    if (btnByText('whisperMoveDefault')) errs.push('bwh20: restore is offered while the default folder is in use');
+    const move = btnByText('whisperMoveFolder');
+    if (!move) errs.push('bwh20: NOT_MEASURED: no change button');
+    else {
+      move.click();
+      await until(() => !document.getElementById('confirm-modal').classList.contains('hidden'), 60);
+      if (!document.getElementById('confirm-modal').textContent.includes('D:\\Models')) errs.push('bwh20: the confirmation does not name the target folder');
+      document.getElementById('confirm-ok').click();
+      await until(() => pathText().includes('D:\\Models'), 80);
+      const sent = callsFor('move_whisper_dir');
+      if (sent.length !== 1 || sent[0].dir !== 'D:\\Models') errs.push('bwh20: the picked folder did not reach the command: ' + JSON.stringify(sent));
+      if (!pathText().includes('D:\\Models')) errs.push('bwh20: the window does not show the new folder: ' + pathText());
+      const back = btnByText('whisperMoveDefault');
+      if (!back) errs.push('bwh20: no restore button after a move');
+      else {
+        back.click();
+        await until(() => !document.getElementById('confirm-modal').classList.contains('hidden'), 60);
+        document.getElementById('confirm-ok').click();
+        await until(() => pathText().includes('Prompt-Saver'), 80);
+        const all = callsFor('move_whisper_dir');
+        if (all.length !== 2 || all[1].dir !== '') errs.push('bwh20: restore did not send an empty folder: ' + JSON.stringify(all));
+      }
+      window.__WHISPER_MOVE_FAIL__ = 'whisper-move-no-space';
+      btnByText('whisperMoveFolder').click();
+      await until(() => !document.getElementById('confirm-modal').classList.contains('hidden'), 60);
+      document.getElementById('confirm-ok').click();
+      await until(() => core.toastEl.classList.contains('show') && core.toastEl.textContent.includes(core.errText('whisper-move-no-space')), 80);
+      if (!core.toastEl.textContent.includes(core.errText('whisper-move-no-space'))) errs.push('bwh20: a refused move does not show its reason: ' + core.toastEl.textContent);
+    }
+    """)
     return failed

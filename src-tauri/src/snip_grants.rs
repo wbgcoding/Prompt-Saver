@@ -113,20 +113,20 @@ pub(crate) fn accept_dir_setting(dir: &str, default_dir: &Path, purpose: &str) -
 // used for. An unknown purpose has no title on purpose: pick_folder refuses
 // it before any dialog opens.
 pub(crate) fn folder_picker_title(purpose: &str, lang: &str) -> Option<&'static str> {
-    // Order: screenshot, videoExport, recording, sync, data, backups.
-    let titles: [&'static str; 6] = match lang {
-        "de" => ["Screenshot-Ordner wählen", "Exportordner für Videos wählen", "Aufnahmeordner wählen", "Sync-Ordner wählen", "Datenordner wählen", "Sicherungsordner wählen"],
-        "es" => ["Elegir la carpeta de capturas de pantalla", "Elegir la carpeta de exportación de vídeo", "Elegir la carpeta de grabaciones", "Elegir la carpeta de sincronización", "Elegir la carpeta de datos", "Elegir la carpeta de copias de seguridad"],
-        "it" => ["Scegli la cartella degli screenshot", "Scegli la cartella di esportazione dei video", "Scegli la cartella delle registrazioni", "Scegli la cartella di sincronizzazione", "Scegli la cartella dei dati", "Scegli la cartella dei backup"],
-        "pt" => ["Escolher a pasta das capturas de tela", "Escolher a pasta de exportação de vídeo", "Escolher a pasta das gravações", "Escolher a pasta de sincronização", "Escolher a pasta de dados", "Escolher a pasta de backups"],
-        "pl" => ["Wybierz folder zrzutów ekranu", "Wybierz folder eksportu wideo", "Wybierz folder nagrań", "Wybierz folder synchronizacji", "Wybierz folder danych", "Wybierz folder kopii zapasowych"],
-        "zh" => ["选择截图文件夹", "选择视频导出文件夹", "选择录制文件夹", "选择同步文件夹", "选择数据文件夹", "选择备份文件夹"],
-        "ja" => ["スクリーンショットのフォルダーを選択", "動画の書き出し先フォルダーを選択", "録画フォルダーを選択", "同期フォルダーを選択", "データフォルダーを選択", "バックアップのフォルダーを選択"],
-        "nl" => ["Kies de map voor screenshots", "Kies de exportmap voor video's", "Kies de opnamemap", "Kies de synchronisatiemap", "Kies de gegevensmap", "Kies de back-upmap"],
-        "tr" => ["Ekran görüntüsü klasörünü seçin", "Video dışa aktarma klasörünü seçin", "Kayıt klasörünü seçin", "Eşitleme klasörünü seçin", "Veri klasörünü seçin", "Yedek klasörünü seçin"],
-        "ro" => ["Alege folderul pentru capturi de ecran", "Alege folderul de export video", "Alege folderul pentru înregistrări", "Alege folderul de sincronizare", "Alege folderul de date", "Alege folderul copiilor de rezervă"],
-        "fr" => ["Choisir le dossier des captures d'écran", "Choisir le dossier d'export des vidéos", "Choisir le dossier des enregistrements", "Choisir le dossier de synchronisation", "Choisir le dossier des données", "Choisir le dossier des sauvegardes"],
-        _ => ["Choose the screenshot folder", "Choose the video export folder", "Choose the recording folder", "Choose the sync folder", "Choose the data folder", "Choose the backup folder"],
+    // Order: screenshot, videoExport, recording, sync, data, backups, whisperModels.
+    let titles: [&'static str; 7] = match lang {
+        "de" => ["Screenshot-Ordner wählen", "Exportordner für Videos wählen", "Aufnahmeordner wählen", "Sync-Ordner wählen", "Datenordner wählen", "Sicherungsordner wählen", "Ordner für die Sprachmodelle wählen"],
+        "es" => ["Elegir la carpeta de capturas de pantalla", "Elegir la carpeta de exportación de vídeo", "Elegir la carpeta de grabaciones", "Elegir la carpeta de sincronización", "Elegir la carpeta de datos", "Elegir la carpeta de copias de seguridad", "Elegir la carpeta de los modelos de voz"],
+        "it" => ["Scegli la cartella degli screenshot", "Scegli la cartella di esportazione dei video", "Scegli la cartella delle registrazioni", "Scegli la cartella di sincronizzazione", "Scegli la cartella dei dati", "Scegli la cartella dei backup", "Scegli la cartella dei modelli vocali"],
+        "pt" => ["Escolher a pasta das capturas de tela", "Escolher a pasta de exportação de vídeo", "Escolher a pasta das gravações", "Escolher a pasta de sincronização", "Escolher a pasta de dados", "Escolher a pasta de backups", "Escolher a pasta dos modelos de voz"],
+        "pl" => ["Wybierz folder zrzutów ekranu", "Wybierz folder eksportu wideo", "Wybierz folder nagrań", "Wybierz folder synchronizacji", "Wybierz folder danych", "Wybierz folder kopii zapasowych", "Wybierz folder modeli głosowych"],
+        "zh" => ["选择截图文件夹", "选择视频导出文件夹", "选择录制文件夹", "选择同步文件夹", "选择数据文件夹", "选择备份文件夹", "选择语音模型文件夹"],
+        "ja" => ["スクリーンショットのフォルダーを選択", "動画の書き出し先フォルダーを選択", "録画フォルダーを選択", "同期フォルダーを選択", "データフォルダーを選択", "バックアップのフォルダーを選択", "音声モデルのフォルダーを選択"],
+        "nl" => ["Kies de map voor screenshots", "Kies de exportmap voor video's", "Kies de opnamemap", "Kies de synchronisatiemap", "Kies de gegevensmap", "Kies de back-upmap", "Kies de map voor de spraakmodellen"],
+        "tr" => ["Ekran görüntüsü klasörünü seçin", "Video dışa aktarma klasörünü seçin", "Kayıt klasörünü seçin", "Eşitleme klasörünü seçin", "Veri klasörünü seçin", "Yedek klasörünü seçin", "Ses modelleri klasörünü seçin"],
+        "ro" => ["Alege folderul pentru capturi de ecran", "Alege folderul de export video", "Alege folderul pentru înregistrări", "Alege folderul de sincronizare", "Alege folderul de date", "Alege folderul copiilor de rezervă", "Alege folderul modelelor vocale"],
+        "fr" => ["Choisir le dossier des captures d'écran", "Choisir le dossier d'export des vidéos", "Choisir le dossier des enregistrements", "Choisir le dossier de synchronisation", "Choisir le dossier des données", "Choisir le dossier des sauvegardes", "Choisir le dossier des modèles vocaux"],
+        _ => ["Choose the screenshot folder", "Choose the video export folder", "Choose the recording folder", "Choose the sync folder", "Choose the data folder", "Choose the backup folder", "Choose the speech model folder"],
     };
     let idx = match purpose {
         "screenshot" => 0,
@@ -135,6 +135,7 @@ pub(crate) fn folder_picker_title(purpose: &str, lang: &str) -> Option<&'static 
         "sync" => 3,
         "data" => 4,
         "backups" => 5,
+        "whisperModels" => 6,
         _ => return None,
     };
     Some(titles[idx])

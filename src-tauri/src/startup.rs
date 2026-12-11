@@ -101,6 +101,7 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
 
     mirror_minimize_to_tray(&store.settings);
     crate::whisper_keep::sync_from(&store.settings);
+    crate::whisper_move::remember(&store.settings);
     app.manage(Mutex::new(store));
     app.manage(SnipState(Mutex::new(Vec::new())));
     app.manage(SnipPreview(Arc::new(Mutex::new(None))));

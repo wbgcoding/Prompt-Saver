@@ -199,6 +199,8 @@
     "allow-remove-whisper-custom-model",
     "allow-delete-whisper-model",
     "allow-open-whisper-folder",
+    "allow-whisper-dir-status",
+    "allow-move-whisper-dir",
     "allow-whisper-transcribe-file",
     "allow-whisper-test-corrupt-next-download",
     "allow-set-taskbar-progress",
