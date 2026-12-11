@@ -26,9 +26,12 @@ const FLOOR_WINDOW_FRAMES: usize = 66;
 const TAIL_KEEP_FRAMES: usize = 5;
 // A phrase with fewer loud frames than this (about 200 ms) is a click or a bump, not speech.
 const MIN_SPEECH_FRAMES: usize = 7;
-// A frame is loud above this level and above the background level times the margin.
-const SPEECH_FLOOR_RMS: f32 = 0.008;
-const NOISE_MARGIN: f32 = 3.0;
+// A frame is loud above this level and above the background level times the margin. Both are
+// low on purpose: a quiet voice or a far microphone sits near 0.005 RMS, and a higher floor
+// cut the start of phrases or dropped whole sentences. Weak bumps are still filtered by
+// MIN_SPEECH_FRAMES and by the engine's own voice detection.
+const SPEECH_FLOOR_RMS: f32 = 0.003;
+const NOISE_MARGIN: f32 = 1.6;
 
 // How a live stream is cut into phrases: the pause that ends one and the longest one allowed.
 #[derive(Clone, Copy, Debug, PartialEq)]
