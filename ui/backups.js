@@ -543,7 +543,10 @@ export async function renderBackupPanel(body) {
   const set =document.createElement("div"); set.className = "backup-settings backup-card-grid";
   const left = card(t("backupSecSchedule"), "backup-schedule");
   const right = card(t("backupSecKeep"), "backup-keep");
-  set.append(left, right);
+  // The schedule and the password share the left column, the retention rules take the right one.
+  const leftCol = document.createElement("div"); leftCol.className = "backup-col";
+  leftCol.append(left);
+  set.append(leftCol, right);
 
   const nowBtn = document.createElement("button"); nowBtn.type = "button"; nowBtn.className = "primary-btn backup-now-btn"; nowBtn.textContent = t("backupNow"); nowBtn.title = t("backupNowTip");
   nowBtn.addEventListener("click", async () => {
@@ -705,14 +708,15 @@ export async function renderBackupPanel(body) {
   });
   syncPwButtons();
   pwWrap.append(pwIn, eye);
-  // Field and both buttons stay on one line, so the row spans both columns:
-  // neither column alone is wide enough for all three.
+  // The fields are stacked at the width of the column, the two buttons share a row below them.
   const pwControls = document.createElement("div"); pwControls.className = "backup-pw-controls";
-  pwControls.append(pwWrap, pwWrap2, save, remove);
+  const pwBtns = document.createElement("div"); pwBtns.className = "backup-pw-btns";
+  pwBtns.append(save, remove);
+  pwControls.append(pwWrap, pwWrap2, pwBtns);
   pwRow.append(pwControls);
   const pwCard = card(pwLabel.textContent, "backup-pw-card");
   pwCard.appendChild(pwRow);
-  set.appendChild(pwCard);
+  leftCol.appendChild(pwCard);
   // The consequence of forgetting it is spelled out where it is set, not only in a toast
   // that is easy to miss.
   const pwWarn = document.createElement("p");

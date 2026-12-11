@@ -675,8 +675,9 @@ select.modal-input { padding-right: 30px; }
 .backup-card-title { margin: 0 0 2px; font-size: 0.92857143rem; font-weight: 700; color: var(--fg); }
 .backup-bind-card > .modal-hint { margin: 0; }
 .backup-bind-card > button { align-self: flex-start; }
-.backup-card-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: stretch; }
-.backup-card-grid > .backup-pw-card { grid-column: 1 / -1; }
+.backup-card-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+/* Schedule over password in one column, so neither card is stretched to the height of the other. */
+.backup-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 @media (max-width: 720px) { .backup-card-grid { grid-template-columns: minmax(0, 1fr); } }
 .backup-overview .stat-card { background: var(--surface); }
 /* The four actions share one row, equal widths; a narrow window wraps them two by two. */
@@ -726,10 +727,11 @@ select.modal-input { padding-right: 30px; }
 .backup-pw-row > span { font-size: 0.92857143rem; }
 /* The card title names the password, so the row holds only field, Save and Remove. */
 .backup-pw-card .field.backup-pw-row { justify-content: flex-start; }
-.backup-pw-controls { display: flex; flex-wrap: wrap; row-gap: 8px; align-items: center; gap: 8px; min-width: 0; }
+.backup-pw-controls { display: flex; flex-direction: column; align-items: stretch; gap: 8px; flex: 1 1 auto; min-width: 0; }
+.backup-pw-btns { display: flex; flex-wrap: wrap; gap: 8px; }
 /* The consequence-of-forgetting warning, a touch smaller under the field. */
 .backup-pw-card > .backup-pw-hint { margin: 0; font-size: 0.85714286rem; }
-.backup-pw-wrap { position: relative; flex: 1 1 200px; min-width: 0; max-width: 320px; display: flex; align-items: center; }
+.backup-pw-wrap { position: relative; width: 100%; min-width: 0; display: flex; align-items: center; }
 .backup-pw-wrap .modal-input { padding-right: 36px; }
 .backup-pw-eye { position: absolute; right: 4px; width: 28px; height: 28px; }
 /* Saving the backup password is an explicit click, never a side effect of leaving
