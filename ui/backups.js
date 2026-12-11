@@ -415,15 +415,17 @@ async function backupFolderRow(body) {
 const renderGen = new WeakMap();
 
 export async function renderBackupPanel(body) {
+  // Numbered before the first await: a render that started later wins, and an older one that
+  // wakes up afterwards must not paint its stale list over it or append to the same body.
+  const gen = (renderGen.get(body) || 0) + 1;
+  renderGen.set(body, gen);
+  const superseded = () => renderGen.get(body) !== gen;
   // Fetch BEFORE clearing: emptying first and then awaiting lets the browser paint the
   // empty state, a visible flash on every re-render.
   let backups, hadPw;
   try { [backups, hadPw] = await Promise.all([invoke("list_backups"), invoke("has_backup_password").catch(() => false)]); }
-  catch (e) { errToast(e); return; }
-  // A second render started while this one awaits would append its cards to the same body.
-  const gen = (renderGen.get(body) || 0) + 1;
-  renderGen.set(body, gen);
-  const superseded = () => renderGen.get(body) !== gen;
+  catch (e) { if (!superseded()) errToast(e); return; }
+  if (superseded()) return;
   body.innerHTML = "";
   const nf = (n) => Number(n).toLocaleString(LANG);
   // Date/time card: label on top, then the day (named for yesterday, today and tomorrow) and the

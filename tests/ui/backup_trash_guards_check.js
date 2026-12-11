@@ -177,8 +177,20 @@ function checkRestoreAnswer() {
   check(st.ids.join() === "a,c,d,b", `a prompt that is already listed moves to the end instead of appearing twice (got ${st.ids.join()})`);
 }
 
+// ---- two overlapping panel renders: the newer one is numbered before it awaits anything, and an
+// older one that wakes up afterwards stops instead of painting a stale list over it
+function checkRenderOrder() {
+  const body = extractBlock(backupsSrc, "export async function renderBackupPanel(");
+  const gen = body.indexOf("renderGen.set(body");
+  const wait = body.indexOf("await Promise.all");
+  check(gen !== -1 && wait !== -1 && gen < wait, "renderBackupPanel numbers its render before the first await");
+  const after = body.slice(wait);
+  check(/superseded\(\)/.test(after.slice(0, after.indexOf("body.innerHTML"))), "renderBackupPanel checks superseded() right after the list loads, before it clears the body");
+}
+
 async function main() {
   checkRestoreAnswer();
+  checkRenderOrder();
   await checkRestoreOnce();
   await checkContentRetry();
   await checkStorageWalkOnce();
