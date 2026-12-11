@@ -11,6 +11,7 @@ import { recordToolUsage } from "./management.js";
 import { lowRamText, openWhisperModels, wireWhisperModels } from "./whisperModels.js";
 import { autoPasteNow } from "./tiles.js";
 import { applyVoiceCommands } from "./voice.js";
+import { modalSession } from "./editorKernel.js";
 
 // ---- OCR + voice language pack management, one shared dialog ----
 // #ocr-langs-modal serves both OCR and voice dictation packs: same markup and flow
@@ -412,7 +413,18 @@ export let voiceArmCancelled = false; // stopVoice() was called before voice_sta
 // ResultGenerated/Completed handlers let land after voice-stopped: delivered instead of
 // dropped, but only within the grace window and only to its own target, never adopted by a
 // session started in the meantime. Internal timing, not an expert setting.
-export let voicePrev = null; // {token, el, caret, lang, hotkey, endedAt, interim} | null
+export let voicePrev = null; // {token, el, caret, lang, hotkey, endedAt, interim, modalSession} | null
+// The editor session (see editorKernel) the live voice session started in. The editor's text field
+// is one element reused by every prompt, so a phrase that arrives after the editor closed and
+// another prompt opened must not land in it.
+let voiceModalSession = 0;
+function voiceFieldStale(el, session) {
+  return el === modal.text && session !== modalSession;
+}
+// Forget a pending late phrase for this field (the editor opens another prompt in it).
+export function dropLateVoice(el) {
+  if (voicePrev && voicePrev.el === el) voicePrev = null;
+}
 export const VOICE_LATE_GRACE_MS = 3000;
 
 // The two-letter code voice.js's command tables are keyed by, derived from the BCP-47 tag
@@ -458,6 +470,7 @@ export function endVoiceUi() {
       lang: voiceResolvedLang,
       hotkey: voiceTargetEl === voiceHotkeyBuffer,
       endedAt: Date.now(),
+      modalSession: voiceModalSession,
     };
   }
   voiceState = "idle";
@@ -474,6 +487,7 @@ export async function startVoice(target, btn) {
   if (voiceState !== "idle" || !target) return;
   voiceState = "arming";
   voiceTargetEl = target;
+  voiceModalSession = modalSession;
   voiceActiveBtn = btn;
   voiceInterim = null;
   resetVoiceDot();
@@ -568,7 +582,7 @@ export function deliverLateVoiceText(payload) {
     return;
   }
   const el = prev.el;
-  if (!el || el.classList.contains("hidden")) return;
+  if (!el || el.classList.contains("hidden") || voiceFieldStale(el, prev.modalSession)) return;
   const part = prev.interim;
   if (part && el.value.substr(part.start, part.len) === part.text) {
     // Still exactly the partial the session left behind: swap it for the final text.
@@ -739,7 +753,7 @@ export function voiceJoiner(before) {
 // after which it stays as plain text.
 export function insertVoiceText(text, interim) {
   const el = voiceTargetEl;
-  if (!el || el.classList.contains("hidden")) return; // its field disappeared mid-session
+  if (!el || el.classList.contains("hidden") || voiceFieldStale(el, voiceModalSession)) return; // its field disappeared mid-session
   const value = el.value;
   let start, replaceLen;
   if (voiceInterim) {

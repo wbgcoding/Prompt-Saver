@@ -129,6 +129,38 @@ def run(browser, tmp):
     await sleep(100);
     if (input.value.trim() !== 'spoken before the stop') errs.push('bvp01: a final text after the stop did not land, field holds ' + JSON.stringify(input.value));
 """)
+    # The editor reuses one text field for every prompt: a phrase that arrives after the editor closed
+    # and another prompt opened must not land in that next prompt.
+    failed += ar_probe('bvp02', 'dictation: a late phrase of a closed editor never lands in the prompt opened next', 'index', '1000x780', '<script>window.__SEED_SETTINGS__ = { ui_flags: { voiceInterim: false, mdPreview: false } };</script>\n', r"""
+    await bootReady();
+    const core = await import('./core.js');
+    const ses = await import('./editorSession.js');
+    const mbtn = document.getElementById('modal-voice-btn');
+    ses.openModal({ mode: 'create', text: '' });
+    await sleep(150);
+    mbtn.click(); await sleep(100);
+    window.__FIRE__('voice-partial', { id: 1, token: 1, text: '' });
+    await sleep(50);
+    window.__FIRE__('voice-stopped', { id: 1, token: 1, reason: 'manual' });
+    await sleep(50);
+    window.__FIRE__('voice-text', { id: 1, token: 1, text: 'same editor' });
+    await sleep(100);
+    if (core.modal.text.value.indexOf('same editor') < 0) errs.push('bvp02: fixture: a late phrase inside the same editor session did not land, field holds ' + JSON.stringify(core.modal.text.value));
+    ses.closeModal(); await sleep(100);
+    ses.openModal({ mode: 'create', text: '' });
+    await sleep(150);
+    mbtn.click(); await sleep(100);
+    window.__FIRE__('voice-partial', { id: 1, token: 2, text: '' });
+    await sleep(50);
+    window.__FIRE__('voice-stopped', { id: 1, token: 2, reason: 'manual' });
+    await sleep(50);
+    ses.closeModal(); await sleep(100);
+    ses.openModal({ mode: 'create', text: 'second prompt' });
+    await sleep(150);
+    window.__FIRE__('voice-text', { id: 1, token: 2, text: 'belongs to the first' });
+    await sleep(150);
+    if (core.modal.text.value !== 'second prompt') errs.push('bvp02: a late phrase of the closed editor landed in the next prompt: ' + JSON.stringify(core.modal.text.value));
+    """)
     # The pause slider starts at 1 min and reaches ten minutes (the start and end sounds are
     # played by Windows, see the stop_tone unit tests).
     failed += ar_probe('bvs01', 'dictation: the pause slider starts at 1 min and reaches 10 min', 'index', '880x600', '<script>window.__SEED_SETTINGS__ = { ui_flags: { voice: true, voiceAutoStop: true } };</script>\n', r"""
