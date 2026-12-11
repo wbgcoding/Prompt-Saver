@@ -133,30 +133,25 @@ pub(crate) fn engine_after_download(was_first: bool, current: Option<&str>) -> O
 // Deletes a downloaded model; refused while a dictation session holds it or while that very
 // model downloads (the delete would take the partial file the download is writing).
 #[tauri::command(async)]
-pub(crate) fn delete_whisper_model(state: State<Db>, model: String) -> Result<(), String> {
+pub(crate) fn delete_whisper_model(app: AppHandle, model: String) -> Result<(), String> {
     let m = whisper_model(&model).ok_or_else(|| WHISPER_ERR_UNKNOWN.to_string())?;
     if crate::whisper_queue::WHISPER_QUEUE.is_current(m.id) {
         return Err(WHISPER_ERR_BUSY.to_string());
     }
     let dir = whisper_dir().ok_or_else(|| "target dir: no per-user folder".to_string())?;
-    // A background check that is reading this file stops first; the file may be about to go. A check
-    // on another file goes on.
-    let cancelled = crate::whisper_prehash::cancel_for(&dir.join(m.asset.file));
+    // A background check or load that has this file open stops first; the file may be about to go.
+    #[cfg(feature = "whisper")]
+    crate::whisper_preload::stop();
     #[cfg(feature = "whisper")]
     let release_idle = crate::whisper_gpu::release_pooled_model;
     #[cfg(not(feature = "whisper"))]
     let release_idle = |_: &str| {};
     let result = delete_model_releasing(&dir, m, &WHISPER_ACTIVE_MODEL, &release_idle);
-    // What the stopped check was on is gone or still there; either way the files that remain are
-    // checked in the background again.
+    // The files that remain are checked in the background again (and the model loaded, when asked).
     #[cfg(feature = "whisper")]
-    if cancelled {
-        let store = lock(&state);
-        let text = |k: &str| store.settings.ui_texts.get(k).cloned().unwrap_or_default();
-        crate::whisper_prehash::schedule(&text("whisperModel"), &text(VOICE_ENGINE_KEY), &store.settings.ui_flags, crate::whisper_prehash::SETTING_DELAY);
-    }
+    crate::whisper_preload::reschedule(&app, crate::whisper_prehash::SETTING_DELAY);
     #[cfg(not(feature = "whisper"))]
-    let _ = (&state, cancelled);
+    let _ = &app;
     result
 }
 

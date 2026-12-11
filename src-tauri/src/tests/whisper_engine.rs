@@ -4,6 +4,7 @@ use crate::whisper_engine::*;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
+use crate::whisper_keep::KeepClock;
 use std::time::{Duration, Instant};
 
 const RATE: f32 = 16_000.0;
@@ -785,10 +786,9 @@ fn a_failed_load_leaves_the_cache_empty() {
 }
 
 #[test]
-fn the_model_is_freed_only_after_five_idle_minutes() {
+fn the_model_is_freed_only_after_the_keep_time_idle() {
     let cache: ModelCache<u32> = ModelCache::new();
-    let keep = MODEL_KEEP;
-    assert_eq!(keep, Duration::from_secs(300));
+    let keep = Duration::from_secs(300);
     cache.acquire("base", || Ok(1)).unwrap();
     let t0 = Instant::now();
     // In use: never freed, however long it takes.
@@ -828,7 +828,7 @@ fn the_release_timer_really_frees_an_idle_model() {
     let cache: &'static ModelCache<u32> = Box::leak(Box::new(ModelCache::new()));
     cache.acquire("base", || Ok(1)).unwrap();
     assert!(cache.release(Instant::now()));
-    spawn_sweeper(cache, Duration::from_millis(60));
+    spawn_sweeper(cache, Box::leak(Box::new(KeepClock::new(Duration::from_millis(60)))));
     let until = Instant::now() + Duration::from_secs(5);
     while cache.is_loaded() && Instant::now() < until {
         std::thread::sleep(Duration::from_millis(10));

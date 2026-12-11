@@ -3,6 +3,7 @@
 // was built for, so the timing and replacement rules run in unit tests with a stand-in.
 use crate::whisper_engine::Sweep;
 use std::sync::Mutex;
+use crate::whisper_keep::KeepClock;
 use std::time::{Duration, Instant};
 
 struct Held<K, W> {
@@ -115,14 +116,17 @@ impl<K, W> WorkerPool<K, W> {
 }
 
 impl<K: Send + 'static, W: Send + 'static> WorkerPool<K, W> {
-    // Starts the timer that frees the worker `keep` after its last use. A refused thread frees it
-    // at once instead of leaving a worker nothing would ever release.
-    pub(crate) fn spawn_sweeper(&'static self, keep: Duration) {
+    // Starts the timer that frees the worker once it has been idle for the clock's keep time; a
+    // changed keep time wakes the timer, so it counts for a worker that is already waiting. A
+    // refused thread frees the worker at once instead of leaving one nothing would ever release.
+    pub(crate) fn spawn_sweeper(&'static self, clock: &'static KeepClock) {
         let spawned = std::thread::Builder::new().name("whisper-pool-release".into()).spawn(move || {
-            let mut wait = keep;
+            let mut seen = clock.generation();
+            let mut wait = clock.keep();
             loop {
-                std::thread::sleep(wait);
-                match self.sweep(Instant::now(), keep) {
+                clock.nap(wait, seen);
+                seen = clock.generation();
+                match self.sweep(Instant::now(), clock.keep()) {
                     Sweep::Done => break,
                     Sweep::Wait(d) => wait = d,
                 }

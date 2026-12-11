@@ -2,6 +2,7 @@ use crate::whisper_engine::Sweep;
 use crate::whisper_pool::WorkerPool;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use crate::whisper_keep::KeepClock;
 use std::time::{Duration, Instant};
 
 // A stand-in worker: counts how many of its kind were dropped (a dropped worker is a killed one).
@@ -103,7 +104,7 @@ fn the_release_timer_really_frees_an_idle_worker() {
     let pool: &'static WorkerPool<&'static str, Fake> = Box::leak(Box::new(WorkerPool::new()));
     let gone = Arc::new(AtomicUsize::new(0));
     assert!(pool.put("m", fake(&gone), Instant::now()));
-    pool.spawn_sweeper(Duration::from_millis(60));
+    pool.spawn_sweeper(Box::leak(Box::new(KeepClock::new(Duration::from_millis(60)))));
     let until = Instant::now() + Duration::from_secs(5);
     while freed(&gone) == 0 && Instant::now() < until {
         std::thread::sleep(Duration::from_millis(10));

@@ -100,6 +100,7 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
     let start_min = store.settings.start_minimized;
 
     mirror_minimize_to_tray(&store.settings);
+    crate::whisper_keep::sync_from(&store.settings);
     app.manage(Mutex::new(store));
     app.manage(SnipState(Mutex::new(Vec::new())));
     app.manage(SnipPreview(Arc::new(Mutex::new(None))));
@@ -223,11 +224,7 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
     // The once-per-run check of the speech model file happens here, in the background, so the
     // first dictation click does not read the whole file.
     #[cfg(feature = "whisper")]
-    if let Some(state) = handle.try_state::<Db>() {
-        let g = lock(&state);
-        let text = |k: &str| g.settings.ui_texts.get(k).cloned().unwrap_or_default();
-        crate::whisper_prehash::schedule(&text("whisperModel"), &text(crate::whisper_cmds::VOICE_ENGINE_KEY), &g.settings.ui_flags, crate::whisper_prehash::START_DELAY);
-    }
+    crate::whisper_preload::reschedule(&handle, crate::whisper_prehash::START_DELAY);
 
     // Launched by autostart with --minimized: stay in the tray.
     let start_hidden = cli::launch_stays_in_tray();

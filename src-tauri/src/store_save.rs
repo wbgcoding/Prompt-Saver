@@ -306,6 +306,7 @@ fn write_prompts_and_trash(app: &AppHandle, store: &Store, backoff_ms: &[u64], a
 pub(crate) fn save_settings(app: &AppHandle, settings: &Settings) -> bool {
     let _writing = settings_write_lock();
     let outcome = write_settings_outcome(app, settings);
+    crate::whisper_keep::sync_from(settings);
     SETTINGS_DELAY.settle_immediate(outcome);
     outcome == SettingsWrite::Written
 }

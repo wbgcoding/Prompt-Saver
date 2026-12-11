@@ -9,8 +9,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 
-// How long the model stays loaded after the last session before it is freed.
-pub(crate) const MODEL_KEEP: Duration = Duration::from_secs(5 * 60);
+use crate::whisper_keep::KeepClock;
 // How often the session loop looks at the microphone queue and the stop channel. The capture
 // queue holds 2 s, so this stays far below that.
 pub(crate) const SESSION_POLL: Duration = Duration::from_millis(100);
@@ -115,14 +114,17 @@ impl<T> ModelCache<T> {
     }
 }
 
-// Starts the timer that frees the model `keep` after its last use. A refused thread frees it at
-// once instead of leaving a model nothing would ever release.
-pub(crate) fn spawn_sweeper<T: Send + Sync + 'static>(cache: &'static ModelCache<T>, keep: Duration) {
+// Starts the timer that frees the model once it has been idle for the clock's keep time; a changed
+// keep time wakes the timer. A refused thread frees the model at once instead of leaving one
+// nothing would ever release.
+pub(crate) fn spawn_sweeper<T: Send + Sync + 'static>(cache: &'static ModelCache<T>, clock: &'static KeepClock) {
     let spawned = std::thread::Builder::new().name("whisper-release".into()).spawn(move || {
-        let mut wait = keep;
+        let mut seen = clock.generation();
+        let mut wait = clock.keep();
         loop {
-            std::thread::sleep(wait);
-            match cache.sweep(Instant::now(), keep) {
+            clock.nap(wait, seen);
+            seen = clock.generation();
+            match cache.sweep(Instant::now(), clock.keep()) {
                 Sweep::Done => break,
                 Sweep::Wait(d) => wait = d,
             }
@@ -853,11 +855,37 @@ pub(crate) mod real {
         })
     }
 
-    // The session is over: the model stays for MODEL_KEEP in case dictation starts again.
-    fn release_model() {
+    // The session is over: the model stays for the keep time in case dictation starts again.
+    pub(crate) fn release_model() {
         if CACHE.release(Instant::now()) {
-            spawn_sweeper(&CACHE, MODEL_KEEP);
+            spawn_sweeper(&CACHE, &crate::whisper_keep::CLOCK);
         }
+    }
+
+    // Frees what idles in memory (the processor's model and the graphics card's worker), unless a
+    // dictation uses the model right now.
+    pub(crate) fn free_idle_model() {
+        if WHISPER_ACTIVE_MODEL.lock().unwrap_or_else(|e| e.into_inner()).is_none() {
+            CACHE.clear();
+            crate::whisper_gpu::release_pool();
+        }
+    }
+
+    // The steps that put the chosen model in memory, shared by a dictation start and the
+    // background load: the processor check, the memory check, the file checks, then the engine.
+    pub(crate) fn load_engine(
+        app: &AppHandle,
+        model: &'static WhisperModel,
+        dir: &Path,
+        abort: Arc<AtomicBool>,
+        use_gpu: crate::whisper_gpu::GpuChoice,
+        progress: &LoadReporter,
+    ) -> Result<Box<dyn Transcribe + Send>, String> {
+        load_if_supported(&system_profile(), || {
+            check_ram(model, &system_profile())?;
+            verify_engine_files_reporting(dir, model, None, Some(progress))?;
+            crate::whisper_gpu::build_engine(app, model, dir, abort, use_gpu, progress)
+        })
     }
 
     fn session_body(a: &SessionArgs) -> SessionOutcome {
@@ -890,12 +918,14 @@ pub(crate) mod real {
             let _ = loading_app.emit("voice-loading", VoiceLoadingEvent { id: loading_id, token: loading_token, stage, pct });
         }));
         let load_progress = progress.clone();
-        let load = move |dir: &Path, abort| {
-            load_if_supported(&system_profile(), || {
-                check_ram(model, &system_profile())?;
-                verify_engine_files_reporting(dir, model, None, Some(&load_progress))?;
-                crate::whisper_gpu::build_engine(&app, model, dir, abort, use_gpu, &load_progress)
-            })
+        let load = move |dir: &Path, abort: Arc<AtomicBool>| {
+            // A background load of this very model is waited for (its progress shows in the bar)
+            // instead of starting a second one.
+            crate::whisper_preload::SLOT.join(
+                &mut |stage, pct| load_progress.forwarded(stage, pct),
+                &|| abort.load(Ordering::Relaxed),
+            );
+            load_engine(&app, model, dir, abort, use_gpu, &load_progress)
         };
         let load_in_thread = load.clone();
         let loader = std::thread::Builder::new()

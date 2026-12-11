@@ -4,7 +4,7 @@ use crate::whisper::{
     file_matches_pin_reporting, remember_verified, verified_against_pin, verified_against_pin_reporting, verify_in_background, whisper_model,
     WhisperAsset, WHISPER_BASE, WHISPER_VAD,
 };
-use crate::whisper_prehash::{cancel_for, claim, files_for, setting_changes_pass, testing};
+use crate::whisper_prehash::{claim, files_for, setting_changes_pass, testing};
 use testing::wait_for_pass;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
@@ -263,15 +263,3 @@ fn a_second_reader_of_a_file_waits_and_a_waiter_can_give_up() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-#[test]
-fn deleting_a_file_stops_the_pass_only_when_it_is_on_that_file() {
-    let dir = scratch_dir("prehash", "cancel-for");
-    let (reading, other) = (dir.join("reading.bin"), dir.join("other.bin"));
-    assert!(!cancel_for(&reading), "no pass is running");
-    let finish = testing::open_pass(&reading);
-    assert!(!cancel_for(&other), "a pass on another file goes on");
-    assert!(cancel_for(&reading), "a pass on the deleted file stops");
-    finish(0);
-    assert!(!cancel_for(&reading), "a finished pass is not stopped again");
-    let _ = fs::remove_dir_all(&dir);
-}

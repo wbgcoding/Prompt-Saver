@@ -186,6 +186,9 @@ export const OPT_FLAG_LABELS = {
   // behind the name and the prompt body. Off by default: text recognition costs time and reads a
   // picture the user may not expect read.
   ocrIndex: "flagOcrIndex",
+  // Loads the selected Whisper model in the background after the app starts, so the first dictation
+  // does not wait for it. Off by default: it holds memory the user may not want spent unasked.
+  whisperPreload: "flagWhisperPreload",
   // Appearance extras
   frostedModals: "flagFrostedModals",
   hideScrollbars: "flagHideScrollbars",
@@ -264,6 +267,10 @@ export const JOURNAL_ROWS_MAX = 10000;
 export const VOICE_AUTO_STOP_STOPS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 25, 30, 40, 50, 60, 75, 90,
   120, 150, 180, 240, 300, 360, 420, 480, 540, 600];
 
+// How long the speech model stays loaded after its last use, in minutes: fine steps for a short
+// keep, coarser ones up to eight hours.
+export const WHISPER_KEEP_STOPS = [1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 360, 480];
+
 // Copy-history slider stops: coarser steps as the value grows (10s -> 100s ->
 // 1000s -> 10000s -> 100000s) so the slider stays smooth all the way to 1,000,000.
 export const HISTORY_STOPS = (() => {
@@ -336,6 +343,8 @@ export const EXPERT_VALUES = {
   recDiscardKeepH: { label: "valRecDiscardKeepH", min: 0, max: 720, step: 1, def: 24, unit: "h", zeroLabel: "retentionForever", gate: "screenRecord" },
   voiceAutoStopSec: { label: "valVoiceAutoStopSec", def: 60, unit: "s", display: "secmin", stops: VOICE_AUTO_STOP_STOPS, gate: "voiceAutoStop" },
   voiceMaxMin: { label: "valVoiceMaxMin", min: 1, max: 60, step: 1, def: 10, unit: "min", gate: "voice" },
+  // How long the speech model stays in memory after dictation, for the graphics card worker and the processor alike.
+  whisperKeepMin: { label: "valWhisperKeepMin", def: 60, unit: "min", stops: WHISPER_KEEP_STOPS, gate: "voice" },
   // Frosted-glass dialog background blur (paired with the frostedModals toggle).
   frostedBlur: { label: "valFrostedBlur", min: 0, max: 20, step: 1, def: 4, unit: "px", gate: "frostedModals" },
   // Prompt version history: versions kept per prompt.
@@ -431,7 +440,7 @@ export const EXPERT_TABS = [
     { title: "expGroupVoice", flags: ["voice", { key: "voiceInterim", gate: "voice" }, { key: "voicePunct", gate: "voice" }, { key: "voiceAutoCaps", gate: "voicePunct" }, { key: "voiceAutoStop", gate: "voice" }, { key: "voiceSounds", gate: "voice" }, { key: "voiceHotkey", gate: "voice" }], values: ["voiceAutoStopSec", "voiceMaxMin"], dropdowns: ["voiceEngine", "voiceMic", "voiceInsert", "voiceHotkeyTarget"],
       actions: [{ id: "voice-hotkey-set", label: "voiceHotkeySet", gate: "voiceHotkey" }] },
     // Local Whisper engine: its model downloads and the GPU switch.
-    { title: "expGroupWhisper", gate: "voice", flags: ["whisperGpu"],
+    { title: "expGroupWhisper", gate: "voice", flags: ["whisperGpu", "whisperPreload"], values: ["whisperKeepMin"],
       actions: [{ id: "whisper-models-open", label: "whisperModels" }] },
     // The built-in Windows recognizer: online switch, its language and the pack dialog.
     { title: "expGroupVoiceWindows", gate: "voice", flags: ["voiceOnlineOk"], dropdowns: ["voiceLang"],
@@ -527,7 +536,7 @@ export const EXPERT_TIPS = [
   "ocr", "ocrLang", "ocrCropFirst",
   "voice", "voiceInterim", "voicePunct", "voiceAutoCaps", "voiceAutoStop", "voiceAutoStopSec", "voiceMaxMin", "voiceSounds",
   "voiceEngine", "voiceMic", "voiceLang", "voiceInsert", "voiceOnlineOk",
-  "voiceHotkey", "voiceHotkeyTarget", "whisperGpu",
+  "voiceHotkey", "voiceHotkeyTarget", "whisperGpu", "whisperPreload", "whisperKeepMin",
   "trayCustomMenu", "trayRecent", "trayFavs", "trayRecentN", "trayFavN", "traySearch",
   "hoverDim",
   "taskbarProgress", "dataDir",

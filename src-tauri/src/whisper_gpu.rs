@@ -250,7 +250,6 @@ mod worker {
     use crate::whisper_progress::{process_read_bytes, LoadReporter};
     use crate::whisper_audio::Transcribe;
     use crate::whisper_engine::real::{build_engine as build_checked_cpu_engine, build_engine_reporting, WhisperTranscriber};
-    use crate::whisper_engine::MODEL_KEEP;
     use crate::whisper_pool::WorkerPool;
     use serde::{de::DeserializeOwned, Deserialize, Serialize};
     use std::ffi::{c_char, c_void, CStr};
@@ -290,7 +289,7 @@ mod worker {
     static ACTIVE_ADAPTER: Mutex<Option<(&'static str, String)>> = Mutex::new(None);
     static FAILED_WORKERS: LazyLock<Mutex<FailedWorkers>> = LazyLock::new(Mutex::default);
     static SHOWN_NOTICES: LazyLock<Mutex<ShownNotices>> = LazyLock::new(Mutex::default);
-    // The worker of the last session, kept loaded for MODEL_KEEP so the next dictation starts at once.
+    // The worker of the last session, kept loaded for the keep time so the next dictation starts at once.
     static POOL: WorkerPool<PoolKey, GpuWorker> = WorkerPool::new();
 
     // What a pooled worker was built for: the model on an adapter, the model file as it was when
@@ -538,11 +537,11 @@ mod worker {
                 self.report_failure();
             } else if worker.is_reusable() {
                 clear_failures(self.key);
-                // The model stays loaded for the next session; the worker is freed after MODEL_KEEP.
+                // The model stays loaded for the next session; the worker is freed after the keep time.
                 // A card, engine or model switched during the session means it is not wanted.
                 let key = PoolKey { worker: self.key, stamp: self.stamp, vad: self.vad };
                 if POOL.put_while(key, worker, Instant::now(), || session_may_pool(self.epoch, settings_epoch())) {
-                    POOL.spawn_sweeper(MODEL_KEEP);
+                    POOL.spawn_sweeper(&crate::whisper_keep::CLOCK);
                 }
             }
         }

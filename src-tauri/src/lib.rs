@@ -181,9 +181,13 @@ mod whisper_engine;
 #[cfg(feature = "whisper")]
 mod whisper_gpu;
 #[cfg_attr(not(feature = "whisper"), allow(dead_code))]
+mod whisper_keep;
+#[cfg_attr(not(feature = "whisper"), allow(dead_code))]
 mod whisper_pool;
 #[cfg_attr(not(feature = "whisper"), allow(dead_code))]
 mod whisper_prehash;
+#[cfg_attr(not(feature = "whisper"), allow(dead_code))]
+mod whisper_preload;
 
 mod whisper_cmds;
 mod whisper_custom;
