@@ -8,7 +8,7 @@
 file names get a `_forced` suffix); it goes through the DevTools protocol (`cdp_shot.js`).
 
 A surface is `main`, `settings`, `settings_end`, `themeedit`, `expert`, `library`, `history`,
-`library_pins`, `gs_recent`, `tilemenu`, `editor`, `editor_long`, `editor_tags`, `editor_adv`, `folder`, `folders_mix`, `folders_mix_small`, `help`, `help_capture`, `backup`, `backup_gfs`, `backup_list`, `tagmgr`, `ocrlangs`, `ocrlangs_elev`, `recresult`, `recbar.html:recbar_1080` (also `_1440`, `_4k`, `_small`, `_warn`), `snipedit`, `snipdraw`, `snipsel`, `snipcrop`, `snip_edit_ocr`, `sniptext`, `sniptextsel`, or another
+`library_pins`, `gs_recent`, `tilemenu`, `editor`, `editor_long`, `editor_tags`, `editor_adv`, `folder`, `folders_mix`, `folders_mix_small`, `help`, `help_capture`, `backup`, `backup_gfs`, `backup_list`, `backup_empty`, `tagmgr`, `ocrlangs`, `ocrlangs_elev`, `recresult`, `recbar.html:recbar_1080` (also `_1440`, `_4k`, `_small`, `_warn`), `snipedit`, `snipdraw`, `snipsel`, `snipcrop`, `snip_edit_ocr`, `sniptext`, `sniptextsel`, or another
 page such as `video.html` (`video.html:vehelp_cut` shoots the help dialog at one section).
 A group (`@settings`, `@library`, `@tiles`, `@recording`, `@snip`) shoots its surfaces.
 Without a surface every one is shot. Not a test: it never fails on what it sees.
@@ -243,6 +243,11 @@ ACTS = {
                    "$('gear').click(); await sleep(300); $('settings-backup-btn').click(); await sleep(700);"
                    "for (const h of [...document.querySelectorAll('.backup-list-head')]) { if (!h.classList.contains('open')) { h.click(); await sleep(250); } }"
                    "await sleep(400); const th = $('troubleshooting-body'); if (th) th.scrollIntoView({ block: 'start' }); await sleep(300);",
+    # The backup page with no snapshot at all: the list's empty state.
+    "backup_empty": "window.__BACKUPS_TEST__ = [];"
+                    "$('gear').click(); await sleep(300); $('settings-backup-btn').click(); await sleep(700);"
+                    "for (const h of [...document.querySelectorAll('.backup-list-head')]) { if (!h.classList.contains('open')) { h.click(); await sleep(250); } }"
+                    "await sleep(400); const th = $('troubleshooting-body'); if (th) th.scrollIntoView({ block: 'start' }); await sleep(300);",
     # The tag manager with the stub's tags plus a few more, one of them long.
     "tagmgr": "const core = await import('./core.js'); const names = ['Work', 'Draft', 'Ideas', 'Customer support', 'A rather long tag name for wrapping', 'Code'];"
               "core.prompts.forEach((p, i) => { p.tags = [names[i % names.length], ...(i % 4 === 0 ? ['Ideas'] : [])]; });"
@@ -320,7 +325,7 @@ ACTS = {
 }
 # Area groups, so a review of one area shoots only its surfaces.
 GROUPS = {
-    "@settings": ["settings", "settings_end", "themeedit", "expert", "expert_end", "expert_system", "expert_t0", "expert_t1", "expert_t2", "expert_t3", "expert_t4", "expert_t5", "help", "help_capture", "stats", "stats_7", "stats_365", "stats_all", "stats_off", "backup", "backup_gfs", "backup_list"],
+    "@settings": ["settings", "settings_end", "themeedit", "expert", "expert_end", "expert_system", "expert_t0", "expert_t1", "expert_t2", "expert_t3", "expert_t4", "expert_t5", "help", "help_capture", "stats", "stats_7", "stats_365", "stats_all", "stats_off", "backup", "backup_gfs", "backup_list", "backup_empty"],
     "@library": ["library", "library_row_actions", "library_pins", "history", "tagmgr"],
     "@tiles": ["main", "tilemenu", "movefolder", "folderpick", "editor", "editor_discard", "editor_long", "editor_tags", "editor_tags_all", "editor_adv", "editor_rotate", "folder", "folders_mix", "folders_mix_small", "voicepop", "voicepop_changed", "voicedot", "voiceloading"],
     "@recording": ["recresult", "recbar.html:recbar_1080", "recbar.html:recbar_1440", "recbar.html:recbar_4k", "recbar.html:recbar_small", "recbar.html:recbar_warn"],

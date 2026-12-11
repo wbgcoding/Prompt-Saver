@@ -12,7 +12,7 @@ const expect = (label, got, want) => {
 };
 
 async function main() {
-  const { fmtStamp, fmtRelativeStamp, fmtBackupParts } =
+  const { fmtStamp, fmtRelativeStamp, fmtBackupParts, fmtAge, fmtMonth } =
     await import(pathToFileURL(path.join(__dirname, "..", "ui", "timeFmt.js")).href);
 
   const now = new Date(2026, 10, 26, 18, 30); // Thu 26 Nov 2026, 18:30 local
@@ -48,6 +48,24 @@ async function main() {
   const parts = fmtBackupParts(night, "de", now);
   expect("backup parts", `${parts.date}|${parts.time}`, "heute|22:37");
   expect("backup never shows seconds", /\d:\d\d:\d\d/.test(fmtBackupWhen(night, "de", now)), false);
+
+  // Age of a backup: the largest whole unit, never a negative or empty text.
+  const ago = (d, loc) => fmtAge(d, loc, now);
+  expect("age de seconds", ago(new Date(2026, 10, 26, 18, 29, 40), "de"), "jetzt");
+  expect("age de future", ago(new Date(2026, 10, 26, 19, 0), "de"), "jetzt");
+  expect("age de minutes", ago(new Date(2026, 10, 26, 18, 25), "de"), "vor 5 Minuten");
+  expect("age de hours", ago(new Date(2026, 10, 26, 15, 0), "de"), "vor 3 Stunden");
+  expect("age de late yesterday counts days", ago(new Date(2026, 10, 25, 23, 0), "de"), "vor 19 Stunden");
+  expect("age de days", ago(new Date(2026, 10, 24, 9, 0), "de"), "vor 2 Tagen");
+  expect("age de months", ago(new Date(2026, 2, 1), "de"), "vor 9 Monaten");
+  expect("age de years", ago(new Date(2024, 1, 1), "de"), "vor 2 Jahren");
+  expect("age en days", ago(new Date(2026, 10, 24, 9, 0), "en"), "2 days ago");
+  expect("age en one month", ago(new Date(2026, 9, 20), "en"), "1 month ago");
+  expect("age unknown locale falls back", ago(new Date(2026, 10, 24, 9, 0), "xx-invalid-tag-"), "2 days ago");
+
+  expect("month de", fmtMonth(new Date(2026, 10, 3), "de"), "November 2026");
+  expect("month en", fmtMonth(new Date(2026, 2, 3), "en"), "March 2026");
+  expect("month unknown locale falls back", fmtMonth(new Date(2026, 2, 3), "xx-invalid-tag-"), "March 2026");
 
   if (problems.length) {
     console.error(problems.join("\n"));

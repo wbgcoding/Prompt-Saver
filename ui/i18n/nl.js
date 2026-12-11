@@ -1508,6 +1508,7 @@ export default {
     backupNowTip: "Slaat nu meteen een back-up op in de back-upmap.",
     backupOpenFolder: "Openen in Verkenner",
     backupsEmpty: "Nog geen back-ups",
+    backupsEmptyHint: "Back-ups verschijnen hier zodra de eerste is gemaakt. Maak er nu een voor een herstelpunt.",
     backupRestore: "Herstellen",
     backupRestoreConfirm: "Deze back-up herstellen? De app start opnieuw op en vervangt alle huidige gegevens.",
     importAllConfirm: "Deze back-up importeren? Dit vervangt alle huidige gegevens.",

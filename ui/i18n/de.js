@@ -1515,6 +1515,7 @@ export default {
     backupNowTip: "Legt sofort eine Sicherung im Sicherungsordner ab.",
     backupOpenFolder: "Im Explorer öffnen",
     backupsEmpty: "Noch keine Sicherungen",
+    backupsEmptyHint: "Sobald die erste Sicherung angelegt ist, erscheint sie hier. Lege jetzt einen Wiederherstellungspunkt an.",
     backupRestore: "Wiederherstellen",
     backupRestoreConfirm: "Diese Sicherung wiederherstellen? Die App startet neu und ersetzt alle aktuellen Daten.",
     importAllConfirm: "Diese Sicherung importieren? Sie ersetzt alle aktuellen Daten.",

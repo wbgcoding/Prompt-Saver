@@ -1508,6 +1508,7 @@ export default {
     backupNowTip: "Salva um backup na pasta de backups agora mesmo.",
     backupOpenFolder: "Abrir no Explorador",
     backupsEmpty: "Nenhum backup ainda",
+    backupsEmptyHint: "Os backups aparecem aqui assim que o primeiro for criado. Faça um agora para ter um ponto de restauração.",
     backupRestore: "Restaurar",
     backupRestoreConfirm: "Restaurar este backup? O aplicativo será reiniciado e substituirá todos os dados atuais.",
     importAllConfirm: "Importar este backup? Ele substituirá todos os dados atuais.",

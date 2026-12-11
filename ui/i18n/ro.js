@@ -1508,6 +1508,7 @@ export default {
     backupNowTip: "Salvează imediat o copie de rezervă în folderul de copii de rezervă.",
     backupOpenFolder: "Deschide în Explorer",
     backupsEmpty: "Nu există încă copii de rezervă",
+    backupsEmptyHint: "Copiile de rezervă apar aici după ce se creează prima. Creează una acum pentru a avea un punct de restaurare.",
     backupRestore: "Restaurează",
     backupRestoreConfirm: "Restaurezi această copie de rezervă? Aplicația se va reporni și va înlocui toate datele actuale.",
     importAllConfirm: "Imporți această copie de rezervă? Va înlocui toate datele actuale.",

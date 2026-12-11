@@ -1508,6 +1508,7 @@ export default {
     backupNowTip: "今すぐバックアップフォルダーにバックアップを保存します。",
     backupOpenFolder: "エクスプローラーで開く",
     backupsEmpty: "バックアップはまだありません",
+    backupsEmptyHint: "最初のバックアップを作成すると、ここに表示されます。今すぐ作成して復元ポイントを用意しましょう。",
     backupRestore: "復元",
     backupRestoreConfirm: "このバックアップを復元しますか？アプリが再起動し、すべての現在のデータが置き換えられます。",
     importAllConfirm: "このバックアップをインポートしますか？すべての現在のデータが置き換えられます。",

@@ -10,7 +10,7 @@ import { collapsibleHead, PROMPT_TYPE_LABELS, recordToolUsage } from "./manageme
 import { fmtBytes, fmtUnit } from "./floatShared.js";
 import { restoreClipInbox } from "./journal.js";
 import { dynLocale } from "./promptVars.js";
-import { fmtBackupParts } from "./timeFmt.js";
+import { fmtBackupParts, fmtAge, fmtMonth } from "./timeFmt.js";
 import { runExportAll, runExportForOtherPc, runImportAll } from "./settingsPanel.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { confirmDialog, EYE_SVG } from "./dialog.js";
@@ -419,6 +419,8 @@ async function backupFolderRow(body) {
 }
 
 const renderGen = new WeakMap();
+// From this many snapshots on, the list is split by month.
+const BACKUP_GROUP_FROM = 8;
 
 export async function renderBackupPanel(body) {
   // Numbered before the first await: a render that started later wins, and an older one that
@@ -750,15 +752,53 @@ export async function renderBackupPanel(body) {
   listHead.classList.add("backup-split");
   if (details.childElementCount) list.appendChild(details);
   if (!backups.length) {
-    const e = document.createElement("div"); e.className = "hint"; e.textContent = t("backupsEmpty");
-    list.appendChild(e);
+    // Nothing to list yet: say what shows up here and offer the one action that fills it.
+    const empty = document.createElement("div"); empty.className = "backup-empty";
+    const emptyTitle = document.createElement("strong"); emptyTitle.textContent = t("backupsEmpty");
+    const emptyHint = document.createElement("p"); emptyHint.className = "modal-hint"; emptyHint.textContent = t("backupsEmptyHint");
+    const emptyBtn = document.createElement("button");
+    emptyBtn.type = "button"; emptyBtn.className = "primary-btn"; emptyBtn.textContent = t("backupNow");
+    emptyBtn.addEventListener("click", () => nowBtn.click());
+    empty.append(emptyTitle, emptyHint, emptyBtn);
+    list.appendChild(empty);
   } else {
-    for (const b of backups) {
+    // A long list gets a heading per month; a short one stays a plain list.
+    const monthKey = (d) => `${d.getFullYear()}-${d.getMonth()}`;
+    const stamps = backups.map((b) => parseStamp(b.name));
+    const grouped = backups.length > BACKUP_GROUP_FROM && stamps.every(Boolean);
+    const perMonth = new Map();
+    if (grouped) for (const d of stamps) perMonth.set(monthKey(d), (perMonth.get(monthKey(d)) || 0) + 1);
+    let shownMonth = "";
+    for (const [idx, b] of backups.entries()) {
+      const when = stamps[idx];
+      if (grouped && monthKey(when) !== shownMonth) {
+        shownMonth = monthKey(when);
+        const gh = document.createElement("div"); gh.className = "backup-group-head";
+        gh.setAttribute("role", "heading"); gh.setAttribute("aria-level", "4");
+        const gl = document.createElement("span"); gl.textContent = fmtMonth(when, dynLocale());
+        const gc = document.createElement("span"); gc.className = "backup-group-count"; gc.textContent = nf(perMonth.get(shownMonth));
+        gh.append(gl, gc);
+        list.appendChild(gh);
+      }
       const row = document.createElement("div"); row.className = "backup-row";
-      const name = document.createElement("span"); name.className = "backup-name"; name.textContent = prettyStamp(b.name);
+      // Date and time on top, how long ago below; the exact stamp (seconds included) is the tooltip.
+      const name = document.createElement("span"); name.className = "backup-name";
+      if (when) {
+        const parts = fmtBackupParts(when, dynLocale());
+        const main = document.createElement("span"); main.className = "backup-when"; main.textContent = `${parts.date} ${parts.time}`;
+        const age = document.createElement("span"); age.className = "backup-age"; age.textContent = fmtAge(when, dynLocale());
+        name.title = when.toLocaleString(dynLocale());
+        name.append(main);
+        if (idx === 0) {
+          const badge = document.createElement("span"); badge.className = "backup-badge"; badge.textContent = t("backupNewest");
+          name.append(badge);
+        }
+        name.append(age);
+      } else { name.textContent = prettyStamp(b.name); }
       // What is actually in that snapshot: read from the snapshot itself, not guessed.
       const count = document.createElement("span"); count.className = "backup-count";
-      count.textContent = b.prompts === null || b.prompts === undefined ? EMPTY_VALUE : nf(b.prompts);
+      count.textContent = b.prompts === null || b.prompts === undefined ? EMPTY_VALUE
+        : b.prompts === 1 ? t("tagUsedOne") : t("tagUsedMany").replace("{n}", () => nf(b.prompts));
       count.title = t("backupPrompts");
       // Names are read from the snapshot (DPAPI-sealed like the live library; a local
       // snapshot is never password-protected, only the manual export-to-file is), so
@@ -784,7 +824,8 @@ export async function renderBackupPanel(body) {
         count.setAttribute("role", "button");
         count.tabIndex = 0;
         count.title = t("backupNamesToggle");
-        const toggle = () => namesBox.classList.toggle("hidden");
+        count.setAttribute("aria-expanded", "false");
+        const toggle = () => count.setAttribute("aria-expanded", String(!namesBox.classList.toggle("hidden")));
         count.addEventListener("click", toggle);
         count.addEventListener("keydown", (e) => {
           if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); }
@@ -797,7 +838,7 @@ export async function renderBackupPanel(body) {
       contentBox.className = "backup-content hidden";
       let contentLoaded = false;
       const viewContent = document.createElement("button");
-      viewContent.type = "button"; viewContent.className = "ghost-btn row-acts"; viewContent.textContent = t("backupViewContent");
+      viewContent.type = "button"; viewContent.className = "ghost-btn"; viewContent.textContent = t("backupViewContent");
       viewContent.addEventListener("click", async () => {
         const opening = contentBox.classList.toggle("hidden") === false;
         if (opening && !contentLoaded) {
@@ -805,9 +846,9 @@ export async function renderBackupPanel(body) {
           contentLoaded = await renderBackupContent(contentBox, b.name) !== false; // a failed load retries on the next open
         }
       });
-      const restore = document.createElement("button"); restore.type = "button"; restore.className = "ghost-btn row-acts"; restore.textContent = t("backupRestore");
+      const restore = document.createElement("button"); restore.type = "button"; restore.className = "ghost-btn"; restore.textContent = t("backupRestore");
       restore.addEventListener("click", () => restoreBackup(b.name));
-      const del = document.createElement("button"); del.type = "button"; del.className = "ghost-btn danger-btn row-acts"; del.textContent = t("delete");
+      const del = document.createElement("button"); del.type = "button"; del.className = "ghost-btn danger-btn"; del.textContent = t("delete");
       del.addEventListener("click", async () => {
         if (!armButton(del, t("deleteConfirmArmed"))) { setTimeout(() => disarmButton(del, t("delete")), DISARM_MS); return; }
         await invoke("delete_backup", { name: b.name }).catch((e) => errToast(e));
@@ -815,7 +856,9 @@ export async function renderBackupPanel(body) {
         revealTroubleshooting();
         renderBackupPanel(body);
       });
-      row.append(name, count, size, viewContent, restore, del);
+      const acts = document.createElement("div"); acts.className = "backup-row-acts";
+      acts.append(viewContent, restore, del);
+      row.append(name, count, size, acts);
       list.appendChild(row);
       if (namesBox) list.appendChild(namesBox);
       list.appendChild(contentBox);
