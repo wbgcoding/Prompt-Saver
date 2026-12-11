@@ -570,7 +570,8 @@ pub(crate) fn verified_against_pin_reporting(path: &Path, asset: &WhisperAsset, 
     if is_pinned(&key) {
         return true;
     }
-    crate::whisper_prehash::wait_for_pass(path, progress);
+    // Held until the hash is remembered: a background pass that comes to this file meanwhile waits.
+    let _claim = crate::whisper_prehash::claim(path, progress, &|| false);
     if is_pinned(&key) {
         return true;
     }

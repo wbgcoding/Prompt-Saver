@@ -4,7 +4,8 @@ use crate::whisper::{
     file_matches_pin_reporting, remember_verified, verified_against_pin, verified_against_pin_reporting, verify_in_background, whisper_model,
     WhisperAsset, WHISPER_BASE, WHISPER_VAD,
 };
-use crate::whisper_prehash::{files_for, setting_changes_pass, testing, wait_for_pass};
+use crate::whisper_prehash::{claim, files_for, setting_changes_pass, testing};
+use testing::wait_for_pass;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
@@ -204,4 +205,60 @@ fn only_the_model_and_the_engine_setting_move_the_check() {
     assert!(setting_changes_pass("voiceEngine"));
     assert!(!setting_changes_pass("voiceMic"));
     assert!(!setting_changes_pass("whisperGpu"));
+}
+
+#[test]
+fn a_click_that_hashes_a_file_holds_the_background_pass_back() {
+    let dir = scratch_dir("prehash", "claim-click");
+    let path = dir.join(ABC.file);
+    fs::write(&path, b"abc").unwrap();
+    // The click path is reading the file: its claim is what the pass finds.
+    let click = claim(&path, &mut |_| {}, &|| false).expect("nothing else is running");
+    let started = Arc::new(AtomicBool::new(false));
+    let over = Arc::new(AtomicBool::new(false));
+    let pass = {
+        let (path, started, over) = (path.clone(), started.clone(), over.clone());
+        std::thread::spawn(move || {
+            started.store(true, Ordering::SeqCst);
+            testing::run_pass(&[(path, &ABC)], &|| false);
+            over.store(true, Ordering::SeqCst);
+        })
+    };
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !testing::is_urgent(&path) && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(started.load(Ordering::SeqCst) && testing::is_urgent(&path), "the pass never reached the file");
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(!over.load(Ordering::SeqCst), "the pass read the file while the click was reading it");
+    // The click's verdict is in the cache when it lets go; the pass then has nothing to read.
+    remember_verified(&path, &ABC);
+    drop(click);
+    pass.join().unwrap();
+    assert!(over.load(Ordering::SeqCst));
+    assert!(!testing::is_urgent(&path));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_second_reader_of_a_file_waits_and_a_waiter_can_give_up() {
+    let dir = scratch_dir("prehash", "claim-two");
+    let path = dir.join("two.bin");
+    let first = claim(&path, &mut |_| {}, &|| false).expect("free");
+    let give_up = AtomicBool::new(false);
+    let waiting = AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        let second = scope.spawn(|| {
+            waiting.store(true, Ordering::SeqCst);
+            claim(&path, &mut |_| {}, &|| give_up.load(Ordering::SeqCst)).is_none()
+        });
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(!second.is_finished(), "two readers on one file");
+        give_up.store(true, Ordering::SeqCst);
+        assert!(second.join().unwrap(), "a reader told to stop gets no claim");
+    });
+    assert!(waiting.load(Ordering::SeqCst));
+    drop(first);
+    assert!(claim(&path, &mut |_| {}, &|| false).is_some(), "the file is free again");
+    let _ = fs::remove_dir_all(&dir);
 }

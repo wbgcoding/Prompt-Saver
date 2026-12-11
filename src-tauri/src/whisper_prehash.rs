@@ -49,34 +49,50 @@ static CURRENT: Mutex<Vec<Arc<Pass>>> = Mutex::new(Vec::new());
 // Bumped by `cancel`: a pass or a start delay that began under an older number gives up.
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 
-fn current_for(path: &Path) -> Option<Arc<Pass>> {
-    CURRENT.lock().unwrap_or_else(|e| e.into_inner()).iter().find(|p| p.path == path).cloned()
-}
-
-fn begin(path: &Path) -> Arc<Pass> {
-    let pass = Arc::new(Pass::new(path));
-    CURRENT.lock().unwrap_or_else(|e| e.into_inner()).push(pass.clone());
-    pass
-}
-
 fn end(pass: &Arc<Pass>) {
     CURRENT.lock().unwrap_or_else(|e| e.into_inner()).retain(|p| !Arc::ptr_eq(p, pass));
     pass.finish();
 }
 
-// Called by the check on the click path before it reads a file: when the background pass is on
-// this very file, waits for it (reporting how far it got) so the file is not hashed twice. The
-// caller looks at the verified-files cache afterwards and hashes only if the pass left it empty.
-pub(crate) fn wait_for_pass(path: &Path, progress: &mut dyn FnMut(u64)) {
-    let Some(pass) = current_for(path) else { return };
-    pass.urgent.store(true, Ordering::Relaxed);
-    loop {
-        progress(pass.done.load(Ordering::Relaxed));
-        if pass.wait(TICK) {
-            break;
-        }
+// The right to read one file for its hash: held while the bytes are read, so the background pass
+// and a dictation click never read the same big file at once. Dropping it ends the pass.
+pub(crate) struct Claim(Arc<Pass>);
+
+impl Drop for Claim {
+    fn drop(&mut self) {
+        end(&self.0);
     }
-    progress(pass.done.load(Ordering::Relaxed));
+}
+
+// Called before a file is read for its hash, by the click path and by the background pass. When
+// another pass is on this very file, waits for it (reporting how far it got) and looks again;
+// the caller looks at the verified-files cache afterwards and hashes only if the other pass left
+// it empty. None when `give_up` says so while waiting.
+pub(crate) fn claim(path: &Path, progress: &mut dyn FnMut(u64), give_up: &dyn Fn() -> bool) -> Option<Claim> {
+    loop {
+        let running = {
+            let mut current = CURRENT.lock().unwrap_or_else(|e| e.into_inner());
+            match current.iter().find(|p| p.path == path) {
+                Some(pass) => pass.clone(),
+                None => {
+                    let pass = Arc::new(Pass::new(path));
+                    current.push(pass.clone());
+                    return Some(Claim(pass));
+                }
+            }
+        };
+        running.urgent.store(true, Ordering::Relaxed);
+        loop {
+            progress(running.done.load(Ordering::Relaxed));
+            if running.wait(TICK) {
+                break;
+            }
+            if give_up() {
+                return None;
+            }
+        }
+        progress(running.done.load(Ordering::Relaxed));
+    }
 }
 
 // Gives up every pending or running background pass (a model is deleted, the app exits).
@@ -108,7 +124,9 @@ fn run(files: &[(PathBuf, &'static WhisperAsset)], delay: Duration, stopped: &dy
         if stopped() {
             return;
         }
-        let pass = begin(path);
+        // A click that is hashing this file right now is waited for; its verdict is used.
+        let Some(claimed) = claim(path, &mut |_| {}, stopped) else { break };
+        let pass = &claimed.0;
         verify_in_background(path, asset, &mut |done| {
             pass.done.store(done, Ordering::Relaxed);
             if low && pass.urgent.load(Ordering::Relaxed) {
@@ -117,7 +135,6 @@ fn run(files: &[(PathBuf, &'static WhisperAsset)], delay: Duration, stopped: &dy
             }
             !stopped()
         });
-        end(&pass);
     }
     if low {
         low_priority::leave();
@@ -210,16 +227,22 @@ pub(crate) mod testing {
     // Starts a pass the way `run` does and hands back a way to end it, to play the other side of a
     // click that joins it.
     pub(crate) fn open_pass(path: &Path) -> impl FnOnce(u64) + Send {
-        let pass = begin(path);
+        let held = claim(path, &mut |_| {}, &|| false).expect("never gives up");
         move |done| {
-            pass.done.store(done, Ordering::Relaxed);
-            end(&pass);
+            held.0.done.store(done, Ordering::Relaxed);
+            drop(held);
         }
     }
 
-    // Whether a click is waiting for the pass on this file.
+    // Whether another reader is waiting for the pass on this file.
     pub(crate) fn is_urgent(path: &Path) -> bool {
-        current_for(path).is_some_and(|p| p.urgent.load(Ordering::Relaxed))
+        let current = CURRENT.lock().unwrap_or_else(|e| e.into_inner());
+        current.iter().find(|p| p.path == path).is_some_and(|p| p.urgent.load(Ordering::Relaxed))
+    }
+
+    // The click path's wait for a pass on this file, without reading it afterwards.
+    pub(crate) fn wait_for_pass(path: &Path, progress: &mut dyn FnMut(u64)) {
+        drop(claim(path, progress, &|| false));
     }
 
     pub(crate) fn pause_for(delay: Duration, stopped: &dyn Fn() -> bool) -> bool {
