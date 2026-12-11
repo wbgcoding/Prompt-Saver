@@ -21,7 +21,9 @@ def run(browser, tmp):
     else {
       const r = p.getBoundingClientRect();
       if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) errs.push('bvq01: the menu leaves the window: ' + JSON.stringify([r.left, r.top, r.right, r.bottom]));
-      for (const k of ['voiceLang', 'voiceInsert', 'voiceAutoStop', 'voicePunct', 'voiceInterim', 'voiceSounds']) if (!rowOf(k)) errs.push('bvq01: the row ' + k + ' is missing');
+      for (const k of ['voiceAutoStop', 'voicePunct']) if (!rowOf(k)) errs.push('bvq01: the row ' + k + ' is missing');
+      // The rarely changed settings live in the expert menu only.
+      for (const k of ['voiceLang', 'voiceInsert', 'voiceInterim', 'voiceSounds']) if (rowOf(k)) errs.push('bvq01: the row ' + k + ' belongs to the expert menu only');
       const sec = rowOf('voiceAutoStopSec');
       if (!sec || !sec.classList.contains('hidden')) errs.push('bvq01: the silence seconds row should be hidden while auto-stop is off');
       if (p.querySelector('.voice-pop-mic, .voice-pop-sound, .voice-pop-sep')) errs.push('bvq01: the menu still has the microphone row or the sound settings button');
@@ -49,12 +51,6 @@ def run(browser, tmp):
         sw.click(); await sleep(300);
         if (sec && sec.classList.contains('hidden')) errs.push('bvq01: the silence seconds row stays hidden after auto-stop is switched on');
         if (core.settings.ui_flags.voiceAutoStop !== true) errs.push('bvq01: the auto-stop switch did not reach the settings');
-      }
-      const snd = rowOf('voiceSounds') && rowOf('voiceSounds').querySelector('input');
-      if (snd) {
-        if (!snd.checked) errs.push('bvq01: the sound switch should start on');
-        snd.click(); await sleep(300);
-        if (core.settings.ui_flags.voiceSounds !== false) errs.push('bvq01: the sound switch did not reach the settings');
       }
     }
     await rightClick('voice-btn');
@@ -178,7 +174,7 @@ def run(browser, tmp):
     if (%(expert)s) {
       document.getElementById('gear').click(); await sleep(300);
       document.getElementById('expert-open').click(); await sleep(400);
-      const find = () => document.querySelector('#expert-flags [data-setting-row="voiceInsert"]');
+      const find = () => document.querySelector('#expert-flags [data-setting-row="voiceMic"]');
       for (const tab of document.querySelectorAll('#expert-tabs-bar .expert-tab')) { if (find()) break; tab.click(); await sleep(150); }
       if (!find()) errs.push('bvx: fixture: the expert menu does not hold the voice rows');
       await esc();
@@ -186,7 +182,7 @@ def run(browser, tmp):
       if (!find()) errs.push('bvx: fixture: the expert rows are gone after closing the expert menu');
     }
     await open();
-    if (!rowOf('voiceInsert')) { errs.push('bvx: no quick menu'); return; }
+    if (!rowOf('voiceMic')) { errs.push('bvx: no quick menu'); return; }
     // A value row: slider and readout fall back to the default, the button hides.
     const cfg = cfgm.EXPERT_VALUES.voiceAutoStopSec;
     {
@@ -212,16 +208,16 @@ def run(browser, tmp):
     }
     // A dropdown row.
     {
-      const s = rowOf('voiceInsert').querySelector('select');
-      s.value = 'end'; fire(s, 'change'); await sleep(300);
-      if (resetOf('voiceInsert').classList.contains('hidden')) errs.push('bvx: no reset button after the insert mode changed');
+      const s = rowOf('voiceMic').querySelector('select');
+      s.value = 'mic-b'; fire(s, 'change'); await sleep(300);
+      if (resetOf('voiceMic').classList.contains('hidden')) errs.push('bvx: no reset button after the microphone changed');
       const before = document.querySelector('.voice-pop').getBoundingClientRect();
-      resetOf('voiceInsert').focus(); resetOf('voiceInsert').click(); await sleep(400);
+      resetOf('voiceMic').focus(); resetOf('voiceMic').click(); await sleep(400);
       const after = document.querySelector('.voice-pop').getBoundingClientRect();
       if (Math.abs(after.left - before.left) > 1 || Math.abs(after.top - before.top) > 1) errs.push('bvx: the menu moved after a reset');
-      if (!rowOf('voiceInsert').contains(document.activeElement)) errs.push('bvx: the focus did not return to the reset row');
-      if (rowOf('voiceInsert').querySelector('select').value !== 'caret') errs.push('bvx: the insert mode does not return to its default');
-      if (!resetOf('voiceInsert').classList.contains('hidden')) errs.push('bvx: the insert reset button stays visible after the reset');
+      if (!rowOf('voiceMic').contains(document.activeElement)) errs.push('bvx: the focus did not return to the reset row');
+      if (rowOf('voiceMic').querySelector('select').value !== '') errs.push('bvx: the microphone does not return to its default');
+      if (!resetOf('voiceMic').classList.contains('hidden')) errs.push('bvx: the microphone reset button stays visible after the reset');
     }
 """
     seed_voice = '<script>window.__SEED_SETTINGS__ = { ui_flags: { voice: true, voiceAutoStop: true }, ui_texts: { voiceEngine: "whisper" } };</script>\n'
@@ -262,10 +258,8 @@ def run(browser, tmp):
         if (!m || m.classList.contains('hidden') !== changed) errs.push('bvx03: the models button does not follow the engine');
       }),
       dd('voiceMic', 'voiceMic', 'mic-b', ''),
-      dd('voiceLang', 'voiceLang', 'de-DE', 'auto'),
-      dd('voiceInsert', 'voiceInsert', 'end', 'caret'),
       sw('voiceAutoStop', () => hiddenIs('voiceAutoStopSec', !core.flag('voiceAutoStop'), 'the seconds row does not follow the auto-stop switch')),
-      sw('voicePunct'), sw('voiceInterim'), sw('voiceSounds'),
+      sw('voicePunct'),
       { k: 'voiceAutoStopSec',
         apply: (row) => { const s = row.querySelector('input[type=range]'); s.value = cfg.stops.indexOf(120); fire(s, 'input'); fire(s, 'change'); },
         read: (row) => row.querySelector('.value-out').textContent, changed: rowsm.formatValue(cfg, 120), def: rowsm.formatValue(cfg, cfg.def),

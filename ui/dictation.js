@@ -627,10 +627,9 @@ function fillVoicePop() {
   voicePop.append(
     title,
     engineRow, dropdownRow("voiceMic", rebuildVoicePop),
-    dropdownRow("voiceLang", rebuildVoicePop), dropdownRow("voiceInsert", rebuildVoicePop),
     flagRow("whisperGpu", rebuildVoicePop),
     flagRow("voiceAutoStop", rebuildVoicePop), valueRow("voiceAutoStopSec", rebuildVoicePop),
-    flagRow("voicePunct", rebuildVoicePop), flagRow("voiceInterim", rebuildVoicePop), flagRow("voiceSounds", rebuildVoicePop),
+    flagRow("voicePunct", rebuildVoicePop),
   );
   syncVoicePopGate();
 }
