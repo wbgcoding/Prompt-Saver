@@ -1508,6 +1508,7 @@ export default {
     backupNowTip: "Yedeği hemen yedek klasörüne kaydeder.",
     backupOpenFolder: "Gezgin’de aç",
     backupsEmpty: "Henüz yedek yok",
+    backupsEmptyHint: "İlk yedek alındığında burada görünür. Geri yükleme noktası için şimdi bir yedek alın.",
     backupRestore: "Geri yükle",
     backupRestoreConfirm: "Bu yedekleme geri yüklensin mi? Uygulama yeniden başlatılacak ve tüm mevcut veriler değiştirilecektir.",
     importAllConfirm: "Bu yedekleme içe aktarılsın mı? Tüm mevcut verilerin yerini alacaktır.",

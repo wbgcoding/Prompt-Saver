@@ -1508,6 +1508,7 @@ export default {
     backupNowTip: "Zapisuje kopię zapasową w folderze kopii od razu.",
     backupOpenFolder: "Otwórz w Eksploratorze",
     backupsEmpty: "Brak kopii zapasowych",
+    backupsEmptyHint: "Kopie zapasowe pojawią się tutaj po utworzeniu pierwszej. Utwórz ją teraz, aby mieć punkt przywracania.",
     backupRestore: "Przywróć",
     backupRestoreConfirm: "Przywrócić tę kopię zapasową? Aplikacja uruchomi się ponownie i zastąpi obecne dane.",
     importAllConfirm: "Zaimportować tę kopię zapasową? Zastąpi obecne dane.",

@@ -1515,6 +1515,7 @@ export default {
     backupNowTip: "Save a backup into the backup folder right now.",
     backupOpenFolder: "Open in Explorer",
     backupsEmpty: "No backups yet",
+    backupsEmptyHint: "Backups show up here once the first one is made. Back up now to have a restore point.",
     backupRestore: "Restore",
     backupRestoreConfirm: "Restore this backup? The app will restart and replace all current data.",
     importAllConfirm: "Import this backup? It replaces all current data.",

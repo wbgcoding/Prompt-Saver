@@ -406,6 +406,12 @@ select.modal-input { padding-right: 30px; }
 .numfield-dec { order: 1; }
 .numfield-inc { order: 3; }
 .numfield-list { order: 4; }
+/* The clear-X wrapper (wireClear()) takes the input's place between the step buttons. Its field
+   is wider and keeps the room on the right, so the X sits clear of the border and of up to four
+   digits; the number is right-aligned against it. */
+.numfield > .clear-wrap { order: 2; flex: 0 0 auto; }
+.numfield .clear-wrap > input[type="number"] { width: 7rem; padding: 4px 38px 4px 8px; text-align: right; font-variant-numeric: tabular-nums; }
+.numfield .clear-wrap > .clear-btn { right: 10px; }
 .numfield-dec, .numfield-inc, .numfield-list {
   flex: 0 0 auto;
   display: flex;
@@ -669,8 +675,9 @@ select.modal-input { padding-right: 30px; }
 .backup-card-title { margin: 0 0 2px; font-size: 0.92857143rem; font-weight: 700; color: var(--fg); }
 .backup-bind-card > .modal-hint { margin: 0; }
 .backup-bind-card > button { align-self: flex-start; }
-.backup-card-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: stretch; }
-.backup-card-grid > .backup-pw-card { grid-column: 1 / -1; }
+.backup-card-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+/* Schedule over password in one column, so neither card is stretched to the height of the other. */
+.backup-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 @media (max-width: 720px) { .backup-card-grid { grid-template-columns: minmax(0, 1fr); } }
 .backup-overview .stat-card { background: var(--surface); }
 /* The four actions share one row, equal widths; a narrow window wraps them two by two. */
@@ -694,11 +701,14 @@ select.modal-input { padding-right: 30px; }
 .ret-title .storage-size { margin-left: 0; font-size: 0.85714286rem; }
 .ret-hint { margin: 0; font-size: 0.85714286rem; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
 .ret-ctl { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
-.ret-ctl .numfield input[type="number"] { width: 4.5rem; height: 32px; box-sizing: border-box; font-variant-numeric: tabular-nums; }
+.ret-ctl .numfield input[type="number"] { height: 32px; box-sizing: border-box; font-variant-numeric: tabular-nums; }
 .ret-ctl .numfield-dec, .ret-ctl .numfield-inc { width: 32px; height: 32px; }
 .ret-ctl .modal-input { height: 32px; padding-block: 0; min-width: 96px; width: auto; }
 .ret-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .ret-side .retention-clean { padding: 3px 10px; font-size: 0.85714286rem; }
+/* Nothing to sweep: dimmed like the other off buttons, but still hoverable so the tooltip says why. */
+.ret-side .retention-clean:disabled { opacity: 0.5; cursor: not-allowed; }
+.ret-side .retention-clean:disabled:hover { background: transparent; color: inherit; border-color: var(--border); }
 /* The switch row keeps its own look; its effect line sits right under it. */
 .ret-switch { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-top: 1px solid var(--border); }
 .ret-switch > .switch-field { margin: 0; }
@@ -717,10 +727,11 @@ select.modal-input { padding-right: 30px; }
 .backup-pw-row > span { font-size: 0.92857143rem; }
 /* The card title names the password, so the row holds only field, Save and Remove. */
 .backup-pw-card .field.backup-pw-row { justify-content: flex-start; }
-.backup-pw-controls { display: flex; flex-wrap: wrap; row-gap: 8px; align-items: center; gap: 8px; min-width: 0; }
+.backup-pw-controls { display: flex; flex-direction: column; align-items: stretch; gap: 8px; flex: 1 1 auto; min-width: 0; }
+.backup-pw-btns { display: flex; flex-wrap: wrap; gap: 8px; }
 /* The consequence-of-forgetting warning, a touch smaller under the field. */
 .backup-pw-card > .backup-pw-hint { margin: 0; font-size: 0.85714286rem; }
-.backup-pw-wrap { position: relative; flex: 1 1 200px; min-width: 0; max-width: 320px; display: flex; align-items: center; }
+.backup-pw-wrap { position: relative; width: 100%; min-width: 0; display: flex; align-items: center; }
 .backup-pw-wrap .modal-input { padding-right: 36px; }
 .backup-pw-eye { position: absolute; right: 4px; width: 28px; height: 28px; }
 /* Saving the backup password is an explicit click, never a side effect of leaving
@@ -777,15 +788,34 @@ input[type="password"]::-ms-clear { display: none; }
 .backup-list-head .collapse-chevron { transition: transform var(--transition); flex: 0 0 auto; }
 .backup-list-head.open .collapse-chevron { transform: rotate(180deg); }
 .backups-list { display: flex; flex-direction: column; gap: 6px; }
-.backup-row { display: flex; flex-wrap: wrap; row-gap: 6px; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
-.backup-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.92857143rem; font-variant-numeric: tabular-nums; }
-.backup-size { flex: 0 0 auto; font-size: 0.85714286rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-/* How many prompts are in that snapshot: its own column, right of the date. */
-.backup-count { flex: 0 0 auto; min-width: 34px; text-align: right; font-size: 0.85714286rem; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
-.backup-row .ghost-btn { flex: 0 0 auto; padding: 3px 10px; font-size: 0.85714286rem; }
+/* One snapshot per row on a fixed grid, so date, prompt count, size and the actions line up from row to row. */
+.backup-row { display: grid; grid-template-columns: minmax(0, 1fr) 5.5rem 4.5rem auto; align-items: center; column-gap: 12px; row-gap: 6px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.backup-name { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; min-width: 0; }
+.backup-when { font-size: 0.92857143rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.backup-age { flex: 1 0 100%; font-size: 0.85714286rem; color: var(--muted); }
+.backup-badge { padding: 0 8px; border-radius: 999px; font-size: 0.85714286rem; font-weight: 600; line-height: 1.4; color: var(--fg); background: color-mix(in srgb, var(--accent) 22%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); }
+.backup-size { text-align: right; font-size: 0.85714286rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* How many prompts are in that snapshot: a pill, which expands the names when the snapshot has them. */
+.backup-count { justify-self: start; padding: 1px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-2); font-size: 0.85714286rem; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.backup-row-acts { display: flex; justify-content: flex-end; gap: 6px; }
+.backup-row-acts .ghost-btn { flex: 0 0 auto; padding: 3px 10px; font-size: 0.85714286rem; white-space: nowrap; }
+.backup-row-acts .danger-btn { min-width: 5.5em; }
+.backup-group-head { display: flex; align-items: baseline; gap: 8px; margin-top: 6px; padding: 0 2px; font-size: 0.85714286rem; font-weight: 700; color: var(--fg); }
+.backup-group-head:first-child, .backup-details + .backup-group-head { margin-top: 0; }
+.backup-group-count { font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
+.backup-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px; border: 1px dashed var(--border); border-radius: var(--radius); }
+.backup-empty > .modal-hint { margin: 0; }
+@media (max-width: 640px) {
+  .backup-row { grid-template-columns: auto minmax(0, 1fr); }
+  .backup-name, .backup-row-acts { grid-column: 1 / -1; }
+  .backup-row-acts { justify-content: flex-start; flex-wrap: wrap; }
+  .backup-size { text-align: right; }
+}
 /* The count doubles as a click-to-expand toggle when names are available. */
 .backup-count-toggle { cursor: pointer; }
-.backup-count-toggle:hover, .backup-count-toggle:focus-visible { color: var(--fg); }
+.backup-count-toggle::after { content: "\25BE"; display: inline-block; margin-left: 6px; font-size: 0.8em; transition: transform var(--transition); }
+.backup-count-toggle[aria-expanded="true"]::after { transform: rotate(180deg); }
+.backup-count-toggle:hover, .backup-count-toggle:focus-visible { color: var(--fg); border-color: var(--accent); }
 /* One real row per prompt (name / type / char count) instead of one long
    comma string -- scrolls once it grows past a handful of rows. */
 .backup-names-list {

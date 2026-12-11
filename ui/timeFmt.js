@@ -47,3 +47,24 @@ export function fmtBackupParts(d, locale, now = new Date()) {
     : withLocale((l) => new Intl.DateTimeFormat(l), locale).format(d);
   return { date, time: timeOf(d, locale) };
 }
+
+// How long ago a moment was, in the largest whole unit ("vor 5 Min.", "vor 2 Tagen",
+// "vor 3 Monaten"). Under a minute reads "jetzt"; a moment in the future also reads as now.
+export function fmtAge(d, locale, now = new Date()) {
+  const rtf = withLocale((l) => new Intl.RelativeTimeFormat(l, { numeric: "always", style: "long" }), locale);
+  const nowRtf = withLocale((l) => new Intl.RelativeTimeFormat(l, { numeric: "auto" }), locale);
+  const mins = Math.floor((now - d) / 60000);
+  if (mins < 1) return nowRtf.format(0, "second");
+  if (mins < 60) return rtf.format(-mins, "minute");
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return rtf.format(-hours, "hour");
+  const days = Math.max(1, -dayDiff(d, now));
+  if (days < 30) return rtf.format(-days, "day");
+  if (days < 365) return rtf.format(-Math.floor(days / 30), "month");
+  return rtf.format(-Math.floor(days / 365), "year");
+}
+
+// A month heading for a grouped list: "November 2026".
+export function fmtMonth(d, locale) {
+  return withLocale((l) => new Intl.DateTimeFormat(l, { month: "long", year: "numeric" }), locale).format(d);
+}

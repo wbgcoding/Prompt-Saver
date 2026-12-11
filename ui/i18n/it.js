@@ -1508,6 +1508,7 @@ export default {
     backupNowTip: "Salva subito un backup nella cartella dei backup.",
     backupOpenFolder: "Apri in Esplora file",
     backupsEmpty: "Nessun backup presente",
+    backupsEmptyHint: "I backup compariranno qui appena ne esiste uno. Creane uno ora per avere un punto di ripristino.",
     backupRestore: "Ripristina",
     backupRestoreConfirm: "Ripristinare questo backup? L'app si riavvierà sostituendo tutti i dati correnti.",
     importAllConfirm: "Importare questo backup? Sostituirà tutti i dati correnti.",

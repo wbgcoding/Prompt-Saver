@@ -1512,6 +1512,7 @@ export default {
     backupNowTip: "Enregistre tout de suite une sauvegarde dans le dossier des sauvegardes.",
     backupOpenFolder: "Ouvrir dans l'Explorateur",
     backupsEmpty: "Aucune sauvegarde pour l'instant",
+    backupsEmptyHint: "Les sauvegardes apparaissent ici dès que la première est créée. Faites-en une maintenant pour avoir un point de restauration.",
     backupRestore: "Restaurer",
     backupRestoreConfirm: "Restaurer cette sauvegarde ? L'application redémarrera et remplacera toutes les données actuelles.",
     importAllConfirm: "Importer cette sauvegarde ? Elle remplace toutes les données actuelles.",

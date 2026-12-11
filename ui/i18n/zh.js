@@ -1508,6 +1508,7 @@ export default {
     backupNowTip: "立即在备份文件夹中保存一份备份。",
     backupOpenFolder: "在资源管理器中打开",
     backupsEmpty: "暂无备份",
+    backupsEmptyHint: "创建第一个备份后会显示在这里。现在就备份一次，以便随时还原。",
     backupRestore: "恢复",
     backupRestoreConfirm: "是否还原此备份？应用将重新启动并替换所有当前数据。",
     importAllConfirm: "是否导入此备份？它将替换所有当前数据。",

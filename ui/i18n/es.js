@@ -1508,6 +1508,7 @@ export default {
     backupNowTip: "Guarda ahora mismo una copia en la carpeta de copias.",
     backupOpenFolder: "Abrir en el Explorador",
     backupsEmpty: "Aún no hay copias de seguridad",
+    backupsEmptyHint: "Las copias aparecerán aquí en cuanto se cree la primera. Haz una ahora para tener un punto de restauración.",
     backupRestore: "Restaurar",
     backupRestoreConfirm: "¿Restaurar esta copia de seguridad? La aplicación se reiniciará y reemplazará todos los datos actuales.",
     importAllConfirm: "¿Importar esta copia de seguridad? Reemplazará todos los datos actuales.",
