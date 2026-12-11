@@ -2,10 +2,11 @@
 import { $, armButton, DISARM_MS, PASSWORD_MIN_CHARS, disarmButton, EMPTY_VALUE, errText, errToast, flag, gateOpen, invoke, LANG, LOCK_SVG, optFlag, saveState, settings, settingsEl, t, toast, undoToast, val, withTaskbarBusy } from "./core.js";
 import { showSettingsPage } from "./expertMenu.js";
 import { applyFlags, applyValues } from "./expertMenuRegistry.js";
-import { rowResetBtn, withTip } from "./expertMenuRows.js";
+import { rowResetBtn, syncRowReset, withTip } from "./expertMenuRows.js";
+import { countRange, dataHint, keepSection, nextHintId, retRow, retStepper } from "./backupRetention.js";
 import { EXPERT_SELECTS, EXPERT_VALUES } from "./expertConfig.js";
 import { openCaptureManager } from "./captureUi.js";
-import { collapsibleHead, numRow, PROMPT_TYPE_LABELS, recordToolUsage } from "./management.js";
+import { collapsibleHead, PROMPT_TYPE_LABELS, recordToolUsage } from "./management.js";
 import { fmtBytes, fmtUnit } from "./floatShared.js";
 import { restoreClipInbox } from "./journal.js";
 import { dynLocale } from "./promptVars.js";
@@ -215,31 +216,19 @@ export async function renderStoragePanel(root, force) {
 const VIDEO_CLIP_TTL_MIN = 60;
 
 // One row per kept-data category. Each entry names its own value/select key (for the
-// retention wording and the in-place control that edits it) and its own on-demand cleanup
-// action. Rows share the wording order (what,
-// how much, how long) but keep their own unit: days for trash/recordings/discarded
-// recordings/edit states, a plain count for copy history/clipboard inbox, minutes for
-// temporary exports.
+// in-place control that edits it) and its own on-demand cleanup action. `group` sorts a row
+// under "by number" or "by age"; `wording` is its unit: a plain count for copy
+// history/clipboard inbox, days for trash/recordings/edit states, hours for discarded
+// recordings, minutes for temporary exports.
 export const RETENTION_ROWS = [
-  { key: "trash", nameKey: "trashTitle", settingKey: "trashRetentionDays", settingKind: "selects", wording: "days" },
-  { key: "copyHistory", nameKey: "retentionCatCopyHistory", settingKey: "historyMax", settingKind: "values", wording: "count" },
-  { key: "clipInbox", nameKey: "flagClipWatcher", settingKey: "clipInboxMax", settingKind: "values", wording: "count" },
-  { key: "recordings", nameKey: "storageKeyRecordings", settingKey: "recordingRetentionDays", settingKind: "selects", wording: "days" },
-  { key: "discardedRecordings", nameKey: "storageKeyDiscardedRecordings", settingKey: "recDiscardKeepH", settingKind: "values", wording: "hours", presets: [0, 6, 12, 24, 48, 168, 720] },
-  { key: "tempExports", nameKey: "retentionCatTempExports", fixed: VIDEO_CLIP_TTL_MIN, wording: "minutes" },
-  { key: "editStates", nameKey: "storageKeyEditStates", settingKey: "editStateKeepDays", settingKind: "values", wording: "days", presets: [0, 7, 14, 30, 90, 365] },
+  { key: "trash", nameKey: "trashTitle", settingKey: "trashRetentionDays", settingKind: "selects", wording: "days", group: "age" },
+  { key: "copyHistory", nameKey: "retentionCatCopyHistory", settingKey: "historyMax", settingKind: "values", wording: "count", group: "count" },
+  { key: "clipInbox", nameKey: "flagClipWatcher", settingKey: "clipInboxMax", settingKind: "values", wording: "count", group: "count" },
+  { key: "recordings", nameKey: "storageKeyRecordings", settingKey: "recordingRetentionDays", settingKind: "selects", wording: "days", group: "age" },
+  { key: "discardedRecordings", nameKey: "storageKeyDiscardedRecordings", settingKey: "recDiscardKeepH", settingKind: "values", wording: "hours", group: "age", presets: [0, 6, 12, 24, 48, 168, 720] },
+  { key: "tempExports", nameKey: "retentionCatTempExports", fixed: VIDEO_CLIP_TTL_MIN, wording: "minutes", group: "age" },
+  { key: "editStates", nameKey: "storageKeyEditStates", settingKey: "editStateKeepDays", settingKind: "values", wording: "days", group: "age", presets: [0, 7, 14, 30, 90, 365] },
 ];
-
-// "0 means unlimited" always says so in words (retentionForever), never a bare "0d".
-// Temporary exports have a fixed minutes value with no off state, so they never need the
-// zero case.
-export function retentionKeepText(row) {
-  const n = row.fixed ?? val(row.settingKey);
-  if (row.wording === "count") return t("retentionKeepsCount").replace("{n}", () => n);
-  if (row.wording === "minutes") return t("retentionKeepsMinutes").replace("{n}", () => n);
-  if (n <= 0) return t("retentionForever");
-  return t(row.wording === "hours" ? "retentionKeepsHours" : "retentionKeepsDays").replace("{n}", () => n);
-}
 
 export async function retentionCleanupResult(promise, nothingKey) {
   try {
@@ -275,24 +264,21 @@ export const RETENTION_CLEANUP = {
   },
 };
 
-// The in-place control of a retention row: a number field for a count, a preset list with the
-// unit written out for a duration. Null while the row's feature is off (the row then keeps its
-// read-only text) or when the row has no setting behind it.
-function retentionControl(row, rerender) {
+// The in-place control of a data row: a stepper for a count, a themed list with the unit
+// written out for a duration. Null while the row's feature is off (the row then keeps its
+// effect line) or when the row has no setting behind it.
+function retentionControl(row, hintId, onValue, rerender) {
   const cfg = row.settingKey && (row.settingKind === "selects" ? EXPERT_SELECTS : EXPERT_VALUES)[row.settingKey];
   if (!cfg || !gateOpen(cfg.gate)) return null;
+  const label = t(row.nameKey);
+  const save = (v) => saveBackupSetting("value", row.settingKey, v);
   if (row.wording === "count") {
-    const min = cfg.stops ? cfg.stops[0] : cfg.min;
-    const max = cfg.stops ? cfg.stops.at(-1) : cfg.max;
-    return numRow("retentionKeepCount", row.settingKey, min, max, async (v) => {
-      await saveBackupSetting("value", row.settingKey, v);
-      rerender();
-    }, "retention-set-row", rerender);
+    return retStepper({ key: row.settingKey, ...countRange(cfg), label, hintId, save, onValue, after: rerender });
   }
-  const label = document.createElement("label");
-  label.className = "field backup-set-row retention-set-row";
-  const text = document.createElement("span"); text.textContent = t("retentionKeepFor");
-  const sel = document.createElement("select"); sel.className = "modal-input retention-keep";
+  const sel = document.createElement("select");
+  sel.className = "modal-input retention-keep";
+  sel.setAttribute("aria-label", label);
+  sel.setAttribute("aria-describedby", hintId);
   const cur = val(row.settingKey);
   const presets = [...(cfg.options || row.presets)];
   if (!presets.includes(cur)) { presets.push(cur); presets.sort((a, b) => a - b); }
@@ -304,17 +290,21 @@ function retentionControl(row, rerender) {
   }
   sel.value = String(cur);
   sel.addEventListener("change", async () => {
-    await saveBackupSetting("value", row.settingKey, Number(sel.value));
-    rerender();
+    const v = Number(sel.value);
+    onValue(v);
+    await save(v);
+    syncRowReset(row.settingKind, row.settingKey);
   });
   attachSelectPicker(sel);
-  const right = document.createElement("span"); right.className = "numrow-right";
+  const wrap = document.createElement("span");
+  wrap.className = "ret-ctl";
   const reset = rowResetBtn(row.settingKind, row.settingKey, rerender);
-  if (reset) right.append(reset);
-  right.append(sel);
-  label.append(text, right);
-  return label;
+  if (reset) wrap.append(reset);
+  wrap.append(sel);
+  return wrap;
 }
+
+const RETENTION_GROUPS = [["count", "retentionGroupCount"], ["age", "retentionGroupAge"]];
 
 export async function renderRetentionPanel(root, force) {
   let data;
@@ -328,52 +318,52 @@ export async function renderRetentionPanel(root, force) {
   head.classList.add("backup-split");
   root.append(head, panel);
 
+  const intro = document.createElement("p");
+  intro.className = "modal-hint ret-intro";
+  intro.textContent = t("retentionIntro");
   const measuredEl = document.createElement("span");
   measuredEl.className = "storage-measured";
   measuredEl.textContent = t("storageMeasured").replace("{when}", () => new Date(data.measured_at * 1000).toLocaleString(LANG));
-  panel.appendChild(measuredEl);
+  panel.append(intro, measuredEl);
 
-  const list = document.createElement("div");
-  list.className = "storage-list";
-  for (const row of RETENTION_ROWS) {
-    const item = byKey[row.key] || { count: 0, bytes: 0 };
-    const wrap = document.createElement("div");
-    wrap.dataset.settingRow = `retention-${row.key}`;
-    if (["recordings", "discardedRecordings", "tempExports", "editStates"].includes(row.key)) wrap.dataset.captureControl = "";
+  const rerender = () => renderRetentionPanel(root);
+  for (const [group, titleKey] of RETENTION_GROUPS) {
+    const section = document.createElement("section");
+    section.className = "ret-group";
+    const title = document.createElement("h4");
+    title.className = "ret-group-title";
+    title.textContent = t(titleKey);
+    section.append(title);
+    for (const row of RETENTION_ROWS.filter((r) => r.group === group)) {
+      const item = byKey[row.key] || { count: 0, bytes: 0 };
+      const hint = document.createElement("p");
+      const hintId = nextHintId();
+      hint.textContent = dataHint(row, row.fixed ?? val(row.settingKey));
+      const amount = document.createElement("span");
+      amount.className = "storage-size ret-meta";
+      amount.textContent = t("retentionAmount").replace("{n}", String(item.count)).replace("{size}", fmtBytes(item.bytes, LANG));
 
-    const top = document.createElement("div");
-    top.className = "storage-row";
-    const name = document.createElement("span");
-    name.className = "storage-name";
-    name.textContent = t(row.nameKey);
-    const amount = document.createElement("span");
-    amount.className = "storage-size";
-    amount.textContent = t("retentionAmount").replace("{n}", String(item.count)).replace("{size}", fmtBytes(item.bytes, LANG));
-    top.append(name, amount);
+      const side = document.createElement("div");
+      side.className = "ret-side";
+      const ctl = retentionControl(row, hintId, (v) => { hint.textContent = dataHint(row, v); }, rerender);
+      const cleanBtn = document.createElement("button");
+      cleanBtn.type = "button";
+      cleanBtn.className = "ghost-btn retention-clean";
+      cleanBtn.textContent = t("recSweepNowAction");
+      cleanBtn.disabled = item.count === 0 && row.key !== "recordings";
+      cleanBtn.addEventListener("click", async () => {
+        await RETENTION_CLEANUP[row.key]();
+        if (row.key !== "recordings") renderRetentionPanel(root, true);
+      });
+      if (ctl) side.append(ctl);
+      side.append(cleanBtn);
 
-    const bottom = document.createElement("div");
-    bottom.className = "path-video-stats";
-    const keep = document.createElement("span");
-    keep.textContent = retentionKeepText(row);
-    const btns = document.createElement("div");
-    btns.className = "import-preview-actions";
-    const ctl = retentionControl(row, () => renderRetentionPanel(root));
-    const cleanBtn = document.createElement("button");
-    cleanBtn.type = "button";
-    cleanBtn.className = "ghost-btn retention-clean";
-    cleanBtn.textContent = t("recSweepNowAction");
-    cleanBtn.disabled = item.count === 0 && row.key !== "recordings";
-    cleanBtn.addEventListener("click", async () => {
-      await RETENTION_CLEANUP[row.key]();
-      if (row.key !== "recordings") renderRetentionPanel(root, true);
-    });
-    btns.append(cleanBtn);
-    bottom.append(ctl ?? keep, btns);
-
-    wrap.append(top, bottom);
-    list.appendChild(wrap);
+      const el = retRow({ label: t(row.nameKey), hint, hintId, meta: amount, side, settingRow: `retention-${row.key}` });
+      if (["recordings", "discardedRecordings", "tempExports", "editStates"].includes(row.key)) el.dataset.captureControl = "";
+      section.append(el);
+    }
+    panel.append(section);
   }
-  panel.appendChild(list);
 }
 
 // The snapshot folder: where it is, a button to choose another one, one to go back to the
@@ -607,49 +597,14 @@ export async function renderBackupPanel(body) {
     iv.append(ivl, ivRight); left.appendChild(iv);
   }
 
-  // Right column: retention. A plain number field; "Smart retention" is a switch above it
-  // that greys the field (the backend ignores backupKeep while it is on) and activates
-  // the tiers below.
-  const gfsOn = optFlag("backupGfs");
-  const gfsRow = switchRow(t("flagBackupGfs"), gfsOn, async (on) => {
+  // Right column: how many backups stay. The newest N are always kept; the per-period switch
+  // adds the newest backup of each of the last days, weeks, months and years on top.
+  const gfsRow = switchRow(t("flagBackupGfs"), optFlag("backupGfs"), async (on) => {
     await saveBackupSetting("flag", "backupGfs", on);
     renderBackupPanel(body);
-  }, "tipBackupGfs");
+  });
   gfsRow.dataset.settingRow = "backup-gfs";
-  right.appendChild(gfsRow);
-  const keepRow = numRow("valBackupKeep", "backupKeep", 1, 50, async (v) => {
-    await saveBackupSetting("value", "backupKeep", v);
-    renderBackupPanel(body); // without this the reset icon never appears live
-  }, "backup-keep-row", () => renderBackupPanel(body));
-  keepRow.dataset.settingRow = "backup-keep";
-  if (gfsOn) {
-    keepRow.classList.add("is-disabled");
-    keepRow.querySelector("input").disabled = true;
-  }
-  right.appendChild(keepRow);
-  // Both retention states share ONE slot so picking a tile never moves the rows below.
-  // The tier grid is always BUILT and merely parked when smart retention is off: a CSS
-  // min-height guess was off by pixels and moved with every font, UI scale and
-  // translation. Day / week side by side, month / year underneath. The tiers replace the
-  // plain count (the backend ignores it while smart retention is on), so the user's count
-  // stays untouched for when it is off.
-  const slot = document.createElement("div"); slot.className = "backup-retention-slot";
-  right.appendChild(slot);
-  const tiers = document.createElement("div");
-  tiers.className = "backup-tier-grid" + (gfsOn ? "" : " is-parked");
-  // Re-renders so a tier's reset icon appears/disappears live.
-  const onTier = (key) => async (v) => { await saveBackupSetting("value", key, v); renderBackupPanel(body); };
-  const rerenderPanel = () => renderBackupPanel(body);
-  const tierRow = (labelKey, key, max, dataKey) => {
-    const row = numRow(labelKey, key, 0, max, onTier(key), null, rerenderPanel);
-    row.dataset.settingRow = dataKey;
-    return row;
-  };
-  tiers.appendChild(tierRow("valBackupDaily", "backupDaily", 30, "backup-daily"));
-  tiers.appendChild(tierRow("valBackupWeekly", "backupWeekly", 52, "backup-weekly"));
-  tiers.appendChild(tierRow("valBackupMonthly", "backupMonthly", 60, "backup-monthly"));
-  tiers.appendChild(tierRow("valBackupYearly", "backupYearly", 20, "backup-yearly"));
-  slot.appendChild(tiers);
+  right.append(...keepSection({ gfsRow, save: saveBackupSetting, rerender: () => renderBackupPanel(body) }));
   // Optional backup password. Without one, backups use a fixed key and restore on any
   // PC; with one they need exactly this password. The stored password is never sent
   // back to the UI: the eye only reveals what was just typed in this session.

@@ -699,7 +699,7 @@ export const HELP_DE = [
     whatItIs: "Das Fenster „Sicherungen“ erstellt verschlüsselte, komprimierte Snapshots der gesamten Bibliothek und Einstellungen.",
     howTo: [
       "„Sicherungen“ in den Einstellungen öffnen.",
-      "Automatische Sicherungen unter „Zeitplan“ einstellen und unter „Wie viele behalten“ die Anzahl festlegen, oder manuell eine erstellen.",
+      "Automatische Sicherungen unter „Zeitplan“ einstellen und unter „Sicherungen behalten“ die Anzahl festlegen, oder manuell eine erstellen.",
       "Der Überblick zeigt neueste und nächste Sicherung, Anzahl und Größe, dazu Erstellen, Ordner öffnen, in Datei speichern und aus Datei importieren.",
       "Aus der Snapshot-Liste wiederherstellen und dabei nur Daten, nur Einstellungen oder beides wählen.",
       "Unter „Windows-Konto“ speichert „Für anderen PC sichern“ eine passwortgeschützte Datei für eine Windows-Neuinstallation oder einen anderen PC.",

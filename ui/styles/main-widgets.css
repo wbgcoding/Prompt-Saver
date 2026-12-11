@@ -682,19 +682,36 @@ select.modal-input { padding-right: 30px; }
 .backup-detail { display: inline-flex; gap: 6px; white-space: nowrap; }
 .backup-detail-key { color: var(--muted); }
 .backup-detail-val { color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }
-/* GFS tiers as a 2x2 block of small fields (day / week over month / year). */
-/* The slot takes its height from the tier grid itself, which is always rendered and
-   only parked when smart retention is off: that is what stops picking a preset tile
-   from resizing anything below it, at any font size, UI scale or translation.
-   `visibility: hidden` also keeps the parked fields out of the tab order. */
-.backup-tier-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; }
-.backup-tier-grid.is-parked { visibility: hidden; }
-.backup-tier-grid > .backup-set-row { justify-content: space-between; gap: 8px; }
-.backup-tier-grid .modal-input { flex: 0 0 auto; width: 64px; min-width: 0; text-align: center; }
-.backup-tier-grid .clear-wrap { flex: 0 0 auto; width: 64px; }
-/* The plain backup-count field greys out while smart retention (GFS) is on:
-   the backend ignores it, but the stored value survives untouched underneath. */
-.backup-keep-row.is-disabled { opacity: 0.45; }
+/* Retention rows (the "Keep backups" card and the "Retention" panel): the label with its effect
+   line at the left, the control at the right, a hairline between rows. The text block takes the
+   free width and wraps, so a long translation grows the row downward instead of squeezing the
+   control. */
+.ret-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 16px; padding: 8px 0; border-top: 1px solid var(--border); }
+.ret-row:first-child { border-top: 0; }
+.ret-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ret-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; }
+.ret-label { font-size: 0.92857143rem; font-weight: 600; color: var(--fg); overflow-wrap: anywhere; }
+.ret-title .storage-size { margin-left: 0; font-size: 0.85714286rem; }
+.ret-hint { margin: 0; font-size: 0.85714286rem; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
+.ret-ctl { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
+.ret-ctl .numfield input[type="number"] { width: 4.5rem; height: 32px; box-sizing: border-box; font-variant-numeric: tabular-nums; }
+.ret-ctl .numfield-dec, .ret-ctl .numfield-inc { width: 32px; height: 32px; }
+.ret-ctl .modal-input { height: 32px; padding-block: 0; min-width: 96px; width: auto; }
+.ret-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.ret-side .retention-clean { padding: 3px 10px; font-size: 0.85714286rem; }
+/* The switch row keeps its own look; its effect line sits right under it. */
+.ret-switch { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-top: 1px solid var(--border); }
+.ret-switch > .switch-field { margin: 0; }
+/* The per-period steppers hang under the switch, set in from the left by a quiet rule. */
+.backup-tier-grid.ret-sub { display: flex; flex-direction: column; gap: 0; margin-left: 4px; padding: 0 0 0 12px; border-left: 2px solid var(--border); }
+.ret-sub > .ret-hint { padding: 2px 0 4px; }
+.ret-sub > .ret-tier { padding: 4px 0; border-top: 0; }
+/* What the current values keep and delete, in one sentence the numbers above change live. */
+.ret-summary { margin: 4px 0 0; padding: 8px 10px; border-radius: 6px; background: var(--surface); border: 1px solid var(--border); font-size: 0.92857143rem; line-height: 1.4; color: var(--fg); }
+.ret-intro { margin: 0 0 4px; }
+.ret-group { display: flex; flex-direction: column; margin-top: 8px; }
+.ret-group-title { margin: 0 0 2px; padding-bottom: 4px; border-bottom: 1px solid var(--border); font-size: 0.85714286rem; font-weight: 700; color: var(--muted); }
+.ret-group-title + .ret-row { border-top: 0; }
 /* Optional backup password: label left, field + eye button right. */
 .field.backup-pw-row { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; }
 .backup-pw-row > span { font-size: 0.92857143rem; }
@@ -1167,9 +1184,6 @@ option:checked { background-color: var(--accent); color: var(--accent-fg); }
 .path-video-stats { display: flex; gap: 8px; margin-top: 6px; align-items: center; justify-content: space-between; }
 .path-video-stats span { font-size: 0.85714286rem; color: var(--muted); }
 .path-video-stats button { flex: 0 0 auto; }
-.path-video-stats .retention-set-row { flex: 1 1 auto; margin: 0; }
-.path-video-stats .retention-set-row > span:first-child { font-size: 0.92857143rem; color: var(--fg); }
-.path-video-stats .retention-set-row .modal-input { height: 30px; padding-block: 0; }
 /* Same quiet line under the sync folder row: when it was last read, how many files. */
 .path-sync-stats { margin-top: 6px; }
 .path-sync-stats span { font-size: 0.85714286rem; color: var(--muted); }

@@ -116,7 +116,7 @@ async function main() {
 
   // Every entry resolves to a real target: an element id in the markup, or a row hook in the backup panel code.
   const html = fs.readFileSync(path.join(uiDir, "index.html"), "utf8");
-  const backups = fs.readFileSync(path.join(uiDir, "backups.js"), "utf8");
+  const backups = ["backups.js", "backupRetention.js"].map((f) => fs.readFileSync(path.join(uiDir, f), "utf8")).join("\n");
   const noTarget = dir.filter((e) => {
     if (e.area === "backup") return !backups.includes(`"${e.key}"`);
     return !new RegExp(`\\bid="${e.key}"`).test(html);

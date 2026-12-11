@@ -427,11 +427,12 @@ for kind_name, src in (("values", values_src), ("selects", selects_src)):
             problems.append(f"{kind_name}: '{key}' has no def: its reset button can never appear")
 
 # The backup/statistics panels (their own top-level window, not the expert menu,
-# see NOT_IN_EXPERT above) reuse rowResetBtn()/resetOneExpertValue() through numRow()
+# see NOT_IN_EXPERT above) reuse rowResetBtn()/resetOneExpertValue() through retStepper()
 # and the hand-rolled backupIntervalH select, rather than a second implementation.
-numrow_body = block("function numRow(", "{", "}")
-if 'rowResetBtn("values"' not in numrow_body:
-    problems.append('reset: numRow() does not call rowResetBtn("values", ...)')
+stepper_body = SRC[SRC.index("function retStepper("):]
+stepper_body = stepper_body[:stepper_body.index("\nexport function")]
+if 'rowResetBtn("values"' not in stepper_body:
+    problems.append('reset: retStepper() does not call rowResetBtn("values", ...)')
 backup_panel_body = block("async function renderBackupPanel", "{", "}")
 if 'rowResetBtn("selects", "backupIntervalH"' not in backup_panel_body:
     problems.append("reset: renderBackupPanel() does not wire a reset button for backupIntervalH")

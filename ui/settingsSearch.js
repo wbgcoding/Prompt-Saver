@@ -48,10 +48,10 @@ export const SETTINGS_DIRECTORY = [
   { key: "backup-interval", area: "backup", label: "valBackupInterval", gate: "autoBackup" },
   { key: "backup-gfs", area: "backup", label: "flagBackupGfs", tip: "tipBackupGfs" },
   { key: "backup-keep", area: "backup", label: "valBackupKeep" },
-  { key: "backup-daily", area: "backup", label: "valBackupDaily" },
-  { key: "backup-weekly", area: "backup", label: "valBackupWeekly" },
-  { key: "backup-monthly", area: "backup", label: "valBackupMonthly" },
-  { key: "backup-yearly", area: "backup", label: "valBackupYearly" },
+  { key: "backup-daily", area: "backup", label: "valBackupDaily", gate: "backupGfs" },
+  { key: "backup-weekly", area: "backup", label: "valBackupWeekly", gate: "backupGfs" },
+  { key: "backup-monthly", area: "backup", label: "valBackupMonthly", gate: "backupGfs" },
+  { key: "backup-yearly", area: "backup", label: "valBackupYearly", gate: "backupGfs" },
   { key: "backup-password", area: "backup", label: "backupPasswordLabel" },
 ];
 

@@ -357,19 +357,6 @@ SECTION = """\
         if (!sc || !kp) out.errors.push('the backup settings lack the schedule or keep card');
         else if (window.innerWidth > 720 && Math.abs(sc.getBoundingClientRect().top - kp.getBoundingClientRect().top) > 1) out.errors.push('the schedule and keep cards are not side by side');
       }
-      // 46: a typed 0 in a min-0 number field (a GFS retention tier, "none") used to
-      // silently reset to the default via Number(raw) || def, since 0 is falsy.
-      {
-        const tierInput = document.querySelector('#backup-panel .backup-tier-grid input');
-        if (tierInput) {
-          tierInput.value = '0';
-          tierInput.dispatchEvent(new Event('change', { bubbles: true }));
-          await sleep(80);
-          if (tierInput.value !== '0') {
-            out.errors.push('typing 0 in a min-0 number field reset to ' + tierInput.value + ' instead of staying 0');
-          }
-        }
-      }
       // 65: opens the snapshot folder - must exist and never throw.
       const openFolderBtn = [...document.querySelectorAll('#backup-panel .ghost-btn')]
         .find(b => b.textContent === 'Open in Explorer');
@@ -428,46 +415,59 @@ SECTION = """\
       if (!pw || pw.type !== 'password' || pw.value !== '' || !/^•+$/.test(pw.placeholder)) {
         out.errors.push('a stored backup password is not shown as empty dots');
       }
-      // 25: a plain number field replaces the light/normal/heavy preset tiles;
-      // The "Keep daily, weekly, monthly and yearly backups" switch sits above it, greys the field out and
-      // activates the tier grid below. The panel re-renders on every change, so
-      // elements have to be looked up again after each one.
+      // The keep card: a stepper for the newest N, a switch for one backup per period with its
+      // tier steppers (built only while the switch is on), and one sentence that says what the
+      // current values keep and delete. The newest N stay active with the switch on: the
+      // backend always keeps them and adds the periods on top.
       const settle = async (fn) => { for (let i = 0; i < 60 && !fn(); i++) await sleep(50); return fn(); };
       const keepInput = () => document.querySelector('#backup-panel .backup-keep-row input[type=number]');
       const gfsSwitch = () => [...document.querySelectorAll('#backup-panel .switch-field')]
-        .find((l) => l.querySelector('span')?.textContent.trim() === 'Keep daily, weekly, monthly and yearly backups')
+        .find((l) => l.querySelector('span')?.textContent.trim() === 'Keep one per period')
         ?.querySelector('input[type=checkbox]');
       const tierNode = () => document.querySelector('#backup-panel .backup-tier-grid');
+      const summary = () => document.querySelector('#backup-panel .ret-summary')?.textContent || '';
       if (!keepInput() || !gfsSwitch()) {
-        out.errors.push('the backup panel is missing the retention field or the smart-retention switch');
+        out.errors.push('the backup panel is missing the retention field or the per-period switch');
       } else {
         if (keepInput().value !== '10') out.errors.push('backupKeep does not default to 10: ' + keepInput().value);
-        if (keepInput().disabled) out.errors.push('the retention field is disabled while smart retention is off');
-        if (!tierNode().classList.contains('is-parked')) out.errors.push('the tier grid is not parked while smart retention is off');
+        if (keepInput().disabled) out.errors.push('the retention field is disabled while the per-period switch is off');
+        if (tierNode()) out.errors.push('the tier steppers are shown while the per-period switch is off');
+        if (!summary().includes('up to 10')) out.errors.push('the summary does not state the 10 newest backups: ' + summary());
         keepInput().value = '15';
         keepInput().dispatchEvent(new Event('change', { bubbles: true }));
         await sleep(200);
         if (keepInput().value !== '15') out.errors.push('the retention field did not accept 15');
-        let seenNode = tierNode();
+        if (!summary().includes('up to 15')) out.errors.push('the summary did not follow the new count: ' + summary());
         gfsSwitch().click();
-        await settle(() => tierNode() !== seenNode);
-        if (!await settle(() => !tierNode()?.classList.contains('is-parked'))) {
-          out.errors.push('turning on smart retention did not unpark the tier grid');
+        if (!await settle(() => tierNode())) {
+          out.errors.push('turning on the per-period switch did not show the tier steppers');
+        } else {
+          if (tierNode().querySelectorAll('input[type=number]').length !== 4) {
+            out.errors.push('the per-period switch does not show 4 tier steppers');
+          }
+          if (!/plus one per period for the last 3 days, 4 weeks, 6 months,? and 1 year/.test(summary())) {
+            out.errors.push('the summary does not list the four default tiers: ' + summary());
+          }
+          // 46: a typed 0 in a min-0 stepper (a tier, "none") used to silently reset to the
+          // default via Number(raw) || def, since 0 is falsy.
+          const tierInput = tierNode().querySelector('input[type=number]');
+          tierInput.value = '0';
+          tierInput.dispatchEvent(new Event('change', { bubbles: true }));
+          await sleep(80);
+          if (tierInput.value !== '0') {
+            out.errors.push('typing 0 in a min-0 number field reset to ' + tierInput.value + ' instead of staying 0');
+          }
+          if (/3 days/.test(summary())) out.errors.push('the summary still names a tier set to 0: ' + summary());
         }
-        if (document.querySelectorAll('#backup-panel .backup-tier-grid .modal-input').length !== 4) {
-          out.errors.push('smart retention does not show 4 tier fields');
+        if (keepInput().disabled || keepInput().closest('.backup-keep-row').classList.contains('is-disabled')) {
+          out.errors.push('the retention field is greyed out while the per-period switch is on');
         }
-        if (!keepInput().disabled || !keepInput().closest('.backup-keep-row').classList.contains('is-disabled')) {
-          out.errors.push('the retention field did not grey out while smart retention is on');
-        }
-        seenNode = tierNode();
         gfsSwitch().click();
-        await settle(() => tierNode() !== seenNode);
-        if (!await settle(() => tierNode()?.classList.contains('is-parked'))) {
-          out.errors.push('turning off smart retention did not park the tier grid again');
+        if (!await settle(() => !tierNode())) {
+          out.errors.push('turning off the per-period switch did not remove the tier steppers');
         }
-        if (keepInput().disabled) out.errors.push('the retention field stayed disabled after turning smart retention off');
-        if (keepInput().value !== '15') out.errors.push('the retention value was lost while smart retention was on: ' + keepInput().value);
+        if (keepInput().disabled) out.errors.push('the retention field stayed disabled after turning the per-period switch off');
+        if (keepInput().value !== '15') out.errors.push('the retention value was lost while the per-period switch was on: ' + keepInput().value);
         // 99: a row that differs from its default (15 vs 10) gets a reset icon that
         // restores it and then disappears again -- reused from the main expert menu.
         const keepReset = () => {

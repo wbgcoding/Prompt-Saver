@@ -764,7 +764,7 @@ Moving from portable to installed, or back, is detected automatically and offere
 The backup manager creates encrypted, compressed snapshots of the entire library and settings.
 
 1. Open the Backup manager from Settings.
-2. Set automatic backups under Schedule and how many to keep under How many to keep, or create one manually.
+2. Set automatic backups under Schedule and how many to keep under Keep backups, or create one manually.
 3. The overview shows the newest and next backup, their count and size, plus Back up now, Open in Explorer, Export backup and Import backup.
 4. Under Windows account, "Back up for another PC" saves a password-protected file for a Windows reinstall or another PC.
 5. Restore from the snapshot list, choosing data only, settings only, or both.
@@ -1639,7 +1639,7 @@ Ein Wechsel von portabel zu installiert, oder zurück, wird automatisch erkannt 
 Das Fenster „Sicherungen“ erstellt verschlüsselte, komprimierte Snapshots der gesamten Bibliothek und Einstellungen.
 
 1. „Sicherungen“ in den Einstellungen öffnen.
-2. Automatische Sicherungen unter „Zeitplan“ einstellen und unter „Wie viele behalten“ die Anzahl festlegen, oder manuell eine erstellen.
+2. Automatische Sicherungen unter „Zeitplan“ einstellen und unter „Sicherungen behalten“ die Anzahl festlegen, oder manuell eine erstellen.
 3. Der Überblick zeigt neueste und nächste Sicherung, Anzahl und Größe, dazu Erstellen, Ordner öffnen, in Datei speichern und aus Datei importieren.
 4. Aus der Snapshot-Liste wiederherstellen und dabei nur Daten, nur Einstellungen oder beides wählen.
 5. Unter „Windows-Konto“ speichert „Für anderen PC sichern“ eine passwortgeschützte Datei für eine Windows-Neuinstallation oder einen anderen PC.

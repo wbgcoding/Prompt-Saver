@@ -687,7 +687,7 @@ export const HELP_EN = [
     whatItIs: "The backup manager creates encrypted, compressed snapshots of the entire library and settings.",
     howTo: [
       "Open the Backup manager from Settings.",
-      "Set automatic backups under Schedule and how many to keep under How many to keep, or create one manually.",
+      "Set automatic backups under Schedule and how many to keep under Keep backups, or create one manually.",
       "The overview shows the newest and next backup, their count and size, plus Back up now, Open in Explorer, Export backup and Import backup.",
       "Under Windows account, \"Back up for another PC\" saves a password-protected file for a Windows reinstall or another PC.",
       "Restore from the snapshot list, choosing data only, settings only, or both.",

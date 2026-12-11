@@ -1,9 +1,7 @@
 // Statistics, duplicate finder, compare view, trash, error log.
 import { $, adoptRestored, assignLibraryTab, assignPrompts, assignSettings, errToast, EXPERT_ACTIONS, flag, hideToast, invoke, LANG, libraryEl, optFlag, prompts, rememberOpener, settings, settingsEl, stateFlag, t, toast, txt, undoToast, val } from "./core.js";
-import { EXPERT_VALUES } from "./expertConfig.js";
 import { renderExpert, showSettingsPage } from "./expertMenu.js";
 import { applyFlags, applyValues } from "./expertMenuRegistry.js";
-import { rowResetBtn } from "./expertMenuRows.js";
 import { jumpToExpertSetting } from "./expertMenuControls.js";
 import { loadPalette, refreshColorUI } from "./theme.js";
 import { attachSelectPicker } from "./selectpop.js";
@@ -43,37 +41,6 @@ export function collapsibleHead(labelText, contentEl, stateKey, defaultOpen = tr
   });
   return h;
 }
-// Label + bounded number field. Clearing the field means "back to the default", committed
-// on blur so an empty field mid-typing is left alone. `after` redraws the caller's panel
-// once a reset restores the default.
-export function numRow(labelKey, key, min, max, onSet, extraClass, after) {
-  const l = document.createElement("label");
-  l.className = "field backup-set-row" + (extraClass ? " " + extraClass : "");
-  const s = document.createElement("span"); s.textContent = t(labelKey);
-  const i = document.createElement("input");
-  i.type = "number"; i.min = min; i.max = max; i.className = "modal-input"; i.value = String(val(key));
-  const def = EXPERT_VALUES[key]?.def ?? min;
-  const commit = async (raw) => {
-    // Only an empty or non-numeric entry falls back to the default: a typed 0 is valid (a
-    // GFS retention tier min 0 = "none").
-    const n = Number(raw);
-    const v = raw === "" || !Number.isFinite(n) ? def : Math.max(min, Math.min(max, n));
-    i.value = String(v);
-    // The clear-X wipes the field programmatically, so only an `input` event
-    // brings it back once the default has been written into the field again.
-    i.dispatchEvent(new Event("input", { bubbles: true }));
-    await onSet(v);
-  };
-  i.addEventListener("change", () => commit(i.value.trim()));
-  i.addEventListener("blur", () => { if (i.value.trim() === "") commit(""); });
-  const right = document.createElement("span"); right.className = "numrow-right";
-  const resetBtn = rowResetBtn("values", key, after);
-  if (resetBtn) right.append(resetBtn);
-  right.append(i);
-  l.append(s, right);
-  return l;
-}
-
 // Shared with the backup list's per-prompt type chip: one classifier's worth of i18n
 // keys.
 export const PROMPT_TYPE_LABELS = { text: "statTypeText", image: "filterImage", video: "filterVideo", pdf: "filterPdf", file: "filterFile" };
