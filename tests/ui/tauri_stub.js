@@ -1013,6 +1013,7 @@ const RESULTS = {
     return { current: q.current, queued: [...q.queued] };
   },
   cancel_whisper_download: ({ model } = {}) => {
+    if (window.__WHISPER_CANCEL_FAIL__) throw "cancel-failed";
     const q = whisperQueue();
     if (model) q.queued = q.queued.filter((id) => id !== model);
     else q.queued = [];

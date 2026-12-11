@@ -461,7 +461,11 @@ function cancelDownload(id) {
     cancelling = true;
     paintProgress();
   }
-  invoke("cancel_whisper_download", id ? { model: id } : {}).then(setQueue).catch(() => {});
+  // A failed cancel sends no queue event, so the button would stay disabled for good.
+  invoke("cancel_whisper_download", id ? { model: id } : {}).then(setQueue).catch(() => {
+    cancelling = false;
+    paintProgress();
+  });
 }
 
 // Takes the line the backend reports and redraws the cards while the window is open.
