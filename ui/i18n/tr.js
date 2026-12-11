@@ -250,6 +250,8 @@ export default {
     whisperCancelAll: "Tümünü iptal et",
     whisperDownloadAll: "Tümünü indir ({size})",
     whisperAddCustom: "Kendi modelini ekle…",
+    whisperOpenFolder: "Depolama klasörünü aç",
+    errWhisperFolderOpenFailed: "Model klasörü açılamadı. Yerel uygulama verileri klasörüne erişebildiğinizi kontrol edin ve yeniden deneyin.",
     whisperConsentAllTitle: "Tüm Whisper modelleri indirilsin mi?",
     whisperConsentAllBody: "{n} model ({size}) Hugging Face'ten bir kez indirilir ve bu bilgisayara kaydedilir. Sonrasında tanıma tamamen çevrimdışı çalışır ve hiçbir şey bilgisayarından çıkmaz.",
     whisperCustomSub: "Kendi modelin · {size}",

@@ -227,6 +227,7 @@ function renderActions() {
   }
   if (queue.current || queue.queued.length) bar.appendChild(button(t("whisperCancelAll"), () => cancelDownload("")));
   bar.appendChild(button(t("whisperAddCustom"), addCustom, { disabled: picking }));
+  bar.appendChild(button(t("whisperOpenFolder"), () => invoke("open_whisper_folder").catch((e) => errToast(e))));
 }
 
 // The model's display name: a built-in one reads from its label, an own one is its file name.
@@ -563,6 +564,10 @@ export function wireWhisperModels() {
     if (e.payload) toast(t(e.payload));
     if (!$("whisper-models-modal").classList.contains("hidden")) refreshModels();
     else catalog = null;
+  });
+  // A model file deleted or copied in by hand while the window was in the background shows up on return.
+  window.addEventListener("focus", () => {
+    if (!$("whisper-models-modal").classList.contains("hidden")) refreshModels();
   });
   listen("whisper-queue", (e) => setQueue(e.payload));
   listen("whisper-download-progress", (e) => {

@@ -250,6 +250,8 @@ export default {
     whisperCancelAll: "Cancelar tudo",
     whisperDownloadAll: "Baixar todos ({size})",
     whisperAddCustom: "Adicionar seu próprio modelo…",
+    whisperOpenFolder: "Abrir pasta de armazenamento",
+    errWhisperFolderOpenFailed: "Não foi possível abrir a pasta dos modelos. Verifique se tem acesso à pasta local de dados das aplicações e tente novamente.",
     whisperConsentAllTitle: "Baixar todos os modelos do Whisper?",
     whisperConsentAllBody: "{n} modelos ({size}) são baixados uma única vez do Hugging Face e salvos neste PC. Depois disso, o reconhecimento funciona totalmente offline e nada sai do seu PC.",
     whisperCustomSub: "Modelo próprio · {size}",

@@ -250,6 +250,8 @@ export default {
     whisperCancelAll: "すべてキャンセル",
     whisperDownloadAll: "すべてダウンロード（{size}）",
     whisperAddCustom: "自分のモデルを追加…",
+    whisperOpenFolder: "保存先フォルダーを開く",
+    errWhisperFolderOpenFailed: "モデルのフォルダーを開けませんでした。ローカルのアプリデータフォルダーにアクセスできることを確認してから、もう一度お試しください。",
     whisperConsentAllTitle: "すべての Whisper モデルをダウンロードしますか？",
     whisperConsentAllBody: "{n} 個のモデル（{size}）を Hugging Face から一度だけダウンロードし、この PC に保存します。その後の認識は完全にオフラインで動作し、何もこの PC の外に送られません。",
     whisperCustomSub: "自分のモデル · {size}",

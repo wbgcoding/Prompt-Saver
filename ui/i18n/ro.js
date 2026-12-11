@@ -250,6 +250,8 @@ export default {
     whisperCancelAll: "Anulează tot",
     whisperDownloadAll: "Descarcă tot ({size})",
     whisperAddCustom: "Adaugă propriul model…",
+    whisperOpenFolder: "Deschide folderul de stocare",
+    errWhisperFolderOpenFailed: "Folderul cu modele nu a putut fi deschis. Verifică dacă ai acces la folderul local cu datele aplicațiilor și încearcă din nou.",
     whisperConsentAllTitle: "Descarci toate modelele Whisper?",
     whisperConsentAllBody: "{n} modele ({size}) se descarcă o singură dată de pe Hugging Face și se salvează pe acest PC. După aceea, recunoașterea rulează complet offline și nimic nu părăsește PC-ul tău.",
     whisperCustomSub: "Model propriu · {size}",

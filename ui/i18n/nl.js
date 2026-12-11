@@ -250,6 +250,8 @@ export default {
     whisperCancelAll: "Alles annuleren",
     whisperDownloadAll: "Alles downloaden ({size})",
     whisperAddCustom: "Eigen model toevoegen…",
+    whisperOpenFolder: "Opslagmap openen",
+    errWhisperFolderOpenFailed: "De modelmap kon niet worden geopend. Controleer of je toegang hebt tot je lokale app-gegevensmap en probeer het opnieuw.",
     whisperConsentAllTitle: "Alle Whisper-modellen downloaden?",
     whisperConsentAllBody: "{n} modellen ({size}) worden eenmalig van Hugging Face gedownload en op deze pc opgeslagen. Daarna werkt de herkenning volledig offline en verlaat niets je pc.",
     whisperCustomSub: "Eigen model · {size}",

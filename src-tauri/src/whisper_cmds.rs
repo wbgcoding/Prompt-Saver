@@ -142,6 +142,23 @@ pub(crate) fn delete_whisper_model(model: String) -> Result<(), String> {
     delete_model_in(&dir, m, &WHISPER_ACTIVE_MODEL)
 }
 
+// Hands the user to the folder that holds the downloaded models, so a file can be copied out or
+// removed by hand. The path is always the app's own `whisper_dir()`, never taken from the
+// frontend; `explorer` gets exactly one argument, no shell involved.
+pub(crate) const WHISPER_ERR_FOLDER_OPEN: &str = "whisper-folder-open-failed";
+
+#[tauri::command(async)]
+pub(crate) fn open_whisper_folder() -> Result<(), String> {
+    let fail = |e: String| {
+        append_crash_log(&format!("model folder could not be opened: {e}"));
+        WHISPER_ERR_FOLDER_OPEN.to_string()
+    };
+    let dir = whisper_dir().ok_or_else(|| fail("no per-user folder".to_string()))?;
+    fs::create_dir_all(&dir)
+        .and_then(|_| std::process::Command::new(crate::webview2::windows_dir_exe("explorer.exe")).arg(&dir).spawn().map(|_| ()))
+        .map_err(|e| fail(e.to_string()))
+}
+
 // ---------- Test hooks ----------
 
 // Two commands exist only for the automated tests: they act when the process was started with

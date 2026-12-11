@@ -250,6 +250,8 @@ export default {
     whisperCancelAll: "全部取消",
     whisperDownloadAll: "全部下载（{size}）",
     whisperAddCustom: "添加自己的模型…",
+    whisperOpenFolder: "打开存储文件夹",
+    errWhisperFolderOpenFailed: "无法打开模型文件夹。请检查你是否有权访问本地应用数据文件夹，然后重试。",
     whisperConsentAllTitle: "下载所有 Whisper 模型？",
     whisperConsentAllBody: "{n} 个模型（{size}）会从 Hugging Face 一次性下载并保存在此电脑上。之后识别完全离线运行，任何内容都不会离开你的电脑。",
     whisperCustomSub: "自有模型 · {size}",

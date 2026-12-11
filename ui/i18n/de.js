@@ -228,6 +228,8 @@ export default {
     whisperCancelAll: "Alle abbrechen",
     whisperDownloadAll: "Alle herunterladen ({size})",
     whisperAddCustom: "Eigenes Modell hinzufügen…",
+    whisperOpenFolder: "Speicherort öffnen",
+    errWhisperFolderOpenFailed: "Der Modellordner konnte nicht geöffnet werden. Überprüfe, ob du auf deinen lokalen App-Datenordner zugreifen kannst, und versuche es erneut.",
     whisperConsentAllTitle: "Alle Whisper-Modelle herunterladen?",
     whisperConsentAllBody: "{n} Modelle ({size}) werden einmalig von Hugging Face heruntergeladen und auf diesem PC gespeichert. Danach läuft die Erkennung komplett offline, nichts verlässt deinen PC.",
     whisperCustomSub: "Eigenes Modell · {size}",
