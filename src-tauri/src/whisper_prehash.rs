@@ -100,6 +100,17 @@ pub(crate) fn cancel() {
     GENERATION.fetch_add(1, Ordering::SeqCst);
 }
 
+// Gives up the background pass when it is reading `path` right now (the file is about to be
+// deleted); a pass on another file goes on. True when it was cancelled, and the caller then
+// schedules the check again for what is left.
+pub(crate) fn cancel_for(path: &Path) -> bool {
+    let running = CURRENT.lock().unwrap_or_else(|e| e.into_inner()).iter().any(|p| p.path == path);
+    if running {
+        cancel();
+    }
+    running
+}
+
 // Waits `delay` in short steps; false when `stopped` says to give up.
 fn pause(delay: Duration, stopped: &dyn Fn() -> bool) -> bool {
     let mut left = delay;
