@@ -1,6 +1,6 @@
 use crate::whisper::{can_skip_hash, FileStamp};
 use crate::whisper_gpu::{
-    adapters, await_inference, candidates, rank_adapters, ready_timeout, required_bytes, wait_for_exit, wait_ready, warm_timeout, Adapter,
+    adapters, await_inference, candidates, load_phase, LoadPhase, rank_adapters, ready_timeout, required_bytes, wait_for_exit, wait_ready, warm_timeout, Adapter,
     FailedWorkers, InferenceError, PoolKey, MAX_GPU_FAILURES, Reply, Request, ShownNotices, Unavailable, WorkerKey,
 };
 use std::io;
@@ -437,4 +437,19 @@ fn whisper_gpu_a_worker_started_without_the_voice_file_is_not_reused_once_it_is_
     pool.put(key(false), 7, Instant::now());
     assert_eq!(pool.take(&key(true)), None, "the worker has no voice filter and would skip it");
     assert_eq!(pool.take(&key(false)), Some(7));
+}
+
+#[test]
+fn whisper_gpu_the_bar_warms_only_once_the_model_file_is_read_after_the_voice_file() {
+    const VAD: u64 = 885_098;
+    assert_eq!(load_phase(0, MODEL, VAD), LoadPhase::Reading(0));
+    // The voice file's bytes are not model bytes: the whole model is not read at MODEL bytes in all.
+    assert_eq!(load_phase(MODEL, MODEL, VAD), LoadPhase::Reading(MODEL - VAD));
+    assert_eq!(load_phase(MODEL + VAD - 1, MODEL, VAD), LoadPhase::Reading(MODEL - 1));
+    assert_eq!(load_phase(MODEL + VAD, MODEL, VAD), LoadPhase::Warming);
+    // Without the voice file the model alone counts.
+    assert_eq!(load_phase(MODEL - 1, MODEL, 0), LoadPhase::Reading(MODEL - 1));
+    assert_eq!(load_phase(MODEL, MODEL, 0), LoadPhase::Warming);
+    // Fewer bytes read than the voice file is size (a counter hiccup) never underflows.
+    assert_eq!(load_phase(10, MODEL, VAD), LoadPhase::Reading(0));
 }

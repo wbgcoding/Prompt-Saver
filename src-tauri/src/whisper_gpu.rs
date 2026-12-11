@@ -66,6 +66,25 @@ pub(crate) fn ready_timeout(model_bytes: u64) -> std::time::Duration {
     std::time::Duration::from_millis(millis as u64)
 }
 
+// Where a starting worker is, judged by the bytes it has read in all: the voice file goes first
+// (its hash is always taken), the model file after it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum LoadPhase {
+    // Bytes of the model file read so far.
+    Reading(u64),
+    // The model file is read through; the trial passes run.
+    Warming,
+}
+
+pub(crate) fn load_phase(read: u64, model_bytes: u64, vad_bytes: u64) -> LoadPhase {
+    let model_read = read.saturating_sub(vad_bytes);
+    if model_read >= model_bytes {
+        LoadPhase::Warming
+    } else {
+        LoadPhase::Reading(model_read)
+    }
+}
+
 // How long the trial passes after the load may take; counted from the moment the load is over.
 pub(crate) fn warm_timeout() -> std::time::Duration {
     std::time::Duration::from_secs(WARM_SECS)
@@ -402,6 +421,7 @@ mod worker {
                     let mut any_failed = false;
                     let stamp = verified_stamp(dir, model);
                     let vad = vad_downloaded(dir);
+                    let vad_bytes = if vad { crate::whisper::WHISPER_VAD.bytes } else { 0 };
                     let usable: Vec<(Adapter, PoolKey)> = ranked
                         .into_iter()
                         .map(|adapter| {
@@ -420,7 +440,7 @@ mod worker {
                         let reused = POOL.take(&pool_key).and_then(GpuWorker::reuse);
                         let started = match reused {
                             Some(worker) => Ok(worker),
-                            None => GpuWorker::start(key, model.asset.bytes, stamp, progress),
+                            None => GpuWorker::start(key, model.asset.bytes, vad_bytes, stamp, progress),
                         };
                         match started {
                             Ok(worker) => {
@@ -858,7 +878,13 @@ mod worker {
     }
 
     impl GpuWorker {
-        fn start(key: WorkerKey, model_bytes: u64, trusted: Option<FileStamp>, progress: &LoadReporter) -> io::Result<Self> {
+        fn start(
+            key: WorkerKey,
+            model_bytes: u64,
+            vad_bytes: u64,
+            trusted: Option<FileStamp>,
+            progress: &LoadReporter,
+        ) -> io::Result<Self> {
             let (child, job, stdin, stdout) = spawn_worker(key, trusted)?;
             let (send, replies) = mpsc::channel();
             let (requests, outgoing) = mpsc::sync_channel(2);
@@ -892,17 +918,18 @@ mod worker {
                     }
                     let _ = send.send(Reply::Failed);
                 })?;
-            // The worker reads the model file once from front to back; what it has read says how far the
-            // load is. Once the whole file is read it runs its trial passes before it reports ready.
+            // The worker reads the voice file (when there is one) and then the model file once from
+            // front to back; what it has read says how far the load is. Once the whole model file is
+            // read it runs its trial passes before it reports ready.
             let mut loaded_at: Option<Instant> = None;
             wait_ready(&worker.replies, key.luid, ready_timeout(model_bytes), warm_timeout(), &mut || {
                 let read = worker.child.as_ref().and_then(|child| process_read_bytes(Some(child.handle())));
-                match read {
-                    Some(read) if read >= model_bytes => {
+                match read.map(|read| load_phase(read, model_bytes, vad_bytes)) {
+                    Some(LoadPhase::Warming) => {
                         progress.warming(loaded_at.get_or_insert_with(Instant::now).elapsed());
                         true
                     }
-                    Some(read) => {
+                    Some(LoadPhase::Reading(read)) => {
                         progress.read_so_far(read, model_bytes);
                         false
                     }
