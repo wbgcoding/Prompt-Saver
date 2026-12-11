@@ -46,6 +46,7 @@ impl<K, W> WorkerPool<K, W> {
 
     // The session is over and its worker is still good: it waits here. True when the caller has
     // to start the release timer.
+    #[cfg(test)]
     pub(crate) fn put(&self, key: K, worker: W, now: Instant) -> bool {
         self.put_while(key, worker, now, || true)
     }

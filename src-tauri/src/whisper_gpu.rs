@@ -236,8 +236,10 @@ pub(crate) fn session_may_pool(began: u64, now: u64) -> bool {
 
 pub(crate) use worker::{
     build_engine, catalog_adapter, pooled_model, release_pool, release_pooled_model, run_worker_if_requested,
-    setting_flag_written, setting_text_written, settings_epoch,
+    setting_flag_written, setting_text_written,
 };
+#[cfg(test)]
+pub(crate) use worker::settings_epoch;
 #[cfg(test)]
 pub(crate) use worker::{rig_engine, rig_release};
 #[cfg(test)]

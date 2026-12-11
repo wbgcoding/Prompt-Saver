@@ -638,6 +638,7 @@ pub(crate) fn verified_stamp(dir: &Path, model: &WhisperModel) -> Option<FileSta
 // The checks before the engine opens a model and the voice-activity file. A file that no longer
 // matches its pin is removed, so the models window offers the download again, and the load is
 // refused with the damaged-model code, the same one a failed load of a bad file ends in.
+#[cfg(test)]
 pub(crate) fn verify_engine_files(dir: &Path, model: &WhisperModel) -> Result<(), String> {
     verify_engine_files_trusting(dir, model, None)
 }
