@@ -201,9 +201,15 @@ pub(crate) fn flag_setting_frees_worker(key: &str, enabled: bool) -> bool {
     key == SETTING && !enabled
 }
 
+// Whether the worker of a session that began at settings epoch `began` may wait for the next one:
+// only when no setting that frees workers was written since (`now` is the epoch at the end).
+pub(crate) fn session_may_pool(began: u64, now: u64) -> bool {
+    began == now
+}
+
 pub(crate) use worker::{
     build_engine, catalog_adapter, pooled_model, release_pool, release_pooled_model, run_worker_if_requested,
-    setting_flag_written, setting_text_written,
+    setting_flag_written, setting_text_written, settings_epoch,
 };
 #[cfg(test)]
 pub(crate) use worker::{await_inference, wait_for_exit, wait_ready, InferenceError, Reply, Request};
@@ -224,7 +230,7 @@ mod worker {
     use std::os::windows::ffi::OsStrExt;
     use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
     use std::path::{Path, PathBuf};
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
     use std::sync::{mpsc, Arc, LazyLock, Mutex, OnceLock};
     use std::time::{Duration, Instant};
     use tauri::{AppHandle, Emitter};
@@ -281,14 +287,31 @@ mod worker {
         POOL.held_key().map(|key| key.worker.model)
     }
 
-    // A text setting was written: frees the idle worker when it no longer fits the settings.
+    // Counts the settings changes that can make a worker unfit; a session that began under an older
+    // number does not hand its worker to the pool when it ends.
+    static SETTINGS_EPOCH: AtomicU64 = AtomicU64::new(0);
+
+    pub(crate) fn settings_epoch() -> u64 {
+        SETTINGS_EPOCH.load(Ordering::SeqCst)
+    }
+
+    // A text setting was written: frees the idle worker when it no longer fits the settings, and
+    // keeps the worker of a running session from being pooled when it ends. The number moves
+    // first, so a session that ends right now sees it under the pool lock.
     pub(crate) fn setting_text_written(key: &str, value: &str) {
+        // Which model a running session holds is not known here: any other choice than "the
+        // recommended one" counts as a change.
+        if text_setting_frees_worker(key, value, "") {
+            SETTINGS_EPOCH.fetch_add(1, Ordering::SeqCst);
+        }
         POOL.remove_if(|held| text_setting_frees_worker(key, value, held.worker.model));
     }
 
-    // A flag was written: frees the idle worker when the card was switched off.
+    // A flag was written: frees the idle worker when the card was switched off, and keeps the
+    // worker of a running session from being pooled when it ends.
     pub(crate) fn setting_flag_written(key: &str, enabled: bool) {
         if flag_setting_frees_worker(key, enabled) {
+            SETTINGS_EPOCH.fetch_add(1, Ordering::SeqCst);
             release_pool();
         }
     }
@@ -353,6 +376,7 @@ mod worker {
         use_gpu: GpuChoice,
         progress: &LoadReporter,
     ) -> Result<Box<dyn Transcribe + Send>, String> {
+        let epoch = settings_epoch();
         if !use_gpu.uses_gpu() {
             release_pool();
         }
@@ -395,6 +419,7 @@ mod worker {
                                     model,
                                     key,
                                     stamp,
+                                    epoch,
                                     dir: dir.to_owned(),
                                     abort,
                                 }));
@@ -428,6 +453,8 @@ mod worker {
         model: &'static WhisperModel,
         key: WorkerKey,
         stamp: Option<FileStamp>,
+        // The settings epoch when the session began.
+        epoch: u64,
         dir: PathBuf,
         abort: Arc<AtomicBool>,
     }
@@ -473,7 +500,9 @@ mod worker {
             } else if worker.is_reusable() {
                 clear_failures(self.key);
                 // The model stays loaded for the next session; the worker is freed after MODEL_KEEP.
-                if POOL.put(PoolKey { worker: self.key, stamp: self.stamp }, worker, Instant::now()) {
+                // A card, engine or model switched during the session means it is not wanted.
+                let key = PoolKey { worker: self.key, stamp: self.stamp };
+                if POOL.put_while(key, worker, Instant::now(), || session_may_pool(self.epoch, settings_epoch())) {
                     POOL.spawn_sweeper(MODEL_KEEP);
                 }
             }

@@ -111,3 +111,15 @@ fn the_release_timer_really_frees_an_idle_worker() {
     assert_eq!(freed(&gone), 1);
     assert_eq!(pool.held_key(), None);
 }
+
+#[test]
+fn a_worker_that_is_no_longer_wanted_is_freed_instead_of_kept() {
+    let pool: WorkerPool<&str, Fake> = WorkerPool::new();
+    let gone = Arc::new(AtomicUsize::new(0));
+    assert!(!pool.put_while("m", fake(&gone), Instant::now(), || false), "nothing kept, so no timer");
+    assert_eq!(freed(&gone), 1, "an unwanted worker goes at once");
+    assert_eq!(pool.held_key(), None);
+    assert!(pool.put_while("m", fake(&gone), Instant::now(), || true), "a wanted one is kept like put");
+    assert_eq!(freed(&gone), 1);
+    assert_eq!(pool.held_key(), Some("m"));
+}

@@ -377,3 +377,25 @@ fn whisper_gpu_new_session_message_travels_the_pipe() {
     let line = serde_json::to_string(&Request::Reset).unwrap();
     assert!(matches!(serde_json::from_str::<Request>(&line), Ok(Request::Reset)));
 }
+
+#[test]
+fn whisper_gpu_a_setting_written_during_a_session_keeps_its_worker_out_of_the_pool() {
+    use crate::whisper_gpu::{session_may_pool, setting_flag_written, setting_text_written, settings_epoch};
+    let began = settings_epoch();
+    assert!(session_may_pool(began, began));
+    // Settings that free no worker leave the epoch alone for this session's purposes: the epoch
+    // only ever goes up, so a later one is simply "changed".
+    setting_text_written("copyFont", "mono");
+    setting_flag_written("whisperGpu", true);
+    setting_flag_written("voice", false);
+    let unrelated = settings_epoch();
+    setting_flag_written("whisperGpu", false);
+    assert!(settings_epoch() > unrelated, "switching the card off must count");
+    assert!(!session_may_pool(unrelated, settings_epoch()));
+    let before = settings_epoch();
+    setting_text_written("voiceEngine", "browser");
+    assert!(settings_epoch() > before, "leaving the Whisper engine must count");
+    let before = settings_epoch();
+    setting_text_written("whisperModel", "large");
+    assert!(settings_epoch() > before, "choosing another model must count");
+}

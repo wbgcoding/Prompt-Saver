@@ -46,8 +46,21 @@ impl<K, W> WorkerPool<K, W> {
     // The session is over and its worker is still good: it waits here. True when the caller has
     // to start the release timer.
     pub(crate) fn put(&self, key: K, worker: W, now: Instant) -> bool {
+        self.put_while(key, worker, now, || true)
+    }
+
+    // As `put`, but `wanted` is asked under the pool lock and says whether the worker still fits
+    // the settings; when it does not, the worker is freed at once and nothing is kept. A writer
+    // that changes the answer first and then calls `remove_if` cannot miss a worker that is being
+    // put in at the same moment.
+    pub(crate) fn put_while(&self, key: K, worker: W, now: Instant, wanted: impl FnOnce() -> bool) -> bool {
         let (replaced, start_timer) = {
             let mut s = self.state();
+            if !wanted() {
+                drop(s);
+                drop(worker);
+                return false;
+            }
             let replaced = s.held.replace(Held { key, worker, idle_since: now });
             let start_timer = !s.sweeper;
             s.sweeper = true;
