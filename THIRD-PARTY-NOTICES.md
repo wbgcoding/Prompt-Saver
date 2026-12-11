@@ -122,7 +122,7 @@ This file is generated at build time from the real dependency manifests (`cargo 
 | regex | 1.13.2 | MIT OR Apache-2.0 |
 | regex-automata | 0.4.19 | MIT OR Apache-2.0 |
 | regex-syntax | 0.8.12 | MIT OR Apache-2.0 |
-| rfd | 0.17.2 | MIT |
+| rfd | 0.18.0 | MIT |
 | ring | 0.17.14 | Apache-2.0 AND ISC |
 | rusqlite | 0.43.0 | MIT |
 | rustls | 0.23.46 | Apache-2.0 OR ISC OR MIT |

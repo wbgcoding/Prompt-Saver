@@ -36,7 +36,7 @@ arboard = "=3.7.0"
 # Search reuses the Unicode data and regex engine already linked by the web stack.
 icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 regex = "=1.13.2"
-rfd = "=0.17.2"
+rfd = "=0.18.0"
 image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg", "webp", "bmp", "ico", "tiff", "tga", "gif"] }
 ureq = { version = "=3.5.2", default-features = false, features = ["rustls"] }
 # Verify the SHA-256 of a downloaded update against the hash published in the release.
