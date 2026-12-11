@@ -313,6 +313,14 @@ pub(crate) fn voice_shutdown(app: &AppHandle) {
     }
 }
 
+// Whether a dictation session is running right now (its microphone is open).
+pub(crate) fn voice_session_running(app: &AppHandle) -> bool {
+    app.try_state::<VoiceState>().is_some_and(|vs| {
+        let guard = vs.0.lock().unwrap_or_else(|e| e.into_inner());
+        guard.as_ref().is_some_and(|h| !h.ended.load(std::sync::atomic::Ordering::SeqCst))
+    })
+}
+
 // A start that is still preparing (claim bit set, no handle stored yet) cannot be signalled:
 // leave it a cancel flag that voice_start checks before it spawns the session.
 pub(crate) fn mark_pending_start_cancelled(claiming: &std::sync::atomic::AtomicBool, cancel: &std::sync::atomic::AtomicBool) {

@@ -824,6 +824,17 @@ export function caretPoint(el, index) {
 function voiceLandingIndex(el) {
   return txt("voiceInsert") === "end" ? el.value.length : (el.selectionStart ?? el.value.length);
 }
+// A desktop grab (screenshot, colour picker, recording picker) is under way while the app window stays
+// on screen: the dots must not be in the picture. The backend says when it starts and ends; the
+// time limit keeps a lost end message from silencing the dots for good.
+const GRAB_MAX_MS = 3000;
+let voiceDotGrabUntil = 0;
+const voiceDotGrabbing = () => Date.now() < voiceDotGrabUntil;
+export function setVoiceDotGrab(on) {
+  voiceDotGrabUntil = on ? Date.now() + GRAB_MAX_MS : 0;
+  if (on) hideVoiceDot();
+  else if (voiceDotWaiting > 0 && !voiceInterim) placeVoiceDot();
+}
 // The field whose placeholder the dots currently cover, so it can be given back on every way out.
 let voiceDotField = null;
 export function hideVoiceDot() {
@@ -838,7 +849,7 @@ export function hideVoiceDot() {
 // visible field (the hotkey buffer), or the spot scrolled out of it.
 export function placeVoiceDot() {
   const el = voiceTargetEl;
-  if (!el || !el.isConnected || el.classList.contains("hidden") || !el.getClientRects().length) { hideVoiceDot(); return; }
+  if (voiceDotGrabbing() || !el || !el.isConnected || el.classList.contains("hidden") || !el.getClientRects().length) { hideVoiceDot(); return; }
   const box = el.getBoundingClientRect();
   const pt = caretPoint(el, voiceLandingIndex(el));
   const x = box.left + el.clientLeft + pt.x - el.scrollLeft;
@@ -981,6 +992,7 @@ export function bindDictation() {
     insertVoiceText(processed, false);
     voicePhraseResolved();
   });
+  listen("capture-grab", (e) => setVoiceDotGrab(!!e.payload));
   // The dot follows its spot when the field scrolls or resizes, or the cursor moves.
   const refreshVoiceDot = () => { if (voiceDotEl) placeVoiceDot(); };
   window.addEventListener("resize", refreshVoiceDot);

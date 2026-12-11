@@ -450,6 +450,13 @@ def run(browser, tmp):
       const dy = (d3.getBoundingClientRect().top - input.getBoundingClientRect().top) + input.scrollTop - top1;
       if (Math.abs(dy - 2 * rowH) > 4) errs.push('bvd01: the dots are not two lines lower on the third line: ' + JSON.stringify([dy, rowH]));
     }
+    // A desktop grab (screenshot) while the window stays on screen: the dots are out of the picture, then back.
+    window.__FIRE__('capture-grab', true);
+    await sleep(60);
+    if (dot()) errs.push('bvd01: the dots show during a desktop grab');
+    window.__FIRE__('capture-grab', false);
+    await sleep(60);
+    if (!dot()) errs.push('bvd01: the dots do not return after the desktop grab');
     // 4. Two phrases waiting: the dot stays until the second one is in.
     window.__FIRE__('voice-phrase-end', { id: 1, token });
     await sleep(60);

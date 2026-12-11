@@ -147,6 +147,11 @@ pub(crate) async fn open_recorder_switch(
     begin_capture(app, state, preview, false, true).await
 }
 
+// The event that tells the main window a desktop grab is under way (true) or done (false), and the
+// pause that lets it repaint before the grab starts.
+const CAPTURE_GRAB_EVENT: &str = "capture-grab";
+const CAPTURE_GRAB_SETTLE_MS: u64 = 80;
+
 pub(crate) async fn begin_capture(
     app: AppHandle,
     state: State<'_, SnipState>,
@@ -230,9 +235,19 @@ pub(crate) async fn begin_capture(
     if !snip_session_current(gen) {
         return Ok(());
     }
+    // The dictation dots are drawn inside the main window. When screenshots of the app are
+    // allowed the window stays on screen, so the dots step aside for the grab and come back after.
+    let dots_aside = !hide_app && crate::voice_session_running(&app);
+    if dots_aside {
+        let _ = app.emit(CAPTURE_GRAB_EVENT, true);
+        tokio::time::sleep(std::time::Duration::from_millis(CAPTURE_GRAB_SETTLE_MS)).await;
+    }
     // The grab is a full virtual-desktop copy (tens of MB): it runs on a blocking worker so it
     // cannot stall the async runtime.
     let frozen = tauri::async_runtime::spawn_blocking(freeze_desktop).await.map_err(|e| e.to_string()).and_then(|r| r);
+    if dots_aside {
+        let _ = app.emit(CAPTURE_GRAB_EVENT, false);
+    }
     let (canvas, min_x, min_y) = match frozen {
         Ok(v) => v,
         Err(e) => {
