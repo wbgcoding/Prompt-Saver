@@ -239,6 +239,8 @@ pub(crate) use worker::{
     setting_flag_written, setting_text_written, settings_epoch,
 };
 #[cfg(test)]
+pub(crate) use worker::{rig_engine, rig_release};
+#[cfg(test)]
 pub(crate) use worker::{await_inference, wait_for_exit, wait_ready, InferenceError, PoolKey, Reply, Request};
 
 mod worker {
@@ -823,7 +825,15 @@ mod worker {
         startup.StartupInfo.hStdOutput = inherited[1];
         startup.StartupInfo.hStdError = inherited[2];
         startup.lpAttributeList = attributes.as_ptr();
-        let exe: Vec<u16> = std::env::current_exe()?.as_os_str().encode_wide().collect();
+        // The test binary cannot serve as the worker: the measuring rig names the app's own build.
+        #[cfg(test)]
+        let exe_path = match std::env::var_os("WHISPER_RIG_WORKER_EXE") {
+            Some(path) => PathBuf::from(path),
+            None => std::env::current_exe()?,
+        };
+        #[cfg(not(test))]
+        let exe_path = std::env::current_exe()?;
+        let exe: Vec<u16> = exe_path.as_os_str().encode_wide().collect();
         let mut tail = format!("\" {WORKER_ARG} {} {:016x}", key.model, u64::from_le_bytes(key.luid));
         if let Some(stamp) = trusted {
             tail.push(' ');
@@ -982,6 +992,93 @@ mod worker {
             // (the session's abort) leaves the answer on its way.
             self.outstanding = !(result.is_ok() || (result == Err(InferenceError::Cancelled) && !abort.load(Ordering::Relaxed)));
             result
+        }
+    }
+
+    // The measuring rig's stand-in for the pool: the worker of the last rig session.
+    #[cfg(test)]
+    static RIG_POOL: Mutex<Option<GpuWorker>> = Mutex::new(None);
+
+    // A live session's engine on a real worker without the app around it. A worker that comes back
+    // clean goes to RIG_POOL, so the next session reuses it the way the app's pool does.
+    #[cfg(test)]
+    pub(crate) struct RigEngine {
+        worker: Option<GpuWorker>,
+        abort: Arc<AtomicBool>,
+    }
+
+    // Returns the engine, the adapter's name, whether a kept worker was reused, and the time the start took.
+    #[cfg(test)]
+    pub(crate) fn rig_engine(
+        model: &'static WhisperModel,
+        dir: &Path,
+        abort: Arc<AtomicBool>,
+    ) -> Result<(RigEngine, String, bool, Duration), String> {
+        let began = Instant::now();
+        let size = std::fs::metadata(dir.join(model.asset.file)).map_err(|e| e.to_string())?.len();
+        let found = adapters().map_err(|e| e.to_string())?;
+        let adapter = candidates(&found, size)
+            .map_err(|reason| format!("{reason:?}"))?
+            .into_iter()
+            .next()
+            .ok_or("no adapter")?;
+        let key = WorkerKey { model: model.id, luid: adapter.luid };
+        let kept = RIG_POOL.lock().unwrap_or_else(|e| e.into_inner()).take().and_then(GpuWorker::reuse);
+        let reused = kept.is_some();
+        let worker = match kept {
+            Some(worker) => worker,
+            None => {
+                let vad_bytes = if vad_downloaded(dir) { crate::whisper::WHISPER_VAD.bytes } else { 0 };
+                let progress = LoadReporter::new(|_, _| {});
+                GpuWorker::start(key, model.asset.bytes, vad_bytes, verified_stamp(dir, model), &progress)
+                    .map_err(|e| e.to_string())?
+            }
+        };
+        Ok((RigEngine { worker: Some(worker), abort }, adapter.name, reused, began.elapsed()))
+    }
+
+    // Ends the worker the rig kept.
+    #[cfg(test)]
+    pub(crate) fn rig_release() {
+        drop(RIG_POOL.lock().unwrap_or_else(|e| e.into_inner()).take());
+    }
+
+    #[cfg(test)]
+    impl RigEngine {
+        fn run(&mut self, samples: &[f32], lang: Option<&str>, cancel: Option<&AtomicBool>) -> Result<String, String> {
+            let worker = self.worker.as_mut().ok_or("worker gone")?;
+            match worker.transcribe(samples, lang, &self.abort, cancel) {
+                Ok(text) => Ok(text),
+                Err(InferenceError::Cancelled) => Ok(String::new()),
+                Err(InferenceError::Failed) => Err("the worker failed".to_string()),
+            }
+        }
+    }
+
+    #[cfg(test)]
+    impl Transcribe for RigEngine {
+        fn transcribe(&mut self, samples: &[f32], lang: Option<&str>) -> Result<String, String> {
+            self.run(samples, lang, None)
+        }
+
+        fn transcribe_cancellable(
+            &mut self,
+            samples: &[f32],
+            lang: Option<&str>,
+            cancel: &Arc<AtomicBool>,
+        ) -> Result<String, String> {
+            self.run(samples, lang, Some(cancel))
+        }
+    }
+
+    #[cfg(test)]
+    impl Drop for RigEngine {
+        fn drop(&mut self) {
+            if let Some(mut worker) = self.worker.take() {
+                if worker.is_reusable() {
+                    *RIG_POOL.lock().unwrap_or_else(|e| e.into_inner()) = Some(worker);
+                }
+            }
         }
     }
 
