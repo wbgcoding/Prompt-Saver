@@ -354,6 +354,7 @@ export function pollLangInstall(kind, name) {
       if (stale) return;
       if (attempts >= MAX_LANG_INSTALL_POLLS) {
         delete st.installTimers[name];
+        delete st.installChain[name];
         st.installing.delete(name);
         st.installErrors[name] = t("ocrInstallResultTimeout");
         // The install may finish later and nobody reads its result then: refresh now, and poll
