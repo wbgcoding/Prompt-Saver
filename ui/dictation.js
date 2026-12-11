@@ -824,9 +824,13 @@ export function caretPoint(el, index) {
 function voiceLandingIndex(el) {
   return txt("voiceInsert") === "end" ? el.value.length : (el.selectionStart ?? el.value.length);
 }
+// The field whose placeholder the dots currently cover, so it can be given back on every way out.
+let voiceDotField = null;
 export function hideVoiceDot() {
   if (voiceDotEl) voiceDotEl.remove();
   voiceDotEl = null;
+  if (voiceDotField) voiceDotField.classList.remove("voice-dots-field");
+  voiceDotField = null;
 }
 // Puts the dots (making them if needed) exactly where the next typed character would appear:
 // same left edge and same baseline as the text, in the field's font a little smaller. They are
@@ -852,6 +856,11 @@ export function placeVoiceDot() {
     base.className = "voice-dot-base";
     voiceDotEl.append(size, base);
     document.body.appendChild(voiceDotEl);
+  }
+  if (voiceDotField !== el) {
+    if (voiceDotField) voiceDotField.classList.remove("voice-dots-field");
+    voiceDotField = el;
+    el.classList.add("voice-dots-field");
   }
   const cs = getComputedStyle(el);
   for (const p of ["fontFamily", "fontWeight", "fontStyle", "letterSpacing"]) voiceDotEl.style[p] = cs[p];

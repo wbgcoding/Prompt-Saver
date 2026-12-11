@@ -407,6 +407,11 @@ def run(browser, tmp):
     await sleep(100);
     const d1 = dot();
     if (!d1) errs.push('bvd01: no dot after the phrase end');
+    if (d1) {
+      // The field's grey hint steps aside while the dots stand in it.
+      const ph = getComputedStyle(input, '::placeholder');
+      if (!input.classList.contains('voice-dots-field') || !(ph.opacity === '0' || /transparent|, 0\)$/.test(ph.color))) errs.push('bvd01: the placeholder still shows under the dots: ' + ph.color + ' ' + ph.opacity);
+    }
     const cs = getComputedStyle(input);
     let top1 = 0;
     if (d1) {
@@ -430,6 +435,7 @@ def run(browser, tmp):
     window.__FIRE__('voice-text', { id: 1, token, text: 'hello' });
     await sleep(100);
     if (dot()) errs.push('bvd01: the dot stays after the text arrived');
+    if (input.classList.contains('voice-dots-field')) errs.push('bvd01: the placeholder stays hidden after the text arrived');
     window.__FIRE__('voice-stopped', { id: 1, token, reason: 'manual' });
     await sleep(100);
     // 3. Two lines in the field: the caret is on the third line, so the dot is two lines lower.
@@ -466,6 +472,7 @@ def run(browser, tmp):
     window.__FIRE__('voice-error', { id: 1, token, code: 'voice-failed' });
     await sleep(150);
     if (dot()) errs.push('bvd01: the dot stays after an error');
+    if (input.classList.contains('voice-dots-field')) errs.push('bvd01: the placeholder stays hidden after an error');
     await begin('');
     window.__FIRE__('voice-phrase-end', { id: 1, token });
     await sleep(60);

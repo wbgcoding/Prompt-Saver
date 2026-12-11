@@ -562,6 +562,8 @@ body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal).over
   color: var(--muted);
 }
 .voice-dot::after { content: "..."; animation: voice-dot-typing 1.2s steps(1, end) infinite; }
+/* The field's own hint text steps aside while the dots stand in the empty field. */
+.voice-dots-field::placeholder { color: transparent; opacity: 0; }
 .voice-dot-size { position: absolute; visibility: hidden; }
 .voice-dot-base { display: inline-block; width: 0; height: 0; }
 @keyframes voice-dot-typing {
