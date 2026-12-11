@@ -417,7 +417,13 @@ pub(crate) fn apply_flag_effects(app: &AppHandle, key: &str, enabled: bool) {
     }
     // Switching the graphics card off frees the worker that keeps a model loaded on it.
     #[cfg(feature = "whisper")]
-    crate::whisper_gpu::setting_flag_written(key, enabled);
+    {
+        crate::whisper_gpu::setting_flag_written(key, enabled);
+        // The background load follows the switch, the card switch and the dictation switch.
+        if crate::whisper_preload::flag_changes_load(key) {
+            crate::whisper_preload::reschedule(app, crate::whisper_prehash::SETTING_DELAY);
+        }
+    }
     // Turning either gate off must not leave a session silently running.
     #[cfg(windows)]
     if !enabled && (key == "rotatingPrompts" || key == "rotateAuto") {
@@ -580,25 +586,18 @@ pub(crate) fn set_ui_text(app: AppHandle, state: State<Db>, key: String, value: 
     let notify = text_write_notifies(&key);
     #[cfg(feature = "whisper")]
     let (written_key, written_value) = (key.clone(), value.clone());
-    #[cfg(feature = "whisper")]
-    let mut recheck = None;
     {
         let mut store = lock(&state);
         store.settings.ui_texts.insert(key, value);
         save_settings(&app, &store.settings);
-        #[cfg(feature = "whisper")]
-        if crate::whisper_prehash::setting_changes_pass(&written_key) {
-            let text = |k: &str| store.settings.ui_texts.get(k).cloned().unwrap_or_default();
-            recheck = Some((text("whisperModel"), text(crate::whisper_cmds::VOICE_ENGINE_KEY), store.settings.ui_flags.clone()));
-        }
     }
     // A model or engine change frees the worker that keeps the old model loaded and moves the
     // background file check to the newly chosen model.
     #[cfg(feature = "whisper")]
     {
         crate::whisper_gpu::setting_text_written(&written_key, &written_value);
-        if let Some((model, engine, flags)) = recheck {
-            crate::whisper_prehash::schedule(&model, &engine, &flags, crate::whisper_prehash::SETTING_DELAY);
+        if crate::whisper_prehash::setting_changes_pass(&written_key) {
+            crate::whisper_preload::reschedule(&app, crate::whisper_prehash::SETTING_DELAY);
         }
     }
     if notify {

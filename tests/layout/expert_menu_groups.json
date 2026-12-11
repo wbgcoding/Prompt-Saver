@@ -154,6 +154,7 @@
  "flags:voicePunct": "expGroupVoice",
  "flags:voiceSounds": "expGroupVoice",
  "flags:whisperGpu": "expGroupWhisper",
+ "flags:whisperPreload": "expGroupWhisper",
  "paths:dataDir": "expGroupSystem",
  "paths:recordingDir": "expGroupRecording",
  "paths:screenshotDir": "expGroupScreenshot",
@@ -204,5 +205,6 @@
  "values:trayRecentN": "expGroupTray",
  "values:videoVolume": "expGroupMedia",
  "values:voiceAutoStopSec": "expGroupVoice",
- "values:voiceMaxMin": "expGroupVoice"
+ "values:voiceMaxMin": "expGroupVoice",
+ "values:whisperKeepMin": "expGroupWhisper"
 }

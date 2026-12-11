@@ -34,6 +34,8 @@ Coming from 3.1.0: the installer now has the name `Prompt-Saver-Setup-3.2.0.exe`
 - **Backup folder** can be moved to another drive or a network share.
 - **Capture tools** can be switched off; while they are off, nothing of them is loaded.
 - **PDF previews** use the renderer built into Windows, which makes the app smaller.
+- **Whisper memory**: the speech model stays loaded for a time you choose (60 minutes by default) and can be loaded when the app starts, both in the expert menu under Voice input.
+- **Move the speech models**: "Change storage location…" in the Whisper models window moves all model files to another folder or drive, with a check of every copy, and "Restore default" moves them back.
 - **Dictation** on a new installation uses Whisper offline; the first click on the microphone opens the model download.
 - **Very large libraries** stay quick up to 100,000 prompts: faster start, search, saving and export.
 - **Chain copy** puts an empty line between the prompts.

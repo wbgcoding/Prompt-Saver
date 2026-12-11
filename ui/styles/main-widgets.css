@@ -974,6 +974,8 @@ input[type="password"]::-ms-clear { display: none; }
 .whisper-cpu { margin: 0 0 6px; color: var(--danger); }
 .whisper-head { display: flex; flex-direction: column; gap: 4px; }
 .whisper-head .whisper-pc { margin: 0; }
+.whisper-path { overflow-wrap: anywhere; user-select: text; }
+.whisper-path.is-missing { color: var(--danger); }
 /* The graphics memory panel: the card's name and switch, the bar, and the figures under it. */
 .whisper-gpu { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
 .whisper-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 10px; align-items: start; }

@@ -4,7 +4,7 @@
 // keeps; the window shows it (a running card with a progress bar, waiting cards with their place) and
 // can queue every missing model at once. The user's own model files sit in the same list. The first
 // model also turns the local engine on (the backend does that and reports it).
-import { $, errText, errToast, flagState, invoke, LANG, listen, settings, t, toast } from "./core.js";
+import { $, assignSettings, errText, errToast, flagState, invoke, LANG, listen, settings, t, toast } from "./core.js";
 import { APP_NAME } from "./brand.js";
 import { confirmDialog } from "./dialog.js";
 import { renderExpert } from "./expertMenu.js";
@@ -21,6 +21,8 @@ let queue = { current: null, queued: [] }; // the download line: the model comin
 const progress = { id: "", done: 0, total: 0 }; // the running download's bytes
 let cancelling = false; // a cancel of the running download is on its way
 let picking = false; // the file dialog is open
+let moving = false; // the model files are being moved to another folder
+let dirInfo = null; // whisper_dir_status() as last read
 let loadFailed = false;
 let gpu = null; // whisper_gpu_snapshot() as last read; null until the first answer
 let hostInfo = null; // whisper_host_snapshot(), the same
@@ -62,6 +64,7 @@ async function loadCatalog() {
   try {
     catalog = await invoke("whisper_catalog");
     assignWhisperCatalogCache(catalog);
+    dirInfo = await invoke("whisper_dir_status").catch(() => dirInfo);
     loadFailed = false;
   } catch (e) {
     loadFailed = true;
@@ -208,6 +211,7 @@ function render() {
   }
   renderHead();
   renderActions();
+  paintPath();
   const active = activeWhisperModel(catalog, settings.ui_texts?.whisperModel);
   for (const m of catalog.models) body.appendChild(modelCard(m, active));
   paintProgress();
@@ -228,6 +232,75 @@ function renderActions() {
   if (queue.current || queue.queued.length) bar.appendChild(button(t("whisperCancelAll"), () => cancelDownload("")));
   bar.appendChild(button(t("whisperAddCustom"), addCustom, { disabled: picking }));
   bar.appendChild(button(t("whisperOpenFolder"), () => invoke("open_whisper_folder").catch((e) => errToast(e))));
+  // No move while a download runs or waits (the backend refuses it too); the picker stays single.
+  const lineBusy = Boolean(queue.current || queue.queued.length);
+  bar.appendChild(button(t("whisperMoveFolder"), () => moveFolder(false), { disabled: picking || moving || lineBusy }));
+  if (dirInfo?.custom) bar.appendChild(button(t("whisperMoveDefault"), () => moveFolder(true), { disabled: picking || moving || lineBusy }));
+}
+
+// Where the model files live now, and the one move that may be running.
+function paintPath() {
+  const line = $("whisper-models-path");
+  const missing = Boolean(dirInfo?.missing);
+  line.classList.toggle("is-missing", missing);
+  line.textContent = dirInfo?.path
+    ? t(missing ? "whisperPathMissing" : "whisperPathLine").replace("{path}", () => dirInfo.path)
+    : "";
+  line.classList.toggle("hidden", !dirInfo?.path);
+}
+
+function paintMove(phase, done, total) {
+  const wrap = $("whisper-move-progress");
+  wrap.classList.toggle("hidden", !moving);
+  if (!moving) return;
+  const pct = total > 0 ? Math.min(100, Math.floor((done / total) * 100)) : 0;
+  wrap.querySelector(".whisper-progress-track").setAttribute("aria-valuenow", String(pct));
+  wrap.querySelector(".whisper-progress-fill").style.width = pct + "%";
+  wrap.querySelector(".whisper-progress-text").textContent = phase === "verify"
+    ? t("whisperMoveVerifying")
+    : (total > 0 ? t("whisperMoveCopying").replace("{done}", () => mb(done)).replace("{total}", () => mb(total)) : t("whisperMoving"));
+}
+
+// Picks a folder (or goes back to the default), asks once, then the backend moves every model file
+// and keeps the old folder untouched when anything fails.
+async function moveFolder(toDefault) {
+  if (picking || moving) return;
+  let dir = "";
+  if (!toDefault) {
+    picking = true;
+    renderActions();
+    try {
+      dir = (await invoke("pick_folder", { purpose: "whisperModels" })) || "";
+    } catch (e) {
+      errToast(e);
+    } finally {
+      picking = false;
+      renderActions();
+    }
+    if (!dir) return;
+  }
+  const target = toDefault ? dirInfo?.defaultPath || "" : dir;
+  const ok = await confirmDialog({
+    title: t(toDefault ? "whisperRestoreTitle" : "whisperMoveTitle"),
+    message: t(toDefault ? "whisperRestoreBody" : "whisperMoveBody").replace("{path}", () => target),
+    confirmLabel: t("whisperMoveConfirm"),
+    danger: false,
+  });
+  if (!ok) return;
+  moving = true;
+  renderActions();
+  paintMove("copy", 0, 0);
+  try {
+    const res = await invoke("move_whisper_dir", { dir });
+    assignSettings(await invoke("get_settings"));
+    toast(t(res.left > 0 ? "whisperMoveDoneLeft" : "whisperMoveDone").replace("{path}", () => res.path).replace("{n}", () => String(res.left)));
+  } catch (e) {
+    errToast(e);
+  } finally {
+    moving = false;
+    paintMove("copy", 0, 0);
+  }
+  await refreshModels();
 }
 
 // The model's display name: a built-in one reads from its label, an own one is its file name.
@@ -574,6 +647,10 @@ export function wireWhisperModels() {
     if (!$("whisper-models-modal").classList.contains("hidden")) refreshModels();
   });
   listen("whisper-queue", (e) => setQueue(e.payload));
+  listen("whisper-move", (e) => {
+    const p = e.payload || {};
+    if (moving) paintMove(p.phase, p.done || 0, p.total || 0);
+  });
   listen("whisper-download-progress", (e) => {
     const p = e.payload || {};
     if (progress.id && p.model !== progress.id) return;

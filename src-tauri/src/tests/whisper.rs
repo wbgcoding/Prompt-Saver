@@ -655,10 +655,14 @@ fn the_engine_opens_a_model_only_after_the_pin_check() {
     let verify = body.find("verify_engine_files_reporting(").expect("no pin check in build_engine");
     let load = body.find("CACHE.acquire(").expect("no CPU load in build_engine_tuned");
     assert!(verify < load, "the model is loaded before its pin is checked");
+    // The dictation start and the background load share one loader: pin check first, then the engine.
+    let shared = src.split_once("fn load_engine").expect("shared loader").1;
+    let verify = shared.find("verify_engine_files_reporting(").expect("no pin check in the shared loader");
+    let load = shared.find("whisper_gpu::build_engine(").expect("no load in the shared loader");
+    assert!(verify < load, "the shared loader loads the model before its pin is checked");
     let session = src.split_once("fn session_body").expect("session body").1;
-    let verify = session.find("verify_engine_files_reporting(").expect("no pin check in session loader");
-    let load = session.find("whisper_gpu::build_engine(").expect("no load in session loader");
-    assert!(verify < load, "the session loads the model before its pin is checked");
+    assert!(session.contains("load_engine("), "the session does not load through the shared loader");
+    assert!(!session.contains("whisper_gpu::build_engine("), "the session loads a model around the pin check");
 }
 
 #[test]

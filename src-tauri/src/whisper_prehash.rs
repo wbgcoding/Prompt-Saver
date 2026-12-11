@@ -100,17 +100,6 @@ pub(crate) fn cancel() {
     GENERATION.fetch_add(1, Ordering::SeqCst);
 }
 
-// Gives up the background pass when it is reading `path` right now (the file is about to be
-// deleted); a pass on another file goes on. True when it was cancelled, and the caller then
-// schedules the check again for what is left.
-pub(crate) fn cancel_for(path: &Path) -> bool {
-    let running = CURRENT.lock().unwrap_or_else(|e| e.into_inner()).iter().any(|p| p.path == path);
-    if running {
-        cancel();
-    }
-    running
-}
-
 // Waits `delay` in short steps; false when `stopped` says to give up.
 fn pause(delay: Duration, stopped: &dyn Fn() -> bool) -> bool {
     let mut left = delay;
@@ -152,9 +141,13 @@ fn run(files: &[(PathBuf, &'static WhisperAsset)], delay: Duration, stopped: &dy
     }
 }
 
+// What runs on the pass's thread once every file is checked, unless the pass was given up
+// meanwhile: it is handed the pass's own stop test.
+pub(crate) type Followup = Box<dyn FnOnce(&(dyn Fn() -> bool + Sync)) + Send>;
+
 // Starts the background pass on its own thread; `pick` names the files once the thread runs
 // (finding the model asks for the graphics adapters, which the caller must not wait for).
-fn spawn(delay: Duration, pick: impl FnOnce() -> Vec<(PathBuf, &'static WhisperAsset)> + Send + 'static) {
+fn spawn(delay: Duration, pick: impl FnOnce() -> Vec<(PathBuf, &'static WhisperAsset)> + Send + 'static, then: Option<Followup>) {
     let generation = GENERATION.load(Ordering::SeqCst);
     let _ = std::thread::Builder::new().name("whisper-prehash".into()).spawn(move || {
         let stopped = || GENERATION.load(Ordering::SeqCst) != generation;
@@ -163,6 +156,11 @@ fn spawn(delay: Duration, pick: impl FnOnce() -> Vec<(PathBuf, &'static WhisperA
         }
         let files = pick();
         run(&files, Duration::ZERO, &stopped);
+        if let Some(then) = then {
+            if !stopped() {
+                then(&stopped);
+            }
+        }
     });
 }
 
@@ -185,46 +183,51 @@ pub(crate) fn setting_changes_pass(key: &str) -> bool {
 }
 
 // Replaces any pending or running pass by one for the model these settings would load, when the
-// engine is the local one. Called at start and again when the model or the engine changes.
-pub(crate) fn schedule(chosen: &str, engine: &str, ui_flags: &HashMap<String, bool>, delay: Duration) {
+// engine is the local one. Called at start and again when the model or the engine changes; `then`
+// runs on the same thread once the files are checked.
+pub(crate) fn schedule_then(chosen: &str, engine: &str, ui_flags: &HashMap<String, bool>, delay: Duration, then: Option<Followup>) {
     cancel();
     if engine != crate::whisper_cmds::VOICE_ENGINE_WHISPER {
         return;
     }
     let (chosen, flags) = (chosen.to_string(), ui_flags.clone());
-    spawn(delay, move || {
-        let Some(dir) = crate::whisper::whisper_dir() else { return Vec::new() };
-        if crate::whisper::chosen_custom_missing(&dir, &chosen) {
-            return Vec::new();
-        }
-        crate::whisper::session_model_for(&dir, &chosen, &flags).map(|m| files_for(&dir, m)).unwrap_or_default()
-    });
+    spawn(
+        delay,
+        move || {
+            let Some(dir) = crate::whisper::whisper_dir() else { return Vec::new() };
+            if crate::whisper::chosen_custom_missing(&dir, &chosen) {
+                return Vec::new();
+            }
+            crate::whisper::session_model_for(&dir, &chosen, &flags).map(|m| files_for(&dir, m)).unwrap_or_default()
+        },
+        then,
+    );
 }
 
 // What the background pass runs the hash under: the lowest disk and processor priority of the
 // thread, so a dictation or a prompt copy at the same moment never waits for it.
-mod low_priority {
+pub(crate) mod low_priority {
     #[cfg(windows)]
-    pub(super) fn enter() -> bool {
+    pub(crate) fn enter() -> bool {
         use windows::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_MODE_BACKGROUND_BEGIN};
         // SAFETY: the pseudo handle of the calling thread; the mode ends on the same thread.
         unsafe { SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN).is_ok() }
     }
 
     #[cfg(windows)]
-    pub(super) fn leave() {
+    pub(crate) fn leave() {
         use windows::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_MODE_BACKGROUND_END};
         // SAFETY: as in `enter`.
         let _ = unsafe { SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_END) };
     }
 
     #[cfg(not(windows))]
-    pub(super) fn enter() -> bool {
+    pub(crate) fn enter() -> bool {
         false
     }
 
     #[cfg(not(windows))]
-    pub(super) fn leave() {}
+    pub(crate) fn leave() {}
 }
 
 #[cfg(test)]

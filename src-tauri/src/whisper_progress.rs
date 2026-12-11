@@ -140,6 +140,17 @@ impl LoadReporter {
         }
     }
 
+    // A load that runs elsewhere (the background load a click joined) reached `pct` in `stage`.
+    pub(crate) fn forwarded(&self, stage: LoadStage, pct: u8) {
+        let out = {
+            let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+            inner.gate.accept(Instant::now(), stage, pct)
+        };
+        if let Some(pct) = out {
+            (self.sink)(stage, pct);
+        }
+    }
+
     // The model file was hashed up to `done` of `total` bytes.
     pub(crate) fn hashed(&self, done: u64, total: u64) {
         if total > 0 {
