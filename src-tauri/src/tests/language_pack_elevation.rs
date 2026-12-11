@@ -287,3 +287,12 @@ fn powershell_output_keeps_umlauts_on_stdout_and_stderr() {
 fn elevation_required_listing_failure_survives_a_lost_umlaut() {
     assert!(ocr::caps_failure_is_elevation_required("Get-WindowsCapability : Der angeforderte Vorgang erfordert erh\u{fffd}hte Rechte."));
 }
+
+// PowerShell text that does reach the crash log must be readable: every console script starts
+// by switching the output to UTF-8 instead of the console code page.
+#[cfg(windows)]
+#[test]
+fn powershell_scripts_start_with_a_utf8_output_switch() {
+    assert!(ocr::PS_UTF8_PRELUDE.contains("[Console]::OutputEncoding"));
+    assert!(ocr::PS_UTF8_PRELUDE.contains("UTF8Encoding"));
+}
