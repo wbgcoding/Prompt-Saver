@@ -1286,7 +1286,7 @@ fn rich_tuning() -> Tuning {
 fn a_preview_pass_is_always_quick_whatever_the_tuning() {
     for t in [Tuning::LEGACY, Tuning::PRODUCTION, rich_tuning()] {
         let p = pass_params(false, &t);
-        assert_eq!(p, PassParams { beam: None, vad: None, full_window: false, use_context: false, single_segment: true });
+        assert_eq!(p, PassParams { beam: None, vad: None, full_window: false, use_context: false, single_segment: true, max_tokens: None, no_retry: false });
     }
 }
 
@@ -1315,6 +1315,10 @@ fn a_trial_pass_keeps_the_shape_of_a_real_one_but_skips_the_filter_and_the_conte
             // The voice filter would skip the noise and with it the work; the context would be a prompt.
             assert_eq!(trial.vad, None);
             assert!(!trial.use_context);
+            // Noise would otherwise decode to the end and be retried at higher temperatures.
+            assert!(trial.max_tokens.is_some_and(|n| n > 0 && n <= 16));
+            assert!(trial.no_retry);
+            assert_eq!((real.max_tokens, real.no_retry), (None, false), "a real pass is never cut short");
         }
     }
 }

@@ -1,6 +1,6 @@
 use crate::whisper::{can_skip_hash, FileStamp};
 use crate::whisper_gpu::{
-    adapters, await_inference, candidates, rank_adapters, ready_timeout, required_bytes, wait_for_exit, wait_ready, Adapter,
+    adapters, await_inference, candidates, rank_adapters, ready_timeout, required_bytes, wait_for_exit, wait_ready, warm_timeout, Adapter,
     FailedWorkers, InferenceError, MAX_GPU_FAILURES, Reply, Request, ShownNotices, Unavailable, WorkerKey,
 };
 use std::io;
@@ -146,17 +146,17 @@ fn whisper_gpu_retries_a_failed_card_once_and_parks_it_after_two_failures_in_a_r
 fn whisper_gpu_ready_must_confirm_the_selected_adapter() {
     let (send, receive) = mpsc::channel();
     assert_eq!(
-        wait_ready(&receive, [1; 8], Duration::ZERO, &mut || {}).unwrap_err().kind(),
+        wait_ready(&receive, [1; 8], Duration::ZERO, Duration::ZERO, &mut || false).unwrap_err().kind(),
         io::ErrorKind::TimedOut
     );
     send.send(Reply::Ready([2; 8])).unwrap();
-    assert!(wait_ready(&receive, [1; 8], Duration::ZERO, &mut || {}).is_err());
+    assert!(wait_ready(&receive, [1; 8], Duration::ZERO, Duration::ZERO, &mut || false).is_err());
     send.send(Reply::Ready([1; 8])).unwrap();
-    assert!(wait_ready(&receive, [1; 8], Duration::ZERO, &mut || {}).is_ok());
+    assert!(wait_ready(&receive, [1; 8], Duration::ZERO, Duration::ZERO, &mut || false).is_ok());
     send.send(Reply::Failed).unwrap();
-    assert!(wait_ready(&receive, [1; 8], Duration::ZERO, &mut || {}).is_err());
+    assert!(wait_ready(&receive, [1; 8], Duration::ZERO, Duration::ZERO, &mut || false).is_err());
     drop(send);
-    assert!(wait_ready(&receive, [1; 8], Duration::ZERO, &mut || {}).is_err());
+    assert!(wait_ready(&receive, [1; 8], Duration::ZERO, Duration::ZERO, &mut || false).is_err());
 }
 
 #[test]
@@ -164,12 +164,15 @@ fn whisper_gpu_ready_polls_while_it_waits() {
     let (send, receive) = mpsc::channel();
     let mut polls = 0;
     let started = Instant::now();
-    let result = wait_ready(&receive, [1; 8], Duration::from_millis(350), &mut || polls += 1);
+    let result = wait_ready(&receive, [1; 8], Duration::from_millis(350), Duration::ZERO, &mut || {
+        polls += 1;
+        false
+    });
     assert_eq!(result.unwrap_err().kind(), io::ErrorKind::TimedOut);
     assert!(polls >= 2, "the wait never looked at the load: {polls}");
     assert!(started.elapsed() >= Duration::from_millis(350));
     send.send(Reply::Ready([1; 8])).unwrap();
-    assert!(wait_ready(&receive, [1; 8], Duration::from_secs(5), &mut || {}).is_ok());
+    assert!(wait_ready(&receive, [1; 8], Duration::from_secs(5), Duration::ZERO, &mut || false).is_ok());
 }
 
 #[test]
@@ -398,4 +401,29 @@ fn whisper_gpu_a_setting_written_during_a_session_keeps_its_worker_out_of_the_po
     let before = settings_epoch();
     setting_text_written("whisperModel", "large");
     assert!(settings_epoch() > before, "choosing another model must count");
+}
+
+#[test]
+fn whisper_gpu_the_trial_passes_get_their_own_wait_once_the_load_is_over() {
+    // A load that already used its whole wait still gets the time for the trial passes.
+    let (send, receive) = mpsc::channel();
+    let sender = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(500));
+        send.send(Reply::Ready([1; 8])).unwrap();
+    });
+    let result = wait_ready(&receive, [1; 8], Duration::from_millis(150), Duration::from_secs(5), &mut || true);
+    assert!(result.is_ok(), "the trial passes were cut off by the load's wait: {result:?}");
+    sender.join().unwrap();
+    // While the load is still on, the first wait is the limit.
+    let (_keep, receive) = mpsc::channel::<Reply>();
+    let started = Instant::now();
+    let result = wait_ready(&receive, [1; 8], Duration::from_millis(200), Duration::from_secs(30), &mut || false);
+    assert_eq!(result.unwrap_err().kind(), io::ErrorKind::TimedOut);
+    assert!(started.elapsed() < Duration::from_secs(5));
+    // The trial passes are limited too, and the wait is longer than a pass on a cold card takes.
+    let started = Instant::now();
+    let result = wait_ready(&receive, [1; 8], Duration::from_secs(5), Duration::from_millis(200), &mut || true);
+    assert_eq!(result.unwrap_err().kind(), io::ErrorKind::TimedOut);
+    assert!(started.elapsed() < Duration::from_secs(4));
+    assert!(warm_timeout() >= Duration::from_secs(20));
 }

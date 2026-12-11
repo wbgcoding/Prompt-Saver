@@ -250,13 +250,18 @@ pub(crate) struct PassParams {
     pub(crate) full_window: bool,
     pub(crate) use_context: bool,
     pub(crate) single_segment: bool,
+    // Stops a segment after this many tokens: a trial pass only has to run the decoder, not finish.
+    pub(crate) max_tokens: Option<i32>,
+    // Keeps the decoder from starting the whole pass again at a higher temperature when the first
+    // try looks bad; noise always looks bad, and a retry is the same work twice.
+    pub(crate) no_retry: bool,
 }
 
 // A preview is quick and throwaway (greedy, fitted window, one segment, no filter, no context);
 // a final pass follows the tuning.
 pub(crate) fn pass_params(final_pass: bool, t: &Tuning) -> PassParams {
     if !final_pass {
-        return PassParams { beam: None, vad: None, full_window: false, use_context: false, single_segment: true };
+        return PassParams { beam: None, vad: None, full_window: false, use_context: false, single_segment: true, max_tokens: None, no_retry: false };
     }
     PassParams {
         beam: t.beam,
@@ -270,15 +275,21 @@ pub(crate) fn pass_params(final_pass: bool, t: &Tuning) -> PassParams {
         full_window: t.window == Window::Full,
         use_context: t.context,
         single_segment: false,
+        max_tokens: None,
+        no_retry: false,
     }
 }
+
+// Tokens a trial pass decodes at most.
+const WARMUP_MAX_TOKENS: i32 = 8;
 
 // The trial passes that run once after a model is loaded on the graphics card: the same shape as
 // a real pass, so the graphics pipelines are built before the first phrase, but without the voice
 // filter (which would skip the noise and with it the work) and without context. Their text is
-// thrown away.
+// thrown away. They stop after a few tokens and never retry, so the time the worker needs to report
+// ready stays short on a large model.
 pub(crate) fn warmup_pass(final_pass: bool, t: &Tuning) -> PassParams {
-    PassParams { vad: None, use_context: false, ..pass_params(final_pass, t) }
+    PassParams { vad: None, use_context: false, max_tokens: Some(WARMUP_MAX_TOKENS), no_retry: true, ..pass_params(final_pass, t) }
 }
 
 // About a second of faint noise, deterministic: long enough for a real pass, quiet enough to
@@ -738,6 +749,12 @@ pub(crate) mod real {
             params.set_no_timestamps(true);
             if pass.single_segment {
                 params.set_single_segment(true);
+            }
+            if let Some(tokens) = pass.max_tokens {
+                params.set_max_tokens(tokens);
+            }
+            if pass.no_retry {
+                params.set_temperature_inc(0.0);
             }
             if let (Some(settings), Some(vad)) = (pass.vad, &self.vad) {
                 apply_vad(&mut params, vad, settings);

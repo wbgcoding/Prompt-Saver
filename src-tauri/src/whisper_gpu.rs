@@ -5,6 +5,9 @@ use windows::Win32::Graphics::Dxgi::{
 
 const READY_BASE_SECS: u128 = 15;
 const READY_SECS_PER_GB: u128 = 10;
+// The wait for the trial passes after the model is loaded: the first pass on the card builds its
+// pipelines, which takes a while on a large model and a cold shader cache.
+const WARM_SECS: u64 = 30;
 pub(crate) const SETTING: &str = "whisperGpu";
 
 #[derive(Clone, Debug)]
@@ -56,11 +59,16 @@ impl FailedWorkers {
     }
 }
 
-// How long the worker may take to report ready: it loads the whole model, so a bigger file on a
+// How long the worker may take to load the model before it reports ready: a bigger file on a
 // slow disk needs longer than a fixed wait. 15 s plus 10 s per GB of the model file.
 pub(crate) fn ready_timeout(model_bytes: u64) -> std::time::Duration {
     let millis = READY_BASE_SECS * 1000 + u128::from(model_bytes) * READY_SECS_PER_GB * 1000 / (1 << 30);
     std::time::Duration::from_millis(millis as u64)
+}
+
+// How long the trial passes after the load may take; counted from the moment the load is over.
+pub(crate) fn warm_timeout() -> std::time::Duration {
+    std::time::Duration::from_secs(WARM_SECS)
 }
 
 // The fallback notices already shown in this run, per model and reason, so a PC without a usable
@@ -568,13 +576,18 @@ mod worker {
     // How often `poll` runs while the worker has not answered yet.
     const READY_POLL: Duration = Duration::from_millis(100);
 
+    // Waits for the worker's ready message for `timeout`. `poll` runs every READY_POLL and says
+    // whether the load is over and the trial passes run; the first time it does, the wait starts
+    // again with `warm_timeout`, so a slow load does not eat the time the trial passes need.
     pub(crate) fn wait_ready(
         replies: &mpsc::Receiver<Reply>,
         luid: [u8; 8],
         timeout: Duration,
-        poll: &mut dyn FnMut(),
+        warm_timeout: Duration,
+        poll: &mut dyn FnMut() -> bool,
     ) -> io::Result<()> {
-        let deadline = Instant::now() + timeout;
+        let mut deadline = Instant::now() + timeout;
+        let mut warming = false;
         loop {
             let slice = deadline.saturating_duration_since(Instant::now()).min(READY_POLL);
             match replies.recv_timeout(slice) {
@@ -583,7 +596,10 @@ mod worker {
                     if Instant::now() >= deadline {
                         return Err(io::Error::from(io::ErrorKind::TimedOut));
                     }
-                    poll();
+                    if poll() && !warming {
+                        warming = true;
+                        deadline = Instant::now() + warm_timeout;
+                    }
                 }
                 _ => return Err(io::Error::other("Vulkan model load failed")),
             }
@@ -868,13 +884,18 @@ mod worker {
             // The worker reads the model file once from front to back; what it has read says how far the
             // load is. Once the whole file is read it runs its trial passes before it reports ready.
             let mut loaded_at: Option<Instant> = None;
-            wait_ready(&worker.replies, key.luid, ready_timeout(model_bytes), &mut || {
-                if let Some(read) = worker.child.as_ref().and_then(|child| process_read_bytes(Some(child.handle()))) {
-                    if read >= model_bytes {
+            wait_ready(&worker.replies, key.luid, ready_timeout(model_bytes), warm_timeout(), &mut || {
+                let read = worker.child.as_ref().and_then(|child| process_read_bytes(Some(child.handle())));
+                match read {
+                    Some(read) if read >= model_bytes => {
                         progress.warming(loaded_at.get_or_insert_with(Instant::now).elapsed());
-                    } else {
-                        progress.read_so_far(read, model_bytes);
+                        true
                     }
+                    Some(read) => {
+                        progress.read_so_far(read, model_bytes);
+                        false
+                    }
+                    None => false,
                 }
             })?;
             Ok(worker)
