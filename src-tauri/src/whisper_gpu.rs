@@ -179,7 +179,7 @@ mod worker {
     use crate::whisper::{verify_engine_files_trusting, verified_stamp, whisper_dir, whisper_model, FileStamp, WhisperModel};
     use crate::whisper_progress::{process_read_bytes, LoadReporter};
     use crate::whisper_audio::Transcribe;
-    use crate::whisper_engine::real::{build_engine_reporting as build_checked_cpu_engine, WhisperTranscriber};
+    use crate::whisper_engine::real::{build_engine as build_checked_cpu_engine, build_engine_reporting, WhisperTranscriber};
     use serde::{de::DeserializeOwned, Deserialize, Serialize};
     use std::ffi::{c_char, c_void, CStr};
     use std::fs::File;
@@ -320,7 +320,7 @@ mod worker {
             None
         };
         publish_device(app, model.id, None, fallback.filter(|&reason| announces(reason, use_gpu)));
-        build_checked_cpu_engine(model, dir, abort, progress)
+        build_engine_reporting(model, dir, abort, progress)
     }
 
     struct GpuTranscriber {
