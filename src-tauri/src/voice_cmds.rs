@@ -186,13 +186,12 @@ fn start_whisper(
         };
         // The adapter list is read with the store released.
         let use_gpu = crate::whisper_gpu::GpuChoice::from_flags(&flags);
-        let gpu_fit = crate::whisper::gpu_fit_for_recommendation(&flags);
         let Some(dir) = whisper_dir() else { return release("voice-whisper-no-model") };
         // A chosen custom file that is gone is reported as such, not swapped for another model.
-        if whisper_model(&chosen).is_some_and(|m| m.is_custom() && !model_downloaded(&dir, m)) {
+        if crate::whisper::chosen_custom_missing(&dir, &chosen) {
             return release(crate::whisper_custom::VOICE_ERR_CUSTOM_MISSING);
         }
-        let Some(model) = pick_session_model(&|m| model_downloaded(&dir, m), &chosen, recommend(&system_profile(), gpu_fit)) else {
+        let Some(model) = crate::whisper::session_model_for(&dir, &chosen, &flags) else {
             return release("voice-whisper-no-model");
         };
         let id = VOICE_SESSION_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst);

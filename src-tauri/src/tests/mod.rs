@@ -262,6 +262,7 @@ mod whisper_gpu;
 mod whisper_custom;
 mod whisper_host;
 mod whisper_pool;
+mod whisper_prehash;
 mod whisper_progress;
 mod whisper_queue;
 mod whisper_vram;

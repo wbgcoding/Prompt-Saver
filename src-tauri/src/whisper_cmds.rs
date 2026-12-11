@@ -139,6 +139,8 @@ pub(crate) fn delete_whisper_model(model: String) -> Result<(), String> {
         return Err(WHISPER_ERR_BUSY.to_string());
     }
     let dir = whisper_dir().ok_or_else(|| "target dir: no per-user folder".to_string())?;
+    // A background check of the file stops first; the file may be about to go.
+    crate::whisper_prehash::cancel();
     #[cfg(feature = "whisper")]
     let release_idle = crate::whisper_gpu::release_pooled_model;
     #[cfg(not(feature = "whisper"))]

@@ -617,6 +617,24 @@ fn a_verified_file_is_hashed_once_and_again_after_a_change() {
 }
 
 #[test]
+fn a_finished_download_counts_as_verified_and_is_not_hashed_again() {
+    let dir = scratch_dir("whisper", "download-seeds-pin");
+    let body = data(300_000, 11);
+    let asset = asset_for("seeded.bin", &body);
+    let cancel = AtomicBool::new(false);
+    let path = fetch_asset(&asset, &dir, &cancel, &serve(body.clone()), &mut |_, _| {}).unwrap();
+    // Other bytes under the same size and modified time are still answered from the cache, proof
+    // that the check after the download did not read the file.
+    let stamp = fs::metadata(&path).unwrap().modified().unwrap();
+    let mut other = body.clone();
+    other[0] ^= 1;
+    fs::write(&path, &other).unwrap();
+    fs::File::options().write(true).open(&path).unwrap().set_modified(stamp).unwrap();
+    assert!(verified_against_pin(&path, &asset), "the download was hashed a second time");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn the_engine_files_are_refused_and_removed_when_they_miss_their_pin() {
     let dir = scratch_dir("whisper", "engine-files");
     let m = whisper_model(WHISPER_BASE).unwrap();

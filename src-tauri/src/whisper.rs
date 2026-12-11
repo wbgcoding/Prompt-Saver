@@ -401,6 +401,24 @@ pub(crate) fn pick_session_model(
         .or_else(|| WHISPER_MODELS.iter().find(|m| downloaded(m)))
 }
 
+// A chosen custom file that is gone: reported as such, never swapped for another model.
+#[cfg_attr(not(feature = "whisper"), allow(dead_code))]
+pub(crate) fn chosen_custom_missing(dir: &Path, chosen: &str) -> bool {
+    whisper_model(chosen).is_some_and(|m| m.is_custom() && !model_downloaded(dir, m))
+}
+
+// The model a dictation start loads for these settings (see pick_session_model), the same pick the
+// start command and the background check both use.
+#[cfg_attr(not(feature = "whisper"), allow(dead_code))]
+pub(crate) fn session_model_for(
+    dir: &Path,
+    chosen: &str,
+    ui_flags: &std::collections::HashMap<String, bool>,
+) -> Option<&'static WhisperModel> {
+    let gpu_fit = gpu_fit_for_recommendation(ui_flags);
+    pick_session_model(&|m| model_downloaded(dir, m), chosen, recommend(&system_profile(), gpu_fit))
+}
+
 // ---------- Model files on disk ----------
 
 // Where the models live: the per-user app folder, never the data folder (which can be shared)
@@ -470,10 +488,11 @@ pub(crate) fn file_matches_pin(path: &Path, asset: &WhisperAsset) -> bool {
 // Bytes between two progress calls while hashing.
 const HASH_REPORT_STEP: u64 = 16 << 20;
 
-// As file_matches_pin; `progress` gets the bytes hashed so far about every HASH_REPORT_STEP.
-pub(crate) fn file_matches_pin_reporting(path: &Path, asset: &WhisperAsset, progress: &mut dyn FnMut(u64)) -> bool {
-    let Ok(mut file) = fs::File::open(path) else { return false };
-    let Some(want) = hex_decode(asset.sha256) else { return false };
+// Reads the file and compares its size and SHA-256 with the pin. `step` gets the bytes read so far
+// after every block and says whether to go on; None when it said stop.
+fn hash_matches_pin(path: &Path, asset: &WhisperAsset, step: &mut dyn FnMut(u64) -> bool) -> Option<bool> {
+    let Ok(mut file) = fs::File::open(path) else { return Some(false) };
+    let Some(want) = hex_decode(asset.sha256) else { return Some(false) };
     let mut hasher = ring::digest::Context::new(&ring::digest::SHA256);
     let mut buf = vec![0u8; 1 << 20];
     let mut total = 0u64;
@@ -481,17 +500,29 @@ pub(crate) fn file_matches_pin_reporting(path: &Path, asset: &WhisperAsset, prog
         match file.read(&mut buf) {
             Ok(0) => break,
             Ok(n) => {
-                let before = total / HASH_REPORT_STEP;
                 total += n as u64;
                 hasher.update(&buf[..n]);
-                if total / HASH_REPORT_STEP != before {
-                    progress(total);
+                if !step(total) {
+                    return None;
                 }
             }
-            Err(_) => return false,
+            Err(_) => return Some(false),
         }
     }
-    total == asset.bytes && ct_eq(hasher.finish().as_ref(), &want)
+    Some(total == asset.bytes && ct_eq(hasher.finish().as_ref(), &want))
+}
+
+// As file_matches_pin; `progress` gets the bytes hashed so far about every HASH_REPORT_STEP.
+pub(crate) fn file_matches_pin_reporting(path: &Path, asset: &WhisperAsset, progress: &mut dyn FnMut(u64)) -> bool {
+    let mut reported = 0u64;
+    hash_matches_pin(path, asset, &mut |total| {
+        if total / HASH_REPORT_STEP != reported / HASH_REPORT_STEP {
+            progress(total);
+        }
+        reported = total;
+        true
+    })
+    .unwrap_or(false)
 }
 
 // Files already hashed in this run: path, size, modified time and the pinned hash they matched.
@@ -499,6 +530,30 @@ pub(crate) fn file_matches_pin_reporting(path: &Path, asset: &WhisperAsset, prog
 // again, so the full read happens once per process and file, not on every dictation start.
 type PinnedFile = (PathBuf, u64, Option<std::time::SystemTime>, &'static str);
 static PIN_VERIFIED: Mutex<Vec<PinnedFile>> = Mutex::new(Vec::new());
+
+fn pinned_key(path: &Path, asset: &WhisperAsset) -> Option<PinnedFile> {
+    let meta = fs::metadata(path).ok()?;
+    Some((path.to_path_buf(), meta.len(), meta.modified().ok(), asset.sha256))
+}
+
+fn is_pinned(key: &PinnedFile) -> bool {
+    PIN_VERIFIED.lock().unwrap_or_else(|e| e.into_inner()).contains(key)
+}
+
+fn remember_pinned(key: PinnedFile) {
+    let mut seen = PIN_VERIFIED.lock().unwrap_or_else(|e| e.into_inner());
+    if !seen.contains(&key) {
+        seen.push(key);
+    }
+}
+
+// A download that just matched its hash and got its final name: it counts as verified in this run,
+// so the first dictation start does not read the file again.
+pub(crate) fn remember_verified(path: &Path, asset: &WhisperAsset) {
+    if let Some(key) = pinned_key(path, asset) {
+        remember_pinned(key);
+    }
+}
 
 // Whether the file matches its pinned size and SHA-256, hashing it only the first time this
 // process asks (see PIN_VERIFIED). The download checks the hash before the file gets its final
@@ -508,18 +563,36 @@ pub(crate) fn verified_against_pin(path: &Path, asset: &WhisperAsset) -> bool {
     verified_against_pin_reporting(path, asset, &mut |_| {})
 }
 
-// As verified_against_pin; `progress` only gets calls when the file is really hashed now.
+// As verified_against_pin; `progress` only gets calls when the file is really hashed now, or while
+// a background pass that is hashing this very file is waited for.
 pub(crate) fn verified_against_pin_reporting(path: &Path, asset: &WhisperAsset, progress: &mut dyn FnMut(u64)) -> bool {
-    let Ok(meta) = fs::metadata(path) else { return false };
-    let key: PinnedFile = (path.to_path_buf(), meta.len(), meta.modified().ok(), asset.sha256);
-    if PIN_VERIFIED.lock().unwrap_or_else(|e| e.into_inner()).contains(&key) {
+    let Some(key) = pinned_key(path, asset) else { return false };
+    if is_pinned(&key) {
+        return true;
+    }
+    crate::whisper_prehash::wait_for_pass(path, progress);
+    if is_pinned(&key) {
         return true;
     }
     if !file_matches_pin_reporting(path, asset, progress) {
         return false;
     }
-    PIN_VERIFIED.lock().unwrap_or_else(|e| e.into_inner()).push(key);
+    remember_pinned(key);
     true
+}
+
+// The background pass: as verified_against_pin, but `step` can stop the read (None then). A file
+// that does not match is only reported, never removed: the check on the way to a session does that.
+pub(crate) fn verify_in_background(path: &Path, asset: &WhisperAsset, step: &mut dyn FnMut(u64) -> bool) -> Option<bool> {
+    let key = pinned_key(path, asset)?;
+    if is_pinned(&key) {
+        return Some(true);
+    }
+    let matches = hash_matches_pin(path, asset, step)?;
+    if matches {
+        remember_pinned(key);
+    }
+    Some(matches)
 }
 
 // A file's size and modified time: what a process that already verified the file hands to a
@@ -811,6 +884,7 @@ pub(crate) fn fetch_asset(
     }
     fs::rename(&part.path, &final_path).map_err(|e| format!("write: {e}"))?;
     part.keep = true;
+    remember_verified(&final_path, asset);
     Ok(final_path)
 }
 
