@@ -273,6 +273,28 @@ pub(crate) fn pass_params(final_pass: bool, t: &Tuning) -> PassParams {
     }
 }
 
+// The trial passes that run once after a model is loaded on the graphics card: the same shape as
+// a real pass, so the graphics pipelines are built before the first phrase, but without the voice
+// filter (which would skip the noise and with it the work) and without context. Their text is
+// thrown away.
+pub(crate) fn warmup_pass(final_pass: bool, t: &Tuning) -> PassParams {
+    PassParams { vad: None, use_context: false, ..pass_params(final_pass, t) }
+}
+
+// About a second of faint noise, deterministic: long enough for a real pass, quiet enough to
+// decode to nothing.
+pub(crate) fn warmup_samples() -> Vec<f32> {
+    let mut seed = 0x2545_f491_u32;
+    (0..16_800)
+        .map(|_| {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            (seed as f32 / u32::MAX as f32 - 0.5) * 0.02
+        })
+        .collect()
+}
+
 // How much of the session's earlier text goes into the next final pass: about 200 tokens.
 const CONTEXT_MAX_CHARS: usize = 600;
 
@@ -669,7 +691,36 @@ pub(crate) mod real {
         // One pass of the engine; it stops early on the session's abort or on `cancel`.
         pub(crate) fn run(&mut self, samples: &[f32], lang: Option<&str>, cancel: Option<Arc<AtomicBool>>) -> Result<String, String> {
             let preview = cancel.is_some();
-            let pass = pass_params(!preview, &self.tuning);
+            let text = self.pass(samples, lang, cancel, pass_params(!preview, &self.tuning))?;
+            if !preview {
+                let heard = clean_text(&text);
+                if !heard.is_empty() {
+                    if !self.history.is_empty() {
+                        self.history.push(' ');
+                    }
+                    self.history.push_str(&heard);
+                    // Only the end is ever used; keep the string from growing over a long session.
+                    if self.history.len() > CONTEXT_MAX_CHARS * 4 {
+                        let keep = context_tail(&self.history).to_string();
+                        self.history = keep;
+                    }
+                }
+            }
+            Ok(text)
+        }
+
+        // One preview-shaped and one final-shaped pass over faint noise, so the first real phrase
+        // does not pay for building the graphics pipelines. What they decode is dropped and the
+        // session context stays as it was.
+        pub(crate) fn warm_up(&mut self) {
+            let samples = warmup_samples();
+            for final_pass in [false, true] {
+                let params = warmup_pass(final_pass, &self.tuning);
+                let _ = self.pass(&samples, Some("en"), None, params);
+            }
+        }
+
+        fn pass(&mut self, samples: &[f32], lang: Option<&str>, cancel: Option<Arc<AtomicBool>>, pass: PassParams) -> Result<String, String> {
             let strategy = match pass.beam {
                 Some(beam_size) => SamplingStrategy::BeamSearch { beam_size, patience: -1.0 },
                 None => SamplingStrategy::Greedy { best_of: 1 },
@@ -718,20 +769,6 @@ pub(crate) mod real {
             let mut text = String::new();
             for segment in self.state.as_iter() {
                 text.push_str(&segment.to_str_lossy().map_err(|e| e.to_string())?);
-            }
-            if !preview {
-                let heard = clean_text(&text);
-                if !heard.is_empty() {
-                    if !self.history.is_empty() {
-                        self.history.push(' ');
-                    }
-                    self.history.push_str(&heard);
-                    // Only the end is ever used; keep the string from growing over a long session.
-                    if self.history.len() > CONTEXT_MAX_CHARS * 4 {
-                        let keep = context_tail(&self.history).to_string();
-                        self.history = keep;
-                    }
-                }
             }
             Ok(text)
         }

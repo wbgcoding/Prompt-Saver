@@ -1305,6 +1305,43 @@ fn a_final_pass_follows_the_tuning() {
 }
 
 #[test]
+fn a_trial_pass_keeps_the_shape_of_a_real_one_but_skips_the_filter_and_the_context() {
+    for t in [Tuning::LEGACY, Tuning::PRODUCTION, rich_tuning()] {
+        for final_pass in [false, true] {
+            let real = pass_params(final_pass, &t);
+            let trial = warmup_pass(final_pass, &t);
+            // The work done on the card is the same: beam, window and segmenting follow the real pass.
+            assert_eq!((trial.beam, trial.full_window, trial.single_segment), (real.beam, real.full_window, real.single_segment));
+            // The voice filter would skip the noise and with it the work; the context would be a prompt.
+            assert_eq!(trial.vad, None);
+            assert!(!trial.use_context);
+        }
+    }
+}
+
+#[test]
+fn the_trial_audio_is_a_second_of_faint_repeatable_noise() {
+    let a = warmup_samples();
+    assert_eq!(a, warmup_samples(), "the noise differs between calls");
+    assert!(a.len() >= 16_000, "shorter than a second");
+    assert!(a.iter().all(|s| s.abs() <= 0.011), "louder than faint noise");
+    assert!(a.iter().any(|s| *s != a[0]), "a constant is not noise");
+}
+
+#[test]
+fn the_worker_warms_up_before_it_reports_ready_and_the_bar_counts_it() {
+    let src = include_str!("../whisper_gpu.rs").replace("\r\n", "\n");
+    let worker = src.split_once("fn run_worker(").expect("worker loop").1;
+    let warm = worker.find("engine.warm_up()").expect("the worker never warms up");
+    let ready = worker.find("Reply::Ready(luid)").expect("the worker never reports ready");
+    assert!(warm < ready, "ready is reported before the trial passes");
+    assert!(src.contains("progress.warming("), "the loading bar does not show the trial passes");
+    // A pooled worker is reused through Reset and never warms up again.
+    let reuse = src.split_once("fn reuse(").expect("reuse").1;
+    assert!(!reuse.split_once("\n        }\n").unwrap().0.contains("warm"), "a reused worker warms up again");
+}
+
+#[test]
 fn the_gentler_voice_filter_waits_longer_and_pads_more_than_the_engine_default() {
     let (t, d) = (VadSettings::TUNED, VadSettings::ENGINE_DEFAULT);
     assert_eq!((t.threshold, t.min_silence_ms, t.speech_pad_ms), (0.4, 500, 300));

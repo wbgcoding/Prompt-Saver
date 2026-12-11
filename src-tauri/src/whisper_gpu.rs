@@ -810,10 +810,16 @@ mod worker {
                     }
                     let _ = send.send(Reply::Failed);
                 })?;
-            // The worker reads the model file once from front to back; what it has read says how far the load is.
+            // The worker reads the model file once from front to back; what it has read says how far the
+            // load is. Once the whole file is read it runs its trial passes before it reports ready.
+            let mut loaded_at: Option<Instant> = None;
             wait_ready(&worker.replies, key.luid, ready_timeout(model_bytes), &mut || {
                 if let Some(read) = worker.child.as_ref().and_then(|child| process_read_bytes(Some(child.handle()))) {
-                    progress.read_so_far(read, model_bytes);
+                    if read >= model_bytes {
+                        progress.warming(loaded_at.get_or_insert_with(Instant::now).elapsed());
+                    } else {
+                        progress.read_so_far(read, model_bytes);
+                    }
                 }
             })?;
             Ok(worker)
@@ -950,6 +956,9 @@ mod worker {
         if !GPU_STARTED.load(Ordering::Relaxed) {
             return None;
         }
+        // The first pass on the card builds its pipelines; that happens here, while the loading bar
+        // still shows, and not on the first phrase. The worker is warm for every later session.
+        engine.warm_up();
         let mut stdout = BufWriter::new(io::stdout().lock());
         write_message(&Reply::Ready(luid), &mut stdout).ok()?;
         let (send, jobs) = mpsc::channel();

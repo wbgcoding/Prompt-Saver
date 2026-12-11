@@ -26,6 +26,41 @@ fn the_percent_grows_through_both_stages_and_stays_below_a_hundred() {
 }
 
 #[test]
+fn the_trial_pass_takes_the_last_share_of_the_bar_and_never_reaches_a_hundred() {
+    let top_of_load = [true, false].map(|verified| load_pct(LoadStage::Load, verified, 1.0));
+    let mut last = 0;
+    for step in 0..=100 {
+        let pct = load_pct(LoadStage::Warm, true, step as f64 / 100.0);
+        assert!(pct >= last, "the trial pass went back at {step}");
+        assert!(pct < 100);
+        last = pct;
+    }
+    for top in top_of_load {
+        assert!(load_pct(LoadStage::Warm, true, 0.0) > top, "the trial pass starts below the load stage's top");
+    }
+    assert!(load_pct(LoadStage::Warm, false, 50.0) < 100);
+}
+
+#[test]
+fn the_bar_creeps_on_while_the_trial_pass_runs() {
+    let seen: Arc<Mutex<Vec<(LoadStage, u8)>>> = Arc::default();
+    let log = seen.clone();
+    let r = LoadReporter::timed(move |stage, pct| log.lock().unwrap().push((stage, pct)), Duration::ZERO, Duration::ZERO);
+    r.read_so_far(1000, 1000);
+    for ms in [0, 200, 600, 1500, 4000] {
+        r.warming(Duration::from_millis(ms));
+    }
+    r.finish();
+    let seen = seen.lock().unwrap();
+    let warm: Vec<u8> = seen.iter().filter(|e| e.0 == LoadStage::Warm).map(|e| e.1).collect();
+    assert!(warm.len() >= 3, "the trial pass showed nothing: {seen:?}");
+    assert!(warm.windows(2).all(|w| w[0] < w[1]), "no progress between steps: {warm:?}");
+    assert!(warm.iter().all(|p| *p < 100));
+    assert_eq!(seen.last(), Some(&(LoadStage::Load, 100)));
+    assert!(seen.windows(2).all(|w| w[0].1 <= w[1].1), "the bar went back: {seen:?}");
+}
+
+#[test]
 fn the_gate_waits_for_the_delay_and_never_goes_back() {
     let t0 = Instant::now();
     let mut gate = Gate::new(t0, 250 * MS, 100 * MS);

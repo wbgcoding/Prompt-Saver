@@ -14,13 +14,14 @@ pub(crate) const FIRST_EVENT_DELAY: Duration = Duration::from_millis(250);
 // The shortest time between two events.
 pub(crate) const EVENT_GAP: Duration = Duration::from_millis(100);
 
-// The two long stages of a load. The first one only runs when the file was not hashed yet in
-// this run of the app.
+// The long stages of a load. The first one only runs when the file was not hashed yet in this
+// run of the app; the last one is the first trial pass that builds the graphics pipelines.
 #[derive(Serialize, Clone, Copy, PartialEq, Eq, Debug)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum LoadStage {
     Verify,
     Load,
+    Warm,
 }
 
 // Payload of the `voice-loading` event; matched in the window to its session like every voice event.
@@ -40,6 +41,11 @@ const LOAD_SHARE_VERIFIED: f64 = 62.0;
 const LOAD_SHARE_PLAIN: f64 = 92.0;
 // Never 100 before the engine is usable; the final event says so.
 const PCT_BEFORE_DONE: f64 = 99.0;
+// The trial pass starts above where the load stage tops out (about 94) and takes the rest.
+const WARM_FROM: f64 = 95.0;
+// Seconds after which the trial pass counts as about two thirds done: its length is not known
+// in advance, so the bar creeps towards the end instead of following a measurement.
+const WARM_TYPICAL_SECS: f64 = 1.5;
 
 // Overall percent of a load: `frac` is how far the given stage is (0.0 to 1.0); `verified` says
 // whether the hash stage ran in this load (then it takes its share of the bar).
@@ -49,6 +55,7 @@ pub(crate) fn load_pct(stage: LoadStage, verified: bool, frac: f64) -> u8 {
         LoadStage::Verify => VERIFY_SHARE * frac,
         LoadStage::Load if verified => START_SHARE + VERIFY_SHARE + LOAD_SHARE_VERIFIED * frac.min(0.99),
         LoadStage::Load => START_SHARE + LOAD_SHARE_PLAIN * frac.min(0.99),
+        LoadStage::Warm => WARM_FROM + (PCT_BEFORE_DONE - WARM_FROM) * frac.min(0.99),
     };
     pct.min(PCT_BEFORE_DONE) as u8
 }
@@ -145,6 +152,11 @@ impl LoadReporter {
         if size > 0 {
             self.report(LoadStage::Load, read as f64 / size as f64);
         }
+    }
+
+    // The model is loaded and the trial pass has been running for `elapsed`.
+    pub(crate) fn warming(&self, elapsed: Duration) {
+        self.report(LoadStage::Warm, 1.0 - (-elapsed.as_secs_f64() / WARM_TYPICAL_SECS).exp());
     }
 
     // The model is about to be loaded inside this process (the processor path): the progress is
