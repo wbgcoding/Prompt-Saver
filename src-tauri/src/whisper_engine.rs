@@ -257,11 +257,12 @@ pub(crate) struct PassParams {
     pub(crate) no_retry: bool,
 }
 
-// A preview is quick and throwaway (greedy, fitted window, one segment, no filter, no context);
-// a final pass follows the tuning.
+// A preview is quick and throwaway (greedy, one segment, no filter, no context); it takes the
+// window of the tuning, because a fitted one makes a large-v3 model loop in the text shown while
+// speaking (see production_tuning). A final pass follows the tuning.
 pub(crate) fn pass_params(final_pass: bool, t: &Tuning) -> PassParams {
     if !final_pass {
-        return PassParams { beam: None, vad: None, full_window: false, use_context: false, single_segment: true, max_tokens: None, no_retry: false };
+        return PassParams { beam: None, vad: None, full_window: t.window == Window::Full, use_context: false, single_segment: true, max_tokens: None, no_retry: false };
     }
     PassParams {
         beam: t.beam,

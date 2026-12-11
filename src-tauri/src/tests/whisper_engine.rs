@@ -248,6 +248,36 @@ fn a_noisy_microphone_still_splits_phrases_at_pauses() {
 }
 
 #[test]
+fn a_quiet_voice_over_faint_hiss_keeps_every_phrase_whole() {
+    // A far or quiet microphone: speech near 0.006 RMS over a 0.002 RMS bed. Each of the three
+    // sentences must come out as its own phrase with its start intact.
+    let gap = quiet(1.4);
+    let voice = cat(&[quiet(2.5), tone(1.5, 0.009), gap.clone(), tone(1.5, 0.009), gap, tone(1.5, 0.009), quiet(1.6)]);
+    let signal = mix(&noise(voice.len() as f32 / RATE, 0.002, 5), &voice);
+    let phrases = phrases_of(&signal, 1600);
+    assert_eq!(phrases.len(), 3, "{} phrases", phrases.len());
+    for p in &phrases {
+        // 1.5 s of voice plus the lead-in and the tail kept around it, nothing clipped.
+        assert!((1.5..2.3).contains(&secs(p)), "{} s", secs(p));
+    }
+}
+
+#[test]
+fn steady_hiss_makes_no_phrases_once_its_level_is_known() {
+    // A fan or a noisy preamp at 0.004 RMS: above the fixed floor, so the first two seconds may
+    // produce one phrase of hiss, but never anything after the background level is known.
+    let signal = noise(20.0, 0.004, 9);
+    let mut seg = Segmenter::new();
+    let mut done = Vec::new();
+    for c in signal.chunks(1600) {
+        done.extend(seg.push(c));
+    }
+    assert!(done.len() <= 1, "{} phrases of hiss", done.len());
+    assert!(!seg.speaking());
+    assert!(seg.flush().is_none());
+}
+
+#[test]
 fn splitting_does_not_depend_on_how_the_audio_is_chunked() {
     let signal = cat(&[quiet(0.5), tone(0.9, 0.3), quiet(1.2), tone(0.5, 0.3), quiet(1.5)]);
     let whole = phrases_of(&signal, 1600);
@@ -1286,8 +1316,21 @@ fn rich_tuning() -> Tuning {
 fn a_preview_pass_is_always_quick_whatever_the_tuning() {
     for t in [Tuning::LEGACY, Tuning::PRODUCTION, rich_tuning()] {
         let p = pass_params(false, &t);
-        assert_eq!(p, PassParams { beam: None, vad: None, full_window: false, use_context: false, single_segment: true, max_tokens: None, no_retry: false });
+        let quick = PassParams { beam: None, vad: None, full_window: false, use_context: false, single_segment: true, max_tokens: None, no_retry: false };
+        assert_eq!(p, PassParams { full_window: t.window == Window::Full, ..quick });
     }
+}
+
+#[test]
+fn a_large_v3_preview_never_runs_on_a_fitted_window() {
+    // A fitted window makes these models loop ("Die. Die. Die."), which a preview shows while
+    // the user is still speaking; the small model keeps the cheap one.
+    for id in ["turbo", "turbo-f16", "large-q5", "large-f16"] {
+        let m = whisper_model(id).expect("a catalog model");
+        assert!(m.large_v3, "{id}");
+        assert!(pass_params(false, &production_tuning(id)).full_window, "{id}");
+    }
+    assert!(!pass_params(false, &production_tuning("small")).full_window);
 }
 
 #[test]
