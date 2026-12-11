@@ -115,6 +115,7 @@ async function timeoutScenario() {
   for (let i = 0; i < 205 && timers.size; i++) await fireTimers();
   const problems = [];
   if (st.installing.has("de-DE")) problems.push("row still busy after the poll limit");
+  if (st.installChain["de-DE"]) problems.push("the finished poller stays registered after the poll limit");
   if (!calls.includes("caps:ocr:true")) problems.push("timeout did not refresh the capability list");
   if (!calls.includes("setter:ocr")) problems.push("timeout did not refresh the language cache");
   calls.length = 0;

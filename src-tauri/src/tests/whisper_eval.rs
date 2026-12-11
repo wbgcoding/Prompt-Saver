@@ -564,7 +564,7 @@ fn whisper_eval_rig() {
         for (name, pcm, secs, reference) in &data {
             for (v, acc) in variants.iter().zip(acc.iter_mut()) {
                 let stats: Arc<Mutex<ProbeStats>> = Arc::default();
-                let inner = real::build_engine_tuned(model, &dir, Arc::new(AtomicBool::new(false)), v.tuning_for(id)).expect("engine");
+                let inner = real::build_engine_tuned(model, &dir, Arc::new(AtomicBool::new(false)), v.tuning_for(id), None).expect("engine");
                 let engine = Box::new(Probe { inner, stats: stats.clone() });
                 // The capture path, chunk by chunk like the capture queue hands it over.
                 let mut carry: Vec<i16> = Vec::new();

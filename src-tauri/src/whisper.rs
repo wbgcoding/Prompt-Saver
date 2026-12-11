@@ -455,6 +455,14 @@ pub(crate) const VOICE_ERR_MODEL_DAMAGED: &str = "voice-whisper-damaged";
 // Whether a file still has the asset's pinned size and SHA-256. Reads the whole file, so the way
 // to a session goes through verified_against_pin, which does it once per file and process.
 pub(crate) fn file_matches_pin(path: &Path, asset: &WhisperAsset) -> bool {
+    file_matches_pin_reporting(path, asset, &mut |_| {})
+}
+
+// Bytes between two progress calls while hashing.
+const HASH_REPORT_STEP: u64 = 16 << 20;
+
+// As file_matches_pin; `progress` gets the bytes hashed so far about every HASH_REPORT_STEP.
+pub(crate) fn file_matches_pin_reporting(path: &Path, asset: &WhisperAsset, progress: &mut dyn FnMut(u64)) -> bool {
     let Ok(mut file) = fs::File::open(path) else { return false };
     let Some(want) = hex_decode(asset.sha256) else { return false };
     let mut hasher = ring::digest::Context::new(&ring::digest::SHA256);
@@ -464,8 +472,12 @@ pub(crate) fn file_matches_pin(path: &Path, asset: &WhisperAsset) -> bool {
         match file.read(&mut buf) {
             Ok(0) => break,
             Ok(n) => {
+                let before = total / HASH_REPORT_STEP;
                 total += n as u64;
                 hasher.update(&buf[..n]);
+                if total / HASH_REPORT_STEP != before {
+                    progress(total);
+                }
             }
             Err(_) => return false,
         }
@@ -484,12 +496,17 @@ static PIN_VERIFIED: Mutex<Vec<PinnedFile>> = Mutex::new(Vec::new());
 // name; this is the check before the engine opens it, so a model swapped or damaged on disk
 // since then is refused instead of being handed to the native parser.
 pub(crate) fn verified_against_pin(path: &Path, asset: &WhisperAsset) -> bool {
+    verified_against_pin_reporting(path, asset, &mut |_| {})
+}
+
+// As verified_against_pin; `progress` only gets calls when the file is really hashed now.
+pub(crate) fn verified_against_pin_reporting(path: &Path, asset: &WhisperAsset, progress: &mut dyn FnMut(u64)) -> bool {
     let Ok(meta) = fs::metadata(path) else { return false };
     let key: PinnedFile = (path.to_path_buf(), meta.len(), meta.modified().ok(), asset.sha256);
     if PIN_VERIFIED.lock().unwrap_or_else(|e| e.into_inner()).contains(&key) {
         return true;
     }
-    if !file_matches_pin(path, asset) {
+    if !file_matches_pin_reporting(path, asset, progress) {
         return false;
     }
     PIN_VERIFIED.lock().unwrap_or_else(|e| e.into_inner()).push(key);
@@ -544,10 +561,26 @@ pub(crate) fn verify_engine_files(dir: &Path, model: &WhisperModel) -> Result<()
 // As verify_engine_files, but a model file whose stamp is the one `trusted` names is not hashed
 // again (a parent process already did); the voice-activity file is always checked.
 pub(crate) fn verify_engine_files_trusting(dir: &Path, model: &WhisperModel, trusted: Option<FileStamp>) -> Result<(), String> {
+    verify_engine_files_reporting(dir, model, trusted, None)
+}
+
+// As verify_engine_files_trusting; the hashing of the model file is reported to `progress`.
+pub(crate) fn verify_engine_files_reporting(
+    dir: &Path,
+    model: &WhisperModel,
+    trusted: Option<FileStamp>,
+    progress: Option<&crate::whisper_progress::LoadReporter>,
+) -> Result<(), String> {
     let model_path = dir.join(model.asset.file);
     if model.is_custom() {
         crate::whisper_custom::check_before_load(&model_path)?;
-    } else if !can_skip_hash(trusted, FileStamp::of(&model_path)) && !verified_against_pin(&model_path, &model.asset) {
+    } else if !can_skip_hash(trusted, FileStamp::of(&model_path))
+        && !verified_against_pin_reporting(&model_path, &model.asset, &mut |done| {
+            if let Some(progress) = progress {
+                progress.hashed(done, model.asset.bytes);
+            }
+        })
+    {
         let _ = fs::remove_file(&model_path);
         return Err(VOICE_ERR_MODEL_DAMAGED.to_string());
     }

@@ -21,7 +21,9 @@ def run(browser, tmp):
     else {
       const r = p.getBoundingClientRect();
       if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) errs.push('bvq01: the menu leaves the window: ' + JSON.stringify([r.left, r.top, r.right, r.bottom]));
-      for (const k of ['voiceLang', 'voiceInsert', 'voiceAutoStop', 'voicePunct', 'voiceInterim', 'voiceSounds']) if (!rowOf(k)) errs.push('bvq01: the row ' + k + ' is missing');
+      for (const k of ['voiceAutoStop', 'voicePunct']) if (!rowOf(k)) errs.push('bvq01: the row ' + k + ' is missing');
+      // The rarely changed settings live in the expert menu only.
+      for (const k of ['voiceLang', 'voiceInsert', 'voiceInterim', 'voiceSounds']) if (rowOf(k)) errs.push('bvq01: the row ' + k + ' belongs to the expert menu only');
       const sec = rowOf('voiceAutoStopSec');
       if (!sec || !sec.classList.contains('hidden')) errs.push('bvq01: the silence seconds row should be hidden while auto-stop is off');
       if (p.querySelector('.voice-pop-mic, .voice-pop-sound, .voice-pop-sep')) errs.push('bvq01: the menu still has the microphone row or the sound settings button');
@@ -50,12 +52,6 @@ def run(browser, tmp):
         if (sec && sec.classList.contains('hidden')) errs.push('bvq01: the silence seconds row stays hidden after auto-stop is switched on');
         if (core.settings.ui_flags.voiceAutoStop !== true) errs.push('bvq01: the auto-stop switch did not reach the settings');
       }
-      const snd = rowOf('voiceSounds') && rowOf('voiceSounds').querySelector('input');
-      if (snd) {
-        if (!snd.checked) errs.push('bvq01: the sound switch should start on');
-        snd.click(); await sleep(300);
-        if (core.settings.ui_flags.voiceSounds !== false) errs.push('bvq01: the sound switch did not reach the settings');
-      }
     }
     await rightClick('voice-btn');
     if (!pop()) errs.push('bvq01: the menu did not reopen');
@@ -80,6 +76,13 @@ def run(browser, tmp):
       await sleep(60);
       if (!toastMsg() || toastMsg().indexOf('voice-') >= 0) errs.push('bvq01: ' + code + ' shows no message of its own: ' + toastMsg());
     }
+    // A start the user cancelled is no failure: neither the string nor the payload form shows anything.
+    const coreMod = await import('./core.js');
+    coreMod.hideToast(); await sleep(100);
+    dict.routeVoiceError('cancelled');
+    dict.routeVoiceError({ code: 'cancelled' });
+    await sleep(100);
+    if (coreMod.toastEl.classList.contains('show')) errs.push('bvq01: a cancelled start raised a toast: ' + toastMsg());
     // From the editor: the menu sits above the dialog.
     document.querySelector('#grid .tile') && document.querySelector('#grid .tile').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 40 }));
     await sleep(300);
@@ -126,6 +129,38 @@ def run(browser, tmp):
     await sleep(100);
     if (input.value.trim() !== 'spoken before the stop') errs.push('bvp01: a final text after the stop did not land, field holds ' + JSON.stringify(input.value));
 """)
+    # The editor reuses one text field for every prompt: a phrase that arrives after the editor closed
+    # and another prompt opened must not land in that next prompt.
+    failed += ar_probe('bvp02', 'dictation: a late phrase of a closed editor never lands in the prompt opened next', 'index', '1000x780', '<script>window.__SEED_SETTINGS__ = { ui_flags: { voiceInterim: false, mdPreview: false } };</script>\n', r"""
+    await bootReady();
+    const core = await import('./core.js');
+    const ses = await import('./editorSession.js');
+    const mbtn = document.getElementById('modal-voice-btn');
+    ses.openModal({ mode: 'create', text: '' });
+    await sleep(150);
+    mbtn.click(); await sleep(100);
+    window.__FIRE__('voice-partial', { id: 1, token: 1, text: '' });
+    await sleep(50);
+    window.__FIRE__('voice-stopped', { id: 1, token: 1, reason: 'manual' });
+    await sleep(50);
+    window.__FIRE__('voice-text', { id: 1, token: 1, text: 'same editor' });
+    await sleep(100);
+    if (core.modal.text.value.indexOf('same editor') < 0) errs.push('bvp02: fixture: a late phrase inside the same editor session did not land, field holds ' + JSON.stringify(core.modal.text.value));
+    ses.closeModal(); await sleep(100);
+    ses.openModal({ mode: 'create', text: '' });
+    await sleep(150);
+    mbtn.click(); await sleep(100);
+    window.__FIRE__('voice-partial', { id: 1, token: 2, text: '' });
+    await sleep(50);
+    window.__FIRE__('voice-stopped', { id: 1, token: 2, reason: 'manual' });
+    await sleep(50);
+    ses.closeModal(); await sleep(100);
+    ses.openModal({ mode: 'create', text: 'second prompt' });
+    await sleep(150);
+    window.__FIRE__('voice-text', { id: 1, token: 2, text: 'belongs to the first' });
+    await sleep(150);
+    if (core.modal.text.value !== 'second prompt') errs.push('bvp02: a late phrase of the closed editor landed in the next prompt: ' + JSON.stringify(core.modal.text.value));
+    """)
     # The pause slider starts at 1 min and reaches ten minutes (the start and end sounds are
     # played by Windows, see the stop_tone unit tests).
     failed += ar_probe('bvs01', 'dictation: the pause slider starts at 1 min and reaches 10 min', 'index', '880x600', '<script>window.__SEED_SETTINGS__ = { ui_flags: { voice: true, voiceAutoStop: true } };</script>\n', r"""
@@ -178,7 +213,7 @@ def run(browser, tmp):
     if (%(expert)s) {
       document.getElementById('gear').click(); await sleep(300);
       document.getElementById('expert-open').click(); await sleep(400);
-      const find = () => document.querySelector('#expert-flags [data-setting-row="voiceInsert"]');
+      const find = () => document.querySelector('#expert-flags [data-setting-row="voiceMic"]');
       for (const tab of document.querySelectorAll('#expert-tabs-bar .expert-tab')) { if (find()) break; tab.click(); await sleep(150); }
       if (!find()) errs.push('bvx: fixture: the expert menu does not hold the voice rows');
       await esc();
@@ -186,7 +221,7 @@ def run(browser, tmp):
       if (!find()) errs.push('bvx: fixture: the expert rows are gone after closing the expert menu');
     }
     await open();
-    if (!rowOf('voiceInsert')) { errs.push('bvx: no quick menu'); return; }
+    if (!rowOf('voiceMic')) { errs.push('bvx: no quick menu'); return; }
     // A value row: slider and readout fall back to the default, the button hides.
     const cfg = cfgm.EXPERT_VALUES.voiceAutoStopSec;
     {
@@ -212,16 +247,16 @@ def run(browser, tmp):
     }
     // A dropdown row.
     {
-      const s = rowOf('voiceInsert').querySelector('select');
-      s.value = 'end'; fire(s, 'change'); await sleep(300);
-      if (resetOf('voiceInsert').classList.contains('hidden')) errs.push('bvx: no reset button after the insert mode changed');
+      const s = rowOf('voiceMic').querySelector('select');
+      s.value = 'mic-b'; fire(s, 'change'); await sleep(300);
+      if (resetOf('voiceMic').classList.contains('hidden')) errs.push('bvx: no reset button after the microphone changed');
       const before = document.querySelector('.voice-pop').getBoundingClientRect();
-      resetOf('voiceInsert').focus(); resetOf('voiceInsert').click(); await sleep(400);
+      resetOf('voiceMic').focus(); resetOf('voiceMic').click(); await sleep(400);
       const after = document.querySelector('.voice-pop').getBoundingClientRect();
       if (Math.abs(after.left - before.left) > 1 || Math.abs(after.top - before.top) > 1) errs.push('bvx: the menu moved after a reset');
-      if (!rowOf('voiceInsert').contains(document.activeElement)) errs.push('bvx: the focus did not return to the reset row');
-      if (rowOf('voiceInsert').querySelector('select').value !== 'caret') errs.push('bvx: the insert mode does not return to its default');
-      if (!resetOf('voiceInsert').classList.contains('hidden')) errs.push('bvx: the insert reset button stays visible after the reset');
+      if (!rowOf('voiceMic').contains(document.activeElement)) errs.push('bvx: the focus did not return to the reset row');
+      if (rowOf('voiceMic').querySelector('select').value !== '') errs.push('bvx: the microphone does not return to its default');
+      if (!resetOf('voiceMic').classList.contains('hidden')) errs.push('bvx: the microphone reset button stays visible after the reset');
     }
 """
     seed_voice = '<script>window.__SEED_SETTINGS__ = { ui_flags: { voice: true, voiceAutoStop: true }, ui_texts: { voiceEngine: "whisper" } };</script>\n'
@@ -262,10 +297,8 @@ def run(browser, tmp):
         if (!m || m.classList.contains('hidden') !== changed) errs.push('bvx03: the models button does not follow the engine');
       }),
       dd('voiceMic', 'voiceMic', 'mic-b', ''),
-      dd('voiceLang', 'voiceLang', 'de-DE', 'auto'),
-      dd('voiceInsert', 'voiceInsert', 'end', 'caret'),
       sw('voiceAutoStop', () => hiddenIs('voiceAutoStopSec', !core.flag('voiceAutoStop'), 'the seconds row does not follow the auto-stop switch')),
-      sw('voicePunct'), sw('voiceInterim'), sw('voiceSounds'),
+      sw('voicePunct'),
       { k: 'voiceAutoStopSec',
         apply: (row) => { const s = row.querySelector('input[type=range]'); s.value = cfg.stops.indexOf(120); fire(s, 'input'); fire(s, 'change'); },
         read: (row) => row.querySelector('.value-out').textContent, changed: rowsm.formatValue(cfg, 120), def: rowsm.formatValue(cfg, cfg.def),
@@ -407,6 +440,11 @@ def run(browser, tmp):
     await sleep(100);
     const d1 = dot();
     if (!d1) errs.push('bvd01: no dot after the phrase end');
+    if (d1) {
+      // The field's grey hint steps aside while the dots stand in it.
+      const ph = getComputedStyle(input, '::placeholder');
+      if (!input.classList.contains('voice-dots-field') || !(ph.opacity === '0' || /transparent|, 0\)$/.test(ph.color))) errs.push('bvd01: the placeholder still shows under the dots: ' + ph.color + ' ' + ph.opacity);
+    }
     const cs = getComputedStyle(input);
     let top1 = 0;
     if (d1) {
@@ -430,6 +468,7 @@ def run(browser, tmp):
     window.__FIRE__('voice-text', { id: 1, token, text: 'hello' });
     await sleep(100);
     if (dot()) errs.push('bvd01: the dot stays after the text arrived');
+    if (input.classList.contains('voice-dots-field')) errs.push('bvd01: the placeholder stays hidden after the text arrived');
     window.__FIRE__('voice-stopped', { id: 1, token, reason: 'manual' });
     await sleep(100);
     // 3. Two lines in the field: the caret is on the third line, so the dot is two lines lower.
@@ -444,6 +483,13 @@ def run(browser, tmp):
       const dy = (d3.getBoundingClientRect().top - input.getBoundingClientRect().top) + input.scrollTop - top1;
       if (Math.abs(dy - 2 * rowH) > 4) errs.push('bvd01: the dots are not two lines lower on the third line: ' + JSON.stringify([dy, rowH]));
     }
+    // A desktop grab (screenshot) while the window stays on screen: the dots are out of the picture, then back.
+    window.__FIRE__('capture-grab', true);
+    await sleep(60);
+    if (dot()) errs.push('bvd01: the dots show during a desktop grab');
+    window.__FIRE__('capture-grab', false);
+    await sleep(60);
+    if (!dot()) errs.push('bvd01: the dots do not return after the desktop grab');
     // 4. Two phrases waiting: the dot stays until the second one is in.
     window.__FIRE__('voice-phrase-end', { id: 1, token });
     await sleep(60);
@@ -466,6 +512,7 @@ def run(browser, tmp):
     window.__FIRE__('voice-error', { id: 1, token, code: 'voice-failed' });
     await sleep(150);
     if (dot()) errs.push('bvd01: the dot stays after an error');
+    if (input.classList.contains('voice-dots-field')) errs.push('bvd01: the placeholder stays hidden after an error');
     await begin('');
     window.__FIRE__('voice-phrase-end', { id: 1, token });
     await sleep(60);
@@ -487,5 +534,75 @@ def run(browser, tmp):
     window.__FIRE__('voice-phrase-end', { id: 1, token });
     await sleep(60);
     if (dot()) errs.push('bvd01: a phrase end outside a session shows a dot');
+""")
+    # A cold model takes a while to load: a small bar above the field shows the percent until text arrives.
+    failed += ar_probe('bvl01', 'dictation: a bar with the percent shows while the speech model loads', 'index', '1000x780', '<script>window.__SEED_SETTINGS__ = { ui_flags: { voiceInterim: false } };</script>\n', r"""
+    await bootReady();
+    const btn = document.getElementById('voice-btn');
+    const input = document.getElementById('input');
+    const bar = () => document.querySelector('.voice-load');
+    const text = () => (bar() && bar().textContent) || '';
+    let token = 0;
+    const begin = async () => {
+      btn.click(); await sleep(150);
+      token += 1;
+      window.__FIRE__('voice-partial', { id: 1, token, text: '' });
+      await sleep(50);
+    };
+    await begin();
+    if (bar()) errs.push('bvl01: a bar shows before any progress arrived');
+    window.__FIRE__('voice-loading', { id: 1, token, stage: 'load', pct: 42 });
+    await sleep(80);
+    if (!bar()) errs.push('bvl01: no bar after a progress event');
+    else {
+      if (!/42/.test(text())) errs.push('bvl01: the text lacks the percent: ' + text());
+      if (/\{n\}/.test(text())) errs.push('bvl01: the placeholder was not filled: ' + text());
+      const fill = bar().querySelector('.whisper-progress-fill');
+      if (!fill || Math.abs(parseFloat(fill.style.width) - 42) > 0.5) errs.push('bvl01: the fill is not at 42 %: ' + (fill && fill.style.width));
+      if (bar().getAttribute('aria-valuenow') !== '42') errs.push('bvl01: aria-valuenow is ' + bar().getAttribute('aria-valuenow'));
+      const r = bar().getBoundingClientRect(), b = input.getBoundingClientRect();
+      if (r.bottom > b.top + 1 || r.left < 0 || r.right > innerWidth || r.top < 0) errs.push('bvl01: the bar is not above the field: ' + JSON.stringify([r.top, r.bottom, b.top]));
+    }
+    // Progress only grows; an event of another session is ignored.
+    window.__FIRE__('voice-loading', { id: 1, token, stage: 'load', pct: 30 });
+    await sleep(60);
+    if (!/42/.test(text())) errs.push('bvl01: the bar went back: ' + text());
+    window.__FIRE__('voice-loading', { id: 1, token: token + 7, stage: 'load', pct: 90 });
+    await sleep(60);
+    if (!/42/.test(text())) errs.push('bvl01: an event of another session moved the bar: ' + text());
+    window.__FIRE__('voice-loading', { id: 1, token, stage: 'verify', pct: 77 });
+    await sleep(60);
+    if (!/77/.test(text())) errs.push('bvl01: the bar did not follow: ' + text());
+    // A desktop grab keeps it out of the picture.
+    window.__FIRE__('capture-grab', true);
+    await sleep(60);
+    if (bar()) errs.push('bvl01: the bar shows during a desktop grab');
+    window.__FIRE__('capture-grab', false);
+    await sleep(60);
+    if (!bar()) errs.push('bvl01: the bar does not return after the desktop grab');
+    // The last event ends it.
+    window.__FIRE__('voice-loading', { id: 1, token, stage: 'load', pct: 100 });
+    await sleep(60);
+    if (bar()) errs.push('bvl01: the bar stays after the load ended');
+    // Text, an error and the end of the session each remove it too.
+    window.__FIRE__('voice-loading', { id: 1, token, stage: 'load', pct: 10 });
+    await sleep(60);
+    window.__FIRE__('voice-text', { id: 1, token, text: 'hello' });
+    await sleep(80);
+    if (bar()) errs.push('bvl01: the bar stays after the first text');
+    window.__FIRE__('voice-loading', { id: 1, token, stage: 'load', pct: 10 });
+    await sleep(60);
+    window.__FIRE__('voice-error', { id: 1, token, code: 'voice-failed' });
+    await sleep(150);
+    if (bar()) errs.push('bvl01: the bar stays after an error');
+    await begin();
+    window.__FIRE__('voice-loading', { id: 1, token, stage: 'load', pct: 10 });
+    await sleep(60);
+    window.__FIRE__('voice-stopped', { id: 1, token, reason: 'manual' });
+    await sleep(100);
+    if (bar()) errs.push('bvl01: the bar stays after the session ended');
+    window.__FIRE__('voice-loading', { id: 1, token, stage: 'load', pct: 50 });
+    await sleep(60);
+    if (bar()) errs.push('bvl01: a progress event outside a session shows a bar');
 """)
     return failed

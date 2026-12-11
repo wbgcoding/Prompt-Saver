@@ -251,6 +251,7 @@ ACTS = {
     "voicepop_changed": "const core = await import('./core.js'); core.settings.ui_values = { ...core.settings.ui_values, voiceAutoStopSec: 90 }; core.settings.ui_flags.voiceAutoStop = true; $('voice-btn').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); await sleep(400);",
     "voicedot": "const el = $('input'); el.value = 'Please summarise the notes from'; el.dispatchEvent(new Event('input', { bubbles: true })); el.setSelectionRange(el.value.length, el.value.length);"
                 "$('voice-btn').click(); await sleep(200); window.__FIRE__('voice-partial', { id: 1, token: 1, text: '' }); window.__FIRE__('voice-phrase-end', { id: 1, token: 1 }); await sleep(300);",
+    "voiceloading": "$('voice-btn').click(); await sleep(200); window.__FIRE__('voice-partial', { id: 1, token: 1, text: '' }); window.__FIRE__('voice-loading', { id: 1, token: 1, stage: 'load', pct: 42 }); await sleep(300);",
     "voicetoast": "const dict = await import('./dictation.js'); dict.routeVoiceError({ code: 'voice-nothing-heard', mic: 'Microphone Array (Realtek High Definition Audio)' }); await sleep(500);",
     "stats": "$('gear').click(); await sleep(300); $('settings-stats-btn').click(); await sleep(600);",
     # The statistics dialog on each period pill (the default, 30 days, is "stats").
@@ -310,7 +311,7 @@ ACTS = {
 GROUPS = {
     "@settings": ["settings", "settings_end", "themeedit", "expert", "expert_end", "expert_system", "expert_t0", "expert_t1", "expert_t2", "expert_t3", "expert_t4", "expert_t5", "help", "help_capture", "stats", "stats_7", "stats_365", "stats_all", "stats_off", "backup", "backup_gfs"],
     "@library": ["library", "library_row_actions", "library_pins", "history", "tagmgr"],
-    "@tiles": ["main", "tilemenu", "movefolder", "folderpick", "editor", "editor_discard", "editor_long", "editor_tags", "editor_tags_all", "editor_adv", "editor_rotate", "folder", "folders_mix", "folders_mix_small", "voicepop", "voicepop_changed", "voicedot"],
+    "@tiles": ["main", "tilemenu", "movefolder", "folderpick", "editor", "editor_discard", "editor_long", "editor_tags", "editor_tags_all", "editor_adv", "editor_rotate", "folder", "folders_mix", "folders_mix_small", "voicepop", "voicepop_changed", "voicedot", "voiceloading"],
     "@recording": ["recresult", "recbar.html:recbar_1080", "recbar.html:recbar_1440", "recbar.html:recbar_4k", "recbar.html:recbar_small", "recbar.html:recbar_warn"],
     "@manager": ["manager.html:recs", "manager.html:recs_sel", "manager.html:shots", "manager.html:shots_off", "manager.html:recs_view", "manager.html:shots_view", "manager.html:shots_view_zoom"],
     "manager_shots": ["manager.html:shots"],

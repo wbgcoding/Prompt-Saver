@@ -11,6 +11,7 @@ import { recordToolUsage } from "./management.js";
 import { lowRamText, openWhisperModels, wireWhisperModels } from "./whisperModels.js";
 import { autoPasteNow } from "./tiles.js";
 import { applyVoiceCommands } from "./voice.js";
+import { modalSession } from "./editorKernel.js";
 
 // ---- OCR + voice language pack management, one shared dialog ----
 // #ocr-langs-modal serves both OCR and voice dictation packs: same markup and flow
@@ -354,6 +355,7 @@ export function pollLangInstall(kind, name) {
       if (stale) return;
       if (attempts >= MAX_LANG_INSTALL_POLLS) {
         delete st.installTimers[name];
+        delete st.installChain[name];
         st.installing.delete(name);
         st.installErrors[name] = t("ocrInstallResultTimeout");
         // The install may finish later and nobody reads its result then: refresh now, and poll
@@ -411,7 +413,18 @@ export let voiceArmCancelled = false; // stopVoice() was called before voice_sta
 // ResultGenerated/Completed handlers let land after voice-stopped: delivered instead of
 // dropped, but only within the grace window and only to its own target, never adopted by a
 // session started in the meantime. Internal timing, not an expert setting.
-export let voicePrev = null; // {token, el, caret, lang, hotkey, endedAt, interim} | null
+export let voicePrev = null; // {token, el, caret, lang, hotkey, endedAt, interim, modalSession} | null
+// The editor session (see editorKernel) the live voice session started in. The editor's text field
+// is one element reused by every prompt, so a phrase that arrives after the editor closed and
+// another prompt opened must not land in it.
+let voiceModalSession = 0;
+function voiceFieldStale(el, session) {
+  return el === modal.text && session !== modalSession;
+}
+// Forget a pending late phrase for this field (the editor opens another prompt in it).
+export function dropLateVoice(el) {
+  if (voicePrev && voicePrev.el === el) voicePrev = null;
+}
 export const VOICE_LATE_GRACE_MS = 3000;
 
 // The two-letter code voice.js's command tables are keyed by, derived from the BCP-47 tag
@@ -457,6 +470,7 @@ export function endVoiceUi() {
       lang: voiceResolvedLang,
       hotkey: voiceTargetEl === voiceHotkeyBuffer,
       endedAt: Date.now(),
+      modalSession: voiceModalSession,
     };
   }
   voiceState = "idle";
@@ -465,6 +479,7 @@ export function endVoiceUi() {
   voiceInterim = null;
   voiceResolvedLang = "";
   resetVoiceDot();
+  hideVoiceLoad();
   setVoiceBtnState(null, null);
   voiceActiveBtn = null;
 }
@@ -472,6 +487,7 @@ export async function startVoice(target, btn) {
   if (voiceState !== "idle" || !target) return;
   voiceState = "arming";
   voiceTargetEl = target;
+  voiceModalSession = modalSession;
   voiceActiveBtn = btn;
   voiceInterim = null;
   resetVoiceDot();
@@ -566,7 +582,7 @@ export function deliverLateVoiceText(payload) {
     return;
   }
   const el = prev.el;
-  if (!el || el.classList.contains("hidden")) return;
+  if (!el || el.classList.contains("hidden") || voiceFieldStale(el, prev.modalSession)) return;
   const part = prev.interim;
   if (part && el.value.substr(part.start, part.len) === part.text) {
     // Still exactly the partial the session left behind: swap it for the final text.
@@ -627,10 +643,9 @@ function fillVoicePop() {
   voicePop.append(
     title,
     engineRow, dropdownRow("voiceMic", rebuildVoicePop),
-    dropdownRow("voiceLang", rebuildVoicePop), dropdownRow("voiceInsert", rebuildVoicePop),
     flagRow("whisperGpu", rebuildVoicePop),
     flagRow("voiceAutoStop", rebuildVoicePop), valueRow("voiceAutoStopSec", rebuildVoicePop),
-    flagRow("voicePunct", rebuildVoicePop), flagRow("voiceInterim", rebuildVoicePop), flagRow("voiceSounds", rebuildVoicePop),
+    flagRow("voicePunct", rebuildVoicePop),
   );
   syncVoicePopGate();
 }
@@ -673,6 +688,8 @@ export async function openVoiceOnlineConsent() {
 export function routeVoiceError(err) {
   const payload = err && typeof err === "object" ? err : {};
   const code = String(err && typeof err === "object" ? payload.code : err);
+  // The user stopped the session while it was still starting: nothing went wrong, nothing to say.
+  if (code === "cancelled") return;
   // No error toast: the fix is always the same, so the first click just opens the dialog that
   // offers it (the OCR button does the same).
   if (code === "voice-no-language") { openVoiceLangsModal(); return; }
@@ -736,7 +753,7 @@ export function voiceJoiner(before) {
 // after which it stays as plain text.
 export function insertVoiceText(text, interim) {
   const el = voiceTargetEl;
-  if (!el || el.classList.contains("hidden")) return; // its field disappeared mid-session
+  if (!el || el.classList.contains("hidden") || voiceFieldStale(el, voiceModalSession)) return; // its field disappeared mid-session
   const value = el.value;
   let start, replaceLen;
   if (voiceInterim) {
@@ -824,9 +841,25 @@ export function caretPoint(el, index) {
 function voiceLandingIndex(el) {
   return txt("voiceInsert") === "end" ? el.value.length : (el.selectionStart ?? el.value.length);
 }
+// A desktop grab (screenshot, colour picker, recording picker) is under way while the app window stays
+// on screen: the dots must not be in the picture. The backend says when it starts and ends; the
+// time limit keeps a lost end message from silencing the dots for good.
+const GRAB_MAX_MS = 3000;
+let voiceDotGrabUntil = 0;
+const voiceDotGrabbing = () => Date.now() < voiceDotGrabUntil;
+export function setVoiceDotGrab(on) {
+  voiceDotGrabUntil = on ? Date.now() + GRAB_MAX_MS : 0;
+  if (on) hideVoiceDot();
+  else if (voiceDotWaiting > 0 && !voiceInterim) placeVoiceDot();
+  placeVoiceLoad();
+}
+// The field whose placeholder the dots currently cover, so it can be given back on every way out.
+let voiceDotField = null;
 export function hideVoiceDot() {
   if (voiceDotEl) voiceDotEl.remove();
   voiceDotEl = null;
+  if (voiceDotField) voiceDotField.classList.remove("voice-dots-field");
+  voiceDotField = null;
 }
 // Puts the dots (making them if needed) exactly where the next typed character would appear:
 // same left edge and same baseline as the text, in the field's font a little smaller. They are
@@ -834,7 +867,7 @@ export function hideVoiceDot() {
 // visible field (the hotkey buffer), or the spot scrolled out of it.
 export function placeVoiceDot() {
   const el = voiceTargetEl;
-  if (!el || !el.isConnected || el.classList.contains("hidden") || !el.getClientRects().length) { hideVoiceDot(); return; }
+  if (voiceDotGrabbing() || !el || !el.isConnected || el.classList.contains("hidden") || !el.getClientRects().length) { hideVoiceDot(); return; }
   const box = el.getBoundingClientRect();
   const pt = caretPoint(el, voiceLandingIndex(el));
   const x = box.left + el.clientLeft + pt.x - el.scrollLeft;
@@ -852,6 +885,11 @@ export function placeVoiceDot() {
     base.className = "voice-dot-base";
     voiceDotEl.append(size, base);
     document.body.appendChild(voiceDotEl);
+  }
+  if (voiceDotField !== el) {
+    if (voiceDotField) voiceDotField.classList.remove("voice-dots-field");
+    voiceDotField = el;
+    el.classList.add("voice-dots-field");
   }
   const cs = getComputedStyle(el);
   for (const p of ["fontFamily", "fontWeight", "fontStyle", "letterSpacing"]) voiceDotEl.style[p] = cs[p];
@@ -879,6 +917,60 @@ export function voicePhraseResolved() {
 export function resetVoiceDot() {
   voiceDotWaiting = 0;
   hideVoiceDot();
+}
+// The local engine loads its model when a dictation starts and it is not in memory yet; that can
+// take several seconds. A small bar above the field says how far it is, until the first text
+// arrives or the load ends. A model already in memory sends no progress, so nothing shows then.
+let voiceLoadEl = null;
+let voiceLoadPct = null;
+const VOICE_LOAD_GAP = 6;
+export function hideVoiceLoad() {
+  voiceLoadPct = null;
+  if (voiceLoadEl) voiceLoadEl.remove();
+  voiceLoadEl = null;
+}
+// Sits right above the field the text will land in (below it when there is no room above).
+// Nothing shows for a field that is not on screen (the hotkey buffer) or during a desktop grab.
+export function placeVoiceLoad() {
+  const el = voiceTargetEl;
+  if (voiceLoadPct === null || voiceDotGrabbing() || !el || !el.isConnected || el.classList.contains("hidden") || !el.getClientRects().length) {
+    if (voiceLoadEl) voiceLoadEl.remove();
+    voiceLoadEl = null;
+    return;
+  }
+  if (!voiceLoadEl) {
+    voiceLoadEl = document.createElement("div");
+    voiceLoadEl.className = "voice-load";
+    voiceLoadEl.setAttribute("role", "progressbar");
+    voiceLoadEl.setAttribute("aria-valuemin", "0");
+    voiceLoadEl.setAttribute("aria-valuemax", "100");
+    const text = document.createElement("span");
+    text.className = "voice-load-text";
+    const track = document.createElement("span");
+    track.className = "whisper-progress-track";
+    const fill = document.createElement("span");
+    fill.className = "whisper-progress-fill";
+    track.appendChild(fill);
+    voiceLoadEl.append(text, track);
+    document.body.appendChild(voiceLoadEl);
+  }
+  const label = t("voiceLoadingModel").replace("{n}", String(voiceLoadPct));
+  voiceLoadEl.setAttribute("aria-valuenow", String(voiceLoadPct));
+  voiceLoadEl.setAttribute("aria-label", label);
+  voiceLoadEl.firstChild.textContent = label;
+  voiceLoadEl.lastChild.firstChild.style.width = voiceLoadPct + "%";
+  const box = el.getBoundingClientRect();
+  voiceLoadEl.style.width = Math.min(box.width, 280) + "px";
+  const h = voiceLoadEl.offsetHeight;
+  const above = box.top - h - VOICE_LOAD_GAP;
+  voiceLoadEl.style.left = Math.max(0, Math.min(box.left, innerWidth - voiceLoadEl.offsetWidth)) + "px";
+  voiceLoadEl.style.top = (above >= 0 ? above : box.bottom + VOICE_LOAD_GAP) + "px";
+}
+// The loading progress of this session (0 to 99, then 100 when the engine is ready).
+export function setVoiceLoadPct(pct) {
+  if (!Number.isFinite(pct) || pct >= 100) { hideVoiceLoad(); return; }
+  voiceLoadPct = Math.max(voiceLoadPct ?? 0, Math.max(0, Math.round(pct)));
+  placeVoiceLoad();
 }
 // The global dictation hotkey has no visible field (the window is never brought forward), so
 // it targets this detached textarea. It is never added to the DOM but rides the same
@@ -951,6 +1043,7 @@ export function bindDictation() {
     const payload = e.payload || {};
     if (!voiceEventIsMine(payload)) return; // a late partial is ignored, not delivered
     resolveVoiceArming();
+    if (payload.text) hideVoiceLoad();
     // An empty partial is a sign of life (the local engine sends one when the microphone
     // opens) or, after a phrase was handed over, that the phrase held no text.
     if (!payload.text && voiceDotWaiting > 0) voicePhraseResolved();
@@ -968,12 +1061,20 @@ export function bindDictation() {
     const payload = e.payload || {};
     if (!voiceEventIsMine(payload)) { deliverLateVoiceText(payload); return; }
     resolveVoiceArming();
+    hideVoiceLoad();
     const processed = applyVoiceCommands(payload.text || "", { punct: flag("voicePunct"), autoCaps: flag("voiceAutoCaps"), lang: voiceLangCode(), engine: txt("voiceEngine") });
     insertVoiceText(processed, false);
     voicePhraseResolved();
   });
+  listen("voice-loading", (e) => {
+    const payload = e.payload || {};
+    if (!voiceEventIsMine(payload)) return;
+    resolveVoiceArming();
+    setVoiceLoadPct(Number(payload.pct));
+  });
+  listen("capture-grab", (e) => setVoiceDotGrab(!!e.payload));
   // The dot follows its spot when the field scrolls or resizes, or the cursor moves.
-  const refreshVoiceDot = () => { if (voiceDotEl) placeVoiceDot(); };
+  const refreshVoiceDot = () => { if (voiceDotEl) placeVoiceDot(); if (voiceLoadEl) placeVoiceLoad(); };
   window.addEventListener("resize", refreshVoiceDot);
   document.addEventListener("scroll", refreshVoiceDot, true);
   document.addEventListener("keyup", refreshVoiceDot, true);

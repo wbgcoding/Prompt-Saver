@@ -81,6 +81,19 @@ def run(browser, tmp):
     if (btn('base').disabled || btn('base').textContent !== core.t('whisperDownload')) errs.push('bwh04: the card did not return to a download button');
     if (core.toastEl.classList.contains('show') && /fail|Fehler/i.test(core.toastEl.textContent)) errs.push('bwh04: a cancel raised a failure toast: ' + core.toastEl.textContent);
     """)
+    # A cancel the backend refuses must not leave the cancel button dead.
+    failed += ar_probe('bwh04b', 'whisper models: a failed cancel leaves the cancel button usable', 'index', '880x600',
+                       '<script>window.__WHISPER_GATE__ = []; window.__WHISPER_CANCEL_FAIL__ = true;</script>\n', open_manager + r"""
+    btn('base').click();
+    await until(() => !document.getElementById('confirm-modal').classList.contains('hidden'), 60);
+    document.getElementById('confirm-ok').click();
+    await until(() => card('base') && card('base').querySelector('.whisper-progress-cancel'), 60);
+    card('base').querySelector('.whisper-progress-cancel').click();
+    await sleep(150);
+    const stop = card('base') && card('base').querySelector('.whisper-progress-cancel');
+    if (!stop) errs.push('bwh04b: the download row vanished although the cancel failed');
+    else if (stop.disabled) errs.push('bwh04b: the cancel button stays disabled after a failed cancel');
+    """)
     failed += ar_probe('bwh05', 'whisper models: use switches the model, delete removes it after a confirmation', 'index', '880x600',
                        "<script>window.__WHISPER_HAVE__ = ['base', 'small'];</script>\n", open_manager + r"""
     if (!card('small').classList.contains('is-active')) errs.push('bwh05: the recommended downloaded model should be active by default');

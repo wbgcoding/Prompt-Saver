@@ -8,7 +8,7 @@ import { confirmDialog } from "./dialog.js";
 import { patchPromptTile, renderGrid } from "./views.js";
 import { hasMarkdownSyntax } from "./markdown.js";
 import { mediaKind } from "./media.js";
-import { stopVoice, voiceState, voiceTargetEl } from "./dictation.js";
+import { dropLateVoice, stopVoice, voiceState, voiceTargetEl } from "./dictation.js";
 import { placeTile, pollMissingFiles, rotateState } from "./tiles.js";
 import { refreshLastEdited, renderLibrary } from "./library.js";
 import { maybeDupImportToast, maybeShowSimilarHint } from "./management.js";
@@ -27,6 +27,7 @@ export let modalOpener = null;
 export let modalSaving = false; // re-entry guard, a double-click/double-Enter must not fire two saves
 export function openModal({ mode, id, name = "", text = "", color = "", image = "", showImage = false, copyImage = false, filePath = "", pdfPage = 0, iconPath = "", caption = "", captionSize = 0, font = "", fontSize = 0, favorite = false, tags = [], notes = "", hotkey = "", hotkeyPaste = "", variants = [], rotateMode = "", rotateAuto = false, secret = false, draftless = false, locked = false, title, targetCell, fromComposer = false }) {
   bumpModalSession();
+  dropLateVoice(modal.text);
   modalOpener = document.activeElement;
   assignVarsRevealed(false);
   assignModalState({

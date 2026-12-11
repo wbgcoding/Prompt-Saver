@@ -565,6 +565,17 @@ body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal).over
   color: var(--muted);
 }
 .voice-dot::after { content: "..."; animation: voice-dot-typing 1.2s steps(1, end) infinite; }
+/* The field's own hint text steps aside while the dots stand in the empty field. */
+.voice-dots-field::placeholder { color: transparent; opacity: 0; }
+/* Model load bar: a small card above the field with the text and a thin track. */
+.voice-load {
+  position: fixed; z-index: 300; pointer-events: none; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 5px; padding: 7px 10px;
+  background: var(--surface); color: var(--fg); border: 1px solid var(--border); border-radius: 8px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25); font-size: 0.85714286rem; font-variant-numeric: tabular-nums;
+}
+.voice-load .whisper-progress-track { display: block; flex: 0 0 auto; }
+.voice-load .whisper-progress-fill { display: block; }
 .voice-dot-size { position: absolute; visibility: hidden; }
 .voice-dot-base { display: inline-block; width: 0; height: 0; }
 @keyframes voice-dot-typing {

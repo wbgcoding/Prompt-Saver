@@ -608,6 +608,7 @@ pub(crate) mod real {
     use super::*;
     use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters, WhisperState, WhisperVadParams};
     use windows::Win32::Media::Audio::eCapture;
+    use crate::whisper_progress::{LoadReporter, VoiceLoadingEvent};
 
     static CACHE: ModelCache<WhisperContext> = ModelCache::new();
 
@@ -752,15 +753,42 @@ pub(crate) mod real {
 
     // The model from the cache (loaded on first use) and a transcriber with its own working state.
     pub(crate) fn build_engine(model: &'static WhisperModel, dir: &Path, abort: Arc<AtomicBool>) -> Result<Box<dyn Transcribe + Send>, String> {
-        build_engine_tuned(model, dir, abort, production_tuning(model.id))
+        build_engine_tuned(model, dir, abort, production_tuning(model.id), None)
+    }
+
+    // The same, reporting the hashing and the load to a progress bar.
+    pub(crate) fn build_engine_reporting(
+        model: &'static WhisperModel,
+        dir: &Path,
+        abort: Arc<AtomicBool>,
+        progress: &LoadReporter,
+    ) -> Result<Box<dyn Transcribe + Send>, String> {
+        build_engine_tuned(model, dir, abort, production_tuning(model.id), Some(progress))
     }
 
     // The same with explicit per-pass choices, for the measuring rig.
-    pub(crate) fn build_engine_tuned(model: &'static WhisperModel, dir: &Path, abort: Arc<AtomicBool>, tuning: Tuning) -> Result<Box<dyn Transcribe + Send>, String> {
+    pub(crate) fn build_engine_tuned(
+        model: &'static WhisperModel,
+        dir: &Path,
+        abort: Arc<AtomicBool>,
+        tuning: Tuning,
+        progress: Option<&LoadReporter>,
+    ) -> Result<Box<dyn Transcribe + Send>, String> {
         load_if_supported(&system_profile(), || {
             check_ram(model, &system_profile())?;
-            verify_engine_files(dir, model)?;
-            let context = CACHE.acquire(model.id, || load(&dir.join(model.asset.file), false))?;
+            verify_engine_files_reporting(dir, model, None, progress)?;
+            // Only a load that really happens is watched: a model still in memory is handed over silently.
+            let context = CACHE.acquire(model.id, || {
+                let path = dir.join(model.asset.file);
+                if let Some(progress) = progress {
+                    progress.begin_own_load(std::fs::metadata(&path).map_or(model.asset.bytes, |m| m.len()));
+                }
+                let loaded = load(&path, false);
+                if let Some(progress) = progress {
+                    progress.end_own_load();
+                }
+                loaded
+            })?;
             Ok(Box::new(new_transcriber(&context, dir, abort, tuning)?) as Box<dyn Transcribe + Send>)
         })
     }
@@ -796,11 +824,17 @@ pub(crate) mod real {
         let (load_tx, load_rx) = mpsc::channel();
         let (load_dir, load_abort) = (dir.clone(), abort.clone());
         let (app, use_gpu) = (a.app.clone(), a.use_gpu);
+        // The bar of a load that takes noticeable time; a model already in memory shows nothing.
+        let (loading_id, loading_token, loading_app) = (a.id, a.token, a.app.clone());
+        let progress = Arc::new(LoadReporter::new(move |stage, pct| {
+            let _ = loading_app.emit("voice-loading", VoiceLoadingEvent { id: loading_id, token: loading_token, stage, pct });
+        }));
+        let load_progress = progress.clone();
         let load = move |dir: &Path, abort| {
             load_if_supported(&system_profile(), || {
                 check_ram(model, &system_profile())?;
-                verify_engine_files(dir, model)?;
-                crate::whisper_gpu::build_engine(&app, model, dir, abort, use_gpu)
+                verify_engine_files_reporting(dir, model, None, Some(&load_progress))?;
+                crate::whisper_gpu::build_engine(&app, model, dir, abort, use_gpu, &load_progress)
             })
         };
         let load_in_thread = load.clone();
@@ -814,6 +848,7 @@ pub(crate) mod real {
                 match load_rx.recv_timeout(cfg.poll) {
                     Ok(r) => break r,
                     Err(mpsc::RecvTimeoutError::Timeout) => {
+                        progress.tick();
                         early.extend(mono16k_from_capture(&queue.drain_available(usize::MAX), &mut carry));
                     }
                     Err(mpsc::RecvTimeoutError::Disconnected) => break Err("the loader ended without a result".to_string()),
@@ -828,6 +863,7 @@ pub(crate) mod real {
                 return fail(load_failure_key(&e, &dir.join(model.asset.file), &model.asset));
             }
         };
+        progress.finish();
         let q = queue.clone();
         let mut pull = move || -> Result<Vec<f32>, &'static str> {
             let pcm = q.drain_available(usize::MAX);

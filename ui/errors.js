@@ -190,6 +190,7 @@ export const ERROR_MSG_KEYS = {
   "whisper-damaged": "whisperDamaged",
   "whisper-busy": "whisperBusy",
   "whisper-model-in-use": "whisperModelInUse",
+  "whisper-folder-open-failed": "errWhisperFolderOpenFailed",
   "whisper-custom-not-local": "errWhisperCustomNotLocal",
   "whisper-custom-missing": "errWhisperCustomMissing",
   "whisper-custom-not-ggml": "errWhisperCustomNotGgml",

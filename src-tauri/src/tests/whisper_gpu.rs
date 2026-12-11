@@ -130,17 +130,30 @@ fn whisper_gpu_marks_failures_once_per_model_and_adapter() {
 fn whisper_gpu_ready_must_confirm_the_selected_adapter() {
     let (send, receive) = mpsc::channel();
     assert_eq!(
-        wait_ready(&receive, [1; 8], Duration::ZERO).unwrap_err().kind(),
+        wait_ready(&receive, [1; 8], Duration::ZERO, &mut || {}).unwrap_err().kind(),
         io::ErrorKind::TimedOut
     );
     send.send(Reply::Ready([2; 8])).unwrap();
-    assert!(wait_ready(&receive, [1; 8], Duration::ZERO).is_err());
+    assert!(wait_ready(&receive, [1; 8], Duration::ZERO, &mut || {}).is_err());
     send.send(Reply::Ready([1; 8])).unwrap();
-    assert!(wait_ready(&receive, [1; 8], Duration::ZERO).is_ok());
+    assert!(wait_ready(&receive, [1; 8], Duration::ZERO, &mut || {}).is_ok());
     send.send(Reply::Failed).unwrap();
-    assert!(wait_ready(&receive, [1; 8], Duration::ZERO).is_err());
+    assert!(wait_ready(&receive, [1; 8], Duration::ZERO, &mut || {}).is_err());
     drop(send);
-    assert!(wait_ready(&receive, [1; 8], Duration::ZERO).is_err());
+    assert!(wait_ready(&receive, [1; 8], Duration::ZERO, &mut || {}).is_err());
+}
+
+#[test]
+fn whisper_gpu_ready_polls_while_it_waits() {
+    let (send, receive) = mpsc::channel();
+    let mut polls = 0;
+    let started = Instant::now();
+    let result = wait_ready(&receive, [1; 8], Duration::from_millis(350), &mut || polls += 1);
+    assert_eq!(result.unwrap_err().kind(), io::ErrorKind::TimedOut);
+    assert!(polls >= 2, "the wait never looked at the load: {polls}");
+    assert!(started.elapsed() >= Duration::from_millis(350));
+    send.send(Reply::Ready([1; 8])).unwrap();
+    assert!(wait_ready(&receive, [1; 8], Duration::from_secs(5), &mut || {}).is_ok());
 }
 
 #[test]

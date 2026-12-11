@@ -184,6 +184,8 @@ mod whisper_gpu;
 mod whisper_cmds;
 mod whisper_custom;
 mod whisper_host;
+#[cfg_attr(not(feature = "whisper"), allow(dead_code))]
+mod whisper_progress;
 mod whisper_queue;
 mod whisper_vram;
 
@@ -553,6 +555,7 @@ pub fn run() {
             whisper_custom::add_whisper_custom_models,
             whisper_custom::remove_whisper_custom_model,
             whisper_cmds::delete_whisper_model,
+            whisper_cmds::open_whisper_folder,
             whisper_cmds::whisper_transcribe_file,
             whisper_cmds::whisper_test_corrupt_next_download,
             bg_ops::set_taskbar_progress,
