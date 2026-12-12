@@ -231,11 +231,14 @@ function renderActions() {
   }
   if (queue.current || queue.queued.length) bar.appendChild(button(t("whisperCancelAll"), () => cancelDownload("")));
   bar.appendChild(button(t("whisperAddCustom"), addCustom, { disabled: picking }));
-  bar.appendChild(button(t("whisperOpenFolder"), () => invoke("open_whisper_folder").catch((e) => errToast(e))));
+  // The folder buttons sit beside the path line they act on.
+  const pathBar = $("whisper-path-actions");
+  pathBar.replaceChildren();
+  pathBar.appendChild(button(t("whisperOpenFolder"), () => invoke("open_whisper_folder").catch((e) => errToast(e))));
   // No move while a download runs or waits (the backend refuses it too); the picker stays single.
   const lineBusy = Boolean(queue.current || queue.queued.length);
-  bar.appendChild(button(t("whisperMoveFolder"), () => moveFolder(false), { disabled: picking || moving || lineBusy }));
-  if (dirInfo?.custom) bar.appendChild(button(t("whisperMoveDefault"), () => moveFolder(true), { disabled: picking || moving || lineBusy }));
+  pathBar.appendChild(button(t("whisperMoveFolder"), () => moveFolder(false), { disabled: picking || moving || lineBusy }));
+  if (dirInfo?.custom) pathBar.appendChild(button(t("whisperMoveDefault"), () => moveFolder(true), { disabled: picking || moving || lineBusy }));
 }
 
 // Where the model files live now, and the one move that may be running.

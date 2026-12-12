@@ -193,6 +193,7 @@ export default {
     tipOcrCropFirst: "Öffnet das Bild erst in einer Zuschnittansicht, damit nur der gewählte Bereich gelesen wird.",
     voiceBtnTitle: "Spracheingabe",
     voicePopTitle: "Spracheingabe",
+    voicePopAllSettings: "Alle Einstellungen",
     voiceBtnTip: "Spracheingabe\nRechtsklick: Einstellungen",
     voiceStopTitle: "Spracheingabe beenden",
     voiceLoadingModel: "Modell wird geladen … {n} %",

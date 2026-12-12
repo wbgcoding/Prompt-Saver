@@ -215,6 +215,7 @@ export default {
     tipOcrCropFirst: "Opent de afbeelding eerst in een bijsnijweergave, zodat alleen het gekozen gebied wordt gelezen.",
     voiceBtnTitle: "Spraakinvoer",
     voicePopTitle: "Spraakinvoer",
+    voicePopAllSettings: "Alle instellingen",
     voiceBtnTip: "Spraakinvoer\nRechtsklik: instellingen",
     voiceStopTitle: "Spraakinvoer stoppen",
     voiceLoadingModel: "Model wordt geladen … {n} %",

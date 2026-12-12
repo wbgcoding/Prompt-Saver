@@ -552,6 +552,8 @@ body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal).over
 /* Quick voice settings: the right-click menu of the microphone buttons. */
 .ctx.voice-pop { width: 22.8571429rem; max-width: calc(100vw - 12px); padding: 10px 12px; gap: 8px; z-index: 90; }
 .voice-pop-title { font-weight: 600; font-size: 0.92857143rem; }
+.voice-pop-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -4px -6px 0 0; }
+.voice-pop-gear { padding: 4px; flex: 0 0 auto; }
 .voice-pop .field { margin: 0; }
 /* Narrow box: the label sits above the field, same as paired expert rows. */
 .voice-pop .field.expert-dropdown-row { flex-direction: column; align-items: stretch; }

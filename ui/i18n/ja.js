@@ -215,6 +215,7 @@ export default {
     tipOcrCropFirst: "最初に画像を切り抜き表示で開き、選んだ範囲だけを読み取ります。",
     voiceBtnTitle: "音声入力",
     voicePopTitle: "音声入力",
+    voicePopAllSettings: "すべての設定",
     voiceBtnTip: "音声入力\n右クリック：設定",
     voiceStopTitle: "音声入力を停止",
     voiceLoadingModel: "モデルを読み込み中 … {n} %",

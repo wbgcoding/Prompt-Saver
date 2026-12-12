@@ -27,7 +27,15 @@ def run(browser, tmp):
       const sec = rowOf('voiceAutoStopSec');
       if (!sec || !sec.classList.contains('hidden')) errs.push('bvq01: the silence seconds row should be hidden while auto-stop is off');
       if (p.querySelector('.voice-pop-mic, .voice-pop-sound, .voice-pop-sep')) errs.push('bvq01: the menu still has the microphone row or the sound settings button');
-      if (!p.firstElementChild || !p.firstElementChild.classList.contains('voice-pop-title')) errs.push('bvq01: the menu does not start with its title');
+      if (!p.firstElementChild || !p.firstElementChild.classList.contains('voice-pop-head') || !p.firstElementChild.firstElementChild.classList.contains('voice-pop-title')) errs.push('bvq01: the menu does not start with its title');
+      const gear = p.querySelector('.voice-pop-head .voice-pop-gear');
+      if (!gear || gear.getAttribute('aria-label') !== core.t('voicePopAllSettings') || !gear.title) errs.push('bvq01: the settings gear in the corner is missing its label');
+      else {
+        gear.click();
+        await sleep(300);
+        if (pop()) errs.push('bvq01: the gear leaves the quick menu open');
+        if (document.getElementById('settings').classList.contains('hidden') || !document.querySelector('#settings-expert [data-setting-row="voiceEngine"]')) errs.push('bvq01: the gear does not open the expert menu on the voice settings');
+      }
       // The local engine rows: the engine choice always, microphone and model manager only for Whisper.
       if (!rowOf('voiceEngine')) errs.push('bvq01: the engine row is missing');
       const mic = rowOf('voiceMic');

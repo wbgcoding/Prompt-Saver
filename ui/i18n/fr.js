@@ -192,6 +192,7 @@ export default {
     tipOcrCropFirst: "Ouvre d'abord l'image dans une vue de rognage, pour que seule la zone choisie soit lue.",
     voiceBtnTitle: "Saisie vocale",
     voicePopTitle: "Saisie vocale",
+    voicePopAllSettings: "Tous les réglages",
     voiceBtnTip: "Saisie vocale\nClic droit : paramètres",
     voiceStopTitle: "Arrêter la saisie vocale",
     voiceLoadingModel: "Chargement du modèle … {n} %",

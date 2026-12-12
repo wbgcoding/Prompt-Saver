@@ -506,7 +506,7 @@ def run(browser, tmp):
     # The storage folder: shown in the window, moved after one confirmation, restorable, and a refusal reads in the toast.
     failed += ar_probe('bwh20', 'whisper models: the storage folder is shown, a move asks once and restores the default', 'index', '880x600',
                        "<script>window.__PICK_FOLDER__ = 'D:\\\\Models';</script>\n", open_manager + r"""
-    const btnByText = (label) => [...document.querySelectorAll('#whisper-models-actions button')].find((b) => b.textContent === core.t(label));
+    const btnByText = (label) => [...document.querySelectorAll('#whisper-path-actions button')].find((b) => b.textContent === core.t(label));
     const pathText = () => document.getElementById('whisper-models-path').textContent;
     if (!pathText().includes('Prompt-Saver')) errs.push('bwh20: the default storage folder is not shown: ' + pathText());
     if (btnByText('whisperMoveDefault')) errs.push('bwh20: restore is offered while the default folder is in use');

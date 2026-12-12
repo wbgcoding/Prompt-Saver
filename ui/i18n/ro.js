@@ -215,6 +215,7 @@ export default {
     tipOcrCropFirst: "Deschide mai întâi imaginea într-o vizualizare de decupare, astfel încât să se citească doar zona aleasă.",
     voiceBtnTitle: "Introducere vocală",
     voicePopTitle: "Introducere vocală",
+    voicePopAllSettings: "Toate setările",
     voiceBtnTip: "Introducere vocală\nClic dreapta: setări",
     voiceStopTitle: "Oprește introducerea vocală",
     voiceLoadingModel: "Se încarcă modelul … {n} %",

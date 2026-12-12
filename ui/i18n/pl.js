@@ -215,6 +215,7 @@ export default {
     tipOcrCropFirst: "Najpierw otwiera obraz w widoku przycinania, aby odczytać tylko wybrany obszar.",
     voiceBtnTitle: "Wprowadzanie głosowe",
     voicePopTitle: "Wprowadzanie głosowe",
+    voicePopAllSettings: "Wszystkie ustawienia",
     voiceBtnTip: "Wprowadzanie głosowe\nKliknięcie prawym przyciskiem: ustawienia",
     voiceStopTitle: "Zatrzymaj wprowadzanie głosowe",
     voiceLoadingModel: "Ładowanie modelu … {n} %",

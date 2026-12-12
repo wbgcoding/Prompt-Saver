@@ -215,6 +215,7 @@ export default {
     tipOcrCropFirst: "Abre primeiro a imagem em uma vista de recorte, para que só a área escolhida seja lida.",
     voiceBtnTitle: "Entrada de voz",
     voicePopTitle: "Entrada de voz",
+    voicePopAllSettings: "Todas as definições",
     voiceBtnTip: "Entrada de voz\nClique direito: configurações",
     voiceStopTitle: "Parar entrada de voz",
     voiceLoadingModel: "A carregar o modelo … {n} %",
