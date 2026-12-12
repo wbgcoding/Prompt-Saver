@@ -1011,6 +1011,7 @@ pub(crate) fn read_db_settings(conn: &Connection) -> (Option<Settings>, bool, bo
 
 // Name of the variable that lets several processes run side by side (set to 1). It is read
 // once at launch, before the single-instance guard is attached; there is no setting for it.
+// Only test and debug builds read it: a release build always keeps the single instance.
 pub(crate) const ALLOW_MULTI_ENV: &str = "PROMPT_SAVER_ALLOW_MULTI";
 
 // Only the value 1 allows it; unset, empty or anything else keeps the single instance.
@@ -1021,5 +1022,5 @@ pub(crate) fn allow_multi_value(value: Option<&std::ffi::OsStr>) -> bool {
 // Read before the Tauri builder exists, since the single-instance plugin is attached at
 // builder time.
 pub(crate) fn early_allow_multiple_instances() -> bool {
-    allow_multi_value(std::env::var_os(ALLOW_MULTI_ENV).as_deref())
+    cfg!(any(test, debug_assertions)) && allow_multi_value(std::env::var_os(ALLOW_MULTI_ENV).as_deref())
 }

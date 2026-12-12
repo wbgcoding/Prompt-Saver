@@ -175,16 +175,18 @@ pub(crate) fn open_whisper_folder() -> Result<(), String> {
 // ---------- Test hooks ----------
 
 // Two commands exist only for the automated tests: they act when the process was started with
-// PROMPT_SAVER_TEST_HOOKS=1 (read once at start-up) and refuse otherwise.
+// PROMPT_SAVER_TEST_HOOKS=1 (read once at start-up) and refuse otherwise. A release build never
+// reads the variable and always refuses; the WAV reader is compiled in test and debug builds only.
 pub(crate) const TEST_HOOKS_ENV: &str = "PROMPT_SAVER_TEST_HOOKS";
 pub(crate) const TEST_HOOKS_OFF: &str = "test-hooks-off";
 // The biggest WAV file the file command reads.
-#[cfg_attr(not(feature = "whisper"), allow(dead_code))]
+#[cfg(all(feature = "whisper", any(test, debug_assertions)))]
 const TEST_WAV_MAX_BYTES: u64 = 200 * 1024 * 1024;
 static TEST_HOOKS: AtomicBool = AtomicBool::new(false);
 
 pub(crate) fn init_test_hooks() {
-    TEST_HOOKS.store(std::env::var(TEST_HOOKS_ENV).is_ok_and(|v| v == "1"), Ordering::SeqCst);
+    let on = cfg!(any(test, debug_assertions)) && std::env::var(TEST_HOOKS_ENV).is_ok_and(|v| v == "1");
+    TEST_HOOKS.store(on, Ordering::SeqCst);
 }
 
 // A UNC or device path (\\server\share, //server/share, \\?\...): the file hook reads local
@@ -210,7 +212,7 @@ pub(crate) fn whisper_transcribe_file(path: String, model: Option<String>, lang:
     if is_network_or_device_path(&path) {
         return Err("wav-not-local".to_string());
     }
-    #[cfg(feature = "whisper")]
+    #[cfg(all(feature = "whisper", any(test, debug_assertions)))]
     {
         let dir = whisper_dir().ok_or_else(|| "no per-user folder".to_string())?;
         let chosen = model.unwrap_or_default();
@@ -224,7 +226,7 @@ pub(crate) fn whisper_transcribe_file(path: String, model: Option<String>, lang:
         let code = lang.as_deref().and_then(crate::whisper_audio::whisper_lang);
         crate::whisper_engine::real::transcribe_file(m, &bytes, code)
     }
-    #[cfg(not(feature = "whisper"))]
+    #[cfg(not(all(feature = "whisper", any(test, debug_assertions))))]
     {
         let _ = (path, model, lang);
         Err("voice-whisper-no-model".to_string())

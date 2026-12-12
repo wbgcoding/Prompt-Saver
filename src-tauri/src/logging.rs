@@ -3,9 +3,9 @@ use super::*;
 // The error log's rotation cap in bytes.
 pub(crate) const ERROR_LOG_KEEP_BYTES: usize = 256 * 1024;
 
-// Name of the env var `crash_log_path` checks before the real %APPDATA% location. Checked
-// unconditionally (not only in test builds) so a test proves the redirect on the exact
-// value `append_crash_log` reads, not on a separate compile-time flag that could drift.
+// Name of the env var `crash_log_path` checks before the real %APPDATA% location. Only test
+// and debug builds read it, so a release build's log location cannot be moved from outside.
+#[cfg(any(test, debug_assertions))]
 pub(crate) const CRASH_LOG_DIR_ENV: &str = "PROMPT_SAVER_TEST_CRASH_LOG_DIR";
 
 // Where `append_crash_log` writes: beside the exe in portable mode, else %APPDATA%. `cargo test` must never touch the real file, and dozens
@@ -23,7 +23,11 @@ pub(crate) fn crash_log_path() -> PathBuf {
             }
         });
     }
-    let dir = match std::env::var_os(CRASH_LOG_DIR_ENV) {
+    #[cfg(any(test, debug_assertions))]
+    let redirected = std::env::var_os(CRASH_LOG_DIR_ENV);
+    #[cfg(not(any(test, debug_assertions)))]
+    let redirected: Option<std::ffi::OsString> = None;
+    let dir = match redirected {
         Some(dir) => PathBuf::from(dir),
         // A portable run keeps its log beside the exe like the rest of its data, so it leaves
         // nothing behind in the user profile of the machine it ran on.
