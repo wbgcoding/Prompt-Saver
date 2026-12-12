@@ -8,7 +8,7 @@ A local, offline prompt manager for Windows. No account, no cloud, no telemetry.
 
 [![Latest release](https://img.shields.io/github/v/release/wbgcoding/Prompt-Saver?label=download&color=3b82f6)](../../releases/latest)
 ![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078d4)
-![Installer size](https://img.shields.io/badge/installer-~14%20MB-8b5cf6)
+![Installer size](https://img.shields.io/badge/installer-~15%20MB-8b5cf6)
 ![License](https://img.shields.io/badge/license-non--commercial-f59e0b)
 
 ![Prompt Saver](docs/screenshot.png)
