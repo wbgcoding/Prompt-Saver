@@ -8,7 +8,7 @@ A local, offline prompt manager for Windows. No account, no cloud, no telemetry.
 
 [![Latest release](https://img.shields.io/github/v/release/wbgcoding/Prompt-Saver?label=download&color=3b82f6)](../../releases/latest)
 ![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078d4)
-![Installer size](https://img.shields.io/badge/installer-~10%20MB-8b5cf6)
+![Installer size](https://img.shields.io/badge/installer-~14%20MB-8b5cf6)
 ![License](https://img.shields.io/badge/license-non--commercial-f59e0b)
 
 ![Prompt Saver](docs/screenshot.png)
@@ -16,6 +16,16 @@ A local, offline prompt manager for Windows. No account, no cloud, no telemetry.
 </div>
 
 ---
+
+## New in 4.0
+
+- **Offline voice input with Whisper**: speech is turned into text on your PC, so no audio leaves it. A model window downloads, switches and moves the speech models, recommends one that suits your PC, and uses the graphics card when it has room for the model.
+- **Recordings and screenshots manager**: one window with previews, search, filters, a large player view, batch export and delete, and a list of recently discarded takes.
+- **French** as the twelfth app language, including the installer and the tray menu.
+- **Large libraries stay quick**: start, search, saving and export stay smooth with up to 100,000 prompts.
+- **Many fixes** in saving, backups, recordings, the editors and the installer.
+
+Updating from 3.1.0: download the installer once by hand, because it has a new name; later updates are found automatically again. The full list is in the [changelog](CHANGELOG.md).
 
 ## Why
 
@@ -34,8 +44,8 @@ Prompt Saver is made for anyone who reuses the same texts again and again: promp
 - **Floating buttons**: pin any prompt as a small always-on-top button that copies over any other app.
 - **Quick launcher and hotkeys**: a global search window, per-prompt hotkeys and a tray menu.
 - **Images, files and video**: keep pictures, GIFs, PDFs and videos as tiles, with previews.
-- **Screenshots and screen recording**: capture, record and edit, with on-device text recognition.
-- **Voice input**: dictate into the composer, online through Windows or fully offline through Whisper.
+- **Screenshots and screen recording**: capture, record and edit, with on-device text recognition and a manager for everything you captured.
+- **Voice input**: dictate into the composer and the editor, fully offline through Whisper or online through Windows.
 - **Themes and 12 languages**: built-in and custom themes, fonts, scaling, auto-detected language.
 - **Backups, versions and import**: encrypted rotating backups, per-prompt versions, a Markdown folder sync.
 
@@ -58,7 +68,8 @@ The camera and record buttons next to the input line turn the app into a small c
 - **Screenshots** of a region or a window, with an editor for arrows, shapes, text, step numbers, pixelation and cropping.
 - **Screen recording** of a window, a region or the whole screen to MP4, with system and microphone audio and a control bar that scales with your screen.
 - **Video editor** to cut, trim, crop, speed up, fade and add text, image or key overlays, exported to MP4, WebM, GIF or AVI, with presets for the common cases.
-- **Text recognition** that pulls text out of any screenshot or image, offline with Windows' own recognizer.
+- **Text recognition** that pulls text out of any screenshot, image file or picture on the clipboard, offline with Windows' own recognizer.
+- **Recordings and screenshots manager** with previews, sorting, filters, search, a large player view and batch export or delete.
 
 The capture tools can be switched off as a whole if you only want the prompt manager.
 
@@ -90,9 +101,9 @@ From the [latest release](../../releases/latest):
 | File | What it is |
 |---|---|
 | `Prompt-Saver-Setup-<version>.exe` | **Installer**: all users or current user only, optional shortcuts, upgrades in place |
-| `prompt-saver.exe` | **Portable**: one standalone exe (about 28 MB), no installation, keeps its data next to itself |
+| `prompt-saver.exe` | **Portable**: one standalone exe, no installation, keeps its data next to itself |
 
-Each release also ships a `.sha256` file for the installer. The app checks it before an update installs, and you can check it yourself:
+Each release also ships a `.sha256` and a `.sig` file for the installer. The app checks both before an update installs, and you can check the checksum yourself:
 
 ```powershell
 Get-FileHash .\Prompt-Saver-Setup-<version>.exe -Algorithm SHA256
@@ -100,9 +111,10 @@ Get-FileHash .\Prompt-Saver-Setup-<version>.exe -Algorithm SHA256
 
 ## System requirements
 
-- Windows 10 or 11, 64-bit.
+- Windows 10 (22H2) or Windows 11, 64-bit.
 - The Microsoft WebView2 runtime, preinstalled on Windows 11 and current Windows 10. If it is missing, the app offers the official installer on the first start.
-- Optional: a Windows language pack for text recognition and ffmpeg for video export. The app offers both when a feature needs them.
+- Optional: a Windows language pack for text recognition, ffmpeg for video export and a Whisper speech model for offline voice input. The app offers each when a feature needs it.
+- Optional: a graphics card with Vulkan 1.2 and enough video memory speeds up offline voice input; without one, the processor does the work.
 
 ## FAQ
 
