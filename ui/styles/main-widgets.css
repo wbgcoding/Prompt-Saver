@@ -1005,6 +1005,9 @@ input[type="password"]::-ms-clear { display: none; }
 .vram-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); }
 .vram-num, .vram-unit { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
 .vram-num { text-align: right; }
+.whisper-pathrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.whisper-pathrow .whisper-path { flex: 1 1 14rem; min-width: 0; }
+.whisper-pathrow .whisper-actions { flex: 0 1 auto; }
 .whisper-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
 .whisper-actions:empty { display: none; }
 .whisper-actions .ghost-btn { padding: 3px 10px; font-size: 0.85714286rem; }
