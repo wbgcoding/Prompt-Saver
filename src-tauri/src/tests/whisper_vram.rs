@@ -185,7 +185,9 @@ const RECORDED_PROCESSES: [(u32, u64); 12] = [
     (27148, 138_039_296),
 ];
 
-fn recorded() -> (Vec<(String, u64)>, Vec<(String, u64)>) {
+type Samples = Vec<(String, u64)>;
+
+fn recorded() -> (Samples, Samples) {
     let adapter = RECORDED_ADAPTER.iter().map(|(n, b)| (n.to_string(), *b)).collect();
     let procs = RECORDED_PROCESSES.iter().map(|(p, b)| sample(*p, 0, 0x1579b, *b)).collect();
     (adapter, procs)

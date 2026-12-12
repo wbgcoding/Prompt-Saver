@@ -163,9 +163,11 @@ impl MoveError {
 
 // The two file operations a move leans on, replaceable so a test can play a second volume and a
 // disk that fails halfway.
+pub(crate) type CopyFn<'a> = dyn Fn(&Path, &Path, &mut dyn FnMut(u64)) -> io::Result<u64> + 'a;
+
 pub(crate) struct Ops<'a> {
     pub(crate) rename: &'a dyn Fn(&Path, &Path) -> io::Result<()>,
-    pub(crate) copy: &'a dyn Fn(&Path, &Path, &mut dyn FnMut(u64)) -> io::Result<u64>,
+    pub(crate) copy: &'a CopyFn<'a>,
 }
 
 fn real_rename(from: &Path, to: &Path) -> io::Result<()> {
