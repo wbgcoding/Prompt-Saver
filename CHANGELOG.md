@@ -11,6 +11,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 ### Fixed
 
 - **Offline voice input** no longer types a phrase twice when you click or type in the field while its preview is shown, or when a cough or noise follows a sentence.
+- **Offline voice input** no longer types invented lines such as "Vielen Dank." or subtitle credits when only silence, a cough or a click follows a phrase.
 
 <!-- release-notes:end -->
 
