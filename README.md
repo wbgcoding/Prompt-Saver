@@ -13,19 +13,11 @@ A local, offline prompt manager for Windows. No account, no cloud, no telemetry.
 
 ![Prompt Saver](docs/screenshot.png)
 
+[Features](#main-features) · [Quick start](#quick-start) · [Download](#download) · [Privacy](#privacy-and-your-data) · [FAQ](#faq)
+
 </div>
 
 ---
-
-## New in 4.0
-
-- **Offline voice input with Whisper**: speech is turned into text on your PC, so no audio leaves it. A model window downloads, switches and moves the speech models, recommends one that suits your PC, and uses the graphics card when it has room for the model.
-- **Recordings and screenshots manager**: one window with previews, search, filters, a large player view, batch export and delete, and a list of recently discarded takes.
-- **French** as the twelfth app language, including the installer and the tray menu.
-- **Large libraries stay quick**: start, search, saving and export stay smooth with up to 100,000 prompts.
-- **Many fixes** in saving, backups, recordings, the editors and the installer.
-
-Updating from 3.1.0: download the installer once by hand, because it has a new name; later updates are found automatically again. The full list is in the [changelog](CHANGELOG.md).
 
 ## Why
 
@@ -73,6 +65,15 @@ The camera and record buttons next to the input line turn the app into a small c
 
 The capture tools can be switched off as a whole if you only want the prompt manager.
 
+## Voice input
+
+The microphone button in the composer and the editor turns speech into text:
+
+- **Offline with Whisper**: the speech model runs on your PC, so no audio leaves it. Pick a model from small and fast to large and accurate; the app recommends one that suits your PC, downloads it after you agree and checks it against a pinned checksum.
+- **Graphics card support**: a card with enough video memory does the work much faster; without one, the processor takes over.
+- **Spoken commands** such as "comma", "new line" or "delete that" work in the app language.
+- **Online through Windows** as an alternative: it sends your voice to Microsoft and only runs after you agree.
+
 ## Keyboard shortcuts
 
 | Keys | What it does |
@@ -87,7 +88,7 @@ Settings → Hotkeys lists every combination and lets you change each one.
 ## Privacy and your data
 
 - All prompts live in one local database, sealed with Windows' own per-account encryption.
-- Installed: the data sits in your AppData folder. Portable: it sits next to the exe, so the whole app fits on a USB stick.
+- Installed, the data sits in `%APPDATA%\Prompt-Saver\`. The portable exe keeps it next to itself, so the whole app fits on a USB stick.
 - Backups rotate automatically, are compressed and encrypted, and can carry a password of their own.
 - Single prompts can be marked confidential and get their own vault password.
 - No account, no telemetry. The app only goes online for the update check (switchable off) and for downloads you approve one by one: WebView2 if it is missing, ffmpeg for video export, a Whisper speech model.
@@ -103,7 +104,7 @@ From the [latest release](../../releases/latest):
 | `Prompt-Saver-Setup-<version>.exe` | **Installer**: all users or current user only, optional shortcuts, upgrades in place |
 | `prompt-saver.exe` | **Portable**: one standalone exe, no installation, keeps its data next to itself |
 
-Each release also ships a `.sha256` and a `.sig` file for the installer. The app checks both before an update installs, and you can check the checksum yourself:
+Each release also ships a `.sha256` and a `.sig` file for the installer. The app checks both before an update installs. To check the download yourself, compare this output with the `.sha256` file:
 
 ```powershell
 Get-FileHash .\Prompt-Saver-Setup-<version>.exe -Algorithm SHA256
@@ -127,14 +128,11 @@ Yes. Settings → Export writes one backup file with prompts, views, layouts and
 **Can I script it?**
 Yes. `prompt-saver.exe --help` lists commands to list, copy, add, edit, search, export and import prompts. See [docs/automation.md](docs/automation.md).
 
-**Where is my data stored?**
-Installed, in `%APPDATA%\Prompt-Saver\`. The portable exe keeps it in a folder next to itself. There is no account and no telemetry, and the database is sealed with Windows' per-account encryption.
-
 **Does it update itself?**
 It can check for new versions, but only after you agree on first start, and you can switch the check off in the settings. A downloaded update runs only if its published checksum matches and its signature is valid; anything missing or wrong blocks the install.
 
-**Do dictation and text recognition stay on my PC?**
-Text recognition uses the Windows recognizer on your PC. Dictation can use the offline Whisper models, which are downloaded once and checked against a pinned hash. The online Microsoft speech recognition is the one exception: it sends your voice to Microsoft, and only after you agree to it.
+**Do voice input and text recognition stay on my PC?**
+Yes, with the offline Whisper models and Windows' own text recognizer. Only the optional online speech recognition of Windows sends your voice to Microsoft, after you agree to it.
 
 **How do I reset or uninstall it cleanly?**
 Settings has separate buttons to reset the settings and to delete all data, both with an optional safety backup first. Uninstalling leaves the data folder in place, so delete `%APPDATA%\Prompt-Saver\` yourself if you want everything gone. For the portable version, delete the exe and the data files next to it.
@@ -148,8 +146,6 @@ You need Node.js, Rust (MSVC toolchain) and LLVM for the offline speech engine; 
 .\build.bat --force   # rebuild even when nothing changed
 npm run dev           # run from source with live reload
 ```
-
-`build.bat` skips the build when nothing changed since the last run. Started by double-click it opens a small window that closes itself after a successful build and stays open on an error.
 
 ## More
 
