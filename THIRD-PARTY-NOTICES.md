@@ -25,7 +25,7 @@ This file is generated at build time from the real dependency manifests (`cargo 
 | bytes | 1.12.1 | MIT |
 | cfb | 0.14.0 | MIT |
 | cfg-if | 1.0.5 | MIT OR Apache-2.0 |
-| clipboard-win | 5.4.3 | BSL-1.0 |
+| clipboard-win | 5.5.0 | BSL-1.0 |
 | cmov | 0.5.4 | Apache-2.0 OR MIT |
 | color_quant | 1.1.0 | MIT |
 | constant_time_eq | 0.6.1 | CC0-1.0 OR MIT-0 OR Apache-2.0 |
@@ -146,7 +146,7 @@ This file is generated at build time from the real dependency manifests (`cargo 
 | stable_deref_trait | 1.2.1 | MIT OR Apache-2.0 |
 | subtle | 2.6.1 | BSD-3-Clause |
 | tao | 0.37.2 | Apache-2.0 |
-| tauri | 2.12.6 | Apache-2.0 OR MIT |
+| tauri | 2.12.7 | Apache-2.0 OR MIT |
 | tauri-plugin-global-shortcut | 2.4.1 | Apache-2.0 OR MIT |
 | tauri-plugin-single-instance | 2.5.5 | Apache-2.0 OR MIT |
 | tauri-runtime | 2.12.4 | Apache-2.0 OR MIT |
