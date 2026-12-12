@@ -1,4 +1,4 @@
-use crate::ffmpeg::{download_agent, request_agent};
+use crate::ffmpeg::{download_agent, download_agent_with, request_agent};
 use crate::update::body_text;
 use std::io::{Read, Write};
 use std::net::TcpListener;
@@ -33,7 +33,7 @@ fn serve_once(head: &'static str, body: Vec<u8>) -> (String, mpsc::Receiver<Stri
 #[test]
 fn the_download_agent_sends_the_app_user_agent_and_reads_the_body() {
     let (url, rx) = serve_once("200 OK", b"hello".to_vec());
-    let resp = download_agent().get(&url).header("User-Agent", crate::brand::USER_AGENT).call().expect("get");
+    let resp = download_agent_with(false).get(&url).header("User-Agent", crate::brand::USER_AGENT).call().expect("get");
     let len = resp.headers().get("Content-Length").and_then(|v| v.to_str().ok()).map(str::to_owned);
     assert_eq!(len.as_deref(), Some("5"));
     let mut got = Vec::new();
@@ -41,6 +41,15 @@ fn the_download_agent_sends_the_app_user_agent_and_reads_the_body() {
     assert_eq!(got, b"hello");
     let head = rx.recv_timeout(Duration::from_secs(5)).expect("request seen").to_ascii_lowercase();
     assert!(head.contains(&format!("user-agent: {}", crate::brand::USER_AGENT.to_ascii_lowercase())), "{head}");
+}
+
+#[test]
+fn both_agents_only_speak_https() {
+    assert!(download_agent().config().https_only());
+    assert!(request_agent().config().https_only());
+    let (url, _rx) = serve_once("200 OK", b"x".to_vec());
+    assert!(download_agent().get(&url).call().is_err(), "a plain http address must be refused");
+    assert!(request_agent().get(&url).call().is_err());
 }
 
 // Both clients ignore proxy variables in the environment, as the old client did. ureq's
@@ -64,13 +73,13 @@ fn the_download_agent_bounds_connect_and_single_reads_but_not_the_whole_body() {
 #[test]
 fn an_error_status_is_a_failed_download() {
     let (url, _rx) = serve_once("404 Not Found", b"nope".to_vec());
-    assert!(download_agent().get(&url).call().is_err());
+    assert!(download_agent_with(false).get(&url).call().is_err());
 }
 
 #[test]
 fn a_read_capped_with_take_stops_at_the_cap() {
     let (url, _rx) = serve_once("200 OK", vec![7u8; 4096]);
-    let resp = download_agent().get(&url).call().expect("get");
+    let resp = download_agent_with(false).get(&url).call().expect("get");
     let mut got = Vec::new();
     resp.into_body().into_reader().take(1000).read_to_end(&mut got).expect("body");
     assert_eq!(got.len(), 1000, "the cap leaves a full-length read for the caller's truncation check");
@@ -79,14 +88,14 @@ fn a_read_capped_with_take_stops_at_the_cap() {
 #[test]
 fn text_bodies_are_capped_at_ten_mib_and_must_be_utf8() {
     let (url, _rx) = serve_once("200 OK", b"abc".to_vec());
-    let ok = download_agent().get(&url).call().expect("get");
+    let ok = download_agent_with(false).get(&url).call().expect("get");
     assert_eq!(body_text(ok).as_deref(), Some("abc"));
 
     let (url, _rx) = serve_once("200 OK", vec![b'a'; 10 * 1024 * 1024 + 1]);
-    let big = download_agent().get(&url).call().expect("get");
+    let big = download_agent_with(false).get(&url).call().expect("get");
     assert_eq!(body_text(big), None, "a body over the cap is rejected, not truncated");
 
     let (url, _rx) = serve_once("200 OK", vec![0xff, 0xfe, 0x41]);
-    let bad = download_agent().get(&url).call().expect("get");
+    let bad = download_agent_with(false).get(&url).call().expect("get");
     assert_eq!(body_text(bad), None, "invalid UTF-8 is an error, not a repaired string");
 }

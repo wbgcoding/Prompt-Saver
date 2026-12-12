@@ -195,8 +195,14 @@ pub(crate) fn verify_ffmpeg_zip(bytes: &[u8]) -> Result<(), String> {
 // stalled transfer. Proxy variables in the environment are ignored, as before: a stale one
 // left behind by a debugging proxy would otherwise break every download without a word.
 pub(crate) fn download_agent() -> ureq::Agent {
+    download_agent_with(true)
+}
+
+// Plain http only for the tests that talk to a local server; every download uses https_only.
+pub(crate) fn download_agent_with(https_only: bool) -> ureq::Agent {
     ureq::Agent::config_builder()
         .proxy(None)
+        .https_only(https_only)
         .timeout_connect(Some(std::time::Duration::from_secs(30)))
         .timeout_per_read(Some(std::time::Duration::from_secs(60)))
         .build()
@@ -206,7 +212,7 @@ pub(crate) fn download_agent() -> ureq::Agent {
 // The client for the small requests (update check, hash and signature files, release notes),
 // with the same proxy rule as download_agent.
 pub(crate) fn request_agent() -> ureq::Agent {
-    ureq::Agent::config_builder().proxy(None).build().into()
+    ureq::Agent::config_builder().proxy(None).https_only(true).build().into()
 }
 
 pub(crate) fn download_ffmpeg_blocking(app: &AppHandle) -> Result<String, String> {
