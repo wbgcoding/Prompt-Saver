@@ -41,11 +41,12 @@ pub(crate) fn default_dir() -> Option<PathBuf> {
     crate::media_files::local_app_dir().map(|d| d.join("whisper"))
 }
 
-// The chosen folder while it is an existing absolute folder, otherwise the default. A choice that
-// vanished (an unplugged drive) falls back instead of failing.
+// The chosen folder while it is an existing absolute local folder, otherwise the default. A
+// choice that vanished (an unplugged drive) or names another machine or a device falls back
+// instead of failing, so a stored value can never make the app contact a foreign host.
 pub(crate) fn resolve(default: Option<PathBuf>, chosen: &str) -> Option<PathBuf> {
     let text = chosen.trim();
-    if !text.is_empty() {
+    if !text.is_empty() && !crate::paths::is_network_path(text) && !crate::whisper_cmds::is_network_or_device_path(text) {
         let path = Path::new(text);
         if path.is_absolute() && path.is_dir() {
             return Some(path.to_path_buf());

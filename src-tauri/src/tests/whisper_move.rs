@@ -309,3 +309,28 @@ fn own_models_inside_the_folder_follow_it_and_the_others_stay() {
     assert_eq!(next[1], outside);
     assert_eq!(changes, vec![(inside.id, next[0].id.clone())]);
 }
+
+#[test]
+fn a_network_or_device_folder_is_never_resolved() {
+    let default = Some(PathBuf::from("C:\\default\\whisper"));
+    for text in [
+        "\\\\host.example\\share\\models",
+        "//host.example/share/models",
+        "\\/host.example\\share",
+        "\\\\?\\UNC\\host.example\\share\\models",
+        "\\\\?\\C:\\models",
+        "\\\\.\\pipe\\models",
+        "\\??\\GLOBALROOT\\Device\\x",
+    ] {
+        assert_eq!(resolve(default.clone(), text), default, "{text} must fall back to the default folder");
+    }
+}
+
+#[test]
+fn the_model_folder_has_one_writer() {
+    use crate::whisper_move::DIR_KEY;
+    assert!(crate::PROTECTED_FOLDER_KEYS.contains(&DIR_KEY));
+    assert!(crate::is_generic_text_write_denied(DIR_KEY), "the generic text setter must refuse it");
+    assert!(crate::is_machine_text_key(DIR_KEY), "a settings or backup import must skip it");
+    assert!(crate::is_protected_folder_key(DIR_KEY));
+}

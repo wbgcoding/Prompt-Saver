@@ -557,8 +557,10 @@ pub(crate) fn set_ui_value(app: AppHandle, state: State<Db>, key: String, value:
 // Settings that name a folder the backend itself writes into or deletes from. The generic
 // setter and a settings/backup import must never point one at an arbitrary folder. Only
 // set_dir, set_sync_dir and set_backup_dir validate the picker grants that give the app
-// write or delete authority over those folders.
-pub(crate) const PROTECTED_FOLDER_KEYS: [&str; 5] = ["screenshotDir", "videoExportDir", "recordingDir", "syncDir", "backupDir"];
+// write or delete authority over those folders; the model folder (`whisperDir`) is written
+// only by `move_whisper_dir`.
+pub(crate) const PROTECTED_FOLDER_KEYS: [&str; 6] =
+    ["screenshotDir", "videoExportDir", "recordingDir", "syncDir", "backupDir", crate::whisper_move::DIR_KEY];
 
 pub(crate) fn is_protected_folder_key(key: &str) -> bool {
     PROTECTED_FOLDER_KEYS.contains(&key)
