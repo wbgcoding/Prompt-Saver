@@ -156,7 +156,11 @@ if not errorlevel 1 (
     goto :fail
 )
 set "CARGO_HOME=%USERPROFILE_SHORT%\.cargo"
-set "RUSTFLAGS=--remap-path-prefix=%CARGO_REG%=cargo"
+rem The C++ runtime is linked in statically (Rust, the C code and whisper.cpp alike), so the exe
+rem starts on a Windows without the Visual C++ redistributable: no MSVCP140.dll, VCRUNTIME140.dll
+rem or UCRT imports. whisper.cpp is built by CMake, which takes the runtime from the variable.
+set "RUSTFLAGS=--remap-path-prefix=%CARGO_REG%=cargo -C target-feature=+crt-static"
+set "CMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded"
 rem The C/C++ code compiled in (whisper.cpp) bakes its source paths into assert messages,
 rem and the remap above never reaches the MSVC compiler. /d1trimfile cuts the folder above
 rem the project from those paths. The flags are split on spaces, so it is skipped when
