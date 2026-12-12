@@ -3125,7 +3125,7 @@ dependencies = [
 
 [[package]]
 name = "prompt-saver"
-version = "3.2.0"
+version = "4.0.0"
 dependencies = [
  "arboard",
  "argon2",
