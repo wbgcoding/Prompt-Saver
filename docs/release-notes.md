@@ -99,7 +99,7 @@ The `.sha256` and `.sig` files next to the installer let the app check that an u
 ### Security
 
 - **Portable mode** lets the windows read only the app's own media folders.
-- **Network paths** are rejected by their text before the app touches them, so a crafted window cannot make it contact a foreign machine.
+- **Network paths** in folder and file settings are now refused by their text before the app touches them.
 - **Attachments** from imported, restored or synced files outside the app's folders are only shown or copied after you pick them again.
 - **Confidential prompts** are checked against the vault on every copy path.
 - **Turning a prompt confidential** also wipes its old readable text from the library file.
