@@ -34,18 +34,20 @@ pub(crate) struct VoiceLoadingEvent {
 }
 
 // Share of the bar each part takes. Hashing runs at about twice the speed of loading, and a few
-// percent stay for starting the loader and for building the working state after the last byte.
+// percent stay for starting the loader. The rest, a fifth of the bar, is the trial pass.
 const START_SHARE: f64 = 3.0;
-const VERIFY_SHARE: f64 = 30.0;
-const LOAD_SHARE_VERIFIED: f64 = 62.0;
-const LOAD_SHARE_PLAIN: f64 = 92.0;
+const VERIFY_SHARE: f64 = 22.0;
+const LOAD_SHARE_VERIFIED: f64 = 54.0;
+const LOAD_SHARE_PLAIN: f64 = 76.0;
 // Never 100 before the engine is usable; the final event says so.
 const PCT_BEFORE_DONE: f64 = 99.0;
-// The trial pass starts above where the load stage tops out (about 94) and takes the rest.
-const WARM_FROM: f64 = 95.0;
-// Seconds after which the trial pass counts as about two thirds done: its length is not known
-// in advance, so the bar creeps towards the end instead of following a measurement.
-const WARM_TYPICAL_SECS: f64 = 1.5;
+// The trial pass starts above where the load stage tops out (about 79) and takes the rest.
+const WARM_FROM: f64 = 80.0;
+// Seconds after which the trial pass counts as about two thirds done. Its length is not known in
+// advance: a few tenths of a second with the graphics driver's pipeline cache filled, but on the
+// first use of a large model the driver builds the pipelines and that takes 20 s and more. The
+// bar creeps on slowly enough to keep moving that long instead of parking at the end.
+const WARM_TYPICAL_SECS: f64 = 8.0;
 
 // Overall percent of a load: `frac` is how far the given stage is (0.0 to 1.0); `verified` says
 // whether the hash stage ran in this load (then it takes its share of the bar).
@@ -196,6 +198,42 @@ impl LoadReporter {
         let shown = self.inner.lock().unwrap_or_else(|e| e.into_inner()).gate.shown();
         if shown {
             (self.sink)(LoadStage::Load, 100);
+        }
+    }
+}
+
+// The longest a dictation may wait for its model, from the click on. It is longer than every wait
+// inside the load (the worker's load and trial passes, the processor's fallback after them), so
+// it only ends a load that stands still, and then with an error instead of a bar that never ends.
+pub(crate) const LOAD_CAP: Duration = Duration::from_secs(300);
+
+// How the wait for a loader ended.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum LoadWait<T> {
+    // The loader answered.
+    Done(T),
+    // The deadline came first.
+    TimedOut,
+    // The loader ended without an answer.
+    Lost,
+}
+
+// Waits for the loader's answer in slices of `poll`, running `idle` after each slice that brought
+// none, until `deadline`.
+pub(crate) fn wait_for_load<T>(
+    answers: &std::sync::mpsc::Receiver<T>,
+    poll: Duration,
+    deadline: Instant,
+    idle: &mut dyn FnMut(),
+) -> LoadWait<T> {
+    use std::sync::mpsc::RecvTimeoutError;
+    loop {
+        let left = deadline.saturating_duration_since(Instant::now());
+        match answers.recv_timeout(poll.min(left)) {
+            Ok(answer) => return LoadWait::Done(answer),
+            Err(RecvTimeoutError::Disconnected) => return LoadWait::Lost,
+            Err(RecvTimeoutError::Timeout) if left <= poll => return LoadWait::TimedOut,
+            Err(RecvTimeoutError::Timeout) => idle(),
         }
     }
 }

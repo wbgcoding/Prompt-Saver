@@ -6,8 +6,10 @@ use windows::Win32::Graphics::Dxgi::{
 const READY_BASE_SECS: u128 = 15;
 const READY_SECS_PER_GB: u128 = 10;
 // The wait for the trial passes after the model is loaded: the first pass on the card builds its
-// pipelines, which takes a while on a large model and a cold shader cache.
-const WARM_SECS: u64 = 30;
+// pipelines. With the driver's pipeline cache empty (first use of a model, a new driver) that took
+// 20 s on a fast card for the large model, so a slower or busy card needs well more than 30 s;
+// a worker given up on after that wait is lost together with the pipelines it had built.
+const WARM_SECS: u64 = 60;
 pub(crate) const SETTING: &str = "whisperGpu";
 
 #[derive(Clone, Debug)]
@@ -170,7 +172,11 @@ pub(crate) fn recommendation_fit(model: &'static crate::whisper::WhisperModel) -
     rank_adapters(&all, model.asset.bytes)
         .into_iter()
         .find(|a| !worker::worker_failed(WorkerKey { model: model.id, luid: a.luid }))
-        .map(|a| crate::whisper::GpuFit { dedicated_bytes: a.dedicated_bytes, software: a.software })
+        .map(|a| {
+            let large_failed = crate::whisper::whisper_model(crate::whisper::WHISPER_LARGE_Q5)
+                .is_some_and(|large| worker::worker_failed(WorkerKey { model: large.id, luid: a.luid }));
+            crate::whisper::GpuFit { dedicated_bytes: a.dedicated_bytes, software: a.software, large_failed }
+        })
 }
 
 // Whether the user setting allows the graphics card. A setting that was never written reads as
@@ -1030,9 +1036,13 @@ mod worker {
             Some(worker) => worker,
             None => {
                 let vad_bytes = if vad_downloaded(dir) { crate::whisper::WHISPER_VAD.bytes } else { 0 };
-                let progress = LoadReporter::new(|_, _| {});
-                GpuWorker::start(key, model.asset.bytes, vad_bytes, verified_stamp(dir, model), &progress)
-                    .map_err(|e| e.to_string())?
+                // The bar events a dictation start would send, with the time they came at.
+                let t0 = Instant::now();
+                let progress = LoadReporter::new(move |stage, pct| println!("LOAD {:>6} ms {stage:?} {pct} %", t0.elapsed().as_millis()));
+                let started = GpuWorker::start(key, model.asset.bytes, vad_bytes, verified_stamp(dir, model), &progress);
+                progress.finish();
+                println!("LOAD {:>6} ms worker start returned ok={}", t0.elapsed().as_millis(), started.is_ok());
+                started.map_err(|e| e.to_string())?
             }
         };
         Ok((RigEngine { worker: Some(worker), abort }, adapter.name, reused, began.elapsed()))

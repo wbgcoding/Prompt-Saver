@@ -341,13 +341,24 @@ pub(crate) fn load_if_supported<T>(p: &SystemProfile, load: impl FnOnce() -> Res
 pub(crate) struct GpuFit {
     pub(crate) dedicated_bytes: u64,
     pub(crate) software: bool,
+    // The compact large model already failed to start on this card in this run.
+    pub(crate) large_failed: bool,
 }
 
 impl GpuFit {
+    fn has_room_for(&self, id: &str) -> bool {
+        let bytes = whisper_model(id).map_or(u64::MAX, |m| m.asset.bytes);
+        !self.software && u128::from(self.dedicated_bytes) >= required_bytes(bytes)
+    }
+
     // A hardware adapter with room for the turbo model (the one a graphics card makes comfortable).
     fn runs_turbo(&self) -> bool {
-        let turbo = whisper_model(WHISPER_TURBO).map_or(u64::MAX, |m| m.asset.bytes);
-        !self.software && u128::from(self.dedicated_bytes) >= required_bytes(turbo)
+        self.has_room_for(WHISPER_TURBO)
+    }
+
+    // A hardware adapter with room for the compact large model, which has not failed on it.
+    fn runs_large(&self) -> bool {
+        !self.large_failed && self.has_room_for(WHISPER_LARGE_Q5)
     }
 }
 
@@ -357,10 +368,14 @@ impl GpuFit {
 // reaches a comfortable speed with it there. Small is therefore the pick from 4 physical cores
 // and 8 GB memory with AVX2; anything weaker gets base. With a usable graphics card (hardware,
 // enough dedicated memory for the turbo model, not failed for it) the turbo model runs in real
-// time, so it is the pick instead. Without AVX2 the engine does not run at all, card or not.
+// time, so it is the pick instead, and a card with room for the compact large model gets that one,
+// the most accurate model that still keeps up. Without AVX2 the engine does not run at all, card
+// or not.
 pub(crate) fn recommend(p: &SystemProfile, gpu: Option<GpuFit>) -> &'static str {
     if !p.avx2 {
         WHISPER_BASE
+    } else if gpu.is_some_and(|g| g.runs_large()) {
+        WHISPER_LARGE_Q5
     } else if gpu.is_some_and(|g| g.runs_turbo()) {
         WHISPER_TURBO
     } else if p.physical_cores < 4 || p.ram_gb < 8 {
