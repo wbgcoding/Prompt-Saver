@@ -459,15 +459,14 @@ export function resolveVoiceArming() {
 }
 export function endVoiceUi() {
   if (voiceTargetEl) {
+    const partAt = voiceInterim ? voiceInterimAt(voiceTargetEl.value, voiceInterim) : -1;
     voicePrev = {
       token: voiceToken,
       el: voiceTargetEl,
       caret: voiceTargetEl.selectionEnd ?? null,
       // The live partial still sitting in the field: the final text of this session replaces it
       // instead of landing next to it.
-      interim: voiceInterim
-        ? { start: voiceInterim.start, len: voiceInterim.len, text: voiceTargetEl.value.substr(voiceInterim.start, voiceInterim.len) }
-        : null,
+      interim: partAt >= 0 ? { start: partAt, len: voiceInterim.len, text: voiceInterim.text } : null,
       lang: voiceResolvedLang,
       hotkey: voiceTargetEl === voiceHotkeyBuffer,
       endedAt: Date.now(),
@@ -758,33 +757,60 @@ export function voiceJoiner(before) {
   if (/\s$/.test(before)) return "";
   return " ";
 }
+// Where the live partial sits in `value` now: at its own start when the user changed nothing in
+// front of it, else as far from the end as it was (the user typed before it); -1 when its text is
+// no longer there as it was written (the user edited the partial itself).
+export function voiceInterimAt(value, part) {
+  if (value.substr(part.start, part.len) === part.text) return part.start;
+  const shifted = value.length - part.after - part.len;
+  if (shifted >= 0 && value.substr(shifted, part.len) === part.text) return shifted;
+  return -1;
+}
 // interim: true for a live voice-partial update (replaced by the next update or the final
 // result), false for the committed voice-text. The marker (voiceInterim) makes a partial
-// replaceable in place instead of piling up duplicate text; it is tracked per target element
-// and discarded when the user types or moves the cursor (see the discard listeners below),
-// after which it stays as plain text.
+// replaceable in place instead of piling up duplicate text; it is tracked per target element.
+// Once the user types or moves the cursor (see voiceWatchDiscard) the cursor is theirs: the
+// partial is still replaced, but only while its text is unchanged, and the cursor stays where
+// the user put it. A partial the user edited stays as plain text.
 export function insertVoiceText(text, interim) {
   const el = voiceTargetEl;
   if (!el || el.classList.contains("hidden") || voiceFieldStale(el, voiceModalSession)) return; // its field disappeared mid-session
   const value = el.value;
+  const part = voiceInterim;
+  const partAt = part ? voiceInterimAt(value, part) : -1;
+  const userActed = !!part && part.userActed;
   let start, replaceLen;
-  if (voiceInterim) {
-    start = voiceInterim.start;
-    replaceLen = voiceInterim.len;
+  if (partAt >= 0) {
+    start = partAt;
+    replaceLen = part.len;
   } else {
     const atEnd = txt("voiceInsert") === "end";
     start = atEnd ? value.length : (el.selectionStart ?? value.length);
     replaceLen = 0;
   }
-  const joiner = voiceInterim ? "" : voiceJoiner(value.slice(0, start));
+  const joiner = partAt >= 0 ? "" : voiceJoiner(value.slice(0, start));
   const newValue = value.slice(0, start) + joiner + text + value.slice(start + replaceLen);
   const newStart = start + joiner.length;
+  // The user's cursor moves with the text around it: behind the replaced span it shifts by the
+  // change in length, inside it it goes to the span's new end.
+  const shift = (pos) => (pos >= start + replaceLen ? pos + newValue.length - value.length : pos > start ? newStart + text.length : pos);
+  const keepCaret = partAt >= 0 && userActed;
+  const selStart = el.selectionStart ?? value.length;
+  const selEnd = el.selectionEnd ?? value.length;
   voiceSuppressInput = true;
   el.value = newValue;
-  el.selectionStart = el.selectionEnd = newStart + text.length;
+  if (keepCaret) {
+    el.selectionStart = shift(selStart);
+    el.selectionEnd = shift(selEnd);
+  } else {
+    el.selectionStart = el.selectionEnd = newStart + text.length;
+  }
   el.dispatchEvent(new Event("input", { bubbles: true }));
   voiceSuppressInput = false;
-  voiceInterim = interim ? { start: newStart, len: text.length } : null;
+  // An empty partial ends its phrase with nothing to show: no span is left to replace.
+  voiceInterim = interim && text
+    ? { start: newStart, len: text.length, text, after: newValue.length - newStart - text.length, userActed: keepCaret }
+    : null;
 }
 // Sibling of insertVoiceText for deliverLateVoiceText's one-shot delivery; it does not touch
 // voiceInterim/voiceSuppressInput, since no live session is left to track.
@@ -795,11 +821,17 @@ export function insertLateVoiceText(el, text, at) {
   el.selectionStart = el.selectionEnd = at + joiner.length + text.length;
   el.dispatchEvent(new Event("input", { bubbles: true }));
 }
-// The recognized text is ours until the user visibly acts on the field; then the interim span
-// is just text.
+// The cursor is the recognizer's until the user visibly acts on the field; from then on a later
+// result keeps the cursor where the user put it. The live partial itself is still replaced by
+// its phrase's next result while its text is unchanged: left as plain text, it would stand next
+// to that result and the phrase would appear twice.
 export function voiceWatchDiscard(el) {
   if (!el) return;
-  const discard = () => { if (voiceInterim && voiceTargetEl === el) voiceInterim = null; };
+  const discard = () => {
+    if (!voiceInterim || voiceTargetEl !== el) return;
+    if (voiceInterimAt(el.value, voiceInterim) < 0) voiceInterim = null; // the user edited the partial: it is theirs now
+    else voiceInterim.userActed = true;
+  };
   el.addEventListener("input", () => { if (!voiceSuppressInput) discard(); });
   el.addEventListener("click", discard);
   el.addEventListener("keydown", (e) => {
