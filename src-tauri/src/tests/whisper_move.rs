@@ -334,3 +334,45 @@ fn the_model_folder_has_one_writer() {
     assert!(crate::is_machine_text_key(DIR_KEY), "a settings or backup import must skip it");
     assert!(crate::is_protected_folder_key(DIR_KEY));
 }
+
+#[test]
+fn the_moved_folder_reaches_the_graphics_worker_intact() {
+    use crate::whisper_move::{decode_dir_arg, encode_dir_arg};
+    let dir = scratch_dir("whisper-move", "worker-arg");
+    let default = Some(dir.join("default"));
+    let text = dir.to_string_lossy().into_owned();
+    let arg = encode_dir_arg(&text).expect("a folder choice is passed on");
+    assert!(arg.starts_with("d:") && arg.is_ascii());
+    let back = decode_dir_arg(&arg).expect("the worker reads it back");
+    assert_eq!(back, text);
+    assert_eq!(resolve(default, &back), Some(dir.clone()), "the worker resolves the same folder");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_worker_folder_argument_is_strict() {
+    use crate::whisper_move::{decode_dir_arg, encode_dir_arg};
+    assert_eq!(encode_dir_arg(""), None, "no choice means the default, nothing to pass");
+    assert_eq!(encode_dir_arg("   "), None);
+    assert_eq!(encode_dir_arg(&"x".repeat(4096)), None);
+    for bad in ["", "d:", "d:abc", "d:zz", "p:3a5c", "3a5c", "d:\u{e9}\u{e9}"] {
+        assert_eq!(decode_dir_arg(bad), None, "{bad:?}");
+    }
+    // The other worker arguments never read as a folder, and a folder never reads as theirs.
+    let arg = encode_dir_arg("C:\\models").unwrap();
+    assert_eq!(crate::whisper_custom::decode_path_arg(&arg), None);
+    assert_eq!(crate::whisper::FileStamp::decode(&arg), None);
+    assert_eq!(decode_dir_arg(&crate::whisper_custom::encode_path_arg("m.bin")), None);
+    // A crafted argument naming another machine is refused by the same check as a stored choice.
+    let unc = decode_dir_arg(&encode_dir_arg("\\\\host.example\\share").unwrap()).unwrap();
+    let default = Some(PathBuf::from("C:\\default\\whisper"));
+    assert_eq!(resolve(default.clone(), &unc), default);
+}
+
+#[test]
+fn the_worker_is_started_with_the_folder_and_reads_it() {
+    let src = include_str!("../whisper_gpu.rs").replace("\r\n", "\n");
+    assert!(src.contains("crate::whisper_move::dir_arg()"), "the parent must pass the folder on");
+    assert!(src.contains("crate::whisper_move::decode_dir_arg(text)"), "the worker must read it");
+    assert!(src.contains("crate::whisper_move::adopt_worker_choice(dir)"));
+}

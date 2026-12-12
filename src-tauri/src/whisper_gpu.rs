@@ -850,6 +850,10 @@ mod worker {
             tail.push(' ');
             tail.push_str(&crate::whisper_custom::encode_path_arg(custom.asset.file));
         }
+        if let Some(dir) = crate::whisper_move::dir_arg() {
+            tail.push(' ');
+            tail.push_str(&dir);
+        }
         let mut command: Vec<u16> = std::iter::once(b'"' as u16)
             .chain(exe.iter().copied())
             .chain(tail.encode_utf16())
@@ -1118,6 +1122,10 @@ mod worker {
                 let mut path = None;
                 for arg in args {
                     let Some(text) = arg.to_str() else { continue };
+                    if let Some(dir) = crate::whisper_move::decode_dir_arg(text) {
+                        crate::whisper_move::adopt_worker_choice(dir);
+                        continue;
+                    }
                     match crate::whisper_custom::decode_path_arg(text) {
                         Some(custom) => path = Some(custom),
                         None => trusted = trusted.or_else(|| FileStamp::decode(text)),

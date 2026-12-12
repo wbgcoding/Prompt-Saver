@@ -60,6 +60,39 @@ pub(crate) fn effective_dir() -> Option<PathBuf> {
     resolve(default_dir(), &choice())
 }
 
+// ---------- The folder as the graphics worker gets it ----------
+
+// The worker process starts before the settings load, so it cannot read the choice itself: the
+// parent passes it as one hex-encoded argument (`d:<hex of the folder text>`), the same shape as
+// a custom model's path argument.
+const DIR_ARG_PREFIX: &str = "d:";
+const MAX_DIR_ARG_BYTES: usize = 2048;
+
+// The argument for the folder in force; None while the default is in use.
+pub(crate) fn dir_arg() -> Option<String> {
+    encode_dir_arg(&choice())
+}
+
+pub(crate) fn encode_dir_arg(choice: &str) -> Option<String> {
+    let text = choice.trim();
+    (!text.is_empty() && text.len() <= MAX_DIR_ARG_BYTES).then(|| format!("{DIR_ARG_PREFIX}{}", crate::ffmpeg::hex_lower(text.as_bytes())))
+}
+
+pub(crate) fn decode_dir_arg(word: &str) -> Option<String> {
+    let hex = word.strip_prefix(DIR_ARG_PREFIX)?;
+    if hex.is_empty() || hex.len() % 2 != 0 || hex.len() > MAX_DIR_ARG_BYTES * 2 || !hex.is_ascii() {
+        return None;
+    }
+    let bytes: Option<Vec<u8>> = (0..hex.len()).step_by(2).map(|i| u8::from_str_radix(&hex[i..i + 2], 16).ok()).collect();
+    String::from_utf8(bytes?).ok()
+}
+
+// The worker takes the parent's choice as its own. It is checked like any stored choice (an
+// existing local folder, else the default), so a crafted argument cannot name another machine.
+pub(crate) fn adopt_worker_choice(text: String) {
+    *CHOICE.lock().unwrap_or_else(|e| e.into_inner()) = text;
+}
+
 // The folder in force, None while a move is under way.
 pub(crate) fn current_dir() -> Option<PathBuf> {
     if MOVING.load(std::sync::atomic::Ordering::SeqCst) {
