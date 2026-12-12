@@ -1,3 +1,9 @@
+## Unreleased
+
+### Fixed
+
+- **Offline voice input** no longer types a phrase twice when you click or type in the field while its preview is shown, or when a cough or noise follows a sentence.
+
 ## Prompt Saver 4.0.0
 
 Prompt Saver 4.0 brings voice input that works fully offline, one window to manage all your recordings and screenshots, French as a new language, and a library that stays quick with up to 100,000 prompts. A full pass over the code also fixed many faults in saving, backups, recordings, the editors and the installer.
