@@ -19,7 +19,7 @@ serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.157"
 
 [dependencies]
-tauri = { version = "=2.12.6", features = ["protocol-asset", "tray-icon"] }
+tauri = { version = "=2.12.7", features = ["protocol-asset", "tray-icon"] }
 tauri-plugin-single-instance = "=2.5.5"
 # Optional global hotkey to summon the window + quick-launcher.
 tauri-plugin-global-shortcut = "=2.4.1"
@@ -58,7 +58,7 @@ rusqlite = { version = "=0.43.0", features = ["bundled"] }
 zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2"] }
 
 [target.'cfg(windows)'.dependencies]
-clipboard-win = "=5.4.3"
+clipboard-win = "=5.5.0"
 # OCR: Windows' own built-in text recognizer, fully offline. Version
 # pinned exactly -- a newer release may need a newer compiler than this project's
 # rust-version = "1.99".
