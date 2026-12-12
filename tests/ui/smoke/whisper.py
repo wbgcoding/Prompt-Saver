@@ -227,18 +227,18 @@ def run(browser, tmp):
           const r = document.getElementById(id).getBoundingClientRect();
           if (r.right > box.right + 0.5 || r.left < box.left - 0.5) errs.push(tag + id + ' leaves the modal sideways');
         }
-        // The processor and memory panel: same build as the graphics one.
+        // The processor and memory panel: same build as the graphics one, but the model runs on the
+        // card here, so the memory panel leaves it out.
         const hrows = [...document.querySelectorAll('#whisper-host-legend .vram-row')];
-        if (hrows.length !== 6) errs.push(tag + 'the memory legend has ' + hrows.length + ' rows, expected 6');
+        if (hrows.length !== 5) errs.push(tag + 'the memory legend has ' + hrows.length + ' rows, expected 5');
         else {
           const hn = hrows.map((r) => r.querySelector('.vram-name').textContent);
-          if (!(lang === 'de' ? /würde belegen/ : /would use/).test(hn[0])) errs.push(tag + 'the memory model row is not would-use: ' + hn[0]);
-          if (hn[1] !== 'Browser' || hn[2] !== 'Game' || hn[3] !== 'Editor') errs.push(tag + 'the memory programs are not the three largest: ' + hn.join(' | '));
+          if (hn[0] !== 'Browser' || hn[1] !== 'Game' || hn[2] !== 'Editor') errs.push(tag + 'the memory programs are not the three largest: ' + hn.join(' | '));
           const hnums = hrows.map((r) => r.querySelector('.vram-num'));
           const hright = hnums.map((n) => Math.round(n.getBoundingClientRect().right * 10) / 10);
           if (Math.max(...hright) - Math.min(...hright) > 0.6) errs.push(tag + 'the memory figures do not share one right edge: ' + hright.join(', '));
           const dec = lang === 'de' ? ',' : '.';
-          const want = ['1' + dec + '2', '3' + dec + '0', '2' + dec + '5', '1' + dec + '0', '1' + dec + '5', '5' + dec + '8'];
+          const want = ['3' + dec + '0', '2' + dec + '5', '1' + dec + '0', '1' + dec + '5', '7' + dec + '0'];
           if (hnums.map((n) => n.textContent).join(' ') !== want.join(' ')) errs.push(tag + 'the memory figures read ' + hnums.map((n) => n.textContent).join(' ') + ', expected ' + want.join(' '));
         }
         if (document.getElementById('whisper-host-name').textContent !== 'Test CPU 8-Core') errs.push(tag + 'the processor name is missing');
@@ -246,7 +246,7 @@ def run(browser, tmp):
         if (!load.includes('23') || !load.includes('8')) errs.push(tag + 'the processor line misses cores or load: ' + load);
         if (document.getElementById('whisper-host-used').textContent !== core.t('whisperVramUsed').replace('{used}', lang === 'de' ? '9,0' : '9.0').replace('{total}', lang === 'de' ? '16,0' : '16.0')) errs.push(tag + 'the memory line reads ' + document.getElementById('whisper-host-used').textContent);
         const hbar = document.getElementById('whisper-host-bar');
-        if (!hbar.querySelector('.vram-would')) errs.push(tag + 'the memory bar has no hatched model segment');
+        if (hbar.querySelector('.vram-would')) errs.push(tag + 'the memory bar shows the model although the card runs it');
         if (hbar.getAttribute('role') !== 'img' || !/Browser/.test(hbar.getAttribute('aria-label') || '')) errs.push(tag + 'the memory bar has no descriptive aria-label');
         for (const id of ['whisper-host', 'whisper-gpu']) {
           const r = document.getElementById(id).getBoundingClientRect();
@@ -271,9 +271,12 @@ def run(browser, tmp):
     if (writes.length !== 1 || writes[0].enabled !== false) errs.push('bwh09: expected one set_ui_flag whisperGpu=false, got ' + JSON.stringify(writes));
     if (core.flagState('whisperGpu') !== false) errs.push('bwh09: the flag did not change in the settings the app reads');
     if (document.querySelector('#whisper-gpu-bar .vram-would')) errs.push('bwh09: the would-use segment stays with the switch off');
+    await until(() => document.querySelector('#whisper-host-bar .vram-would'), 60);
+    if (!document.querySelector('#whisper-host-bar .vram-would')) errs.push('bwh09: with the card off the memory bar does not show the model');
     sw().click();
     await until(() => document.querySelector('#whisper-gpu-bar .vram-would'), 60);
     if (core.flagState('whisperGpu') !== true || !document.querySelector('#whisper-gpu-bar .vram-would')) errs.push('bwh09: switching back on did not bring the segment back');
+    if (document.querySelector('#whisper-host-bar .vram-would')) errs.push('bwh09: with the card on the memory bar still shows the model');
     """)
     # A card that cannot hold the model says so; a PC without a usable card gets one line and no bar.
     tight = ("<script>window.__WHISPER_HAVE__ = ['small'];"

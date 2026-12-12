@@ -319,7 +319,7 @@ function renderHead() {
   warn.textContent = catalog.supported ? "" : t("voiceWhisperCpu");
   const slot = $("whisper-gpu-switch");
   // The row's reset button hands control back here: draw the row again from the stored state.
-  const drawSwitch = () => { slot.replaceChildren(flagRow("whisperGpu", drawSwitch)); paintGpu(); };
+  const drawSwitch = () => { slot.replaceChildren(flagRow("whisperGpu", drawSwitch)); paintHost(); paintGpu(); };
   // Built again on every render so the label and tooltip follow the interface language.
   slot.replaceChildren(flagRow("whisperGpu", drawSwitch));
   paintHost();
@@ -422,8 +422,17 @@ function usedLine(title, plan) {
     : `${title}: ${gb(plan.total)} ${t("whisperUnitGb")}`;
 }
 
-// The processor and main memory panel: always there. The model's memory need is shown whether it
-// runs on the card or not, so the numbers can be compared with the graphics memory beside it.
+// Whether the model runs on the graphics card: a usable card, switched on, with room for it. Then
+// the model lives in video memory and the main memory panel leaves it out.
+function gpuCarriesModel() {
+  if (!gpu?.adapter && !catalog?.adapter) return false;
+  if (!gpu?.total_bytes || !flagState("whisperGpu")) return false;
+  const model = pictureModel(gpu, gpu.model_bytes, (m) => m.vram_bytes || 0);
+  return !!model && vramLayout(gpu, model, true).fits;
+}
+
+// The processor and main memory panel: always there. The model shows in it only when it runs on
+// the processor; on the card it belongs to the graphics panel beside it.
 function paintHost() {
   if (!catalog) return;
   const profile = catalog.profile || {};
@@ -444,7 +453,7 @@ function paintHost() {
     used.textContent = profile.ram_gb ? `${t("whisperRamTitle")}: ${gb(profile.ram_gb * GIB)} ${t("whisperUnitGb")}` : "";
     return;
   }
-  const model = pictureModel(hostInfo, hostInfo.model_ram_bytes, (m) => (m.min_ram_gb || 0) * GIB);
+  const model = gpuCarriesModel() ? null : pictureModel(hostInfo, hostInfo.model_ram_bytes, (m) => (m.min_ram_gb || 0) * GIB);
   const plan = vramLayout(
     { total_bytes: total, used_bytes: hostInfo.ram_used_bytes, top: hostInfo.ram_top, other_bytes: hostInfo.ram_other_bytes, loaded_model: hostInfo.loaded_model },
     model,
@@ -639,7 +648,7 @@ export function wireWhisperModels() {
   $("whisper-models-close-x").addEventListener("click", closeWhisperModels);
   $("whisper-models-modal").addEventListener("pointerdown", (e) => { if (e.target === $("whisper-models-modal")) closeWhisperModels(); });
   // The switch is written by the expert menu, the dictation quick menu or this window: the picture follows.
-  document.addEventListener("flag-written", (e) => { if (e.detail?.key === "whisperGpu") paintGpu(); });
+  document.addEventListener("flag-written", (e) => { if (e.detail?.key === "whisperGpu") { paintHost(); paintGpu(); } });
   listen("whisper-device", (e) => {
     if (e.payload) toast(t(e.payload));
     if (!$("whisper-models-modal").classList.contains("hidden")) refreshModels();
