@@ -60,15 +60,52 @@ fn recommendation_table_covers_every_boundary() {
 }
 
 fn card(gb: f64, software: bool) -> Option<GpuFit> {
-    Some(GpuFit { dedicated_bytes: (gb * 1024.0 * 1024.0 * 1024.0) as u64, software })
+    Some(GpuFit { dedicated_bytes: (gb * 1024.0 * 1024.0 * 1024.0) as u64, software, large_failed: false })
+}
+
+fn fit(dedicated_bytes: u64) -> GpuFit {
+    GpuFit { dedicated_bytes, software: false, large_failed: false }
+}
+
+fn need_of(id: &str) -> u64 {
+    required_bytes(whisper_model(id).unwrap().asset.bytes) as u64
 }
 
 #[test]
-fn a_strong_graphics_card_recommends_the_turbo_model() {
+fn a_strong_graphics_card_recommends_the_compact_large_model() {
     // Even a weak processor: the card does the work.
     for (cores, ram) in [(2, 4), (4, 8), (16, 64)] {
-        assert_eq!(recommend(&profile(cores, ram, true), card(16.0, false)), WHISPER_TURBO, "{cores} cores, {ram} GB");
+        assert_eq!(recommend(&profile(cores, ram, true), card(16.0, false)), WHISPER_LARGE_Q5, "{cores} cores, {ram} GB");
     }
+}
+
+#[test]
+fn a_card_with_room_for_turbo_only_keeps_the_turbo_pick() {
+    // Between the two needs: the pick of before this change stays.
+    let p = profile(8, 16, true);
+    assert!(need_of(WHISPER_TURBO) < need_of(WHISPER_LARGE_Q5));
+    assert_eq!(recommend(&p, Some(fit(need_of(WHISPER_LARGE_Q5) - 1))), WHISPER_TURBO);
+    assert_eq!(recommend(&p, Some(fit(need_of(WHISPER_TURBO)))), WHISPER_TURBO);
+}
+
+#[test]
+fn the_card_must_hold_the_large_model_plus_its_reserve() {
+    let need = need_of(WHISPER_LARGE_Q5);
+    let p = profile(8, 16, true);
+    assert_eq!(recommend(&p, Some(fit(need))), WHISPER_LARGE_Q5);
+    assert_eq!(recommend(&p, Some(fit(need - 1))), WHISPER_TURBO);
+}
+
+#[test]
+fn a_large_model_that_failed_on_the_card_falls_back_to_turbo() {
+    let failed = GpuFit { large_failed: true, ..fit(16 << 30) };
+    assert_eq!(recommend(&profile(8, 16, true), Some(failed)), WHISPER_TURBO);
+}
+
+#[test]
+fn a_software_card_is_never_counted_for_the_large_model() {
+    let software = GpuFit { software: true, ..fit(16 << 30) };
+    assert_eq!(recommend(&profile(8, 16, true), Some(software)), WHISPER_SMALL);
 }
 
 #[test]
@@ -81,10 +118,10 @@ fn a_small_or_software_card_leaves_the_processor_rule() {
 
 #[test]
 fn the_card_must_hold_the_turbo_model_plus_its_reserve() {
-    let need = required_bytes(whisper_model(WHISPER_TURBO).unwrap().asset.bytes) as u64;
+    let need = need_of(WHISPER_TURBO);
     let p = profile(8, 16, true);
-    assert_eq!(recommend(&p, Some(GpuFit { dedicated_bytes: need, software: false })), WHISPER_TURBO);
-    assert_eq!(recommend(&p, Some(GpuFit { dedicated_bytes: need - 1, software: false })), WHISPER_SMALL);
+    assert_eq!(recommend(&p, Some(fit(need))), WHISPER_TURBO);
+    assert_eq!(recommend(&p, Some(fit(need - 1))), WHISPER_SMALL);
 }
 
 #[test]
@@ -95,7 +132,7 @@ fn a_card_does_not_make_a_processor_without_avx2_run() {
 #[test]
 fn the_catalog_recommends_with_the_card() {
     let with = build_catalog(None, profile(4, 8, true), card(16.0, false), &[]);
-    assert_eq!(with.recommended, WHISPER_TURBO);
+    assert_eq!(with.recommended, WHISPER_LARGE_Q5);
     let without = build_catalog(None, profile(4, 8, true), None, &[]);
     assert_eq!(without.recommended, WHISPER_SMALL);
 }

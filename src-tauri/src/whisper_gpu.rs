@@ -170,7 +170,11 @@ pub(crate) fn recommendation_fit(model: &'static crate::whisper::WhisperModel) -
     rank_adapters(&all, model.asset.bytes)
         .into_iter()
         .find(|a| !worker::worker_failed(WorkerKey { model: model.id, luid: a.luid }))
-        .map(|a| crate::whisper::GpuFit { dedicated_bytes: a.dedicated_bytes, software: a.software })
+        .map(|a| {
+            let large_failed = crate::whisper::whisper_model(crate::whisper::WHISPER_LARGE_Q5)
+                .is_some_and(|large| worker::worker_failed(WorkerKey { model: large.id, luid: a.luid }));
+            crate::whisper::GpuFit { dedicated_bytes: a.dedicated_bytes, software: a.software, large_failed }
+        })
 }
 
 // Whether the user setting allows the graphics card. A setting that was never written reads as
