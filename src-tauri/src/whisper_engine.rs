@@ -644,7 +644,7 @@ pub(crate) mod real {
     use super::*;
     use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters, WhisperState, WhisperVadParams};
     use windows::Win32::Media::Audio::eCapture;
-    use crate::whisper_progress::{LoadReporter, VoiceLoadingEvent};
+    use crate::whisper_progress::{wait_for_load, LoadReporter, LoadWait, VoiceLoadingEvent, LOAD_CAP};
 
     static CACHE: ModelCache<WhisperContext> = ModelCache::new();
 
@@ -919,12 +919,13 @@ pub(crate) mod real {
             let _ = loading_app.emit("voice-loading", VoiceLoadingEvent { id: loading_id, token: loading_token, stage, pct });
         }));
         let load_progress = progress.clone();
+        let deadline = Instant::now() + LOAD_CAP;
         let load = move |dir: &Path, abort: Arc<AtomicBool>| {
             // A background load of this very model is waited for (its progress shows in the bar)
-            // instead of starting a second one.
+            // instead of starting a second one, for as long as the dictation may wait at all.
             crate::whisper_preload::SLOT.join(
                 &mut |stage, pct| load_progress.forwarded(stage, pct),
-                &|| abort.load(Ordering::Relaxed),
+                &|| abort.load(Ordering::Relaxed) || Instant::now() >= deadline,
             );
             load_engine(&app, model, dir, abort, use_gpu, &load_progress)
         };
@@ -935,16 +936,22 @@ pub(crate) mod real {
                 let _ = load_tx.send(load_in_thread(&load_dir, load_abort));
             });
         let built = match loader {
-            Ok(_) => loop {
-                match load_rx.recv_timeout(cfg.poll) {
-                    Ok(r) => break r,
-                    Err(mpsc::RecvTimeoutError::Timeout) => {
-                        progress.tick();
-                        early.extend(mono16k_from_capture(&queue.drain_available(usize::MAX), &mut carry));
+            Ok(_) => {
+                let mut idle = || {
+                    progress.tick();
+                    early.extend(mono16k_from_capture(&queue.drain_available(usize::MAX), &mut carry));
+                };
+                match wait_for_load(&load_rx, cfg.poll, deadline, &mut idle) {
+                    LoadWait::Done(r) => r,
+                    LoadWait::Lost => Err("the loader ended without a result".to_string()),
+                    LoadWait::TimedOut => {
+                        // Whatever the loader still does is given up on: its answer has no reader.
+                        abort.store(true, Ordering::Relaxed);
+                        append_crash_log(&format!("voice: the model load took longer than {} s and was given up", LOAD_CAP.as_secs()));
+                        return fail(VOICE_ERR_LOAD.to_string());
                     }
-                    Err(mpsc::RecvTimeoutError::Disconnected) => break Err("the loader ended without a result".to_string()),
                 }
-            },
+            }
             Err(_) => load(&dir, abort.clone()),
         };
         let engine = match built {
