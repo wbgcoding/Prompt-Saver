@@ -16,7 +16,7 @@ SRC = os.path.join(ROOT, "src-tauri", "src")
 # reason -> error strings (as written in the Rust source, placeholders included).
 ALLOW = {
     "the graphics-card measuring rig, compiled only into the test build": [
-        "no adapter", "worker gone", "the worker failed", "{reason:?}",
+        "no adapter", "worker gone", "the worker failed", "{reason:?}", "no Vulkan device for the adapter",
     ],
     "the caller branches on the code and shows its own text": [
         "canceled", "cancelled", "focus-failed", "no-target", "import-changed",
