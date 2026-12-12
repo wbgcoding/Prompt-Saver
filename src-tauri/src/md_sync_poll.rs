@@ -398,6 +398,11 @@ pub(crate) fn sync_poll_once(app: &AppHandle) {
     sync_poll_core(&state, &dir, &AppRoundHost(app));
 }
 
+// A file name can carry prompt text, so the log names a file by a short hash instead.
+fn sync_file_tag(name: &str) -> String {
+    format!("#{:08x}", sync_hash(name.as_bytes()) as u32)
+}
+
 fn path_of(dir: &Path, stem: &str) -> PathBuf {
     dir.join(format!("{stem}.md"))
 }
@@ -576,17 +581,18 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
             // prompt. The user only ever learns why from the error log, so say it.
             if stamp.len > MAX_SYNC_MD_BYTES {
                 append_crash_log(&format!(
-                    "prompt-sync: {name} is {} bytes, past the {} byte limit, skipped and not truncated",
+                    "prompt-sync: file {} is {} bytes, past the {} byte limit, skipped and not truncated",
+                    sync_file_tag(&name),
                     stamp.len, MAX_SYNC_MD_BYTES
                 ));
             } else {
-                append_crash_log(&format!("prompt-sync: {name} could not be read as UTF-8 text, skipped"));
+                append_crash_log(&format!("prompt-sync: file {} could not be read as UTF-8 text, skipped", sync_file_tag(&name)));
             }
             continue;
         };
         if let Some(idx) = snapshot.iter().position(|p| p.id == stem) {
             if snapshot[idx].secret {
-                append_crash_log(&format!("prompt-sync: {name} belongs to a confidential prompt, skipped"));
+                append_crash_log(&format!("prompt-sync: file {} belongs to a confidential prompt, skipped", sync_file_tag(&name)));
                 continue;
             }
             let placement = sync_placement_for(&snapshot[idx], &settings_snapshot);
