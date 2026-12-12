@@ -46,6 +46,16 @@ pub(crate) struct GpuSnapshot {
 pub(crate) fn parse_instance(name: &str) -> Option<(u32, [u8; 8])> {
     let rest = name.strip_prefix("pid_")?;
     let (pid, rest) = rest.split_once("_luid_0x")?;
+    Some((pid.parse().ok()?, parse_luid(rest)?))
+}
+
+// An instance of the "GPU Adapter Memory" counter is named `luid_0x<high>_0x<low>_phys_<n>`.
+pub(crate) fn parse_adapter_instance(name: &str) -> Option<[u8; 8]> {
+    parse_luid(name.strip_prefix("luid_0x")?)
+}
+
+// The part of an instance name after `luid_0x`: `<high>_0x<low>_phys_<n>`.
+fn parse_luid(rest: &str) -> Option<[u8; 8]> {
     let (high, rest) = rest.split_once("_0x")?;
     let (low, phys) = rest.split_once("_phys_")?;
     phys.parse::<u32>().ok()?;
@@ -54,7 +64,42 @@ pub(crate) fn parse_instance(name: &str) -> Option<(u32, [u8; 8])> {
     let mut luid = [0u8; 8];
     luid[..4].copy_from_slice(&low.to_le_bytes());
     luid[4..].copy_from_slice(&high.to_le_bytes());
-    Some((pid.parse().ok()?, luid))
+    Some(luid)
+}
+
+// What the adapter itself reports as taken: its counter instances summed over the physical
+// parts of the chosen LUID.
+pub(crate) fn adapter_used(samples: &[(String, u64)], luid: [u8; 8]) -> Option<u64> {
+    let mut found = false;
+    let mut sum = 0u64;
+    for (name, bytes) in samples {
+        if parse_adapter_instance(name) == Some(luid) {
+            found = true;
+            sum = sum.saturating_add(*bytes);
+        }
+    }
+    found.then_some(sum)
+}
+
+// Makes the per-process figures believable. A driver can report a process an absurd amount
+// (one program showed 265 GB on a 16 GB card: reserved address space, not memory), so a
+// process above the card's total is dropped. The adapter's own figure is the truth for "used"
+// (capped at the total); per-process figures that add up to more than it (shared allocations
+// are counted in every process that maps them) are scaled down so the list never claims more
+// than is taken. Without the adapter's figure the plausible per-process sum stands in.
+// Returns the used bytes and the figures to name.
+pub(crate) fn reconcile_usage(per_pid: Vec<(u32, u64)>, adapter_used: Option<u64>, total: u64) -> (u64, Vec<(u32, u64)>) {
+    let plausible: Vec<(u32, u64)> = per_pid.into_iter().filter(|(_, b)| *b <= total).collect();
+    let sum = plausible.iter().fold(0u64, |s, (_, b)| s.saturating_add(*b));
+    let used = adapter_used.unwrap_or(sum).min(total);
+    if sum <= used {
+        return (used, plausible);
+    }
+    let scaled = plausible
+        .into_iter()
+        .map(|(pid, b)| (pid, (u128::from(b) * u128::from(used) / u128::from(sum)) as u64))
+        .collect();
+    (used, scaled)
 }
 
 // The (pid, bytes) pairs of one adapter out of all counter instances; a pid with several
@@ -154,6 +199,11 @@ pub(crate) mod counters {
     // the counter set does not exist (older Windows, the counters switched off) or a call fails.
     pub(super) fn dedicated_usage() -> Option<Vec<(String, u64)>> {
         instances("\\GPU Process Memory(*)\\Dedicated Usage")
+    }
+
+    // Every instance of "GPU Adapter Memory\Dedicated Usage": (adapter instance name, bytes).
+    pub(super) fn adapter_dedicated_usage() -> Option<Vec<(String, u64)>> {
+        instances("\\GPU Adapter Memory(*)\\Dedicated Usage")
     }
 
     // Every instance of a wildcard counter that reports a current value: (instance name, value).
@@ -292,8 +342,9 @@ fn take_snapshot() -> GpuSnapshot {
         ..GpuSnapshot::default()
     };
     let Some(adapter) = host_adapter() else { return snapshot };
-    snapshot.total_bytes = Some(adapter.dedicated_bytes);
-    snapshot.adapter = Some(adapter.name);
+    let adapter_total = adapter.dedicated_bytes;
+    snapshot.total_bytes = Some(adapter_total);
+    snapshot.adapter = Some(adapter.name.clone());
     #[cfg(windows)]
     if let Some(samples) = counters::dedicated_usage() {
         let per_pid = usage_for_adapter(&samples, adapter.luid);
@@ -301,7 +352,9 @@ fn take_snapshot() -> GpuSnapshot {
             .ok()
             .and_then(|p| p.file_stem().map(|s| s.to_string_lossy().into_owned()))
             .unwrap_or_default();
-        snapshot.used_bytes = Some(per_pid.iter().fold(0u64, |sum, (_, b)| sum.saturating_add(*b)));
+        let reported = counters::adapter_dedicated_usage().and_then(|s| adapter_used(&s, adapter.luid));
+        let (used, per_pid) = reconcile_usage(per_pid, reported, adapter_total);
+        snapshot.used_bytes = Some(used);
         let named = per_pid
             .into_iter()
             .map(|(pid, bytes)| (counters::process_name(pid, &own), bytes))

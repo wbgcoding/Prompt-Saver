@@ -1,4 +1,7 @@
-use crate::whisper_vram::{model_needs, parse_instance, top_with_other, usage_for_adapter, GpuSnapshot, ProcessUse};
+use crate::whisper_vram::{
+    adapter_used, model_needs, parse_adapter_instance, parse_instance, reconcile_usage, top_with_other, usage_for_adapter,
+    GpuSnapshot, ProcessUse,
+};
 
 const GIB: u64 = 1024 * 1024 * 1024;
 
@@ -157,4 +160,82 @@ fn counter_items_must_fit_the_buffer_pdh_wrote() {
     assert!(items_fit(2, one * 2));
     assert!(!items_fit(2, one * 2 - 1));
     assert!(!items_fit(u32::MAX, 1024));
+}
+
+// Counter values recorded on a 16 GB card: one program reported 265 GB of dedicated usage while
+// the adapter itself reported 5.06 GB taken.
+const CARD_TOTAL: u64 = 17_171_480_576;
+const RECORDED_ADAPTER: [(&str, u64); 3] = [
+    ("luid_0x00000000_0x0001579b_phys_0", 5_061_382_144),
+    ("luid_0x00000000_0x00019f42_phys_0", 0),
+    ("luid_0x00000000_0x0001579b_phys_1", 1),
+];
+const RECORDED_PROCESSES: [(u32, u64); 12] = [
+    (3648, 265_882_755_072),
+    (5872, 2_063_347_712),
+    (2780, 1_438_089_216),
+    (12956, 482_615_296),
+    (25988, 481_882_112),
+    (2512, 263_417_856),
+    (8396, 195_473_408),
+    (2128, 190_005_248),
+    (21040, 189_759_488),
+    (33020, 180_047_872),
+    (27828, 152_547_328),
+    (27148, 138_039_296),
+];
+
+fn recorded() -> (Vec<(String, u64)>, Vec<(String, u64)>) {
+    let adapter = RECORDED_ADAPTER.iter().map(|(n, b)| (n.to_string(), *b)).collect();
+    let procs = RECORDED_PROCESSES.iter().map(|(p, b)| sample(*p, 0, 0x1579b, *b)).collect();
+    (adapter, procs)
+}
+
+#[test]
+fn vram_adapter_instances_are_parsed_and_summed_for_the_chosen_luid() {
+    assert_eq!(parse_adapter_instance("luid_0x00000000_0x0001579b_phys_0"), Some(luid(0, 0x1579b)));
+    assert_eq!(parse_adapter_instance("pid_1_luid_0x00000000_0x0001579b_phys_0"), None);
+    assert_eq!(parse_adapter_instance("luid_0x0000_0x1_phys_x"), None);
+    let (adapter, _) = recorded();
+    assert_eq!(adapter_used(&adapter, luid(0, 0x1579b)), Some(5_061_382_145));
+    assert_eq!(adapter_used(&adapter, luid(0, 0x19f42)), Some(0));
+    assert_eq!(adapter_used(&adapter, luid(0, 7)), None);
+}
+
+#[test]
+fn vram_a_program_above_the_cards_total_is_dropped_and_used_follows_the_adapter() {
+    let (adapter, procs) = recorded();
+    let wanted = luid(0, 0x1579b);
+    let per_pid = usage_for_adapter(&procs, wanted);
+    let (used, kept) = reconcile_usage(per_pid, adapter_used(&adapter, wanted), CARD_TOTAL);
+    assert_eq!(used, 5_061_382_145);
+    assert!(kept.iter().all(|(pid, _)| *pid != 3648));
+    let listed: u64 = kept.iter().map(|(_, b)| *b).sum();
+    assert!(listed <= used, "{listed} > {used}");
+    assert!(kept.iter().all(|(_, b)| *b <= used));
+}
+
+#[test]
+fn vram_without_the_adapter_figure_the_plausible_sum_stands_in_capped_at_the_total() {
+    let (_, procs) = recorded();
+    let per_pid = usage_for_adapter(&procs, luid(0, 0x1579b));
+    let (used, kept) = reconcile_usage(per_pid, None, CARD_TOTAL);
+    assert_eq!(kept.len(), RECORDED_PROCESSES.len() - 1);
+    assert_eq!(used, kept.iter().map(|(_, b)| *b).sum::<u64>());
+    assert!(used < 6 * GIB);
+    // An adapter figure above the total is capped too.
+    let (used, _) = reconcile_usage(vec![(1, GIB)], Some(40 * GIB), CARD_TOTAL);
+    assert_eq!(used, CARD_TOTAL);
+}
+
+#[test]
+fn vram_the_recorded_list_never_names_a_program_above_the_total() {
+    let (adapter, procs) = recorded();
+    let wanted = luid(0, 0x1579b);
+    let (_, kept) = reconcile_usage(usage_for_adapter(&procs, wanted), adapter_used(&adapter, wanted), CARD_TOTAL);
+    let named: Vec<(String, u64)> = kept.into_iter().map(|(pid, b)| (format!("p{pid}"), b)).collect();
+    let (top, other) = top_with_other(named, 5);
+    assert_eq!(top[0].name, "p5872");
+    assert!(top.iter().all(|p| p.bytes < 3 * GIB));
+    assert!(top.iter().map(|p| p.bytes).sum::<u64>() + other <= 5_061_382_145);
 }
