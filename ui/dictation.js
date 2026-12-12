@@ -10,6 +10,7 @@ import { placePopover } from "./popover.js";
 import { recordToolUsage } from "./management.js";
 import { lowRamText, openWhisperModels, wireWhisperModels } from "./whisperModels.js";
 import { autoPasteNow } from "./tiles.js";
+import { jumpToExpertSetting } from "./expertMenuControls.js";
 import { applyVoiceCommands } from "./voice.js";
 import { modalSession } from "./editorKernel.js";
 
@@ -640,8 +641,19 @@ function fillVoicePop() {
   engineLine.className = "voice-pop-engine-line";
   engineSelect.replaceWith(engineLine);
   engineLine.append(engineSelect, models);
+  // Gear in the corner: closes the quick menu and opens the full expert menu on the voice settings.
+  const gear = document.createElement("button");
+  gear.type = "button";
+  gear.className = "icon-btn voice-pop-gear";
+  gear.title = t("voicePopAllSettings");
+  gear.setAttribute("aria-label", t("voicePopAllSettings"));
+  gear.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M19.14 12.94a7.49 7.49 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.3 7.3 0 0 0-1.62-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.5.5 0 0 0-.6.22L2.6 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.49 7.49 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.14.24.42.32.66.22l2.39-.96c.49.38 1.03.7 1.62.94l.36 2.54c.04.24.25.42.5.42h3.84c.25 0 .46-.18.5-.42l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.24.1.52.02.66-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58ZM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Z"/></svg>';
+  gear.addEventListener("click", () => { closeVoicePop(); jumpToExpertSetting("voiceEngine", "dropdowns"); });
+  const head = document.createElement("div");
+  head.className = "voice-pop-head";
+  head.append(title, gear);
   voicePop.append(
-    title,
+    head,
     engineRow, dropdownRow("voiceMic", rebuildVoicePop),
     flagRow("whisperGpu", rebuildVoicePop),
     flagRow("voiceAutoStop", rebuildVoicePop), valueRow("voiceAutoStopSec", rebuildVoicePop),

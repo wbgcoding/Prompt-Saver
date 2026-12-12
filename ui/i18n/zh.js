@@ -215,6 +215,7 @@ export default {
     tipOcrCropFirst: "先在裁剪视图中打开图片，只识别所选区域。",
     voiceBtnTitle: "语音输入",
     voicePopTitle: "语音输入",
+    voicePopAllSettings: "全部设置",
     voiceBtnTip: "语音输入\n右键：设置",
     voiceStopTitle: "停止语音输入",
     voiceLoadingModel: "正在加载模型 … {n} %",

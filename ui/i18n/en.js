@@ -193,6 +193,7 @@ export default {
     tipOcrCropFirst: "Opens the image in a crop view first, so only the chosen area is read.",
     voiceBtnTitle: "Voice input",
     voicePopTitle: "Voice input",
+    voicePopAllSettings: "All settings",
     voiceBtnTip: "Voice input\nRight-click: settings",
     voiceStopTitle: "Stop voice input",
     voiceLoadingModel: "Loading model … {n} %",

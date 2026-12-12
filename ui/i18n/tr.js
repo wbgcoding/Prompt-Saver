@@ -215,6 +215,7 @@ export default {
     tipOcrCropFirst: "Görseli önce bir kırpma görünümünde açar, böylece yalnızca seçilen alan okunur.",
     voiceBtnTitle: "Sesle giriş",
     voicePopTitle: "Sesle giriş",
+    voicePopAllSettings: "Tüm ayarlar",
     voiceBtnTip: "Sesle giriş\nSağ tık: ayarlar",
     voiceStopTitle: "Sesle girişi durdur",
     voiceLoadingModel: "Model yükleniyor … %{n}",

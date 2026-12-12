@@ -215,6 +215,7 @@ export default {
     tipOcrCropFirst: "Apre prima l'immagine in una vista di ritaglio, così viene letta solo l'area scelta.",
     voiceBtnTitle: "Input vocale",
     voicePopTitle: "Input vocale",
+    voicePopAllSettings: "Tutte le impostazioni",
     voiceBtnTip: "Input vocale\nClic destro: impostazioni",
     voiceStopTitle: "Interrompi input vocale",
     voiceLoadingModel: "Caricamento del modello … {n} %",
