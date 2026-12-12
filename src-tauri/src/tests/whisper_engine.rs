@@ -1425,6 +1425,37 @@ fn the_context_is_the_end_of_what_was_recognized_starting_at_a_word() {
     assert!(context_tail(&umlauts).starts_with("äöü"));
 }
 
+// What the turbo model wrote over half a second of loud noise right after the first sentence.
+const SAID: &str = "Er griff auch alles an, was ins Wasser kam. Selbst ein großer Dinosaurier wie der T-Rex war ihm nicht gewachsen.";
+const ECHO: &str = "Der T-Rex war die T-Rex war ihm nicht gewachsen.";
+
+#[test]
+fn a_phrase_that_repeats_the_end_of_the_context_is_caught() {
+    assert!(repeats_context(SAID, ECHO));
+    // The echo can also stand in front of what was really said.
+    assert!(repeats_context(SAID, "Ihm nicht gewachsen. Und dann kam der Regen."));
+    // One shared word is enough when the phrase has only that word.
+    assert!(repeats_context(SAID, "Gewachsen!"));
+    assert!(!repeats_context(SAID, "Der Bus fährt regelmäßig nach Sintra."));
+    assert!(!repeats_context(SAID, "Wie der Wal im Wasser."));
+    assert!(!repeats_context(SAID, "Das ist schön gewachsen."));
+    assert!(!repeats_context("", ECHO));
+    assert!(!repeats_context(SAID, " ... "));
+}
+
+#[test]
+fn an_echo_of_the_context_is_decoded_again_without_it() {
+    let again = || Ok("Untertitel".to_string());
+    assert_eq!(without_context_echo(SAID, ECHO.to_string(), again).unwrap(), "Untertitel");
+    // A user who really says the same words again gets them from the second pass as well.
+    let same = || Ok(" ihm nicht gewachsen.".to_string());
+    assert_eq!(without_context_echo(SAID, " Ihm nicht gewachsen.".to_string(), same).unwrap(), " ihm nicht gewachsen.");
+    // A phrase that does not repeat the context costs no second pass.
+    let never = || -> Result<String, String> { panic!("no second pass expected") };
+    assert_eq!(without_context_echo(SAID, " Der Bus fährt.".to_string(), never).unwrap(), " Der Bus fährt.");
+    assert!(without_context_echo(SAID, ECHO.to_string(), || Err("abort".to_string())).is_err());
+}
+
 #[test]
 fn every_large_v3_model_gets_the_full_window_the_beam_and_the_context_by_default() {
     assert!(WHISPER_MODELS.iter().filter(|m| m.large_v3).count() >= 5);

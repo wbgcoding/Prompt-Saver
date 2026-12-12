@@ -741,3 +741,49 @@ fn whisper_gpu_live_rig() {
     crate::whisper_gpu::rig_release();
     println!("RIG {model_id} interim={interim} lang={} fresh={fresh} | WER {:.2} % ({errors}/{total})", if auto { "auto" } else { "de" }, 100.0 * errors as f64 / total.max(1) as f64);
 }
+
+// Prints what a final pass makes of short sounds after a first phrase, with that phrase as the
+// context: a breath, a click or noise must not bring the end of the first phrase back. Without
+// the echo check a large-v3 model wrote "der T-Rex war ihm nicht gewachsen" again over loud noise.
+#[cfg(feature = "whisper")]
+#[test]
+#[ignore = "needs model files and clips on disk (WHISPER_EVAL_DIR)"]
+fn whisper_context_echo_probe() {
+    use std::sync::atomic::AtomicBool;
+    use std::sync::Arc;
+    let eval = PathBuf::from(std::env::var_os("WHISPER_EVAL_DIR").expect("WHISPER_EVAL_DIR"));
+    let dir = stage_models(&eval);
+    let model_id = std::env::var("WHISPER_EVAL_MODEL").unwrap_or_else(|_| "turbo".into());
+    let model = crate::whisper::whisper_model(&model_id).expect("catalog model");
+    let load = |name: &str| {
+        let (rate, mono) = crate::whisper_audio::parse_wav(&fs::read(eval.join("clips").join(name)).expect("clip")).expect("wav");
+        crate::whisper_audio::resample_to_16k(&mono, rate)
+    };
+    let first = load("de_01.wav");
+    let second = load("de_02.wav");
+    let mut x: u32 = 0x1234_5678;
+    let mut noise = |n: usize, amp: f32| -> Vec<f32> {
+        (0..n)
+            .map(|_| {
+                x ^= x << 13;
+                x ^= x >> 17;
+                x ^= x << 5;
+                amp * ((x as f32 / u32::MAX as f32) * 2.0 - 1.0)
+            })
+            .collect()
+    };
+    let probes: Vec<(&str, Vec<f32>)> = vec![
+        ("tail 0.4 s of the first clip", first[first.len() - 6_400..].to_vec()),
+        ("head 0.5 s of the second clip", second[..8_000].to_vec()),
+        ("faint noise 1 s", noise(16_000, 0.01)),
+        ("loud noise 0.5 s", noise(8_000, 0.08)),
+        ("cut-off word 0.25 s", second[16_000..20_000].to_vec()),
+        ("second clip whole", second.clone()),
+    ];
+    for (label, audio) in probes {
+        let mut engine = crate::whisper_engine::real::build_engine(model, &dir, Arc::new(AtomicBool::new(false))).expect("engine");
+        let primed = engine.transcribe(&first, Some("de")).expect("first");
+        let out = engine.transcribe(&audio, Some("de")).expect("probe");
+        println!("ECHO [{model_id}] {label}\n   context: {primed}\n   heard:   {out}");
+    }
+}

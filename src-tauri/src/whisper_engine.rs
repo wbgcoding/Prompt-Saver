@@ -330,6 +330,43 @@ pub(crate) fn context_tail(history: &str) -> &str {
     }
 }
 
+// The words of `text` as compared between phrases: lower case, without punctuation or hyphens.
+fn compared_words(text: &str) -> Vec<String> {
+    text.split_whitespace()
+        .map(|w| w.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect::<String>())
+        .filter(|w| !w.is_empty())
+        .collect()
+}
+
+// How many words a phrase must share with the end of the session's earlier text before the
+// final pass is checked without that text; a shorter phrase counts when all of it is shared.
+const ECHO_MIN_WORDS: usize = 2;
+
+// Whether `heard` starts or ends with the end of the session's earlier text. A final pass that
+// is given that text as context can write it out again over a cough, a click or a breath after
+// a phrase, so the phrase appears twice in the field.
+pub(crate) fn repeats_context(history: &str, heard: &str) -> bool {
+    let past = compared_words(context_tail(history));
+    let now = compared_words(heard);
+    if past.is_empty() || now.is_empty() {
+        return false;
+    }
+    let need = now.len().min(ECHO_MIN_WORDS);
+    let shared_end = past.iter().rev().zip(now.iter().rev()).take_while(|(a, b)| a == b).count();
+    shared_end >= need || (need..=now.len().min(past.len())).any(|k| now[..k] == past[past.len() - k..])
+}
+
+// The text of a final pass given the session's earlier text as context. When it repeats the end
+// of that text, the same audio is decoded again without it (`again`) and that result is kept:
+// words the user really said twice come out of the second pass too, an echo does not.
+pub(crate) fn without_context_echo(history: &str, heard: String, again: impl FnOnce() -> Result<String, String>) -> Result<String, String> {
+    if repeats_context(history, &clean_text(&heard)) {
+        again()
+    } else {
+        Ok(heard)
+    }
+}
+
 pub(crate) struct SessionOutcome {
     // manual | silence | max | error | shutdown, the same words the window already knows.
     pub(crate) reason: &'static str,
@@ -706,7 +743,12 @@ pub(crate) mod real {
         // One pass of the engine; it stops early on the session's abort or on `cancel`.
         pub(crate) fn run(&mut self, samples: &[f32], lang: Option<&str>, cancel: Option<Arc<AtomicBool>>) -> Result<String, String> {
             let preview = cancel.is_some();
-            let text = self.pass(samples, lang, cancel, pass_params(!preview, &self.tuning))?;
+            let params = pass_params(!preview, &self.tuning);
+            let mut text = self.pass(samples, lang, cancel.clone(), params)?;
+            if params.use_context && !self.history.is_empty() {
+                let history = self.history.clone();
+                text = without_context_echo(&history, text, || self.pass(samples, lang, cancel, PassParams { use_context: false, ..params }))?;
+            }
             if !preview {
                 let heard = clean_text(&text);
                 if !heard.is_empty() {
