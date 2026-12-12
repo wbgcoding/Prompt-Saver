@@ -598,6 +598,7 @@ pub(crate) fn run_pipeline_with(
 
 // The file path of the pipeline, used by the test hook and by the unit tests: a WAV through
 // the same phrase splitting and engine as a live session.
+#[cfg(any(test, debug_assertions))]
 pub(crate) fn transcribe_wav_bytes(t: &mut dyn Transcribe, bytes: &[u8], lang: Option<&str>) -> Result<Vec<String>, String> {
     let (rate, mono) = parse_wav(bytes)?;
     transcribe_samples(t, &resample_to_16k(&mono, rate), lang)
@@ -1058,6 +1059,7 @@ pub(crate) mod real {
     }
 
     // A WAV file through the live pipeline, for the test hook.
+    #[cfg(any(test, debug_assertions))]
     pub(crate) fn transcribe_file(model: &'static WhisperModel, bytes: &[u8], lang: Option<&str>) -> Result<Vec<String>, String> {
         let dir = whisper_dir().ok_or_else(|| "no per-user folder".to_string())?;
         let _active = ActiveModelGuard::set(&WHISPER_ACTIVE_MODEL, model.id);

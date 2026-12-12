@@ -130,6 +130,7 @@ pub(crate) fn mono16k_from_capture_avg(pcm: &[i16], carry: &mut Vec<i16>) -> Vec
 }
 
 // Linear resampling of a mono signal to 16 kHz, for audio files at other rates.
+#[cfg(any(test, debug_assertions))]
 pub(crate) fn resample_to_16k(mono: &[f32], rate: u32) -> Vec<f32> {
     if rate == WHISPER_RATE || rate == 0 || mono.is_empty() {
         return mono.to_vec();
@@ -173,6 +174,7 @@ pub(crate) struct Segmenter {
 }
 
 impl Segmenter {
+    #[cfg(any(test, debug_assertions))]
     pub(crate) fn new() -> Self {
         Self::with_limits(PhraseLimits::DEFAULT)
     }
@@ -336,6 +338,7 @@ pub(crate) trait Transcribe {
 
 // The file path of the pipeline: all samples through the segmenter, every phrase through the
 // engine, the non-empty results in order.
+#[cfg(any(test, debug_assertions))]
 pub(crate) fn transcribe_samples(t: &mut dyn Transcribe, mono16k: &[f32], lang: Option<&str>) -> Result<Vec<String>, String> {
     let mut seg = Segmenter::new();
     let mut phrases = Vec::new();
@@ -413,10 +416,12 @@ pub(crate) fn model_expired(idle: std::time::Duration, keep: std::time::Duration
     idle >= keep
 }
 
+#[cfg(any(test, debug_assertions))]
 const MAX_WAV_BYTES: usize = 200 * 1024 * 1024;
 
 // Reads a RIFF/WAVE file (8/16/24-bit PCM or 32-bit float, any channel count) into mono f32 and
 // its sample rate.
+#[cfg(any(test, debug_assertions))]
 pub(crate) fn parse_wav(bytes: &[u8]) -> Result<(u32, Vec<f32>), String> {
     if bytes.len() > MAX_WAV_BYTES {
         return Err("wav-too-large".to_string());
