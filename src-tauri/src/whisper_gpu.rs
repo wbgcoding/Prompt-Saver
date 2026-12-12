@@ -247,7 +247,7 @@ pub(crate) use worker::{
 #[cfg(test)]
 pub(crate) use worker::settings_epoch;
 #[cfg(test)]
-pub(crate) use worker::{rig_engine, rig_release};
+pub(crate) use worker::{rig_engine, rig_release, rig_select_gpu};
 #[cfg(test)]
 pub(crate) use worker::{await_inference, wait_for_exit, wait_ready, InferenceError, PoolKey, Reply, Request};
 
@@ -1050,6 +1050,21 @@ mod worker {
             }
         };
         Ok((RigEngine { worker: Some(worker), abort }, adapter.name, reused, began.elapsed()))
+    }
+
+    // Lets a rig load a model on the card inside the test process, the way the worker child does,
+    // so it can read the engine's own per-pass signals. Returns the adapter's name.
+    #[cfg(test)]
+    pub(crate) fn rig_select_gpu(model_bytes: u64) -> Result<String, String> {
+        let found = adapters().map_err(|e| e.to_string())?;
+        let adapter = candidates(&found, model_bytes)
+            .map_err(|reason| format!("{reason:?}"))?
+            .into_iter()
+            .next()
+            .ok_or("no adapter")?;
+        let index = select_vulkan_device(adapter.luid).ok_or("no Vulkan device for the adapter")?;
+        std::env::set_var("GGML_VK_VISIBLE_DEVICES", index.to_string());
+        Ok(adapter.name)
     }
 
     // Ends the worker the rig kept.

@@ -263,6 +263,7 @@ mod whisper_custom;
 mod whisper_host;
 mod whisper_keep;
 mod whisper_move;
+mod whisper_noise;
 mod whisper_pool;
 mod whisper_prehash;
 mod whisper_preload;

@@ -184,6 +184,8 @@ mod whisper_gpu;
 mod whisper_keep;
 #[cfg_attr(not(feature = "whisper"), allow(dead_code))]
 mod whisper_move;
+#[cfg_attr(not(feature = "whisper"), allow(dead_code))]
+mod whisper_noise;
 mod whisper_move_cmds;
 #[cfg_attr(not(feature = "whisper"), allow(dead_code))]
 mod whisper_pool;

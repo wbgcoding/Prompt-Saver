@@ -680,7 +680,8 @@ pub(crate) struct SessionArgs {
 #[cfg(feature = "whisper")]
 pub(crate) mod real {
     use super::*;
-    use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters, WhisperState, WhisperVadParams};
+    use crate::whisper_noise::{voiced_from_probs, PassSignals, Voiced};
+    use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters, WhisperState, WhisperVadContext, WhisperVadContextParams, WhisperVadParams};
     use windows::Win32::Media::Audio::eCapture;
     use crate::whisper_progress::{wait_for_load, LoadReporter, LoadWait, VoiceLoadingEvent, LOAD_CAP};
 
@@ -697,6 +698,29 @@ pub(crate) mod real {
         tuning: Tuning,
         // The text of this session's final passes so far, the context of the next one.
         history: String,
+        // The model's end-of-text token: every token id from here on is a marker, not text.
+        eot: i32,
+        // The voice filter run on its own over each phrase that produced text; None without its file.
+        speech: Option<WhisperVadContext>,
+        // What the last pass heard and how it was judged, for the measuring rig.
+        #[cfg(test)]
+        last: Option<LastPass>,
+    }
+
+    // The raw text of a pass, its signals and whether it was dropped as noise.
+    #[cfg(test)]
+    #[derive(Clone, Debug)]
+    pub(crate) struct LastPass {
+        pub(crate) raw: String,
+        pub(crate) signals: PassSignals,
+        pub(crate) dropped: bool,
+    }
+
+    // The text of one engine pass and the engine's own view of it.
+    struct Heard {
+        text: String,
+        no_speech: f32,
+        avg_logprob: f32,
     }
 
     // Voice-activity detection from the given model file. The library panics when VAD is
@@ -744,11 +768,21 @@ pub(crate) mod real {
         pub(crate) fn run(&mut self, samples: &[f32], lang: Option<&str>, cancel: Option<Arc<AtomicBool>>) -> Result<String, String> {
             let preview = cancel.is_some();
             let params = pass_params(!preview, &self.tuning);
-            let mut text = self.pass(samples, lang, cancel.clone(), params)?;
+            let mut heard = self.pass(samples, lang, cancel.clone(), params)?;
             if params.use_context && !self.history.is_empty() {
                 let history = self.history.clone();
-                text = without_context_echo(&history, text, || self.pass(samples, lang, cancel, PassParams { use_context: false, ..params }))?;
+                let mut again = None;
+                without_context_echo(&history, heard.text.clone(), || {
+                    let h = self.pass(samples, lang, cancel, PassParams { use_context: false, ..params })?;
+                    let text = h.text.clone();
+                    again = Some(h);
+                    Ok(text)
+                })?;
+                if let Some(h) = again {
+                    heard = h;
+                }
             }
+            let text = self.unless_noise(samples, heard);
             if !preview {
                 let heard = clean_text(&text);
                 if !heard.is_empty() {
@@ -766,6 +800,49 @@ pub(crate) mod real {
             Ok(text)
         }
 
+        // The text of a pass, or nothing when the signals say the engine wrote it over noise.
+        // Previews are judged too: an empty final is retried the way a preview reads the phrase,
+        // and that retry must not bring the invented line back.
+        fn unless_noise(&mut self, samples: &[f32], heard: Heard) -> String {
+            let cleaned = clean_text(&heard.text);
+            let mut signals = PassSignals { no_speech: heard.no_speech, avg_logprob: heard.avg_logprob, voiced: None };
+            if cleaned.is_empty() {
+                #[cfg(test)]
+                {
+                    self.last = Some(LastPass { raw: heard.text.clone(), signals, dropped: false });
+                }
+                return heard.text;
+            }
+            signals.voiced = self.voiced(samples);
+            let dropped = crate::whisper_noise::is_noise(&cleaned, &signals);
+            #[cfg(test)]
+            {
+                self.last = Some(LastPass { raw: heard.text.clone(), signals, dropped });
+            }
+            if dropped {
+                String::new()
+            } else {
+                heard.text
+            }
+        }
+
+        // How much of `samples` the voice filter hears as speech.
+        fn voiced(&mut self, samples: &[f32]) -> Option<Voiced> {
+            let vad = self.speech.as_mut()?;
+            vad.detect_speech(samples).ok()?;
+            let probs = vad.probabilities();
+            if probs.is_empty() {
+                return Some(Voiced::default());
+            }
+            let frame_secs = samples.len() as f32 / probs.len() as f32 / WHISPER_RATE as f32;
+            Some(voiced_from_probs(probs, frame_secs))
+        }
+
+        #[cfg(test)]
+        pub(crate) fn last_pass(&self) -> Option<&LastPass> {
+            self.last.as_ref()
+        }
+
         // One preview-shaped and one final-shaped pass over faint noise, so the first real phrase
         // does not pay for building the graphics pipelines. What they decode is dropped and the
         // session context stays as it was.
@@ -777,7 +854,7 @@ pub(crate) mod real {
             }
         }
 
-        fn pass(&mut self, samples: &[f32], lang: Option<&str>, cancel: Option<Arc<AtomicBool>>, pass: PassParams) -> Result<String, String> {
+        fn pass(&mut self, samples: &[f32], lang: Option<&str>, cancel: Option<Arc<AtomicBool>>, pass: PassParams) -> Result<Heard, String> {
             let strategy = match pass.beam {
                 Some(beam_size) => SamplingStrategy::BeamSearch { beam_size, patience: -1.0 },
                 None => SamplingStrategy::Greedy { best_of: 1 },
@@ -830,10 +907,21 @@ pub(crate) mod real {
             params.set_audio_ctx(if pass.full_window { 0 } else { fitted_audio_ctx(audio.len()) });
             self.state.full(params, audio).map_err(|e| e.to_string())?;
             let mut text = String::new();
+            let (mut no_speech, mut logprob_sum, mut tokens) = (0.0f32, 0.0f32, 0u32);
             for segment in self.state.as_iter() {
                 text.push_str(&segment.to_str_lossy().map_err(|e| e.to_string())?);
+                no_speech = no_speech.max(segment.no_speech_probability());
+                for i in 0..segment.n_tokens() {
+                    let Some(token) = segment.get_token(i) else { continue };
+                    let data = token.token_data();
+                    if data.id < self.eot {
+                        logprob_sum += data.plog;
+                        tokens += 1;
+                    }
+                }
             }
-            Ok(text)
+            let avg_logprob = if tokens == 0 { 0.0 } else { logprob_sum / tokens as f32 };
+            Ok(Heard { text, no_speech, avg_logprob })
         }
     }
 
@@ -848,7 +936,36 @@ pub(crate) mod real {
         let state = context.create_state().map_err(|e| e.to_string())?;
         let vad = vad_downloaded(dir).then(|| dir.join(WHISPER_VAD.file).to_string_lossy().into_owned());
         let threads = engine_threads(system_profile().physical_cores);
-        Ok(WhisperTranscriber { state, threads, vad, abort, tuning, history: String::new() })
+        let speech = vad.as_deref().and_then(|path| {
+            let mut p = WhisperVadContextParams::new();
+            p.set_n_threads(1);
+            WhisperVadContext::new(path, p).ok()
+        });
+        Ok(WhisperTranscriber {
+            state,
+            threads,
+            vad,
+            abort,
+            tuning,
+            history: String::new(),
+            eot: context.token_eot(),
+            speech,
+            #[cfg(test)]
+            last: None,
+        })
+    }
+
+    // A transcriber the measuring rig drives directly, to read what each pass heard.
+    // `use_gpu` runs it on the graphics card inside the test process, only to measure faster.
+    #[cfg(test)]
+    pub(crate) fn rig_transcriber(model: &'static WhisperModel, dir: &Path, tuning: Tuning, use_gpu: bool) -> Result<WhisperTranscriber, String> {
+        verify_engine_files_reporting(dir, model, None, None)?;
+        if use_gpu {
+            let size = std::fs::metadata(dir.join(model.asset.file)).map_err(|e| e.to_string())?.len();
+            println!("GPU {}", crate::whisper_gpu::rig_select_gpu(size)?);
+        }
+        let context = CACHE.acquire(model.id, || load(&dir.join(model.asset.file), use_gpu))?;
+        new_transcriber(&context, dir, Arc::new(AtomicBool::new(false)), tuning)
     }
 
     impl WhisperTranscriber {
