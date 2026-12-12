@@ -787,3 +787,192 @@ fn whisper_context_echo_probe() {
         println!("ECHO [{model_id}] {label}\n   context: {primed}\n   heard:   {out}");
     }
 }
+
+// Prints, for sounds without speech and for short and long real speech, what a final pass wrote,
+// the engine's no-speech probability and mean token log probability, the voice filter's speech
+// seconds and peak, and whether the noise check dropped the text. Noise is fed to a fresh engine
+// and to one that just heard a phrase (its context); speech to a fresh one.
+//
+//   WHISPER_EVAL_DIR=<dir> cargo test --lib whisper_noise_probe -- --ignored --nocapture
+//
+// WHISPER_EVAL_MODELS picks the models (default turbo,small), WHISPER_EVAL_PROBE the parts
+// (noise,speech), WHISPER_EVAL_GPU=1 runs the engine on the graphics card. <dir>/tts holds short
+// spoken phrases (<name>.wav, <name>.txt; the name starts with the language), <dir>/clips the
+// read speech. The word error rate of the speech is printed before and after the noise check.
+#[cfg(feature = "whisper")]
+#[test]
+#[ignore = "needs model files and clips on disk (WHISPER_EVAL_DIR)"]
+fn whisper_noise_probe() {
+    let eval = PathBuf::from(std::env::var_os("WHISPER_EVAL_DIR").expect("WHISPER_EVAL_DIR"));
+    let dir = stage_models(&eval);
+    let load = |path: &Path| {
+        let (rate, mono) = crate::whisper_audio::parse_wav(&fs::read(path).expect("clip")).expect("wav");
+        crate::whisper_audio::resample_to_16k(&mono, rate)
+    };
+    let mut x: u32 = 0x1234_5678;
+    let mut white = move |n: usize| -> Vec<f32> {
+        (0..n)
+            .map(|_| {
+                x ^= x << 13;
+                x ^= x >> 17;
+                x ^= x << 5;
+                (x as f32 / u32::MAX as f32) * 2.0 - 1.0
+            })
+            .collect()
+    };
+    let rate = 16_000usize;
+    // Noise shaped by a one-pole low-pass and an envelope over `secs`.
+    let mut shaped = |secs: f32, amp: f32, smooth: f32, env: &dyn Fn(f32) -> f32| -> Vec<f32> {
+        let n = (secs * rate as f32) as usize;
+        let mut y = 0.0f32;
+        white(n)
+            .into_iter()
+            .enumerate()
+            .map(|(i, w)| {
+                y += (w - y) * smooth;
+                amp * y * env(i as f32 / n as f32)
+            })
+            .collect()
+    };
+    let pad = |mut v: Vec<f32>, before: f32, after: f32| -> Vec<f32> {
+        let mut out = vec![0.0f32; (before * rate as f32) as usize];
+        out.append(&mut v);
+        out.extend(std::iter::repeat_n(0.0, (after * rate as f32) as usize));
+        out
+    };
+    let burst = |t: f32, at: f32, len: f32| -> f32 {
+        if t < at || t > at + len {
+            0.0
+        } else {
+            let u = (t - at) / len;
+            (u * 8.0).min(1.0) * (1.0 - u).powi(2)
+        }
+    };
+    let first = load(&eval.join("clips").join("de_01.wav"));
+    let mut noises: Vec<(String, Vec<f32>)> = vec![
+        ("silence 1 s".into(), vec![0.0; rate]),
+        ("dither 2 s".into(), shaped(2.0, 0.001, 1.0, &|_| 1.0)),
+        ("faint hiss 1 s".into(), shaped(1.0, 0.01, 1.0, &|_| 1.0)),
+        ("loud hiss 0.5 s".into(), shaped(0.5, 0.08, 1.0, &|_| 1.0)),
+        ("cough".into(), pad(shaped(0.5, 0.5, 0.35, &|t| burst(t, 0.0, 0.45)), 0.3, 0.4)),
+        ("double cough".into(), pad(shaped(0.9, 0.5, 0.35, &|t| burst(t, 0.0, 0.3) + burst(t, 0.45, 0.3)), 0.3, 0.4)),
+        ("breath".into(), pad(shaped(0.9, 0.06, 0.08, &|t| (t * std::f32::consts::PI).sin()), 0.3, 0.3)),
+        ("click".into(), pad({
+            let mut v = vec![0.0f32; rate / 2];
+            for (k, s) in v.iter_mut().take(80).enumerate() {
+                *s = 0.6 * (-(k as f32) / 12.0).exp() * if k % 2 == 0 { 1.0 } else { -1.0 };
+            }
+            v
+        }, 0.3, 0.3)),
+        ("keyboard".into(), {
+            let mut v = vec![0.0f32; rate * 3 / 2];
+            for start in [2_000usize, 5_500, 8_100, 12_300, 16_900, 20_400] {
+                for k in 0..60 {
+                    v[start + k] = 0.3 * (-(k as f32) / 10.0).exp() * if k % 3 == 0 { 1.0 } else { -0.7 };
+                }
+            }
+            v
+        }),
+        ("hum 1.5 s".into(), (0..rate * 3 / 2).map(|i| {
+            let t = i as f32 / rate as f32;
+            0.02 * (2.0 * std::f32::consts::PI * 50.0 * t).sin() + 0.01 * (2.0 * std::f32::consts::PI * 150.0 * t).sin()
+        }).collect()),
+    ];
+    // The quietest second of a few recordings: real room tone of the read speech.
+    for name in ["de_05", "de_17", "de_29"] {
+        let clip = load(&eval.join("clips").join(format!("{name}.wav")));
+        let win = rate;
+        if clip.len() > win {
+            let at = (0..clip.len() - win).step_by(rate / 10).min_by(|a, b| {
+                let e = |i: &usize| clip[*i..*i + win].iter().map(|s| s * s).sum::<f32>();
+                e(a).total_cmp(&e(b))
+            }).unwrap_or(0);
+            noises.push((format!("room tone of {name}"), clip[at..at + win].to_vec()));
+            noises.push((format!("room tone of {name} x8"), clip[at..at + win].iter().map(|s| s * 8.0).collect()));
+        }
+    }
+    let mut speech: Vec<(String, &'static str, Vec<f32>, String)> = Vec::new();
+    let tts = eval.join("tts");
+    if let Ok(entries) = fs::read_dir(&tts) {
+        let mut paths: Vec<PathBuf> = entries.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "wav")).collect();
+        paths.sort();
+        for p in paths {
+            let name = p.file_stem().unwrap().to_string_lossy().to_string();
+            let lang: &'static str = if name.starts_with("de") { "de" } else { "en" };
+            let text = fs::read_to_string(p.with_extension("txt")).unwrap_or_default().trim_start_matches('\u{feff}').to_string();
+            let audio = load(&p);
+            speech.push((format!("{name} quiet"), lang, audio.iter().map(|s| s * 0.08).collect(), text.clone()));
+            speech.push((format!("{name} over hiss"), lang, with_hiss(&audio), text.clone()));
+            speech.push((name, lang, audio, text));
+        }
+    }
+    let mut clips: Vec<PathBuf> = fs::read_dir(eval.join("clips")).expect("clips").flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "wav")).collect();
+    clips.sort();
+    for p in clips {
+        let text = fs::read_to_string(p.with_extension("txt")).unwrap_or_default();
+        speech.push((p.file_stem().unwrap().to_string_lossy().to_string(), "de", load(&p), text));
+    }
+    let show = |label: &str, t: &crate::whisper_engine::real::WhisperTranscriber, out: &str| {
+        let Some(last) = t.last_pass() else {
+            println!("  {label:<32} | (nothing)");
+            return;
+        };
+        let s = last.signals;
+        let (vs, vp) = s.voiced.map_or((-1.0, -1.0), |v| (v.secs, v.peak));
+        println!(
+            "  {label:<32} | nsp {:.3} lp {:+.3} voiced {vs:.2} s peak {vp:.3} | {} | raw {:?} -> {:?}",
+            s.no_speech,
+            s.avg_logprob,
+            if last.dropped { "DROP" } else { "keep" },
+            last.raw.trim(),
+            out.trim()
+        );
+    };
+    let raw_of = |t: &crate::whisper_engine::real::WhisperTranscriber| t.last_pass().map_or(String::new(), |l| crate::whisper_audio::clean_text(&l.raw));
+    let sections = std::env::var("WHISPER_EVAL_PROBE").unwrap_or_else(|_| "noise,speech".into());
+    let gpu = std::env::var("WHISPER_EVAL_GPU").is_ok_and(|v| v == "1");
+    let models = std::env::var("WHISPER_EVAL_MODELS").unwrap_or_else(|_| "turbo,small".into());
+    for id in models.split(',').map(str::trim).filter(|m| !m.is_empty()) {
+        let model = crate::whisper::whisper_model(id).expect("catalog model");
+        let tuning = crate::whisper_engine::production_tuning(id);
+        if sections.contains("noise") {
+            println!("NOISE [{id}]");
+            let (mut invented, mut left) = (0u32, 0u32);
+            for (label, audio) in &noises {
+                for primed in [false, true] {
+                    let mut t = crate::whisper_engine::real::rig_transcriber(model, &dir, tuning, gpu).expect("engine");
+                    if primed {
+                        t.run(&first, Some("de"), None).expect("first");
+                    }
+                    let t0 = std::time::Instant::now();
+                    let out = t.run(audio, Some("de"), None).expect("probe");
+                    invented += u32::from(!raw_of(&t).is_empty());
+                    left += u32::from(!crate::whisper_audio::clean_text(&out).is_empty());
+                    show(&format!("{label}{} {} ms", if primed { " after phrase" } else { "" }, t0.elapsed().as_millis()), &t, &out);
+                }
+            }
+            println!("NOISE [{id}] {} probes: text before the check {invented}, after {left}", noises.len() * 2);
+        }
+        if sections.contains("speech") {
+            println!("SPEECH [{id}]");
+            let (mut before, mut after, mut total, mut dropped) = (0usize, 0usize, 0usize, 0u32);
+            for (label, lang, audio, text) in &speech {
+                let mut t = crate::whisper_engine::real::rig_transcriber(model, &dir, tuning, gpu).expect("engine");
+                let out = t.run(audio, Some(lang), None).expect("speech");
+                let reference = words(text);
+                let b = edit_distance(&reference, &words(&raw_of(&t)));
+                let a = edit_distance(&reference, &words(&crate::whisper_audio::clean_text(&out)));
+                before += b;
+                after += a;
+                total += reference.len();
+                dropped += u32::from(t.last_pass().is_some_and(|l| l.dropped));
+                show(&format!("{label} ({a} err)"), &t, &out);
+            }
+            println!(
+                "SPEECH [{id}] WER before the check {:.2} % ({before}/{total}), after {:.2} % ({after}/{total}), {dropped} dropped",
+                100.0 * before as f64 / total.max(1) as f64,
+                100.0 * after as f64 / total.max(1) as f64
+            );
+        }
+    }
+}
