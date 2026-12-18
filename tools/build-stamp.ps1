@@ -230,7 +230,7 @@ function WriteStamp([string]$path, $stamp) {
 
 function ParseSince([string]$text) {
     if ($text -match '^\d+$') { return [DateTime]::FromFileTimeUtc([int64]$text) }
-    $style = [Globalization.DateTimeStyles]::AssumeLocal -bor [Globalization.DateTimeStyles]::AdjustToUniversal
+    $style = [Globalization.DateTimeStyles]::AssumeUniversal -bor [Globalization.DateTimeStyles]::AdjustToUniversal
     [DateTime]::Parse($text, [Globalization.CultureInfo]::InvariantCulture, $style)
 }
 
