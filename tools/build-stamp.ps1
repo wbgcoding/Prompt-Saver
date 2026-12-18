@@ -30,6 +30,9 @@
 #   both: content of local, usually ignored build inputs (signing keys and their settings,
 #   local.properties, .env files, export presets) plus any -Include <path or wildcard>.
 #   Pass -Include with the same values to -Check and -Save.
+# -Only <path>[,<path>] (git repo) limits the fingerprint to those paths: the tree ids of their HEAD version replace
+#   the HEAD commit, and only changes below them count. A change or commit outside them (a test, a doc) leaves the
+#   fingerprint equal. Pass the same -Only to -Check, -Save and -Fingerprint.
 # Stamps live in %LOCALAPPDATA%\BuildStamps, one json file per project.
 
 [CmdletBinding()]
@@ -45,7 +48,8 @@ param(
     [string[]]$Artifact,
     [string]$Since,
     [string]$Expect,
-    [string[]]$Include
+    [string[]]$Include,
+    [string[]]$Only
 )
 
 $ErrorActionPreference = 'Stop'
@@ -112,9 +116,21 @@ function GitRoot([string]$dir) {
 }
 
 function GitFingerprintText([string]$root) {
-    $head = RunGit $root @('rev-parse', '--verify', '-q', 'HEAD')
-    $headId = if ($head.Code -eq 0) { $head.Out.Trim() } else { 'nohead' }
-    $st = RunGit $root @('--no-optional-locks', 'status', '--porcelain=v1', '-z', '--untracked-files=all')
+    $only = @($Only | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })  # -File passes a comma list as one text
+    if ($only.Count -gt 0) {
+        # the tree (or blob) id of each wanted path at HEAD: a commit that touches other paths leaves them as they were
+        $ids = foreach ($p in $only) {
+            $r = RunGit $root @('rev-parse', '--verify', '-q', ('HEAD:' + $p))
+            $p + '=' + $(if ($r.Code -eq 0) { $r.Out.Trim() } else { 'none' })
+        }
+        $headId = $ids -join ','
+    } else {
+        $head = RunGit $root @('rev-parse', '--verify', '-q', 'HEAD')
+        $headId = if ($head.Code -eq 0) { $head.Out.Trim() } else { 'nohead' }
+    }
+    $stArgs = @('--no-optional-locks', 'status', '--porcelain=v1', '-z', '--untracked-files=all')
+    if ($only.Count -gt 0) { $stArgs += '--'; $stArgs += $only }
+    $st = RunGit $root $stArgs
     if ($st.Code -ne 0) { throw 'git status failed' }
     $sha1 = [Security.Cryptography.SHA1]::Create()
     $lines = New-Object 'Collections.Generic.List[string]'
