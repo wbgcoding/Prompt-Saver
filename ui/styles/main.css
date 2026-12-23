@@ -270,7 +270,7 @@ body.noflag-showLibrary #library-btn { display: none; }
   cursor: pointer;
   /* Dragging a tab onto another one must not paint a text selection across the bar. */
   user-select: none;
-  transition: background var(--transition), color var(--transition), border-color var(--transition);
+  transition: background var(--transition), color var(--transition), border-color var(--transition), scale var(--transition);
 }
 .view-btn:hover { border-color: var(--accent); color: var(--fg); }
 .view-btn.active {
@@ -440,6 +440,12 @@ body.drag-active .bar-restore { opacity: 0.1; pointer-events: none; }
 }
 .icon-btn:hover { background: var(--surface-2); color: var(--fg); }
 .icon-btn:active { transform: scale(0.92); }
+/* Every other button dips on press too. `scale` stands apart from `transform`, so a button that is
+   already shifted or turned stays where it is; tiles and the primary and icon buttons have their own dip. */
+:where(button) { transition: scale var(--motion-fast) var(--ease-out); }
+:where(button:not(.icon-btn, .primary-btn, .tile):active:not(:disabled)) { scale: 0.97; }
+/* Wide menu rows need less to read as pressed. */
+:where(.ctx, .num-pop) :where(button:active:not(:disabled)) { scale: 0.985; }
 /* Header action row: larger glyphs + tighter padding so icons (esp. the chain) sit
    close to the button edge instead of floating in a wide margin. */
 .header-actions .icon-btn { padding: 4px; }
@@ -474,7 +480,7 @@ body.drag-active .bar-restore { opacity: 0.1; pointer-events: none; }
   background: transparent;
   color: var(--muted);
   cursor: pointer;
-  transition: background var(--transition), color var(--transition);
+  transition: background var(--transition), color var(--transition), scale var(--transition);
 }
 /* Bigger, bolder glyphs so the window controls carry the same weight as the other
    header icons (which are ~22px filled paths). */

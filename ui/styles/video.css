@@ -382,7 +382,7 @@ body.video-body {
   overflow: hidden;
   text-overflow: ellipsis;
   cursor: pointer;
-  transition: background var(--transition), color var(--transition), border-color var(--transition);
+  transition: background var(--transition), color var(--transition), border-color var(--transition), scale var(--transition);
 }
 .ve-tab:hover { border-color: var(--accent); }
 .ve-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -498,6 +498,12 @@ button.ve-op-label:focus-visible { outline: 2px solid var(--accent); outline-off
   font-size: 0.89285714rem;
   z-index: 90;
   pointer-events: none;
+  transition: opacity var(--motion-panel) var(--ease-out), transform var(--motion-panel) var(--ease-out),
+    display var(--motion-panel) allow-discrete;
+}
+.ve-toast.hidden { opacity: 0; transform: translateX(-50%) translateY(16px); transition-duration: var(--motion-fast); transition-timing-function: var(--ease-in); }
+@starting-style {
+  .ve-toast:not(.hidden) { opacity: 0; transform: translateX(-50%) translateY(16px); }
 }
 
 /* Narrow window: the side panel drops under the preview. The preview keeps
@@ -541,7 +547,7 @@ button.ve-op-label:focus-visible { outline: 2px solid var(--accent); outline-off
   font-weight: 600;
   text-align: left;
   cursor: pointer;
-  transition: background var(--transition), color var(--transition), border-color var(--transition);
+  transition: background var(--transition), color var(--transition), border-color var(--transition), scale var(--transition);
 }
 .ve-help-tab:hover { border-color: var(--accent); }
 .ve-help-tab.active { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--accent-fg); }

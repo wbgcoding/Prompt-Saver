@@ -68,6 +68,8 @@
   background: #fff;
   transform: translateX(18px);
 }
+.switch:active:not(:disabled)::after { transform: translateX(2px) scaleX(1.25); }
+.switch:checked:active:not(:disabled)::after { transform: translateX(16px) scaleX(1.25); }
 
 /* Danger button (two-step confirm) */
 .danger-btn:hover { border-color: var(--danger); color: var(--danger-text); }
@@ -254,7 +256,7 @@
   position: fixed;
   bottom: 76px;
   left: 50%;
-  transform: translateX(-50%) translateY(8px);
+  transform: translateX(-50%) translateY(16px);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -269,7 +271,7 @@
   box-shadow: var(--shadow);
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--transition), transform var(--transition);
+  transition: opacity var(--motion-fast) var(--ease-in), transform var(--motion-fast) var(--ease-in);
   /* Above modals, context menus and popups so an error/feedback toast is always
      visible, even when fired from inside a modal or confirmation flow. */
   z-index: 200;
@@ -277,9 +279,9 @@
 /* No composer bar: sit near the bottom edge instead of floating over empty grid. */
 body.no-composer .toast { bottom: 18px; }
 /* ToastPos = "top" moves the toast to the header edge instead of the footer. */
-body.toast-top .toast { bottom: auto; top: 66px; transform: translateX(-50%) translateY(-8px); }
+body.toast-top .toast { bottom: auto; top: 66px; transform: translateX(-50%) translateY(-16px); }
 body.toast-top .toast.show { transform: translateX(-50%) translateY(0); }
-.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); transition: opacity var(--motion-panel) var(--ease-out), transform var(--motion-panel) var(--ease-out); }
 .toast.actionable { pointer-events: auto; }
 .toast-ico {
   flex: 0 0 auto;

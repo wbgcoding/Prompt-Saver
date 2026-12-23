@@ -152,7 +152,7 @@ input[type="checkbox"]:not(.switch) { accent-color: var(--accent); }
   color: var(--fg);
   font: inherit;
   cursor: pointer;
-  transition: background var(--transition), border-color var(--transition);
+  transition: background var(--transition), border-color var(--transition), scale var(--transition);
 }
 .ghost-btn:hover { background: var(--surface-2); border-color: var(--accent); }
 /* Armed delete state adds a warning glyph before the label: without its
@@ -486,7 +486,7 @@ body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal).over
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
-  transition: background var(--transition), border-color var(--transition), color var(--transition);
+  transition: background var(--transition), border-color var(--transition), color var(--transition), scale var(--transition);
 }
 .expert-chip:hover { border-color: var(--accent); color: var(--fg); }
 .expert-chip:focus-within { border-color: var(--accent); }

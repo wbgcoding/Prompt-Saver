@@ -160,6 +160,8 @@ body {
 }
 .primary-btn:hover:not(:disabled) { filter: brightness(0.92); }
 .primary-btn:active:not(:disabled) { transform: scale(0.97); }
+:where(button) { transition: scale var(--motion-fast) var(--ease-out); }
+:where(button:not(.icon-btn, .primary-btn):active:not(:disabled)) { scale: 0.97; }
 .primary-btn:disabled {
   background: var(--surface-2);
   color: var(--muted);
@@ -176,7 +178,7 @@ body {
   color: var(--fg);
   font: inherit;
   cursor: pointer;
-  transition: background var(--transition), border-color var(--transition);
+  transition: background var(--transition), border-color var(--transition), scale var(--transition);
 }
 .ghost-btn:hover { background: var(--surface-2); border-color: var(--accent); }
 ::-webkit-scrollbar { width: var(--sb-width, 12px); height: var(--sb-width, 12px); }

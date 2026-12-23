@@ -491,7 +491,7 @@
   font-size: 0.85714286rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background var(--transition), color var(--transition), border-color var(--transition);
+  transition: background var(--transition), color var(--transition), border-color var(--transition), scale var(--transition);
 }
 .lib-type:hover { border-color: var(--accent); color: var(--fg); }
 .lib-type.active { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--accent-fg); }

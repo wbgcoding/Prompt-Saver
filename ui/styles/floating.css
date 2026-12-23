@@ -104,6 +104,8 @@ body { font-size: 1.14285714rem; }
 }
 .pill:hover { filter: brightness(0.92); }
 .pill:active { transform: scale(0.96); }
+:where(button) { transition: scale var(--transition); }
+:where(button:not(.pill, .folder-icon):active:not(:disabled)) { scale: 0.97; }
 /* No transforms or animated repaints while the OS moves the window. */
 .pill.dragging {
   cursor: grabbing;
