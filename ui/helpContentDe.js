@@ -10,7 +10,7 @@ export const HELP_DE = [
       "Text ins Feld unten tippen oder einfügen und Enter (oder „Speichern“) drücken: es wird eine Kachel.",
       "Eine Kachel anklicken kopiert ihren Text; dann in einer beliebigen App einfügen.",
       "Rechtsklick auf eine Kachel: umbenennen, umfärben oder löschen.",
-      "Eine Kachel ziehen verschiebt sie; auf einem Ansichtsreiter oben abgelegt wird sie dort einsortiert.",
+      "Eine Kachel ziehen verschiebt sie; auf einem Ansichts-Tab oben abgelegt wird sie dort einsortiert.",
       "Der Bibliothek-Button {icon:library} öffnet die Bibliothek: alle Prompts suchen und filtern.",
       "Das Zahnrad öffnet die Einstellungen; alles Optionale liegt im Expertenmenü.",
     ],
@@ -33,7 +33,7 @@ export const HELP_DE = [
       ["Kacheln in Ordnern sortieren", "folders"],
       ["Einen Screenshot aufnehmen und markieren", "screenshotEditor"],
       ["Meinen Bildschirm aufnehmen", "screenRecording"],
-      ["Text diktieren", "voiceDictation"],
+      ["Text per Spracheingabe schreiben", "voiceDictation"],
       ["Text aus einem Bild lesen", "ocr"],
       ["Einen Prompt vertraulich halten", "confidentialTiles"],
       ["Meine Prompts sichern", "backupManager"],
@@ -83,7 +83,7 @@ export const HELP_DE = [
       "Eine Kachel auf einer besetzten Zelle loslassen, um beide zu tauschen.",
       "Eine Kachel auf einen Ansichts-Tab über dem Raster ziehen, um sie stattdessen in diese Ansicht zu verschieben.",
       "Beim Ziehen auf einen Ansichts-Tab Strg gedrückt halten, um die Kachel dorthin zu kopieren, statt zu verschieben, sodass sie an beiden Stellen bleibt.",
-      "Die Rastergröße per Rechtsklick auf einen Ansichtsreiter oder eine freie Stelle im Raster unter Rastergröße ändern.",
+      "Die Rastergröße per Rechtsklick auf einen Ansichts-Tab oder eine freie Stelle im Raster unter Rastergröße ändern.",
     ],
     whatHappens:
       "Eine Kachel behält ihre Zelle, bis sie bewegt wird; das Raster ordnet sich nie selbst neu. Das Verkleinern löscht keine außerhalb liegenden Kacheln; sie bleiben zugewiesen und erscheinen beim Vergrößern wieder. Die Standardgröße von 20x20 ist nur ein Startwert; die Limit-Einstellung im Expertenmenü hebt sie auf bis zu 200x200 an.",
@@ -96,12 +96,12 @@ export const HELP_DE = [
     whatItIs: "Über reinen Text hinaus kann eine Kachel eine angehängte Datei, einen Screenshot oder eine gepickte Bildschirmfarbe tragen.",
     howTo: [
       "Dateianhang: ein Klick auf die Kachel kopiert die Datei selbst, nicht den Text.",
-      "Screenshot-Tool: einen Bereich oder ein ganzes Fenster direkt in eine neue Kachel erfassen.",
+      "Screenshot-Werkzeug: einen Bereich oder ein ganzes Fenster direkt in eine neue Kachel erfassen.",
       "Farbpipette: einen beliebigen Bildschirmpixel picken; kopiert als Hex, RGB oder HSL.",
       "Ziehen und Ablegen: eine Datei oder ein Bild direkt auf das Raster ziehen.",
     ],
     whatHappens: "Die angehängte Datei, der Screenshot oder die Farbe wird zum Inhalt der Kachel; ein späteres Kopieren liefert diese Datei, dieses Bild oder diese Farbe, nie Text. Ein Anhang aus reinem Text, Markdown, JSON oder CSV zeigt seine ersten Zeilen direkt im Editor unter der Dateizeile, immer als reiner Text.",
-    settings: ["Dateianhang, Kopie einer angehängten Datei behalten und mit der Kachel löschen, Textvorschau für Anhänge, Einfügen, Ziehen und Ablegen: Expertenmenü → Funktionen → Anhänge und Eingabe", "Screenshot-Tool: Expertenmenü → Aufnehmen → Screenshot", "Farbpipette: Expertenmenü → Aufnehmen → Farbpipette"],
+    settings: ["Dateianhang, Kopie einer angehängten Datei behalten und mit der Kachel löschen, Textvorschau für Anhänge, Einfügen, Ziehen und Ablegen: Expertenmenü → Funktionen → Anhänge und Eingabe", "Screenshot-Werkzeug: Expertenmenü → Aufnehmen → Screenshot", "Farbpipette: Expertenmenü → Aufnehmen → Farbpipette"],
   },
   {
     section: "basics",
@@ -112,7 +112,7 @@ export const HELP_DE = [
       "Markdown-Vorschau, Syntax-Hervorhebung, Versionen oder private Notizen im Expertenmenü anpassen.",
     ],
     whatHappens:
-      "Die Versionen speichern jede Änderung bis zur Obergrenze im Expertenmenü (Standard 20); die ältesten fallen zuerst weg, alle, wenn die Kachel den Papierkorb verlässt. Wiederherstellen holt eine zurück; der Button daneben behält sie als neue Kachel. Private Notizen werden nie mit dem Text kopiert oder exportiert. Der offene Text wird alle paar Sekunden als Entwurf gespeichert; schließt sich das Fenster oder die App zuvor, bietet der nächste Start ihn einmal wieder an (nie bei einer vertraulichen Kachel). Ein Text mit Markdown legt beim Kopieren zusätzlich die gerenderte Fassung ab, für Word oder eine Mail-App; ein Textfeld bekommt weiter den Markdown-Text, eine vertrauliche Kachel nur Text.",
+      "Die Versionen speichern jede Änderung bis zur Obergrenze im Expertenmenü (Standard 20); die ältesten fallen zuerst weg, alle, wenn die Kachel den Papierkorb verlässt. Wiederherstellen holt eine zurück; der Button daneben behält sie als neue Kachel. Private Notizen werden nie mit dem Text kopiert oder exportiert. Der offene Text wird alle paar Sekunden als Entwurf gespeichert; schließt sich das Fenster oder die App zuvor, bietet der nächste Start ihn einmal wieder an (nie bei einem vertraulichen Prompt). Ein Text mit Markdown legt beim Kopieren zusätzlich die gerenderte Fassung ab, für Word oder eine Mail-App; ein Textfeld bekommt weiter den Markdown-Text, ein vertraulicher Prompt nur Text.",
     settings: ["Markdown-Vorschau, Syntax-Hervorhebung, Versionen und wie viele je Prompt, private Notizen, Textfeld in dicktengleicher Schrift, Live-Längenzähler, Verwerfen bestätigen, Entwurf automatisch sichern und wie oft: Expertenmenü → Funktionen → Editor", "Hinweis auf ähnliche Prompts beim Speichern: Expertenmenü → System & Daten → Daten & Wartung"],
   },
   {
@@ -162,8 +162,8 @@ export const HELP_DE = [
       "Alt-Ziehen einer Kachel auf ein anderes Fenster legt ihren Text direkt dort ab.",
     ],
     whatHappens:
-      "Verketten fasst nacheinander angeklickte Kacheln zu einem Eintrag in der Zwischenablage zusammen, statt dass jede die vorige überschreibt. Der Ketten-Button in der oberen Leiste startet eine Kette, der nächste Tipp beendet sie; „Kette hier starten“ im Rechtsklickmenü einer Textkachel beginnt eine mit dieser Kachel. Eine Kette übersteht den Wechsel in eine andere App; Strg+V im App-Fenster beendet sie.",
-    settings: ["Verketten, Kettenstart im Kachelmenü, was zwischen verketteten Schritten steht, Kettenmodus nach dem Kopieren eingeschaltet lassen: Expertenmenü → Funktionen → Kette", "Auto-Einfügen bei Doppelklick, Tastenkürzel pro Kachel, Enter nach Auto-Einfügen, Drag-out und welche Taste herauszieht oder verschiebt, Fenster nach dem Kopieren ausblenden, Größe der Kopierblase: Expertenmenü → Funktionen → Kopieren"],
+      "Eine Kette fasst nacheinander angeklickte Kacheln zu einem Eintrag in der Zwischenablage zusammen, statt dass jede die vorige überschreibt. Der Ketten-Button in der oberen Leiste startet sie, der nächste Tipp beendet sie; „Kette hier starten“ im Rechtsklickmenü einer Textkachel beginnt eine mit dieser Kachel. Eine Kette übersteht den Wechsel in eine andere App; Strg+V im App-Fenster beendet sie.",
+    settings: ["Prompt-Ketten, Kettenstart im Kachelmenü, was zwischen verketteten Schritten steht, Kettenmodus nach dem Kopieren eingeschaltet lassen: Expertenmenü → Funktionen → Kette", "Auto-Einfügen bei Doppelklick, Tastenkürzel pro Kachel, Enter nach Auto-Einfügen, Drag-out und welche Taste herauszieht oder verschiebt, Fenster nach dem Kopieren ausblenden, Größe der Kopierblase: Expertenmenü → Funktionen → Kopieren"],
     sketches: ["flowToTarget", "chainSteps"],
   },
   {
@@ -291,7 +291,7 @@ export const HELP_DE = [
       "Erneut klicken, ESC drücken, oder speichern/schließen, um zu stoppen.",
     ],
     whatHappens:
-      "Die Spracheingabe nutzt die Online-Spracherkennung von Microsoft, deine Sprachaufnahme geht also an Microsoft, während du sprichst. Sie startet erst nach deiner Einwilligung im Zustimmungsdialog; dabei wird auch die Online-Spracherkennung in Windows eingeschaltet. Das Ausschalten von „Online-Erkennung erlauben“ zieht die Zustimmung zurück. Gesprochene Wörter wie „Komma“ oder „neue Zeile“ werden zu Satzzeichen; „wörtlich“ vor einem Wort tippt es stattdessen. Das lokale Whisper-Modell erkennt die unter „Sprache der Spracheingabe“ gewählte Sprache, bei der automatischen Einstellung die Sprache der App. Der Text landet in der Zwischenablage, wird eingefügt oder geht in die Eingabeleiste; die Kurzinfo des Infobereich-Symbols zeigt dabei „Aufnahme läuft…“. Im Expertenmenü unter Spracheingabe wählt „Erkennung“ zwischen einem lokalen Whisper-Modell, das komplett auf deinem PC läuft, und der Online-Spracherkennung von Microsoft. Eine neue Installation startet mit Whisper (ein PC ohne AVX2 startet online, eine ältere Installation behält ihre Wahl): Der erste Klick auf das Mikrofon öffnet die Modellverwaltung mit markiertem Modell für deinen PC. „Whisper-Modelle…“ öffnet sie jederzeit: Sie fragt einmal vor dem Download nach und lässt dich zwischen geladenen Modellen wechseln oder eines löschen. „Speicherort ändern…“ verschiebt alle Modelldateien in einen Ordner deiner Wahl, auch auf ein anderes Laufwerk; dabei wird kopiert, geprüft und erst dann der alte Ort geleert, bei einem Fehler bleibt alles beim Alten. Solange ein Download oder eine Spracheingabe läuft, geht das nicht. „Standard wiederherstellen“ holt die Modelle zurück. Neben Base, Small und Groß (Turbo) gibt es größere: Groß (Turbo) mit 8 Bit und in voller Genauigkeit sowie Groß v3 kompakt und in voller Genauigkeit (3,1 GB). Jedes zeigt seinen genauen Dateinamen und einen Link „Downloadseite“ zu seiner Seite bei Hugging Face. Ein Modell, das mehr Arbeitsspeicher braucht als dein PC hat, lässt sich laden, aber nicht verwenden, und nennt den Bedarf. Sie braucht einen Prozessor mit AVX2. „Grafikkarte nutzen“ kann Whisper mit einer geeigneten Karte beschleunigen. Kann sie das Modell nicht ausführen, läuft die Erkennung auf dem Prozessor weiter. „Modell geladen lassen“ legt fest, wie lange das Modell nach dem Diktieren im Speicher bleibt (standardmäßig 60 Minuten), für Grafikkarte und Prozessor. „Modell beim App-Start laden“ lädt es nach dem Start im Hintergrund, damit das erste Diktat nicht warten muss.",
+      "Die Spracheingabe nutzt die Online-Spracherkennung von Microsoft, deine Sprachaufnahme geht also an Microsoft, während du sprichst. Sie startet erst nach deiner Einwilligung im Zustimmungsdialog; dabei wird auch die Online-Spracherkennung in Windows eingeschaltet. Das Ausschalten von „Online-Erkennung erlauben“ zieht die Zustimmung zurück. Gesprochene Wörter wie „Komma“ oder „neue Zeile“ werden zu Satzzeichen; „wörtlich“ vor einem Wort tippt es stattdessen. Das lokale Whisper-Modell erkennt die unter „Sprache der Spracheingabe“ gewählte Sprache, bei der automatischen Einstellung die Sprache der App. Der Text landet in der Zwischenablage, wird eingefügt oder geht in die Eingabeleiste; die Kurzinfo des Infobereich-Symbols zeigt dabei „Aufnahme läuft…“. Im Expertenmenü unter Spracheingabe wählt „Erkennung“ zwischen einem lokalen Whisper-Modell, das komplett auf deinem PC läuft, und der Online-Spracherkennung von Microsoft. Eine neue Installation startet mit Whisper (ein PC ohne AVX2 startet online, eine ältere Installation behält ihre Wahl): Der erste Klick auf das Mikrofon öffnet die Modellverwaltung mit markiertem Modell für deinen PC. „Whisper-Modelle…“ öffnet sie jederzeit: Sie fragt einmal vor dem Download nach und lässt dich zwischen geladenen Modellen wechseln oder eines löschen. „Speicherort ändern…“ verschiebt alle Modelldateien in einen Ordner deiner Wahl, auch auf ein anderes Laufwerk; dabei wird kopiert, geprüft und erst dann der alte Ort geleert, bei einem Fehler bleibt alles beim Alten. Solange ein Download oder eine Spracheingabe läuft, geht das nicht. „Standard wiederherstellen“ holt die Modelle zurück. Neben Base, Small und Groß (Turbo) gibt es größere: Groß (Turbo) mit 8 Bit und in voller Genauigkeit sowie Groß v3 kompakt und in voller Genauigkeit (3,1 GB). Jedes zeigt seinen genauen Dateinamen und einen Link „Downloadseite“ zu seiner Seite bei Hugging Face. Ein Modell, das mehr Arbeitsspeicher braucht als dein PC hat, lässt sich laden, aber nicht verwenden, und nennt den Bedarf. Sie braucht einen Prozessor mit AVX2. „Grafikkarte nutzen“ kann Whisper mit einer geeigneten Karte beschleunigen. Kann sie das Modell nicht ausführen, läuft die Erkennung auf dem Prozessor weiter. „Modell geladen lassen“ legt fest, wie lange das Modell nach der Spracheingabe im Speicher bleibt (standardmäßig 60 Minuten), für Grafikkarte und Prozessor. „Modell beim App-Start laden“ lädt es nach dem Start im Hintergrund, damit die erste Spracheingabe nicht warten muss.",
     settings: ["Spracheingabe, Erkennungs-Engine, Whisper-Modelle, Grafikkarte, Modell geladen lassen, Modell beim App-Start laden, Mikrofon, Satzzeichen-Befehle, automatische Großschreibung, Stille-Auto-Stopp, Einfügeposition, globales Tastenkürzel: Expertenmenü → Funktionen → Spracheingabe"],
   },
   {
@@ -309,8 +309,8 @@ export const HELP_DE = [
   },
   {
     section: "capture",
-    title: "Screenshot-Tool",
-    whatItIs: "Das Screenshot-Tool erfasst einen Teil oder den gesamten Bildschirm direkt in eine neue Kachel.",
+    title: "Screenshot-Werkzeug",
+    whatItIs: "Das Screenshot-Werkzeug erfasst einen Teil oder den gesamten Bildschirm direkt in eine neue Kachel.",
     howTo: [
       "Auf das Kamerasymbol klicken.",
       "Einen Bereich ziehen oder ein Fenster anklicken, um es ganz zu erfassen.",
@@ -319,7 +319,7 @@ export const HELP_DE = [
     ],
     whatHappens:
       "Die eigenen Fenster der App werden für den Moment der Aufnahme ausgeblendet, sodass sie nie im Bild landen. Das Ergebnis erreicht sofort die Zwischenablage; das Speichern als Kachel oder Datei ist ein separater, optionaler Schritt. Beim Speichern im Screenshots-Ordner wird nie eine vorhandene Datei ersetzt; die Aufnahme bekommt den nächsten freien Namen.",
-    settings: ["Screenshot-Tool, Speicherort, Format und Qualität, Aufnahmeverzögerung: Expertenmenü → Aufnehmen → Screenshot", "Screenshots immer speichern: Expertenmenü → Aufnehmen → Screenshot"],
+    settings: ["Screenshot-Werkzeug, Speicherort, Format und Qualität, Aufnahmeverzögerung: Expertenmenü → Aufnehmen → Screenshot", "Screenshots immer speichern: Expertenmenü → Aufnehmen → Screenshot"],
   },
   {
     section: "capture",
@@ -358,7 +358,7 @@ export const HELP_DE = [
     section: "capture",
     title: "Bildschirmaufnahme",
     id: "screenRecording",
-    whatItIs: "Nimmt ein Fenster, einen Monitor oder einen gezogenen Bereich als Video auf, neben dem Screenshot-Werkzeug.",
+    whatItIs: "Nimmt ein Fenster, einen Bildschirm oder einen gezogenen Bereich als Video auf, neben dem Screenshot-Werkzeug.",
     howTo: [
       "Auf den Aufnahme-Button {icon:record} klicken.",
       "Ein Fenster anklicken, einen Bereich ziehen oder für den ganzen Bildschirm auf den freien Desktop klicken, in derselben Übersicht wie beim Screenshot-Werkzeug.",
@@ -370,7 +370,7 @@ export const HELP_DE = [
       "Rechtsklick auf den Aufnahme-Button: Aufnahme starten oder beenden, oder mit „Aufnahmen verwalten…“ Aufnahmen abspielen, exportieren oder löschen.",
     ],
     whatHappens:
-      "Aufgenommen wird immer MP4 (H.264); die Qualitätsstufen Klein, Hoch und Verlustfrei tauschen Dateigröße gegen Bildschärfe. Ein Format-Feld kann das Ergebnis danach in WebM, AVI oder GIF umwandeln (GIF: höchstens 30 Sekunden, kein Ton). Jedes Format außer MP4 sowie Verlustfrei braucht ffmpeg. Bei Bedarf bietet dir die App den Download an. Systemton und Mikrofon landen in getrennten Spuren; die Mikrofonspur bleibt stumm, bis du sie im Video-Editor dazunimmst. Ein abgezogenes Mikrofon beendet nur seine eigene Spur. Bearbeiten öffnet den Video-Editor; wer den Dialog ohne Speichern oder Kopieren schließt, verwirft den Clip. Die Leiste lässt sich überallhin ziehen, folgt dann nicht mehr dem Fenster und ist nie Teil des Videos. Schließt sich das aufgenommene Fenster, stoppt die Aufnahme und behält, was sie hat. „Aufnahmen verwalten…“ öffnet den Aufnahmen-Manager: eine Vorschau-Kachel pro Aufnahme, Sortierung, Filter und Namenssuche. Ein Klick zeigt die Aufnahme groß und spielbar, mit Buttons zum Bearbeiten, Kopieren, Exportieren und Löschen. Gelöschte Dateien warten eine Zeit lang unter „Kürzlich verworfen“. Nicht verwendete Aufnahmen werden standardmäßig nach 90 Tagen gelöscht (0 behält sie für immer). Die optionale Tastenanzeige zeichnet Tastennamen und Zeiten auf, auch getippte Buchstaben, und lässt ein Passwortfeld nur aus, wenn Windows es meldet; bei vertraulichen Eingaben „Nur Tastenkürzel“ einschalten.",
+      "Aufgenommen wird immer MP4 (H.264); die Qualitätsstufen Klein, Hoch und Verlustfrei tauschen Dateigröße gegen Bildschärfe. Ein Format-Feld kann das Ergebnis danach in WebM, AVI oder GIF umwandeln (GIF: höchstens 30 Sekunden, kein Ton). Jedes Format außer MP4 sowie Verlustfrei braucht ffmpeg. Bei Bedarf bietet dir die App den Download an. Systemton und Mikrofon landen in getrennten Spuren; die Mikrofonspur bleibt stumm, bis du sie im Video-Editor dazunimmst. Ein abgezogenes Mikrofon beendet nur seine eigene Spur. Bearbeiten öffnet den Video-Editor; wer den Dialog ohne Speichern oder Kopieren schließt, verwirft den Clip. Die Leiste lässt sich überallhin ziehen, folgt dann nicht mehr dem Fenster und ist nie Teil des Videos. Schließt sich das aufgenommene Fenster, stoppt die Aufnahme und behält, was sie hat. „Aufnahmen verwalten…“ öffnet die Aufnahmenverwaltung: eine Vorschau-Kachel pro Aufnahme, Sortierung, Filter und Namenssuche. Ein Klick zeigt die Aufnahme groß und spielbar, mit Buttons zum Bearbeiten, Kopieren, Exportieren und Löschen. Gelöschte Dateien warten eine Zeit lang unter „Kürzlich verworfen“. Nicht verwendete Aufnahmen werden standardmäßig nach 90 Tagen gelöscht (0 behält sie für immer). Die optionale Tastenanzeige zeichnet Tastennamen und Zeiten auf, auch getippte Buchstaben, und lässt ein Passwortfeld nur aus, wenn Windows es meldet; bei vertraulichen Eingaben „Nur Tastenkürzel“ einschalten.",
     settings: [
       "Bildschirmaufnahme, Countdown, Bitrate, Qualität, Format, Aufnahmeordner: Expertenmenü → Aufnehmen → Bildschirmaufnahme",
       "Mauszeiger, Tonquellen und -gerät, Stopp-/Pause-Tastenkürzel, Einträge im Infobereich-Menü, Tastenanzeige, Rahmen um einen aufgenommenen Bereich und seine Farbe: Expertenmenü → Aufnehmen → Während der Aufnahme",
@@ -379,7 +379,7 @@ export const HELP_DE = [
   {
     section: "capture",
     title: "Kameraaufnahme",
-    whatItIs: "Nimmt die Webcam in ein eigenes Video auf, allein oder neben einer Bildschirmaufnahme.",
+    whatItIs: "Nimmt die Kamera in ein eigenes Video auf, allein oder neben einer Bildschirmaufnahme.",
     howTo: [
       "Die Kameraaufnahme im Expertenmenü einschalten.",
       "Rechtsklick auf den Aufnahme-Button {icon:record} und „Kamera aufnehmen“ wählen.",
@@ -407,11 +407,11 @@ export const HELP_DE = [
   },
   {
     section: "capture",
-    title: "Texterkennung (OCR)",
+    title: "Texterkennung",
     id: "ocr",
     whatItIs: "Liest mit der geräteeigenen Erkennung von Windows Text aus einem Screenshot oder einer Bilddatei. Das läuft vollständig offline und nichts verlässt das Gerät.",
     howTo: [
-      "Ein Klick auf den OCR-Button {icon:ocr} liest einen Screenshot, ein Rechtsklick eine Bilddatei oder das Bild in der Zwischenablage.",
+      "Ein Klick auf den Texterkennungs-Button {icon:ocr} liest einen Screenshot, ein Rechtsklick eine Bilddatei oder das Bild in der Zwischenablage.",
       "Das Ergebnis prüfen und anschließend kopieren oder direkt einfügen.",
     ],
     whatHappens:
@@ -424,9 +424,9 @@ export const HELP_DE = [
     id: "colorPicker",
     whatItIs: "Die Farbpipette liest jeden Bildschirmpixel als Hex, RGB oder HSL aus.",
     howTo: [
-      "Auf das Pipettensymbol in der Eingabeleiste klicken.",
+      "Auf das Farbpipetten-Symbol in der Eingabeleiste klicken.",
       "Die Lupe zum gewünschten Pixel bewegen; scrollen oder Plus/Minus zum Zoomen nutzen.",
-      "Klick kopiert die Farbe; Rechtsklick auf das Pipettensymbol öffnet die letzten paar Auswahlen erneut.",
+      "Klick kopiert die Farbe; Rechtsklick auf das Farbpipetten-Symbol öffnet die letzten paar Auswahlen erneut.",
     ],
     whatHappens:
       "Es wird nie automatisch etwas in einer Kachel gespeichert; eine Auswahl landet nur in der Zwischenablage. Der Auswahlverlauf hält die letzten paar Farben und übersteht einen Neustart, begrenzt durch eine eigene Einstellung.",
@@ -443,13 +443,13 @@ export const HELP_DE = [
       "Strg+Klick auf eine Kachel wählt sie aus; solange du auswählst, zeigt jede Kachel ihr Kästchen.",
       "Eine Kachel auf eine beliebige Rasterzelle ziehen; auf einer besetzten Zelle loslassen, um zu tauschen.",
       "Hover-Lift, Schatten, Badges und ähnliche Optiken im Expertenmenü einschalten.",
-      "Dort einen Kachelstil wählen: fett, Großbuchstaben, Monospace, kursiv, Namen mit Schatten, kompakt oder Verlauf.",
+      "Dort einen Kachelstil wählen: fett, Großbuchstaben, Monospace, kursiv, Namen mit Schatten, kompakt oder Farbverlauf.",
     ],
     whatHappens: "Das sind nur Interaktion und Optik; nichts davon ändert, was eine Kachel kopiert.",
     settings: [
       "Kachel-Menü, Drag-to-Reorder: Expertenmenü → Kacheln → Kacheln",
       "Abblenden bis zum Überfahren, Anheben beim Überfahren: Expertenmenü → Kacheln → Kacheln",
-      "Typ-Badges, Schatten, abgerundete Ecken, Kachelstil (fett, Großbuchstaben, Monospace, kursiv, Namen mit Schatten, kompakt, Verlauf): Expertenmenü → Kacheln → Kachel-Aussehen",
+      "Typ-Badges, Schatten, abgerundete Ecken, Kachelstil (fett, Großbuchstaben, Monospace, kursiv, Namen mit Schatten, kompakt, Farbverlauf): Expertenmenü → Kacheln → Kachel-Aussehen",
     ],
   },
   {
@@ -561,7 +561,7 @@ export const HELP_DE = [
     title: "Kopierverlauf",
     whatItIs: "Der Kopierverlauf protokolliert, was wann kopiert wurde, in der App und, wenn eingeschaltet, in anderen Apps.",
     howTo: [
-      "Bibliothek öffnen und den Reiter Kopierverlauf wählen.",
+      "Bibliothek öffnen und den Tab Kopierverlauf wählen.",
       "Suchen oder nach Typ filtern, und solange Kopien aus anderen Apps aufgezeichnet werden, auch nach Quelle.",
       "Ein Zeitraum grenzt die zuletzt kopierten Einträge auf heute oder die letzten 7 oder 30 Tage ein.",
       "Eine einzelne Zeile löschen oder den gesamten Kopierverlauf leeren.",
@@ -616,26 +616,26 @@ export const HELP_DE = [
       "Bei Bedarf Unschärfe für Medien im Expertenmenü aktivieren.",
     ],
     whatHappens:
-      "Der Ausschluss von Bildschirmaufnahmen macht das Fenster für Screenshot- und Aufnahme-Apps unsichtbar, auch für die eigenen. Bleibt eine Aufnahme also leer, zuerst diese Einstellung prüfen. Eine einzelne Kachel kann außerdem als vertraulich markiert werden; siehe „Vertrauliche Kacheln“.",
+      "Der Ausschluss von Bildschirmaufnahmen macht das Fenster für Screenshot- und Aufnahme-Apps unsichtbar, auch für die eigenen. Bleibt eine Aufnahme also leer, zuerst diese Einstellung prüfen. Ein einzelner Prompt kann außerdem als vertraulich markiert werden; siehe „Vertrauliche Prompts“.",
     settings: [
       "Von Bildschirmaufnahmen ausschließen, Medien unscharf machen: Expertenmenü → System & Daten → Datenschutz",
-      "Eine Kachel als vertraulich markieren, Sperr-Zeit des Tresors: Expertenmenü → System & Daten → Datenschutz",
+      "Einen Prompt als vertraulich markieren, Sperr-Zeit des Tresors: Expertenmenü → System & Daten → Datenschutz",
     ],
   },
   {
     id: "confidentialTiles",
     section: "system",
-    title: "Vertrauliche Kacheln",
-    whatItIs: "Eine vertrauliche Kachel hält ihren Text verschlüsselt, mit einem Tresor-Passwort, das nur der Besitzer kennt.",
+    title: "Vertrauliche Prompts",
+    whatItIs: "Ein vertraulicher Prompt hält seinen Text verschlüsselt, mit einem Tresor-Passwort, das nur der Besitzer kennt.",
     howTo: [
-      "Vertrauliche Kacheln im Expertenmenü einschalten.",
+      "Vertrauliche Prompts im Expertenmenü einschalten.",
       "Im Editor einer Kachel \"Vertraulich\" anhaken und speichern.",
       "Beim ersten Mal ein Tresor-Passwort festlegen und die angebotene Wiederherstellungsdatei speichern.",
-      "Danach das Passwort einmal pro Sitzung eingeben, um diese Kacheln zu sehen oder zu kopieren.",
+      "Danach das Passwort einmal pro Sitzung eingeben, um diese Prompts zu sehen oder zu kopieren.",
     ],
     whatHappens:
-      "Das Passwort wird nie gespeichert. Wer es vergisst, verliert diese Kacheln endgültig, außer die Wiederherstellungsdatei wurde gespeichert: „Mit Wiederherstellungsdatei entsperren“ im Passwortdialog setzt damit ein neues Passwort. Eine neue Datei lässt sich jederzeit in der Sicherungsverwaltung speichern; sie ersetzt die alte auf diesem PC, ältere Sicherungen öffnen weiter mit dem Passwort oder der Datei, mit denen sie entstanden sind. „Tresorschlüssel erneuern“ in der Sicherungsverwaltung verschlüsselt alles neu, mit neuem Schlüssel und neuer Wiederherstellungsdatei. Danach öffnen nur noch das neue Passwort und die neue Datei den Tresor dieses PCs. Frühere Sicherungen öffnen weiter mit den alten, und wer eine davon wiederherstellt, holt den alten Tresor zurück: lösche sie, falls jemand anderes das alte Geheimnis kennen könnte. Ein Export mit vertraulichen Kacheln fragt, ob sie verschlüsselt bleiben oder weggelassen werden. Sie werden nie in den Sync-Ordner geschrieben und bekommen nie einen Editor-Entwurf.",
-    settings: ["Vertrauliche Kacheln, Sperre nach wie vielen Minuten: Expertenmenü → System & Daten → Datenschutz"],
+      "Das Passwort wird nie gespeichert. Wer es vergisst, verliert diese Prompts endgültig, außer die Wiederherstellungsdatei wurde gespeichert: „Mit Wiederherstellungsdatei entsperren“ im Passwortdialog setzt damit ein neues Passwort. Eine neue Datei lässt sich jederzeit im Fenster „Sicherungen“ speichern; sie ersetzt die alte auf diesem PC, ältere Sicherungen öffnen weiter mit dem Passwort oder der Datei, mit denen sie entstanden sind. „Tresorschlüssel erneuern“ im Fenster „Sicherungen“ verschlüsselt alles neu, mit neuem Schlüssel und neuer Wiederherstellungsdatei. Danach öffnen nur noch das neue Passwort und die neue Datei den Tresor dieses PCs. Frühere Sicherungen öffnen weiter mit den alten, und wer eine davon wiederherstellt, holt den alten Tresor zurück: lösche sie, falls jemand anderes das alte Geheimnis kennen könnte. Ein Export mit vertraulichen Prompts fragt, ob sie verschlüsselt bleiben oder weggelassen werden. Sie werden nie in den Sync-Ordner geschrieben und bekommen nie einen Editor-Entwurf.",
+    settings: ["Vertrauliche Prompts, Sperre nach wie vielen Minuten: Expertenmenü → System & Daten → Datenschutz"],
     tip: "Das Tresor-Passwort sicher notieren, bevor etwas als vertraulich markiert wird.",
   },
   {
@@ -662,7 +662,7 @@ export const HELP_DE = [
       "--json für maschinenlesbare Ausgabe anhängen, und --yes an jeden Befehl, der etwas ändert.",
     ],
     whatHappens:
-      "Läuft die App bereits, geht der Befehl an sie und ihre Antwort wird ausgegeben; sonst läuft der Befehl allein, ohne Fenster. Es greift immer nur eine Kopie auf die Daten zu. Ohne --yes sagt ein ändernder Befehl nur, was er täte. Ordnerorte, der Tresor, das Sicherungspasswort und das Aufnehmen von Kopien aus anderen Apps lassen sich hier nicht ändern, nur in der App.",
+      "Läuft die App bereits, geht der Befehl an sie und ihre Antwort wird ausgegeben; sonst läuft der Befehl allein, ohne Fenster. Es greift immer nur eine Kopie auf die Daten zu. Ohne --yes sagt ein ändernder Befehl nur, was er täte. Ordnerorte, der Tresor, das Sicherungspasswort und das Aufzeichnen von Kopien aus anderen Apps lassen sich hier nicht ändern, nur in der App.",
     settings: [],
   },
   {
@@ -739,7 +739,7 @@ export const HELP_DE = [
       "Eine Kachel normal bearbeiten, oder ihre Markdown-Datei direkt bearbeiten; beide Richtungen bleiben synchron.",
     ],
     whatHappens:
-      "Die Markdown-Dateien sind Klartext: Wer Zugriff auf den Ordner hat, kann sie lesen, also gehören sensible Kacheln nicht in einen geteilten oder Cloud-Ordner. Eine vertrauliche Kachel wird nie dorthin geschrieben, und eine Datei ändert nie eine. Eine Kachel mit angehängter Datei, Bild oder PDF wird als Verweis auf ihren Pfad synchronisiert, ein anderer PC braucht also denselben Pfad. Der Dateiname ist die feste Kennung der Kachel: Eine von Hand umbenannte Datei ergibt eine zweite Kachel. Eine gelöschte Datei löscht ihre Kachel nicht (sie wird im nächsten Durchlauf neu geschrieben); eine gelöschte Kachel nimmt ihre Datei mit und landet auf jedem anderen PC mit demselben Ordner im Papierkorb. Wurden beide Seiten geändert, gewinnt eine, und der unterlegene Text bleibt als Version oder als Konfliktkopie neben der Datei erhalten. Dateien, die diese App nicht geschrieben hat, werden nie geändert oder gelöscht, und eine Datei über 8 MB wird übersprungen. Ein Ordnerwechsel fragt, ob der alte Ordner gelöscht werden soll; entfernt wird nur, was diese App geschrieben hat, und nichts, wenn etwas Fremdes darin liegt.",
+      "Die Markdown-Dateien sind Klartext: Wer Zugriff auf den Ordner hat, kann sie lesen, also gehören sensible Kacheln nicht in einen geteilten oder Cloud-Ordner. Ein vertraulicher Prompt wird nie dorthin geschrieben, und eine Datei ändert nie einen. Eine Kachel mit angehängter Datei, Bild oder PDF wird als Verweis auf ihren Pfad synchronisiert, ein anderer PC braucht also denselben Pfad. Der Dateiname ist die feste Kennung der Kachel: Eine von Hand umbenannte Datei ergibt eine zweite Kachel. Eine gelöschte Datei löscht ihre Kachel nicht (sie wird im nächsten Durchlauf neu geschrieben); eine gelöschte Kachel nimmt ihre Datei mit und landet auf jedem anderen PC mit demselben Ordner im Papierkorb. Wurden beide Seiten geändert, gewinnt eine, und der unterlegene Text bleibt als Version oder als Konfliktkopie neben der Datei erhalten. Dateien, die diese App nicht geschrieben hat, werden nie geändert oder gelöscht, und eine Datei über 8 MB wird übersprungen. Ein Ordnerwechsel fragt, ob der alte Ordner gelöscht werden soll; entfernt wird nur, was diese App geschrieben hat, und nichts, wenn etwas Fremdes darin liegt.",
     settings: ["Markdown-Ordner, Sync-Ordner: Expertenmenü → System & Daten → Daten & Wartung"],
   },
   {
@@ -753,7 +753,7 @@ export const HELP_DE = [
       "Eine Kachel dort wiederherstellen oder sie durch die Aufbewahrungsdauer automatisch löschen lassen.",
     ],
     whatHappens:
-      "Die Aufbewahrungsdauer wird in Tagen festgelegt; null bedeutet für immer behalten. Das Wiederherstellen setzt die Kachel in die erste freie Zelle der aktiven Ansicht, nicht zwingend in die ursprüngliche Ansicht oder Zelle. Schwebeknopf, Ordner-Mitgliedschaft und Hotkey von vorher kommen nicht zurück; die müssen neu eingerichtet werden.",
+      "Die Aufbewahrungsdauer wird in Tagen festgelegt; null bedeutet für immer behalten. Das Wiederherstellen setzt die Kachel in die erste freie Zelle der aktiven Ansicht, nicht zwingend in die ursprüngliche Ansicht oder Zelle. Schwebeknopf, Ordner-Mitgliedschaft und Tastenkürzel von vorher kommen nicht zurück; die müssen neu eingerichtet werden.",
     settings: ["Papierkorb-Aufbewahrung: Expertenmenü → System & Daten → Daten & Wartung"],
   },
   {
