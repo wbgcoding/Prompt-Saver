@@ -1047,6 +1047,12 @@ input[type="password"]::-ms-clear { display: none; }
 .whisper-progress-fill { height: 100%; width: 0; background: var(--accent); transition: width var(--motion-fast) linear; }
 .whisper-progress-text { flex: 0 0 auto; font-size: 0.85714286rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .whisper-progress-cancel { padding: 3px 10px; font-size: 0.85714286rem; }
+/* A model card's bar stands where its download button was, at that button's size. */
+.whisper-progress.in-place { flex: 0 0 auto; gap: 6px; }
+.whisper-progress-slot { position: relative; display: flex; }
+.whisper-progress-sizer { visibility: hidden; }
+.whisper-progress-slot .whisper-progress-track { position: absolute; inset: 0; height: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+.whisper-progress-slot .whisper-progress-text { position: absolute; right: 0; bottom: 100%; line-height: 1.3; white-space: nowrap; pointer-events: none; }
 /* Raw PowerShell/DISM text behind an elevation-needed notice: collapsed
    by default so it never crowds out the actual instruction above it. */
 .lang-error-details { margin-top: 6px; }

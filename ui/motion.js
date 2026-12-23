@@ -124,6 +124,18 @@ export function unrollBox(el, change) {
   return animateBox(el, from, to, () => el.classList.remove("unrolling"));
 }
 
+// Fades an element that a redraw may replace: "since" is when the change happened, so the
+// replacement carries on where the old one stood. The element has to be in the page.
+export function fadeSince(el, since, from, to) {
+  if (!el || !motionOn()) return;
+  const css = getComputedStyle(el);
+  const duration = durationMs(css.getPropertyValue("--motion-panel"));
+  const done = performance.now() - since;
+  if (!(done < duration)) return;
+  const anim = el.animate([from, to], { duration, easing: css.getPropertyValue("--ease-out").trim() || "ease" });
+  anim.currentTime = done;
+}
+
 const MARKS = {
   check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 16.2 4.8 12l-1.9 1.9L9 20 21.1 7.9 19.2 6Z"/></svg>',
 };

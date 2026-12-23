@@ -335,7 +335,7 @@ def run(browser, tmp):
     if (!waiting('base') || waiting('base').textContent !== core.t('whisperQueued').replace('{n}', '1')) errs.push('bwh14: base should wait at place 1: ' + (waiting('base') && waiting('base').textContent));
     if (!waiting('turbo') || waiting('turbo').textContent !== core.t('whisperQueued').replace('{n}', '2')) errs.push('bwh14: turbo should wait at place 2: ' + (waiting('turbo') && waiting('turbo').textContent));
     if (!btn('base') || btn('base').textContent !== core.t('cancel')) errs.push('bwh14: a waiting card has no cancel button');
-    if (card('small').querySelector('.whisper-card-actions button')) errs.push('bwh14: the running card shows a second action beside its progress row');
+    if (card('small').querySelector('.whisper-card-actions button:not(.whisper-progress-cancel):not(.whisper-progress-sizer)')) errs.push('bwh14: the running card shows a second action beside its progress bar');
     // The window asks for the line when it opens.
     if (callsFor('whisper_queue_state').length < 1) errs.push('bwh14: the line was not read on open');
     // One waiting model leaves the line, the others keep their place.

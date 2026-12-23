@@ -11,6 +11,7 @@ import { renderExpert } from "./expertMenu.js";
 import { flagRow } from "./expertMenuRows.js";
 import { persistUiText } from "./expertMenuRegistry.js";
 import { assignWhisperCatalogCache } from "./expertMenuLive.js";
+import { fadeSince } from "./motion.js";
 
 // Codes the backend refuses with that already read well on their own (mapped in errors.js).
 const OWN_MESSAGE = new Set(["whisper-damaged", "whisper-busy", "whisper-model-in-use"]);
@@ -20,6 +21,8 @@ let catalog = null; // whisper_catalog() as last loaded
 let queue = { current: null, queued: [] }; // the download line: the model coming in now and the ones waiting
 const progress = { id: "", done: 0, total: 0 }; // the running download's bytes
 let cancelling = false; // a cancel of the running download is on its way
+let shownRunning = ""; // the model the cards last drew a progress bar for
+const swapped = new Map(); // model id -> when its button and its bar last changed places
 let picking = false; // the file dialog is open
 let moving = false; // the model files are being moved to another folder
 let dirInfo = null; // whisper_dir_status() as last read
@@ -82,9 +85,17 @@ function button(label, onClick, { disabled = false } = {}) {
   return b;
 }
 
+// Takes the download button's place: a hidden copy of it gives the bar the same width and height,
+// so the row does not move. The figures sit above the bar, cancel beside it.
 function progressEl(m) {
   const wrap = document.createElement("div");
-  wrap.className = "whisper-progress";
+  wrap.className = "whisper-progress in-place";
+  const slot = document.createElement("div");
+  slot.className = "whisper-progress-slot";
+  const sizer = button(t("whisperDownload"), () => {});
+  sizer.classList.add("whisper-progress-sizer");
+  sizer.tabIndex = -1;
+  sizer.setAttribute("aria-hidden", "true");
   const bar = document.createElement("div");
   bar.className = "whisper-progress-track";
   bar.setAttribute("role", "progressbar");
@@ -98,8 +109,23 @@ function progressEl(m) {
   text.className = "whisper-progress-text";
   const cancel = button(t("cancel"), () => cancelDownload(m.id));
   cancel.classList.add("whisper-progress-cancel");
-  wrap.append(bar, text, cancel);
+  slot.append(sizer, bar, text);
+  wrap.append(cancel, slot);
   return wrap;
+}
+
+// The button and the bar fade into each other when a download starts, ends or is cancelled.
+function fadeSwapped(body) {
+  for (const [id, since] of swapped) {
+    const card = [...body.children].find((c) => c.dataset.model === id);
+    const sizer = card?.querySelector(".whisper-progress-sizer");
+    if (sizer) {
+      fadeSince(sizer, since, { opacity: 1, visibility: "visible" }, { opacity: 0, visibility: "visible" });
+      fadeSince(card.querySelector(".whisper-progress-track"), since, { opacity: 0 }, { opacity: 1 });
+    } else {
+      fadeSince(card?.querySelector(".whisper-card-actions"), since, { opacity: 0 }, { opacity: 1 });
+    }
+  }
 }
 
 function paintProgress() {
@@ -180,7 +206,7 @@ function modelCard(m, active) {
     }
     actions.appendChild(button(t("whisperRemove"), () => removeCustom(m)));
   } else if (running) {
-    // The progress row below carries the cancel button.
+    actions.appendChild(progressEl(m));
   } else if (place > 0) {
     const waiting = document.createElement("span");
     waiting.className = "whisper-queued";
@@ -195,7 +221,6 @@ function modelCard(m, active) {
     actions.appendChild(button(t("whisperDelete"), () => deleteModel(m), { disabled: !!queue.current }));
   }
   row.append(main, actions);
-  if (running) row.appendChild(progressEl(m));
   return row;
 }
 
@@ -213,8 +238,14 @@ function render() {
   renderActions();
   paintPath();
   const active = activeWhisperModel(catalog, settings.ui_texts?.whisperModel);
+  const running = queue.current || "";
+  if (running !== shownRunning) {
+    for (const id of [shownRunning, running]) if (id) swapped.set(id, performance.now());
+    shownRunning = running;
+  }
   for (const m of catalog.models) body.appendChild(modelCard(m, active));
   paintProgress();
+  fadeSwapped(body);
 }
 
 // The models still to fetch: built-in, not on disk, not already running or waiting.

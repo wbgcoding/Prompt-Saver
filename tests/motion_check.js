@@ -396,6 +396,24 @@ for (const [label, set, reset] of [
   check("flip without a list still runs the change", flipRows(null, () => 1), 1);
 }
 
+// ---- fadeSince ----
+
+{
+  const { fadeSince } = await import(pathToFileURL(path.join(root, "motion.js")).href);
+  globalThis.getComputedStyle = () => ({
+    getPropertyValue: (k) => ({ "--motion-panel": "220ms", "--ease-out": "ease-out" })[k] || "",
+  });
+  const fresh = element();
+  fadeSince(fresh, performance.now() - 100, { opacity: 0 }, { opacity: 1 });
+  check("fade: a redrawn element carries on", [fresh.runs.length, fresh.runs[0]?.currentTime >= 100], [1, true]);
+  const late = element();
+  fadeSince(late, performance.now() - 500, { opacity: 0 }, { opacity: 1 });
+  reduced = true;
+  fadeSince(late, performance.now(), { opacity: 0 }, { opacity: 1 });
+  reduced = false;
+  check("fade: nothing once it is over or motion is off", late.runs.length, 0);
+}
+
 if (problems.length) {
   console.error(problems.join("\n"));
   process.exit(1);
