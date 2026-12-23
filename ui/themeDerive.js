@@ -77,3 +77,59 @@ export function deriveTheme(bg, accent) {
     danger,
   };
 }
+
+// The filled controls darken by this much under the pointer (a brightness filter), so the ink
+// has to read on the shaded fill as well.
+export const HOVER_SHADE = 0.92;
+// Strength of the tint a warning or a badge lays under text of its own colour.
+const TINT = 0.14;
+
+// `color` as a fill behind `ink`: unchanged when the ink already reads on it, at rest and
+// hovered, otherwise moved away from the ink just far enough.
+function fillFor(color, ink) {
+  const reads = (c) => Math.min(contrastRatio(ink, c), contrastRatio(ink, mixHex(BLACK, c, HOVER_SHADE))) >= TEXT_CONTRAST;
+  const poles = relativeLuminance(ink) > 0.4 ? [BLACK, WHITE] : [WHITE, BLACK];
+  for (const pole of poles) {
+    for (let step = 0; step <= 100; step++) {
+      const c = step ? mixHex(color, pole, step / 100) : color;
+      if (reads(c)) return c;
+    }
+  }
+  return poles[0];
+}
+
+// `color` as text on the window and panel colours, on the hover fill (`border`) and under its
+// own light tint. A middle grey carries no colour on all of those; there the tints are left out,
+// and failing that too the strongest ink is taken.
+function textFor(color, panels, border) {
+  const tinted = panels.map((back) => mixHex(back, color, TINT));
+  const main = panels.length ? panels : [border];
+  const ink = worstContrast(WHITE, main) >= worstContrast(BLACK, main) ? WHITE : BLACK;
+  for (const backs of [main.concat(tinted, border || []), main.concat(border || [])]) {
+    for (let step = 0; step <= 100; step++) {
+      const c = step ? mixHex(color, ink, step / 100) : color;
+      if (worstContrast(c, backs) >= TEXT_CONTRAST) return c;
+    }
+  }
+  return ink;
+}
+
+// The tokens that carry text, from whatever colours a palette has ("#rrggbb", any subset of
+// the stored keys). They are worked out when a theme is applied and never stored.
+export function readableTokens(colors) {
+  const out = {};
+  const panels = ["bg", "surface", "surface-2"].map((key) => colors[key]).filter(Boolean);
+  const { border } = colors;
+  const onPage = panels.length || border;
+  const { accent, danger } = colors;
+  if (accent) {
+    const ink = colors["accent-fg"] || (contrastRatio(accent, WHITE) >= contrastRatio(accent, BLACK) ? WHITE : BLACK);
+    out["accent-strong"] = fillFor(accent, ink);
+    if (onPage) out["accent-text"] = textFor(accent, panels, border);
+  }
+  if (danger) {
+    out["danger-strong"] = fillFor(danger, WHITE);
+    if (onPage) out["danger-text"] = textFor(danger, panels, border);
+  }
+  return out;
+}

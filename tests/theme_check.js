@@ -55,7 +55,12 @@ async function main() {
     getAttribute(k) { return k in root.attrs ? root.attrs[k] : null; },
   };
   let palette = null;
+  const derive = await import(pathToFileURL(path.join(uiDir, "themeDerive.js")).href);
+  // What the page resolves to when a theme leaves a colour to its base.
+  const baseColors = { "--bg": "#f7f7f8", "--surface": "#ffffff", "--surface-2": "#f0f0f2", "--border": "#e3e3e7", "--accent": "#2563eb", "--accent-fg": "#ffffff", "--danger": "#dc2626" };
   const sb = {
+    readableTokens: derive.readableTokens,
+    getComputedStyle: () => ({ getPropertyValue: (k) => props.get(k) || baseColors[k] || "" }),
     FLAGS: { customThemes: true },
     flag: (k) => !!sb.FLAGS[k],
     settings: {},
@@ -169,7 +174,7 @@ async function main() {
   api.applyThemeVars({ bg: "red", fg: "#fff", accent: "#12345", border: "#GGGGGG" });
   check("non-hex values are ignored", [...props.keys()], []);
   api.applyThemeVars({ "not-a-token": "#123456", "accent-fg": "#ffffff", "surface-2": "#222222" });
-  check("unknown tokens are ignored, known dashed ones set", [...props.keys()].sort(), ["--accent-fg", "--surface-2"]);
+  check("unknown tokens are ignored, known dashed ones set", [...props.keys()].sort(), ["--accent-fg", "--accent-strong", "--accent-text", "--danger-text", "--surface-2"]);
   api.applyThemeVars(null);
   check("null clears everything", [...props.keys()], []);
   api.applyThemeVars({ bg: "#101010" });
@@ -177,6 +182,42 @@ async function main() {
   check("undefined clears everything", [...props.keys()], []);
   api.applyThemeVars({ bg: "#ABCDEF" });
   check("upper case hex is accepted as written", props.get("--bg"), "#ABCDEF");
+
+  // ---- tokens that carry text
+  const ratio = derive.contrastRatio;
+  const shaded = (c) => derive.mixHex("#000000", c, derive.HOVER_SHADE);
+  const ACCENTS = [
+    ["very light accent, black ink", "#fff9c4", "#000000"],
+    ["very light accent, white ink", "#fff9c4", "#ffffff"],
+    ["very dark accent, white ink", "#0b0b2a", "#ffffff"],
+    ["very dark accent, black ink", "#0b0b2a", "#000000"],
+    ["mid accent, black ink", "#777777", "#000000"],
+    ["mid accent, white ink", "#3b82f6", "#ffffff"],
+    ["ink of a middle grey", "#2563eb", "#8a8a8a"],
+  ];
+  for (const [label, accent, ink] of ACCENTS) {
+    api.applyThemeVars({ accent, "accent-fg": ink });
+    const strong = props.get("--accent-strong");
+    check(`${label}: ink on the fill`, ratio(ink, strong) >= 4.5, true);
+    check(`${label}: ink on the hovered fill`, ratio(ink, shaded(strong)) >= 4.5, true);
+    for (const back of ["--bg", "--surface", "--surface-2", "--border"]) {
+      check(`${label}: accent text on ${back}`, ratio(props.get("--accent-text"), baseColors[back]) >= 4.5, true);
+    }
+    check(`${label}: accent alone leaves the warning tokens to the base`, props.has("--danger-strong") || props.has("--danger-text"), false);
+  }
+  api.applyThemeVars({ accent: "#1d4ed8", "accent-fg": "#ffffff" });
+  check("a readable accent is kept as the fill", props.get("--accent-strong"), "#1d4ed8");
+  for (const danger of ["#ffb3b3", "#3a0000", "#fb7185"]) {
+    api.applyThemeVars({ danger, bg: "#0a0a0a", surface: "#161616", "surface-2": "#202020", border: "#333333" });
+    check(`${danger}: white on the warning fill`, ratio("#ffffff", props.get("--danger-strong")) >= 4.5, true);
+    for (const back of ["#0a0a0a", "#161616", "#202020", "#333333"]) {
+      check(`${danger}: warning text on ${back}`, ratio(props.get("--danger-text"), back) >= 4.5, true);
+    }
+  }
+  api.applyThemeVars({ fg: "#111111" });
+  check("a colour no token depends on adds none", [...props.keys()], ["--fg"]);
+  api.applyThemeVars(null);
+  check("the text tokens are cleared with the rest", [...props.keys()], []);
 
   // ---- applyTheme
   props.clear();

@@ -51,6 +51,25 @@ async function main() {
     check(`${tag} fg stronger than muted`, d.contrastRatio(p.fg, p.bg) >= d.contrastRatio(p.muted, p.bg), true);
   }
 
+  // Every derived palette also gets readable fills and text shades, none of them stored.
+  for (const [bg, accent] of PAIRS) {
+    const p = d.deriveTheme(bg, accent);
+    const tokens = d.readableTokens(p);
+    const tag = `${bg}/${accent}`;
+    check(`${tag} token keys`, Object.keys(tokens), ["accent-strong", "accent-text", "danger-strong", "danger-text"]);
+    check(`${tag} accent fill`, d.contrastRatio(p["accent-fg"], tokens["accent-strong"]) >= 4.5, true);
+    check(`${tag} warning fill`, d.contrastRatio("#ffffff", tokens["danger-strong"]) >= 4.5, true);
+    for (const back of ["bg", "surface", "surface-2", "border"]) {
+      for (const name of ["accent-text", "danger-text"]) {
+        const r = d.contrastRatio(tokens[name], p[back]);
+        // On a middle grey not even black or white reads on the hover fill.
+        const need = back === "border" ? Math.min(4.5, d.contrastRatio(p.fg, p.border) - 0.5) : 4.5;
+        check(`${tag} ${name} on ${back} >= ${need.toFixed(2)} (${r.toFixed(2)})`, r >= need, true);
+      }
+    }
+  }
+  check("no colours, no tokens", d.readableTokens({}), {});
+
   // A dark background gets light text and a light one dark text.
   check("dark bg gets light fg", d.relativeLuminance(d.deriveTheme("#1b1b1d", "#3b82f6").fg) > 0.5, true);
   check("light bg gets dark fg", d.relativeLuminance(d.deriveTheme("#f7f7f8", "#2563eb").fg) < 0.1, true);
