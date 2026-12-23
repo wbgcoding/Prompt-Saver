@@ -1,50 +1,21 @@
-Prompt Saver license
+MIT License
 
-© 2026 BGCoding. All rights reserved, except as stated below.
+Copyright © 2026 BGCoding
 
-The source is published so anyone can see what the app does with their data.
-This is a source-available, non-commercial license, not an open source license in
-the sense of the Open Source Initiative.
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
-1. What you may do
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
-Anyone may, free of charge and without asking:
-- download, install and use Prompt Saver, privately or at work, including as a
-  tool in their own job or business;
-- copy it and share it with others, privately or publicly (for example in a
-  public repository);
-- modify the source, build it, and share the modified version too.
-
-2. Conditions
-
-Every copy and every modified version must:
-- be passed on free of charge;
-- keep this license and the copyright line unchanged;
-- be clearly marked as changed, if it was modified.
-
-3. No commercial use
-
-Nobody may make money with Prompt Saver or with a modified version. In particular,
-it is not allowed to:
-- sell it, or a modified version of it;
-- charge for access to it, for its download, for installing or hosting it;
-- offer a paid service that is built on it or that consists of providing it;
-- bundle it in a paid product or a paid package;
-- show advertising in it or in a modified version of it.
-
-Using Prompt Saver as a tool in your own work, for example to write texts or code
-you are paid for, is allowed. That is using the app, not making money with the
-app itself.
-
-4. Contributions
-
-Anything you contribute to the project is published under this same license.
-
-5. No warranty
-
-The software is provided "as is", without warranty of any kind. BGCoding is not
-liable for any damage arising from its use or from modified versions.
-
-6. Third-party components
-
-Third-party components keep their own licenses, see THIRD-PARTY-NOTICES.md.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

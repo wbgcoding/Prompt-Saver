@@ -33,6 +33,5 @@ portable exe and the installer into `dist\`.
 
 ## License
 
-Prompt Saver is source-available and non-commercial, not open source in the OSI sense; see
-[LICENSE](LICENSE). By contributing you agree that your contribution is published under the
-same terms.
+Prompt Saver is released under the [MIT License](LICENSE). By contributing you agree that your
+contribution is published under the same terms.

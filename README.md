@@ -9,7 +9,7 @@ A local, offline prompt manager for Windows. No account, no cloud, no telemetry.
 [![Latest release](https://img.shields.io/github/v/release/wbgcoding/Prompt-Saver?label=download&color=3b82f6)](../../releases/latest)
 ![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078d4)
 ![Installer size](https://img.shields.io/badge/installer-~15%20MB-8b5cf6)
-![License](https://img.shields.io/badge/license-non--commercial-f59e0b)
+![License](https://img.shields.io/badge/license-MIT-22c55e)
 
 ![Prompt Saver](docs/screenshot.png)
 
@@ -155,8 +155,6 @@ npm run dev           # run from source with live reload
 
 ## License
 
-Prompt Saver is free for everyone: download it, use it privately or at work, modify it and share it, modified versions included, as long as every copy stays free of charge and keeps the license.
-Making money with it is not allowed for anyone: no selling, no paid access, hosting or services built on it, no bundling in paid products, no advertising in it.
-This is a source-available, non-commercial license, not OSI open source. See [LICENSE](LICENSE).
+Prompt Saver is open source under the [MIT License](LICENSE).
 
 <p align="right">© 2026 BGCoding · Made with Claude</p>
