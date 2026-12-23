@@ -20,6 +20,7 @@
   --radius: 10px;
   --transition: 150ms cubic-bezier(0.4, 0, 0.2, 1);
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23666d7a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  --danger-strong: var(--danger);
 }
 :root[data-theme="dark"] {
   --bg: #1b1b1d;
@@ -35,6 +36,7 @@
   --danger: #f15757;
   --shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239ca3af' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  --danger-strong: #cc4a4a;
 }
 :root[data-theme="programmer"] {
   --bg: #0d1117;
@@ -49,6 +51,7 @@
   --danger: #f85149;
   --shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238b949e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  --danger-strong: #d2443e;
 }
 :root[data-theme="neon"] {
   --bg: #0c0817;
@@ -64,6 +67,7 @@
   --danger: #fb7185;
   --shadow: 0 8px 28px rgba(168, 85, 247, 0.35);
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a78bda' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  --danger-strong: #bc5564;
 }
 :root[data-theme="ocean"] {
   --bg: #eef9fe;
@@ -94,6 +98,7 @@
   --danger: #ff5d5d;
   --shadow: 0 8px 28px rgba(255, 45, 120, 0.35);
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238383a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  --danger-strong: #cc4a4a;
 }
 
 /* ---- Base ---- */
@@ -146,7 +151,7 @@ body {
   cursor: pointer;
   transition: filter var(--transition), transform var(--transition), opacity var(--transition);
 }
-.primary-btn:hover:not(:disabled) { filter: brightness(1.08); }
+.primary-btn:hover:not(:disabled) { filter: brightness(0.92); }
 .primary-btn:active:not(:disabled) { transform: scale(0.97); }
 .primary-btn:disabled {
   background: var(--surface-2);
@@ -202,7 +207,7 @@ select,
 }
 select:focus-visible { border-color: var(--accent); outline: none; }
 option, optgroup { background-color: var(--surface); color: var(--fg); }
-option:checked { background-color: var(--accent); color: var(--accent-fg); }
+option:checked { background-color: var(--accent-strong); color: var(--accent-fg); }
 .field { display: flex; flex-direction: column; gap: 6px; }
 .num-pop {
   position: fixed;
@@ -233,7 +238,7 @@ option:checked { background-color: var(--accent); color: var(--accent-fg); }
 }
 .num-pop button:hover { background: var(--surface-2); }
 .num-pop button.sel {
-  background: var(--accent);
+  background: var(--accent-strong);
   color: var(--accent-fg);
   font-weight: 600;
 }
@@ -242,7 +247,7 @@ option:checked { background-color: var(--accent); color: var(--accent-fg); }
   outline: 1px solid var(--accent);
   outline-offset: -1px;
 }
-.num-pop button.sel.kb { background: var(--accent); }
+.num-pop button.sel.kb { background: var(--accent-strong); }
 .num-pop button.sep {
   padding: 3px 10px;
   color: var(--muted);
@@ -411,7 +416,7 @@ select.field {
   cursor: pointer;
 }
 .cam-btn:hover { background: var(--surface-2); }
-.cam-btn-danger:hover { background: var(--danger); color: #fff; }
+.cam-btn-danger:hover { background: var(--danger-strong); color: #fff; }
 .cam-btn:disabled { opacity: 0.35; cursor: default; }
 
 /* Windows high contrast: system colours for borders, focus and states; colour swatches and status dots keep theirs. */

@@ -454,7 +454,7 @@ select.modal-input { padding-right: 30px; }
   font: inherit;
 }
 .numfield-pop button:hover { background: var(--surface-2); }
-.numfield-pop button.sel { background: var(--accent); color: var(--accent-fg); }
+.numfield-pop button.sel { background: var(--accent-strong); color: var(--accent-fg); }
 
 /* Collapsible version history (shared collapse styling). */
 .modal-collapse { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
@@ -466,7 +466,7 @@ select.modal-input { padding-right: 30px; }
   color: var(--fg); font: inherit; font-size: 0.92857143rem; font-weight: 600;
   cursor: pointer;
 }
-.modal-collapse-head:hover { color: var(--accent); }
+.modal-collapse-head:hover { color: var(--accent-text); }
 .collapse-chevron { transition: transform var(--transition); flex: 0 0 auto; }
 .modal-collapse.open .collapse-chevron { transform: rotate(180deg); }
 /* Height follows the content: only the CAP is fixed, so a short list leaves no
@@ -488,7 +488,7 @@ select.modal-input { padding-right: 30px; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px;
 }
 /* Inline capture error: the same dimmed hint slot, in the danger colour. */
-.modal-hotkey-err { color: var(--danger); }
+.modal-hotkey-err { color: var(--danger-text); }
 .hist-row {
   display: flex; flex-direction: column; gap: 4px;
   padding: 6px 8px; border-radius: 6px; background: var(--surface);
@@ -611,7 +611,7 @@ select.modal-input { padding-right: 30px; }
 .backup-split { margin: 2px 0 0; padding-top: 12px; border-top: 1px solid var(--border); border-bottom: none; }
 .dup-group { border: 1px solid var(--border); border-radius: 10px; padding: 10px; background: var(--surface-2); }
 .dup-head { display: flex; justify-content: flex-end; margin-bottom: 6px; }
-.dup-score { font-size: 0.85714286rem; font-weight: 700; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); padding: 2px 8px; border-radius: 10px; }
+.dup-score { font-size: 0.85714286rem; font-weight: 700; color: var(--accent-text); background: color-mix(in srgb, var(--accent) 14%, transparent); padding: 2px 8px; border-radius: 10px; }
 .dup-names { font-size: 0.92857143rem; color: var(--fg); margin-bottom: 8px; }
 .dup-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
 .dup-col { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
@@ -744,7 +744,7 @@ input[type="password"]::-ms-clear { display: none; }
 
 /* Confirm dialog: optional icon above the title and an optional input row. */
 .confirm-head { display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.confirm-icon { color: var(--accent); display: grid; place-items: center; }
+.confirm-icon { color: var(--accent-text); display: grid; place-items: center; }
 .confirm-icon svg { width: 34px; height: 34px; }
 .confirm-head .modal-title { text-align: center; }
 /* The body keeps the line breaks the translation puts in. */
@@ -899,7 +899,7 @@ input[type="password"]::-ms-clear { display: none; }
   position: absolute; top: -2px; right: -2px;
   display: grid; place-items: center;
   min-width: 16px; height: 16px; padding: 0 3px;
-  border-radius: 8px; background: var(--accent); color: var(--accent-fg);
+  border-radius: 8px; background: var(--accent-strong); color: var(--accent-fg);
   font-size: 0.85714286rem; font-weight: 700; line-height: 1;
   pointer-events: none;
 }
@@ -943,7 +943,7 @@ input[type="password"]::-ms-clear { display: none; }
 .clip-row.journal-clip .clip-time { flex: 0 0 auto; order: 2; }
 .clip-row.journal-clip .clip-actions { flex: 0 0 auto; align-items: center; }
 .clip-row.journal-clip .clip-actions .icon-btn { border: 1px solid var(--border); border-radius: 8px; }
-.clip-row.journal-clip .clip-actions .icon-btn:hover { color: var(--accent); border-color: var(--accent); }
+.clip-row.journal-clip .clip-actions .icon-btn:hover { color: var(--accent-text); border-color: var(--accent); }
 .clip-row.journal-clip .clip-actions .clip-save { display: inline-flex; align-items: center; gap: 6px; width: auto; padding: 0 10px; font-size: 0.85714286rem; }
 
 /* OCR language pack management dialog (#ocr-langs-modal): rows reuse the
@@ -959,9 +959,9 @@ input[type="password"]::-ms-clear { display: none; }
   flex: 0 0 auto; padding: 2px 9px; border: 1px solid var(--border); border-radius: 10px;
   font-size: 0.85714286rem; color: var(--muted); white-space: nowrap;
 }
-.lang-row-chip.installed { border-color: var(--accent); color: var(--accent); }
+.lang-row-chip.installed { border-color: var(--accent); color: var(--accent-text); }
 .ocr-lang-row .ghost-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.ocr-lang-check { color: var(--accent); font-weight: 700; align-self: center; }
+.ocr-lang-check { color: var(--accent-text); font-weight: 700; align-self: center; }
 .ocr-lang-note { color: var(--muted); font-size: 0.85714286rem; align-self: center; }
 .ocr-langs-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; }
 .ocr-langs-foot .modal-hint { margin: 0; }
@@ -971,11 +971,11 @@ input[type="password"]::-ms-clear { display: none; }
 /* The header panels and the list share the window: the whole window scrolls, so a small window never squeezes the list to nothing. */
 #whisper-models-body { flex: 0 0 auto; max-height: none; overflow: visible; scrollbar-gutter: auto; }
 .whisper-pc { margin: 0 0 6px; }
-.whisper-cpu { margin: 0 0 6px; color: var(--danger); }
+.whisper-cpu { margin: 0 0 6px; color: var(--danger-text); }
 .whisper-head { display: flex; flex-direction: column; gap: 4px; }
 .whisper-head .whisper-pc { margin: 0; }
 .whisper-path { overflow-wrap: anywhere; user-select: text; }
-.whisper-path.is-missing { color: var(--danger); }
+.whisper-path.is-missing { color: var(--danger-text); }
 /* The graphics memory panel: the card's name and switch, the bar, and the figures under it. */
 .whisper-gpu { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
 .whisper-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 10px; align-items: start; }
@@ -987,7 +987,7 @@ input[type="password"]::-ms-clear { display: none; }
 .whisper-host-load, .whisper-gpu-switch { display: flex; align-items: center; min-height: 28px; }
 .whisper-gpu-switch .switch-field { padding: 0; margin: 0; gap: 10px; }
 .whisper-gpu .whisper-gpu-used, .whisper-gpu .whisper-gpu-note { margin: 0; }
-.whisper-gpu-note { color: var(--danger); }
+.whisper-gpu-note { color: var(--danger-text); }
 .whisper-gpu-line { margin: 0; }
 .whisper-vram-bar { display: flex; gap: 1px; height: 14px; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; background: color-mix(in srgb, var(--fg) 6%, var(--surface)); }
 .vram-seg { flex: 0 0 auto; min-width: 2px; height: 100%; }
@@ -1020,7 +1020,7 @@ input[type="password"]::-ms-clear { display: none; }
 .whisper-card-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 10px; font-size: 0.85714286rem; }
 .whisper-card-file { color: var(--muted); user-select: text; overflow-wrap: anywhere; }
 .whisper-card-link { padding: 0; border: 0; background: none; font: inherit; color: var(--accent-text); text-decoration: underline; cursor: pointer; }
-.whisper-card-ram { font-size: 0.85714286rem; color: var(--danger); }
+.whisper-card-ram { font-size: 0.85714286rem; color: var(--danger-text); }
 .whisper-card-actions { flex: 0 0 auto; display: flex; gap: 6px; }
 /* The state of a model (download, waiting, in use) is always on show, not only under the pointer. */
 .whisper-card-actions.row-acts { opacity: 1; pointer-events: auto; }
@@ -1161,7 +1161,7 @@ input[type="password"]::-ms-clear { display: none; }
 .journal-head-extras { display: inline-flex; align-items: stretch; gap: 8px; flex: 0 0 auto; }
 .journal-sort { font-size: 0.85714286rem; white-space: nowrap; line-height: 1; padding: 4px 10px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; }
 .journal-sort:hover { border-color: var(--accent); color: var(--fg); }
-.journal-sort.rev { color: var(--accent); border-color: var(--accent); }
+.journal-sort.rev { color: var(--accent-text); border-color: var(--accent); }
 
 /* Expert preset dropdown + free-entry number */
 .expert-select { width: auto; min-width: 120px; align-self: flex-start; }
@@ -1188,7 +1188,7 @@ select,
 }
 select:focus-visible { border-color: var(--accent); outline: none; }
 option, optgroup { background-color: var(--surface); color: var(--fg); }
-option:checked { background-color: var(--accent); color: var(--accent-fg); }
+option:checked { background-color: var(--accent-strong); color: var(--accent-fg); }
 .expert-select { border-radius: 8px; }
 /* Label to the LEFT of every expert dropdown (was stacked above). */
 /* Label left, control right. Both sides stretch to the row's height, so the label
@@ -1249,7 +1249,7 @@ body.drag-over::after {
   justify-content: center;
   padding: 6px;
   border-radius: 10px;
-  background: var(--danger);
+  background: var(--danger-strong);
   color: #fff;
   /* Scales with the tile width: fills most of the button. */
   /* Width AND height aware: wide flat tiles must not clip the bottom line. */
@@ -1264,14 +1264,14 @@ body.drag-over::after {
 .tile.file-missing .tile-error { display: flex; }
 /* Active state for Image / Text toggle buttons */
 .modal-display-row .ghost-btn.active {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
   color: var(--accent-fg);
 }
 /* The rotate-mode row's Auto toggle. */
 .modal-rotate-auto.active {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
   color: var(--accent-fg);
 }
 .modal-rotate-auto:disabled { opacity: 0.4; pointer-events: none; }
@@ -1319,7 +1319,7 @@ body.drag-over::after {
 .update-version:hover { text-decoration: underline; }
 .update-version.update-avail { color: var(--accent-text); }
 .update-result { margin: 0; font-size: 0.85714286rem; color: var(--muted); }
-.update-result.update-result-error { color: var(--danger); }
+.update-result.update-result-error { color: var(--danger-text); }
 
 
 /* Windows high contrast: system colours for borders, focus and states; colour swatches and status dots keep theirs. */

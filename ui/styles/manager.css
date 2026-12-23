@@ -173,7 +173,7 @@ body.mm-body {
 .mm-name { font-size: 0.89285714rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mm-meta { display: flex; flex-direction: column; min-width: 0; font-size: 0.85714286rem; color: var(--muted); }
 .mm-meta-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 1.3em; }
-.mm-app { font-size: 0.85714286rem; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mm-app { font-size: 0.85714286rem; color: var(--accent-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .mm-empty {
   display: flex;
@@ -208,7 +208,7 @@ body.mm-body {
 .mm-disc-list li { display: flex; align-items: center; gap: 10px; padding: 3px 0; font-size: 0.85714286rem; }
 .mm-disc-name { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mm-disc-size { color: var(--muted); font-size: 0.85714286rem; white-space: nowrap; }
-.mm-disc-del:hover { border-color: var(--danger); color: var(--danger); }
+.mm-disc-del:hover { border-color: var(--danger); color: var(--danger-text); }
 
 /* ---- footer ---- */
 .mm-footer {
@@ -222,7 +222,7 @@ body.mm-body {
 }
 .mm-sel { font-size: 0.85714286rem; color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mm-footer button:disabled { opacity: 0.5; cursor: default; }
-.mm-danger:hover:not(:disabled) { border-color: var(--danger); color: var(--danger); }
+.mm-danger:hover:not(:disabled) { border-color: var(--danger); color: var(--danger-text); }
 
 .mm-body .toast { bottom: 64px; }
 

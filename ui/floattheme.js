@@ -3,6 +3,7 @@
 // floating button follows the main window's palette instead of the base theme's.
 import { INK_THRESHOLD_PCT } from "./copyDefaults.js";
 import { inkShadowFor, readableInkFor, themeColorScheme } from "./floatShared.js";
+import { readableTokens } from "./themeDerive.js";
 
 const FLOAT_THEME_MAP = {
   accent: "--pill-bg",
@@ -56,6 +57,7 @@ export function applyFloatTheme(theme, vars) {
     const target = FLOAT_THEME_MAP[key];
     if (target && FLOAT_HEX.test(value)) style.setProperty(target, value);
   }
+  applyWarningTokens(vars?.danger);
   // The pill's own text sits directly on --pill-bg, so its ink is derived
   // from that colour instead of trusting the backend's accent-fg: a theme's
   // accent can be light enough that fixed white text no longer clears
@@ -63,12 +65,33 @@ export function applyFloatTheme(theme, vars) {
   const pillBg = style.getPropertyValue("--pill-bg").trim();
   style.removeProperty("--pill-strong");
   if (FLOAT_HEX.test(pillBg)) {
-    style.setProperty("--pill-fg", readableInk(pillBg));
-    // A custom accent is used as it is, with ink picked from it, not the built-in nudge.
-    style.setProperty("--pill-strong", pillBg);
+    const ink = readableInk(pillBg);
+    style.setProperty("--pill-fg", ink);
+    // Small labels need more than the pill's own ink rule promises, so their fill may shift.
+    const fill = readableTokens({ accent: pillBg, "accent-fg": ink === "#000" ? "#000000" : "#ffffff" });
+    style.setProperty("--pill-strong", fill["accent-strong"]);
   }
   style.setProperty("--pill-ink-shadow", FLOAT_HEX.test(pillBg) ? inkShadow(pillBg) : "none");
   if (inkListener) inkListener();
+}
+
+// A custom warning red brings its own fill and text shade. The text shade is measured on the
+// page colours of the windows that use the main stylesheet, on the menu of the small ones.
+function applyWarningTokens(danger) {
+  const root = document.documentElement;
+  root.style.removeProperty("--danger-strong");
+  root.style.removeProperty("--danger-text");
+  if (!FLOAT_HEX.test(danger || "")) return;
+  const now = typeof getComputedStyle === "function" ? getComputedStyle(root) : null;
+  const read = (name) => (now ? now.getPropertyValue(name).trim() : root.style.getPropertyValue(name));
+  const colors = { danger };
+  for (const key of ["bg", "surface", "surface-2", "border"]) {
+    if (FLOAT_HEX.test(read(`--${key}`))) colors[key] = read(`--${key}`);
+  }
+  if (!colors.bg && FLOAT_HEX.test(read("--menu-bg"))) colors.surface = read("--menu-bg");
+  for (const [token, value] of Object.entries(readableTokens(colors))) {
+    root.style.setProperty(`--${token}`, value);
+  }
 }
 
 // Keep INK current without waiting for the next theme change and repaint the pill ink at

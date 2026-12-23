@@ -70,10 +70,10 @@
 }
 
 /* Danger button (two-step confirm) */
-.danger-btn:hover { border-color: var(--danger); color: var(--danger); }
+.danger-btn:hover { border-color: var(--danger); color: var(--danger-text); }
 .danger-btn.confirm {
-  background: var(--danger);
-  border-color: var(--danger);
+  background: var(--danger-strong);
+  border-color: var(--danger-strong);
   color: #fff;
 }
 /* A destructive action in a dialog footer that is undone from a toast: red text, no frame. */
@@ -82,7 +82,7 @@
   border: 1px solid transparent;
   border-radius: 8px;
   background: none;
-  color: var(--danger);
+  color: var(--danger-text);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
@@ -90,7 +90,7 @@
 .text-danger-btn:hover { background: color-mix(in srgb, var(--danger) 12%, transparent); }
 .text-danger-btn:focus-visible { outline: 2px solid var(--danger); outline-offset: 2px; }
 /* The dialog's third choice when it throws work away (Discard beside Save). */
-#confirm-alt.alt-danger { color: var(--danger); }
+#confirm-alt.alt-danger { color: var(--danger-text); }
 #confirm-alt.alt-danger:hover { border-color: var(--danger); }
 
 /* ---- Context menu ---- */
@@ -131,12 +131,12 @@
 .ctx button[data-act="rotateAutoMenu"] { display: flex; align-items: center; gap: 8px; }
 .ctx button[data-act="rotateAutoMenu"] .tb-check { flex: 0 0 16px; width: 16px; }
 /* Delete is red at rest, set apart by the last separator; the undo toast is the guard. */
-#ctx button.danger { color: var(--danger); }
-.ctx button.danger:hover { color: var(--danger); }
+#ctx button.danger { color: var(--danger-text); }
+.ctx button.danger:hover { color: var(--danger-text); }
 .ctx-sep { height: 1px; margin: 4px 6px; background: var(--border); flex: 0 0 auto; }
 .ctx-kbd { margin-left: auto; padding-left: 16px; color: var(--muted); font: inherit; font-size: 0.85714286rem; }
 .ctx button.confirm,
-.ctx button.confirm:hover { background: var(--danger); color: #fff; }
+.ctx button.confirm:hover { background: var(--danger-strong); color: #fff; }
 /* The shared folder glyph on a "group into a folder" / ungroup entry: same
    16px slot the pill folder's own menu uses for it. */
 .ctx button.has-icon { display: flex; align-items: center; gap: 8px; }
@@ -151,7 +151,7 @@
   color: var(--muted);
 }
 .toolbar-item { display: flex; align-items: center; gap: 9px; }
-.tb-check { flex: 0 0 16px; display: inline-flex; align-items: center; justify-content: center; color: var(--accent); }
+.tb-check { flex: 0 0 16px; display: inline-flex; align-items: center; justify-content: center; color: var(--accent-text); }
 .tb-icon { flex: 0 0 17px; display: inline-flex; align-items: center; justify-content: center; color: var(--fg); }
 .toolbar-item:not(.on) > span:last-child { color: var(--muted); }
 .toolbar-item:not(.on) .tb-icon { color: var(--muted); }
@@ -234,7 +234,7 @@
 }
 .num-pop button:hover { background: var(--surface-2); }
 .num-pop button.sel {
-  background: var(--accent);
+  background: var(--accent-strong);
   color: var(--accent-fg);
   font-weight: 600;
 }
@@ -245,7 +245,7 @@
   outline: 1px solid var(--accent);
   outline-offset: -1px;
 }
-.num-pop button.sel.kb { background: var(--accent); }
+.num-pop button.sel.kb { background: var(--accent-strong); }
 
 /* ---- Toast ---- */
 /* Toast: a compact themed card (icon badge + message), the same visual language as
@@ -288,7 +288,7 @@ body.toast-top .toast.show { transform: translateX(-50%) translateY(0); }
   width: 26px;
   height: 26px;
   border-radius: 9px;
-  background: var(--accent);
+  background: var(--accent-strong);
   color: var(--accent-fg);
 }
 .toast-ico svg { display: block; }
@@ -301,7 +301,7 @@ body.toast-top .toast.show { transform: translateX(-50%) translateY(0); }
   padding: 7px 14px;
   border: none;
   border-radius: 11px;
-  background: var(--accent);
+  background: var(--accent-strong);
   color: var(--accent-fg);
   font: inherit;
   font-size: 0.89285714rem;
@@ -309,7 +309,7 @@ body.toast-top .toast.show { transform: translateX(-50%) translateY(0); }
   cursor: pointer;
   white-space: nowrap;
 }
-.toast-btn:hover { filter: brightness(1.08); }
+.toast-btn:hover { filter: brightness(0.92); }
 /* A long message with an action button (class stacked, set in toast()) puts the button on its own line under the message (icon | message in
    row 1, the button right-aligned in row 2), so a long message gets the full card width
    instead of the column a one-row layout leaves it. max-content keeps the card as wide as
@@ -361,8 +361,8 @@ body.toast-top .toast.show { transform: translateX(-50%) translateY(0); }
 .toast-chip:hover { border-color: var(--accent); }
 /* The notation that is already on the clipboard: filled, so the message does not
    have to spell the value out a second time. */
-.toast-chip.is-current { border-color: var(--accent); background: var(--accent); color: var(--accent-fg); }
-.toast-chip.copied { transform: scale(1.08); border-color: var(--accent); color: var(--accent); }
+.toast-chip.is-current { border-color: var(--accent-strong); background: var(--accent-strong); color: var(--accent-fg); }
+.toast-chip.copied { transform: scale(1.08); border-color: var(--accent); color: var(--accent-text); }
 .toast-chip.is-current.copied { color: var(--accent-fg); }
 
 /* Update notification: a prominent, theme-aware card (icon badge + install
@@ -385,7 +385,7 @@ body.toast-top .toast.show { transform: translateX(-50%) translateY(0); }
   width: 34px;
   height: 34px;
   border-radius: 11px;
-  background: var(--accent);
+  background: var(--accent-strong);
   color: var(--accent-fg);
 }
 .toast.update .toast-ico svg { display: block; }
@@ -394,11 +394,11 @@ body.toast-top .toast.show { transform: translateX(-50%) translateY(0); }
   flex: 0 0 auto;
   padding: 8px 15px;
   border-radius: 12px;
-  background: var(--accent);
+  background: var(--accent-strong);
   color: var(--accent-fg);
   font-size: 0.89285714rem;
 }
-.toast.update .toast-btn:hover { background: var(--accent); filter: brightness(1.08); }
+.toast.update .toast-btn:hover { background: var(--accent-strong); filter: brightness(0.92); }
 
 /* ---- Tags: chips in the editor, filter row in the library, manager dialog ---- */
 /* Default-on feature: switched off, the tag UI is gone, the stored tags stay. */
@@ -490,7 +490,7 @@ body:not(.flag-archiveTag) #grid-batch-archive { display: none; }
 .tag-chip-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
 button.tag-chip { cursor: pointer; transition: border-color var(--transition), background var(--transition); }
 button.tag-chip:hover { border-color: var(--accent); }
-.tag-chip.active { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.tag-chip.active { background: var(--accent-strong); color: var(--accent-fg); border-color: var(--accent-strong); }
 
 .tag-x {
   flex: 0 0 auto;
@@ -502,7 +502,7 @@ button.tag-chip:hover { border-color: var(--accent); }
   line-height: 1;
   cursor: pointer;
 }
-.tag-x:hover { color: var(--danger); }
+.tag-x:hover { color: var(--danger-text); }
 
 /* The type-ahead list floats above the dialog it belongs to. */
 .tag-suggest {
@@ -557,7 +557,7 @@ button.tag-chip:hover { border-color: var(--accent); }
   transition: background var(--transition), color var(--transition), border-color var(--transition);
 }
 .tag-chip.tag-filter:hover { border-color: var(--accent); color: var(--fg); }
-.tag-chip.tag-filter.active { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.tag-chip.tag-filter.active { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--accent-fg); }
 /* Clearing the filter and opening the manager are ACTIONS, not filters: they must
    not look like one more tag to click. */
 .tag-action {
@@ -587,8 +587,8 @@ button.tag-chip:hover { border-color: var(--accent); }
 .tag-manage-count { flex: 0 0 auto; white-space: nowrap; color: var(--muted); font-size: 0.85714286rem; font-variant-numeric: tabular-nums; }
 .tag-manage-acts { flex: 0 0 auto; display: flex; gap: 6px; }
 .tag-manage-act { border: 1px solid var(--border); border-radius: 8px; padding: 6px; }
-.tag-manage-act:hover:not(:disabled) { color: var(--accent); border-color: var(--accent); }
-.tag-manage-act.danger:hover:not(:disabled) { color: var(--danger); border-color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); }
+.tag-manage-act:hover:not(:disabled) { color: var(--accent-text); border-color: var(--accent); }
+.tag-manage-act.danger:hover:not(:disabled) { color: var(--danger-text); border-color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); }
 .tag-manage-act:disabled { opacity: 0.4; cursor: not-allowed; }
 /* In rem, so the glyphs grow with the Windows text size like the text beside them. */
 .tag-manage-act > svg { width: 1.0714rem; height: 1.0714rem; }
@@ -655,7 +655,7 @@ button.tag-chip:hover { border-color: var(--accent); }
 .theme-var-row { display: flex; align-items: center; gap: 8px; }
 .theme-var-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.92857143rem; }
 /* Overridden tokens are marked so it stays clear what the theme actually changes. */
-.theme-var-row.overridden .theme-var-name { color: var(--accent); }
+.theme-var-row.overridden .theme-var-name { color: var(--accent-text); }
 .theme-swatch {
   flex: 0 0 auto;
   width: 26px;
@@ -675,7 +675,7 @@ button.tag-chip:hover { border-color: var(--accent); }
 .theme-hex.invalid { border-color: var(--danger); }
 /* A typed value outside its allowed range (the port field, so far). */
 .expert-num.invalid { border-color: var(--danger); }
-.expert-row-hint-danger { color: var(--danger); }
+.expert-row-hint-danger { color: var(--danger-text); }
 .theme-var-reset { flex: 0 0 auto; padding: 4px; }
 .theme-var-reset svg { width: 13px; height: 13px; }
 .theme-var-reset:disabled { opacity: 0; pointer-events: none; }

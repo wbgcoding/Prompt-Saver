@@ -7,7 +7,7 @@ import { fontStack } from "./fonts.js";
 import { fitCache } from "./tiles.js";
 import { confirmDialog } from "./dialog.js";
 import { attachSelectPicker } from "./selectpop.js";
-import { deriveTheme } from "./themeDerive.js";
+import { deriveTheme, readableTokens } from "./themeDerive.js";
 
 // ---- Helpers ----
 // Custom themes: the colour tokens of the `:root` block in main.css that a
@@ -40,12 +40,23 @@ export function applyTheme(theme, vars) {
   applyThemeVars(vars ?? activeThemeVars());
 }
 
+// Tokens that carry text, with the stored colours that move each. They are never stored: a
+// custom theme gets them when it is applied, a built-in one has its own in the stylesheet.
+const SURFACE_VARS = ["bg", "surface", "surface-2", "border"];
+const TEXT_TOKENS = {
+  "accent-strong": ["accent", "accent-fg"],
+  "accent-text": ["accent", ...SURFACE_VARS],
+  "danger-strong": ["danger"],
+  "danger-text": ["danger", ...SURFACE_VARS],
+};
+
 // Inline overrides are the whole custom-theme mechanism, so always clear the full
 // set first: switching to a built-in theme must leave nothing behind.
 export function applyThemeVars(vars) {
   const style = document.documentElement.style;
   for (const key of THEME_VARS) style.removeProperty(`--${key}`);
   style.removeProperty("--shadow");
+  for (const token of Object.keys(TEXT_TOKENS)) style.removeProperty(`--${token}`);
   style.removeProperty("--select-chevron");
   for (const [key, value] of Object.entries(vars || {})) {
     if (THEME_VARS.includes(key) && HEX_RE.test(value)) style.setProperty(`--${key}`, value);
@@ -56,12 +67,29 @@ export function applyThemeVars(vars) {
   if (HEX_RE.test(accent || "")) {
     style.setProperty("--shadow", `0 8px 28px color-mix(in srgb, ${accent} 32%, transparent)`);
   }
+  applyTextTokens(vars || {});
   // Same reasoning as --shadow: a data-URI SVG cannot hold a var(), so a custom theme's
   // muted colour needs its own baked chevron or every select keeps the base theme's arrow
   // colour.
   const muted = vars?.muted;
   if (HEX_RE.test(muted || "")) {
     style.setProperty("--select-chevron", selectChevronVar(muted));
+  }
+}
+
+// A colour the theme does not set itself still comes from its base theme, read off the page.
+function applyTextTokens(vars) {
+  const own = THEME_VARS.filter((key) => HEX_RE.test(vars[key] || ""));
+  if (!own.length) return;
+  const root = document.documentElement;
+  const base = typeof getComputedStyle === "function" ? getComputedStyle(root) : null;
+  const colors = {};
+  for (const key of THEME_VARS) {
+    const value = own.includes(key) ? vars[key] : base?.getPropertyValue(`--${key}`).trim();
+    if (HEX_RE.test(value || "")) colors[key] = value;
+  }
+  for (const [token, value] of Object.entries(readableTokens(colors))) {
+    if (TEXT_TOKENS[token].some((key) => own.includes(key))) root.style.setProperty(`--${token}`, value);
   }
 }
 
