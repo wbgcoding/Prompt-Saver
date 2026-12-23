@@ -1,6 +1,6 @@
 /* ---- Theme tokens ---- */
 :root {
-  --fav-star: #9a6700;
+  --fav-star: #956300;
   --fav-star-ink: #ffffff;
   /* Folder outline, used as a mask by every merge preview (tabs, tiles, pills). */
   --folder-glyph: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M10.6 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8.2l-1.2-2Z'/></svg>");
@@ -24,12 +24,11 @@
      --accent (borders, big buttons, rings) is untouched. Themes whose
      accent already clears 4.5:1 leave this as a plain alias. */
   --accent-strong: var(--accent);
-  /* The opposite pull from --accent-strong: small text painted directly in
-     --accent (a status label, a "here" marker) against the page's own
-     surface, not against a fill of itself. A dark theme's accent needs
-     lightening here, not darkening, to stay legible on a dark panel --
-     the two tokens diverge in a dark theme and coincide in a light one. */
-  --accent-text: var(--accent);
+  /* Accent and danger as small text on the page's own surfaces (--bg up to --border)
+     and on their own light tints: lightened in a dark theme, darkened in a light one.
+     --accent and --danger stay for rings, borders and decoration; --accent-strong and
+     --danger-strong are the fills that carry text. */
+  --accent-text: #2158d1;
   --danger: #dc2626;
   --shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
   --radius: 10px;
@@ -60,6 +59,8 @@
      Template mirrored for a custom theme's runtime override in main.js
      (selectChevronVar); keep both in sync if the SVG ever changes. */
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23666d7a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  --danger-strong: var(--danger);
+  --danger-text: #ba2020;
 }
 :root[data-theme="dark"] {
   --fav-star: #f5b301;
@@ -74,7 +75,7 @@
   --accent: #3b82f6;
   --accent-fg: #ffffff;
   --accent-strong: #3472d9;
-  --accent-text: #5895f7;
+  --accent-text: #6ca2f8;
   --danger: #f15757;
   --shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
   --hl-cmt: #8b949e;
@@ -83,6 +84,8 @@
   --hl-kw: #ff7b72;
   --hl-fn: #79c0ff;
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239ca3af' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  --danger-strong: #cc4a4a;
+  --danger-text: #f47e7e;
 }
 /* Programmer: terminal look, near-black panels, console green, monospace UI. */
 :root[data-theme="programmer"] {
@@ -105,6 +108,9 @@
   --hl-kw: #ff7b72;
   --hl-fn: #d2a8ff;
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238b949e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  --accent-text: var(--accent);
+  --danger-strong: #d2443e;
+  --danger-text: #f9746d;
 }
 :root[data-theme="programmer"] body {
   font-family: Consolas, "Cascadia Mono", monospace;
@@ -123,7 +129,7 @@
   --accent: #a855f7;
   --accent-fg: #ffffff;
   --accent-strong: #9a4ee2;
-  --accent-text: #ad5ff7;
+  --accent-text: #be80f9;
   --danger: #fb7185;
   --shadow: 0 8px 28px rgba(168, 85, 247, 0.35);
   --hl-cmt: #9179c4;
@@ -132,10 +138,12 @@
   --hl-kw: #f0abfc;
   --hl-fn: #93c5fd;
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a78bda' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  --danger-strong: #bc5564;
+  --danger-text: var(--danger);
 }
 /* Ocean: airy sky blues, calm sea accent. */
 :root[data-theme="ocean"] {
-  --fav-star: #9a6700;
+  --fav-star: #956300;
   --fav-star-ink: #ffffff;
   --bg: #eef9fe;
   --surface: #ffffff;
@@ -147,10 +155,11 @@
   --accent: #0284c7;
   --accent-fg: #ffffff;
   --accent-strong: #027bba;
-  --accent-text: #0271ab;
+  --accent-text: #02679c;
   --danger: #dc2626;
   --shadow: 0 8px 24px rgba(2, 132, 199, 0.15);
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235e6d82' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  --danger-text: #b82020;
 }
 /* Cyberpunk: neon pink on a night-city black. */
 :root[data-theme="cyberpunk"] {
@@ -174,6 +183,9 @@
   --hl-kw: #ff5d9e;
   --hl-fn: #a5b4fc;
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238383a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  --accent-text: #ff5d97;
+  --danger-strong: #cc4a4a;
+  --danger-text: #ff6464;
 }
 
 * { box-sizing: border-box; }
@@ -288,7 +300,7 @@ body.noflag-showLibrary #library-btn { display: none; }
 /* A tab that did not fit the strip: reachable through the "More views" menu instead. */
 .view-btn.view-overflow { display: none; }
 .view-add-top > svg, .view-more > svg { width: 17px; height: 17px; }
-.view-add-top:hover, .view-more:hover { color: var(--accent); }
+.view-add-top:hover, .view-more:hover { color: var(--accent-text); }
 
 /* Drag feedback: the dragged tab fades, the tab under the cursor lights up.
    Everything the drop target paints stays INSIDE its own box: an outer ring or a

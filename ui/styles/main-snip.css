@@ -212,7 +212,7 @@
 .snip-scale-presets button:hover { background: var(--accent-strong); color: var(--accent-fg); }
 .snip-scale-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .snip-edit-eyedrop { display: inline-flex; }
-.snip-edit-eyedrop.active { color: var(--accent); }
+.snip-edit-eyedrop.active { color: var(--accent-text); }
 .snip-edit-toggle { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
 
 .snip-edit-canvas-wrap {
@@ -389,7 +389,7 @@
   color: var(--muted);
   cursor: pointer;
 }
-.expert-group-reset:hover { color: var(--accent); }
+.expert-group-reset:hover { color: var(--accent-text); }
 /* Per-row reset icon, next to any single expert setting that differs from its
    default: same look as the per-category button above, fixed footprint so it
    doesn't reflow the row when it appears/disappears. */
@@ -407,7 +407,7 @@
   color: var(--muted);
   cursor: pointer;
 }
-.expert-row-reset:hover { color: var(--accent); }
+.expert-row-reset:hover { color: var(--accent-text); }
 /* A search hit outside the expert menu (normal settings, toolbar, library,
    backups): a clickable row, same base look as a real expert row, with a
    small area badge on the right so it never reads as an actual setting. */

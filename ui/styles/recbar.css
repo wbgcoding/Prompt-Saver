@@ -57,7 +57,7 @@
 .rec-size { font-size: 0.85714286em; opacity: 0.7; min-width: 3.6em; }
 /* Past three quarters of recMaxMb: the warm color the hotkey/mic warnings use, at full
    opacity. */
-.rec-size-warn { color: var(--danger); opacity: 1; }
+.rec-size-warn { color: var(--danger-text); opacity: 1; }
 
 .rec-bar svg { width: calc(18px * var(--bar-scale)); height: calc(18px * var(--bar-scale)); }
 .rec-audio {
@@ -67,7 +67,7 @@
 }
 .rec-audio.hidden { display: none; }
 .rec-audio.on { opacity: 0.85; }
-.rec-audio.lost { opacity: 1; color: var(--danger); }
+.rec-audio.lost { opacity: 1; color: var(--danger-text); }
 /* System/mic are buttons (mute mid-recording): strip the default button chrome so they
    look like plain status icons. */
 .rec-audio-btn {
@@ -80,7 +80,7 @@
 /* The stop/pause hotkey warning is either fully shown or not there at
    all -- there is no dim "off" state like the audio icons have, since a
    registration conflict is not a normal condition to sit and look muted. */
-.rec-hotkey-warn { opacity: 1; color: var(--danger); }
+.rec-hotkey-warn { opacity: 1; color: var(--danger-text); }
 /* The triangle names what it warns about, so it grows to fit its word. */
 .rec-audio.rec-hotkey-warn { width: auto; height: auto; align-items: center; gap: calc(4px * var(--bar-scale)); }
 .rec-audio.rec-hotkey-warn:not(.hidden) { display: inline-flex; }
@@ -104,17 +104,17 @@
   cursor: pointer;
 }
 .rec-btn:hover { background: var(--menu-line); }
-.rec-btn-danger:hover { background: var(--danger); color: #fff; }
+.rec-btn-danger:hover { background: var(--danger-strong); color: #fff; }
 /* Shown but inert when the target-switch button cannot do anything right
    now (see recbar.js's applyTargetSwitch) -- stays visible so it can still
    be found, rather than disappearing and reappearing as settings change. */
 .rec-btn:disabled { opacity: 0.35; cursor: default; }
 .rec-btn:disabled:hover { background: transparent; }
 /* Stop and save is the bar's main action: red and first, like a recorder's stop key. */
-.rec-btn-stop { width: calc(36px * var(--bar-scale)); height: calc(36px * var(--bar-scale)); background: var(--danger); color: #fff; margin-right: calc(2px * var(--bar-scale)); }
+.rec-btn-stop { width: calc(36px * var(--bar-scale)); height: calc(36px * var(--bar-scale)); background: var(--danger-strong); color: #fff; margin-right: calc(2px * var(--bar-scale)); }
 .rec-btn-stop svg { width: calc(20px * var(--bar-scale)); height: calc(20px * var(--bar-scale)); }
-.rec-btn-stop:hover { background: color-mix(in srgb, var(--danger) 82%, #000); }
-.rec-btn-stop:disabled, .rec-btn-stop:disabled:hover { background: var(--danger); }
+.rec-btn-stop:hover { background: color-mix(in srgb, var(--danger-strong) 82%, #000); }
+.rec-btn-stop:disabled, .rec-btn-stop:disabled:hover { background: var(--danger-strong); }
 /* A visual break between the status readout and the controls. */
 .rec-bar #pause-btn { margin-left: calc(6px * var(--bar-scale)); }
 

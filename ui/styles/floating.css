@@ -14,6 +14,8 @@
   --transition: 150ms cubic-bezier(0.4, 0, 0.2, 1);
   /* Folder outline used as a mask for the merge preview. */
   --folder-glyph: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M10.6 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8.2l-1.2-2Z'/></svg>");
+  --danger-strong: var(--danger);
+  --danger-text: #ba2020;
 }
 :root[data-theme="dark"] {
   --pill-strong: #3472d9;
@@ -21,6 +23,7 @@
   --menu-bg: rgba(32, 36, 44, 0.98);
   --menu-fg: #e8eaf0;
   --menu-line: rgba(255, 255, 255, 0.1);
+  --danger-text: #f47e7e;
 }
 :root[data-theme="programmer"] {
   --pill-bg: rgba(63, 185, 80, 0.96);
@@ -28,6 +31,7 @@
   --menu-bg: rgba(22, 27, 34, 0.98);
   --menu-fg: #c9d1d9;
   --menu-line: rgba(255, 255, 255, 0.1);
+  --danger-text: #f9746d;
 }
 :root[data-theme="neon"] {
   --pill-strong: #9a4ee2;
@@ -35,6 +39,7 @@
   --menu-bg: rgba(23, 16, 40, 0.98);
   --menu-fg: #ede9fe;
   --menu-line: rgba(255, 255, 255, 0.12);
+  --danger-text: #fb7185;
 }
 :root[data-theme="ocean"] {
   --pill-strong: #027bba;
@@ -46,6 +51,7 @@
   --menu-bg: rgba(20, 20, 31, 0.98);
   --menu-fg: #e0e7ff;
   --menu-line: rgba(255, 255, 255, 0.12);
+  --danger-text: #ff6464;
 }
 
 * { box-sizing: border-box; }
@@ -226,7 +232,7 @@ body { font-size: 1.14285714rem; }
   justify-content: center;
   padding: 8px 12px;
   border-radius: 999px;
-  background: var(--danger);
+  background: var(--danger-strong);
   color: #fff;
   /* Window IS the pill: scale with width AND height so nothing clips. */
   font-size: clamp(12px, min(14vw, 30vh), 72px);
@@ -280,7 +286,7 @@ body.menu-open .pill { flex: 0 0 auto; }
   cursor: pointer;
 }
 .menu button:hover { background: var(--menu-line); }
-.menu .danger { color: var(--danger); }
+.menu .danger { color: var(--danger-text); }
 /* The shared folder glyph on the ungroup entry: same 16px slot the main
    window's context menus use for it. */
 .menu button.has-icon { display: flex; align-items: center; gap: 8px; }
@@ -744,7 +750,7 @@ body.vars-body {
 .vars-note {
   margin: 0;
   font-size: 0.85714286rem;
-  color: var(--danger);
+  color: var(--danger-text);
 }
 .vars-actions {
   display: flex;
