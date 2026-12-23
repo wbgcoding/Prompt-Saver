@@ -65,7 +65,6 @@ export function emitExpertRows(list, parent, actionById, depth) {
 }
 
 // The tab bar is rebuilt on every render; one observer follows the current bar.
-let tabBarObserver = null;
 const expertGlide = {};
 
 // A render empties the rows and the tab bar, which destroys the focused control. These two
@@ -111,7 +110,7 @@ export function renderExpert() {
   const keepTabScroll = tabBar.querySelector(".expert-tabs")?.scrollLeft || 0;
   box.innerHTML = "";
   tabBar.innerHTML = "";
-  if (tabBarObserver) { tabBarObserver.disconnect(); tabBarObserver = null; }
+  expertGlide.release?.();
   if (expertTab >= EXPERT_TABS.length) assignExpertTab(0);
   const q = expertQuery.trim().toLowerCase();
   const searching = q.length > 0;
@@ -137,12 +136,8 @@ export function renderExpert() {
     bar.scrollLeft = keepTabScroll;
     showActiveTab(bar);
     syncEdgeFade(bar);
-    glide(bar, expertGlide);
+    glide(bar, expertGlide, () => { showActiveTab(bar); syncEdgeFade(bar); });
     bar.addEventListener("scroll", () => syncEdgeFade(bar), { passive: true });
-    if (typeof ResizeObserver === "function") {
-      tabBarObserver = new ResizeObserver(() => { showActiveTab(bar); syncEdgeFade(bar); });
-      tabBarObserver.observe(bar);
-    }
   }
   const tabs = globalView ? EXPERT_TABS : [EXPERT_TABS[expertTab]];
   const collapsed = expertCollapsedSet();

@@ -118,6 +118,7 @@ export function renderHelp() {
   const tabBar = $("help-tabs-bar");
   box.innerHTML = "";
   tabBar.innerHTML = "";
+  helpGlide.release?.();
   const terms = helpNorm(helpQuery).trim().split(/\s+/).filter(Boolean);
   const searching = terms.length > 0;
   const cats = helpCategories();

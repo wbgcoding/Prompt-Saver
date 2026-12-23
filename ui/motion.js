@@ -257,13 +257,15 @@ const sameBox = (a, b) => !!a && !!b && a.x === b.x && a.y === b.y && a.w === b.
 
 // One marker slides between the .active children of a strip of tabs or segments. It follows
 // re-renders and size changes by itself. A strip that is rebuilt on every render passes the same
-// memory object each time, so the marker starts where the old one stood. Without a measurable
-// active tab the strip keeps its own active look.
-export function glide(container, memory = {}) {
+// memory object each time, so the marker starts where the old one stood, and calls
+// memory.release() before it drops the old strip. Without a measurable active tab the strip
+// keeps its own active look. "onResize" runs before the marker is placed after a size change.
+export function glide(container, memory = {}, onResize) {
   if (!container) return () => {};
+  memory.release?.();
   const watched = new WeakSet();
   const mo = typeof MutationObserver === "function" ? new MutationObserver(() => place()) : null;
-  const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => place()) : null;
+  const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => { onResize?.(); place(); }) : null;
 
   function watch(el) {
     if (!ro || watched.has(el)) return;
@@ -313,8 +315,7 @@ export function glide(container, memory = {}) {
 
   function place() {
     if (!container.isConnected) {
-      mo?.disconnect();
-      ro?.disconnect();
+      memory.release();
       return;
     }
     // The class makes the strip the offset parent, so it goes on before measuring.
@@ -340,6 +341,10 @@ export function glide(container, memory = {}) {
     mo?.takeRecords(); // our own writes must not call us again
   }
 
+  memory.release = () => {
+    mo?.disconnect();
+    ro?.disconnect();
+  };
   place();
   mo?.observe(container, {
     childList: true, subtree: true, characterData: true,
