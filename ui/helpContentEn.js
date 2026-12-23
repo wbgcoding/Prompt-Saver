@@ -33,7 +33,7 @@ export const HELP_EN = [
       ["Sort tiles into folders", "folders"],
       ["Take a screenshot and mark it up", "screenshotEditor"],
       ["Record my screen", "screenRecording"],
-      ["Dictate text", "voiceDictation"],
+      ["Write text with voice input", "voiceDictation"],
       ["Read text from an image", "ocr"],
       ["Keep a prompt private", "confidentialTiles"],
       ["Back up my prompts", "backupManager"],
@@ -112,7 +112,7 @@ export const HELP_EN = [
       "Adjust Markdown preview, syntax highlighting, versions, or private notes in the expert menu.",
     ],
     whatHappens:
-      "Versions keep every saved change up to the expert-menu cap (20 by default); the oldest go first, all go when the tile leaves the trash. Restore brings one back; the button beside it keeps it as a new tile. Private notes are never copied or exported with the text. Open text is autosaved as a draft every few seconds; if the window or app closes first, the next start offers it back once (never for a confidential tile). A copy of Markdown text also carries the rendered version for Word or a mail app, while a plain text field still gets the Markdown text; a confidential tile always copies text only.",
+      "Versions keep every saved change up to the expert-menu cap (20 by default); the oldest go first, all go when the tile leaves the trash. Restore brings one back; the button beside it keeps it as a new tile. Private notes are never copied or exported with the text. Open text is autosaved as a draft every few seconds; if the window or app closes first, the next start offers it back once (never for a confidential prompt). A copy of Markdown text also carries the rendered version for Word or a mail app, while a plain text field still gets the Markdown text; a confidential prompt always copies text only.",
     settings: ["Markdown preview, syntax highlighting, versions and how many per prompt, private notes, monospace text box, live length counter, confirm discarding changes, draft autosave and its interval: Expert menu → Features → Editor", "Similar-prompt hint on save: Expert menu → System & data → Data & maintenance"],
   },
   {
@@ -290,7 +290,7 @@ export const HELP_EN = [
       "Click the icon again, press ESC, or save/close to stop.",
     ],
     whatHappens:
-      "Voice input uses Microsoft's online speech recognition, so your audio goes to Microsoft while you speak. It starts only after you agree in the consent dialog, which also turns on online speech recognition in Windows; switching off \"Allow online recognition\" withdraws that consent. Spoken words like \"comma\" or \"new line\" become punctuation; say \"literal\" before a word to type it instead. The local Whisper model recognizes the language chosen under \"Voice input language\", or the app language while that is left on its automatic entry. The text goes to the clipboard, is pasted, or lands in the input bar; the tray tooltip shows \"Recording…\" meanwhile. \"Recognition\" under Voice input in the expert menu chooses between a local Whisper model that runs fully on your PC, so no audio leaves it, and the online recognition. A new installation starts on Whisper (a PC without AVX2 starts online, an older installation keeps its choice): the first click on the microphone opens the model manager with the model for your PC marked. \"Whisper models…\" opens it any time: it asks once before a download and lets you switch between downloaded models or delete one. \"Change storage location…\" moves every model file to a folder you pick, also to another drive; the files are copied and checked before the old place is emptied, and a failure leaves everything as it was. It is not possible while a download or a dictation runs. \"Restore default\" brings the models back. Besides Base, Small and Large Turbo it offers bigger ones: Large Turbo 8-bit and full precision, and Large v3 compact and full precision (3.1 GB). Each shows its exact file name and a \"Download page\" link to its page on Hugging Face. A model that needs more memory than your PC has can be downloaded but not used, and says how much it needs. It needs a processor with AVX2. “Use graphics card” can speed up Whisper on a compatible card. If the card cannot run the model, recognition continues on the processor. “Keep model loaded for” sets how long the model stays in memory after dictation (60 minutes by default), for the card and the processor alike. “Load model at app start” loads it in the background after the app starts, so the first dictation does not have to wait.",
+      "Voice input uses Microsoft's online speech recognition, so your audio goes to Microsoft while you speak. It starts only after you agree in the consent dialog, which also turns on online speech recognition in Windows; switching off \"Allow online recognition\" withdraws that consent. Spoken words like \"comma\" or \"new line\" become punctuation; say \"literal\" before a word to type it instead. The local Whisper model recognizes the language chosen under \"Voice input language\", or the app language while that is left on its automatic entry. The text goes to the clipboard, is pasted, or lands in the input bar; the tray tooltip shows \"Recording…\" meanwhile. \"Recognition\" under Voice input in the expert menu chooses between a local Whisper model that runs fully on your PC, so no audio leaves it, and the online recognition. A new installation starts on Whisper (a PC without AVX2 starts online, an older installation keeps its choice): the first click on the microphone opens the model manager with the model for your PC marked. \"Whisper models…\" opens it any time: it asks once before a download and lets you switch between downloaded models or delete one. \"Change storage location…\" moves every model file to a folder you pick, also to another drive; the files are copied and checked before the old place is emptied, and a failure leaves everything as it was. It is not possible while a download or voice input is running. \"Restore default\" brings the models back. Besides Base, Small and Large Turbo it offers bigger ones: Large Turbo 8-bit and full precision, and Large v3 compact and full precision (3.1 GB). Each shows its exact file name and a \"Download page\" link to its page on Hugging Face. A model that needs more memory than your PC has can be downloaded but not used, and says how much it needs. It needs a processor with AVX2. “Use graphics card” can speed up Whisper on a compatible card. If the card cannot run the model, recognition continues on the processor. “Keep model loaded for” sets how long the model stays in memory after voice input (60 minutes by default), for the card and the processor alike. “Load model at app start” loads it in the background after the app starts, so the first voice input does not have to wait.",
     settings: ["Voice input, recognition engine, Whisper models, graphics card, keep model loaded, load model at app start, microphone, punctuation commands, auto-capitalize, silence auto-stop, insert position, global hotkey: Expert menu → Features → Voice input"],
   },
   {
@@ -357,7 +357,7 @@ export const HELP_EN = [
     section: "capture",
     title: "Screen recording",
     id: "screenRecording",
-    whatItIs: "Records a window, a monitor, or a dragged region as a video, next to the screenshot tool.",
+    whatItIs: "Records a window, a screen, or a dragged region as a video, next to the screenshot tool.",
     howTo: [
       "Click the record button {icon:record}.",
       "Pick a window, drag a region, or click empty desktop for the whole screen, in the same overlay as the screenshot tool.",
@@ -374,7 +374,7 @@ export const HELP_EN = [
   {
     section: "capture",
     title: "Camera recording",
-    whatItIs: "Records the webcam into its own video, alone or next to a screen recording.",
+    whatItIs: "Records the camera into its own video, alone or next to a screen recording.",
     howTo: [
       "Turn on camera recording in the expert menu.",
       "Right-click the record button {icon:record} and choose \"Record camera\".",
@@ -405,7 +405,7 @@ export const HELP_EN = [
     id: "ocr",
     whatItIs: "Pulls text out of a screenshot or an image file using Windows' own on-device recognizer. It runs fully offline and nothing leaves the machine.",
     howTo: [
-      "From the input bar: click the OCR button {icon:ocr} to recognize text in a screenshot, or right-click it to read an image file or the picture on the clipboard.",
+      "From the input bar: click the text recognition button {icon:ocr} to read a screenshot, or right-click it for an image file or the clipboard picture.",
       "Review the result, then copy it or insert it directly.",
     ],
     whatHappens:
@@ -416,11 +416,11 @@ export const HELP_EN = [
     section: "capture",
     title: "Color picker & pick history",
     id: "colorPicker",
-    whatItIs: "The color picker is a pipette that reads any on-screen pixel as hex, RGB, or HSL.",
+    whatItIs: "The color picker reads any on-screen pixel as hex, RGB, or HSL.",
     howTo: [
-      "Click the pipette icon in the input bar.",
+      "Click the color picker icon in the input bar.",
       "Move the loupe to the pixel wanted; scroll or use plus/minus to zoom.",
-      "Click to copy the color; right-click the pipette icon to reopen the last few picks.",
+      "Click to copy the color; right-click the color picker icon to reopen the last few picks.",
     ],
     whatHappens:
       "Nothing is ever saved to a tile automatically; a pick only reaches the clipboard. The pick history holds the last few colors and survives a restart, capped by its own setting.",
@@ -606,26 +606,26 @@ export const HELP_EN = [
       "Turn on media blur in the expert menu, as needed.",
     ],
     whatHappens:
-      "Screen-capture exclusion makes the window invisible to screenshot and recording tools, including its own, so if a capture comes out empty, check this setting first. A single tile can also be marked confidential; see \"Confidential tiles\".",
+      "Screen-capture exclusion makes the window invisible to screenshot and recording tools, including its own, so if a capture comes out empty, check this setting first. A single prompt can also be marked confidential; see \"Confidential prompts\".",
     settings: [
       "Exclude from screen capture, blur media: Expert menu → System & data → Privacy",
-      "Mark a tile confidential, vault lock timeout: Expert menu → System & data → Privacy",
+      "Mark a prompt confidential, vault lock timeout: Expert menu → System & data → Privacy",
     ],
   },
   {
     id: "confidentialTiles",
     section: "system",
-    title: "Confidential tiles",
-    whatItIs: "A confidential tile keeps its text encrypted with a vault password that only you know.",
+    title: "Confidential prompts",
+    whatItIs: "A confidential prompt keeps its text encrypted with a vault password that only you know.",
     howTo: [
-      "Turn on confidential tiles in the expert menu.",
+      "Turn on confidential prompts in the expert menu.",
       "Tick \"Confidential\" in a tile's editor and save.",
-      "The first time, set a vault password and save the recovery key file it offers.",
-      "Later, enter the password once per session to view or copy those tiles.",
+      "The first time, set a vault password and save the recovery file it offers.",
+      "Later, enter the password once per session to view or copy those prompts.",
     ],
     whatHappens:
-      "The password is never stored. Forgetting it loses those tiles for good, unless you saved the recovery key: \"Unlock with recovery file\" in the password dialog sets a new password with it. Save a new key any time from the backup manager; it replaces the old one on this PC, while older backups still open with the password or key they were made with. \"Renew vault key\" in the backup manager seals everything again with a new key and recovery file, so only the new password and file open this PC's vault. Backups made before still open with the old ones, and restoring one brings the old vault back: delete them if someone else may know the old secret. An export containing confidential tiles asks whether to keep them encrypted or leave them out. They are never written to the sync folder and never get an editor draft.",
-    settings: ["Confidential tiles, lock after how many minutes: Expert menu → System & data → Privacy"],
+      "The password is never stored. Forgetting it loses those prompts for good, unless you saved the recovery file: \"Unlock with recovery file\" in the password dialog sets a new password with it. Save a new recovery file any time from the backup manager; it replaces the old one on this PC, while older backups still open with the password or file they were made with. \"Renew vault key\" in the backup manager seals everything again with a new key and recovery file, so only the new password and file open this PC's vault. Backups made before still open with the old ones, and restoring one brings the old vault back: delete them if someone else may know the old secret. An export containing confidential prompts asks whether to keep them encrypted or leave them out. They are never written to the sync folder and never get an editor draft.",
+    settings: ["Confidential prompts, lock after how many minutes: Expert menu → System & data → Privacy"],
     tip: "Write the vault password down somewhere safe before marking anything confidential.",
   },
   {
@@ -726,7 +726,7 @@ export const HELP_EN = [
       "Edit a tile normally, or edit its Markdown file directly; both directions stay in sync.",
     ],
     whatHappens:
-      "The Markdown files are plain text: anyone with access to the folder can read them, so keep sensitive tiles out of a shared or cloud folder. A confidential tile is never written there, and a file never changes one. A tile with an attached file, image or PDF syncs as a reference to its path, so another computer needs the same path. The file name is the tile's fixed id: renaming a file by hand makes a second tile. Deleting a file does not delete its tile (it is written again next round); deleting a tile removes its file and moves the tile to the trash on every other computer using the folder. If both sides changed, one wins and the losing text is kept as a version or as a conflict copy beside the file. Files this app did not write are never changed or deleted, and a file over 8 MB is skipped. Picking another folder asks whether to delete the old one; only files this app wrote are removed, and nothing if anything unknown is in it.",
+      "The Markdown files are plain text: anyone with access to the folder can read them, so keep sensitive tiles out of a shared or cloud folder. A confidential prompt is never written there, and a file never changes one. A tile with an attached file, image or PDF syncs as a reference to its path, so another computer needs the same path. The file name is the tile's fixed id: renaming a file by hand makes a second tile. Deleting a file does not delete its tile (it is written again next round); deleting a tile removes its file and moves the tile to the trash on every other computer using the folder. If both sides changed, one wins and the losing text is kept as a version or as a conflict copy beside the file. Files this app did not write are never changed or deleted, and a file over 8 MB is skipped. Picking another folder asks whether to delete the old one; only files this app wrote are removed, and nothing if anything unknown is in it.",
     settings: ["Markdown folder, sync folder: Expert menu → System & data → Data & maintenance"],
   },
   {

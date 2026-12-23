@@ -37,7 +37,7 @@ Prompt Saver is made for anyone who reuses the same texts again and again: promp
 - **Quick launcher and hotkeys**: a global search window, per-prompt hotkeys and a tray menu.
 - **Images, files and video**: keep pictures, GIFs, PDFs and videos as tiles, with previews.
 - **Screenshots and screen recording**: capture, record and edit, with on-device text recognition and a manager for everything you captured.
-- **Voice input**: dictate into the composer and the editor, fully offline through Whisper or online through Windows.
+- **Voice input**: speak into the composer and the editor, fully offline through Whisper or online through Windows.
 - **Themes and 12 languages**: built-in and custom themes, fonts, scaling, auto-detected language.
 - **Backups, versions and import**: encrypted rotating backups, per-prompt versions, a Markdown folder sync.
 

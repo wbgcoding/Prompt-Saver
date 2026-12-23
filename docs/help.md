@@ -39,7 +39,7 @@ Pick a goal to jump to the article that explains it.
 - [Sort tiles into folders](#folders)
 - [Take a screenshot and mark it up](#screenshotEditor)
 - [Record my screen](#screenRecording)
-- [Dictate text](#voiceDictation)
+- [Write text with voice input](#voiceDictation)
 - [Read text from an image](#ocr)
 - [Keep a prompt private](#confidentialTiles)
 - [Back up my prompts](#backupManager)
@@ -118,7 +118,7 @@ The editor is a plain text box at heart; a few features such as Markdown preview
 1. Open a tile's editor: double-click the tile, or Edit from its menu.
 2. Adjust Markdown preview, syntax highlighting, versions, or private notes in the expert menu.
 
-Versions keep every saved change up to the expert-menu cap (20 by default); the oldest go first, all go when the tile leaves the trash. Restore brings one back; the button beside it keeps it as a new tile. Private notes are never copied or exported with the text. Open text is autosaved as a draft every few seconds; if the window or app closes first, the next start offers it back once (never for a confidential tile). A copy of Markdown text also carries the rendered version for Word or a mail app, while a plain text field still gets the Markdown text; a confidential tile always copies text only.
+Versions keep every saved change up to the expert-menu cap (20 by default); the oldest go first, all go when the tile leaves the trash. Restore brings one back; the button beside it keeps it as a new tile. Private notes are never copied or exported with the text. Open text is autosaved as a draft every few seconds; if the window or app closes first, the next start offers it back once (never for a confidential prompt). A copy of Markdown text also carries the rendered version for Word or a mail app, while a plain text field still gets the Markdown text; a confidential prompt always copies text only.
 
 **Settings**
 
@@ -310,7 +310,7 @@ The microphone button turns speech into text through Microsoft's online speech r
 2. Speak; the text appears as it is recognized.
 3. Click the icon again, press ESC, or save/close to stop.
 
-Voice input uses Microsoft's online speech recognition, so your audio goes to Microsoft while you speak. It starts only after you agree in the consent dialog, which also turns on online speech recognition in Windows; switching off "Allow online recognition" withdraws that consent. Spoken words like "comma" or "new line" become punctuation; say "literal" before a word to type it instead. The local Whisper model recognizes the language chosen under "Voice input language", or the app language while that is left on its automatic entry. The text goes to the clipboard, is pasted, or lands in the input bar; the tray tooltip shows "Recording…" meanwhile. "Recognition" under Voice input in the expert menu chooses between a local Whisper model that runs fully on your PC, so no audio leaves it, and the online recognition. A new installation starts on Whisper (a PC without AVX2 starts online, an older installation keeps its choice): the first click on the microphone opens the model manager with the model for your PC marked. "Whisper models…" opens it any time: it asks once before a download and lets you switch between downloaded models or delete one. "Change storage location…" moves every model file to a folder you pick, also to another drive; the files are copied and checked before the old place is emptied, and a failure leaves everything as it was. It is not possible while a download or a dictation runs. "Restore default" brings the models back. Besides Base, Small and Large Turbo it offers bigger ones: Large Turbo 8-bit and full precision, and Large v3 compact and full precision (3.1 GB). Each shows its exact file name and a "Download page" link to its page on Hugging Face. A model that needs more memory than your PC has can be downloaded but not used, and says how much it needs. It needs a processor with AVX2. “Use graphics card” can speed up Whisper on a compatible card. If the card cannot run the model, recognition continues on the processor. “Keep model loaded for” sets how long the model stays in memory after dictation (60 minutes by default), for the card and the processor alike. “Load model at app start” loads it in the background after the app starts, so the first dictation does not have to wait.
+Voice input uses Microsoft's online speech recognition, so your audio goes to Microsoft while you speak. It starts only after you agree in the consent dialog, which also turns on online speech recognition in Windows; switching off "Allow online recognition" withdraws that consent. Spoken words like "comma" or "new line" become punctuation; say "literal" before a word to type it instead. The local Whisper model recognizes the language chosen under "Voice input language", or the app language while that is left on its automatic entry. The text goes to the clipboard, is pasted, or lands in the input bar; the tray tooltip shows "Recording…" meanwhile. "Recognition" under Voice input in the expert menu chooses between a local Whisper model that runs fully on your PC, so no audio leaves it, and the online recognition. A new installation starts on Whisper (a PC without AVX2 starts online, an older installation keeps its choice): the first click on the microphone opens the model manager with the model for your PC marked. "Whisper models…" opens it any time: it asks once before a download and lets you switch between downloaded models or delete one. "Change storage location…" moves every model file to a folder you pick, also to another drive; the files are copied and checked before the old place is emptied, and a failure leaves everything as it was. It is not possible while a download or voice input is running. "Restore default" brings the models back. Besides Base, Small and Large Turbo it offers bigger ones: Large Turbo 8-bit and full precision, and Large v3 compact and full precision (3.1 GB). Each shows its exact file name and a "Download page" link to its page on Hugging Face. A model that needs more memory than your PC has can be downloaded but not used, and says how much it needs. It needs a processor with AVX2. “Use graphics card” can speed up Whisper on a compatible card. If the card cannot run the model, recognition continues on the processor. “Keep model loaded for” sets how long the model stays in memory after voice input (60 minutes by default), for the card and the processor alike. “Load model at app start” loads it in the background after the app starts, so the first voice input does not have to wait.
 
 **Settings**
 
@@ -385,7 +385,7 @@ The file's content decides which editor opens, not its extension: a video saved 
 
 ### Screen recording
 
-Records a window, a monitor, or a dragged region as a video, next to the screenshot tool.
+Records a window, a screen, or a dragged region as a video, next to the screenshot tool.
 
 1. Click the record button.
 2. Pick a window, drag a region, or click empty desktop for the whole screen, in the same overlay as the screenshot tool.
@@ -404,7 +404,7 @@ The recording is always written as MP4 (H.264); the quality steps Small, High an
 
 ### Camera recording
 
-Records the webcam into its own video, alone or next to a screen recording.
+Records the camera into its own video, alone or next to a screen recording.
 
 1. Turn on camera recording in the expert menu.
 2. Right-click the record button and choose "Record camera".
@@ -438,7 +438,7 @@ Nothing is processed until you export: the live preview plays your edits directl
 
 Pulls text out of a screenshot or an image file using Windows' own on-device recognizer. It runs fully offline and nothing leaves the machine.
 
-1. From the input bar: click the OCR button to recognize text in a screenshot, or right-click it to read an image file or the picture on the clipboard.
+1. From the input bar: click the text recognition button to read a screenshot, or right-click it for an image file or the clipboard picture.
 2. Review the result, then copy it or insert it directly.
 
 Recognition runs entirely on the device through Windows' own engine. The result dialog can auto-copy the text and join broken lines back into paragraphs, both switchable. A missing language pack opens the same dialog voice input uses; see "Language packs".
@@ -451,11 +451,11 @@ Recognition runs entirely on the device through Windows' own engine. The result 
 
 ### Color picker & pick history
 
-The color picker is a pipette that reads any on-screen pixel as hex, RGB, or HSL.
+The color picker reads any on-screen pixel as hex, RGB, or HSL.
 
-1. Click the pipette icon in the input bar.
+1. Click the color picker icon in the input bar.
 2. Move the loupe to the pixel wanted; scroll or use plus/minus to zoom.
-3. Click to copy the color; right-click the pipette icon to reopen the last few picks.
+3. Click to copy the color; right-click the color picker icon to reopen the last few picks.
 
 Nothing is ever saved to a tile automatically; a pick only reaches the clipboard. The pick history holds the last few colors and survives a restart, capped by its own setting.
 
@@ -682,29 +682,29 @@ These settings keep this window's contents out of screenshots, screen shares, an
 
 1. Turn on media blur in the expert menu, as needed.
 
-Screen-capture exclusion makes the window invisible to screenshot and recording tools, including its own, so if a capture comes out empty, check this setting first. A single tile can also be marked confidential; see "Confidential tiles".
+Screen-capture exclusion makes the window invisible to screenshot and recording tools, including its own, so if a capture comes out empty, check this setting first. A single prompt can also be marked confidential; see "Confidential prompts".
 
 **Settings**
 
 - Exclude from screen capture, blur media: Expert menu → System & data → Privacy
-- Mark a tile confidential, vault lock timeout: Expert menu → System & data → Privacy
+- Mark a prompt confidential, vault lock timeout: Expert menu → System & data → Privacy
 
 <a id="confidentialTiles"></a>
 
-### Confidential tiles
+### Confidential prompts
 
-A confidential tile keeps its text encrypted with a vault password that only you know.
+A confidential prompt keeps its text encrypted with a vault password that only you know.
 
-1. Turn on confidential tiles in the expert menu.
+1. Turn on confidential prompts in the expert menu.
 2. Tick "Confidential" in a tile's editor and save.
-3. The first time, set a vault password and save the recovery key file it offers.
-4. Later, enter the password once per session to view or copy those tiles.
+3. The first time, set a vault password and save the recovery file it offers.
+4. Later, enter the password once per session to view or copy those prompts.
 
-The password is never stored. Forgetting it loses those tiles for good, unless you saved the recovery key: "Unlock with recovery file" in the password dialog sets a new password with it. Save a new key any time from the backup manager; it replaces the old one on this PC, while older backups still open with the password or key they were made with. "Renew vault key" in the backup manager seals everything again with a new key and recovery file, so only the new password and file open this PC's vault. Backups made before still open with the old ones, and restoring one brings the old vault back: delete them if someone else may know the old secret. An export containing confidential tiles asks whether to keep them encrypted or leave them out. They are never written to the sync folder and never get an editor draft.
+The password is never stored. Forgetting it loses those prompts for good, unless you saved the recovery file: "Unlock with recovery file" in the password dialog sets a new password with it. Save a new recovery file any time from the backup manager; it replaces the old one on this PC, while older backups still open with the password or file they were made with. "Renew vault key" in the backup manager seals everything again with a new key and recovery file, so only the new password and file open this PC's vault. Backups made before still open with the old ones, and restoring one brings the old vault back: delete them if someone else may know the old secret. An export containing confidential prompts asks whether to keep them encrypted or leave them out. They are never written to the sync folder and never get an editor draft.
 
 **Settings**
 
-- Confidential tiles, lock after how many minutes: Expert menu → System & data → Privacy
+- Confidential prompts, lock after how many minutes: Expert menu → System & data → Privacy
 
 **Tip:** Write the vault password down somewhere safe before marking anything confidential.
 
@@ -801,7 +801,7 @@ Folder sync mirrors every text tile as its own readable Markdown file in a chose
 1. Turn it on and pick a folder in the expert menu.
 2. Edit a tile normally, or edit its Markdown file directly; both directions stay in sync.
 
-The Markdown files are plain text: anyone with access to the folder can read them, so keep sensitive tiles out of a shared or cloud folder. A confidential tile is never written there, and a file never changes one. A tile with an attached file, image or PDF syncs as a reference to its path, so another computer needs the same path. The file name is the tile's fixed id: renaming a file by hand makes a second tile. Deleting a file does not delete its tile (it is written again next round); deleting a tile removes its file and moves the tile to the trash on every other computer using the folder. If both sides changed, one wins and the losing text is kept as a version or as a conflict copy beside the file. Files this app did not write are never changed or deleted, and a file over 8 MB is skipped. Picking another folder asks whether to delete the old one; only files this app wrote are removed, and nothing if anything unknown is in it.
+The Markdown files are plain text: anyone with access to the folder can read them, so keep sensitive tiles out of a shared or cloud folder. A confidential prompt is never written there, and a file never changes one. A tile with an attached file, image or PDF syncs as a reference to its path, so another computer needs the same path. The file name is the tile's fixed id: renaming a file by hand makes a second tile. Deleting a file does not delete its tile (it is written again next round); deleting a tile removes its file and moves the tile to the trash on every other computer using the folder. If both sides changed, one wins and the losing text is kept as a version or as a conflict copy beside the file. Files this app did not write are never changed or deleted, and a file over 8 MB is skipped. Picking another folder asks whether to delete the old one; only files this app wrote are removed, and nothing if anything unknown is in it.
 
 **Settings**
 
@@ -888,7 +888,7 @@ Einen Prompt als Kachel speichern, die Kachel anklicken, um ihn zu kopieren, und
 1. Text ins Feld unten tippen oder einfügen und Enter (oder „Speichern“) drücken: es wird eine Kachel.
 2. Eine Kachel anklicken kopiert ihren Text; dann in einer beliebigen App einfügen.
 3. Rechtsklick auf eine Kachel: umbenennen, umfärben oder löschen.
-4. Eine Kachel ziehen verschiebt sie; auf einem Ansichtsreiter oben abgelegt wird sie dort einsortiert.
+4. Eine Kachel ziehen verschiebt sie; auf einem Ansichts-Tab oben abgelegt wird sie dort einsortiert.
 5. Der Bibliothek-Button öffnet die Bibliothek: alle Prompts suchen und filtern.
 6. Das Zahnrad öffnet die Einstellungen; alles Optionale liegt im Expertenmenü.
 
@@ -910,7 +910,7 @@ Wähle ein Ziel und springe zum passenden Artikel.
 - [Kacheln in Ordnern sortieren](#de-folders)
 - [Einen Screenshot aufnehmen und markieren](#de-screenshotEditor)
 - [Meinen Bildschirm aufnehmen](#de-screenRecording)
-- [Text diktieren](#de-voiceDictation)
+- [Text per Spracheingabe schreiben](#de-voiceDictation)
 - [Text aus einem Bild lesen](#de-ocr)
 - [Einen Prompt vertraulich halten](#de-confidentialTiles)
 - [Meine Prompts sichern](#de-backupManager)
@@ -955,7 +955,7 @@ Das Raster des Hauptfensters ist eine frei platzierbare Tafel für Kacheln, mit 
 2. Eine Kachel auf einer besetzten Zelle loslassen, um beide zu tauschen.
 3. Eine Kachel auf einen Ansichts-Tab über dem Raster ziehen, um sie stattdessen in diese Ansicht zu verschieben.
 4. Beim Ziehen auf einen Ansichts-Tab Strg gedrückt halten, um die Kachel dorthin zu kopieren, statt zu verschieben, sodass sie an beiden Stellen bleibt.
-5. Die Rastergröße per Rechtsklick auf einen Ansichtsreiter oder eine freie Stelle im Raster unter Rastergröße ändern.
+5. Die Rastergröße per Rechtsklick auf einen Ansichts-Tab oder eine freie Stelle im Raster unter Rastergröße ändern.
 
 Eine Kachel behält ihre Zelle, bis sie bewegt wird; das Raster ordnet sich nie selbst neu. Das Verkleinern löscht keine außerhalb liegenden Kacheln; sie bleiben zugewiesen und erscheinen beim Vergrößern wieder. Die Standardgröße von 20x20 ist nur ein Startwert; die Limit-Einstellung im Expertenmenü hebt sie auf bis zu 200x200 an.
 
@@ -970,7 +970,7 @@ Eine Kachel behält ihre Zelle, bis sie bewegt wird; das Raster ordnet sich nie 
 Über reinen Text hinaus kann eine Kachel eine angehängte Datei, einen Screenshot oder eine gepickte Bildschirmfarbe tragen.
 
 1. Dateianhang: ein Klick auf die Kachel kopiert die Datei selbst, nicht den Text.
-2. Screenshot-Tool: einen Bereich oder ein ganzes Fenster direkt in eine neue Kachel erfassen.
+2. Screenshot-Werkzeug: einen Bereich oder ein ganzes Fenster direkt in eine neue Kachel erfassen.
 3. Farbpipette: einen beliebigen Bildschirmpixel picken; kopiert als Hex, RGB oder HSL.
 4. Ziehen und Ablegen: eine Datei oder ein Bild direkt auf das Raster ziehen.
 
@@ -979,7 +979,7 @@ Die angehängte Datei, der Screenshot oder die Farbe wird zum Inhalt der Kachel;
 **Einstellungen**
 
 - Dateianhang, Kopie einer angehängten Datei behalten und mit der Kachel löschen, Textvorschau für Anhänge, Einfügen, Ziehen und Ablegen: Expertenmenü → Funktionen → Anhänge und Eingabe
-- Screenshot-Tool: Expertenmenü → Aufnehmen → Screenshot
+- Screenshot-Werkzeug: Expertenmenü → Aufnehmen → Screenshot
 - Farbpipette: Expertenmenü → Aufnehmen → Farbpipette
 
 #### Der Editor
@@ -989,7 +989,7 @@ Der Editor ist im Kern ein einfaches Textfeld; einige Funktionen wie Markdown-Vo
 1. Editor einer Kachel öffnen: Doppelklick auf die Kachel oder Bearbeiten in ihrem Menü.
 2. Markdown-Vorschau, Syntax-Hervorhebung, Versionen oder private Notizen im Expertenmenü anpassen.
 
-Die Versionen speichern jede Änderung bis zur Obergrenze im Expertenmenü (Standard 20); die ältesten fallen zuerst weg, alle, wenn die Kachel den Papierkorb verlässt. Wiederherstellen holt eine zurück; der Button daneben behält sie als neue Kachel. Private Notizen werden nie mit dem Text kopiert oder exportiert. Der offene Text wird alle paar Sekunden als Entwurf gespeichert; schließt sich das Fenster oder die App zuvor, bietet der nächste Start ihn einmal wieder an (nie bei einer vertraulichen Kachel). Ein Text mit Markdown legt beim Kopieren zusätzlich die gerenderte Fassung ab, für Word oder eine Mail-App; ein Textfeld bekommt weiter den Markdown-Text, eine vertrauliche Kachel nur Text.
+Die Versionen speichern jede Änderung bis zur Obergrenze im Expertenmenü (Standard 20); die ältesten fallen zuerst weg, alle, wenn die Kachel den Papierkorb verlässt. Wiederherstellen holt eine zurück; der Button daneben behält sie als neue Kachel. Private Notizen werden nie mit dem Text kopiert oder exportiert. Der offene Text wird alle paar Sekunden als Entwurf gespeichert; schließt sich das Fenster oder die App zuvor, bietet der nächste Start ihn einmal wieder an (nie bei einem vertraulichen Prompt). Ein Text mit Markdown legt beim Kopieren zusätzlich die gerenderte Fassung ab, für Word oder eine Mail-App; ein Textfeld bekommt weiter den Markdown-Text, ein vertraulicher Prompt nur Text.
 
 **Einstellungen**
 
@@ -1040,11 +1040,11 @@ Kopieren ist der Ablauf zwischen dem Klick auf eine Kachel und dem Eintreffen ih
 2. Schneller zweiter Klick oder Enter fügt den Text zusätzlich ein, falls Auto-Einfügen eingeschaltet ist (standardmäßig aus).
 3. Alt-Ziehen einer Kachel auf ein anderes Fenster legt ihren Text direkt dort ab.
 
-Verketten fasst nacheinander angeklickte Kacheln zu einem Eintrag in der Zwischenablage zusammen, statt dass jede die vorige überschreibt. Der Ketten-Button in der oberen Leiste startet eine Kette, der nächste Tipp beendet sie; „Kette hier starten“ im Rechtsklickmenü einer Textkachel beginnt eine mit dieser Kachel. Eine Kette übersteht den Wechsel in eine andere App; Strg+V im App-Fenster beendet sie.
+Eine Kette fasst nacheinander angeklickte Kacheln zu einem Eintrag in der Zwischenablage zusammen, statt dass jede die vorige überschreibt. Der Ketten-Button in der oberen Leiste startet sie, der nächste Tipp beendet sie; „Kette hier starten“ im Rechtsklickmenü einer Textkachel beginnt eine mit dieser Kachel. Eine Kette übersteht den Wechsel in eine andere App; Strg+V im App-Fenster beendet sie.
 
 **Einstellungen**
 
-- Verketten, Kettenstart im Kachelmenü, was zwischen verketteten Schritten steht, Kettenmodus nach dem Kopieren eingeschaltet lassen: Expertenmenü → Funktionen → Kette
+- Prompt-Ketten, Kettenstart im Kachelmenü, was zwischen verketteten Schritten steht, Kettenmodus nach dem Kopieren eingeschaltet lassen: Expertenmenü → Funktionen → Kette
 - Auto-Einfügen bei Doppelklick, Tastenkürzel pro Kachel, Enter nach Auto-Einfügen, Drag-out und welche Taste herauszieht oder verschiebt, Fenster nach dem Kopieren ausblenden, Größe der Kopierblase: Expertenmenü → Funktionen → Kopieren
 
 <a id="de-placeholders"></a>
@@ -1182,7 +1182,7 @@ Der Mikrofon-Button verwandelt Sprache in Text, über die Online-Spracherkennung
 2. Sprechen; der Text erscheint, während er erkannt wird.
 3. Erneut klicken, ESC drücken, oder speichern/schließen, um zu stoppen.
 
-Die Spracheingabe nutzt die Online-Spracherkennung von Microsoft, deine Sprachaufnahme geht also an Microsoft, während du sprichst. Sie startet erst nach deiner Einwilligung im Zustimmungsdialog; dabei wird auch die Online-Spracherkennung in Windows eingeschaltet. Das Ausschalten von „Online-Erkennung erlauben“ zieht die Zustimmung zurück. Gesprochene Wörter wie „Komma“ oder „neue Zeile“ werden zu Satzzeichen; „wörtlich“ vor einem Wort tippt es stattdessen. Das lokale Whisper-Modell erkennt die unter „Sprache der Spracheingabe“ gewählte Sprache, bei der automatischen Einstellung die Sprache der App. Der Text landet in der Zwischenablage, wird eingefügt oder geht in die Eingabeleiste; die Kurzinfo des Infobereich-Symbols zeigt dabei „Aufnahme läuft…“. Im Expertenmenü unter Spracheingabe wählt „Erkennung“ zwischen einem lokalen Whisper-Modell, das komplett auf deinem PC läuft, und der Online-Spracherkennung von Microsoft. Eine neue Installation startet mit Whisper (ein PC ohne AVX2 startet online, eine ältere Installation behält ihre Wahl): Der erste Klick auf das Mikrofon öffnet die Modellverwaltung mit markiertem Modell für deinen PC. „Whisper-Modelle…“ öffnet sie jederzeit: Sie fragt einmal vor dem Download nach und lässt dich zwischen geladenen Modellen wechseln oder eines löschen. „Speicherort ändern…“ verschiebt alle Modelldateien in einen Ordner deiner Wahl, auch auf ein anderes Laufwerk; dabei wird kopiert, geprüft und erst dann der alte Ort geleert, bei einem Fehler bleibt alles beim Alten. Solange ein Download oder eine Spracheingabe läuft, geht das nicht. „Standard wiederherstellen“ holt die Modelle zurück. Neben Base, Small und Groß (Turbo) gibt es größere: Groß (Turbo) mit 8 Bit und in voller Genauigkeit sowie Groß v3 kompakt und in voller Genauigkeit (3,1 GB). Jedes zeigt seinen genauen Dateinamen und einen Link „Downloadseite“ zu seiner Seite bei Hugging Face. Ein Modell, das mehr Arbeitsspeicher braucht als dein PC hat, lässt sich laden, aber nicht verwenden, und nennt den Bedarf. Sie braucht einen Prozessor mit AVX2. „Grafikkarte nutzen“ kann Whisper mit einer geeigneten Karte beschleunigen. Kann sie das Modell nicht ausführen, läuft die Erkennung auf dem Prozessor weiter. „Modell geladen lassen“ legt fest, wie lange das Modell nach dem Diktieren im Speicher bleibt (standardmäßig 60 Minuten), für Grafikkarte und Prozessor. „Modell beim App-Start laden“ lädt es nach dem Start im Hintergrund, damit das erste Diktat nicht warten muss.
+Die Spracheingabe nutzt die Online-Spracherkennung von Microsoft, deine Sprachaufnahme geht also an Microsoft, während du sprichst. Sie startet erst nach deiner Einwilligung im Zustimmungsdialog; dabei wird auch die Online-Spracherkennung in Windows eingeschaltet. Das Ausschalten von „Online-Erkennung erlauben“ zieht die Zustimmung zurück. Gesprochene Wörter wie „Komma“ oder „neue Zeile“ werden zu Satzzeichen; „wörtlich“ vor einem Wort tippt es stattdessen. Das lokale Whisper-Modell erkennt die unter „Sprache der Spracheingabe“ gewählte Sprache, bei der automatischen Einstellung die Sprache der App. Der Text landet in der Zwischenablage, wird eingefügt oder geht in die Eingabeleiste; die Kurzinfo des Infobereich-Symbols zeigt dabei „Aufnahme läuft…“. Im Expertenmenü unter Spracheingabe wählt „Erkennung“ zwischen einem lokalen Whisper-Modell, das komplett auf deinem PC läuft, und der Online-Spracherkennung von Microsoft. Eine neue Installation startet mit Whisper (ein PC ohne AVX2 startet online, eine ältere Installation behält ihre Wahl): Der erste Klick auf das Mikrofon öffnet die Modellverwaltung mit markiertem Modell für deinen PC. „Whisper-Modelle…“ öffnet sie jederzeit: Sie fragt einmal vor dem Download nach und lässt dich zwischen geladenen Modellen wechseln oder eines löschen. „Speicherort ändern…“ verschiebt alle Modelldateien in einen Ordner deiner Wahl, auch auf ein anderes Laufwerk; dabei wird kopiert, geprüft und erst dann der alte Ort geleert, bei einem Fehler bleibt alles beim Alten. Solange ein Download oder eine Spracheingabe läuft, geht das nicht. „Standard wiederherstellen“ holt die Modelle zurück. Neben Base, Small und Groß (Turbo) gibt es größere: Groß (Turbo) mit 8 Bit und in voller Genauigkeit sowie Groß v3 kompakt und in voller Genauigkeit (3,1 GB). Jedes zeigt seinen genauen Dateinamen und einen Link „Downloadseite“ zu seiner Seite bei Hugging Face. Ein Modell, das mehr Arbeitsspeicher braucht als dein PC hat, lässt sich laden, aber nicht verwenden, und nennt den Bedarf. Sie braucht einen Prozessor mit AVX2. „Grafikkarte nutzen“ kann Whisper mit einer geeigneten Karte beschleunigen. Kann sie das Modell nicht ausführen, läuft die Erkennung auf dem Prozessor weiter. „Modell geladen lassen“ legt fest, wie lange das Modell nach der Spracheingabe im Speicher bleibt (standardmäßig 60 Minuten), für Grafikkarte und Prozessor. „Modell beim App-Start laden“ lädt es nach dem Start im Hintergrund, damit die erste Spracheingabe nicht warten muss.
 
 **Einstellungen**
 
@@ -1200,9 +1200,9 @@ Bei manchen Windows-Versionen sind selbst zum Auflisten der installierten Pakete
 
 ### Aufnehmen
 
-#### Screenshot-Tool
+#### Screenshot-Werkzeug
 
-Das Screenshot-Tool erfasst einen Teil oder den gesamten Bildschirm direkt in eine neue Kachel.
+Das Screenshot-Werkzeug erfasst einen Teil oder den gesamten Bildschirm direkt in eine neue Kachel.
 
 1. Auf das Kamerasymbol klicken.
 2. Einen Bereich ziehen oder ein Fenster anklicken, um es ganz zu erfassen.
@@ -1213,7 +1213,7 @@ Die eigenen Fenster der App werden für den Moment der Aufnahme ausgeblendet, so
 
 **Einstellungen**
 
-- Screenshot-Tool, Speicherort, Format und Qualität, Aufnahmeverzögerung: Expertenmenü → Aufnehmen → Screenshot
+- Screenshot-Werkzeug, Speicherort, Format und Qualität, Aufnahmeverzögerung: Expertenmenü → Aufnehmen → Screenshot
 - Screenshots immer speichern: Expertenmenü → Aufnehmen → Screenshot
 
 <a id="de-screenshotEditor"></a>
@@ -1257,7 +1257,7 @@ Der Inhalt der Datei entscheidet, welcher Editor sich öffnet, nicht ihre Endung
 
 #### Bildschirmaufnahme
 
-Nimmt ein Fenster, einen Monitor oder einen gezogenen Bereich als Video auf, neben dem Screenshot-Werkzeug.
+Nimmt ein Fenster, einen Bildschirm oder einen gezogenen Bereich als Video auf, neben dem Screenshot-Werkzeug.
 
 1. Auf den Aufnahme-Button klicken.
 2. Ein Fenster anklicken, einen Bereich ziehen oder für den ganzen Bildschirm auf den freien Desktop klicken, in derselben Übersicht wie beim Screenshot-Werkzeug.
@@ -1268,7 +1268,7 @@ Nimmt ein Fenster, einen Monitor oder einen gezogenen Bereich als Video auf, neb
 7. Nach dem Stopp: Speichern, Video-Editor, Im Explorer zeigen, Verwerfen; unter Mehr… Als Kachel, Speichern unter…, Kopieren, Speicherordner.
 8. Rechtsklick auf den Aufnahme-Button: Aufnahme starten oder beenden, oder mit „Aufnahmen verwalten…“ Aufnahmen abspielen, exportieren oder löschen.
 
-Aufgenommen wird immer MP4 (H.264); die Qualitätsstufen Klein, Hoch und Verlustfrei tauschen Dateigröße gegen Bildschärfe. Ein Format-Feld kann das Ergebnis danach in WebM, AVI oder GIF umwandeln (GIF: höchstens 30 Sekunden, kein Ton). Jedes Format außer MP4 sowie Verlustfrei braucht ffmpeg. Bei Bedarf bietet dir die App den Download an. Systemton und Mikrofon landen in getrennten Spuren; die Mikrofonspur bleibt stumm, bis du sie im Video-Editor dazunimmst. Ein abgezogenes Mikrofon beendet nur seine eigene Spur. Bearbeiten öffnet den Video-Editor; wer den Dialog ohne Speichern oder Kopieren schließt, verwirft den Clip. Die Leiste lässt sich überallhin ziehen, folgt dann nicht mehr dem Fenster und ist nie Teil des Videos. Schließt sich das aufgenommene Fenster, stoppt die Aufnahme und behält, was sie hat. „Aufnahmen verwalten…“ öffnet den Aufnahmen-Manager: eine Vorschau-Kachel pro Aufnahme, Sortierung, Filter und Namenssuche. Ein Klick zeigt die Aufnahme groß und spielbar, mit Buttons zum Bearbeiten, Kopieren, Exportieren und Löschen. Gelöschte Dateien warten eine Zeit lang unter „Kürzlich verworfen“. Nicht verwendete Aufnahmen werden standardmäßig nach 90 Tagen gelöscht (0 behält sie für immer). Die optionale Tastenanzeige zeichnet Tastennamen und Zeiten auf, auch getippte Buchstaben, und lässt ein Passwortfeld nur aus, wenn Windows es meldet; bei vertraulichen Eingaben „Nur Tastenkürzel“ einschalten.
+Aufgenommen wird immer MP4 (H.264); die Qualitätsstufen Klein, Hoch und Verlustfrei tauschen Dateigröße gegen Bildschärfe. Ein Format-Feld kann das Ergebnis danach in WebM, AVI oder GIF umwandeln (GIF: höchstens 30 Sekunden, kein Ton). Jedes Format außer MP4 sowie Verlustfrei braucht ffmpeg. Bei Bedarf bietet dir die App den Download an. Systemton und Mikrofon landen in getrennten Spuren; die Mikrofonspur bleibt stumm, bis du sie im Video-Editor dazunimmst. Ein abgezogenes Mikrofon beendet nur seine eigene Spur. Bearbeiten öffnet den Video-Editor; wer den Dialog ohne Speichern oder Kopieren schließt, verwirft den Clip. Die Leiste lässt sich überallhin ziehen, folgt dann nicht mehr dem Fenster und ist nie Teil des Videos. Schließt sich das aufgenommene Fenster, stoppt die Aufnahme und behält, was sie hat. „Aufnahmen verwalten…“ öffnet die Aufnahmenverwaltung: eine Vorschau-Kachel pro Aufnahme, Sortierung, Filter und Namenssuche. Ein Klick zeigt die Aufnahme groß und spielbar, mit Buttons zum Bearbeiten, Kopieren, Exportieren und Löschen. Gelöschte Dateien warten eine Zeit lang unter „Kürzlich verworfen“. Nicht verwendete Aufnahmen werden standardmäßig nach 90 Tagen gelöscht (0 behält sie für immer). Die optionale Tastenanzeige zeichnet Tastennamen und Zeiten auf, auch getippte Buchstaben, und lässt ein Passwortfeld nur aus, wenn Windows es meldet; bei vertraulichen Eingaben „Nur Tastenkürzel“ einschalten.
 
 **Einstellungen**
 
@@ -1277,7 +1277,7 @@ Aufgenommen wird immer MP4 (H.264); die Qualitätsstufen Klein, Hoch und Verlust
 
 #### Kameraaufnahme
 
-Nimmt die Webcam in ein eigenes Video auf, allein oder neben einer Bildschirmaufnahme.
+Nimmt die Kamera in ein eigenes Video auf, allein oder neben einer Bildschirmaufnahme.
 
 1. Die Kameraaufnahme im Expertenmenü einschalten.
 2. Rechtsklick auf den Aufnahme-Button und „Kamera aufnehmen“ wählen.
@@ -1312,7 +1312,7 @@ Bis zum Export wird nichts verarbeitet: Die Live-Vorschau spielt die Bearbeitung
 
 Liest mit der geräteeigenen Erkennung von Windows Text aus einem Screenshot oder einer Bilddatei. Das läuft vollständig offline und nichts verlässt das Gerät.
 
-1. Ein Klick auf den OCR-Button liest einen Screenshot, ein Rechtsklick eine Bilddatei oder das Bild in der Zwischenablage.
+1. Ein Klick auf den Texterkennungs-Button liest einen Screenshot, ein Rechtsklick eine Bilddatei oder das Bild in der Zwischenablage.
 2. Das Ergebnis prüfen und anschließend kopieren oder direkt einfügen.
 
 Die Erkennung läuft vollständig auf dem Gerät über die eigene Erkennungs-Engine von Windows. Der Ergebnisdialog kann den Text automatisch kopieren und getrennte Zeilen wieder zu Absätzen verbinden; beides lässt sich separat ein- und ausschalten. Fehlt ein Sprachpaket, öffnet sich derselbe Dialog wie bei der Spracheingabe; siehe „Sprachpakete“.
@@ -1327,9 +1327,9 @@ Die Erkennung läuft vollständig auf dem Gerät über die eigene Erkennungs-Eng
 
 Die Farbpipette liest jeden Bildschirmpixel als Hex, RGB oder HSL aus.
 
-1. Auf das Pipettensymbol in der Eingabeleiste klicken.
+1. Auf das Farbpipetten-Symbol in der Eingabeleiste klicken.
 2. Die Lupe zum gewünschten Pixel bewegen; scrollen oder Plus/Minus zum Zoomen nutzen.
-3. Klick kopiert die Farbe; Rechtsklick auf das Pipettensymbol öffnet die letzten paar Auswahlen erneut.
+3. Klick kopiert die Farbe; Rechtsklick auf das Farbpipetten-Symbol öffnet die letzten paar Auswahlen erneut.
 
 Es wird nie automatisch etwas in einer Kachel gespeichert; eine Auswahl landet nur in der Zwischenablage. Der Auswahlverlauf hält die letzten paar Farben und übersteht einen Neustart, begrenzt durch eine eigene Einstellung.
 
@@ -1350,7 +1350,7 @@ Diese Einstellungen regeln, wie eine Kachel auf die Maus reagiert und wie sie au
 3. Strg+Klick auf eine Kachel wählt sie aus; solange du auswählst, zeigt jede Kachel ihr Kästchen.
 4. Eine Kachel auf eine beliebige Rasterzelle ziehen; auf einer besetzten Zelle loslassen, um zu tauschen.
 5. Hover-Lift, Schatten, Badges und ähnliche Optiken im Expertenmenü einschalten.
-6. Dort einen Kachelstil wählen: fett, Großbuchstaben, Monospace, kursiv, Namen mit Schatten, kompakt oder Verlauf.
+6. Dort einen Kachelstil wählen: fett, Großbuchstaben, Monospace, kursiv, Namen mit Schatten, kompakt oder Farbverlauf.
 
 Das sind nur Interaktion und Optik; nichts davon ändert, was eine Kachel kopiert.
 
@@ -1358,7 +1358,7 @@ Das sind nur Interaktion und Optik; nichts davon ändert, was eine Kachel kopier
 
 - Kachel-Menü, Drag-to-Reorder: Expertenmenü → Kacheln → Kacheln
 - Abblenden bis zum Überfahren, Anheben beim Überfahren: Expertenmenü → Kacheln → Kacheln
-- Typ-Badges, Schatten, abgerundete Ecken, Kachelstil (fett, Großbuchstaben, Monospace, kursiv, Namen mit Schatten, kompakt, Verlauf): Expertenmenü → Kacheln → Kachel-Aussehen
+- Typ-Badges, Schatten, abgerundete Ecken, Kachelstil (fett, Großbuchstaben, Monospace, kursiv, Namen mit Schatten, kompakt, Farbverlauf): Expertenmenü → Kacheln → Kachel-Aussehen
 
 #### Medien
 
@@ -1496,7 +1496,7 @@ Umbenennen, Zusammenführen oder Löschen eines Tags in der Tag-Verwaltung wirkt
 
 Der Kopierverlauf protokolliert, was wann kopiert wurde, in der App und, wenn eingeschaltet, in anderen Apps.
 
-1. Bibliothek öffnen und den Reiter Kopierverlauf wählen.
+1. Bibliothek öffnen und den Tab Kopierverlauf wählen.
 2. Suchen oder nach Typ filtern, und solange Kopien aus anderen Apps aufgezeichnet werden, auch nach Quelle.
 3. Ein Zeitraum grenzt die zuletzt kopierten Einträge auf heute oder die letzten 7 oder 30 Tage ein.
 4. Eine einzelne Zeile löschen oder den gesamten Kopierverlauf leeren.
@@ -1556,29 +1556,29 @@ Diese Einstellungen halten den Inhalt dieses Fensters aus Screenshots, Screen-Sh
 
 1. Bei Bedarf Unschärfe für Medien im Expertenmenü aktivieren.
 
-Der Ausschluss von Bildschirmaufnahmen macht das Fenster für Screenshot- und Aufnahme-Apps unsichtbar, auch für die eigenen. Bleibt eine Aufnahme also leer, zuerst diese Einstellung prüfen. Eine einzelne Kachel kann außerdem als vertraulich markiert werden; siehe „Vertrauliche Kacheln“.
+Der Ausschluss von Bildschirmaufnahmen macht das Fenster für Screenshot- und Aufnahme-Apps unsichtbar, auch für die eigenen. Bleibt eine Aufnahme also leer, zuerst diese Einstellung prüfen. Ein einzelner Prompt kann außerdem als vertraulich markiert werden; siehe „Vertrauliche Prompts“.
 
 **Einstellungen**
 
 - Von Bildschirmaufnahmen ausschließen, Medien unscharf machen: Expertenmenü → System & Daten → Datenschutz
-- Eine Kachel als vertraulich markieren, Sperr-Zeit des Tresors: Expertenmenü → System & Daten → Datenschutz
+- Einen Prompt als vertraulich markieren, Sperr-Zeit des Tresors: Expertenmenü → System & Daten → Datenschutz
 
 <a id="de-confidentialTiles"></a>
 
-#### Vertrauliche Kacheln
+#### Vertrauliche Prompts
 
-Eine vertrauliche Kachel hält ihren Text verschlüsselt, mit einem Tresor-Passwort, das nur der Besitzer kennt.
+Ein vertraulicher Prompt hält seinen Text verschlüsselt, mit einem Tresor-Passwort, das nur der Besitzer kennt.
 
-1. Vertrauliche Kacheln im Expertenmenü einschalten.
+1. Vertrauliche Prompts im Expertenmenü einschalten.
 2. Im Editor einer Kachel "Vertraulich" anhaken und speichern.
 3. Beim ersten Mal ein Tresor-Passwort festlegen und die angebotene Wiederherstellungsdatei speichern.
-4. Danach das Passwort einmal pro Sitzung eingeben, um diese Kacheln zu sehen oder zu kopieren.
+4. Danach das Passwort einmal pro Sitzung eingeben, um diese Prompts zu sehen oder zu kopieren.
 
-Das Passwort wird nie gespeichert. Wer es vergisst, verliert diese Kacheln endgültig, außer die Wiederherstellungsdatei wurde gespeichert: „Mit Wiederherstellungsdatei entsperren“ im Passwortdialog setzt damit ein neues Passwort. Eine neue Datei lässt sich jederzeit in der Sicherungsverwaltung speichern; sie ersetzt die alte auf diesem PC, ältere Sicherungen öffnen weiter mit dem Passwort oder der Datei, mit denen sie entstanden sind. „Tresorschlüssel erneuern“ in der Sicherungsverwaltung verschlüsselt alles neu, mit neuem Schlüssel und neuer Wiederherstellungsdatei. Danach öffnen nur noch das neue Passwort und die neue Datei den Tresor dieses PCs. Frühere Sicherungen öffnen weiter mit den alten, und wer eine davon wiederherstellt, holt den alten Tresor zurück: lösche sie, falls jemand anderes das alte Geheimnis kennen könnte. Ein Export mit vertraulichen Kacheln fragt, ob sie verschlüsselt bleiben oder weggelassen werden. Sie werden nie in den Sync-Ordner geschrieben und bekommen nie einen Editor-Entwurf.
+Das Passwort wird nie gespeichert. Wer es vergisst, verliert diese Prompts endgültig, außer die Wiederherstellungsdatei wurde gespeichert: „Mit Wiederherstellungsdatei entsperren“ im Passwortdialog setzt damit ein neues Passwort. Eine neue Datei lässt sich jederzeit im Fenster „Sicherungen“ speichern; sie ersetzt die alte auf diesem PC, ältere Sicherungen öffnen weiter mit dem Passwort oder der Datei, mit denen sie entstanden sind. „Tresorschlüssel erneuern“ im Fenster „Sicherungen“ verschlüsselt alles neu, mit neuem Schlüssel und neuer Wiederherstellungsdatei. Danach öffnen nur noch das neue Passwort und die neue Datei den Tresor dieses PCs. Frühere Sicherungen öffnen weiter mit den alten, und wer eine davon wiederherstellt, holt den alten Tresor zurück: lösche sie, falls jemand anderes das alte Geheimnis kennen könnte. Ein Export mit vertraulichen Prompts fragt, ob sie verschlüsselt bleiben oder weggelassen werden. Sie werden nie in den Sync-Ordner geschrieben und bekommen nie einen Editor-Entwurf.
 
 **Einstellungen**
 
-- Vertrauliche Kacheln, Sperre nach wie vielen Minuten: Expertenmenü → System & Daten → Datenschutz
+- Vertrauliche Prompts, Sperre nach wie vielen Minuten: Expertenmenü → System & Daten → Datenschutz
 
 **Tipp:** Das Tresor-Passwort sicher notieren, bevor etwas als vertraulich markiert wird.
 
@@ -1605,7 +1605,7 @@ Die Programmdatei funktioniert auch als Kommandozeilen-Werkzeug, für Skripte un
 3. Tags und Ansichten verwalten, suchen, exportieren, importieren und Sicherungen anlegen oder wiederherstellen.
 4. --json für maschinenlesbare Ausgabe anhängen, und --yes an jeden Befehl, der etwas ändert.
 
-Läuft die App bereits, geht der Befehl an sie und ihre Antwort wird ausgegeben; sonst läuft der Befehl allein, ohne Fenster. Es greift immer nur eine Kopie auf die Daten zu. Ohne --yes sagt ein ändernder Befehl nur, was er täte. Ordnerorte, der Tresor, das Sicherungspasswort und das Aufnehmen von Kopien aus anderen Apps lassen sich hier nicht ändern, nur in der App.
+Läuft die App bereits, geht der Befehl an sie und ihre Antwort wird ausgegeben; sonst läuft der Befehl allein, ohne Fenster. Es greift immer nur eine Kopie auf die Daten zu. Ohne --yes sagt ein ändernder Befehl nur, was er täte. Ordnerorte, der Tresor, das Sicherungspasswort und das Aufzeichnen von Kopien aus anderen Apps lassen sich hier nicht ändern, nur in der App.
 
 #### Vorführmodus
 
@@ -1677,7 +1677,7 @@ Der Ordner-Sync spiegelt jede Text-Kachel als eigene lesbare Markdown-Datei in e
 1. Im Expertenmenü einschalten und einen Ordner wählen.
 2. Eine Kachel normal bearbeiten, oder ihre Markdown-Datei direkt bearbeiten; beide Richtungen bleiben synchron.
 
-Die Markdown-Dateien sind Klartext: Wer Zugriff auf den Ordner hat, kann sie lesen, also gehören sensible Kacheln nicht in einen geteilten oder Cloud-Ordner. Eine vertrauliche Kachel wird nie dorthin geschrieben, und eine Datei ändert nie eine. Eine Kachel mit angehängter Datei, Bild oder PDF wird als Verweis auf ihren Pfad synchronisiert, ein anderer PC braucht also denselben Pfad. Der Dateiname ist die feste Kennung der Kachel: Eine von Hand umbenannte Datei ergibt eine zweite Kachel. Eine gelöschte Datei löscht ihre Kachel nicht (sie wird im nächsten Durchlauf neu geschrieben); eine gelöschte Kachel nimmt ihre Datei mit und landet auf jedem anderen PC mit demselben Ordner im Papierkorb. Wurden beide Seiten geändert, gewinnt eine, und der unterlegene Text bleibt als Version oder als Konfliktkopie neben der Datei erhalten. Dateien, die diese App nicht geschrieben hat, werden nie geändert oder gelöscht, und eine Datei über 8 MB wird übersprungen. Ein Ordnerwechsel fragt, ob der alte Ordner gelöscht werden soll; entfernt wird nur, was diese App geschrieben hat, und nichts, wenn etwas Fremdes darin liegt.
+Die Markdown-Dateien sind Klartext: Wer Zugriff auf den Ordner hat, kann sie lesen, also gehören sensible Kacheln nicht in einen geteilten oder Cloud-Ordner. Ein vertraulicher Prompt wird nie dorthin geschrieben, und eine Datei ändert nie einen. Eine Kachel mit angehängter Datei, Bild oder PDF wird als Verweis auf ihren Pfad synchronisiert, ein anderer PC braucht also denselben Pfad. Der Dateiname ist die feste Kennung der Kachel: Eine von Hand umbenannte Datei ergibt eine zweite Kachel. Eine gelöschte Datei löscht ihre Kachel nicht (sie wird im nächsten Durchlauf neu geschrieben); eine gelöschte Kachel nimmt ihre Datei mit und landet auf jedem anderen PC mit demselben Ordner im Papierkorb. Wurden beide Seiten geändert, gewinnt eine, und der unterlegene Text bleibt als Version oder als Konfliktkopie neben der Datei erhalten. Dateien, die diese App nicht geschrieben hat, werden nie geändert oder gelöscht, und eine Datei über 8 MB wird übersprungen. Ein Ordnerwechsel fragt, ob der alte Ordner gelöscht werden soll; entfernt wird nur, was diese App geschrieben hat, und nichts, wenn etwas Fremdes darin liegt.
 
 **Einstellungen**
 
@@ -1693,7 +1693,7 @@ Eine gelöschte Kachel wandert zuerst in den Papierkorb, nicht direkt in die end
 2. Den Papierkorb aus der Daten-Gruppe des Expertenmenüs öffnen.
 3. Eine Kachel dort wiederherstellen oder sie durch die Aufbewahrungsdauer automatisch löschen lassen.
 
-Die Aufbewahrungsdauer wird in Tagen festgelegt; null bedeutet für immer behalten. Das Wiederherstellen setzt die Kachel in die erste freie Zelle der aktiven Ansicht, nicht zwingend in die ursprüngliche Ansicht oder Zelle. Schwebeknopf, Ordner-Mitgliedschaft und Hotkey von vorher kommen nicht zurück; die müssen neu eingerichtet werden.
+Die Aufbewahrungsdauer wird in Tagen festgelegt; null bedeutet für immer behalten. Das Wiederherstellen setzt die Kachel in die erste freie Zelle der aktiven Ansicht, nicht zwingend in die ursprüngliche Ansicht oder Zelle. Schwebeknopf, Ordner-Mitgliedschaft und Tastenkürzel von vorher kommen nicht zurück; die müssen neu eingerichtet werden.
 
 **Einstellungen**
 
