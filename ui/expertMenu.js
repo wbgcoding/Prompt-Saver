@@ -150,6 +150,7 @@ export function renderExpert() {
   // the box itself stays the one scroll container.
   const stack = document.createElement("div");
   stack.className = "expert-masonry";
+  stack.dataset.view = JSON.stringify([q, expertOnlyChanged, globalView ? -1 : expertTab]);
   box.appendChild(stack);
   let shown = 0;
   for (const tab of tabs) {
@@ -187,6 +188,7 @@ export function renderExpert() {
       const isCollapsed = !globalView && collapsed.has(group.title);
       const sec = document.createElement("div");
       sec.className = "expert-group" + (isCollapsed ? " collapsed" : "");
+      sec.dataset.group = group.title;
       const head = document.createElement("div");
       head.className = "expert-group-title";
       // A collapsible title is a real button so the keyboard can open and fold the group; its

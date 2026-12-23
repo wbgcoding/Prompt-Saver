@@ -1,6 +1,6 @@
-// The expert cards sit in real columns. They are dealt on every render and again when the number
-// of columns changes, never when a card opens or closes: CSS columns rebalance on every change of
-// height, which moved the card under the pointer.
+// The expert cards sit in real columns. They are dealt anew for another view (tab or search) and
+// another number of columns only: a redraw of the same view puts every card back where it was.
+// CSS columns rebalance on every change of height, which moved the card under the pointer.
 
 const MIN_WIDTH = 340;
 const GAP = 14; // the stylesheet's space between columns and between cards
@@ -38,6 +38,15 @@ export function holdScroll(stack) {
   stack.style.minHeight = `${Math.max(0, box.scrollTop + box.clientHeight - rest)}px`;
 }
 
+// Where each card went: the view and column count of that deal, and the column by group.
+let dealt = { view: "", count: 0, at: new Map() };
+
+// The remembered columns; a card that was not there yet joins the one before it.
+function keptColumns(cards) {
+  let column = 0;
+  return cards.map((card) => (column = dealt.at.get(card.dataset.group) ?? column));
+}
+
 // Deals the cards of the stack into columns; the card of foreign hits stays below them at full width.
 export function dealColumns(stack) {
   const count = columnCount(stack.clientWidth);
@@ -45,6 +54,11 @@ export function dealColumns(stack) {
   stack.style.minHeight = "";
   const cards = [...stack.querySelectorAll(".expert-group:not(.expert-foreign-group)")];
   if (!cards.length) return;
+  // The reading order as rendered, which a later deal cannot read off the columns for sure.
+  cards.forEach((card, i) => { card.dataset.order ??= String(i); });
+  cards.sort((a, b) => a.dataset.order - b.dataset.order);
+  const view = stack.dataset.view || "";
+  const keep = dealt.view === view && dealt.count === count && cards.some((card) => dealt.at.has(card.dataset.group));
   const old = stack.querySelector(".expert-columns");
   const row = document.createElement("div");
   row.className = "expert-columns";
@@ -57,8 +71,12 @@ export function dealColumns(stack) {
   stack.prepend(row);
   columns[0].append(...cards); // measured at the width they will have
   old?.remove();
-  const heights = cards.map((card) => card.offsetHeight + GAP);
-  splitColumns(heights, count).forEach((column, i) => { if (column) columns[column].appendChild(cards[i]); });
+  const at = keep ? keptColumns(cards) : splitColumns(cards.map((card) => card.offsetHeight + GAP), count);
+  at.forEach((column, i) => { if (column) columns[column].appendChild(cards[i]); });
+  if (!stack.clientWidth) return; // a hidden page has nothing worth remembering
+  if (!keep) dealt = { view, count, at: new Map() };
+  // Cards that are away for now keep their entry and come back to the same column.
+  cards.forEach((card, i) => dealt.at.set(card.dataset.group, at[i]));
 }
 
 // Deals again once the box has room for another number of columns. The cards are only moved, so

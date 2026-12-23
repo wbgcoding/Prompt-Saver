@@ -316,7 +316,8 @@ TAG_MANAGER = """
 # Expert menu cards: the cards sit in columns (two at the default window, one at the
 # 680 px minimum), each group renders as a card, and no column holds a gap taller than the
 # 14 px card spacing. Closing or opening a group moves no card to another column and leaves
-# the clicked heading where it is; another column count keeps the reading order and the focus.
+# the clicked heading where it is, and neither does a redraw by a switch; another column count
+# keeps the reading order and the focus.
 EXPERT_CARDS = """
 <script>
 (async () => {""" + COMMON + """
@@ -372,8 +373,28 @@ EXPERT_CARDS = """
         const moved = Math.round(head.getBoundingClientRect().top) - y;
         if (moved) errs.push('cards: ' + step + ' a group moved its heading by ' + moved + 'px (' + before + ' -> ' + state() + ')');
       }
+      // A switch redraws the whole list: every card that is still there stays in its column.
+      const columns = () => new Map(cards().map((x) => [x.dataset.group,
+        [...flags.querySelectorAll('.expert-column')].indexOf(x.parentElement)]));
+      const switches = () => [...flags.querySelectorAll('.expert-column input[type=checkbox]')];
+      let redraws = 0;
+      for (let i = 0; i < switches().length; i++) {
+        for (const step of ['off', 'back']) {
+          const was = columns();
+          const first = cards()[0];
+          if (!switches()[i]) break;
+          switches()[i].click();
+          await sleep(200);
+          if (cards()[0] !== first) redraws++;
+          for (const [name, column] of columns()) {
+            if (was.has(name) && was.get(name) !== column) errs.push('cards: switch ' + i + ' ' + step + ' moved ' + name + ' from column ' + was.get(name) + ' to ' + column);
+          }
+        }
+      }
+      if (!redraws) errs.push('cards: no switch redrew the list');
+      info.push('cards redraws=' + redraws);
       const order = titles().join('|');
-      const button = head.querySelector('button');
+      const button = cards()[cards().length - 1].querySelector('.expert-group-title-btn');
       button.focus({ preventScroll: true });
       flags.style.width = '420px';
       await sleep(300);
