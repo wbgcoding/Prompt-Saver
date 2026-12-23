@@ -11,6 +11,6 @@
     "release:publish": "gh release create v%npm_package_version% \"src-tauri/target/release/prompt-saver.exe\" \"dist/Prompt-Saver-Setup-%npm_package_version%.exe\" \"dist/Prompt-Saver-Setup-%npm_package_version%.exe.sha256\" \"dist/Prompt-Saver-Setup-%npm_package_version%.exe.sig\" --title \"Prompt Saver %npm_package_version%\" --notes-file docs/release-notes.md"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.13.0"
+    "@tauri-apps/cli": "^2.13.1"
   }
 }
