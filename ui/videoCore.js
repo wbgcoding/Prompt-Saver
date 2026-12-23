@@ -374,7 +374,10 @@ export function helpNavKey(e) {
 }
 
 export const videoEl = $("ve-video");
-export function assignSettings(v) { settings = v; }
+export function assignSettings(v) {
+  settings = v;
+  globalThis.document?.body?.classList.toggle("noflag-animations", v?.ui_flags?.animations === false);
+}
 export function assignTextsReady(v) { textsReady = v; }
 export function assignSyncWinButtons(v) { syncWinButtons = v; }
 let textsApplied = () => {};

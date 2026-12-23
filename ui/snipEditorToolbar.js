@@ -2,6 +2,7 @@
 import { attachSelectPicker } from "./selectpop.js";
 import { numberField } from "./floatShared.js";
 import { placePopover } from "./popover.js";
+import { enter } from "./motion.js";
 import { colorPop, openColorPop, t, withShortcut } from "./core.js";
 import { buildSwatches } from "./editor.js";
 
@@ -57,7 +58,7 @@ export function initSnipToolbar(ctx) {
   // One trigger button (current color) opens a popover with the full palette and eyedropper, so
   // the toolbar stays one row tall.
   const snipColorPop = document.createElement("div");
-  snipColorPop.className = "snip-color-pop hidden";
+  snipColorPop.className = "snip-color-pop pop-motion hidden"; // moves from the first opening on
   document.body.appendChild(snipColorPop);
   function closeSnipColorPop() {
     snipColorPop.classList.add("hidden");
@@ -201,9 +202,10 @@ export function initSnipToolbar(ctx) {
   window.addEventListener("resize", () => { if (SE.active && snipEditContextIsOpen()) snipEditPlaceContext(); });
   function snipEditRenderContext() {
     const box = snipEditContextEl;
-    box.innerHTML = "";
     const tool = SE.tool;
+    // A panel that closes keeps its controls, so it does not shrink while it fades out.
     if (!snipEditToolHasPanel(tool)) { closeSnipEditContext(); return; }
+    box.innerHTML = "";
     const ts = ctx.snipEditToolState(tool);
     if (tool === "text") ctx.snipEditSyncTextToolFrom(ctx.snipEditTextTarget());
     const hasWidth = ["pen", "marker", "line", "arrow", "rect", "ellipse", "step"].includes(tool);
@@ -274,6 +276,7 @@ export function initSnipToolbar(ctx) {
     const keepText = tool === "text" && !!ctx.snipEditTextTarget();
     if (!keepText) ctx.snipEditFinishTextIfOpen();
     SE.eyedropArm = null;
+    const replaces = snipEditContextIsOpen() && SE.tool !== tool;
     closeSnipEditContext();
     SE.tool = tool;
     if (keepText) ctx.snipEditSyncTextToolFrom(ctx.snipEditTextTarget());
@@ -289,6 +292,8 @@ export function initSnipToolbar(ctx) {
     snipEditRenderToolButtons();
     snipEditRenderContext();
     snipEditOpenContext();
+    // From one tool's panel to the next: the new one fades in under its own button.
+    if (replaces && snipEditContextIsOpen()) enter(snipEditContextEl);
     ctx.snipEditRedrawBase(); // toggles the crop-dim pass on/off for the new tool
     if (SE.mode !== "ocr") ctx.snipRememberTool(tool);
     if (keepText) ctx.snipEditShowTextSelection();

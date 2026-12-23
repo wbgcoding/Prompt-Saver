@@ -94,6 +94,12 @@ body.video-body {
   color: #fff;
   font-size: 0.85714286rem;
   font-variant-numeric: tabular-nums;
+  transition: opacity var(--motion-fast) var(--ease-out), translate var(--motion-fast) var(--ease-out),
+    display var(--motion-fast) allow-discrete;
+}
+.ve-preview-zoom.hidden { opacity: 0; translate: 0 8px; pointer-events: none; transition-timing-function: var(--ease-in); }
+@starting-style {
+  .ve-preview-zoom:not(.hidden) { opacity: 0; translate: 0 8px; }
 }
 .ve-preview-zoom .icon-btn { width: 22px; height: 22px; color: #fff; }
 /* The rectangle layer covers the stage but only its own boxes take the pointer,

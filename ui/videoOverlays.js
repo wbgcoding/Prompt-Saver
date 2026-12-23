@@ -3,6 +3,7 @@ import { numberField, parseFfmpegError } from "./floatShared.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { attachColorDotLazy, closeColorDotPop, paintColorDot } from "./colorDot.js";
 import { placePopoverAt } from "./popover.js";
+import { enter, unroll, unrollBox } from "./motion.js";
 import { keysPickerRow } from "./videoKeys.js";
 import { $, clamp, convertFileSrc, even, EXTRA_CLIPS_MAX, fmtTime, FONT_FILES, FONT_LABELS, invoke, openColorPop, OVERLAY_COLORS, parseTime, settings, t, textsReady, toast, TXT_READY, VE } from "./videoCore.js";
 import { deleteOp, extraClipCount, opOf, opsOf, overlayLabelKey, overlayName, pushOp, pushReplacing, removeOps, updateNudgeHint } from "./videoOps.js";
@@ -292,7 +293,8 @@ addVideoPop.id = "ve-add-video-pop";
 addVideoPop.className = "ctx hidden";
 addVideoPop.setAttribute("role", "menu");
 document.body.appendChild(addVideoPop);
-export function closeAddVideoPop() { addVideoPop.classList.add("hidden"); addVideoPop.innerHTML = ""; }
+// The entries stay until the next opening, so the menu does not empty while it fades out.
+export function closeAddVideoPop() { addVideoPop.classList.add("hidden"); }
 document.addEventListener("pointerdown", (e) => {
   if (addVideoPop.classList.contains("hidden") || addVideoPop.contains(e.target) || e.target.closest?.("#ve-add-video")) return;
   closeAddVideoPop();
@@ -649,14 +651,27 @@ function ovTrack(key, control, getValue) {
   return control;
 }
 
+// The panel unrolls open and shut, and the fields of another overlay fade in where the last
+// one's stood. While it rolls up it keeps what it showed.
 export function renderOverlayEditor() {
   const box = $("ve-ov-editor");
-  box.innerHTML = "";
-  VE.ovFields = {};
   const op = VE.ops.find((o) => o.id === VE.selOv);
-  if (!op) { box.classList.add("hidden"); return; }
-  box.classList.remove("hidden");
+  const open = !box.classList.contains("hidden");
+  const shown = box.dataset.op;
+  box.dataset.op = op ? op.id : "";
+  VE.ovFields = {};
+  if (!op) { unroll(box, false); return; }
+  const fill = () => { box.innerHTML = ""; fillOverlayEditor(box, op); };
+  if (open) {
+    unrollBox(box, fill);
+  } else {
+    fill();
+    unroll(box, true);
+  }
+  if (shown !== String(op.id)) enter(box);
+}
 
+function fillOverlayEditor(box, op) {
   const head = document.createElement("h3");
   head.className = "ve-h";
   head.textContent = t(overlayLabelKey(op.kind));

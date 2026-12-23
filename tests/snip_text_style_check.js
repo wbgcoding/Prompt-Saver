@@ -180,7 +180,8 @@ for (const [field, value] of [["fontPx", 40], ["color", "#ff0000"], ["back", "pl
   sb.SE.tool = "rect";
   Object.assign(sb, {
     snipEditFinishTextIfOpen() { sb.finished = true; },
-    closeSnipEditContext() {}, snipEditClearLive() {}, snipEditUpdateNudgeHint() {},
+    closeSnipEditContext() {}, snipEditClearLive() {},
+    snipEditContextIsOpen: () => sb.open, snipEditContextEl: "panel", enter: (el) => sb.entered.push(el), open: false, entered: [], snipEditUpdateNudgeHint() {},
     snipEditWrap: { style: {}, classList: { toggle() {} } },
     snipEditSyncCropFromOps() {}, snipEditRenderToolButtons() {}, snipEditRenderContext() {},
     snipEditOpenContext() {}, snipRememberTool() {}, finished: false,
@@ -199,6 +200,11 @@ for (const [field, value] of [["fontPx", 40], ["color", "#ff0000"], ["back", "pl
   sb.snipEditSetTool("rect");
   check("another tool still commits", sb.finished, true);
   check("another tool clears the selection", sb.SE.lastNudged, null);
+  check("a panel that opens is left to its own entrance", sb.entered.length, 0);
+  sb.open = true;
+  sb.snipEditSetTool("pen");
+  sb.snipEditSetTool("pen");
+  check("the next tool's panel fades in, once", sb.entered.join(), "panel");
 }
 
 for (const p of problems) console.log("FAIL", p);

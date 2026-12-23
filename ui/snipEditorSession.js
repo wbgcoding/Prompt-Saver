@@ -325,7 +325,7 @@ export function initSnipSession(ctx) {
 
   // ---- resize (scale the image itself, not the view: see snipEditApplyScale) ----
   const snipScalePop = document.createElement("div");
-  snipScalePop.className = "snip-scale-pop hidden";
+  snipScalePop.className = "snip-scale-pop pop-motion hidden"; // moves from the first opening on
   document.body.appendChild(snipScalePop);
   function closeSnipScalePop() { snipScalePop.classList.add("hidden"); }
   function snipScalePopIsOpen() { return !snipScalePop.classList.contains("hidden"); }

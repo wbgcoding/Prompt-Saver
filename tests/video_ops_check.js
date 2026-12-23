@@ -634,8 +634,10 @@ async function exportIdleCheck() {
   const byId = Object.fromEntries([...panels, ...tabs].map((x) => [x.id, x]));
   byId["ve-export-cancel"] = mk("ve-export-cancel");
   const calls = [];
+  const entered = [];
   const sb = {
     VE: { exporting: false },
+    enter: (el) => entered.push(el.id),
     document: { querySelectorAll: (sel) => (sel === ".ve-panel" ? panels : sel === ".ve-tab" ? tabs : []) },
     $: (id) => byId[id], t: (k) => `<${k}>`,
     invoke: (cmd) => { calls.push(cmd); return Promise.resolve(); },
@@ -653,6 +655,8 @@ async function exportIdleCheck() {
   const shown = () => panels.filter((p) => !p.cls.has("hidden")).map((p) => p.id).join();
   run('showPanel("ve-panel-export")');
   expect("the Export tab shows the export panel only", shown() === "ve-panel-export", shown());
+  run('showPanel("ve-panel-export"); showPanel("ve-panel-edit"); showPanel("ve-panel-export")');
+  expect("only a panel that was not shown moves in", entered.join() === "ve-panel-edit,ve-panel-export", entered.join());
   expect("the Export tab is the selected one", byId["ve-tab-export"].attrs["aria-selected"] === "true" && byId["ve-tab-edit"].attrs["aria-selected"] === "false");
   expect("the html has the third tab wired to the export panel", /id="ve-tab-export"[^>]*data-panel="ve-panel-export"[^>]*data-i18n="veTabExport"/.test(fs.readFileSync(path.join(__dirname, "..", "ui", "video.html"), "utf8")));
   // Idle: the Stop button is hidden and a stray click cancels nothing.

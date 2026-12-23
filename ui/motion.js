@@ -102,7 +102,8 @@ export function unroll(el, open) {
   const from = seen ? boxOf(el) : shutBox(el);
   endRun(el);
   el.classList.toggle("hidden", !open);
-  if (!motionOn()) return DONE;
+  // Inside something hidden there is nothing to see, and it must not surface half way later.
+  if (!motionOn() || el.parentElement?.closest?.(".hidden")) return DONE;
   if (open) return animateBox(el, from, boxOf(el), () => {});
   if (!seen) return DONE;
   const show = holdStyle(el, { display });
@@ -134,6 +135,12 @@ export function fadeSince(el, since, from, to) {
   if (!(done < duration)) return;
   const anim = el.animate([from, to], { duration, easing: css.getPropertyValue("--ease-out").trim() || "ease" });
   anim.currentTime = done;
+}
+
+// What appears in place of something else (another tab's panel, another tool's or item's fields)
+// slides down a little while it fades in. Its space is its own from the first frame.
+export function enter(el) {
+  fadeSince(el, performance.now(), { opacity: 0, translate: "0 -8px" }, { opacity: 1, translate: "0 0" });
 }
 
 const MARKS = {

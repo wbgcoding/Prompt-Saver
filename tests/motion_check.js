@@ -414,6 +414,29 @@ for (const [label, set, reset] of [
   check("fade: nothing once it is over or motion is off", late.runs.length, 0);
 }
 
+// ---- enter, and a panel inside something hidden ----
+
+{
+  const { enter, unroll } = await import(pathToFileURL(path.join(root, "motion.js")).href);
+  globalThis.getComputedStyle = () => ({
+    display: "block",
+    getPropertyValue: (k) => ({ "--motion-panel": "220ms", "--ease-out": "ease-out" })[k] || "",
+  });
+  const fresh = element();
+  enter(fresh);
+  check("enter: slides down and fades in", fresh.runs[0]?.frames, [{ opacity: 0, translate: "0 -8px" }, { opacity: 1, translate: "0 0" }]);
+  const still = element();
+  reduced = true;
+  enter(still);
+  reduced = false;
+  check("enter: instant with reduced motion", still.runs.length, 0);
+  const inside = element();
+  inside.parentElement = { closest: (sel) => (sel === ".hidden" ? {} : null) };
+  inside.classList.toggle = (name, on) => { if (on) inside.classList.add(name); else inside.classList.remove(name); };
+  unroll(inside, false);
+  check("unroll inside something hidden: set at once, no run", [inside.classList.contains("hidden"), inside.runs.length], [true, 0]);
+}
+
 if (problems.length) {
   console.error(problems.join("\n"));
   process.exit(1);

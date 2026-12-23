@@ -4,7 +4,7 @@ import { errMessageLogged } from "./errors.js";
 import { insertWinButtons, wireWinButtons } from "./winButtons.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { stripFormatExt } from "./exportName.js";
-import { glide } from "./motion.js";
+import { enter, glide } from "./motion.js";
 import { exportFormat, exportQuality, effectiveSize } from "./videoGraph.js";
 import { destPath, winPath, applyExportGate, syncExportQuality, updateExportNote, startExport, requestExportCancel, noteFfmpeg } from "./videoExport.js";
 import { loadRecording } from "./videoLoad.js";
@@ -41,7 +41,11 @@ $("ve-ffmpeg-get").addEventListener("click", async (e) => {
 });
 
 export function showPanel(id) {
-  for (const panel of document.querySelectorAll(".ve-panel")) panel.classList.toggle("hidden", panel.id !== id);
+  for (const panel of document.querySelectorAll(".ve-panel")) {
+    const arrives = panel.id === id && panel.classList.contains("hidden");
+    panel.classList.toggle("hidden", panel.id !== id);
+    if (arrives) enter(panel);
+  }
   for (const tab of document.querySelectorAll(".ve-tab")) {
     const active = tab.dataset.panel === id;
     tab.classList.toggle("active", active);
