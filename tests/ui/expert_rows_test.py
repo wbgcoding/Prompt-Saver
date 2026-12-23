@@ -1,6 +1,6 @@
 """Where an expert row sits: its tab, its group and how far it is indented.
 
-The menu contract (docs/DESIGN.md, "Expert menu") says a setting lives next to
+The expert menu contract says a setting lives next to
 the feature it tunes and steps in under the switch that unlocks it. This boots
 index.html in headless Chromium against the stub backend, opens the expert menu
 and, for every row in EXPECTED, finds it, reads its tab, its group title and its
