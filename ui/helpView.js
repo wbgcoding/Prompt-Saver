@@ -1,7 +1,7 @@
 // The help view: search, tabs, collapsed sections and deep links.
 import { HELP_CONTENT } from "./help.js";
 import { $, debounced, LANG, rememberOpener, t, txt } from "./core.js";
-import { glide } from "./motion.js";
+import { glide, unrollBox } from "./motion.js";
 import { HELP_SKETCHES } from "./helpSketches.js";
 
 // In-app documentation. EN + DE only (ui/help.js): every other language
@@ -214,7 +214,7 @@ export function renderHelp() {
         if (helpCollapsed.has(cat.title)) helpCollapsed.delete(cat.title);
         else helpCollapsed.add(cat.title);
       }
-      sec.classList.toggle("collapsed");
+      unrollBox(sec, () => sec.classList.toggle("collapsed"));
       titleSpan.setAttribute("aria-expanded", String(!sec.classList.contains("collapsed")));
     });
     sec.appendChild(head);

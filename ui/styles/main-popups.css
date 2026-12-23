@@ -445,9 +445,9 @@ body:not(.flag-archiveTag) #grid-batch-archive { display: none; }
 .modal-advanced-history-body { display: flex; flex-direction: column; gap: 4px; }
 /* Only the newest three versions show; the button reveals the rest, which then scroll inside
    the section (the button stays below the list, outside the scroll). */
-.modal-advanced-history-body:not(.hist-all) > .hist-older { display: none; }
+.modal-advanced-history-body:not(.hist-all):not(.unrolling) > .hist-older { display: none; }
 .modal-advanced-history-body.hist-all { max-height: min(50vh, 420px); overflow-y: auto; }
-.modal-advanced-history-body.hist-all > .hist-more { position: sticky; bottom: 0; background: var(--surface); box-shadow: 0 -6px 10px var(--surface); }
+.modal-advanced-history-body:is(.hist-all, .unrolling) > .hist-more { position: sticky; bottom: 0; background: var(--surface); box-shadow: 0 -6px 10px var(--surface); }
 .hist-more { align-self: flex-start; padding: 3px 10px; font-size: 0.85714286rem; }
 .tag-chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 /* Every unassigned tag, offered right in the editor so adding one is one click

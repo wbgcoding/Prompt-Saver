@@ -1,5 +1,6 @@
 // Editor wiring: the modal's event handlers and the window drag and drop.
 import { $, autoGrow, errToast, flag, inputEl, invoke, libraryEl, listen, modal, modalState, PDF_EXT, saveBtn, t, toast } from "./core.js";
+import { unroll, unrollBox } from "./motion.js";
 import { ROTATE_MAX_ENTRIES } from "./copyDefaults.js";
 import { EXPERT_DROPDOWNS } from "./expertMenuRegistry.js";
 import { bindHotkeyField, setPromptHotkey } from "./hotkeys.js";
@@ -149,7 +150,7 @@ export function bindEditor() {
   });
   modal.notesText.addEventListener("input", () => autoGrow(modal.notesText));
   modal.notesAdd.addEventListener("click", () => {
-    setNotesOpen(true);
+    unrollBox(modal.notesRow, () => setNotesOpen(true));
     modal.notesText.focus();
   });
   attachColorDot(modal.colorDot, modal.colorPopEl);
@@ -165,7 +166,7 @@ export function bindEditor() {
   $("modal-vars-link").addEventListener("click", () => {
     assignVarsRevealed(true);
     syncVarsUi(true, false);
-    modal.varsBody.classList.remove("hidden");
+    unroll(modal.varsBody, true);
     modal.varsHead.setAttribute("aria-expanded", "true");
     modal.textBar.classList.add("open");
     $("modal-var-name").focus();
@@ -213,7 +214,8 @@ export function bindEditor() {
   });
   // Variable helper collapsible (same convention as the notes row).
   modal.varsHead.addEventListener("click", () => {
-    const open = !modal.varsBody.classList.toggle("hidden");
+    const open = modal.varsBody.classList.contains("hidden");
+    unroll(modal.varsBody, open);
     modal.varsHead.setAttribute("aria-expanded", String(open));
     modal.textBar.classList.toggle("open", open);
   });
@@ -243,7 +245,9 @@ export function bindEditor() {
   });
   // Tags/hotkey/history collapsible, combined into one "Advanced options".
   modal.advancedHead.addEventListener("click", () => {
-    const open = !modal.advancedBody.classList.toggle("hidden");
+    const open = modal.advancedBody.classList.contains("hidden");
+    const unrolled = unroll(modal.advancedBody, open);
+    unrolled.then(scheduleFitText); // the dialog has its final height only now
     modal.advancedHead.setAttribute("aria-expanded", String(open));
     modal.advanced.classList.toggle("open", open);
     // In tall (text-edit) mode the textarea flex-grows and eats the height the open
@@ -258,9 +262,9 @@ export function bindEditor() {
       // row) come fully into view on small windows; scrollIntoView("nearest") only nudged the
       // visible head.
       const scroller = modal.advanced.closest(".modal");
-      if (scroller) requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (scroller) unrolled.then(() => requestAnimationFrame(() => requestAnimationFrame(() => {
         scroller.scrollTo({ top: scroller.scrollHeight, behavior: "smooth" });
-      }));
+      })));
     }
   });
 

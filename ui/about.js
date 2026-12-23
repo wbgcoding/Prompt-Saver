@@ -1,5 +1,6 @@
 // About and update dialog.
 import { $, LANG, appVersion, rememberOpener, errToast, invoke, listen, setStatusText, settings, t, toast } from "./core.js";
+import { unroll } from "./motion.js";
 
 export function bindAbout() {
   // About dialog: version + project page link.
@@ -13,7 +14,7 @@ export function bindAbout() {
   $("about-privacy").addEventListener("click", () => {
     const body = $("about-privacy-body");
     const open = body.classList.contains("hidden");
-    body.classList.toggle("hidden", !open);
+    unroll(body, open);
     $("about-privacy").setAttribute("aria-expanded", String(open));
   });
   $("about-privacy-link").addEventListener("click", () => invoke("open_repo", { page: "privacy" }).catch((e) => errToast(e)));
@@ -336,7 +337,7 @@ export function bindAbout() {
       toggle.addEventListener("click", () => {
         const open = toggle.getAttribute("aria-expanded") === "true";
         toggle.setAttribute("aria-expanded", String(!open));
-        body.classList.toggle("hidden", open);
+        unroll(body, !open);
       });
 
       row.append(toggle, body);
@@ -359,9 +360,9 @@ export function bindAbout() {
   $("about-licenses").addEventListener("click", async () => {
     const body = $("about-licenses-body");
     const open = body.classList.contains("hidden");
-    body.classList.toggle("hidden", !open);
     $("about-licenses").setAttribute("aria-expanded", String(open));
     aboutEl.querySelector(".about-box").classList.toggle("licenses-open", open);
+    unroll(body, open);
     if (!open) return;
     try {
       if (!thirdPartyCache) {

@@ -373,7 +373,7 @@
   padding: 0; border: 0; background: none; color: inherit; font: inherit;
   letter-spacing: inherit; text-transform: inherit; text-align: left; cursor: inherit;
 }
-.expert-group.collapsed > *:not(.expert-group-title) { display: none; }
+.expert-group.collapsed:not(.unrolling) > *:not(.expert-group-title) { display: none; }
 .expert-group-reset {
   display: flex;
   align-items: center;

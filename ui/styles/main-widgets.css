@@ -285,6 +285,18 @@ select.modal-input { padding-right: 30px; }
   line-height: 1.4;
 }
 
+/* Disclosure rows unroll their content. The conditions sit here because the window-wide stop
+   rules do not reach this pseudo-element. */
+@media (prefers-reduced-motion: no-preference) {
+  :is(.ffmpeg-error-details, .lang-error-details) { interpolate-size: allow-keywords; }
+  body:not(.noflag-animations) :is(.ffmpeg-error-details, .lang-error-details)::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition: block-size var(--motion-panel) var(--ease-out), content-visibility var(--motion-panel) allow-discrete;
+  }
+  body:not(.noflag-animations) :is(.ffmpeg-error-details, .lang-error-details)[open]::details-content { block-size: auto; }
+}
+
 /* The raw ffmpeg text behind a translated error message: closed by default,
    a person chasing a real bug opens it, everyone else never sees it. */
 .ffmpeg-error-details {

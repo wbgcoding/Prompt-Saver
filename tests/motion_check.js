@@ -1,5 +1,6 @@
-// The parts of ui/motion.js that need no browser: duration tokens, the gliding marker's
-// interruption, reduced motion, a hidden window and a missing element.
+// The parts of ui/motion.js that need no browser: duration tokens, the gliding marker's and the
+// unrolling panels' interruption, late content, reduced motion, a hidden window and a missing
+// element.
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 
@@ -48,7 +49,7 @@ globalThis.getComputedStyle = () => ({
   getPropertyValue: (k) => ({ "--motion-fast": "150ms", "--ease-move": "ease-in-out" })[k] || "",
 });
 
-const { motionOn, durationMs, between, glide } = await import(pathToFileURL(path.join(root, "motion.js")).href);
+const { motionOn, durationMs, between, glide, unroll, unrollBox } = await import(pathToFileURL(path.join(root, "motion.js")).href);
 
 const problems = [];
 const check = (label, actual, expected) => {
@@ -130,6 +131,127 @@ for (const [label, set, reset] of [
   rebuilt.pick(2);
   glide(rebuilt.bar, memory);
   check("a rebuilt strip glides from the old place", rebuilt.marker().runs[0].frames[0].transform, "translate(0px, 0px) scale(1, 1)");
+}
+
+// ---- unroll ----
+
+globalThis.MutationObserver = class {
+  static live = new Set();
+  constructor(run) { this.run = run; }
+  observe(target) { this.target = target; MutationObserver.live.add(this); }
+  disconnect() { MutationObserver.live.delete(this); }
+  takeRecords() {}
+};
+const mutate = (el) => [...MutationObserver.live].filter((o) => o.target === el).forEach((o) => o.run());
+
+// A panel 100px tall inside a flex column with an 8px gap.
+function panel({ hidden = false } = {}) {
+  const el = element();
+  const inline = {};
+  el.style = {
+    setProperty: (k, v) => { inline[k] = v; },
+    removeProperty: (k) => { delete inline[k]; },
+    getPropertyValue: (k) => inline[k] || "",
+    getPropertyPriority: () => "",
+  };
+  el.inline = inline;
+  el.natural = 100;
+  el.parentElement = { display: "flex", flexDirection: "column", rowGap: "8px" };
+  el.classList.toggle = (c, on = !el.classList.contains(c)) => (on ? el.classList.add(c) : el.classList.remove(c));
+  if (hidden) el.classList.add("hidden");
+  const painted = () => !el.classList.contains("hidden") || !!inline.display;
+  Object.defineProperties(el, {
+    offsetHeight: {
+      get() {
+        const run = el.runs.at(-1);
+        if (run?.playState !== "running") return painted() ? el.natural : 0;
+        const [a, b] = run.frames.map((f) => parseFloat(f.height));
+        return a + (b - a) * progress;
+      },
+    },
+    scrollHeight: { get: () => el.natural },
+    painted: { get: painted },
+  });
+  return el;
+}
+const zero = { paddingTop: "0px", paddingBottom: "0px", marginTop: "0px", marginBottom: "0px", borderTopWidth: "0px", borderBottomWidth: "0px" };
+globalThis.getComputedStyle = (el) => ({
+  ...zero,
+  display: el.display || (el.painted ? "block" : "none"),
+  flexDirection: el.flexDirection,
+  rowGap: el.rowGap,
+  overflowY: "visible",
+  getPropertyValue: (k) => ({ "--motion-panel": "220ms", "--ease-out": "ease-out", "--ease-in": "ease-in" })[k] || "",
+});
+const heights = (run) => run.frames.map((f) => f.height);
+const last = (el) => el.runs.at(-1);
+
+{
+  const el = panel({ hidden: true });
+  unroll(el, true);
+  check("open: the class goes at once", el.classList.contains("hidden"), false);
+  check("open: unrolls from nothing", heights(last(el)), ["0px", "100px"]);
+  check("open: the gap grows in with it", last(el).frames.map((f) => f.marginTop), ["-8px", "0px"]);
+  check("open: panel duration and curve", [last(el).options.duration, last(el).options.easing], [220, "ease-out"]);
+  check("open: nothing keeps the height after the run", last(el).options.fill, undefined);
+  check("open: clipped while it runs", el.inline.overflow, "clip");
+  last(el).onfinish();
+  check("open: no inline style is left", el.inline, {});
+
+  unroll(el, false);
+  check("close: the class is set at once", el.classList.contains("hidden"), true);
+  check("close: stays painted and out of reach", [el.inline.display, el.inert], ["block", true]);
+  check("close: rolls up", heights(last(el)), ["100px", "0px"]);
+  check("close: leaving curve", last(el).options.easing, "ease-in");
+
+  progress = 0.4;
+  const closing = last(el);
+  unroll(el, true);
+  check("interrupted: the old run is cancelled", closing.playState, "idle");
+  check("interrupted: carries on from the current height", heights(last(el)), ["60px", "100px"]);
+  check("interrupted: in reach again", [el.inline.display, !!el.inert], [undefined, false]);
+  unroll(el, false);
+  check("interrupted: and back", heights(last(el)), ["76px", "0px"]);
+  last(el).onfinish();
+  check("closed: gone", [el.painted, el.inline], [false, {}]);
+}
+
+{
+  const el = panel({ hidden: true });
+  unroll(el, true);
+  el.natural = 180;
+  progress = 0.5;
+  const before = el.runs.length;
+  mutate(el);
+  check("late content: the run is retargeted", [el.runs.length - before, heights(last(el))[1]], [1, "180px"]);
+  mutate(el);
+  check("late content: an unchanged size starts nothing", el.runs.length - before, 1);
+  last(el).onfinish();
+  check("late content: auto height afterwards", [el.inline, MutationObserver.live.size], [{}, 0]);
+}
+
+{
+  const el = panel();
+  el.natural = 200;
+  unrollBox(el, () => { el.natural = 40; });
+  check("shrinking box: keeps its content painted", el.classList.contains("unrolling"), true);
+  progress = 0;
+  last(el).onfinish();
+  check("shrinking box: marker removed", el.classList.contains("unrolling"), false);
+}
+
+for (const [label, set, reset] of [
+  ["reduced motion", () => { reduced = true; }, () => { reduced = false; }],
+  ["hidden window", () => { document.hidden = true; }, () => { document.hidden = false; }],
+  ["animations off", () => document.body.classList.add("noflag-animations"), () => document.body.classList.remove("noflag-animations")],
+]) {
+  const el = panel({ hidden: true });
+  set();
+  unroll(el, true);
+  unroll(el, false);
+  unrollBox(el, () => {});
+  check(`unroll, ${label}: instant`, [el.runs.length, el.classList.contains("hidden"), el.inline], [0, true, {}]);
+  reset();
 }
 
 if (problems.length) {

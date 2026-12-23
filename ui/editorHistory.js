@@ -1,5 +1,6 @@
 // Editor history: word diff and the version history panel.
 import { $, errToast, HISTORY_PREVIEW_LEN, invoke, LANG, modal, modalState, prompts, t, toast } from "./core.js";
+import { unroll, unrollBox } from "./motion.js";
 import { openMiniMenu, renderGrid } from "./views.js";
 import { focusTile } from "./copyFlow.js";
 import { invalidateLibrarySearch } from "./library.js";
@@ -103,10 +104,13 @@ export async function loadHistory(id) {
     const moreLabel = () => (extra === 1 ? t("historyShowMoreOne") : t("historyShowMore").replace("{n}", String(extra)));
     moreBtn.textContent = moreLabel();
     moreBtn.addEventListener("click", () => {
-      const showing = body.classList.toggle("hist-all");
+      const showing = !body.classList.contains("hist-all");
+      unrollBox(body, () => {
+        body.classList.toggle("hist-all", showing);
+        if (!showing) body.scrollTop = 0;
+      });
       moreBtn.setAttribute("aria-expanded", String(showing));
       moreBtn.textContent = showing ? t("historyShowLess") : moreLabel();
-      if (!showing) body.scrollTop = 0;
     });
   }
   list.forEach((v, idx) => {
@@ -275,8 +279,9 @@ export async function loadHistory(id) {
       }
     };
     const toggle = () => {
-      const open = !full.classList.toggle("hidden");
+      const open = full.classList.contains("hidden");
       if (open) buildFull();
+      unroll(full, open);
       expand.setAttribute("aria-expanded", String(open));
       row.classList.toggle("open", open);
     };

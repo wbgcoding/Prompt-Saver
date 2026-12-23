@@ -1,5 +1,6 @@
 // Statistics, duplicate finder, compare view, trash, error log.
 import { $, adoptRestored, assignLibraryTab, assignPrompts, assignSettings, errToast, EXPERT_ACTIONS, flag, hideToast, invoke, LANG, libraryEl, optFlag, prompts, rememberOpener, settings, settingsEl, stateFlag, t, toast, txt, undoToast, val } from "./core.js";
+import { unroll } from "./motion.js";
 import { renderExpert, showSettingsPage } from "./expertMenu.js";
 import { applyFlags, applyValues } from "./expertMenuRegistry.js";
 import { jumpToExpertSetting } from "./expertMenuControls.js";
@@ -35,7 +36,8 @@ export function collapsibleHead(labelText, contentEl, stateKey, defaultOpen = tr
   h.insertAdjacentHTML("beforeend", '<svg class="collapse-chevron" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg>');
   contentEl.classList.toggle("hidden", !open);
   h.addEventListener("click", () => {
-    const o = !contentEl.classList.toggle("hidden");
+    const o = contentEl.classList.contains("hidden");
+    unroll(contentEl, o);
     h.classList.toggle("open", o);
     saveUiState(stateKey, o);
   });

@@ -1,5 +1,6 @@
 // Backup dialog: storage and retention panels, restore and selective restore.
 import { $, armButton, DISARM_MS, PASSWORD_MIN_CHARS, disarmButton, EMPTY_VALUE, errText, errToast, flag, gateOpen, invoke, LANG, LOCK_SVG, optFlag, saveState, settings, settingsEl, t, toast, undoToast, val, withTaskbarBusy } from "./core.js";
+import { unroll } from "./motion.js";
 import { showSettingsPage } from "./expertMenu.js";
 import { applyFlags, applyValues } from "./expertMenuRegistry.js";
 import { rowResetBtn, syncRowReset, withTip } from "./expertMenuRows.js";
@@ -825,7 +826,11 @@ export async function renderBackupPanel(body) {
         count.tabIndex = 0;
         count.title = t("backupNamesToggle");
         count.setAttribute("aria-expanded", "false");
-        const toggle = () => count.setAttribute("aria-expanded", String(!namesBox.classList.toggle("hidden")));
+        const toggle = () => {
+          const open = namesBox.classList.contains("hidden");
+          unroll(namesBox, open);
+          count.setAttribute("aria-expanded", String(open));
+        };
         count.addEventListener("click", toggle);
         count.addEventListener("keydown", (e) => {
           if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); }

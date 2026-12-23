@@ -18,6 +18,112 @@ export function between(a, b, p) {
   return { x: at("x"), y: at("y"), w: at("w"), h: at("h") };
 }
 
+const runs = new WeakMap();
+const DONE = Promise.resolve();
+const SHUT = {
+  height: "0px", paddingTop: "0px", paddingBottom: "0px", marginTop: "0px", marginBottom: "0px",
+  borderTopWidth: "0px", borderBottomWidth: "0px",
+};
+
+// The element's box as it looks right now, a running animation included.
+function boxOf(el) {
+  const css = getComputedStyle(el);
+  const box = {};
+  for (const k of Object.keys(SHUT)) box[k] = k === "height" ? `${el.offsetHeight}px` : css[k];
+  return box;
+}
+
+// Nothing of the element left, including the gap a flex column puts beside it.
+function shutBox(el) {
+  const css = el.parentElement && getComputedStyle(el.parentElement);
+  const column = css && css.display.includes("flex") && css.flexDirection.startsWith("column");
+  const gap = column ? parseFloat(css.rowGap) || 0 : 0;
+  return { ...SHUT, marginTop: gap ? `${-gap}px` : "0px" };
+}
+
+// Inline overrides for the length of a run; the returned function puts the old ones back.
+function holdStyle(el, rules) {
+  const before = Object.keys(rules).map((k) => [k, el.style.getPropertyValue(k), el.style.getPropertyPriority(k)]);
+  for (const [k, v] of Object.entries(rules)) el.style.setProperty(k, v, "important");
+  return () => {
+    for (const [k, v, priority] of before) {
+      if (v) el.style.setProperty(k, v, priority);
+      else el.style.removeProperty(k);
+    }
+  };
+}
+
+// Ends a run and hands the element back to its stylesheet.
+function endRun(el) {
+  const run = runs.get(el);
+  if (!run) return;
+  runs.delete(el);
+  run.watch?.disconnect();
+  run.anim.cancel();
+  run.release();
+}
+
+// Resolves when the element has arrived; a run that was interrupted never resolves.
+function animateBox(el, from, to, release) {
+  const css = getComputedStyle(el);
+  const duration = durationMs(css.getPropertyValue("--motion-panel"));
+  if (!duration || Object.keys(from).every((k) => from[k] === to[k])) {
+    release();
+    return DONE;
+  }
+  const grows = parseFloat(to.height) >= parseFloat(from.height);
+  const content = el.scrollHeight;
+  // "clip" keeps focus() from scrolling a half open panel; a scroller keeps its position.
+  const unclip = holdStyle(el, {
+    overflow: css.overflowY === "visible" ? "clip" : "hidden",
+    "min-height": "0px",
+    "flex-shrink": "0",
+  });
+  const easing = css.getPropertyValue(grows ? "--ease-out" : "--ease-in").trim() || "ease";
+  const anim = el.animate([from, to], { duration, easing });
+  const run = { anim, release: () => { unclip(); release(); } };
+  runs.set(el, run);
+  return new Promise((resolve) => {
+    anim.onfinish = () => { endRun(el); resolve(); };
+    if (!grows || typeof MutationObserver !== "function") return;
+    // Content that arrives while the panel opens moves the goal: carry on from here.
+    run.watch = new MutationObserver(() => {
+      if (el.scrollHeight !== content) unrollBox(el, () => {}).then(resolve);
+    });
+    run.watch.observe(el, { childList: true, subtree: true, characterData: true });
+  });
+}
+
+// Opens or closes an element by unrolling its height. The class "hidden" stays the truth: it is
+// set at once, and a closing element is only kept painted, out of reach, until it has rolled up.
+export function unroll(el, open) {
+  const display = getComputedStyle(el).display;
+  const seen = display !== "none";
+  const from = seen ? boxOf(el) : shutBox(el);
+  endRun(el);
+  el.classList.toggle("hidden", !open);
+  if (!motionOn()) return DONE;
+  if (open) return animateBox(el, from, boxOf(el), () => {});
+  if (!seen) return DONE;
+  const show = holdStyle(el, { display });
+  const wasInert = el.inert;
+  el.inert = true;
+  return animateBox(el, from, shutBox(el), () => { show(); el.inert = wasInert; });
+}
+
+// For a change that makes a box taller or shorter (a collapsed group, "show more"): the height
+// unrolls from where it stands to where the change leaves it. While it shrinks the box carries
+// "unrolling", so the stylesheet can keep the leaving content painted.
+export function unrollBox(el, change) {
+  const from = boxOf(el);
+  endRun(el);
+  change();
+  if (!motionOn()) return DONE;
+  const to = boxOf(el);
+  if (parseFloat(to.height) < parseFloat(from.height)) el.classList.add("unrolling");
+  return animateBox(el, from, to, () => el.classList.remove("unrolling"));
+}
+
 const sameBox = (a, b) => !!a && !!b && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
 
 // One marker slides between the .active children of a strip of tabs or segments. It follows
