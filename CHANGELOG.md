@@ -16,6 +16,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 - **Easier to read in every color theme**: text on buttons, links, warnings and the favorite star now stands out clearly from its background, also with your own theme colors.
 - **One name per feature**: labels, messages and the help now call each feature by the same word everywhere, for example "Voice input", "Text recognition" and "Color picker".
+- **Smooth motion**: menus, dialogs, lists and tabs open, close and move smoothly instead of jumping. The "Animations" setting turns this off.
 
 ### Fixed
 
