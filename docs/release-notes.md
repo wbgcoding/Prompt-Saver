@@ -4,6 +4,10 @@
 
 - **MIT License**: Prompt Saver is now open source. You may use, change, share and sell it, as long as the license text stays with it.
 
+### Improved
+
+- **Easier to read in every color theme**: text on buttons, links, warnings and the favorite star now stands out clearly from its background, also with your own theme colors.
+
 ### Fixed
 
 - **Offline voice input** no longer types a phrase twice when you click or type in the field while its preview is shown, or when a cough or noise follows a sentence.
