@@ -1,6 +1,7 @@
 // Expert menu: the changed-row filter, palette, colour and hotkey rows and the category lookups.
 import { $, assignPrompts, assignSettings, COLORS, DEFAULT_COLORS, errToast, flagState, HEX_RE, ICON_UNDO, invoke, openColorPop, PALETTE_LEN, putIcon, settings, settingsEl, shipsOn, t, toast, val } from "./core.js";
 import { unrollBox } from "./motion.js";
+import { holdScroll } from "./expertColumns.js";
 import { EXPERT_SELECTS, EXPERT_TABS, EXPERT_VALUES, groupFlags, SETTINGS_AREA_LABEL } from "./expertConfig.js";
 import { renderGrid, renderViews } from "./views.js";
 import { loadPalette, refreshColorUI } from "./theme.js";
@@ -288,11 +289,9 @@ export function toggleExpertGroup(title, sec, fill) {
     sec.classList.toggle("collapsed", collapsed);
     if (!collapsed) fill?.(); // custom panels fill on first open
   };
-  // Cards in CSS columns hop between columns while one changes height, so only a single
-  // column of cards unrolls.
-  const cards = [...(sec.parentElement?.children || [])];
-  if (cards.every((c) => c.offsetLeft === sec.offsetLeft)) unrollBox(sec, fold);
-  else fold();
+  const stack = sec.closest(".expert-masonry");
+  if (stack) holdScroll(stack);
+  unrollBox(sec, fold);
 }
 
 // A hotkey-capture row for the expert menu itself (click the input, press a combo, like every

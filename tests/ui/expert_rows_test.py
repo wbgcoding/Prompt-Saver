@@ -253,7 +253,7 @@ LAYOUT_PROBE = """
     const tabBarEl = document.querySelector('#expert-tabs-bar .expert-tabs');
     if (__WIDE__ && tabBarEl.scrollWidth > tabBarEl.clientWidth) errs.push('wide window: a tab is clipped');
     const modal = document.querySelector('#settings .modal');
-    const groups = [...document.querySelectorAll('#expert-flags .expert-masonry > .expert-group')];
+    const groups = [...document.querySelectorAll('#expert-flags .expert-masonry .expert-column > .expert-group')];
     if (groups.length < 2) errs.push('fewer than two groups in the first tab');
     else {
       const lefts = new Set(groups.map((g) => Math.round(g.getBoundingClientRect().left)));

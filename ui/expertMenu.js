@@ -2,6 +2,7 @@
 import { $, armButton, COLORS, debounced, DEFAULT_COLORS, demoActive, DISARM_MS, disarmButton, errToast, EXPERT_ACTIONS, flag, gateOpen, ICON_UNDO, invoke, putIcon, settings, settingsEl, shipsOn, showActiveTab, syncEdgeFade, t, toast } from "./core.js";
 import { EXPERT_SELECTS, EXPERT_TABS, EXPERT_VALUES, FLAG_GATES, flagLabelKey, groupFlags } from "./expertConfig.js";
 import { glide } from "./motion.js";
+import { dealColumns, watchColumns } from "./expertColumns.js";
 import { confirmDialog } from "./dialog.js";
 import { renderGrid, renderViews } from "./views.js";
 import { fitAllTiles } from "./tiles.js";
@@ -145,8 +146,8 @@ export function renderExpert() {
   }
   const tabs = globalView ? EXPERT_TABS : [EXPERT_TABS[expertTab]];
   const collapsed = expertCollapsedSet();
-  // Cards flow down CSS columns inside this auto-height wrapper, so a short card never
-  // leaves a hole under it; the box itself stays the one scroll container.
+  // The cards are dealt into columns inside this auto-height wrapper once they are all built;
+  // the box itself stays the one scroll container.
   const stack = document.createElement("div");
   stack.className = "expert-masonry";
   box.appendChild(stack);
@@ -303,7 +304,8 @@ export function renderExpert() {
     empty.textContent = t(!searching && expertOnlyChanged ? "expertNothingChanged" : searching ? "expertSearchNoHits" : "libraryNoResults");
     box.appendChild(empty);
   }
-  if (!stack.firstChild) stack.remove();
+  if (stack.firstChild) dealColumns(stack);
+  else stack.remove();
   for (const b of box.querySelectorAll('button[data-action="ffmpeg-download"]')) adoptFfmpegButton(b);
   restoreExpertFocus(box, tabBar, keepFocus);
   box.scrollTop = keepScroll;
@@ -463,6 +465,7 @@ export function showSettingsPage(name) {
 }
 
 export function bindExpertMenu() {
+  watchColumns($("expert-flags"));
   $("expert-open").addEventListener("click", () => {
     assignExpertQuery("");
     $("expert-search").value = "";

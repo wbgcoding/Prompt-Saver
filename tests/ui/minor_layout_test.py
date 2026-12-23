@@ -313,9 +313,10 @@ TAG_MANAGER = """
 </script>
 """
 
-# Expert menu cards: the cards flow down CSS columns (two at the default window, one at the
+# Expert menu cards: the cards sit in columns (two at the default window, one at the
 # 680 px minimum), each group renders as a card, and no column holds a gap taller than the
-# 14 px card spacing.
+# 14 px card spacing. Closing or opening a group moves no card to another column and leaves
+# the clicked heading where it is; another column count keeps the reading order and the focus.
 EXPERT_CARDS = """
 <script>
 (async () => {""" + COMMON + """
@@ -326,7 +327,7 @@ EXPERT_CARDS = """
     const flags = $('expert-flags');
     const stack = flags.querySelector('.expert-masonry');
     if (!stack) errs.push('cards: no .expert-masonry wrapper');
-    const groups = [...flags.querySelectorAll('.expert-masonry > .expert-group')];
+    const groups = [...flags.querySelectorAll('.expert-masonry .expert-column > .expert-group')];
     const tracks = new Set(groups.map((x) => Math.round(x.getBoundingClientRect().left))).size;
     if (tracks !== __TRACKS__) errs.push('cards: ' + tracks + ' columns at ' + innerWidth + 'px, expected __TRACKS__');
     const g = groups[0];
@@ -350,6 +351,38 @@ EXPERT_CARDS = """
         }
       }
       info.push('cards columns=' + tracks);
+      const cards = () => [...flags.querySelectorAll('.expert-masonry .expert-column > .expert-group')];
+      const titles = () => cards().map((x) => x.querySelector('.expert-group-title').textContent);
+      const places = () => cards().map((x) => Math.round(x.getBoundingClientRect().left)).join(',');
+      // The last card with another one above it in the same column, so a wrong deal would show.
+      const under = groups.filter((x) => x.previousElementSibling);
+      const head = (under[under.length - 1] || g).querySelector('.expert-group-title');
+      head.scrollIntoView({ block: 'center' });
+      await sleep(100);
+      for (const step of ['closing', 'opening']) {
+        const was = places();
+        const y = Math.round(head.getBoundingClientRect().top);
+        const state = () => 'list ' + flags.scrollTop + '/' + flags.scrollHeight + '/' + flags.clientHeight + ', dialog ' + flags.closest('.modal').scrollTop;
+        const before = state();
+        const height = head.parentElement.offsetHeight;
+        head.querySelector('button').click();
+        await sleep(600);
+        if (head.parentElement.offsetHeight === height) errs.push('cards: ' + step + ' a group changed no height');
+        if (places() !== was) errs.push('cards: ' + step + ' a group moved a card from ' + was + ' to ' + places());
+        const moved = Math.round(head.getBoundingClientRect().top) - y;
+        if (moved) errs.push('cards: ' + step + ' a group moved its heading by ' + moved + 'px (' + before + ' -> ' + state() + ')');
+      }
+      const order = titles().join('|');
+      const button = head.querySelector('button');
+      button.focus({ preventScroll: true });
+      flags.style.width = '420px';
+      await sleep(300);
+      if (new Set(places().split(',')).size !== 1) errs.push('cards: a narrow box keeps several columns');
+      if (titles().join('|') !== order) errs.push('cards: another column count changed the reading order');
+      if (document.activeElement !== button) errs.push('cards: another column count lost the focus');
+      flags.style.width = '';
+      await sleep(300);
+      if (new Set(places().split(',')).size !== __TRACKS__) errs.push('cards: the columns did not come back');
     }
   } catch (e) { errs.push('probe: ' + e.message); }
   finish();
