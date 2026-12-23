@@ -531,7 +531,7 @@ SECTION = """\
           out.errors.push('698: the last tile menu entry is ' + (lastBtn ? lastBtn.dataset.act : 'none') + ', expected delete');
         } else {
           const ref = document.createElement('span');
-          ref.style.color = 'var(--danger)';
+          ref.style.color = 'var(--danger-text)';
           document.body.appendChild(ref);
           const want = getComputedStyle(ref).color;
           ref.remove();

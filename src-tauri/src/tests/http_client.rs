@@ -58,8 +58,18 @@ fn both_agents_only_speak_https() {
 #[test]
 fn both_agents_bring_their_own_crypto_provider() {
     for agent in [download_agent(), request_agent()] {
-        let (url, _rx) = serve_once("200 OK", b"x".to_vec());
-        let err = agent.get(url.replace("http://", "https://")).call().expect_err("no TLS there");
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
+        let port = listener.local_addr().expect("addr").port();
+        let server = std::thread::spawn(move || {
+            let (mut conn, _) = listener.accept().expect("accept");
+            let mut hello = [0u8; 1024];
+            let read = conn.read(&mut hello).expect("read");
+            conn.write_all(b"HTTP/1.1 400 Bad Request\r\n\r\n").expect("write");
+            (read, hello[0])
+        });
+        let err = agent.get(format!("https://127.0.0.1:{port}/")).call().expect_err("no TLS there");
+        let (read, first) = server.join().expect("server");
+        assert!(read > 0 && first == 0x16, "the client must have sent a TLS handshake");
         let text = format!("{err:?}").to_ascii_lowercase();
         assert!(!text.contains("provider"), "{text}");
     }

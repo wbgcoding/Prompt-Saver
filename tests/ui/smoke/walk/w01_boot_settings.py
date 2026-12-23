@@ -288,7 +288,7 @@ SECTION = """\
           await sleep(100);
         }
         // 186: the four new help sections actually render, each on its own tab pass.
-        for (const title of ['Introduction tour', 'Screenshot editor', 'Text recognition', 'Language packs']) {
+        for (const title of ['Introduction tour', 'Screenshot editor', 'Text recognition (OCR)', 'Language packs']) {
           if (!seenTitles.has(title)) out.errors.push('186: help category "' + title + '" never rendered');
         }
         if (totalGroups < 15) {

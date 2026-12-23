@@ -199,6 +199,9 @@ pub(crate) fn download_agent() -> ureq::Agent {
 }
 
 // The TLS setup of every HTTP client: ring does the cryptography, as everywhere else in the app.
+// rustls marks ring as deprecated only for its missing post-quantum key exchange. The downloads
+// are public files, so the app stays with one crypto library.
+#[allow(deprecated)]
 pub(crate) fn http_tls() -> ureq::tls::TlsConfig {
     ureq::tls::TlsConfig::builder()
         .unversioned_rustls_crypto_provider(std::sync::Arc::new(rustls::crypto::ring::default_provider()))

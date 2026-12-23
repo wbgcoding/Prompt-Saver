@@ -191,7 +191,7 @@ SECTION = """\
         }
         // 725: red at rest, and the last button of the page.
         const probe725 = document.createElement('span');
-        probe725.style.color = 'var(--danger)';
+        probe725.style.color = 'var(--danger-text)';
         document.body.appendChild(probe725);
         const danger725 = getComputedStyle(probe725).color;
         probe725.remove();

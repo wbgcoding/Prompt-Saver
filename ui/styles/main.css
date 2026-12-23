@@ -211,6 +211,8 @@ html, body {
    corners a little softer than the Windows default; the transparent corner triangles
    fall outside the radius. Square again while maximized. */
 html { background: transparent; }
+/* The browser default is one fixed grey, too faint on every dark surface. */
+::placeholder { color: var(--muted); opacity: 1; }
 body {
   display: flex;
   flex-direction: column;
