@@ -174,8 +174,23 @@ input[type="checkbox"]:not(.switch) { accent-color: var(--accent); }
   padding: 12px 0;
   background: rgba(0, 0, 0, var(--overlay-dim, 0.4));
   z-index: 50;
-  animation: fade-in var(--transition);
+  transition: opacity var(--motion-panel) var(--ease-out), display var(--motion-panel) allow-discrete;
 }
+/* A closing dialog stays rendered, but out of reach, while it returns to its trigger. */
+.overlay.hidden { opacity: 0; transition-duration: var(--motion-fast); transition-timing-function: var(--ease-in); interactivity: inert; }
+.overlay.hidden, .overlay.hidden * { pointer-events: none !important; }
+.overlay > .modal {
+  transition: transform var(--motion-panel) var(--ease-out);
+  transform-origin: var(--origin-x, 50%) var(--origin-y, 50%);
+}
+.overlay.hidden > .modal { transform: scale(0.96); transition-duration: var(--motion-fast); transition-timing-function: var(--ease-in); }
+@starting-style {
+  .overlay:not(.hidden) { opacity: 0; }
+  .overlay:not(.hidden) > .modal { transform: scale(0.96); }
+}
+/* Instant: the search is opened by hotkey many times a day, the tour places its own bubble, and
+   a closing screenshot editor must not linger into the next capture. */
+.gs-overlay, .gs-overlay > .modal, .tour-layer, .snip-edit.hidden, .snip-edit.hidden > .modal { transition: none; }
 /* Edit dialog stacks above the prompt library. */
 #modal.overlay { z-index: 55; }
 /* Feature modals opened from inside settings/expert must sit ABOVE the settings
@@ -232,7 +247,6 @@ body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal).over
   border: 1px solid var(--border);
   border-radius: var(--modal-radius, 14px);
   box-shadow: var(--shadow);
-  animation: pop-in var(--transition);
 }
 /* Compact popups (e.g. the view name dialog). */
 .modal-narrow { width: min(27.1428571rem, 92vw); }

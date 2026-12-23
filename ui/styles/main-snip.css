@@ -344,12 +344,6 @@
   transition: none !important;
   animation: none !important;
 }
-/* Exception: keep the one-shot dialog open animations DEFINED in both toggle states.
-   Their `animation` property must not change when the flag flips, or the browser
-   replays pop-in/fade-in on an already-open dialog (looks like it reopens). Reduced
-   motion still nixes them via the media query below. */
-.noflag-animations .overlay { animation: fade-in var(--transition) !important; }
-.noflag-animations .modal { animation: pop-in var(--transition) !important; }
 
 /* Expert menu: grouped sections + numeric value sliders. */
 .expert-group { display: flex; flex-direction: column; gap: 8px; }

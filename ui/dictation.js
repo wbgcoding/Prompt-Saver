@@ -911,7 +911,7 @@ export function hideVoiceDot() {
 // visible field (the hotkey buffer), or the spot scrolled out of it.
 export function placeVoiceDot() {
   const el = voiceTargetEl;
-  if (voiceDotGrabbing() || !el || !el.isConnected || el.classList.contains("hidden") || !el.getClientRects().length) { hideVoiceDot(); return; }
+  if (voiceDotGrabbing() || !el || !el.isConnected || el.closest(".hidden") || !el.getClientRects().length) { hideVoiceDot(); return; }
   const box = el.getBoundingClientRect();
   const pt = caretPoint(el, voiceLandingIndex(el));
   const x = box.left + el.clientLeft + pt.x - el.scrollLeft;
@@ -977,7 +977,7 @@ export function hideVoiceLoad() {
 // Nothing shows for a field that is not on screen (the hotkey buffer) or during a desktop grab.
 export function placeVoiceLoad() {
   const el = voiceTargetEl;
-  if (voiceLoadPct === null || voiceDotGrabbing() || !el || !el.isConnected || el.classList.contains("hidden") || !el.getClientRects().length) {
+  if (voiceLoadPct === null || voiceDotGrabbing() || !el || !el.isConnected || el.closest(".hidden") || !el.getClientRects().length) {
     if (voiceLoadEl) voiceLoadEl.remove();
     voiceLoadEl = null;
     return;

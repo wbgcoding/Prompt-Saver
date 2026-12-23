@@ -162,7 +162,7 @@ window.__CONTRAST_RING_TOKENS__ = %(ring_tokens_json)s;
     if (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity) === 0) return false;
     // Opacity compounds through ancestors but getComputedStyle only ever
     // reports an element's OWN local value -- an .overlay stuck on its
-    // opening `animation: fade-in` keyframe (a real headless-Chromium
+    // opening fade (a real headless-Chromium
     // quirk, not a product defect: the compositor-driven animation can
     // fail to progress past frame zero without a focused, painting window)
     // makes every element inside it invisible while each of THEM still
@@ -325,7 +325,7 @@ window.__CONTRAST_RING_TOKENS__ = %(ring_tokens_json)s;
       for (const [k, v] of Object.entries(vars)) style.setProperty('--' + k, v);
     };
 
-    // Force every CSS animation (the shared `.overlay { animation: fade-in }`
+    // Force every CSS animation (the dialog fade
     // among them) straight to its end state -- a headless, unfocused window
     // can otherwise leave a just-opened dialog's compositor-driven opacity
     // animation parked on its own opening keyframe indefinitely, which is a

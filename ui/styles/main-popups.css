@@ -107,7 +107,18 @@
   box-shadow: var(--shadow);
   display: flex;
   flex-direction: column;
-  animation: pop-in var(--transition);
+}
+/* Popovers and menus grow out of what opened them and return there. Closing keeps the element
+   rendered, but out of reach, for the length of the exit: no timer and no event decides when it goes. */
+.ctx, .pop-motion {
+  transition: opacity var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out),
+    display var(--motion-fast) allow-discrete;
+  transform-origin: var(--origin-x, 50%) var(--origin-y, 0%);
+}
+.ctx.hidden, .pop-motion.hidden { opacity: 0; transform: scale(0.96); transition-timing-function: var(--ease-in); interactivity: inert; }
+.ctx.hidden, .ctx.hidden *, .pop-motion.hidden, .pop-motion.hidden * { pointer-events: none !important; }
+@starting-style {
+  .ctx:not(.hidden), .pop-motion:not(.hidden) { opacity: 0; transform: scale(0.96); }
 }
 /* The tile menu opens over an open folder (a .ctx at 70 too, appended later), so it sits one
    layer higher or it would show behind the folder it was opened from. */
@@ -696,8 +707,8 @@ button.tag-chip:hover { border-color: var(--accent); }
 
 .hidden { display: none !important; }
 
-@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes pop-in { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: scale(1); } }
+/* Set while the window is hidden (popover.js). */
+.motion-off *, .motion-off *::before, .motion-off *::after { transition: none !important; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
