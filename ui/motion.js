@@ -124,6 +124,43 @@ export function unrollBox(el, change) {
   return animateBox(el, from, to, () => el.classList.remove("unrolling"));
 }
 
+const MARKS = {
+  check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 16.2 4.8 12l-1.9 1.9L9 20 21.1 7.9 19.2 6Z"/></svg>',
+};
+const covers = new WeakMap();
+
+// Marks what was just copied. In a text bubble the mark leads the words and goes when they do.
+// With "hold" it stands in for an icon for that many milliseconds; the icon keeps its box, so
+// nothing around it moves.
+export function swapIcon(el, name, hold = 0) {
+  if (!el || !MARKS[name]) return;
+  const mark = document.createElement("span");
+  mark.className = hold ? `swap-${name} over` : `swap-${name}`;
+  mark.setAttribute("aria-hidden", "true");
+  mark.innerHTML = MARKS[name];
+  if (!hold) {
+    el.insertBefore(mark, el.firstChild);
+    return;
+  }
+  covers.get(el)?.();
+  const host = el.parentElement;
+  if (!host || !el.offsetWidth) return;
+  host.classList.add("swap-host"); // before measuring: it makes the host the offset parent
+  mark.style.left = `${el.offsetLeft + el.offsetWidth / 2}px`;
+  mark.style.top = `${el.offsetTop + el.offsetHeight / 2}px`;
+  host.appendChild(mark);
+  el.classList.add("swapped");
+  const end = () => {
+    clearTimeout(timer);
+    covers.delete(el);
+    mark.remove();
+    el.classList.remove("swapped");
+    host.classList.remove("swap-host");
+  };
+  const timer = setTimeout(end, hold);
+  covers.set(el, end);
+}
+
 const sameBox = (a, b) => !!a && !!b && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
 
 // One marker slides between the .active children of a strip of tabs or segments. It follows

@@ -1,6 +1,6 @@
 // Copying a library prompt: the vault gate, variables, rotation, the toast.
-import { CLIPBOARD_BUSY, copyTextChecked } from "./floatShared.js";
-import { LANG, errToast, flag, invoke, prompts, t, toast } from "./core.js";
+import { CLIPBOARD_BUSY, COPIED_MS, copyTextChecked } from "./floatShared.js";
+import { $, LANG, errToast, flag, invoke, prompts, t, toast } from "./core.js";
 import { anyEntryHasVars, dialogTokens, peekRotatedText, resolveVars, resolveVarsList, varTokens } from "./promptVars.js";
 import { autoPasteDouble, autoPasteNow } from "./tiles.js";
 import { copyOnCooldown, peekResolveCommit, recordCopy } from "./copyFlow.js";
@@ -8,6 +8,7 @@ import { ensureSecretVaultUnlocked } from "./editor.js";
 import { recordToolUsage } from "./management.js";
 import { renderGrid } from "./views.js";
 import { hideLibrary } from "./libraryList.js";
+import { swapIcon } from "./motion.js";
 
 // Copy a prompt, filling {?variables} first when applicable: reserved names resolve
 // silently, the rest go through the dialog. Returns false if the copy failed or the user
@@ -97,6 +98,16 @@ export function toastCopied(p, text) {
   toast(n > 0 ? t("copiedChars").replace("{n}", n.toLocaleString(LANG)) : t("copied"));
 }
 
+// The row of the last copy shows a check for a moment. A copy re-renders the list (usage counts
+// change), so the list asks again after building its rows.
+let justCopied = null; // { id, until }
+export function showRowCheck() {
+  const left = justCopied ? justCopied.until - performance.now() : 0;
+  if (left <= 0) return;
+  const row = $("library-list").querySelector(`:scope > .lib-item[data-id="${CSS.escape(justCopied.id)}"]`);
+  swapIcon(row?.querySelector(":scope > .lib-body")?.previousElementSibling, "check", left);
+}
+
 export async function libraryCopy(p) {
   // Prompts that still need input skip the double-click shortcut: they must reach the dialog
   // (copyResolved) so variables are asked before copy and auto-paste.
@@ -106,5 +117,7 @@ export async function libraryCopy(p) {
   if (!(await copyResolved(p, copied))) return;
   recordCopy(p.id);
   toastCopied(p, copied.text);
-  if (flag("closeAfterCopy")) hideLibrary();
+  if (flag("closeAfterCopy")) { hideLibrary(); return; }
+  justCopied = { id: p.id, until: performance.now() + COPIED_MS };
+  showRowCheck();
 }

@@ -13,7 +13,7 @@ import { _libObs, assignActiveVidObs, assignGridDirty, assignLibDisplayOrder, as
 import { LIB_HIT_PAGE, archiveHidden, archiveTagName, invalidateLibrarySearch, isArchived, libMatches, libScoreCache, libraryHitsPartial, libraryMatchCount, libraryRowScore, loadMoreSearchHits, markHits, prepareIndexedSearch } from "./librarySearch.js";
 import { fillLibraryType } from "./libraryFilters.js";
 import { libLabel, makeVideoObserver, maybeBackfillMediaMeta, mediaThumb, mediaTipLine, thumbEl } from "./libraryThumbs.js";
-import { libraryCopy } from "./libraryCopy.js";
+import { libraryCopy, showRowCheck } from "./libraryCopy.js";
 import { syncLibraryCols } from "./libraryBind.js";
 import { toggleFavoritePrompt, toggleLibSelect, trashPromptWithUndo } from "./libraryBatch.js";
 
@@ -226,6 +226,7 @@ function appendLibRows() {
   }
   assignLibShown(end);
   list.appendChild(frag);
+  showRowCheck();
   if (libShown >= libItems.length && !libraryHitsPartial()) return;
   const more = document.createElement("div");
   more.className = "lib-more";

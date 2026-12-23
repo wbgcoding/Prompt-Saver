@@ -5,6 +5,7 @@ import { mediaKind, buildMediaBar, applyVideoPrefs, setMediaDefaults } from "./m
 // Custom themes: shared with the folder window (floattheme.js).
 import { applyFloatTheme, inkForColor, onInkChange } from "./floattheme.js";
 import { APP_NAME } from "./brand.js";
+import { swapIcon } from "./motion.js";
 import { LANGS, compactTexts } from "./i18n.js";
 import { DRAG_THRESHOLD_DEFAULT, loadDblClickMs } from "./copyDefaults.js";
 import { COPIED_MS, RING_MIN, RING_MAX, dragOutModKey, resolveLang, fileUri, playCopySound, applyCopySizeLevel, markSelectedSize, readCopyPrefs, copyGate, needsMainWindowCopy, pasteFailText, refreshParkedBadge, rotateBadgeLabel } from "./floatShared.js";
@@ -282,6 +283,7 @@ function applyPrefs(s) {
   globalFontKey = s.tile_font || "system";
   copySizeLevel = s.ui_texts?.copySizeLevel;
   copyPrefs = readCopyPrefs(s);
+  document.body.classList.toggle("noflag-animations", s.ui_flags?.animations === false);
   dragOutOn = s.ui_flags?.dragOut === true;
   dragOutMod = dragOutModKey(s.ui_texts?.dragOutModifier);
   foldersOn = s.ui_flags?.folders !== false; // default ON, mirrors folders_on() in floating.rs
@@ -578,6 +580,7 @@ function showCopied(notice) {
   // announce a second copy in a row.
   fb.textContent = "";
   fb.textContent = notice || copiedText;
+  if (!notice) swapIcon(fb, "check");
   fitText(fb, pill.clientWidth - 10, pill.clientHeight - 6, 120);
   applyCopySizeLevel(fb, copySizeLevel);
   pill.classList.add("copied");

@@ -576,6 +576,19 @@ body.menu-open .pill { flex: 0 0 auto; }
   transition: opacity var(--transition);
 }
 .folder-member.copied .member-ok { opacity: 1; }
+/* The check leads the words on a pill; on a small folder member it sits above them. */
+.swap-check {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: 0.25em;
+  vertical-align: -0.15em;
+  animation: swap-check var(--motion-fast) var(--ease-out);
+}
+.swap-check svg { display: block; width: 100%; height: 100%; }
+.member-ok { flex-direction: column; }
+.member-ok .swap-check { flex: 0 0 auto; margin-right: 0; }
+@keyframes swap-check { from { opacity: 0; scale: 0.4; } }
 
 /* Rotating-prompt "next entry" badge: small dot in the corner, independent of the
    pill/theme colour so it reads the same in every theme; shared by the pill
@@ -991,6 +1004,10 @@ body.tray-menu-body {
   background: var(--menu-line);
 }
 
+/* The animation switch of the expert menu. */
+.noflag-animations *,
+.noflag-animations *::before,
+.noflag-animations *::after { transition: none !important; animation: none !important; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

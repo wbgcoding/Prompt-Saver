@@ -6,6 +6,7 @@ import { fitText, fontStack } from "./fonts.js";
 import { applyFloatTheme, inkForColor, onInkChange } from "./floattheme.js";
 import { mediaKind } from "./media.js";
 import { APP_NAME } from "./brand.js";
+import { swapIcon } from "./motion.js";
 import { LANGS, compactTexts } from "./i18n.js";
 import { DRAG_THRESHOLD_DEFAULT, loadDblClickMs } from "./copyDefaults.js";
 import { blockNativeContextMenu, COPIED_MS, RING_MIN, RING_MAX, dragOutModKey, FOLDER_SVG, resolveLang, fileUri, playCopySound, markSelectedSize, rotateBadgeLabel, readCopyPrefs, copyGate, needsMainWindowCopy, pasteFailText, refreshParkedBadge, serialInvoke } from "./floatShared.js";
@@ -333,12 +334,16 @@ function flash(id, notice) {
   const tile = gridEl.querySelector(`.folder-member[data-id="${CSS.escape(id)}"]`);
   const ok = tile && tile.querySelector(".member-ok");
   if (tile) {
-    if (notice && ok) ok.textContent = notice;
+    if (ok) {
+      ok.textContent = notice || TXT.copied;
+      if (!notice) swapIcon(ok, "check");
+    }
     tile.classList.add("copied");
     clearTimeout(flashTimers.get(id));
     flashTimers.set(id, setTimeout(() => {
       tile.classList.remove("copied");
-      if (ok) ok.textContent = TXT.copied;
+      // Only a notice is taken back at once; the check fades out with its words.
+      if (ok && notice) ok.textContent = TXT.copied;
     }, COPIED_MS));
   }
   if (copyPrefs.copySoundOn) playCopySound(copyPrefs.copySoundVolume);
@@ -446,6 +451,7 @@ function applyPrefs(s) {
   rotateBadgeOn = s.ui_flags?.rotateBadge !== false && s.ui_flags?.rotatingPrompts !== false;
   // The folder animation reuses the global animation setting.
   animMs = s.ui_flags?.animations === false ? 0 : 150;
+  document.body.classList.toggle("noflag-animations", !animMs);
   document.documentElement.style.setProperty("--transition", `${animMs}ms cubic-bezier(0.4, 0, 0.2, 1)`);
   const op = Number(s.ui_values?.floatOpacity);
   iconEl.style.opacity = Number.isFinite(op) ? `${Math.max(0.2, op / 100)}` : "";

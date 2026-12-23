@@ -1,6 +1,6 @@
 // The parts of ui/motion.js that need no browser: duration tokens, the gliding marker's and the
-// unrolling panels' interruption, late content, reduced motion, a hidden window and a missing
-// element.
+// unrolling panels' interruption, late content, reduced motion, a hidden window a missing
+// element and the copy check.
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 
@@ -252,6 +252,44 @@ for (const [label, set, reset] of [
   unrollBox(el, () => {});
   check(`unroll, ${label}: instant`, [el.runs.length, el.classList.contains("hidden"), el.inline], [0, true, {}]);
   reset();
+}
+
+// ---- swapIcon ----
+
+{
+  const { swapIcon } = await import(pathToFileURL(path.join(root, "motion.js")).href);
+  const node = () => {
+    const el = element();
+    el.insertBefore = function (child) { child.parent = this; this.children.unshift(child); };
+    return el;
+  };
+  globalThis.document.createElement = node;
+  const bubble = node();
+  swapIcon(bubble, "check");
+  check("bubble: the check leads", [bubble.children[0].className, bubble.classList.contains("swapped")], ["swap-check", false]);
+
+  const timers = new Map();
+  let next = 0;
+  const realSet = globalThis.setTimeout;
+  const realClear = globalThis.clearTimeout;
+  globalThis.setTimeout = (run, ms) => { timers.set(++next, { run, ms }); return next; };
+  globalThis.clearTimeout = (id) => timers.delete(id);
+  const row = node();
+  const icon = node();
+  Object.assign(icon, { offsetLeft: 10, offsetTop: 6, offsetWidth: 30, offsetHeight: 30, parentElement: row });
+  swapIcon(icon, "check", 900);
+  check("icon: covered in place", [row.children[0].style.left, row.children[0].style.top], ["25px", "21px"]);
+  check("icon: hidden, box kept", [icon.classList.contains("swapped"), row.classList.contains("swap-host")], [true, true]);
+  swapIcon(icon, "check", 500);
+  check("icon: a second copy restarts", [row.children.length, [...timers.values()].map((t) => t.ms)], [1, [500]]);
+  [...timers.values()][0].run();
+  check("icon: comes back", [row.children.length, icon.classList.contains("swapped"), row.classList.contains("swap-host")], [0, false, false]);
+  icon.offsetWidth = 0;
+  swapIcon(icon, "check", 900);
+  swapIcon(null, "check", 900);
+  check("unshown or missing icon: nothing", [row.children.length, icon.classList.contains("swapped")], [0, false]);
+  globalThis.setTimeout = realSet;
+  globalThis.clearTimeout = realClear;
 }
 
 if (problems.length) {

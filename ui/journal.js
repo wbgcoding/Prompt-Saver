@@ -1,7 +1,8 @@
 // The copy history and the clipboard inbox.
-import { copyTextChecked } from "./floatShared.js";
+import { COPIED_MS, copyTextChecked } from "./floatShared.js";
 import { $, assignLibraryTab, assignSettings, debounced, errToast, errUndoToast, flag, ICON_ADD_SQUARE, ICON_EDIT, ICON_TRASH, invoke, journalThumbCache, LANG, libraryEl, libraryTab, listen, makeKeyboardActivatable, optFlag, prompts, putIcon, settings, t, toast, undoToast, val } from "./core.js";
 import { confirmDialog } from "./dialog.js";
+import { swapIcon } from "./motion.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { _journalObs, assignActiveVidObs, assignJournalObs, copyResolved, hideLibrary, lastEdited, libLabel, libSelectMode, makeVideoObserver, maybeBackfillMediaMeta, mediaThumb, mediaTipLine, paintTypeChips, promptType, renderLibrary, setLibSelectMode, thumbEl, toastCopied, toggleTypeFilter, typeAllowed, typeFilterOf } from "./library.js";
 import { JOURNAL_ROWS_MAX } from "./expertConfig.js";
@@ -60,6 +61,7 @@ export function journalRow(p, meta, onClick) {
   const row = document.createElement("button");
   row.type = "button";
   row.className = "lib-item journal-item";
+  row.dataset.copyId = p.id;
   row.dataset.tipName = libLabel(p);
   const preview = p.file_path || p.text || "";
   if (preview && preview !== row.dataset.tipName) row.dataset.tipBody = preview;
@@ -250,7 +252,12 @@ export function journalClipRow(it) {
   prev.className = "clip-preview";
   prev.textContent = it.text;
   main.append(prev, time);
-  row.addEventListener("click", () => { copyTextChecked(invoke, it.text).then(() => toast(t("copied"))).catch((e) => errToast(e)); });
+  row.addEventListener("click", () => {
+    copyTextChecked(invoke, it.text).then(() => {
+      toast(t("copied"));
+      swapIcon(time, "check", COPIED_MS);
+    }).catch((e) => errToast(e));
+  });
   makeKeyboardActivatable(row);
   const actions = document.createElement("div");
   actions.className = "clip-actions row-acts";
@@ -362,6 +369,9 @@ export function renderJournal() {
       toastCopied(p, copied.text);
       assignSettings(await invoke("get_settings"));
       await loadJournal();
+      // The rows were rebuilt: the newest one of this prompt is the copy that just happened.
+      const row = $("journal-body").querySelector(`.journal-item[data-copy-id="${CSS.escape(p.id)}"]`);
+      swapIcon(row?.querySelector(":scope > .lib-body")?.previousElementSibling, "check", COPIED_MS);
     }
   };
   // Reverse-order button beside the sort field: an arrow and the words for the order the list

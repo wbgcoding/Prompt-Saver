@@ -4,6 +4,7 @@ import { BUBBLE_MS, dblClickMs } from "./copyDefaults.js";
 import { applyChainToTile, chainMode, toggleChainPick } from "./chain.js";
 import { applyVideoPrefs, buildMediaBar, mediaKind } from "./media.js";
 import { fitText, fontStack } from "./fonts.js";
+import { swapIcon } from "./motion.js";
 import { FLAG_GATES } from "./expertConfig.js";
 import { applyCopySizeLevel, dragOutModKey, fileUri, rotateBadgeLabel } from "./floatShared.js";
 import { activeView, clearViewDropHover, dropTilesOnView, gridKeyOf, layoutOf, openGridSizeFor, openMiniMenu, renderGrid, resolveViewDropTarget, updateViewDropHover, viewsContaining } from "./views.js";
@@ -734,6 +735,7 @@ export function showCopied(tile, label) {
   // early nor lingering after the CSS fade ends.
   pop.style.animationDuration = `${BUBBLE_MS}ms`;
   pop.textContent = label || t("copied");
+  if (!label) swapIcon(pop, "check"); // a label says something else happened, like a paste
   tile.appendChild(pop);
   styleCopyText(pop, tile.clientWidth * 0.8, tile.clientHeight * 0.45, 26);
   setTimeout(() => pop.remove(), BUBBLE_MS);
