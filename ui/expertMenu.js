@@ -1,6 +1,7 @@
 // Expert menu: the renderer, its rows and the live-state parts of the setting registry.
 import { $, armButton, COLORS, debounced, DEFAULT_COLORS, demoActive, DISARM_MS, disarmButton, errToast, EXPERT_ACTIONS, flag, gateOpen, ICON_UNDO, invoke, putIcon, settings, settingsEl, shipsOn, showActiveTab, syncEdgeFade, t, toast } from "./core.js";
 import { EXPERT_SELECTS, EXPERT_TABS, EXPERT_VALUES, FLAG_GATES, flagLabelKey, groupFlags } from "./expertConfig.js";
+import { glide } from "./motion.js";
 import { confirmDialog } from "./dialog.js";
 import { renderGrid, renderViews } from "./views.js";
 import { fitAllTiles } from "./tiles.js";
@@ -64,6 +65,7 @@ export function emitExpertRows(list, parent, actionById, depth) {
 
 // The tab bar is rebuilt on every render; one observer follows the current bar.
 let tabBarObserver = null;
+const expertGlide = {};
 
 // A render empties the rows and the tab bar, which destroys the focused control. These two
 // hand focus over to its rebuilt twin: the active tab, or the same control of the same row
@@ -134,6 +136,7 @@ export function renderExpert() {
     bar.scrollLeft = keepTabScroll;
     showActiveTab(bar);
     syncEdgeFade(bar);
+    glide(bar, expertGlide);
     bar.addEventListener("scroll", () => syncEdgeFade(bar), { passive: true });
     if (typeof ResizeObserver === "function") {
       tabBarObserver = new ResizeObserver(() => { showActiveTab(bar); syncEdgeFade(bar); });

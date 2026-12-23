@@ -5,6 +5,7 @@ import { FOLDER_SVG, trapTabWithin, blockNativeContextMenu } from "./floatShared
 import { confirmDialog, infoDialog, dismissConfirm, initDialogs } from "./dialog.js";
 import { assignVarsWindowPending, varsWindowPending } from "./promptVars.js";
 import { $, applyBrand, appVersion, assignAppVersion, autoGrow, closeColorPop, colorPop, ctxEl, demoActive, errToast, flag, gridEl, hideRestoringFocus, ICON_WARN, inputEl, invoke, LANG, libraryEl, listen, modal, prompts, setStatusText, settings, settingsEl, stateFlag, t, toast, wireColorPop } from "./core.js";
+import { glide } from "./motion.js";
 import { assignTabDragBlockClick, bindViews, closeMiniMenu, closeViewModal, miniMenu, renderGrid, seedExamplesIfNeeded, switchToView, updateExamplesBanner, viewModal, viewOrder, wireNumPop, wireViews } from "./views.js";
 import { bindCopyFlow, onPromptHotkey, wireCopyFlow } from "./copyFlow.js";
 import { applyMissingFiles, buildTile, fitAllTiles, fitCache, pollMissingFiles, wireTiles } from "./tiles.js";
@@ -51,6 +52,8 @@ wireBgOps();
 wireColorPop();
 
 wireViews();
+glide($("views"));
+glide($("library-tabs"));
 
 wireTiles();
 window.addEventListener("resize", () => { autoGrow(inputEl); });

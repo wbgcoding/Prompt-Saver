@@ -1,6 +1,7 @@
 // The help view: search, tabs, collapsed sections and deep links.
 import { HELP_CONTENT } from "./help.js";
 import { $, debounced, LANG, rememberOpener, t, txt } from "./core.js";
+import { glide } from "./motion.js";
 import { HELP_SKETCHES } from "./helpSketches.js";
 
 // In-app documentation. EN + DE only (ui/help.js): every other language
@@ -8,6 +9,7 @@ import { HELP_SKETCHES } from "./helpSketches.js";
 export let helpQuery = "";
 export function assignHelpQuery(v) { helpQuery = v; }
 export let helpTab = 0;
+const helpGlide = {};
 export let helpCollapsed = new Set(); // in-memory only; resets each time the dialog opens
 export function assignHelpCollapsed(v) { helpCollapsed = v; }
 
@@ -135,6 +137,7 @@ export function renderHelp() {
       bar.appendChild(b);
     });
     tabBar.appendChild(bar);
+    glide(bar, helpGlide);
   }
   const activeSection = searching ? null : sections[helpTab];
   // Fields carry a search weight (title matters far more than a settings line); a

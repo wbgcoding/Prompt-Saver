@@ -4,6 +4,7 @@ import { errMessageLogged } from "./errors.js";
 import { insertWinButtons, wireWinButtons } from "./winButtons.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { stripFormatExt } from "./exportName.js";
+import { glide } from "./motion.js";
 import { exportFormat, exportQuality, effectiveSize } from "./videoGraph.js";
 import { destPath, winPath, applyExportGate, syncExportQuality, updateExportNote, startExport, requestExportCancel, noteFfmpeg } from "./videoExport.js";
 import { loadRecording } from "./videoLoad.js";
@@ -51,6 +52,7 @@ export function showPanel(id) {
 for (const tab of document.querySelectorAll(".ve-tab")) {
   tab.addEventListener("click", () => showPanel(tab.dataset.panel));
 }
+glide(document.querySelector(".ve-tabs"));
 
 
 $("ve-close").addEventListener("click", () => closeWindow());

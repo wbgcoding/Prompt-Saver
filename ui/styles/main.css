@@ -1205,3 +1205,35 @@ body.chain-mode:not(.grid-selecting) .tile .tile-select { opacity: 0; pointer-ev
   .view-btn:hover, .icon-btn:hover { outline: 1px solid Highlight; outline-offset: -1px; }
   .tile.copied { outline: 2px solid Highlight; outline-offset: -2px; }
 }
+
+/* One marker slides between the tabs of a strip (motion.js); the active tab hands it its fill. */
+.glide-on { position: relative; isolation: isolate; }
+.glide-marker {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: -1;
+  pointer-events: none;
+  transform-origin: 0 0;
+  border-radius: 8px;
+  background: var(--glide-fill, var(--accent-strong));
+  transition: background-color var(--transition);
+}
+.views > .glide-marker { border-radius: 13px; }
+.glide-on:has(> .active.tab-dragging) > .glide-marker { opacity: 0.45; }
+.views.glide-on > .view-btn.active,
+.lib-tabs.glide-on > .lib-tab.active,
+.expert-tabs.glide-on > .expert-tab.active { background: transparent; border-color: transparent; }
+.glide-on > :is(.view-btn, .lib-tab, .expert-tab) {
+  transition: color var(--transition), border-color var(--transition), scale var(--motion-fast) var(--ease-out);
+}
+/* These tabs are filled at rest, so their fill moves to a layer under the marker. */
+.glide-on > :is(.lib-tab, .expert-tab) { position: relative; background: transparent; }
+.glide-on > :is(.lib-tab, .expert-tab):not(.active)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  border-radius: 7px;
+  background: var(--surface-2);
+}

@@ -619,3 +619,7 @@ button.ve-op-label:focus-visible { outline: 2px solid var(--accent); outline-off
   .ve-tabs { border-color: ButtonText; }
   .ve-tab:focus-visible, .ve-tab.active:focus-visible { outline: 2px solid CanvasText; outline-offset: 1px; }
 }
+
+.ve-tabs > .glide-marker { border-radius: 999px; }
+.ve-tabs.glide-on > .ve-tab.active { background: transparent; border-color: transparent; }
+.ve-tabs.glide-on > .ve-tab { transition: color var(--transition), border-color var(--transition), scale var(--motion-fast) var(--ease-out); }
