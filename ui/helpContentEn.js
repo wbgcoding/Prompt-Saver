@@ -401,7 +401,7 @@ export const HELP_EN = [
   },
   {
     section: "capture",
-    title: "Text recognition",
+    title: "Text recognition (OCR)",
     id: "ocr",
     whatItIs: "Pulls text out of a screenshot or an image file using Windows' own on-device recognizer. It runs fully offline and nothing leaves the machine.",
     howTo: [

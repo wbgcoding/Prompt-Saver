@@ -70,13 +70,36 @@ const FORBIDDEN = {
     [/\bKn(?:opf|öpfe|opfs|öpfen)\b/, "a bare Knopf is no term; say Schwebeknopf, or Button for a control"],
     [/\bPill/i, "floating button is Schwebeknopf, not Pill"],
     [/[Aa]ls Button\b/, "a tile is a Kachel, not a Button"],
+    [/\bPipette/, "the screen tool is the Farbpipette, not Pipette"],
+    [/\b[Dd]ikt(?:at|ier)/, "Spracheingabe, not Diktat"],
+    [/(?<!\()\bOCR\b/, "Texterkennung; OCR only in brackets behind it"],
+    [/\bErfassen-/, "Aufnahmewerkzeuge, not Erfassen-Werkzeuge"],
+    [/\bVerkettung/, "Kette, not Verkettung"],
+    [/Wiederherstellungsschlüssel/, "Wiederherstellungsdatei, not Wiederherstellungsschlüssel"],
+    [/[Vv]ertrauliche\w* (?:Kachel|Eintr)/, "vertrauliche Prompts, not Kacheln or Einträge"],
+    [/Screenshot-Tool/, "Screenshot-Werkzeug, not Screenshot-Tool"],
+    [/Bearbeiten-Dialog/, "Editor, not Bearbeiten-Dialog"],
+    [/\bWebcam/, "Kamera, not Webcam"],
+    [/\bMonitor/, "Bildschirm, not Monitor"],
+    [/\b(?:Ansichts)?[Rr]eiter/, "Tab, not Reiter"],
   ],
   en: [
     [/\bpills?\b/i, "floating button, not pill"],
     [/\bfloating (?:tile|icon|bubble|pill)s?\b/i, "floating button, not floating tile or icon"],
     [/\b(?:attach|save|add)(?:ed)? as (?:a )?button\b/i, "a tile is a tile, not a button"],
+    [/\bpipette/i, "color picker, not pipette"],
+    [/\bdictat/i, "voice input, not dictation"],
+    [/(?<!\()\bOCR\b/, "text recognition; OCR only in brackets behind it"],
+    [/\brecovery keys?\b/i, "recovery file, not recovery key"],
+    [/\bconfidential (?:tile|entr)/i, "confidential prompts, not tiles or entries"],
+    [/\bedit dialog/i, "editor, not edit dialog"],
+    [/\bwebcam/i, "camera, not webcam"],
+    [/\bmonitors?\b/i, "screen, not monitor"],
   ],
 };
+
+// The editor's eyedropper picks a colour inside an open picture: another tool than the color picker.
+const OTHER_THING = new Set(["snipEditEyedrop", "snipEditEyedropTip"]);
 
 // The word for "tile" in each language; the two actions that create a tile from a capture
 // ("save as ...", "attach as ...") must use it instead of the word for a button.
@@ -97,9 +120,8 @@ for (const [lang, rules] of Object.entries(FORBIDDEN)) {
   ];
   for (const [re, why] of rules) {
     for (const [key, v] of texts) {
-      // The capture switch uses the product's compound "Erfassen-Knöpfe".
-      const text = lang === "de" && key === "tipCaptureTools" ? v.replace("Erfassen-Knöpfe", "") : v;
-      if (re.test(String(text))) problems.push(`${lang} ${key}: ${why}`);
+      if (OTHER_THING.has(key)) continue;
+      if (re.test(String(v))) problems.push(`${lang} ${key}: ${why}`);
     }
     // The help files carry both languages; only a language's own forbidden
     // pattern can match its own text, so the raw sources are scanned for German and English.

@@ -434,7 +434,7 @@ Nothing is processed until you export: the live preview plays your edits directl
 
 <a id="ocr"></a>
 
-### Text recognition
+### Text recognition (OCR)
 
 Pulls text out of a screenshot or an image file using Windows' own on-device recognizer. It runs fully offline and nothing leaves the machine.
 
@@ -1308,7 +1308,7 @@ Bis zum Export wird nichts verarbeitet: Die Live-Vorschau spielt die Bearbeitung
 
 <a id="de-ocr"></a>
 
-#### Texterkennung
+#### Texterkennung (OCR)
 
 Liest mit der geräteeigenen Erkennung von Windows Text aus einem Screenshot oder einer Bilddatei. Das läuft vollständig offline und nichts verlässt das Gerät.
 

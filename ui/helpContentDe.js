@@ -407,7 +407,7 @@ export const HELP_DE = [
   },
   {
     section: "capture",
-    title: "Texterkennung",
+    title: "Texterkennung (OCR)",
     id: "ocr",
     whatItIs: "Liest mit der geräteeigenen Erkennung von Windows Text aus einem Screenshot oder einer Bilddatei. Das läuft vollständig offline und nichts verlässt das Gerät.",
     howTo: [
