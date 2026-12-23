@@ -128,7 +128,7 @@ section(() => {
   const fn = extractBlock(src, "export function toggleExpertGroup(").replace("export ", "");
   const attrs = {};
   const set = new Set();
-  const sec = { classList: { toggle() {} }, querySelector: () => ({ setAttribute: (k, v) => { attrs[k] = v; } }) };
+  const sec = { classList: { toggle() {} }, closest: () => null, querySelector: () => ({ setAttribute: (k, v) => { attrs[k] = v; } }) };
   const sb = run(fn, { expertCollapsedSet: () => set, settings: {}, invoke: async () => {}, renderExpert() {}, unrollBox: (el, change) => change() });
   sb.toggleExpertGroup("g", sec);
   check(attrs["aria-expanded"] === "false", "folding sets aria-expanded to false");
