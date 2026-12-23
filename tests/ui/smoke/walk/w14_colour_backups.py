@@ -279,7 +279,7 @@ SECTION = """\
         if (!bind || !bbtn) {
           out.errors.push('bind card: the backup page has no Windows-account card with its export button');
         } else {
-          if (!bind.textContent.includes('Your data is encrypted with your Windows account. After reinstalling Windows or on another PC you need an exported backup.')) out.errors.push('bind card: the explanation text is missing: ' + bind.textContent);
+          if (!bind.textContent.includes('After reinstalling Windows or on another PC you need an exported backup.')) out.errors.push('bind card: the explanation text is missing: ' + bind.textContent);
           if (bbtn.textContent !== 'Back up for another PC…') out.errors.push('bind card: the button reads ' + bbtn.textContent);
           if (!bind.contains(bbtn)) out.errors.push('bind card: the button is outside the card');
           const R = window.__STUB_RESULTS__;

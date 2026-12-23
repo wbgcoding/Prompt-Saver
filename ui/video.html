@@ -27,7 +27,7 @@
     <button id="ve-shortcuts" class="icon-btn" type="button" data-tauri-drag-region="false" data-i18n-title="veHelpOpen" data-i18n-aria="veHelpOpen" data-shortcut="veHelp">
       <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M9.2 9.5a2.8 2.8 0 1 1 3.9 2.6c-.9.4-1.4 1-1.4 2.1"/><circle cx="12" cy="16.6" r="1" fill="currentColor" stroke="none"/></svg>
     </button>
-    <button id="ve-close" class="icon-btn ve-close" type="button" data-tauri-drag-region="false" data-i18n-title="close" data-i18n-aria="close">
+    <button id="ve-close" class="icon-btn ve-close" type="button" data-tauri-drag-region="false" data-i18n-aria="close">
       <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4Z"/></svg>
     </button>
   </div>
@@ -145,7 +145,7 @@
         <div class="ve-tool-group" role="group" data-i18n-aria="veSelGroup">
           <button id="ve-mark-out" class="ghost-btn" type="button" data-i18n="veMarkOut" data-i18n-title="veMarkOutTip" data-shortcut="veMarkOut">Mark out</button>
           <button id="ve-mark-in" class="ghost-btn" type="button" data-i18n="veMarkIn" data-i18n-title="veMarkInTip" data-shortcut="veMarkIn">Mark in</button>
-          <button id="ve-sel-clear" class="ghost-btn" type="button" data-i18n="veSelClear" data-i18n-title="veSelClearTip">Clear selection</button>
+          <button id="ve-sel-clear" class="ghost-btn" type="button" data-i18n="veSelClear">Clear selection</button>
         </div>
         <div class="ve-tool-group" role="group" data-i18n-aria="veTrimGroup">
           <button id="ve-trim-set" class="ghost-btn" type="button" data-i18n="veTrimToSel" data-i18n-title="veTrimToSelTip">Trim to selection</button>
@@ -241,8 +241,8 @@
           <h3 class="ve-h" data-i18n="veScaleGroup">Resolution</h3>
           <p id="ve-scale-current" class="modal-hint"></p>
           <div class="ve-row2">
-            <label class="field"><span data-i18n="veScaleWidth">Width</span><input id="ve-scale-w" class="modal-input" type="number" min="16" max="7680" step="2" /></label>
-            <label class="field"><span data-i18n="veScaleHeight">Height</span><input id="ve-scale-h" class="modal-input" type="number" min="16" max="7680" step="2" /></label>
+            <label class="field" data-i18n-title="veCropEvenHint"><span data-i18n="veScaleWidth">Width</span><input id="ve-scale-w" class="modal-input" type="number" min="16" max="7680" step="2" /></label>
+            <label class="field" data-i18n-title="veCropEvenHint"><span data-i18n="veScaleHeight">Height</span><input id="ve-scale-h" class="modal-input" type="number" min="16" max="7680" step="2" /></label>
           </div>
           <div class="ve-row2">
             <label class="field"><span data-i18n="veScalePercent">Percent</span><input id="ve-scale-pct" class="modal-input" type="number" min="10" max="400" step="5" /></label>
@@ -251,7 +251,6 @@
               <input id="ve-scale-lock" class="switch" type="checkbox" checked />
             </label>
           </div>
-          <p class="modal-hint" data-i18n="veCropEvenHint">Width and height always snap to even numbers, since video encoders require it.</p>
           <div id="ve-scale-presets" class="ve-steps" role="group" data-i18n-aria="veScaleGroup"></div>
           <p id="ve-scale-uphint" class="modal-hint hidden" data-i18n="veScaleUpHint">Larger than the source: the video is scaled up.</p>
         </section>
@@ -260,13 +259,13 @@
         <section id="ve-panel-overlays" class="ve-panel hidden" role="tabpanel" aria-labelledby="ve-tab-overlays">
           <h3 class="ve-h" data-i18n="veOvAdd">Add an overlay</h3>
           <div class="ve-ov-add">
-            <button id="ve-ov-add-image" class="ghost-btn" type="button" data-i18n="veOvImage" data-i18n-title="veOvImageTip">Image</button>
-            <button id="ve-ov-add-frame" class="ghost-btn" type="button" data-i18n="veOvFrame" data-i18n-title="veOvFrameTip">Frame</button>
-            <button id="ve-ov-add-text" class="ghost-btn" type="button" data-i18n="veOvText" data-i18n-title="veOvTextTip">Text</button>
+            <button id="ve-ov-add-image" class="ghost-btn" type="button" data-i18n="veOvImage">Image</button>
+            <button id="ve-ov-add-frame" class="ghost-btn" type="button" data-i18n="veOvFrame">Frame</button>
+            <button id="ve-ov-add-text" class="ghost-btn" type="button" data-i18n="veOvText">Text</button>
             <button id="ve-ov-add-pixelate" class="ghost-btn" type="button" data-i18n="veOvPixelate" data-i18n-title="veOvRectTip">Pixelate</button>
             <button id="ve-ov-add-spotlight" class="ghost-btn" type="button" data-i18n="veOvSpotlight" data-i18n-title="veOvRectTip">Focus area</button>
-            <button id="ve-ov-add-keys" class="ghost-btn" type="button" data-i18n="veOvKeys" data-i18n-title="veKeysAddTip">Keys</button>
-            <button id="ve-add-video" class="ghost-btn" type="button" data-i18n="veAddVideo" data-i18n-title="veAddVideoTip">Add a video</button>
+            <button id="ve-ov-add-keys" class="ghost-btn" type="button" data-i18n="veOvKeys">Keys</button>
+            <button id="ve-add-video" class="ghost-btn" type="button" data-i18n="veAddVideo">Add a video</button>
           </div>
           <div id="ve-ov-list" class="ve-ov-list"></div>
           <p id="ve-ov-empty" class="modal-hint" data-i18n="veOvEmpty">No overlays yet.</p>
@@ -330,8 +329,8 @@
           </div>
           <p id="ve-export-status" class="modal-hint"></p>
           <div id="ve-export-done-row" class="export-row hidden">
-            <button id="ve-export-open-folder" class="ghost-btn" type="button" data-i18n="veOpenFolder" data-i18n-title="veOpenFolderTip">Open folder</button>
-            <button id="ve-export-open-file" class="ghost-btn" type="button" data-i18n="veOpenFile" data-i18n-title="veOpenFileTip">Open file</button>
+            <button id="ve-export-open-folder" class="ghost-btn" type="button" data-i18n="veOpenFolder">Open folder</button>
+            <button id="ve-export-open-file" class="ghost-btn" type="button" data-i18n="veOpenFile">Open file</button>
           </div>
           <details id="ve-export-error-details" class="ffmpeg-error-details hidden">
             <summary data-i18n="ffErrDetails">Technical details</summary>
@@ -340,7 +339,7 @@
           </details>
           <div class="export-row">
             <button id="ve-export-cancel" class="ghost-btn hidden" type="button" data-i18n="veStopExport">Stop export</button>
-            <button id="ve-export-saveas" class="ghost-btn hidden" type="button" data-i18n="screenshotSaveAs" data-i18n-title="veExportMoveToTip">Save as…</button>
+            <button id="ve-export-saveas" class="ghost-btn hidden" type="button" data-i18n="screenshotSaveAs">Save as…</button>
             <button id="ve-export-clip" class="ghost-btn" type="button" data-i18n="copy" data-i18n-title="veExportClipTip">Copy</button>
             <button id="ve-export-start" class="primary-btn" type="button" data-i18n="veExportStart">Export</button>
           </div>

@@ -372,14 +372,12 @@ function buildLibRow(p, { placed, hasQuery }) {
   }
   const edit = document.createElement("span");
   edit.className = "icon-btn lib-edit row-acts";
-  edit.title = t("edit");
   putIcon(edit, ICON_EDIT);
   libIconKeyable(edit);
   row.appendChild(edit);
 
   const del = document.createElement("span");
   del.className = "icon-btn lib-delete row-acts";
-  del.title = t("delete");
   putIcon(del, ICON_TRASH);
   libIconKeyable(del);
   row.appendChild(del);

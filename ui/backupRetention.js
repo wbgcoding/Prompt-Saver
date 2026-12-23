@@ -75,8 +75,9 @@ export function retStepper({ key, min, max, step = 1, bigStep, label, hintId, sa
 }
 
 // One setting row: the text block (label, optional amount, effect line) at the left, the
-// control(s) at the right. `hint` may be a string or an element the caller keeps updating.
-export function retRow({ label, hint, side, settingRow, extraClass, meta, hintId }) {
+// control(s) at the right. `hint` may be a string or an element the caller keeps updating; with
+// `asTip` it is the row's tooltip and only screen readers get it as text.
+export function retRow({ label, hint, asTip, side, settingRow, extraClass, meta, hintId }) {
   const row = document.createElement("div");
   row.className = "ret-row" + (extraClass ? " " + extraClass : "");
   if (settingRow) row.dataset.settingRow = settingRow;
@@ -93,7 +94,8 @@ export function retRow({ label, hint, side, settingRow, extraClass, meta, hintId
   if (hint) {
     const p = typeof hint === "string" ? document.createElement("p") : hint;
     if (typeof hint === "string") p.textContent = hint;
-    p.classList.add("ret-hint");
+    p.classList.add(asTip ? "sr-only" : "ret-hint");
+    if (asTip) row.title = p.textContent;
     if (hintId) p.id = hintId;
     text.append(p);
   }
@@ -134,16 +136,17 @@ export function keepSection({ gfsRow, save, rerender }) {
   const keepHintId = nextHintId();
   const keepLabel = t("valBackupKeep");
   const keepRow = retRow({
-    label: keepLabel, hint: t("backupKeepHint"), hintId: keepHintId, extraClass: "backup-keep-row", settingRow: "backup-keep",
+    label: keepLabel, hint: t("backupKeepHint"), asTip: true, hintId: keepHintId, extraClass: "backup-keep-row", settingRow: "backup-keep",
     side: retStepper({ key: "backupKeep", min: 1, max: 50, label: keepLabel, hintId: keepHintId, save: saveKey("backupKeep"), onValue: track("backupKeep"), after: rerender }),
   });
 
   const gfsBlock = document.createElement("div");
   gfsBlock.className = "ret-switch";
   const gfsHint = document.createElement("p");
-  gfsHint.className = "ret-hint";
+  gfsHint.className = "sr-only";
   gfsHint.id = nextHintId();
   gfsHint.textContent = t("tipBackupGfs");
+  gfsBlock.title = gfsHint.textContent;
   gfsRow.querySelector("input")?.setAttribute("aria-describedby", gfsHint.id);
   gfsBlock.append(gfsRow, gfsHint);
 
@@ -151,10 +154,7 @@ export function keepSection({ gfsRow, save, rerender }) {
   if (gfsOn) {
     const tiers = document.createElement("div");
     tiers.className = "backup-tier-grid ret-sub";
-    const lead = document.createElement("p");
-    lead.className = "ret-hint";
-    lead.textContent = t("backupTierHint");
-    tiers.append(lead);
+    tiers.title = t("backupTierHint");
     for (const tier of TIERS) {
       const label = unitWord(tier.unit);
       tiers.append(retRow({

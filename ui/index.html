@@ -444,7 +444,7 @@
             <span class="modal-advanced-sub-label" data-i18n="promptHotkeyTitle">Hotkey</span>
             <div class="hotkey-row">
               <input id="modal-hotkey-input" class="modal-input" type="text" readonly
-                     data-i18n-ph="hotkeyPh" data-i18n-aria="promptHotkeyTitle" />
+                     data-i18n-ph="hotkeyPh" data-i18n-aria="promptHotkeyTitle" data-i18n-title="promptHotkeyHint" />
             </div>
             <p id="modal-hotkey-err" class="modal-hint modal-hotkey-err hidden" role="alert"></p>
             <!-- Whatever the error, the full list is one click away instead of
@@ -460,7 +460,6 @@
                 <option value="paste" data-i18n="promptHotkeyPaste">Copy and paste</option>
               </select>
             </label>
-            <p class="modal-hint" data-i18n="promptHotkeyHint">Copies this prompt from any app.</p>
           </div>
           <!-- Version history (edit mode + text prompts only) -->
           <div id="modal-history" class="modal-advanced-sub hidden">
@@ -706,7 +705,7 @@
           </svg>
         </button>
       </div>
-      <p class="modal-hint" data-i18n="importFolderRules">A file name (without its extension) becomes the name. A short first line becomes the note, and the rest continues as the text. Each subfolder becomes a tag, one per level. A file containing the rotation separator becomes a prompt with rotation texts.</p>
+      <p class="modal-hint import-rules" data-i18n="importFolderRules"></p>
       <p class="modal-hint" data-i18n="importFolderReadOnly">Files are only read here, never moved or deleted.</p>
       <p id="import-folder-summary" class="modal-hint"></p>
       <div class="import-preview-list-head">
@@ -942,7 +941,7 @@
           <button id="hotkey-list-btn" type="button" class="ghost-btn" data-i18n="hotkeysAllBtn">Hotkeys</button>
         </div>
         <div class="switch-grid">
-          <label class="field switch-field" data-i18n-title="tipTooltips">
+          <label class="field switch-field">
             <span data-i18n="showTooltips">Show tooltips on hover</span>
             <input id="opt-tooltips" type="checkbox" class="switch" />
           </label>
@@ -976,7 +975,7 @@
             <button id="import-btn" class="ghost-btn" data-i18n="import" aria-haspopup="menu" aria-expanded="false">Import</button>
             <button id="export-btn" class="ghost-btn" data-i18n="exportDialogBtn">Export…</button>
             <button id="settings-backup-btn" class="ghost-btn" data-i18n="settingsBackupBtn" data-i18n-title="tipSettingsBackup">Backup manager</button>
-            <button id="settings-stats-btn" class="ghost-btn" data-i18n="statsSection" data-i18n-title="tipSettingsStats">Usage statistics</button>
+            <button id="settings-stats-btn" class="ghost-btn" data-i18n="statsSection">Usage statistics</button>
           </div>
         </div>
       </section>
@@ -1244,7 +1243,7 @@
     <div class="modal">
       <div class="modal-head">
         <h2 id="ocr-modal-title" class="modal-title" data-i18n="ocrModalTitle">Recognized text</h2>
-        <button id="ocr-modal-close-x" class="icon-btn" data-i18n-title="close" data-i18n-aria="close">
+        <button id="ocr-modal-close-x" class="icon-btn" data-i18n-aria="close">
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
             <path fill="currentColor" d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4Z"/>
           </svg>
@@ -1271,7 +1270,7 @@
     <div class="modal">
       <div class="modal-head">
         <h2 id="ocr-langs-title" class="modal-title" data-i18n="ocrLangsManage">Manage text recognition languages…</h2>
-        <button id="ocr-langs-close-x" class="icon-btn" data-i18n-title="close" data-i18n-aria="close">
+        <button id="ocr-langs-close-x" class="icon-btn" data-i18n-aria="close">
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
             <path fill="currentColor" d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4Z"/>
           </svg>
@@ -1291,7 +1290,7 @@
     <div class="modal">
       <div class="modal-head">
         <h2 id="whisper-models-title" class="modal-title" data-i18n="whisperModelsTitle">Whisper models</h2>
-        <button id="whisper-models-close-x" class="icon-btn" data-i18n-title="close" data-i18n-aria="close">
+        <button id="whisper-models-close-x" class="icon-btn" data-i18n-aria="close">
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
             <path fill="currentColor" d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4Z"/>
           </svg>
@@ -1349,7 +1348,7 @@
       <button id="snip-edit-shortcuts" class="icon-btn" type="button" data-tauri-drag-region="false" data-i18n-title="shortcutsTitle" data-i18n-aria="shortcutsTitle">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M9.2 9.5a2.8 2.8 0 1 1 3.9 2.6c-.9.4-1.4 1-1.4 2.1"/><circle cx="12" cy="16.6" r="1" fill="currentColor" stroke="none"/></svg>
       </button>
-      <button id="snip-edit-close" class="icon-btn snip-edit-close" type="button" data-tauri-drag-region="false" data-i18n-title="close" data-i18n-aria="close">
+      <button id="snip-edit-close" class="icon-btn snip-edit-close" type="button" data-tauri-drag-region="false" data-i18n-aria="close">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4Z"/></svg>
       </button>
     </div>

@@ -90,7 +90,7 @@ async function main() {
 
   await tick();
   expect("start (en): start button", els["cam-start-btn"].textContent, I18N.en.cameraStart);
-  expect("start (en): close title", closeBtn.title, I18N.en.close);
+  expect("start (en): close name", closeBtn.getAttribute("aria-label"), I18N.en.close);
   expect("start (en): silent option", els["cam-audio-select"].options[0] && els["cam-audio-select"].options[0].textContent, I18N.en.cameraAudioNone);
 
   // The permission answer arrives, no device exists, so the "no camera" notice shows.
@@ -104,7 +104,6 @@ async function main() {
   await tick(500);
   expect("after the switch (de): start button", els["cam-start-btn"].textContent, I18N.de.cameraStart);
   expect("after the switch (de): audio label", els["cam-audio-label"].textContent, I18N.de.cameraAudioSource);
-  expect("after the switch (de): close title", closeBtn.title, I18N.de.close);
   expect("after the switch (de): close aria-label", closeBtn.getAttribute("aria-label"), I18N.de.close);
   expect("after the switch (de): pause title", pauseBtn.title, I18N.de.recBarPause);
   expect("after the switch (de): silent option", els["cam-audio-select"].options[0] && els["cam-audio-select"].options[0].textContent, I18N.de.cameraAudioNone);

@@ -37,9 +37,7 @@ export function wireWinButtons({ win, minBtn, maxBtn, translate }) {
     try { max = !!(await win.isMaximized()); } catch (_) {}
     const minLabel = translate(WIN_BUTTON_KEYS.minimize);
     const maxLabel = translate(max ? WIN_BUTTON_KEYS.restore : WIN_BUTTON_KEYS.maximize);
-    minBtn.title = minLabel;
     minBtn.setAttribute("aria-label", minLabel);
-    maxBtn.title = maxLabel;
     maxBtn.setAttribute("aria-label", maxLabel);
     maxBtn.innerHTML = max ? WIN_ICON_RESTORE : WIN_ICON_MAXIMIZE;
     maxBtn.dataset.maximized = max ? "1" : "0";

@@ -202,7 +202,6 @@ export function recentRow(term, opts) {
   del.type = "button";
   del.className = "search-suggest-del row-acts" + (opts.delClass ? " " + opts.delClass : "");
   del.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-  del.title = t("delete");
   del.setAttribute("aria-label", t("delete"));
   // The field keeps the focus: a press must not blur it before the click lands.
   row.addEventListener("mousedown", (e) => e.preventDefault());

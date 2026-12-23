@@ -92,15 +92,15 @@ def run(browser, tmp):
         if (b.getAttribute('data-tauri-drag-region') !== 'false') errs.push('4022: ' + b.id + ' does not opt out of the drag region');
         const sv = b.querySelector('svg');
         if (!sv || sv.getAttribute('width') !== '18' || sv.getAttribute('stroke-width') !== '1.5') errs.push('4022: ' + b.id + ' icon is not 18px with stroke 1.5');
-        if (!b.title || !b.getAttribute('aria-label') || /^win[A-Z]/.test(b.title)) errs.push('4022: ' + b.id + ' has no label');
+        if (!b.getAttribute('aria-label') || /^win[A-Z]/.test(b.getAttribute('aria-label'))) errs.push('4022: ' + b.id + ' has no label');
       }
       const r = (e) => e.getBoundingClientRect();
       if (!(r(sh).right <= r(mn).left + 1 && r(mn).right <= r(mx).left + 1 && r(mx).right <= r(cl).left + 1)) errs.push('4022: the order is not shortcuts, minimize, maximize, close');
       if (Math.abs(r(mn).height - r(cl).height) > 1) errs.push('4022: the minimize button is not as tall as the close button');
-      const iconBefore = mx.innerHTML, titleBefore = mx.title;
+      const iconBefore = mx.innerHTML, labelBefore = mx.getAttribute('aria-label');
       mx.click(); await sleep(150);
       if (mx.dataset.maximized !== '1' || mx.innerHTML === iconBefore) errs.push('4022: a click did not switch to the restore icon');
-      if (mx.title === titleBefore) errs.push('4022: the title did not change to Restore');
+      if (mx.getAttribute('aria-label') === labelBefore) errs.push('4022: the label did not change to Restore');
       mx.click(); await sleep(150);
       if (mx.dataset.maximized !== '0' || mx.innerHTML !== iconBefore) errs.push('4022: a second click did not switch back');
     }

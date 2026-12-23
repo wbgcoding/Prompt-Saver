@@ -267,6 +267,8 @@ select.modal-input { padding-right: 30px; }
   white-space: pre-wrap;
   word-break: break-word;
 }
+/* What becomes what on a folder import, one rule per line. */
+.import-rules { white-space: pre-line; }
 .modal-text-attach-preview .modal-hint { margin-top: 4px; }
 /* Caption text + its size select side by side. */
 .caption-row {
@@ -687,6 +689,19 @@ select.modal-input { padding-right: 30px; }
 .backup-card-title { margin: 0 0 2px; font-size: 0.92857143rem; font-weight: 700; color: var(--fg); }
 .backup-bind-card > .modal-hint { margin: 0; }
 .backup-bind-card > button { align-self: flex-start; }
+/* Each sentence with its button beside it, below the card title. */
+.backup-bind-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 16px; }
+.backup-bind-line > .backup-card-title, .backup-bind-line > #backup-recovery-date { grid-column: 1 / -1; }
+.backup-bind-line > button { align-self: center; }
+@media (max-width: 560px) { .backup-bind-line { grid-template-columns: minmax(0, 1fr); } .backup-bind-line > button { justify-self: start; } }
+/* The backup folder: label, path and buttons in one row; the path takes what is left. */
+.field.backup-folder-row { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.backup-folder-row > .path-mid { flex: 1 1 200px; }
+.backup-folder-row > .path-btns { flex: 0 0 auto; margin-top: 0; }
+.backup-folder-row .ghost-btn { flex: 0 0 auto; white-space: nowrap; }
+.path-mid { display: flex; min-width: 0; white-space: pre; font-size: 0.85714286rem; color: var(--muted); }
+.path-mid-start { flex: 0 1 auto; min-width: 2ch; overflow: hidden; text-overflow: ellipsis; }
+.path-mid-end { flex: 0 0 auto; max-width: 75%; overflow: hidden; text-overflow: ellipsis; }
 .backup-card-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
 /* Schedule over password in one column, so neither card is stretched to the height of the other. */
 .backup-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
@@ -726,11 +741,9 @@ select.modal-input { padding-right: 30px; }
 .ret-switch > .switch-field { margin: 0; }
 /* The per-period steppers hang under the switch, set in from the left by a quiet rule. */
 .backup-tier-grid.ret-sub { display: flex; flex-direction: column; gap: 0; margin-left: 4px; padding: 0 0 0 12px; border-left: 2px solid var(--border); }
-.ret-sub > .ret-hint { padding: 2px 0 4px; }
 .ret-sub > .ret-tier { padding: 4px 0; border-top: 0; }
 /* What the current values keep and delete, in one sentence the numbers above change live. */
 .ret-summary { margin: 4px 0 0; padding: 8px 10px; border-radius: 6px; background: var(--surface); border: 1px solid var(--border); font-size: 0.92857143rem; line-height: 1.4; color: var(--fg); }
-.ret-intro { margin: 0 0 4px; }
 .ret-group { display: flex; flex-direction: column; margin-top: 8px; }
 .ret-group-title { margin: 0 0 2px; padding-bottom: 4px; border-bottom: 1px solid var(--border); font-size: 0.85714286rem; font-weight: 700; color: var(--muted); }
 .ret-group-title + .ret-row { border-top: 0; }

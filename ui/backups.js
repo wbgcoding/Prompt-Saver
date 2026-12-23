@@ -319,13 +319,11 @@ export async function renderRetentionPanel(root, force) {
   head.classList.add("backup-split");
   root.append(head, panel);
 
-  const intro = document.createElement("p");
-  intro.className = "modal-hint ret-intro";
-  intro.textContent = t("retentionIntro");
+  head.title = t("retentionIntro");
   const measuredEl = document.createElement("span");
   measuredEl.className = "storage-measured";
   measuredEl.textContent = t("storageMeasured").replace("{when}", () => new Date(data.measured_at * 1000).toLocaleString(LANG));
-  panel.append(intro, measuredEl);
+  panel.append(measuredEl);
 
   const rerender = () => renderRetentionPanel(root);
   for (const [group, titleKey] of RETENTION_GROUPS) {
@@ -373,6 +371,17 @@ export async function renderRetentionPanel(root, force) {
   wireClearButtons(panel); // the number fields get the same clear-X as the ones of the schedule cards
 }
 
+// A path that shortens in the middle: the drive end gives way, the last folder stays readable.
+function pathText(path) {
+  const out = document.createElement("span"); out.className = "value-out path-mid";
+  const cut = path.search(/[\\/][^\\/]*[\\/]?$/);
+  const start = document.createElement("span"); start.className = "path-mid-start"; start.textContent = cut > 0 ? path.slice(0, cut) : path;
+  const end = document.createElement("span"); end.className = "path-mid-end"; end.textContent = cut > 0 ? path.slice(cut) : "";
+  out.append(start, end);
+  out.title = path;
+  return out;
+}
+
 // The snapshot folder: where it is, a button to choose another one, one to go back to the
 // built-in one, and a warning while it shares a drive with the data.
 async function backupFolderRow(body) {
@@ -380,12 +389,8 @@ async function backupFolderRow(body) {
   const row = document.createElement("div");
   row.className = "field value-field path-field backup-folder-row";
   row.dataset.settingRow = "backup-folder";
-  const head = document.createElement("div"); head.className = "value-head";
   const label = document.createElement("span"); label.textContent = t("backupFolderLabel");
-  const out = document.createElement("span"); out.className = "value-out path-out";
-  out.textContent = info ? info.path : t("pathDefault");
-  out.title = out.textContent;
-  head.append(label, out);
+  const out = pathText(info ? info.path : t("pathDefault"));
   const btns = document.createElement("div"); btns.className = "path-btns";
   const apply = async (dir) => {
     try {
@@ -408,7 +413,7 @@ async function backupFolderRow(body) {
     reset.addEventListener("click", () => apply(""));
     btns.appendChild(reset);
   }
-  row.append(head, btns);
+  row.append(label, out, btns);
   if (info && info.sameDrive) {
     const hint = document.createElement("div");
     hint.className = "expert-row-hint backup-folder-hint";
@@ -497,12 +502,13 @@ export async function renderBackupPanel(body) {
 
   // The library is sealed with the Windows account, so a reinstall or another PC can only read
   // an exported backup: say so here, next to the button that makes one with a password.
-  const bindCard = card(t("backupSecBinding"), "backup-bind-card");
+  const bindCard = card(t("backupSecBinding"), "backup-bind-card backup-bind-line");
   const bindInfo = document.createElement("p"); bindInfo.className = "modal-hint"; bindInfo.textContent = t("backupBindInfo");
   const otherPcBtn = document.createElement("button");
   otherPcBtn.type = "button"; otherPcBtn.id = "backup-for-other-pc"; otherPcBtn.className = "ghost-btn";
   otherPcBtn.dataset.settingRow = "backup-for-other-pc";
   otherPcBtn.textContent = t("backupForOtherPc");
+  otherPcBtn.title = t("backupBindTip");
   otherPcBtn.addEventListener("click", async () => { await runExportForOtherPc(); renderBackupPanel(body); });
   bindCard.append(bindInfo, otherPcBtn);
   body.appendChild(bindCard);
@@ -512,12 +518,13 @@ export async function renderBackupPanel(body) {
   const vault = flag("secretPrompts") ? await invoke("secret_vault_status").catch(() => null) : null;
   if (superseded()) return;
   if (vault && vault.configured) {
-    const recCard = card(t("backupSecRecovery"), "backup-bind-card");
+    const recCard = card(t("backupSecRecovery"), "backup-bind-card backup-bind-line");
     const recInfo = document.createElement("p"); recInfo.className = "modal-hint"; recInfo.textContent = t("backupRecoveryInfo");
     const recBtn = document.createElement("button");
     recBtn.type = "button"; recBtn.id = "backup-recovery-save"; recBtn.className = "ghost-btn";
     recBtn.dataset.settingRow = "backup-recovery-save";
     recBtn.textContent = t("secretRecoverySave");
+    recBtn.title = t("backupRecoveryTip");
     recBtn.addEventListener("click", async () => {
       const pw = await saveSecretRecoveryKey();
       if (pw) {
@@ -536,10 +543,11 @@ export async function renderBackupPanel(body) {
     renewBtn.type = "button"; renewBtn.id = "backup-vault-renew"; renewBtn.className = "ghost-btn";
     renewBtn.dataset.settingRow = "backup-vault-renew";
     renewBtn.textContent = t("backupRenewBtn");
+    renewBtn.title = t("backupRenewTip");
     renewBtn.addEventListener("click", async () => {
       if (await renewVaultKey()) renderBackupPanel(body);
     });
-    recCard.append(recInfo, recDate, recBtn, renewInfo, renewBtn);
+    recCard.append(recInfo, recBtn, recDate, renewInfo, renewBtn);
     body.appendChild(recCard);
   }
 

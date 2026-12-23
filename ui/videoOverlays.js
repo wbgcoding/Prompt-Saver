@@ -394,7 +394,6 @@ function ovRemoveButton(op) {
   del.type = "button";
   del.className = "icon-btn ve-ov-del row-acts";
   del.innerHTML = OV_X_SVG;
-  del.title = t("veOvRemove");
   del.setAttribute("aria-label", t("veOvRemove"));
   let timer = 0;
   const disarm = () => {
@@ -444,7 +443,6 @@ export function renderClipList() {
     del.type = "button";
     del.className = "icon-btn ve-op-del row-acts";
     del.innerHTML = OV_X_SVG;
-    del.title = t("veOpRemove");
     del.setAttribute("aria-label", `${t("veOpRemove")}: ${op.name}`);
     del.addEventListener("click", () => removeOps((o) => o === op));
     row.appendChild(del);

@@ -104,7 +104,6 @@ export function journalRow(p, meta, onClick) {
   row.addEventListener("click", onClick);
   const edit = document.createElement("span");
   edit.className = "icon-btn lib-edit row-acts";
-  edit.title = t("edit");
   putIcon(edit, ICON_EDIT);
   edit.addEventListener("pointerdown", (e) => e.stopPropagation());
   edit.addEventListener("click", (e) => { e.stopPropagation(); editPrompt(p.id); });
@@ -115,7 +114,6 @@ export function journalRow(p, meta, onClick) {
   if (meta && meta.rowid != null) {
     const del = document.createElement("span");
     del.className = "icon-btn journal-delete row-acts";
-    del.title = t("delete");
     del.setAttribute("aria-label", t("delete"));
     putIcon(del, ICON_TRASH);
     del.addEventListener("pointerdown", (e) => e.stopPropagation());

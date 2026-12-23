@@ -83,7 +83,6 @@ export function renderTagChips() {
     const del = document.createElement("button");
     del.type = "button";
     del.className = "tag-x";
-    del.title = t("tagRemove");
     del.setAttribute("aria-label", t("tagRemove"));
     del.textContent = "×";
     del.addEventListener("click", () => {
