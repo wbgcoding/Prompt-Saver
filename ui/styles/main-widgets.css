@@ -454,7 +454,7 @@ select.modal-input { padding-right: 30px; }
   font: inherit;
 }
 .numfield-pop button:hover { background: var(--surface-2); }
-.numfield-pop button.sel { background: var(--accent); color: var(--accent-fg); }
+.numfield-pop button.sel { background: var(--accent-strong); color: var(--accent-fg); }
 
 /* Collapsible version history (shared collapse styling). */
 .modal-collapse { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
@@ -899,7 +899,7 @@ input[type="password"]::-ms-clear { display: none; }
   position: absolute; top: -2px; right: -2px;
   display: grid; place-items: center;
   min-width: 16px; height: 16px; padding: 0 3px;
-  border-radius: 8px; background: var(--accent); color: var(--accent-fg);
+  border-radius: 8px; background: var(--accent-strong); color: var(--accent-fg);
   font-size: 0.85714286rem; font-weight: 700; line-height: 1;
   pointer-events: none;
 }
@@ -1188,7 +1188,7 @@ select,
 }
 select:focus-visible { border-color: var(--accent); outline: none; }
 option, optgroup { background-color: var(--surface); color: var(--fg); }
-option:checked { background-color: var(--accent); color: var(--accent-fg); }
+option:checked { background-color: var(--accent-strong); color: var(--accent-fg); }
 .expert-select { border-radius: 8px; }
 /* Label to the LEFT of every expert dropdown (was stacked above). */
 /* Label left, control right. Both sides stretch to the row's height, so the label
@@ -1264,14 +1264,14 @@ body.drag-over::after {
 .tile.file-missing .tile-error { display: flex; }
 /* Active state for Image / Text toggle buttons */
 .modal-display-row .ghost-btn.active {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
   color: var(--accent-fg);
 }
 /* The rotate-mode row's Auto toggle. */
 .modal-rotate-auto.active {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
   color: var(--accent-fg);
 }
 .modal-rotate-auto:disabled { opacity: 0.4; pointer-events: none; }

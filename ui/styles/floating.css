@@ -79,7 +79,7 @@ body { font-size: 1.14285714rem; }
   padding: 0 24px;
   border: none;
   border-radius: 999px; /* fully rounded at any pill size */
-  background: var(--pill-bg);
+  background: var(--pill-strong);
   color: var(--pill-fg);
   text-shadow: var(--pill-ink-shadow, none);
   font: inherit;
@@ -89,7 +89,7 @@ body { font-size: 1.14285714rem; }
   /* No box-shadow: it would paint a halo around the pill. */
   transition: transform var(--transition), filter var(--transition);
 }
-.pill:hover { filter: brightness(1.08); }
+.pill:hover { filter: brightness(0.92); }
 .pill:active { transform: scale(0.96); }
 /* No transforms or animated repaints while the OS moves the window. */
 .pill.dragging {
@@ -306,7 +306,7 @@ body.menu-open .pill { flex: 0 0 auto; }
   font-weight: 600;
 }
 .size-row button.sel {
-  background: var(--pill-bg);
+  background: var(--pill-strong);
   color: var(--pill-fg);
   text-shadow: var(--pill-ink-shadow, none);
 }
@@ -455,7 +455,7 @@ body.menu-open .pill { flex: 0 0 auto; }
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: var(--pill-bg);
+  background: var(--pill-strong);
   color: var(--pill-fg);
   text-shadow: var(--pill-ink-shadow, none);
   font-weight: 700;

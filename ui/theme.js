@@ -46,6 +46,7 @@ export function applyThemeVars(vars) {
   const style = document.documentElement.style;
   for (const key of THEME_VARS) style.removeProperty(`--${key}`);
   style.removeProperty("--shadow");
+  style.removeProperty("--accent-strong");
   style.removeProperty("--select-chevron");
   for (const [key, value] of Object.entries(vars || {})) {
     if (THEME_VARS.includes(key) && HEX_RE.test(value)) style.setProperty(`--${key}`, value);
@@ -55,6 +56,8 @@ export function applyThemeVars(vars) {
   const accent = vars?.accent;
   if (HEX_RE.test(accent || "")) {
     style.setProperty("--shadow", `0 8px 28px color-mix(in srgb, ${accent} 32%, transparent)`);
+    // Filled controls paint this one; without it they keep the base theme's hue.
+    style.setProperty("--accent-strong", accent);
   }
   // Same reasoning as --shadow: a data-URI SVG cannot hold a var(), so a custom theme's
   // muted colour needs its own baked chevron or every select keeps the base theme's arrow

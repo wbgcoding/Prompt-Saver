@@ -146,7 +146,7 @@ body {
   cursor: pointer;
   transition: filter var(--transition), transform var(--transition), opacity var(--transition);
 }
-.primary-btn:hover:not(:disabled) { filter: brightness(1.08); }
+.primary-btn:hover:not(:disabled) { filter: brightness(0.92); }
 .primary-btn:active:not(:disabled) { transform: scale(0.97); }
 .primary-btn:disabled {
   background: var(--surface-2);
@@ -202,7 +202,7 @@ select,
 }
 select:focus-visible { border-color: var(--accent); outline: none; }
 option, optgroup { background-color: var(--surface); color: var(--fg); }
-option:checked { background-color: var(--accent); color: var(--accent-fg); }
+option:checked { background-color: var(--accent-strong); color: var(--accent-fg); }
 .field { display: flex; flex-direction: column; gap: 6px; }
 .num-pop {
   position: fixed;
@@ -233,7 +233,7 @@ option:checked { background-color: var(--accent); color: var(--accent-fg); }
 }
 .num-pop button:hover { background: var(--surface-2); }
 .num-pop button.sel {
-  background: var(--accent);
+  background: var(--accent-strong);
   color: var(--accent-fg);
   font-weight: 600;
 }
@@ -242,7 +242,7 @@ option:checked { background-color: var(--accent); color: var(--accent-fg); }
   outline: 1px solid var(--accent);
   outline-offset: -1px;
 }
-.num-pop button.sel.kb { background: var(--accent); }
+.num-pop button.sel.kb { background: var(--accent-strong); }
 .num-pop button.sep {
   padding: 3px 10px;
   color: var(--muted);

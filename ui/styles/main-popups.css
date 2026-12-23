@@ -234,7 +234,7 @@
 }
 .num-pop button:hover { background: var(--surface-2); }
 .num-pop button.sel {
-  background: var(--accent);
+  background: var(--accent-strong);
   color: var(--accent-fg);
   font-weight: 600;
 }
@@ -245,7 +245,7 @@
   outline: 1px solid var(--accent);
   outline-offset: -1px;
 }
-.num-pop button.sel.kb { background: var(--accent); }
+.num-pop button.sel.kb { background: var(--accent-strong); }
 
 /* ---- Toast ---- */
 /* Toast: a compact themed card (icon badge + message), the same visual language as
@@ -288,7 +288,7 @@ body.toast-top .toast.show { transform: translateX(-50%) translateY(0); }
   width: 26px;
   height: 26px;
   border-radius: 9px;
-  background: var(--accent);
+  background: var(--accent-strong);
   color: var(--accent-fg);
 }
 .toast-ico svg { display: block; }
@@ -301,7 +301,7 @@ body.toast-top .toast.show { transform: translateX(-50%) translateY(0); }
   padding: 7px 14px;
   border: none;
   border-radius: 11px;
-  background: var(--accent);
+  background: var(--accent-strong);
   color: var(--accent-fg);
   font: inherit;
   font-size: 0.89285714rem;
@@ -309,7 +309,7 @@ body.toast-top .toast.show { transform: translateX(-50%) translateY(0); }
   cursor: pointer;
   white-space: nowrap;
 }
-.toast-btn:hover { filter: brightness(1.08); }
+.toast-btn:hover { filter: brightness(0.92); }
 /* A long message with an action button (class stacked, set in toast()) puts the button on its own line under the message (icon | message in
    row 1, the button right-aligned in row 2), so a long message gets the full card width
    instead of the column a one-row layout leaves it. max-content keeps the card as wide as
@@ -361,7 +361,7 @@ body.toast-top .toast.show { transform: translateX(-50%) translateY(0); }
 .toast-chip:hover { border-color: var(--accent); }
 /* The notation that is already on the clipboard: filled, so the message does not
    have to spell the value out a second time. */
-.toast-chip.is-current { border-color: var(--accent); background: var(--accent); color: var(--accent-fg); }
+.toast-chip.is-current { border-color: var(--accent-strong); background: var(--accent-strong); color: var(--accent-fg); }
 .toast-chip.copied { transform: scale(1.08); border-color: var(--accent); color: var(--accent); }
 .toast-chip.is-current.copied { color: var(--accent-fg); }
 
@@ -385,7 +385,7 @@ body.toast-top .toast.show { transform: translateX(-50%) translateY(0); }
   width: 34px;
   height: 34px;
   border-radius: 11px;
-  background: var(--accent);
+  background: var(--accent-strong);
   color: var(--accent-fg);
 }
 .toast.update .toast-ico svg { display: block; }
@@ -394,11 +394,11 @@ body.toast-top .toast.show { transform: translateX(-50%) translateY(0); }
   flex: 0 0 auto;
   padding: 8px 15px;
   border-radius: 12px;
-  background: var(--accent);
+  background: var(--accent-strong);
   color: var(--accent-fg);
   font-size: 0.89285714rem;
 }
-.toast.update .toast-btn:hover { background: var(--accent); filter: brightness(1.08); }
+.toast.update .toast-btn:hover { background: var(--accent-strong); filter: brightness(0.92); }
 
 /* ---- Tags: chips in the editor, filter row in the library, manager dialog ---- */
 /* Default-on feature: switched off, the tag UI is gone, the stored tags stay. */
@@ -490,7 +490,7 @@ body:not(.flag-archiveTag) #grid-batch-archive { display: none; }
 .tag-chip-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
 button.tag-chip { cursor: pointer; transition: border-color var(--transition), background var(--transition); }
 button.tag-chip:hover { border-color: var(--accent); }
-.tag-chip.active { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.tag-chip.active { background: var(--accent-strong); color: var(--accent-fg); border-color: var(--accent-strong); }
 
 .tag-x {
   flex: 0 0 auto;
@@ -557,7 +557,7 @@ button.tag-chip:hover { border-color: var(--accent); }
   transition: background var(--transition), color var(--transition), border-color var(--transition);
 }
 .tag-chip.tag-filter:hover { border-color: var(--accent); color: var(--fg); }
-.tag-chip.tag-filter.active { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.tag-chip.tag-filter.active { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--accent-fg); }
 /* Clearing the filter and opening the manager are ACTIONS, not filters: they must
    not look like one more tag to click. */
 .tag-action {

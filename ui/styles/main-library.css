@@ -62,8 +62,8 @@
 }
 .library-list.selecting .lib-item.lib-selected::before {
   content: "✓";
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
 }
 .library-list.selecting .lib-item.lib-selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
 .lib-batch-bar {
@@ -134,7 +134,7 @@
   margin: 0 0 8px;
   padding: 6px 10px;
   border-radius: 10px;
-  background: var(--accent);
+  background: var(--accent-strong);
   color: var(--accent-fg, #fff);
   font-size: 0.89285714rem;
   font-weight: 600;
@@ -291,7 +291,7 @@
 .btn-busyable.is-busy .btn-label { opacity: 0; }
 .btn-busyable.is-busy .btn-spinner { opacity: 1; animation: btn-spin 0.8s linear infinite; }
 @keyframes btn-spin { to { transform: rotate(360deg); } }
-.head-toggle.active { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.head-toggle.active { background: var(--accent-strong); color: var(--accent-fg); border-color: var(--accent-strong); }
 /* "Clear history" is a .head-toggle AND .head-clear; the base .head-toggle colour above
    would win at equal specificity, so re-assert the danger colour more specifically. */
 .head-toggle.head-clear { color: var(--danger); }
@@ -494,7 +494,7 @@
   transition: background var(--transition), color var(--transition), border-color var(--transition);
 }
 .lib-type:hover { border-color: var(--accent); color: var(--fg); }
-.lib-type.active { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.lib-type.active { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--accent-fg); }
 /* The favorites-only chip is also a .lib-type, whose later .active rule would win at
    equal specificity; keep its gold highlight with a more specific selector. */
 .lib-type.lib-fav-chip.active { background: var(--fav-star); border-color: var(--fav-star); color: var(--fav-star-ink); }

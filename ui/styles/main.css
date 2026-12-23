@@ -297,8 +297,8 @@ body.noflag-showLibrary #library-btn { display: none; }
    cannot leave its window either, so both folder gestures look alike. */
 .view-btn.tab-dragging { opacity: 0.45; }
 .view-btn.tab-drop {
-  border-color: var(--accent);
-  background: var(--accent);
+  border-color: var(--accent-strong);
+  background: var(--accent-strong);
   color: var(--accent-fg);
 }
 /* Merge preview: the same gesture as the tiles and the floating pills. Drawn as a
@@ -319,7 +319,7 @@ body.noflag-showLibrary #library-btn { display: none; }
 .view-btn.tab-drop::before {
   inset: 0;
   border-radius: inherit;
-  background: color-mix(in srgb, var(--accent) 82%, transparent);
+  background: color-mix(in srgb, var(--accent-strong) 82%, transparent);
   box-shadow: inset 0 0 0 2px var(--accent);
 }
 .view-btn.tab-drop::after {
@@ -612,7 +612,7 @@ body.drag-active .cell.drag-over {
   transform: translateX(-50%) translateY(2px);
   padding: 2px 9px;
   border-radius: 10px;
-  background: var(--accent);
+  background: var(--accent-strong);
   color: var(--accent-fg);
   font-size: 0.85714286rem;
   font-weight: 600;
@@ -806,7 +806,7 @@ body.drag-active .cell.drag-over {
 }
 /* Accent while an auto-advance session is running for this tile. */
 .tile-rotate-badge.is-auto {
-  background: var(--accent);
+  background: var(--accent-strong);
   color: var(--accent-fg);
 }
 
@@ -842,8 +842,8 @@ body:not(.grid-selecting) .tile-select { pointer-events: none; }
 .tile.chain-picked .tile-select { opacity: 0; pointer-events: none; }
 body.grid-selecting .tile-type { opacity: 0; }
 .tile.grid-selected .tile-select {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
 }
 .tile.grid-selected { outline: 2px solid var(--accent); outline-offset: -2px; }
 
@@ -1055,7 +1055,7 @@ body.chain-mode:not(.grid-selecting) .tile .tile-select { opacity: 0; pointer-ev
 .tile.folder-arm::before {
   inset: 0;
   border-radius: inherit;
-  background: color-mix(in srgb, var(--accent) 82%, transparent);
+  background: color-mix(in srgb, var(--accent-strong) 82%, transparent);
   box-shadow: inset 0 0 0 2px var(--accent);
 }
 .tile.folder-arm::after {

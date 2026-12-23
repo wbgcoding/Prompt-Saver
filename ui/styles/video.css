@@ -340,12 +340,12 @@ body.video-body {
 }
 .ve-tool-group { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
 .ve-tools .ghost-btn { padding: 4px 6px; font-size: 0.85714286rem; }
-.ve-tools .icon-btn.active { background: var(--accent); color: var(--accent-fg); }
+.ve-tools .icon-btn.active { background: var(--accent-strong); color: var(--accent-fg); }
 .ve-zoom-val { min-width: 46px; text-align: center; font-size: 0.85714286rem; color: var(--muted); }
 .ve-original-badge {
   padding: 3px 10px;
   border-radius: 999px;
-  background: var(--accent);
+  background: var(--accent-strong);
   color: var(--accent-fg);
   font-size: 0.85714286rem;
   font-weight: 600;
