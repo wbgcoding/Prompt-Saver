@@ -55,7 +55,7 @@ const cellEl = (c, r) => document.querySelector('#grid .cell[data-col="' + c + '
 
 def make_ar_probe(browser, tmp):
     """Returns ar_probe(tag, label, page, size, pre, body) -> number of failures."""
-    def ar_probe(tag, label, page, size, pre, body):
+    def ar_probe(tag, label, page, size, pre, body, motion=False):
         side = tmp / "ui" / f"ar-{tag}.html"
         side.write_text(
             (REPO / "ui" / f"{page}.html").read_text(encoding="utf-8")
@@ -64,7 +64,7 @@ def make_ar_probe(browser, tmp):
             encoding="utf-8")
         w, h = size.split("x")
         proc = run_chrome(browser, tmp / ('profile-ar-' + tag), f"{w},{h}", 45000, side.as_uri(), 180,
-                           done_marker='<pre id="SMOKE">')
+                           done_marker='<pre id="SMOKE">', motion=motion)
         m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
         # No verdict = the page never finished or the browser ended without a dump. Name the
         # probe and what the browser said, so a flake in a long run stays traceable.

@@ -542,7 +542,7 @@ def run(browser, tmp):
     window.__FIRE__('voice-phrase-end', { id: 1, token });
     await sleep(60);
     if (dot()) errs.push('bvd01: a phrase end outside a session shows a dot');
-""")
+""", motion=True)
     # A cold model takes a while to load: a small bar above the field shows the percent until text arrives.
     failed += ar_probe('bvl01', 'dictation: a bar with the percent shows while the speech model loads', 'index', '1000x780', '<script>window.__SEED_SETTINGS__ = { ui_flags: { voiceInterim: false } };</script>\n', r"""
     await bootReady();

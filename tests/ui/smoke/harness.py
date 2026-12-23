@@ -139,7 +139,7 @@ def unescape(s):
 BUDGET_SCALE = 3
 
 
-def run_chrome(browser, profile, window_size, budget_ms, uri, timeout, done_marker="<html"):
+def run_chrome(browser, profile, window_size, budget_ms, uri, timeout, done_marker="<html", motion=False):
     budget_ms *= BUDGET_SCALE
 
     def once(prof):
@@ -147,7 +147,9 @@ def run_chrome(browser, profile, window_size, budget_ms, uri, timeout, done_mark
             [browser, "--headless=new", "--disable-gpu", "--no-first-run",
              f"--user-data-dir={prof}", "--allow-file-access-from-files",
              f"--window-size={window_size}", f"--virtual-time-budget={budget_ms}",
-             "--dump-dom", uri],
+             # Transitions stand still under virtual time, so the pages run with reduced motion and
+             # show every end state at once. "motion" is for a page that checks an animation itself.
+             *([] if motion else ["--force-prefers-reduced-motion"]), "--dump-dom", uri],
             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
     # On a loaded machine a headless start can hang or end without dumping the page. That is a
     # browser failure, not a page verdict (it hits a random page each time), so it gets exactly
