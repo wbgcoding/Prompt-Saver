@@ -2,6 +2,7 @@
 import { $, debounced, errToast, flag, gridEl, gridSelected, invoke, libraryEl, libraryTab, prompts, settings, t, undoToast, val } from "./core.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { fillVideoFormatSelect } from "./floatShared.js";
+import { keepHeight } from "./motion.js";
 import { openCompareView } from "./management.js";
 import { refreshClipInbox, setLibraryTab } from "./journal.js";
 import { tagKey } from "./tags.js";
@@ -24,6 +25,7 @@ export function syncLibraryCols() {
 }
 
 export function bindLibrary() {
+  keepHeight(document.querySelector("#library > .modal"), "var(--full-modal-h)");
   bindLibraryList($("library-list"));
   $("library-btn").addEventListener("click", async () => {
     const preset = libPresetQuery ?? "";

@@ -437,6 +437,46 @@ for (const [label, set, reset] of [
   check("unroll inside something hidden: set at once, no run", [inside.classList.contains("hidden"), inside.runs.length], [true, 0]);
 }
 
+// ---- holdPlace and keepHeight ----
+
+{
+  const { holdPlace, keepHeight } = await import(pathToFileURL(path.join(root, "motion.js")).href);
+  globalThis.getComputedStyle = (el) => ({ overflowY: el.scrolls ? "auto" : "visible" });
+  const doc = globalThis.document;
+  const create = doc.createElement;
+  doc.createElement = () => element();
+  const box = Object.assign(element(), { scrolls: true, scrollTop: 300, clientHeight: 400, heard: new Set() });
+  box.addEventListener = (_, fn) => box.heard.add(fn);
+  box.removeEventListener = (_, fn) => box.heard.delete(fn);
+  const list = Object.assign(element(), { parentElement: box });
+  const heading = Object.assign(element(), { parentElement: list });
+  holdPlace(heading);
+  const mark = box.children[0];
+  check("hold: the mark sits at the lower edge of the view", mark?.style.top, "699px");
+  box.scrollTop = 100;
+  box.heard.forEach((fn) => fn());
+  check("hold: it follows the reader", mark?.style.top, "499px");
+  holdPlace(heading);
+  check("hold: one mark per box", [box.children.length, box.heard.size], [1, 1]);
+  mark.isConnected = false;
+  box.heard.forEach((fn) => fn());
+  check("hold: a redrawn box stops listening", box.heard.size, 0);
+  holdPlace(element());
+  doc.createElement = create;
+
+  let resized;
+  const before = globalThis.ResizeObserver;
+  globalThis.ResizeObserver = class { constructor(fn) { resized = fn; } observe() {} };
+  const dialog = element();
+  keepHeight(dialog, "90vh");
+  check("height: never lower while open, forgotten once closed", [500, 320, 560, 0, 300].map((height) => {
+    dialog.offsetHeight = height;
+    resized();
+    return dialog.style.minHeight;
+  }), ["min(500px, 90vh)", "min(500px, 90vh)", "min(560px, 90vh)", "", "min(300px, 90vh)"]);
+  globalThis.ResizeObserver = before;
+}
+
 if (problems.length) {
   console.error(problems.join("\n"));
   process.exit(1);

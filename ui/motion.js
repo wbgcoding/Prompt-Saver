@@ -125,6 +125,42 @@ export function unrollBox(el, change) {
   return animateBox(el, from, to, () => el.classList.remove("unrolling"));
 }
 
+// Content that folds near the end of a scrolled list would shorten it past the scroll position
+// and pull the clicked heading away. A mark at the lower edge of the view keeps the room this
+// position needs; it moves up with the reader, and a redraw of the list drops it.
+export function holdPlace(el) {
+  let box = el.parentElement;
+  while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+  if (!box) return;
+  let mark = box.querySelector(":scope > .scroll-hold");
+  const place = () => { mark.style.top = `${box.scrollTop + box.clientHeight - 1}px`; };
+  if (!mark) {
+    mark = document.createElement("div");
+    mark.className = "scroll-hold";
+    mark.setAttribute("aria-hidden", "true");
+    box.appendChild(mark);
+    const follow = () => {
+      if (mark.isConnected) place();
+      else box.removeEventListener("scroll", follow);
+    };
+    box.addEventListener("scroll", follow, { passive: true });
+  }
+  place();
+}
+
+// A dialog whose list gets shorter (a filter, a search) keeps the height it had, so its controls
+// stay under the pointer. It may still grow, and a closed dialog forgets.
+export function keepHeight(dialog, limit) {
+  if (typeof ResizeObserver !== "function") return;
+  let tallest = 0;
+  new ResizeObserver(() => {
+    const now = dialog.offsetHeight;
+    if (now && now <= tallest) return;
+    tallest = now;
+    dialog.style.minHeight = now ? `min(${now}px, ${limit})` : "";
+  }).observe(dialog);
+}
+
 // Fades an element that a redraw may replace: "since" is when the change happened, so the
 // replacement carries on where the old one stood. The element has to be in the page.
 export function fadeSince(el, since, from, to) {

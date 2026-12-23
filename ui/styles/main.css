@@ -674,6 +674,8 @@ body.drag-active .cell.drag-over {
 }
 .swapped { visibility: hidden; }
 :where(.swap-host) { position: relative; }
+:where(:has(> .scroll-hold)) { position: relative; }
+.scroll-hold { position: absolute; left: 0; width: 1px; height: 1px; pointer-events: none; }
 @keyframes swap-check { from { opacity: 0; scale: 0.4; } }
 
 @keyframes copy-pop {

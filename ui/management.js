@@ -1,6 +1,6 @@
 // Statistics, duplicate finder, compare view, trash, error log.
 import { $, adoptRestored, assignLibraryTab, assignPrompts, assignSettings, errToast, EXPERT_ACTIONS, flag, hideToast, invoke, LANG, libraryEl, optFlag, prompts, rememberOpener, settings, settingsEl, stateFlag, t, toast, txt, undoToast, val } from "./core.js";
-import { unroll } from "./motion.js";
+import { holdPlace, unroll } from "./motion.js";
 import { renderExpert, showSettingsPage } from "./expertMenu.js";
 import { applyFlags, applyValues } from "./expertMenuRegistry.js";
 import { jumpToExpertSetting } from "./expertMenuControls.js";
@@ -37,6 +37,7 @@ export function collapsibleHead(labelText, contentEl, stateKey, defaultOpen = tr
   contentEl.classList.toggle("hidden", !open);
   h.addEventListener("click", () => {
     const o = contentEl.classList.contains("hidden");
+    holdPlace(h);
     unroll(contentEl, o);
     h.classList.toggle("open", o);
     saveUiState(stateKey, o);
