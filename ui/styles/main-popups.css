@@ -356,7 +356,7 @@ body.toast-top .toast.show { transform: translateX(-50%) translateY(0); }
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
-  transition: transform 0.12s;
+  transition: transform var(--transition);
 }
 .toast-chip:hover { border-color: var(--accent); }
 /* The notation that is already on the clipboard: filled, so the message does not
@@ -696,7 +696,9 @@ button.tag-chip:hover { border-color: var(--accent); }
 
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes pop-in { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: scale(1); } }
-@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
 
 /* Screen-reader-only text: present for assistive tech, invisible on screen. */
 .sr-only {

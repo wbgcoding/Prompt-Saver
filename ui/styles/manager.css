@@ -305,9 +305,6 @@ body.mm-viewing .mm-footer { display: none !important; }
 }
 .mm-view-actions button:disabled { opacity: 0.5; cursor: default; }
 
-@media (prefers-reduced-motion: reduce) {
-  .mm-disc-chev { transition: none; }
-}
 
 /* Windows high contrast: system colours for borders, focus and states; colour swatches and status dots keep theirs. */
 @media (forced-colors: active) {

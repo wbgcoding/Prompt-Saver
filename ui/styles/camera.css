@@ -18,7 +18,14 @@
   --danger: #dc2626;
   --shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
   --radius: 10px;
-  --transition: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  /* Motion: small controls move fast, panels and dialogs a little longer; ease-out enters,
+     ease-in leaves, ease-move travels. */
+  --motion-fast: 150ms;
+  --motion-panel: 220ms;
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-move: cubic-bezier(0.4, 0, 0.2, 1);
+  --transition: var(--motion-fast) var(--ease-move);
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23666d7a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   --danger-strong: var(--danger);
 }
@@ -259,7 +266,9 @@ option:checked { background-color: var(--accent-strong); color: var(--accent-fg)
 .num-pop button.dis { opacity: 0.45; cursor: not-allowed; }
 .num-pop button.dis:hover { background: transparent; }
 .hidden { display: none !important; }
-@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
 
 /* ---- Camera window ---- */
 /* Camera recording window: a getUserMedia preview plus the same

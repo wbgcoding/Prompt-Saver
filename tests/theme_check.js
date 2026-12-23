@@ -305,7 +305,50 @@ async function main() {
   check("the dark themes get the dark colour scheme", colorSchemeOff, []);
 }
 
+// Motion: durations and curves come from the shared tokens, so every window moves at the same pace.
+function checkMotion() {
+  const styleDir = path.join(uiDir, "styles");
+  const sheets = {};
+  for (const f of fs.readdirSync(styleDir).filter((n) => n.endsWith(".css")).sort()) {
+    sheets[f] = fs.readFileSync(path.join(styleDir, f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  }
+  const stray = [];
+  const curves = [];
+  for (const [file, css] of Object.entries(sheets)) {
+    for (const m of css.matchAll(/(?<![-\w])(transition|animation)(?:-duration|-delay)?\s*:\s*([^;{}]+)/g)) {
+      let value = m[2];
+      while (/var\([^()]*(?:\([^()]*\))?[^()]*\)/.test(value)) value = value.replace(/var\([^()]*(?:\([^()]*\))?[^()]*\)/g, "");
+      for (const part of value.split(",")) {
+        for (const t of part.matchAll(/(?<![\w.])(\d*\.?\d+)(ms|s)\b/g)) {
+          const ms = Number(t[1]) * (t[2] === "s" ? 1000 : 1);
+          // Loops and long one-shot feedback keep their own rhythm; interface motion does not.
+          const ownRhythm = m[1] === "animation" && (/\binfinite\b/.test(part) || ms >= 500);
+          if (ms && !ownRhythm) stray.push(`${file}: ${m[0].trim()}`);
+        }
+      }
+    }
+    for (const line of css.split("\n")) {
+      if (line.includes("cubic-bezier(") && !/^\s*--(ease-[a-z]+):/.test(line)) curves.push(`${file}: ${line.trim()}`);
+    }
+  }
+  check("no literal duration in the stylesheets", stray, []);
+  check("no literal easing curve outside the tokens", curves, []);
+  const tokens = (css) => ["motion-fast", "motion-panel", "ease-out", "ease-in", "ease-move"]
+    .map((name) => (new RegExp(`--${name}:\\s*([^;]+);`).exec(css) || [])[1] || "");
+  for (const file of ["floating.css", "camera.css", "snip.css"]) {
+    check(`${file} carries the same motion tokens as main.css`, tokens(sheets[file]), tokens(sheets["main.css"]));
+  }
+  const still = /prefers-reduced-motion:\s*reduce\)\s*\{\s*\*, \*::before, \*::after\s*\{\s*animation:\s*none !important;\s*transition:\s*none !important;/;
+  const unstilled = fs.readdirSync(uiDir).filter((n) => n.endsWith(".html")).filter((page) => {
+    const html = fs.readFileSync(path.join(uiDir, page), "utf8");
+    const linked = [...html.matchAll(/href="styles\/([\w-]+\.css)"/g)];
+    return linked.length > 0 && !linked.some((l) => still.test(sheets[l[1]] || ""));
+  });
+  check("every window stills its motion under reduced motion", unstilled, []);
+}
+
 main().then(() => {
+  checkMotion();
   if (problems.length) {
     console.log(`${problems.length} problem(s):`);
     for (const p of problems) console.log(" - " + p);

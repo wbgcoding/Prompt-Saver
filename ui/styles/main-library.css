@@ -272,7 +272,7 @@
    in on the same spot, so the button never changes width. Under no-animations
    and reduced motion the ring simply stays still. */
 .btn-busyable { position: relative; }
-.btn-busyable .btn-label { transition: opacity 200ms; }
+.btn-busyable .btn-label { transition: opacity var(--motion-panel) var(--ease-move); }
 .btn-busyable .btn-spinner {
   position: absolute;
   left: 50%;
@@ -286,7 +286,7 @@
   border-radius: 50%;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 200ms;
+  transition: opacity var(--motion-panel) var(--ease-move);
 }
 .btn-busyable.is-busy .btn-label { opacity: 0; }
 .btn-busyable.is-busy .btn-spinner { opacity: 1; animation: btn-spin 0.8s linear infinite; }

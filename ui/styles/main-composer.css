@@ -628,7 +628,7 @@ body.chain-mode .tile.chain-skip { opacity: 0.4; filter: grayscale(0.6); pointer
   outline: 3px solid transparent;
   outline-offset: 2px;
   box-shadow: 0 0 0 2px transparent, 0 0 0 5px transparent, 0 0 14px 2px transparent;
-  transition: outline-color calc(var(--transition-ms) * 3.2) ease, box-shadow calc(var(--transition-ms) * 3.2) ease;
+  transition: outline-color calc(var(--transition-ms) * 3.2) var(--ease-move), box-shadow calc(var(--transition-ms) * 3.2) var(--ease-move);
 }
 /* Order badge (1, 2, 3 …) on a chained button, pinned top-left. */
 .tile-chain-badge {

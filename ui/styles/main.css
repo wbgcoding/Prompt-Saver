@@ -32,8 +32,15 @@
   --danger: #dc2626;
   --shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
   --radius: 10px;
-  --transition: 150ms cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-ms: 150ms;
+  /* Motion: small controls move fast, panels and dialogs a little longer; ease-out enters,
+     ease-in leaves, ease-move travels. */
+  --motion-fast: 150ms;
+  --motion-panel: 220ms;
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-move: cubic-bezier(0.4, 0, 0.2, 1);
+  --transition: var(--motion-fast) var(--ease-move);
+  --transition-ms: var(--motion-fast);
   --gap: 8px;
   /* Win-controls (Minimize/Maximize/Close) and the composer's Save button
      share this width so Save sits under the window buttons, on the same
@@ -615,7 +622,7 @@ body.drag-active .cell.drag-over {
   25% { transform: translateX(-3px); }
   75% { transform: translateX(3px); }
 }
-.tile.cooldown-blocked { animation: tile-cooldown-shake 220ms ease-in-out; }
+.tile.cooldown-blocked { animation: tile-cooldown-shake var(--motion-panel) var(--ease-move); }
 /* Small "Copied!" bubble at the bottom edge of the tile. */
 .copy-pop {
   position: absolute;

@@ -11,7 +11,14 @@
   --menu-bg: rgba(255, 255, 255, 0.98);
   --menu-fg: #1f2430;
   --menu-line: rgba(0, 0, 0, 0.08);
-  --transition: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  /* Motion: small controls move fast, panels and dialogs a little longer; ease-out enters,
+     ease-in leaves, ease-move travels. */
+  --motion-fast: 150ms;
+  --motion-panel: 220ms;
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-move: cubic-bezier(0.4, 0, 0.2, 1);
+  --transition: var(--motion-fast) var(--ease-move);
   /* Folder outline used as a mask for the merge preview. */
   --folder-glyph: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M10.6 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8.2l-1.2-2Z'/></svg>");
   --danger-strong: var(--danger);
@@ -983,7 +990,7 @@ body.tray-menu-body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * { transition: none !important; animation: none !important; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
 /* Screen-reader-only text: present for assistive tech, invisible on screen. */

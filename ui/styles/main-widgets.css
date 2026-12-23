@@ -1032,10 +1032,9 @@ input[type="password"]::-ms-clear { display: none; }
 }
 .whisper-progress { flex: 1 0 100%; display: flex; align-items: center; gap: 10px; }
 .whisper-progress-track { flex: 1 1 auto; height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
-.whisper-progress-fill { height: 100%; width: 0; background: var(--accent); transition: width 0.15s linear; }
+.whisper-progress-fill { height: 100%; width: 0; background: var(--accent); transition: width var(--motion-fast) linear; }
 .whisper-progress-text { flex: 0 0 auto; font-size: 0.85714286rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .whisper-progress-cancel { padding: 3px 10px; font-size: 0.85714286rem; }
-@media (prefers-reduced-motion: reduce) { .whisper-progress-fill { transition: none; } }
 /* Raw PowerShell/DISM text behind an elevation-needed notice: collapsed
    by default so it never crowds out the actual instruction above it. */
 .lang-error-details { margin-top: 6px; }
