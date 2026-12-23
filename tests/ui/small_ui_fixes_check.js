@@ -165,7 +165,7 @@ later(async () => {
     libShown: 3, libDisplayOrder: ["a", "b", "c"], libSelected: new Set(), libLastId: null,
     gridDirty: false, prompts: [], mirrorBatch: async () => true,
     $: () => ({ querySelectorAll: () => [...rows] }),
-    renderLibrary() {}, updateLibraryCount() {}, updateBatchBar() {}, renderViews() {},
+    renderLibrary() {}, updateLibraryCount() {}, updateBatchBar() {}, renderViews() {}, glideLibrary() {}, flipRows: (box, change) => change(),
     libMatches: () => true,
   });
   await sandbox.doBatch("delete", {}, ["a"]);

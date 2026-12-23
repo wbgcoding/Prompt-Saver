@@ -161,6 +161,79 @@ export function swapIcon(el, name, hold = 0) {
   covers.set(el, end);
 }
 
+const FLIP_MAX = 60;
+const flights = new WeakMap();
+let typing = false;
+
+// Typing lasts until the next press or a key outside a search field.
+for (const type of ["input", "keydown", "pointerdown"]) {
+  globalThis.document?.addEventListener?.(type, (e) => {
+    typing = type !== "pointerdown" && !!e.target?.matches?.('input[id$="-q"], input[id$="-search"]');
+  }, true);
+}
+
+// The keyed rows that are on screen, by key, with the place they are painted at.
+function rowsInView(container) {
+  const frame = container.getBoundingClientRect();
+  const top = Math.max(frame.top, 0);
+  const left = Math.max(frame.left, 0);
+  const bottom = Math.min(frame.bottom, globalThis.innerHeight);
+  const right = Math.min(frame.right, globalThis.innerWidth);
+  const seen = new Map();
+  for (const el of container.querySelectorAll("[data-flip]")) {
+    const r = el.getBoundingClientRect();
+    if (r.width && r.height && r.bottom > top && r.top < bottom && r.right > left && r.left < right) {
+      seen.set(el.dataset.flip, { el, x: r.left, y: r.top });
+    }
+  }
+  return seen;
+}
+
+// Sends every row that moved from its old place to its new one. "still" names a row that has to
+// land at once.
+function glideRows(container, before, still) {
+  if (typing || !motionOn()) return;
+  const css = getComputedStyle(container);
+  const duration = durationMs(css.getPropertyValue("--motion-panel"));
+  if (!duration) return;
+  // A row still on its way is measured where it will end up.
+  for (const el of container.querySelectorAll("[data-flip]")) flights.get(el)?.cancel();
+  const moved = [];
+  for (const [key, now] of rowsInView(container)) {
+    const was = before.get(key);
+    if (!was || key === still) continue;
+    const x = was.x - now.x;
+    const y = was.y - now.y;
+    if (Math.abs(x) >= 1 || Math.abs(y) >= 1) moved.push({ el: now.el, x, y });
+  }
+  if (moved.length > FLIP_MAX) return;
+  const easing = css.getPropertyValue("--ease-move").trim() || "ease";
+  for (const { el, x, y } of moved) {
+    // "add" keeps whatever offset the stylesheet gives the row.
+    flights.set(el, el.animate(
+      [{ translate: `${x}px ${y}px` }, { translate: "0px 0px" }],
+      { duration, easing, composite: "add" },
+    ));
+  }
+}
+
+// Runs a change that reorders, adds or removes the rows of a list (elements with data-flip) and
+// lets those on screen glide to their new place. The change runs at once and its result is
+// handed back, a promise included.
+export function flipRows(container, change, still) {
+  if (!container || typing || !motionOn()) return change();
+  const before = rowsInView(container);
+  const result = change();
+  if (typeof result?.then !== "function") {
+    glideRows(container, before, still);
+    return result;
+  }
+  return result.then((value) => {
+    glideRows(container, before, still);
+    return value;
+  });
+}
+
 const sameBox = (a, b) => !!a && !!b && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
 
 // One marker slides between the .active children of a strip of tabs or segments. It follows

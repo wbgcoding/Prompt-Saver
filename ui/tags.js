@@ -4,6 +4,7 @@ import { placePopover } from "./popover.js";
 import { invalidateLibrarySearch, libTags, renderLibrary } from "./library.js";
 import { renderGrid } from "./views.js";
 import { confirmDialog } from "./dialog.js";
+import { flipRows } from "./motion.js";
 
 // ---- Tags: chips in the editor, filter row + manager in the library ----
 // Names are compared case-insensitively; the backend keeps one canonical casing.
@@ -278,7 +279,7 @@ export function renderTagFilter() {
   const sig = LANG + "|" + names.join("") + "" + [...libTags].sort().join("");
   if (sig === _lastTagFilterSig) return;
   _lastTagFilterSig = sig;
-  renderTagBar(bar, libTags, renderLibrary);
+  renderTagBar(bar, libTags, () => flipRows($("library-list"), () => renderLibrary()));
 }
 
 // Shared markup for the library's tag filter bar (#library-tagbar): label, chips, clear and

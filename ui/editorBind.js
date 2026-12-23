@@ -9,7 +9,7 @@ import { renderGrid } from "./views.js";
 import { mediaKind } from "./media.js";
 import { stopVoice, voiceState, voiceTargetEl } from "./dictation.js";
 import { applyAutoBadge, applyRotateState, autoActiveIds, rotateReqs, rotateState } from "./tiles.js";
-import { renderLibrary, trashPromptWithUndo } from "./library.js";
+import { trashPromptWithUndo } from "./library.js";
 import { hotkeyClearX, openAllShortcuts, openLightbox } from "./windowChrome.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { attachColorDot } from "./colorDot.js";
@@ -22,6 +22,7 @@ import { loadHistory } from "./editorHistory.js";
 import { syncModalImageUi, withDialog, loadFilePreview, openFileCreate } from "./editorFile.js";
 import { rotationActive, rotationUiOn, renderRotateUi, renderRotateAutoBtn, renderRotateEntries, refreshRotateNext } from "./editorRotate.js";
 import { saveComposerDraftSoon } from "./editorDraft.js";
+import { glideLibrary } from "./libraryList.js";
 
 export function bindEditor() {
   inputEl.addEventListener("input", () => {
@@ -361,7 +362,7 @@ export function bindEditor() {
     if (!(await trashPromptWithUndo(id, typedName))) return;
     closeModal();
     await renderGrid();
-    if (!libraryEl.classList.contains("hidden")) renderLibrary();
+    if (!libraryEl.classList.contains("hidden")) glideLibrary();
   });
   modal.root.addEventListener("pointerdown", async (e) => {
     if (e.target !== modal.root) return;

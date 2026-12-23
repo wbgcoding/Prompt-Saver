@@ -1,6 +1,6 @@
 // The parts of ui/motion.js that need no browser: duration tokens, the gliding marker's and the
-// unrolling panels' interruption, late content, reduced motion, a hidden window a missing
-// element and the copy check.
+// unrolling panels' interruption, late content, reduced motion, a hidden window, a missing
+// element, the copy check and the gliding rows.
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 
@@ -43,7 +43,11 @@ const element = () => {
   return el;
 };
 
-globalThis.document = { hidden: false, body: element(), createElement: element };
+const heard = {};
+globalThis.document = {
+  hidden: false, body: element(), createElement: element,
+  addEventListener: (type, run) => { heard[type] = run; },
+};
 globalThis.matchMedia = (q) => ({ matches: q.includes("reduced-motion") && reduced });
 globalThis.getComputedStyle = () => ({
   getPropertyValue: (k) => ({ "--motion-fast": "150ms", "--ease-move": "ease-in-out" })[k] || "",
@@ -290,6 +294,106 @@ for (const [label, set, reset] of [
   check("unshown or missing icon: nothing", [row.children.length, icon.classList.contains("swapped")], [0, false]);
   globalThis.setTimeout = realSet;
   globalThis.clearTimeout = realClear;
+}
+
+// ---- flipRows ----
+
+{
+  const { flipRows } = await import(pathToFileURL(path.join(root, "motion.js")).href);
+  Object.assign(globalThis, { innerWidth: 800, innerHeight: 600 });
+  globalThis.getComputedStyle = () => ({
+    getPropertyValue: (k) => ({ "--motion-panel": "220ms", "--ease-move": "ease-in-out" })[k] || "",
+  });
+  // A column of 40px rows in a box 200px tall: five of them are on screen.
+  function list(keys) {
+    const box = { rows: [] };
+    const row = (key) => ({
+      dataset: { flip: key }, runs: [],
+      getBoundingClientRect() {
+        const run = this.runs.at(-1);
+        const off = run?.playState === "running" ? parseFloat(run.frames[0].translate.split(" ")[1]) * (1 - progress) : 0;
+        const top = box.rows.indexOf(this) * 40 + off;
+        return { left: 0, top, right: 100, bottom: top + 40, width: 100, height: 40 };
+      },
+      animate(frames, options) {
+        const run = { frames, options, playState: "running", cancel() { this.playState = "idle"; } };
+        this.runs.push(run);
+        return run;
+      },
+    });
+    const all = new Map(keys.map((k) => [k, row(k)]));
+    box.getBoundingClientRect = () => ({ left: 0, top: 0, right: 100, bottom: 200 });
+    box.querySelectorAll = () => box.rows;
+    box.show = (order) => { box.rows = order.map((k) => all.get(k)); };
+    box.row = (k) => all.get(k);
+    box.show(keys);
+    return box;
+  }
+  const from = (row) => row.runs.map((r) => r.frames[0].translate);
+
+  const box = list(["a", "b", "c"]);
+  check("move: the result comes back", flipRows(box, () => { box.show(["b", "a", "c"]); return 7; }), 7);
+  check("move: rows start at their old place", [from(box.row("a")), from(box.row("b")), from(box.row("c"))], [["0px -40px"], ["0px 40px"], []]);
+  const run = box.row("a").runs[0];
+  check("move: token, curve, added to the own offset", [run.options.duration, run.options.easing, run.options.composite], [220, "ease-in-out", "add"]);
+
+  progress = 0.5;
+  flipRows(box, () => box.show(["a", "b", "c"]));
+  check("interrupted: the old run is cancelled", run.playState, "idle");
+  check("interrupted: carries on from where the row is", from(box.row("a"))[1], "0px 20px");
+
+  const short = list(["a", "b", "c"]);
+  flipRows(short, () => short.show(["b", "c"]));
+  check("removal: the rows below move up", [from(short.row("b")), from(short.row("c"))], [["0px 40px"], ["0px 40px"]]);
+
+  const long = list(["a", "b", "c", "d", "e", "f", "g"]);
+  flipRows(long, () => long.show(["g", "a", "b", "c", "d", "e", "f"]));
+  check("off screen before: appears in place", from(long.row("g")), []);
+  check("off screen after: not animated", from(long.row("e")), []);
+
+  globalThis.innerHeight = 4000;
+  for (const [count, runs] of [[60, 60], [61, 0]]) {
+    const keys = Array.from({ length: count + 1 }, (_, i) => `r${i}`);
+    const many = list(keys);
+    many.getBoundingClientRect = () => ({ left: 0, top: 0, right: 100, bottom: 4000 });
+    flipRows(many, () => many.show(keys.slice(1)));
+    check(`${count} moved rows`, many.rows.reduce((n, r) => n + r.runs.length, 0), runs);
+  }
+  globalThis.innerHeight = 600;
+
+  const dropped = list(["a", "b"]);
+  flipRows(dropped, () => dropped.show(["b", "a"]), "a");
+  check("the dropped row lands at once", [from(dropped.row("a")), from(dropped.row("b"))], [[], ["0px 40px"]]);
+
+  const later = list(["a", "b"]);
+  const pending = flipRows(later, () => Promise.resolve().then(() => { later.show(["b", "a"]); return "done"; }));
+  check("async change: nothing before it happened", from(later.row("a")), []);
+  check("async change: result and glide", [await pending, from(later.row("a"))], ["done", ["0px -40px"]]);
+
+  const field = { matches: (sel) => sel.includes("-q") };
+  for (const type of ["input", "keydown"]) {
+    const typed = list(["a", "b"]);
+    heard[type]({ target: field });
+    flipRows(typed, () => typed.show(["b", "a"]));
+    check(`typing (${type}): instant`, from(typed.row("a")), []);
+  }
+  heard.pointerdown({ target: field });
+  const pressed = list(["a", "b"]);
+  flipRows(pressed, () => pressed.show(["b", "a"]));
+  check("a press after typing glides again", from(pressed.row("a")), ["0px -40px"]);
+
+  for (const [label, set, reset] of [
+    ["reduced motion", () => { reduced = true; }, () => { reduced = false; }],
+    ["hidden window", () => { document.hidden = true; }, () => { document.hidden = false; }],
+    ["animations off", () => document.body.classList.add("noflag-animations"), () => document.body.classList.remove("noflag-animations")],
+  ]) {
+    const still = list(["a", "b"]);
+    set();
+    flipRows(still, () => still.show(["b", "a"]));
+    check(`flip, ${label}: instant`, [still.rows[0].dataset.flip, from(still.row("a"))], ["b", []]);
+    reset();
+  }
+  check("flip without a list still runs the change", flipRows(null, () => 1), 1);
 }
 
 if (problems.length) {

@@ -4,7 +4,7 @@ import { BUBBLE_MS, dblClickMs } from "./copyDefaults.js";
 import { applyChainToTile, chainMode, toggleChainPick } from "./chain.js";
 import { applyVideoPrefs, buildMediaBar, mediaKind } from "./media.js";
 import { fitText, fontStack } from "./fonts.js";
-import { swapIcon } from "./motion.js";
+import { swapIcon, flipRows } from "./motion.js";
 import { FLAG_GATES } from "./expertConfig.js";
 import { applyCopySizeLevel, dragOutModKey, fileUri, rotateBadgeLabel } from "./floatShared.js";
 import { activeView, clearViewDropHover, dropTilesOnView, gridKeyOf, layoutOf, openGridSizeFor, openMiniMenu, renderGrid, resolveViewDropTarget, updateViewDropHover, viewsContaining } from "./views.js";
@@ -357,6 +357,7 @@ export function buildTile(p) {
   const tile = document.createElement("div");
   tile.className = "tile";
   tile.dataset.id = p.id;
+  tile.dataset.flip = p.id;
   // A tile acts as a button named after the prompt (a locked one only says that it is secret).
   tile.setAttribute("role", "button");
   tile.setAttribute("aria-label", p.locked ? t("editorSecretLabel") : p.name);
@@ -818,7 +819,8 @@ export async function placeTile(id, col, row) {
   // The backend seats a placed prompt as a member too (set_layout); mirror it here.
   if (!(view.members || []).includes(id)) (view.members ||= []).push(id);
   writes.push(invoke("set_layout", { layout }));
-  const drawn = moveTileDom(id, col, row);
+  // The dropped tile lands at once; what it pushed out of the cell glides over.
+  const drawn = flipRows(gridEl, () => moveTileDom(id, col, row), id);
   if (!drawn) await renderGrid(true);
   const failed = (await Promise.allSettled(writes)).find((r) => r.status === "rejected");
   if (!failed) return true;

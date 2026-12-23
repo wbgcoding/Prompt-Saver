@@ -8,7 +8,8 @@ import { isValuePopOpen } from "./selectpop.js";
 import { renderGrid, renderViews } from "./views.js";
 import { assignGridDirty, assignLibDisplayOrder, assignLibItems, assignLibLastId, assignLibSelectMode, assignLibShown, libDisplayOrder, libItems, libLastId, libSelected, libShown } from "./libraryKernel.js";
 import { ensureArchiveTagName, invalidateLibrarySearch, libMatches } from "./librarySearch.js";
-import { renderLibrary, updateLibraryCount } from "./libraryList.js";
+import { renderLibrary, updateLibraryCount, glideLibrary } from "./libraryList.js";
+import { flipRows } from "./motion.js";
 
 // ---- Batch operations ----
 export function setLibSelectMode(on) {
@@ -95,7 +96,7 @@ export async function toggleFavoritePrompt(p) {
     p.favorite = !p.favorite; // backend rolled back on a failed save: mirror it locally
     errToast(err);
   }
-  if (!libraryEl.classList.contains("hidden")) renderLibrary({ keepPlace: true });
+  if (!libraryEl.classList.contains("hidden")) glideLibrary({ keepPlace: true });
 }
 
 // ---- Grid bulk selection: reuses the same batch_prompts backend, its own
@@ -228,9 +229,11 @@ export async function doBatch(action, extra = {}, onIds = null) {
   if (action === "delete") {
     // Remove the deleted rows in place instead of rebuilding the whole list.
     // One pass over the rows, not one list scan per deleted id.
-    for (const row of $("library-list").querySelectorAll(".lib-item")) {
-      if (idset.has(row.dataset.id)) row.remove();
-    }
+    flipRows($("library-list"), () => {
+      for (const row of $("library-list").querySelectorAll(".lib-item")) {
+        if (idset.has(row.dataset.id)) row.remove();
+      }
+    });
     assignLibDisplayOrder(libDisplayOrder.filter((x) => !idset.has(x)));
     // The rows still rendered are the survivors among the first libShown items; the paging
     // counter has to follow, or the prompts that move up never get a row.
@@ -245,7 +248,7 @@ export async function doBatch(action, extra = {}, onIds = null) {
   } else {
     // favorite/color/view can reorder or change row content → one rebuild.
     if (action === "addView" || action === "removeView") renderViews();
-    renderLibrary();
+    glideLibrary();
   }
   updateBatchBar();
   return true;
@@ -271,7 +274,7 @@ export async function restoreBatchTag(inverseAction, ids, tag) {
     await renderGrid(true); // the undo came from the grid's own selection bar
   } else {
     assignGridDirty(true);
-    renderLibrary();
+    glideLibrary();
   }
 }
 
@@ -315,7 +318,7 @@ export async function restoreBatchDelete(ids, placements) {
       assignSettings(st.settings);
       assignGridDirty(true);
       await renderGrid(true);
-      if (!libraryEl.classList.contains("hidden")) renderLibrary();
+      if (!libraryEl.classList.contains("hidden")) glideLibrary();
       return;
     } catch (err) { errToast(err); }
   }
@@ -326,7 +329,7 @@ export async function restoreBatchDelete(ids, placements) {
   }
   assignGridDirty(true);
   await renderGrid(true);
-  if (!libraryEl.classList.contains("hidden")) renderLibrary();
+  if (!libraryEl.classList.contains("hidden")) glideLibrary();
 }
 
 // The batch tag and archive actions, shared by the library bar and the grid bar: `ids` is the

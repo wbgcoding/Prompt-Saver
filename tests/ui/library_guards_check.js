@@ -62,7 +62,7 @@ function pagedRender() {
     document: { createDocumentFragment: () => ({ isFrag: true, children: [], appendChild(c) { this.children.push(c); } }), createElement: () => fakeEl() },
     IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} },
     prompts: Array.from({ length: 1000 }, (_, i) => ({ id: `p${i}`, name: `n${i}` })),
-    archiveTagName: () => "arch", t: (k) => k, libScoreCache: new Map(), fillLibrarySort() {}, fillLibraryType() {}, syncLibraryCols() {},
+    archiveTagName: () => "arch", t: (k) => k, libScoreCache: new Map(), fillLibrarySort() {}, fillLibraryType() {}, syncLibraryCols() {}, showRowCheck() {}, flipRows: (box, change) => change(),
     makeVideoObserver: () => ({ disconnect() {} }),
     flag: () => false, val: () => 100, renderTagFilter() {}, libMatches: () => true,
     updateLibraryCount() {}, sortLibraryItems() {}, layoutOf: () => ({}), activeView: () => ({ id: "v" }),
@@ -258,7 +258,7 @@ async function checkAlreadyGoneIsDone() {
       undo: 0, errors: 0, closed: 0, grids: 0, renders: 0, prompts: [{ id: "p1", name: "N", text: "x" }],
       invoke: async (cmd) => (cmd === "placement_snapshot" ? [] : false),
       undoToast() { sb.undo++; }, errToast() { sb.errors++; }, t: (k) => k, restoreBatchDelete() {},
-      closeModal() { sb.closed++; }, renderGrid: async () => { sb.grids++; }, renderLibrary() { sb.renders++; },
+      closeModal() { sb.closed++; }, renderGrid: async () => { sb.grids++; }, renderLibrary() { sb.renders++; }, glideLibrary() { sb.renders++; }, flipRows: (box, change) => change(),
       libraryEl: { classList: { contains: () => false } },
       assignPrompts(list) { sb.prompts = list; }, ...extra,
     };
@@ -344,7 +344,7 @@ async function checkSelectAllPartial() {
       libDisplayOrder: ["a", "b", "c"], libSelected: new Set(), errors: [], renders: 0,
       libraryHitsPartial: () => partial,
       loadMoreSearchHits: async () => { if (fetchWorks) partial = false; return fetchWorks; },
-      renderLibrary() { sb.renders++; }, applyLibSelectionDom() {}, updateBatchBar() {},
+      renderLibrary() { sb.renders++; }, glideLibrary() { sb.renders++; }, flipRows: (box, change) => change(), applyLibSelectionDom() {}, updateBatchBar() {},
       errToast(e) { sb.errors.push(String(e)); },
     };
     vm.createContext(sb);

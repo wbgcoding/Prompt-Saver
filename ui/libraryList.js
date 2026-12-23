@@ -16,6 +16,7 @@ import { libLabel, makeVideoObserver, maybeBackfillMediaMeta, mediaThumb, mediaT
 import { libraryCopy, showRowCheck } from "./libraryCopy.js";
 import { syncLibraryCols } from "./libraryBind.js";
 import { toggleFavoritePrompt, toggleLibSelect, trashPromptWithUndo } from "./libraryBatch.js";
+import { flipRows } from "./motion.js";
 
 export let lastEdited = {};
 export async function refreshLastEdited() {
@@ -201,6 +202,9 @@ export function renderLibrary({ keepPlace = false } = {}) {
     list.scrollTop = prevTop;
   }
 }
+// For a deliberate change of the list: rows on screen glide to their new place.
+export const glideLibrary = (options) => flipRows($("library-list"), () => renderLibrary(options));
+
 // One stable function reference for the thumbnail backfill: its repaint is debounced per
 // function, and the journal passes its own renderer to the same helper.
 const renderLibraryKeepPlace = () => renderLibrary({ keepPlace: true });
@@ -274,6 +278,7 @@ function buildLibRow(p, { placed, hasQuery }) {
   row.type = "button";
   row.className = "lib-item";
   row.dataset.id = p.id; // In-place selection toggle finds the row by id
+  row.dataset.flip = p.id;
   // Dim rows that only matched via the typo-tolerant tier.
   const scoreHit = hasQuery ? libraryRowScore(p) : null;
   if (scoreHit?.fuzzy) row.classList.add("lib-fuzzy");
@@ -423,7 +428,7 @@ async function libIconAction(icon, id) {
   } else if (icon.classList.contains("lib-delete")) {
     if (!(await trashPromptWithUndo(p.id, p.name))) return;
     assignPrompts(prompts.filter((x) => x.id !== p.id));
-    renderLibrary({ keepPlace: true });
+    glideLibrary({ keepPlace: true });
     await renderGrid(); // the tile (or its folder) is gone from the grid as well
   }
 }

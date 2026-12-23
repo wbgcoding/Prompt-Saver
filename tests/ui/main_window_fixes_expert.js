@@ -129,7 +129,7 @@ section(() => {
   const attrs = {};
   const set = new Set();
   const sec = { classList: { toggle() {} }, querySelector: () => ({ setAttribute: (k, v) => { attrs[k] = v; } }) };
-  const sb = run(fn, { expertCollapsedSet: () => set, settings: {}, invoke: async () => {}, renderExpert() {} });
+  const sb = run(fn, { expertCollapsedSet: () => set, settings: {}, invoke: async () => {}, renderExpert() {}, unrollBox: (el, change) => change() });
   sb.toggleExpertGroup("g", sec);
   check(attrs["aria-expanded"] === "false", "folding sets aria-expanded to false");
   sb.toggleExpertGroup("g", sec);
@@ -279,7 +279,7 @@ section(() => {
       const log = [];
       const sb = run(place, {
         gridEl: { querySelector: () => null }, activeView: () => view, optFlag: () => false, viewsContaining: () => [other],
-        layoutOf: (v) => v.layouts.k || (v.layouts.k = {}), gridKeyOf: () => "k", moveTileDom: () => true,
+        layoutOf: (v) => v.layouts.k || (v.layouts.k = {}), gridKeyOf: () => "k", moveTileDom: () => true, flipRows: (box, change) => change(),
         invoke: async (cmd) => { log.push(cmd); if (cmd === bad) throw new Error("denied"); return {}; },
         errToast: () => log.push("toast"), assignSettings: () => log.push("assign"), renderGrid: async () => { log.push("grid"); },
         folderById: () => null, saveFolder: async () => true,
@@ -290,7 +290,7 @@ section(() => {
     const okLog = [];
     const sb2 = run(place, {
       gridEl: { querySelector: () => null }, activeView: () => ({ id: "v1", members: [], layouts: {} }), optFlag: () => true, viewsContaining: () => [],
-      layoutOf: (v) => v.layouts.k || (v.layouts.k = {}), gridKeyOf: () => "k", moveTileDom: () => true,
+      layoutOf: (v) => v.layouts.k || (v.layouts.k = {}), gridKeyOf: () => "k", moveTileDom: () => true, flipRows: (box, change) => change(),
       invoke: async () => ({}), errToast: () => okLog.push("toast"), assignSettings: () => okLog.push("assign"), renderGrid: async () => okLog.push("grid"),
       folderById: () => null, saveFolder: async () => true,
     });

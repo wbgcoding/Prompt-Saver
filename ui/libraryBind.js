@@ -9,7 +9,7 @@ import { wireSearchSuggest } from "./windowChrome.js";
 import { assignLibFav, assignLibLastId, assignLibQuery, assignLibSelectMode, assignLibShowArchive, libDisplayOrder, libFav, libPresetQuery, libSelectMode, libSelected, libTypes, presetLibQuery } from "./libraryKernel.js";
 import { applyGridSelectionDom, applyLibSelectionDom, batchArchive, batchExport, batchTagAdd, batchTagRemove, clearGridSelection, doBatch, doGridBatch, doGridMove, otherOverlayOpen, restoreBatchDelete, restoreBatchTag, setLibSelectMode, updateBatchBar, updateGridBatchBar } from "./libraryBatch.js";
 import { applyPinnedSearch, archiveTagName, libraryHitsPartial, loadMoreSearchHits, pinCurrentSearch } from "./librarySearch.js";
-import { bindLibraryList, hideLibrary, refreshLastEdited, renderLibrary } from "./libraryList.js";
+import { bindLibraryList, hideLibrary, refreshLastEdited, renderLibrary, glideLibrary } from "./libraryList.js";
 import { fillLibraryType, storeTypeFilter, typeFilterOf } from "./libraryFilters.js";
 
 // Reflect the close-after-copy flag on the library header checkbox.
@@ -70,22 +70,22 @@ export function bindLibrary() {
   $("library-sort").addEventListener("change", (e) => {
     settings.ui_texts = { ...(settings.ui_texts || {}), librarySort: e.target.value };
     invoke("set_ui_text", { key: "librarySort", value: e.target.value }).catch((err) => errToast(err));
-    renderLibrary();
+    glideLibrary();
   });
   $("library-type").addEventListener("change", (e) => {
     libTypes.clear();
     if (e.target.value !== "all") libTypes.add(e.target.value);
     storeTypeFilter(libTypes, "libTypeFilter");
-    renderLibrary();
+    glideLibrary();
   });
   $("library-fav").addEventListener("click", () => {
     assignLibFav(!libFav);
     $("library-fav").classList.toggle("active", libFav);
-    renderLibrary();
+    glideLibrary();
   });
   $("library-archive").addEventListener("change", (e) => {
     assignLibShowArchive(e.target.checked);
-    renderLibrary();
+    glideLibrary();
   });
   $("library-select-btn").addEventListener("click", () => setLibSelectMode(!libSelectMode));
   $("lib-batch-all").addEventListener("click", async () => {

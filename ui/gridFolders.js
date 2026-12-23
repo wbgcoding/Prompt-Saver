@@ -201,6 +201,7 @@ export function buildFolderTile(f) {
   const tile = document.createElement("div");
   tile.className = "tile folder-tile";
   tile.dataset.folderId = f.id;
+  tile.dataset.flip = f.id;
   if (f.color) {
     tile.classList.add("tinted");
     tile.style.background = f.color;

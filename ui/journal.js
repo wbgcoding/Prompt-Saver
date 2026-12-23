@@ -2,7 +2,7 @@
 import { COPIED_MS, copyTextChecked } from "./floatShared.js";
 import { $, assignLibraryTab, assignSettings, debounced, errToast, errUndoToast, flag, ICON_ADD_SQUARE, ICON_EDIT, ICON_TRASH, invoke, journalThumbCache, LANG, libraryEl, libraryTab, listen, makeKeyboardActivatable, optFlag, prompts, putIcon, settings, t, toast, undoToast, val } from "./core.js";
 import { confirmDialog } from "./dialog.js";
-import { swapIcon } from "./motion.js";
+import { flipRows, swapIcon } from "./motion.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { _journalObs, assignActiveVidObs, assignJournalObs, copyResolved, hideLibrary, lastEdited, libLabel, libSelectMode, makeVideoObserver, maybeBackfillMediaMeta, mediaThumb, mediaTipLine, paintTypeChips, promptType, renderLibrary, setLibSelectMode, thumbEl, toastCopied, toggleTypeFilter, typeAllowed, typeFilterOf } from "./library.js";
 import { JOURNAL_ROWS_MAX } from "./expertConfig.js";
@@ -62,6 +62,7 @@ export function journalRow(p, meta, onClick) {
   row.type = "button";
   row.className = "lib-item journal-item";
   row.dataset.copyId = p.id;
+  row.dataset.flip = meta?.rowid ? `copy-${meta.rowid}` : `used-${p.id}`;
   row.dataset.tipName = libLabel(p);
   const preview = p.file_path || p.text || "";
   if (preview && preview !== row.dataset.tipName) row.dataset.tipBody = preview;
@@ -130,7 +131,7 @@ export function journalRow(p, meta, onClick) {
       let deleted = false;
       try { deleted = await invoke("delete_copy_entry", { rowid: meta.rowid }); } catch (err) { errToast(err); return; }
       if (!deleted) { toast(t("persistFailed")); return; }
-      await loadJournal(); // refetch: the entry (and only it) disappears
+      await flipRows($("journal-body"), loadJournal); // refetch: the entry (and only it) disappears
     });
     makeKeyboardActivatable(del);
     row.appendChild(del);
@@ -238,6 +239,7 @@ export async function restoreCopyHistory(rows, usage, lastUsed, daily) {
 export function journalClipRow(it) {
   const row = document.createElement("div");
   row.className = "clip-row journal-clip";
+  row.dataset.flip = `clip-${it.id}`;
   row.dataset.tipName = t("sourceElsewhere");
   row.dataset.tipBody = it.text;
   row.dataset.tipTimes = fmtFull(it.ts);
@@ -284,7 +286,7 @@ export function journalClipRow(it) {
     save,
     icon(ICON_TRASH, t("clipDismiss"), async () => {
       await invoke("clip_inbox_dismiss", { id: it.id }).catch((e) => errToast(e));
-      refreshClipInbox();
+      flipRows($("journal-body"), refreshClipInbox);
     }),
   );
   row.append(main, actions);
@@ -368,7 +370,7 @@ export function renderJournal() {
       await recordCopy(p.id); // await: the log must refetch AFTER the copy is recorded
       toastCopied(p, copied.text);
       assignSettings(await invoke("get_settings"));
-      await loadJournal();
+      await flipRows($("journal-body"), loadJournal);
       // The rows were rebuilt: the newest one of this prompt is the copy that just happened.
       const row = $("journal-body").querySelector(`.journal-item[data-copy-id="${CSS.escape(p.id)}"]`);
       swapIcon(row?.querySelector(":scope > .lib-body")?.previousElementSibling, "check", COPIED_MS);
@@ -409,7 +411,7 @@ export function renderJournal() {
       settings.ui_texts = { ...(settings.ui_texts || {}), journalSort: sel.value };
       invoke("set_ui_text", { key: "journalSort", value: sel.value }).catch((err) => errToast(err));
       // Grouping changes the query, every other entry only reorders what is loaded.
-      if (wasGrouped !== journalSortGroups(sel.value)) await loadJournal(); else renderJournal();
+      await flipRows($("journal-body"), wasGrouped !== journalSortGroups(sel.value) ? loadJournal : renderJournal);
       $("journal-sort")?.focus();
     });
     attachSelectPicker(sel);
@@ -419,7 +421,7 @@ export function renderJournal() {
   extras.className = "journal-head-extras";
   // The order of the copy rows is the select itself; only "most used" keeps a reverse button.
   if (mode === "used") {
-    extras.append(sortBtn(journalUsedRev, () => { journalUsedRev = !journalUsedRev; renderJournal(); }, ["journalMostFirst", "journalLeastFirst"]));
+    extras.append(sortBtn(journalUsedRev, () => { journalUsedRev = !journalUsedRev; flipRows($("journal-body"), renderJournal); }, ["journalMostFirst", "journalLeastFirst"]));
   }
   if (extras.childNodes.length) head.append(extras);
   const col = document.createElement("div");
@@ -495,12 +497,12 @@ export function bindJournal() {
   attachSelectPicker($("journal-range"));
   $("journal-range").addEventListener("change", (e) => {
     journalRange = e.target.value;
-    renderJournal();
+    flipRows($("journal-body"), renderJournal);
   });
   attachSelectPicker($("journal-source"));
   $("journal-source").addEventListener("change", (e) => {
     journalSource = e.target.value;
-    renderJournal();
+    flipRows($("journal-body"), renderJournal);
   });
   listen("clip-inbox-changed", () => refreshClipInbox());
 
@@ -509,7 +511,7 @@ export function bindJournal() {
   wireSearchSuggest($("journal-q"));
   $("journal-types").addEventListener("click", (e) => {
     const btn = e.target.closest(".lib-type");
-    if (btn) { toggleTypeFilter(journalTypes, btn.dataset.type, $("journal-types"), "journalTypeFilterPick"); renderJournal(); }
+    if (btn) { toggleTypeFilter(journalTypes, btn.dataset.type, $("journal-types"), "journalTypeFilterPick"); flipRows($("journal-body"), renderJournal); }
   });
   // Clears exactly what the source filter shows: "all" the copy log and the copies from
   // other apps, "app" the copy log only, "elsewhere" the stored entries from other apps
@@ -613,7 +615,7 @@ export function bindJournal() {
     if (purgeBackups) {
       try { purgeMsg = await purgeFromBackups(); } catch (e) { purgeErr = e; }
     }
-    await loadJournal();
+    await flipRows($("journal-body"), loadJournal);
     // The stored entries stay gone as asked; only the copy log can come back.
     if (purgeErr !== null) { failAfterClear(purgeErr); return; }
     const clearedMsg = t(appAffected ? "historyClearedToast" : "clipInboxClearedToast");
