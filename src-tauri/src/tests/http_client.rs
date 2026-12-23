@@ -52,6 +52,19 @@ fn both_agents_only_speak_https() {
     assert!(request_agent().get(&url).call().is_err());
 }
 
+// Without a provider the client only fails at its first real https connection, so a handshake
+// against a local port that answers no TLS must end in a connection error, not a panic or a
+// missing-provider error.
+#[test]
+fn both_agents_bring_their_own_crypto_provider() {
+    for agent in [download_agent(), request_agent()] {
+        let (url, _rx) = serve_once("200 OK", b"x".to_vec());
+        let err = agent.get(url.replace("http://", "https://")).call().expect_err("no TLS there");
+        let text = format!("{err:?}").to_ascii_lowercase();
+        assert!(!text.contains("provider"), "{text}");
+    }
+}
+
 // Both clients ignore proxy variables in the environment, as the old client did. ureq's
 // default config reads them, so this pins the explicit opt-out.
 #[test]

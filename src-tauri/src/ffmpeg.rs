@@ -198,11 +198,19 @@ pub(crate) fn download_agent() -> ureq::Agent {
     download_agent_with(true)
 }
 
+// The TLS setup of every HTTP client: ring does the cryptography, as everywhere else in the app.
+pub(crate) fn http_tls() -> ureq::tls::TlsConfig {
+    ureq::tls::TlsConfig::builder()
+        .unversioned_rustls_crypto_provider(std::sync::Arc::new(rustls::crypto::ring::default_provider()))
+        .build()
+}
+
 // Plain http only for the tests that talk to a local server; every download uses https_only.
 pub(crate) fn download_agent_with(https_only: bool) -> ureq::Agent {
     ureq::Agent::config_builder()
         .proxy(None)
         .https_only(https_only)
+        .tls_config(http_tls())
         .timeout_connect(Some(std::time::Duration::from_secs(30)))
         .timeout_per_read(Some(std::time::Duration::from_secs(60)))
         .build()
@@ -212,7 +220,7 @@ pub(crate) fn download_agent_with(https_only: bool) -> ureq::Agent {
 // The client for the small requests (update check, hash and signature files, release notes),
 // with the same proxy rule as download_agent.
 pub(crate) fn request_agent() -> ureq::Agent {
-    ureq::Agent::config_builder().proxy(None).https_only(true).build().into()
+    ureq::Agent::config_builder().proxy(None).https_only(true).tls_config(http_tls()).build().into()
 }
 
 pub(crate) fn download_ffmpeg_blocking(app: &AppHandle) -> Result<String, String> {

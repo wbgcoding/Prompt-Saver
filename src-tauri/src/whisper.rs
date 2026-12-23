@@ -774,6 +774,7 @@ fn whisper_agent() -> ureq::Agent {
     ureq::Agent::config_builder()
         .proxy(None)
         .https_only(true)
+        .tls_config(crate::ffmpeg::http_tls())
         .max_redirects(5)
         .timeout_connect(Some(Duration::from_secs(30)))
         .timeout_per_read(Some(Duration::from_secs(60)))
