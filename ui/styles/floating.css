@@ -924,7 +924,7 @@ body.tray-menu-body {
   font-size: 0.92857143rem;
 }
 .tray-menu-search:focus { outline: none; border-bottom-color: var(--pill-bg, var(--menu-fg)); }
-.tray-menu-search::placeholder { color: var(--menu-fg); opacity: 0.5; }
+.tray-menu-search::placeholder { color: var(--menu-fg); opacity: 0.75; }
 .tray-menu-head {
   flex: 0 0 calc(22px * var(--text-scale, 1));
   box-sizing: border-box;
