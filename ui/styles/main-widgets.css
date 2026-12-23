@@ -806,6 +806,7 @@ input[type="password"]::-ms-clear { display: none; }
 .storage-size { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; margin-left: auto; }
 .storage-open-btn { flex: 0 0 auto; }
 .backup-list-head {
+  min-height: 24px;
   width: 100%; display: flex; align-items: center; justify-content: space-between;
   background: transparent; border: none; border-bottom: 1px solid var(--border);
   padding: 0 0 4px; cursor: pointer; color: var(--fg); font: inherit; font-size: 0.92857143rem; font-weight: 700;
