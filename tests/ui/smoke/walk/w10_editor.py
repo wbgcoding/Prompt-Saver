@@ -768,7 +768,7 @@ SECTION = """\
         if (order260 !== 'modal-delete,modal-cancel,modal-confirm') out.errors.push('act260: the edit footer order is ' + order260);
         const del260 = document.getElementById('modal-delete');
         const ref260 = document.createElement('i');
-        ref260.style.color = 'var(--danger)';
+        ref260.style.color = 'var(--danger-text)';
         document.body.appendChild(ref260);
         const danger260 = getComputedStyle(ref260).color;
         ref260.remove();
