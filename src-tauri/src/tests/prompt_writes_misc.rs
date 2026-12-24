@@ -65,6 +65,18 @@ fn the_vault_reports_how_long_until_the_idle_timeout_locks_it() {
     assert_eq!(secret_relock_in_secs(0, 5000), None, "a timeout of 0 means until quit");
 }
 
+#[test]
+fn a_running_vault_session_follows_a_changed_timeout() {
+    let mine = std::time::Instant::now();
+    let newer = mine + std::time::Duration::from_secs(1);
+    assert_eq!(expiry_step(mine, Some(mine), 0, 5000), ExpiryStep::Sleep(30), "without a timeout it keeps looking");
+    assert_eq!(expiry_step(mine, Some(mine), 15, 5000), ExpiryStep::Drop, "a timeout switched on later applies");
+    assert_eq!(expiry_step(mine, Some(mine), 15, 0), ExpiryStep::Sleep(30));
+    assert_eq!(expiry_step(mine, Some(mine), 15, 890), ExpiryStep::Sleep(10));
+    assert_eq!(expiry_step(mine, None, 15, 5000), ExpiryStep::End);
+    assert_eq!(expiry_step(mine, Some(newer), 15, 5000), ExpiryStep::End, "a newer session has its own watcher");
+}
+
 // A delete that fails to save rolls the prompt back, so its pill must still be
 // open: the window may only be closed once the trash move is on disk.
 #[test]

@@ -15,25 +15,44 @@ where
 
 // The timeout is otherwise only noticed when something asks for the key. This wakes up when the
 // session is due and drops it then, so an app left alone does not keep the key in memory for hours.
-fn schedule_session_expiry(app: AppHandle) {
+// It looks again at short intervals, because the timeout can be switched on or shortened while the
+// session runs. `unlocked_at` names the session it watches; a newer one has its own watcher.
+fn schedule_session_expiry(app: AppHandle, unlocked_at: std::time::Instant) {
     tauri::async_runtime::spawn(async move {
         loop {
             let timeout = secret_timeout_min(&lock(&app.state::<Db>()).settings);
-            let remaining = {
-                let guard = SECRET_SESSION.lock().unwrap_or_else(|e| e.into_inner());
-                match guard.as_ref() {
-                    Some(s) => secret_relock_in_secs(timeout, s.unlocked_at.elapsed().as_secs()),
-                    None => return,
+            let live = SECRET_SESSION.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|s| s.unlocked_at);
+            match expiry_step(unlocked_at, live, timeout, unlocked_at.elapsed().as_secs()) {
+                ExpiryStep::End => return,
+                ExpiryStep::Drop => {
+                    secret_session_key(timeout);
+                    return;
                 }
-            };
-            let Some(secs) = remaining else { return };
-            if secs == 0 {
-                secret_session_key(timeout);
-                return;
+                ExpiryStep::Sleep(secs) => tokio::time::sleep(std::time::Duration::from_secs(secs)).await,
             }
-            tokio::time::sleep(std::time::Duration::from_secs(secs)).await;
         }
     });
+}
+
+#[derive(Debug, PartialEq)]
+pub(crate) enum ExpiryStep {
+    // The watched session is gone or another one took its place.
+    End,
+    Drop,
+    Sleep(u64),
+}
+
+const EXPIRY_LOOK_SECS: u64 = 30;
+
+pub(crate) fn expiry_step(mine: std::time::Instant, live: Option<std::time::Instant>, timeout_min: u32, elapsed_secs: u64) -> ExpiryStep {
+    if live != Some(mine) {
+        return ExpiryStep::End;
+    }
+    match secret_relock_in_secs(timeout_min, elapsed_secs) {
+        Some(0) => ExpiryStep::Drop,
+        Some(secs) => ExpiryStep::Sleep(secs.min(EXPIRY_LOOK_SECS)),
+        None => ExpiryStep::Sleep(EXPIRY_LOOK_SECS),
+    }
 }
 
 // The first call (no salt stored yet) sets the password up as the vault's password; every
@@ -100,11 +119,9 @@ pub(crate) async fn secret_vault_unlock(app: AppHandle, state: State<'_, Db>, pa
 fn complete_unlock(app: &AppHandle, state: &State<'_, Db>, key: SecretKey, expected: &VaultFingerprint) -> Result<AppState, String> {
     let mut store = lock(state);
     ensure_vault_unchanged(&store.settings, expected)?;
-    *SECRET_SESSION.lock().unwrap_or_else(|e| e.into_inner()) = Some(SecretSession {
-        key: key.clone(),
-        unlocked_at: std::time::Instant::now(),
-    });
-    schedule_session_expiry(app.clone());
+    let unlocked_at = std::time::Instant::now();
+    *SECRET_SESSION.lock().unwrap_or_else(|e| e.into_inner()) = Some(SecretSession { key: key.clone(), unlocked_at });
+    schedule_session_expiry(app.clone(), unlocked_at);
     // A vault from before identities gets its one at the first unlock, from its current salt. A
     // failed save only leaves it to the next unlock: the same value is derived until then.
     if let Some(row) = id_row_if_missing(&store.settings) {
