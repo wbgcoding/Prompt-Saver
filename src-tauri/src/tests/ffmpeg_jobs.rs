@@ -741,7 +741,7 @@ fn start_up_sweeps_the_recording_folder_off_the_ui_thread() {
     let at = startup.find("sweep_stale_recordings(&h,").expect("the sweep call in setup");
     assert!(startup[..at].rfind("std::thread::spawn").is_some_and(|t| at - t < 300), "a slow recording share must not block setup");
     assert!(startup[at..].find("PENDING_SWEEP_NOTICE").is_some_and(|n| n < 600), "the notice is set from the sweep thread");
-    let referenced = startup.find("orphan_referenced_set(&store)").expect("referenced set");
+    let referenced = startup.find("RecordingSweepPlan::of(&store)").expect("referenced set");
     assert!(referenced < startup.find("std::thread::spawn").unwrap(), "the referenced set is read before the thread starts");
     let sweep = source!("../prompts_rec_sweep.rs");
     let body = &sweep[sweep.find("pub(crate) fn sweep_stale_recordings(").unwrap()..];
