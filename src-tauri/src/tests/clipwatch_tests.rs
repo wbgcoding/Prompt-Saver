@@ -283,3 +283,21 @@ fn the_clipboard_is_read_before_the_job_is_queued_not_by_the_worker() {
     let proc_ = &src[proc_start..proc_start + src[proc_start..].find("\n}\n").unwrap()];
     assert!(proc_.contains("read_inbox_candidate()"), "the update branch reads the text itself");
 }
+
+#[test]
+fn a_dismissed_copy_can_be_stored_again() {
+    let conn = Connection::open_in_memory().unwrap();
+    conn.execute_batch("CREATE TABLE clip_inbox(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, text TEXT NOT NULL);")
+        .unwrap();
+    let rows = || conn.query_row("SELECT COUNT(*) FROM clip_inbox", [], |r| r.get::<_, i64>(0)).unwrap();
+    let mut last = None;
+    assert!(clipwatch::store_inbox_clip(&conn, &mut last, 7, 1, "text", 50));
+    assert!(!clipwatch::store_inbox_clip(&conn, &mut last, 7, 2, "text", 50), "a repeat of the row on show is skipped");
+    assert_eq!(rows(), 1);
+    conn.execute("DELETE FROM clip_inbox", []).unwrap();
+    assert!(clipwatch::store_inbox_clip(&conn, &mut last, 7, 3, "text", 50), "after a dismiss it counts as new");
+    assert_eq!(rows(), 1);
+    conn.execute_batch("DROP TABLE clip_inbox").unwrap();
+    assert!(!clipwatch::store_inbox_clip(&conn, &mut last, 8, 4, "other", 50));
+    assert_eq!(last.map(|(h, _)| h), Some(7), "a failed write is not remembered");
+}

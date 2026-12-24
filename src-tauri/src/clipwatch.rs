@@ -33,7 +33,9 @@ static WORKER: Mutex<Option<WorkQueue<Job>>> = Mutex::new(None);
 // immediately instead of blocking join() forever (fast on/off toggle deadlock).
 static WATCHER_STOP: AtomicBool = AtomicBool::new(false);
 static LAST_OWN: AtomicU64 = AtomicU64::new(0);
-static LAST_INSERTED: AtomicU64 = AtomicU64::new(0);
+// Hash and row id of the copy stored last. The row is looked up again, so a copy the user has
+// dismissed or cleared can be stored once more.
+static LAST_INSERTED: Mutex<Option<(u64, i64)>> = Mutex::new(None);
 
 // Auto-advance session state. Ticks are GetTickCount() units (u32, wraps every ~49.7 days,
 // so comparisons use wrapping_sub). SELF_READ brackets our own clipboard reads so they are
@@ -320,14 +322,33 @@ fn on_clipboard_update(app: &AppHandle, text: &str) {
     }
     let trimmed = text.trim();
     let h = text_hash(trimmed);
-    if h == LAST_OWN.load(Ordering::Relaxed) || h == LAST_INSERTED.load(Ordering::Relaxed) {
+    if h == LAST_OWN.load(Ordering::Relaxed) {
         return;
     }
-    LAST_INSERTED.store(h, Ordering::Relaxed);
-    if let Some(conn) = db_conn_write(app) {
-        let _ = db_add_clip(&conn, now_secs(), trimmed, cap);
+    let Some(conn) = db_conn_write(app) else { return };
+    let stored = {
+        let mut last = LAST_INSERTED.lock().unwrap_or_else(|e| e.into_inner());
+        store_inbox_clip(&conn, &mut last, h, now_secs(), trimmed, cap)
+    };
+    if stored {
+        let _ = app.emit("clip-inbox-changed", ());
     }
-    let _ = app.emit("clip-inbox-changed", ());
+}
+
+// Stores one copy unless it repeats the one stored last and that row is still in the inbox.
+// Returns whether a row was added; a failed write is not remembered, so the next copy tries again.
+pub(crate) fn store_inbox_clip(conn: &rusqlite::Connection, last: &mut Option<(u64, i64)>, hash: u64, ts: u64, text: &str, cap: usize) -> bool {
+    if let Some((_, row)) = last.filter(|(h, _)| *h == hash) {
+        let kept = conn.query_row("SELECT EXISTS(SELECT 1 FROM clip_inbox WHERE id = ?1)", [row], |r| r.get::<_, bool>(0));
+        if kept.unwrap_or(false) {
+            return false;
+        }
+    }
+    if db_add_clip(conn, ts, text, cap).is_err() {
+        return false;
+    }
+    *last = Some((hash, conn.last_insert_rowid()));
+    true
 }
 
 // Writes `text` as CF_UNICODETEXT into the clipboard bracket the caller has open. Ownership
