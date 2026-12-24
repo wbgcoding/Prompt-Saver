@@ -544,8 +544,8 @@ export function renderCompareView() {
     const ts = flag("promptHistory") ? lastEdited[p.id] : null;
     meta.textContent = ts ? new Date(ts * 1000).toLocaleString(LANG, { dateStyle: "short", timeStyle: "short" }) : "";
     col.appendChild(meta);
-    const txt = document.createElement("div");
-    txt.className = "dup-text";
+    const textBox = document.createElement("div");
+    textBox.className = "dup-text";
     if (ps.length === 2) {
       const mine = entries[idx], other = entries[1 - idx];
       const del = idx === 0 ? "diff-del" : "diff-add";
@@ -566,12 +566,12 @@ export function renderCompareView() {
           if (split) renderDiffInto(block, idx === 0 ? split.left : split.right);
           else block.textContent = mine[i]; // DIFF_WORD_CAP fallback: plain text
         }
-        txt.appendChild(block);
+        textBox.appendChild(block);
       }
     } else {
-      txt.textContent = p.text;
+      textBox.textContent = p.text;
     }
-    col.appendChild(txt);
+    col.appendChild(textBox);
     if (dupGroup) {
       const keep = document.createElement("button");
       keep.type = "button";
