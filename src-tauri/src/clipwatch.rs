@@ -283,9 +283,11 @@ fn read_inbox_candidate() -> Option<String> {
     // (KeePass, 1Password, ...) and Windows' own clipboard-history/cloud-sync opt-outs, where an
     // explicit 0 means "do not include". Sources setting none of them rely on the heuristic below.
     unsafe {
-        let excl = RegisterClipboardFormatW(crate::win_windows::to_wide_nul("ExcludeClipboardContentFromMonitorProcessing").as_ptr());
-        if excl != 0 && IsClipboardFormatAvailable(excl) != 0 {
-            return None;
+        for name in ["ExcludeClipboardContentFromMonitorProcessing", "Clipboard Viewer Ignore"] {
+            let excl = RegisterClipboardFormatW(crate::win_windows::to_wide_nul(name).as_ptr());
+            if excl != 0 && IsClipboardFormatAvailable(excl) != 0 {
+                return None;
+            }
         }
         for name in ["CanIncludeInClipboardHistory", "CanUploadToCloudClipboard"] {
             let fmt = RegisterClipboardFormatW(crate::win_windows::to_wide_nul(name).as_ptr());
