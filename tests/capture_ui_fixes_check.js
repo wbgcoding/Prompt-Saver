@@ -46,6 +46,27 @@ cases.push(async () => {
   }
 });
 
+// Screenshot editor: an open text box follows a zoom, keeping its text and the focus.
+cases.push(async () => {
+  const text = read("snipEditorText.js");
+  const input = { style: {}, value: "typed", focused: 0, focus() { this.focused++; }, classList: { remove() {} } };
+  let scale = 1;
+  const sb = {
+    SE: { textEdit: { point: { x: 100, y: 50 } } }, snipEditTextInput: input,
+    ctx: { snipEditScale: () => scale, snipEditToolState: () => ({ fontPx: 20 }) },
+  };
+  sb.snipEditStyleTextInput = () => { input.style.fontSize = `${20 * scale}px`; };
+  sb.snipEditFitTextInput = () => {};
+  vm.createContext(sb);
+  vm.runInContext(extractBlock(text, "function snipEditMoveTextInput() {"), sb);
+  scale = 2;
+  vm.runInContext("snipEditMoveTextInput()", sb);
+  check("zoomed text box", [input.style.left, input.style.top, input.style.fontSize], ["195px", "99px", "40px"]);
+  check("zoomed text box keeps value and focus", [input.value, input.focused], ["typed", 0]);
+  const zoom = extractBlock(read("snipEditorPointer.js"), "function snipEditSetZoom(z) {");
+  check("a zoom moves the open text box", zoom.includes("ctx.snipEditMoveTextInput();"), true);
+});
+
 (async () => {
   for (const run of cases) await run();
   if (problems.length) {

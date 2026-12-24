@@ -18,25 +18,28 @@ export function initSnipText(ctx) {
     return null;
   }
   // The box sits 1 px border + 4 px padding left and 1 px border above the text, so the
-  // committed text lands exactly where it was typed.
-  function snipEditPlaceTextInput(pt, fontPx) {
-    snipEditTextInput.style.left = `${pt.x * ctx.snipEditScale() - 5}px`;
-    snipEditTextInput.style.top = `${pt.y * ctx.snipEditScale() - 1}px`;
+  // committed text lands exactly where it was typed. A zoom or a resized window moves an open box
+  // along; its value and the focus stay as they are.
+  function snipEditMoveTextInput() {
+    if (!SE.textEdit) return;
+    const { point } = SE.textEdit;
+    snipEditTextInput.style.left = `${point.x * ctx.snipEditScale() - 5}px`;
+    snipEditTextInput.style.top = `${point.y * ctx.snipEditScale() - 1}px`;
     snipEditStyleTextInput();
-    snipEditTextInput.style.fontSize = `${fontPx * ctx.snipEditScale()}px`;
-    snipEditTextInput.classList.remove("hidden");
     snipEditFitTextInput();
+  }
+  function snipEditPlaceTextInput() {
+    snipEditTextInput.classList.remove("hidden");
+    snipEditMoveTextInput();
     snipEditTextInput.focus();
   }
   function snipEditOpenTextInput(pt) {
-    const ts = ctx.snipEditToolState("text");
     SE.textEdit = { point: pt };
     SE.lastNudged = null;
     ctx.snipEditUpdateNudgeHint();
     snipEditTextInput.value = "";
     ctx.snipEditClearLive();
-    snipEditStyleTextInput();
-    snipEditPlaceTextInput(pt, ts.fontPx);
+    snipEditPlaceTextInput();
   }
   // Opens a placed text box again: the box is not drawn while its input is up, and the size and
   // colour fields of the text tool write through to it.
@@ -55,7 +58,7 @@ export function initSnipText(ctx) {
     if (SE.tool !== "text") ctx.snipEditSetTool("text");
     else { snipEditSyncTextToolFrom(op); ctx.snipEditRenderContext(); }
     ctx.snipEditUpdateNudgeHint();
-    snipEditPlaceTextInput(op.point, op.fontPx);
+    snipEditPlaceTextInput();
     snipEditTextInput.select();
   }
   // The text the tool panel acts on: the box being edited, or the one just placed or grabbed.
@@ -215,7 +218,7 @@ export function initSnipText(ctx) {
 
   Object.assign(ctx, {
     snipEditCancelTextInput, snipEditCommitTextInput, snipEditEditText, snipEditFinishTextIfOpen,
-    snipEditFitTextInput, snipEditHitTestText, snipEditPointInText, snipEditShowTextSelection,
+    snipEditFitTextInput, snipEditHitTestText, snipEditMoveTextInput, snipEditPointInText, snipEditShowTextSelection,
     snipEditSyncTextToolFrom, snipEditTextPointerDown, snipEditTextTarget, snipEditTextToolChanged,
   });
 }

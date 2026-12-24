@@ -111,6 +111,7 @@ export function initSnipPointer(ctx) {
     const vw = snipEditWrap.clientWidth, vh = snipEditWrap.clientHeight;
     snipEditStage.style.margin = (sw > vw || sh > vh) ? `${Math.round(vh / 2)}px ${Math.round(vw / 2)}px` : "";
     $("snip-edit-zoom-val").textContent = `${Math.round(SE.zoom * 100)}%`;
+    ctx.snipEditMoveTextInput();
     // The handles are sized in screen pixels, so the live layer is redrawn after every zoom.
     if (SE.active && !SE.drag) {
       if (SE.tool === "crop" && SE.cropRect) ctx.snipEditDrawCropOverlayLive();
