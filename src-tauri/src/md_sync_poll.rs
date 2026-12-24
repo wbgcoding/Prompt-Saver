@@ -535,14 +535,23 @@ fn sync_note_kept_copies(dir: &Path, prompts: &[Prompt]) {
 // while the folder could still undo the restore, and the poll applies nothing until then.
 fn sync_settle_restore(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost) {
     let store_lock = || db.lock().unwrap_or_else(|e| e.into_inner());
+    let owed = |s: &Store| s.settings.sync_restore_owed && !s.prompts_locked && sync_enabled(&s.settings);
+    let folder_set = {
+        let store = store_lock();
+        if !owed(&store) {
+            return;
+        }
+        store.settings.ui_texts.get("syncDir").cloned()
+    };
+    // A folder that cannot be listed is left to the scan, which pauses the poll over it. Asked
+    // without the store lock: a dead network share answers only after many seconds.
+    if fs::read_dir(dir).is_err() {
+        return;
+    }
     let round;
     let (prompts, settings) = {
         let mut store = store_lock();
-        if !store.settings.sync_restore_owed || store.prompts_locked || !sync_enabled(&store.settings) {
-            return;
-        }
-        // A folder that cannot be listed is left to the scan, which pauses the poll over it.
-        if fs::read_dir(dir).is_err() {
+        if !owed(&store) || store.settings.ui_texts.get("syncDir") != folder_set.as_ref() {
             return;
         }
         // A folder that keeps refusing the write (read-only, full) is tried less often: each
