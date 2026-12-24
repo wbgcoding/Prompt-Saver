@@ -128,6 +128,11 @@ export const accelKey = (a) => String(a || "").trim().toLowerCase()
       : s === "option" ? "alt" : s))
   .sort().join("+");
 
+// A voice or recording slot holds its combination only while its feature is on, the same
+// gates the backend arms by (active_voice_hotkey, active_rec_hotkey).
+export const hotkeySlotOn = (slot) => (slot === "voice" ? flag("voice") && flagState("voiceHotkey")
+  : flag("captureTools") && flag("screenRecord") && flag(slot === "recStop" ? "recStopHotkey" : "recPauseHotkey"));
+
 // Who already holds this combination inside the app: the app hotkey, another
 // prompt, or nobody. Naming the owner is the difference between "taken" and a
 // message the user can act on. `excludeId` is the prompt (if any) THIS field
@@ -137,9 +142,9 @@ export function hotkeyOwner(accel, excludeId = null, slot = null) {
   const key = accelKey(accel);
   if (!key) return null;
   if (slot !== "app" && accelKey(settings.hotkey) === key) return { app: true };
-  if (slot !== "voice" && accelKey(settings.voice_hotkey) === key) return { voice: true };
-  if (slot !== "recStop" && accelKey(settings.rec_stop_hotkey) === key) return { recStop: true };
-  if (slot !== "recPause" && accelKey(settings.rec_pause_hotkey) === key) return { recPause: true };
+  if (slot !== "voice" && hotkeySlotOn("voice") && accelKey(settings.voice_hotkey) === key) return { voice: true };
+  if (slot !== "recStop" && hotkeySlotOn("recStop") && accelKey(settings.rec_stop_hotkey) === key) return { recStop: true };
+  if (slot !== "recPause" && hotkeySlotOn("recPause") && accelKey(settings.rec_pause_hotkey) === key) return { recPause: true };
   const p = prompts.find((x) => x.id !== excludeId && accelKey(x.hotkey) === key);
   return p ? { name: p.name } : null;
 }
@@ -350,9 +355,9 @@ export function renderHotkeysList() {
   const q = ($("hotkeys-search").value || "").trim().toLowerCase();
   const rows = [{ kind: "global", id: null, name: t("hotkeysGlobalRow"), accel: settings.hotkey }]
     .concat(promptHotkeysOn() ? prompts.filter((p) => p.hotkey).map((p) => ({ kind: "prompt", id: p.id, name: p.name, accel: p.hotkey })) : [])
-    .concat(flagState("voiceHotkey") ? [{ kind: "voice", id: null, name: t("voiceHotkeyLabel"), accel: settings.voice_hotkey }] : [])
-    .concat(flag("captureTools") && flag("screenRecord") && flag("recStopHotkey") ? [{ kind: "recStop", id: null, name: t("recStopHotkeyLabel"), accel: settings.rec_stop_hotkey }] : [])
-    .concat(flag("captureTools") && flag("screenRecord") && flag("recPauseHotkey") ? [{ kind: "recPause", id: null, name: t("recPauseHotkeyLabel"), accel: settings.rec_pause_hotkey }] : []);
+    .concat(hotkeySlotOn("voice") ? [{ kind: "voice", id: null, name: t("voiceHotkeyLabel"), accel: settings.voice_hotkey }] : [])
+    .concat(hotkeySlotOn("recStop") ? [{ kind: "recStop", id: null, name: t("recStopHotkeyLabel"), accel: settings.rec_stop_hotkey }] : [])
+    .concat(hotkeySlotOn("recPause") ? [{ kind: "recPause", id: null, name: t("recPauseHotkeyLabel"), accel: settings.rec_pause_hotkey }] : []);
   const hit = (r) => !q || r.name.toLowerCase().includes(q) || prettyAccel(r.accel).toLowerCase().includes(q);
   const filtered = rows.filter(hit);
   // Rebuilding removes the focused row input without a blur, so the capture switch would stay

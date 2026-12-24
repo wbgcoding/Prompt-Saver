@@ -33,7 +33,7 @@ const ctx = {
   console,
   document: { activeElement: null, createElement: () => ({}) },
   $: (id) => (id === "hotkeys-list" ? {} : { classList: { contains: () => true, toggle() {} } }),
-  errToast() {}, EXPERT_ACTIONS: {}, flag: () => false, flagState: () => false,
+  errToast() {}, EXPERT_ACTIONS: {}, flag: (k) => !ctx.off.includes(k), flagState: (k) => !ctx.off.includes(k), off: [],
   invoke: (cmd, args) => { calls.push([cmd, args]); return Promise.resolve(ctx.__ret ? ctx.__ret(cmd, args) : undefined); },
   modal: {}, modalState: null, prompts: [], settings: {},
   t: (k) => EN[k] || "K:" + k,
@@ -136,6 +136,11 @@ async function main() {
   check("the stop slot skips the stop hotkey", H.hotkeyOwner("Alt+S", null, "recStop"), null);
   check("the pause slot skips the pause hotkey", H.hotkeyOwner("Alt+Q", null, "recPause"), null);
   check("a slot still sees the other global hotkeys", H.hotkeyOwner("Alt+V", null, "app"), { voice: true });
+  for (const [off, combo] of [["voice", "Alt+V"], ["voiceHotkey", "Alt+V"], ["captureTools", "Alt+S"], ["screenRecord", "Alt+Q"], ["recStopHotkey", "Alt+S"], ["recPauseHotkey", "Alt+Q"]]) {
+    ctx.off = [off];
+    check("with " + off + " off its combination is free", H.hotkeyOwner(combo), null);
+  }
+  ctx.off = [];
   ctx.settings = {};
   check("an unset global hotkey owns nothing", H.hotkeyOwner("Alt+V"), null);
   ctx.settings = { hotkey: "Ctrl+Shift+P" };
