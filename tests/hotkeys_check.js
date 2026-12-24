@@ -63,6 +63,7 @@ async function main() {
   check("Control itself is not a combo", H.accelFromEvent(ev({ ctrlKey: true, key: "Control" })), null);
   check("Alt itself is not a combo", H.accelFromEvent(ev({ altKey: true, key: "Alt" })), null);
   check("Shift itself is not a combo", H.accelFromEvent(ev({ shiftKey: true, key: "Shift" })), null);
+  check("AltGr itself is not a combo", H.accelFromEvent(ev({ ctrlKey: true, altKey: true, key: "AltGraph" })), null);
   check("Meta itself is not a combo", H.accelFromEvent(ev({ metaKey: true, key: "Meta" })), null);
   check("space is named", H.accelFromEvent(ev({ ctrlKey: true, key: " " })), "CommandOrControl+Space");
   check("ArrowUp loses its prefix", H.accelFromEvent(ev({ ctrlKey: true, key: "ArrowUp" })), "CommandOrControl+Up");
