@@ -535,6 +535,7 @@ fn sync_note_kept_copies(dir: &Path, prompts: &[Prompt]) {
 // while the folder could still undo the restore, and the poll applies nothing until then.
 fn sync_settle_restore(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost) {
     let store_lock = || db.lock().unwrap_or_else(|e| e.into_inner());
+    let round;
     let (prompts, settings) = {
         let mut store = store_lock();
         if !store.settings.sync_restore_owed || store.prompts_locked || !sync_enabled(&store.settings) {
@@ -542,6 +543,12 @@ fn sync_settle_restore(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost) 
         }
         // A folder that cannot be listed is left to the scan, which pauses the poll over it.
         if fs::read_dir(dir).is_err() {
+            return;
+        }
+        // A folder that keeps refusing the write (read-only, full) is tried less often: each
+        // try copies the library and logs every file it could not write.
+        round = sync_state().restore_rounds.fetch_add(1, Ordering::SeqCst);
+        if round >= SYNC_FAIL_MAX && u64::from(round) % SYNC_PAUSED_FACTOR != 0 {
             return;
         }
         let ids: Vec<String> = store.prompts.iter().filter(|p| sync_eligible(p)).map(|p| p.id.clone()).collect();
@@ -567,8 +574,12 @@ fn sync_settle_restore(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost) 
     });
     if sync_restore_undoable(dir, &prompts, &settings) {
         sync_note_kept_copies(dir, &prompts);
+        if round + 1 == SYNC_FAIL_MAX {
+            append_crash_log("prompt-sync: the restored library could not be written to the folder yet; changes from the folder wait until it is");
+        }
         return;
     }
+    sync_state().restore_rounds.store(0, Ordering::SeqCst);
     let mut store = store_lock();
     store.settings.sync_restore_owed = false;
     host.save(&store, false, true, false);

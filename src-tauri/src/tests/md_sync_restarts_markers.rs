@@ -453,6 +453,36 @@ fn multi_a_restore_that_cannot_reach_the_folder_reads_nothing_until_it_has_writt
 }
 
 #[test]
+fn multi_a_restore_the_folder_keeps_refusing_is_tried_less_often() {
+    let mut rig = Rig::new();
+    let id = rig.a.add("Edited", "old text");
+    rig.settle();
+    let backup = rig.a.lock().prompts.clone();
+    rig.a.edit(&id, |p| p.text = "newer text".to_string());
+    rig.settle();
+    {
+        let mut s = rig.a.lock();
+        s.prompts = backup;
+        s.settings.sync_restore_owed = true;
+    }
+    rig.a.restart();
+    let lock = sync_lock_path(&leftover_of(&rig, &id));
+    std::fs::write(&lock, lock_text(&local_host_name(), std::process::id(), unix_ns_now())).unwrap();
+    rig.a.start(&rig.dir);
+    for _ in 0..SYNC_FAIL_MAX {
+        rig.a.poll(&rig.dir);
+    }
+    std::fs::remove_file(&lock).unwrap();
+    rig.a.poll(&rig.dir);
+    assert!(rig.a.lock().settings.sync_restore_owed, "a refused write was still tried every round");
+    for _ in 0..SYNC_PAUSED_FACTOR {
+        rig.a.poll(&rig.dir);
+    }
+    assert!(!rig.a.lock().settings.sync_restore_owed, "the write was never tried again");
+    assert_eq!(rig.a.get(&id).unwrap().text, "old text");
+}
+
+#[test]
 fn multi_a_restore_blocked_by_an_open_file_keeps_only_one_copy_of_it() {
     use std::os::windows::fs::OpenOptionsExt;
     let mut rig = Rig::new();
