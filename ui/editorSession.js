@@ -314,11 +314,6 @@ export async function confirmModal() {
     }
   } catch (err) {
     const errStr = String(err);
-    // A still-locked vault is no hotkey problem either.
-    if (errStr === "secret-locked") {
-      toast(t("secretWrongPassword"));
-      return;
-    }
     // save-failed has no hotkey involved: route it through the same message the persist-failed
     // event uses. Any other non-hotkey error goes through the shared mapper (errToast), not
     // hotkeyMessage's "hotkey failed" fallback. The modal stays open so nothing typed is lost.
