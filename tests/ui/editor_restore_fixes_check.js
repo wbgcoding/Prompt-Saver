@@ -149,6 +149,24 @@ async function checkHistoryError() {
   check(errors.join() === "secret-locked" && !body.children.length, `a failed version list is reported, not shown as empty (got ${errors}, ${body.children.length} rows)`);
 }
 
+// A window that hides or closes writes both drafts at once.
+function checkDraftFlush() {
+  const src = read("main.js");
+  const at = src.indexOf("// A hiding or closing window");
+  const block = src.slice(at, src.indexOf("autoGrow(inputEl);", at));
+  const on = {}, calls = [];
+  const document = { hidden: true, addEventListener: (k, f) => { on[k] = f; } };
+  run(block, {
+    document, window: { addEventListener: (k, f) => { on[k] = f; } },
+    saveComposerDraftNow: () => calls.push("composer"), saveDraftNow: () => calls.push("editor"),
+  });
+  for (const kind of ["pagehide", "visibilitychange"]) {
+    calls.length = 0;
+    on[kind]?.();
+    check(calls.sort().join() === "composer,editor", `${kind} writes the composer and the editor draft (got ${calls})`);
+  }
+}
+
 function checkSectionsStay() {
   const src = extractBlock(read("editorFile.js"), "export function syncModalImageUi(").replace(/^export /, "");
   const state = (opening) => {
@@ -239,7 +257,7 @@ function checkSearchStale() {
 }
 
 (async () => {
-  for (const fn of [checkPaste, checkPreviewOrder, checkRestore, checkSaveAsNew, checkLibraryFollows, checkHistoryError, checkSectionsStay, checkRotateFocus, checkViewTicks, checkSearchStale]) {
+  for (const fn of [checkPaste, checkPreviewOrder, checkRestore, checkSaveAsNew, checkLibraryFollows, checkHistoryError, checkDraftFlush, checkSectionsStay, checkRotateFocus, checkViewTicks, checkSearchStale]) {
     try { await fn(); } catch (e) { problems.push(`${fn.name}: ${e.message}`); }
   }
   if (problems.length) {
