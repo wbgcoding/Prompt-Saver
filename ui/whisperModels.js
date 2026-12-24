@@ -550,6 +550,15 @@ async function refreshModels() {
   render();
 }
 
+// Coming back to the window may be a click on one of its buttons: the rows are only rebuilt when
+// the folder really changed, or the button would vanish under the click.
+async function refreshModelsIfChanged() {
+  const seen = () => JSON.stringify([catalog, dirInfo]);
+  const before = seen();
+  await loadCatalog();
+  if (seen() !== before) render();
+}
+
 // One consent for the whole list, then the backend takes the models into its line. The end of
 // each one comes as an event.
 async function downloadModels(list) {
@@ -687,7 +696,7 @@ export function wireWhisperModels() {
   });
   // A model file deleted or copied in by hand while the window was in the background shows up on return.
   window.addEventListener("focus", () => {
-    if (!$("whisper-models-modal").classList.contains("hidden")) refreshModels();
+    if (!$("whisper-models-modal").classList.contains("hidden")) refreshModelsIfChanged();
   });
   listen("whisper-queue", (e) => setQueue(e.payload));
   listen("whisper-move", (e) => {

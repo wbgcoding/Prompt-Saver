@@ -332,6 +332,7 @@ export function initSnipPointer(ctx) {
   snipEditLiveCv.addEventListener("contextmenu", (e) => {
     if (!SE.active) return;
     e.preventDefault();
+    ctx.snipEditFinishTextIfOpen(); // a menu action works on the finished text
     const hit = ctx.snipEditHitTestForCtx(ctx.snipEditToImage(e));
     if (!hit) { ctx.closeSnipCtxPop(); return; }
     ctx.openSnipCtxPop(hit, e.clientX, e.clientY);

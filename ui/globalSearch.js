@@ -58,7 +58,11 @@ export async function gsRefreshImageHits() {
   let ids = [];
   try { ids = (await invoke("search_image_text", { query: q })) || []; } catch { ids = []; }
   // An answer for an older query, or one that lands after the overlay closed, is dropped.
-  if (!gsOpen || q !== gsQuery.trim().toLowerCase()) return;
+  if (!gsOpen || q !== gsQuery.trim().toLowerCase()) {
+    // Going back to this query must ask again.
+    if (gsImageAsked === q) gsImageAsked = "";
+    return;
+  }
   gsImageHits = { query: q, ids: new Set(ids) };
   if (ids.length) gsRender(true);
 }

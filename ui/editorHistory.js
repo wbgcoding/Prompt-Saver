@@ -3,6 +3,7 @@ import { $, errToast, HISTORY_PREVIEW_LEN, invoke, LANG, modal, modalState, prom
 import { unroll, unrollBox } from "./motion.js";
 import { openMiniMenu, renderGrid } from "./views.js";
 import { focusTile } from "./copyFlow.js";
+import { rotateState } from "./tiles.js";
 import { invalidateLibrarySearch } from "./library.js";
 import { modalInitial, assignModalInitial, assignMdLastText } from "./editorKernel.js";
 import { SNAP_RESTORED, modalSnapshot } from "./editorFields.js";
@@ -165,6 +166,7 @@ export async function loadHistory(id) {
         // The restore is stored either way, so the grid and the search always pick it up.
         const pIdx = prompts.findIndex((x) => x.id === p.id);
         if (pIdx >= 0) prompts[pIdx] = p;
+        rotateState.delete(p.id); // the restored version can hold another number of entries
         invalidateLibrarySearch();
         // The editor may have moved on to a different (or no) prompt while this
         // invoke was in flight: never write a stale restore into the wrong modal.

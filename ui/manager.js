@@ -796,6 +796,7 @@ async function discardNames(names) {
     if (asked !== kind) return;
     for (const n of names) selected.delete(n);
     await loadList({ keepSelection: true });
+    if (asked !== kind) return;
     // A name still listed was not moved (locked file): the undo must not ask for it.
     movedNames = names.filter((n) => !byName(n));
   } finally {
@@ -896,10 +897,11 @@ function openCtx(name, x, y) {
     add(t("mmCopyFile"), () => copyFile(name));
     add(t("mmCopyPath"), () => copyPath(name));
   }
-  if (kind === "recordings") add(t("videoCleanupExportSelected"), () => exportNames(ctxNames));
+  // Closing the menu empties ctxNames before the action runs.
+  const names = ctxNames.slice();
+  if (kind === "recordings") add(t("videoCleanupExportSelected"), () => exportNames(names));
   sep();
-  const doomed = ctxNames.slice();
-  add(t("mmDelete"), () => discardNames(doomed), "danger");
+  add(t("mmDelete"), () => discardNames(names), "danger");
   placePopoverAt(menu, x, y);
   menu.querySelector("button")?.focus();
 }

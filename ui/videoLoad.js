@@ -36,7 +36,12 @@ export async function saveEditStateNow() {
   // Nothing changed since the last export or load: the remembered row was either
   // just discarded on purpose or is already current, and re-saving would offer
   // exported work back on the next open.
-  if (!VE.editStateKeepOn || !VE.src || !VE.ops.length || !VE.editStateSize || !VE.dirty) return;
+  if (!VE.editStateKeepOn || !VE.src || !VE.editStateSize || !VE.dirty) return;
+  if (!VE.ops.length) {
+    // Every edit was undone: an earlier tick's row would offer them again on the next open.
+    await invoke("discard_edit_state", { kind: "video", target: VE.src }).catch(() => {});
+    return;
+  }
   try {
     await invoke("save_edit_state", {
       kind: "video",

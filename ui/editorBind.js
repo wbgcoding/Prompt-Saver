@@ -16,7 +16,7 @@ import { attachSelectPicker } from "./selectpop.js";
 import { attachColorDot } from "./colorDot.js";
 import { modalSession, mdEditing, assignMdEditing, assignVarsRevealed } from "./editorKernel.js";
 import { updateCaptionPreview } from "./editorFields.js";
-import { openModal, closeModal, confirmDiscardIfDirty, confirmDiscardOrProceed, startCreate, confirmModal } from "./editorSession.js";
+import { openModal, closeModal, confirmDiscardIfDirty, confirmDiscardOrProceed, startCreate, confirmModal, trackFilePreview } from "./editorSession.js";
 import { onModalSecretToggle } from "./editorVault.js";
 import { updateLenCounter, scheduleLenCounter, scheduleMdPreview, syncMdUi, syncVarsUi, setNotesOpen, fitEditorTextHeight, scheduleFitText } from "./editorMd.js";
 import { loadHistory } from "./editorHistory.js";
@@ -68,8 +68,10 @@ export function bindEditor() {
   saveBtn.addEventListener("click", startCreate);
 
   modal.confirm.addEventListener("click", confirmModal);
-  modal.closeX.addEventListener("click", () => confirmDiscardIfDirty().then((ok) => { if (ok) closeModal(); }));
-  modal.cancel.addEventListener("click", () => confirmDiscardIfDirty().then((ok) => { if (ok) closeModal(); }));
+  // "Save" in the question has already closed the editor by the time it answers.
+  const leave = () => confirmDiscardIfDirty().then((ok) => { if (ok && modalState) closeModal(); });
+  modal.closeX.addEventListener("click", leave);
+  modal.cancel.addEventListener("click", leave);
   modal.fav.addEventListener("click", () => {
     const on = modal.fav.classList.toggle("active");
     modal.fav.setAttribute("aria-pressed", String(on));
@@ -338,12 +340,17 @@ export function bindEditor() {
     modalState.pdfPage = 0; // a different file starts back at its own first page
     const kind = mediaKind(path);
     const req = ++previewReq;
-    const data = await loadFilePreview(path);
-    if (req !== previewReq || !modalState || session !== modalSession) return;
-    modalState.image = data;
-    modalState.copyImage = false; // the file itself is what gets copied
-    modalState.showImage = !!kind || (PDF_EXT.test(path) && !!data); // same rule as openFileCreate
-    syncModalImageUi(modalState.mode);
+    const show = async () => {
+      const data = await loadFilePreview(path);
+      if (req !== previewReq || !modalState || session !== modalSession) return;
+      modalState.image = data;
+      modalState.copyImage = false; // the file itself is what gets copied
+      modalState.showImage = !!kind || (PDF_EXT.test(path) && !!data); // same rule as openFileCreate
+      syncModalImageUi(modalState.mode);
+    };
+    const work = show();
+    trackFilePreview(work);
+    await work;
   });
 
   // Re-requests the preview at the chosen page and saves it into pdf_page (the field only shows

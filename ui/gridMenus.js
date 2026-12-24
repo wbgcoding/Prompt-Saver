@@ -109,6 +109,11 @@ export async function hideInActiveView(id) {
     assignSettings(await invoke("batch_prompts", { ids: [id], action: "removeView", color: null, favorite: null, viewId: view.id }));
   } catch (e) { errToast(e); return; }
   await renderGrid(true);
+  refreshOpenLibrary();
+}
+// The tile menu also opens from a library row: a change made there shows in the open list at once.
+function refreshOpenLibrary() {
+  if (!libraryEl.classList.contains("hidden")) glideLibrary({ keepPlace: true });
 }
 
 // ---- "Move to..." popover: one list with a Views section (hide here, place the prompt on or move it
@@ -169,6 +174,7 @@ function renderViewsSection(id) {
         } catch (e) { batchErrorToast(e); return; }
         closeMovePop();
         await renderGrid(true);
+        refreshOpenLibrary();
         toast(t("movedToView").replace("{view}", () => v.name));
       });
       movePop.appendChild(move);
@@ -182,6 +188,7 @@ function renderViewsSection(id) {
       try {
         assignSettings(await invoke("batch_prompts", { ids: [id], action: on ? "removeView" : "addView", color: null, favorite: null, viewId: v.id }));
       } catch (e) { batchErrorToast(e); return; }
+      refreshOpenLibrary();
       const at = [...movePop.querySelectorAll('[role="menuitemcheckbox"]')].indexOf(row);
       renderMovePop(id);
       // Ticking several views in a row works from the keyboard too.
@@ -384,6 +391,7 @@ export function bindGridMenus() {
       const ctxPrompt = prompts.find((x) => x.id === id);
       if (!(await trashPromptWithUndo(id, ctxPrompt?.name))) return;
       await renderGrid();
+      refreshOpenLibrary();
       return;
     }
     if (act === "moveTo") {

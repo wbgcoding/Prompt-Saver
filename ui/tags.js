@@ -250,8 +250,8 @@ export function wireTagInput() {
   pick?.addEventListener("click", () => {
     if (!tagSuggest.classList.contains("hidden")) { closeTagSuggest(); return; }
     input.value = "";
+    input.focus(); // first: the focus draws the short list, which the full one then replaces
     renderTagSuggest(true);
-    input.focus();
   });
 }
 

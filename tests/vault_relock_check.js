@@ -52,6 +52,7 @@ function sandbox(status) {
     if (!sb.status.unlocked) sb.prompts = sb.prompts.map((p) => ({ ...p, locked: true, text: "" }));
   };
   sb.renderLibrary = () => {};
+  sb.closeGlobalSearch = () => {};
   sb.libraryEl = { classList: { contains: () => true } };
   sb.ensureSecretVaultUnlocked = async () => { sb.unlockAsked++; return sb.unlockAnswer; };
   sb.varTokens = () => [];

@@ -13,6 +13,7 @@ import { mediaKind } from "./media.js";
 import { dropLateVoice, stopVoice, voiceState, voiceTargetEl } from "./dictation.js";
 import { placeTile, pollMissingFiles, rotateState } from "./tiles.js";
 import { refreshLastEdited, renderLibrary } from "./library.js";
+import { isHistoryTabOpen, renderJournal } from "./journal.js";
 import { maybeDupImportToast, maybeShowSimilarHint } from "./management.js";
 import { closeColorDotPop } from "./colorDot.js";
 import { modalSession, modalInitial, bumpModalSession, assignModalInitial, assignColorsExpanded, assignMdEditing, assignMdLastText, assignVarsRevealed } from "./editorKernel.js";
@@ -124,6 +125,14 @@ function focusOnOpen(mode) {
   modal.name.setSelectionRange(n, n);
 }
 
+// The preview of a file that was just swapped in: a save waits for it, or it would store the new
+// file with the old picture.
+let filePreviewPending = null;
+export function trackFilePreview(work) {
+  filePreviewPending = work;
+  const done = () => { if (filePreviewPending === work) filePreviewPending = null; };
+  work.then(done, done);
+}
 export function closeModal() {
   // A save in flight still reads modalState after its awaits: a close request waits for it.
   if (modalSaving) return;
@@ -200,8 +209,13 @@ export async function confirmModal() {
   // Saving ends a dictation session targeting this dialog's text field (one of the five stop
   // paths), so the recognizer never keeps listening into a field that just closed.
   if (voiceState !== "idle" && voiceTargetEl === modal.text) stopVoice();
+  if (!modal.name.value.trim()) { modal.name.focus(); return; }
+  if (filePreviewPending) {
+    const session = modalSession;
+    await filePreviewPending.catch(() => {});
+    if (!modalState || modalSaving || session !== modalSession) return;
+  }
   const name = modal.name.value.trim();
-  if (!name) { modal.name.focus(); return; }
   // While rotating, the real text lives in rotateEntries, not modal.text. rotationActive()
   // (raw): with the feature off but the prompt still holding stored entries, they must still be
   // preserved on save: entry 0 comes from the visible, editable textarea (the surface the user
@@ -362,6 +376,8 @@ export async function confirmModal() {
     // underneath, so the usual refresh-on-open never fired for it.
     if (wasEdit && flag("promptHistory")) await refreshLastEdited();
     renderLibrary();
+    // A history row copies the prompt it was built with, so the saved text has to reach it.
+    if (isHistoryTabOpen()) renderJournal();
   }
   if (saved && wasCreate) maybeDupImportToast();
   // Runs for a create and an edit, unlike maybeDupImportToast above; fired after everything the

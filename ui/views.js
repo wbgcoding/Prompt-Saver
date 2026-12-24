@@ -11,6 +11,7 @@ import { buildSwatches } from "./editor.js";
 import { attachColorDot, closeColorDotPop, paintColorDot } from "./colorDot.js";
 import { buildFolderTile, foldersOfView, saveFolder } from "./gridFolders.js";
 import { tagKey } from "./tags.js";
+import { closeGlobalSearch } from "./globalSearch.js";
 
 // ---- Grid-size value picker ----
 // Scrollable popup under a grid-size input: lists every value with a visible scrollbar,
@@ -196,6 +197,7 @@ async function armVaultRelock() {
   vaultRelockAt = at;
   vaultRelockTimer = setTimeout(async () => {
     vaultRelockTimer = 0;
+    closeGlobalSearch(); // its hits show the text that was just locked
     await renderGrid().catch(() => {});
     if (!libraryEl.classList.contains("hidden")) renderLibrary();
   }, at - Date.now());

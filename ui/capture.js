@@ -566,6 +566,7 @@ export function bindCapture() {
     }
   }
   async function convertRecording(rawPath, gen, format, lossless, converting, offerTools) {
+    showRecErrorDetails("");
     if (!converting) {
       recPreview.classList.remove("hidden");
       recPreview.src = convertFileSrc(rawPath);
@@ -573,7 +574,6 @@ export function bindCapture() {
       return;
     }
     recPreview.classList.add("hidden");
-    showRecErrorDetails("");
     let secs = 0;
     const showConverting = () => { recStatus.textContent = t("recConverting").replace("{s}", String(secs)); };
     showConverting();

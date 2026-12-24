@@ -298,7 +298,7 @@ function bind() {
     settings.usage[e.payload.id] = e.payload.usage;
     if (e.payload.lastUsed) settings.last_used[e.payload.id] = e.payload.lastUsed;
     else delete settings.last_used[e.payload.id];
-    if (!libraryEl.classList.contains("hidden")) renderLibrary();
+    if (!libraryEl.classList.contains("hidden")) renderLibrary({ keepPlace: true });
   });
   // The database refused a write even after the backend retried it (disk full, a locked file,
   // permissions); the change lives in memory only. Every kind raises the persistent banner,
@@ -414,7 +414,7 @@ function bind() {
         if (!$("settings-expert").classList.contains("hidden")) renderExpert();
       }
       // A grid that throws must not leave the open library showing the old data.
-      if (!libraryEl.classList.contains("hidden")) renderLibrary();
+      if (!libraryEl.classList.contains("hidden")) renderLibrary({ keepPlace: true });
     }
   };
   listen("store-synced", (e) => {

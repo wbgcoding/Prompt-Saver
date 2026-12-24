@@ -403,6 +403,7 @@ export function initSnipHistory(ctx) {
     // Mid-drag the dragged shape is still in the list: popping it would let the pointer-up
     // change a shape that is no longer there and leave a dead step in the history.
     if (SE.drag) return;
+    ctx.snipEditFinishTextIfOpen(); // an open text is a step of its own
     if (SE.ops.length <= SE.floor) return;
     const op = SE.ops.pop();
     SE.redo.push(op);
@@ -427,6 +428,7 @@ export function initSnipHistory(ctx) {
   }
   function snipEditRedo() {
     if (SE.drag) return;
+    ctx.snipEditFinishTextIfOpen();
     if (!SE.redo.length) return;
     const op = SE.redo.pop();
     SE.ops.push(op);
