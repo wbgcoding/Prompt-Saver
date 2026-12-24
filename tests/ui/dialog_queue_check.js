@@ -32,7 +32,7 @@ function makeEl(id) {
 }
 const els = {};
 const doc = { activeElement: null, getElementById: (id) => (els[id] ||= makeEl(id)) };
-const sandbox = { revealPassword() {}, document: doc, setTimeout, clearTimeout, console, Promise, navigator: {} };
+const sandbox = { revealPassword: (fields, show) => { for (const f of fields) f.type = show ? "text" : "password"; }, document: doc, setTimeout, clearTimeout, console, Promise, navigator: {} };
 vm.createContext(sandbox);
 vm.runInContext(src, sandbox);
 const { confirmDialog, dismissConfirm, initDialogs } = sandbox.__api;
