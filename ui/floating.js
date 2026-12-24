@@ -50,6 +50,8 @@ let menuOpen = false;
 let dragOutOn = false, dragOutMod = dragOutModKey();
 let foldersOn = false; // pill folders; applyPrefs turns it on unless the setting says off
 let pText = "", pFile = "", pVariants = [];
+let pSecret = false; // a confidential entry: only the main window may copy it
+let pLocked = false; // its vault is locked, so the pill holds the name alone
 let pImage = "", pImageRev = null; // the picture shown and the revision it belongs to (null = unknown)
 let updateSeq = 0; // the newest "prompt-updated" event wins over a slower image fetch
 const dragOutHeld = (e) => dragOutOn && e[dragOutMod] === true;
@@ -467,6 +469,16 @@ function applyPrompt(p) {
   pImage = p.image || "";
   label.textContent = p.name;
   pill.title = p.name;
+  pSecret = !!p.secret;
+  pLocked = !!p.locked;
+  if (pLocked) {
+    // One wrapper: the fitted label is a vertical box and would stack the sign on the name.
+    const line = document.createElement("span");
+    line.innerHTML = LOCK_MARK;
+    line.append(p.name);
+    label.replaceChildren(line);
+  }
+  watchUnlock();
   const iconKind = !p.image && p.icon_path ? mediaKind(p.icon_path) : "";
   const showPath = iconKind ? p.icon_path : p.file_path;
   const kind = showPath ? mediaKind(showPath) : "";
@@ -549,7 +561,23 @@ async function loadName() {
   try {
     const p = await invoke("get_prompt", { id: promptId });
     if (p) applyPrompt(p);
-  } catch (_) {}
+  } catch (_) {
+    if (pLocked) return; // still locked: the pill already shows that
+    // get_prompt refuses a locked confidential entry; the list row still names it.
+    const rows = await invoke("get_prompts_by_ids", { ids: [promptId] }).catch(() => []);
+    if (rows[0]?.locked) applyPrompt(lockedFace(rows[0]));
+  }
+}
+
+// What a locked confidential entry may show: its name and colour, no content and no media.
+const lockedFace = (p) => ({ ...p, locked: true, image: "", show_image: false, text: "", variants: [], caption: "", file_path: "" });
+const LOCK_MARK = '<svg class="lock-mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
+// The vault is unlocked in the main window and nothing announces it, so a locked pill asks again.
+const UNLOCK_POLL_MS = 2000;
+let unlockTimer = 0;
+function watchUnlock() {
+  if (pLocked && !unlockTimer) unlockTimer = setInterval(loadName, UNLOCK_POLL_MS);
+  else if (!pLocked && unlockTimer) { clearInterval(unlockTimer); unlockTimer = 0; }
 }
 
 // ---- Missing-file watcher ----
@@ -864,7 +892,11 @@ async function activatePill() {
   // with the folder window. A prompt with a placeholder is handed to the main window, which
   // asks and copies; that route never pastes on its own.
   const r = await copyGate(promptId, async () => {
-    if (needsMainWindowCopy(pText, pVariants)) {
+    if (pSecret || needsMainWindowCopy(pText, pVariants)) {
+      // The vault password is asked in the main window, which may be hidden.
+      if (pSecret && !(await invoke("secret_vault_status").catch(() => null))?.unlocked) {
+        await invoke("focus_main_window").catch(() => {});
+      }
       return emit("prompt-tray-copy", promptId).then(() => "handoff", () => false);
     }
     return invoke("copy_prompt", { id: promptId }).catch(() => false);
@@ -1039,7 +1071,7 @@ listen("prompt-updated", async (e) => {
   // opened, and keeps its current text when the vault is locked.
   invoke("get_prompt", { id: promptId })
     .then((plain) => { if (plain && seq === updateSeq) { pImageRev = p.image_rev ?? null; applyPrompt(plain); } })
-    .catch(() => { if (seq === updateSeq) applyPrompt({ ...p, image: pImage, text: pText, variants: pVariants, caption: "" }); });
+    .catch(() => { if (seq === updateSeq) applyPrompt(pLocked ? lockedFace(p) : { ...p, image: pImage, text: pText, variants: pVariants, caption: "" }); });
 });
 // This pill's own rotation pointer moved (any window may have copied it). A pushed event is
 // fresher than any in-flight peek; bump rotateReq so a slow earlier primeRotateBadge() peek

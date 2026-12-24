@@ -202,6 +202,7 @@ body { font-size: 1.14285714rem; }
 /* Never clip glyphs vertically (script fonts have huge descenders); the
    window itself bounds overlong text, the width tracks the label anyway. */
 .label { overflow: visible; }
+.lock-mark { width: 0.9em; height: 0.9em; margin-right: 0.3em; vertical-align: -0.08em; }
 /* Dragged box (see fitToBox in floating.js): the label wraps at word boundaries, is sized to
    fit by script and gets an ellipsis only once it reaches the minimum size. The vertical
    padding keeps glyph descenders inside the clip. */

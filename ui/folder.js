@@ -359,7 +359,12 @@ async function copyMember(id) {
   // pastes on its own.
   const p = member(id);
   const r = await copyGate(id, async () => {
-    if (p && needsMainWindowCopy(p.text, p.variants)) {
+    // A confidential member arrives sealed, so only the main window can copy it.
+    if (p && (p.secret || needsMainWindowCopy(p.text, p.variants))) {
+      // The vault password is asked in the main window, which may be hidden.
+      if (p.secret && !(await invoke("secret_vault_status").catch(() => null))?.unlocked) {
+        await invoke("focus_main_window").catch(() => {});
+      }
       return emit("prompt-tray-copy", id).then(() => "handoff", () => false);
     }
     return invoke("copy_prompt", { id }).catch(() => false);
@@ -666,7 +671,8 @@ gridEl.addEventListener("mousedown", (e) => {
 gridEl.addEventListener("dragstart", (e) => {
   const tile = e.target.closest(".folder-member");
   const p = tile && member(tile.dataset.id);
-  const text = p ? p.file_path || p.text || "" : "";
+  // A confidential member holds sealed text, which must never reach another app.
+  const text = p && !p.secret ? p.file_path || p.text || "" : "";
   if (!dragOutOn || !text) { e.preventDefault(); return; }
   e.dataTransfer.effectAllowed = "copy";
   e.dataTransfer.setData("text/plain", text);

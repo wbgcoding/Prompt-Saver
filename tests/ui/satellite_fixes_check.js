@@ -758,6 +758,84 @@ section(() => {
 
 let guard;
 const timedOut = new Promise((resolve) => { guard = setTimeout(() => { problems.push("an async check never finished"); resolve(); }, 3000); });
+// Floating button of a confidential entry: a locked start shows the name with a lock sign, the
+// click goes to the main window, and the button reloads once the vault is open.
+later(async () => {
+  const src = read("floating.js");
+  const emitted = [], invoked = [];
+  let unlocked = false, tick = null;
+  const label = {
+    text: "", mark: "",
+    set textContent(v) { this.text = v; this.mark = ""; },
+    get textContent() { return this.text; },
+    replaceChildren(line) { this.text = line.text; this.mark = line.innerHTML; },
+  };
+  const sb = {
+    promptId: "s1", pSecret: false, pLocked: false, pText: "", pVariants: [], label, shown: null,
+    menuOpen: false, copyPrefs: {}, pillTexts: {},
+    setInterval: (fn) => { tick = fn; return 1; }, clearInterval: () => { tick = null; },
+    document: { createElement: () => ({ innerHTML: "", text: "", append(t) { this.text = t; } }) },
+    invoke: async (cmd) => {
+      invoked.push(cmd);
+      if (cmd === "get_prompt") { if (!unlocked) throw "secret-locked"; return { id: "s1", name: "Bank", text: "plain", secret: true }; }
+      if (cmd === "get_prompts_by_ids") return [{ id: "s1", name: "Bank", text: "", secret: true, locked: true }];
+      if (cmd === "secret_vault_status") return { unlocked };
+      return true;
+    },
+    emit: async (name, id) => { emitted.push(name + ":" + id); },
+    copyGate: async (_id, fn) => fn(),
+    needsMainWindowCopy: () => false,
+    showCopied: () => {}, closeMenu: () => {},
+  };
+  const poll = src.slice(src.indexOf("const UNLOCK_POLL_MS"), src.indexOf("function watchUnlock("));
+  const face = src.split("\n").filter((l) => /^const (lockedFace|LOCK_MARK) =/.test(l)).join("\n");
+  // applyPrompt is reduced to its head: the fields and the lock sign, without the media part.
+  const head = extractBlock(src, "function applyPrompt(p)");
+  const apply = head.slice(head.indexOf("  label.textContent"), head.indexOf("  const iconKind"));
+  run([face, poll, extractBlock(src, "function watchUnlock("),
+    "const pill = {}; function applyPrompt(p) {" + apply + " pText = p.text; shown = p; }",
+    extractBlock(src, "async function loadName("), extractBlock(src, "async function activatePill(")].join("\n"), sb);
+  await sb.loadName();
+  check(label.textContent === "Bank" && label.mark.includes("lock-mark"), "a locked floating button shows its name with a lock sign");
+  check(typeof tick === "function", "a locked button keeps asking for the unlock");
+  await sb.activatePill();
+  check(emitted.join() === "prompt-tray-copy:s1" && !invoked.includes("copy_prompt"), "a locked button hands its click to the main window");
+  check(invoked.includes("focus_main_window"), "the main window comes up for the password");
+  unlocked = true;
+  await sb.loadName();
+  check(sb.pText === "plain" && label.mark === "" && tick === null, "the button reloads after the unlock and stops asking");
+  emitted.length = 0;
+  await sb.activatePill();
+  check(emitted.join() === "prompt-tray-copy:s1" && !invoked.includes("copy_prompt"), "an unlocked confidential entry still copies through the main window");
+});
+
+// Folder window: a confidential member is copied by the main window and cannot be dragged out.
+later(async () => {
+  const src = read("folder.js");
+  const emitted = [], invoked = [];
+  const sealed = { id: "s1", text: "enc:abc", variants: [], secret: true };
+  const sb = {
+    member: () => sealed, copyPrefs: {}, TXT: {},
+    copyGate: async (_id, fn) => fn(),
+    needsMainWindowCopy: () => false,
+    emit: async (name, id) => { emitted.push(name + ":" + id); },
+    invoke: async (cmd) => { invoked.push(cmd); return cmd === "secret_vault_status" ? { unlocked: true } : true; },
+    flash: () => {}, pasteFailText: () => "", fileUri: (p) => p,
+    dragOutOn: true, memberDrag: null,
+    gridEl: { addEventListener: (_t, fn) => { sb.onDrag = fn; } },
+  };
+  run(extractBlock(src, "async function copyMember(") + "\n" + extractBlock(src, 'gridEl.addEventListener("dragstart", (e)') + ");", sb);
+  await sb.copyMember("s1");
+  check(emitted.join() === "prompt-tray-copy:s1" && !invoked.includes("copy_prompt"), "a confidential folder member is handed to the main window");
+  let refused = false, data = null;
+  sb.onDrag({
+    target: { closest: () => ({ dataset: { id: "s1" } }) },
+    preventDefault: () => { refused = true; },
+    dataTransfer: { setData: (_k, v) => { data = v; } },
+  });
+  check(refused && data === null, "dragging a confidential member is refused");
+});
+
 Promise.race([Promise.all(pending), timedOut]).then(() => {
   clearTimeout(guard);
   if (problems.length) {
