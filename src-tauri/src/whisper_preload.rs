@@ -239,7 +239,9 @@ mod real {
             // Given up while it loaded: whatever it left in memory is not wanted.
             Ok(()) if stopped() => engine::free_idle_model(),
             Ok(()) => {}
-            Err(e) => append_crash_log(&format!("voice: the background model load did not finish: {e}")),
+            Err(e) if !stopped() => append_crash_log(&format!("voice: the background model load did not finish: {e}")),
+            // Given up: the error is only the stop itself.
+            Err(_) => {}
         }
         drop(started);
     }

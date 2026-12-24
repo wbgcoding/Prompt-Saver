@@ -449,7 +449,7 @@ mod worker {
                         let reused = POOL.take(&pool_key).and_then(GpuWorker::reuse);
                         let started = match reused {
                             Some(worker) => Ok(worker),
-                            None => GpuWorker::start(key, model.asset.bytes, vad_bytes, stamp, progress),
+                            None => GpuWorker::start(key, model.asset.bytes, vad_bytes, stamp, &abort, progress),
                         };
                         match started {
                             Ok(worker) => {
@@ -466,6 +466,11 @@ mod worker {
                                     dir: dir.to_owned(),
                                     abort,
                                 }));
+                            }
+                            // A load given up says nothing about the card, and nothing waits for
+                            // another adapter or the processor.
+                            Err(_) if abort.load(Ordering::Relaxed) => {
+                                return Err("the model load was given up".to_string());
                             }
                             Err(_) => {
                                 record_failure(key);
@@ -619,16 +624,21 @@ mod worker {
     // Waits for the worker's ready message for `timeout`. `poll` runs every READY_POLL and says
     // whether the load is over and the trial passes run; the first time it does, the wait starts
     // again with `warm_timeout`, so a slow load does not eat the time the trial passes need.
+    // `abort` gives the load up at once.
     pub(crate) fn wait_ready(
         replies: &mpsc::Receiver<Reply>,
         luid: [u8; 8],
         timeout: Duration,
         warm_timeout: Duration,
+        abort: &AtomicBool,
         poll: &mut dyn FnMut() -> bool,
     ) -> io::Result<()> {
         let mut deadline = Instant::now() + timeout;
         let mut warming = false;
         loop {
+            if abort.load(Ordering::Relaxed) {
+                return Err(io::Error::from(io::ErrorKind::Interrupted));
+            }
             let slice = deadline.saturating_duration_since(Instant::now()).min(READY_POLL);
             match replies.recv_timeout(slice) {
                 Ok(Reply::Ready(actual)) if actual == luid => return Ok(()),
@@ -904,6 +914,7 @@ mod worker {
             model_bytes: u64,
             vad_bytes: u64,
             trusted: Option<FileStamp>,
+            abort: &AtomicBool,
             progress: &LoadReporter,
         ) -> io::Result<Self> {
             let (child, job, stdin, stdout) = spawn_worker(key, trusted)?;
@@ -943,7 +954,7 @@ mod worker {
             // front to back; what it has read says how far the load is. Once the whole model file is
             // read it runs its trial passes before it reports ready.
             let mut loaded_at: Option<Instant> = None;
-            wait_ready(&worker.replies, key.luid, ready_timeout(model_bytes), warm_timeout(), &mut || {
+            wait_ready(&worker.replies, key.luid, ready_timeout(model_bytes), warm_timeout(), abort, &mut || {
                 let read = worker.child.as_ref().and_then(|child| process_read_bytes(Some(child.handle())));
                 match read.map(|read| load_phase(read, model_bytes, vad_bytes)) {
                     Some(LoadPhase::Warming) => {
@@ -1043,7 +1054,7 @@ mod worker {
                 // The bar events a dictation start would send, with the time they came at.
                 let t0 = Instant::now();
                 let progress = LoadReporter::new(move |stage, pct| println!("LOAD {:>6} ms {stage:?} {pct} %", t0.elapsed().as_millis()));
-                let started = GpuWorker::start(key, model.asset.bytes, vad_bytes, verified_stamp(dir, model), &progress);
+                let started = GpuWorker::start(key, model.asset.bytes, vad_bytes, verified_stamp(dir, model), &abort, &progress);
                 progress.finish();
                 println!("LOAD {:>6} ms worker start returned ok={}", t0.elapsed().as_millis(), started.is_ok());
                 started.map_err(|e| e.to_string())?

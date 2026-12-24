@@ -4,7 +4,10 @@ use crate::whisper_gpu::{
     FailedWorkers, InferenceError, PoolKey, MAX_GPU_FAILURES, Reply, Request, ShownNotices, Unavailable, WorkerKey,
 };
 use std::io;
-use std::sync::{atomic::AtomicBool, mpsc};
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    mpsc,
+};
 use std::time::{Duration, Instant};
 
 const MODEL: u64 = 512 * 1024 * 1024;
@@ -145,18 +148,38 @@ fn whisper_gpu_retries_a_failed_card_once_and_parks_it_after_two_failures_in_a_r
 #[test]
 fn whisper_gpu_ready_must_confirm_the_selected_adapter() {
     let (send, receive) = mpsc::channel();
+    let run = AtomicBool::new(false);
     assert_eq!(
-        wait_ready(&receive, [1; 8], Duration::ZERO, Duration::ZERO, &mut || false).unwrap_err().kind(),
+        wait_ready(&receive, [1; 8], Duration::ZERO, Duration::ZERO, &run, &mut || false).unwrap_err().kind(),
         io::ErrorKind::TimedOut
     );
     send.send(Reply::Ready([2; 8])).unwrap();
-    assert!(wait_ready(&receive, [1; 8], Duration::ZERO, Duration::ZERO, &mut || false).is_err());
+    assert!(wait_ready(&receive, [1; 8], Duration::ZERO, Duration::ZERO, &run, &mut || false).is_err());
     send.send(Reply::Ready([1; 8])).unwrap();
-    assert!(wait_ready(&receive, [1; 8], Duration::ZERO, Duration::ZERO, &mut || false).is_ok());
+    assert!(wait_ready(&receive, [1; 8], Duration::ZERO, Duration::ZERO, &run, &mut || false).is_ok());
     send.send(Reply::Failed).unwrap();
-    assert!(wait_ready(&receive, [1; 8], Duration::ZERO, Duration::ZERO, &mut || false).is_err());
+    assert!(wait_ready(&receive, [1; 8], Duration::ZERO, Duration::ZERO, &run, &mut || false).is_err());
     drop(send);
-    assert!(wait_ready(&receive, [1; 8], Duration::ZERO, Duration::ZERO, &mut || false).is_err());
+    assert!(wait_ready(&receive, [1; 8], Duration::ZERO, Duration::ZERO, &run, &mut || false).is_err());
+}
+
+#[test]
+fn whisper_gpu_a_given_up_load_stops_the_wait_and_blames_no_card() {
+    let (_send, receive) = mpsc::channel::<Reply>();
+    let abort = AtomicBool::new(false);
+    let started = Instant::now();
+    // Given up while it waits: the next look ends it, long before the timeout.
+    let result = wait_ready(&receive, [1; 8], Duration::from_secs(30), Duration::ZERO, &abort, &mut || {
+        abort.store(true, Ordering::Relaxed);
+        false
+    });
+    assert_eq!(result.unwrap_err().kind(), io::ErrorKind::Interrupted);
+    assert!(started.elapsed() < Duration::from_secs(5));
+    // The start path leaves before it counts a failure or tries another adapter or the processor.
+    let src = include_str!("../whisper_gpu.rs").replace("\r\n", "\n");
+    let build = src.split_once("pub(crate) fn build_engine(").expect("build_engine").1;
+    let given_up = build.find("Err(_) if abort.load(Ordering::Relaxed)").expect("no exit for a given up load");
+    assert!(given_up < build.find("record_failure(key);").expect("failure count"));
 }
 
 #[test]
@@ -164,7 +187,8 @@ fn whisper_gpu_ready_polls_while_it_waits() {
     let (send, receive) = mpsc::channel();
     let mut polls = 0;
     let started = Instant::now();
-    let result = wait_ready(&receive, [1; 8], Duration::from_millis(350), Duration::ZERO, &mut || {
+    let run = AtomicBool::new(false);
+    let result = wait_ready(&receive, [1; 8], Duration::from_millis(350), Duration::ZERO, &run, &mut || {
         polls += 1;
         false
     });
@@ -172,7 +196,7 @@ fn whisper_gpu_ready_polls_while_it_waits() {
     assert!(polls >= 2, "the wait never looked at the load: {polls}");
     assert!(started.elapsed() >= Duration::from_millis(350));
     send.send(Reply::Ready([1; 8])).unwrap();
-    assert!(wait_ready(&receive, [1; 8], Duration::from_secs(5), Duration::ZERO, &mut || false).is_ok());
+    assert!(wait_ready(&receive, [1; 8], Duration::from_secs(5), Duration::ZERO, &run, &mut || false).is_ok());
 }
 
 #[test]
@@ -411,18 +435,19 @@ fn whisper_gpu_the_trial_passes_get_their_own_wait_once_the_load_is_over() {
         std::thread::sleep(Duration::from_millis(500));
         send.send(Reply::Ready([1; 8])).unwrap();
     });
-    let result = wait_ready(&receive, [1; 8], Duration::from_millis(150), Duration::from_secs(5), &mut || true);
+    let run = AtomicBool::new(false);
+    let result = wait_ready(&receive, [1; 8], Duration::from_millis(150), Duration::from_secs(5), &run, &mut || true);
     assert!(result.is_ok(), "the trial passes were cut off by the load's wait: {result:?}");
     sender.join().unwrap();
     // While the load is still on, the first wait is the limit.
     let (_keep, receive) = mpsc::channel::<Reply>();
     let started = Instant::now();
-    let result = wait_ready(&receive, [1; 8], Duration::from_millis(200), Duration::from_secs(30), &mut || false);
+    let result = wait_ready(&receive, [1; 8], Duration::from_millis(200), Duration::from_secs(30), &run, &mut || false);
     assert_eq!(result.unwrap_err().kind(), io::ErrorKind::TimedOut);
     assert!(started.elapsed() < Duration::from_secs(5));
     // The trial passes are limited too, and the wait is longer than a pass on a cold card takes.
     let started = Instant::now();
-    let result = wait_ready(&receive, [1; 8], Duration::from_secs(5), Duration::from_millis(200), &mut || true);
+    let result = wait_ready(&receive, [1; 8], Duration::from_secs(5), Duration::from_millis(200), &run, &mut || true);
     assert_eq!(result.unwrap_err().kind(), io::ErrorKind::TimedOut);
     assert!(started.elapsed() < Duration::from_secs(4));
     assert!(warm_timeout() >= Duration::from_secs(20));
