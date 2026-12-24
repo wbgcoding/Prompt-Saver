@@ -134,7 +134,7 @@ pub(crate) async fn export_recordings_batch(
     if !is_video_format(&format) {
         return Err("unsupported format".to_string());
     }
-    let ffmpeg = ffmpeg_search_path(&app).ok_or_else(|| "ffmpeg-missing".to_string())?;
+    let ffmpeg = ffmpeg_search_path().ok_or_else(|| "ffmpeg-missing".to_string())?;
     let parallel = EXPORT_PARALLEL;
 
     let mut ok = 0usize;

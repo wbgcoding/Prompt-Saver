@@ -552,7 +552,7 @@ pub(crate) async fn finish_and_continue_recording(
                 // result dialog can offer the download for any crop that had to wait.
                 let mut pending_crop = None;
                 if let Some(rect) = crop_rect.filter(|_| needs_crop) {
-                    if let Some(ffmpeg) = ffmpeg_search_path(&app2) {
+                    if let Some(ffmpeg) = ffmpeg_search_path() {
                         let crop_path = path.clone();
                         let cancel_flag = Arc::new(AtomicBool::new(false));
                         let cancel_flag2 = cancel_flag.clone();

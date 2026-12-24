@@ -98,15 +98,15 @@ pub(crate) fn find_ffmpeg() -> Option<PathBuf> {
     valid.then_some(path)
 }
 
-pub(crate) fn ffmpeg_search_path(_app: &AppHandle) -> Option<PathBuf> {
+pub(crate) fn ffmpeg_search_path() -> Option<PathBuf> {
     find_ffmpeg()
 }
 
 // Reports where ffmpeg was found (if anywhere) so the frontend knows whether to offer the
 // download; never called on app start, only when a feature that needs ffmpeg is reached.
 #[tauri::command]
-pub(crate) async fn ffmpeg_status(app: AppHandle) -> Option<String> {
-    ffmpeg_search_path(&app).map(|p| p.to_string_lossy().to_string())
+pub(crate) async fn ffmpeg_status() -> Option<String> {
+    ffmpeg_search_path().map(|p| p.to_string_lossy().to_string())
 }
 
 #[tauri::command]
@@ -476,7 +476,7 @@ pub(crate) async fn crop_recording_to_used_area(app: AppHandle, path: String) ->
     crate::require_capture_tools_for(&app)?;
     let src = PathBuf::from(&path);
     // Keep the pending crop available for the retry after a consented download.
-    let ffmpeg = ffmpeg_search_path(&app).ok_or_else(|| "ffmpeg-missing".to_string())?;
+    let ffmpeg = ffmpeg_search_path().ok_or_else(|| "ffmpeg-missing".to_string())?;
     // Read, not taken: a crop that fails or is cancelled keeps its rect, so a retry from the
     // result dialog still has something to crop.
     let rect = {
@@ -572,7 +572,7 @@ pub(crate) async fn convert_recording(
     if !src.is_file() {
         return Err(ffmpeg_error_json(FfmpegErrorKey::Missing, None, ""));
     }
-    let ffmpeg = ffmpeg_search_path(&app).ok_or_else(|| "ffmpeg-missing".to_string())?;
+    let ffmpeg = ffmpeg_search_path().ok_or_else(|| "ffmpeg-missing".to_string())?;
     REC_CONVERT_CANCEL.store(false, Ordering::SeqCst);
     push_bg_op(&app, "convert", "convert", "indeterminate", None, Some(src_path.clone()));
     let app_done = app.clone();

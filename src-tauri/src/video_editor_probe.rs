@@ -40,7 +40,7 @@ pub(crate) async fn probe_recording(app: AppHandle, path: String) -> Result<Reco
     if !src.is_file() {
         return Err("recording file not found".to_string());
     }
-    let ffmpeg = ffmpeg_search_path(&app).ok_or_else(|| "ffmpeg-missing".to_string())?;
+    let ffmpeg = ffmpeg_search_path().ok_or_else(|| "ffmpeg-missing".to_string())?;
     tauri::async_runtime::spawn_blocking(move || probe_recording_blocking(&ffmpeg, &src))
         .await
         .map_err(|e| e.to_string())?
@@ -59,7 +59,7 @@ pub(crate) async fn probe_extra_video_source(app: AppHandle, path: String) -> Re
     if !src.is_file() {
         return Err(ffmpeg_error_json(FfmpegErrorKey::Missing, None, ""));
     }
-    let ffmpeg = ffmpeg_search_path(&app).ok_or_else(|| "ffmpeg-missing".to_string())?;
+    let ffmpeg = ffmpeg_search_path().ok_or_else(|| "ffmpeg-missing".to_string())?;
     tauri::async_runtime::spawn_blocking(move || {
         probe_recording_blocking(&ffmpeg, &src).map_err(|e| {
             if e == FFMPEG_TIMEOUT_ERR {
@@ -263,7 +263,7 @@ pub(crate) async fn backfill_media_meta(app: AppHandle, state: State<'_, Db>, id
     let Some(media_path) = media_path else { return Ok(None) };
     // Network paths are cleared where a file from outside enters (import, sync folder); one that is
     // still here was picked by the user, so a NAS attachment gets its meta like any other.
-    let ffmpeg = ffmpeg_search_path(&app);
+    let ffmpeg = ffmpeg_search_path();
     let probed_path = media_path.clone();
     let (duration_ms, width, height, size) = tauri::async_runtime::spawn_blocking(move || {
         let path = Path::new(&probed_path);

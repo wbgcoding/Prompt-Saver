@@ -200,7 +200,7 @@ pub(crate) async fn open_file_in_editor(app: AppHandle, path: String) -> Result<
     }
     let origin_dir = p.parent().map(|d| d.to_string_lossy().to_string()).unwrap_or_default();
     let name = p.file_stem().and_then(|s| s.to_str()).unwrap_or("file").to_string();
-    let ffmpeg = ffmpeg_search_path(&app);
+    let ffmpeg = ffmpeg_search_path();
     let kind = tauri::async_runtime::spawn_blocking({
         let p = p.clone();
         let ffmpeg = ffmpeg.clone();
@@ -417,7 +417,7 @@ pub(crate) fn video_folder_file_durations_ms_impl(ffmpeg: Option<&Path>, dir: &P
 
 #[tauri::command]
 pub(crate) async fn video_folder_file_durations_ms(app: AppHandle, dir: String, names: Vec<String>) -> Result<Vec<u64>, String> {
-    let ffmpeg = ffmpeg_search_path(&app).ok_or_else(|| "ffmpeg-missing".to_string())?;
+    let ffmpeg = ffmpeg_search_path().ok_or_else(|| "ffmpeg-missing".to_string())?;
     let configured = configured_recording_dir(&app.state::<Db>());
     // Off the async runtime: one process spawn per file would otherwise hold a worker.
     tauri::async_runtime::spawn_blocking(move || {
@@ -696,7 +696,7 @@ pub(crate) fn save_take_on_quit(app: &AppHandle, take: &RecordingStoppedPayload,
     let (take_crop, part_crops) = pending_quit_crops(take);
     let src = Path::new(&take.path);
     if src.is_file() && is_own_recording_source(&allowed, src) {
-        crop_for_quit(app, take_crop.as_slice(), crop_deadline);
+        crop_for_quit(take_crop.as_slice(), crop_deadline);
         if let Err(e) = place_in_dir(src, &dest) {
             append_crash_log(&format!("quit: recording not saved: {e}"));
         }
@@ -708,7 +708,7 @@ pub(crate) fn save_take_on_quit(app: &AppHandle, take: &RecordingStoppedPayload,
     if !saves_done {
         return None;
     }
-    crop_for_quit(app, &part_crops, crop_deadline);
+    crop_for_quit(&part_crops, crop_deadline);
     // Taken out of the shared list for the copy, like the dialog's Save, so the list lock is not
     // held while a part crosses drives.
     let failed = with_parts_outside_lock(&REC_RESULT_PARTS, |parts| place_recording_parts(parts, &allowed, &dest).1);
@@ -735,11 +735,11 @@ pub(crate) fn quit_crop_jobs(take: &RecordingStoppedPayload, pending: &PendingRe
 
 // Runs the quit's crops one after the other until `deadline`; a crop that fails, or is cut off by
 // the deadline, leaves the file uncropped and says why in the log.
-fn crop_for_quit(app: &AppHandle, jobs: &[CropJob], deadline: std::time::Instant) {
+fn crop_for_quit(jobs: &[CropJob], deadline: std::time::Instant) {
     if jobs.is_empty() {
         return;
     }
-    let Some(ffmpeg) = ffmpeg_search_path(app) else {
+    let Some(ffmpeg) = ffmpeg_search_path() else {
         append_crash_log("recording saved on quit without crop: ffmpeg is not available");
         return;
     };

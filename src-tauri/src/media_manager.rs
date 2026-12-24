@@ -500,7 +500,7 @@ pub(crate) fn list_media(state: State<'_, Db>, kind: String) -> Result<Vec<Media
 pub(crate) async fn media_probe(app: AppHandle, kind: String, names: Vec<String>) -> Result<Vec<MediaProbe>, String> {
     let (kind, root) = kind_and_root(&app.state::<Db>(), &kind)?;
     let ffmpeg = if kind == MediaKind::Recordings {
-        Some(ffmpeg_search_path(&app).ok_or_else(|| "ffmpeg-missing".to_string())?)
+        Some(ffmpeg_search_path().ok_or_else(|| "ffmpeg-missing".to_string())?)
     } else {
         None
     };
@@ -513,7 +513,7 @@ pub(crate) async fn media_probe(app: AppHandle, kind: String, names: Vec<String>
 #[tauri::command]
 pub(crate) async fn media_poster(app: AppHandle, kind: String, name: String) -> Result<Option<String>, String> {
     let (kind, root) = kind_and_root(&app.state::<Db>(), &kind)?;
-    let ffmpeg = (kind == MediaKind::Recordings).then(|| ffmpeg_search_path(&app)).flatten();
+    let ffmpeg = (kind == MediaKind::Recordings).then(|| ffmpeg_search_path()).flatten();
     let my_gen = MEDIA_POSTER_GEN.load(Ordering::SeqCst);
     tauri::async_runtime::spawn_blocking(move || {
         media_poster_blocking(kind, ffmpeg.as_deref(), &root, &name, || MEDIA_POSTER_GEN.load(Ordering::SeqCst) != my_gen)

@@ -28,7 +28,7 @@ pub(crate) async fn mux_mic_track(app: AppHandle, state: State<'_, Db>, video_pa
     if !video.is_file() || !sidecar.is_file() {
         return Err("recording or mic sidecar not found".to_string());
     }
-    let ffmpeg = ffmpeg_search_path(&app).ok_or_else(|| "ffmpeg-missing".to_string())?;
+    let ffmpeg = ffmpeg_search_path().ok_or_else(|| "ffmpeg-missing".to_string())?;
     let audio_kbps = crate::rec_cmds::REC_AUDIO_KBPS;
     tauri::async_runtime::spawn_blocking(move || mux_mic_track_blocking(&ffmpeg, &video, &sidecar, audio_kbps))
         .await

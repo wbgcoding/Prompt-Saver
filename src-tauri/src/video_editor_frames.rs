@@ -31,7 +31,7 @@ pub(crate) async fn generate_filmstrip(app: AppHandle, path: String, count: u32,
         return Err("recording file not found".to_string());
     }
     let count = count.clamp(1, 300);
-    let ffmpeg = ffmpeg_search_path(&app).ok_or_else(|| "ffmpeg-missing".to_string())?;
+    let ffmpeg = ffmpeg_search_path().ok_or_else(|| "ffmpeg-missing".to_string())?;
     let my_gen = FILMSTRIP_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     tauri::async_runtime::spawn_blocking(move || {
         generate_filmstrip_blocking(&ffmpeg, &src, count, duration_ms, || FILMSTRIP_GEN.load(Ordering::SeqCst) != my_gen)
@@ -170,7 +170,7 @@ pub(crate) async fn generate_waveform_peaks(app: AppHandle, path: String, track:
         return Err("recording file not found".to_string());
     }
     let buckets = buckets.clamp(8, 4000);
-    let ffmpeg = ffmpeg_search_path(&app).ok_or_else(|| "ffmpeg-missing".to_string())?;
+    let ffmpeg = ffmpeg_search_path().ok_or_else(|| "ffmpeg-missing".to_string())?;
     tauri::async_runtime::spawn_blocking(move || generate_waveform_peaks_blocking(&ffmpeg, &src, track, buckets))
         .await
         .map_err(|e| e.to_string())?
@@ -325,7 +325,7 @@ pub(crate) async fn extract_still_frame(app: AppHandle, state: State<'_, Db>, pa
     if !src.is_file() {
         return Err("recording file not found".to_string());
     }
-    let ffmpeg = ffmpeg_search_path(&app).ok_or_else(|| "ffmpeg-missing".to_string())?;
+    let ffmpeg = ffmpeg_search_path().ok_or_else(|| "ffmpeg-missing".to_string())?;
     let (custom, format) = {
         let g = lock(&state);
         (

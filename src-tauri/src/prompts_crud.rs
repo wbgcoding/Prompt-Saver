@@ -120,7 +120,7 @@ pub(crate) async fn add_prompt(
     // Copying the attachment (possibly many GB), ffmpeg and OCR run on a blocking worker, never
     // on an async one; the staged copies come back with the results and stay owned here.
     let files_dir = data_dir(&app).join("files");
-    let ffmpeg = ffmpeg_search_path(&app);
+    let ffmpeg = ffmpeg_search_path();
     let image_value = image.unwrap_or_default();
     let (mut staged_copies, fp, ip, (media_duration_ms, media_width, media_height, media_size_bytes), image_value, image_text) =
         tauri::async_runtime::spawn_blocking(move || {
@@ -432,7 +432,7 @@ pub(crate) async fn update_prompt(
         return Err("readonly".into());
     }
     let files_dir = store_dir.join("files");
-    let ffmpeg = ffmpeg_search_path(&app);
+    let ffmpeg = ffmpeg_search_path();
     // The copy, the probe and the OCR read run on a blocking worker, never on an async one. What
     // the closure needs moves in as owned values and comes back with its results; the staged
     // copies return too, so they stay owned here until the save has landed.
