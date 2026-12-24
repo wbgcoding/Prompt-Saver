@@ -708,7 +708,7 @@ pub(crate) fn set_audio_muted(app: AppHandle, rstate: State<'_, RecordingState>,
 // through spawn_blocking.
 #[cfg(windows)]
 pub(crate) fn stop_recording_now(app: &AppHandle) -> Result<RecordingStoppedPayload, String> {
-    stop_recording_with(app, StopMode::Normal)
+    stop_recording_with(app, StopMode::Normal, &|| {})
 }
 
 // Why a take is being stopped. A session end (logoff or shutdown) has no result dialog to
@@ -736,6 +736,8 @@ pub(crate) enum StopStep {
     ShowResult,
     // No dialog will ask: the take goes into the recordings folder as its Save would.
     SaveTake,
+    // The waiting window thread may go on: nothing of the take is left to write.
+    TakeClosed,
 }
 
 // The order of the post-stop work. Every window step waits for the window thread, and during
@@ -751,7 +753,7 @@ pub(crate) fn stop_plan(mode: StopMode, result_dialog_available: bool) -> Vec<St
     use StopStep::*;
     let window_work = [HideOutline, RestoreWindows, Rearm, TrayMenu, EmitState, Sweep];
     match mode {
-        StopMode::SessionEnd => [SaveTake, StopKeylog].into_iter().chain(window_work).collect(),
+        StopMode::SessionEnd => [SaveTake, StopKeylog, TakeClosed].into_iter().chain(window_work).collect(),
         StopMode::Normal => {
             let last = if result_dialog_available { ShowResult } else { SaveTake };
             std::iter::once(StopKeylog).chain(window_work).chain(std::iter::once(last)).collect()
@@ -760,13 +762,14 @@ pub(crate) fn stop_plan(mode: StopMode, result_dialog_available: bool) -> Vec<St
 }
 
 // The stop for a Windows session end: the take is saved before any window work (see stop_plan).
+// `take_closed` runs between the two, so the caller's window thread is free for that work.
 #[cfg(windows)]
-pub(crate) fn stop_recording_for_session_end(app: &AppHandle) -> Result<RecordingStoppedPayload, String> {
-    stop_recording_with(app, StopMode::SessionEnd)
+pub(crate) fn stop_recording_for_session_end(app: &AppHandle, take_closed: &dyn Fn()) -> Result<RecordingStoppedPayload, String> {
+    stop_recording_with(app, StopMode::SessionEnd, take_closed)
 }
 
 #[cfg(windows)]
-fn stop_recording_with(app: &AppHandle, mode: StopMode) -> Result<RecordingStoppedPayload, String> {
+fn stop_recording_with(app: &AppHandle, mode: StopMode, take_closed: &dyn Fn()) -> Result<RecordingStoppedPayload, String> {
     let rstate = app.state::<RecordingState>();
     let session = {
         let mut guard = rstate.0.lock().unwrap_or_else(|e| e.into_inner());
@@ -847,6 +850,7 @@ fn stop_recording_with(app: &AppHandle, mode: StopMode) -> Result<RecordingStopp
             }
             StopStep::StopKeylog => keylog::maybe_stop_and_write(take_at.as_deref().unwrap_or(&path)),
             StopStep::SaveTake => take_at = save_take_on_quit(app, &payload, mode == StopMode::SessionEnd),
+            StopStep::TakeClosed => take_closed(),
         }
     }
     Ok(payload)

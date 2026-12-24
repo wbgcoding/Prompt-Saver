@@ -67,7 +67,8 @@ fn block_shutdown(app: &AppHandle, hwnd: isize) {
     }
 }
 
-// Releases the block reason once the take is closed (or the shutdown was cancelled).
+// Releases the block reason once the take is closed (or the shutdown was cancelled). Windows
+// accepts this only from the thread that owns the window.
 fn unblock_shutdown() {
     let hwnd = BLOCK_HWND.swap(0, Ordering::AcqRel);
     if hwnd != 0 {
@@ -75,8 +76,14 @@ fn unblock_shutdown() {
     }
 }
 
+fn take_closed() {
+    *STOP_DONE.0.lock().unwrap_or_else(|e| e.into_inner()) = true;
+    STOP_DONE.1.notify_all();
+}
+
 // The stop runs on a worker thread (the window thread must not sit in an encoder flush);
-// a repeated call only waits for it again.
+// a repeated call only waits for it again. The wait ends with the saved take: the window work
+// that follows on the worker needs this very thread.
 #[cfg(windows)]
 pub(crate) fn finish_recording(app: &AppHandle) {
     let starting = !STOP_STARTED.load(Ordering::Acquire);
@@ -89,15 +96,20 @@ pub(crate) fn finish_recording(app: &AppHandle) {
         let app = app.clone();
         std::thread::spawn(move || {
             // The stop saves the take itself, ahead of any window work (see stop_plan).
-            let _ = super::stop_recording_for_session_end(&app);
-            unblock_shutdown();
-            *STOP_DONE.0.lock().unwrap_or_else(|e| e.into_inner()) = true;
+            let _ = super::stop_recording_for_session_end(&app, &take_closed);
+            // A stop that failed never reached the plan's own signal.
+            take_closed();
             STOP_STARTED.store(false, Ordering::Release);
-            STOP_DONE.1.notify_all();
         });
     }
     let done = STOP_DONE.0.lock().unwrap_or_else(|e| e.into_inner());
-    let _ = STOP_DONE.1.wait_timeout_while(done, SHUTDOWN_STOP_WAIT, |done| !*done);
+    let closed = match STOP_DONE.1.wait_timeout_while(done, SHUTDOWN_STOP_WAIT, |done| !*done) {
+        Ok((done, _)) => *done,
+        Err(e) => *e.into_inner().0,
+    };
+    if closed {
+        unblock_shutdown();
+    }
 }
 
 unsafe extern "system" fn wndproc(hwnd: isize, msg: u32, w: usize, l: isize) -> isize {
