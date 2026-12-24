@@ -97,29 +97,26 @@ pub(crate) fn whisper_catalog(state: State<'_, Db>) -> WhisperCatalog {
         sweep_partial_downloads(&dir);
     }
     let dir = whisper_dir();
-    let (flags, custom) = {
+    // The store is released before the files and the graphics adapters are read.
+    let (flags, chosen, custom) = {
         let store = lock(&state);
         crate::whisper_custom::sync_from_settings(&store.settings);
-        (store.settings.ui_flags.clone(), crate::whisper_custom::registered())
+        let chosen = store.settings.ui_texts.get("whisperModel").cloned().unwrap_or_default();
+        (store.settings.ui_flags.clone(), chosen, crate::whisper_custom::registered())
     };
     let catalog = build_catalog(dir.as_deref(), system_profile(), gpu_fit_for_recommendation(&flags), &custom);
     #[cfg(feature = "whisper")]
     {
         let mut catalog = catalog;
-        if let Some(dir) = dir {
-            let store = lock(&state);
-            let settings = &store.settings;
-            if crate::whisper_gpu::enabled(&settings.ui_flags) {
-                let chosen = settings.ui_texts.get("whisperModel").map_or("", String::as_str);
-                catalog.adapter = pick_session_model(&|m| model_downloaded(&dir, m), chosen, catalog.recommended)
-                    .and_then(|model| crate::whisper_gpu::catalog_adapter(model, &dir));
-            }
+        if let Some(dir) = dir.filter(|_| crate::whisper_gpu::enabled(&flags)) {
+            catalog.adapter = pick_session_model(&|m| model_downloaded(&dir, m), &chosen, catalog.recommended)
+                .and_then(|model| crate::whisper_gpu::catalog_adapter(model, &dir));
         }
         catalog
     }
     #[cfg(not(feature = "whisper"))]
     {
-        let _ = state;
+        let _ = chosen;
         catalog
     }
 }

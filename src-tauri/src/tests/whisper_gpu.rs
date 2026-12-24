@@ -400,6 +400,14 @@ fn whisper_gpu_idle_worker_goes_when_the_engine_or_model_setting_changes() {
 }
 
 #[test]
+fn whisper_gpu_the_model_list_reads_the_adapters_with_the_store_released() {
+    let src = include_str!("../whisper_cmds.rs").replace("\r\n", "\n");
+    let body = src.split_once("pub(crate) fn whisper_catalog(").expect("whisper_catalog").1;
+    let body = body.split_once("\n}\n").expect("end of whisper_catalog").0;
+    assert_eq!(body.matches("lock(&state)").count(), 1, "the store is taken once, for the settings only");
+}
+
+#[test]
 fn whisper_gpu_new_session_message_travels_the_pipe() {
     let line = serde_json::to_string(&Request::Reset).unwrap();
     assert!(matches!(serde_json::from_str::<Request>(&line), Ok(Request::Reset)));
