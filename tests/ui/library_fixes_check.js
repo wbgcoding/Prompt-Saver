@@ -148,11 +148,53 @@ async function checkBatchDeletePartialSearch() {
   check(!whole.renders.length && whole.counts.join() === "1", `a complete list only recounts (renders ${whole.renders}, counts ${whole.counts})`);
 }
 
+// ---- The grid size box: Escape puts the value back, a value typed afterwards still applies
+function checkGridPickerEscape() {
+  const on = {};
+  const input = { value: "4", addEventListener: (type, f) => { on[type] = f; }, blur: () => on.blur() };
+  const applied = [];
+  const sandbox = {
+    popInput: null, popApply: null,
+    renderNumPop() {}, placePopover() {}, clampGrid: (v) => Math.max(1, v),
+    numPop: { classList: classList() },
+  };
+  input.getBoundingClientRect = () => ({});
+  vm.createContext(sandbox);
+  vm.runInContext(["export function openNumPop(", "export function closeNumPop(", "export function attachGridPicker("]
+    .map((n) => fn("views.js", n)).join("\n") + "\nthis.attach = attachGridPicker;", sandbox);
+  sandbox.attach(input, () => applied.push(input.value));
+  const wheel = () => on.wheel({ preventDefault() {}, deltaY: 1 });
+  const key = (k) => on.keydown({ key: k });
+
+  on.focus();
+  wheel(); wheel();
+  key("Escape");
+  check(input.value === "4" && !applied.length, `Escape puts the value of before back (box ${input.value}, applied ${applied})`);
+  on.blur();
+  check(!applied.length, "leaving the box after Escape applies nothing");
+
+  input.value = "3"; on.input();
+  key("Enter");
+  check(applied.join() === "3", `a value typed after Escape applies on Enter (applied ${applied})`);
+  on.blur();
+  check(applied.length === 1, "and only once");
+
+  applied.length = 0;
+  wheel();
+  key("Escape");
+  check(input.value === "3", `a wheel step that opened the picker is undone too (box ${input.value})`);
+  on.focus();
+  wheel();
+  key("Enter");
+  check(applied.join() === "4", `a picked value still applies (applied ${applied})`);
+}
+
 async function main() {
   await checkGridSelectionPruned();
   await checkDeletedLeavesSelection();
   await checkBatchKeepsPlace();
   await checkBatchDeletePartialSearch();
+  checkGridPickerEscape();
   if (problems.length) {
     console.error("library_fixes_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);

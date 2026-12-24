@@ -65,27 +65,38 @@ export function closeNumPop(apply) {
 // Combo behaviour: typing stays possible, focus opens the picker, wheel and arrow keys step
 // through the values, blur or Enter applies.
 export function attachGridPicker(input, apply) {
-  input.addEventListener("focus", () => openNumPop(input, apply));
+  let held = input.value; // the value the picker opened with, for Escape
+  let typed = false; // changed while the picker was closed, still to be applied
+  const open = () => { held = input.value; openNumPop(input, apply); };
+  input.addEventListener("focus", open);
   // Re-open on click even when the input kept focus after a pick.
   // Apply a still-open sibling picker first (pointerdown fires before blur).
   input.addEventListener("pointerdown", () => {
     if (popInput === input) return;
     closeNumPop(true);
-    openNumPop(input, apply);
+    open();
   });
-  input.addEventListener("input", () => { if (popInput === input) renderNumPop(); });
-  input.addEventListener("blur", () => { if (popInput === input) closeNumPop(true); });
+  input.addEventListener("input", () => { if (popInput === input) renderNumPop(); else typed = true; });
+  input.addEventListener("blur", () => {
+    if (popInput === input) closeNumPop(true);
+    else if (typed) apply();
+    typed = false;
+  });
   input.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.isComposing) input.blur();
-    else if (e.key === "Escape") closeNumPop(false);
+    else if (e.key === "Escape" && popInput === input) {
+      input.value = held;
+      typed = false;
+      closeNumPop(false);
+    }
   });
   input.addEventListener(
     "wheel",
     (e) => {
       e.preventDefault();
+      if (popInput !== input) open(); // before the step, so Escape undoes it too
       input.value = clampGrid(Number(input.value) + (e.deltaY > 0 ? 1 : -1), 1);
-      if (popInput === input) renderNumPop();
-      else openNumPop(input, apply);
+      renderNumPop();
     },
     { passive: false }
   );
