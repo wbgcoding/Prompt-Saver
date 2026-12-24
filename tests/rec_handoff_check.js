@@ -138,7 +138,7 @@ function sandbox(over) {
         recSaveBusy: false, recSaveAsBusy: false, recCopyBusy: false, recCopiedNotSaved: false,
         partCalls: [], adopted: [], toasts: [], errs: [], closed: 0, gate: null,
         adoptRecPath: (p) => sb.adopted.push(p), recordToolUsage() {}, closeRecModal: () => { sb.closed++; },
-        openVideoEditor: () => sb.gate,
+        openVideoEditor: () => sb.gate, setRecActionsBusy() {},
         invoke: async (cmd, args) => {
           if (cmd === "save_recording_parts") { sb.partCalls.push(args); return [1, 0]; }
           if (cmd === "copy_recording_to_clipboard") { await sb.gate; return ["C:/rec/a-copy.mp4", true]; }

@@ -131,6 +131,32 @@ cases.push(async () => {
   check("every resize field has the fallback", text.match(/input: fieldInput\(/g)?.length, 3);
 });
 
+// Recording dialog: while Save as or Copy moves the file, the other actions are off; a newer take
+// that opened meanwhile keeps its own button state.
+cases.push(async () => {
+  const text = read("capture.js");
+  for (const marker of ["function saveRecAs() {", "function copyRecToClipboard() {"]) {
+    for (const [newTake, states] of [[false, [true, false]], [true, [true]]]) {
+      const busy = [];
+      const sb = {
+        pendingRecPath: "C:/rec/a.mp4", recGen: 1, recTakeKey: "a", recSaveAsBusy: false, recCopyBusy: false,
+        recSavedOrAttached: false, recCopiedNotSaved: false,
+        setRecActionsBusy: (b) => busy.push(b), adoptRecPath() {}, keepRecParts: async () => {},
+        toast() {}, errToast() {}, t: (k) => k,
+        invoke: async (cmd) => {
+          check(`${marker} actions off while the file moves`, busy, [true]);
+          if (newTake) sb.recGen++;
+          return cmd === "copy_recording_to_clipboard" ? ["C:/rec/b.mp4", true] : "C:/rec/b.mp4";
+        },
+      };
+      vm.createContext(sb);
+      vm.runInContext("async " + extractBlock(text, marker), sb);
+      await vm.runInContext(`${marker.split(" ")[1].slice(0, -2)}()`, sb);
+      check(`${marker} button state, newer take ${newTake}`, busy, states);
+    }
+  }
+});
+
 (async () => {
   for (const run of cases) await run();
   if (problems.length) {

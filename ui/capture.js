@@ -775,6 +775,8 @@ export function bindCapture() {
     if (!pendingRecPath || recSaveAsBusy) return;
     recSaveAsBusy = true;
     const gen = recGen, take = recTakeKey;
+    // Save as and Copy move the file: no other action may start on the path it is leaving.
+    setRecActionsBusy(true);
     try {
       const newPath = await invoke("save_recording_as", { srcPath: pendingRecPath }).catch((err) => { errToast(err); return null; });
       if (newPath && gen !== recGen) {
@@ -786,6 +788,7 @@ export function bindCapture() {
       }
     } finally {
       recSaveAsBusy = false;
+      if (gen === recGen) setRecActionsBusy(false);
     }
   }
   $("rec-modal-saveas").addEventListener("click", () => trackRecAction(saveRecAs()));
@@ -794,6 +797,7 @@ export function bindCapture() {
     if (!pendingRecPath || recCopyBusy) return;
     recCopyBusy = true;
     const gen = recGen;
+    setRecActionsBusy(true);
     try {
       // The file is relocated before the backend attempts the clipboard write, so the new path is
       // adopted whether or not the write succeeded; otherwise this window would point at a path
@@ -812,6 +816,7 @@ export function bindCapture() {
       errToast(err);
     } finally {
       recCopyBusy = false;
+      if (gen === recGen) setRecActionsBusy(false);
     }
   }
   $("rec-modal-copy").addEventListener("click", () => trackRecAction(copyRecToClipboard()));
