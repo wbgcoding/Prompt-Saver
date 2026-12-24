@@ -555,8 +555,10 @@ export function buildTile(p) {
 }
 
 export function getVideoWrap(p, src) {
+  // The bar, autoplay and the sound defaults are only applied while a player is built.
+  const prefs = [flag("videoControls"), optFlag("videoAutoplay"), flag("videoMuted"), optFlag("videoLoop"), val("videoVolume")].join();
   const cached = videoCache.get(p.id);
-  if (cached && cached.src === src) return cached.wrap;
+  if (cached && cached.src === src && cached.prefs === prefs) return cached.wrap;
   const wrap = document.createElement("div");
   wrap.className = "tile-media";
   const video = document.createElement("video");
@@ -577,7 +579,7 @@ export function getVideoWrap(p, src) {
   // The autoplay attribute alone can be unreliable for dynamically created elements; muted
   // videos may play.
   if (optFlag("videoAutoplay")) video.play().catch(() => {});
-  videoCache.set(p.id, { src, wrap });
+  videoCache.set(p.id, { src, prefs, wrap });
   return wrap;
 }
 

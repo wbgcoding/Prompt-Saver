@@ -64,3 +64,29 @@ test("tag length in characters", () => {
   check(sb.modalState.tags[0] === emoji, "it is stored unchanged");
   check(sb.addTagToModal("a".repeat(61)) === false, "61 characters are still refused");
 });
+
+// ---- A video tile's cached player is rebuilt when a video setting changes
+test("video tile follows the video settings", () => {
+  const state = { videoControls: true, videoAutoplay: false, videoMuted: true, videoLoop: false, videoVolume: 100 };
+  const el = () => ({ children: [], append(...c) { this.children.push(...c); }, play: () => Promise.resolve() });
+  const sb = load({
+    videoCache: new Map(), settings: {}, document: { createElement: el },
+    flag: (k) => state[k], optFlag: (k) => state[k], val: (k) => state[k],
+    buildMediaBar: () => ({ bar: true }), mediaBarLabels: () => ({}), applyVideoPrefs() {}, invoke: async () => {},
+  }, fn("tiles.js", "getVideoWrap"));
+  const get = () => sb.getVideoWrap({ id: "v" }, "asset://a.mp4");
+  let wrap = get();
+  check(get() === wrap, "an unchanged video tile keeps its player");
+  for (const key of Object.keys(state)) {
+    state[key] = key === "videoVolume" ? 40 : !state[key];
+    const next = get();
+    check(next !== wrap, `changing ${key} rebuilds the player`);
+    wrap = next;
+  }
+  const config = read("expertConfig.js");
+  const set = (name) => config.slice(config.indexOf(`const ${name} = `)).split("]);")[0];
+  for (const key of ["videoControls", "videoAutoplay", "videoMuted", "videoLoop"]) {
+    check(set("TILE_DOM_FLAGS").includes(`"${key}"`), `switching ${key} redraws the grid`);
+  }
+  check(set("GRID_DOM_VALUES").includes('"videoVolume"'), "a changed video volume redraws the grid");
+});

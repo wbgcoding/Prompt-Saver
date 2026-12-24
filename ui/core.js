@@ -755,7 +755,7 @@ export const IMG_WAIT = "imgWait"; // dataset key: the prompt id this element is
 // ---- Video tiles: YouTube-style hover bar ----
 // Video tiles keep their DOM element across grid re-renders because rebuilding would restart
 // playback; reparenting the cached wrapper does not.
-export const videoCache = new Map(); // prompt id -> { src, wrap }
+export const videoCache = new Map(); // prompt id -> { src, prefs, wrap }
 
 // Library and journal thumbnails are cached per panel so a search re-render (every keystroke)
 // does not force the browser to re-decode the same base64 blob. Both panels can stay mounted

@@ -573,10 +573,10 @@ export const normScreenshotFormat = (v) => (SCREENSHOT_FORMATS.includes(v) ? v :
 
 // Flags whose state changes the tile DOM itself (everything else is a body class). The
 // rotate flags gate a tile's own badge element, so they need a full rebuild.
-export const TILE_DOM_FLAGS = new Set(["captions", "promptNotes", "notesInTooltip", "rotatingPrompts", "rotateBadge", "tileHotkeyBadge", "tileFavBadge", "autoInk", "inkHalo"]);
+export const TILE_DOM_FLAGS = new Set(["captions", "promptNotes", "notesInTooltip", "rotatingPrompts", "rotateBadge", "tileHotkeyBadge", "tileFavBadge", "autoInk", "inkHalo", "videoControls", "videoAutoplay", "videoMuted", "videoLoop"]);
 
 // Almost every expert value only drives a CSS variable; rebuilding the grid for it would
 // flash through the translucent settings overlay. Only these change tile DOM.
-export const GRID_DOM_VALUES = new Set(["gridMax", "notesTipLen", "inkHaloStrength"]);
+export const GRID_DOM_VALUES = new Set(["gridMax", "notesTipLen", "inkHaloStrength", "videoVolume"]);
 
 export const SETTINGS_AREA_LABEL = { normal: "settingsAreaNormal", toolbar: "settingsAreaToolbar", library: "settingsAreaLibrary", backup: "settingsAreaBackup" };
