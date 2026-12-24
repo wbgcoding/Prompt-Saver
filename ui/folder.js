@@ -608,7 +608,7 @@ window.addEventListener("keydown", async (e) => {
     try {
       const p = await appWin.outerPosition();
       const d = window.devicePixelRatio || 1;
-      await invoke("set_folder_position", { id: folderId, x: p.x / d + dx, y: p.y / d + dy, clamp: true });
+      await invoke("set_folder_position", { id: folderId, x: p.x / d + dx, y: p.y / d + dy });
     } catch {}
   }
 });

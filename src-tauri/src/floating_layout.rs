@@ -155,6 +155,35 @@ pub(crate) fn clamp_to_work(work: Rect, w: f64, h: f64, x: f64, y: f64) -> (f64,
     )
 }
 
+// Where an arrow-key step puts a window that sits at `cur` and asks for the corner `to`. It
+// stays inside the work area under its centre; a step that runs past an edge goes over to the
+// work area lying that way beside it, when there is one, and stops at the edge otherwise.
+pub(crate) fn nudge_spot(works: &[Rect], cur: Rect, to: (f64, f64)) -> (f64, f64) {
+    let (cx, cy) = cur.center();
+    let home = works
+        .iter()
+        .find(|w| cx >= w.x && cx < w.right() && cy >= w.y && cy < w.bottom())
+        .or_else(|| works.iter().find(|w| w.overlaps(&cur)));
+    let Some(home) = home else { return to };
+    let moved = Rect { x: to.0, y: to.1, ..cur };
+    // Rounding between logical and physical pixels must not read as a step on the other axis.
+    let (dx, dy) = (moved.x - cur.x, moved.y - cur.y);
+    let beside = |w: &&Rect| moved.y < w.bottom() && w.y < moved.bottom();
+    let stacked = |w: &&Rect| moved.x < w.right() && w.x < moved.right();
+    let next = if dx > 0.5 && moved.right() > home.right() {
+        works.iter().filter(|w| w.x >= home.right()).filter(beside).min_by(|a, b| a.x.total_cmp(&b.x))
+    } else if dx < -0.5 && moved.x < home.x {
+        works.iter().filter(|w| w.right() <= home.x).filter(beside).max_by(|a, b| a.x.total_cmp(&b.x))
+    } else if dy > 0.5 && moved.bottom() > home.bottom() {
+        works.iter().filter(|w| w.y >= home.bottom()).filter(stacked).min_by(|a, b| a.y.total_cmp(&b.y))
+    } else if dy < -0.5 && moved.y < home.y {
+        works.iter().filter(|w| w.bottom() <= home.y).filter(stacked).max_by(|a, b| a.y.total_cmp(&b.y))
+    } else {
+        None
+    };
+    clamp_to_work(*next.unwrap_or(home), cur.w, cur.h, to.0, to.1)
+}
+
 // Fan a set of pills apart so none ends up hidden under another. Each pill's old position
 // is a wish; pills dropped onto each other formed the folder, so a dissolved folder's
 // wishes coincide. A taken box pushes the next one outward on a growing ring (step a bit

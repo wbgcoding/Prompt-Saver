@@ -153,6 +153,7 @@ pub(crate) async fn set_float_bounds(
     height: f64,
     clamp: Option<bool>,
     app_move: Option<bool>,
+    nudge: Option<bool>,
 ) -> Result<(), String> {
     if [x, y, width, height].iter().all(|v| v.is_finite()) {
         if let Some(win) = app.get_webview_window(&flabel(&id)) {
@@ -162,11 +163,17 @@ pub(crate) async fn set_float_bounds(
             let free = crate::try_lock_ignoring_poison(&state).is_none_or(|s| float_size_of(&s.settings, &id).is_some());
             let w = width.clamp(FLOAT_MIN_W, FLOAT_MAX_SIDE);
             let h = height.clamp(float_min_height(free), FLOAT_MAX_SIDE);
-            // OPT-IN, and only the pill menu asks for it: that placement picks a side that fits and
-            // falls back to "below" when none does. Every other caller has already worked out its exact
-            // box (a live edge-resize computes the origin from the size it is about to set), and clamping
-            // would move the window out from under the cursor near a screen edge.
-            let (x, y) = if clamp.unwrap_or(false) {
+            // Both are OPT-IN. `nudge` is the arrow-key move, which may cross to the next monitor.
+            // `clamp` is the pill menu's placement: it picks a side that fits and falls back to
+            // "below" when none does. Every other caller has already worked out its exact box (a live
+            // edge-resize computes the origin from the size it is about to set), and clamping would
+            // move the window out from under the cursor near a screen edge.
+            let (x, y) = if nudge.unwrap_or(false) {
+                let dpi = win.scale_factor().unwrap_or(1.0);
+                let to = (x * dpi, y * dpi);
+                let (cx, cy) = window_rect(&win).map_or(to, |cur| nudge_spot(&work_rects(&app), cur, to));
+                (cx / dpi, cy / dpi)
+            } else if clamp.unwrap_or(false) {
                 let dpi = win.scale_factor().unwrap_or(1.0);
                 let work = work_rect_at(&app, x * dpi, y * dpi);
                 let (cx, cy) = clamp_to_work(work, w * dpi, h * dpi, x * dpi, y * dpi);

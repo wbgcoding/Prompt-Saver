@@ -180,3 +180,40 @@ fn a_dragged_pill_position_is_owed_to_disk() {
         );
     }
 }
+
+// ---- Arrow-key move across monitors ----
+
+// A 1920x1040 work area at the origin with a taller one to its right.
+fn two_screens() -> [Rect; 2] {
+    [work(), r(1920.0, 0.0, 2560.0, 1400.0)]
+}
+
+#[test]
+fn an_arrow_step_crosses_to_the_monitor_lying_that_way() {
+    let works = two_screens();
+    assert_eq!(nudge_spot(&works, r(1720.0, 400.0, 200.0, 100.0), (1724.0, 400.0)), (1920.0, 400.0));
+    assert_eq!(nudge_spot(&works, r(1920.0, 400.0, 200.0, 100.0), (1916.0, 400.0)), (1720.0, 400.0));
+    // The other axis is brought inside the shorter screen on the way over.
+    assert_eq!(nudge_spot(&works, r(1920.0, 980.0, 200.0, 100.0), (1916.0, 980.0)), (1720.0, 940.0));
+    let stacked = [work(), r(0.0, -1080.0, 1920.0, 1040.0)];
+    assert_eq!(nudge_spot(&stacked, r(500.0, 0.0, 200.0, 100.0), (500.0, -4.0)), (500.0, -140.0));
+    assert_eq!(nudge_spot(&stacked, r(500.0, -140.0, 200.0, 100.0), (500.0, -136.0)), (500.0, 0.0));
+}
+
+#[test]
+fn an_arrow_step_stops_at_an_edge_with_no_monitor_beyond_it() {
+    let one = [work()];
+    assert_eq!(nudge_spot(&one, r(1720.0, 400.0, 200.0, 100.0), (1724.0, 400.0)), (1720.0, 400.0));
+    assert_eq!(nudge_spot(&one, r(0.0, 940.0, 200.0, 100.0), (0.0, 944.0)), (0.0, 940.0));
+    let works = two_screens();
+    assert_eq!(nudge_spot(&works, r(0.0, 400.0, 200.0, 100.0), (-4.0, 400.0)), (0.0, 400.0));
+    // Below the left screen's height nothing lies to the left.
+    assert_eq!(nudge_spot(&works, r(1920.0, 1200.0, 200.0, 100.0), (1916.0, 1200.0)), (1920.0, 1200.0));
+}
+
+#[test]
+fn an_arrow_step_inside_a_work_area_goes_where_it_asks() {
+    let works = two_screens();
+    assert_eq!(nudge_spot(&works, r(500.0, 400.0, 200.0, 100.0), (520.0, 400.0)), (520.0, 400.0));
+    assert_eq!(nudge_spot(&[], r(500.0, 400.0, 200.0, 100.0), (520.0, 400.0)), (520.0, 400.0));
+}

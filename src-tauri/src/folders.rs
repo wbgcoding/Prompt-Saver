@@ -6,19 +6,13 @@ use super::*;
 // (folder.js), which has no native OS drag to hand off to. The Moved handler on the folder
 // window (open_folder_window) persists the new position, as it does for a drag.
 #[tauri::command]
-pub(crate) async fn set_folder_position(app: AppHandle, id: String, x: f64, y: f64, clamp: Option<bool>) -> Result<(), String> {
+pub(crate) async fn set_folder_position(app: AppHandle, id: String, x: f64, y: f64) -> Result<(), String> {
     if [x, y].iter().all(|v: &f64| v.is_finite()) {
         if let Some(win) = app.get_webview_window(&folder_label(&id)) {
-            let (x, y) = if clamp.unwrap_or(false) {
-                let dpi = win.scale_factor().unwrap_or(1.0);
-                let size = window_rect(&win).map(|r| (r.w, r.h)).unwrap_or((0.0, 0.0));
-                let work = work_rect_at(&app, x * dpi, y * dpi);
-                let (cx, cy) = clamp_to_work(work, size.0, size.1, x * dpi, y * dpi);
-                (cx / dpi, cy / dpi)
-            } else {
-                (x, y)
-            };
-            let _ = win.set_position(tauri::LogicalPosition::new(x, y));
+            let dpi = win.scale_factor().unwrap_or(1.0);
+            let to = (x * dpi, y * dpi);
+            let (cx, cy) = window_rect(&win).map_or(to, |cur| nudge_spot(&work_rects(&app), cur, to));
+            let _ = win.set_position(tauri::LogicalPosition::new(cx / dpi, cy / dpi));
         }
     }
     Ok(())

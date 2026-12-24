@@ -752,7 +752,7 @@ window.addEventListener("keydown", async (e) => {
       const d = window.devicePixelRatio || 1;
       await invoke("set_float_bounds", {
         id: promptId, x: p.x / d + dx, y: p.y / d + dy,
-        width: window.innerWidth, height: window.innerHeight, clamp: true,
+        width: window.innerWidth, height: window.innerHeight, nudge: true,
       });
     } catch {}
   }

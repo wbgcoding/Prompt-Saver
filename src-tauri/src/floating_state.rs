@@ -164,18 +164,29 @@ pub(crate) fn work_rect_at(app: &AppHandle, x: f64, y: f64) -> Rect {
             .flatten()
             .or_else(|| w.primary_monitor().ok().flatten())
     });
-    match monitor {
-        Some(m) => {
-            let area = m.work_area();
-            Rect {
-                x: area.position.x as f64,
-                y: area.position.y as f64,
-                w: area.size.width as f64,
-                h: area.size.height as f64,
-            }
-        }
-        None => Rect { x: 0.0, y: 0.0, w: 1920.0, h: 1080.0 },
+    monitor.map_or(Rect { x: 0.0, y: 0.0, w: 1920.0, h: 1080.0 }, |m| work_rect_of(&m))
+}
+
+fn work_rect_of(m: &tauri::Monitor) -> Rect {
+    let area = m.work_area();
+    Rect {
+        x: area.position.x as f64,
+        y: area.position.y as f64,
+        w: area.size.width as f64,
+        h: area.size.height as f64,
     }
+}
+
+// The work area of every monitor, in physical pixels.
+pub(crate) fn work_rects(app: &AppHandle) -> Vec<Rect> {
+    let win = app
+        .get_webview_window("main")
+        .or_else(|| app.webview_windows().into_values().next());
+    win.and_then(|w| w.available_monitors().ok())
+        .unwrap_or_default()
+        .iter()
+        .map(work_rect_of)
+        .collect()
 }
 
 // The work area of the first (main) screen of a snapshot, where parked and recalled boxes are
