@@ -380,7 +380,7 @@ export function bindEditor() {
     if (!(await trashPromptWithUndo(id, typedName))) return;
     closeModal();
     await renderGrid();
-    if (!libraryEl.classList.contains("hidden")) glideLibrary();
+    if (!libraryEl.classList.contains("hidden")) glideLibrary({ keepPlace: true });
   });
   modal.root.addEventListener("pointerdown", async (e) => {
     if (e.target !== modal.root) return;

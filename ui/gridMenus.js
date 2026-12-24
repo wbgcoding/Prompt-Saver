@@ -454,7 +454,7 @@ export function bindGridMenus() {
       p.tags = already ? (p.tags || []).filter((x) => tagKey(x) !== key) : [...(p.tags || []), tag];
       invalidateLibrarySearch();
       await renderGrid(true);
-      if (!libraryEl.classList.contains("hidden")) glideLibrary();
+      if (!libraryEl.classList.contains("hidden")) glideLibrary({ keepPlace: true });
     }
   });
 
