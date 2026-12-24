@@ -814,7 +814,6 @@ export default {
     veOvRemove: "Bu katmanı kaldır",
     veOvRemoveArmed: "Kaldırılsın mı?",
     veKeysSampleHint: "Vurgulanan tuş, basılı bir tuşun nasıl göründüğünü gösterir.",
-    veOvImageQuote: "Dosya yolundaki kesme işareti burada kullanılamaz. Dosyayı yeniden adlandırın veya başka bir klasöre taşıyın.",
     veOvNotImage: "Bu dosya bir resim değil.",
     veTickError: "Video önizlemesi bir sorunla karşılaştı ve güncellenmeyi durdurdu; dışa aktarmanın kendisi bundan etkilenmez.",
     numFieldDecrease: "Değeri azalt",

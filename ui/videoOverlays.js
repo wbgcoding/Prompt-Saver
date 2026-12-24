@@ -89,9 +89,6 @@ export async function addOverlay(kind) {
     const gen = VE.loadGen;
     const path = await pickPath(IMAGE_PICK());
     if (!path || VE.loadGen !== gen) return;
-    // An apostrophe in the path has no escape ffmpeg's filter parser accepts, so
-    // it is refused here with a reason instead of failing at export time.
-    if (path.includes("'")) { toast(t("veOvImageQuote")); return; }
     if (!(await isPicture(path))) { toast(t("veOvNotImage")); return; }
     if (VE.loadGen !== gen) return;
     const rect = centeredRect(0.3);
@@ -129,7 +126,6 @@ async function pickExtraVideo() {
   const gen = VE.loadGen;
   const path = await pickPath(VIDEO_PICK());
   if (!path || VE.loadGen !== gen) return null;
-  if (path.includes("'")) { toast(t("veOvImageQuote")); return null; }
   try {
     const probe = await invoke("probe_extra_video_source", { path });
     // A different recording may have been opened while the probe ran.
@@ -157,9 +153,6 @@ async function pickExtraVideo() {
 // awaits below is pending must not receive this overlay.
 export async function addAlignedCameraOverlay(path, gen) {
   if (!path) return;
-  // Same refusal as every other video or image add: the export's movie= filter cannot parse an
-  // apostrophe, so say why instead of failing at export time.
-  if (path.includes("'")) { toast(t("veOvImageQuote")); return; }
   if (VE.ops.some((o) => o.tool === "overlay" && o.kind === "video" && o.path === path)) return;
   let probe;
   try {
@@ -728,7 +721,6 @@ function fillOverlayEditor(box, op) {
       const gen = VE.loadGen;
       const path = await pickPath(IMAGE_PICK());
       if (!path || !overlayStillInEditor(op, gen)) return;
-      if (path.includes("'")) { toast(t("veOvImageQuote")); return; }
       if (!(await isPicture(path))) { toast(t("veOvNotImage")); return; }
       if (!overlayStillInEditor(op, gen)) return;
       commitOverlay(op, { path });
@@ -757,7 +749,6 @@ function fillOverlayEditor(box, op) {
       const gen = VE.loadGen;
       const path = await pickPath(VIDEO_PICK());
       if (!path || !overlayStillInEditor(op, gen)) return;
-      if (path.includes("'")) { toast(t("veOvImageQuote")); return; }
       try {
         const probe = await invoke("probe_extra_video_source", { path });
         if (!overlayStillInEditor(op, gen)) return;
