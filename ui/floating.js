@@ -545,7 +545,7 @@ function applyPrompt(p) {
     borderW = 0;
   }
   hasFile = !!(p.file_path || p.icon_path);
-  pText = p.text || "";
+  pText = p.secret ? "" : p.text || ""; // sealed text is never kept in this window
   pFile = p.file_path || "";
   pVariants = p.variants || [];
   rotateVariants = (p.variants || []).length;
@@ -570,7 +570,7 @@ async function loadName() {
 }
 
 // What a locked confidential entry may show: its name and colour, no content and no media.
-const lockedFace = (p) => ({ ...p, locked: true, image: "", show_image: false, text: "", variants: [], caption: "", file_path: "" });
+const lockedFace = (p) => ({ ...p, locked: true, image: "", show_image: false, text: "", variants: [], caption: "", file_path: "", icon_path: "" });
 const LOCK_MARK = '<svg class="lock-mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
 // The vault is unlocked in the main window and nothing announces it, so a locked pill asks again.
 const UNLOCK_POLL_MS = 2000;
@@ -808,7 +808,8 @@ window.addEventListener("mousedown", (e) => {
 // Same payload rules as the main window: raw text, placeholders as written (a fill-in dialog
 // cannot open while the OS drag loop holds the pointer).
 pill.addEventListener("dragstart", (e) => {
-  const text = pFile || pText;
+  // A confidential entry never reaches another app this way, like in a folder.
+  const text = pSecret ? "" : pFile || pText;
   if (!dragOutOn || !text) { e.preventDefault(); return; }
   e.dataTransfer.effectAllowed = "copy";
   e.dataTransfer.setData("text/plain", text);
