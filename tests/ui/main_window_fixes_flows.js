@@ -381,7 +381,7 @@ section(() => {
 // 90. A failed clipboard inbox listing is reported, not shown as an empty inbox.
 section(() => {
   const src = read("backups.js");
-  const fn = extractBlock(src, "clipInbox: async () => {").replace("clipInbox:", "const clipInbox =");
+  const fn = extractBlock(src, "clipInbox: async (undone) => {").replace("clipInbox:", "const clipInbox =");
   later(async () => {
     const log = [];
     const sb = run(fn + ";globalThis.clipInbox = clipInbox;", {

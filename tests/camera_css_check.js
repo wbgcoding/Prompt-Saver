@@ -5,8 +5,9 @@
 //     the same declarations as that block in main.css,
 //   * every custom property camera.css defines in a theme block has main.css's value,
 //     and a theme that overrides a token camera.css defines overrides it here too,
-//   * every var(--x) camera.css uses is defined in its :root block (a var() with a
-//     fallback is exempt: the page sets those at run time).
+//   * every var(--x) camera.css uses is defined in its :root block, registered with
+//     @property, or set by the rule that uses it (a var() with a fallback is exempt: the
+//     page sets those at run time).
 //
 // Run:  node tests/camera_css_check.js      Exit: 0 = clean, 1 = problems.
 const fs = require("fs");
@@ -62,8 +63,8 @@ const normDecl = (d) => {
   return at < 0 ? squash(d) : `${d.slice(0, at).trim().toLowerCase()}: ${squash(d.slice(at + 1))}`;
 };
 
-// Top-level rules as { media, selector, raw, decls[] }. A rule inside @media carries
-// that media text; @keyframes blocks are kept whole.
+// Top-level rules as { media, selector, raw, decls[] }. A rule inside @media,
+// @supports or @starting-style carries that text; @keyframes blocks are kept whole.
 function parseRules(css, media = null) {
   const text = stripComments(css);
   const rules = [];
@@ -75,7 +76,7 @@ function parseRules(css, media = null) {
     if (close < 0) break;
     const head = squash(text.slice(i, open));
     const body = text.slice(open + 1, close);
-    if (/^@(media|supports)\b/.test(head)) {
+    if (/^@(media|supports|starting-style)\b/.test(head)) {
       rules.push(...parseRules(body, head));
     } else if (/^@keyframes\b/.test(head)) {
       rules.push({ media, selector: head, decls: [squash(body)] });
@@ -157,11 +158,17 @@ function check() {
     }
   }
 
-  // Every var(--x) in camera.css resolves to its :root block.
+  // Every var(--x) in camera.css resolves to its :root block, an @property or its own rule.
   const cleaned = stripComments(cam);
-  const used = new Set();
-  for (const m of cleaned.matchAll(/var\(\s*(--[\w-]+)\s*([,)])/g)) if (m[2] === ")") used.add(m[1]);
-  for (const name of used) if (!camRoot.has(name)) problems.push(`var(${name}) is used but not defined in :root`);
+  const registered = new Set([...cleaned.matchAll(/@property\s+(--[\w-]+)/g)].map((m) => m[1]));
+  const missing = new Set();
+  for (const r of camRules) {
+    const own = new Set(r.decls.filter((d) => d.startsWith("--")).map((d) => d.slice(0, d.indexOf(":"))));
+    for (const m of r.decls.join("; ").matchAll(/var\(\s*(--[\w-]+)\s*([,)])/g)) {
+      if (m[2] === ")" && !camRoot.has(m[1]) && !registered.has(m[1]) && !own.has(m[1])) missing.add(m[1]);
+    }
+  }
+  for (const name of missing) problems.push(`var(${name}) is used but not defined in :root`);
 
   return problems;
 }

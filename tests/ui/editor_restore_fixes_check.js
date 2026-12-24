@@ -35,7 +35,7 @@ async function checkPreviewOrder() {
     const state = { filePath: "a.pdf", mode: "edit", image: "" };
     let next = "";
     const sb = {
-      modal, modalState: state, modalSession: 1, PDF_EXT: /\.pdf$/, mediaKind: () => "", withDialog: (fn) => fn(), syncModalImageUi() {},
+      modal, modalState: state, modalSession: 1, PDF_EXT: /\.pdf$/, mediaKind: () => "", withDialog: (fn) => fn(), syncModalImageUi() {}, trackFilePreview() {},
       invoke: async () => next, loadFilePreview: (p) => new Promise((r) => waiting.push(() => r("preview of " + p))),
     };
     run("let previewReq = 0, pdfPageReq = 0;\n" + extractBlock(src, 'modal.replaceFile.addEventListener("click", async () => {') + ");\n"
@@ -66,7 +66,7 @@ async function checkRestore() {
       document: doc, body, restore, modal, id: "p", v: { id: 7 }, prompts: [{ id: "p" }], modalState: { id: "p", mode: "edit", rotateEntries: [] },
       modalInitial: JSON.stringify(["n", "saved"]), SNAP_RESTORED: { name: 0, text: 1 },
       modalSnapshot: () => JSON.stringify([modal.name.value, modal.text.value]),
-      assignModalInitial(x) { sb.modalInitial = x; }, assignMdLastText() {}, updateLenCounter() {}, invalidateLibrarySearch() {},
+      assignModalInitial(x) { sb.modalInitial = x; }, assignMdLastText() {}, updateLenCounter() {}, invalidateLibrarySearch() {}, rotateState: new Map(),
       syncModalImageUi: (mode, opening) => calls.push("sync:" + !!opening), t: (k) => k, toast() {}, errToast(e) { problems.push(String(e)); }, renderGrid: async () => {},
       confirmDiscardIfDirty: async () => { calls.push("ask"); return answer; },
       invoke: async (cmd) => { calls.push(cmd); return { id: "p", name: "n", text: "old" }; },
@@ -135,7 +135,7 @@ async function checkViewTicks() {
   const pop = doc.createElement("div");
   doc.roots.push(pop);
   const sb = {
-    movePop: pop, id: "p", v: { id: "v2" }, on: false, settings: {}, assignSettings() {}, batchErrorToast() {}, invoke: async () => ({}),
+    movePop: pop, id: "p", v: { id: "v2" }, on: false, settings: {}, assignSettings() {}, batchErrorToast() {}, refreshOpenLibrary() {}, invoke: async () => ({}),
     renderMovePop: () => { pop.innerHTML = ""; fill(); },
   };
   const fill = () => { for (let i = 0; i < 3; i++) { const r = doc.createElement("button"); r.setAttribute("role", "menuitemcheckbox"); pop.append(r); } };

@@ -182,7 +182,7 @@ later(async () => {
   const make = (before, after, stream) => {
     const calls = { list: 0, preview: 0 };
     const sb = {
-      permissionReady: true, settingsReady: true, stream,
+      permissionReady: true, settingsReady: true, stream, recorder: null,
       audioSelect: { value: before },
       populateAudioDevices: async () => { calls.list++; sb.audioSelect.value = after; },
       refreshPreview: () => { calls.preview++; },
@@ -204,6 +204,10 @@ later(async () => {
   m.sb.permissionReady = false;
   await m.sb.sb_fn();
   check(m.calls.list === 0, "nothing happens before the first preview is allowed");
+  m = make("mic1", "", { active: true });
+  m.sb.recorder = { state: "recording" };
+  await m.sb.sb_fn();
+  check(m.calls.list === 0 && m.calls.preview === 0, "a running take keeps its devices when one is unplugged");
 });
 
 // Floating pill: switching a playing video to an image or text is the app's pause, not the

@@ -15,6 +15,7 @@ const code = src
   .replace(/^import \{[^}]*\} from "\.\/floatShared\.js";$/m, "const { createVideoEditorOpener, fmtTimeMMSS } = __shared;")
   .replace(/^import \{ LANGS, fullTexts \} from "\.\/i18n\.js";$/m, "const { LANGS, fullTexts } = __i18n;")
   .replace(/^import \{[^}]*\} from "\.\/selectpop\.js";$/m, "const attachSelectPicker = () => {};")
+  .replace(/^import \{ findDevice \} from "\.\/deviceMatch\.js";$/m, "const { findDevice } = __match;")
   .replace(/import\("\.\/([\w.]+)"\)/g, "__imp(\"$1\")");
 
 function fakeEl(attrs) {
@@ -43,6 +44,7 @@ async function main() {
   globalThis.document = globalThis.document || { addEventListener() {}, removeEventListener() {} };
   const shared = await import(pathToFileURL(path.join(uiDir, "floatShared.js")).href);
   const i18n = await import(pathToFileURL(path.join(uiDir, "i18n.js")).href);
+  const match = await import(pathToFileURL(path.join(uiDir, "deviceMatch.js")).href);
   const listeners = {};
   const settings = { language: "en", ui_texts: {}, ui_values: {} };
   const els = {};
@@ -60,7 +62,7 @@ async function main() {
       querySelectorAll: (sel) => (sel === "[data-i18n-title]" ? [closeBtn, pauseBtn] : []),
       addEventListener() {},
     },
-    __shared: shared, __i18n: i18n,
+    __shared: shared, __i18n: i18n, __match: match,
     __imp: (f) => f === "floattheme.js" ? Promise.resolve({ applyFloatTheme() {} }) : import(pathToFileURL(path.join(uiDir, f)).href),
   };
   sandbox.window = sandbox;
