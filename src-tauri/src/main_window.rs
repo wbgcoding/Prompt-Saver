@@ -37,6 +37,10 @@ pub(crate) fn show_main(app: &AppHandle) {
     // Read before the show (its own resize event reports "not maximized"), applied after it (a
     // maximize on the hidden window is lost when it appears).
     let maximized = geom.flatten().is_some_and(|g| g.maximized);
+    // WebView2 counts a hidden window's page as visible, so the page is told.
+    if !win.is_visible().unwrap_or(true) {
+        let _ = app.emit_to("main", "main-showing", ());
+    }
     let _ = win.show();
     if maximized && !win.is_maximized().unwrap_or(false) {
         let _ = win.maximize();

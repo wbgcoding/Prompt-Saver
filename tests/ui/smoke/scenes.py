@@ -1,6 +1,7 @@
 """The large movements leave the page as it was: nothing of an old page, a travelling tile or the
 drop folder stays behind, however fast one follows the other, and none of it takes a press. The
-second boot runs with reduced motion, where nothing of all this may appear."""
+second boot runs with reduced motion, where nothing of all this may appear, the third one starts
+into the tray, where the tiles rise once the window is first shown and never again."""
 from .arprobe import make_ar_probe
 
 BODY = r"""
@@ -80,10 +81,37 @@ BODY = r"""
     say(!sc.fadePending(), 'a theme change is still waiting');
 """
 
+# Classic script, so it runs before the app's own modules: the backend answers that the window
+# stays in the tray, as it does after a start with --minimized.
+TRAY = r"""
+    const real = window.__TAURI__.core.invoke;
+    window.__TAURI__.core.invoke = window.__TAURI__.invoke = async (cmd, args, opts) => {
+      const res = await real(cmd, args, opts);
+      return cmd === 'show_main_window' ? false : res;
+    };
+    await bootReady();
+    const tiles = [...document.querySelectorAll('#grid .cell > .tile')];
+    const rising = () => tiles.filter((el) => el.getAnimations().some((a) => a.effect.getKeyframes().some((k) => k.translate))).length;
+    const say = (ok, text) => { if (!ok) errs.push('scn03: ' + text); };
+    await until(() => (window.__SMOKE_CALLS__ || []).includes('show_main_window'));
+    await sleep(200);
+    say(tiles.length > 1, 'no tiles to rise');
+    say(!rising() && tiles.every((el) => getComputedStyle(el).opacity === '1'), 'the hidden window plays or holds its rise');
+    window.__FIRE__('main-showing');
+    say(rising() === tiles.length, 'the first show raises ' + rising() + ' of ' + tiles.length + ' tiles');
+    for (const el of tiles) el.getAnimations().forEach((a) => a.finish()); // virtual time holds them still
+    say(!rising() && tiles.every((el) => getComputedStyle(el).opacity === '1'), 'a tile is still held after its rise');
+    window.__FIRE__('main-showing');
+    window.dispatchEvent(new Event('focus'));
+    say(!rising(), 'the tiles rise again at a later show');
+"""
+
 
 def run(browser, tmp):
     ar_probe = make_ar_probe(browser, tmp)
     failed = ar_probe("scn01", "large movements: fast changes leave nothing behind and take no press",
                       "index", "1000x780", "", BODY % ("true", "scn01"), motion=True)
+    failed += ar_probe("scn03", "large movements: after a start into the tray the tiles rise at the first show only",
+                       "index", "1000x780", "", TRAY, motion=True)
     return failed + ar_probe("scn02", "large movements: with reduced motion the result is simply there",
                              "index", "1000x780", "", BODY % ("false", "scn02"))

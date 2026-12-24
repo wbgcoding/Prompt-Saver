@@ -464,11 +464,20 @@ function bind() {
 wireTour();
 
 // A start into the tray shows no window: the tiles stand in their places at once and rise when
-// the window is first brought up.
-function startRise(rise, shown = true) {
+// the window is first brought up. The page of a hidden window counts as visible, so the app says
+// when it shows; the focus covers every other way it comes up.
+function startRise(rise, shown) {
   if (shown && !document.hidden) { rise(); return; }
   rise(false);
-  document.addEventListener("visibilitychange", () => prepareRise(gridEl)(), { once: true });
+  let done = false;
+  const first = () => {
+    if (done) return;
+    done = true;
+    window.removeEventListener("focus", first);
+    prepareRise(gridEl)();
+  };
+  window.addEventListener("focus", first);
+  listen("main-showing", first);
 }
 
 // The store stopped being sealed: told once per session, because it is a state,
@@ -675,7 +684,8 @@ async function init() {
         const seeded = await runGuarded(seedExamplesIfNeeded);
         if (seeded && seeded.length) {
           await runGuarded(() => renderGrid());
-          startRise(prepareRise(gridEl));
+          // In the tray the rise is already waiting for the first show.
+          if (shown !== false && !document.hidden) prepareRise(gridEl)();
         }
         // Ahead of the tour: an unencrypted store is the more urgent of the two,
         // and the tour is retried next launch (tourSeen is only written by it).
