@@ -303,11 +303,56 @@ fn own_models_inside_the_folder_follow_it_and_the_others_stay() {
     let outside = custom("E:\\Elsewhere\\theirs.bin");
     let list = vec![inside.clone(), outside.clone()];
     assert_eq!(custom_files_in(old, &list), ["mine.bin"]);
-    let (next, changes) = rebase_custom(&list, old, new);
+    let (next, changes) = rebase_custom(&list, old, new, &["mine.bin".to_string()]);
     assert_eq!(next[0].path, "D:\\Models\\new\\mine.bin");
     assert_eq!(next[0].id, id_for_path("D:\\Models\\new\\mine.bin"));
     assert_eq!(next[1], outside);
     assert_eq!(changes, vec![(inside.id, next[0].id.clone())]);
+}
+
+#[test]
+fn the_read_back_reports_the_bytes_read_so_far() {
+    const MIB: usize = 1024 * 1024;
+    let root = scratch_dir("whisper-move", "verify-progress");
+    let (old, new) = (root.join("old"), root.join("new"));
+    fs::create_dir_all(&old).unwrap();
+    let len = 2 * MIB + MIB / 2;
+    put(&old, "m.bin", len);
+    let sum: &'static str = Box::leak(crate::ffmpeg::hex_lower(&crate::ffmpeg::sha256(&vec![7u8; len])).into_boxed_str());
+    let ops = Ops { rename: &across_drives, copy: &crate::whisper_move::real_copy };
+    let mut seen = Vec::new();
+    let pinned = Entry { name: "m.bin".to_string(), bytes: len as u64, sha256: sum };
+    let staged = stage(&old, &new, &[pinned], &ops, &mut |p, d, t| {
+        if p == Phase::Verify {
+            seen.push((d, t));
+        }
+    })
+    .unwrap();
+    staged.rollback();
+    let total = len as u64;
+    assert_eq!(seen, [(MIB as u64, total), (2 * MIB as u64, total), (total, total)]);
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_model_added_or_removed_while_the_files_moved_stays_that_way() {
+    use crate::whisper_custom::{list_to_json, parse_list, SETTING};
+    let old = Path::new("C:\\Models\\old");
+    let new = Path::new("D:\\Models\\new");
+    let mine = custom("C:\\Models\\old\\mine.bin");
+    // What the settings hold after the copy: `gone` was removed meanwhile, `late` was added, and
+    // its file never went along.
+    let late = custom("C:\\Models\\old\\late.bin");
+    let mut texts = std::collections::HashMap::new();
+    texts.insert(SETTING.to_string(), list_to_json(&[mine.clone(), late.clone()]));
+    texts.insert("whisperModel".to_string(), mine.id.clone());
+    let moved = ["mine.bin".to_string(), "gone.bin".to_string()];
+    crate::whisper_move_cmds::apply_dir_choice(&mut texts, "D:\\Models\\new", old, new, &moved);
+    let list = parse_list(&texts[SETTING]);
+    let paths: Vec<&str> = list.iter().map(|m| m.path.as_str()).collect();
+    assert_eq!(paths, ["D:\\Models\\new\\mine.bin", "C:\\Models\\old\\late.bin"]);
+    assert_eq!(texts["whisperModel"], id_for_path("D:\\Models\\new\\mine.bin"));
+    assert_eq!(texts[crate::whisper_move::DIR_KEY], "D:\\Models\\new");
 }
 
 #[test]

@@ -85,6 +85,25 @@ fn run_move(app: &AppHandle, default: &Path, value: &str) -> Result<MoveOutcome,
     outcome
 }
 
+// Writes the chosen folder into the settings and lets the own models follow their files. The
+// list is read from the settings as they are now, not from before the copy: a model added or
+// removed while the files moved stays that way, and only one whose file moved changes its path.
+pub(crate) fn apply_dir_choice(texts: &mut HashMap<String, String>, value: &str, old: &Path, new: &Path, moved: &[String]) {
+    if value.is_empty() {
+        texts.remove(mv::DIR_KEY);
+    } else {
+        texts.insert(mv::DIR_KEY.to_string(), value.to_string());
+    }
+    let list = texts.get(crate::whisper_custom::SETTING).map(|json| crate::whisper_custom::parse_list(json)).unwrap_or_default();
+    let (next, changes) = mv::rebase_custom(&list, old, new, moved);
+    if !changes.is_empty() {
+        texts.insert(crate::whisper_custom::SETTING.to_string(), crate::whisper_custom::list_to_json(&next));
+        if let Some((_, id)) = changes.iter().find(|(from, _)| texts.get("whisperModel") == Some(from)) {
+            texts.insert("whisperModel".to_string(), id.clone());
+        }
+    }
+}
+
 fn move_files(app: &AppHandle, default: &Path, value: &str) -> Result<MoveOutcome, String> {
     let old = mv::effective_dir().ok_or_else(|| mv::ERR_FAILED.to_string())?;
     let new = if value.is_empty() { default.to_path_buf() } else { PathBuf::from(value) };
@@ -96,8 +115,10 @@ fn move_files(app: &AppHandle, default: &Path, value: &str) -> Result<MoveOutcom
     };
 
     let mut staged = None;
+    let mut moved = Vec::new();
     if !same {
         let entries = mv::managed_entries(&old, &mv::custom_files_in(&old, &customs));
+        moved = entries.iter().map(|e| e.name.clone()).collect();
         let needed = mv::total_bytes(&entries);
         let install = portable_data_dir();
         mv::check_target(&old, &new, install.as_deref(), needed, same_drive(&old, &new), &|p| free_space_bytes(p))
@@ -122,21 +143,7 @@ fn move_files(app: &AppHandle, default: &Path, value: &str) -> Result<MoveOutcom
     let saved = {
         let mut store = lock(&state);
         let before = store.settings.ui_texts.clone();
-        let texts = &mut store.settings.ui_texts;
-        if value.is_empty() {
-            texts.remove(mv::DIR_KEY);
-        } else {
-            texts.insert(mv::DIR_KEY.to_string(), value.to_string());
-        }
-        if !same {
-            let (next, changes) = mv::rebase_custom(&customs, &old, &new);
-            if !changes.is_empty() {
-                texts.insert(crate::whisper_custom::SETTING.to_string(), crate::whisper_custom::list_to_json(&next));
-                if let Some((_, id)) = changes.iter().find(|(from, _)| texts.get("whisperModel") == Some(from)) {
-                    texts.insert("whisperModel".to_string(), id.clone());
-                }
-            }
-        }
+        apply_dir_choice(&mut store.settings.ui_texts, value, &old, &new, &moved);
         if save_settings(app, &store.settings) {
             mv::remember(&store.settings);
             crate::whisper_custom::sync_from_settings(&store.settings);

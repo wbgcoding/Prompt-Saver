@@ -363,7 +363,11 @@ fn stage_files(staged: &mut Staged, entries: &[Entry], ops: &Ops, progress: &mut
                 if entry.sha256.is_empty() {
                     Ok(())
                 } else {
-                    sha256_of(&temp, &mut |n| progress(Phase::Verify, n, entry.bytes))
+                    let mut read = 0u64;
+                    sha256_of(&temp, &mut |n| {
+                        read += n;
+                        progress(Phase::Verify, read, entry.bytes)
+                    })
                         .map_err(|e| fail("verify", &e))
                         .and_then(|sum| if sum == entry.sha256 { Ok(()) } else { Err(MoveError::Failed("verify: hash differs".to_string())) })
                 }
@@ -394,17 +398,18 @@ fn file_in(dir: &Path, model: &crate::whisper_custom::CustomModel) -> Option<Str
     path.file_name().map(|n| n.to_string_lossy().into_owned())
 }
 
-// The list after those files moved to `new`: the entries keep their name, the path (and with it
-// the id) follows the file. Returns the id changes so the chosen model can follow too.
+// The list after the files named in `moved` went to `new`: the entries keep their name, the path
+// (and with it the id) follows the file. Returns the id changes so the chosen model can follow too.
 pub(crate) fn rebase_custom(
     list: &[crate::whisper_custom::CustomModel],
     old: &Path,
     new: &Path,
+    moved: &[String],
 ) -> (Vec<crate::whisper_custom::CustomModel>, Vec<(String, String)>) {
     let mut changes = Vec::new();
     let next = list
         .iter()
-        .map(|m| match file_in(old, m) {
+        .map(|m| match file_in(old, m).filter(|file| moved.iter().any(|n| n.eq_ignore_ascii_case(file))) {
             Some(file) => {
                 let path = new.join(file).to_string_lossy().into_owned();
                 let id = crate::whisper_custom::id_for_path(&path);
