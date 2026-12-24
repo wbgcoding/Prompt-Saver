@@ -67,6 +67,15 @@ cases.push(async () => {
   check("a zoom moves the open text box", zoom.includes("ctx.snipEditMoveTextInput();"), true);
 });
 
+// Screenshot editor: Apply with the unchanged size records nothing.
+cases.push(async () => {
+  const sb = { SE: { w: 800, h: 600, ops: [] } };
+  vm.createContext(sb);
+  vm.runInContext(extractBlock(read("snipEditorHistory.js"), "function snipEditApplyScale(targetW, targetH) {"), sb);
+  check("resize to the same size closes the popover", vm.runInContext("snipEditApplyScale(800.2, 600)", sb), true);
+  check("resize to the same size records no operation", sb.SE.ops.length, 0);
+});
+
 (async () => {
   for (const run of cases) await run();
   if (problems.length) {

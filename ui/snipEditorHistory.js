@@ -344,6 +344,8 @@ export function initSnipHistory(ctx) {
   function snipEditApplyScale(targetW, targetH) {
     targetW = Math.max(1, Math.round(targetW));
     targetH = Math.max(1, Math.round(targetH));
+    // The size it already has: baking would only take the annotations away from editing.
+    if (targetW === SE.w && targetH === SE.h) return true;
     if (targetW * targetH > SNIP_SCALE_MAX_AREA) { toast(t("snipScaleTooLarge")); return false; }
     if (SE.tool === "crop") ctx.snipEditCropCommit(); // same guard snipEditExportBlob uses for a drawn-but-uncommitted crop
     ctx.snipEditFinishTextIfOpen();
