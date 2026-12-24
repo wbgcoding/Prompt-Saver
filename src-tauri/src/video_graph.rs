@@ -613,8 +613,10 @@ pub(crate) fn build_graphs(
         if (rate - 1.0).abs() > 0.001 {
             cur = graph.chain(&cur, &format!("setpts=PTS/{}", number(rate)));
         }
+        let full = Rect { x: 0.0, y: 0.0, w: f64::from(source.width), h: f64::from(source.height) };
+        let picture = crop.unwrap_or(full);
         for (_, op) in overlays {
-            cur = video_overlay(&mut graph, cur, op, source, &timeline, fonts_dir);
+            cur = video_overlay(&mut graph, cur, op, source, &timeline, picture, fonts_dir);
         }
         if let Some(rect) = crop {
             cur = graph.chain(&cur, &crop_filter(rect));
@@ -698,7 +700,8 @@ fn rounded_number(value: f64, places: usize) -> String {
 }
 
 fn video_overlay(
-    graph: &mut Graph, mut cur: String, op: &EditOp, source: &GraphSource, timeline: &Timeline<'_>, fonts_dir: &str,
+    graph: &mut Graph, mut cur: String, op: &EditOp, source: &GraphSource, timeline: &Timeline<'_>, picture: Rect,
+    fonts_dir: &str,
 ) -> String {
     let Some(timing) = op.overlay_timing() else { return cur };
     let (start, end) = match op {
@@ -746,8 +749,16 @@ fn video_overlay(
                 }
                 FrameStyle::Soft => {
                     let halo = thickness * 3.0;
-                    cur = graph.chain(&cur, &format!("drawbox=x={}:y={}:w={}:h={}:color={}:t={halo}:{enable}",
-                        x - halo, y - halo, w + 2.0 * halo, h + 2.0 * halo, color.ff(opacity * 0.4)));
+                    // A halo past the edge of the picture would be cut off, so there it turns inward.
+                    let outside = x - halo < picture.x || y - halo < picture.y
+                        || x + w + halo > picture.x + picture.w || y + h + halo > picture.y + picture.h;
+                    let (hx, hy, hw, hh) = if outside {
+                        (x + thickness, y + thickness, (w - 2.0 * thickness).max(2.0), (h - 2.0 * thickness).max(2.0))
+                    } else {
+                        (x - halo, y - halo, w + 2.0 * halo, h + 2.0 * halo)
+                    };
+                    cur = graph.chain(&cur, &format!("drawbox=x={hx}:y={hy}:w={hw}:h={hh}:color={}:t={halo}:{enable}",
+                        color.ff(opacity * 0.4)));
                 }
                 FrameStyle::Solid => {}
             }

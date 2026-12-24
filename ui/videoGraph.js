@@ -23,6 +23,16 @@ export function shapeRadius(rect) {
   return Math.max(2, Math.round(Math.min(rect.w, rect.h) / 6));
 }
 
+// A soft frame's halo reaches three thicknesses past the frame; where that leaves the exported
+// picture, the export draws it inside the border instead.
+export function haloInward(op) {
+  const crop = opOf("crop");
+  const area = crop ? crop.rect : { x: 0, y: 0, w: VE.w, h: VE.h };
+  const { x, y, w, h } = op.rect;
+  const reach = 3 * op.thickness;
+  return x - reach < area.x || y - reach < area.y || x + w + reach > area.x + area.w || y + h + reach > area.y + area.h;
+}
+
 export const exportFormat = () => $("ve-export-format").value || "mp4";
 export const exportQuality = () => $("ve-export-quality").value || "high";
 

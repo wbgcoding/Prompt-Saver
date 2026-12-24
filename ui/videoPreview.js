@@ -3,7 +3,7 @@
 import { contrastTextColor } from "./floatShared.js";
 import { snapMove } from "./snap.js";
 import { keysPreviewModel } from "./videoKeys.js";
-import { shapeRadius, typographicApostrophe, videoOverlayWindowOutMs } from "./videoGraph.js";
+import { haloInward, shapeRadius, typographicApostrophe, videoOverlayWindowOutMs } from "./videoGraph.js";
 import { clamp, convertFileSrc, even, FONT_CSS, NUM_FIELD_BIG_STEP, RECT_MIN_PX, t, VE, videoEl } from "./videoCore.js";
 import { opOf, opsOf, overlayStack, pushReplacing, selectOverlay } from "./videoOps.js";
 import { outMs } from "./videoTimeline.js";
@@ -482,7 +482,7 @@ function buildLiveOverlayEl(op, vb, reuse) {
       el.style.outline = `${px}px solid ${op.color}`;
       el.style.outlineOffset = `${-3 * px}px`;
     } else if (op.style === "soft") {
-      el.style.boxShadow = `0 0 ${px * 2}px ${px}px ${op.color}`;
+      el.style.boxShadow = `${haloInward(op) ? "inset " : ""}0 0 ${px * 2}px ${px}px ${op.color}`;
     }
     return el;
   }

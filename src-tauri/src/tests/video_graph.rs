@@ -106,6 +106,25 @@ fn an_inserted_section_squares_the_recording_and_pads_an_odd_size() {
 }
 
 #[test]
+fn a_soft_halo_turns_inward_where_it_would_leave_the_picture() {
+    let source = serde_json::from_value(json!({"durationMs": 1000, "width": 640, "height": 480, "fps": 30})).unwrap();
+    let frame = |x: u32, y: u32, w: u32, h: u32| json!({
+        "type": "frame", "startMs": 0, "endMs": 1000, "rect": {"x": x, "y": y, "w": w, "h": h},
+        "opacity": 100, "color": "#ff0000", "thickness": 4, "style": "soft",
+    });
+    let crop = json!({"type": "crop", "rect": {"x": 100, "y": 100, "w": 200, "h": 200}});
+    for (ops, halo) in [
+        (vec![frame(0, 0, 640, 480)], "drawbox=x=4:y=4:w=632:h=472:"),
+        (vec![frame(12, 12, 616, 456)], "drawbox=x=0:y=0:w=640:h=480:"),
+        (vec![frame(100, 100, 200, 200), crop], "drawbox=x=104:y=104:w=192:h=192:"),
+    ] {
+        let ops: Vec<EditOp> = serde_json::from_value(serde_json::Value::Array(ops)).unwrap();
+        let video = build_graphs(&source, &ops, "mp4", "C:/fonts").unwrap().video.unwrap();
+        assert!(video.contains(halo), "{halo}: {video}");
+    }
+}
+
+#[test]
 fn the_sound_of_a_video_overlay_fades_with_the_export() {
     let source = serde_json::from_value(json!({"durationMs": 5000, "width": 640, "height": 480, "fps": 30})).unwrap();
     let ops: Vec<EditOp> = serde_json::from_value(json!([
