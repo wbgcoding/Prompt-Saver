@@ -1,4 +1,4 @@
-use crate::search_index::{tokenize, SearchHit, SearchIndex, SearchOptions};
+use crate::search_index::{index_copy, tokenize, SearchHit, SearchIndex, SearchOptions};
 use crate::{delete_prompt_core, Prompt, Settings, Store};
 use serde::Deserialize;
 use serde_json::Value;
@@ -106,6 +106,27 @@ fn skip_file_ignores_the_attached_path() {
         ..skip
     };
     assert_eq!(ids(&index.search("zebre", fuzzy)), ["both"]);
+}
+
+#[test]
+fn the_background_build_copy_keeps_what_is_searched_and_leaves_the_rest() {
+    let mut full = prompt("a", "namemark", "textmark");
+    full.file_path = "C:/x/filemark.txt".into();
+    full.variants = vec!["variantmark".into()];
+    full.tags = vec!["tagmark".into()];
+    full.notes = "notemark".into();
+    full.image = "data:image/png;base64,AAAA".into();
+    let locked = Prompt { secret: true, ..prompt("s", "hiddenmark", "sealedmark") };
+
+    let copy = index_copy(&[full, locked]);
+    assert!(copy[0].image.is_empty() && copy[1].name.is_empty() && copy[1].text.is_empty());
+
+    let mut index = SearchIndex::default();
+    index.sync(&copy);
+    for word in ["namemark", "textmark", "filemark", "variantmark", "tagmark", "notemark"] {
+        assert_eq!(ids(&index.search(word, LITERAL)), ["a"], "{word}");
+    }
+    assert!(index.search("hiddenmark", LITERAL).is_empty());
 }
 
 #[test]

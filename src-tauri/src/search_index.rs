@@ -1141,6 +1141,30 @@ impl EditDistance {
     }
 }
 
+// The library as far as the index reads it, one entry per prompt. Pictures and every other
+// field stay behind, so the copy taken under the store lock stays small; a confidential entry
+// is never indexed and brings only what says so.
+pub(crate) fn index_copy(prompts: &[Prompt]) -> Vec<Prompt> {
+    prompts
+        .iter()
+        .map(|p| {
+            if p.secret {
+                return Prompt { id: p.id.clone(), secret: true, ..Default::default() };
+            }
+            Prompt {
+                id: p.id.clone(),
+                name: p.name.clone(),
+                text: p.text.clone(),
+                file_path: p.file_path.clone(),
+                variants: p.variants.clone(),
+                tags: p.tags.clone(),
+                notes: p.notes.clone(),
+                ..Default::default()
+            }
+        })
+        .collect()
+}
+
 // Builds the index of the loaded library in the background, so neither the start nor the first
 // keystroke waits for it. The build runs on a copy of the prompts outside the store lock; the lock
 // is held only to take the copy and to bring the finished index up to date with later edits.
@@ -1153,7 +1177,7 @@ pub(crate) fn warm_up(app: &AppHandle) {
         if store.search_index.borrow().is_built() {
             return;
         }
-        store.prompts.clone()
+        index_copy(&store.prompts)
     };
     let mut fresh = SearchIndex::default();
     fresh.sync(&prompts);
