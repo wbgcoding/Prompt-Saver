@@ -50,6 +50,7 @@ export const ERROR_MSG_KEYS = {
   "restore-recording-active": "errRestoreRecordingActive",
   "jobs-running": "errUpdateJobsRunning",
   "editor-open": "errUpdateEditorOpen",
+  "unsaved-changes": "errUpdateUnsaved",
   "ffmpeg-busy": "ffmpegDownloadBusy",
   "save-failed": "persistFailed",
   "refused: that path belongs to the program files": "errExportProgramFile",
