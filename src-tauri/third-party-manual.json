@@ -29,7 +29,7 @@
   },
   {
     "name": "Whisper speech models",
-    "version": "ggml conversions of OpenAI Whisper (base, small, large-v3-turbo; 5-bit)",
+    "version": "ggml conversions of OpenAI Whisper (base, small, large-v3-turbo, large-v3; full size and quantized)",
     "license": "MIT",
     "licenseId": "MIT",
     "note": "Not part of the installer: downloaded only with your explicit consent, from https://huggingface.co/ggerganov/whisper.cpp, and checked against a pinned SHA-256 before use. Original models: https://github.com/openai/whisper"
