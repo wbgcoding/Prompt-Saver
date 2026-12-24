@@ -663,8 +663,12 @@ pub(crate) fn sync_sweep_orphans_checked(dir: &Path, wanted: &std::collections::
             if !sync_tomb_put(dir, stem) {
                 continue;
             }
-            log_err("md_sync_write remove file path", fs::remove_file(&path));
-            sync_known_lock().remove(&sync_seen_key(&path));
+            let removed = fs::remove_file(&path);
+            // A file held open by another program stays known, so the next write tries again.
+            if removed.is_ok() {
+                sync_known_lock().remove(&key);
+            }
+            log_err("md_sync_write remove file path", removed);
         }
     }
 }
