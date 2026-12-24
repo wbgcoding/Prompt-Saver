@@ -150,8 +150,6 @@ export const FLAG_LABELS = {
   videoEditSnap: "flagVideoEditSnap",
   // Plain-text preview (txt/md/json/csv) for a file attachment, next to the image/PDF preview.
   attachTextPreview: "flagAttachTextPreview",
-  // Keeps a ring buffer of the last error messages shown, reachable from the expert menu's
-  // "Recent messages" action. Off collects nothing.
   // The thin frame around a region recording; its window is excluded from capture, so it is
   // never part of the video.
   recOutline: "flagRecOutline",
@@ -290,9 +288,6 @@ export const EXPERT_VALUES = {
   floatOpacity: { label: "valFloatOpacity", min: 20, max: 100, step: 5, def: 100, unit: "%", gate: "floating" },
   // Floating pill appearance: the text size.
   pillFontSize: { label: "valPillFontSize", min: 14, max: 40, step: 1, def: 26, unit: "px", gate: "floating" },
-  // Pill folders: how much a pill grows for the merge-target hint, and the open
-  // folder popover's own tile size / gap / padding.
-  // Custom tile tooltip max width (it wraps + grows taller instead of widening).
   // Appearance scales (percent, 100 = unchanged). Applied as CSS zoom.
   uiScale: { label: "valUiScale", min: 75, max: 300, step: 5, def: 100, unit: "%" },
   // Max length for prompt names + captions (raise it for long labels).
@@ -302,8 +297,6 @@ export const EXPERT_VALUES = {
   gridMax: { label: "valGridMax", min: 1, max: 50, step: 1, def: 20, unit: "" },
   // Copy-history length (0 = keep none).
   historyMax: { label: "valHistoryMax", def: 100, unit: "", stops: HISTORY_STOPS },
-  // Max copy-history rows the journal renders at once (UI cap, not storage).
-  // Copy-history dialog width.
   copySoundVolume: { label: "valCopySoundVolume", min: 0, max: 100, step: 5, def: COPY_SOUND_VOLUME_DEFAULT, unit: "%", gate: "copySound" },
   // Prompt-list (library) column options: how many columns the header toggle offers.
   libraryCols: { label: "valLibraryCols", min: 1, max: 4, step: 1, def: 1, unit: "" },
@@ -360,7 +353,6 @@ export const EXPERT_VALUES = {
   importFolderMax: { label: "valImportFolderMax", min: 10, max: 2000, step: 10, def: 500, unit: "" },
   // Automatic backups: how many rotating snapshots to keep.
   backupKeep: { label: "valBackupKeep", min: 1, max: 50, step: 1, def: 10, unit: "", gate: "autoBackup" },
-  // Delay after launch before the first backup check, so the window and store settle first.
   // GFS retention tiers (kept per distinct day / week / month / year).
   backupDaily: { label: "valBackupDaily", min: 0, max: 30, step: 1, def: 3, unit: "", gate: "backupGfs" },
   backupWeekly: { label: "valBackupWeekly", min: 0, max: 52, step: 1, def: 4, unit: "", gate: "backupGfs" },
@@ -401,7 +393,6 @@ export const EXPERT_SELECTS = {
   // How long a kept recording may age before an unreferenced one is swept like undecided or
   // broken files. 0 (default) means forever. A referenced recording never qualifies.
   recordingRetentionDays: { label: "valRecordingRetentionDays", options: [0, 7, 30, 90, 365], def: 90, unit: "d", zeroLabel: "retentionForever", gate: "screenRecord" },
-  // How often the background thread checks for a new release.
 };
 
 // Date/time width, shared by both style dropdowns. "iso" is the only entry
