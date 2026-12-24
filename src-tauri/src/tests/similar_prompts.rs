@@ -191,3 +191,20 @@ fn similar_inputs_skips_prompts_the_user_marked_as_not_duplicates() {
     let (_, others) = similar_inputs(&all, "a", &ignored).expect("a plain target");
     assert_eq!(others.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), vec!["c"]);
 }
+
+#[test]
+fn the_check_after_adding_compares_only_the_added_entries_with_the_library() {
+    let grams: Vec<_> = ["short friendly email", "short friendly email", "short friendly email", "unrelated words here"]
+        .iter()
+        .map(|s| dup_trigrams(s))
+        .collect();
+    let pairs = |first_new: usize| {
+        let mut out: Vec<_> = dup_edges(&grams, first_new, 0.9, |_, _| false).into_iter().map(|(i, j, _)| (i, j)).collect();
+        out.sort_unstable();
+        out
+    };
+    assert_eq!(pairs(0), [(0, 1), (0, 2), (1, 2)]);
+    assert_eq!(pairs(2), [(0, 2), (1, 2)], "two older entries are not compared with each other");
+    assert!(pairs(3).is_empty(), "the added entry resembles nothing");
+    assert_eq!(dup_edges(&grams, 2, 0.9, |i, _| i == 0).len(), 1, "an ignored pair stays ignored");
+}

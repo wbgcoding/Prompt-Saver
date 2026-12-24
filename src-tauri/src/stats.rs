@@ -1100,20 +1100,56 @@ pub(crate) fn view_names_by_prompt(views: &[View]) -> std::collections::HashMap<
     out
 }
 
+// Every pair of entries at or above `thr`, leaving out the pairs `skip` names. Only pairs whose
+// later entry sits at `first_new` or behind are compared: 0 compares everything with everything,
+// the position of the first added entry compares just the added ones with the library.
+pub(crate) fn dup_edges(
+    grams: &[std::collections::HashSet<[char; 3]>],
+    first_new: usize,
+    thr: f64,
+    skip: impl Fn(usize, usize) -> bool + Sync,
+) -> Vec<(usize, usize, f64)> {
+    let n = grams.len();
+    // Distinct-trigram counts, so a pair that cannot reach the threshold is skipped before the
+    // intersection is counted.
+    let lens: Vec<usize> = grams.iter().map(|g| g.len()).collect();
+    crate::parallel::par_map_indexed(n, |i| {
+        let gi = &grams[i];
+        let mut local = Vec::new();
+        for j in (i + 1).max(first_new)..n {
+            if !dup_length_could_match(lens[i], lens[j], thr) {
+                continue;
+            }
+            let d = dup_dice(gi, &grams[j]);
+            if d >= thr && !skip(i, j) {
+                local.push((i, j, d));
+            }
+        }
+        local
+    })
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
 // Find near-duplicate prompts by trigram/Dice similarity. Thread-parallel over the
 // upper-triangle of pairs; 1000 prompts finish well under a second.
+// `added` is for the check after a create or an import: that many prompts were just appended to
+// the library, and only groups one of them is part of are looked for, so it costs added x library
+// instead of library x library. The finder itself passes none and compares every pair.
 #[tauri::command]
-pub(crate) async fn find_duplicates(state: State<'_, Db>, threshold: f64) -> Result<Vec<DupGroup>, String> {
+pub(crate) async fn find_duplicates(state: State<'_, Db>, threshold: f64, added: Option<usize>) -> Result<Vec<DupGroup>, String> {
     use std::collections::{HashMap as Map, HashSet as Set};
     // Clone the few fields this scan needs and drop the lock before the O(n^2) comparison,
     // which would otherwise block every command needing the store mutex for as long as
     // comparing a few hundred prompts takes. The result is a snapshot: a prompt changed
     // mid-scan may be slightly stale in this one report, an acceptable trade for a read-only
     // finder.
-    let (prompts, dup_ignored, views, usage) = {
+    let (prompts, new_ids, dup_ignored, views, usage) = {
         let store = lock(&state);
         (
             dup_sources(&store.prompts),
+            added.map(|count| store.prompts.iter().rev().take(count).map(|p| p.id.clone()).collect::<Set<String>>()),
             store.settings.dup_ignored.clone(),
             store.settings.views.clone(),
             store.settings.usage.clone(),
@@ -1137,30 +1173,13 @@ pub(crate) async fn find_duplicates(state: State<'_, Db>, threshold: f64) -> Res
         .filter(|(_, n)| n.chars().count() >= 3)
         .collect();
     let n = items.len();
-    if n < 2 {
+    // The added prompts sit at the end of the library, so also at the end of this list.
+    let first_new = new_ids.map_or(0, |ids| items.iter().position(|(p, _)| ids.contains(&p.id)).unwrap_or(n));
+    if n < 2 || first_new == n {
         return Ok(Vec::new());
     }
     let grams: Vec<Set<[char; 3]>> = crate::parallel::par_map(&items, |(_, s)| dup_trigrams(s));
-    // Distinct-trigram counts, so a pair that cannot reach the threshold is skipped before the
-    // intersection is counted.
-    let lens: Vec<usize> = grams.iter().map(|g| g.len()).collect();
-    let edges: Vec<(usize, usize, f64)> = crate::parallel::par_map_indexed(n, |i| {
-        let gi = &grams[i];
-        let mut local = Vec::new();
-        for j in (i + 1)..n {
-            if !dup_length_could_match(lens[i], lens[j], thr) {
-                continue;
-            }
-            let d = dup_dice(gi, &grams[j]);
-            if d >= thr && !dup_pair_is_ignored(&dup_ignored, &items[i].0.id, &items[j].0.id) {
-                local.push((i, j, d));
-            }
-        }
-        local
-    })
-    .into_iter()
-    .flatten()
-    .collect();
+    let edges = dup_edges(&grams, first_new, thr, |i, j| dup_pair_is_ignored(&dup_ignored, &items[i].0.id, &items[j].0.id));
     // Union-find into connected components; track the strongest edge per group.
     let mut parent: Vec<usize> = (0..n).collect();
     let mut best: Map<usize, f64> = Map::new();
