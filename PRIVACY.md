@@ -11,8 +11,8 @@ screenshots, backups and settings. The database is sealed with Windows' own
 per-account encryption so other standard accounts on the same PC cannot open it in normal use.
 Confidential prompts are additionally encrypted with their own vault password.
 Installed, the data lives in `%APPDATA%\Prompt-Saver\`; the portable version
-keeps it next to its exe. Uninstalling leaves this folder in place, so delete
-it yourself if you want everything gone.
+keeps it next to its exe. Uninstalling keeps this folder unless you choose to
+delete it on the uninstaller's data page.
 
 ## When the app connects to the internet
 

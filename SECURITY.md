@@ -21,7 +21,8 @@ changelog unless you prefer to stay anonymous.
 
 ## Scope
 
-Prompt Saver works offline. It only goes online to check GitHub for a new version, and it keeps
+Apart from the update check and the downloads or online speech recognition you approve (see
+[PRIVACY.md](PRIVACY.md)), Prompt Saver works offline. It keeps
 its data in `%APPDATA%\Prompt-Saver\` (installed) or beside the exe (portable). Reports about how
 it stores or encrypts that data, imports files and backups, or verifies and installs an update
 are all in scope.

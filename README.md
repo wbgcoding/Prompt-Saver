@@ -31,7 +31,7 @@ Prompt Saver is made for anyone who reuses the same texts again and again: promp
 
 - **Grid and views**: place tiles freely on a grid per view, drag them anywhere, keep several views in tabs.
 - **Library and search**: every prompt in one searchable list with tags, favorites, an archive and a trash.
-- **One-click copy**: click a tile to copy; a fast second click pastes into the app you were in.
+- **One-click copy**: click a tile to copy; with auto-paste switched on, a fast second click pastes into the app you were in.
 - **Placeholders**: `{?Name}` fields fill in on copy, and date, time and clipboard fill themselves.
 - **Floating buttons**: pin any prompt as a small always-on-top button that copies over any other app.
 - **Quick launcher and hotkeys**: a global search window, per-prompt hotkeys and a tray menu.
@@ -71,7 +71,7 @@ The microphone button in the composer and the editor turns speech into text:
 
 - **Offline with Whisper**: the speech model runs on your PC, so no audio leaves it. Pick a model from small and fast to large and accurate; the app recommends one that suits your PC, downloads it after you agree and checks it against a pinned checksum.
 - **Graphics card support**: a card with enough video memory does the work much faster; without one, the processor takes over.
-- **Spoken commands** such as "comma", "new line" or "delete that" work in the app language.
+- **Spoken commands** such as "comma", "new line" or "new paragraph" work in the app language.
 - **Online through Windows** as an alternative: it sends your voice to Microsoft and only runs after you agree.
 
 ## Keyboard shortcuts
@@ -88,7 +88,7 @@ Settings → Hotkeys lists every combination and lets you change each one.
 ## Privacy and your data
 
 - All prompts live in one local database, sealed with Windows' own per-account encryption.
-- Installed, the data sits in `%APPDATA%\Prompt-Saver\`. The portable exe keeps it next to itself, so the whole app fits on a USB stick.
+- Installed, the data sits in `%APPDATA%\Prompt-Saver\`. The portable exe keeps it next to itself, so the whole app fits on a USB stick; moving to another PC needs an exported backup.
 - Backups rotate automatically, are compressed and encrypted, and can carry a password of their own.
 - Single prompts can be marked confidential and get their own vault password.
 - No account, no telemetry. The app only goes online for the update check (switchable off) and for downloads you approve one by one: WebView2 if it is missing, ffmpeg for video export, a Whisper speech model.
@@ -135,11 +135,11 @@ It can check for new versions, but only after you agree on first start, and you 
 Yes, with the offline Whisper models and Windows' own text recognizer. Only the optional online speech recognition of Windows sends your voice to Microsoft, after you agree to it.
 
 **How do I reset or uninstall it cleanly?**
-Settings has separate buttons to reset the settings and to delete all data, both with an optional safety backup first. Uninstalling leaves the data folder in place, so delete `%APPDATA%\Prompt-Saver\` yourself if you want everything gone. For the portable version, delete the exe and the data files next to it.
+Settings has separate buttons to reset the settings and to delete all data, both with an optional safety backup first. Uninstalling keeps the data folder unless you choose to delete it on the uninstaller's data page. For the portable version, delete the exe and the data files next to it.
 
 ## Build from source
 
-You need Node.js, Rust (MSVC toolchain) and LLVM for the offline speech engine; [docs/building.md](docs/building.md) lists the exact versions.
+You need Node.js and Rust (MSVC toolchain), plus LLVM (libclang), CMake and the Vulkan SDK for the offline speech engine; [docs/building.md](docs/building.md) explains the setup.
 
 ```powershell
 .\build.bat           # portable exe + installer + .sha256, copied to dist\
