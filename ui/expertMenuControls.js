@@ -193,11 +193,12 @@ export function colorRow(key) {
   hexOut.className = "value-out";
   hexOut.textContent = cur;
   let reset = null;
-  const setColor = async (hex) => {
+  // `store` is "" for a reset: the default then applies and follows a later palette change.
+  const setColor = async (hex, store = hex) => {
     swatch.style.background = hex;
     swatch.title = hex;
     hexOut.textContent = hex;
-    const saved = await persistUiText(key, hex);
+    const saved = await persistUiText(key, store);
     if (!saved) {
       // The store refused it: show what is stored again.
       const stored = HEX_RE.test(settings.ui_texts?.[key] || "") ? settings.ui_texts[key] : defColor;
@@ -219,7 +220,7 @@ export function colorRow(key) {
   reset.title = label;
   reset.setAttribute("aria-label", label);
   putIcon(reset, ICON_UNDO);
-  reset.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); setColor(defColor); });
+  reset.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); setColor(defColor, ""); });
   right.append(reset);
   head.append(span, right);
   row.appendChild(head);

@@ -26,7 +26,7 @@ later(async () => {
   const changed = r.api.changedKeysInGroup(group);
   check(String(changed.colors) === "outline", "a changed colour row counts, an unset one does not");
   await r.api.resetExpertGroup(group, changed, 1);
-  check(r.settings.ui_texts.outline === "#2563eb", "the category reset restores the colour");
+  check(r.settings.ui_texts.outline === "", "the category reset clears the stored colour, so the default applies");
   check(String(r.toasts) === "expertResetGroupDone", "a clean reset says done");
   r = make(true);
   await r.api.resetExpertGroup(group, r.api.changedKeysInGroup(group), 1);
@@ -76,6 +76,30 @@ later(async () => {
     check(settings.ui_texts.syncDir === "old", refusal + ": the folder shown goes back, got " + settings.ui_texts.syncDir);
     check(String(errors) === refusal && !notices.length, refusal + ": an error notice, no old-folder dialog");
   }
+});
+
+// The row's own reset shows the default but stores nothing, so a later palette change does
+// not read as a change.
+later(async () => {
+  const code = block("export function colorRow(") + ";globalThis.go = colorRow;";
+  const settings = { ui_texts: { pen: "#ff0000" } };
+  const nodes = [];
+  const el = (tag) => {
+    const node = { tag, on: {}, style: {}, dataset: {}, classList: { toggle() {} }, append() {}, appendChild() {}, setAttribute() {} };
+    node.addEventListener = (type, cb) => { node.on[type] = cb; };
+    nodes.push(node);
+    return node;
+  };
+  const sb = run(code, {
+    settings, document: { createElement: el }, t: (k) => k, HEX_RE: /^#[0-9a-fA-F]{6}$/, EXPERT_COLORS: { pen: { def: () => "#00ff00" } },
+    openColorPop: () => {}, putIcon: () => {}, ICON_UNDO: "", withTip: (row) => row,
+    persistUiText: async (key, value) => { settings.ui_texts[key] = value; return true; },
+  });
+  sb.go("pen");
+  const reset = nodes.find((n) => n.className === "expert-row-reset");
+  reset.on.click({ preventDefault() {}, stopPropagation() {} });
+  check(settings.ui_texts.pen === "", "the row reset clears the stored colour, got " + settings.ui_texts.pen);
+  check(nodes.find((n) => n.className === "color-swatch").style.background === "#00ff00", "the swatch shows the default");
 });
 
 Promise.all(pending).then(() => {

@@ -396,10 +396,7 @@ export async function resetExpertGroup(group, changed, count) {
   // One at a time: a path reset may ask a question (the old sync folder), which must be answered
   // before the done toast claims the category is back to its defaults.
   for (const key of changed.paths) await EXPERT_PATHS[key].onReset?.();
-  for (const key of changed.colors) {
-    const { def } = EXPERT_COLORS[key];
-    await persistUiText(key, typeof def === "function" ? def() : def);
-  }
+  for (const key of changed.colors) await persistUiText(key, ""); // "" means the default
   if (changed.palette) await queuePaletteSave(null); // does its own remap + refresh
   // Batched once for the whole category instead of per key: same reasoning as
   // onResetExpert()'s own full-reset refresh below.
