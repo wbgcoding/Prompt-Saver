@@ -110,3 +110,26 @@ fn the_sound_of_a_video_overlay_fades_with_the_export() {
     assert!(audio.find("volume=1.00").unwrap() < fade, "{audio}");
     assert!(audio.ends_with("[aout]"), "{audio}");
 }
+
+#[test]
+fn pressed_keys_cost_one_filter_pair_per_row_and_key_however_often_they_are_pressed() {
+    // Two keys taking turns in one row: the filter count must not follow the press count.
+    let events: Vec<_> = (0..600)
+        .flat_map(|i| [
+            json!({"vk": 65 + i % 2, "t_ms": i * 100, "down": true}),
+            json!({"vk": 65 + i % 2, "t_ms": i * 100 + 20, "down": false}),
+        ])
+        .collect();
+    let source = serde_json::from_value(json!({
+        "durationMs": 60000, "width": 640, "height": 480, "fps": 30,
+        "keySidecar": {"hold_ms": 10, "events": events},
+    })).unwrap();
+    let op = serde_json::from_value(json!({
+        "type": "keys", "startMs": 0, "endMs": 60000, "rect": {"x": 0, "y": 0, "w": 200, "h": 30},
+        "opacity": 100, "preset": "pressed", "color": "#ffffff", "activeColor": "#000000",
+    })).unwrap();
+    let video = build_graphs(&source, &[op], "mp4", "C:/fonts").unwrap().video.unwrap();
+    assert_eq!(video.matches("drawbox=").count(), 2, "one box per key");
+    assert_eq!(video.matches("drawtext=").count(), 2, "one caption per key");
+    assert_eq!(video.matches("between(t,").count(), 1200, "every press stays in both filters of its key");
+}

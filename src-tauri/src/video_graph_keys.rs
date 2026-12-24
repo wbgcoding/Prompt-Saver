@@ -110,6 +110,19 @@ fn sum(terms: &[String]) -> String {
     format!("({})+({})", sum(left), sum(right))
 }
 
+// Puts a press on top of what its row already shows. Presses arrive in start order, so only the
+// newest pieces of the row can reach into it.
+fn show(row: &mut Vec<(f64, f64, String)>, start: f64, end: f64, label: String) {
+    let mut under = Vec::new();
+    while row.last().is_some_and(|piece| piece.1 > start) {
+        under.extend(row.pop());
+    }
+    under.reverse();
+    row.extend(under.iter().filter(|piece| piece.0 < start).map(|piece| (piece.0, start, piece.2.clone())));
+    row.push((start, end, label));
+    row.extend(under.into_iter().filter(|piece| piece.1 > end).map(|piece| (piece.0.max(end), piece.1, piece.2)));
+}
+
 fn keys_enable(timeline: &Timeline<'_>, range: Range, spans: impl IntoIterator<Item = (f64, f64)>) -> Option<String> {
     let spans: Vec<_> = spans.into_iter().filter_map(|(start, end)| {
         let start = start.max(range.start_ms);
@@ -141,17 +154,35 @@ pub(super) fn filters(
         let slots = (h / 28.0).floor().clamp(1.0, 4.0) as usize;
         let row_h = h / slots as f64;
         let mut slot_ends = vec![f64::NEG_INFINITY; slots];
+        let mut rows = vec![Vec::new(); slots];
         for (vk, start, end) in pressed_spans(events, hold) {
             // Reuse the first slot on overflow so a crowded recording still shows every key.
             let slot = slot_ends.iter().position(|slot_end| *slot_end <= start).unwrap_or(0);
             slot_ends[slot] = end;
-            let Some(enable) = keys_enable(timeline, range, [(start, end)]) else { continue };
+            show(&mut rows[slot], start, end, label(vk));
+        }
+        // One box and caption per row and key, however often it was pressed: every filter costs
+        // memory and time, and a long typing recording holds thousands of presses.
+        let mut shown: Vec<(usize, String, Vec<(f64, f64)>)> = Vec::new();
+        let mut index = HashMap::new();
+        for (slot, row) in rows.into_iter().enumerate() {
+            for (start, end, label) in row {
+                let at = *index.entry((slot, label.clone())).or_insert_with(|| {
+                    shown.push((slot, label, Vec::new()));
+                    shown.len() - 1
+                });
+                shown[at].2.push((start, end));
+            }
+        }
+        shown.sort_by(|a, b| a.2[0].0.total_cmp(&b.2[0].0));
+        for (slot, label, spans) in shown {
+            let Some(enable) = keys_enable(timeline, range, spans) else { continue };
             let y = round(y + slot as f64 * row_h);
             let h = (round(row_h) - 4.0).max(12.0);
             let font_size = round(h * 0.6).max(10.0);
             filters.push(format!("drawbox=x={x}:y={y}:w={w}:h={h}:color={active}:t=fill:{enable}"));
             filters.push(format!("drawtext=fontfile='{font}':x={}:y={}:fontsize={font_size}:fontcolor=0xffffff@1.00:expansion=none:{enable}:text='{}'",
-                x + 8.0, y + round(h / 4.0), text_arg(&label(vk))));
+                x + 8.0, y + round(h / 4.0), text_arg(&label)));
         }
         return filters;
     }
