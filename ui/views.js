@@ -772,13 +772,17 @@ export function closeViewModal() {
 // Undo for a deleted view: rebuilt through the normal view commands (a new id, never the old
 // one) rather than writing the View struct back whole, so members and layouts stay in
 // lockstep. The per-size layout arrangement is not restored, only membership and the current
-// grid size: the members reflow into free cells, as a resize would.
-export async function restoreDeletedView(deleted, reactivateId, folders = []) {
+// grid size: the members reflow into free cells, as a resize would. `order` is the tab order
+// from before the delete.
+export async function restoreDeletedView(deleted, reactivateId, folders = [], order = []) {
   // The view may exist after only some of the steps ran, so the tab bar and the grid are
   // redrawn whatever happens (a thrown step still reaches the undo handler's error toast).
   try {
     assignSettings(await invoke("add_view", { name: deleted.name, color: deleted.color || "" }));
     const newId = settings.active_view;
+    if (order.includes(deleted.id)) {
+      assignSettings(await invoke("reorder_views", { order: order.map((id) => (id === deleted.id ? newId : id)) }));
+    }
     assignSettings(await invoke("set_view_grid", { id: newId, cols: deleted.cols, rows: deleted.rows }));
     // Before the members: a folder member must never be seated as a tile of its own.
     await restoreViewFolders(folders, newId, deleted.cols, deleted.rows);
@@ -954,6 +958,7 @@ export function bindViews() {
       const prevActive = settings.active_view;
       // The delete drops the view's grid folders with it, so the undo needs its own copy.
       const folders = (settings.tile_folders || []).filter((f) => f.view_id === viewModalId);
+      const order = settings.views.map((v) => v.id);
       try {
         assignSettings(await invoke("delete_view", { id: viewModalId }));
       } catch (err) {
@@ -964,7 +969,7 @@ export function bindViews() {
       renderViews();
       await renderGrid(true);
       if (deleted) {
-        undoToast(t("viewDeletedToast").replace("{name}", () => deleted.name), () => restoreDeletedView(deleted, wasActive ? null : prevActive, folders));
+        undoToast(t("viewDeletedToast").replace("{name}", () => deleted.name), () => restoreDeletedView(deleted, wasActive ? null : prevActive, folders, order));
       }
     } finally {
       viewDeleting = false;

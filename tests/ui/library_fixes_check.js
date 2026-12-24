@@ -189,12 +189,43 @@ function checkGridPickerEscape() {
   check(applied.join() === "4", `a picked value still applies (applied ${applied})`);
 }
 
+// ---- Undo of a deleted view puts its tab back where it was
+async function checkViewUndoKeepsTabPlace() {
+  const src = read("views.js");
+  const view = (id) => ({ id, name: id, color: "", cols: 2, rows: 2, members: [] });
+  const state = { active_view: "v1", views: ["v1", "v2", "v3"].map(view) };
+  const answer = () => JSON.parse(JSON.stringify(state));
+  let handler = null;
+  let undo = null;
+  const sandbox = {
+    viewModal: { delete: { addEventListener: (_, f) => { handler = f; } } },
+    prompts: [], settings: answer(), viewModalId: "v1", libraryEl: { classList: { contains: () => true } },
+    closeViewModal() {}, renderViews() {}, renderGrid: async () => {}, renderLibrary() {}, errToast() {},
+    undoToast(_, f) { undo = f; }, t: (k) => k, val: () => 8,
+    assignSettings(v) { sandbox.settings = v; },
+    invoke: async (cmd, a) => {
+      if (cmd === "delete_view") { state.views = state.views.filter((v) => v.id !== a.id); state.active_view = "v2"; }
+      else if (cmd === "add_view") { state.views.push(view("new")); state.active_view = "new"; }
+      else if (cmd === "reorder_views") state.views.sort((x, y) => a.order.indexOf(x.id) - a.order.indexOf(y.id));
+      return answer();
+    },
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(`let viewDeleting = false;\n${fn("views.js", "async function restoreViewFolders(")}\n${fn("views.js", "export async function restoreDeletedView(")}\n`
+    + `${extractBlock(src, 'viewModal.delete.addEventListener("click", async () => {')});`, sandbox);
+  await handler();
+  await undo();
+  const order = state.views.map((v) => v.id).join();
+  check(order === "new,v2,v3", `the restored view takes its old tab place (got ${order})`);
+}
+
 async function main() {
   await checkGridSelectionPruned();
   await checkDeletedLeavesSelection();
   await checkBatchKeepsPlace();
   await checkBatchDeletePartialSearch();
   checkGridPickerEscape();
+  await checkViewUndoKeepsTabPlace();
   if (problems.length) {
     console.error("library_fixes_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);
