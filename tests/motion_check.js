@@ -437,6 +437,70 @@ for (const [label, set, reset] of [
   check("unroll inside something hidden: set at once, no run", [inside.classList.contains("hidden"), inside.runs.length], [true, 0]);
 }
 
+// ---- shake, popIcon, setFill, drawChart ----
+
+{
+  const { drawChart, popIcon, setFill, shake } = await import(pathToFileURL(path.join(root, "motion.js")).href);
+  globalThis.getComputedStyle = () => ({
+    getPropertyValue: (k) => ({ "--motion-fast": "150ms", "--motion-panel": "220ms" })[k] || "",
+  });
+  const field = element();
+  shake(field);
+  shake(field);
+  check("shake: a second refusal does not restart a running shake", field.runs.length, 1);
+  check("shake: ends where the field stands", [field.runs[0].frames[0], field.runs[0].frames.at(-1)], [{ translate: "0" }, { translate: "0" }]);
+  const cols = [element(), element()];
+  const bars = [element()];
+  drawChart(cols, bars);
+  check("chart: columns follow each other, bars run at once",
+    [cols[0].runs[0].options.delay, cols[1].runs[0].options.delay > 0, bars[0].runs[0].options.delay], [0, true, undefined]);
+  const still = [element(), element(), element()];
+  reduced = true;
+  shake(still[0]);
+  popIcon(still[1]);
+  drawChart([still[2]], [still[2]]);
+  reduced = false;
+  check("shake, pop and chart: nothing with reduced motion", still.map((el) => el.runs.length), [0, 0, 0]);
+  const fill = element();
+  setFill(fill, 42);
+  check("fill: shifted by what is missing", fill.style.transform, "translateX(-58%)");
+}
+
+// ---- revealPassword ----
+
+{
+  const { revealPassword } = await import(pathToFileURL(path.join(root, "motion.js")).href);
+  globalThis.getComputedStyle = () => ({
+    borderColor: "red",
+    getPropertyValue: (k) => ({ "--motion-panel": "20ms" })[k] || "",
+  });
+  const input = (value) => {
+    const covers = [];
+    const el = {
+      ...element(), value, type: "password", offsetWidth: 100, offsetHeight: 30, offsetLeft: 0, offsetTop: 0, covers,
+      cloneNode: () => Object.assign(element(), { type: el.type, removeAttribute() {}, remove() { covers.splice(covers.indexOf(this), 1); } }),
+      after: (c) => covers.push(c),
+    };
+    return el;
+  };
+  const field = input("abc");
+  const empty = input("");
+  revealPassword([field, empty], true);
+  check("password: shown at once under a cover in the old look", [field.type, field.covers.map((c) => c.type), empty.type, empty.covers.length], ["text", ["password"], "text", 0]);
+  check("password: the cover is cut away to the right", field.covers[0].runs[0].frames, [{ clipPath: "inset(0 0 0 0%)" }, { clipPath: "inset(0 0 0 100%)" }]);
+  progress = 0.25;
+  revealPassword([field, empty], false);
+  check("password: a second press turns around where the edge stands",
+    [field.type, field.covers.length, field.covers[0].type, field.covers[0].runs[0].frames],
+    ["password", 1, "text", [{ clipPath: "inset(0 75% 0 0)" }, { clipPath: "inset(0 100% 0 0)" }]]);
+  await new Promise((done) => setTimeout(done, 60));
+  check("password: the cover is gone afterwards", field.covers.length, 0);
+  reduced = true;
+  revealPassword([field], true);
+  reduced = false;
+  check("password: instant with reduced motion", [field.type, field.covers.length], ["text", 0]);
+}
+
 // ---- holdPlace and keepHeight ----
 
 {

@@ -1,6 +1,6 @@
 // Backup dialog: storage and retention panels, restore and selective restore.
 import { $, armButton, DISARM_MS, PASSWORD_MIN_CHARS, disarmButton, EMPTY_VALUE, errText, errToast, flag, gateOpen, invoke, LANG, LOCK_SVG, optFlag, saveState, settings, settingsEl, t, toast, undoToast, val, withTaskbarBusy } from "./core.js";
-import { unroll } from "./motion.js";
+import { revealPassword, unroll } from "./motion.js";
 import { showSettingsPage } from "./expertMenu.js";
 import { applyFlags, applyValues } from "./expertMenuRegistry.js";
 import { rowResetBtn, syncRowReset, withTip } from "./expertMenuRows.js";
@@ -659,8 +659,7 @@ export async function renderBackupPanel(body) {
   // the field, so there is nothing secret to leak here.
   eye.addEventListener("click", () => {
     const show = pwIn.type === "password";
-    pwIn.type = show ? "text" : "password";
-    pwIn2.type = pwIn.type;
+    revealPassword([pwIn, pwIn2], show);
     eye.title = t(show ? "hidePassword" : "showPassword");
     eye.setAttribute("aria-label", t(show ? "hidePassword" : "showPassword"));
   });

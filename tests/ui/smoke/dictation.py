@@ -566,7 +566,9 @@ def run(browser, tmp):
       if (!/42/.test(text())) errs.push('bvl01: the text lacks the percent: ' + text());
       if (/\{n\}/.test(text())) errs.push('bvl01: the placeholder was not filled: ' + text());
       const fill = bar().querySelector('.whisper-progress-fill');
-      if (!fill || Math.abs(parseFloat(fill.style.width) - 42) > 0.5) errs.push('bvl01: the fill is not at 42 %: ' + (fill && fill.style.width));
+      const track = fill && fill.parentElement.getBoundingClientRect();
+      const filled = fill && (fill.getBoundingClientRect().right - track.left) / track.width * 100;
+      if (!fill || Math.abs(filled - 42) > 0.5) errs.push('bvl01: the fill is not at 42 %: ' + filled);
       if (bar().getAttribute('aria-valuenow') !== '42') errs.push('bvl01: aria-valuenow is ' + bar().getAttribute('aria-valuenow'));
       const r = bar().getBoundingClientRect(), b = input.getBoundingClientRect();
       if (r.bottom > b.top + 1 || r.left < 0 || r.right > innerWidth || r.top < 0) errs.push('bvl01: the bar is not above the field: ' + JSON.stringify([r.top, r.bottom, b.top]));

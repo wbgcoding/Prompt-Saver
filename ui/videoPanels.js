@@ -4,7 +4,7 @@ import { errMessageLogged } from "./errors.js";
 import { insertWinButtons, wireWinButtons } from "./winButtons.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { stripFormatExt } from "./exportName.js";
-import { enter, glide } from "./motion.js";
+import { enter, glide, shake } from "./motion.js";
 import { exportFormat, exportQuality, effectiveSize } from "./videoGraph.js";
 import { destPath, winPath, applyExportGate, syncExportQuality, updateExportNote, startExport, requestExportCancel, noteFfmpeg } from "./videoExport.js";
 import { loadRecording } from "./videoLoad.js";
@@ -457,7 +457,7 @@ $("ve-export-name").addEventListener("change", () => {
   VE.exportNameOverride = stem;
   $("ve-export-dest").value = destPath();
   $("ve-export-dest").title = destPath();
-  applyExportGate();
+  if (!applyExportGate()) shake($("ve-export-name"));
 });
 // The target field is an input: typing a full path is a manual override, like picking one via
 // the dialog below.

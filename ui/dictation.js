@@ -13,6 +13,7 @@ import { autoPasteNow } from "./tiles.js";
 import { jumpToExpertSetting } from "./expertMenuControls.js";
 import { applyVoiceCommands } from "./voice.js";
 import { modalSession } from "./editorKernel.js";
+import { setFill } from "./motion.js";
 
 // ---- OCR + voice language pack management, one shared dialog ----
 // #ocr-langs-modal serves both OCR and voice dictation packs: same markup and flow
@@ -1002,7 +1003,7 @@ export function placeVoiceLoad() {
   voiceLoadEl.setAttribute("aria-valuenow", String(voiceLoadPct));
   voiceLoadEl.setAttribute("aria-label", label);
   voiceLoadEl.firstChild.textContent = label;
-  voiceLoadEl.lastChild.firstChild.style.width = voiceLoadPct + "%";
+  setFill(voiceLoadEl.lastChild.firstChild, voiceLoadPct);
   const box = el.getBoundingClientRect();
   voiceLoadEl.style.width = Math.min(box.width, 280) + "px";
   const h = voiceLoadEl.offsetHeight;

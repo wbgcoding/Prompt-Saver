@@ -1,3 +1,5 @@
+import { popIcon } from "./motion.js";
+
 // Attached-media detection shared by the grid and the floating pills.
 // Stills get a stored preview, gifs/videos render straight from their path.
 // Still images: every raster format the backend `image` crate can decode
@@ -78,9 +80,16 @@ export function buildMediaBar(video, { onChange, labels } = {}) {
   let L = labels || {};
 
   const playBtn = mkBtn(ICON_PAUSE); // media autoplays
+  let sign = ICON_PAUSE;
+  const showSign = (svg) => {
+    if (svg === sign) return;
+    sign = svg;
+    playBtn.innerHTML = svg;
+    popIcon(playBtn.firstElementChild);
+  };
   playBtn.addEventListener("click", () => (video.paused ? video.play().catch(() => {}) : video.pause()));
-  video.addEventListener("play", () => { playBtn.innerHTML = ICON_PAUSE; nameBtn(playBtn, L.pause); });
-  video.addEventListener("pause", () => { playBtn.innerHTML = ICON_PLAY; nameBtn(playBtn, L.play); });
+  video.addEventListener("play", () => { showSign(ICON_PAUSE); nameBtn(playBtn, L.pause); });
+  video.addEventListener("pause", () => { showSign(ICON_PLAY); nameBtn(playBtn, L.play); });
 
   const seek = document.createElement("input");
   seek.type = "range";
@@ -134,7 +143,7 @@ export function buildMediaBar(video, { onChange, labels } = {}) {
     nameBtn(loopBtn, video.loop ? L.loopOn : L.loopOff);
     persist();
   });
-  video.addEventListener("ended", () => { playBtn.innerHTML = ICON_PLAY; nameBtn(playBtn, L.play); });
+  video.addEventListener("ended", () => { showSign(ICON_PLAY); nameBtn(playBtn, L.play); });
 
   const soundBtn = mkBtn(ICON_MUTED); // muted by default
   soundBtn.addEventListener("click", () => {
@@ -214,7 +223,7 @@ export function buildMediaBar(video, { onChange, labels } = {}) {
   // mkBtn(ICON_PAUSE) assumes autoplay wins the race; wrong when flag("videoAutoplay") is
   // off, so re-sync the glyph to the real state instead of leaving it on pause until the
   // next play/pause event.
-  playBtn.innerHTML = video.paused ? ICON_PLAY : ICON_PAUSE;
+  showSign(video.paused ? ICON_PLAY : ICON_PAUSE);
   applyLabels();
   syncSound();
 

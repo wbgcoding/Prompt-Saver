@@ -11,7 +11,7 @@ import { renderExpert } from "./expertMenu.js";
 import { flagRow } from "./expertMenuRows.js";
 import { persistUiText } from "./expertMenuRegistry.js";
 import { assignWhisperCatalogCache } from "./expertMenuLive.js";
-import { fadeSince } from "./motion.js";
+import { fadeSince, setFill } from "./motion.js";
 
 // Codes the backend refuses with that already read well on their own (mapped in errors.js).
 const OWN_MESSAGE = new Set(["whisper-damaged", "whisper-busy", "whisper-model-in-use"]);
@@ -134,7 +134,7 @@ function paintProgress() {
   const total = progress.total || 0;
   const pct = total > 0 ? Math.min(100, Math.floor((progress.done / total) * 100)) : 0;
   wrap.querySelector(".whisper-progress-track").setAttribute("aria-valuenow", String(pct));
-  wrap.querySelector(".whisper-progress-fill").style.width = pct + "%";
+  setFill(wrap.querySelector(".whisper-progress-fill"), pct);
   wrap.querySelector(".whisper-progress-text").textContent = total > 0
     ? `${mb(progress.done)} / ${mb(total)}`
     : "";
@@ -289,7 +289,7 @@ function paintMove(phase, done, total) {
   if (!moving) return;
   const pct = total > 0 ? Math.min(100, Math.floor((done / total) * 100)) : 0;
   wrap.querySelector(".whisper-progress-track").setAttribute("aria-valuenow", String(pct));
-  wrap.querySelector(".whisper-progress-fill").style.width = pct + "%";
+  setFill(wrap.querySelector(".whisper-progress-fill"), pct);
   wrap.querySelector(".whisper-progress-text").textContent = phase === "verify"
     ? t("whisperMoveVerifying")
     : (total > 0 ? t("whisperMoveCopying").replace("{done}", () => mb(done)).replace("{total}", () => mb(total)) : t("whisperMoving"));

@@ -8,6 +8,7 @@ import { fitCache } from "./tiles.js";
 import { confirmDialog } from "./dialog.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { deriveTheme, readableTokens } from "./themeDerive.js";
+import { shake } from "./motion.js";
 
 // ---- Helpers ----
 // Custom themes: the colour tokens of the `:root` block in main.css that a
@@ -392,6 +393,7 @@ export function themeVarRow(key, fallback, defaults = {}) {
     const value = raw[0] === "#" ? raw : `#${raw}`;
     if (HEX_RE.test(value)) { setVar(value.toLowerCase()); return; }
     hex.classList.add("invalid");
+    shake(hex);
     setTimeout(() => hex.classList.remove("invalid"), 900);
     paint();
   });

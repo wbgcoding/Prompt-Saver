@@ -4,14 +4,17 @@ import { $, MIN_CLIP_MS, VE, clamp, t, toast, videoEl } from "./videoCore.js";
 import { opOf, pushReplacing, selectOp, selectOverlay } from "./videoOps.js";
 import { barEls, barOps, keptSegments, msToPx, nextKept, pxToMs, renderPlayhead, renderRegions, setTimeValue, setZoom, speedRate, trackWidth } from "./videoTimeline.js";
 import { setTrim } from "./videoEditPanel.js";
+import { popIcon } from "./motion.js";
 
 // ---------------------------------------------------------------- playback
 
 
 export function updatePlayButton() {
   const playing = !videoEl.paused && !videoEl.ended;
+  const changed = $("ve-play-icon").classList.contains("hidden") !== playing;
   $("ve-play-icon").classList.toggle("hidden", playing);
   $("ve-pause-icon").classList.toggle("hidden", !playing);
+  if (changed) popIcon($(playing ? "ve-pause-icon" : "ve-play-icon"));
   const label = t(playing ? "vePause" : "vePlay");
   $("ve-play").title = label;
   $("ve-play").setAttribute("aria-label", label);

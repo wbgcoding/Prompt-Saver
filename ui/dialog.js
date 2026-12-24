@@ -1,6 +1,8 @@
 // The one themed confirm/info dialog, shared by the main window and the video
 // editor. A window using it needs the confirm-modal markup (see index.html) and
 // one initDialogs() call before anything can open a dialog.
+import { revealPassword } from "./motion.js";
+
 const $ = (id) => document.getElementById(id);
 let t = (key) => key;
 let toast = () => {};
@@ -191,8 +193,7 @@ function showConfirmDialog({ title, message, confirmLabel, cancelLabel, altLabel
         });
         return;
       }
-      field.type = field.type === "password" ? "text" : "password";
-      field2.type = field.type;
+      revealPassword([field, field2], field.type === "password");
       eye.title = t(field.type === "password" ? "showPassword" : "hidePassword");
       eye.setAttribute("aria-label", eye.title);
     };

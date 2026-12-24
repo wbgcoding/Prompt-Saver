@@ -1,6 +1,6 @@
 // Statistics, duplicate finder, compare view, trash, error log.
 import { $, adoptRestored, assignLibraryTab, assignPrompts, assignSettings, errToast, EXPERT_ACTIONS, flag, hideToast, invoke, LANG, libraryEl, optFlag, prompts, rememberOpener, settings, settingsEl, stateFlag, t, toast, txt, undoToast, val } from "./core.js";
-import { holdPlace, unroll } from "./motion.js";
+import { drawChart, holdPlace, unroll } from "./motion.js";
 import { renderExpert, showSettingsPage } from "./expertMenu.js";
 import { applyFlags, applyValues } from "./expertMenuRegistry.js";
 import { jumpToExpertSetting } from "./expertMenuControls.js";
@@ -318,10 +318,16 @@ export function dailyChart(daily, kind = "days") {
   chart.setAttribute("aria-label", parts.join(", "));
   return chart;
 }
+let statsDrawn = false;
 export async function openStats() {
   settingsEl.classList.remove("hidden");
   showSettingsPage("stats");
-  await renderStatsPanel($("stats-panel"));
+  const panel = $("stats-panel");
+  await renderStatsPanel(panel);
+  // The charts draw themselves once; a new period or a later visit shows them as they are.
+  if (statsDrawn || !panel.querySelector(".stat-daily-bar, .stat-bar-fill")) return;
+  statsDrawn = true;
+  drawChart([...panel.querySelectorAll(".stat-daily-bar")], [...panel.querySelectorAll(".stat-bar-fill")]);
 }
 export function bindStats() {
   $("settings-stats-btn").addEventListener("click", openStats);

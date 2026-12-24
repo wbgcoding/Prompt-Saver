@@ -190,6 +190,88 @@ export function enter(el) {
   fadeSince(el, performance.now(), { opacity: 0, translate: "0 -8px" }, { opacity: 1, translate: "0 0" });
 }
 
+// One short run of an element with the duration and curve the stylesheet names.
+function play(el, frames, length, curve, options = {}) {
+  if (!el || !motionOn()) return null;
+  const css = getComputedStyle(el);
+  const duration = durationMs(css.getPropertyValue(length));
+  if (!duration) return null;
+  return el.animate(frames, { duration, easing: css.getPropertyValue(curve).trim() || "ease", ...options });
+}
+
+const shakes = new WeakMap();
+
+// A "no" for an entry that was not accepted. What is wrong stays readable beside the field.
+export function shake(el) {
+  if (shakes.get(el)?.playState === "running") return;
+  const run = play(el, ["0", "-4px", "4px", "-2px", "0"].map((x) => ({ translate: x })), "--motion-panel", "--ease-move");
+  if (run) shakes.set(el, run);
+}
+
+// The sign of a button that switches between two states (play and pause) arrives with a small pop.
+export function popIcon(el) {
+  play(el, [{ opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1 }], "--motion-fast", "--ease-out");
+}
+
+// The width of a progress bar as a shift of its full-width fill, so nothing is laid out again.
+export function setFill(el, pct) {
+  el.style.transform = `translateX(${pct - 100}%)`;
+}
+
+const DRAW_SPREAD = 250;
+
+// Charts draw themselves from left to right: columns rise one after the other, bars run out.
+export function drawChart(columns, bars) {
+  columns.forEach((el, i) => play(el, [{ clipPath: "inset(100% 0 0 0)" }, { clipPath: "inset(0)" }],
+    "--motion-panel", "--ease-out", { delay: (i / columns.length) * DRAW_SPREAD, fill: "backwards" }));
+  bars.forEach((el) => play(el, [{ transform: "translateX(-100%)" }, { transform: "none" }], "--motion-panel", "--ease-out"));
+}
+
+const sweeps = new WeakMap();
+
+// Shows or hides what password fields hold. The change is made at once; a copy of the field in
+// its old look lies on top and is cut away by an edge that runs over the field: to the right when
+// the text is shown, back to the left when it is hidden. Readable text is always left of the
+// edge, so a second press turns around where the edge stands.
+export function revealPassword(fields, show) {
+  for (const field of fields) {
+    const old = sweeps.get(field);
+    const at = old?.run.effect.getComputedTiming().progress;
+    const from = at == null ? (show ? 0 : 1) : old.from + (old.to - old.from) * at;
+    old?.end();
+    const css = field.value && field.offsetWidth && motionOn() ? getComputedStyle(field) : null;
+    const cover = css && field.cloneNode(false);
+    if (cover) {
+      cover.type = show ? "password" : "text";
+      cover.value = field.value;
+      cover.removeAttribute("id");
+      cover.setAttribute("aria-hidden", "true");
+      cover.tabIndex = -1;
+      cover.inert = true;
+      Object.assign(cover.style, {
+        position: "absolute", left: `${field.offsetLeft}px`, top: `${field.offsetTop}px`,
+        width: `${field.offsetWidth}px`, height: `${field.offsetHeight}px`, margin: "0",
+        borderColor: css.borderColor, pointerEvents: "none",
+      });
+    }
+    field.type = show ? "text" : "password";
+    if (!cover) continue;
+    const to = show ? 1 : 0;
+    const cut = (edge) => ({
+      clipPath: show ? `inset(0 0 0 ${edge * 100}%)` : `inset(0 ${(1 - edge) * 100}% 0 0)`,
+    });
+    field.after(cover);
+    cover.scrollLeft = field.scrollLeft;
+    // Linear, so the turning point above is where the edge is seen.
+    const run = play(cover, [cut(from), cut(to)], "--motion-panel", "", { easing: "linear", fill: "both" });
+    if (!run) { cover.remove(); continue; }
+    // A timer and not the end of the run: that would wait while the window is hidden.
+    const timer = setTimeout(() => end(), durationMs(css.getPropertyValue("--motion-panel")));
+    const end = () => { clearTimeout(timer); sweeps.delete(field); run.cancel(); cover.remove(); };
+    sweeps.set(field, { run, from, to, end });
+  }
+}
+
 const MARKS = {
   check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 16.2 4.8 12l-1.9 1.9L9 20 21.1 7.9 19.2 6Z"/></svg>',
 };

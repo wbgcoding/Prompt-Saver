@@ -12,6 +12,7 @@ import { renderExpert } from "./expertMenu.js";
 import { EXPERT_DROPDOWNS, EXPERT_PATHS, GATING_FLAGS, applyFlags, applyValues } from "./expertMenuRegistry.js";
 import { ensureFfmpegStatusChecked, ffmpegAvailable } from "./expertMenuLive.js";
 import { expertOnlyChanged, isRowChanged } from "./expertMenuControls.js";
+import { shake } from "./motion.js";
 
 // Attach the tooltip for `key` to a rendered expert row, if one is defined.
 export function withTip(row, key) {
@@ -306,12 +307,16 @@ export function valueRow(key, after) {
     const hint = document.createElement("div");
     hint.className = "expert-row-hint expert-row-hint-danger hidden";
     hint.textContent = t(cfg.invalidKey || "valPortInvalid");
+    let refused = null;
     const commit = () => {
       const n = Number(input.value);
       const valid = Number.isInteger(n) && n >= cfg.min && n <= cfg.max;
       input.classList.toggle("invalid", !valid);
       input.setAttribute("aria-invalid", String(!valid));
       hint.classList.toggle("hidden", valid);
+      // Enter and then leaving the field refuse the same entry only once.
+      if (!valid && refused !== input.value) shake(input);
+      refused = valid ? null : input.value;
       if (valid) commitValue(key, n);
     };
     input.addEventListener("change", commit);
