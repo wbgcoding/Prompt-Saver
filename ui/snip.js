@@ -140,7 +140,7 @@ async function beginSession() {
   const tok = sessionSeq;
   let b = null;
   try {
-    b = await invoke("snip_background", { index: IDX });
+    b = await invoke("snip_background");
   } catch { /* treated like an empty answer: the session is cancelled below */ }
   if (tok !== sessionSeq) return; // a newer session already started while this was in flight
   if (!b) { invoke("snip_cancel").catch(() => {}); return; }

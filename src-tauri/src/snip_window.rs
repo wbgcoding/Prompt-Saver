@@ -465,12 +465,10 @@ pub(crate) fn snip_windows(state: State<SnipState>, index: usize) -> Vec<SnipWin
     out
 }
 
-// Hand the overlay its frozen-desktop preview. The encode started in open_snip right after
-// the freeze, so the slot is usually already filled. index is kept for the existing
-// single-overlay call signature.
+// Hand the overlay its frozen-desktop preview. The encode started in begin_capture right after
+// the freeze, so the slot is usually already filled.
 #[tauri::command]
-pub(crate) async fn snip_background(preview: State<'_, SnipPreview>, index: usize) -> Result<Option<SnipBg>, String> {
-    let _ = index;
+pub(crate) async fn snip_background(preview: State<'_, SnipPreview>) -> Result<Option<SnipBg>, String> {
     for _ in 0..2000 {
         let ready = preview.0.lock().unwrap_or_else(|e| e.into_inner()).clone();
         // An entry of an older session counts as "still encoding".

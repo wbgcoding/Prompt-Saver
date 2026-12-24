@@ -14,8 +14,8 @@ pub(crate) const PICKER_GRANT_MAX: usize = 16;
 // Every folder the user picked through pick_folder/pick_export_folder, each spendable once
 // by the matching set_*_dir command: the only authority those commands accept besides their
 // built-in default, so a subverted renderer cannot call a setter with any path it likes.
-// Each grant also carries the purpose of the setting it was picked for (screenshot,
-// videoExport, recording, sync, data, export) and authorizes no other setter.
+// Each grant also carries the purpose of the setting it was picked for and authorizes no other
+// setter.
 pub(crate) static PICKER_GRANTS: Mutex<Vec<PickerGrant>> = Mutex::new(Vec::new());
 
 // One picked folder: its canonical form (what a later call is compared to when it names the
