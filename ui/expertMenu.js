@@ -19,6 +19,7 @@ import { assignExpertOnlyChanged, assignExpertQuery, assignExpertTab, colorRow, 
 import { dropPlace } from "./motion.js";
 import { pushContent, pushPages, redrawPage } from "./scenes.js";
 export let expertResetTimer = null;
+// Rows that carry a label plus one narrow control fit two to a line; a slider needs
 // the full width for its track, and anything with children must stay a full row so
 // its subtree reads as one block.
 export const COMPACT_KINDS = new Set(["dropdowns", "selects"]);

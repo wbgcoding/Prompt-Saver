@@ -378,7 +378,7 @@ RETENTION_PANEL_PROBE = """
         errs.push('413: changing the trash keep-for list did not store 7 for trashRetentionDays: ' + JSON.stringify(sets));
       }
     }
-    const rawJump = [...document.querySelectorAll('#retention-panel .import-preview-actions button')]
+    const rawJump = [...document.querySelectorAll('#retention-panel button')]
       .filter((b) => /retentionJumpToSetting|go to setting|zur einstellung/i.test(b.textContent));
     if (rawJump.length) errs.push('413: a retention row still shows a go-to-setting button');
     const histInput = document.querySelector('#retention-panel [data-setting-row="retention-copyHistory"] input[type=number]');

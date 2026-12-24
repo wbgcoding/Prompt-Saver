@@ -341,7 +341,6 @@ export function hotkeyRow(key, labelKey) {
   return withTip(row, key);
 }
 
-// Rows that carry a label plus one narrow control fit two to a line; a slider needs
 export function assignExpertTab(v) { expertTab = v; }
 export function assignExpertQuery(v) { expertQuery = v; }
 export function assignExpertOnlyChanged(v) { expertOnlyChanged = v; }

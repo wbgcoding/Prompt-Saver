@@ -533,7 +533,7 @@ fn clamp_ui_values_leaves_an_empty_map_and_missing_keys_alone() {
 
 #[test]
 fn every_range_table_row_is_a_usable_range() {
-    for &(key, min, max, _) in crate::ui_ranges::UI_VALUE_RANGES {
+    for &(key, min, max) in crate::ui_ranges::UI_VALUE_RANGES {
         assert!(min <= max, "{key}");
         assert_eq!(clamp_ui_value(key, min), Some(min), "{key}");
         assert_eq!(clamp_ui_value(key, max), Some(max), "{key}");
@@ -551,7 +551,7 @@ fn every_range_table_row_is_a_usable_range() {
 #[test]
 fn every_numeric_setting_has_one_default_inside_its_range() {
     let table = crate::ui_ranges::UI_VALUE_DEFAULTS;
-    for &(key, min, max, _) in crate::ui_ranges::UI_VALUE_RANGES {
+    for &(key, min, max) in crate::ui_ranges::UI_VALUE_RANGES {
         let def = table.iter().find(|r| r.0 == key).unwrap_or_else(|| panic!("{key}: no default row")).1;
         assert!(def >= min && def <= max, "{key}: default {def} outside {min}..{max}");
         assert_eq!(ui_default(key), def, "{key}");

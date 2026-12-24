@@ -57,7 +57,7 @@ async function render() {
       max = e.max;
     }
     if (min > max) throw new Error(`${key}: min ${min} is above max ${max}`);
-    rows.push(`    ("${key}", ${lit(min, key)}, ${lit(max, key)}, ${e.topUnlimited ? "true" : "false"}),`);
+    rows.push(`    ("${key}", ${lit(min, key)}, ${lit(max, key)}),`);
   }
   const defaults = [];
   for (const [key, e] of [...Object.entries(cfg.EXPERT_VALUES), ...Object.entries(cfg.EXPERT_SELECTS)]) {
@@ -71,10 +71,10 @@ async function render() {
     "// Slider ranges of the numeric expert values. GENERATED: run",
     "// `node tools/gen_ui_ranges.js` after changing ui/expertConfig.js.",
     "//",
-    "// Each row is key, min, max and whether the top stop means unlimited (0 stays 0).",
+    "// Each row is key, min and max.",
     "// Selects (preset lists with a free-entry field) follow below with their options.",
     "",
-    "pub(crate) const UI_VALUE_RANGES: &[(&str, f64, f64, bool)] = &[",
+    "pub(crate) const UI_VALUE_RANGES: &[(&str, f64, f64)] = &[",
     ...rows,
     "];",
     "",

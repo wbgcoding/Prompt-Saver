@@ -12,7 +12,6 @@ import { renderExpert } from "./expertMenu.js";
 import { EXPERT_DROPDOWNS, EXPERT_PATHS, GATING_FLAGS, applyFlags, applyValues } from "./expertMenuRegistry.js";
 import { ensureFfmpegStatusChecked, ffmpegAvailable } from "./expertMenuLive.js";
 import { expertOnlyChanged, isRowChanged } from "./expertMenuControls.js";
-import { shake } from "./motion.js";
 
 // Attach the tooltip for `key` to a rendered expert row, if one is defined.
 export function withTip(row, key) {
@@ -289,59 +288,18 @@ export function valueRow(key, after) {
   head.className = "value-head";
   const span = document.createElement("span");
   span.textContent = t(cfg.label);
-  // A number typed directly instead of a slider (e.g. a port): every valid
-  // value in range, nothing else, and no silent fallback to the last good one.
-  if (cfg.input) {
-    const right2 = document.createElement("span");
-    right2.className = "value-head-right";
-    const resetBtn2 = rowResetBtn("values", key, after);
-    if (resetBtn2) right2.append(resetBtn2);
-    head.append(span, right2);
-    const input = document.createElement("input");
-    input.type = "text";
-    input.inputMode = "numeric";
-    input.className = "modal-input expert-num";
-    input.setAttribute("aria-label", span.textContent);
-    input.value = String(val(key));
-    input.setAttribute("aria-invalid", "false");
-    const hint = document.createElement("div");
-    hint.className = "expert-row-hint expert-row-hint-danger hidden";
-    hint.textContent = t(cfg.invalidKey || "valPortInvalid");
-    let refused = null;
-    const commit = () => {
-      const n = Number(input.value);
-      const valid = Number.isInteger(n) && n >= cfg.min && n <= cfg.max;
-      input.classList.toggle("invalid", !valid);
-      input.setAttribute("aria-invalid", String(!valid));
-      hint.classList.toggle("hidden", valid);
-      // Enter and then leaving the field refuse the same entry only once.
-      if (!valid && refused !== input.value) shake(input);
-      refused = valid ? null : input.value;
-      if (valid) commitValue(key, n);
-    };
-    input.addEventListener("change", commit);
-    input.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); commit(); }
-    });
-    row.append(head, input, hint);
-    return row;
-  }
   const out = document.createElement("span");
   out.className = "value-out";
   const slider = document.createElement("input");
   slider.type = "range";
   slider.className = "value-range";
   slider.setAttribute("aria-label", span.textContent);
-  // topUnlimited adds one extra stop past the real max: a slider parked there shows the
-  // "unlimited" label and stores 0, like a 0-stop's zeroLabel at the low end.
-  const unlimitedStop = cfg.topUnlimited ? cfg.max + cfg.step : null;
-  const isUnlimitedStop = () => cfg.topUnlimited && Number(slider.value) === unlimitedStop;
   // A `stops` list drives a stepped slider (e.g. history length up to a million,
   // coarser as it climbs); everything else is a plain min/max/step slider.
   const cur = cfg.stops
     ? () => cfg.stops[Number(slider.value)]
-    : () => (isUnlimitedStop() ? 0 : Number(slider.value));
-  const show = cfg.stops ? (v) => (cfg.unit ? fmt(v) : String(v)) : (v) => (isUnlimitedStop() ? t("valUnlimited") : fmt(v));
+    : () => Number(slider.value);
+  const show = cfg.stops ? (v) => (cfg.unit ? fmt(v) : String(v)) : fmt;
   // Puts the slider and its readout on the stored value; also what resyncValue reruns when
   // another control writes this value (recQuality re-suggests recBitrateKbps).
   const showStored = () => {
@@ -349,8 +307,7 @@ export function valueRow(key, after) {
       const idx = cfg.stops.findIndex((s) => s >= val(key));
       slider.value = idx < 0 ? cfg.stops.length - 1 : idx;
     } else {
-      const stored = val(key);
-      slider.value = cfg.topUnlimited && stored === 0 ? unlimitedStop : stored;
+      slider.value = val(key);
     }
     out.textContent = show(cur());
   };
@@ -360,7 +317,7 @@ export function valueRow(key, after) {
     slider.step = 1;
   } else {
     slider.min = cfg.min;
-    slider.max = unlimitedStop ?? cfg.max;
+    slider.max = cfg.max;
     slider.step = cfg.step;
   }
   showStored();
@@ -547,9 +504,6 @@ export function dropdownRow(key, after) {
   return row;
 }
 
-// The reason line under recQuality/recFormat: the GIF format's fixed 30s cap (always shown)
-// and, when ffmpeg is missing, why the picked step/format cannot be produced plus an inline
-// offer to fetch it, on the control itself and not only in the help.
 // The ffmpeg download writes its progress into a button, but every expert-menu redraw replaces
 // the buttons. Progress therefore goes through this stand-in, which keeps the last label and
 // mirrors it onto every live download button; a freshly built button picks it up through
@@ -576,6 +530,9 @@ export function adoptFfmpegButton(btn) {
   for (const [k, v] of ffmpegBtn.attrs) btn.setAttribute(k, v);
 }
 
+// The reason line under recQuality/recFormat: the GIF format's fixed 30s cap (always shown)
+// and, when ffmpeg is missing, why the picked step/format cannot be produced plus an inline
+// offer to fetch it, on the control itself and not only in the help.
 export function recFfmpegHintEl(key, sel) {
   const hint = document.createElement("div");
   hint.className = "expert-row-hint";

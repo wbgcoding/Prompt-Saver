@@ -48,7 +48,7 @@ section(() => {
 section(() => {
   const src = readExpert();
   const n = (src.match(/\.setAttribute\("aria-label", span\.textContent\)/g) || []).length;
-  check(n === 5, "the input, slider, both select rows and the custom number are named (" + n + ")");
+  check(n === 4, "the slider, both select rows and the custom number are named (" + n + ")");
 });
 
 // 53. The expert colour swatch reopens at the colour last picked.

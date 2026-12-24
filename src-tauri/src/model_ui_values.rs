@@ -308,9 +308,9 @@ pub(crate) fn clamp_ui_value(key: &str, v: f64) -> Option<f64> {
     if !v.is_finite() {
         return None;
     }
-    for &(k, min, max, top_unlimited) in crate::ui_ranges::UI_VALUE_RANGES {
+    for &(k, min, max) in crate::ui_ranges::UI_VALUE_RANGES {
         if k == key {
-            return Some(if top_unlimited && v == 0.0 { v } else { v.clamp(min, max) });
+            return Some(v.clamp(min, max));
         }
     }
     for &(k, options) in crate::ui_ranges::UI_SELECT_RANGES {

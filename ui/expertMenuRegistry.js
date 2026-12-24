@@ -66,9 +66,9 @@ export const EXPERT_DROPDOWNS = {
   // styles combined cannot be kept by a single choice (see Settings::migrate).
   tileStyle: enumDropdown("tileStyle", "valTileStyle",
     [["plain", "optTileStylePlain"], ["bold", "optTileStyleBold"], ["uppercase", "optTileStyleUpper"], ["mono", "optTileStyleMono"], ["italic", "optTileStyleItalic"], ["shadow", "optTileStyleShadow"], ["compact", "optTileStyleCompact"], ["gradient", "optTileStyleGradient"]], "plain"),
-  // How the self-filling date/time placeholders are written.
   chainSeparator: enumDropdown("chainSeparator", "valChainSeparator",
     [["blank", "optChainSepBlank"], ["break", "optChainSepBreak"], ["space", "optChainSepSpace"], ["none", "optChainSepNone"]], "blank", "chainPrompts"),
+  // How the self-filling date/time placeholders are written.
   dateStyle: enumDropdown("dateStyle", "valDateStyle", STYLE_OPTS, "short", "dynVars"),
   timeStyle: enumDropdown("timeStyle", "valTimeStyle", STYLE_OPTS, "short", "dynVars"),
   // Which key turns a press into a drag-out instead of the plain drag.

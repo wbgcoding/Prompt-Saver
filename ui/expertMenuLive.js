@@ -350,9 +350,8 @@ export const EXPERT_COLORS = {
   snipDefaultColor: { label: "valSnipDefaultColor", def: () => COLORS[1] || "#ef4444", gate: "screenshot" },
 };
 
-// (folder path -> {count, bytes}) for the recordingDir video-folder readout, so switching the
-// folder and back does not re-fetch what is known. Falsy means "not fetched yet for this
-// path"; pathRow() shows a loading placeholder until refreshVideoFolderInfo() resolves.
+// {count, bytes} of the folder in videoFolderInfoDir for the recordingDir readout, fetched again
+// on every folder change. Falsy means "not fetched yet"; pathRow() shows a loading placeholder until refreshVideoFolderInfo() resolves.
 export let videoFolderInfo = null;
 export let videoFolderInfoDir = null;
 export let videoFolderGen = 0;

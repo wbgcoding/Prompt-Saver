@@ -1016,7 +1016,6 @@ input[type="password"]::-ms-clear { display: none; }
 .whisper-gpu-switch .switch-field { padding: 0; margin: 0; gap: 10px; }
 .whisper-gpu .whisper-gpu-used, .whisper-gpu .whisper-gpu-note { margin: 0; }
 .whisper-gpu-note { color: var(--danger-text); }
-.whisper-gpu-line { margin: 0; }
 .whisper-vram-bar { display: flex; gap: 1px; height: 14px; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; background: color-mix(in srgb, var(--fg) 6%, var(--surface)); }
 .vram-seg { flex: 0 0 auto; min-width: 2px; height: 100%; }
 .vram-seg.is-free { background: transparent; }
