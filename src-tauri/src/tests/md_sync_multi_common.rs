@@ -105,7 +105,7 @@ impl SyncInst {
     // poll starts.
     pub(super) fn activate(&self, dir: &Path) -> usize {
         self.run(|| {
-            sync_activate_core(&self.db, dir, &RigHost(self), &|prompts, settings| {
+            sync_switch_on_core(&self.db, dir, &RigHost(self), &|prompts, settings| {
                 sync_write_all_now_core(dir, prompts, settings, &|id| sync_live_in(&self.db, id), &|| true)
             })
         })

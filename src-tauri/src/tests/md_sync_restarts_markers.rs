@@ -509,3 +509,42 @@ fn multi_a_restore_blocked_by_an_open_file_keeps_only_one_copy_of_it() {
     assert!(!rig.a.lock().settings.sync_restore_owed);
     assert_eq!(rig.a.get(&id).unwrap().text, "old text");
 }
+
+#[test]
+fn multi_switching_sync_on_drops_a_restore_still_owed() {
+    let mut rig = Rig::new();
+    let id = rig.a.add("Edited", "old text");
+    rig.settle();
+    let backup = rig.a.lock().prompts.clone();
+    rig.a.edit(&id, |p| p.text = "newer text".to_string());
+    rig.settle();
+    // Restored while the folder refused the write, then the feature was switched off.
+    {
+        let mut s = rig.a.lock();
+        s.prompts = backup;
+        s.settings.sync_restore_owed = true;
+    }
+    rig.a.restart();
+    assert_eq!(rig.a.activate(&rig.dir), 0);
+    assert!(!rig.a.lock().settings.sync_restore_owed);
+    assert_eq!(rig.a.get(&id).unwrap().text, "newer text", "the old library was written over the folder");
+}
+
+#[test]
+fn multi_a_folder_change_drops_the_restore_owed_to_the_old_folder() {
+    let rig = Rig::new();
+    let dir_of = |s: &Settings| PathBuf::from(s.ui_texts.get("syncDir").cloned().unwrap_or_default());
+    {
+        let mut s = rig.a.lock();
+        s.settings.ui_texts.insert("syncDir".into(), "C:/sync-old".into());
+        s.settings.sync_restore_owed = true;
+    }
+    let set = |dir: &str, saved: bool| set_sync_dir_core(&rig.a.db, dir, &|_| saved, &dir_of, |_, _| 0);
+    // Picking the same folder again, as after its drive came back, keeps the debt.
+    set("C:/Sync-Old", true).unwrap();
+    assert!(rig.a.lock().settings.sync_restore_owed, "the same folder lost the restore");
+    assert!(set("C:/sync-new", false).is_err());
+    assert!(rig.a.lock().settings.sync_restore_owed, "a change that was not saved lost the restore");
+    set("C:/sync-new", true).unwrap();
+    assert!(!rig.a.lock().settings.sync_restore_owed, "the restored library would overwrite the new folder");
+}
