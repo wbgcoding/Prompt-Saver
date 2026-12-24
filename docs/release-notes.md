@@ -44,6 +44,18 @@
 - **Copied texts** you removed from the inbox appear there again when you copy them anew.
 - **Keyboard shortcuts** can use the number pad keys, separately from the digits above the letters.
 - **Keyboard control**: moving entries, ticking views, cancelling a background job and closing dialogs keep the focus where it was.
+- **Restoring a backup** while folder sync is on: the restored prompts stay, and the sync folder no longer undoes them. Deleting all data also no longer brings prompts back from the folder.
+- **Unsaved work in the editor** is no longer replaced without a question by a new screenshot, and a tag you typed but did not confirm is saved with the prompt.
+- **Deleted prompts** leave a running chain and every selection at once.
+- **Library search** ignores accents in confidential prompts as well, and the list keeps its place after a delete, an archive or a batch change.
+- **Keyboard control**: arrow keys move floating buttons to a neighboring monitor, and copying from a folder with Enter follows the auto-paste setting.
+- **Screenshot editor**: a text box you are typing in moves along with a zoom, and an unchanged size no longer drops your annotations.
+- **Camera recording** stops at once when it cannot be saved, for example on a full drive.
+- **Video editor**: exports work with odd picture sizes, with an apostrophe in a file path and with long recordings that show many pressed keys.
+- **Speech models**: a deleted or replaced model leaves the memory, and a Windows dictation that crashes no longer stays busy.
+- **Backup, restore and import** are shown under their own names while they run.
+- **Import and folder sync** keep double braces such as {{title}} exactly as you typed them.
+- **Resetting or importing settings** applies the color theme and language in every open window.
 
 ## Prompt Saver 4.0.0
 
