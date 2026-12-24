@@ -62,6 +62,33 @@ section(() => {
     await new Promise((r) => setTimeout(r, 20));
     check(settings.ui_values.retentionDays === 7 && select.value === "7", "a refused select write restores the value and the control");
   });
+  // Picking "custom" stores nothing until a number is entered: a guessed one could delete data.
+  const own = [], writes = [];
+  const kept = { ui_values: { keepDays: 0 } };
+  const sb2 = run(sel, {
+    settings: kept, EXPERT_SELECTS: { keepDays: { label: "x", options: [0, 30, 90], def: 30, unit: "d" } },
+    document: { createElement: () => { const e = el(); e.addEventListener = (ev, fn) => { (e.h = e.h || {})[ev] = fn; }; own.push(e); return e; } }, t: (k) => k, withTip() {}, rowResetBtn: () => null,
+    formatValue: (c, o) => String(o), TIME_UNITS: { d: "day" }, fmtUnitName: () => "d", LANG: "en", attachSelectPicker() {}, SELECT_CUSTOM_MIN: 1, SELECT_CUSTOM_MAX: 999,
+    invoke: async (_, a) => { writes.push(a.value); }, errToast() {}, syncRowReset() {}, expertOnlyChanged: false, renderExpert() {},
+  });
+  sb2.selectRow("keepDays");
+  later(async () => {
+    const select = own.find((e) => e.h && e.h.change && e.type !== "number");
+    const num = own.find((e) => e.type === "number");
+    const pick = () => { select.value = "custom"; select.h.change(); };
+    pick();
+    await new Promise((r) => setTimeout(r, 20));
+    check(!writes.length && kept.ui_values.keepDays === 0 && num.value === "", "picking custom writes nothing and leaves the field empty");
+    num.h.blur();
+    check(select.value === "0" && num.classList.has("hidden"), "leaving the empty field shows the stored choice again");
+    pick();
+    num.value = "0"; num.h.change();
+    await new Promise((r) => setTimeout(r, 20));
+    check(kept.ui_values.keepDays === 0, "a typed 0 keeps the 0 choice instead of one day");
+    num.value = "45"; num.h.change();
+    await new Promise((r) => setTimeout(r, 20));
+    check(kept.ui_values.keepDays === 45 && writes.at(-1) === 45, "a typed number is stored");
+  });
 });
 
 // 27. Expert menu: a capture folder the backend refuses is shown as the old one again.

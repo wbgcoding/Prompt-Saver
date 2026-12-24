@@ -463,11 +463,9 @@ export function selectRow(key) {
     if (sel.value === "custom") {
       num.classList.remove("hidden");
       unit.classList.remove("hidden");
+      // Nothing is stored before a number is entered: a guessed one could delete data at once.
+      if (Number(num.value) < SELECT_CUSTOM_MIN) num.value = "";
       num.focus();
-      // No re-render here even under "only changed": it would rebuild the row (a fresh, unfocused
-      // num) out from under the focus() above. The number field's own "change" below covers the
-      // filter once a value is committed.
-      persist(Math.max(1, Number(num.value) || cfg.def)).then(() => syncRowReset("selects", key));
     } else {
       num.classList.add("hidden");
       unit.classList.add("hidden");
@@ -475,8 +473,14 @@ export function selectRow(key) {
       if (expertOnlyChanged) renderExpert();
     }
   });
+  num.addEventListener("blur", () => {
+    if (num.value === "" || Number(num.value) === settings.ui_values?.[key]) resync();
+  });
   num.addEventListener("change", () => {
-    const v = Math.max(SELECT_CUSTOM_MIN, Math.min(SELECT_CUSTOM_MAX, Number(num.value) || cfg.def));
+    if (num.value === "") return; // blur shows the stored value again
+    // A typed 0 means the 0 preset ("forever") where there is one, never the smallest number.
+    const zero = Number(num.value) === 0 && cfg.options.includes(0);
+    const v = zero ? 0 : Math.max(SELECT_CUSTOM_MIN, Math.min(SELECT_CUSTOM_MAX, Number(num.value)));
     num.value = v;
     setUnit(v);
     persist(v).then(() => syncRowReset("selects", key));
