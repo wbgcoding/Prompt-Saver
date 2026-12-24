@@ -22,7 +22,26 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 ### Fixed
 
 - **Offline voice input** no longer types a phrase twice when you click or type in the field while its preview is shown, or when a cough or noise follows a sentence.
+- **Offline voice input** turns the microphone off at once when you stop while the speech model is still loading, and still types what you said before.
 - **Offline voice input** no longer types invented lines such as "Vielen Dank." or subtitle credits when only silence, a cough or a click follows a phrase.
+- **Confidential prompts** in floating buttons and folders now ask for the vault password and copy correctly, and a locked button shows its name with a lock.
+- **Confidential prompts** stay out of the Windows clipboard history and cloud clipboard also when copied with filled placeholders, from a rotation or as part of a chain.
+- **Confidential prompts**: the compare view asks before it writes confidential text into an ordinary prompt, and the export says that only this vault can read encrypted prompts again.
+- **Confidential prompts**: a changed lock time also applies to a vault that is already open, and plain text copies left in the sync folder go to the recycle bin.
+- **Recordings**: the automatic cleanup no longer deletes recordings while the database or settings cannot be read, and a custom retention deletes nothing before a number is entered.
+- **Undoing a deleted view** also brings back its folders with their names, colors and contents.
+- **Moving or removing a prompt from a view** also works when it lies in a folder.
+- **Floating buttons** keep their place when windows are minimized or a screen is disconnected, and editing states of files on an unplugged drive are kept.
+- **Restoring an older version** asks first when the editor holds unsaved changes, and "Advanced options" stays open.
+- **Pasting from Word or Excel** into the composer inserts the text instead of a picture of it.
+- **Cancelling an update** really stops the download, and the app neither installs it nor closes.
+- **Camera recording**: the microphone can be chosen on the very first recording, and the settings list the cameras by name once the camera window has been opened.
+- **Moving the speech models** shows the right progress while the copies are checked and keeps models you add or remove meanwhile.
+- **Managers**: a saved format filter that matches no file no longer leaves the list empty, and deleting the selection includes selected files hidden by a filter.
+- **Search** shows an edited prompt correctly right away, and a settings or help result opened from the library is no longer hidden behind it.
+- **Copied texts** you removed from the inbox appear there again when you copy them anew.
+- **Keyboard shortcuts** can use the number pad keys, separately from the digits above the letters.
+- **Keyboard control**: moving entries, ticking views, cancelling a background job and closing dialogs keep the focus where it was.
 
 <!-- release-notes:end -->
 
