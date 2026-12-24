@@ -1,6 +1,6 @@
 use super::*;
 use crate::whisper_cmds::*;
-use crate::whisper_queue::grant_whisper_download_consent;
+use crate::whisper_queue::{grant_whisper_download_consent, nothing_to_fetch};
 use std::cell::Cell;
 use std::io::{Cursor, Read};
 
@@ -681,6 +681,36 @@ fn the_engine_files_are_refused_and_removed_when_they_miss_their_pin() {
     fs::write(dir.join(m.asset.file), b"not the model").unwrap();
     assert_eq!(verify_engine_files(&dir, m), Err(VOICE_ERR_MODEL_DAMAGED.to_string()));
     assert!(!dir.join(m.asset.file).exists());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_damaged_voice_file_is_removed_without_refusing_the_model() {
+    let dir = scratch_dir("whisper", "engine-vad");
+    let m = whisper_model(WHISPER_BASE).unwrap();
+    let model = dir.join(m.asset.file);
+    let vad = dir.join(WHISPER_VAD.file);
+    fs::write(&model, b"trusted by its stamp").unwrap();
+    // The pinned size with other bytes.
+    fs::write(&vad, vec![0u8; WHISPER_VAD.bytes as usize]).unwrap();
+    assert_eq!(verify_engine_files_trusting(&dir, m, FileStamp::of(&model)), Ok(()));
+    assert!(!vad.exists(), "the damaged file stays in use");
+    assert!(model.exists());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_present_model_is_fetched_for_again_only_while_the_voice_file_is_missing() {
+    let dir = scratch_dir("whisper", "nothing-to-fetch");
+    let m = whisper_model(WHISPER_BASE).unwrap();
+    let sized = |file: &str, bytes: u64| fs::File::create(dir.join(file)).unwrap().set_len(bytes).unwrap();
+    assert!(!nothing_to_fetch(&dir, m));
+    sized(m.asset.file, m.asset.bytes);
+    assert!(!nothing_to_fetch(&dir, m), "the voice file is missing");
+    sized(WHISPER_VAD.file, WHISPER_VAD.bytes);
+    assert!(nothing_to_fetch(&dir, m));
+    fs::remove_file(dir.join(m.asset.file)).unwrap();
+    assert!(!nothing_to_fetch(&dir, m));
     let _ = fs::remove_dir_all(&dir);
 }
 

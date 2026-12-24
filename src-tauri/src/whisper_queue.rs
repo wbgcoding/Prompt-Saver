@@ -16,6 +16,12 @@ fn downloadable_model(id: &str) -> Result<&'static WhisperModel, String> {
     whisper_model(id).filter(|m| !m.is_custom()).ok_or_else(|| WHISPER_ERR_UNKNOWN.to_string())
 }
 
+// Whether a requested model leaves nothing to download: the model and the voice-activity file
+// (which every download brings along) are both there.
+pub(crate) fn nothing_to_fetch(dir: &Path, model: &WhisperModel) -> bool {
+    model_downloaded(dir, model) && vad_downloaded(dir)
+}
+
 // What the window shows: the model downloading now and the ones waiting, in order.
 #[derive(Serialize, Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct QueueState {
@@ -228,8 +234,8 @@ fn run_worker(app: AppHandle) {
     );
 }
 
-// Puts the models into the line after one consent for the whole list; models that are already
-// downloaded, running or waiting are skipped. Starts the worker when none is running.
+// Puts the models into the line after one consent for the whole list; models that are running,
+// waiting or leave nothing to fetch are skipped. Starts the worker when none is running.
 fn queue_models(app: &AppHandle, models: &[String]) -> Result<QueueState, String> {
     let mut ids: Vec<String> = Vec::new();
     for id in models {
@@ -245,7 +251,7 @@ fn queue_models(app: &AppHandle, models: &[String]) -> Result<QueueState, String
         return Err(WHISPER_ERR_CONSENT.to_string());
     }
     let dir = whisper_dir().ok_or_else(|| "target dir: no per-user folder".to_string())?;
-    let (state, start) = WHISPER_QUEUE.enqueue(&ids, &|id| whisper_model(id).is_some_and(|m| model_downloaded(&dir, m)));
+    let (state, start) = WHISPER_QUEUE.enqueue(&ids, &|id| whisper_model(id).is_some_and(|m| nothing_to_fetch(&dir, m)));
     emit_queue(app, &state);
     if start {
         let worker_app = app.clone();

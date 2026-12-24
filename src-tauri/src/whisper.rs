@@ -650,9 +650,11 @@ pub(crate) fn verified_stamp(dir: &Path, model: &WhisperModel) -> Option<FileSta
     (model.is_custom() || verified_against_pin(&path, &model.asset)).then(|| FileStamp::of(&path)).flatten()
 }
 
-// The checks before the engine opens a model and the voice-activity file. A file that no longer
+// The checks before the engine opens a model and the voice-activity file. A model that no longer
 // matches its pin is removed, so the models window offers the download again, and the load is
-// refused with the damaged-model code, the same one a failed load of a bad file ends in.
+// refused with the damaged-model code, the same one a failed load of a bad file ends in. A damaged
+// voice-activity file is only removed: the engine runs without its filter, and the next download
+// run brings the file back.
 #[cfg(test)]
 pub(crate) fn verify_engine_files(dir: &Path, model: &WhisperModel) -> Result<(), String> {
     verify_engine_files_trusting(dir, model, None)
@@ -687,7 +689,6 @@ pub(crate) fn verify_engine_files_reporting(
     let vad_path = dir.join(WHISPER_VAD.file);
     if vad_downloaded(dir) && !verified_against_pin(&vad_path, &WHISPER_VAD) {
         let _ = fs::remove_file(&vad_path);
-        return Err(VOICE_ERR_MODEL_DAMAGED.to_string());
     }
     Ok(())
 }
