@@ -72,6 +72,18 @@ export const closeTagSuggest = () => {
   tagSuggest.classList.add("hidden");
   setTagSuggestActive(-1);
 };
+// Turns the text of the tag field into chips. Also run before a save and before the check for
+// unsaved changes, so a tag not yet confirmed with Enter or a comma is not lost.
+export function commitTagInput() {
+  const input = $("modal-tag-input");
+  if (!input || !modalState) return;
+  // A pasted "a, b, c" splits into chips rather than being rejected as one name.
+  const parts = input.value.split(",");
+  const rest = parts.filter((p) => !addTagToModal(p));
+  input.value = rest.join(",").trim();
+  if (input.value) toast(t("tagInvalid"));
+  closeTagSuggest();
+}
 
 // ---- Editor: assigned chips + type-ahead input ----
 export function renderTagChips() {
@@ -200,14 +212,6 @@ export function renderTagSuggest(all = false) {
 export function wireTagInput() {
   const input = $("modal-tag-input");
   if (!input) return;
-  const commit = () => {
-    // A pasted "a, b, c" splits into chips rather than being rejected as one name.
-    const parts = input.value.split(",");
-    const rest = parts.filter((p) => !addTagToModal(p));
-    input.value = rest.join(",").trim();
-    if (input.value) toast(t("tagInvalid"));
-    closeTagSuggest();
-  };
   input.addEventListener("keydown", (e) => {
     // Keys that pick or confirm an IME candidate (Japanese, Chinese input) belong to the IME.
     if (e.isComposing) return;
@@ -226,7 +230,7 @@ export function wireTagInput() {
     if (e.key === "Enter") {
       e.preventDefault();
       if (open && tagSuggestActive >= 0) { suggestItems()[tagSuggestActive]?.click(); return; }
-      commit();
+      commitTagInput();
       return;
     }
     if (e.key === "Escape" && !tagSuggest.classList.contains("hidden")) {
@@ -240,7 +244,7 @@ export function wireTagInput() {
     }
   });
   input.addEventListener("input", () => {
-    if (input.value.includes(",")) { commit(); return; }
+    if (input.value.includes(",")) { commitTagInput(); return; }
     renderTagSuggest();
   });
   input.addEventListener("focus", () => renderTagSuggest());

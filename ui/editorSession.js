@@ -4,7 +4,7 @@ import { motionOn } from "./motion.js";
 import { growFrom, shrinkTo } from "./scenes.js";
 import { hasEmptyVarToken } from "./promptVars.js";
 import { normSize } from "./settingsPanel.js";
-import { closeTagSuggest, renderTagChips, resetTagQuickAdd } from "./tags.js";
+import { closeTagSuggest, commitTagInput, renderTagChips, resetTagQuickAdd } from "./tags.js";
 import { HOTKEY_ERRORS, hotkeyMessage, renderPromptHotkey, setPromptHotkey, showHotkeyError } from "./hotkeys.js";
 import { confirmDialog } from "./dialog.js";
 import { patchPromptTile, renderGrid } from "./views.js";
@@ -164,6 +164,7 @@ export function closeModal() {
 // image, file, screenshot) always holds unsaved work; an edit only when changed.
 export async function confirmDiscardIfDirty() {
   if (modalSaving) return false; // Escape, X, cancel and the backdrop are ignored while the save runs
+  commitTagInput();
   const isNew = modalState && modalState.mode !== "edit";
   if (!isNew && modalSnapshot() === modalInitial) return true;
   // Save is the primary answer (Enter saves), Discard the second way out, Keep editing stays.
@@ -209,6 +210,7 @@ export async function confirmModal() {
   // Saving ends a dictation session targeting this dialog's text field (one of the five stop
   // paths), so the recognizer never keeps listening into a field that just closed.
   if (voiceState !== "idle" && voiceTargetEl === modal.text) stopVoice();
+  commitTagInput();
   if (!modal.name.value.trim()) { modal.name.focus(); return; }
   if (filePreviewPending) {
     const session = modalSession;
