@@ -214,7 +214,7 @@ later(async () => {
 // the same copy path as the pointer release, and a mouse click is left to the pointer path.
 later(async () => {
   const src = read("gridFolders.js");
-  check(/btn\.addEventListener\("click", \(ev\) => \{\s*if \(ev\.detail !== 0\) return;\s*copyFolderMember\(/.test(src), "member button has a keyboard click handler guarded by detail 0");
+  check(/btn\.addEventListener\("click", \(ev\) => \{\s*if \(ev\.detail !== 0\) return;\s*activateTile\(p\.id, flag\("autoPaste"\), btn\)/.test(src), "member button has a keyboard click handler guarded by detail 0");
   const code = src.indexOf("async function copyFolderMember") >= 0 ? extractBlock(src, "async function copyFolderMember") : "async function copyFolderMember() { throw new Error('missing copyFolderMember'); }";
   const log = [];
   const sandbox = run(code + "\n;globalThis.copy = copyFolderMember;", {
