@@ -161,12 +161,12 @@ fn demo_german_content_is_what_it_was_before_the_table() {
     let prompts = demo_prompts(&dir, None, "de");
     let by = |id: &str| prompts.iter().find(|p| p.id == id).unwrap();
     assert_eq!(by("demo-welcome").name, "Willkommen");
-    assert_eq!(by("demo-welcome").text, "Das hier ist ein Beispieleintrag im Vorführmodus. Ein Klick kopiert ihn wie jeden anderen.");
+    assert_eq!(by("demo-welcome").text, "Das hier ist ein Beispieleintrag im Demo-Modus. Ein Klick kopiert ihn wie jeden anderen.");
     assert_eq!(by("demo-image").name, "Bild-Kachel");
     assert_eq!(by("demo-placeholder").text, "Hallo {?Name}, vielen Dank für deine Nachricht.");
     assert_eq!(by("demo-favorite").tags, vec!["Demo".to_string(), "Favorit".to_string()]);
     assert_eq!(by("demo-attachment").file_path, "Anhang.txt");
-    assert_eq!(std::fs::read_to_string(dir.join("Anhang.txt")).unwrap(), "Eine harmlose Beispieldatei für den Vorführmodus.\n");
+    assert_eq!(std::fs::read_to_string(dir.join("Anhang.txt")).unwrap(), "Eine harmlose Beispieldatei für den Demo-Modus.\n");
     assert_eq!(demo_settings(false, "de").tile_folders[0].name, "Beispielordner");
     let _ = std::fs::remove_dir_all(&dir);
 }
