@@ -212,6 +212,26 @@ cases.push(async () => {
   }
 });
 
+// Screenshot editor: Escape during a first crop drag changes nothing, so a saved picture stays saved.
+cases.push(async () => {
+  for (const [ops, changes] of [[[], 0], [[{ tool: "crop" }], 1]]) {
+    let noted = 0;
+    const noop = () => {};
+    const sb = {
+      SE: { ops: [...ops], lastNudged: null }, snipEditFullCropRect: () => ({}), snipEditDrawCropOverlayLive: noop,
+      snipEditRemoveOp: (op) => { sb.SE.ops.splice(sb.SE.ops.indexOf(op), 1); },
+      ctx: {
+        snipEditUpdateNudgeHint: noop, snipEditUpdateUndoRedoButtons: noop, snipEditClearLive: noop,
+        snipEditRedrawBase: noop, snipEditFit: noop, snipEditNoteChange: () => { noted++; },
+      },
+    };
+    vm.createContext(sb);
+    vm.runInContext(extractBlock(read("snipEditorCrop.js"), "function snipEditCropDiscard() {"), sb);
+    vm.runInContext("snipEditCropDiscard()", sb);
+    check(`discard with ${ops.length} crop operations: change noted`, noted, changes);
+  }
+});
+
 (async () => {
   for (const run of cases) await run();
   if (problems.length) {

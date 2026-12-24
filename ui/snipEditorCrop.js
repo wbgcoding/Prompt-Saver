@@ -263,6 +263,7 @@ export function initSnipCrop(ctx) {
     if (existing) {
       snipEditRemoveOp(existing);
       if (nudged && nudged !== existing) SE.lastNudged = nudged;
+      ctx.snipEditNoteChange();
     }
     // A nudge target that was the discarded crop op is detached, so arrow keys cannot bring the
     // discarded box back.
@@ -271,7 +272,6 @@ export function initSnipCrop(ctx) {
       ctx.snipEditUpdateNudgeHint();
     }
     ctx.snipEditUpdateUndoRedoButtons();
-    ctx.snipEditNoteChange();
     ctx.snipEditClearLive();
     ctx.snipEditRedrawBase();
     ctx.snipEditFit();
