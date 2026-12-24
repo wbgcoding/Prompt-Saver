@@ -405,7 +405,7 @@ pub(crate) fn remove_tag_from_ids(prompts: &mut [Prompt], ids: &std::collections
     }
 }
 
-// Replace `old` with `new` in every prompt and move the color entry, in ONE store
+// Replace `old` with `new` in every prompt, in ONE store
 // pass: a tag on hundreds of prompts must not turn into hundreds of round trips.
 // Idempotent, and renaming onto an existing tag merges the two.
 #[tauri::command]
@@ -495,7 +495,7 @@ pub(crate) fn note_failed_undo(written: bool, operation: &str) {
     }
 }
 
-// Remove a tag from every prompt plus its color entry. Idempotent.
+// Remove a tag from every prompt. Idempotent.
 #[tauri::command]
 pub(crate) async fn delete_tag(app: AppHandle, state: State<'_, Db>, name: String) -> Result<Settings, String> {
     let key = tag_key(&valid_tag_name(&name)?);
