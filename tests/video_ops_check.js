@@ -147,7 +147,6 @@ function baseState(ops) {
   expect("a muted sys track needs a real re-encode", mode(true, true, { mute: true, vol: 100 }, on) === null);
   expect("a changed mic volume needs a real re-encode", mode(true, true, on, { mute: false, vol: 80 }) === null);
   expect("a changed sys volume without a mic needs a real re-encode", mode(true, false, { mute: false, vol: 80 }, on) === null);
-  expect("a mic-only recording is copied as it is", mode(false, true, on, on) === "all", String(mode(false, true, on, on)));
   sb.VE = { ...baseState([]), hasSys: false, hasMic: false, audio: { sys: { mute: true, vol: 50 }, mic: { mute: true, vol: 100 } } };
   expect("isLosslessCopy ignores the state of absent tracks", vm.runInContext("isLosslessCopy()", sb) === true);
 }

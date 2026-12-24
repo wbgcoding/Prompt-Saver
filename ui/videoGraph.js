@@ -138,8 +138,6 @@ export function copyAudioMode() {
   // A track the recording does not have has no state to compare: its mute button is
   // disabled and its default (muted) would otherwise rule the copy out for good.
   if (!VE.hasMic) return !VE.hasSys || plain(sys) ? "all" : null;
-  // A mic without a system track is the only stream, so there is nothing to mix.
-  if (!VE.hasSys) return plain(mic) ? "all" : null;
   if (!plain(sys)) return null;
   if (mic.mute) return "first";
   return plain(mic) ? "mix" : null;
