@@ -534,3 +534,19 @@ fn a_drag_hint_tick_overtaken_by_the_drop_lights_nothing() {
     assert_eq!(hint_change(&mut cur, 2, Some("float-a".into())), Some(None));
     assert_eq!(hint_change(&mut cur, 2, None), Some(Some("float-a".into())));
 }
+
+#[test]
+fn the_folder_window_never_receives_the_picture_text() {
+    let mut prompt = sample_prompts().remove(0);
+    prompt.image_text = "text read from the picture".to_string();
+    let folder = FloatFolder {
+        id: "f".to_string(),
+        name: String::new(),
+        pos: Pos::default(),
+        scale: 1.0,
+        members: vec![prompt.id.clone()],
+    };
+    let view = folder_view(&folder, &[prompt]);
+    assert_eq!(view.members.len(), 1);
+    assert!(view.members[0].image_text.is_empty());
+}

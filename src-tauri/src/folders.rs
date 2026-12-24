@@ -246,18 +246,23 @@ pub(crate) struct FolderView {
 pub(crate) fn float_folder_state(state: State<Db>, id: String) -> Option<FolderView> {
     let store = lock(&state);
     let folder = store.settings.float_folders.iter().find(|f| f.id == id)?;
+    Some(folder_view(folder, &store.prompts))
+}
+
+pub(crate) fn folder_view(folder: &FloatFolder, prompts: &[Prompt]) -> FolderView {
     let members = folder
         .members
         .iter()
-        .filter_map(|m| store.prompts.iter().find(|p| &p.id == m).cloned())
+        .filter_map(|m| prompts.iter().find(|p| &p.id == m).cloned())
+        .map(window_prompt)
         .collect();
-    Some(FolderView {
+    FolderView {
         id: folder.id.clone(),
         name: folder.name.clone(),
         scale: folder.scale,
         cols: FOLDER_COLS,
         members,
-    })
+    }
 }
 
 // The layout an expanded folder ended up with, in LOGICAL pixels for the webview.
