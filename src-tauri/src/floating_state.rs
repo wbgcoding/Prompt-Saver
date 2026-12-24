@@ -177,6 +177,14 @@ fn work_rect_of(m: &tauri::Monitor) -> Rect {
     }
 }
 
+// The scale factor of the monitor under a physical point.
+pub(crate) fn scale_at(app: &AppHandle, x: f64, y: f64) -> Option<f64> {
+    let win = app
+        .get_webview_window("main")
+        .or_else(|| app.webview_windows().into_values().next())?;
+    win.monitor_from_point(x, y).ok().flatten().map(|m| m.scale_factor())
+}
+
 // The work area of every monitor, in physical pixels.
 pub(crate) fn work_rects(app: &AppHandle) -> Vec<Rect> {
     let win = app

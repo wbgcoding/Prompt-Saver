@@ -717,14 +717,10 @@ window.addEventListener("mouseup", async (e) => {
   // Dropped inside the grid: nothing happened, it is not a reorder.
   const r = popEl.getBoundingClientRect();
   if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) return;
-  // Dropped outside: the member becomes a free pill right there.
+  // Dropped outside: the member becomes a free pill right there. No position is sent: page
+  // screen coordinates are off on a monitor with another scaling, the backend reads the pointer.
   await closePopover();
-  invoke("remove_folder_member", {
-    folderId,
-    id: drag.id,
-    x: e.screenX,
-    y: e.screenY,
-  }).catch(() => {});
+  invoke("remove_folder_member", { folderId, id: drag.id }).catch(() => {});
 });
 
 // Member context menu, laid over the open grid and kept inside it.

@@ -537,27 +537,32 @@ pub(crate) async fn dissolve_float_folder(app: AppHandle, state: State<'_, Db>, 
     Ok(())
 }
 
-// A member was dragged out of the open folder: it becomes a free pill at the drop
-// point. x/y are the pointer's screen position in the webview's CSS pixels, converted
-// with the folder window's own scale factor and then clamped onto the work area it was
-// dropped on. Dropping the second-to-last member dissolves the folder (normalize).
+// A member leaves the open folder and becomes a free pill, clamped onto the work area it lands
+// on. A drag sends no x/y: the pointer is read here in physical pixels, since page screen
+// coordinates are not one space across monitors with different scaling. The menu entry sends
+// x/y in the folder window's CSS pixels. Removing the second-to-last member dissolves the
+// folder (normalize).
 #[tauri::command]
 pub(crate) async fn remove_folder_member(
     app: AppHandle,
     state: State<'_, Db>,
     folder_id: String,
     id: String,
-    x: f64,
-    y: f64,
+    x: Option<f64>,
+    y: Option<f64>,
 ) -> Result<(), String> {
-    if !x.is_finite() || !y.is_finite() {
-        return Err("bad drop position".to_string());
-    }
-    let dpi = app
+    let folder_dpi = app
         .get_webview_window(&folder_label(&folder_id))
         .and_then(|w| w.scale_factor().ok())
         .unwrap_or(1.0);
-    let (px, py) = (x * dpi, y * dpi);
+    let (px, py, dpi) = match (x, y) {
+        (Some(x), Some(y)) if x.is_finite() && y.is_finite() => (x * folder_dpi, y * folder_dpi, folder_dpi),
+        (None, None) => {
+            let (px, py) = cursor_phys().ok_or("bad drop position")?;
+            (px, py, scale_at(&app, px, py).unwrap_or(folder_dpi))
+        }
+        _ => return Err("bad drop position".to_string()),
+    };
     let (pw, ph) = {
         let store = lock(&state);
         let prompt = match store.prompts.iter().find(|p| p.id == id) {

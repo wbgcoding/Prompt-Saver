@@ -249,7 +249,7 @@ pub(super) fn resize_sessions() -> std::sync::MutexGuard<'static, Vec<(String, R
 
 // The cursor in physical desktop pixels.
 #[cfg(windows)]
-pub(super) fn cursor_phys() -> Option<(f64, f64)> {
+pub(crate) fn cursor_phys() -> Option<(f64, f64)> {
     #[repr(C)]
     struct PointW { x: i32, y: i32 }
     #[link(name = "user32")]
@@ -264,7 +264,7 @@ pub(super) fn cursor_phys() -> Option<(f64, f64)> {
 }
 
 #[cfg(not(windows))]
-pub(super) fn cursor_phys() -> Option<(f64, f64)> {
+pub(crate) fn cursor_phys() -> Option<(f64, f64)> {
     None
 }
 
