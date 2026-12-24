@@ -1115,7 +1115,7 @@ export default {
     updConsentNo: "いいえ",
     storeUnsealedTitle: "データが暗号化されていません",
     storeUnsealedMsg: "Windows が {app} の保存内容の暗号化を拒否したため、それ以降に書き込まれたものはすべて読み取れる状態でディスクに残っています。データが失われたわけではなく保存も続けられますが、データフォルダーを開ける人なら中身も読めてしまいます。",
-    storeUnsealedFix: "原因はほとんどの場合、Windows のユーザープロファイルまたはアカウントの破損です。それが修復されれば、次に保存が成功した時点で自動的にすべて暗号化し直されます。",
+    storeUnsealedFix: "原因はほとんどの場合、Windows のユーザープロファイルまたはアカウントの破損です。修復後に {app} を再起動すると、自動的にすべて暗号化し直されます。",
     storeUnsealedRow: "データが暗号化されずに保存されています",
     storeUnsealedRowNote: "このアカウントでは Windows の暗号化を利用できません。保存は引き続き行えますが、保存されたファイルはアクセスできる人なら誰でも読めます。",
     storeUnsealedAction: "設定する",

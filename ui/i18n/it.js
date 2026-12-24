@@ -1115,7 +1115,7 @@ export default {
     updConsentNo: "No",
     storeUnsealedTitle: "I tuoi dati non sono cifrati",
     storeUnsealedMsg: "Windows ha rifiutato di cifrare ciò che {app} salva, quindi tutto quello che è stato scritto da allora resta sul disco in chiaro. Non è andato perso nulla e il salvataggio continua a funzionare, ma chiunque possa aprire la cartella dei dati può leggerne il contenuto.",
-    storeUnsealedFix: "Quasi sempre la causa è un profilo o un account utente di Windows danneggiato. Una volta riparato, il primo salvataggio riuscito cifra di nuovo tutto da sé.",
+    storeUnsealedFix: "Quasi sempre la causa è un profilo o un account utente di Windows danneggiato. Una volta riparato, riavvia {app}: all'avvio cifra di nuovo tutto da sé.",
     storeUnsealedRow: "I dati vengono salvati senza cifratura",
     storeUnsealedRowNote: "La cifratura di Windows non è disponibile per questo account. Il salvataggio funziona ancora, ma i file archiviati sono leggibili da chiunque vi abbia accesso.",
     storeUnsealedAction: "Configura",

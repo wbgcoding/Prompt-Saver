@@ -1115,7 +1115,7 @@ export default {
     updConsentNo: "Nie",
     storeUnsealedTitle: "Twoje dane nie są zaszyfrowane",
     storeUnsealedMsg: "Windows odmówił zaszyfrowania tego, co zapisuje {app}, więc wszystko zapisane od tamtej chwili leży na dysku w czytelnej postaci. Nic nie przepadło i zapisywanie nadal działa, ale każdy, kto otworzy folder z danymi, może odczytać jego zawartość.",
-    storeUnsealedFix: "Prawie zawsze stoi za tym uszkodzony profil lub konto użytkownika Windows. Po jego naprawie pierwszy udany zapis sam zaszyfruje wszystko z powrotem.",
+    storeUnsealedFix: "Prawie zawsze stoi za tym uszkodzony profil lub konto użytkownika Windows. Po jego naprawie uruchom {app} ponownie: wszystko zostanie wtedy samo z powrotem zaszyfrowane.",
     storeUnsealedRow: "Dane są zapisywane bez szyfrowania",
     storeUnsealedRowNote: "Szyfrowanie Windows nie jest dostępne dla tego konta. Zapisywanie nadal działa, ale zapisane pliki może odczytać każdy, kto ma do nich dostęp.",
     storeUnsealedAction: "Skonfiguruj",

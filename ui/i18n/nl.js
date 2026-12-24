@@ -1115,7 +1115,7 @@ export default {
     updConsentNo: "Nee",
     storeUnsealedTitle: "Je gegevens zijn niet versleuteld",
     storeUnsealedMsg: "Windows weigerde te versleutelen wat {app} opslaat, dus alles wat sindsdien is weggeschreven staat leesbaar op de schijf. Er is niets verloren gegaan en opslaan werkt gewoon door, maar wie de gegevensmap kan openen, kan de inhoud ook lezen.",
-    storeUnsealedFix: "Bijna altijd zit er een beschadigd Windows-gebruikersprofiel of -account achter. Zodra dat hersteld is, versleutelt de eerstvolgende geslaagde opslag alles vanzelf weer.",
+    storeUnsealedFix: "Bijna altijd zit er een beschadigd Windows-gebruikersprofiel of -account achter. Start {app} opnieuw zodra dat hersteld is: dan wordt alles vanzelf weer versleuteld.",
     storeUnsealedRow: "Gegevens worden onversleuteld opgeslagen",
     storeUnsealedRowNote: "Windows-versleuteling is voor dit account niet beschikbaar. Opslaan werkt nog, maar de opgeslagen bestanden zijn leesbaar voor iedereen die erbij kan.",
     storeUnsealedAction: "Instellen",

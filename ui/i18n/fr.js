@@ -1011,7 +1011,7 @@ export default {
     updConsentNo: "Non",
     storeUnsealedTitle: "Vos données ne sont pas chiffrées",
     storeUnsealedMsg: "Windows n'a pas chiffré ce que {app} enregistre : tout ce qui a été écrit depuis se trouve donc sur le disque sous forme lisible. Rien n'a été perdu et l'enregistrement fonctionne toujours, mais toute personne pouvant ouvrir le dossier de données peut lire son contenu.",
-    storeUnsealedFix: "La cause est presque toujours un profil ou un compte utilisateur Windows endommagé. Une fois celui-ci réparé, le prochain enregistrement réussi chiffre de nouveau tout automatiquement.",
+    storeUnsealedFix: "La cause est presque toujours un profil ou un compte utilisateur Windows endommagé. Une fois celui-ci réparé, redémarrez {app} : tout est alors de nouveau chiffré automatiquement.",
     storeUnsealedRow: "Les données sont stockées sans chiffrement",
     storeUnsealedRowNote: "Le chiffrement Windows n'est pas disponible pour ce compte. L'enregistrement fonctionne toujours, mais les fichiers stockés peuvent être lus par toute personne qui y a accès.",
     storeUnsealedAction: "Configurer",

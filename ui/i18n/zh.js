@@ -1115,7 +1115,7 @@ export default {
     updConsentNo: "否",
     storeUnsealedTitle: "你的数据未加密",
     storeUnsealedMsg: "Windows 拒绝对 {app} 保存的内容加密，因此此后写入的所有内容都以可读形式存放在磁盘上。数据没有丢失，保存也照常进行，但任何能打开数据文件夹的人都能看到里面的内容。",
-    storeUnsealedFix: "这几乎都是 Windows 用户配置文件或账户损坏所致。修复之后，下一次成功保存会自动把所有内容重新加密。",
+    storeUnsealedFix: "这几乎都是 Windows 用户配置文件或账户损坏所致。修复之后，请重新启动 {app}：它会自动把所有内容重新加密。",
     storeUnsealedRow: "数据正在以未加密方式存储",
     storeUnsealedRowNote: "此账户无法使用 Windows 加密。保存仍然正常，但存放的文件任何有访问权限的人都能读取。",
     storeUnsealedAction: "设置",

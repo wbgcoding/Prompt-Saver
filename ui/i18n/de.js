@@ -1012,7 +1012,7 @@ export default {
     updConsentNo: "Nein",
     storeUnsealedTitle: "Deine Daten sind nicht verschlüsselt",
     storeUnsealedMsg: "Windows hat sich geweigert zu verschlüsseln, was {app} speichert. Alles seitdem Geschriebene liegt daher im Klartext auf der Festplatte. Verloren ist nichts und Speichern funktioniert weiter, aber wer den Datenordner öffnen kann, kann den Inhalt auch lesen.",
-    storeUnsealedFix: "Dahinter steckt fast immer ein beschädigtes Windows-Benutzerprofil oder -Konto. Ist das repariert, verschlüsselt der nächste erfolgreiche Speichervorgang wieder alles von selbst.",
+    storeUnsealedFix: "Dahinter steckt fast immer ein beschädigtes Windows-Benutzerprofil oder -Konto. Ist das repariert, starte {app} neu: Dabei wird alles von selbst wieder verschlüsselt.",
     storeUnsealedRow: "Daten werden unverschlüsselt gespeichert",
     storeUnsealedRowNote: "Die Windows-Verschlüsselung steht für dieses Konto nicht zur Verfügung. Speichern funktioniert weiter, aber die abgelegten Dateien kann jeder lesen, der Zugriff darauf hat.",
     storeUnsealedAction: "Einrichten",

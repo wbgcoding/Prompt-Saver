@@ -1012,7 +1012,7 @@ export default {
     updConsentNo: "No",
     storeUnsealedTitle: "Your data is not encrypted",
     storeUnsealedMsg: "Windows would not encrypt what {app} saves, so everything written since then sits on the disk in readable form. Nothing was lost and saving still works, but anyone who can open the data folder can read what is in it.",
-    storeUnsealedFix: "Behind this is almost always a damaged Windows user profile or account. Once that is repaired, the next save that succeeds encrypts everything again on its own.",
+    storeUnsealedFix: "Behind this is almost always a damaged Windows user profile or account. Once that is repaired, restart {app}: it then encrypts everything again on its own.",
     storeUnsealedRow: "Data is being stored unencrypted",
     storeUnsealedRowNote: "Windows encryption is unavailable for this account. Saving still works, but the stored files can be read by anyone with access to them.",
     storeUnsealedAction: "Set up",

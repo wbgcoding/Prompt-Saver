@@ -1115,7 +1115,7 @@ export default {
     updConsentNo: "Hayır",
     storeUnsealedTitle: "Verileriniz şifrelenmiyor",
     storeUnsealedMsg: "Windows, {app} uygulamasının kaydettiklerini şifrelemeyi reddetti; bu yüzden o andan sonra yazılan her şey diskte okunabilir durumda duruyor. Hiçbir şey kaybolmadı ve kaydetme çalışmaya devam ediyor, ancak veri klasörünü açabilen herkes içeriği de okuyabilir.",
-    storeUnsealedFix: "Bunun arkasında neredeyse her zaman bozuk bir Windows kullanıcı profili veya hesabı vardır. Sorun giderildiğinde, başarılı olan ilk kayıt her şeyi kendiliğinden yeniden şifreler.",
+    storeUnsealedFix: "Bunun arkasında neredeyse her zaman bozuk bir Windows kullanıcı profili veya hesabı vardır. Sorun giderildiğinde {app} uygulamasını yeniden başlat: her şey kendiliğinden yeniden şifrelenir.",
     storeUnsealedRow: "Veriler şifrelenmeden saklanıyor",
     storeUnsealedRowNote: "Bu hesapta Windows şifrelemesi kullanılamıyor. Kaydetme çalışmaya devam ediyor, ancak saklanan dosyaları erişimi olan herkes okuyabilir.",
     storeUnsealedAction: "Ayarla",

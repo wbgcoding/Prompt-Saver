@@ -1115,7 +1115,7 @@ export default {
     updConsentNo: "Não",
     storeUnsealedTitle: "Seus dados não estão criptografados",
     storeUnsealedMsg: "O Windows se recusou a criptografar o que o {app} salva, então tudo o que foi gravado desde então fica no disco em texto legível. Nada foi perdido e salvar continua funcionando, mas quem conseguir abrir a pasta de dados também consegue ler o conteúdo.",
-    storeUnsealedFix: "Quase sempre a causa é um perfil ou uma conta de usuário do Windows danificados. Depois de consertado, o próximo salvamento bem-sucedido criptografa tudo de novo sozinho.",
+    storeUnsealedFix: "Quase sempre a causa é um perfil ou uma conta de usuário do Windows danificados. Depois de consertado, reinicie o {app}: ao iniciar, ele criptografa tudo de novo sozinho.",
     storeUnsealedRow: "Os dados estão sendo salvos sem criptografia",
     storeUnsealedRowNote: "A criptografia do Windows não está disponível para esta conta. Salvar continua funcionando, mas os arquivos guardados podem ser lidos por qualquer pessoa com acesso a eles.",
     storeUnsealedAction: "Configurar",

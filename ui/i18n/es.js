@@ -1115,7 +1115,7 @@ export default {
     updConsentNo: "No",
     storeUnsealedTitle: "Tus datos no están cifrados",
     storeUnsealedMsg: "Windows se ha negado a cifrar lo que {app} guarda, así que todo lo escrito desde entonces queda en el disco en texto legible. No se ha perdido nada y guardar sigue funcionando, pero cualquiera que pueda abrir la carpeta de datos puede leer su contenido.",
-    storeUnsealedFix: "Casi siempre se debe a un perfil o una cuenta de usuario de Windows dañados. Una vez reparado, el siguiente guardado correcto vuelve a cifrarlo todo por sí solo.",
+    storeUnsealedFix: "Casi siempre se debe a un perfil o una cuenta de usuario de Windows dañados. Una vez reparado, reinicia {app}: al arrancar vuelve a cifrarlo todo por sí solo.",
     storeUnsealedRow: "Los datos se guardan sin cifrar",
     storeUnsealedRowNote: "El cifrado de Windows no está disponible para esta cuenta. Guardar sigue funcionando, pero los archivos guardados puede leerlos cualquiera que tenga acceso a ellos.",
     storeUnsealedAction: "Configurar",

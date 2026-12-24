@@ -1115,7 +1115,7 @@ export default {
     updConsentNo: "Nu",
     storeUnsealedTitle: "Datele tale nu sunt criptate",
     storeUnsealedMsg: "Windows a refuzat să cripteze ceea ce salvează {app}, așa că tot ce s-a scris de atunci rămâne pe disc în formă lizibilă. Nu s-a pierdut nimic și salvarea funcționează în continuare, dar oricine poate deschide folderul cu date îi poate citi și conținutul.",
-    storeUnsealedFix: "Aproape întotdeauna este vorba de un profil sau un cont de utilizator Windows deteriorat. După reparare, prima salvare reușită criptează totul la loc de la sine.",
+    storeUnsealedFix: "Aproape întotdeauna este vorba de un profil sau un cont de utilizator Windows deteriorat. După reparare, repornește {app}: la pornire, totul este criptat la loc de la sine.",
     storeUnsealedRow: "Datele sunt stocate necriptate",
     storeUnsealedRowNote: "Criptarea Windows nu este disponibilă pentru acest cont. Salvarea funcționează în continuare, dar fișierele stocate pot fi citite de oricine are acces la ele.",
     storeUnsealedAction: "Configurează",
