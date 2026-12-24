@@ -139,7 +139,7 @@ pub(super) fn keep_moved_spot(app: &AppHandle, id: &str, is_folder: bool, at: (i
 
 #[cfg(windows)]
 fn mouse_button_down() -> bool {
-    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
+    use ::windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
     // Physical buttons: with swapped buttons the main one is the right one.
     unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) < 0 || GetAsyncKeyState(VK_RBUTTON.0 as i32) < 0 }
 }
