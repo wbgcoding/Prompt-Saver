@@ -94,6 +94,27 @@ cases.push(async () => {
   }
 });
 
+// Screenshot editor: a picture that cannot be encoded says so, for bar actions and for Close.
+cases.push(async () => {
+  const text = read("snipEditorSession.js");
+  const told = [];
+  let ran = 0;
+  const sb = {
+    SE: { actions: { ocr() { ran++; } } }, ctx: { snipEditFinishTextIfOpen() {} },
+    errToast: (e) => told.push(e), snipCloseRun: null, snipCloseReplacing: false,
+    snipEditExportBlob: () => Promise.reject("too large"),
+    snipEditRequestCloseRun: () => Promise.reject("too large"),
+  };
+  vm.createContext(sb);
+  vm.runInContext(extractBlock(text, "function snipEditAction(name, ...extra) {"), sb);
+  vm.runInContext(extractBlock(text, "function snipEditRequestClose(opts) {"), sb);
+  await vm.runInContext('snipEditAction("ocr")', sb);
+  check("failed encode of a bar action", [told.length, ran], [1, 0]);
+  check("failed close keeps the editor open", await vm.runInContext("snipEditRequestClose()", sb), false);
+  check("failed close is told", told.length, 2);
+  check("failed close can be tried again", sb.snipCloseRun, null);
+});
+
 (async () => {
   for (const run of cases) await run();
   if (problems.length) {

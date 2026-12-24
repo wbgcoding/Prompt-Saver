@@ -228,7 +228,7 @@ export function initSnipSession(ctx) {
     const fn = SE.actions?.[name];
     if (!fn) return;
     ctx.snipEditFinishTextIfOpen();
-    return snipEditExportBlob().then((blob) => fn(blob, ...extra));
+    return snipEditExportBlob().then((blob) => fn(blob, ...extra), (err) => { errToast(err); });
   }
   // Closes the editor; with edits that are not in a file it asks Save / Don't save / Cancel first
   // (also when the close would save by itself). Resolves true when the editor closed, false when
@@ -248,7 +248,8 @@ export function initSnipSession(ctx) {
     }
     snipCloseReplacing = !!opts?.replacing;
     // Only the run that is still current may clear the state when it ends.
-    const run = snipEditRequestCloseRun(opts).finally(() => {
+    // A failed encode or save is told and keeps the editor open.
+    const run = snipEditRequestCloseRun(opts).catch((err) => { errToast(err); return false; }).finally(() => {
       if (snipCloseRun === run) { snipCloseRun = null; snipCloseReplacing = false; }
     });
     snipCloseRun = run;
