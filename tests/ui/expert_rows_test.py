@@ -628,7 +628,7 @@ def run(browser, tmp, name, probe, seed, size=(1280, 900), budget=60000, head=""
         .replace("</body>", probe + "</body>"),
         encoding="utf-8")
     proc = subprocess.run(
-        [browser, "--headless=new", "--disable-gpu", "--no-first-run",
+        [browser, "--headless=new", "--force-prefers-reduced-motion", "--disable-gpu", "--no-first-run",
          f"--user-data-dir={tmp / ('profile-' + name + '-' + str(_runs))}",
          "--allow-file-access-from-files",
          f"--window-size={size[0]},{size[1]}", f"--virtual-time-budget={budget}",

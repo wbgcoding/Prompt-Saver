@@ -17,6 +17,7 @@ import { adoptFfmpegButton, afterFlagWrite, afterValueWrite, dropdownRow, ffmpeg
 import { EXPERT_COLORS, ensureVoiceInfo, assignBannerFront, assignFfmpegAvailable, assignSyncStatusAsked, bannerFront, pathRow, syncBannerStack } from "./expertMenuLive.js";
 import { assignExpertOnlyChanged, assignExpertQuery, assignExpertTab, colorRow, expertCollapsedSet, expertOnlyChanged, expertQuery, expertShownChanged, expertTab, foreignHitRow, isRowChanged, keepChangedRow, paletteRow, queuePaletteSave, syncOnlyChangedChip, toggleExpertGroup } from "./expertMenuControls.js";
 import { dropPlace } from "./motion.js";
+import { pushContent, pushPages } from "./scenes.js";
 export let expertResetTimer = null;
 // the full width for its track, and anything with children must stay a full row so
 // its subtree reads as one block.
@@ -128,7 +129,10 @@ export function renderExpert() {
       b.type = "button";
       b.className = "expert-tab" + (i === expertTab ? " active" : "");
       b.textContent = t(tab.title);
-      b.addEventListener("click", () => { assignExpertTab(i); box.scrollTop = 0; renderExpert(); });
+      b.addEventListener("click", () => {
+        const dir = Math.sign(i - expertTab);
+        pushContent(box, dir, () => { assignExpertTab(i); box.scrollTop = 0; renderExpert(); }, { inside: true });
+      });
       bar.appendChild(b);
     });
     tabBar.appendChild(bar);
@@ -449,6 +453,12 @@ export function showSettingsPage(name) {
   const scroller = settingsEl.querySelector(":scope > .modal");
   if (was === "main" && name !== "main") mainPageTop = scroller?.scrollTop || 0;
   dropPlace(scroller);
+  const onScreen = scroller && !settingsEl.classList.contains("hidden");
+  const dir = onScreen ? Math.sign(SETTINGS_PAGES.indexOf(name) - SETTINGS_PAGES.indexOf(was)) : 0;
+  pushPages(scroller, $(`settings-${was}`), $(`settings-${name}`), dir, () => drawSettingsPage(name, was, scroller));
+}
+
+function drawSettingsPage(name, was, scroller) {
   $("settings-main").classList.toggle("hidden", name !== "main");
   $("settings-expert").classList.toggle("hidden", name !== "expert");
   $("settings-backup").classList.toggle("hidden", name !== "backup");

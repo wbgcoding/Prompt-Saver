@@ -1,6 +1,7 @@
 // Editor wiring: the modal's event handlers and the window drag and drop.
 import { $, autoGrow, errToast, flag, inputEl, invoke, libraryEl, listen, modal, modalState, PDF_EXT, saveBtn, t, toast } from "./core.js";
 import { unroll, unrollBox } from "./motion.js";
+import { folderFollows, folderLeaves, folderTakes } from "./dropFolder.js";
 import { ROTATE_MAX_ENTRIES } from "./copyDefaults.js";
 import { EXPERT_DROPDOWNS } from "./expertMenuRegistry.js";
 import { bindHotkeyField, setPromptHotkey } from "./hotkeys.js";
@@ -417,10 +418,19 @@ function dropTargetsField(e) {
   return !!e.target?.closest?.("input, textarea, [contenteditable]");
 }
 export function setupDragDrop() {
+  let bringsFile = false;
   const wv = window.__TAURI__?.webview?.getCurrentWebview?.();
   wv?.onDragDropEvent?.((e) => {
     const kind = e.payload?.type;
     document.body.classList.toggle("drag-over", kind === "enter" || kind === "over");
+    // The place comes in screen pixels, the page counts in its own.
+    const at = e.payload?.position;
+    const x = (at?.x || 0) / window.devicePixelRatio;
+    const y = (at?.y || 0) / window.devicePixelRatio;
+    if (kind === "enter") bringsFile = !!e.payload?.paths?.length;
+    if (kind === "leave") folderLeaves();
+    else if (kind === "drop" && e.payload?.paths?.length) folderTakes(x, y);
+    else if (bringsFile && at && kind !== "drop") folderFollows(x, y);
     if (kind === "drop") {
       document.body.classList.remove("drag-over");
       const path = e.payload?.paths?.[0];

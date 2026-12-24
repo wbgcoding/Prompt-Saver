@@ -737,3 +737,124 @@ button.tag-chip:hover { border-color: var(--accent); }
   .theme-var-hint { color: GrayText; }
   .theme-swatch { forced-color-adjust: none; border-color: CanvasText; }
 }
+
+/* ---- Large movements (scenes.js, dropFolder.js) ---- */
+/* The editor that grows out of its tile: the tile's sheet does the growing. */
+.overlay.from-tile {
+  opacity: 1;
+  transition: background-color var(--motion-panel) var(--ease-out), display var(--motion-panel) allow-discrete;
+}
+.overlay.from-tile.hidden { background-color: transparent; }
+.overlay.from-tile > .modal { transform: none; transition: none; }
+/* The run itself holds it visible until the sheet covers it. */
+.overlay.from-tile.hidden > .modal { opacity: 0; }
+@starting-style {
+  .overlay.from-tile:not(.hidden) { background-color: transparent; }
+}
+.tile-growth { position: fixed; inset: 0; z-index: 68; overflow: hidden; pointer-events: none; }
+.tile-growth-sheet { position: fixed; transform-origin: 0 0; }
+.tile-growth > .tile { position: fixed; inset: auto; transform: none; transition: none; }
+
+/* The old look fades off the window after a new theme; the window stays usable meanwhile. */
+::view-transition { pointer-events: none; }
+::view-transition-old(root) { animation-duration: var(--motion-panel); animation-timing-function: var(--ease-move); }
+
+/* The folder a dragged file goes into; --open runs from 0 to 1. */
+.drop-folder {
+  --open: 0;
+  position: fixed;
+  left: calc(50% - 72px);
+  top: calc(50% - 54px);
+  width: 144px;
+  height: 108px;
+  z-index: 91;
+  pointer-events: none;
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.28));
+  transition: opacity var(--motion-fast) var(--ease-out), scale var(--motion-fast) var(--ease-out);
+}
+@starting-style { .drop-folder { opacity: 0; scale: 0.9; } }
+.drop-folder.going { opacity: 0; scale: 0.94; transition-timing-function: var(--ease-in); }
+.drop-folder > i { position: absolute; display: block; }
+.drop-folder-back { inset: 12px 0 0; border-radius: 6px 14px 14px 14px; background: color-mix(in srgb, var(--accent) 68%, #000); }
+.drop-folder-back::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: -11px;
+  width: 60px;
+  height: 20px;
+  border-radius: 10px 12px 0 0;
+  background: inherit;
+}
+.drop-folder-paper {
+  left: 39px;
+  top: 14px;
+  width: 66px;
+  height: 80px;
+  border-radius: 7px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+  opacity: 0;
+}
+.drop-folder-front {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 74px;
+  border-radius: 11px 11px 14px 14px;
+  background: linear-gradient(color-mix(in srgb, var(--accent) 82%, #fff), var(--accent));
+  transform-origin: 50% 100%;
+  transform: perspective(360px) rotateX(calc(var(--open) * -48deg));
+  transition: transform var(--motion-fast) var(--ease-out);
+}
+
+/* The head of help and settings: roomy at the top of a page, compact once it scrolls, with a line
+   that shows how far the page is read. The scroller reaches --condense further up, under the
+   controls above it, and these move up by the same amount over the first pixels of the scroll:
+   nothing is laid out again. Without motion the head stays as it is. */
+#help, #settings { --condense: 0px; }
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    body:not(.noflag-animations) :is(#help, #settings) { --condense: 16px; }
+  }
+  :is(#help, #settings) > .modal { timeline-scope: --page; }
+  #help .help-body, #settings-main, #expert-flags { scroll-timeline: --page block; }
+  /* A page on its way out no longer speaks for the head. */
+  #settings-main[inert], [inert] > #expert-flags { scroll-timeline: none; }
+  /* These two pages scroll with the dialog itself. */
+  #settings:has(:is(#settings-backup, #settings-stats):not(.hidden)) > .modal { scroll-timeline: --page block; }
+  :is(#help, #settings) :is(.modal-head, .modal-head > *),
+  :is(#help, #settings) .modal-head::after,
+  #help .modal > :not(.help-body, .modal-head),
+  #settings-expert > :is(.expert-filter-row, #expert-tabs-bar) {
+    animation: head-rise linear both;
+    animation-timeline: --page;
+    animation-range: 0px var(--condense);
+  }
+  :is(#help, #settings) .modal-head > * { animation-name: head-hold; }
+  :is(#help, #settings) .modal-head > .modal-title { animation-name: head-title; }
+  :is(#help, #settings) .modal-head::after { animation-name: page-read; animation-range: 0% 100%; }
+  /* The sticky head of those two pages scrolls up by itself. */
+  #settings:has(:is(#settings-backup, #settings-stats):not(.hidden)) .modal-head { top: calc(-20px - var(--condense)); animation-name: none; }
+}
+@keyframes head-rise { to { translate: 0 calc(var(--condense) * -1); } }
+@keyframes head-hold { to { translate: 0 calc(var(--condense) * 0.375); } }
+@keyframes head-title { to { translate: 0 calc(var(--condense) * 0.375); scale: 0.8; } }
+@keyframes page-read { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+:is(#help, #settings) .modal-head { padding-top: 14px; padding-bottom: 10px; }
+:is(#help, #settings) .modal-title { font-size: 1.42857143rem; transform-origin: 0 50%; }
+:is(#help, #settings) .modal-head::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+#help .modal > :not(.help-body, .modal-head),
+#settings-expert > :is(.expert-filter-row, #expert-tabs-bar) { position: relative; z-index: 1; }
+#help .help-body, #settings-main, #expert-flags { margin-top: calc(var(--condense) * -1); padding-top: var(--condense); }
+#help .help-body::-webkit-scrollbar-track,
+#settings-main::-webkit-scrollbar-track,
+#expert-flags::-webkit-scrollbar-track { margin-top: var(--condense); }

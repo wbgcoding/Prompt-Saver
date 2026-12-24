@@ -32,10 +32,11 @@
   --danger: #dc2626;
   --shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
   --radius: 10px;
-  /* Motion: small controls move fast, panels and dialogs a little longer; ease-out enters,
-     ease-in leaves, ease-move travels. */
+  /* Motion: small controls move fast, panels and dialogs a little longer, a whole page longest;
+     ease-out enters, ease-in leaves, ease-move travels. */
   --motion-fast: 150ms;
   --motion-panel: 220ms;
+  --motion-page: 260ms;
   --ease-out: cubic-bezier(0, 0, 0.2, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
   --ease-move: cubic-bezier(0.4, 0, 0.2, 1);

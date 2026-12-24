@@ -372,7 +372,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if ts.replace(".", "", 1).isdigit():
                 # The Windows text size as the app hands it to a page (a root property).
                 head += f'<style>:root {{ --text-scale: {ts}; }}</style>\n'
-            head += '<style>*, *::before, *::after { transition: none !important; animation: none !important; }</style>\n'
+            head += '<style>*, *::before, *::after { transition: none !important; animation: none !important; } #help, #settings { --condense: 0px !important; }</style>\n'
             html = page.read_text(encoding="utf-8").replace("<script", head + "<script", 1)
             act = ACTS.get(q.get("act", ""), "")
             html = html.replace("</body>", f"<script type=module>{PRE}{act}</script></body>")

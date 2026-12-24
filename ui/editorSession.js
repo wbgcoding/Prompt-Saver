@@ -1,5 +1,7 @@
 // Editor session: opening, closing, saving and loading a prompt into the editor.
-import { $, assignModalState, autoGrow, closeColorPop, disarmButton, errToast, flag, inputEl, invoke, libraryEl, modal, modalState, PDF_EXT, prompts, saveBtn, t, toast } from "./core.js";
+import { $, assignModalState, autoGrow, closeColorPop, disarmButton, errToast, flag, gridEl, inputEl, invoke, libraryEl, modal, modalState, PDF_EXT, prompts, saveBtn, t, toast } from "./core.js";
+import { motionOn } from "./motion.js";
+import { growFrom, shrinkTo } from "./scenes.js";
 import { hasEmptyVarToken } from "./promptVars.js";
 import { normSize } from "./settingsPanel.js";
 import { closeTagSuggest, renderTagChips, resetTagQuickAdd } from "./tags.js";
@@ -25,6 +27,14 @@ import { rotationActive, rotationUiOn } from "./editorRotate.js";
 // of dropping it to document.body (a keyboard user's next Tab would restart from the top).
 export let modalOpener = null;
 export let modalSaving = false; // re-entry guard, a double-click/double-Enter must not fire two saves
+const dialogBox = () => modal.root.querySelector(":scope > .modal");
+
+// The prompt's tile, when nothing but the editor itself lies over the grid.
+function tileOnShow(id) {
+  if (document.querySelector(".overlay:not(.hidden):not(#modal)")) return null;
+  return gridEl.querySelector(`.cell > .tile[data-id="${CSS.escape(String(id))}"]`);
+}
+
 export function openModal({ mode, id, name = "", text = "", color = "", image = "", showImage = false, copyImage = false, filePath = "", pdfPage = 0, iconPath = "", caption = "", captionSize = 0, font = "", fontSize = 0, favorite = false, tags = [], notes = "", hotkey = "", hotkeyPaste = "", variants = [], rotateMode = "", rotateAuto = false, secret = false, draftless = false, locked = false, title, targetCell, fromComposer = false }) {
   bumpModalSession();
   dropLateVoice(modal.text);
@@ -80,11 +90,14 @@ export function openModal({ mode, id, name = "", text = "", color = "", image = 
   renderPromptHotkey();
   // Show the dialog before wiring the preview so the <video>/<img> decode and
   // lay out in a visible context (a hidden element never renders a first frame).
+  const tile = mode === "edit" ? tileOnShow(id) : null;
+  modal.root.classList.toggle("from-tile", !!tile && motionOn());
   modal.root.classList.remove("hidden");
   syncModalImageUi(mode, true);
   assignModalInitial(modalSnapshot());
   armDraftAutosave();
   if (secret) discardEditorDraft();
+  growFrom(tile, dialogBox());
   focusOnOpen(mode);
 }
 
@@ -118,6 +131,7 @@ export function closeModal() {
   closeColorPop();
   closeColorDotPop();
   closeTagSuggest();
+  shrinkTo(modalState?.mode === "edit" ? tileOnShow(modalState.id) : null, dialogBox());
   modal.root.classList.add("hidden");
   bumpModalSession(); // a late reply for the closed editor must not write into it
   // Removing the attribute alone neither stops the playback nor releases the file.

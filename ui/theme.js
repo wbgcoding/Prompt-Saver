@@ -9,6 +9,7 @@ import { confirmDialog } from "./dialog.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { deriveTheme, readableTokens } from "./themeDerive.js";
 import { shake } from "./motion.js";
+import { crossfade, fadePending, settleFade } from "./scenes.js";
 
 // ---- Helpers ----
 // Custom themes: the colour tokens of the `:root` block in main.css that a
@@ -33,12 +34,25 @@ export function activeThemeVars() {
 
 // `theme` is always a built-in key (a custom theme resolves to its base first);
 // `vars` are the colour tokens layered on top as inline styles.
+let shownTheme = null;
 export function applyTheme(theme, vars) {
+  const colors = vars ?? activeThemeVars();
+  const key = JSON.stringify([theme || "", colors || {}]);
+  const first = shownTheme === null;
+  // The backend answers the switch and announces it too: the second call must not cut the fade.
+  if (key === shownTheme && fadePending()) return;
+  const same = key === shownTheme;
+  shownTheme = key;
+  if (first || same) setTheme(theme, colors);
+  else crossfade(() => setTheme(theme, colors));
+}
+
+function setTheme(theme, vars) {
   if (theme) document.documentElement.setAttribute("data-theme", theme);
   // Lets a native control we do not style ourselves: the video element's own
   // three-dot menu: follow dark/light instead of always drawing light.
   document.documentElement.style.colorScheme = themeColorScheme(theme);
-  applyThemeVars(vars ?? activeThemeVars());
+  applyThemeVars(vars);
 }
 
 // Tokens that carry text, with the stored colours that move each. They are never stored: a
@@ -54,6 +68,7 @@ const TEXT_TOKENS = {
 // Inline overrides are the whole custom-theme mechanism, so always clear the full
 // set first: switching to a built-in theme must leave nothing behind.
 export function applyThemeVars(vars) {
+  settleFade(); // a switch still waiting for its frame must not paint over this
   const style = document.documentElement.style;
   for (const key of THEME_VARS) style.removeProperty(`--${key}`);
   style.removeProperty("--shadow");

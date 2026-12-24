@@ -143,6 +143,7 @@ LICENSES_PROBE = """
   const errs = [];
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   try {
+    await window.__CAPTURE_READY__; // a click before the page is wired goes nowhere
     document.getElementById('gear').click();
     await sleep(150);
     document.getElementById('about-btn').click();

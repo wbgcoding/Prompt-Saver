@@ -1,5 +1,6 @@
 // View tabs, the view modal, the grid-size number popup and the examples banner.
 import { $, assignPrompts, assignSettings, cellKey, clampGrid, disarmButton, drag, DRAG_THRESHOLD, errToast, flag, gridEl, gridSelected, inkShadow, invoke, journalThumbCache, libraryEl, libThumbCache, openColorPop, MORE_ICON, PLUS_ICON, prompts, pruneThumbCache, readableInk, settings, syncEdgeFade, t, TB_CHECK, toast, txt, undoToast, val, viewsEl } from "./core.js";
+import { pushContent } from "./scenes.js";
 import { placePopover, placePopoverAt } from "./popover.js";
 import { EXAMPLE_IMAGE_DATA_URL } from "./exampleAssets.js";
 import { buildTile, fitAllTiles, pruneVideoCache } from "./tiles.js";
@@ -407,6 +408,8 @@ function fitViewTabs(tabs, add) {
 }
 
 export async function switchToView(id) {
+  const order = viewOrder().map((v) => v.id);
+  const steps = order.indexOf(id) - order.indexOf(settings.active_view);
   // A get_state answer still on its way predates this switch: it must not put the old active
   // view back over the settings set_active_view returns.
   renderGridSeq++;
@@ -417,7 +420,8 @@ export async function switchToView(id) {
     return;
   }
   if (gridSelected.size) clearGridSelection(); // a selection belongs to what's on screen
-  await renderGrid(true); // prompts unchanged, settings already fresh
+  // Prompts unchanged, settings already fresh.
+  await pushContent(gridEl, Math.sign(steps), () => renderGrid(true), { also: [$("grid-empty")] });
 }
 
 export function viewTabEl(v) {

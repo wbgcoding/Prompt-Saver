@@ -2,6 +2,7 @@
 import { HELP_CONTENT } from "./help.js";
 import { $, debounced, LANG, rememberOpener, t, txt } from "./core.js";
 import { glide, holdPlace, unrollBox } from "./motion.js";
+import { pushContent } from "./scenes.js";
 import { HELP_SKETCHES } from "./helpSketches.js";
 
 // In-app documentation. EN + DE only (ui/help.js): every other language
@@ -134,7 +135,10 @@ export function renderHelp() {
       b.type = "button";
       b.className = "expert-tab" + (i === helpTab ? " active" : "");
       b.textContent = helpSectionLabel(id);
-      b.addEventListener("click", () => { helpTab = i; box.scrollTop = 0; renderHelp(); });
+      b.addEventListener("click", () => {
+        const dir = Math.sign(i - helpTab);
+        pushContent(box, dir, () => { helpTab = i; box.scrollTop = 0; renderHelp(); }, { inside: true });
+      });
       bar.appendChild(b);
     });
     tabBar.appendChild(bar);

@@ -9,6 +9,9 @@
 - **Easier to read in every color theme**: text on buttons, links, warnings and the favorite star now stands out clearly from its background, also with your own theme colors.
 - **One name per feature**: labels, messages and the help now call each feature by the same word everywhere, for example "Voice input", "Text recognition" and "Color picker".
 - **Smooth motion**: menus, dialogs, lists and tabs open, close and move smoothly instead of jumping, a shown password unrolls across its field, a refused entry shakes once, and the statistics charts draw themselves. The "Animations" setting turns this off.
+- **Movement that shows the way**: views and settings pages push each other aside, a tile grows into its editor and goes back to its place, a new color theme fades in, and the tiles rise one after the other when the app starts.
+- **More room to read**: the header of the help and the settings shrinks as you scroll and shows how far down the page you are.
+- **Dropping files**: a folder opens as you drag a file closer and takes it in.
 - **Tidier windows**: the backup manager puts each button beside its text and shows long explanations as tooltips, and tooltips that only repeated a label are gone.
 
 ### Fixed
@@ -23,7 +26,7 @@
 - **Recordings**: the automatic cleanup no longer deletes recordings while the database or settings cannot be read, and a custom retention deletes nothing before a number is entered.
 - **Undoing a deleted view** also brings back its folders with their names, colors and contents.
 - **Moving or removing a prompt from a view** also works when it lies in a folder.
-- **Floating buttons** keep their place when windows are minimized or a screen is disconnected, and editing states of files on an unplugged drive are kept.
+- **Floating buttons** keep their place when windows are minimized, a screen is disconnected or settings are saved right after a move, and editing states of files on an unplugged drive are kept.
 - **Restoring an older version** asks first when the editor holds unsaved changes, and "Advanced options" stays open.
 - **Pasting from Word or Excel** into the composer inserts the text instead of a picture of it.
 - **Cancelling an update** really stops the download, and the app neither installs it nor closes.

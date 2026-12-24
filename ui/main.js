@@ -6,6 +6,7 @@ import { confirmDialog, infoDialog, dismissConfirm, initDialogs } from "./dialog
 import { assignVarsWindowPending, varsWindowPending } from "./promptVars.js";
 import { $, applyBrand, appVersion, assignAppVersion, autoGrow, closeColorPop, colorPop, ctxEl, demoActive, errToast, flag, gridEl, hideRestoringFocus, ICON_WARN, inputEl, invoke, LANG, libraryEl, listen, modal, prompts, setStatusText, settings, settingsEl, stateFlag, t, toast, wireColorPop } from "./core.js";
 import { glide } from "./motion.js";
+import { prepareRise } from "./scenes.js";
 import { assignTabDragBlockClick, bindViews, closeMiniMenu, closeViewModal, miniMenu, renderGrid, seedExamplesIfNeeded, switchToView, updateExamplesBanner, viewModal, viewOrder, wireNumPop, wireViews } from "./views.js";
 import { bindCopyFlow, onPromptHotkey, wireCopyFlow } from "./copyFlow.js";
 import { applyMissingFiles, buildTile, fitAllTiles, fitCache, pollMissingFiles, wireTiles } from "./tiles.js";
@@ -462,6 +463,14 @@ function bind() {
 
 wireTour();
 
+// A start into the tray shows no window: the tiles stand in their places at once and rise when
+// the window is first brought up.
+function startRise(rise, shown = true) {
+  if (shown && !document.hidden) { rise(); return; }
+  rise(false);
+  document.addEventListener("visibilitychange", () => prepareRise(gridEl)(), { once: true });
+}
+
 // The store stopped being sealed: told once per session, because it is a state,
 // not an event stream: every following save fails the same way and a second dialog
 // would only be in the way. The permanent record lives in the settings dialog's
@@ -646,10 +655,13 @@ async function init() {
     const reveal = () => {
       if (revealed) return;
       revealed = true;
+      // The loaded prompts rise into place once per start, as soon as the window can be seen.
+      const rise = prepareRise(gridEl);
       // Ask about adopting an installed store only once the themed window is up.
       // The first-run tour comes right after, but only if that offer (the one
       // other dialog that can fire this early) did not itself appear this launch.
-      invoke("show_main_window").catch(() => {}).finally(async () => {
+      invoke("show_main_window").catch(() => {}).then(async (shown) => {
+        startRise(rise, shown !== false);
         // An image a cold `edit-image` start left for this window (not awaited: it is a dialog of its own).
         requestEditImage();
         await runGuarded(offerTakeover);
@@ -661,7 +673,10 @@ async function init() {
         // launch, which would invalidate tile references a user could already be
         // interacting with.
         const seeded = await runGuarded(seedExamplesIfNeeded);
-        if (seeded && seeded.length) await runGuarded(() => renderGrid());
+        if (seeded && seeded.length) {
+          await runGuarded(() => renderGrid());
+          startRise(prepareRise(gridEl));
+        }
         // Ahead of the tour: an unencrypted store is the more urgent of the two,
         // and the tour is retried next launch (tourSeen is only written by it).
         const sealWarned = await runGuarded(warnStoreUnsealed);

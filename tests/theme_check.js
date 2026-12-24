@@ -55,6 +55,9 @@ async function main() {
     getAttribute(k) { return k in root.attrs ? root.attrs[k] : null; },
   };
   let palette = null;
+  let fades = 0;
+  let held = null;
+  let holdFade = false;
   const derive = await import(pathToFileURL(path.join(uiDir, "themeDerive.js")).href);
   // What the page resolves to when a theme leaves a colour to its base.
   const baseColors = { "--bg": "#f7f7f8", "--surface": "#ffffff", "--surface-2": "#f0f0f2", "--border": "#e3e3e7", "--accent": "#2563eb", "--accent-fg": "#ffffff", "--danger": "#dc2626" };
@@ -67,6 +70,10 @@ async function main() {
     themeColorScheme: shared.themeColorScheme,
     document: { documentElement: root },
     assignCOLORS: (v) => { palette = v; },
+    // The fade holds the change back until its frame; the test lets it go by hand.
+    crossfade: (change) => { fades++; held = change; if (!holdFade) sb.settleFade(); },
+    fadePending: () => !!held,
+    settleFade: () => { const run = held; held = null; run?.(); },
   };
   vm.createContext(sb);
   vm.runInContext(
@@ -236,6 +243,17 @@ async function main() {
   api.applyTheme("", {});
   check("applyTheme with no theme leaves the attribute", root.attrs["data-theme"], "keep");
   check("applyTheme with no theme falls to the light scheme", root.style.colorScheme, "light");
+  api.applyTheme("dark", {});
+  fades = 0;
+  api.applyTheme("dark", {});
+  check("the theme on screen does not fade again", fades, 0);
+  holdFade = true;
+  api.applyTheme("ocean", {});
+  api.applyTheme("ocean", {});
+  check("the same switch told twice is one fade", [fades, root.attrs["data-theme"]], [1, "dark"]);
+  api.applyThemeVars({ accent: "#ff0000" });
+  check("a preview comes after a switch still waiting", [root.attrs["data-theme"], props.get("--accent")], ["ocean", "#ff0000"]);
+  holdFade = false;
 
   // ---- loadPalette
   const good = api.DEFAULT_COLORS.slice(1).map((c) => c.toUpperCase());

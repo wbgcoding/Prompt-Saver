@@ -29,7 +29,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from smoke import boots, capture_tools, composer, copy_history, dictation, findings, logic, logic_focus, main_walk, manager_view, pill_update, side_windows, tile_patch, video, video_edit, voice_boot, whisper
+from smoke import boots, capture_tools, composer, copy_history, dictation, findings, logic, logic_focus, main_walk, manager_view, pill_update, scenes, side_windows, tile_patch, video, video_edit, voice_boot, whisper
 from smoke.harness import REPO, HERE, CHROME_CANDIDATES, install_manifest_recorder
 
 # Run order: the single boots come before the video expert boot, the generated findings last.
@@ -52,6 +52,7 @@ SUITES = (
     ("voice_boot", voice_boot.run),
     ("pill_update", pill_update.run),
     ("tile_patch", tile_patch.run),
+    ("scenes", scenes.run),
 )
 
 # Ids reused before probes had to be unique. New probes take a fresh id.
