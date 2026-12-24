@@ -751,13 +751,15 @@ export function closeViewModal() {
 // one) rather than writing the View struct back whole, so members and layouts stay in
 // lockstep. The per-size layout arrangement is not restored, only membership and the current
 // grid size: the members reflow into free cells, as a resize would.
-export async function restoreDeletedView(deleted, reactivateId) {
+export async function restoreDeletedView(deleted, reactivateId, folders = []) {
   // The view may exist after only some of the steps ran, so the tab bar and the grid are
   // redrawn whatever happens (a thrown step still reaches the undo handler's error toast).
   try {
     assignSettings(await invoke("add_view", { name: deleted.name, color: deleted.color || "" }));
     const newId = settings.active_view;
     assignSettings(await invoke("set_view_grid", { id: newId, cols: deleted.cols, rows: deleted.rows }));
+    // Before the members: a folder member must never be seated as a tile of its own.
+    await restoreViewFolders(folders, newId, deleted.cols, deleted.rows);
     if (deleted.members && deleted.members.length) {
       const addAll = async () => assignSettings(await invoke("batch_prompts", { ids: deleted.members, action: "addView", color: null, favorite: null, viewId: newId }));
       try {
@@ -785,6 +787,32 @@ export async function restoreDeletedView(deleted, reactivateId) {
     renderViews();
     await renderGrid(true);
     if (!libraryEl.classList.contains("hidden")) renderLibrary();
+  }
+}
+
+// The grid folders of a deleted view, created anew under the rebuilt one. A cell outside the grid
+// (a folder keeps one across resizes) moves to the first cell no other restored folder holds. A
+// folder the backend refuses is reported and does not stop the rest.
+async function restoreViewFolders(folders, viewId, cols, rows) {
+  const inGrid = ([c, r]) => c < cols && r < rows;
+  const taken = new Set(folders.filter((f) => inGrid(f.cell)).map((f) => f.cell.join()));
+  const known = new Set(prompts.map((p) => p.id));
+  for (const f of folders) {
+    const members = f.members.filter((id) => known.has(id));
+    if (members.length < 2) continue; // a folder needs two prompts
+    let cell = f.cell;
+    if (!inGrid(cell)) {
+      for (let i = 0; i < cols * rows; i++) {
+        const free = [i % cols, Math.floor(i / cols)];
+        if (!taken.has(free.join())) { cell = free; break; }
+      }
+      taken.add(cell.join());
+    }
+    try {
+      assignSettings(await invoke("save_tile_folder", { id: "", name: f.name, color: f.color, viewId, cell, members }));
+    } catch (err) {
+      errToast(err);
+    }
   }
 }
 
@@ -902,6 +930,8 @@ export function bindViews() {
       const deleted = settings.views.find((v) => v.id === viewModalId);
       const wasActive = settings.active_view === viewModalId;
       const prevActive = settings.active_view;
+      // The delete drops the view's grid folders with it, so the undo needs its own copy.
+      const folders = (settings.tile_folders || []).filter((f) => f.view_id === viewModalId);
       try {
         assignSettings(await invoke("delete_view", { id: viewModalId }));
       } catch (err) {
@@ -912,7 +942,7 @@ export function bindViews() {
       renderViews();
       await renderGrid(true);
       if (deleted) {
-        undoToast(t("viewDeletedToast").replace("{name}", () => deleted.name), () => restoreDeletedView(deleted, wasActive ? null : prevActive));
+        undoToast(t("viewDeletedToast").replace("{name}", () => deleted.name), () => restoreDeletedView(deleted, wasActive ? null : prevActive, folders));
       }
     } finally {
       viewDeleting = false;

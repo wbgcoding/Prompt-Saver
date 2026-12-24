@@ -289,6 +289,58 @@ async function checkAlreadyGoneIsDone() {
 }
 
 // ---- 154: a second click on the view delete is ignored while the first runs
+async function checkViewDeleteUndoFolders() {
+  const src = read("views.js");
+  const folder = { id: "tf1", name: "Mails", color: "#aa3300", view_id: "v1", cell: [1, 0], members: ["a", "b"] };
+  const far = { id: "tf2", name: "Far", color: "", view_id: "v1", cell: [7, 7], members: ["c", "d"] };
+  const other = { id: "tf3", name: "Other", color: "", view_id: "v2", cell: [0, 0], members: ["e", "f"] };
+  const state = {
+    active_view: "v1",
+    views: [{ id: "v1", name: "V", color: "", cols: 3, rows: 2, members: ["a", "b", "c", "d"] }, { id: "v2", name: "W", cols: 3, rows: 2, members: [] }],
+    tile_folders: [folder, far, other],
+  };
+  const answer = () => JSON.parse(JSON.stringify(state));
+  const calls = [];
+  let handler = null;
+  let undo = null;
+  const sandbox = {
+    viewModal: { delete: { addEventListener: (_, fn) => { handler = fn; } } },
+    prompts: ["a", "b", "c", "d", "e", "f"].map((id) => ({ id })),
+    settings: answer(), viewModalId: "v1", libraryEl: { classList: { contains: () => true } },
+    closeViewModal() {}, renderViews() {}, renderGrid: async () => {}, renderLibrary() {}, errToast() {}, batchErrorToast() {},
+    undoToast(_, fn) { undo = fn; }, t: (k) => k, val: () => 8,
+    assignSettings(v) { sandbox.settings = v; },
+    invoke: async (cmd, a) => {
+      calls.push(cmd);
+      if (cmd === "delete_view") {
+        state.views = state.views.filter((v) => v.id !== a.id);
+        state.tile_folders = state.tile_folders.filter((f) => f.view_id !== a.id);
+        state.active_view = "v2";
+      } else if (cmd === "add_view") {
+        state.views.push({ id: "v3", name: a.name, color: a.color, cols: 5, rows: 4, members: [] });
+        state.active_view = "v3";
+      } else if (cmd === "save_tile_folder") {
+        state.tile_folders.push({ id: `new${calls.length}`, name: a.name, color: a.color, view_id: a.viewId, cell: a.cell, members: a.members });
+      } else if (cmd === "batch_prompts") {
+        state.views.find((v) => v.id === a.viewId).members = a.ids;
+      }
+      return answer();
+    },
+  };
+  vm.createContext(sandbox);
+  const helper = src.includes("async function restoreViewFolders(")
+    ? extractBlock(src, "async function restoreViewFolders(") : "";
+  vm.runInContext(`let viewDeleting = false;\n${helper}\n${stripExport(extractBlock(src, "export async function restoreDeletedView("))}\n`
+    + `${extractBlock(src, 'viewModal.delete.addEventListener("click", async () => {')});`, sandbox);
+  await handler();
+  await undo();
+  const back = state.tile_folders.filter((f) => f.view_id === "v3").map((f) => [f.name, f.color, f.cell, f.members]);
+  check(JSON.stringify(back) === JSON.stringify([["Mails", "#aa3300", [1, 0], ["a", "b"]], ["Far", "", [0, 0], ["c", "d"]]]),
+    `undo of a deleted view brings its grid folders back (got ${JSON.stringify(back)})`);
+  check(calls.indexOf("save_tile_folder") >= 0 && calls.indexOf("save_tile_folder") < calls.indexOf("batch_prompts"),
+    `folders are recreated before the members are added (got ${calls.join(",")})`);
+}
+
 async function checkViewDeleteOnce() {
   const viewsSrc = read("views.js");
   let handler = null, calls = 0;
@@ -364,6 +416,7 @@ async function main() {
   checkKeepPlace();
   await checkBusyClipboard();
   await checkViewDeleteOnce();
+  await checkViewDeleteUndoFolders();
   await checkOpenParallel();
   await checkBatchBar();
   await checkSelectAllPartial();
