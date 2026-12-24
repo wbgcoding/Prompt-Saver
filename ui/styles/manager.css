@@ -216,6 +216,8 @@ body.mm-body {
   flex: 0 0 auto;
 }
 .mm-sel { font-size: 0.85714286rem; color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Where the row wraps, the last button stays on the right. */
+#mm-del { margin-left: auto; }
 .mm-footer button:disabled { opacity: 0.5; cursor: default; }
 .mm-danger:hover:not(:disabled) { border-color: var(--danger); color: var(--danger-text); }
 
