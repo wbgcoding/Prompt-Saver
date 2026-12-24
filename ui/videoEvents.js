@@ -123,6 +123,9 @@ listen("video-editor-load", async (e) => {
       stopEditStateAutosave();
       if (VE.src) await invoke("discard_edit_state", { kind: "video", target: VE.src }).catch(() => {});
     }
+  } else if (VE.dirty) {
+    // Every edit was undone: drops the draft an earlier autosave tick stored.
+    await saveEditStateNow();
   }
   loadRecording(path, originDir, overlayPath);
   ack("accepted");

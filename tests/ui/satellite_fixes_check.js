@@ -78,6 +78,42 @@ later(async () => {
   check(sb.VE.src === "C.mp4", "the last confirmed request is the one that ends up loaded");
 });
 
+// Video editor source switch: what the opener is answered, and what happens to the old draft.
+later(async () => {
+  const src = readVideo();
+  const drive = async (payload, state, choice) => {
+    let handler = null;
+    const seen = { acks: [], loads: [], panels: [], cameras: [], saves: 0 };
+    const sb = {
+      listen: (name, fn) => { if (name === "video-editor-load") handler = fn; },
+      VE: Object.assign({ src: "A.mp4", ops: [], dirty: false, dur: 1000, w: 640, loadGen: 1 }, state),
+      stopEditStateAutosave: () => {},
+      saveEditStateNow: async () => { seen.saves += 1; },
+      askUnsavedEdits: async () => choice,
+      showPanel: (id) => seen.panels.push(id),
+      addAlignedCameraOverlay: (p) => seen.cameras.push(p),
+      invoke: async (cmd, args) => { if (cmd === "video_editor_load_ack") seen.acks.push(args.state); },
+      loadRecording: (p) => seen.loads.push(p),
+    };
+    run(extractBlock(src, 'listen("video-editor-load", async (e)') + ");", sb);
+    await handler({ payload: Object.assign({ request_id: 7 }, payload) });
+    return seen;
+  };
+  const edited = { ops: [1], dirty: true };
+  const stay = await drive({ path: "B.mp4" }, edited, "stay");
+  check(stay.acks.join() === "asking,refused" && !stay.loads.length, `switch, stay: ${JSON.stringify(stay)}`);
+  const exp = await drive({ path: "B.mp4" }, edited, "export");
+  check(exp.acks.join() === "asking,refused" && !exp.loads.length && exp.panels.join() === "ve-panel-export", `switch, export: ${JSON.stringify(exp)}`);
+  const none = await drive({ path: "" }, {}, "stay");
+  check(none.acks.join() === "refused" && !none.loads.length, `switch, empty path: ${JSON.stringify(none)}`);
+  const same = await drive({ path: "A.mp4", overlay_path: "cam.mp4" }, {}, "stay");
+  check(same.acks.join() === "accepted" && !same.loads.length && same.cameras.join() === "cam.mp4", `switch, same recording: ${JSON.stringify(same)}`);
+  const undone = await drive({ path: "B.mp4" }, { ops: [], dirty: true }, "stay");
+  check(undone.saves === 1 && undone.acks.join() === "accepted" && undone.loads.join() === "B.mp4", `switch with every edit undone drops the old draft: ${JSON.stringify(undone)}`);
+  const clean = await drive({ path: "B.mp4" }, {}, "stay");
+  check(clean.saves === 0 && clean.loads.join() === "B.mp4", `switch from an untouched recording: ${JSON.stringify(clean)}`);
+});
+
 // Overlay "Change file": the commit after the picker/probe is skipped when the overlay was removed
 // or another recording was loaded meanwhile.
 section(() => {
