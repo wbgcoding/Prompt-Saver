@@ -558,7 +558,7 @@ export default {
     mmSortSmallest: "Kleinste eerst",
     mmSortLongest: "Langste eerst",
     mmSortShortest: "Kortste eerst",
-    mmSortName: "Naam (A tot Z)",
+    mmSortName: "Naam (A-Z)",
     mmFilterFormat: "Indeling",
     mmFilterAge: "Ouderdom",
     mmFilterSize: "Grootte",

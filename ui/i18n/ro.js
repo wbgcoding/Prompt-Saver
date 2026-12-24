@@ -558,7 +558,7 @@ export default {
     mmSortSmallest: "Cele mai mici",
     mmSortLongest: "Cele mai lungi",
     mmSortShortest: "Cele mai scurte",
-    mmSortName: "Nume (de la A la Z)",
+    mmSortName: "Nume (A-Z)",
     mmFilterFormat: "Format",
     mmFilterAge: "Vechime",
     mmFilterSize: "Dimensiune",

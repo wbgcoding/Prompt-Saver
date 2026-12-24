@@ -558,7 +558,7 @@ export default {
     mmSortSmallest: "小さい順",
     mmSortLongest: "長い順",
     mmSortShortest: "短い順",
-    mmSortName: "名前（A から Z）",
+    mmSortName: "名前 (A-Z)",
     mmFilterFormat: "形式",
     mmFilterAge: "経過日数",
     mmFilterSize: "サイズ",

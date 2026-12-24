@@ -570,7 +570,7 @@ export default {
     mmSortSmallest: "Najmniejsze",
     mmSortLongest: "Najdłuższe",
     mmSortShortest: "Najkrótsze",
-    mmSortName: "Nazwa (od A do Z)",
+    mmSortName: "Nazwa (A-Z)",
     mmFilterFormat: "Format",
     mmFilterAge: "Data",
     mmFilterSize: "Rozmiar",

@@ -558,7 +558,7 @@ export default {
     mmSortSmallest: "Önce en küçük",
     mmSortLongest: "Önce en uzun",
     mmSortShortest: "Önce en kısa",
-    mmSortName: "Ad (A’dan Z’ye)",
+    mmSortName: "Ad (A-Z)",
     mmFilterFormat: "Biçim",
     mmFilterAge: "Yaş",
     mmFilterSize: "Boyut",

@@ -558,7 +558,7 @@ export default {
     mmSortSmallest: "最小优先",
     mmSortLongest: "最长优先",
     mmSortShortest: "最短优先",
-    mmSortName: "名称（A 到 Z）",
+    mmSortName: "名称 (A-Z)",
     mmFilterFormat: "格式",
     mmFilterAge: "时间",
     mmFilterSize: "大小",

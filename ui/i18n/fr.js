@@ -535,7 +535,7 @@ export default {
     mmSortSmallest: "Plus petits",
     mmSortLongest: "Plus longs",
     mmSortShortest: "Plus courts",
-    mmSortName: "Nom (A à Z)",
+    mmSortName: "Nom (A-Z)",
     mmFilterFormat: "Format",
     mmFilterAge: "Ancienneté",
     mmFilterSize: "Taille",
