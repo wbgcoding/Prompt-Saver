@@ -33,14 +33,13 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
     // is read off the just-loaded `store`; the folder walk itself runs off the setup thread (the
     // recording folder may be a slow share). The read-only guard sits inside the sweep.
     {
-        let referenced = orphan_referenced_set(&store);
-        let retention_age = recording_retention_age(&store.settings);
+        let plan = RecordingSweepPlan::of(&store).hold_back_if(SETTINGS_LOCKED.load(Ordering::Relaxed));
         let staging = data_dir(&handle).join("recordings");
         let rescue_to = recording_dir(&store.settings.ui_texts.get("recordingDir").cloned().unwrap_or_default());
         let h = handle.clone();
         STARTUP_SWEEP_RUNNING.store(true, Ordering::SeqCst);
         std::thread::spawn(move || {
-            let (count, bytes) = sweep_stale_recordings(&h, &referenced, recording_broken_grace(), retention_age);
+            let (count, bytes) = sweep_stale_recordings(&h, &plan, recording_broken_grace());
             if count > 0 {
                 append_crash_log(&format!("startup recording sweep: removed {count} file(s), {bytes} bytes"));
                 *PENDING_SWEEP_NOTICE.lock().unwrap_or_else(|e| e.into_inner()) = Some((count, bytes));

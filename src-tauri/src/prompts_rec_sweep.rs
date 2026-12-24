@@ -56,16 +56,15 @@ pub(crate) fn recording_is_broken(path: &std::path::Path) -> bool {
 // qualify. Runs once at startup.
 pub(crate) fn sweep_stale_recordings(
     app: &AppHandle,
-    referenced: &std::collections::HashSet<String>,
+    plan: &RecordingSweepPlan,
     broken_grace: Duration,
-    retention_age: Option<Duration>,
 ) -> (u32, u64) {
     // A read-only instance judges "unreferenced" against a store that may be stale and must not
     // delete files in the folder another machine owns.
-    if data_dir_write_blocked_quiet() {
+    if data_dir_write_blocked_quiet() || plan.held_back {
         return (0, 0);
     }
-    sweep_stale_recordings_in(&data_dir(app).join("recordings"), referenced, &[], broken_grace, retention_age)
+    sweep_stale_recordings_in(&data_dir(app).join("recordings"), &plan.referenced, &[], broken_grace, plan.retention)
 }
 
 // Split out from sweep_stale_recordings so it is testable against a plain tempdir. Three
@@ -179,7 +178,7 @@ pub(crate) fn sweep_recordings_now_result(app: &AppHandle) -> (u32, u64) {
     }
     let Some(state) = app.try_state::<Db>() else { return (0, 0) };
     // Read under the lock, swept without it: the file work can be slow on a share.
-    let plan = RecordingSweepPlan::of(&lock(&state));
+    let plan = RecordingSweepPlan::of(&lock(&state)).hold_back_if(SETTINGS_LOCKED.load(Ordering::Relaxed));
     plan.run(&data_dir(app), &protected_recording_paths(app))
 }
 
@@ -190,6 +189,8 @@ pub(crate) struct RecordingSweepPlan {
     referenced: std::collections::HashSet<String>,
     retention: Option<Duration>,
     discard: Option<DiscardSweep>,
+    // Nothing may be deleted: the store was not read completely.
+    held_back: bool,
 }
 
 struct DiscardSweep {
@@ -226,12 +227,23 @@ impl RecordingSweepPlan {
             referenced: orphan_referenced_set(store),
             retention: recording_retention_age(&store.settings),
             discard: DiscardSweep::of(&store.settings),
+            held_back: store.prompts_locked,
         }
+    }
+
+    // For the running app, where an unreadable settings row does not lock the prompts but leaves
+    // only the default ages to judge by.
+    pub(crate) fn hold_back_if(mut self, locked: bool) -> Self {
+        self.held_back |= locked;
+        self
     }
 
     // The recording folder inside `dir` and the discard trash, in one total. `protected` is what a
     // running app is using right now (empty for a run with no app).
     pub(crate) fn run(&self, dir: &Path, protected: &[PathBuf]) -> (u32, u64) {
+        if self.held_back {
+            return (0, 0);
+        }
         let (mut count, mut bytes) =
             sweep_stale_recordings_in(&dir.join("recordings"), &self.referenced, protected, recording_broken_grace(), self.retention);
         let (c, b) = self.discard.as_ref().map_or((0, 0), DiscardSweep::run);
@@ -249,8 +261,11 @@ pub(crate) fn sweep_discarded_recordings(app: &AppHandle) -> (u32, u64) {
         return (0, 0);
     }
     let Some(state) = app.try_state::<Db>() else { return (0, 0) };
-    let plan = DiscardSweep::of(&lock(&state).settings);
-    plan.map_or((0, 0), |p| p.run())
+    let plan = RecordingSweepPlan::of(&lock(&state)).hold_back_if(SETTINGS_LOCKED.load(Ordering::Relaxed));
+    match plan.discard {
+        Some(discard) if !plan.held_back => discard.run(),
+        _ => (0, 0),
+    }
 }
 
 // The discarded-recordings row's on-demand trigger. The combined sweep (periodic job, end of a

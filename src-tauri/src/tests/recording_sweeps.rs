@@ -407,3 +407,35 @@ fn sweep_stale_recordings_in_removes_broken_past_grace_period() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+// A store that could not be read completely does not know which recordings are attached, so it
+// deletes nothing, neither from the staging folder nor from the discard trash.
+#[test]
+fn a_locked_store_sweeps_no_recording() {
+    let dir = scratch_dir("rec-sweep", "locked-store");
+    let staging = dir.join("recordings");
+    let videos = dir.join("videos");
+    let discarded = discard_trash_dir(&videos);
+    fs::create_dir_all(&staging).unwrap();
+    fs::create_dir_all(&discarded).unwrap();
+    let attached = staging.join("2026-09-04_09-00-00.mp4");
+    let thrown_away = discarded.join("2026-09-04_08-00-00.mp4");
+    for file in [&attached, &thrown_away] {
+        fs::write(file, b"video").unwrap();
+        backdate(file, Duration::from_secs(200 * 86_400));
+    }
+
+    let mut store = unavailable_store();
+    store.settings.ui_texts.insert("recordingDir".into(), videos.to_string_lossy().into_owned());
+    store.settings.ui_texts.insert("screenshotDir".into(), dir.join("shots").to_string_lossy().into_owned());
+    store.settings.ui_values.insert("recordingRetentionDays".into(), 90.0);
+    store.settings.ui_values.insert("recDiscardKeepH".into(), 1.0);
+
+    assert_eq!(RecordingSweepPlan::of(&store).run(&dir, &[]), (0, 0));
+    assert!(attached.exists() && thrown_away.exists(), "nothing is deleted while the store is locked");
+
+    store.prompts_locked = false;
+    assert_eq!(RecordingSweepPlan::of(&store).run(&dir, &[]).0, 2);
+    assert!(!attached.exists() && !thrown_away.exists(), "a readable store still sweeps");
+    let _ = fs::remove_dir_all(&dir);
+}
