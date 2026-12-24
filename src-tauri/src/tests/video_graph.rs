@@ -95,6 +95,17 @@ fn an_inserted_clip_is_padded_to_square_pixels_so_concat_accepts_it() {
 }
 
 #[test]
+fn an_inserted_section_squares_the_recording_and_pads_an_odd_size() {
+    let source = serde_json::from_value(json!({"durationMs": 5000, "width": 641, "height": 361, "fps": 30})).unwrap();
+    let op = serde_json::from_value(json!({
+        "type": "clip", "path": "C:/media/clip.mp4", "position": "end", "durationMs": 2000, "hasAudio": false,
+    })).unwrap();
+    let video = build_graphs(&source, &[op], "mp4", "C:/fonts").unwrap().video.unwrap();
+    assert!(video.contains("setpts=PTS-STARTPTS,setsar=1["), "{video}");
+    assert!(video.contains("decrease,format=yuv444p,pad=641:361:(ow-iw)/2:(oh-ih)/2:color=black,format=yuv420p,setsar=1"), "{video}");
+}
+
+#[test]
 fn the_sound_of_a_video_overlay_fades_with_the_export() {
     let source = serde_json::from_value(json!({"durationMs": 5000, "width": 640, "height": 480, "fps": 30})).unwrap();
     let ops: Vec<EditOp> = serde_json::from_value(json!([

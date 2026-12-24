@@ -650,6 +650,12 @@ fn video_timeline(graph: &mut Graph, timeline: &Timeline<'_>, mains: &[Range], s
     // Normalize variable frame rate before trimming so the pieces track their audio.
     let fps = if source.fps > 0.0 { rounded_number(source.fps, 3) } else { "30".to_owned() };
     let initial = graph.label();
+    // concat refuses segments whose pixel aspect differs, so an inserted section squares the recording's.
+    let inserted = timeline.entries.iter().any(|entry| matches!(entry, Entry::Clip(_)));
+    let square = if inserted { ",setsar=1" } else { "" };
+    // pad rounds down to even in subsampled formats, which fails for an odd-sized recording.
+    let odd = source.width % 2 == 1 || source.height % 2 == 1;
+    let (unsampled, resampled) = if odd { ("format=yuv444p,", ",format=yuv420p") } else { ("", "") };
     let splits = if mains.len() > 1 {
         graph.split("0:v", &format!("fps={fps},split"), mains.len())
     } else {
@@ -658,7 +664,7 @@ fn video_timeline(graph: &mut Graph, timeline: &Timeline<'_>, mains: &[Range], s
     let main_labels: Vec<_> = mains.iter().enumerate().map(|(i, seg)| {
         let fps_filter = if splits.is_empty() { format!("fps={fps},") } else { String::new() };
         let input = splits.get(i).map_or("0:v", String::as_str);
-        graph.chain(input, &format!("{fps_filter}trim=start={}:end={},setpts=PTS-STARTPTS", secs(seg.start_ms), secs(seg.end_ms)))
+        graph.chain(input, &format!("{fps_filter}trim=start={}:end={},setpts=PTS-STARTPTS{square}", secs(seg.start_ms), secs(seg.end_ms)))
     }).collect();
     let mut main_labels = main_labels.into_iter();
     let labels: Vec<_> = timeline.entries.iter().map(|entry| match entry {
@@ -670,7 +676,7 @@ fn video_timeline(graph: &mut Graph, timeline: &Timeline<'_>, mains: &[Range], s
             graph.push(format!("movie='{path}'[{input}]"));
             let turned = turned_movie(graph, input, clip.rot_quarters);
             let GraphSource { width: w, height: h, .. } = source;
-            graph.push(format!("[{turned}]fps={fps},scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,setpts=PTS-STARTPTS[{out}]"));
+            graph.push(format!("[{turned}]fps={fps},scale={w}:{h}:force_original_aspect_ratio=decrease,{unsampled}pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=black{resampled},setsar=1,setpts=PTS-STARTPTS[{out}]"));
             out
         }
     }).collect();
