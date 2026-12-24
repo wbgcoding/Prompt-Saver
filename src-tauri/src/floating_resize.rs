@@ -95,8 +95,8 @@ pub(crate) async fn resize_float_media(
     if let Some(win) = app.get_webview_window(&flabel(&id)) {
         if width.is_finite() && height.is_finite() {
             let min_h = float_min_height(free);
-            let w = width.clamp(48.0, 4000.0);
-            let h = height.clamp(min_h, 4000.0);
+            let w = width.clamp(FLOAT_MIN_W, FLOAT_MAX_SIDE);
+            let h = height.clamp(min_h, FLOAT_MAX_SIDE);
             let _ = win.set_size(tauri::LogicalSize::new(w, h));
         }
     }
