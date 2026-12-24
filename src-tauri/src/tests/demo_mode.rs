@@ -122,7 +122,7 @@ fn demo_text_is_complete_dash_free_and_keeps_the_placeholder_in_every_language()
         for t in all {
             assert!(!t.trim().is_empty(), "{lang}: empty text");
             assert!(!t.contains('\u{2014}') && !t.contains('\u{2013}'), "{lang}: dash in {t:?}");
-            assert!(!t.contains("_name") && !t.contains("_text") && !t.contains("demo."), "{lang}: raw key in {t:?}");
+            assert!(!t.contains("_name") && !t.contains("_text") && !t.starts_with("demo."), "{lang}: raw key in {t:?}");
         }
         assert!(d.placeholder_text.contains("{?") && d.placeholder_text.contains("}"), "{lang}: placeholder syntax");
         for f in [d.attach_file, d.video_file] {

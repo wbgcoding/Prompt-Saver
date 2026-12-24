@@ -19,7 +19,9 @@ fn a_full_settings_reset_rearms_the_hotkeys_and_the_tray() {
     let src = source(include_str!("../settings_cmds.rs"));
     let body = fn_body(&src, "reset_settings");
     assert!(body.contains("rearm_hotkeys(&app);"), "the default hotkeys must replace the old registrations");
-    assert!(body.contains("apply_tray_menu(&app);"), "the tray must follow the default sections");
+    assert!(body.contains("apply_window_look(&app, &settings);"), "the open windows must follow the defaults");
+    assert!(fn_body(&src, "apply_window_look").contains("announce_language(app,"), "the look carries the language");
+    assert!(fn_body(&src, "announce_language").contains("apply_tray_menu(app);"), "the tray must follow the default sections");
 }
 
 #[test]

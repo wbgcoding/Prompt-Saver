@@ -29,7 +29,8 @@ fn an_id_that_is_empty_long_or_odd_is_refused() {
 fn a_name_may_not_be_empty_or_longer_than_five_hundred_characters() {
     assert_eq!(valid_name(""), Err("name is empty".to_string()));
     assert_eq!(valid_name("x"), Ok("x".to_string()));
-    assert_eq!(valid_name("  "), Ok("  ".to_string()), "blanks are not trimmed here");
+    assert_eq!(valid_name("  "), Err("name is empty".to_string()), "nothing but blanks is an empty name");
+    assert_eq!(valid_name(" x "), Ok(" x ".to_string()), "blanks around a name are not trimmed here");
     assert_eq!(valid_name(&"a".repeat(500)), Ok("a".repeat(500)));
     assert_eq!(valid_name(&"a".repeat(501)), Err("name longer than 500 characters".to_string()));
 }

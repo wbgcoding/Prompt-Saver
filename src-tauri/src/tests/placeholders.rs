@@ -209,7 +209,7 @@ fn own_files_keep_double_braces_as_typed() {
         assert_eq!(data.prompts[0].text, "Render {{title}}", "{file}");
         assert_eq!(data.prompts[0].variants, vec!["Or {{name}}".to_string()], "{file}");
     }
-    let foreign = [("p.csv", "name,text\nA,{{topic}}\n"), ("p.json", r#"[{"name":"A","text":"{{topic}}"}]"#)];
+    let foreign = [("p.csv", "name;text\nA;{{topic}}\n"), ("p.json", r#"[{"name":"A","text":"{{topic}}"}]"#)];
     for (file, content) in foreign {
         let data = parse_import_bytes(content.as_bytes(), std::path::Path::new(file)).expect("parses");
         assert_eq!(data.prompts[0].text, "{?topic}", "{file}");
