@@ -11,6 +11,25 @@ pub(crate) fn clear_prompt_placements(settings: &mut Settings) {
     settings.floating.clear();
 }
 
+// Empties the library and the trash in memory. With prompt sync on, the files in the folder are
+// now leftovers of deletes: every prompt owes its delete marker first, so neither the next poll
+// nor the next start takes them in as new prompts. A trashed prompt keeps the entry it has.
+pub(crate) fn wipe_store_prompts(store: &mut Store) {
+    for p in &store.prompts {
+        crate::md_sync::sync_owe_marker(&mut store.settings, p);
+    }
+    for p in &store.trash {
+        if !store.settings.sync_trash_marks.contains_key(&p.id) {
+            crate::md_sync::sync_owe_marker(&mut store.settings, p);
+        }
+    }
+    store.prompts.clear();
+    store.trash.clear(); // a data wipe must not leave trashed prompts behind
+    store.prompts_locked = false; // explicit wipe overrides the decrypt-failure lock
+    store.normalize_folders(); // No prompts left, so no folder survives
+    clear_prompt_placements(&mut store.settings);
+}
+
 // Every table a data wipe empties with a raw DELETE. The prompts and trash
 // tables are in the list although the two saves just emptied them: a save only
 // removes rows this process had loaded, so a row it could not decrypt (the very
@@ -152,19 +171,16 @@ pub(crate) async fn delete_all_data(app: AppHandle, state: State<'_, Db>) -> Res
     mark_scrub_pending(&data_dir(&app));
     {
         let mut store = lock(&state);
-        store.prompts.clear();
-        store.trash.clear(); // a data wipe must not leave trashed prompts behind
-        store.prompts_locked = false; // explicit wipe overrides the decrypt-failure lock
-        store.normalize_folders(); // No prompts left, so no folder survives
-        clear_prompt_placements(&mut store.settings);
+        wipe_store_prompts(&mut store);
+        // Settings first: the owed delete markers are on disk before the rows go, and no view or
+        // folder there keeps naming a deleted id.
+        if !save_settings_paired(&app, &store.settings) {
+            incomplete = true;
+        }
         if !save_prompts(&app, &store) {
             incomplete = true;
         }
         if !save_trash(&app, &store) {
-            incomplete = true;
-        }
-        // The views and folders still naming the deleted ids on disk would point at nothing.
-        if !save_settings_paired(&app, &store.settings) {
             incomplete = true;
         }
         // Data-only wipe: keep every setting, drop the derived data tables. Each failure is logged

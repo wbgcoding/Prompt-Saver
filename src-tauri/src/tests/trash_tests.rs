@@ -336,3 +336,28 @@ fn the_trash_cleanup_reports_a_failed_purge_and_keeps_the_nothing_due_case_apart
     store.settings.ui_values.insert("trashRetentionDays".to_string(), 0.0);
     assert!(sweep_trash_core(&mut store, now, |_, _| panic!("no purge")).unwrap().is_none());
 }
+
+#[test]
+fn a_data_wipe_with_folder_sync_on_does_not_bring_the_prompts_back() {
+    use super::md_sync_multi_common::*;
+    let mut rig = Rig::new();
+    let live = rig.a.add("Live", "text");
+    let trashed = rig.a.add("Trashed", "other");
+    rig.settle();
+    rig.a.delete(&trashed);
+    // The app closes before the folder has heard of the delete or the wipe.
+    wipe_store_prompts(&mut rig.a.lock());
+    rig.a.restart();
+    let (prompts, trash, settings) = {
+        let s = rig.a.lock();
+        (s.prompts.clone(), s.trash.clone(), s.settings.clone())
+    };
+    assert!(sync_seed_owed(&rig.dir, &prompts, &trash, &settings), "the leftover files owe a write");
+    rig.a.start(&rig.dir);
+    rig.settle();
+    for id in [&live, &trashed] {
+        assert!(rig.a.get(id).is_none(), "a wiped prompt came back from the folder");
+        assert!(rig.b.get(id).is_none(), "the other machine still holds a wiped prompt");
+        assert!(!leftover_of(&rig, id).exists(), "the file of a wiped prompt stayed in the folder");
+    }
+}
