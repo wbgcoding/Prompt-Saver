@@ -317,7 +317,9 @@ export async function renderGrid(skipFetch = false) {
   const overflowCount = gridMemberIds(view).filter((id) => !seated.has(id) && !inFolder.has(id)).length;
   $("grid-overflow").classList.toggle("hidden", overflowCount === 0);
   if (overflowCount > 0) {
-    $("grid-overflow-text").textContent = t("viewOverflowTitle").replace("{n}", String(overflowCount)) + " " + t("viewOverflowBody");
+    $("grid-overflow-text").textContent = overflowCount === 1
+      ? t("viewOverflowOne")
+      : `${t("viewOverflowTitle").replace("{n}", String(overflowCount))} ${t("viewOverflowBody")}`;
   }
   syncBannerStack();
 
