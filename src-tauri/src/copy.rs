@@ -432,7 +432,7 @@ pub(crate) fn rotation_reset(app: AppHandle, state: State<Db>, id: String) {
 // click.
 #[tauri::command(async)]
 pub(crate) fn rotation_arm_session(app: AppHandle, state: State<Db>, id: String, resolved: Vec<String>) -> bool {
-    let mut store = lock(&state);
+    let store = lock(&state);
     let Some(p) = store.prompts.iter().find(|p| p.id == id).cloned() else {
         return false;
     };
