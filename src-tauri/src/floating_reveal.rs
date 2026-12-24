@@ -16,10 +16,10 @@ pub(crate) enum Reveal {
 }
 
 // What the reveal of a freshly built pill or folder does: nothing when it is already
-// up, wait for the end of a running snip session (it would sit in the capture or on
-// the overlay), else show it now.
-pub(crate) fn reveal_decision(visible: bool, snip_active: bool) -> Reveal {
-    if visible {
+// up or a region recording put it away (that recording brings it back), wait for the end
+// of a running snip session (it would sit in the capture or on the overlay), else show it now.
+pub(crate) fn reveal_decision(visible: bool, snip_active: bool, rec_hidden: bool) -> Reveal {
+    if visible || rec_hidden {
         Reveal::Skip
     } else if snip_active {
         Reveal::AfterSnip
@@ -52,7 +52,8 @@ pub(crate) fn show_without_focus(win: &tauri::WebviewWindow) {
 }
 
 pub(super) fn reveal_float_window(win: &tauri::WebviewWindow) {
-    match reveal_decision(win.is_visible().unwrap_or(false), SNIP_ACTIVE.load(Ordering::SeqCst)) {
+    let rec_hidden = crate::rec_bar::REC_HID_APP.lock().unwrap_or_else(|e| e.into_inner()).iter().any(|l| l == win.label());
+    match reveal_decision(win.is_visible().unwrap_or(false), SNIP_ACTIVE.load(Ordering::SeqCst), rec_hidden) {
         Reveal::Skip => {}
         Reveal::Now => show_without_focus(win),
         Reveal::AfterSnip => {

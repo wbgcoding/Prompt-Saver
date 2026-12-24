@@ -79,10 +79,13 @@ fn pill_and_folder_windows_are_built_hidden_and_shown_on_page_load() {
 // page-load reveal in the normal case).
 #[test]
 fn float_reveal_decision_defers_during_a_snip_and_skips_a_visible_window() {
-    assert_eq!(reveal_decision(false, false), Reveal::Now);
-    assert_eq!(reveal_decision(false, true), Reveal::AfterSnip);
-    assert_eq!(reveal_decision(true, false), Reveal::Skip);
-    assert_eq!(reveal_decision(true, true), Reveal::Skip);
+    assert_eq!(reveal_decision(false, false, false), Reveal::Now);
+    assert_eq!(reveal_decision(false, true, false), Reveal::AfterSnip);
+    assert_eq!(reveal_decision(true, false, false), Reveal::Skip);
+    assert_eq!(reveal_decision(true, true, false), Reveal::Skip);
+    // A window a running recording put away is not popped back into the video.
+    assert_eq!(reveal_decision(false, false, true), Reveal::Skip);
+    assert_eq!(reveal_decision(false, true, true), Reveal::Skip);
     let mut hid = vec!["main".to_string()];
     queue_for_snip_restore(&mut hid, "float-1");
     queue_for_snip_restore(&mut hid, "float-1");
