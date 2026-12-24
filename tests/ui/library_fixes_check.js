@@ -104,9 +104,30 @@ async function checkDeletedLeavesSelection() {
   check([...sandbox.libSelected].join() === "c", `deleting the other duplicate unticks it (got ${[...sandbox.libSelected]})`);
 }
 
+// ---- A batch change keeps the paged rows and the scroll position, like the same change on one row
+async function checkBatchKeepsPlace() {
+  const places = [];
+  const kept = (options) => places.push(!!options?.keepPlace);
+  const sandbox = {
+    libSelected: new Set(["a"]), prompts: [{ id: "a" }], libraryEl: { classList: classList() },
+    mirrorBatch: async () => true, assignGridDirty() {}, renderViews() {}, updateBatchBar() {}, glideLibrary: kept,
+    invoke: async () => ({ prompts: [], settings: {} }), assignPrompts() {}, assignSettings() {}, errToast() {},
+    adoptRestored() {}, renderGrid: async () => {}, tagKey: (s) => s, invalidateLibrarySearch() {},
+  };
+  vm.createContext(sandbox);
+  const names = ["export async function doBatch(", "export async function restoreBatchDelete(", "export async function restoreBatchTag("];
+  vm.runInContext(names.map((n) => fn("libraryBatch.js", n)).join("\n") + "\nthis.batch = doBatch; this.undoDelete = restoreBatchDelete; this.undoTag = restoreBatchTag;", sandbox);
+  await sandbox.batch("color", { color: "#fff" });
+  await sandbox.undoTag("tag-remove", ["a"], "x");
+  await sandbox.undoDelete(["a"], [{ id: "a" }]);
+  await sandbox.undoDelete(["a"], null);
+  check(places.length === 4 && places.every(Boolean), `a batch change and its undos keep the place (got ${places})`);
+}
+
 async function main() {
   await checkGridSelectionPruned();
   await checkDeletedLeavesSelection();
+  await checkBatchKeepsPlace();
   if (problems.length) {
     console.error("library_fixes_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);

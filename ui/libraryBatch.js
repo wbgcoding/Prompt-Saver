@@ -269,7 +269,7 @@ export async function doBatch(action, extra = {}, onIds = null) {
   } else {
     // favorite/color/view can reorder or change row content → one rebuild.
     if (action === "addView" || action === "removeView") renderViews();
-    glideLibrary();
+    glideLibrary({ keepPlace: true });
   }
   updateBatchBar();
   return true;
@@ -295,7 +295,7 @@ export async function restoreBatchTag(inverseAction, ids, tag) {
     await renderGrid(true); // the undo came from the grid's own selection bar
   } else {
     assignGridDirty(true);
-    glideLibrary();
+    glideLibrary({ keepPlace: true });
   }
 }
 
@@ -340,7 +340,7 @@ export async function restoreBatchDelete(ids, placements) {
       assignSettings(st.settings);
       assignGridDirty(true);
       await renderGrid(true);
-      if (!libraryEl.classList.contains("hidden")) glideLibrary();
+      if (!libraryEl.classList.contains("hidden")) glideLibrary({ keepPlace: true });
       return;
     } catch (err) { errToast(err); }
   }
@@ -351,7 +351,7 @@ export async function restoreBatchDelete(ids, placements) {
   }
   assignGridDirty(true);
   await renderGrid(true);
-  if (!libraryEl.classList.contains("hidden")) glideLibrary();
+  if (!libraryEl.classList.contains("hidden")) glideLibrary({ keepPlace: true });
 }
 
 // The batch tag and archive actions, shared by the library bar and the grid bar: `ids` is the
