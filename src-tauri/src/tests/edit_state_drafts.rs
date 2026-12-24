@@ -17,7 +17,7 @@ fn edit_state_is_sealed_and_keyed_without_the_path_and_reads_back() {
     assert!(edit_state_read(&conn, "video", path, 10, 21).is_none(), "a changed mtime still misses");
     // The sweep reads the sealed path and drops the row once the file is gone.
     assert_eq!(sweep_edit_state_conn(&conn, |p| p == path, 30.0), 0);
-    assert_eq!(sweep_edit_state_conn(&conn, |_| false, 30.0), 1);
+    assert_eq!(sweep_edit_state_conn(&conn, |p| p != path, 30.0), 1);
 }
 
 #[test]
@@ -49,7 +49,7 @@ fn sweep_edit_state_removes_a_row_whose_target_is_gone() {
         params![now],
     )
     .unwrap();
-    let removed = sweep_edit_state_conn(&conn, |_| false, 30.0);
+    let removed = sweep_edit_state_conn(&conn, |p| p == "c:\\", 30.0);
     assert_eq!(removed, 1);
     let count: i64 = conn.query_row("SELECT COUNT(*) FROM edit_state", [], |r| r.get(0)).unwrap();
     assert_eq!(count, 0);
@@ -354,4 +354,26 @@ fn an_undecryptable_composer_draft_is_dropped_only_when_healing() {
     assert!(composer_draft_read_with(&conn, true).is_none());
     let left: i64 = conn.query_row("SELECT COUNT(*) FROM editor_drafts", [], |r| r.get(0)).unwrap();
     assert_eq!(left, 0);
+}
+
+#[test]
+fn sweep_edit_state_keeps_rows_while_their_drive_or_share_is_away() {
+    let conn = edit_state_test_conn();
+    let now = (now_ms() / 1000) as i64;
+    for target in ["e:\\clips\\a.mp4", "\\\\nas\\media\\b.mp4"] {
+        conn.execute("INSERT INTO edit_state VALUES(?1, 'video', ?1, 1, 1, '{}', ?2)", params![target, now - 90 * 86400]).unwrap();
+    }
+    assert_eq!(sweep_edit_state_conn(&conn, |_| false, 30.0), 0);
+    assert_eq!(sweep_edit_state_conn(&conn, |p| p.ends_with('\\'), 30.0), 2, "root back, file still gone");
+}
+
+#[test]
+fn a_backup_snapshot_that_cannot_be_queried_is_not_counted_as_clean() {
+    let dir = std::env::temp_dir().join(format!("ps-purge-unreadable-{}", std::process::id()));
+    let folder = dir.join("20260101-000000");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("data.db"), [b'x'; 4096]).unwrap();
+    let counts = purge_clip_inbox_from_backups_impl(&dir);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(counts, (0, 1));
 }

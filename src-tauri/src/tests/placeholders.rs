@@ -197,3 +197,27 @@ fn a_file_import_reads_double_brace_names_and_a_save_keeps_them() {
     assert_eq!(upgrade_placeholders("keep {{x}}"), "keep {{x}}");
     assert!(find_var_tokens("keep {{x}}").is_empty());
 }
+
+#[test]
+fn a_second_variable_window_waits_until_the_first_is_open() {
+    let vars = std::sync::Arc::new(VarPrompt::new());
+    let busy = std::sync::Arc::new(AtomicU64::new(0));
+    let worst = std::sync::Arc::new(AtomicU64::new(0));
+    tauri::async_runtime::block_on(async {
+        let calls: Vec<_> = (0..2)
+            .map(|_| {
+                let (vars, busy, worst) = (vars.clone(), busy.clone(), worst.clone());
+                tauri::async_runtime::spawn(async move {
+                    let _turn = vars.turn().await;
+                    worst.fetch_max(busy.fetch_add(1, Ordering::SeqCst) + 1, Ordering::SeqCst);
+                    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+                    busy.fetch_sub(1, Ordering::SeqCst);
+                })
+            })
+            .collect();
+        for call in calls {
+            call.await.unwrap();
+        }
+    });
+    assert_eq!(worst.load(Ordering::SeqCst), 1);
+}

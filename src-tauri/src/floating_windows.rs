@@ -47,6 +47,7 @@ pub(crate) fn open_floating(app: &AppHandle, prompt: &Prompt, taken: &mut Vec<Re
         .always_on_top(true)
         .skip_taskbar(true)
         .resizable(false)
+        .minimizable(false)
         .shadow(false)
         .visible(false)
         .on_page_load(reveal_when_loaded)
@@ -69,7 +70,7 @@ pub(crate) fn open_floating(app: &AppHandle, prompt: &Prompt, taken: &mut Vec<Re
                 // Fires for every pixel of a drag, so never block on a busy store; the next event carries
                 // the position. A drag is the user placing the pill, so it becomes the real position and
                 // ends parking. The app's own placement of a parked pill is not a drag.
-                if !move_is_user_drag(&wlabel, (p.x, p.y)) {
+                if !keep_moved_spot(&app2, &pid, false, (p.x, p.y)) || !move_is_user_drag(&wlabel, (p.x, p.y)) {
                     return;
                 }
                 let screen = screen_id_at(&app2, p.x, p.y);
@@ -95,6 +96,42 @@ pub(crate) fn open_floating(app: &AppHandle, prompt: &Prompt, taken: &mut Vec<Re
             }
         }
     }
+}
+
+// Whether a Moved event is a position worth keeping. Windows reports a minimized window at -32000
+// and moves the windows of a screen that went away onto another one: neither is where the user put
+// it. A parked window already sits away from its missing screen, so moving it is a drag.
+pub(crate) fn keeps_moved_spot(at: (i32, i32), stored_screen: Option<&str>, parked: bool, screens: &[ScreenRect]) -> bool {
+    if at.0 <= -30000 || at.1 <= -30000 {
+        return false;
+    }
+    // An empty probe must never look like "every screen is gone".
+    parked
+        || screens.is_empty()
+        || stored_screen.is_none_or(|id| id.is_empty() || screens.iter().any(|s| s.0 == id))
+}
+
+// keeps_moved_spot for a live window. The stored screen is the queued one when a spot still waits
+// for the store; a busy store counts as unknown, since this runs on the event loop.
+pub(super) fn keep_moved_spot(app: &AppHandle, id: &str, is_folder: bool, at: (i32, i32)) -> bool {
+    let queued = PENDING_FLOAT_POS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .and_then(|m| m.get(id))
+        .map(|(_, pos)| pos.screen.clone());
+    let stored = queued.or_else(|| {
+        let state = app.try_state::<Db>()?;
+        let store = state.try_lock().ok()?;
+        let settings = &store.settings;
+        let screen = if is_folder {
+            settings.float_folders.iter().find(|f| f.id == id).map(|f| f.pos.screen.clone())
+        } else {
+            settings.floating.get(id).map(|pos| pos.screen.clone())
+        };
+        screen
+    });
+    keeps_moved_spot(at, stored.as_deref(), float_parked(app, id), &screen_snapshot(app))
 }
 
 // Positions a drag produced while the store was busy, waiting for a worker thread to store them:

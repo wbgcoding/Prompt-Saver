@@ -505,7 +505,8 @@ pub(crate) fn discard_editor_draft_if(conn: &Connection, matches: impl Fn(&str) 
 // source file is gone (deleted from the library, swept from the recordings folder, or aged
 // out of the "verworfen" folder) without hooks into those call sites. keep_days = 0 means
 // "never expire by age" (like trashRetentionDays); a missing file is removed on the next tick
-// regardless. `exists` is a parameter so a test can use paths that are not real files.
+// regardless. A row whose drive or share root cannot be reached stays. `exists` is a parameter so
+// a test can use paths that are not real files.
 pub(crate) fn sweep_edit_state_conn(conn: &Connection, exists: impl Fn(&str) -> bool, keep_days: f64) -> usize {
     let cutoff = (now_ms() / 1000) as i64 - (keep_days.max(0.0) * 86400.0) as i64;
     let mut stmt = match conn.prepare("SELECT id, target, updated_at FROM edit_state") {
@@ -522,13 +523,23 @@ pub(crate) fn sweep_edit_state_conn(conn: &Connection, exists: impl Fn(&str) -> 
     for (id, target, updated_at) in rows {
         // A target this account cannot unseal (the folder was used under another Windows account) says
         // nothing about the file: only age may expire that row.
-        let gone = reader.dec_strict(&target).is_some_and(|t| !exists(&t));
+        let target = reader.dec_strict(&target);
+        // An unplugged drive or an offline share says nothing about its files.
+        if target.as_ref().is_some_and(|t| !exists(root_of(t))) {
+            continue;
+        }
+        let gone = target.is_some_and(|t| !exists(&t));
         let expired = keep_days > 0.0 && updated_at < cutoff;
         if (gone || expired) && conn.execute("DELETE FROM edit_state WHERE id = ?1", params![id]).is_ok() {
             removed += 1;
         }
     }
     removed
+}
+
+// The drive or share root of a path ("C:\", "\\server\share\").
+fn root_of(path: &str) -> &str {
+    std::path::Path::new(path).ancestors().last().and_then(|r| r.to_str()).unwrap_or(path)
 }
 
 // Re-read every round, same as recording_sweep_interval, so a changed value takes
@@ -612,23 +623,24 @@ pub(crate) fn purge_clip_inbox_from_backups_impl(dir: &std::path::Path) -> (usiz
         let mut removed = 0i64;
         let mut inspected = false;
         if let Ok(conn) = Connection::open(&staged) {
-            let has_table: i64 = conn
-                .query_row(
-                    "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='clip_inbox'",
-                    [],
-                    |r| r.get(0),
-                )
-                .unwrap_or(0);
-            if has_table > 0 {
-                // None here means "could not confirm the rows are actually gone"
-                // (the delete or the repack failed): inspected stays false,
-                // counted as a failure below.
-                if let Some(n) = scrub_clip_inbox(&conn) {
-                    inspected = true;
-                    removed = n;
+            let has_table: Result<i64, _> = conn.query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='clip_inbox'",
+                [],
+                |r| r.get(0),
+            );
+            match has_table {
+                Ok(0) => inspected = true, // genuinely nothing to remove, not a failure
+                Ok(_) => {
+                    // None here means "could not confirm the rows are actually gone"
+                    // (the delete or the repack failed): inspected stays false,
+                    // counted as a failure below.
+                    if let Some(n) = scrub_clip_inbox(&conn) {
+                        inspected = true;
+                        removed = n;
+                    }
                 }
-            } else {
-                inspected = true; // genuinely nothing to remove, not a failure
+                // A damaged or locked snapshot may still hold the text.
+                Err(_) => {}
             }
         }
         if !inspected {

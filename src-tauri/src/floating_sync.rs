@@ -33,6 +33,7 @@ pub(crate) fn open_folder_window(app: &AppHandle, folder: &FloatFolder, taken: &
         .always_on_top(true)
         .skip_taskbar(true)
         .resizable(false)
+        .minimizable(false)
         .shadow(false)
         .visible(false)
         .on_page_load(reveal_when_loaded)
@@ -53,7 +54,7 @@ pub(crate) fn open_folder_window(app: &AppHandle, folder: &FloatFolder, taken: &
                 // While the folder is open the window origin is not the icon, so the stored position
                 // follows the icon. A drag is the user placing the folder, so it becomes the real position
                 // and ends parking. The app's own placement of a parked folder is not a drag.
-                if !move_is_user_drag(&wlabel, (p.x, p.y)) {
+                if !keep_moved_spot(&app2, &fid, true, (p.x, p.y)) || !move_is_user_drag(&wlabel, (p.x, p.y)) {
                     return;
                 }
                 let off = folder_expansion(&app2, &fid).unwrap_or(Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 });

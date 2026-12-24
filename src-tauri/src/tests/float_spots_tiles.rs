@@ -196,3 +196,16 @@ fn primary_first_moves_the_primary_monitor_to_the_front() {
     // An unknown primary keeps the enumeration order.
     assert_eq!(primary_first(list, "").iter().map(|s| s.0.as_str()).collect::<Vec<_>>(), ["side", "main"]);
 }
+
+#[test]
+fn a_moved_spot_the_user_did_not_choose_is_ignored() {
+    let screens = vec![("main".to_string(), 0, 0, 1920, 1080)];
+    assert!(!keeps_moved_spot((-32000, -32000), Some("main"), false, &screens), "minimized");
+    assert!(!keeps_moved_spot((-32000, 10), Some("main"), true, &screens), "minimized while parked");
+    assert!(!keeps_moved_spot((100, 100), Some("unplugged"), false, &screens), "moved off a gone screen");
+    assert!(keeps_moved_spot((100, 100), Some("unplugged"), true, &screens), "a parked window dragged");
+    assert!(keeps_moved_spot((-1800, 100), Some("main"), false, &screens), "a screen left of the main one");
+    assert!(keeps_moved_spot((100, 100), Some(""), false, &screens));
+    assert!(keeps_moved_spot((100, 100), Some("unplugged"), false, &[]), "a failed probe");
+    assert_eq!(floating_source().matches(".minimizable(false)").count(), 2);
+}

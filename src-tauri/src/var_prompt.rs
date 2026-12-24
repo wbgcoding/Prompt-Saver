@@ -24,11 +24,17 @@ pub(crate) const VAR_PAYLOAD_MAX: usize = 64 * 1024;
 pub(crate) struct VarPrompt {
     pub(crate) pending: Mutex<Option<(u64, String)>>,
     pub(crate) next_gen: AtomicU64,
+    opening: tokio::sync::Mutex<()>,
 }
 
 impl VarPrompt {
     pub(crate) fn new() -> Self {
-        Self { pending: Mutex::new(None), next_gen: AtomicU64::new(1) }
+        Self { pending: Mutex::new(None), next_gen: AtomicU64::new(1), opening: tokio::sync::Mutex::new(()) }
+    }
+    // One opening at a time: two calls would both wait for the old window to go and then build
+    // under the same label, leaving one request without a window.
+    pub(crate) async fn turn(&self) -> tokio::sync::MutexGuard<'_, ()> {
+        self.opening.lock().await
     }
     pub(crate) fn lock(&self) -> std::sync::MutexGuard<'_, Option<(u64, String)>> {
         self.pending.lock().unwrap_or_else(|e| e.into_inner())
@@ -104,6 +110,7 @@ pub(crate) async fn open_var_window(
         return Err("bad payload".to_string());
     }
     let rows = rows.clamp(1, VAR_ROWS_MAX);
+    let _turn = pending.turn().await;
     if let Some(win) = app.get_webview_window(VAR_WIN_LABEL) {
         // Empty the slot so the old window's Destroyed no longer matches it. No answer is
         // emitted: the page already cancelled the old request, and a late None would
