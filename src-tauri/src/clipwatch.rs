@@ -553,7 +553,12 @@ fn open_and_promise(hwnd: isize, is_first: bool, attempt: u32) {
         end_session_with_plain_write(is_first, is_first);
         return;
     }
-    let Some((secret, epoch)) = SESSION.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|s| (s.privacy.secret, s.epoch)) else { return };
+    let live = SESSION.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|s| (s.privacy.secret, s.epoch));
+    let Some((secret, epoch)) = live else {
+        // Ended while the clipboard was being opened: left open, it would block every program.
+        unsafe { CloseClipboard() };
+        return;
+    };
     let promised;
     unsafe {
         OWN_EMPTY.store(true, Ordering::Release);
