@@ -217,8 +217,9 @@ test("chain follows deletions", async () => {
   sb.prompts = [{ id: "b" }];
   sb.pruneChain();
   check(sb.chainSel.join() === "b,locked" && !sb.chainTexts.has("a") && !sb.chainRaw.has("a"), `the deleted step goes (got ${sb.chainSel})`);
-  check(log.join() === "ui,copied", `the shorter chain is copied once (got ${log})`);
+  check(log.join() === "ui", `a delete from elsewhere leaves the clipboard alone (got ${log})`);
   sb.pruneChain(["locked"]);
+  check(log.join() === "ui,ui,copied", `a delete made here copies the shorter chain once (got ${log})`);
   check(sb.chainSel.join() === "b" && !sb.chainTexts.has("locked"), "a confidential step goes when it is named as deleted");
 });
 
