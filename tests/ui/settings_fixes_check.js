@@ -1,6 +1,6 @@
 // Settings and expert menu fixes, real extracted source in a node vm.
 // Run:  node tests/ui/settings_fixes_check.js      Exit: 0 = clean, 1 = problems.
-const { readExpert, extractBlock, problems, pending, check, later, run } = require("./main_window_fixes_lib.js");
+const { read, readExpert, extractBlock, problems, pending, check, later, run } = require("./main_window_fixes_lib.js");
 
 const src = readExpert();
 const block = (marker) => extractBlock(src, marker).replace(/^export /, "");
@@ -31,6 +31,33 @@ later(async () => {
   r = make(true);
   await r.api.resetExpertGroup(group, r.api.changedKeysInGroup(group), 1);
   check(String(r.toasts) === "error", "a refused write keeps its error on screen");
+});
+
+// A stored folder import stays a success when the redraw after it fails.
+later(async () => {
+  const panel = read("settingsPanel.js");
+  const fn = (marker) => extractBlock(panel, marker).replace(/^export /, "");
+  const shared = panel.includes("async function showImported(") ? fn("async function showImported(") : "";
+  const toasts = [], errors = [];
+  const el = () => {
+    const node = { on: {}, classList: { add() {}, remove() {} }, appendChild() {} };
+    node.addEventListener = (type, cb) => { node.on[type] = cb; };
+    node.removeEventListener = () => {};
+    return node;
+  };
+  const byId = {};
+  const $ = (id) => (byId[id] = byId[id] || el());
+  const sb = run([shared, fn("export async function runImportFolder(")].join("\n") + ";globalThis.go = runImportFolder;", {
+    $, document: { createElement: el }, t: (k) => k, toast: (m) => toasts.push(m), errToast: (e) => errors.push(String(e)),
+    withDialog: (f) => f(), withTaskbarBusy: (_, f) => f(), fmtBytes: () => "", LANG: "en", IMPORT_FOLDER_REASON_KEY: {},
+    invoke: async (cmd) => cmd === "preview_import_folder"
+      ? { dir: "d", items: [{ readable: true, rel_path: "a.md", name: "a", tags: [], size: 1 }] } : { count: 1 },
+    focusPreview: (confirm) => { setTimeout(() => confirm.on.click(), 0); return () => {}; },
+    renderGrid: async () => { throw "redraw-broke"; }, importedMessage: () => "imported", maybeDupImportToast: () => {}, setTimeout,
+  });
+  await sb.go();
+  check(String(toasts) === "imported", "a failed redraw after a folder import still reports the import, got " + toasts);
+  check(String(errors) === "redraw-broke", "the redraw error is shown");
 });
 
 Promise.all(pending).then(() => {

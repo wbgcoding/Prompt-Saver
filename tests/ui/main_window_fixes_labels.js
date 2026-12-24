@@ -70,7 +70,7 @@ section(() => {
 // 55. A prompts-only import re-renders once and applies no settings.
 section(() => {
   const src = read("settingsPanel.js");
-  const fn = extractBlock(src, "export async function runImport(");
+  const fn = extractBlock(src, "export async function runImport(") + extractBlock(src, "async function showImported(");
   check((fn.match(/renderGrid\(/g) || []).length === 1, "the grid is built once after an import");
   check(!/applyTheme|applyTileStyle|applyBars|setLang\(/.test(fn), "no preference is re-applied after a prompts-only import");
 });

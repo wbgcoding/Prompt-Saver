@@ -161,9 +161,12 @@ export async function runImport() {
     else if (String(err) !== "canceled") toast(t("importFailed"));
     return;
   }
-  if (res == null) return;
-  // The import adds prompts only; settings, views and layout stay untouched. A failed redraw
-  // after a stored import must not read as a failed import.
+  if (res != null) await showImported(res);
+}
+
+// The import adds prompts only; settings, views and layout stay untouched. A failed redraw
+// after a stored import must not read as a failed import.
+async function showImported(res) {
   try { await renderGrid(); } catch (e) { errToast(e); } // refreshes prompts AND settings
   toast(importedMessage(res));
   maybeDupImportToast();
@@ -262,15 +265,14 @@ export async function runImportFolder() {
   if (!confirmed) return;
   const relPaths = [...checks.entries()].filter(([, cb]) => cb.checked).map(([rel]) => rel);
   if (!relPaths.length) return;
+  let res;
   try {
-    const res = await withTaskbarBusy("import", () => invoke("import_folder_files", { dir: preview.dir, relPaths }));
-    if (res == null) return;
-    await renderGrid();
-    toast(importedMessage(res));
-    maybeDupImportToast();
+    res = await withTaskbarBusy("import", () => invoke("import_folder_files", { dir: preview.dir, relPaths }));
   } catch {
     toast(t("importFolderFailed"));
+    return;
   }
+  if (res != null) await showImported(res);
 }
 
 // "Everything" backup: prompts + all settings in one JSON file.
