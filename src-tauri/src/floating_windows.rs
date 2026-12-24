@@ -131,7 +131,22 @@ pub(super) fn keep_moved_spot(app: &AppHandle, id: &str, is_folder: bool, at: (i
         };
         screen
     });
-    keeps_moved_spot(at, stored.as_deref(), float_parked(app, id), &screen_snapshot(app))
+    // A new resolution also changes the screen's id. With a mouse button down it is the user moving
+    // the window, so the spot counts although the stored screen is no longer there.
+    let placed_by_hand = float_parked(app, id) || mouse_button_down();
+    keeps_moved_spot(at, stored.as_deref(), placed_by_hand, &screen_snapshot(app))
+}
+
+#[cfg(windows)]
+fn mouse_button_down() -> bool {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
+    // Physical buttons: with swapped buttons the main one is the right one.
+    unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) < 0 || GetAsyncKeyState(VK_RBUTTON.0 as i32) < 0 }
+}
+
+#[cfg(not(windows))]
+fn mouse_button_down() -> bool {
+    false
 }
 
 // Positions a drag produced while the store was busy, waiting for a worker thread to store them:
