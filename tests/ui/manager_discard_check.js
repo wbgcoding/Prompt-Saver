@@ -1,5 +1,6 @@
 // Media manager (ui/manager.js): the undo of a partial discard restores only the files that
-// really moved, and a double click on a per-row restore sends one call. Runs the real
+// really moved, and a double click on a per-row restore sends one call. A stale format filter
+// falls back, actions reach the hidden selection, a custom accent derives its shades. Runs the real
 // extracted source in a node vm with a fake backend and a toast spy.
 // Run:  node tests/ui/manager_discard_check.js      Exit: 0 = clean, 1 = problems.
 const fs = require("fs");
@@ -94,6 +95,53 @@ const msgs = (sb) => sb.toasts.map((x) => x.msg);
     // The guard is released afterwards: a later restore of the same name goes through again.
     await sb.restoreNames(["a"], true);
     check("restore after the first finished: sent again", restoredNames(sb).length, 2);
+  }
+
+  // A saved format without any file falls back to all; one that still matches stays.
+  for (const [saved, expected] of [["gif", ""], ["mp4", "mp4"]]) {
+    const sb = {
+      invoke: async () => [{ name: "a.mp4", ext: "mp4" }],
+      renderAll() {}, buildFilterOptions() {}, probeMissing() {}, loadDiscarded() {}, errToast() {},
+      preview: { sync() {} }, stored: [],
+    };
+    vm.createContext(sb);
+    vm.runInContext(`let files = [], epoch = 0, lastListAt = 0, selected = new Set(), kind = "recordings";
+      let viewPrefs = { format: "${saved}" };
+      const saveViewPrefs = () => stored.push(viewPrefs.format);
+      ${src.slice(src.indexOf("async function loadList("), src.indexOf("async function probeMissing("))}
+      globalThis.format = () => viewPrefs.format;`, sb);
+    await sb.loadList();
+    check(`saved format ${saved} after listing`, sb.format(), expected);
+  }
+
+  // A selected file the filter hides is deleted with the others, as the footer counts it.
+  {
+    const sb = {};
+    vm.createContext(sb);
+    vm.runInContext(`const view = [{ name: "b" }], selected = new Set(["a", "b"]), focusName = "b";
+      ${extractBlock("function currentTargets() {")}`, sb);
+    check("targets include the hidden selection", sb.currentTargets(), ["b", "a"]);
+  }
+
+  // A custom accent brings its own fill and text shade instead of the base theme's.
+  {
+    const { readableTokens } = await import(require("url").pathToFileURL(path.join(dir, "themeDerive.js")).href);
+    const props = new Map([["--accent-text", "#000000"]]);
+    const base = { "--bg": "#101010", "--surface": "#181818", "--surface-2": "#202020", "--border": "#303030", "--accent-fg": "#ffffff" };
+    const style = { setProperty: (k, v) => props.set(k, v), removeProperty: (k) => props.delete(k) };
+    const sb = {
+      document: { documentElement: { style } },
+      getComputedStyle: () => ({ getPropertyValue: (k) => props.get(k) || base[k] || "" }),
+      applyFloatTheme() {}, readableTokens,
+    };
+    vm.createContext(sb);
+    const decl = (name) => src.match(new RegExp(`^const ${name} = .*$`, "m"))?.[0] || "";
+    vm.runInContext(`${decl("THEME_VARS")}\n${decl("HEX_RE")}\n${decl("ACCENT_TOKENS")}\n${extractBlock("function applyTheme(theme, vars) {")}`, sb);
+    sb.applyTheme("dark", { accent: "#ffcc00" });
+    check("accent fill derived", /^#[0-9a-f]{6}$/i.test(props.get("--accent-strong") || ""), true);
+    check("accent text derived", /^#[0-9a-f]{6}$/i.test(props.get("--accent-text") || "") && props.get("--accent-text") !== "#000000", true);
+    sb.applyTheme("dark", {});
+    check("built-in theme keeps its own shades", [props.has("--accent-strong"), props.has("--accent-text")], [false, false]);
   }
 
   for (const p of problems) console.log("FAIL", p);

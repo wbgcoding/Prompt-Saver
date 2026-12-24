@@ -7,6 +7,7 @@ import { copyTextChecked, ffmpegDownloadActive, fmtBytes, fmtNum, orderedInvoke,
 import { UNDO_TOAST_MS } from "./copyDefaults.js";
 import { applyFloatTheme } from "./floattheme.js";
 import { APP_NAME } from "./brand.js";
+import { readableTokens } from "./themeDerive.js";
 import { errMessageLogged } from "./errors.js";
 import { LANGS, fullTexts, loadLang } from "./i18n.js";
 import { insertWinButtons, wireWinButtons } from "./winButtons.js";
@@ -91,12 +92,26 @@ function applyI18n() {
 
 // ---------------------------------------------------------------- theme
 
+// The shades derived from the accent, with the colours each one is measured on.
+const ACCENT_TOKENS = { "accent-strong": ["accent", "accent-fg"], "accent-text": ["accent", "bg", "surface", "surface-2", "border"] };
+
 function applyTheme(theme, vars) {
-  applyFloatTheme(theme, vars);
   const style = document.documentElement.style;
-  for (const key of THEME_VARS) style.removeProperty(`--${key}`);
-  for (const [key, value] of Object.entries(vars || {})) {
-    if (THEME_VARS.includes(key) && HEX_RE.test(value)) style.setProperty(`--${key}`, value);
+  for (const key of [...THEME_VARS, ...Object.keys(ACCENT_TOKENS)]) style.removeProperty(`--${key}`);
+  const own = Object.entries(vars || {}).filter(([key, value]) => THEME_VARS.includes(key) && HEX_RE.test(value));
+  for (const [key, value] of own) style.setProperty(`--${key}`, value);
+  // After the colours above: the warning shades it derives are measured on them.
+  applyFloatTheme(theme, vars);
+  if (!own.length) return;
+  // A colour the theme does not set itself comes from its base theme, read off the page.
+  const base = getComputedStyle(document.documentElement);
+  const colors = {};
+  for (const key of THEME_VARS) {
+    const value = base.getPropertyValue(`--${key}`).trim();
+    if (HEX_RE.test(value)) colors[key] = value;
+  }
+  for (const [token, value] of Object.entries(readableTokens(colors))) {
+    if (ACCENT_TOKENS[token]?.some((key) => own.some(([k]) => k === key))) style.setProperty(`--${token}`, value);
   }
 }
 
@@ -604,6 +619,11 @@ async function loadList({ keepSelection = false } = {}) {
   lastListAt = Date.now();
   const names = new Set(files.map((f) => f.name));
   selected = keepSelection ? new Set([...selected].filter((n) => names.has(n))) : new Set();
+  // A saved format without a matching file would hide the whole folder behind it.
+  if (viewPrefs.format && !files.some((f) => f.ext === viewPrefs.format)) {
+    viewPrefs.format = "";
+    saveViewPrefs();
+  }
   buildFilterOptions();
   renderAll();
   preview.sync();
@@ -787,8 +807,10 @@ async function discardNames(names) {
   toast(msg, { label: t("undo"), onClick: () => restoreNames(movedNames, false) }, UNDO_TOAST_MS);
 }
 
+// The footer counts every selected file, so an action takes them all: the shown ones first,
+// then those the filter hides.
 function currentTargets() {
-  if (selected.size) return view.filter((f) => selected.has(f.name)).map((f) => f.name);
+  if (selected.size) return [...new Set([...view.map((f) => f.name).filter((n) => selected.has(n)), ...selected])];
   return focusName ? [focusName] : [];
 }
 
