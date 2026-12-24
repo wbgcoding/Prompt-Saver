@@ -861,3 +861,13 @@ fn editor_falls_back_when_the_main_window_is_on_no_monitor() {
     assert_eq!(editor_box_over_main(parked, &monitors, 1100, 720), None);
     assert_eq!(editor_box_over_main(parked, &[], 1100, 720), None);
 }
+
+#[test]
+fn an_overlay_reaches_an_editor_that_already_shows_the_recording() {
+    let req = |src: &str, overlay: &str| (src.to_string(), String::new(), overlay.to_string());
+    assert!(same_file_again(&req("a.mp4", ""), &req("a.mp4", "")));
+    assert!(!same_file_again(&req("a.mp4", ""), &req("a.mp4", "cam.mp4")), "the new overlay must be handed over");
+    assert!(same_file_again(&req("a.mp4", "cam.mp4"), &req("a.mp4", "cam.mp4")));
+    assert!(same_file_again(&req("a.mp4", "cam.mp4"), &req("a.mp4", "")));
+    assert!(!same_file_again(&req("a.mp4", ""), &req("b.mp4", "")));
+}

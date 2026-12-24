@@ -29,6 +29,12 @@ impl VideoEditorPending {
     }
 }
 
+// Whether an open request brings nothing the editor does not already show. A camera overlay that
+// was not part of the first request still has to reach it, although the recording is the same.
+pub(crate) fn same_file_again(open: &(String, String, String), request: &(String, String, String)) -> bool {
+    open.0 == request.0 && (request.2.is_empty() || request.2 == open.2)
+}
+
 #[derive(Serialize, Clone)]
 pub(crate) struct VideoEditorSource {
     pub(crate) path: String,
@@ -323,7 +329,7 @@ pub(crate) async fn open_video_editor(
         let Some(win) = app.get_webview_window(VIDEO_WIN_LABEL) else {
             return build_video_editor(&app, &pending, request, guard).await;
         };
-        if pending.lock().0 == request.0 {
+        if same_file_again(&pending.lock(), &request) {
             // The same file again: bring the open editor forward, no reload and no question.
             let _ = win.show();
             let _ = win.set_focus();
