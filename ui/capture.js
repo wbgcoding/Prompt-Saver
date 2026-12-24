@@ -1,6 +1,6 @@
 // Screen capture, recording, OCR and the editor hand-off.
 import { $, convertFileSrc, errText, errToast, flag, hideToast, invoke, LANG, listen, openVideoEditor, optFlag, settings, settingsEl, t, toast, txt, val } from "./core.js";
-import { openFileCreate, openModal, withDialog } from "./editor.js";
+import { confirmDiscardOrProceed, openFileCreate, openModal, withDialog } from "./editor.js";
 import { placePopover } from "./popover.js";
 import { recordToolUsage } from "./management.js";
 import { confirmDialog } from "./dialog.js";
@@ -822,12 +822,17 @@ export function bindCapture() {
   $("rec-modal-copy").addEventListener("click", () => trackRecAction(copyRecToClipboard()));
   $("rec-modal-yes").addEventListener("click", () => {
     const path = pendingRecPath;
-    // Reuses the path a picked or dropped video already takes. Attaching counts as saving: mark
-    // it before closeRecModal() so the close does not delete the file under the new editor.
-    recSavedOrAttached = true;
-    keepRecParts(false);
-    closeRecModal();
-    if (path) openFileCreate(path);
+    const take = recTakeKey;
+    confirmDiscardOrProceed(() => {
+      // A newer take may own the dialog by the time the question is answered.
+      if (pendingRecPath !== path || recTakeKey !== take) return;
+      // Reuses the path a picked or dropped video already takes. Attaching counts as saving: mark
+      // it before closeRecModal() so the close does not delete the file under the new editor.
+      recSavedOrAttached = true;
+      keepRecParts(false);
+      closeRecModal();
+      if (path) openFileCreate(path);
+    });
   });
 
   // Right-click reaches the picker's history without opening the overlay; it lives in the
@@ -938,14 +943,15 @@ export function bindCapture() {
     saveToFolder: (image) => saveSnipToFolder(image),
     // The screenshot becomes a button that copies the image on click. The editor has closed by now.
     keep: (dataUrl) => {
-      openModal({
+      const name = pendingSnipName || t("snipTitle"); // read now: a later capture renames it
+      confirmDiscardOrProceed(() => openModal({
         mode: "image-create",
         title: t("imageModalTitle"),
-        name: pendingSnipName || t("snipTitle"),
+        name,
         image: dataUrl,
         showImage: true,
         copyImage: true,
-      });
+      }));
     },
     // A new capture arrives through "snip-captured", which asks before it replaces an editor that
     // holds unsaved edits; Cancel there leaves this editor as it is.
@@ -1162,8 +1168,10 @@ export function bindCapture() {
   });
   $("ocr-modal-create").addEventListener("click", () => {
     const text = $("ocr-result-text").value;
-    closeOcrModal();
-    openModal({ mode: "create", text, title: t("nameModalTitle") });
+    confirmDiscardOrProceed(() => {
+      closeOcrModal();
+      openModal({ mode: "create", text, title: t("nameModalTitle") });
+    });
   });
   $("ocr-modal-close").addEventListener("click", closeOcrModal);
   $("ocr-modal-close-x").addEventListener("click", closeOcrModal);
