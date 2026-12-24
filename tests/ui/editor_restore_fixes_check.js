@@ -86,6 +86,25 @@ async function checkRestore() {
   check(dropped.calls[0] === "ask" && dropped.modal.text.value === "old", "after a yes the version is restored");
 }
 
+async function checkSaveAsNew() {
+  const src = extractBlock(read("editorHistory.js"), "const saveAsNew = async () => {");
+  const press = async (answer) => {
+    const calls = [];
+    const sb = {
+      id: "p", v: { id: 7, ts: 0 }, LANG: "en", modalState: { id: "p" }, t: (k) => k, toast() {}, errToast(e) { problems.push(String(e)); },
+      renderGrid: async () => {}, focusTile() {}, closeModal: () => calls.push("close"),
+      confirmDiscardIfDirty: async () => { calls.push("ask"); return answer; },
+      invoke: async (cmd) => { calls.push(cmd); return { id: "copy" }; },
+    };
+    await run(src + ";\nsaveAsNew();", sb);
+    await tick();
+    return calls.join();
+  };
+  const kept = await press(false), dropped = await press(true);
+  check(kept === "ask", `saving a version as a new entry keeps the editor and its typing when declined (got ${kept})`);
+  check(dropped === "ask,restore_version_as_new,close", `after a yes the copy is made and the editor closes (got ${dropped})`);
+}
+
 function checkSectionsStay() {
   const src = extractBlock(read("editorFile.js"), "export function syncModalImageUi(").replace(/^export /, "");
   const state = (opening) => {
@@ -176,7 +195,7 @@ function checkSearchStale() {
 }
 
 (async () => {
-  for (const fn of [checkPaste, checkPreviewOrder, checkRestore, checkSectionsStay, checkRotateFocus, checkViewTicks, checkSearchStale]) {
+  for (const fn of [checkPaste, checkPreviewOrder, checkRestore, checkSaveAsNew, checkSectionsStay, checkRotateFocus, checkViewTicks, checkSearchStale]) {
     try { await fn(); } catch (e) { problems.push(`${fn.name}: ${e.message}`); }
   }
   if (problems.length) {

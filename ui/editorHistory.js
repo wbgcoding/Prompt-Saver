@@ -207,6 +207,8 @@ export async function loadHistory(id) {
     // version restore_version would have overwritten.
     const saveAsNew = async () => {
       try {
+        // The editor closes for the copy, so unsaved typing is asked about first.
+        if (modalState?.id === id && !(await confirmDiscardIfDirty())) return;
         const suffix = t("historyRestoreAsNewSuffix").replace("{date}", () => new Date(v.ts * 1000).toLocaleString(LANG));
         const created = await invoke("restore_version_as_new", { versionId: v.id, suffix });
         if (created) {
