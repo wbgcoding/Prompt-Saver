@@ -151,7 +151,21 @@ export function bindAbout() {
     renderNotes(updateModal.notes, combined || t("noChangelog"), "");
     updateModal.root.classList.remove("hidden");
   };
+  // Every install has its own number and closing the dialog cancels the one that is running. The
+  // count starts at the clock, so a reloaded window never reuses a cancelled number.
+  let updateRun = Date.now();
+  let installing = false;
+  const setInstalling = (on) => {
+    installing = on;
+    updateModal.install.disabled = on;
+    updateModal.skip.disabled = on;
+  };
   const closeUpdateModal = () => {
+    if (installing) {
+      // The number moves on, so the cancelled run's answer is ignored.
+      invoke("cancel_update", { run: updateRun++ }).catch((e) => errToast(e));
+      setInstalling(false);
+    }
     updateModal.root.classList.add("hidden");
     if (notesFromAbout) aboutEl.classList.remove("hidden");
     notesFromAbout = false;
@@ -191,11 +205,13 @@ export function bindAbout() {
   // of seconds after start, then at the chosen interval) and announces what it finds
   // through "update-available". It does nothing while Auto update is off.
   updateModal.install.addEventListener("click", async () => {
-    updateModal.install.disabled = true;
+    const run = ++updateRun;
+    setInstalling(true);
     try {
-      await invoke("install_update", { url: updateInfo.url }); // app exits
+      await invoke("install_update", { url: updateInfo.url, run }); // app exits
     } catch (err) {
-      updateModal.install.disabled = false;
+      if (run !== updateRun) return; // cancelled: nothing to report
+      setInstalling(false);
       // A portable copy, or an install for all users on a standard account, is not an error:
       // the release page opened instead.
       const manual = { "portable-update-manual": "errUpdatePortableManual", "admin-update-manual": "errUpdateAdminManual" }[String(err)];

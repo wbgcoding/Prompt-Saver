@@ -237,6 +237,69 @@ fn every_early_exit_of_the_install_goes_through_the_stage_guard() {
     assert!(!body.contains("remove_dir_all(&stage)"), "the guard is the only cleanup path");
 }
 
+// Hands out one piece per read and cancels `target` while the first one is on its way.
+struct CancelDuringRead<'a> {
+    cancel: &'a UpdateCancel,
+    target: u64,
+    reads: u32,
+}
+
+impl std::io::Read for CancelDuringRead<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        self.reads += 1;
+        self.cancel.cancel(self.target);
+        if self.reads > 3 {
+            return Ok(0);
+        }
+        buf[..2].copy_from_slice(b"MZ");
+        Ok(2)
+    }
+}
+
+#[test]
+fn a_cancel_during_the_download_stops_it_and_nothing_is_launched() {
+    let cancel = UpdateCancel::new();
+    let mut source = CancelDuringRead { cancel: &cancel, target: 5, reads: 0 };
+    assert_eq!(read_installer(&mut source, &cancel, 5), Err("update-cancelled".to_string()));
+    assert_eq!(source.reads, 1, "no piece is read after the cancel");
+    let mut launched = false;
+    let out = cancel.commit(5, || {
+        launched = true;
+        Ok(())
+    });
+    assert_eq!(out, Err("update-cancelled".to_string()));
+    assert!(!launched);
+}
+
+#[test]
+fn a_run_after_a_cancel_works_and_does_not_revive_the_old_one() {
+    let cancel = UpdateCancel::new();
+    cancel.cancel(5);
+    let mut source = CancelDuringRead { cancel: &cancel, target: 5, reads: 0 };
+    assert_eq!(read_installer(&mut source, &cancel, 6).unwrap(), b"MZMZMZ");
+    assert_eq!(cancel.commit(6, || Ok(1)), Ok(1));
+    assert!(cancel.check(5).is_err(), "the old run stays cancelled");
+    // A cancel that arrives late, for an older run, leaves the newer one alone.
+    cancel.cancel(4);
+    assert!(cancel.check(5).is_err());
+    assert!(cancel.check(6).is_ok());
+}
+
+// The download goes through the cancellable read, and the helper is started only inside the
+// commit, after the last look at recordings and jobs.
+#[test]
+fn the_install_asks_for_a_cancel_around_the_download_and_the_launch() {
+    let src = include_str!("../update.rs").replace("\r\n", "\n");
+    let rest = &src[src.find("pub(crate) fn install_update_blocking(").unwrap()..];
+    let body = &rest[..rest.find("\n}\n").unwrap()];
+    assert!(body.contains("read_installer("));
+    assert!(!body.contains("read_to_end"));
+    let blocker = body.find("blocker()").unwrap();
+    let commit = body.find("UPDATE_CANCEL.commit(run, || cmd.spawn()").expect("the launch is committed");
+    assert!(blocker < commit);
+    assert_eq!(body.matches(".spawn()").count(), 1, "the commit is the only launch");
+}
+
 fn assets(names: &[&str]) -> serde_json::Value {
     let list: Vec<_> = names
         .iter()

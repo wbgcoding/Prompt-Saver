@@ -183,6 +183,7 @@
     "allow-app-version",
     "allow-check-update",
     "allow-install-update",
+    "allow-cancel-update",
     "allow-ffmpeg-status",
     "allow-download-ffmpeg",
     "allow-grant-ffmpeg-download-consent",

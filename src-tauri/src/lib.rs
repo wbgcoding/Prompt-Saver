@@ -553,6 +553,7 @@ pub fn run() {
             update::app_version,
             update::check_update,
             update::install_update,
+            update::cancel_update,
             ffmpeg::ffmpeg_status,
             ffmpeg::download_ffmpeg,
             ffmpeg::grant_ffmpeg_download_consent,

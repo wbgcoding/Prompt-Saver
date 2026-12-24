@@ -432,10 +432,71 @@ fn update_blocker_now(app: &AppHandle) -> Option<&'static str> {
     update_blocker(recording_active(app), REC_STARTING.load(Ordering::SeqCst), bg_ops_running_count())
 }
 
+// Cancelled install runs. The window numbers its runs upwards and a cancel names one: that run and
+// all before it stay cancelled, a later one is untouched. Nothing is ever cleared, so a slow old
+// download cannot come back to life, and a cancel handled before its run has begun still stops it.
+pub(crate) struct UpdateCancel(std::sync::Mutex<u64>);
+
+impl UpdateCancel {
+    pub(crate) const fn new() -> Self {
+        Self(std::sync::Mutex::new(0))
+    }
+
+    fn mark(&self) -> std::sync::MutexGuard<'_, u64> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub(crate) fn cancel(&self, run: u64) {
+        let mut mark = self.mark();
+        *mark = (*mark).max(run);
+    }
+
+    pub(crate) fn check(&self, run: u64) -> Result<(), String> {
+        self.commit(run, || Ok(()))
+    }
+
+    // Runs `launch` unless the run was cancelled. A cancel waits until `launch` is over, so it
+    // either prevents the launch or comes after it, never in between.
+    pub(crate) fn commit<T>(&self, run: u64, launch: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+        let mark = self.mark();
+        if run <= *mark {
+            return Err("update-cancelled".to_string());
+        }
+        launch()
+    }
+}
+
+static UPDATE_CANCEL: UpdateCancel = UpdateCancel::new();
+
+// Not async: it is handled in the order the window sent it, before any later install.
+#[tauri::command]
+pub(crate) fn cancel_update(run: u64) {
+    UPDATE_CANCEL.cancel(run);
+}
+
+// Reads the download in pieces and stops as soon as the run is cancelled; what was read is dropped.
+pub(crate) fn read_installer(
+    mut source: impl std::io::Read,
+    cancel: &UpdateCancel,
+    run: u64,
+) -> Result<Vec<u8>, String> {
+    let mut bytes = Vec::new();
+    let mut piece = vec![0u8; 64 * 1024];
+    loop {
+        cancel.check(run)?;
+        match source.read(&mut piece) {
+            Ok(0) => return Ok(bytes),
+            Ok(n) => bytes.extend_from_slice(&piece[..n]),
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(e) => return Err(format!("read: {}", e)),
+        }
+    }
+}
+
 // Download the installer to %TEMP%, run it fully silent (/S /UPDATE), restart the
 // app afterwards and quit so the installer can replace the binaries.
 #[tauri::command]
-pub(crate) async fn install_update(app: AppHandle, url: String) -> Result<(), String> {
+pub(crate) async fn install_update(app: AppHandle, url: String, run: u64) -> Result<(), String> {
     // The setup would install a second, installed copy next to this portable
     // exe and restart the old one. The release page opens instead; the person
     // replaces the portable exe by hand.
@@ -469,12 +530,12 @@ pub(crate) async fn install_update(app: AppHandle, url: String) -> Result<(), St
         return Err("this release is not newer than the installed version".to_string());
     }
     // Download, verify and stage the installer on a blocking worker so none of
-    // it occupies the async runtime; only `url` (an owned String) moves in.
+    // it occupies the async runtime; only `url` (an owned String) and `run` move in.
     // A recording or export can start during the download, so the check runs again right
     // before the helper script is launched.
     let recheck_app = app.clone();
     tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
-        install_update_blocking(url, || update_blocker_now(&recheck_app))
+        install_update_blocking(url, run, || update_blocker_now(&recheck_app))
     })
         .await
         .map_err(|e| e.to_string())??;
@@ -548,22 +609,19 @@ pub(crate) fn update_cmd_line(script: &Path) -> Result<String, String> {
 }
 
 // The blocking body of `install_update`, split out so it runs in spawn_blocking. `blocker`
-// is asked once more right before the helper script starts.
+// is asked once more right before the helper script starts, and a cancelled `run` never starts it.
 pub(crate) fn install_update_blocking(
     url: String,
+    run: u64,
     blocker: impl Fn() -> Option<&'static str>,
 ) -> Result<(), String> {
+    UPDATE_CANCEL.check(run)?;
     let resp = download_agent().get(&url)
         .header("User-Agent", brand::USER_AGENT)
         .call()
         .map_err(|e| format!("download: {}", e))?;
-    let mut bytes = Vec::new();
     use std::io::Read;
-    resp.into_body()
-        .into_reader()
-        .take(UPDATE_MAX_BYTES)
-        .read_to_end(&mut bytes)
-        .map_err(|e| format!("read: {}", e))?;
+    let bytes = read_installer(resp.into_body().into_reader().take(UPDATE_MAX_BYTES), &UPDATE_CANCEL, run)?;
     // A file that exactly hit the cap was almost certainly truncated: never run a
     // partial installer.
     if bytes.len() as u64 >= UPDATE_MAX_BYTES {
@@ -653,9 +711,8 @@ pub(crate) fn install_update_blocking(
     }
     #[cfg(not(windows))]
     cmd.args(["/C", &script.to_string_lossy()]);
-    if let Err(e) = cmd.spawn() {
-        return Err(format!("start installer: {}", e));
-    }
+    // The point of no return: a cancel that came in time leaves the stage to its guard.
+    UPDATE_CANCEL.commit(run, || cmd.spawn().map_err(|e| format!("start installer: {}", e)))?;
     stage_guard.keep = true;
     // The helper script starts the installer on its own schedule, so there is no moment this
     // function can name as "the installer has started". The handles stay open for the rest of
