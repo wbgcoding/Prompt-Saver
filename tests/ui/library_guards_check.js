@@ -63,7 +63,7 @@ function pagedRender() {
     IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} },
     prompts: Array.from({ length: 1000 }, (_, i) => ({ id: `p${i}`, name: `n${i}` })),
     archiveTagName: () => "arch", t: (k) => k, libScoreCache: new Map(), fillLibrarySort() {}, fillLibraryType() {}, syncLibraryCols() {}, showRowCheck() {}, flipRows: (box, change) => change(),
-    makeVideoObserver: () => ({ disconnect() {} }),
+    makeVideoObserver: () => ({ disconnect() {} }), holdRowFocus: () => () => {},
     flag: () => false, val: () => 100, renderTagFilter() {}, libMatches: () => true,
     updateLibraryCount() {}, sortLibraryItems() {}, layoutOf: () => ({}), activeView: () => ({ id: "v" }),
     foldersOfView: () => [], libQuery: "", tagsOn: () => false, buildLibRow: (p) => ({ id: p.id }),

@@ -90,3 +90,69 @@ test("video tile follows the video settings", () => {
   }
   check(set("GRID_DOM_VALUES").includes('"videoVolume"'), "a changed video volume redraws the grid");
 });
+
+// ---- A rebuilt library list hands keyboard focus back to the same control
+test("library rebuild keeps keyboard focus", () => {
+  const document = { activeElement: null, body: {}, createDocumentFragment: () => [], createElement: () => ({ style: {} }) };
+  let rows = [];
+  const node = (cls) => {
+    const el = { cls, classList: { contains: (c) => c === cls }, focus() { document.activeElement = el; } };
+    return el;
+  };
+  const row = (id, icons) => {
+    const r = node("lib-item");
+    r.dataset = { id };
+    r.icons = icons.map((c) => { const i = node(c); i.closest = () => r; return i; });
+    r.closest = () => r;
+    r.querySelector = (sel) => r.icons.find((i) => `.${i.cls}` === sel) || null;
+    return r;
+  };
+  const list = {
+    scrollTop: 0, contains: (el) => rows.includes(el), querySelectorAll: () => rows,
+    appendChild(frag) { rows.push(...frag); },
+    set innerHTML(v) { rows = []; document.activeElement = document.body; },
+  };
+  const box = { closest: () => ({}), classList: { toggle() {} } };
+  const sb = load({
+    document, prompts: ["a", "b", "c"].map((id) => ({ id })),
+    $: (id) => (id === "library-list" ? list : box),
+    libQuery: "", libShown: 0, libItems: [], libCtx: null, libById: new Map(), libMoreObs: null, _libObs: null,
+    invalidateLibrarySearch() {}, assignLibIndexedScores() {}, t: (k) => k, archiveTagName: () => "",
+    libScoreCache: new Map(), fillLibrarySort() {}, fillLibraryType() {}, syncLibraryCols() {},
+    assignLibObs() {}, assignActiveVidObs() {}, makeVideoObserver: () => null, renderTagFilter() {},
+    flag: () => true, tagsOn: () => false, libraryItems: () => sb.prompts.slice(), updateLibraryCount() {},
+    libraryHitsPartial: () => false, layoutOf: () => ({}), activeView: () => ({ id: "v" }), foldersOfView: () => [],
+    assignLibDisplayOrder() {}, assignLibItems(items) { sb.libItems = items; }, assignLibShown(n) { sb.libShown = n; },
+  }, "");
+  sb.appendLibRows = () => {
+    rows = sb.libItems.map((p) => row(p.id, p.placed ? ["lib-delete", "lib-fav"] : ["lib-add", "lib-delete", "lib-fav"]));
+    sb.libShown = rows.length;
+  };
+  const src = read("libraryList.js");
+  const hold = src.includes("function holdRowFocus(") ? fn("libraryList.js", "holdRowFocus") : "";
+  vm.runInContext(`${hold}\n${fn("libraryList.js", "renderLibrary")}`, sb);
+  const at = () => {
+    const r = rows.find((x) => x === document.activeElement || x.icons.includes(document.activeElement));
+    return r ? `${r.dataset.id} ${document.activeElement.cls}` : "nothing";
+  };
+  const focusOn = (i, cls) => (cls ? rows[i].querySelector(`.${cls}`) : rows[i]).focus();
+  sb.renderLibrary();
+  focusOn(1, "lib-fav");
+  sb.renderLibrary({ keepPlace: true });
+  check(at() === "b lib-fav", `the star keeps focus over a redraw (got ${at()})`);
+  focusOn(1, "lib-delete");
+  sb.prompts = sb.prompts.filter((p) => p.id !== "b");
+  sb.renderLibrary({ keepPlace: true });
+  check(at() === "c lib-delete", `after a delete the next row takes focus (got ${at()})`);
+  focusOn(1, "lib-delete");
+  sb.prompts = sb.prompts.filter((p) => p.id !== "c");
+  sb.renderLibrary({ keepPlace: true });
+  check(at() === "a lib-delete", `deleting the last row focuses the one before (got ${at()})`);
+  focusOn(0, "lib-add");
+  sb.prompts[0].placed = true;
+  sb.renderLibrary({ keepPlace: true });
+  check(at() === "a lib-item", `a control that is gone leaves focus on its row (got ${at()})`);
+  document.activeElement = document.body;
+  sb.renderLibrary({ keepPlace: true });
+  check(at() === "nothing", "a redraw takes no focus from elsewhere");
+});

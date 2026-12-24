@@ -139,6 +139,22 @@ function libraryItems() {
   return items;
 }
 
+// A rebuild replaces every row, so keyboard focus is handed on to the same control of the same
+// row; a row that is gone passes it to the one now in its place.
+function holdRowFocus(list) {
+  const el = document.activeElement;
+  const row = el?.closest?.(".lib-item");
+  if (!row || !list.contains(row)) return () => {};
+  const at = [...list.querySelectorAll(".lib-item")].indexOf(row);
+  const icon = el === row ? null : ["lib-add", "lib-edit", "lib-delete", "lib-fav"].find((c) => el.classList.contains(c));
+  return () => {
+    const rows = [...list.querySelectorAll(".lib-item")];
+    const again = rows.find((r) => r.dataset.id === row.dataset.id) || rows[Math.min(at, rows.length - 1)];
+    const next = (icon && again?.querySelector(`.${icon}`)) || again;
+    next?.focus({ preventScroll: true });
+  };
+}
+
 // keepPlace: a change to one row (star, add, delete, image hits, thumbnail backfill) rebuilds
 // the rows that were already paged in and puts the scroll position back, instead of falling
 // back to the first page at the top. Search, filter, sort and view changes keep the reset.
@@ -156,6 +172,7 @@ export function renderLibrary({ keepPlace = false } = {}) {
   const list = $("library-list");
   const prevShown = keepPlace ? libShown : 0;
   const prevTop = keepPlace ? list.scrollTop : 0;
+  const refocus = holdRowFocus(list);
   list.innerHTML = "";
   libScoreCache.clear(); // fresh scores each render (query / prompt content may have changed)
   fillLibrarySort();
@@ -207,6 +224,7 @@ export function renderLibrary({ keepPlace = false } = {}) {
     while (libShown < target) appendLibRows();
     list.scrollTop = prevTop;
   }
+  refocus();
 }
 // For a deliberate change of the list: rows on screen glide to their new place.
 export const glideLibrary = (options) => flipRows($("library-list"), () => renderLibrary(options));
