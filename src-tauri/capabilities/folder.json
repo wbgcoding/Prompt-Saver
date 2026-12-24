@@ -29,6 +29,7 @@
     "allow-edit-prompt-request",
     "allow-expand-float-folder",
     "allow-float-folder-state",
+    "allow-focus-main-window",
     "allow-folder-rename-request",
     "allow-get-settings",
     "allow-hide-float-for-now",
@@ -39,6 +40,7 @@
     "allow-record-copy",
     "allow-remove-folder-member",
     "allow-rotation-peek",
+    "allow-secret-vault-status",
     "allow-set-float-folder-scale",
     "allow-set-folder-position",
     "allow-theme-vars"
