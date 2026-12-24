@@ -54,6 +54,8 @@ export function openLangsModal(kind) {
   const hint = $("ocr-langs-hint");
   hint.textContent = kind === "speech" ? "" : t("ocrLangsHint");
   hint.classList.toggle("hidden", kind === "speech");
+  // Filled with the list: while loading or after an error the other kind's time must not stay.
+  $("ocr-langs-checked").textContent = "";
   $("ocr-langs-modal").classList.remove("hidden");
   const st = LANG_DIALOG[kind];
   // A scan started on a previous open (or from the elevation retry button) may still be running
