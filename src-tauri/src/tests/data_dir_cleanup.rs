@@ -291,6 +291,32 @@ fn moving_the_data_folder_is_refused_while_a_recording_runs() {
     }
 }
 
+// The move and a starting capture each announce themselves first and look for the other second,
+// so no interleaving lets both through.
+#[test]
+fn a_data_folder_move_and_a_new_take_exclude_each_other() {
+    let mv = source!("../snip_data_move.rs");
+    let body = &mv[mv.find("pub(crate) async fn set_data_dir").unwrap()..];
+    let claim = body.find("DATA_MOVE_BUSY.compare_exchange").expect("claim");
+    let check = body.find("recording_active(&app) || REC_STARTING.load(Ordering::SeqCst) || recording_active(&app)").expect("screen check");
+    let cam = body.find("crate::camera::take_running(&app)").expect("camera check");
+    let grant = body.find("consume_granted_dir").unwrap();
+    assert!(claim < check && check < grant && claim < cam && cam < grant);
+    assert!(body.find("let guard = DataMoveGuard;").unwrap() < check, "a refusal releases the claim");
+
+    let rec = source!("../rec_cmds.rs");
+    let body = &rec[rec.find("pub(crate) async fn start_recording").unwrap()..];
+    let body = &body[..body.find("resolve_recording_target").unwrap()];
+    let guard = body.find("let _rec_starting_guard = RecStartingGuard;").expect("start claim");
+    assert!(body.find("DATA_MOVE_BUSY.load(Ordering::SeqCst)").is_some_and(|n| n > guard));
+
+    let camera = source!("../camera.rs");
+    let body = &camera[camera.find("pub async fn camera_begin_recording").unwrap()..];
+    let body = &body[..body.find("create_unique(").unwrap()];
+    let slot = body.find("cam.0.lock()").expect("slot lock");
+    assert!(body.find("DATA_MOVE_BUSY.load(").is_some_and(|n| n > slot));
+}
+
 #[test]
 fn the_data_folder_move_runs_off_the_runtime_and_one_at_a_time() {
     let src = source!("../snip_data_move.rs");

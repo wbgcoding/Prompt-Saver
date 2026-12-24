@@ -173,6 +173,10 @@ pub async fn camera_begin_recording(
     if slot.is_some() {
         return Err("a camera recording is already active".to_string());
     }
+    // Asked under the slot lock: set_data_dir claims its flag first and then takes this lock.
+    if crate::snip::DATA_MOVE_BUSY.load(std::sync::atomic::Ordering::SeqCst) {
+        return Err("data-move-busy".to_string());
+    }
     let path = create_unique(&dir, |n| cam_filename((y, mo, d, h, mi, s), &ext, n)).map_err(|e| e.to_string())?;
     *slot = Some(CamSession { output_path: path.clone(), companion_path: companion_path.clone(), finishing: None });
     Ok(CamBeginResult {

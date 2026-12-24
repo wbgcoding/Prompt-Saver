@@ -258,6 +258,10 @@ pub(crate) async fn start_recording(
         }
     }
     let _rec_starting_guard = RecStartingGuard;
+    // Asked after the claim: set_data_dir claims its own flag first and then looks for this one.
+    if crate::snip::DATA_MOVE_BUSY.load(Ordering::SeqCst) {
+        return Err("data-move-busy".to_string());
+    }
     let target = resolve_recording_target(&target_kind, target_id, region_x, region_y, region_w, region_h)?;
     let (show_cursor, mut audio, video_kbps, video_fps, canvas_mode, canvas_ceiling, disk_warn_mb, max_min, max_mb) = resolve_recording_settings(&db);
     // Read once, before the blocking capture start; keyOverlay defaults to off, so the common

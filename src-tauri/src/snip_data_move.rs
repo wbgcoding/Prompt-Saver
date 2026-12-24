@@ -340,16 +340,21 @@ pub(crate) async fn set_data_dir(app: AppHandle, dir: String) -> Result<String, 
     if trimmed.is_empty() {
         return Err("empty path".to_string());
     }
-    // A live capture writes into the folder being left: moving it under the encoder would lose
-    // the take. Checked before the pick is consumed, so the user can retry after stopping.
-    if recording_active(&app) || REC_STARTING.load(Ordering::SeqCst) {
-        return Err("data-move-recording".to_string());
-    }
     // One move at a time: a second pick while the first still copies would race it on the same files.
+    // Claimed before the capture check: a take that starts now announces itself first and looks for
+    // this claim second, so one of the two sides always sees the other.
     if DATA_MOVE_BUSY.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).is_err() {
         return Err("data-move-busy".to_string());
     }
     let guard = DataMoveGuard;
+    // A live capture writes into the folder being left: moving it under the encoder would lose
+    // the take. Checked before the pick is consumed, so the user can retry after stopping.
+    // The state is read twice: a start publishes its session before it drops REC_STARTING.
+    if recording_active(&app) || REC_STARTING.load(Ordering::SeqCst) || recording_active(&app)
+        || crate::camera::take_running(&app)
+    {
+        return Err("data-move-recording".to_string());
+    }
     if !consume_granted_dir(Path::new(trimmed), "data") {
         return Err("dir-not-picked".to_string());
     }
