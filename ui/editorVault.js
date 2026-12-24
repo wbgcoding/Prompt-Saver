@@ -225,7 +225,7 @@ export async function onModalSecretToggle() {
   try {
     await invoke("set_prompt_secret", { id, secret: next });
   } catch (e) {
-    if (String(e) === "secret-locked") toast(t("secretWrongPassword")); else errToast(e);
+    errToast(e);
     return;
   }
   // The editor was closed (or switched to another entry) while the vault answered: the backend
