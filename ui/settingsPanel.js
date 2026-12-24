@@ -265,7 +265,7 @@ export async function runImportFolder() {
   try {
     const res = await withTaskbarBusy("import", () => invoke("import_folder_files", { dir: preview.dir, relPaths }));
     if (res == null) return;
-    await renderGrid(true);
+    await renderGrid();
     toast(importedMessage(res));
     maybeDupImportToast();
   } catch {

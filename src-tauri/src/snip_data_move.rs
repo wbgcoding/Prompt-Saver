@@ -317,8 +317,9 @@ pub(crate) fn move_store_dir(
     drop(gate);
     pointer_written.map_err(|e| e.to_string())?;
     // Everything the move consists of has landed, so the folder we came from is now
-    // a redundant copy: and the only one delete_data_dir is allowed to clean.
-    *LAST_OLD_DATA_DIR.lock().unwrap_or_else(|e| e.into_inner()) = Some(current.to_path_buf());
+    // a redundant copy: and the only one delete_data_dir is allowed to clean. An adopted
+    // library took nothing along, so the old folder stays the only copy of what is in it.
+    *LAST_OLD_DATA_DIR.lock().unwrap_or_else(|e| e.into_inner()) = (!adopted).then(|| current.to_path_buf());
     if !adopted {
         if let Err(e) = rebase() {
             // The rows could not be repointed (save failed, or a locked store cannot be rewritten),
@@ -511,6 +512,13 @@ pub(crate) fn remove_app_data_in(dir: &Path, keep_pointer: bool) -> bool {
         let _ = fs::remove_dir(dir);
     }
     ok
+}
+
+// Whether the folder the last move came from holds nothing but copies, so the window may offer
+// to delete it.
+#[tauri::command]
+pub(crate) fn old_data_deletable(path: String) -> bool {
+    LAST_OLD_DATA_DIR.lock().unwrap_or_else(|e| e.into_inner()).as_deref() == Some(Path::new(&path))
 }
 
 // Delete what the app stored in a folder (old location after a move). Only ever the folder

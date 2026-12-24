@@ -615,4 +615,38 @@ def run(browser, tmp):
     await sleep(60);
     if (bar()) errs.push('bvl01: a progress event outside a session shows a bar');
 """)
+    # A second right-click on the same button closes the menu; the other button takes it over.
+    seed = '<script>window.__SEED_SETTINGS__ = { ui_flags: { voice: true }, ui_texts: { voiceEngine: "whisper", voiceMic: "gone", voiceMicName: "Studio mic" } };</script>\n'
+    failed += ar_probe('bvt01', 'voice input: the second right-click closes the quick settings, a missing microphone keeps its name', 'index', '1000x780', seed, r"""
+    await bootReady();
+    const pop = () => document.querySelector('.voice-pop:not(.hidden)');
+    const rightClick = async (id) => {
+      const btn = document.getElementById(id);
+      btn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 2 }));
+      btn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 2 }));
+      btn.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }));
+      await sleep(400);
+    };
+    const mic = () => document.querySelector('.voice-pop:not(.hidden) [data-setting-row="voiceMic"] select');
+    await rightClick('voice-btn');
+    if (!pop()) { errs.push('bvt01: no menu after the first right-click'); return; }
+    if (!mic() || mic().value !== 'gone' || !/Studio mic/.test(mic().selectedOptions[0]?.textContent || '')) errs.push('bvt01: the missing microphone is not named: ' + (mic() && mic().selectedOptions[0]?.textContent));
+    await rightClick('voice-btn');
+    if (pop()) errs.push('bvt01: the second right-click left the menu open');
+    await rightClick('voice-btn');
+    if (!pop()) errs.push('bvt01: the third right-click did not open the menu again');
+    // Closed by a press elsewhere, the next right-click opens it.
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    document.body.click();
+    await sleep(300);
+    if (pop()) errs.push('bvt01: a press elsewhere left the menu open');
+    // The device comes back under a new id: the backend finds it by name and the row shows it.
+    window.__MIC_LIST__ = [{ id: 'mic-new', name: 'Studio mic' }];
+    window.__MIC_ROWS__ = { voiceMic: 'mic-new', voiceMicName: 'Studio mic' };
+    await rightClick('voice-btn');
+    await sleep(200);
+    if (!mic() || mic().value !== 'mic-new' || mic().selectedOptions[0].textContent !== 'Studio mic') errs.push('bvt01: the returned microphone is not selected: ' + (mic() && mic().value));
+    if (mic() && mic().options.length !== 2) errs.push('bvt01: the list still holds the old entry');
+""")
     return failed

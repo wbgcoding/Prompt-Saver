@@ -64,6 +64,16 @@ pub fn default_mic_name_for(role: ERole) -> Option<String> {
     name
 }
 
+// The name of one endpoint by its id. Windows also answers for a device that is unplugged.
+pub fn device_name(id: &str) -> Option<String> {
+    let com_ref = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED).is_ok() };
+    let name = open_endpoint(eCapture, id).ok().and_then(|d| unsafe { device_friendly_name(&d) });
+    if com_ref {
+        unsafe { CoUninitialize() };
+    }
+    name
+}
+
 // Kept apart so every COM object is dropped before the caller's CoUninitialize.
 fn default_mic_name_inner(role: ERole) -> Option<String> {
     unsafe {

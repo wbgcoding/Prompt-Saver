@@ -739,9 +739,11 @@ pub(crate) fn settings_after_reset(old: &Settings) -> Settings {
     carry_vault_keys(old, &mut fresh);
     // Factory settings dictate offline, like a fresh install.
     crate::whisper_cmds::seed_default_voice_engine(&mut fresh, &crate::whisper::system_profile());
-    // The snapshots live where the folder points: a reset must not strand them.
-    if let Some(dir) = old.ui_texts.get("backupDir") {
-        fresh.ui_texts.insert("backupDir".to_string(), dir.clone());
+    // The snapshots and the speech models live where their folder points: a reset must not strand them.
+    for key in ["backupDir", crate::whisper_move::DIR_KEY] {
+        if let Some(dir) = old.ui_texts.get(key) {
+            fresh.ui_texts.insert(key.to_string(), dir.clone());
+        }
     }
     // What the app remembers about its own use is no setting: tour seen, pins and the rest survive.
     fresh.state.clone_from(&old.state);

@@ -41,6 +41,9 @@ const PROBE = `(async () => {
   const named = () => [...select.options].slice(1).every((o) => o.value && o.value !== "any-mic" && /Fake/.test(o.textContent));
   if (!(await until(named))) errs.push("microphone names are missing: " + [...select.options].map((o) => o.textContent).join(", "));
   if (select.selectedIndex < 1) errs.push("no microphone is selected after the grant");
+  const stored = async () => (await window.__TAURI__.core.invoke("get_settings")).ui_texts || {};
+  if (!(await until(async () => { const s = await stored(); return s.cameraMic && /Fake/.test(s.cameraMicName || ""); })))
+    errs.push("the picked microphone is not remembered: " + JSON.stringify(await stored()));
   if (!(await until(() => cameras.length && cameras.at(-1).every((c) => c.id && c.name)))) errs.push("no camera list was reported");
   return errs;
 })()`;

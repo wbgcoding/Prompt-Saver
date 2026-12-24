@@ -10,6 +10,7 @@
 import { createVideoEditorOpener, fmtTimeMMSS, takeElapsedMs } from "./floatShared.js";
 import { LANGS, fullTexts } from "./i18n.js";
 import { attachSelectPicker } from "./selectpop.js";
+import { findDevice } from "./deviceMatch.js";
 
 const { invoke } = window.__TAURI__.core;
 
@@ -74,7 +75,12 @@ let closeAfterFinish = false;
 // boot and applied to every getUserMedia call. Resolution has its own select; only its
 // starting value comes from settings.
 let videoDeviceId = "";
+let videoDeviceName = "";
 let frameRate = 30;
+// The microphone picked last, kept across openings by id and name. An empty id is the
+// "no microphone" entry.
+let micId = "";
+let micName = "";
 // Bumped on every refreshPreview(); a getUserMedia that resolves after a newer generation
 // started stops its own tracks instead of replacing `stream`, so the ready-event and the
 // readiness-query refreshes cannot leak a stream (camera light stays on).
@@ -119,7 +125,6 @@ const ANY_MIC = "any-mic";
 let audioListGen = 0;
 async function populateAudioDevices() {
   const gen = ++audioListGen;
-  const keep = audioSelect.value;
   const none = document.createElement("option");
   none.value = "";
   none.textContent = t("cameraAudioNone");
@@ -141,12 +146,33 @@ async function populateAudioDevices() {
   if (gen !== audioListGen) return; // a newer call rebuilds the list
   audioSelect.innerHTML = "";
   for (const o of opts) audioSelect.appendChild(o);
-  if (keep && opts.some((o) => o.value === keep)) audioSelect.value = keep;
-  else if (keep === ANY_MIC) {
+  const named = opts.slice(1).filter((o) => o.value !== ANY_MIC);
+  if (!micId) audioSelect.value = "";
+  // Not granted yet: the remembered microphone is found by name once the names are readable.
+  else if (!named.length) audioSelect.value = opts[1]?.value ?? "";
+  else if (micId === ANY_MIC) {
     // The ids are readable now: show the microphone the preview is already using.
-    const used = stream?.getAudioTracks?.()[0]?.getSettings?.().deviceId;
-    audioSelect.value = opts.some((o) => o.value === used) ? used : opts[1]?.value ?? "";
+    const used = usedMicId();
+    keepMic(named.find((o) => o.value === used) || named[0]);
+    audioSelect.value = micId;
+  } else {
+    const found = findDevice(named.map((o) => ({ id: o.value, name: o.textContent })), micId, micName);
+    // Unplugged: the default stands in, the choice itself stays for when it is back.
+    audioSelect.value = found ? found.id : named[0].value;
+    if (found && (found.id !== micId || found.name !== micName)) keepMic(named.find((o) => o.value === found.id));
   }
+}
+
+const usedMicId = () => stream?.getAudioTracks?.()[0]?.getSettings?.().deviceId;
+
+// Remembers a microphone entry for the next opening.
+function keepMic(opt) {
+  micId = opt?.value || "";
+  micName = micId && micId !== ANY_MIC ? opt.textContent : "";
+  if (micId === ANY_MIC) return; // its real id follows with the grant
+  invoke("set_ui_text", { key: "cameraMicName", value: micName })
+    .then(() => invoke("set_ui_text", { key: "cameraMic", value: micId }))
+    .catch(() => {});
 }
 
 // The main window cannot read device ids without a grant of its own, so the settings get the
@@ -160,6 +186,17 @@ async function shareCameraDevices() {
   } catch {
     // The settings keep their last list.
   }
+}
+
+// The saved camera under a new id (another port, a reinstalled driver): found by its name.
+async function findMovedCamera() {
+  const cameras = (await navigator.mediaDevices.enumerateDevices().catch(() => []))
+    .filter((d) => d.kind === "videoinput" && d.deviceId)
+    .map((d) => ({ id: d.deviceId, name: d.label }));
+  const found = findDevice(cameras, videoDeviceId, videoDeviceName);
+  if (!found || found.id === videoDeviceId) return false;
+  videoDeviceId = found.id;
+  return true;
 }
 
 function stopStream() {
@@ -201,8 +238,19 @@ async function refreshPreview() {
       // A saved camera that was unplugged must not switch the window off: retry once with
       // the default camera, only for the two errors a missing device produces.
       const missing = err && (err.name === "NotFoundError" || err.name === "OverconstrainedError");
-      if (!videoDeviceId || !missing || gen !== previewGen) throw err;
+      if (!missing || gen !== previewGen) throw err;
+      if (audioDeviceId && audioDeviceId !== ANY_MIC) {
+        // The microphone may be what is missing: read the list again before anything is dropped.
+        await populateAudioDevices();
+        if (gen !== previewGen) return;
+        if (audioSelect.value !== audioDeviceId) return refreshPreview();
+      }
+      if (!videoDeviceId) throw err;
       newStream = await navigator.mediaDevices.getUserMedia(constraintsFor(false));
+      if (gen === previewGen && (await findMovedCamera())) {
+        for (const track of newStream.getTracks()) track.stop();
+        return gen === previewGen ? refreshPreview() : undefined;
+      }
     }
     if (gen !== previewGen) {
       // A newer refreshPreview() or a stop already won; a late stale stream must not take
@@ -214,9 +262,12 @@ async function refreshPreview() {
     preview.srcObject = stream;
     noDeviceEl.classList.add("hidden");
     startBtn.disabled = false;
-    // Access was just granted, so ids and names are readable now.
-    populateAudioDevices();
     shareCameraDevices();
+    // Access was just granted, so ids and names are readable now. A remembered microphone
+    // opened as "any" may be another one than the default the preview got.
+    await populateAudioDevices();
+    if (gen !== previewGen || audioDeviceId !== ANY_MIC || !audioSelect.value) return;
+    if (audioSelect.value !== ANY_MIC && usedMicId() && audioSelect.value !== usedMicId()) refreshPreview();
   } catch {
     if (gen !== previewGen) return;
     preview.srcObject = null;
@@ -501,7 +552,10 @@ pauseBtn.addEventListener("click", () => {
   setStatus(paused ? "paused" : "recording");
 });
 stopBtn.addEventListener("click", stopRecording);
-audioSelect.addEventListener("change", refreshPreview);
+audioSelect.addEventListener("change", () => {
+  keepMic(audioSelect.selectedOptions?.[0] || [...audioSelect.options].find((o) => o.value === audioSelect.value));
+  return refreshPreview();
+});
 resSelect.addEventListener("change", refreshPreview);
 // The path is also the tooltip, so a long path the row cuts short can be read in full.
 function showFolder(dir) {
@@ -602,6 +656,8 @@ listen("camera-permission-failed", markPermissionFailed)
 // refreshPreview() itself does nothing during a take.
 async function onMediaDevicesChanged() {
   if (!permissionReady || !settingsReady) return;
+  // A take keeps its devices; its finish reads the list again.
+  if (recorder && recorder.state !== "inactive") return;
   const before = audioSelect.value;
   await populateAudioDevices();
   if (audioSelect.value !== before || !stream || !stream.active) refreshPreview();
@@ -622,10 +678,13 @@ Promise.all([invoke("get_settings"), import("./floatShared.js"), invoke("default
     applyTexts();
     showFolder(s.ui_texts?.recordingDir || defaultDir || "");
     videoDeviceId = s.ui_texts?.cameraDevice || "";
+    videoDeviceName = s.ui_texts?.cameraDeviceName || "";
+    micId = s.ui_texts?.cameraMic || "";
+    micName = s.ui_texts?.cameraMicName || "";
     frameRate = Number(s.ui_values?.cameraFramerate) || 30;
     const savedRes = s.ui_texts?.cameraResolution;
     if (savedRes && resSelect.querySelector(`option[value="${savedRes}"]`)) resSelect.value = savedRes;
-    populateAudioDevices();
+    await populateAudioDevices();
   })
   .catch(() => {})
   .finally(() => { settingsReady = true; startPreviewWhenReady(); });

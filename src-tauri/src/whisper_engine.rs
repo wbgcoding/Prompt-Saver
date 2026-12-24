@@ -668,7 +668,9 @@ pub(crate) fn run_pipeline_with(
         }
     }
 
-    if matches!(reason, "manual" | "silence" | "max") {
+    // A microphone that is pulled out ends the session with an error, yet what was already said is
+    // still written out.
+    if matches!(reason, "manual" | "silence" | "max") || loop_error.is_some() {
         // What arrived since the last poll belongs to the session too (a manual stop breaks the
         // loop before its pull), then the phrase in progress.
         if let Ok(samples) = pull() {

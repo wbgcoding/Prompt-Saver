@@ -975,7 +975,19 @@ const RESULTS = {
   // The local Whisper engine: a catalog that recommends "small", models a probe marks as
   // downloaded in window.__WHISPER_HAVE__, and a download that reports progress events and then
   // waits on window.__WHISPER_GATE__ (a probe resolves it) so the progress state can be inspected.
-  list_mic_devices: () => [{ id: "mic-a", name: "Desk microphone" }, { id: "mic-b", name: "Headset (USB)" }],
+  // The rows as the backend keeps them; a probe scripts a found or missing device through __MIC_ROWS__.
+  refresh_mic_choices: () => {
+    const names = { "mic-a": "Desk microphone", "mic-b": "Headset (USB)" };
+    const rows = {};
+    for (const k of ["voiceMic", "recMicDevice"]) {
+      const id = SETTINGS.ui_texts?.[k];
+      if (id === undefined) continue;
+      rows[k] = id;
+      if (names[id]) rows[k + "Name"] = names[id];
+    }
+    return Object.assign(rows, window.__MIC_ROWS__ || {});
+  },
+  list_mic_devices: () => window.__MIC_LIST__ || [{ id: "mic-a", name: "Desk microphone" }, { id: "mic-b", name: "Headset (USB)" }],
   whisper_catalog: () => {
     const have = window.__WHISPER_HAVE__ || [];
     const custom = (window.__WHISPER_CUSTOM__ || []).map((c) => (

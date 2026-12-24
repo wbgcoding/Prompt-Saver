@@ -40,6 +40,7 @@
     "allow-open-video-editor",
     "allow-pick-folder",
     "allow-set-dir",
+    "allow-set-ui-text",
     "allow-theme-vars"
   ]
 }

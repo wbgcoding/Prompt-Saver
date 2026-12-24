@@ -5,7 +5,7 @@ import { fmtCopyTime } from "./journal.js";
 import { copyTextChecked, fmtBytes } from "./floatShared.js";
 import { applyFlags } from "./expertMenuRegistry.js";
 import { dropdownRow, flagRow, valueRow } from "./expertMenuRows.js";
-import { assignOcrLangsCache, assignVoiceLangsCache, ensureVoiceInfo, voiceInfoReady, whisperCatalogCache } from "./expertMenuLive.js";
+import { assignOcrLangsCache, assignVoiceLangsCache, ensureVoiceInfo, refreshMics, voiceInfoReady, whisperCatalogCache } from "./expertMenuLive.js";
 import { placePopover } from "./popover.js";
 import { recordToolUsage } from "./management.js";
 import { lowRamText, openWhisperModels, wireWhisperModels } from "./whisperModels.js";
@@ -605,14 +605,19 @@ export function wireVoiceButton(btn, targetFn) {
   btn.addEventListener("contextmenu", (e) => {
     e.preventDefault();
     if (voiceState !== "idle") return;
-    openVoicePop(btn);
+    // A second right-click on the same button closes the menu again, also one still on its way.
+    if (voicePopAnchor === btn) closeVoicePop(); else openVoicePop(btn);
   });
 }
 
 // ---- Quick voice settings (right-click on a mic button) ----
 // A second view of the existing voice settings (same rows, same storage as the expert menu).
 export const voicePop = document.createElement("div");
-export function closeVoicePop() { voicePop.classList.add("hidden"); }
+let voicePopAnchor = null; // the button the menu belongs to; null while it is closed
+export function closeVoicePop() {
+  voicePopAnchor = null;
+  voicePop.classList.add("hidden");
+}
 function syncVoicePopGate() {
   voicePop.querySelector('[data-setting-row="voiceAutoStopSec"]')?.classList.toggle("hidden", !flag("voiceAutoStop"));
   const whisper = txt("voiceEngine") === "whisper";
@@ -672,16 +677,26 @@ function rebuildVoicePop() {
   voicePop.scrollTop = scroll;
   if (key) {
     const row = [...voicePop.querySelectorAll("[data-setting-row]")].find((r) => r.dataset.settingRow === key);
-    row?.querySelector("select, input")?.focus();
+    row?.querySelector("select, input")?.focus({ preventScroll: true });
   }
 }
 function openVoicePop(anchorEl) {
   if (!flag("voice")) return;
+  voicePopAnchor = anchorEl;
   // The popover's dropdowns need the device and language lists: open it once they are in.
-  if (!voiceInfoReady) { ensureVoiceInfo().then(() => openVoicePop(anchorEl)); return; }
+  if (!voiceInfoReady) {
+    ensureVoiceInfo().then(() => { if (voicePopAnchor === anchorEl) openVoicePop(anchorEl); });
+    return;
+  }
   fillVoicePop();
   placePopover(voicePop, anchorEl.getBoundingClientRect());
-  voicePop.querySelector("select")?.focus();
+  voicePop.querySelector("select")?.focus({ preventScroll: true });
+  refreshVoicePopMics();
+}
+// A microphone plugged in since the last time shows up in the open menu; an open list is left alone.
+async function refreshVoicePopMics() {
+  if (!(await refreshMics()) || document.querySelector(".select-pop:not(.hidden)")) return;
+  rebuildVoicePop();
 }
 export async function openVoiceOnlineConsent() {
   const ok = await confirmDialog({
@@ -1077,6 +1092,9 @@ export function bindDictation() {
   document.body.appendChild(voicePop);
   voicePop.addEventListener("change", (e) => {
     if (e.target.closest('[data-setting-row="voiceAutoStop"]')) syncVoicePopGate();
+  });
+  navigator.mediaDevices?.addEventListener?.("devicechange", () => {
+    if (!voicePop.classList.contains("hidden")) refreshVoicePopMics();
   });
   // Voice dictation: the two buttons (composer, edit dialog) share one wiring helper and one
   // event pipeline (see the section above).

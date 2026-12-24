@@ -56,11 +56,12 @@ fn only_a_standard_account_in_front_of_an_all_users_install_updates_by_hand() {
 
 #[test]
 fn update_waits_for_a_recording_or_a_running_job() {
-    assert_eq!(update_blocker(true, false, 0), Some("recording-active"));
-    assert_eq!(update_blocker(false, true, 0), Some("recording-active"), "a file switch still counts as recording");
-    assert_eq!(update_blocker(false, false, 2), Some("jobs-running"));
-    assert_eq!(update_blocker(true, false, 2), Some("recording-active"));
-    assert_eq!(update_blocker(false, false, 0), None);
+    assert_eq!(update_blocker(true, false, 0, false), Some("recording-active"));
+    assert_eq!(update_blocker(false, true, 0, false), Some("recording-active"), "a file switch still counts as recording");
+    assert_eq!(update_blocker(false, false, 2, false), Some("jobs-running"));
+    assert_eq!(update_blocker(true, false, 2, false), Some("recording-active"));
+    assert_eq!(update_blocker(false, false, 0, false), None);
+    assert_eq!(update_blocker(false, false, 0, true), Some("editor-open"), "an install never asks about unsaved edits");
 }
 
 #[test]

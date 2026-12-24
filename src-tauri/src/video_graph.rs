@@ -701,13 +701,15 @@ fn video_overlay(
         _ => timeline.window(timing.range),
     };
     let Some(enable) = enable(start, end) else { return cur };
+    // Nothing of an overlay file may outlast its window: the export runs until the longest input ends.
+    let cut = format!("trim=end={}", secs(end));
     match op {
         EditOp::Image { rect: Rect { x, y, w, h }, path, opacity, .. } => {
             let input = graph.label();
             let path = path_arg(path);
             let alpha = fixed(opacity.unwrap_or(100.0).clamp(5.0, 100.0) / 100.0, 2);
             graph.push(format!("movie='{path}'[{input}]"));
-            let scaled = graph.chain(&input, &format!("scale={w}:{h},format=rgba,colorchannelmixer=aa={alpha}"));
+            let scaled = graph.chain(&input, &format!("{cut},scale={w}:{h},format=rgba,colorchannelmixer=aa={alpha}"));
             cur = graph.chain(&format!("{cur}][{scaled}"), &format!("overlay={x}:{y}:{enable}"));
         }
         EditOp::Video(video) => {
@@ -722,7 +724,7 @@ fn video_overlay(
             let turned = turned_movie(graph, input, video.rot_quarters);
             let offset = secs(start);
             // Movie timestamps begin at zero, while the matching audio begins after adelay.
-            graph.push(format!("[{turned}]setpts=PTS-STARTPTS+{offset}/TB,scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa={alpha}[{scaled}]"));
+            graph.push(format!("[{turned}]setpts=PTS-STARTPTS+{offset}/TB,{cut},scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa={alpha}[{scaled}]"));
             graph.push(format!("[{cur}][{scaled}]overlay={x}:{y}:{enable}[{out}]"));
             cur = out;
         }

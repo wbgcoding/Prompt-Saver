@@ -161,6 +161,10 @@ pub(crate) fn editor_close_action(page_ready: bool, allowed: bool, unanswered_ms
     }
 }
 
+pub(crate) fn editor_is_open(app: &AppHandle) -> bool {
+    app.get_webview_window(VIDEO_WIN_LABEL).is_some()
+}
+
 // Asks the open editor before the app quits. True means the quit waits for the editor's
 // answer (the quit is re-issued once the editor is gone); false means nothing stands in the
 // way. The page brings its window forward only when it has a question. Runs inside the main

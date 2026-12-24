@@ -178,11 +178,11 @@ fn start_whisper(
         if !whisper_supported(&system_profile()) {
             return release(VOICE_ERR_CPU);
         }
-        let (chosen, mic_id, ui_lang, flags) = {
+        let (chosen, ui_lang, flags) = {
             let g = lock(state);
             crate::whisper_custom::sync_from_settings(&g.settings);
             let text = |k: &str| g.settings.ui_texts.get(k).cloned().unwrap_or_default();
-            (text("whisperModel"), text("voiceMic"), resolve_lang(&g.settings.language), g.settings.ui_flags.clone())
+            (text("whisperModel"), resolve_lang(&g.settings.language), g.settings.ui_flags.clone())
         };
         // The adapter list is read with the store released.
         let use_gpu = crate::whisper_gpu::GpuChoice::from_flags(&flags);
@@ -197,11 +197,8 @@ fn start_whisper(
         let id = VOICE_SESSION_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let (max_sec, auto_stop_sec) = voice::clamp_durations(max_sec, auto_stop_sec);
         let lang_tag = resolved_lang_tag(&lang, ui_lang);
-        // The device the nothing-heard message names: the chosen one when it is still there.
-        let mic_name = (!mic_id.is_empty())
-            .then(|| crate::audio::list_mic_devices().into_iter().find(|d| d.id == mic_id).map(|d| d.name))
-            .flatten()
-            .or_else(crate::audio::default_mic_name);
+        // The device this session opens; the nothing-heard message names it.
+        let (mic_id, mic_name) = crate::mic_choice::current(app, "voiceMic");
         let (tx, stop_rx) = std::sync::mpsc::channel::<&'static str>();
         let ended = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         // Held from here until the session thread is done with the model (a failed spawn drops it

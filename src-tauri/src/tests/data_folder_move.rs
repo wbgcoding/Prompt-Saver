@@ -156,6 +156,10 @@ fn moving_into_a_folder_with_a_store_reports_the_adoption_and_keeps_its_files() 
     let adopted = move_store_dir(&current, &new, &pointer, &mut works, &mut rebind, &mut || Ok(())).unwrap();
     assert!(adopted, "an existing store in the target must be reported as adopted");
     assert_eq!(std::fs::read(new.join("data.db")).unwrap(), b"the other library");
+    assert!(
+        LAST_OLD_DATA_DIR.lock().unwrap_or_else(|e| e.into_inner()).is_none(),
+        "nothing was copied, so the old folder must not be offered for deletion"
+    );
     *LAST_OLD_DATA_DIR.lock().unwrap_or_else(|e| e.into_inner()) = None;
     let _ = std::fs::remove_dir_all(&root);
 }

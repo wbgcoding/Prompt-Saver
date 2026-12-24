@@ -663,6 +663,24 @@ fn a_lost_microphone_ends_the_session_with_the_mic_error() {
 }
 
 #[test]
+fn what_was_said_before_the_microphone_was_lost_is_still_written_out() {
+    let (_tx, rx) = mpsc::channel::<&'static str>();
+    let (texts, sink) = collector();
+    let mut parts = vec![tone(0.8, 0.3), cat(&[quiet(1.3), tone(0.8, 0.3)])].into_iter();
+    let mut feed = move || parts.next().ok_or("voice-mic");
+    let outcome = run_pipeline(
+        &config(0, 600),
+        Box::new(Numbered { calls: Arc::default(), fail: false }),
+        &mut feed,
+        &rx,
+        &Arc::new(AtomicBool::new(false)),
+        sink,
+    );
+    assert_eq!(outcome.error.as_deref(), Some("voice-mic"));
+    assert_eq!(*texts.lock().unwrap(), vec!["phrase 1", "phrase 2"]);
+}
+
+#[test]
 fn a_failing_engine_ends_the_session_with_an_error() {
     let clip = cat(&[tone(0.8, 0.3), quiet(1.0), tone(0.8, 0.3), quiet(1.0)]);
     let (outcome, texts) = run_clip(clip, Box::new(Numbered { calls: Arc::default(), fail: true }), config(0, 600));

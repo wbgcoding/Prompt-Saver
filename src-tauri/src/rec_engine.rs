@@ -913,11 +913,15 @@ pub(crate) struct RecFeederShared {
     pub(crate) disk_low: Mutex<Option<(u64, u64)>>,
     // Output buffers of this recording; a frame the queue drops is recycled here too.
     pub(crate) frames: FramePool,
+    // The newest picture that arrived while paused. A screen that stays still after the resume
+    // delivers no new frame, so without it the video would go on with the picture from before.
+    held: Mutex<Option<RecFrameItem>>,
 }
 impl RecFeederShared {
     pub(crate) fn new() -> Self {
         Self {
             frames: FramePool::new(),
+            held: Mutex::new(None),
             queue: Mutex::new(std::collections::VecDeque::new()),
             cv: std::sync::Condvar::new(),
             dropped: std::sync::atomic::AtomicU64::new(0),
@@ -982,6 +986,31 @@ impl RecFeederShared {
     // poll must not eat it before the stop payload.
     pub(crate) fn peek_encode_error(&self) -> Option<String> {
         self.encode_error.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+    // A frame from the capture callback: into the video, or kept aside while paused. The pause is
+    // read under the lock release_held() takes, so a frame can neither get lost nor go out late.
+    pub(crate) fn deliver(&self, clock: &RecordClock, item: RecFrameItem) {
+        let mut held = self.held.lock().unwrap_or_else(|e| e.into_inner());
+        let old = if clock.is_paused() {
+            held.replace(item)
+        } else {
+            self.push(item);
+            held.take()
+        };
+        if let Some(old) = old {
+            self.frames.give(old.bytes);
+        }
+    }
+    // After a resume: the picture as it stands now goes into the video.
+    pub(crate) fn release_held(&self, clock: &RecordClock) {
+        let mut held = self.held.lock().unwrap_or_else(|e| e.into_inner());
+        if clock.is_paused() {
+            return;
+        }
+        if let Some(mut item) = held.take() {
+            item.ts = clock.now_ticks();
+            self.push(item);
+        }
     }
     pub(crate) fn push(&self, item: RecFrameItem) {
         let mut q = self.queue.lock().unwrap_or_else(|e| e.into_inner());

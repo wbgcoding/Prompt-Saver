@@ -843,7 +843,8 @@ fn handle_app_end(hwnd: isize, attempt: u32, asked: usize) {
 // Called from the normal copy path (put_text) once a prompt is judged auto-eligible.
 // `resolved` is the frontend's once-per-copy placeholder resolution; empty for a prompt
 // without placeholders, where each render falls back to the raw rotation_next() text.
-pub fn arm(id: &str, text: &str, resolved: Vec<String>, secret: bool, secret_timeout_min: u32) {
+// False when the text did not reach the clipboard.
+pub fn arm(id: &str, text: &str, resolved: Vec<String>, secret: bool, secret_timeout_min: u32) -> bool {
     note_own(text);
     let old_id = {
         let mut g = SESSION.lock().unwrap_or_else(|e| e.into_inner());
@@ -875,12 +876,13 @@ pub fn arm(id: &str, text: &str, resolved: Vec<String>, secret: bool, secret_tim
         // The message window is not running: fall back to a normal, untracked
         // copy rather than silently dropping the text.
         *SESSION.lock().unwrap_or_else(|e| e.into_inner()) = None;
-        if secret {
-            write_private_text(text);
+        return if secret {
+            write_private_text(text)
         } else {
-            let _ = arboard::Clipboard::new().and_then(|mut c| c.set_text(text.to_string()));
-        }
+            arboard::Clipboard::new().and_then(|mut c| c.set_text(text.to_string())).is_ok()
+        };
     }
+    true
 }
 
 // The tile menu / editor toggle flips Auto off, or the prompt no longer

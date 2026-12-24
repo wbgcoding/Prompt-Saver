@@ -125,7 +125,9 @@ fn a_settings_reset_keeps_the_backup_folder() {
     let mut s = Settings::default();
     s.ui_texts.insert("backupDir".into(), "D:\\Snapshots".into());
     s.ui_texts.insert("copyFont".into(), "Consolas".into());
+    s.ui_texts.insert(crate::whisper_move::DIR_KEY.into(), "D:\\Models".into());
     let fresh = settings_after_reset(&s);
+    assert_eq!(fresh.ui_texts.get(crate::whisper_move::DIR_KEY).map(String::as_str), Some("D:\\Models"), "nor the speech models");
     assert_eq!(fresh.ui_texts.get("backupDir").map(String::as_str), Some("D:\\Snapshots"), "snapshots must not be stranded by a reset");
     assert!(!fresh.ui_texts.contains_key("copyFont"));
     reset_expert_settings(&mut s);

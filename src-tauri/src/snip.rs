@@ -33,6 +33,7 @@ pub(crate) use data_move::*;
 pub(crate) use data_move::{
     set_data_dir, __cmd__set_data_dir, __tauri_command_name_set_data_dir,
     delete_data_dir, __cmd__delete_data_dir, __tauri_command_name_delete_data_dir,
+    old_data_deletable, __cmd__old_data_deletable, __tauri_command_name_old_data_deletable,
 };
 pub(crate) use grants::{
     pick_folder, __cmd__pick_folder, __tauri_command_name_pick_folder,

@@ -332,3 +332,17 @@ fn export_video_real_ffmpeg_video_overlay_starts_at_its_own_beginning() {
     assert!(is_blue(after_its_own_midpoint), "the overlay's own second (blue) half must show once its own clip reaches it, sampled {after_its_own_midpoint:?}");
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn export_video_real_ffmpeg_an_overlay_longer_than_the_recording_does_not_lengthen_it() {
+    let Some(ffmpeg) = test_ffmpeg() else { return };
+    let dir = std::env::temp_dir().join(format!("ps-ovtest-long-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let src = make_test_mp4(&ffmpeg, &dir, "src.mp4", 1, "64x48");
+    let overlay = make_test_mp4(&ffmpeg, &dir, "overlay.mp4", 4, "16x16");
+    let dest = dir.join("out.mp4");
+    run_overlay_export(&ffmpeg, &src, &dest, test_graph_source(1000, 64, 48, false), test_edit_op(serde_json::json!({"type":"video","startMs":0,"endMs":1000,"rect":{"x":0,"y":0,"w":8,"h":8},"path":overlay,"opacity":100,"videoDurationMs":4000})));
+    let secs = ffmpeg_stream_duration_secs(&ffmpeg, &dest, "0:v:0");
+    assert!(secs < 1.5, "the export runs {secs} s for a recording of 1 s");
+    let _ = fs::remove_dir_all(&dir);
+}

@@ -18,6 +18,7 @@ const code = src
   .replace(/^import \{[^}]*\} from "\.\/floatShared\.js";$/m, "const { createVideoEditorOpener, fmtTimeMMSS } = __shared;")
   .replace(/^import \{ LANGS, fullTexts \} from "\.\/i18n\.js";$/m, "const { LANGS, fullTexts } = __i18n;")
   .replace(/^import \{[^}]*\} from "\.\/selectpop\.js";$/m, "const attachSelectPicker = () => {};")
+  .replace(/^import \{ findDevice \} from "\.\/deviceMatch\.js";$/m, "const { findDevice } = __match;")
   .replace(/import\("\.\/([\w.]+)"\)/g, "__imp(\"$1\")");
 
 function fakeEl() {
@@ -46,6 +47,7 @@ async function main() {
   globalThis.document = globalThis.document || { addEventListener() {}, removeEventListener() {} };
   const shared = await import(pathToFileURL(path.join(uiDir, "floatShared.js")).href);
   const i18n = await import(pathToFileURL(path.join(uiDir, "i18n.js")).href);
+  const match = await import(pathToFileURL(path.join(uiDir, "deviceMatch.js")).href);
   const settings = { language: "en", ui_texts: { cameraDevice: "cam-2" }, ui_values: {} };
   const els = {};
   const asked = [];
@@ -67,7 +69,7 @@ async function main() {
       querySelectorAll: () => [],
       addEventListener() {},
     },
-    __shared: shared, __i18n: i18n,
+    __shared: shared, __i18n: i18n, __match: match,
     __imp: (f) => f === "floattheme.js" ? Promise.resolve({ applyFloatTheme() {} }) : import(pathToFileURL(path.join(uiDir, f)).href),
   };
   sandbox.window = sandbox;
@@ -104,8 +106,9 @@ async function main() {
     problems.push(`first preview ignored the saved camera: ${JSON.stringify(asked[0].video)}`);
   }
 
-  await microphoneBeforeGrant(code, shared, i18n, problems);
-  await settingsCameraList(problems);
+  await microphoneBeforeGrant(code, shared, i18n, match, problems);
+  await rememberedDevices(code, shared, i18n, match, problems);
+  await settingsCameraList(match, problems);
 
   if (problems.length) {
     console.error("camera_ready_check: FAILED\n  " + problems.join("\n  "));
@@ -115,7 +118,7 @@ async function main() {
   process.exit(0);
 }
 // Ids and names appear only for the kind of device that has been granted, as in the browser.
-async function microphoneBeforeGrant(code, shared, i18n, problems) {
+async function microphoneBeforeGrant(code, shared, i18n, match, problems) {
   const els = {};
   const asked = [];
   const emitted = [];
@@ -148,7 +151,7 @@ async function microphoneBeforeGrant(code, shared, i18n, problems) {
       querySelectorAll: () => [],
       addEventListener() {},
     },
-    __shared: shared, __i18n: i18n,
+    __shared: shared, __i18n: i18n, __match: match,
     __imp: (f) => f === "floattheme.js" ? Promise.resolve({ applyFloatTheme() {} }) : import(pathToFileURL(path.join(uiDir, f)).href),
   };
   sandbox.window = sandbox;
@@ -187,8 +190,113 @@ async function microphoneBeforeGrant(code, shared, i18n, problems) {
   if (cameras !== JSON.stringify([{ id: "cam-1", name: "Cam One" }])) problems.push(`the camera list was not handed to the settings: ${cameras}`);
 }
 
+// The microphone and the camera picked last are found again: by id, under a new id by name, and a
+// missing microphone gives way to the default without losing the choice.
+async function rememberedDevices(code, shared, i18n, match, problems) {
+  const boot = async (ui_texts, devices) => {
+    const els = {};
+    const asked = [];
+    const written = {};
+    const handlers = {};
+    let videoGrant = false;
+    let audioGrant = false;
+    const sandbox = {
+      console, setTimeout, clearTimeout, setInterval, clearInterval,
+      navigator: {
+        language: "en-US",
+        mediaDevices: {
+          addEventListener: (name, f) => { handlers[name] = f; },
+          enumerateDevices: async () => {
+            const mics = devices.mics.map(([deviceId, label]) => ({ kind: "audioinput", deviceId, label }));
+            const cams = devices.cams.map(([deviceId, label]) => ({ kind: "videoinput", deviceId, label }));
+            return [
+              ...(audioGrant ? mics : mics.length ? [{ kind: "audioinput", deviceId: "", label: "" }] : []),
+              ...(videoGrant ? cams : cams.length ? [{ kind: "videoinput", deviceId: "", label: "" }] : []),
+            ];
+          },
+          getUserMedia: async (c) => {
+            asked.push(c);
+            const wantCam = c.video.deviceId?.exact;
+            const wantMic = c.audio?.deviceId?.exact;
+            const missing = (want, list) => want && !list.some(([id]) => id === want);
+            if (missing(wantCam, devices.cams) || missing(wantMic, devices.mics)) throw Object.assign(new Error("gone"), { name: "OverconstrainedError" });
+            videoGrant = true;
+            audioGrant ||= !!c.audio;
+            const audio = c.audio ? [{ stop() {}, getSettings: () => ({ deviceId: wantMic || devices.mics[0][0] }) }] : [];
+            return { active: true, getTracks: () => audio, getAudioTracks: () => audio };
+          },
+        },
+      },
+      document: {
+        documentElement: {},
+        getElementById: (id) => (els[id] ||= fakeEl()),
+        querySelector: () => fakeEl(),
+        createElement: () => fakeEl(),
+        querySelectorAll: () => [],
+        addEventListener() {},
+      },
+      __shared: shared, __i18n: i18n, __match: match,
+      __imp: (f) => f === "floattheme.js" ? Promise.resolve({ applyFloatTheme() {} }) : import(pathToFileURL(path.join(uiDir, f)).href),
+    };
+    sandbox.window = sandbox;
+    sandbox.addEventListener = () => {};
+    sandbox.requestAnimationFrame = () => 0;
+    sandbox.cancelAnimationFrame = () => {};
+    sandbox.__TAURI__ = {
+      core: {
+        invoke: async (cmd, args) => {
+          if (cmd === "camera_permission_ready") return true;
+          if (cmd === "get_settings") return { language: "en", ui_texts: { ...ui_texts }, ui_values: {} };
+          if (cmd === "set_ui_text") written[args.key] = args.value;
+          return null;
+        },
+      },
+      event: { listen: () => Promise.resolve(() => {}), emit: async () => {} },
+      webviewWindow: { getCurrentWebviewWindow: () => ({ startDragging() {}, close() {} }) },
+    };
+    vm.createContext(sandbox);
+    vm.runInContext(code, sandbox, { filename: "camera.js" });
+    const tick = () => new Promise((r) => setTimeout(r, 300));
+    await tick();
+    return { select: els["cam-audio-select"], asked, written, handlers, tick };
+  };
+  const cams = [["cam-1", "Cam One"], ["cam-2", "Cam Two"]];
+  const mics = [["default", "Default"], ["mic-1", "Mic One"]];
+  const micOf = (run) => run.asked.at(-1)?.audio?.deviceId?.exact;
+
+  const same = await boot({ cameraMic: "mic-1", cameraMicName: "Mic One" }, { cams, mics });
+  if (same.select.value !== "mic-1" || micOf(same) !== "mic-1") problems.push(`the remembered microphone is not used: ${same.select.value} / ${micOf(same)}`);
+
+  const moved = await boot({ cameraMic: "old", cameraMicName: "Mic One" }, { cams, mics });
+  if (moved.select.value !== "mic-1" || micOf(moved) !== "mic-1") problems.push(`the microphone is not found by its name: ${moved.select.value} / ${micOf(moved)}`);
+  if (moved.written.cameraMic !== "mic-1") problems.push(`the new id was not stored: ${moved.written.cameraMic}`);
+
+  const devices = { cams, mics: [...mics] };
+  const gone = await boot({ cameraMic: "usb", cameraMicName: "USB Mic" }, devices);
+  if (gone.select.value !== "default") problems.push(`no stand-in for a missing microphone: ${gone.select.value}`);
+  if ("cameraMic" in gone.written) problems.push("a missing microphone overwrote the choice");
+  devices.mics.push(["usb-new", "USB Mic"]);
+  await gone.handlers.devicechange();
+  await gone.tick();
+  if (gone.select.value !== "usb-new" || micOf(gone) !== "usb-new") problems.push(`the returned microphone is not taken: ${gone.select.value} / ${micOf(gone)}`);
+
+  const silent = await boot({}, { cams, mics });
+  if (silent.select.value !== "" || silent.asked.at(-1).audio !== false) problems.push("the window records sound although no microphone was picked");
+  silent.select.value = "any-mic";
+  await silent.select.handlers.change();
+  await silent.tick();
+  if (silent.written.cameraMic !== "default") problems.push(`the picked microphone is not remembered: ${silent.written.cameraMic}`);
+  silent.select.value = "";
+  await silent.select.handlers.change();
+  await silent.tick();
+  if (silent.written.cameraMic !== "") problems.push("\"no microphone\" is not remembered");
+
+  const camMoved = await boot({ cameraDevice: "old-cam", cameraDeviceName: "Cam Two" }, { cams, mics });
+  if (camMoved.asked.at(-1).video.deviceId?.exact !== "cam-2") problems.push(`the camera is not found by its name: ${JSON.stringify(camMoved.asked.at(-1).video.deviceId)}`);
+}
+
 // ui/expertMenuLive.js: the main window has no grant, so its own enumeration has no ids.
-async function settingsCameraList(problems) {
+async function settingsCameraList(match, problems) {
   const live = fs.readFileSync(path.join(uiDir, "expertMenuLive.js"), "utf8").replace(/\r\n/g, "\n")
     .replace(/^import .*$/gm, "")
     .replace(/^export /gm, "");
@@ -197,7 +305,7 @@ async function settingsCameraList(problems) {
     const saved = [];
     const settings = { ui_texts };
     const sandbox = {
-      settings, console,
+      settings, console, findDevice: match.findDevice,
       navigator: { mediaDevices: { enumerateDevices: async () => [{ kind: "videoinput", deviceId: "", label: "" }] } },
       invoke: async () => null,
       listen: (name, f) => { listeners[name] = f; },

@@ -15,7 +15,7 @@ import { renderExpert } from "./expertMenu.js";
 import { syncRowReset } from "./expertMenuRows.js";
 import { captureUi } from "./captureUi.js";
 import { closeLangsModal } from "./dictation.js";
-import { applySyncDir, assignCurrentDataDir, cameraDevicesCache, confirmSyncFolderChoice, currentDataDir, deferVoiceSupport, defaultRecordingDir, defaultScreenshotDir, defaultSyncDir, micDevicesCache, ocrLangsCache, primeCaptureSettings, refreshDataDirLock, setDirText, syncBannerStack, voiceLangsCache, voiceSupport, whisperCatalogCache } from "./expertMenuLive.js";
+import { applySyncDir, assignCurrentDataDir, cameraDevicesCache, confirmSyncFolderChoice, currentDataDir, deferVoiceSupport, deviceOptions, refreshMics, defaultRecordingDir, defaultScreenshotDir, defaultSyncDir, micDevicesCache, ocrLangsCache, primeCaptureSettings, refreshDataDirLock, setDirText, syncBannerStack, voiceLangsCache, voiceSupport, whisperCatalogCache } from "./expertMenuLive.js";
 
 
 // Write one ui_texts entry optimistically and put the previous value back when the store refuses
@@ -115,17 +115,16 @@ export const EXPERT_DROPDOWNS = {
       await persistUiText("ocrLang", v);
     },
   },
-  // Which microphone to capture for recAudioMic. Options are fetched once
-  // from list_mic_devices() on first use (micDevicesCache, near the recording
-  // wiring below); empty string = the system default capture device.
+  // Which microphone to capture for recAudioMic. Options come from
+  // list_mic_devices() (micDevicesCache, read again whenever the menu opens); empty string = the system default capture device.
   recMicDevice: {
     label: "valRecMicDevice",
     gate: "recAudioMic",
     def: "",
-    options: () => [["", t("langAuto")], ...micDevicesCache.map((d) => [d.id, d.name])],
+    options: () => deviceOptions(t("langAuto"), micDevicesCache, settings.ui_texts?.recMicDevice, settings.ui_texts?.recMicDeviceName, "voiceMic"),
     get: () => settings.ui_texts?.recMicDevice || "",
     set: async (v) => {
-      await persistUiText("recMicDevice", v);
+      if (await persistUiText("recMicDevice", v)) refreshMics(); // keeps the name with the id
     },
   },
   // Which camera the camera window opens with. Options come from
@@ -136,10 +135,12 @@ export const EXPERT_DROPDOWNS = {
     label: "valCameraDevice",
     gate: "cameraRecord",
     def: "",
-    options: () => [["", t("langAuto")], ...cameraDevicesCache.map((d) => [d.id, d.name])],
+    options: () => deviceOptions(t("langAuto"), cameraDevicesCache, settings.ui_texts?.cameraDevice, settings.ui_texts?.cameraDeviceName, "valCameraDevice"),
     get: () => settings.ui_texts?.cameraDevice || "",
     set: async (v) => {
-      await persistUiText("cameraDevice", v);
+      if (!(await persistUiText("cameraDevice", v))) return;
+      const name = cameraDevicesCache.find((d) => d.id === v)?.name;
+      if (name) await persistUiText("cameraDeviceName", name);
     },
   },
   cameraResolution: enumDropdown("cameraResolution", "valCameraResolution",
@@ -226,10 +227,10 @@ export const EXPERT_DROPDOWNS = {
     label: "voiceMic",
     gate: "voice",
     def: "",
-    options: () => [["", t("voiceMicDefault")], ...micDevicesCache.map((d) => [d.id, d.name])],
+    options: () => deviceOptions(t("voiceMicDefault"), micDevicesCache, settings.ui_texts?.voiceMic, settings.ui_texts?.voiceMicName, "voiceMic"),
     get: () => settings.ui_texts?.voiceMic || "",
     set: async (v) => {
-      await persistUiText("voiceMic", v);
+      if (await persistUiText("voiceMic", v)) refreshMics();
     },
   },
   voiceInsert: enumDropdown("voiceInsert", "valVoiceInsert",
@@ -392,7 +393,8 @@ export const EXPERT_PATHS = {
       renderExpert();
       refreshDataDirLock(); // the new folder may already carry another machine's fresh lock
       // Offer to delete the old data (default = keep). Message notes the restart.
-      if (moved && oldPath && oldPath !== dir) {
+      // Only after a complete copy: a folder that already held a library took nothing along.
+      if (moved && oldPath && oldPath !== dir && (await invoke("old_data_deletable", { path: oldPath }).catch(() => false))) {
         const del = await confirmDialog({
           title: t("valDataDir"),
           message: t("dataDirConfirm"),

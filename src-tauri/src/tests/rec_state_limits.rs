@@ -247,3 +247,30 @@ fn record_clock_never_steps_backwards_while_another_thread_pauses_and_resumes() 
     stop.store(true, Ordering::SeqCst);
     toggler.join().unwrap();
 }
+
+#[test]
+fn the_picture_that_changed_during_a_pause_enters_the_video_on_resume() {
+    let clock = RecordClock::new();
+    let shared = RecFeederShared::new();
+    let frame = |mark: u8| RecFrameItem { bytes: vec![mark], ts: 0 };
+    let queued = || shared.queue.lock().unwrap().iter().map(|f| f.bytes[0]).collect::<Vec<_>>();
+    shared.deliver(&clock, frame(1));
+    clock.pause();
+    shared.deliver(&clock, frame(2));
+    shared.deliver(&clock, frame(3));
+    assert_eq!(queued(), vec![1], "nothing enters the video while it is paused");
+    shared.release_held(&clock);
+    assert_eq!(queued(), vec![1], "still paused");
+    clock.resume();
+    shared.release_held(&clock);
+    assert_eq!(queued(), vec![1, 3], "the newest picture follows the resume");
+    shared.release_held(&clock);
+    assert_eq!(queued(), vec![1, 3], "and only once");
+    // A new frame that beats the release makes the kept one stale.
+    clock.pause();
+    shared.deliver(&clock, frame(4));
+    clock.resume();
+    shared.deliver(&clock, frame(5));
+    shared.release_held(&clock);
+    assert_eq!(queued(), vec![1, 3, 5]);
+}

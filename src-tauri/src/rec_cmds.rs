@@ -259,7 +259,7 @@ pub(crate) async fn start_recording(
     }
     let _rec_starting_guard = RecStartingGuard;
     let target = resolve_recording_target(&target_kind, target_id, region_x, region_y, region_w, region_h)?;
-    let (show_cursor, audio, video_kbps, video_fps, canvas_mode, canvas_ceiling, disk_warn_mb, max_min, max_mb) = resolve_recording_settings(&db);
+    let (show_cursor, mut audio, video_kbps, video_fps, canvas_mode, canvas_ceiling, disk_warn_mb, max_min, max_mb) = resolve_recording_settings(&db);
     // Read once, before the blocking capture start; keyOverlay defaults to off, so the common
     // case installs no hook.
     let (key_overlay_on, key_overlay_hold_ms, key_overlay_shortcuts_only) = {
@@ -274,7 +274,12 @@ pub(crate) async fn start_recording(
             tokio::time::sleep(std::time::Duration::from_millis(30)).await;
         }
     }
+    let mic_app = app.clone();
     let session = tauri::async_runtime::spawn_blocking(move || {
+        // The microphone is looked up by name when its id is gone, away from the async threads.
+        if audio.mic && !audio.mic_device_id.is_empty() {
+            audio.mic_device_id = crate::mic_choice::current(&mic_app, "recMicDevice").0;
+        }
         let out_path = recording::new_output_path(&dir)?;
         recording::start(
             target, out_path, audio, &canvas_mode,

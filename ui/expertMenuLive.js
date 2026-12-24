@@ -1,5 +1,6 @@
 // Expert menu: live backend state, the data folder lock, the banner stack and the folder rows.
 import { $, COLORS, demoActive, errText, errToast, flag, ICON_WARN, invoke, LANG, listen, noticeToast, setStatusText, settings, t } from "./core.js";
+import { findDevice } from "./deviceMatch.js";
 import { confirmDialog, infoDialog } from "./dialog.js";
 import { errMessage } from "./errors.js";
 import { fmtBytes } from "./floatShared.js";
@@ -52,6 +53,14 @@ function storedCameras() {
 function takeCameraList(list) {
   const cameras = cameraEntries(list);
   if (!cameras.length) return;
+  // The chosen camera under a new id is found by its name; one that is not connected stays chosen.
+  const texts = settings.ui_texts || {};
+  const wanted = texts.cameraDevice || "";
+  const known = texts.cameraDeviceName || storedCameras().find((d) => d.id === wanted)?.name || "";
+  const found = findDevice(cameras, wanted, known);
+  if (found && found.id !== wanted) persistUiText("cameraDevice", found.id);
+  const name = found?.name || known;
+  if (wanted && name && name !== texts.cameraDeviceName) persistUiText("cameraDeviceName", name);
   cameraDevicesCache = cameras;
   const json = JSON.stringify(list.map((d) => ({ id: d.id, name: d.name })));
   if (json !== settings.ui_texts?.cameraDeviceList) persistUiText("cameraDeviceList", json);
@@ -109,12 +118,45 @@ export function assignVoiceSupport(v) { voiceSupport = v; }
 // dialogs that may never open. The first caller that needs them starts the fetch; later callers
 // share it, and an open expert menu repaints once the answers are in.
 let voiceInfoPromise = null;
+const MIC_KEYS = ["voiceMic", "recMicDevice"];
+// The connected microphones, and the choices the backend found again by name. A choice made here
+// while the answer was on its way is the newer one and stays.
+let micGen = 0;
+async function fetchMics() {
+  const gen = ++micGen;
+  const asked = MIC_KEYS.map((k) => settings.ui_texts?.[k] || "");
+  const [devs, rows] = await Promise.all([
+    invoke("list_mic_devices").catch(() => null),
+    invoke("refresh_mic_choices").catch(() => null),
+  ]);
+  if (gen !== micGen) return false;
+  const before = JSON.stringify([micDevicesCache, settings.ui_texts]);
+  if (devs) assignMicDevicesCache(devs);
+  MIC_KEYS.forEach((key, i) => {
+    if (!rows || (settings.ui_texts?.[key] || "") !== asked[i]) return;
+    for (const k of [key, key + "Name"]) if (k in rows) settings.ui_texts = { ...settings.ui_texts, [k]: rows[k] };
+  });
+  return JSON.stringify([micDevicesCache, settings.ui_texts]) !== before;
+}
+// A headset can come and go while the app runs: the list is read again whenever a menu that shows
+// it opens, and while it is open. Resolves to whether anything changed.
+export function refreshMics() {
+  return voiceInfoReady ? fetchMics() : ensureVoiceInfo().then(() => true);
+}
+// The entries of a device dropdown. A chosen device that is not connected keeps its place.
+export function deviceOptions(first, devices, id, name, kind) {
+  const list = devices.map((d) => [d.id, d.name]);
+  if (id && !devices.some((d) => d.id === id)) {
+    list.unshift([id, t("deviceMissing").replace("{name}", () => name || t(kind))]);
+  }
+  return [["", first], ...list];
+}
 export let voiceInfoReady = false;
 export function ensureVoiceInfo() {
   if (voiceInfoPromise) return voiceInfoPromise;
   const settle = (call, apply) => invoke(call).then(apply).catch(() => {});
   voiceInfoPromise = Promise.all([
-    settle("list_mic_devices", (devs) => { assignMicDevicesCache(devs || []); }),
+    fetchMics(),
     settle("whisper_catalog", (cat) => { assignWhisperCatalogCache(cat); }),
     settle("voice_languages", (langs) => { assignVoiceLangsCache(langs || []); }),
     ensureVoiceSupport(),

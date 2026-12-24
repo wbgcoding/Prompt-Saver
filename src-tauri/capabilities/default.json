@@ -411,6 +411,8 @@
     "allow-rec-bar-mark-moved",
     "allow-set-audio-muted",
     "allow-recording-status",
-    "allow-list-mic-devices"
+    "allow-list-mic-devices",
+    "allow-old-data-deletable",
+    "allow-refresh-mic-choices"
   ]
 }

@@ -109,6 +109,7 @@ mod prompts_voice_common;
 mod slim_prompt_takeover;
 mod ocr_text_helpers;
 mod voice_dictation;
+mod mic_choice;
 mod language_pack_elevation;
 mod image_text_search;
 mod first_run_defaults;

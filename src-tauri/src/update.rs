@@ -395,11 +395,14 @@ pub(crate) fn release_page_for(url: &str) -> Option<String> {
 // The installer ends the app, which would cut a live recording short (an MP4
 // with no index, unplayable) or abandon a running export, so it waits for them.
 // A recording counts while it switches files too, when the state reads empty.
-pub(crate) fn update_blocker(recording: bool, switching: bool, jobs: usize) -> Option<&'static str> {
+pub(crate) fn update_blocker(recording: bool, switching: bool, jobs: usize, editor: bool) -> Option<&'static str> {
     if recording || switching {
         Some("recording-active")
     } else if jobs > 0 {
         Some("jobs-running")
+    } else if editor {
+        // The install ends the app without the questions a normal quit asks.
+        Some("editor-open")
     } else {
         None
     }
@@ -429,7 +432,8 @@ pub(crate) fn exe_dir_writable() -> bool {
 
 // `update_blocker` over the live recording and job state.
 fn update_blocker_now(app: &AppHandle) -> Option<&'static str> {
-    update_blocker(recording_active(app), REC_STARTING.load(Ordering::SeqCst), bg_ops_running_count())
+    let editor = crate::video_editor::editor_is_open(app) || crate::snip::snip_editor_has_edits();
+    update_blocker(recording_active(app) || crate::camera::take_running(app), REC_STARTING.load(Ordering::SeqCst), bg_ops_running_count(), editor)
 }
 
 // Cancelled install runs. The window numbers its runs upwards and a cancel names one: that run and

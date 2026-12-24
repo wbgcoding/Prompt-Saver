@@ -489,6 +489,7 @@ fn finish_exit(handle: &AppHandle) {
     #[cfg(windows)]
     clipwatch::stop();
     voice_shutdown(handle);
+    crate::camera::settle_on_exit(handle);
     handle.exit(0);
 }
 
@@ -530,7 +531,7 @@ pub(crate) fn request_app_quit(app: &AppHandle) {
     }
     // A live recording is lost as an unplayable file when the process just
     // ends, so it counts as a running job and gets the same question.
-    let running = quit_blockers(bg_ops_running_count(), recording_active(app) || REC_STARTING.load(Ordering::SeqCst));
+    let running = quit_blockers(bg_ops_running_count(), recording_active(app) || REC_STARTING.load(Ordering::SeqCst)) + usize::from(crate::camera::take_running(app));
     if running > 0 && !QUIT_CONFIRMED.load(Ordering::SeqCst) {
         UNSAVED_QUIT_CONFIRMED.store(false, Ordering::SeqCst);
         show_main(app);

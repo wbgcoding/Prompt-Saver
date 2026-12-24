@@ -585,6 +585,10 @@ pub(crate) fn snip_edit_close_ack(app: AppHandle, state: String) {
     }
 }
 
+pub(crate) fn snip_editor_has_edits() -> bool {
+    SNIP_EDIT_DIRTY.load(Ordering::SeqCst)
+}
+
 // Asks the open screenshot editor before the app quits. True means the quit waits for the
 // editor's answer; false means no edits stand in the way.
 pub(crate) fn ask_snip_editor_before_quit(app: &AppHandle) -> bool {

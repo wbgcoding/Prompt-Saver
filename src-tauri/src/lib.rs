@@ -216,6 +216,7 @@ use rec_engine::*;
 
 #[cfg(windows)]
 mod audio;
+mod mic_choice;
 
 // System-wide key capture for the recording's "keys" overlay. Active only while a recording
 // runs and the keyOverlay setting is on; the low-level keyboard hook exists nowhere else and
@@ -672,6 +673,7 @@ pub fn run() {
             store::current_data_dir_sync_hint,
             snip::set_data_dir,
             snip::delete_data_dir,
+            snip::old_data_deletable,
             clip::paste_into_previous,
             ocr_cmds::ocr_languages,
             ocr_cmds::ocr_image,
@@ -785,7 +787,8 @@ pub fn run() {
             rec_bar::rec_bar_mark_moved,
             rec_cmds::set_audio_muted,
             rec_bar::recording_status,
-            rec_bar::list_mic_devices
+            rec_bar::list_mic_devices,
+            mic_choice::refresh_mic_choices
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application")
@@ -798,6 +801,7 @@ pub fn run() {
                 // A recording part save that is still copying across drives finishes first
                 // (bounded), so the exit never leaves its parts in staging.
                 wait_for_part_saves(REC_PARTS_QUIT_WAIT);
+                camera::settle_on_exit(app);
                 // One last single attempt at prompt or trash rows the database still owes, ahead of
                 // the settings so the library is the first thing to land.
                 if persist_pending_prompt_data() && !retry_pending_prompt_data(app, Duration::from_millis(1500)) {

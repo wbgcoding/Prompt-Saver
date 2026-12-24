@@ -180,8 +180,7 @@ pub(crate) fn put_text(state: &State<Db>, id: Option<&str>, text: &str, flagged:
             (auto, secret_timeout_min(&store.settings))
         };
         if auto {
-            clipwatch::arm(id, text, Vec::new(), secret, timeout_min);
-            return true;
+            return clipwatch::arm(id, text, Vec::new(), secret, timeout_min);
         }
     }
     note_own_copy(text);
@@ -453,8 +452,10 @@ pub(crate) fn rotation_arm_session(app: AppHandle, state: State<Db>, id: String,
     let timeout_min = secret_timeout_min(&store.settings);
     drop(store);
     #[cfg(windows)]
-    clipwatch::arm(&id, &text, resolved, p.secret, timeout_min);
-    true
+    let copied = clipwatch::arm(&id, &text, resolved, p.secret, timeout_min);
+    #[cfg(not(windows))]
+    let copied = true;
+    copied
 }
 
 // The tile menu / editor Auto toggle switching off while its session is the

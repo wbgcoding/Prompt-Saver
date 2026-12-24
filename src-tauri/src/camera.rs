@@ -359,6 +359,21 @@ fn settle_session_on_close(session: &CamSession) {
     let _ = fs::write(abandoned_marker_path(&session.output_path), b"");
 }
 
+// Whether a camera take is open; a quit asks about it like about a screen recording.
+pub(crate) fn take_running(app: &AppHandle) -> bool {
+    app.try_state::<CameraState>().is_some_and(|s| s.0.lock().unwrap_or_else(|e| e.into_inner()).is_some())
+}
+
+// The app is ending: the take is settled here and now, as nothing waits for the window's own
+// clean-up once the process goes.
+pub(crate) fn settle_on_exit(app: &AppHandle) {
+    let Some(state) = app.try_state::<CameraState>() else { return };
+    let taken = state.0.lock().unwrap_or_else(|e| e.into_inner()).take();
+    if let Some(session) = taken {
+        settle_session_on_close(&session);
+    }
+}
+
 // The files of the live camera take, for the recordings sweep: it sits unreferenced for as long
 // as the take runs, and a long pause moves no chunks, so its modification time stops too.
 pub(crate) fn live_session_paths(slot: &Option<CamSession>) -> Vec<PathBuf> {

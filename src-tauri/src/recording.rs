@@ -205,7 +205,7 @@ impl GraphicsCaptureApiHandler for RecHandler {
         frame: &mut Frame,
         _capture_control: InternalCaptureControl,
     ) -> Result<(), Self::Error> {
-        if self.clock.is_paused() || self.shared.is_stopping() {
+        if self.shared.is_stopping() {
             return Ok(());
         }
         let ts = self.clock.now_ticks();
@@ -252,7 +252,7 @@ impl GraphicsCaptureApiHandler for RecHandler {
             );
             out
         };
-        self.shared.push(RecFrameItem { bytes, ts });
+        self.shared.deliver(&self.clock, RecFrameItem { bytes, ts });
         if let Some(sig) = &self.first_frame_signal {
             sig.store(true, Ordering::Release);
         }
@@ -1011,6 +1011,7 @@ pub fn resume(session: &RecSession) {
     for q in &session.audio_queues {
         q.clear();
     }
+    session.shared.release_held(&session.clock);
 }
 
 // Active-recording time in whole milliseconds, for the control bar's live timer. The clock
