@@ -157,6 +157,23 @@ cases.push(async () => {
   }
 });
 
+// Camera: the preview restarts when its video track died, also while the audio track keeps the
+// stream active.
+cases.push(async () => {
+  for (const [video, restarts] of [["live", 0], ["ended", 1]]) {
+    let refreshed = 0;
+    const sb = {
+      permissionReady: true, settingsReady: true, recorder: null, audioSelect: { value: "mic" },
+      stream: { active: true, getVideoTracks: () => [{ readyState: video }] },
+      populateAudioDevices: async () => {}, refreshPreview: () => { refreshed++; },
+    };
+    vm.createContext(sb);
+    vm.runInContext("async " + extractBlock(read("camera.js"), "function onMediaDevicesChanged() {"), sb);
+    await vm.runInContext("onMediaDevicesChanged()", sb);
+    check(`device change with a ${video} video track: restarts`, refreshed, restarts);
+  }
+});
+
 (async () => {
   for (const run of cases) await run();
   if (problems.length) {

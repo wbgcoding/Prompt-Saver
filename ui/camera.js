@@ -663,7 +663,8 @@ async function onMediaDevicesChanged() {
   if (recorder && recorder.state !== "inactive") return;
   const before = audioSelect.value;
   await populateAudioDevices();
-  if (audioSelect.value !== before || !stream || !stream.active) refreshPreview();
+  // With a microphone picked, an unplugged camera ends the video track while the stream stays active.
+  if (audioSelect.value !== before || !stream || !stream.active || stream.getVideoTracks()[0]?.readyState !== "live") refreshPreview();
 }
 navigator.mediaDevices?.addEventListener?.("devicechange", onMediaDevicesChanged);
 
