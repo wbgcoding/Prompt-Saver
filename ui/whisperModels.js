@@ -650,7 +650,7 @@ async function useModel(m) {
 }
 
 async function deleteModel(m) {
-  const { name } = splitLabel(t(m.label_key));
+  const name = modelName(m);
   const ok = await confirmDialog({
     title: t("whisperDelete"),
     message: t("whisperDeleteConfirm").replace("{name}", () => name),
