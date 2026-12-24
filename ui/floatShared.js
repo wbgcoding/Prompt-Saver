@@ -9,7 +9,7 @@ import { COOLDOWN_MS, AUTO_PASTE_DELAY_MS_DEFAULT, dblClickMs, COPY_SOUND_VOLUME
 export const COPIED_MS = 900; // "copied!" tile/pill flash duration
 export const RING_MIN = 8;    // smallest resize-ring thickness (px)
 export const RING_MAX = 60;   // largest resize-ring thickness (px)
-export const DRAG_OUT_MODS = { ctrl: "ctrlKey", alt: "altKey", shift: "shiftKey" };
+const DRAG_OUT_MODS = { ctrl: "ctrlKey", alt: "altKey", shift: "shiftKey" };
 // The key that arms a drag into another app when none is stored. Alt, not Ctrl: Ctrl at a drop
 // on a view tab already means "copy there", and a stored choice always wins over this.
 export const DRAG_OUT_DEFAULT = "alt";
@@ -411,7 +411,7 @@ export function fmtNum(n, digits = 0, lang = "en") {
 // 1.25 per 1080 px of height, kept between 1.15 (the buttons stay at least 36 px) and 1.8.
 // A missing or zero height reads as a 1080 px screen.
 export const REC_BAR_SCALE_MIN = 1.15;
-export const REC_BAR_SCALE_MAX = 1.8;
+const REC_BAR_SCALE_MAX = 1.8;
 export function recBarScale(workHeight) {
   const h = Number(workHeight) > 0 ? Number(workHeight) : 1080;
   return Math.min(REC_BAR_SCALE_MAX, Math.max(REC_BAR_SCALE_MIN, Math.round((h / 1080) * 1.25 * 100) / 100));
@@ -872,7 +872,7 @@ export function readableInkFor(hex, { auto, threshold }) {
 }
 
 // Ratio of the second halo layer's alpha to the first, at any halo strength.
-export const INK_HALO_RATIO = 0.7 / 0.85;
+const INK_HALO_RATIO = 0.7 / 0.85;
 
 // White ink stays white up to the threshold (a deliberate look), but on a colour past the
 // contrast crossover it gets a dark halo so it reads. `halo` switches the halo off,
