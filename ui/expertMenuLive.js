@@ -399,17 +399,17 @@ export async function applySyncDir(dir) {
   try {
     await invoke("set_sync_dir", { dir: next, deleteOld });
   } catch (e) {
-    // "dir-not-picked" means the backend refused before touching anything, so the folder shown
-    // here goes back to what it still is. Any other error means the switch went through and only
+    // "dir-not-picked" and "save-failed" mean the backend kept the old folder, so the folder
+    // shown here goes back to it. Any other error means the switch went through and only
     // the old-folder delete was refused, which the "old folder kept" dialog below covers.
-    if (String(e) === "dir-not-picked") {
+    if (String(e) === "dir-not-picked" || String(e) === "save-failed") {
       settings.ui_texts = { ...(settings.ui_texts || {}), syncDir: previous };
       renderExpert();
       errToast(e);
       refreshSyncStatus(true);
       return;
     }
-    // Without a delete asked for, the only thing that can fail is writing the new folder: say
+    // Without a delete asked for, what is left to fail is writing the new folder: say
     // so as a notice. The "old folder kept" dialog below is about a refused delete.
     if (!deleteOld) {
       errToast(e);

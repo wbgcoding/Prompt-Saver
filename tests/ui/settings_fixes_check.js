@@ -60,6 +60,24 @@ later(async () => {
   check(String(errors) === "redraw-broke", "the redraw error is shown");
 });
 
+// A sync folder switch the backend could not save shows the old folder again and asks
+// nothing about it.
+later(async () => {
+  const code = block("export async function applySyncDir(") + ";globalThis.go = applySyncDir;";
+  for (const refusal of ["save-failed", "dir-not-picked"]) {
+    const settings = { ui_texts: { syncDir: "old" } };
+    const notices = [], errors = [];
+    const sb = run(code, {
+      settings, t: (k) => k, renderExpert: () => {}, refreshSyncStatus: () => {}, errToast: (e) => errors.push(String(e)),
+      invoke: async (cmd) => { if (cmd === "sync_dir_info") return { ours: 2, path: "old" }; throw refusal; },
+      confirmDialog: async () => true, infoDialog: async (title) => notices.push(title), syncKeptWhat: String,
+    });
+    await sb.go("new");
+    check(settings.ui_texts.syncDir === "old", refusal + ": the folder shown goes back, got " + settings.ui_texts.syncDir);
+    check(String(errors) === refusal && !notices.length, refusal + ": an error notice, no old-folder dialog");
+  }
+});
+
 Promise.all(pending).then(() => {
   for (const p of problems) console.log("FAIL: " + p);
   console.log(problems.length ? `${problems.length} problem(s)` : "OK");
