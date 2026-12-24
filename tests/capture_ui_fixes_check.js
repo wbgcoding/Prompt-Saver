@@ -181,6 +181,24 @@ cases.push(async () => {
   check("badge time is reset before the badge shows", reset !== -1 && reset < start.indexOf('recBadge.classList.remove("hidden")'), true);
 });
 
+// Recording bar: a status answer arriving during a segment switch leaves Continue off.
+cases.push(async () => {
+  for (const [continuing, applied] of [[false, 1], [true, 0]]) {
+    let enabled = 0;
+    const noop = () => {};
+    const sb = {
+      pollGen: 0, continueSeq: 0, continuing, timeEl: {}, fmtTimeMMSS: String,
+      applyContinueEnabled: () => { enabled++; }, applyPaused: noop, applySize: noop,
+      applyTargetSwitch: noop, applyAudio: noop, applyHotkeyWarn: noop, applyDiskLow: noop, fitBar: noop,
+      invoke: async () => ({ elapsed_ms: 60000 }),
+    };
+    vm.createContext(sb);
+    vm.runInContext("async " + extractBlock(read("recbar.js"), "function poll() {"), sb);
+    await vm.runInContext("poll()", sb);
+    check(`status poll, switch running ${continuing}: Continue applied`, enabled, applied);
+  }
+});
+
 (async () => {
   for (const run of cases) await run();
   if (problems.length) {

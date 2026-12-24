@@ -251,7 +251,8 @@ async function poll() {
     timeEl.textContent = fmtTimeMMSS(status.elapsed_ms);
     applySize(status.show_size ? status.bytes : 0, status.size_eta_secs);
     applyTargetSwitch(status.target_switch_enabled);
-    applyContinueEnabled(status.elapsed_ms);
+    // A switch in flight owns the Continue button: this answer may predate it.
+    if (!continuing) applyContinueEnabled(status.elapsed_ms);
     applyAudio(status);
     applyHotkeyWarn(status.stop_hotkey_ok, status.pause_hotkey_ok);
     applyDiskLow(status.disk_low);
