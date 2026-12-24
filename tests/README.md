@@ -44,7 +44,7 @@ soon as the run has been evaluated; only `target/release/` ships.
 The Rust test process runs in a sandbox (`src-tauri/src/test_env.rs`): `APPDATA`, `LOCALAPPDATA`
 and the temp folder point at a per-pid folder that is removed on exit, so a run never touches
 the real data folder or error log and two runs at once never share scratch files. Tests that
-sweep the temp folder take their own root (`sweep_test_root`).
+sweep the temp folder take their own subfolder of it.
 
 ## The suites
 
