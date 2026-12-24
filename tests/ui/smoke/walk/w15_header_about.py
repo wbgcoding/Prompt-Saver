@@ -625,16 +625,19 @@ SECTION = """\
       await click('expert-back');
       document.getElementById('settings').classList.add('hidden');
     }
-    // 108: Save must fit --winctl-w in every language -- the longest translations
-    // ("Speichern", "Speichern" DE at 9 chars is the longest) must not
-    // overflow the fixed-width button.
+    // 108: Save must fit --winctl-w in every language. A word that is too long
+    // widens the button instead of overflowing it, so its width is compared with
+    // the one it has for the English word.
     {
       const saveBtn = document.getElementById('save');
       if (saveBtn) {
         const prev = saveBtn.textContent;
-        for (const word of ['Save', 'Speichern', 'Guardar', 'Salva', 'Salvar', 'Zapisz', 'Opslaan', 'Kaydet', 'Salveaza', '保存']) {
+        saveBtn.textContent = 'Save';
+        const fixed = saveBtn.getBoundingClientRect().width;
+        if (!fixed) out.errors.push('108: the save button is not showing at ' + window.innerWidth + 'px');
+        for (const word of ['Speichern', 'Enregistrer', 'Guardar', 'Salva', 'Salvar', 'Zapisz', 'Opslaan', 'Kaydet', 'Salveaza', '保存']) {
           saveBtn.textContent = word;
-          if (saveBtn.scrollWidth > saveBtn.clientWidth + 1) {
+          if (saveBtn.getBoundingClientRect().width > fixed + 1) {
             out.errors.push('save button overflows with "' + word + '" at ' + window.innerWidth + 'px');
           }
         }
