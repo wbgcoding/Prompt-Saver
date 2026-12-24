@@ -346,3 +346,29 @@ fn export_video_real_ffmpeg_an_overlay_longer_than_the_recording_does_not_length
     assert!(secs < 1.5, "the export runs {secs} s for a recording of 1 s");
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn export_video_real_ffmpeg_a_key_pressed_very_often_still_exports() {
+    let Some(ffmpeg) = test_ffmpeg() else { return };
+    let dir = std::env::temp_dir().join(format!("ps-ovtest-keys-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let src = make_test_mp4(&ffmpeg, &dir, "src.mp4", 7, "160x120");
+    // ffmpeg refuses an enable expression built as one flat sum of about a hundred terms.
+    let events: Vec<_> = (0..150)
+        .flat_map(|i| [
+            serde_json::json!({"vk": 32, "t_ms": i * 40, "down": true}),
+            serde_json::json!({"vk": 32, "t_ms": i * 40 + 10, "down": false}),
+        ])
+        .collect();
+    for (preset, name) in [("custom", "custom.mp4"), ("pressed", "pressed.mp4")] {
+        let source = serde_json::from_value(serde_json::json!({
+            "durationMs": 7000, "width": 160, "height": 120, "fps": 15,
+            "keySidecar": {"hold_ms": 5, "events": events},
+        })).unwrap();
+        run_overlay_export(&ffmpeg, &src, &dir.join(name), source, test_edit_op(serde_json::json!({
+            "type": "keys", "startMs": 0, "endMs": 7000, "rect": {"x": 0, "y": 0, "w": 100, "h": 40},
+            "opacity": 100, "preset": preset, "color": "#ffffff", "activeColor": "#ff0000", "keys": [32],
+        })));
+    }
+    let _ = fs::remove_dir_all(&dir);
+}

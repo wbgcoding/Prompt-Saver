@@ -100,6 +100,16 @@ fn pressed_spans(events: &[KeyEvent], hold: f64) -> Vec<(u32, f64, f64)> {
     spans
 }
 
+// ffmpeg refuses an expression nested deeper than about a hundred levels, and every term of a
+// flat sum adds one, so a long list is split into bracketed halves.
+fn sum(terms: &[String]) -> String {
+    if terms.len() <= 16 {
+        return terms.join("+");
+    }
+    let (left, right) = terms.split_at(terms.len() / 2);
+    format!("({})+({})", sum(left), sum(right))
+}
+
 fn keys_enable(timeline: &Timeline<'_>, range: Range, spans: impl IntoIterator<Item = (f64, f64)>) -> Option<String> {
     let spans: Vec<_> = spans.into_iter().filter_map(|(start, end)| {
         let start = start.max(range.start_ms);
@@ -112,7 +122,7 @@ fn keys_enable(timeline: &Timeline<'_>, range: Range, spans: impl IntoIterator<I
         // A press removed by a cut must stay dark at the frame on the cut boundary.
         (end > start).then(|| between(start, end))
     }).collect();
-    (!spans.is_empty()).then(|| format!("enable='{}'", spans.join("+")))
+    (!spans.is_empty()).then(|| format!("enable='{}'", sum(&spans)))
 }
 
 pub(super) fn filters(
