@@ -266,8 +266,9 @@ pub(crate) fn parse_csv_data(content: &str) -> ImportData {
             if row.is_empty() || row[0].trim().is_empty() {
                 continue;
             }
-            // A legacy block row has two cells; a prompt that merely carries such a name has more.
-            let legacy = if row.len() == 2 { row[0].trim() } else { "" };
+            // A legacy block row has two cells, or empty ones behind them after a spreadsheet saved
+            // it; the row of a prompt that merely carries such a name always holds its image flags.
+            let legacy = if row.len() >= 2 && row[2..].iter().all(|c| c.trim().is_empty()) { row[0].trim() } else { "" };
             match legacy {
                 "@settings" => {
                     if let Some(s) = row.get(1) {
@@ -354,7 +355,7 @@ pub(crate) fn parse_import_bytes(bytes: &[u8], path: &std::path::Path) -> Result
     let content = String::from_utf8(bytes.to_vec()).map_err(|_| "the file is not valid UTF-8 text".to_string())?;
     // An editor's byte-order mark would otherwise stick to the first heading or break the JSON.
     let content = strip_bom(&content);
-    let ext =path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
     let mut data = match ext.as_str() {
         "csv" => parse_csv_data(content),
         "json" => parse_json_data(content)?,

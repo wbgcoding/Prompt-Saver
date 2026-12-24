@@ -379,6 +379,12 @@ fn old_csv_settings_and_views_rows_are_still_no_prompts() {
     assert_eq!(names, ["Old"]);
     assert_eq!(data.language.as_deref(), Some("de"));
     assert_eq!(data.view_defs, ["Work"]);
+    // A spreadsheet pads every row to the same width.
+    let data = parse_csv_data("name;text;views;color\r\n@settings;language=de;;\r\n@views;Work;;\r\nOld;Some text;;");
+    let names: Vec<&str> = data.prompts.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(names, ["Old"]);
+    assert_eq!(data.language.as_deref(), Some("de"));
+    assert_eq!(data.view_defs, ["Work"]);
 }
 
 #[test]
