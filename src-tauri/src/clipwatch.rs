@@ -515,7 +515,8 @@ fn end_session_with_plain_write(is_first: bool, rewrite: bool) {
     if let Some(session) = dropped {
         if rewrite {
             if session.privacy.secret {
-                write_private_text(&session.text);
+                // The vault may have timed out since the text was opened.
+                write_private_text(deliverable_text(true, vault_is_live(session.secret_timeout_min), &session.text));
             } else {
                 let _ = arboard::Clipboard::new().and_then(|mut c| c.set_text(session.text));
             }
@@ -582,13 +583,16 @@ fn open_and_promise(hwnd: isize, is_first: bool, attempt: u32) {
     if !promised {
         // The clipboard was emptied but nothing is promised: a paste would yield nothing while the
         // tile says "active". End the session and leave the text there as a plain copy.
-        end_session_with_plain_write(is_first, true);
+        if SESSION.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(|s| s.epoch == epoch) {
+            end_session_with_plain_write(is_first, true);
+        }
         return;
     }
     let now = tick();
     let id = {
         let mut g = SESSION.lock().unwrap_or_else(|e| e.into_inner());
-        let Some(session) = g.as_mut() else { return };
+        // A newer session has its own arm message, which starts its clock.
+        let Some(session) = g.as_mut().filter(|s| s.epoch == epoch) else { return };
         session.armed_at = now;
         if is_first {
             session.session_start = now;
@@ -638,6 +642,11 @@ fn handle_render_format() {
     if session.ending || !has_app {
         // A force-ended session whose open failed: this render was the delivery it waited for.
         *g = None;
+        return;
+    }
+    if session.session_start == 0 {
+        // The promise of the session before this one was asked; the arm message of this one is
+        // still queued and starts its clock, so there is nothing to judge yet.
         return;
     }
     let epoch = session.epoch;
@@ -786,11 +795,14 @@ fn handle_destroy_clipboard() {
 // Delivers the last armed text as real data. When the clipboard is busy the session stays,
 // marked as ending, and the open is retried; a paste render arriving meanwhile delivers the
 // text itself, so the promise already on the clipboard never answers with nothing.
-fn handle_app_end(hwnd: isize, attempt: u32) {
+fn handle_app_end(hwnd: isize, attempt: u32, asked: usize) {
     let (text, secret, timeout_min, id, epoch) = {
         let mut g = SESSION.lock().unwrap_or_else(|e| e.into_inner());
         let Some(session) = g.as_mut() else { return };
         if attempt == 0 {
+            if session.epoch as usize != asked {
+                return; // another copy started its own session before this message was read
+            }
             session.ending = true;
         } else if !session.ending {
             return; // a newer session replaced the one this retry belonged to
@@ -874,26 +886,21 @@ pub fn arm(id: &str, text: &str, resolved: Vec<String>, secret: bool, secret_tim
 // The tile menu / editor toggle flips Auto off, or the prompt no longer
 // qualifies: end its session immediately if it is the one currently running.
 pub fn end_if(id: &str) {
-    let matches = SESSION.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|s| s.id == id).unwrap_or(false);
-    if !matches {
-        return;
-    }
-    let hwnd = WATCHER_HWND.load(Ordering::Acquire);
-    if hwnd != 0 {
-        unsafe { PostMessageW(hwnd, WM_APP_END, 0, 0) };
-    }
+    post_end(SESSION.lock().unwrap_or_else(|e| e.into_inner()).as_ref().filter(|s| s.id == id).map(|s| s.epoch));
 }
 
 // The global rotatingPrompts/rotateAuto feature switch flipped off: end
 // whatever session happens to be running, regardless of its id.
 pub fn end_any() {
-    let running = SESSION.lock().unwrap_or_else(|e| e.into_inner()).is_some();
-    if !running {
-        return;
-    }
+    post_end(SESSION.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|s| s.epoch));
+}
+
+// The message names the session it means, so it never ends one that started after it was sent.
+fn post_end(epoch: Option<u64>) {
+    let Some(epoch) = epoch else { return };
     let hwnd = WATCHER_HWND.load(Ordering::Acquire);
     if hwnd != 0 {
-        unsafe { PostMessageW(hwnd, WM_APP_END, 0, 0) };
+        unsafe { PostMessageW(hwnd, WM_APP_END, epoch as usize, 0) };
     }
 }
 
@@ -944,7 +951,7 @@ unsafe extern "system" fn wndproc(hwnd: isize, msg: u32, w: usize, l: isize) -> 
         WM_APP_END => {
             KillTimer(hwnd, TIMER_REARM);
             KillTimer(hwnd, TIMER_END);
-            let _ = std::panic::catch_unwind(|| handle_app_end(hwnd, 0));
+            let _ = std::panic::catch_unwind(|| handle_app_end(hwnd, 0, w));
             0
         }
         WM_TIMER => {
@@ -953,7 +960,7 @@ unsafe extern "system" fn wndproc(hwnd: isize, msg: u32, w: usize, l: isize) -> 
                 let _ = std::panic::catch_unwind(|| open_and_promise(hwnd, false, REARM_ATTEMPT.load(Ordering::Acquire)));
             } else if w == TIMER_END {
                 KillTimer(hwnd, TIMER_END);
-                let _ = std::panic::catch_unwind(|| handle_app_end(hwnd, END_ATTEMPT.load(Ordering::Acquire)));
+                let _ = std::panic::catch_unwind(|| handle_app_end(hwnd, END_ATTEMPT.load(Ordering::Acquire), 0));
             }
             0
         }

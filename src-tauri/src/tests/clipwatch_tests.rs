@@ -301,3 +301,22 @@ fn a_dismissed_copy_can_be_stored_again() {
     assert!(!clipwatch::store_inbox_clip(&conn, &mut last, 8, 4, "other", 50));
     assert_eq!(last.map(|(h, _)| h), Some(7), "a failed write is not remembered");
 }
+
+// Needs a second copy between a posted message and its handling, so the wiring is pinned in the
+// source: nothing meant for one session may end, judge or start the next one.
+#[test]
+fn messages_of_an_older_paste_session_leave_a_newer_one_alone() {
+    let src = source!("../clipwatch.rs");
+    let body_of = |head: &str| {
+        let at = src.find(head).unwrap_or_else(|| panic!("{head}"));
+        src[at..at + src[at..].find("\n}\n").unwrap()].to_string()
+    };
+    assert!(body_of("fn post_end(").contains("WM_APP_END, epoch as usize"));
+    let end = body_of("fn handle_app_end(");
+    assert!(end.find("session.epoch as usize != asked").unwrap() < end.find("session.ending = true").unwrap());
+    let render = body_of("fn handle_render_format(");
+    assert!(render.find("session.session_start == 0").unwrap() < render.find("WM_APP_JUDGE").unwrap());
+    let open = body_of("fn open_and_promise(");
+    assert!(open.contains("g.as_mut().filter(|s| s.epoch == epoch) else"));
+    assert!(body_of("fn end_session_with_plain_write(").contains("vault_is_live("), "a timed out vault hands out nothing");
+}
