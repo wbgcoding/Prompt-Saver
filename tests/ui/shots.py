@@ -37,11 +37,13 @@ STUB = Path(__file__).resolve().parent / "tauri_stub.js"
 PRE = """
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const $ = (id) => document.getElementById(id);
-// The main window has started once its grid is drawn; on a busy computer that takes seconds.
-if ($('grid-empty')) {
+// The main window and the manager have started once their grid is drawn; on a busy computer that
+// takes seconds.
+const emptyHint = $('grid-empty') || $('mm-empty');
+if (emptyHint) {
   let left = 200;
-  while (!document.querySelector('#grid .tile') && $('grid-empty').classList.contains('hidden')) {
-    if (!left--) throw new Error('the main window never drew its grid');
+  while (!document.querySelector('#grid .tile, #mm-grid .mm-tile') && emptyHint.classList.contains('hidden')) {
+    if (!left--) throw new Error('the window never drew its grid');
     await sleep(100);
   }
 }
