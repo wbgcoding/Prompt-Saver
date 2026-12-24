@@ -419,7 +419,7 @@ fn a_locked_store_sweeps_no_recording() {
     fs::create_dir_all(&staging).unwrap();
     fs::create_dir_all(&discarded).unwrap();
     let attached = staging.join("2026-09-04_09-00-00.mp4");
-    let thrown_away = discarded.join("2026-09-04_08-00-00.mp4");
+    let thrown_away = discarded.join("rec-2026-09-04-08-00-00.mp4");
     for file in [&attached, &thrown_away] {
         fs::write(file, b"video").unwrap();
         backdate(file, Duration::from_secs(200 * 86_400));
