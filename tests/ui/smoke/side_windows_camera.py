@@ -304,8 +304,8 @@ CAMERA_REC_PROBE = """
     idleUi("appendFail");
     if (document.getElementById("cam-res-select").disabled) errs.push("appendFail: resolution select stayed disabled");
     // The failure lands while the take is still recording: the session is
-    // released at once, so a later stop never marks it finishing (a window
-    // closed in between could otherwise write a sidecar for a corrupt take).
+    // released at once and the recorder stops by itself, so nothing goes on
+    // looking like a recording and the released take is never marked finishing.
     step = "failBeforeStop";
     __CAM.calls.length = 0;
     __CAM.order.length = 0;
@@ -318,8 +318,7 @@ CAMERA_REC_PROBE = """
     await until(() => count("camera_abandon_recording") > 0);
     if (count("camera_abandon_recording") !== 1) errs.push("failBeforeStop: abandon not called when the append failed");
     if (count("camera_mark_finishing") !== 0) errs.push("failBeforeStop: marked finishing too early");
-    await sleep(200);
-    window.__REC.stop();
+    if (!(await until(() => window.__REC.state === "inactive"))) errs.push("failBeforeStop: the recorder kept running after a lost chunk");
     await until(() => !startBtn.disabled, 200);
     await sleep(100);
     if (count("camera_mark_finishing") !== 0) errs.push("failBeforeStop: a released take was marked finishing");

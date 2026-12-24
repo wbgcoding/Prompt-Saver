@@ -383,6 +383,9 @@ async function startRecording() {
         // anything can finish it or a closing window can write its sidecar;
         // the partial file itself is kept (see camera_abandon_recording).
         abandonCall = invoke("camera_abandon_recording", { path }).catch(() => {});
+        // Nothing further can be saved: stop now, so the window says so instead of
+        // showing a running recording until the next press of Stop.
+        stopRecording();
       });
     pendingAppends.push(append);
     appendChain = append;
