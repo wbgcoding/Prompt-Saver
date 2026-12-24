@@ -155,8 +155,12 @@ export function insertVarToken(body) {
   const start = ta.selectionStart ?? ta.value.length;
   const end = ta.selectionEnd ?? start;
   const token = `{?${body}}`;
-  ta.value = ta.value.slice(0, start) + token + ta.value.slice(end);
   ta.focus();
+  ta.setSelectionRange(start, end);
+  // The editing command keeps Ctrl+Z working and fires the input event itself; it needs a
+  // focused field, which a text shown as rendered Markdown is not.
+  if (document.activeElement === ta && document.execCommand("insertText", false, token)) return;
+  ta.value = ta.value.slice(0, start) + token + ta.value.slice(end);
   ta.setSelectionRange(start + token.length, start + token.length);
   ta.dispatchEvent(new Event("input", { bubbles: true })); // length counter + clear-X
 }

@@ -100,6 +100,7 @@ export function renderRotateEntries() {
     const del = document.createElement("button");
     del.type = "button";
     del.className = "icon-btn rotate-entry-del";
+    del.title = t("delete");
     del.setAttribute("aria-label", t("delete"));
     putIcon(del, ICON_TRASH);
     del.disabled = list.length <= 1;

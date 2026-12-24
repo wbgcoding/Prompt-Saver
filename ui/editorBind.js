@@ -361,9 +361,14 @@ export function bindEditor() {
     const page = Math.max(0, (Number(modal.pdfPage.value) || 1) - 1);
     modalState.pdfPage = page;
     const req = ++previewReq;
-    const data = await loadFilePreview(modalState.filePath, page);
-    if (req !== previewReq || !modalState || session !== modalSession) return;
-    if (data) { modalState.image = data; modal.img.src = data; }
+    const show = async () => {
+      const data = await loadFilePreview(modalState.filePath, page);
+      if (req !== previewReq || !modalState || session !== modalSession) return;
+      if (data) { modalState.image = data; modal.img.src = data; }
+    };
+    const work = show();
+    trackFilePreview(work); // a save right after the page change waits for its picture
+    await work;
   });
 
   // Delete from the edit dialog: goes to the trash at once, Undo brings it back.
@@ -424,6 +429,12 @@ export function bindEditor() {
 function dropTargetsField(e) {
   return !!e.target?.closest?.("input, textarea, [contenteditable]");
 }
+// A dialog layered above the editor would hide it: a drop then opens nothing.
+function editorWouldBeCovered() {
+  const own = $("modal");
+  const layer = (el) => Number(getComputedStyle(el).zIndex) || 0;
+  return [...document.querySelectorAll(".overlay:not(.hidden)")].some((el) => el !== own && layer(el) > layer(own));
+}
 export function setupDragDrop() {
   let bringsFile = false;
   const wv = window.__TAURI__?.webview?.getCurrentWebview?.();
@@ -441,7 +452,7 @@ export function setupDragDrop() {
     if (kind === "drop") {
       document.body.classList.remove("drag-over");
       const path = e.payload?.paths?.[0];
-      if (!path) return;
+      if (!path || editorWouldBeCovered()) return;
       // A drop replaces whatever the editor is showing with a new create dialog; if it is open with
       // unsaved changes, ask first, like the X button/backdrop/Escape.
       confirmDiscardOrProceed(() => openFileCreate(path).catch((err) => errToast(err)));
@@ -454,6 +465,7 @@ export function setupDragDrop() {
     const text = e.dataTransfer?.getData("text");
     if (text && !(e.dataTransfer.files && e.dataTransfer.files.length)) {
       e.preventDefault();
+      if (editorWouldBeCovered()) return;
       confirmDiscardOrProceed(() => startCreate(text));
     }
   });

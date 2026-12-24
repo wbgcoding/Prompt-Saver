@@ -1,5 +1,5 @@
 // Statistics, duplicate finder, compare view, trash, error log.
-import { $, adoptRestored, assignLibraryTab, assignPrompts, assignSettings, errToast, EXPERT_ACTIONS, flag, hideToast, invoke, LANG, libraryEl, optFlag, prompts, hideRestoringFocus, rememberOpener, settings, settingsEl, stateFlag, t, toast, txt, undoToast, val } from "./core.js";
+import { $, adoptRestored, assignLibraryTab, assignPrompts, assignSettings, errToast, EXPERT_ACTIONS, flag, hideToast, invoke, LANG, libraryEl, optFlag, prompts, hideRestoringFocus, rememberOpener, settings, settingsEl, stateFlag, t, toast, undoToast, val } from "./core.js";
 import { drawChart, holdPlace, unroll } from "./motion.js";
 import { renderExpert, showSettingsPage } from "./expertMenu.js";
 import { applyFlags, applyValues } from "./expertMenuRegistry.js";
@@ -501,10 +501,11 @@ export async function openCompareView(ids, dupGroup = null) {
   if (fetched.some((p) => !p)) { toast(t("compareMissing")); return; }
   compareState = { ids, prompts: fetched, dupGroup };
   renderCompareView();
+  rememberOpener($("compare-modal"));
   $("compare-modal").classList.remove("hidden");
 }
 export function closeCompareView() {
-  $("compare-modal").classList.add("hidden");
+  hideRestoringFocus($("compare-modal"));
   compareState = null;
 }
 // A rotating prompt's full entry list, entry 1 first.

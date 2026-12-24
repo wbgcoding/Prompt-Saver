@@ -327,8 +327,6 @@ function computeView() {
 
 // ---------------------------------------------------------------- rendering
 
-const filtersActive = () => !!(query.trim() || viewPrefs.format || viewPrefs.age || viewPrefs.size || viewPrefs.dur);
-
 function renderAll() {
   const titleKey = kind === "recordings" ? "mmTitleRecs" : "mmTitleShots";
   $("mm-title").textContent = t(titleKey);
@@ -870,6 +868,7 @@ const preview = createPreview({
 
 // ---------------------------------------------------------------- context menu
 
+let ctxOpener = null;
 function closeCtx() {
   $("mm-ctx").classList.add("hidden");
   ctxNames = [];
@@ -906,6 +905,7 @@ function openCtx(name, x, y) {
   if (kind === "recordings") add(t("videoCleanupExportSelected"), () => exportNames(names));
   sep();
   add(t("mmDelete"), () => discardNames(names), "danger");
+  if (!menu.contains(document.activeElement)) ctxOpener = document.activeElement;
   placePopoverAt(menu, x, y);
   menu.querySelector("button")?.focus();
 }
@@ -955,7 +955,12 @@ document.addEventListener("keydown", (e) => {
     return;
   }
   const inField = e.target instanceof HTMLElement && e.target.closest("input[type=search], input[type=text], select, textarea");
-  if (e.key === "Escape" && !$("mm-ctx").classList.contains("hidden")) { closeCtx(); e.preventDefault(); return; }
+  if (e.key === "Escape" && !$("mm-ctx").classList.contains("hidden")) {
+    closeCtx();
+    if (ctxOpener?.isConnected) ctxOpener.focus();
+    e.preventDefault();
+    return;
+  }
   if (preview.isOpen()) {
     if (preview.onKey(e)) e.preventDefault();
     return;

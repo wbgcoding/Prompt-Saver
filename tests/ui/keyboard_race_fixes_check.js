@@ -67,7 +67,7 @@ later(async () => {
       ensureSecretVaultUnlocked: async () => { log.unlocks++; return unlock; },
       toast: (m) => log.toasts.push(m), t: (k) => k, errToast: (e) => log.errs.push(String(e)),
       renderCompareView: () => { log.rendered++; },
-      $: () => ({ classList: { remove() {} } }),
+      $: () => ({ classList: { remove() {} } }), rememberOpener: () => {},
     });
     await sandbox.open(["a", "b"]);
     return log;

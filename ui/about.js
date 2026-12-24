@@ -1,11 +1,11 @@
 // About and update dialog.
-import { $, LANG, appVersion, rememberOpener, errToast, invoke, listen, setStatusText, settings, t, toast } from "./core.js";
+import { $, LANG, appVersion, hideRestoringFocus, rememberOpener, errToast, invoke, listen, setStatusText, settings, t, toast } from "./core.js";
 import { unroll } from "./motion.js";
 
 export function bindAbout() {
   // About dialog: version + project page link.
   const aboutEl = $("about-modal");
-  const closeAbout = () => aboutEl.classList.add("hidden");
+  const closeAbout = () => hideRestoringFocus(aboutEl);
   $("about-btn").addEventListener("click", () => { rememberOpener(aboutEl); aboutEl.classList.remove("hidden"); });
   $("about-close").addEventListener("click", closeAbout);
   $("about-ok").addEventListener("click", closeAbout);
@@ -86,6 +86,12 @@ export function bindAbout() {
       const head = /^#{1,6}\s+(.*)$/.exec(line);
       const item = /^[-*+]\s+(.*)$/.exec(line);
       const row = line.startsWith("|") && line.endsWith("|");
+      // An indented line under a bullet is the bullet's own text, wrapped.
+      if (list && !head && !item && !row && /^\s/.test(raw)) {
+        list.lastChild.append(" ");
+        inline(list.lastChild, line);
+        continue;
+      }
       if (!item) list = null;
       if (!row) table = null;
       if (head || item || row) para = null;

@@ -1,5 +1,5 @@
 // Themes and the custom theme editor.
-import { $, assignCOLORS, assignSettings, CLEAR_SVG, closeColorPop, DEFAULT_COLORS, emit, errToast, flag, HEX_RE, invoke, libraryEl, openColorPop, PALETTE_LEN, settings, t, toast } from "./core.js";
+import { $, assignCOLORS, assignSettings, CLEAR_SVG, closeColorPop, DEFAULT_COLORS, emit, errToast, flag, HEX_RE, hideRestoringFocus, invoke, libraryEl, openColorPop, PALETTE_LEN, rememberOpener, settings, t, toast } from "./core.js";
 import { themeColorScheme } from "./floatShared.js";
 import { renderLibrary } from "./library.js";
 import { isHistoryTabOpen, renderJournal } from "./journal.js";
@@ -275,13 +275,14 @@ export function openThemeEditor() {
   const active = findCustomTheme(settings.theme);
   themeDraft = active ? draftFrom(active) : newThemeDraft();
   themeDraftStart = draftFrom(themeDraft);
+  rememberOpener($("theme-modal"));
   $("theme-modal").classList.remove("hidden");
   renderThemeEditor();
   previewThemeDraft();
 }
 
 export function closeThemeEditor(revert = true) {
-  $("theme-modal").classList.add("hidden");
+  hideRestoringFocus($("theme-modal"));
   closeColorPop();
   if (revert && themeRestore) {
     applyTheme(themeRestore.theme, themeRestore.vars);

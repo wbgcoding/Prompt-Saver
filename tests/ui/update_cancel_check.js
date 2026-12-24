@@ -27,7 +27,7 @@ function dialog() {
   const $ = (id) => (els[id] ??= element());
   const sb = run(source + "\nglobalThis.bound = bindAbout();", {
     $, LANG: "en", appVersion: "1.0.0", settings: {}, document: { createElement: element },
-    rememberOpener() {}, setStatusText() {}, unroll() {}, t: (k) => k,
+    rememberOpener() {}, hideRestoringFocus() {}, setStatusText() {}, unroll() {}, t: (k) => k,
     toast: (text) => { toasts.push(text); }, errToast: (e) => { toasts.push(String(e)); },
     listen: (name, fn) => { events[name] = fn; },
     invoke: (cmd, args) => {
