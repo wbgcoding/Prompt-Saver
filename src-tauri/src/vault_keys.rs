@@ -175,7 +175,7 @@ pub(crate) fn commit_recovery_file(
             return Err(e.to_string());
         }
         let path = temp.display();
-        return Err(format!("recovery-file-kept: {path}"));
+        return Err(format!("{RECOVERY_FILE_KEPT}{path}"));
     }
     Ok(())
 }
