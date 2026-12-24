@@ -8,14 +8,17 @@
 
 - **Easier to read in every color theme**: text on buttons, links, warnings and the favorite star now stands out clearly from its background, also with your own theme colors.
 - **One name per feature**: labels, messages and the help now call each feature by the same word everywhere, for example "Voice input", "Text recognition" and "Color picker".
-- **Smooth motion**: menus unroll out of their button and roll back in, dialogs, lists and tabs open, close and move smoothly instead of jumping, the settings gear turns as the settings open, a shown password unrolls across its field, a refused entry shakes once, and the statistics charts draw themselves. The "Animations" setting turns this off.
-- **Movement that shows the way**: views and settings pages push each other aside, a tile grows into its editor and goes back to its place, a new color theme fades in, and the tiles rise one after the other when the app starts.
+- **Smooth motion**: menus slide out of their button and back in, dialogs, lists and tabs open, close and move smoothly instead of jumping, the settings gear turns as the settings open, a shown password unrolls across its field, a refused entry shakes once, and the statistics charts draw themselves. The "Animations" setting turns this off.
+- **Movement that shows the way**: views and settings pages push each other aside while the window glides to its new size, a tile grows into its editor and goes back to its place, a new color theme fades in, and the tiles rise one after the other when the app starts.
 - **More room to read**: the header of the help and the settings shrinks as you scroll and shows how far down the page you are.
 - **Dropping files**: a folder opens as you drag a file closer and takes it in.
+- **Quick voice settings**: a second right-click on the microphone button closes them again.
 - **Tidier windows**: the backup manager puts each button beside its text and shows long explanations as tooltips, and tooltips that only repeated a label are gone.
 
 ### Fixed
 
+- **Your microphone stays chosen**: voice input, screen recording and the camera window find it again by its name when Windows gives it a new number, for example after replugging. While it is unplugged the Windows default stands in, and your choice returns with the device.
+- **Offline voice input** still types what you said when the microphone is unplugged in the middle of a sentence.
 - **Offline voice input** no longer types a phrase twice when you click or type in the field while its preview is shown, or when a cough or noise follows a sentence.
 - **Offline voice input** turns the microphone off at once when you stop while the speech model is still loading, and still types what you said before.
 - **Offline voice input** no longer types invented lines such as "Vielen Dank." or subtitle credits when only silence, a cough or a click follows a phrase.
@@ -30,6 +33,10 @@
 - **Restoring an older version** asks first when the editor holds unsaved changes, and "Advanced options" stays open.
 - **Pasting from Word or Excel** into the composer inserts the text instead of a picture of it.
 - **Cancelling an update** really stops the download, and the app neither installs it nor closes.
+- **Camera recording**: quitting during a take asks first and saves it, and the camera window remembers its microphone.
+- **Screen recording**: a picture that changed during a pause is no longer missing right after it.
+- **Video editor**: an inserted video longer than the recording no longer lengthens the export.
+- **Updates** wait while an editor with your work is open.
 - **Camera recording**: the microphone can be chosen on the very first recording, and the settings list the cameras by name once the camera window has been opened.
 - **Moving the speech models** shows the right progress while the copies are checked and keeps models you add or remove meanwhile.
 - **Managers**: a saved format filter that matches no file no longer leaves the list empty, and deleting the selection includes selected files hidden by a filter.
