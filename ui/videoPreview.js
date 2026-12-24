@@ -505,7 +505,9 @@ function buildLiveOverlayEl(op, vb, reuse) {
       el.style.background = "rgba(0, 0, 0, 0.5)";
       el.style.padding = `${platePad * vb.scale}px`;
     } else if (op.back === "outline") {
-      el.style.webkitTextStroke = `${Math.max(1, (op.outlinePx || 3) * vb.scale)}px ${contrastTextColor(op.color)}`;
+      // drawtext draws the whole border outside the glyph; a CSS stroke is centred on its edge, and
+      // .ve-live-text paints the fill over the inner half.
+      el.style.webkitTextStroke = `${Math.max(1, (op.outlinePx || 3) * vb.scale) * 2}px ${contrastTextColor(op.color)}`;
     }
     el.textContent = typographicApostrophe(op.text);
     return el;
