@@ -227,3 +227,19 @@ test("pending tag text is committed", async () => {
   check(input.value.length === 61 && toasts.join() === "tagInvalid", "a refused tag stays in the field and is named");
   check(!fn("editorFields.js", "modalSnapshot").includes("commitTagInput"), "the draft autosave does not commit half typed tags");
 });
+
+// ---- Delete from an open folder's member menu closes the folder that still shows the prompt
+test("folder popover closes on delete", async () => {
+  const log = [];
+  const src = read("gridMenus.js");
+  const sb = load({
+    ctxId: "m", prompts: [{ id: "m", name: "n" }], closeCtx() {}, closeTileFolderPop: () => log.push("folder"),
+    trashPromptWithUndo: async () => { log.push("trash"); return true; },
+    renderGrid: async () => log.push("grid"), refreshOpenLibrary() {},
+    ctxEl: { addEventListener: (type, run) => { sb.run = run; } },
+  }, "");
+  const click = src.slice(src.indexOf('ctxEl.addEventListener("click"'));
+  vm.runInContext(`ctxEl.addEventListener("click", ${extractBlock(click, "async (e) =>")});`, sb);
+  await sb.run({ target: { closest: () => ({ dataset: { act: "delete" } }) } });
+  check(log.join() === "folder,trash,grid", `the folder closes before the delete (got ${log})`);
+});

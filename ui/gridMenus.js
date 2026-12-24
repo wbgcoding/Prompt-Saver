@@ -388,6 +388,7 @@ export function bindGridMenus() {
     const id = ctxId;
     if (act === "delete") {
       closeCtx();
+      closeTileFolderPop(); // an open folder would go on showing the deleted prompt
       const ctxPrompt = prompts.find((x) => x.id === id);
       if (!(await trashPromptWithUndo(id, ctxPrompt?.name))) return;
       await renderGrid();
