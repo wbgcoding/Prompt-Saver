@@ -116,9 +116,6 @@ unsafe fn device_friendly_name(device: &IMMDevice) -> Option<String> {
     Some(name)
 }
 
-// Whether a captured packet adds to the timeline. A packet flagged silent may come with no data
-// pointer at all, and dropping it would cut that stretch of silence out of the track and shift
-// everything after it.
 // Packed little-endian 24-bit samples, as some USB and studio devices deliver them.
 pub(crate) fn int24_to_f32(bytes: &[u8]) -> Vec<f32> {
     bytes
@@ -134,6 +131,9 @@ pub(crate) fn uint8_to_f32(bytes: &[u8]) -> Vec<f32> {
     bytes.iter().map(|&b| (f32::from(b) - 128.0) / 127.0).collect()
 }
 
+// Whether a captured packet adds to the timeline. A packet flagged silent may come with no data
+// pointer at all, and dropping it would cut that stretch of silence out of the track and shift
+// everything after it.
 pub(crate) fn packet_has_audio(has_data: bool, num_frames: u32, silent: bool) -> bool {
     num_frames > 0 && (silent || has_data)
 }
