@@ -166,7 +166,7 @@ later(async () => {
     gridDirty: false, prompts: [], mirrorBatch: async () => true,
     $: () => ({ querySelectorAll: () => [...rows] }),
     renderLibrary() {}, updateLibraryCount() {}, updateBatchBar() {}, renderViews() {}, glideLibrary() {}, flipRows: (box, change) => change(),
-    libMatches: () => true,
+    libMatches: () => true, libraryHitsPartial: () => false,
   });
   await sandbox.doBatch("delete", {}, ["a"]);
   check(sandbox.libItems.length === 4, "the deleted prompt left the list");

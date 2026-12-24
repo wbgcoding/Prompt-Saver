@@ -7,7 +7,7 @@ import { fitAllTiles } from "./tiles.js";
 import { isValuePopOpen } from "./selectpop.js";
 import { renderGrid, renderViews } from "./views.js";
 import { assignGridDirty, assignLibDisplayOrder, assignLibItems, assignLibLastId, assignLibSelectMode, assignLibShown, libDisplayOrder, libItems, libLastId, libSelected, libShown } from "./libraryKernel.js";
-import { ensureArchiveTagName, invalidateLibrarySearch, libMatches } from "./librarySearch.js";
+import { ensureArchiveTagName, invalidateLibrarySearch, libMatches, libraryHitsPartial } from "./librarySearch.js";
 import { renderLibrary, updateLibraryCount, glideLibrary } from "./libraryList.js";
 import { flipRows } from "./motion.js";
 
@@ -265,6 +265,8 @@ export async function doBatch(action, extra = {}, onIds = null) {
     if (idset.has(libLastId)) assignLibLastId(null);
     // An emptied list needs its hint; otherwise only the counts above it are stale.
     if (!libDisplayOrder.length) renderLibrary();
+    // A partly answered search knows only its loaded hits, so the index is asked for the total.
+    else if (libraryHitsPartial()) renderLibrary({ keepPlace: true });
     else updateLibraryCount(prompts.filter(libMatches).length);
   } else {
     // favorite/color/view can reorder or change row content → one rebuild.

@@ -124,10 +124,35 @@ async function checkBatchKeepsPlace() {
   check(places.length === 4 && places.every(Boolean), `a batch change and its undos keep the place (got ${places})`);
 }
 
+// ---- A batch delete during a partly answered search asks again instead of counting the loaded hits
+async function checkBatchDeletePartialSearch() {
+  const run = async (partial) => {
+    const seen = { renders: [], counts: [] };
+    const rows = [{ dataset: { id: "a" }, remove() {} }];
+    const sandbox = {
+      libSelected: new Set(["a"]), prompts: [{ id: "b" }], libDisplayOrder: ["a", "b"], libItems: [{ id: "a" }, { id: "b" }],
+      libShown: 2, libLastId: null, $: () => ({ querySelectorAll: () => rows }), flipRows: (box, change) => change(),
+      mirrorBatch: async () => true, assignGridDirty() {}, assignLibDisplayOrder: (v) => { sandbox.libDisplayOrder = v; },
+      assignLibShown() {}, assignLibItems() {}, assignLibLastId() {}, updateBatchBar() {}, libMatches: () => true,
+      libraryHitsPartial: () => partial, renderLibrary: (o) => seen.renders.push(!!o?.keepPlace),
+      updateLibraryCount: (n) => seen.counts.push(n),
+    };
+    vm.createContext(sandbox);
+    vm.runInContext(`${fn("libraryBatch.js", "export async function doBatch(")}\nthis.batch = doBatch;`, sandbox);
+    await sandbox.batch("delete", {}, ["a"]);
+    return seen;
+  };
+  const partial = await run(true);
+  check(partial.renders.join() === "true" && !partial.counts.length, `a partly answered search is asked again (renders ${partial.renders}, counts ${partial.counts})`);
+  const whole = await run(false);
+  check(!whole.renders.length && whole.counts.join() === "1", `a complete list only recounts (renders ${whole.renders}, counts ${whole.counts})`);
+}
+
 async function main() {
   await checkGridSelectionPruned();
   await checkDeletedLeavesSelection();
   await checkBatchKeepsPlace();
+  await checkBatchDeletePartialSearch();
   if (problems.length) {
     console.error("library_fixes_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);
