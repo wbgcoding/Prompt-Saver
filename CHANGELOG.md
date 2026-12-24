@@ -64,6 +64,11 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Backup, restore and import** are shown under their own names while they run.
 - **Import and folder sync** keep double braces such as {{title}} exactly as you typed them.
 - **Resetting or importing settings** applies the color theme and language in every open window.
+- **Shutting down Windows** during a recording saves it without a long wait.
+- **Recording and screenshot manager**: the filters keep their names in a narrow window, and the search field gets a row of its own.
+- **Tidier layout**: times in the copy history, buttons in the settings and the name field of a view line up, and the welcome hints no longer break their buttons.
+- **Deleting a prompt in another window** no longer overwrites the clipboard while a chain is open.
+- **French**: file sizes use one unit everywhere (Ko, Mo, Go).
 
 <!-- release-notes:end -->
 
