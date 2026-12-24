@@ -78,7 +78,7 @@ fn unblock_shutdown() {
 // The stop runs on a worker thread (the window thread must not sit in an encoder flush);
 // a repeated call only waits for it again.
 #[cfg(windows)]
-fn finish_recording(app: &AppHandle) {
+pub(crate) fn finish_recording(app: &AppHandle) {
     let starting = !STOP_STARTED.load(Ordering::Acquire);
     if starting {
         if !super::recording_active(app) {
