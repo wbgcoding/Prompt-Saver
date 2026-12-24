@@ -69,7 +69,6 @@ pub(crate) const MAX_FRAME_BYTES: usize = 16 * 1024 * 1024;
 // listening".
 pub(crate) const ERROR_PIPE_BUSY: i32 = 231;
 pub(crate) const ERROR_FILE_NOT_FOUND: i32 = 2;
-pub(crate) const ERROR_ACCESS_DENIED: i32 = 5;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct PipeRequest {
@@ -111,18 +110,18 @@ pub(crate) enum OpenFailure {
     // Every server instance is serving someone: an instance exists, so the command must not run
     // beside it.
     Busy,
-    // No pipe, or one this user may not open (another user's session owns the name): no instance
-    // of this user can be reached, so the command runs standalone.
+    // No pipe: no instance of this user runs, so the command runs standalone.
     NoInstance,
-    // Anything else says nothing about whether an instance runs; running standalone beside one
-    // would have two processes writing the database.
+    // Anything else does not rule out a running instance; running standalone beside one would
+    // have two processes writing the database. A refused open belongs here: the name carries the
+    // user's SID, so it is this user's own app, started as administrator.
     Unreachable,
 }
 
 pub(crate) fn classify_open_failure(code: Option<i32>) -> OpenFailure {
     match code {
         Some(ERROR_PIPE_BUSY) => OpenFailure::Busy,
-        Some(ERROR_FILE_NOT_FOUND | ERROR_ACCESS_DENIED) => OpenFailure::NoInstance,
+        Some(ERROR_FILE_NOT_FOUND) => OpenFailure::NoInstance,
         _ => OpenFailure::Unreachable,
     }
 }
