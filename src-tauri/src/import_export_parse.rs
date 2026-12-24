@@ -335,6 +335,19 @@ pub(crate) fn strip_bom(text: &str) -> &str {
     text.strip_prefix('\u{feff}').unwrap_or(text)
 }
 
+// Whether a CSV or JSON file was written by this app, told by columns and keys only its own export
+// has. A TXT file looks the same wherever it comes from.
+fn is_own_export(ext: &str, content: &str) -> bool {
+    match ext {
+        "csv" => {
+            let head = content.lines().next().unwrap_or_default();
+            ["positions", "capsize"].iter().all(|column| head.contains(column))
+        }
+        "json" => ["\"show_image\"", "\"copy_image\"", "\"caption_size\""].iter().all(|key| content.contains(key)),
+        _ => false,
+    }
+}
+
 // Parses already-read bytes: the caller reads once and hashes those same bytes for the
 // changed-since-preview check, so the file is never read twice.
 pub(crate) fn parse_import_bytes(bytes: &[u8], path: &std::path::Path) -> Result<ImportData, String> {
@@ -347,11 +360,13 @@ pub(crate) fn parse_import_bytes(bytes: &[u8], path: &std::path::Path) -> Result
         "json" => parse_json_data(content)?,
         _ => parse_txt(content),
     };
-    // A file from an older version or another tool spells placeholders another way.
+    // A file from an older version or another tool spells placeholders another way. In an export of
+    // this app {{x}} is what the user typed, template code for example, and comes back unchanged.
+    let respell = if is_own_export(&ext, content) { upgrade_placeholders } else { upgrade_imported_placeholders };
     for p in &mut data.prompts {
-        p.text = upgrade_imported_placeholders(&p.text);
+        p.text = respell(&p.text);
         for v in &mut p.variants {
-            *v = upgrade_imported_placeholders(v);
+            *v = respell(v);
         }
     }
     if data.prompts.is_empty() {

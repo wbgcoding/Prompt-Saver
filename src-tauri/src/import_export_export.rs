@@ -107,8 +107,8 @@ fn txt_block(p: &Prompt) -> String {
     block
 }
 
-// The JSON export format: unlike CSV/TXT (prompt content only, see import_prompts) it is
-// the lossless round trip, so it also keeps `favorite`. `id`, `hotkey`, `hotkey_paste`,
+// The JSON export format: unlike CSV/TXT (prompt content only, see import_prompts) it also keeps
+// `favorite`. Placeholders are filled in here as in every export format (see export_snapshot). `id`, `hotkey`, `hotkey_paste`,
 // `trashed_at` and `rotate_auto` stay out: they are machine-local or per-session state, and
 // a re-import grabbing an existing hotkey binding or resurrecting a trashed_at would be a
 // footgun. Rotating entries ride as a real JSON array, so no VARIANT_SEP is needed.
