@@ -147,7 +147,10 @@ pub(crate) fn take_ids_out_of_view_folders(settings: &mut Settings, view_id: &st
     if touched.is_empty() {
         return;
     }
-    settle_lone_folder_members(&mut settings.views, &settings.tile_folders);
+    // Only folders this action shrank are settled; any other keeps its members as they are.
+    let settling: Vec<TileFolder> =
+        settings.tile_folders.iter().filter(|f| f.members.len() >= 2 || touched.contains(&f.id)).cloned().collect();
+    settle_lone_folder_members(&mut settings.views, &settling);
     settings.tile_folders.retain(|f| f.members.len() >= 2 || !touched.contains(&f.id));
 }
 
