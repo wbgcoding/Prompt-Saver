@@ -46,8 +46,17 @@ FLOAT_PROBE = """
     const cat = document.getElementById('rz-catch');
     // The faked 240x160 window: the middle third of its right side is the right edge.
     const cx = 236, cy = 80;
-    cat.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, buttons: 1,
+    const ring = () => cat.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, buttons: 1,
       clientX: cx, clientY: cy, screenX: cx, screenY: cy }));
+    // A plain click on the ring must not count as a drag: it would store the box as a chosen size.
+    ring();
+    up();
+    move({ screenX: cx + 40, screenY: cy });
+    if (pill.classList.contains('resizing') || args().some((c) => c[0] === 'float_resize_start')) {
+      errs.push('a plain click on the resize ring started a resize');
+    }
+    ring();
+    move({ screenX: cx + 40, screenY: cy });
     const starts = args().filter((c) => c[0] === 'float_resize_start').map((c) => c[1]);
     if (!pill.classList.contains('resizing')) {
       errs.push('grabbing the resize ring did not start a resize');
@@ -73,8 +82,8 @@ FLOAT_PROBE = """
       // takes the box itself.
       pill.style.width = w + 'px';
       pill.style.height = h + 'px';
-      cat.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, buttons: 1,
-        clientX: cx, clientY: cy, screenX: cx, screenY: cy }));
+      ring();
+      move({ screenX: cx + 40, screenY: cy });
       await sleep(30);
       up();
       await sleep(50);
