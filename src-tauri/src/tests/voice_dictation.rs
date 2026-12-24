@@ -239,6 +239,15 @@ fn a_hypothesis_always_counts_as_speech_even_without_partial_text() {
     assert!(touch < gate);
 }
 
+#[cfg(windows)]
+#[test]
+fn a_panic_on_the_speech_thread_ends_the_session_as_failed() {
+    assert_eq!(voice::run_guarded(|| panic!("session panic")), Err("voice-failed"));
+    assert_eq!(voice::run_guarded(|| Err("voice-mic")), Err("voice-mic"));
+    assert_eq!(voice::run_guarded(|| Ok(())), Ok(()));
+    assert!(include_str!("../voice.rs").contains("run_guarded(run)"), "the session thread runs unguarded");
+}
+
 #[test]
 fn voice_session_start_line_logs_mic_presence_never_the_name() {
     let line = voice::session_start_line("en-US", 6, 120, true, Some("Alex's AirPods"), None);

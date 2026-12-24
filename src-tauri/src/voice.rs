@@ -291,9 +291,15 @@ pub(super) fn prepare(lang: String, auto_pick: bool) -> Result<String, String> {
     resolve_lang(&lang, auto_pick)
 }
 
+// Turns a panic of the session into the general failure, so it ends like any other one.
+pub(super) fn run_guarded(run: impl FnOnce() -> Result<(), &'static str>) -> Result<(), &'static str> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(run)).unwrap_or(Err("voice-failed"))
+}
+
 // Runs on its own thread for the whole session. run_session reports a recoverable error via
 // voice-error + voice-stopped before returning Err; this only guards a failure before `ended`
-// could be set elsewhere (e.g. Create() failing, so Completed never fires).
+// could be set elsewhere (Create() failing or a panic, so Completed never fires). Without it the
+// session would count as running forever and every later start would be refused.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn start_session(
     app: AppHandle,
@@ -307,8 +313,9 @@ pub(super) fn start_session(
     stop_rx: mpsc::Receiver<&'static str>,
 ) {
     ensure_winrt();
-    if let Err(key) = run_session(&app, id, token, &lang, auto_stop_sec, max_sec, interim, &ended, &stop_rx) {
-        log(&format!("session failed before it ran key={key}"));
+    let run = || run_session(&app, id, token, &lang, auto_stop_sec, max_sec, interim, &ended, &stop_rx);
+    if let Err(key) = run_guarded(run) {
+        log(&format!("session failed key={key}"));
         if !ended.swap(true, Ordering::SeqCst) {
             emit_end(&app, id, token, "error", Some(key), None);
         }
