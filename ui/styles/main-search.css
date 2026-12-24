@@ -364,7 +364,7 @@
 .modal-name-row .clear-wrap, .modal-name-row > #modal-name { flex: 1 1 auto; min-width: 0; }
 .modal-name-row > .color-dot, .view-name-row > .color-dot { align-self: center; }
 .view-name-row { display: flex; align-items: center; gap: 8px; }
-.view-name-row > #view-modal-name { flex: 1 1 auto; min-width: 0; }
+.view-name-row > .clear-wrap, .view-name-row > #view-modal-name { flex: 1 1 auto; min-width: 0; }
 .modal-fav-star {
   flex: 0 0 auto;
   border: none;
@@ -557,6 +557,13 @@
 .expert-masonry .expert-group > .expert-group-title { border-bottom: 0; padding-bottom: 0; }
 /* Rows inside a card: padded, with a hover tint so the eye follows label to control. */
 .expert-masonry .expert-group > .field { padding: 6px 8px; border-radius: 8px; }
+/* A bare action button lines up with the text and controls of the rows around it. */
+.expert-masonry .expert-group > .expert-action { margin-inline: 8px; width: calc(100% - 16px); }
+.expert-masonry .expert-group > .expert-action.expert-sub {
+  margin-left: calc(var(--expert-depth, 1) * 18px + 8px);
+  width: calc(100% - var(--expert-depth, 1) * 18px - 16px);
+}
+.expert-masonry .expert-group > .expert-action-block { padding-inline: 8px; }
 .expert-masonry .expert-group > .field:hover { background: var(--surface); }
 /* The scroll areas reach the modal's right + bottom edges (negative margin, inset
    re-added as padding) so the scrollbar hugs the far-right edge with no surface
