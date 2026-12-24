@@ -5,6 +5,7 @@
 #[cfg_attr(not(feature = "whisper"), allow(unused_imports))]
 use super::*;
 use crate::whisper_audio::*;
+use crate::whisper_progress::{wait_for_load, LoadWait};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -153,6 +154,79 @@ impl<'a> ActiveModelGuard<'a> {
 impl Drop for ActiveModelGuard<'_> {
     fn drop(&mut self) {
         *self.slot.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+}
+
+// ---------- Listening while the model loads ----------
+
+// What the microphone delivered while the model loaded, and the stop that arrived meanwhile.
+pub(crate) struct EarlyAudio {
+    samples: Vec<f32>,
+    // The resampler's unfinished tail, taken over by the live source.
+    carry: Vec<i16>,
+    // "manual" or "shutdown".
+    pub(crate) stopped: Option<&'static str>,
+}
+
+// Waits for the loader's answer and collects the microphone's audio meanwhile, as its queue
+// holds only about two seconds. A stop ends the capture at once: what arrived before it is kept
+// for the recognition after the load, nothing later is taken. A shutdown, or a sender that went
+// away, drops that audio too. The wait itself goes on either way, so a loaded model is handed
+// over and released as usual.
+pub(crate) fn load_while_listening<T>(
+    answers: &mpsc::Receiver<T>,
+    poll: Duration,
+    deadline: Instant,
+    stop_rx: &mpsc::Receiver<&'static str>,
+    queue: &AudioQueueShared,
+    cap_stop: &AtomicBool,
+    tick: &mut dyn FnMut(),
+) -> (LoadWait<T>, EarlyAudio) {
+    let mut early = EarlyAudio { samples: Vec::new(), carry: Vec::new(), stopped: None };
+    let mut listen = || {
+        let heard = match stop_rx.try_recv() {
+            Ok(reason) => Some(reason),
+            Err(mpsc::TryRecvError::Disconnected) => Some("shutdown"),
+            Err(mpsc::TryRecvError::Empty) => None,
+        };
+        if early.stopped.is_none() {
+            early.samples.extend(mono16k_from_capture(&queue.drain_available(usize::MAX), &mut early.carry));
+            if heard.is_some() {
+                cap_stop.store(true, Ordering::SeqCst);
+                early.stopped = heard;
+            }
+        }
+        if heard == Some("shutdown") {
+            early.stopped = heard;
+            early.samples.clear();
+        }
+    };
+    let wait = wait_for_load(answers, poll, deadline, &mut || {
+        tick();
+        listen();
+    });
+    // A stop that came with the answer ends the capture too.
+    listen();
+    (wait, early)
+}
+
+impl EarlyAudio {
+    // The session's audio source: first what was collected during the load, then the microphone.
+    // After a stop during the load the microphone's queue is left alone.
+    pub(crate) fn source(self, queue: Arc<AudioQueueShared>) -> impl FnMut() -> Result<Vec<f32>, &'static str> {
+        let EarlyAudio { mut samples, mut carry, stopped } = self;
+        move || {
+            if stopped.is_some() {
+                return Ok(std::mem::take(&mut samples));
+            }
+            let pcm = queue.drain_available(usize::MAX);
+            if pcm.is_empty() && samples.is_empty() && queue.is_lost() {
+                return Err("voice-mic");
+            }
+            let mut out = std::mem::take(&mut samples);
+            out.extend(mono16k_from_capture(&pcm, &mut carry));
+            Ok(out)
+        }
     }
 }
 
@@ -401,6 +475,9 @@ pub(crate) struct LiveHooks {
     pub(crate) listening_started: Option<Box<dyn Fn() + Send>>,
     pub(crate) listening_ended: Option<Box<dyn Fn(&'static str) + Send>>,
     pub(crate) phrase_end: Option<Box<dyn Fn() + Send>>,
+    // The stop that already arrived while the model loaded: the listening is over before the
+    // loop starts.
+    pub(crate) stopped: Option<&'static str>,
 }
 
 // The session without a live preview; see run_pipeline_with.
@@ -530,6 +607,9 @@ pub(crate) fn run_pipeline_with(
     let mut loop_error: Option<&'static str> = None;
     let mut heard_mic = false;
     let reason: &'static str = loop {
+        if let Some(r) = hooks.stopped {
+            break r;
+        }
         match stop_rx.recv_timeout(cfg.poll) {
             Ok(r) => break r,
             Err(mpsc::RecvTimeoutError::Disconnected) => break "shutdown",
@@ -683,7 +763,7 @@ pub(crate) mod real {
     use crate::whisper_noise::{voiced_from_probs, PassSignals, Voiced};
     use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters, WhisperState, WhisperVadContext, WhisperVadContextParams, WhisperVadParams};
     use windows::Win32::Media::Audio::eCapture;
-    use crate::whisper_progress::{wait_for_load, LoadReporter, LoadWait, VoiceLoadingEvent, LOAD_CAP};
+    use crate::whisper_progress::{LoadReporter, VoiceLoadingEvent, LOAD_CAP};
 
     static CACHE: ModelCache<WhisperContext> = ModelCache::new();
 
@@ -1068,8 +1148,6 @@ pub(crate) mod real {
         let abort = Arc::new(AtomicBool::new(false));
         // The capture queue keeps only about two seconds, and a cold model can take longer to
         // load: the model loads on a helper thread while what is said meanwhile is collected here.
-        let mut carry: Vec<i16> = Vec::new();
-        let mut early: Vec<f32> = Vec::new();
         let (load_tx, load_rx) = mpsc::channel();
         let (load_dir, load_abort) = (dir.clone(), abort.clone());
         let (app, use_gpu) = (a.app.clone(), a.use_gpu);
@@ -1095,24 +1173,28 @@ pub(crate) mod real {
             .spawn(move || {
                 let _ = load_tx.send(load_in_thread(&load_dir, load_abort));
             });
-        let built = match loader {
-            Ok(_) => {
-                let mut idle = || {
-                    progress.tick();
-                    early.extend(mono16k_from_capture(&queue.drain_available(usize::MAX), &mut carry));
-                };
-                match wait_for_load(&load_rx, cfg.poll, deadline, &mut idle) {
-                    LoadWait::Done(r) => r,
-                    LoadWait::Lost => Err("the loader ended without a result".to_string()),
-                    LoadWait::TimedOut => {
-                        // Whatever the loader still does is given up on: its answer has no reader.
-                        abort.store(true, Ordering::Relaxed);
-                        append_crash_log(&format!("voice: the model load took longer than {} s and was given up", LOAD_CAP.as_secs()));
-                        return fail(VOICE_ERR_LOAD.to_string());
-                    }
-                }
+        let mut tick = || progress.tick();
+        let (wait, early) = match loader {
+            Ok(_) => load_while_listening(&load_rx, cfg.poll, deadline, &a.stop_rx, &queue, &cap_stop, &mut tick),
+            Err(_) => {
+                let (tx, rx) = mpsc::channel();
+                let _ = tx.send(load(&dir, abort.clone()));
+                load_while_listening(&rx, cfg.poll, deadline, &a.stop_rx, &queue, &cap_stop, &mut tick)
             }
-            Err(_) => load(&dir, abort.clone()),
+        };
+        if matches!(wait, LoadWait::TimedOut) {
+            // Whatever the loader still does is given up on: its answer has no reader.
+            abort.store(true, Ordering::Relaxed);
+            append_crash_log(&format!("voice: the model load took longer than {} s and was given up", LOAD_CAP.as_secs()));
+        }
+        // A shutdown says nothing more, a failed load included.
+        if early.stopped == Some("shutdown") {
+            return SessionOutcome { reason: "shutdown", phrases: 0, error: None };
+        }
+        let built = match wait {
+            LoadWait::Done(r) => r,
+            LoadWait::Lost => Err("the loader ended without a result".to_string()),
+            LoadWait::TimedOut => return fail(VOICE_ERR_LOAD.to_string()),
         };
         let engine = match built {
             Ok(e) => e,
@@ -1122,16 +1204,8 @@ pub(crate) mod real {
             }
         };
         progress.finish();
-        let q = queue.clone();
-        let mut pull = move || -> Result<Vec<f32>, &'static str> {
-            let pcm = q.drain_available(usize::MAX);
-            if pcm.is_empty() && early.is_empty() && q.is_lost() {
-                return Err("voice-mic");
-            }
-            let mut out = std::mem::take(&mut early);
-            out.extend(mono16k_from_capture(&pcm, &mut carry));
-            Ok(out)
-        };
+        let stopped = early.stopped;
+        let mut pull = early.source(queue.clone());
         let (id, token) = (a.id, a.token);
         let app = a.app.clone();
         let on_text: TextSink = Arc::new(move |text| {
@@ -1155,6 +1229,7 @@ pub(crate) mod real {
             listening_started: Some(listening_started),
             listening_ended: Some(listening_ended),
             phrase_end: Some(phrase_end),
+            stopped,
         };
         run_pipeline_with(cfg, engine, &mut pull, &a.stop_rx, &abort, on_text, hooks)
     }

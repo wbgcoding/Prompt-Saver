@@ -5,6 +5,8 @@ use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use crate::whisper_keep::KeepClock;
+use crate::rec_engine::AudioQueueShared;
+use crate::whisper_progress::LoadWait;
 use std::time::{Duration, Instant};
 
 const RATE: f32 = 16_000.0;
@@ -1476,3 +1478,101 @@ fn every_large_v3_model_gets_the_full_window_the_beam_and_the_context_by_default
         assert!(!whisper_model(id).unwrap().large_v3, "{id}");
     }
 }
+
+// ---------- Stop while the model loads ----------
+
+// Keeps every sample it was given.
+struct Keeps(Arc<Mutex<Vec<f32>>>);
+
+impl Transcribe for Keeps {
+    fn transcribe(&mut self, samples: &[f32], _: Option<&str>) -> Result<String, String> {
+        self.0.lock().unwrap().extend_from_slice(samples);
+        Ok("said before".to_string())
+    }
+}
+
+struct LoadStop {
+    // The capture's stop flag was set within 200 ms of the request.
+    capture_ended: bool,
+    outcome: SessionOutcome,
+    heard: Vec<f32>,
+    texts: Vec<String>,
+}
+
+// A second of speech, then `stop` while a slow load still runs, then much louder speech.
+fn stop_while_loading(stop: &'static str) -> LoadStop {
+    let queue = Arc::new(AudioQueueShared::new());
+    let cap_stop = Arc::new(AtomicBool::new(false));
+    queue.push(&capture_tone(440.0, 0.3, 0.0));
+    queue.push(&capture_tone(440.0, 0.8, 0.3));
+    let (stop_tx, stop_rx) = mpsc::channel::<&'static str>();
+    let (load_tx, load_rx) = mpsc::channel();
+    let loader = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(900));
+        let _ = load_tx.send(());
+    });
+    let heard: Arc<Mutex<Vec<f32>>> = Arc::default();
+    let (texts, sink) = collector();
+    let (q, off, engine) = (queue.clone(), cap_stop.clone(), Keeps(heard.clone()));
+    let session = std::thread::spawn(move || {
+        let poll = Duration::from_millis(100);
+        let (wait, early) = load_while_listening(&load_rx, poll, Instant::now() + Duration::from_secs(10), &stop_rx, &q, &off, &mut || {});
+        assert_eq!(wait, LoadWait::Done(()));
+        let hooks = LiveHooks { stopped: early.stopped, ..Default::default() };
+        let mut pull = early.source(q.clone());
+        run_pipeline_with(&config(0, 600), Box::new(engine), &mut pull, &stop_rx, &Arc::new(AtomicBool::new(false)), sink, hooks)
+    });
+    std::thread::sleep(Duration::from_millis(250));
+    let asked = Instant::now();
+    stop_tx.send(stop).unwrap();
+    while !cap_stop.load(Ordering::SeqCst) && asked.elapsed() < Duration::from_millis(200) {
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    let capture_ended = cap_stop.load(Ordering::SeqCst);
+    queue.push(&capture_tone(440.0, 0.5, 0.9));
+    loader.join().unwrap();
+    let outcome = session.join().unwrap();
+    let heard = heard.lock().unwrap().clone();
+    let texts = texts.lock().unwrap().clone();
+    LoadStop { capture_ended, outcome, heard, texts }
+}
+
+#[test]
+fn a_manual_stop_during_the_load_ends_the_capture_and_keeps_what_was_said() {
+    let run = stop_while_loading("manual");
+    assert!(run.capture_ended, "the capture was still open 200 ms after the stop");
+    assert_eq!(run.outcome.reason, "manual");
+    assert!(run.outcome.error.is_none());
+    assert_eq!(run.texts, vec!["said before"]);
+    let peak = run.heard.iter().fold(0.0f32, |m, s| m.max(s.abs()));
+    assert!(peak > 0.2 && peak < 0.5, "audio from after the stop was recognized: peak {peak}");
+}
+
+#[test]
+fn a_shutdown_during_the_load_ends_without_output() {
+    let run = stop_while_loading("shutdown");
+    assert!(run.capture_ended, "the capture was still open 200 ms after the shutdown");
+    assert_eq!(run.outcome.reason, "shutdown");
+    assert!(run.outcome.error.is_none());
+    assert!(run.heard.is_empty() && run.texts.is_empty());
+}
+
+#[test]
+fn without_a_stop_the_capture_stays_open_and_the_microphone_is_read_after_the_load() {
+    let queue = Arc::new(AudioQueueShared::new());
+    let cap_stop = AtomicBool::new(false);
+    queue.push(&capture_tone(440.0, 0.5, 0.3));
+    let (_stop_tx, stop_rx) = mpsc::channel::<&'static str>();
+    let (load_tx, load_rx) = mpsc::channel();
+    load_tx.send(()).unwrap();
+    let (wait, early) = load_while_listening(&load_rx, Duration::from_millis(1), Instant::now() + Duration::from_secs(10), &stop_rx, &queue, &cap_stop, &mut || {});
+    assert_eq!(wait, LoadWait::Done(()));
+    assert!(early.stopped.is_none() && !cap_stop.load(Ordering::SeqCst));
+    let mut pull = early.source(queue.clone());
+    let first = pull().unwrap().len();
+    assert!((7_000..=8_000).contains(&first), "{first} samples");
+    queue.push(&capture_tone(440.0, 0.5, 0.3));
+    let next = pull().unwrap().len();
+    assert!((7_000..=9_000).contains(&next), "{next} samples");
+}
+
