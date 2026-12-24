@@ -37,7 +37,7 @@ export function applyCopySizeLevel(el, level) {
 // file extension. A stored choice outside the list (an old install) reads as MP4.
 export const VIDEO_FORMATS = ["mp4", "webm", "gif", "avi"];
 export const normRecFormat = (v) => (VIDEO_FORMATS.includes(v) ? v : "mp4");
-// i18n key and plain fallback text of a format's option label.
+// i18n key of a format's option label.
 export const videoFormatLabelKey = (f) => "optRecFormat" + f[0].toUpperCase() + f.slice(1);
 // Fills a format <select> from the list, so the markup never keeps its own copy.
 export function fillVideoFormatSelect(select) {
