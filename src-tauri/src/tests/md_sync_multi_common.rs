@@ -23,7 +23,7 @@ pub(super) struct SyncInst {
     refreshes: Mutex<Vec<(bool, Vec<String>)>>,
 }
 
-pub(super) struct RigHost<'a>(&'a SyncInst);
+pub(super) struct RigHost<'a>(pub(super) &'a SyncInst);
 
 impl SyncRoundHost for RigHost<'_> {
     fn on_replace(&self, _settings: &Settings, old: &Prompt, _updated: &Prompt) {

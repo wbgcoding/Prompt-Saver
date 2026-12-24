@@ -548,3 +548,21 @@ fn multi_a_folder_change_drops_the_restore_owed_to_the_old_folder() {
     set("C:/sync-new", true).unwrap();
     assert!(!rig.a.lock().settings.sync_restore_owed, "the restored library would overwrite the new folder");
 }
+
+#[test]
+fn multi_a_start_and_a_switch_on_copy_no_picture_data() {
+    let rig = Rig::new();
+    let id = rig.a.add("Shot", "with a picture");
+    rig.a.edit(&id, |p| p.image = "data:image/png;base64,QUJD".into());
+    let pictures = std::cell::Cell::new(None);
+    rig.a.run(|| {
+        sync_activate_core(&rig.a.db, &rig.dir, &RigHost(&rig.a), &|prompts, _| {
+            pictures.set(Some(prompts.iter().filter(|p| !p.image.is_empty()).count()));
+            0
+        })
+    });
+    assert_eq!(pictures.get(), Some(0), "the switch-on copied picture data");
+    assert!(!rig.a.get(&id).unwrap().image.is_empty());
+    let src = include_str!("../md_sync_activate.rs");
+    assert!(!src.contains("prompts.clone()") && !src.contains("trash.clone()"), "picture data is copied under the store lock");
+}

@@ -124,7 +124,7 @@ fn sync_seed_tomb_seen(dir: &Path, settings: &Settings) {
 pub(crate) fn sync_start_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost) -> bool {
     let (prompts, trash, settings) = {
         let s = db.lock().unwrap_or_else(|e| e.into_inner());
-        (s.prompts.clone(), s.trash.clone(), s.settings.clone())
+        (sync_slim_prompts(&s.prompts), sync_slim_prompts(&s.trash), s.settings.clone())
     };
     sync_seed_seen(dir, &prompts, &settings);
     sync_seed_tomb_seen(dir, &settings);
@@ -146,7 +146,7 @@ pub(crate) fn sync_start_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoun
 pub(crate) fn sync_activate_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost, write: &dyn Fn(&[Prompt], &Settings) -> usize) -> usize {
     let snapshot = |db: &Mutex<Store>| {
         let s = db.lock().unwrap_or_else(|e| e.into_inner());
-        (s.prompts.clone(), s.settings.clone())
+        (sync_slim_prompts(&s.prompts), s.settings.clone())
     };
     sync_start_core(db, dir, host);
     let (prompts, settings) = snapshot(db);
