@@ -182,7 +182,10 @@ function renderViewsSection(id) {
       try {
         assignSettings(await invoke("batch_prompts", { ids: [id], action: on ? "removeView" : "addView", color: null, favorite: null, viewId: v.id }));
       } catch (e) { batchErrorToast(e); return; }
+      const at = [...movePop.querySelectorAll('[role="menuitemcheckbox"]')].indexOf(row);
       renderMovePop(id);
+      // Ticking several views in a row works from the keyboard too.
+      movePop.querySelectorAll('[role="menuitemcheckbox"]')[at]?.focus();
     });
     movePop.appendChild(row);
   }

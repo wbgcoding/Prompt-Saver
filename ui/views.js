@@ -4,7 +4,7 @@ import { placePopover, placePopoverAt } from "./popover.js";
 import { EXAMPLE_IMAGE_DATA_URL } from "./exampleAssets.js";
 import { buildTile, fitAllTiles, pruneVideoCache } from "./tiles.js";
 import { hideTileTip } from "./windowChrome.js";
-import { batchErrorToast, clearGridSelection, isArchived, renderLibrary } from "./library.js";
+import { batchErrorToast, clearGridSelection, isArchived, markLibrarySearchStale, renderLibrary } from "./library.js";
 import { syncBannerStack } from "./expertMenuLive.js";
 import { buildSwatches } from "./editor.js";
 import { attachColorDot, closeColorDotPop, paintColorDot } from "./colorDot.js";
@@ -325,6 +325,7 @@ export function patchPromptTile(saved) {
   if (flag("archiveTag") && isArchived(saved) !== isArchived(old)) return false;
   hideTileTip();
   prompts[idx] = saved;
+  markLibrarySearchStale();
   tile.replaceWith(buildTile(saved));
   armVaultRelock();
   if ((settings.example_prompt_ids || []).includes(saved.id)) updateExamplesBanner();

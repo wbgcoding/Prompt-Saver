@@ -159,7 +159,7 @@ async function checkOpenParallel() {
     inFlight++; maxInFlight = Math.max(maxInFlight, inFlight);
     setTimeout(() => { inFlight--; resolve(); }, 40);
   });
-  let handler = null;
+  let handler = null, selectMode = null;
   const el = () => ({ value: "", classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, focus() {}, addEventListener() {} });
   const sandbox = {
     $: (id) => (id === "library-btn" ? { addEventListener: (_, fn) => { handler = fn; } } : el()),
@@ -167,6 +167,7 @@ async function checkOpenParallel() {
     libPresetQuery: null, libTypes: new Set(), libSelected: new Set(), libraryEl: { classList: { remove() {} } },
     typeFilterOf: () => [], paintTypeChips() {}, fillLibraryType() {}, syncLibraryToggle() {}, setLibraryTab() {},
     libraryTab: "history", flag: () => false,
+    setLibSelectMode(on) { selectMode = on; },
   };
   vm.createContext(sandbox);
   const marker = '$("library-btn").addEventListener("click", async () => {';
@@ -175,6 +176,7 @@ async function checkOpenParallel() {
 let libQuery = "", libFav = false, libShowArchive = false, libSelectMode = false, libLastId = null;\n${block});`, sandbox);
   await handler();
   check(maxInFlight === 2, `the library open starts both reads before either finishes (max in flight ${maxInFlight}, want 2)`);
+  check(selectMode === false, "the library opens with the select mode fully off, checkbox column included");
 }
 
 // ---- 151: the batch bar state after a batch delete

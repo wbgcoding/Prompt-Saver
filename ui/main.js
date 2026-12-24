@@ -11,7 +11,7 @@ import { bindCopyFlow, onPromptHotkey, wireCopyFlow } from "./copyFlow.js";
 import { applyMissingFiles, buildTile, fitAllTiles, fitCache, pollMissingFiles, wireTiles } from "./tiles.js";
 import { bindWindowChrome, closeLightbox, closeShortcutsModal, hideTileTip, wireClearButtons, wireLightbox, wireTooltips, wireWindowControls } from "./windowChrome.js";
 import { bindHelpView } from "./helpView.js";
-import { bindLibrary, hideLibrary, isArchived, renderLibrary } from "./library.js";
+import { bindLibrary, hideLibrary, isArchived, markLibrarySearchStale, renderLibrary } from "./library.js";
 import { closeTagManager, wireTags } from "./tags.js";
 import { bindJournal } from "./journal.js";
 import { applyTheme, applyTileStyle, bindTheme, closeThemeEditor, wireTheme } from "./theme.js";
@@ -377,6 +377,7 @@ function bind() {
       if (archiveOn && isArchived(saved) !== isArchived(old)) archiveChanged = true;
     }
     for (const [id, { index }] of slots) list[index] = byId.get(id);
+    markLibrarySearchStale();
     if (archiveChanged) {
       // Showing or hiding a tile changes the grid's overflow count too.
       await renderGrid(true);

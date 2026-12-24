@@ -186,6 +186,8 @@ function checkRenderOrder() {
   check(gen !== -1 && wait !== -1 && gen < wait, "renderBackupPanel numbers its render before the first await");
   const after = body.slice(wait);
   check(/superseded\(\)/.test(after.slice(0, after.indexOf("body.innerHTML"))), "renderBackupPanel checks superseded() right after the list loads, before it clears the body");
+  const drawn = after.slice(after.indexOf("body.innerHTML"), after.indexOf("vault.configured"));
+  check(drawn.length > 0 && !/await (backupFolderRow|invoke)\(/.test(drawn), "renderBackupPanel fetches nothing between clearing the body and drawing its cards");
 }
 
 async function main() {

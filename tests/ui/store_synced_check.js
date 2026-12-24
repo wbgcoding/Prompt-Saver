@@ -29,6 +29,7 @@ function harness({ libraryHidden = true, captureChanged = false, missing = false
     },
     renderGrid: async (cached) => { calls.push(cached ? "grid:cached" : "grid:fetch"); },
     renderLibrary: () => { calls.push("library"); },
+    markLibrarySearchStale: () => { calls.push("stale"); },
     gridEl: { querySelectorAll: () => tiles },
     buildTile: (row) => row,
     tileFolderList: () => [],
@@ -61,7 +62,7 @@ function harness({ libraryHidden = true, captureChanged = false, missing = false
   const delta = harness({ libraryHidden: false });
   const unchanged = delta.prompts[3];
   await delta.deliver({ full: false, ids: ["2"] }, { full: false, ids: ["2", "5"] });
-  assert.deepEqual(delta.calls, ["fetch:2,5", "tile:2", "library"]);
+  assert.deepEqual(delta.calls, ["fetch:2,5", "stale", "tile:2", "library"]);
   assert.equal(delta.prompts[2].text, "edited");
   assert.equal(delta.prompts[5].text, "edited", "off-grid prompts still update in place");
   assert.equal(delta.prompts[3], unchanged);

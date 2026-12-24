@@ -51,6 +51,11 @@ export function libSearchScore(p) {
 export function invalidateLibrarySearch() {
   assignLibIndexRequest(null);
 }
+// A prompt changed inside the same list: the next render asks the index again, but still knows how
+// many hits were loaded, so the place in a long result stays.
+export function markLibrarySearchStale() {
+  if (libIndexRequest) libIndexRequest.prompts = null;
+}
 
 // A library of more prompts than this asks the index for its best hits a page at a time, so a
 // query matching nearly everything (one letter) does not ship every hit record.
