@@ -1287,14 +1287,12 @@ pub(crate) fn find_similar_prompt(target: &Prompt, others: &[&Prompt], threshold
 // Only id, name and text are copied (all the comparison reads), so the lock is not held
 // while a whole library's image data URLs are cloned.
 pub(crate) fn similar_inputs(prompts: &[Prompt], id: &str, ignored: &[Vec<String>]) -> Option<(Prompt, Vec<Prompt>)> {
-    fn slim(p: &Prompt) -> Option<Prompt> {
-        serde_json::from_value(serde_json::json!({ "id": p.id, "name": p.name, "text": p.text })).ok()
-    }
-    let target = slim(prompts.iter().find(|p| p.id == id).filter(|p| !p.secret)?)?;
+    let slim = |p: &Prompt| Prompt { id: p.id.clone(), name: p.name.clone(), text: p.text.clone(), ..Default::default() };
+    let target = slim(prompts.iter().find(|p| p.id == id).filter(|p| !p.secret)?);
     let others = prompts
         .iter()
         .filter(|p| p.id != id && !p.secret && !dup_pair_is_ignored(ignored, id, &p.id))
-        .filter_map(slim)
+        .map(slim)
         .collect();
     Some((target, others))
 }
