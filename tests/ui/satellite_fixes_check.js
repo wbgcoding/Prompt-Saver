@@ -215,6 +215,7 @@ section(() => {
 later(async () => {
   const src = read("camera.js");
   check(/navigator\.mediaDevices\?\.addEventListener\?\.\("devicechange", onMediaDevicesChanged\)/.test(src), "the camera window listens for devicechange");
+  const live = { active: true, getVideoTracks: () => [{ readyState: "live" }] };
   const make = (before, after, stream) => {
     const calls = { list: 0, preview: 0 };
     const sb = {
@@ -227,10 +228,10 @@ later(async () => {
     vm.runInContext(extractBlock(src, "async function onMediaDevicesChanged(").replace("async function onMediaDevicesChanged", "sb_fn = async function"), Object.assign(sb, { sb_fn: null }));
     return { sb, calls };
   };
-  let m = make("mic1", "mic1", { active: true });
+  let m = make("mic1", "mic1", live);
   await m.sb.sb_fn();
   check(m.calls.list === 1 && m.calls.preview === 0, "an unrelated device change only rebuilds the list");
-  m = make("mic1", "", { active: true });
+  m = make("mic1", "", live);
   await m.sb.sb_fn();
   check(m.calls.preview === 1, "an unplugged picked microphone restarts the preview");
   m = make("", "", { active: false });
@@ -240,7 +241,7 @@ later(async () => {
   m.sb.permissionReady = false;
   await m.sb.sb_fn();
   check(m.calls.list === 0, "nothing happens before the first preview is allowed");
-  m = make("mic1", "", { active: true });
+  m = make("mic1", "", live);
   m.sb.recorder = { state: "recording" };
   await m.sb.sb_fn();
   check(m.calls.list === 0 && m.calls.preview === 0, "a running take keeps its devices when one is unplugged");
