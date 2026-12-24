@@ -259,7 +259,7 @@ def run(browser, tmp):
     if (count() !== 2 || rowsOf().length !== 2) { errs.push('4027: setup gave ' + count() + ' overlays and ' + rowsOf().length + ' rows'); return; }
     const del = () => rowsOf()[0].querySelector('.ve-ov-del');
     if (!del()) { errs.push('4027: the row has no remove cross'); return; }
-    if (del().title !== 'Remove this overlay' || del().getAttribute('aria-label') !== 'Remove this overlay') errs.push('4027: cross label is "' + del().title + '"');
+    if (del().getAttribute('aria-label') !== 'Remove this overlay') errs.push('4027: cross label is "' + del().getAttribute('aria-label') + '"');
     del().click(); await sleep(50);
     if (!del().classList.contains('confirm') || del().textContent !== 'Remove?') errs.push('4027: the first click did not arm, text "' + del().textContent + '"');
     if (count() !== 2) errs.push('4027: the first click already removed an overlay');

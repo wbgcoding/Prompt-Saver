@@ -264,14 +264,13 @@ VIDEO_PROBE_EXPORT = """\
       if (!keptDest.includes('Retry')) errs.push('F-dest: the typed destination kept its refused folder after the retry: ' + keptDest);
     }
     // The one control that acts on a finished export reads "Save as..." (it moves
-    // the file) with a tooltip, and the old pre-export file picker is gone: the name
+    // the file), and the old pre-export file picker is gone: the name
     // field plus "Export to..." cover it. The row reads like the screenshot editor's:
     // Stop export, Save as, Copy, then the primary Export; Stop export shows only while a run goes.
     {
       const moveBtn = document.getElementById('ve-export-saveas');
       const moveText = moveBtn.textContent.trim();
       if (moveText !== 'Save as…') errs.push('547: the post-export button reads ' + JSON.stringify(moveText) + ', expected Save as...');
-      if (!moveBtn.title || !moveBtn.title.includes('exported')) errs.push('547: the Save as button has no tooltip: ' + JSON.stringify(moveBtn.title));
       if (document.getElementById('ve-export-choose-file')) errs.push('547: the pre-export Save as button still exists');
       const saveAsLike = [...document.querySelectorAll('#ve-panel-export button')].filter((b) => /Save as|Speichern unter/.test(b.textContent) && b.id !== 've-export-saveas');
       if (saveAsLike.length) errs.push('547: a Save as button is still in the export panel: ' + saveAsLike.map((b) => b.id).join(','));
