@@ -24,6 +24,7 @@ pub(crate) fn open_folder_window(app: &AppHandle, folder: &FloatFolder, taken: &
     let (x, y, parked) = resolve_float_spot(&folder.pos, side * dpi, side * dpi, &screens, park_work, taken);
     taken.push(Rect { x, y, w: side * dpi, h: side * dpi });
     mark_parked(app, &folder.id, parked);
+    note_spot_screen(&folder.id, &folder.pos.screen);
 
     let win = crate::webview_profile::float_profile(app, WebviewWindowBuilder::new(app, &label, WebviewUrl::App("folder.html".into())))
         .title(&folder.name)
@@ -83,7 +84,9 @@ pub(crate) fn sync_float_windows(app: &AppHandle) {
     let live: std::collections::HashSet<String> = app.webview_windows().keys().cloned().collect();
     let (want_pills, want_folders, pills, folders) = {
         let state: State<Db> = app.state();
-        let store = lock(&state);
+        let mut store = lock(&state);
+        // A window built below must open where it was last dragged to.
+        merge_pending_float_pos(&mut store.settings);
         let ids: Vec<String> = store.prompts.iter().map(|p| p.id.clone()).collect();
         let (mut want_pills, mut want_folders) = float_window_plan(&store.settings, &ids);
         // "Hide for now" drops the id from the plan, so the stale-window loop below closes an
@@ -180,6 +183,8 @@ pub(crate) async fn float_recall(app: AppHandle, state: State<'_, Db>) -> Result
     let mut moves: Vec<(String, i32, i32)> = Vec::new();
     {
         let mut store = lock(&state);
+        // A drag still waiting for the store must not land after the recall.
+        merge_pending_float_pos(&mut store.settings);
         let (pill_ids, wishes) = recall_wishes(&store.settings, &store.prompts, work, dpi);
         let spots = spread_free_positions(&wishes, &[], work);
         for (id, (x, y)) in pill_ids.iter().zip(spots.iter()) {

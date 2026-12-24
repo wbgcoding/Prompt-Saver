@@ -650,13 +650,14 @@ pub(crate) fn auto_backup_tick(app: &AppHandle) {
     // The lock is held across the point-in-time copy, like the manual "backup now" command, so no
     // write races with the VACUUM read.
     let state = app.state::<Db>();
-    let store = lock(&state);
+    let mut store = lock(&state);
     let on = store.settings.ui_flags.get("autoBackup") != Some(&false);
     let keep = ui_value(&store.settings, "backupKeep") as usize;
     let interval_h = ui_value(&store.settings, "backupIntervalH") as u64;
     let due = backup_is_due(newest_backup_age(app), interval_h);
     if on && due {
         // A snapshot copies data.db, so anything still collected has to be in it.
+        merge_pending_float_pos(&mut store.settings);
         flush_settings(app, &store.settings);
         // The manual "backup now" toast fires from the frontend's own success path; the automatic
         // one has no such call site, so it needs its own signal here.
@@ -1035,9 +1036,10 @@ pub(crate) async fn create_backup(app: AppHandle, keep: usize) -> Result<String,
     // lock is held only across the point-in-time copy.
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Db>();
-        let store = lock(&state); // no writes race with the VACUUM read
+        let mut store = lock(&state); // no writes race with the VACUUM read
         let gfs = gfs_from_settings(&store.settings);
         // The snapshot copies data.db: a collected counter write belongs in it.
+        merge_pending_float_pos(&mut store.settings);
         flush_settings(&app, &store.settings);
         backup_released(store, &data_dir(&app), &backups_dir(&app), keep, gfs, || {})
     })
@@ -1472,11 +1474,12 @@ pub(crate) fn restore_backup_core(app: AppHandle, state: State<'_, Db>, name: St
         return Err("missing".into());
     };
     {
-        let store = lock(&state);
+        let mut store = lock(&state);
         let ocr_was_on = ocr_index_flag_on(&store);
         let gfs = gfs_from_settings(&store.settings);
         // The safety snapshot is the fallback if the restore goes wrong, so it must carry the
         // collected counters too.
+        merge_pending_float_pos(&mut store.settings);
         flush_settings(&app, &store.settings);
         // A restore without its own undo point is one-way: if the snapshot could not be written (disk
         // full, permissions, locked file), stop rather than overwrite the live database with nothing

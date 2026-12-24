@@ -30,6 +30,8 @@ pub(crate) fn open_floating(app: &AppHandle, prompt: &Prompt, taken: &mut Vec<Re
         save_settings(app, &store.settings);
     }
 
+    note_spot_screen(&prompt.id, &pos.screen);
+
     let (pw, ph) = free_size.unwrap_or_else(|| pill_dims(is_image_prompt(prompt), scale));
     // Spots and `taken` are physical pixels, the window sizes logical ones.
     let dpi = main_scale_factor(app);
@@ -111,30 +113,51 @@ pub(crate) fn keeps_moved_spot(at: (i32, i32), stored_screen: Option<&str>, park
         || stored_screen.is_none_or(|id| id.is_empty() || screens.iter().any(|s| s.0 == id))
 }
 
-// keeps_moved_spot for a live window. The stored screen is the queued one when a spot still waits
-// for the store; a busy store counts as unknown, since this runs on the event loop.
-pub(super) fn keep_moved_spot(app: &AppHandle, id: &str, is_folder: bool, at: (i32, i32)) -> bool {
+// The screen of a pill's or folder's spot: the queued one when a spot still waits for the store. A
+// busy store is not waited for: the screen noted last stands in for it.
+pub(crate) fn spot_screen(store: &Mutex<Store>, id: &str, is_folder: bool) -> Option<String> {
     let queued = PENDING_FLOAT_POS
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .as_ref()
         .and_then(|m| m.get(id))
         .map(|(_, pos)| pos.screen.clone());
-    let stored = queued.or_else(|| {
-        let state = app.try_state::<Db>()?;
-        let store = state.try_lock().ok()?;
-        let settings = &store.settings;
-        let screen = if is_folder {
-            settings.float_folders.iter().find(|f| f.id == id).map(|f| f.pos.screen.clone())
-        } else {
-            settings.floating.get(id).map(|pos| pos.screen.clone())
-        };
-        screen
-    });
+    if queued.is_some() {
+        return queued;
+    }
+    let Ok(store) = store.try_lock() else { return noted_spot_screen(id) };
+    let settings = &store.settings;
+    let screen = if is_folder {
+        settings.float_folders.iter().find(|f| f.id == id).map(|f| f.pos.screen.clone())
+    } else {
+        settings.floating.get(id).map(|pos| pos.screen.clone())
+    };
+    if let Some(screen) = &screen {
+        note_spot_screen(id, screen);
+    }
+    screen
+}
+
+// keeps_moved_spot for a live window; runs on the event loop.
+pub(super) fn keep_moved_spot(app: &AppHandle, id: &str, is_folder: bool, at: (i32, i32)) -> bool {
+    let stored = app.try_state::<Db>().and_then(|state| spot_screen(&state, id, is_folder));
     // A new resolution also changes the screen's id. With a mouse button down it is the user moving
     // the window, so the spot counts although the stored screen is no longer there.
     let placed_by_hand = float_parked(app, id) || mouse_button_down();
     keeps_moved_spot(at, stored.as_deref(), placed_by_hand, &screen_snapshot(app))
+}
+
+// The screen each pill and folder was last placed on, readable while the store is busy: a screen
+// that goes away in that moment must not pass its windows off as moved by hand.
+static SPOT_SCREENS: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
+
+pub(crate) fn note_spot_screen(id: &str, screen: &str) {
+    let mut noted = SPOT_SCREENS.lock().unwrap_or_else(|e| e.into_inner());
+    noted.get_or_insert_with(HashMap::new).insert(id.to_string(), screen.to_string());
+}
+
+pub(crate) fn noted_spot_screen(id: &str) -> Option<String> {
+    SPOT_SCREENS.lock().unwrap_or_else(|e| e.into_inner()).as_ref()?.get(id).cloned()
 }
 
 #[cfg(windows)]
@@ -160,6 +183,7 @@ pub(super) static FLOAT_POS_WORKER: AtomicBool = AtomicBool::new(false);
 // of a drag could be lost and the pill would jump back on the next start.
 pub(super) fn record_float_pos(app: &AppHandle, id: &str, is_folder: bool, pos: Pos) {
     let Some(state) = app.try_state::<Db>() else { return };
+    note_spot_screen(id, &pos.screen);
     match state.try_lock() {
         Ok(mut store) => {
             // Under the store lock: a queued older spot of this id must not land after this one.
@@ -176,17 +200,20 @@ pub(super) fn record_float_pos(app: &AppHandle, id: &str, is_folder: bool, pos: 
             crate::store::save_settings_soon();
         }
         Err(std::sync::TryLockError::WouldBlock) => {
-            let start = {
-                let mut pending = PENDING_FLOAT_POS.lock().unwrap_or_else(|e| e.into_inner());
-                pending.get_or_insert_with(HashMap::new).insert(id.to_string(), (is_folder, pos));
-                !FLOAT_POS_WORKER.swap(true, Ordering::SeqCst)
-            };
-            if start {
+            if queue_float_pos(id, is_folder, pos) {
                 let app2 = app.clone();
                 std::thread::spawn(move || drain_pending_float_pos(&app2));
             }
         }
     };
+}
+
+// Queues a spot for the worker; true when no worker runs yet and the caller starts one. The flag
+// changes under the queue's lock, see drain_pending_float_pos.
+pub(crate) fn queue_float_pos(id: &str, is_folder: bool, pos: Pos) -> bool {
+    let mut pending = PENDING_FLOAT_POS.lock().unwrap_or_else(|e| e.into_inner());
+    pending.get_or_insert_with(HashMap::new).insert(id.to_string(), (is_folder, pos));
+    !FLOAT_POS_WORKER.swap(true, Ordering::SeqCst)
 }
 
 // The worker behind record_float_pos: waits for the store, stores every queued position, and
@@ -206,11 +233,22 @@ pub(super) fn drain_pending_float_pos(app: &AppHandle) {
             return;
         };
         let mut store = state.lock().unwrap_or_else(|e| e.into_inner());
-        let batch = PENDING_FLOAT_POS.lock().unwrap_or_else(|e| e.into_inner()).as_mut().map(std::mem::take).unwrap_or_default();
-        for (id, (is_folder, pos)) in batch {
-            apply_float_pos(&mut store.settings, &id, is_folder, pos);
-            crate::store::save_settings_soon();
-        }
+        merge_pending_float_pos(&mut store.settings);
+    }
+}
+
+// True while a dragged spot still waits for the store.
+pub(crate) fn float_pos_waiting() -> bool {
+    PENDING_FLOAT_POS.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(|m| !m.is_empty())
+}
+
+// Puts every waiting spot into the live settings block, for the worker and for each save that must
+// not go out without them. The caller holds the store lock.
+pub(crate) fn merge_pending_float_pos(settings: &mut Settings) {
+    let batch = PENDING_FLOAT_POS.lock().unwrap_or_else(|e| e.into_inner()).as_mut().map(std::mem::take).unwrap_or_default();
+    for (id, (is_folder, pos)) in batch {
+        apply_float_pos(settings, &id, is_folder, pos);
+        crate::store::save_settings_soon();
     }
 }
 
@@ -231,17 +269,21 @@ pub(crate) fn apply_float_pos(settings: &mut Settings, id: &str, is_folder: bool
 pub(crate) fn save_settings_off_event_loop(app: &AppHandle) {
     let Some(state) = app.try_state::<Db>() else { return };
     match state.try_lock() {
-        Ok(store) => {
+        Ok(mut store) => {
+            merge_pending_float_pos(&mut store.settings);
             save_settings(app, &store.settings);
         }
         Err(std::sync::TryLockError::Poisoned(e)) => {
-            save_settings(app, &e.into_inner().settings);
+            let mut store = e.into_inner();
+            merge_pending_float_pos(&mut store.settings);
+            save_settings(app, &store.settings);
         }
         Err(std::sync::TryLockError::WouldBlock) => {
             let app2 = app.clone();
             std::thread::spawn(move || {
                 if let Some(state) = app2.try_state::<Db>() {
-                    let store = state.lock().unwrap_or_else(|e| e.into_inner());
+                    let mut store = state.lock().unwrap_or_else(|e| e.into_inner());
+                    merge_pending_float_pos(&mut store.settings);
                     save_settings(&app2, &store.settings);
                 }
             });

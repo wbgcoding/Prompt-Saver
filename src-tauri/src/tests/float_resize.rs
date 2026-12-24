@@ -165,7 +165,7 @@ fn fn_body<'a>(src: &'a str, signature: &str) -> &'a str {
 #[test]
 fn a_dragged_pill_position_is_owed_to_disk() {
     let src = floating_source();
-    for sig in ["fn record_float_pos(", "fn drain_pending_float_pos("] {
+    for sig in ["fn record_float_pos(", "fn merge_pending_float_pos("] {
         let body = fn_body(&src, sig);
         let applies = body.matches("apply_float_pos(").count();
         assert!(applies > 0, "{sig} applies a position");

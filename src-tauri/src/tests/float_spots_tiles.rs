@@ -45,6 +45,54 @@ fn a_dragged_position_lands_only_on_a_pill_or_folder_that_exists() {
 }
 
 #[test]
+fn a_spot_dragged_while_the_store_was_busy_goes_out_with_the_next_save() {
+    let mut s = Settings::default();
+    s.floating.insert("waiting-pill".into(), Pos::default());
+    let spot = Pos { x: 70, y: 80, screen: "s".into() };
+    queue_float_pos("waiting-pill", false, spot);
+    assert!(float_pos_waiting(), "a waiting spot counts as owed to disk");
+    merge_pending_float_pos(&mut s);
+    assert_eq!((s.floating["waiting-pill"].x, s.floating["waiting-pill"].y), (70, 80));
+    assert!(!float_pos_waiting());
+    let save = include_str!("../store_save.rs").replace("\r\n", "\n");
+    // Every copy of the data file and the recall take the waiting spots in as well.
+    for (file, count) in [
+        (include_str!("../backups.rs"), 3),
+        (include_str!("../vault_export.rs"), 1),
+        (include_str!("../cli_callers.rs"), 1),
+        (include_str!("../floating_sync.rs"), 2),
+    ] {
+        assert_eq!(file.matches("merge_pending_float_pos(&mut store.settings)").count(), count);
+    }
+    for sig in ["fn flush_settings_at_exit(", "fn flush_settings_now(", "fn flush_settings_for_session_end("] {
+        let body = save.split(sig).nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(body.contains("!settings_owed()"), "{sig}");
+        assert!(body.find("merge_pending_float_pos(").unwrap() < body.find("flush_settings").unwrap(), "{sig}");
+    }
+}
+
+// The store is busy in the moment a screen goes away: the noted screen says that Windows moved it.
+#[test]
+fn a_lost_screen_is_recognised_while_the_store_is_busy() {
+    let left = vec![("main".to_string(), 0, 0, 1920, 1080)];
+    let mut settings = Settings::default();
+    settings.floating.insert("noted-pill".into(), Pos { x: 5, y: 5, screen: "gone-monitor".into() });
+    settings.float_folders.push(FloatFolder { id: "noted-folder".into(), name: String::new(), pos: Pos { x: 5, y: 5, screen: "gone-monitor".into() }, scale: 1.0, members: Vec::new() });
+    let store = std::sync::Mutex::new(Store { prompts: Vec::new(), trash: Vec::new(), settings, prompts_locked: false, search_index: Default::default(), written: Default::default() });
+    for (id, is_folder) in [("noted-pill", false), ("noted-folder", true)] {
+        let busy = store.lock().unwrap();
+        assert_eq!(spot_screen(&store, id, is_folder), None, "{id}: nothing noted yet");
+        drop(busy);
+        assert_eq!(spot_screen(&store, id, is_folder).as_deref(), Some("gone-monitor"));
+        let busy = store.lock().unwrap();
+        let screen = spot_screen(&store, id, is_folder);
+        assert_eq!(screen.as_deref(), Some("gone-monitor"), "{id}: known without the store");
+        assert!(!keeps_moved_spot((10, 10), screen.as_deref(), false, &left), "moved by Windows, not by hand");
+        drop(busy);
+    }
+}
+
+#[test]
 fn a_float_scale_is_stored_only_for_an_existing_prompt() {
     let mut store = Store { prompts: vec![Prompt { id: "p1".into(), ..Default::default() }], trash: Vec::new(), settings: Settings::default(), prompts_locked: false, search_index: Default::default(), written: Default::default() };
     store.settings.float_size.insert("p1".into(), [300.0, 80.0]);

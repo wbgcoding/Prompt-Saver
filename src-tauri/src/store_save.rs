@@ -502,24 +502,32 @@ pub(crate) fn flush_settings_once(app: &AppHandle, settings: &Settings) {
     }
 }
 
+// A dragged spot still waiting for the store is owed too: a save of the busy moment itself clears
+// the mark without carrying that spot.
+fn settings_owed() -> bool {
+    SETTINGS_DELAY.owed() || float_pos_waiting()
+}
+
 // The orderly exit's backstop: what is still owed goes out in one attempt.
 pub(crate) fn flush_settings_at_exit(app: &AppHandle) {
-    if !SETTINGS_DELAY.owed() {
+    if !settings_owed() {
         return;
     }
     if let Some(state) = app.try_state::<Db>() {
-        let store = state.lock().unwrap_or_else(|e| e.into_inner());
+        let mut store = state.lock().unwrap_or_else(|e| e.into_inner());
+        merge_pending_float_pos(&mut store.settings);
         flush_settings_once(app, &store.settings);
     }
 }
 
 // Same, for a caller that does not hold the store lock itself.
 pub(crate) fn flush_settings_now(app: &AppHandle) {
-    if !SETTINGS_DELAY.owed() {
+    if !settings_owed() {
         return;
     }
     if let Some(state) = app.try_state::<Db>() {
-        let store = state.lock().unwrap_or_else(|e| e.into_inner());
+        let mut store = state.lock().unwrap_or_else(|e| e.into_inner());
+        merge_pending_float_pos(&mut store.settings);
         flush_settings(app, &store.settings);
     }
 }
@@ -529,12 +537,13 @@ pub(crate) fn flush_settings_now(app: &AppHandle) {
 // (a backup or import holding it) is left alone; its own save writes the settings when it ends.
 // Geometry the window handler had to hold back is merged first so the write carries it.
 pub(crate) fn flush_settings_for_session_end(app: &AppHandle) {
-    if !SETTINGS_DELAY.owed() {
+    if !settings_owed() {
         return;
     }
     if let Some(state) = app.try_state::<Db>() {
         if let Some(mut store) = try_lock_within(&state, Duration::from_millis(1500)) {
             merge_pending_geom(&mut store.settings);
+            merge_pending_float_pos(&mut store.settings);
             flush_settings_once(app, &store.settings);
         }
     }

@@ -1364,11 +1364,12 @@ pub(crate) fn migrate_staging_discards(staging: &Path, recording_root: &Path) ->
     moved
 }
 
-// Called by the frontend once the first render + text fit is complete.
+// Called by the frontend once the first render + text fit is complete. False = this start stays in
+// the tray.
 #[tauri::command]
-pub(crate) fn show_main_window(app: AppHandle) {
+pub(crate) fn show_main_window(app: AppHandle) -> bool {
     if crate::cli::launch_stays_in_tray() {
-        return;
+        return false;
     }
     if let Some(w) = app.get_webview_window("main") {
         if !w.is_visible().unwrap_or(false) {
@@ -1386,6 +1387,7 @@ pub(crate) fn show_main_window(app: AppHandle) {
             let _ = w.set_focus();
         }
     }
+    true
 }
 
 // "Edit prompt" from a pill: bring up the main window and open its edit modal.

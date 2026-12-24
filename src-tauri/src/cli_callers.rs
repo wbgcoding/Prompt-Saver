@@ -454,6 +454,7 @@ pub(super) async fn run_in_process_inner(app: &AppHandle, argv: Vec<String>, cwd
             // first, and the lock is released after the point-in-time copy, before compression.
             let keep = keep.unwrap_or_else(|| default_keep(&store.settings));
             let gfs = gfs_from_settings(&store.settings);
+            crate::merge_pending_float_pos(&mut store.settings);
             crate::flush_settings(app, &store.settings);
             let root = crate::backups_dir_for(&dir, &store.settings);
             let done = crate::backup_released(store, &dir, &root, keep, gfs, || {});
