@@ -156,7 +156,7 @@ pub(crate) fn outline_rect_for_target(target: RecTarget) -> Option<(i32, i32, u3
 }
 
 // A Window recording whose canvas is bigger than the window (the every-display or
-// current-display fallback tier): each frame is placed at the window's live screen position
+// current-display tier): each frame is placed at the window's live screen position
 // inside that fixed canvas, and the union of placements is tracked for the post-capture
 // crop. Absent for Monitor/Region targets and the "window's own size" tier.
 struct WindowPlacement {
@@ -629,11 +629,11 @@ pub struct RecSession {
     pub max_mb: f64,
 }
 
-// A Window recording's canvas defaults to the union of every display so dragging the window
-// across displays never re-scales it. That canvas can be too large (huge per-frame memory,
-// or the encoder refusing the size), so candidates are tried in order and the first one
-// within the ceiling that build_encoder accepts wins. The stored `recCanvasMode` setting
-// (defaults to "all", not in the expert menu) lets a user skip straight to a smaller tier.
+// The canvas of a Window recording follows the `recCanvasMode` setting: the window's own size
+// (default), its display, or the union of every display, which keeps the scale while the window
+// is dragged across displays. A bigger canvas can be too large (huge per-frame memory, or the
+// encoder refusing the size), so candidates are tried from the chosen tier downwards and the
+// first one within the ceiling that build_encoder accepts wins.
 struct CanvasCandidate {
     size: (u32, u32),
     origin: (i32, i32),
@@ -859,8 +859,8 @@ fn start_inner(
     // With both sources active the encoder gets one source (system, when present) and the
     // second is written to its own sidecar file instead of being mixed in.
     let both_active = audio.system && audio.mic;
-    // A Window target tries its canvas candidates in order (every display, the display it started
-    // on, its own size); Monitor and Region have exactly one. Bitrate is scaled down for a
+    // A Window target tries its canvas candidates in order, from the chosen tier (every display,
+    // the display it started on, its own size) down to the smallest; Monitor and Region have exactly one. Bitrate is scaled down for a
     // placement candidate whose canvas is bigger than the window, so a small window on a big
     // canvas does not spend its budget on black pixels.
     let candidates = match target {
@@ -1217,12 +1217,8 @@ pub fn take_disk_low(session: &RecSession) -> Option<(u64, u64)> {
 // discarded recordings.
 pub fn cancel(session: RecSession, trash_root: &Path) {
     let path = session.output_path.clone();
-    let mic_wav_path = session.mic_wav_path.clone();
     finish_and_stop(session);
     crate::media_files::discard_or_remove_take(&path, trash_root);
-    if let Some(w) = mic_wav_path {
-        let _ = std::fs::remove_file(&w);
-    }
 }
 
 pub fn new_output_path(recordings_dir: &Path) -> Result<PathBuf, String> {

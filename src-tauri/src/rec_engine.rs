@@ -12,8 +12,8 @@ use super::*;
 //   during a pause and bakes a frozen-frame gap into the output. send_frame_buffer(bytes,
 //   own_timestamp) with a clock that stops while paused avoids that.
 //
-// Everything without a Windows-specific type lives outside the #[cfg(windows)] module so it
-// stays unit-testable on any platform.
+// Items without a Windows-specific type carry no #[cfg(windows)], so they stay unit-testable on
+// any platform.
 
 // The recording state machine: pure functions of the current phase, so the
 // allowed transitions are testable without a capture session.
@@ -58,10 +58,6 @@ pub(crate) fn rec_filename(year: i32, month: u32, day: u32, hour: u32, minute: u
     format!("rec-{year:04}-{month:02}-{day:02}_{hour:02}{minute:02}{second:02}.mp4")
 }
 
-// True while any file of a take with this stem is still around: the mp4, a converted sibling
-// (conversion deletes the mp4), a sidecar, or the first continuation part. The local-time stamp
-// repeats at the clock's fall-back hour, and a taken stem would let the new take overwrite the
-// kept take's mic and key sidecars or replace its converted file.
 // Any continuation part of the take (`<stem>_part<N>.<ext>`), whichever of them are left: a
 // user may have deleted part 2 and kept part 3.
 pub(crate) fn has_continuation_part(dir: &Path, stem: &str) -> bool {
@@ -73,6 +69,10 @@ pub(crate) fn has_continuation_part(dir: &Path, stem: &str) -> bool {
     })
 }
 
+// True while any file of a take with this stem is still around: the mp4, a converted sibling
+// (conversion deletes the mp4), a sidecar, or a continuation part. The local-time stamp
+// repeats at the clock's fall-back hour, and a taken stem would let the new take overwrite the
+// kept take's mic and key sidecars or replace its converted file.
 pub(crate) fn rec_stem_taken(dir: &Path, stem: &str) -> bool {
     let video = |name: String| VIDEO_FORMATS.iter().any(|ext| dir.join(format!("{name}.{ext}")).exists());
     video(stem.to_string())
@@ -330,7 +330,7 @@ impl FramePool {
     }
 }
 
-// The combined-display rectangle (the default recording canvas for a Window target), from
+// The combined-display rectangle (the largest recording canvas for a Window target), from
 // the Windows desktop-geometry metrics: a four-integer query that is already the union of
 // every display.
 #[cfg(windows)]
@@ -1109,10 +1109,6 @@ pub(crate) struct RecordingPartInfo {
 #[cfg(windows)]
 pub(crate) fn remove_recording_part_files(part: &RecordingPartInfo, trash_root: &Path) {
     crate::media_files::discard_or_remove_take(Path::new(&part.path), trash_root);
-    if let Some(w) = &part.mic_wav_path {
-        let _ = std::fs::remove_file(w);
-    }
-    let _ = std::fs::remove_file(sidecar_path(Path::new(&part.path), KEYS_SIDECAR_EXT));
 }
 
 #[derive(serde::Serialize, Clone)]
