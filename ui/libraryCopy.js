@@ -49,7 +49,7 @@ export async function copyResolved(p, out = null) {
   p = await readyForCopy(p);
   if (!p) return false;
   const copyText = async (text, extra) => {
-    const ok = await copyTextChecked(invoke, text, extra).then(() => true, (e) => { errToast(e); return false; });
+    const ok = await copyTextChecked(invoke, text, { ...extra, secret: !!p.secret }).then(() => true, (e) => { errToast(e); return false; });
     if (ok && out) out.text = text;
     return ok;
   };

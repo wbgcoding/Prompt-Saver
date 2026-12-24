@@ -18,6 +18,49 @@ fn only_a_confidential_copy_opts_out_of_clipboard_history() {
     }
 }
 
+#[cfg(windows)]
+#[test]
+fn a_flagged_or_confidential_copy_takes_the_private_write_for_single_and_chain() {
+    let parts = ["**a**".to_string(), "b".to_string()];
+    assert_eq!(single_write("**x**", true), TextWrite::Private);
+    assert_eq!(chain_write("**a**\n\nb", &parts, true), TextWrite::Private);
+    assert!(matches!(single_write("**x**", false), TextWrite::Formatted(_)));
+    assert!(matches!(chain_write("**a**\n\nb", &parts, false), TextWrite::Formatted(_)));
+    assert_eq!(single_write("x", false), TextWrite::Plain);
+
+    let prompts = [Prompt { id: "s".into(), secret: true, ..Prompt::default() }];
+    assert!(copy_is_secret(&prompts, None, true), "a copy without an id trusts the flag");
+    assert!(copy_is_secret(&prompts, Some("s"), false), "the prompt's own mark still counts");
+    assert!(copy_is_secret(&prompts, Some("gone"), true));
+    assert!(!copy_is_secret(&prompts, None, false));
+}
+
+#[cfg(windows)]
+#[test]
+fn a_confidential_session_renders_nothing_into_a_promise_without_the_private_formats() {
+    let mut p = clipwatch::Privacy::new(true);
+    assert!(!p.may_render());
+    assert_eq!(p.hand_out(true, "secret"), "");
+    p.mark();
+    assert!(p.may_render());
+    assert_eq!(p.hand_out(true, "secret"), "secret");
+    assert_eq!(p.hand_out(false, "secret"), "");
+    assert_eq!(clipwatch::Privacy::new(false).hand_out(true, "plain"), "plain");
+}
+
+#[cfg(windows)]
+#[test]
+fn a_prompt_made_confidential_during_its_session_needs_a_new_marked_promise() {
+    let mut p = clipwatch::Privacy::new(false);
+    p.mark();
+    p.raise(true);
+    assert!(!p.may_render(), "the standing promise carries no opt-out formats");
+    p.mark();
+    p.raise(false);
+    assert_eq!(p.hand_out(false, "secret"), "", "once confidential, the session stays so");
+    assert_eq!(p.hand_out(true, "secret"), "secret");
+}
+
 #[test]
 fn the_clipboard_inbox_takes_up_to_the_character_limit_and_no_more() {
     use clipwatch::{should_store, CLIP_INBOX_MAX_CHARS};

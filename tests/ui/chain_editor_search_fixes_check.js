@@ -52,6 +52,8 @@ later(async () => {
     chainSel: sel,
     chainText: () => sel.join("+"),
     chainTexts: new Map(),
+    chainSecret: new Set(),
+    prompts: [],
     CHAIN_SEPARATORS: { blank: "\n\n" },
     chainSeparator: () => " ",
     serialInvoke: (key, cmd, args) => { const d = deferred(); calls.push({ key, cmd, args, d }); return d.promise; },

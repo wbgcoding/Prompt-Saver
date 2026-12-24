@@ -167,18 +167,17 @@ pub(crate) fn rotation_forget(settings: &mut Settings, ids: &[String]) {
 // The single place that decides whether a text copy goes to the clipboard
 // normally or opens an auto-advance session (Windows only: delayed rendering is a
 // Win32 mechanism, see mod clipwatch). `id` is None for a text copy that never
-// carries rotation state (e.g. a resolved placeholder fill copied ad hoc).
+// carries rotation state (e.g. a resolved placeholder fill copied ad hoc). `flagged` is the
+// caller's word that the text is confidential, for copies that hand over no id.
 #[cfg(windows)]
-pub(crate) fn put_text(state: &State<Db>, id: Option<&str>, text: &str) -> bool {
-    let mut secret = false;
+pub(crate) fn put_text(state: &State<Db>, id: Option<&str>, text: &str, flagged: bool) -> bool {
+    let mut secret = flagged;
     if let Some(id) = id {
-        let auto;
-        let timeout_min;
-        (auto, secret, timeout_min) = {
+        let (auto, timeout_min) = {
             let store = lock(state);
-            store.prompts.iter().find(|p| p.id == id)
-                .map(|p| (auto_eligible(p, &store.settings), p.secret, secret_timeout_min(&store.settings)))
-                .unwrap_or((false, false, 0))
+            secret = copy_is_secret(&store.prompts, Some(id), flagged);
+            let auto = store.prompts.iter().any(|p| p.id == id && auto_eligible(p, &store.settings));
+            (auto, secret_timeout_min(&store.settings))
         };
         if auto {
             clipwatch::arm(id, text, Vec::new(), secret, timeout_min);
@@ -186,22 +185,48 @@ pub(crate) fn put_text(state: &State<Db>, id: Option<&str>, text: &str) -> bool 
         }
     }
     note_own_copy(text);
-    // A confidential prompt's plain text stays out of clipboard history and the cloud clipboard.
-    if !clipwatch::private_formats(secret).is_empty() {
-        return clipwatch::write_private_text(text);
-    }
-    put_text_and_html(text)
+    write_text(text, single_write(text, secret))
 }
 
-// A normal text copy: the text always, plus its rendered HTML when the text has Markdown
-// syntax. CF_UNICODETEXT goes first, so an app that reads only plain text gets exactly
-// what it always got. An HTML write that fails after the text is on the clipboard still
-// leaves the text there; the copy then reports the failure.
+pub(crate) fn copy_is_secret(prompts: &[Prompt], id: Option<&str>, flagged: bool) -> bool {
+    flagged || id.is_some_and(|id| prompts.iter().any(|p| p.id == id && p.secret))
+}
+
+// How a text goes onto the clipboard. A confidential one is always Private: plain text with
+// the formats that keep it out of clipboard history and the cloud clipboard.
 #[cfg(windows)]
-pub(crate) fn put_text_and_html(text: &str) -> bool {
-    match copy_html::markdown_to_html(text) {
-        Some(html) => put_formatted(text, &html),
-        None => arboard::Clipboard::new().and_then(|mut c| c.set_text(text.to_string())).is_ok(),
+#[derive(Debug, PartialEq)]
+pub(crate) enum TextWrite {
+    Private,
+    Formatted(String),
+    Plain,
+}
+
+#[cfg(windows)]
+fn text_write(secret: bool, html: impl FnOnce() -> Option<String>) -> TextWrite {
+    if !clipwatch::private_formats(secret).is_empty() {
+        return TextWrite::Private;
+    }
+    html().map_or(TextWrite::Plain, TextWrite::Formatted)
+}
+
+// A normal text copy carries its rendered HTML when the text has Markdown syntax.
+#[cfg(windows)]
+pub(crate) fn single_write(text: &str, secret: bool) -> TextWrite {
+    text_write(secret, || copy_html::markdown_to_html(text))
+}
+
+#[cfg(windows)]
+pub(crate) fn chain_write(text: &str, parts: &[String], secret: bool) -> TextWrite {
+    text_write(secret, || copy_html::chain_html(parts).or_else(|| copy_html::markdown_to_html(text)))
+}
+
+#[cfg(windows)]
+pub(crate) fn write_text(text: &str, write: TextWrite) -> bool {
+    match write {
+        TextWrite::Private => clipwatch::write_private_text(text),
+        TextWrite::Formatted(html) => put_formatted(text, &html),
+        TextWrite::Plain => arboard::Clipboard::new().and_then(|mut c| c.set_text(text.to_string())).is_ok(),
     }
 }
 
@@ -254,7 +279,7 @@ pub(crate) async fn copy_prompt(app: AppHandle, state: State<'_, Db>, id: String
     let ok = match payload {
         CopyPayload::Image(img) => copy_image_to_clipboard(&img),
         CopyPayload::File(path) => set_clipboard_file(&path, &own_dirs),
-        CopyPayload::Text(text, _) => put_text(&state, Some(&id), &text),
+        CopyPayload::Text(text, _) => put_text(&state, Some(&id), &text, false),
         CopyPayload::Missing => false,
     };
     // Only a successful text copy may consume a rotation entry: a failed copy leaves the
@@ -447,31 +472,28 @@ pub(crate) fn rotation_end_auto(id: String) {
 // resolution (a plain copy_prompt would have resolved the placeholders twice).
 // `chain_parts` is set by a chain joined with a blank line: the prompts one by one, so the
 // rendered copy can keep that blank line visible in rich editors too.
+// `secret` marks a confidential text (any step of a chain counts).
 #[tauri::command]
 pub(crate) async fn copy_text(
     state: State<'_, Db>,
     text: String,
     id: Option<String>,
     chain_parts: Option<Vec<String>>,
+    secret: Option<bool>,
 ) -> Result<bool, String> {
+    let secret = secret.unwrap_or(false);
     match chain_parts {
-        Some(parts) if id.is_none() => Ok(put_chain_text(&text, &parts)),
-        _ => Ok(put_text(&state, id.as_deref(), &text)),
+        Some(parts) if id.is_none() => Ok(put_chain_text(&text, &parts, secret)),
+        _ => Ok(put_text(&state, id.as_deref(), &text, secret)),
     }
 }
 
 // A chain copy: never a rotation session (no single source prompt), otherwise the same
 // clipboard rules as put_text, with the chain's own HTML when any prompt has Markdown.
 #[cfg(windows)]
-pub(crate) fn put_chain_text(text: &str, parts: &[String]) -> bool {
+pub(crate) fn put_chain_text(text: &str, parts: &[String], secret: bool) -> bool {
     note_own_copy(text);
-    if !clipwatch::private_formats(false).is_empty() {
-        return clipwatch::write_private_text(text);
-    }
-    match copy_html::chain_html(parts) {
-        Some(html) => put_formatted(text, &html),
-        None => put_text_and_html(text),
-    }
+    write_text(text, chain_write(text, parts, secret))
 }
 
 // The CF_HTML clipboard payload, built by hand rather than through clipboard-win's header

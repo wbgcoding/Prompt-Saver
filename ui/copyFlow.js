@@ -98,7 +98,7 @@ export async function copyTextWithVars(p, el, paste = false) {
   try {
     ok = await peekResolveCommit(
       p,
-      (text) => copyTextChecked(invoke, text).then(() => true, (e) => { errToast(e); return false; }),
+      (text) => copyTextChecked(invoke, text, { secret: !!p.secret }).then(() => true, (e) => { errToast(e); return false; }),
       {
         afterResolve: () => {
           pasteAfter = paste || (varsPasteRequested && flag("autoPaste"));
@@ -262,7 +262,7 @@ export async function copyOutsideApp(p, paste) {
   if (copyOnCooldown(p.id)) return;
   const ok = await peekResolveCommit(
     p,
-    (text) => copyTextChecked(invoke, text).then(() => true, (e) => { errToast(e); return false; }),
+    (text) => copyTextChecked(invoke, text, { secret: !!p.secret }).then(() => true, (e) => { errToast(e); return false; }),
     {
       afterResolve: () => { varsPasteRequested = false; }, // a second press only upgrades copies started in the window
       beforeAsk: () => invoke("focus_main_window").catch(() => {}), // a vault password is asked in the main window

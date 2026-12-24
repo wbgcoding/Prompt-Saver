@@ -18,6 +18,7 @@ export function assignChainLock(v) { chainLock = v; }
 export const chainSel = []; // selected prompt ids, in pick order
 export const chainTexts = new Map(); // id -> resolved copy text (variables already filled)
 const chainRaw = new Map(); // id -> the entry as picked, placeholders still in (for the overview)
+const chainSecret = new Set(); // confidential picks; `prompts` may no longer list them
 
 export const isTextPrompt = (p) => !!p && !p.copy_image && !p.file_path;
 
@@ -46,7 +47,9 @@ export function pushChainClipboard(commitId, served) {
   const seq = ++chainPushSeq;
   if (!chainSel.length) { chainPendingCommits.clear(); return; }
   if (commitId) chainPendingCommits.set(commitId, served);
-  const args = { text: chainText() };
+  // One confidential step makes the whole block confidential.
+  const secret = chainSel.some((id) => chainSecret.has(id) || !!prompts.find((x) => x.id === id)?.secret);
+  const args = { text: chainText(), secret };
   // With the blank-line separator the prompts go along one by one, so the formatted copy
   // keeps the blank line between them in rich editors as well.
   if (chainSeparator() === CHAIN_SEPARATORS.blank) args.chainParts = chainSel.map((id) => chainTexts.get(id) ?? "");
@@ -317,6 +320,7 @@ export async function toggleChainPick(p) {
     chainSel.push(p.id);
     chainTexts.set(p.id, text);
     chainRaw.set(p.id, rawText);
+    if (p.secret) chainSecret.add(p.id); else chainSecret.delete(p.id);
     refreshChainUi();
     pushChainClipboard(peeked ? p.id : null, peekedIndex);
   } finally {
@@ -337,7 +341,7 @@ export async function startChainWith(p) {
 export function setChainMode(on) {
   if (on && !flag("chainPrompts")) return;
   chainMode = on;
-  if (!on) { chainSel.length = 0; chainTexts.clear(); chainRaw.clear(); chainLock = false; }
+  if (!on) { chainSel.length = 0; chainTexts.clear(); chainRaw.clear(); chainSecret.clear(); chainLock = false; }
   document.body.classList.toggle("chain-mode", on);
   const btn = $("chain-btn");
   if (btn) {

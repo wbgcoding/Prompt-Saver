@@ -82,7 +82,7 @@ fn html_on_clipboard() -> bool {
 fn a_markdown_copy_puts_text_and_html_on_the_clipboard() {
     let _guard = CLIPBOARD_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let text = "## Plan\n\n- **first** step";
-    assert!(put_text_and_html(text));
+    assert!(write_text(text, single_write(text, false)));
     let read_back = arboard::Clipboard::new().and_then(|mut c| c.get_text()).unwrap_or_default();
     assert_eq!(read_back, text, "the text format stays the Markdown source");
     assert!(html_on_clipboard(), "a Markdown prompt also carries the HTML format");
@@ -94,7 +94,7 @@ fn a_markdown_copy_puts_text_and_html_on_the_clipboard() {
 fn a_plain_copy_puts_text_only_on_the_clipboard() {
     let _guard = CLIPBOARD_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let text = "nothing to render here";
-    assert!(put_text_and_html(text));
+    assert!(write_text(text, single_write(text, false)));
     let read_back = arboard::Clipboard::new().and_then(|mut c| c.get_text()).unwrap_or_default();
     assert_eq!(read_back, text);
     assert!(!html_on_clipboard(), "plain text carries no HTML format");

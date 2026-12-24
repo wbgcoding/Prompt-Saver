@@ -65,7 +65,7 @@ struct AutoSession {
     text: String,
     // A confidential entry: its decrypted text may only be delivered while the
     // vault key is still live.
-    secret: bool,
+    privacy: Privacy,
     // The vault timeout read at arm time, so a render never needs the Db lock to ask the vault.
     secret_timeout_min: u32,
     armed_at: u32,
@@ -414,6 +414,41 @@ pub(crate) fn deliverable_text(secret: bool, vault_live: bool, text: &str) -> &s
     if secret && !vault_live { "" } else { text }
 }
 
+// Whether a session's text is confidential, and whether the promise standing on the clipboard
+// was made with the opt-out formats for it.
+#[derive(Clone, Copy)]
+pub(crate) struct Privacy {
+    secret: bool,
+    marked: bool,
+}
+
+impl Privacy {
+    pub(crate) fn new(secret: bool) -> Self {
+        Privacy { secret, marked: false }
+    }
+
+    // A prompt can be made confidential while its session runs; the standing promise is unmarked then.
+    pub(crate) fn raise(&mut self, secret: bool) {
+        if secret && !self.secret {
+            *self = Privacy::new(true);
+        }
+    }
+
+    pub(crate) fn mark(&mut self) {
+        self.marked = true;
+    }
+
+    // False for a confidential text whose own promise is not up yet: a render arriving then
+    // belongs to an older, unmarked one.
+    pub(crate) fn may_render(self) -> bool {
+        !self.secret || self.marked
+    }
+
+    pub(crate) fn hand_out(self, vault_live: bool, text: &str) -> &str {
+        deliverable_text(self.secret, vault_live && self.may_render(), text)
+    }
+}
+
 // True while the vault key for confidential prompts is still held.
 fn vault_is_live(timeout_min: u32) -> bool {
     super::secret_session_key(timeout_min).is_some()
@@ -458,7 +493,7 @@ fn end_session_with_plain_write(is_first: bool, rewrite: bool) {
     let dropped = SESSION.lock().unwrap_or_else(|e| e.into_inner()).take();
     if let Some(session) = dropped {
         if rewrite {
-            if session.secret {
+            if session.privacy.secret {
                 write_private_text(&session.text);
             } else {
                 let _ = arboard::Clipboard::new().and_then(|mut c| c.set_text(session.text));
@@ -497,7 +532,7 @@ fn open_and_promise(hwnd: isize, is_first: bool, attempt: u32) {
         end_session_with_plain_write(is_first, is_first);
         return;
     }
-    let secret = SESSION.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(|s| s.secret);
+    let Some((secret, epoch)) = SESSION.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|s| (s.privacy.secret, s.epoch)) else { return };
     let promised;
     unsafe {
         OWN_EMPTY.store(true, Ordering::Release);
@@ -509,6 +544,12 @@ fn open_and_promise(hwnd: isize, is_first: bool, attempt: u32) {
         promised = IsClipboardFormatAvailable(CF_UNICODETEXT) != 0;
         if promised && secret {
             set_private_markers();
+        }
+        if promised {
+            // A newer session may have taken over meanwhile; its own arm message marks it.
+            if let Some(s) = SESSION.lock().unwrap_or_else(|e| e.into_inner()).as_mut().filter(|s| s.epoch == epoch) {
+                s.privacy.mark();
+            }
         }
         CloseClipboard();
     }
@@ -551,7 +592,7 @@ fn handle_render_format() {
         unsafe { set_unicode_text("") };
         return;
     };
-    if session.secret && !vault_is_live(session.secret_timeout_min) {
+    if session.privacy.secret && !vault_is_live(session.secret_timeout_min) {
         // The vault timed out since this text was decrypted: hand the paste
         // nothing, and end the session so no later render can leak it either.
         let id = session.id.clone();
@@ -559,6 +600,11 @@ fn handle_render_format() {
         drop(g);
         unsafe { set_unicode_text("") };
         emit_active(&id, false);
+        return;
+    }
+    if !session.privacy.may_render() {
+        drop(g);
+        unsafe { set_unicode_text("") };
         return;
     }
     unsafe { set_unicode_text(&session.text) }; // must answer before anything else
@@ -598,6 +644,7 @@ fn handle_judge(app: &AppHandle) {
     };
     let now = j.now;
     let mut next_text: Option<String> = None;
+    let mut next_secret = false;
     let mut new_uncounted = uncounted;
     let mut rearm = false;
     let mut blocked = false;
@@ -628,6 +675,7 @@ fn handle_judge(app: &AppHandle) {
                     super::save_settings_soon();
                     super::emit_rotation_changed(app, &p, &store.settings);
                     next_text = Some(next);
+                    next_secret = p.secret;
                     new_uncounted = 0;
                     rearm = true;
                 }
@@ -649,6 +697,7 @@ fn handle_judge(app: &AppHandle) {
     }
     if rearm {
         if let Some(text) = next_text {
+            session.privacy.raise(next_secret);
             session.text = text;
             session.last_paste = now;
         }
@@ -677,12 +726,13 @@ fn handle_judge(app: &AppHandle) {
 // before the owner window (or the whole process) goes away. Unlike RENDERFORMAT
 // we must open the clipboard ourselves, and this never counts as a paste.
 fn handle_render_all(hwnd: isize) {
-    let session = SESSION.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|s| (s.text.clone(), s.secret, s.secret_timeout_min));
-    let Some((text, secret, timeout_min)) = session else { return };
-    let live = !secret || vault_is_live(timeout_min);
+    let session = SESSION.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|s| (s.text.clone(), s.privacy, s.secret_timeout_min));
+    let Some((text, privacy, timeout_min)) = session else { return };
+    let live = !privacy.secret || vault_is_live(timeout_min);
     unsafe {
         if OpenClipboard(hwnd) != 0 {
-            set_unicode_text(deliverable_text(secret, live, &text));
+            // The opt-out formats of the promise stay: the clipboard is not emptied here.
+            set_unicode_text(privacy.hand_out(live, &text));
             CloseClipboard();
         }
     }
@@ -719,7 +769,7 @@ fn handle_app_end(hwnd: isize, attempt: u32) {
         } else if !session.ending {
             return; // a newer session replaced the one this retry belonged to
         }
-        (session.text.clone(), session.secret, session.secret_timeout_min, session.id.clone(), session.epoch)
+        (session.text.clone(), session.privacy.secret, session.secret_timeout_min, session.id.clone(), session.epoch)
     };
     if attempt == 0 {
         emit_active(&id, false);
@@ -764,7 +814,7 @@ pub fn arm(id: &str, text: &str, resolved: Vec<String>, secret: bool, secret_tim
             id: id.to_string(),
             resolved,
             text: text.to_string(),
-            secret,
+            privacy: Privacy::new(secret),
             secret_timeout_min,
             armed_at: 0,
             session_start: 0,
