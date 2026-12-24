@@ -147,7 +147,7 @@ section(() => {
     .map((h) => (h.endsWith("(") ? extractBlock(src, h) : src.slice(src.indexOf(h)).split("\n")[0]).replace("export ", ""));
   const push = extractBlock(src, "export function pushChainClipboard(").replace("export ", "");
   const pushRun = (sep) => run(
-    "var sent = null, chainPushSeq = 0, chainPendingCommits = new Map(); var chainSel = ['a', 'b'];" +
+    "var sent = null, chainPushSeq = 0, chainPendingCommits = new Map(), chainSecret = new Set(), prompts = []; var chainSel = ['a', 'b'];" +
     " var chainTexts = new Map([['a', '1. one'], ['b', 'two']]); var settings = { ui_texts: { chainSeparator: " + JSON.stringify(sep) + " } };" +
     " function serialInvoke(k, c, args) { sent = args; return { then() { return { catch() {} }; } }; }" +
     sepFns.join("\n") + "\n" + push + "\npushChainClipboard();", {});
