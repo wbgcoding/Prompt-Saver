@@ -382,3 +382,100 @@ fn multi_a_restored_prompt_is_not_written_while_its_old_delete_marker_cannot_be_
     assert!(leftover_of(&rig, &id).exists(), "the write did not go through once the marker could be removed");
     assert!(!marker.exists());
 }
+
+// ---- a restored backup wins over the folder once ----
+
+#[test]
+fn multi_a_restored_library_is_not_undone_by_the_folder() {
+    let mut rig = Rig::new();
+    let edited = rig.a.add("Edited", "old text");
+    let deleted = rig.a.add("Deleted", "bring me back");
+    rig.settle();
+    let backup = rig.a.lock().prompts.clone();
+    rig.a.edit(&edited, |p| p.text = "newer text".to_string());
+    rig.a.delete(&deleted);
+    rig.settle();
+    let marker = sync_tomb_path(&rig.dir, &deleted);
+    assert!(marker.exists());
+    // What a restore leaves behind for the next start.
+    {
+        let mut s = rig.a.lock();
+        s.prompts = backup;
+        s.trash.clear();
+        s.settings.sync_tomb_seen.clear();
+        s.settings.sync_trash_marks.clear();
+        s.settings.sync_restore_owed = true;
+    }
+    rig.a.restart();
+    rig.a.start(&rig.dir);
+    assert_eq!(rig.a.get(&edited).unwrap().text, "old text", "the newer file undid the restore");
+    assert!(rig.a.get(&deleted).is_some(), "the delete marker undid the restore");
+    assert!(!rig.a.in_trash(&deleted));
+    assert!(!marker.exists(), "the marker of a restored prompt stayed");
+    assert!(!rig.a.lock().settings.sync_restore_owed);
+    let kept = std::fs::read_dir(&rig.dir)
+        .unwrap()
+        .flatten()
+        .filter(|e| sync_is_conflict_copy_of(&e.file_name().to_string_lossy(), &edited))
+        .map(|e| std::fs::read_to_string(e.path()).unwrap())
+        .collect::<Vec<_>>();
+    assert!(kept.iter().any(|c| c.contains("newer text")), "the replaced text was not kept: {kept:?}");
+    rig.settle();
+    assert_eq!(rig.a.get(&edited).unwrap().text, "old text");
+    assert_eq!(rig.b.get(&edited).unwrap().text, "old text");
+    assert!(rig.b.get(&deleted).is_some(), "B did not get the restored prompt back");
+}
+
+#[test]
+fn multi_a_restore_that_cannot_reach_the_folder_reads_nothing_until_it_has_written() {
+    let mut rig = Rig::new();
+    let id = rig.a.add("Edited", "old text");
+    rig.settle();
+    let backup = rig.a.lock().prompts.clone();
+    rig.a.edit(&id, |p| p.text = "newer text".to_string());
+    rig.settle();
+    {
+        let mut s = rig.a.lock();
+        s.prompts = backup;
+        s.settings.sync_restore_owed = true;
+    }
+    rig.a.restart();
+    // Another program holds the file's lock, so the write over it cannot happen yet.
+    let lock = sync_lock_path(&leftover_of(&rig, &id));
+    std::fs::write(&lock, lock_text(&local_host_name(), std::process::id(), unix_ns_now())).unwrap();
+    rig.a.start(&rig.dir);
+    assert!(rig.a.lock().settings.sync_restore_owed, "the debt was let go without the write");
+    assert_eq!(rig.a.get(&id).unwrap().text, "old text", "the folder was read before it was written");
+    std::fs::remove_file(&lock).unwrap();
+    rig.a.poll(&rig.dir);
+    assert!(!rig.a.lock().settings.sync_restore_owed);
+    assert_eq!(rig.a.get(&id).unwrap().text, "old text");
+}
+
+#[test]
+fn multi_a_restore_blocked_by_an_open_file_keeps_only_one_copy_of_it() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let mut rig = Rig::new();
+    let id = rig.a.add("Edited", "old text");
+    rig.settle();
+    let backup = rig.a.lock().prompts.clone();
+    rig.a.edit(&id, |p| p.text = "newer text".to_string());
+    rig.settle();
+    {
+        let mut s = rig.a.lock();
+        s.prompts = backup;
+        s.settings.sync_restore_owed = true;
+    }
+    rig.a.restart();
+    // Readable by others, but not replaceable while this handle is open.
+    let held = std::fs::OpenOptions::new().read(true).share_mode(1).open(leftover_of(&rig, &id)).unwrap();
+    rig.a.start(&rig.dir);
+    rig.a.poll(&rig.dir);
+    rig.a.poll(&rig.dir);
+    assert!(rig.a.lock().settings.sync_restore_owed);
+    assert_eq!(rig.conflict_copies().len(), 1, "every try kept another copy");
+    drop(held);
+    rig.a.poll(&rig.dir);
+    assert!(!rig.a.lock().settings.sync_restore_owed);
+    assert_eq!(rig.a.get(&id).unwrap().text, "old text");
+}

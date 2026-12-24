@@ -168,7 +168,7 @@ pub(crate) fn sync_write_dir(dir: &Path, prompts: &[Prompt], settings: &Settings
 // A synced file's bytes for the compare before a write, never more than `MAX_SYNC_MD_BYTES`: the
 // folder is the user's and other programs write to it, so a huge file under a prompt's name must
 // not be loaded whole. A file past the cap reads as `FileTooLarge`.
-fn read_sync_file_capped(path: &Path) -> std::io::Result<Vec<u8>> {
+pub(crate) fn read_sync_file_capped(path: &Path) -> std::io::Result<Vec<u8>> {
     use std::io::Read;
     let mut buf = Vec::new();
     fs::File::open(path)?.take(MAX_SYNC_MD_BYTES + 1).read_to_end(&mut buf)?;

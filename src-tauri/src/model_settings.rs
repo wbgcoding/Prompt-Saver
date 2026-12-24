@@ -184,6 +184,10 @@ pub(crate) struct Settings {
     // often than the markers live would never let one expire.
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     pub(crate) sync_tomb_seen: HashMap<String, (String, u64)>,
+    // Set by a backup restore while the folder sync is on: the restored library still has to be
+    // written over the folder, or the next read of the folder would undo the restore.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) sync_restore_owed: bool,
     // Attachment paths (as `asset_scope::stored_key`) that a prompt file or the synced folder
     // named and this machine never vouched for. They stay in the prompt as written, but are not
     // shown, copied or put on the clipboard until the user picks the file again. Kept across
@@ -288,6 +292,7 @@ impl Default for Settings {
             sync_float_members: Default::default(),
             sync_trash_marks: HashMap::new(),
             sync_tomb_seen: HashMap::new(),
+            sync_restore_owed: false,
             untrusted_paths: std::collections::BTreeSet::new(),
         }
     }

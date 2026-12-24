@@ -60,6 +60,8 @@ pub(crate) fn apply_import(store: &mut Store, backup: Backup, want_data: bool, w
         // on the next mutation (and poisons the Db mutex).
         store.settings.migrate();
         keep_machine_settings(&local, &mut store.settings);
+        // What this library owes its folder does not come from a file.
+        store.settings.sync_restore_owed = local.sync_restore_owed;
         // The backup's own vault keys belong to its own prompts: they travel
         // with them, unless it is the same vault as this machine's (an older state of its
         // password: the current rows keep working), and a backup without any keeps the local

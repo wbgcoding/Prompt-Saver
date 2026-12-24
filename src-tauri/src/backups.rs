@@ -1199,6 +1199,8 @@ pub(crate) fn keep_machine_in_staged(target: &std::path::Path, staged: &std::pat
         let mut theirs = Settings::default();
         carry_vault_keys(&restored, &mut theirs);
         vault_rows_for_restore(&ours, &theirs, &mut restored);
+        // The restored prompts still have to win over the sync folder.
+        restored.sync_restore_owed = sync_enabled(&restored);
         db_write_settings(&conn, &restored).map_err(|e| e.to_string())?;
     }
     Ok(())
@@ -1276,13 +1278,19 @@ pub(crate) fn restore_selective(target: &std::path::Path, staged: &std::path::Pa
             // The vault keys follow the prompts: confidential prompts are sealed with the key derived
             // from the salt of the settings they came with.
             // The same vault in an older state (before a password reset) keeps the rows that work now.
-            if let (Some(mut local), Some(theirs)) = (read_settings_row(&tx, "main"), read_settings_row(&tx, "backup")) {
-                if has_vault_keys(&theirs) {
+            if let Some(mut local) = read_settings_row(&tx, "main") {
+                let theirs = read_settings_row(&tx, "backup").filter(has_vault_keys);
+                if let Some(theirs) = &theirs {
                     let mut ours = Settings::default();
                     carry_vault_keys(&local, &mut ours);
                     let mut theirs_vault = Settings::default();
-                    carry_vault_keys(&theirs, &mut theirs_vault);
+                    carry_vault_keys(theirs, &mut theirs_vault);
                     vault_rows_for_restore(&ours, &theirs_vault, &mut local);
+                }
+                // The restored prompts still have to win over the sync folder.
+                let owed = sync_enabled(&local);
+                local.sync_restore_owed |= owed;
+                if owed || theirs.is_some() {
                     db_write_settings(&tx, &local)?;
                 }
             }
@@ -1307,6 +1315,8 @@ pub(crate) fn restore_selective(target: &std::path::Path, staged: &std::path::Pa
                 match local {
                     Some(local) => {
                         keep_machine_settings(&local, &mut restored);
+                        // What this library owes its folder does not come from a snapshot.
+                        restored.sync_restore_owed = local.sync_restore_owed;
                         clear_vault_keys(&mut restored);
                         carry_vault_keys(&local, &mut restored);
                     }
@@ -1314,6 +1324,7 @@ pub(crate) fn restore_selective(target: &std::path::Path, staged: &std::path::Pa
                     // keys get a fresh install's values.
                     None => {
                         keep_machine_settings(&Settings::default(), &mut restored);
+                        restored.sync_restore_owed = false;
                         clear_vault_keys(&mut restored);
                     }
                 }
