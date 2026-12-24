@@ -469,8 +469,10 @@ export function initSnipSession(ctx) {
     ctx.snipEditFinishTextIfOpen();
     if (SE.tool === "crop") ctx.snipEditCropCommit(); // a pending crop box counts as a change before the save
     const rev = SE.rev;
+    const session = snipEditOpenSeq;
     const path = await snipEditAction("saveAs", format);
-    if (path && SE.active) { SE.savedRev = rev; ctx.snipEditSyncDirty(); }
+    // A new capture may have taken the editor over while the file dialog was open.
+    if (path && SE.active && session === snipEditOpenSeq) { SE.savedRev = rev; ctx.snipEditSyncDirty(); }
   }
   function openSnipSavePop() {
     snipSavePop.innerHTML = "";

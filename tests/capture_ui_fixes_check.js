@@ -76,6 +76,24 @@ cases.push(async () => {
   check("resize to the same size records no operation", sb.SE.ops.length, 0);
 });
 
+// Screenshot editor: a Save as that a new capture overtook leaves the new session unsaved.
+cases.push(async () => {
+  for (const [replaced, saved] of [[false, 3], [true, 0]]) {
+    const sb = {
+      SE: { rev: 3, savedRev: 0, active: true, tool: "rect" }, snipEditOpenSeq: 1,
+      ctx: { snipEditFinishTextIfOpen() {}, snipEditSyncDirty() {} },
+    };
+    sb.snipEditAction = async () => {
+      if (replaced) { sb.snipEditOpenSeq++; sb.SE.savedRev = 0; }
+      return "C:/shot.png";
+    };
+    vm.createContext(sb);
+    vm.runInContext("async " + extractBlock(read("snipEditorSession.js"), "function snipEditSaveAs(format) {"), sb);
+    await vm.runInContext('snipEditSaveAs("png")', sb);
+    check(`save as, editor replaced ${replaced}: saved revision`, sb.SE.savedRev, saved);
+  }
+});
+
 (async () => {
   for (const run of cases) await run();
   if (problems.length) {
