@@ -668,10 +668,11 @@ async function takeCompareSideRun(target, source) {
   toast(t("compareTaken"));
 }
 // Import hook: after an import, flag near-duplicates with a toast linking to the tool.
-export async function maybeDupImportToast() {
+// `added` is the number of prompts just appended: only groups holding one of them are looked for.
+export async function maybeDupImportToast(added) {
   if (!flag("dupFinder") || !flag("dupImportCheck")) return;
   try {
-    const groups = await invoke("find_duplicates", { threshold: Math.round(val("similarThreshold")) });
+    const groups = await invoke("find_duplicates", { threshold: Math.round(val("similarThreshold")), added });
     if (groups.length) toast(t("dupImportToast").replace("{n}", String(groups.length)));
   } catch (_) {}
 }

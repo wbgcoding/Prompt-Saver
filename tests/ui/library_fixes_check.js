@@ -219,6 +219,22 @@ async function checkViewUndoKeepsTabPlace() {
   check(order === "new,v2,v3", `the restored view takes its old tab place (got ${order})`);
 }
 
+// ---- The duplicate check after adding names how many prompts were added
+async function checkDupCheckNamesAdded() {
+  const calls = [];
+  const sandbox = {
+    flag: () => true, val: () => 80, t: (k) => k, toast() {}, renderGrid: async () => {}, errToast() {},
+    importedMessage: () => "imported", invoke: async (cmd, a) => { calls.push([cmd, a]); return []; },
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(`${fn("management.js", "export async function maybeDupImportToast(")}\n${fn("settingsPanel.js", "async function showImported(")}\nthis.imported = showImported;`, sandbox);
+  await sandbox.imported({ count: 3 });
+  await new Promise((done) => setImmediate(done));
+  const [cmd, args] = calls[0] || [];
+  check(cmd === "find_duplicates" && args.threshold === 80 && args.added === 3, `an import asks about its own prompts only (got ${cmd} ${JSON.stringify(args)})`);
+  check(/if \(saved && wasCreate\) maybeDupImportToast\(1\);/.test(read("editorSession.js")), "a create asks about the one new prompt");
+}
+
 async function main() {
   await checkGridSelectionPruned();
   await checkDeletedLeavesSelection();
@@ -226,6 +242,7 @@ async function main() {
   await checkBatchDeletePartialSearch();
   checkGridPickerEscape();
   await checkViewUndoKeepsTabPlace();
+  await checkDupCheckNamesAdded();
   if (problems.length) {
     console.error("library_fixes_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);

@@ -381,7 +381,7 @@ export async function confirmModal() {
     // A history row copies the prompt it was built with, so the saved text has to reach it.
     if (isHistoryTabOpen()) renderJournal();
   }
-  if (saved && wasCreate) maybeDupImportToast();
+  if (saved && wasCreate) maybeDupImportToast(1);
   // Runs for a create and an edit, unlike maybeDupImportToast above; fired after everything the
   // save needed is done and never awaited, so a slow scan can only delay the hint toast.
   if (saved) maybeShowSimilarHint(saved.id);

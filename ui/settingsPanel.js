@@ -169,7 +169,7 @@ export async function runImport() {
 async function showImported(res) {
   try { await renderGrid(); } catch (e) { errToast(e); } // refreshes prompts AND settings
   toast(importedMessage(res));
-  maybeDupImportToast();
+  maybeDupImportToast(res.count);
 }
 
 // Maps the backend's plain skip-reason codes to their translated row badge.
