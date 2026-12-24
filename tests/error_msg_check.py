@@ -15,6 +15,9 @@ SRC = os.path.join(ROOT, "src-tauri", "src")
 
 # reason -> error strings (as written in the Rust source, placeholders included).
 ALLOW = {
+    "written to the error log only, the sync keeps the file": [
+        "the recycle bin did not take the file", "the recycle thread stopped",
+    ],
     "the graphics-card measuring rig, compiled only into the test build": [
         "no adapter", "worker gone", "the worker failed", "{reason:?}", "no Vulkan device for the adapter",
     ],
