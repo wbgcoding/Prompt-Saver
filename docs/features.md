@@ -66,7 +66,7 @@ Everything the app does, grouped by what you use it for. The [README](../README.
 |---|---|
 | **7 themes** | Light, dark and system (live OS detection), plus Programmer, Neon Violet, Ocean and Cyberpunk, or build your own in the theme editor |
 | **Custom themes** | Build your own on top of any built-in one: a color per value, grouped and previewed live |
-| **Colors & fonts** | Tint tiles and floating buttons from a palette or a color picker; 20 fonts, per prompt if you like |
+| **Colors & fonts** | Tint tiles and floating buttons from a palette or a color picker; six fonts, per prompt if you like |
 | **Readable text on color** | Tile, folder, view-tab and message text picks black or white automatically from the color underneath; switch it off or move the brightness cutoff in the expert menu |
 | **Auto-fit text** | Tile text fills the tile, or pick a fixed size |
 | **Scaling** | Separate size control for UI, popups, icons and buttons, from 50 % up |
@@ -77,7 +77,7 @@ Everything the app does, grouped by what you use it for. The [README](../README.
 
 | | |
 |---|---|
-| **Backups** | Rotating local snapshots, compressed and encrypted, on a schedule you can change or switch off. Diagnostics, a restore list and a storage breakdown (database, attachments, screenshots, recordings, backups, temporary files, error log, each with its own folder) live in their own window. The usage statistics (prompt count, copies of the last 7 days, most used and never used prompts, exportable as CSV, TXT or JSON with the full numbers) have a window of their own in the settings. Each snapshot's row can open its full content: entry, view and tag counts, the version that made it, encryption status, and a searchable, sortable list of every prompt it holds with a restore for just that one |
+| **Backups** | Rotating local snapshots, compressed and encrypted, on a schedule you can change or switch off. Diagnostics, a restore list and a storage breakdown (database, attachments, screenshots, recordings, backups, temporary files, error log, each with its own folder) live in their own window. The usage statistics (prompts, copies in a chosen period, never used and favorites, a chart over that period, most used prompts and tools, exportable as CSV, TXT or JSON with the full numbers) have a window of their own in the settings. Each snapshot's row can open its full content: entry, view and tag counts, the version that made it, encryption status, and a searchable, sortable list of every prompt it holds with a restore for just that one |
 | **Smart retention** | Keep a plain number of snapshots, or a number per day, week, month and year |
 | **Backup password** | Optional: protects new backup files with a key derived from your password |
 | **Versions** | Every prompt keeps its earlier versions; preview and restore any of them |

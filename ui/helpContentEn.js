@@ -86,7 +86,7 @@ export const HELP_EN = [
       "Change the grid size by right-clicking a view tab or an empty spot of the grid and choosing Grid size.",
     ],
     whatHappens:
-      "A tile keeps its cell until moved; the grid never rearranges itself. Shrinking the grid does not delete tiles that fall outside the new size; they stay assigned and reappear once it grows back. The 20x20 default is only a starting point; the expert menu's limit setting raises it up to 200x200.",
+      "A tile keeps its cell until moved; the grid never rearranges itself. Shrinking the grid does not delete tiles that fall outside the new size; they stay assigned and reappear once it grows back. The 20x20 default is only a starting point; the expert menu's limit setting raises it up to 50x50.",
     settings: ["Quick grid-size control, grid border, maximum grid size: Expert menu → Features → Views and quick grid"],
   },
   {
@@ -213,7 +213,7 @@ export const HELP_EN = [
     whatItIs: "A tile can hold a list of texts instead of one; each copy serves the next rotation text.",
     howTo: [
       "Switch rotation on first (off in a new installation): Expert menu → Features → Rotation.",
-      "In a tile's editor, turn on \"Rotation\" above the text area.",
+      "In a tile's editor, open \"Advanced options\" and turn on \"Rotation\".",
       "The list of rotation texts then replaces the plain text field.",
       "Add more rotation texts with \"+ Rotation text\"; icons beside each one reorder or remove it.",
       "Choose \"In order\" or \"Random\" (no repeats until every rotation text is used).",
@@ -253,9 +253,9 @@ export const HELP_EN = [
     section: "features",
     title: "Tray",
     whatItIs: "The tray icon's right-click menu offers quick access without opening the main window.",
-    howTo: ["Right-click the tray icon.", "Pick an item from \"Recently copied\" or \"Favorites\" to copy it immediately."],
+    howTo: ["Right-click the tray icon.", "Pick an item from \"Recently used\" or \"Favorites\" to copy it immediately."],
     whatHappens: "The menu copies straight from the tray; the main window never has to open for this. The menu is drawn as a rounded window in the app's own theme; switch that off for the plain Windows menu. Typing in the tray menu's search field opens the quick launcher with what you typed.",
-    settings: ["Windows 11-style menu, search field, recently copied section, favorites section, entry counts: Expert menu → Features → Tray menu"],
+    settings: ["Windows 11-style menu, search field, recently used section, favorites section, entry counts: Expert menu → Features → Tray menu"],
   },
   {
     section: "features",
@@ -368,7 +368,7 @@ export const HELP_EN = [
       "Right-click the record button to start or stop a recording, or choose \"Manage recordings…\" to browse, play, export or delete your recordings.",
     ],
     whatHappens:
-      "The recording is always written as MP4 (H.264); the quality steps Small, High and Lossless trade file size for detail. A format setting can convert it afterward to WebM, AVI or GIF (GIF: at most 30 seconds, no sound). Every format other than MP4, and Lossless, needs ffmpeg. The app offers to download it when needed. System audio and microphone record into separate tracks; the microphone track stays silent until you add it in the video editor. An unplugged microphone only ends its own track. Edit opens the video editor; closing the dialog without saving or copying discards the clip. Drag the bar anywhere; it is never part of the video. If the recorded window closes, the recording stops and keeps what it has. \"Manage recordings…\" opens the recordings manager: a preview tile per recording, sorting, filters and search by name. A click shows a recording large and playable, with buttons to edit, copy, export or delete. Deleted files wait in \"Recently discarded\" for a while. Unused recordings are deleted after 90 days by default (0 keeps them forever). The optional keys overlay records key names and times, typed letters included, and skips a password field only when Windows reports it; for a recording with confidential input, turn on \"Shortcuts only\".",
+      "The recording is always written as MP4 (H.264); the quality steps Small, High and Lossless trade file size for detail. A format setting can convert it afterward to WebM, AVI or GIF (GIF: at most 30 seconds, no sound). Every format other than MP4, and Lossless, needs ffmpeg. The app offers to download it when needed. System audio and microphone record into separate tracks; the microphone track stays silent until you add it in the video editor. An unplugged microphone only ends its own track. \"Video editor\" opens the editor; closing the dialog without saving or copying discards the clip. Drag the bar anywhere; it is never part of the video. If the recorded window closes, the recording stops and keeps what it has. \"Manage recordings…\" opens the recordings manager: a preview tile per recording, sorting, filters and search by name. A click shows a recording large and playable, with buttons to edit, copy, export or delete. Deleted files wait in \"Recently discarded\" for a while. Unused recordings are deleted after 90 days by default (0 keeps them forever). The optional keys overlay records key names and times, typed letters included, and skips a password field only when Windows reports it; for a recording with confidential input, turn on \"Shortcuts only\".",
     settings: ["Screen recording, countdown, bitrate, quality, format, recording folder and cleanup: Expert menu → Capture → Screen recording", "Cursor, audio sources and device, stop/pause hotkeys, tray entries, keys overlay, frame around a recorded region and its color: Expert menu → Capture → While recording"],
   },
   {
@@ -771,15 +771,16 @@ export const HELP_EN = [
   {
     section: "data",
     title: "Usage statistics",
-    whatItIs: "A small window with eight figures on top: prompts, favorites, used, archived and copies today, in 7 and 30 days and in total. Below them come a 14-day chart, the most and never used prompts and the most used tools.",
+    whatItIs: "A small window with four figures for a period you pick: prompts, copies in this period, never used and favorites. Below them come a chart of the copies (per day, week or month, depending on the period), the most used and never used prompts and the most used tools.",
     howTo: [
       "Switch on \"Show statistics\" in the expert menu under \"Data & maintenance\".",
       "Open Settings and click \"Usage statistics\".",
+      "Pick the period: last 7 days, last 30 days, last 12 months or all time.",
       "Pick how many prompts the most used list shows: 5, 10 or 20.",
       "Click a never used prompt to find it in the library.",
     ],
     whatHappens:
-      "Everything stays on this computer. The export button saves the full numbers, including daily counts and tool use, as CSV, TXT or JSON.",
+      "Everything stays on this computer. The export button saves the full numbers, including daily counts and tool use, as CSV, TXT or JSON. The most used tools are always counted over all time.",
     settings: [],
   },
   {

@@ -47,6 +47,7 @@ const NOT_LABELS = {
     ["Komma", "spoken dictation word"],
     ["neue Zeile", "spoken dictation word"],
     ["wörtlich", "spoken dictation word"],
+    ["Zuletzt benutzt", "tray menu section heading, set on the Rust side"],
     ["2/5", "example of a rotation counter"],
     ["Mein Screenshot ist leer", "symptom phrase, a question heading"],
     ["Die App startet nicht", "symptom phrase, a question heading"],
