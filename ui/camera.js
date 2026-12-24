@@ -508,6 +508,7 @@ async function startRecording() {
   paused = false;
   applyPauseState();
   setStatus("recording");
+  recTimeEl.textContent = fmtTimeMMSS(0);
   recBadge.classList.remove("hidden");
   startBtn.classList.add("hidden");
   pauseBtn.classList.remove("hidden");

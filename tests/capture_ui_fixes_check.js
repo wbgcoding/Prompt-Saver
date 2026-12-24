@@ -174,6 +174,13 @@ cases.push(async () => {
   }
 });
 
+// Camera: a new take starts its badge at zero, not at the length of the take before.
+cases.push(async () => {
+  const start = read("camera.js");
+  const reset = start.indexOf("recTimeEl.textContent = fmtTimeMMSS(0);");
+  check("badge time is reset before the badge shows", reset !== -1 && reset < start.indexOf('recBadge.classList.remove("hidden")'), true);
+});
+
 (async () => {
   for (const run of cases) await run();
   if (problems.length) {
