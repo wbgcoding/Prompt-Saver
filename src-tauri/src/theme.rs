@@ -104,6 +104,8 @@ pub(crate) struct InkPrefs {
     pub(crate) halo: bool,
     #[serde(rename = "haloStrength")]
     pub(crate) halo_strength: f64,
+    // The satellite windows learn the animation switch on the same message.
+    pub(crate) animations: bool,
 }
 
 // Ink rule for text on coloured areas (tiles, folders, view tabs, toasts, floating pills):
@@ -114,6 +116,7 @@ pub(crate) fn ink_prefs_of(settings: &Settings) -> InkPrefs {
         threshold: INK_THRESHOLD_PCT,
         halo: settings.ui_flags.get("inkHalo") != Some(&false), // on by default
         halo_strength: ui_value(settings, "inkHaloStrength"),
+        animations: settings.ui_flags.get("animations") != Some(&false), // on by default
     }
 }
 

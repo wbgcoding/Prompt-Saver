@@ -184,6 +184,10 @@ body.pick { cursor: none; }
   to { opacity: 1; }
 }
 
+/* The animation switch of the expert menu. */
+.noflag-animations *,
+.noflag-animations *::before,
+.noflag-animations *::after { transition: none !important; animation: none !important; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

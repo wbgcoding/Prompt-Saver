@@ -498,6 +498,10 @@ fn ink_prefs_default_on_with_a_fixed_threshold() {
     off.ui_flags.insert("autoInk".into(), false);
     assert!(!ink_prefs_of(&off).auto);
 
+    assert!(prefs.animations, "animations ship on");
+    off.ui_flags.insert("animations".into(), false);
+    assert!(!ink_prefs_of(&off).animations);
+
     // A value an older store still carries has no effect.
     let mut stale = Settings::default();
     stale.ui_values.insert("inkThreshold".into(), 90.0);

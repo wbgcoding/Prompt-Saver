@@ -99,6 +99,7 @@ function applyWarningTokens(danger) {
 // threshold or switch.
 function setInk(ink) {
   if (!ink) return;
+  if (typeof ink.animations === "boolean") document.body?.classList.toggle("noflag-animations", !ink.animations);
   INK = {
     auto: ink.auto !== false,
     threshold: Number.isFinite(ink.threshold) ? ink.threshold : INK_DEFAULTS.threshold,

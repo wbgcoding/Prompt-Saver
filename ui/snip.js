@@ -209,6 +209,7 @@ async function beginSession() {
 function loadTexts() {
   Promise.all([invoke("get_settings"), import("./i18n.js"), import("./floatShared.js"), import("./errors.js")])
     .then(async ([s, { LANGS, fullTexts }, { resolveLang }, { errMessageLogged }]) => {
+      applyMotionFlag(s);
       const lang = resolveLang(s.language, LANGS);
       document.documentElement.lang = lang;
       const { tx } = await fullTexts(lang);
@@ -225,6 +226,10 @@ function loadTexts() {
     .catch(() => { i18nLoaded = false; }); // a failed load is retried by the next session
 }
 listen("language-changed", () => { if (i18nLoaded) loadTexts(); });
+function applyMotionFlag(s) {
+  document.body.classList.toggle("noflag-animations", s?.ui_flags?.animations === false);
+}
+listen("settings-changed", () => invoke("get_settings").then(applyMotionFlag).catch(() => {}));
 
 // Begin now only if a snip is already in flight (cold-build path); otherwise stay
 // idle: the window may be a startup pre-warm. Reused snips arrive via "snip-begin".
