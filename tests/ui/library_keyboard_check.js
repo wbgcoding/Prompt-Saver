@@ -156,3 +156,50 @@ test("library rebuild keeps keyboard focus", () => {
   sb.renderLibrary({ keepPlace: true });
   check(at() === "nothing", "a redraw takes no focus from elsewhere");
 });
+
+// ---- A redrawn grid tile keeps the keyboard ring, a vanished one gives it up
+test("keyboard ring over a grid redraw", async () => {
+  const classes = () => {
+    const set = new Set();
+    return { add: (c) => set.add(c), remove: (c) => set.delete(c), contains: (c) => set.has(c), toggle: (c, on) => (on ? set.add(c) : set.delete(c)) };
+  };
+  let tiles = [];
+  const el = () => ({ dataset: {}, children: [], style: { setProperty() {} }, classList: classes(), appendChild(c) { this.children.push(c); return c; } });
+  const tile = (p) => Object.assign(el(), {
+    dataset: { id: p.id }, attrs: {}, parentElement: { className: "cell" },
+    setAttribute(k, v) { this.attrs[k] = v; },
+    replaceWith(next) { tiles[tiles.indexOf(this)] = next; },
+  });
+  const gridEl = Object.assign(el(), {
+    querySelectorAll: () => tiles,
+    querySelector: (sel) => tiles.find((x) => sel === `.tile[data-id="${x.dataset.id}"]`) || null,
+    appendChild(frag) { tiles = frag.children.flatMap((c) => c.children); },
+  });
+  Object.defineProperty(gridEl, "innerHTML", { set() { tiles = []; } });
+  const boxes = new Map();
+  const view = { id: "v", cols: 2, rows: 1 };
+  let layout = { a: [0, 0], b: [1, 0] };
+  const cleared = [];
+  const sb = load({
+    gridEl, kbFocus: "b", CSS: { escape: (s) => s }, clearKbFocus: () => { cleared.push(sb.kbFocus); sb.kbFocus = null; },
+    $: (id) => boxes.get(id) || (boxes.set(id, el()), boxes.get(id)),
+    document: { documentElement: el(), createDocumentFragment: el, createElement: el },
+    prompts: [{ id: "a" }, { id: "b" }], settings: {},
+    hideTileTip() {}, armVaultRelock() {}, activeView: () => view, normalizeLayout: () => false, layoutOf: () => layout,
+    val: () => 8, foldersOfView: () => [], flag: () => false, isArchived: () => false, cellKey: (c, r) => `${c},${r}`,
+    placedPrompts: (l) => sb.prompts.filter((p) => l[p.id]), gridMemberIds: () => [], buildTile: tile, t: (k) => k,
+    syncBannerStack() {}, pruneVideoCache() {}, pruneThumbCache() {}, pruneGridSelection() {}, pruneChain() {},
+    libThumbCache: {}, journalThumbCache: {}, renderViews() {}, fitAllTiles() {}, markLibrarySearchStale() {},
+    updateExamplesBanner() {},
+  }, "");
+  const redraw = read("copyFlow.js").includes("function redrawKbFocus(")
+    ? `const FOLDER_KEY = "folder:";\nconst kbElOf = ${read("copyFlow.js").split("const kbElOf = ")[1].split(";\n")[0]};\n${fn("copyFlow.js", "redrawKbFocus")}` : "";
+  vm.runInContext(`let renderGridSeq = 0, renderGridNewest = null;\n${redraw}\n${fn("views.js", "renderGrid")}\n${fn("views.js", "patchPromptTile")}`, sb);
+  const ringed = () => tiles.filter((x) => x.classList.contains("kb-focus")).map((x) => `${x.dataset.id}:${x.attrs["aria-current"]}`).join();
+  await sb.renderGrid(true);
+  check(ringed() === "b:true", `a full redraw keeps the ring (got ${ringed()})`);
+  check(sb.patchPromptTile({ id: "b", text: "new" }) === true && ringed() === "b:true", `a patched tile keeps the ring (got ${ringed()})`);
+  layout = { a: [0, 0] };
+  await sb.renderGrid(true);
+  check(cleared.join() === "b" && sb.kbFocus === null, "a tile that left the grid takes the ring with it");
+});

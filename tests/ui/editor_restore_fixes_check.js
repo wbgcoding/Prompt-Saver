@@ -242,7 +242,7 @@ function checkSearchStale() {
     assignLibIndexRequest(v) { sb.libIndexRequest = v; }, libQueryContext: () => ({ raw: "x", q: "x", fuzzy: false }),
     optFlag: () => false, flag: () => false, tagsOn: () => false, notesOn: () => false,
     invoke: (cmd, args) => { calls.push(args.limit); return new Promise(() => {}); },
-    gridEl: { querySelectorAll: () => [tile] }, isArchived: () => false, hideTileTip() {}, buildTile: () => ({}), armVaultRelock() {}, updateExamplesBanner() {}, pruneVideoCache() {}, fitAllTiles() {},
+    gridEl: { querySelectorAll: () => [tile] }, isArchived: () => false, hideTileTip() {}, buildTile: () => ({}), armVaultRelock() {}, updateExamplesBanner() {}, pruneVideoCache() {}, fitAllTiles() {}, redrawKbFocus() {},
   };
   const stale = search.includes("function markLibrarySearchStale(") ? strip(extractBlock(search, "export function markLibrarySearchStale(")) : "";
   run([strip(extractBlock(search, "export function invalidateLibrarySearch(")), stale,

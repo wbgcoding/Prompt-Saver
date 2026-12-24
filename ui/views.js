@@ -12,6 +12,7 @@ import { attachColorDot, closeColorDotPop, paintColorDot } from "./colorDot.js";
 import { buildFolderTile, foldersOfView, saveFolder } from "./gridFolders.js";
 import { tagKey } from "./tags.js";
 import { closeGlobalSearch } from "./globalSearch.js";
+import { redrawKbFocus } from "./copyFlow.js";
 
 // ---- Grid-size value picker ----
 // Scrollable popup under a grid-size input: lists every value with a visible scrollbar,
@@ -293,6 +294,7 @@ export async function renderGrid(skipFetch = false) {
   gridEl.innerHTML = "";
   gridEl.appendChild(frag);
   pruneGridSelection();
+  redrawKbFocus();
   // First run, nothing anywhere yet: a plain grid explains nothing on its own.
   $("grid-empty").classList.toggle("hidden", prompts.length > 0);
 
@@ -335,6 +337,7 @@ export function patchPromptTile(saved) {
   if ((settings.example_prompt_ids || []).includes(saved.id)) updateExamplesBanner();
   pruneVideoCache();
   fitAllTiles();
+  redrawKbFocus();
   return true;
 }
 

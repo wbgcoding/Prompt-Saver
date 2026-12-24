@@ -141,6 +141,14 @@ export function focusTile(id) {
   for (const el of gridEl.querySelectorAll(".tile.kb-leaving")) el.classList.remove("kb-leaving");
   target?.scrollIntoView({ block: "nearest" });
 }
+// A redraw replaces the tiles: the ring goes onto the new one, or away with a tile that is gone.
+export function redrawKbFocus() {
+  if (!kbFocus) return;
+  const el = kbElOf(kbFocus);
+  if (!el) { clearKbFocus(); return; }
+  el.classList.add("kb-focus");
+  el.setAttribute("aria-current", "true");
+}
 // Clears the focus ring. `fade` smoothly transitions it out (used on window blur).
 export function clearKbFocus(fade) {
   const el = kbFocus ? kbElOf(kbFocus) : null;

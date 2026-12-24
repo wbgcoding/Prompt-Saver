@@ -58,7 +58,7 @@ async function checkGridSelectionPruned() {
     hideTileTip() {}, armVaultRelock() {}, activeView: () => view, normalizeLayout: () => false, layoutOf: () => layout,
     val: () => 8, foldersOfView: () => [], flag: () => false, isArchived: () => false, cellKey: (c, r) => `${c},${r}`,
     placedPrompts: (l) => sandbox.prompts.filter((p) => l[p.id]), gridMemberIds: () => [],
-    buildTile: (p) => ({ dataset: { id: p.id } }), t: (k) => k, syncBannerStack() {}, pruneVideoCache() {}, pruneThumbCache() {},
+    buildTile: (p) => ({ dataset: { id: p.id } }), t: (k) => k, syncBannerStack() {}, pruneVideoCache() {}, pruneThumbCache() {}, redrawKbFocus() {},
     libThumbCache: {}, journalThumbCache: {}, renderViews() {}, fitAllTiles() {},
     updateGridBatchBar: () => { bar.updates++; },
   };
