@@ -139,7 +139,7 @@ export function renderTagQuickAdd() {
 export function addTagToModal(raw) {
   if (!modalState) return false;
   const name = String(raw || "").trim();
-  if (!name || name.length > TAG_MAX_LEN || name.includes(",")) return false;
+  if (!name || [...name].length > TAG_MAX_LEN || name.includes(",")) return false;
   const key = tagKey(name);
   if ((modalState.tags || []).some((n) => tagKey(n) === key)) return true; // already on
   // Join the casing the library already uses instead of forking a near-duplicate.
