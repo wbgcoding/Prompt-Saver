@@ -358,6 +358,7 @@ pub(crate) fn sync_write_dir_listed(
         wanted.insert(filename);
     }
     sync_sweep_orphans_checked(&dir, &wanted, is_live);
+    sync_recycle_secret_conflicts(&dir, prompts, &crate::recycle::recycle_file);
     // Entries for files that are gone (deleted prompts, swept orphans) go too. A file of this
     // folder is looked up in a fresh listing (the files written above are in it); any other
     // folder's entry (the one left behind by a folder switch) is asked of the disk.
@@ -666,4 +667,56 @@ pub(crate) fn sync_sweep_orphans_checked(dir: &Path, wanted: &std::collections::
             sync_known_lock().remove(&sync_seen_key(&path));
         }
     }
+}
+
+// Whether `name` is a conflict copy of the prompt `id`, exactly as sync_write_conflict_copy
+// names one: `<id>.conflict-<secs>[-<n>][-late].md`. Anything else is the user's own file.
+pub(crate) fn sync_is_conflict_copy_of(name: &str, id: &str) -> bool {
+    let Some(middle) = name
+        .strip_prefix(id)
+        .and_then(|rest| rest.strip_prefix(".conflict-"))
+        .and_then(|rest| rest.strip_suffix(".md"))
+    else {
+        return false;
+    };
+    let middle = middle.strip_suffix("-late").unwrap_or(middle);
+    let number = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    match middle.split_once('-') {
+        Some((secs, n)) => number(secs) && number(n),
+        None => number(middle),
+    }
+}
+
+// A conflict copy is plain text, so one of a prompt that is confidential now leaves the folder.
+// It may be the only place an outside edit exists, so it goes to the recycle bin and is never
+// deleted: when `recycle` fails the file stays.
+pub(crate) fn sync_recycle_secret_conflicts(dir: &Path, prompts: &[Prompt], recycle: &dyn Fn(&Path) -> Result<(), String>) {
+    let secret: Vec<&str> = prompts.iter().filter(|p| p.secret && sync_safe_id(&p.id)).map(|p| p.id.as_str()).collect();
+    if secret.is_empty() {
+        return;
+    }
+    let Ok(entries) = fs::read_dir(dir) else { return };
+    for e in entries.flatten() {
+        let name = e.file_name().to_string_lossy().to_string();
+        if !e.file_type().is_ok_and(|t| t.is_file()) || !secret.iter().any(|id| sync_is_conflict_copy_of(&name, id)) {
+            continue;
+        }
+        let path = e.path();
+        if let Err(error) = recycle(&path) {
+            log_recycle_failed_once(&path, &error);
+        }
+    }
+}
+
+// Tried again with every write; the log names each file once per session.
+static RECYCLE_FAILED_LOGGED: Mutex<Option<std::collections::HashSet<PathBuf>>> = Mutex::new(None);
+
+pub(crate) fn log_recycle_failed_once(path: &Path, error: &str) -> bool {
+    let mut seen = RECYCLE_FAILED_LOGGED.lock().unwrap_or_else(|e| e.into_inner());
+    if !seen.get_or_insert_with(Default::default).insert(path.to_path_buf()) {
+        return false;
+    }
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    append_crash_log(&format!("prompt-sync: {name} belongs to a confidential prompt but could not be moved to the recycle bin, left in place: {error}"));
+    true
 }

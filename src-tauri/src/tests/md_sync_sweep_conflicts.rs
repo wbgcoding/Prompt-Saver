@@ -321,3 +321,96 @@ fn sync_requeued_candidate_is_read_again_and_not_overwritten_unseen() {
     assert_eq!(sync_conflict_copies(&dir, "p1"), 1);
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn sync_conflict_copy_names_match_only_the_prompt_they_belong_to() {
+    for name in ["p1.conflict-1700000000.md", "p1.conflict-1700000000-2.md", "p1.conflict-1700000000-late.md", "p1.conflict-1700000000-999-late.md"] {
+        assert!(sync_is_conflict_copy_of(name, "p1"), "{name}");
+    }
+    for name in [
+        "p1.md",
+        "p10.conflict-1700000000.md",
+        "xp1.conflict-1700000000.md",
+        "p1.conflict-.md",
+        "p1.conflict--late.md",
+        "p1.conflict-late.md",
+        "p1.conflict-1700000000-.md",
+        "p1.conflict-1700000000-2-3.md",
+        "p1.conflict-1700000000-late-2.md",
+        "p1.conflict-1700000000 - Copy.md",
+        "p1.conflict-1700000000.md.bak",
+        "p1.conflict-of-interest.md",
+        "p1.conflict-2024-05-01 notes.md",
+        "p1.conflict-1700000000.txt",
+    ] {
+        assert!(!sync_is_conflict_copy_of(name, "p1"), "{name}");
+    }
+}
+
+#[test]
+fn sync_conflict_copies_of_confidential_prompts_alone_go_to_the_recycle_function() {
+    let dir = sync_tmp_dir("secret-conflicts");
+    let mut secret = sync_test_prompt();
+    secret.id = "p1".into();
+    secret.secret = true;
+    let mut plain = sync_test_prompt();
+    plain.id = "p10".into();
+    let copies = [
+        sync_write_conflict_copy(&dir, "p1", "", b"one").unwrap(),
+        sync_write_conflict_copy(&dir, "p1", "", b"two").unwrap(),
+        sync_write_conflict_copy(&dir, "p1", "-late", b"three").unwrap(),
+    ];
+    let kept = ["p10.conflict-1700000000.md", "p1.conflict-notes.md", "other.conflict-1700000000.md"];
+    for name in kept {
+        fs::write(dir.join(name), "stays").unwrap();
+    }
+    // A folder that happens to carry such a name is not one of our files.
+    fs::create_dir(dir.join("p1.conflict-1.md")).unwrap();
+    let asked = std::cell::RefCell::new(Vec::new());
+    sync_recycle_secret_conflicts(&dir, &[secret, plain], &|path| {
+        asked.borrow_mut().push(path.to_path_buf());
+        fs::remove_file(path).map_err(|e| e.to_string())
+    });
+    let mut asked = asked.into_inner();
+    asked.sort();
+    let mut expected = copies.to_vec();
+    expected.sort();
+    assert_eq!(asked, expected);
+    for name in kept {
+        assert!(dir.join(name).exists(), "{name}");
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn sync_conflict_copy_the_recycle_bin_refuses_stays_and_is_logged_once() {
+    let dir = sync_tmp_dir("secret-conflict-refused");
+    let mut secret = sync_test_prompt();
+    secret.secret = true;
+    let copy = sync_write_conflict_copy(&dir, "p1", "", b"outside edit").unwrap();
+    let asked = std::cell::Cell::new(0);
+    let refuse = |_: &Path| {
+        asked.set(asked.get() + 1);
+        Err("no recycle bin".to_string())
+    };
+    let prompts = [secret];
+    sync_recycle_secret_conflicts(&dir, &prompts, &refuse);
+    sync_recycle_secret_conflicts(&dir, &prompts, &refuse);
+    assert_eq!(asked.get(), 2, "every write tries again");
+    assert_eq!(fs::read(&copy).unwrap(), b"outside edit");
+    assert!(!log_recycle_failed_once(&copy, "no recycle bin"), "the first round already logged this file");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+// Puts one small file into the recycle bin of the machine that runs it.
+#[test]
+#[ignore = "uses the real recycle bin"]
+fn sync_write_moves_a_confidential_conflict_copy_into_the_real_recycle_bin() {
+    let dir = sync_tmp_dir("secret-conflict-real");
+    let mut secret = sync_test_prompt();
+    secret.secret = true;
+    let copy = sync_write_conflict_copy(&dir, "p1", "", b"outside edit").unwrap();
+    sync_write_dir(&dir, &[secret], &Settings::default());
+    assert!(!copy.exists());
+    let _ = fs::remove_dir_all(&dir);
+}

@@ -261,6 +261,9 @@ mod parallel;
 #[cfg(windows)]
 mod registry;
 
+// Moving a file to the Windows recycle bin (folder sync, conflict copies of confidential prompts).
+mod recycle;
+
 mod autostart;
 use autostart::*;
 
