@@ -328,7 +328,7 @@ fn apply_taskbar_on_main(hwnd: isize, state: &str, value: Option<u8>) -> bool {
 
 
 // `op` names the reporting feature ("export", "convert", "ffmpeg-download", "backup",
-// "import"); `state` is "running" (with a 0-100 `value`), "indeterminate", "error", or
+// "restore", "import"); `state` is "running" (with a 0-100 `value`), "indeterminate", "error", or
 // "done" (marks this operation's entry done, kept for BG_DONE_KEEP_MIN minutes). The command
 // takes no destination: the header popover's "open folder" button only opens a folder a Rust
 // job recorded itself (push_bg_op's `target`), never one a window names. Every caller is

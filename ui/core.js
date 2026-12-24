@@ -725,7 +725,7 @@ export const val = (key) => {
 };
 export const txt = (key) => settings.ui_texts?.[key] || "";
 
-// Wraps a command that reports no real progress of its own (backup, import) with an
+// Wraps a command that reports no real progress of its own (backup, restore, import) with an
 // indeterminate taskbar entry; without a percentage that is all that can honestly be shown.
 export async function withTaskbarBusy(op, fn) {
   invoke("set_taskbar_progress", { op, state: "indeterminate" }).catch(() => {});

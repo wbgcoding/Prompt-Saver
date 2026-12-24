@@ -943,7 +943,7 @@ export async function restoreBackup(name, vaultOther) {
     const scope = dataOn && settingsOn ? "all" : dataOn ? "data" : "settings";
     // No extra backup here: the restore itself takes a safety snapshot first, and
     // one more made with the same keep count would rotate the chosen snapshot away.
-    try { await withTaskbarBusy("backup", () => invoke("restore_backup", { name, keep: Math.round(val("backupKeep")), scope })); }
+    try { await withTaskbarBusy("restore", () => invoke("restore_backup", { name, keep: Math.round(val("backupKeep")), scope })); }
     catch (e) { errToast(e); } // on success the app relaunches
   } finally { restoreBusy = false; }
 }

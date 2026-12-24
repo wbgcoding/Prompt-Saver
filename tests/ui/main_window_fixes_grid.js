@@ -339,6 +339,24 @@ section(() => {
   const sb = run(extractBlock(bg, "export function bgOpLabel(").replace("export ", ""), { t: (k) => k });
   const labels = ["export", "convert", "ocr-index", "ffmpeg-download"].map((k) => sb.bgOpLabel(k));
   check(new Set(labels).size === 4 && labels.every((l) => /^bgOpLabel/.test(l)), `each job kind has its own label key (got ${labels})`);
+  // Kinds the window wraps in a busy entry: each has its own label, and their callers toast the outcome.
+  const busy = [...new Set(["backups.js", "settingsPanel.js"].flatMap((f) => [...read(f).matchAll(/withTaskbarBusy\("([a-z-]+)"/g)].map((m) => m[1])))].sort();
+  check(busy.join() === "backup,import,restore", `backup, restore and import are busy kinds of their own (got ${busy})`);
+  const busyLabels = busy.map((k) => sb.bgOpLabel(k));
+  check(!busyLabels.includes("bgOpLabelDownload") && new Set(busyLabels).size === busy.length, `no busy kind is announced as a download (got ${busyLabels})`);
+  const toasts = [];
+  const start = bg.indexOf("export const bgOpsToasted"), end = bg.indexOf("export function wireBgOps");
+  let ops = [];
+  const job = run(bg.slice(start, end).replace(/^export /gm, ""), {
+    $: () => ({ classList: { toggle() {} } }), invoke: async () => ops, t: (k) => k, toast: (m) => toasts.push(m),
+    errToast() {}, bgKindNoun: (k) => k, bgOpsPop: { classList: { contains: () => true } }, renderBgOpsPop() {},
+  });
+  later(async () => {
+    await job.refreshBgOps();
+    ops = busy.map((k, i) => ({ id: k, kind: k, state: "done", started_at_ms: i + 1 }));
+    await job.refreshBgOps();
+    check(!toasts.length, `a finished busy entry raises no toast of its own (got ${toasts.length})`);
+  });
   const bs = String.fromCharCode(92);
   for (const file of ["bgOps.js", "backups.js", "dictation.js", "management.js"]) {
     check(!read(file).includes(bs + "u2014"), `${file} writes no em dash escape`);

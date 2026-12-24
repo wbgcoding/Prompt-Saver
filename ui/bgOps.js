@@ -26,6 +26,9 @@ export function bgOpLabel(kind) {
   if (kind === "export") return t("bgOpLabelExport");
   if (kind === "convert") return t("bgOpLabelConvert");
   if (kind === "ocr-index") return t("bgOpLabelOcrIndex");
+  if (kind === "backup") return t("bgOpLabelBackup");
+  if (kind === "restore") return t("bgOpLabelRestore");
+  if (kind === "import") return t("bgOpLabelImport");
   return t("bgOpLabelDownload");
 }
 export const bgOpsPop = document.createElement("div");
@@ -125,6 +128,8 @@ function buildBgOpRow(op) {
 // several jobs of one kind, possibly started in the same millisecond), and the start
 // time tells this toast-once check a NEW run of the same job id from one it showed.
 export const bgOpsToasted = new Set();
+// The window that started one of these says itself how it ended, also when it failed.
+const TOASTED_BY_CALLER = new Set(["backup", "restore", "import"]);
 export let bgOpsFirstRun = true;
 
 // list_bg_ops runs on the thread pool, so two calls (a last progress tick and the done
@@ -151,7 +156,7 @@ export async function refreshBgOps() {
     bgOpsToasted.add(key);
     // First call after load just learns the current state: a job finished
     // before this window ever asked about it does not need a toast for it.
-    if (bgOpsFirstRun || op.state !== "done") continue;
+    if (bgOpsFirstRun || op.state !== "done" || TOASTED_BY_CALLER.has(op.kind)) continue;
     const action = op.target
       ? { label: t("bgOpenFolder"), onClick: () => invoke("open_bg_op_folder", { path: op.target }).catch((err) => errToast(err)) }
       : null;
