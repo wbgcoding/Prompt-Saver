@@ -199,6 +199,19 @@ cases.push(async () => {
   }
 });
 
+// Screenshot editor: a letter shortcut works with Caps Lock on.
+cases.push(async () => {
+  const line = read("snipEditorPointer.js").split("\n").find((l) => l.includes("const tdef = plainKey"));
+  for (const [key, tool] of [["h", "hand"], ["H", "hand"], ["6", "rect"], ["ß", "spotlight"]]) {
+    const sb = {
+      plainKey: true, e: { key },
+      snipEditToolList: () => [{ id: "hand", key: "h" }, { id: "rect", key: "6" }, { id: "spotlight", key: "-" }],
+    };
+    vm.createContext(sb);
+    check(`tool of key ${key}`, vm.runInContext(`${line.replace("const ", "var ")} tdef && tdef.id`, sb), tool);
+  }
+});
+
 (async () => {
   for (const run of cases) await run();
   if (problems.length) {

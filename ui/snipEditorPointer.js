@@ -475,7 +475,7 @@ export function initSnipPointer(ctx) {
       ctx.snipEditNudge(SE.lastNudged, e.key, amount, e.ctrlKey || e.metaKey);
       return;
     }
-    const tdef = plainKey && snipEditToolList().find((t) => t.key === e.key || (t.key === "-" && e.key === "ß"));
+    const tdef = plainKey && snipEditToolList().find((t) => t.key === e.key.toLowerCase() || (t.key === "-" && e.key === "ß"));
     if (tdef) { e.preventDefault(); ctx.snipEditSetTool(tdef.id); }
   }
   function snipEditKeyup(e) {
