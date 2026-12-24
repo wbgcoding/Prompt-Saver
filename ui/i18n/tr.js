@@ -1146,7 +1146,7 @@ export default {
     editGoneMsg: "Bu istem siz düzenlerken silindi. Metniniz yeni bir istem olarak kaydedilsin mi?",
     editGoneSaveNew: "Yeni olarak kaydet",
     secretExportTitle: "Bu dışa aktarımdaki gizli istemler",
-    secretExportMsg: "Bu dışa aktarım {n} gizli istem içeriyor. Dahil edilirse şifreli kalırlar ve tekrar okumak için kasa şifresi gerekir. Hariç tutulursa hiç dışa aktarılmazlar.",
+    secretExportMsg: "Bu dışa aktarım {n} gizli istem içeriyor. Dahil edilirse şifreli kalırlar ve onları yalnızca bu kasa tekrar okuyabilir. Başka bir bilgisayara taşımak için yedek kullanın. Hariç tutulursa hiç dışa aktarılmazlar.",
     secretExportSkipMsg: "{n} gizli istem bu biçimde şifreli kalamaz, bu yüzden hariç tutulur. Şifreli tutmak için JSON olarak dışa aktarın.",
     secretExportInclude: "Şifreli tut",
     secretExportExclude: "Hariç tut",

@@ -1146,7 +1146,7 @@ export default {
     editGoneMsg: "Este prompt foi excluído enquanto você o editava. Salvar seu texto como um novo prompt?",
     editGoneSaveNew: "Salvar como novo",
     secretExportTitle: "Prompts confidenciais nesta exportação",
-    secretExportMsg: "Esta exportação inclui {n} prompts confidenciais. Se mantidos, permanecem criptografados e é preciso a senha do cofre para lê-los de novo. Se deixados de fora, são omitidos por completo.",
+    secretExportMsg: "Esta exportação inclui {n} prompts confidenciais. Se mantidos, permanecem criptografados e só este cofre pode lê-los de novo. Para levá-los a outro PC, use um backup. Se deixados de fora, são omitidos por completo.",
     secretExportSkipMsg: "{n} prompts confidenciais não podem permanecer criptografados neste formato, por isso são deixados de fora. Exporte como JSON para mantê-los criptografados.",
     secretExportInclude: "Manter criptografados",
     secretExportExclude: "Deixá-los de fora",

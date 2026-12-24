@@ -1042,7 +1042,7 @@ export default {
     editGoneMsg: "Ce prompt a été supprimé pendant que vous le modifiiez. Enregistrer votre texte comme nouveau prompt ?",
     editGoneSaveNew: "Enregistrer comme nouveau",
     secretExportTitle: "Prompts confidentiels dans cet export",
-    secretExportMsg: "Cet export contient {n} prompts confidentiels. Conservés, ils restent chiffrés et nécessitent le mot de passe du coffre pour être relus. Exclus, ils sont entièrement ignorés.",
+    secretExportMsg: "Cet export contient {n} prompts confidentiels. Conservés, ils restent chiffrés et seul ce coffre peut les relire. Pour les transférer vers un autre PC, utilisez une sauvegarde. Exclus, ils sont entièrement ignorés.",
     secretExportSkipMsg: "{n} prompts confidentiels ne peuvent pas rester chiffrés dans ce format et sont donc exclus. Exportez en JSON pour les garder chiffrés.",
     secretExportInclude: "Les garder chiffrés",
     secretExportExclude: "Les exclure",

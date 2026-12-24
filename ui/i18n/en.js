@@ -1043,7 +1043,7 @@ export default {
     editGoneMsg: "This prompt was deleted while you were editing it. Save your text as a new prompt?",
     editGoneSaveNew: "Save as new",
     secretExportTitle: "Confidential prompts in this export",
-    secretExportMsg: "This export includes {n} confidential prompts. Kept, they stay encrypted and need the vault password to read again. Left out, they are skipped entirely.",
+    secretExportMsg: "This export includes {n} confidential prompts. Kept, they stay encrypted and only this vault can read them again. To move them to another PC, use a backup. Left out, they are skipped entirely.",
     secretExportSkipMsg: "{n} confidential prompts cannot stay encrypted in this format, so they are left out. Export as JSON to keep them encrypted.",
     secretExportInclude: "Keep them encrypted",
     secretExportExclude: "Leave them out",

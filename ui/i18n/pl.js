@@ -1146,7 +1146,7 @@ export default {
     editGoneMsg: "Ten prompt został usunięty podczas edycji. Zapisać tekst jako nowy prompt?",
     editGoneSaveNew: "Zapisz jako nowy",
     secretExportTitle: "Poufne prompty w tym eksporcie",
-    secretExportMsg: "Ten eksport zawiera {n} poufnych promptów. Zachowane pozostaną zaszyfrowane i do ich ponownego odczytania będzie potrzebne hasło skarbca. Pominięte nie pojawią się wcale.",
+    secretExportMsg: "Ten eksport zawiera {n} poufnych promptów. Zachowane pozostaną zaszyfrowane i tylko ten skarbiec może je ponownie odczytać. Aby przenieść je na inny komputer, użyj kopii zapasowej. Pominięte nie pojawią się wcale.",
     secretExportSkipMsg: "{n} poufnych promptów nie może pozostać zaszyfrowanych w tym formacie, więc zostaną pominięte. Wyeksportuj jako JSON, aby zachować je zaszyfrowane.",
     secretExportInclude: "Zachowaj zaszyfrowane",
     secretExportExclude: "Pomiń je",
