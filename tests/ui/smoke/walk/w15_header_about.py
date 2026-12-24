@@ -767,9 +767,12 @@ SECTION = """\
     const lastVisible = (sel) => [...document.querySelectorAll(sel)]
       .filter(e => e.getClientRects().length).pop();
     for (const [sel, what] of [['#theme-modal select', 'theme editor dropdown'],
-                               ['#theme-modal .swatch, #theme-modal .color-dot', 'theme editor colour']]) {
+                               ['#theme-modal .theme-swatch', 'theme editor colour']]) {
       const el = lastVisible(sel);
-      if (!el) continue;
+      if (!el) {
+        out.errors.push(what + ': no visible control to open');
+        continue;
+      }
       el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
       el.click();
       await sleep(250);
