@@ -83,7 +83,8 @@ fn the_wipe_repack_gives_up_within_its_budget_and_finishes_on_the_next_start() {
     let at = data.find("pub(crate) async fn delete_all_data").unwrap();
     let body = &data[at..];
     let body = &body[..body.find("\n}\n").unwrap()];
-    assert!(body.contains("mark_scrub_pending("), "an unfinished repack is remembered");
+    let owed = body.find("mark_scrub_pending(").expect("the repack is noted");
+    assert!(owed < body.find("lock(&state)").unwrap(), "the repack is owed before the first row goes");
     assert!(include_str!("../startup.rs").replace("\r\n", "\n").contains("finish_pending_scrub("), "the start-up finishes it");
 
     // Turning a prompt confidential rewrites its row; the freed plain text is scrubbed the same way.
@@ -92,8 +93,33 @@ fn the_wipe_repack_gives_up_within_its_budget_and_finishes_on_the_next_start() {
     let body = &vault[at..];
     let body = &body[..body.find("\n}\n").unwrap()];
     let secret_branch = &body[body.find("if secret {").unwrap()..];
-    assert!(secret_branch.contains("scrub_freed_pages("), "the conversion repacks the database");
-    assert!(secret_branch.contains("mark_scrub_pending("), "a busy repack is finished on the next start");
+    let repack = secret_branch.find("scrub_and_settle(").expect("the conversion repacks the database");
+    let owed = secret_branch.find("mark_scrub_pending(").expect("the repack is noted");
+    assert!(owed < secret_branch.find("std::thread::spawn").unwrap() && owed < repack, "the repack is owed before it starts");
+}
+
+#[test]
+fn a_scrub_leaves_a_debt_noted_while_it_ran_to_its_own_repack() {
+    let dir = std::env::temp_dir().join(format!("{}-test-scrub-newer-{}", brand::SLUG, std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let db = dir.join("data.db");
+    let conn = Connection::open(&db).unwrap();
+    conn.query_row("PRAGMA journal_mode=WAL", [], |_| Ok(())).unwrap();
+    conn.execute_batch("CREATE TABLE prompts(id TEXT PRIMARY KEY, data TEXT NOT NULL); BEGIN IMMEDIATE;").unwrap();
+    mark_scrub_pending(&dir);
+    let (other_db, other_dir) = (db.clone(), dir.clone());
+    let repack = std::thread::spawn(move || finish_pending_scrub_in(&other_dir, &Connection::open(&other_db).unwrap()));
+    // The repack is waiting for the write lock when the next debt is noted.
+    std::thread::sleep(std::time::Duration::from_millis(1000));
+    mark_scrub_pending(&dir);
+    conn.execute_batch("COMMIT;").unwrap();
+    assert!(repack.join().unwrap(), "the repack itself worked");
+    assert!(scrub_pending_marker(&dir).exists(), "the newer debt is still owed");
+    assert!(finish_pending_scrub_in(&dir, &conn));
+    assert!(!scrub_pending_marker(&dir).exists());
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]

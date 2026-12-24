@@ -273,6 +273,10 @@ pub(crate) async fn set_prompt_secret(app: AppHandle, state: State<'_, Db>, id: 
     };
     apply_prompt_secret(&mut store, &id, secret, &key, |st| save_prompts(&app, st))?;
     if secret {
+        // The rewritten rows leave their plain text in SQLite's free pages and the log, under
+        // the per-machine seal only. The repack is owed from here on, so a quit before it is
+        // through leaves it to the next start.
+        mark_scrub_pending(&data_dir(&app));
         // A draft written before the entry turned confidential holds its plain text.
         if let Some(mut conn) = db_conn(&app) {
             discard_editor_draft_if(&conn, |t| t == id);
@@ -282,14 +286,11 @@ pub(crate) async fn set_prompt_secret(app: AppHandle, state: State<'_, Db>, id: 
                 db_delete_versions(&conn, &id);
             }
         }
-        // The rewritten rows leave their plain text in SQLite's free pages and the log, under
-        // the per-machine seal only. The repack runs off the store lock; a busy file is finished
-        // on the next start like an unfinished wipe.
+        // The repack runs off the store lock.
         let app = app.clone();
         std::thread::spawn(move || {
-            let Some(conn) = db_conn_write(&app) else { return };
-            if !scrub_freed_pages(&conn) {
-                mark_scrub_pending(&data_dir(&app));
+            if let Some(conn) = db_conn_write(&app) {
+                scrub_and_settle(&data_dir(&app), &conn);
             }
         });
     }

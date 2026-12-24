@@ -26,8 +26,8 @@ const SCRUB_BUDGET_MS: u64 = 10_000;
 // The longest a single try may wait on the lock.
 const SCRUB_TRY_WAIT_MS: u64 = 1_000;
 
-// A wipe whose repack ran out of budget leaves this marker in the data folder; the next start
-// finishes the repack.
+// This marker in the data folder stands for a repack that is owed; the next start finishes one
+// that a quit, a crash or a busy file cut short.
 const SCRUB_PENDING_FILE: &str = "scrub.pending";
 
 // After a wipe the deleted rows still sit in SQLite's free pages and in the write-ahead log.
@@ -70,23 +70,29 @@ pub(crate) fn scrub_pending_marker(dir: &Path) -> PathBuf {
     dir.join(SCRUB_PENDING_FILE)
 }
 
-// Remembers an unfinished repack for the next start.
+// Notes a repack as owed. Written before the repack starts, each time with its own token.
 pub(crate) fn mark_scrub_pending(dir: &Path) {
-    let _ = std::fs::write(scrub_pending_marker(dir), b"1");
+    let _ = std::fs::write(scrub_pending_marker(dir), gen_id());
 }
 
-// Finishes a repack an earlier wipe could not. False when nothing was pending or it still
-// does not work (the marker stays then); the marker goes only once the scrub worked.
-pub(crate) fn finish_pending_scrub_in(dir: &Path, conn: &Connection) -> bool {
+// Repacks and, once that worked, clears the marker. A debt noted while this ran may name rows
+// the repack did not see, so its marker stays for its own repack.
+pub(crate) fn scrub_and_settle(dir: &Path, conn: &Connection) -> bool {
     let marker = scrub_pending_marker(dir);
-    if !marker.exists() {
+    let owed = std::fs::read(&marker).ok();
+    if !scrub_freed_pages(conn) {
         return false;
     }
-    if scrub_freed_pages(conn) {
+    if owed.is_some() && std::fs::read(&marker).ok() == owed {
         let _ = std::fs::remove_file(&marker);
-        return true;
     }
-    false
+    true
+}
+
+// Finishes a repack an earlier run owes. False when nothing was pending or it still does not
+// work (the marker stays then).
+pub(crate) fn finish_pending_scrub_in(dir: &Path, conn: &Connection) -> bool {
+    scrub_pending_marker(dir).exists() && scrub_and_settle(dir, conn)
 }
 
 pub(crate) fn finish_pending_scrub(app: &AppHandle) {
@@ -96,7 +102,7 @@ pub(crate) fn finish_pending_scrub(app: &AppHandle) {
     }
     if let Some(conn) = db_conn_write(app) {
         if finish_pending_scrub_in(&dir, &conn) {
-            append_crash_log("start-up: finished the database repack a data wipe had left open");
+            append_crash_log("start-up: finished the database repack an earlier run had left open");
         }
     }
 }
@@ -142,6 +148,8 @@ pub(crate) async fn delete_all_data(app: AppHandle, state: State<'_, Db>) -> Res
         }
     }
     let mut incomplete = false;
+    // Owed before the first row goes: a quit anywhere in here must not leave the old text behind.
+    mark_scrub_pending(&data_dir(&app));
     {
         let mut store = lock(&state);
         store.prompts.clear();
@@ -183,24 +191,29 @@ pub(crate) async fn delete_all_data(app: AppHandle, state: State<'_, Db>) -> Res
     // database pages and the log must not keep the old rows.
     remove_locked_backup(&data_dir(&app));
     let sweep_app = app.clone();
-    let _ = tauri::async_runtime::spawn_blocking(move || {
+    let swept = tauri::async_runtime::spawn_blocking(move || {
         sweep_all_files(&sweep_app);
         match db_conn(&sweep_app) {
-            Some(c) => (scrub_freed_pages(&c), data_wipe_rows_left(&c)),
+            Some(c) => (scrub_and_settle(&data_dir(&sweep_app), &c), data_wipe_rows_left(&c)),
             None => (false, true),
         }
     })
-    .await
-    .map(|(scrubbed, rows_left)| {
-        if !scrubbed {
-            mark_scrub_pending(&data_dir(&app));
-            append_crash_log("delete_all_data: could not repack the database, it is finished on the next start");
+    .await;
+    match swept {
+        Ok((scrubbed, rows_left)) => {
+            if !scrubbed {
+                append_crash_log("delete_all_data: could not repack the database, it is finished on the next start");
+            }
+            // A busy repack leaves the rows deleted; only rows still in a table make the wipe incomplete.
+            if rows_left {
+                incomplete = true;
+            }
         }
-        // A busy repack leaves the rows deleted; only rows still in a table make the wipe incomplete.
-        if rows_left {
+        Err(e) => {
             incomplete = true;
+            append_crash_log(&format!("delete_all_data: the clean-up did not finish: {e}"));
         }
-    });
+    }
     rearm_hotkeys(&app); // No prompts left to keep accelerators bound
     rebuild_tray(&app); // Nothing left to offer in the tray either
     if incomplete {
