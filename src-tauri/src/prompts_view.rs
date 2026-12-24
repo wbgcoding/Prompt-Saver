@@ -133,9 +133,27 @@ pub(crate) fn strip_ids_from_view(view: &mut View, ids: &[String]) {
     view.members.retain(|m| !ids.contains(m));
 }
 
+// The folder half of leaving a view: the ids come out of that view's grid folders. A folder left
+// with one member dissolves and that member gets a cell, so this runs after the ids gave up theirs.
+pub(crate) fn take_ids_out_of_view_folders(settings: &mut Settings, view_id: &str, ids: &[String]) {
+    let mut touched: Vec<String> = Vec::new();
+    for folder in settings.tile_folders.iter_mut().filter(|f| f.view_id == view_id) {
+        let had = folder.members.len();
+        folder.members.retain(|m| !ids.contains(m));
+        if folder.members.len() < had {
+            touched.push(folder.id.clone());
+        }
+    }
+    if touched.is_empty() {
+        return;
+    }
+    settle_lone_folder_members(&mut settings.views, &settings.tile_folders);
+    settings.tile_folders.retain(|f| f.members.len() >= 2 || !touched.contains(&f.id));
+}
+
 // Mutation and save core for batch_prompts' addView, removeView and moveView, free of
 // AppHandle so the rollback is unit-testable. save commits settings like save_settings does
-// and reports whether it landed; on false this restores settings.views and reports
+// and reports whether it landed; on false this restores the views and grid folders and reports
 // "save-failed", the contract batch_prompts gives its other actions. A missing view is a
 // silent no-op.
 pub(crate) fn apply_view_batch_action(
@@ -155,11 +173,13 @@ pub(crate) fn apply_view_batch_action(
                 return Ok(());
             };
             let before = settings.views.clone();
+            let before_folders = settings.tile_folders.clone();
             if action == "removeView" {
                 // Every grid size the view has had, like the source side of a move: a placement
                 // left in another size would come back when the grid is switched. No empty layout
                 // entry is created for a size that never had one.
                 strip_ids_from_view(&mut settings.views[vidx], ids);
+                take_ids_out_of_view_folders(settings, view_id, ids);
             } else {
                 let (cols, rows) = (settings.views[vidx].cols, settings.views[vidx].rows);
                 let key = grid_key(cols, rows);
@@ -178,6 +198,7 @@ pub(crate) fn apply_view_batch_action(
             }
             if !save(settings) {
                 settings.views = before;
+                settings.tile_folders = before_folders;
                 return Err("save-failed".into());
             }
             Ok(())
@@ -191,6 +212,7 @@ pub(crate) fn apply_view_batch_action(
                 return Ok(());
             };
             let before = settings.views.clone();
+            let before_folders = settings.tile_folders.clone();
             let (cols, rows) = (settings.views[to_idx].cols, settings.views[to_idx].rows);
             let key = grid_key(cols, rows);
             let layout = settings.views[to_idx].layouts.entry(key).or_default();
@@ -208,9 +230,11 @@ pub(crate) fn apply_view_batch_action(
             }
             if to_idx != from_idx {
                 strip_ids_from_view(&mut settings.views[from_idx], ids);
+                take_ids_out_of_view_folders(settings, from_view_id, ids);
             }
             if !save(settings) {
                 settings.views = before;
+                settings.tile_folders = before_folders;
                 return Err("save-failed".into());
             }
             Ok(())

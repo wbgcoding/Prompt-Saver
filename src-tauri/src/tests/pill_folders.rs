@@ -524,3 +524,13 @@ fn float_recall_queries_monitors_before_taking_the_store_lock() {
         assert!(q_at < lock_at, "{q} must run before the store lock is taken");
     }
 }
+
+#[test]
+fn a_drag_hint_tick_overtaken_by_the_drop_lights_nothing() {
+    // The poll read generation 1, then the drop bumped it to 2 and cleared the highlight.
+    let mut cur = (2, None);
+    assert_eq!(hint_change(&mut cur, 1, Some("float-a".into())), None);
+    assert_eq!(cur.1, None);
+    assert_eq!(hint_change(&mut cur, 2, Some("float-a".into())), Some(None));
+    assert_eq!(hint_change(&mut cur, 2, None), Some(Some("float-a".into())));
+}

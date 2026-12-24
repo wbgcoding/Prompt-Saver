@@ -74,20 +74,30 @@ pub(crate) struct DragHint(pub(crate) Mutex<(u64, Option<String>)>);
 pub(crate) const HINT_TICK_MS: u64 = 70;
 pub(crate) const HINT_MAX_TICKS: u32 = 700; // ~50 s guard: no drag runs longer
 
+// The highlight's next state for a caller of `generation`: the label that was lit, or None when
+// nothing is to be emitted. A caller a newer drag (or a drop) has overtaken changes nothing.
+pub(crate) fn hint_change(
+    cur: &mut (u64, Option<String>),
+    generation: u64,
+    label: Option<String>,
+) -> Option<Option<String>> {
+    if cur.0 != generation || cur.1 == label {
+        return None;
+    }
+    Some(std::mem::replace(&mut cur.1, label))
+}
+
 // Move the highlight, telling the old target to drop it. Emits only on a change.
-pub(crate) fn light_hint(app: &AppHandle, label: Option<String>) {
+pub(crate) fn light_hint(app: &AppHandle, generation: u64, label: Option<String>) {
     let Some(state) = app.try_state::<DragHint>() else { return };
     let mut cur = state.0.lock().unwrap_or_else(|e| e.into_inner());
-    if cur.1 == label {
-        return;
-    }
-    if let Some(old) = cur.1.take() {
+    let Some(old) = hint_change(&mut cur, generation, label) else { return };
+    if let Some(old) = old {
         let _ = app.emit_to(old.as_str(), "merge-hint", false);
     }
-    if let Some(new) = &label {
+    if let Some(new) = &cur.1 {
         let _ = app.emit_to(new.as_str(), "merge-hint", true);
     }
-    cur.1 = label;
 }
 
 // The pill window says when its drag starts and ends. Ending also clears the
@@ -101,7 +111,7 @@ pub(crate) async fn float_drag_hint(app: AppHandle, state: State<'_, Db>, id: St
         cur.0
     };
     if !active {
-        light_hint(&app, None);
+        light_hint(&app, generation, None);
         return Ok(());
     }
     let (on, radius) = {
@@ -126,9 +136,9 @@ pub(crate) async fn float_drag_hint(app: AppHandle, state: State<'_, Db>, id: St
                 break;
             }
             let hit = drag_hit(&handle, &id, radius).map(|(h, _, _)| hit_label(&h));
-            light_hint(&handle, hit);
+            light_hint(&handle, generation, hit);
         }
-        light_hint(&handle, None);
+        light_hint(&handle, generation, None);
     });
     Ok(())
 }
@@ -139,12 +149,13 @@ pub(crate) async fn float_drag_hint(app: AppHandle, state: State<'_, Db>, id: St
 #[tauri::command]
 pub(crate) async fn float_folder_drop(app: AppHandle, state: State<'_, Db>, id: String) -> Result<bool, String> {
     // The drag is over: whatever was lit goes dark, hit or no hit.
-    {
+    let generation = {
         let hint: State<DragHint> = app.state();
         let mut cur = hint.0.lock().unwrap_or_else(|e| e.into_inner());
         cur.0 = cur.0.wrapping_add(1);
-    }
-    light_hint(&app, None);
+        cur.0
+    };
+    light_hint(&app, generation, None);
     let (on, radius, full) = {
         let store = lock(&state);
         (

@@ -567,3 +567,61 @@ fn rebuild_view_layout_moves_a_saved_tile_off_a_cell_a_folder_now_holds() {
     assert_ne!(cell, [1, 1], "the folder's cell is not the tile's");
     assert!(!folder_cells.contains(&(cell[0], cell[1])));
 }
+
+// Two views, "home" (3x1) holding a grid folder on cell (1,0) with `members`, and an empty "work".
+fn settings_with_grid_folder(members: &[&str]) -> Settings {
+    let mut settings = Settings::default();
+    let mut home = test_view("home");
+    home.cols = 3;
+    home.rows = 1;
+    home.members = members.iter().map(|s| s.to_string()).collect();
+    let mut work = test_view("work");
+    work.cols = 3;
+    work.rows = 1;
+    settings.views = vec![home, work];
+    settings.tile_folders = vec![test_tile_folder("f", "home", [1, 0], members)];
+    settings
+}
+
+#[test]
+fn removing_a_folder_member_from_a_view_takes_it_out_of_the_folder() {
+    let ids = vec!["a".to_string()];
+    let mut settings = settings_with_grid_folder(&["a", "b", "c"]);
+    apply_view_batch_action(&mut settings, "removeView", &ids, "home", "", |_s| true).unwrap();
+    assert_eq!(settings.tile_folders[0].members, ["b", "c"]);
+
+    let mut settings = settings_with_grid_folder(&["a", "b"]);
+    apply_view_batch_action(&mut settings, "removeView", &ids, "home", "", |_s| true).unwrap();
+    assert!(settings.tile_folders.is_empty(), "a folder left with one member dissolves");
+    assert_eq!(settings.views[0].layouts[&grid_key(3, 1)].get("b"), Some(&[1, 0]));
+    assert_eq!(settings.views[0].members, ["b"]);
+}
+
+#[test]
+fn moving_a_folder_member_to_another_view_takes_it_out_of_the_folder() {
+    let ids = vec!["a".to_string()];
+    let mut settings = settings_with_grid_folder(&["a", "b"]);
+    apply_view_batch_action(&mut settings, "moveView", &ids, "work", "home", |_s| true).unwrap();
+    assert!(settings.tile_folders.is_empty());
+    assert_eq!(settings.views[0].members, ["b"]);
+    assert_eq!(settings.views[1].members, ["a"]);
+}
+
+#[test]
+fn a_failed_save_brings_the_folder_back_with_the_views() {
+    let ids = vec!["a".to_string()];
+    for action in ["removeView", "moveView"] {
+        let mut settings = settings_with_grid_folder(&["a", "b"]);
+        let target = if action == "moveView" { "work" } else { "home" };
+        let mut emptied_before_save = false;
+        let result = apply_view_batch_action(&mut settings, action, &ids, target, "home", |s| {
+            emptied_before_save = s.tile_folders.is_empty();
+            false
+        });
+        assert_eq!(result, Err("save-failed".to_string()));
+        assert!(emptied_before_save, "{action}: the save carries the dissolved folder");
+        assert_eq!(settings.tile_folders.len(), 1, "{action}");
+        assert_eq!(settings.tile_folders[0].members, ["a", "b"], "{action}");
+        assert!(settings.views[0].layouts.is_empty(), "{action}: no seated member may linger");
+    }
+}
