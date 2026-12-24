@@ -130,6 +130,7 @@ export const VE = {
                          // own late-arriving results check this before applying
   strip: [],            // filmstrip thumbnail paths
   stripCount: 0,
+  stripAsked: null,     // the filmstrip run still going
   peaks: { 0: null, 1: null },
   exporting: false,
   dirty: false,         // ops changed since the last successful export

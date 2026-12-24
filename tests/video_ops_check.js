@@ -854,6 +854,25 @@ const pending = [];
       return vm.runInContext("loadStrip()", sb);
     }).then(() => expect("a later call fills the strip and records the count", sb.VE.stripCount === 10 && sb.VE.strip.length === 1, String(sb.VE.stripCount))));
   }
+  // Opening a recording asks for the strip twice in a row; the running request covers both.
+  {
+    let calls = 0;
+    const done = [];
+    const sb = {
+      VE: { ffmpeg: true, src: "a", dur: 5000, stripCount: 0, loadGen: 1, strip: [] }, trackWidth: () => 800, THUMB_PX: 80, clamp: (v, lo, hi) => Math.min(hi, Math.max(lo, v)),
+      invoke: () => { calls++; return new Promise((resolve) => { done.push(resolve); }); }, renderStrip: () => {}, noteFfmpeg: () => {},
+    };
+    vm.createContext(sb);
+    vm.runInContext(extractBlock("loadStrip", "async function loadStrip() {"), sb);
+    const first = vm.runInContext("loadStrip()", sb);
+    vm.runInContext("loadStrip()", sb);
+    expect("a strip request already running is not repeated", calls === 1, String(calls));
+    sb.VE.loadGen = 2;
+    vm.runInContext("loadStrip()", sb);
+    expect("another recording asks for its own strip", calls === 2, String(calls));
+    done.forEach((resolve) => resolve(["p1"]));
+    pending.push(first);
+  }
   // Undoing a removal raises the floor again; redoing it lowers it again.
   {
     const sb = makeSandbox({ afterOpsChanged() {} });

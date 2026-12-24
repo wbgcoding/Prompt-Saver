@@ -329,10 +329,15 @@ export async function loadStrip() {
   const want = clamp(Math.round(trackWidth() / THUMB_PX), 8, 160);
   // Only ever ask for more, and only when it is a real step up: regenerating a
   // filmstrip is the most expensive call this window makes.
-  if (VE.stripCount && want <= VE.stripCount * 1.6) return;
+  // A run still going counts as well: two would write the same thumbnail files.
+  const asked = VE.stripAsked && VE.stripAsked.gen === VE.loadGen ? VE.stripAsked.count : 0;
+  const have = Math.max(VE.stripCount, asked);
+  if (have && want <= have * 1.6) return;
   // This call can still be in flight when the user switches source; the generation check on
   // return stops a slow filmstrip for the old video from painting over the new one's.
   const myGen = VE.loadGen;
+  const mine = { gen: myGen, count: want };
+  VE.stripAsked = mine;
   try {
     const paths = await invoke("generate_filmstrip", { path: VE.src, count: want, durationMs: Math.round(VE.dur) });
     if (VE.loadGen !== myGen) return;
@@ -344,6 +349,8 @@ export async function loadStrip() {
   } catch (err) {
     // Left at zero, so the next resize or reload asks again instead of keeping an empty strip.
     if (VE.loadGen === myGen) { VE.stripCount = 0; noteFfmpeg(err); }
+  } finally {
+    if (VE.stripAsked === mine) VE.stripAsked = null;
   }
 }
 
