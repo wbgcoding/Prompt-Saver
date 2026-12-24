@@ -60,7 +60,7 @@ async function checkGridSelectionPruned() {
     placedPrompts: (l) => sandbox.prompts.filter((p) => l[p.id]), gridMemberIds: () => [],
     buildTile: (p) => ({ dataset: { id: p.id } }), t: (k) => k, syncBannerStack() {}, pruneVideoCache() {}, pruneThumbCache() {}, redrawKbFocus() {},
     libThumbCache: {}, journalThumbCache: {}, renderViews() {}, fitAllTiles() {},
-    updateGridBatchBar: () => { bar.updates++; },
+    updateGridBatchBar: () => { bar.updates++; }, pruneChain() {},
   };
   sandbox.document.body.classList.add("grid-selecting");
   vm.createContext(sandbox);
@@ -85,7 +85,7 @@ async function checkDeletedLeavesSelection() {
   const sandbox = {
     libSelected: new Set(["a", "b", "c"]), libLastId: "a", prompts: [{ id: "a", text: "x" }],
     invoke: async () => true, errToast() {}, undoToast() {}, t: (k) => k, restoreBatchDelete() {},
-    updateBatchBar: () => { bar.updates++; },
+    updateBatchBar: () => { bar.updates++; }, pruneChain() {},
     assignLibLastId: (v) => { sandbox.libLastId = v; },
   };
   vm.createContext(sandbox);
@@ -135,7 +135,7 @@ async function checkBatchDeletePartialSearch() {
       mirrorBatch: async () => true, assignGridDirty() {}, assignLibDisplayOrder: (v) => { sandbox.libDisplayOrder = v; },
       assignLibShown() {}, assignLibItems() {}, assignLibLastId() {}, updateBatchBar() {}, libMatches: () => true,
       libraryHitsPartial: () => partial, renderLibrary: (o) => seen.renders.push(!!o?.keepPlace),
-      updateLibraryCount: (n) => seen.counts.push(n),
+      updateLibraryCount: (n) => seen.counts.push(n), pruneChain() {},
     };
     vm.createContext(sandbox);
     vm.runInContext(`${fn("libraryBatch.js", "export async function doBatch(")}\nthis.batch = doBatch;`, sandbox);

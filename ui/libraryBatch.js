@@ -3,6 +3,7 @@ import { $, LANG, adoptRestored, assignPrompts, assignSettings, errToast, gridEl
 import { allTags, tagKey, tagsOn } from "./tags.js";
 import { buildSwatches } from "./editor.js";
 import { confirmDialog } from "./dialog.js";
+import { pruneChain } from "./chain.js";
 import { fitAllTiles } from "./tiles.js";
 import { isValuePopOpen } from "./selectpop.js";
 import { renderGrid, renderViews } from "./views.js";
@@ -57,9 +58,10 @@ export function updateBatchBar() {
   });
   $("lib-batch-compare").disabled = n !== 2;
 }
-// A deleted prompt leaves the library selection, whichever route deleted it (the grid's own
+// A deleted prompt leaves the library selection and the chain, whichever route deleted it (the grid's own
 // selection is pruned by its redraw).
 export function dropFromLibSelection(ids) {
+  pruneChain(ids);
   let dropped = false;
   for (const id of ids) {
     if (libSelected.delete(id)) dropped = true;
@@ -262,6 +264,7 @@ export async function doBatch(action, extra = {}, onIds = null) {
     assignLibItems(libItems.filter((p) => !idset.has(p.id)));
     // Only the ids that were sent: a row picked while the call was pending stays selected.
     for (const id of ids) libSelected.delete(id);
+    pruneChain(ids);
     if (idset.has(libLastId)) assignLibLastId(null);
     // An emptied list needs its hint; otherwise only the counts above it are stale.
     if (!libDisplayOrder.length) renderLibrary();

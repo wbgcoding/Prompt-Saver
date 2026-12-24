@@ -197,6 +197,22 @@ export function removeChainStep(i) {
   focusChainStep(i);
 }
 
+// Drops every step whose prompt no longer exists, so a deleted text is not copied along.
+// A locked vault hides its prompts without deleting them, so a confidential step only goes
+// when its id is named in `gone`.
+export function pruneChain(gone = []) {
+  if (!chainSel.length) return;
+  const known = new Set(prompts.map((p) => p.id));
+  const left = chainSel.filter((id) => !gone.includes(id) && (known.has(id) || chainSecret.has(id)));
+  if (left.length === chainSel.length) return;
+  for (const id of chainSel) {
+    if (!left.includes(id)) { chainTexts.delete(id); chainRaw.delete(id); chainSecret.delete(id); }
+  }
+  chainSel.splice(0, chainSel.length, ...left);
+  refreshChainUi();
+  pushChainClipboard();
+}
+
 // The overview is rebuilt on every change, so a keyboard action puts focus back on the row
 // now at the given position (the next step after a removal, the moved step after a reorder).
 function focusChainStep(i) {
