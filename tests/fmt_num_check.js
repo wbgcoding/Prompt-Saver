@@ -29,6 +29,9 @@ async function main() {
   expect("fmtBytes 1000 KB is MB", fmtBytes(1000 * 1024, "en"), "1.0 MB");
   expect("fmtBytes whole MB keeps one decimal", fmtBytes(2 * 1024 * 1024, "de"), "2,0 MB");
   expect("fmtBytes pl", fmtBytes(600000000, "pl"), "572,2 MB");
+  expect("fmtBytes fr writes octets", fmtBytes(600000000, "fr"), "572,2 Mo");
+  expect("fmtBytes fr below 1 KB", fmtBytes(512, "fr"), "512 o");
+  expect("fmtSizeCompact fr", fmtSizeCompact(300 * 1024, "fr"), "300 Ko");
   expect("fmtBytes ja", fmtBytes(600000000, "ja"), "572.2 MB");
 
   expect("fmtSizeCompact KB de", fmtSizeCompact(300 * 1024, "de"), "300 KB");

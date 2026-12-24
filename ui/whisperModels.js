@@ -7,6 +7,7 @@
 import { $, assignSettings, errText, errToast, flagState, invoke, LANG, listen, settings, t, toast } from "./core.js";
 import { APP_NAME } from "./brand.js";
 import { confirmDialog } from "./dialog.js";
+import { sizeUnit } from "./floatShared.js";
 import { renderExpert } from "./expertMenu.js";
 import { flagRow } from "./expertMenuRows.js";
 import { persistUiText } from "./expertMenuRegistry.js";
@@ -35,7 +36,7 @@ const POLL_MS = 2000;
 
 // Sizes read in decimal units, like the catalog labels ("574 MB", "1.6 GB"), so the numbers agree.
 const decimalText = (value, digits) => new Intl.NumberFormat(LANG, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
-const mb = (bytes) => (bytes >= 1e9 ? decimalText(bytes / 1e9, 1) + " GB" : decimalText(Math.round(bytes / 1e6), 0) + " MB");
+const mb = (bytes) => (bytes >= 1e9 ? `${decimalText(bytes / 1e9, 1)} ${sizeUnit("GB", LANG)}` : `${decimalText(Math.round(bytes / 1e6), 0)} ${sizeUnit("MB", LANG)}`);
 // Graphics memory is counted the way Windows shows it (1 GB = 1024 MB).
 const GIB = 1024 ** 3;
 const gb = (bytes) => decimalText(bytes / GIB, 1);
