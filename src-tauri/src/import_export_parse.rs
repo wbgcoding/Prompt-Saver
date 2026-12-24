@@ -266,7 +266,9 @@ pub(crate) fn parse_csv_data(content: &str) -> ImportData {
             if row.is_empty() || row[0].trim().is_empty() {
                 continue;
             }
-            match row[0].trim() {
+            // A legacy block row has two cells; a prompt that merely carries such a name has more.
+            let legacy = if row.len() == 2 { row[0].trim() } else { "" };
+            match legacy {
                 "@settings" => {
                     if let Some(s) = row.get(1) {
                         parse_settings_lines(s, &mut data);

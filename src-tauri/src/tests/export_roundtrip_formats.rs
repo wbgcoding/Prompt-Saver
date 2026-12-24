@@ -362,6 +362,26 @@ fn old_export_with_settings_imports_prompts_only() {
 }
 
 #[test]
+fn csv_roundtrip_keeps_a_prompt_named_like_a_legacy_block() {
+    let mut prompts = sample_prompts();
+    prompts[0].name = "@settings".into();
+    prompts[1].name = "@views".into();
+    let data = parse_csv_data(&to_csv(&prompts));
+    let names: Vec<&str> = data.prompts.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(names, ["@settings", "@views"]);
+    assert!(data.view_defs.is_empty());
+}
+
+#[test]
+fn old_csv_settings_and_views_rows_are_still_no_prompts() {
+    let data = parse_csv_data("name;text\r\n\"'@settings\";\"language=de\"\r\n@views;Work\r\n@settings;theme=dark\r\nOld;Some text");
+    let names: Vec<&str> = data.prompts.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(names, ["Old"]);
+    assert_eq!(data.language.as_deref(), Some("de"));
+    assert_eq!(data.view_defs, ["Work"]);
+}
+
+#[test]
 fn old_exports_without_style_still_parse() {
     let txt = "### Old\nSome text\n@color #123456";
     let data = parse_txt(txt);
