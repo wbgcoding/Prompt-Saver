@@ -30,7 +30,9 @@ TAG = re.compile(r"<[^>]+>")
 # than static markup. Each one is scoped to the enclosing block: from its own
 # creation line to wherever the brace depth first drops below where it started,
 # i.e. the rest of the function/arrow body it was created in.
-CREATE_BTN = re.compile(r'(?:const|let|var)\s+(\w+)\s*=\s*document\.createElement\("button"\)')
+CREATE_BTN = re.compile(r'(?:const|let|var)\s+(\w+)\s*=\s*document\.createElement\("(button|span)"\)')
+# A span becomes a button through one of these helpers.
+KEYABLE = r"\b(?:makeKeyboardActivatable|libIconKeyable)\(\s*"
 
 
 def attr(attrs, name):
@@ -129,8 +131,10 @@ def dynamic_button_findings():
             m = CREATE_BTN.match(l.strip())
             if not m:
                 continue
-            var = m.group(1)
+            var, tag = m.groups()
             scope = "\n".join(enclosing_block(lines, i))
+            if tag == "span" and not re.search(rf"{KEYABLE}{re.escape(var)}\s*\)", scope):
+                continue
             named = (
                 re.search(rf"\b{re.escape(var)}\.title\s*=", scope)
                 or re.search(rf'\b{re.escape(var)}\.setAttribute\(\s*["\']aria-label["\']', scope)
@@ -141,7 +145,7 @@ def dynamic_button_findings():
                 # its caller (e.g. mkBtn(svg) in media.js), out of this check's reach.
                 or re.search(rf"return\s+{re.escape(var)}\s*;", scope)
             )
-            icon_only = re.search(rf"\b{re.escape(var)}\.innerHTML\s*=", scope)
+            icon_only = re.search(rf"\b{re.escape(var)}\.innerHTML\s*=|\bputIcon\(\s*{re.escape(var)}\s*,", scope)
             if icon_only and not named:
                 bad.append(f"{js.name}:{i + 1}: button '{var}' gets only an icon and is never given a title or aria-label")
     return bad

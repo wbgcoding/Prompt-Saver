@@ -104,6 +104,7 @@ export function journalRow(p, meta, onClick) {
   row.addEventListener("click", onClick);
   const edit = document.createElement("span");
   edit.className = "icon-btn lib-edit row-acts";
+  edit.setAttribute("aria-label", t("edit"));
   putIcon(edit, ICON_EDIT);
   edit.addEventListener("pointerdown", (e) => e.stopPropagation());
   edit.addEventListener("click", (e) => { e.stopPropagation(); editPrompt(p.id); });
