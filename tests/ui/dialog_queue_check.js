@@ -8,6 +8,7 @@ const path = require("path");
 const vm = require("vm");
 
 const src = fs.readFileSync(path.join(__dirname, "..", "..", "ui", "dialog.js"), "utf8")
+  .replace(/^import .*$/gm, "")
   .replace(/^export (function|const|async function) /gm, "$1 ")
   + "\n;globalThis.__api = { confirmDialog, dismissConfirm, infoDialog, initDialogs };";
 
@@ -31,7 +32,7 @@ function makeEl(id) {
 }
 const els = {};
 const doc = { activeElement: null, getElementById: (id) => (els[id] ||= makeEl(id)) };
-const sandbox = { document: doc, setTimeout, clearTimeout, console, Promise, navigator: {} };
+const sandbox = { revealPassword() {}, document: doc, setTimeout, clearTimeout, console, Promise, navigator: {} };
 vm.createContext(sandbox);
 vm.runInContext(src, sandbox);
 const { confirmDialog, dismissConfirm, initDialogs } = sandbox.__api;
