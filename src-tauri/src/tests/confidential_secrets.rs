@@ -68,6 +68,24 @@ fn reveal_secret_text_decrypts_a_confidential_prompt_and_its_variants_when_unloc
     assert_eq!(variants, vec!["entry two".to_string(), "entry three".to_string()]);
 }
 
+// A restored version goes back to the window with nothing left sealed.
+#[test]
+fn a_restored_confidential_prompt_comes_back_with_notes_and_caption_opened() {
+    let (key, other) = ([7u8; 32], [9u8; 32]);
+    let mut p = test_prompt("a");
+    p.secret = true;
+    p.text = secret_encrypt("main entry", &key);
+    p.variants = vec![secret_encrypt("entry two", &key)];
+    p.notes = secret_encrypt("private note", &key);
+    p.caption = secret_encrypt("tile caption", &other);
+    let copy = opened_copy(&p, Some(&key));
+    assert_eq!((copy.text.as_str(), copy.variants[0].as_str(), copy.notes.as_str()), ("main entry", "entry two", "private note"));
+    assert!(copy.caption.is_empty(), "a value this key cannot open is never handed out sealed");
+
+    p.secret = false;
+    assert_eq!(opened_copy(&p, Some(&key)).notes, p.notes, "a plain entry is handed back as stored");
+}
+
 #[test]
 fn vault_first_setup_failed_save_leaves_no_salt_or_verifier() {
     let mut settings = Settings::default();

@@ -111,17 +111,7 @@ pub(crate) async fn restore_version(app: AppHandle, state: State<'_, Db>, versio
             // What the stored entry holds (sealed for a confidential one) is what the
             // windows are told; only the caller of this command gets the opened copy.
             let stored = p.clone();
-            let mut clone = p.clone();
-            // The editor shows and re-saves plain text: the stored prompt keeps its
-            // ciphertext, the copy handed back is opened with the same key.
-            if p.secret {
-                if let Some(key) = secret_key.as_deref() {
-                    // Both values were sealed with this key a moment ago, so they open; the
-                    // fallback only keeps the type honest.
-                    clone.text = reveal_if_sealed(&clone.text, key).unwrap_or_else(|_| clone.text.clone());
-                    clone.variants = clone.variants.iter().map(|v| reveal_if_sealed(v, key).unwrap_or_else(|_| v.clone())).collect();
-                }
-            }
+            let clone = opened_copy(&stored, secret_key.as_deref());
             // A failed save rolls the live entry back, as in update_prompt, or the UI shows a restored
             // prompt that reverts on the next launch.
             if !save_prompts(&app, &store) {
@@ -148,6 +138,24 @@ pub(crate) async fn restore_version(app: AppHandle, state: State<'_, Db>, versio
         rebuild_tray(&app);
     }
     Ok(restored.map(|(opened, _)| window_prompt(opened)))
+}
+
+// The copy of a restored prompt its caller gets: the editor and the tiles show and re-save plain
+// text, so everything a confidential entry keeps sealed is opened. The stored prompt keeps its
+// ciphertext.
+pub(crate) fn opened_copy(stored: &Prompt, key: Option<&[u8; 32]>) -> Prompt {
+    let mut copy = stored.clone();
+    let Some(key) = key.filter(|_| stored.secret) else {
+        return copy;
+    };
+    // Text and variants were sealed with this key a moment ago, so they open; the fallback only
+    // keeps the type honest. Notes or a caption this key does not open stay blank, never
+    // ciphertext: a save keeps the stored value of a field it cannot open.
+    copy.text = reveal_if_sealed(&stored.text, key).unwrap_or_else(|_| stored.text.clone());
+    copy.variants = stored.variants.iter().map(|v| reveal_if_sealed(v, key).unwrap_or_else(|_| v.clone())).collect();
+    copy.notes = open_aux(&stored.notes, key).unwrap_or_default();
+    copy.caption = open_aux(&stored.caption, key).unwrap_or_default();
+    copy
 }
 
 // The prompt "restore as new" builds from a version snapshot. Name and text/variants come
