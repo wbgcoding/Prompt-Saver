@@ -725,7 +725,7 @@ window.addEventListener("mouseup", async (e) => {
     pickHere();
     return;
   }
-  if (!start || busy) return;
+  if (e.button !== 0 || !start || busy) return;
   const s = start;
   start = null;
   const x = Math.min(s.x, e.clientX);
