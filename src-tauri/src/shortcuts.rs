@@ -452,6 +452,9 @@ fn rearm_hotkeys_once(app: &AppHandle) -> bool {
     };
     if hotkey_capture_active() {
         unregister_everything(app);
+        // Nothing was tried, so nothing was refused: the answer of an earlier pass must not stand
+        // in for this one. The pass after the capture tells.
+        VOICE_HOTKEY_OK.store(true, std::sync::atomic::Ordering::Relaxed);
         return true;
     }
     let gs = app.global_shortcut();

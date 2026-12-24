@@ -367,6 +367,7 @@ fn a_rearm_leaves_the_hotkeys_off_while_a_field_is_capturing() {
     let skip = body.find("if hotkey_capture_active() {").expect("rearm checks the capture state");
     let unreg = body.find("gs.unregister_all()").expect("unregister");
     assert!(skip < unreg, "the check comes before anything is registered");
+    assert!(body[skip..unreg].contains("VOICE_HOTKEY_OK.store(true"), "a skipped pass leaves no older refusal standing");
     assert!(body.matches("hotkey_capture_active()").count() >= 2, "and again after registering, for a capture that began meanwhile");
     let cmd = &src[src.find("fn set_hotkey_capture(").unwrap()..];
     assert!(cmd.starts_with("fn set_hotkey_capture(app: AppHandle, active: bool) -> Result<(), String> {\n    CAPTURE_ACTIVE.store(active"));
