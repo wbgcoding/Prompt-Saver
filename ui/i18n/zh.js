@@ -332,7 +332,7 @@ export default {
     flagWhisperGpu: "使用显卡",
     flagWhisperPreload: "应用启动时加载模型",
     flagVoiceHotkey: "全局语音输入快捷键",
-    tipVoice: "通过 Microsoft 的在线语音识别将语音转换为文本：只有在你同意后，说话时的音频才会发送给 Microsoft。在输入栏和编辑器中添加一个麦克风按钮。",
+    tipVoice: "将语音转换为文本。使用 Whisper 时，音频留在此电脑上；使用 Windows（在线）时，说话时的音频会发送给 Microsoft，且只有在你同意之后。在输入栏和编辑器中添加一个麦克风按钮。",
     tipVoiceInterim: "在你说话时显示识别出的文本，一旦句子确定即替换它。",
     tipVoicePunct: "将“逗号”或“换行”等口语单词转换为标点符号和换行符。在单词前说“字面”可将其原样输入。",
     tipVoiceAutoCaps: "在语音输入刚刚插入的句号、问号、感叹号或分段符后，立即将下一个单词首字母大写。",

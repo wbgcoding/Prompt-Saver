@@ -332,7 +332,7 @@ export default {
     flagWhisperGpu: "Grafische kaart gebruiken",
     flagWhisperPreload: "Model laden bij het starten van de app",
     flagVoiceHotkey: "Globale sneltoets voor spraakinvoer",
-    tipVoice: "Zet spraak om in tekst met de online spraakherkenning van Microsoft: terwijl je spreekt gaat je audio naar Microsoft, en pas nadat je toestemming geeft. Voegt een microfoonknop toe aan de invoerbalk en de editor.",
+    tipVoice: "Zet spraak om in tekst. Met Whisper blijft het geluid op deze pc; met Windows (online) gaat het naar Microsoft terwijl je spreekt, en pas nadat je toestemming geeft. Voegt een microfoonknop toe aan de invoerbalk en de editor.",
     tipVoiceInterim: "Toont de herkende tekst terwijl je spreekt en vervangt deze zodra de zin definitief is.",
     tipVoicePunct: "Zet gesproken woorden zoals “komma” of “nieuwe regel” om in interpunctie en regeleindes. Zeg “letterlijk” vóór een woord om het precies zo te typen.",
     tipVoiceAutoCaps: "Zet het volgende woord met een hoofdletter direct na een punt, vraagteken, uitroepteken of alinea-einde dat zojuist door spraakinvoer is ingevoegd.",

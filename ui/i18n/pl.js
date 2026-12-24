@@ -332,7 +332,7 @@ export default {
     flagWhisperGpu: "Używaj karty graficznej",
     flagWhisperPreload: "Wczytaj model przy starcie aplikacji",
     flagVoiceHotkey: "Globalny skrót klawiszowy wprowadzania głosowego",
-    tipVoice: "Zamienia mowę na tekst za pomocą rozpoznawania mowy online firmy Microsoft: podczas mówienia dźwięk trafia do Microsoftu, i to dopiero po wyrażeniu przez ciebie zgody. Dodaje przycisk mikrofonu do paska wprowadzania i edytora.",
+    tipVoice: "Zamienia mowę na tekst. Z Whisperem dźwięk zostaje na tym komputerze; z Windows (online) podczas mówienia trafia do Microsoftu, i to dopiero po wyrażeniu przez ciebie zgody. Dodaje przycisk mikrofonu do paska wprowadzania i edytora.",
     tipVoiceInterim: "Pokazuje rozpoznany tekst w trakcie mówienia, zastępując go po ostatecznym rozpoznaniu zdania.",
     tipVoicePunct: "Zamienia wypowiedziane słowa, takie jak „przecinek” lub „nowa linia”, na znaki interpunkcyjne i podziały wierszy. Powiedz „dosłownie” przed słowem, aby wpisać je bez zmian.",
     tipVoiceAutoCaps: "Zaczyna od wielkiej litery następne słowo zaraz po kropce, znaku zapytania, wykrzykniku lub podziale akapitu, które wprowadzanie głosowe właśnie wstawiło.",

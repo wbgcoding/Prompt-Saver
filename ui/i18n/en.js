@@ -310,7 +310,7 @@ export default {
     flagWhisperGpu: "Use graphics card",
     flagWhisperPreload: "Load model at app start",
     flagVoiceHotkey: "Global voice input hotkey",
-    tipVoice: "Turns speech into text through Microsoft's online speech recognition, so your audio goes to Microsoft while you speak, and only after you agree. Adds a microphone button to the input bar and the editor.",
+    tipVoice: "Turns speech into text. With Whisper the audio stays on this PC; with Windows (online) it goes to Microsoft while you speak, and only after you agree. Adds a microphone button to the input bar and the editor.",
     tipVoiceInterim: "Shows the recognized text as you speak, replacing it once the sentence is final.",
     tipVoicePunct: "Turns spoken words like “comma” or “new line” into punctuation and line breaks. Say “literal” before a word to type it as is.",
     tipVoiceAutoCaps: "Capitalizes the next word right after a period, question mark, exclamation mark or paragraph break that voice input itself just inserted.",

@@ -332,7 +332,7 @@ export default {
     flagWhisperGpu: "Usar tarjeta gráfica",
     flagWhisperPreload: "Cargar el modelo al iniciar la app",
     flagVoiceHotkey: "Atajo global de entrada de voz",
-    tipVoice: "Convierte voz a texto con el reconocimiento de voz en línea de Microsoft: mientras hablas, tu audio se envía a Microsoft, y solo después de que lo aceptes. Añade un botón de micrófono a la barra de entrada y al editor.",
+    tipVoice: "Convierte voz a texto. Con Whisper el audio se queda en este PC; con Windows (en línea) se envía a Microsoft mientras hablas, y solo después de que lo aceptes. Añade un botón de micrófono a la barra de entrada y al editor.",
     tipVoiceInterim: "Muestra el texto reconocido mientras hablas, reemplazándolo una vez que la oración es definitiva.",
     tipVoicePunct: "Convierte palabras habladas como «coma» o «nueva línea» en puntuación y saltos de línea. Di «literal» antes de una palabra para escribirla tal cual.",
     tipVoiceAutoCaps: "Escribe con mayúscula la siguiente palabra justo después de un punto, signo de interrogación, exclamación o salto de párrafo que la propia entrada de voz acaba de insertar.",

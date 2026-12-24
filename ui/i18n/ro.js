@@ -332,7 +332,7 @@ export default {
     flagWhisperGpu: "Folosește placa video",
     flagWhisperPreload: "Încarcă modelul la pornirea aplicației",
     flagVoiceHotkey: "Scurtătură globală pentru introducerea vocală",
-    tipVoice: "Transformă vorbirea în text prin recunoașterea vocală online de la Microsoft, astfel că sunetul ajunge la Microsoft cât timp vorbești, dar numai după ce îți dai acordul. Adaugă un buton pentru microfon în bara de introducere și în editor.",
+    tipVoice: "Transformă vorbirea în text. Cu Whisper, sunetul rămâne pe acest PC; cu Windows (online) ajunge la Microsoft cât timp vorbești, dar numai după ce îți dai acordul. Adaugă un buton pentru microfon în bara de introducere și în editor.",
     tipVoiceInterim: "Afișează textul recunoscut în timp ce vorbești, înlocuindu-l odată ce propoziția este finalizată.",
     tipVoicePunct: "Transformă cuvintele rostite precum „virgulă” sau „rând nou” în punctuație și întreruperi de rând. Spune „literal” înaintea unui cuvânt pentru a-l scrie exact așa.",
     tipVoiceAutoCaps: "Scrie cu majusculă următorul cuvânt imediat după un punct, semn de întrebare, semn de exclamare sau pauză de paragraf pe care însăși introducerea vocală tocmai le-a inserat.",

@@ -310,7 +310,7 @@ export default {
     flagWhisperGpu: "Grafikkarte nutzen",
     flagWhisperPreload: "Modell beim App-Start laden",
     flagVoiceHotkey: "Globales Tastenkürzel für die Spracheingabe",
-    tipVoice: "Wandelt Sprache über die Online-Spracherkennung von Microsoft in Text um; deine Sprachaufnahme geht während der Spracheingabe an Microsoft, und zwar erst nach deiner Zustimmung. Fügt einen Mikrofon-Button in der Eingabeleiste und im Editor hinzu.",
+    tipVoice: "Wandelt Sprache in Text um. Mit Whisper bleibt die Aufnahme auf diesem PC; mit Windows (online) geht sie während der Spracheingabe an Microsoft, und zwar erst nach deiner Zustimmung. Fügt einen Mikrofon-Button in der Eingabeleiste und im Editor hinzu.",
     tipVoiceInterim: "Zeigt den erkannten Text schon beim Sprechen und ersetzt ihn, sobald der Satz feststeht.",
     tipVoicePunct: "Wandelt gesprochene Wörter wie „Komma“ oder „neue Zeile“ in Satzzeichen und Zeilenumbrüche um. Sag „wörtlich“ vor einem Wort, um es unverändert zu schreiben.",
     tipVoiceAutoCaps: "Schreibt das nächste Wort groß, wenn die Spracheingabe gerade selbst einen Punkt, ein Frage- oder Ausrufezeichen oder einen Absatz gesetzt hat.",

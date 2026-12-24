@@ -309,7 +309,7 @@ export default {
     flagWhisperGpu: "Utiliser la carte graphique",
     flagWhisperPreload: "Charger le modèle au démarrage de l'app",
     flagVoiceHotkey: "Raccourci clavier global de saisie vocale",
-    tipVoice: "Transforme la parole en texte via la reconnaissance vocale en ligne de Microsoft : votre audio est donc envoyé à Microsoft pendant que vous parlez, et seulement après votre accord. Ajoute un bouton microphone à la barre de saisie et à l'éditeur.",
+    tipVoice: "Transforme la parole en texte. Avec Whisper, l'audio reste sur ce PC ; avec Windows (en ligne), il est envoyé à Microsoft pendant que vous parlez, et seulement après votre accord. Ajoute un bouton microphone à la barre de saisie et à l'éditeur.",
     tipVoiceInterim: "Affiche le texte reconnu pendant que vous parlez, puis le remplace une fois la phrase terminée.",
     tipVoicePunct: "Transforme les mots prononcés comme « virgule » ou « nouvelle ligne » en ponctuation et en sauts de ligne. Dites « littéralement » avant un mot pour le saisir tel quel.",
     tipVoiceAutoCaps: "Met en majuscule le mot suivant juste après un point, un point d'interrogation, un point d'exclamation ou un saut de paragraphe que la saisie vocale vient d'insérer.",

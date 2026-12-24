@@ -332,7 +332,7 @@ export default {
     flagWhisperGpu: "Ekran kartını kullan",
     flagWhisperPreload: "Uygulama açılırken modeli yükle",
     flagVoiceHotkey: "Genel sesle giriş kısayol tuşu",
-    tipVoice: "Konuşmayı Microsoft'un çevrimiçi konuşma tanıma hizmetiyle metne dönüştürür: konuşurken sesiniz Microsoft'a gider, ancak yalnızca siz onay verdikten sonra. Giriş çubuğuna ve düzenleyiciye bir mikrofon düğmesi ekler.",
+    tipVoice: "Konuşmayı metne dönüştürür. Whisper ile ses bu bilgisayarda kalır; Windows (çevrimiçi) ile siz konuşurken Microsoft'a gider, ancak yalnızca siz onay verdikten sonra. Giriş çubuğuna ve düzenleyiciye bir mikrofon düğmesi ekler.",
     tipVoiceInterim: "Konuştuğunuz sırada tanınan metni gösterir; cümle kesinleştiğinde bu metni kesin sonuçla değiştirir.",
     tipVoicePunct: "Konuşulan “virgül” veya “yeni satır” gibi kelimeleri noktalama işaretlerine ve satır sonlarına dönüştürür. Bir kelimeyi olduğu gibi yazmak için önce “harfi harfine” deyin.",
     tipVoiceAutoCaps: "Sesle girişin az önce eklediği nokta, soru işareti, ünlem işareti veya paragraf sonundan sonraki kelimenin ilk harfini büyük yapar.",
