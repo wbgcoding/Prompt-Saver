@@ -57,7 +57,7 @@ export const HELP_DE = [
       "Eine portable Kopie beendet sich beim Schließen immer, statt im Hintergrund weiterzulaufen.",
     ],
     whatHappens:
-      "Jede Änderung gilt sofort, ohne Speichern-Button. „Automatisch“ als Sprache folgt Windows und fällt auf Englisch zurück. Zurücksetzen stellt jede Einstellung auf die Vorgabe zurück und behält die Kacheln; Löschen entfernt alle Daten und fragt vorher nach.",
+      "Jede Änderung gilt sofort, ohne Speichern-Button. „Automatisch“ als Sprache folgt Windows und fällt auf Englisch zurück. Zurücksetzen stellt jede Einstellung auf die Vorgabe zurück und behält die Kacheln; „Alle Daten löschen“ entfernt Prompts, Verlauf und Papierkorb und fragt vorher nach; die Einstellungen bleiben.",
     settings: [],
   },
   {
@@ -108,7 +108,7 @@ export const HELP_DE = [
     title: "Der Editor",
     whatItIs: "Der Editor ist im Kern ein einfaches Textfeld; einige Funktionen wie Markdown-Vorschau und private Notizen verleihen ihm Struktur und Versionen.",
     howTo: [
-      "Editor einer Kachel öffnen: Doppelklick auf die Kachel oder Bearbeiten in ihrem Menü.",
+      "Editor einer Kachel öffnen: zweimal schnell mit rechts auf die Kachel klicken oder Bearbeiten in ihrem Menü.",
       "Markdown-Vorschau, Syntax-Hervorhebung, Versionen oder private Notizen im Expertenmenü anpassen.",
     ],
     whatHappens:
@@ -217,12 +217,12 @@ export const HELP_DE = [
       "Im Editor einer Kachel „Rotation“ über dem Textbereich einschalten.",
       "Die Liste der Rotationstexte ersetzt dann das normale Textfeld.",
       "Mit „+ Rotationstext“ weitere Rotationstexte hinzufügen; Symbole daneben sortieren um oder entfernen sie.",
-      "Reihenfolge (der Reihe nach) oder Mischen (zufällig, ohne Wiederholung) wählen.",
+      "„Der Reihe nach“ oder „Zufällig“ (ohne Wiederholung, bis alle Texte dran waren) wählen.",
       "Die Kachel wie gewohnt kopieren: sie liefert immer den nächsten Eintrag, ohne zu fragen, welchen.",
     ],
     whatHappens:
-      "Ein Badge wie „2/5“ zählt auf einer Raster-Kachel, einem Schwebeknopf und einem Mitglied eines Desktop-Ordners hoch. Im Reihenfolge-Modus zeigt es die Position, im Misch-Modus die Ziehungen im aktuellen Durchlauf und beginnt wieder bei 1, sobald jeder Text einmal drankam. Der Zählerstand übersteht Neustarts und vollständige Sicherungen. Mit „Beim Einfügen rotieren“ wechselt eine Kachel auch bei jedem echten Einfügen zum nächsten Text, nicht nur beim Kopieren.",
-    settings: ["Rotation, Standard Reihenfolge oder Mischen, Badge, maximale Rotationstexte, beim Einfügen rotieren: Expertenmenü → Funktionen → Rotation. Der Schalter pro Kachel steht im Editor unter „Erweiterte Optionen“."],
+      "Ein Badge wie „2/5“ zählt auf einer Raster-Kachel, einem Schwebeknopf und einem Mitglied eines Desktop-Ordners hoch. Im Reihenfolge-Modus zeigt es die Position, im Zufallsmodus die Ziehungen im aktuellen Durchlauf und beginnt wieder bei 1, sobald jeder Text einmal drankam. Der Zählerstand übersteht Neustarts und vollständige Sicherungen. Mit „Beim Einfügen rotieren“ wechselt eine Kachel auch bei jedem echten Einfügen zum nächsten Text, nicht nur beim Kopieren.",
+    settings: ["Rotation, Standard „Der Reihe nach“ oder „Zufällig“, Badge, maximale Rotationstexte, beim Einfügen rotieren: Expertenmenü → Funktionen → Rotation. Der Schalter pro Kachel steht im Editor unter „Erweiterte Optionen“."],
   },
   {
     section: "features",
@@ -491,7 +491,7 @@ export const HELP_DE = [
       "Design-Editor: Expertenmenü → Aussehen → Visuell",
       "Milchige Dialoge, versteckte Scrollbalken: Expertenmenü → Aussehen → Visuell",
     ],
-    tip: "Ausgeschaltete benutzerdefinierte Designs entfernen auch den Eintrag „Eigenes Design…“ aus der Design-Auswahl.",
+    tip: "Ist „Eigene Designs“ ausgeschaltet, verschwindet auch der Eintrag „Eigenes Design…“ aus der Design-Auswahl.",
   },
   {
     section: "appearance",
@@ -499,7 +499,7 @@ export const HELP_DE = [
     whatItIs: "Der Design-Editor ändert Akzentfarbe und Hintergrund eines beliebigen integrierten Designs und speichert das Ergebnis als neues Design.",
     howTo: [
       "Den Design-Editor öffnen: Expertenmenü → Aussehen → Visuell.",
-      "Benutzerdefinierte Designs müssen an sein.",
+      "„Eigene Designs“ muss an sein.",
       "Ein Basis-Design wählen, Akzent und Hintergrund ändern und unter neuem Namen speichern.",
     ],
     whatHappens: "Ein benutzerdefiniertes Design erscheint im regulären Design-Auswahl neben den integrierten; sein Löschen betrifft nicht das Design, auf dem es basierte.",
@@ -616,9 +616,9 @@ export const HELP_DE = [
       "Bei Bedarf Unschärfe für Medien im Expertenmenü aktivieren.",
     ],
     whatHappens:
-      "Der Ausschluss von Bildschirmaufnahmen macht das Fenster für Screenshot- und Aufnahme-Apps unsichtbar, auch für die eigenen. Bleibt eine Aufnahme also leer, zuerst diese Einstellung prüfen. Ein einzelner Prompt kann außerdem als vertraulich markiert werden; siehe „Vertrauliche Prompts“.",
+      "Ist „Screenshots von {app} erlauben“ ausgeschaltet, ist das Fenster für Screenshot- und Aufnahme-Apps unsichtbar, auch für die eigenen. Bleibt eine Aufnahme also leer, zuerst diesen Schalter prüfen. Ein einzelner Prompt kann außerdem als vertraulich markiert werden; siehe „Vertrauliche Prompts“.",
     settings: [
-      "Von Bildschirmaufnahmen ausschließen, Medien unscharf machen: Expertenmenü → System & Daten → Datenschutz",
+      "Screenshots von {app} erlauben, Medien unscharf machen: Expertenmenü → System & Daten → Datenschutz",
       "Einen Prompt als vertraulich markieren, Sperr-Zeit des Tresors: Expertenmenü → System & Daten → Datenschutz",
     ],
   },

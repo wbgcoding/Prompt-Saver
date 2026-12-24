@@ -57,7 +57,7 @@ export const HELP_EN = [
       "A portable copy always quits when closed instead of going to the background.",
     ],
     whatHappens:
-      "Every change applies at once, with no save button. \"Automatic\" as the language follows Windows and falls back to English. Reset puts every setting back to its default and keeps the tiles; Delete removes all data and asks first.",
+      "Every change applies at once, with no save button. \"Automatic\" as the language follows Windows and falls back to English. Reset puts every setting back to its default and keeps the tiles; Delete all data removes prompts, history and trash and asks first; settings stay.",
     settings: [],
   },
   {
@@ -108,7 +108,7 @@ export const HELP_EN = [
     title: "The editor",
     whatItIs: "The editor is a plain text box at heart; a few features such as Markdown preview and private notes add structure and versions to it.",
     howTo: [
-      "Open a tile's editor: double-click the tile, or Edit from its menu.",
+      "Open a tile's editor: right-click the tile twice quickly, or Edit from its menu.",
       "Adjust Markdown preview, syntax highlighting, versions, or private notes in the expert menu.",
     ],
     whatHappens:
@@ -216,12 +216,12 @@ export const HELP_EN = [
       "In a tile's editor, turn on \"Rotation\" above the text area.",
       "The list of rotation texts then replaces the plain text field.",
       "Add more rotation texts with \"+ Rotation text\"; icons beside each one reorder or remove it.",
-      "Choose order (sequential) or shuffle (random, no repeats until every rotation text is used).",
+      "Choose \"In order\" or \"Random\" (no repeats until every rotation text is used).",
       "Copy the tile as normal: it always serves the next rotation text, never asks which one.",
     ],
     whatHappens:
-      "A badge like \"2/5\" counts up on a grid tile, a floating button and a desktop folder member. In order mode it shows the position; in shuffle mode it counts draws in the current round and restarts at 1 once every text was used. The count survives restarts and full backups. With \"Rotate on paste\", a tile also moves on at every real paste, not only on copy.",
-    settings: ["Rotation, default order or shuffle, badge, maximum rotation texts, rotate on paste: Expert menu → Features → Rotation. The per-tile switch itself is in the editor under Advanced options."],
+      "A badge like \"2/5\" counts up on a grid tile, a floating button and a desktop folder member. In order mode it shows the position; in random mode it counts draws in the current round and restarts at 1 once every text was used. The count survives restarts and full backups. With \"Rotate on paste\", a tile also moves on at every real paste, not only on copy.",
+    settings: ["Rotation, default \"In order\" or \"Random\", badge, maximum rotation texts, rotate on paste: Expert menu → Features → Rotation. The per-tile switch itself is in the editor under Advanced options."],
   },
   {
     section: "features",
@@ -485,7 +485,7 @@ export const HELP_EN = [
       "Theme editor: Expert menu → Appearance → Visual",
       "Frosted dialogs, hidden scrollbars: Expert menu → Appearance → Visual",
     ],
-    tip: "Switching custom themes off also removes the “Custom theme…” entry from the theme list.",
+    tip: "Switching \"Own themes\" off also removes the “Custom theme…” entry from the theme list.",
   },
   {
     section: "appearance",
@@ -493,7 +493,7 @@ export const HELP_EN = [
     whatItIs: "The theme editor changes the accent color and the background of any built-in theme and saves the result as a new theme.",
     howTo: [
       "Open the theme editor: Expert menu → Appearance → Visual.",
-      "Custom themes must be on.",
+      "\"Own themes\" must be on.",
       "Pick a base theme, change its accent and background, and save under a new name.",
     ],
     whatHappens: "A custom theme appears in the regular theme dropdown alongside the built-ins; deleting it does not affect the theme it was based on.",
@@ -606,9 +606,9 @@ export const HELP_EN = [
       "Turn on media blur in the expert menu, as needed.",
     ],
     whatHappens:
-      "Screen-capture exclusion makes the window invisible to screenshot and recording tools, including its own, so if a capture comes out empty, check this setting first. A single prompt can also be marked confidential; see \"Confidential prompts\".",
+      "With \"Allow screenshots of {app}\" switched off, the window is invisible to screenshot and recording tools, including its own, so if a capture comes out empty, check that switch first. A single prompt can also be marked confidential; see \"Confidential prompts\".",
     settings: [
-      "Exclude from screen capture, blur media: Expert menu → System & data → Privacy",
+      "Allow screenshots of {app}, blur media: Expert menu → System & data → Privacy",
       "Mark a prompt confidential, vault lock timeout: Expert menu → System & data → Privacy",
     ],
   },

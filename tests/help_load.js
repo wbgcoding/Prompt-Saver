@@ -8,7 +8,7 @@ const path = require("path");
 const { pathToFileURL } = require("url");
 
 const UI = path.join(__dirname, "..", "ui");
-const FILES = ["help.js", "helpContentEn.js", "helpContentDe.js"];
+const FILES = ["help.js", "helpContentEn.js", "helpContentDe.js", "brand.js"];
 
 async function loadHelp() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "help-load-"));
