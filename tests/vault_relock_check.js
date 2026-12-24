@@ -140,6 +140,32 @@ const live = (sb) => sb.timers.filter((t) => t.live);
     check("peek copy, live key: copied without a question", [ok2, live.unlockAsked], [true, 0]);
   }
 
+  // Only a wrong password is reported as one; a failed save or a changed vault says so itself.
+  {
+    const marker = "async function ensureSecretVaultUnlocked(";
+    const start = src.indexOf(marker);
+    const body = src.indexOf(") {\n", start) + 2;
+    const fn = src.slice(start, body) + extractBlock(src.slice(body, src.indexOf("\n", body + 2)));
+    for (const code of ["wrong-password", "save-failed", "vault-changed", "corrupt-vault"]) {
+      const said = [];
+      const sb = {
+        invoke: async (cmd) => {
+          if (cmd === "secret_vault_status") return { unlocked: false, configured: true, recovery: true };
+          throw code;
+        },
+        confirmDialog: async () => "a password",
+        recoveryDateSuffix: () => "",
+        t: (k) => k,
+        toast: (m) => said.push(["toast", m]),
+        errToast: (e) => said.push(["errToast", String(e)]),
+      };
+      vm.createContext(sb);
+      vm.runInContext(fn, sb);
+      check(`${code}: not unlocked`, await sb.ensureSecretVaultUnlocked(), false);
+      check(`${code}: message`, said, [code === "wrong-password" ? ["toast", "secretWrongPassword"] : ["errToast", code]]);
+    }
+  }
+
   for (const p of problems) console.log("FAIL", p);
   console.log(problems.length ? `${problems.length} problem(s)` : "PASS");
   process.exit(problems.length ? 1 : 0);

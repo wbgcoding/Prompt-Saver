@@ -58,7 +58,7 @@ export async function ensureSecretVaultUnlocked({ offerRecovery = true } = {}) {
   try {
     await invoke("secret_vault_unlock", { password: pw });
   } catch (e) {
-    if (String(e) === "password-too-short") errToast(e); else toast(t("secretWrongPassword"));
+    if (String(e) === "wrong-password") toast(t("secretWrongPassword")); else errToast(e);
     return false;
   }
   // Refetch so the tiles drop their lock badges and the cache holds the
