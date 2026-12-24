@@ -566,7 +566,10 @@ export const liveOverlay = (op) => VE.ops.find((o) => o.id === op.id) || op;
 // loaded), and committing then would push the old overlay back in.
 export const overlayStillInEditor = (op, gen) => VE.loadGen === gen && VE.ops.some((o) => o.id === op.id);
 
+// A field can still report a change while the panel of a removed overlay rolls up; that must not
+// bring the overlay back.
 export function commitOverlay(op, changes) {
+  if (!VE.ops.some((o) => o.id === op.id)) return;
   pushReplacing((o) => o.id === op.id, { ...liveOverlay(op), ...changes }, { keepEditor: true });
   rememberOverlayValues(op.kind, changes);
 }
