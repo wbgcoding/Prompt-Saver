@@ -72,7 +72,9 @@ async function checkRestore() {
       invoke: async (cmd) => { calls.push(cmd); return { id: "p", name: "n", text: "old" }; },
       loadHistory: async () => { body.innerHTML = ""; await tick(); const b = doc.createElement("button"); b.className = "hist-restore"; body.append(b); },
     };
-    run(helper + "\n" + extractBlock(src, 'restore.addEventListener("click", async () => {') + ");", sb);
+    const library = libraryStubs(calls);
+    Object.assign(sb, library.stubs, { libraryEl: { classList: { contains: () => true } } });
+    run(helper + "\n" + library.helper + "\n" + extractBlock(src, 'restore.addEventListener("click", async () => {') + ");", sb);
     await restore.on.click();
     await tick(); await tick();
     return { calls, modal, focus: doc.activeElement };
@@ -96,13 +98,55 @@ async function checkSaveAsNew() {
       confirmDiscardIfDirty: async () => { calls.push("ask"); return answer; },
       invoke: async (cmd) => { calls.push(cmd); return { id: "copy" }; },
     };
-    await run(src + ";\nsaveAsNew();", sb);
+    const library = libraryStubs(calls);
+    Object.assign(sb, library.stubs, { libraryEl: { classList: { contains: () => true } } });
+    run(library.helper + "\n" + src + ";\nsaveAsNew();", sb);
     await tick();
     return calls.join();
   };
   const kept = await press(false), dropped = await press(true);
   check(kept === "ask", `saving a version as a new entry keeps the editor and its typing when declined (got ${kept})`);
   check(dropped === "ask,restore_version_as_new,close", `after a yes the copy is made and the editor closes (got ${dropped})`);
+}
+
+// The library under the editor: the two version actions draw its rows again.
+function libraryStubs(calls) {
+  const src = read("editorHistory.js");
+  const helper = src.includes("async function refreshOpenLibraryViews(") ? extractBlock(src, "async function refreshOpenLibraryViews(") : "";
+  return {
+    helper,
+    stubs: {
+      libraryEl: { classList: { contains: () => false } }, isHistoryTabOpen: () => true, refreshLastEdited: async () => {},
+      renderLibrary: (o) => calls.push("library:" + !!o?.keepPlace), renderJournal: () => calls.push("journal"),
+    },
+  };
+}
+
+async function checkLibraryFollows() {
+  const src = read("editorHistory.js");
+  const calls = [];
+  const { helper, stubs } = libraryStubs(calls);
+  const sb = {
+    ...stubs, id: "p", v: { id: 7, ts: 0 }, LANG: "en", modalState: { id: "p" }, t: (k) => k, toast() {}, errToast(e) { problems.push(String(e)); },
+    renderGrid: async () => {}, focusTile() {}, closeModal() {}, confirmDiscardIfDirty: async () => true, invoke: async () => ({ id: "copy" }),
+  };
+  run(helper + "\n" + extractBlock(src, "const saveAsNew = async () => {") + ";\nsaveAsNew();", sb);
+  await tick();
+  check(calls.join() === "library:true,journal", `a copy made from a version shows in the open library (got ${calls})`);
+}
+
+async function checkHistoryError() {
+  const src = read("editorHistory.js");
+  const doc = makeDoc();
+  const body = doc.createElement("div");
+  const errors = [];
+  const sb = {
+    document: doc, $: () => body, t: (k) => k, modalState: { id: "p" }, errToast: (e) => errors.push(String(e)),
+    invoke: async () => { throw "secret-locked"; },
+  };
+  run("let historySeq = 0;\n" + extractBlock(src, "export async function loadHistory(").replace(/^export /, ""), sb);
+  await sb.loadHistory("p");
+  check(errors.join() === "secret-locked" && !body.children.length, `a failed version list is reported, not shown as empty (got ${errors}, ${body.children.length} rows)`);
 }
 
 function checkSectionsStay() {
@@ -195,7 +239,7 @@ function checkSearchStale() {
 }
 
 (async () => {
-  for (const fn of [checkPaste, checkPreviewOrder, checkRestore, checkSaveAsNew, checkSectionsStay, checkRotateFocus, checkViewTicks, checkSearchStale]) {
+  for (const fn of [checkPaste, checkPreviewOrder, checkRestore, checkSaveAsNew, checkLibraryFollows, checkHistoryError, checkSectionsStay, checkRotateFocus, checkViewTicks, checkSearchStale]) {
     try { await fn(); } catch (e) { problems.push(`${fn.name}: ${e.message}`); }
   }
   if (problems.length) {

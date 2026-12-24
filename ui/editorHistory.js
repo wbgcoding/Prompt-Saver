@@ -1,10 +1,11 @@
 // Editor history: word diff and the version history panel.
-import { $, errToast, HISTORY_PREVIEW_LEN, invoke, LANG, modal, modalState, prompts, t, toast } from "./core.js";
+import { $, errToast, HISTORY_PREVIEW_LEN, invoke, LANG, libraryEl, modal, modalState, prompts, t, toast } from "./core.js";
 import { unroll, unrollBox } from "./motion.js";
 import { openMiniMenu, renderGrid } from "./views.js";
 import { focusTile } from "./copyFlow.js";
 import { rotateState } from "./tiles.js";
-import { invalidateLibrarySearch } from "./library.js";
+import { invalidateLibrarySearch, refreshLastEdited, renderLibrary } from "./library.js";
+import { isHistoryTabOpen, renderJournal } from "./journal.js";
 import { modalInitial, assignModalInitial, assignMdLastText } from "./editorKernel.js";
 import { SNAP_RESTORED, modalSnapshot } from "./editorFields.js";
 import { closeModal, confirmDiscardIfDirty } from "./editorSession.js";
@@ -79,6 +80,13 @@ function restoreWouldOverwrite() {
     return Object.values(SNAP_RESTORED).some((i) => JSON.stringify(now[i]) !== JSON.stringify(base[i]));
   } catch { return modalSnapshot() !== modalInitial; }
 }
+// The library can stay open under the editor, its rows built from the prompts as they were.
+async function refreshOpenLibraryViews() {
+  if (libraryEl.classList.contains("hidden")) return;
+  await refreshLastEdited();
+  renderLibrary({ keepPlace: true });
+  if (isHistoryTabOpen()) renderJournal();
+}
 let historySeq = 0;
 // Versions listed before the "show more" button.
 const HISTORY_VISIBLE = 3;
@@ -89,11 +97,14 @@ export async function loadHistory(id) {
   body.classList.remove("hist-all");
   const seq = ++historySeq;
   let list = [];
-  try { list = await invoke("list_versions", { promptId: id }); } catch (_) {}
+  let failed = null;
+  try { list = await invoke("list_versions", { promptId: id }); } catch (err) { failed = { err }; }
   // A slower response for a since-abandoned prompt must not land in the editor
   // after it has already moved on to a different one, and of two overlapping loads
   // for the same prompt only the newest draws its rows.
   if (modalState?.id !== id || seq !== historySeq) return;
+  // Say why instead of claiming there are none (a confidential prompt whose vault locked meanwhile).
+  if (failed) { errToast(failed.err); return; }
   if (!list.length) {
     const e = document.createElement("div");
     e.className = "hint";
@@ -173,6 +184,7 @@ export async function loadHistory(id) {
         if (modalState?.id !== id) {
           toast(t("historyRestored"));
           await renderGrid(true);
+          await refreshOpenLibraryViews();
           return;
         }
         modal.name.value = p.name;
@@ -195,6 +207,7 @@ export async function loadHistory(id) {
         } catch { assignModalInitial(modalSnapshot()); }
         toast(t("historyRestored"));
         await renderGrid(true);
+        await refreshOpenLibraryViews();
         await loadHistory(id); // the restore itself added a fresh snapshot
         // The clicked button went with the old list: the keyboard stays in the history.
         if (modalState?.id === id && document.activeElement === document.body) body.querySelector(".hist-restore")?.focus();
@@ -217,6 +230,7 @@ export async function loadHistory(id) {
           // this prompt is closed. The copy shows in the grid either way.
           if (modalState?.id === id) closeModal();
           await renderGrid();
+          await refreshOpenLibraryViews();
           focusTile(created.id); // "gets selected after creation" -- see what happened
           toast(t("historyRestoredAsNew"));
         }
