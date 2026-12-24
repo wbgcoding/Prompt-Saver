@@ -6,8 +6,6 @@ Local speech recognition is whisper.cpp compiled into the exe. Its bindings need
 
 The default Whisper build also compiles the Vulkan backend. Install the Windows x64 Vulkan SDK and set `VULKAN_SDK` to its root, with the SDK's `Bin` folder on PATH. CMake needs the headers, `Lib/vulkan-1.lib` and the `glslc` shader compiler. The build gives the shader generator a short folder of its own (`src-tauri/cmake/short-shader-gen-dir.cmake`), so a normal checkout path stays under the 260-character limit of MSBuild file tracking. At runtime, Whisper uses the graphics card by default when it has a compatible Vulkan 1.2 driver and enough dedicated video memory for the chosen model, and falls back to the processor otherwise.
 
-With Vulkan SDK 1.4.363.0, the version 3.2.0 x64 NSIS installer built by `build.bat` went from 9.17 MiB (9,610,510 bytes) with the CPU-only engine to 13.81 MiB (14,479,696 bytes) with Vulkan. The increase was 4.64 MiB (50.7%).
-
 Video probing, export and conversion use ffmpeg. On first use, the app offers to
 download its pinned build and verifies the archive's SHA-256 before extracting
 ffmpeg into the per-user app folder. The notices link to the release and source.
@@ -31,12 +29,11 @@ npm install
 npm run build              # portable exe + NSIS installer
 # -> src-tauri/target/release/prompt-saver.exe
 # -> src-tauri/target/release/bundle/nsis/Prompt Saver_<version>_x64-setup.exe  (Tauri's own name)
-# -> dist/Prompt-Saver-Setup-<version>.exe  (the name build.bat publishes; the updater looks for it)
 ```
 
 ## Updating the screenshot
 
-`screenshot.png` (shown at the top of this file) and the in-app help's
+`screenshot.png` (shown at the top of the README) and the in-app help's
 own picture both come from the bundled sample library, never a real one. To
 refresh either: start the app with `--demo`, resize the
 window to a fixed size, then take the screenshot the normal way.
@@ -66,7 +63,7 @@ point the app's data folder at it, or copy the file next to the portable exe.
 
 ## Tech stack
 
-[Tauri 2](https://tauri.app) (Rust backend, WebView2 frontend) · vanilla HTML/CSS/JS, no bundler, no framework · SQLite store · `arboard` (clipboard), `rfd` (native dialogs), `winreg` (autostart), `windows` (PDF previews, on-device OCR, WASAPI audio), `zip` (ffmpeg download extraction).
+[Tauri 2](https://tauri.app) (Rust backend, WebView2 frontend) · vanilla HTML/CSS/JS, no bundler, no framework · SQLite store · `arboard` (clipboard), `rfd` (native dialogs), `windows` (PDF previews, on-device OCR, WASAPI audio), `zip` (ffmpeg download extraction).
 
 Third-party components and their licenses: [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md)
 

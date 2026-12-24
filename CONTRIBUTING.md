@@ -9,7 +9,8 @@
 ## Build and test
 
 You need Windows 10 or 11, Node.js, the Rust MSVC toolchain at the `rust-version` in
-`src-tauri/Cargo.toml`.
+`src-tauri/Cargo.toml`, plus libclang, CMake and the Vulkan SDK for the speech engine (see
+[docs/building.md](docs/building.md)).
 
 ```bat
 npm ci
