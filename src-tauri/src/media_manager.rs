@@ -262,8 +262,6 @@ pub(crate) fn prune_poster_cache() -> u32 {
     prune_poster_cache_in(&poster_cache_dir(), SystemTime::now())
 }
 
-// A 320 px wide JPG of a screenshot. Written beside its name and renamed, so a half-written
-// picture is never taken for a finished one.
 // A temp name of its own per write beside the poster, so two writes never share one file.
 pub(crate) fn poster_part_path(dest: &Path) -> PathBuf {
     static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -271,6 +269,8 @@ pub(crate) fn poster_part_path(dest: &Path) -> PathBuf {
     dest.with_extension(format!("{}-{seq}.part", std::process::id()))
 }
 
+// A 320 px wide JPG of a screenshot. Written beside its name and renamed, so a half-written
+// picture is never taken for a finished one.
 fn make_image_poster(src: &Path, dest: &Path) -> bool {
     let Some(img) = crate::images::decode_image_file(&src.to_string_lossy()) else { return false };
     let (w, h) = (img.width().max(1), img.height().max(1));

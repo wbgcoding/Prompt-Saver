@@ -267,9 +267,6 @@ pub(crate) fn export_file_name_from(name: &str, fallback: &str) -> String {
     if export_file_name_is_valid(&cleaned) { cleaned } else { fallback.to_string() }
 }
 
-// Exporting a file over itself would have ffmpeg read and overwrite one file, so it is
-// refused rather than left to reserve_unique_dest_path. dest need not exist, so only its
-// parent is canonicalized; names compare case-insensitively, as Windows does.
 // The text gate for the paths of an export request other than its source: the destination and
 // every media file. Decided on text alone and before any fs call, so a refused UNC spelling
 // never makes this machine contact a host.
@@ -297,6 +294,9 @@ pub(crate) fn export_dest_ext_matches_format(dest: &Path, format: &str) -> bool 
     dest.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case(format))
 }
 
+// Exporting a file over itself would have ffmpeg read and overwrite one file, so it is
+// refused rather than left to reserve_unique_dest_path. dest need not exist, so only its
+// parent is canonicalized; names compare case-insensitively, as Windows does.
 pub(crate) fn export_dest_is_same_as_src(dest: &Path, src: &Path) -> bool {
     let Ok(src_canon) = fs::canonicalize(src) else { return false };
     let dest_parent = dest.parent().unwrap_or_else(|| Path::new("."));

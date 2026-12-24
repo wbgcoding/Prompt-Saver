@@ -3,9 +3,9 @@ use crate::video_graph::ExportGraphs;
 
 #[derive(serde::Serialize)]
 pub(crate) struct ExportSizeEstimate {
-    // A plain bitrate-based format gets a single number; the three image-based formats get a
-    // low/high bracket, since their size depends on motion and colour count more than on a
-    // bitrate. Exactly one of the two shapes is filled in.
+    // A plain bitrate-based format gets a single number; gif gets a low/high bracket, since its
+    // size depends on motion and colour count more than on a bitrate. Exactly one of the two
+    // shapes is filled in.
     pub(crate) bytes: Option<u64>,
     pub(crate) low_bytes: Option<u64>,
     pub(crate) high_bytes: Option<u64>,

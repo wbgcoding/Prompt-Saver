@@ -1,9 +1,9 @@
 use super::*;
 
 // Video editor: probe, mux, filmstrip, waveform and still-frame helpers are read-only or
-// one-shot commands the editor calls while a recording is open. export_video is the one
-// additional ffmpeg entry point beyond convert_recording, sharing run_ffmpeg_to_staged so
-// there is a single argument-building, progress and cancel implementation.
+// one-shot commands the editor calls while a recording is open. export_video shares
+// run_ffmpeg_to_staged with convert_recording so there is a single argument-building,
+// progress and cancel implementation.
 
 #[path = "video_editor_probe.rs"]
 mod probe;
