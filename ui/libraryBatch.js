@@ -57,6 +57,16 @@ export function updateBatchBar() {
   });
   $("lib-batch-compare").disabled = n !== 2;
 }
+// A deleted prompt leaves the library selection, whichever route deleted it (the grid's own
+// selection is pruned by its redraw).
+export function dropFromLibSelection(ids) {
+  let dropped = false;
+  for (const id of ids) {
+    if (libSelected.delete(id)) dropped = true;
+    if (id === libLastId) assignLibLastId(null);
+  }
+  if (dropped) updateBatchBar();
+}
 // Same free-color palette as the editor (buildSwatches + openColorPop). No selection is
 // marked, since a batch can hold prompts of different colors.
 export let batchColorDebounce = 0;
@@ -308,6 +318,7 @@ export async function trashPromptWithUndo(id, name) {
       errToast(err);
       return false;
     }
+    dropFromLibSelection([id]);
     if (removed === false) return "gone"; // already in the trash: no second undo toast
     undoToast(t("promptTrashedToast").replace("{name}", () => label), () => restoreBatchDelete([id], placements));
     return true;

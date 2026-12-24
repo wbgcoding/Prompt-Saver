@@ -78,8 +78,35 @@ async function checkGridSelectionPruned() {
   check(sandbox.gridSelected.size === 0 && !sandbox.document.body.classList.contains("grid-selecting"), "the last tick gone ends the grid selection state");
 }
 
+// ---- A deleted prompt leaves the library selection, whichever route deleted it
+async function checkDeletedLeavesSelection() {
+  const batch = read("libraryBatch.js");
+  const bar = { updates: 0 };
+  const sandbox = {
+    libSelected: new Set(["a", "b", "c"]), libLastId: "a", prompts: [{ id: "a", text: "x" }],
+    invoke: async () => true, errToast() {}, undoToast() {}, t: (k) => k, restoreBatchDelete() {},
+    updateBatchBar: () => { bar.updates++; },
+    assignLibLastId: (v) => { sandbox.libLastId = v; },
+  };
+  vm.createContext(sandbox);
+  const drop = batch.includes("function dropFromLibSelection(") ? fn("libraryBatch.js", "export function dropFromLibSelection(") : "function dropFromLibSelection() {}";
+  vm.runInContext(`const trashing = new Set();\n${drop}\n${fn("libraryBatch.js", "export async function trashPromptWithUndo(")}\nthis.trash = trashPromptWithUndo;`, sandbox);
+  await sandbox.trash("a", "");
+  check([...sandbox.libSelected].join() === "b,c", `a single delete unticks the prompt (got ${[...sandbox.libSelected]})`);
+  check(bar.updates === 1 && sandbox.libLastId === null, "the library batch bar and the range anchor follow");
+
+  Object.assign(sandbox, {
+    assignSettings() {}, assignPrompts() {}, closeCompareView() {}, renderViews() {}, renderGrid: async () => {},
+    renderLibrary() {}, scanDupes() {}, libraryEl: { classList: classList() },
+  });
+  vm.runInContext(`${fn("management.js", "async function keepOneDupRun(")}\nthis.keep = keepOneDupRun;`, sandbox);
+  await sandbox.keep(["b"]);
+  check([...sandbox.libSelected].join() === "c", `deleting the other duplicate unticks it (got ${[...sandbox.libSelected]})`);
+}
+
 async function main() {
   await checkGridSelectionPruned();
+  await checkDeletedLeavesSelection();
   if (problems.length) {
     console.error("library_fixes_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);

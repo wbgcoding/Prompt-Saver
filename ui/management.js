@@ -7,7 +7,7 @@ import { jumpToExpertSetting } from "./expertMenuControls.js";
 import { loadPalette, refreshColorUI } from "./theme.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { runStatsExport, syncSettingsControls } from "./settingsPanel.js";
-import { invalidateLibrarySearch, lastEdited, libLabel, libQuery, presetLibQuery, refreshImageHits, renderLibrary, restoreBatchDelete } from "./library.js";
+import { dropFromLibSelection, invalidateLibrarySearch, lastEdited, libLabel, libQuery, presetLibQuery, refreshImageHits, renderLibrary, restoreBatchDelete } from "./library.js";
 import { renderGrid, renderViews } from "./views.js";
 import { confirmDialog } from "./dialog.js";
 import { copyTextChecked, varPreview } from "./floatShared.js";
@@ -461,6 +461,7 @@ async function keepOneDupRun(remove) {
     assignSettings(await invoke("batch_prompts", { ids: remove, action: "delete", color: null, favorite: null, viewId: null }));
     assignPrompts(prompts.filter((p) => !gone.has(p.id)));
   } catch (e) { errToast(e); return; }
+  dropFromLibSelection(remove);
   closeCompareView();
   renderViews();
   await renderGrid(true);

@@ -228,7 +228,7 @@ async function checkTrashOnce() {
         await sleep(30);
         return deleteResult;
       },
-      undoToast() { sb.toasts++; }, errToast() {}, t: (k) => k, restoreBatchDelete() {},
+      undoToast() { sb.toasts++; }, errToast() {}, t: (k) => k, restoreBatchDelete() {}, dropFromLibSelection() {},
     };
     vm.createContext(sb);
     vm.runInContext(code, sb);
@@ -259,7 +259,7 @@ async function checkAlreadyGoneIsDone() {
     const sb = {
       undo: 0, errors: 0, closed: 0, grids: 0, renders: 0, prompts: [{ id: "p1", name: "N", text: "x" }],
       invoke: async (cmd) => (cmd === "placement_snapshot" ? [] : false),
-      undoToast() { sb.undo++; }, errToast() { sb.errors++; }, t: (k) => k, restoreBatchDelete() {},
+      undoToast() { sb.undo++; }, errToast() { sb.errors++; }, t: (k) => k, restoreBatchDelete() {}, dropFromLibSelection() {},
       closeModal() { sb.closed++; }, renderGrid: async () => { sb.grids++; }, renderLibrary() { sb.renders++; }, glideLibrary() { sb.renders++; }, flipRows: (box, change) => change(),
       libraryEl: { classList: { contains: () => false } },
       assignPrompts(list) { sb.prompts = list; }, ...extra,
