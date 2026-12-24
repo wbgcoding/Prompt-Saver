@@ -12,7 +12,7 @@ import { syncSettingsControls } from "./settingsPanel.js";
 import { clearBackupPwDraft } from "./backups.js";
 import { i18nHit, settingHit, SETTINGS_DIRECTORY, settingsDirectoryHit } from "./settingsSearch.js";
 import { EXPERT_NOTICES, noticeRow, noticeActionRow, actionRow } from "./expertNotices.js";
-import { EXPERT_DEFS, EXPERT_DROPDOWNS, EXPERT_LABEL_KEYS, EXPERT_PATHS, applyFlags, applyValues } from "./expertMenuRegistry.js";
+import { EXPERT_DEFS, EXPERT_DROPDOWNS, EXPERT_LABEL_KEYS, EXPERT_PATHS, applyFlags, applyValues, persistUiText } from "./expertMenuRegistry.js";
 import { adoptFfmpegButton, afterFlagWrite, afterValueWrite, dropdownRow, ffmpegBtn, ffmpegBtnProxy, flagRow, selectRow, valueRow } from "./expertMenuRows.js";
 import { EXPERT_COLORS, ensureVoiceInfo, assignBannerFront, assignFfmpegAvailable, assignSyncStatusAsked, bannerFront, pathRow, refreshMics, syncBannerStack, voiceInfoReady } from "./expertMenuLive.js";
 import { assignExpertOnlyChanged, assignExpertQuery, assignExpertTab, colorRow, expertCollapsedSet, expertOnlyChanged, expertQuery, expertShownChanged, expertTab, foreignHitRow, isRowChanged, keepChangedRow, paletteRow, queuePaletteSave, syncOnlyChangedChip, toggleExpertGroup } from "./expertMenuControls.js";
@@ -191,10 +191,9 @@ function drawExpert() {
       // its own per-swatch compare; an action is a button, not a value): "only
       // changed" drops both rather than showing them unconditionally.
       const palette = !expertOnlyChanged && group.palette && (!searching || groupHit || i18nHit("expGroupColors", q));
-      // Bespoke, same reasoning as palette above: one hex string per key, no
-      // single "default" the generic isRowChanged diff machinery could reuse.
-      const colors = expertOnlyChanged ? [] : (group.colors || [])
-        .filter((k) => gateOpen(EXPERT_COLORS[k]?.gate) && (!searching || groupHit || settingHit(k, EXPERT_COLORS[k]?.label, q)));
+      const colors = (group.colors || [])
+        .filter((k) => gateOpen(EXPERT_COLORS[k]?.gate) && (!expertOnlyChanged || keepChangedRow("colors", k, isRowChanged("colors", k), expertShownChanged)))
+        .filter((k) => (!searching || groupHit || settingHit(k, EXPERT_COLORS[k]?.label, q)));
       const actions = expertOnlyChanged ? [] : (group.actions || []).filter((a) => gateOpen(a.gate) && (!searching || groupHit || i18nHit(a.label, q)));
       if (globalView && !flags.length && !values.length && !selects.length && !dropdowns.length && !paths.length && !palette && !colors.length && !actions.length) continue;
       shown++;
@@ -225,7 +224,7 @@ function drawExpert() {
       right.className = "expert-group-title-right";
       const changedHere = changedKeysInGroup(group);
       const changedCount = group.title === "expGroupData" ? 0 : changedHere.flags.length + changedHere.values.length +
-        changedHere.selects.length + changedHere.dropdowns.length + changedHere.paths.length +
+        changedHere.selects.length + changedHere.dropdowns.length + changedHere.paths.length + changedHere.colors.length +
         (changedHere.palette ? 1 : 0);
       if (changedCount) {
         const resetBtn = document.createElement("button");
@@ -332,11 +331,11 @@ function drawExpert() {
 // and what to touch. Deliberately not gated on gateOpen(): a row behind a switched-off toggle
 // can still hold a changed value, and a group reset must clear that too.
 export function changedKeysInGroup(group) {
-  const out = { flags: [], values: [], selects: [], dropdowns: [], paths: [], palette: false };
+  const out = { flags: [], values: [], selects: [], dropdowns: [], paths: [], colors: [], palette: false };
   for (const f of groupFlags(group)) {
     if (isRowChanged("flags", f.key)) out.flags.push(f.key);
   }
-  for (const kind of ["values", "selects", "dropdowns", "paths"]) {
+  for (const kind of ["values", "selects", "dropdowns", "paths", "colors"]) {
     for (const k of group[kind] || []) {
       if (isRowChanged(kind, k)) out[kind].push(k);
     }
@@ -397,6 +396,10 @@ export async function resetExpertGroup(group, changed, count) {
   // One at a time: a path reset may ask a question (the old sync folder), which must be answered
   // before the done toast claims the category is back to its defaults.
   for (const key of changed.paths) await EXPERT_PATHS[key].onReset?.();
+  for (const key of changed.colors) {
+    const { def } = EXPERT_COLORS[key];
+    await persistUiText(key, typeof def === "function" ? def() : def);
+  }
   if (changed.palette) await queuePaletteSave(null); // does its own remap + refresh
   // Batched once for the whole category instead of per key: same reasoning as
   // onResetExpert()'s own full-reset refresh below.
@@ -407,7 +410,9 @@ export async function resetExpertGroup(group, changed, count) {
   fitAllTiles();
   for (const [key, enabled, failure] of flagWrites) await afterFlagWrite(key, enabled, failure === undefined, failure);
   for (const key of [...changed.values, ...changed.selects]) await afterValueWrite(key, false);
-  toast(t("expertResetGroupDone"));
+  // "Done" only when nothing is left changed: a refused write keeps its own error on screen.
+  const left = Object.values(changedKeysInGroup(group));
+  if (!left.some((v) => v === true || v.length > 0)) toast(t("expertResetGroupDone"));
   renderExpert();
 }
 

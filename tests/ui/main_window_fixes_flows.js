@@ -411,7 +411,7 @@ section(() => {
       errToast: (e) => log.push("err:" + e), toast: (m) => log.push("toast:" + m), t: (k) => k,
       offerClipInboxCleanup: async () => { log.push("inbox"); },
       applyFlags() {}, applyValues() {}, renderViews() {}, renderGrid: async () => {}, fitAllTiles() {}, renderExpert() {}, savePalette: async () => {},
-      confirmDialog: async () => true,
+      confirmDialog: async () => true, changedKeysInGroup: () => ({}),
     });
     return { api: sb.api, log };
   };
@@ -423,7 +423,7 @@ section(() => {
     await r.api.resetOneExpertValue("flags", "promptSync", () => {});
     check(r.log.includes("toast:syncBackupFailed") && !r.log.includes("inbox"), "a refused reset shows the row's own message");
     r = mk();
-    await r.api.resetExpertGroup({ title: "g" }, { flags: ["clipWatcher"], values: [], selects: [], dropdowns: [], paths: [], palette: false }, 2);
+    await r.api.resetExpertGroup({ title: "g" }, { flags: ["clipWatcher"], values: [], selects: [], dropdowns: [], paths: [], colors: [], palette: false }, 2);
     check(r.log.includes("inbox"), "a category reset owes the same side effects");
   });
 });

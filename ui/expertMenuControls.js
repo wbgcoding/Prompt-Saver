@@ -54,6 +54,11 @@ export function isRowChanged(kind, key) {
     const stored = settings.ui_texts?.[key] || "";
     return !!stored && stored !== cfg.def();
   }
+  if (kind === "colors") {
+    const stored = settings.ui_texts?.[key] || "";
+    const { def } = EXPERT_COLORS[key];
+    return HEX_RE.test(stored) && stored !== (typeof def === "function" ? def() : def);
+  }
   return false;
 }
 // Editable default-color palette: one themed color picker per hue + reset.
