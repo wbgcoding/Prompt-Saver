@@ -836,6 +836,21 @@ later(async () => {
   check(refused && data === null, "dragging a confidential member is refused");
 });
 
+// Quick-copy button: a confidential entry cannot be dragged out, an ordinary one can.
+later(async () => {
+  const src = read("floating.js");
+  const drag = (secret) => {
+    let refused = false, data = null;
+    const sb = { pSecret: secret, pFile: "", pText: "plain", dragOutOn: true, drag: {}, fileUri: (p) => p, pill: { addEventListener: (_t, fn) => { sb.onDrag = fn; } } };
+    run(extractBlock(src, 'pill.addEventListener("dragstart", (e)') + ");", sb);
+    sb.onDrag({ preventDefault: () => { refused = true; }, dataTransfer: { setData: (_k, v) => { data = v; } } });
+    return { refused, data };
+  };
+  const secret = drag(true);
+  check(secret.refused && secret.data === null, "dragging a confidential pill is refused");
+  check(drag(false).data === "plain", "an ordinary pill still drags its text out");
+});
+
 Promise.race([Promise.all(pending), timedOut]).then(() => {
   clearTimeout(guard);
   if (problems.length) {
