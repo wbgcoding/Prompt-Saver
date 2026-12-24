@@ -81,7 +81,7 @@ export function openModal({ mode, id, name = "", text = "", color = "", image = 
   // Show the dialog before wiring the preview so the <video>/<img> decode and
   // lay out in a visible context (a hidden element never renders a first frame).
   modal.root.classList.remove("hidden");
-  syncModalImageUi(mode);
+  syncModalImageUi(mode, true);
   assignModalInitial(modalSnapshot());
   armDraftAutosave();
   if (secret) discardEditorDraft();

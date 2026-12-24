@@ -188,7 +188,8 @@ export function applyVoiceCommands(text, opts) {
     }
     if (matched) {
       i += consumed - 1;
-      out += matched.value;
+      // An opening bracket belongs to the word after it, so the space goes in front.
+      out += matched.value === "(" ? voiceEmitWord("(", false, out) : matched.value;
       if (o.autoCaps && (SENTENCE_END.has(matched.value) || matched.value === "\n\n")) capNext = true;
       continue;
     }

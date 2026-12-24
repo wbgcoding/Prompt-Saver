@@ -26,6 +26,7 @@ async function main() {
   // Multi-word commands win over a single-word reading.
   check("multi-word wins", on("neuer Absatz beginnt"), "\n\nBeginnt"); // auto-caps after a paragraph break too
   check("multi-word wins (klammer)", on("Klammer auf Text Klammer zu"), "(Text)");
+  check("space before an opening bracket", on("siehe Klammer auf Seite zwei Klammer zu"), "siehe (Seite zwei)");
 
   // Capitalization only right after a mark WE just inserted.
   check("caps after sentence end", on("Das ist gut Punkt weiter geht es"), "Das ist gut. Weiter geht es");

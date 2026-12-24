@@ -48,6 +48,8 @@ export function bindEditor() {
     // keeps pasting normally.
     const hasPayload = dt.files?.length > 0 || [...(dt.items || [])].some((it) => it.kind === "file");
     if (!hasPayload) return;
+    // Office programs add a picture of the copied text: text on the clipboard pastes as text.
+    if (dt.getData("text/plain")) return;
     e.preventDefault();
     await withDialog(async () => {
       // Pasted bitmaps (screenshots) arrive as a file item with an empty type,
@@ -320,6 +322,10 @@ export function bindEditor() {
     syncModalImageUi(modalState.mode);
   });
 
+  // Numbers the preview requests of a file change and a page change together: only the reply to
+  // the newest one is shown, a slower older reply never overwrites it.
+  let previewReq = 0;
+
   // Replacing the attached file re-classifies the prompt by file type:
   // stills/gifs/videos switch to the media layout, anything else to plain file.
   modal.replaceFile.addEventListener("click", async () => {
@@ -330,8 +336,9 @@ export function bindEditor() {
     modalState.filePath = path;
     modalState.pdfPage = 0; // a different file starts back at its own first page
     const kind = mediaKind(path);
+    const req = ++previewReq;
     const data = await loadFilePreview(path);
-    if (!modalState || session !== modalSession) return;
+    if (req !== previewReq || !modalState || session !== modalSession) return;
     modalState.image = data;
     modalState.copyImage = false; // the file itself is what gets copied
     modalState.showImage = !!kind || (PDF_EXT.test(path) && !!data); // same rule as openFileCreate
@@ -339,17 +346,15 @@ export function bindEditor() {
   });
 
   // Re-requests the preview at the chosen page and saves it into pdf_page (the field only shows
-  // for a PDF attachment, see syncModalImageUi). The request token stops a slower older reply
-  // from overwriting a fresher preview after a fast second change.
-  let pdfPageReq = 0;
+  // for a PDF attachment, see syncModalImageUi).
   modal.pdfPage.addEventListener("change", async () => {
     if (!modalState) return;
     const session = modalSession;
     const page = Math.max(0, (Number(modal.pdfPage.value) || 1) - 1);
     modalState.pdfPage = page;
-    const req = ++pdfPageReq;
+    const req = ++previewReq;
     const data = await loadFilePreview(modalState.filePath, page);
-    if (req !== pdfPageReq || !modalState || session !== modalSession) return;
+    if (req !== previewReq || !modalState || session !== modalSession) return;
     if (data) { modalState.image = data; modal.img.src = data; }
   });
 

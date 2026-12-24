@@ -10,7 +10,9 @@ import { updateLenCounter, syncMdUi, syncVarsUi, scheduleFitText } from "./edito
 import { rotationUiOn, renderRotateUi } from "./editorRotate.js";
 
 // Keep all image/file modal controls consistent with modalState.
-export function syncModalImageUi(mode) {
+// `opening`: the editor was just filled for a prompt, so its collapsible sections start closed.
+// Every later call leaves them the way the user has them.
+export function syncModalImageUi(mode, opening = false) {
   const { image, showImage, copyImage, filePath, iconPath } = modalState;
   const kind = filePath ? mediaKind(filePath) : "";
   const iconKind = !image && iconPath ? mediaKind(iconPath) : "";
@@ -36,10 +38,6 @@ export function syncModalImageUi(mode) {
   syncVarsUi(textVisible, rotating); // placeholder bar, or the link that reveals it
   syncMdUi(textVisible, rotating); // preview toolbar + rendered pane
   updateLenCounter();
-  // The variable helper is a reference, so it reopens collapsed too.
-  modal.varsBody.classList.add("hidden");
-  modal.varsHead.setAttribute("aria-expanded", "false");
-  modal.textBar.classList.remove("open");
   // Tags/hotkey/history share one "Advanced options" collapsible, which always reopens
   // collapsed. The hotkey row exists for every prompt kind (a hotkey copies whatever the prompt
   // holds). Version history is offered for every existing prompt kind: a snapshot also captures
@@ -48,13 +46,19 @@ export function syncModalImageUi(mode) {
   showHotkeyError("");
   const histOn = mode === "edit" && flag("promptHistory");
   $("modal-history").classList.toggle("hidden", !histOn);
-  if (histOn) $("modal-history-body").innerHTML = "";
   // Font and tile text size always live in here, so the head never hides.
   modal.advanced.classList.remove("hidden");
-  modal.advancedBody.classList.add("hidden");
-  modal.advancedHead.setAttribute("aria-expanded", "false");
-  modal.advanced.classList.remove("open");
-  modal.root.classList.remove("history-open");
+  if (opening) {
+    if (histOn) $("modal-history-body").innerHTML = "";
+    modal.advancedBody.classList.add("hidden");
+    modal.advancedHead.setAttribute("aria-expanded", "false");
+    modal.advanced.classList.remove("open");
+    modal.root.classList.remove("history-open");
+    // The variable helper is a reference, so it reopens collapsed too.
+    modal.varsBody.classList.add("hidden");
+    modal.varsHead.setAttribute("aria-expanded", "false");
+    modal.textBar.classList.remove("open");
+  }
   modal.name.placeholder = filePath
     ? t(kind === "video" ? "videoNamePh" : kind ? "imageNamePh" : "fileNamePh")
     : copyImage ? t("imageNamePh") : t("namePh");

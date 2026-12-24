@@ -49,6 +49,18 @@ export function renderRotateAutoBtn() {
   modal.rotateAuto.title = !eligible ? t("rotateAutoUnavailable") : hasVars ? t("rotateAutoVarsHint") : t("rotateAutoTip");
 }
 
+// The rebuilt list lost the clicked button: focus goes to the same button of the row the entry
+// moved to (or of the one that took a deleted entry's place), or to that row's text when the
+// button is unavailable there.
+function rerenderRotateFrom(cls, i) {
+  renderRotateEntries();
+  renderRotateAutoBtn();
+  const rows = modal.rotateEntries.children;
+  const row = rows[Math.min(i, rows.length - 1)];
+  const btn = row?.querySelector(cls);
+  (btn && !btn.disabled ? btn : row?.querySelector(".rotate-entry-input"))?.focus();
+}
+
 export function renderRotateEntries() {
   const list = modalState.rotateEntries || [];
   const max = ROTATE_MAX_ENTRIES;
@@ -71,27 +83,27 @@ export function renderRotateEntries() {
     btns.className = "rotate-entry-btns row-acts";
     const up = document.createElement("button");
     up.type = "button";
-    up.className = "icon-btn rotate-entry-move";
+    up.className = "icon-btn rotate-entry-move rotate-entry-up";
     up.title = t("rotateMoveUp");
     up.setAttribute("aria-label", t("rotateMoveUp"));
     putIcon(up, ICON_UP);
     up.disabled = i === 0;
-    up.addEventListener("click", () => { [list[i - 1], list[i]] = [list[i], list[i - 1]]; renderRotateEntries(); renderRotateAutoBtn(); });
+    up.addEventListener("click", () => { [list[i - 1], list[i]] = [list[i], list[i - 1]]; rerenderRotateFrom(".rotate-entry-up", i - 1); });
     const down = document.createElement("button");
     down.type = "button";
-    down.className = "icon-btn rotate-entry-move";
+    down.className = "icon-btn rotate-entry-move rotate-entry-down";
     down.title = t("rotateMoveDown");
     down.setAttribute("aria-label", t("rotateMoveDown"));
     putIcon(down, ICON_DOWN);
     down.disabled = i === list.length - 1;
-    down.addEventListener("click", () => { [list[i + 1], list[i]] = [list[i], list[i + 1]]; renderRotateEntries(); renderRotateAutoBtn(); });
+    down.addEventListener("click", () => { [list[i + 1], list[i]] = [list[i], list[i + 1]]; rerenderRotateFrom(".rotate-entry-down", i + 1); });
     const del = document.createElement("button");
     del.type = "button";
     del.className = "icon-btn rotate-entry-del";
     del.setAttribute("aria-label", t("delete"));
     putIcon(del, ICON_TRASH);
     del.disabled = list.length <= 1;
-    del.addEventListener("click", () => { list.splice(i, 1); renderRotateEntries(); renderRotateAutoBtn(); });
+    del.addEventListener("click", () => { list.splice(i, 1); rerenderRotateFrom(".rotate-entry-del", i); });
     btns.append(up, down, del);
     row.append(num, ta, btns);
     modal.rotateEntries.appendChild(row);

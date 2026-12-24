@@ -6,7 +6,7 @@ import { focusTile } from "./copyFlow.js";
 import { invalidateLibrarySearch } from "./library.js";
 import { modalInitial, assignModalInitial, assignMdLastText } from "./editorKernel.js";
 import { SNAP_RESTORED, modalSnapshot } from "./editorFields.js";
-import { closeModal } from "./editorSession.js";
+import { closeModal, confirmDiscardIfDirty } from "./editorSession.js";
 import { updateLenCounter } from "./editorMd.js";
 import { syncModalImageUi } from "./editorFile.js";
 
@@ -70,6 +70,14 @@ export function renderDiffInto(el, tokens) {
 export const versionEntries = (v) => (v.variants?.length ? [v.text || "", ...v.variants] : [v.text || ""]);
 // The editor's current, unsaved state: the "newer" side of the newest row's diff.
 export const liveEntries = () => (modalState?.rotateEntries?.length ? [...modalState.rotateEntries] : [modal.text.value || ""]);
+// Whether the open editor holds unsaved changes in a field a restore writes.
+function restoreWouldOverwrite() {
+  if (!modalState || !modalInitial) return false;
+  try {
+    const now = JSON.parse(modalSnapshot()), base = JSON.parse(modalInitial);
+    return Object.values(SNAP_RESTORED).some((i) => JSON.stringify(now[i]) !== JSON.stringify(base[i]));
+  } catch { return modalSnapshot() !== modalInitial; }
+}
 let historySeq = 0;
 // Versions listed before the "show more" button.
 const HISTORY_VISIBLE = 3;
@@ -150,6 +158,8 @@ export async function loadHistory(id) {
     restore.textContent = t("historyRestore");
     restore.addEventListener("click", async () => {
       try {
+        // Unsaved typing is in no version yet, so a restore over it could not be taken back.
+        if (restoreWouldOverwrite() && !(await confirmDiscardIfDirty())) return;
         const p = await invoke("restore_version", { versionId: v.id });
         if (!p) return;
         // The restore is stored either way, so the grid and the search always pick it up.
@@ -183,7 +193,9 @@ export async function loadHistory(id) {
         } catch { assignModalInitial(modalSnapshot()); }
         toast(t("historyRestored"));
         await renderGrid(true);
-        loadHistory(id); // the restore itself added a fresh snapshot
+        await loadHistory(id); // the restore itself added a fresh snapshot
+        // The clicked button went with the old list: the keyboard stays in the history.
+        if (modalState?.id === id && document.activeElement === document.body) body.querySelector(".hist-restore")?.focus();
       } catch (err) {
         errToast(err);
       }
