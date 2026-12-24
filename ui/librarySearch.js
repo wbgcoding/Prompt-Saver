@@ -69,7 +69,7 @@ function hitPage(answer) {
   return { hits: answer.hits || [], total: answer.total || 0, wanted: answer.wanted || [] };
 }
 function takeHits(request, page, q) {
-  for (const hit of page.hits.concat(page.wanted)) request.scores.set(hit.id, { ...hit, q, folded: true });
+  for (const hit of page.hits.concat(page.wanted)) request.scores.set(hit.id, { ...hit, q });
   request.loaded += page.hits.length;
   request.total = Math.max(page.total, request.loaded);
   // Every hit not loaded yet ranks at or below the last one that is.
@@ -107,7 +107,7 @@ export function prepareIndexedSearch(keepPlace, paging = null) {
     const page = hitPage(answer);
     if (page) {
       request.scores = new Map();
-      takeHits(request, page, foldSearchText(ctx.q));
+      takeHits(request, page, ctx.q);
     }
     assignImageHitIds(new Set(imageIds || []));
     assignImageHitQuery(request.query);
@@ -141,7 +141,7 @@ export async function loadMoreSearchHits(all = false) {
   const page = hitPage(await request.fetching);
   request.fetching = null;
   if (libIndexRequest !== request || !page || !page.hits.length) return false;
-  takeHits(request, page, foldSearchText(libQueryContext().q));
+  takeHits(request, page, libQueryContext().q);
   return true;
 }
 
@@ -166,7 +166,7 @@ export function libraryRowScore(p) {
 function foldSearchText(s) {
   return s.toLowerCase().normalize("NFD").replace(/\p{M}+/gu, "").replaceAll("ß", "ss");
 }
-// Lowercased searchable fields of one prompt, kept while its text stays the same: a keystroke
+// Folded searchable fields (case, accents and ß as the backend index reads them) of one prompt, kept while its text stays the same: a keystroke
 // re-scores every prompt, and lowercasing every body (or tokenizing it in fuzzy mode) each time
 // is what made a big store lag. Keyed by the prompt object and re-checked against the source
 // strings, so an edited prompt is never read stale.
@@ -186,12 +186,12 @@ function libFieldsOf(p) {
   // variants[entryIndex-1]), so a rotating prompt is findable by any entry and the row can show
   // the one that matched. The fourth element names the field, so a row can say where its hit
   // came from.
-  const fields = [[(p.name || "").toLowerCase(), 3, -1, "name"], [(p.text || "").toLowerCase(), 1, 0, "text"], [(p.file_path || "").toLowerCase(), 1, -1, "file"]];
-  variants.forEach((v, i) => fields.push([(v || "").toLowerCase(), 1, i + 1, "variant"]));
+  const fields = [[foldSearchText(p.name || ""), 3, -1, "name"], [foldSearchText(p.text || ""), 1, 0, "text"], [foldSearchText(p.file_path || ""), 1, -1, "file"]];
+  variants.forEach((v, i) => fields.push([foldSearchText(v || ""), 1, i + 1, "variant"]));
   // A tag is a deliberate label, so it ranks between the name and the body.
-  if (tOn && tags.length) fields.push([tags.join(" ").toLowerCase(), 2, -1, "tags"]);
+  if (tOn && tags.length) fields.push([foldSearchText(tags.join(" ")), 2, -1, "tags"]);
   // A note is private context, so it matches but ranks below the prompt body.
-  if (nOn && p.notes) fields.push([p.notes.toLowerCase(), 0.5, -1, "notes"]);
+  if (nOn && p.notes) fields.push([foldSearchText(p.notes), 0.5, -1, "notes"]);
   e = { name: p.name, text: p.text, file: p.file_path, notes: p.notes, tOn, nOn, variants: variants.slice(), tags: tags.slice(), fields, words: [], varNames: null };
   libFieldCache.set(p, e);
   return e;
@@ -228,8 +228,8 @@ function libQueryContext() {
     // every field first.
     const terms = parsed.rest.split(/\s+/).filter(Boolean);
     const isExclude = (t) => t.length > 1 && t[0] === "-";
-    ctx.excludes = terms.filter(isExclude).map((t) => t.slice(1));
-    ctx.q = terms.filter((t) => !isExclude(t)).join(" ");
+    ctx.excludes = terms.filter(isExclude).map((t) => foldSearchText(t.slice(1))).filter(Boolean);
+    ctx.q = foldSearchText(terms.filter((t) => !isExclude(t)).join(" "));
     // Tokenize on any non-alphanumeric so "code," / "code." / code blocks split into
     // clean words (scripts without spaces, e.g. CJK, stay one token: substring wins).
     if (fuzzy && ctx.q) ctx.qWords = fuzzyTokens(ctx.q);
@@ -285,28 +285,23 @@ export function computeLibSearchScore(p, imageHits = null) {
   }
   return { score: 0, fuzzy: false, entryIndex: 0 };
 }
-// Fills `el` with `str`, every case-insensitive occurrence of `q` wrapped in a mark.
+// Fills `el` with `str`, every occurrence of the folded `q` wrapped in a mark.
 // Text nodes only, never markup, so a name or preview can not inject anything.
-export function markHits(el, str, q, folded) {
+export function markHits(el, str, q) {
   el.textContent = "";
-  // Folded per character and only where the length stays: toLowerCase() on the whole
-  // string turns U+0130 into two code units and would shift every later index.
+  // Folding changes lengths (an accent vanishes, ß becomes ss), so every folded position
+  // remembers the character it came from.
   const offsets = [];
-  let low;
-  if (folded) {
-    low = foldSearchText(str);
-    for (const m of str.matchAll(/\P{M}\p{M}*|\p{M}+/gu)) {
-      const length = foldSearchText(m[0]).length;
-      for (let i = 0; i < length; i++) offsets.push(m);
-    }
-  } else {
-    low = Array.from(str, (ch) => { const l = ch.toLowerCase(); return l.length === ch.length ? l : ch; }).join("");
+  const low = foldSearchText(str);
+  for (const m of str.matchAll(/\P{M}\p{M}*|\p{M}+/gu)) {
+    const length = foldSearchText(m[0]).length;
+    for (let i = 0; i < length; i++) offsets.push(m);
   }
   let at = 0;
   for (let i = low.indexOf(q); q && i >= 0; i = low.indexOf(q, i + q.length)) {
-    const start = folded ? offsets[i].index : i;
-    const last = folded ? offsets[i + q.length - 1] : null;
-    const end = last ? last.index + last[0].length : i + q.length;
+    const start = offsets[i].index;
+    const last = offsets[i + q.length - 1];
+    const end = last.index + last[0].length;
     if (start < at) continue;
     if (start > at) el.appendChild(document.createTextNode(str.slice(at, start)));
     const m = document.createElement("mark");

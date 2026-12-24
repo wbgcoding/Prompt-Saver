@@ -337,8 +337,8 @@ function buildLibRow(p, { placed, hasQuery }) {
   // no substring to mark. A hit that only lives in the private note gets a label instead.
   const markQ = scoreHit && !scoreHit.fuzzy && !scoreHit.fromImage ? scoreHit.q : "";
   if (markQ) {
-    markHits(name, libLabel(p), markQ, scoreHit.folded);
-    markHits(text, text.textContent, markQ, scoreHit.folded);
+    markHits(name, libLabel(p), markQ);
+    markHits(text, text.textContent, markQ);
   }
   const nameRow = document.createElement("span");
   nameRow.className = "lib-name-row";

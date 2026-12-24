@@ -159,6 +159,10 @@ async function main() {
   check("the query is case-folded", score(base, "  FOO  "), { score: 360, fuzzy: false, entryIndex: 0, field: "name", q: "foo" });
   check("a text in capitals is found by lower case", score(mk({ name: "x", text: "SHOUT" }), "shout").score, 120);
   check("non-ascii letters are folded", score(mk({ name: "\u00c4rger", text: "" }), "\u00e4rg").score, 360);
+  check("an accent in the text is found without it", score(mk({ name: "R\u00e9sum\u00e9", text: "" }), "resume"), { score: 360, fuzzy: false, entryIndex: 0, field: "name", q: "resume" });
+  check("an accent in the query finds the plain text", score(mk({ name: "n", text: "cafe" }), "caf\u00e9").score, 120);
+  check("sharp s and ss are one", score(mk({ name: "n", text: "Stra\u00dfe" }), "strasse").score, 120);
+  check("an exclusion ignores accents too", score(mk({ name: "n", text: "hello caf\u00e9" }), "hello -cafe"), none);
   check("the name outranks a better-placed body hit", score(mk({ name: "foo bar", text: "bar is here" }), "bar").score, 300);
   check("the body prefix beats a body hit inside", score(mk({ name: "n", text: "bar and bar" }), "bar").score, 120);
   check("the field with the higher weight wins even inside", score(mk({ name: "n1", text: "zz", tags: ["alpha"] }), "alp").score, 240);
@@ -247,7 +251,7 @@ async function main() {
   check("typo tier on: a variant typo reports the entry", score(mk({ name: "n", text: "alpha", variants: ["omega star"] }), "omga", fz), { score: 40, fuzzy: true, entryIndex: 1, field: "variant", q: "omga" });
   check("typo tier on: exclusions still apply", score(mt, "agnda -monday", fz), none);
   check("typo tier on: conditions still apply", score(mk({ name: "Meeting", text: "agenda", tags: ["a"] }), "tag:b agnda", fz), none);
-  check("typo tier on: unicode words", score(mk({ name: "n", text: "caf\u00e9 cr\u00e8me" }), "cafe", fz).fuzzy, true);
+  check("typo tier on: unicode words", score(mk({ name: "n", text: "caf\u00e9 cr\u00e8me" }), "kafe", fz).fuzzy, true);
 
   // ---- last resort: text recognized inside a picture
   const pic = mk({ name: "zzz", text: "" });
@@ -323,7 +327,7 @@ async function main() {
   await new Promise(setImmediate);
   check("the query response preserves the requested scroll behavior", paints, [true]);
   check("indexed scores reach the row with fuzzy and rotation metadata",
-    api.libraryRowScore({ id: "hit" }), { id: "hit", score: 40, fuzzy: true, entryIndex: 2, field: "variant", q: "cafe", folded: true });
+    api.libraryRowScore({ id: "hit" }), { id: "hit", score: 40, fuzzy: true, entryIndex: 2, field: "variant", q: "cafe" });
   check("an ordinary prompt missing from the index response scores zero", api.libraryRowScore({ id: "miss", name: "Café" }), none);
   check("a confidential prompt still uses its visible local fields", api.libraryRowScore({ id: "secret", name: "Café", secret: true }).score, 360);
   check("rendering with the same query and prompts reuses the answer", api.prepareIndexedSearch(false), true);
