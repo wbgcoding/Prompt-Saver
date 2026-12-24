@@ -88,6 +88,18 @@ pub(crate) fn window_is_minimized(hwnd: isize) -> bool {
 #[cfg(windows)]
 pub(crate) fn position_rec_bar(win: &tauri::WebviewWindow, target_kind: &str, hwnd_or_monitor: isize) {
     let size = win.outer_size().unwrap_or(PhysicalSize::new(320, 56));
+    place_rec_bar(win, target_kind, hwnd_or_monitor, size);
+    // Landing on a display with another scale resizes the bar, which moves its centre and its
+    // right edge: place it again from the new size.
+    if let Ok(now) = win.outer_size() {
+        if now != size {
+            place_rec_bar(win, target_kind, hwnd_or_monitor, now);
+        }
+    }
+}
+
+#[cfg(windows)]
+fn place_rec_bar(win: &tauri::WebviewWindow, target_kind: &str, hwnd_or_monitor: isize, size: PhysicalSize<u32>) {
     if target_kind == "window" {
         let rect = if window_is_minimized(hwnd_or_monitor) { None } else { external_window_rect(hwnd_or_monitor) };
         if let Some((left, top, right, _bottom)) = rect {
