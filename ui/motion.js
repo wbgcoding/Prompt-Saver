@@ -148,12 +148,23 @@ export function holdPlace(el) {
   place();
 }
 
+// Another page in the same scroller must not inherit the room.
+export function dropPlace(box) {
+  box?.querySelector(":scope > .scroll-hold")?.remove();
+}
+
 // A dialog whose list gets shorter (a filter, a search) keeps the height it had, so its controls
-// stay under the pointer. It may still grow, and a closed dialog forgets.
+// stay under the pointer. It may still grow; a closed dialog and a new width forget.
 export function keepHeight(dialog, limit) {
   if (typeof ResizeObserver !== "function") return;
   let tallest = 0;
+  let width = 0;
   new ResizeObserver(() => {
+    if (dialog.offsetWidth !== width) {
+      width = dialog.offsetWidth;
+      tallest = 0;
+      dialog.style.minHeight = "";
+    }
     const now = dialog.offsetHeight;
     if (now && now <= tallest) return;
     tallest = now;

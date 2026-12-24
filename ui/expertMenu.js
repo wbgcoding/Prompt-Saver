@@ -16,6 +16,7 @@ import { EXPERT_DEFS, EXPERT_DROPDOWNS, EXPERT_LABEL_KEYS, EXPERT_PATHS, applyFl
 import { adoptFfmpegButton, afterFlagWrite, afterValueWrite, dropdownRow, ffmpegBtn, ffmpegBtnProxy, flagRow, selectRow, valueRow } from "./expertMenuRows.js";
 import { EXPERT_COLORS, ensureVoiceInfo, assignBannerFront, assignFfmpegAvailable, assignSyncStatusAsked, bannerFront, pathRow, syncBannerStack } from "./expertMenuLive.js";
 import { assignExpertOnlyChanged, assignExpertQuery, assignExpertTab, colorRow, expertCollapsedSet, expertOnlyChanged, expertQuery, expertShownChanged, expertTab, foreignHitRow, isRowChanged, keepChangedRow, paletteRow, queuePaletteSave, syncOnlyChangedChip, toggleExpertGroup } from "./expertMenuControls.js";
+import { dropPlace } from "./motion.js";
 export let expertResetTimer = null;
 // the full width for its track, and anything with children must stay a full row so
 // its subtree reads as one block.
@@ -439,11 +440,15 @@ export async function onResetExpert() {
 const SETTINGS_PAGES = ["main", "expert", "backup", "stats"];
 const SETTINGS_PAGE_TITLE = { main: "settings", expert: "expertMenu", backup: "settingsBackupBtn", stats: "statsSection" };
 let settingsPage = "main";
+let mainPageTop = 0;
 export function currentSettingsPage() { return settingsPage; }
 export function showSettingsPage(name) {
   if (!SETTINGS_PAGES.includes(name)) name = "main";
   const was = settingsPage;
   settingsPage = name;
+  const scroller = settingsEl.querySelector(":scope > .modal");
+  if (was === "main" && name !== "main") mainPageTop = scroller?.scrollTop || 0;
+  dropPlace(scroller);
   $("settings-main").classList.toggle("hidden", name !== "main");
   $("settings-expert").classList.toggle("hidden", name !== "expert");
   $("settings-backup").classList.toggle("hidden", name !== "backup");
@@ -459,6 +464,8 @@ export function showSettingsPage(name) {
     assignSyncStatusAsked(false); // the sync readout is live: ask again on every open
     renderExpert();
   }
+  // Every page starts at its top; the main page comes back where it was left.
+  if (scroller && name !== was) scroller.scrollTop = name === "main" ? mainPageTop : 0;
 }
 
 export function bindExpertMenu() {

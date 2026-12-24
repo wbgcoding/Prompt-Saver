@@ -555,8 +555,8 @@ export const scaleChanged = (key) => async (e) => {
 export function bindSettingsPanel() {
   $("gear").addEventListener("click", () => {
     settingsOpener = document.activeElement;
-    showSettingsPage("main"); // always open on the main page
     settingsEl.classList.remove("hidden");
+    showSettingsPage("main"); // always open on the main page
   });
 
   $("settings-close").addEventListener("click", hideSettings);

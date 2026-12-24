@@ -496,6 +496,42 @@ FOLDER_NAMES = """
 </script>
 """
 
+# Folding a section holds the reading place with a mark in the settings scroller. Another page must
+# neither inherit that room nor the scroll position: the main page would open on blank space.
+SETTINGS_PAGES = """
+<script>
+(async () => {""" + COMMON + """
+  try {
+    await until(() => $('gear'));
+    await sleep(500);
+    $('gear').click();
+    await sleep(300);
+    const modal = document.querySelector('#settings > .modal');
+    const mainHeight = modal.scrollHeight;
+    $('settings-backup-btn').click();
+    await sleep(700);
+    for (const h of document.querySelectorAll('#settings-backup .backup-list-head:not(.open)')) h.click();
+    await sleep(500);
+    for (const h of document.querySelectorAll('#backup-panel .backup-list-head:not(.open)')) h.click();
+    await sleep(500);
+    modal.scrollTop = modal.scrollHeight;
+    await sleep(100);
+    const heads = [...document.querySelectorAll('#backup-panel .backup-list-head.open')];
+    heads.at(-1)?.click();
+    await sleep(400);
+    if (!modal.querySelector(':scope > .scroll-hold')) errs.push('settings pages: folding set no mark, so this case proves nothing');
+    $('expert-back').click();
+    await sleep(300);
+    info.push('main ' + mainHeight + ' back ' + modal.scrollHeight + ' top ' + modal.scrollTop);
+    if (modal.querySelector(':scope > .scroll-hold')) errs.push('settings pages: the mark is still there on the main page');
+    if (modal.scrollTop !== 0) errs.push('settings pages: the main page opens scrolled to ' + modal.scrollTop);
+    if (modal.scrollHeight > mainHeight + 1) errs.push('settings pages: the main page grew from ' + mainHeight + ' to ' + modal.scrollHeight);
+  } catch (e) { errs.push('probe: ' + e.message); }
+  finish();
+})();
+</script>
+"""
+
 # Large Windows text at the minimum window: the backup overview cards drop to fewer columns
 # instead of clipping their values, and the settings dialog stays inside the window.
 TEXT_SCALE = """
@@ -694,6 +730,7 @@ CASES = (
     ("expert-strip", EXPERT_STRIP, MIN_W, 800, "de"),
     ("expert-search", EXPERT_SEARCH, MIN_W, 800, "de"),
     ("about", ABOUT, MIN_W, 800, "en"),
+    ("settings-pages", SETTINGS_PAGES, 900, 600, "en"),
     ("text-scale", TEXT_SCALE, MIN_W, 460, "en"),
     ("text-scale-grid-100", TEXT_SCALE_GRID.replace("__TS__", "1"), MIN_W, 460, "de"),
     ("text-scale-grid-150", TEXT_SCALE_GRID.replace("__TS__", "1.5"), 884, 598, "de"),

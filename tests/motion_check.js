@@ -440,7 +440,7 @@ for (const [label, set, reset] of [
 // ---- holdPlace and keepHeight ----
 
 {
-  const { holdPlace, keepHeight } = await import(pathToFileURL(path.join(root, "motion.js")).href);
+  const { dropPlace, holdPlace, keepHeight } = await import(pathToFileURL(path.join(root, "motion.js")).href);
   globalThis.getComputedStyle = (el) => ({ overflowY: el.scrolls ? "auto" : "visible" });
   const doc = globalThis.document;
   const create = doc.createElement;
@@ -462,6 +462,10 @@ for (const [label, set, reset] of [
   box.heard.forEach((fn) => fn());
   check("hold: a redrawn box stops listening", box.heard.size, 0);
   holdPlace(element());
+  let dropped = 0;
+  dropPlace({ querySelector: (sel) => (sel === ":scope > .scroll-hold" ? { remove: () => { dropped += 1; } } : null) });
+  dropPlace(null);
+  check("hold: a page change drops the mark", dropped, 1);
   doc.createElement = create;
 
   let resized;
@@ -474,6 +478,10 @@ for (const [label, set, reset] of [
     resized();
     return dialog.style.minHeight;
   }), ["min(500px, 90vh)", "min(500px, 90vh)", "min(560px, 90vh)", "", "min(300px, 90vh)"]);
+  dialog.offsetWidth = 900;
+  dialog.offsetHeight = 200;
+  resized();
+  check("height: a new width starts over", dialog.style.minHeight, "min(200px, 90vh)");
   globalThis.ResizeObserver = before;
 }
 
