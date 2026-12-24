@@ -43,12 +43,13 @@ export function placePopover(el, rect, gap = 4) {
   top = Math.max(POP_PAD, Math.min(top, vh - shown - POP_PAD));
   el.style.left = `${left}px`;
   el.style.top = `${top}px`;
-  setOrigin(el, (rect.left + (rect.right ?? rect.left)) / 2, (rect.top + (rect.bottom ?? rect.top)) / 2,
-    { left, top, width: w, height: shown });
+  // The styles unroll it away from its anchor: upwards when most of it stands above.
+  const up = top + shown / 2 < (rect.top + (rect.bottom ?? rect.top)) / 2;
+  el.style.setProperty?.("--roll-up", up ? "1" : "0");
 }
 
-// Popovers and dialogs grow out of whatever opened them and return there: the styles read that
-// point from --origin-x/--origin-y, given here relative to the box that moves.
+// Dialogs grow out of whatever opened them and return there: the styles read that point from
+// --origin-x/--origin-y, given here relative to the box that moves.
 function setOrigin(el, x, y, box, lo = 0, hi = 100) {
   if (!(box.width > 0 && box.height > 0)) return;
   const pct = (offset, size) => `${Math.min(hi, Math.max(lo, (offset / size) * 100))}%`;

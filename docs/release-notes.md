@@ -8,7 +8,7 @@
 
 - **Easier to read in every color theme**: text on buttons, links, warnings and the favorite star now stands out clearly from its background, also with your own theme colors.
 - **One name per feature**: labels, messages and the help now call each feature by the same word everywhere, for example "Voice input", "Text recognition" and "Color picker".
-- **Smooth motion**: menus, dialogs, lists and tabs open, close and move smoothly instead of jumping, a shown password unrolls across its field, a refused entry shakes once, and the statistics charts draw themselves. The "Animations" setting turns this off.
+- **Smooth motion**: menus unroll out of their button and roll back in, dialogs, lists and tabs open, close and move smoothly instead of jumping, the settings gear turns as the settings open, a shown password unrolls across its field, a refused entry shakes once, and the statistics charts draw themselves. The "Animations" setting turns this off.
 - **Movement that shows the way**: views and settings pages push each other aside, a tile grows into its editor and goes back to its place, a new color theme fades in, and the tiles rise one after the other when the app starts.
 - **More room to read**: the header of the help and the settings shrinks as you scroll and shows how far down the page you are.
 - **Dropping files**: a folder opens as you drag a file closer and takes it in.

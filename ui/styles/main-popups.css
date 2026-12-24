@@ -108,17 +108,22 @@
   display: flex;
   flex-direction: column;
 }
-/* Popovers and menus grow out of what opened them and return there. Closing keeps the element
-   rendered, but out of reach, for the length of the exit: no timer and no event decides when it goes. */
+/* Popovers and menus unroll out of what opened them and roll back in, upwards when they stand
+   above it (--roll-up, set where they are placed). Only the clip moves: the box has its final size
+   at once and never fades. The clip leaves room for the shadow around the open box. Closing keeps
+   the element rendered, but out of reach, for the length of the exit: no timer and no event decides
+   when it goes. */
+@property --rolled { syntax: "<number>"; inherits: false; initial-value: 0; }
 .ctx, .pop-motion {
-  transition: opacity var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out),
-    display var(--motion-fast) allow-discrete;
-  transform-origin: var(--origin-x, 50%) var(--origin-y, 0%);
+  --roll-room: calc((var(--rolled) - 1) * 48px);
+  clip-path: inset(calc(var(--rolled) * var(--roll-up, 0) * 100% + var(--roll-room)) -48px
+    calc(var(--rolled) * (1 - var(--roll-up, 0)) * 100% + var(--roll-room)));
+  transition: --rolled var(--motion-panel) var(--ease-out), display var(--motion-panel) allow-discrete;
 }
-.ctx.hidden, .pop-motion.hidden { opacity: 0; transform: scale(0.96); transition-timing-function: var(--ease-in); interactivity: inert; }
+.ctx.hidden, .pop-motion.hidden { --rolled: 1; transition-timing-function: var(--ease-in); interactivity: inert; }
 .ctx.hidden, .ctx.hidden *, .pop-motion.hidden, .pop-motion.hidden * { pointer-events: none !important; }
 @starting-style {
-  .ctx:not(.hidden), .pop-motion:not(.hidden) { opacity: 0; transform: scale(0.96); }
+  .ctx:not(.hidden), .pop-motion:not(.hidden) { --rolled: 1; }
 }
 /* The tile menu opens over an open folder (a .ctx at 70 too, appended later), so it sits one
    layer higher or it would show behind the folder it was opened from. */

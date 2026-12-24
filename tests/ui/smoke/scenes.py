@@ -106,6 +106,37 @@ TRAY = r"""
     say(!rising(), 'the tiles rise again at a later show');
 """
 
+MENUS = r"""
+    await bootReady();
+    const { placePopover } = await import('./popover.js');
+    const say = (ok, text) => { if (!ok) errs.push('scn04: ' + text); };
+    const el = document.createElement('div');
+    el.className = 'ctx hidden';
+    el.innerHTML = '<button>One</button>'.repeat(5);
+    document.body.append(el);
+    const settle = () => el.getAnimations().forEach((a) => a.finish());
+    const rolled = () => Number(getComputedStyle(el).getPropertyValue('--rolled'));
+    for (const [y, up] of [[80, '0'], [innerHeight - 60, '1']]) {
+      await sleep(50);
+      placePopover(el, { left: 200, right: 240, top: y, bottom: y + 30 });
+      say(el.style.getPropertyValue('--roll-up') === up, 'the menu at ' + y + ' unrolls the wrong way');
+      say(rolled() > 0.9 && getComputedStyle(el).opacity === '1', 'the menu does not start rolled in and solid: ' + rolled());
+      settle();
+      say(rolled() === 0 && !getComputedStyle(el).clipPath.includes('100%'), 'the open menu stays clipped');
+      el.classList.add('hidden');
+      say(getComputedStyle(el).display !== 'none', 'the menu is gone before it rolled in');
+      settle();
+      say(getComputedStyle(el).display === 'none', 'the closed menu stays');
+    }
+    el.remove();
+    const gear = document.querySelector('#gear > svg');
+    const turn = () => { gear.getAnimations().forEach((a) => a.finish()); return getComputedStyle(gear).rotate; };
+    document.getElementById('gear').click();
+    say(turn() === '90deg', 'the gear does not turn with the settings: ' + turn());
+    document.getElementById('settings-close').click();
+    say(turn() === 'none', 'the gear does not turn back: ' + turn());
+"""
+
 
 def run(browser, tmp):
     ar_probe = make_ar_probe(browser, tmp)
@@ -113,5 +144,7 @@ def run(browser, tmp):
                       "index", "1000x780", "", BODY % ("true", "scn01"), motion=True)
     failed += ar_probe("scn03", "large movements: after a start into the tray the tiles rise at the first show only",
                        "index", "1000x780", "", TRAY, motion=True)
+    failed += ar_probe("scn04", "menus unroll out of their control and roll back in, the gear turns with the settings",
+                       "index", "1000x780", "", MENUS, motion=True)
     return failed + ar_probe("scn02", "large movements: with reduced motion the result is simply there",
                              "index", "1000x780", "", BODY % ("false", "scn02"))

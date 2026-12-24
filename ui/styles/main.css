@@ -453,6 +453,10 @@ body.drag-active .bar-restore { opacity: 0.1; pointer-events: none; }
    close to the button edge instead of floating in a wide margin. */
 .header-actions .icon-btn { padding: 4px; }
 .header-actions .icon-btn > svg { width: 22px; height: 22px; }
+/* The gear gives a little under the press, turns on while the settings open and back as they close. */
+#gear > svg { transition: rotate var(--motion-panel) var(--ease-out); }
+#gear:active > svg { rotate: 20deg; }
+body:has(> #settings:not(.hidden)) #gear > svg { rotate: 90deg; }
 /* The restore chevrons share one bolder look. */
 .bar-restore > svg { width: 22px; height: 22px; }
 .bar-restore > svg path { stroke-width: 2.6px; }
