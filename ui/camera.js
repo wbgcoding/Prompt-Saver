@@ -112,6 +112,10 @@ function bestMimeType() {
   return "video/webm";
 }
 
+// Before the first grant the browser lists a microphone without an id, which must not read as
+// the "no microphone" entry: it gets a value of its own and asks for any microphone.
+const ANY_MIC = "any-mic";
+
 let audioListGen = 0;
 async function populateAudioDevices() {
   const gen = ++audioListGen;
@@ -124,8 +128,9 @@ async function populateAudioDevices() {
     const devices = await navigator.mediaDevices.enumerateDevices();
     for (const d of devices) {
       if (d.kind !== "audioinput") continue;
+      if (!d.deviceId && opts.some((o) => o.value === ANY_MIC)) continue;
       const opt = document.createElement("option");
-      opt.value = d.deviceId;
+      opt.value = d.deviceId || ANY_MIC;
       opt.textContent = d.label || t("cameraAudioSource");
       opts.push(opt);
     }
@@ -137,6 +142,24 @@ async function populateAudioDevices() {
   audioSelect.innerHTML = "";
   for (const o of opts) audioSelect.appendChild(o);
   if (keep && opts.some((o) => o.value === keep)) audioSelect.value = keep;
+  else if (keep === ANY_MIC) {
+    // The ids are readable now: show the microphone the preview is already using.
+    const used = stream?.getAudioTracks?.()[0]?.getSettings?.().deviceId;
+    audioSelect.value = opts.some((o) => o.value === used) ? used : opts[1]?.value ?? "";
+  }
+}
+
+// The main window cannot read device ids without a grant of its own, so the settings get the
+// camera list from here.
+async function shareCameraDevices() {
+  try {
+    const cameras = (await navigator.mediaDevices.enumerateDevices())
+      .filter((d) => d.kind === "videoinput" && d.deviceId)
+      .map((d) => ({ id: d.deviceId, name: d.label }));
+    if (cameras.length) await window.__TAURI__.event.emit?.("camera-devices", cameras);
+  } catch {
+    // The settings keep their last list.
+  }
 }
 
 function stopStream() {
@@ -168,7 +191,7 @@ async function refreshPreview() {
       frameRate: { ideal: frameRate },
       ...(withDevice && videoDeviceId ? { deviceId: { exact: videoDeviceId } } : {}),
     },
-    audio: audioDeviceId ? { deviceId: { exact: audioDeviceId } } : false,
+    audio: audioDeviceId === ANY_MIC || (audioDeviceId && { deviceId: { exact: audioDeviceId } }) || false,
   });
   try {
     let newStream;
@@ -191,6 +214,9 @@ async function refreshPreview() {
     preview.srcObject = stream;
     noDeviceEl.classList.add("hidden");
     startBtn.disabled = false;
+    // Access was just granted, so ids and names are readable now.
+    populateAudioDevices();
+    shareCameraDevices();
   } catch {
     if (gen !== previewGen) return;
     preview.srcObject = null;

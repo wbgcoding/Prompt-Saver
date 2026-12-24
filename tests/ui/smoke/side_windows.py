@@ -3,6 +3,7 @@ each booted on its own with a probe injected."""
 import json
 import re
 import shutil
+import subprocess
 
 from .harness import REPO, unescape, run_chrome
 from .side_windows_pill import FLOAT_PROBE, FLOAT_VARS_PROBE, FOLDER_PROBE, VARS_PROBE
@@ -15,6 +16,21 @@ from .side_windows_camera import (
     CAMERA_STUB, CAMERA_PROBE, CAMERA_DIRFAIL_STUB, CAMERA_DIRFAIL_PROBE, CAMERA_REC_STUB,
     CAMERA_REC_PROBE,
 )
+
+
+# Real capture devices (the browser's fake ones) need real time, so this one is a node driver.
+def camera_fake_devices(browser):
+    proc = subprocess.run(["node", str(REPO / "tests" / "ui" / "smoke" / "camera_mic.js"), str(browser)],
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=150,
+                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    lines = proc.stdout.strip().splitlines()
+    errs = json.loads(lines[-1]) if lines else ["no probe result"]
+    print("-- camera window with fake devices")
+    for e in errs:
+        print(f"   FAIL: {e}")
+    if not errs:
+        print("   ok")
+    return len(errs)
 
 
 def run(browser, tmp):
@@ -63,4 +79,5 @@ def run(browser, tmp):
         failed += len(errs)
         if not errs:
             print("   ok")
+    failed += camera_fake_devices(browser)
     return failed

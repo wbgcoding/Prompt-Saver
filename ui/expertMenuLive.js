@@ -5,7 +5,7 @@ import { errMessage } from "./errors.js";
 import { fmtBytes } from "./floatShared.js";
 import { openCaptureManager } from "./captureUi.js";
 import { renderExpert } from "./expertMenu.js";
-import { applyFlags, EXPERT_PATHS } from "./expertMenuRegistry.js";
+import { applyFlags, EXPERT_PATHS, persistUiText } from "./expertMenuRegistry.js";
 import { rowResetBtn, withTip } from "./expertMenuRows.js";
 
 // A `--demo` / `--demo-off` start that was refused leaves the app in the other mode; the page
@@ -37,7 +37,26 @@ export let ocrLangsCache = []; // [{tag, label}], fetched once at startup (init(
 export function assignOcrLangsCache(v) { ocrLangsCache = v; }
 export let micDevicesCache = []; // [{id, name}], fetched on first use (ensureVoiceInfo)
 export function assignMicDevicesCache(v) { micDevicesCache = v; }
-export let cameraDevicesCache = []; // [{id, name}], fetched once at startup (init())
+export let cameraDevicesCache = []; // [{id, name}], only entries with an id
+// Unnamed cameras are numbered; an entry without id could not be chosen and is left out.
+function cameraEntries(list) {
+  return (Array.isArray(list) ? list : []).filter((d) => d?.id).map((d, i) => ({
+    id: d.id, name: d.name || t("cameraDeviceN").replace("{n}", () => String(i + 1)),
+  }));
+}
+function storedCameras() {
+  try { return cameraEntries(JSON.parse(settings.ui_texts?.cameraDeviceList || "[]")); }
+  catch { return []; }
+}
+// The camera window has access to the devices, so its list wins and is kept for later starts.
+function takeCameraList(list) {
+  const cameras = cameraEntries(list);
+  if (!cameras.length) return;
+  cameraDevicesCache = cameras;
+  const json = JSON.stringify(list.map((d) => ({ id: d.id, name: d.name })));
+  if (json !== settings.ui_texts?.cameraDeviceList) persistUiText("cameraDeviceList", json);
+  if (!$("settings-expert").classList.contains("hidden")) renderExpert();
+}
 let captureSettingsPrimed = false;
 export function primeCaptureSettings() {
   if (captureSettingsPrimed) return;
@@ -52,11 +71,14 @@ export function primeCaptureSettings() {
   listen("recording-sweep-done", (e) => notifyRecordingSweep(e.payload?.count, e.payload?.bytes));
   invoke("default_recording_dir").then((d) => { defaultRecordingDir = d || ""; }).catch(() => {});
   invoke("ocr_languages").then((langs) => { assignOcrLangsCache(langs || []); }).catch(() => {});
-  // Device enumeration supplies the expert dropdown without opening a camera stream.
+  // Device enumeration supplies the expert dropdown without opening a camera stream. Without a
+  // grant it has no ids, and the list the camera window reported last stays.
+  cameraDevicesCache = storedCameras();
+  listen("camera-devices", (e) => takeCameraList(e.payload));
   navigator.mediaDevices?.enumerateDevices?.().then((devs) => {
-    cameraDevicesCache = devs.filter((d) => d.kind === "videoinput").map((d, i) => ({
-      id: d.deviceId, name: d.label || t("cameraDeviceN").replace("{n}", () => String(i + 1)),
-    }));
+    const own = cameraEntries(devs.filter((d) => d.kind === "videoinput")
+      .map((d) => ({ id: d.deviceId, name: d.label })));
+    if (own.length) cameraDevicesCache = own;
   }).catch(() => {});
 }
 // Whether ffmpeg was found (see ffmpeg_status: never probed on app start, only the first time
