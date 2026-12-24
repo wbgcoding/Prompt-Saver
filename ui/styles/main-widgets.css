@@ -736,6 +736,8 @@ select.modal-input { padding-right: 30px; }
 /* Nothing to sweep: dimmed like the other off buttons, but still hoverable so the tooltip says why. */
 .ret-side .retention-clean:disabled { opacity: 0.5; cursor: not-allowed; }
 .ret-side .retention-clean:disabled:hover { background: transparent; color: inherit; border-color: var(--border); }
+/* A version cannot be skipped while it is being installed. */
+#update-modal-skip:disabled { opacity: 0.5; cursor: not-allowed; }
 /* The switch row keeps its own look; its effect line sits right under it. */
 .ret-switch { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-top: 1px solid var(--border); }
 .ret-switch > .switch-field { margin: 0; }
