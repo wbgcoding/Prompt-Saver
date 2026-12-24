@@ -5,6 +5,7 @@ import { EXPERT_TIP_SET } from "./expertConfig.js";
 import { hideSettings } from "./settingsPanel.js";
 import EN from "./i18n/en.js";
 import { openBackups } from "./backups.js";
+import { hideOpenLibrary } from "./libraryList.js";
 import { showSettingsPage } from "./expertMenu.js";
 
 // A search matches if the term is in the active language OR in English: English
@@ -80,6 +81,7 @@ export function flashSettingsRow(el) {
 // actually owns the row, then scroll it into view and flash it, so the
 // setting that was found is the one the eye lands on.
 export async function openSettingsDirectoryEntry(entry) {
+  if (entry.area !== "library") hideOpenLibrary();
   if (entry.area === "normal") {
     settingsEl.classList.remove("hidden");
     showSettingsPage("main");

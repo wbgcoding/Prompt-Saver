@@ -30,66 +30,95 @@ export function bgOpLabel(kind) {
 }
 export const bgOpsPop = document.createElement("div");
 
-export function closeBgOpsPop() { bgOpsPop.classList.add("hidden"); }
+export function closeBgOpsPop() {
+  bgOpsPop.classList.add("hidden");
+  bgOpsRows.clear(); // the next opening builds its rows anew, in the language of that moment
+}
+
+// Rows of the open popover by job: a progress tick only rewrites the figure, so the focus and a
+// click under way on a row's button survive it. A job in another state gets a new row.
+const bgOpsRows = new Map(); // id -> { shape, row }
+const bgOpShape = (op) => [op.kind, op.state, op.target || "", op.pct != null, op.started_at_ms].join("|");
+
+function paintBgOpPct(pct, op) {
+  const pctNum = op.state === "done" ? 100 : op.pct != null ? op.pct : null;
+  pct.textContent = op.state === "error" ? EMPTY_VALUE : op.state === "done" ? "100%" : (op.pct != null ? `${op.pct}%` : "…");
+  if (pctNum == null) return;
+  pct.setAttribute("role", "progressbar");
+  pct.setAttribute("aria-valuemin", "0");
+  pct.setAttribute("aria-valuemax", "100");
+  pct.setAttribute("aria-valuenow", String(pctNum));
+  pct.setAttribute("aria-valuetext", t("a11yPctOnly").replace("{pct}", String(pctNum)));
+}
 
 export function renderBgOpsPop(ops) {
-  bgOpsPop.innerHTML = "";
   if (!ops.length) {
+    bgOpsRows.clear();
+    bgOpsPop.innerHTML = "";
     const empty = document.createElement("div");
     empty.className = "pick-history-empty";
     empty.textContent = t("bgNone");
     bgOpsPop.appendChild(empty);
     return;
   }
-  for (const op of ops) {
-    const row = document.createElement("div");
-    row.className = "bg-ops-row";
-    const label = document.createElement("span");
-    label.className = "bg-ops-label";
-    label.textContent = bgOpLabel(op.kind);
-    const pct = document.createElement("span");
-    pct.className = "bg-ops-pct";
-    const pctNum = op.state === "done" ? 100 : op.pct != null ? op.pct : null;
-    pct.textContent = op.state === "error" ? EMPTY_VALUE : op.state === "done" ? "100%" : (op.pct != null ? `${op.pct}%` : "…");
-    if (pctNum != null) {
-      pct.setAttribute("role", "progressbar");
-      pct.setAttribute("aria-valuemin", "0");
-      pct.setAttribute("aria-valuemax", "100");
-      pct.setAttribute("aria-valuenow", String(pctNum));
-      pct.setAttribute("aria-valuetext", t("a11yPctOnly").replace("{pct}", String(pctNum)));
+  const rows = ops.map((op) => {
+    const id = op.id || op.kind;
+    const shape = bgOpShape(op);
+    const known = bgOpsRows.get(id);
+    if (known?.shape === shape) {
+      paintBgOpPct(known.row.children[1], op);
+      return known.row;
     }
-    row.append(label, pct);
-    if (op.target) {
-      const openBtn = document.createElement("button");
-      openBtn.type = "button";
-      openBtn.className = "ghost-btn bg-ops-action";
-      openBtn.textContent = t("bgOpenFolder");
-      openBtn.addEventListener("click", () => invoke("open_bg_op_folder", { path: op.target }).catch((err) => errToast(err)));
-      row.appendChild(openBtn);
-    }
-    if (op.state === "running" || op.state === "indeterminate") {
-      const cancelCmd = BG_OP_CANCEL_CMD[op.kind];
-      if (cancelCmd) {
-        const cancelBtn = document.createElement("button");
-        cancelBtn.type = "button";
-        cancelBtn.className = "ghost-btn bg-ops-action";
-        cancelBtn.textContent = t("cancel");
-        cancelBtn.addEventListener("click", () => {
-          // A batch export can show several "export" rows, each with its own generation
-          // number in op.id ("export-<n>"); a plain cancel_export() would hit the video
-          // editor's last export instead of the clicked row.
-          if (op.kind === "export") {
-            const generation = Number(op.id.split("-").pop());
-            invoke("cancel_export_job", { generation }).catch(() => {});
-          } else {
-            invoke(cancelCmd).catch(() => {});
-          }
-        });
-        row.appendChild(cancelBtn);
-      }
-    }
-    bgOpsPop.appendChild(row);
+    const row = buildBgOpRow(op);
+    bgOpsRows.set(id, { shape, row });
+    return row;
+  });
+  for (const [id, { row }] of bgOpsRows) if (!rows.includes(row)) bgOpsRows.delete(id);
+  for (const el of [...bgOpsPop.children]) if (!rows.includes(el)) el.remove();
+  // Only a row that is out of place is moved: moving one would drop its focus.
+  rows.forEach((row, i) => { if (bgOpsPop.children[i] !== row) bgOpsPop.insertBefore(row, bgOpsPop.children[i] || null); });
+}
+
+function buildBgOpRow(op) {
+  const row = document.createElement("div");
+  row.className = "bg-ops-row";
+  const label = document.createElement("span");
+  label.className = "bg-ops-label";
+  label.textContent = bgOpLabel(op.kind);
+  const pct = document.createElement("span");
+  pct.className = "bg-ops-pct";
+  paintBgOpPct(pct, op);
+  row.append(label, pct);
+  if (op.target) {
+    const openBtn = document.createElement("button");
+    openBtn.type = "button";
+    openBtn.className = "ghost-btn bg-ops-action";
+    openBtn.textContent = t("bgOpenFolder");
+    openBtn.addEventListener("click", () => invoke("open_bg_op_folder", { path: op.target }).catch((err) => errToast(err)));
+    row.appendChild(openBtn);
   }
+  if (op.state === "running" || op.state === "indeterminate") {
+    const cancelCmd = BG_OP_CANCEL_CMD[op.kind];
+    if (cancelCmd) {
+      const cancelBtn = document.createElement("button");
+      cancelBtn.type = "button";
+      cancelBtn.className = "ghost-btn bg-ops-action";
+      cancelBtn.textContent = t("cancel");
+      cancelBtn.addEventListener("click", () => {
+        // A batch export can show several "export" rows, each with its own generation
+        // number in op.id ("export-<n>"); a plain cancel_export() would hit the video
+        // editor's last export instead of the clicked row.
+        if (op.kind === "export") {
+          const generation = Number(op.id.split("-").pop());
+          invoke("cancel_export_job", { generation }).catch(() => {});
+        } else {
+          invoke(cancelCmd).catch(() => {});
+        }
+      });
+      row.appendChild(cancelBtn);
+    }
+  }
+  return row;
 }
 
 // Keyed by "id:started_at_ms": the id is unique per job (a batch of exports runs

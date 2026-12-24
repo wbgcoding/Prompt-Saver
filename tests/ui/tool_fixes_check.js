@@ -1,0 +1,122 @@
+// Tool fixes, real extracted source in node vms: a progress tick keeps the focused button of a
+// background job, the search overlay serves the same words in another case, a settings or help hit
+// closes the library lying above it, taking a confidential side into an ordinary prompt asks first,
+// the statistics keep the keyboard focus over a redraw, and a recording result opens over the
+// screenshot editor and owns the keys there.
+// Run:  node tests/ui/tool_fixes_check.js      Exit: 0 = clean, 1 = problems.
+// UI_CHECK_DIR points it at another copy of ui/.
+const { read, extractBlock, problems, check, run } = require("./main_window_fixes_lib.js");
+const { makeDoc } = require("./mini_dom.js");
+
+const strip = (s) => s.replace(/^export /gm, "");
+const tick = () => new Promise((r) => setTimeout(r, 5));
+
+function checkJobRows() {
+  const src = read("bgOps.js");
+  const doc = makeDoc();
+  const code = strip(src.slice(src.indexOf("export const bgOpsPop"), src.indexOf("// Keyed by \"id:started_at_ms\"")))
+    .replace("const bgOpsPop =", "var bgOpsPop =");
+  const sb = run(code, { document: doc, t: (k) => k, EMPTY_VALUE: "-", bgOpLabel: (k) => k, BG_OP_CANCEL_CMD: { export: "cancel_export", convert: "c" }, invoke: async () => {}, errToast() {} });
+  doc.roots.push(sb.bgOpsPop);
+  const op = (id, pct, state = "running") => ({ id, kind: "export", state, pct, started_at_ms: 1 });
+  sb.renderBgOpsPop([op("export-1", 10), op("export-2", 20)]);
+  const cancel = sb.bgOpsPop.children[1].children[2];
+  cancel.focus();
+  sb.renderBgOpsPop([op("export-1", 11), op("export-2", 21)]);
+  check(doc.activeElement === cancel && sb.bgOpsPop.children[1].children[1].textContent === "21%", "a progress tick updates the figure and keeps the focused Cancel button");
+  sb.renderBgOpsPop([op("export-2", 22)]);
+  check(sb.bgOpsPop.children.length === 1 && doc.activeElement === cancel, "a finished neighbour leaves without disturbing the row");
+  sb.renderBgOpsPop([op("export-2", 100, "done")]);
+  check(sb.bgOpsPop.children[0].children.length === 2, "a finished job loses its Cancel button");
+  sb.renderBgOpsPop([]);
+  check(sb.bgOpsPop.children.length === 1 && sb.bgOpsPop.children[0].className === "pick-history-empty", "no jobs show the empty line");
+}
+
+function checkSearchCase() {
+  const src = read("globalSearch.js");
+  const same = /^const sameQuery = .*$/m.exec(src);
+  const sb = run((same ? same[0] : "") + "\n" + extractBlock(src, "function gsReadyRequest("), { gsPromptReq: { done: true, q: "Mail" } });
+  check(sb.gsReadyRequest("mail") !== null, "an answer for Mail also serves mail");
+  check(sb.gsReadyRequest("mails") === null, "another word is another request");
+}
+
+async function checkLibraryCloses() {
+  const list = read("libraryList.js");
+  const helper = list.includes("function hideOpenLibrary(") ? strip(extractBlock(list, "export function hideOpenLibrary(")) : "";
+  const el = () => ({ value: "", checked: false, classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, click() {} });
+  const press = async (file, marker, call) => {
+    let hidden = 0;
+    const known = {
+      $: el, settingsEl: el(), libraryEl: { classList: { contains: () => false } }, hideLibrary: () => { hidden++; }, expertShownChanged: new Set(),
+      Set, Promise, setTimeout, document: { querySelector: () => null },
+    };
+    const sb = new Proxy(known, { has: () => true, get: (o, k) => (k === Symbol.unscopables ? undefined : k in o ? o[k] : () => null), set: (o, k, v) => { o[k] = v; return true; } });
+    await new Function("sb", `with (sb) { ${helper}\n${strip(extractBlock(read(file), marker))}\nreturn ${call}; }`)(sb);
+    return hidden;
+  };
+  check(await press("globalSearch.js", "export function gsOpenHelp(", 'gsOpenHelp({ title: "x" })') === 1, "a help hit closes the library above it");
+  check(await press("expertMenuControls.js", "export function jumpToExpertSetting(", 'jumpToExpertSetting("a", "flags")') === 1, "an expert setting hit closes the library above it");
+  check(await press("settingsSearch.js", "export async function openSettingsDirectoryEntry(", 'openSettingsDirectoryEntry({ area: "normal" })') === 1, "a settings hit closes the library above it");
+  check(await press("settingsSearch.js", "export async function openSettingsDirectoryEntry(", 'openSettingsDirectoryEntry({ area: "library" })') === 0, "a hit inside the library leaves it open");
+}
+
+async function checkCompareAsks() {
+  const src = read("management.js");
+  const take = async (target, source, answer) => {
+    const calls = [];
+    const sb = run("let takeSideBusy = false;\n" + strip(extractBlock(src, "export async function takeCompareSide(")), {
+      confirmDialog: async () => { calls.push("ask"); return answer; }, takeCompareSideRun: async () => { calls.push("take"); }, t: (k) => k,
+    });
+    await sb.takeCompareSide(target, source);
+    return calls.join();
+  };
+  const open = { name: "a", secret: false }, sealed = { name: "b", secret: true };
+  check(await take(open, sealed, false) === "ask", "confidential text into an ordinary prompt asks, and a no changes nothing");
+  check(await take(open, sealed, true) === "ask,take", "a yes takes the side");
+  check(await take(sealed, open, false) === "take" && await take(sealed, sealed, false) === "take", "the other directions ask nothing");
+}
+
+async function checkStatsFocus() {
+  const src = read("management.js");
+  const helper = src.includes("function refocusRedrawn(") ? extractBlock(src, "function refocusRedrawn(") : "";
+  const doc = makeDoc();
+  const root = doc.createElement("div"), chip = doc.createElement("button");
+  root.append(chip); doc.roots.push(root); chip.focus();
+  root.querySelector = (sel) => (sel === '[data-period="30"]' ? root.children[0] : null);
+  run(helper + "\n" + extractBlock(src, 'chip.addEventListener("click", () => {') + ");", {
+    document: doc, root, chip, key: "30", periodKey: "7", settings: {}, invoke: async () => {}, errToast() {},
+    renderStatsPanel: async () => { await tick(); root.innerHTML = ""; root.append(doc.createElement("button")); },
+  });
+  chip.on.click();
+  await tick(); await tick(); await tick();
+  check(doc.activeElement === root.children[0], "a new period keeps the focus on its button");
+  for (const id of ["dupes", "trash", "error-log"]) {
+    check(src.includes(`$("${id}-close").addEventListener("click", () => hideRestoringFocus($("${id}-modal")));`), `closing ${id} gives the focus back`);
+  }
+}
+
+function checkRecordingOverEditor() {
+  const css = read("styles/main-composer.css");
+  check(/body:has\(#snip-edit:not\(\.hidden\)\) :is\([^)]*#rec-modal[^)]*\)\.overlay \{ z-index: 94; \}/.test(css), "the recording result lies above the open screenshot editor");
+  const open = { "snip-edit": true, "rec-modal": true };
+  const main = read("main.js");
+  const at = main.indexOf("const editorOwnsKeys = ");
+  const sb = run(main.slice(at, main.indexOf(";\n", at) + 1).replace("const ", "var "), {
+    captureOpen: (id) => !!open[id], $: (id) => ({ classList: { contains: () => !open[id] } }),
+  });
+  check(sb.editorOwnsKeys() === false, "Escape and Tab reach the recording result over the editor");
+  open["rec-modal"] = false;
+  check(sb.editorOwnsKeys() === true, "without it the editor owns the keys");
+  check(/SNIP_EDIT_OVER_DIALOGS = \[[^\]]*"rec-modal"/.test(read("snipEditorPointer.js")), "the editor's own shortcuts rest under the recording result");
+}
+
+(async () => {
+  for (const fn of [checkJobRows, checkSearchCase, checkLibraryCloses, checkCompareAsks, checkStatsFocus, checkRecordingOverEditor]) {
+    try { await fn(); } catch (e) { problems.push(`${fn.name}: ${e.message}`); }
+  }
+  if (problems.length) {
+    console.error("tool_fixes_check: FAILED\n  " + problems.join("\n  "));
+    process.exit(1);
+  }
+  console.log("tool_fixes_check: ok");
+})();

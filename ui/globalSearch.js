@@ -1,6 +1,6 @@
 // Search everything overlay.
 import { copyOnCooldown, recordCopy } from "./copyFlow.js";
-import { assignLibQuery, computeLibSearchScore, copyResolved, libQuery, toastCopied } from "./library.js";
+import { assignLibQuery, computeLibSearchScore, copyResolved, hideOpenLibrary, libQuery, toastCopied } from "./library.js";
 import { $, debounced, flag, gateOpen, invoke, modal, optFlag, prompts, settings, t, val } from "./core.js";
 import { tagsOn } from "./tags.js";
 import { notesOn } from "./tiles.js";
@@ -85,6 +85,8 @@ function gsPromptHit(p) {
 // does not ship every hit. Its count is kept, and "show more" asks for the next page.
 const GS_HIT_PAGE = 200;
 let gsPromptReq = null; // { key, q, prompts, keep, done, hits, map, byId, secret, loaded, total, floor, fetching, promise }
+// The index ignores case, so an answer also serves the same words typed in another case.
+const sameQuery = (a, b) => a.toLowerCase() === b.toLowerCase();
 function gsPromptKey(q) {
   return [q.toLowerCase(), flag("fuzzySearch"), tagsOn(), notesOn(), flag("choiceVars")].join("|");
 }
@@ -102,7 +104,7 @@ function gsPromptRequest(q) {
     req.byId = new Map(prompts.map((p) => [p.id, p]));
     req.secret = prompts.filter((p) => p.secret);
     req.done = true;
-    if (gsOpen && gsQuery.trim() === req.q) gsRender(req.keep);
+    if (gsOpen && sameQuery(gsQuery.trim(), req.q)) gsRender(req.keep);
   });
   return req;
 }
@@ -165,7 +167,7 @@ function gsScoreOf(req, p, q) {
 }
 
 function gsReadyRequest(q) {
-  return gsPromptReq && gsPromptReq.done && gsPromptReq.q === q ? gsPromptReq : null;
+  return gsPromptReq && gsPromptReq.done && sameQuery(gsPromptReq.q, q) ? gsPromptReq : null;
 }
 
 export function gsPromptHits(q) {
@@ -286,6 +288,7 @@ export function gsOpenHelp(cat) {
   $("help-search").value = cat.title;
   assignHelpCollapsed(new Set());
   renderHelp();
+  hideOpenLibrary();
   $("help").classList.remove("hidden");
 }
 

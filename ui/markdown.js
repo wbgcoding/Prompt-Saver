@@ -273,7 +273,7 @@ export function renderMarkdown(text) {
     // An indented line right under a list item belongs to that item.
     if (list && MD_LIST_CONT.test(line) && !MD_UL.test(line) && !MD_OL.test(line)) {
       const last = out.length - 1;
-      out[last] = out[last].replace(/<\/li>$/, `<br>${mdInline(line.trim())}</li>`);
+      out[last] = out[last].replace(/<\/li>$/, () => `<br>${mdInline(line.trim())}</li>`);
       continue;
     }
     const head = MD_HEAD.exec(line);

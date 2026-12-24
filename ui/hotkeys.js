@@ -33,11 +33,14 @@ export function accelFromEvent(e) {
   if (e.metaKey) mods.push("Super");
   if (!mods.length) return null;
   let key = e.key;
-  if (key === " ") key = "Space";
+  // The number pad has key codes of its own (with Num Lock off it sends the navigation keys, whose
+  // names are longer than one character).
+  if (/^Numpad/.test(e.code || "") && key.length === 1) key = e.code;
+  else if (key === " ") key = "Space";
   else if (key.startsWith("Arrow")) key = key.slice(5);
   // A typed "+" would be split apart by the "+" separator and refused by the backend parser, which
-  // names the plus key "Equal" (the same key as "=", Windows VK_OEM_PLUS) or "NumpadAdd".
-  else if (key === "+") key = e.code === "NumpadAdd" ? "NumpadAdd" : "Equal";
+  // names the plus key "Equal" (the same key as "=", Windows VK_OEM_PLUS).
+  else if (key === "+") key = "Equal";
   else if (key.length === 1) key = /^[A-Za-z]$/.test(key) ? key.toUpperCase() : physicalKeyName(e) || key.toUpperCase();
   return [...mods, key].join("+");
 }
@@ -53,7 +56,8 @@ export const MOD_LABELS = {
 };
 // Key names the backend parser spells out that read better as the character on the key.
 const KEY_LABELS = {
-  Equal: "=", NumpadAdd: "Num +", Semicolon: ";", Comma: ",", Minus: "-", Period: ".", Slash: "/",
+  Equal: "=", NumpadAdd: "Num +", NumpadSubtract: "Num -", NumpadMultiply: "Num *", NumpadDivide: "Num /",
+  NumpadDecimal: "Num ,", ...Object.fromEntries(Array.from({ length: 10 }, (_, n) => [`Numpad${n}`, `Num ${n}`])), Semicolon: ";", Comma: ",", Minus: "-", Period: ".", Slash: "/",
   Backquote: "`", BracketLeft: "[", Backslash: "\\", BracketRight: "]", Quote: "'",
 };
 // Named keys the UI languages spell out (the same strings the shortcut overview uses).

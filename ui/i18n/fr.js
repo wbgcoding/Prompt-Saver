@@ -1957,6 +1957,7 @@ export default {
     compareTakeLeft: "Utiliser la gauche",
     compareTakeRight: "Utiliser la droite",
     compareTaken: "Entrée mise à jour",
+    compareSecretMsg: "Le texte confidentiel est copié dans « {name} », qui n'est pas confidentiel. Il y est enregistré sans chiffrement.",
     compareMissing: "L'une des deux entrées n'existe plus",
     statsExport: "Exporter les statistiques",
     statsTxtPrompts: "Prompts",

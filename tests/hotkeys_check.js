@@ -54,6 +54,10 @@ async function main() {
   check("alt alone is a modifier", H.accelFromEvent(ev({ altKey: true, key: "x" })), "Alt+X");
   check("shift alone is a modifier", H.accelFromEvent(ev({ shiftKey: true, key: "x" })), "Shift+X");
   check("meta becomes Super", H.accelFromEvent(ev({ metaKey: true, key: "x" })), "Super+X");
+  check("a number pad digit keeps its own key", H.accelFromEvent(ev({ ctrlKey: true, key: "1", code: "Numpad1" })), "CommandOrControl+Numpad1");
+  check("a number pad operator keeps its own key", H.accelFromEvent(ev({ ctrlKey: true, key: "-", code: "NumpadSubtract" })), "CommandOrControl+NumpadSubtract");
+  check("with num lock off the pad is the navigation keys", H.accelFromEvent(ev({ ctrlKey: true, key: "End", code: "Numpad1" })), "CommandOrControl+End");
+  check("a number pad digit reads as one", H.prettyAccel("CommandOrControl+Numpad1"), "Ctrl + Num 1");
   check("no modifier gives null", H.accelFromEvent(ev({ key: "p" })), null);
   check("a bare function key gives null", H.accelFromEvent(ev({ key: "F5" })), null);
   check("Control itself is not a combo", H.accelFromEvent(ev({ ctrlKey: true, key: "Control" })), null);

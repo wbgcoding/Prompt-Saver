@@ -94,6 +94,12 @@ export function hideLibrary() {
   if (gridDirty) { assignGridDirty(false); renderGrid(true); }
 }
 
+// The library lies above the settings and the help: whoever opens one of those from outside closes
+// it first.
+export function hideOpenLibrary() {
+  if (!libraryEl.classList.contains("hidden")) hideLibrary();
+}
+
 // How hard the filters are biting, in the header where the filters are.
 export function updateLibraryCount(shown) {
   const count = $("library-count");

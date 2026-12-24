@@ -4,6 +4,7 @@ import { unrollBox } from "./motion.js";
 import { holdScroll } from "./expertColumns.js";
 import { EXPERT_SELECTS, EXPERT_TABS, EXPERT_VALUES, groupFlags, SETTINGS_AREA_LABEL } from "./expertConfig.js";
 import { renderGrid, renderViews } from "./views.js";
+import { hideOpenLibrary } from "./libraryList.js";
 import { loadPalette, refreshColorUI } from "./theme.js";
 import { hotkeyClearX } from "./windowChrome.js";
 import { bindHotkeyField, commitRecPauseHotkey, commitRecStopHotkey, hotkeyMessage, prettyAccel } from "./hotkeys.js";
@@ -240,6 +241,7 @@ export function expertTabIndexOf(key, kind) {
 // it into view and flash it: same shape as openSettingsDirectoryEntry
 // above, for a setting the expert search already owns.
 export function jumpToExpertSetting(key, kind) {
+  hideOpenLibrary();
   settingsEl.classList.remove("hidden");
   expertTab = expertTabIndexOf(key, kind);
   expertQuery = "";

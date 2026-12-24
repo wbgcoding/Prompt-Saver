@@ -1964,6 +1964,7 @@ export default {
     compareTakeLeft: "Alege stânga",
     compareTakeRight: "Alege dreapta",
     compareTaken: "Intrare actualizată",
+    compareSecretMsg: "Textul confidențial este copiat în „{name}”, care nu este confidențial. Acolo este salvat necriptat.",
     compareMissing: "Una dintre cele două intrări lipsește",
     statsExport: "Exportă statisticile",
     statsTxtPrompts: "Prompturi",

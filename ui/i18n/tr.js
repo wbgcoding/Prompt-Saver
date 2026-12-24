@@ -1964,6 +1964,7 @@ export default {
     compareTakeLeft: "Solu al",
     compareTakeRight: "Sağı al",
     compareTaken: "Girdi güncellendi",
+    compareSecretMsg: "Gizli metin, gizli olmayan “{name}” istemine kopyalanır. Orada şifrelenmeden saklanır.",
     compareMissing: "İki kayıttan biri eksik",
     statsExport: "İstatistikleri dışa aktar",
     statsTxtPrompts: "İstemler",

@@ -1964,6 +1964,7 @@ export default {
     compareTakeLeft: "Linke Fassung übernehmen",
     compareTakeRight: "Rechte Fassung übernehmen",
     compareTaken: "Eintrag aktualisiert",
+    compareSecretMsg: "Der vertrauliche Text wird in „{name}“ übernommen. Dieser Prompt ist nicht vertraulich, der Text liegt dort unverschlüsselt.",
     compareMissing: "Einer der beiden Einträge ist nicht mehr vorhanden",
     statsExport: "Statistik exportieren",
     statsTxtPrompts: "Prompts",

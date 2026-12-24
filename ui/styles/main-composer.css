@@ -229,8 +229,8 @@ body:has(#snip-edit:not(.hidden)) #confirm-modal.overlay { z-index: 95; }
 /* The message wraps inside whatever width the button row needs instead of widening the box. */
 #confirm-modal .modal-narrow:has(#confirm-alt:not(.hidden)) .confirm-msg { contain: inline-size; }
 /* The editor's "Recognize text" answers in the OCR dialogs (and their "new button"
-   follow-up) over the still-open editor. */
-body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal).overlay { z-index: 94; }
+   follow-up) over the still-open editor; a recording that ends meanwhile shows its result there too. */
+body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal, #rec-modal).overlay { z-index: 94; }
 .modal {
   width: min(37.1428571rem, 92vw);
   max-height: var(--modal-max-vh, 88vh);

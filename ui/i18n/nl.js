@@ -1964,6 +1964,7 @@ export default {
     compareTakeLeft: "Links gebruiken",
     compareTakeRight: "Rechts gebruiken",
     compareTaken: "Item bijgewerkt",
+    compareSecretMsg: "De vertrouwelijke tekst wordt gekopieerd naar “{name}”, dat niet vertrouwelijk is. Daar wordt de tekst onversleuteld opgeslagen.",
     compareMissing: "Een van de twee items is verdwenen",
     statsExport: "Statistieken exporteren",
     statsTxtPrompts: "Prompts",

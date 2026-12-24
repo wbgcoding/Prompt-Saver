@@ -1,5 +1,5 @@
 // Statistics, duplicate finder, compare view, trash, error log.
-import { $, adoptRestored, assignLibraryTab, assignPrompts, assignSettings, errToast, EXPERT_ACTIONS, flag, hideToast, invoke, LANG, libraryEl, optFlag, prompts, rememberOpener, settings, settingsEl, stateFlag, t, toast, txt, undoToast, val } from "./core.js";
+import { $, adoptRestored, assignLibraryTab, assignPrompts, assignSettings, errToast, EXPERT_ACTIONS, flag, hideToast, invoke, LANG, libraryEl, optFlag, prompts, hideRestoringFocus, rememberOpener, settings, settingsEl, stateFlag, t, toast, txt, undoToast, val } from "./core.js";
 import { drawChart, holdPlace, unroll } from "./motion.js";
 import { renderExpert, showSettingsPage } from "./expertMenu.js";
 import { applyFlags, applyValues } from "./expertMenuRegistry.js";
@@ -67,6 +67,11 @@ export function statsPeriodKey() {
 // Counts renders so a slow usage_stats answer (all time over a big history) that arrives
 // after a newer one (a shorter period clicked afterwards) is dropped instead of painted last.
 let statsGen = 0;
+// A redraw takes the control that caused it along: the keyboard goes back to its new copy, unless
+// the user moved on meanwhile.
+function refocusRedrawn(root, selector) {
+  if (document.activeElement === document.body) root.querySelector(selector)?.focus();
+}
 export async function renderStatsPanel(body) {
   const gen = ++statsGen;
   const on = optFlag("usageStats");
@@ -124,7 +129,7 @@ export async function renderStatsPanel(body) {
       if (key === periodKey) return;
       settings.ui_texts = { ...(settings.ui_texts || {}), statsPeriod: key };
       invoke("set_ui_text", { key: "statsPeriod", value: key }).catch((err) => errToast(err));
-      renderStatsPanel(root);
+      renderStatsPanel(root).then(() => refocusRedrawn(root, `[data-period="${key}"]`));
     });
     periodRow.appendChild(chip);
   }
@@ -198,7 +203,8 @@ export async function renderStatsPanel(body) {
   attachSelectPicker(topSel);
   topSel.addEventListener("change", async () => {
     await saveBackupSetting("value", "statsTopN", Number(topSel.value));
-    renderStatsPanel(root);
+    await renderStatsPanel(root);
+    refocusRedrawn(root, "#stats-topn");
   });
   topHead.append(statSection(t("statTop")), topSel);
   body.appendChild(topHead);
@@ -616,6 +622,12 @@ export async function takeCompareSide(target, source) {
   if (takeSideBusy) return;
   takeSideBusy = true;
   try {
+    // The target stays an ordinary prompt: its text would lie on the disk in the clear.
+    if (source.secret && !target.secret && !(await confirmDialog({
+      title: t("flagSecretPrompts"),
+      message: t("compareSecretMsg").replace("{name}", () => target.name),
+      confirmLabel: t("apply"),
+    }))) return;
     await takeCompareSideRun(target, source);
   } finally {
     takeSideBusy = false;
@@ -761,6 +773,7 @@ export async function emptyTrashAll() {
 // it is a look-back tool, not live.
 export let errorLogList = [];
 export async function openErrorLog() {
+  rememberOpener($("error-log-modal"));
   $("error-log-modal").classList.remove("hidden");
   try { errorLogList = await invoke("list_error_log"); } catch (e) { errToast(e); errorLogList = []; }
   renderErrorLogList();
@@ -818,18 +831,18 @@ export async function clearErrorLogAll() {
 }
 
 export function bindManagement() {
-  $("dupes-close").addEventListener("click", () => $("dupes-modal").classList.add("hidden"));
-  $("dupes-modal").addEventListener("pointerdown", (e) => { if (e.target === $("dupes-modal")) $("dupes-modal").classList.add("hidden"); });
+  $("dupes-close").addEventListener("click", () => hideRestoringFocus($("dupes-modal")));
+  $("dupes-modal").addEventListener("pointerdown", (e) => { if (e.target === $("dupes-modal")) hideRestoringFocus($("dupes-modal")); });
   $("dupes-rescan").addEventListener("click", () => scanDupes({ fromButton: true, minBusyMs: 1000 }));
   // Compare view, shared by the duplicate finder's pairs and the library's/tile's free
   // compare.
   $("compare-close").addEventListener("click", closeCompareView);
   $("compare-modal").addEventListener("pointerdown", (e) => { if (e.target === $("compare-modal")) closeCompareView(); });
-  $("trash-close").addEventListener("click", () => $("trash-modal").classList.add("hidden"));
-  $("trash-modal").addEventListener("pointerdown", (e) => { if (e.target === $("trash-modal")) $("trash-modal").classList.add("hidden"); });
+  $("trash-close").addEventListener("click", () => hideRestoringFocus($("trash-modal")));
+  $("trash-modal").addEventListener("pointerdown", (e) => { if (e.target === $("trash-modal")) hideRestoringFocus($("trash-modal")); });
   $("trash-clear").addEventListener("click", () => emptyTrashAll());
-  $("error-log-close").addEventListener("click", () => $("error-log-modal").classList.add("hidden"));
-  $("error-log-modal").addEventListener("pointerdown", (e) => { if (e.target === $("error-log-modal")) $("error-log-modal").classList.add("hidden"); });
+  $("error-log-close").addEventListener("click", () => hideRestoringFocus($("error-log-modal")));
+  $("error-log-modal").addEventListener("pointerdown", (e) => { if (e.target === $("error-log-modal")) hideRestoringFocus($("error-log-modal")); });
   $("error-log-copy").addEventListener("click", () => copyErrorLogAll());
   $("error-log-clear").addEventListener("click", () => clearErrorLogAll());
 

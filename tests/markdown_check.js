@@ -38,6 +38,7 @@ check("HL_MAX_CHARS", api.HL_MAX_CHARS, 20000);
 
 // ---- mdEsc
 check("mdEsc all five characters", api.mdEsc(`<a href="x">&'`), "&lt;a href=&quot;x&quot;&gt;&amp;&#39;");
+check("a dollar sign in a list continuation stays text", md("- a\n  costs $& and $1").includes("costs $&amp; and $1</li>"), true);
 check("mdEsc empty", api.mdEsc(""), "");
 check("mdEsc number", api.mdEsc(5), "5");
 check("mdEsc null", api.mdEsc(null), "null");

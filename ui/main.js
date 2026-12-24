@@ -162,7 +162,7 @@ function bind() {
   // The screenshot editor owns Tab and Escape while it is open, except when the text recognition
   // dialogs (or the new-button dialog behind them) are up over it.
   const editorOwnsKeys = () => captureOpen("snip-edit")
-    && !["ocr-modal", "ocr-langs-modal", "modal"].some((id) => !$(id).classList.contains("hidden"));
+    && !["ocr-modal", "ocr-langs-modal", "modal", "rec-modal"].some((id) => !$(id).classList.contains("hidden"));
 
   // Keeps Tab from leaking past whichever overlay is currently topmost,
   // into the (visually dimmed) page behind it. Mirrors the Escape dispatcher's

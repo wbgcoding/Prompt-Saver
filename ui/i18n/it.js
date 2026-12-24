@@ -1964,6 +1964,7 @@ export default {
     compareTakeLeft: "Usa sinistra",
     compareTakeRight: "Usa destra",
     compareTaken: "Voce aggiornata",
+    compareSecretMsg: "Il testo riservato viene copiato in «{name}», che non è riservato. Lì viene salvato senza cifratura.",
     compareMissing: "Una delle due voci è scomparsa",
     statsExport: "Esporta le statistiche",
     statsTxtPrompts: "Prompt",

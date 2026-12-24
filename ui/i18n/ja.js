@@ -1964,6 +1964,7 @@ export default {
     compareTakeLeft: "左を採用",
     compareTakeRight: "右を採用",
     compareTaken: "エントリが更新されました",
+    compareSecretMsg: "機密テキストは、機密ではない「{name}」にコピーされます。そこでは暗号化されずに保存されます。",
     compareMissing: "2つのエントリのいずれかが失われています",
     statsExport: "統計をエクスポート",
     statsTxtPrompts: "プロンプト",

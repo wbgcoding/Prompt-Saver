@@ -50,7 +50,7 @@ function sandbox() {
     scalePopOpen: false, snipScalePopIsOpen() { return sb.scalePopOpen; }, closeSnipScalePop() { sb.scalePopOpen = false; sb.scaleClosed = true; },
     numPopEsc: false, numPopClosedByEscape: () => sb.numPopEsc,
     colorPop: { classList: { contains: () => true } }, closeColorPop() {},
-    SNIP_EDIT_OVER_DIALOGS: ["ocr-modal", "ocr-langs-modal", "modal"],
+    SNIP_EDIT_OVER_DIALOGS: ["ocr-modal", "ocr-langs-modal", "modal", "rec-modal"],
     applied: false, snipEditRequestClose() { sb.applied = true; }, pressed: 0,
     NUM_FIELD_BIG_STEP: 10, snipOriginalToggle: { press() { sb.pressed++; } }, snipEditWrap: { style: {}, classList: { add() {} } },
   };

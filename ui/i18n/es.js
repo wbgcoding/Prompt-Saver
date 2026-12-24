@@ -1964,6 +1964,7 @@ export default {
     compareTakeLeft: "Usar el izquierdo",
     compareTakeRight: "Usar el derecho",
     compareTaken: "Entrada actualizada",
+    compareSecretMsg: "El texto confidencial se copia en «{name}», que no es confidencial. Allí se guarda sin cifrar.",
     compareMissing: "Una de las dos entradas ha desaparecido",
     statsExport: "Exportar las estadísticas",
     statsTxtPrompts: "Prompts",

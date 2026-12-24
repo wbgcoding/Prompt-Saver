@@ -1964,6 +1964,7 @@ export default {
     compareTakeLeft: "采用左侧",
     compareTakeRight: "采用右侧",
     compareTaken: "条目已更新",
+    compareSecretMsg: "机密文本将复制到“{name}”，该提示词不是机密的，文本会在那里以未加密形式保存。",
     compareMissing: "两个条目之一已丢失",
     statsExport: "导出统计数据",
     statsTxtPrompts: "提示词",
