@@ -127,6 +127,27 @@ fn an_edit_without_text_keeps_a_confidential_prompts_ciphertext() {
     assert_eq!((text.as_str(), variants.as_slice()), ("new", &["v".to_string()][..]));
 }
 
+// The editor sends text and entries on every save. Unchanged ones keep their stored
+// ciphertext, so a save that only touched colour or tags adds no version row.
+#[test]
+fn an_unchanged_confidential_text_keeps_its_stored_ciphertext() {
+    let key = [7u8; 32];
+    let mut p = image_text_prompt("s", "");
+    p.secret = true;
+    p.text = secret_encrypt("the real secret", &key);
+    p.variants = vec![secret_encrypt("second", &key), secret_encrypt("third", &key)];
+
+    let same = Some(vec!["second".to_string(), "third".to_string()]);
+    let (text, variants) = edited_text_and_variants(&p, Some("the real secret".into()), same, Some(&key)).unwrap();
+    assert_eq!((&text, &variants), (&p.text, &p.variants));
+
+    let edited = Some(vec!["second".to_string(), "new".to_string()]);
+    let (text, variants) = edited_text_and_variants(&p, Some("the real secret".into()), edited, Some(&key)).unwrap();
+    assert_eq!(text, p.text);
+    assert_eq!(variants[0], p.variants[0]);
+    assert_eq!(secret_decrypt(&variants[1], &key).unwrap(), "new");
+}
+
 // An entry sealed under another vault's key shows as locked and refuses a save,
 // so its original ciphertext survives until the right password opens it.
 #[test]

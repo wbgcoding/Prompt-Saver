@@ -291,9 +291,15 @@ pub(crate) fn edited_text_and_variants(
     if reveal_secret_text(p, Some(key)).is_err() {
         return Err("secret-wrong-key".to_string());
     }
+    // Every seal draws a new nonce, so an unchanged value keeps its stored ciphertext: the caller
+    // tells a real change (and takes a version snapshot) by comparing what is stored.
+    let seal = |plain: &str, stored: Option<&String>| match stored {
+        Some(old) if secret_decrypt(old, key).is_ok_and(|opened| opened == plain) => old.clone(),
+        _ => secret_encrypt(plain, key),
+    };
     Ok((
-        text.map_or_else(|| p.text.clone(), |t| secret_encrypt(&t, key)),
-        variants.map_or_else(|| p.variants.clone(), |v| v.iter().map(|s| secret_encrypt(s, key)).collect()),
+        text.map_or_else(|| p.text.clone(), |t| seal(&t, Some(&p.text))),
+        variants.map_or_else(|| p.variants.clone(), |v| v.iter().enumerate().map(|(i, s)| seal(s, p.variants.get(i))).collect()),
     ))
 }
 
