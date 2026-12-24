@@ -333,9 +333,10 @@ pub(crate) fn remove_whisper_custom_model(app: AppHandle, state: State<'_, Db>, 
         found = remove_model(list, &id);
         found
     })?;
-    if found {
-        Ok(())
-    } else {
-        Err(WHISPER_ERR_UNKNOWN.to_string())
+    if !found {
+        return Err(WHISPER_ERR_UNKNOWN.to_string());
     }
+    #[cfg(feature = "whisper")]
+    crate::whisper_engine::real::forget_model(&id);
+    Ok(())
 }

@@ -51,7 +51,7 @@ fn a_changed_keep_time_wakes_the_timers_and_an_unchanged_one_does_not() {
 fn a_timer_that_is_already_waiting_follows_a_shorter_keep_time() {
     let cache: &'static ModelCache<u32> = Box::leak(Box::new(ModelCache::new()));
     let clock: &'static KeepClock = Box::leak(Box::new(KeepClock::new(Duration::from_secs(3600))));
-    cache.acquire("base", || Ok(1)).unwrap();
+    cache.acquire("base", None, || Ok(1)).unwrap();
     assert!(cache.release(Instant::now()));
     spawn_sweeper(cache, clock);
     std::thread::sleep(Duration::from_millis(100));

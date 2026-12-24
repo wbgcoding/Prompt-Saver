@@ -143,7 +143,7 @@ pub(crate) fn delete_whisper_model(app: AppHandle, model: String) -> Result<(), 
     #[cfg(feature = "whisper")]
     crate::whisper_preload::stop();
     #[cfg(feature = "whisper")]
-    let release_idle = crate::whisper_gpu::release_pooled_model;
+    let release_idle = crate::whisper_engine::real::forget_model;
     #[cfg(not(feature = "whisper"))]
     let release_idle = |_: &str| {};
     let result = delete_model_releasing(&dir, m, &WHISPER_ACTIVE_MODEL, &release_idle);

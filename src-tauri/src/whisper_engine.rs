@@ -4,6 +4,7 @@
 // with a fake one.
 #[cfg_attr(not(feature = "whisper"), allow(unused_imports))]
 use super::*;
+use crate::whisper::FileStamp;
 use crate::whisper_audio::*;
 use crate::whisper_progress::{wait_for_load, LoadWait};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -19,6 +20,8 @@ pub(crate) const SESSION_POLL: Duration = Duration::from_millis(100);
 
 struct CacheEntry<T> {
     id: String,
+    // The model file as it was when it was loaded.
+    stamp: Option<FileStamp>,
     model: Arc<T>,
     // None while a session uses the model; the moment the last one ended otherwise.
     idle_since: Option<Instant>,
@@ -52,19 +55,20 @@ impl<T> ModelCache<T> {
         self.inner.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    // The loaded model with this id (marking it in use), or the one `load` builds. A different
-    // model that is loaded is freed first, so two are never in memory at once.
-    pub(crate) fn acquire(&self, id: &str, load: impl FnOnce() -> Result<T, String>) -> Result<Arc<T>, String> {
+    // The loaded model with this id and file stamp (marking it in use), or the one `load` builds.
+    // A different model that is loaded, or an older content of the file, is freed first, so two are
+    // never in memory at once.
+    pub(crate) fn acquire(&self, id: &str, stamp: Option<FileStamp>, load: impl FnOnce() -> Result<T, String>) -> Result<Arc<T>, String> {
         let mut s = self.state();
         if let Some(e) = s.entry.as_mut() {
-            if e.id == id {
+            if e.id == id && e.stamp == stamp {
                 e.idle_since = None;
                 return Ok(e.model.clone());
             }
         }
         s.entry = None;
         let model = Arc::new(load()?);
-        s.entry = Some(CacheEntry { id: id.to_string(), model: model.clone(), idle_since: None });
+        s.entry = Some(CacheEntry { id: id.to_string(), stamp, model: model.clone(), idle_since: None });
         Ok(model)
     }
 
@@ -100,6 +104,15 @@ impl<T> ModelCache<T> {
                     Sweep::Wait(keep - idle)
                 }
             }
+        }
+    }
+
+    // Frees the model with this id, when it is the loaded one: its file goes or is no longer
+    // listed. A session that still holds it keeps it until it ends.
+    pub(crate) fn forget(&self, id: &str) {
+        let mut s = self.state();
+        if s.entry.as_ref().is_some_and(|e| e.id == id) {
+            s.entry = None;
         }
     }
 
@@ -1046,7 +1059,8 @@ pub(crate) mod real {
             let size = std::fs::metadata(dir.join(model.asset.file)).map_err(|e| e.to_string())?.len();
             println!("GPU {}", crate::whisper_gpu::rig_select_gpu(size)?);
         }
-        let context = CACHE.acquire(model.id, || load(&dir.join(model.asset.file), use_gpu))?;
+        let path = dir.join(model.asset.file);
+        let context = CACHE.acquire(model.id, FileStamp::of(&path), || load(&path, use_gpu))?;
         new_transcriber(&context, dir, Arc::new(AtomicBool::new(false)), tuning)
     }
 
@@ -1083,8 +1097,8 @@ pub(crate) mod real {
             check_ram(model, &system_profile())?;
             verify_engine_files_reporting(dir, model, None, progress)?;
             // Only a load that really happens is watched: a model still in memory is handed over silently.
-            let context = CACHE.acquire(model.id, || {
-                let path = dir.join(model.asset.file);
+            let path = dir.join(model.asset.file);
+            let context = CACHE.acquire(model.id, FileStamp::of(&path), || {
                 if let Some(progress) = progress {
                     progress.begin_own_load(std::fs::metadata(&path).map_or(model.asset.bytes, |m| m.len()));
                 }
@@ -1103,6 +1117,12 @@ pub(crate) mod real {
         if CACHE.release(Instant::now()) {
             spawn_sweeper(&CACHE, &crate::whisper_keep::CLOCK);
         }
+    }
+
+    // Frees what is held in memory of one model, before its file is deleted or it leaves the list.
+    pub(crate) fn forget_model(id: &str) {
+        CACHE.forget(id);
+        crate::whisper_gpu::release_pooled_model(id);
     }
 
     // Frees what idles in memory (the processor's model and the graphics card's worker), unless a

@@ -1,5 +1,6 @@
 use super::*;
 use crate::whisper_audio::*;
+use crate::whisper::FileStamp;
 use crate::whisper_engine::*;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -814,24 +815,44 @@ fn a_file_with_only_silence_gives_no_text() {
 fn the_cache_loads_once_per_model_and_reuses_it() {
     let cache: ModelCache<u32> = ModelCache::new();
     let loads = AtomicBool::new(false);
-    let a = cache.acquire("base", || Ok(7)).unwrap();
-    let b = cache.acquire("base", || {
+    let a = cache.acquire("base", None, || Ok(7)).unwrap();
+    let b = cache.acquire("base", None, || {
         loads.store(true, Ordering::SeqCst);
         Ok(8)
     });
     assert_eq!(*a, 7);
     assert_eq!(*b.unwrap(), 7);
     assert!(!loads.load(Ordering::SeqCst), "a loaded model must not load again");
-    let c = cache.acquire("small", || Ok(9)).unwrap();
+    let c = cache.acquire("small", None, || Ok(9)).unwrap();
     assert_eq!(*c, 9);
     assert!(cache.is_loaded());
 }
 
 #[test]
+fn a_replaced_model_file_loads_again() {
+    let cache: ModelCache<u32> = ModelCache::new();
+    let before = Some(FileStamp { size: 10, modified_ns: 1 });
+    let after = Some(FileStamp { size: 10, modified_ns: 2 });
+    assert_eq!(*cache.acquire("own", before, || Ok(1)).unwrap(), 1);
+    assert_eq!(*cache.acquire("own", before, || Ok(2)).unwrap(), 1);
+    assert_eq!(*cache.acquire("own", after, || Ok(3)).unwrap(), 3);
+}
+
+#[test]
+fn forgetting_a_model_frees_only_that_one() {
+    let cache: ModelCache<u32> = ModelCache::new();
+    cache.acquire("base", None, || Ok(1)).unwrap();
+    cache.forget("small");
+    assert!(cache.is_loaded(), "another model's delete must not free this one");
+    cache.forget("base");
+    assert!(!cache.is_loaded());
+}
+
+#[test]
 fn a_failed_load_leaves_the_cache_empty() {
     let cache: ModelCache<u32> = ModelCache::new();
-    cache.acquire("base", || Ok(1)).unwrap();
-    assert_eq!(cache.acquire("small", || Err("broken file".to_string())).unwrap_err(), "broken file");
+    cache.acquire("base", None, || Ok(1)).unwrap();
+    assert_eq!(cache.acquire("small", None, || Err("broken file".to_string())).unwrap_err(), "broken file");
     assert!(!cache.is_loaded());
 }
 
@@ -839,7 +860,7 @@ fn a_failed_load_leaves_the_cache_empty() {
 fn the_model_is_freed_only_after_the_keep_time_idle() {
     let cache: ModelCache<u32> = ModelCache::new();
     let keep = Duration::from_secs(300);
-    cache.acquire("base", || Ok(1)).unwrap();
+    cache.acquire("base", None, || Ok(1)).unwrap();
     let t0 = Instant::now();
     // In use: never freed, however long it takes.
     assert!(matches!(cache.sweep(t0 + keep * 3, keep), Sweep::Wait(d) if d == keep));
@@ -855,7 +876,7 @@ fn the_model_is_freed_only_after_the_keep_time_idle() {
     assert!(!cache.is_loaded());
     // Nothing left: the timer ends, and a later session can start a new one.
     assert!(matches!(cache.sweep(t0 + keep * 2, keep), Sweep::Done));
-    cache.acquire("base", || Ok(2)).unwrap();
+    cache.acquire("base", None, || Ok(2)).unwrap();
     assert!(cache.release(t0 + keep * 2));
 }
 
@@ -863,10 +884,10 @@ fn the_model_is_freed_only_after_the_keep_time_idle() {
 fn using_the_model_again_restarts_the_idle_time() {
     let cache: ModelCache<u32> = ModelCache::new();
     let keep = Duration::from_secs(300);
-    cache.acquire("base", || Ok(1)).unwrap();
+    cache.acquire("base", None, || Ok(1)).unwrap();
     let t0 = Instant::now();
     cache.release(t0);
-    cache.acquire("base", || Ok(2)).unwrap();
+    cache.acquire("base", None, || Ok(2)).unwrap();
     assert!(matches!(cache.sweep(t0 + keep * 2, keep), Sweep::Wait(_)), "a model in use stays");
     cache.release(t0 + keep * 2);
     assert!(matches!(cache.sweep(t0 + keep * 2 + Duration::from_secs(10), keep), Sweep::Wait(_)));
@@ -876,7 +897,7 @@ fn using_the_model_again_restarts_the_idle_time() {
 #[test]
 fn the_release_timer_really_frees_an_idle_model() {
     let cache: &'static ModelCache<u32> = Box::leak(Box::new(ModelCache::new()));
-    cache.acquire("base", || Ok(1)).unwrap();
+    cache.acquire("base", None, || Ok(1)).unwrap();
     assert!(cache.release(Instant::now()));
     spawn_sweeper(cache, Box::leak(Box::new(KeepClock::new(Duration::from_millis(60)))));
     let until = Instant::now() + Duration::from_secs(5);
