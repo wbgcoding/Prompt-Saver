@@ -71,17 +71,17 @@ const oldRule = (changed) => changed;
   if (!keep("values", "A", true, shown)) fail("a changed row is shown again after the set was cleared");
 }
 
-// renderExpert uses the helper for both filters, never the bare isRowChanged() rule.
+// drawExpert uses the helper for both filters, never the bare isRowChanged() rule.
 {
-  const render = extractBlock("renderExpert", "export function renderExpert() {");
+  const render = extractBlock("drawExpert", "function drawExpert() {");
   if (!/keepChangedRow\(kind, k, isRowChanged\(kind, k\), expertShownChanged\)/.test(render)) {
-    fail("renderExpert: the value/select/dropdown filter does not go through keepChangedRow");
+    fail("drawExpert: the value/select/dropdown filter does not go through keepChangedRow");
   }
   if (!/keepChangedRow\("flags", f\.key, isRowChanged\("flags", f\.key\), expertShownChanged\)/.test(render)) {
-    fail("renderExpert: the flag filter does not go through keepChangedRow");
+    fail("drawExpert: the flag filter does not go through keepChangedRow");
   }
   if (/expertOnlyChanged && !isRowChanged\(/.test(render) || /!expertOnlyChanged \|\| isRowChanged\(/.test(render)) {
-    fail("renderExpert: a bare isRowChanged() filter is still there");
+    fail("drawExpert: a bare isRowChanged() filter is still there");
   }
 }
 

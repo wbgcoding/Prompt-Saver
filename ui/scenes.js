@@ -34,42 +34,181 @@ function offsetNow(frame) {
   return p == null ? 0 : run.from * (1 - p);
 }
 
+// Laying out and painting the new page can take longer than a frame. A run that started before
+// that picture stands would skip its first part, so everything waits, in place, for one full frame.
+const BACKSTOP = 1000;
+
+// How long a movement waits for content that is still being fetched.
+const CONTENT_WAIT = 150;
+
+// Plays the animations together and calls "done" once. The timer only covers a window that is
+// hidden meanwhile, which gets no frames.
+function playTogether(anims, duration, done, content) {
+  let wait = 0;
+  let over = false;
+  const go = () => {
+    if (over) return;
+    wait = requestAnimationFrame(() => {
+      wait = requestAnimationFrame(() => { for (const a of anims) a.play(); });
+    });
+  };
+  if (content) Promise.race([content, new Promise((r) => setTimeout(r, CONTENT_WAIT))]).then(go, go);
+  else go();
+  const timer = setTimeout(done, duration + BACKSTOP);
+  anims[0].onfinish = done;
+  return () => { over = true; cancelAnimationFrame(wait); clearTimeout(timer); };
+}
+
+function heldAnim(el, frames, timing) {
+  const anim = el.animate(frames, timing);
+  anim.pause();
+  return anim;
+}
+
 // "leaving" already lies where the old page stood; "fresh" are the new page's elements. Both move
-// by the width of the frame, so the two pages stay edge to edge all the way.
-function push(frame, leaving, fresh, back, start, release) {
-  const width = frame.clientWidth * (back ? -1 : 1);
+// by the width of the page that lies on the left, so they stay edge to edge all the way. Both ends
+// are held ("both"): a page back in its old place for one frame after the run is a flash.
+function push(frame, leaving, fresh, back, start, release, room = frame.clientWidth, content = null) {
+  const width = room * (back ? -1 : 1);
   const duration = durationMs(cssToken(frame, "--motion-page"));
   if (!width || !duration) { release(); return; }
-  const timing = { duration, easing: cssToken(frame, "--ease-move") || "ease" };
+  const timing = { duration, easing: cssToken(frame, "--ease-page") || "ease", fill: "both" };
   const from = start + width;
-  const anims = fresh.map((el) => el.animate([{ translate: toPx(from) }, { translate: "0px" }], timing));
-  anims.push(leaving.animate([{ translate: toPx(start) }, { translate: toPx(-width) }], timing));
+  const slide = (el) => heldAnim(el, [{ translate: toPx(from) }, { translate: "0px" }], timing);
+  const out = heldAnim(leaving, [{ translate: toPx(start) }, { translate: toPx(-width) }], timing);
+  const anims = [out, ...fresh.map(slide)];
   let over = false;
   const end = () => {
     if (over) return;
     over = true;
-    clearTimeout(timer);
+    stop();
     pushes.delete(frame);
     for (const a of anims) a.cancel();
     release();
   };
-  // A timer and not the end of the animation: that would wait while the window is hidden.
-  const timer = setTimeout(end, duration);
-  pushes.set(frame, { anims, from, end });
+  const stop = playTogether(anims, duration, end, content);
+  // New elements in place of the fresh ones take over their movement where it stands.
+  const renew = (els) => {
+    for (const a of anims.splice(1)) a.cancel();
+    for (const el of els) {
+      const anim = slide(el);
+      anim.currentTime = out.currentTime;
+      if (out.playState === "running") anim.play();
+      anims.push(anim);
+    }
+  };
+  pushes.set(frame, { anims, from, end, leaving, renew });
+}
+
+// ---- A dialog takes the size of its new content ----
+
+const sizeRuns = new WeakMap(); // dialog -> the run on it
+
+export const sizeOf = (box) => ({ w: box?.offsetWidth || 0, h: box?.offsetHeight || 0 });
+
+export function endSize(box) {
+  sizeRuns.get(box)?.end();
+}
+
+// Lets a dialog that is as large as its content travel from the size "was" to the one it has now.
+// "pin" is a page that has its final size from the first frame, so its content is laid out once.
+export function settleSize(box, was, pin = sizeRuns.get(box)?.pin) {
+  if (!box) return;
+  const before = sizeRuns.get(box);
+  const time = before?.anim.currentTime;
+  const running = before?.anim.playState === "running";
+  endSize(box);
+  const now = sizeOf(box);
+  if (!motionOn() || !was.w || !now.w || (was.w === now.w && was.h === now.h)) return;
+  const duration = durationMs(cssToken(box, "--motion-page"));
+  if (!duration) return;
+  const held = pin && holdStyles(pin, { width: toPx(pin.offsetWidth), height: toPx(pin.offsetHeight), flex: "none" });
+  box.classList.add("resizing");
+  // A redraw that leaves the goal where it was does not start the movement over.
+  const goesOn = before && before.to.w === now.w && before.to.h === now.h;
+  const from = goesOn ? before.from : was;
+  const anim = heldAnim(box, [
+    { width: toPx(from.w), height: toPx(from.h) }, { width: toPx(now.w), height: toPx(now.h) },
+  ], { duration, easing: cssToken(box, "--ease-page") || "ease", fill: "both" });
+  const end = () => {
+    if (sizeRuns.get(box) !== run) return;
+    stop();
+    sizeRuns.delete(box);
+    anim.cancel();
+    box.classList.remove("resizing");
+    held?.();
+  };
+  const run = { end, pin, anim, from, to: now };
+  sizeRuns.set(box, run);
+  const stop = playTogether([anim], duration, end);
+  if (goesOn) {
+    anim.currentTime = time;
+    if (running) anim.play();
+  }
+}
+
+// For a page that is filled only once "content" has arrived: the dialog keeps its size until then,
+// instead of shrinking around the empty page and growing again. Content that takes long lets the
+// page be used meanwhile, never lower than the last one.
+function sizeAfter(box, was, pin, content) {
+  let from = was;
+  let free = holdStyles(box, { width: toPx(was.w), height: toPx(was.h) });
+  box.classList.add("resizing");
+  const timer = setTimeout(() => {
+    free();
+    box.classList.remove("resizing");
+    free = holdStyles(box, { "min-height": toPx(was.h) });
+    from = sizeOf(box);
+  }, CONTENT_WAIT);
+  const end = () => {
+    if (sizeRuns.get(box) !== run) return;
+    clearTimeout(timer);
+    sizeRuns.delete(box);
+    free();
+    box.classList.remove("resizing");
+  };
+  const run = { end, pin, anim: {}, to: {} };
+  sizeRuns.set(box, run);
+  const arrived = () => {
+    if (sizeRuns.get(box) !== run) return;
+    end();
+    settleSize(box, from, pin);
+  };
+  content.then(arrived, arrived);
+}
+
+// Redraws a page in place. A push that is on its way goes on with the new elements, and the
+// dialog around it follows its new size.
+export function redrawPage(page, box, draw) {
+  const run = pushes.get(page);
+  const shown = !!box?.offsetWidth;
+  const was = shown && sizeOf(box);
+  run?.leaving.remove();
+  draw();
+  if (run) {
+    run.renew([...page.children]);
+    page.append(run.leaving);
+  }
+  if (shown) settleSize(box, was);
 }
 
 // For a page whose content is rebuilt in place. "change" swaps the content of "page"; the nodes it
 // dropped are kept for the length of the run in a copy of the bare page element, out of reach.
 // "dir" is 1 for a page further on, -1 for one further back, 0 for the same page.
-// With "inside" the page is its own frame (a scroller), else the frame is its parent.
-export async function pushContent(page, dir, change, { inside = false, also = [] } = {}) {
+// With "inside" the page is its own frame (a scroller), else the frame is its parent. "box" is a
+// dialog whose size follows the content.
+export async function pushContent(page, dir, change, { inside = false, also = [], box: dialog = null } = {}) {
   const frame = inside ? page : page.parentElement;
   if (!dir || !motionOn()) {
     if (frame) endPush(frame);
+    endSize(dialog);
     return change();
   }
   const start = offsetNow(frame);
+  const was = sizeOf(dialog);
+  const tall = page.clientHeight;
   endPush(frame);
+  endSize(dialog);
   const old = [...page.childNodes];
   const shown = also.filter((el) => el.offsetWidth).map((el) => el.cloneNode(true));
   for (const el of shown) for (const x of [el, ...el.querySelectorAll("[id]")]) x.removeAttribute("id");
@@ -95,26 +234,42 @@ export async function pushContent(page, dir, change, { inside = false, also = []
   const result = await change();
   const gone = old.filter((n) => !n.isConnected);
   if (!gone.length || !motionOn()) return result;
+  if (inside) box.height = toPx(Math.max(tall, page.clientHeight));
   holdStyles(ghost, box);
   ghost.append(...gone, ...shown);
   if (inside) ghost.firstElementChild?.style.setProperty("margin-top", toPx(-top));
   const fresh = inside ? [...page.children] : [page, ...also.filter((el) => el.offsetWidth)];
-  const release = inside && css.position === "static" ? holdStyles(page, { position: "relative" }) : () => {};
+  // A list that fits once the dialog has grown shows no scroll bar on the way there.
+  const release = inside
+    ? holdStyles(page, {
+      ...(css.position === "static" ? { position: "relative" } : {}),
+      ...(page.scrollHeight <= page.clientHeight ? { "overflow-y": "hidden" } : {}),
+    })
+    : () => {};
   frame.append(ghost);
   push(frame, ghost, fresh, dir < 0, start, () => { ghost.remove(); release(); });
+  if (dialog) settleSize(dialog, was);
   return result;
 }
 
 // For pages that are elements of their own and are shown by turns. "change" hides one and shows
-// the other; the hidden one stays painted, out of reach, until it has left.
-export function pushPages(frame, leaving, entering, dir, change) {
+// the other; the hidden one stays painted, out of reach, until it has left. "content" is a promise
+// for what the new page still has to fetch.
+export function pushPages(frame, leaving, entering, dir, change, content = null) {
   if (!dir || !motionOn() || !leaving.offsetWidth) {
     endPush(frame);
+    endSize(frame);
+    const size = sizeOf(frame);
     change();
+    if (content && size.w && motionOn()) sizeAfter(frame, size, entering, content);
     return;
   }
   const start = offsetNow(frame);
+  const was = sizeOf(frame);
+  const tall = frame.clientHeight;
   endPush(frame);
+  endSize(frame);
+  const wide = frame.clientWidth;
   const css = getComputedStyle(leaving);
   const room = leaving.getBoundingClientRect().top - frame.getBoundingClientRect().top - frame.clientTop;
   const box = {
@@ -134,16 +289,18 @@ export function pushPages(frame, leaving, entering, dir, change) {
     release();
     throw e;
   }
-  // Never past the lower edge of the dialog, which would give it something to scroll to.
+  // Never past the lower edge of the dialog, old or new, which would give it something to scroll to.
   const cut = holdStyles(leaving, {
     top: toPx(frame.scrollTop + room), left: toPx(entering.offsetLeft),
-    height: toPx(Math.max(0, Math.min(height, frame.clientHeight - room))),
+    height: toPx(Math.max(0, Math.min(height, Math.max(tall, frame.clientHeight) - room))),
     ...(own ? {} : { overflow: "clip" }),
   });
   push(frame, leaving, [entering], dir < 0, start, () => {
     cut();
     release();
-  });
+  }, dir < 0 ? frame.clientWidth : wide, content);
+  if (content) sizeAfter(frame, was, entering, content);
+  else settleSize(frame, was, entering);
 }
 
 // ---- A tile grows into the editor ----
@@ -220,7 +377,7 @@ function grow(tile, dialog, open) {
     dialog.animate([{ transform: start, transformOrigin: "0 0" }, { transform: goal, transformOrigin: "0 0" }], timing),
     ...(open ? [] : [dialog.animate([{ opacity: 1 }, { opacity: 1, offset: 0.4 }, { opacity: 0, offset: 0.41 }, { opacity: 0 }], timing)]),
     // The tile itself is away meanwhile; ends with the run, whatever becomes of the tile.
-    tile.animate([{ opacity: 0 }, { opacity: 0 }], { duration }),
+    tile.animate([{ opacity: 0 }, { opacity: 0 }], { duration, fill: "both" }),
   ];
   const end = () => {
     clearTimeout(timer);
@@ -228,7 +385,8 @@ function grow(tile, dialog, open) {
     host.remove();
     growth = null;
   };
-  const timer = setTimeout(end, duration);
+  const timer = setTimeout(end, duration + BACKSTOP);
+  anims[0].onfinish = end;
   growth = { end, sheet };
 }
 

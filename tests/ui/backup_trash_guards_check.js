@@ -180,7 +180,7 @@ function checkRestoreAnswer() {
 // ---- two overlapping panel renders: the newer one is numbered before it awaits anything, and an
 // older one that wakes up afterwards stops instead of painting a stale list over it
 function checkRenderOrder() {
-  const body = extractBlock(backupsSrc, "export async function renderBackupPanel(");
+  const body = extractBlock(backupsSrc, "async function drawBackupPanel(");
   const gen = body.indexOf("renderGen.set(body");
   const wait = body.indexOf("await Promise.all");
   check(gen !== -1 && wait !== -1 && gen < wait, "renderBackupPanel numbers its render before the first await");

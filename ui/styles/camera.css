@@ -22,9 +22,11 @@
      ease-in leaves, ease-move travels. */
   --motion-fast: 150ms;
   --motion-panel: 220ms;
+  --motion-roll: 260ms;
   --ease-out: cubic-bezier(0, 0, 0.2, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
   --ease-move: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-roll: cubic-bezier(0.2, 0.6, 0.2, 1);
   --transition: var(--motion-fast) var(--ease-move);
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23666d7a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   --danger-strong: var(--danger);
@@ -231,6 +233,20 @@ option:checked { background-color: var(--accent-strong); color: var(--accent-fg)
   border: 1px solid var(--border);
   border-radius: 8px;
   box-shadow: var(--shadow);
+}
+/* The list slides out from under its field and back, as in the main window (main-popups.css). */
+@property --rolled { syntax: "<number>"; inherits: false; initial-value: 0; }
+.pop-motion {
+  translate: 0 calc(var(--rolled) * (var(--roll-up, 0) * 2 - 1) * 100%);
+  --roll-hide: calc(var(--rolled) * 100% - 4px - max(0, 1 - var(--rolled) * 50) * 44px);
+  --roll-free: calc(var(--rolled) * 0% - 48px);
+  clip-path: inset(calc(var(--roll-hide) * (1 - var(--roll-up, 0)) + var(--roll-free) * var(--roll-up, 0)) -48px
+    calc(var(--roll-hide) * var(--roll-up, 0) + var(--roll-free) * (1 - var(--roll-up, 0))));
+  transition: --rolled var(--motion-roll) var(--ease-roll), display var(--motion-roll) allow-discrete;
+}
+.pop-motion.hidden { --rolled: 1; transition-duration: var(--motion-panel); transition-timing-function: var(--ease-move); interactivity: inert; pointer-events: none; }
+@starting-style {
+  .pop-motion:not(.hidden) { --rolled: 1; }
 }
 .num-pop::-webkit-scrollbar { width: 6px; }
 .num-pop::-webkit-scrollbar-track { background: transparent; margin: 6px 0; }

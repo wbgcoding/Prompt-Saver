@@ -183,6 +183,8 @@ input[type="checkbox"]:not(.switch) { accent-color: var(--accent); }
   transition: transform var(--motion-panel) var(--ease-out);
   transform-origin: var(--origin-x, 50%) var(--origin-y, 50%);
 }
+/* A dialog on its way to another size (settleSize() in scenes.js) has nothing to scroll yet. */
+.overlay > .modal.resizing { overflow: hidden !important; }
 .overlay.hidden > .modal { transform: scale(0.96); transition-duration: var(--motion-fast); transition-timing-function: var(--ease-in); }
 @starting-style {
   .overlay:not(.hidden) { opacity: 0; }

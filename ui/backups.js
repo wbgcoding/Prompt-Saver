@@ -69,7 +69,8 @@ export let backupPwDraft = "";
 export function clearBackupPwDraft() { backupPwDraft = ""; }
 export function openBackups() {
   settingsEl.classList.remove("hidden");
-  showSettingsPage("backup");
+  const backups = renderBackupPanel($("backup-panel"));
+  showSettingsPage("backup", backups);
   // Storage, error log and the restore list sit under one section that starts closed.
   const slot = $("troubleshooting-head-slot");
   troubleshootHead = collapsibleHead(t("troubleshooting"), $("troubleshooting-body"), "troubleshootingOpen", false);
@@ -79,7 +80,7 @@ export function openBackups() {
   return Promise.all([
     renderStoragePanel($("storage-panel")),
     renderRetentionPanel($("retention-panel")),
-    renderBackupPanel($("backup-panel")),
+    backups,
   ]);
 }
 // Opens the troubleshooting section (and remembers it), e.g. to show a backup that was just made.
@@ -247,12 +248,12 @@ export async function retentionCleanupResult(promise, nothingKey) {
 export const RETENTION_CLEANUP = {
   trash: () => retentionCleanupResult(invoke("sweep_trash_now"), "recSweepNothing"),
   copyHistory: () => retentionCleanupResult(invoke("trim_copy_history_now"), "recSweepNothing"),
-  clipInbox: async () => {
+  clipInbox: async (undone) => {
     const items = await invoke("clip_inbox_list").catch((e) => { errToast(e); return null; });
     if (!items) return;
     if (!items.length) { toast(t("recSweepNothing")); return; }
     try { await invoke("clip_inbox_clear"); } catch (e) { errToast(e); return; }
-    undoToast(t("clipInboxClearedToast"), () => restoreClipInbox(items));
+    undoToast(t("clipInboxClearedToast"), async () => { await restoreClipInbox(items); undone?.(); });
   },
   recordings: () => openCaptureManager("recordings"),
   discardedRecordings: () => retentionCleanupResult(invoke("sweep_discarded_recordings_now"), "recSweepNothing"),
@@ -308,6 +309,12 @@ function retentionControl(row, hintId, onValue, rerender) {
 const RETENTION_GROUPS = [["count", "retentionGroupCount"], ["age", "retentionGroupAge"]];
 
 export async function renderRetentionPanel(root, force) {
+  const refocus = holdFocus(root);
+  await drawRetentionPanel(root, force);
+  refocus();
+}
+
+async function drawRetentionPanel(root, force) {
   let data;
   try { data = await invoke("retention_overview", { force: !!force }); }
   catch (e) { errToast(e); return; }
@@ -356,7 +363,7 @@ export async function renderRetentionPanel(root, force) {
       cleanBtn.disabled = nothingToClean;
       if (nothingToClean) cleanBtn.title = t("recSweepNothing");
       cleanBtn.addEventListener("click", async () => {
-        await RETENTION_CLEANUP[row.key]();
+        await RETENTION_CLEANUP[row.key](() => renderRetentionPanel(root, true));
         if (row.key !== "recordings") renderRetentionPanel(root, true);
       });
       if (ctl) side.append(ctl);
@@ -424,11 +431,34 @@ async function backupFolderRow(body) {
   return row;
 }
 
+// A redraw replaces the control that caused it: the keyboard goes back to its new copy, found by
+// its row and its place in there, unless the user moved on meanwhile.
+const FOCUSABLE = "button, input, select";
+function holdFocus(root) {
+  const el = root.contains(document.activeElement) ? document.activeElement : null;
+  const row = el?.closest("[data-setting-row]");
+  if (!row) return () => {};
+  const at = row === el ? -1 : [...row.querySelectorAll(FOCUSABLE)].indexOf(el);
+  return () => {
+    if (document.activeElement !== document.body) return;
+    const again = root.querySelector(`[data-setting-row="${row.dataset.settingRow}"]`);
+    const all = again ? [...again.querySelectorAll(FOCUSABLE)] : [];
+    const next = again?.matches(FOCUSABLE) ? again : all[at]?.disabled || !all[at] ? all.find((e) => !e.disabled) : all[at];
+    next?.focus({ preventScroll: true });
+  };
+}
+
 const renderGen = new WeakMap();
 // From this many snapshots on, the list is split by month.
 const BACKUP_GROUP_FROM = 8;
 
 export async function renderBackupPanel(body) {
+  const refocus = holdFocus(body);
+  await drawBackupPanel(body);
+  refocus();
+}
+
+async function drawBackupPanel(body) {
   // Numbered before the first await: a render that started later wins, and an older one that
   // wakes up afterwards must not paint its stale list over it or append to the same body.
   const gen = (renderGen.get(body) || 0) + 1;

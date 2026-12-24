@@ -356,6 +356,8 @@ function checkMotion() {
   for (const file of ["floating.css", "camera.css", "snip.css"]) {
     check(`${file} carries the same motion tokens as main.css`, tokens(sheets[file]), tokens(sheets["main.css"]));
   }
+  const roll = (css) => ["motion-roll", "ease-roll"].map((name) => (new RegExp(`--${name}:\\s*([^;]+);`).exec(css) || [])[1] || "");
+  check("the camera window's menus move like the main window's", roll(sheets["camera.css"]), roll(sheets["main.css"]));
   const still = /prefers-reduced-motion:\s*reduce\)\s*\{\s*\*, \*::before, \*::after\s*\{\s*animation:\s*none !important;\s*transition:\s*none !important;/;
   const unstilled = fs.readdirSync(uiDir).filter((n) => n.endsWith(".html")).filter((page) => {
     const html = fs.readFileSync(path.join(uiDir, page), "utf8");

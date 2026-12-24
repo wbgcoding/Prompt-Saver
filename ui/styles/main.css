@@ -36,10 +36,13 @@
      ease-out enters, ease-in leaves, ease-move travels. */
   --motion-fast: 150ms;
   --motion-panel: 220ms;
-  --motion-page: 260ms;
+  --motion-page: 300ms;
+  --motion-roll: 260ms;
   --ease-out: cubic-bezier(0, 0, 0.2, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
   --ease-move: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-page: cubic-bezier(0.3, 0.1, 0.1, 1); /* whole pages and dialogs: off gently, long run-out */
+  --ease-roll: cubic-bezier(0.2, 0.6, 0.2, 1); /* menus sliding out of their control */
   --transition: var(--motion-fast) var(--ease-move);
   --transition-ms: var(--motion-fast);
   --gap: 8px;

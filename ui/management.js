@@ -327,9 +327,10 @@ export function dailyChart(daily, kind = "days") {
 let statsDrawn = false;
 export async function openStats() {
   settingsEl.classList.remove("hidden");
-  showSettingsPage("stats");
   const panel = $("stats-panel");
-  await renderStatsPanel(panel);
+  const drawn = renderStatsPanel(panel);
+  showSettingsPage("stats", drawn);
+  await drawn;
   // The charts draw themselves once; a new period or a later visit shows them as they are.
   if (statsDrawn || !panel.querySelector(".stat-daily-bar, .stat-bar-fill")) return;
   statsDrawn = true;

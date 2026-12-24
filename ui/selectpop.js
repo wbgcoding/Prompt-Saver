@@ -13,6 +13,7 @@ let onPick = null;
 let anchor = null; // the select that opened the popup (click again = close)
 let suppressOpen = false;
 let cursor = -1; // keyboard highlight, index into the pickable rows
+const PAD = 4; // the list's own padding (px)
 
 function ensurePop() {
   if (pop) return pop;
@@ -46,7 +47,8 @@ function highlight(i) {
   if (!rows.length) return;
   cursor = Math.max(0, Math.min(rows.length - 1, i));
   rows.forEach((r, k) => r.classList.toggle("kb", k === cursor));
-  rows[cursor].scrollIntoView({ block: "nearest" });
+  const row = rows[cursor];
+  pop.scrollTop = Math.min(row.offsetTop - PAD, Math.max(pop.scrollTop, row.offsetTop + row.offsetHeight + PAD - pop.clientHeight));
   // Focus stays on the select, so the cursor row is announced through the active descendant.
   if (anchor && anchor.setAttribute) anchor.setAttribute("aria-activedescendant", rows[cursor].id);
 }
@@ -98,7 +100,8 @@ export function openValuePop(a, items, current, pick) {
   // Width follows the widest entry, not the anchor: so the clamp has to run on the
   // real box, which is why it happens after the rows exist.
   placePopover(pop, a.getBoundingClientRect());
-  if (selected) selected.scrollIntoView({ block: "center" });
+  // By hand: scrollIntoView would also count the way the list still has to slide.
+  if (selected) pop.scrollTop = selected.offsetTop - (pop.clientHeight - selected.offsetHeight) / 2;
   const rows = rowsOf();
   cursor = selected ? rows.indexOf(selected) : -1;
   if (selected && anchor.setAttribute) anchor.setAttribute("aria-activedescendant", selected.id);

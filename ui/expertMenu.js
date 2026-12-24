@@ -14,10 +14,10 @@ import { i18nHit, settingHit, SETTINGS_DIRECTORY, settingsDirectoryHit } from ".
 import { EXPERT_NOTICES, noticeRow, noticeActionRow, actionRow } from "./expertNotices.js";
 import { EXPERT_DEFS, EXPERT_DROPDOWNS, EXPERT_LABEL_KEYS, EXPERT_PATHS, applyFlags, applyValues } from "./expertMenuRegistry.js";
 import { adoptFfmpegButton, afterFlagWrite, afterValueWrite, dropdownRow, ffmpegBtn, ffmpegBtnProxy, flagRow, selectRow, valueRow } from "./expertMenuRows.js";
-import { EXPERT_COLORS, ensureVoiceInfo, assignBannerFront, assignFfmpegAvailable, assignSyncStatusAsked, bannerFront, pathRow, syncBannerStack } from "./expertMenuLive.js";
+import { EXPERT_COLORS, ensureVoiceInfo, assignBannerFront, assignFfmpegAvailable, assignSyncStatusAsked, bannerFront, pathRow, refreshMics, syncBannerStack, voiceInfoReady } from "./expertMenuLive.js";
 import { assignExpertOnlyChanged, assignExpertQuery, assignExpertTab, colorRow, expertCollapsedSet, expertOnlyChanged, expertQuery, expertShownChanged, expertTab, foreignHitRow, isRowChanged, keepChangedRow, paletteRow, queuePaletteSave, syncOnlyChangedChip, toggleExpertGroup } from "./expertMenuControls.js";
 import { dropPlace } from "./motion.js";
-import { pushContent, pushPages } from "./scenes.js";
+import { pushContent, pushPages, redrawPage } from "./scenes.js";
 export let expertResetTimer = null;
 // the full width for its track, and anything with children must stay a full row so
 // its subtree reads as one block.
@@ -102,7 +102,21 @@ function restoreExpertFocus(box, tabBar, was) {
   target?.focus({ preventScroll: true });
 }
 
+const settingsBox = () => settingsEl.querySelector(":scope > .modal");
+// Late answers and switches redraw the page at any moment, a change of tab on its way included.
 export function renderExpert() {
+  const onScreen = !$("settings-expert").classList.contains("hidden");
+  redrawPage($("expert-flags"), onScreen ? settingsBox() : null, drawExpert);
+}
+// While a search narrows the page the dialog keeps the height it had, so the search field stays
+// where it is typed into.
+function keepSearchHeight(searching) {
+  const box = settingsBox();
+  if (!searching) box.style.minHeight = "";
+  else if (!box.style.minHeight && box.offsetHeight) box.style.minHeight = `min(${box.offsetHeight}px, var(--full-modal-h))`;
+}
+function drawExpert() {
+  keepSearchHeight(!!expertQuery.trim());
   // The voice and microphone dropdowns list what the backend reports; asked once, on first need.
   if (flag("voice") || flag("recAudioMic")) ensureVoiceInfo();
   const box = $("expert-flags");
@@ -131,7 +145,7 @@ export function renderExpert() {
       b.textContent = t(tab.title);
       b.addEventListener("click", () => {
         const dir = Math.sign(i - expertTab);
-        pushContent(box, dir, () => { assignExpertTab(i); box.scrollTop = 0; renderExpert(); }, { inside: true });
+        pushContent(box, dir, () => { assignExpertTab(i); box.scrollTop = 0; drawExpert(); }, { inside: true, box: settingsBox() });
       });
       bar.appendChild(b);
     });
@@ -446,17 +460,21 @@ const SETTINGS_PAGE_TITLE = { main: "settings", expert: "expertMenu", backup: "s
 let settingsPage = "main";
 let mainPageTop = 0;
 export function currentSettingsPage() { return settingsPage; }
-export function showSettingsPage(name) {
+// "content" is a promise for a page that is filled by an answer of the backend.
+export function showSettingsPage(name, content) {
   if (!SETTINGS_PAGES.includes(name)) name = "main";
   const was = settingsPage;
   settingsPage = name;
   const scroller = settingsEl.querySelector(":scope > .modal");
   if (was === "main" && name !== "main") mainPageTop = scroller?.scrollTop || 0;
   dropPlace(scroller);
-  const onScreen = scroller && !settingsEl.classList.contains("hidden");
+  // A dialog that is only just opening shows the page at once: one movement at a time.
+  const onScreen = scroller && !settingsEl.classList.contains("hidden") && getComputedStyle(settingsEl).opacity === "1";
   const dir = onScreen ? Math.sign(SETTINGS_PAGES.indexOf(name) - SETTINGS_PAGES.indexOf(was)) : 0;
-  pushPages(scroller, $(`settings-${was}`), $(`settings-${name}`), dir, () => drawSettingsPage(name, was, scroller));
+  pushPages(scroller, $(`settings-${was}`), $(`settings-${name}`), dir, () => drawSettingsPage(name, was, scroller), content);
 }
+
+const settingsPageIsExpert = () => !$("settings-expert").classList.contains("hidden");
 
 function drawSettingsPage(name, was, scroller) {
   $("settings-main").classList.toggle("hidden", name !== "main");
@@ -469,10 +487,17 @@ function drawSettingsPage(name, was, scroller) {
   settingsEl.classList.toggle("expert-active", name === "expert");
   $("settings-title").textContent = t(SETTINGS_PAGE_TITLE[name]);
   if (was === "backup" && name !== "backup") clearBackupPwDraft();
-  if (name !== "expert") expertShownChanged.clear();
+  if (name !== "expert") {
+    expertShownChanged.clear();
+    keepSearchHeight(false);
+  }
   if (name === "expert") {
     assignSyncStatusAsked(false); // the sync readout is live: ask again on every open
-    renderExpert();
+    drawExpert();
+    // A microphone plugged in since the last time: the page follows once the list is read again.
+    if (voiceInfoReady) refreshMics().then((changed) => {
+      if (changed && settingsPageIsExpert() && !document.querySelector(".select-pop:not(.hidden)")) renderExpert();
+    });
   }
   // Every page starts at its top; the main page comes back where it was left.
   if (scroller && name !== was) scroller.scrollTop = name === "main" ? mainPageTop : 0;

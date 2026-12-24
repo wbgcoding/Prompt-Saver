@@ -433,9 +433,9 @@ stepper_body = SRC[SRC.index("function retStepper("):]
 stepper_body = stepper_body[:stepper_body.index("\nexport function")]
 if 'rowResetBtn("values"' not in stepper_body:
     problems.append('reset: retStepper() does not call rowResetBtn("values", ...)')
-backup_panel_body = block("async function renderBackupPanel", "{", "}")
+backup_panel_body = block("async function drawBackupPanel", "{", "}")
 if 'rowResetBtn("selects", "backupIntervalH"' not in backup_panel_body:
-    problems.append("reset: renderBackupPanel() does not wire a reset button for backupIntervalH")
+    problems.append("reset: drawBackupPanel() does not wire a reset button for backupIntervalH")
 
 # The colour palette's reset button used to show unconditionally; it must now follow
 # the same "only while changed" rule every other row's rowResetBtn() already has:

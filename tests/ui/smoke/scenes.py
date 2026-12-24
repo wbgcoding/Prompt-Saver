@@ -27,7 +27,7 @@ BODY = r"""
     if (ghost) say(ghost.inert && !ghost.id && ghost.querySelector('.tile'), 'the leaving view is empty or within reach');
     for (const i of [0, 1, 0]) { views()[i].click(); await sleep(40); }
     say(document.querySelectorAll('.page-leaving').length <= 1, 'fast switching piles up old views');
-    await sleep(600);
+    await sleep(1500); // virtual time gives no frames: the timer ends each movement
     say(!left(), 'an old view stays behind');
     say(grid.querySelectorAll('.tile').length === home, 'the first view did not come back whole');
 
@@ -44,29 +44,46 @@ BODY = r"""
     say(getComputedStyle(dialog).opacity === '1' || !MOTION, 'the closing dialog is gone before the sheet covers it');
     say(!document.querySelector('.tile-growth video[src], .tile-growth video[autoplay]'), 'the travelling tile plays its video again');
     say(document.querySelectorAll('.tile-growth').length === (MOTION ? 1 : 0), 'closing while opening leaves a second sheet');
-    await sleep(600);
+    await sleep(1500); // virtual time gives no frames: the timer ends each movement
     say(!left() && !visible(document.getElementById('modal')), 'the closed editor leaves something behind');
     await ed.editPrompt(tile.dataset.id);
-    await sleep(600);
+    await sleep(1500); // virtual time gives no frames: the timer ends each movement
     say(!left() && dialog.getAnimations().length === 0, 'the open editor is still held by its movement');
     ed.closeModal();
-    await sleep(600);
+    await sleep(1500); // virtual time gives no frames: the timer ends each movement
 
     const frame = document.querySelector('#settings > .modal');
     document.getElementById('gear').click();
     await sleep(500);
+    document.getAnimations().forEach((a) => a.finish()); // no frames either: the dialog stands open now
     const pages = ['settings-main', 'settings-expert', 'settings-backup'].map((id) => document.getElementById(id));
     for (const id of ['expert-open', 'expert-back', 'settings-backup-btn', 'expert-back', 'expert-open']) {
       document.getElementById(id).click();
       await sleep(40);
     }
     say(pages[0].inert === MOTION, 'the leaving settings page is ' + (MOTION ? 'within reach' : 'held without motion'));
-    await sleep(600);
+    await sleep(1500); // virtual time gives no frames: the timer ends each movement
     say(pages.filter((p) => p.offsetWidth).length === 1 && pages[1].offsetWidth > 0, 'not exactly the expert page is shown');
     say(pages.every((p) => !p.inert && p.style.position === ''), 'a settings page keeps the marks of its movement');
     say(frame.style.position === '' && frame.style.overflowY === '', 'the settings dialog keeps the marks of a movement');
+    // A page that is still fetching keeps the dialog's size instead of folding it up first.
+    document.getElementById('expert-back').click();
+    await sleep(1500);
+    for (const id of ['settings-backup-btn', 'settings-stats-btn']) {
+      const before = frame.offsetHeight;
+      let least = before;
+      document.getElementById(id).click();
+      for (let i = 0; i < 30; i++) { least = Math.min(least, frame.offsetHeight); await sleep(10); }
+      say(!MOTION || least >= before - 1, id + ': the dialog folds up to ' + least + ' of ' + before + ' before the page is there');
+      await sleep(1500);
+      say(!frame.classList.contains('resizing') && frame.style.height === '' && frame.style.minHeight === '', id + ': the dialog keeps a held size');
+      document.getElementById('expert-back').click();
+      await sleep(1500);
+    }
+    document.getElementById('expert-open').click();
+    await sleep(1500);
     document.querySelectorAll('#expert-tabs-bar .expert-tab')[2].click();
-    await sleep(600);
+    await sleep(1500); // virtual time gives no frames: the timer ends each movement
     say(!left(), 'an old expert tab stays behind');
 
     df.folderFollows(5, 5);
