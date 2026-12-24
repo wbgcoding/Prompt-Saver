@@ -582,6 +582,7 @@ export default {
     mmRestoreFailed: "Impossible de restaurer le fichier.",
     mmDeleteNowAsk: "Supprimer ce fichier définitivement ? Cette action est irréversible.",
     mmDeleteFailed: "Impossible de supprimer le fichier.",
+    mmDeleteFailedN: "Non supprimés : {n}.",
     mmCopyFailed: "Impossible de copier le fichier.",
     videoCleanupExportSelected: "Exporter la sélection",
     batchExportTitle: "Exporter les enregistrements sélectionnés",

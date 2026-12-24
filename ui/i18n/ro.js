@@ -605,6 +605,7 @@ export default {
     mmRestoreFailed: "Fișierul nu a putut fi restaurat.",
     mmDeleteNowAsk: "Ștergi definitiv acest fișier? Acțiunea nu poate fi anulată.",
     mmDeleteFailed: "Fișierul nu a putut fi șters.",
+    mmDeleteFailedN: "Neșterse: {n}.",
     mmCopyFailed: "Fișierul nu a putut fi copiat.",
     videoCleanupExportSelected: "Exportă selecția",
     batchExportTitle: "Exportă înregistrările selectate",

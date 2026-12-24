@@ -605,6 +605,7 @@ export default {
     mmRestoreFailed: "无法恢复该文件。",
     mmDeleteNowAsk: "永久删除此文件？此操作无法撤销。",
     mmDeleteFailed: "无法删除该文件。",
+    mmDeleteFailedN: "未能删除：{n}。",
     mmCopyFailed: "无法复制该文件。",
     videoCleanupExportSelected: "导出所选",
     batchExportTitle: "导出所选录制",

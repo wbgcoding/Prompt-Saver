@@ -583,6 +583,7 @@ export default {
     mmRestoreFailed: "Could not restore the file.",
     mmDeleteNowAsk: "Delete this file permanently? This cannot be undone.",
     mmDeleteFailed: "Could not delete the file.",
+    mmDeleteFailedN: "Not deleted: {n}.",
     mmCopyFailed: "Could not copy the file.",
     videoCleanupExportSelected: "Export selected",
     batchExportTitle: "Export selected recordings",

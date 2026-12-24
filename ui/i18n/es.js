@@ -605,6 +605,7 @@ export default {
     mmRestoreFailed: "No se pudo restaurar el archivo.",
     mmDeleteNowAsk: "¿Eliminar este archivo definitivamente? No se puede deshacer.",
     mmDeleteFailed: "No se pudo eliminar el archivo.",
+    mmDeleteFailedN: "Sin eliminar: {n}.",
     mmCopyFailed: "No se pudo copiar el archivo.",
     videoCleanupExportSelected: "Exportar selección",
     batchExportTitle: "Exportar grabaciones seleccionadas",

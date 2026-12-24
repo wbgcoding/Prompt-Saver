@@ -617,6 +617,7 @@ export default {
     mmRestoreFailed: "Nie udało się przywrócić pliku.",
     mmDeleteNowAsk: "Usunąć ten plik na stałe? Tego nie można cofnąć.",
     mmDeleteFailed: "Nie udało się usunąć pliku.",
+    mmDeleteFailedN: "Nieusunięte: {n}.",
     mmCopyFailed: "Nie udało się skopiować pliku.",
     videoCleanupExportSelected: "Eksportuj zaznaczone",
     batchExportTitle: "Eksportuj zaznaczone nagrania",

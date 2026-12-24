@@ -67,7 +67,9 @@ const msgs = (sb) => sb.toasts.map((x) => x.msg);
       throw new Error("unexpected " + cmd);
     });
     await sb.discardNames(["a", "b"]);
-    check("partial discard: failure notice shown", msgs(sb).includes("mmDeleteFailed"), true);
+    // One toast element: only the last message is read, so it has to carry both.
+    const shown = sb.toasts.at(-1);
+    check("partial discard: failure notice stays beside the undo", [shown.msg.includes("mmDeleteFailedN"), !!shown.action], [true, true]);
     const undo = sb.toasts.find((x) => x.action);
     check("partial discard: undo notice offered", !!undo, true);
     sb.toasts.length = 0;

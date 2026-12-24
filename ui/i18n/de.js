@@ -583,6 +583,7 @@ export default {
     mmRestoreFailed: "Die Datei konnte nicht wiederhergestellt werden.",
     mmDeleteNowAsk: "Diese Datei endgültig löschen? Das lässt sich nicht rückgängig machen.",
     mmDeleteFailed: "Die Datei konnte nicht gelöscht werden.",
+    mmDeleteFailedN: "Nicht gelöscht: {n}.",
     mmCopyFailed: "Die Datei konnte nicht kopiert werden.",
     videoCleanupExportSelected: "Auswahl exportieren",
     batchExportTitle: "Ausgewählte Aufnahmen exportieren",

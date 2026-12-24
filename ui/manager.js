@@ -3,7 +3,7 @@
 //
 // The folder is never named here. Every command takes the kind and bare file names, and the
 // backend resolves the folder from the settings and checks each name.
-import { copyTextChecked, ffmpegDownloadActive, fmtBytes, fmtNum, orderedInvoke, requestFfmpegDownload, resolveLang, trapTabWithin } from "./floatShared.js";
+import { copyTextChecked, ffmpegDownloadActive, fmtBytes, orderedInvoke, requestFfmpegDownload, resolveLang, trapTabWithin } from "./floatShared.js";
 import { UNDO_TOAST_MS } from "./copyDefaults.js";
 import { applyFloatTheme } from "./floattheme.js";
 import { APP_NAME } from "./brand.js";
@@ -598,7 +598,7 @@ function moveFocus(dx, dy) {
   const at = Math.max(0, names.indexOf(focusName));
   const cols = gridColumns();
   let next = at + dx + dy * cols;
-  if (dy !== 0 && (next < 0 || next >= names.length)) next = dy < 0 ? at : at; // a row edge stays put
+  if (dy !== 0 && (next < 0 || next >= names.length)) next = at; // a row edge stays put
   next = Math.max(0, Math.min(names.length - 1, next));
   setFocus(names[next]);
 }
@@ -802,9 +802,13 @@ async function discardNames(names) {
   } finally {
     for (const n of names) discarding.delete(n);
   }
-  if (moved < names.length) toast(t("mmDeleteFailed"));
-  if (moved <= 0) return;
-  const msg = fill("mmDeletedUndo", { n: moved });
+  if (moved <= 0) {
+    if (moved < names.length) toast(t("mmDeleteFailed"));
+    return;
+  }
+  // There is one toast: the files that stayed are counted beside the undo for the moved ones.
+  const stayed = moved < names.length ? ` ${fill("mmDeleteFailedN", { n: names.length - moved })}` : "";
+  const msg = fill("mmDeletedUndo", { n: moved }) + stayed;
   toast(msg, { label: t("undo"), onClick: () => restoreNames(movedNames, false) }, UNDO_TOAST_MS);
 }
 

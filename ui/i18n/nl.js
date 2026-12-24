@@ -605,6 +605,7 @@ export default {
     mmRestoreFailed: "Het bestand kon niet worden hersteld.",
     mmDeleteNowAsk: "Dit bestand definitief verwijderen? Dit kan niet ongedaan worden gemaakt.",
     mmDeleteFailed: "Het bestand kon niet worden verwijderd.",
+    mmDeleteFailedN: "Niet verwijderd: {n}.",
     mmCopyFailed: "Het bestand kon niet worden gekopieerd.",
     videoCleanupExportSelected: "Selectie exporteren",
     batchExportTitle: "Geselecteerde opnamen exporteren",

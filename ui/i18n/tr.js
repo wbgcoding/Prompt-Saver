@@ -605,6 +605,7 @@ export default {
     mmRestoreFailed: "Dosya geri yüklenemedi.",
     mmDeleteNowAsk: "Bu dosya kalıcı olarak silinsin mi? Bu geri alınamaz.",
     mmDeleteFailed: "Dosya silinemedi.",
+    mmDeleteFailedN: "Silinemeyen: {n}.",
     mmCopyFailed: "Dosya kopyalanamadı.",
     videoCleanupExportSelected: "Seçilenleri dışa aktar",
     batchExportTitle: "Seçilen kayıtları dışa aktar",

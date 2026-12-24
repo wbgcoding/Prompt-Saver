@@ -605,6 +605,7 @@ export default {
     mmRestoreFailed: "ファイルを復元できませんでした。",
     mmDeleteNowAsk: "このファイルを完全に削除しますか？ 元に戻せません。",
     mmDeleteFailed: "ファイルを削除できませんでした。",
+    mmDeleteFailedN: "削除できなかった件数: {n}。",
     mmCopyFailed: "ファイルをコピーできませんでした。",
     videoCleanupExportSelected: "選択項目を書き出す",
     batchExportTitle: "選択した録画を書き出す",
