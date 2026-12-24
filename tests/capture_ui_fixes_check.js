@@ -115,6 +115,22 @@ cases.push(async () => {
   check("failed close can be tried again", sb.snipCloseRun, null);
 });
 
+// Screenshot editor: an emptied size field of the resize popover falls back to the original size.
+cases.push(async () => {
+  const handlers = [];
+  const sb = { document: { createElement: () => ({ value: "", addEventListener: (type, fn) => handlers.push(fn) }) } };
+  vm.createContext(sb);
+  const text = read("snipEditorSession.js");
+  vm.runInContext(extractBlock(text, "const fieldInput = (fallback) => {").replace("const ", "var "), sb);
+  const el = vm.runInContext("fieldInput(800)", sb);
+  handlers[0]();
+  check("emptied size field", el.value, "800");
+  el.value = "20";
+  handlers[0]();
+  check("typed size field", el.value, "20");
+  check("every resize field has the fallback", text.match(/input: fieldInput\(/g)?.length, 3);
+});
+
 (async () => {
   for (const run of cases) await run();
   if (problems.length) {

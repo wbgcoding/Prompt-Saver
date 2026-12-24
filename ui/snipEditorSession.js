@@ -340,7 +340,16 @@ export function initSnipSession(ctx) {
     size.textContent = t("snipScaleCurrentSize").replace("{w}", () => origW).replace("{h}", () => origH);
     snipScalePop.appendChild(size);
 
+    // Registered ahead of numberField's own listener: an emptied field goes back to the original
+    // value instead of being clamped to the minimum.
+    const fieldInput = (fallback) => {
+      const el = document.createElement("input");
+      el.addEventListener("change", () => { if (el.value === "") el.value = String(fallback); });
+      return el;
+    };
+
     const widthField = numberField({
+      input: fieldInput(origW),
       wheelEnabled: snipWheelOn(),
       value: origW, min: 1, max: 20000, step: 1,
       decreaseLabel: t("numFieldDecrease"), increaseLabel: t("numFieldIncrease"),
@@ -351,6 +360,7 @@ export function initSnipSession(ctx) {
       },
     });
     const heightField = numberField({
+      input: fieldInput(origH),
       wheelEnabled: snipWheelOn(),
       value: origH, min: 1, max: 20000, step: 1,
       decreaseLabel: t("numFieldDecrease"), increaseLabel: t("numFieldIncrease"),
@@ -368,6 +378,7 @@ export function initSnipSession(ctx) {
       heightField.setValue(Math.max(1, Math.round((origH * p) / 100)));
     };
     const percentField = numberField({
+      input: fieldInput(100),
       wheelEnabled: snipWheelOn(),
       value: 100, min: 1, max: 1000, step: 5,
       decreaseLabel: t("numFieldDecrease"), increaseLabel: t("numFieldIncrease"),
