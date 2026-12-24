@@ -473,14 +473,13 @@ pub(crate) fn merge_settings_only(
 }
 
 // What every import re-applies without a restart, for the settings that just
-// landed: theme, screenshot exclusion, global hotkeys, tray, the pill windows
+// landed: theme, language, always-on-top, screenshot exclusion, global hotkeys, tray, the pill windows
 // and the error log's size cap.
 pub(crate) fn refresh_after_import(app: &AppHandle, settings: &Settings) {
-    push_theme(app, settings);
+    apply_window_look(app, settings);
     apply_capture_exclusion_all(app, capture_excluded(settings));
     apply_capture_tools_state(app);
     rearm_hotkeys(app);
-    apply_tray_menu(app);
     sync_float_windows(app);
     notify_float_settings(app);
 }
