@@ -993,13 +993,16 @@ function rzCursor(dx, dy) {
   return "ew-resize";
 }
 rzCatch.addEventListener("mousemove", (e) => {
-  if (resizing) return; // keep the cursor locked while actively resizing
+  if (resizing || rzPress) return; // keep the cursor locked while the ring is held
   const { dx, dy } = rzDir(e);
   rzCatch.style.cursor = rzCursor(dx || (dy ? 0 : 1), dy);
 });
 
 // Grab the stadium ring to resize. Which third of the pill was grabbed picks the edges that move
-// (the opposite ones stay put).
+// (the opposite ones stay put). The drag starts only once the pointer has left the threshold: a
+// plain click must not store the current box as a hand-dragged size.
+let rzPress = null; // {dirX, dirY, x, y} while the ring is held but not yet dragged
+
 rzCatch.addEventListener("mousedown", (e) => {
   if (e.button !== 0 || resizing) return;
   e.preventDefault();
@@ -1009,6 +1012,11 @@ rzCatch.addEventListener("mousedown", (e) => {
   const dirY = d.dy;
   if (!dirX && !dirY) dirX = 1; // always drive at least one axis
   rzCatch.style.cursor = rzCursor(dirX, dirY); // lock the matching cursor
+  rzPress = { dirX, dirY, x: e.screenX, y: e.screenY };
+});
+
+function startResize({ dirX, dirY }) {
+  rzPress = null;
   const pr = pill.getBoundingClientRect();
   // Right-click menu open? Collapse it and resize the pill itself; the backend is told where
   // the pill sits inside the larger window.
@@ -1035,14 +1043,23 @@ rzCatch.addEventListener("mousedown", (e) => {
   resizing = r;
   pill.classList.add("resizing");
   if (!videoEl.classList.contains("hidden")) pauseByApp();
-});
+}
 
 window.addEventListener("mousemove", (e) => {
+  if (rzPress) {
+    if (e.buttons === 0) { rzPress = null; return; }
+    if (Math.abs(e.screenX - rzPress.x) < DRAG_THRESHOLD &&
+        Math.abs(e.screenY - rzPress.y) < DRAG_THRESHOLD) return;
+    startResize(rzPress);
+  }
   if (!resizing) return;
   if (e.buttons === 0) { endResize(); return; }
   scheduleResizeStep();
 });
-window.addEventListener("mouseup", () => { if (resizing) endResize(); });
+window.addEventListener("mouseup", () => {
+  if (rzPress) { rzPress = null; closeMenu(); } // a click on the ring closes an open menu
+  if (resizing) endResize();
+});
 
 // Refresh pill when the prompt is edited in the main window.
 // The event never carries the picture (it goes to every window): it names whether the prompt has
