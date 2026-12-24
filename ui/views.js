@@ -5,7 +5,7 @@ import { placePopover, placePopoverAt } from "./popover.js";
 import { EXAMPLE_IMAGE_DATA_URL } from "./exampleAssets.js";
 import { buildTile, fitAllTiles, pruneVideoCache } from "./tiles.js";
 import { hideTileTip } from "./windowChrome.js";
-import { batchErrorToast, clearGridSelection, isArchived, markLibrarySearchStale, renderLibrary } from "./library.js";
+import { batchErrorToast, clearGridSelection, isArchived, markLibrarySearchStale, pruneGridSelection, renderLibrary } from "./library.js";
 import { syncBannerStack } from "./expertMenuLive.js";
 import { buildSwatches } from "./editor.js";
 import { attachColorDot, closeColorDotPop, paintColorDot } from "./colorDot.js";
@@ -292,6 +292,7 @@ export async function renderGrid(skipFetch = false) {
   }
   gridEl.innerHTML = "";
   gridEl.appendChild(frag);
+  pruneGridSelection();
   // First run, nothing anywhere yet: a plain grid explains nothing on its own.
   $("grid-empty").classList.toggle("hidden", prompts.length > 0);
 

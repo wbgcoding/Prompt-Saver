@@ -153,6 +153,17 @@ export function clearGridSelection() {
   updateGridBatchBar();
   if (was) fitAllTiles(); // composer reappeared: refit tile text to the new height
 }
+// A ticked tile that left the grid (hidden, moved, trashed, archived) leaves the selection too:
+// a batch action only reaches what is on screen.
+export function pruneGridSelection() {
+  if (!gridSelected.size) return;
+  const shown = new Set([...gridEl.querySelectorAll(".tile")].map((tile) => tile.dataset.id));
+  const size = gridSelected.size;
+  for (const id of gridSelected) if (!shown.has(id)) gridSelected.delete(id);
+  if (gridSelected.size === size) return;
+  document.body.classList.toggle("grid-selecting", gridSelected.size > 0);
+  updateGridBatchBar();
+}
 // addView is all-or-nothing on the backend: a full target view rejects the whole batch with
 // one error string instead of silently dropping ids.
 export function batchErrorToast(e) {

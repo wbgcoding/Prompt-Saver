@@ -1,0 +1,89 @@
+// Library and grid follow-up behaviour (real extracted source of ui/*.js in node vms).
+// Run:  node tests/ui/library_fixes_check.js      Exit: 0 = clean, 1 = problems.
+// UI_CHECK_DIR points it at another copy of ui/.
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+
+const UI = process.env.UI_CHECK_DIR || path.join(__dirname, "..", "..", "ui");
+const read = (rel) => fs.readFileSync(path.join(UI, rel), "utf8").replace(/\r\n/g, "\n");
+const stripExport = (s) => s.replace(/^export /, "");
+
+// The text from `marker` to the end of the brace block that follows its parameter list.
+function extractBlock(src, marker) {
+  const start = src.indexOf(marker);
+  if (start === -1) throw new Error(`could not find (source text changed?): ${marker}`);
+  let i = src.indexOf("(", start), depth = 0;
+  for (; i < src.length; i++) {
+    if (src[i] === "(") depth++;
+    else if (src[i] === ")" && --depth === 0) break;
+  }
+  if (marker.endsWith("{")) i = start + marker.length - 1;
+  else i = src.indexOf("{", i);
+  for (depth = 0; i < src.length; i++) {
+    if (src[i] === "{") depth++;
+    else if (src[i] === "}" && --depth === 0) break;
+  }
+  return src.slice(start, i + 1);
+}
+const fn = (file, name) => stripExport(extractBlock(read(file), name));
+
+const problems = [];
+const check = (ok, msg) => { if (!ok) problems.push(msg); };
+const classList = () => {
+  const set = new Set();
+  return {
+    set, contains: (c) => set.has(c), add: (c) => set.add(c), remove: (c) => set.delete(c),
+    toggle(c, on) { if (on ?? !set.has(c)) set.add(c); else set.delete(c); },
+  };
+};
+const plainEl = () => ({ style: { setProperty() {} }, dataset: {}, classList: classList(), children: [], value: "", textContent: "", appendChild(c) { this.children.push(c); return c; } });
+
+// ---- A grid redraw drops the ticks of tiles that are no longer on it
+async function checkGridSelectionPruned() {
+  const gridEl = plainEl();
+  let tiles = [];
+  Object.defineProperty(gridEl, "innerHTML", { set() { tiles = []; } });
+  gridEl.appendChild = (frag) => { tiles = frag.children.flatMap((cell) => cell.children); };
+  gridEl.querySelectorAll = () => tiles;
+  const els = new Map();
+  const view = { id: "v", color: "", cols: 2, rows: 1, members: ["a", "b"] };
+  let layout = { a: [0, 0], b: [1, 0] };
+  const bar = { updates: 0 };
+  const sandbox = {
+    gridEl, gridSelected: new Set(["a", "b"]),
+    $: (id) => els.get(id) || (els.set(id, plainEl()), els.get(id)),
+    document: { documentElement: plainEl(), body: plainEl(), createDocumentFragment: plainEl, createElement: plainEl },
+    prompts: [{ id: "a" }, { id: "b" }],
+    hideTileTip() {}, armVaultRelock() {}, activeView: () => view, normalizeLayout: () => false, layoutOf: () => layout,
+    val: () => 8, foldersOfView: () => [], flag: () => false, isArchived: () => false, cellKey: (c, r) => `${c},${r}`,
+    placedPrompts: (l) => sandbox.prompts.filter((p) => l[p.id]), gridMemberIds: () => [],
+    buildTile: (p) => ({ dataset: { id: p.id } }), t: (k) => k, syncBannerStack() {}, pruneVideoCache() {}, pruneThumbCache() {},
+    libThumbCache: {}, journalThumbCache: {}, renderViews() {}, fitAllTiles() {},
+    updateGridBatchBar: () => { bar.updates++; },
+  };
+  sandbox.document.body.classList.add("grid-selecting");
+  vm.createContext(sandbox);
+  const batch = read("libraryBatch.js");
+  const prune = batch.includes("function pruneGridSelection(") ? fn("libraryBatch.js", "export function pruneGridSelection(") : "function pruneGridSelection() {}";
+  vm.runInContext(`let renderGridSeq = 0, renderGridNewest = null;\n${prune}\n${fn("views.js", "export async function renderGrid(")}\nthis.render = renderGrid;`, sandbox);
+  await sandbox.render(true);
+  check(sandbox.gridSelected.size === 2 && bar.updates === 0, `a redraw keeps the ticks of tiles still shown (got ${[...sandbox.gridSelected]})`);
+  layout = { b: [1, 0] };
+  await sandbox.render(true);
+  check([...sandbox.gridSelected].join() === "b", `a tile that left the grid leaves the selection (got ${[...sandbox.gridSelected]})`);
+  check(bar.updates === 1, `the grid batch bar follows (updates ${bar.updates})`);
+  layout = {};
+  await sandbox.render(true);
+  check(sandbox.gridSelected.size === 0 && !sandbox.document.body.classList.contains("grid-selecting"), "the last tick gone ends the grid selection state");
+}
+
+async function main() {
+  await checkGridSelectionPruned();
+  if (problems.length) {
+    console.error("library_fixes_check: FAILED\n  " + problems.join("\n  "));
+    process.exit(1);
+  }
+  console.log("library_fixes_check: ok");
+}
+main().catch((e) => { console.error(e); process.exit(1); });
