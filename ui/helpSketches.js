@@ -1,9 +1,9 @@
 // Seven small diagrams for the in-app help and the video editor's help. Plain shapes with theme-coloured
 // lines and text (currentColor everywhere), never a screenshot, so they stay
-// correct through any redesign of the window they describe. English and
-// German labels only, matching help.js's own EN/DE scope; every other
-// language falls back to the English sketch the same way the surrounding
-// article text does.
+// correct through any redesign of the window they describe. The in-app help's
+// sketches take a language and ship English and German labels only, matching
+// help.js's own EN/DE scope. The video editor's help is translated in every
+// language, so its two sketches take the translator instead.
 
 const box = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>`;
 const arrow = (x1, y, x2) => `<line x1="${x1}" y1="${y}" x2="${x2 - 8}" y2="${y}" stroke="currentColor" stroke-width="1.5"/>` +
@@ -51,10 +51,11 @@ function placeholderAnatomy(lang) {
   const words = lang === "de"
     ? { name: "Name", def: "Vorgabe", choices: "Auswahlliste" }
     : { name: "Name", def: "Default", choices: "Choice list" };
+  const [variable, preset, options] = lang === "de" ? ["Kunde", "Meier", "Meier, Schulz"] : ["Client", "Smith", "Smith, Jones"];
   // Every piece of the markup is its own monospace run, stretched to exactly CH px per
   // character (textLength), so the bracket under each part sits on it in any font.
   const CH = 11;
-  const parts = [["{?"], ["Kunde", words.name], ["="], ["Meier", words.def], ["|"], ["Meier, Schulz", words.choices], ["}"]];
+  const parts = [["{?"], [variable, words.name], ["="], [preset, words.def], ["|"], [options, words.choices], ["}"]];
   let x = 20;
   let out = "";
   for (const [text, name] of parts) {
@@ -107,10 +108,8 @@ const sk = {
   text: (x, y, s, opts = {}) => label(x, y, s, { size: opts.size || 12.5, anchor: opts.anchor }).replace("<text ", `<text class="${opts.muted ? "sk-text-muted" : "sk-text"}" `),
 };
 
-function videoEditorLayout(lang) {
-  const words = lang === "de"
-    ? { preview: "Vorschau", controls: "Wiedergabe und Ton", timeline: "Zeitleiste", tabs: ["Bearbeiten", "Überlagerungen", "Export"] }
-    : { preview: "Preview", controls: "Playback and sound", timeline: "Timeline", tabs: ["Edit", "Overlays", "Export"] };
+function videoEditorLayout(t) {
+  const words = { preview: t("veSkPreview"), controls: t("veSkPlayback"), timeline: t("veTimelineLabel"), tabs: [t("veTabEdit"), t("veTabOverlays"), t("veTabExport")] };
   // The preview: a picture glyph (frame, sun, hills) over its name.
   const preview = sk.panel(10, 10, 368, 118, 10) +
     sk.panel(166, 28, 56, 40, 6, "sk-inset") +
@@ -142,12 +141,8 @@ function videoEditorLayout(lang) {
   return `<svg class="ve-sk" viewBox="0 0 560 236" xmlns="http://www.w3.org/2000/svg" role="img">` + preview + controls + timeline + side + `</svg>`;
 }
 
-function videoTrimCut(lang) {
-  const words = lang === "de"
-    ? { trimmed: "gekürzt", sel: "Auswahl", cut: "herausgeschnitten" }
-    : lang === "pl"
-      ? { trimmed: "przycięte", sel: "Zaznaczenie", cut: "wycięte" }
-      : { trimmed: "trimmed", sel: "Selection", cut: "cut out" };
+function videoTrimCut(t) {
+  const words = { trimmed: t("veSkTrimmed"), sel: t("veSkSelection"), cut: t("veSkCut") };
   const top = 38;
   const h = 34;
   const mid = top + h / 2;
