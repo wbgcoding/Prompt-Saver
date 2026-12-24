@@ -1216,6 +1216,43 @@ const pending = [];
   expect("no refresh guard is tied to focus any more", !/document\.activeElement\s*!==\s*\$\("ve-(trim|speed|fade|scale)/.test(src));
 }
 
+// "Keep pitch" switched off before a speed is chosen stays off through other edits.
+{
+  const handlerAt = src.indexOf('$("ve-speed-pitch").addEventListener');
+  const handler = src.slice(handlerAt, src.indexOf("\n});", handlerAt) + 4);
+  const els = {};
+  const fake = (id) => (els[id] = { id, value: "", checked: true, disabled: false, classList: { toggle() {} }, querySelectorAll: () => [], contains: () => false, numFieldRefresh() {}, dataset: {}, addEventListener(_t, fn) { this.change = fn; } });
+  const sb = makeSandbox({ $: (id) => els[id] || fake(id), fmtTime: (ms) => String(ms), HTMLInputElement: function () {}, pushReplacing() {} });
+  vm.runInContext([
+    extractLine("uncommitted", "const uncommittedFields = new Set();"),
+    extractBlock("isUncommitted", "function isUncommitted(el) {"),
+    extractBlock("renderEditFields", "function renderEditFields() {"),
+    handler,
+  ].join(String.fromCharCode(10)), sb);
+  sb.VE = Object.assign(baseState([]), { w: 1920, h: 1080, keepPitch: true });
+  vm.runInContext("renderEditFields()", sb);
+  els["ve-speed-pitch"].checked = false;
+  els["ve-speed-pitch"].change();
+  vm.runInContext("renderEditFields()", sb);
+  expect("keep pitch switched off at 1x survives another edit", els["ve-speed-pitch"].checked === false);
+}
+
+// Loading another recording stops the old one's autosave and forgets its stamp right away, so
+// nothing is written under the new path while the probe is still running.
+{
+  let stopped = 0;
+  const el = () => ({ classList: { add() {}, remove() {}, toggle() {} }, dataset: {} });
+  const sb = makeSandbox({
+    $: el, t: (k) => k, TXT_READY: true, textsReady: Promise.resolve(), toast() {}, resetForNewSource() {}, noteFfmpeg() {},
+    videoEl: { removeAttribute() {}, load() {} }, invoke: () => new Promise(() => {}),
+    stopEditStateAutosave: () => { stopped += 1; },
+  });
+  vm.runInContext("async " + extractBlock("loadRecording", "function loadRecording(path, originDir, overlayPath) {"), sb);
+  sb.VE = Object.assign(baseState([]), { loadGen: 0, src: "A.mp4", editStateSize: 5, editStateMtime: 6 });
+  vm.runInContext("loadRecording('B.mp4')", sb);
+  expect("a new load stops the old autosave", stopped === 1 && sb.VE.editStateSize === 0 && sb.VE.editStateMtime === 0, `${stopped}/${sb.VE.editStateSize}/${sb.VE.editStateMtime}`);
+}
+
 cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(() => {
 if (problems.length) {
   console.log(`${problems.length} problem(s):`);

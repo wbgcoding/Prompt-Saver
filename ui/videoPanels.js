@@ -268,6 +268,7 @@ for (const id of ["ve-crop-x", "ve-crop-y", "ve-crop-w", "ve-crop-h"]) {
 
 $("ve-speed-custom").addEventListener("change", () => setSpeed(Number($("ve-speed-custom").value)));
 $("ve-speed-pitch").addEventListener("change", () => {
+  VE.keepPitch = $("ve-speed-pitch").checked;
   const speed = opOf("speed");
   if (speed) pushReplacing((o) => o.tool === "speed", { ...speed, pitch: $("ve-speed-pitch").checked });
 });

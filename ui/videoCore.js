@@ -112,6 +112,7 @@ export const VE = {
   zoom: 20,             // timeline pixels per second
   playhead: 0,          // ms on the source timeline
   drag: null,           // active pointer gesture on the preview or the timeline
+  keepPitch: true,      // the "Keep pitch" switch while no speed edit carries it
   // The mic track starts muted (the recording itself is untouched); one click on ve-mute-mic
   // mixes it in.
   audio: { sys: { mute: false, vol: 100 }, mic: { mute: true, vol: 100 } },

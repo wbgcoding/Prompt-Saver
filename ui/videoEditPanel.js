@@ -52,7 +52,7 @@ export function renderEditFields() {
     $("ve-speed-custom").value = rate;
     $("ve-speed-custom").numFieldRefresh?.();
   }
-  $("ve-speed-pitch").checked = speed ? speed.pitch !== false : true;
+  $("ve-speed-pitch").checked = speed ? speed.pitch !== false : VE.keepPitch;
 
   const fade = opOf("fade");
   $("ve-fade-on").checked = !!fade;

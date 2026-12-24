@@ -163,6 +163,10 @@ export async function loadRecording(path, originDir, overlayPath) {
   const myGen = ++VE.loadGen;
   VE.src = path;
   resetForNewSource();
+  // The old source's autosave must not write under the new path with the old stamp.
+  stopEditStateAutosave();
+  VE.editStateSize = 0;
+  VE.editStateMtime = 0;
   // When this is set, VE.src is a throwaway copy, never the file the user
   // actually opened: destPath() already prefers this folder for the "Save" default,
   // and this note says why the working file's own name looks unfamiliar.

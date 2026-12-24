@@ -44,6 +44,7 @@ export function resetForNewSource() {
   VE.exportNameOverride = null;
   // Mic starts muted on every newly loaded video, like the module-level default.
   VE.audio = { sys: { mute: false, vol: 100 }, mic: { mute: true, vol: 100 } };
+  VE.keepPitch = true;
   syncAudioButtons();
   showPanel(`ve-panel-${VE.defaultPanel || "edit"}`);
   // Probe and geometry are only set by applyProbe() on success; if probing the new source fails
