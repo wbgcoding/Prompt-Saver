@@ -651,9 +651,16 @@ SECTION = """\
       if (!aboutBtn || !updateBtn || !updateVersion) {
         out.errors.push('about-btn, update-btn or update-version missing at ' + window.innerWidth + 'px');
       } else {
+        // Hidden settings give every control an empty box, which "fits" any text.
+        const settings275 = document.getElementById('settings');
+        const field275 = document.getElementById('updates-field');
+        settings275.classList.remove('hidden');
+        if (!aboutBtn.clientWidth || !updateBtn.clientWidth) {
+          out.errors.push('275: the update controls are not showing at ' + window.innerWidth + 'px');
+        }
         const fits = (el) => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1;
         const prevAbout = aboutBtn.textContent;
-        for (const word of ['About', 'Über', 'Acerca de', 'Informazioni', 'Sobre', 'O programie', '关于', 'バージョン情報', 'Over', 'Hakkında', 'Despre']) {
+        for (const word of ['About', 'Über', 'Acerca de', 'Informazioni', 'Sobre', 'O programie', '关于', 'バージョン情報', 'Over', 'Hakkında', 'Despre', 'À propos']) {
           aboutBtn.textContent = word;
           if (!fits(aboutBtn)) out.errors.push('about-btn overflows with "' + word + '" at ' + window.innerWidth + 'px');
         }
@@ -662,20 +669,23 @@ SECTION = """\
         const prevUpdate = updateLabel.textContent;
         for (const word of ['Check for updates', 'Update suchen', 'Buscar actualizaciones', 'Cerca aggiornamenti',
           'Verificar atualizações', 'Sprawdź aktualizacje', '检查更新', 'アップデートを確認', 'Controleren op updates',
-          'Güncellemeleri denetle', 'Caută actualizări']) {
+          'Güncellemeleri denetle', 'Caută actualizări', 'Rechercher des mises à jour']) {
           updateLabel.textContent = word;
-          if (!fits(updateBtn)) out.errors.push('update-btn overflows with "' + word + '" at ' + window.innerWidth + 'px');
+          // The button grows with its label, so it can only overflow the field around it.
+          const past = updateBtn.getBoundingClientRect().right > field275.getBoundingClientRect().right + 1;
+          if (past || !fits(updateBtn)) out.errors.push('update-btn overflows with "' + word + '" at ' + window.innerWidth + 'px');
         }
         updateLabel.textContent = prevUpdate;
         const prevVersion = updateVersion.textContent;
         for (const word of ['Version 2.7.0', 'Version 2.7.0', 'Versión 2.7.0', 'Versione 2.7.0', 'Versão 2.7.0',
           'Wersja 2.7.0', '版本 2.7.0', 'バージョン 2.7.0', 'Versie 2.7.0', 'Sürüm 2.7.0', 'Versiunea 2.7.0']) {
           updateVersion.textContent = word;
-          if (updateVersion.scrollHeight > updateVersion.clientHeight + 1) {
-            out.errors.push('update-version wraps to a second line with "' + word + '" at ' + window.innerWidth + 'px');
+          if (!fits(updateVersion)) {
+            out.errors.push('update-version is cut off or wraps with "' + word + '" at ' + window.innerWidth + 'px');
           }
         }
         updateVersion.textContent = prevVersion;
+        settings275.classList.add('hidden');
       }
     }
     // The changelog popup renders the release Markdown instead of dumping it, and
