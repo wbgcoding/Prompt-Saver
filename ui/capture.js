@@ -950,17 +950,20 @@ export function bindCapture() {
     },
     // The automatic-save write into the screenshot folder, used by the close question's Save.
     saveToFolder: (image) => saveSnipToFolder(image),
+    // Keeping replaces what the prompt editor holds, so it asks while this editor is still open:
+    // Cancel then leaves the picture and its drawings where they are.
+    beforeKeep: (go) => confirmDiscardOrProceed(go),
     // The screenshot becomes a button that copies the image on click. The editor has closed by now.
     keep: (dataUrl) => {
       const name = pendingSnipName || t("snipTitle"); // read now: a later capture renames it
-      confirmDiscardOrProceed(() => openModal({
+      openModal({
         mode: "image-create",
         title: t("imageModalTitle"),
         name,
         image: dataUrl,
         showImage: true,
         copyImage: true,
-      }));
+      });
     },
     // A new capture arrives through "snip-captured", which asks before it replaces an editor that
     // holds unsaved edits; Cancel there leaves this editor as it is.

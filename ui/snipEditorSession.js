@@ -14,7 +14,7 @@ export function initSnipSession(ctx) {
   // ---- open / cancel / apply / export ----
   // onClose(editedPng, { writeFile }): the editor closed (Close, Esc, X); called at once, with a
   // Promise of the image: a PNG Blob once encoded, null = nothing was edited (or the encode
-  // failed, already toasted). It never rejects. actions: { save, saveAs, keep, retry } called with the current
+  // failed, already toasted). It never rejects. actions: { save, saveAs, keep, beforeKeep, retry }, the first three called with the current
   // edited image (a PNG Blob);
   // `retry` is absent for an opened file, which hides "New screenshot".
   // mode "ocr" is the crop view that comes before text recognition on an image file: only the
@@ -310,9 +310,13 @@ export function initSnipSession(ctx) {
     snipEditCancel();
   });
   $("snip-edit-keep").addEventListener("click", () => {
-    const keep = SE.actions?.keep;
-    // The prompt image is stored as a data URL, so only this consumer converts.
-    snipEditApply((blob) => blobToDataUrl(blob).then((url) => keep?.(url)).catch((err) => errToast(err)));
+    const { keep, beforeKeep = (go) => go() } = SE.actions || {};
+    const img = SE.img;
+    beforeKeep(() => {
+      if (SE.img !== img) return; // another capture took the editor over during the question
+      // The prompt image is stored as a data URL, so only this consumer converts.
+      snipEditApply((blob) => blobToDataUrl(blob).then((url) => keep?.(url)).catch((err) => errToast(err)));
+    });
   });
   $("snip-edit-retry").addEventListener("click", () => SE.actions?.retry?.());
   $("snip-edit-undo").addEventListener("click", ctx.snipEditUndo);
