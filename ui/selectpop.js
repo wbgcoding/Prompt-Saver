@@ -27,8 +27,9 @@ function ensurePop() {
   document.addEventListener("pointerdown", (e) => {
     if (!onPick || pop.contains(e.target)) return;
     // Clicking the anchor of the open popup toggles it closed instead of
-    // letting the following mousedown reopen it immediately.
-    suppressOpen = !!anchor && anchor.contains(e.target);
+    // letting the following mousedown reopen it immediately. Only the primary button is
+    // followed by a mousedown that takes the mark back.
+    suppressOpen = e.button === 0 && !!anchor && anchor.contains(e.target);
     closeValuePop();
   });
   // The popup is fixed to the window, so a scrolling panel behind it would leave

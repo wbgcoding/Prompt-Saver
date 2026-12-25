@@ -68,7 +68,7 @@ later(async () => {
   const sandbox = run(src + "\n;globalThis.api = { openValuePop, attachSelectPicker, closeValuePop };", {
     document: doc,
     window: fakeEl("window"),
-    placePopover: () => {},
+    placePopover: (el) => el.classList.remove("hidden"),
     PointerEvent: class { constructor(type, init) { this.type = type; Object.assign(this, init); } },
     Event: class { constructor(type) { this.type = type; } },
   });
@@ -114,6 +114,18 @@ later(async () => {
   check(!(pop.classList.contains("hidden") === false && pop.children.length > 0 && pop.children[0].textContent === "X"), "a right-click on a select does not open its list");
   sel.dispatch("mousedown", ev("mousedown", 0));
   check(pop.children.length === 1 && pop.children[0].textContent === "X", "a primary press opens the list");
+
+  // A right-click on the select closes its open list; the next primary press opens it again.
+  const press = (button) => {
+    doc.dispatch("pointerdown", { ...ev("pointerdown", button), target: sel });
+    sel.dispatch("mousedown", { ...ev("mousedown", button), target: sel });
+  };
+  press(2);
+  check(pop.classList.contains("hidden"), "a right-click on the select closes its open list");
+  press(0);
+  check(!pop.classList.contains("hidden"), "the primary press after a right-click opens the list");
+  press(0);
+  check(pop.classList.contains("hidden"), "a primary press on the select closes its open list");
 });
 
 // tags.js: ArrowUp on an open list with nothing highlighted (typing re-renders it) lands on the last row.
