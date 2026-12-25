@@ -383,40 +383,46 @@ pub(crate) fn editor_draft_discard(conn: &Connection, id: Option<&str>) -> bool 
     conn.execute("DELETE FROM editor_drafts WHERE id = ?1 AND id != ?2", params![id.unwrap_or("current"), COMPOSER_DRAFT_ID]).is_ok()
 }
 
-// The newest draft, the live row first. `heal` false is the read-only instance's read: the
-// unreadable draft is reported as none and the clear one returned as it is, without touching the
-// owner's database.
+// The newest readable draft, the live row first. `heal` false is the read-only instance's read: an
+// unreadable draft is skipped and a clear one returned as it is, without touching the owner's
+// database.
 pub(crate) fn editor_draft_read_with(conn: &Connection, heal: bool) -> Option<EditorDraft> {
-    let (id, prompt_id, raw_name, raw_text, raw_variants, updated_at) = conn
-        .query_row(
+    let rows: Vec<EditorDraft> = conn
+        .prepare(
             "SELECT id, prompt_id, name, text, variants, updated_at FROM editor_drafts WHERE id != ?1
-             ORDER BY id = 'current' DESC, updated_at DESC LIMIT 1",
-            params![COMPOSER_DRAFT_ID],
-            |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, String>(4)?, r.get::<_, i64>(5)?)),
+             ORDER BY id = 'current' DESC, updated_at DESC",
         )
-        .ok()?;
+        .ok()?
+        .query_map(params![COMPOSER_DRAFT_ID], |r| {
+            Ok(EditorDraft { id: r.get(0)?, prompt_id: r.get(1)?, name: r.get(2)?, text: r.get(3)?, variants: r.get(4)?, updated_at: r.get(5)? })
+        })
+        .ok()?
+        .filter_map(Result::ok)
+        .collect();
     let reader = RowReader::for_conn(conn);
-    let (name, text, variants) = (reader.dec(&raw_name), reader.dec(&raw_text), reader.dec(&raw_variants));
-    // A sealed draft that no longer decrypts (data.db restored on another account or
-    // machine) reads back empty: that is no draft, never an empty one to "restore".
-    let sealed = [&raw_name, &raw_text, &raw_variants].iter().any(|v| is_sealed(v));
-    if sealed && name.is_empty() && text.is_empty() && variants.is_empty() {
-        // A v2 value while this database has no readable key is unknown, not foreign: the key may
-        // come back (another start, a repaired key row), the draft may not.
-        let unknown = !reader.has_key() && [&raw_name, &raw_text, &raw_variants].iter().any(|v| v.starts_with(ENC_PREFIX_V2));
-        if heal && !unknown {
-            editor_draft_discard(conn, Some(&id));
+    rows.into_iter().find_map(|raw| {
+        let fields = [&raw.name, &raw.text, &raw.variants];
+        let (name, text, variants) = (reader.dec(&raw.name), reader.dec(&raw.text), reader.dec(&raw.variants));
+        // A sealed draft that no longer decrypts (data.db restored on another account or
+        // machine) reads back empty: that is no draft, never an empty one to "restore".
+        if fields.iter().any(|v| is_sealed(v)) && name.is_empty() && text.is_empty() && variants.is_empty() {
+            // A v2 value while this database has no readable key is unknown, not foreign: the key may
+            // come back (another start, a repaired key row), the draft may not.
+            let unknown = !reader.has_key() && fields.iter().any(|v| v.starts_with(ENC_PREFIX_V2));
+            if heal && !unknown {
+                editor_draft_discard(conn, Some(&raw.id));
+            }
+            return None;
         }
-        return None;
-    }
-    // An old draft written in clear is sealed on this first read.
-    if heal && ![&raw_name, &raw_text, &raw_variants].iter().all(|v| v.is_empty() || is_sealed(v)) {
-        let _ = conn.execute(
-            "UPDATE editor_drafts SET name = ?2, text = ?3, variants = ?4 WHERE id = ?1",
-            params![id, enc_row(conn, &name), enc_row(conn, &text), enc_row(conn, &variants)],
-        );
-    }
-    Some(EditorDraft { id, prompt_id, name, text, variants, updated_at })
+        // An old draft written in clear is sealed on this first read.
+        if heal && !fields.iter().all(|v| v.is_empty() || is_sealed(v)) {
+            let _ = conn.execute(
+                "UPDATE editor_drafts SET name = ?2, text = ?3, variants = ?4 WHERE id = ?1",
+                params![raw.id, enc_row(conn, &name), enc_row(conn, &text), enc_row(conn, &variants)],
+            );
+        }
+        Some(EditorDraft { name, text, variants, ..raw })
+    })
 }
 
 #[tauri::command]

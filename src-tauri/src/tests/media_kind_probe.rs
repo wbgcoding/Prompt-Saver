@@ -254,5 +254,9 @@ fn ffmpeg_probe_reports_a_pixel_aspect_other_than_square() {
     assert_eq!(sar(&sample), serde_json::json!([11, 16]));
     assert_eq!(sar(&sample.replace("-90.00", "180.00")), serde_json::json!([16, 11]));
     assert!(sar(&sample.replace("SAR 16:11", "SAR 1:1")).is_null());
+    // The container's own value follows the codec's and wins, also when it says square.
+    let both = |container: &str| sample.replace("[SAR 16:11 DAR 64:33]", &format!("[SAR 16:11 DAR 64:33], SAR {container} DAR 4:3")).replace("-90.00", "180.00");
+    assert_eq!(sar(&both("4:3")), serde_json::json!([4, 3]));
+    assert!(sar(&both("1:1")).is_null());
     assert!(sar(include_str!("fixtures/ffmpeg-silent.txt")).is_null());
 }

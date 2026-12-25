@@ -761,7 +761,10 @@ pub(crate) fn key_labels() -> std::collections::BTreeMap<&'static str, String> {
     use ::windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
     // SAFETY: plain queries without pointers to our memory; thread 0 means the calling thread.
     unsafe {
-        let layout = GetKeyboardLayout(GetWindowThreadProcessId(GetForegroundWindow(), None));
+        let layout = match GetKeyboardLayout(GetWindowThreadProcessId(GetForegroundWindow(), None)) {
+            none if none.is_invalid() => GetKeyboardLayout(0), // a console window's thread names none
+            layout => layout,
+        };
         OEM_KEYS
             .iter()
             .filter_map(|&(name, vk)| mapped_char(MapVirtualKeyExW(vk, MAPVK_VK_TO_CHAR, Some(layout))).map(|c| (name, c.to_string())))

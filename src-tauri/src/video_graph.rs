@@ -685,11 +685,10 @@ fn video_timeline(graph: &mut Graph, timeline: &Timeline<'_>, mains: &[Range], s
             graph.push(format!("movie='{path}'[{input}]"));
             let turned = turned_movie(graph, input, clip.rot_quarters);
             let GraphSource { width: w, height: h, .. } = source;
-            let (squared, squeeze) = match aspect {
-                Some(_) => ("scale=iw*sar:ih,", format!(",scale={w}:{h}")),
-                None => ("", String::new()),
-            };
-            graph.push(format!("[{turned}]fps={fps},{squared}scale={shown}:{h}:force_original_aspect_ratio=decrease,{unsampled}pad={shown}:{h}:(ow-iw)/2:(oh-ih)/2:color=black{squeeze}{resampled},setsar={sar},setpts=PTS-STARTPTS[{out}]"));
+            // A clip with non-square pixels is stretched to its shown width first, whatever the
+            // recording has; a square one passes unchanged.
+            let squeeze = aspect.map_or(String::new(), |_| format!(",scale={w}:{h}"));
+            graph.push(format!("[{turned}]fps={fps},scale=iw*sar:ih,scale={shown}:{h}:force_original_aspect_ratio=decrease,{unsampled}pad={shown}:{h}:(ow-iw)/2:(oh-ih)/2:color=black{squeeze}{resampled},setsar={sar},setpts=PTS-STARTPTS[{out}]"));
             out
         }
     }).collect();

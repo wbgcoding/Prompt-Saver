@@ -418,6 +418,7 @@ pub(crate) fn set_sync_dir(app: AppHandle, state: State<Db>, dir: String, delete
     // reason end now, not after up to ten intervals.
     if enabled && write_failures == 0 {
         sync_health_after_dir_change(&mut sync_health_lock());
+        sync_state().restore_rounds.store(0, Ordering::SeqCst); // an owed restore is tried at once
         SYNC_WAKE.notify_one();
     }
     notify_float_settings(&app);

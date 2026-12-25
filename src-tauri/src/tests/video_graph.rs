@@ -181,6 +181,9 @@ fn an_inserted_section_keeps_the_pixel_aspect_of_the_recording() {
     assert!(video.contains("setpts=PTS-STARTPTS,setsar=4/3:max=65535["), "{video}");
     assert!(video.contains("scale=iw*sar:ih,scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,scale=1440:1080,setsar=4/3:max=65535,setpts=PTS-STARTPTS"), "{video}");
     validate_export_graph(&video, &[std::fs::canonicalize(&clip).unwrap()], &[]).unwrap();
-    assert_eq!(graph(json!([1, 1])), graph(serde_json::Value::Null));
+    let square = graph(serde_json::Value::Null);
+    assert_eq!(graph(json!([1, 1])), square);
+    // The section itself may have non-square pixels, so it is stretched in a square recording too.
+    assert!(square.contains("scale=iw*sar:ih,scale=1440:1080:force_original_aspect_ratio=decrease"), "{square}");
     let _ = std::fs::remove_file(&clip);
 }

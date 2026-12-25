@@ -98,10 +98,11 @@ fn ffmpeg_stream_size(field: &str) -> Option<(u32, u32)> {
     (width > 0 && height > 0).then_some((width, height))
 }
 
+// The first one names the codec's value, a later one the container's, which ffmpeg applies.
 fn ffmpeg_sample_aspect(field: &str) -> Option<(u32, u32)> {
     let (num, den) = field.split_once("SAR ")?.1.split(' ').next()?.split_once(':')?;
     let (num, den) = (num.parse().ok()?, den.parse().ok()?);
-    (num > 0 && den > 0 && num != den).then_some((num, den))
+    (num > 0 && den > 0).then_some((num, den))
 }
 
 pub(crate) fn parse_ffmpeg_probe(stderr: &str) -> Option<RecordingProbe> {
@@ -138,7 +139,7 @@ pub(crate) fn parse_ffmpeg_probe(stderr: &str) -> Option<RecordingProbe> {
                 video_found = true;
                 let fields = video.split(',').map(str::trim);
                 (probe.width, probe.height) = fields.clone().find_map(ffmpeg_stream_size).unwrap_or((0, 0));
-                probe.sar = fields.clone().find_map(ffmpeg_sample_aspect);
+                probe.sar = fields.clone().filter_map(ffmpeg_sample_aspect).last().filter(|(num, den)| num != den);
                 probe.fps = fields
                     .filter_map(|field| field.strip_suffix(" fps")?.parse::<f64>().ok())
                     .find(|fps| fps.is_finite() && *fps > 0.0)

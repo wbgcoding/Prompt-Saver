@@ -195,6 +195,15 @@ fn a_parked_draft_leaves_with_its_prompt_and_the_composer_text_stays() {
 }
 
 #[test]
+fn an_unreadable_draft_never_hides_an_older_readable_one() {
+    let conn = editor_drafts_test_conn();
+    conn.execute("INSERT INTO editor_drafts VALUES('kept:1','p1','old','old text','',5)", []).unwrap();
+    conn.execute("INSERT INTO editor_drafts VALUES('current','p2','enc:v1:AAAA','enc:v1:AAAA','enc:v1:AAAA',9)", []).unwrap();
+    assert_eq!(editor_draft_read_with(&conn, false).unwrap().id, "kept:1");
+    assert_eq!(editor_draft_read(&conn).unwrap().text, "old text");
+}
+
+#[test]
 fn an_undecryptable_sealed_draft_is_dropped_not_offered_empty() {
     let conn = editor_drafts_test_conn();
     conn.execute(
