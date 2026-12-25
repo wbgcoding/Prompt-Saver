@@ -1371,6 +1371,7 @@ export default {
     themeName: "名称",
     themeNamePh: "主题名称",
     themeNameRequired: "请输入主题名称。",
+    saveNeedsNameText: "尚未保存：打开的提示词缺少名称或文本。",
     themeBase: "基于",
     themeCustomGroup: "自定义主题",
     themeDeleteTitle: "删除主题",

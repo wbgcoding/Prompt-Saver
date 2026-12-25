@@ -207,13 +207,20 @@ export function startCreate(dropped) {
   openModal({ mode: "create", text, title: t("nameModalTitle"), fromComposer: typeof dropped !== "string" });
 }
 
+// Points at an empty required field. The screenshot editor may lie above this dialog (its question
+// "keep as button" saves here first): the focus stays there and a notice names what is missing.
+function pointAtMissing(focusField) {
+  if ($("snip-edit").classList.contains("hidden")) focusField();
+  else toast(t("saveNeedsNameText"));
+}
+
 export async function confirmModal() {
   if (!modalState || modalSaving) return;
   // Saving ends a dictation session targeting this dialog's text field (one of the five stop
   // paths), so the recognizer never keeps listening into a field that just closed.
   if (voiceState !== "idle" && voiceTargetEl === modal.text) stopVoice();
   commitTagInput();
-  if (!modal.name.value.trim()) { modal.name.focus(); return; }
+  if (!modal.name.value.trim()) { pointAtMissing(() => modal.name.focus()); return; }
   if (filePreviewPending) {
     const session = modalSession;
     await filePreviewPending.catch(() => {});
@@ -281,7 +288,7 @@ export async function confirmModal() {
       const text = (rotating || hasVariants) ? (rotateFilled[0] || "") : modal.text.value.trim();
       // Nothing to save yet: keep the dialog (and everything else typed into it)
       // and point at the missing text, like a missing name does.
-      if (!text) { if (!rotating) focusModalText(); return; }
+      if (!text) { pointAtMissing(() => { if (!rotating) focusModalText(); }); return; }
       // A recreated confidential entry is sealed by the backend before its first write.
       saved = await invoke("add_prompt", { name, text, color, image, showImage, copyImage, filePath, pdfPage, iconPath, caption, captionSize, font, fontSize, favorite, tags, notes, hotkey, hotkeyPaste, variants, rotateMode, rotateAuto, secret: modalState.reSecret ? true : undefined });
       if (modalState.fromComposer) {

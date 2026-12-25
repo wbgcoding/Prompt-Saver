@@ -1371,6 +1371,7 @@ export default {
     themeName: "Naam",
     themeNamePh: "Naam van het thema",
     themeNameRequired: "Voer een naam voor het thema in.",
+    saveNeedsNameText: "Nog niet opgeslagen: de geopende prompt heeft nog geen naam of tekst.",
     themeBase: "Gebaseerd op",
     themeCustomGroup: "Eigen thema's",
     themeDeleteTitle: "Thema verwijderen",

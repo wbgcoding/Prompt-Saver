@@ -38,7 +38,7 @@ function sandbox(over) {
     toast: (m) => sb.toasts.push(m), errToast: (e) => sb.errs.push(String(e)), t: (k) => k,
   }, over || {});
   vm.createContext(sb);
-  vm.runInContext("var recHandoff = Promise.resolve();" + extractBlock("async function keepRecParts(besideSaveAs, take = recTakeKey) {") + extractBlock("async function keepUndecidedRecording() {"), sb);
+  vm.runInContext("var recHandoff = Promise.resolve(), recStopNote = globalThis.recStopNote || '';" + extractBlock("function besideStopNote(msg) {") + extractBlock("async function keepRecParts(besideSaveAs, take = recTakeKey) {") + extractBlock("async function keepUndecidedRecording() {"), sb);
   return sb;
 }
 
@@ -146,6 +146,10 @@ const finished = require("./finish_guard.js")();
     check("undecided take is saved as a plain save", sb.calls, [["save_recording_now", "C:/rec/first.mp4"]]);
     check("saved note shown", sb.toasts, ["recContinuePartsSaved", "recPrevSaved"]);
     check("marked decided", sb.recSavedOrAttached, true);
+    // The new take was cut short: its reason stays readable beside the note.
+    const cut = sandbox({ recStopNote: "recSourceLost" });
+    await cut.keepUndecidedRecording();
+    check("the saved note keeps the stop reason", cut.toasts.at(-1), "recSourceLost recPrevSaved");
     // The displaced take's extra parts go with it, named by its own take key.
     check("displaced take's parts are saved with it", sb.partCalls, [{ besideSaveAs: false, take: "C:/rec/first-last.mp4" }]);
   }

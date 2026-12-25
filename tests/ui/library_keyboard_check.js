@@ -243,20 +243,26 @@ test("keyboard copy of a folder member", async () => {
 test("pending tag text is committed", async () => {
   const input = { value: "" };
   const toasts = [];
+  let editorAbove = false, focused = 0;
   const tags = read("tags.js");
   const sb = load({
-    $: () => input, modalState: { mode: "edit", tags: ["old"] }, t: (k) => k, toast: (m) => toasts.push(m),
+    $: (id) => (id === "snip-edit" ? { classList: { contains: () => !editorAbove } } : input), modalState: { mode: "edit", tags: ["old"] }, t: (k) => k, toast: (m) => toasts.push(m),
     closeTagSuggest() {}, TAG_MAX_LEN: 60, tagKey: (s) => s.toLowerCase(), allTags: () => [], renderTagChips() {},
     modalSaving: false, modalInitial: JSON.stringify(["old"]), voiceState: "idle",
-    modalSnapshot: () => JSON.stringify(sb.modalState.tags), modal: { name: { value: "", focus() {} } },
+    modalSnapshot: () => JSON.stringify(sb.modalState.tags), modal: { name: { value: "", focus() { focused++; } } },
     asked: 0, confirmDialog: async () => { sb.asked++; return "alt"; },
   }, tags.includes("function commitTagInput(") ? `${fn("tags.js", "commitTagInput")}\n${fn("tags.js", "addTagToModal")}` : "function commitTagInput() {}");
-  vm.runInContext(`${fn("editorSession.js", "confirmDiscardIfDirty")}\n${fn("editorSession.js", "confirmModal")}`, sb);
+  vm.runInContext(`${fn("editorSession.js", "confirmDiscardIfDirty")}\n${fn("editorSession.js", "pointAtMissing")}\n${fn("editorSession.js", "confirmModal")}`, sb);
   input.value = "work";
   check((await sb.confirmDiscardIfDirty()) === true && sb.asked === 1, "typed tag text is an unsaved change");
   input.value = "later";
   await sb.confirmModal(); // stops at the empty name, after the tag is taken over
   check(sb.modalState.tags.join() === "old,work,later" && input.value === "", `Save takes the typed tag (got ${sb.modalState.tags})`);
+  check(focused === 1 && !toasts.length, "an empty name gets the focus");
+  editorAbove = true;
+  await sb.confirmModal();
+  check(focused === 1 && toasts.join() === "saveNeedsNameText", "under the screenshot editor a notice names the gap and the focus stays");
+  editorAbove = false; toasts.length = 0;
   input.value = "x".repeat(61);
   await sb.confirmModal();
   check(input.value.length === 61 && toasts.join() === "tagInvalid", "a refused tag stays in the field and is named");

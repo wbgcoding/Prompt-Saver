@@ -221,7 +221,7 @@ cases.push(async () => {
       SE: { ops: [...ops], lastNudged: null }, snipEditFullCropRect: () => ({}), snipEditDrawCropOverlayLive: noop,
       snipEditRemoveOp: (op) => { sb.SE.ops.splice(sb.SE.ops.indexOf(op), 1); },
       ctx: {
-        snipEditUpdateNudgeHint: noop, snipEditUpdateUndoRedoButtons: noop, snipEditClearLive: noop,
+        snipEditHideMeasure: noop, snipEditUpdateNudgeHint: noop, snipEditUpdateUndoRedoButtons: noop, snipEditClearLive: noop,
         snipEditRedrawBase: noop, snipEditFit: noop, snipEditNoteChange: () => { noted++; },
       },
     };

@@ -1345,6 +1345,7 @@ export default {
     themeName: "Name",
     themeNamePh: "Theme name",
     themeNameRequired: "Please enter a name for the theme.",
+    saveNeedsNameText: "Not saved yet: the open prompt has no name or no text.",
     themeBase: "Based on",
     themeCustomGroup: "Own themes",
     themeDeleteTitle: "Delete theme",

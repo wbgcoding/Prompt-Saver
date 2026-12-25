@@ -228,7 +228,7 @@ pub(crate) async fn secret_vault_renew(app: AppHandle, state: State<'_, Db>, pas
     };
 
     let forward = KeyChange { from: old_key.clone(), to: new_key.clone(), rows };
-    commit_recovery_file(
+    let result = commit_recovery_file(
         &path,
         &bytes,
         || {
@@ -265,5 +265,8 @@ pub(crate) async fn secret_vault_renew(app: AppHandle, state: State<'_, Db>, pas
         } else {
             "renew-file-failed".to_string()
         }
-    })
+    });
+    // The session has ended, so open floating windows drop what they show of a confidential entry.
+    notify_float_settings(&app);
+    result
 }

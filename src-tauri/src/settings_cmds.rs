@@ -291,17 +291,22 @@ impl StoreSyncRefresh<'_> {
     pub(crate) const FULL: Self = Self { ids: &[], full: true };
 }
 
+// The picture of a confidential entry is refused like its text while the vault is locked. An
+// error, not an empty answer: the window caches the latter as "has no picture".
+pub(crate) fn viewable_image(p: &Prompt, secret_key: Option<&[u8; 32]>) -> Result<String, String> {
+    if p.secret {
+        reveal_secret_text(p, secret_key)?;
+    }
+    Ok(p.image.clone())
+}
+
 // One prompt's stored image, on demand. Empty string = it has none (or the id is
 // gone), which the window treats the same way: nothing to draw.
 #[tauri::command]
 pub(crate) async fn prompt_image(state: State<'_, Db>, id: String) -> Result<String, String> {
     let store = lock(&state);
-    Ok(store
-        .prompts
-        .iter()
-        .find(|p| p.id == id)
-        .map(|p| p.image.clone())
-        .unwrap_or_default())
+    let secret_key = secret_session_key(secret_timeout_min(&store.settings));
+    store.prompts.iter().find(|p| p.id == id).map_or(Ok(String::new()), |p| viewable_image(p, secret_key.as_deref()))
 }
 
 // The quick launcher only reads id/name/text/color on a surface that must be ready the instant

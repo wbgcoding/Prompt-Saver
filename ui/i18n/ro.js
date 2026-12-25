@@ -1371,6 +1371,7 @@ export default {
     themeName: "Nume",
     themeNamePh: "Numele temei",
     themeNameRequired: "Introdu un nume pentru temă.",
+    saveNeedsNameText: "Încă nu s-a salvat: promptului deschis îi lipsește un nume sau un text.",
     themeBase: "Pornind de la",
     themeCustomGroup: "Teme proprii",
     themeDeleteTitle: "Șterge tema",

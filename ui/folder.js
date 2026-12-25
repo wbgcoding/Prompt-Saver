@@ -102,7 +102,10 @@ async function watchVault() {
   const st = hidden ? await invoke("secret_vault_status").catch(() => null) : null;
   clearTimeout(vaultTimer);
   vaultTimer = 0;
-  if (!hidden) return;
+  if (!hidden) {
+    vaultOpen = false; // a member that comes back later starts hidden
+    return;
+  }
   const unlocked = !!st?.unlocked;
   if (unlocked !== vaultOpen) {
     vaultOpen = unlocked;

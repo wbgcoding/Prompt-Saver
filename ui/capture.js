@@ -551,6 +551,12 @@ export function bindCapture() {
     p.then(() => recActions.delete(p));
     return p;
   }
+  // Why the newest take was cut short, "" otherwise. Only one toast is on screen, so a note about
+  // an earlier take that arrives later carries the reason along.
+  let recStopNote = "";
+  function besideStopNote(msg) {
+    return [recStopNote, msg].filter(Boolean).join(" ");
+  }
   async function keepUndecidedRecording() {
     const undecided = () => !recModal.classList.contains("hidden") && pendingRecPath && !recSavedOrAttached;
     if (!undecided()) return;
@@ -566,7 +572,7 @@ export function bindCapture() {
       recSavedOrAttached = true;
       // The take's extra parts go with it, before the next dialog changes the key.
       await keepRecParts(false);
-      toast(t("recPrevSaved"));
+      toast(besideStopNote(t("recPrevSaved")));
     } catch (err) {
       errToast(err);
     }
@@ -647,14 +653,13 @@ export function bindCapture() {
     // An encoder write failure (disk full, etc.) already stopped the feeder before this event;
     // whatever was captured is a valid, playable file, just cut short. "low-disk-space" has its
     // own message: the disk-space watch stopped the recording before the encoder hit the wall.
-    if (e.payload?.encode_error === "low-disk-space") toast(t("recDiskStoppedMsg"));
-    else if (e.payload?.encode_error === "max-limit-reached") toast(t("recStoppedByLimit"));
-    else if (e.payload?.encode_error === "capture-source-lost") toast(t("recSourceLost"));
-    else if (e.payload?.encode_error) toast(t("recEncodeError"));
+    const stopReason = e.payload?.encode_error;
+    const stopKeys = { "low-disk-space": "recDiskStoppedMsg", "max-limit-reached": "recStoppedByLimit", "capture-source-lost": "recSourceLost" };
+    recStopNote = stopReason ? t(stopKeys[stopReason] || "recEncodeError") : "";
+    if (recStopNote) toast(recStopNote);
     // A window recording whose canvas fell back below the "every display" default (too large for
     // the encoder, or a smaller mode picked) says so once; the default case stays silent. Only one
     // toast is on screen, so why a take was cut short must not be replaced by either canvas notice.
-    const stopReason = e.payload?.encode_error;
     if (!stopReason && e.payload?.canvas_note === "monitor") toast(t("recCanvasFallbackMonitor"));
     else if (!stopReason && e.payload?.canvas_note === "window") toast(t("recCanvasFallbackWindow"));
     // "Finish and continue" split this recording into several files. The
@@ -763,8 +768,8 @@ export function bindCapture() {
     try {
       const newPath = await invoke("save_recording_now", { srcPath: pendingRecPath });
       if (gen !== recGen) {
-        toast(t("recSaved"));
         await keepRecParts(false, take);
+        toast(besideStopNote(t("recSaved")));
         return;
       }
       adoptRecPath(newPath);

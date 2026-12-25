@@ -1345,6 +1345,7 @@ export default {
     themeName: "Name",
     themeNamePh: "Name des Designs",
     themeNameRequired: "Bitte einen Namen für das Design eingeben.",
+    saveNeedsNameText: "Noch nicht gespeichert: Dem offenen Prompt fehlt noch ein Name oder ein Text.",
     themeBase: "Basiert auf",
     themeCustomGroup: "Eigene Designs",
     themeDeleteTitle: "Design löschen",

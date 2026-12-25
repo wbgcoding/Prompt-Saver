@@ -78,6 +78,7 @@ later(async () => {
   const sb = {
     listen: (name, fn) => { if (name === "video-editor-load") handler = fn; },
     VE: { src: "A.mp4", ops: [1], dirty: true },
+    hasEdits: () => true,
     t: (k) => k,
     stopEditStateAutosave: () => {},
     invoke: async (cmd, args) => { if (cmd === "discard_edit_state") discards.push(args.target); },
@@ -106,7 +107,8 @@ later(async () => {
       listen: (name, fn) => { if (name === "video-editor-load") handler = fn; },
       VE: Object.assign({ src: "A.mp4", ops: [], dirty: false, dur: 1000, w: 640, loadGen: 1 }, state),
       stopEditStateAutosave: () => {},
-      saveEditStateNow: async () => { seen.saves += 1; },
+      saveEditStateNow: async () => { seen.saves += 1; return true; },
+      hasEdits: () => sb.VE.ops.length > 0,
       askUnsavedEdits: async () => choice,
       showPanel: (id) => seen.panels.push(id),
       addAlignedCameraOverlay: (p) => seen.cameras.push(p),
@@ -152,7 +154,7 @@ section(() => {
 // label's translation hook follows it, so a language pass cannot turn it back into "Loading".
 section(() => {
   const src = readVideo();
-  const at = src.indexOf('if (path) await loadRecording(path, originDir, overlayPath);');
+  const at = src.indexOf('await loadRecording(path, originDir, overlayPath);');
   const tail = src.slice(at, at + 700);
   check(/await textsReady;[\s\S]*dataset\.i18n = "veNoRecording"[\s\S]*t\("veNoRecording"\)/.test(tail), "the empty-window message waits for the texts and re-points its i18n hook");
   check(/ve-stage-msg"\)\.dataset\.i18n = "veLoading"/.test(read("videoLoad.js")), "loading a recording restores the loading label's hook");
@@ -885,6 +887,22 @@ later(async () => {
   if (relock) await relock();
   await settle();
   check(label.mark.includes("lock-mark") && sb.pText === "" && sb.shown.image === "" && sb.shown.caption === "" && typeof tick === "function", "an open confidential button locks itself when the vault relocks");
+  // A failed status or list call must not end the watch: the next try closes the button.
+  unlocked = true; left = 1;
+  await sb.loadName();
+  await settle();
+  const answer = sb.invoke;
+  sb.invoke = async () => { throw "busy"; };
+  unlocked = false; relock = null;
+  await sb.loadName();
+  check(typeof relock === "function", "a failed reload is tried again");
+  relock = null;
+  await sb.armRelock();
+  check(typeof relock === "function", "a failed status call is tried again");
+  sb.invoke = answer;
+  if (relock) await relock();
+  await settle();
+  check(label.mark.includes("lock-mark"), "the retry locks the button");
   // A shortened timeout may end the key at once: the settings change closes the button.
   unlocked = true; left = null;
   await sb.loadName();
@@ -947,6 +965,12 @@ later(async () => {
   unlocked = false;
   if (timer) await timer();
   check(sb.faceSrc(secret) === "" && painted === 2, "the folder hides the picture again when the vault relocks");
+  unlocked = true;
+  await watch();
+  sb.state.members = [];
+  await watch();
+  sb.state.members = [secret];
+  check(sb.faceSrc(secret) === "", "a member that comes back is hidden until the vault state is known");
   check(/renderIcon\(\);\n\s*watchVault\(\);/.test(src), "a freshly loaded folder asks for the vault state");
 });
 

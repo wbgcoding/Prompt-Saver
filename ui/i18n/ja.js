@@ -1371,6 +1371,7 @@ export default {
     themeName: "名前",
     themeNamePh: "テーマ名",
     themeNameRequired: "テーマ名を入力してください。",
+    saveNeedsNameText: "まだ保存されていません。開いているプロンプトに名前またはテキストがありません。",
     themeBase: "ベース",
     themeCustomGroup: "自作テーマ",
     themeDeleteTitle: "テーマを削除",

@@ -282,7 +282,7 @@ export function tileTypeIcon(p, kind) {
 
 // The prompt's stored image, or "" while it is still on its way (or absent).
 export function imageOf(p) {
-  if (!p) return "";
+  if (!p || p.locked) return ""; // a locked confidential entry shows no picture anywhere
   if (p.image) return p.image; // a full prompt brought its own
   if (!p.has_image) return ""; // nothing to ask for: never spend a call on it
   const id = p.id;
@@ -385,7 +385,7 @@ export function buildTile(p) {
   selBtn.addEventListener("pointerdown", (e) => e.stopPropagation());
   selBtn.addEventListener("click", (e) => { e.stopPropagation(); toggleGridSelect(p.id); });
   tile.appendChild(selBtn);
-  const preview = p.file_path || p.text || "";
+  const preview = p.locked ? "" : p.file_path || p.text || "";
   // Themed hover tooltip (rendered by wireTooltips' shared popup, not the native title): stash
   // name and raw text on the tile; the popup shortens it while it draws (fillVarHighlighted)
   // and grows tall so long prompts read comfortably.
@@ -654,6 +654,7 @@ const dragRotationIndex = new Map(); // prompt id -> peeked entry index, handed 
 // What lands in the drop target. Placeholders stay as written: resolving them needs
 // the fill-in dialog, and no dialog can open while the OS drag loop holds the pointer.
 export function dragOutText(p) {
+  if (p.locked) return "";
   if (p.file_path) return p.file_path;
   if ((p.variants || []).length) {
     const peeked = dragRotationPeek.get(p.id);

@@ -1371,6 +1371,7 @@ export default {
     themeName: "Nazwa",
     themeNamePh: "Nazwa motywu",
     themeNameRequired: "Podaj nazwę motywu.",
+    saveNeedsNameText: "Jeszcze nie zapisano: otwartemu promptowi brakuje nazwy lub tekstu.",
     themeBase: "Na podstawie",
     themeCustomGroup: "Własne motywy",
     themeDeleteTitle: "Usuń motyw",

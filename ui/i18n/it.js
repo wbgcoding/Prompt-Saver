@@ -1371,6 +1371,7 @@ export default {
     themeName: "Nome",
     themeNamePh: "Nome del tema",
     themeNameRequired: "Inserisci un nome per il tema.",
+    saveNeedsNameText: "Non ancora salvato: al prompt aperto manca un nome o un testo.",
     themeBase: "Basato su",
     themeCustomGroup: "Temi personali",
     themeDeleteTitle: "Elimina tema",

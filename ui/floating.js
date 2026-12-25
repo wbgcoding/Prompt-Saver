@@ -566,8 +566,13 @@ async function loadName() {
   } catch (_) {
     if (pLocked) return; // still locked: the pill already shows that
     // get_prompt refuses a locked confidential entry; the list row still names it.
-    const rows = await invoke("get_prompts_by_ids", { ids: [promptId] }).catch(() => []);
-    if (rows[0]?.locked) applyPrompt(lockedFace(rows[0]));
+    const rows = await invoke("get_prompts_by_ids", { ids: [promptId] }).catch(() => null);
+    if (rows?.[0]?.locked) applyPrompt(lockedFace(rows[0]));
+    // Neither call answered: an open confidential entry keeps asking, or it would never lock.
+    else if (!rows && pSecret) {
+      clearTimeout(relockTimer);
+      relockTimer = setTimeout(loadName, UNLOCK_POLL_MS);
+    }
   }
 }
 
@@ -583,7 +588,11 @@ async function armRelock() {
   const st = open ? await invoke("secret_vault_status").catch(() => null) : null;
   clearTimeout(relockTimer);
   relockTimer = 0;
-  if (!st || !pSecret || pLocked) return;
+  if (!pSecret || pLocked) return;
+  if (!st) {
+    relockTimer = setTimeout(armRelock, UNLOCK_POLL_MS);
+    return;
+  }
   if (!st.unlocked) return loadName();
   if (st.remaining_secs != null) relockTimer = setTimeout(loadName, (st.remaining_secs + 1) * 1000);
 }

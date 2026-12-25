@@ -173,6 +173,10 @@ fn an_entry_sealed_with_another_key_stays_locked_and_refuses_an_edit() {
     assert_eq!(secret_decrypt(&p.text, &theirs).unwrap(), "their secret");
     let slim = slim_prompts(std::slice::from_ref(&p), Some(&theirs));
     assert!(!slim[0].locked && slim[0].text == "their secret");
+    // The stored picture follows the same lock.
+    p.image = "data:image/png;base64,AA==".into();
+    assert!(viewable_image(&p, None).is_err() && viewable_image(&p, Some(&mine)).is_err());
+    assert_eq!(viewable_image(&p, Some(&theirs)), Ok(p.image.clone()));
 }
 
 // The direct hotkey and auto-rotate writes must not carry the cached text.

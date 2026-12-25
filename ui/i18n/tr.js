@@ -1371,6 +1371,7 @@ export default {
     themeName: "Ad",
     themeNamePh: "Tema adı",
     themeNameRequired: "Lütfen tema için bir ad girin.",
+    saveNeedsNameText: "Henüz kaydedilmedi: açık istemin adı veya metni eksik.",
     themeBase: "Şunu temel alır",
     themeCustomGroup: "Kendi temalarınız",
     themeDeleteTitle: "Temayı sil",

@@ -430,6 +430,12 @@ later(async () => {
   const clip = box.media({ id: "b", locked: true, icon_path: "C:/a.mp4", file_path: "" });
   check(!clip.showKind && !clip.showPath, "a locked tile shows no video either");
   check(box.thumb({ ...p, icon_path: "C:/a.mp4", locked: true }, new Map()).dot === true, "a locked library row shows a dot");
+  // The folder tile's mini cards ask for the picture directly, and a drag hands out the path.
+  const src = read("tiles.js");
+  const box2 = run(extractBlock(src, "export function imageOf(").replace("export ", "") + extractBlock(src, "export function dragOutText(").replace("export ", "")
+    + ";globalThis.pic = imageOf; globalThis.drag = dragOutText;", { imgCache: new Map([["a", "data:x"]]), imgCacheRev: new Map([["a", 0]]), imgPending: new Set(), dragRotationPeek: new Map(), invoke: async () => "" });
+  check(box2.pic(p) === "data:x" && box2.pic({ ...p, locked: true }) === "" && box2.pic({ ...p, image: "data:y", locked: true }) === "", "a locked entry has no picture for any caller");
+  check(box2.drag({ id: "a", file_path: "C:/a.pdf", text: "" }) === "C:/a.pdf" && box2.drag({ id: "a", file_path: "C:/a.pdf", text: "", locked: true }) === "", "a locked entry hands out no path");
 }
 
 // A section awaiting a promise that never settles would let node drain its loop and exit 0 unseen.

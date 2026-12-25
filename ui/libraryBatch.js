@@ -359,15 +359,16 @@ export async function restoreBatchDelete(ids, placements) {
   if (!libraryEl.classList.contains("hidden")) glideLibrary({ keepPlace: true });
 }
 
-// The batch tag and archive actions, shared by the library bar and the grid bar: `ids` is the
-// selection of whichever window asked, `run(action, extra)` its own runner (doBatch or
-// doGridBatch), returning whether the batch went through.
 // A typed name in the spelling the library already has; a new name stays as typed.
 function knownTag(raw) {
   const tag = (raw || "").trim();
   const key = tagKey(tag);
   return allTags().find((name) => tagKey(name) === key) || tag;
 }
+
+// The batch tag and archive actions, shared by the library bar and the grid bar: `ids` is the
+// selection of whichever window asked, `run(action, extra)` its own runner (doBatch or
+// doGridBatch), returning whether the batch went through.
 export async function batchTagAdd(ids, run) {
   if (!ids.length) return;
   const raw = await confirmDialog({
