@@ -106,10 +106,14 @@ async function main() {
     await send("Page.enable");
     await send("Page.addScriptToEvaluateOnNewDocument", { source: ASK_FIRST });
     await send("Page.navigate", { url: `${origin}/camera.html` });
-    await sleep(500);
+    // A busy machine needs longer than any fixed pause to load the page and its stub.
+    const ready = "typeof LISTENERS === 'object' && !!LISTENERS['camera-permission-ready']";
+    for (let i = 0; i < 200 && !(await send("Runtime.evaluate", { expression: ready, returnByValue: true })).result.value; i++) await sleep(100);
     const answer = await send("Runtime.evaluate", { expression: PROBE, awaitPromise: true, returnByValue: true });
     ws.close();
-    return answer.result.value || [`probe failed: ${answer.exceptionDetails?.exception?.description}`];
+    // A thrown Error serialises to {}, which would pass for an empty problem list.
+    const failed = answer.exceptionDetails;
+    return failed ? [`probe failed: ${failed.exception?.description || failed.exception?.value}`] : answer.result.value;
   } finally {
     // The browser keeps helper processes that hold the profile folder: end the whole tree.
     try { execFileSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true }); } catch { /* already gone */ }
