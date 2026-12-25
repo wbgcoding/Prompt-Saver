@@ -164,6 +164,30 @@ const msgs = (sb) => sb.toasts.map((x) => x.msg);
     check("it is the tab stop too", tiles.map((x) => x.tabIndex), [-1, 0]);
   }
 
+  // A range starts at the file clicked last, or at the current one once that file is gone.
+  {
+    const start = src.indexOf('grid.addEventListener("click", (e) => {');
+    const handler = src.slice(start, src.indexOf("\n});", start) + 4);
+    const sb = { grid: { addEventListener(type, fn) { this[type] = fn; } } };
+    vm.createContext(sb);
+    vm.runInContext(`let view = ["a", "b", "c", "d", "e"].map((name) => ({ name }));
+      let selected = new Set(), anchorName = "", focusName = "";
+      const paintSelection = () => {}, preview = { open() {} };
+      const setFocus = (name) => { focusName = name; };
+      ${extractBlock("function toggleSelected(name, on) {")}
+      ${extractBlock("function selectRangeTo(")}
+      ${handler}
+      globalThis.click = (name, mods) => grid.click({ target: { closest: () => ({ dataset: { name } }) }, ...mods });
+      globalThis.picked = () => [...selected].sort();
+      globalThis.drop = (name) => { view = view.filter((f) => f.name !== name); selected = new Set(); };`, sb);
+    sb.click("a"); sb.click("c"); sb.click("e", { shiftKey: true });
+    check("range starts at the last clicked file", sb.picked(), ["c", "d", "e"]);
+    sb.drop("c");
+    sb.click("b", { shiftKey: true });
+    check("range starts at the current file when the anchor is gone", sb.picked(), ["b", "d", "e"]);
+    check("a new section starts without an anchor", /anchorName = ""/.test(extractBlock("function setKind(")), true);
+  }
+
   for (const p of problems) console.log("FAIL", p);
   console.log(problems.length ? `${problems.length} problem(s)` : "PASS");
   process.exit(problems.length ? 1 : 0);

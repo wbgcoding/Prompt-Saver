@@ -558,9 +558,11 @@ function toggleSelected(name, on) {
   paintSelection();
 }
 
-function selectRangeTo(name) {
+// `fallback` starts the range when the file clicked last is no longer shown.
+function selectRangeTo(name, fallback = focusName) {
   const names = view.map((f) => f.name);
-  const a = names.indexOf(anchorName || focusName);
+  if (!names.includes(anchorName)) anchorName = fallback;
+  const a = names.indexOf(anchorName);
   const b = names.indexOf(name);
   if (b < 0) return;
   const [from, to] = a < 0 ? [b, b] : [Math.min(a, b), Math.max(a, b)];
@@ -690,6 +692,7 @@ function setKind(next) {
   $("mm-search").value = "";
   selected = new Set();
   focusName = "";
+  anchorName = "";
   noPosterNote = false;
   $("mm-get-ffmpeg").classList.add("hidden");
   files = [];
@@ -935,9 +938,10 @@ grid.addEventListener("click", (e) => {
   const tile = e.target.closest(".mm-tile");
   if (!tile) return;
   const name = tile.dataset.name;
-  anchorName = anchorName || name;
+  const before = focusName;
   setFocus(name, false);
-  if (e.shiftKey) { selectRangeTo(name); return; }
+  if (e.shiftKey) { selectRangeTo(name, before); return; }
+  anchorName = name;
   if (e.ctrlKey || e.metaKey) { toggleSelected(name, !selected.has(name)); return; }
   // A click shows the file large in this window; editing is one button away there.
   preview.open(name);
