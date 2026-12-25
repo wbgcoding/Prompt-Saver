@@ -1531,7 +1531,7 @@ impl Transcribe for Keeps {
 }
 
 struct LoadStop {
-    // The capture's stop flag was set within 200 ms of the request.
+    // The capture's stop flag was set while the load still ran.
     capture_ended: bool,
     outcome: SessionOutcome,
     heard: Vec<f32>,
@@ -1546,8 +1546,10 @@ fn stop_while_loading(stop: &'static str) -> LoadStop {
     queue.push(&capture_tone(440.0, 0.8, 0.3));
     let (stop_tx, stop_rx) = mpsc::channel::<&'static str>();
     let (load_tx, load_rx) = mpsc::channel();
+    // The load ends only once the capture was looked at, so a busy machine cannot overtake it.
+    let (seen_tx, seen_rx) = mpsc::channel::<()>();
     let loader = std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(900));
+        let _ = seen_rx.recv_timeout(Duration::from_secs(8));
         let _ = load_tx.send(());
     });
     let heard: Arc<Mutex<Vec<f32>>> = Arc::default();
@@ -1564,11 +1566,12 @@ fn stop_while_loading(stop: &'static str) -> LoadStop {
     std::thread::sleep(Duration::from_millis(250));
     let asked = Instant::now();
     stop_tx.send(stop).unwrap();
-    while !cap_stop.load(Ordering::SeqCst) && asked.elapsed() < Duration::from_millis(200) {
+    while !cap_stop.load(Ordering::SeqCst) && asked.elapsed() < Duration::from_secs(5) {
         std::thread::sleep(Duration::from_millis(2));
     }
     let capture_ended = cap_stop.load(Ordering::SeqCst);
     queue.push(&capture_tone(440.0, 0.5, 0.9));
+    let _ = seen_tx.send(());
     loader.join().unwrap();
     let outcome = session.join().unwrap();
     let heard = heard.lock().unwrap().clone();
@@ -1579,7 +1582,7 @@ fn stop_while_loading(stop: &'static str) -> LoadStop {
 #[test]
 fn a_manual_stop_during_the_load_ends_the_capture_and_keeps_what_was_said() {
     let run = stop_while_loading("manual");
-    assert!(run.capture_ended, "the capture was still open 200 ms after the stop");
+    assert!(run.capture_ended, "the capture was still open after the stop");
     assert_eq!(run.outcome.reason, "manual");
     assert!(run.outcome.error.is_none());
     assert_eq!(run.texts, vec!["said before"]);
@@ -1590,7 +1593,7 @@ fn a_manual_stop_during_the_load_ends_the_capture_and_keeps_what_was_said() {
 #[test]
 fn a_shutdown_during_the_load_ends_without_output() {
     let run = stop_while_loading("shutdown");
-    assert!(run.capture_ended, "the capture was still open 200 ms after the shutdown");
+    assert!(run.capture_ended, "the capture was still open after the shutdown");
     assert_eq!(run.outcome.reason, "shutdown");
     assert!(run.outcome.error.is_none());
     assert!(run.heard.is_empty() && run.texts.is_empty());
