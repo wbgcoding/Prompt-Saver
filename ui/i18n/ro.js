@@ -1415,6 +1415,7 @@ export default {
     syncDirNotApplied: "Folderul nu a fost aplicat. Alege-l din nou.",
     syncStatsLine: "Ultima citire {when}, {n} fișiere în folder.",
     syncStatsPaused: "Întreruptă: {why}. Se va încerca din nou mult mai rar până când folderul revine.",
+    syncStatsRestoreStuck: "Folderul nu a acceptat încă biblioteca restaurată. Până atunci, modificările din folder nu sunt preluate; poate este doar pentru citire sau plin.",
     syncStatsNever: "încă nu",
     syncStatsJustNow: "chiar acum",
     syncStatsMinsAgo: "acum {n} min.",

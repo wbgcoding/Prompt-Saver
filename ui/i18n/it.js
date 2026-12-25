@@ -1415,6 +1415,7 @@ export default {
     syncDirNotApplied: "La cartella non è stata applicata. Selezionala di nuovo.",
     syncStatsLine: "Ultima lettura {when}, {n} file nella cartella.",
     syncStatsPaused: "In pausa: {why}. Riproverà molto meno spesso finché la cartella non torna disponibile.",
+    syncStatsRestoreStuck: "La cartella non accetta ancora la libreria ripristinata. Fino ad allora le modifiche della cartella non vengono applicate; forse è di sola lettura o piena.",
     syncStatsNever: "non ancora",
     syncStatsJustNow: "proprio ora",
     syncStatsMinsAgo: "{n} min fa",

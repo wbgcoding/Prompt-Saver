@@ -1389,6 +1389,7 @@ export default {
     syncDirNotApplied: "The folder was not applied. Please choose it again.",
     syncStatsLine: "Last read {when}, {n} files in the folder.",
     syncStatsPaused: "Paused: {why}. Trying again far less often until the folder is back.",
+    syncStatsRestoreStuck: "The folder has not accepted the restored library yet. Until it does, changes from the folder are not taken over; check whether it is read-only or full.",
     syncStatsNever: "not yet",
     syncStatsJustNow: "just now",
     syncStatsMinsAgo: "{n} min ago",

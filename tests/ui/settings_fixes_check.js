@@ -306,6 +306,16 @@ later(async () => {
   check(sb.go("aufnahme").length === 1 && sb.go("knopf").length === 1, "the visible words still find the article");
 });
 
+// A restore the sync folder keeps refusing is said beside the folder.
+later(async () => {
+  const code = `${block("export function syncStatusText(")};globalThis.go = syncStatusText;`;
+  const sb = run(code, { t: (k) => k, syncAgoText: String });
+  check(sb.go({ paused: false, restore_stuck: true }) === "syncStatsRestoreStuck", "a refused restore is named");
+  check(sb.go({ paused: false, restore_stuck: false }) === "syncStatsLine", "the line is back once the folder took it");
+  check(sb.go({ paused: true, reason: "gone", restore_stuck: true }) === "syncStatsPaused", "an unreachable folder is named first");
+  check(sb.go(null) === "syncStatsLoading", "no answer yet");
+});
+
 Promise.all(pending).then(() => {
   for (const p of problems) console.log("FAIL: " + p);
   console.log(problems.length ? `${problems.length} problem(s)` : "OK");

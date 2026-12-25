@@ -1415,6 +1415,7 @@ export default {
     syncDirNotApplied: "フォルダーは適用されませんでした。もう一度選択してください。",
     syncStatsLine: "最終読み取り {when}、フォルダー内に {n} 件のファイル。",
     syncStatsPaused: "一時停止中：{why}。フォルダーが戻るまで、再試行の頻度を大幅に下げます。",
+    syncStatsRestoreStuck: "復元したライブラリをまだフォルダーに書き込めていません。書き込めるまで、フォルダー側の変更は取り込まれません。読み取り専用か空き容量不足の可能性があります。",
     syncStatsNever: "まだ",
     syncStatsJustNow: "たった今",
     syncStatsMinsAgo: "{n} 分前",

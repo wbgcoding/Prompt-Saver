@@ -1389,6 +1389,7 @@ export default {
     syncDirNotApplied: "Der Ordner wurde nicht übernommen. Bitte wähle ihn noch einmal aus.",
     syncStatsLine: "Zuletzt gelesen: {when}, {n} Dateien im Ordner.",
     syncStatsPaused: "Pausiert: {why}. Es wird nur noch selten neu versucht, bis der Ordner wieder verfügbar ist.",
+    syncStatsRestoreStuck: "Der Ordner nimmt den wiederhergestellten Stand noch nicht an. Bis dahin werden Änderungen aus dem Ordner nicht übernommen; vielleicht ist er schreibgeschützt oder voll.",
     syncStatsNever: "noch nie",
     syncStatsJustNow: "gerade eben",
     syncStatsMinsAgo: "vor {n} Minuten",

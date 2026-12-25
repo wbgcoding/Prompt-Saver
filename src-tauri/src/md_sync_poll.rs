@@ -530,6 +530,11 @@ fn sync_note_kept_copies(dir: &Path, prompts: &[Prompt]) {
     }
 }
 
+// Whether a restored library has been refused by the folder often enough to tell the user.
+pub(crate) fn sync_restore_stuck(settings: &Settings) -> bool {
+    settings.sync_restore_owed && sync_enabled(settings) && sync_state().restore_rounds.load(Ordering::SeqCst) >= SYNC_FAIL_MAX
+}
+
 // A restored backup wins over the folder once: the delete markers of the restored prompts go and
 // the library is written over the folder, replaced text kept as a conflict copy. The debt stays
 // while the folder could still undo the restore, and the poll applies nothing until then.

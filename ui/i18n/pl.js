@@ -1415,6 +1415,7 @@ export default {
     syncDirNotApplied: "Folder nie został zastosowany. Wybierz go ponownie.",
     syncStatsLine: "Ostatni odczyt {when}, {n} plików w folderze.",
     syncStatsPaused: "Wstrzymano: {why}. Ponowne próby będą znacznie rzadsze, dopóki folder nie będzie znów dostępny.",
+    syncStatsRestoreStuck: "Folder nie przyjął jeszcze przywróconej biblioteki. Do tego czasu zmiany z folderu nie są przejmowane; może jest tylko do odczytu lub pełny.",
     syncStatsNever: "jeszcze nie",
     syncStatsJustNow: "przed chwilą",
     syncStatsMinsAgo: "{n} min temu",

@@ -1415,6 +1415,7 @@ export default {
     syncDirNotApplied: "De map is niet toegepast. Kies deze opnieuw.",
     syncStatsLine: "Laatst gelezen {when}, {n} bestanden in de map.",
     syncStatsPaused: "Onderbroken: {why}. Er wordt veel minder vaak opnieuw geprobeerd totdat de map terug is.",
+    syncStatsRestoreStuck: "De map neemt de herstelde bibliotheek nog niet aan. Tot dan worden wijzigingen uit de map niet overgenomen; misschien is de map alleen-lezen of vol.",
     syncStatsNever: "nog niet",
     syncStatsJustNow: "zojuist",
     syncStatsMinsAgo: "{n} min. geleden",

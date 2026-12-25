@@ -1415,6 +1415,7 @@ export default {
     syncDirNotApplied: "A pasta não foi aplicada. Escolha-a novamente.",
     syncStatsLine: "Lido pela última vez {when}, {n} arquivos na pasta.",
     syncStatsPaused: "Em pausa: {why}. Tentando novamente com muito menos frequência até a pasta voltar.",
+    syncStatsRestoreStuck: "A pasta ainda não aceitou a biblioteca restaurada. Até lá, as alterações da pasta não são aplicadas; talvez esteja só para leitura ou cheia.",
     syncStatsNever: "ainda não",
     syncStatsJustNow: "agora mesmo",
     syncStatsMinsAgo: "há {n} min",
