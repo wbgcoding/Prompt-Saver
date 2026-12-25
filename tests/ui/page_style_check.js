@@ -60,6 +60,18 @@ const groups = {
       check(await p.css(".snip-edit-color-chip", "background-color") === "rgb(1, 2, 3)", "the colour chip keeps its colour in contrast mode");
     },
   },
+  settings_search_hit: {
+    page: "index.html",
+    html: '<div class="settings-search-hit" id="hit">row</div>',
+    async run(p) {
+      for (const [how, mode] of STILL) {
+        await p.mode(mode);
+        check(await p.css("#hit", "background-color") !== CLEAR && await p.css("#hit", "box-shadow") !== "none", `with ${how} the found setting is marked`);
+      }
+      await p.mode();
+      check(await p.css("#hit", "animation-name") === "settings-search-flash", "with animations the mark fades out");
+    },
+  },
 };
 
 // A colour or size taken from a name nobody defines drops the whole declaration.

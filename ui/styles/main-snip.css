@@ -441,6 +441,11 @@
   0%, 15% { background: var(--surface-2); box-shadow: 0 0 0 2px var(--accent); }
   100% { background: transparent; box-shadow: 0 0 0 0 transparent; }
 }
+/* Without animations the mark stands still until the class goes. */
+.noflag-animations .settings-search-hit { background: var(--surface-2); box-shadow: 0 0 0 2px var(--accent); }
+@media (prefers-reduced-motion: reduce) {
+  .settings-search-hit { background: var(--surface-2); box-shadow: 0 0 0 2px var(--accent); }
+}
 /* In-app documentation. .help-group reuses .expert-group's own collapse
    mechanic (unscoped rules, see above); only the body typography is new here.
    Section chips became a fixed tab bar (#help-tabs-bar, .expert-tabs reused),
