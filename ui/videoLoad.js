@@ -32,15 +32,19 @@ export function armEditStateAutosave() {
   editStateTimer = setInterval(saveEditStateNow, EDIT_STATE_SAVE_SECS * 1000);
 }
 
+// Answers false when there are edits that could not be stored. The autosave timer tries again on
+// its next tick; a close or a source switch has no next tick and must not go on.
 export async function saveEditStateNow() {
   // Nothing changed since the last export or load: the remembered row was either
   // just discarded on purpose or is already current, and re-saving would offer
   // exported work back on the next open.
-  if (!VE.editStateKeepOn || !VE.src || !VE.editStateSize || !VE.dirty) return;
+  if (!VE.editStateKeepOn || !VE.src || !VE.dirty) return true;
+  // Without the file's size and time a draft has no key to be stored under.
+  if (!VE.editStateSize) return !hasEdits();
   if (!hasEdits()) {
     // Back at the loaded state: an earlier tick's row would offer edits again on the next open.
     await invoke("discard_edit_state", { kind: "video", target: VE.src }).catch(() => {});
-    return;
+    return true;
   }
   try {
     await invoke("save_edit_state", {
@@ -50,8 +54,9 @@ export async function saveEditStateNow() {
       mtime: VE.editStateMtime,
       ops: JSON.stringify({ v: 1, ops: VE.ops.filter((o) => o.tool !== "removal") }),
     });
+    return true;
   } catch (_) {
-    // Best-effort: a failed autosave tick is not worth bothering the user; the next tick tries again.
+    return false;
   }
 }
 

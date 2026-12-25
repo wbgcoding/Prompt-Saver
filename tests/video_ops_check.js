@@ -243,7 +243,7 @@ async function closeChecks() {
     const texts = [];
     const sb = makeSandbox({
       t: (k) => k, confirmDialog: async ({ message }) => { texts.push(message); return false; },
-      invoke: () => Promise.resolve(), saveEditStateNow: async () => {}, appWin: winStub().win,
+      invoke: () => Promise.resolve(), saveEditStateNow: async () => true, appWin: winStub().win,
     });
     sb.VE = baseState([{ tool: "cut", startMs: 0, endMs: 1000 }]);
     Object.assign(sb.VE, { exporting: true, dirty, editStateKeepOn: keep });
@@ -293,7 +293,7 @@ async function closeAskChecks() {
         if (cmd === "discard_edit_state") discards += 1;
         return Promise.resolve();
       },
-      saveEditStateNow: async () => { saves += 1; }, stopEditStateAutosave: () => {}, appWin: stub.win, showPanel: (id) => panels.push(id),
+      saveEditStateNow: async () => { saves += 1; return true; }, stopEditStateAutosave: () => {}, appWin: stub.win, showPanel: (id) => panels.push(id),
     });
     sb.VE = baseState(c.ops);
     Object.assign(sb.VE, { exporting: !!c.exporting, dirty: c.dirty, editStateKeepOn: c.keep !== false, src: "C:/a.mp4" });
@@ -323,7 +323,7 @@ async function closeAskChecks() {
   let answer;
   const sb = makeSandbox({
     t: (k) => k, confirmDialog: () => { asked += 1; return new Promise((r) => { answer = r; }); },
-    invoke: () => Promise.resolve(), saveEditStateNow: async () => {}, stopEditStateAutosave: () => {}, appWin: stub.win,
+    invoke: () => Promise.resolve(), saveEditStateNow: async () => true, stopEditStateAutosave: () => {}, appWin: stub.win,
   });
   sb.VE = baseState([{ tool: "cut", startMs: 0, endMs: 1000 }]);
   Object.assign(sb.VE, { dirty: true, src: "C:/a.mp4" });
@@ -1366,7 +1366,57 @@ async function noRealEditCheck() {
   }
 }
 
-cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(() => {
+// A draft that could not be stored keeps the editor on its recording: closing or switching would
+// drop the edits. A later attempt that succeeds goes through.
+async function failedDraftSaveCheck() {
+  const state = () => ({ dirty: true, editStateKeepOn: true, editStateSize: 5, editStateMtime: 6, src: "a.mp4", loadGen: 1 });
+  const rig = (over, choice) => {
+    const r = { failing: true, saves: 0, acks: [], toasts: [], loads: [], win: winStub(), listeners: {} };
+    r.sb = makeSandbox({
+      t: (k) => k, toast: (m) => r.toasts.push(m), confirmDialog: async () => choice, appWin: r.win.win, showPanel() {},
+      stopEditStateAutosave() {}, requestExportCancel() {}, addAlignedCameraOverlay() {},
+      listen: (name, fn) => { r.listeners[name] = fn; }, loadRecording: (path) => r.loads.push(path),
+      invoke: async (cmd, args) => {
+        if (cmd === "video_editor_close_ack" || cmd === "video_editor_load_ack") r.acks.push(args.state);
+        if (cmd === "save_edit_state") { r.saves += 1; if (r.failing) throw new Error("db unavailable"); }
+      },
+    });
+    r.sb.VE = Object.assign(baseState([{ tool: "trim", startMs: 0, endMs: 900 }]), state(), over);
+    vm.runInContext(extractBlock("saveEditStateNow", "async function saveEditStateNow() {"), r.sb);
+    vm.runInContext(extractBlock("video-editor-load", 'listen("video-editor-load"') + ");", r.sb);
+    return r;
+  };
+  const detail = (r) => `saves=${r.saves} acks=${r.acks} win=${r.win.log} toasts=${r.toasts} loads=${r.loads}`;
+
+  const close = rig({}, true);
+  await vm.runInContext("closeWindow()", close.sb);
+  expect("failed save: the window stays and says why", !close.win.log.includes("close") && close.acks.join() === "cancel" && close.toasts.join() === "persistFailed", detail(close));
+  close.failing = false;
+  await vm.runInContext("closeWindow()", close.sb);
+  expect("failed save: the retry closes", close.saves === 2 && close.win.log.includes("close") && close.acks.join() === "cancel,allow", detail(close));
+
+  const gaveUp = rig({}, "alt");
+  await vm.runInContext("closeWindow()", gaveUp.sb);
+  expect("failed save: Don't save still closes", gaveUp.saves === 0 && gaveUp.win.log.includes("close"), detail(gaveUp));
+
+  const noStamp = rig({ editStateSize: 0 }, true);
+  noStamp.failing = false;
+  await vm.runInContext("closeWindow()", noStamp.sb);
+  expect("no file stamp: edits cannot be stored, the window stays", !noStamp.win.log.includes("close") && noStamp.toasts.join() === "persistFailed", detail(noStamp));
+
+  const running = rig({ exporting: true }, true);
+  await vm.runInContext("closeWindow()", running.sb);
+  expect("failed save during an export: the window stays", !running.win.log.includes("close") && running.toasts.join() === "persistFailed", detail(running));
+
+  const other = rig({}, true);
+  await other.listeners["video-editor-load"]({ payload: { path: "b.mp4", request_id: 1 } });
+  expect("failed save: the other recording is not loaded", other.loads.length === 0 && other.acks.join() === "asking,refused" && other.toasts.join() === "persistFailed", detail(other));
+  other.failing = false;
+  await other.listeners["video-editor-load"]({ payload: { path: "b.mp4", request_id: 2 } });
+  expect("failed save: the retry switches recordings", other.loads.join() === "b.mp4" && other.acks.join() === "asking,refused,asking,accepted", detail(other));
+}
+
+cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(failedDraftSaveCheck).then(() => {
 if (problems.length) {
   console.log(`${problems.length} problem(s):`);
   for (const p of problems) console.log(" - " + p);

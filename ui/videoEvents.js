@@ -5,7 +5,7 @@ import { updateExportNote, exportRun, setProgress } from "./videoExport.js";
 import { stopEditStateAutosave, armEditStateAutosave, saveEditStateNow, loadRecording, applyProbe } from "./videoLoad.js";
 import { addAlignedCameraOverlay } from "./videoOverlays.js";
 import { clampPan, applyPreviewTransform, renderRects, clearLiveOverlays } from "./videoPreview.js";
-import { $, EXPORT_PROGRESS_EVENT, HEX_RE, VE, applyTheme, assignSettings, invoke, listen, loadTexts, settings, videoEl } from "./videoCore.js";
+import { $, EXPORT_PROGRESS_EVENT, HEX_RE, VE, applyTheme, assignSettings, invoke, listen, loadTexts, settings, t, toast, videoEl } from "./videoCore.js";
 import { hasEdits, opOf, updateNudgeHint } from "./videoOps.js";
 import { drawWave, layoutTrack, waveColors } from "./videoTimeline.js";
 import { applyDefaultScale } from "./videoEditPanel.js";
@@ -118,7 +118,11 @@ listen("video-editor-load", async (e) => {
     // A second request queued behind the first confirm: once the first was accepted the old
     // edits are gone and another source is loaded, so there is nothing left to discard or save.
     if (choice === "save") {
-      if (VE.src === askedSrc && VE.dirty && hasEdits()) await saveEditStateNow();
+      if (VE.src === askedSrc && VE.dirty && hasEdits() && !(await saveEditStateNow())) {
+        toast(t("persistFailed"));
+        ack("refused");
+        return;
+      }
     } else if (VE.src === askedSrc && VE.dirty && hasEdits()) {
       // Thrown away on purpose: stop the autosave for the old source and forget what an
       // earlier tick stored, or reopening that recording would offer the work back.

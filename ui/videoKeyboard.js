@@ -6,7 +6,7 @@ import { requestExportCancel } from "./videoExport.js";
 import { stopEditStateAutosave, saveEditStateNow } from "./videoLoad.js";
 import { ovCtxPop, closeOvCtxPop, addVideoPop, closeAddVideoPop, renderOverlayList, renderOverlayEditor } from "./videoOverlays.js";
 import { setPreviewZoom, resetPreviewZoom, nudgeSelectedOverlay, renderRects } from "./videoPreview.js";
-import { $, TIMELINE_ZOOM_STEP, VE, appWin, closeColorPop, closeShortcutsModal, colorPop, frameMs, helpNavKey, invoke, openShortcutsModal, t } from "./videoCore.js";
+import { $, TIMELINE_ZOOM_STEP, VE, appWin, closeColorPop, closeShortcutsModal, colorPop, frameMs, helpNavKey, invoke, openShortcutsModal, t, toast } from "./videoCore.js";
 import { deleteOp, editDragActive, hasEdits, opOf, redo, undo, updateNudgeHint } from "./videoOps.js";
 import { renderRegions, setZoom } from "./videoTimeline.js";
 import { seek, togglePlay } from "./videoPlayback.js";
@@ -91,10 +91,13 @@ async function closeWindowAsked(quit) {
     // may already have stored, or the next open would offer the discarded work back.
     stopEditStateAutosave();
     if (VE.src) await invoke("discard_edit_state", { kind: "video", target: VE.src }).catch(() => {});
-  } else {
-    // Best-effort: this saves the last few seconds the periodic autosave (armEditStateAutosave)
-    // has not stored yet.
-    await saveEditStateNow();
+  } else if (!(await saveEditStateNow())) {
+    // This stores the last seconds the periodic autosave (armEditStateAutosave) has not; when it
+    // fails, closing would lose them.
+    keepOpen();
+    await bringForward();
+    toast(t("persistFailed"));
+    return;
   }
   // The backend holds back every close until the page allows this one.
   await invoke("video_editor_close_ack", { state: "allow" }).catch(() => {});
