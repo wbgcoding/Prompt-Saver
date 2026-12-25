@@ -314,6 +314,30 @@ later(async () => {
   check(prevented === 1 && drag === null && ended === 1, "an empty drag out is cancelled and forgets the pressed tile");
 }
 
+// Tooltips switched off: the plain title goes too, or Windows would show its own hint.
+{
+  const doc = { ...fakeEl("document"), body: fakeEl("body"), createElement: (t) => { const el = fakeEl(t); el.querySelector = () => fakeEl(); return el; } };
+  let on = false;
+  const box = run(extractBlock(read("windowChrome.js"), "export function wireTooltips(").replace("export ", "") + ";globalThis.go = wireTooltips;", {
+    document: doc, tipEl: null, tipCur: null, tipPending: null, tipExpired: null, tipTimer: null, tipShowTimer: null, tipPtrX: 0, tipPtrY: 0,
+    drag: null, flag: () => on, clearTipShow() {}, hideTileTip() {}, setTimeout: () => { box.armed = (box.armed || 0) + 1; return 1; }, TOOLTIP_DELAY_MS: 1, TOOLTIP_HIDE_MS: 1,
+  });
+  box.go();
+  const hover = (attrs) => {
+    const el = fakeEl("button");
+    Object.assign(el.attrs, attrs);
+    el.hasAttribute = (k) => k in el.attrs; el.getAttribute = (k) => el.attrs[k];
+    el.closest = (sel) => (sel.includes("[title]") ? el : null);
+    doc.dispatch("pointerover", { target: el, clientX: 1, clientY: 1 });
+    return el;
+  };
+  const off = hover({ title: "Copy" });
+  check(!("title" in off.attrs) && off.dataset.tip === "Copy" && !box.armed, "with tooltips off a title is moved away and nothing is shown");
+  on = true;
+  hover({ title: "Copy" });
+  check(box.armed === 1, "with tooltips on the same title arms the themed tooltip");
+}
+
 // A section awaiting a promise that never settles would let node drain its loop and exit 0 unseen.
 let guard;
 const timedOut = new Promise((resolve) => { guard = setTimeout(() => { problems.push("an async check never finished"); resolve(); }, 3000); });

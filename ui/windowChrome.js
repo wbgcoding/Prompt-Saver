@@ -233,12 +233,13 @@ export function wireTooltips() {
   };
   document.addEventListener("pointerover", (e) => {
     if (drag) return; // no hover hints mid-drag
-    if (!flag("tooltipsEnabled")) { if (tipCur || tipPending) hideTileTip(); return; } // master switch off
     const el = e.target.closest?.("[data-tip-name], [data-tip], [title]");
     // Minimize/maximize/close never get a hint: they are universally understood
     // and a tooltip right under the cursor there is only in the way.
     if (!el || el.closest(".win-controls")) { if (tipCur) hideTileTip(); clearTipShow(); return; }
     if (el.hasAttribute("title")) { el.dataset.tip = el.getAttribute("title"); el.removeAttribute("title"); }
+    // Master switch, after the title is gone: a title left in place shows the hint of Windows.
+    if (!flag("tooltipsEnabled")) { if (tipCur || tipPending) hideTileTip(); return; }
     const name = el.dataset.tipName || el.dataset.tip || "";
     if (!name) { hideTileTip(); return; }
     if (el === tipCur) return;     // already showing on this element
