@@ -134,6 +134,10 @@ function paintFace(el, p, withName) {
     img.alt = "";
     img.draggable = false;
     img.src = src;
+    // The file behind the picture can be gone: the tile then shows colour and name.
+    img.addEventListener("error", () => {
+      if (img.parentNode === el) paintFace(el, { ...p, show_image: false }, withName);
+    }, { once: true });
     el.appendChild(img);
     if (p.color) el.style.boxShadow = `inset 0 0 0 2px ${p.color}`;
   } else {

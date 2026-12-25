@@ -85,6 +85,26 @@ if (roomy.left !== 100 || roomy.top !== 210) problems.push("a roomy window keeps
   box.handler({ key: "Escape" });
   if (!closed || box.memberDrag !== null) problems.push("Escape left the dragged member armed for removal");
 }
+// A picture that cannot be loaded gives way to the ordinary face with the name.
+{
+  const at = src.indexOf("function paintFace(el, p, withName) {");
+  const make = () => ({
+    children: [], style: { setProperty() {}, removeProperty() {} }, listeners: {},
+    addEventListener(t, f) { this.listeners[t] = f; },
+    appendChild(c) { c.parentNode = this; this.children.push(c); },
+    set innerHTML(_v) { for (const c of this.children) c.parentNode = null; this.children = []; },
+  });
+  const box = { document: { createElement: make }, inkForColor: () => null, faceSrc: (p) => (p.show_image ? "gone.png" : "") };
+  vm.createContext(box);
+  vm.runInContext(src.slice(at, src.indexOf("\n}\n", at) + 2), box);
+  const face = make();
+  box.paintFace(face, { name: "Meeting notes", color: "", show_image: true }, true);
+  face.children[0].listeners.error?.();
+  const [shown] = face.children;
+  if (face.children.length !== 1 || shown.className !== "face-text" || shown.textContent !== "Meeting notes") {
+    problems.push("a missing picture leaves an empty member tile");
+  }
+}
 function report() {
 if (problems.length) {
   console.error("folder_member_menu_check: FAILED\n  " + problems.join("\n  "));
