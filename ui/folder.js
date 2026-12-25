@@ -745,7 +745,8 @@ window.addEventListener("mouseup", async (e) => {
   invoke("remove_folder_member", { folderId, id: drag.id }).catch(() => {});
 });
 
-// Member context menu, laid over the open grid and kept inside it.
+// Member context menu, laid over the open grid. Only the window bounds it: a small folder's
+// grid is lower than the menu, so it may cover the icon.
 gridEl.addEventListener("contextmenu", (e) => {
   const tile = e.target.closest(".folder-member");
   if (!tile) return;
@@ -753,10 +754,9 @@ gridEl.addEventListener("contextmenu", (e) => {
   e.stopPropagation();
   memberMenu.dataset.id = tile.dataset.id;
   memberMenu.classList.remove("hidden");
-  const pop = popEl.getBoundingClientRect();
   const w = memberMenu.offsetWidth, h = memberMenu.offsetHeight;
-  const left = Math.min(Math.max(e.clientX, pop.left), Math.max(pop.left, pop.right - w));
-  const top = Math.min(Math.max(e.clientY, pop.top), Math.max(pop.top, pop.bottom - h));
+  const left = Math.max(0, Math.min(e.clientX, window.innerWidth - w));
+  const top = Math.max(0, Math.min(e.clientY, window.innerHeight - h));
   memberMenu.style.left = px(left);
   memberMenu.style.top = px(top);
 });

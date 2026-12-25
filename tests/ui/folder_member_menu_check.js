@@ -51,6 +51,26 @@ drop.handler({ clientX: 300, clientY: 300, screenX: 900, screenY: 900 }).then(()
   }
   report();
 });
+// The smallest folder (86x97 window, grid under the icon): the member menu uses the whole window.
+function placeMemberMenu(winW, winH, x, y) {
+  const at = src.indexOf('gridEl.addEventListener("contextmenu", (e) => {');
+  const menu = {
+    dataset: {}, style: {}, offsetWidth: 150, offsetHeight: 92, classList: { remove() {} },
+  };
+  const box = {
+    memberMenu: menu, px: (n) => n + "px", window: { innerWidth: winW, innerHeight: winH },
+    popEl: { getBoundingClientRect: () => ({ left: 0, top: winH / 2, right: winW, bottom: winH }) },
+    gridEl: { addEventListener: (_t, f) => { box.handler = f; } },
+  };
+  vm.createContext(box);
+  vm.runInContext(src.slice(at, src.indexOf("\n});", at)) + "\n});", box);
+  box.handler({ target: { closest: () => tile }, clientX: x, clientY: y, preventDefault() {}, stopPropagation() {} });
+  return { left: parseFloat(menu.style.left), top: parseFloat(menu.style.top) };
+}
+const tight = placeMemberMenu(86, 97, 60, 74);
+if (tight.left !== 0 || tight.top < 0 || tight.top + 92 > 97) problems.push("the member menu leaves a small window: " + JSON.stringify(tight));
+const roomy = placeMemberMenu(400, 400, 100, 210);
+if (roomy.left !== 100 || roomy.top !== 210) problems.push("a roomy window keeps the menu at the pointer: " + JSON.stringify(roomy));
 function report() {
 if (problems.length) {
   console.error("folder_member_menu_check: FAILED\n  " + problems.join("\n  "));
