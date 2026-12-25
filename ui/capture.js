@@ -393,6 +393,11 @@ export function bindCapture() {
   // click and an implicit close (X, backdrop, Escape) before any Save/Attach/Edit both mean
   // "throw this away", so they share one path.
   async function closeRecModal() {
+    // A Save, Save as or Copy still running owns the file: discarding now would pull it away
+    // from under the copy. Edit is not waited for, it closes the dialog itself.
+    const openGen = recGen;
+    while (recSaveBusy || recSaveAsBusy || recCopyBusy) await Promise.all([...recActions]);
+    if (openGen !== recGen) return;
     const path = pendingRecPath;
     const askedTake = recTakeKey;
     const shouldDelete = !recSavedOrAttached;
@@ -824,6 +829,7 @@ export function bindCapture() {
   }
   $("rec-modal-copy").addEventListener("click", () => trackRecAction(copyRecToClipboard()));
   $("rec-modal-yes").addEventListener("click", () => {
+    if (recSaveBusy || recSaveAsBusy || recCopyBusy) return; // the file is still moving
     const path = pendingRecPath;
     const take = recTakeKey;
     confirmDiscardOrProceed(() => {
