@@ -11,9 +11,9 @@
 // A launcher window that is built with the focus flag takes the operating system focus
 // away from the tray even while it is still hidden (measured in a real window: the tray
 // blurred about 60 ms after the first key, before the launcher page existed, and the key
-// typed in that gap went nowhere). The model therefore reads the Rust sources: when the hand-off
-// build in open_launcher_window still passes `.focused(true)`, the launcher takes the
-// focus at build time; the same goes for the 200 character limit of the launcher field
+// typed in that gap went nowhere). The model therefore reads the Rust sources: the hand-off
+// build must end up unfocused, through `.focused(false)` or through `.focused(!deferred)` with
+// the tray passing `true`, else the launcher takes the focus at build time; the same goes for the 200 character limit of the launcher field
 // (maxlength in launcher.html), which only native typing is subject to.
 // All waiting runs on a fake clock (makeClock), so the result does not depend on load.
 // Run:  node tests/ui/tray_launcher_handoff_check.js      Exit: 0 = clean, 1 = problems.
@@ -38,7 +38,9 @@ const revealAt = openAt < 0 ? -1 : rustSrc.indexOf("fn reveal_launcher(", openAt
 if (openAt < 0 || revealAt < 0) throw new Error("open_launcher_window or reveal_launcher not found in the Rust sources");
 const openFn = rustSrc.slice(openAt, revealAt);
 // true: the hidden launcher is built focused and grabs the focus from the tray at once
-const BUILD_STEALS_FOCUS = /\.focused\(true\)/.test(openFn);
+// (a builder without any focus flag is focused too)
+const BUILD_STEALS_FOCUS = !/\.focused\(false\)/.test(openFn) &&
+  !(/\.focused\(!deferred\)/.test(openFn) && /open_launcher_window\(&app, true\)/.test(rustSrc));
 const maxLenMatch = /id="search"[^>]*\smaxlength="(\d+)"/.exec(fs.readFileSync(path.join(uiDir, "launcher.html"), "utf8"));
 const FIELD_MAX = maxLenMatch ? Number(maxLenMatch[1]) : Infinity;
 const read = (f) => fs.readFileSync(path.join(uiDir, f), "utf8").replace(/\r\n/g, "\n");
