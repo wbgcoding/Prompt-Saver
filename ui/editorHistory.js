@@ -11,6 +11,7 @@ import { SNAP_RESTORED, modalSnapshot } from "./editorFields.js";
 import { closeModal, confirmDiscardIfDirty } from "./editorSession.js";
 import { updateLenCounter } from "./editorMd.js";
 import { syncModalImageUi } from "./editorFile.js";
+import { rotationActive, rotationUiOn } from "./editorRotate.js";
 
 // Word-level diff between two texts via a classic LCS backtrack, no dependency. O(n*m) on word
 // count, so a pathologically huge text falls back to plain text (DIFF_WORD_CAP) instead of
@@ -71,7 +72,11 @@ export function renderDiffInto(el, tokens) {
 // A snapshot's full entry list: index 0 is the base text, 1..n are rotation variants.
 export const versionEntries = (v) => (v.variants?.length ? [v.text || "", ...v.variants] : [v.text || ""]);
 // The editor's current, unsaved state: the "newer" side of the newest row's diff.
-export const liveEntries = () => (modalState?.rotateEntries?.length ? [...modalState.rotateEntries] : [modal.text.value || ""]);
+// Built the way a save builds it: with rotation switched off, the visible field is entry 1.
+export const liveEntries = () => {
+  if (rotationUiOn()) return [...modalState.rotateEntries];
+  return [modal.text.value || "", ...(rotationActive() ? modalState.rotateEntries.slice(1) : [])];
+};
 // Whether the open editor holds unsaved changes in a field a restore writes.
 function restoreWouldOverwrite() {
   if (!modalState || !modalInitial) return false;
@@ -138,8 +143,6 @@ export async function loadHistory(id) {
     // state for the newest row, the next-newer snapshot for every other one. Each
     // side is the FULL entry list (rotation variants included), not just entry 1.
     const olderEntries = versionEntries(v);
-    const newerEntries = idx === 0 ? liveEntries() : versionEntries(list[idx - 1]);
-    const newerName = idx === 0 ? modal.name.value : list[idx - 1].name;
     const row = document.createElement("div");
     row.className = "hist-row";
     const head = document.createElement("div");
@@ -248,11 +251,15 @@ export async function loadHistory(id) {
     full.className = "hist-full hidden";
     // Building this (word-diffing every entry) is expensive at long prompts /
     // many rotation entries; each row starts collapsed, so defer it to first expand
-    // and cache the result: most rows are never opened at all.
+    // and cache the result: most rows are never opened at all. The newest row compares with
+    // the editor, which can change between two expands, so it is built anew each time.
     let fullBuilt = false;
     const buildFull = () => {
       if (fullBuilt) return;
-      fullBuilt = true;
+      fullBuilt = idx > 0;
+      full.innerHTML = "";
+      const newerEntries = idx === 0 ? liveEntries() : versionEntries(list[idx - 1]);
+      const newerName = idx === 0 ? modal.name.value : list[idx - 1].name;
       if (v.name !== newerName) {
         const nameRow = document.createElement("div");
         nameRow.className = "hist-name-change";

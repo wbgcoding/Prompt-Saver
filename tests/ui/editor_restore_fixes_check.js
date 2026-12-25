@@ -256,8 +256,40 @@ function checkSearchStale() {
   check(calls[1] === 900, `the new answer covers the rows already loaded (asked for ${calls[1]})`);
 }
 
+// The newest row compares with what the editor holds now, on every expand.
+async function checkLiveDiff() {
+  const rotate = read("editorRotate.js").split("\n").filter((l) => /^export const rotation(Active|UiOn) =/.test(l)).join("\n");
+  const src = (rotate + "\n" + read("editorHistory.js")).replace(/^import .*$/gm, "").replace(/^export /gm, "");
+  const run1 = async (entries, variants) => {
+    const doc = makeDoc();
+    doc.createTextNode = (text) => Object.assign(doc.createElement("text"), { textContent: text });
+    const body = doc.createElement("div");
+    const sb = {
+      document: doc, $: () => body, t: (k) => k, LANG: "en", HISTORY_PREVIEW_LEN: 40, flag: () => false,
+      modalState: { id: "p", rotateEntries: entries }, modal: { name: { value: "n" }, text: { value: "alpha" } },
+      invoke: async () => [{ id: 1, ts: 0, name: "n", text: "alpha", variants }],
+      unroll: (el, open) => el.classList.toggle("hidden", !open), errToast(e) { problems.push(String(e)); },
+    };
+    run(src, sb);
+    await sb.loadHistory("p");
+    const expand = body.querySelector(".hist-expand");
+    const added = () => body.querySelectorAll(".diff-add").map((e) => e.textContent).join("").trim();
+    return { sb, expand, added };
+  };
+  for (const [what, entries, variants] of [["a plain entry", [], []], ["rotation switched off", ["alpha", "two"], ["two"]]]) {
+    const { sb, expand, added } = await run1(entries, variants);
+    sb.modal.text.value = "alpha beta";
+    expand.on.click();
+    check(added() === "beta", `history of ${what}: typing after the section opened shows as added (got "${added()}")`);
+    expand.on.click();
+    sb.modal.text.value = "alpha gamma";
+    expand.on.click();
+    check(added() === "gamma", `history of ${what}: the next expand compares with the new text (got "${added()}")`);
+  }
+}
+
 (async () => {
-  for (const fn of [checkPaste, checkPreviewOrder, checkRestore, checkSaveAsNew, checkLibraryFollows, checkHistoryError, checkDraftFlush, checkSectionsStay, checkRotateFocus, checkViewTicks, checkSearchStale]) {
+  for (const fn of [checkPaste, checkPreviewOrder, checkRestore, checkSaveAsNew, checkLibraryFollows, checkHistoryError, checkLiveDiff, checkDraftFlush, checkSectionsStay, checkRotateFocus, checkViewTicks, checkSearchStale]) {
     try { await fn(); } catch (e) { problems.push(`${fn.name}: ${e.message}`); }
   }
   if (problems.length) {
