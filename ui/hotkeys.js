@@ -63,11 +63,23 @@ const KEY_LABELS = {
   NumpadDecimal: "Num ,", ...Object.fromEntries(Array.from({ length: 10 }, (_, n) => [`Numpad${n}`, `Num ${n}`])), Semicolon: ";", Comma: ",", Minus: "-", Period: ".", Slash: "/",
   Backquote: "`", BracketLeft: "[", Backslash: "\\", BracketRight: "]", Quote: "'",
 };
+// The character each punctuation key carries on the active keyboard layout, by key name. Empty until
+// loaded, and a key missing here falls back to the US sign above.
+let layoutLabels = {};
+export async function loadKeyLabels() {
+  try {
+    const read = (await invoke("key_labels")) || {};
+    layoutLabels = Object.fromEntries(Object.entries(read).map(([name, char]) => {
+      const up = char.toUpperCase();
+      return [name, up.length === char.length ? up : char]; // "ß" has no single capital
+    }));
+  } catch (_) { /* the last known names stay */ }
+}
 // Named keys the UI languages spell out (the same strings the shortcut overview uses).
 const KEY_NAME_IDS = { Space: "keySpace", Up: "keyUp", Down: "keyDown", Left: "keyLeft", Right: "keyRight", Home: "keyHome", End: "keyEnd" };
 export function prettyAccel(accel) {
   if (!accel) return "";
-  return accel.split("+").map((p) => (MOD_LABELS[p] ? MOD_LABELS[p]() : KEY_NAME_IDS[p] ? t(KEY_NAME_IDS[p]) : KEY_LABELS[p] || p)).join(" + ");
+  return accel.split("+").map((p) => (MOD_LABELS[p] ? MOD_LABELS[p]() : KEY_NAME_IDS[p] ? t(KEY_NAME_IDS[p]) : layoutLabels[p] || KEY_LABELS[p] || p)).join(" + ");
 }
 
 // ---- Per-prompt hotkey (editor row) ----

@@ -17,6 +17,7 @@ import { refreshSettingsLocked } from "./expertMenuLive.js";
 import { collapsibleHead, maybeDupImportToast } from "./management.js";
 import { clearBackupPwDraft, openBackups } from "./backups.js";
 import { withDialog } from "./editor.js";
+import { loadKeyLabels } from "./hotkeys.js";
 
 export let deleteAllTimer = null;
 export let resetSettingsTimer = null;
@@ -755,7 +756,7 @@ export const normSize = (v) =>
 export async function applySettingsCore() {
   assignSettings(await invoke("get_settings"));
   loadPalette();
-  await setLang(settings.language);
+  await Promise.all([setLang(settings.language), loadKeyLabels()]);
   applyI18n();
   fillSizeSelects();
   fillFontSelects();

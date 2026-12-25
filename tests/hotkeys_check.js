@@ -41,7 +41,7 @@ const ctx = {
   hotkeyClearX() {}, openAllShortcuts() {}, showSettingsPage() {},
 };
 vm.createContext(ctx);
-vm.runInContext(src + "\nthis.api = { accelFromEvent, prettyAccel, hotkeyMessage, accelKey, hotkeyOwner, hotkeyTakenMsg, setPromptHotkey, commitGlobalHotkey, commitVoiceHotkey, commitRecStopHotkey, commitRecPauseHotkey, commitPromptHotkeyDirect, hotkeyCapture, reassertHotkeyCapture, HOTKEYS_LIST_KINDS, HOTKEY_ERRORS, getCapture: () => hotkeyCaptureOn };", ctx);
+vm.runInContext(src + "\nthis.api = { loadKeyLabels, accelFromEvent, prettyAccel, hotkeyMessage, accelKey, hotkeyOwner, hotkeyTakenMsg, setPromptHotkey, commitGlobalHotkey, commitVoiceHotkey, commitRecStopHotkey, commitRecPauseHotkey, commitPromptHotkeyDirect, hotkeyCapture, reassertHotkeyCapture, HOTKEYS_LIST_KINDS, HOTKEY_ERRORS, getCapture: () => hotkeyCaptureOn };", ctx);
 const H = ctx.api;
 
 const ev = (o) => Object.assign({ key: "", code: "", ctrlKey: false, altKey: false, shiftKey: false, metaKey: false }, o);
@@ -91,6 +91,20 @@ async function main() {
   check("a named key is spelled out", H.prettyAccel("Alt+Space"), "Alt + Space");
   check("an arrow key is spelled out", H.prettyAccel("Alt+Up"), "Alt + Up");
   check("Equal reads as the character", H.prettyAccel("CommandOrControl+Equal"), "Ctrl + =");
+  ctx.__ret = (cmd) => (cmd === "key_labels" ? { Semicolon: "ü", Equal: "+", BracketLeft: "ß", Backslash: "^" } : null);
+  await H.loadKeyLabels();
+  check("the active layout names the key", H.prettyAccel("CommandOrControl+Semicolon"), "Ctrl + Ü");
+  check("Equal reads as the plus key of the layout", H.prettyAccel("CommandOrControl+Equal"), "Ctrl + +");
+  check("a letter without a single capital stays as it is", H.prettyAccel("Alt+BracketLeft"), "Alt + ß");
+  check("a key the layout does not name keeps its usual sign", H.prettyAccel("Alt+Slash"), "Alt + /");
+  ctx.__ret = () => { throw new Error("no layout"); };
+  await H.loadKeyLabels();
+  check("a failed read keeps the last names", H.prettyAccel("Alt+Semicolon"), "Alt + Ü");
+  ctx.__ret = () => ({});
+  await H.loadKeyLabels();
+  check("without layout names the usual sign shows", H.prettyAccel("Alt+Semicolon"), "Alt + ;");
+  ctx.__ret = undefined;
+  calls.length = 0;
   check("NumpadAdd reads as Num +", H.prettyAccel("CommandOrControl+NumpadAdd"), "Ctrl + Num +");
   check("an unknown key part is kept", H.prettyAccel("Ctrl+F9"), "Ctrl + F9");
 
