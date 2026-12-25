@@ -131,6 +131,16 @@ fn the_skip_list_takes_only_version_shaped_text_and_stays_bounded() {
 }
 
 #[test]
+fn a_skip_that_cannot_be_saved_reports_it_and_keeps_the_old_list() {
+    let mut settings = Settings { skipped_versions: vec!["1.0.0".to_string()], ..Default::default() };
+    let failed = skip_version_in(&mut settings, "2.0.0".to_string(), |_| false);
+    assert_eq!(failed, Err("save-failed".to_string()));
+    assert_eq!(settings.skipped_versions, ["1.0.0"]);
+    assert_eq!(skip_version_in(&mut settings, "2.0.0".to_string(), |_| true), Ok(()));
+    assert_eq!(settings.skipped_versions, ["1.0.0", "2.0.0"]);
+}
+
+#[test]
 fn an_installer_must_carry_a_version_newer_than_this_app() {
     assert!(installer_version_is_newer(Some("999.0.0")));
     assert!(!installer_version_is_newer(Some(APP_VERSION)), "the same version is no update");
