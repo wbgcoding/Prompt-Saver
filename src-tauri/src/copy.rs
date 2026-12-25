@@ -239,6 +239,22 @@ pub(crate) enum CopyPayload {
     Missing,
 }
 
+// Writes a payload to the clipboard. A reason trying again cannot fix is an error of its own;
+// `false` is left for a clipboard another program holds.
+pub(crate) fn deliver_payload(payload: CopyPayload, own_dirs: &[PathBuf], put: impl FnOnce(&str) -> bool) -> Result<bool, String> {
+    match payload {
+        CopyPayload::Image(img) => match copy_image_to_clipboard_as(&img, false) {
+            Err(e @ "could not decode image") => Err(e.into()),
+            res => Ok(res.is_ok()),
+        },
+        // A network spelling is left to set_clipboard_file: asking whether it exists contacts the host.
+        CopyPayload::File(path) if !is_foreign_network_path(&path, own_dirs) && !std::path::Path::new(&path).exists() => Err("file-missing".into()),
+        CopyPayload::File(path) => Ok(set_clipboard_file(&path, own_dirs)),
+        CopyPayload::Text(text, _) => Ok(put(&text)),
+        CopyPayload::Missing => Err("file-missing".into()),
+    }
+}
+
 // Async: encoding + writing a large image to the clipboard stays off the UI thread.
 #[tauri::command]
 pub(crate) async fn copy_prompt(app: AppHandle, state: State<'_, Db>, id: String) -> Result<bool, String> {
@@ -268,19 +284,14 @@ pub(crate) async fn copy_prompt(app: AppHandle, state: State<'_, Db>, id: String
                 let (idx, _, text) = rotation_next(&plain, &store.settings);
                 CopyPayload::Text(text, idx)
             }
-            None => CopyPayload::Missing,
+            None => return Ok(false),
         }
     };
     let served = match &payload {
         CopyPayload::Text(_, idx) => Some(*idx),
         _ => None,
     };
-    let ok = match payload {
-        CopyPayload::Image(img) => copy_image_to_clipboard(&img),
-        CopyPayload::File(path) => set_clipboard_file(&path, &own_dirs),
-        CopyPayload::Text(text, _) => put_text(&state, Some(&id), &text, false),
-        CopyPayload::Missing => false,
-    };
+    let ok = deliver_payload(payload, &own_dirs, |text| put_text(&state, Some(&id), text, false))?;
     // Only a successful text copy may consume a rotation entry: a failed copy leaves the
     // pointer where it was, and an Image/File payload showed no entry at all.
     if let (true, Some(served)) = (ok, served) {

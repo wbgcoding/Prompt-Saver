@@ -9,7 +9,7 @@ import { APP_NAME } from "./brand.js";
 import { swapIcon } from "./motion.js";
 import { LANGS, compactTexts } from "./i18n.js";
 import { DRAG_THRESHOLD_DEFAULT, loadDblClickMs } from "./copyDefaults.js";
-import { blockNativeContextMenu, COPIED_MS, RING_MIN, RING_MAX, dragOutModKey, FOLDER_SVG, resolveLang, fileUri, playCopySound, markSelectedSize, rotateBadgeLabel, readCopyPrefs, copyGate, needsMainWindowCopy, pasteFailText, refreshParkedBadge, serialInvoke, UNLOCK_POLL_MS } from "./floatShared.js";
+import { blockNativeContextMenu, COPIED_MS, RING_MIN, RING_MAX, dragOutModKey, FOLDER_SVG, resolveLang, fileUri, playCopySound, markSelectedSize, rotateBadgeLabel, readCopyPrefs, copyGate, needsMainWindowCopy, pasteFailText, refreshParkedBadge, serialInvoke, UNLOCK_POLL_MS, copyFailText } from "./floatShared.js";
 
 // Frameless window: the title is invisible in the app but shows in the Alt-Tab
 // switcher, so it comes from the brand rather than a hardcoded English word.
@@ -378,6 +378,7 @@ async function copyMember(id) {
   // handed to the main window, which asks for it and copies; that route never
   // pastes on its own.
   const p = member(id);
+  let why = null;
   const r = await copyGate(id, async () => {
     // A confidential member arrives sealed, so only the main window can copy it.
     if (p && (p.secret || needsMainWindowCopy(p.text, p.variants))) {
@@ -387,7 +388,7 @@ async function copyMember(id) {
       }
       return emit("prompt-tray-copy", id).then(() => "handoff", () => false);
     }
-    return invoke("copy_prompt", { id }).catch(() => false);
+    return invoke("copy_prompt", { id }).catch((e) => { why = e; return false; });
   }, copyPrefs);
   if (r === "paste") {
     // A fast second click pastes the just-copied text into the last app.
@@ -396,7 +397,7 @@ async function copyMember(id) {
     flash(id);
     invoke("record_copy", { id }).catch(() => {});
   } else if (r === "failed") {
-    flash(id, TXT.copyClipboardBusy);
+    flash(id, copyFailText(why, TXT));
   }
 }
 

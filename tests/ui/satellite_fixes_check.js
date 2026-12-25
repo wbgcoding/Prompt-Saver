@@ -926,6 +926,34 @@ later(async () => {
   check(/renderIcon\(\);\n\s*watchVault\(\);/.test(src), "a freshly loaded folder asks for the vault state");
 });
 
+// A copy that trying again cannot fix names its reason on the floating button and in the folder.
+later(async () => {
+  const shared = read("floatShared.js");
+  const from = shared.indexOf("export function copyFailText(");
+  const helper = from < 0 ? "" : extractBlock(shared, "export function copyFailText(").replace("export ", "");
+  const TXT = { copyClipboardBusy: "busy", missing: "gone", imageUnreadable: "unreadable" };
+  for (const [reason, want] of [["file-missing", "gone"], ["could not decode image", "unreadable"], [null, "busy"]]) {
+    const shown = [];
+    const sb = {
+      promptId: "p1", menuOpen: false, pSecret: false, pText: "t", pVariants: [], copyPrefs: {}, pillTexts: TXT, TXT,
+      member: () => ({ id: "p1", text: "t", variants: [] }),
+      needsMainWindowCopy: () => false,
+      copyGate: async (_id, fn) => ((await fn()) ? "copied" : "failed"),
+      invoke: async () => { if (reason) throw reason; return false; },
+      showCopied: (t) => shown.push("pill:" + t), flash: (_id, t) => shown.push("folder:" + t),
+    };
+    run(helper + extractBlock(read("floating.js"), "async function activatePill("), sb);
+    await sb.activatePill();
+    run(extractBlock(read("folder.js"), "async function copyMember("), sb);
+    await sb.copyMember("p1");
+    check(shown.join() === "pill:" + want + ",folder:" + want, "a failed copy (" + reason + ") says " + want + ": " + shown.join());
+  }
+  const errors = read("errors.js");
+  check(/"file-missing": "openFileMissing"/.test(errors) && /"could not decode image": "errImageDecode"/.test(errors), "the main window has a message for both reasons");
+  const lines = read("i18n/float.js").split("\n").filter((l) => l.includes("copyClipboardBusy:"));
+  check(lines.length === 12 && lines.every((l) => l.includes("imageUnreadable:") && l.includes("missing:")), "every language names both reasons");
+});
+
 // Quick-copy button: a confidential entry cannot be dragged out, an ordinary one can.
 later(async () => {
   const src = read("floating.js");

@@ -180,6 +180,14 @@ export function pasteFailText(err, txt) {
   return "";
 }
 
+// Why copy_prompt did not copy. Trying again only helps with a busy clipboard.
+export function copyFailText(err, txt) {
+  const code = String(err);
+  if (code === "file-missing") return txt.missing;
+  if (code === "could not decode image") return txt.imageUnreadable;
+  return txt.copyClipboardBusy;
+}
+
 // Resolve the active UI language: the explicit setting first, the browser locale as fallback,
 // matched against a list of available language codes (pass the LANGS export from i18n.js).
 // Takes the list as a parameter instead of importing i18n.js, so a window that loads the

@@ -8,7 +8,7 @@ import { APP_NAME } from "./brand.js";
 import { swapIcon } from "./motion.js";
 import { LANGS, compactTexts } from "./i18n.js";
 import { DRAG_THRESHOLD_DEFAULT, loadDblClickMs } from "./copyDefaults.js";
-import { COPIED_MS, RING_MIN, RING_MAX, dragOutModKey, resolveLang, fileUri, playCopySound, applyCopySizeLevel, markSelectedSize, readCopyPrefs, copyGate, needsMainWindowCopy, pasteFailText, refreshParkedBadge, rotateBadgeLabel, UNLOCK_POLL_MS } from "./floatShared.js";
+import { COPIED_MS, RING_MIN, RING_MAX, dragOutModKey, resolveLang, fileUri, playCopySound, applyCopySizeLevel, markSelectedSize, readCopyPrefs, copyGate, needsMainWindowCopy, pasteFailText, refreshParkedBadge, rotateBadgeLabel, UNLOCK_POLL_MS, copyFailText } from "./floatShared.js";
 
 // Frameless window: the title is invisible in the app but shows in the Alt-Tab switcher, so
 // it comes from the brand.
@@ -905,6 +905,7 @@ async function activatePill() {
   // The gate (cooldown, double-click paste window, stamp before the await, rollback) is shared
   // with the folder window. A prompt with a placeholder is handed to the main window, which
   // asks and copies; that route never pastes on its own.
+  let why = null;
   const r = await copyGate(promptId, async () => {
     if (pSecret || needsMainWindowCopy(pText, pVariants)) {
       // The vault password is asked in the main window, which may be hidden.
@@ -913,7 +914,7 @@ async function activatePill() {
       }
       return emit("prompt-tray-copy", promptId).then(() => "handoff", () => false);
     }
-    return invoke("copy_prompt", { id: promptId }).catch(() => false);
+    return invoke("copy_prompt", { id: promptId }).catch((e) => { why = e; return false; });
   }, copyPrefs);
   if (r === "paste") {
     // Fast second click pastes the just-copied text into the last app.
@@ -922,7 +923,7 @@ async function activatePill() {
     showCopied();
     invoke("record_copy", { id: promptId }).catch(() => {});
   } else if (r === "failed") {
-    showCopied(pillTexts.copyClipboardBusy);
+    showCopied(copyFailText(why, pillTexts));
   }
 }
 pill.addEventListener("click", (e) => { if (e.detail === 0) activatePill(); });
