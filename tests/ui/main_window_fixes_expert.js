@@ -134,7 +134,7 @@ section(() => {
 // 29. A refused palette write skips the colour remap and restores the stored palette.
 section(() => {
   const src = readExpert();
-  const fn = extractBlock(src, "export async function savePalette(").replace("export ", "");
+  const fn = extractBlock(src, "export async function savePalette(").replace("export ", "");  // the refused path never reaches the remap
   later(async () => {
     const calls = [];
     const settings = { ui_texts: { palette: "[\"#111111\"]" } };
@@ -172,7 +172,7 @@ section(() => {
     const toasts = [];
     const sb = run(fn, {
       settings, demoActive: () => false, flag: () => false, invoke: async () => { throw new Error("denied"); }, errToast() {}, loadPalette() {}, refreshColorUI() {}, applyFlags() {},
-      renderExpert() {}, syncSettingsControls() {}, renderViews() {}, renderGrid: async () => {}, toast: (m) => toasts.push(m), t: (k) => k,
+      renderExpert() {}, syncSettingsControls() {}, renderViews() {}, renderGrid: async () => {}, toast: (m) => toasts.push(m), t: (k) => k, COLORS: [], remapPaletteColors: async () => false,
     });
     await sb.onResetExpert();
     check(settings.ui_flags.a === true && settings.ui_values.b === 1 && settings.ui_texts.c === "x" && !toasts.length, "a refused reset keeps the stored settings and says nothing is done");
@@ -214,7 +214,7 @@ section(() => {
     check(settings.always_on_top === false && ontop.checked === false && pin.attrs["aria-pressed"] === "false" && pin.classes.active === false, "a refused pin restores state, switch and pin");
     let reloaded = 0;
     const r = run(reset, { $: () => ({}), armButton: () => true, clearTimeout() {}, disarmButton() {}, t: (k) => k, maybeBackupBeforeWipe: async () => true, resetSettingsTimer: null,
-      invoke: async () => { throw new Error("denied"); }, errToast: (e) => errs.push(e), reloadEverything: async () => { reloaded++; } });
+      invoke: async () => { throw new Error("denied"); }, errToast: (e) => errs.push(e), reloadEverything: async () => { reloaded++; }, COLORS: [], remapPaletteColors: async () => false });
     await r.resetSettings();
     check(errs.length === 4 && reloaded === 1, "a refused settings reset is reported and the window still resyncs");
   });

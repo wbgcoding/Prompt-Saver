@@ -70,6 +70,32 @@ later(async () => {
   check(settings.ui_texts.outline === "" && settings.ui_texts.pen === "", "both changes are reset");
 });
 
+// Both full resets drop an own palette, so saved colours move to the default hues with it.
+later(async () => {
+  const remap = src.includes("async function remapPaletteColors(") ? block("export async function remapPaletteColors(") : "";
+  const panel = read("settingsPanel.js");
+  const resets = [
+    ["expert reset", block("export async function onResetExpert(") + "\nglobalThis.go = onResetExpert;"],
+    ["settings reset", extractBlock(panel, "export async function resetSettings(").replace(/^export /, "") + "\nglobalThis.go = resetSettings;"],
+  ];
+  for (const [name, code] of resets) {
+    const calls = [];
+    let reset = false;
+    const sb = run(remap + "\n" + code, {
+      COLORS: ["", "#111111"], PALETTE_LEN: 1, settings: { ui_texts: {}, ui_flags: {}, ui_values: {} }, demoActive: () => false,
+      loadPalette: () => { if (reset) sb.COLORS = ["", "#222222"]; }, reloadEverything: async () => { sb.loadPalette(); },
+      invoke: async (cmd, args) => { calls.push([cmd, args]); if (cmd.startsWith("reset_")) reset = true; return { ui_values: {}, ui_texts: {}, prompts: [] }; },
+      assignPrompts() {}, assignSettings() {}, errToast() {}, refreshColorUI() {}, applyFlags() {}, renderExpert() {}, syncSettingsControls() {},
+      renderViews() {}, renderGrid: async () => {}, toast() {}, t: (k) => k, $: () => ({}), armButton: () => true, clearTimeout() {}, disarmButton() {},
+      maybeBackupBeforeWipe: async () => true, resetSettingsTimer: null,
+    });
+    await sb.go();
+    const remaps = calls.filter((c) => c[0] === "remap_colors");
+    check(remaps.length === 1 && JSON.stringify(remaps[0][1].pairs) === JSON.stringify([["#111111", "#222222"]]),
+      name + ": one remap from the own hue to the default, got " + JSON.stringify(remaps));
+  }
+});
+
 // A stored folder import stays a success when the redraw after it fails.
 later(async () => {
   const panel = read("settingsPanel.js");

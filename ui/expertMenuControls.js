@@ -145,25 +145,31 @@ export async function savePalette(colors) {
     return;
   }
   loadPalette();
+  await remapPaletteColors(oldHues);
+  refreshColorUI();
+  renderViews();
+  renderExpert();
+  await renderGrid(true);
+}
+
+// Moves every saved prompt and view colour from the hues held before a palette change to the live
+// ones. True when a hue differed, so the caller has something to redraw.
+export async function remapPaletteColors(oldHues) {
   const newHues = COLORS.slice(1);
   const pairs = [];
   for (let i = 0; i < PALETTE_LEN; i++) {
     if (oldHues[i] && newHues[i] && oldHues[i] !== newHues[i]) pairs.push([oldHues[i], newHues[i]]);
   }
-  if (pairs.length) {
-    try { await invoke("remap_colors", { pairs }); } catch (e) { errToast(e); }
-    // Reload the caches so the grid/views reflect the remap without a restart.
-    try {
-      const s = await invoke("get_state");
-      assignPrompts(s.prompts);
-      assignSettings(s.settings);
-      loadPalette();
-    } catch (_) { /* keep going with the in-memory state */ }
-  }
-  refreshColorUI();
-  renderViews();
-  renderExpert();
-  await renderGrid(true);
+  if (!pairs.length) return false;
+  try { await invoke("remap_colors", { pairs }); } catch (e) { errToast(e); }
+  // Reload the caches so the grid/views reflect the remap without a restart.
+  try {
+    const s = await invoke("get_state");
+    assignPrompts(s.prompts);
+    assignSettings(s.settings);
+    loadPalette();
+  } catch (_) { /* keep going with the in-memory state */ }
+  return true;
 }
 
 export function colorRow(key) {

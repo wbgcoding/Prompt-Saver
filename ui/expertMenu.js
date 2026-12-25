@@ -15,7 +15,7 @@ import { EXPERT_NOTICES, noticeRow, noticeActionRow, actionRow } from "./expertN
 import { EXPERT_DEFS, EXPERT_DROPDOWNS, EXPERT_LABEL_KEYS, EXPERT_PATHS, applyFlags, applyValues, persistUiText } from "./expertMenuRegistry.js";
 import { adoptFfmpegButton, afterFlagWrite, afterValueWrite, dropdownRow, ffmpegBtn, ffmpegBtnProxy, flagRow, selectRow, valueRow } from "./expertMenuRows.js";
 import { EXPERT_COLORS, ensureVoiceInfo, assignBannerFront, assignFfmpegAvailable, assignSyncStatusAsked, bannerFront, pathRow, refreshMics, syncBannerStack, voiceInfoReady } from "./expertMenuLive.js";
-import { assignExpertOnlyChanged, assignExpertQuery, assignExpertTab, colorRow, expertCollapsedSet, expertOnlyChanged, expertQuery, expertShownChanged, expertTab, foreignHitRow, isRowChanged, keepChangedRow, paletteRow, queuePaletteSave, syncOnlyChangedChip, toggleExpertGroup } from "./expertMenuControls.js";
+import { assignExpertOnlyChanged, assignExpertQuery, assignExpertTab, colorRow, expertCollapsedSet, expertOnlyChanged, expertQuery, expertShownChanged, expertTab, foreignHitRow, isRowChanged, keepChangedRow, paletteRow, queuePaletteSave, remapPaletteColors, syncOnlyChangedChip, toggleExpertGroup } from "./expertMenuControls.js";
 import { dropPlace } from "./motion.js";
 import { pushContent, pushPages, redrawPage } from "./scenes.js";
 export let expertResetTimer = null;
@@ -425,6 +425,7 @@ export async function onResetExpert() {
   // below mirrors that.
   const keep = demoActive() ? ["demoMode"] : [];
   const snapshot = { ui_flags: settings.ui_flags, ui_values: settings.ui_values, ui_texts: settings.ui_texts };
+  const oldHues = COLORS.slice(1);
   // The remembered app state (tour seen, open panels, pins) sits in settings.state: no reset touches it.
   settings.ui_flags = Object.fromEntries(keep.map((k) => [k, true]));
   settings.ui_values = {};
@@ -449,6 +450,8 @@ export async function onResetExpert() {
     }
   }
   loadPalette();
+  // The reset dropped an own palette: saved colours follow, as with the palette's own reset.
+  await remapPaletteColors(oldHues);
   refreshColorUI();
   applyFlags();
   renderExpert();
