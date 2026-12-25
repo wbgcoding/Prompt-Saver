@@ -71,7 +71,7 @@ export function thumbDot(p) {
 // element across re-renders of the same panel so the same base64 blob is not re-decoded on
 // every keystroke.
 export function thumbEl(p, cache) {
-  if (!flag("imagePreview")) return thumbDot(p);
+  if (p.locked || !flag("imagePreview")) return thumbDot(p);
   const vsrc = flag("libraryVideoPreview") ? videoSrc(p) : "";
   const src = vsrc ? "" : thumbSrc(p);
   const key = vsrc ? `v:${vsrc}` : src ? `i:${src}` : "";

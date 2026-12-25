@@ -415,6 +415,23 @@ later(async () => {
   check(input.value === "tag:work" && pop.classList.contains("hidden"), "the pinned search is entered and the list is closed");
 }
 
+// A confidential entry shows no picture while the vault is closed, in the grid and in the library.
+{
+  const box = run(extractBlock(read("tiles.js"), "export function tileMedia(").replace("export ", "")
+    + extractBlock(read("libraryThumbs.js"), "export function thumbEl(").replace("export ", "") + ";globalThis.media = tileMedia; globalThis.thumb = thumbEl;", {
+    mediaKind: (p) => (/mp4$/.test(p) ? "video" : "image"), hasImage: (p) => !!p.has_image, imageOf: () => "data:x", flag: () => true,
+    thumbDot: () => ({ dot: true, dataset: {} }), videoSrc: (p) => p.icon_path, thumbSrc: () => "data:x", IMG_WAIT: "w", _activeVidObs: null,
+    document: { createElement: (t) => fakeEl(t) },
+  });
+  const p = { id: "a", show_image: true, has_image: true, icon_path: "", file_path: "" };
+  check(box.media(p).stored === "data:x", "an open entry shows its picture");
+  const shut = box.media({ ...p, locked: true });
+  check(!shut.has && !shut.stored && !shut.showKind, "a locked tile shows no stored picture");
+  const clip = box.media({ id: "b", locked: true, icon_path: "C:/a.mp4", file_path: "" });
+  check(!clip.showKind && !clip.showPath, "a locked tile shows no video either");
+  check(box.thumb({ ...p, icon_path: "C:/a.mp4", locked: true }, new Map()).dot === true, "a locked library row shows a dot");
+}
+
 // A section awaiting a promise that never settles would let node drain its loop and exit 0 unseen.
 let guard;
 const timedOut = new Promise((resolve) => { guard = setTimeout(() => { problems.push("an async check never finished"); resolve(); }, 3000); });

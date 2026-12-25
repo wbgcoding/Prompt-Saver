@@ -263,6 +263,8 @@ export function hasImage(p) {
 // gif/video/image taken from the icon path or the file path.
 export function tileMedia(p) {
   const kind = p.file_path ? mediaKind(p.file_path) : "";
+  // A confidential entry's picture is as private as its text.
+  if (p.locked) return { kind, has: false, stored: "", showPath: "", showKind: "" };
   const has = hasImage(p);
   const stored = has ? imageOf(p) : "";
   const iconKind = !has && p.icon_path ? mediaKind(p.icon_path) : "";
