@@ -79,7 +79,7 @@ export function commitTagInput() {
   if (!input || !modalState) return;
   // A pasted "a, b, c" splits into chips rather than being rejected as one name.
   const parts = input.value.split(",");
-  const rest = parts.filter((p) => !addTagToModal(p));
+  const rest = parts.filter((p) => p.trim() && !addTagToModal(p));
   input.value = rest.join(",").trim();
   if (input.value) toast(t("tagInvalid"));
   closeTagSuggest();

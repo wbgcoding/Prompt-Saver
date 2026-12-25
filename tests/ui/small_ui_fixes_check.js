@@ -295,6 +295,21 @@ later(async () => {
   check(kept, "a press on a tag suggestion keeps the field focused");
 });
 
+// tags.js: a comma too many is skipped, a name that is too long stays with a message.
+later(async () => {
+  const src = read("tags.js");
+  const input = { value: "" };
+  const sandbox = run(`const TAG_MAX_LEN = 60, tagKey = (s) => s.toLowerCase(), allTags = () => [], closeTagSuggest = () => {}, renderTagChips = () => {};
+    ${extractBlock(src, "export function commitTagInput").replace(/export /g, "")}
+    ${extractBlock(src, "export function addTagToModal").replace(/export /g, "")}
+    ;globalThis.commit = commitTagInput;`, { $: () => input, modalState: { tags: [] }, toasts: 0, t: (k) => k, toast() { sandbox.toasts++; } });
+  const commit = (text) => { input.value = text; sandbox.modalState.tags = []; sandbox.toasts = 0; sandbox.commit(); return `${sandbox.modalState.tags}|${input.value}|${sandbox.toasts}`; };
+  check(commit(",") === "||0", `a lone comma is dropped silently, got ${commit(",")}`);
+  check(commit("a,,b,") === "a,b||0", `empty parts between commas are skipped, got ${commit("a,,b,")}`);
+  const long = "x".repeat(61);
+  check(commit(long) === `|${long}|1`, "a name that is too long stays with a message");
+});
+
 // A section awaiting a promise that never settles would let node drain its loop and exit 0 unseen.
 let guard;
 const timedOut = new Promise((resolve) => { guard = setTimeout(() => { problems.push("an async check never finished"); resolve(); }, 3000); });
