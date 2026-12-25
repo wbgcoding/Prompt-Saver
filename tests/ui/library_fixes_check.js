@@ -151,9 +151,15 @@ async function checkBatchDeletePartialSearch() {
 // ---- The grid size box: Escape puts the value back, a value typed afterwards still applies
 function checkGridPickerEscape() {
   const on = {};
-  const input = { value: "4", addEventListener: (type, f) => { on[type] = f; }, blur: () => on.blur() };
+  const doc = { activeElement: null };
+  const input = {
+    value: "4", addEventListener: (type, f) => { on[type] = f; },
+    focus() { doc.activeElement = input; on.focus(); },
+    blur() { doc.activeElement = null; on.blur(); },
+  };
   const applied = [];
   const sandbox = {
+    document: doc,
     popInput: null, popApply: null,
     renderNumPop() {}, placePopover() {}, clampGrid: (v) => Math.max(1, v),
     numPop: { classList: classList() },
@@ -166,11 +172,11 @@ function checkGridPickerEscape() {
   const wheel = () => on.wheel({ preventDefault() {}, deltaY: 1 });
   const key = (k) => on.keydown({ key: k });
 
-  on.focus();
+  input.focus();
   wheel(); wheel();
   key("Escape");
   check(input.value === "4" && !applied.length, `Escape puts the value of before back (box ${input.value}, applied ${applied})`);
-  on.blur();
+  input.blur();
   check(!applied.length, "leaving the box after Escape applies nothing");
 
   input.value = "3"; on.input();
@@ -187,6 +193,17 @@ function checkGridPickerEscape() {
   wheel();
   key("Enter");
   check(applied.join() === "4", `a picked value still applies (applied ${applied})`);
+
+  // The wheel over a box nobody clicked: it takes the focus, so leaving it applies and closes.
+  applied.length = 0;
+  doc.activeElement = null;
+  wheel(); wheel();
+  check(doc.activeElement === input, "the wheel focuses the box it changes");
+  if (doc.activeElement === input) input.blur();
+  check(applied.join() === "6" && sandbox.numPop.classList.contains("hidden"), `leaving the box applies the wheel steps once (applied ${applied})`);
+  wheel();
+  key("Escape");
+  check(String(input.value) === "6", `Escape still puts the value back (box ${input.value})`);
 }
 
 // ---- Undo of a deleted view puts its tab back where it was

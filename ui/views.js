@@ -95,6 +95,8 @@ export function attachGridPicker(input, apply) {
     "wheel",
     (e) => {
       e.preventDefault();
+      // Closing and applying hang on blur, so the box needs the focus.
+      if (document.activeElement !== input) input.focus();
       if (popInput !== input) open(); // before the step, so Escape undoes it too
       input.value = clampGrid(Number(input.value) + (e.deltaY > 0 ? 1 : -1), 1);
       renderNumPop();
