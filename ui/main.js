@@ -25,7 +25,7 @@ import { assignCurrentDataDir, assignDefaultSyncDir, assignPersistFailures, assi
 import { bindManagement, bindStats, closeCompareView, wireManagement } from "./management.js";
 import { closeWhisperModels } from "./whisperModels.js";
 import { bindDictation, closeLangsModal, closeVoicePop, voicePop, wireDictation } from "./dictation.js";
-import { bindEditor, restoreComposerDraft, saveComposerDraftNow, saveDraftNow, closeModal, confirmDiscardIfDirty, editPrompt, openModal, promptToModal, rebaseModalOnStored, setupDragDrop, wireEditor } from "./editor.js";
+import { bindEditor, restoreComposerDraft, saveComposerDraftNow, saveDraftNow, draftLastSaved, closeModal, confirmDiscardIfDirty, editPrompt, openModal, promptToModal, rebaseModalOnStored, setupDragDrop, wireEditor } from "./editor.js";
 import { buildFolderTile, cacheFloatingState, closeTileFolderPop, openTileFolderPop, tileFolderList, tileFolderPop, tileFolderPopId, wireGridFolders } from "./gridFolders.js";
 import { bgOpsPop, closeBgOpsPop, wireBgOps } from "./bgOps.js";
 import { bindTour, openTour, wireTour } from "./tour.js";
@@ -562,7 +562,8 @@ async function maybeAskUpdateConsent(sealWarned) {
 
 // A crash draft from a previous session, asked about exactly once at the next
 // start (never again on later editor opens this same session). Only the explicit
-// Discard removes it; a dismiss (Escape, backdrop, Cancel) keeps it for the next launch.
+// Discard removes it; a dismiss (Escape, backdrop, Cancel) keeps it for the next launch, parked
+// beside the row the next editor writes and drops.
 async function maybeOfferEditorDraftRecovery() {
   let draft = null;
   try { draft = await invoke("load_editor_draft"); } catch (_) { return; }
@@ -577,7 +578,8 @@ async function maybeOfferEditorDraftRecovery() {
     altLabel: t("draftRecoverDiscard"),
     danger: false,
   });
-  if (restore === "alt") await invoke("discard_editor_draft").catch(() => {});
+  const drop = () => invoke("discard_editor_draft", { id: draft.id }).catch(() => {});
+  if (restore === "alt") await drop();
   if (restore !== true) return;
   // The draft always stores its entries list, so "[]" means the user removed every extra entry;
   // only a legacy row with no list at all (null) falls back to the saved prompt's entries.
@@ -586,17 +588,20 @@ async function maybeOfferEditorDraftRecovery() {
     const parsed = draft.variants ? JSON.parse(draft.variants) : null;
     if (Array.isArray(parsed)) variants = parsed;
   } catch (_) { variants = null; }
+  let p = null;
   if (draft.promptId && draft.promptId !== "neu") {
-    let p = null;
     try { p = await invoke("get_prompt", { id: draft.promptId }); } catch (_) { p = null; }
-    if (p) {
-      openModal({ ...promptToModal(p), mode: "edit", id: draft.promptId, name: draft.name, text: draft.text, variants: variants ?? (p.variants || []) });
-      // The recovered edits are unsaved: the stored prompt is the baseline, so a dismiss asks first.
-      rebaseModalOnStored(p);
-      return;
-    }
   }
-  openModal({ mode: "create", name: draft.name, text: draft.text, variants: variants || [], title: t("nameModalTitle") });
+  if (p) {
+    openModal({ ...promptToModal(p), mode: "edit", id: draft.promptId, name: draft.name, text: draft.text, variants: variants ?? (p.variants || []) });
+    // The recovered edits are unsaved: the stored prompt is the baseline, so a dismiss asks first.
+    rebaseModalOnStored(p);
+  } else {
+    openModal({ mode: "create", name: draft.name, text: draft.text, variants: variants || [], title: t("nameModalTitle") });
+  }
+  // The open editor writes its own draft first, so a crash in between loses nothing.
+  await saveDraftNow();
+  if (draftLastSaved) await drop();
 }
 
 // Each launch-time step runs on its own: one that fails must not skip the rest

@@ -288,8 +288,35 @@ async function checkLiveDiff() {
   }
 }
 
+// A recovery question that was only closed keeps its draft: it goes away by its own id, after
+// Discard or once the restored editor has written its own draft.
+async function checkDraftRecovery() {
+  const src = extractBlock(read("main.js"), "async function maybeOfferEditorDraftRecovery(");
+  const offer = async (answer, writes = true) => {
+    const calls = [];
+    const sb = {
+      t: (k) => k, LANG: "en", draftLastSaved: null, confirmDialog: async () => answer,
+      openModal: () => calls.push("open"), promptToModal: () => ({}), rebaseModalOnStored() {},
+      saveDraftNow: async () => { calls.push("save"); if (writes) sb.draftLastSaved = "written"; },
+      invoke: async (cmd, args) => {
+        if (cmd === "load_editor_draft") return { id: "kept:1", promptId: "neu", name: "n", text: "x", variants: "[]", updatedAt: 0 };
+        calls.push(cmd + ":" + (args?.id ?? ""));
+        return null;
+      },
+    };
+    run(src, sb);
+    await sb.maybeOfferEditorDraftRecovery();
+    return calls.join();
+  };
+  const got = [await offer(false), await offer("alt"), await offer(true), await offer(true, false)];
+  check(got[0] === "", `a closed question touches nothing (got ${got[0]})`);
+  check(got[1] === "discard_editor_draft:kept:1", `Discard drops the kept draft (got ${got[1]})`);
+  check(got[2] === "open,save,discard_editor_draft:kept:1", `a restored draft is written again before the kept one goes (got ${got[2]})`);
+  check(got[3] === "open,save", `a failed write keeps the kept draft (got ${got[3]})`);
+}
+
 (async () => {
-  for (const fn of [checkPaste, checkPreviewOrder, checkRestore, checkSaveAsNew, checkLibraryFollows, checkHistoryError, checkLiveDiff, checkDraftFlush, checkSectionsStay, checkRotateFocus, checkViewTicks, checkSearchStale]) {
+  for (const fn of [checkPaste, checkPreviewOrder, checkRestore, checkSaveAsNew, checkLibraryFollows, checkHistoryError, checkLiveDiff, checkDraftRecovery, checkDraftFlush, checkSectionsStay, checkRotateFocus, checkViewTicks, checkSearchStale]) {
     try { await fn(); } catch (e) { problems.push(`${fn.name}: ${e.message}`); }
   }
   if (problems.length) {
