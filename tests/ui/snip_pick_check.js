@@ -32,6 +32,10 @@ try {
   check("title bar point picks the top window", hit && hit.id, 1);
   check("a point outside the top window picks the one behind", (pick([A, B], { x: 150, y: 150 }) || {}).id, 2);
   check("a point over nothing picks nothing", pick([A, B], { x: 500, y: 500 }), null);
+  vm.runInContext(extract("rgbToHsl"), ctx);
+  const hue = (r, g, b) => vm.runInContext("rgbToHsl", ctx)(r, g, b)[0];
+  check("a reddish violet rounds like the copied value", hue(34, 26, 33), 308);
+  check("a second reddish violet", hue(36, 12, 33), 308);
   vm.runInContext(extract("snipErrorText"), ctx);
   const text = (err) => vm.runInContext("snipErrorText", ctx)(err, { ocrNoLang: "NO-LANG" });
   check("no ocr language maps to its own text", text("ocr-no-language"), "NO-LANG");

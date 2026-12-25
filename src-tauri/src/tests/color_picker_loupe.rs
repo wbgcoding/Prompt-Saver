@@ -27,6 +27,9 @@ fn hsl_handles_the_degenerate_cases() {
     assert_eq!(rgb_to_hsl(26, 43, 60), (210, 40, 17));
     assert_eq!(rgb_to_hsl(255, 128, 0), (30, 100, 50));
     assert_eq!(rgb_to_hsl(128, 0, 255), (270, 100, 50));
+    // A negative raw hue is shifted before rounding; the overlay readout must agree.
+    assert_eq!(rgb_to_hsl(34, 26, 33).0, 308);
+    assert_eq!(rgb_to_hsl(36, 12, 33).0, 308);
 }
 
 #[test]

@@ -384,7 +384,8 @@ function rgbToHsl(r, g, b) {
   if (d === 0) return [0, 0, Math.round(l * 100)];
   const s = d / (1 - Math.abs(2 * l - 1));
   let h;
-  if (max === rf) h = ((gf - bf) / d) % 6;
+  // Shifted into 0..6 before rounding, like the copied value (snip_picker.rs).
+  if (max === rf) h = (((gf - bf) / d) % 6 + 6) % 6;
   else if (max === gf) h = (bf - rf) / d + 2;
   else h = (rf - gf) / d + 4;
   return [((Math.round(h * 60) % 360) + 360) % 360, Math.round(s * 100), Math.round(l * 100)];
