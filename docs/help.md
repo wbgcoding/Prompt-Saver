@@ -1128,10 +1128,10 @@ Positionen bleiben nach Neustarts erhalten. Ein Schwebeknopf, dessen gespeichert
 Dieselbe Geste gruppiert an zwei Stellen: ein Element auf ein gleichartiges ziehen, um es in einen Ordner aufzunehmen.
 
 1. Einen Schwebeknopf auf einen anderen ziehen, um einen Ordner auf dem Desktop zu bilden.
-2. Im Hauptfenster eine Kachel auf eine andere ziehen, um einen Ordner im Raster zu bilden.
+2. Im Hauptfenster Umschalt gedrückt halten und eine Kachel auf eine andere ziehen, um einen Ordner im Raster zu bilden.
 3. Ein Mitglied wieder herausziehen, um es freizugeben.
 
-Ein Ordner liegt dort, wo er angelegt wurde, im Raster oder auf dem Desktop. Ein Desktop-Ordner zeigt bis zu vier Vorschauen seiner Mitglieder und eine Anzahl. Ein Raster-Ordner zeigt seine Mitglieder als kleine Karten, mit Namen, wo Platz ist, und eine Zähl-Plakette in der Ecke. Das Herausziehen eines Mitglieds gibt es frei, und der Ordner löst sich auf, sobald nur noch eines übrig ist. Eine Kachel gehört immer nur zu einem Raster-Ordner gleichzeitig.
+Ohne Umschalt tauschen zwei Kacheln nur den Platz; auf einem vorhandenen Ordner abgelegt, kommt eine Kachel ohne Taste hinein. Ein Ordner liegt dort, wo er angelegt wurde, im Raster oder auf dem Desktop. Ein Desktop-Ordner zeigt bis zu vier Vorschauen seiner Mitglieder und eine Anzahl. Ein Raster-Ordner zeigt seine Mitglieder als kleine Karten, mit Namen, wo Platz ist, und eine Zähl-Plakette in der Ecke. Das Herausziehen eines Mitglieds gibt es frei, und der Ordner löst sich auf, sobald nur noch eines übrig ist. Eine Kachel gehört immer nur zu einem Raster-Ordner gleichzeitig.
 
 **Einstellungen**
 
