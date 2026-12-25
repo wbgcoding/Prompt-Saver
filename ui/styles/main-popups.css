@@ -486,7 +486,7 @@ body:not(.flag-archiveTag) #grid-batch-archive { display: none; }
   color: var(--muted);
   cursor: pointer;
 }
-.tag-pick:hover { color: var(--fg); background: var(--hover); }
+.tag-pick:hover { color: var(--fg); background: var(--surface); }
 .lib-tagbar-label { flex: 0 0 auto; color: var(--muted); font-size: 0.85714286rem; }
 
 .tag-chip {

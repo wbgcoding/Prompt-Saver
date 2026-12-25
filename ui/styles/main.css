@@ -570,7 +570,7 @@ body.win-maximized .win-ico-restore { display: inline; }
   flex-wrap: wrap;
   padding: 8px 16px;
   border-radius: 10px;
-  background: var(--panel-2, var(--panel));
+  background: var(--surface-2);
   color: var(--muted);
   text-align: center;
   font-size: 0.9em;

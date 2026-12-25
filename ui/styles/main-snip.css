@@ -195,7 +195,7 @@
   box-shadow: var(--shadow);
   font-size: 0.85714286rem;
 }
-.snip-scale-current { color: var(--text-2); }
+.snip-scale-current { color: var(--muted); }
 .snip-scale-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .snip-scale-row .numfield { flex: 0 0 auto; }
 .snip-scale-lock { display: flex; align-items: center; gap: 6px; }
@@ -205,7 +205,7 @@
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface-2);
-  color: var(--text);
+  color: var(--fg);
   cursor: pointer;
   font-size: 0.85714286rem;
 }

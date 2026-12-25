@@ -260,7 +260,7 @@ select.modal-input { padding-right: 30px; }
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface-2);
-  color: var(--text);
+  color: var(--fg);
   font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
   font-size: 0.85714286rem;
   line-height: 1.5;
