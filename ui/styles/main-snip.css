@@ -471,6 +471,6 @@
 
 /* Windows high contrast: system colours for borders, focus and states; colour swatches and status dots keep theirs. */
 @media (forced-colors: active) {
-  .snip-edit-width-btn.sel, .snip-edit-eyedrop.active { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
-  #snip-edit-handles { forced-color-adjust: none; }
+  .snip-edit-width-btn.sel, .snip-edit-eyedrop.active, .snip-edit-tools .icon-btn.active, .snip-edit-view .icon-btn.active { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+  #snip-edit-handles, .snip-edit-color-chip { forced-color-adjust: none; }
 }

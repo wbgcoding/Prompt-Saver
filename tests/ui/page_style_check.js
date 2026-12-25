@@ -49,6 +49,17 @@ const groups = {
       }
     },
   },
+  editor_tools: {
+    page: "index.html",
+    html: '<div class="snip-edit-tools"><button class="icon-btn active" id="tool">x</button><button class="icon-btn" id="tool2">x</button></div>'
+      + '<div class="snip-edit-view"><button class="icon-btn active" id="view">x</button><button class="icon-btn" id="view2">x</button></div>'
+      + '<span class="snip-edit-color-chip" style="background: rgb(1, 2, 3)"></span>',
+    async run(p) {
+      await p.selected("#tool", "#tool2");
+      await p.selected("#view", "#view2");
+      check(await p.css(".snip-edit-color-chip", "background-color") === "rgb(1, 2, 3)", "the colour chip keeps its colour in contrast mode");
+    },
+  },
 };
 
 // A colour or size taken from a name nobody defines drops the whole declaration.
@@ -151,7 +162,8 @@ async function openPage(send, work, name, group) {
       check(await this.css(selector, "background-color") === light, `${selector} shows as selected in contrast mode`);
       if (neighbour) check(await this.css(neighbour, "background-color") !== light, `${neighbour} does not show as selected in contrast mode`);
     },
-    css: (selector, property) => js(`getComputedStyle(document.querySelector(${JSON.stringify(selector)})).getPropertyValue(${JSON.stringify(property)})`),
+    // The value a running transition ends at.
+    css: (selector, property) => js(`document.getAnimations().forEach((a) => { if (a instanceof CSSTransition) a.finish(); }); getComputedStyle(document.querySelector(${JSON.stringify(selector)})).getPropertyValue(${JSON.stringify(property)})`),
     async hover(selector) {
       const at = selector && await js(`(() => { const b = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`);
       await call("Input.dispatchMouseEvent", { type: "mouseMoved", ...(at || { x: 1, y: 1 }) });
