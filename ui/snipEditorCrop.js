@@ -143,7 +143,7 @@ export function initSnipCrop(ctx) {
     // is dragged so what would come back stays visible.
     snipEditDrawCropDim(snipEditLiveCtx, r, SE.drag ? 0.55 : 0.85);
     snipEditShowHandles(snipEditCropHandlePoints(r), r, true);
-    ctx.snipEditDrawGuides();
+    if (SE.drag) ctx.snipEditDrawGuides(); // the last snap stays stored after release
   }
   // While the crop tool is active SE.cropRect is the editable copy of the crop op; whatever
   // changes SE.ops behind its back (undo, redo, a resize) must pull it back in line, or the

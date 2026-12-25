@@ -297,6 +297,24 @@ function sandbox() {
   check("duplicate of a line drawn backwards", dup([{ x: 1000, y: 100 }, { x: 950, y: 130 }]), [{ x: 1000, y: 116 }, { x: 950, y: 146 }]);
   check("duplicate with room to spare", dup([{ x: 10, y: 20 }, { x: 40, y: 60 }]), [{ x: 26, y: 36 }, { x: 56, y: 76 }]);
 }
+// A snap guide belongs to a running drag only, never to the crop box at rest.
+{
+  const sb = sandbox();
+  let guides = 0;
+  sb.snipEditDrawGuides = () => { guides++; };
+  sb.snipEditDrawCropDim = () => {};
+  sb.snipEditLiveCtx = {};
+  sb.snipEditShowHandles = () => {};
+  sb.snipEditCropHandlePoints = () => [];
+  vm.runInContext(extractBlock("function snipEditDrawCropOverlayLive() {"), sb);
+  sb.SE.cropRect = { x: 1, y: 1, w: 5, h: 5 };
+  sb.SE.drag = { kind: "crop-resize" };
+  sb.snipEditDrawCropOverlayLive();
+  check("guides are drawn while the crop is dragged", guides, 1);
+  sb.SE.drag = null;
+  sb.snipEditDrawCropOverlayLive();
+  check("no guide on the crop box at rest", guides, 1);
+}
 const asyncChecks = [];
 // Close with a picture the caller just exported: it is reused while nothing changed, and a change
 // since then (the editor stays open during the save) takes a fresh export.
