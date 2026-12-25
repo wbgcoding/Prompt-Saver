@@ -283,6 +283,20 @@ function sandbox() {
   calls.length = 0;
   check("a crop that covers the whole image is still bare-drawn from the base", sb.snipEditExportCanvas(false).tag, undefined);
 }
+// A duplicate at the border moves as a whole: a line or arrow keeps its length and direction.
+{
+  const sb = sandbox();
+  sb.SE.w = 1000; sb.SE.h = 600;
+  sb.SNIP_DUP_OFFSET_PX = 16;
+  sb.snipEditClamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  vm.runInContext(extractBlock("function snipEditShapeBounds(op) {"), sb);
+  vm.runInContext(extractBlock("function snipEditDuplicateOp(op) {"), sb);
+  const dup = (points) => { sb.snipEditDuplicateOp({ tool: "arrow", points }); return sb.SE.ops.pop().points; };
+  check("duplicate at the right edge", dup([{ x: 900, y: 500 }, { x: 1000, y: 500 }]), [{ x: 900, y: 516 }, { x: 1000, y: 516 }]);
+  check("duplicate in the bottom right corner", dup([{ x: 990, y: 590 }, { x: 1000, y: 600 }]), [{ x: 990, y: 590 }, { x: 1000, y: 600 }]);
+  check("duplicate of a line drawn backwards", dup([{ x: 1000, y: 100 }, { x: 950, y: 130 }]), [{ x: 1000, y: 116 }, { x: 950, y: 146 }]);
+  check("duplicate with room to spare", dup([{ x: 10, y: 20 }, { x: 40, y: 60 }]), [{ x: 26, y: 36 }, { x: 56, y: 76 }]);
+}
 const asyncChecks = [];
 // Close with a picture the caller just exported: it is reused while nothing changed, and a change
 // since then (the editor stays open during the save) takes a fresh export.

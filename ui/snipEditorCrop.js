@@ -400,7 +400,11 @@ export function initSnipCrop(ctx) {
     if (dup.rect) {
       dup.rect = { ...dup.rect, x: ctx.snipEditClamp(dup.rect.x + offset, 0, SE.w - dup.rect.w), y: ctx.snipEditClamp(dup.rect.y + offset, 0, SE.h - dup.rect.h) };
     } else if (dup.points) {
-      dup.points = dup.points.map((p) => ({ x: ctx.snipEditClamp(p.x + offset, 0, SE.w), y: ctx.snipEditClamp(p.y + offset, 0, SE.h) }));
+      // One shift for both ends: clamping each on its own bends or shortens a line at the border.
+      const b = snipEditShapeBounds(dup);
+      const dx = ctx.snipEditClamp(b.x + offset, 0, SE.w - b.w) - b.x;
+      const dy = ctx.snipEditClamp(b.y + offset, 0, SE.h - b.h) - b.y;
+      dup.points = dup.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
     } else if (dup.point) {
       dup.point = { x: ctx.snipEditClamp(dup.point.x + offset, 0, SE.w), y: ctx.snipEditClamp(dup.point.y + offset, 0, SE.h) };
     }
