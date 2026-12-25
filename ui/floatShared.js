@@ -103,7 +103,7 @@ export function mdPlain(text) {
   for (const line of String(text ?? "").split(/\r?\n/)) {
     if (/^\s*(```|~~~)/.test(line)) continue;
     if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) continue;
-    if (/^\s*\|?\s*:?-{3,}/.test(line)) continue;
+    if (/^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(line)) continue;
     out.push(
       line
         .replace(/^\s{0,3}#{1,6}\s+/, "")
