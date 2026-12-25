@@ -1724,7 +1724,32 @@ async function languageRefreshCheck() {
   expect("language switch: clip rows and cut hints are rebuilt", called.has("renderClipList") && called.has("renderRegions"), [...called].join());
 }
 
-cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(clipAnchorCheck).then(fieldRefreshCheck).then(scaleCapCheck).then(extensionSwapCheck).then(reprobeCheck).then(seekedRedrawCheck).then(nudgeEdgeCheck).then(originalViewCheck).then(rectButtonCheck).then(languageRefreshCheck).then(() => {
+// The zoom stops where the track stops following it, so the next step back is visible at once.
+async function zoomRangeCheck() {
+  const el = () => ({ clientWidth: 600, scrollLeft: 0, textContent: "" });
+  const sb = vm.createContext({
+    VE: { dur: 0, zoom: 1, playhead: 0 }, $: el, clamp: (v, lo, hi) => Math.min(hi, Math.max(lo, v)),
+    ZOOM_MIN_PX_PER_S: 0.01, ZOOM_MAX_PX_PER_S: 600, MAX_TRACK_PX: 12000,
+    layoutTrack() {}, msToPx: () => 0, fitZoom: () => 1, scheduleStrip() {}, scheduleWaves() {},
+  });
+  vm.runInContext(src.split("\n").find((l) => l.startsWith("export const trackWidth")).replace("export const trackWidth", "globalThis.trackWidth"), sb);
+  vm.runInContext(extractBlock("setZoom", "function setZoom(next, anchorMs) {"), sb);
+  for (const dur of [20000, 3600000]) {
+    sb.VE.dur = dur;
+    for (const [push, back, end] of [[1.4, 1 / 1.4, "in"], [1 / 1.4, 1.4, "out"]]) {
+      sb.VE.zoom = 1;
+      for (let i = 0; i < 40; i++) sb.setZoom(sb.VE.zoom * push);
+      const before = sb.trackWidth();
+      sb.setZoom(sb.VE.zoom * back);
+      expect(`zoom ${end} at its end (${dur} ms): one step back changes the track`, sb.trackWidth() !== before, `${before}`);
+    }
+  }
+  sb.VE.dur = 0;
+  sb.setZoom(5000);
+  expect("zoom without a duration keeps its plain limits", sb.VE.zoom === 600, String(sb.VE.zoom));
+}
+
+cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(clipAnchorCheck).then(fieldRefreshCheck).then(scaleCapCheck).then(extensionSwapCheck).then(reprobeCheck).then(seekedRedrawCheck).then(nudgeEdgeCheck).then(originalViewCheck).then(rectButtonCheck).then(languageRefreshCheck).then(zoomRangeCheck).then(() => {
 if (problems.length) {
   console.log(`${problems.length} problem(s):`);
   for (const p of problems) console.log(" - " + p);

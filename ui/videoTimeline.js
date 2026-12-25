@@ -161,7 +161,11 @@ export function setZoom(next, anchorMs) {
   const view = $("ve-timeline");
   const anchor = anchorMs == null ? VE.playhead : anchorMs;
   const before = msToPx(anchor) - view.scrollLeft;
-  VE.zoom = clamp(next, ZOOM_MIN_PX_PER_S, ZOOM_MAX_PX_PER_S);
+  // Only as far as trackWidth() follows: past its limits a step would change the number alone.
+  const secs = VE.dur / 1000;
+  const low = secs ? clamp(40 / secs, ZOOM_MIN_PX_PER_S, ZOOM_MAX_PX_PER_S) : ZOOM_MIN_PX_PER_S;
+  const high = secs ? clamp(MAX_TRACK_PX / secs, ZOOM_MIN_PX_PER_S, ZOOM_MAX_PX_PER_S) : ZOOM_MAX_PX_PER_S;
+  VE.zoom = clamp(next, low, high);
   layoutTrack();
   // Zoom is anchored: whatever was under the playhead stays under it, instead of
   // the view sliding away from the frame the user is working on.
