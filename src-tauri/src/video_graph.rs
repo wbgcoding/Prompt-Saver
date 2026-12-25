@@ -11,6 +11,7 @@ pub(crate) struct GraphSource {
     duration_ms: f64,
     width: u32,
     height: u32,
+    sar: Option<(u32, u32)>,
     fps: f64,
     sys: Option<AudioTrack>,
     mic: Option<AudioTrack>,
@@ -652,11 +653,17 @@ fn video_timeline(graph: &mut Graph, timeline: &Timeline<'_>, mains: &[Range], s
     // Normalize variable frame rate before trimming so the pieces track their audio.
     let fps = if source.fps > 0.0 { rounded_number(source.fps, 3) } else { "30".to_owned() };
     let initial = graph.label();
-    // concat refuses segments whose pixel aspect differs, so an inserted section squares the recording's.
+    // concat refuses segments whose pixel aspect differs, so with an inserted section every segment is
+    // labelled with the recording's own, and the section is fitted into the shape the recording is shown in.
+    let aspect = source.sar.filter(|&(num, den)| num > 0 && den > 0 && num != den);
+    let sar = aspect.map_or_else(|| "1".to_owned(), |(num, den)| format!("{num}/{den}:max=65535"));
+    let shown = aspect.map_or(u64::from(source.width), |(num, den)| {
+        ((u64::from(source.width) * u64::from(num) + u64::from(den) / 2) / u64::from(den)).max(1)
+    });
     let inserted = timeline.entries.iter().any(|entry| matches!(entry, Entry::Clip(_)));
-    let square = if inserted { ",setsar=1" } else { "" };
+    let relabel = if inserted { format!(",setsar={sar}") } else { String::new() };
     // pad rounds down to even in subsampled formats, which fails for an odd-sized recording.
-    let odd = source.width % 2 == 1 || source.height % 2 == 1;
+    let odd = source.width % 2 == 1 || source.height % 2 == 1 || shown % 2 == 1;
     let (unsampled, resampled) = if odd { ("format=yuv444p,", ",format=yuv420p") } else { ("", "") };
     let splits = if mains.len() > 1 {
         graph.split("0:v", &format!("fps={fps},split"), mains.len())
@@ -666,7 +673,7 @@ fn video_timeline(graph: &mut Graph, timeline: &Timeline<'_>, mains: &[Range], s
     let main_labels: Vec<_> = mains.iter().enumerate().map(|(i, seg)| {
         let fps_filter = if splits.is_empty() { format!("fps={fps},") } else { String::new() };
         let input = splits.get(i).map_or("0:v", String::as_str);
-        graph.chain(input, &format!("{fps_filter}trim=start={}:end={},setpts=PTS-STARTPTS{square}", secs(seg.start_ms), secs(seg.end_ms)))
+        graph.chain(input, &format!("{fps_filter}trim=start={}:end={},setpts=PTS-STARTPTS{relabel}", secs(seg.start_ms), secs(seg.end_ms)))
     }).collect();
     let mut main_labels = main_labels.into_iter();
     let labels: Vec<_> = timeline.entries.iter().map(|entry| match entry {
@@ -678,7 +685,11 @@ fn video_timeline(graph: &mut Graph, timeline: &Timeline<'_>, mains: &[Range], s
             graph.push(format!("movie='{path}'[{input}]"));
             let turned = turned_movie(graph, input, clip.rot_quarters);
             let GraphSource { width: w, height: h, .. } = source;
-            graph.push(format!("[{turned}]fps={fps},scale={w}:{h}:force_original_aspect_ratio=decrease,{unsampled}pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=black{resampled},setsar=1,setpts=PTS-STARTPTS[{out}]"));
+            let (squared, squeeze) = match aspect {
+                Some(_) => ("scale=iw*sar:ih,", format!(",scale={w}:{h}")),
+                None => ("", String::new()),
+            };
+            graph.push(format!("[{turned}]fps={fps},{squared}scale={shown}:{h}:force_original_aspect_ratio=decrease,{unsampled}pad={shown}:{h}:(ow-iw)/2:(oh-ih)/2:color=black{squeeze}{resampled},setsar={sar},setpts=PTS-STARTPTS[{out}]"));
             out
         }
     }).collect();

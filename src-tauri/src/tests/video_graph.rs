@@ -163,3 +163,24 @@ fn pressed_keys_cost_one_filter_pair_per_row_and_key_however_often_they_are_pres
     assert_eq!(video.matches("drawtext=").count(), 2, "one caption per key");
     assert_eq!(video.matches("between(t,").count(), 1200, "every press stays in both filters of its key");
 }
+
+// A recording with non-square pixels keeps them: the inserted section is fitted into the shape the
+// recording is shown in, instead of the recording being relabelled as square.
+#[test]
+fn an_inserted_section_keeps_the_pixel_aspect_of_the_recording() {
+    let clip = std::env::temp_dir().join(format!("clip-aspect-{}.mp4", std::process::id()));
+    std::fs::write(&clip, b"x").unwrap();
+    let graph = |sar: serde_json::Value| {
+        let source = serde_json::from_value(json!({"durationMs": 5000, "width": 1440, "height": 1080, "fps": 30, "sar": sar})).unwrap();
+        let op = serde_json::from_value(json!({
+            "type": "clip", "path": clip.to_string_lossy(), "position": "end", "durationMs": 2000, "hasAudio": false,
+        })).unwrap();
+        build_graphs(&source, &[op], "mp4", "C:/fonts").unwrap().video.unwrap()
+    };
+    let video = graph(json!([4, 3]));
+    assert!(video.contains("setpts=PTS-STARTPTS,setsar=4/3:max=65535["), "{video}");
+    assert!(video.contains("scale=iw*sar:ih,scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,scale=1440:1080,setsar=4/3:max=65535,setpts=PTS-STARTPTS"), "{video}");
+    validate_export_graph(&video, &[std::fs::canonicalize(&clip).unwrap()], &[]).unwrap();
+    assert_eq!(graph(json!([1, 1])), graph(serde_json::Value::Null));
+    let _ = std::fs::remove_file(&clip);
+}

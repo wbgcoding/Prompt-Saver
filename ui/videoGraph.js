@@ -111,6 +111,7 @@ export function exportOperations() {
 
 export function exportGraphSource(ops) {
   const source = { durationMs: VE.dur, width: VE.w, height: VE.h, fps: VE.fps };
+  if (VE.probe?.sar) source.sar = VE.probe.sar;
   if (VE.hasSys) source.sys = VE.audio.sys;
   if (VE.hasMic) source.mic = VE.audio.mic;
   // Key events are only needed when the export burns a keyboard overlay into the picture.

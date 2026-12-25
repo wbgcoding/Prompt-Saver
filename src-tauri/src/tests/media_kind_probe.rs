@@ -245,3 +245,14 @@ fn probe_recording_real_ffmpeg_reports_a_mic_sidecar_when_present_and_not_yet_mu
     assert_eq!(probe.mic_sidecar, Some(sidecar.to_string_lossy().to_string()));
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn ffmpeg_probe_reports_a_pixel_aspect_other_than_square() {
+    let sample = include_str!("fixtures/ffmpeg-rotated.txt").replace("64x48", "64x48 [SAR 16:11 DAR 64:33]");
+    let sar = |stderr: &str| serde_json::to_value(parse_ffmpeg_probe(stderr).unwrap()).unwrap()["sar"].clone();
+    // A quarter turn swaps the pixel's sides together with the picture's.
+    assert_eq!(sar(&sample), serde_json::json!([11, 16]));
+    assert_eq!(sar(&sample.replace("-90.00", "180.00")), serde_json::json!([16, 11]));
+    assert!(sar(&sample.replace("SAR 16:11", "SAR 1:1")).is_null());
+    assert!(sar(include_str!("fixtures/ffmpeg-silent.txt")).is_null());
+}

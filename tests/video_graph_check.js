@@ -56,4 +56,6 @@ assert.deepEqual(read("exportGraphSource(exportOperations())"), {
 sb.VE.ops.pop();
 sb.VE.hasMic = false;
 assert.deepEqual(read("exportGraphSource(exportOperations())"), { durationMs: 5000, width: 1280, height: 720, fps: 29.97, sys });
+sb.VE.probe = { sar: [4, 3] };
+assert.deepEqual(read("exportGraphSource(exportOperations())").sar, [4, 3]);
 console.log("video_graph_check: operation and source payloads match");
