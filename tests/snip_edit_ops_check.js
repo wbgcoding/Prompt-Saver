@@ -315,6 +315,17 @@ function sandbox() {
   sb.snipEditDrawCropOverlayLive();
   check("no guide on the crop box at rest", guides, 1);
 }
+// The eyedropper reads the pixel under the pointer, also in its right or lower half.
+{
+  const sb = sandbox();
+  sb.SE.w = 2; sb.SE.h = 2;
+  sb.snipEditClamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  sb.snipEditBaseCtx = { getImageData: (x, y) => ({ data: [x === 0 ? 255 : 0, y === 0 ? 0 : 255, x === 0 ? 0 : 255, 255] }) };
+  vm.runInContext(extractBlock("function snipEditGetPixelColor(pt) {"), sb);
+  check("right half of the first pixel", sb.snipEditGetPixelColor({ x: 0.7, y: 0 }), "#ff0000");
+  check("lower half of the first pixel", sb.snipEditGetPixelColor({ x: 0, y: 0.7 }), "#ff0000");
+  check("a point past the edge takes the last pixel", sb.snipEditGetPixelColor({ x: 2.4, y: 2.4 }), "#00ffff");
+}
 const asyncChecks = [];
 // Close with a picture the caller just exported: it is reused while nothing changed, and a change
 // since then (the editor stays open during the save) takes a fresh export.
