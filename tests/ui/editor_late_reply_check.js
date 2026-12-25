@@ -81,6 +81,65 @@ later(async () => {
   }
 });
 
+// A replacement picture is part of the save: Save waits for it, an unreadable one is named, and a
+// later remove wins over the slow load. Real extracted sources.
+later(async () => {
+  const session = read("editorSession.js"), bind = read("editorBind.js");
+  const src = [
+    "var filePreviewPending = null, modalSaving = false, previewReq = 0;",
+    extractBlock(session, "function trackFilePreview("),
+    extractBlock(session, "async function confirmModal("),
+    extractBlock(bind, "async function pickReplacementMedia("),
+    extractBlock(bind, 'modal.replaceImg.addEventListener("click", async () => {') + ");",
+    extractBlock(bind, 'modal.removeImg.addEventListener("click", () => {') + ");",
+  ].join("\n");
+  const field = () => {
+    const el = { value: "", handler: null, classList: { contains: () => false, add() {} }, addEventListener: (_, fn) => { el.handler = fn; } };
+    return el;
+  };
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  async function editor({ saveWhileLoading, removeWhileLoading, loaded }) {
+    let finish;
+    const saved = [], toasts = [];
+    const modal = new Proxy({}, { get: (all, k) => all[k] || (all[k] = field()) });
+    modal.name.value = "tile";
+    const sb = {
+      modal, saved, toasts, modalSession: 1, voiceState: "idle", voiceTargetEl: null,
+      modalState: { mode: "edit", id: "1", image: "data:old", imageOpened: "data:old", showImage: true, copyImage: true, iconPath: "" },
+      t: (k) => k, toast: (m) => toasts.push(m), withDialog: (fn) => fn(), mediaKind: (p) => (p ? "image" : ""),
+      loadFilePreview: () => new Promise((r) => { finish = r; }),
+      invoke: async (cmd, args) => {
+        if (cmd === "pick_file_path") return "C:/new.png";
+        if (cmd === "update_prompt") saved.push(args);
+        return cmd === "update_prompt" ? { id: "1" } : null;
+      },
+      syncModalImageUi() {}, commitTagInput() {}, rotationUiOn: () => false, rotationActive: () => false,
+      hasEmptyVarToken: () => false, rotateState: new Map(), prompts: [], closeModal() { sb.modalState = null; },
+      patchPromptTile: () => true, renderGrid: async () => {}, pollMissingFiles() {},
+      libraryEl: { classList: { contains: () => true } }, flag: () => false, maybeShowSimilarHint() {},
+    };
+    run(src, sb);
+    const picking = modal.replaceImg.handler();
+    await tick();
+    if (removeWhileLoading) modal.removeImg.handler();
+    let saving;
+    if (saveWhileLoading) { saving = sb.confirmModal(); await tick(); }
+    finish(loaded);
+    await picking;
+    await (saving || (removeWhileLoading ? null : sb.confirmModal()));
+    return { saved, toasts, state: sb.modalState };
+  }
+  for (const saveWhileLoading of [true, false]) {
+    const r = await editor({ saveWhileLoading, loaded: "data:new" });
+    check(r.saved.length === 1 && r.saved[0].image === "data:new",
+      `replacement picture, save ${saveWhileLoading ? "during" : "after"} the load: saved ${r.saved.map((a) => a.image)}`);
+  }
+  const bad = await editor({ saveWhileLoading: false, loaded: "" });
+  check(bad.toasts.includes("unsupportedFile"), `unreadable replacement picture: message "${bad.toasts}"`);
+  const removed = await editor({ removeWhileLoading: true, loaded: "data:new" });
+  check(removed.state.image === "", `picture removed while the new one loads: ${removed.state.image}`);
+});
+
 Promise.all(pending).then(() => {
   problems.forEach((p) => console.error("FAIL " + p));
   console.log(problems.length ? `${problems.length} problem(s)` : "editor late reply check: clean");
