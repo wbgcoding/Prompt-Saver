@@ -511,6 +511,8 @@ export function renderTagManager() {
 export function wireTags() {
   tagSuggest.className = "tag-suggest hidden";
   document.body.appendChild(tagSuggest);
+  // Keeps the field focused: its blur would hide the list before a slow click lands.
+  tagSuggest.addEventListener("mousedown", (e) => e.preventDefault());
   document.addEventListener("pointerdown", (e) => {
     if (!tagSuggest.classList.contains("hidden") &&
         !tagSuggest.contains(e.target) && e.target !== $("modal-tag-input") &&

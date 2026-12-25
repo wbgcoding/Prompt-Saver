@@ -281,6 +281,20 @@ later(async () => {
   check(/id="cancel-btn"/.test(buttons[buttons.length - 1]), "Discard is the last recording bar button");
 }
 
+// tags.js: pressing a suggestion keeps the field focused, so a slow click still lands.
+later(async () => {
+  const src = read("tags.js");
+  const tagSuggest = fakeEl();
+  const doc = { ...fakeEl("document"), body: fakeEl("body") };
+  const sandbox = run(extractBlock(src, "export function wireTags").replace(/export /g, "") + "\n;globalThis.wire = wireTags;", {
+    tagSuggest, document: doc, $: () => null, wireTagInput() {}, closeTagSuggest() {}, closeTagManager() {},
+  });
+  sandbox.wire();
+  let kept = false;
+  tagSuggest.dispatch("mousedown", { preventDefault() { kept = true; } });
+  check(kept, "a press on a tag suggestion keeps the field focused");
+});
+
 // A section awaiting a promise that never settles would let node drain its loop and exit 0 unseen.
 let guard;
 const timedOut = new Promise((resolve) => { guard = setTimeout(() => { problems.push("an async check never finished"); resolve(); }, 3000); });
