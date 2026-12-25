@@ -80,6 +80,17 @@ const groups = {
       check(await p.css("#none", "background-color") !== await p.css("body", "background-color"), "a day without copies keeps its line in contrast mode");
     },
   },
+  media_choice_and_swatches: {
+    page: "index.html",
+    html: '<div class="modal-display-row"><button class="ghost-btn active" id="choice">A</button><button class="ghost-btn" id="choice2">B</button></div>'
+      + '<div class="numfield-pop"><button class="sel" id="size">1</button><button id="size2">2</button></div>'
+      + '<span class="cp-preview" style="background: rgb(1, 2, 3)"></span><span class="compare-swatch" style="background: rgb(1, 2, 3)"></span>',
+    async run(p) {
+      await p.selected("#choice", "#choice2");
+      await p.selected("#size", "#size2");
+      for (const swatch of [".cp-preview", ".compare-swatch"]) check(await p.css(swatch, "background-color") === "rgb(1, 2, 3)", `${swatch} keeps its colour in contrast mode`);
+    },
+  },
 };
 
 // A colour or size taken from a name nobody defines drops the whole declaration.
