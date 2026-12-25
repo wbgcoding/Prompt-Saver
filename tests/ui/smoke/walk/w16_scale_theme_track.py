@@ -18,7 +18,10 @@ SECTION = """\
           ' (still ' + document.documentElement.lang + ')');
       }
       layoutScan('main window in ' + lang);
+      // A dialog on top counts as a wanted cover, so the settings close for the reach test.
+      document.getElementById('settings').classList.add('hidden');
       mustReach('main window in ' + lang, '.win-btn, .composer > button');
+      document.getElementById('settings').classList.remove('hidden');
       await click('library-btn');
       layoutScan('library in ' + lang);
       // A string built once in script and never refreshed stays in the old
@@ -319,18 +322,23 @@ SECTION = """\
               }
             }
             // 519: the opener button can be gone by the time the overlay closes
-            // (removed from the page while the overlay was still open) --
-            // closeShortcutsModal must not throw trying to focus it, and focus
-            // must land somewhere still in the document instead of nowhere.
+            // (removed from the page while the overlay was still open): the focus
+            // goes to the body, never to the detached button.
+            shortcutsBtn.focus();
             shortcutsBtn.click();
             await sleep(50);
+            const btnHome = shortcutsBtn.parentNode, btnNext = shortcutsBtn.nextSibling;
             shortcutsBtn.remove();
-            let threw = false;
-            try { document.getElementById('shortcuts-modal-close').click(); } catch (e) { threw = true; }
+            const focused = [];
+            shortcutsBtn.focus = () => focused.push('opener');
+            document.body.focus = () => focused.push('body');
+            document.getElementById('shortcuts-modal-close').click();
             await sleep(50);
-            if (threw) out.errors.push('519: closing the shortcuts overview threw with its opener removed from the page');
-            if (!document.activeElement || !document.activeElement.isConnected) {
-              out.errors.push('519: focus was left on a detached element after closing the shortcuts overview');
+            delete shortcutsBtn.focus;
+            delete document.body.focus;
+            btnHome.insertBefore(shortcutsBtn, btnNext);
+            if (focused.join() !== 'body') {
+              out.errors.push('519: with its opener removed, closing the shortcuts overview must focus the body, focused: ' + (focused.join() || 'nothing'));
             }
           }
         }
@@ -353,8 +361,16 @@ SECTION = """\
           // window.__TAURI__.window.ResizeDirection shape the real Tauri v2 API
           // exposes, not that the real WebView2 window actually resizes -- that
           // needs a real window and a person at the mouse, same as moving it.
+          const win = window.__TAURI__.window.getCurrentWindow();
+          const realResize = win.startResizeDragging;
+          const resized = [];
+          win.startResizeDragging = async (dir) => { resized.push(dir); };
           grip.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 1 }));
           await sleep(30);
+          win.startResizeDragging = realResize;
+          if (resized.join() !== 'SouthEast') {
+            out.errors.push('screenshot editor: the resize grip did not start a south-east resize, got: ' + (resized.join() || 'nothing'));
+          }
         }
         // 196: Save as reuses the same command the screenshot result dialog's own
         // Save as button calls -- must not close the editor (Copy/Cancel/Apply do).
@@ -1094,6 +1110,9 @@ SECTION = """\
               await sleep(30);
               const boxAfter = lbImg.getBoundingClientRect();
               const moved = Math.hypot(boxAfter.left - cx, boxAfter.top - cy);
+              if (boxAfter.width <= boxBefore.width + 1) {
+                out.errors.push('365: the wheel did not zoom the media viewer in (width ' + boxBefore.width.toFixed(1) + ' to ' + boxAfter.width.toFixed(1) + ')');
+              }
               if (moved >= 2) {
                 out.errors.push('365: zooming the media viewer with the wheel did not keep the point under the cursor fixed (moved ' + moved.toFixed(1) + 'px)');
               }
@@ -1193,6 +1212,9 @@ SECTION = """\
           const scale2 = stageRect2.width / 1600;
           const picX2 = (px - stageRect2.left) / scale2;
           const picY2 = (py - stageRect2.top) / scale2;
+          if (!(scale2 < scale - 0.001)) {
+            out.errors.push('472: the wheel did not zoom the screenshot editor out (scale ' + scale.toFixed(3) + ' to ' + scale2.toFixed(3) + ')');
+          }
           if (Math.abs(picX2 - picX) > 1 || Math.abs(picY2 - picY) > 1) {
             out.errors.push('472: zooming with the wheel did not keep the picture point under the cursor');
           }

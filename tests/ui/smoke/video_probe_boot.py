@@ -638,6 +638,8 @@ VIDEO_PROBE_BOOT = """
         const moved = Math.hypot(boxAfter.left - cx, boxAfter.top - cy);
         if (!rectElAfter) {
           errs.push('365: the image overlay rectangle disappeared after zooming the stage');
+        } else if (boxAfter.width <= boxBefore.width + 1) {
+          errs.push('365: the wheel did not zoom the video stage in');
         } else if (moved >= 2) {
           errs.push('365: zooming the video stage with the wheel did not keep the point under the cursor fixed (moved ' + moved.toFixed(1) + 'px)');
         }
