@@ -311,8 +311,42 @@ async function checkMergeUndoKeepsArchive() {
   check(!other.includes("set_ui_text"), `another tag leaves the archive alone (got ${other})`);
 }
 
+// ---- Switching the view while prompts are being fetched fetches them again
+async function checkSwitchKeepsFetch() {
+  const src = read("views.js");
+  const start = src.indexOf("let renderGridSeq = 0;");
+  const code = src.slice(start, src.indexOf("  armVaultRelock();", start)) + "  drawn.push(prompts.length + settings.active_view);\n}\n" + fn("views.js", "export async function switchToView(");
+  const open = [];
+  const store = { prompts: ["old"], settings: { active_view: "v1" } };
+  const sandbox = {
+    drawn: [], prompts: store.prompts, settings: store.settings, gridEl: {}, gridSelected: new Set(), $: () => null,
+    hideTileTip() {}, errToast() {}, updateExamplesBanner: async () => {}, clearGridSelection() {},
+    viewOrder: () => [{ id: "v1" }, { id: "v2" }], pushContent: (page, dir, change) => change(),
+    assignPrompts: (v) => { sandbox.prompts = v; }, assignSettings: (v) => { sandbox.settings = v; },
+    invoke: async (cmd, a) => {
+      if (cmd === "set_active_view") { store.settings = { active_view: a.id }; return store.settings; }
+      return new Promise((done) => open.push(() => done({ ...store })));
+    },
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(`${code.replace(/^export /gm, "")}\nthis.render = renderGrid; this.go = switchToView;`, sandbox);
+  const settle = () => new Promise((done) => setImmediate(done));
+  store.prompts = ["old", "new"];
+  const first = sandbox.render();
+  const go = sandbox.go("v2");
+  await settle();
+  while (open.length) { open.shift()(); await settle(); }
+  await Promise.all([first, go]);
+  check(sandbox.prompts.length === 2 && sandbox.settings.active_view === "v2", `the new prompt is there after the switch (${sandbox.prompts}, ${sandbox.settings.active_view})`);
+  check(!sandbox.drawn.includes("1v2"), `the new view is never laid out with the old prompts (${sandbox.drawn})`);
+  sandbox.drawn.length = 0;
+  await sandbox.go("v1");
+  check(!open.length && sandbox.drawn.join() === "2v1", `a switch with nothing under way fetches nothing (${sandbox.drawn})`);
+}
+
 async function main() {
   await checkGridSelectionPruned();
+  await checkSwitchKeepsFetch();
   await checkMergeUndoKeepsArchive();
   await checkMeasureKeepsRow();
   await checkBatchTagSpelling();
