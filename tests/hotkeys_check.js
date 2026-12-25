@@ -73,6 +73,7 @@ async function main() {
   check("a digit stays a digit", H.accelFromEvent(ev({ ctrlKey: true, key: "7" })), "CommandOrControl+7");
   check("the typed plus becomes Equal", H.accelFromEvent(ev({ ctrlKey: true, shiftKey: true, key: "+", code: "Equal" })), "CommandOrControl+Shift+Equal");
   check("the numpad plus becomes NumpadAdd", H.accelFromEvent(ev({ ctrlKey: true, key: "+", code: "NumpadAdd" })), "CommandOrControl+NumpadAdd");
+  check("a plus typed on a digit key names the digit", H.accelFromEvent(ev({ ctrlKey: true, shiftKey: true, key: "+", code: "Digit1", keyCode: 49 })), "CommandOrControl+Shift+1");
   check("a plus with an unknown code becomes Equal", H.accelFromEvent(ev({ ctrlKey: true, key: "+", code: "" })), "CommandOrControl+Equal");
   check("the result never holds a bare plus key", (H.accelFromEvent(ev({ ctrlKey: true, key: "+", code: "Equal" })) || "").split("+").includes(""), false);
   check("a punctuation key is kept as typed", H.accelFromEvent(ev({ ctrlKey: true, key: "," })), "CommandOrControl+,");

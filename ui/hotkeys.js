@@ -39,8 +39,9 @@ export function accelFromEvent(e) {
   else if (key === " ") key = "Space";
   else if (key.startsWith("Arrow")) key = key.slice(5);
   // A typed "+" would be split apart by the "+" separator and refused by the backend parser, which
-  // names the plus key "Equal" (the same key as "=", Windows VK_OEM_PLUS).
-  else if (key === "+") key = "Equal";
+  // names the plus key "Equal" (the same key as "=", Windows VK_OEM_PLUS). Some layouts put the
+  // plus on a digit key, so the pressed key decides.
+  else if (key === "+") key = physicalKeyName(e) || "Equal";
   else if (key.length === 1) key = /^[A-Za-z]$/.test(key) ? key.toUpperCase() : physicalKeyName(e) || key.toUpperCase();
   return [...mods, key].join("+");
 }
