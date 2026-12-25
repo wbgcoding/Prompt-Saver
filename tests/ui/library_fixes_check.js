@@ -256,8 +256,19 @@ async function checkBatchTagSpelling() {
   check(sent.join() === "tag-remove Work,undo Work,tag-add Work,undo Work,tag-add new one", `the known spelling is used throughout (got ${sent})`);
 }
 
+// ---- Measuring a medium writes into the entry the open list holds, so a star set meanwhile stays
+async function checkMeasureKeepsRow() {
+  const row = { id: "a", favorite: false };
+  const sandbox = { prompts: [row], invoke: async () => ({ media_width: 640 }), toast() {}, t: (k) => k };
+  vm.createContext(sandbox);
+  vm.runInContext(`let backfillOfferedFfmpeg = false;\n${fn("libraryThumbs.js", "async function measureOne(")}\nthis.measure = measureOne;`, sandbox);
+  await sandbox.measure({ p: row, rerender() {} });
+  check(sandbox.prompts[0] === row && row.media_width === 640, "the measured size lands in the entry the list shows");
+}
+
 async function main() {
   await checkGridSelectionPruned();
+  await checkMeasureKeepsRow();
   await checkBatchTagSpelling();
   await checkDeletedLeavesSelection();
   await checkBatchKeepsPlace();
