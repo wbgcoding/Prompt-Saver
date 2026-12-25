@@ -1711,7 +1711,20 @@ async function rectButtonCheck() {
   expect("left button on a frame: the frame moves", press(0) === "rect|", press(0));
 }
 
-cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(clipAnchorCheck).then(fieldRefreshCheck).then(scaleCapCheck).then(extensionSwapCheck).then(reprobeCheck).then(seekedRedrawCheck).then(nudgeEdgeCheck).then(originalViewCheck).then(rectButtonCheck).then(() => {
+// A language switch rewrites every text built in script, the clip rows and cut hints included.
+async function languageRefreshCheck() {
+  const called = new Set();
+  const names = ["renderOps", "renderOverlayList", "renderOverlayEditor", "renderClipList", "renderRegions", "renderSpeedSteps",
+    "renderScalePresets", "updateCutCount", "updateExportNote", "updatePlayButton", "updateAudioLabels", "updateVolumeValueText",
+    "renderPlayhead", "syncWinButtons", "syncSelectionButtons", "renderHelp"];
+  const sb = vm.createContext({ TXT_READY: true, LANG: "de", t: (k) => k, document: { documentElement: {}, querySelectorAll: () => [] } });
+  for (const name of names) sb[name] = () => called.add(name);
+  vm.runInContext(extractBlock("applyI18n", "function applyI18n() {"), sb);
+  sb.applyI18n();
+  expect("language switch: clip rows and cut hints are rebuilt", called.has("renderClipList") && called.has("renderRegions"), [...called].join());
+}
+
+cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(clipAnchorCheck).then(fieldRefreshCheck).then(scaleCapCheck).then(extensionSwapCheck).then(reprobeCheck).then(seekedRedrawCheck).then(nudgeEdgeCheck).then(originalViewCheck).then(rectButtonCheck).then(languageRefreshCheck).then(() => {
 if (problems.length) {
   console.log(`${problems.length} problem(s):`);
   for (const p of problems) console.log(" - " + p);
