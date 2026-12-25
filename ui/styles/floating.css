@@ -150,6 +150,7 @@ body { font-size: 1.14285714rem; }
   overflow: hidden;
   text-overflow: ellipsis;
   pointer-events: none;
+  z-index: 1; /* above the media and the name */
 }
 
 /* Automatic caption size scales with the pill width (window = pill). */
@@ -232,6 +233,7 @@ body { font-size: 1.14285714rem; }
   border-radius: 999px;
   font-size: 16px; /* small, independent of the label size */
   opacity: 0;
+  z-index: 1;
 }
 /* Full-pill error overlay while the attached file is gone. */
 .file-error {
@@ -252,6 +254,7 @@ body { font-size: 1.14285714rem; }
   white-space: normal;
   overflow-wrap: break-word;
   overflow: hidden; /* keep the message inside the rounded pill, never paint outside */
+  z-index: 1;
 }
 .pill.file-missing .file-error { display: flex; }
 .pill.has-image .file-error { border-radius: 10px; }
@@ -512,6 +515,7 @@ body.menu-open .pill { flex: 0 0 auto; }
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  z-index: 1; /* above the preview */
 }
 
 /* Popover: the member grid or the folder menu. The window is already the right size
