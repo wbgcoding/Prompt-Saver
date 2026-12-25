@@ -31,6 +31,24 @@ const later = (fn) => { pending.push(fn().catch((e) => problems.push(String(e.me
 const section = (fn) => { try { fn(); } catch (e) { problems.push(String(e.message || e)); } };
 const run = (code, sandbox) => { vm.createContext(sandbox); vm.runInContext(code, sandbox); return sandbox; };
 
+// A list rebuilt under a resting pointer raises mouse events; only a real move may select.
+function loadPointerHelper(sandbox) {
+  const shared = read("floatShared.js");
+  const from = shared.indexOf("let pointerAt");
+  if (from >= 0) vm.runInContext(shared.slice(from, shared.indexOf("\n}\n", from) + 2).replace("export ", ""), sandbox);
+}
+function checkPointer(rows, select, what) {
+  const at = (row, x) => { for (const t of ["mouseenter", "mousemove"]) row.on[t]?.({ screenX: x, screenY: 5 }); };
+  const selected = () => rows.map((r) => r.attrs["aria-selected"]).join();
+  select(0);
+  const first = selected();
+  at(rows[1], 5);
+  at(rows[1], 5);
+  check(selected() === first, what + ": a resting pointer leaves the keyboard selection alone");
+  at(rows[1], 6);
+  check(rows[1].attrs["aria-selected"] === "true", what + ": a moving pointer selects the row under it");
+}
+
 // Batch export: two sources that map to the same output name get distinct names.
 section(() => {
   const src = read("recordingTools.js");
@@ -432,7 +450,8 @@ section(() => {
     e.removeAttribute = (k) => { delete e.attrs[k]; };
     e.getAttribute = (k) => e.attrs[k];
     e.appendChild = (c) => { e.children.push(c); return c; };
-    e.addEventListener = () => {};
+    e.on = {};
+    e.addEventListener = (t, f) => { e.on[t] = f; };
     e.scrollIntoView = () => {};
     e.classList = { add: (c) => e.cls.add(c), remove: (c) => e.cls.delete(c), toggle: (c, on) => (on ? e.cls.add(c) : e.cls.delete(c)) };
     Object.defineProperty(e, "innerHTML", { get: () => "", set: () => { e.children = []; } });
@@ -450,12 +469,14 @@ section(() => {
   searchEl.value = "";
   vm.createContext(sb);
   vm.runInContext([extractBlock(src, "function renderRow("), extractBlock(src, "function render("), extractBlock(src, "function syncActiveDescendant("), extractBlock(src, "function setActive("), "this.render = render; this.setActive = setActive;"].join(String.fromCharCode(10)), sb);
+  loadPointerHelper(sb);
   sb.render();
   const rows = resultsEl.children;
   check(rows.length === 2 && rows.every((r) => r.attrs.role === "option" && r.id), "result rows are options with an id");
   check(rows[0].attrs["aria-selected"] === "true" && searchEl.attrs["aria-activedescendant"] === rows[0].id, "the first row is selected and referenced by the search field");
   sb.setActive(1);
   check(rows[0].attrs["aria-selected"] === "false" && rows[1].attrs["aria-selected"] === "true" && searchEl.attrs["aria-activedescendant"] === rows[1].id, "moving the highlight updates aria-selected and aria-activedescendant");
+  checkPointer(rows, sb.setActive, "launcher");
   const html = read("launcher.html");
   check(/id="results"[^>]*role="listbox"/.test(html) && /id="search"[^>]*aria-controls="results"/.test(html), "the launcher markup has the listbox and its controlling field");
   check(/searchEl\.setAttribute\("aria-label"/.test(src), "the search field gets an accessible name");
@@ -494,7 +515,8 @@ section(() => {
     e.setAttribute = (k, v) => { e.attrs[k] = String(v); };
     e.removeAttribute = (k) => { delete e.attrs[k]; };
     e.appendChild = (c) => { e.children.push(c); return c; };
-    e.addEventListener = () => {};
+    e.on = {};
+    e.addEventListener = (t, f) => { e.on[t] = f; };
     e.scrollIntoView = () => {};
     const set = new Set();
     e.classList = { add: (c) => set.add(c), remove: (c) => set.delete(c) };
@@ -506,6 +528,7 @@ section(() => {
   const sb = { rowsEl, searchEl, rows: [], active: -1, document: { createElement: mkEl }, activate() {}, iconEl: () => null, actionIcon: () => null };
   vm.createContext(sb);
   vm.runInContext([extractBlock(src, "function setActive("), extractBlock(src, "function addRow("), extractBlock(src, "function addHeader("), extractBlock(src, "function addSeparator("), extractBlock(src, "function renderRows("), "this.renderRows = renderRows; this.setActive = setActive;"].join(String.fromCharCode(10)), sb);
+  loadPointerHelper(sb);
   sb.renderRows([], [{ title: "Favs", entries: [{ id: "p1", label: "One" }, { id: "p2", label: "Two" }] }], "Show", "Quit");
   const opts = rowsEl.children.filter((c) => c.attrs.role === "option");
   check(opts.length === 4 && opts.every((o) => o.id), "tray rows are options with an id");
@@ -513,6 +536,7 @@ section(() => {
   check(opts[0].attrs["aria-selected"] === "true" && searchEl.attrs["aria-activedescendant"] === opts[0].id, "the first row is referenced by the search field");
   sb.setActive(2);
   check(opts[0].attrs["aria-selected"] === "false" && opts[2].attrs["aria-selected"] === "true" && searchEl.attrs["aria-activedescendant"] === opts[2].id, "moving the highlight updates aria-activedescendant");
+  checkPointer(opts, sb.setActive, "tray");
   const html = read("tray.html");
   check(/id="rows"[^>]*role="listbox"/.test(html) && /id="tray-search"[^>]*aria-controls="rows"/.test(html), "the tray markup has the listbox and its controlling field");
   check(/searchEl\.setAttribute\("aria-label"/.test(src), "the tray search field gets an accessible name");

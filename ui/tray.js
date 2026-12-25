@@ -5,7 +5,7 @@
 // from the backend; this file draws rows.
 import { applyFloatTheme } from "./floattheme.js";
 import { APP_NAME } from "./brand.js";
-import { hexToRgb, inkFor, resolveLang } from "./floatShared.js";
+import { hexToRgb, inkFor, onPointerMoved, resolveLang } from "./floatShared.js";
 
 // Frameless window: the title is invisible in the app but shows in the Alt-Tab
 // switcher, so it comes from the brand rather than a hardcoded English word.
@@ -142,7 +142,10 @@ function addRow(id, label, icon, cls) {
   // Keep focus (and the keyboard highlight) inside the window on a mouse click.
   row.addEventListener("mousedown", (e) => e.preventDefault());
   row.addEventListener("click", () => activate(id));
-  row.addEventListener("mouseenter", () => setActive(rows.findIndex((r) => r.el === row)));
+  onPointerMoved(row, () => {
+    const i = rows.findIndex((r) => r.el === row);
+    if (i !== active) setActive(i);
+  });
   rowsEl.appendChild(row);
   rows.push({ id, el: row });
 }

@@ -94,6 +94,20 @@ export function varPreview(text) {
   });
 }
 
+// Selection follows the pointer only when it really moves. A list rebuilt or scrolled under a
+// resting pointer raises mouse events too and must not take the selection from the keyboard.
+// The first event after the window had no focus only notes where the pointer is.
+let pointerAt = null;
+globalThis.window?.addEventListener("blur", () => { pointerAt = null; });
+export function onPointerMoved(el, fn) {
+  el.addEventListener("mousemove", (e) => {
+    const at = `${e.screenX},${e.screenY}`;
+    const moved = pointerAt !== null && pointerAt !== at;
+    pointerAt = at;
+    if (moved) fn();
+  });
+}
+
 // Prompt text with its Markdown marks removed, for one-line previews. Works line by line:
 // fences, rules and table separator rows disappear, heading, quote and list marks lose their
 // prefix, then inline marks go. A lone underscore or a star between spaces is left alone, so
