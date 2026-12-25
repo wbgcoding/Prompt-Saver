@@ -140,6 +140,22 @@ later(async () => {
   check(removed.state.image === "", `picture removed while the new one loads: ${removed.state.image}`);
 });
 
+// Another prompt opened over a running dictation: its phrases would be dropped, so the mic stops.
+later(async () => {
+  const src = extractBlock(readEditor(), "export function openModal(").replace("export ", "");
+  for (const [state, own, want] of [["listening", true, 1], ["arming", true, 1], ["idle", true, 0], ["listening", false, 0]]) {
+    let stopped = 0;
+    const text = {};
+    const sb = run(src, {
+      modal: { text }, voiceState: state, voiceTargetEl: own ? text : {}, stopVoice: () => { stopped++; },
+      bumpModalSession() {}, dropLateVoice() {}, document: {}, modalOpener: null,
+      assignVarsRevealed: () => { throw new Error("enough"); },
+    });
+    try { sb.openModal({ mode: "create" }); } catch (e) { if (e.message !== "enough") throw e; }
+    check(stopped === want, `editor opened with dictation ${state} in ${own ? "its text field" : "another field"}: ${stopped} stop(s)`);
+  }
+});
+
 Promise.all(pending).then(() => {
   problems.forEach((p) => console.error("FAIL " + p));
   console.log(problems.length ? `${problems.length} problem(s)` : "editor late reply check: clean");

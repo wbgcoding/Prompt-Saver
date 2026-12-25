@@ -39,6 +39,8 @@ function tileOnShow(id) {
 export function openModal({ mode, id, name = "", text = "", color = "", image = "", showImage = false, copyImage = false, filePath = "", pdfPage = 0, iconPath = "", caption = "", captionSize = 0, font = "", fontSize = 0, favorite = false, tags = [], notes = "", hotkey = "", hotkeyPaste = "", variants = [], rotateMode = "", rotateAuto = false, secret = false, draftless = false, locked = false, title, targetCell, fromComposer = false }) {
   bumpModalSession();
   dropLateVoice(modal.text);
+  // The new prompt takes over the field, which no longer accepts the running session's phrases.
+  if (voiceState !== "idle" && voiceTargetEl === modal.text) stopVoice();
   modalOpener = document.activeElement;
   assignVarsRevealed(false);
   assignModalState({
