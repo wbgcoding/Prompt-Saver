@@ -327,6 +327,10 @@ export async function startAddVideo(x, y) {
 // A fresh push at the end, never spliced next to the source: undo() pops the last entry, so a
 // mid-array insert would make undo remove the wrong operation.
 function duplicateOverlay(op) {
+  if (op.kind === "video" && extraClipCount() >= EXTRA_CLIPS_MAX) {
+    toast(t("veClipLimit").replace("{n}", String(EXTRA_CLIPS_MAX)));
+    return;
+  }
   const offset = VE.ovDupOffsetPx;
   const dup = { ...op, id: newId() };
   // A duplicate is a brand new op, not a continuation of the original's undo history: copying

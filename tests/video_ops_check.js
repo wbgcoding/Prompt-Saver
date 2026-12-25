@@ -1490,7 +1490,26 @@ async function colorDotKeysCheck() {
   }
 }
 
-cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(() => {
+// Duplicating an inserted video counts against the same limit as picking one.
+async function duplicateLimitCheck() {
+  const toasts = [];
+  const pushed = [];
+  let count = 10;
+  const sb = vm.createContext({
+    VE: { ovDupOffsetPx: 10 }, EXTRA_CLIPS_MAX: 10, extraClipCount: () => count, newId: () => "n", snapRect: (r) => r,
+    t: (k) => `${k} {n}`, toast: (m) => toasts.push(m), pushOp: (op) => pushed.push(op), showPanel() {},
+  });
+  vm.runInContext(extractBlock("duplicateOverlay", "function duplicateOverlay(op) {"), sb);
+  sb.duplicateOverlay({ tool: "overlay", kind: "video", id: "a" });
+  expect("a full project takes no duplicated video", pushed.length === 0 && toasts.join() === "veClipLimit 10", `${pushed.length} ${toasts}`);
+  sb.duplicateOverlay({ tool: "overlay", kind: "image", id: "b" });
+  expect("other overlays can still be duplicated", pushed.length === 1, pushed.length);
+  count = 9;
+  sb.duplicateOverlay({ tool: "overlay", kind: "video", id: "c" });
+  expect("below the limit a video is duplicated", pushed.length === 2, pushed.length);
+}
+
+cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(() => {
 if (problems.length) {
   console.log(`${problems.length} problem(s):`);
   for (const p of problems) console.log(" - " + p);
