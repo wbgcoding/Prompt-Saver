@@ -26,6 +26,20 @@ const check = (label, actual, expected) => {
   if (a !== e) problems.push(`${label}: got ${a}, expected ${e}`);
 };
 
+// The editor modules reach each other through one shared object: a function called there that no
+// module publishes fails only once the editor opens.
+function unpublishedCalls() {
+  const { readdirSync, readFileSync } = require("fs");
+  const dir = require("path").join(__dirname, "..", "ui");
+  const code = readdirSync(dir).filter((f) => /^snipEditor\w*\.js$/.test(f))
+    .map((f) => readFileSync(`${dir}/${f}`, "utf8")).join("\n");
+  const published = new Set([...code.matchAll(/Object\.assign\(ctx, \{([\s\S]*?)\}\);/g)].flatMap((m) => m[1].match(/\w+/g)));
+  for (const m of code.matchAll(/\bctx\.(\w+) = /g)) published.add(m[1]);
+  const called = new Set([...code.matchAll(/\bctx\.(\w+)\(/g)].map((m) => m[1]));
+  return [...called].filter((name) => !published.has(name));
+}
+check("every shared editor function is published", unpublishedCalls(), []);
+
 function sandbox() {
   const sb = {
     SE: { ops: [], redo: [], floor: 0, tool: "rect", cropRect: null, drag: null },

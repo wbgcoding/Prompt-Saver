@@ -490,6 +490,6 @@ export function initSnipPointer(ctx) {
   document.addEventListener("keyup", snipEditKeyup);
 
   Object.assign(ctx, {
-    snipEditFit, snipEditHandKeysBack, snipEditOnPointerDown, snipEditOnPointerMove, snipEditSetZoom, snipEditZoomBy,
+    snipEditFit, snipEditHandKeysBack, snipEditHideMeasure, snipEditOnPointerDown, snipEditOnPointerMove, snipEditSetZoom, snipEditZoomBy,
   });
 }
