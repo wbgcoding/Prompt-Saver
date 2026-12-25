@@ -581,8 +581,14 @@ export function deliverLateVoiceText(payload) {
       deliverVoiceHotkeyText(held.text.slice(0, part.start) + processed + held.text.slice(part.start + part.len));
       return;
     }
-    flushVoiceHotkeyHold();
-    deliverVoiceHotkeyText(processed);
+    // The clipboard holds one text: the late sentence goes out behind what the session already
+    // sent, not over it. Paste and the input field append by themselves.
+    const before = (txt("voiceHotkeyTarget") || "clipboard") === "clipboard" ? prev.sent || "" : "";
+    if (before && held) {
+      clearTimeout(held.timer);
+      voiceHotkeyHold = null;
+    } else flushVoiceHotkeyHold();
+    deliverVoiceHotkeyText(before + voiceJoiner(before) + processed);
     return;
   }
   const el = prev.el;
@@ -1153,6 +1159,7 @@ export function bindDictation() {
     const hadPartial = wasHotkey && voiceInterim !== null;
     endVoiceUi();
     if (wasHotkey) {
+      if (voicePrev) voicePrev.sent = finalText;
       if (hadPartial) holdVoiceHotkeyText(finalText);
       else deliverVoiceHotkeyText(finalText);
     }
