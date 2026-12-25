@@ -69,6 +69,34 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Tidier layout**: times in the copy history, buttons in the settings and the name field of a view line up, and the welcome hints no longer break their buttons.
 - **Deleting a prompt in another window** no longer overwrites the clipboard while a chain is open.
 - **French**: file sizes use one unit everywhere (Ko, Mo, Go).
+- **Recording and screenshot manager**: Delete always takes the file you just ticked, a range starts at the file you clicked last, "Undo" also works right after the list reloaded or the section changed, and the filter fields show their arrow again.
+- **Updates**: a withdrawn version is no longer offered from leftover notes, and an update you skipped is really remembered or the app says that it could not save it.
+- **Camera recording** keeps its picture and records without sound when the microphone cannot be opened, names a camera another program is using, and closes the "opening" notice.
+- **Screen recording**: choosing a new target cancels a running countdown, the reason a recording stopped early stays on screen, and closing the result while it is being saved no longer throws it away.
+- **Screenshot editor**: the eyedropper takes the pixel you click when zoomed in, a very small crop exports exactly as shown, lines copied at the edge keep their length and direction, Shift and mouse wheel zooms the right way, and canceled drags and text edits leave nothing behind.
+- **Color picker** shows the same HSL hue as it copies, and a typed color code counts when you click beside the picker.
+- **Video editor** asks about unsaved changes only when something changed, and stays open with a message when your editing state cannot be saved.
+- **Video editor**: a recording opened while the editor starts is shown, inserted videos keep their place after cuts and speed changes, and duplicating keeps to the limit of ten videos.
+- **Video editor**: the size estimate follows format and quality, very large scaling keeps the proportions, number fields show the value in use, and a dot in the export name no longer cuts it off.
+- **Video editor**: arrow keys and Delete leave the video alone while a color palette is open, hidden overlays cannot be grabbed in the original view, and the waveform, blur preview and timeline zoom stay in step with the recording.
+- **Exporting several recordings**: an export that has started finishes even when you open the next one.
+- **Confidential prompts**: pictures and captions in the grid, the library, floating buttons and floating folders are hidden as soon as the vault locks again.
+- **Floating buttons and folders**: captions keep their size after a restart and stay readable above a picture, the menu of a small folder stays inside its window, Escape cancels dragging something out, and a copy that fails says why.
+- **Prompt editor**: a new tile picture is saved even when you save at once, a late clipboard text no longer replaces an editor you opened meanwhile, and a recovered draft stays until you restore or discard it.
+- **Comparing prompts** shows when each was edited, compares with what the editor holds at that moment, and takes an attached file along.
+- **Voice input**: the copied text includes a last sentence that arrives late, opening another prompt stops the recording, and its dialogs appear in front of the editor.
+- **Voice commands** work with Turkish capital letters and between Chinese and Japanese characters.
+- **Keyboard shortcuts** show the characters of your keyboard layout, and accent keys and a plus on a number key can be used.
+- **Text preview** keeps single asterisks, underscores and lines starting with dashes as text, and code blocks may have a title or line numbers.
+- **Tags**: adding a tag to several prompts keeps the spelling you already use, extra commas are skipped, a slow click on a suggestion counts, and undoing a merge brings the archive mark back.
+- **Library and grid**: a star set while a picture is measured stays, a new prompt appears when you switch the view while it loads, a jump from the statistics finds every prompt, and dragging a picture out no longer counts as a click.
+- **Search**: Ctrl+K stays closed behind the screenshot editor and the shortcut list, the list closes after you pick a pinned search, and the help search finds only visible words.
+- **Settings**: a jump to a setting opens its group, resetting a group covers every change, values and switches show at once what is saved, and saved colors return to their defaults with the rest.
+- **Folder sync**: the settings say so when the folder does not accept a restored library, for example because it is full.
+- **Backups** made in the same second both show their date.
+- **Without animations** the "Copied" message, the hint for a blocked second click and the mark on a setting you jumped to show as well.
+- **Windows high contrast** shows the selected tab, tool, size, picture choice and media type, the daily chart and all color samples.
+- **Tooltips switched off** also hides the plain hints of Windows, and notices that arrive while the window is hidden wait until you see it.
 
 <!-- release-notes:end -->
 
