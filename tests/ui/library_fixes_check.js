@@ -266,8 +266,37 @@ async function checkMeasureKeepsRow() {
   check(sandbox.prompts[0] === row && row.media_width === 640, "the measured size lands in the entry the list shows");
 }
 
+// ---- Undoing a merge of the archive tag makes it the archive again
+async function checkMergeUndoKeepsArchive() {
+  const run = async (from, tagged) => {
+    const calls = [];
+    let undo = null;
+    const sandbox = {
+      prompts: tagged ? [{ id: "a", tags: [from] }] : [], settings: { ui_texts: { archiveTag: "Archive" } },
+      tagKey: (s) => String(s).trim().toLowerCase(), txt: (k) => sandbox.settings.ui_texts[k] || "",
+      assignSettings: (s) => { sandbox.settings = s; }, errToast() {}, t: (k) => k, undoToast: (_, f) => { undo = f; },
+      invoke: async (cmd, a) => {
+        calls.push(cmd === "set_ui_text" ? `${cmd} ${a.key}=${a.value}` : `${cmd} ${a.action || ""}`.trim());
+        return { ui_texts: { archiveTag: "Other" } };
+      },
+    };
+    vm.createContext(sandbox);
+    vm.runInContext(`${fn("tags.js", "export async function mergeTagWithUndo(")}\n${fn("tags.js", "export async function undoTagMerge(")}\nthis.merge = mergeTagWithUndo;`, sandbox);
+    await sandbox.merge(from, "Other", async () => {});
+    await undo();
+    return calls.join();
+  };
+  const archive = await run("archive", true);
+  check(archive === "rename_tag,set_ui_text archiveTag=Archive,batch_prompts tag-add,batch_prompts tag-remove", `the archive tag comes back first (got ${archive})`);
+  const unused = await run("archive", false);
+  check(unused === "rename_tag,set_ui_text archiveTag=Archive", `also without a tagged prompt (got ${unused})`);
+  const other = await run("home", true);
+  check(!other.includes("set_ui_text"), `another tag leaves the archive alone (got ${other})`);
+}
+
 async function main() {
   await checkGridSelectionPruned();
+  await checkMergeUndoKeepsArchive();
   await checkMeasureKeepsRow();
   await checkBatchTagSpelling();
   await checkDeletedLeavesSelection();
