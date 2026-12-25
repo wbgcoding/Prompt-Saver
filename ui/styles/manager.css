@@ -74,14 +74,14 @@ body.mm-body {
 /* The two short of room first keep their full text; the search field gives way instead. */
 .mm-field:has(#mm-sort), #mm-f-format { flex-shrink: 0; }
 .mm-field select {
-  padding: 5px 8px;
+  padding: 5px 28px 5px 8px;
   border: 1px solid var(--control-border);
   border-radius: 8px;
-  background: var(--surface);
+  background-color: var(--surface); /* the shorthand would drop the arrow */
   color: var(--fg);
   font: inherit;
   font-size: 0.85714286rem;
-  max-width: 8rem;
+  max-width: 9.5rem;
   min-width: 0;
 }
 /* Narrow window: the search field and the refresh button take the first row, the labelled

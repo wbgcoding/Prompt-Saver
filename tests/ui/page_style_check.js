@@ -119,6 +119,14 @@ const groups = {
       check(await p.css(".tile", "animation-name") === "tile-cooldown-shake", "with animations the tile shakes");
     },
   },
+  manager_filters: {
+    page: "manager.html",
+    html: '<label class="mm-field"><select id="mm-sort"><option>Newest first</option></select></label>',
+    async run(p) {
+      check(await p.css("#mm-sort", "background-image") !== "none", "the sort field shows its arrow");
+      check(parseFloat(await p.css("#mm-sort", "padding-right")) >= 26, "the text of the sort field ends before the arrow");
+    },
+  },
 };
 
 // A colour or size taken from a name nobody defines drops the whole declaration.
