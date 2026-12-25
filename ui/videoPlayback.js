@@ -112,6 +112,9 @@ export function togglePlay() {
   updatePlayButton();
 }
 
+// A seek draws the overlays before the target frame is decoded; the pixelate preview samples the
+// frame itself and needs a second pass.
+videoEl.addEventListener("seeked", () => renderOverlayLive(videoBox()));
 videoEl.addEventListener("play", updatePlayButton);
 videoEl.addEventListener("pause", updatePlayButton);
 

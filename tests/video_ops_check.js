@@ -1623,7 +1623,21 @@ async function reprobeCheck() {
   expect("reprobe: key data, strip and waves follow", sb.VE.keySidecar && log.includes("strip") && log.includes("waves"), JSON.stringify(log));
 }
 
-cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(clipAnchorCheck).then(fieldRefreshCheck).then(scaleCapCheck).then(extensionSwapCheck).then(reprobeCheck).then(() => {
+// The frame of a seek arrives late: the pixelate preview samples it again once it is there.
+async function seekedRedrawCheck() {
+  const handlers = {};
+  const drawn = [];
+  const sb = vm.createContext({
+    videoEl: { addEventListener: (name, fn) => { handlers[name] = fn; } },
+    videoBox: () => "box", renderOverlayLive: (vb) => drawn.push(vb),
+  });
+  const line = src.split("\n").find((l) => l.startsWith('videoEl.addEventListener("seeked"'));
+  if (line) vm.runInContext(line, sb);
+  if (handlers.seeked) handlers.seeked();
+  expect("seeked: the overlays are drawn again from the new frame", drawn.join() === "box", drawn.join());
+}
+
+cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(clipAnchorCheck).then(fieldRefreshCheck).then(scaleCapCheck).then(extensionSwapCheck).then(reprobeCheck).then(seekedRedrawCheck).then(() => {
 if (problems.length) {
   console.log(`${problems.length} problem(s):`);
   for (const p of problems) console.log(" - " + p);
