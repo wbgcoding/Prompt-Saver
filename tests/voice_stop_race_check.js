@@ -67,12 +67,14 @@ function ramToast(code) {
   return { toasts, errs };
 }
 
+const finished = require("./finish_guard.js")();
 (async () => {
   check("ram code with GB names the GB it carries", ramToast("voice-whisper-ram:6"), { toasts: ["needs 6 GB"], errs: [] });
   check("ram code without GB falls back to the chosen model", ramToast("voice-whisper-ram"), { toasts: ["needs 5 GB"], errs: [] });
   await scenario("stop while arming", false);
   await scenario("stop after the first partial", true);
   for (const p of problems) console.log("FAIL", p);
+  finished();
   console.log(problems.length ? `${problems.length} problem(s)` : "PASS");
   process.exit(problems.length ? 1 : 0);
 })();
