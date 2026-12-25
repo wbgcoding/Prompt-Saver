@@ -1749,7 +1749,21 @@ async function zoomRangeCheck() {
   expect("zoom without a duration keeps its plain limits", sb.VE.zoom === 600, String(sb.VE.zoom));
 }
 
-cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(clipAnchorCheck).then(fieldRefreshCheck).then(scaleCapCheck).then(extensionSwapCheck).then(reprobeCheck).then(seekedRedrawCheck).then(nudgeEdgeCheck).then(originalViewCheck).then(rectButtonCheck).then(languageRefreshCheck).then(zoomRangeCheck).then(() => {
+// The waveform of the previous recording is wiped on a switch: a silent source never draws over it.
+async function waveResetCheck() {
+  const drawn = [];
+  const el = () => ({ classList: { add() {} }, textContent: "" });
+  const sb = vm.createContext({
+    VE: { peaks: { 0: { values: [1] }, 1: { values: [1] } }, audio: {} }, $: el, dismissConfirm() {},
+    veOriginalToggle: { reset() {} }, updateNudgeHint() {}, clearLiveOverlays() {}, syncAudioButtons() {}, showPanel() {},
+    applyPreviewTransform() {}, drawWave: (track) => drawn.push(`${track}:${sb.VE.peaks[track] ? "old" : "empty"}`),
+  });
+  vm.runInContext(extractBlock("resetForNewSource", "function resetForNewSource() {"), sb);
+  sb.resetForNewSource();
+  expect("new source: both waveforms are cleared", drawn.join() === "0:empty,1:empty", drawn.join());
+}
+
+cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(clipAnchorCheck).then(fieldRefreshCheck).then(scaleCapCheck).then(extensionSwapCheck).then(reprobeCheck).then(seekedRedrawCheck).then(nudgeEdgeCheck).then(originalViewCheck).then(rectButtonCheck).then(languageRefreshCheck).then(zoomRangeCheck).then(waveResetCheck).then(() => {
 if (problems.length) {
   console.log(`${problems.length} problem(s):`);
   for (const p of problems) console.log(" - " + p);

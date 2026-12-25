@@ -33,6 +33,9 @@ export function resetForNewSource() {
   VE.strip = [];
   VE.stripCount = 0;
   VE.peaks = { 0: null, 1: null };
+  // With no data this only wipes the canvas; a silent source would otherwise keep the old curve.
+  drawWave(0);
+  drawWave(1);
   VE.playhead = 0;
   VE.dirty = false;
   // The saved default scale applies to every source, not only the first one the window loads.
