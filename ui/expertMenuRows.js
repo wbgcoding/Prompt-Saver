@@ -443,7 +443,7 @@ export function selectRow(key) {
     if (num.value === "") return; // blur shows the stored value again
     // A typed 0 means the 0 preset ("forever") where there is one, never the smallest number.
     const typed = Math.round(Number(num.value)); // the backend stores whole numbers only
-    const zero = typed === 0 && cfg.options.includes(0);
+    const zero = Number(num.value) === 0 && cfg.options.includes(0);
     const v = zero ? 0 : Math.max(SELECT_CUSTOM_MIN, Math.min(SELECT_CUSTOM_MAX, typed));
     num.value = v;
     setUnit(v);

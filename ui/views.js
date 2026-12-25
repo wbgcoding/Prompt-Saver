@@ -225,6 +225,7 @@ async function armVaultRelock() {
 let renderGridSeq = 0;
 let renderGridNewest = Promise.resolve();
 let renderGridFetches = 0; // still under way
+let renderGridOwed = false; // a fetch was cut short and no later one has brought its prompts yet
 // skipFetch: caller already updated the local state (drag/hide hot path).
 export async function renderGrid(skipFetch = false) {
   hideTileTip(); // the hovered tile may be replaced by this render
@@ -233,6 +234,7 @@ export async function renderGrid(skipFetch = false) {
     const fetched = (async () => {
       const s = await invoke("get_state");
       if (gen !== renderGridSeq) return;
+      renderGridOwed = false;
       assignPrompts(s.prompts);
       assignSettings(s.settings);
       await updateExamplesBanner(); // re-evaluate on every real fetch, not just at startup
@@ -442,16 +444,21 @@ export async function switchToView(id) {
   // view back over the settings set_active_view returns. What it was bringing is fetched again,
   // and until then the new settings stay out: laid out with the old prompts they would drop the
   // cell of a prompt that is not known here yet.
-  const refetch = renderGridFetches > 0;
-  renderGridSeq++;
+  const cutFetches = () => {
+    if (renderGridFetches > 0) renderGridOwed = true;
+    renderGridSeq++;
+  };
+  cutFetches();
   try {
     const next = await invoke("set_active_view", { id });
-    if (!refetch) assignSettings(next);
+    cutFetches(); // one may have started meanwhile
+    if (!renderGridOwed) assignSettings(next);
   } catch (err) {
     errToast(err);
-    if (refetch) await renderGrid();
+    if (renderGridOwed) await renderGrid();
     return;
   }
+  const refetch = renderGridOwed;
   if (gridSelected.size) clearGridSelection(); // a selection belongs to what's on screen
   // Without a fetch cut short the prompts are unchanged and the settings already fresh.
   await pushContent(gridEl, Math.sign(steps), () => renderGrid(!refetch), { also: [$("grid-empty")] });

@@ -317,6 +317,7 @@ async function checkSwitchKeepsFetch() {
   const start = src.indexOf("let renderGridSeq = 0;");
   const code = src.slice(start, src.indexOf("  armVaultRelock();", start)) + "  drawn.push(prompts.length + settings.active_view);\n}\n" + fn("views.js", "export async function switchToView(");
   const open = [];
+  let gate; // holds set_active_view back
   const store = { prompts: ["old"], settings: { active_view: "v1" } };
   const sandbox = {
     drawn: [], prompts: store.prompts, settings: store.settings, gridEl: {}, gridSelected: new Set(), $: () => null,
@@ -324,7 +325,7 @@ async function checkSwitchKeepsFetch() {
     viewOrder: () => [{ id: "v1" }, { id: "v2" }], pushContent: (page, dir, change) => change(),
     assignPrompts: (v) => { sandbox.prompts = v; }, assignSettings: (v) => { sandbox.settings = v; },
     invoke: async (cmd, a) => {
-      if (cmd === "set_active_view") { store.settings = { active_view: a.id }; return store.settings; }
+      if (cmd === "set_active_view") { await gate; store.settings = { active_view: a.id }; return store.settings; }
       return new Promise((done) => open.push(() => done({ ...store })));
     },
   };
@@ -342,6 +343,24 @@ async function checkSwitchKeepsFetch() {
   sandbox.drawn.length = 0;
   await sandbox.go("v1");
   check(!open.length && sandbox.drawn.join() === "2v1", `a switch with nothing under way fetches nothing (${sandbox.drawn})`);
+  // The fetch cut short by a first switch is still owed when a second one follows at once.
+  sandbox.drawn.length = 0;
+  store.prompts = ["old", "new", "newest"];
+  const cut = sandbox.render();
+  let release;
+  gate = new Promise((done) => { release = done; });
+  const quick = sandbox.go("v2");
+  await settle();
+  open.shift()();
+  await settle();
+  sandbox.drawn.length = 0; // the cut render drew the old state, prompts and view alike
+  const last = sandbox.go("v1");
+  release();
+  await settle();
+  while (open.length) { open.shift()(); await settle(); }
+  await Promise.all([cut, quick, last]);
+  check(!sandbox.drawn.some((d) => d.startsWith("2")), `a second switch does not lay out the old prompts either (${sandbox.drawn})`);
+  check(sandbox.prompts.length === 3 && sandbox.settings.active_view === "v1", `the last switch wins with the new prompts (${sandbox.prompts}, ${sandbox.settings.active_view})`);
 }
 
 const finished = require("../finish_guard.js")();

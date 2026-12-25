@@ -85,6 +85,9 @@ section(() => {
     num.value = "0"; num.h.change();
     await new Promise((r) => setTimeout(r, 20));
     check(kept.ui_values.keepDays === 0, "a typed 0 keeps the 0 choice instead of one day");
+    num.value = "0.4"; num.h.change();
+    await new Promise((r) => setTimeout(r, 20));
+    check(kept.ui_values.keepDays === 1, "a small decimal becomes the smallest number, not the 0 choice, got " + kept.ui_values.keepDays);
     num.value = "45"; num.h.change();
     await new Promise((r) => setTimeout(r, 20));
     check(kept.ui_values.keepDays === 45 && writes.at(-1) === 45, "a typed number is stored");
