@@ -89,7 +89,6 @@ async function refreshExtraSourceAvailability(myGen) {
 async function checkEditState(path, myGen) {
   VE.editStateSize = 0;
   VE.editStateMtime = 0;
-  if (!VE.editStateKeepOn) return;
   let stat;
   try {
     stat = await invoke("stat_file", { path });
@@ -101,6 +100,8 @@ async function checkEditState(path, myGen) {
   const [size, mtime] = stat;
   VE.editStateSize = size;
   VE.editStateMtime = mtime;
+  // Recorded above even with the switch off: it can be turned on while the editor is open.
+  if (!VE.editStateKeepOn) return;
   let saved;
   try {
     saved = await invoke("load_edit_state", { kind: "video", target: path, size, mtime });

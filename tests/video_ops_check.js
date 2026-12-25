@@ -1309,7 +1309,27 @@ async function bootRaceCheck() {
   expect("a recording opened while the texts load is not labelled missing", late.msg === "", JSON.stringify(late));
 }
 
-cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(() => {
+// The file stamp a draft is filed under is read on every load, also with "keep the editing state"
+// off: switched on while the editor is open, the next save has to reach the store.
+async function lateKeepCheck() {
+  const calls = [];
+  const sb = vm.createContext({
+    VE: { editStateKeepOn: false, src: "a.mp4", loadGen: 1, ops: [], baseOps: [], dirty: false, editStateSize: 0, editStateMtime: 0 },
+    invoke: async (cmd, args) => { calls.push([cmd, args]); return cmd === "stat_file" ? [5, 6] : null; },
+  });
+  vm.runInContext([
+    "async " + extractBlock("checkEditState", "function checkEditState(path, myGen) {"),
+    extractBlock("saveEditStateNow", "async function saveEditStateNow() {"),
+  ].join("\n"), sb);
+  await vm.runInContext("checkEditState('a.mp4', 1)", sb);
+  expect("with keep off no stored draft is read", !calls.some(([cmd]) => cmd === "load_edit_state"), calls.map(([cmd]) => cmd).join());
+  Object.assign(sb.VE, { editStateKeepOn: true, dirty: true, ops: [{ tool: "trim", startMs: 0, endMs: 900 }] });
+  await vm.runInContext("saveEditStateNow()", sb);
+  const save = calls.find(([cmd]) => cmd === "save_edit_state");
+  expect("keep switched on after the load still saves the draft", !!save && save[1].size === 5 && save[1].mtime === 6, calls.map(([cmd]) => cmd).join());
+}
+
+cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(() => {
 if (problems.length) {
   console.log(`${problems.length} problem(s):`);
   for (const p of problems) console.log(" - " + p);
