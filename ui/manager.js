@@ -746,12 +746,13 @@ async function restoreNames(names, announce) {
   names = names.filter((n) => !restoring.has(n));
   if (!names.length) return;
   for (const n of names) restoring.add(n);
+  const asked = kind; // the user may switch the section while the files come back
   try {
     let ok = 0;
     for (const name of names) {
-      try { if (await invoke("media_restore", { kind, name })) ok++; } catch (_) { /* counted below */ }
+      try { if (await invoke("media_restore", { kind: asked, name })) ok++; } catch (_) { /* counted below */ }
     }
-    await loadList({ keepSelection: true });
+    if (asked === kind) await loadList({ keepSelection: true });
     if (ok < names.length) toast(t("mmRestoreFailed"));
     else if (announce) toast(t("mmRestored"));
   } finally {

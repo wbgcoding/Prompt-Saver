@@ -188,6 +188,17 @@ const msgs = (sb) => sb.toasts.map((x) => x.msg);
     check("a new section starts without an anchor", /anchorName = ""/.test(extractBlock("function setKind(")), true);
   }
 
+  // Switching the section while files come back finishes the restore for the section it began in.
+  {
+    let listed = 0;
+    const sb = makeSandbox(async (cmd, args, box) => { vm.runInContext('kind = "screenshots";', box); return args.kind === "video"; });
+    sb.loadList = async () => { listed++; };
+    await sb.restoreNames(["a", "b"], true);
+    check("restore keeps its section", sb.calls.map((c) => [c[1].kind, c[1].name]), [["video", "a"], ["video", "b"]]);
+    check("restore leaves the other section's list alone", listed, 0);
+    check("restore across a switch reports no failure", msgs(sb).includes("mmRestoreFailed"), false);
+  }
+
   for (const p of problems) console.log("FAIL", p);
   console.log(problems.length ? `${problems.length} problem(s)` : "PASS");
   process.exit(problems.length ? 1 : 0);
