@@ -418,7 +418,8 @@ function buildTile(f) {
   box.setAttribute("aria-label", f.name);
   check.appendChild(box);
   check.addEventListener("click", (e) => e.stopPropagation());
-  box.addEventListener("change", () => { toggleSelected(f.name, box.checked); });
+  // The label keeps its click from the grid, so the box picks its file here.
+  box.addEventListener("change", () => { markFocus(f.name); toggleSelected(f.name, box.checked); });
   thumb.appendChild(check);
 
   const name = document.createElement("div");
@@ -572,9 +573,14 @@ function clearSelection() {
   paintSelection();
 }
 
-function setFocus(name, scroll = true) {
+// Makes a file the current one without moving the keyboard focus.
+function markFocus(name) {
   focusName = name;
   for (const tile of $("mm-grid").children) tile.tabIndex = tile.dataset.name === name ? 0 : -1;
+}
+
+function setFocus(name, scroll = true) {
+  markFocus(name);
   const tile = tileOf(name);
   if (tile) {
     tile.focus({ preventScroll: !scroll });

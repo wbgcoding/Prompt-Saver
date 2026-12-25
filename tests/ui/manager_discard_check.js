@@ -146,6 +146,24 @@ const msgs = (sb) => sb.toasts.map((x) => x.msg);
     check("built-in theme keeps its own shades", [props.has("--accent-strong"), props.has("--accent-text")], [false, false]);
   }
 
+  // Ticking a box picks that file, so Delete, Space and Enter act on it once the tick is gone.
+  {
+    const tiles = ["a", "b"].map((name) => ({ dataset: { name }, tabIndex: name === "a" ? 0 : -1 }));
+    const box = { checked: false, addEventListener(type, fn) { this[type] = fn; } };
+    const sb = { box, tiles, $: () => ({ children: tiles }) };
+    vm.createContext(sb);
+    vm.runInContext(`const view = [{ name: "a" }, { name: "b" }], selected = new Set(), f = view[1];
+      let focusName = "a";
+      const toggleSelected = (name, on) => { if (on) selected.add(name); else selected.delete(name); };
+      ${src.includes("function markFocus(") ? extractBlock("function markFocus(") : ""}
+      ${extractBlock("function currentTargets() {")}
+      ${extractBlock('box.addEventListener("change", () => {')});`, sb);
+    box.checked = true; box.change();
+    box.checked = false; box.change();
+    check("a ticked and unticked file is the one Delete takes", sb.currentTargets(), ["b"]);
+    check("it is the tab stop too", tiles.map((x) => x.tabIndex), [-1, 0]);
+  }
+
   for (const p of problems) console.log("FAIL", p);
   console.log(problems.length ? `${problems.length} problem(s)` : "PASS");
   process.exit(problems.length ? 1 : 0);
