@@ -123,6 +123,11 @@ async function main() {
   check("ja paren command before a kanji", ja("かっこ注意かっことじ"), "(注意)");
   check("zh comma inside a sentence", applyVoiceCommands("你好逗号再见句号", { punct: true, autoCaps: false, lang: "zh" }), "你好,再见.");
 
+  const tr = (text, extra) => applyVoiceCommands(text, { punct: true, autoCaps: true, lang: "tr", ...extra });
+  check("tr whisper: a capital dotted I is a command", tr("İki nokta.", { engine: "whisper" }), ":");
+  check("tr: a capital dotted I is a command", tr("İki nokta"), ":");
+  check("tr: a sentence starts with a dotted capital I", tr("geldi nokta iyi"), "geldi. İyi");
+
   // Per-language command-key parity: every language must define the same
   // concepts (punctuation + function words + the literal escape word) as DE --
   // same parity discipline as tests/i18n_check.js, just for this file's own
