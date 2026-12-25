@@ -173,6 +173,15 @@ function checkModelDialogs() {
   overEditor("ocr-langs-modal");
 }
 
+// The voice menu and the compare view open out of the edit dialog over the screenshot editor.
+function checkEditorExtras() {
+  overEditor("compare-modal");
+  const css = read("styles/main-composer.css");
+  const layer = Number(/\.ctx\.voice-pop \{[^}]*z-index: (\d+)/.exec(css)[1]);
+  // Level with the raised edit dialog (appended last, so on top), below the question at 95.
+  check(layer === 94, `the voice menu lies above the raised edit dialog and below a question (got ${layer})`);
+}
+
 async function checkStatsFocus() {
   const src = read("management.js");
   const helper = src.includes("function refocusRedrawn(") ? extractBlock(src, "function refocusRedrawn(") : "";
@@ -208,7 +217,7 @@ function checkRecordingOverEditor() {
 }
 
 (async () => {
-  for (const fn of [checkJobRows, checkSearchCase, checkLibraryCloses, checkCompareAsks, checkCompareDates, checkCompareTakesFile, checkStatsJump, checkVoiceGear, checkModelDialogs, checkStatsFocus, checkRecordingOverEditor]) {
+  for (const fn of [checkJobRows, checkSearchCase, checkLibraryCloses, checkCompareAsks, checkCompareDates, checkCompareTakesFile, checkStatsJump, checkVoiceGear, checkModelDialogs, checkEditorExtras, checkStatsFocus, checkRecordingOverEditor]) {
     try { await fn(); } catch (e) { problems.push(`${fn.name}: ${e.message}`); }
   }
   if (problems.length) {

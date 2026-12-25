@@ -234,7 +234,7 @@ body:has(#snip-edit:not(.hidden)) #confirm-modal.overlay { z-index: 95; }
 #confirm-modal .modal-narrow:has(#confirm-alt:not(.hidden)) .confirm-msg { contain: inline-size; }
 /* The editor's "Recognize text" answers in the OCR dialogs (and their "new button"
    follow-up) over the still-open editor; a recording that ends meanwhile shows its result there too. */
-body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal, #rec-modal, #whisper-models-modal).overlay { z-index: 94; }
+body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal, #rec-modal, #whisper-models-modal, #compare-modal).overlay { z-index: 94; }
 .modal {
   width: min(37.1428571rem, 92vw);
   max-height: var(--modal-max-vh, 88vh);
@@ -568,7 +568,7 @@ body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal, #rec
 }
 .pin-toggle.active:hover { color: var(--accent-fg); background: var(--accent-strong); filter: brightness(0.92); }
 /* Quick voice settings: the right-click menu of the microphone buttons. */
-.ctx.voice-pop { width: 22.8571429rem; max-width: calc(100vw - 12px); padding: 10px 12px; gap: 8px; z-index: 90; }
+.ctx.voice-pop { width: 22.8571429rem; max-width: calc(100vw - 12px); padding: 10px 12px; gap: 8px; z-index: 94; }
 .voice-pop-title { font-weight: 600; font-size: 0.92857143rem; }
 .voice-pop-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -4px -6px 0 0; }
 .voice-pop-gear { padding: 4px; flex: 0 0 auto; }
