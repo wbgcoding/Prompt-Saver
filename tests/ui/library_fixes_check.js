@@ -235,8 +235,30 @@ async function checkDupCheckNamesAdded() {
   check(/if \(saved && wasCreate\) maybeDupImportToast\(1\);/.test(read("editorSession.js")), "a create asks about the one new prompt");
 }
 
+// ---- A tag typed in another case is the tag the library already has, for the batch and its undo
+async function checkBatchTagSpelling() {
+  const sent = [];
+  let undo = null;
+  const sandbox = {
+    prompts: [{ id: "a", tags: ["Work"] }, { id: "b", tags: [] }], t: (k) => k, answer: "work",
+    confirmDialog: async () => sandbox.answer, undoToast: (_, f) => { undo = f; }, restoreBatchTag: (action, ids, tag) => sent.push(`undo ${tag}`),
+    tagKey: (s) => String(s).trim().toLowerCase(), allTags: () => ["Work"],
+  };
+  vm.createContext(sandbox);
+  const batch = read("libraryBatch.js");
+  const known = batch.includes("function knownTag(") ? fn("libraryBatch.js", "function knownTag(") : "";
+  vm.runInContext(`${known}\n${fn("libraryBatch.js", "export async function batchTagAdd(")}\n${fn("libraryBatch.js", "export async function batchTagRemove(")}\nthis.add = batchTagAdd; this.drop = batchTagRemove;`, sandbox);
+  const run = async (action, extra) => { sent.push(`${action} ${extra.tag}`); return true; };
+  await sandbox.drop(["a"], run); undo();
+  await sandbox.add(["b"], run); undo();
+  sandbox.answer = " new one ";
+  await sandbox.add(["b"], run);
+  check(sent.join() === "tag-remove Work,undo Work,tag-add Work,undo Work,tag-add new one", `the known spelling is used throughout (got ${sent})`);
+}
+
 async function main() {
   await checkGridSelectionPruned();
+  await checkBatchTagSpelling();
   await checkDeletedLeavesSelection();
   await checkBatchKeepsPlace();
   await checkBatchDeletePartialSearch();
