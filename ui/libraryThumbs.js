@@ -173,7 +173,8 @@ async function measureOne({ p, rerender }) {
     if (!updated) return null;
     const idx = prompts.findIndex((x) => x.id === p.id);
     if (idx === -1) return null;
-    prompts[idx] = { ...prompts[idx], ...updated };
+    // Into the same object: the open list holds it too, and a star set meanwhile must stay.
+    Object.assign(prompts[idx], updated);
     return rerender;
   } catch (err) {
     if (String(err) === "ffmpeg-missing" && !backfillOfferedFfmpeg) {

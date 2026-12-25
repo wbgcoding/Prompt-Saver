@@ -95,6 +95,8 @@ export function attachGridPicker(input, apply) {
     "wheel",
     (e) => {
       e.preventDefault();
+      // Closing and applying hang on blur, so the box needs the focus.
+      if (document.activeElement !== input) input.focus();
       if (popInput !== input) open(); // before the step, so Escape undoes it too
       input.value = clampGrid(Number(input.value) + (e.deltaY > 0 ? 1 : -1), 1);
       renderNumPop();
@@ -220,6 +222,7 @@ async function armVaultRelock() {
 // is dropped (the newer fetch carries the newer state) and that render waits for it instead.
 let renderGridSeq = 0;
 let renderGridNewest = Promise.resolve();
+let renderGridFetches = 0; // still under way
 // skipFetch: caller already updated the local state (drag/hide hot path).
 export async function renderGrid(skipFetch = false) {
   hideTileTip(); // the hovered tile may be replaced by this render
@@ -233,6 +236,8 @@ export async function renderGrid(skipFetch = false) {
       await updateExamplesBanner(); // re-evaluate on every real fetch, not just at startup
     })();
     renderGridNewest = fetched;
+    renderGridFetches++;
+    fetched.catch(() => {}).finally(() => { renderGridFetches--; });
     try {
       await fetched;
       if (gen !== renderGridSeq) await renderGridNewest.catch(() => {});
@@ -432,17 +437,22 @@ export async function switchToView(id) {
   const order = viewOrder().map((v) => v.id);
   const steps = order.indexOf(id) - order.indexOf(settings.active_view);
   // A get_state answer still on its way predates this switch: it must not put the old active
-  // view back over the settings set_active_view returns.
+  // view back over the settings set_active_view returns. What it was bringing is fetched again,
+  // and until then the new settings stay out: laid out with the old prompts they would drop the
+  // cell of a prompt that is not known here yet.
+  const refetch = renderGridFetches > 0;
   renderGridSeq++;
   try {
-    assignSettings(await invoke("set_active_view", { id }));
+    const next = await invoke("set_active_view", { id });
+    if (!refetch) assignSettings(next);
   } catch (err) {
     errToast(err);
+    if (refetch) await renderGrid();
     return;
   }
   if (gridSelected.size) clearGridSelection(); // a selection belongs to what's on screen
-  // Prompts unchanged, settings already fresh.
-  await pushContent(gridEl, Math.sign(steps), () => renderGrid(true), { also: [$("grid-empty")] });
+  // Without a fetch cut short the prompts are unchanged and the settings already fresh.
+  await pushContent(gridEl, Math.sign(steps), () => renderGrid(!refetch), { also: [$("grid-empty")] });
 }
 
 export function viewTabEl(v) {

@@ -151,9 +151,15 @@ async function checkBatchDeletePartialSearch() {
 // ---- The grid size box: Escape puts the value back, a value typed afterwards still applies
 function checkGridPickerEscape() {
   const on = {};
-  const input = { value: "4", addEventListener: (type, f) => { on[type] = f; }, blur: () => on.blur() };
+  const doc = { activeElement: null };
+  const input = {
+    value: "4", addEventListener: (type, f) => { on[type] = f; },
+    focus() { doc.activeElement = input; on.focus(); },
+    blur() { doc.activeElement = null; on.blur(); },
+  };
   const applied = [];
   const sandbox = {
+    document: doc,
     popInput: null, popApply: null,
     renderNumPop() {}, placePopover() {}, clampGrid: (v) => Math.max(1, v),
     numPop: { classList: classList() },
@@ -166,11 +172,11 @@ function checkGridPickerEscape() {
   const wheel = () => on.wheel({ preventDefault() {}, deltaY: 1 });
   const key = (k) => on.keydown({ key: k });
 
-  on.focus();
+  input.focus();
   wheel(); wheel();
   key("Escape");
   check(input.value === "4" && !applied.length, `Escape puts the value of before back (box ${input.value}, applied ${applied})`);
-  on.blur();
+  input.blur();
   check(!applied.length, "leaving the box after Escape applies nothing");
 
   input.value = "3"; on.input();
@@ -187,6 +193,17 @@ function checkGridPickerEscape() {
   wheel();
   key("Enter");
   check(applied.join() === "4", `a picked value still applies (applied ${applied})`);
+
+  // The wheel over a box nobody clicked: it takes the focus, so leaving it applies and closes.
+  applied.length = 0;
+  doc.activeElement = null;
+  wheel(); wheel();
+  check(doc.activeElement === input, "the wheel focuses the box it changes");
+  if (doc.activeElement === input) input.blur();
+  check(applied.join() === "6" && sandbox.numPop.classList.contains("hidden"), `leaving the box applies the wheel steps once (applied ${applied})`);
+  wheel();
+  key("Escape");
+  check(String(input.value) === "6", `Escape still puts the value back (box ${input.value})`);
 }
 
 // ---- Undo of a deleted view puts its tab back where it was
@@ -235,8 +252,104 @@ async function checkDupCheckNamesAdded() {
   check(/if \(saved && wasCreate\) maybeDupImportToast\(1\);/.test(read("editorSession.js")), "a create asks about the one new prompt");
 }
 
+// ---- A tag typed in another case is the tag the library already has, for the batch and its undo
+async function checkBatchTagSpelling() {
+  const sent = [];
+  let undo = null;
+  const sandbox = {
+    prompts: [{ id: "a", tags: ["Work"] }, { id: "b", tags: [] }], t: (k) => k, answer: "work",
+    confirmDialog: async () => sandbox.answer, undoToast: (_, f) => { undo = f; }, restoreBatchTag: (action, ids, tag) => sent.push(`undo ${tag}`),
+    tagKey: (s) => String(s).trim().toLowerCase(), allTags: () => ["Work"],
+  };
+  vm.createContext(sandbox);
+  const batch = read("libraryBatch.js");
+  const known = batch.includes("function knownTag(") ? fn("libraryBatch.js", "function knownTag(") : "";
+  vm.runInContext(`${known}\n${fn("libraryBatch.js", "export async function batchTagAdd(")}\n${fn("libraryBatch.js", "export async function batchTagRemove(")}\nthis.add = batchTagAdd; this.drop = batchTagRemove;`, sandbox);
+  const run = async (action, extra) => { sent.push(`${action} ${extra.tag}`); return true; };
+  await sandbox.drop(["a"], run); undo();
+  await sandbox.add(["b"], run); undo();
+  sandbox.answer = " new one ";
+  await sandbox.add(["b"], run);
+  check(sent.join() === "tag-remove Work,undo Work,tag-add Work,undo Work,tag-add new one", `the known spelling is used throughout (got ${sent})`);
+}
+
+// ---- Measuring a medium writes into the entry the open list holds, so a star set meanwhile stays
+async function checkMeasureKeepsRow() {
+  const row = { id: "a", favorite: false };
+  const sandbox = { prompts: [row], invoke: async () => ({ media_width: 640 }), toast() {}, t: (k) => k };
+  vm.createContext(sandbox);
+  vm.runInContext(`let backfillOfferedFfmpeg = false;\n${fn("libraryThumbs.js", "async function measureOne(")}\nthis.measure = measureOne;`, sandbox);
+  await sandbox.measure({ p: row, rerender() {} });
+  check(sandbox.prompts[0] === row && row.media_width === 640, "the measured size lands in the entry the list shows");
+}
+
+// ---- Undoing a merge of the archive tag makes it the archive again
+async function checkMergeUndoKeepsArchive() {
+  const run = async (from, tagged) => {
+    const calls = [];
+    let undo = null;
+    const sandbox = {
+      prompts: tagged ? [{ id: "a", tags: [from] }] : [], settings: { ui_texts: { archiveTag: "Archive" } },
+      tagKey: (s) => String(s).trim().toLowerCase(), txt: (k) => sandbox.settings.ui_texts[k] || "",
+      assignSettings: (s) => { sandbox.settings = s; }, errToast() {}, t: (k) => k, undoToast: (_, f) => { undo = f; },
+      invoke: async (cmd, a) => {
+        calls.push(cmd === "set_ui_text" ? `${cmd} ${a.key}=${a.value}` : `${cmd} ${a.action || ""}`.trim());
+        return { ui_texts: { archiveTag: "Other" } };
+      },
+    };
+    vm.createContext(sandbox);
+    vm.runInContext(`${fn("tags.js", "export async function mergeTagWithUndo(")}\n${fn("tags.js", "export async function undoTagMerge(")}\nthis.merge = mergeTagWithUndo;`, sandbox);
+    await sandbox.merge(from, "Other", async () => {});
+    await undo();
+    return calls.join();
+  };
+  const archive = await run("archive", true);
+  check(archive === "rename_tag,set_ui_text archiveTag=Archive,batch_prompts tag-add,batch_prompts tag-remove", `the archive tag comes back first (got ${archive})`);
+  const unused = await run("archive", false);
+  check(unused === "rename_tag,set_ui_text archiveTag=Archive", `also without a tagged prompt (got ${unused})`);
+  const other = await run("home", true);
+  check(!other.includes("set_ui_text"), `another tag leaves the archive alone (got ${other})`);
+}
+
+// ---- Switching the view while prompts are being fetched fetches them again
+async function checkSwitchKeepsFetch() {
+  const src = read("views.js");
+  const start = src.indexOf("let renderGridSeq = 0;");
+  const code = src.slice(start, src.indexOf("  armVaultRelock();", start)) + "  drawn.push(prompts.length + settings.active_view);\n}\n" + fn("views.js", "export async function switchToView(");
+  const open = [];
+  const store = { prompts: ["old"], settings: { active_view: "v1" } };
+  const sandbox = {
+    drawn: [], prompts: store.prompts, settings: store.settings, gridEl: {}, gridSelected: new Set(), $: () => null,
+    hideTileTip() {}, errToast() {}, updateExamplesBanner: async () => {}, clearGridSelection() {},
+    viewOrder: () => [{ id: "v1" }, { id: "v2" }], pushContent: (page, dir, change) => change(),
+    assignPrompts: (v) => { sandbox.prompts = v; }, assignSettings: (v) => { sandbox.settings = v; },
+    invoke: async (cmd, a) => {
+      if (cmd === "set_active_view") { store.settings = { active_view: a.id }; return store.settings; }
+      return new Promise((done) => open.push(() => done({ ...store })));
+    },
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(`${code.replace(/^export /gm, "")}\nthis.render = renderGrid; this.go = switchToView;`, sandbox);
+  const settle = () => new Promise((done) => setImmediate(done));
+  store.prompts = ["old", "new"];
+  const first = sandbox.render();
+  const go = sandbox.go("v2");
+  await settle();
+  while (open.length) { open.shift()(); await settle(); }
+  await Promise.all([first, go]);
+  check(sandbox.prompts.length === 2 && sandbox.settings.active_view === "v2", `the new prompt is there after the switch (${sandbox.prompts}, ${sandbox.settings.active_view})`);
+  check(!sandbox.drawn.includes("1v2"), `the new view is never laid out with the old prompts (${sandbox.drawn})`);
+  sandbox.drawn.length = 0;
+  await sandbox.go("v1");
+  check(!open.length && sandbox.drawn.join() === "2v1", `a switch with nothing under way fetches nothing (${sandbox.drawn})`);
+}
+
 async function main() {
   await checkGridSelectionPruned();
+  await checkSwitchKeepsFetch();
+  await checkMergeUndoKeepsArchive();
+  await checkMeasureKeepsRow();
+  await checkBatchTagSpelling();
   await checkDeletedLeavesSelection();
   await checkBatchKeepsPlace();
   await checkBatchDeletePartialSearch();

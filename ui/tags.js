@@ -1,5 +1,5 @@
 // Tags: editor chips, the type-ahead list, the library filter row and the tag manager.
-import { $, assignSettings, errToast, flag, hideRestoringFocus, ICON_EDIT, ICON_MERGE, ICON_TRASH, invoke, LANG, modalState, prompts, putIcon, rememberOpener, t, toast, undoToast } from "./core.js";
+import { $, assignSettings, errToast, flag, hideRestoringFocus, ICON_EDIT, ICON_MERGE, ICON_TRASH, invoke, LANG, modalState, prompts, putIcon, rememberOpener, t, toast, txt, undoToast } from "./core.js";
 import { placePopover } from "./popover.js";
 import { invalidateLibrarySearch, libTags, renderLibrary } from "./library.js";
 import { renderGrid } from "./views.js";
@@ -79,7 +79,7 @@ export function commitTagInput() {
   if (!input || !modalState) return;
   // A pasted "a, b, c" splits into chips rather than being rejected as one name.
   const parts = input.value.split(",");
-  const rest = parts.filter((p) => !addTagToModal(p));
+  const rest = parts.filter((p) => p.trim() && !addTagToModal(p));
   input.value = rest.join(",").trim();
   if (input.value) toast(t("tagInvalid"));
   closeTagSuggest();
@@ -335,19 +335,23 @@ export async function mergeTagWithUndo(from, into, refresh) {
   const hasTag = (p, key) => (p.tags || []).some((x) => tagKey(x) === key);
   const fromIds = prompts.filter((p) => hasTag(p, fromKey)).map((p) => p.id);
   const intoIds = prompts.filter((p) => hasTag(p, intoKey)).map((p) => p.id);
+  // Merging the archive tag hands its role to the target; the undo has to take that back.
+  const archive = tagKey(txt("archiveTag")) === fromKey ? txt("archiveTag") : "";
   try { assignSettings(await invoke("rename_tag", { old: from, new: into })); }
   catch (err) { errToast(err); return; }
   await refresh();
   undoToast(
     t("tagMergeDone").replace("{from}", () => from).replace("{into}", () => into),
-    () => undoTagMerge(from, into, fromIds, intoIds, refresh),
+    () => undoTagMerge(from, into, fromIds, intoIds, refresh, archive),
   );
 }
 
 // Undo for a merge: the source tag goes back onto its prompts and the target leaves the
-// prompts that only got it through the merge.
-export async function undoTagMerge(from, into, fromIds, intoIds, refresh) {
+// prompts that only got it through the merge. `archive` is the archive tag's name when the
+// source was that tag.
+export async function undoTagMerge(from, into, fromIds, intoIds, refresh, archive = "") {
   try {
+    if (archive) await invoke("set_ui_text", { key: "archiveTag", value: archive });
     if (fromIds.length) {
       assignSettings(await invoke("batch_prompts", { ids: fromIds, action: "tag-add", tag: from, color: null, favorite: null, viewId: null }));
       const intoSet = new Set(intoIds);
@@ -507,6 +511,8 @@ export function renderTagManager() {
 export function wireTags() {
   tagSuggest.className = "tag-suggest hidden";
   document.body.appendChild(tagSuggest);
+  // Keeps the field focused: its blur would hide the list before a slow click lands.
+  tagSuggest.addEventListener("mousedown", (e) => e.preventDefault());
   document.addEventListener("pointerdown", (e) => {
     if (!tagSuggest.classList.contains("hidden") &&
         !tagSuggest.contains(e.target) && e.target !== $("modal-tag-input") &&

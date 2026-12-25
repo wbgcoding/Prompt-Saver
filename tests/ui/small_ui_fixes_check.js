@@ -68,7 +68,7 @@ later(async () => {
   const sandbox = run(src + "\n;globalThis.api = { openValuePop, attachSelectPicker, closeValuePop };", {
     document: doc,
     window: fakeEl("window"),
-    placePopover: () => {},
+    placePopover: (el) => el.classList.remove("hidden"),
     PointerEvent: class { constructor(type, init) { this.type = type; Object.assign(this, init); } },
     Event: class { constructor(type) { this.type = type; } },
   });
@@ -114,6 +114,18 @@ later(async () => {
   check(!(pop.classList.contains("hidden") === false && pop.children.length > 0 && pop.children[0].textContent === "X"), "a right-click on a select does not open its list");
   sel.dispatch("mousedown", ev("mousedown", 0));
   check(pop.children.length === 1 && pop.children[0].textContent === "X", "a primary press opens the list");
+
+  // A right-click on the select closes its open list; the next primary press opens it again.
+  const press = (button) => {
+    doc.dispatch("pointerdown", { ...ev("pointerdown", button), target: sel });
+    sel.dispatch("mousedown", { ...ev("mousedown", button), target: sel });
+  };
+  press(2);
+  check(pop.classList.contains("hidden"), "a right-click on the select closes its open list");
+  press(0);
+  check(!pop.classList.contains("hidden"), "the primary press after a right-click opens the list");
+  press(0);
+  check(pop.classList.contains("hidden"), "a primary press on the select closes its open list");
 });
 
 // tags.js: ArrowUp on an open list with nothing highlighted (typing re-renders it) lands on the last row.
@@ -280,6 +292,35 @@ later(async () => {
     `the first recording bar button is the red Stop, got ${buttons[0]}`);
   check(/id="cancel-btn"/.test(buttons[buttons.length - 1]), "Discard is the last recording bar button");
 }
+
+// tags.js: pressing a suggestion keeps the field focused, so a slow click still lands.
+later(async () => {
+  const src = read("tags.js");
+  const tagSuggest = fakeEl();
+  const doc = { ...fakeEl("document"), body: fakeEl("body") };
+  const sandbox = run(extractBlock(src, "export function wireTags").replace(/export /g, "") + "\n;globalThis.wire = wireTags;", {
+    tagSuggest, document: doc, $: () => null, wireTagInput() {}, closeTagSuggest() {}, closeTagManager() {},
+  });
+  sandbox.wire();
+  let kept = false;
+  tagSuggest.dispatch("mousedown", { preventDefault() { kept = true; } });
+  check(kept, "a press on a tag suggestion keeps the field focused");
+});
+
+// tags.js: a comma too many is skipped, a name that is too long stays with a message.
+later(async () => {
+  const src = read("tags.js");
+  const input = { value: "" };
+  const sandbox = run(`const TAG_MAX_LEN = 60, tagKey = (s) => s.toLowerCase(), allTags = () => [], closeTagSuggest = () => {}, renderTagChips = () => {};
+    ${extractBlock(src, "export function commitTagInput").replace(/export /g, "")}
+    ${extractBlock(src, "export function addTagToModal").replace(/export /g, "")}
+    ;globalThis.commit = commitTagInput;`, { $: () => input, modalState: { tags: [] }, toasts: 0, t: (k) => k, toast() { sandbox.toasts++; } });
+  const commit = (text) => { input.value = text; sandbox.modalState.tags = []; sandbox.toasts = 0; sandbox.commit(); return `${sandbox.modalState.tags}|${input.value}|${sandbox.toasts}`; };
+  check(commit(",") === "||0", `a lone comma is dropped silently, got ${commit(",")}`);
+  check(commit("a,,b,") === "a,b||0", `empty parts between commas are skipped, got ${commit("a,,b,")}`);
+  const long = "x".repeat(61);
+  check(commit(long) === `|${long}|1`, "a name that is too long stays with a message");
+});
 
 // A section awaiting a promise that never settles would let node drain its loop and exit 0 unseen.
 let guard;

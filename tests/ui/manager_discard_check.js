@@ -48,7 +48,7 @@ function makeSandbox(invokeFn) {
     toast(msg, action) { sb.toasts.push({ msg, action }); },
     errToast() {},
     invoke: (cmd, args) => { sb.calls.push([cmd, args]); return invokeFn(cmd, args, sb); },
-    loadList: async () => { vm.runInContext('files = [{ name: "b" }];', sb); },
+    loadList: async () => { vm.runInContext('files = [{ name: "b" }];', sb); return true; },
   };
   vm.createContext(sb);
   vm.runInContext(prefix + extractBlock("async function restoreNames(names, announce) {")
@@ -144,6 +144,90 @@ const msgs = (sb) => sb.toasts.map((x) => x.msg);
     check("accent text derived", /^#[0-9a-f]{6}$/i.test(props.get("--accent-text") || "") && props.get("--accent-text") !== "#000000", true);
     sb.applyTheme("dark", {});
     check("built-in theme keeps its own shades", [props.has("--accent-strong"), props.has("--accent-text")], [false, false]);
+  }
+
+  // Ticking a box picks that file, so Delete, Space and Enter act on it once the tick is gone.
+  {
+    const tiles = ["a", "b"].map((name) => ({ dataset: { name }, tabIndex: name === "a" ? 0 : -1 }));
+    const box = { checked: false, addEventListener(type, fn) { this[type] = fn; } };
+    const sb = { box, tiles, $: () => ({ children: tiles }) };
+    vm.createContext(sb);
+    vm.runInContext(`const view = [{ name: "a" }, { name: "b" }], selected = new Set(), f = view[1];
+      let focusName = "a";
+      const toggleSelected = (name, on) => { if (on) selected.add(name); else selected.delete(name); };
+      ${src.includes("function markFocus(") ? extractBlock("function markFocus(") : ""}
+      ${extractBlock("function currentTargets() {")}
+      ${extractBlock('box.addEventListener("change", () => {')});`, sb);
+    box.checked = true; box.change();
+    box.checked = false; box.change();
+    check("a ticked and unticked file is the one Delete takes", sb.currentTargets(), ["b"]);
+    check("it is the tab stop too", tiles.map((x) => x.tabIndex), [-1, 0]);
+  }
+
+  // A range starts at the file clicked last, or at the current one once that file is gone.
+  {
+    const start = src.indexOf('grid.addEventListener("click", (e) => {');
+    const handler = src.slice(start, src.indexOf("\n});", start) + 4);
+    const sb = { grid: { addEventListener(type, fn) { this[type] = fn; } } };
+    vm.createContext(sb);
+    vm.runInContext(`let view = ["a", "b", "c", "d", "e"].map((name) => ({ name }));
+      let selected = new Set(), anchorName = "", focusName = "";
+      const paintSelection = () => {}, preview = { open() {} };
+      const setFocus = (name) => { focusName = name; };
+      ${extractBlock("function toggleSelected(name, on) {")}
+      ${extractBlock("function selectRangeTo(")}
+      ${handler}
+      globalThis.click = (name, mods) => grid.click({ target: { closest: () => ({ dataset: { name } }) }, ...mods });
+      globalThis.picked = () => [...selected].sort();
+      globalThis.drop = (name) => { view = view.filter((f) => f.name !== name); selected = new Set(); };`, sb);
+    sb.click("a"); sb.click("c"); sb.click("e", { shiftKey: true });
+    check("range starts at the last clicked file", sb.picked(), ["c", "d", "e"]);
+    sb.drop("c");
+    sb.click("b", { shiftKey: true });
+    check("range starts at the current file when the anchor is gone", sb.picked(), ["b", "d", "e"]);
+    check("a new section starts without an anchor", /anchorName = ""/.test(extractBlock("function setKind(")), true);
+  }
+
+  // Switching the section while files come back finishes the restore for the section it began in.
+  {
+    let listed = 0;
+    const sb = makeSandbox(async (cmd, args, box) => { vm.runInContext('kind = "screenshots";', box); return args.kind === "video"; });
+    sb.loadList = async () => { listed++; };
+    await sb.restoreNames(["a", "b"], true);
+    check("restore keeps its section", sb.calls.map((c) => [c[1].kind, c[1].name]), [["video", "a"], ["video", "b"]]);
+    check("restore leaves the other section's list alone", listed, 0);
+    check("restore across a switch reports no failure", msgs(sb).includes("mmRestoreFailed"), false);
+  }
+
+  // A newer listing overtakes the one after a delete: the undo still knows the deleted files.
+  {
+    const sb = {
+      toasts: [], calls: [], lists: [],
+      toast(msg, action) { sb.toasts.push({ msg, action }); },
+      errToast() {}, renderAll() {}, buildFilterOptions() {}, probeMissing() {}, loadDiscarded() {}, saveViewPrefs() {},
+      preview: { sync() {} },
+      invoke(cmd, args) {
+        sb.calls.push([cmd, args]);
+        if (cmd === "media_discard") return Promise.resolve([1, 24]);
+        if (cmd === "list_media") return new Promise((r) => sb.lists.push(r));
+        return Promise.resolve(true);
+      },
+    };
+    vm.createContext(sb);
+    vm.runInContext(prefix.replace("const selected", "let selected") + "let epoch = 0, lastListAt = 0, viewPrefs = {};\n"
+      + src.slice(src.indexOf("async function loadList("), src.indexOf("async function probeMissing("))
+      + extractBlock("async function restoreNames(names, announce) {") + extractBlock("async function discardNames(names) {"), sb);
+    const gone = sb.discardNames(["a"]);
+    await sleep(5);
+    const newer = sb.loadList();
+    sb.lists[0]([{ name: "b" }]);
+    await gone;
+    const undo = sb.toasts.find((x) => x.action);
+    if (undo) undo.action.onClick();
+    await sleep(5);
+    check("overtaken list: undo restores the deleted file", restoredNames(sb), ["a"]);
+    for (const r of sb.lists) r([{ name: "b" }]);
+    await newer;
   }
 
   for (const p of problems) console.log("FAIL", p);

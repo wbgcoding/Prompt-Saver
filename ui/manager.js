@@ -418,7 +418,8 @@ function buildTile(f) {
   box.setAttribute("aria-label", f.name);
   check.appendChild(box);
   check.addEventListener("click", (e) => e.stopPropagation());
-  box.addEventListener("change", () => { toggleSelected(f.name, box.checked); });
+  // The label keeps its click from the grid, so the box picks its file here.
+  box.addEventListener("change", () => { markFocus(f.name); toggleSelected(f.name, box.checked); });
   thumb.appendChild(check);
 
   const name = document.createElement("div");
@@ -557,9 +558,11 @@ function toggleSelected(name, on) {
   paintSelection();
 }
 
-function selectRangeTo(name) {
+// `fallback` starts the range when the file clicked last is no longer shown.
+function selectRangeTo(name, fallback = focusName) {
   const names = view.map((f) => f.name);
-  const a = names.indexOf(anchorName || focusName);
+  if (!names.includes(anchorName)) anchorName = fallback;
+  const a = names.indexOf(anchorName);
   const b = names.indexOf(name);
   if (b < 0) return;
   const [from, to] = a < 0 ? [b, b] : [Math.min(a, b), Math.max(a, b)];
@@ -572,9 +575,14 @@ function clearSelection() {
   paintSelection();
 }
 
-function setFocus(name, scroll = true) {
+// Makes a file the current one without moving the keyboard focus.
+function markFocus(name) {
   focusName = name;
   for (const tile of $("mm-grid").children) tile.tabIndex = tile.dataset.name === name ? 0 : -1;
+}
+
+function setFocus(name, scroll = true) {
+  markFocus(name);
   const tile = tileOf(name);
   if (tile) {
     tile.focus({ preventScroll: !scroll });
@@ -603,6 +611,7 @@ function moveFocus(dx, dy) {
 
 // ---------------------------------------------------------------- loading
 
+// Answers whether this listing was taken over; a newer one may have overtaken it.
 async function loadList({ keepSelection = false } = {}) {
   const mine = ++epoch;
   let list;
@@ -610,9 +619,9 @@ async function loadList({ keepSelection = false } = {}) {
     list = await invoke("list_media", { kind });
   } catch (err) {
     if (mine === epoch) { files = []; renderAll(); errToast(err); }
-    return;
+    return false;
   }
-  if (mine !== epoch) return;
+  if (mine !== epoch) return false;
   files = list;
   lastListAt = Date.now();
   const names = new Set(files.map((f) => f.name));
@@ -627,6 +636,7 @@ async function loadList({ keepSelection = false } = {}) {
   preview.sync();
   probeMissing(mine);
   loadDiscarded(mine);
+  return true;
 }
 
 async function probeMissing(mine) {
@@ -684,6 +694,7 @@ function setKind(next) {
   $("mm-search").value = "";
   selected = new Set();
   focusName = "";
+  anchorName = "";
   noPosterNote = false;
   $("mm-get-ffmpeg").classList.add("hidden");
   files = [];
@@ -737,12 +748,13 @@ async function restoreNames(names, announce) {
   names = names.filter((n) => !restoring.has(n));
   if (!names.length) return;
   for (const n of names) restoring.add(n);
+  const asked = kind; // the user may switch the section while the files come back
   try {
     let ok = 0;
     for (const name of names) {
-      try { if (await invoke("media_restore", { kind, name })) ok++; } catch (_) { /* counted below */ }
+      try { if (await invoke("media_restore", { kind: asked, name })) ok++; } catch (_) { /* counted below */ }
     }
-    await loadList({ keepSelection: true });
+    if (asked === kind) await loadList({ keepSelection: true });
     if (ok < names.length) toast(t("mmRestoreFailed"));
     else if (announce) toast(t("mmRestored"));
   } finally {
@@ -793,10 +805,11 @@ async function discardNames(names) {
     }
     if (asked !== kind) return;
     for (const n of names) selected.delete(n);
-    await loadList({ keepSelection: true });
+    const fresh = await loadList({ keepSelection: true });
     if (asked !== kind) return;
-    // A name still listed was not moved (locked file): the undo must not ask for it.
-    movedNames = names.filter((n) => !byName(n));
+    // A name still listed was not moved (locked file): the undo must not ask for it. An
+    // overtaken listing says nothing about that.
+    if (fresh) movedNames = names.filter((n) => !byName(n));
   } finally {
     for (const n of names) discarding.delete(n);
   }
@@ -929,9 +942,10 @@ grid.addEventListener("click", (e) => {
   const tile = e.target.closest(".mm-tile");
   if (!tile) return;
   const name = tile.dataset.name;
-  anchorName = anchorName || name;
+  const before = focusName;
   setFocus(name, false);
-  if (e.shiftKey) { selectRangeTo(name); return; }
+  if (e.shiftKey) { selectRangeTo(name, before); return; }
+  anchorName = name;
   if (e.ctrlKey || e.metaKey) { toggleSelected(name, !selected.has(name)); return; }
   // A click shows the file large in this window; editing is one button away there.
   preview.open(name);
