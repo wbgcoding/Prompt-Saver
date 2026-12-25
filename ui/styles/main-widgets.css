@@ -1367,6 +1367,8 @@ body.drag-over::after {
   .swatch.sel, .color-dot[aria-expanded="true"] { border-color: Highlight; outline: 2px solid Highlight; outline-offset: 1px; }
   .stat-bar-track, .whisper-progress-track { outline: 1px solid CanvasText; outline-offset: -1px; }
   .stat-bar-fill, .whisper-progress-fill { background: Highlight; }
+  .stat-daily-bar { forced-color-adjust: none; background: Highlight; }
+  .stat-daily-bar.zero { background: CanvasText; }
   .whisper-vram-bar { outline: 1px solid CanvasText; outline-offset: -1px; }
   .vram-seg, .vram-swatch { forced-color-adjust: none; }
   .vram-model { background: Highlight; }

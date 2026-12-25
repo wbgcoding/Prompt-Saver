@@ -72,6 +72,14 @@ const groups = {
       check(await p.css("#hit", "animation-name") === "settings-search-flash", "with animations the mark fades out");
     },
   },
+  daily_chart: {
+    page: "index.html",
+    html: '<div class="stat-daily-bar" id="bar" style="height: 20px"></div><div class="stat-daily-bar zero" id="none"></div>',
+    async run(p) {
+      await p.selected("#bar", "#none");
+      check(await p.css("#none", "background-color") !== await p.css("body", "background-color"), "a day without copies keeps its line in contrast mode");
+    },
+  },
 };
 
 // A colour or size taken from a name nobody defines drops the whole declaration.
