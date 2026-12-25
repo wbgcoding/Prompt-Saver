@@ -1470,7 +1470,27 @@ async function scaleEstimateCheck() {
   expect("a preset refreshes the estimate", calls.length === 1, calls.length);
 }
 
-cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(() => {
+// Arrows and Delete stay away from the overlay while its colour palette is open.
+async function colorDotKeysCheck() {
+  const start = src.indexOf('document.addEventListener("keydown", (e) => {\n  if (!$("confirm-modal")');
+  const listener = src.slice(start, src.indexOf("\n});", start) + 4);
+  let handler;
+  let palette = true;
+  const hidden = { classList: { contains: () => true } };
+  const sb = vm.createContext({
+    document: { addEventListener: (type, fn) => { handler = fn; }, querySelector: (sel) => (palette && sel === ".color-dot-pop:not(.hidden)" ? {} : null), activeElement: {} },
+    $: () => hidden, colorPop: hidden, ovCtxPop: hidden, addVideoPop: hidden, keepsOwnKeys: () => false,
+  });
+  vm.runInContext(listener, sb);
+  for (const key of ["Delete", "Backspace", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]) {
+    let prevented = false;
+    let passed = false;
+    try { handler({ key, code: key, preventDefault: () => { prevented = true; } }); } catch { passed = true; }
+    expect(`open palette swallows ${key}`, prevented && !passed, `prevented=${prevented} passed=${passed}`);
+  }
+}
+
+cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(() => {
 if (problems.length) {
   console.log(`${problems.length} problem(s):`);
   for (const p of problems) console.log(" - " + p);

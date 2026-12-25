@@ -178,6 +178,8 @@ document.addEventListener("keydown", (e) => {
     // The menu is about the insert; arrows and Delete must not edit the overlay or playhead behind it.
     if (!keepsOwnKeys(document.activeElement) && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Delete", "Backspace"].includes(e.key)) { e.preventDefault(); return; }
   }
+  // The palette of a colour dot belongs to one overlay as well.
+  if (document.querySelector(".color-dot-pop:not(.hidden)") && !keepsOwnKeys(document.activeElement) && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Delete", "Backspace"].includes(e.key)) { e.preventDefault(); return; }
   if (e.code === "F1") { e.preventDefault(); openShortcutsModal(); return; }
   const typing = keepsOwnKeys(document.activeElement);
   if (e.key === "Escape") {
