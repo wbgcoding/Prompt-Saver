@@ -607,11 +607,11 @@ section(() => {
     + ";globalThis.api = { startOrStopRecording, timer: () => recCountdownTimer };";
   const log = [];
   const sb = run(code, {
-    setTimeout, clearTimeout: () => log.push("clear"), recordBtnActive: () => false, errToast() {},
+    setTimeout, clearTimeout: () => log.push("clear"), hideToast: () => log.push("hide"), recordBtnActive: () => false, errToast() {},
     invoke: (cmd) => { log.push(cmd); return Promise.resolve(); },
   });
   sb.api.startOrStopRecording();
-  check(log.join() === "clear,open_recorder" && sb.api.timer() === 0, `a new pick cancels the running countdown first (got ${log.join()})`);
+  check(log.join() === "clear,hide,open_recorder" && sb.api.timer() === 0, `a new pick cancels the running countdown first (got ${log.join()})`);
 });
 
 // Backup diagnostics cards read label first, then value; the content preview and the

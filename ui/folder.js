@@ -97,9 +97,12 @@ const px = (v) => `${Math.round(v)}px`;
 // relock is announced, so the folder asks: regularly while locked, once when the key runs out.
 let vaultOpen = false;
 let vaultTimer = 0;
+let vaultSeq = 0;
 async function watchVault() {
+  const mine = ++vaultSeq;
   const hidden = state.members.some((p) => p.secret && p.show_image);
   const st = hidden ? await invoke("secret_vault_status").catch(() => null) : null;
+  if (mine !== vaultSeq) return; // a newer call reads the current state and sets the timer
   clearTimeout(vaultTimer);
   vaultTimer = 0;
   if (!hidden) {
@@ -127,6 +130,11 @@ function faceSrc(p) {
   return kind === "image" || kind === "gif" ? convertFileSrc(path) : "";
 }
 
+function fitFaceName(label) {
+  const t = TILE * state.scale;
+  fitText(label, t * 0.92, t * 0.92, Math.max(9, Math.round(t / 3)));
+}
+
 function paintFace(el, p, withName) {
   const src = faceSrc(p);
   el.style.background = src ? "transparent" : p.color || "";
@@ -139,7 +147,9 @@ function paintFace(el, p, withName) {
     img.src = src;
     // The file behind the picture can be gone: the tile then shows colour and name.
     img.addEventListener("error", () => {
-      if (img.parentNode === el) paintFace(el, { ...p, show_image: false }, withName);
+      if (img.parentNode !== el) return;
+      paintFace(el, { ...p, show_image: false }, withName);
+      if (withName) fitFaceName(el.querySelector(".face-text")); // the grid's own fit pass is over
     }, { once: true });
     el.appendChild(img);
     if (p.color) el.style.boxShadow = `inset 0 0 0 2px ${p.color}`;
@@ -242,7 +252,7 @@ function renderGrid() {
   // Tile names grow with the folder (same auto-fit pass as the grid tiles and the pills).
   const cap = Math.max(9, Math.round(t / 3));
   for (const el of gridEl.querySelectorAll(".member-face .face-text")) {
-    fitText(el, t * 0.92, t * 0.92, cap);
+    fitFaceName(el);
   }
   for (const el of gridEl.querySelectorAll(".member-ok")) {
     fitText(el, t * 0.8, t * 0.5, cap);

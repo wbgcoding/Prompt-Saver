@@ -92,13 +92,16 @@ if (roomy.left !== 100 || roomy.top !== 210) problems.push("a roomy window keeps
   const at = src.indexOf("function paintFace(el, p, withName) {");
   const make = () => ({
     children: [], style: { setProperty() {}, removeProperty() {} }, listeners: {},
+    querySelector(sel) { return this.children.find((c) => "." + c.className === sel); },
     addEventListener(t, f) { this.listeners[t] = f; },
     appendChild(c) { c.parentNode = this; this.children.push(c); },
     set innerHTML(_v) { for (const c of this.children) c.parentNode = null; this.children = []; },
   });
-  const box = { document: { createElement: make }, inkForColor: () => null, faceSrc: (p) => (p.show_image ? "gone.png" : "") };
+  const box = { document: { createElement: make }, inkForColor: () => null, faceSrc: (p) => (p.show_image ? "gone.png" : ""),
+    TILE: 72, state: { scale: 1 }, fitText: (label, w) => { label.fitted = w; } };
   vm.createContext(box);
-  vm.runInContext(src.slice(at, src.indexOf("\n}\n", at) + 2), box);
+  const fit = src.indexOf("function fitFaceName(");
+  vm.runInContext(src.slice(fit < 0 ? at : fit, src.indexOf("\n}\n", at) + 2), box);
   const face = make();
   box.paintFace(face, { name: "Meeting notes", color: "", show_image: true }, true);
   face.children[0].listeners.error?.();
@@ -106,6 +109,7 @@ if (roomy.left !== 100 || roomy.top !== 210) problems.push("a roomy window keeps
   if (face.children.length !== 1 || shown.className !== "face-text" || shown.textContent !== "Meeting notes") {
     problems.push("a missing picture leaves an empty member tile");
   }
+  if (!shown.fitted) problems.push("the name behind a missing picture is not fitted to its tile");
 }
 function report() {
 finished();

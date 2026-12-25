@@ -140,7 +140,7 @@ VIDEO_PROBE_EDIT = """\
           v.removeAttribute('src');
           videoOrig473.replaceWith(v);
           v.src = 'pan_probe.webm';
-          for (let i = 0; i < 100 && !v.videoWidth; i++) await sleep(50);
+          for (let i = 0; i < 400 && !v.videoWidth; i++) await sleep(50);
         }
         if (readPct473() <= 100 || !v || !v.videoWidth) {
           errs.push('473: the pan check could not run (zoom ' + readPct473() + '%, decoded picture width ' + (v ? v.videoWidth : 'no video element') + ')');

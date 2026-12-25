@@ -583,9 +583,12 @@ const LOCK_MARK = '<svg class="lock-mark" viewBox="0 0 24 24" aria-hidden="true"
 let unlockTimer = 0;
 // The relock is not announced either: an open confidential entry asks once its key has run out.
 let relockTimer = 0;
+let relockSeq = 0;
 async function armRelock() {
+  const mine = ++relockSeq;
   const open = pSecret && !pLocked;
   const st = open ? await invoke("secret_vault_status").catch(() => null) : null;
+  if (mine !== relockSeq) return; // a newer call sets the timer
   clearTimeout(relockTimer);
   relockTimer = 0;
   if (!pSecret || pLocked) return;

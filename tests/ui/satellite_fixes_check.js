@@ -497,7 +497,7 @@ section(() => {
   const sb = {
     gridEl, TILE: 72, GAP: 8, PAD: 10, state: { scale: 1, members: [{ id: "m1", name: "Greeting", variants: [1, 2] }] },
     TXT: { copied: "Copied" }, rotateBadgeOn: true, rotateInfo: new Map(), px: (n) => n + "px",
-    rotateBadgeLabel: () => "2/5", primeMemberRotate() {}, paintFace() {}, fitText() {},
+    rotateBadgeLabel: () => "2/5", primeMemberRotate() {}, paintFace() {}, fitText() {}, fitFaceName() {},
     gridSize: () => ({ cols: 1 }), document: { createElement: mkEl },
   };
   vm.createContext(sb);
@@ -911,6 +911,19 @@ later(async () => {
   sb.onSettings();
   await settle(); await settle();
   check(label.mark.includes("lock-mark") && sb.pText === "", "a shortened lock timeout closes an open button");
+  // Two status calls at once: only the newer one may set the timer, or one would never be cleared.
+  unlocked = true; left = 30;
+  await sb.loadName();
+  await settle();
+  const answers = [];
+  sb.invoke = () => new Promise((r) => { answers.push(r); });
+  relockMs = 0;
+  const calls = [sb.armRelock(), sb.armRelock()];
+  answers[1]({ unlocked: true, remaining_secs: 5 });
+  await settle();
+  answers[0]({ unlocked: true, remaining_secs: 90 });
+  await Promise.all(calls);
+  check(relockMs === 6000, `an overtaken status answer sets no second timer (got ${relockMs})`);
 });
 
 // Folder window: a confidential member is copied by the main window and cannot be dragged out.
@@ -971,6 +984,14 @@ later(async () => {
   await watch();
   sb.state.members = [secret];
   check(sb.faceSrc(secret) === "", "a member that comes back is hidden until the vault state is known");
+  const answers = [];
+  sb.invoke = () => new Promise((r) => { answers.push(r); });
+  const calls = [sb.watchVault(), sb.watchVault()];
+  answers[1]({ unlocked: false, remaining_secs: null });
+  await new Promise((r) => setImmediate(r));
+  answers[0]({ unlocked: true, remaining_secs: 60 });
+  await Promise.all(calls);
+  check(sb.faceSrc(secret) === "", "an overtaken status answer does not show the picture of a locked member");
   check(/renderIcon\(\);\n\s*watchVault\(\);/.test(src), "a freshly loaded folder asks for the vault state");
 });
 

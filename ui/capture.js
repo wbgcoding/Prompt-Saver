@@ -52,7 +52,10 @@ export function bindCapture() {
       }
       setRecordBtnState("idle");
     }
-    cancelRecCountdown(); // a countdown still running belongs to the target being replaced
+    if (recCountdownTimer) {
+      cancelRecCountdown(); // it belongs to the target being replaced
+      hideToast();
+    }
     invoke("open_recorder").catch((err) => errToast(err));
   };
   onControl("record-btn", "click", startOrStopRecording);
@@ -392,12 +395,13 @@ export function bindCapture() {
   // Once saved or attached, nothing reaching this function may delete the file. A real Discard
   // click and an implicit close (X, backdrop, Escape) before any Save/Attach/Edit both mean
   // "throw this away", so they share one path.
+  let recCloseAsking = -1; // the dialog (recGen) whose discard question is open
   async function closeRecModal() {
     // A Save, Save as or Copy still running owns the file: discarding now would pull it away
     // from under the copy. Edit is not waited for, it closes the dialog itself.
     const openGen = recGen;
     while (recSaveBusy || recSaveAsBusy || recCopyBusy) await Promise.all([...recActions]);
-    if (openGen !== recGen) return;
+    if (openGen !== recGen || recCloseAsking === openGen) return;
     const path = pendingRecPath;
     const askedTake = recTakeKey;
     const shouldDelete = !recSavedOrAttached;
@@ -405,13 +409,15 @@ export function bindCapture() {
     // points; closing unconfirmed would delete that file under the live reference. Ask before
     // anything else changes, so declining leaves the modal untouched.
     if (shouldDelete && path && recCopiedNotSaved) {
+      recCloseAsking = openGen;
       const ok = await confirmDialog({
         title: t("recDiscard"),
         message: t("recClosedAfterCopy"),
         confirmLabel: t("recDiscard"),
         cancelLabel: t("cancel"),
-      });
-      if (!ok) return;
+      }).finally(() => { recCloseAsking = -1; });
+      // A new recording that arrived meanwhile saves this take itself: nothing is left to discard.
+      if (!ok || recSaveBusy || recSavedOrAttached) return;
       // A new recording that arrived while the question was open already kept this take and now
       // owns the dialog: the answer was about the old take, so the new one is left alone.
       if (pendingRecPath !== path || recTakeKey !== askedTake) return;
@@ -567,15 +573,21 @@ export function bindCapture() {
     while (recActions.size) await Promise.all([...recActions]);
     // The user may have decided meanwhile (closed, saved, attached): then that decision owns it.
     if (gen !== recGen || !undecided()) return;
-    try {
-      await invoke("save_recording_now", { srcPath: pendingRecPath });
-      recSavedOrAttached = true;
-      // The take's extra parts go with it, before the next dialog changes the key.
-      await keepRecParts(false);
-      toast(besideStopNote(t("recPrevSaved")));
-    } catch (err) {
-      errToast(err);
-    }
+    // Closing the dialog now has to wait for this save like for one the user started.
+    recSaveBusy = true;
+    await trackRecAction((async () => {
+      try {
+        await invoke("save_recording_now", { srcPath: pendingRecPath });
+        recSavedOrAttached = true;
+        // The take's extra parts go with it, before the next dialog changes the key.
+        await keepRecParts(false);
+        toast(besideStopNote(t("recPrevSaved")));
+      } catch (err) {
+        errToast(err);
+      } finally {
+        recSaveBusy = false;
+      }
+    })());
   }
   async function convertRecording(rawPath, gen, format, lossless, converting, offerTools) {
     showRecErrorDetails("");

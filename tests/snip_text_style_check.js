@@ -210,8 +210,9 @@ for (const [field, value] of [["fontPx", 40], ["color", "#ff0000"], ["back", "pl
 // Cancelling an edit takes the discarded size out of the tool fields too.
 {
   const sb = sandbox();
-  let renders = 0;
+  let renders = 0, frames = 0;
   sb.snipEditRenderContext = () => { renders++; };
+  sb.snipEditShowTextSelection = () => { frames++; };
   vm.runInContext(extractBlock("function snipEditCancelTextInput() {"), sb);
   const op = { tool: "text", point: { x: 1, y: 2 }, text: "abc", color: "#000000", fontPx: 24, back: "none", outlinePx: 3 };
   sb.SE.ops = [op];
@@ -221,6 +222,11 @@ for (const [field, value] of [["fontPx", 40], ["color", "#ff0000"], ["back", "pl
   sb.ts.fontPx = 48; sb.snipEditTextToolChanged();
   sb.snipEditCancelTextInput();
   check("cancel: the panel is drawn again", renders, 1);
+  check("cancel: a closed editor draws no frame", frames, 0);
+  sb.SE.active = true;
+  sb.SE.textEdit = { point: op.point, op, before: { ...op } };
+  sb.snipEditCancelTextInput();
+  check("cancel: the frame around the selected text comes back", frames, 1);
   sb.ts.color = "#00ff00"; sb.snipEditTextToolChanged();
   check("a colour change after a cancel keeps the size", op.fontPx, 24);
 }

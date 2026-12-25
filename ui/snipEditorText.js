@@ -200,6 +200,7 @@ export function initSnipText(ctx) {
       // The discarded values must not ride along with the next change in the panel.
       snipEditSyncTextToolFrom(op);
       ctx.snipEditRenderContext();
+      if (SE.active) snipEditShowTextSelection();
     }
   }
   function snipEditFinishTextIfOpen() { if (SE.textEdit) snipEditCommitTextInput(); }

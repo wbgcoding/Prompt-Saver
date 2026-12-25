@@ -285,7 +285,7 @@ async function refreshPreview() {
     // opened as "any" may be another one than the default the preview got.
     await populateAudioDevices();
     if (gen !== previewGen || audioDeviceId !== ANY_MIC || !audioSelect.value) return;
-    if (audioSelect.value !== ANY_MIC && usedMicId() && audioSelect.value !== usedMicId()) refreshPreview();
+    if (audioSelect.value !== ANY_MIC && (usedMicId() || micFailed) && audioSelect.value !== usedMicId()) refreshPreview();
   } catch (err) {
     if (gen !== previewGen) return;
     preview.srcObject = null;

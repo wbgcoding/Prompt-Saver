@@ -174,6 +174,32 @@ cases.push(async () => {
   }
 });
 
+// Camera: the default microphone will not open while another one is remembered: the preview is
+// asked again with the remembered one, once.
+cases.push(async () => {
+  for (const [value, used, want] of [["m2", "", 2], ["any", "", 1], ["m2", "m2", 1]]) {
+    let asked = 0;
+    const el = () => ({ classList: { add() {}, remove() {}, toggle() {} } });
+    const sb = {
+      permissionReady: true, settingsReady: true, recorder: null, finishing: false, closeAfterFinish: false,
+      previewGen: 0, stream: null, stopStream() {}, resSelect: { value: "720" }, frameRate: 30, videoDeviceId: "",
+      ANY_MIC: "any", audioSelect: { value: "any" }, preview: {}, noDeviceEl: el(), micNoteEl: el(), startBtn: {},
+      t: (k) => k, shareCameraDevices() {}, usedMicId: () => used, showNoCamera() { check("camera stays on", false, true); },
+      cameraErrorKey: () => "", populateAudioDevices: async () => { sb.audioSelect.value = value; },
+      navigator: { mediaDevices: { getUserMedia: async (c) => {
+        if (c.audio && !used) throw Object.assign(new Error("busy"), { name: "NotReadableError" });
+        asked++;
+        return { getTracks: () => [] };
+      } } },
+    };
+    vm.createContext(sb);
+    vm.runInContext("async " + extractBlock(read("camera.js"), "function refreshPreview() {"), sb);
+    await vm.runInContext("refreshPreview()", sb);
+    await new Promise((r) => setTimeout(r, 5));
+    check(`remembered microphone ${value}, open one "${used}": previews`, asked, want);
+  }
+});
+
 // Camera: a new take starts its badge at zero, not at the length of the take before.
 cases.push(async () => {
   const start = read("camera.js");

@@ -28,7 +28,7 @@ function sandbox(over) {
     calls: [], toasts: [], errs: [],
     recModal: { classList: { contains: () => sb.hidden } }, hidden: false,
     pendingRecPath: "C:/rec/first.mp4", recSavedOrAttached: false, recGen: 3,
-    recWork: Promise.resolve(), recActions: new Set(),
+    recWork: Promise.resolve(), recActions: new Set(), recSaveBusy: false, recCloseAsking: -1,
     recTakeKey: "C:/rec/first-last.mp4", partCalls: [],
     invoke: async (cmd, args) => {
       if (cmd === "save_recording_parts") { sb.partCalls.push(args); return [2, 0]; }
@@ -38,7 +38,7 @@ function sandbox(over) {
     toast: (m) => sb.toasts.push(m), errToast: (e) => sb.errs.push(String(e)), t: (k) => k,
   }, over || {});
   vm.createContext(sb);
-  vm.runInContext("var recHandoff = Promise.resolve(), recStopNote = globalThis.recStopNote || '';" + extractBlock("function besideStopNote(msg) {") + extractBlock("async function keepRecParts(besideSaveAs, take = recTakeKey) {") + extractBlock("async function keepUndecidedRecording() {"), sb);
+  vm.runInContext("var recHandoff = Promise.resolve(), recStopNote = globalThis.recStopNote || '';" + extractBlock("function trackRecAction(work) {") + extractBlock("function besideStopNote(msg) {") + extractBlock("async function keepRecParts(besideSaveAs, take = recTakeKey) {") + extractBlock("async function keepUndecidedRecording() {"), sb);
   return sb;
 }
 
@@ -63,7 +63,7 @@ function dialogSandbox() {
     },
   });
   vm.runInContext("var recSaveBusy = false, recSaveAsBusy = false, recCopyBusy = false;"
-    + extractBlock("function trackRecAction(work) {") + extractBlock("async function closeRecModal() {")
+    + extractBlock("async function closeRecModal() {")
     + extractBlock("async function saveRecNow() {") + extractBlock("async function saveRecAs() {")
     + extractBlock("async function copyRecToClipboard() {")
     + extractBlock('$("rec-modal-yes").addEventListener("click", () => {') + ");", sb);
@@ -92,6 +92,49 @@ async function closeWhileSaving() {
     release();
     await closing;
     check("after a copy the close asks first and a refusal keeps the file", [sb.asked, discards(sb), sb.hidden], [1, [], false]);
+    await sb.closeRecModal();
+    check("a refused close can be asked again", sb.asked, 2);
+  }
+  {
+    // X pressed twice during a copy: one question, not two on top of each other.
+    const { sb, release } = dialogSandbox();
+    let answer;
+    sb.confirmDialog = () => { sb.asked += 1; return new Promise((r) => { answer = r; }); };
+    sb.trackRecAction(sb.copyRecToClipboard());
+    const closing = [sb.closeRecModal(), sb.closeRecModal()];
+    release();
+    await new Promise((r) => setTimeout(r, 5));
+    check("two closes during a copy ask once", sb.asked, 1);
+    answer(false);
+    await Promise.all(closing.map((c) => Promise.race([c, new Promise((r) => setTimeout(r, 20))])));
+  }
+  {
+    // A new take is saving the undecided one: a close waits for that save and discards nothing.
+    const { sb, release } = dialogSandbox();
+    const keeping = sb.keepUndecidedRecording();
+    await new Promise((r) => setTimeout(r, 5));
+    const closing = sb.closeRecModal();
+    await new Promise((r) => setTimeout(r, 5));
+    check("closing while the take is being kept discards nothing", [discards(sb), sb.hidden], [[], false]);
+    release();
+    await Promise.all([keeping, closing]);
+    check("the kept take survives the close", [discards(sb), sb.hidden], [[], true]);
+  }
+  {
+    // The discard question is open while a new take saves the old one: a yes comes too late.
+    const { sb, release } = dialogSandbox();
+    let answer;
+    sb.recCopiedNotSaved = true;
+    sb.confirmDialog = () => new Promise((r) => { answer = r; });
+    const closing = sb.closeRecModal();
+    await new Promise((r) => setTimeout(r, 5));
+    const keeping = sb.keepUndecidedRecording();
+    await new Promise((r) => setTimeout(r, 5));
+    answer(true);
+    await closing;
+    check("a late yes leaves the file being saved alone", discards(sb), []);
+    release();
+    await keeping;
   }
   {
     const { sb, release, handlers } = dialogSandbox();
@@ -197,7 +240,7 @@ const finished = require("./finish_guard.js")();
     const sb = {
       calls: [], toasts: [],
       pendingRecPath: "C:/rec/first.mp4", recTakeKey: "C:/rec/first-last.mp4",
-      recSavedOrAttached: false, recCopiedNotSaved: true, recGen: 3, recLateOutput: "", recSaveBusy: false, recSaveAsBusy: false, recCopyBusy: false,
+      recSavedOrAttached: false, recCopiedNotSaved: true, recGen: 3, recLateOutput: "", recSaveBusy: false, recSaveAsBusy: false, recCopyBusy: false, recCloseAsking: -1,
       recWork: Promise.resolve(), recProgressOff: null,
       recModal: el(), recPreview: el(), recStatus: { classList: { remove() {} }, onclick: null },
       confirmDialog: () => new Promise((r) => { answer = r; }),
