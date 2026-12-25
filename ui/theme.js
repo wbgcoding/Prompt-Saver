@@ -407,11 +407,13 @@ export function themeVarRow(key, fallback, defaults = {}) {
     const raw = hex.value.trim();
     if (!raw) { clearVar(); return; }
     const value = raw[0] === "#" ? raw : `#${raw}`;
-    if (HEX_RE.test(value)) { setVar(value.toLowerCase()); return; }
+    // Enter fires this while the field keeps the focus, and painting leaves a focused field alone.
+    const showUsed = () => { hex.value = themeDraft.vars[key] || fallback; };
+    if (HEX_RE.test(value)) { setVar(value.toLowerCase()); showUsed(); return; }
     hex.classList.add("invalid");
     shake(hex);
     setTimeout(() => hex.classList.remove("invalid"), 900);
-    paint();
+    showUsed();
   });
   reset.addEventListener("click", clearVar);
   themeRowPainters.push(paint);

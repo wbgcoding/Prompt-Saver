@@ -281,6 +281,27 @@ later(async () => {
   check(/id="cancel-btn"/.test(buttons[buttons.length - 1]), "Discard is the last recording bar button");
 }
 
+// A theme colour field that still has the focus after Enter shows the colour in use.
+{
+  const doc = { createElement: (t) => fakeEl(t), activeElement: null };
+  const box = run(extractBlock(read("theme.js"), "export function themeVarRow(").replace("export ", "") + ";globalThis.row = themeVarRow;", {
+    document: doc, t: (k) => k, THEME_VAR_LABELS: { bg: "bg" }, CLEAR_SVG: "", HEX_RE: /^#[0-9a-f]{6}$/i,
+    themeDraft: { vars: {} }, themeRowPainters: [], shake() {}, setTimeout() {}, openColorPop() {}, previewThemeDraft() {},
+    deriveTheme: (bg) => ({ bg }), paintThemeRows() {},
+  });
+  const row = { kids: [] };
+  doc.createElement = (t) => { const el = fakeEl(t); el.append = (...k) => { row.kids = k; }; return el; };
+  box.row("bg", "#101010", { bg: "#101010", accent: "#202020" });
+  const hex = row.kids[2];
+  doc.activeElement = hex;
+  hex.value = "aabbcc";
+  hex.dispatch("change", {});
+  check(hex.value === "#aabbcc", `a colour typed without # is completed, got ${hex.value}`);
+  hex.value = "#12";
+  hex.dispatch("change", {});
+  check(hex.value === "#aabbcc", `an invalid colour gives way to the last valid one, got ${hex.value}`);
+}
+
 // A section awaiting a promise that never settles would let node drain its loop and exit 0 unseen.
 let guard;
 const timedOut = new Promise((resolve) => { guard = setTimeout(() => { problems.push("an async check never finished"); resolve(); }, 3000); });
