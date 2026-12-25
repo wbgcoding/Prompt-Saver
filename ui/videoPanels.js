@@ -12,7 +12,7 @@ import { markedRange, centeredRect, addOverlay, startAddVideo, renderOverlayEdit
 import { snapRect } from "./videoPreview.js";
 import { $, MIN_CLIP_MS, SILENT_FORMATS, TIMELINE_ZOOM_STEP, VE, appWin, assignSyncWinButtons, clamp, closeShortcutsModal, even, formatExt, frameMs, invoke, openShortcutsModal, parseTime, setHelpSection, settings, t, toast, withExtension } from "./videoCore.js";
 import { hasEdits, opOf, opsOf, pushOp, pushReplacing, redo, removeOps, replaceOps, undo } from "./videoOps.js";
-import { fitZoom, keptSegments, loadStrip, renderRegions, scheduleWaves, setZoom, trimBounds } from "./videoTimeline.js";
+import { fitZoom, keptSegments, renderRegions, setZoom, trimBounds } from "./videoTimeline.js";
 import { applyPreviewSpeed, seek, togglePlay } from "./videoPlayback.js";
 import { applyScalePresetKey, currentScalePresetKey, renderEditFields, scaleForPercent, setSpeed, setTrim, updateScaleCurrent } from "./videoEditPanel.js";
 import { closeWindow } from "./videoKeyboard.js";
