@@ -1582,7 +1582,17 @@ async function scaleCapCheck() {
   expect("a size within the limit stays as typed", free === "7680x100", free);
 }
 
-cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(clipAnchorCheck).then(fieldRefreshCheck).then(scaleCapCheck).then(() => {
+// Only a video extension is swapped: a dot inside the typed name belongs to the name.
+async function extensionSwapCheck() {
+  const sb = vm.createContext({});
+  const line = src.split("\n").find((l) => l.includes("const withExtension = "));
+  vm.runInContext(line.replace(/^export /, "") + "\nglobalThis.swap = withExtension;", sb);
+  const cases = [["D:\\Out\\Version 1.5 demo", "D:\\Out\\Version 1.5 demo.mp4"], ["D:\\Out\\a.webm", "D:\\Out\\a.mp4"],
+    ["D:\\Out\\a.MKV", "D:\\Out\\a.mp4"], ["D:\\Out\\a.mp4", "D:\\Out\\a.mp4"], ["D:\\v1.2\\clip", "D:\\v1.2\\clip.mp4"]];
+  for (const [from, to] of cases) expect(`destination ${from}`, sb.swap(from, "mp4") === to, sb.swap(from, "mp4"));
+}
+
+cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(clipAnchorCheck).then(fieldRefreshCheck).then(scaleCapCheck).then(extensionSwapCheck).then(() => {
 if (problems.length) {
   console.log(`${problems.length} problem(s):`);
   for (const p of problems) console.log(" - " + p);

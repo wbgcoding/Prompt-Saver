@@ -72,7 +72,7 @@ export const EXPORT_KBPS = { high: 12000, small: 4000, lossless: null };
 export const SILENT_FORMATS = new Set(["gif"]);
 export const formatExt = (fmt) => fmt;
 // A chosen destination path with only its extension swapped: the folder and file name stay.
-export const withExtension = (path, ext) => `${String(path).replace(/\.[^\\/.]+$/, "")}.${ext}`;
+export const withExtension = (path, ext) => `${String(path).replace(/\.(mp4|m4v|mov|mkv|webm|avi|wmv|gif)$/i, "")}.${ext}`;
 // A length above which a GIF tends to balloon in size: shown as a warning, never enforced.
 export const SILENT_FORMAT_LENGTH_WARN_MS = 10000;
 // ---------------------------------------------------------------- state
