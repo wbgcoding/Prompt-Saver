@@ -571,6 +571,7 @@ function showNotices() {
   if (document.hidden) return;
   document.removeEventListener("visibilitychange", showNotices);
   const next = () => {
+    if (document.hidden) { document.addEventListener("visibilitychange", showNotices); return; }
     const msg = hiddenNotices.shift();
     if (msg === undefined) return;
     toast(msg, null, "", null, TOAST_NOTICE_MS);

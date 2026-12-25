@@ -208,6 +208,25 @@ later(async () => {
   }
 });
 
+// A second waiting notice stays queued while the window is hidden again.
+later(async () => {
+  const core = read("core.js");
+  const code = ["function showNotices(", "export function noticeToast("]
+    .map((m) => extractBlock(core, m).replace(/^export /, "")).join("\n") + ";globalThis.go = noticeToast;";
+  const shown = [], timers = [], listeners = new Set();
+  const document = { hidden: true, addEventListener: (_, f) => listeners.add(f), removeEventListener: (_, f) => listeners.delete(f) };
+  const sb = run(code, { document, hiddenNotices: [], toast: (m) => shown.push(m), TOAST_NOTICE_MS: 1, setTimeout: (f) => timers.push(f) });
+  const flip = (hidden) => { document.hidden = hidden; [...listeners].forEach((f) => f()); };
+  sb.go("one");
+  sb.go("two");
+  flip(false);
+  flip(true);
+  timers.splice(0).forEach((f) => f());
+  check(String(shown) === "one", "no notice runs out unseen, got " + shown);
+  flip(false);
+  check(String(shown) === "one,two" && !listeners.size, "the second notice shows with the window, got " + shown);
+});
+
 Promise.all(pending).then(() => {
   for (const p of problems) console.log("FAIL: " + p);
   console.log(problems.length ? `${problems.length} problem(s)` : "OK");
