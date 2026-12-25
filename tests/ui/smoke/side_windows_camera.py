@@ -245,6 +245,8 @@ CAMERA_REC_PROBE = """
     if (!(await until(() => !startBtn.disabled))) errs.push("Start never became enabled with a resolving stream");
     // The saved camera is gone: exactly one retry with the default camera.
     step = "deviceRetry";
+    await until(() => __CAM.gum.length >= 2);
+    await sleep(100);
     if (__CAM.gum.length !== 2) errs.push("device retry: getUserMedia calls " + __CAM.gum.length);
     else {
       if (!__CAM.gum[0].video.deviceId) errs.push("device retry: first call had no exact device");

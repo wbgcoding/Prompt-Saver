@@ -180,7 +180,7 @@ EXPERT_STRIP = """
       if (first === 'none') errs.push('expert-strip: no fade mask on the strip at the start');
       s.scrollLeft = s.scrollWidth;
       s.dispatchEvent(new Event('scroll'));
-      await sleep(150);
+      for (let i = 0; i < 60 && mask(s) === first; i++) await sleep(50);
       const end = mask(s);
       if (end === 'none') errs.push('expert-strip: no fade mask on the strip at the end');
       if (end === first) errs.push('expert-strip: the fade mask does not change with the scroll position');

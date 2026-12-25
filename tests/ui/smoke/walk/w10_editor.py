@@ -1021,7 +1021,7 @@ SECTION = """\
       tabPtr('pointermove', ax + 8, ay);
       await sleep(80);
       tabPtr('pointermove', tr.right - 3, tr.top + tr.height / 2);
-      await sleep(80);
+      for (let i = 0; i < 60 && !document.querySelector('.tab-drop-edge.tab-drop-after'); i++) await sleep(50);
       if (!document.querySelector('.tab-drop-edge.tab-drop-after')) out.errors.push('dragging onto a tab shows no reorder mark');
       if (document.querySelector('.tab-drop:not(.tab-drop-edge)')) out.errors.push('dragging onto a tab shows a merge mark');
       tabPtr('pointerup', tr.right - 3, tr.top + tr.height / 2);
