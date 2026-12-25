@@ -8,7 +8,7 @@ import { APP_NAME } from "./brand.js";
 import { swapIcon } from "./motion.js";
 import { LANGS, compactTexts } from "./i18n.js";
 import { DRAG_THRESHOLD_DEFAULT, loadDblClickMs } from "./copyDefaults.js";
-import { COPIED_MS, RING_MIN, RING_MAX, dragOutModKey, resolveLang, fileUri, playCopySound, applyCopySizeLevel, markSelectedSize, readCopyPrefs, copyGate, needsMainWindowCopy, pasteFailText, refreshParkedBadge, rotateBadgeLabel } from "./floatShared.js";
+import { COPIED_MS, RING_MIN, RING_MAX, dragOutModKey, resolveLang, fileUri, playCopySound, applyCopySizeLevel, markSelectedSize, readCopyPrefs, copyGate, needsMainWindowCopy, pasteFailText, refreshParkedBadge, rotateBadgeLabel, UNLOCK_POLL_MS } from "./floatShared.js";
 
 // Frameless window: the title is invisible in the app but shows in the Alt-Tab switcher, so
 // it comes from the brand.
@@ -575,9 +575,20 @@ async function loadName() {
 const lockedFace = (p) => ({ ...p, locked: true, image: "", show_image: false, text: "", variants: [], caption: "", file_path: "", icon_path: "" });
 const LOCK_MARK = '<svg class="lock-mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
 // The vault is unlocked in the main window and nothing announces it, so a locked pill asks again.
-const UNLOCK_POLL_MS = 2000;
 let unlockTimer = 0;
+// The relock is not announced either: an open confidential entry asks once its key has run out.
+let relockTimer = 0;
+async function armRelock() {
+  const open = pSecret && !pLocked;
+  const st = open ? await invoke("secret_vault_status").catch(() => null) : null;
+  clearTimeout(relockTimer);
+  relockTimer = 0;
+  if (!st || !pSecret || pLocked) return;
+  if (!st.unlocked) return loadName();
+  if (st.remaining_secs != null) relockTimer = setTimeout(loadName, (st.remaining_secs + 1) * 1000);
+}
 function watchUnlock() {
+  armRelock();
   if (pLocked && !unlockTimer) unlockTimer = setInterval(loadName, UNLOCK_POLL_MS);
   else if (!pLocked && unlockTimer) { clearInterval(unlockTimer); unlockTimer = 0; }
 }
@@ -1156,6 +1167,7 @@ listen("language-changed", () => applySettings().catch(() => {}));
 // on screen would stay off until the next restart.
 listen("settings-changed", () => {
   applySettings().catch(() => {});
+  armRelock(); // the lock timeout may just have been shortened
   refreshParkedBadge(invoke, promptId, parkedBadge);
 });
 

@@ -343,7 +343,7 @@ section(() => {
 section(() => {
   const src = read("folder.js");
   const replies = [];
-  const sb = { folderId: "f", state: null, invoke: () => new Promise((r) => replies.push(r)), renderIcon() {}, markSelectedSize() {}, menuEl: {}, open: "closed", reflow: async () => {} };
+  const sb = { folderId: "f", state: null, watchVault: async () => {}, invoke: () => new Promise((r) => replies.push(r)), renderIcon() {}, markSelectedSize() {}, menuEl: {}, open: "closed", reflow: async () => {} };
   vm.createContext(sb);
   vm.runInContext("var loadSeq = 0;\n" + extractBlock(src, "async function loadState(") + "\nthis.loadState = loadState;", sb);
   later(async () => {
@@ -804,7 +804,8 @@ const timedOut = new Promise((resolve) => { guard = setTimeout(() => { problems.
 later(async () => {
   const src = read("floating.js");
   const emitted = [], invoked = [];
-  let unlocked = false, tick = null;
+  let unlocked = false, tick = null, left = null, relock = null, relockMs = 0;
+  const settle = () => new Promise((r) => setImmediate(r));
   const label = {
     text: "", mark: "",
     set textContent(v) { this.text = v; this.mark = ""; },
@@ -815,12 +816,14 @@ later(async () => {
     promptId: "s1", pSecret: false, pLocked: false, pText: "", pVariants: [], label, shown: null,
     menuOpen: false, copyPrefs: {}, pillTexts: {},
     setInterval: (fn) => { tick = fn; return 1; }, clearInterval: () => { tick = null; },
+    setTimeout: (fn, ms) => { relock = fn; relockMs = ms; return 2; }, clearTimeout: () => {}, UNLOCK_POLL_MS: 2000,
+    listen: (_n, fn) => { sb.onSettings = fn; }, applySettings: async () => {}, refreshParkedBadge: () => {}, parkedBadge: null,
     document: { createElement: () => ({ innerHTML: "", text: "", append(t) { this.text = t; } }) },
     invoke: async (cmd) => {
       invoked.push(cmd);
       if (cmd === "get_prompt") { if (!unlocked) throw "secret-locked"; return { id: "s1", name: "Bank", text: "plain", secret: true }; }
       if (cmd === "get_prompts_by_ids") return [{ id: "s1", name: "Bank", text: "", secret: true, locked: true }];
-      if (cmd === "secret_vault_status") return { unlocked };
+      if (cmd === "secret_vault_status") return { unlocked, remaining_secs: unlocked ? left : null };
       return true;
     },
     emit: async (name, id) => { emitted.push(name + ":" + id); },
@@ -828,14 +831,15 @@ later(async () => {
     needsMainWindowCopy: () => false,
     showCopied: () => {}, closeMenu: () => {},
   };
-  const poll = src.slice(src.indexOf("const UNLOCK_POLL_MS"), src.indexOf("function watchUnlock("));
+  const poll = src.slice(src.indexOf("let unlockTimer"), src.indexOf("function watchUnlock("));
   const face = src.split("\n").filter((l) => /^const (lockedFace|LOCK_MARK) =/.test(l)).join("\n");
   // applyPrompt is reduced to its head: the fields and the lock sign, without the media part.
   const head = extractBlock(src, "function applyPrompt(p)");
   const apply = head.slice(head.indexOf("  label.textContent"), head.indexOf("  const iconKind"));
   run([face, poll, extractBlock(src, "function watchUnlock("),
     "const pill = {}; function applyPrompt(p) {" + apply + " pText = p.text; shown = p; }",
-    extractBlock(src, "async function loadName("), extractBlock(src, "async function activatePill(")].join("\n"), sb);
+    extractBlock(src, "async function loadName("), extractBlock(src, "async function activatePill("),
+    extractBlock(src, 'listen("settings-changed", () => {') + ");"].join("\n"), sb);
   await sb.loadName();
   check(label.textContent === "Bank" && label.mark.includes("lock-mark"), "a locked floating button shows its name with a lock sign");
   check(typeof tick === "function", "a locked button keeps asking for the unlock");
@@ -848,6 +852,23 @@ later(async () => {
   emitted.length = 0;
   await sb.activatePill();
   check(emitted.join() === "prompt-tray-copy:s1" && !invoked.includes("copy_prompt"), "an unlocked confidential entry still copies through the main window");
+  // The key runs out while the button is open: it closes at that moment on its own.
+  left = 1;
+  await sb.loadName();
+  await settle();
+  check(relockMs === 2000 && typeof relock === "function", "an open confidential button waits for the key to run out");
+  unlocked = false;
+  if (relock) await relock();
+  await settle();
+  check(label.mark.includes("lock-mark") && sb.pText === "" && sb.shown.image === "" && sb.shown.caption === "" && typeof tick === "function", "an open confidential button locks itself when the vault relocks");
+  // A shortened timeout may end the key at once: the settings change closes the button.
+  unlocked = true; left = null;
+  await sb.loadName();
+  await settle();
+  unlocked = false;
+  sb.onSettings();
+  await settle(); await settle();
+  check(label.mark.includes("lock-mark") && sb.pText === "", "a shortened lock timeout closes an open button");
 });
 
 // Folder window: a confidential member is copied by the main window and cannot be dragged out.
@@ -875,6 +896,34 @@ later(async () => {
     dataTransfer: { setData: (_k, v) => { data = v; } },
   });
   check(refused && data === null, "dragging a confidential member is refused");
+});
+
+// Folder window: the picture of a confidential member shows only while the vault is open.
+later(async () => {
+  const src = read("folder.js");
+  let unlocked = false, timer = null, waited = 0, painted = 0;
+  const secret = { id: "s1", secret: true, show_image: true, image: "data:x" };
+  const sb = {
+    state: { members: [secret] }, open: "closed", UNLOCK_POLL_MS: 2000,
+    mediaKind: () => "", convertFileSrc: (p) => p,
+    invoke: async () => ({ unlocked, remaining_secs: unlocked ? 60 : null }),
+    setTimeout: (fn, ms) => { timer = fn; waited = ms; return 1; }, clearTimeout: () => {},
+    renderIcon: () => { painted++; }, renderGrid: () => {},
+  };
+  const from = src.indexOf("let vaultOpen");
+  run((from < 0 ? "" : src.slice(from, src.indexOf("function faceSrc("))) + extractBlock(src, "function faceSrc("), sb);
+  const watch = async () => { if (sb.watchVault) await sb.watchVault(); };
+  await watch();
+  check(sb.faceSrc(secret) === "", "a locked vault hides the picture of a confidential folder member");
+  check(sb.faceSrc({ show_image: true, image: "data:y" }) === "data:y", "an ordinary member keeps its picture");
+  check(waited === 2000, "a folder with a locked member keeps asking for the unlock");
+  unlocked = true;
+  await watch();
+  check(sb.faceSrc(secret) === "data:x" && painted === 1 && waited === 61000, "the picture returns after the unlock and the folder waits for the relock");
+  unlocked = false;
+  if (timer) await timer();
+  check(sb.faceSrc(secret) === "" && painted === 2, "the folder hides the picture again when the vault relocks");
+  check(/renderIcon\(\);\n\s*watchVault\(\);/.test(src), "a freshly loaded folder asks for the vault state");
 });
 
 // Quick-copy button: a confidential entry cannot be dragged out, an ordinary one can.

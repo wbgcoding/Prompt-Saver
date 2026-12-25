@@ -9,7 +9,7 @@ import { APP_NAME } from "./brand.js";
 import { swapIcon } from "./motion.js";
 import { LANGS, compactTexts } from "./i18n.js";
 import { DRAG_THRESHOLD_DEFAULT, loadDblClickMs } from "./copyDefaults.js";
-import { blockNativeContextMenu, COPIED_MS, RING_MIN, RING_MAX, dragOutModKey, FOLDER_SVG, resolveLang, fileUri, playCopySound, markSelectedSize, rotateBadgeLabel, readCopyPrefs, copyGate, needsMainWindowCopy, pasteFailText, refreshParkedBadge, serialInvoke } from "./floatShared.js";
+import { blockNativeContextMenu, COPIED_MS, RING_MIN, RING_MAX, dragOutModKey, FOLDER_SVG, resolveLang, fileUri, playCopySound, markSelectedSize, rotateBadgeLabel, readCopyPrefs, copyGate, needsMainWindowCopy, pasteFailText, refreshParkedBadge, serialInvoke, UNLOCK_POLL_MS } from "./floatShared.js";
 
 // Frameless window: the title is invisible in the app but shows in the Alt-Tab
 // switcher, so it comes from the brand rather than a hardcoded English word.
@@ -93,11 +93,31 @@ const px = (v) => `${Math.round(v)}px`;
 
 // ---- rendering ----
 
+// A confidential member's picture shows only while the vault is open. Neither the unlock nor the
+// relock is announced, so the folder asks: regularly while locked, once when the key runs out.
+let vaultOpen = false;
+let vaultTimer = 0;
+async function watchVault() {
+  const hidden = state.members.some((p) => p.secret && p.show_image);
+  const st = hidden ? await invoke("secret_vault_status").catch(() => null) : null;
+  clearTimeout(vaultTimer);
+  vaultTimer = 0;
+  if (!hidden) return;
+  const unlocked = !!st?.unlocked;
+  if (unlocked !== vaultOpen) {
+    vaultOpen = unlocked;
+    renderIcon();
+    if (open === "grid") renderGrid();
+  }
+  if (!unlocked) vaultTimer = setTimeout(watchVault, UNLOCK_POLL_MS);
+  else if (st.remaining_secs != null) vaultTimer = setTimeout(watchVault, (st.remaining_secs + 1) * 1000);
+}
+
 // Picture for a preview/grid tile: the stored still, else a gif/image attachment.
 // A video falls back to the colour + name face (a decoder per mini tile would cost
 // far more than it shows).
 function faceSrc(p) {
-  if (!p.show_image) return "";
+  if (!p.show_image || (p.secret && !vaultOpen)) return "";
   if (p.image) return p.image;
   const path = p.icon_path || p.file_path;
   const kind = path ? mediaKind(path) : "";
@@ -390,6 +410,7 @@ async function loadState() {
   if (!data || seq !== loadSeq) return;
   state = data;
   renderIcon();
+  watchVault();
   // The stored scale arrives here, not through applyPrefs, and both run in
   // parallel; without this the size menu keeps whatever applySettings marked.
   markSelectedSize(menuEl, state.scale);
