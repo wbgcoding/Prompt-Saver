@@ -384,6 +384,23 @@ function sandbox() {
   sb.snipEditSetZoom(8);
   check("the text frame is drawn at the new zoom", drawn, [8]);
 }
+// A crop shrunk to a few pixels (nudge, resize) still exports that part, never the whole image.
+{
+  const size = (rect) => {
+    const sb = sandbox();
+    sb.SE.ops = [{ tool: "crop", rect }];
+    sb.SE.w = 400; sb.SE.h = 300; sb.SE.tool = "rect";
+    sb.snipEditClamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    sb.snipOriginalToggle = { reset() {} };
+    sb.snipEditBaseCv = { width: 400, height: 300 };
+    sb.document = { createElement: () => ({ getContext: () => ({ drawImage() {} }) }) };
+    const out = sb.snipEditExportCanvas(false);
+    return [out.width, out.height];
+  };
+  check("a flat crop stays flat", size({ x: 10, y: 10, w: 200, h: 6 }), [200, 6]);
+  check("a narrow crop stays narrow", size({ x: 10, y: 10, w: 4, h: 100 }), [4, 100]);
+  check("a crop rounded to nothing keeps one pixel", size({ x: 400, y: 300, w: 0.2, h: 0.2 }), [1, 1]);
+}
 const asyncChecks = [];
 // Close with a picture the caller just exported: it is reused while nothing changed, and a change
 // since then (the editor stays open during the save) takes a fresh export.
