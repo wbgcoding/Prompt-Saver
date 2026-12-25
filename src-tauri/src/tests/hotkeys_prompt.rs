@@ -383,3 +383,21 @@ fn the_capture_flag_is_read_through_one_accessor() {
     CAPTURE_ACTIVE.store(false, std::sync::atomic::Ordering::SeqCst);
     assert!(!hotkey_capture_active());
 }
+
+#[test]
+fn a_mapped_key_gives_its_character() {
+    assert_eq!(mapped_char(0xDC), Some('Ü'));
+    assert_eq!(mapped_char(0x8000_005E), Some('^'), "an accent key carries the top bit");
+    assert_eq!(mapped_char(0), None);
+    assert_eq!(mapped_char(0x20), None);
+}
+
+#[test]
+fn the_layout_names_only_parseable_keys() {
+    let labels = key_labels();
+    assert!(!labels.is_empty());
+    for (name, label) in labels {
+        assert!(accel_error(&format!("Ctrl+Alt+{name}")).is_ok(), "{name} is a key the parser knows");
+        assert_eq!(label.chars().count(), 1);
+    }
+}

@@ -54,11 +54,12 @@ function voiceCommandIndex(lang) {
   return { map, maxWords };
 }
 
-function voiceEmitWord(word, capNext, outSoFar) {
+// Case follows the spoken language: Turkish pairs "i" with "İ".
+function voiceEmitWord(word, capNext, outSoFar, lang) {
   // No space right after our own newline/tab, or after an opening bracket we
   // just inserted: "(" should hug the word that follows it.
   const needsSpace = outSoFar.length > 0 && !/[\n\t(]$/.test(outSoFar);
-  const w = capNext ? word.charAt(0).toUpperCase() + word.slice(1) : word;
+  const w = capNext ? word.charAt(0).toLocaleUpperCase(lang) + word.slice(1) : word;
   return (needsSpace ? " " : "") + w;
 }
 
@@ -122,12 +123,12 @@ function applyVoiceCommandsCjk(text, commands, literalWord) {
 // is that word (what a person says alone after a pause), with or without the literal escape word
 // in front. Anything else is left exactly as the engine wrote it.
 const EDGE_MARKS = /^[\s\p{P}\p{S}]+|[\s\p{P}\p{S}]+$/gu;
-function applyVoiceCommandsWholePhrase(text, commands, literalWord) {
+function applyVoiceCommandsWholePhrase(text, commands, literalWord, lang) {
   const bare = text.replace(EDGE_MARKS, "");
-  const key = bare.toLowerCase();
+  const key = bare.toLocaleLowerCase(lang);
   if (commands.has(key)) return commands.get(key).value;
-  const lead = literalWord + " ";
-  if (key.startsWith(lead) && commands.has(key.slice(lead.length))) return bare.slice(lead.length);
+  const lead = CJK_LANGS.has(lang) ? literalWord : literalWord + " "; // no spaces between words there
+  if (key.startsWith(lead) && commands.has(key.slice(lead.length).trim())) return bare.slice(lead.length).trim();
   return text;
 }
 
@@ -137,14 +138,14 @@ export function applyVoiceCommands(text, opts) {
   const o = opts || {};
   const lang = o.lang || "en";
   if (!o.punct || !text) return text;
-  const literalWord = (VOICE_LITERAL_WORD[lang] || VOICE_LITERAL_WORD.en).toLowerCase();
+  const literalWord = (VOICE_LITERAL_WORD[lang] || VOICE_LITERAL_WORD.en).toLocaleLowerCase(lang);
   const { map: commands, maxWords } = voiceCommandIndex(lang);
-  if (o.engine === "whisper") return applyVoiceCommandsWholePhrase(text, commands, literalWord);
+  if (o.engine === "whisper") return applyVoiceCommandsWholePhrase(text, commands, literalWord, lang);
   if (CJK_LANGS.has(lang)) return applyVoiceCommandsCjk(text, commands, literalWord);
   const tokens = text.split(/\s+/).filter(Boolean);
   // The escape word can itself be several words ("harfi harfine").
   const literalTokens = literalWord.split(/\s+/);
-  const isLiteralAt = (i) => literalTokens.every((word, k) => (tokens[i + k] || "").toLowerCase() === word);
+  const isLiteralAt = (i) => literalTokens.every((word, k) => (tokens[i + k] || "").toLocaleLowerCase(lang) === word);
   let out = "";
   let capNext = false;
   let forceLiteral = false;
@@ -154,10 +155,10 @@ export function applyVoiceCommands(text, opts) {
       // ("punto y coma" must not become "punto y" plus a comma).
       let span = 1;
       for (let w = Math.min(maxWords, tokens.length - i); w >= 2; w--) {
-        if (commands.has(tokens.slice(i, i + w).join(" ").toLowerCase())) { span = w; break; }
+        if (commands.has(tokens.slice(i, i + w).join(" ").toLocaleLowerCase(lang))) { span = w; break; }
       }
       for (let k = 0; k < span; k++) {
-        out += voiceEmitWord(tokens[i + k], capNext, out);
+        out += voiceEmitWord(tokens[i + k], capNext, out, lang);
         capNext = false;
       }
       i += span - 1;
@@ -170,7 +171,7 @@ export function applyVoiceCommands(text, opts) {
       // said.
       if (i + literalTokens.length >= tokens.length) {
         for (let k = 0; k < literalTokens.length; k++) {
-          out += voiceEmitWord(tokens[i + k], capNext, out);
+          out += voiceEmitWord(tokens[i + k], capNext, out, lang);
           capNext = false;
         }
         i += literalTokens.length - 1;
@@ -183,17 +184,17 @@ export function applyVoiceCommands(text, opts) {
     let matched = null;
     let consumed = 1;
     for (let w = Math.min(maxWords, tokens.length - i); w >= 1; w--) {
-      const phrase = tokens.slice(i, i + w).join(" ").toLowerCase();
+      const phrase = tokens.slice(i, i + w).join(" ").toLocaleLowerCase(lang);
       if (commands.has(phrase)) { matched = commands.get(phrase); consumed = w; break; }
     }
     if (matched) {
       i += consumed - 1;
       // An opening bracket belongs to the word after it, so the space goes in front.
-      out += matched.value === "(" ? voiceEmitWord("(", false, out) : matched.value;
+      out += matched.value === "(" ? voiceEmitWord("(", false, out, lang) : matched.value;
       if (o.autoCaps && (SENTENCE_END.has(matched.value) || matched.value === "\n\n")) capNext = true;
       continue;
     }
-    out += voiceEmitWord(tokens[i], capNext, out);
+    out += voiceEmitWord(tokens[i], capNext, out, lang);
     capNext = false;
   }
   return out;

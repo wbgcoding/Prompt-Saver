@@ -590,6 +590,7 @@ pub fn run() {
             update::run_update_check,
             shortcuts::set_hotkey,
             shortcuts::check_hotkey,
+            shortcuts::key_labels,
             shortcuts::set_hotkey_capture,
             shortcuts::focus_main_window,
             var_prompt::open_var_window,

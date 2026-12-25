@@ -28,12 +28,12 @@ export function applyI18n() {
     else el.title = t(el.dataset.i18nTitle);
   });
   document.querySelectorAll("[data-i18n-aria]").forEach((el) => { el.setAttribute("aria-label", t(el.dataset.i18nAria)); });
-  // The maximize button's title flips between maximize and restore with the window state.
+  // The maximize button's label flips between maximize and restore with the window state.
   document.querySelectorAll("[data-status-key]").forEach((el) => {
     el.textContent = t(el.dataset.statusKey).replace("{" + el.dataset.statusToken + "}", () => el.dataset.statusValue);
   });
   const winMax = document.getElementById("win-max");
-  if (winMax) winMax.title = t(document.body.classList.contains("win-maximized") ? "winRestore" : "winMaximize");
+  if (winMax) winMax.setAttribute("aria-label", t(document.body.classList.contains("win-maximized") ? "winRestore" : "winMaximize"));
   // Cached video tiles keep their media bar across a language switch; its button labels
   // are not markup, so data-i18n never reaches them. Walk videoCache itself: a tile from
   // an inactive view is cached but detached, so querySelectorAll would miss it.
@@ -233,12 +233,13 @@ export function wireTooltips() {
   };
   document.addEventListener("pointerover", (e) => {
     if (drag) return; // no hover hints mid-drag
-    if (!flag("tooltipsEnabled")) { if (tipCur || tipPending) hideTileTip(); return; } // master switch off
     const el = e.target.closest?.("[data-tip-name], [data-tip], [title]");
     // Minimize/maximize/close never get a hint: they are universally understood
     // and a tooltip right under the cursor there is only in the way.
     if (!el || el.closest(".win-controls")) { if (tipCur) hideTileTip(); clearTipShow(); return; }
     if (el.hasAttribute("title")) { el.dataset.tip = el.getAttribute("title"); el.removeAttribute("title"); }
+    // Master switch, after the title is gone: a title left in place shows the hint of Windows.
+    if (!flag("tooltipsEnabled")) { if (tipCur || tipPending) hideTileTip(); return; }
     const name = el.dataset.tipName || el.dataset.tip || "";
     if (!name) { hideTileTip(); return; }
     if (el === tipCur) return;     // already showing on this element
@@ -277,7 +278,7 @@ export async function wireWindowControls() {
       const max = await win.isMaximized();
       document.body.classList.toggle("win-maximized", max);
       const b = $("win-max");
-      if (b) { b.title = t(max ? "winRestore" : "winMaximize"); delete b.dataset.tip; }
+      if (b) b.setAttribute("aria-label", t(max ? "winRestore" : "winMaximize")); // no title: Windows would show it
     } catch (_) {}
   };
   $("win-min")?.addEventListener("click", () => { win.minimize().catch(() => {}); });
@@ -336,10 +337,10 @@ export function wireSearchSuggest(input, opts = {}) {
     hide();
   };
   const pickPinned = (entry) => {
-    hide();
-    if (opts.onPickPinned) { opts.onPickPinned(entry); return; }
+    if (opts.onPickPinned) { hide(); opts.onPickPinned(entry); return; }
     input.value = entry.query;
     input.dispatchEvent(new Event("input", { bubbles: true }));
+    hide(); // last: the input event opens the list
   };
   // The rows as shown, in order: {entry} for a pinned one, {term} for a recent one.
   let shown = [];

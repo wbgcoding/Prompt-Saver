@@ -1720,6 +1720,7 @@ const RESULTS = {
   os_user_name: () => "tester",
   // F20: the backend is the authority on a capture. Same three answers the real
   // check gives, so the editor's inline error is driven by a real rejection.
+  key_labels: () => ({}),
   check_hotkey: (a) => {
     const accel = String((a && a.hotkey) || "").toLowerCase();
     if (/^(commandorcontrol|ctrl)\+[a-z]$/.test(accel)) throw new Error("hotkey-system");

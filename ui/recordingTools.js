@@ -121,13 +121,12 @@ export async function runBatchExportRecordings(dir, names) {
     durationsMs = await readDurations();
   } catch (err) {
     if (String(err) === "ffmpeg-missing") {
-      if (!await requestFfmpegDownload(t, errToast) || call !== batchExportCall) return;
+      if (!await requestFfmpegDownload(t, errToast)) return;
       try { durationsMs = await readDurations(); } catch (retryErr) { errToast(retryErr); return; }
     } else {
       durationsMs = names.map(() => 0);
     }
   }
-  if (call !== batchExportCall) return;
   const diskWarn = await invoke("check_export_disk_space_batch", { destDir, format, videoKbps, losslessQuality, durationsMs }).catch(() => null);
   if (diskWarn) {
     const msg = t("recDiskWarnExportMsg")

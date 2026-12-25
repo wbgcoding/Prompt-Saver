@@ -130,7 +130,8 @@ export function hlCode(escCode, lang) {
   return out + escCode.slice(last);
 }
 
-export const MD_FENCE = /^\s{0,3}(`{3,}|~{3,})\s*([A-Za-z0-9+#._-]*)\s*$/;
+// Anything after the language word (a title, line numbers) is accepted and ignored.
+export const MD_FENCE = /^\s{0,3}(`{3,}|~{3,})\s*([A-Za-z0-9+#._-]*)(?:[\s{][^`]*)?$/;
 export const MD_HEAD = /^\s{0,3}(#{1,6})\s+(.*)$/;
 export const MD_HR = /^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/;
 export const MD_QUOTE = /^\s{0,3}&gt;\s?(.*)$/; // ">" is already escaped at this point
@@ -140,7 +141,8 @@ export const MD_OL = /^\s{0,3}\d{1,9}[.)]\s+(.*)$/;
 const MD_LIST_CONT = /^(?: {2,}|\t)\S/;
 // Underscore emphasis needs a word boundary on both sides, so snake_case names and
 // placeholder names keep their underscores.
-export const MD_INLINE = /`([^`\n]+)`|\[([^\]\n]*)\]\([^)\n]*\)|\*\*([^*\n]+)\*\*|(?<![\p{L}\p{N}_])__([^_\n]+)__(?![\p{L}\p{N}_])|\*([^*\n]+)\*|(?<![\p{L}\p{N}_])_([^_\n]+)_(?![\p{L}\p{N}_])/gu;
+// No marker may face a space on its inner side: "2 * 3 * 4" and "*.js and *.ts" are plain text.
+export const MD_INLINE = /`([^`\n]+)`|\[([^\]\n]*)\]\([^)\n]*\)|\*\*(?!\s)([^*\n]+)(?<!\s)\*\*|(?<![\p{L}\p{N}_])__(?!\s)([^_\n]+)(?<!\s)__(?![\p{L}\p{N}_])|\*(?!\s)([^*\n]+)(?<!\s)\*|(?<![\p{L}\p{N}_])_(?!\s)([^_\n]+)(?<!\s)_(?![\p{L}\p{N}_])/gu;
 
 export function mdInline(s) {
   MD_INLINE.lastIndex = 0;

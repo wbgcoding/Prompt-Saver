@@ -322,6 +322,99 @@ later(async () => {
   check(commit(long) === `|${long}|1`, "a name that is too long stays with a message");
 });
 
+// A theme colour field that still has the focus after Enter shows the colour in use.
+{
+  const doc = { createElement: (t) => fakeEl(t), activeElement: null };
+  const box = run(extractBlock(read("theme.js"), "export function themeVarRow(").replace("export ", "") + ";globalThis.row = themeVarRow;", {
+    document: doc, t: (k) => k, THEME_VAR_LABELS: { bg: "bg" }, CLEAR_SVG: "", HEX_RE: /^#[0-9a-f]{6}$/i,
+    themeDraft: { vars: {} }, themeRowPainters: [], shake() {}, setTimeout() {}, openColorPop() {}, previewThemeDraft() {},
+    deriveTheme: (bg) => ({ bg }), paintThemeRows() {},
+  });
+  const row = { kids: [] };
+  doc.createElement = (t) => { const el = fakeEl(t); el.append = (...k) => { row.kids = k; }; return el; };
+  box.row("bg", "#101010", { bg: "#101010", accent: "#202020" });
+  const hex = row.kids[2];
+  doc.activeElement = hex;
+  hex.value = "aabbcc";
+  hex.dispatch("change", {});
+  check(hex.value === "#aabbcc", `a colour typed without # is completed, got ${hex.value}`);
+  hex.value = "#12";
+  hex.dispatch("change", {});
+  check(hex.value === "#aabbcc", `an invalid colour gives way to the last valid one, got ${hex.value}`);
+}
+
+// A tile with nothing to drag out ends the gesture, so its release is no click.
+{
+  let drag = { out: true };
+  let ended = 0;
+  const box = run(extractBlock(read("tiles.js"), "export function startDragOut(").replace("export ", "") + ";globalThis.go = startDragOut;", {
+    dragOutText: (p) => p.text, optFlag: () => true, assignDrag: (v) => { drag = v; }, endDragVisuals: () => { ended++; }, fileUri: String,
+  });
+  let prevented = 0;
+  box.go({ preventDefault: () => { prevented++; } }, { text: "" });
+  check(prevented === 1 && drag === null && ended === 1, "an empty drag out is cancelled and forgets the pressed tile");
+}
+
+// Tooltips switched off: the plain title goes too, or Windows would show its own hint.
+{
+  const doc = { ...fakeEl("document"), body: fakeEl("body"), createElement: (t) => { const el = fakeEl(t); el.querySelector = () => fakeEl(); return el; } };
+  let on = false;
+  const box = run(extractBlock(read("windowChrome.js"), "export function wireTooltips(").replace("export ", "") + ";globalThis.go = wireTooltips;", {
+    document: doc, tipEl: null, tipCur: null, tipPending: null, tipExpired: null, tipTimer: null, tipShowTimer: null, tipPtrX: 0, tipPtrY: 0,
+    drag: null, flag: () => on, clearTipShow() {}, hideTileTip() {}, setTimeout: () => { box.armed = (box.armed || 0) + 1; return 1; }, TOOLTIP_DELAY_MS: 1, TOOLTIP_HIDE_MS: 1,
+  });
+  box.go();
+  const hover = (attrs) => {
+    const el = fakeEl("button");
+    Object.assign(el.attrs, attrs);
+    el.hasAttribute = (k) => k in el.attrs; el.getAttribute = (k) => el.attrs[k];
+    el.closest = (sel) => (sel.includes("[title]") ? el : null);
+    doc.dispatch("pointerover", { target: el, clientX: 1, clientY: 1 });
+    return el;
+  };
+  const off = hover({ title: "Copy" });
+  check(!("title" in off.attrs) && off.dataset.tip === "Copy" && !box.armed, "with tooltips off a title is moved away and nothing is shown");
+  on = true;
+  hover({ title: "Copy" });
+  check(box.armed === 1, "with tooltips on the same title arms the themed tooltip");
+}
+
+// The maximize button names its action for screen readers and never carries a title.
+later(async () => {
+  const btn = fakeEl("button");
+  let max = false;
+  const box = run(extractBlock(read("windowChrome.js"), "export async function wireWindowControls(").replace("export ", "") + ";globalThis.go = wireWindowControls;", {
+    window: { __TAURI__: { window: { getCurrentWindow: () => ({ isMaximized: async () => max, toggleMaximize: async () => { max = !max; }, onResized: async () => {} }) } } },
+    document: { body: fakeEl("body") }, $: (id) => (id === "win-max" ? btn : null), t: (k) => k,
+  });
+  await box.go();
+  await tick();
+  check(btn.attrs["aria-label"] === "winMaximize" && !btn.title, `the button reads Maximize without a title, got ${btn.attrs["aria-label"]} / ${btn.title}`);
+  btn.dispatch("click", {});
+  await tick(); await tick();
+  check(btn.attrs["aria-label"] === "winRestore" && !btn.title, `a maximized window reads Restore, got ${btn.attrs["aria-label"]} / ${btn.title}`);
+  const i18n = extractBlock(read("windowChrome.js"), "export function applyI18n(");
+  check(!/winMax\.title/.test(i18n) && /winMax\.setAttribute\("aria-label", t\(document\.body\.classList\.contains\("win-maximized"\)/.test(i18n), "a language switch updates the same label");
+});
+
+// Picking a pinned search closes the list although the field reports a change.
+{
+  const doc = { body: fakeEl("body"), createElement: (t) => fakeEl(t) };
+  const input = fakeEl("input");
+  input.getAttribute = () => ""; input.value = "";
+  const picks = [];
+  run(extractBlock(read("windowChrome.js"), "export function wireSearchSuggest(").replace("export ", "") + ";wireSearchSuggest(input);", {
+    document: doc, window: fakeEl("window"), input, searchSuggestSeq: 0, flag: () => true, rememberSearch() {}, placePopover: (p) => p.classList.remove("hidden"), placeBelow() {}, t: (k) => k,
+    pinnedList: () => [{ query: "tag:work", tags: [] }], recentList: () => [], setTimeout: (fn) => fn(), clearTimeout() {},
+    recentRow: (text, o) => { picks.push(o); return fakeEl("div"); }, Event: class { constructor(type) { this.type = type; } },
+  });
+  input.dispatch("pointerdown", {});
+  const pop = doc.body.children[0];
+  check(picks.length > 0 && !pop.classList.contains("hidden"), "a click opens the list with the pinned search");
+  picks[0]?.onPick();
+  check(input.value === "tag:work" && pop.classList.contains("hidden"), "the pinned search is entered and the list is closed");
+}
+
 // A section awaiting a promise that never settles would let node drain its loop and exit 0 unseen.
 let guard;
 const timedOut = new Promise((resolve) => { guard = setTimeout(() => { problems.push("an async check never finished"); resolve(); }, 3000); });

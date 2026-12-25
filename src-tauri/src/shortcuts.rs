@@ -734,6 +734,41 @@ pub(crate) fn hotkey_in_use(settings: &Settings, prompts: &[Prompt], editing: Op
         || prompts.iter().any(|p| Some(p.id.as_str()) != editing && parse_accel(&p.hotkey) == Some(sc))
 }
 
+// The punctuation keys by the name the accelerator parser uses, with the virtual key each stands for.
+const OEM_KEYS: [(&str, u32); 11] = [
+    ("Semicolon", 0xBA),
+    ("Equal", 0xBB),
+    ("Comma", 0xBC),
+    ("Minus", 0xBD),
+    ("Period", 0xBE),
+    ("Slash", 0xBF),
+    ("Backquote", 0xC0),
+    ("BracketLeft", 0xDB),
+    ("Backslash", 0xDC),
+    ("BracketRight", 0xDD),
+    ("Quote", 0xDE),
+];
+
+// The printable character in a MapVirtualKey answer: the low word; the top bit only marks an accent key.
+pub(crate) fn mapped_char(mapped: u32) -> Option<char> {
+    char::from_u32(mapped & 0xFFFF).filter(|c| !c.is_control() && !c.is_whitespace())
+}
+
+// What each punctuation key prints on the keyboard layout in use, for the hotkey labels.
+#[tauri::command]
+pub(crate) fn key_labels() -> std::collections::BTreeMap<&'static str, String> {
+    use ::windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyboardLayout, MapVirtualKeyExW, MAPVK_VK_TO_CHAR};
+    use ::windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+    // SAFETY: plain queries without pointers to our memory; thread 0 means the calling thread.
+    unsafe {
+        let layout = GetKeyboardLayout(GetWindowThreadProcessId(GetForegroundWindow(), None));
+        OEM_KEYS
+            .iter()
+            .filter_map(|&(name, vk)| mapped_char(MapVirtualKeyExW(vk, MAPVK_VK_TO_CHAR, Some(layout))).map(|c| (name, c.to_string())))
+            .collect()
+    }
+}
+
 // Everything the editor needs to know BEFORE a binding is stored: shape, blocklist,
 // duplicates inside the app, and whether another running app already owns it.
 // `id` is the prompt being edited (its own current binding is not a duplicate).
