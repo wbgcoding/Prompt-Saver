@@ -207,6 +207,23 @@ for (const [field, value] of [["fontPx", 40], ["color", "#ff0000"], ["back", "pl
   check("the next tool's panel fades in, once", sb.entered.join(), "panel");
 }
 
+// Cancelling an edit takes the discarded size out of the tool fields too.
+{
+  const sb = sandbox();
+  let renders = 0;
+  sb.snipEditRenderContext = () => { renders++; };
+  vm.runInContext(extractBlock("function snipEditCancelTextInput() {"), sb);
+  const op = { tool: "text", point: { x: 1, y: 2 }, text: "abc", color: "#000000", fontPx: 24, back: "none", outlinePx: 3 };
+  sb.SE.ops = [op];
+  sb.SE.lastNudged = op;
+  sb.snipEditSyncTextToolFrom(op);
+  sb.SE.textEdit = { point: op.point, op, before: { ...op } };
+  sb.ts.fontPx = 48; sb.snipEditTextToolChanged();
+  sb.snipEditCancelTextInput();
+  check("cancel: the panel is drawn again", renders, 1);
+  sb.ts.color = "#00ff00"; sb.snipEditTextToolChanged();
+  check("a colour change after a cancel keeps the size", op.fontPx, 24);
+}
 for (const p of problems) console.log("FAIL", p);
 console.log(problems.length ? `${problems.length} problem(s)` : "PASS");
 process.exit(problems.length ? 1 : 0);

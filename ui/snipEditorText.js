@@ -197,6 +197,9 @@ export function initSnipText(ctx) {
       Object.assign(op, before);
       op.editing = false;
       ctx.snipEditRedrawBase();
+      // The discarded values must not ride along with the next change in the panel.
+      snipEditSyncTextToolFrom(op);
+      ctx.snipEditRenderContext();
     }
   }
   function snipEditFinishTextIfOpen() { if (SE.textEdit) snipEditCommitTextInput(); }
