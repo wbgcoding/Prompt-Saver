@@ -892,6 +892,26 @@ later(async () => {
   check(drag(false).data === "plain", "an ordinary pill still drags its text out");
 });
 
+// Floating button: the caption size follows the stored button size even when the prompt was
+// answered before the settings.
+section(() => {
+  const src = read("floating.js");
+  const captionEl = { style: { fontSize: "" } };
+  const classes = { add() {}, remove() {}, toggle() {} };
+  const sb = {
+    promptId: "p1", scale: 1, fixedSize: null, fitScale: 1, resizing: null, pCaptionSize: 20,
+    SCALE_MIN: 0.3, SCALE_MAX: 8, BOX_MIN_W: 48, BOX_MIN_H: 28, PILL_FONT_SIZE_DEFAULT: 26,
+    videoEl: {}, mediaBar: { classList: classes }, menu: {}, pill: { style: {} },
+    document: { getElementById: () => captionEl, body: { classList: classes } },
+    applyVideoPrefs() {}, setMediaDefaults() {}, readCopyPrefs: () => ({}), dragOutModKey: () => "altKey",
+    primeRotateBadge() {}, applyFont() {}, markSelectedSize() {}, applyPillSize() {},
+  };
+  run(extractBlock(src, "function updateCaptionScale()") + "\n" + extractBlock(src, "function applyPrefs(s)"), sb);
+  sb.updateCaptionScale();
+  sb.applyPrefs({ float_scale: { p1: 1.5 } });
+  check(captionEl.style.fontSize === "30px", "a stored button size reaches the caption at start, got " + captionEl.style.fontSize);
+});
+
 Promise.race([Promise.all(pending), timedOut]).then(() => {
   clearTimeout(guard);
   if (problems.length) {

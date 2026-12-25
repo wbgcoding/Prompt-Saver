@@ -301,6 +301,8 @@ function applyPrefs(s) {
   pillTextFontBase = Number.isFinite(pfs) ? pfs : PILL_FONT_SIZE_DEFAULT;
   applyFont();
   markSelectedSize(menu, fixedSize ? 0 : scale);
+  // The prompt may have arrived first, with the caption still sized for scale 1.
+  updateCaptionScale();
   prefsReady = true;
   applyPillSize();
 }
