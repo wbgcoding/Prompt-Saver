@@ -368,6 +368,22 @@ function sandbox() {
   sb.snipEditClose();
   check("closing the editor hides the readout", sb.measureHidden, 1);
 }
+// The dashed text frame is sized in screen pixels, so a zoom has to draw it again.
+{
+  const sb = sandbox();
+  const drawn = [];
+  Object.assign(sb, {
+    snipZoomMax: 8, snipEditScale: () => sb.SE.zoom, snipEditClamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v)),
+    snipEditStage: { classList: { toggle() {} }, style: {} }, snipEditMoveTextInput() {},
+    snipEditShowTextSelection() { drawn.push(sb.SE.zoom); },
+  });
+  sb.snipEditWrap = { clientWidth: 100, clientHeight: 100 };
+  sb.$ = () => ({});
+  vm.runInContext(extractBlock("function snipEditSetZoom(z) {"), sb);
+  sb.SE.active = true; sb.SE.tool = "text"; sb.SE.w = 10; sb.SE.h = 10;
+  sb.snipEditSetZoom(8);
+  check("the text frame is drawn at the new zoom", drawn, [8]);
+}
 const asyncChecks = [];
 // Close with a picture the caller just exported: it is reused while nothing changed, and a change
 // since then (the editor stays open during the save) takes a fresh export.

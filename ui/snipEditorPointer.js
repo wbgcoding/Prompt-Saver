@@ -116,6 +116,7 @@ export function initSnipPointer(ctx) {
     if (SE.active && !SE.drag) {
       if (SE.tool === "crop" && SE.cropRect) ctx.snipEditDrawCropOverlayLive();
       else if (SE.selOp) ctx.snipEditDrawShapeSelectionLive();
+      else if (SE.tool === "text") ctx.snipEditShowTextSelection();
     }
   }
   // Zooms while the picture point under (clientX, clientY) stays where it is.
