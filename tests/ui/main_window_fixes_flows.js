@@ -595,6 +595,22 @@ section(() => {
   check(/document\.addEventListener\("keydown", recCountdownEscape\)/.test(src), "the Escape handler is registered");
 });
 
+// Picking a new target while the start countdown runs stops that countdown: it must not start a take
+// with the old target under the open picker.
+section(() => {
+  const src = read("capture.js");
+  const code = "let recCountdownTimer = setTimeout(() => {}, 0);\n" + extractBlock(src, "function cancelRecCountdown(") + "\n"
+    + extractBlock(src, "const startOrStopRecording = async () => {")
+    + ";globalThis.api = { startOrStopRecording, timer: () => recCountdownTimer };";
+  const log = [];
+  const sb = run(code, {
+    setTimeout, clearTimeout: () => log.push("clear"), recordBtnActive: () => false, errToast() {},
+    invoke: (cmd) => { log.push(cmd); return Promise.resolve(); },
+  });
+  sb.api.startOrStopRecording();
+  check(log.join() === "clear,open_recorder" && sb.api.timer() === 0, `a new pick cancels the running countdown first (got ${log.join()})`);
+});
+
 // Backup diagnostics cards read label first, then value; the content preview and the
 // statistics panel keep value first (a shared card helper with a labelFirst switch).
 section(() => {

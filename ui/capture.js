@@ -52,6 +52,7 @@ export function bindCapture() {
       }
       setRecordBtnState("idle");
     }
+    cancelRecCountdown(); // a countdown still running belongs to the target being replaced
     invoke("open_recorder").catch((err) => errToast(err));
   };
   onControl("record-btn", "click", startOrStopRecording);
