@@ -639,6 +639,11 @@ body.drag-active .cell.drag-over {
   75% { transform: translateX(3px); }
 }
 .tile.cooldown-blocked { animation: tile-cooldown-shake var(--motion-panel) var(--ease-move); }
+/* Without animations a red border says it instead of the shake. */
+.noflag-animations .tile.cooldown-blocked { border-color: var(--danger) !important; }
+@media (prefers-reduced-motion: reduce) {
+  .tile.cooldown-blocked { border-color: var(--danger) !important; }
+}
 /* Small "Copied!" bubble at the bottom edge of the tile. */
 .copy-pop {
   position: absolute;

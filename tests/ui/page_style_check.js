@@ -103,6 +103,22 @@ const groups = {
       check(await p.css(".copy-pop", "animation-name") === "copy-pop", "with animations the copied message fades in and out");
     },
   },
+  blocked_copy: {
+    page: "index.html",
+    html: '<div class="flag-mediaBorder" style="position: relative; width: 90px; height: 60px"><button class="tile has-image cooldown-blocked">A</button></div>'
+      + '<i id="red" style="color: var(--danger)"></i>',
+    async run(p) {
+      for (const [how, mode] of STILL) {
+        await p.mode(mode);
+        for (const at of [null, ".tile"]) {
+          await p.hover(at);
+          check(await p.css(".tile", "border-top-color") === await p.css("#red", "color"), `with ${how} a blocked click turns the tile's border red${at ? " under the pointer" : ""}`);
+        }
+      }
+      await p.mode();
+      check(await p.css(".tile", "animation-name") === "tile-cooldown-shake", "with animations the tile shakes");
+    },
+  },
 };
 
 // A colour or size taken from a name nobody defines drops the whole declaration.
