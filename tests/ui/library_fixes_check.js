@@ -235,6 +235,7 @@ async function checkDupCheckNamesAdded() {
   check(/if \(saved && wasCreate\) maybeDupImportToast\(1\);/.test(read("editorSession.js")), "a create asks about the one new prompt");
 }
 
+const finished = require("../finish_guard.js")();
 async function main() {
   await checkGridSelectionPruned();
   await checkDeletedLeavesSelection();
@@ -243,6 +244,7 @@ async function main() {
   checkGridPickerEscape();
   await checkViewUndoKeepsTabPlace();
   await checkDupCheckNamesAdded();
+  finished();
   if (problems.length) {
     console.error("library_fixes_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);

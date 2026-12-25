@@ -12,6 +12,7 @@ const expect = (label, got, want) => {
   if (g !== w) problems.push(`${label}: got ${g}, want ${w}`);
 };
 
+const finished = require("./finish_guard.js")();
 async function main() {
   const { JOURNAL_SORTS, JOURNAL_SORT_LABELS, journalSortMode, journalSortGroups, journalOrder } =
     await import(pathToFileURL(path.join(__dirname, "..", "ui", "journalSort.js")).href);
@@ -40,6 +41,7 @@ async function main() {
   expect("equal stamps reverse in old", ids(journalOrder(ties, "old")), ["y", "x"]);
   expect("empty list", journalOrder([], "old"), []);
 
+  finished();
   if (problems.length) {
     console.error(problems.join("\n"));
     process.exit(1);

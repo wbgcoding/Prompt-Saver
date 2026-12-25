@@ -58,6 +58,7 @@ function harness({ libraryHidden = true, captureChanged = false, missing = false
   };
 }
 
+const finished = require("../finish_guard.js")();
 (async () => {
   const delta = harness({ libraryHidden: false });
   const unchanged = delta.prompts[3];
@@ -79,6 +80,7 @@ function harness({ libraryHidden = true, captureChanged = false, missing = false
   await missing.deliver({ full: false, ids: ["2"] });
   assert.deepEqual(missing.calls, ["fetch:2", "grid:fetch"]);
   assert.equal(missing.prompts[2].text, "original");
+  finished();
   console.log("ok");
 })().catch((error) => {
   console.error(error);

@@ -103,7 +103,9 @@ later(async () => {
   check(d.cancels().length === 0, "nothing is cancelled when no install is running");
 });
 
+const finished = require("../finish_guard.js")();
 Promise.all(pending).then(() => {
+  finished();
   if (problems.length) {
     console.error("FAIL");
     for (const p of problems) console.error("  - " + p);

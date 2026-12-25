@@ -190,6 +190,7 @@ function checkRenderOrder() {
   check(drawn.length > 0 && !/await (backupFolderRow|invoke)\(/.test(drawn), "renderBackupPanel fetches nothing between clearing the body and drawing its cards");
 }
 
+const finished = require("../finish_guard.js")();
 async function main() {
   checkRestoreAnswer();
   checkRenderOrder();
@@ -198,6 +199,7 @@ async function main() {
   await checkStorageWalkOnce();
   await checkStatsStale();
   await checkTrashOnce();
+  finished();
   if (problems.length) {
     console.error("backup_trash_guards_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);

@@ -7,6 +7,7 @@ const { pathToFileURL } = require("url");
 
 const DEFAULT_ON_IN_BACKEND = ["colorPicker"];
 
+const finished = require("../finish_guard.js")();
 async function main() {
   const cfg = await import(pathToFileURL(path.join(__dirname, "..", "..", "ui", "expertConfig.js")).href);
   const problems = [];
@@ -14,6 +15,7 @@ async function main() {
     if (!(key in cfg.FLAG_LABELS)) problems.push(`${key} is not a default-on flag (FLAG_LABELS)`);
     if (key in cfg.OPT_FLAG_LABELS) problems.push(`${key} is listed as default-off (OPT_FLAG_LABELS)`);
   }
+  finished();
   if (problems.length) {
     console.error("expert_flag_defaults_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);

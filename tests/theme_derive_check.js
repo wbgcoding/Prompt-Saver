@@ -25,6 +25,7 @@ const PAIRS = [
 ];
 const STORED_KEYS = ["bg", "surface", "surface-2", "fg", "muted", "border", "accent", "accent-fg", "danger"];
 
+const finished = require("./finish_guard.js")();
 async function main() {
   const d = await import(pathToFileURL(path.join(__dirname, "..", "ui", "themeDerive.js")).href);
 
@@ -76,6 +77,7 @@ async function main() {
 }
 
 main().then(() => {
+  finished();
   if (problems.length) {
     console.error(problems.join("\n"));
     console.error(`theme_derive_check: ${problems.length} problem(s) in ${count} checks`);

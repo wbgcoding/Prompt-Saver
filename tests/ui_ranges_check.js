@@ -5,7 +5,9 @@
 const fs = require("fs");
 const { render, OUT } = require("../tools/gen_ui_ranges.js");
 
+const finished = require("./finish_guard.js")();
 render().then((expected) => {
+  finished();
   const actual = fs.existsSync(OUT) ? fs.readFileSync(OUT, "utf8").replace(/\r\n/g, "\n") : "";
   if (actual !== expected) {
     console.error("src-tauri/src/ui_ranges.rs is out of date with ui/expertConfig.js: run node tools/gen_ui_ranges.js");

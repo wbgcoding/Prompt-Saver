@@ -42,6 +42,7 @@ function sandbox(over) {
   return sb;
 }
 
+const finished = require("./finish_guard.js")();
 (async () => {
   {
     // The first take's conversion is still running: it is saved only after that finished.
@@ -201,6 +202,7 @@ function sandbox(over) {
     }
   }
   for (const p of problems) console.log("FAIL", p);
+  finished();
   console.log(problems.length ? `${problems.length} problem(s)` : "PASS");
   process.exit(problems.length ? 1 : 0);
 })();

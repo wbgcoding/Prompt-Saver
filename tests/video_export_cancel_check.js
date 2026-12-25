@@ -68,6 +68,7 @@ function sandbox(over) {
 const tick = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
 const exportCalls = (sb) => sb.calls.filter((c) => c === "export_video").length;
 
+const finished = require("./finish_guard.js")();
 (async () => {
   {
     // Stop while the disk-space question is open, then "Export anyway": nothing starts.
@@ -194,6 +195,7 @@ const exportCalls = (sb) => sb.calls.filter((c) => c === "export_video").length;
     check("a failed clear still lets the export run", exportCalls(sb), 1);
   }
   for (const p of problems) console.log("FAIL", p);
+  finished();
   console.log(problems.length ? `${problems.length} problem(s)` : "PASS");
   process.exit(problems.length ? 1 : 0);
 })();

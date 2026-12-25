@@ -34,6 +34,7 @@ async function open(p) {
   return opened;
 }
 
+const finished = require("../finish_guard.js")();
 async function main() {
   const problems = [];
   const text = await open({ name: "A", text: "body" });
@@ -69,6 +70,7 @@ async function main() {
   if (draftSandbox.draftEditorFields() !== null) problems.push("draftEditorFields returns the revealed text of a draftless dialog");
   draftSandbox.modalState = { secret: false, draftless: false, mode: "create", rotateEntries: [] };
   if (!draftSandbox.draftEditorFields()) problems.push("draftEditorFields must still draft a normal dialog");
+  finished();
   if (problems.length) {
     console.error("duplicate_prompt_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);

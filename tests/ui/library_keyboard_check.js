@@ -42,10 +42,13 @@ const problems = [];
 const check = (ok, msg) => { if (!ok) problems.push(msg); };
 const cases = [];
 const test = (name, run) => cases.push({ name, run });
+
+const finished = require("../finish_guard.js")();
 setImmediate(async () => {
   for (const c of cases) {
     try { await c.run(); } catch (e) { problems.push(`${c.name}: ${e.stack || e}`); }
   }
+  finished();
   if (problems.length) {
     console.error("library_keyboard_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);

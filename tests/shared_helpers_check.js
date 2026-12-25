@@ -23,6 +23,7 @@ function fakeButton(text) {
   };
 }
 
+const finished = require("./finish_guard.js")();
 async function main() {
   globalThis.document = globalThis.document || { addEventListener() {}, removeEventListener() {} };
   const shared = await import(pathToFileURL(path.join(uiDir, "floatShared.js")).href);
@@ -158,6 +159,7 @@ async function main() {
   expect("formatKeys: no translator keeps the English names", shortcuts.formatKeys({ code: "ArrowLeft", mods: ["shift"] }, "de"), "Shift+Left");
   expect("formatKeys: no translator, German Ctrl", shortcuts.formatKeys({ code: "KeyZ", mods: ["ctrl"] }, "de"), "Strg+Z");
 
+  finished();
   if (problems.length) {
     console.error("shared_helpers_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);

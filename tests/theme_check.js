@@ -20,6 +20,7 @@ const check = (label, actual, expected) => {
   if (a !== e) problems.push(`${label}: got ${a}, expected ${e}`);
 };
 
+const finished = require("./finish_guard.js")();
 async function main() {
   globalThis.document = globalThis.document || { addEventListener() {}, removeEventListener() {} };
   const shared = await import(pathToFileURL(path.join(uiDir, "floatShared.js")).href);
@@ -369,6 +370,7 @@ function checkMotion() {
 
 main().then(() => {
   checkMotion();
+  finished();
   if (problems.length) {
     console.log(`${problems.length} problem(s):`);
     for (const p of problems) console.log(" - " + p);

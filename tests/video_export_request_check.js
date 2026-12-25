@@ -58,6 +58,7 @@ vm.runInContext(
 );
 
 const problems = [];
+const finished = require("./finish_guard.js")();
 const scenarios = [
   { name: "speed 1.3 and one cut", ops: [{ tool: "cut", startMs: 2000, endMs: 4000 }, { tool: "speed", rate: 1.3 }] },
   { name: "speed 0.7 and no cut", ops: [{ tool: "speed", rate: 0.7 }] },
@@ -121,6 +122,7 @@ if (!startExportBody.includes('if (!stillHere()) $("ve-export-progress-row").cla
 }
 
 function finish() {
+finished();
 if (problems.length) {
   console.log(`${problems.length} problem(s):`);
   for (const p of problems) console.log(" - " + p);

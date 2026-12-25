@@ -42,6 +42,7 @@ class FakeWorker {
   terminate() { this.terminated = true; }
 }
 
+const finished = require("./finish_guard.js")();
 (async () => {
   // The module has no package type: the warning about reading it as an ES module is noise here.
   process.emitWarning = () => {};
@@ -114,6 +115,7 @@ class FakeWorker {
     check("an empty encode rejects", err, "encode failed");
   }
 
+  finished();
   if (failed) { console.error(`${failed} check(s) failed`); process.exit(1); }
   console.log("snip_image_check: ok");
 })();

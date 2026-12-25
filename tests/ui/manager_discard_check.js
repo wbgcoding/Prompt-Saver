@@ -58,6 +58,7 @@ function makeSandbox(invokeFn) {
 const restoredNames = (sb) => sb.calls.filter((c) => c[0] === "media_restore").map((c) => c[1].name);
 const msgs = (sb) => sb.toasts.map((x) => x.msg);
 
+const finished = require("../finish_guard.js")();
 (async () => {
   // A partial discard: "a" moved, "b" stayed (locked). The undo must ask for "a" only.
   {
@@ -147,6 +148,7 @@ const msgs = (sb) => sb.toasts.map((x) => x.msg);
   }
 
   for (const p of problems) console.log("FAIL", p);
+  finished();
   console.log(problems.length ? `${problems.length} problem(s)` : "PASS");
   process.exit(problems.length ? 1 : 0);
 })();

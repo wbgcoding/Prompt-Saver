@@ -103,8 +103,10 @@ async function scenario(failAt) {
   return problems;
 }
 
+const finished = require("../finish_guard.js")();
 async function main() {
   const problems = [...await scenario("ctor"), ...await scenario("start")];
+  finished();
   if (problems.length) {
     console.error("camera_start_error_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);

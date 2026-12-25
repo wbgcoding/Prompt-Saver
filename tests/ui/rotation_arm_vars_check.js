@@ -81,6 +81,7 @@ const check = (label, actual, expected) => {
 };
 const prompt = { id: "p1", text: "Hi {?who}", variants: ["Be {?tone}, {?who}", "plain"], rotate_auto: true };
 
+const finished = require("../finish_guard.js")();
 (async () => {
   {
     const s = make();
@@ -132,6 +133,7 @@ const prompt = { id: "p1", text: "Hi {?who}", variants: ["Be {?tone}, {?who}", "
     await make({ filled: null }).copyResolved({ ...prompt }, cancelled);
     check("a cancelled copy reports nothing", cancelled.text, undefined);
   }
+  finished();
   if (problems.length) {
     console.log(problems.join("\n"));
     process.exit(1);

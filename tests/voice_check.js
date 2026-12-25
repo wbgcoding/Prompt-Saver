@@ -3,6 +3,7 @@
 const path = require("path");
 const { pathToFileURL } = require("url");
 
+const finished = require("./finish_guard.js")();
 async function main() {
   const { applyVoiceCommands, VOICE_PUNCT, VOICE_FUNCS, VOICE_LITERAL_WORD } = await import(pathToFileURL(path.join(__dirname, "..", "ui", "voice.js")).href);
 
@@ -142,6 +143,7 @@ async function main() {
     for (const v of deFuncValues) if (!fv.has(v)) problems.push(`${lang}: VOICE_FUNCS has no word for the '${JSON.stringify(v)}' function`);
   }
 
+  finished();
   if (problems.length) {
     console.log(`voice_check: ${problems.length} problem(s)`);
     for (const p of problems) console.log(" -", p);

@@ -111,8 +111,10 @@ section(() => {
   check(read("editorRotate.js").includes('del.title = t("delete");'), "the delete button of a rotating entry has a tooltip");
 });
 
+const finished = require("../finish_guard.js")();
 Promise.all(pending).then(() => {
   for (const p of problems) console.log("FAIL " + p);
+  finished();
   console.log(problems.length ? `${problems.length} problem(s)` : "editor leads: clean");
   process.exit(problems.length ? 1 : 0);
 });

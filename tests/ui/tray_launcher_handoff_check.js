@@ -98,6 +98,7 @@ function fakeEl() {
   return el;
 }
 
+const finished = require("../finish_guard.js")();
 // One scripted run: keys typed every `keyMs`, launcher page loaded `loadMs` after its
 // window was built, every command answered after `ipcMs`.
 async function run({ text, keyMs, loadMs, ipcMs }) {
@@ -238,6 +239,7 @@ async function main() {
     if (r.got !== long.slice(0, 200)) problems.push(`230 typed characters (keys every ${keyMs} ms): launcher field holds ${r.got ? r.got.length : r.got} characters${r.got && r.got.length === 200 ? " (wrong ones)" : ""}, want the first 200`);
   }
 
+  finished();
   if (problems.length) {
     console.error(`tray_launcher_handoff_check (${MODEL} backend model): FAILED\n  ` + problems.join("\n  "));
     process.exit(1);

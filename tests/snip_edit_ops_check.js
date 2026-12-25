@@ -345,8 +345,10 @@ const asyncChecks = [];
   check("full redo: each op once", SE.ops.map((o) => o.tool), ["scale", "step", "spotlight"]);
 }
 
+const finished = require("./finish_guard.js")();
 Promise.all(asyncChecks).then(() => {
   for (const p of problems) console.log("FAIL", p);
+  finished();
   console.log(problems.length ? `${problems.length} problem(s)` : "PASS");
   process.exit(problems.length ? 1 : 0);
 });

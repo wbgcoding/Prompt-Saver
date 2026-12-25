@@ -414,6 +414,7 @@ async function checkSelectAllPartial() {
   check(/"search-hits-incomplete": "errSearchHitsIncomplete"/.test(read("errors.js")), "the failure code has a translated text");
 }
 
+const finished = require("../finish_guard.js")();
 async function main() {
   checkKeepPlace();
   await checkBusyClipboard();
@@ -424,6 +425,7 @@ async function main() {
   await checkSelectAllPartial();
   await checkTrashOnce();
   await checkAlreadyGoneIsDone();
+  finished();
   if (problems.length) {
     console.error("library_guards_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);

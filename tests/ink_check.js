@@ -71,6 +71,7 @@ const lum = (hex) => {
 };
 const HALO = "0 0 2px rgba(0, 0, 0, 0.75), 0 1px 3px rgba(0, 0, 0, 0.62)";
 
+const finished = require("./finish_guard.js")();
 async function run() {
   // Palette table under the module default, before any theme payload or ink_prefs() answer:
   // black ink wherever it reads better than white (L above 0.25 with the default threshold of
@@ -160,6 +161,7 @@ async function run() {
   themeHandler({ payload: { ink: { auto: false, threshold: 60, halo: true, haloStrength: 75 } } });
   check("autoInk off: own colour #ffe066 stays white", inkForColor("#ffe066").fg, "#fff");
 
+  finished();
   if (problems.length) {
     console.log(`${problems.length} problem(s):`);
     for (const p of problems) console.log(" - " + p);

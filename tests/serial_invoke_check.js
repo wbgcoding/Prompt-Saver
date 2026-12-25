@@ -25,6 +25,7 @@ const check = (label, actual, expected) => {
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+const finished = require("./finish_guard.js")();
 (async () => {
   // An idle key starts its call at once.
   started.length = 0;
@@ -107,6 +108,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   check("an unordered command is not held back", started, ["copy_text:1", "copy_text:2"]);
   await Promise.all([c1, c2]);
 
+  finished();
   if (problems.length) {
     console.log(problems.join("\n"));
     process.exit(1);

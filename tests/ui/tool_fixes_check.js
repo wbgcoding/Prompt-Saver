@@ -110,10 +110,12 @@ function checkRecordingOverEditor() {
   check(/SNIP_EDIT_OVER_DIALOGS = \[[^\]]*"rec-modal"/.test(read("snipEditorPointer.js")), "the editor's own shortcuts rest under the recording result");
 }
 
+const finished = require("../finish_guard.js")();
 (async () => {
   for (const fn of [checkJobRows, checkSearchCase, checkLibraryCloses, checkCompareAsks, checkStatsFocus, checkRecordingOverEditor]) {
     try { await fn(); } catch (e) { problems.push(`${fn.name}: ${e.message}`); }
   }
+  finished();
   if (problems.length) {
     console.error("tool_fixes_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);

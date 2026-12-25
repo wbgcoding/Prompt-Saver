@@ -16,6 +16,7 @@ const check = (label, actual, expected) => {
 };
 const round = (x, d = 4) => (x === null ? null : Math.round(x * 10 ** d) / 10 ** d);
 
+const finished = require("./finish_guard.js")();
 async function main() {
   globalThis.document = { addEventListener() {}, removeEventListener() {} };
   const root = path.join(__dirname, "..", "ui");
@@ -300,6 +301,7 @@ async function main() {
 }
 
 main().then(() => {
+  finished();
   if (problems.length) {
     console.log(`${problems.length} problem(s):`);
     for (const p of problems) console.log(" - " + p);

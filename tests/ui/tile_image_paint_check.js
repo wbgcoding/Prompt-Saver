@@ -75,6 +75,7 @@ function makeSandbox(waiting, promptCount) {
   return { ctx, state, clock };
 }
 
+const finished = require("../finish_guard.js")();
 (async () => {
   try {
     // Rows only: 20 arrivals 2 ms apart (inside one window), then settle.
@@ -105,6 +106,7 @@ function makeSandbox(waiting, promptCount) {
   } catch (e) {
     problems.push(String(e && e.stack || e));
   }
+  finished();
   if (problems.length) {
     console.error(problems.join("\n"));
     process.exit(1);

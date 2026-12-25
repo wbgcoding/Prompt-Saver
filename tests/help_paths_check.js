@@ -56,6 +56,7 @@ const NOT_LABELS = {
   ],
 };
 
+const finished = require("./finish_guard.js")();
 (async () => {
   const HELP = await loadHelp();
 
@@ -203,6 +204,7 @@ const NOT_LABELS = {
   }
   if (HELP.en.map((a) => a.id).join() !== HELP.de.map((a) => a.id).join()) problems.push("EN and DE article ids differ");
   for (const p of problems) console.log("FAIL:", p);
+  finished();
   console.log(`${quotes} quoted labels checked, ${checked} paths checked, ${problems.length} problem(s)`);
   process.exit(problems.length ? 1 : 0);
 })();

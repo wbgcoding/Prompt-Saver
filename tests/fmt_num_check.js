@@ -13,6 +13,7 @@ const expect = (label, got, want) => {
   if (got !== want) problems.push(`${label}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
 };
 
+const finished = require("./finish_guard.js")();
 async function main() {
   globalThis.document = globalThis.document || { addEventListener() {}, removeEventListener() {} };
   const { fmtNum, fmtBytes, fmtSizeCompact, fmtUnit, fmtUnitName } = await import(pathToFileURL(path.join(uiDir, "floatShared.js")).href);
@@ -66,6 +67,7 @@ async function main() {
     });
   }
 
+  finished();
   if (problems.length) {
     console.log(`${problems.length} problem(s):`);
     for (const p of problems) console.log(" - " + p);

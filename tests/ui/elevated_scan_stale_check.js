@@ -21,6 +21,7 @@ function extractBlock(marker) {
 }
 const code = [extractBlock("function pollElevatedCaps("), extractBlock("function closeLangsModal(")].join("\n");
 
+const finished = require("../finish_guard.js")();
 async function main() {
   let nextId = 1;
   const timers = new Map();
@@ -56,6 +57,7 @@ async function main() {
   if (timers.size) problems.push("a poll is still scheduled after the result was consumed");
   if (retries.length) problems.push(`a retry notice appeared: ${retries[0]}`);
 
+  finished();
   if (problems.length) {
     console.error("elevated_scan_stale_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);

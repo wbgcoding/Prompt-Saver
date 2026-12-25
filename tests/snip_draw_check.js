@@ -29,6 +29,7 @@ function recorder(measure) {
 const calls = (ctx, ...names) => ctx.log.filter((e) => names.includes(e[0]));
 const noNaN = (ctx) => ctx.log.every((e) => e.slice(1).every((v) => typeof v !== "number" || Number.isFinite(v)));
 
+const finished = require("./finish_guard.js")();
 async function main() {
   globalThis.document = globalThis.document || { addEventListener() {}, removeEventListener() {} };
   const shared = await import(pathToFileURL(path.join(__dirname, "..", "ui", "floatShared.js")).href);
@@ -240,6 +241,7 @@ async function main() {
 }
 
 main().then(() => {
+  finished();
   if (problems.length) {
     console.log(`${problems.length} problem(s):`);
     for (const p of problems) console.log(" - " + p);

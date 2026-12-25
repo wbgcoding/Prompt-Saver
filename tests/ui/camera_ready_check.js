@@ -43,6 +43,7 @@ function fakeEl() {
   return el;
 }
 
+const finished = require("../finish_guard.js")();
 async function main() {
   globalThis.document = globalThis.document || { addEventListener() {}, removeEventListener() {} };
   const shared = await import(pathToFileURL(path.join(uiDir, "floatShared.js")).href);
@@ -113,6 +114,7 @@ async function main() {
   await rememberedDevices(code, shared, i18n, match, problems);
   await settingsCameraList(match, problems);
 
+  finished();
   if (problems.length) {
     console.error("camera_ready_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);

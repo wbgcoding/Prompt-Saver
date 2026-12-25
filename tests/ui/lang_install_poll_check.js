@@ -130,6 +130,7 @@ async function timeoutScenario() {
   return problems;
 }
 
+const finished = require("../finish_guard.js")();
 (async () => {
   const all = [];
   for (const p of await timeoutScenario()) all.push(`timeout: ${p}`);
@@ -140,5 +141,6 @@ async function timeoutScenario() {
     console.error("lang_install_poll_check: FAILED\n  " + all.join("\n  "));
     process.exit(1);
   }
+  finished();
   console.log("lang_install_poll_check: ok");
 })().catch((e) => { console.error(e); process.exit(1); });

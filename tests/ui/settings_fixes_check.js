@@ -102,8 +102,10 @@ later(async () => {
   check(nodes.find((n) => n.className === "color-swatch").style.background === "#00ff00", "the swatch shows the default");
 });
 
+const finished = require("../finish_guard.js")();
 Promise.all(pending).then(() => {
   for (const p of problems) console.log("FAIL: " + p);
+  finished();
   console.log(problems.length ? `${problems.length} problem(s)` : "OK");
   process.exit(problems.length ? 1 : 0);
 });

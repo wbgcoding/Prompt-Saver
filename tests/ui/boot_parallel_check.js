@@ -123,10 +123,12 @@ async function tray() {
   check("tray: the theme comes from the answers", ctx.themed, ["light", { "--y": "2" }]);
 }
 
+const finished = require("../finish_guard.js")();
 (async () => {
   await journal();
   await launcher();
   await tray();
+  finished();
   if (problems.length) {
     console.log(`${problems.length} problem(s):`);
     for (const p of problems) console.log(" - " + p);

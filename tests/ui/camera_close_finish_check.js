@@ -39,6 +39,7 @@ function fakeEl() {
   return el;
 }
 
+const finished = require("../finish_guard.js")();
 async function main() {
   globalThis.document = globalThis.document || { addEventListener() {}, removeEventListener() {} };
   const shared = await import(pathToFileURL(path.join(uiDir, "floatShared.js")).href);
@@ -106,6 +107,7 @@ async function main() {
   await wait(400);
   if (!els["cam-status-text"] || !els["cam-status-text"].textContent) problems.push("the finish error was never shown");
   if (closed !== 0) problems.push("the window closed over the unseen finish error");
+  finished();
   if (problems.length) {
     console.error("camera_close_finish_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);

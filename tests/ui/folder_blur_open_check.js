@@ -24,6 +24,7 @@ function fakeEl() {
   return { style: {}, classList: { add: (c) => cls.add(c), remove: (c) => cls.delete(c), contains: (c) => cls.has(c) } };
 }
 
+const finished = require("../finish_guard.js")();
 (async () => {
   const problems = [];
   let release;
@@ -78,6 +79,7 @@ function fakeEl() {
   if (sb.menuEl.classList.contains("hidden")) problems.push("the winning popover was hidden");
   if (sb.open !== "menu") problems.push("the newer popover did not open");
   for (const x of problems) console.log("FAIL", x);
+  finished();
   console.log(problems.length ? `${problems.length} problem(s)` : "PASS");
   process.exit(problems.length ? 1 : 0);
 })();
