@@ -7,7 +7,7 @@ import { jumpToExpertSetting } from "./expertMenuControls.js";
 import { loadPalette, refreshColorUI } from "./theme.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { runStatsExport, syncSettingsControls } from "./settingsPanel.js";
-import { dropFromLibSelection, invalidateLibrarySearch, lastEdited, libLabel, libQuery, presetLibQuery, refreshImageHits, renderLibrary, restoreBatchDelete } from "./library.js";
+import { dropFromLibSelection, invalidateLibrarySearch, lastEdited, libLabel, libQuery, presetLibQuery, refreshImageHits, refreshLastEdited, renderLibrary, restoreBatchDelete } from "./library.js";
 import { renderGrid, renderViews } from "./views.js";
 import { confirmDialog } from "./dialog.js";
 import { copyTextChecked, varPreview } from "./floatShared.js";
@@ -499,6 +499,7 @@ export async function openCompareView(ids, dupGroup = null) {
     fetched.push(p);
   }
   if (fetched.some((p) => !p)) { toast(t("compareMissing")); return; }
+  await refreshLastEdited(); // the library may not have loaded the dates yet
   compareState = { ids, prompts: fetched, dupGroup };
   renderCompareView();
   rememberOpener($("compare-modal"));

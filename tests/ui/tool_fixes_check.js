@@ -76,6 +76,22 @@ async function checkCompareAsks() {
   check(await take(sealed, open, false) === "take" && await take(sealed, sealed, false) === "take", "the other directions ask nothing");
 }
 
+// The compare view reads the edit dates itself: it can open before the library ever did.
+async function checkCompareDates() {
+  const src = read("management.js");
+  const doc = makeDoc();
+  const els = {};
+  const sb = run("var compareState = null;\n" + [extractBlock(src, "export async function openCompareView("), extractBlock(src, "export function renderCompareView(")].map(strip).join("\n"), {
+    document: doc, $: (id) => els[id] || (els[id] = doc.createElement("div")), t: (k) => k, toast() {}, errToast(e) { problems.push(String(e)); },
+    invoke: async (_, { id }) => ({ id, name: id, text: "x" }), flag: () => true, LANG: "en", lastEdited: {},
+    refreshLastEdited: async () => { sb.lastEdited = { a: 100, b: 200 }; }, compareEntryList: (p) => [p.text], splitDiffSides: () => null,
+    rememberOpener() {}, takeCompareSide() {}, closeCompareView() {},
+  });
+  await sb.openCompareView(["a", "b"]);
+  const dates = els["compare-body"].querySelectorAll(".dup-meta").map((e) => e.textContent);
+  check(dates.length === 2 && dates.every(Boolean), `the compare view shows both edit dates (got ${JSON.stringify(dates)})`);
+}
+
 async function checkStatsFocus() {
   const src = read("management.js");
   const helper = src.includes("function refocusRedrawn(") ? extractBlock(src, "function refocusRedrawn(") : "";
@@ -111,7 +127,7 @@ function checkRecordingOverEditor() {
 }
 
 (async () => {
-  for (const fn of [checkJobRows, checkSearchCase, checkLibraryCloses, checkCompareAsks, checkStatsFocus, checkRecordingOverEditor]) {
+  for (const fn of [checkJobRows, checkSearchCase, checkLibraryCloses, checkCompareAsks, checkCompareDates, checkStatsFocus, checkRecordingOverEditor]) {
     try { await fn(); } catch (e) { problems.push(`${fn.name}: ${e.message}`); }
   }
   if (problems.length) {
