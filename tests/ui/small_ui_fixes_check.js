@@ -356,6 +356,24 @@ later(async () => {
   check(!/winMax\.title/.test(i18n) && /winMax\.setAttribute\("aria-label", t\(document\.body\.classList\.contains\("win-maximized"\)/.test(i18n), "a language switch updates the same label");
 });
 
+// Picking a pinned search closes the list although the field reports a change.
+{
+  const doc = { body: fakeEl("body"), createElement: (t) => fakeEl(t) };
+  const input = fakeEl("input");
+  input.getAttribute = () => ""; input.value = "";
+  const picks = [];
+  run(extractBlock(read("windowChrome.js"), "export function wireSearchSuggest(").replace("export ", "") + ";wireSearchSuggest(input);", {
+    document: doc, window: fakeEl("window"), input, searchSuggestSeq: 0, flag: () => true, rememberSearch() {}, placePopover: (p) => p.classList.remove("hidden"), placeBelow() {}, t: (k) => k,
+    pinnedList: () => [{ query: "tag:work", tags: [] }], recentList: () => [], setTimeout: (fn) => fn(), clearTimeout() {},
+    recentRow: (text, o) => { picks.push(o); return fakeEl("div"); }, Event: class { constructor(type) { this.type = type; } },
+  });
+  input.dispatch("pointerdown", {});
+  const pop = doc.body.children[0];
+  check(picks.length > 0 && !pop.classList.contains("hidden"), "a click opens the list with the pinned search");
+  picks[0]?.onPick();
+  check(input.value === "tag:work" && pop.classList.contains("hidden"), "the pinned search is entered and the list is closed");
+}
+
 // A section awaiting a promise that never settles would let node drain its loop and exit 0 unseen.
 let guard;
 const timedOut = new Promise((resolve) => { guard = setTimeout(() => { problems.push("an async check never finished"); resolve(); }, 3000); });

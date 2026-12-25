@@ -337,10 +337,10 @@ export function wireSearchSuggest(input, opts = {}) {
     hide();
   };
   const pickPinned = (entry) => {
-    hide();
-    if (opts.onPickPinned) { opts.onPickPinned(entry); return; }
+    if (opts.onPickPinned) { hide(); opts.onPickPinned(entry); return; }
     input.value = entry.query;
     input.dispatchEvent(new Event("input", { bubbles: true }));
+    hide(); // last: the input event opens the list
   };
   // The rows as shown, in order: {entry} for a pinned one, {term} for a recent one.
   let shown = [];
