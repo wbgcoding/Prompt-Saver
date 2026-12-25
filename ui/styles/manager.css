@@ -305,6 +305,7 @@ body.mm-viewing .mm-footer { display: none !important; }
 
 /* Windows high contrast: system colours for borders, focus and states; colour swatches and status dots keep theirs. */
 @media (forced-colors: active) {
+  .mm-kind button.active { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
   .mm-tile { outline: 1px solid CanvasText; outline-offset: -1px; }
   .mm-tile.selected { outline: 3px solid Highlight; outline-offset: -3px; }
   .mm-tile:hover { outline-color: Highlight; }

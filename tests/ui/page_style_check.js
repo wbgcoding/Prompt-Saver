@@ -127,6 +127,11 @@ const groups = {
       check(parseFloat(await p.css("#mm-sort", "padding-right")) >= 26, "the text of the sort field ends before the arrow");
     },
   },
+  manager_kinds: {
+    page: "manager.html",
+    html: '<div class="mm-kind"><button class="active" id="kind">A</button><button id="kind2">B</button></div>',
+    async run(p) { await p.selected("#kind", "#kind2"); },
+  },
 };
 
 // A colour or size taken from a name nobody defines drops the whole declaration.
