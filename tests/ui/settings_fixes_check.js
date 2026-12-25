@@ -185,6 +185,29 @@ later(async () => {
   check(String(writes) === 'expertCollapsed=["otherGroup"]', "the opened category is stored, got " + writes);
 });
 
+// A switch that gates a colour row rebuilds the menu like any other gating switch.
+later(async () => {
+  const code = extractBlock(read("expertMenuRows.js"), "export function flagRow(").replace(/^export /, "") + ";globalThis.go = flagRow;";
+  let renders = 0, input;
+  const el = (tag) => {
+    const node = { on: {}, dataset: {}, append() {}, setAttribute() {}, addEventListener(type, cb) { node.on[type] = cb; } };
+    if (tag === "input") input = node;
+    return node;
+  };
+  const sb = run(code, {
+    settings: { ui_flags: {} }, document: { createElement: el }, t: (k) => k, flagLabelKey: String, withTip() {}, shipsOn: () => true, flagState: () => false,
+    invoke: async () => {}, applyFlags() {}, syncFlagSwitches() {}, afterFlagWrite: async () => {}, syncRowReset() {}, renderViews() {},
+    renderGrid: async () => {}, fitAllTiles() {}, rowResetBtn: () => null, TILE_DOM_FLAGS: new Set(), GATING_FLAGS: new Set(), expertOnlyChanged: false,
+    EXPERT_COLORS: { recOutlineColor: { gate: "recOutline" } }, renderExpert: () => { renders++; },
+  });
+  for (const [key, want] of [["recOutline", 1], ["compact", 1]]) {
+    sb.go(key);
+    input.checked = true;
+    await input.on.change();
+    check(renders === want, key + ": menu rebuilds expected " + want + ", got " + renders);
+  }
+});
+
 Promise.all(pending).then(() => {
   for (const p of problems) console.log("FAIL: " + p);
   console.log(problems.length ? `${problems.length} problem(s)` : "OK");

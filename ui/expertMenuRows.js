@@ -10,7 +10,7 @@ import { ffmpegDownloadActive, fmtUnit, fmtUnitName, sizeUnit } from "./floatSha
 import { fillScaleSelect } from "./settingsPanel.js";
 import { renderExpert } from "./expertMenu.js";
 import { EXPERT_DROPDOWNS, EXPERT_PATHS, GATING_FLAGS, applyFlags, applyValues } from "./expertMenuRegistry.js";
-import { ensureFfmpegStatusChecked, ffmpegAvailable } from "./expertMenuLive.js";
+import { ensureFfmpegStatusChecked, EXPERT_COLORS, ffmpegAvailable } from "./expertMenuLive.js";
 import { expertOnlyChanged, isRowChanged } from "./expertMenuControls.js";
 
 // Attach the tooltip for `key` to a rendered expert row, if one is defined.
@@ -189,7 +189,9 @@ export function flagRow(key, after) {
     await afterFlagWrite(key, enabled, failure === undefined, failure);
     // "only changed" must recompute after every flag, not just gating ones: the row set depends on
     // this flag's own value.
-    if (GATING_FLAGS.has(key) || expertOnlyChanged) renderExpert();
+    // Colour rows are read here, not into GATING_FLAGS: that module and theirs load each other.
+    const gatesColor = Object.values(EXPERT_COLORS).some((c) => c.gate === key);
+    if (GATING_FLAGS.has(key) || gatesColor || expertOnlyChanged) renderExpert();
     syncRowReset("flags", key); // reset icon must not wait for an unrelated rebuild, nor stay stale in a second menu
     renderViews();
     // Only these flags change what a tile contains; the rest are body classes,
