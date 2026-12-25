@@ -150,6 +150,29 @@ async function checkVoiceGear() {
   }
 }
 
+// Dialogs that open out of the edit dialog lie above it, with the screenshot editor open too.
+function overEditor(id) {
+  const open = { "snip-edit": true, [id]: true };
+  const main = read("main.js");
+  const at = main.indexOf("const editorOwnsKeys = ");
+  const sb = run(main.slice(at, main.indexOf(";\n", at) + 1).replace("const ", "var "), {
+    captureOpen: (name) => !!open[name], $: (name) => ({ classList: { contains: () => !open[name] } }),
+  });
+  check(sb.editorOwnsKeys() === false, `Escape and Tab reach #${id} over the screenshot editor`);
+  check(new RegExp(`SNIP_EDIT_OVER_DIALOGS = \\[[^\\]]*"${id}"`).test(read("snipEditorPointer.js")), `the editor's own shortcuts rest under #${id}`);
+  check(new RegExp(`body:has\\(#snip-edit:not\\(\\.hidden\\)\\) :is\\([^)]*#${id}\\b[^)]*\\)\\.overlay \\{ z-index: 94; \\}`).test(read("styles/main-composer.css")),
+    `#${id} lies above the open screenshot editor`);
+  // Same layer as the edit dialog there, so the later element is the one on top.
+  const html = read("index.html");
+  check(html.indexOf(`id="${id}"`) > html.indexOf('id="modal"'), `#${id} follows the edit dialog in the page`);
+}
+function checkModelDialogs() {
+  const css = read("styles/main-composer.css");
+  check(/#whisper-models-modal\.overlay,\s*#ocr-langs-modal\.overlay \{ z-index: 68; \}/.test(css), "the model and language dialogs lie above the edit dialog (55, raised 67)");
+  overEditor("whisper-models-modal");
+  overEditor("ocr-langs-modal");
+}
+
 async function checkStatsFocus() {
   const src = read("management.js");
   const helper = src.includes("function refocusRedrawn(") ? extractBlock(src, "function refocusRedrawn(") : "";
@@ -185,7 +208,7 @@ function checkRecordingOverEditor() {
 }
 
 (async () => {
-  for (const fn of [checkJobRows, checkSearchCase, checkLibraryCloses, checkCompareAsks, checkCompareDates, checkCompareTakesFile, checkStatsJump, checkVoiceGear, checkStatsFocus, checkRecordingOverEditor]) {
+  for (const fn of [checkJobRows, checkSearchCase, checkLibraryCloses, checkCompareAsks, checkCompareDates, checkCompareTakesFile, checkStatsJump, checkVoiceGear, checkModelDialogs, checkStatsFocus, checkRecordingOverEditor]) {
     try { await fn(); } catch (e) { problems.push(`${fn.name}: ${e.message}`); }
   }
   if (problems.length) {
