@@ -28,8 +28,9 @@ export function helpSectionLabel(id) {
   return t(HELP_SECTION_LABELS[id] || "helpSecBasics");
 }
 
-// Strips case and diacritics so "ordner"/"Übersicht" match "Ordner"/"ubersicht" alike.
-export const helpNorm = (s) => (s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+// Strips case and diacritics so "ordner"/"Übersicht" match "Ordner"/"ubersicht" alike, and the
+// {icon:key} placeholders, which are on screen as pictures.
+export const helpNorm = (s) => (s || "").replace(/\{icon:\w+\}/g, " ").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
 // Appends text nodes + <mark> spans around every term match, without clearing
 // the element first (appendHelpText below calls this between icon swaps). Never

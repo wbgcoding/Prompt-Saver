@@ -294,6 +294,18 @@ later(async () => {
   check(!btn.classList.has("show"), "emptying the field in code hides the X");
 });
 
+// Picture placeholders are drawn as icons, so their names are no search text.
+later(async () => {
+  const code = [read("helpView.js").match(/export const helpNorm = [^\n]+/)[0].replace("export ", ""),
+    extractBlock(read("globalSearch.js"), "export function gsHelpHits(").replace("export ", "")].join("\n") + ";globalThis.go = gsHelpHits;";
+  const sb = run(code, {
+    helpCategories: () => [{ title: "Aufnahme", whatItIs: "Der Knopf {icon:record} startet.", howTo: [], settings: [], section: "s" }],
+    helpSectionLabel: String, gsOpenHelp() {},
+  });
+  check(sb.go("icon").length === 0 && sb.go("record").length === 0, "a placeholder name finds nothing");
+  check(sb.go("aufnahme").length === 1 && sb.go("knopf").length === 1, "the visible words still find the article");
+});
+
 Promise.all(pending).then(() => {
   for (const p of problems) console.log("FAIL: " + p);
   console.log(problems.length ? `${problems.length} problem(s)` : "OK");
