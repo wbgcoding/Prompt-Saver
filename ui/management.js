@@ -545,6 +545,14 @@ export function renderCompareView() {
     const ts = flag("promptHistory") ? lastEdited[p.id] : null;
     meta.textContent = ts ? new Date(ts * 1000).toLocaleString(LANG, { dateStyle: "short", timeStyle: "short" }) : "";
     col.appendChild(meta);
+    const attached = p.file_path || p.icon_path;
+    if (attached) {
+      const file = document.createElement("div");
+      file.className = "dup-meta compare-file";
+      file.textContent = attached.split(/[\\/]/).pop();
+      file.title = attached;
+      col.appendChild(file);
+    }
     const textBox = document.createElement("div");
     textBox.className = "dup-text";
     if (ps.length === 2) {
@@ -618,7 +626,7 @@ export function renderCompareView() {
   closeBtn.addEventListener("click", closeCompareView);
   actions.appendChild(closeBtn);
 }
-// Overwrites `target` with `source`'s name/text/colour/image: the normal
+// Overwrites `target` with `source`'s name/text/colour/image/attachment: the normal
 // update_prompt path, so it snapshots the overwritten side into its own version
 // history first (see update_prompt) instead of silently discarding it.
 let takeSideBusy = false; // a double click would write the same version snapshot twice
@@ -648,6 +656,12 @@ async function takeCompareSideRun(target, source) {
       image: source.image,
       showImage: source.show_image,
       copyImage: source.copy_image,
+      // The attachment is part of the side: an empty path clears the target's own.
+      filePath: source.file_path || "",
+      pdfPage: source.pdf_page || 0,
+      iconPath: source.icon_path || "",
+      caption: source.caption || "",
+      captionSize: source.caption_size || 0,
       variants: source.variants || [],
       rotateMode: source.rotate_mode || "",
       rotateAuto: source.rotate_auto || false,

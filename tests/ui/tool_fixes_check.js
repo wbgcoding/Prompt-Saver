@@ -92,6 +92,31 @@ async function checkCompareDates() {
   check(dates.length === 2 && dates.every(Boolean), `the compare view shows both edit dates (got ${JSON.stringify(dates)})`);
 }
 
+// Taking a side takes its attachment along, and the columns name the file they would hand over.
+async function checkCompareTakesFile() {
+  const src = read("management.js");
+  let sent = null;
+  const sb = run(extractBlock(src, "async function takeCompareSideRun("), {
+    invoke: async (_, args) => { sent = args; return null; }, errToast(e) { problems.push(String(e)); }, prompts: [],
+    closeCompareView() {}, renderGrid: async () => {}, libraryEl: { classList: { contains: () => true } }, toast() {}, t: (k) => k,
+  });
+  const source = { name: "doc", text: "doc", file_path: "C:/in/a.pdf", pdf_page: 2, icon_path: "C:/in/i.gif", caption: "cap", caption_size: 14 };
+  await sb.takeCompareSideRun({ id: "t" }, source);
+  const got = JSON.stringify([sent.filePath, sent.pdfPage, sent.iconPath, sent.caption, sent.captionSize]);
+  check(got === JSON.stringify(["C:/in/a.pdf", 2, "C:/in/i.gif", "cap", 14]), `the attachment goes with the side (got ${got})`);
+  await sb.takeCompareSideRun({ id: "t" }, { name: "plain", text: "body" });
+  check(sent.filePath === "" && sent.iconPath === "" && sent.caption === "", "a side without a file leaves none behind");
+  const doc = makeDoc();
+  const els = {};
+  const view = run("var compareState = { prompts: [{ id: 'a', name: 'a', text: 'x', file_path: 'C:\\\\in\\\\a.pdf' }, { id: 'b', name: 'b', text: 'y' }] };\n" + strip(extractBlock(src, "export function renderCompareView(")), {
+    document: doc, $: (id) => els[id] || (els[id] = doc.createElement("div")), t: (k) => k, flag: () => false, lastEdited: {},
+    compareEntryList: (p) => [p.text], splitDiffSides: () => null, takeCompareSide() {}, closeCompareView() {},
+  });
+  view.renderCompareView();
+  const files = els["compare-body"].querySelectorAll(".compare-file").map((e) => e.textContent);
+  check(files.join() === "a.pdf", `the file column names its attachment (got ${files})`);
+}
+
 async function checkStatsFocus() {
   const src = read("management.js");
   const helper = src.includes("function refocusRedrawn(") ? extractBlock(src, "function refocusRedrawn(") : "";
@@ -127,7 +152,7 @@ function checkRecordingOverEditor() {
 }
 
 (async () => {
-  for (const fn of [checkJobRows, checkSearchCase, checkLibraryCloses, checkCompareAsks, checkCompareDates, checkStatsFocus, checkRecordingOverEditor]) {
+  for (const fn of [checkJobRows, checkSearchCase, checkLibraryCloses, checkCompareAsks, checkCompareDates, checkCompareTakesFile, checkStatsFocus, checkRecordingOverEditor]) {
     try { await fn(); } catch (e) { problems.push(`${fn.name}: ${e.message}`); }
   }
   if (problems.length) {
