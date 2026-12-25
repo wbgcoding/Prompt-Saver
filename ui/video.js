@@ -7,7 +7,7 @@
 // list, and the export compiles that list into ONE ffmpeg filter graph. That is
 // what makes undo/redo cheap, the preview honest and the export a single pass.
 
-import { $, applyTheme, assignSettings, assignTextsReady, invoke, loadTexts, settings, t, textsReady } from "./videoCore.js";
+import { $, applyTheme, assignSettings, assignTextsReady, invoke, loadTexts, settings, t, textsReady, VE } from "./videoCore.js";
 import "./videoTexts.js";
 import "./videoOps.js";
 import "./videoTimeline.js";
@@ -47,15 +47,19 @@ import { loadRecording } from "./videoLoad.js";
   const path = source?.path || "";
   const originDir = source?.origin_dir || "";
   const overlayPath = source?.overlay_path || "";
-  if (path) await loadRecording(path, originDir, overlayPath);
-  else {
+  // A recording already set here arrived through the load event while the calls above ran: it
+  // is the newer wish.
+  if (path && !VE.src) await loadRecording(path, originDir, overlayPath);
+  else if (!VE.src) {
     // Wait for the texts (t() answers the raw key before they land) and point the label's
     // translation hook at the new message, or the next language pass would paint "Loading"
     // back over it.
     await textsReady;
-    const msg = $("ve-stage-msg");
-    msg.dataset.i18n = "veNoRecording";
-    msg.textContent = t("veNoRecording");
+    if (!VE.src) {
+      const msg = $("ve-stage-msg");
+      msg.dataset.i18n = "veNoRecording";
+      msg.textContent = t("veNoRecording");
+    }
   }
   requestAnimationFrame(tick);
 })();

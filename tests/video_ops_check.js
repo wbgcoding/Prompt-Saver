@@ -1271,7 +1271,45 @@ const pending = [];
   expect("a new load stops the old autosave", stopped === 1 && sb.VE.editStateSize === 0 && sb.VE.editStateMtime === 0, `${stopped}/${sb.VE.editStateSize}/${sb.VE.editStateMtime}`);
 }
 
-cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(() => {
+// A second recording can arrive through the load event while the window still waits for its
+// theme and settings. It is the newer wish, so the startup answer must not load over it.
+async function bootRaceCheck() {
+  const boot = fs.readFileSync(path.join(__dirname, "..", "ui", "video.js"), "utf8").replace(/\r\n/g, "\n");
+  const body = boot.slice(boot.indexOf("(async () => {"));
+  const run = async (startPath, eventAt) => {
+    const loads = [];
+    const msg = { dataset: {}, textContent: "" };
+    const VE = { src: "" };
+    let textsDone;
+    const sb = vm.createContext({
+      VE, $: () => msg, t: (k) => k, settings: {}, textsReady: new Promise((done) => { textsDone = done; }),
+      invoke: async (cmd) => {
+        if (cmd !== "video_editor_source") return null;
+        if (eventAt === "startup") VE.src = "B.mp4";
+        return startPath ? { path: startPath } : null;
+      },
+      applyTheme() {}, assignSettings() {}, applySettings() {}, assignTextsReady() {}, loadTexts: async () => {},
+      renderSpeedSteps() {}, renderScalePresets() {}, requestAnimationFrame() {}, tick() {},
+      loadRecording: async (p) => { loads.push(p); VE.src = p; },
+    });
+    const running = vm.runInContext(body, sb);
+    await new Promise((done) => setImmediate(done));
+    if (eventAt === "texts") VE.src = "B.mp4";
+    textsDone();
+    await running;
+    return { loads, msg: msg.textContent, src: VE.src };
+  };
+  const raced = await run("A.mp4", "startup");
+  expect("a recording opened during startup is not replaced by the startup one", raced.loads.length === 0 && raced.src === "B.mp4", JSON.stringify(raced));
+  const plain = await run("A.mp4", "");
+  expect("a normal start loads the startup recording", plain.loads.join() === "A.mp4", JSON.stringify(plain));
+  const none = await run("", "");
+  expect("a start without a recording says so", none.msg === "veNoRecording", JSON.stringify(none));
+  const late = await run("", "texts");
+  expect("a recording opened while the texts load is not labelled missing", late.msg === "", JSON.stringify(late));
+}
+
+cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(() => {
 if (problems.length) {
   console.log(`${problems.length} problem(s):`);
   for (const p of problems) console.log(" - " + p);
