@@ -743,7 +743,7 @@ fn video_overlay(
             let turned = turned_movie(graph, input, video.rot_quarters);
             let offset = secs(start);
             // Movie timestamps begin at zero, while the matching audio begins after adelay.
-            graph.push(format!("[{turned}]setpts=PTS-STARTPTS+{offset}/TB,{cut},scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa={alpha}[{scaled}]"));
+            graph.push(format!("[{turned}]setpts=PTS-STARTPTS+{offset}/TB,{cut},scale=iw*sar:ih,scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa={alpha}[{scaled}]"));
             graph.push(format!("[{cur}][{scaled}]overlay={x}:{y}:{enable}[{out}]"));
             cur = out;
         }

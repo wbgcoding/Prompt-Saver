@@ -406,8 +406,8 @@ async function main() {
 }
 
 main().then(() => {
-  if (process.argv.includes("--corpus")) return;
   finished();
+  if (process.argv.includes("--corpus")) return;
   if (problems.length) {
     console.log(`${problems.length} problem(s):`);
     for (const p of problems) console.log(" - " + p);

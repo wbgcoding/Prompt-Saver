@@ -80,7 +80,7 @@ fn tile_encoder_still_fits_to_1024() {
 #[test]
 fn a_copy_that_a_retry_cannot_fix_says_why() {
     use crate::copy::{deliver_payload, CopyPayload};
-    let gone = std::env::temp_dir().join("no-such-attachment-7f3a.bin").to_string_lossy().into_owned();
+    let gone = std::env::temp_dir().join(format!("no-such-attachment-{}.bin", std::process::id())).to_string_lossy().into_owned();
     assert_eq!(deliver_payload(CopyPayload::File(gone), &[], |_| true), Err("file-missing".to_string()));
     assert_eq!(deliver_payload(CopyPayload::Missing, &[], |_| true), Err("file-missing".to_string()));
     let broken = CopyPayload::Image("data:image/png;base64,AAAA".into());

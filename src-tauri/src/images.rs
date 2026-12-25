@@ -111,10 +111,6 @@ pub(crate) fn decode_image_file(path: &str) -> Option<image::DynamicImage> {
     decode_image(image::ImageReader::open(path).ok()?)
 }
 
-pub(crate) fn copy_image_to_clipboard(data_url: &str) -> bool {
-    copy_image_to_clipboard_as(data_url, false).is_ok()
-}
-
 // The clipboard formats an editor copy writes, in the order they are written. A transient copy
 // (the screenshot editor's live copy) also carries the two Windows flags that keep an entry out of
 // the clipboard history and the cloud clipboard, so editing does not fill them with every step.
