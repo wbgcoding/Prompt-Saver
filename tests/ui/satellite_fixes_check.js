@@ -31,6 +31,24 @@ const later = (fn) => { pending.push(fn().catch((e) => problems.push(String(e.me
 const section = (fn) => { try { fn(); } catch (e) { problems.push(String(e.message || e)); } };
 const run = (code, sandbox) => { vm.createContext(sandbox); vm.runInContext(code, sandbox); return sandbox; };
 
+// A list rebuilt under a resting pointer raises mouse events; only a real move may select.
+function loadPointerHelper(sandbox) {
+  const shared = read("floatShared.js");
+  const from = shared.indexOf("let pointerAt");
+  if (from >= 0) vm.runInContext(shared.slice(from, shared.indexOf("\n}\n", from) + 2).replace("export ", ""), sandbox);
+}
+function checkPointer(rows, select, what) {
+  const at = (row, x) => { for (const t of ["mouseenter", "mousemove"]) row.on[t]?.({ screenX: x, screenY: 5 }); };
+  const selected = () => rows.map((r) => r.attrs["aria-selected"]).join();
+  select(0);
+  const first = selected();
+  at(rows[1], 5);
+  at(rows[1], 5);
+  check(selected() === first, what + ": a resting pointer leaves the keyboard selection alone");
+  at(rows[1], 6);
+  check(rows[1].attrs["aria-selected"] === "true", what + ": a moving pointer selects the row under it");
+}
+
 // Batch export: two sources that map to the same output name get distinct names.
 section(() => {
   const src = read("recordingTools.js");
@@ -343,7 +361,7 @@ section(() => {
 section(() => {
   const src = read("folder.js");
   const replies = [];
-  const sb = { folderId: "f", state: null, invoke: () => new Promise((r) => replies.push(r)), renderIcon() {}, markSelectedSize() {}, menuEl: {}, open: "closed", reflow: async () => {} };
+  const sb = { folderId: "f", state: null, watchVault: async () => {}, invoke: () => new Promise((r) => replies.push(r)), renderIcon() {}, markSelectedSize() {}, menuEl: {}, open: "closed", reflow: async () => {} };
   vm.createContext(sb);
   vm.runInContext("var loadSeq = 0;\n" + extractBlock(src, "async function loadState(") + "\nthis.loadState = loadState;", sb);
   later(async () => {
@@ -432,7 +450,8 @@ section(() => {
     e.removeAttribute = (k) => { delete e.attrs[k]; };
     e.getAttribute = (k) => e.attrs[k];
     e.appendChild = (c) => { e.children.push(c); return c; };
-    e.addEventListener = () => {};
+    e.on = {};
+    e.addEventListener = (t, f) => { e.on[t] = f; };
     e.scrollIntoView = () => {};
     e.classList = { add: (c) => e.cls.add(c), remove: (c) => e.cls.delete(c), toggle: (c, on) => (on ? e.cls.add(c) : e.cls.delete(c)) };
     Object.defineProperty(e, "innerHTML", { get: () => "", set: () => { e.children = []; } });
@@ -450,12 +469,14 @@ section(() => {
   searchEl.value = "";
   vm.createContext(sb);
   vm.runInContext([extractBlock(src, "function renderRow("), extractBlock(src, "function render("), extractBlock(src, "function syncActiveDescendant("), extractBlock(src, "function setActive("), "this.render = render; this.setActive = setActive;"].join(String.fromCharCode(10)), sb);
+  loadPointerHelper(sb);
   sb.render();
   const rows = resultsEl.children;
   check(rows.length === 2 && rows.every((r) => r.attrs.role === "option" && r.id), "result rows are options with an id");
   check(rows[0].attrs["aria-selected"] === "true" && searchEl.attrs["aria-activedescendant"] === rows[0].id, "the first row is selected and referenced by the search field");
   sb.setActive(1);
   check(rows[0].attrs["aria-selected"] === "false" && rows[1].attrs["aria-selected"] === "true" && searchEl.attrs["aria-activedescendant"] === rows[1].id, "moving the highlight updates aria-selected and aria-activedescendant");
+  checkPointer(rows, sb.setActive, "launcher");
   const html = read("launcher.html");
   check(/id="results"[^>]*role="listbox"/.test(html) && /id="search"[^>]*aria-controls="results"/.test(html), "the launcher markup has the listbox and its controlling field");
   check(/searchEl\.setAttribute\("aria-label"/.test(src), "the search field gets an accessible name");
@@ -494,7 +515,8 @@ section(() => {
     e.setAttribute = (k, v) => { e.attrs[k] = String(v); };
     e.removeAttribute = (k) => { delete e.attrs[k]; };
     e.appendChild = (c) => { e.children.push(c); return c; };
-    e.addEventListener = () => {};
+    e.on = {};
+    e.addEventListener = (t, f) => { e.on[t] = f; };
     e.scrollIntoView = () => {};
     const set = new Set();
     e.classList = { add: (c) => set.add(c), remove: (c) => set.delete(c) };
@@ -506,6 +528,7 @@ section(() => {
   const sb = { rowsEl, searchEl, rows: [], active: -1, document: { createElement: mkEl }, activate() {}, iconEl: () => null, actionIcon: () => null };
   vm.createContext(sb);
   vm.runInContext([extractBlock(src, "function setActive("), extractBlock(src, "function addRow("), extractBlock(src, "function addHeader("), extractBlock(src, "function addSeparator("), extractBlock(src, "function renderRows("), "this.renderRows = renderRows; this.setActive = setActive;"].join(String.fromCharCode(10)), sb);
+  loadPointerHelper(sb);
   sb.renderRows([], [{ title: "Favs", entries: [{ id: "p1", label: "One" }, { id: "p2", label: "Two" }] }], "Show", "Quit");
   const opts = rowsEl.children.filter((c) => c.attrs.role === "option");
   check(opts.length === 4 && opts.every((o) => o.id), "tray rows are options with an id");
@@ -513,6 +536,7 @@ section(() => {
   check(opts[0].attrs["aria-selected"] === "true" && searchEl.attrs["aria-activedescendant"] === opts[0].id, "the first row is referenced by the search field");
   sb.setActive(2);
   check(opts[0].attrs["aria-selected"] === "false" && opts[2].attrs["aria-selected"] === "true" && searchEl.attrs["aria-activedescendant"] === opts[2].id, "moving the highlight updates aria-activedescendant");
+  checkPointer(opts, sb.setActive, "tray");
   const html = read("tray.html");
   check(/id="rows"[^>]*role="listbox"/.test(html) && /id="tray-search"[^>]*aria-controls="rows"/.test(html), "the tray markup has the listbox and its controlling field");
   check(/searchEl\.setAttribute\("aria-label"/.test(src), "the tray search field gets an accessible name");
@@ -804,7 +828,8 @@ const timedOut = new Promise((resolve) => { guard = setTimeout(() => { problems.
 later(async () => {
   const src = read("floating.js");
   const emitted = [], invoked = [];
-  let unlocked = false, tick = null;
+  let unlocked = false, tick = null, left = null, relock = null, relockMs = 0;
+  const settle = () => new Promise((r) => setImmediate(r));
   const label = {
     text: "", mark: "",
     set textContent(v) { this.text = v; this.mark = ""; },
@@ -815,12 +840,14 @@ later(async () => {
     promptId: "s1", pSecret: false, pLocked: false, pText: "", pVariants: [], label, shown: null,
     menuOpen: false, copyPrefs: {}, pillTexts: {},
     setInterval: (fn) => { tick = fn; return 1; }, clearInterval: () => { tick = null; },
+    setTimeout: (fn, ms) => { relock = fn; relockMs = ms; return 2; }, clearTimeout: () => {}, UNLOCK_POLL_MS: 2000,
+    listen: (_n, fn) => { sb.onSettings = fn; }, applySettings: async () => {}, refreshParkedBadge: () => {}, parkedBadge: null,
     document: { createElement: () => ({ innerHTML: "", text: "", append(t) { this.text = t; } }) },
     invoke: async (cmd) => {
       invoked.push(cmd);
       if (cmd === "get_prompt") { if (!unlocked) throw "secret-locked"; return { id: "s1", name: "Bank", text: "plain", secret: true }; }
       if (cmd === "get_prompts_by_ids") return [{ id: "s1", name: "Bank", text: "", secret: true, locked: true }];
-      if (cmd === "secret_vault_status") return { unlocked };
+      if (cmd === "secret_vault_status") return { unlocked, remaining_secs: unlocked ? left : null };
       return true;
     },
     emit: async (name, id) => { emitted.push(name + ":" + id); },
@@ -828,14 +855,15 @@ later(async () => {
     needsMainWindowCopy: () => false,
     showCopied: () => {}, closeMenu: () => {},
   };
-  const poll = src.slice(src.indexOf("const UNLOCK_POLL_MS"), src.indexOf("function watchUnlock("));
+  const poll = src.slice(src.indexOf("let unlockTimer"), src.indexOf("function watchUnlock("));
   const face = src.split("\n").filter((l) => /^const (lockedFace|LOCK_MARK) =/.test(l)).join("\n");
   // applyPrompt is reduced to its head: the fields and the lock sign, without the media part.
   const head = extractBlock(src, "function applyPrompt(p)");
   const apply = head.slice(head.indexOf("  label.textContent"), head.indexOf("  const iconKind"));
   run([face, poll, extractBlock(src, "function watchUnlock("),
     "const pill = {}; function applyPrompt(p) {" + apply + " pText = p.text; shown = p; }",
-    extractBlock(src, "async function loadName("), extractBlock(src, "async function activatePill(")].join("\n"), sb);
+    extractBlock(src, "async function loadName("), extractBlock(src, "async function activatePill("),
+    extractBlock(src, 'listen("settings-changed", () => {') + ");"].join("\n"), sb);
   await sb.loadName();
   check(label.textContent === "Bank" && label.mark.includes("lock-mark"), "a locked floating button shows its name with a lock sign");
   check(typeof tick === "function", "a locked button keeps asking for the unlock");
@@ -848,6 +876,23 @@ later(async () => {
   emitted.length = 0;
   await sb.activatePill();
   check(emitted.join() === "prompt-tray-copy:s1" && !invoked.includes("copy_prompt"), "an unlocked confidential entry still copies through the main window");
+  // The key runs out while the button is open: it closes at that moment on its own.
+  left = 1;
+  await sb.loadName();
+  await settle();
+  check(relockMs === 2000 && typeof relock === "function", "an open confidential button waits for the key to run out");
+  unlocked = false;
+  if (relock) await relock();
+  await settle();
+  check(label.mark.includes("lock-mark") && sb.pText === "" && sb.shown.image === "" && sb.shown.caption === "" && typeof tick === "function", "an open confidential button locks itself when the vault relocks");
+  // A shortened timeout may end the key at once: the settings change closes the button.
+  unlocked = true; left = null;
+  await sb.loadName();
+  await settle();
+  unlocked = false;
+  sb.onSettings();
+  await settle(); await settle();
+  check(label.mark.includes("lock-mark") && sb.pText === "", "a shortened lock timeout closes an open button");
 });
 
 // Folder window: a confidential member is copied by the main window and cannot be dragged out.
@@ -877,6 +922,62 @@ later(async () => {
   check(refused && data === null, "dragging a confidential member is refused");
 });
 
+// Folder window: the picture of a confidential member shows only while the vault is open.
+later(async () => {
+  const src = read("folder.js");
+  let unlocked = false, timer = null, waited = 0, painted = 0;
+  const secret = { id: "s1", secret: true, show_image: true, image: "data:x" };
+  const sb = {
+    state: { members: [secret] }, open: "closed", UNLOCK_POLL_MS: 2000,
+    mediaKind: () => "", convertFileSrc: (p) => p,
+    invoke: async () => ({ unlocked, remaining_secs: unlocked ? 60 : null }),
+    setTimeout: (fn, ms) => { timer = fn; waited = ms; return 1; }, clearTimeout: () => {},
+    renderIcon: () => { painted++; }, renderGrid: () => {},
+  };
+  const from = src.indexOf("let vaultOpen");
+  run((from < 0 ? "" : src.slice(from, src.indexOf("function faceSrc("))) + extractBlock(src, "function faceSrc("), sb);
+  const watch = async () => { if (sb.watchVault) await sb.watchVault(); };
+  await watch();
+  check(sb.faceSrc(secret) === "", "a locked vault hides the picture of a confidential folder member");
+  check(sb.faceSrc({ show_image: true, image: "data:y" }) === "data:y", "an ordinary member keeps its picture");
+  check(waited === 2000, "a folder with a locked member keeps asking for the unlock");
+  unlocked = true;
+  await watch();
+  check(sb.faceSrc(secret) === "data:x" && painted === 1 && waited === 61000, "the picture returns after the unlock and the folder waits for the relock");
+  unlocked = false;
+  if (timer) await timer();
+  check(sb.faceSrc(secret) === "" && painted === 2, "the folder hides the picture again when the vault relocks");
+  check(/renderIcon\(\);\n\s*watchVault\(\);/.test(src), "a freshly loaded folder asks for the vault state");
+});
+
+// A copy that trying again cannot fix names its reason on the floating button and in the folder.
+later(async () => {
+  const shared = read("floatShared.js");
+  const from = shared.indexOf("export function copyFailText(");
+  const helper = from < 0 ? "" : extractBlock(shared, "export function copyFailText(").replace("export ", "");
+  const TXT = { copyClipboardBusy: "busy", missing: "gone", imageUnreadable: "unreadable" };
+  for (const [reason, want] of [["file-missing", "gone"], ["could not decode image", "unreadable"], [null, "busy"]]) {
+    const shown = [];
+    const sb = {
+      promptId: "p1", menuOpen: false, pSecret: false, pText: "t", pVariants: [], copyPrefs: {}, pillTexts: TXT, TXT,
+      member: () => ({ id: "p1", text: "t", variants: [] }),
+      needsMainWindowCopy: () => false,
+      copyGate: async (_id, fn) => ((await fn()) ? "copied" : "failed"),
+      invoke: async () => { if (reason) throw reason; return false; },
+      showCopied: (t) => shown.push("pill:" + t), flash: (_id, t) => shown.push("folder:" + t),
+    };
+    run(helper + extractBlock(read("floating.js"), "async function activatePill("), sb);
+    await sb.activatePill();
+    run(extractBlock(read("folder.js"), "async function copyMember("), sb);
+    await sb.copyMember("p1");
+    check(shown.join() === "pill:" + want + ",folder:" + want, "a failed copy (" + reason + ") says " + want + ": " + shown.join());
+  }
+  const errors = read("errors.js");
+  check(/"file-missing": "openFileMissing"/.test(errors) && /"could not decode image": "errImageDecode"/.test(errors), "the main window has a message for both reasons");
+  const lines = read("i18n/float.js").split("\n").filter((l) => l.includes("copyClipboardBusy:"));
+  check(lines.length === 12 && lines.every((l) => l.includes("imageUnreadable:") && l.includes("missing:")), "every language names both reasons");
+});
+
 // Quick-copy button: a confidential entry cannot be dragged out, an ordinary one can.
 later(async () => {
   const src = read("floating.js");
@@ -890,6 +991,26 @@ later(async () => {
   const secret = drag(true);
   check(secret.refused && secret.data === null, "dragging a confidential pill is refused");
   check(drag(false).data === "plain", "an ordinary pill still drags its text out");
+});
+
+// Floating button: the caption size follows the stored button size even when the prompt was
+// answered before the settings.
+section(() => {
+  const src = read("floating.js");
+  const captionEl = { style: { fontSize: "" } };
+  const classes = { add() {}, remove() {}, toggle() {} };
+  const sb = {
+    promptId: "p1", scale: 1, fixedSize: null, fitScale: 1, resizing: null, pCaptionSize: 20,
+    SCALE_MIN: 0.3, SCALE_MAX: 8, BOX_MIN_W: 48, BOX_MIN_H: 28, PILL_FONT_SIZE_DEFAULT: 26,
+    videoEl: {}, mediaBar: { classList: classes }, menu: {}, pill: { style: {} },
+    document: { getElementById: () => captionEl, body: { classList: classes } },
+    applyVideoPrefs() {}, setMediaDefaults() {}, readCopyPrefs: () => ({}), dragOutModKey: () => "altKey",
+    primeRotateBadge() {}, applyFont() {}, markSelectedSize() {}, applyPillSize() {},
+  };
+  run(extractBlock(src, "function updateCaptionScale()") + "\n" + extractBlock(src, "function applyPrefs(s)"), sb);
+  sb.updateCaptionScale();
+  sb.applyPrefs({ float_scale: { p1: 1.5 } });
+  check(captionEl.style.fontSize === "30px", "a stored button size reaches the caption at start, got " + captionEl.style.fontSize);
 });
 
 Promise.race([Promise.all(pending), timedOut]).then(() => {

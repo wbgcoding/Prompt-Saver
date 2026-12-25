@@ -22,6 +22,11 @@ Boots the real index.html against tests/ui/tauri_stub.js in headless Chromium an
     size and "Prompt 10" sits on one line (the one-line size is used when it is at least
     80 % of the wrapping size),
   * the same rule inside the open grid folder (shared size, "Prompt N" on one line).
+  * floating button: caption, copied message and missing-file warning are painted over the
+    picture and the name; the folder window paints its name over the preview.
+  * floating button: the lettering keeps its size while the right-click menu is open and
+    follows the button again when its edge is dragged,
+  * floating button in high contrast: the chosen size and the merge mark take system colours,
 
 Run:  python tests/ui/minor_layout_test.py
 Exit: 0 = clean, 1 = problems found. Skips cleanly when no Chromium is installed.
@@ -721,6 +726,121 @@ GS_BUTTONS = """
 </script>
 """
 
+# Floating button: the messages and the caption are painted over the picture and the name.
+FLOAT_OVERLAYS = """
+<script>
+(async () => {""" + COMMON + """
+  try {
+    await sleep(600);
+    const pill = $('pill'), img = $('img'), cap = $('caption'), label = $('label');
+    $('resize').style.display = 'none';
+    // With nothing opting out of hit testing, elementFromPoint follows the paint order.
+    const onTop = (el) => {
+      img.style.pointerEvents = el.style.pointerEvents = 'auto';
+      const r = el.getBoundingClientRect();
+      return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === el;
+    };
+    const expect = (what, el) => { if (!onTop(el)) errs.push('overlay: ' + what + ' is painted under the button content'); };
+    label.textContent = 'A long prompt name';
+    pill.classList.add('file-missing');
+    expect('the missing-file warning (text button)', $('file-error'));
+    pill.classList.remove('file-missing');
+    pill.classList.add('has-image');
+    img.classList.remove('hidden');
+    cap.classList.remove('hidden');
+    cap.textContent = 'Caption';
+    // The resting message is transparent but would still take the hit test.
+    $('feedback').style.visibility = 'hidden';
+    expect('the caption', cap);
+    $('feedback').style.visibility = '';
+    pill.classList.add('copied');
+    expect('the copied message', $('feedback'));
+    pill.classList.remove('copied');
+    pill.classList.add('file-missing');
+    expect('the missing-file warning (image button)', $('file-error'));
+  } catch (e) { errs.push('probe: ' + e.message); }
+  finish();
+})();
+</script>
+"""
+
+FOLDER_WINDOW_NAME = """
+<script>
+(async () => {""" + COMMON + """
+  try {
+    await sleep(600);
+    const name = $('fname');
+    $('resize').style.display = 'none';
+    name.classList.remove('hidden');
+    name.textContent = 'Folder';
+    name.style.pointerEvents = 'auto';
+    const r = name.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    if (hit !== name) errs.push('folder: the name is painted under the preview');
+  } catch (e) { errs.push('probe: ' + e.message); }
+  finish();
+})();
+</script>
+"""
+
+# Floating button: opening the menu grows the window; the lettering must stay with the button.
+FLOAT_MENU_FONTS = """
+<script>
+(async () => {""" + COMMON + """
+  try {
+    await sleep(600);
+    const pill = $('pill'), cap = $('caption'), warn = $('file-error'), frame = window.frameElement;
+    cap.classList.remove('hidden');
+    cap.classList.add('auto');
+    cap.textContent = 'Caption';
+    pill.classList.add('file-missing');
+    const sizes = () => [cap, warn].map((e) => getComputedStyle(e).fontSize).join(' ');
+    const resizeFrame = async (w, h) => { frame.style.width = w + 'px'; frame.style.height = h + 'px'; await sleep(200); };
+    const closed = sizes();
+    pill.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    await sleep(300);
+    await resizeFrame(420, 260);
+    if ($('menu').classList.contains('hidden')) errs.push('menu fonts: the menu did not open');
+    if (sizes() !== closed) errs.push('menu fonts: ' + closed + ' became ' + sizes() + ' with the menu open');
+    $('rz-catch').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, clientX: 419, clientY: 130 }));
+    window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, buttons: 1, screenX: 60, screenY: 60 }));
+    await resizeFrame(200, 80);
+    info.push('after the edge drag ' + sizes());
+    if (!$('menu').classList.contains('hidden')) errs.push('menu fonts: dragging the edge did not close the menu');
+    if (sizes() !== '14px 24px') errs.push('menu fonts: after resizing to 200x80 the sizes are ' + sizes() + ', expected 14px 24px');
+  } catch (e) { errs.push('probe: ' + e.message); }
+  finish();
+})();
+</script>
+"""
+
+# Floating windows in Windows high contrast: the marks that rely on colour take system colours.
+FLOAT_CONTRAST = """
+<script>
+(async () => {""" + COMMON + """
+  try {
+    const rules = [];
+    for (const sheet of document.styleSheets) {
+      for (const r of sheet.cssRules) if (r.media && r.media.mediaText.includes('forced-colors')) rules.push(...r.cssRules);
+    }
+    const value = (selector, prop) => rules
+      .filter((r) => r.selectorText.split(',').map((s) => s.trim()).includes(selector))
+      .map((r) => r.style.getPropertyValue(prop).toLowerCase()).filter(Boolean).join(' ');
+    const want = (selector, prop, v) => {
+      if (value(selector, prop) !== v) errs.push('contrast: ' + selector + ' needs ' + prop + ' ' + v);
+    };
+    want('.size-row button.sel', 'forced-color-adjust', 'none');
+    want('.size-row button.sel', 'background-color', 'highlight');
+    want('.size-row button.sel', 'color', 'highlighttext');
+    for (const s of ['.pill.merge-hint::before', '.pill.merge-hint::after', '.folder-icon.merge-hint::before', '.folder-icon.merge-hint::after']) {
+      want(s, 'forced-color-adjust', 'none');
+    }
+  } catch (e) { errs.push('probe: ' + e.message); }
+  finish();
+})();
+</script>
+"""
+
 # (name, probe, width, height, UI language)
 CASES = (
     ("tag-manager", TAG_MANAGER, MIN_W, 800, "de"),
@@ -749,6 +869,10 @@ CASES = (
     ("tile-names-narrow", TILE_NAMES, 680, 460, "en"),
     ("folder-names-wide", FOLDER_NAMES, 880, 600, "de"),
     ("folder-names-narrow", FOLDER_NAMES, 680, 460, "de"),
+    ("floating-contrast", FLOAT_CONTRAST, 200, 80, "en"),
+    ("floating-menu-fonts", FLOAT_MENU_FONTS, 130, 44, "en"),
+    ("floating-overlays", FLOAT_OVERLAYS, 200, 80, "en"),
+    ("floating-folder-name", FOLDER_WINDOW_NAME, 96, 96, "en"),
 )
 
 LANGS = ("en", "de", "es", "it", "pt", "pl", "zh", "ja", "nl", "tr", "ro", "fr")
@@ -756,7 +880,8 @@ PRELOADS = "".join(f'<link rel="modulepreload" href="i18n/{c}.js" />' for c in L
 
 
 def run(browser, tmp, name, probe, w, h, lang):
-    source = "launcher.html" if name.startswith("launcher") else "tray.html" if name.startswith("tray") else "index.html"
+    prefixes = (("launcher", "launcher"), ("tray", "tray"), ("floating-folder", "folder"), ("floating", "floating"))
+    source = next((page for prefix, page in prefixes if name.startswith(prefix)), "index") + ".html"
     page = tmp / "ui" / f"index-{name}.html"
     pre = '<script src="tauri_stub.js"></script>' + PRELOADS + '\n<script>SETTINGS.language = "%s";</script>' % lang
     page.write_text(

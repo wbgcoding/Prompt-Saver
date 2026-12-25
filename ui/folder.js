@@ -9,7 +9,7 @@ import { APP_NAME } from "./brand.js";
 import { swapIcon } from "./motion.js";
 import { LANGS, compactTexts } from "./i18n.js";
 import { DRAG_THRESHOLD_DEFAULT, loadDblClickMs } from "./copyDefaults.js";
-import { blockNativeContextMenu, COPIED_MS, RING_MIN, RING_MAX, dragOutModKey, FOLDER_SVG, resolveLang, fileUri, playCopySound, markSelectedSize, rotateBadgeLabel, readCopyPrefs, copyGate, needsMainWindowCopy, pasteFailText, refreshParkedBadge, serialInvoke } from "./floatShared.js";
+import { blockNativeContextMenu, COPIED_MS, RING_MIN, RING_MAX, dragOutModKey, FOLDER_SVG, resolveLang, fileUri, playCopySound, markSelectedSize, rotateBadgeLabel, readCopyPrefs, copyGate, needsMainWindowCopy, pasteFailText, refreshParkedBadge, serialInvoke, UNLOCK_POLL_MS, copyFailText } from "./floatShared.js";
 
 // Frameless window: the title is invisible in the app but shows in the Alt-Tab
 // switcher, so it comes from the brand rather than a hardcoded English word.
@@ -93,11 +93,31 @@ const px = (v) => `${Math.round(v)}px`;
 
 // ---- rendering ----
 
+// A confidential member's picture shows only while the vault is open. Neither the unlock nor the
+// relock is announced, so the folder asks: regularly while locked, once when the key runs out.
+let vaultOpen = false;
+let vaultTimer = 0;
+async function watchVault() {
+  const hidden = state.members.some((p) => p.secret && p.show_image);
+  const st = hidden ? await invoke("secret_vault_status").catch(() => null) : null;
+  clearTimeout(vaultTimer);
+  vaultTimer = 0;
+  if (!hidden) return;
+  const unlocked = !!st?.unlocked;
+  if (unlocked !== vaultOpen) {
+    vaultOpen = unlocked;
+    renderIcon();
+    if (open === "grid") renderGrid();
+  }
+  if (!unlocked) vaultTimer = setTimeout(watchVault, UNLOCK_POLL_MS);
+  else if (st.remaining_secs != null) vaultTimer = setTimeout(watchVault, (st.remaining_secs + 1) * 1000);
+}
+
 // Picture for a preview/grid tile: the stored still, else a gif/image attachment.
 // A video falls back to the colour + name face (a decoder per mini tile would cost
 // far more than it shows).
 function faceSrc(p) {
-  if (!p.show_image) return "";
+  if (!p.show_image || (p.secret && !vaultOpen)) return "";
   if (p.image) return p.image;
   const path = p.icon_path || p.file_path;
   const kind = path ? mediaKind(path) : "";
@@ -114,6 +134,10 @@ function paintFace(el, p, withName) {
     img.alt = "";
     img.draggable = false;
     img.src = src;
+    // The file behind the picture can be gone: the tile then shows colour and name.
+    img.addEventListener("error", () => {
+      if (img.parentNode === el) paintFace(el, { ...p, show_image: false }, withName);
+    }, { once: true });
     el.appendChild(img);
     if (p.color) el.style.boxShadow = `inset 0 0 0 2px ${p.color}`;
   } else {
@@ -358,6 +382,7 @@ async function copyMember(id) {
   // handed to the main window, which asks for it and copies; that route never
   // pastes on its own.
   const p = member(id);
+  let why = null;
   const r = await copyGate(id, async () => {
     // A confidential member arrives sealed, so only the main window can copy it.
     if (p && (p.secret || needsMainWindowCopy(p.text, p.variants))) {
@@ -367,7 +392,7 @@ async function copyMember(id) {
       }
       return emit("prompt-tray-copy", id).then(() => "handoff", () => false);
     }
-    return invoke("copy_prompt", { id }).catch(() => false);
+    return invoke("copy_prompt", { id }).catch((e) => { why = e; return false; });
   }, copyPrefs);
   if (r === "paste") {
     // A fast second click pastes the just-copied text into the last app.
@@ -376,7 +401,7 @@ async function copyMember(id) {
     flash(id);
     invoke("record_copy", { id }).catch(() => {});
   } else if (r === "failed") {
-    flash(id, TXT.copyClipboardBusy);
+    flash(id, copyFailText(why, TXT));
   }
 }
 
@@ -390,6 +415,7 @@ async function loadState() {
   if (!data || seq !== loadSeq) return;
   state = data;
   renderIcon();
+  watchVault();
   // The stored scale arrives here, not through applyPrefs, and both run in
   // parallel; without this the size menu keeps whatever applySettings marked.
   markSelectedSize(menuEl, state.scale);
@@ -596,7 +622,13 @@ iconEl.addEventListener("contextmenu", (e) => {
 
 window.addEventListener("contextmenu", blockNativeContextMenu);
 window.addEventListener("keydown", async (e) => {
-  if (e.key === "Escape") { closePopover(); return; }
+  if (e.key === "Escape") {
+    // A held member stays in the folder: with the grid closed every release would count as outside.
+    memberDrag?.el.classList.remove("dragging");
+    memberDrag = null;
+    closePopover();
+    return;
+  }
   // Arrow/Shift+arrow move like the floating pill; the folder window has no other keyboard drag.
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key) &&
       menuEl.classList.contains("hidden") && popEl.classList.contains("hidden") &&
@@ -723,7 +755,8 @@ window.addEventListener("mouseup", async (e) => {
   invoke("remove_folder_member", { folderId, id: drag.id }).catch(() => {});
 });
 
-// Member context menu, laid over the open grid and kept inside it.
+// Member context menu, laid over the open grid. Only the window bounds it: a small folder's
+// grid is lower than the menu, so it may cover the icon.
 gridEl.addEventListener("contextmenu", (e) => {
   const tile = e.target.closest(".folder-member");
   if (!tile) return;
@@ -731,10 +764,9 @@ gridEl.addEventListener("contextmenu", (e) => {
   e.stopPropagation();
   memberMenu.dataset.id = tile.dataset.id;
   memberMenu.classList.remove("hidden");
-  const pop = popEl.getBoundingClientRect();
   const w = memberMenu.offsetWidth, h = memberMenu.offsetHeight;
-  const left = Math.min(Math.max(e.clientX, pop.left), Math.max(pop.left, pop.right - w));
-  const top = Math.min(Math.max(e.clientY, pop.top), Math.max(pop.top, pop.bottom - h));
+  const left = Math.max(0, Math.min(e.clientX, window.innerWidth - w));
+  const top = Math.max(0, Math.min(e.clientY, window.innerHeight - h));
   memberMenu.style.left = px(left);
   memberMenu.style.top = px(top);
 });

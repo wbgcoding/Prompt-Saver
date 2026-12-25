@@ -120,7 +120,7 @@ async function run({ text, keyMs, loadMs, ipcMs }) {
       .replace(/^import \{ applyFloatTheme \} from "\.\/floattheme\.js";$/m, "const applyFloatTheme = () => {};")
       .replace(/^import \{ APP_NAME \} from "\.\/brand\.js";$/m, 'const APP_NAME = "App";')
       .replace(/^import \{ LANGS, compactTexts \} from "\.\/i18n\.js";$/m, "const { LANGS, compactTexts } = __i18n;")
-      .replace(/^import \{ mdPlain, resolveLang, varPreview \} from "\.\/floatShared\.js";$/m, "const { mdPlain, resolveLang, varPreview } = __shared;")
+      .replace(/^import \{ mdPlain, onPointerMoved, resolveLang, varPreview \} from "\.\/floatShared\.js";$/m, "const { mdPlain, onPointerMoved, resolveLang, varPreview } = __shared;")
       .replace(/^import \{ keysLabel \} from "\.\/shortcuts\.js";$/m, "const keysLabel = () => \"\";");
     const sandbox = {
       console, setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout, Date: clock.Date, __i18n: i18n, __shared: shared,
@@ -189,7 +189,7 @@ async function run({ text, keyMs, loadMs, ipcMs }) {
   const trayCode = read("tray.js")
     .replace(/^import \{ applyFloatTheme \} from "\.\/floattheme\.js";$/m, "const applyFloatTheme = () => {};")
     .replace(/^import \{ APP_NAME \} from "\.\/brand\.js";$/m, 'const APP_NAME = "App";')
-    .replace(/^import \{ hexToRgb, inkFor, resolveLang \} from "\.\/floatShared\.js";$/m, "const { hexToRgb, inkFor, resolveLang } = __shared;");
+    .replace(/^import \{ hexToRgb, inkFor, onPointerMoved, resolveLang \} from "\.\/floatShared\.js";$/m, "const { hexToRgb, inkFor, onPointerMoved, resolveLang } = __shared;");
   traySandbox.__shared = shared;
   vm.createContext(traySandbox);
   vm.runInContext(trayCode, traySandbox, { filename: "tray.js" });

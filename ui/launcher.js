@@ -9,7 +9,7 @@ import { APP_NAME } from "./brand.js";
 // unlike floating.js's pill it needs the translated placeholder/empty text from the first
 // frame.
 import { LANGS, compactTexts } from "./i18n.js";
-import { mdPlain, resolveLang, varPreview } from "./floatShared.js";
+import { mdPlain, onPointerMoved, resolveLang, varPreview } from "./floatShared.js";
 import { keysLabel } from "./shortcuts.js";
 
 // Frameless window: the title is invisible in the app but shows in the Alt-Tab
@@ -97,7 +97,7 @@ function renderRow(p, i) {
   }
   row.addEventListener("mousedown", (e) => e.preventDefault()); // keep focus in the search field
   row.addEventListener("click", () => select(p.id));
-  row.addEventListener("mouseenter", () => setActive(i));
+  onPointerMoved(row, () => { if (i !== active) setActive(i); });
   return row;
 }
 

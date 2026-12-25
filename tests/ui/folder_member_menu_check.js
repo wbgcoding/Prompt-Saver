@@ -53,6 +53,60 @@ drop.handler({ clientX: 300, clientY: 300, screenX: 900, screenY: 900 }).then(()
   }
   report();
 });
+// The smallest folder (86x97 window, grid under the icon): the member menu uses the whole window.
+function placeMemberMenu(winW, winH, x, y) {
+  const at = src.indexOf('gridEl.addEventListener("contextmenu", (e) => {');
+  const menu = {
+    dataset: {}, style: {}, offsetWidth: 150, offsetHeight: 92, classList: { remove() {} },
+  };
+  const box = {
+    memberMenu: menu, px: (n) => n + "px", window: { innerWidth: winW, innerHeight: winH },
+    popEl: { getBoundingClientRect: () => ({ left: 0, top: winH / 2, right: winW, bottom: winH }) },
+    gridEl: { addEventListener: (_t, f) => { box.handler = f; } },
+  };
+  vm.createContext(box);
+  vm.runInContext(src.slice(at, src.indexOf("\n});", at)) + "\n});", box);
+  box.handler({ target: { closest: () => tile }, clientX: x, clientY: y, preventDefault() {}, stopPropagation() {} });
+  return { left: parseFloat(menu.style.left), top: parseFloat(menu.style.top) };
+}
+const tight = placeMemberMenu(86, 97, 60, 74);
+if (tight.left !== 0 || tight.top < 0 || tight.top + 92 > 97) problems.push("the member menu leaves a small window: " + JSON.stringify(tight));
+const roomy = placeMemberMenu(400, 400, 100, 210);
+if (roomy.left !== 100 || roomy.top !== 210) problems.push("a roomy window keeps the menu at the pointer: " + JSON.stringify(roomy));
+// Escape during a drag: the member stays, the later release does nothing.
+{
+  const at = src.indexOf('window.addEventListener("keydown", async (e) => {');
+  let closed = false;
+  const box = {
+    memberDrag: { id: "p1", el: { classList: { remove() {} } }, moved: true, out: false },
+    closePopover: () => { closed = true; },
+    window: { addEventListener: (_t, f) => { box.handler = f; } },
+  };
+  vm.createContext(box);
+  vm.runInContext(src.slice(at, src.indexOf("\n});", at)) + "\n});", box);
+  box.handler({ key: "Escape" });
+  if (!closed || box.memberDrag !== null) problems.push("Escape left the dragged member armed for removal");
+}
+// A picture that cannot be loaded gives way to the ordinary face with the name.
+{
+  const at = src.indexOf("function paintFace(el, p, withName) {");
+  const make = () => ({
+    children: [], style: { setProperty() {}, removeProperty() {} }, listeners: {},
+    addEventListener(t, f) { this.listeners[t] = f; },
+    appendChild(c) { c.parentNode = this; this.children.push(c); },
+    set innerHTML(_v) { for (const c of this.children) c.parentNode = null; this.children = []; },
+  });
+  const box = { document: { createElement: make }, inkForColor: () => null, faceSrc: (p) => (p.show_image ? "gone.png" : "") };
+  vm.createContext(box);
+  vm.runInContext(src.slice(at, src.indexOf("\n}\n", at) + 2), box);
+  const face = make();
+  box.paintFace(face, { name: "Meeting notes", color: "", show_image: true }, true);
+  face.children[0].listeners.error?.();
+  const [shown] = face.children;
+  if (face.children.length !== 1 || shown.className !== "face-text" || shown.textContent !== "Meeting notes") {
+    problems.push("a missing picture leaves an empty member tile");
+  }
+}
 function report() {
 finished();
 if (problems.length) {

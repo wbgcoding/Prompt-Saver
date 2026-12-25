@@ -150,10 +150,11 @@ body { font-size: 1.14285714rem; }
   overflow: hidden;
   text-overflow: ellipsis;
   pointer-events: none;
+  z-index: 1; /* above the media and the name */
 }
 
 /* Automatic caption size scales with the pill width (window = pill). */
-.pill-caption.auto { font-size: clamp(12px, 7vw, 40px); }
+.pill-caption.auto { font-size: clamp(12px, calc(var(--pill-w, 100vw) * 0.07), 40px); }
 /* The caption yields while the video control bar is shown in its place. */
 .pill-caption.bar-open { opacity: 0; }
 
@@ -232,6 +233,7 @@ body { font-size: 1.14285714rem; }
   border-radius: 999px;
   font-size: 16px; /* small, independent of the label size */
   opacity: 0;
+  z-index: 1;
 }
 /* Full-pill error overlay while the attached file is gone. */
 .file-error {
@@ -244,14 +246,16 @@ body { font-size: 1.14285714rem; }
   border-radius: 999px;
   background: var(--danger-strong);
   color: #fff;
-  /* Window IS the pill: scale with width AND height so nothing clips. */
-  font-size: clamp(12px, min(14vw, 30vh), 72px);
+  /* Window IS the pill (the open menu pins --pill-w/h): scale with width AND height so
+     nothing clips. */
+  font-size: clamp(12px, min(calc(var(--pill-w, 100vw) * 0.14), calc(var(--pill-h, 100vh) * 0.3)), 72px);
   line-height: 1.1;
   font-weight: 800;
   text-align: center;
   white-space: normal;
   overflow-wrap: break-word;
   overflow: hidden; /* keep the message inside the rounded pill, never paint outside */
+  z-index: 1;
 }
 .pill.file-missing .file-error { display: flex; }
 .pill.has-image .file-error { border-radius: 10px; }
@@ -512,6 +516,7 @@ body.menu-open .pill { flex: 0 0 auto; }
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  z-index: 1; /* above the preview */
 }
 
 /* Popover: the member grid or the folder menu. The window is already the right size
@@ -1032,5 +1037,7 @@ body.tray-menu-body {
   .pill:hover, .pill:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; filter: none; }
   .launcher-row.active, .tray-menu-row.active { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
   button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid Highlight !important; outline-offset: 2px; }
-  .pill.merge-hint::before, .pill.merge-hint::after { forced-color-adjust: none; }
+  .size-row button.sel { forced-color-adjust: none; background: Highlight; color: HighlightText; text-shadow: none; }
+  .pill.merge-hint::before, .pill.merge-hint::after,
+  .folder-icon.merge-hint::before, .folder-icon.merge-hint::after { forced-color-adjust: none; }
 }

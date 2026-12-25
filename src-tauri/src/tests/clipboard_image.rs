@@ -76,3 +76,15 @@ fn tile_encoder_still_fits_to_1024() {
     let decoded = crate::images::decode_image_mem(&crate::snip::data_url_bytes(&url)).unwrap();
     assert_eq!(decoded.width(), 1024);
 }
+
+#[test]
+fn a_copy_that_a_retry_cannot_fix_says_why() {
+    use crate::copy::{deliver_payload, CopyPayload};
+    let gone = std::env::temp_dir().join("no-such-attachment-7f3a.bin").to_string_lossy().into_owned();
+    assert_eq!(deliver_payload(CopyPayload::File(gone), &[], |_| true), Err("file-missing".to_string()));
+    assert_eq!(deliver_payload(CopyPayload::Missing, &[], |_| true), Err("file-missing".to_string()));
+    let broken = CopyPayload::Image("data:image/png;base64,AAAA".into());
+    assert_eq!(deliver_payload(broken, &[], |_| true), Err("could not decode image".to_string()));
+    let text = CopyPayload::Text("x".into(), 0);
+    assert_eq!(deliver_payload(text, &[], |_| false), Ok(false), "a busy clipboard stays a plain no");
+}

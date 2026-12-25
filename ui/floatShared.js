@@ -7,6 +7,7 @@ import { confirmDialog } from "./dialog.js";
 import { COOLDOWN_MS, AUTO_PASTE_DELAY_MS_DEFAULT, dblClickMs, COPY_SOUND_VOLUME_DEFAULT } from "./copyDefaults.js";
 
 export const COPIED_MS = 900; // "copied!" tile/pill flash duration
+export const UNLOCK_POLL_MS = 2000; // how often a window with a locked entry asks for the vault
 export const RING_MIN = 8;    // smallest resize-ring thickness (px)
 export const RING_MAX = 60;   // largest resize-ring thickness (px)
 const DRAG_OUT_MODS = { ctrl: "ctrlKey", alt: "altKey", shift: "shiftKey" };
@@ -93,6 +94,20 @@ export function varPreview(text) {
   });
 }
 
+// Selection follows the pointer only when it really moves. A list rebuilt or scrolled under a
+// resting pointer raises mouse events too and must not take the selection from the keyboard.
+// The first event after the window had no focus only notes where the pointer is.
+let pointerAt = null;
+globalThis.window?.addEventListener?.("blur", () => { pointerAt = null; });
+export function onPointerMoved(el, fn) {
+  el.addEventListener("mousemove", (e) => {
+    const at = `${e.screenX},${e.screenY}`;
+    const moved = pointerAt !== null && pointerAt !== at;
+    pointerAt = at;
+    if (moved) fn();
+  });
+}
+
 // Prompt text with its Markdown marks removed, for one-line previews. Works line by line:
 // fences, rules and table separator rows disappear, heading, quote and list marks lose their
 // prefix, then inline marks go. A lone underscore or a star between spaces is left alone, so
@@ -102,7 +117,7 @@ export function mdPlain(text) {
   for (const line of String(text ?? "").split(/\r?\n/)) {
     if (/^\s*(```|~~~)/.test(line)) continue;
     if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) continue;
-    if (/^\s*\|?\s*:?-{3,}/.test(line)) continue;
+    if (/^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(line)) continue;
     out.push(
       line
         .replace(/^\s{0,3}#{1,6}\s+/, "")
@@ -177,6 +192,14 @@ export function pasteFailText(err, txt) {
   if (code === "no-target") return txt.pasteNoTarget || "";
   if (code === "focus-failed") return txt.pasteFocusFail || "";
   return "";
+}
+
+// Why copy_prompt did not copy. Trying again only helps with a busy clipboard.
+export function copyFailText(err, txt) {
+  const code = String(err);
+  if (code === "file-missing") return txt.missing;
+  if (code === "could not decode image") return txt.imageUnreadable;
+  return txt.copyClipboardBusy;
 }
 
 // Resolve the active UI language: the explicit setting first, the browser locale as fallback,

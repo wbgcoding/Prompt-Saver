@@ -8,7 +8,7 @@ import { APP_NAME } from "./brand.js";
 import { swapIcon } from "./motion.js";
 import { LANGS, compactTexts } from "./i18n.js";
 import { DRAG_THRESHOLD_DEFAULT, loadDblClickMs } from "./copyDefaults.js";
-import { COPIED_MS, RING_MIN, RING_MAX, dragOutModKey, resolveLang, fileUri, playCopySound, applyCopySizeLevel, markSelectedSize, readCopyPrefs, copyGate, needsMainWindowCopy, pasteFailText, refreshParkedBadge, rotateBadgeLabel } from "./floatShared.js";
+import { COPIED_MS, RING_MIN, RING_MAX, dragOutModKey, resolveLang, fileUri, playCopySound, applyCopySizeLevel, markSelectedSize, readCopyPrefs, copyGate, needsMainWindowCopy, pasteFailText, refreshParkedBadge, rotateBadgeLabel, UNLOCK_POLL_MS, copyFailText } from "./floatShared.js";
 
 // Frameless window: the title is invisible in the app but shows in the Alt-Tab switcher, so
 // it comes from the brand.
@@ -301,6 +301,8 @@ function applyPrefs(s) {
   pillTextFontBase = Number.isFinite(pfs) ? pfs : PILL_FONT_SIZE_DEFAULT;
   applyFont();
   markSelectedSize(menu, fixedSize ? 0 : scale);
+  // The prompt may have arrived first, with the caption still sized for scale 1.
+  updateCaptionScale();
   prefsReady = true;
   applyPillSize();
 }
@@ -573,9 +575,20 @@ async function loadName() {
 const lockedFace = (p) => ({ ...p, locked: true, image: "", show_image: false, text: "", variants: [], caption: "", file_path: "", icon_path: "" });
 const LOCK_MARK = '<svg class="lock-mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
 // The vault is unlocked in the main window and nothing announces it, so a locked pill asks again.
-const UNLOCK_POLL_MS = 2000;
 let unlockTimer = 0;
+// The relock is not announced either: an open confidential entry asks once its key has run out.
+let relockTimer = 0;
+async function armRelock() {
+  const open = pSecret && !pLocked;
+  const st = open ? await invoke("secret_vault_status").catch(() => null) : null;
+  clearTimeout(relockTimer);
+  relockTimer = 0;
+  if (!st || !pSecret || pLocked) return;
+  if (!st.unlocked) return loadName();
+  if (st.remaining_secs != null) relockTimer = setTimeout(loadName, (st.remaining_secs + 1) * 1000);
+}
 function watchUnlock() {
+  armRelock();
   if (pLocked && !unlockTimer) unlockTimer = setInterval(loadName, UNLOCK_POLL_MS);
   else if (!pLocked && unlockTimer) { clearInterval(unlockTimer); unlockTimer = 0; }
 }
@@ -620,9 +633,17 @@ function showCopied(notice) {
 // ---- Right-click menu ----
 // The window grows below the pill, which stays visible, so size changes preview live while
 // the menu is open.
+// The custom properties keep the lettering sized by the pill while the window is larger.
 function lockPillBox(w, h) {
   pill.style.width = `${w}px`;
   pill.style.height = `${h}px`;
+  pill.style.setProperty("--pill-w", `${w}px`);
+  pill.style.setProperty("--pill-h", `${h}px`);
+}
+function unlockPillBox() {
+  pill.style.width = pill.style.height = "";
+  pill.style.removeProperty("--pill-w");
+  pill.style.removeProperty("--pill-h");
 }
 
 const MENU_GAP = 6;
@@ -727,8 +748,7 @@ async function closeMenu() {
   await invoke("set_float_bounds", { id: promptId, x, y, width: box.w, height: box.h, appMove: true }).catch(() => {});
   document.body.classList.remove("menu-open", "menu-below", "menu-above", "menu-right", "menu-left");
   resetResizeOverlay();
-  pill.style.width = "";
-  pill.style.height = "";
+  unlockPillBox();
   ensureVideoPlaying();
 }
 
@@ -892,6 +912,7 @@ async function activatePill() {
   // The gate (cooldown, double-click paste window, stamp before the await, rollback) is shared
   // with the folder window. A prompt with a placeholder is handed to the main window, which
   // asks and copies; that route never pastes on its own.
+  let why = null;
   const r = await copyGate(promptId, async () => {
     if (pSecret || needsMainWindowCopy(pText, pVariants)) {
       // The vault password is asked in the main window, which may be hidden.
@@ -900,7 +921,7 @@ async function activatePill() {
       }
       return emit("prompt-tray-copy", promptId).then(() => "handoff", () => false);
     }
-    return invoke("copy_prompt", { id: promptId }).catch(() => false);
+    return invoke("copy_prompt", { id: promptId }).catch((e) => { why = e; return false; });
   }, copyPrefs);
   if (r === "paste") {
     // Fast second click pastes the just-copied text into the last app.
@@ -909,7 +930,7 @@ async function activatePill() {
     showCopied();
     invoke("record_copy", { id: promptId }).catch(() => {});
   } else if (r === "failed") {
-    showCopied(pillTexts.copyClipboardBusy);
+    showCopied(copyFailText(why, pillTexts));
   }
 }
 pill.addEventListener("click", (e) => { if (e.detail === 0) activatePill(); });
@@ -1026,8 +1047,7 @@ function startResize({ dirX, dirY }) {
     menu.classList.add("hidden");
     document.body.classList.remove("menu-open", "menu-below", "menu-above", "menu-right", "menu-left");
     resetResizeOverlay();
-    pill.style.width = "";
-    pill.style.height = "";
+    unlockPillBox();
     menuState = null;
   }
   const r = { dirX, dirY, ready: false, ending: false, started: null };
@@ -1154,6 +1174,7 @@ listen("language-changed", () => applySettings().catch(() => {}));
 // on screen would stay off until the next restart.
 listen("settings-changed", () => {
   applySettings().catch(() => {});
+  armRelock(); // the lock timeout may just have been shortened
   refreshParkedBadge(invoke, promptId, parkedBadge);
 });
 
