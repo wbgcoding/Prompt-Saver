@@ -419,6 +419,7 @@ export function promptToModal(p) {
 }
 
 export async function duplicatePrompt(id) {
+  const session = modalSession;
   let p;
   try {
     p = await invoke("get_prompt", { id });
@@ -430,7 +431,8 @@ export async function duplicatePrompt(id) {
       return;
     }
   }
-  if (!p) return;
+  // A dialog opened while the prompt was fetched must not be replaced.
+  if (!p || session !== modalSession) return;
   // A duplicate carries everything except what identifies the prompt and its hotkey (one
   // accelerator, one prompt): it opens the create dialog prefilled, so the user can review or
   // cancel before anything is saved. The copy starts unstarred, unbound and not confidential.

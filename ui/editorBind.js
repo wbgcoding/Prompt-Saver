@@ -55,12 +55,16 @@ export function bindEditor() {
     await withDialog(async () => {
       // Pasted bitmaps (screenshots) arrive as a file item with an empty type,
       // so try the image clipboard first, then fall back to a real file path.
+      const session = modalSession;
       const img = await invoke("get_clipboard_image").catch(() => "");
+      // A dialog opened while the clipboard was read must not be replaced.
+      if (session !== modalSession) return;
       if (img) {
         openModal({ mode: "image-create", title: t("imageModalTitle"), name: t("filterImage"), image: img, showImage: true, copyImage: true });
         return;
       }
       const path = await invoke("get_clipboard_file_path").catch(() => "");
+      if (session !== modalSession) return;
       if (path) await openFileCreate(path);
       else toast(t("imagePasteFailed"));
     });

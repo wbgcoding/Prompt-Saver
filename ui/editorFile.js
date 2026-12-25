@@ -218,9 +218,13 @@ export async function startFileCreate() {
 // has released the dialog guard, so two dialogs never nest.
 export async function startFileFromClipboard() {
   const used = await withDialog(async () => {
+    const session = modalSession;
     const path = await invoke("get_clipboard_file_path").catch(() => "");
+    // A dialog opened while the clipboard was read must not be replaced.
+    if (session !== modalSession) return true;
     if (path) { await openFileCreate(path); return true; }
     const clipImg = await invoke("get_clipboard_image").catch(() => "");
+    if (session !== modalSession) return true;
     if (clipImg) {
       openModal({ mode: "image-create", title: t("imageModalTitle"), name: t("filterImage"), image: clipImg, showImage: true, copyImage: true });
       return true;

@@ -16,7 +16,7 @@ async function checkPaste() {
     let handler = null;
     run(src, {
       inputEl: { addEventListener: (_, fn) => { handler = fn; } }, t: (k) => k, toast() {},
-      withDialog: (fn) => fn(), openFileCreate() {}, openModal: () => calls.push("open"),
+      withDialog: (fn) => fn(), openFileCreate() {}, openModal: () => calls.push("open"), modalSession: 1,
       invoke: async () => "data:image/png;base64,x",
     });
     await handler({ clipboardData: { files: [{}], items: [], getData: () => text }, preventDefault: () => calls.push("prevent") });
