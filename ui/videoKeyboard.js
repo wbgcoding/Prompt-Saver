@@ -60,6 +60,7 @@ export async function askUnsavedEdits() {
 
 async function closeWindowAsked(quit) {
   let discarded = false;
+  let cancelExport = false; // only once nothing holds the window open any more
   const keepOpen = () => { invoke("video_editor_close_ack", { state: "cancel" }).catch(() => {}); };
   if (VE.exporting && !quit) {
     await bringForward();
@@ -77,7 +78,7 @@ async function closeWindowAsked(quit) {
       danger: false,
     });
     if (choice === false) { keepOpen(); return; }
-    if (choice === "alt") requestExportCancel();
+    cancelExport = choice === "alt";
   } else if (VE.dirty && hasEdits()) {
     await bringForward();
     const choice = await askUnsavedEdits();
@@ -99,6 +100,7 @@ async function closeWindowAsked(quit) {
     toast(t("persistFailed"));
     return;
   }
+  if (cancelExport) requestExportCancel();
   // The backend holds back every close until the page allows this one.
   await invoke("video_editor_close_ack", { state: "allow" }).catch(() => {});
   appWin.close().catch(() => {});

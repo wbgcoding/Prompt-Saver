@@ -295,6 +295,21 @@ export async function reprobeSource() {
   }
   loadStrip();
   scheduleWaves();
+  if (!probe) return;
+  await addAlignedCameraOverlay(VE.overlayPath, myGen);
+  if (VE.loadGen === myGen) await refreshExtraSourceAvailability(myGen);
+}
+
+// Without a probe the player is the only source of length and size, and it knows them only after
+// the panels were drawn: fill in what is missing and draw them again.
+export function fillFromPlayer() {
+  if (VE.dur && VE.w) return;
+  const hadLength = !!VE.dur;
+  applyProbe(VE.probe);
+  if (!hadLength && VE.dur) setZoom(fitZoom());
+  const dirtyBefore = VE.dirty;
+  afterOpsChanged();
+  VE.dirty = dirtyBefore;
 }
 
 export function applyProbe(probe) {
@@ -317,7 +332,7 @@ export function applyProbe(probe) {
   // Deferred from applySettings(), which ran before VE.w/VE.h were known --
   // consumed once here so the loadedmetadata fallback re-entry never re-applies it.
   if (VE.pendingScaleKey != null && VE.w && VE.h) {
-    applyDefaultScale(VE.pendingScaleKey);
+    if (!VE.dirty && !VE.ops.length) applyDefaultScale(VE.pendingScaleKey);
     VE.pendingScaleKey = null;
   }
 

@@ -972,10 +972,11 @@ SECTION = """\
       for (const tb of viewTabs()) {
         // The strip scrolls when squeezed, so a user brings a tab into view first.
         tb.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        // The strip may still be scrolling on a busy machine: only a tab that stays covered counts.
+        const reached = () => document.elementFromPoint(...tabCentre(tb))?.closest('.view-btn') === tb;
         await sleep(40);
-        const [cx, cy] = tabCentre(tb);
-        const hit = document.elementFromPoint(cx, cy);
-        if (!hit || hit.closest('.view-btn') !== tb) {
+        for (let i = 0; i < 40 && !reached(); i++) await sleep(50);
+        if (!reached()) {
           out.errors.push('a view tab cannot be dropped on: nothing hit-tests to "' +
             tb.textContent.trim().slice(0, 12) + '"');
         }

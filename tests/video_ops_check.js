@@ -1411,6 +1411,14 @@ async function failedDraftSaveCheck() {
   const running = rig({ exporting: true }, true);
   await vm.runInContext("closeWindow()", running.sb);
   expect("failed save during an export: the window stays", !running.win.log.includes("close") && running.toasts.join() === "persistFailed", detail(running));
+  let cancelled = 0;
+  running.sb.requestExportCancel = () => { cancelled++; };
+  running.sb.confirmDialog = async () => "alt";
+  await vm.runInContext("closeWindow()", running.sb);
+  expect("failed save: the export goes on when the window stays", cancelled === 0 && !running.win.log.includes("close"), `${cancelled} ${detail(running)}`);
+  running.failing = false;
+  await vm.runInContext("closeWindow()", running.sb);
+  expect("cancel and close: the export ends with the window", cancelled === 1 && running.win.log.includes("close"), `${cancelled} ${detail(running)}`);
 
   const other = rig({}, true);
   await other.listeners["video-editor-load"]({ payload: { path: "b.mp4", request_id: 1 } });
@@ -1425,7 +1433,7 @@ async function probeSizeCheck() {
   const applied = [];
   const node = { classList: { toggle() {} } };
   const sb = vm.createContext({
-    VE: { probe: null, dur: 0, fps: 30, w: 0, h: 0, pendingScaleKey: "480" },
+    VE: { probe: null, dur: 0, fps: 30, w: 0, h: 0, ops: [], dirty: false, pendingScaleKey: "480" },
     videoEl: { duration: NaN, videoWidth: 0, videoHeight: 0 },
     $: () => node, fmtTime: String, updateAudioLabels() {}, layoutTrack() {}, renderRects() {},
     applyDefaultScale: (key) => applied.push(`${key}@${sb.VE.w}x${sb.VE.h}`),
@@ -1437,7 +1445,23 @@ async function probeSizeCheck() {
   sb.applyProbe(null);
   expect("the player size is taken once it is known", sb.VE.w === 1280 && sb.VE.h === 720, `${sb.VE.w}x${sb.VE.h}`);
   expect("the saved scale waits for the real size", applied.join() === "480@1280x720", applied.join());
-  expect("metadata fills a size that is still missing", src.includes("if (!VE.dur || !VE.w) applyProbe(VE.probe);"));
+  // The metadata arrives after the panels were drawn without a size.
+  const seen = [];
+  Object.assign(sb, {
+    fitZoom: () => 7, setZoom: (z) => seen.push(`zoom ${z}`),
+    afterOpsChanged() { sb.VE.dirty = true; seen.push(`panels ${sb.VE.w}x${sb.VE.h}`); },
+  });
+  vm.runInContext(extractBlock("fillFromPlayer", "function fillFromPlayer() {"), sb);
+  Object.assign(sb.VE, { dur: 0, w: 0, h: 0, ops: [], dirty: false, pendingScaleKey: null });
+  sb.fillFromPlayer();
+  expect("late metadata refreshes the panels and leaves the editor clean", seen.join() === "zoom 7,panels 1280x720" && sb.VE.dirty === false, seen.join());
+  sb.fillFromPlayer();
+  expect("known metadata refreshes nothing again", seen.length === 2, seen.join());
+  // A default size never lands on edits that are already there.
+  applied.length = 0;
+  Object.assign(sb.VE, { w: 0, h: 0, ops: [{ tool: "cut" }], pendingScaleKey: "480" });
+  sb.applyProbe(null);
+  expect("a pending default scale leaves existing edits alone", applied.length === 0 && sb.VE.pendingScaleKey === null, applied.join());
 }
 
 // The size estimate next to the scale follows format and quality, and silent formats show none.
@@ -1615,10 +1639,13 @@ async function reprobeCheck() {
     afterOpsChanged() {}, loadStrip: () => log.push("strip"), scheduleWaves: () => log.push("waves"),
     saveEditStateNow: async () => { log.push(`save ${sb.VE.editStateSize}/${sb.VE.editStateMtime}`); return true; },
   });
-  sb.VE = { src: "C:/a.mp4", loadGen: 3, playhead: 4000, ops, dirty: true, probe: null, hasMic: false, editStateSize: 10, editStateMtime: 1 };
+  sb.VE = { src: "C:/a.mp4", overlayPath: "C:/cam.webm", loadGen: 3, playhead: 4000, ops, dirty: true, probe: null, hasMic: false, editStateSize: 10, editStateMtime: 1 };
+  sb.addAlignedCameraOverlay = async (path, gen) => { log.push(`camera ${path} ${gen}`); };
+  sb.refreshExtraSourceAvailability = async (gen) => { log.push(`extras ${gen}`); };
   vm.runInContext(extractBlock("reprobeSource", "async function reprobeSource() {"), sb);
   await vm.runInContext("reprobeSource()", sb);
   expect("reprobe: the mic track is found", sb.VE.hasMic === true, JSON.stringify(log));
+  expect("reprobe: camera take and extra clips are read again", log.includes("camera C:/cam.webm 3") && log.includes("extras 3"), JSON.stringify(log));
   expect("reprobe: the edits stay", sb.VE.ops === ops && sb.VE.ops.length === 1 && sb.VE.dirty === true, JSON.stringify(sb.VE.ops));
   expect("reprobe: the player is back at its spot", el.src === "asset:C:/a.mp4" && el.currentTime === 4, `${el.src} ${el.currentTime}`);
   expect("reprobe: the draft is stored for the rewritten file", log.includes("save 20/2"), JSON.stringify(log));
@@ -1756,9 +1783,9 @@ async function waveResetCheck() {
   const drawn = [];
   const el = () => ({ classList: { add() {} }, textContent: "" });
   const sb = vm.createContext({
-    VE: { peaks: { 0: { values: [1] }, 1: { values: [1] } }, audio: {} }, $: el, dismissConfirm() {},
+    VE: { dur: 60000, peaks: { 0: { values: [1] }, 1: { values: [1] } }, audio: {} }, $: el, dismissConfirm() {},
     veOriginalToggle: { reset() {} }, updateNudgeHint() {}, clearLiveOverlays() {}, syncAudioButtons() {}, showPanel() {},
-    applyPreviewTransform() {}, drawWave: (track) => drawn.push(`${track}:${sb.VE.peaks[track] ? "old" : "empty"}`),
+    applyPreviewTransform() {}, drawWave: (track) => drawn.push(`${track}:${sb.VE.peaks[track] || sb.VE.dur ? "old" : "empty"}`),
   });
   vm.runInContext(extractBlock("resetForNewSource", "function resetForNewSource() {"), sb);
   sb.resetForNewSource();

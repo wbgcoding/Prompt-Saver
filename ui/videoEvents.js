@@ -2,7 +2,7 @@
 import { normRecFormat } from "./floatShared.js";
 import { dismissConfirm } from "./dialog.js";
 import { updateExportNote, exportRun, setProgress } from "./videoExport.js";
-import { stopEditStateAutosave, armEditStateAutosave, saveEditStateNow, loadRecording, applyProbe } from "./videoLoad.js";
+import { stopEditStateAutosave, armEditStateAutosave, saveEditStateNow, loadRecording, fillFromPlayer } from "./videoLoad.js";
 import { addAlignedCameraOverlay } from "./videoOverlays.js";
 import { clampPan, applyPreviewTransform, renderRects, clearLiveOverlays } from "./videoPreview.js";
 import { $, EXPORT_PROGRESS_EVENT, HEX_RE, VE, applyTheme, assignSettings, invoke, listen, loadTexts, settings, t, toast, videoEl } from "./videoCore.js";
@@ -33,9 +33,6 @@ export function resetForNewSource() {
   VE.strip = [];
   VE.stripCount = 0;
   VE.peaks = { 0: null, 1: null };
-  // With no data this only wipes the canvas; a silent source would otherwise keep the old curve.
-  drawWave(0);
-  drawWave(1);
   VE.playhead = 0;
   VE.dirty = false;
   // The saved default scale applies to every source, not only the first one the window loads.
@@ -63,6 +60,10 @@ export function resetForNewSource() {
   VE.h = 0;
   VE.hasSys = true;
   VE.hasMic = false;
+  // With no data this only wipes the canvas, at the width of an empty track; a silent source
+  // would otherwise keep the old curve.
+  drawWave(0);
+  drawWave(1);
   // A leftover zoom/pan from the previous video would apply to a new source of a different
   // resolution or aspect ratio and show the wrong region.
   VE.previewZoom = 1;
@@ -75,7 +76,7 @@ export function resetForNewSource() {
 }
 
 videoEl.addEventListener("loadedmetadata", () => {
-  if (!VE.dur || !VE.w) applyProbe(VE.probe);
+  fillFromPlayer();
   renderRects();
 });
 
