@@ -130,7 +130,8 @@ export function hlCode(escCode, lang) {
   return out + escCode.slice(last);
 }
 
-export const MD_FENCE = /^\s{0,3}(`{3,}|~{3,})\s*([A-Za-z0-9+#._-]*)\s*$/;
+// Anything after the language word (a title, line numbers) is accepted and ignored.
+export const MD_FENCE = /^\s{0,3}(`{3,}|~{3,})\s*([A-Za-z0-9+#._-]*)(?:[\s{][^`]*)?$/;
 export const MD_HEAD = /^\s{0,3}(#{1,6})\s+(.*)$/;
 export const MD_HR = /^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/;
 export const MD_QUOTE = /^\s{0,3}&gt;\s?(.*)$/; // ">" is already escaped at this point

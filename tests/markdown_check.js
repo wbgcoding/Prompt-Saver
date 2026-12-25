@@ -143,6 +143,11 @@ check("fence tag is case-insensitive", md("```JS\nlet a\n```").includes("hl-kw")
 check("fence alias typescript", md("```typescript\nlet a\n```").includes("hl-kw"), true);
 check("unknown fence tag is plain code", md("```foo\nlet a\n```"), '<pre class="md-code"><code>let a</code></pre>');
 check("unterminated fence takes the rest", md("```\nx\ny"), '<pre class="md-code"><code>x\ny</code></pre>');
+check("a fence may carry a title", md("```python title=app.py\nx = 1\n```\nafter").endsWith("</code></pre><p>after</p>"), true);
+check("a fence may carry line numbers", md("```js {1,3}\nlet a\n```\nafter").endsWith("</code></pre><p>after</p>"), true);
+check("a fence with a title keeps its colours", md("```js title=a.js\nlet a\n```").includes("hl-kw"), true);
+check("the extra words of a fence are never written out", md("```js <img src=x onerror=y>\n1\n```").includes("img"), false);
+check("a line of inline code is no fence", md("```a``` b").includes("<pre"), false);
 check("tilde fence", md("~~~\nx\n~~~"), '<pre class="md-code"><code>x</code></pre>');
 check("markdown inside a fence stays literal", md("```\n# no\n- no\n```"), '<pre class="md-code"><code># no\n- no</code></pre>');
 check("html inside a fence is escaped", md("```\n<b>x</b>\n```"), '<pre class="md-code"><code>&lt;b&gt;x&lt;/b&gt;</code></pre>');
