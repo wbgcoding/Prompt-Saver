@@ -646,9 +646,11 @@ export function bindCapture() {
     else if (e.payload?.encode_error === "capture-source-lost") toast(t("recSourceLost"));
     else if (e.payload?.encode_error) toast(t("recEncodeError"));
     // A window recording whose canvas fell back below the "every display" default (too large for
-    // the encoder, or a smaller mode picked) says so once; the default case stays silent.
-    if (e.payload?.canvas_note === "monitor") toast(t("recCanvasFallbackMonitor"));
-    else if (e.payload?.canvas_note === "window") toast(t("recCanvasFallbackWindow"));
+    // the encoder, or a smaller mode picked) says so once; the default case stays silent. Only one
+    // toast is on screen, so why a take was cut short must not be replaced by either canvas notice.
+    const stopReason = e.payload?.encode_error;
+    if (!stopReason && e.payload?.canvas_note === "monitor") toast(t("recCanvasFallbackMonitor"));
+    else if (!stopReason && e.payload?.canvas_note === "window") toast(t("recCanvasFallbackWindow"));
     // "Finish and continue" split this recording into several files. The
     // dialog opens the LAST one; the backend keeps the earlier parts and they
     // follow it on Save, Attach or Edit and go to the discard folder with it.
@@ -668,7 +670,7 @@ export function bindCapture() {
     // canvas to every display. Shown one frame after the result menu is visible (it opens at
     // once and converts afterwards), so the notice lands on top of it, never instead of it.
     const cropMs = e.payload?.resize_crop_at_ms;
-    if (cropMs != null && flag("recCropNotice")) {
+    if (cropMs != null && !stopReason && flag("recCropNotice")) {
       const secs = Math.floor(cropMs / 1000);
       let shown = false;
       const showNotice = () => {

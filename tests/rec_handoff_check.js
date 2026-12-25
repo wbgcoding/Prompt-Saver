@@ -42,7 +42,31 @@ function sandbox(over) {
   return sb;
 }
 
+// The toasts of a finished recording, as the event handler raises them (one toast element: the last
+// one is what stays on screen).
+async function capturedToasts(payload) {
+  let handler = null;
+  const toasts = [];
+  const sb = {
+    onCapture: (_, fn) => { handler = fn; }, setRecordBtnState() {}, toast: (m) => toasts.push(m), t: (k) => k,
+    flag: () => true, requestAnimationFrame: (f) => f(), setTimeout() {}, settings: {}, invoke: async () => {},
+  };
+  vm.createContext(sb);
+  vm.runInContext(extractBlock('onCapture("recording-captured", async (e) => {') + ");", sb);
+  await handler({ payload: { path: "", ...payload } });
+  return toasts;
+}
+
 (async () => {
+  for (const [reason, message] of [["low-disk-space", "recDiskStoppedMsg"], ["max-limit-reached", "recStoppedByLimit"],
+    ["capture-source-lost", "recSourceLost"], ["disk full", "recEncodeError"]]) {
+    for (const note of ["window", "monitor"]) {
+      check(`${reason} with a ${note} canvas note keeps the stop reason on screen`,
+        await capturedToasts({ encode_error: reason, canvas_note: note, resize_crop_at_ms: 4000 }), [message]);
+    }
+  }
+  check("a normal take still names its window canvas", await capturedToasts({ canvas_note: "window" }), ["recCanvasFallbackWindow"]);
+  check("a normal take still offers the crop notice", await capturedToasts({ resize_crop_at_ms: 4000 }), ["recCropNoticeMsg"]);
   {
     // The first take's conversion is still running: it is saved only after that finished.
     let release;
