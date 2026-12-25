@@ -304,6 +304,8 @@ as `--jobs`.
 - Timing checks in node use a virtual clock (`tile_image_paint_check.js`), never real timers whose
   spacing a stalled process can stretch; timing checks in a browser scale by the measured load
   (`perf_hot_paths.py`), never by a retry or a looser absolute limit.
+- A node check with asynchronous code wires `tests/finish_guard.js`: a check that never settles
+  then fails the run, where Node alone would end it in silence with exit code 0.
 
 ## Main-window sources
 The main window is several modules under `ui/`. Tests that scan its source text never open
