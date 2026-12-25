@@ -38,6 +38,8 @@ export function accelFromEvent(e) {
   if (/^Numpad/.test(e.code || "") && key.length === 1) key = e.code;
   else if (key === " ") key = "Space";
   else if (key.startsWith("Arrow")) key = key.slice(5);
+  // An accent key reports "Dead" instead of a character.
+  else if (key === "Dead") key = physicalKeyName(e) || key;
   // A typed "+" would be split apart by the "+" separator and refused by the backend parser, which
   // names the plus key "Equal" (the same key as "=", Windows VK_OEM_PLUS). Some layouts put the
   // plus on a digit key, so the pressed key decides.
