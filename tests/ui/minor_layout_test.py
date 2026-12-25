@@ -24,6 +24,8 @@ Boots the real index.html against tests/ui/tauri_stub.js in headless Chromium an
   * the same rule inside the open grid folder (shared size, "Prompt N" on one line).
   * floating button: caption, copied message and missing-file warning are painted over the
     picture and the name; the folder window paints its name over the preview.
+  * floating button: the lettering keeps its size while the right-click menu is open and
+    follows the button again when its edge is dragged,
 
 Run:  python tests/ui/minor_layout_test.py
 Exit: 0 = clean, 1 = problems found. Skips cleanly when no Chromium is installed.
@@ -780,6 +782,37 @@ FOLDER_WINDOW_NAME = """
 </script>
 """
 
+# Floating button: opening the menu grows the window; the lettering must stay with the button.
+FLOAT_MENU_FONTS = """
+<script>
+(async () => {""" + COMMON + """
+  try {
+    await sleep(600);
+    const pill = $('pill'), cap = $('caption'), warn = $('file-error'), frame = window.frameElement;
+    cap.classList.remove('hidden');
+    cap.classList.add('auto');
+    cap.textContent = 'Caption';
+    pill.classList.add('file-missing');
+    const sizes = () => [cap, warn].map((e) => getComputedStyle(e).fontSize).join(' ');
+    const resizeFrame = async (w, h) => { frame.style.width = w + 'px'; frame.style.height = h + 'px'; await sleep(200); };
+    const closed = sizes();
+    pill.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    await sleep(300);
+    await resizeFrame(420, 260);
+    if ($('menu').classList.contains('hidden')) errs.push('menu fonts: the menu did not open');
+    if (sizes() !== closed) errs.push('menu fonts: ' + closed + ' became ' + sizes() + ' with the menu open');
+    $('rz-catch').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, clientX: 419, clientY: 130 }));
+    window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, buttons: 1, screenX: 60, screenY: 60 }));
+    await resizeFrame(200, 80);
+    info.push('after the edge drag ' + sizes());
+    if (!$('menu').classList.contains('hidden')) errs.push('menu fonts: dragging the edge did not close the menu');
+    if (sizes() !== '14px 24px') errs.push('menu fonts: after resizing to 200x80 the sizes are ' + sizes() + ', expected 14px 24px');
+  } catch (e) { errs.push('probe: ' + e.message); }
+  finish();
+})();
+</script>
+"""
+
 # (name, probe, width, height, UI language)
 CASES = (
     ("tag-manager", TAG_MANAGER, MIN_W, 800, "de"),
@@ -808,6 +841,7 @@ CASES = (
     ("tile-names-narrow", TILE_NAMES, 680, 460, "en"),
     ("folder-names-wide", FOLDER_NAMES, 880, 600, "de"),
     ("folder-names-narrow", FOLDER_NAMES, 680, 460, "de"),
+    ("floating-menu-fonts", FLOAT_MENU_FONTS, 130, 44, "en"),
     ("floating-overlays", FLOAT_OVERLAYS, 200, 80, "en"),
     ("floating-folder-name", FOLDER_WINDOW_NAME, 96, 96, "en"),
 )

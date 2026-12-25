@@ -633,9 +633,17 @@ function showCopied(notice) {
 // ---- Right-click menu ----
 // The window grows below the pill, which stays visible, so size changes preview live while
 // the menu is open.
+// The custom properties keep the lettering sized by the pill while the window is larger.
 function lockPillBox(w, h) {
   pill.style.width = `${w}px`;
   pill.style.height = `${h}px`;
+  pill.style.setProperty("--pill-w", `${w}px`);
+  pill.style.setProperty("--pill-h", `${h}px`);
+}
+function unlockPillBox() {
+  pill.style.width = pill.style.height = "";
+  pill.style.removeProperty("--pill-w");
+  pill.style.removeProperty("--pill-h");
 }
 
 const MENU_GAP = 6;
@@ -740,8 +748,7 @@ async function closeMenu() {
   await invoke("set_float_bounds", { id: promptId, x, y, width: box.w, height: box.h, appMove: true }).catch(() => {});
   document.body.classList.remove("menu-open", "menu-below", "menu-above", "menu-right", "menu-left");
   resetResizeOverlay();
-  pill.style.width = "";
-  pill.style.height = "";
+  unlockPillBox();
   ensureVideoPlaying();
 }
 
@@ -1040,8 +1047,7 @@ function startResize({ dirX, dirY }) {
     menu.classList.add("hidden");
     document.body.classList.remove("menu-open", "menu-below", "menu-above", "menu-right", "menu-left");
     resetResizeOverlay();
-    pill.style.width = "";
-    pill.style.height = "";
+    unlockPillBox();
     menuState = null;
   }
   const r = { dirX, dirY, ready: false, ending: false, started: null };
