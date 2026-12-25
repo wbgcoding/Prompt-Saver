@@ -497,6 +497,8 @@ async function startRecording() {
       statusText.textContent = keptNotice;
       statusText.title = keptNotice;
     }
+    // A slow hand-off left "opening the editor" in the strip; the editor has answered now.
+    else setStatus("idle");
   };
   try {
     recorder.start(1000);
