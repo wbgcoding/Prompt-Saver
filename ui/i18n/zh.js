@@ -1415,6 +1415,7 @@ export default {
     syncDirNotApplied: "未应用该文件夹。请重新选择。",
     syncStatsLine: "上次读取 {when}，文件夹中有 {n} 个文件。",
     syncStatsPaused: "已暂停：{why}。在文件夹恢复前，将以低得多的频率重试。",
+    syncStatsRestoreStuck: "文件夹尚未接受已恢复的库。在此之前，不会采用文件夹中的更改；文件夹可能是只读的或已满。",
     syncStatsNever: "尚未",
     syncStatsJustNow: "刚刚",
     syncStatsMinsAgo: "{n} 分钟前",

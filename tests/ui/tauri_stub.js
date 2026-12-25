@@ -1083,7 +1083,7 @@ const RESULTS = {
   // switching folders asks its three-way question instead of going straight
   // through.
   sync_dir_info: () => ({ path: "C:\\Data\\prompt-saver-sync", ours: 3, foreign: 0 }),
-  sync_status: () => ({ enabled: true, last_ok: Math.floor(Date.now() / 1000) - 60, files: 3, paused: false, reason: "" }),
+  sync_status: () => ({ enabled: true, last_ok: Math.floor(Date.now() / 1000) - 60, files: 3, paused: false, reason: "", restore_stuck: false }),
   // 503: window.__SYNC_DIR_REFUSE__ lets a probe simulate the backend
   // refusing the switch outright (a folder that was never actually picked
   // through the dialog) -- the frontend must then show the picked folder as

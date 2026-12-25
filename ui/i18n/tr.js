@@ -1415,6 +1415,7 @@ export default {
     syncDirNotApplied: "Klasör uygulanmadı. Lütfen tekrar seçin.",
     syncStatsLine: "Son okuma {when}, klasörde {n} dosya.",
     syncStatsPaused: "Duraklatıldı: {why}. Klasör geri gelene kadar çok daha seyrek yeniden denenecek.",
+    syncStatsRestoreStuck: "Klasör geri yüklenen kitaplığı henüz kabul etmedi. O zamana kadar klasördeki değişiklikler alınmaz; klasör salt okunur veya dolu olabilir.",
     syncStatsNever: "henüz değil",
     syncStatsJustNow: "az önce",
     syncStatsMinsAgo: "{n} dk. önce",

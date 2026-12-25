@@ -12,7 +12,7 @@ section(() => {
     const sb = run([persist, reset].join("\n"), {
       settings, invoke: async () => { if (fail) throw new Error("denied"); }, errToast: (e) => toasts.push(String(e.message || e)),
       toast() {}, t: (k) => k, offerClipInboxCleanup: async () => {}, shipsOn: () => true, applyFlags() {}, applyValues() {}, fitAllTiles() {}, refreshTiles: async () => {},
-      renderGrid: async () => {}, renderExpert() {}, TILE_DOM_FLAGS: new Set(), EXPERT_VALUES: { gap: { def: 9 } }, EXPERT_SELECTS: {}, EXPERT_DROPDOWNS: {},
+      renderGrid: async () => {}, renderExpert() {}, renderViews() {}, TILE_DOM_FLAGS: new Set(), EXPERT_VALUES: { gap: { def: 9 } }, EXPERT_SELECTS: {}, EXPERT_DROPDOWNS: {},
     });
     return { sb, toasts };
   };
@@ -88,6 +88,9 @@ section(() => {
     num.value = "45"; num.h.change();
     await new Promise((r) => setTimeout(r, 20));
     check(kept.ui_values.keepDays === 45 && writes.at(-1) === 45, "a typed number is stored");
+    num.value = "3.5"; num.h.change();
+    await new Promise((r) => setTimeout(r, 20));
+    check(writes.at(-1) === 4 && String(num.value) === "4", "a decimal is stored and shown as a whole number, got " + num.value);
   });
 });
 
@@ -134,7 +137,7 @@ section(() => {
 // 29. A refused palette write skips the colour remap and restores the stored palette.
 section(() => {
   const src = readExpert();
-  const fn = extractBlock(src, "export async function savePalette(").replace("export ", "");
+  const fn = extractBlock(src, "export async function savePalette(").replace("export ", "");  // the refused path never reaches the remap
   later(async () => {
     const calls = [];
     const settings = { ui_texts: { palette: "[\"#111111\"]" } };
@@ -156,7 +159,7 @@ section(() => {
   const attrs = {};
   const set = new Set();
   const sec = { classList: { toggle() {} }, closest: () => null, querySelector: () => ({ setAttribute: (k, v) => { attrs[k] = v; } }) };
-  const sb = run(fn, { expertCollapsedSet: () => set, settings: {}, invoke: async () => {}, renderExpert() {}, unrollBox: (el, change) => change() });
+  const sb = run(fn, { expertCollapsedSet: () => set, settings: {}, saveExpertCollapsed() {}, renderExpert() {}, unrollBox: (el, change) => change() });
   sb.toggleExpertGroup("g", sec);
   check(attrs["aria-expanded"] === "false", "folding sets aria-expanded to false");
   sb.toggleExpertGroup("g", sec);
@@ -172,7 +175,7 @@ section(() => {
     const toasts = [];
     const sb = run(fn, {
       settings, demoActive: () => false, flag: () => false, invoke: async () => { throw new Error("denied"); }, errToast() {}, loadPalette() {}, refreshColorUI() {}, applyFlags() {},
-      renderExpert() {}, syncSettingsControls() {}, renderViews() {}, renderGrid: async () => {}, toast: (m) => toasts.push(m), t: (k) => k,
+      renderExpert() {}, syncSettingsControls() {}, renderViews() {}, renderGrid: async () => {}, toast: (m) => toasts.push(m), t: (k) => k, COLORS: [], remapPaletteColors: async () => false,
     });
     await sb.onResetExpert();
     check(settings.ui_flags.a === true && settings.ui_values.b === 1 && settings.ui_texts.c === "x" && !toasts.length, "a refused reset keeps the stored settings and says nothing is done");
@@ -214,7 +217,7 @@ section(() => {
     check(settings.always_on_top === false && ontop.checked === false && pin.attrs["aria-pressed"] === "false" && pin.classes.active === false, "a refused pin restores state, switch and pin");
     let reloaded = 0;
     const r = run(reset, { $: () => ({}), armButton: () => true, clearTimeout() {}, disarmButton() {}, t: (k) => k, maybeBackupBeforeWipe: async () => true, resetSettingsTimer: null,
-      invoke: async () => { throw new Error("denied"); }, errToast: (e) => errs.push(e), reloadEverything: async () => { reloaded++; } });
+      invoke: async () => { throw new Error("denied"); }, errToast: (e) => errs.push(e), reloadEverything: async () => { reloaded++; }, COLORS: [], remapPaletteColors: async () => false });
     await r.resetSettings();
     check(errs.length === 4 && reloaded === 1, "a refused settings reset is reported and the window still resyncs");
   });

@@ -1415,6 +1415,7 @@ export default {
     syncDirNotApplied: "La carpeta no se aplicó. Vuelve a elegirla.",
     syncStatsLine: "Última lectura {when}, {n} archivos en la carpeta.",
     syncStatsPaused: "Pausado: {why}. Se intentará de nuevo mucho menos a menudo hasta que vuelva la carpeta.",
+    syncStatsRestoreStuck: "La carpeta aún no acepta la biblioteca restaurada. Hasta entonces no se aplican los cambios de la carpeta; puede que sea de solo lectura o esté llena.",
     syncStatsNever: "aún no",
     syncStatsJustNow: "ahora mismo",
     syncStatsMinsAgo: "hace {n} min",

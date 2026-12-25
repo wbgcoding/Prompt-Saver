@@ -1387,6 +1387,7 @@ export default {
     syncDirNotApplied: "Le dossier n'a pas été appliqué. Veuillez le choisir de nouveau.",
     syncStatsLine: "Dernière lecture {when}, {n} fichiers dans le dossier.",
     syncStatsPaused: "En pause : {why}. Nouvelles tentatives beaucoup moins fréquentes jusqu'au retour du dossier.",
+    syncStatsRestoreStuck: "Le dossier n’accepte pas encore la bibliothèque restaurée. D’ici là, les modifications du dossier ne sont pas reprises ; il est peut-être en lecture seule ou plein.",
     syncStatsNever: "pas encore",
     syncStatsJustNow: "à l'instant",
     syncStatsMinsAgo: "il y a {n} min",

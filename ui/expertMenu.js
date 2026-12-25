@@ -15,7 +15,7 @@ import { EXPERT_NOTICES, noticeRow, noticeActionRow, actionRow } from "./expertN
 import { EXPERT_DEFS, EXPERT_DROPDOWNS, EXPERT_LABEL_KEYS, EXPERT_PATHS, applyFlags, applyValues, persistUiText } from "./expertMenuRegistry.js";
 import { adoptFfmpegButton, afterFlagWrite, afterValueWrite, dropdownRow, ffmpegBtn, ffmpegBtnProxy, flagRow, selectRow, valueRow } from "./expertMenuRows.js";
 import { EXPERT_COLORS, ensureVoiceInfo, assignBannerFront, assignFfmpegAvailable, assignSyncStatusAsked, bannerFront, pathRow, refreshMics, syncBannerStack, voiceInfoReady } from "./expertMenuLive.js";
-import { assignExpertOnlyChanged, assignExpertQuery, assignExpertTab, colorRow, expertCollapsedSet, expertOnlyChanged, expertQuery, expertShownChanged, expertTab, foreignHitRow, isRowChanged, keepChangedRow, paletteRow, queuePaletteSave, syncOnlyChangedChip, toggleExpertGroup } from "./expertMenuControls.js";
+import { assignExpertOnlyChanged, assignExpertQuery, assignExpertTab, colorRow, expertCollapsedSet, expertOnlyChanged, expertQuery, expertShownChanged, expertTab, foreignHitRow, isRowChanged, keepChangedRow, paletteRow, queuePaletteSave, remapPaletteColors, syncOnlyChangedChip, toggleExpertGroup } from "./expertMenuControls.js";
 import { dropPlace } from "./motion.js";
 import { pushContent, pushPages, redrawPage } from "./scenes.js";
 export let expertResetTimer = null;
@@ -218,29 +218,12 @@ function drawExpert() {
         head.classList.add("collapsible");
         head.addEventListener("click", () => toggleExpertGroup(group.title, sec));
       }
-      // Per-category reset: only shown when something in the group differs, using the same
-      // isRowChanged() diff as the per-row reset. Data & system (expGroupData) mixes ordinary
-      // settings with destructive one-click data actions (emergency purge, delete all data), so a
-      // bulk-reset button there could look like another destructive action and never appears.
+      // Data & system (expGroupData) mixes ordinary settings with destructive one-click data actions
+      // (emergency purge, delete all data), so a bulk-reset button there could look like another
+      // destructive action and never appears.
       const right = document.createElement("span");
       right.className = "expert-group-title-right";
-      const changedHere = changedKeysInGroup(group);
-      const changedCount = group.title === "expGroupData" ? 0 : changedHere.flags.length + changedHere.values.length +
-        changedHere.selects.length + changedHere.dropdowns.length + changedHere.paths.length + changedHere.colors.length +
-        (changedHere.palette ? 1 : 0);
-      if (changedCount) {
-        const resetBtn = document.createElement("button");
-        resetBtn.type = "button";
-        resetBtn.className = "expert-group-reset";
-        resetBtn.title = t("expertResetGroupBtn");
-        resetBtn.setAttribute("aria-label", t("expertResetGroupBtn"));
-        putIcon(resetBtn, ICON_UNDO);
-        resetBtn.addEventListener("click", (e) => {
-          e.stopPropagation(); // must not also toggle the collapse
-          resetExpertGroup(group, changedHere, changedCount);
-        });
-        right.appendChild(resetBtn);
-      }
+      if (group.title !== "expGroupData") right.appendChild(groupResetButton(group));
       head.appendChild(right);
       sec.appendChild(head);
       // State first, settings after: and nothing at all while the state does not
@@ -348,6 +331,28 @@ export function changedKeysInGroup(group) {
   return out;
 }
 
+const changedTotal = (c) => c.flags.length + c.values.length + c.selects.length + c.dropdowns.length +
+  c.paths.length + c.colors.length + (c.palette ? 1 : 0);
+
+// Rows change without a menu rebuild, so the category reset is always built, hidden while nothing
+// differs (syncRowReset() flips it), and counts again on the click.
+export function groupResetButton(group) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "expert-group-reset";
+  btn.title = t("expertResetGroupBtn");
+  btn.setAttribute("aria-label", t("expertResetGroupBtn"));
+  putIcon(btn, ICON_UNDO);
+  btn.syncGroupReset = () => btn.classList.toggle("hidden", !changedTotal(changedKeysInGroup(group)));
+  btn.syncGroupReset();
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation(); // must not also toggle the collapse
+    const changed = changedKeysInGroup(group);
+    resetExpertGroup(group, changed, changedTotal(changed));
+  });
+  return btn;
+}
+
 // Reset only what this category owns, through the same per-key
 // set_ui_flag/set_ui_value/set_ui_text commands a manual edit uses: the backend's side effects
 // (screensaver exclusion, tray, clipboard watcher, ...) are keyed on the setting touched, so
@@ -421,6 +426,7 @@ export async function onResetExpert() {
   // below mirrors that.
   const keep = demoActive() ? ["demoMode"] : [];
   const snapshot = { ui_flags: settings.ui_flags, ui_values: settings.ui_values, ui_texts: settings.ui_texts };
+  const oldHues = COLORS.slice(1);
   // The remembered app state (tour seen, open panels, pins) sits in settings.state: no reset touches it.
   settings.ui_flags = Object.fromEntries(keep.map((k) => [k, true]));
   settings.ui_values = {};
@@ -445,6 +451,8 @@ export async function onResetExpert() {
     }
   }
   loadPalette();
+  // The reset dropped an own palette: saved colours follow, as with the palette's own reset.
+  await remapPaletteColors(oldHues);
   refreshColorUI();
   applyFlags();
   renderExpert();

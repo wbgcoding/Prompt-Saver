@@ -202,6 +202,11 @@ const NOT_LABELS = {
     for (const [text, id] of goals) if (!ids.includes(id)) problems.push(`${lang}: goal "${text}" links the unknown article id "${id}"`);
   }
   if (HELP.en.map((a) => a.id).join() !== HELP.de.map((a) => a.id).join()) problems.push("EN and DE article ids differ");
+  // A grid folder needs Shift while dragging; without it the two tiles only swap.
+  for (const [lang, keyName] of [["en", "Shift"], ["de", "Umschalt"]]) {
+    const art = HELP[lang].find((a) => a.id === "folders") || {};
+    if (!(art.howTo || []).join(" ").includes(keyName) || !String(art.whatHappens).includes(keyName)) problems.push(`${lang}: the folders article does not name ${keyName}`);
+  }
   for (const p of problems) console.log("FAIL:", p);
   console.log(`${quotes} quoted labels checked, ${checked} paths checked, ${problems.length} problem(s)`);
   process.exit(problems.length ? 1 : 0);

@@ -1,7 +1,7 @@
 // Settings dialog: export and import, data wipe, scale presets, settings apply and reload.
-import { $, appVersion, armButton, assignSettings, DISARM_MS, disarmButton, errText, errToast, flag, invoke, LANG, libraryEl, LOCK_SVG, modal, PASSWORD_MIN_CHARS, setLang, setLangSelect, setStatusText, settings, settingsEl, SIZE_MAX, SIZE_MIN, SIZE_STEP, t, TAKEOVER_SVG, toast, val, withTaskbarBusy } from "./core.js";
+import { $, appVersion, armButton, assignSettings, COLORS, DISARM_MS, disarmButton, errText, errToast, flag, invoke, LANG, libraryEl, LOCK_SVG, modal, PASSWORD_MIN_CHARS, setLang, setLangSelect, setStatusText, settings, settingsEl, SIZE_MAX, SIZE_MIN, SIZE_STEP, t, TAKEOVER_SVG, toast, val, withTaskbarBusy } from "./core.js";
 import { confirmSecretExport, renderLibrary } from "./library.js";
-import { renderGrid, seedExamplesIfNeeded } from "./views.js";
+import { renderGrid, renderViews, seedExamplesIfNeeded } from "./views.js";
 import { applyBars, applyI18n, wireClearButtons } from "./windowChrome.js";
 import { applyTheme, applyTileStyle, fillThemeSelect, loadPalette, openThemeEditor, THEME_EDITOR_ENTRY } from "./theme.js";
 import { fmtBytes } from "./floatShared.js";
@@ -12,6 +12,7 @@ import { placePopover } from "./popover.js";
 import { FONT_LABELS, FONTS } from "./fonts.js";
 import { fitAllTiles, fitCache } from "./tiles.js";
 import { showSettingsPage } from "./expertMenu.js";
+import { remapPaletteColors } from "./expertMenuControls.js";
 import { applyFlags, applyValues } from "./expertMenuRegistry.js";
 import { refreshSettingsLocked } from "./expertMenuLive.js";
 import { collapsibleHead, maybeDupImportToast } from "./management.js";
@@ -470,12 +471,18 @@ export async function resetSettings() {
   clearTimeout(resetSettingsTimer);
   disarmButton(btn, t("resetSettings"));
   if (!(await maybeBackupBeforeWipe("reset"))) return;
+  const oldHues = COLORS.slice(1);
   try {
     await invoke("reset_settings");
   } catch (e) {
     errToast(e);
   }
   await reloadEverything(); // in place: a page reload repaints the whole window
+  // The prompts stay while an own palette goes: their colours follow the default one.
+  if (await remapPaletteColors(oldHues)) {
+    renderViews();
+    await renderGrid(true);
+  }
 }
 
 // A boolean ui flag behind a settings switch: write it at once, and when the store refuses,
@@ -584,6 +591,7 @@ export function bindSettingsPanel() {
   $("opt-autostart").addEventListener("change", async (e) => {
     try {
       await invoke("set_autostart", { enabled: e.target.checked });
+      settings.autostart = e.target.checked;
     } catch (err) {
       e.target.checked = !e.target.checked;
       errToast(err);
@@ -593,6 +601,7 @@ export function bindSettingsPanel() {
   $("opt-startmin").addEventListener("change", async (e) => {
     try {
       await invoke("set_start_minimized", { enabled: e.target.checked });
+      settings.start_minimized = e.target.checked;
     } catch (err) {
       e.target.checked = !e.target.checked;
       errToast(err);

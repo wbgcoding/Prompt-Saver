@@ -11,7 +11,7 @@ import { bindHotkeyField, commitRecPauseHotkey, commitRecStopHotkey, hotkeyMessa
 import { flashSettingsRow, openSettingsDirectoryEntry } from "./settingsSearch.js";
 import { renderExpert, showSettingsPage } from "./expertMenu.js";
 import { EXPERT_DROPDOWNS, EXPERT_PATHS, persistUiText } from "./expertMenuRegistry.js";
-import { withTip } from "./expertMenuRows.js";
+import { syncRowReset, withTip } from "./expertMenuRows.js";
 import { EXPERT_COLORS } from "./expertMenuLive.js";
 
 export let expertTab = 0;
@@ -145,25 +145,31 @@ export async function savePalette(colors) {
     return;
   }
   loadPalette();
+  await remapPaletteColors(oldHues);
+  refreshColorUI();
+  renderViews();
+  renderExpert();
+  await renderGrid(true);
+}
+
+// Moves every saved prompt and view colour from the hues held before a palette change to the live
+// ones. True when a hue differed, so the caller has something to redraw.
+export async function remapPaletteColors(oldHues) {
   const newHues = COLORS.slice(1);
   const pairs = [];
   for (let i = 0; i < PALETTE_LEN; i++) {
     if (oldHues[i] && newHues[i] && oldHues[i] !== newHues[i]) pairs.push([oldHues[i], newHues[i]]);
   }
-  if (pairs.length) {
-    try { await invoke("remap_colors", { pairs }); } catch (e) { errToast(e); }
-    // Reload the caches so the grid/views reflect the remap without a restart.
-    try {
-      const s = await invoke("get_state");
-      assignPrompts(s.prompts);
-      assignSettings(s.settings);
-      loadPalette();
-    } catch (_) { /* keep going with the in-memory state */ }
-  }
-  refreshColorUI();
-  renderViews();
-  renderExpert();
-  await renderGrid(true);
+  if (!pairs.length) return false;
+  try { await invoke("remap_colors", { pairs }); } catch (e) { errToast(e); }
+  // Reload the caches so the grid/views reflect the remap without a restart.
+  try {
+    const s = await invoke("get_state");
+    assignPrompts(s.prompts);
+    assignSettings(s.settings);
+    loadPalette();
+  } catch (_) { /* keep going with the in-memory state */ }
+  return true;
 }
 
 export function colorRow(key) {
@@ -208,6 +214,7 @@ export function colorRow(key) {
       hex = stored;
     }
     if (reset) reset.classList.toggle("hidden", hex === defColor);
+    syncRowReset("colors", key);
   };
   // The live value, not the render-time one: a colour picked earlier must be where the popup restarts.
   swatch.addEventListener("click", () => openColorPop(swatch, hexOut.textContent, setColor));
@@ -256,6 +263,11 @@ export function jumpToExpertSetting(key, kind) {
   expertShownChanged.clear();
   $("expert-only-changed").checked = false;
   syncOnlyChangedChip();
+  // A folded category would keep the row off screen.
+  const folded = expertCollapsedSet();
+  const group = EXPERT_TABS[expertTab].groups.find((g) =>
+    kind === "flags" ? groupFlags(g).some((f) => f.key === key) : (g[kind] || []).includes(key));
+  if (group && folded.delete(group.title)) saveExpertCollapsed(folded);
   showSettingsPage("expert");
   flashSettingsRow(document.querySelector(`#settings-expert [data-setting-row="${key}"]`));
 }
@@ -281,6 +293,11 @@ export function expertCollapsedSet() {
   if (stored == null) return new Set();
   try { return new Set(JSON.parse(stored)); } catch (_) { return new Set(); }
 }
+function saveExpertCollapsed(set) {
+  const value = JSON.stringify([...set]);
+  settings.ui_texts = { ...(settings.ui_texts || {}), expertCollapsed: value };
+  invoke("set_ui_text", { key: "expertCollapsed", value }).catch(() => {});
+}
 // Collapsing is a pure CSS state, so flip the class on the section itself. Going
 // through renderExpert() rebuilt the whole tab (and re-fetched the backup/stats
 // panels), which flashed on every click.
@@ -288,9 +305,7 @@ export function toggleExpertGroup(title, sec, fill) {
   const set = expertCollapsedSet();
   const collapsed = !set.has(title); // the state we are switching to
   collapsed ? set.add(title) : set.delete(title);
-  const value = JSON.stringify([...set]);
-  settings.ui_texts = { ...(settings.ui_texts || {}), expertCollapsed: value };
-  invoke("set_ui_text", { key: "expertCollapsed", value }).catch(() => {});
+  saveExpertCollapsed(set);
   if (!sec) { renderExpert(); return; }
   sec.querySelector(".expert-group-title-btn")?.setAttribute("aria-expanded", String(!collapsed));
   const fold = () => {

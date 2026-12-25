@@ -469,9 +469,12 @@ fn multi_a_restore_the_folder_keeps_refusing_is_tried_less_often() {
     let lock = sync_lock_path(&leftover_of(&rig, &id));
     std::fs::write(&lock, lock_text(&local_host_name(), std::process::id(), unix_ns_now())).unwrap();
     rig.a.start(&rig.dir);
+    let stuck = |rig: &Rig| rig.a.run(|| sync_restore_stuck(&rig.a.lock().settings));
+    assert!(!stuck(&rig), "one refused write is no reason for a message yet");
     for _ in 0..SYNC_FAIL_MAX {
         rig.a.poll(&rig.dir);
     }
+    assert!(stuck(&rig), "the settings never learn that the folder refuses the restored library");
     std::fs::remove_file(&lock).unwrap();
     rig.a.poll(&rig.dir);
     assert!(rig.a.lock().settings.sync_restore_owed, "a refused write was still tried every round");
@@ -479,6 +482,7 @@ fn multi_a_restore_the_folder_keeps_refusing_is_tried_less_often() {
         rig.a.poll(&rig.dir);
     }
     assert!(!rig.a.lock().settings.sync_restore_owed, "the write was never tried again");
+    assert!(!stuck(&rig), "the message outlives the write");
     assert_eq!(rig.a.get(&id).unwrap().text, "old text");
 }
 

@@ -10,7 +10,7 @@ import { ffmpegDownloadActive, fmtUnit, fmtUnitName, sizeUnit } from "./floatSha
 import { fillScaleSelect } from "./settingsPanel.js";
 import { renderExpert } from "./expertMenu.js";
 import { EXPERT_DROPDOWNS, EXPERT_PATHS, GATING_FLAGS, applyFlags, applyValues } from "./expertMenuRegistry.js";
-import { ensureFfmpegStatusChecked, ffmpegAvailable } from "./expertMenuLive.js";
+import { ensureFfmpegStatusChecked, EXPERT_COLORS, ffmpegAvailable } from "./expertMenuLive.js";
 import { expertOnlyChanged, isRowChanged } from "./expertMenuControls.js";
 
 // Attach the tooltip for `key` to a rendered expert row, if one is defined.
@@ -52,12 +52,14 @@ export function rowResetBtn(kind, key, after) {
 // reset button in place: no menu rebuild, so scroll position/focus survive.
 // A no-op if that row isn't on screen right now (row list is filtered, or a
 // renderExpert() elsewhere already replaced it), which is fine either way. Every copy of the row
-// is flipped: the expert menu and the dictation quick menu can hold the same key at once.
+// is flipped: the expert menu and the dictation quick menu can hold the same key at once. The
+// category reset buttons follow, since this change can be the first or the last one of a category.
 export function syncRowReset(kind, key) {
   const changed = isRowChanged(kind, key);
   for (const btn of document.querySelectorAll(`.expert-row-reset[data-expert-kind="${kind}"][data-expert-key="${key}"]`)) {
     btn.classList.toggle("hidden", !changed);
   }
+  for (const btn of document.querySelectorAll(".expert-group-reset")) btn.syncGroupReset?.();
 }
 // What a flag write owes beyond the write itself, shared by the row's switch, the per-row reset
 // and the category reset: the message for a refused write and the offer to
@@ -99,6 +101,7 @@ export async function resetOneExpertValue(kind, key, after) {
     }
     applyFlags();
     await afterFlagWrite(key, enabled, failure === undefined, failure);
+    renderViews();
     if (TILE_DOM_FLAGS.has(key)) await renderGrid(true); else fitAllTiles();
   } else if (kind === "values" || kind === "selects") {
     const cfg = EXPERT_VALUES[key] || EXPERT_SELECTS[key];
@@ -187,7 +190,9 @@ export function flagRow(key, after) {
     await afterFlagWrite(key, enabled, failure === undefined, failure);
     // "only changed" must recompute after every flag, not just gating ones: the row set depends on
     // this flag's own value.
-    if (GATING_FLAGS.has(key) || expertOnlyChanged) renderExpert();
+    // Colour rows are read here, not into GATING_FLAGS: that module and theirs load each other.
+    const gatesColor = Object.values(EXPERT_COLORS).some((c) => c.gate === key);
+    if (GATING_FLAGS.has(key) || gatesColor || expertOnlyChanged) renderExpert();
     syncRowReset("flags", key); // reset icon must not wait for an unrelated rebuild, nor stay stale in a second menu
     renderViews();
     // Only these flags change what a tile contains; the rest are body classes,
@@ -437,8 +442,9 @@ export function selectRow(key) {
   num.addEventListener("change", () => {
     if (num.value === "") return; // blur shows the stored value again
     // A typed 0 means the 0 preset ("forever") where there is one, never the smallest number.
-    const zero = Number(num.value) === 0 && cfg.options.includes(0);
-    const v = zero ? 0 : Math.max(SELECT_CUSTOM_MIN, Math.min(SELECT_CUSTOM_MAX, Number(num.value)));
+    const typed = Math.round(Number(num.value)); // the backend stores whole numbers only
+    const zero = typed === 0 && cfg.options.includes(0);
+    const v = zero ? 0 : Math.max(SELECT_CUSTOM_MIN, Math.min(SELECT_CUSTOM_MAX, typed));
     num.value = v;
     setUnit(v);
     persist(v).then(() => syncRowReset("selects", key));

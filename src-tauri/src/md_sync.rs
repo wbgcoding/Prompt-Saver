@@ -305,13 +305,18 @@ pub(crate) struct SyncStatus {
     pub(crate) files: usize,
     pub(crate) paused: bool,
     pub(crate) reason: String,
+    /// The folder keeps refusing a restored library (`sync_restore_stuck`).
+    pub(crate) restore_stuck: bool,
 }
 
 #[tauri::command(async)]
 pub(crate) fn sync_status(state: State<Db>) -> SyncStatus {
-    let enabled = sync_enabled(&lock(&state).settings);
+    let (enabled, restore_stuck) = {
+        let store = lock(&state);
+        (sync_enabled(&store.settings), sync_restore_stuck(&store.settings))
+    };
     let h = sync_health_lock().clone();
-    SyncStatus { enabled, last_ok: h.last_ok, files: h.files, paused: h.paused, reason: h.reason }
+    SyncStatus { enabled, last_ok: h.last_ok, files: h.files, paused: h.paused, reason: h.reason, restore_stuck }
 }
 
 // Whether two paths name the same folder, or one lies inside the other. Compared by
@@ -360,6 +365,9 @@ pub(crate) fn set_sync_dir_core(
             };
             store.settings.sync_restore_owed = owed;
             return Err("save-failed".to_string());
+        }
+        if !store.settings.sync_restore_owed {
+            sync_state().restore_rounds.store(0, Ordering::SeqCst);
         }
         let enabled = sync_enabled(&store.settings);
         let snapshot = enabled.then(|| (sync_slim_prompts(&store.prompts), store.settings.clone()));

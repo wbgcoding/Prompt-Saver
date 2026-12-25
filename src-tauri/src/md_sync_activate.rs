@@ -160,6 +160,7 @@ pub(crate) fn sync_switch_on_core(db: &Mutex<Store>, dir: &Path, host: &dyn Sync
         let mut store = db.lock().unwrap_or_else(|e| e.into_inner());
         if store.settings.sync_restore_owed {
             store.settings.sync_restore_owed = false;
+            sync_state().restore_rounds.store(0, Ordering::SeqCst);
             host.save(&store, false, true, false);
         }
     }

@@ -33,6 +33,69 @@ later(async () => {
   check(String(r.toasts) === "error", "a refused write keeps its error on screen");
 });
 
+// The category reset counts on the click, so a change made after the menu was built is reset too,
+// and its button shows with the first change.
+later(async () => {
+  const rows = read("expertMenuRows.js");
+  const code = [block("export function isRowChanged("), block("export function changedKeysInGroup("),
+    block("export async function resetExpertGroup("), src.match(/const changedTotal = [^;]+;/)[0], block("export function groupResetButton("),
+    extractBlock(rows, "export function syncRowReset(").replace(/^export /, "")].join("\n")
+    + ";globalThis.api = { groupResetButton, syncRowReset };";
+  const settings = { ui_texts: {}, ui_flags: {}, ui_values: {} };
+  const questions = [], buttons = [];
+  const el = () => {
+    const cl = new Set();
+    const node = { on: {}, setAttribute() {}, classList: { toggle: (c, on) => (on ? cl.add(c) : cl.delete(c)), has: (c) => cl.has(c) } };
+    node.addEventListener = (type, cb) => { node.on[type] = cb; };
+    buttons.push(node);
+    return node;
+  };
+  const sb = run(code, {
+    settings, HEX_RE: /^#[0-9a-fA-F]{6}$/, EXPERT_COLORS: { outline: { def: "#2563eb" }, pen: { def: "#00ff00" } },
+    document: { createElement: el, querySelectorAll: (sel) => (sel === ".expert-group-reset" ? buttons : []) },
+    groupFlags: () => [], t: (k) => (k === "expertResetGroupConfirm" ? "{n}" : k), toast: () => {}, putIcon: () => {}, ICON_UNDO: "",
+    confirmDialog: async (o) => { questions.push(o.message); return true; },
+    persistUiText: async (key, value) => { settings.ui_texts[key] = value; return true; },
+    applyFlags: () => {}, applyValues: () => {}, renderViews: () => {}, renderGrid: async () => {}, fitAllTiles: () => {}, renderExpert: () => {},
+  });
+  const btn = sb.api.groupResetButton({ title: "g", colors: ["outline", "pen"] });
+  check(btn.classList.has("hidden"), "nothing changed: the category reset is hidden");
+  settings.ui_texts.outline = "#ff0000";
+  sb.api.syncRowReset("colors", "outline");
+  check(!btn.classList.has("hidden"), "the first change shows the category reset without a rebuild");
+  settings.ui_texts.pen = "#123456";
+  btn.on.click({ stopPropagation() {} });
+  await new Promise((r) => setTimeout(r, 20));
+  check(String(questions) === "2", "the question counts both changes, got " + questions);
+  check(settings.ui_texts.outline === "" && settings.ui_texts.pen === "", "both changes are reset");
+});
+
+// Both full resets drop an own palette, so saved colours move to the default hues with it.
+later(async () => {
+  const remap = src.includes("async function remapPaletteColors(") ? block("export async function remapPaletteColors(") : "";
+  const panel = read("settingsPanel.js");
+  const resets = [
+    ["expert reset", block("export async function onResetExpert(") + "\nglobalThis.go = onResetExpert;"],
+    ["settings reset", extractBlock(panel, "export async function resetSettings(").replace(/^export /, "") + "\nglobalThis.go = resetSettings;"],
+  ];
+  for (const [name, code] of resets) {
+    const calls = [];
+    let reset = false;
+    const sb = run(remap + "\n" + code, {
+      COLORS: ["", "#111111"], PALETTE_LEN: 1, settings: { ui_texts: {}, ui_flags: {}, ui_values: {} }, demoActive: () => false,
+      loadPalette: () => { if (reset) sb.COLORS = ["", "#222222"]; }, reloadEverything: async () => { sb.loadPalette(); },
+      invoke: async (cmd, args) => { calls.push([cmd, args]); if (cmd.startsWith("reset_")) reset = true; return { ui_values: {}, ui_texts: {}, prompts: [] }; },
+      assignPrompts() {}, assignSettings() {}, errToast() {}, refreshColorUI() {}, applyFlags() {}, renderExpert() {}, syncSettingsControls() {},
+      renderViews() {}, renderGrid: async () => {}, toast() {}, t: (k) => k, $: () => ({}), armButton: () => true, clearTimeout() {}, disarmButton() {},
+      maybeBackupBeforeWipe: async () => true, resetSettingsTimer: null,
+    });
+    await sb.go();
+    const remaps = calls.filter((c) => c[0] === "remap_colors");
+    check(remaps.length === 1 && JSON.stringify(remaps[0][1].pairs) === JSON.stringify([["#111111", "#222222"]]),
+      name + ": one remap from the own hue to the default, got " + JSON.stringify(remaps));
+  }
+});
+
 // A stored folder import stays a success when the redraw after it fails.
 later(async () => {
   const panel = read("settingsPanel.js");
@@ -92,7 +155,7 @@ later(async () => {
   };
   const sb = run(code, {
     settings, document: { createElement: el }, t: (k) => k, HEX_RE: /^#[0-9a-fA-F]{6}$/, EXPERT_COLORS: { pen: { def: () => "#00ff00" } },
-    openColorPop: () => {}, putIcon: () => {}, ICON_UNDO: "", withTip: (row) => row,
+    openColorPop: () => {}, putIcon: () => {}, ICON_UNDO: "", withTip: (row) => row, syncRowReset: () => {},
     persistUiText: async (key, value) => { settings.ui_texts[key] = value; return true; },
   });
   sb.go("pen");
@@ -100,6 +163,157 @@ later(async () => {
   reset.on.click({ preventDefault() {}, stopPropagation() {} });
   check(settings.ui_texts.pen === "", "the row reset clears the stored colour, got " + settings.ui_texts.pen);
   check(nodes.find((n) => n.className === "color-swatch").style.background === "#00ff00", "the swatch shows the default");
+});
+
+// A jump to a setting opens its folded category before the page is drawn.
+later(async () => {
+  const code = ["export function expertTabIndexOf(", "function saveExpertCollapsed(", "export function expertCollapsedSet(", "export function jumpToExpertSetting("]
+    .filter((m) => src.includes(m.replace("export ", ""))).map(block).join("\n") + ";globalThis.go = jumpToExpertSetting;";
+  const settings = { ui_texts: { expertCollapsed: '["voiceGroup","otherGroup"]' } };
+  const writes = [];
+  let drawnWith = "";
+  const node = { classList: { remove() {} } };
+  const sb = run(code, {
+    settings, expertTab: 0, expertQuery: "", expertOnlyChanged: false, expertShownChanged: new Set(), settingsEl: node,
+    EXPERT_TABS: [{ groups: [] }, { groups: [{ title: "voiceGroup", dropdowns: ["voiceEngine"] }, { title: "otherGroup" }] }], groupFlags: () => [],
+    hideOpenLibrary() {}, $: () => ({}), syncOnlyChangedChip() {}, flashSettingsRow() {}, document: { querySelector: () => null },
+    showSettingsPage: () => { drawnWith = settings.ui_texts.expertCollapsed; },
+    invoke: async (cmd, a) => { writes.push(a.key + "=" + a.value); },
+  });
+  sb.go("voiceEngine", "dropdowns");
+  check(drawnWith === '["otherGroup"]', "the page is drawn with the target category open, got " + drawnWith);
+  check(String(writes) === 'expertCollapsed=["otherGroup"]', "the opened category is stored, got " + writes);
+});
+
+// A switch that gates a colour row rebuilds the menu like any other gating switch.
+later(async () => {
+  const code = extractBlock(read("expertMenuRows.js"), "export function flagRow(").replace(/^export /, "") + ";globalThis.go = flagRow;";
+  let renders = 0, input;
+  const el = (tag) => {
+    const node = { on: {}, dataset: {}, append() {}, setAttribute() {}, addEventListener(type, cb) { node.on[type] = cb; } };
+    if (tag === "input") input = node;
+    return node;
+  };
+  const sb = run(code, {
+    settings: { ui_flags: {} }, document: { createElement: el }, t: (k) => k, flagLabelKey: String, withTip() {}, shipsOn: () => true, flagState: () => false,
+    invoke: async () => {}, applyFlags() {}, syncFlagSwitches() {}, afterFlagWrite: async () => {}, syncRowReset() {}, renderViews() {},
+    renderGrid: async () => {}, fitAllTiles() {}, rowResetBtn: () => null, TILE_DOM_FLAGS: new Set(), GATING_FLAGS: new Set(), expertOnlyChanged: false,
+    EXPERT_COLORS: { recOutlineColor: { gate: "recOutline" } }, renderExpert: () => { renders++; },
+  });
+  for (const [key, want] of [["recOutline", 1], ["compact", 1]]) {
+    sb.go(key);
+    input.checked = true;
+    await input.on.change();
+    check(renders === want, key + ": menu rebuilds expected " + want + ", got " + renders);
+  }
+});
+
+// A second waiting notice stays queued while the window is hidden again.
+later(async () => {
+  const core = read("core.js");
+  const code = ["function showNotices(", "export function noticeToast("]
+    .map((m) => extractBlock(core, m).replace(/^export /, "")).join("\n") + ";globalThis.go = noticeToast;";
+  const shown = [], timers = [], listeners = new Set();
+  const document = { hidden: true, addEventListener: (_, f) => listeners.add(f), removeEventListener: (_, f) => listeners.delete(f) };
+  const sb = run(code, { document, hiddenNotices: [], toast: (m) => shown.push(m), TOAST_NOTICE_MS: 1, setTimeout: (f) => timers.push(f) });
+  const flip = (hidden) => { document.hidden = hidden; [...listeners].forEach((f) => f()); };
+  sb.go("one");
+  sb.go("two");
+  flip(false);
+  flip(true);
+  timers.splice(0).forEach((f) => f());
+  check(String(shown) === "one", "no notice runs out unseen, got " + shown);
+  flip(false);
+  check(String(shown) === "one,two" && !listeners.size, "the second notice shows with the window, got " + shown);
+});
+
+// The two start switches remember what was saved, so a later redraw does not bring back the old state.
+later(async () => {
+  const panel = read("settingsPanel.js");
+  const code = panel.slice(panel.indexOf('$("opt-autostart").addEventListener'), panel.indexOf('$("opt-ontop").addEventListener'));
+  const nodes = {};
+  const $ = (id) => nodes[id] || (nodes[id] = { on: {}, addEventListener(type, cb) { this.on[type] = cb; } });
+  const settings = { autostart: false, start_minimized: false };
+  let refuse = false;
+  run(code, { $, settings, invoke: async () => { if (refuse) throw "denied"; }, errToast() {}, syncStartMinRow() {} });
+  for (const [id, key] of [["opt-autostart", "autostart"], ["opt-startmin", "start_minimized"]]) {
+    refuse = false;
+    await nodes[id].on.change({ target: { checked: true } });
+    check(settings[key] === true, key + ": the saved choice is remembered");
+    refuse = true;
+    await nodes[id].on.change({ target: { checked: false } });
+    check(settings[key] === true, key + ": a refused write keeps the stored choice");
+  }
+});
+
+// A colour code typed into the picker counts when the click beside it closes the popup.
+later(async () => {
+  const code = read("colorpop.js").replace(/^import .*$/gm, "").replace(/^export /gm, "") + "\n;globalThis.make = createColorPop;";
+  const make = () => ({ on: {}, style: {}, value: "", classList: { has: false, add() { this.has = true; }, contains() { return this.has; } },
+    addEventListener(type, cb) { this.on[type] = cb; } });
+  const parts = {};
+  const el = Object.assign(make(), { querySelector: (s) => parts[s] || (parts[s] = make()), contains: () => false });
+  let outside;
+  const document = { createElement: () => el, body: { appendChild() {} }, activeElement: null, addEventListener: (_, f) => { outside = f; } };
+  const sb = run(code, { document, placePopover: () => { el.classList.has = false; }, window: { __TAURI__: { core: { invoke: async () => {} } } } });
+  const pop = sb.make();
+  const hex = parts[".cp-hex"];
+  const click = () => outside({ target: { closest: () => null } });
+  for (const [typed, focused, want] of [["#ff0000", true, "#ff0000"], [null, true, ""], ["#ff0000", false, ""], ["#ff00", true, ""]]) {
+    const picked = [];
+    document.activeElement = null;
+    pop.open({ getBoundingClientRect: () => ({}) }, "#00ff00", (c) => picked.push(c));
+    if (focused) document.activeElement = hex;
+    if (typed) hex.value = typed;
+    click();
+    check(String(picked) === want, `click beside: ${typed} focused=${focused} picks ${want || "nothing"}, got ${picked}`);
+  }
+});
+
+// The clear X also follows a value the app sets itself, which fires no input event.
+later(async () => {
+  const code = extractBlock(read("windowChrome.js"), "export function wireClear(").replace(/^export /, "") + ";globalThis.go = wireClear;";
+  let btn;
+  const el = () => {
+    const cl = new Set();
+    return { dataset: {}, setAttribute() {}, appendChild() {}, addEventListener() {},
+      classList: { toggle: (c, on) => (on ? cl.add(c) : cl.delete(c)), has: (c) => cl.has(c), contains: () => false } };
+  };
+  class Field {
+    constructor() { Object.assign(this, el(), { tagName: "INPUT", text: "", parentNode: { insertBefore() {} } }); }
+    getAttribute() { return "text"; }
+    get value() { return this.text; }
+    set value(v) { this.text = String(v); }
+  }
+  const sb = run(code, { document: { createElement: (tag) => (tag === "button" ? (btn = el()) : el()) }, t: (k) => k, CLEAR_SVG: "" });
+  const field = new Field();
+  sb.go(field);
+  field.value = "name";
+  check(btn.classList.has("show") && field.value === "name", "a value set in code shows the X");
+  field.value = "";
+  check(!btn.classList.has("show"), "emptying the field in code hides the X");
+});
+
+// Picture placeholders are drawn as icons, so their names are no search text.
+later(async () => {
+  const code = [read("helpView.js").match(/export const helpNorm = [^\n]+/)[0].replace("export ", ""),
+    extractBlock(read("globalSearch.js"), "export function gsHelpHits(").replace("export ", "")].join("\n") + ";globalThis.go = gsHelpHits;";
+  const sb = run(code, {
+    helpCategories: () => [{ title: "Aufnahme", whatItIs: "Der Knopf {icon:record} startet.", howTo: [], settings: [], section: "s" }],
+    helpSectionLabel: String, gsOpenHelp() {},
+  });
+  check(sb.go("icon").length === 0 && sb.go("record").length === 0, "a placeholder name finds nothing");
+  check(sb.go("aufnahme").length === 1 && sb.go("knopf").length === 1, "the visible words still find the article");
+});
+
+// A restore the sync folder keeps refusing is said beside the folder.
+later(async () => {
+  const code = `${block("export function syncStatusText(")};globalThis.go = syncStatusText;`;
+  const sb = run(code, { t: (k) => k, syncAgoText: String });
+  check(sb.go({ paused: false, restore_stuck: true }) === "syncStatsRestoreStuck", "a refused restore is named");
+  check(sb.go({ paused: false, restore_stuck: false }) === "syncStatsLine", "the line is back once the folder took it");
+  check(sb.go({ paused: true, reason: "gone", restore_stuck: true }) === "syncStatsPaused", "an unreachable folder is named first");
+  check(sb.go(null) === "syncStatsLoading", "no answer yet");
 });
 
 Promise.all(pending).then(() => {

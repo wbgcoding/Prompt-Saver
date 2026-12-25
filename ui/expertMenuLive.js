@@ -444,6 +444,14 @@ export function refreshSyncStatus(force) {
     .finally(() => { syncStatusPending = false; renderExpert(); });
 }
 
+// The state of the sync folder in one sentence.
+export function syncStatusText(s) {
+  if (!s) return t("syncStatsLoading");
+  if (s.paused) return t("syncStatsPaused").replace("{why}", () => s.reason || t("syncStatsNoFolder"));
+  if (s.restore_stuck) return t("syncStatsRestoreStuck");
+  return t("syncStatsLine").replace("{when}", () => syncAgoText(s.last_ok)).replace("{n}", () => s.files);
+}
+
 // "just now" / "3 min ago" / a plain time for anything older, from a unix second.
 export function syncAgoText(unixSecs) {
   if (!unixSecs) return t("syncStatsNever");
@@ -517,15 +525,7 @@ export function pathRow(key) {
     info.className = "path-sync-stats";
     info.setAttribute("role", "status");
     const line = document.createElement("span");
-    if (!syncStatus) {
-      line.textContent = t("syncStatsLoading");
-    } else if (syncStatus.paused) {
-      line.textContent = t("syncStatsPaused").replace("{why}", () => syncStatus.reason || t("syncStatsNoFolder"));
-    } else {
-      line.textContent = t("syncStatsLine")
-        .replace("{when}", () => syncAgoText(syncStatus.last_ok))
-        .replace("{n}", () => syncStatus.files);
-    }
+    line.textContent = syncStatusText(syncStatus);
     info.appendChild(line);
     row.appendChild(info);
   }
