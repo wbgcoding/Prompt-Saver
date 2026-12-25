@@ -66,6 +66,29 @@ process.on("exit", (code) => { if (!finished && code === 0) { console.log("FAIL 
   el("batch-export-cancel").listeners[0]();
   await fourth;
   check("after Cancel: nothing left attached", [el("batch-export-start").listeners.length, el("batch-export-cancel").listeners.length], [0, 0]);
+  // An export that was already started goes on when the next dialog opens during its preparation.
+  let release;
+  const sent = [];
+  sb.invoke = async (cmd, args) => {
+    if (cmd === "pick_export_folder") return "C:\\out";
+    if (cmd === "video_folder_file_durations_ms") { await new Promise((r) => { release = r; }); return [5]; }
+    if (cmd === "export_recordings_batch") { sent.push(args.items.map((i) => i.src_path)); return { ok: 1, failed: 0 }; }
+    return null;
+  };
+  Object.assign(sb, { NO_LOSSLESS_FORMATS: new Set(), batchDestNames: (names) => names, batchReservedNames: () => [] });
+  const fifth = sb.runBatchExportRecordings("C:/v", ["e.mp4"]);
+  await Promise.resolve();
+  await el("batch-export-choose-dest").onclick();
+  el("batch-export-start").listeners[0]();
+  await new Promise((r) => setTimeout(r, 0));
+  const sixth = sb.runBatchExportRecordings("C:/v", ["f.mp4"]);
+  await Promise.resolve();
+  release();
+  await fifth;
+  check("a started export survives the next dialog", sent, [["C:/v\\e.mp4"]]);
+  check("the next dialog stays open", el("batch-export-start").listeners.length, 1);
+  el("batch-export-cancel").listeners[0]();
+  await sixth;
   finished = true;
   for (const p of problems) console.log("FAIL", p);
   console.log(problems.length ? `${problems.length} problem(s)` : "PASS");
