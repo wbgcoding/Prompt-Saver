@@ -8,7 +8,7 @@ import { $, applyBrand, appVersion, assignAppVersion, autoGrow, closeColorPop, c
 import { glide } from "./motion.js";
 import { prepareRise } from "./scenes.js";
 import { assignTabDragBlockClick, bindViews, closeMiniMenu, closeViewModal, miniMenu, renderGrid, seedExamplesIfNeeded, switchToView, updateExamplesBanner, viewModal, viewOrder, wireNumPop, wireViews } from "./views.js";
-import { bindCopyFlow, onPromptHotkey, wireCopyFlow } from "./copyFlow.js";
+import { bindCopyFlow, onPromptHotkey, redrawKbFocus, wireCopyFlow } from "./copyFlow.js";
 import { applyMissingFiles, buildTile, fitAllTiles, fitCache, pollMissingFiles, wireTiles } from "./tiles.js";
 import { bindWindowChrome, closeLightbox, closeShortcutsModal, hideTileTip, wireClearButtons, wireLightbox, wireTooltips, wireWindowControls } from "./windowChrome.js";
 import { bindHelpView } from "./helpView.js";
@@ -400,7 +400,10 @@ function bind() {
         }
         fit = true;
       }
-      if (fit) fitAllTiles();
+      if (fit) {
+        fitAllTiles();
+        redrawKbFocus();
+      }
     }
     if ((settings.example_prompt_ids || []).some((id) => ids.has(id))) await updateExamplesBanner();
     return true;
