@@ -590,6 +590,7 @@ export function bindSettingsPanel() {
   $("opt-autostart").addEventListener("change", async (e) => {
     try {
       await invoke("set_autostart", { enabled: e.target.checked });
+      settings.autostart = e.target.checked;
     } catch (err) {
       e.target.checked = !e.target.checked;
       errToast(err);
@@ -599,6 +600,7 @@ export function bindSettingsPanel() {
   $("opt-startmin").addEventListener("change", async (e) => {
     try {
       await invoke("set_start_minimized", { enabled: e.target.checked });
+      settings.start_minimized = e.target.checked;
     } catch (err) {
       e.target.checked = !e.target.checked;
       errToast(err);

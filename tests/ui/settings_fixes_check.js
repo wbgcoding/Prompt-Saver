@@ -227,6 +227,25 @@ later(async () => {
   check(String(shown) === "one,two" && !listeners.size, "the second notice shows with the window, got " + shown);
 });
 
+// The two start switches remember what was saved, so a later redraw does not bring back the old state.
+later(async () => {
+  const panel = read("settingsPanel.js");
+  const code = panel.slice(panel.indexOf('$("opt-autostart").addEventListener'), panel.indexOf('$("opt-ontop").addEventListener'));
+  const nodes = {};
+  const $ = (id) => nodes[id] || (nodes[id] = { on: {}, addEventListener(type, cb) { this.on[type] = cb; } });
+  const settings = { autostart: false, start_minimized: false };
+  let refuse = false;
+  run(code, { $, settings, invoke: async () => { if (refuse) throw "denied"; }, errToast() {}, syncStartMinRow() {} });
+  for (const [id, key] of [["opt-autostart", "autostart"], ["opt-startmin", "start_minimized"]]) {
+    refuse = false;
+    await nodes[id].on.change({ target: { checked: true } });
+    check(settings[key] === true, key + ": the saved choice is remembered");
+    refuse = true;
+    await nodes[id].on.change({ target: { checked: false } });
+    check(settings[key] === true, key + ": a refused write keeps the stored choice");
+  }
+});
+
 Promise.all(pending).then(() => {
   for (const p of problems) console.log("FAIL: " + p);
   console.log(problems.length ? `${problems.length} problem(s)` : "OK");
