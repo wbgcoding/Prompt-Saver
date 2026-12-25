@@ -243,6 +243,60 @@ export async function loadRecording(path, originDir, overlayPath) {
   if (VE.loadGen === myGen) armEditStateAutosave();
 }
 
+// The video tool arrived while unexported edits are open: a full load would drop them, so only
+// what the missing tool kept from the editor is fetched now.
+export async function reprobeSource() {
+  const myGen = VE.loadGen;
+  const path = VE.src;
+  if (!path) return;
+  let probe = null;
+  try {
+    probe = await invoke("probe_recording", { path });
+  } catch (err) {
+    noteFfmpeg(err);
+  }
+  if (VE.loadGen !== myGen) return;
+  if (probe && probe.mic_sidecar) {
+    const at = VE.playhead;
+    videoEl.removeAttribute("src");
+    videoEl.load();
+    try {
+      await invoke("mux_mic_track", { videoPath: path, sidecarPath: probe.mic_sidecar });
+      if (VE.loadGen !== myGen) return;
+      probe = await invoke("probe_recording", { path });
+    } catch (err) {
+      noteFfmpeg(err);
+    }
+    if (VE.loadGen !== myGen) return;
+    videoEl.src = convertFileSrc(path);
+    videoEl.load();
+    videoEl.currentTime = at / 1000;
+    // The mux rewrote the file, and the draft is keyed by its size and time.
+    try {
+      const [size, mtime] = await invoke("stat_file", { path });
+      if (VE.loadGen !== myGen) return;
+      VE.editStateSize = size;
+      VE.editStateMtime = mtime;
+      await saveEditStateNow();
+    } catch (_) { /* the old stamp stays; the next load finds no draft for it */ }
+    if (VE.loadGen !== myGen) return;
+  }
+  if (probe) {
+    applyProbe(probe);
+    if (probe.has_keys_sidecar) {
+      let keys = null;
+      try {
+        keys = await invoke("read_key_sidecar", { path });
+      } catch (_) { /* the keys overlay then has nothing to show */ }
+      if (VE.loadGen !== myGen) return;
+      VE.keySidecar = keys;
+    }
+    afterOpsChanged();
+  }
+  loadStrip();
+  scheduleWaves();
+}
+
 export function applyProbe(probe) {
   VE.probe = probe;
   if (probe) {

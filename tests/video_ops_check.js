@@ -317,7 +317,7 @@ async function closeAskChecks() {
   expect("source switch: asks through askUnsavedEdits", loadHandler.includes("await askUnsavedEdits()") && !loadHandler.includes("confirmDialog"), "");
   expect("source switch: Save stores the draft first", /choice === "save"[\s\S]{0,160}saveEditStateNow\(\)/.test(loadHandler), "");
   const onDone = src.slice(src.indexOf('$("ve-ffmpeg-get").addEventListener'), src.indexOf("export function showPanel"));
-  expect("ffmpeg download: keeps unexported edits", /if \(VE\.dirty && hasEdits\(\)\) \{ loadStrip\(\); scheduleWaves\(\); \} else await reloadCurrentSource\(\);/.test(onDone), onDone);
+  expect("ffmpeg download: keeps unexported edits", /if \(VE\.dirty && hasEdits\(\)\) await reprobeSource\(\); else await reloadCurrentSource\(\);/.test(onDone), onDone);
   // A second request while the question is open is ignored (Alt+F4 pressed twice).
   const stub = winStub();
   let asked = 0;
@@ -1592,7 +1592,38 @@ async function extensionSwapCheck() {
   for (const [from, to] of cases) expect(`destination ${from}`, sb.swap(from, "mp4") === to, sb.swap(from, "mp4"));
 }
 
-cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(clipAnchorCheck).then(fieldRefreshCheck).then(scaleCapCheck).then(extensionSwapCheck).then(() => {
+// The video tool arriving after edits were made: the source is probed again, the edits stay.
+async function reprobeCheck() {
+  const log = [];
+  const ops = [{ tool: "cut", startMs: 0, endMs: 1000 }];
+  let muxed = false;
+  const el = { src: "asset:C:/a.mp4", currentTime: 4, load() {}, removeAttribute(n) { this[n] = ""; this.currentTime = 0; } };
+  const probe = () => ({ has_mic_track: muxed, mic_sidecar: muxed ? null : "C:/a.wav", has_keys_sidecar: true });
+  const sb = makeSandbox({
+    videoEl: el, convertFileSrc: (p) => `asset:${p}`, noteFfmpeg() {},
+    invoke: async (cmd) => {
+      log.push(cmd);
+      if (cmd === "probe_recording") return probe();
+      if (cmd === "mux_mic_track") { expect("reprobe: the player lets go of the file before the mux", el.src === "", el.src); muxed = true; return null; }
+      if (cmd === "stat_file") return muxed ? [20, 2] : [10, 1];
+      if (cmd === "read_key_sidecar") return ["k"];
+      return null;
+    },
+    applyProbe: (p) => { sb.VE.probe = p; sb.VE.hasMic = !!p.has_mic_track; },
+    afterOpsChanged() {}, loadStrip: () => log.push("strip"), scheduleWaves: () => log.push("waves"),
+    saveEditStateNow: async () => { log.push(`save ${sb.VE.editStateSize}/${sb.VE.editStateMtime}`); return true; },
+  });
+  sb.VE = { src: "C:/a.mp4", loadGen: 3, playhead: 4000, ops, dirty: true, probe: null, hasMic: false, editStateSize: 10, editStateMtime: 1 };
+  vm.runInContext(extractBlock("reprobeSource", "async function reprobeSource() {"), sb);
+  await vm.runInContext("reprobeSource()", sb);
+  expect("reprobe: the mic track is found", sb.VE.hasMic === true, JSON.stringify(log));
+  expect("reprobe: the edits stay", sb.VE.ops === ops && sb.VE.ops.length === 1 && sb.VE.dirty === true, JSON.stringify(sb.VE.ops));
+  expect("reprobe: the player is back at its spot", el.src === "asset:C:/a.mp4" && el.currentTime === 4, `${el.src} ${el.currentTime}`);
+  expect("reprobe: the draft is stored for the rewritten file", log.includes("save 20/2"), JSON.stringify(log));
+  expect("reprobe: key data, strip and waves follow", sb.VE.keySidecar && log.includes("strip") && log.includes("waves"), JSON.stringify(log));
+}
+
+cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(clipAnchorCheck).then(fieldRefreshCheck).then(scaleCapCheck).then(extensionSwapCheck).then(reprobeCheck).then(() => {
 if (problems.length) {
   console.log(`${problems.length} problem(s):`);
   for (const p of problems) console.log(" - " + p);
