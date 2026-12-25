@@ -122,6 +122,7 @@ async function capturedToasts(payload) {
   return toasts;
 }
 
+const finished = require("./finish_guard.js")();
 (async () => {
   await closeWhileSaving();
   for (const [reason, message] of [["low-disk-space", "recDiskStoppedMsg"], ["max-limit-reached", "recStoppedByLimit"],
@@ -291,6 +292,7 @@ async function capturedToasts(payload) {
     }
   }
   for (const p of problems) console.log("FAIL", p);
+  finished();
   console.log(problems.length ? `${problems.length} problem(s)` : "PASS");
   process.exit(problems.length ? 1 : 0);
 })();

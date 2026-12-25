@@ -41,8 +41,7 @@ const sb = {
 vm.createContext(sb);
 vm.runInContext("var batchExportClosePrevious = null; var batchExportCall = 0;" + extractBlock("async function runBatchExportRecordings(dir, names) {"), sb);
 
-let finished = false;
-process.on("exit", (code) => { if (!finished && code === 0) { console.log("FAIL the first dialog call never ended"); process.exitCode = 1; } });
+const finished = require("./finish_guard.js")();
 (async () => {
   const first = sb.runBatchExportRecordings("C:/v", ["a.mp4"]);
   await Promise.resolve();
@@ -89,7 +88,7 @@ process.on("exit", (code) => { if (!finished && code === 0) { console.log("FAIL 
   check("the next dialog stays open", el("batch-export-start").listeners.length, 1);
   el("batch-export-cancel").listeners[0]();
   await sixth;
-  finished = true;
+  finished();
   for (const p of problems) console.log("FAIL", p);
   console.log(problems.length ? `${problems.length} problem(s)` : "PASS");
   process.exit(problems.length ? 1 : 0);

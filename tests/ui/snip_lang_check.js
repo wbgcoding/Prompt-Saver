@@ -37,6 +37,7 @@ function fakeEl() {
   return el;
 }
 
+const finished = require("../finish_guard.js")();
 async function main() {
   const listeners = {};
   const settings = { language: "en" };
@@ -97,6 +98,7 @@ async function main() {
   await tick();
   expect("second session after the switch (de)", hint(), I18N.de.snipHint);
 
+  finished();
   if (problems.length) {
     console.error("snip_lang_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);

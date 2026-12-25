@@ -46,6 +46,7 @@ const H = ctx.api;
 
 const ev = (o) => Object.assign({ key: "", code: "", ctrlKey: false, altKey: false, shiftKey: false, metaKey: false }, o);
 
+const finished = require("./finish_guard.js")();
 async function main() {
   // ---- accelerator from a key event
   check("ctrl + letter is upper-cased", H.accelFromEvent(ev({ ctrlKey: true, key: "p" })), "CommandOrControl+P");
@@ -274,6 +275,7 @@ async function main() {
 }
 
 main().then(() => {
+  finished();
   if (problems.length) {
     console.log(`${problems.length} problem(s):`);
     for (const p of problems) console.log(" - " + p);

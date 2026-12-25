@@ -71,6 +71,7 @@ function sandbox(status) {
 
 const live = (sb) => sb.timers.filter((t) => t.live);
 
+const finished = require("./finish_guard.js")();
 (async () => {
   // The relock refetch is timed for the moment the key expires (plus a second).
   {
@@ -167,6 +168,7 @@ const live = (sb) => sb.timers.filter((t) => t.live);
   }
 
   for (const p of problems) console.log("FAIL", p);
+  finished();
   console.log(problems.length ? `${problems.length} problem(s)` : "PASS");
   process.exit(problems.length ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

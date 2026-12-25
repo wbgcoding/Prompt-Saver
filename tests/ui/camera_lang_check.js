@@ -40,6 +40,7 @@ function fakeEl(attrs) {
   return el;
 }
 
+const finished = require("../finish_guard.js")();
 async function main() {
   globalThis.document = globalThis.document || { addEventListener() {}, removeEventListener() {} };
   const shared = await import(pathToFileURL(path.join(uiDir, "floatShared.js")).href);
@@ -112,6 +113,7 @@ async function main() {
   expect("after the switch (de): idle status notice kept", els["cam-status-text"].textContent, "take kept at C:/rec/x.webm");
   expect("after the switch (de): no-device text", els["cam-no-device"].textContent, I18N.de.cameraNoDevice);
 
+  finished();
   if (problems.length) {
     console.error("camera_lang_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);

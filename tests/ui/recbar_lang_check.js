@@ -35,6 +35,7 @@ function fakeEl(attrs) {
   };
 }
 
+const finished = require("../finish_guard.js")();
 async function main() {
   globalThis.document = globalThis.document || { addEventListener() {}, removeEventListener() {} };
   const shared = await import(pathToFileURL(path.join(uiDir, "floatShared.js")).href);
@@ -122,6 +123,7 @@ async function main() {
   expect("switched back (en): stop title", els["stop-btn"].title, I18N.en.recBarStop);
   for (const [id, el, key] of warnTexts) expect(`switched back (en): ${id} text`, el.textContent, I18N.en[key]);
 
+  finished();
   if (problems.length) {
     console.error("recbar_lang_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);

@@ -25,6 +25,7 @@ function fakeEl() {
   };
 }
 
+const finished = require("../finish_guard.js")();
 async function main() {
   globalThis.document = globalThis.document || { addEventListener() {}, removeEventListener() {} };
   const shared = await import(pathToFileURL(path.join(uiDir, "floatShared.js")).href);
@@ -112,6 +113,7 @@ async function main() {
   if (/\bheight:\s*\d+px/.test(rule(".rec-bar"))) problems.push(".rec-bar: a fixed pixel height is left");
   if (!/--bar-scale:\s*[\d.]+;/.test(css)) problems.push("recbar.css: no default --bar-scale on the root");
 
+  finished();
   if (problems.length) {
     console.error("recbar_scale_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);

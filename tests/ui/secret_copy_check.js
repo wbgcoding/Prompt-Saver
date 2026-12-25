@@ -24,6 +24,7 @@ const copyTextChecked = async (invoke, text, extra = {}) => { sent.push({ text, 
 const secretPrompt = { id: "s", text: "key {?n}", secret: true };
 const plainPrompt = { id: "p", text: "hello", secret: false };
 
+const finished = require("../finish_guard.js")();
 (async () => {
   // libraryCopy.js copyResolved: the filled-placeholder path and the rotation path.
   const library = run(between(read("libraryCopy.js"), "export async function copyResolved", "// A blink says") + "\n;globalThis.go = copyResolved;", {
@@ -82,6 +83,7 @@ const plainPrompt = { id: "p", text: "hello", secret: false };
   await chain.pick(plain); await tick();
   check(writes.at(-1)?.secret === true, "the confidential step is forgotten once it leaves the view");
 
+  finished();
   if (problems.length) {
     console.log(problems.join("\n"));
     console.log(`secret_copy_check: ${problems.length} problem(s)`);

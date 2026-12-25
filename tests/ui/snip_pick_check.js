@@ -17,6 +17,7 @@ function extract(name) {
 }
 
 const problems = [];
+const finished = require("../finish_guard.js")();
 function check(label, got, want) {
   if (JSON.stringify(got) !== JSON.stringify(want)) problems.push(label + ": got " + JSON.stringify(got) + ", want " + JSON.stringify(want));
 }
@@ -56,6 +57,7 @@ try {
 }
 
 function finish() {
+  finished();
   if (problems.length) {
     console.error(problems.join("\n"));
     process.exit(1);

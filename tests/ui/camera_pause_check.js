@@ -39,6 +39,7 @@ function fakeEl() {
   return el;
 }
 
+const finished = require("../finish_guard.js")();
 async function main() {
   globalThis.document = globalThis.document || { addEventListener() {}, removeEventListener() {} };
   const shared = await import(pathToFileURL(path.join(uiDir, "floatShared.js")).href);
@@ -133,6 +134,7 @@ async function main() {
   now += 1000; tick();
   expect("a new take starts at zero", timeEl.textContent, "00:01");
 
+  finished();
   if (problems.length) {
     console.error("camera_pause_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);

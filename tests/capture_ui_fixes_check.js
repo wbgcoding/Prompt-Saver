@@ -232,8 +232,10 @@ cases.push(async () => {
   }
 });
 
+const finished = require("./finish_guard.js")();
 (async () => {
   for (const run of cases) await run();
+  finished();
   if (problems.length) {
     console.error(problems.join("\n"));
     process.exit(1);

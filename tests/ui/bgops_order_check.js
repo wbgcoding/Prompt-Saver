@@ -24,6 +24,7 @@ function fakeEl() {
   };
 }
 
+const finished = require("../finish_guard.js")();
 async function main() {
   const els = {};
   const replies = [];
@@ -47,6 +48,7 @@ async function main() {
   await first;
   if (!els["bg-ops-btn"].classList.contains("hidden")) problems.push("a stale running answer showed the badge again after the job finished");
   if (els["bg-ops-badge"].textContent !== "0") problems.push(`badge count ${els["bg-ops-badge"].textContent}, expected 0`);
+  finished();
   if (problems.length) {
     console.error("bgops_order_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);

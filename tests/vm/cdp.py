@@ -49,6 +49,15 @@ async def call(ws, mid, method, params=None):
             return msg
 
 
+def exception_text(details):
+    # A promise rejected with plain text (a refused Tauri command) carries no description.
+    exc = details.get("exception", {})
+    if exc.get("description"):
+        return exc["description"]
+    text = details.get("text", "")
+    return f"{text} {exc['value']}" if "value" in exc else text
+
+
 async def evaluate(sub, expr):
     t = pick(sub)
     async with websockets.connect(t["webSocketDebuggerUrl"], max_size=None) as ws:
@@ -59,8 +68,7 @@ async def evaluate(sub, expr):
         })
     r = res.get("result", {})
     if "exceptionDetails" in r:
-        d = r["exceptionDetails"]
-        return {"error": d.get("exception", {}).get("description") or d.get("text")}
+        return {"error": exception_text(r["exceptionDetails"])}
     return r.get("result", {}).get("value")
 
 
@@ -74,8 +82,7 @@ async def errors(sub, secs):
                 while True:
                     msg = json.loads(await ws.recv())
                     if msg.get("method") == "Runtime.exceptionThrown":
-                        d = msg["params"]["exceptionDetails"]
-                        out.append(d.get("exception", {}).get("description") or d.get("text"))
+                        out.append(exception_text(msg["params"]["exceptionDetails"]))
                     elif msg.get("method") == "Runtime.consoleAPICalled" and msg["params"]["type"] == "error":
                         out.append(" ".join(str(a.get("value", a.get("description", ""))) for a in msg["params"]["args"]))
         except TimeoutError:
@@ -112,13 +119,15 @@ async def reload(sub, secs, do_reload=True, steps=()):
                     msg = json.loads(await ws.recv())
                     m = msg.get("method")
                     if m == "Runtime.exceptionThrown":
-                        d = msg["params"]["exceptionDetails"]
-                        out.append(d.get("exception", {}).get("description") or d.get("text"))
+                        out.append(exception_text(msg["params"]["exceptionDetails"]))
                     elif m == "Runtime.consoleAPICalled" and msg["params"]["type"] == "error":
                         out.append(" ".join(str(a.get("value", a.get("description", ""))) for a in msg["params"]["args"]))
                     elif msg.get("id", 0) >= 20 and msg.get("id", 0) < 100:
                         r = msg.get("result", {})
-                        val = r.get("exceptionDetails", {}).get("exception", {}).get("description") if "exceptionDetails" in r else r.get("result", {}).get("value")
+                        if "exceptionDetails" in r:
+                            val = f"error: {exception_text(r['exceptionDetails'])}"
+                        else:
+                            val = r.get("result", {}).get("value")
                         out.append(f"step {msg['id'] - 19}: {val}")
                     elif m == "Network.responseReceived":
                         r = msg["params"]["response"]

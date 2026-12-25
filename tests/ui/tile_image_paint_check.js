@@ -75,6 +75,7 @@ function makeSandbox(waiting, promptCount) {
   return { ctx, state, clock };
 }
 
+const finished = require("../finish_guard.js")();
 (async () => {
   try {
     // Rows only: 20 arrivals 2 ms apart (inside one window), then settle.
@@ -94,17 +95,25 @@ function makeSandbox(waiting, promptCount) {
       clock.advance(100);
       check("a replaced tile triggers one refit", state.fits === 1, "ran " + state.fits + " times");
     }
-    // Perf note: one paint with 300 waiting elements and 1,500 prompts.
+    // Lookup by id: one paint reads each prompt id a few times, a scan per waiting element reads
+    // tens of thousands. Counted, not timed, so a loaded machine cannot change the verdict.
     {
-      const { ctx, clock } = makeSandbox(300, 1500);
+      const { ctx, state, clock } = makeSandbox(300, 1500);
+      let reads = 0;
+      for (const p of ctx.prompts) {
+        const id = p.id;
+        Object.defineProperty(p, "id", { get() { reads++; return id; } });
+      }
       ctx.scheduleImagePaint();
-      const t0 = performance.now();
-      clock.queue[0].fn();
-      console.log("info: one paint, 300 waiting x 1500 prompts: " + (performance.now() - t0).toFixed(2) + " ms");
+      clock.advance(100);
+      const limit = 5 * (ctx.prompts.length + state.rows.length);
+      check("the paint replaced every waiting row", state.rows.every((r) => r.replaced), "some rows were not replaced");
+      check("a paint looks prompts up by id", reads <= limit, reads + " id reads, at most " + limit);
     }
   } catch (e) {
     problems.push(String(e && e.stack || e));
   }
+  finished();
   if (problems.length) {
     console.error(problems.join("\n"));
     process.exit(1);

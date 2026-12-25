@@ -45,6 +45,8 @@ const drop = {
 };
 vm.createContext(drop);
 vm.runInContext(src.slice(upStart, upEnd) + "\n});", drop);
+
+const finished = require("../finish_guard.js")();
 drop.handler({ clientX: 300, clientY: 300, screenX: 900, screenY: 900 }).then(() => {
   if (!sent || sent.cmd !== "remove_folder_member" || "x" in sent.args || "y" in sent.args) {
     problems.push("a dragged-out member must leave the drop point to the backend: " + JSON.stringify(sent));
@@ -52,6 +54,7 @@ drop.handler({ clientX: 300, clientY: 300, screenX: 900, screenY: 900 }).then(()
   report();
 });
 function report() {
+finished();
 if (problems.length) {
   console.error("folder_member_menu_check: FAILED\n  " + problems.join("\n  "));
   process.exit(1);

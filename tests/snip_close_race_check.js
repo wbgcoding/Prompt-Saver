@@ -57,6 +57,7 @@ function sandbox() {
 
 const tick = () => new Promise((r) => setImmediate(r));
 
+const finished = require("./finish_guard.js")();
 (async () => {
   // A user close, then a capture during the question, answered Save: the old image is not applied.
   {
@@ -228,6 +229,7 @@ const tick = () => new Promise((r) => setImmediate(r));
       check("racing capture: nothing deleted", sb.calls.del, []);
     }
   }
+  finished();
   if (problems.length) {
     console.error("FAIL\n" + problems.join("\n"));
     process.exit(1);

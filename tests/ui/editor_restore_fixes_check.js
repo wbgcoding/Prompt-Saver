@@ -256,10 +256,12 @@ function checkSearchStale() {
   check(calls[1] === 900, `the new answer covers the rows already loaded (asked for ${calls[1]})`);
 }
 
+const finished = require("../finish_guard.js")();
 (async () => {
   for (const fn of [checkPaste, checkPreviewOrder, checkRestore, checkSaveAsNew, checkLibraryFollows, checkHistoryError, checkDraftFlush, checkSectionsStay, checkRotateFocus, checkViewTicks, checkSearchStale]) {
     try { await fn(); } catch (e) { problems.push(`${fn.name}: ${e.message}`); }
   }
+  finished();
   if (problems.length) {
     console.error("editor_restore_fixes_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);

@@ -11,6 +11,7 @@ const expect = (label, got, want) => {
   if (got !== want) problems.push(`${label}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
 };
 
+const finished = require("./finish_guard.js")();
 async function main() {
   const { fmtStamp, fmtRelativeStamp, fmtBackupParts, fmtAge, fmtMonth } =
     await import(pathToFileURL(path.join(__dirname, "..", "ui", "timeFmt.js")).href);
@@ -67,6 +68,7 @@ async function main() {
   expect("month en", fmtMonth(new Date(2026, 2, 3), "en"), "March 2026");
   expect("month unknown locale falls back", fmtMonth(new Date(2026, 2, 3), "xx-invalid-tag-"), "March 2026");
 
+  finished();
   if (problems.length) {
     console.error(problems.join("\n"));
     process.exit(1);

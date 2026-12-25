@@ -142,6 +142,9 @@ def run_suites_parallel(names, jobs):
 
 
 def main():
+    # A redirected stream follows the Windows code page, which cannot hold the translated texts.
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description="Headless smoke test of the real UI.")
     ap.add_argument("--only", action="append", choices=[name for name, _ in SUITES],
                     help="run only this suite (repeatable); default is every suite")

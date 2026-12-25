@@ -56,6 +56,7 @@ const NOT_LABELS = {
   ],
 };
 
+const finished = require("./finish_guard.js")();
 (async () => {
   const HELP = await loadHelp();
 
@@ -208,6 +209,7 @@ const NOT_LABELS = {
     if (!(art.howTo || []).join(" ").includes(keyName) || !String(art.whatHappens).includes(keyName)) problems.push(`${lang}: the folders article does not name ${keyName}`);
   }
   for (const p of problems) console.log("FAIL:", p);
+  finished();
   console.log(`${quotes} quoted labels checked, ${checked} paths checked, ${problems.length} problem(s)`);
   process.exit(problems.length ? 1 : 0);
 })();

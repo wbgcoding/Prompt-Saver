@@ -24,6 +24,7 @@ const SLOTS = {
 };
 const t = (k) => SLOTS[k] || "K:" + k;
 
+const finished = require("./finish_guard.js")();
 async function main() {
   const mod = await import(pathToFileURL(path.join(__dirname, "..", "ui", "errors.js")).href);
   const { errMessage, errMessageLogged, ERROR_MSG_KEYS } = mod;
@@ -130,6 +131,7 @@ async function main() {
 }
 
 main().then(() => {
+  finished();
   if (problems.length) {
     console.log(`${problems.length} problem(s):`);
     for (const p of problems) console.log(" - " + p);

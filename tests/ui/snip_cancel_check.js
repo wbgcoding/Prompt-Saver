@@ -198,6 +198,7 @@ function pointerChecks() {
   }
 }
 
+const finished = require("../finish_guard.js")();
 (async () => {
   try {
     pointerChecks();
@@ -205,6 +206,7 @@ function pointerChecks() {
   } catch (e) {
     problems.push(String((e && e.stack) || e));
   }
+  finished();
   if (problems.length) {
     console.error(problems.join("\n"));
     process.exit(1);

@@ -32,6 +32,7 @@ const span = (src, from, to) => {
   return src.slice(i, j);
 };
 
+const finished = require("./finish_guard.js")();
 async function main() {
   globalThis.document = globalThis.document || { addEventListener() {}, removeEventListener() {} };
   const shared = await import(pathToFileURL(path.join(uiDir, "floatShared.js")).href);
@@ -406,6 +407,7 @@ async function main() {
 
 main().then(() => {
   if (process.argv.includes("--corpus")) return;
+  finished();
   if (problems.length) {
     console.log(`${problems.length} problem(s):`);
     for (const p of problems) console.log(" - " + p);

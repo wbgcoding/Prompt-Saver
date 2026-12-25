@@ -1003,10 +1003,12 @@ const pending = [];
   const sel = extractBlock("selectOp", "function selectOp(op) {");
   expect("the list row uses the shared selection and still seeks", /selectOverlay\(op\.id\)/.test(sel) && /seek\(op\.startMs\)/.test(sel));
   const stage = src.slice(src.indexOf('$("ve-stage").addEventListener("pointerdown"'), src.indexOf('$("ve-stage").addEventListener("pointermove"'));
-  expect("a press on a crop or overlay box or on the zoom pill is not taken by the stage", stage.indexOf('closest(".ve-rect")') < stage.indexOf("grabOverlayAt") && stage.indexOf('closest("#ve-preview-zoom")') < stage.indexOf("grabOverlayAt"));
-  expect("an active drag or pan still blocks the stage handler first", stage.indexOf("if (VE.drag) return;") < stage.indexOf("grabOverlayAt"));
+  // A missing marker gives -1, which sorts before everything, so the first one has to be there.
+  const inOrder = (first, then) => stage.indexOf(first) >= 0 && stage.indexOf(first) < stage.indexOf(then);
+  expect("a press on a crop or overlay box or on the zoom pill is not taken by the stage", inOrder('closest(".ve-rect")', "grabOverlayAt") && inOrder('closest("#ve-preview-zoom")', "grabOverlayAt"));
+  expect("an active drag or pan still blocks the stage handler first", inOrder("if (VE.drag) return;", "grabOverlayAt"));
   expect("only the primary button picks an overlay", /e\.button === 0\) \{\s*if \(grabOverlayAt\(e\)\) return;/.test(stage));
-  expect("panning at zoom above 1 stays reachable after an empty press", stage.indexOf("grabOverlayAt") < stage.indexOf("VE.previewZoom <= 1") && stage.includes('kind: "pan"'));
+  expect("panning at zoom above 1 stays reachable after an empty press", inOrder("grabOverlayAt", "VE.previewZoom <= 1") && stage.includes('kind: "pan"'));
   const rel = src.slice(src.indexOf('$("ve-stage").addEventListener("pointerup"'), src.indexOf('$("ve-stage").addEventListener("pointercancel"'));
   expect("an empty click deselects only without travel", /Math\.hypot\([^)]*\) < 4\) selectOverlay\(null\)/.test(rel) && /press && VE\.selOv/.test(rel));
   const rects = src.slice(src.indexOf('$("ve-rects").addEventListener("pointerdown"'), src.indexOf('$("ve-rects").addEventListener("pointermove"'));
@@ -1271,7 +1273,9 @@ const pending = [];
   expect("a new load stops the old autosave", stopped === 1 && sb.VE.editStateSize === 0 && sb.VE.editStateMtime === 0, `${stopped}/${sb.VE.editStateSize}/${sb.VE.editStateMtime}`);
 }
 
+const finished = require("./finish_guard.js")();
 cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(() => {
+finished();
 if (problems.length) {
   console.log(`${problems.length} problem(s):`);
   for (const p of problems) console.log(" - " + p);

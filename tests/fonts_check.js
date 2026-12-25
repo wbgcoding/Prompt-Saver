@@ -23,6 +23,7 @@ const OLD_KEYS = {
   comic: "script", impact: "arial",
 };
 
+const finished = require("./finish_guard.js")();
 async function main() {
   const fonts = await import(pathToFileURL(path.join(root, "ui", "fonts.js")).href);
   const keys = Object.keys(fonts.FONTS);
@@ -59,6 +60,7 @@ async function main() {
 }
 
 main().then(() => {
+  finished();
   if (problems.length) {
     console.error(problems.join("\n"));
     console.error(`fonts_check: ${problems.length} problem(s) in ${count} checks`);

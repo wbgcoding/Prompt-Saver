@@ -3,6 +3,7 @@
 const path = require("path");
 const { pathToFileURL } = require("url");
 
+const finished = require("./finish_guard.js")();
 async function main() {
   const { chainVarReport } = await import(pathToFileURL(path.join(__dirname, "..", "ui", "chainvars.js")).href);
 
@@ -95,6 +96,7 @@ async function main() {
       list(ui("promptVars.js"), /export const DYN_VARS = \[([^\]]*)\]/, "DYN_VARS"));
   }
 
+  finished();
   if (problems.length) {
     console.error(`chainvars_check: ${problems.length} problem(s):`);
     for (const p of problems) console.error(" - " + p);

@@ -10,9 +10,7 @@ const check = (label, actual, expected) => {
   if (a !== e) problems.push(`${label}: got ${a}, expected ${e}`);
 };
 
-// A check that never settles empties the event loop and Node would exit 0 in silence.
-let finished = false;
-process.on("exit", (code) => { if (!finished && code === 0) { console.log("FAIL the checks never finished"); process.exitCode = 1; } });
+const finished = require("./finish_guard.js")();
 
 (async () => {
   const fresh = readCopyPrefs({});
@@ -52,7 +50,7 @@ process.on("exit", (code) => { if (!finished && code === 0) { console.log("FAIL 
   check("auto-paste off copies", await copyGate("e", async () => true, custom), "copied");
   check("auto-paste off still throttles a repeat", await copyGate("e", async () => true, custom), "throttled");
 
-  finished = true;
+  finished();
   if (problems.length) { console.error(problems.join("\n")); process.exit(1); }
   console.log("copy_gate_check: ok");
 })();

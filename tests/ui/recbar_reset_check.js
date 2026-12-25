@@ -31,6 +31,7 @@ function fakeEl() {
   };
 }
 
+const finished = require("../finish_guard.js")();
 async function main() {
   globalThis.document = globalThis.document || { addEventListener() {}, removeEventListener() {} };
   const docH = {};
@@ -173,6 +174,7 @@ async function main() {
   els["stop-btn"].disabled = true; // leave nothing running
   sandbox.clearInterval(0);
 
+  finished();
   if (problems.length) {
     console.error("recbar_reset_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);

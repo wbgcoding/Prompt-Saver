@@ -43,6 +43,7 @@ function nestedParens(text) {
   return false;
 }
 
+const finished = require("./finish_guard.js")();
 (async () => {
   const HELP = await loadHelp();
 
@@ -70,6 +71,7 @@ function nestedParens(text) {
         if (nestedParens(s)) hit(lang, art, "nested parentheses", s.length, s);
     }
   }
+  finished();
   for (const h of hits) console.log(h);
   console.log(`${steps} steps and ${prose} prose sentences checked, ${hits.length} hit(s)`);
   process.exit(hits.length ? 1 : 0);

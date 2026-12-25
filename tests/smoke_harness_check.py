@@ -92,6 +92,15 @@ for cores, want in ((1, 1), (4, 1), (7, 1), (8, 2), (12, 3), (28, 3)):
     if got != want:
         problems.append(f"default_jobs({cores}) = {got}, expected {want}")
 
+# The translated labels of a SMOKE_LANGS run must survive a pipe that follows the Windows code page.
+PRINT_JA = ("import sys; sys.path.insert(0, 'tests/ui'); import smoke_test as s; "
+            "s.check_probe_ids = lambda: print('\\u30bf\\u30d6') or 0; s.CHROME_CANDIDATES = []; "
+            "sys.argv = ['smoke_test']; s.main()")
+piped = real_run([sys.executable, "-c", PRINT_JA], cwd=ROOT, capture_output=True,
+                 env=dict(os.environ, PYTHONIOENCODING="cp1252", PYTHONUTF8="0"))
+if "\u30bf\u30d6".encode("utf-8") not in piped.stdout or b"UnicodeEncodeError" in piped.stderr:
+    problems.append("smoke_test.main() cannot print translated text into a cp1252 pipe")
+
 if problems:
     print("smoke harness check: %d problem(s)" % len(problems))
     for p in problems:

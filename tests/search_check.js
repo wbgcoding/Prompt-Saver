@@ -3,6 +3,7 @@
 const path = require("path");
 const { pathToFileURL } = require("url");
 
+const finished = require("./finish_guard.js")();
 async function main() {
   const { parseSearchQuery } = await import(pathToFileURL(path.join(__dirname, "..", "ui", "search.js")).href);
 
@@ -44,6 +45,7 @@ async function main() {
   check("empty value falls through", parseSearchQuery("tag:"),
     { rest: "tag:", conditions: [] });
 
+  finished();
   if (problems.length) {
     console.log(`${problems.length} problem(s):`);
     for (const p of problems) console.log(" - " + p);

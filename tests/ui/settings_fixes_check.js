@@ -316,8 +316,10 @@ later(async () => {
   check(sb.go(null) === "syncStatsLoading", "no answer yet");
 });
 
+const finished = require("../finish_guard.js")();
 Promise.all(pending).then(() => {
   for (const p of problems) console.log("FAIL: " + p);
+  finished();
   console.log(problems.length ? `${problems.length} problem(s)` : "OK");
   process.exit(problems.length ? 1 : 0);
 });

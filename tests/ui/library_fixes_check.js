@@ -344,6 +344,7 @@ async function checkSwitchKeepsFetch() {
   check(!open.length && sandbox.drawn.join() === "2v1", `a switch with nothing under way fetches nothing (${sandbox.drawn})`);
 }
 
+const finished = require("../finish_guard.js")();
 async function main() {
   await checkGridSelectionPruned();
   await checkSwitchKeepsFetch();
@@ -356,6 +357,7 @@ async function main() {
   checkGridPickerEscape();
   await checkViewUndoKeepsTabPlace();
   await checkDupCheckNamesAdded();
+  finished();
   if (problems.length) {
     console.error("library_fixes_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);

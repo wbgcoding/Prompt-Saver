@@ -22,6 +22,7 @@ function mk(tag) {
   return el;
 }
 
+const finished = require("../finish_guard.js")();
 async function main() {
   globalThis.document = { createElement: mk, addEventListener() {}, removeEventListener() {} };
   const shared = await import(pathToFileURL(path.join(__dirname, "..", "..", "ui", "floatShared.js")).href);
@@ -55,6 +56,7 @@ async function main() {
 }
 
 function finish(problems) {
+  finished();
   if (problems.length) {
     console.error("number_field_input_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);

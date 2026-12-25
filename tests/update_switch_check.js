@@ -10,6 +10,7 @@ const { pathToFileURL } = require("url");
 const uiDir = path.join(__dirname, "..", "ui");
 const problems = [];
 
+const finished = require("./finish_guard.js")();
 async function main() {
   const cfg = await import(pathToFileURL(path.join(uiDir, "expertConfig.js")).href);
   if (cfg.EXPERT_SELECTS.updateCheckH) problems.push("EXPERT_SELECTS still offers updateCheckH");
@@ -29,6 +30,7 @@ async function main() {
 }
 
 main().then(() => {
+  finished();
   if (problems.length) {
     console.log(`FAIL (${problems.length})`);
     for (const p of problems) console.log("  - " + p);

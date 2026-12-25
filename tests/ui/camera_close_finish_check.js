@@ -106,6 +106,7 @@ async function boot(backend) {
   return { els, wait, closed: () => closed };
 }
 
+const finished = require("../finish_guard.js")();
 async function main() {
   const problems = [];
   const failing = await boot({ camera_finish_recording: () => { throw new Error("finish failed"); } });
@@ -128,6 +129,7 @@ async function main() {
     if (answer && after) problems.push(`the opening notice stayed after the editor opened ("${after}")`);
     if (!answer && (!after || after === during)) problems.push(`the kept-take notice is missing ("${after}")`);
   }
+  finished();
   if (problems.length) {
     console.error("camera_close_finish_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);
