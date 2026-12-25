@@ -338,6 +338,24 @@ later(async () => {
   check(box.armed === 1, "with tooltips on the same title arms the themed tooltip");
 }
 
+// The maximize button names its action for screen readers and never carries a title.
+later(async () => {
+  const btn = fakeEl("button");
+  let max = false;
+  const box = run(extractBlock(read("windowChrome.js"), "export async function wireWindowControls(").replace("export ", "") + ";globalThis.go = wireWindowControls;", {
+    window: { __TAURI__: { window: { getCurrentWindow: () => ({ isMaximized: async () => max, toggleMaximize: async () => { max = !max; }, onResized: async () => {} }) } } },
+    document: { body: fakeEl("body") }, $: (id) => (id === "win-max" ? btn : null), t: (k) => k,
+  });
+  await box.go();
+  await tick();
+  check(btn.attrs["aria-label"] === "winMaximize" && !btn.title, `the button reads Maximize without a title, got ${btn.attrs["aria-label"]} / ${btn.title}`);
+  btn.dispatch("click", {});
+  await tick(); await tick();
+  check(btn.attrs["aria-label"] === "winRestore" && !btn.title, `a maximized window reads Restore, got ${btn.attrs["aria-label"]} / ${btn.title}`);
+  const i18n = extractBlock(read("windowChrome.js"), "export function applyI18n(");
+  check(!/winMax\.title/.test(i18n) && /winMax\.setAttribute\("aria-label", t\(document\.body\.classList\.contains\("win-maximized"\)/.test(i18n), "a language switch updates the same label");
+});
+
 // A section awaiting a promise that never settles would let node drain its loop and exit 0 unseen.
 let guard;
 const timedOut = new Promise((resolve) => { guard = setTimeout(() => { problems.push("an async check never finished"); resolve(); }, 3000); });

@@ -28,12 +28,12 @@ export function applyI18n() {
     else el.title = t(el.dataset.i18nTitle);
   });
   document.querySelectorAll("[data-i18n-aria]").forEach((el) => { el.setAttribute("aria-label", t(el.dataset.i18nAria)); });
-  // The maximize button's title flips between maximize and restore with the window state.
+  // The maximize button's label flips between maximize and restore with the window state.
   document.querySelectorAll("[data-status-key]").forEach((el) => {
     el.textContent = t(el.dataset.statusKey).replace("{" + el.dataset.statusToken + "}", () => el.dataset.statusValue);
   });
   const winMax = document.getElementById("win-max");
-  if (winMax) winMax.title = t(document.body.classList.contains("win-maximized") ? "winRestore" : "winMaximize");
+  if (winMax) winMax.setAttribute("aria-label", t(document.body.classList.contains("win-maximized") ? "winRestore" : "winMaximize"));
   // Cached video tiles keep their media bar across a language switch; its button labels
   // are not markup, so data-i18n never reaches them. Walk videoCache itself: a tile from
   // an inactive view is cached but detached, so querySelectorAll would miss it.
@@ -278,7 +278,7 @@ export async function wireWindowControls() {
       const max = await win.isMaximized();
       document.body.classList.toggle("win-maximized", max);
       const b = $("win-max");
-      if (b) { b.title = t(max ? "winRestore" : "winMaximize"); delete b.dataset.tip; }
+      if (b) b.setAttribute("aria-label", t(max ? "winRestore" : "winMaximize")); // no title: Windows would show it
     } catch (_) {}
   };
   $("win-min")?.addEventListener("click", () => { win.minimize().catch(() => {}); });

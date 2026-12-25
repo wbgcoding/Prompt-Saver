@@ -33,9 +33,8 @@ SECTION = """\
           out.errors.push('lang switch: manage-tags button reads "' + manageBtn.textContent + '" in ' + lang + ', expected "' + wantTag + '"');
         }
         const winMax = document.getElementById('win-max');
-        const wantMax = document.getElementById('win-max').getAttribute('aria-label');
-        if (document.body.classList.contains('win-maximized') === false && winMax.title !== wantMax) {
-          out.errors.push('lang switch: maximize button title is "' + winMax.title + '" in ' + lang + ', expected "' + wantMax + '"');
+        if (winMax.title || !winMax.getAttribute('aria-label')) {
+          out.errors.push('lang switch: maximize button in ' + lang + ' has title "' + winMax.title + '" and label "' + winMax.getAttribute('aria-label') + '", expected only a label');
         }
         const clearLabels = new Set([...document.querySelectorAll('.clear-btn:not(.hotkey-clear-wrap > .clear-btn)')].map((b) => b.getAttribute('aria-label')));
         if (clearLabels.size !== 1) {
