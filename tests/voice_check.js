@@ -128,6 +128,10 @@ async function main() {
   check("tr: a capital dotted I is a command", tr("İki nokta"), ":");
   check("tr: a sentence starts with a dotted capital I", tr("geldi nokta iyi"), "geldi. İyi");
 
+  check("zh whisper: the literal word needs no space", applyVoiceCommands("字面量句号", { punct: true, lang: "zh", engine: "whisper" }), "句号");
+  check("ja whisper: the literal word needs no space", applyVoiceCommands("文字通り句点", { punct: true, lang: "ja", engine: "whisper" }), "句点");
+  check("zh whisper: a space after the literal word is fine", applyVoiceCommands("字面量 句号。", { punct: true, lang: "zh", engine: "whisper" }), "句号");
+
   // Per-language command-key parity: every language must define the same
   // concepts (punctuation + function words + the literal escape word) as DE --
   // same parity discipline as tests/i18n_check.js, just for this file's own

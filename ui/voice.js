@@ -127,8 +127,8 @@ function applyVoiceCommandsWholePhrase(text, commands, literalWord, lang) {
   const bare = text.replace(EDGE_MARKS, "");
   const key = bare.toLocaleLowerCase(lang);
   if (commands.has(key)) return commands.get(key).value;
-  const lead = literalWord + " ";
-  if (key.startsWith(lead) && commands.has(key.slice(lead.length))) return bare.slice(lead.length);
+  const lead = CJK_LANGS.has(lang) ? literalWord : literalWord + " "; // no spaces between words there
+  if (key.startsWith(lead) && commands.has(key.slice(lead.length).trim())) return bare.slice(lead.length).trim();
   return text;
 }
 
