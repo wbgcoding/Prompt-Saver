@@ -88,6 +88,9 @@ section(() => {
     num.value = "45"; num.h.change();
     await new Promise((r) => setTimeout(r, 20));
     check(kept.ui_values.keepDays === 45 && writes.at(-1) === 45, "a typed number is stored");
+    num.value = "3.5"; num.h.change();
+    await new Promise((r) => setTimeout(r, 20));
+    check(writes.at(-1) === 4 && String(num.value) === "4", "a decimal is stored and shown as a whole number, got " + num.value);
   });
 });
 
