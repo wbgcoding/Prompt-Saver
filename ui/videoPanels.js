@@ -11,7 +11,7 @@ import { loadRecording } from "./videoLoad.js";
 import { markedRange, centeredRect, addOverlay, startAddVideo, renderOverlayEditor } from "./videoOverlays.js";
 import { snapRect } from "./videoPreview.js";
 import { $, MIN_CLIP_MS, SILENT_FORMATS, TIMELINE_ZOOM_STEP, VE, appWin, assignSyncWinButtons, clamp, closeShortcutsModal, even, formatExt, frameMs, invoke, openShortcutsModal, parseTime, setHelpSection, settings, t, toast, withExtension } from "./videoCore.js";
-import { opOf, opsOf, pushOp, pushReplacing, redo, removeOps, replaceOps, undo } from "./videoOps.js";
+import { hasEdits, opOf, opsOf, pushOp, pushReplacing, redo, removeOps, replaceOps, undo } from "./videoOps.js";
 import { fitZoom, keptSegments, loadStrip, renderRegions, scheduleWaves, setZoom, trimBounds } from "./videoTimeline.js";
 import { applyPreviewSpeed, seek, togglePlay } from "./videoPlayback.js";
 import { applyScalePresetKey, currentScalePresetKey, renderEditFields, scaleForPercent, setSpeed, setTrim } from "./videoEditPanel.js";
@@ -37,7 +37,7 @@ $("ve-ffmpeg-get").addEventListener("click", async (e) => {
   $("ve-still").disabled = false;
   toast(t("ffmpegDownloadDone"));
   // Reloading would erase edits made while the download was running.
-  if (VE.ops.length && VE.dirty) { loadStrip(); scheduleWaves(); } else await reloadCurrentSource();
+  if (VE.dirty && hasEdits()) { loadStrip(); scheduleWaves(); } else await reloadCurrentSource();
 });
 
 export function showPanel(id) {

@@ -7,7 +7,7 @@ import { stopEditStateAutosave, saveEditStateNow } from "./videoLoad.js";
 import { ovCtxPop, closeOvCtxPop, addVideoPop, closeAddVideoPop, renderOverlayList, renderOverlayEditor } from "./videoOverlays.js";
 import { setPreviewZoom, resetPreviewZoom, nudgeSelectedOverlay, renderRects } from "./videoPreview.js";
 import { $, TIMELINE_ZOOM_STEP, VE, appWin, closeColorPop, closeShortcutsModal, colorPop, frameMs, helpNavKey, invoke, openShortcutsModal, t } from "./videoCore.js";
-import { deleteOp, editDragActive, opOf, redo, undo, updateNudgeHint } from "./videoOps.js";
+import { deleteOp, editDragActive, hasEdits, opOf, redo, undo, updateNudgeHint } from "./videoOps.js";
 import { renderRegions, setZoom } from "./videoTimeline.js";
 import { seek, togglePlay } from "./videoPlayback.js";
 import { nudgeTrim, setTrim } from "./videoEditPanel.js";
@@ -67,7 +67,7 @@ async function closeWindowAsked(quit) {
     // survives this window closing), cancel it and close, or stay put. "Keep running" is the
     // default (Enter). With the edit state not kept, edits made after the export started would be
     // lost on close, so that is said too.
-    const unsaved = VE.dirty && !VE.editStateKeepOn ? ` ${t("veCloseUnsaved")}` : "";
+    const unsaved = VE.dirty && hasEdits() && !VE.editStateKeepOn ? ` ${t("veCloseUnsaved")}` : "";
     const choice = await confirmDialog({
       title: t("veCloseTitle"),
       message: t("veCloseExporting") + unsaved,
@@ -78,7 +78,7 @@ async function closeWindowAsked(quit) {
     });
     if (choice === false) { keepOpen(); return; }
     if (choice === "alt") requestExportCancel();
-  } else if (VE.ops.length && VE.dirty) {
+  } else if (VE.dirty && hasEdits()) {
     await bringForward();
     const choice = await askUnsavedEdits();
     if (choice === "stay") { keepOpen(); return; }

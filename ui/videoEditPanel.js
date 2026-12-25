@@ -168,6 +168,7 @@ export function applyDefaultScale(key) {
   const pristine = !VE.dirty && !VE.ops.length;
   applyScalePresetKey(key);
   if (!pristine) return;
+  VE.baseOps = [...VE.ops];
   VE.floor = VE.ops.length;
   VE.redo = [];
   VE.dirty = false;

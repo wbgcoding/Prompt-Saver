@@ -55,6 +55,8 @@ function makeSandbox(extra) {
       extractBlock("isLosslessCopy", "function isLosslessCopy() {"),
       extractBlock("pushOp", "function pushOp(op, opts) {"),
       extractBlock("pushReplacing", "function pushReplacing(match, op, opts) {"),
+      extractLine("editsKey", "const editsKey = (ops) => JSON.stringify(ops.filter((o) => o.tool !== \"removal\"), (k, v) => (k.startsWith(\"_\") ? undefined : v));"),
+      extractLine("hasEdits", "const hasEdits = () => editsKey(VE.ops) !== editsKey(VE.baseOps);"),
       extractLine("liveOverlay", "const liveOverlay = (op) => VE.ops.find((o) => o.id === op.id) || op;"),
       extractBlock("commitOverlay", "function commitOverlay(op, changes) {"),
       extractBlock("capPrevChain", "function capPrevChain(op, max) {"),
@@ -97,6 +99,7 @@ function baseState(ops) {
   return {
     dur: 20000,
     ops,
+    baseOps: [],
     probe: { stream_copy_safe: true },
     audio: { sys: { mute: false, vol: 100 }, mic: { mute: false, vol: 100 } },
   };
@@ -313,7 +316,7 @@ async function closeAskChecks() {
   expect("source switch: asks through askUnsavedEdits", loadHandler.includes("await askUnsavedEdits()") && !loadHandler.includes("confirmDialog"), "");
   expect("source switch: Save stores the draft first", /choice === "save"[\s\S]{0,160}saveEditStateNow\(\)/.test(loadHandler), "");
   const onDone = src.slice(src.indexOf('$("ve-ffmpeg-get").addEventListener'), src.indexOf("export function showPanel"));
-  expect("ffmpeg download: keeps unexported edits", /if \(VE\.ops\.length && VE\.dirty\) \{ loadStrip\(\); scheduleWaves\(\); \} else await reloadCurrentSource\(\);/.test(onDone), onDone);
+  expect("ffmpeg download: keeps unexported edits", /if \(VE\.dirty && hasEdits\(\)\) \{ loadStrip\(\); scheduleWaves\(\); \} else await reloadCurrentSource\(\);/.test(onDone), onDone);
   // A second request while the question is open is ignored (Alt+F4 pressed twice).
   const stub = winStub();
   let asked = 0;
@@ -1318,6 +1321,8 @@ async function lateKeepCheck() {
     invoke: async (cmd, args) => { calls.push([cmd, args]); return cmd === "stat_file" ? [5, 6] : null; },
   });
   vm.runInContext([
+    extractLine("editsKey", "const editsKey = (ops) => JSON.stringify(ops.filter((o) => o.tool !== \"removal\"), (k, v) => (k.startsWith(\"_\") ? undefined : v));"),
+    extractLine("hasEdits", "const hasEdits = () => editsKey(VE.ops) !== editsKey(VE.baseOps);"),
     "async " + extractBlock("checkEditState", "function checkEditState(path, myGen) {"),
     extractBlock("saveEditStateNow", "async function saveEditStateNow() {"),
   ].join("\n"), sb);
@@ -1329,7 +1334,39 @@ async function lateKeepCheck() {
   expect("keep switched on after the load still saves the draft", !!save && save[1].size === 5 && save[1].mtime === 6, calls.map(([cmd]) => cmd).join());
 }
 
-cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(() => {
+// "Unsaved changes" means a difference from the loaded state: a remembered default scale, or an
+// overlay added and deleted again, leaves nothing to ask about and nothing worth a draft.
+async function noRealEditCheck() {
+  const overlay = { tool: "overlay", kind: "rect", id: "R", startMs: 0, endMs: 900 };
+  const cases = [
+    { name: "one change undone over a default scale", key: "50", edit: ["pushReplacing((o) => o.tool === 'trim', { tool: 'trim', startMs: 0, endMs: 900 })", "undo()"] },
+    { name: "an overlay added and deleted", key: "", edit: [`pushOp(${JSON.stringify(overlay)})`, "removeOps((o) => o.id === 'R')"] },
+    { name: "the default scale chosen again", key: "50", edit: ["setScaleOp(640, 360)", "setScaleOp(960, 540)"] },
+    { name: "a change over a default scale", key: "50", edit: ["setScaleOp(640, 360)"], asks: true },
+  ];
+  for (const c of cases) {
+    const calls = [];
+    let asked = 0;
+    const sb = makeSandbox({
+      t: (k) => k, $: () => ({ disabled: false }), confirmDialog: async () => { asked += 1; return false; },
+      invoke: async (cmd) => { calls.push(cmd); }, stopEditStateAutosave: () => {}, appWin: winStub().win, showPanel: () => {},
+    });
+    sb.VE = Object.assign(baseState([]), { w: 1920, h: 1080, floor: 0, redo: [], undoMax: 50, dirty: false, editStateKeepOn: true, editStateSize: 5, editStateMtime: 6, src: "a.mp4" });
+    sb.afterOpsChanged = () => { sb.VE.dirty = true; };
+    vm.runInContext(extractBlock("applyDefaultScale", "function applyDefaultScale(key) {"), sb);
+    vm.runInContext(extractBlock("saveEditStateNow", "async function saveEditStateNow() {"), sb);
+    vm.runInContext(`applyDefaultScale("${c.key}")`, sb);
+    for (const step of c.edit) vm.runInContext(step, sb);
+    await vm.runInContext("saveEditStateNow()", sb);
+    const wrote = calls.join();
+    await vm.runInContext("closeWindow()", sb);
+    const detail = `asked=${asked} autosave=${wrote}`;
+    expect(`close: ${c.name} ${c.asks ? "asks" : "asks nothing"}`, asked === (c.asks ? 1 : 0), detail);
+    expect(`autosave: ${c.name} ${c.asks ? "keeps a draft" : "drops the draft"}`, wrote === (c.asks ? "save_edit_state" : "discard_edit_state"), detail);
+  }
+}
+
+cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(() => {
 if (problems.length) {
   console.log(`${problems.length} problem(s):`);
   for (const p of problems) console.log(" - " + p);

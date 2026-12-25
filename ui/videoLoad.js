@@ -3,7 +3,7 @@
 import { confirmDialog } from "./dialog.js";
 import { noteFfmpeg } from "./videoExport.js";
 import { $, convertFileSrc, fmtTime, invoke, t, textsReady, toast, TXT_READY, VE, videoEl } from "./videoCore.js";
-import { afterOpsChanged } from "./videoOps.js";
+import { afterOpsChanged, hasEdits } from "./videoOps.js";
 import { fitZoom, layoutTrack, loadStrip, scheduleWaves, setZoom } from "./videoTimeline.js";
 import { applyDefaultScale } from "./videoEditPanel.js";
 import { updateAudioLabels } from "./videoPanels.js";
@@ -37,8 +37,8 @@ export async function saveEditStateNow() {
   // just discarded on purpose or is already current, and re-saving would offer
   // exported work back on the next open.
   if (!VE.editStateKeepOn || !VE.src || !VE.editStateSize || !VE.dirty) return;
-  if (!VE.ops.length) {
-    // Every edit was undone: an earlier tick's row would offer them again on the next open.
+  if (!hasEdits()) {
+    // Back at the loaded state: an earlier tick's row would offer edits again on the next open.
     await invoke("discard_edit_state", { kind: "video", target: VE.src }).catch(() => {});
     return;
   }

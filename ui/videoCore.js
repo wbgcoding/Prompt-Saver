@@ -132,6 +132,7 @@ export const VE = {
   stripCount: 0,
   stripAsked: null,     // the filmstrip run still going
   peaks: { 0: null, 1: null },
+  baseOps: [],          // the ops a freshly loaded source starts with
   exporting: false,
   dirty: false,         // ops changed since the last successful export
   rev: 0,               // counts every ops change; an export compares it with its start value

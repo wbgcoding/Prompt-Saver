@@ -6,7 +6,7 @@ import { stopEditStateAutosave, armEditStateAutosave, saveEditStateNow, loadReco
 import { addAlignedCameraOverlay } from "./videoOverlays.js";
 import { clampPan, applyPreviewTransform, renderRects, clearLiveOverlays } from "./videoPreview.js";
 import { $, EXPORT_PROGRESS_EVENT, HEX_RE, VE, applyTheme, assignSettings, invoke, listen, loadTexts, settings, videoEl } from "./videoCore.js";
-import { opOf, updateNudgeHint } from "./videoOps.js";
+import { hasEdits, opOf, updateNudgeHint } from "./videoOps.js";
 import { drawWave, layoutTrack, waveColors } from "./videoTimeline.js";
 import { applyDefaultScale } from "./videoEditPanel.js";
 import { showPanel, syncAudioButtons, veOriginalToggle } from "./videoPanels.js";
@@ -20,6 +20,7 @@ export function resetForNewSource() {
   // does nothing).
   dismissConfirm();
   VE.ops = [];
+  VE.baseOps = [];
   VE.redo = [];
   VE.floor = 0;
   VE.sel = null;
@@ -105,7 +106,7 @@ listen("video-editor-load", async (e) => {
   }
   // Switching source ("Edit video" on another tile while this window is open) must not silently
   // discard unsaved edits: it guards the same case closeWindow() does, with its exact confirm.
-  if (VE.ops.length && VE.dirty) {
+  if (VE.dirty && hasEdits()) {
     ack("asking");
     const askedSrc = VE.src;
     const choice = await askUnsavedEdits();
@@ -117,8 +118,8 @@ listen("video-editor-load", async (e) => {
     // A second request queued behind the first confirm: once the first was accepted the old
     // edits are gone and another source is loaded, so there is nothing left to discard or save.
     if (choice === "save") {
-      if (VE.src === askedSrc && VE.ops.length && VE.dirty) await saveEditStateNow();
-    } else if (VE.src === askedSrc && VE.ops.length && VE.dirty) {
+      if (VE.src === askedSrc && VE.dirty && hasEdits()) await saveEditStateNow();
+    } else if (VE.src === askedSrc && VE.dirty && hasEdits()) {
       // Thrown away on purpose: stop the autosave for the old source and forget what an
       // earlier tick stored, or reopening that recording would offer the work back.
       stopEditStateAutosave();
