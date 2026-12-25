@@ -320,6 +320,35 @@ section(() => {
   });
 });
 
+// A later check that finds nothing withdraws the earlier offer: no stale install dialog.
+section(() => {
+  const src = read("about.js");
+  const i = src.indexOf("updateBtn.addEventListener(\"click\", async () => {");
+  check(i > 0, "the check handler exists");
+  const handler = src.slice(i, src.indexOf("updateModal.install.addEventListener", i));
+  later(async () => {
+    const go = async (available, modalOpen) => {
+      let fn;
+      const seen = { closed: 0 };
+      const classes = { add() {}, remove() {}, toggle() {} };
+      const ctx = {
+        updateBtn: { addEventListener: (_e, f) => { fn = f; }, classList: classes, setAttribute() {}, removeAttribute() {} },
+        invoke: async () => ({ available, version: "9.9.9" }), setTimeout: (f) => f(),
+        $: () => ({ classList: classes }), setStatusText() {}, offerUpdate() {},
+        updateVersion: { classList: classes, dataset: {} }, appVersion: "1", LANG: "en", t: (k) => k,
+        updateModal: { skip: { classList: { contains: () => false } }, root: { classList: { contains: () => !modalOpen } } },
+        closeUpdateModal: () => { seen.closed++; },
+      };
+      const sb = run("let checking = false, installing = false, updateInfo = { available: true, version: \"9.9.9\" };\n" + handler + "\nglobalThis.info = () => updateInfo;", ctx);
+      await fn();
+      return { ...seen, info: sb.info() };
+    };
+    const gone = await go(false, true);
+    check(gone.info === null, "a check without an update drops the earlier offer");
+    check(gone.closed === 1, "and closes the dialog still showing it");
+  });
+});
+
 // 85. An unreadable pill video still sizes the pill, like a broken image does; a decode
 // error after the size is known keeps that size.
 section(() => {
