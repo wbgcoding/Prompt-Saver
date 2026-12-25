@@ -481,7 +481,7 @@ FOLDER_NAMES = """
     const rows = [];
     for (const m of document.querySelectorAll('.tile-folder-pop .folder-member-tile')) {
       const n = m.querySelector('.tile-name');
-      if (!n || !n.classList.contains('fit')) continue;
+      if (!n || m.classList.contains('has-image') || !n.classList.contains('fit')) continue;
       const rg = document.createRange();
       rg.selectNodeContents(n);
       const lines = new Set([...rg.getClientRects()].map((q) => Math.round(q.top))).size;

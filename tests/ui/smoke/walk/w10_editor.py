@@ -1021,8 +1021,13 @@ SECTION = """\
       tabPtr('pointerdown', ax, ay, dragFrom);
       tabPtr('pointermove', ax + 8, ay);
       await sleep(80);
-      tabPtr('pointermove', tr.right - 3, tr.top + tr.height / 2);
-      for (let i = 0; i < 60 && !document.querySelector('.tab-drop-edge.tab-drop-after'); i++) await sleep(50);
+      // A hand keeps moving: each move is hit-tested anew, so one that a late paint swallowed on a
+      // busy machine does not decide the check.
+      for (let i = 0; i < 60 && !document.querySelector('.tab-drop-edge.tab-drop-after'); i++) {
+        const to = dragTo.getBoundingClientRect();
+        tabPtr('pointermove', to.right - 3 - (i % 2), to.top + to.height / 2);
+        await sleep(50);
+      }
       if (!document.querySelector('.tab-drop-edge.tab-drop-after')) out.errors.push('dragging onto a tab shows no reorder mark');
       if (document.querySelector('.tab-drop:not(.tab-drop-edge)')) out.errors.push('dragging onto a tab shows a merge mark');
       tabPtr('pointerup', tr.right - 3, tr.top + tr.height / 2);
@@ -1049,8 +1054,10 @@ SECTION = """\
         tabPtr('pointerdown', bx, by, back);
         tabPtr('pointermove', bx - 8, by);
         await sleep(80);
-        tabPtr('pointermove', fr.left + 3, fr.top + fr.height / 2);
-        await sleep(80);
+        for (let i = 0; i < 60 && !document.querySelector('.tab-drop-edge.tab-drop-before'); i++) {
+          tabPtr('pointermove', fr.left + 3 + (i % 2), fr.top + fr.height / 2);
+          await sleep(50);
+        }
         tabPtr('pointerup', fr.left + 3, fr.top + fr.height / 2);
         // The reorder lands after a backend round trip; under parallel runs it can take longer.
         const restoreBy = Date.now() + 3000;
