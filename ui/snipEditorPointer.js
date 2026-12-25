@@ -116,6 +116,7 @@ export function initSnipPointer(ctx) {
     if (SE.active && !SE.drag) {
       if (SE.tool === "crop" && SE.cropRect) ctx.snipEditDrawCropOverlayLive();
       else if (SE.selOp) ctx.snipEditDrawShapeSelectionLive();
+      else if (SE.tool === "text") ctx.snipEditShowTextSelection();
     }
   }
   // Zooms while the picture point under (clientX, clientY) stays where it is.
@@ -354,8 +355,10 @@ export function initSnipPointer(ctx) {
   snipEditWrap.addEventListener("wheel", (e) => {
     if (!SE.active) return;
     e.preventDefault();
+    const delta = e.deltaY || e.deltaX; // Shift+wheel and sideways swipes report only deltaX
+    if (!delta) return;
     const step = snipZoomStepFactor;
-    snipEditZoomAt(SE.zoom * (e.deltaY < 0 ? step : 1 / step), e.clientX, e.clientY);
+    snipEditZoomAt(SE.zoom * (delta < 0 ? step : 1 / step), e.clientX, e.clientY);
   }, { passive: false });
   // The pan room depends on the view size, so a resized window recomputes it.
   window.addEventListener("resize", () => { if (SE.active) snipEditSetZoom(SE.zoom); });

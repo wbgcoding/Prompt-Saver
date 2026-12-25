@@ -102,8 +102,8 @@ export function initSnipHistory(ctx) {
     return SE.perTool[tool];
   }
   function snipEditGetPixelColor(pt) {
-    const x = snipEditClamp(Math.round(pt.x), 0, SE.w - 1);
-    const y = snipEditClamp(Math.round(pt.y), 0, SE.h - 1);
+    const x = snipEditClamp(Math.floor(pt.x), 0, SE.w - 1);
+    const y = snipEditClamp(Math.floor(pt.y), 0, SE.h - 1);
     // The crop dim sits on this canvas; the picked colour is the pixel's, not the dimmed one.
     snipEditRedrawBase(true);
     const d = snipEditBaseCtx.getImageData(x, y, 1, 1).data;

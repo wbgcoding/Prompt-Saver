@@ -143,7 +143,7 @@ export function initSnipCrop(ctx) {
     // is dragged so what would come back stays visible.
     snipEditDrawCropDim(snipEditLiveCtx, r, SE.drag ? 0.55 : 0.85);
     snipEditShowHandles(snipEditCropHandlePoints(r), r, true);
-    ctx.snipEditDrawGuides();
+    if (SE.drag) ctx.snipEditDrawGuides(); // the last snap stays stored after release
   }
   // While the crop tool is active SE.cropRect is the editable copy of the crop op; whatever
   // changes SE.ops behind its back (undo, redo, a resize) must pull it back in line, or the
@@ -256,6 +256,7 @@ export function initSnipCrop(ctx) {
   // Esc while the crop tool is active discards only the crop, not the whole editor.
   function snipEditCropDiscard() {
     SE.drag = null;
+    ctx.snipEditHideMeasure(); // the release of a cancelled drag no longer does it
     SE.cropRect = snipEditFullCropRect();
     // Removed like a dragged-out crop: undoable, and the floor shifts by its own delta.
     const existing = SE.ops.find((o) => o.tool === "crop");
@@ -400,7 +401,11 @@ export function initSnipCrop(ctx) {
     if (dup.rect) {
       dup.rect = { ...dup.rect, x: ctx.snipEditClamp(dup.rect.x + offset, 0, SE.w - dup.rect.w), y: ctx.snipEditClamp(dup.rect.y + offset, 0, SE.h - dup.rect.h) };
     } else if (dup.points) {
-      dup.points = dup.points.map((p) => ({ x: ctx.snipEditClamp(p.x + offset, 0, SE.w), y: ctx.snipEditClamp(p.y + offset, 0, SE.h) }));
+      // One shift for both ends: clamping each on its own bends or shortens a line at the border.
+      const b = snipEditShapeBounds(dup);
+      const dx = ctx.snipEditClamp(b.x + offset, 0, SE.w - b.w) - b.x;
+      const dy = ctx.snipEditClamp(b.y + offset, 0, SE.h - b.h) - b.y;
+      dup.points = dup.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
     } else if (dup.point) {
       dup.point = { x: ctx.snipEditClamp(dup.point.x + offset, 0, SE.w), y: ctx.snipEditClamp(dup.point.y + offset, 0, SE.h) };
     }

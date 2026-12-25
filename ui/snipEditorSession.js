@@ -83,6 +83,7 @@ export function initSnipSession(ctx) {
       SE.eyedropArm = null;
       snipOriginalToggle.reset();
       SE.drag = null;
+      ctx.snipEditHideMeasure(); // a new capture can replace a session in mid-drag
       ctx.closeSnipEditContext();
       SE.onClose = onClose;
       SE.onCancel = onCancel;
@@ -123,6 +124,7 @@ export function initSnipSession(ctx) {
     ctx.snipLiveCopyFailed = false;
     snipEdit.classList.add("hidden");
     SE.drag = null;
+    ctx.snipEditHideMeasure();
     SE.panState = null;
     SE.spaceDown = false;
     SE.eyedropArm = null;
@@ -170,12 +172,11 @@ export function initSnipSession(ctx) {
     const crop = SE.ops.find((o) => o.tool === "crop");
     let sx = 0, sy = 0, sw = SE.w, sh = SE.h;
     if (crop) {
-      sx = ctx.snipEditClamp(Math.round(crop.rect.x), 0, SE.w);
-      sy = ctx.snipEditClamp(Math.round(crop.rect.y), 0, SE.h);
-      sw = Math.min(SE.w - sx, Math.round(crop.rect.w));
-      sh = Math.min(SE.h - sy, Math.round(crop.rect.h));
+      sx = ctx.snipEditClamp(Math.round(crop.rect.x), 0, SE.w - 1);
+      sy = ctx.snipEditClamp(Math.round(crop.rect.y), 0, SE.h - 1);
+      sw = ctx.snipEditClamp(Math.round(crop.rect.w), 1, SE.w - sx);
+      sh = ctx.snipEditClamp(Math.round(crop.rect.h), 1, SE.h - sy);
     }
-    if (sw < 8 || sh < 8) { sx = 0; sy = 0; sw = SE.w; sh = SE.h; }
     // The whole image: the base canvas itself is the export. Both encoders take their snapshot of
     // it when called, so it needs no copy of its own (a copy of a 4K image costs several ms of the
     // main thread).

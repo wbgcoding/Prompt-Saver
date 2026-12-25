@@ -102,7 +102,9 @@ $("ve-stage").addEventListener("wheel", (e) => {
   // the difference, converted via the new live scale. panPx is a CSS translate applied after the
   // scale, so it moves the picture in already-scaled screen pixels.
   const before = toSource(e.clientX, e.clientY);
-  setPreviewZoom(VE.previewZoom * (e.deltaY < 0 ? VE.zoomStepFactor : 1 / VE.zoomStepFactor));
+  const delta = e.deltaY || e.deltaX; // Shift+wheel and sideways swipes report only deltaX
+  if (!delta) return;
+  setPreviewZoom(VE.previewZoom * (delta < 0 ? VE.zoomStepFactor : 1 / VE.zoomStepFactor));
   const after = toSource(e.clientX, e.clientY);
   const scale = videoBox().scale;
   VE.panPx = clampPan({

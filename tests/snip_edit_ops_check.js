@@ -33,6 +33,7 @@ function sandbox() {
     snipEditPushOp(op) { sb.SE.ops.push(op); },
     snipEditDeselectShape() {},
     snipEditUpdateUndoRedoButtons() {}, snipEditClearLive() {}, snipEditRedrawBase() {},
+    measureHidden: 0, snipEditHideMeasure() { sb.measureHidden++; },
     snipEditFit() {}, snipEditDrawCropOverlayLive() {}, snipEditFullCropRect: () => ({ x: 0, y: 0, w: 10, h: 10 }),
     snipEditSetTool(id) { sb.tools.push(id); },
     snipEditToolList: () => [{ id: "rect", key: "r" }],
@@ -282,6 +283,123 @@ function sandbox() {
   sb.SE.ops = [{ tool: "crop", rect: { x: 0, y: 0, w: 100, h: 60 } }];
   calls.length = 0;
   check("a crop that covers the whole image is still bare-drawn from the base", sb.snipEditExportCanvas(false).tag, undefined);
+}
+// A duplicate at the border moves as a whole: a line or arrow keeps its length and direction.
+{
+  const sb = sandbox();
+  sb.SE.w = 1000; sb.SE.h = 600;
+  sb.SNIP_DUP_OFFSET_PX = 16;
+  sb.snipEditClamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  vm.runInContext(extractBlock("function snipEditShapeBounds(op) {"), sb);
+  vm.runInContext(extractBlock("function snipEditDuplicateOp(op) {"), sb);
+  const dup = (points) => { sb.snipEditDuplicateOp({ tool: "arrow", points }); return sb.SE.ops.pop().points; };
+  check("duplicate at the right edge", dup([{ x: 900, y: 500 }, { x: 1000, y: 500 }]), [{ x: 900, y: 516 }, { x: 1000, y: 516 }]);
+  check("duplicate in the bottom right corner", dup([{ x: 990, y: 590 }, { x: 1000, y: 600 }]), [{ x: 990, y: 590 }, { x: 1000, y: 600 }]);
+  check("duplicate of a line drawn backwards", dup([{ x: 1000, y: 100 }, { x: 950, y: 130 }]), [{ x: 1000, y: 116 }, { x: 950, y: 146 }]);
+  check("duplicate with room to spare", dup([{ x: 10, y: 20 }, { x: 40, y: 60 }]), [{ x: 26, y: 36 }, { x: 56, y: 76 }]);
+}
+// A snap guide belongs to a running drag only, never to the crop box at rest.
+{
+  const sb = sandbox();
+  let guides = 0;
+  sb.snipEditDrawGuides = () => { guides++; };
+  sb.snipEditDrawCropDim = () => {};
+  sb.snipEditLiveCtx = {};
+  sb.snipEditShowHandles = () => {};
+  sb.snipEditCropHandlePoints = () => [];
+  vm.runInContext(extractBlock("function snipEditDrawCropOverlayLive() {"), sb);
+  sb.SE.cropRect = { x: 1, y: 1, w: 5, h: 5 };
+  sb.SE.drag = { kind: "crop-resize" };
+  sb.snipEditDrawCropOverlayLive();
+  check("guides are drawn while the crop is dragged", guides, 1);
+  sb.SE.drag = null;
+  sb.snipEditDrawCropOverlayLive();
+  check("no guide on the crop box at rest", guides, 1);
+}
+// The eyedropper reads the pixel under the pointer, also in its right or lower half.
+{
+  const sb = sandbox();
+  sb.SE.w = 2; sb.SE.h = 2;
+  sb.snipEditClamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  sb.snipEditBaseCtx = { getImageData: (x, y) => ({ data: [x === 0 ? 255 : 0, y === 0 ? 0 : 255, x === 0 ? 0 : 255, 255] }) };
+  vm.runInContext(extractBlock("function snipEditGetPixelColor(pt) {"), sb);
+  check("right half of the first pixel", sb.snipEditGetPixelColor({ x: 0.7, y: 0 }), "#ff0000");
+  check("lower half of the first pixel", sb.snipEditGetPixelColor({ x: 0, y: 0.7 }), "#ff0000");
+  check("a point past the edge takes the last pixel", sb.snipEditGetPixelColor({ x: 2.4, y: 2.4 }), "#00ffff");
+}
+// Shift+wheel and a sideways swipe report only deltaX; the zoom follows that direction.
+{
+  const sb = sandbox();
+  const zooms = [];
+  sb.SE.active = true; sb.SE.zoom = 1;
+  sb.snipZoomStepFactor = 2;
+  sb.snipEditZoomAt = (z) => zooms.push(z);
+  const marker = 'snipEditWrap.addEventListener("wheel", (e) => {';
+  const block = extractBlock(marker);
+  const onWheel = vm.runInContext(`(${block.slice(block.indexOf("(e) =>"))})`, sb);
+  const wheel = (deltaX, deltaY) => onWheel({ deltaX, deltaY, clientX: 0, clientY: 0, preventDefault() {} });
+  wheel(-100, 0);
+  wheel(100, 0);
+  wheel(0, -100);
+  wheel(0, 0);
+  check("wheel zoom follows either axis", zooms, [2, 0.5, 2]);
+  const fs = require("fs"), dir = require("path").join(__dirname, "..", "ui");
+  const oneAxis = fs.readdirSync(dir).filter((f) => f.endsWith(".js") && /\bdeltaY\s*[<>]\s*0\s*\?/.test(fs.readFileSync(require("path").join(dir, f), "utf8")));
+  check("no wheel step decides its direction from deltaY alone", oneAxis, []);
+}
+// Escape or closing ends a drag, so the later release no longer hides the size readout.
+{
+  const sb = sandbox();
+  sb.SE.tool = "crop"; sb.SE.drag = { kind: "crop-resize" }; sb.SE.cropRect = { x: 0, y: 0, w: 5, h: 5 };
+  sb.snipEditCropDiscard();
+  check("a discarded crop drag hides the readout", sb.measureHidden, 1);
+}
+{
+  const sb = sandbox();
+  Object.assign(sb, {
+    snipEditCancelLiveCopy() {}, snipOriginalToggle: { reset() {} }, snipEditCancelTextInput() {},
+    closeSnipCtxPop() {}, closeSnipEditContext() {}, closeSnipSavePop() {}, closeSnipColorPop() {},
+    snipEditBaseCv: {}, snipEditLiveCv: {}, snipEditReleaseMarkerLayer() {}, snipEditSyncDirty() {},
+  });
+  sb.snipEdit = { classList: { add() {} } };
+  sb.snipEditWrap = { style: {}, classList: { remove() {} } };
+  vm.runInContext(extractBlock("function snipEditClose() {"), sb);
+  sb.SE.drag = { kind: "rect" };
+  sb.snipEditClose();
+  check("closing the editor hides the readout", sb.measureHidden, 1);
+}
+// The dashed text frame is sized in screen pixels, so a zoom has to draw it again.
+{
+  const sb = sandbox();
+  const drawn = [];
+  Object.assign(sb, {
+    snipZoomMax: 8, snipEditScale: () => sb.SE.zoom, snipEditClamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v)),
+    snipEditStage: { classList: { toggle() {} }, style: {} }, snipEditMoveTextInput() {},
+    snipEditShowTextSelection() { drawn.push(sb.SE.zoom); },
+  });
+  sb.snipEditWrap = { clientWidth: 100, clientHeight: 100 };
+  sb.$ = () => ({});
+  vm.runInContext(extractBlock("function snipEditSetZoom(z) {"), sb);
+  sb.SE.active = true; sb.SE.tool = "text"; sb.SE.w = 10; sb.SE.h = 10;
+  sb.snipEditSetZoom(8);
+  check("the text frame is drawn at the new zoom", drawn, [8]);
+}
+// A crop shrunk to a few pixels (nudge, resize) still exports that part, never the whole image.
+{
+  const size = (rect) => {
+    const sb = sandbox();
+    sb.SE.ops = [{ tool: "crop", rect }];
+    sb.SE.w = 400; sb.SE.h = 300; sb.SE.tool = "rect";
+    sb.snipEditClamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    sb.snipOriginalToggle = { reset() {} };
+    sb.snipEditBaseCv = { width: 400, height: 300 };
+    sb.document = { createElement: () => ({ getContext: () => ({ drawImage() {} }) }) };
+    const out = sb.snipEditExportCanvas(false);
+    return [out.width, out.height];
+  };
+  check("a flat crop stays flat", size({ x: 10, y: 10, w: 200, h: 6 }), [200, 6]);
+  check("a narrow crop stays narrow", size({ x: 10, y: 10, w: 4, h: 100 }), [4, 100]);
+  check("a crop rounded to nothing keeps one pixel", size({ x: 400, y: 300, w: 0.2, h: 0.2 }), [1, 1]);
 }
 const asyncChecks = [];
 // Close with a picture the caller just exported: it is reused while nothing changed, and a change
