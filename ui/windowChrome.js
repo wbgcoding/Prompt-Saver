@@ -469,7 +469,9 @@ export function wireLightbox() {
     // scaled back up. The pan is a CSS translate applied AFTER the scale, so it moves the
     // media in already-scaled screen pixels, not the pre-scale ones lbToLocal reads.
     const before = lbToLocal(e.clientX, e.clientY);
-    lbScale = Math.min(8, Math.max(1, lbScale * (e.deltaY < 0 ? 1.15 : 1 / 1.15)));
+    const delta = e.deltaY || e.deltaX; // Shift+wheel and sideways swipes report only deltaX
+    if (!delta) return;
+    lbScale = Math.min(8, Math.max(1, lbScale * (delta < 0 ? 1.15 : 1 / 1.15)));
     if (lbScale < 1.001) lbScale = 1; // float drift after many notches must not leave 1.0000000000000002
     if (lbScale === 1) {
       lbX = 0; lbY = 0;

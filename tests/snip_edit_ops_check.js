@@ -326,6 +326,26 @@ function sandbox() {
   check("lower half of the first pixel", sb.snipEditGetPixelColor({ x: 0, y: 0.7 }), "#ff0000");
   check("a point past the edge takes the last pixel", sb.snipEditGetPixelColor({ x: 2.4, y: 2.4 }), "#00ffff");
 }
+// Shift+wheel and a sideways swipe report only deltaX; the zoom follows that direction.
+{
+  const sb = sandbox();
+  const zooms = [];
+  sb.SE.active = true; sb.SE.zoom = 1;
+  sb.snipZoomStepFactor = 2;
+  sb.snipEditZoomAt = (z) => zooms.push(z);
+  const marker = 'snipEditWrap.addEventListener("wheel", (e) => {';
+  const block = extractBlock(marker);
+  const onWheel = vm.runInContext(`(${block.slice(block.indexOf("(e) =>"))})`, sb);
+  const wheel = (deltaX, deltaY) => onWheel({ deltaX, deltaY, clientX: 0, clientY: 0, preventDefault() {} });
+  wheel(-100, 0);
+  wheel(100, 0);
+  wheel(0, -100);
+  wheel(0, 0);
+  check("wheel zoom follows either axis", zooms, [2, 0.5, 2]);
+  const fs = require("fs"), dir = require("path").join(__dirname, "..", "ui");
+  const oneAxis = fs.readdirSync(dir).filter((f) => f.endsWith(".js") && /\bdeltaY\s*[<>]\s*0\s*\?/.test(fs.readFileSync(require("path").join(dir, f), "utf8")));
+  check("no wheel step decides its direction from deltaY alone", oneAxis, []);
+}
 const asyncChecks = [];
 // Close with a picture the caller just exported: it is reused while nothing changed, and a change
 // since then (the editor stays open during the save) takes a fresh export.

@@ -282,7 +282,8 @@ timelineEl.addEventListener("wheel", (e) => {
   if (e.ctrlKey) {
     e.preventDefault();
     // The zoom keeps the moment under the pointer where it is.
-    setZoom(VE.zoom * (e.deltaY < 0 ? 1.25 : 0.8), timelineMs(e.clientX));
+    const delta = e.deltaY || e.deltaX;
+    if (delta) setZoom(VE.zoom * (delta < 0 ? 1.25 : 0.8), timelineMs(e.clientX));
   } else if (e.deltaY && !e.shiftKey) {
     e.preventDefault();
     timelineEl.scrollLeft += e.deltaY;

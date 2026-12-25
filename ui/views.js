@@ -95,8 +95,10 @@ export function attachGridPicker(input, apply) {
     "wheel",
     (e) => {
       e.preventDefault();
+      const delta = e.deltaY || e.deltaX; // Shift+wheel and sideways swipes report only deltaX
+      if (!delta) return;
       if (popInput !== input) open(); // before the step, so Escape undoes it too
-      input.value = clampGrid(Number(input.value) + (e.deltaY > 0 ? 1 : -1), 1);
+      input.value = clampGrid(Number(input.value) + (delta > 0 ? 1 : -1), 1);
       renderNumPop();
     },
     { passive: false }
