@@ -92,15 +92,19 @@ export function createColorPop() {
     cp.h = Number(hue.value);
     render();
   });
-  hex.addEventListener("change", () => {
+  function applyHex() {
     if (/^#?[0-9a-f]{6}$/i.test(hex.value)) {
       cp = hexToHsv(hex.value);
       render();
     }
-  });
+  }
+  hex.addEventListener("change", applyHex);
   document.addEventListener("pointerdown", (e) => {
     if (el.classList.contains("hidden")) return;
-    if (!el.contains(e.target) && !e.target.closest(".swatch.custom")) close();
+    if (el.contains(e.target) || e.target.closest(".swatch.custom")) return;
+    // close() drops the callback before the field's change event would fire.
+    if (document.activeElement === hex && hex.value !== hsvToHex(cp)) applyHex();
+    close();
   });
 
   return { el, open, close };

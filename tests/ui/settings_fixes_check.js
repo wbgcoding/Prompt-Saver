@@ -246,6 +246,30 @@ later(async () => {
   }
 });
 
+// A colour code typed into the picker counts when the click beside it closes the popup.
+later(async () => {
+  const code = read("colorpop.js").replace(/^import .*$/gm, "").replace(/^export /gm, "") + "\n;globalThis.make = createColorPop;";
+  const make = () => ({ on: {}, style: {}, value: "", classList: { has: false, add() { this.has = true; }, contains() { return this.has; } },
+    addEventListener(type, cb) { this.on[type] = cb; } });
+  const parts = {};
+  const el = Object.assign(make(), { querySelector: (s) => parts[s] || (parts[s] = make()), contains: () => false });
+  let outside;
+  const document = { createElement: () => el, body: { appendChild() {} }, activeElement: null, addEventListener: (_, f) => { outside = f; } };
+  const sb = run(code, { document, placePopover: () => { el.classList.has = false; }, window: { __TAURI__: { core: { invoke: async () => {} } } } });
+  const pop = sb.make();
+  const hex = parts[".cp-hex"];
+  const click = () => outside({ target: { closest: () => null } });
+  for (const [typed, focused, want] of [["#ff0000", true, "#ff0000"], [null, true, ""], ["#ff0000", false, ""], ["#ff00", true, ""]]) {
+    const picked = [];
+    document.activeElement = null;
+    pop.open({ getBoundingClientRect: () => ({}) }, "#00ff00", (c) => picked.push(c));
+    if (focused) document.activeElement = hex;
+    if (typed) hex.value = typed;
+    click();
+    check(String(picked) === want, `click beside: ${typed} focused=${focused} picks ${want || "nothing"}, got ${picked}`);
+  }
+});
+
 Promise.all(pending).then(() => {
   for (const p of problems) console.log("FAIL: " + p);
   console.log(problems.length ? `${problems.length} problem(s)` : "OK");
