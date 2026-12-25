@@ -1562,7 +1562,27 @@ async function fieldRefreshCheck() {
   expect("a height rounded to the source size shows it", h === 1080, h);
 }
 
-cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(clipAnchorCheck).then(fieldRefreshCheck).then(() => {
+// A size past the encoder limit shrinks both sides together, so the picture keeps its shape.
+async function scaleCapCheck() {
+  const run = (eff, w, h) => {
+    const pushed = [];
+    const sb = vm.createContext({
+      clamp: (v, lo, hi) => Math.min(hi, Math.max(lo, v)), even: (v) => Math.round(v / 2) * 2,
+      effectiveSize: () => eff, removeOps() {}, pushReplacing: (m, op) => pushed.push(op),
+    });
+    vm.runInContext(extractBlock("setScaleOp", "function setScaleOp(w, h) {"), sb);
+    sb.setScaleOp(w, h);
+    return pushed.length ? `${pushed[0].w}x${pushed[0].h}` : "none";
+  };
+  const wide = run({ w: 2560, h: 1440 }, 10240, 5760);
+  expect("400 percent of a wide source keeps its shape", wide === "7680x4320", wide);
+  const tall = run({ w: 1080, h: 1920 }, 7680, 13653);
+  expect("a locked width on a tall source keeps its shape", tall === "4320x7680", tall);
+  const free = run({ w: 1920, h: 1080 }, 7680, 100);
+  expect("a size within the limit stays as typed", free === "7680x100", free);
+}
+
+cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(clipAnchorCheck).then(fieldRefreshCheck).then(scaleCapCheck).then(() => {
 if (problems.length) {
   console.log(`${problems.length} problem(s):`);
   for (const p of problems) console.log(" - " + p);

@@ -311,8 +311,10 @@ for (const id of ["ve-fade-in", "ve-fade-out"]) {
 // faces of the one "scale" op; this is the only place that writes it, with no size guard.
 export function setScaleOp(w, h) {
   if (w == null || h == null) { removeOps((o) => o.tool === "scale"); return; }
-  const cw = even(clamp(Math.round(w), 16, 7680));
-  const ch = even(clamp(Math.round(h), 16, 7680));
+  // Past the limit both sides shrink together: capping one alone would distort the picture.
+  const fit = Math.min(1, 7680 / Math.max(w, 1), 7680 / Math.max(h, 1));
+  const cw = even(clamp(Math.round(w * fit), 16, 7680));
+  const ch = even(clamp(Math.round(h * fit), 16, 7680));
   // Back at the size the crop leaves (the source size without a crop) is no scaling at all,
   // so the entry goes away.
   const eff = effectiveSize();
