@@ -91,6 +91,18 @@ const groups = {
       for (const swatch of [".cp-preview", ".compare-swatch"]) check(await p.css(swatch, "background-color") === "rgb(1, 2, 3)", `${swatch} keeps its colour in contrast mode`);
     },
   },
+  copied_message: {
+    page: "index.html",
+    html: '<button class="tile"><span class="copy-pop">Copied</span></button>',
+    async run(p) {
+      for (const [how, mode] of STILL) {
+        await p.mode(mode);
+        check(await p.css(".copy-pop", "opacity") === "1", `with ${how} the copied message shows`);
+      }
+      await p.mode();
+      check(await p.css(".copy-pop", "animation-name") === "copy-pop", "with animations the copied message fades in and out");
+    },
+  },
 };
 
 // A colour or size taken from a name nobody defines drops the whole declaration.

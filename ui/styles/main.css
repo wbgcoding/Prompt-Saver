@@ -654,7 +654,6 @@ body.drag-active .cell.drag-over {
   white-space: nowrap;
   pointer-events: none;
   z-index: 4;
-  opacity: 0;
   animation: copy-pop 900ms ease forwards;
 }
 /* The check for what was just copied: it leads the words of a bubble, or stands over an icon
