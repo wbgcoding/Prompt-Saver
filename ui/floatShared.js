@@ -98,7 +98,7 @@ export function varPreview(text) {
 // resting pointer raises mouse events too and must not take the selection from the keyboard.
 // The first event after the window had no focus only notes where the pointer is.
 let pointerAt = null;
-globalThis.window?.addEventListener("blur", () => { pointerAt = null; });
+globalThis.window?.addEventListener?.("blur", () => { pointerAt = null; });
 export function onPointerMoved(el, fn) {
   el.addEventListener("mousemove", (e) => {
     const at = `${e.screenX},${e.screenY}`;
