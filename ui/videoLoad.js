@@ -256,12 +256,13 @@ export function applyProbe(probe) {
   // Without ffmpeg the clip still plays, so the element itself supplies what it
   // knows; the frame counter then follows a nominal rate rather than the real one.
   if (!VE.dur && Number.isFinite(videoEl.duration)) VE.dur = Math.round(videoEl.duration * 1000);
-  if (!VE.w) VE.w = videoEl.videoWidth || 1920;
-  if (!VE.h) VE.h = videoEl.videoHeight || 1080;
+  // Without a probe the size stays unknown until the player has read the metadata.
+  if (!VE.w) VE.w = videoEl.videoWidth || (probe ? 1920 : 0);
+  if (!VE.h) VE.h = videoEl.videoHeight || (probe ? 1080 : 0);
 
   // Deferred from applySettings(), which ran before VE.w/VE.h were known --
   // consumed once here so the loadedmetadata fallback re-entry never re-applies it.
-  if (VE.pendingScaleKey != null) {
+  if (VE.pendingScaleKey != null && VE.w && VE.h) {
     applyDefaultScale(VE.pendingScaleKey);
     VE.pendingScaleKey = null;
   }

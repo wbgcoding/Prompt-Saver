@@ -1416,7 +1416,27 @@ async function failedDraftSaveCheck() {
   expect("failed save: the retry switches recordings", other.loads.join() === "b.mp4" && other.acks.join() === "asking,refused,asking,accepted", detail(other));
 }
 
-cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(failedDraftSaveCheck).then(() => {
+// Without ffmpeg the size comes from the player, which does not know it before the metadata is in.
+async function probeSizeCheck() {
+  const applied = [];
+  const node = { classList: { toggle() {} } };
+  const sb = vm.createContext({
+    VE: { probe: null, dur: 0, fps: 30, w: 0, h: 0, pendingScaleKey: "480" },
+    videoEl: { duration: NaN, videoWidth: 0, videoHeight: 0 },
+    $: () => node, fmtTime: String, updateAudioLabels() {}, layoutTrack() {}, renderRects() {},
+    applyDefaultScale: (key) => applied.push(`${key}@${sb.VE.w}x${sb.VE.h}`),
+  });
+  vm.runInContext(extractBlock("applyProbe", "function applyProbe(probe) {"), sb);
+  sb.applyProbe(null);
+  expect("unknown player size is not guessed", sb.VE.w === 0 && sb.VE.h === 0 && applied.length === 0, `${sb.VE.w}x${sb.VE.h} ${applied}`);
+  Object.assign(sb.videoEl, { duration: 5, videoWidth: 1280, videoHeight: 720 });
+  sb.applyProbe(null);
+  expect("the player size is taken once it is known", sb.VE.w === 1280 && sb.VE.h === 720, `${sb.VE.w}x${sb.VE.h}`);
+  expect("the saved scale waits for the real size", applied.join() === "480@1280x720", applied.join());
+  expect("metadata fills a size that is still missing", src.includes("if (!VE.dur || !VE.w) applyProbe(VE.probe);"));
+}
+
+cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(() => {
 if (problems.length) {
   console.log(`${problems.length} problem(s):`);
   for (const p of problems) console.log(" - " + p);

@@ -72,7 +72,7 @@ export function resetForNewSource() {
 }
 
 videoEl.addEventListener("loadedmetadata", () => {
-  if (!VE.dur) applyProbe(VE.probe);
+  if (!VE.dur || !VE.w) applyProbe(VE.probe);
   renderRects();
 });
 
