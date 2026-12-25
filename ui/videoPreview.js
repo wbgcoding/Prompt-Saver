@@ -155,6 +155,8 @@ export function overlayAt(point, tol) {
 // Selects the overlay under the pointer the way a list row does (the playhead stays) and starts
 // a move from there. False when no overlay is showing at that spot.
 function grabOverlayAt(e) {
+  // The original view hides the overlays; what cannot be seen cannot be moved.
+  if ($("ve-overlay-live").classList.contains("hidden")) return false;
   const hit = overlayAt(toSource(e.clientX, e.clientY), HIT_SLACK_PX / videoBox().scale);
   if (!hit) return false;
   if (VE.selOv !== hit.id) selectOverlay(hit.id);
@@ -271,6 +273,7 @@ function rectFor(op) {
 // the "ve-rects" handlers below. Ctrl changes the size instead of the position; a text
 // overlay has no rect, so that combination is a no-op there.
 export function nudgeSelectedOverlay(op, e) {
+  if ($("ve-overlay-live").classList.contains("hidden")) return;
   const dx = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
   const dy = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
   const rect = rectFor(op);

@@ -1661,7 +1661,31 @@ async function nudgeEdgeCheck() {
   expect("nudge inside the picture: still a step each", pushed.length === 2, JSON.stringify(pushed));
 }
 
-cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(clipAnchorCheck).then(fieldRefreshCheck).then(scaleCapCheck).then(extensionSwapCheck).then(reprobeCheck).then(seekedRedrawCheck).then(nudgeEdgeCheck).then(() => {
+// The original view hides every overlay, so none of them can be grabbed or moved.
+async function originalViewCheck() {
+  const calls = [];
+  const classes = new Set(["hidden"]);
+  const sb = vm.createContext({
+    VE: { w: 1920, h: 1080, numFieldStep: 2, selOv: "a", ops: [{ id: "a" }] }, HIT_SLACK_PX: 8, NUM_FIELD_BIG_STEP: 10, RECT_MIN_PX: 16,
+    even: (v) => v, clamp: (v) => v, snapRect: (r) => r, rectFor: (op) => op.rect,
+    $: () => ({ classList: { contains: (c) => classes.has(c) } }),
+    overlayAt: () => ({ id: "a" }), toSource: () => ({}), videoBox: () => ({ scale: 1 }), selectOverlay() {},
+    beginRectDrag: () => calls.push("drag"), pushReplacing: () => calls.push("nudge"),
+  });
+  vm.runInContext("const rectsEqual = " + src.split("const rectsEqual = ")[1].split("\n")[0], sb);
+  vm.runInContext(extractBlock("grabOverlayAt", "function grabOverlayAt(e) {"), sb);
+  vm.runInContext(extractBlock("nudgeSelectedOverlay", "function nudgeSelectedOverlay(op, e) {"), sb);
+  const op = { id: "a", tool: "frame", rect: { x: 10, y: 10, w: 100, h: 100 } };
+  const grabbed = sb.grabOverlayAt({ preventDefault() {} });
+  sb.nudgeSelectedOverlay(op, { key: "ArrowRight" });
+  expect("original view: a hidden overlay is neither grabbed nor nudged", grabbed === false && calls.length === 0, `${grabbed} ${calls}`);
+  classes.clear();
+  sb.grabOverlayAt({ preventDefault() {} });
+  sb.nudgeSelectedOverlay(op, { key: "ArrowRight" });
+  expect("edited view: the overlay is grabbed and nudged", calls.join() === "drag,nudge", calls.join());
+}
+
+cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(clipAnchorCheck).then(fieldRefreshCheck).then(scaleCapCheck).then(extensionSwapCheck).then(reprobeCheck).then(seekedRedrawCheck).then(nudgeEdgeCheck).then(originalViewCheck).then(() => {
 if (problems.length) {
   console.log(`${problems.length} problem(s):`);
   for (const p of problems) console.log(" - " + p);
