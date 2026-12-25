@@ -733,6 +733,8 @@ button.tag-chip:hover { border-color: var(--accent); }
   .switch:checked::after { background: HighlightText; }
   .tag-suggest-item.active, .tag-filter.active, .tag-chip.active, .expert-chip.active { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
   .danger-btn.confirm { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+  .num-pop button.sel, .num-pop button.sel.kb { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+  .num-pop button.kb { outline: 2px solid Highlight; outline-offset: -2px; }
   .theme-var-hint { color: GrayText; }
   .theme-swatch { forced-color-adjust: none; border-color: CanvasText; }
 }

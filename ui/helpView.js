@@ -134,6 +134,7 @@ export function renderHelp() {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "expert-tab" + (i === helpTab ? " active" : "");
+      if (i === helpTab) b.setAttribute("aria-current", "true");
       b.textContent = helpSectionLabel(id);
       b.addEventListener("click", () => {
         const dir = Math.sign(i - helpTab);

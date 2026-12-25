@@ -143,6 +143,7 @@ function drawExpert() {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "expert-tab" + (i === expertTab ? " active" : "");
+      if (i === expertTab) b.setAttribute("aria-current", "true");
       b.textContent = t(tab.title);
       b.addEventListener("click", () => {
         const dir = Math.sign(i - expertTab);

@@ -35,6 +35,20 @@ const groups = {
       check(over !== CLEAR && over !== await p.css("#field", "background-color"), `the list button of the tag field shows a background on hover (${over})`);
     },
   },
+  chosen_tab_and_entry: {
+    page: "index.html",
+    html: '<div class="expert-tabs"><button class="expert-tab active" id="tab">A</button><button class="expert-tab" id="tab2">B</button></div>'
+      + '<div class="num-pop"><button class="sel" id="num">1</button><button class="kb" id="num2">2</button></div>',
+    async run(p) {
+      await p.selected("#tab", "#tab2");
+      await p.selected("#num", "#num2");
+      check(await p.css("#num2", "outline-style") === "solid", "the entry the arrow keys stand on has an outline in contrast mode");
+      for (const file of ["expertMenu.js", "helpView.js"]) {
+        const src = fs.readFileSync(path.join(UI, file), "utf8");
+        check(/className = "expert-tab" \+ \(i === \w+ \? " active" : ""\);\s+if \(i === \w+\) b\.setAttribute\("aria-current", "true"\);/.test(src), `${file} names the open tab for a screen reader`);
+      }
+    },
+  },
 };
 
 // A colour or size taken from a name nobody defines drops the whole declaration.
@@ -129,6 +143,13 @@ async function openPage(send, work, name, group) {
         { name: "prefers-reduced-motion", value: reduced ? "reduce" : "no-preference" },
       ] });
       await js(`document.body.classList.toggle("noflag-animations", ${still})`);
+    },
+    // Contrast mode: the element carries the system's selection colour, its neighbour does not.
+    async selected(selector, neighbour) {
+      await this.mode({ forced: true });
+      const light = await js(`(() => { const d = document.body.appendChild(document.createElement("div")); d.style.cssText = "forced-color-adjust: none; background: Highlight"; const c = getComputedStyle(d).backgroundColor; d.remove(); return c; })()`);
+      check(await this.css(selector, "background-color") === light, `${selector} shows as selected in contrast mode`);
+      if (neighbour) check(await this.css(neighbour, "background-color") !== light, `${neighbour} does not show as selected in contrast mode`);
     },
     css: (selector, property) => js(`getComputedStyle(document.querySelector(${JSON.stringify(selector)})).getPropertyValue(${JSON.stringify(property)})`),
     async hover(selector) {
