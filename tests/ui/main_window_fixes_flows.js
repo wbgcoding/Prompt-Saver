@@ -175,9 +175,10 @@ section(() => {
 // the row it rebuilt.
 section(() => {
   const hk = read("hotkeys.js");
-  const sb = run(extractBlock(hk, "export function accelFromEvent(").replace("export ", "") + "\n"
+  const sb = run(hk.slice(hk.indexOf("const OEM_BY_VK"), hk.indexOf("// Build a Tauri accelerator")) + "\n"
+    + extractBlock(hk, "export function accelFromEvent(").replace("export ", "") + "\n"
     + "const MOD_LABELS = { CommandOrControl: () => 'Ctrl', Shift: () => 'Shift' };\n"
-    + hk.slice(hk.indexOf("// Key names the backend parser"), hk.indexOf("export function prettyAccel(")) + "\n"
+    + hk.slice(hk.indexOf("// Key names the backend parser"), hk.indexOf("export function prettyAccel(")).replace(/^export /gm, "") + "\n"
     + extractBlock(hk, "export function prettyAccel(").replace("export ", ""), {});
   const ev = (o) => ({ key: "", code: "", ctrlKey: false, altKey: false, shiftKey: false, metaKey: false, ...o });
   check(sb.accelFromEvent(ev({ ctrlKey: true, shiftKey: true, key: "+", code: "Equal" })) === "CommandOrControl+Shift+Equal", "a typed plus maps to Equal");
