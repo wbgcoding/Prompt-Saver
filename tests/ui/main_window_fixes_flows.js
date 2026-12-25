@@ -352,6 +352,14 @@ section(() => {
   });
 });
 
+// A second backup of the same second carries "-2" on its folder name and still has a date.
+section(() => {
+  const sb = run(extractBlock(read("backups.js"), "export function parseStamp(").replace("export ", "") + "\nglobalThis.parse = parseStamp;", { Date, String, isNaN });
+  const plain = sb.parse("2026-12-24_12-00-00");
+  const second = sb.parse("2026-12-24_12-00-00-2");
+  check(!!plain && !!second && second.getTime() === plain.getTime(), "a suffixed backup name reads as the same date");
+});
+
 // 85. An unreadable pill video still sizes the pill, like a broken image does; a decode
 // error after the size is known keeps that size.
 section(() => {
