@@ -1,5 +1,5 @@
 // Voice dictation and the OCR and speech language packs.
-import { $, autoGrow, EMPTY_VALUE, errText, errToast, EXPERT_ACTIONS, flag, hideToast, inputEl, invoke, LANG, listen, modal, OCR_LANG_NOTICE_MS, settings, t, toast, txt, val, VOICE_LANG_NOTICE_MS } from "./core.js";
+import { $, autoGrow, EMPTY_VALUE, errText, errToast, EXPERT_ACTIONS, flag, hideToast, inputEl, invoke, LANG, listen, modal, modalState, OCR_LANG_NOTICE_MS, settings, t, toast, txt, val, VOICE_LANG_NOTICE_MS } from "./core.js";
 import { confirmDialog } from "./dialog.js";
 import { fmtCopyTime } from "./journal.js";
 import { copyTextChecked, fmtBytes } from "./floatShared.js";
@@ -13,6 +13,7 @@ import { autoPasteNow } from "./tiles.js";
 import { jumpToExpertSetting } from "./expertMenuControls.js";
 import { applyVoiceCommands } from "./voice.js";
 import { modalSession } from "./editorKernel.js";
+import { closeModal, confirmDiscardIfDirty } from "./editorSession.js";
 import { setFill } from "./motion.js";
 
 // ---- OCR + voice language pack management, one shared dialog ----
@@ -623,6 +624,15 @@ export function wireVoiceButton(btn, targetFn) {
 // A second view of the existing voice settings (same rows, same storage as the expert menu).
 export const voicePop = document.createElement("div");
 let voicePopAnchor = null; // the button the menu belongs to; null while it is closed
+// The editor lies above the settings page, so it is left first, unsaved text asked about.
+async function openVoiceSettings() {
+  closeVoicePop();
+  if (!modal.root.classList.contains("hidden")) {
+    if (!(await confirmDiscardIfDirty())) return;
+    if (modalState) closeModal(); // saving from the question has closed it already
+  }
+  jumpToExpertSetting("voiceEngine", "dropdowns");
+}
 export function closeVoicePop() {
   voicePopAnchor = null;
   voicePop.classList.add("hidden");
@@ -662,7 +672,7 @@ function fillVoicePop() {
   gear.title = t("voicePopAllSettings");
   gear.setAttribute("aria-label", t("voicePopAllSettings"));
   gear.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M19.14 12.94a7.49 7.49 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.3 7.3 0 0 0-1.62-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.5.5 0 0 0-.6.22L2.6 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.49 7.49 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.14.24.42.32.66.22l2.39-.96c.49.38 1.03.7 1.62.94l.36 2.54c.04.24.25.42.5.42h3.84c.25 0 .46-.18.5-.42l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.24.1.52.02.66-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58ZM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Z"/></svg>';
-  gear.addEventListener("click", () => { closeVoicePop(); jumpToExpertSetting("voiceEngine", "dropdowns"); });
+  gear.addEventListener("click", openVoiceSettings);
   const head = document.createElement("div");
   head.className = "voice-pop-head";
   head.append(title, gear);

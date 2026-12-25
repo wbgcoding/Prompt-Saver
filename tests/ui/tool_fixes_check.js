@@ -133,6 +133,23 @@ function checkStatsJump() {
   }
 }
 
+// The voice menu's gear leads to a page below the editor: the editor is left first.
+async function checkVoiceGear() {
+  const src = read("dictation.js");
+  check(src.includes('gear.addEventListener("click", openVoiceSettings);'), "the gear runs openVoiceSettings");
+  for (const [open, answer, saved, want] of [[false, true, false, "jump"], [true, true, false, "ask,close,jump"],
+    [true, true, true, "ask,jump"], [true, false, false, "ask"]]) {
+    const log = [];
+    const sb = run(extractBlock(src, "async function openVoiceSettings("), {
+      closeVoicePop() {}, modal: { root: { classList: { contains: () => !open } } }, modalState: {},
+      confirmDiscardIfDirty: async () => { log.push("ask"); if (saved) sb.modalState = null; return answer; },
+      closeModal: () => log.push("close"), jumpToExpertSetting: () => log.push("jump"),
+    });
+    await sb.openVoiceSettings();
+    check(log.join() === want, `gear with editor ${open ? "open" : "closed"}, answer ${answer}, saved ${saved}: ${log} (want ${want})`);
+  }
+}
+
 async function checkStatsFocus() {
   const src = read("management.js");
   const helper = src.includes("function refocusRedrawn(") ? extractBlock(src, "function refocusRedrawn(") : "";
@@ -168,7 +185,7 @@ function checkRecordingOverEditor() {
 }
 
 (async () => {
-  for (const fn of [checkJobRows, checkSearchCase, checkLibraryCloses, checkCompareAsks, checkCompareDates, checkCompareTakesFile, checkStatsJump, checkStatsFocus, checkRecordingOverEditor]) {
+  for (const fn of [checkJobRows, checkSearchCase, checkLibraryCloses, checkCompareAsks, checkCompareDates, checkCompareTakesFile, checkStatsJump, checkVoiceGear, checkStatsFocus, checkRecordingOverEditor]) {
     try { await fn(); } catch (e) { problems.push(`${fn.name}: ${e.message}`); }
   }
   if (problems.length) {
