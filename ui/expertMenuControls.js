@@ -263,6 +263,11 @@ export function jumpToExpertSetting(key, kind) {
   expertShownChanged.clear();
   $("expert-only-changed").checked = false;
   syncOnlyChangedChip();
+  // A folded category would keep the row off screen.
+  const folded = expertCollapsedSet();
+  const group = EXPERT_TABS[expertTab].groups.find((g) =>
+    kind === "flags" ? groupFlags(g).some((f) => f.key === key) : (g[kind] || []).includes(key));
+  if (group && folded.delete(group.title)) saveExpertCollapsed(folded);
   showSettingsPage("expert");
   flashSettingsRow(document.querySelector(`#settings-expert [data-setting-row="${key}"]`));
 }
@@ -288,6 +293,11 @@ export function expertCollapsedSet() {
   if (stored == null) return new Set();
   try { return new Set(JSON.parse(stored)); } catch (_) { return new Set(); }
 }
+function saveExpertCollapsed(set) {
+  const value = JSON.stringify([...set]);
+  settings.ui_texts = { ...(settings.ui_texts || {}), expertCollapsed: value };
+  invoke("set_ui_text", { key: "expertCollapsed", value }).catch(() => {});
+}
 // Collapsing is a pure CSS state, so flip the class on the section itself. Going
 // through renderExpert() rebuilt the whole tab (and re-fetched the backup/stats
 // panels), which flashed on every click.
@@ -295,9 +305,7 @@ export function toggleExpertGroup(title, sec, fill) {
   const set = expertCollapsedSet();
   const collapsed = !set.has(title); // the state we are switching to
   collapsed ? set.add(title) : set.delete(title);
-  const value = JSON.stringify([...set]);
-  settings.ui_texts = { ...(settings.ui_texts || {}), expertCollapsed: value };
-  invoke("set_ui_text", { key: "expertCollapsed", value }).catch(() => {});
+  saveExpertCollapsed(set);
   if (!sec) { renderExpert(); return; }
   sec.querySelector(".expert-group-title-btn")?.setAttribute("aria-expanded", String(!collapsed));
   const fold = () => {

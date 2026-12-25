@@ -165,6 +165,26 @@ later(async () => {
   check(nodes.find((n) => n.className === "color-swatch").style.background === "#00ff00", "the swatch shows the default");
 });
 
+// A jump to a setting opens its folded category before the page is drawn.
+later(async () => {
+  const code = ["export function expertTabIndexOf(", "function saveExpertCollapsed(", "export function expertCollapsedSet(", "export function jumpToExpertSetting("]
+    .filter((m) => src.includes(m.replace("export ", ""))).map(block).join("\n") + ";globalThis.go = jumpToExpertSetting;";
+  const settings = { ui_texts: { expertCollapsed: '["voiceGroup","otherGroup"]' } };
+  const writes = [];
+  let drawnWith = "";
+  const node = { classList: { remove() {} } };
+  const sb = run(code, {
+    settings, expertTab: 0, expertQuery: "", expertOnlyChanged: false, expertShownChanged: new Set(), settingsEl: node,
+    EXPERT_TABS: [{ groups: [] }, { groups: [{ title: "voiceGroup", dropdowns: ["voiceEngine"] }, { title: "otherGroup" }] }], groupFlags: () => [],
+    hideOpenLibrary() {}, $: () => ({}), syncOnlyChangedChip() {}, flashSettingsRow() {}, document: { querySelector: () => null },
+    showSettingsPage: () => { drawnWith = settings.ui_texts.expertCollapsed; },
+    invoke: async (cmd, a) => { writes.push(a.key + "=" + a.value); },
+  });
+  sb.go("voiceEngine", "dropdowns");
+  check(drawnWith === '["otherGroup"]', "the page is drawn with the target category open, got " + drawnWith);
+  check(String(writes) === 'expertCollapsed=["otherGroup"]', "the opened category is stored, got " + writes);
+});
+
 Promise.all(pending).then(() => {
   for (const p of problems) console.log("FAIL: " + p);
   console.log(problems.length ? `${problems.length} problem(s)` : "OK");
