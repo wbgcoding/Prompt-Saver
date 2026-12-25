@@ -71,6 +71,20 @@ const tight = placeMemberMenu(86, 97, 60, 74);
 if (tight.left !== 0 || tight.top < 0 || tight.top + 92 > 97) problems.push("the member menu leaves a small window: " + JSON.stringify(tight));
 const roomy = placeMemberMenu(400, 400, 100, 210);
 if (roomy.left !== 100 || roomy.top !== 210) problems.push("a roomy window keeps the menu at the pointer: " + JSON.stringify(roomy));
+// Escape during a drag: the member stays, the later release does nothing.
+{
+  const at = src.indexOf('window.addEventListener("keydown", async (e) => {');
+  let closed = false;
+  const box = {
+    memberDrag: { id: "p1", el: { classList: { remove() {} } }, moved: true, out: false },
+    closePopover: () => { closed = true; },
+    window: { addEventListener: (_t, f) => { box.handler = f; } },
+  };
+  vm.createContext(box);
+  vm.runInContext(src.slice(at, src.indexOf("\n});", at)) + "\n});", box);
+  box.handler({ key: "Escape" });
+  if (!closed || box.memberDrag !== null) problems.push("Escape left the dragged member armed for removal");
+}
 function report() {
 if (problems.length) {
   console.error("folder_member_menu_check: FAILED\n  " + problems.join("\n  "));

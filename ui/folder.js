@@ -618,7 +618,13 @@ iconEl.addEventListener("contextmenu", (e) => {
 
 window.addEventListener("contextmenu", blockNativeContextMenu);
 window.addEventListener("keydown", async (e) => {
-  if (e.key === "Escape") { closePopover(); return; }
+  if (e.key === "Escape") {
+    // A held member stays in the folder: with the grid closed every release would count as outside.
+    memberDrag?.el.classList.remove("dragging");
+    memberDrag = null;
+    closePopover();
+    return;
+  }
   // Arrow/Shift+arrow move like the floating pill; the folder window has no other keyboard drag.
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key) &&
       menuEl.classList.contains("hidden") && popEl.classList.contains("hidden") &&
