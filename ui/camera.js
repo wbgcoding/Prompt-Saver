@@ -24,6 +24,8 @@ const appWin = getCurrentWebviewWindow();
 
 const preview = document.getElementById("cam-preview");
 const noDeviceEl = document.getElementById("cam-no-device");
+const micNoteEl = document.getElementById("cam-mic-note");
+let noDeviceKey = "cameraNoDevice";
 const recBadge = document.getElementById("cam-rec-badge");
 const recTimeEl = document.getElementById("cam-rec-time");
 const statusDot = document.getElementById("cam-status-dot");
@@ -230,15 +232,29 @@ async function refreshPreview() {
     },
     audio: audioDeviceId === ANY_MIC || (audioDeviceId && { deviceId: { exact: audioDeviceId } }) || false,
   });
+  const isMissing = (err) => !!err && (err.name === "NotFoundError" || err.name === "OverconstrainedError");
+  let micFailed = false;
+  // A microphone that will not open (held by another program, blocked in Windows) must not take
+  // the camera down with it: the take then runs without sound.
+  const open = async (withDevice) => {
+    const constraints = constraintsFor(withDevice);
+    try {
+      return await navigator.mediaDevices.getUserMedia(constraints);
+    } catch (err) {
+      if (!constraints.audio || isMissing(err) || gen !== previewGen) throw err;
+      const silent = await navigator.mediaDevices.getUserMedia({ ...constraints, audio: false });
+      micFailed = true;
+      return silent;
+    }
+  };
   try {
     let newStream;
     try {
-      newStream = await navigator.mediaDevices.getUserMedia(constraintsFor(true));
+      newStream = await open(true);
     } catch (err) {
       // A saved camera that was unplugged must not switch the window off: retry once with
       // the default camera, only for the two errors a missing device produces.
-      const missing = err && (err.name === "NotFoundError" || err.name === "OverconstrainedError");
-      if (!missing || gen !== previewGen) throw err;
+      if (!isMissing(err) || gen !== previewGen) throw err;
       if (audioDeviceId && audioDeviceId !== ANY_MIC) {
         // The microphone may be what is missing: read the list again before anything is dropped.
         await populateAudioDevices();
@@ -246,7 +262,7 @@ async function refreshPreview() {
         if (audioSelect.value !== audioDeviceId) return refreshPreview();
       }
       if (!videoDeviceId) throw err;
-      newStream = await navigator.mediaDevices.getUserMedia(constraintsFor(false));
+      newStream = await open(false);
       if (gen === previewGen && (await findMovedCamera())) {
         for (const track of newStream.getTracks()) track.stop();
         return gen === previewGen ? refreshPreview() : undefined;
@@ -261,6 +277,8 @@ async function refreshPreview() {
     stream = newStream;
     preview.srcObject = stream;
     noDeviceEl.classList.add("hidden");
+    micNoteEl.textContent = t("cameraMicFailed");
+    micNoteEl.classList.toggle("hidden", !micFailed);
     startBtn.disabled = false;
     shareCameraDevices();
     // Access was just granted, so ids and names are readable now. A remembered microphone
@@ -268,13 +286,26 @@ async function refreshPreview() {
     await populateAudioDevices();
     if (gen !== previewGen || audioDeviceId !== ANY_MIC || !audioSelect.value) return;
     if (audioSelect.value !== ANY_MIC && usedMicId() && audioSelect.value !== usedMicId()) refreshPreview();
-  } catch {
+  } catch (err) {
     if (gen !== previewGen) return;
     preview.srcObject = null;
-    noDeviceEl.textContent = t("cameraNoDevice");
-    noDeviceEl.classList.remove("hidden");
-    startBtn.disabled = true;
+    micNoteEl.classList.add("hidden");
+    showNoCamera(cameraErrorKey(err));
   }
+}
+
+function cameraErrorKey(err) {
+  if (err?.name === "NotReadableError" || err?.name === "AbortError") return "cameraBusy";
+  if (err?.name === "NotAllowedError" || err?.name === "SecurityError") return "cameraBlocked";
+  return "cameraNoDevice";
+}
+
+// The key is kept so that a language switch redraws the same reason.
+function showNoCamera(key) {
+  noDeviceKey = key;
+  noDeviceEl.textContent = t(key);
+  noDeviceEl.classList.remove("hidden");
+  startBtn.disabled = true;
 }
 
 // Chunks go up as a base64 string (about a third bigger than raw) instead of a JSON number
@@ -497,6 +528,8 @@ async function startRecording() {
       statusText.textContent = keptNotice;
       statusText.title = keptNotice;
     }
+    // A slow hand-off left "opening the editor" in the strip; the editor has answered now.
+    else setStatus("idle");
   };
   try {
     recorder.start(1000);
@@ -644,9 +677,7 @@ listen("camera-permission-ready", markPermissionReady)
 // one-shot, so the flag is asked for too (same as the ready answer above).
 function markPermissionFailed() {
   preview.srcObject = null;
-  noDeviceEl.textContent = t("cameraNoDevice");
-  noDeviceEl.classList.remove("hidden");
-  startBtn.disabled = true;
+  showNoCamera("cameraNoDevice");
   audioSelect.disabled = true;
   resSelect.disabled = true;
 }
@@ -724,12 +755,16 @@ function applyTexts() {
     el.title = text;
     el.setAttribute("aria-label", text);
   }
+  for (const el of document.querySelectorAll("[data-i18n-aria]")) {
+    el.setAttribute("aria-label", t(el.getAttribute("data-i18n-aria")));
+  }
   applyPauseState();
   // An idle strip may hold a notice (take kept, write failed, error); redrawing it would erase it.
   if (statusState !== "idle") setStatus(statusState);
   const silent = audioSelect.options[0];
   if (silent && silent.value === "") silent.textContent = t("cameraAudioNone");
-  if (!noDeviceEl.classList.contains("hidden")) noDeviceEl.textContent = t("cameraNoDevice");
+  if (!noDeviceEl.classList.contains("hidden")) noDeviceEl.textContent = t(noDeviceKey);
+  micNoteEl.textContent = t("cameraMicFailed");
   fitWindowHeight();
 }
 listen("language-changed", () => {

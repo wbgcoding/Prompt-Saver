@@ -42,7 +42,97 @@ function sandbox(over) {
   return sb;
 }
 
+// The result dialog with its real Close, Save, Save as, Copy and "keep as button" code; the backend
+// call of a running action is held until release().
+function dialogSandbox() {
+  let release;
+  const held = new Promise((r) => { release = r; });
+  const el = { classList: { add: (c) => { if (c === "hidden") sb.hidden = true; }, remove() {} }, pause() {}, removeAttribute() {}, load() {} };
+  const handlers = {};
+  const sb = sandbox({
+    recCopiedNotSaved: false, recLateOutput: "", recProgressOff: null, recModal: { classList: { add: () => { sb.hidden = true; }, contains: () => sb.hidden } },
+    recPreview: el, recStatus: el, closeRecMorePop() {}, setRecActionsBusy() {}, adoptRecPath(p) { if (p) sb.pendingRecPath = p; },
+    setPendingRec(p) { sb.pendingRecPath = p; }, keepRecParts: async () => {}, asked: 0, answer: false,
+    confirmDialog: async () => { sb.asked += 1; return sb.answer; }, confirmDiscardOrProceed: (go) => go(), openFileCreate: (p) => sb.calls.push(["create", p]),
+    $: (id) => ({ addEventListener: (_, fn) => { handlers[id] = fn; } }),
+    invoke: async (cmd, args) => {
+      sb.calls.push([cmd, args && (args.srcPath || args.path)]);
+      if (cmd === "save_recording_now" || cmd === "save_recording_as") { await held; return "D:/saved/first.mp4"; }
+      if (cmd === "copy_recording_to_clipboard") { await held; return ["D:/clip/first.mp4", true]; }
+      return null;
+    },
+  });
+  vm.runInContext("var recSaveBusy = false, recSaveAsBusy = false, recCopyBusy = false;"
+    + extractBlock("function trackRecAction(work) {") + extractBlock("async function closeRecModal() {")
+    + extractBlock("async function saveRecNow() {") + extractBlock("async function saveRecAs() {")
+    + extractBlock("async function copyRecToClipboard() {")
+    + extractBlock('$("rec-modal-yes").addEventListener("click", () => {') + ");", sb);
+  return { sb, release, handlers };
+}
+const discards = (sb) => sb.calls.filter(([c]) => c.startsWith("discard_recording")).map(([c]) => c);
+
+async function closeWhileSaving() {
+  for (const action of ["saveRecNow", "saveRecAs"]) {
+    const { sb, release } = dialogSandbox();
+    sb.trackRecAction(sb[action]());
+    const closing = [sb.closeRecModal(), sb.closeRecModal()]; // X pressed twice
+    await new Promise((r) => setTimeout(r, 5));
+    check(`closing during ${action} discards nothing`, discards(sb), []);
+    check(`closing during ${action} keeps the dialog until it ends`, sb.hidden, false);
+    release();
+    await Promise.all(closing);
+    check(`${action} then close keeps the file and closes`, [discards(sb), sb.hidden], [[], true]);
+  }
+  {
+    const { sb, release } = dialogSandbox();
+    sb.trackRecAction(sb.copyRecToClipboard());
+    const closing = sb.closeRecModal();
+    await new Promise((r) => setTimeout(r, 5));
+    check("closing during a copy discards nothing", discards(sb), []);
+    release();
+    await closing;
+    check("after a copy the close asks first and a refusal keeps the file", [sb.asked, discards(sb), sb.hidden], [1, [], false]);
+  }
+  {
+    const { sb, release, handlers } = dialogSandbox();
+    sb.trackRecAction(sb.saveRecNow());
+    handlers["rec-modal-yes"]();
+    check("keep as button waits for a running save", sb.calls.filter(([c]) => c === "create"), []);
+    release();
+  }
+  {
+    const { sb } = dialogSandbox();
+    await sb.closeRecModal();
+    check("a plain discard still discards", discards(sb), ["discard_recording_file", "discard_recording_parts"]);
+  }
+}
+
+// The toasts of a finished recording, as the event handler raises them (one toast element: the last
+// one is what stays on screen).
+async function capturedToasts(payload) {
+  let handler = null;
+  const toasts = [];
+  const sb = {
+    onCapture: (_, fn) => { handler = fn; }, setRecordBtnState() {}, toast: (m) => toasts.push(m), t: (k) => k,
+    flag: () => true, requestAnimationFrame: (f) => f(), setTimeout() {}, settings: {}, invoke: async () => {},
+  };
+  vm.createContext(sb);
+  vm.runInContext(extractBlock('onCapture("recording-captured", async (e) => {') + ");", sb);
+  await handler({ payload: { path: "", ...payload } });
+  return toasts;
+}
+
 (async () => {
+  await closeWhileSaving();
+  for (const [reason, message] of [["low-disk-space", "recDiskStoppedMsg"], ["max-limit-reached", "recStoppedByLimit"],
+    ["capture-source-lost", "recSourceLost"], ["disk full", "recEncodeError"]]) {
+    for (const note of ["window", "monitor"]) {
+      check(`${reason} with a ${note} canvas note keeps the stop reason on screen`,
+        await capturedToasts({ encode_error: reason, canvas_note: note, resize_crop_at_ms: 4000 }), [message]);
+    }
+  }
+  check("a normal take still names its window canvas", await capturedToasts({ canvas_note: "window" }), ["recCanvasFallbackWindow"]);
+  check("a normal take still offers the crop notice", await capturedToasts({ resize_crop_at_ms: 4000 }), ["recCropNoticeMsg"]);
   {
     // The first take's conversion is still running: it is saved only after that finished.
     let release;
@@ -102,7 +192,7 @@ function sandbox(over) {
     const sb = {
       calls: [], toasts: [],
       pendingRecPath: "C:/rec/first.mp4", recTakeKey: "C:/rec/first-last.mp4",
-      recSavedOrAttached: false, recCopiedNotSaved: true, recGen: 3, recLateOutput: "",
+      recSavedOrAttached: false, recCopiedNotSaved: true, recGen: 3, recLateOutput: "", recSaveBusy: false, recSaveAsBusy: false, recCopyBusy: false,
       recWork: Promise.resolve(), recProgressOff: null,
       recModal: el(), recPreview: el(), recStatus: { classList: { remove() {} }, onclick: null },
       confirmDialog: () => new Promise((r) => { answer = r; }),

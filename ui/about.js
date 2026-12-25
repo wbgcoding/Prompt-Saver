@@ -205,6 +205,10 @@ export function bindAbout() {
       updateVersion.dataset.i18nTitle = "openReleases";
       updateVersion.title = t("openReleases");
       updateVersion.classList.remove("update-avail");
+      updateInfo = null;
+      // A dialog opened while the check ran still shows the withdrawn offer. The "what's new"
+      // view (no skip button) and a running install stay.
+      if (!installing && !updateModal.skip.classList.contains("hidden") && !updateModal.root.classList.contains("hidden")) closeUpdateModal();
     }
   });
   // No launch check here: the backend schedules the automatic check itself (a couple
@@ -237,6 +241,7 @@ export function bindAbout() {
     updateInfo = null;
     setStatusText(updateVersion, "versionInstalled", "v", appVersion);
     updateVersion.classList.remove("update-avail");
+    $("update-result").classList.add("hidden");
     closeUpdateModal();
     toast(t("versionSkipped").replace("{v}", () => v));
   });

@@ -52,6 +52,7 @@ export function bindCapture() {
       }
       setRecordBtnState("idle");
     }
+    cancelRecCountdown(); // a countdown still running belongs to the target being replaced
     invoke("open_recorder").catch((err) => errToast(err));
   };
   onControl("record-btn", "click", startOrStopRecording);
@@ -392,6 +393,11 @@ export function bindCapture() {
   // click and an implicit close (X, backdrop, Escape) before any Save/Attach/Edit both mean
   // "throw this away", so they share one path.
   async function closeRecModal() {
+    // A Save, Save as or Copy still running owns the file: discarding now would pull it away
+    // from under the copy. Edit is not waited for, it closes the dialog itself.
+    const openGen = recGen;
+    while (recSaveBusy || recSaveAsBusy || recCopyBusy) await Promise.all([...recActions]);
+    if (openGen !== recGen) return;
     const path = pendingRecPath;
     const askedTake = recTakeKey;
     const shouldDelete = !recSavedOrAttached;
@@ -646,9 +652,11 @@ export function bindCapture() {
     else if (e.payload?.encode_error === "capture-source-lost") toast(t("recSourceLost"));
     else if (e.payload?.encode_error) toast(t("recEncodeError"));
     // A window recording whose canvas fell back below the "every display" default (too large for
-    // the encoder, or a smaller mode picked) says so once; the default case stays silent.
-    if (e.payload?.canvas_note === "monitor") toast(t("recCanvasFallbackMonitor"));
-    else if (e.payload?.canvas_note === "window") toast(t("recCanvasFallbackWindow"));
+    // the encoder, or a smaller mode picked) says so once; the default case stays silent. Only one
+    // toast is on screen, so why a take was cut short must not be replaced by either canvas notice.
+    const stopReason = e.payload?.encode_error;
+    if (!stopReason && e.payload?.canvas_note === "monitor") toast(t("recCanvasFallbackMonitor"));
+    else if (!stopReason && e.payload?.canvas_note === "window") toast(t("recCanvasFallbackWindow"));
     // "Finish and continue" split this recording into several files. The
     // dialog opens the LAST one; the backend keeps the earlier parts and they
     // follow it on Save, Attach or Edit and go to the discard folder with it.
@@ -668,7 +676,7 @@ export function bindCapture() {
     // canvas to every display. Shown one frame after the result menu is visible (it opens at
     // once and converts afterwards), so the notice lands on top of it, never instead of it.
     const cropMs = e.payload?.resize_crop_at_ms;
-    if (cropMs != null && flag("recCropNotice")) {
+    if (cropMs != null && !stopReason && flag("recCropNotice")) {
       const secs = Math.floor(cropMs / 1000);
       let shown = false;
       const showNotice = () => {
@@ -821,6 +829,7 @@ export function bindCapture() {
   }
   $("rec-modal-copy").addEventListener("click", () => trackRecAction(copyRecToClipboard()));
   $("rec-modal-yes").addEventListener("click", () => {
+    if (recSaveBusy || recSaveAsBusy || recCopyBusy) return; // the file is still moving
     const path = pendingRecPath;
     const take = recTakeKey;
     confirmDiscardOrProceed(() => {
@@ -941,17 +950,20 @@ export function bindCapture() {
     },
     // The automatic-save write into the screenshot folder, used by the close question's Save.
     saveToFolder: (image) => saveSnipToFolder(image),
+    // Keeping replaces what the prompt editor holds, so it asks while this editor is still open:
+    // Cancel then leaves the picture and its drawings where they are.
+    beforeKeep: (go) => confirmDiscardOrProceed(go),
     // The screenshot becomes a button that copies the image on click. The editor has closed by now.
     keep: (dataUrl) => {
       const name = pendingSnipName || t("snipTitle"); // read now: a later capture renames it
-      confirmDiscardOrProceed(() => openModal({
+      openModal({
         mode: "image-create",
         title: t("imageModalTitle"),
         name,
         image: dataUrl,
         showImage: true,
         copyImage: true,
-      }));
+      });
     },
     // A new capture arrives through "snip-captured", which asks before it replaces an editor that
     // holds unsaved edits; Cancel there leaves this editor as it is.

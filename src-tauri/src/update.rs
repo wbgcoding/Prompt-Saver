@@ -213,11 +213,23 @@ pub(crate) fn run_update_check(app: AppHandle) {
 
 // Add a version to the skip list: it will not be offered again.
 #[tauri::command(async)]
-pub(crate) fn skip_version(app: AppHandle, state: State<Db>, version: String) {
+pub(crate) fn skip_version(app: AppHandle, state: State<Db>, version: String) -> Result<(), String> {
     let mut store = lock(&state);
-    if add_skipped_version(&mut store.settings.skipped_versions, version) {
-        save_settings(&app, &store.settings);
+    skip_version_in(&mut store.settings, version, |s| save_settings(&app, s))
+}
+
+// A failed save puts the old list back: the version would be offered again at the next start.
+pub(crate) fn skip_version_in(
+    settings: &mut Settings,
+    version: String,
+    save: impl FnOnce(&Settings) -> bool,
+) -> Result<(), String> {
+    let previous = settings.skipped_versions.clone();
+    if add_skipped_version(&mut settings.skipped_versions, version) && !save(settings) {
+        settings.skipped_versions = previous;
+        return Err("save-failed".to_string());
     }
+    Ok(())
 }
 
 const SKIPPED_VERSIONS_MAX: usize = 20;

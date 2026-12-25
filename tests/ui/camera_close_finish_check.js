@@ -1,6 +1,8 @@
 // Camera window (ui/camera.js): a close pressed while a take is being finished waits for the
 // finish, but a finish error is shown first instead of closing the window over it. Runs the real
 // file in a node vm with stand-in elements, a scripted backend and a fake recorder.
+// The "opening the editor" notice of a slow hand-off leaves with the editor's answer; the
+// notice that the take was kept instead stays.
 // Run:  node tests/ui/camera_close_finish_check.js      Exit: 0 = clean, 1 = problems.
 const fs = require("fs");
 const path = require("path");
@@ -39,7 +41,8 @@ function fakeEl() {
   return el;
 }
 
-async function main() {
+// `backend` answers single commands; the rest is the plain happy path.
+async function boot(backend) {
   globalThis.document = globalThis.document || { addEventListener() {}, removeEventListener() {} };
   const shared = await import(pathToFileURL(path.join(uiDir, "floatShared.js")).href);
   const i18n = await import(pathToFileURL(path.join(uiDir, "i18n.js")).href);
@@ -84,7 +87,7 @@ async function main() {
         if (cmd === "default_recording_dir") return "C:/rec";
         if (cmd === "camera_begin_recording") return { path: "C:/rec/take.webm" };
         if (cmd === "camera_screen_elapsed_ms") return null;
-        if (cmd === "camera_finish_recording") throw new Error("finish failed");
+        if (backend[cmd]) return backend[cmd]();
         return null;
       },
     },
@@ -95,17 +98,36 @@ async function main() {
   vm.runInContext(code, sandbox, { filename: "camera.js" });
 
   const wait = (ms = 150) => new Promise((r) => setTimeout(r, ms));
-  const problems = [];
   await wait();
   listeners["camera-permission-ready"]();
   await wait();
   els["cam-start-btn"].click();
   await wait();
-  els["cam-stop-btn"].click();
-  els["cam-close"].click(); // the finish is on its way
-  await wait(400);
-  if (!els["cam-status-text"] || !els["cam-status-text"].textContent) problems.push("the finish error was never shown");
-  if (closed !== 0) problems.push("the window closed over the unseen finish error");
+  return { els, wait, closed: () => closed };
+}
+
+async function main() {
+  const problems = [];
+  const failing = await boot({ camera_finish_recording: () => { throw new Error("finish failed"); } });
+  failing.els["cam-stop-btn"].click();
+  failing.els["cam-close"].click(); // the finish is on its way
+  await failing.wait(400);
+  if (!failing.els["cam-status-text"] || !failing.els["cam-status-text"].textContent) problems.push("the finish error was never shown");
+  if (failing.closed() !== 0) problems.push("the window closed over the unseen finish error");
+
+  // The editor answers after the 400 ms notice: true = it took the take, false = it kept its
+  // unsaved work and refused.
+  for (const answer of [true, false]) {
+    const run = await boot({ open_video_editor: () => new Promise((r) => setTimeout(() => r(answer), 600)) });
+    run.els["cam-stop-btn"].click();
+    await run.wait(500);
+    const during = run.els["cam-status-text"].textContent;
+    await run.wait(500);
+    const after = run.els["cam-status-text"].textContent;
+    if (!during) problems.push("no notice while the editor is still opening");
+    if (answer && after) problems.push(`the opening notice stayed after the editor opened ("${after}")`);
+    if (!answer && (!after || after === during)) problems.push(`the kept-take notice is missing ("${after}")`);
+  }
   if (problems.length) {
     console.error("camera_close_finish_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);

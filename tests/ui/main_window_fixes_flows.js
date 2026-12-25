@@ -300,7 +300,7 @@ section(() => {
   const handler = src.slice(i, j);
   later(async () => {
     const go = async (fail) => {
-      const seen = { toasts: 0, closed: 0, info: "set" };
+      const seen = { toasts: 0, closed: 0, info: "set", resultHidden: false };
       let fn;
       const ctx = {
         updateInfo: { version: "9.9.9" },
@@ -308,6 +308,7 @@ section(() => {
         invoke: async () => { if (fail) throw "no"; }, errToast: () => { seen.toasts++; },
         setStatusText() {}, updateVersion: { classList: { remove() {} } }, appVersion: "1",
         closeUpdateModal: () => { seen.closed++; }, toast() {}, t: (k) => k,
+        $: (id) => ({ classList: { add: () => { if (id === "update-result") seen.resultHidden = true; } } }),
       };
       const sb = run("let updateInfo = ctx.updateInfo; const updateModal = ctx.updateModal;\n" + handler + "\nglobalThis.info = () => updateInfo;", { ...ctx, ctx });
       await fn();
@@ -315,9 +316,48 @@ section(() => {
     };
     const bad = await go(true);
     check(bad.toasts === 1 && bad.closed === 0 && bad.info !== null, "a failed save shows the error and keeps the notice");
+    check(!bad.resultHidden, "a failed save keeps the result line");
     const good = await go(false);
     check(good.closed === 1 && good.info === null, "a saved skip clears the notice");
+    check(good.resultHidden, "a saved skip hides the line saying the version is available");
   });
+});
+
+// A later check that finds nothing withdraws the earlier offer: no stale install dialog.
+section(() => {
+  const src = read("about.js");
+  const i = src.indexOf("updateBtn.addEventListener(\"click\", async () => {");
+  check(i > 0, "the check handler exists");
+  const handler = src.slice(i, src.indexOf("updateModal.install.addEventListener", i));
+  later(async () => {
+    const go = async (available, modalOpen) => {
+      let fn;
+      const seen = { closed: 0 };
+      const classes = { add() {}, remove() {}, toggle() {} };
+      const ctx = {
+        updateBtn: { addEventListener: (_e, f) => { fn = f; }, classList: classes, setAttribute() {}, removeAttribute() {} },
+        invoke: async () => ({ available, version: "9.9.9" }), setTimeout: (f) => f(),
+        $: () => ({ classList: classes }), setStatusText() {}, offerUpdate() {},
+        updateVersion: { classList: classes, dataset: {} }, appVersion: "1", LANG: "en", t: (k) => k,
+        updateModal: { skip: { classList: { contains: () => false } }, root: { classList: { contains: () => !modalOpen } } },
+        closeUpdateModal: () => { seen.closed++; },
+      };
+      const sb = run("let checking = false, installing = false, updateInfo = { available: true, version: \"9.9.9\" };\n" + handler + "\nglobalThis.info = () => updateInfo;", ctx);
+      await fn();
+      return { ...seen, info: sb.info() };
+    };
+    const gone = await go(false, true);
+    check(gone.info === null, "a check without an update drops the earlier offer");
+    check(gone.closed === 1, "and closes the dialog still showing it");
+  });
+});
+
+// A second backup of the same second carries "-2" on its folder name and still has a date.
+section(() => {
+  const sb = run(extractBlock(read("backups.js"), "export function parseStamp(").replace("export ", "") + "\nglobalThis.parse = parseStamp;", { Date, String, isNaN });
+  const plain = sb.parse("2026-12-24_12-00-00");
+  const second = sb.parse("2026-12-24_12-00-00-2");
+  check(!!plain && !!second && second.getTime() === plain.getTime(), "a suffixed backup name reads as the same date");
 });
 
 // 85. An unreadable pill video still sizes the pill, like a broken image does; a decode
@@ -554,6 +594,22 @@ section(() => {
   check(log.length === 0, "Escape without a countdown does nothing");
   check(/toast\(t\("recCountdownToast"\)[^\n]*onClick: cancelRecCountdown/.test(src), "the countdown toast carries a Cancel action");
   check(/document\.addEventListener\("keydown", recCountdownEscape\)/.test(src), "the Escape handler is registered");
+});
+
+// Picking a new target while the start countdown runs stops that countdown: it must not start a take
+// with the old target under the open picker.
+section(() => {
+  const src = read("capture.js");
+  const code = "let recCountdownTimer = setTimeout(() => {}, 0);\n" + extractBlock(src, "function cancelRecCountdown(") + "\n"
+    + extractBlock(src, "const startOrStopRecording = async () => {")
+    + ";globalThis.api = { startOrStopRecording, timer: () => recCountdownTimer };";
+  const log = [];
+  const sb = run(code, {
+    setTimeout, clearTimeout: () => log.push("clear"), recordBtnActive: () => false, errToast() {},
+    invoke: (cmd) => { log.push(cmd); return Promise.resolve(); },
+  });
+  sb.api.startOrStopRecording();
+  check(log.join() === "clear,open_recorder" && sb.api.timer() === 0, `a new pick cancels the running countdown first (got ${log.join()})`);
 });
 
 // Backup diagnostics cards read label first, then value; the content preview and the

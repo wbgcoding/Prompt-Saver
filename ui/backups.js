@@ -39,7 +39,8 @@ export function prettyStamp(name) {
 export function parseStamp(name) {
   const [d, tm] = String(name).split("_");
   if (!d) return null;
-  const dt = new Date(`${d}T${(tm || "00-00-00").replace(/-/g, ":")}`);
+  // The backend appends "-2", "-3" for a second backup within one second: not part of the time.
+  const dt = new Date(`${d}T${(tm || "00-00-00").split("-").slice(0, 3).join(":")}`);
   return isNaN(dt.getTime()) ? null : dt;
 }
 // Written optimistically; a refused write (read-only data folder) puts the stored value back,
