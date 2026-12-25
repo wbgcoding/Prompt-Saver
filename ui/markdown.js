@@ -140,7 +140,8 @@ export const MD_OL = /^\s{0,3}\d{1,9}[.)]\s+(.*)$/;
 const MD_LIST_CONT = /^(?: {2,}|\t)\S/;
 // Underscore emphasis needs a word boundary on both sides, so snake_case names and
 // placeholder names keep their underscores.
-export const MD_INLINE = /`([^`\n]+)`|\[([^\]\n]*)\]\([^)\n]*\)|\*\*([^*\n]+)\*\*|(?<![\p{L}\p{N}_])__([^_\n]+)__(?![\p{L}\p{N}_])|\*([^*\n]+)\*|(?<![\p{L}\p{N}_])_([^_\n]+)_(?![\p{L}\p{N}_])/gu;
+// No marker may face a space on its inner side: "2 * 3 * 4" and "*.js and *.ts" are plain text.
+export const MD_INLINE = /`([^`\n]+)`|\[([^\]\n]*)\]\([^)\n]*\)|\*\*(?!\s)([^*\n]+)(?<!\s)\*\*|(?<![\p{L}\p{N}_])__(?!\s)([^_\n]+)(?<!\s)__(?![\p{L}\p{N}_])|\*(?!\s)([^*\n]+)(?<!\s)\*|(?<![\p{L}\p{N}_])_(?!\s)([^_\n]+)(?<!\s)_(?![\p{L}\p{N}_])/gu;
 
 export function mdInline(s) {
   MD_INLINE.lastIndex = 0;

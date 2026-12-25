@@ -230,6 +230,13 @@ check("auto detect renders one code block", md("def f(x):\n    return x", { code
 check("auto detect off leaves markdown", md("def f(x):\n    return x").startsWith("<p>"), true);
 check("auto detect on without highlight is escaped plain code", md("function f(a) {\n  return a < 1;\n}", { codeAutoDetect: true, codeHighlight: false }), '<pre class="md-code"><code>function f(a) {\n  return a &lt; 1;\n}</code></pre>');
 
+// ---- loose markers are text
+for (const text of ["Edit all *.js and *.ts files", "2 * 3 * 4", "a ** b ** c", "fill _ and _ in", "a __ b __ c"]) {
+  check(`loose markers stay: ${text}`, md(text), `<p>${text}</p>`);
+  check(`loose markers are no syntax: ${text}`, api.hasMarkdownSyntax(text), false);
+}
+check("tight markers still format", md("*a b* **c d** _e_ __f__"), "<p><em>a b</em> <strong>c d</strong> <em>e</em> <strong>f</strong></p>");
+
 // ---- hasMarkdownSyntax
 const has = api.hasMarkdownSyntax;
 check("syntax: empty", has(""), false);
