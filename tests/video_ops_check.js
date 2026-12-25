@@ -45,6 +45,7 @@ function makeSandbox(extra) {
       extractBlock("trimBounds", "function trimBounds() {"),
       extractBlock("keptSegments", "function keptSegments() {"),
       extractBlock("speedRate", "const speedRate = () => {") + ";",
+      extractBlock("clipAtOutMs", "function clipAtOutMs(op) {"),
       extractBlock("timelinePlan", "function timelinePlan() {"),
       extractBlock("planEntryOutMs", "function planEntryOutMs(entry) {"),
       extractBlock("outMs", "function outMs(srcMs, atEnd) {"),
@@ -55,6 +56,8 @@ function makeSandbox(extra) {
       extractBlock("isLosslessCopy", "function isLosslessCopy() {"),
       extractBlock("pushOp", "function pushOp(op, opts) {"),
       extractBlock("pushReplacing", "function pushReplacing(match, op, opts) {"),
+      extractLine("editsKey", "const editsKey = (ops) => JSON.stringify(ops.filter((o) => o.tool !== \"removal\"), (k, v) => (k.startsWith(\"_\") ? undefined : v));"),
+      extractLine("hasEdits", "const hasEdits = () => editsKey(VE.ops) !== editsKey(VE.baseOps);"),
       extractLine("liveOverlay", "const liveOverlay = (op) => VE.ops.find((o) => o.id === op.id) || op;"),
       extractBlock("commitOverlay", "function commitOverlay(op, changes) {"),
       extractBlock("capPrevChain", "function capPrevChain(op, max) {"),
@@ -97,6 +100,7 @@ function baseState(ops) {
   return {
     dur: 20000,
     ops,
+    baseOps: [],
     probe: { stream_copy_safe: true },
     audio: { sys: { mute: false, vol: 100 }, mic: { mute: false, vol: 100 } },
   };
@@ -240,7 +244,7 @@ async function closeChecks() {
     const texts = [];
     const sb = makeSandbox({
       t: (k) => k, confirmDialog: async ({ message }) => { texts.push(message); return false; },
-      invoke: () => Promise.resolve(), saveEditStateNow: async () => {}, appWin: winStub().win,
+      invoke: () => Promise.resolve(), saveEditStateNow: async () => true, appWin: winStub().win,
     });
     sb.VE = baseState([{ tool: "cut", startMs: 0, endMs: 1000 }]);
     Object.assign(sb.VE, { exporting: true, dirty, editStateKeepOn: keep });
@@ -290,7 +294,7 @@ async function closeAskChecks() {
         if (cmd === "discard_edit_state") discards += 1;
         return Promise.resolve();
       },
-      saveEditStateNow: async () => { saves += 1; }, stopEditStateAutosave: () => {}, appWin: stub.win, showPanel: (id) => panels.push(id),
+      saveEditStateNow: async () => { saves += 1; return true; }, stopEditStateAutosave: () => {}, appWin: stub.win, showPanel: (id) => panels.push(id),
     });
     sb.VE = baseState(c.ops);
     Object.assign(sb.VE, { exporting: !!c.exporting, dirty: c.dirty, editStateKeepOn: c.keep !== false, src: "C:/a.mp4" });
@@ -313,14 +317,14 @@ async function closeAskChecks() {
   expect("source switch: asks through askUnsavedEdits", loadHandler.includes("await askUnsavedEdits()") && !loadHandler.includes("confirmDialog"), "");
   expect("source switch: Save stores the draft first", /choice === "save"[\s\S]{0,160}saveEditStateNow\(\)/.test(loadHandler), "");
   const onDone = src.slice(src.indexOf('$("ve-ffmpeg-get").addEventListener'), src.indexOf("export function showPanel"));
-  expect("ffmpeg download: keeps unexported edits", /if \(VE\.ops\.length && VE\.dirty\) \{ loadStrip\(\); scheduleWaves\(\); \} else await reloadCurrentSource\(\);/.test(onDone), onDone);
+  expect("ffmpeg download: keeps unexported edits", /if \(VE\.dirty && hasEdits\(\)\) await reprobeSource\(\); else await reloadCurrentSource\(\);/.test(onDone), onDone);
   // A second request while the question is open is ignored (Alt+F4 pressed twice).
   const stub = winStub();
   let asked = 0;
   let answer;
   const sb = makeSandbox({
     t: (k) => k, confirmDialog: () => { asked += 1; return new Promise((r) => { answer = r; }); },
-    invoke: () => Promise.resolve(), saveEditStateNow: async () => {}, stopEditStateAutosave: () => {}, appWin: stub.win,
+    invoke: () => Promise.resolve(), saveEditStateNow: async () => true, stopEditStateAutosave: () => {}, appWin: stub.win,
   });
   sb.VE = baseState([{ tool: "cut", startMs: 0, endMs: 1000 }]);
   Object.assign(sb.VE, { dirty: true, src: "C:/a.mp4" });
@@ -1148,6 +1152,7 @@ const pending = [];
   sb.$ = (id) => (fields[id] = fields[id] || { value: "" });
   sb.persistExportSettings = () => {};
   sb.updateExportNote = () => {};
+  sb.updateScaleCurrent = () => {};
   sb.syncExportQuality = () => {};
   run(extractBlock("applyPreset", "function applyPreset(format, quality, downscale) {"));
   run("applyPreset('mp4', 'small', '720')");
@@ -1273,8 +1278,495 @@ const pending = [];
   expect("a new load stops the old autosave", stopped === 1 && sb.VE.editStateSize === 0 && sb.VE.editStateMtime === 0, `${stopped}/${sb.VE.editStateSize}/${sb.VE.editStateMtime}`);
 }
 
+// A second recording can arrive through the load event while the window still waits for its
+// theme and settings. It is the newer wish, so the startup answer must not load over it.
+async function bootRaceCheck() {
+  const boot = fs.readFileSync(path.join(__dirname, "..", "ui", "video.js"), "utf8").replace(/\r\n/g, "\n");
+  const body = boot.slice(boot.indexOf("(async () => {"));
+  const run = async (startPath, eventAt) => {
+    const loads = [];
+    const msg = { dataset: {}, textContent: "" };
+    const VE = { src: "" };
+    let textsDone;
+    const sb = vm.createContext({
+      VE, $: () => msg, t: (k) => k, settings: {}, textsReady: new Promise((done) => { textsDone = done; }),
+      invoke: async (cmd) => {
+        if (cmd !== "video_editor_source") return null;
+        if (eventAt === "startup") VE.src = "B.mp4";
+        return startPath ? { path: startPath } : null;
+      },
+      applyTheme() {}, assignSettings() {}, applySettings() {}, assignTextsReady() {}, loadTexts: async () => {},
+      renderSpeedSteps() {}, renderScalePresets() {}, requestAnimationFrame() {}, tick() {},
+      loadRecording: async (p) => { loads.push(p); VE.src = p; },
+    });
+    const running = vm.runInContext(body, sb);
+    await new Promise((done) => setImmediate(done));
+    if (eventAt === "texts") VE.src = "B.mp4";
+    textsDone();
+    await running;
+    return { loads, msg: msg.textContent, src: VE.src };
+  };
+  const raced = await run("A.mp4", "startup");
+  expect("a recording opened during startup is not replaced by the startup one", raced.loads.length === 0 && raced.src === "B.mp4", JSON.stringify(raced));
+  const plain = await run("A.mp4", "");
+  expect("a normal start loads the startup recording", plain.loads.join() === "A.mp4", JSON.stringify(plain));
+  const none = await run("", "");
+  expect("a start without a recording says so", none.msg === "veNoRecording", JSON.stringify(none));
+  const late = await run("", "texts");
+  expect("a recording opened while the texts load is not labelled missing", late.msg === "", JSON.stringify(late));
+}
+
+// The file stamp a draft is filed under is read on every load, also with "keep the editing state"
+// off: switched on while the editor is open, the next save has to reach the store.
+async function lateKeepCheck() {
+  const calls = [];
+  const sb = vm.createContext({
+    VE: { editStateKeepOn: false, src: "a.mp4", loadGen: 1, ops: [], baseOps: [], dirty: false, editStateSize: 0, editStateMtime: 0 },
+    invoke: async (cmd, args) => { calls.push([cmd, args]); return cmd === "stat_file" ? [5, 6] : null; },
+  });
+  vm.runInContext([
+    extractLine("editsKey", "const editsKey = (ops) => JSON.stringify(ops.filter((o) => o.tool !== \"removal\"), (k, v) => (k.startsWith(\"_\") ? undefined : v));"),
+    extractLine("hasEdits", "const hasEdits = () => editsKey(VE.ops) !== editsKey(VE.baseOps);"),
+    "async " + extractBlock("checkEditState", "function checkEditState(path, myGen) {"),
+    extractBlock("saveEditStateNow", "async function saveEditStateNow() {"),
+  ].join("\n"), sb);
+  await vm.runInContext("checkEditState('a.mp4', 1)", sb);
+  expect("with keep off no stored draft is read", !calls.some(([cmd]) => cmd === "load_edit_state"), calls.map(([cmd]) => cmd).join());
+  Object.assign(sb.VE, { editStateKeepOn: true, dirty: true, ops: [{ tool: "trim", startMs: 0, endMs: 900 }] });
+  await vm.runInContext("saveEditStateNow()", sb);
+  const save = calls.find(([cmd]) => cmd === "save_edit_state");
+  expect("keep switched on after the load still saves the draft", !!save && save[1].size === 5 && save[1].mtime === 6, calls.map(([cmd]) => cmd).join());
+}
+
+// "Unsaved changes" means a difference from the loaded state: a remembered default scale, or an
+// overlay added and deleted again, leaves nothing to ask about and nothing worth a draft.
+async function noRealEditCheck() {
+  const overlay = { tool: "overlay", kind: "rect", id: "R", startMs: 0, endMs: 900 };
+  const cases = [
+    { name: "one change undone over a default scale", key: "50", edit: ["pushReplacing((o) => o.tool === 'trim', { tool: 'trim', startMs: 0, endMs: 900 })", "undo()"] },
+    { name: "an overlay added and deleted", key: "", edit: [`pushOp(${JSON.stringify(overlay)})`, "removeOps((o) => o.id === 'R')"] },
+    { name: "the default scale chosen again", key: "50", edit: ["setScaleOp(640, 360)", "setScaleOp(960, 540)"] },
+    { name: "a change over a default scale", key: "50", edit: ["setScaleOp(640, 360)"], asks: true },
+  ];
+  for (const c of cases) {
+    const calls = [];
+    let asked = 0;
+    const sb = makeSandbox({
+      t: (k) => k, $: () => ({ disabled: false }), confirmDialog: async () => { asked += 1; return false; },
+      invoke: async (cmd) => { calls.push(cmd); }, stopEditStateAutosave: () => {}, appWin: winStub().win, showPanel: () => {},
+    });
+    sb.VE = Object.assign(baseState([]), { w: 1920, h: 1080, floor: 0, redo: [], undoMax: 50, dirty: false, editStateKeepOn: true, editStateSize: 5, editStateMtime: 6, src: "a.mp4" });
+    sb.afterOpsChanged = () => { sb.VE.dirty = true; };
+    vm.runInContext(extractBlock("applyDefaultScale", "function applyDefaultScale(key) {"), sb);
+    vm.runInContext(extractBlock("saveEditStateNow", "async function saveEditStateNow() {"), sb);
+    vm.runInContext(`applyDefaultScale("${c.key}")`, sb);
+    for (const step of c.edit) vm.runInContext(step, sb);
+    await vm.runInContext("saveEditStateNow()", sb);
+    const wrote = calls.join();
+    await vm.runInContext("closeWindow()", sb);
+    const detail = `asked=${asked} autosave=${wrote}`;
+    expect(`close: ${c.name} ${c.asks ? "asks" : "asks nothing"}`, asked === (c.asks ? 1 : 0), detail);
+    expect(`autosave: ${c.name} ${c.asks ? "keeps a draft" : "drops the draft"}`, wrote === (c.asks ? "save_edit_state" : "discard_edit_state"), detail);
+  }
+}
+
+// A draft that could not be stored keeps the editor on its recording: closing or switching would
+// drop the edits. A later attempt that succeeds goes through.
+async function failedDraftSaveCheck() {
+  const state = () => ({ dirty: true, editStateKeepOn: true, editStateSize: 5, editStateMtime: 6, src: "a.mp4", loadGen: 1 });
+  const rig = (over, choice) => {
+    const r = { failing: true, saves: 0, acks: [], toasts: [], loads: [], win: winStub(), listeners: {} };
+    r.sb = makeSandbox({
+      t: (k) => k, toast: (m) => r.toasts.push(m), confirmDialog: async () => choice, appWin: r.win.win, showPanel() {},
+      stopEditStateAutosave() {}, requestExportCancel() {}, addAlignedCameraOverlay() {},
+      listen: (name, fn) => { r.listeners[name] = fn; }, loadRecording: (path) => r.loads.push(path),
+      invoke: async (cmd, args) => {
+        if (cmd === "video_editor_close_ack" || cmd === "video_editor_load_ack") r.acks.push(args.state);
+        if (cmd === "save_edit_state") { r.saves += 1; if (r.failing) throw new Error("db unavailable"); }
+      },
+    });
+    r.sb.VE = Object.assign(baseState([{ tool: "trim", startMs: 0, endMs: 900 }]), state(), over);
+    vm.runInContext(extractBlock("saveEditStateNow", "async function saveEditStateNow() {"), r.sb);
+    vm.runInContext(extractBlock("video-editor-load", 'listen("video-editor-load"') + ");", r.sb);
+    return r;
+  };
+  const detail = (r) => `saves=${r.saves} acks=${r.acks} win=${r.win.log} toasts=${r.toasts} loads=${r.loads}`;
+
+  const close = rig({}, true);
+  await vm.runInContext("closeWindow()", close.sb);
+  expect("failed save: the window stays and says why", !close.win.log.includes("close") && close.acks.join() === "cancel" && close.toasts.join() === "persistFailed", detail(close));
+  close.failing = false;
+  await vm.runInContext("closeWindow()", close.sb);
+  expect("failed save: the retry closes", close.saves === 2 && close.win.log.includes("close") && close.acks.join() === "cancel,allow", detail(close));
+
+  const gaveUp = rig({}, "alt");
+  await vm.runInContext("closeWindow()", gaveUp.sb);
+  expect("failed save: Don't save still closes", gaveUp.saves === 0 && gaveUp.win.log.includes("close"), detail(gaveUp));
+
+  const noStamp = rig({ editStateSize: 0 }, true);
+  noStamp.failing = false;
+  await vm.runInContext("closeWindow()", noStamp.sb);
+  expect("no file stamp: edits cannot be stored, the window stays", !noStamp.win.log.includes("close") && noStamp.toasts.join() === "persistFailed", detail(noStamp));
+
+  const running = rig({ exporting: true }, true);
+  await vm.runInContext("closeWindow()", running.sb);
+  expect("failed save during an export: the window stays", !running.win.log.includes("close") && running.toasts.join() === "persistFailed", detail(running));
+
+  const other = rig({}, true);
+  await other.listeners["video-editor-load"]({ payload: { path: "b.mp4", request_id: 1 } });
+  expect("failed save: the other recording is not loaded", other.loads.length === 0 && other.acks.join() === "asking,refused" && other.toasts.join() === "persistFailed", detail(other));
+  other.failing = false;
+  await other.listeners["video-editor-load"]({ payload: { path: "b.mp4", request_id: 2 } });
+  expect("failed save: the retry switches recordings", other.loads.join() === "b.mp4" && other.acks.join() === "asking,refused,asking,accepted", detail(other));
+}
+
+// Without ffmpeg the size comes from the player, which does not know it before the metadata is in.
+async function probeSizeCheck() {
+  const applied = [];
+  const node = { classList: { toggle() {} } };
+  const sb = vm.createContext({
+    VE: { probe: null, dur: 0, fps: 30, w: 0, h: 0, pendingScaleKey: "480" },
+    videoEl: { duration: NaN, videoWidth: 0, videoHeight: 0 },
+    $: () => node, fmtTime: String, updateAudioLabels() {}, layoutTrack() {}, renderRects() {},
+    applyDefaultScale: (key) => applied.push(`${key}@${sb.VE.w}x${sb.VE.h}`),
+  });
+  vm.runInContext(extractBlock("applyProbe", "function applyProbe(probe) {"), sb);
+  sb.applyProbe(null);
+  expect("unknown player size is not guessed", sb.VE.w === 0 && sb.VE.h === 0 && applied.length === 0, `${sb.VE.w}x${sb.VE.h} ${applied}`);
+  Object.assign(sb.videoEl, { duration: 5, videoWidth: 1280, videoHeight: 720 });
+  sb.applyProbe(null);
+  expect("the player size is taken once it is known", sb.VE.w === 1280 && sb.VE.h === 720, `${sb.VE.w}x${sb.VE.h}`);
+  expect("the saved scale waits for the real size", applied.join() === "480@1280x720", applied.join());
+  expect("metadata fills a size that is still missing", src.includes("if (!VE.dur || !VE.w) applyProbe(VE.probe);"));
+}
+
+// The size estimate next to the scale follows format and quality, and silent formats show none.
+async function scaleEstimateCheck() {
+  const nodes = {};
+  const node = (id) => (nodes[id] ||= { value: "", textContent: "", classList: { toggle() {} }, querySelectorAll: () => [], listeners: {}, addEventListener(type, fn) { this.listeners[type] = fn; } });
+  let format = "mp4";
+  const sb = vm.createContext({
+    VE: {}, $: node, LANG: "en", AUDIO_KBPS_ESTIMATE: 128, SCALE_HEIGHT_PRESETS: [], SILENT_FORMATS: new Set(["gif"]),
+    opOf: () => ({ w: 640, h: 360 }), effectiveSize: () => ({ w: 1280, h: 720 }), isUncommitted: () => false,
+    videoKbps: () => 1000, totalOutMs: () => 10000, currentScalePresetKey: () => null, exportFormat: () => format,
+    fmtSizeCompact: (bytes) => String(bytes), t: (key) => (key === "veScaleCurrent" ? "size {size}" : key),
+  });
+  vm.runInContext(extractBlock("updateScaleCurrent", "function updateScaleCurrent() {"), sb);
+  sb.updateScaleCurrent();
+  expect("a format with sound estimates a size", node("ve-scale-current").textContent === "size 1410000", node("ve-scale-current").textContent);
+  format = "gif";
+  sb.updateScaleCurrent();
+  expect("a silent format shows no size", node("ve-scale-current").textContent === "veScaleCurrentNoSize", node("ve-scale-current").textContent);
+
+  const calls = [];
+  Object.assign(sb, {
+    attachSelectPicker() {}, withExtension: (p) => p, formatExt: String, syncExportQuality() {}, persistExportSettings() {},
+    updateExportNote() {}, updateScaleCurrent: () => calls.push("scale"), applyScalePresetKey() {},
+  });
+  vm.runInContext(extractBlock("format and quality handlers", "for (const id of [\"ve-export-format\", \"ve-export-quality\"]) {"), sb);
+  node("ve-export-quality").listeners.change();
+  node("ve-export-format").listeners.change();
+  expect("a quality or format change refreshes the estimate", calls.length === 2, calls.length);
+  calls.length = 0;
+  vm.runInContext(extractBlock("applyPreset", "function applyPreset(format, quality, downscale) {"), sb);
+  sb.applyPreset("gif", "small", "");
+  expect("a preset refreshes the estimate", calls.length === 1, calls.length);
+}
+
+// Arrows and Delete stay away from the overlay while its colour palette is open.
+async function colorDotKeysCheck() {
+  const start = src.indexOf('document.addEventListener("keydown", (e) => {\n  if (!$("confirm-modal")');
+  const listener = src.slice(start, src.indexOf("\n});", start) + 4);
+  let handler;
+  let palette = true;
+  const hidden = { classList: { contains: () => true } };
+  const sb = vm.createContext({
+    document: { addEventListener: (type, fn) => { handler = fn; }, querySelector: (sel) => (palette && sel === ".color-dot-pop:not(.hidden)" ? {} : null), activeElement: {} },
+    $: () => hidden, colorPop: hidden, ovCtxPop: hidden, addVideoPop: hidden, keepsOwnKeys: () => false,
+  });
+  vm.runInContext(listener, sb);
+  for (const key of ["Delete", "Backspace", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]) {
+    let prevented = false;
+    let passed = false;
+    try { handler({ key, code: key, preventDefault: () => { prevented = true; } }); } catch { passed = true; }
+    expect(`open palette swallows ${key}`, prevented && !passed, `prevented=${prevented} passed=${passed}`);
+  }
+}
+
+// Duplicating an inserted video counts against the same limit as picking one.
+async function duplicateLimitCheck() {
+  const toasts = [];
+  const pushed = [];
+  let count = 10;
+  const sb = vm.createContext({
+    VE: { ovDupOffsetPx: 10 }, EXTRA_CLIPS_MAX: 10, extraClipCount: () => count, newId: () => "n", snapRect: (r) => r,
+    t: (k) => `${k} {n}`, toast: (m) => toasts.push(m), pushOp: (op) => pushed.push(op), showPanel() {},
+  });
+  vm.runInContext(extractBlock("duplicateOverlay", "function duplicateOverlay(op) {"), sb);
+  sb.duplicateOverlay({ tool: "overlay", kind: "video", id: "a" });
+  expect("a full project takes no duplicated video", pushed.length === 0 && toasts.join() === "veClipLimit 10", `${pushed.length} ${toasts}`);
+  sb.duplicateOverlay({ tool: "overlay", kind: "image", id: "b" });
+  expect("other overlays can still be duplicated", pushed.length === 1, pushed.length);
+  count = 9;
+  sb.duplicateOverlay({ tool: "overlay", kind: "video", id: "c" });
+  expect("below the limit a video is duplicated", pushed.length === 2, pushed.length);
+}
+
+// A section inserted at the current position stays at that spot of the source through later edits.
+async function clipAnchorCheck() {
+  const sb = makeSandbox({ afterOpsChanged() {}, newId: () => "c", exportFormat: () => "mp4" });
+  const from = src.indexOf("function createClip(");
+  vm.runInContext(src.slice(from, src.indexOf("\n}\n", from) + 2), sb);
+  sb.VE = baseState([]);
+  Object.assign(sb.VE, { dur: 60000, playhead: 30000, floor: 0, redo: [], undoMax: 50 });
+  sb.createClip({ path: "C:/x/clip.mp4", probe: { duration_ms: 5000 } }, "cut");
+  const splitAt = () => sb.timelinePlan()[0].b;
+  const sentAt = () => sb.exportOperations().find((o) => o.type === "clip").atMs;
+  expect("inserted at the playhead", splitAt() === 30000 && sentAt() === 30000, `${splitAt()} ${sentAt()}`);
+  sb.VE.ops.push({ tool: "speed", rate: 2 });
+  expect("a speed change keeps the source spot", splitAt() === 30000 && sentAt() === 15000, `${splitAt()} ${sentAt()}`);
+  sb.VE.ops.push({ tool: "cut", startMs: 0, endMs: 10000 });
+  const plan = sb.timelinePlan();
+  expect("a cut in front keeps the source spot", plan[0].a === 10000 && plan[0].b === 30000 && sentAt() === 10000, `${JSON.stringify(plan[0])} ${sentAt()}`);
+  sb.VE.ops = [{ tool: "speed", rate: 2 }, { tool: "clip", position: "cut", atMs: 10000, path: "C:/x/old.mp4", durationMs: 5000 }];
+  expect("a stored draft without an anchor keeps its position", splitAt() === 20000 && sentAt() === 10000, `${splitAt()} ${sentAt()}`);
+}
+
+// A typed value the editor bounds back to "no edit" leaves the field showing what is in force.
+async function fieldRefreshCheck() {
+  const nodes = {};
+  const node = (id) => (nodes[id] ||= { value: "", listeners: {}, classList: { toggle() {} }, querySelectorAll: () => [], addEventListener(type, fn) { this.listeners[type] = fn; } });
+  const sb = vm.createContext({
+    VE: { dur: 20000, w: 1920, h: 1080, keepPitch: true }, $: node, MIN_CLIP_MS: 100, LANG: "en", SCALE_HEIGHT_PRESETS: [], SILENT_FORMATS: new Set(),
+    clamp: (v, lo, hi) => Math.min(hi, Math.max(lo, v)), even: (v) => Math.round(v / 2) * 2,
+    opOf: () => undefined, removeOps() {}, pushReplacing() {}, isUncommitted: () => false, parseTime: Number, fmtTime: (ms) => `t${ms}`,
+    effectiveSize: () => ({ w: 1920, h: 1080 }), currentScalePresetKey: () => "", t: String, exportFormat: () => "mp4",
+    persistExportSettings() {}, updateExportNote() {}, scaleForPercent: () => null,
+  });
+  for (const [label, marker] of [["setTrim", "function setTrim(startMs, endMs) {"], ["renderEditFields", "function renderEditFields() {"],
+    ["setSpeed", "function setSpeed(rate) {"], ["updateScaleCurrent", "function updateScaleCurrent() {"], ["setScaleOp", "function setScaleOp(w, h) {"]]) {
+    vm.runInContext(extractBlock(label, marker), sb);
+  }
+  const wire = (from, to) => vm.runInContext(src.slice(src.indexOf(from), src.indexOf(to, src.indexOf(from))), sb);
+  wire('$("ve-trim-start-val").addEventListener("change"', "// Decorate the static");
+  wire('$("ve-speed-custom").addEventListener("change"', '$("ve-speed-pitch").addEventListener');
+  wire('$("ve-scale-w").addEventListener("change"', '$("ve-scale-lock").addEventListener');
+  const type = (id, value) => { node(id).value = value; node(id).listeners.change(); return node(id).value; };
+  const end = type("ve-trim-end-val", "99000000");
+  expect("an end past the recording shows the recording length", end === "t20000", end);
+  const start = type("ve-trim-start-val", "-5");
+  expect("a start before the recording shows zero", start === "t0", start);
+  const speed = type("ve-speed-custom", "0");
+  expect("an unusable speed shows the real one", speed === 1, speed);
+  const w = type("ve-scale-w", "1919");
+  expect("a width rounded to the source size shows it", w === 1920, w);
+  const h = type("ve-scale-h", "1079");
+  expect("a height rounded to the source size shows it", h === 1080, h);
+}
+
+// A size past the encoder limit shrinks both sides together, so the picture keeps its shape.
+async function scaleCapCheck() {
+  const run = (eff, w, h) => {
+    const pushed = [];
+    const sb = vm.createContext({
+      clamp: (v, lo, hi) => Math.min(hi, Math.max(lo, v)), even: (v) => Math.round(v / 2) * 2,
+      effectiveSize: () => eff, removeOps() {}, pushReplacing: (m, op) => pushed.push(op),
+    });
+    vm.runInContext(extractBlock("setScaleOp", "function setScaleOp(w, h) {"), sb);
+    sb.setScaleOp(w, h);
+    return pushed.length ? `${pushed[0].w}x${pushed[0].h}` : "none";
+  };
+  const wide = run({ w: 2560, h: 1440 }, 10240, 5760);
+  expect("400 percent of a wide source keeps its shape", wide === "7680x4320", wide);
+  const tall = run({ w: 1080, h: 1920 }, 7680, 13653);
+  expect("a locked width on a tall source keeps its shape", tall === "4320x7680", tall);
+  const free = run({ w: 1920, h: 1080 }, 7680, 100);
+  expect("a size within the limit stays as typed", free === "7680x100", free);
+}
+
+// Only a video extension is swapped: a dot inside the typed name belongs to the name.
+async function extensionSwapCheck() {
+  const sb = vm.createContext({});
+  const line = src.split("\n").find((l) => l.includes("const withExtension = "));
+  vm.runInContext(line.replace(/^export /, "") + "\nglobalThis.swap = withExtension;", sb);
+  const cases = [["D:\\Out\\Version 1.5 demo", "D:\\Out\\Version 1.5 demo.mp4"], ["D:\\Out\\a.webm", "D:\\Out\\a.mp4"],
+    ["D:\\Out\\a.MKV", "D:\\Out\\a.mp4"], ["D:\\Out\\a.mp4", "D:\\Out\\a.mp4"], ["D:\\v1.2\\clip", "D:\\v1.2\\clip.mp4"]];
+  for (const [from, to] of cases) expect(`destination ${from}`, sb.swap(from, "mp4") === to, sb.swap(from, "mp4"));
+}
+
+// The video tool arriving after edits were made: the source is probed again, the edits stay.
+async function reprobeCheck() {
+  const log = [];
+  const ops = [{ tool: "cut", startMs: 0, endMs: 1000 }];
+  let muxed = false;
+  const el = { src: "asset:C:/a.mp4", currentTime: 4, load() {}, removeAttribute(n) { this[n] = ""; this.currentTime = 0; } };
+  const probe = () => ({ has_mic_track: muxed, mic_sidecar: muxed ? null : "C:/a.wav", has_keys_sidecar: true });
+  const sb = makeSandbox({
+    videoEl: el, convertFileSrc: (p) => `asset:${p}`, noteFfmpeg() {},
+    invoke: async (cmd) => {
+      log.push(cmd);
+      if (cmd === "probe_recording") return probe();
+      if (cmd === "mux_mic_track") { expect("reprobe: the player lets go of the file before the mux", el.src === "", el.src); muxed = true; return null; }
+      if (cmd === "stat_file") return muxed ? [20, 2] : [10, 1];
+      if (cmd === "read_key_sidecar") return ["k"];
+      return null;
+    },
+    applyProbe: (p) => { sb.VE.probe = p; sb.VE.hasMic = !!p.has_mic_track; },
+    afterOpsChanged() {}, loadStrip: () => log.push("strip"), scheduleWaves: () => log.push("waves"),
+    saveEditStateNow: async () => { log.push(`save ${sb.VE.editStateSize}/${sb.VE.editStateMtime}`); return true; },
+  });
+  sb.VE = { src: "C:/a.mp4", loadGen: 3, playhead: 4000, ops, dirty: true, probe: null, hasMic: false, editStateSize: 10, editStateMtime: 1 };
+  vm.runInContext(extractBlock("reprobeSource", "async function reprobeSource() {"), sb);
+  await vm.runInContext("reprobeSource()", sb);
+  expect("reprobe: the mic track is found", sb.VE.hasMic === true, JSON.stringify(log));
+  expect("reprobe: the edits stay", sb.VE.ops === ops && sb.VE.ops.length === 1 && sb.VE.dirty === true, JSON.stringify(sb.VE.ops));
+  expect("reprobe: the player is back at its spot", el.src === "asset:C:/a.mp4" && el.currentTime === 4, `${el.src} ${el.currentTime}`);
+  expect("reprobe: the draft is stored for the rewritten file", log.includes("save 20/2"), JSON.stringify(log));
+  expect("reprobe: key data, strip and waves follow", sb.VE.keySidecar && log.includes("strip") && log.includes("waves"), JSON.stringify(log));
+}
+
+// The frame of a seek arrives late: the pixelate preview samples it again once it is there.
+async function seekedRedrawCheck() {
+  const handlers = {};
+  const drawn = [];
+  const sb = vm.createContext({
+    videoEl: { addEventListener: (name, fn) => { handlers[name] = fn; } },
+    videoBox: () => "box", renderOverlayLive: (vb) => drawn.push(vb),
+  });
+  const line = src.split("\n").find((l) => l.startsWith('videoEl.addEventListener("seeked"'));
+  if (line) vm.runInContext(line, sb);
+  if (handlers.seeked) handlers.seeked();
+  expect("seeked: the overlays are drawn again from the new frame", drawn.join() === "box", drawn.join());
+}
+
+// An arrow key that cannot move the overlay any further records no step.
+async function nudgeEdgeCheck() {
+  const pushed = [];
+  const classes = new Set();
+  const sb = vm.createContext({
+    VE: { w: 1920, h: 1080, numFieldStep: 2 }, NUM_FIELD_BIG_STEP: 10, RECT_MIN_PX: 16,
+    even: (v) => Math.round(v / 2) * 2, clamp: (v, lo, hi) => Math.min(hi, Math.max(lo, v)),
+    $: () => ({ classList: { contains: (c) => classes.has(c) } }),
+    rectFor: (op) => op.rect, pushReplacing: (m, op) => pushed.push(op),
+    snapRect: (r) => ({ ...r, x: Math.max(0, r.x), y: Math.max(0, r.y) }),
+  });
+  vm.runInContext("const rectsEqual = " + src.split("const rectsEqual = ")[1].split("\n")[0], sb);
+  vm.runInContext(extractBlock("nudgeSelectedOverlay", "function nudgeSelectedOverlay(op, e) {"), sb);
+  const box = { id: "a", tool: "frame", rect: { x: 0, y: 0, w: 16, h: 100 } };
+  const text = { id: "t", tool: "text", x: 0, y: 0 };
+  sb.nudgeSelectedOverlay(box, { key: "ArrowLeft" });
+  sb.nudgeSelectedOverlay(box, { key: "ArrowLeft", ctrlKey: true });
+  sb.nudgeSelectedOverlay(text, { key: "ArrowUp" });
+  expect("nudge at the edge: no step", pushed.length === 0, JSON.stringify(pushed));
+  sb.nudgeSelectedOverlay(box, { key: "ArrowRight" });
+  sb.nudgeSelectedOverlay(text, { key: "ArrowDown" });
+  expect("nudge inside the picture: still a step each", pushed.length === 2, JSON.stringify(pushed));
+}
+
+// The original view hides every overlay, so none of them can be grabbed or moved.
+async function originalViewCheck() {
+  const calls = [];
+  const classes = new Set(["hidden"]);
+  const sb = vm.createContext({
+    VE: { w: 1920, h: 1080, numFieldStep: 2, selOv: "a", ops: [{ id: "a" }] }, HIT_SLACK_PX: 8, NUM_FIELD_BIG_STEP: 10, RECT_MIN_PX: 16,
+    even: (v) => v, clamp: (v) => v, snapRect: (r) => r, rectFor: (op) => op.rect,
+    $: () => ({ classList: { contains: (c) => classes.has(c) } }),
+    overlayAt: () => ({ id: "a" }), toSource: () => ({}), videoBox: () => ({ scale: 1 }), selectOverlay() {},
+    beginRectDrag: () => calls.push("drag"), pushReplacing: () => calls.push("nudge"),
+  });
+  vm.runInContext("const rectsEqual = " + src.split("const rectsEqual = ")[1].split("\n")[0], sb);
+  vm.runInContext(extractBlock("grabOverlayAt", "function grabOverlayAt(e) {"), sb);
+  vm.runInContext(extractBlock("nudgeSelectedOverlay", "function nudgeSelectedOverlay(op, e) {"), sb);
+  const op = { id: "a", tool: "frame", rect: { x: 10, y: 10, w: 100, h: 100 } };
+  const grabbed = sb.grabOverlayAt({ preventDefault() {} });
+  sb.nudgeSelectedOverlay(op, { key: "ArrowRight" });
+  expect("original view: a hidden overlay is neither grabbed nor nudged", grabbed === false && calls.length === 0, `${grabbed} ${calls}`);
+  classes.clear();
+  sb.grabOverlayAt({ preventDefault() {} });
+  sb.nudgeSelectedOverlay(op, { key: "ArrowRight" });
+  expect("edited view: the overlay is grabbed and nudged", calls.join() === "drag,nudge", calls.join());
+}
+
+// Only the left button moves a frame; the middle button pans even over one.
+async function rectButtonCheck() {
+  const handlers = {};
+  const calls = [];
+  const el = (id) => ({ addEventListener: (n, fn) => { handlers[id] = fn; }, setPointerCapture() {}, classList: { add() {} } });
+  const sb = vm.createContext({
+    VE: { w: 1920, previewZoom: 2, panPx: { x: 0, y: 0 }, drag: null, ops: [{ id: "a", tool: "frame" }] },
+    emptyPress: null, $: el, opOf: () => null, grabOverlayAt: () => false, beginRectDrag: () => calls.push("rect"),
+  });
+  vm.runInContext(extractBlock("stage press", '$("ve-stage").addEventListener("pointerdown", (e) => {') + ")", sb);
+  vm.runInContext(extractBlock("rect press", '$("ve-rects").addEventListener("pointerdown", (e) => {') + ")", sb);
+  const rectEl = { dataset: { op: "a" } };
+  const press = (button) => {
+    const e = { button, clientX: 0, clientY: 0, pointerId: 1, preventDefault() {},
+      target: { dataset: {}, closest: (s) => (s === ".ve-rect" ? rectEl : null) } };
+    sb.VE.drag = null;
+    calls.length = 0;
+    handlers["ve-rects"](e);
+    handlers["ve-stage"](e);
+    return `${calls.join()}|${sb.VE.drag ? sb.VE.drag.kind : ""}`;
+  };
+  expect("right button on a frame: nothing moves", press(2) === "|", press(2));
+  expect("middle button on a frame: the picture pans", press(1) === "|pan", press(1));
+  expect("left button on a frame: the frame moves", press(0) === "rect|", press(0));
+}
+
+// A language switch rewrites every text built in script, the clip rows and cut hints included.
+async function languageRefreshCheck() {
+  const called = new Set();
+  const names = ["renderOps", "renderOverlayList", "renderOverlayEditor", "renderClipList", "renderRegions", "renderSpeedSteps",
+    "renderScalePresets", "updateCutCount", "updateExportNote", "updatePlayButton", "updateAudioLabels", "updateVolumeValueText",
+    "renderPlayhead", "syncWinButtons", "syncSelectionButtons", "renderHelp"];
+  const sb = vm.createContext({ TXT_READY: true, LANG: "de", t: (k) => k, document: { documentElement: {}, querySelectorAll: () => [] } });
+  for (const name of names) sb[name] = () => called.add(name);
+  vm.runInContext(extractBlock("applyI18n", "function applyI18n() {"), sb);
+  sb.applyI18n();
+  expect("language switch: clip rows and cut hints are rebuilt", called.has("renderClipList") && called.has("renderRegions"), [...called].join());
+}
+
+// The zoom stops where the track stops following it, so the next step back is visible at once.
+async function zoomRangeCheck() {
+  const el = () => ({ clientWidth: 600, scrollLeft: 0, textContent: "" });
+  const sb = vm.createContext({
+    VE: { dur: 0, zoom: 1, playhead: 0 }, $: el, clamp: (v, lo, hi) => Math.min(hi, Math.max(lo, v)),
+    ZOOM_MIN_PX_PER_S: 0.01, ZOOM_MAX_PX_PER_S: 600, MAX_TRACK_PX: 12000,
+    layoutTrack() {}, msToPx: () => 0, fitZoom: () => 1, scheduleStrip() {}, scheduleWaves() {},
+  });
+  vm.runInContext(src.split("\n").find((l) => l.startsWith("export const trackWidth")).replace("export const trackWidth", "globalThis.trackWidth"), sb);
+  vm.runInContext(extractBlock("setZoom", "function setZoom(next, anchorMs) {"), sb);
+  for (const dur of [20000, 3600000]) {
+    sb.VE.dur = dur;
+    for (const [push, back, end] of [[1.4, 1 / 1.4, "in"], [1 / 1.4, 1.4, "out"]]) {
+      sb.VE.zoom = 1;
+      for (let i = 0; i < 40; i++) sb.setZoom(sb.VE.zoom * push);
+      const before = sb.trackWidth();
+      sb.setZoom(sb.VE.zoom * back);
+      expect(`zoom ${end} at its end (${dur} ms): one step back changes the track`, sb.trackWidth() !== before, `${before}`);
+    }
+  }
+  sb.VE.dur = 0;
+  sb.setZoom(5000);
+  expect("zoom without a duration keeps its plain limits", sb.VE.zoom === 600, String(sb.VE.zoom));
+}
+
+// The waveform of the previous recording is wiped on a switch: a silent source never draws over it.
+async function waveResetCheck() {
+  const drawn = [];
+  const el = () => ({ classList: { add() {} }, textContent: "" });
+  const sb = vm.createContext({
+    VE: { peaks: { 0: { values: [1] }, 1: { values: [1] } }, audio: {} }, $: el, dismissConfirm() {},
+    veOriginalToggle: { reset() {} }, updateNudgeHint() {}, clearLiveOverlays() {}, syncAudioButtons() {}, showPanel() {},
+    applyPreviewTransform() {}, drawWave: (track) => drawn.push(`${track}:${sb.VE.peaks[track] ? "old" : "empty"}`),
+  });
+  vm.runInContext(extractBlock("resetForNewSource", "function resetForNewSource() {"), sb);
+  sb.resetForNewSource();
+  expect("new source: both waveforms are cleared", drawn.join() === "0:empty,1:empty", drawn.join());
+}
+
 const finished = require("./finish_guard.js")();
-cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(() => {
+cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(clipAnchorCheck).then(fieldRefreshCheck).then(scaleCapCheck).then(extensionSwapCheck).then(reprobeCheck).then(seekedRedrawCheck).then(nudgeEdgeCheck).then(originalViewCheck).then(rectButtonCheck).then(languageRefreshCheck).then(zoomRangeCheck).then(waveResetCheck).then(() => {
 finished();
 if (problems.length) {
   console.log(`${problems.length} problem(s):`);

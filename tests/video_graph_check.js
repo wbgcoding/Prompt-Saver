@@ -12,7 +12,7 @@ const timing = { ...range, z: 2 };
 const events = [{ vk: 87, t_ms: 300, down: true }];
 const sys = { mute: false, vol: 120 };
 const mic = { mute: true, vol: 25 };
-const sb = vm.createContext({ VE: {
+const sb = vm.createContext({ clipAtOutMs: (op) => op.atMs, VE: {
   ops: [],
   dur: 5000, w: 1280, h: 720, fps: 29.97,
   hasSys: true, hasMic: true, audio: { sys, mic },
@@ -56,4 +56,6 @@ assert.deepEqual(read("exportGraphSource(exportOperations())"), {
 sb.VE.ops.pop();
 sb.VE.hasMic = false;
 assert.deepEqual(read("exportGraphSource(exportOperations())"), { durationMs: 5000, width: 1280, height: 720, fps: 29.97, sys });
+sb.VE.probe = { sar: [4, 3] };
+assert.deepEqual(read("exportGraphSource(exportOperations())").sar, [4, 3]);
 console.log("video_graph_check: operation and source payloads match");

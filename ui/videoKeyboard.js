@@ -6,8 +6,8 @@ import { requestExportCancel } from "./videoExport.js";
 import { stopEditStateAutosave, saveEditStateNow } from "./videoLoad.js";
 import { ovCtxPop, closeOvCtxPop, addVideoPop, closeAddVideoPop, renderOverlayList, renderOverlayEditor } from "./videoOverlays.js";
 import { setPreviewZoom, resetPreviewZoom, nudgeSelectedOverlay, renderRects } from "./videoPreview.js";
-import { $, TIMELINE_ZOOM_STEP, VE, appWin, closeColorPop, closeShortcutsModal, colorPop, frameMs, helpNavKey, invoke, openShortcutsModal, t } from "./videoCore.js";
-import { deleteOp, editDragActive, opOf, redo, undo, updateNudgeHint } from "./videoOps.js";
+import { $, TIMELINE_ZOOM_STEP, VE, appWin, closeColorPop, closeShortcutsModal, colorPop, frameMs, helpNavKey, invoke, openShortcutsModal, t, toast } from "./videoCore.js";
+import { deleteOp, editDragActive, hasEdits, opOf, redo, undo, updateNudgeHint } from "./videoOps.js";
 import { renderRegions, setZoom } from "./videoTimeline.js";
 import { seek, togglePlay } from "./videoPlayback.js";
 import { nudgeTrim, setTrim } from "./videoEditPanel.js";
@@ -67,7 +67,7 @@ async function closeWindowAsked(quit) {
     // survives this window closing), cancel it and close, or stay put. "Keep running" is the
     // default (Enter). With the edit state not kept, edits made after the export started would be
     // lost on close, so that is said too.
-    const unsaved = VE.dirty && !VE.editStateKeepOn ? ` ${t("veCloseUnsaved")}` : "";
+    const unsaved = VE.dirty && hasEdits() && !VE.editStateKeepOn ? ` ${t("veCloseUnsaved")}` : "";
     const choice = await confirmDialog({
       title: t("veCloseTitle"),
       message: t("veCloseExporting") + unsaved,
@@ -78,7 +78,7 @@ async function closeWindowAsked(quit) {
     });
     if (choice === false) { keepOpen(); return; }
     if (choice === "alt") requestExportCancel();
-  } else if (VE.ops.length && VE.dirty) {
+  } else if (VE.dirty && hasEdits()) {
     await bringForward();
     const choice = await askUnsavedEdits();
     if (choice === "stay") { keepOpen(); return; }
@@ -91,10 +91,13 @@ async function closeWindowAsked(quit) {
     // may already have stored, or the next open would offer the discarded work back.
     stopEditStateAutosave();
     if (VE.src) await invoke("discard_edit_state", { kind: "video", target: VE.src }).catch(() => {});
-  } else {
-    // Best-effort: this saves the last few seconds the periodic autosave (armEditStateAutosave)
-    // has not stored yet.
-    await saveEditStateNow();
+  } else if (!(await saveEditStateNow())) {
+    // This stores the last seconds the periodic autosave (armEditStateAutosave) has not; when it
+    // fails, closing would lose them.
+    keepOpen();
+    await bringForward();
+    toast(t("persistFailed"));
+    return;
   }
   // The backend holds back every close until the page allows this one.
   await invoke("video_editor_close_ack", { state: "allow" }).catch(() => {});
@@ -175,6 +178,8 @@ document.addEventListener("keydown", (e) => {
     // The menu is about the insert; arrows and Delete must not edit the overlay or playhead behind it.
     if (!keepsOwnKeys(document.activeElement) && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Delete", "Backspace"].includes(e.key)) { e.preventDefault(); return; }
   }
+  // The palette of a colour dot belongs to one overlay as well.
+  if (document.querySelector(".color-dot-pop:not(.hidden)") && !keepsOwnKeys(document.activeElement) && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Delete", "Backspace"].includes(e.key)) { e.preventDefault(); return; }
   if (e.code === "F1") { e.preventDefault(); openShortcutsModal(); return; }
   const typing = keepsOwnKeys(document.activeElement);
   if (e.key === "Escape") {

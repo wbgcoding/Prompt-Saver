@@ -1,9 +1,9 @@
 // Video editor: applying the loaded texts to the window.
 import { updateExportNote } from "./videoExport.js";
-import { renderOverlayList, renderOverlayEditor } from "./videoOverlays.js";
+import { renderClipList, renderOverlayList, renderOverlayEditor } from "./videoOverlays.js";
 import { LANG, TXT_READY, onTextsApplied, renderHelp, syncWinButtons, t, withShortcut } from "./videoCore.js";
 import { renderOps } from "./videoOps.js";
-import { renderPlayhead, syncSelectionButtons } from "./videoTimeline.js";
+import { renderPlayhead, renderRegions, syncSelectionButtons } from "./videoTimeline.js";
 import { updatePlayButton } from "./videoPlayback.js";
 import { renderScalePresets, renderSpeedSteps, updateCutCount } from "./videoEditPanel.js";
 import { updateAudioLabels, updateVolumeValueText } from "./videoPanels.js";
@@ -22,6 +22,8 @@ function applyI18n() {
   renderOps();
   renderOverlayList();
   renderOverlayEditor();
+  renderClipList();
+  renderRegions();
   renderSpeedSteps();
   renderScalePresets();
   updateCutCount();

@@ -7,14 +7,14 @@ import { stripFormatExt } from "./exportName.js";
 import { enter, glide, shake } from "./motion.js";
 import { exportFormat, exportQuality, effectiveSize } from "./videoGraph.js";
 import { destPath, winPath, applyExportGate, syncExportQuality, updateExportNote, startExport, requestExportCancel, noteFfmpeg } from "./videoExport.js";
-import { loadRecording } from "./videoLoad.js";
+import { loadRecording, reprobeSource } from "./videoLoad.js";
 import { markedRange, centeredRect, addOverlay, startAddVideo, renderOverlayEditor } from "./videoOverlays.js";
 import { snapRect } from "./videoPreview.js";
 import { $, MIN_CLIP_MS, SILENT_FORMATS, TIMELINE_ZOOM_STEP, VE, appWin, assignSyncWinButtons, clamp, closeShortcutsModal, even, formatExt, frameMs, invoke, openShortcutsModal, parseTime, setHelpSection, settings, t, toast, withExtension } from "./videoCore.js";
-import { opOf, opsOf, pushOp, pushReplacing, redo, removeOps, replaceOps, undo } from "./videoOps.js";
-import { fitZoom, keptSegments, loadStrip, renderRegions, scheduleWaves, setZoom, trimBounds } from "./videoTimeline.js";
+import { hasEdits, opOf, opsOf, pushOp, pushReplacing, redo, removeOps, replaceOps, undo } from "./videoOps.js";
+import { fitZoom, keptSegments, renderRegions, setZoom, trimBounds } from "./videoTimeline.js";
 import { applyPreviewSpeed, seek, togglePlay } from "./videoPlayback.js";
-import { applyScalePresetKey, currentScalePresetKey, renderEditFields, scaleForPercent, setSpeed, setTrim } from "./videoEditPanel.js";
+import { applyScalePresetKey, currentScalePresetKey, renderEditFields, scaleForPercent, setSpeed, setTrim, updateScaleCurrent } from "./videoEditPanel.js";
 import { closeWindow } from "./videoKeyboard.js";
 
 // ---------------------------------------------------------------- panels + wiring
@@ -37,7 +37,7 @@ $("ve-ffmpeg-get").addEventListener("click", async (e) => {
   $("ve-still").disabled = false;
   toast(t("ffmpegDownloadDone"));
   // Reloading would erase edits made while the download was running.
-  if (VE.ops.length && VE.dirty) { loadStrip(); scheduleWaves(); } else await reloadCurrentSource();
+  if (VE.dirty && hasEdits()) await reprobeSource(); else await reloadCurrentSource();
 });
 
 export function showPanel(id) {
@@ -182,6 +182,8 @@ $("ve-trim-start-val").addEventListener("change", () => {
   if (ms == null) { renderEditFields(); return; }
   const end = trim ? trim.endMs : VE.dur;
   setTrim(clamp(ms, 0, end - MIN_CLIP_MS), end);
+  // A value bounded back to the full range changes no edit, so nothing else repaints the field.
+  renderEditFields();
 });
 $("ve-trim-end-val").addEventListener("change", () => {
   const ms = parseTime($("ve-trim-end-val").value);
@@ -189,6 +191,7 @@ $("ve-trim-end-val").addEventListener("change", () => {
   if (ms == null) { renderEditFields(); return; }
   const start = trim ? trim.startMs : 0;
   setTrim(start, clamp(ms, start + MIN_CLIP_MS, VE.dur));
+  renderEditFields();
 });
 
 // Decorate the static crop/speed/fade fields with the shared mouse-only stepper before wiring
@@ -266,7 +269,10 @@ for (const id of ["ve-crop-x", "ve-crop-y", "ve-crop-w", "ve-crop-h"]) {
   });
 }
 
-$("ve-speed-custom").addEventListener("change", () => setSpeed(Number($("ve-speed-custom").value)));
+$("ve-speed-custom").addEventListener("change", () => {
+  setSpeed(Number($("ve-speed-custom").value));
+  renderEditFields();
+});
 $("ve-speed-pitch").addEventListener("change", () => {
   VE.keepPitch = $("ve-speed-pitch").checked;
   const speed = opOf("speed");
@@ -305,8 +311,10 @@ for (const id of ["ve-fade-in", "ve-fade-out"]) {
 // faces of the one "scale" op; this is the only place that writes it, with no size guard.
 export function setScaleOp(w, h) {
   if (w == null || h == null) { removeOps((o) => o.tool === "scale"); return; }
-  const cw = even(clamp(Math.round(w), 16, 7680));
-  const ch = even(clamp(Math.round(h), 16, 7680));
+  // Past the limit both sides shrink together: capping one alone would distort the picture.
+  const fit = Math.min(1, 7680 / Math.max(w, 1), 7680 / Math.max(h, 1));
+  const cw = even(clamp(Math.round(w * fit), 16, 7680));
+  const ch = even(clamp(Math.round(h * fit), 16, 7680));
   // Back at the size the crop leaves (the source size without a crop) is no scaling at all,
   // so the entry goes away.
   const eff = effectiveSize();
@@ -319,6 +327,7 @@ $("ve-scale-w").addEventListener("change", () => {
   const w = Number($("ve-scale-w").value) || eff.w;
   const h = $("ve-scale-lock").checked && eff.w && eff.h ? Math.round((w * eff.h) / eff.w) : (opOf("scale") || { h: eff.h }).h;
   setScaleOp(w, h);
+  updateScaleCurrent();
   persistExportSettings();
   updateExportNote();
 });
@@ -327,13 +336,14 @@ $("ve-scale-h").addEventListener("change", () => {
   const h = Number($("ve-scale-h").value) || eff.h;
   const w = $("ve-scale-lock").checked && eff.w && eff.h ? Math.round((h * eff.w) / eff.h) : (opOf("scale") || { w: eff.w }).w;
   setScaleOp(w, h);
+  updateScaleCurrent();
   persistExportSettings();
   updateExportNote();
 });
 $("ve-scale-pct").addEventListener("change", () => {
   const pct = clamp(Number($("ve-scale-pct").value) || 100, 10, 400);
   const target = scaleForPercent(pct);
-  if (target) { setScaleOp(target.w, target.h); persistExportSettings(); updateExportNote(); }
+  if (target) { setScaleOp(target.w, target.h); updateScaleCurrent(); persistExportSettings(); updateExportNote(); }
 });
 $("ve-scale-lock").addEventListener("change", () => {
   const eff = effectiveSize();
@@ -438,6 +448,7 @@ for (const id of ["ve-export-format", "ve-export-quality"]) {
     syncExportQuality();
     persistExportSettings();
     updateExportNote();
+    updateScaleCurrent();
   });
 }
 
@@ -498,6 +509,7 @@ function applyPreset(format, quality, downscale) {
   applyScalePresetKey(shrink);
   persistExportSettings();
   updateExportNote();
+  updateScaleCurrent();
 }
 // Presets only fill the manual controls; there is no second export path.
 $("ve-preset-same").addEventListener("click", () => applyPreset("mp4", "high", ""));

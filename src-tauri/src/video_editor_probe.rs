@@ -19,6 +19,8 @@ pub(crate) struct RecordingProbe {
     // ffmpeg's own autorotate uses. A `movie=` source in the export graph is not autorotated, so
     // the export adds the matching transpose for an inserted clip or video overlay.
     pub(crate) rotation_quarters: u8,
+    // Width and height of one pixel, only when it is not square (some foreign videos).
+    pub(crate) sar: Option<(u32, u32)>,
 }
 
 // The text-overlay font list is built from SystemRoot (or windir), which Windows sets
@@ -96,6 +98,12 @@ fn ffmpeg_stream_size(field: &str) -> Option<(u32, u32)> {
     (width > 0 && height > 0).then_some((width, height))
 }
 
+fn ffmpeg_sample_aspect(field: &str) -> Option<(u32, u32)> {
+    let (num, den) = field.split_once("SAR ")?.1.split(' ').next()?.split_once(':')?;
+    let (num, den) = (num.parse().ok()?, den.parse().ok()?);
+    (num > 0 && den > 0 && num != den).then_some((num, den))
+}
+
 pub(crate) fn parse_ffmpeg_probe(stderr: &str) -> Option<RecordingProbe> {
     // With no output argument, ffmpeg stops after reading the input header and reports
     // this diagnostic even on a successful read. No frames need to be decoded.
@@ -115,6 +123,7 @@ pub(crate) fn parse_ffmpeg_probe(stderr: &str) -> Option<RecordingProbe> {
         stream_copy_safe: false,
         has_keys_sidecar: false,
         rotation_quarters: 0,
+        sar: None,
     };
     let mut video_found = false;
     let mut first_video = false;
@@ -129,6 +138,7 @@ pub(crate) fn parse_ffmpeg_probe(stderr: &str) -> Option<RecordingProbe> {
                 video_found = true;
                 let fields = video.split(',').map(str::trim);
                 (probe.width, probe.height) = fields.clone().find_map(ffmpeg_stream_size).unwrap_or((0, 0));
+                probe.sar = fields.clone().find_map(ffmpeg_sample_aspect);
                 probe.fps = fields
                     .filter_map(|field| field.strip_suffix(" fps")?.parse::<f64>().ok())
                     .find(|fps| fps.is_finite() && *fps > 0.0)
@@ -152,6 +162,7 @@ pub(crate) fn parse_ffmpeg_probe(stderr: &str) -> Option<RecordingProbe> {
     }
     if probe.rotation_quarters % 2 == 1 {
         (probe.width, probe.height) = (probe.height, probe.width);
+        probe.sar = probe.sar.map(|(num, den)| (den, num));
     }
     probe.stream_copy_safe &= !non_aac_audio;
     (video_found || probe.has_audio).then_some(probe)

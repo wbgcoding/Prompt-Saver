@@ -157,6 +157,8 @@ export function overlayAt(point, tol) {
 // Selects the overlay under the pointer the way a list row does (the playhead stays) and starts
 // a move from there. False when no overlay is showing at that spot.
 function grabOverlayAt(e) {
+  // The original view hides the overlays; what cannot be seen cannot be moved.
+  if ($("ve-overlay-live").classList.contains("hidden")) return false;
   const hit = overlayAt(toSource(e.clientX, e.clientY), HIT_SLACK_PX / videoBox().scale);
   if (!hit) return false;
   if (VE.selOv !== hit.id) selectOverlay(hit.id);
@@ -178,7 +180,7 @@ $("ve-stage").addEventListener("pointerdown", (e) => {
   // A second mouse button pressed during a rect/trim/select/scrub drag fires another pointerdown
   // for the same pointer; without this guard it would steal capture and overwrite that drag.
   if (VE.drag) return;
-  if (e.target.closest(".ve-rect")) return;
+  if (e.button === 0 && e.target.closest(".ve-rect")) return;
   if (e.target.closest("#ve-preview-zoom")) return; // the zoom pill/reset button sits inside the stage
   emptyPress = null;
   if (e.button === 0) {
@@ -273,6 +275,7 @@ function rectFor(op) {
 // the "ve-rects" handlers below. Ctrl changes the size instead of the position; a text
 // overlay has no rect, so that combination is a no-op there.
 export function nudgeSelectedOverlay(op, e) {
+  if ($("ve-overlay-live").classList.contains("hidden")) return;
   const dx = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
   const dy = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
   const rect = rectFor(op);
@@ -290,6 +293,8 @@ export function nudgeSelectedOverlay(op, e) {
   } else {
     patch = { x: clamp(Math.round(op.x + dx * amount), 0, VE.w), y: clamp(Math.round(op.y + dy * amount), 0, VE.h) };
   }
+  // Already against the edge: an unchanged position is no step for undo.
+  if (patch.rect ? rectsEqual(patch.rect, rect) : patch.x === op.x && patch.y === op.y) return;
   pushReplacing((o) => o.id === op.id, { ...op, ...patch }, { keepEditor: true });
 }
 
@@ -650,6 +655,7 @@ function beginRectDrag(op, handle, e) {
 }
 
 $("ve-rects").addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return;
   const rectEl = e.target.closest(".ve-rect");
   if (!rectEl) return;
   const id = rectEl.dataset.op;

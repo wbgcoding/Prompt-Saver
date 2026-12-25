@@ -5,8 +5,8 @@ import { updateExportNote, exportRun, setProgress } from "./videoExport.js";
 import { stopEditStateAutosave, armEditStateAutosave, saveEditStateNow, loadRecording, applyProbe } from "./videoLoad.js";
 import { addAlignedCameraOverlay } from "./videoOverlays.js";
 import { clampPan, applyPreviewTransform, renderRects, clearLiveOverlays } from "./videoPreview.js";
-import { $, EXPORT_PROGRESS_EVENT, HEX_RE, VE, applyTheme, assignSettings, invoke, listen, loadTexts, settings, videoEl } from "./videoCore.js";
-import { opOf, updateNudgeHint } from "./videoOps.js";
+import { $, EXPORT_PROGRESS_EVENT, HEX_RE, VE, applyTheme, assignSettings, invoke, listen, loadTexts, settings, t, toast, videoEl } from "./videoCore.js";
+import { hasEdits, opOf, updateNudgeHint } from "./videoOps.js";
 import { drawWave, layoutTrack, waveColors } from "./videoTimeline.js";
 import { applyDefaultScale } from "./videoEditPanel.js";
 import { showPanel, syncAudioButtons, veOriginalToggle } from "./videoPanels.js";
@@ -20,6 +20,7 @@ export function resetForNewSource() {
   // does nothing).
   dismissConfirm();
   VE.ops = [];
+  VE.baseOps = [];
   VE.redo = [];
   VE.floor = 0;
   VE.sel = null;
@@ -32,6 +33,9 @@ export function resetForNewSource() {
   VE.strip = [];
   VE.stripCount = 0;
   VE.peaks = { 0: null, 1: null };
+  // With no data this only wipes the canvas; a silent source would otherwise keep the old curve.
+  drawWave(0);
+  drawWave(1);
   VE.playhead = 0;
   VE.dirty = false;
   // The saved default scale applies to every source, not only the first one the window loads.
@@ -71,7 +75,7 @@ export function resetForNewSource() {
 }
 
 videoEl.addEventListener("loadedmetadata", () => {
-  if (!VE.dur) applyProbe(VE.probe);
+  if (!VE.dur || !VE.w) applyProbe(VE.probe);
   renderRects();
 });
 
@@ -105,7 +109,7 @@ listen("video-editor-load", async (e) => {
   }
   // Switching source ("Edit video" on another tile while this window is open) must not silently
   // discard unsaved edits: it guards the same case closeWindow() does, with its exact confirm.
-  if (VE.ops.length && VE.dirty) {
+  if (VE.dirty && hasEdits()) {
     ack("asking");
     const askedSrc = VE.src;
     const choice = await askUnsavedEdits();
@@ -117,8 +121,12 @@ listen("video-editor-load", async (e) => {
     // A second request queued behind the first confirm: once the first was accepted the old
     // edits are gone and another source is loaded, so there is nothing left to discard or save.
     if (choice === "save") {
-      if (VE.src === askedSrc && VE.ops.length && VE.dirty) await saveEditStateNow();
-    } else if (VE.src === askedSrc && VE.ops.length && VE.dirty) {
+      if (VE.src === askedSrc && VE.dirty && hasEdits() && !(await saveEditStateNow())) {
+        toast(t("persistFailed"));
+        ack("refused");
+        return;
+      }
+    } else if (VE.src === askedSrc && VE.dirty && hasEdits()) {
       // Thrown away on purpose: stop the autosave for the old source and forget what an
       // earlier tick stored, or reopening that recording would offer the work back.
       stopEditStateAutosave();

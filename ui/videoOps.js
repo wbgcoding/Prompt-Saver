@@ -56,6 +56,11 @@ function capPrevChain(op, max) {
   return op;
 }
 
+// Whether the operations differ from the ones the source was loaded with. Undo bookkeeping
+// (removal markers, the `_prev` chain) is not part of that comparison.
+const editsKey = (ops) => JSON.stringify(ops.filter((o) => o.tool !== "removal"), (k, v) => (k.startsWith("_") ? undefined : v));
+export const hasEdits = () => editsKey(VE.ops) !== editsKey(VE.baseOps);
+
 // Overlays bottom to top. Legacy ops without a number sort first, in list order
 // (the sort is stable).
 export const overlayStack = () => opsOf("overlay").sort((a, b) => (a.z || 0) - (b.z || 0));

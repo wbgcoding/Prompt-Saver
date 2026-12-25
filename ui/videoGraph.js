@@ -1,7 +1,7 @@
 // Video editor: export options, operation payload and shared preview measurements.
 import { $, clamp, VE } from "./videoCore.js";
 import { opOf, opsOf } from "./videoOps.js";
-import { outMs } from "./videoTimeline.js";
+import { clipAtOutMs, outMs } from "./videoTimeline.js";
 
 // Drawtext exports ASCII apostrophes as typographic ones.
 export const typographicApostrophe = (text) => String(text).replace(/'/g, "’");
@@ -63,7 +63,7 @@ export function exportOperations() {
         ops.push({ type, ...range });
         break;
       case "clip":
-        ops.push({ type, path: op.path || "", position: op.position, durationMs: op.durationMs, atMs: op.atMs,
+        ops.push({ type, path: op.path || "", position: op.position, durationMs: op.durationMs, atMs: op.position === "cut" ? clipAtOutMs(op) : op.atMs,
           missing: op.missing, hasAudio: op.hasAudio, rotQuarters: op.rotQuarters == null ? undefined : Number(op.rotQuarters) || 0 });
         break;
       case "speed":
@@ -111,6 +111,7 @@ export function exportOperations() {
 
 export function exportGraphSource(ops) {
   const source = { durationMs: VE.dur, width: VE.w, height: VE.h, fps: VE.fps };
+  if (VE.probe?.sar) source.sar = VE.probe.sar;
   if (VE.hasSys) source.sys = VE.audio.sys;
   if (VE.hasMic) source.mic = VE.audio.mic;
   // Key events are only needed when the export burns a keyboard overlay into the picture.

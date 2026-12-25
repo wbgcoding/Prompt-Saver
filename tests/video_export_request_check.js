@@ -49,6 +49,7 @@ vm.runInContext(
     extractBlock("trimBounds", "function trimBounds() {"),
     extractBlock("keptSegments", "function keptSegments() {"),
     extractBlock("speedRate", "const speedRate = () => {") + ";",
+    extractBlock("clipAtOutMs", "function clipAtOutMs(op) {"),
     extractBlock("timelinePlan", "function timelinePlan() {"),
     extractBlock("planEntryOutMs", "function planEntryOutMs(entry) {"),
     extractLine("totalOutMs", "const totalOutMs = () => timelinePlan().reduce((sum, e) => sum + planEntryOutMs(e), 0);"),
@@ -105,11 +106,12 @@ if (!startExportBody.includes('if (!stillHere()) $("ve-export-progress-row").cla
 {
   const saved = [];
   const box = {
-    VE: { editStateKeepOn: true, src: "a.mp4", ops: [{ tool: "trim" }], editStateSize: 5, editStateMtime: 1, dirty: false },
+    VE: { editStateKeepOn: true, src: "a.mp4", ops: [{ tool: "trim" }], baseOps: [], editStateSize: 5, editStateMtime: 1, dirty: false },
     invoke: async (cmd) => { saved.push(cmd); },
     JSON,
   };
   vm.createContext(box);
+  box.hasEdits = () => true;
   vm.runInContext(extractBlock("saveEditStateNow", "async function saveEditStateNow() {"), box);
   (async () => {
     await vm.runInContext("saveEditStateNow()", box);

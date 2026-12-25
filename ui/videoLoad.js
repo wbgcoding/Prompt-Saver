@@ -3,7 +3,7 @@
 import { confirmDialog } from "./dialog.js";
 import { noteFfmpeg } from "./videoExport.js";
 import { $, convertFileSrc, fmtTime, invoke, t, textsReady, toast, TXT_READY, VE, videoEl } from "./videoCore.js";
-import { afterOpsChanged } from "./videoOps.js";
+import { afterOpsChanged, hasEdits } from "./videoOps.js";
 import { fitZoom, layoutTrack, loadStrip, scheduleWaves, setZoom } from "./videoTimeline.js";
 import { applyDefaultScale } from "./videoEditPanel.js";
 import { updateAudioLabels } from "./videoPanels.js";
@@ -32,15 +32,19 @@ export function armEditStateAutosave() {
   editStateTimer = setInterval(saveEditStateNow, EDIT_STATE_SAVE_SECS * 1000);
 }
 
+// Answers false when there are edits that could not be stored. The autosave timer tries again on
+// its next tick; a close or a source switch has no next tick and must not go on.
 export async function saveEditStateNow() {
   // Nothing changed since the last export or load: the remembered row was either
   // just discarded on purpose or is already current, and re-saving would offer
   // exported work back on the next open.
-  if (!VE.editStateKeepOn || !VE.src || !VE.editStateSize || !VE.dirty) return;
-  if (!VE.ops.length) {
-    // Every edit was undone: an earlier tick's row would offer them again on the next open.
+  if (!VE.editStateKeepOn || !VE.src || !VE.dirty) return true;
+  // Without the file's size and time a draft has no key to be stored under.
+  if (!VE.editStateSize) return !hasEdits();
+  if (!hasEdits()) {
+    // Back at the loaded state: an earlier tick's row would offer edits again on the next open.
     await invoke("discard_edit_state", { kind: "video", target: VE.src }).catch(() => {});
-    return;
+    return true;
   }
   try {
     await invoke("save_edit_state", {
@@ -50,8 +54,9 @@ export async function saveEditStateNow() {
       mtime: VE.editStateMtime,
       ops: JSON.stringify({ v: 1, ops: VE.ops.filter((o) => o.tool !== "removal") }),
     });
+    return true;
   } catch (_) {
-    // Best-effort: a failed autosave tick is not worth bothering the user; the next tick tries again.
+    return false;
   }
 }
 
@@ -89,7 +94,6 @@ async function refreshExtraSourceAvailability(myGen) {
 async function checkEditState(path, myGen) {
   VE.editStateSize = 0;
   VE.editStateMtime = 0;
-  if (!VE.editStateKeepOn) return;
   let stat;
   try {
     stat = await invoke("stat_file", { path });
@@ -101,6 +105,8 @@ async function checkEditState(path, myGen) {
   const [size, mtime] = stat;
   VE.editStateSize = size;
   VE.editStateMtime = mtime;
+  // Recorded above even with the switch off: it can be turned on while the editor is open.
+  if (!VE.editStateKeepOn) return;
   let saved;
   try {
     saved = await invoke("load_edit_state", { kind: "video", target: path, size, mtime });
@@ -237,6 +243,60 @@ export async function loadRecording(path, originDir, overlayPath) {
   if (VE.loadGen === myGen) armEditStateAutosave();
 }
 
+// The video tool arrived while unexported edits are open: a full load would drop them, so only
+// what the missing tool kept from the editor is fetched now.
+export async function reprobeSource() {
+  const myGen = VE.loadGen;
+  const path = VE.src;
+  if (!path) return;
+  let probe = null;
+  try {
+    probe = await invoke("probe_recording", { path });
+  } catch (err) {
+    noteFfmpeg(err);
+  }
+  if (VE.loadGen !== myGen) return;
+  if (probe && probe.mic_sidecar) {
+    const at = VE.playhead;
+    videoEl.removeAttribute("src");
+    videoEl.load();
+    try {
+      await invoke("mux_mic_track", { videoPath: path, sidecarPath: probe.mic_sidecar });
+      if (VE.loadGen !== myGen) return;
+      probe = await invoke("probe_recording", { path });
+    } catch (err) {
+      noteFfmpeg(err);
+    }
+    if (VE.loadGen !== myGen) return;
+    videoEl.src = convertFileSrc(path);
+    videoEl.load();
+    videoEl.currentTime = at / 1000;
+    // The mux rewrote the file, and the draft is keyed by its size and time.
+    try {
+      const [size, mtime] = await invoke("stat_file", { path });
+      if (VE.loadGen !== myGen) return;
+      VE.editStateSize = size;
+      VE.editStateMtime = mtime;
+      await saveEditStateNow();
+    } catch (_) { /* the old stamp stays; the next load finds no draft for it */ }
+    if (VE.loadGen !== myGen) return;
+  }
+  if (probe) {
+    applyProbe(probe);
+    if (probe.has_keys_sidecar) {
+      let keys = null;
+      try {
+        keys = await invoke("read_key_sidecar", { path });
+      } catch (_) { /* the keys overlay then has nothing to show */ }
+      if (VE.loadGen !== myGen) return;
+      VE.keySidecar = keys;
+    }
+    afterOpsChanged();
+  }
+  loadStrip();
+  scheduleWaves();
+}
+
 export function applyProbe(probe) {
   VE.probe = probe;
   if (probe) {
@@ -250,12 +310,13 @@ export function applyProbe(probe) {
   // Without ffmpeg the clip still plays, so the element itself supplies what it
   // knows; the frame counter then follows a nominal rate rather than the real one.
   if (!VE.dur && Number.isFinite(videoEl.duration)) VE.dur = Math.round(videoEl.duration * 1000);
-  if (!VE.w) VE.w = videoEl.videoWidth || 1920;
-  if (!VE.h) VE.h = videoEl.videoHeight || 1080;
+  // Without a probe the size stays unknown until the player has read the metadata.
+  if (!VE.w) VE.w = videoEl.videoWidth || (probe ? 1920 : 0);
+  if (!VE.h) VE.h = videoEl.videoHeight || (probe ? 1080 : 0);
 
   // Deferred from applySettings(), which ran before VE.w/VE.h were known --
   // consumed once here so the loadedmetadata fallback re-entry never re-applies it.
-  if (VE.pendingScaleKey != null) {
+  if (VE.pendingScaleKey != null && VE.w && VE.h) {
     applyDefaultScale(VE.pendingScaleKey);
     VE.pendingScaleKey = null;
   }
