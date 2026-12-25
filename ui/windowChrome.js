@@ -118,6 +118,11 @@ export function wireClear(el) {
   wrap.appendChild(btn);
   const upd = () => btn.classList.toggle("show", !!el.value);
   el.addEventListener("input", upd);
+  // A value the app sets itself fires no input event.
+  const native = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value");
+  if (native?.set) {
+    Object.defineProperty(el, "value", { configurable: true, get: () => native.get.call(el), set: (v) => { native.set.call(el, v); upd(); } });
+  }
   btn.addEventListener("mousedown", (e) => e.preventDefault()); // keep focus
   btn.addEventListener("click", () => {
     el.value = "";

@@ -270,6 +270,30 @@ later(async () => {
   }
 });
 
+// The clear X also follows a value the app sets itself, which fires no input event.
+later(async () => {
+  const code = extractBlock(read("windowChrome.js"), "export function wireClear(").replace(/^export /, "") + ";globalThis.go = wireClear;";
+  let btn;
+  const el = () => {
+    const cl = new Set();
+    return { dataset: {}, setAttribute() {}, appendChild() {}, addEventListener() {},
+      classList: { toggle: (c, on) => (on ? cl.add(c) : cl.delete(c)), has: (c) => cl.has(c), contains: () => false } };
+  };
+  class Field {
+    constructor() { Object.assign(this, el(), { tagName: "INPUT", text: "", parentNode: { insertBefore() {} } }); }
+    getAttribute() { return "text"; }
+    get value() { return this.text; }
+    set value(v) { this.text = String(v); }
+  }
+  const sb = run(code, { document: { createElement: (tag) => (tag === "button" ? (btn = el()) : el()) }, t: (k) => k, CLEAR_SVG: "" });
+  const field = new Field();
+  sb.go(field);
+  field.value = "name";
+  check(btn.classList.has("show") && field.value === "name", "a value set in code shows the X");
+  field.value = "";
+  check(!btn.classList.has("show"), "emptying the field in code hides the X");
+});
+
 Promise.all(pending).then(() => {
   for (const p of problems) console.log("FAIL: " + p);
   console.log(problems.length ? `${problems.length} problem(s)` : "OK");
