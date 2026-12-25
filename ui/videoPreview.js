@@ -288,6 +288,8 @@ export function nudgeSelectedOverlay(op, e) {
   } else {
     patch = { x: clamp(Math.round(op.x + dx * amount), 0, VE.w), y: clamp(Math.round(op.y + dy * amount), 0, VE.h) };
   }
+  // Already against the edge: an unchanged position is no step for undo.
+  if (patch.rect ? rectsEqual(patch.rect, rect) : patch.x === op.x && patch.y === op.y) return;
   pushReplacing((o) => o.id === op.id, { ...op, ...patch }, { keepEditor: true });
 }
 

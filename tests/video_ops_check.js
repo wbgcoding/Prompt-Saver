@@ -1637,7 +1637,31 @@ async function seekedRedrawCheck() {
   expect("seeked: the overlays are drawn again from the new frame", drawn.join() === "box", drawn.join());
 }
 
-cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(clipAnchorCheck).then(fieldRefreshCheck).then(scaleCapCheck).then(extensionSwapCheck).then(reprobeCheck).then(seekedRedrawCheck).then(() => {
+// An arrow key that cannot move the overlay any further records no step.
+async function nudgeEdgeCheck() {
+  const pushed = [];
+  const classes = new Set();
+  const sb = vm.createContext({
+    VE: { w: 1920, h: 1080, numFieldStep: 2 }, NUM_FIELD_BIG_STEP: 10, RECT_MIN_PX: 16,
+    even: (v) => Math.round(v / 2) * 2, clamp: (v, lo, hi) => Math.min(hi, Math.max(lo, v)),
+    $: () => ({ classList: { contains: (c) => classes.has(c) } }),
+    rectFor: (op) => op.rect, pushReplacing: (m, op) => pushed.push(op),
+    snapRect: (r) => ({ ...r, x: Math.max(0, r.x), y: Math.max(0, r.y) }),
+  });
+  vm.runInContext("const rectsEqual = " + src.split("const rectsEqual = ")[1].split("\n")[0], sb);
+  vm.runInContext(extractBlock("nudgeSelectedOverlay", "function nudgeSelectedOverlay(op, e) {"), sb);
+  const box = { id: "a", tool: "frame", rect: { x: 0, y: 0, w: 16, h: 100 } };
+  const text = { id: "t", tool: "text", x: 0, y: 0 };
+  sb.nudgeSelectedOverlay(box, { key: "ArrowLeft" });
+  sb.nudgeSelectedOverlay(box, { key: "ArrowLeft", ctrlKey: true });
+  sb.nudgeSelectedOverlay(text, { key: "ArrowUp" });
+  expect("nudge at the edge: no step", pushed.length === 0, JSON.stringify(pushed));
+  sb.nudgeSelectedOverlay(box, { key: "ArrowRight" });
+  sb.nudgeSelectedOverlay(text, { key: "ArrowDown" });
+  expect("nudge inside the picture: still a step each", pushed.length === 2, JSON.stringify(pushed));
+}
+
+cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(clipAnchorCheck).then(fieldRefreshCheck).then(scaleCapCheck).then(extensionSwapCheck).then(reprobeCheck).then(seekedRedrawCheck).then(nudgeEdgeCheck).then(() => {
 if (problems.length) {
   console.log(`${problems.length} problem(s):`);
   for (const p of problems) console.log(" - " + p);
