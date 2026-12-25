@@ -7,6 +7,7 @@ line. The parallel job count must stay at half the cores or below.
 Run:  python tests/run_all_check.py
 """
 import os
+import subprocess
 import sys
 import tempfile
 
@@ -59,6 +60,27 @@ with tempfile.TemporaryDirectory() as tmp:
     except SystemExit as stop:
         if not stop.code or "no suite rows" not in str(stop.code):
             problems.append(f"a table without suite rows stopped with {stop.code!r}")
+
+# A failing suite may quote translated text: the runner has to print it into a cp1252 pipe, and its
+# children have to write the UTF-8 it reads.
+PRINT_JA = ("import sys; sys.path.insert(0, 'tests'); import run_all as r; "
+            "r.table_commands = lambda: [('node x.js', 'logic')]; "
+            "r.run = lambda c: (c, 1, 0.0, 'FAIL \\u30bf\\u30d6'); sys.argv = ['run_all']; r.main()")
+piped = subprocess.run([sys.executable, "-c", PRINT_JA], cwd=run_all.ROOT, capture_output=True,
+                       env=dict(os.environ, PYTHONIOENCODING="cp1252", PYTHONUTF8="0"),
+                       creationflags=run_all.NO_WINDOW)
+if "\u30bf\u30d6".encode("utf-8") not in piped.stdout:
+    problems.append("the runner cannot print translated text into a cp1252 pipe")
+
+seen = {}
+real_run = subprocess.run
+subprocess.run = lambda argv, **kw: seen.update(kw) or subprocess.CompletedProcess(argv, 0, "", "")
+try:
+    run_all.run("node x.js")
+finally:
+    subprocess.run = real_run
+if not seen.get("env", {}).get("PYTHONIOENCODING", "").startswith("utf-8"):
+    problems.append("a child suite is not told to write UTF-8")
 
 for p in problems:
     print("FAIL:", p)

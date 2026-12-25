@@ -85,6 +85,7 @@ def run(cmd):
     try:
         p = subprocess.run(argv, cwd=ROOT, capture_output=True, text=True,
                            encoding="utf-8", errors="replace", timeout=1800,
+                           env=dict(os.environ, PYTHONIOENCODING="utf-8:replace"),
                            creationflags=NO_WINDOW)
         code, out = p.returncode, (p.stdout + p.stderr)
     except subprocess.TimeoutExpired:
@@ -111,6 +112,9 @@ def failure_summary(out):
 
 
 def main():
+    # A redirected stream follows the Windows code page, which cannot hold the translated texts.
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
     lower_priority()
     ap = argparse.ArgumentParser()
     ap.add_argument("--quick", action="store_true")
