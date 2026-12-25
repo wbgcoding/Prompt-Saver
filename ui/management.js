@@ -339,12 +339,20 @@ export async function openStats() {
 export function bindStats() {
   $("settings-stats-btn").addEventListener("click", openStats);
 }
+// "-word", tag: and var: are read as conditions and a double space or line break is not found
+// again, so only the longest piece of the name without any of those is searched for.
+function jumpQuery(name) {
+  return String(name || "").split(/(?:^|\s+)(?:-\S+|-?(?:tag|var):\S+)(?=\s|$)|\s{2,}|[^\S ]/i)
+    .map((part) => part.trim()).reduce((best, part) => (part.length > best.length ? part : best), "");
+}
 export function jumpToPrompt(name) {
   // The settings dialog stays open underneath, on its statistics page: the library is only
   // raised above them, so closing it lands back on the statistics it was opened from.
   document.body.classList.add("library-front");
   assignLibraryTab("prompts");
-  presetLibQuery(name || ""); // the open handler resets the query, so it takes this one along
+  // A nameless confidential entry is listed under its id, which no search finds.
+  const byId = prompts.some((p) => p.id === name);
+  presetLibQuery(byId ? "" : jumpQuery(name)); // the open handler resets the query, so it takes this one along
   $("library-btn").click(); // resets + opens the library
 }
 // Inline expert panels (backups + statistics): filled on demand by renderExpert.

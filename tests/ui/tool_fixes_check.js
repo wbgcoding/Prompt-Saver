@@ -117,6 +117,22 @@ async function checkCompareTakesFile() {
   check(files.join() === "a.pdf", `the file column names its attachment (got ${files})`);
 }
 
+// The statistics jump searches for the label, which the search must not read as a filter.
+function checkStatsJump() {
+  const src = read("management.js");
+  let query = null;
+  const sb = run([extractBlock(src, "function jumpQuery("), extractBlock(src, "export function jumpToPrompt(")].map(strip).join("\n"), {
+    document: { body: { classList: { add() {} } } }, assignLibraryTab() {}, presetLibQuery: (q) => { query = q; },
+    $: () => ({ click() {} }), prompts: [{ id: "p-1", name: "", secret: true }],
+  });
+  const cases = [["Git commit -m", "Git commit"], ["a -x longer part", "longer part"], ["-m", ""], ["list tag:x var:y now", "list"],
+    ["one  two three", "two three"], ["first\nsecond line", "second line"], ["a - b", "a - b"], ["p-1", ""]];
+  for (const [name, want] of cases) {
+    sb.jumpToPrompt(name);
+    check(query === want, `jump from ${JSON.stringify(name)} searches ${JSON.stringify(want)} (got ${JSON.stringify(query)})`);
+  }
+}
+
 async function checkStatsFocus() {
   const src = read("management.js");
   const helper = src.includes("function refocusRedrawn(") ? extractBlock(src, "function refocusRedrawn(") : "";
@@ -152,7 +168,7 @@ function checkRecordingOverEditor() {
 }
 
 (async () => {
-  for (const fn of [checkJobRows, checkSearchCase, checkLibraryCloses, checkCompareAsks, checkCompareDates, checkCompareTakesFile, checkStatsFocus, checkRecordingOverEditor]) {
+  for (const fn of [checkJobRows, checkSearchCase, checkLibraryCloses, checkCompareAsks, checkCompareDates, checkCompareTakesFile, checkStatsJump, checkStatsFocus, checkRecordingOverEditor]) {
     try { await fn(); } catch (e) { problems.push(`${fn.name}: ${e.message}`); }
   }
   if (problems.length) {
