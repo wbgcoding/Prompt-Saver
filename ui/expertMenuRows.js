@@ -52,12 +52,14 @@ export function rowResetBtn(kind, key, after) {
 // reset button in place: no menu rebuild, so scroll position/focus survive.
 // A no-op if that row isn't on screen right now (row list is filtered, or a
 // renderExpert() elsewhere already replaced it), which is fine either way. Every copy of the row
-// is flipped: the expert menu and the dictation quick menu can hold the same key at once.
+// is flipped: the expert menu and the dictation quick menu can hold the same key at once. The
+// category reset buttons follow, since this change can be the first or the last one of a category.
 export function syncRowReset(kind, key) {
   const changed = isRowChanged(kind, key);
   for (const btn of document.querySelectorAll(`.expert-row-reset[data-expert-kind="${kind}"][data-expert-key="${key}"]`)) {
     btn.classList.toggle("hidden", !changed);
   }
+  for (const btn of document.querySelectorAll(".expert-group-reset")) btn.syncGroupReset?.();
 }
 // What a flag write owes beyond the write itself, shared by the row's switch, the per-row reset
 // and the category reset: the message for a refused write and the offer to

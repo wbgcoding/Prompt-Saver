@@ -11,7 +11,7 @@ import { bindHotkeyField, commitRecPauseHotkey, commitRecStopHotkey, hotkeyMessa
 import { flashSettingsRow, openSettingsDirectoryEntry } from "./settingsSearch.js";
 import { renderExpert, showSettingsPage } from "./expertMenu.js";
 import { EXPERT_DROPDOWNS, EXPERT_PATHS, persistUiText } from "./expertMenuRegistry.js";
-import { withTip } from "./expertMenuRows.js";
+import { syncRowReset, withTip } from "./expertMenuRows.js";
 import { EXPERT_COLORS } from "./expertMenuLive.js";
 
 export let expertTab = 0;
@@ -208,6 +208,7 @@ export function colorRow(key) {
       hex = stored;
     }
     if (reset) reset.classList.toggle("hidden", hex === defColor);
+    syncRowReset("colors", key);
   };
   // The live value, not the render-time one: a colour picked earlier must be where the popup restarts.
   swatch.addEventListener("click", () => openColorPop(swatch, hexOut.textContent, setColor));

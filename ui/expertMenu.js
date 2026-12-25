@@ -217,29 +217,12 @@ function drawExpert() {
         head.classList.add("collapsible");
         head.addEventListener("click", () => toggleExpertGroup(group.title, sec));
       }
-      // Per-category reset: only shown when something in the group differs, using the same
-      // isRowChanged() diff as the per-row reset. Data & system (expGroupData) mixes ordinary
-      // settings with destructive one-click data actions (emergency purge, delete all data), so a
-      // bulk-reset button there could look like another destructive action and never appears.
+      // Data & system (expGroupData) mixes ordinary settings with destructive one-click data actions
+      // (emergency purge, delete all data), so a bulk-reset button there could look like another
+      // destructive action and never appears.
       const right = document.createElement("span");
       right.className = "expert-group-title-right";
-      const changedHere = changedKeysInGroup(group);
-      const changedCount = group.title === "expGroupData" ? 0 : changedHere.flags.length + changedHere.values.length +
-        changedHere.selects.length + changedHere.dropdowns.length + changedHere.paths.length + changedHere.colors.length +
-        (changedHere.palette ? 1 : 0);
-      if (changedCount) {
-        const resetBtn = document.createElement("button");
-        resetBtn.type = "button";
-        resetBtn.className = "expert-group-reset";
-        resetBtn.title = t("expertResetGroupBtn");
-        resetBtn.setAttribute("aria-label", t("expertResetGroupBtn"));
-        putIcon(resetBtn, ICON_UNDO);
-        resetBtn.addEventListener("click", (e) => {
-          e.stopPropagation(); // must not also toggle the collapse
-          resetExpertGroup(group, changedHere, changedCount);
-        });
-        right.appendChild(resetBtn);
-      }
+      if (group.title !== "expGroupData") right.appendChild(groupResetButton(group));
       head.appendChild(right);
       sec.appendChild(head);
       // State first, settings after: and nothing at all while the state does not
@@ -345,6 +328,28 @@ export function changedKeysInGroup(group) {
   // palette has no single key, just PALETTE_LEN live hues to diff against defaults.
   if (group.palette) out.palette = COLORS.slice(1).some((c, i) => c !== DEFAULT_COLORS[i + 1]);
   return out;
+}
+
+const changedTotal = (c) => c.flags.length + c.values.length + c.selects.length + c.dropdowns.length +
+  c.paths.length + c.colors.length + (c.palette ? 1 : 0);
+
+// Rows change without a menu rebuild, so the category reset is always built, hidden while nothing
+// differs (syncRowReset() flips it), and counts again on the click.
+export function groupResetButton(group) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "expert-group-reset";
+  btn.title = t("expertResetGroupBtn");
+  btn.setAttribute("aria-label", t("expertResetGroupBtn"));
+  putIcon(btn, ICON_UNDO);
+  btn.syncGroupReset = () => btn.classList.toggle("hidden", !changedTotal(changedKeysInGroup(group)));
+  btn.syncGroupReset();
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation(); // must not also toggle the collapse
+    const changed = changedKeysInGroup(group);
+    resetExpertGroup(group, changed, changedTotal(changed));
+  });
+  return btn;
 }
 
 // Reset only what this category owns, through the same per-key

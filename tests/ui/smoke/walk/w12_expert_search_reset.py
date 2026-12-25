@@ -410,7 +410,7 @@ SECTION = """\
         const gridRowNow = rowByLabel2('Always show grid lines');
         const groupSec = gridRowNow?.closest('.expert-group');
         const resetBtn = groupSec && groupSec.querySelector('.expert-group-reset');
-        if (!resetBtn) {
+        if (!resetBtn || resetBtn.classList.contains('hidden')) {
           out.errors.push('the "reset category" button did not appear for a changed group');
         } else {
           resetBtn.click();
@@ -472,7 +472,7 @@ SECTION = """\
           } else {
             const groupSec = rowByLabel5('Private notes on a prompt')?.closest('.expert-group');
             const resetBtn = groupSec && groupSec.querySelector('.expert-group-reset');
-            if (!resetBtn) {
+            if (!resetBtn || resetBtn.classList.contains('hidden')) {
               out.errors.push('405: the group reset button did not appear although a row hidden behind its own gate differs from its default');
             } else {
               // This group also holds "Markdown preview", deliberately switched

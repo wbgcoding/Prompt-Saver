@@ -33,6 +33,43 @@ later(async () => {
   check(String(r.toasts) === "error", "a refused write keeps its error on screen");
 });
 
+// The category reset counts on the click, so a change made after the menu was built is reset too,
+// and its button shows with the first change.
+later(async () => {
+  const rows = read("expertMenuRows.js");
+  const code = [block("export function isRowChanged("), block("export function changedKeysInGroup("),
+    block("export async function resetExpertGroup("), src.match(/const changedTotal = [^;]+;/)[0], block("export function groupResetButton("),
+    extractBlock(rows, "export function syncRowReset(").replace(/^export /, "")].join("\n")
+    + ";globalThis.api = { groupResetButton, syncRowReset };";
+  const settings = { ui_texts: {}, ui_flags: {}, ui_values: {} };
+  const questions = [], buttons = [];
+  const el = () => {
+    const cl = new Set();
+    const node = { on: {}, setAttribute() {}, classList: { toggle: (c, on) => (on ? cl.add(c) : cl.delete(c)), has: (c) => cl.has(c) } };
+    node.addEventListener = (type, cb) => { node.on[type] = cb; };
+    buttons.push(node);
+    return node;
+  };
+  const sb = run(code, {
+    settings, HEX_RE: /^#[0-9a-fA-F]{6}$/, EXPERT_COLORS: { outline: { def: "#2563eb" }, pen: { def: "#00ff00" } },
+    document: { createElement: el, querySelectorAll: (sel) => (sel === ".expert-group-reset" ? buttons : []) },
+    groupFlags: () => [], t: (k) => (k === "expertResetGroupConfirm" ? "{n}" : k), toast: () => {}, putIcon: () => {}, ICON_UNDO: "",
+    confirmDialog: async (o) => { questions.push(o.message); return true; },
+    persistUiText: async (key, value) => { settings.ui_texts[key] = value; return true; },
+    applyFlags: () => {}, applyValues: () => {}, renderViews: () => {}, renderGrid: async () => {}, fitAllTiles: () => {}, renderExpert: () => {},
+  });
+  const btn = sb.api.groupResetButton({ title: "g", colors: ["outline", "pen"] });
+  check(btn.classList.has("hidden"), "nothing changed: the category reset is hidden");
+  settings.ui_texts.outline = "#ff0000";
+  sb.api.syncRowReset("colors", "outline");
+  check(!btn.classList.has("hidden"), "the first change shows the category reset without a rebuild");
+  settings.ui_texts.pen = "#123456";
+  btn.on.click({ stopPropagation() {} });
+  await new Promise((r) => setTimeout(r, 20));
+  check(String(questions) === "2", "the question counts both changes, got " + questions);
+  check(settings.ui_texts.outline === "" && settings.ui_texts.pen === "", "both changes are reset");
+});
+
 // A stored folder import stays a success when the redraw after it fails.
 later(async () => {
   const panel = read("settingsPanel.js");
@@ -92,7 +129,7 @@ later(async () => {
   };
   const sb = run(code, {
     settings, document: { createElement: el }, t: (k) => k, HEX_RE: /^#[0-9a-fA-F]{6}$/, EXPERT_COLORS: { pen: { def: () => "#00ff00" } },
-    openColorPop: () => {}, putIcon: () => {}, ICON_UNDO: "", withTip: (row) => row,
+    openColorPop: () => {}, putIcon: () => {}, ICON_UNDO: "", withTip: (row) => row, syncRowReset: () => {},
     persistUiText: async (key, value) => { settings.ui_texts[key] = value; return true; },
   });
   sb.go("pen");
