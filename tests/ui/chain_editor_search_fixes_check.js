@@ -499,6 +499,25 @@ globalThis.expandedNow = () => gsExpanded; globalThis.expand = () => gsExpanded.
   check(labels().join() === "h1,h2,h3,h4,h5" && !shown.some((r) => r.more), `the next rows render and the more row is gone, got ${labels()}`);
 });
 
+// globalSearch.js Ctrl+K: a layer that lies above the search keeps the keys, else it opens unseen.
+section(() => {
+  const src = read("globalSearch.js");
+  const at = src.lastIndexOf('document.addEventListener("keydown"');
+  const press = (open) => {
+    let toggled = 0;
+    let handler = null;
+    const el = (id) => ({ classList: { contains: () => id !== open } });
+    const sandbox = vm.createContext({
+      document: { addEventListener: (_, fn) => { handler = fn; } }, $: el, modal: { root: el("modal") }, toggleGlobalSearch: () => { toggled++; },
+    });
+    vm.runInContext(`${src.slice(at, src.indexOf("\n  });", at) + 6)}`, sandbox);
+    handler({ ctrlKey: true, key: "k", preventDefault() {} });
+    return toggled;
+  };
+  check(press("") === 1, "Ctrl+K opens the search");
+  for (const layer of ["modal", "snip-edit", "shortcuts-modal"]) check(press(layer) === 0, `Ctrl+K stays quiet while ${layer} is open`);
+});
+
 // A section that awaits an answer nobody gives never reaches the verdict: the run then fails instead of passing silently.
 process.exitCode = 1;
 Promise.all(pending).then(() => {

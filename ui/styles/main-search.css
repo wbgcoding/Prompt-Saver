@@ -2,8 +2,8 @@
    Same card/row proportions as the standalone quick launcher (launcher.html /
    styles/floating.css), rebuilt on this window's own surface/border/accent
    tokens instead of the floating-window menu tokens -- it lives in the main
-   window's DOM, not a second webview. High z-index: reachable with Ctrl+K
-   regardless of whatever else is open behind it. */
+   window's DOM, not a second webview. Above every dialog except the screenshot
+   editor and the shortcut list, which keep Ctrl+K to themselves. */
 #global-search.overlay { z-index: 85; align-items: flex-start; padding-top: 12vh; }
 .gs-modal { width: min(480px, 92vw); max-height: 70vh; padding: 10px; gap: 6px; }
 .gs-head { display: flex; flex-direction: column; gap: 8px; }

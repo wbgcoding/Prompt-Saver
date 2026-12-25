@@ -581,6 +581,8 @@ export function bindGlobalSearch() {
   document.addEventListener("keydown", (e) => {
     // An open editor may hold unsaved text; a search hit would act behind it.
     if (!modal.root.classList.contains("hidden")) return;
+    // These two lie above the search: it would open behind them.
+    if (["snip-edit", "shortcuts-modal"].some((id) => !$(id).classList.contains("hidden"))) return;
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "k") {
       e.preventDefault();
       toggleGlobalSearch();
