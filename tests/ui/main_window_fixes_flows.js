@@ -300,7 +300,7 @@ section(() => {
   const handler = src.slice(i, j);
   later(async () => {
     const go = async (fail) => {
-      const seen = { toasts: 0, closed: 0, info: "set" };
+      const seen = { toasts: 0, closed: 0, info: "set", resultHidden: false };
       let fn;
       const ctx = {
         updateInfo: { version: "9.9.9" },
@@ -308,6 +308,7 @@ section(() => {
         invoke: async () => { if (fail) throw "no"; }, errToast: () => { seen.toasts++; },
         setStatusText() {}, updateVersion: { classList: { remove() {} } }, appVersion: "1",
         closeUpdateModal: () => { seen.closed++; }, toast() {}, t: (k) => k,
+        $: (id) => ({ classList: { add: () => { if (id === "update-result") seen.resultHidden = true; } } }),
       };
       const sb = run("let updateInfo = ctx.updateInfo; const updateModal = ctx.updateModal;\n" + handler + "\nglobalThis.info = () => updateInfo;", { ...ctx, ctx });
       await fn();
@@ -315,8 +316,10 @@ section(() => {
     };
     const bad = await go(true);
     check(bad.toasts === 1 && bad.closed === 0 && bad.info !== null, "a failed save shows the error and keeps the notice");
+    check(!bad.resultHidden, "a failed save keeps the result line");
     const good = await go(false);
     check(good.closed === 1 && good.info === null, "a saved skip clears the notice");
+    check(good.resultHidden, "a saved skip hides the line saying the version is available");
   });
 });
 

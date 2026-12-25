@@ -241,6 +241,7 @@ export function bindAbout() {
     updateInfo = null;
     setStatusText(updateVersion, "versionInstalled", "v", appVersion);
     updateVersion.classList.remove("update-avail");
+    $("update-result").classList.add("hidden");
     closeUpdateModal();
     toast(t("versionSkipped").replace("{v}", () => v));
   });
