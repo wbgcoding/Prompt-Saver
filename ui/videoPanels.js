@@ -14,7 +14,7 @@ import { $, MIN_CLIP_MS, SILENT_FORMATS, TIMELINE_ZOOM_STEP, VE, appWin, assignS
 import { hasEdits, opOf, opsOf, pushOp, pushReplacing, redo, removeOps, replaceOps, undo } from "./videoOps.js";
 import { fitZoom, keptSegments, loadStrip, renderRegions, scheduleWaves, setZoom, trimBounds } from "./videoTimeline.js";
 import { applyPreviewSpeed, seek, togglePlay } from "./videoPlayback.js";
-import { applyScalePresetKey, currentScalePresetKey, renderEditFields, scaleForPercent, setSpeed, setTrim } from "./videoEditPanel.js";
+import { applyScalePresetKey, currentScalePresetKey, renderEditFields, scaleForPercent, setSpeed, setTrim, updateScaleCurrent } from "./videoEditPanel.js";
 import { closeWindow } from "./videoKeyboard.js";
 
 // ---------------------------------------------------------------- panels + wiring
@@ -438,6 +438,7 @@ for (const id of ["ve-export-format", "ve-export-quality"]) {
     syncExportQuality();
     persistExportSettings();
     updateExportNote();
+    updateScaleCurrent();
   });
 }
 
@@ -498,6 +499,7 @@ function applyPreset(format, quality, downscale) {
   applyScalePresetKey(shrink);
   persistExportSettings();
   updateExportNote();
+  updateScaleCurrent();
 }
 // Presets only fill the manual controls; there is no second export path.
 $("ve-preset-same").addEventListener("click", () => applyPreset("mp4", "high", ""));

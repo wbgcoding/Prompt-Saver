@@ -1149,6 +1149,7 @@ const pending = [];
   sb.$ = (id) => (fields[id] = fields[id] || { value: "" });
   sb.persistExportSettings = () => {};
   sb.updateExportNote = () => {};
+  sb.updateScaleCurrent = () => {};
   sb.syncExportQuality = () => {};
   run(extractBlock("applyPreset", "function applyPreset(format, quality, downscale) {"));
   run("applyPreset('mp4', 'small', '720')");
@@ -1436,7 +1437,40 @@ async function probeSizeCheck() {
   expect("metadata fills a size that is still missing", src.includes("if (!VE.dur || !VE.w) applyProbe(VE.probe);"));
 }
 
-cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(() => {
+// The size estimate next to the scale follows format and quality, and silent formats show none.
+async function scaleEstimateCheck() {
+  const nodes = {};
+  const node = (id) => (nodes[id] ||= { value: "", textContent: "", classList: { toggle() {} }, querySelectorAll: () => [], listeners: {}, addEventListener(type, fn) { this.listeners[type] = fn; } });
+  let format = "mp4";
+  const sb = vm.createContext({
+    VE: {}, $: node, LANG: "en", AUDIO_KBPS_ESTIMATE: 128, SCALE_HEIGHT_PRESETS: [], SILENT_FORMATS: new Set(["gif"]),
+    opOf: () => ({ w: 640, h: 360 }), effectiveSize: () => ({ w: 1280, h: 720 }), isUncommitted: () => false,
+    videoKbps: () => 1000, totalOutMs: () => 10000, currentScalePresetKey: () => null, exportFormat: () => format,
+    fmtSizeCompact: (bytes) => String(bytes), t: (key) => (key === "veScaleCurrent" ? "size {size}" : key),
+  });
+  vm.runInContext(extractBlock("updateScaleCurrent", "function updateScaleCurrent() {"), sb);
+  sb.updateScaleCurrent();
+  expect("a format with sound estimates a size", node("ve-scale-current").textContent === "size 1410000", node("ve-scale-current").textContent);
+  format = "gif";
+  sb.updateScaleCurrent();
+  expect("a silent format shows no size", node("ve-scale-current").textContent === "veScaleCurrentNoSize", node("ve-scale-current").textContent);
+
+  const calls = [];
+  Object.assign(sb, {
+    attachSelectPicker() {}, withExtension: (p) => p, formatExt: String, syncExportQuality() {}, persistExportSettings() {},
+    updateExportNote() {}, updateScaleCurrent: () => calls.push("scale"), applyScalePresetKey() {},
+  });
+  vm.runInContext(extractBlock("format and quality handlers", "for (const id of [\"ve-export-format\", \"ve-export-quality\"]) {"), sb);
+  node("ve-export-quality").listeners.change();
+  node("ve-export-format").listeners.change();
+  expect("a quality or format change refreshes the estimate", calls.length === 2, calls.length);
+  calls.length = 0;
+  vm.runInContext(extractBlock("applyPreset", "function applyPreset(format, quality, downscale) {"), sb);
+  sb.applyPreset("gif", "small", "");
+  expect("a preset refreshes the estimate", calls.length === 1, calls.length);
+}
+
+cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(() => {
 if (problems.length) {
   console.log(`${problems.length} problem(s):`);
   for (const p of problems) console.log(" - " + p);

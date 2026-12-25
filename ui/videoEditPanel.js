@@ -1,8 +1,8 @@
 // Video editor: the edit panel.
 import { fmtSizeCompact } from "./floatShared.js";
-import { effectiveSize } from "./videoGraph.js";
+import { effectiveSize, exportFormat } from "./videoGraph.js";
 import { updateExportNote, videoKbps } from "./videoExport.js";
-import { $, LANG, MIN_CLIP_MS, SPEED_STEPS, VE, clamp, even, fmtTime, t } from "./videoCore.js";
+import { $, LANG, MIN_CLIP_MS, SILENT_FORMATS, SPEED_STEPS, VE, clamp, even, fmtTime, t } from "./videoCore.js";
 import { isUncommitted, opOf, opsOf, pushReplacing, removeOps } from "./videoOps.js";
 import { totalOutMs } from "./videoTimeline.js";
 import { persistExportSettings, setScaleOp } from "./videoPanels.js";
@@ -208,7 +208,8 @@ export function updateScaleCurrent() {
   } else {
     const kbps = videoKbps();
     const durS = totalOutMs() / 1000;
-    let text = kbps != null && durS > 0
+    // A silent format has no bitrate to go by; the export tab shows its own estimate.
+    let text = kbps != null && durS > 0 && !SILENT_FORMATS.has(exportFormat())
       ? t("veScaleCurrent").replace("{size}", fmtSizeCompact(Math.round(((kbps + AUDIO_KBPS_ESTIMATE) * 1000 / 8) * durS), LANG))
       : t("veScaleCurrentNoSize");
     text = text.replace("{sw}", () => eff.w).replace("{sh}", () => eff.h).replace("{tw}", () => scale.w).replace("{th}", () => scale.h);
