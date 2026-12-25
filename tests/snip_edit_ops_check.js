@@ -33,6 +33,7 @@ function sandbox() {
     snipEditPushOp(op) { sb.SE.ops.push(op); },
     snipEditDeselectShape() {},
     snipEditUpdateUndoRedoButtons() {}, snipEditClearLive() {}, snipEditRedrawBase() {},
+    measureHidden: 0, snipEditHideMeasure() { sb.measureHidden++; },
     snipEditFit() {}, snipEditDrawCropOverlayLive() {}, snipEditFullCropRect: () => ({ x: 0, y: 0, w: 10, h: 10 }),
     snipEditSetTool(id) { sb.tools.push(id); },
     snipEditToolList: () => [{ id: "rect", key: "r" }],
@@ -345,6 +346,27 @@ function sandbox() {
   const fs = require("fs"), dir = require("path").join(__dirname, "..", "ui");
   const oneAxis = fs.readdirSync(dir).filter((f) => f.endsWith(".js") && /\bdeltaY\s*[<>]\s*0\s*\?/.test(fs.readFileSync(require("path").join(dir, f), "utf8")));
   check("no wheel step decides its direction from deltaY alone", oneAxis, []);
+}
+// Escape or closing ends a drag, so the later release no longer hides the size readout.
+{
+  const sb = sandbox();
+  sb.SE.tool = "crop"; sb.SE.drag = { kind: "crop-resize" }; sb.SE.cropRect = { x: 0, y: 0, w: 5, h: 5 };
+  sb.snipEditCropDiscard();
+  check("a discarded crop drag hides the readout", sb.measureHidden, 1);
+}
+{
+  const sb = sandbox();
+  Object.assign(sb, {
+    snipEditCancelLiveCopy() {}, snipOriginalToggle: { reset() {} }, snipEditCancelTextInput() {},
+    closeSnipCtxPop() {}, closeSnipEditContext() {}, closeSnipSavePop() {}, closeSnipColorPop() {},
+    snipEditBaseCv: {}, snipEditLiveCv: {}, snipEditReleaseMarkerLayer() {}, snipEditSyncDirty() {},
+  });
+  sb.snipEdit = { classList: { add() {} } };
+  sb.snipEditWrap = { style: {}, classList: { remove() {} } };
+  vm.runInContext(extractBlock("function snipEditClose() {"), sb);
+  sb.SE.drag = { kind: "rect" };
+  sb.snipEditClose();
+  check("closing the editor hides the readout", sb.measureHidden, 1);
 }
 const asyncChecks = [];
 // Close with a picture the caller just exported: it is reused while nothing changed, and a change

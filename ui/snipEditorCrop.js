@@ -256,6 +256,7 @@ export function initSnipCrop(ctx) {
   // Esc while the crop tool is active discards only the crop, not the whole editor.
   function snipEditCropDiscard() {
     SE.drag = null;
+    ctx.snipEditHideMeasure(); // the release of a cancelled drag no longer does it
     SE.cropRect = snipEditFullCropRect();
     // Removed like a dragged-out crop: undoable, and the floor shifts by its own delta.
     const existing = SE.ops.find((o) => o.tool === "crop");

@@ -83,6 +83,7 @@ export function initSnipSession(ctx) {
       SE.eyedropArm = null;
       snipOriginalToggle.reset();
       SE.drag = null;
+      ctx.snipEditHideMeasure(); // a new capture can replace a session in mid-drag
       ctx.closeSnipEditContext();
       SE.onClose = onClose;
       SE.onCancel = onCancel;
@@ -123,6 +124,7 @@ export function initSnipSession(ctx) {
     ctx.snipLiveCopyFailed = false;
     snipEdit.classList.add("hidden");
     SE.drag = null;
+    ctx.snipEditHideMeasure();
     SE.panState = null;
     SE.spaceDown = false;
     SE.eyedropArm = null;
