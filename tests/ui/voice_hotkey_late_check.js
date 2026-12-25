@@ -23,6 +23,7 @@ function extractBlock(marker) {
 const code = [
   "let voiceHotkeyHold = null;",
   "let voicePrev = null;",
+  extractBlock("function voiceJoiner("),
   extractBlock("function flushVoiceHotkeyHold("),
   extractBlock("function holdVoiceHotkeyText("),
   extractBlock("function deliverLateVoiceText("),
@@ -119,6 +120,28 @@ const check = (ok, what) => { if (!ok) problems.push(what); };
   handlers["voice-hotkey-toggle"]();
   vm.runInContext('deliverLateVoiceText({token: 9, text: "again"});', sandbox);
   check(delivered.length === 1 && delivered[0] === "again", "a restart without a hold keeps the late final deliverable");
+}
+
+// 6. No live preview: the stop sends the text at once, and a sentence Windows delivers afterwards
+// must not replace it on the clipboard. Paste and input append by themselves.
+for (const [target, want] of [["", ["one.", "one. two."]], ["input", ["one.", "two."]]]) {
+  const { sandbox, delivered } = make();
+  sandbox.txt = (key) => (key === "voiceHotkeyTarget" ? target : "");
+  sandbox.voiceTargetEl = sandbox.voiceHotkeyBuffer;
+  sandbox.voiceInterim = null;
+  vm.runInContext('function endVoiceUi() { voicePrev = {token: 3, el: null, lang: "en", hotkey: true, endedAt: Date.now(), interim: null}; }', sandbox);
+  vm.runInContext(extractBlock("const finishVoiceSession = () => {"), sandbox);
+  vm.runInContext('voiceHotkeyBuffer.value = "one."; finishVoiceSession(); deliverLateVoiceText({token: 3, text: "two."});', sandbox);
+  check(JSON.stringify(delivered) === JSON.stringify(want), `target ${target || "clipboard"}: got ${JSON.stringify(delivered)}`);
+}
+
+// 7. A held buffer whose partial no longer matches: one clipboard text with both.
+{
+  const { sandbox, delivered, fire } = make();
+  vm.runInContext('holdVoiceHotkeyText("one."); voicePrev = {token: 4, el: null, lang: "en", hotkey: true, endedAt: Date.now(), interim: null, sent: "one."};', sandbox);
+  vm.runInContext('deliverLateVoiceText({token: 4, text: "two."});', sandbox);
+  fire();
+  check(JSON.stringify(delivered) === '["one. two."]', `held plus late goes out once (got ${JSON.stringify(delivered)})`);
 }
 
 if (problems.length) {

@@ -385,7 +385,7 @@ export function initSnipPointer(ctx) {
     return tgt.tagName === "INPUT" && !["checkbox", "radio", "range", "button", "color"].includes(tgt.type);
   }
   // ---- keyboard: tool shortcuts, undo/redo, Enter/Esc, nudge, pan, before/after ----
-  const SNIP_EDIT_OVER_DIALOGS = ["ocr-modal", "ocr-langs-modal", "modal", "rec-modal"];
+  const SNIP_EDIT_OVER_DIALOGS = ["ocr-modal", "ocr-langs-modal", "modal", "rec-modal", "whisper-models-modal", "compare-modal"];
   function snipEditKeydown(e) {
     if (snipEdit.classList.contains("hidden") || document.body.classList.contains("noflag-captureTools")) return;
     // A question raised over the editor (replace) owns every key.

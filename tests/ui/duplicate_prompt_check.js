@@ -24,7 +24,7 @@ async function open(p) {
   let opened = null;
   const sandbox = {
     invoke: async () => p, openModal: (o) => { opened = o; }, t: (k) => k,
-    errToast() {}, ensureSecretVaultUnlocked: async () => false,
+    errToast() {}, ensureSecretVaultUnlocked: async () => false, modalSession: 1,
     mediaKind: (f) => (/\.mp4$/.test(f) ? "video" : /\.png$/.test(f) ? "image" : ""),
     PDF_EXT: /\.pdf$/i,
   };

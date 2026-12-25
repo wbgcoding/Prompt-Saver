@@ -164,6 +164,37 @@ fn editor_draft_is_sealed_at_rest_and_reads_back_plain() {
 }
 
 #[test]
+fn a_parked_draft_outlives_the_next_editor_and_leaves_only_by_its_own_discard() {
+    let conn = editor_drafts_test_conn();
+    conn.execute("INSERT INTO editor_drafts VALUES('current','p1','old','old text','',5)", []).unwrap();
+    editor_draft_park(&conn);
+    let kept = editor_draft_read(&conn).unwrap();
+    assert_eq!(kept.text, "old text", "a clear row is offered");
+    assert_ne!(kept.id, "current", "sealing a parked row leaves it parked");
+    editor_draft_write(&conn, "p2", "new", "new text", "", 9).unwrap();
+    assert_eq!(editor_draft_read(&conn).unwrap().id, "current", "the live row is the newer one");
+    editor_draft_discard(&conn, None);
+    assert_eq!(editor_draft_read(&conn).unwrap().text, "old text");
+    editor_draft_discard(&conn, Some(&kept.id));
+    assert!(editor_draft_read(&conn).is_none());
+}
+
+#[test]
+fn a_parked_draft_leaves_with_its_prompt_and_the_composer_text_stays() {
+    let conn = editor_drafts_test_conn();
+    for id in ["p1", "p2"] {
+        editor_draft_write(&conn, id, "n", "x", "", 5).unwrap();
+        editor_draft_park(&conn);
+    }
+    composer_draft_write(&conn, "typed", 6).unwrap();
+    discard_editor_draft_of(&conn, "p1");
+    discard_editor_draft_if(&conn, |t| t == "p2");
+    assert!(editor_draft_read(&conn).is_none());
+    editor_draft_discard(&conn, Some("composer"));
+    assert_eq!(composer_draft_read_with(&conn, true).as_deref(), Some("typed"));
+}
+
+#[test]
 fn an_undecryptable_sealed_draft_is_dropped_not_offered_empty() {
     let conn = editor_drafts_test_conn();
     conn.execute(

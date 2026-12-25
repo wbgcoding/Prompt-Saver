@@ -341,12 +341,14 @@ pub(crate) async fn discard_edit_state(app: AppHandle, kind: String, target: Str
 }
 
 // ---- Editor draft autosave ----
-// A single row (id = "current"): only one prompt editor modal is open at a time. prompt_id
+// The live row (id = "current"): only one prompt editor modal is open at a time. A draft found at
+// launch is parked under its own id ("kept:..."), out of reach of the next editor. prompt_id
 // is the edited entry's id, or "neu" for a still-unsaved new entry. Only the text side
 // (name/text/variants) is drafted; an attached image stays with the prompt itself.
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct EditorDraft {
+    pub(crate) id: String,
     pub(crate) prompt_id: String,
     pub(crate) name: String,
     pub(crate) text: String,
@@ -372,14 +374,25 @@ pub(crate) fn editor_draft_read(conn: &Connection) -> Option<EditorDraft> {
     editor_draft_read_with(conn, true)
 }
 
-// `heal` false is the read-only instance's read: the unreadable draft is reported as none and the
-// clear one returned as it is, without touching the owner's database.
+pub(crate) fn editor_draft_park(conn: &Connection) {
+    let _ = conn.execute("UPDATE editor_drafts SET id = 'kept:' || lower(hex(randomblob(8))) WHERE id = 'current'", []);
+}
+
+// The live row without an id, else the parked draft named by it; never the composer's row.
+pub(crate) fn editor_draft_discard(conn: &Connection, id: Option<&str>) -> bool {
+    conn.execute("DELETE FROM editor_drafts WHERE id = ?1 AND id != ?2", params![id.unwrap_or("current"), COMPOSER_DRAFT_ID]).is_ok()
+}
+
+// The newest draft, the live row first. `heal` false is the read-only instance's read: the
+// unreadable draft is reported as none and the clear one returned as it is, without touching the
+// owner's database.
 pub(crate) fn editor_draft_read_with(conn: &Connection, heal: bool) -> Option<EditorDraft> {
-    let (prompt_id, raw_name, raw_text, raw_variants, updated_at) = conn
+    let (id, prompt_id, raw_name, raw_text, raw_variants, updated_at) = conn
         .query_row(
-            "SELECT prompt_id, name, text, variants, updated_at FROM editor_drafts WHERE id = 'current'",
-            [],
-            |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, i64>(4)?)),
+            "SELECT id, prompt_id, name, text, variants, updated_at FROM editor_drafts WHERE id != ?1
+             ORDER BY id = 'current' DESC, updated_at DESC LIMIT 1",
+            params![COMPOSER_DRAFT_ID],
+            |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, String>(4)?, r.get::<_, i64>(5)?)),
         )
         .ok()?;
     let reader = RowReader::for_conn(conn);
@@ -392,15 +405,18 @@ pub(crate) fn editor_draft_read_with(conn: &Connection, heal: bool) -> Option<Ed
         // come back (another start, a repaired key row), the draft may not.
         let unknown = !reader.has_key() && [&raw_name, &raw_text, &raw_variants].iter().any(|v| v.starts_with(ENC_PREFIX_V2));
         if heal && !unknown {
-            let _ = conn.execute("DELETE FROM editor_drafts WHERE id = 'current'", []);
+            editor_draft_discard(conn, Some(&id));
         }
         return None;
     }
     // An old draft written in clear is sealed on this first read.
     if heal && ![&raw_name, &raw_text, &raw_variants].iter().all(|v| v.is_empty() || is_sealed(v)) {
-        let _ = editor_draft_write(conn, &prompt_id, &name, &text, &variants, updated_at);
+        let _ = conn.execute(
+            "UPDATE editor_drafts SET name = ?2, text = ?3, variants = ?4 WHERE id = ?1",
+            params![id, enc_row(conn, &name), enc_row(conn, &text), enc_row(conn, &variants)],
+        );
     }
-    Some(EditorDraft { prompt_id, name, text, variants, updated_at })
+    Some(EditorDraft { id, prompt_id, name, text, variants, updated_at })
 }
 
 #[tauri::command]
@@ -413,13 +429,19 @@ pub(crate) async fn save_editor_draft(app: AppHandle, prompt_id: String, name: S
 #[tauri::command]
 pub(crate) async fn load_editor_draft(app: AppHandle) -> Result<Option<EditorDraft>, String> {
     let conn = db_conn(&app).ok_or_else(|| "db unavailable".to_string())?;
-    Ok(editor_draft_read_with(&conn, !data_dir_write_blocked_quiet()))
+    let heal = !data_dir_write_blocked_quiet();
+    if heal {
+        editor_draft_park(&conn);
+    }
+    Ok(editor_draft_read_with(&conn, heal))
 }
 
 #[tauri::command]
-pub(crate) async fn discard_editor_draft(app: AppHandle) -> Result<(), String> {
+pub(crate) async fn discard_editor_draft(app: AppHandle, id: Option<String>) -> Result<(), String> {
     let conn = db_conn_write(&app).ok_or_else(|| "db unavailable".to_string())?;
-    conn.execute("DELETE FROM editor_drafts WHERE id = 'current'", []).map_err(|e| e.to_string())?;
+    if !editor_draft_discard(&conn, id.as_deref()) {
+        return Err("db unavailable".to_string());
+    }
     Ok(())
 }
 
@@ -487,17 +509,16 @@ pub(crate) async fn load_composer_draft(app: AppHandle) -> Result<Option<String>
 // The draft of one prompt, in a single statement (the write of a delete runs it inside its own
 // transaction).
 pub(crate) fn discard_editor_draft_of(conn: &Connection, prompt_id: &str) {
-    let _ = conn.execute("DELETE FROM editor_drafts WHERE id = 'current' AND prompt_id = ?1", params![prompt_id]);
+    let _ = conn.execute("DELETE FROM editor_drafts WHERE id != ?2 AND prompt_id = ?1", params![prompt_id, COMPOSER_DRAFT_ID]);
 }
 
 pub(crate) fn discard_editor_draft_if(conn: &Connection, matches: impl Fn(&str) -> bool) {
-    let target: Option<String> = conn
-        .query_row("SELECT prompt_id FROM editor_drafts WHERE id = 'current'", [], |r| r.get(0))
-        .ok();
-    if let Some(target) = target {
-        if matches(&target) {
-            let _ = conn.execute("DELETE FROM editor_drafts WHERE id = 'current'", []);
-        }
+    let targets: Vec<String> = conn
+        .prepare("SELECT prompt_id FROM editor_drafts WHERE id != ?1")
+        .and_then(|mut q| q.query_map(params![COMPOSER_DRAFT_ID], |r| r.get::<_, String>(0))?.collect())
+        .unwrap_or_default();
+    for target in targets.iter().filter(|t| matches(t)) {
+        discard_editor_draft_of(conn, target);
     }
 }
 

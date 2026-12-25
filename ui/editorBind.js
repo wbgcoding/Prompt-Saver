@@ -55,12 +55,16 @@ export function bindEditor() {
     await withDialog(async () => {
       // Pasted bitmaps (screenshots) arrive as a file item with an empty type,
       // so try the image clipboard first, then fall back to a real file path.
+      const session = modalSession;
       const img = await invoke("get_clipboard_image").catch(() => "");
+      // A dialog opened while the clipboard was read must not be replaced.
+      if (session !== modalSession) return;
       if (img) {
         openModal({ mode: "image-create", title: t("imageModalTitle"), name: t("filterImage"), image: img, showImage: true, copyImage: true });
         return;
       }
       const path = await invoke("get_clipboard_file_path").catch(() => "");
+      if (session !== modalSession) return;
       if (path) await openFileCreate(path);
       else toast(t("imagePasteFailed"));
     });
@@ -288,6 +292,10 @@ export function bindEditor() {
   // Shared media pick: image, gif or video. Stills are stored as a preview,
   // gif/video become the icon path (shown, never copied). An image keeps the
   // prompt's copy behaviour; a gif/video icon switches copying back to text.
+  // Numbers the preview requests of a picture pick, a file change and a page change together: only
+  // the reply to the newest one is shown, a slower older reply never overwrites it.
+  let previewReq = 0;
+
   async function pickReplacementMedia() {
     const session = modalSession;
     const path = await withDialog(() => invoke("pick_file_path"));
@@ -297,11 +305,20 @@ export function bindEditor() {
       toast(t("unsupportedFile"));
       return false;
     }
+    const req = ++previewReq;
     if (kind === "image") {
-      const data = await loadFilePreview(path);
-      if (!data || !modalState || session !== modalSession) return false;
-      modalState.image = data;
-      modalState.iconPath = "";
+      let shown = false;
+      const work = loadFilePreview(path).then((data) => {
+        if (req !== previewReq || !modalState || session !== modalSession) return;
+        if (!data) { toast(t("unsupportedFile")); return; }
+        modalState.image = data;
+        modalState.iconPath = "";
+        modalState.showImage = true;
+        shown = true;
+      });
+      trackFilePreview(work); // a save right after the pick waits for the picture
+      await work;
+      return shown;
     } else {
       modalState.image = "";
       modalState.iconPath = path;
@@ -319,15 +336,12 @@ export function bindEditor() {
   });
   modal.removeImg.addEventListener("click", () => {
     if (!modalState) return;
+    previewReq++; // a picture still loading must not come back
     modalState.image = "";
     modalState.iconPath = "";
     modalState.showImage = false;
     syncModalImageUi(modalState.mode);
   });
-
-  // Numbers the preview requests of a file change and a page change together: only the reply to
-  // the newest one is shown, a slower older reply never overwrites it.
-  let previewReq = 0;
 
   // Replacing the attached file re-classifies the prompt by file type:
   // stills/gifs/videos switch to the media layout, anything else to plain file.

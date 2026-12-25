@@ -76,6 +76,112 @@ async function checkCompareAsks() {
   check(await take(sealed, open, false) === "take" && await take(sealed, sealed, false) === "take", "the other directions ask nothing");
 }
 
+// The compare view reads the edit dates itself: it can open before the library ever did.
+async function checkCompareDates() {
+  const src = read("management.js");
+  const doc = makeDoc();
+  const els = {};
+  const sb = run("var compareState = null;\n" + [extractBlock(src, "export async function openCompareView("), extractBlock(src, "export function renderCompareView(")].map(strip).join("\n"), {
+    document: doc, $: (id) => els[id] || (els[id] = doc.createElement("div")), t: (k) => k, toast() {}, errToast(e) { problems.push(String(e)); },
+    invoke: async (_, { id }) => ({ id, name: id, text: "x" }), flag: () => true, LANG: "en", lastEdited: {},
+    refreshLastEdited: async () => { sb.lastEdited = { a: 100, b: 200 }; }, compareEntryList: (p) => [p.text], splitDiffSides: () => null,
+    rememberOpener() {}, takeCompareSide() {}, closeCompareView() {},
+  });
+  await sb.openCompareView(["a", "b"]);
+  const dates = els["compare-body"].querySelectorAll(".dup-meta").map((e) => e.textContent);
+  check(dates.length === 2 && dates.every(Boolean), `the compare view shows both edit dates (got ${JSON.stringify(dates)})`);
+}
+
+// Taking a side takes its attachment along, and the columns name the file they would hand over.
+async function checkCompareTakesFile() {
+  const src = read("management.js");
+  let sent = null;
+  const sb = run(extractBlock(src, "async function takeCompareSideRun("), {
+    invoke: async (_, args) => { sent = args; return null; }, errToast(e) { problems.push(String(e)); }, prompts: [],
+    closeCompareView() {}, renderGrid: async () => {}, libraryEl: { classList: { contains: () => true } }, toast() {}, t: (k) => k,
+  });
+  const source = { name: "doc", text: "doc", file_path: "C:/in/a.pdf", pdf_page: 2, icon_path: "C:/in/i.gif", caption: "cap", caption_size: 14 };
+  await sb.takeCompareSideRun({ id: "t" }, source);
+  const got = JSON.stringify([sent.filePath, sent.pdfPage, sent.iconPath, sent.caption, sent.captionSize]);
+  check(got === JSON.stringify(["C:/in/a.pdf", 2, "C:/in/i.gif", "cap", 14]), `the attachment goes with the side (got ${got})`);
+  await sb.takeCompareSideRun({ id: "t" }, { name: "plain", text: "body" });
+  check(sent.filePath === "" && sent.iconPath === "" && sent.caption === "", "a side without a file leaves none behind");
+  const doc = makeDoc();
+  const els = {};
+  const view = run("var compareState = { prompts: [{ id: 'a', name: 'a', text: 'x', file_path: 'C:\\\\in\\\\a.pdf' }, { id: 'b', name: 'b', text: 'y' }] };\n" + strip(extractBlock(src, "export function renderCompareView(")), {
+    document: doc, $: (id) => els[id] || (els[id] = doc.createElement("div")), t: (k) => k, flag: () => false, lastEdited: {},
+    compareEntryList: (p) => [p.text], splitDiffSides: () => null, takeCompareSide() {}, closeCompareView() {},
+  });
+  view.renderCompareView();
+  const files = els["compare-body"].querySelectorAll(".compare-file").map((e) => e.textContent);
+  check(files.join() === "a.pdf", `the file column names its attachment (got ${files})`);
+}
+
+// The statistics jump searches for the label, which the search must not read as a filter.
+function checkStatsJump() {
+  const src = read("management.js");
+  let query = null;
+  const sb = run([extractBlock(src, "function jumpQuery("), extractBlock(src, "export function jumpToPrompt(")].map(strip).join("\n"), {
+    document: { body: { classList: { add() {} } } }, assignLibraryTab() {}, presetLibQuery: (q) => { query = q; },
+    $: () => ({ click() {} }), prompts: [{ id: "p-1", name: "", secret: true }],
+  });
+  const cases = [["Git commit -m", "Git commit"], ["a -x longer part", "longer part"], ["-m", ""], ["list tag:x var:y now", "list"],
+    ["one  two three", "two three"], ["first\nsecond line", "second line"], ["a - b", "a - b"], ["p-1", ""]];
+  for (const [name, want] of cases) {
+    sb.jumpToPrompt(name);
+    check(query === want, `jump from ${JSON.stringify(name)} searches ${JSON.stringify(want)} (got ${JSON.stringify(query)})`);
+  }
+}
+
+// The voice menu's gear leads to a page below the editor: the editor is left first.
+async function checkVoiceGear() {
+  const src = read("dictation.js");
+  check(src.includes('gear.addEventListener("click", openVoiceSettings);'), "the gear runs openVoiceSettings");
+  for (const [open, answer, saved, want] of [[false, true, false, "jump"], [true, true, false, "ask,close,jump"],
+    [true, true, true, "ask,jump"], [true, false, false, "ask"]]) {
+    const log = [];
+    const sb = run(extractBlock(src, "async function openVoiceSettings("), {
+      closeVoicePop() {}, modal: { root: { classList: { contains: () => !open } } }, modalState: {},
+      confirmDiscardIfDirty: async () => { log.push("ask"); if (saved) sb.modalState = null; return answer; },
+      closeModal: () => log.push("close"), jumpToExpertSetting: () => log.push("jump"),
+    });
+    await sb.openVoiceSettings();
+    check(log.join() === want, `gear with editor ${open ? "open" : "closed"}, answer ${answer}, saved ${saved}: ${log} (want ${want})`);
+  }
+}
+
+// Dialogs that open out of the edit dialog lie above it, with the screenshot editor open too.
+function overEditor(id) {
+  const open = { "snip-edit": true, [id]: true };
+  const main = read("main.js");
+  const at = main.indexOf("const editorOwnsKeys = ");
+  const sb = run(main.slice(at, main.indexOf(";\n", at) + 1).replace("const ", "var "), {
+    captureOpen: (name) => !!open[name], $: (name) => ({ classList: { contains: () => !open[name] } }),
+  });
+  check(sb.editorOwnsKeys() === false, `Escape and Tab reach #${id} over the screenshot editor`);
+  check(new RegExp(`SNIP_EDIT_OVER_DIALOGS = \\[[^\\]]*"${id}"`).test(read("snipEditorPointer.js")), `the editor's own shortcuts rest under #${id}`);
+  check(new RegExp(`body:has\\(#snip-edit:not\\(\\.hidden\\)\\) :is\\([^)]*#${id}\\b[^)]*\\)\\.overlay \\{ z-index: 94; \\}`).test(read("styles/main-composer.css")),
+    `#${id} lies above the open screenshot editor`);
+  // Same layer as the edit dialog there, so the later element is the one on top.
+  const html = read("index.html");
+  check(html.indexOf(`id="${id}"`) > html.indexOf('id="modal"'), `#${id} follows the edit dialog in the page`);
+}
+function checkModelDialogs() {
+  const css = read("styles/main-composer.css");
+  check(/#whisper-models-modal\.overlay,\s*#ocr-langs-modal\.overlay \{ z-index: 68; \}/.test(css), "the model and language dialogs lie above the edit dialog (55, raised 67)");
+  overEditor("whisper-models-modal");
+  overEditor("ocr-langs-modal");
+}
+
+// The voice menu and the compare view open out of the edit dialog over the screenshot editor.
+function checkEditorExtras() {
+  overEditor("compare-modal");
+  const css = read("styles/main-composer.css");
+  const layer = Number(/\.ctx\.voice-pop \{[^}]*z-index: (\d+)/.exec(css)[1]);
+  // Level with the raised edit dialog (appended last, so on top), below the question at 95.
+  check(layer === 94, `the voice menu lies above the raised edit dialog and below a question (got ${layer})`);
+}
+
 async function checkStatsFocus() {
   const src = read("management.js");
   const helper = src.includes("function refocusRedrawn(") ? extractBlock(src, "function refocusRedrawn(") : "";
@@ -112,7 +218,7 @@ function checkRecordingOverEditor() {
 
 const finished = require("../finish_guard.js")();
 (async () => {
-  for (const fn of [checkJobRows, checkSearchCase, checkLibraryCloses, checkCompareAsks, checkStatsFocus, checkRecordingOverEditor]) {
+  for (const fn of [checkJobRows, checkSearchCase, checkLibraryCloses, checkCompareAsks, checkCompareDates, checkCompareTakesFile, checkStatsJump, checkVoiceGear, checkModelDialogs, checkEditorExtras, checkStatsFocus, checkRecordingOverEditor]) {
     try { await fn(); } catch (e) { problems.push(`${fn.name}: ${e.message}`); }
   }
   finished();

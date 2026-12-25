@@ -7,7 +7,7 @@ import { jumpToExpertSetting } from "./expertMenuControls.js";
 import { loadPalette, refreshColorUI } from "./theme.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { runStatsExport, syncSettingsControls } from "./settingsPanel.js";
-import { dropFromLibSelection, invalidateLibrarySearch, lastEdited, libLabel, libQuery, presetLibQuery, refreshImageHits, renderLibrary, restoreBatchDelete } from "./library.js";
+import { dropFromLibSelection, invalidateLibrarySearch, lastEdited, libLabel, libQuery, presetLibQuery, refreshImageHits, refreshLastEdited, renderLibrary, restoreBatchDelete } from "./library.js";
 import { renderGrid, renderViews } from "./views.js";
 import { confirmDialog } from "./dialog.js";
 import { copyTextChecked, varPreview } from "./floatShared.js";
@@ -339,12 +339,20 @@ export async function openStats() {
 export function bindStats() {
   $("settings-stats-btn").addEventListener("click", openStats);
 }
+// "-word", tag: and var: are read as conditions and a double space or line break is not found
+// again, so only the longest piece of the name without any of those is searched for.
+function jumpQuery(name) {
+  return String(name || "").split(/(?:^|\s+)(?:-\S+|-?(?:tag|var):\S+)(?=\s|$)|\s{2,}|[^\S ]/i)
+    .map((part) => part.trim()).reduce((best, part) => (part.length > best.length ? part : best), "");
+}
 export function jumpToPrompt(name) {
   // The settings dialog stays open underneath, on its statistics page: the library is only
   // raised above them, so closing it lands back on the statistics it was opened from.
   document.body.classList.add("library-front");
   assignLibraryTab("prompts");
-  presetLibQuery(name || ""); // the open handler resets the query, so it takes this one along
+  // A nameless confidential entry is listed under its id, which no search finds.
+  const byId = prompts.some((p) => p.id === name);
+  presetLibQuery(byId ? "" : jumpQuery(name)); // the open handler resets the query, so it takes this one along
   $("library-btn").click(); // resets + opens the library
 }
 // Inline expert panels (backups + statistics): filled on demand by renderExpert.
@@ -499,6 +507,7 @@ export async function openCompareView(ids, dupGroup = null) {
     fetched.push(p);
   }
   if (fetched.some((p) => !p)) { toast(t("compareMissing")); return; }
+  await refreshLastEdited(); // the library may not have loaded the dates yet
   compareState = { ids, prompts: fetched, dupGroup };
   renderCompareView();
   rememberOpener($("compare-modal"));
@@ -544,6 +553,14 @@ export function renderCompareView() {
     const ts = flag("promptHistory") ? lastEdited[p.id] : null;
     meta.textContent = ts ? new Date(ts * 1000).toLocaleString(LANG, { dateStyle: "short", timeStyle: "short" }) : "";
     col.appendChild(meta);
+    const attached = p.file_path || p.icon_path;
+    if (attached) {
+      const file = document.createElement("div");
+      file.className = "dup-meta compare-file";
+      file.textContent = attached.split(/[\\/]/).pop();
+      file.title = attached;
+      col.appendChild(file);
+    }
     const textBox = document.createElement("div");
     textBox.className = "dup-text";
     if (ps.length === 2) {
@@ -617,7 +634,7 @@ export function renderCompareView() {
   closeBtn.addEventListener("click", closeCompareView);
   actions.appendChild(closeBtn);
 }
-// Overwrites `target` with `source`'s name/text/colour/image: the normal
+// Overwrites `target` with `source`'s name/text/colour/image/attachment: the normal
 // update_prompt path, so it snapshots the overwritten side into its own version
 // history first (see update_prompt) instead of silently discarding it.
 let takeSideBusy = false; // a double click would write the same version snapshot twice
@@ -647,6 +664,12 @@ async function takeCompareSideRun(target, source) {
       image: source.image,
       showImage: source.show_image,
       copyImage: source.copy_image,
+      // The attachment is part of the side: an empty path clears the target's own.
+      filePath: source.file_path || "",
+      pdfPage: source.pdf_page || 0,
+      iconPath: source.icon_path || "",
+      caption: source.caption || "",
+      captionSize: source.caption_size || 0,
       variants: source.variants || [],
       rotateMode: source.rotate_mode || "",
       rotateAuto: source.rotate_auto || false,

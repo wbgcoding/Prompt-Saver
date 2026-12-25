@@ -16,7 +16,7 @@ async function checkPaste() {
     let handler = null;
     run(src, {
       inputEl: { addEventListener: (_, fn) => { handler = fn; } }, t: (k) => k, toast() {},
-      withDialog: (fn) => fn(), openFileCreate() {}, openModal: () => calls.push("open"),
+      withDialog: (fn) => fn(), openFileCreate() {}, openModal: () => calls.push("open"), modalSession: 1,
       invoke: async () => "data:image/png;base64,x",
     });
     await handler({ clipboardData: { files: [{}], items: [], getData: () => text }, preventDefault: () => calls.push("prevent") });
@@ -257,8 +257,67 @@ function checkSearchStale() {
 }
 
 const finished = require("../finish_guard.js")();
+// The newest row compares with what the editor holds now, on every expand.
+async function checkLiveDiff() {
+  const rotate = read("editorRotate.js").split("\n").filter((l) => /^export const rotation(Active|UiOn) =/.test(l)).join("\n");
+  const src = (rotate + "\n" + read("editorHistory.js")).replace(/^import .*$/gm, "").replace(/^export /gm, "");
+  const run1 = async (entries, variants) => {
+    const doc = makeDoc();
+    doc.createTextNode = (text) => Object.assign(doc.createElement("text"), { textContent: text });
+    const body = doc.createElement("div");
+    const sb = {
+      document: doc, $: () => body, t: (k) => k, LANG: "en", HISTORY_PREVIEW_LEN: 40, flag: () => false,
+      modalState: { id: "p", rotateEntries: entries }, modal: { name: { value: "n" }, text: { value: "alpha" } },
+      invoke: async () => [{ id: 1, ts: 0, name: "n", text: "alpha", variants }],
+      unroll: (el, open) => el.classList.toggle("hidden", !open), errToast(e) { problems.push(String(e)); },
+    };
+    run(src, sb);
+    await sb.loadHistory("p");
+    const expand = body.querySelector(".hist-expand");
+    const added = () => body.querySelectorAll(".diff-add").map((e) => e.textContent).join("").trim();
+    return { sb, expand, added };
+  };
+  for (const [what, entries, variants] of [["a plain entry", [], []], ["rotation switched off", ["alpha", "two"], ["two"]]]) {
+    const { sb, expand, added } = await run1(entries, variants);
+    sb.modal.text.value = "alpha beta";
+    expand.on.click();
+    check(added() === "beta", `history of ${what}: typing after the section opened shows as added (got "${added()}")`);
+    expand.on.click();
+    sb.modal.text.value = "alpha gamma";
+    expand.on.click();
+    check(added() === "gamma", `history of ${what}: the next expand compares with the new text (got "${added()}")`);
+  }
+}
+
+// A recovery question that was only closed keeps its draft: it goes away by its own id, after
+// Discard or once the restored editor has written its own draft.
+async function checkDraftRecovery() {
+  const src = extractBlock(read("main.js"), "async function maybeOfferEditorDraftRecovery(");
+  const offer = async (answer, writes = true) => {
+    const calls = [];
+    const sb = {
+      t: (k) => k, LANG: "en", draftLastSaved: null, confirmDialog: async () => answer,
+      openModal: () => calls.push("open"), promptToModal: () => ({}), rebaseModalOnStored() {},
+      saveDraftNow: async () => { calls.push("save"); if (writes) sb.draftLastSaved = "written"; },
+      invoke: async (cmd, args) => {
+        if (cmd === "load_editor_draft") return { id: "kept:1", promptId: "neu", name: "n", text: "x", variants: "[]", updatedAt: 0 };
+        calls.push(cmd + ":" + (args?.id ?? ""));
+        return null;
+      },
+    };
+    run(src, sb);
+    await sb.maybeOfferEditorDraftRecovery();
+    return calls.join();
+  };
+  const got = [await offer(false), await offer("alt"), await offer(true), await offer(true, false)];
+  check(got[0] === "", `a closed question touches nothing (got ${got[0]})`);
+  check(got[1] === "discard_editor_draft:kept:1", `Discard drops the kept draft (got ${got[1]})`);
+  check(got[2] === "open,save,discard_editor_draft:kept:1", `a restored draft is written again before the kept one goes (got ${got[2]})`);
+  check(got[3] === "open,save", `a failed write keeps the kept draft (got ${got[3]})`);
+}
+
 (async () => {
-  for (const fn of [checkPaste, checkPreviewOrder, checkRestore, checkSaveAsNew, checkLibraryFollows, checkHistoryError, checkDraftFlush, checkSectionsStay, checkRotateFocus, checkViewTicks, checkSearchStale]) {
+  for (const fn of [checkPaste, checkPreviewOrder, checkRestore, checkSaveAsNew, checkLibraryFollows, checkHistoryError, checkLiveDiff, checkDraftRecovery, checkDraftFlush, checkSectionsStay, checkRotateFocus, checkViewTicks, checkSearchStale]) {
     try { await fn(); } catch (e) { problems.push(`${fn.name}: ${e.message}`); }
   }
   finished();

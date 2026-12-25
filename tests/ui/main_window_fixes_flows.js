@@ -24,6 +24,7 @@ section(() => {
       invoke: async (cmd) => { calls.push(cmd); return cmd === "load_editor_draft" ? draft : undefined; },
       confirmDialog: async (o) => { calls.push("altLabel:" + o.altLabel); return answer; },
       openModal: () => calls.push("open"), promptToModal: (p) => p,
+      saveDraftNow: async () => {}, draftLastSaved: null,
     });
     return { sb, calls };
   };

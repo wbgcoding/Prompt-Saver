@@ -39,6 +39,8 @@ function tileOnShow(id) {
 export function openModal({ mode, id, name = "", text = "", color = "", image = "", showImage = false, copyImage = false, filePath = "", pdfPage = 0, iconPath = "", caption = "", captionSize = 0, font = "", fontSize = 0, favorite = false, tags = [], notes = "", hotkey = "", hotkeyPaste = "", variants = [], rotateMode = "", rotateAuto = false, secret = false, draftless = false, locked = false, title, targetCell, fromComposer = false }) {
   bumpModalSession();
   dropLateVoice(modal.text);
+  // The new prompt takes over the field, which no longer accepts the running session's phrases.
+  if (voiceState !== "idle" && voiceTargetEl === modal.text) stopVoice();
   modalOpener = document.activeElement;
   assignVarsRevealed(false);
   assignModalState({
@@ -419,6 +421,7 @@ export function promptToModal(p) {
 }
 
 export async function duplicatePrompt(id) {
+  const session = modalSession;
   let p;
   try {
     p = await invoke("get_prompt", { id });
@@ -430,7 +433,8 @@ export async function duplicatePrompt(id) {
       return;
     }
   }
-  if (!p) return;
+  // A dialog opened while the prompt was fetched must not be replaced.
+  if (!p || session !== modalSession) return;
   // A duplicate carries everything except what identifies the prompt and its hotkey (one
   // accelerator, one prompt): it opens the create dialog prefilled, so the user can review or
   // cancel before anything is saved. The copy starts unstarred, unbound and not confidential.
