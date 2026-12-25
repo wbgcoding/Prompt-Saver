@@ -182,6 +182,8 @@ $("ve-trim-start-val").addEventListener("change", () => {
   if (ms == null) { renderEditFields(); return; }
   const end = trim ? trim.endMs : VE.dur;
   setTrim(clamp(ms, 0, end - MIN_CLIP_MS), end);
+  // A value bounded back to the full range changes no edit, so nothing else repaints the field.
+  renderEditFields();
 });
 $("ve-trim-end-val").addEventListener("change", () => {
   const ms = parseTime($("ve-trim-end-val").value);
@@ -189,6 +191,7 @@ $("ve-trim-end-val").addEventListener("change", () => {
   if (ms == null) { renderEditFields(); return; }
   const start = trim ? trim.startMs : 0;
   setTrim(start, clamp(ms, start + MIN_CLIP_MS, VE.dur));
+  renderEditFields();
 });
 
 // Decorate the static crop/speed/fade fields with the shared mouse-only stepper before wiring
@@ -266,7 +269,10 @@ for (const id of ["ve-crop-x", "ve-crop-y", "ve-crop-w", "ve-crop-h"]) {
   });
 }
 
-$("ve-speed-custom").addEventListener("change", () => setSpeed(Number($("ve-speed-custom").value)));
+$("ve-speed-custom").addEventListener("change", () => {
+  setSpeed(Number($("ve-speed-custom").value));
+  renderEditFields();
+});
 $("ve-speed-pitch").addEventListener("change", () => {
   VE.keepPitch = $("ve-speed-pitch").checked;
   const speed = opOf("speed");
@@ -319,6 +325,7 @@ $("ve-scale-w").addEventListener("change", () => {
   const w = Number($("ve-scale-w").value) || eff.w;
   const h = $("ve-scale-lock").checked && eff.w && eff.h ? Math.round((w * eff.h) / eff.w) : (opOf("scale") || { h: eff.h }).h;
   setScaleOp(w, h);
+  updateScaleCurrent();
   persistExportSettings();
   updateExportNote();
 });
@@ -327,13 +334,14 @@ $("ve-scale-h").addEventListener("change", () => {
   const h = Number($("ve-scale-h").value) || eff.h;
   const w = $("ve-scale-lock").checked && eff.w && eff.h ? Math.round((h * eff.w) / eff.h) : (opOf("scale") || { w: eff.w }).w;
   setScaleOp(w, h);
+  updateScaleCurrent();
   persistExportSettings();
   updateExportNote();
 });
 $("ve-scale-pct").addEventListener("change", () => {
   const pct = clamp(Number($("ve-scale-pct").value) || 100, 10, 400);
   const target = scaleForPercent(pct);
-  if (target) { setScaleOp(target.w, target.h); persistExportSettings(); updateExportNote(); }
+  if (target) { setScaleOp(target.w, target.h); updateScaleCurrent(); persistExportSettings(); updateExportNote(); }
 });
 $("ve-scale-lock").addEventListener("change", () => {
   const eff = effectiveSize();

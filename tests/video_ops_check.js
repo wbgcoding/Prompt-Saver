@@ -1530,7 +1530,39 @@ async function clipAnchorCheck() {
   expect("a stored draft without an anchor keeps its position", splitAt() === 20000 && sentAt() === 10000, `${splitAt()} ${sentAt()}`);
 }
 
-cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(clipAnchorCheck).then(() => {
+// A typed value the editor bounds back to "no edit" leaves the field showing what is in force.
+async function fieldRefreshCheck() {
+  const nodes = {};
+  const node = (id) => (nodes[id] ||= { value: "", listeners: {}, classList: { toggle() {} }, querySelectorAll: () => [], addEventListener(type, fn) { this.listeners[type] = fn; } });
+  const sb = vm.createContext({
+    VE: { dur: 20000, w: 1920, h: 1080, keepPitch: true }, $: node, MIN_CLIP_MS: 100, LANG: "en", SCALE_HEIGHT_PRESETS: [], SILENT_FORMATS: new Set(),
+    clamp: (v, lo, hi) => Math.min(hi, Math.max(lo, v)), even: (v) => Math.round(v / 2) * 2,
+    opOf: () => undefined, removeOps() {}, pushReplacing() {}, isUncommitted: () => false, parseTime: Number, fmtTime: (ms) => `t${ms}`,
+    effectiveSize: () => ({ w: 1920, h: 1080 }), currentScalePresetKey: () => "", t: String, exportFormat: () => "mp4",
+    persistExportSettings() {}, updateExportNote() {}, scaleForPercent: () => null,
+  });
+  for (const [label, marker] of [["setTrim", "function setTrim(startMs, endMs) {"], ["renderEditFields", "function renderEditFields() {"],
+    ["setSpeed", "function setSpeed(rate) {"], ["updateScaleCurrent", "function updateScaleCurrent() {"], ["setScaleOp", "function setScaleOp(w, h) {"]]) {
+    vm.runInContext(extractBlock(label, marker), sb);
+  }
+  const wire = (from, to) => vm.runInContext(src.slice(src.indexOf(from), src.indexOf(to, src.indexOf(from))), sb);
+  wire('$("ve-trim-start-val").addEventListener("change"', "// Decorate the static");
+  wire('$("ve-speed-custom").addEventListener("change"', '$("ve-speed-pitch").addEventListener');
+  wire('$("ve-scale-w").addEventListener("change"', '$("ve-scale-lock").addEventListener');
+  const type = (id, value) => { node(id).value = value; node(id).listeners.change(); return node(id).value; };
+  const end = type("ve-trim-end-val", "99000000");
+  expect("an end past the recording shows the recording length", end === "t20000", end);
+  const start = type("ve-trim-start-val", "-5");
+  expect("a start before the recording shows zero", start === "t0", start);
+  const speed = type("ve-speed-custom", "0");
+  expect("an unusable speed shows the real one", speed === 1, speed);
+  const w = type("ve-scale-w", "1919");
+  expect("a width rounded to the source size shows it", w === 1920, w);
+  const h = type("ve-scale-h", "1079");
+  expect("a height rounded to the source size shows it", h === 1080, h);
+}
+
+cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(clipAnchorCheck).then(fieldRefreshCheck).then(() => {
 if (problems.length) {
   console.log(`${problems.length} problem(s):`);
   for (const p of problems) console.log(" - " + p);
