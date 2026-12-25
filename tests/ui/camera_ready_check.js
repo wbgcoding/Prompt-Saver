@@ -112,6 +112,7 @@ async function main() {
   await microphoneBeforeGrant(code, shared, i18n, match, problems);
   await rememberedDevices(code, shared, i18n, match, problems);
   await settingsCameraList(match, problems);
+  await devicesThatWillNotOpen(code, shared, i18n, match, problems);
 
   if (problems.length) {
     console.error("camera_ready_check: FAILED\n  " + problems.join("\n  "));
@@ -120,6 +121,92 @@ async function main() {
   console.log("camera_ready_check: ok");
   process.exit(0);
 }
+// A microphone another program holds leaves the preview running without sound; a camera that will
+// not open names the real reason.
+async function devicesThatWillNotOpen(code, shared, i18n, match, problems) {
+  const boot = async (refuse) => {
+    const els = {};
+    const asked = [];
+    const sandbox = {
+      console, setTimeout, clearTimeout, setInterval, clearInterval,
+      navigator: {
+        language: "en-US",
+        mediaDevices: {
+          enumerateDevices: async () => [
+            { kind: "audioinput", deviceId: "mic-1", label: "Mic One" },
+            { kind: "videoinput", deviceId: "cam-1", label: "Cam One" },
+          ],
+          getUserMedia: async (c) => {
+            asked.push(c);
+            const name = refuse(c);
+            if (name) throw Object.assign(new Error(name), { name });
+            return { active: true, getTracks: () => [], getAudioTracks: () => [], getVideoTracks: () => [] };
+          },
+        },
+      },
+      document: {
+        documentElement: {},
+        getElementById: (id) => (els[id] ||= fakeEl()),
+        querySelector: () => fakeEl(),
+        createElement: () => fakeEl(),
+        querySelectorAll: () => [],
+        addEventListener() {},
+      },
+      __shared: shared, __i18n: i18n, __match: match,
+      __imp: (f) => f === "floattheme.js" ? Promise.resolve({ applyFloatTheme() {} }) : import(pathToFileURL(path.join(uiDir, f)).href),
+    };
+    sandbox.window = sandbox;
+    sandbox.addEventListener = () => {};
+    sandbox.requestAnimationFrame = () => 0;
+    sandbox.cancelAnimationFrame = () => {};
+    sandbox.__TAURI__ = {
+      core: {
+        invoke: async (cmd) => {
+          if (cmd === "camera_permission_ready") return true;
+          if (cmd === "get_settings") return { language: "en", ui_texts: {}, ui_values: {} };
+          return null;
+        },
+      },
+      event: { listen: () => Promise.resolve(() => {}), emit: async () => {} },
+      webviewWindow: { getCurrentWebviewWindow: () => ({ startDragging() {}, close() {} }) },
+    };
+    vm.createContext(sandbox);
+    vm.runInContext(code, sandbox, { filename: "camera.js" });
+    const tick = () => new Promise((r) => setTimeout(r, 300));
+    await tick();
+    const pick = async (value) => {
+      els["cam-audio-select"].value = value;
+      await els["cam-audio-select"].handlers.change();
+      await tick();
+    };
+    return { els, asked, pick };
+  };
+  const shown = (el) => !el.classList.contains("hidden");
+  const { en } = await i18n.fullTexts("en");
+
+  for (const name of ["NotReadableError", "NotAllowedError"]) {
+    const run = await boot((c) => (c.audio ? name : null));
+    await run.pick("mic-1");
+    if (run.els["cam-start-btn"].disabled || shown(run.els["cam-no-device"])) {
+      problems.push(`${name} on the microphone switched the camera off`);
+    }
+    if (run.asked.at(-1).audio !== false) problems.push(`${name}: no preview without sound was asked for`);
+    const note = run.els["cam-mic-note"];
+    if (!note || !shown(note) || note.textContent !== en.cameraMicFailed) {
+      problems.push(`${name}: the silent preview does not say that the microphone failed`);
+    }
+    await run.pick("");
+    if (note && shown(note)) problems.push("the microphone notice stayed after \"no microphone\" was picked");
+  }
+
+  for (const [name, key] of [["NotReadableError", "cameraBusy"], ["NotAllowedError", "cameraBlocked"], ["NotFoundError", "cameraNoDevice"]]) {
+    const run = await boot(() => name);
+    const text = run.els["cam-no-device"].textContent;
+    if (text !== en[key]) problems.push(`${name} on the camera says ${JSON.stringify(text)}, wanted ${key}`);
+    if (!run.els["cam-start-btn"].disabled) problems.push(`${name} on the camera left start enabled`);
+  }
+}
+
 // Ids and names appear only for the kind of device that has been granted, as in the browser.
 async function microphoneBeforeGrant(code, shared, i18n, match, problems) {
   const els = {};

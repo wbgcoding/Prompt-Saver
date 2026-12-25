@@ -372,6 +372,20 @@ option:checked { background-color: var(--accent-strong); color: var(--accent-fg)
 }
 .cam-no-device.hidden { display: none; }
 
+.cam-mic-note {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  text-align: center;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.7);
+  font-size: 0.85714286rem;
+}
+.cam-mic-note.hidden { display: none; }
+
 .cam-rec-badge {
   position: absolute;
   top: 10px;
