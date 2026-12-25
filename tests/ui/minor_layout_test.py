@@ -26,6 +26,7 @@ Boots the real index.html against tests/ui/tauri_stub.js in headless Chromium an
     picture and the name; the folder window paints its name over the preview.
   * floating button: the lettering keeps its size while the right-click menu is open and
     follows the button again when its edge is dragged,
+  * floating button in high contrast: the chosen size and the merge mark take system colours,
 
 Run:  python tests/ui/minor_layout_test.py
 Exit: 0 = clean, 1 = problems found. Skips cleanly when no Chromium is installed.
@@ -813,6 +814,33 @@ FLOAT_MENU_FONTS = """
 </script>
 """
 
+# Floating windows in Windows high contrast: the marks that rely on colour take system colours.
+FLOAT_CONTRAST = """
+<script>
+(async () => {""" + COMMON + """
+  try {
+    const rules = [];
+    for (const sheet of document.styleSheets) {
+      for (const r of sheet.cssRules) if (r.media && r.media.mediaText.includes('forced-colors')) rules.push(...r.cssRules);
+    }
+    const value = (selector, prop) => rules
+      .filter((r) => r.selectorText.split(',').map((s) => s.trim()).includes(selector))
+      .map((r) => r.style.getPropertyValue(prop).toLowerCase()).filter(Boolean).join(' ');
+    const want = (selector, prop, v) => {
+      if (value(selector, prop) !== v) errs.push('contrast: ' + selector + ' needs ' + prop + ' ' + v);
+    };
+    want('.size-row button.sel', 'forced-color-adjust', 'none');
+    want('.size-row button.sel', 'background-color', 'highlight');
+    want('.size-row button.sel', 'color', 'highlighttext');
+    for (const s of ['.pill.merge-hint::before', '.pill.merge-hint::after', '.folder-icon.merge-hint::before', '.folder-icon.merge-hint::after']) {
+      want(s, 'forced-color-adjust', 'none');
+    }
+  } catch (e) { errs.push('probe: ' + e.message); }
+  finish();
+})();
+</script>
+"""
+
 # (name, probe, width, height, UI language)
 CASES = (
     ("tag-manager", TAG_MANAGER, MIN_W, 800, "de"),
@@ -841,6 +869,7 @@ CASES = (
     ("tile-names-narrow", TILE_NAMES, 680, 460, "en"),
     ("folder-names-wide", FOLDER_NAMES, 880, 600, "de"),
     ("folder-names-narrow", FOLDER_NAMES, 680, 460, "de"),
+    ("floating-contrast", FLOAT_CONTRAST, 200, 80, "en"),
     ("floating-menu-fonts", FLOAT_MENU_FONTS, 130, 44, "en"),
     ("floating-overlays", FLOAT_OVERLAYS, 200, 80, "en"),
     ("floating-folder-name", FOLDER_WINDOW_NAME, 96, 96, "en"),

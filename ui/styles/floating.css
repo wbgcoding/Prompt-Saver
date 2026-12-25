@@ -1037,5 +1037,7 @@ body.tray-menu-body {
   .pill:hover, .pill:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; filter: none; }
   .launcher-row.active, .tray-menu-row.active { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
   button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid Highlight !important; outline-offset: 2px; }
-  .pill.merge-hint::before, .pill.merge-hint::after { forced-color-adjust: none; }
+  .size-row button.sel { forced-color-adjust: none; background: Highlight; color: HighlightText; text-shadow: none; }
+  .pill.merge-hint::before, .pill.merge-hint::after,
+  .folder-icon.merge-hint::before, .folder-icon.merge-hint::after { forced-color-adjust: none; }
 }
