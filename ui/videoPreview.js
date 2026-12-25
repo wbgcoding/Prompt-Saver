@@ -178,7 +178,7 @@ $("ve-stage").addEventListener("pointerdown", (e) => {
   // A second mouse button pressed during a rect/trim/select/scrub drag fires another pointerdown
   // for the same pointer; without this guard it would steal capture and overwrite that drag.
   if (VE.drag) return;
-  if (e.target.closest(".ve-rect")) return;
+  if (e.button === 0 && e.target.closest(".ve-rect")) return;
   if (e.target.closest("#ve-preview-zoom")) return; // the zoom pill/reset button sits inside the stage
   emptyPress = null;
   if (e.button === 0) {
@@ -653,6 +653,7 @@ function beginRectDrag(op, handle, e) {
 }
 
 $("ve-rects").addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return;
   const rectEl = e.target.closest(".ve-rect");
   if (!rectEl) return;
   const id = rectEl.dataset.op;

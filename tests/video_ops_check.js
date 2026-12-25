@@ -1685,7 +1685,33 @@ async function originalViewCheck() {
   expect("edited view: the overlay is grabbed and nudged", calls.join() === "drag,nudge", calls.join());
 }
 
-cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(clipAnchorCheck).then(fieldRefreshCheck).then(scaleCapCheck).then(extensionSwapCheck).then(reprobeCheck).then(seekedRedrawCheck).then(nudgeEdgeCheck).then(originalViewCheck).then(() => {
+// Only the left button moves a frame; the middle button pans even over one.
+async function rectButtonCheck() {
+  const handlers = {};
+  const calls = [];
+  const el = (id) => ({ addEventListener: (n, fn) => { handlers[id] = fn; }, setPointerCapture() {}, classList: { add() {} } });
+  const sb = vm.createContext({
+    VE: { w: 1920, previewZoom: 2, panPx: { x: 0, y: 0 }, drag: null, ops: [{ id: "a", tool: "frame" }] },
+    emptyPress: null, $: el, opOf: () => null, grabOverlayAt: () => false, beginRectDrag: () => calls.push("rect"),
+  });
+  vm.runInContext(extractBlock("stage press", '$("ve-stage").addEventListener("pointerdown", (e) => {') + ")", sb);
+  vm.runInContext(extractBlock("rect press", '$("ve-rects").addEventListener("pointerdown", (e) => {') + ")", sb);
+  const rectEl = { dataset: { op: "a" } };
+  const press = (button) => {
+    const e = { button, clientX: 0, clientY: 0, pointerId: 1, preventDefault() {},
+      target: { dataset: {}, closest: (s) => (s === ".ve-rect" ? rectEl : null) } };
+    sb.VE.drag = null;
+    calls.length = 0;
+    handlers["ve-rects"](e);
+    handlers["ve-stage"](e);
+    return `${calls.join()}|${sb.VE.drag ? sb.VE.drag.kind : ""}`;
+  };
+  expect("right button on a frame: nothing moves", press(2) === "|", press(2));
+  expect("middle button on a frame: the picture pans", press(1) === "|pan", press(1));
+  expect("left button on a frame: the frame moves", press(0) === "rect|", press(0));
+}
+
+cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(clipAnchorCheck).then(fieldRefreshCheck).then(scaleCapCheck).then(extensionSwapCheck).then(reprobeCheck).then(seekedRedrawCheck).then(nudgeEdgeCheck).then(originalViewCheck).then(rectButtonCheck).then(() => {
 if (problems.length) {
   console.log(`${problems.length} problem(s):`);
   for (const p of problems) console.log(" - " + p);
