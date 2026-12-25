@@ -5,7 +5,8 @@
 --size, --lang, --theme, --scale and --text-scale take a comma list and shoot every combination;
 `--lang all` and `--theme all` mean every UI language and every built-in theme.
 `--forced` shoots with the forced-colors media feature emulated (Windows high contrast; the
-file names get a `_forced` suffix); it goes through the DevTools protocol (`cdp_shot.js`).
+file names get a `_forced` suffix).
+One browser takes every shot, `--tabs` at a time, over the DevTools protocol (`cdp_shot.js`).
 
 A surface is `main`, `settings`, `settings_end`, `themeedit`, `expert`, `library`, `history`,
 `library_pins`, `gs_recent`, `tilemenu`, `editor`, `editor_long`, `editor_tags`, `editor_adv`, `folder`, `folders_mix`, `folders_mix_small`, `help`, `help_capture`, `backup`, `backup_gfs`, `backup_list`, `backup_empty`, `tagmgr`, `ocrlangs`, `ocrlangs_elev`, `recresult`, `recbar.html:recbar_1080` (also `_1440`, `_4k`, `_small`, `_warn`), `snipedit`, `snipdraw`, `snipsel`, `snipcrop`, `snip_edit_ocr`, `sniptext`, `sniptextsel`, or another
@@ -16,6 +17,7 @@ Without a surface every one is shot. Not a test: it never fails on what it sees.
 import argparse
 import http.server
 import itertools
+import json
 import re
 import shutil
 import subprocess
@@ -35,6 +37,16 @@ STUB = Path(__file__).resolve().parent / "tauri_stub.js"
 PRE = """
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const $ = (id) => document.getElementById(id);
+// The main window and the manager have started once their grid is drawn; on a busy computer that
+// takes seconds.
+const emptyHint = $('grid-empty') || $('mm-empty');
+if (emptyHint) {
+  let left = 200;
+  while (!document.querySelector('#grid .tile, #mm-grid .mm-tile') && emptyHint.classList.contains('hidden')) {
+    if (!left--) throw new Error('the window never drew its grid');
+    await sleep(100);
+  }
+}
 for (let i = 0; i < 40; i++) {
   await sleep(100);
   const b = document.querySelector('#confirm-modal:not(.hidden) #confirm-cancel');
@@ -375,7 +387,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             head += '<style>*, *::before, *::after { transition: none !important; animation: none !important; } #help, #settings { --condense: 0px !important; }</style>\n'
             html = page.read_text(encoding="utf-8").replace("<script", head + "<script", 1)
             act = ACTS.get(q.get("act", ""), "")
-            html = html.replace("</body>", f"<script type=module>{PRE}{act}</script></body>")
+            # cdp_shot.js waits for this mark; a surface script that throws names itself instead.
+            html = html.replace("</body>", f"<script type=module>try {{ {PRE}{act}\nawait document.fonts.ready; await sleep(300); window.__SHOT_DONE__ = 'ok'; }}"
+                                " catch (e) { window.__SHOT_DONE__ = String(e); }</script></body>")
             return self._send(html.encode("utf-8"), "text/html; charset=utf-8")
         return super().do_GET()
 
@@ -391,6 +405,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+def every_surface():
+    # The acts of the other windows only work on their own page.
+    paged = {s.split(":", 1)[1]: s for group in GROUPS.values() for s in group if ":" in s}
+    paged.update({a: f"video.html:{a}" for a in ACTS if a.startswith("ve")})
+    return [paged.get(a, a) for a in ACTS if a not in GROUPS]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--size", default="880x600")
@@ -400,6 +421,7 @@ def main():
     ap.add_argument("--out", default=str(REPO / ".tmp" / "shots"))
     ap.add_argument("--text-scale", default="1", help="Windows text size factors to shoot, e.g. 1,1.5")
     ap.add_argument("--forced", action="store_true", help="emulate forced colors (Windows high contrast)")
+    ap.add_argument("--tabs", default="3", help="shots taken at the same time")
     ap.add_argument("surfaces", nargs="*")
     args = ap.parse_args()
     sizes = args.size.split(",")
@@ -417,7 +439,8 @@ def main():
     port = server.server_address[1]
     out = Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
-    picked = [x for s in args.surfaces for x in GROUPS.get(s, [s])] if args.surfaces else list(ACTS)
+    picked = [x for s in args.surfaces for x in GROUPS.get(s, [s])] if args.surfaces else every_surface()
+    jobs = []
     for s, size, lang, theme, scale, ts in itertools.product(dict.fromkeys(picked), sizes, langs, themes, scales, text_scales):
         w, h = size.split("x")
         if ":" in s and s.split(":", 1)[0].endswith(".html"):
@@ -429,28 +452,19 @@ def main():
         png = out / f"{Path(page).stem}_{act}_{lang}_{w}x{h}{extra}.png"
         url = f"http://127.0.0.1:{port}/__frame.html?w={w}&h={h}&src={page}%3Flang%3D{lang}%26theme%3D{theme}%26act%3D{act}%26ts%3D{ts}"
         png.unlink(missing_ok=True)
-        if args.forced:
-            # A fresh profile per shot: a profile a killed browser still holds blocks the next start.
-            profile = Path(tempfile.mkdtemp(prefix="profile_forced_", dir=out))
-            try:
-                run = subprocess.run(["node", str(Path(__file__).resolve().parent / "cdp_shot.js"), chrome, url, str(png), w, h, scale,
-                                      str(profile)], capture_output=True, text=True, timeout=120, creationflags=0x08000000)
-                print(png if run.returncode == 0 and png.exists() else f"FAILED {png}: {run.stderr.strip()}")
-            except subprocess.TimeoutExpired:
-                print(f"FAILED {png}: timeout")
-            finally:
-                shutil.rmtree(profile, ignore_errors=True)
-            continue
-        try:
-            subprocess.run([chrome, "--headless=new", "--disable-gpu",
-                            f"--force-device-scale-factor={scale}", f"--user-data-dir={out / 'profile'}",
-                            f"--window-size={w},{h}", "--virtual-time-budget=6000", f"--screenshot={png}",
-                            f"http://127.0.0.1:{port}/__frame.html?w={w}&h={h}&src={page}%3Flang%3D{lang}%26theme%3D{theme}%26act%3D{act}%26ts%3D{ts}"],
-                           capture_output=True, timeout=90)
-        except subprocess.TimeoutExpired:
-            print(f"FAILED {png}: timeout")
-            continue
-        print(png if png.exists() else f"FAILED {png}")
+        jobs.append({"url": url, "out": str(png), "width": int(w), "height": int(h), "scale": float(scale), "forced": args.forced})
+    # A fresh profile per run: a profile a killed browser still holds blocks the next start.
+    work = Path(tempfile.mkdtemp(prefix="shots_"))
+    try:
+        (work / "jobs.json").write_text(json.dumps(jobs), encoding="utf-8")
+        run = subprocess.run(["node", str(Path(__file__).resolve().parent / "cdp_shot.js"), chrome, str(work / "jobs.json"),
+                              str(work / "profile"), args.tabs], timeout=90 + 45 * len(jobs), creationflags=0x08000000)
+        if run.returncode:
+            print("some shots failed")
+    except subprocess.TimeoutExpired:
+        print("FAILED: timeout")
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
     server.shutdown()
     return 0
 

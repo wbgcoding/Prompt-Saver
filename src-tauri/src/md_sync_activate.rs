@@ -124,7 +124,7 @@ fn sync_seed_tomb_seen(dir: &Path, settings: &Settings) {
 pub(crate) fn sync_start_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost) -> bool {
     let (prompts, trash, settings) = {
         let s = db.lock().unwrap_or_else(|e| e.into_inner());
-        (s.prompts.clone(), s.trash.clone(), s.settings.clone())
+        (sync_slim_prompts(&s.prompts), sync_slim_prompts(&s.trash), s.settings.clone())
     };
     sync_seed_seen(dir, &prompts, &settings);
     sync_seed_tomb_seen(dir, &settings);
@@ -146,20 +146,45 @@ pub(crate) fn sync_start_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoun
 pub(crate) fn sync_activate_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost, write: &dyn Fn(&[Prompt], &Settings) -> usize) -> usize {
     let snapshot = |db: &Mutex<Store>| {
         let s = db.lock().unwrap_or_else(|e| e.into_inner());
-        (s.prompts.clone(), s.settings.clone())
+        (sync_slim_prompts(&s.prompts), s.settings.clone())
     };
     sync_start_core(db, dir, host);
     let (prompts, settings) = snapshot(db);
     write(&prompts, &settings)
 }
 
-pub(crate) fn sync_activate_impl(app: &AppHandle) -> usize {
+// Switching the feature on. A restore still owed to the folder belongs to the sync that was
+// switched off: this one reads the folder first like any other.
+pub(crate) fn sync_switch_on_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost, write: &dyn Fn(&[Prompt], &Settings) -> usize) -> usize {
+    {
+        let mut store = db.lock().unwrap_or_else(|e| e.into_inner());
+        if store.settings.sync_restore_owed {
+            store.settings.sync_restore_owed = false;
+            host.save(&store, false, true, false);
+        }
+    }
+    sync_activate_core(db, dir, host, write)
+}
+
+type SyncActivateFn = fn(&Mutex<Store>, &Path, &dyn SyncRoundHost, &dyn Fn(&[Prompt], &Settings) -> usize) -> usize;
+
+fn sync_activate_on_app(app: &AppHandle, core: SyncActivateFn) -> usize {
     let Some(state) = app.try_state::<Db>() else { return 0 };
     let dir = {
         let s = lock(&state);
         sync_dir_path(app, &s.settings)
     };
-    sync_activate_core(&state, &dir, &AppRoundHost(app), &|prompts, settings| sync_write_all_now(app, prompts, settings))
+    core(&state, &dir, &AppRoundHost(app), &|prompts, settings| sync_write_all_now(app, prompts, settings))
+}
+
+pub(crate) fn sync_activate_impl(app: &AppHandle) -> usize {
+    sync_activate_on_app(app, sync_switch_on_core)
+}
+
+// A folder picked while the feature is on. The same folder picked again keeps what is still
+// owed to it; another folder has had it cleared already (see set_sync_dir_core).
+pub(crate) fn sync_repoint_impl(app: &AppHandle) -> usize {
+    sync_activate_on_app(app, sync_activate_core)
 }
 
 // Holds the folder writes back (SyncState.booting) until the first read of the folder is done,

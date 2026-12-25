@@ -6,7 +6,7 @@ import { renderGrid, renderViews } from "./views.js";
 import { fitAllTiles } from "./tiles.js";
 import { offerClipInboxCleanup } from "./journal.js";
 import { attachSelectPicker } from "./selectpop.js";
-import { ffmpegDownloadActive, fmtUnit, fmtUnitName } from "./floatShared.js";
+import { ffmpegDownloadActive, fmtUnit, fmtUnitName, sizeUnit } from "./floatShared.js";
 import { fillScaleSelect } from "./settingsPanel.js";
 import { renderExpert } from "./expertMenu.js";
 import { EXPERT_DROPDOWNS, EXPERT_PATHS, GATING_FLAGS, applyFlags, applyValues } from "./expertMenuRegistry.js";
@@ -254,6 +254,7 @@ export async function commitValue(key, value) {
 }
 
 // Config unit abbreviation to the Intl unit it stands for.
+const unitText = (cfg) => (cfg.unit === "MB" ? sizeUnit("MB", LANG) : cfg.unit);
 const TIME_UNITS = { d: "day", h: "hour", min: "minute" };
 
 // How a number reads on its row. The stored value never changes, only the text:
@@ -272,7 +273,7 @@ export function formatValue(cfg, v) {
   const timeUnit = TIME_UNITS[cfg.unit];
   if (timeUnit) return fmtUnit(v, timeUnit, LANG, 2);
   // One style for every unit: number, space, unit; percent, the times sign and a per-minute rate hug the number.
-  return `${v}${cfg.unit && !/^[%×]$|^\//.test(cfg.unit) ? " " : ""}${cfg.unit}`;
+  return `${v}${cfg.unit && !/^[%×]$|^\//.test(cfg.unit) ? " " : ""}${unitText(cfg)}`;
 }
 
 export function valueRow(key, after) {
@@ -383,7 +384,7 @@ export function selectRow(key) {
   const unit = document.createElement("span");
   unit.className = "expert-num-unit";
   // Written the way the presets beside it are, in the UI language, and agreeing with the count.
-  const setUnit = (n) => { unit.textContent = TIME_UNITS[cfg.unit] ? fmtUnitName(n, TIME_UNITS[cfg.unit], LANG) : cfg.unit; };
+  const setUnit = (n) => { unit.textContent = TIME_UNITS[cfg.unit] ? fmtUnitName(n, TIME_UNITS[cfg.unit], LANG) : unitText(cfg); };
   setUnit(cur);
   const isPreset = cfg.options.includes(cur);
   sel.value = isPreset ? String(cur) : "custom";

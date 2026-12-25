@@ -53,7 +53,8 @@ pub(super) const MAX_TEXT_LEN: usize = 500_000;
 pub(super) const MAX_PATH_ARG_LEN: usize = 32_000;
 
 pub(crate) fn valid_name(s: &str) -> Result<String, String> {
-    if s.is_empty() {
+    // Judged as it will be stored: a name of nothing but blanks is an empty one.
+    if crate::md_sync::sync_clean_name(s).is_empty() {
         return Err("name is empty".to_string());
     }
     if s.chars().count() > MAX_NAME_LEN {

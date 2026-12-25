@@ -1,7 +1,8 @@
 // Application backend (Tauri v2). Local SQLite storage, clipboard, import/export, multiple
-// views, frameless floating quick-copy windows. No network by default: the only outbound
-// calls are the switchable update check and, only when WebView2 itself is missing, its
-// consented runtime download. Nothing listens for inbound network connections.
+// views, frameless floating quick-copy windows. The only outbound calls are the switchable
+// update check (with the installer the user starts from it) and three downloads the user
+// agrees to: ffmpeg, a local speech model and, only when it is missing, the WebView2 runtime.
+// Nothing listens for inbound network connections.
 
 // clippy::pedantic and clippy::nursery are not enabled: they raise ~1000 warnings that are
 // mostly style noise here (Win32 FFI and image code make `as` casts intentional and
@@ -801,6 +802,10 @@ pub fn run() {
                 // A recording part save that is still copying across drives finishes first
                 // (bounded), so the exit never leaves its parts in staging.
                 wait_for_part_saves(REC_PARTS_QUIT_WAIT);
+                // Windows may end the session through another window of the app before the main
+                // window hears of it: a take still running is closed here.
+                #[cfg(windows)]
+                sessionend::finish_recording(app);
                 camera::settle_on_exit(app);
                 // One last single attempt at prompt or trash rows the database still owes, ahead of
                 // the settings so the library is the first thing to land.

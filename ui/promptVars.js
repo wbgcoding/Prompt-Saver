@@ -312,7 +312,7 @@ export async function promptVarsWindow(tokens) {
     vars: activeThemeVars(),
     lang: LANG,
     askRemember: useRemember,
-    rows: rows.map(({ name, options, value, remember, fixed, placeholder }) => ({ name, options, value, remember, fixed, placeholder })),
+    rows: rows.map(({ name, options, value, remember }) => ({ name, options, value, remember })),
   };
   // A second hotkey while a window is still open cancels the older copy: one
   // pending question at a time, or two answers would race for one clipboard.

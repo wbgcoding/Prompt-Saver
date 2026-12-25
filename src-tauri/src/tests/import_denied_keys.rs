@@ -129,6 +129,33 @@ fn a_whole_snapshot_restore_onto_a_machine_without_settings_drops_the_switches()
 }
 
 #[test]
+fn restoring_prompts_on_a_synced_machine_leaves_the_folder_write_owed() {
+    for scope in ["all", "data"] {
+        let dir = std::env::temp_dir();
+        let target = dir.join(format!("{}-test-owed-{scope}-target-{}.db", brand::SLUG, std::process::id()));
+        let staged = dir.join(format!("{}-test-owed-{scope}-staged-{}.db", brand::SLUG, std::process::id()));
+        let mut synced = Settings::default();
+        synced.ui_flags.insert("promptSync".into(), true);
+        let t = full_schema_db(&target, "target");
+        db_write_settings(&t, &synced).unwrap();
+        drop(t);
+        let s = full_schema_db(&staged, "staged");
+        db_write_settings(&s, &Settings::default()).unwrap();
+        drop(s);
+        let after = if scope == "all" {
+            keep_machine_in_staged(&target, &staged).unwrap();
+            read_settings_row(&Connection::open(&staged).unwrap(), "main").unwrap()
+        } else {
+            restore_selective(&target, &staged, scope).unwrap();
+            read_settings_row(&Connection::open(&target).unwrap(), "main").unwrap()
+        };
+        assert!(after.sync_restore_owed, "{scope}");
+        let _ = std::fs::remove_file(&target);
+        let _ = std::fs::remove_file(&staged);
+    }
+}
+
+#[test]
 fn a_settings_restore_onto_a_machine_without_settings_drops_the_switches() {
     let dir = std::env::temp_dir();
     let target = dir.join(format!("{}-test-consent-selnone-target-{}.db", brand::SLUG, std::process::id()));

@@ -1008,6 +1008,13 @@ SECTION = """\
       const dragTo = viewTabs()[2];
       dragTo.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       await sleep(50);
+      // On a busy machine the strip may still be scrolling: aim only once the tab stands still.
+      for (let i = 0, last = NaN; i < 40; i++) {
+        const left = dragTo.getBoundingClientRect().left;
+        if (left === last) break;
+        last = left;
+        await sleep(50);
+      }
       const [ax, ay] = tabCentre(dragFrom);
       const tr = dragTo.getBoundingClientRect();
       tabPtr('pointerdown', ax, ay, dragFrom);

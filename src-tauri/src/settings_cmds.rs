@@ -370,6 +370,16 @@ pub(crate) fn announce_language(app: &AppHandle, resolved: &str) {
     let _ = app.emit("language-changed", resolved);
 }
 
+// Theme, language (with the tray menu) and always-on-top of the open windows, after the whole
+// settings set was replaced by a reset or an import.
+pub(crate) fn apply_window_look(app: &AppHandle, settings: &Settings) {
+    push_theme(app, settings);
+    announce_language(app, resolve_lang(&settings.language));
+    if let Some(main) = app.get_webview_window("main") {
+        let _ = main.set_always_on_top(settings.always_on_top);
+    }
+}
+
 // Font family + size for the saved prompt tiles only. size 0 = auto-fit.
 #[tauri::command(async)]
 pub(crate) fn set_tile_style(app: AppHandle, state: State<Db>, font: String, size: u32) {
@@ -826,7 +836,8 @@ pub(crate) async fn reset_settings(app: AppHandle, state: State<'_, Db>) -> Resu
     // and the tray sections: the OS registrations and the tray menu follow them (store lock
     // released, this command is async and off the main thread).
     rearm_hotkeys(&app);
-    apply_tray_menu(&app);
+    let settings = lock(&state).settings.clone();
+    apply_window_look(&app, &settings);
     // The key overlay defaults off too: end a running capture.
     #[cfg(windows)]
     keylog::flag_changed(false);

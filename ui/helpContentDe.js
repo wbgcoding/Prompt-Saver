@@ -86,7 +86,7 @@ export const HELP_DE = [
       "Die Rastergröße per Rechtsklick auf einen Ansichts-Tab oder eine freie Stelle im Raster unter Rastergröße ändern.",
     ],
     whatHappens:
-      "Eine Kachel behält ihre Zelle, bis sie bewegt wird; das Raster ordnet sich nie selbst neu. Das Verkleinern löscht keine außerhalb liegenden Kacheln; sie bleiben zugewiesen und erscheinen beim Vergrößern wieder. Die Standardgröße von 20x20 ist nur ein Startwert; die Limit-Einstellung im Expertenmenü hebt sie auf bis zu 200x200 an.",
+      "Eine Kachel behält ihre Zelle, bis sie bewegt wird; das Raster ordnet sich nie selbst neu. Das Verkleinern löscht keine außerhalb liegenden Kacheln; sie bleiben zugewiesen und erscheinen beim Vergrößern wieder. Die Standardgröße von 20x20 ist nur ein Startwert; die Limit-Einstellung im Expertenmenü hebt sie auf bis zu 50x50 an.",
     settings: ["Schnelle Rastergrößen-Steuerung, Rasterrahmen, maximale Rastergröße: Expertenmenü → Funktionen → Ansichten und Schnellraster"],
   },
   {
@@ -214,7 +214,7 @@ export const HELP_DE = [
     whatItIs: "Eine Kachel kann eine Liste von Texten statt nur einem tragen; jede Kopie liefert den nächsten Eintrag.",
     howTo: [
       "Zuerst die Rotation einschalten (neu installiert ist sie aus): Expertenmenü → Funktionen → Rotation.",
-      "Im Editor einer Kachel „Rotation“ über dem Textbereich einschalten.",
+      "Im Editor einer Kachel „Erweiterte Optionen“ öffnen und „Rotation“ einschalten.",
       "Die Liste der Rotationstexte ersetzt dann das normale Textfeld.",
       "Mit „+ Rotationstext“ weitere Rotationstexte hinzufügen; Symbole daneben sortieren um oder entfernen sie.",
       "„Der Reihe nach“ oder „Zufällig“ (ohne Wiederholung, bis alle Texte dran waren) wählen.",
@@ -254,9 +254,9 @@ export const HELP_DE = [
     section: "features",
     title: "Infobereich-Menü",
     whatItIs: "Das Rechtsklick-Menü des Infobereich-Symbols bietet schnellen Zugriff, ohne das Hauptfenster zu öffnen.",
-    howTo: ["Rechtsklick auf das Infobereich-Symbol.", "Einen Eintrag aus „Zuletzt kopiert“ oder „Favoriten“ wählen, um ihn sofort zu kopieren."],
+    howTo: ["Rechtsklick auf das Infobereich-Symbol.", "Einen Eintrag aus „Zuletzt benutzt“ oder „Favoriten“ wählen, um ihn sofort zu kopieren."],
     whatHappens: "Das Menü kopiert direkt aus dem Infobereich; das Hauptfenster muss dafür nicht geöffnet werden. Das Menü erscheint als abgerundetes Fenster im Design der App; ausgeschaltet kommt das schlichte Windows-Menü. Tippen ins Suchfeld des Infobereich-Menüs öffnet den Schnellstarter mit dem Getippten.",
-    settings: ["Infobereich-Menü im Windows-11-Stil, Suchfeld, Bereich für zuletzt Kopiertes, Bereich für Favoriten, Anzahl der Einträge: Expertenmenü → Funktionen → Infobereich-Menü"],
+    settings: ["Infobereich-Menü im Windows-11-Stil, Suchfeld, Bereich für zuletzt Benutztes, Bereich für Favoriten, Anzahl der Einträge: Expertenmenü → Funktionen → Infobereich-Menü"],
   },
   {
     section: "features",
@@ -370,7 +370,7 @@ export const HELP_DE = [
       "Rechtsklick auf den Aufnahme-Button: Aufnahme starten oder beenden, oder mit „Aufnahmen verwalten…“ Aufnahmen abspielen, exportieren oder löschen.",
     ],
     whatHappens:
-      "Aufgenommen wird immer MP4 (H.264); die Qualitätsstufen Klein, Hoch und Verlustfrei tauschen Dateigröße gegen Bildschärfe. Ein Format-Feld kann das Ergebnis danach in WebM, AVI oder GIF umwandeln (GIF: höchstens 30 Sekunden, kein Ton). Jedes Format außer MP4 sowie Verlustfrei braucht ffmpeg. Bei Bedarf bietet dir die App den Download an. Systemton und Mikrofon landen in getrennten Spuren; die Mikrofonspur bleibt stumm, bis du sie im Video-Editor dazunimmst. Ein abgezogenes Mikrofon beendet nur seine eigene Spur. Bearbeiten öffnet den Video-Editor; wer den Dialog ohne Speichern oder Kopieren schließt, verwirft den Clip. Die Leiste lässt sich überallhin ziehen, folgt dann nicht mehr dem Fenster und ist nie Teil des Videos. Schließt sich das aufgenommene Fenster, stoppt die Aufnahme und behält, was sie hat. „Aufnahmen verwalten…“ öffnet die Aufnahmenverwaltung: eine Vorschau-Kachel pro Aufnahme, Sortierung, Filter und Namenssuche. Ein Klick zeigt die Aufnahme groß und spielbar, mit Buttons zum Bearbeiten, Kopieren, Exportieren und Löschen. Gelöschte Dateien warten eine Zeit lang unter „Kürzlich verworfen“. Nicht verwendete Aufnahmen werden standardmäßig nach 90 Tagen gelöscht (0 behält sie für immer). Die optionale Tastenanzeige zeichnet Tastennamen und Zeiten auf, auch getippte Buchstaben, und lässt ein Passwortfeld nur aus, wenn Windows es meldet; bei vertraulichen Eingaben „Nur Tastenkürzel“ einschalten.",
+      "Aufgenommen wird immer MP4 (H.264); die Qualitätsstufen Klein, Hoch und Verlustfrei tauschen Dateigröße gegen Bildschärfe. Ein Format-Feld kann das Ergebnis danach in WebM, AVI oder GIF umwandeln (GIF: höchstens 30 Sekunden, kein Ton). Jedes Format außer MP4 sowie Verlustfrei braucht ffmpeg. Bei Bedarf bietet dir die App den Download an. Systemton und Mikrofon landen in getrennten Spuren; die Mikrofonspur bleibt stumm, bis du sie im Video-Editor dazunimmst. Ein abgezogenes Mikrofon beendet nur seine eigene Spur. „Video-Editor“ öffnet den Editor; wer den Dialog ohne Speichern oder Kopieren schließt, verwirft den Clip. Die Leiste lässt sich überallhin ziehen, folgt dann nicht mehr dem Fenster und ist nie Teil des Videos. Schließt sich das aufgenommene Fenster, stoppt die Aufnahme und behält, was sie hat. „Aufnahmen verwalten…“ öffnet die Aufnahmenverwaltung: eine Vorschau-Kachel pro Aufnahme, Sortierung, Filter und Namenssuche. Ein Klick zeigt die Aufnahme groß und spielbar, mit Buttons zum Bearbeiten, Kopieren, Exportieren und Löschen. Gelöschte Dateien warten eine Zeit lang unter „Kürzlich verworfen“. Nicht verwendete Aufnahmen werden standardmäßig nach 90 Tagen gelöscht (0 behält sie für immer). Die optionale Tastenanzeige zeichnet Tastennamen und Zeiten auf, auch getippte Buchstaben, und lässt ein Passwortfeld nur aus, wenn Windows es meldet; bei vertraulichen Eingaben „Nur Tastenkürzel“ einschalten.",
     settings: [
       "Bildschirmaufnahme, Countdown, Bitrate, Qualität, Format, Aufnahmeordner: Expertenmenü → Aufnehmen → Bildschirmaufnahme",
       "Mauszeiger, Tonquellen und -gerät, Stopp-/Pause-Tastenkürzel, Einträge im Infobereich-Menü, Tastenanzeige, Rahmen um einen aufgenommenen Bereich und seine Farbe: Expertenmenü → Aufnehmen → Während der Aufnahme",
@@ -502,7 +502,7 @@ export const HELP_DE = [
       "„Eigene Designs“ muss an sein.",
       "Ein Basis-Design wählen, Akzent und Hintergrund ändern und unter neuem Namen speichern.",
     ],
-    whatHappens: "Ein benutzerdefiniertes Design erscheint im regulären Design-Auswahl neben den integrierten; sein Löschen betrifft nicht das Design, auf dem es basierte.",
+    whatHappens: "Ein benutzerdefiniertes Design erscheint in der regulären Design-Auswahl neben den integrierten; sein Löschen betrifft nicht das Design, auf dem es basierte.",
     settings: [],
   },
   {
@@ -667,16 +667,16 @@ export const HELP_DE = [
   },
   {
     section: "system",
-    title: "Vorführmodus",
+    title: "Demo-Modus",
     whatItIs:
-      "Der Vorführmodus schaltet das ganze Fenster auf eine Beispiel-Bibliothek um, damit eine Vorführung oder ein Screenshot nie etwas Echtes zeigt.",
+      "Der Demo-Modus schaltet das ganze Fenster auf eine Beispiel-Bibliothek um, damit eine Vorführung oder ein Screenshot nie etwas Echtes zeigt.",
     howTo: [
-      "Den Vorführmodus im Expertenmenü einschalten; die App startet neu in die Beispiel-Bibliothek.",
+      "Die App mit dem Argument --demo starten (zum Beispiel über eine Verknüpfung); sie öffnet die Beispiel-Bibliothek.",
       "Alles zeigen oder ausprobieren; eine Markierung bleibt die ganze Zeit sichtbar.",
-      "Zum Zurückkehren ausschalten; die App fragt zuerst nach und startet neu in die eigenen Daten.",
+      "Die App einmal mit --demo-off starten, um zu den eigenen Daten zurückzukehren.",
     ],
     whatHappens:
-      "Die Beispiel-Bibliothek wird jedes Mal frisch erzeugt und deckt die meisten Funktionen ab. Sie enthält Kacheln mit und ohne Bild, einen Platzhalter, Tags, einen Favoriten, zwei Ansichten, einen Ordner, einen Anhang und ein Video. Die eigenen Daten werden währenddessen nie geöffnet oder geändert. Was im Vorführmodus geändert wurde, wird beim Beenden verworfen.",
+      "Die Beispiel-Bibliothek wird jedes Mal frisch erzeugt und deckt die meisten Funktionen ab. Sie enthält Kacheln mit und ohne Bild, einen Platzhalter, Tags, einen Favoriten, zwei Ansichten, einen Ordner, einen Anhang und ein Video. Die eigenen Daten werden währenddessen nie geöffnet oder geändert. Was im Demo-Modus geändert wurde, wird beim Beenden verworfen. Im Fenster gibt es dafür keinen Schalter, und solange eine andere Instanz der App läuft, wird der Start abgelehnt.",
     settings: [],
   },
   {
@@ -784,15 +784,16 @@ export const HELP_DE = [
   {
     section: "data",
     title: "Nutzungsstatistik",
-    whatItIs: "Ein kleines Fenster mit acht Kennzahlen oben: Prompts, Favoriten, genutzte, archivierte und Kopien heute, in 7 und 30 Tagen und gesamt. Darunter folgen ein 14-Tage-Diagramm, meist- und nie genutzte Prompts und die meistgenutzten Werkzeuge.",
+    whatItIs: "Ein kleines Fenster mit vier Kennzahlen für einen wählbaren Zeitraum: Prompts, Kopien im Zeitraum, nie genutzt und Favoriten. Darunter folgen ein Diagramm der Kopien (je Tag, Woche oder Monat, je nach Zeitraum), die meist- und nie genutzten Prompts und die meistgenutzten Werkzeuge.",
     howTo: [
       "Im Expertenmenü unter „Daten & Wartung“ „Statistik anzeigen“ einschalten.",
       "Einstellungen öffnen und „Nutzungsstatistik“ anklicken.",
+      "Den Zeitraum wählen: letzte 7 Tage, letzte 30 Tage, letzte 12 Monate oder gesamte Zeit.",
       "Wählen, wie viele Prompts die Liste der meistgenutzten zeigt: 5, 10 oder 20.",
       "Einen nie genutzten Prompt anklicken, um ihn in der Bibliothek zu finden.",
     ],
     whatHappens:
-      "Alles bleibt auf diesem PC. Der Export-Button speichert die vollständigen Zahlen samt Tageswerten und Werkzeugnutzung als CSV, TXT oder JSON.",
+      "Alles bleibt auf diesem PC. Der Export-Button speichert die vollständigen Zahlen samt Tageswerten und Werkzeugnutzung als CSV, TXT oder JSON. Die meistgenutzten Werkzeuge werden immer über die gesamte Zeit gezählt.",
     settings: [],
   },
   {

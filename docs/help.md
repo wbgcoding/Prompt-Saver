@@ -86,7 +86,7 @@ The main window's grid is a free-placement board of tiles, sized per view.
 4. Hold Ctrl while dropping on a view tab to copy the tile there, so it stays in both places.
 5. Change the grid size by right-clicking a view tab or an empty spot of the grid and choosing Grid size.
 
-A tile keeps its cell until moved; the grid never rearranges itself. Shrinking the grid does not delete tiles that fall outside the new size; they stay assigned and reappear once it grows back. The 20x20 default is only a starting point; the expert menu's limit setting raises it up to 200x200.
+A tile keeps its cell until moved; the grid never rearranges itself. Shrinking the grid does not delete tiles that fall outside the new size; they stay assigned and reappear once it grows back. The 20x20 default is only a starting point; the expert menu's limit setting raises it up to 50x50.
 
 **Settings**
 
@@ -222,7 +222,7 @@ A combination must include Ctrl or Alt; Shift alone, or a bare key, is refused s
 A tile can hold a list of texts instead of one; each copy serves the next rotation text.
 
 1. Switch rotation on first (off in a new installation): Expert menu → Features → Rotation.
-2. In a tile's editor, turn on "Rotation" above the text area.
+2. In a tile's editor, open "Advanced options" and turn on "Rotation".
 3. The list of rotation texts then replaces the plain text field.
 4. Add more rotation texts with "+ Rotation text"; icons beside each one reorder or remove it.
 5. Choose "In order" or "Random" (no repeats until every rotation text is used).
@@ -269,13 +269,13 @@ Without Shift a tile dragged onto another just swaps places, while a tile droppe
 The tray icon's right-click menu offers quick access without opening the main window.
 
 1. Right-click the tray icon.
-2. Pick an item from "Recently copied" or "Favorites" to copy it immediately.
+2. Pick an item from "Recently used" or "Favorites" to copy it immediately.
 
 The menu copies straight from the tray; the main window never has to open for this. The menu is drawn as a rounded window in the app's own theme; switch that off for the plain Windows menu. Typing in the tray menu's search field opens the quick launcher with what you typed.
 
 **Settings**
 
-- Windows 11-style menu, search field, recently copied section, favorites section, entry counts: Expert menu → Features → Tray menu
+- Windows 11-style menu, search field, recently used section, favorites section, entry counts: Expert menu → Features → Tray menu
 
 ### Quick launcher
 
@@ -395,7 +395,7 @@ Records a window, a screen, or a dragged region as a video, next to the screensh
 6. Stopping shows the result with Save, Video editor, Show in Explorer and Discard; More… holds As tile, Save as…, Copy and the save folder.
 7. Right-click the record button to start or stop a recording, or choose "Manage recordings…" to browse, play, export or delete your recordings.
 
-The recording is always written as MP4 (H.264); the quality steps Small, High and Lossless trade file size for detail. A format setting can convert it afterward to WebM, AVI or GIF (GIF: at most 30 seconds, no sound). Every format other than MP4, and Lossless, needs ffmpeg. The app offers to download it when needed. System audio and microphone record into separate tracks; the microphone track stays silent until you add it in the video editor. An unplugged microphone only ends its own track. Edit opens the video editor; closing the dialog without saving or copying discards the clip. Drag the bar anywhere; it is never part of the video. If the recorded window closes, the recording stops and keeps what it has. "Manage recordings…" opens the recordings manager: a preview tile per recording, sorting, filters and search by name. A click shows a recording large and playable, with buttons to edit, copy, export or delete. Deleted files wait in "Recently discarded" for a while. Unused recordings are deleted after 90 days by default (0 keeps them forever). The optional keys overlay records key names and times, typed letters included, and skips a password field only when Windows reports it; for a recording with confidential input, turn on "Shortcuts only".
+The recording is always written as MP4 (H.264); the quality steps Small, High and Lossless trade file size for detail. A format setting can convert it afterward to WebM, AVI or GIF (GIF: at most 30 seconds, no sound). Every format other than MP4, and Lossless, needs ffmpeg. The app offers to download it when needed. System audio and microphone record into separate tracks; the microphone track stays silent until you add it in the video editor. An unplugged microphone only ends its own track. "Video editor" opens the editor; closing the dialog without saving or copying discards the clip. Drag the bar anywhere; it is never part of the video. If the recorded window closes, the recording stops and keeps what it has. "Manage recordings…" opens the recordings manager: a preview tile per recording, sorting, filters and search by name. A click shows a recording large and playable, with buttons to edit, copy, export or delete. Deleted files wait in "Recently discarded" for a while. Unused recordings are deleted after 90 days by default (0 keeps them forever). The optional keys overlay records key names and times, typed letters included, and skips a password field only when Windows reports it; for a recording with confidential input, turn on "Shortcuts only".
 
 **Settings**
 
@@ -852,14 +852,15 @@ Matching compares each tile's main text (or its name, if it has no text) by simi
 
 ### Usage statistics
 
-A small window with eight figures on top: prompts, favorites, used, archived and copies today, in 7 and 30 days and in total. Below them come a 14-day chart, the most and never used prompts and the most used tools.
+A small window with four figures for a period you pick: prompts, copies in this period, never used and favorites. Below them come a chart of the copies (per day, week or month, depending on the period), the most used and never used prompts and the most used tools.
 
 1. Switch on "Show statistics" in the expert menu under "Data & maintenance".
 2. Open Settings and click "Usage statistics".
-3. Pick how many prompts the most used list shows: 5, 10 or 20.
-4. Click a never used prompt to find it in the library.
+3. Pick the period: last 7 days, last 30 days, last 12 months or all time.
+4. Pick how many prompts the most used list shows: 5, 10 or 20.
+5. Click a never used prompt to find it in the library.
 
-Everything stays on this computer. The export button saves the full numbers, including daily counts and tool use, as CSV, TXT or JSON.
+Everything stays on this computer. The export button saves the full numbers, including daily counts and tool use, as CSV, TXT or JSON. The most used tools are always counted over all time.
 
 ### Data maintenance
 
@@ -957,7 +958,7 @@ Das Raster des Hauptfensters ist eine frei platzierbare Tafel für Kacheln, mit 
 4. Beim Ziehen auf einen Ansichts-Tab Strg gedrückt halten, um die Kachel dorthin zu kopieren, statt zu verschieben, sodass sie an beiden Stellen bleibt.
 5. Die Rastergröße per Rechtsklick auf einen Ansichts-Tab oder eine freie Stelle im Raster unter Rastergröße ändern.
 
-Eine Kachel behält ihre Zelle, bis sie bewegt wird; das Raster ordnet sich nie selbst neu. Das Verkleinern löscht keine außerhalb liegenden Kacheln; sie bleiben zugewiesen und erscheinen beim Vergrößern wieder. Die Standardgröße von 20x20 ist nur ein Startwert; die Limit-Einstellung im Expertenmenü hebt sie auf bis zu 200x200 an.
+Eine Kachel behält ihre Zelle, bis sie bewegt wird; das Raster ordnet sich nie selbst neu. Das Verkleinern löscht keine außerhalb liegenden Kacheln; sie bleiben zugewiesen und erscheinen beim Vergrößern wieder. Die Standardgröße von 20x20 ist nur ein Startwert; die Limit-Einstellung im Expertenmenü hebt sie auf bis zu 50x50 an.
 
 **Einstellungen**
 
@@ -1094,7 +1095,7 @@ Eine Kombination muss Strg oder Alt enthalten; Shift allein oder eine bloße Tas
 Eine Kachel kann eine Liste von Texten statt nur einem tragen; jede Kopie liefert den nächsten Eintrag.
 
 1. Zuerst die Rotation einschalten (neu installiert ist sie aus): Expertenmenü → Funktionen → Rotation.
-2. Im Editor einer Kachel „Rotation“ über dem Textbereich einschalten.
+2. Im Editor einer Kachel „Erweiterte Optionen“ öffnen und „Rotation“ einschalten.
 3. Die Liste der Rotationstexte ersetzt dann das normale Textfeld.
 4. Mit „+ Rotationstext“ weitere Rotationstexte hinzufügen; Symbole daneben sortieren um oder entfernen sie.
 5. „Der Reihe nach“ oder „Zufällig“ (ohne Wiederholung, bis alle Texte dran waren) wählen.
@@ -1141,13 +1142,13 @@ Ein Ordner liegt dort, wo er angelegt wurde, im Raster oder auf dem Desktop. Ein
 Das Rechtsklick-Menü des Infobereich-Symbols bietet schnellen Zugriff, ohne das Hauptfenster zu öffnen.
 
 1. Rechtsklick auf das Infobereich-Symbol.
-2. Einen Eintrag aus „Zuletzt kopiert“ oder „Favoriten“ wählen, um ihn sofort zu kopieren.
+2. Einen Eintrag aus „Zuletzt benutzt“ oder „Favoriten“ wählen, um ihn sofort zu kopieren.
 
 Das Menü kopiert direkt aus dem Infobereich; das Hauptfenster muss dafür nicht geöffnet werden. Das Menü erscheint als abgerundetes Fenster im Design der App; ausgeschaltet kommt das schlichte Windows-Menü. Tippen ins Suchfeld des Infobereich-Menüs öffnet den Schnellstarter mit dem Getippten.
 
 **Einstellungen**
 
-- Infobereich-Menü im Windows-11-Stil, Suchfeld, Bereich für zuletzt Kopiertes, Bereich für Favoriten, Anzahl der Einträge: Expertenmenü → Funktionen → Infobereich-Menü
+- Infobereich-Menü im Windows-11-Stil, Suchfeld, Bereich für zuletzt Benutztes, Bereich für Favoriten, Anzahl der Einträge: Expertenmenü → Funktionen → Infobereich-Menü
 
 #### Schneller Launcher
 
@@ -1268,7 +1269,7 @@ Nimmt ein Fenster, einen Bildschirm oder einen gezogenen Bereich als Video auf, 
 7. Nach dem Stopp: Speichern, Video-Editor, Im Explorer zeigen, Verwerfen; unter Mehr… Als Kachel, Speichern unter…, Kopieren, Speicherordner.
 8. Rechtsklick auf den Aufnahme-Button: Aufnahme starten oder beenden, oder mit „Aufnahmen verwalten…“ Aufnahmen abspielen, exportieren oder löschen.
 
-Aufgenommen wird immer MP4 (H.264); die Qualitätsstufen Klein, Hoch und Verlustfrei tauschen Dateigröße gegen Bildschärfe. Ein Format-Feld kann das Ergebnis danach in WebM, AVI oder GIF umwandeln (GIF: höchstens 30 Sekunden, kein Ton). Jedes Format außer MP4 sowie Verlustfrei braucht ffmpeg. Bei Bedarf bietet dir die App den Download an. Systemton und Mikrofon landen in getrennten Spuren; die Mikrofonspur bleibt stumm, bis du sie im Video-Editor dazunimmst. Ein abgezogenes Mikrofon beendet nur seine eigene Spur. Bearbeiten öffnet den Video-Editor; wer den Dialog ohne Speichern oder Kopieren schließt, verwirft den Clip. Die Leiste lässt sich überallhin ziehen, folgt dann nicht mehr dem Fenster und ist nie Teil des Videos. Schließt sich das aufgenommene Fenster, stoppt die Aufnahme und behält, was sie hat. „Aufnahmen verwalten…“ öffnet die Aufnahmenverwaltung: eine Vorschau-Kachel pro Aufnahme, Sortierung, Filter und Namenssuche. Ein Klick zeigt die Aufnahme groß und spielbar, mit Buttons zum Bearbeiten, Kopieren, Exportieren und Löschen. Gelöschte Dateien warten eine Zeit lang unter „Kürzlich verworfen“. Nicht verwendete Aufnahmen werden standardmäßig nach 90 Tagen gelöscht (0 behält sie für immer). Die optionale Tastenanzeige zeichnet Tastennamen und Zeiten auf, auch getippte Buchstaben, und lässt ein Passwortfeld nur aus, wenn Windows es meldet; bei vertraulichen Eingaben „Nur Tastenkürzel“ einschalten.
+Aufgenommen wird immer MP4 (H.264); die Qualitätsstufen Klein, Hoch und Verlustfrei tauschen Dateigröße gegen Bildschärfe. Ein Format-Feld kann das Ergebnis danach in WebM, AVI oder GIF umwandeln (GIF: höchstens 30 Sekunden, kein Ton). Jedes Format außer MP4 sowie Verlustfrei braucht ffmpeg. Bei Bedarf bietet dir die App den Download an. Systemton und Mikrofon landen in getrennten Spuren; die Mikrofonspur bleibt stumm, bis du sie im Video-Editor dazunimmst. Ein abgezogenes Mikrofon beendet nur seine eigene Spur. „Video-Editor“ öffnet den Editor; wer den Dialog ohne Speichern oder Kopieren schließt, verwirft den Clip. Die Leiste lässt sich überallhin ziehen, folgt dann nicht mehr dem Fenster und ist nie Teil des Videos. Schließt sich das aufgenommene Fenster, stoppt die Aufnahme und behält, was sie hat. „Aufnahmen verwalten…“ öffnet die Aufnahmenverwaltung: eine Vorschau-Kachel pro Aufnahme, Sortierung, Filter und Namenssuche. Ein Klick zeigt die Aufnahme groß und spielbar, mit Buttons zum Bearbeiten, Kopieren, Exportieren und Löschen. Gelöschte Dateien warten eine Zeit lang unter „Kürzlich verworfen“. Nicht verwendete Aufnahmen werden standardmäßig nach 90 Tagen gelöscht (0 behält sie für immer). Die optionale Tastenanzeige zeichnet Tastennamen und Zeiten auf, auch getippte Buchstaben, und lässt ein Passwortfeld nur aus, wenn Windows es meldet; bei vertraulichen Eingaben „Nur Tastenkürzel“ einschalten.
 
 **Einstellungen**
 
@@ -1426,7 +1427,7 @@ Der Design-Editor ändert Akzentfarbe und Hintergrund eines beliebigen integrier
 2. „Eigene Designs“ muss an sein.
 3. Ein Basis-Design wählen, Akzent und Hintergrund ändern und unter neuem Namen speichern.
 
-Ein benutzerdefiniertes Design erscheint im regulären Design-Auswahl neben den integrierten; sein Löschen betrifft nicht das Design, auf dem es basierte.
+Ein benutzerdefiniertes Design erscheint in der regulären Design-Auswahl neben den integrierten; sein Löschen betrifft nicht das Design, auf dem es basierte.
 
 #### Skalierung & Zoom
 
@@ -1607,15 +1608,15 @@ Die Programmdatei funktioniert auch als Kommandozeilen-Werkzeug, für Skripte un
 
 Läuft die App bereits, geht der Befehl an sie und ihre Antwort wird ausgegeben; sonst läuft der Befehl allein, ohne Fenster. Es greift immer nur eine Kopie auf die Daten zu. Ohne --yes sagt ein ändernder Befehl nur, was er täte. Ordnerorte, der Tresor, das Sicherungspasswort und das Aufzeichnen von Kopien aus anderen Apps lassen sich hier nicht ändern, nur in der App.
 
-#### Vorführmodus
+#### Demo-Modus
 
-Der Vorführmodus schaltet das ganze Fenster auf eine Beispiel-Bibliothek um, damit eine Vorführung oder ein Screenshot nie etwas Echtes zeigt.
+Der Demo-Modus schaltet das ganze Fenster auf eine Beispiel-Bibliothek um, damit eine Vorführung oder ein Screenshot nie etwas Echtes zeigt.
 
-1. Den Vorführmodus im Expertenmenü einschalten; die App startet neu in die Beispiel-Bibliothek.
+1. Die App mit dem Argument --demo starten (zum Beispiel über eine Verknüpfung); sie öffnet die Beispiel-Bibliothek.
 2. Alles zeigen oder ausprobieren; eine Markierung bleibt die ganze Zeit sichtbar.
-3. Zum Zurückkehren ausschalten; die App fragt zuerst nach und startet neu in die eigenen Daten.
+3. Die App einmal mit --demo-off starten, um zu den eigenen Daten zurückzukehren.
 
-Die Beispiel-Bibliothek wird jedes Mal frisch erzeugt und deckt die meisten Funktionen ab. Sie enthält Kacheln mit und ohne Bild, einen Platzhalter, Tags, einen Favoriten, zwei Ansichten, einen Ordner, einen Anhang und ein Video. Die eigenen Daten werden währenddessen nie geöffnet oder geändert. Was im Vorführmodus geändert wurde, wird beim Beenden verworfen.
+Die Beispiel-Bibliothek wird jedes Mal frisch erzeugt und deckt die meisten Funktionen ab. Sie enthält Kacheln mit und ohne Bild, einen Platzhalter, Tags, einen Favoriten, zwei Ansichten, einen Ordner, einen Anhang und ein Video. Die eigenen Daten werden währenddessen nie geöffnet oder geändert. Was im Demo-Modus geändert wurde, wird beim Beenden verworfen. Im Fenster gibt es dafür keinen Schalter, und solange eine andere Instanz der App läuft, wird der Start abgelehnt.
 
 ### Daten
 
@@ -1728,14 +1729,15 @@ Der Abgleich vergleicht den Haupttext jeder Kachel (oder ihren Namen, falls sie 
 
 #### Nutzungsstatistik
 
-Ein kleines Fenster mit acht Kennzahlen oben: Prompts, Favoriten, genutzte, archivierte und Kopien heute, in 7 und 30 Tagen und gesamt. Darunter folgen ein 14-Tage-Diagramm, meist- und nie genutzte Prompts und die meistgenutzten Werkzeuge.
+Ein kleines Fenster mit vier Kennzahlen für einen wählbaren Zeitraum: Prompts, Kopien im Zeitraum, nie genutzt und Favoriten. Darunter folgen ein Diagramm der Kopien (je Tag, Woche oder Monat, je nach Zeitraum), die meist- und nie genutzten Prompts und die meistgenutzten Werkzeuge.
 
 1. Im Expertenmenü unter „Daten & Wartung“ „Statistik anzeigen“ einschalten.
 2. Einstellungen öffnen und „Nutzungsstatistik“ anklicken.
-3. Wählen, wie viele Prompts die Liste der meistgenutzten zeigt: 5, 10 oder 20.
-4. Einen nie genutzten Prompt anklicken, um ihn in der Bibliothek zu finden.
+3. Den Zeitraum wählen: letzte 7 Tage, letzte 30 Tage, letzte 12 Monate oder gesamte Zeit.
+4. Wählen, wie viele Prompts die Liste der meistgenutzten zeigt: 5, 10 oder 20.
+5. Einen nie genutzten Prompt anklicken, um ihn in der Bibliothek zu finden.
 
-Alles bleibt auf diesem PC. Der Export-Button speichert die vollständigen Zahlen samt Tageswerten und Werkzeugnutzung als CSV, TXT oder JSON.
+Alles bleibt auf diesem PC. Der Export-Button speichert die vollständigen Zahlen samt Tageswerten und Werkzeugnutzung als CSV, TXT oder JSON. Die meistgenutzten Werkzeuge werden immer über die gesamte Zeit gezählt.
 
 #### Datenwartung
 

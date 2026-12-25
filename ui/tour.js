@@ -56,8 +56,8 @@ export function tourGoto(i) {
   renderTourStep();
 }
 
-// Keys while the hints are open: Tab stays inside the hint, Escape skips it (with an
-// undo), the arrows and Enter step through.
+// Keys while the hints are open: Tab stays inside the hint, Escape skips it (a short
+// notice says where to reopen it), the arrows and Enter step through.
 export function tourKeydown(e) {
   // A confirmation dialog on top owns every key while it is open --
   // otherwise Escape would close both it and the hints underneath on one press.

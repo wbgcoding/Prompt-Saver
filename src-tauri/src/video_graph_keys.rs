@@ -163,12 +163,12 @@ pub(super) fn filters(
         }
         // One box and caption per row and key, however often it was pressed: every filter costs
         // memory and time, and a long typing recording holds thousands of presses.
-        let mut shown: Vec<(usize, String, Vec<(f64, f64)>)> = Vec::new();
+        let mut shown = Vec::new();
         let mut index = HashMap::new();
         for (slot, row) in rows.into_iter().enumerate() {
             for (start, end, label) in row {
                 let at = *index.entry((slot, label.clone())).or_insert_with(|| {
-                    shown.push((slot, label, Vec::new()));
+                    shown.push((slot, label, Vec::<(f64, f64)>::new()));
                     shown.len() - 1
                 });
                 shown[at].2.push((start, end));

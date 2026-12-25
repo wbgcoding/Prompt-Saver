@@ -266,7 +266,10 @@ pub(crate) fn parse_csv_data(content: &str) -> ImportData {
             if row.is_empty() || row[0].trim().is_empty() {
                 continue;
             }
-            match row[0].trim() {
+            // A legacy block row has two cells, or empty ones behind them after a spreadsheet saved
+            // it; the row of a prompt that merely carries such a name always holds its image flags.
+            let legacy = if row.len() >= 2 && row[2..].iter().all(|c| c.trim().is_empty()) { row[0].trim() } else { "" };
+            match legacy {
                 "@settings" => {
                     if let Some(s) = row.get(1) {
                         parse_settings_lines(s, &mut data);
@@ -333,23 +336,38 @@ pub(crate) fn strip_bom(text: &str) -> &str {
     text.strip_prefix('\u{feff}').unwrap_or(text)
 }
 
+// Whether a CSV or JSON file was written by this app, told by columns and keys only its own export
+// has. A TXT file looks the same wherever it comes from.
+fn is_own_export(ext: &str, content: &str) -> bool {
+    match ext {
+        "csv" => {
+            let head = content.lines().next().unwrap_or_default();
+            ["positions", "capsize"].iter().all(|column| head.contains(column))
+        }
+        "json" => ["\"show_image\"", "\"copy_image\"", "\"caption_size\""].iter().all(|key| content.contains(key)),
+        _ => false,
+    }
+}
+
 // Parses already-read bytes: the caller reads once and hashes those same bytes for the
 // changed-since-preview check, so the file is never read twice.
 pub(crate) fn parse_import_bytes(bytes: &[u8], path: &std::path::Path) -> Result<ImportData, String> {
     let content = String::from_utf8(bytes.to_vec()).map_err(|_| "the file is not valid UTF-8 text".to_string())?;
     // An editor's byte-order mark would otherwise stick to the first heading or break the JSON.
     let content = strip_bom(&content);
-    let ext =path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
     let mut data = match ext.as_str() {
         "csv" => parse_csv_data(content),
         "json" => parse_json_data(content)?,
         _ => parse_txt(content),
     };
-    // A file from an older version or another tool spells placeholders another way.
+    // A file from an older version or another tool spells placeholders another way. In an export of
+    // this app {{x}} is what the user typed, template code for example, and comes back unchanged.
+    let respell = if is_own_export(&ext, content) { upgrade_placeholders } else { upgrade_imported_placeholders };
     for p in &mut data.prompts {
-        p.text = upgrade_imported_placeholders(&p.text);
+        p.text = respell(&p.text);
         for v in &mut p.variants {
-            *v = upgrade_imported_placeholders(v);
+            *v = respell(v);
         }
     }
     if data.prompts.is_empty() {

@@ -348,11 +348,17 @@ pub(crate) fn set_sync_dir_core(
         let mut store = db.lock().unwrap_or_else(|e| e.into_inner());
         let old = dir_of(&store.settings);
         let previous = store.settings.ui_texts.insert("syncDir".into(), dir.to_string());
+        // A restore is owed to the folder it was made with, never to another one.
+        let owed = store.settings.sync_restore_owed;
+        if dir_of(&store.settings).to_string_lossy().to_lowercase() != old.to_string_lossy().to_lowercase() {
+            store.settings.sync_restore_owed = false;
+        }
         if !save(&store.settings) {
             match previous {
                 Some(v) => store.settings.ui_texts.insert("syncDir".into(), v),
                 None => store.settings.ui_texts.remove("syncDir"),
             };
+            store.settings.sync_restore_owed = owed;
             return Err("save-failed".to_string());
         }
         let enabled = sync_enabled(&store.settings);
@@ -397,7 +403,7 @@ pub(crate) fn set_sync_dir(app: AppHandle, state: State<Db>, dir: String, delete
         trimmed,
         &|settings| save_settings(&app, settings),
         &|settings| sync_dir_path(&app, settings),
-        |_, _| sync_activate_impl(&app),
+        |_, _| sync_repoint_impl(&app),
     )?;
     // Whenever the folder just took a full write (also when the same folder is picked
     // again after its drive came back) it demonstrably works: the pause and its old

@@ -69,9 +69,10 @@ body.mm-body {
 }
 .mm-search:focus { outline: none; border-color: var(--accent); }
 .mm-field { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85714286rem; color: var(--muted); flex: 0 1 auto; min-width: 0; white-space: nowrap; }
-#mm-format { min-width: 4.14285714rem; }
 /* The sort choices are the longest option texts; they get more room than the filters. */
 #mm-sort { max-width: 13.2857143rem; }
+/* The two short of room first keep their full text; the search field gives way instead. */
+.mm-field:has(#mm-sort), #mm-f-format { flex-shrink: 0; }
 .mm-field select {
   padding: 5px 8px;
   border: 1px solid var(--control-border);
@@ -83,20 +84,14 @@ body.mm-body {
   max-width: 8rem;
   min-width: 0;
 }
-/* Narrow window: the field names give way to tooltips so every control stays on one row;
-   below the smallest window at the normal text size the row may wrap instead of clipping. */
-@container mm (max-width: 57.1428572rem) {
-  .mm-field > span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
+/* Narrow window: the search field and the refresh button take the first row, the labelled
+   filters the next one. */
+@container mm (max-width: 68rem) {
+  .mm-toolbar { flex-wrap: wrap; }
+  .mm-search { flex: 1 1 calc(100% - 4rem); max-width: none; }
+  .mm-field { order: 1; }
 }
 @container mm (max-width: 45rem) {
-  .mm-toolbar { flex-wrap: wrap; }
   .mm-field select { max-width: 100%; }
 }
 .mm-note {
@@ -221,6 +216,8 @@ body.mm-body {
   flex: 0 0 auto;
 }
 .mm-sel { font-size: 0.85714286rem; color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Where the row wraps, the last button stays on the right. */
+#mm-del { margin-left: auto; }
 .mm-footer button:disabled { opacity: 0.5; cursor: default; }
 .mm-danger:hover:not(:disabled) { border-color: var(--danger); color: var(--danger-text); }
 

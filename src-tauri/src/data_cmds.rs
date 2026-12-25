@@ -3,12 +3,18 @@ use super::*;
 // With no prompt left, nothing may still be placed: a leftover view member or layout
 // cell would keep a grid cell taken for a prompt that does not exist, so the first
 // new prompt would land behind a hole. The views themselves (names, sizes) stay.
+// What is kept per prompt id goes too: nothing would ever drop it once the prompt is gone.
 pub(crate) fn clear_prompt_placements(settings: &mut Settings) {
     for view in settings.views.iter_mut() {
         view.members.clear();
         view.layouts.clear();
     }
     settings.floating.clear();
+    settings.float_scale.clear();
+    settings.float_size.clear();
+    settings.video_prefs.clear();
+    settings.rotate_pos.clear();
+    settings.rotate_bag.clear();
 }
 
 // Empties the library and the trash in memory. With prompt sync on, the files in the folder are

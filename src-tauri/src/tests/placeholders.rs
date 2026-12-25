@@ -199,6 +199,26 @@ fn a_file_import_reads_double_brace_names_and_a_save_keeps_them() {
 }
 
 #[test]
+fn own_files_keep_double_braces_as_typed() {
+    let mut p = sample_prompts().remove(0);
+    p.text = "Render {{title}}".into();
+    p.variants = vec!["Or {{name}}".into()];
+    let prompts = vec![p];
+    for (file, content) in [("p.csv", to_csv(&prompts)), ("p.json", to_json(&prompts))] {
+        let data = parse_import_bytes(content.as_bytes(), std::path::Path::new(file)).expect("parses");
+        assert_eq!(data.prompts[0].text, "Render {{title}}", "{file}");
+        assert_eq!(data.prompts[0].variants, vec!["Or {{name}}".to_string()], "{file}");
+    }
+    let foreign = [("p.csv", "name;text\nA;{{topic}}\n"), ("p.json", r#"[{"name":"A","text":"{{topic}}"}]"#)];
+    for (file, content) in foreign {
+        let data = parse_import_bytes(content.as_bytes(), std::path::Path::new(file)).expect("parses");
+        assert_eq!(data.prompts[0].text, "{?topic}", "{file}");
+    }
+    let synced = "---\nname: A\ncolor:\ntags:\nnotes:\n---\nRender {{title}}\n";
+    assert_eq!(apply_md_to_prompt(&prompts[0], synced).expect("own file").text, "Render {{title}}");
+}
+
+#[test]
 fn a_second_variable_window_waits_until_the_first_is_open() {
     let vars = std::sync::Arc::new(VarPrompt::new());
     let busy = std::sync::Arc::new(AtomicU64::new(0));

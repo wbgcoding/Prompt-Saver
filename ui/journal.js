@@ -261,10 +261,10 @@ export function journalClipRow(it) {
   });
   makeKeyboardActivatable(row);
   const actions = document.createElement("div");
-  actions.className = "clip-actions row-acts";
+  actions.className = "clip-actions";
   const icon = (svg, label, onClick) => {
     const b = document.createElement("span");
-    b.className = "icon-btn";
+    b.className = "icon-btn row-acts";
     b.title = label;
     b.setAttribute("aria-label", label);
     putIcon(b, svg);
@@ -281,13 +281,12 @@ export function journalClipRow(it) {
   const saveLabel = document.createElement("span");
   saveLabel.textContent = t("clipSaveShort");
   save.append(saveLabel);
-  actions.append(
-    save,
-    icon(ICON_TRASH, t("clipDismiss"), async () => {
-      await invoke("clip_inbox_dismiss", { id: it.id }).catch((e) => errToast(e));
-      flipRows($("journal-body"), refreshClipInbox);
-    }),
-  );
+  const dismiss = icon(ICON_TRASH, t("clipDismiss"), async () => {
+    await invoke("clip_inbox_dismiss", { id: it.id }).catch((e) => errToast(e));
+    flipRows($("journal-body"), refreshClipInbox);
+  });
+  dismiss.classList.add("clip-dismiss");
+  actions.append(save, dismiss);
   row.append(main, actions);
   return row;
 }

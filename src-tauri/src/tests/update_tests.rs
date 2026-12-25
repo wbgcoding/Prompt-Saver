@@ -101,6 +101,10 @@ fn update_script_escapes_percent_and_refuses_quotes() {
     let s = update_script_content(Path::new("C:\\t\\%TEMP%\\setup.exe"), Path::new("C:\\a\\x.exe")).unwrap();
     assert!(s.contains("\"C:\\t\\%%TEMP%%\\setup.exe\" /S /UPDATE\r\n"));
     assert!(s.contains("del \"%~f0\""));
+    // A path with an umlaut only resolves once cmd.exe reads the file as UTF-8.
+    let s = update_script_content(Path::new("C:\\Jürgen\\setup.exe"), Path::new("C:\\Jürgen\\x.exe")).unwrap();
+    assert!(s.starts_with("@echo off\r\nchcp 65001 >nul\r\n\"C:\\Jürgen\\setup.exe\""));
+    let s = update_script_content(Path::new("C:\\t\\%TEMP%\\setup.exe"), Path::new("C:\\a\\x.exe")).unwrap();
     // The unique stage folder does not stay behind in the temp folder.
     assert!(s.trim_end().ends_with("rmdir \"C:\\t\\%%TEMP%%\""));
     assert!(update_script_content(Path::new("C:\\t\\a\"b.exe"), Path::new("C:\\a\\x.exe")).is_err());

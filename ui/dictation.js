@@ -49,7 +49,8 @@ export const LANG_DIALOG = {
 export let langDialogKind = "ocr"; // which kind #ocr-langs-modal currently displays
 export function openLangsModal(kind) {
   langDialogKind = kind;
-  $("ocr-langs-title").textContent = t(kind === "speech" ? "voiceLangsManage" : "ocrLangsManage");
+  // The same text names the button that opens the dialog; the heading drops its ellipsis.
+  $("ocr-langs-title").textContent = t(kind === "speech" ? "voiceLangsManage" : "ocrLangsManage").replace(/…$/, "");
   // The speech dialog has no intro line; the OCR one explains the admin prompt.
   const hint = $("ocr-langs-hint");
   hint.textContent = kind === "speech" ? "" : t("ocrLangsHint");

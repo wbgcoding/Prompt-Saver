@@ -232,11 +232,11 @@ function controlOwnsActivateKey(target) {
 // prompt hotkey both land here, so usage recording, chain semantics and
 // placeholder filling behave identically. `paste` decides whether the copy is also
 // pushed into the last app: Enter follows the auto-paste setting, a hotkey follows
-// its own option.
-export async function activateTile(id, paste = flag("autoPaste")) {
+// its own option. `from` is the element to answer on when it is not a grid tile.
+export async function activateTile(id, paste = flag("autoPaste"), from = null) {
   const p = prompts.find((x) => x.id === id);
   if (!p) return;
-  const el = gridEl.querySelector(`.tile[data-id="${CSS.escape(id)}"]`);
+  const el = from || gridEl.querySelector(`.tile[data-id="${CSS.escape(id)}"]`);
   if (chainMode) { await toggleChainPick(p); return; }
   if (blockedByCooldown(id, el)) return;
   if (dialogTokens(p, await peekRotatedText(p)).length) {

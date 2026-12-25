@@ -352,7 +352,7 @@ pub(crate) fn exit_demo_mode(canonical: &Path) -> Result<(), String> {
         // it still points at the demo folder: an unrelated custom redirect must never be deleted
         // just because the backup is missing, or the app would open the canonical (empty) store
         // instead of the user's real custom folder.
-        if fs::read_to_string(&pointer).map(|s| Path::new(s.trim()) == demo).unwrap_or(false) {
+        if fs::read_to_string(&pointer).map(|s| same_dir(Path::new(s.trim()), &demo)).unwrap_or(false) {
             remove_pointer_file(&pointer)?;
         }
         return Ok(());

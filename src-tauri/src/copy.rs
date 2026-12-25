@@ -432,7 +432,7 @@ pub(crate) fn rotation_reset(app: AppHandle, state: State<Db>, id: String) {
 // click.
 #[tauri::command(async)]
 pub(crate) fn rotation_arm_session(app: AppHandle, state: State<Db>, id: String, resolved: Vec<String>) -> bool {
-    let mut store = lock(&state);
+    let store = lock(&state);
     let Some(p) = store.prompts.iter().find(|p| p.id == id).cloned() else {
         return false;
     };
@@ -445,9 +445,6 @@ pub(crate) fn rotation_arm_session(app: AppHandle, state: State<Db>, id: String,
     };
     let (idx, _, raw) = rotation_next(&plain, &store.settings);
     let text = resolved.get(idx).cloned().unwrap_or(raw);
-    rotation_advance(&p, &mut store.settings);
-    save_settings_soon(); // pointer only: collected, see SETTINGS_QUIET_MS
-    emit_rotation_changed(&app, &p, &store.settings);
     #[cfg(windows)]
     let timeout_min = secret_timeout_min(&store.settings);
     drop(store);
@@ -455,6 +452,14 @@ pub(crate) fn rotation_arm_session(app: AppHandle, state: State<Db>, id: String,
     let copied = clipwatch::arm(&id, &text, resolved, p.secret, timeout_min);
     #[cfg(not(windows))]
     let copied = true;
+    // Only a text that reached the clipboard uses up its entry.
+    if copied {
+        let mut store = lock(&state);
+        if rotation_advance_if_served(&p, &mut store.settings, idx) {
+            save_settings_soon(); // pointer only: collected, see SETTINGS_QUIET_MS
+            emit_rotation_changed(&app, &p, &store.settings);
+        }
+    }
     copied
 }
 

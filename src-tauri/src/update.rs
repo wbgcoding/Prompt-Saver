@@ -430,10 +430,18 @@ pub(crate) fn exe_dir_writable() -> bool {
     }
 }
 
+// Prompt changes the database refused live only in this process: they get one more attempt, and
+// while they still do not go in, the app must not end for an install.
+fn unsaved_rows_blocker(app: &AppHandle) -> Option<&'static str> {
+    let owed = persist_pending_prompt_data() && !retry_pending_prompt_data(app, Duration::from_millis(500)) && persist_pending_prompt_data();
+    owed.then_some("unsaved-changes")
+}
+
 // `update_blocker` over the live recording and job state.
 fn update_blocker_now(app: &AppHandle) -> Option<&'static str> {
     let editor = crate::video_editor::editor_is_open(app) || crate::snip::snip_editor_has_edits();
     update_blocker(recording_active(app) || crate::camera::take_running(app), REC_STARTING.load(Ordering::SeqCst), bg_ops_running_count(), editor)
+        .or_else(|| unsaved_rows_blocker(app))
 }
 
 // Cancelled install runs. The window numbers its runs upwards and a cancel names one: that run and
@@ -591,11 +599,13 @@ pub(crate) fn update_script_content(installer: &Path, app_exe: &Path) -> Result<
     // The stage folder goes last, on the line that also removes the script itself (the line is
     // already read, so it still runs); the working folder is moved away from it first.
     let stage = quoted(installer.parent().unwrap_or(installer))?;
+    // The file is written as UTF-8 while cmd.exe reads it in the OEM code page, so the code page
+    // is switched before the first path: a user folder with an umlaut would not be found.
     // /UPDATE is the installer's update mode: it keeps the user's shortcuts and autostart entry
     // as they are instead of removing and re-creating them, and skips the pages a silent run
     // never shows anyway.
     Ok(format!(
-        "@echo off\r\n\"{inst}\" /S /UPDATE\r\nstart \"\" \"{exe}\"\r\ndel \"{inst}\"\r\ncd /d \"%TEMP%\"\r\ndel \"%~f0\" & rmdir \"{stage}\"\r\n"
+        "@echo off\r\nchcp 65001 >nul\r\n\"{inst}\" /S /UPDATE\r\nstart \"\" \"{exe}\"\r\ndel \"{inst}\"\r\ncd /d \"%TEMP%\"\r\ndel \"%~f0\" & rmdir \"{stage}\"\r\n"
     ))
 }
 

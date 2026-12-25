@@ -23,7 +23,7 @@ ALLOW = {
     ],
     "the caller branches on the code and shows its own text": [
         "canceled", "cancelled", "update-cancelled", "focus-failed", "no-target", "import-changed",
-        "ocr-no-language", "ocr-index-busy", "voice-no-language", "voice-busy", "voice-online-required",
+        "ocr-no-language", "ocr-index-busy", "voice-no-language", "voice-busy", "voice-online-required", "voice-failed",
         "recording-too-young-to-continue", "not-media", "no-source",
         "sync-backup-failed: {e}", "sync-write-failed: {failed}", "too-large:{}",
         "sync-foreign-files:{list}|{more}",
@@ -60,6 +60,9 @@ ALLOW = {
         "the updated paths could not be saved",
         "could not open the file (ShellExecuteW code {code})",
         "the loader ended without a result", "the database could not be opened",
+    ],
+    "a model load nobody waits for any more, its result is dropped": [
+        "the model load was given up",
     ],
     "background save of editor state, the caller ignores the failure": [
         "db unavailable",
@@ -108,8 +111,21 @@ def unescape(s):
     return s.replace('\\"', '"').replace("\\\\", "\\")
 
 
+# A shared prefix such as {RECOVERY_FILE_KEPT} counts as the text it stands for.
+CONST = re.compile(r'\bconst ([A-Z_]+): &str = ' + LIT)
+
+
+def text_constants():
+    out = {}
+    for path in glob.glob(os.path.join(SRC, "*.rs")):
+        with open(path, encoding="utf8") as fh:
+            out.update(CONST.findall(fh.read()))
+    return out
+
+
 def rust_errors():
     out = {}
+    consts = text_constants()
     for path in sorted(glob.glob(os.path.join(SRC, "*.rs"))):
         name = os.path.basename(path)
         if name == "test_env.rs":
@@ -122,7 +138,8 @@ def rust_errors():
         for pat in PATTERNS:
             for m in pat.finditer(text):
                 line = text.count("\n", 0, m.start()) + 1
-                out.setdefault(unescape(m.group(1)), []).append(f"{name}:{line}")
+                lit = re.sub(r"\{([A-Z_]+)\}", lambda c: consts.get(c.group(1), c.group(0)), m.group(1))
+                out.setdefault(unescape(lit), []).append(f"{name}:{line}")
     return out
 
 

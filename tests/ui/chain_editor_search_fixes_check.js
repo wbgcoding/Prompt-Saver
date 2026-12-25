@@ -258,7 +258,7 @@ section(() => {
 // library's own set stays untouched.
 const scoreSandbox = (extra = {}) => {
   const src = readLibrary();
-  const code = src.slice(src.includes("const libFieldCache") ? src.indexOf("const libFieldCache") : src.indexOf("// Whether a prompt satisfies"), src.indexOf("// Fills `el` with")).replace(/export /g, "");
+  const code = src.slice(src.indexOf("function foldSearchText("), src.indexOf("// Fills `el` with")).replace(/export /g, "");
   return run(code + "\n;globalThis.score = computeLibSearchScore;", {
     libQuery: "sunset",
     imageHitQuery: "",

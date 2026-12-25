@@ -218,7 +218,7 @@ This file is generated at build time from the real dependency manifests (`cargo 
 | FFmpeg | 9.1 (gyan.dev essentials build) | GPL-3.0-or-later |
 | whisper.cpp | 1.8.3 (built in through the whisper-rs-sys crate) | MIT |
 | Khronos Vulkan Headers and Vulkan-Hpp | provided by the Vulkan SDK | Apache-2.0 OR MIT |
-| Whisper speech models | ggml conversions of OpenAI Whisper (base, small, large-v3-turbo; 5-bit) | MIT |
+| Whisper speech models | ggml conversions of OpenAI Whisper (base, small, large-v3-turbo, large-v3; full size and quantized) | MIT |
 | Silero VAD | v5.1.2 (ggml conversion) | MIT |
 
 ## Notes

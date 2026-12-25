@@ -61,6 +61,9 @@ text) is taken as a value right after the flag that expects one
 (`--text "--name"`). A bare `--` ends the flags: everything after it is an
 argument, so `search -- --json` searches for the text `--json`.
 
+`list` and `copy` also accept `--quiet` so that older scripts keep working; it
+changes nothing.
+
 ## Discovering the command set
 
 `prompt-saver describe` prints the same table below as JSON: the
@@ -72,7 +75,7 @@ startup instead of hard-coding a copy of the table.
 ```json
 {
   "app": "Prompt Saver",
-  "version": "3.1.0",
+  "version": "4.0.0",
   "commands": [ { "name": "list", "usage": "...", "description": "...", "mutating": false }, ... ],
   "exit_codes": { "0": "ok", "1": "bad invocation", "2": "not found", "3": "store locked or unavailable", "4": "refused" }
 }
@@ -179,8 +182,8 @@ A lock written by another computer counts as live until it has been seen unchang
   is running or closed. A refused cold launch exits without opening the app.
   `settings get captureTools` returns the switch state, which defaults to `true`.
 - `add`, `edit`, `delete`, `restore`, `tag add`, `tag remove`, `view add`,
-  `view remove`, `import`, `backup restore` and `settings set` all need
-  `--yes`; without it the command is refused (exit 4) and the output says
+  `view remove`, `import`, `backup restore`, `settings set`,
+  `sweep-recordings` and `backfill-media-meta` all need `--yes`; without it the command is refused (exit 4) and the output says
   what it would have done, so a script that forgot the flag
   still learns what it almost triggered.
 - `export --ids` takes at least one id: an empty list is refused (exit 1)

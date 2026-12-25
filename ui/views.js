@@ -13,6 +13,7 @@ import { buildFolderTile, foldersOfView, saveFolder } from "./gridFolders.js";
 import { tagKey } from "./tags.js";
 import { closeGlobalSearch } from "./globalSearch.js";
 import { redrawKbFocus } from "./copyFlow.js";
+import { pruneChain } from "./chain.js";
 
 // ---- Grid-size value picker ----
 // Scrollable popup under a grid-size input: lists every value with a visible scrollbar,
@@ -65,27 +66,38 @@ export function closeNumPop(apply) {
 // Combo behaviour: typing stays possible, focus opens the picker, wheel and arrow keys step
 // through the values, blur or Enter applies.
 export function attachGridPicker(input, apply) {
-  input.addEventListener("focus", () => openNumPop(input, apply));
+  let held = input.value; // the value the picker opened with, for Escape
+  let typed = false; // changed while the picker was closed, still to be applied
+  const open = () => { held = input.value; openNumPop(input, apply); };
+  input.addEventListener("focus", open);
   // Re-open on click even when the input kept focus after a pick.
   // Apply a still-open sibling picker first (pointerdown fires before blur).
   input.addEventListener("pointerdown", () => {
     if (popInput === input) return;
     closeNumPop(true);
-    openNumPop(input, apply);
+    open();
   });
-  input.addEventListener("input", () => { if (popInput === input) renderNumPop(); });
-  input.addEventListener("blur", () => { if (popInput === input) closeNumPop(true); });
+  input.addEventListener("input", () => { if (popInput === input) renderNumPop(); else typed = true; });
+  input.addEventListener("blur", () => {
+    if (popInput === input) closeNumPop(true);
+    else if (typed) apply();
+    typed = false;
+  });
   input.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.isComposing) input.blur();
-    else if (e.key === "Escape") closeNumPop(false);
+    else if (e.key === "Escape" && popInput === input) {
+      input.value = held;
+      typed = false;
+      closeNumPop(false);
+    }
   });
   input.addEventListener(
     "wheel",
     (e) => {
       e.preventDefault();
+      if (popInput !== input) open(); // before the step, so Escape undoes it too
       input.value = clampGrid(Number(input.value) + (e.deltaY > 0 ? 1 : -1), 1);
-      if (popInput === input) renderNumPop();
-      else openNumPop(input, apply);
+      renderNumPop();
     },
     { passive: false }
   );
@@ -294,6 +306,7 @@ export async function renderGrid(skipFetch = false) {
   gridEl.innerHTML = "";
   gridEl.appendChild(frag);
   pruneGridSelection();
+  pruneChain();
   redrawKbFocus();
   // First run, nothing anywhere yet: a plain grid explains nothing on its own.
   $("grid-empty").classList.toggle("hidden", prompts.length > 0);
@@ -304,7 +317,9 @@ export async function renderGrid(skipFetch = false) {
   const overflowCount = gridMemberIds(view).filter((id) => !seated.has(id) && !inFolder.has(id)).length;
   $("grid-overflow").classList.toggle("hidden", overflowCount === 0);
   if (overflowCount > 0) {
-    $("grid-overflow-text").textContent = t("viewOverflowTitle").replace("{n}", String(overflowCount)) + " " + t("viewOverflowBody");
+    $("grid-overflow-text").textContent = overflowCount === 1
+      ? t("viewOverflowOne")
+      : `${t("viewOverflowTitle").replace("{n}", String(overflowCount))} ${t("viewOverflowBody")}`;
   }
   syncBannerStack();
 
@@ -761,13 +776,17 @@ export function closeViewModal() {
 // Undo for a deleted view: rebuilt through the normal view commands (a new id, never the old
 // one) rather than writing the View struct back whole, so members and layouts stay in
 // lockstep. The per-size layout arrangement is not restored, only membership and the current
-// grid size: the members reflow into free cells, as a resize would.
-export async function restoreDeletedView(deleted, reactivateId, folders = []) {
+// grid size: the members reflow into free cells, as a resize would. `order` is the tab order
+// from before the delete.
+export async function restoreDeletedView(deleted, reactivateId, folders = [], order = []) {
   // The view may exist after only some of the steps ran, so the tab bar and the grid are
   // redrawn whatever happens (a thrown step still reaches the undo handler's error toast).
   try {
     assignSettings(await invoke("add_view", { name: deleted.name, color: deleted.color || "" }));
     const newId = settings.active_view;
+    if (order.includes(deleted.id)) {
+      assignSettings(await invoke("reorder_views", { order: order.map((id) => (id === deleted.id ? newId : id)) }));
+    }
     assignSettings(await invoke("set_view_grid", { id: newId, cols: deleted.cols, rows: deleted.rows }));
     // Before the members: a folder member must never be seated as a tile of its own.
     await restoreViewFolders(folders, newId, deleted.cols, deleted.rows);
@@ -943,6 +962,7 @@ export function bindViews() {
       const prevActive = settings.active_view;
       // The delete drops the view's grid folders with it, so the undo needs its own copy.
       const folders = (settings.tile_folders || []).filter((f) => f.view_id === viewModalId);
+      const order = settings.views.map((v) => v.id);
       try {
         assignSettings(await invoke("delete_view", { id: viewModalId }));
       } catch (err) {
@@ -953,7 +973,7 @@ export function bindViews() {
       renderViews();
       await renderGrid(true);
       if (deleted) {
-        undoToast(t("viewDeletedToast").replace("{name}", () => deleted.name), () => restoreDeletedView(deleted, wasActive ? null : prevActive, folders));
+        undoToast(t("viewDeletedToast").replace("{name}", () => deleted.name), () => restoreDeletedView(deleted, wasActive ? null : prevActive, folders, order));
       }
     } finally {
       viewDeleting = false;

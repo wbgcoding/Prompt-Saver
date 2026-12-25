@@ -786,8 +786,20 @@ pub(super) fn cmd_settings_set(store: &mut Store, key: &str, value: &str) -> Out
     }
     let s = &mut store.settings;
     match key {
-        "theme" => s.theme = value.to_string(),
+        "theme" => {
+            let known = match value.strip_prefix("custom:") {
+                Some(id) => s.custom_themes.iter().any(|c| c.id == id),
+                None => value == "system" || crate::theme::BUILTIN_THEMES.contains(&value),
+            };
+            if !known {
+                return Outcome::err(4, format!("no theme named \"{value}\"; use system, {} or custom:<id>\n", crate::theme::BUILTIN_THEMES.join(", ")));
+            }
+            s.theme = value.to_string();
+        }
         "language" => {
+            if !matches!(value, "auto" | "en") && !crate::LANG_CODES.contains(&value) {
+                return Outcome::err(4, format!("no language \"{value}\"; use auto, en, {}\n", crate::LANG_CODES.join(", ")));
+            }
             s.language = value.to_string();
             // Same as the app's own switch: a start page still carrying a default name follows.
             let home = crate::home_name(crate::resolve_lang(&s.language));

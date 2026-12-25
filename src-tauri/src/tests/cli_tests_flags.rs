@@ -182,6 +182,20 @@ fn the_backup_restore_scope_texts_match_what_the_parser_accepts() {
 }
 
 #[test]
+fn settings_set_refuses_a_theme_or_language_the_app_does_not_have() {
+    let mut store = fixture_store();
+    let dir = std::env::temp_dir();
+    let (theme, language) = (store.settings.theme.clone(), store.settings.language.clone());
+    for (key, value) in [("theme", "drak"), ("theme", "custom:gone"), ("language", "german"), ("language", "xx")] {
+        assert_eq!(run_cmd(&mut store, &dir, &["settings", "set", key, value, "--yes"]).code, 4, "{key} {value}");
+    }
+    assert_eq!((store.settings.theme.clone(), store.settings.language.clone()), (theme, language));
+    for (key, value) in [("theme", "ocean"), ("theme", "system"), ("language", "ja"), ("language", "en"), ("language", "auto")] {
+        assert_eq!(run_cmd(&mut store, &dir, &["settings", "set", key, value, "--yes"]).code, 0, "{key} {value}");
+    }
+}
+
+#[test]
 fn settings_set_language_renames_a_start_page_that_still_has_the_default_name() {
     let mut store = fixture_store();
     let dir = std::env::temp_dir();

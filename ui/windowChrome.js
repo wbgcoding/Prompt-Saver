@@ -101,6 +101,7 @@ export function wireClear(el) {
     const type = (el.getAttribute("type") || "text").toLowerCase();
     if (!["text", "search", "number", ""].includes(type)) return;
     if (el.classList.contains("grid-mini")) return; // too tiny for an X
+    if (el.classList.contains("snip-edit-text-input")) return; // placed on the picture; a wrapper would stay in the corner
   }
   el.dataset.clearWired = "1";
   const wrap = document.createElement("span");

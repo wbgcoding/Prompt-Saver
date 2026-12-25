@@ -333,3 +333,15 @@ fn sync_poll_apply_keeps_a_new_prompt_of_a_full_view_in_a_view() {
         "a new prompt that finds its view full must still belong to a view, or it never shows"
     );
 }
+
+// Listing a dead network share takes many seconds, and every command needs the store meanwhile.
+#[test]
+fn the_folder_of_an_owed_restore_is_listed_without_the_store_lock() {
+    let src = source!("../md_sync_poll.rs");
+    let body = &src[src.find("fn sync_settle_restore(").unwrap()..];
+    let body = &body[..body.find("\n}\n").unwrap()];
+    let listed = body.find("fs::read_dir(dir)").expect("the folder is asked first");
+    let first_lock_ends = body.find("\n    };\n").unwrap();
+    let second_lock = body.find("let mut store = store_lock();").unwrap();
+    assert!(first_lock_ends < listed && listed < second_lock, "the listing sits between the two locks");
+}

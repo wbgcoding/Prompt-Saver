@@ -9,7 +9,7 @@ import { fontStack } from "./fonts.js";
 import { placePopover } from "./popover.js";
 import { chainMode, toggleChainPick } from "./chain.js";
 import { dialogTokens, peekRotatedText } from "./promptVars.js";
-import { copyOnCooldown, copyTextWithVars, maybeCloseOnCopy, recordCopy } from "./copyFlow.js";
+import { activateTile, copyOnCooldown, copyTextWithVars, maybeCloseOnCopy, recordCopy } from "./copyFlow.js";
 import { copyResolved, isArchived } from "./library.js";
 import { openTileCtx } from "./gridMenus.js";
 
@@ -403,11 +403,11 @@ export function openTileFolderPop(f, anchor) {
       if (ev.button !== 0) return;
       assignMemberDrag({ id: p.id, startX: ev.clientX, startY: ev.clientY, moved: false, el: btn });
     });
-    // Enter or Space on a focused member: the click has no pointer behind it (detail 0), the
-    // pointer path above copies on release.
+    // Enter or Space on a focused member: the click has no pointer behind it (detail 0) and
+    // follows the auto-paste setting like Enter on a tile; the pointer path copies on release.
     btn.addEventListener("click", (ev) => {
       if (ev.detail !== 0) return;
-      copyFolderMember(prompts.find((x) => x.id === p.id), btn);
+      activateTile(p.id, flag("autoPaste"), btn);
     });
     grid.appendChild(btn);
   }

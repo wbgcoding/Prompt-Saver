@@ -90,6 +90,11 @@ fn a_session_end_stop_saves_the_take_before_any_window_work() {
         // The key overlay's slow stop never delays the save.
         let keylog = plan.iter().position(|s| *s == StopStep::StopKeylog).unwrap_or_else(|| panic!("StopKeylog missing: {plan:?}"));
         assert!(save < keylog, "the key overlay stops after the save: {plan:?}");
+        // The parked window thread is let go before the first step that needs it, or every such
+        // stop would sit out the whole wait and the exit would lose the flushes behind it.
+        let closed = plan.iter().position(|s| *s == StopStep::TakeClosed).unwrap_or_else(|| panic!("TakeClosed missing: {plan:?}"));
+        let window = plan.iter().position(|s| *s == StopStep::HideOutline).unwrap();
+        assert!(keylog < closed && closed < window, "the signal sits between the files and the window work: {plan:?}");
     }
 }
 

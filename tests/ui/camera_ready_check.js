@@ -51,6 +51,8 @@ async function main() {
   const settings = { language: "en", ui_texts: { cameraDevice: "cam-2" }, ui_values: {} };
   const els = {};
   const asked = [];
+  let answerSettings;
+  const settingsAnswer = new Promise((r) => { answerSettings = r; });
   const sandbox = {
     console, setTimeout, clearTimeout, setInterval, clearInterval,
     navigator: {
@@ -79,10 +81,10 @@ async function main() {
   sandbox.__TAURI__ = {
     core: {
       // Permission is already granted (its event fired before the listener); the settings
-      // read answers much later.
+      // read answers only when the check lets it.
       invoke: async (cmd) => {
         if (cmd === "camera_permission_ready") return true;
-        if (cmd === "get_settings") { await new Promise((r) => setTimeout(r, 2200)); return JSON.parse(JSON.stringify(settings)); }
+        if (cmd === "get_settings") { await settingsAnswer; return JSON.parse(JSON.stringify(settings)); }
         if (cmd === "default_recording_dir") return "C:/rec";
         return null;
       },
@@ -95,12 +97,13 @@ async function main() {
 
   const tick = (ms) => new Promise((r) => setTimeout(r, ms));
   const problems = [];
-  await tick(1000);
+  await tick(300);
   // A control change while the settings are pending must not open the camera either.
   if (els["cam-res-select"]?.handlers?.change) els["cam-res-select"].handlers.change();
-  await tick(900); // permission answered, settings still pending
+  await tick(300); // permission answered, settings still pending
   if (asked.length !== 0) problems.push(`the camera opened before the settings arrived (${asked.length} request)`);
-  await tick(1200); // settings in
+  answerSettings();
+  for (let i = 0; i < 200 && !asked.length; i++) await tick(50);
   if (asked.length === 0) problems.push("no preview was started once the settings arrived");
   else if (!asked[0].video.deviceId || asked[0].video.deviceId.exact !== "cam-2") {
     problems.push(`first preview ignored the saved camera: ${JSON.stringify(asked[0].video)}`);

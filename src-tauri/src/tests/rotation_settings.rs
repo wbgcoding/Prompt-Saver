@@ -705,10 +705,18 @@ fn a_data_wipe_leaves_no_prompt_placed_in_any_view() {
     v.layouts.entry("3x3".into()).or_default().insert("p1".into(), [0, 0]);
     s.views = vec![v];
     s.floating.insert("p1".into(), Pos::default());
+    s.float_scale.insert("p1".into(), 1.5);
+    s.float_size.insert("p1".into(), [200.0, 80.0]);
+    s.video_prefs.insert("p1".into(), VideoPrefs { volume: 40, muted: true, looped: false });
+    s.rotate_pos.insert("p1".into(), 2);
+    s.rotate_bag.insert("p1".into(), vec![1]);
     clear_prompt_placements(&mut s);
     assert!(s.views[0].members.is_empty());
     assert!(s.views[0].layouts.is_empty());
     assert!(s.floating.is_empty());
+    assert!(s.float_scale.is_empty() && s.float_size.is_empty(), "no pill size is kept for a wiped prompt");
+    assert!(s.video_prefs.is_empty());
+    assert!(s.rotate_pos.is_empty() && s.rotate_bag.is_empty(), "no rotation position is kept for a wiped prompt");
     assert_eq!(s.views.len(), 1, "the view itself stays");
     assert_eq!(first_free_cell_excluding(&s.views[0], &[]), Some([0, 0]), "the first cell is free again");
 }

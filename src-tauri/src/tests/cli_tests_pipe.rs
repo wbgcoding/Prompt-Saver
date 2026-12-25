@@ -118,9 +118,9 @@ fn probe_pipe_name(tag: &str) -> String {
 }
 
 #[test]
-fn only_a_missing_or_foreign_pipe_lets_a_launch_run_standalone() {
+fn only_a_missing_pipe_lets_a_launch_run_standalone() {
     assert_eq!(classify_open_failure(Some(ERROR_FILE_NOT_FOUND)), OpenFailure::NoInstance);
-    assert_eq!(classify_open_failure(Some(ERROR_ACCESS_DENIED)), OpenFailure::NoInstance);
+    assert_eq!(classify_open_failure(Some(5)), OpenFailure::Unreachable, "access denied: the app runs as administrator");
     assert_eq!(classify_open_failure(Some(ERROR_PIPE_BUSY)), OpenFailure::Busy);
     assert_eq!(classify_open_failure(Some(53)), OpenFailure::Unreachable);
     assert_eq!(classify_open_failure(None), OpenFailure::Unreachable);

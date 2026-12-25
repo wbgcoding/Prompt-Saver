@@ -358,12 +358,14 @@ export function makeEtaEstimator() {
 
 // Shared by the backups list and the video editor's export size note: same rounding and
 // thresholds in both places.
+// French writes the octet (o, Ko, Mo, Go); every other language here writes B, KB, MB, GB.
+export const sizeUnit = (unit, lang = "en") => (lang === "fr" ? unit.replace("B", "o") : unit);
 export function fmtBytes(n, lang = "en") {
-  if (n < 1024) return `${n} B`;
-  if (n < 1000 * 1024) return `${fmtNum(n / 1024, 1, lang)} KB`;
+  if (n < 1024) return `${n} ${sizeUnit("B", lang)}`;
+  if (n < 1000 * 1024) return `${fmtNum(n / 1024, 1, lang)} ${sizeUnit("KB", lang)}`;
   // The next unit starts at 1000 of the smaller one, so a size never needs a thousands separator.
-  if (n < 1000 * 1024 * 1024) return `${fmtNum(n / 1024 / 1024, 1, lang)} MB`;
-  return `${fmtNum(n / 1024 / 1024 / 1024, 2, lang)} GB`;
+  if (n < 1000 * 1024 * 1024) return `${fmtNum(n / 1024 / 1024, 1, lang)} ${sizeUnit("MB", lang)}`;
+  return `${fmtNum(n / 1024 / 1024 / 1024, 2, lang)} ${sizeUnit("GB", lang)}`;
 }
 
 // A number with a fixed count of decimals the way the UI language writes it (decimal comma in
@@ -438,8 +440,8 @@ export function takeElapsedMs(now, startWall, pausedAt, pausedTotal) {
 // precise format for a size estimate range and not interchangeable.
 export function fmtSizeCompact(bytes, lang = "en") {
   if (!bytes) return "";
-  if (bytes < 1024 * 1024) return `${fmtNum(bytes / 1024, 0, lang)} KB`;
-  return `${fmtNum(bytes / (1024 * 1024), 1, lang)} MB`;
+  if (bytes < 1024 * 1024) return `${fmtNum(bytes / 1024, 0, lang)} ${sizeUnit("KB", lang)}`;
+  return `${fmtNum(bytes / (1024 * 1024), 1, lang)} ${sizeUnit("MB", lang)}`;
 }
 
 // Turns an estimate() result into the localized display string, or "" when there is nothing

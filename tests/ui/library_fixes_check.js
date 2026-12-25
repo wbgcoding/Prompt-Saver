@@ -60,7 +60,7 @@ async function checkGridSelectionPruned() {
     placedPrompts: (l) => sandbox.prompts.filter((p) => l[p.id]), gridMemberIds: () => [],
     buildTile: (p) => ({ dataset: { id: p.id } }), t: (k) => k, syncBannerStack() {}, pruneVideoCache() {}, pruneThumbCache() {}, redrawKbFocus() {},
     libThumbCache: {}, journalThumbCache: {}, renderViews() {}, fitAllTiles() {},
-    updateGridBatchBar: () => { bar.updates++; },
+    updateGridBatchBar: () => { bar.updates++; }, pruneChain() {},
   };
   sandbox.document.body.classList.add("grid-selecting");
   vm.createContext(sandbox);
@@ -85,7 +85,7 @@ async function checkDeletedLeavesSelection() {
   const sandbox = {
     libSelected: new Set(["a", "b", "c"]), libLastId: "a", prompts: [{ id: "a", text: "x" }],
     invoke: async () => true, errToast() {}, undoToast() {}, t: (k) => k, restoreBatchDelete() {},
-    updateBatchBar: () => { bar.updates++; },
+    updateBatchBar: () => { bar.updates++; }, pruneChain() {},
     assignLibLastId: (v) => { sandbox.libLastId = v; },
   };
   vm.createContext(sandbox);
@@ -135,7 +135,7 @@ async function checkBatchDeletePartialSearch() {
       mirrorBatch: async () => true, assignGridDirty() {}, assignLibDisplayOrder: (v) => { sandbox.libDisplayOrder = v; },
       assignLibShown() {}, assignLibItems() {}, assignLibLastId() {}, updateBatchBar() {}, libMatches: () => true,
       libraryHitsPartial: () => partial, renderLibrary: (o) => seen.renders.push(!!o?.keepPlace),
-      updateLibraryCount: (n) => seen.counts.push(n),
+      updateLibraryCount: (n) => seen.counts.push(n), pruneChain() {},
     };
     vm.createContext(sandbox);
     vm.runInContext(`${fn("libraryBatch.js", "export async function doBatch(")}\nthis.batch = doBatch;`, sandbox);
@@ -148,11 +148,101 @@ async function checkBatchDeletePartialSearch() {
   check(!whole.renders.length && whole.counts.join() === "1", `a complete list only recounts (renders ${whole.renders}, counts ${whole.counts})`);
 }
 
+// ---- The grid size box: Escape puts the value back, a value typed afterwards still applies
+function checkGridPickerEscape() {
+  const on = {};
+  const input = { value: "4", addEventListener: (type, f) => { on[type] = f; }, blur: () => on.blur() };
+  const applied = [];
+  const sandbox = {
+    popInput: null, popApply: null,
+    renderNumPop() {}, placePopover() {}, clampGrid: (v) => Math.max(1, v),
+    numPop: { classList: classList() },
+  };
+  input.getBoundingClientRect = () => ({});
+  vm.createContext(sandbox);
+  vm.runInContext(["export function openNumPop(", "export function closeNumPop(", "export function attachGridPicker("]
+    .map((n) => fn("views.js", n)).join("\n") + "\nthis.attach = attachGridPicker;", sandbox);
+  sandbox.attach(input, () => applied.push(input.value));
+  const wheel = () => on.wheel({ preventDefault() {}, deltaY: 1 });
+  const key = (k) => on.keydown({ key: k });
+
+  on.focus();
+  wheel(); wheel();
+  key("Escape");
+  check(input.value === "4" && !applied.length, `Escape puts the value of before back (box ${input.value}, applied ${applied})`);
+  on.blur();
+  check(!applied.length, "leaving the box after Escape applies nothing");
+
+  input.value = "3"; on.input();
+  key("Enter");
+  check(applied.join() === "3", `a value typed after Escape applies on Enter (applied ${applied})`);
+  on.blur();
+  check(applied.length === 1, "and only once");
+
+  applied.length = 0;
+  wheel();
+  key("Escape");
+  check(input.value === "3", `a wheel step that opened the picker is undone too (box ${input.value})`);
+  on.focus();
+  wheel();
+  key("Enter");
+  check(applied.join() === "4", `a picked value still applies (applied ${applied})`);
+}
+
+// ---- Undo of a deleted view puts its tab back where it was
+async function checkViewUndoKeepsTabPlace() {
+  const src = read("views.js");
+  const view = (id) => ({ id, name: id, color: "", cols: 2, rows: 2, members: [] });
+  const state = { active_view: "v1", views: ["v1", "v2", "v3"].map(view) };
+  const answer = () => JSON.parse(JSON.stringify(state));
+  let handler = null;
+  let undo = null;
+  const sandbox = {
+    viewModal: { delete: { addEventListener: (_, f) => { handler = f; } } },
+    prompts: [], settings: answer(), viewModalId: "v1", libraryEl: { classList: { contains: () => true } },
+    closeViewModal() {}, renderViews() {}, renderGrid: async () => {}, renderLibrary() {}, errToast() {},
+    undoToast(_, f) { undo = f; }, t: (k) => k, val: () => 8,
+    assignSettings(v) { sandbox.settings = v; },
+    invoke: async (cmd, a) => {
+      if (cmd === "delete_view") { state.views = state.views.filter((v) => v.id !== a.id); state.active_view = "v2"; }
+      else if (cmd === "add_view") { state.views.push(view("new")); state.active_view = "new"; }
+      else if (cmd === "reorder_views") state.views.sort((x, y) => a.order.indexOf(x.id) - a.order.indexOf(y.id));
+      return answer();
+    },
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(`let viewDeleting = false;\n${fn("views.js", "async function restoreViewFolders(")}\n${fn("views.js", "export async function restoreDeletedView(")}\n`
+    + `${extractBlock(src, 'viewModal.delete.addEventListener("click", async () => {')});`, sandbox);
+  await handler();
+  await undo();
+  const order = state.views.map((v) => v.id).join();
+  check(order === "new,v2,v3", `the restored view takes its old tab place (got ${order})`);
+}
+
+// ---- The duplicate check after adding names how many prompts were added
+async function checkDupCheckNamesAdded() {
+  const calls = [];
+  const sandbox = {
+    flag: () => true, val: () => 80, t: (k) => k, toast() {}, renderGrid: async () => {}, errToast() {},
+    importedMessage: () => "imported", invoke: async (cmd, a) => { calls.push([cmd, a]); return []; },
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(`${fn("management.js", "export async function maybeDupImportToast(")}\n${fn("settingsPanel.js", "async function showImported(")}\nthis.imported = showImported;`, sandbox);
+  await sandbox.imported({ count: 3 });
+  await new Promise((done) => setImmediate(done));
+  const [cmd, args] = calls[0] || [];
+  check(cmd === "find_duplicates" && args.threshold === 80 && args.added === 3, `an import asks about its own prompts only (got ${cmd} ${JSON.stringify(args)})`);
+  check(/if \(saved && wasCreate\) maybeDupImportToast\(1\);/.test(read("editorSession.js")), "a create asks about the one new prompt");
+}
+
 async function main() {
   await checkGridSelectionPruned();
   await checkDeletedLeavesSelection();
   await checkBatchKeepsPlace();
   await checkBatchDeletePartialSearch();
+  checkGridPickerEscape();
+  await checkViewUndoKeepsTabPlace();
+  await checkDupCheckNamesAdded();
   if (problems.length) {
     console.error("library_fixes_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);

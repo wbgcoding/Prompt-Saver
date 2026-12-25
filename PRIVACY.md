@@ -27,6 +27,7 @@ Only in these cases, and never with your prompts or files:
 | Voice input | Microsoft's online speech recognition | Your voice audio while you speak, after you agree. Agreeing also turns on Windows' own "Online speech recognition" setting for your account (Settings, Privacy, Speech), which other apps on this PC use too | Yes: voice input is never used without your consent, and you can turn that Windows setting off again there |
 | Offline speech model (Whisper) and its voice-activity model, only if you pick offline voice input | Hugging Face (`huggingface.co`) | The download request for the model file you chose, so Hugging Face sees your IP address and which model file you fetch; each file is checked against a pinned SHA-256 hash | Yes: decline the download, or use online voice input |
 | Recognition or speech language packs | Windows Update | Windows' own download request, when you install a pack | Yes: install none |
+| Looking up the available language packs, once a week in the background and when you open their list | Windows Update, if Windows decides to ask it | Windows' own request for the pack list; Prompt Saver adds nothing to it | No, but it never contains your data |
 | Links you click (project page, releases, this page, a speech model's page) | GitHub, or Hugging Face for a speech model's page, through your browser | A normal page visit | Yes |
 
 Text recognition (OCR) runs fully offline through Windows' own recognizer.

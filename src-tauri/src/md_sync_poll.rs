@@ -493,9 +493,112 @@ fn sync_poll_tombstones(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost,
     host.notify(StoreSyncRefresh::FULL);
 }
 
+// Whether something in the folder could still undo a restore: it cannot be listed, a marker of a
+// restored prompt is left, or a file holds other text than the library. A file the poll refuses
+// anyway (too large, not text) or a missing one undoes nothing.
+fn sync_restore_undoable(dir: &Path, prompts: &[Prompt], settings: &Settings) -> bool {
+    if fs::read_dir(dir).is_err() {
+        return true;
+    }
+    prompts.iter().filter(|p| sync_eligible(p)).any(|p| {
+        if sync_tomb_path(dir, &p.id).exists() {
+            return true;
+        }
+        match read_sync_file_capped(&path_of(dir, &p.id)) {
+            Ok(bytes) => sync_decode_text(bytes).is_some_and(|c| !sync_md_matches(p, &sync_placement_for(p, settings), &c)),
+            Err(e) => !matches!(e.kind(), std::io::ErrorKind::NotFound | std::io::ErrorKind::FileTooLarge),
+        }
+    })
+}
+
+// A file that could not be replaced, but whose text already has its conflict copy, counts as
+// seen: the next try then replaces it without keeping the same text once more.
+fn sync_note_kept_copies(dir: &Path, prompts: &[Prompt]) {
+    let names: Vec<String> = fs::read_dir(dir)
+        .map(|entries| entries.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect())
+        .unwrap_or_default();
+    for p in prompts.iter().filter(|p| sync_eligible(p)) {
+        let mut copies = names.iter().filter(|n| sync_is_conflict_copy_of(n, &p.id)).peekable();
+        if copies.peek().is_none() {
+            continue;
+        }
+        let path = path_of(dir, &p.id);
+        let Ok(bytes) = read_sync_file_capped(&path) else { continue };
+        if copies.any(|n| read_sync_file_capped(&dir.join(n)).is_ok_and(|copy| copy == bytes)) {
+            sync_seen_record_own_write_of(&path, sync_hash(&bytes));
+        }
+    }
+}
+
+// A restored backup wins over the folder once: the delete markers of the restored prompts go and
+// the library is written over the folder, replaced text kept as a conflict copy. The debt stays
+// while the folder could still undo the restore, and the poll applies nothing until then.
+fn sync_settle_restore(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost) {
+    let store_lock = || db.lock().unwrap_or_else(|e| e.into_inner());
+    let owed = |s: &Store| s.settings.sync_restore_owed && !s.prompts_locked && sync_enabled(&s.settings);
+    let folder_set = {
+        let store = store_lock();
+        if !owed(&store) {
+            return;
+        }
+        store.settings.ui_texts.get("syncDir").cloned()
+    };
+    // A folder that cannot be listed is left to the scan, which pauses the poll over it. Asked
+    // without the store lock: a dead network share answers only after many seconds.
+    if fs::read_dir(dir).is_err() {
+        return;
+    }
+    let round;
+    let (prompts, settings) = {
+        let mut store = store_lock();
+        if !owed(&store) || store.settings.ui_texts.get("syncDir") != folder_set.as_ref() {
+            return;
+        }
+        // A folder that keeps refusing the write (read-only, full) is tried less often: each
+        // try copies the library and logs every file it could not write.
+        round = sync_state().restore_rounds.fetch_add(1, Ordering::SeqCst);
+        if round >= SYNC_FAIL_MAX && u64::from(round) % SYNC_PAUSED_FACTOR != 0 {
+            return;
+        }
+        let ids: Vec<String> = store.prompts.iter().filter(|p| sync_eligible(p)).map(|p| p.id.clone()).collect();
+        for id in &ids {
+            store.settings.sync_trash_marks.remove(id);
+            store.settings.sync_tomb_seen.remove(id);
+        }
+        (sync_slim_prompts(&store.prompts), store.settings.clone())
+    };
+    for p in prompts.iter().filter(|p| sync_eligible(p)) {
+        let marker = sync_tomb_path(dir, &p.id);
+        if marker.exists() {
+            log_err("md_sync_poll remove file marker", fs::remove_file(&marker));
+        }
+        // An earlier try may have written this file: what it holds now counts as unsaved.
+        sync_synced_lock().remove(&sync_seen_key(&path_of(dir, &p.id)));
+    }
+    let same_folder = |s: &Settings| {
+        if s.ui_texts.get("syncDir") == settings.ui_texts.get("syncDir") { dir.to_path_buf() } else { PathBuf::new() }
+    };
+    sync_write_all_now_core(dir, &prompts, &settings, &|id| sync_live_in(db, id), &|| {
+        sync_target_current_in(db, dir, same_folder)
+    });
+    if sync_restore_undoable(dir, &prompts, &settings) {
+        sync_note_kept_copies(dir, &prompts);
+        if round + 1 == SYNC_FAIL_MAX {
+            append_crash_log("prompt-sync: the restored library could not be written to the folder yet; changes from the folder wait until it is");
+        }
+        return;
+    }
+    sync_state().restore_rounds.store(0, Ordering::SeqCst);
+    let mut store = store_lock();
+    store.settings.sync_restore_owed = false;
+    host.save(&store, false, true, false);
+}
+
 pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost) {
     let store_lock = || db.lock().unwrap_or_else(|e| e.into_inner());
     let dir = dir.to_path_buf();
+    // Ahead of the run lock: the write takes it itself.
+    sync_settle_restore(db, &dir, host);
     let run = sync_run_lock();
     let ((to_read, files, all), tomb_files) = match sync_scan_round(&dir) {
         Ok(r) => r,
@@ -526,7 +629,7 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
         // taken against the library's ids. The scan is stat-only with no snapshot, so the step
         // lives here; the guards are rechecked under the same lock.
         let store = store_lock();
-        if store.prompts_locked || !sync_enabled(&store.settings) {
+        if store.prompts_locked || !sync_enabled(&store.settings) || store.settings.sync_restore_owed {
             return;
         }
         let ids: std::collections::HashSet<&str> = store.prompts.iter().map(|p| p.id.as_str()).collect();
