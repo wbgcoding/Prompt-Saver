@@ -89,6 +89,9 @@
 - **Without animations** the "Copied" message, the hint for a blocked second click and the mark on a setting you jumped to show as well.
 - **Windows high contrast** shows the selected tab, tool, size, picture choice and media type, the daily chart and all color samples.
 - **Tooltips switched off** also hides the plain hints of Windows, and notices that arrive while the window is hidden wait until you see it.
+- **Grid folders** show the pictures of their prompts right after the start.
+- **Switching views** twice in a row no longer shows the prompts of the view before.
+- **Video editor**: inserted videos with non-square pixels keep their proportions, the timeline fills in as soon as the length is known, and closing cancels a running export only after your editing state is saved.
 
 ## Prompt Saver 4.0.0
 
