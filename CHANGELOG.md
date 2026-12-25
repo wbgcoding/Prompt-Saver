@@ -76,7 +76,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Screenshot editor**: the eyedropper takes the pixel you click when zoomed in, a very small crop exports exactly as shown, lines copied at the edge keep their length and direction, Shift and mouse wheel zooms the right way, and canceled drags and text edits leave nothing behind.
 - **Color picker** shows the same HSL hue as it copies, and a typed color code counts when you click beside the picker.
 - **Video editor** asks about unsaved changes only when something changed, and stays open with a message when your editing state cannot be saved.
-- **Video editor**: a recording opened while the editor starts is shown, inserted videos keep their place after cuts and speed changes, and duplicating keeps to the limit of ten videos.
+- **Video editor**: a recording opened while the editor starts is shown, inserted videos keep their place after cuts and speed changes as well as their proportions, and duplicating keeps to the limit of ten videos.
 - **Video editor**: the size estimate follows format and quality, very large scaling keeps the proportions, number fields show the value in use, and a dot in the export name no longer cuts it off.
 - **Video editor**: arrow keys and Delete leave the video alone while a color palette is open, hidden overlays cannot be grabbed in the original view, and the waveform, blur preview and timeline zoom stay in step with the recording.
 - **Exporting several recordings**: an export that has started finishes even when you open the next one.
