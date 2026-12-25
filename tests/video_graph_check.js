@@ -12,7 +12,7 @@ const timing = { ...range, z: 2 };
 const events = [{ vk: 87, t_ms: 300, down: true }];
 const sys = { mute: false, vol: 120 };
 const mic = { mute: true, vol: 25 };
-const sb = vm.createContext({ VE: {
+const sb = vm.createContext({ clipAtOutMs: (op) => op.atMs, VE: {
   ops: [],
   dur: 5000, w: 1280, h: 720, fps: 29.97,
   hasSys: true, hasMic: true, audio: { sys, mic },

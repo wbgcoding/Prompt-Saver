@@ -49,12 +49,24 @@ export const speedRate = () => {
   return op ? clamp(op.rate, 0.1, 10) : 1;
 };
 
+// Where a section inserted at the current position sits on the output clock: its anchor on the
+// source, projected past the current cuts and speed (a removed spot moves to the next kept one).
+// Drafts without the anchor carry the output position itself.
+export function clipAtOutMs(op) {
+  if (op.atSrcMs == null) return op.atMs;
+  const rate = speedRate();
+  let cum = 0;
+  for (const s of keptSegments()) {
+    if (op.atSrcMs <= s.b) return cum + (clamp(op.atSrcMs, s.a, s.b) - s.a) / rate;
+    cum += (s.b - s.a) / rate;
+  }
+  return cum;
+}
+
 // The kept parts of the main source in viewing order, interleaved with every inserted video
 // section (tool "clip"): one entry per piece of the export, `{ type: "main", a, b }` (source ms,
 // a keptSegments() entry) or `{ type: "clip", op }` (a whole other file). Position "cut" (the
-// current position) splits the kept segment containing it; its `atMs` is an output-timeline
-// offset recorded at insertion (see clipAtMsFromPlayhead), so clips inserted at different
-// moments keep their relative order as earlier edits change the source-timeline math.
+// current position) splits the kept segment containing it, at the place clipAtOutMs() gives.
 export function timelinePlan() {
   const segs = keptSegments();
   const rate = speedRate();
@@ -67,7 +79,7 @@ export function timelinePlan() {
   const clips = opsOf("clip").filter((c) => !c.missing);
   const startClips = clips.filter((c) => c.position === "start");
   const endClips = clips.filter((c) => c.position === "end");
-  const cutClips = clips.filter((c) => c.position === "cut").sort((x, y) => x.atMs - y.atMs);
+  const cutClips = clips.filter((c) => c.position === "cut").map((op) => ({ op, atMs: clipAtOutMs(op) })).sort((x, y) => x.atMs - y.atMs);
 
   const plan = [];
   for (const c of startClips) plan.push({ type: "clip", op: c });
@@ -79,7 +91,7 @@ export function timelinePlan() {
       const cut = cutClips[cutIdx];
       const splitSrc = clamp(a + (cut.atMs - startCum) * rate, a, seg.b);
       if (splitSrc > a) plan.push({ type: "main", a, b: splitSrc });
-      plan.push({ type: "clip", op: cut });
+      plan.push({ type: "clip", op: cut.op });
       a = splitSrc;
       startCum = cut.atMs;
       cutIdx++;
@@ -87,8 +99,8 @@ export function timelinePlan() {
     if (seg.b > a) plan.push({ type: "main", a, b: seg.b });
   }
   // A position past the current total (the end was trimmed or cut away after the insert)
-  // lands at the end instead of vanishing from the preview and the export; atMs stays as stored.
-  for (; cutIdx < cutClips.length; cutIdx++) plan.push({ type: "clip", op: cutClips[cutIdx] });
+  // lands at the end instead of vanishing from the preview and the export; the op stays as stored.
+  for (; cutIdx < cutClips.length; cutIdx++) plan.push({ type: "clip", op: cutClips[cutIdx].op });
   for (const c of endClips) plan.push({ type: "clip", op: c });
   return plan;
 }

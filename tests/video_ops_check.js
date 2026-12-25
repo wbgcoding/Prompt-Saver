@@ -45,6 +45,7 @@ function makeSandbox(extra) {
       extractBlock("trimBounds", "function trimBounds() {"),
       extractBlock("keptSegments", "function keptSegments() {"),
       extractBlock("speedRate", "const speedRate = () => {") + ";",
+      extractBlock("clipAtOutMs", "function clipAtOutMs(op) {"),
       extractBlock("timelinePlan", "function timelinePlan() {"),
       extractBlock("planEntryOutMs", "function planEntryOutMs(entry) {"),
       extractBlock("outMs", "function outMs(srcMs, atEnd) {"),
@@ -1509,7 +1510,27 @@ async function duplicateLimitCheck() {
   expect("below the limit a video is duplicated", pushed.length === 2, pushed.length);
 }
 
-cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(() => {
+// A section inserted at the current position stays at that spot of the source through later edits.
+async function clipAnchorCheck() {
+  const sb = makeSandbox({ afterOpsChanged() {}, newId: () => "c", exportFormat: () => "mp4" });
+  const from = src.indexOf("function createClip(");
+  vm.runInContext(src.slice(from, src.indexOf("\n}\n", from) + 2), sb);
+  sb.VE = baseState([]);
+  Object.assign(sb.VE, { dur: 60000, playhead: 30000, floor: 0, redo: [], undoMax: 50 });
+  sb.createClip({ path: "C:/x/clip.mp4", probe: { duration_ms: 5000 } }, "cut");
+  const splitAt = () => sb.timelinePlan()[0].b;
+  const sentAt = () => sb.exportOperations().find((o) => o.type === "clip").atMs;
+  expect("inserted at the playhead", splitAt() === 30000 && sentAt() === 30000, `${splitAt()} ${sentAt()}`);
+  sb.VE.ops.push({ tool: "speed", rate: 2 });
+  expect("a speed change keeps the source spot", splitAt() === 30000 && sentAt() === 15000, `${splitAt()} ${sentAt()}`);
+  sb.VE.ops.push({ tool: "cut", startMs: 0, endMs: 10000 });
+  const plan = sb.timelinePlan();
+  expect("a cut in front keeps the source spot", plan[0].a === 10000 && plan[0].b === 30000 && sentAt() === 10000, `${JSON.stringify(plan[0])} ${sentAt()}`);
+  sb.VE.ops = [{ tool: "speed", rate: 2 }, { tool: "clip", position: "cut", atMs: 10000, path: "C:/x/old.mp4", durationMs: 5000 }];
+  expect("a stored draft without an anchor keeps its position", splitAt() === 20000 && sentAt() === 10000, `${splitAt()} ${sentAt()}`);
+}
+
+cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(clipAnchorCheck).then(() => {
 if (problems.length) {
   console.log(`${problems.length} problem(s):`);
   for (const p of problems) console.log(" - " + p);

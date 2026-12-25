@@ -46,7 +46,7 @@ const opsOfLine = extractLine("opsOf", "const opsOf = (tool) => VE.ops.filter((o
 const trimBoundsBlock = extractBlock("trimBounds", "function trimBounds() {");
 const keptSegmentsBlock = extractBlock("keptSegments", "function keptSegments() {");
 const speedRateBlock = extractBlock("speedRate", "const speedRate = () => {") + ";";
-const timelinePlanBlock = extractBlock("timelinePlan", "function timelinePlan() {");
+const timelinePlanBlock = extractBlock("clipAtOutMs", "function clipAtOutMs(op) {") + "\n" + extractBlock("timelinePlan", "function timelinePlan() {");
 const planEntryOutMsBlock = extractBlock("planEntryOutMs", "function planEntryOutMs(entry) {");
 const outMsBlock = extractBlock("outMs", "function outMs(srcMs, atEnd) {");
 

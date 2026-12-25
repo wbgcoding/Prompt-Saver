@@ -7,7 +7,7 @@ import { enter, unroll, unrollBox } from "./motion.js";
 import { keysPickerRow } from "./videoKeys.js";
 import { $, clamp, convertFileSrc, even, EXTRA_CLIPS_MAX, fmtTime, FONT_FILES, FONT_LABELS, invoke, openColorPop, OVERLAY_COLORS, parseTime, settings, t, textsReady, toast, TXT_READY, VE } from "./videoCore.js";
 import { deleteOp, extraClipCount, opOf, opsOf, overlayLabelKey, overlayName, pushOp, pushReplacing, removeOps, updateNudgeHint } from "./videoOps.js";
-import { keptSegments, renderRegions, speedRate } from "./videoTimeline.js";
+import { clipAtOutMs, renderRegions } from "./videoTimeline.js";
 import { noteFfmpeg } from "./videoExport.js";
 import { showPanel } from "./videoPanels.js";
 import { renderRects, snapRect } from "./videoPreview.js";
@@ -206,20 +206,6 @@ function createVideoOverlay({ path, probe }) {
   showPanel("ve-panel-overlays");
 }
 
-// Projects VE.playhead (a source ms, possibly inside a cut region) onto the output-cumulative
-// axis timelinePlan() splits a "cut"-position clip against, so "at the current position" means
-// what it shows on screen. A playhead inside a cut region lands on the next kept segment's start.
-export function clipAtMsFromPlayhead() {
-  const segs = keptSegments();
-  const rate = speedRate();
-  let cum = 0;
-  for (const s of segs) {
-    if (VE.playhead <= s.b) return cum + (clamp(VE.playhead, s.a, s.b) - s.a) / rate;
-    cum += (s.b - s.a) / rate;
-  }
-  return cum;
-}
-
 function createClip({ path, probe }, position) {
   const op = {
     tool: "clip", id: newId(), path, position,
@@ -228,7 +214,10 @@ function createClip({ path, probe }, position) {
     hasAudio: !!probe.has_audio, missing: false,
     rotQuarters: Number(probe.rotation_quarters) || 0,
   };
-  if (position === "cut") op.atMs = clipAtMsFromPlayhead();
+  if (position === "cut") {
+    op.atSrcMs = VE.playhead;
+    op.atMs = clipAtOutMs(op);
+  }
   pushOp(op);
 }
 
@@ -415,7 +404,7 @@ function ovRemoveButton(op) {
 function clipPositionLabel(op) {
   if (op.position === "start") return t("veClipAtStart");
   if (op.position === "end") return t("veClipAtEnd");
-  return `${t("veClipAtCut")} · ${fmtTime(op.atMs)}`;
+  return `${t("veClipAtCut")} · ${fmtTime(clipAtOutMs(op))}`;
 }
 
 // An inserted section shows as a placeholder with its name and length, never

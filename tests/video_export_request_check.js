@@ -49,6 +49,7 @@ vm.runInContext(
     extractBlock("trimBounds", "function trimBounds() {"),
     extractBlock("keptSegments", "function keptSegments() {"),
     extractBlock("speedRate", "const speedRate = () => {") + ";",
+    extractBlock("clipAtOutMs", "function clipAtOutMs(op) {"),
     extractBlock("timelinePlan", "function timelinePlan() {"),
     extractBlock("planEntryOutMs", "function planEntryOutMs(entry) {"),
     extractLine("totalOutMs", "const totalOutMs = () => timelinePlan().reduce((sum, e) => sum + planEntryOutMs(e), 0);"),
