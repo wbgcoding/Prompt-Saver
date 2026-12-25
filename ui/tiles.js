@@ -15,7 +15,7 @@ import { tileTimeLines } from "./journal.js";
 import { prettyAccel, promptHotkeysOn } from "./hotkeys.js";
 import { recordToolUsage } from "./management.js";
 import { openModal } from "./editor.js";
-import { armFolderDrop, disarmFolder, dropIntoFolder, endMemberDragLayers, folderById, openTileFolderPop, saveFolder } from "./gridFolders.js";
+import { armFolderDrop, disarmFolder, dropIntoFolder, endMemberDragLayers, folderById, folderMiniCard, openTileFolderPop, saveFolder, showMemberImage } from "./gridFolders.js";
 import { openTileCtx } from "./gridMenus.js";
 
 // Auto-fit cache per (text, cell size); cleared on font changes.
@@ -341,6 +341,10 @@ export function scheduleImagePaint() {
       if (el.classList.contains("tile")) {
         el.replaceWith(buildTile(p));
         replacedTile = true;
+      } else if (el.classList.contains("folder-card")) {
+        el.replaceWith(folderMiniCard(p));
+      } else if (el.classList.contains("folder-member-tile")) {
+        showMemberImage(el, p, imageOf(p));
       } else {
         // A library or copy-history row preview: its panel owns the element cache, so drop the
         // placeholder entry before asking for a fresh thumbnail.

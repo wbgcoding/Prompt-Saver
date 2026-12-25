@@ -95,6 +95,35 @@ const finished = require("../finish_guard.js")();
       clock.advance(100);
       check("a replaced tile triggers one refit", state.fits === 1, "ran " + state.fits + " times");
     }
+    // A folder on the grid and the open folder get their pictures too, and nothing is refitted.
+    {
+      const { ctx, state, clock } = makeSandbox(2, 5);
+      state.rows[0].classList = { contains: (c) => c === "folder-card" };
+      state.rows[1].classList = { contains: (c) => c === "folder-member-tile" };
+      const shown = [];
+      ctx.folderMiniCard = (p) => ({ card: p.id });
+      ctx.showMemberImage = (el, p, src) => { shown.push([el === state.rows[1], p.id, src].join()); };
+      ctx.scheduleImagePaint();
+      clock.advance(100);
+      check("a folder card is rebuilt with its picture", state.rows[0].replaced?.card === "p0");
+      check("a member of the open folder gets its picture in place", shown.join(";") === "true,p1,x" && !state.rows[1].replaced, shown.join(";"));
+      check("folder pictures do not refit the grid", state.fits === 0);
+    }
+    // The preview card of a member whose picture is still loading waits for it; the others do not.
+    {
+      const folders = fs.readFileSync(path.join(__dirname, "..", "..", "ui", "gridFolders.js"), "utf8").replace(/\r\n/g, "\n");
+      const at = folders.indexOf("function folderMiniCard(p) {");
+      const make = () => ({ dataset: {}, style: { setProperty() {} }, classList: { add() {} }, appendChild() {} });
+      const ctx = vm.createContext({
+        document: { createElement: make }, imageOf: (p) => p.data || "", hasImage: (p) => !!p.has_image,
+        readableInk: () => "", inkShadow: () => "", IMG_WAIT: "imgWait",
+      });
+      vm.runInContext(folders.slice(at, folders.indexOf("\n}\n", at) + 2), ctx);
+      const waits = [{ id: "a", has_image: true }, { id: "b", has_image: true, data: "x" }, { id: "c" },
+        { id: "d", has_image: true, locked: true }, { id: "e", has_image: true, color: "#123456" }]
+        .map((p) => ctx.folderMiniCard(p).dataset.imgWait || "-").join();
+      check("only a card without its loading picture waits", waits === "a,-,-,-,-", waits);
+    }
     // Lookup by id: one paint reads each prompt id a few times, a scan per waiting element reads
     // tens of thousands. Counted, not timed, so a loaded machine cannot change the verdict.
     {

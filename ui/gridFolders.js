@@ -1,9 +1,9 @@
 // Grid folders: folder tiles, the folder popup, drag in and out.
-import { assignDrag, assignFolderArm, assignMemberDrag, assignSettings, convertFileSrc, ctxEl, drag, DRAG_THRESHOLD, errToast, flag, folderArm, gridEl, ICON_EDIT, inkShadow, invoke, memberDrag, openColorPop, prompts, readableInk, settings, t, TILE_FOLDER_ZONE } from "./core.js";
+import { assignDrag, assignFolderArm, assignMemberDrag, assignSettings, convertFileSrc, ctxEl, drag, DRAG_THRESHOLD, errToast, flag, folderArm, gridEl, ICON_EDIT, IMG_WAIT, inkShadow, invoke, memberDrag, openColorPop, prompts, readableInk, settings, t, TILE_FOLDER_ZONE } from "./core.js";
 import { confirmDialog } from "./dialog.js";
 import { activeView, layoutOf, openMiniMenu, renderGrid } from "./views.js";
 import { recordToolUsage } from "./management.js";
-import { autoPasteDouble, autoPasteNow, cellAt, endDragVisuals, fitTilesShared, imageOf, missingFiles, setHoverCell, showCopied, tileMedia, tileTypeIcon } from "./tiles.js";
+import { autoPasteDouble, autoPasteNow, cellAt, endDragVisuals, fitTilesShared, hasImage, imageOf, missingFiles, setHoverCell, showCopied, tileMedia, tileTypeIcon } from "./tiles.js";
 import { FOLDER_SVG } from "./floatShared.js";
 import { fontStack } from "./fonts.js";
 import { placePopover } from "./popover.js";
@@ -170,7 +170,7 @@ export async function takeOutOfFolder(id, cell) {
 }
 
 // One mini card of the folder preview: the member's colour or image, its name as a caption.
-function folderMiniCard(p) {
+export function folderMiniCard(p) {
   const card = document.createElement("span");
   card.className = "folder-card";
   const img = p.color ? "" : imageOf(p);
@@ -185,7 +185,10 @@ function folderMiniCard(p) {
     im.draggable = false;
     im.alt = "";
     card.appendChild(im);
-  } else card.classList.add("folder-card-plain");
+  } else {
+    card.classList.add("folder-card-plain");
+    if (!p.locked && hasImage(p)) card.dataset[IMG_WAIT] = p.id; // swapped once the picture lands
+  }
   if (!img) {
     const label = document.createElement("span");
     label.className = "folder-card-name";
@@ -299,6 +302,19 @@ function folderPopButton(icon, label, run) {
   return b;
 }
 
+// Puts the picture on a member of the open folder, at once or when it arrives later.
+export function showMemberImage(btn, p, src) {
+  delete btn.dataset[IMG_WAIT];
+  btn.classList.add("has-image");
+  btn.style.background = btn.style.borderColor = p.color || "";
+  btn.style.color = "";
+  const img = document.createElement("img");
+  img.className = "tile-img";
+  img.src = src;
+  img.draggable = false;
+  btn.prepend(img);
+}
+
 export function openTileFolderPop(f, anchor) {
   if (tileFolderPopId === f.id) { closeTileFolderPop(); return; }
   tileFolderPop.innerHTML = "";
@@ -341,17 +357,11 @@ export function openTileFolderPop(f, anchor) {
     // background, so a folder never shows less than the grid underneath. Interactive bits
     // (select checkbox, tile menu, video player) stay out: this button has its own
     // click/drag/context-menu handling.
-    const { kind, stored, showPath, showKind } = tileMedia(p);
+    const { kind, has, stored, showPath, showKind } = tileMedia(p);
     const showable = p.show_image && (stored || showKind === "image" || showKind === "gif");
-    if (showable) {
-      btn.classList.add("has-image");
-      if (p.color) { btn.style.background = p.color; btn.style.borderColor = p.color; }
-      const img = document.createElement("img");
-      img.className = "tile-img";
-      img.src = stored || convertFileSrc(showPath);
-      img.draggable = false;
-      btn.appendChild(img);
-    } else if (p.color) {
+    if (p.show_image && has && !stored) btn.dataset[IMG_WAIT] = p.id;
+    if (showable) showMemberImage(btn, p, stored || convertFileSrc(showPath));
+    else if (p.color) {
       btn.style.background = p.color;
       btn.style.borderColor = p.color;
       btn.style.color = readableInk(p.color);
