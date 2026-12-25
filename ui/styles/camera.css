@@ -469,7 +469,7 @@ select.field {
   .num-pop { border-color: CanvasText; box-shadow: none; }
   .num-pop button.sel, .num-pop button.sel.kb { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
   .num-pop button.kb { outline: 2px solid Highlight; outline-offset: -2px; }
-  .cam-status-dot { forced-color-adjust: none; }
+  .cam-status-dot, .cam-rec-dot { forced-color-adjust: none; }
   .head-toggle.active, .lib-type.active { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
   button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid Highlight !important; outline-offset: 2px; }
   select:focus-visible { border-color: Highlight; }

@@ -170,6 +170,14 @@ function check() {
   }
   for (const name of missing) problems.push(`var(${name}) is used but not defined in :root`);
 
+  // Windows contrast mode replaces backgrounds: the status dots have to opt out to stay visible.
+  const contrast = cleaned.slice(cleaned.indexOf("@media (forced-colors: active)"));
+  for (const dot of [".cam-status-dot", ".cam-rec-dot"]) {
+    const kept = [...contrast.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .some(([, sel, body]) => sel.split(",").some((s) => s.trim() === dot) && /forced-color-adjust\s*:\s*none/.test(body));
+    if (!kept) problems.push(`${dot} loses its colour in contrast mode`);
+  }
+
   return problems;
 }
 
