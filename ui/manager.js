@@ -611,6 +611,7 @@ function moveFocus(dx, dy) {
 
 // ---------------------------------------------------------------- loading
 
+// Answers whether this listing was taken over; a newer one may have overtaken it.
 async function loadList({ keepSelection = false } = {}) {
   const mine = ++epoch;
   let list;
@@ -618,9 +619,9 @@ async function loadList({ keepSelection = false } = {}) {
     list = await invoke("list_media", { kind });
   } catch (err) {
     if (mine === epoch) { files = []; renderAll(); errToast(err); }
-    return;
+    return false;
   }
-  if (mine !== epoch) return;
+  if (mine !== epoch) return false;
   files = list;
   lastListAt = Date.now();
   const names = new Set(files.map((f) => f.name));
@@ -635,6 +636,7 @@ async function loadList({ keepSelection = false } = {}) {
   preview.sync();
   probeMissing(mine);
   loadDiscarded(mine);
+  return true;
 }
 
 async function probeMissing(mine) {
@@ -803,10 +805,11 @@ async function discardNames(names) {
     }
     if (asked !== kind) return;
     for (const n of names) selected.delete(n);
-    await loadList({ keepSelection: true });
+    const fresh = await loadList({ keepSelection: true });
     if (asked !== kind) return;
-    // A name still listed was not moved (locked file): the undo must not ask for it.
-    movedNames = names.filter((n) => !byName(n));
+    // A name still listed was not moved (locked file): the undo must not ask for it. An
+    // overtaken listing says nothing about that.
+    if (fresh) movedNames = names.filter((n) => !byName(n));
   } finally {
     for (const n of names) discarding.delete(n);
   }

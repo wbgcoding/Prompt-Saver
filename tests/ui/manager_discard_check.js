@@ -48,7 +48,7 @@ function makeSandbox(invokeFn) {
     toast(msg, action) { sb.toasts.push({ msg, action }); },
     errToast() {},
     invoke: (cmd, args) => { sb.calls.push([cmd, args]); return invokeFn(cmd, args, sb); },
-    loadList: async () => { vm.runInContext('files = [{ name: "b" }];', sb); },
+    loadList: async () => { vm.runInContext('files = [{ name: "b" }];', sb); return true; },
   };
   vm.createContext(sb);
   vm.runInContext(prefix + extractBlock("async function restoreNames(names, announce) {")
@@ -197,6 +197,37 @@ const msgs = (sb) => sb.toasts.map((x) => x.msg);
     check("restore keeps its section", sb.calls.map((c) => [c[1].kind, c[1].name]), [["video", "a"], ["video", "b"]]);
     check("restore leaves the other section's list alone", listed, 0);
     check("restore across a switch reports no failure", msgs(sb).includes("mmRestoreFailed"), false);
+  }
+
+  // A newer listing overtakes the one after a delete: the undo still knows the deleted files.
+  {
+    const sb = {
+      toasts: [], calls: [], lists: [],
+      toast(msg, action) { sb.toasts.push({ msg, action }); },
+      errToast() {}, renderAll() {}, buildFilterOptions() {}, probeMissing() {}, loadDiscarded() {}, saveViewPrefs() {},
+      preview: { sync() {} },
+      invoke(cmd, args) {
+        sb.calls.push([cmd, args]);
+        if (cmd === "media_discard") return Promise.resolve([1, 24]);
+        if (cmd === "list_media") return new Promise((r) => sb.lists.push(r));
+        return Promise.resolve(true);
+      },
+    };
+    vm.createContext(sb);
+    vm.runInContext(prefix.replace("const selected", "let selected") + "let epoch = 0, lastListAt = 0, viewPrefs = {};\n"
+      + src.slice(src.indexOf("async function loadList("), src.indexOf("async function probeMissing("))
+      + extractBlock("async function restoreNames(names, announce) {") + extractBlock("async function discardNames(names) {"), sb);
+    const gone = sb.discardNames(["a"]);
+    await sleep(5);
+    const newer = sb.loadList();
+    sb.lists[0]([{ name: "b" }]);
+    await gone;
+    const undo = sb.toasts.find((x) => x.action);
+    if (undo) undo.action.onClick();
+    await sleep(5);
+    check("overtaken list: undo restores the deleted file", restoredNames(sb), ["a"]);
+    for (const r of sb.lists) r([{ name: "b" }]);
+    await newer;
   }
 
   for (const p of problems) console.log("FAIL", p);
