@@ -47,7 +47,7 @@ async function checkLibraryCloses() {
   const press = async (file, marker, call) => {
     let hidden = 0;
     const known = {
-      $: el, settingsEl: el(), libraryEl: { classList: { contains: () => false } }, hideLibrary: () => { hidden++; }, expertShownChanged: new Set(),
+      $: el, settingsEl: el(), libraryEl: { classList: { contains: () => false } }, hideLibrary: () => { hidden++; }, expertShownChanged: new Set(), EXPERT_TABS: [{ groups: [] }], expertTabIndexOf: () => 0, expertCollapsedSet: () => new Set(),
       Set, Promise, setTimeout, document: { querySelector: () => null },
     };
     const sb = new Proxy(known, { has: () => true, get: (o, k) => (k === Symbol.unscopables ? undefined : k in o ? o[k] : () => null), set: (o, k, v) => { o[k] = v; return true; } });

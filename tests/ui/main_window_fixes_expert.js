@@ -12,7 +12,7 @@ section(() => {
     const sb = run([persist, reset].join("\n"), {
       settings, invoke: async () => { if (fail) throw new Error("denied"); }, errToast: (e) => toasts.push(String(e.message || e)),
       toast() {}, t: (k) => k, offerClipInboxCleanup: async () => {}, shipsOn: () => true, applyFlags() {}, applyValues() {}, fitAllTiles() {}, refreshTiles: async () => {},
-      renderGrid: async () => {}, renderExpert() {}, TILE_DOM_FLAGS: new Set(), EXPERT_VALUES: { gap: { def: 9 } }, EXPERT_SELECTS: {}, EXPERT_DROPDOWNS: {},
+      renderGrid: async () => {}, renderExpert() {}, renderViews() {}, TILE_DOM_FLAGS: new Set(), EXPERT_VALUES: { gap: { def: 9 } }, EXPERT_SELECTS: {}, EXPERT_DROPDOWNS: {},
     });
     return { sb, toasts };
   };
@@ -156,7 +156,7 @@ section(() => {
   const attrs = {};
   const set = new Set();
   const sec = { classList: { toggle() {} }, closest: () => null, querySelector: () => ({ setAttribute: (k, v) => { attrs[k] = v; } }) };
-  const sb = run(fn, { expertCollapsedSet: () => set, settings: {}, invoke: async () => {}, renderExpert() {}, unrollBox: (el, change) => change() });
+  const sb = run(fn, { expertCollapsedSet: () => set, settings: {}, saveExpertCollapsed() {}, renderExpert() {}, unrollBox: (el, change) => change() });
   sb.toggleExpertGroup("g", sec);
   check(attrs["aria-expanded"] === "false", "folding sets aria-expanded to false");
   sb.toggleExpertGroup("g", sec);
