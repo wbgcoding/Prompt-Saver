@@ -48,7 +48,7 @@ async function main() {
   const listeners = {};
   const settings = { language: "en", ui_texts: {}, ui_values: {} };
   const els = {};
-  const closeBtn = (els["cam-close"] = fakeEl({ "data-i18n-title": "close" }));
+  const closeBtn = (els["cam-close"] = fakeEl({ "data-i18n-aria": "close" }));
   const pauseBtn = (els["cam-pause-btn"] = fakeEl({ "data-i18n-title": "recBarPause" }));
   const sandbox = {
     console, navigator: { language: "en-US", mediaDevices: { enumerateDevices: async () => [], getUserMedia: async () => { throw new Error("none"); } } },
@@ -59,7 +59,7 @@ async function main() {
       getElementById: (id) => (els[id] ||= fakeEl()),
       querySelector: () => fakeEl(),
       createElement: () => fakeEl(),
-      querySelectorAll: (sel) => (sel === "[data-i18n-title]" ? [closeBtn, pauseBtn] : []),
+      querySelectorAll: (sel) => (sel === "[data-i18n-title]" ? [pauseBtn] : sel === "[data-i18n-aria]" ? [closeBtn] : []),
       addEventListener() {},
     },
     __shared: shared, __i18n: i18n, __match: match,
