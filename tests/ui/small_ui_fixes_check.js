@@ -302,6 +302,18 @@ later(async () => {
   check(hex.value === "#aabbcc", `an invalid colour gives way to the last valid one, got ${hex.value}`);
 }
 
+// A tile with nothing to drag out ends the gesture, so its release is no click.
+{
+  let drag = { out: true };
+  let ended = 0;
+  const box = run(extractBlock(read("tiles.js"), "export function startDragOut(").replace("export ", "") + ";globalThis.go = startDragOut;", {
+    dragOutText: (p) => p.text, optFlag: () => true, assignDrag: (v) => { drag = v; }, endDragVisuals: () => { ended++; }, fileUri: String,
+  });
+  let prevented = 0;
+  box.go({ preventDefault: () => { prevented++; } }, { text: "" });
+  check(prevented === 1 && drag === null && ended === 1, "an empty drag out is cancelled and forgets the pressed tile");
+}
+
 // A section awaiting a promise that never settles would let node drain its loop and exit 0 unseen.
 let guard;
 const timedOut = new Promise((resolve) => { guard = setTimeout(() => { problems.push("an async check never finished"); resolve(); }, 3000); });

@@ -699,7 +699,13 @@ export function armDragOut(el, e, getPrompt) {
 
 export function startDragOut(e, p) {
   const text = p ? dragOutText(p) : "";
-  if (!optFlag("dragOut") || !text) { e.preventDefault(); return; }
+  if (!optFlag("dragOut") || !text) {
+    e.preventDefault();
+    // Forget the press too, or letting go anywhere would count as a click on the tile.
+    assignDrag(null);
+    endDragVisuals();
+    return;
+  }
   e.dataTransfer.effectAllowed = "copy";
   e.dataTransfer.setData("text/plain", text);
   if (p.file_path) e.dataTransfer.setData("text/uri-list", fileUri(p.file_path));
