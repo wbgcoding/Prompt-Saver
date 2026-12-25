@@ -101,6 +101,7 @@ export async function resetOneExpertValue(kind, key, after) {
     }
     applyFlags();
     await afterFlagWrite(key, enabled, failure === undefined, failure);
+    renderViews();
     if (TILE_DOM_FLAGS.has(key)) await renderGrid(true); else fitAllTiles();
   } else if (kind === "values" || kind === "selects") {
     const cfg = EXPERT_VALUES[key] || EXPERT_SELECTS[key];

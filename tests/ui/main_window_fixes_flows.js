@@ -410,7 +410,7 @@ section(() => {
       invoke: async (cmd, a) => { if (refuse && cmd === "set_ui_flag") throw refuse; },
       errToast: (e) => log.push("err:" + e), toast: (m) => log.push("toast:" + m), t: (k) => k,
       offerClipInboxCleanup: async () => { log.push("inbox"); },
-      applyFlags() {}, applyValues() {}, renderViews() {}, renderGrid: async () => {}, fitAllTiles() {}, renderExpert() {}, savePalette: async () => {},
+      applyFlags() {}, applyValues() {}, renderViews: () => log.push("views"), renderGrid: async () => {}, fitAllTiles() {}, renderExpert() {}, savePalette: async () => {},
       confirmDialog: async () => true, changedKeysInGroup: () => ({}),
     });
     return { api: sb.api, log };
@@ -419,6 +419,7 @@ section(() => {
     let r = mk();
     await r.api.resetOneExpertValue("flags", "clipWatcher", () => {});
     check(r.log.includes("inbox"), "resetting clipWatcher to off offers the inbox cleanup");
+    check(r.log.includes("views"), "resetting a switch redraws the view bar");
     r = mk("sync-backup-failed: x");
     await r.api.resetOneExpertValue("flags", "promptSync", () => {});
     check(r.log.includes("toast:syncBackupFailed") && !r.log.includes("inbox"), "a refused reset shows the row's own message");
