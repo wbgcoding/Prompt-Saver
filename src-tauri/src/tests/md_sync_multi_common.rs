@@ -29,7 +29,14 @@ impl SyncRoundHost for RigHost<'_> {
     fn on_replace(&self, _settings: &Settings, old: &Prompt, _updated: &Prompt) {
         self.0.replaced.lock().unwrap().push(old.text.clone());
     }
+    // The rig's rows live in memory only; the process-wide failure list belongs to other tests.
+    fn rows_owed(&self) -> bool {
+        false
+    }
     fn on_trashed(&self, _ids: &[String]) {}
+    fn write_due(&self, _store: &Store) {
+        self.0.dirty.store(true, Ordering::SeqCst);
+    }
     fn save(&self, _store: &Store, prompts_changed: bool, _settings_changed: bool, _trash_changed: bool) {
         // The app saves the prompts, and that save queues the folder write.
         if prompts_changed {
@@ -106,7 +113,7 @@ impl SyncInst {
     pub(super) fn activate(&self, dir: &Path) -> usize {
         self.run(|| {
             sync_switch_on_core(&self.db, dir, &RigHost(self), &|prompts, settings| {
-                sync_write_all_now_core(dir, prompts, settings, &|id| sync_live_in(&self.db, id), &|| true)
+                self.noting(|agreed| sync_write_all_now_core(dir, prompts, settings, &|id| sync_live_in(&self.db, id), &|| true, agreed))
             })
         })
     }
@@ -121,7 +128,15 @@ impl SyncInst {
             let s = self.lock();
             (s.prompts.clone(), s.settings.clone())
         };
-        self.run(|| sync_write_all_core(dir, &prompts, &settings, &|id| sync_live_in(&self.db, id), &|| true))
+        self.run(|| self.noting(|agreed| sync_write_all_core(dir, &prompts, &settings, &|id| sync_live_in(&self.db, id), &|| true, agreed)))
+    }
+
+    // As the app does after a write: what was found to agree is kept in the settings.
+    fn noting(&self, write: impl FnOnce(&SyncAgreedNote) -> usize) -> usize {
+        let agreed = std::cell::RefCell::new(Vec::new());
+        let failed = write(&|id, file, render| agreed.borrow_mut().push((id.to_string(), file, render)));
+        sync_note_agreed(&mut self.lock(), agreed.into_inner());
+        failed
     }
 
     // One poll interval: read the folder, then write if a save is pending.

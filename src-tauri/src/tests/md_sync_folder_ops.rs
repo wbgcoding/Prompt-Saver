@@ -282,66 +282,41 @@ fn a_lock_held_by_a_living_process_never_goes_stale_however_old_it_is() {
 }
 
 // A thousand entries, checked every few seconds: the round must not read the
-// whole folder every time. Prints both numbers so a regression is visible.
-// Repeats each side and keeps the smallest time: this test runs inside the
-// full suite alongside a lot of unrelated disk and ffmpeg activity, and a
-// single sample of a few dozen milliseconds was getting swamped by someone
-// else's scheduling slice often enough to fail on a clean tree. The minimum
-// of several still reflects the real cost of each approach - a regression
-// back to a full read every round would still lose every single time.
+// whole folder every time.
+#[cfg(windows)]
 #[test]
 fn a_thousand_entries_cost_metadata_and_not_a_full_read_each_round() {
-    const ROUNDS: u32 = 7;
     let dir = sync_tmp_dir("perf-1000");
-    let mut prompts = Vec::new();
-    for i in 0..1000 {
-        let mut p = sync_blank_prompt(format!("perf{i}"));
-        p.name = format!("Entry {i}");
-        p.text = format!("Line one of entry {i}\nLine two, a bit of text to make the file realistic.\n");
-        fs::write(dir.join(format!("{}.md", p.id)), prompt_to_md(&p, &SyncPlacement::default())).unwrap();
-        prompts.push(p);
+    let ids: Vec<String> = (0..1000).map(|i| format!("perf{i}")).collect();
+    let file = |id: &str| dir.join(format!("{id}.md"));
+    for id in &ids {
+        let p = sync_blank_prompt(id.clone());
+        fs::write(file(id), prompt_to_md(&p, &SyncPlacement::default())).unwrap();
     }
-    let mut seen: SyncSeenMap = HashMap::new();
-    for p in &prompts {
-        let path = dir.join(format!("{}.md", p.id));
-        seen.insert(sync_seen_key(&path), SyncSeen { stamp: sync_stamp_of(&path).unwrap(), handled: true, hash: 0 });
+    // A memory of its own: what other tests remember does not reach this one.
+    SYNC_STATE_TEST.with(|c| c.set(Some(Box::leak(Box::new(SyncState::default())))));
+    for id in &ids {
+        let path = file(id);
+        let seen = SyncSeen { stamp: sync_stamp_of(&path).unwrap(), handled: true, hash: 0 };
+        sync_seen_lock().insert(sync_seen_key(&path), seen);
     }
-    let mut full_best = Duration::MAX;
-    let mut stamped_best = Duration::MAX;
-    let (mut read, mut skipped) = (0usize, 0usize);
-    for _ in 0..ROUNDS {
-        // What the round used to cost: every file read and compared, every time.
-        let t0 = std::time::Instant::now();
-        read = 0;
-        for p in &prompts {
-            let path = dir.join(format!("{}.md", p.id));
-            if let Some(c) = read_text_capped(&path, MAX_SYNC_MD_BYTES) {
-                if c != prompt_to_md(p, &SyncPlacement::default()) {
-                    panic!("written and re-read content must match");
-                }
-                read += 1;
-            }
-        }
-        full_best = full_best.min(t0.elapsed());
-        // What it costs now once everything has settled: one stat per file.
-        let t1 = std::time::Instant::now();
-        skipped = 0;
-        for entry in fs::read_dir(&dir).unwrap().flatten() {
-            let path = entry.path();
-            let Some(stamp) = sync_stamp_of(&path) else { continue };
-            if sync_scan_decision(seen.get(&sync_seen_key(&path)).copied(), stamp) == SyncScan::Skip {
-                skipped += 1;
-            }
-        }
-        stamped_best = stamped_best.min(t1.elapsed());
-    }
-    println!(
-        "sync round over {read} entries: full read {full_best:?} (best of {ROUNDS}), \
-             unchanged-check {stamped_best:?} (best of {ROUNDS}), skipped {skipped}"
+    // Another program holds every file so that nobody can read it, date and size stay visible.
+    let held: Vec<fs::File> = ids.iter().map(|id| hold_unreadable(&file(id))).collect();
+    assert!(fs::read(file("perf0")).is_err(), "the hold must refuse a read");
+    // The round reads exactly the files the scan hands it.
+    let (to_read, files, _) = sync_scan_folder(&dir).unwrap();
+    assert_eq!(files, 1000);
+    assert!(to_read.is_empty(), "an unchanged folder is skipped file by file, not re-read");
+    assert!(
+        ids.iter().all(|id| sync_seen_lock().get(&sync_seen_key(&file(id))).is_some_and(|s| s.handled && s.hash == 0)),
+        "a skipped file keeps its record"
     );
-    assert_eq!(read, 1000);
-    assert_eq!(skipped, 1000, "an unchanged folder is skipped file by file, not re-read");
-    assert!(stamped_best < full_best, "the settled round must be the cheaper one: {stamped_best:?} vs {full_best:?}");
+    // A file that is due does show up in that list.
+    sync_seen_lock().get_mut(&sync_seen_key(&file("perf7"))).unwrap().handled = false;
+    let (to_read, _, _) = sync_scan_folder(&dir).unwrap();
+    assert_eq!(to_read.iter().map(|f| f.stem.as_str()).collect::<Vec<_>>(), ["perf7"]);
+    SYNC_STATE_TEST.with(|c| c.set(None));
+    drop(held);
     let _ = fs::remove_dir_all(&dir);
 }
 

@@ -118,6 +118,10 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Screenshot editor**: undoing every annotation puts the clean picture back on the clipboard, the dashed frame disappears with its text, and a plain click on the crop box keeps the zoom.
 - **Recording and screenshot manager**: the click that brings the window back is no longer lost, a second Delete in the large view cannot keep the file from being removed, and "Delete forever" stays with the section you asked in.
 - **Grid**: the keyboard focus stays when a picture arrives or a toolbar menu entry is switched, the favorite star on a tile follows at once, and Escape cancels dragging a prompt out of a folder.
+- **Folder sync**: moved tiles, views and folders stay where you put them after a restart.
+- **Folder sync**: a change that had not reached the folder yet is no longer replaced by the older file, for example after a restart, after switching the sync off and on again, or when a file's date alone changes.
+- **Folder sync** keeps a copy before it replaces a damaged prompt file, or a text in the app that the folder never had, also with history switched off.
+- **Folder sync** no longer overwrites newer files with older text after only the prompts or only the settings were restored or imported from a backup.
 
 <!-- release-notes:end -->
 

@@ -42,7 +42,10 @@ pub(crate) fn sync_write_all_now(app: &AppHandle, prompts: &[Prompt], settings: 
     sync_write_all_with(app, prompts, settings, sync_write_all_now_core)
 }
 
-type SyncWriteCore = fn(&Path, &[Prompt], &Settings, &dyn Fn(&str) -> bool, &dyn Fn() -> bool) -> usize;
+// Told (id, file byte hash, render hash) for every file that holds what the library renders.
+pub(crate) type SyncAgreedNote<'a> = dyn Fn(&str, u64, u64) + 'a;
+
+type SyncWriteCore = fn(&Path, &[Prompt], &Settings, &dyn Fn(&str) -> bool, &dyn Fn() -> bool, &SyncAgreedNote) -> usize;
 
 fn sync_write_all_with(
     app: &AppHandle,
@@ -85,7 +88,16 @@ fn sync_write_all_with(
         Some(state) => sync_target_current_in(&state, &dir, |s| sync_dir_path(app, s)),
         None => true,
     };
-    core(&dir, prompts, settings, &live, &current)
+    let agreed = std::cell::RefCell::new(Vec::new());
+    let failed = core(&dir, prompts, settings, &live, &current, &|id, file, render| {
+        agreed.borrow_mut().push((id.to_string(), file, render))
+    });
+    if let Some(state) = app.try_state::<Db>() {
+        if !persist_pending_prompt_data() && sync_note_agreed(&mut lock(&state), agreed.into_inner()) {
+            save_settings_soon();
+        }
+    }
+    failed
 }
 
 // Records which prompts sit in a pill folder right now (and forgets prompts that are gone).
@@ -129,12 +141,13 @@ pub(crate) fn sync_write_all_core(
     settings: &Settings,
     is_live: &dyn Fn(&str) -> bool,
     current: &dyn Fn() -> bool,
+    agreed: &SyncAgreedNote,
 ) -> usize {
     // Counted as a failed write, so the queue tries again after a poll interval.
     if sync_state().booting.load(Ordering::SeqCst) {
         return 1;
     }
-    sync_write_all_now_core(dir, prompts, settings, is_live, current)
+    sync_write_all_now_core(dir, prompts, settings, is_live, current, agreed)
 }
 
 pub(crate) fn sync_write_all_now_core(
@@ -143,12 +156,13 @@ pub(crate) fn sync_write_all_now_core(
     settings: &Settings,
     is_live: &dyn Fn(&str) -> bool,
     current: &dyn Fn() -> bool,
+    agreed: &SyncAgreedNote,
 ) -> usize {
     let _run = sync_run_lock();
     if !current() {
         return 0; // the folder was switched or the feature turned off while this waited
     }
-    sync_write_dir_checked(dir, prompts, settings, is_live)
+    sync_write_dir_noting(dir, prompts, settings, is_live, agreed)
 }
 
 // A library entry that still owns its file. A confidential one does not: its
@@ -181,6 +195,16 @@ pub(crate) fn read_sync_file_capped(path: &Path) -> std::io::Result<Vec<u8>> {
 // `is_live` is asked right before a file would be swept: true means the library holds
 // that id now, so the file is not an orphan after all.
 pub(crate) fn sync_write_dir_checked(dir: &Path, prompts: &[Prompt], settings: &Settings, is_live: &dyn Fn(&str) -> bool) -> usize {
+    sync_write_dir_noting(dir, prompts, settings, is_live, &|_, _, _| {})
+}
+
+fn sync_write_dir_noting(
+    dir: &Path,
+    prompts: &[Prompt],
+    settings: &Settings,
+    is_live: &dyn Fn(&str) -> bool,
+    agreed: &SyncAgreedNote,
+) -> usize {
     let dir = dir.to_path_buf();
     if let Err(e) = fs::create_dir_all(&dir) {
         append_crash_log(&format!("prompt-sync: the sync folder could not be created: {e}"));
@@ -191,7 +215,7 @@ pub(crate) fn sync_write_dir_checked(dir: &Path, prompts: &[Prompt], settings: &
     // SYNC_FULL_STAT_SECS the files are stat-ed one by one anyway (see SYNC_FULL_STAT_SECS).
     let listing = SyncListing::read(&dir);
     let full = sync_full_stat_due("write", &dir);
-    sync_write_dir_listed(&dir, prompts, settings, is_live, listing.as_ref(), full)
+    sync_write_dir_listed(&dir, prompts, settings, is_live, listing.as_ref(), full, agreed)
 }
 
 // A file's stamp for the "is it already current" question: its own stat on a full round or
@@ -217,6 +241,7 @@ pub(crate) fn sync_write_dir_listed(
     is_live: &dyn Fn(&str) -> bool,
     listing: Option<&SyncListing>,
     full: bool,
+    agreed: &SyncAgreedNote,
 ) -> usize {
     let dir = dir.to_path_buf();
     let mut failed = 0usize;
@@ -232,6 +257,7 @@ pub(crate) fn sync_write_dir_listed(
         let hash = sync_content_hash(&content);
         if sync_file_known_current_at(&path, hash, sync_write_stamp(&path, &filename, listing, full)) {
             sync_synced_note(&path, hash);
+            agreed(&p.id, sync_hash(content.as_bytes()), hash);
             sync_known_note(&path);
             wanted.insert(filename);
             continue; // unchanged since it was last written: no read, no compare
@@ -272,6 +298,7 @@ pub(crate) fn sync_write_dir_listed(
         if on_disk == content.as_bytes() {
             sync_file_note_current(&path, hash);
             sync_synced_note(&path, hash);
+            agreed(&p.id, sync_hash(content.as_bytes()), hash);
         } else if sync_synced_is(&path, hash) && sync_disk_is_one_of_ours(&on_disk) {
             // This library has not changed since the file and it agreed; the file did, so it holds
             // another instance's newer version that the poll has not imported yet. Writing the old
@@ -281,8 +308,10 @@ pub(crate) fn sync_write_dir_listed(
             // too. The app's version wins the file, and the replaced one is kept beside it. The copy's
             // name carries a dot, so it is neither a valid prompt id (the poll skips it) nor something
             // the orphan sweep may touch.
-            if sync_edit_unsaved(&path, &on_disk, p, &placement) {
-                if let Some(copy) = sync_write_conflict_copy(&dir, &p.id, "", &on_disk) {
+            // A file that is not ours (a broken header) is never imported, so it is kept too.
+            let foreign = !on_disk.is_empty() && !sync_disk_is_one_of_ours(&on_disk);
+            if foreign || sync_edit_unsaved(&path, &on_disk, p, &placement) {
+                if let Some(copy) = sync_keep_conflict_copy(&dir, &p.id, &on_disk) {
                     append_crash_log(&format!(
                         "prompt-sync: {filename} was edited outside the app and in the app at the same time; the outside version was kept as {}",
                         copy.file_name().unwrap_or_default().to_string_lossy()
@@ -345,6 +374,7 @@ pub(crate) fn sync_write_dir_listed(
                 sync_seen_record_own_write_of(&path, sync_hash(content.as_bytes()));
                 sync_file_note_current(&path, hash);
                 sync_synced_note(&path, hash);
+                agreed(&p.id, sync_hash(content.as_bytes()), hash);
             } else {
                 failed += 1;
                 append_crash_log(&format!("prompt-sync: writing {filename} failed"));
@@ -450,7 +480,7 @@ fn sync_slim_prompt(p: &Prompt) -> Prompt {
 
 // A file holding a prompt of this feature (our header), whatever its text says. Anything else
 // in a prompt's file name (cut off, empty, another program's text) is not somebody's newer
-// version and is repaired by the next write.
+// version and is repaired by the next write, which keeps a copy of whatever it held.
 fn sync_disk_is_one_of_ours(bytes: &[u8]) -> bool {
     sync_decode_text(bytes.to_vec())
         .and_then(|c| parse_frontmatter(&c))

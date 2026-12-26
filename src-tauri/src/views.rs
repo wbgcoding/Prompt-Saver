@@ -2,6 +2,16 @@ use super::*;
 
 // ---------- Grid / layout commands (per active view) ----------
 
+// A change of view, cell or folder is part of the prompt files. Saved without writing them, the
+// next start reads the old place back from the folder.
+pub(crate) fn save_placement(app: &AppHandle, store: &Store) -> bool {
+    let saved = save_settings(app, &store.settings);
+    if saved {
+        spawn_sync_write_all(app, store);
+    }
+    saved
+}
+
 // Replace the placement map of the active view's current grid size.
 // Async: fires on every drag/hide; keep the settings write off the UI thread.
 #[tauri::command]
@@ -13,7 +23,7 @@ pub(crate) async fn set_layout(app: AppHandle, state: State<'_, Db>, layout: Has
     let key = grid_key(view.cols, view.rows);
     seat_layout_ids_as_members(view, &layout, &known);
     view.layouts.insert(key, layout);
-    save_settings(&app, &store.settings);
+    save_placement(&app, &store);
     Ok(())
 }
 
@@ -157,7 +167,7 @@ pub(crate) fn set_view_grid(app: AppHandle, state: State<Db>, id: String, cols: 
     view.cols = cols;
     view.rows = rows;
     rebuild_view_layout(view, &folder_cells, &folder_members);
-    save_settings(&app, &store.settings);
+    save_placement(&app, &store);
     webview_settings(&store.settings)
 }
 
@@ -572,12 +582,9 @@ pub(crate) fn rename_view(app: AppHandle, state: State<Db>, id: String, name: St
             view.name = trimmed.to_string();
         }
     }
-    // A refused save (read-only, locked) must not reach the other machines through the sync folder.
-    if save_settings(&app, &store.settings) {
-        // The view's name is part of every file in it: write them now, or the other machines only
-        // see the new name once some prompt in the view is next saved.
-        spawn_sync_write_all(&app, &store);
-    }
+    // The view's name is part of every file in it. A refused save (read-only, locked) writes
+    // nothing, so it does not reach the other machines through the sync folder.
+    save_placement(&app, &store);
     webview_settings(&store.settings)
 }
 
@@ -613,7 +620,7 @@ pub(crate) fn reorder_views_by_id(mut views: Vec<View>, order: &[String]) -> Vec
 pub(crate) fn reorder_views(app: AppHandle, state: State<Db>, order: Vec<String>) -> Settings {
     let mut store = lock(&state);
     store.settings.views = reorder_views_by_id(std::mem::take(&mut store.settings.views), &order);
-    save_settings(&app, &store.settings);
+    save_placement(&app, &store);
     webview_settings(&store.settings)
 }
 
@@ -711,7 +718,7 @@ pub(crate) fn delete_view(app: AppHandle, state: State<Db>, id: String) -> Resul
     let mut store = lock(&state);
     let prompt_ids: Vec<String> = store.prompts.iter().map(|p| p.id.clone()).collect();
     remove_view_from_settings(&mut store.settings, &id, &prompt_ids)?;
-    save_settings(&app, &store.settings);
+    save_placement(&app, &store);
     Ok(webview_settings(&store.settings))
 }
 
@@ -794,7 +801,7 @@ pub(crate) fn save_tile_folder(
     let mut store = lock(&state);
     let ids: Vec<String> = store.prompts.iter().map(|p| p.id.clone()).collect();
     apply_tile_folder_save(&mut store.settings, &ids, &id, name, color, view_id, cell, members)?;
-    save_settings(&app, &store.settings);
+    save_placement(&app, &store);
     Ok(webview_settings(&store.settings))
 }
 
@@ -987,7 +994,7 @@ pub(crate) fn take_out_of_tile_folder(
     let ids: Vec<String> = store.prompts.iter().map(|p| p.id.clone()).collect();
     let view_ids: Vec<String> = store.settings.views.iter().map(|v| v.id.clone()).collect();
     normalize_tile_folders(&mut store.settings.tile_folders, &ids, &view_ids);
-    save_settings(&app, &store.settings);
+    save_placement(&app, &store);
     Ok(webview_settings(&store.settings))
 }
 
@@ -1054,6 +1061,6 @@ pub(crate) fn delete_tile_folder(app: AppHandle, state: State<Db>, id: String) -
             seat_dissolved_members(view, &folder.members, &other_folder_cells);
         }
     }
-    save_settings(&app, &store.settings);
+    save_placement(&app, &store);
     webview_settings(&store.settings)
 }

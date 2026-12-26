@@ -261,7 +261,7 @@ pub(crate) async fn toggle_floating(app: AppHandle, state: State<'_, Db>, id: St
             }
             let ids: Vec<String> = store.prompts.iter().map(|p| p.id.clone()).collect();
             normalize_float_folders(&mut store.settings.float_folders, &ids);
-            save_settings(&app, &store.settings);
+            save_placement(&app, &store);
         }
         close_floating_window(&app, &id);
         sync_float_windows(&app); // a folder left with one member dissolves

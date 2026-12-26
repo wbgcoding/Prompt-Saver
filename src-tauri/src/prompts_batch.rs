@@ -280,6 +280,7 @@ pub(crate) async fn batch_prompts(
             // a grid cell for good; a removal of a stale id is harmless and stays as asked.
             let view_ids = if action == "addView" { known_prompt_ids(&store.prompts, &ids) } else { ids.clone() };
             apply_view_batch_action(&mut store.settings, &action, &view_ids, &vid, "", |s| save_settings(&app, s))?;
+            spawn_sync_write_all(&app, &store);
         }
         // Both layouts change in the same in-memory settings before the single save, so a failure
         // or crash is seen only before or after the whole move, never midway.
@@ -288,6 +289,7 @@ pub(crate) async fn batch_prompts(
             let from_id = from_view_id.unwrap_or_default();
             let view_ids = known_prompt_ids(&store.prompts, &ids);
             apply_view_batch_action(&mut store.settings, &action, &view_ids, &to_id, &from_id, |s| save_settings(&app, s))?;
+            spawn_sync_write_all(&app, &store);
         }
         // Adding a tag a prompt already carries, or removing one it never had, just leaves that
         // prompt untouched. Casing follows the library's existing tag (canonical_tags), like the

@@ -1,0 +1,274 @@
+use super::*;
+use super::backup_import_common::*;
+use super::md_sync_multi_common::*;
+use super::prompts_voice_common::PICK_HISTORY_LOCK;
+
+// The settings write lands, the prompt write does not: what a crash or a failing disk leaves.
+struct LostPromptSave<'a> {
+    disk: &'a Mutex<Settings>,
+}
+
+impl SyncRoundHost for LostPromptSave<'_> {
+    fn on_replace(&self, _settings: &Settings, _old: &Prompt, _updated: &Prompt) {}
+    fn save(&self, store: &Store, _prompts_changed: bool, settings_changed: bool, _trash_changed: bool) {
+        if settings_changed {
+            *self.disk.lock().unwrap() = store.settings.clone();
+        }
+    }
+    fn rows_owed(&self) -> bool {
+        true
+    }
+    fn on_trashed(&self, _ids: &[String]) {}
+    fn write_due(&self, _store: &Store) {}
+    fn notify(&self, _refresh: StoreSyncRefresh<'_>) {}
+}
+
+#[test]
+fn an_imported_text_whose_save_was_lost_is_not_overwritten_by_the_old_one() {
+    let mut rig = Rig::new();
+    let id = rig.a.add("Shared", "start");
+    rig.settle();
+    rig.b.edit(&id, |p| p.text = "from B".into());
+    rig.b.step(&rig.dir);
+    let disk = Mutex::new(rig.a.lock().settings.clone());
+    let saved_rows = rig.a.lock().prompts.clone();
+    for _ in 0..2 {
+        rig.tick(30);
+        rig.a.run(|| sync_poll_core(&rig.a.db, &rig.dir, &LostPromptSave { disk: &disk }));
+    }
+    assert_eq!(rig.a.get(&id).unwrap().text, "from B");
+    // Closed and opened again: the rows are the old ones, the settings are what landed.
+    {
+        let mut s = rig.a.lock();
+        s.prompts = saved_rows;
+        s.settings = disk.lock().unwrap().clone();
+    }
+    rig.a.restart();
+    rig.a.start(&rig.dir);
+    rig.settle();
+    assert_eq!(rig.a.get(&id).unwrap().text, "from B", "the old row won over the file");
+    assert_eq!(rig.b.get(&id).unwrap().text, "from B");
+    assert!(std::fs::read_to_string(leftover_of(&rig, &id)).unwrap().contains("from B"));
+}
+
+// ---- a file with a broken header ----
+
+#[test]
+fn a_file_with_a_broken_header_is_kept_before_the_next_write() {
+    let rig = Rig::new();
+    let id = rig.a.add("Shared", "start");
+    rig.settle();
+    let path = leftover_of(&rig, &id);
+    let broken = fs::read_to_string(&path).unwrap().replacen("---\n", "", 1).replace("start", "typed outside");
+    fs::write(&path, &broken).unwrap();
+    rig.settle();
+    let agreed = rig.a.lock().settings.sync_agreed.get(&id).copied();
+    assert!(agreed.is_none_or(|(file, _)| file != sync_hash(broken.as_bytes())), "a refused file counted as agreed");
+    rig.a.settings(|s| {
+        let v = &mut s.views[0];
+        let key = grid_key(v.cols, v.rows);
+        v.layouts.entry(key).or_default().insert(id.clone(), [2, 1]);
+    });
+    rig.a.flush(&rig.dir);
+    let holding = rig
+        .conflict_copies()
+        .iter()
+        .filter(|n| fs::read_to_string(rig.dir.join(n)).unwrap().contains("typed outside"))
+        .count();
+    assert_eq!(holding, 1, "the outside text is not in exactly one copy");
+}
+
+// ---- both sides changed: the text the file replaces ----
+
+fn copy_texts(rig: &Rig) -> String {
+    rig.conflict_copies().iter().filter_map(|n| fs::read_to_string(rig.dir.join(n)).ok()).collect()
+}
+
+// A and B both hold "start"; then A changes its prompt without writing and B writes its own change.
+fn both_edited() -> (Rig, String) {
+    let rig = Rig::new();
+    rig.a.settings(|s| {
+        s.ui_flags.insert("promptHistory".into(), false);
+    });
+    let id = rig.a.add("Shared", "start");
+    rig.settle();
+    rig.a.edit(&id, |p| {
+        p.text = "from A".into();
+        p.notes = "note of A".into();
+    });
+    rig.b.edit(&id, |p| p.text = "from B".into());
+    rig.b.step(&rig.dir);
+    (rig, id)
+}
+
+#[test]
+fn the_text_a_newer_file_replaces_is_kept_without_history() {
+    let (rig, id) = both_edited();
+    for _ in 0..2 {
+        rig.tick(30);
+        rig.a.poll(&rig.dir);
+    }
+    assert_eq!(rig.a.get(&id).unwrap().text, "from B");
+    let copies = copy_texts(&rig);
+    assert!(copies.contains("from A") && copies.contains("note of A"), "the replaced text is gone: {copies}");
+    rig.settle();
+    assert_eq!(rig.b.get(&id).unwrap().text, "from B");
+    assert_eq!(rig.conflict_copies().len(), 1);
+}
+
+#[test]
+fn a_file_changed_on_one_side_only_leaves_no_copy() {
+    let rig = Rig::new();
+    let id = rig.a.add("Shared", "start");
+    rig.settle();
+    rig.b.edit(&id, |p| p.text = "from B".into());
+    rig.settle();
+    assert_eq!(rig.a.get(&id).unwrap().text, "from B");
+    rig.a.edit(&id, |p| p.text = "from A".into());
+    rig.settle();
+    assert_eq!(rig.b.get(&id).unwrap().text, "from A");
+    assert!(rig.conflict_copies().is_empty(), "{:?}", rig.conflict_copies());
+}
+
+#[test]
+fn a_file_is_not_imported_while_the_replaced_text_cannot_be_kept() {
+    let (rig, id) = both_edited();
+    rig.tick(30);
+    rig.a.poll(&rig.dir);
+    rig.tick(30);
+    block_conflict_copies(&rig, &id);
+    rig.a.poll(&rig.dir);
+    assert_eq!(rig.a.get(&id).unwrap().text, "from A", "replaced with no copy of it anywhere");
+    rig.tick(60);
+    rig.a.poll(&rig.dir);
+    assert_eq!(rig.a.get(&id).unwrap().text, "from B", "the import is not tried again");
+    assert!(copy_texts(&rig).contains("from A"));
+}
+
+// The user saves an edit after the files were read and before they are applied.
+struct EditMidRound<'a> {
+    inst: &'a SyncInst,
+    id: &'a str,
+}
+
+impl SyncRoundHost for EditMidRound<'_> {
+    fn before_apply(&self) {
+        self.inst.edit(self.id, |p| p.text = "typed meanwhile".into());
+    }
+    fn on_replace(&self, _settings: &Settings, _old: &Prompt, _updated: &Prompt) {}
+    fn save(&self, _store: &Store, _prompts_changed: bool, _settings_changed: bool, _trash_changed: bool) {}
+    fn rows_owed(&self) -> bool {
+        false
+    }
+    fn on_trashed(&self, _ids: &[String]) {}
+    fn write_due(&self, _store: &Store) {}
+    fn notify(&self, _refresh: StoreSyncRefresh<'_>) {}
+}
+
+#[test]
+fn an_edit_saved_while_the_files_were_read_is_not_replaced_unseen() {
+    let rig = Rig::new();
+    let id = rig.a.add("Shared", "start");
+    rig.settle();
+    rig.b.edit(&id, |p| p.text = "from B".into());
+    rig.b.step(&rig.dir);
+    rig.tick(30);
+    rig.a.poll(&rig.dir);
+    rig.tick(30);
+    let host = EditMidRound { inst: &rig.a, id: &id };
+    rig.a.run(|| sync_poll_core(&rig.a.db, &rig.dir, &host));
+    assert_eq!(rig.a.get(&id).unwrap().text, "typed meanwhile");
+    rig.tick(30);
+    rig.a.poll(&rig.dir);
+    assert_eq!(rig.a.get(&id).unwrap().text, "from B");
+    assert!(copy_texts(&rig).contains("typed meanwhile"));
+}
+
+#[test]
+fn a_newly_imported_file_counts_as_agreed() {
+    let rig = Rig::new();
+    let id = rig.b.add("New", "over there");
+    rig.b.step(&rig.dir);
+    for _ in 0..2 {
+        rig.tick(30);
+        rig.a.poll(&rig.dir);
+    }
+    assert!(rig.a.get(&id).is_some());
+    assert!(rig.a.lock().settings.sync_agreed.contains_key(&id));
+}
+
+// ---- restored and imported rows against the local agreements ----
+
+fn switch_sync(inst: &SyncInst, on: bool) {
+    inst.settings(|s| {
+        s.ui_flags.insert("promptSync".into(), on);
+    });
+}
+
+#[test]
+fn older_prompts_imported_alone_do_not_overwrite_the_folder() {
+    let mut rig = Rig::new();
+    let id = rig.a.add("Shared", "old");
+    rig.settle();
+    let older = rig.a.lock().prompts.clone();
+    rig.a.edit(&id, |p| p.text = "newer".into());
+    rig.settle();
+    switch_sync(&rig.a, false);
+    apply_import(&mut rig.a.lock(), Backup { prompts: older, settings: Settings::default() }, true, false, &[]);
+    rig.a.restart();
+    switch_sync(&rig.a, true);
+    rig.a.activate(&rig.dir);
+    assert_eq!(rig.a.get(&id).unwrap().text, "newer", "the old row won over the folder");
+    assert!(fs::read_to_string(leftover_of(&rig, &id)).unwrap().contains("newer"));
+}
+
+#[test]
+fn settings_imported_alone_keep_the_local_agreements() {
+    let _pick = PICK_HISTORY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut rig = Rig::new();
+    let id = rig.a.add("Shared", "start");
+    rig.settle();
+    switch_sync(&rig.a, false);
+    rig.b.edit(&id, |p| p.text = "from B".into());
+    rig.b.step(&rig.dir);
+    let theirs = rig.b.lock().settings.clone();
+    apply_import(&mut rig.a.lock(), Backup { prompts: vec![], settings: theirs }, false, true, &[]);
+    rig.a.restart();
+    switch_sync(&rig.a, true);
+    rig.a.activate(&rig.dir);
+    assert!(fs::read_to_string(leftover_of(&rig, &id)).unwrap().contains("from B"), "the old row overwrote the folder");
+    assert_eq!(rig.a.get(&id).unwrap().text, "from B");
+}
+
+// A live database and a snapshot, each with its own settings row, restored in one scope.
+fn restored_agreements(scope: &str, live: Option<HashMap<String, (u64, u64)>>) -> HashMap<String, (u64, u64)> {
+    let tag = format!("agreed-{scope}-{}", live.is_some());
+    let mut snapshot = Settings::default();
+    snapshot.sync_agreed = HashMap::from([("x".to_string(), (2, 2))]);
+    let local = live.map(|agreed| {
+        let mut s = Settings::default();
+        s.sync_agreed = agreed;
+        s
+    });
+    let (target, staged) = consent_restore_pair(&tag, local.as_ref().unwrap_or(&Settings::default()), Some(&snapshot));
+    if local.is_none() {
+        drop(full_schema_db(&target, "target"));
+    }
+    restore_selective(&target, &staged, scope).unwrap();
+    let after = read_settings_row(&Connection::open(&target).unwrap(), "main").unwrap();
+    let _ = fs::remove_file(&target);
+    let _ = fs::remove_file(&staged);
+    after.sync_agreed
+}
+
+#[test]
+fn a_prompt_restore_with_sync_off_forgets_the_agreements() {
+    assert!(restored_agreements("data", Some(HashMap::from([("x".to_string(), (1, 1))]))).is_empty());
+}
+
+#[test]
+fn a_settings_restore_keeps_the_local_agreements() {
+    let local = HashMap::from([("x".to_string(), (1, 1))]);
+    assert_eq!(restored_agreements("settings", Some(local.clone())), local);
+    assert!(restored_agreements("settings", None).is_empty(), "a foreign map meets a machine without one");
+}

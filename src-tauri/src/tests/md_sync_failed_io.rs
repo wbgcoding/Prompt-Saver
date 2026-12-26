@@ -94,7 +94,7 @@ fn multi_switching_on_writes_even_while_the_first_read_still_holds_writes_back()
     assert!(rig.dir.join(format!("{id}.md")).exists());
     let prompts = rig.a.lock().prompts.clone();
     let settings = rig.a.lock().settings.clone();
-    let queued = rig.a.run(|| sync_write_all_core(&rig.dir, &prompts, &settings, &|_| true, &|| true));
+    let queued = rig.a.run(|| sync_write_all_core(&rig.dir, &prompts, &settings, &|_| true, &|| true, &|_, _, _| {}));
     assert_eq!(queued, 1, "the background writer must still wait for the first read");
 }
 
@@ -133,10 +133,10 @@ fn multi_a_queued_write_leaves_a_folder_that_was_switched_away_from() {
     let prompts = rig.a.lock().prompts.clone();
     let settings = rig.a.lock().settings.clone();
     let gone = sync_tmp_dir("multi-switched-away");
-    let written = rig.a.run(|| sync_write_all_now_core(&gone, &prompts, &settings, &|_| true, &|| false));
+    let written = rig.a.run(|| sync_write_all_now_core(&gone, &prompts, &settings, &|_| true, &|| false, &|_, _, _| {}));
     assert_eq!(written, 0);
     assert!(!gone.join(format!("{id}.md")).exists(), "a write for the old folder landed after the switch");
-    let again = rig.a.run(|| sync_write_all_now_core(&gone, &prompts, &settings, &|_| true, &|| true));
+    let again = rig.a.run(|| sync_write_all_now_core(&gone, &prompts, &settings, &|_| true, &|| true, &|_, _, _| {}));
     assert_eq!(again, 0);
     assert!(gone.join(format!("{id}.md")).exists(), "the current folder was not written");
     let _ = fs::remove_dir_all(&gone);
@@ -218,4 +218,44 @@ fn a_synced_file_past_the_size_cap_is_left_untouched_and_counted_failed() {
     assert_eq!(failed, 1, "an unreadable-size file is counted for a retry");
     assert_eq!(fs::metadata(&path).unwrap().len(), big.len() as u64, "the file must not be replaced");
     let _ = fs::remove_dir_all(&dir);
+}
+
+// Sets the modification time of a read-only file, as a cloud client does when it only
+// touches a file: the attribute goes for the moment of the change.
+fn touch_read_only(path: &Path, secs: u64) {
+    let set = |readonly: bool| {
+        let mut perms = fs::metadata(path).unwrap().permissions();
+        perms.set_readonly(readonly);
+        fs::set_permissions(path, perms).unwrap();
+    };
+    set(false);
+    age_file(path, secs);
+    set(true);
+}
+
+#[cfg(windows)]
+#[test]
+fn multi_a_touched_file_is_not_imported_over_an_edit_still_to_be_written() {
+    let rig = Rig::new();
+    let id = rig.a.add("Shared", "start");
+    rig.settle();
+    let path = rig.dir.join(format!("{id}.md"));
+    let mut perms = fs::metadata(&path).unwrap().permissions();
+    perms.set_readonly(true);
+    fs::set_permissions(&path, perms.clone()).unwrap();
+    rig.a.edit(&id, |p| p.text = "edited in the app".into());
+    assert!(rig.a.flush(&rig.dir) > 0, "a read-only file cannot be replaced");
+    rig.a.dirty.store(false, Ordering::SeqCst); // the retries are used up
+    touch_read_only(&path, 60);
+    for _ in 0..2 {
+        rig.tick(3);
+        rig.a.step(&rig.dir);
+    }
+    assert_eq!(rig.a.get(&id).unwrap().text, "edited in the app", "the touched file replaced the newer edit");
+    #[allow(clippy::permissions_set_readonly_false)]
+    perms.set_readonly(false);
+    fs::set_permissions(&path, perms).unwrap();
+    rig.settle();
+    assert!(fs::read_to_string(&path).unwrap().contains("edited in the app"), "the edit is no longer due");
+    rig.assert_converged();
 }

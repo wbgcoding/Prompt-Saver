@@ -20,8 +20,12 @@ pub(crate) fn sync_poll_release() {
 // library prompt is noted as known and its stamp recorded. One matching what this machine
 // would write is handled; one that differs (edited while the app was closed, or by another
 // machine) stays unhandled, so a save landing before the poll imported it keeps a copy
-// instead of overwriting it.
-pub(crate) fn sync_seed_seen(dir: &Path, prompts: &[Prompt], settings: &Settings) {
+// instead of overwriting it. One that still holds the last agreed version of a prompt that has
+// changed since is handled too: the library is ahead. Returns whether such a write is due, and
+// what was found to agree.
+pub(crate) fn sync_seed_seen(dir: &Path, prompts: &[Prompt], settings: &Settings) -> (bool, Vec<(String, u64, u64)>) {
+    let mut ahead = false;
+    let mut agreed = Vec::new();
     for p in prompts.iter().filter(|p| sync_eligible(p)) {
         let path = dir.join(format!("{}.md", p.id));
         if !path.is_file() {
@@ -38,11 +42,17 @@ pub(crate) fn sync_seed_seen(dir: &Path, prompts: &[Prompt], settings: &Settings
         let handled = bytes
             .and_then(sync_decode_text)
             .is_some_and(|c| sync_md_matches(p, &sync_placement_for(p, settings), &c));
-        // A file that differs stays unhandled with no hash, so it counts as changed.
-        let hash = if handled { hash } else { 0 };
+        // A restored library differs because it is old, not because it was edited since.
+        let behind = !handled && !settings.sync_restore_owed && sync_library_ahead(settings, p, hash);
+        ahead |= behind;
         if handled {
-            sync_synced_note(&path, sync_render_hash(p, settings));
+            let render = sync_render_hash(p, settings);
+            sync_synced_note(&path, render);
+            agreed.push((p.id.clone(), hash, render));
         }
+        // A file that differs stays unhandled with no hash, so it counts as changed.
+        let handled = handled || behind;
+        let hash = if handled { hash } else { 0 };
         sync_seen_lock().entry(key).or_insert(SyncSeen { stamp, handled, hash });
     }
     // A prompt made confidential while sync was off (or while its sweep was postponed) left a
@@ -59,6 +69,7 @@ pub(crate) fn sync_seed_seen(dir: &Path, prompts: &[Prompt], settings: &Settings
             log_err("md_sync_activate remove file path", fs::remove_file(&path));
         }
     }
+    (ahead, agreed)
 }
 
 // A delete whose marker never reached the folder (the app closed, or the folder was away, before
@@ -126,9 +137,13 @@ pub(crate) fn sync_start_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoun
         let s = db.lock().unwrap_or_else(|e| e.into_inner());
         (sync_slim_prompts(&s.prompts), sync_slim_prompts(&s.trash), s.settings.clone())
     };
-    sync_seed_seen(dir, &prompts, &settings);
+    let (ahead, agreed) = sync_seed_seen(dir, &prompts, &settings);
     sync_seed_tomb_seen(dir, &settings);
-    let due = sync_seed_owed(dir, &prompts, &trash, &settings);
+    let due = sync_seed_owed(dir, &prompts, &trash, &settings) || ahead;
+    {
+        let mut s = db.lock().unwrap_or_else(|e| e.into_inner());
+        sync_keep_agreed(host, &mut s, agreed);
+    }
     let ready = {
         let s = db.lock().unwrap_or_else(|e| e.into_inner());
         !s.prompts_locked && sync_enabled(&s.settings)
@@ -160,6 +175,8 @@ pub(crate) fn sync_switch_on_core(db: &Mutex<Store>, dir: &Path, host: &dyn Sync
         let mut store = db.lock().unwrap_or_else(|e| e.into_inner());
         if store.settings.sync_restore_owed {
             store.settings.sync_restore_owed = false;
+            // What was agreed says nothing about a restored library.
+            store.settings.sync_agreed.clear();
             sync_state().restore_rounds.store(0, Ordering::SeqCst);
             host.save(&store, false, true, false);
         }

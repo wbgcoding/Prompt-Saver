@@ -133,6 +133,40 @@ fn hot_path_commands_run_off_the_main_thread() {
     }
 }
 
+// A change of view, cell or folder that is saved without writing the prompt files is undone at
+// the next start: the files still name the old place and are read first.
+#[test]
+fn commands_that_move_a_tile_or_folder_also_write_the_sync_folder() {
+    let views = include_str!("../views.rs").replace("\r\n", "\n");
+    let folders = include_str!("../folders.rs").replace("\r\n", "\n");
+    let floating = include_str!("../floating_sync.rs").replace("\r\n", "\n");
+    let batch = include_str!("../prompts_batch.rs").replace("\r\n", "\n");
+    let body = |src: &str, name: &str| -> String {
+        let at = src.find(&format!("fn {name}(")).unwrap_or_else(|| panic!("fn {name} is missing"));
+        let len = src[at..].find("\n}").expect("end of fn");
+        src[at..at + len].to_string()
+    };
+    let helper = body(&views, "save_placement");
+    assert!(helper.contains("save_settings(") && helper.contains("spawn_sync_write_all("), "{helper}");
+    for (src, names) in [
+        (&views, &["set_layout", "set_view_grid", "delete_view", "rename_view", "reorder_views",
+            "save_tile_folder", "take_out_of_tile_folder", "delete_tile_folder"][..]),
+        (&folders, &["float_folder_drop", "rename_float_folder", "dissolve_float_folder", "remove_folder_member"][..]),
+        (&floating, &["toggle_floating"][..]),
+    ] {
+        for name in names {
+            assert!(body(src, name).contains("save_placement(&app, "), "{name} does not write the sync folder");
+        }
+    }
+    let mut arms = 0;
+    for part in batch.split("apply_view_batch_action(").skip(1) {
+        let arm = &part[..part.find('}').expect("end of the arm")];
+        assert!(arm.contains("spawn_sync_write_all("), "a bulk view change does not write the sync folder: {arm}");
+        arms += 1;
+    }
+    assert!(arms > 0, "the bulk view change is missing");
+}
+
 // Settings saved with the removed tag-colour field still load, and the next write drops it.
 #[test]
 fn old_settings_with_tag_colors_load_and_lose_the_field() {
