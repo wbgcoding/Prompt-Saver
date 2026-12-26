@@ -237,6 +237,11 @@ fn a_write_with_only_an_id_and_a_hotkey_keeps_everything_else() {
     p.notes = "note".into();
     assert_eq!(edited_text_and_variants(&p, None, None, None), Ok(("text".to_string(), vec!["two".to_string()])));
     assert_eq!(edited_aux_field(&p, &p.notes, None, None), "note");
+    // Removing the shortcut alone leaves no paste action behind.
+    p.hotkey = "Ctrl+5".into();
+    p.hotkey_paste = "paste".into();
+    assert!(apply_hotkey_fields(&mut p, Some(String::new()), None));
+    assert_eq!((p.hotkey.as_str(), p.hotkey_paste.as_str()), ("", ""));
 }
 
 #[test]

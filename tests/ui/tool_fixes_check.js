@@ -92,8 +92,33 @@ async function checkCompareDates() {
   check(dates.length === 2 && dates.every(Boolean), `the compare view shows both edit dates (got ${JSON.stringify(dates)})`);
 }
 
-// The shortcut, the rotation switch and the compare view write their own fields only: a note, tag
-// or colour changed elsewhere since this window loaded the prompt stays.
+// Taking a side takes its attachment along, and the columns name the file they would hand over.
+async function checkCompareTakesFile() {
+  const src = read("management.js");
+  let sent = null;
+  const sb = run(extractBlock(src, "async function takeCompareSideRun("), {
+    invoke: async (_, args) => { sent = args; return null; }, errToast(e) { problems.push(String(e)); }, prompts: [],
+    closeCompareView() {}, renderGrid: async () => {}, libraryEl: { classList: { contains: () => true } }, toast() {}, t: (k) => k,
+  });
+  const source = { name: "doc", text: "doc", file_path: "C:/in/a.pdf", pdf_page: 2, icon_path: "C:/in/i.gif", caption: "cap", caption_size: 14 };
+  await sb.takeCompareSideRun({ id: "t" }, source);
+  const got = JSON.stringify([sent.filePath, sent.pdfPage, sent.iconPath, sent.caption, sent.captionSize]);
+  check(got === JSON.stringify(["C:/in/a.pdf", 2, "C:/in/i.gif", "cap", 14]), `the attachment goes with the side (got ${got})`);
+  await sb.takeCompareSideRun({ id: "t" }, { name: "plain", text: "body" });
+  check(sent.filePath === "" && sent.iconPath === "" && sent.caption === "", "a side without a file leaves none behind");
+  const doc = makeDoc();
+  const els = {};
+  const view = run("var compareState = { prompts: [{ id: 'a', name: 'a', text: 'x', file_path: 'C:\\\\in\\\\a.pdf' }, { id: 'b', name: 'b', text: 'y' }] };\n" + strip(extractBlock(src, "export function renderCompareView(")), {
+    document: doc, $: (id) => els[id] || (els[id] = doc.createElement("div")), t: (k) => k, flag: () => false, lastEdited: {},
+    compareEntryList: (p) => [p.text], splitDiffSides: () => null, takeCompareSide() {}, closeCompareView() {},
+  });
+  view.renderCompareView();
+  const files = els["compare-body"].querySelectorAll(".compare-file").map((e) => e.textContent);
+  check(files.join() === "a.pdf", `the file column names its attachment (got ${files})`);
+}
+
+// The shortcut and the rotation switch write their own field only, the compare view the side's
+// fields: a note or tag changed elsewhere since this window loaded the prompt stays.
 async function checkDirectWritesKeepTheRest() {
   const loaded = { id: "p", name: "Old", text: "old text", color: "#111111", tags: ["old"], notes: "old note", variants: ["two"], rotate_auto: false, hotkey: "", hotkey_paste: "" };
   const elsewhere = { color: "#222222", tags: ["new"], notes: "new note" };
@@ -124,7 +149,8 @@ async function checkDirectWritesKeepTheRest() {
     closeCompareView() {}, renderGrid: async () => {}, libraryEl: { classList: { contains: () => true } }, toast() {}, t: (k) => k,
   });
   await view.takeCompareSideRun(sides[0], sides[1]);
-  check(stored.text === "taken" && stored.variants.length === 0 && rest() === want && stored.name === "Old", `taking a side writes text and entries only (got ${JSON.stringify([stored.name, stored.text, stored.color])})`);
+  const got = JSON.stringify([stored.name, stored.text, stored.color, stored.variants, stored.tags, stored.notes]);
+  check(got === JSON.stringify(["Source", "taken", "#333333", [], elsewhere.tags, elsewhere.notes]), `taking a side writes the side and keeps tags and notes (got ${got})`);
 }
 
 // A side changed elsewhere since the view loaded it is not written over: the view reloads it.
@@ -246,7 +272,7 @@ function checkRecordingOverEditor() {
 
 const finished = require("../finish_guard.js")();
 (async () => {
-  for (const fn of [checkJobRows, checkSearchCase, checkLibraryCloses, checkCompareAsks, checkCompareDates, checkDirectWritesKeepTheRest, checkCompareConflict, checkStatsJump, checkVoiceGear, checkModelDialogs, checkEditorExtras, checkStatsFocus, checkRecordingOverEditor]) {
+  for (const fn of [checkJobRows, checkSearchCase, checkLibraryCloses, checkCompareAsks, checkCompareDates, checkCompareTakesFile, checkDirectWritesKeepTheRest, checkCompareConflict, checkStatsJump, checkVoiceGear, checkModelDialogs, checkEditorExtras, checkStatsFocus, checkRecordingOverEditor]) {
     try { await fn(); } catch (e) { problems.push(`${fn.name}: ${e.message}`); }
   }
   finished();
