@@ -109,7 +109,7 @@ body.video-body {
    in video.js). Never interactive -- .ve-rects sits on top for editing. */
 .ve-overlay-live { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .ve-live { position: absolute; box-sizing: border-box; }
-.ve-live-image { object-fit: fill; }
+.ve-live-image { object-fit: fill; } /* motion-ok: matches the export, which scales to the box */
 /* Export scales a video overlay with force_original_aspect_ratio=decrease and pads the
    rest black rather than stretching it; object-fit: fill would distort the footage in
    the preview instead of matching that letterbox. */
