@@ -79,7 +79,8 @@ export function exportOperations() {
         ops.push({ type, inMs: op.inMs, outMs: op.outMs });
         break;
       case "image":
-        ops.push({ type, ...timing, rect: op.rect, path: op.path, opacity: op.opacity });
+        ops.push({ type, ...timing, rect: op.rect, path: op.path, opacity: op.opacity,
+          rotQuarters: Number(op.rotQuarters) || 0, animated: op.animated === true });
         break;
       case "video":
         ops.push({ type, ...timing, rect: op.rect, path: op.path || "", opacity: op.opacity, volume: op.volume,

@@ -29,7 +29,7 @@ const data = [
   { type: "crop", rect },
   { type: "scale", w: 2560, h: 1440 },
   { type: "fade", inMs: 120, outMs: 500 },
-  { type: "image", ...timing, rect, path: "C:/media/image.png", opacity: 45 },
+  { type: "image", ...timing, rect, path: "C:/media/image.png", opacity: 45, rotQuarters: 3, animated: true },
   { type: "video", ...timing, rect, path: "C:/media/video.mp4", opacity: 62, volume: 155, loop: true,
     videoDurationMs: 1000, missing: false, hasAudio: true, rotQuarters: 3 },
   { type: "frame", ...timing, rect, color: "#120034", thickness: 5, opacity: 80, style: "double" },

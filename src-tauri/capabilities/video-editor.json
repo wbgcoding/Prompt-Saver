@@ -49,6 +49,7 @@
     "allow-pick-export-folder",
     "allow-pick-file-path",
     "allow-probe-extra-video-source",
+    "allow-probe-overlay-image",
     "allow-probe-recording",
     "allow-read-camera-sidecar",
     "allow-read-key-sidecar",

@@ -57,6 +57,11 @@ async function pickPath(args) {
     picking = false;
   }
 }
+// Orientation and movement of a picture. A check that fails leaves an upright still.
+export async function pictureInfo(path) {
+  const info = await invoke("probe_overlay_image", { path }).catch(() => null);
+  return { rotQuarters: Number(info?.rotQuarters) || 0, animated: info?.animated === true };
+}
 const IMAGE_PICK = () => ({ kind: "image", filterLabel: t("pickFilterImages"), allLabel: t("pickFilterAll") });
 const VIDEO_PICK = () => ({ kind: "video", filterLabel: t("pickFilterVideos"), allLabel: t("pickFilterAll") });
 
@@ -90,9 +95,10 @@ export async function addOverlay(kind) {
     const path = await pickPath(IMAGE_PICK());
     if (!path || VE.loadGen !== gen) return;
     if (!(await isPicture(path))) { toast(t("veOvNotImage")); return; }
+    const info = await pictureInfo(path);
     if (VE.loadGen !== gen) return;
     const rect = centeredRect(0.3);
-    op = { ...base, path, rect, opacity: VE.ovImageOpacityDefault ?? 100 };
+    op = { ...base, path, rect, opacity: VE.ovImageOpacityDefault ?? 100, ...info };
   } else if (kind === "frame") {
     op = { ...base, rect: snapRect({ x: 0, y: 0, w: VE.w, h: VE.h }), color: VE.ovFrameColorDefault, thickness: VE.ovLastFrameThickness ?? Math.max(2, even(VE.h * 0.01)), style: "solid", opacity: VE.ovFrameOpacityDefault ?? 100 };
   } else if (kind === "text") {
@@ -715,8 +721,9 @@ function fillOverlayEditor(box, op) {
       const path = await pickPath(IMAGE_PICK());
       if (!path || !overlayStillInEditor(op, gen)) return;
       if (!(await isPicture(path))) { toast(t("veOvNotImage")); return; }
+      const info = await pictureInfo(path);
       if (!overlayStillInEditor(op, gen)) return;
-      commitOverlay(op, { path });
+      commitOverlay(op, { path, ...info });
     });
     box.appendChild(change);
     box.appendChild(fieldRow(t("veOvOpacity"), ovTrack("opacity", numberInput(op.opacity, 5, 100, 5, (v) => commitOverlay(op, { opacity: v }), [25, 50, 75, 100]), (o) => String(o.opacity))));

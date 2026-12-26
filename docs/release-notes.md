@@ -18,6 +18,7 @@
 
 ### Fixed
 
+- **Pictures on a video**: an animated GIF or APNG keeps playing for as long as it shows, and a phone photo stands upright in the exported video.
 - **View tabs and view dialog by keyboard**: Escape in a grid size list closes only that list, the focus stays on the tab or folder you came from, Enter switches tabs again after dragging one, and closing the view dialog while it saves keeps its color and grid size.
 - **Setup over an installed version**: the old version now stays until you click Install, so cancelling leaves it working, and an update into the same folder keeps your taskbar pin and desktop shortcut.
 - **Uninstalling next to a portable copy**: removing the installed version no longer switches off the Windows autostart of a portable Prompt Saver.

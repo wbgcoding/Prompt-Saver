@@ -187,3 +187,33 @@ fn an_inserted_section_keeps_the_pixel_aspect_of_the_recording() {
     assert!(square.contains("scale=iw*sar:ih,scale=1440:1080:force_original_aspect_ratio=decrease"), "{square}");
     let _ = std::fs::remove_file(&clip);
 }
+
+fn image_overlay_graph(extra: serde_json::Value) -> String {
+    let source = serde_json::from_value(json!({"durationMs": 20000, "width": 640, "height": 480, "fps": 30})).unwrap();
+    let mut op = json!({
+        "type": "image", "startMs": 10000, "endMs": 15000, "path": "C:/media/a.gif",
+        "rect": {"x": 10, "y": 20, "w": 100, "h": 80},
+    });
+    op.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+    let op = serde_json::from_value(op).unwrap();
+    build_graphs(&source, &[op], "mp4", "C:/fonts").unwrap().video.unwrap()
+}
+
+#[test]
+fn a_still_picture_keeps_its_chain_and_a_moving_one_loops_from_its_start() {
+    let still = image_overlay_graph(json!({}));
+    assert_eq!(image_overlay_graph(json!({"rotQuarters": 0, "animated": false})), still);
+    assert!(still.contains("]trim=end=15.000,scale=100:80,format=rgba,colorchannelmixer=aa="), "{still}");
+    assert!(!still.contains("loop") && !still.contains("transpose"), "{still}");
+    let moving = image_overlay_graph(json!({"animated": true}));
+    assert!(moving.contains("]scale=100:80,format=rgba,colorchannelmixer=aa="), "{moving}");
+    assert!(moving.contains(",loop=loop=-1:size=32767,setpts=PTS-STARTPTS+10.000/TB,trim=end=15.000["), "{moving}");
+    assert!(!moving.contains("]trim=end="), "{moving}");
+}
+
+#[test]
+fn a_turned_picture_is_righted_before_it_is_scaled() {
+    let graph = image_overlay_graph(json!({"rotQuarters": 3}));
+    let turn = graph.find("transpose=clock").expect("turned");
+    assert!(turn < graph.find("scale=100:80").unwrap(), "{graph}");
+}

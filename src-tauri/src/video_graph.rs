@@ -201,6 +201,10 @@ pub(crate) enum EditOp {
         rect: Rect,
         path: String,
         opacity: Option<f64>,
+        #[serde(default)]
+        rot_quarters: Option<f64>,
+        #[serde(default)]
+        animated: bool,
     },
     Video(VideoOverlay),
     Frame {
@@ -723,12 +727,22 @@ fn video_overlay(
     // Nothing of an overlay file may outlast its window: the export runs until the longest input ends.
     let cut = format!("trim=end={}", secs(end));
     match op {
-        EditOp::Image { rect: Rect { x, y, w, h }, path, opacity, .. } => {
+        EditOp::Image { rect: Rect { x, y, w, h }, path, opacity, rot_quarters, animated, .. } => {
             let input = graph.label();
             let path = path_arg(path);
             let alpha = fixed(opacity.unwrap_or(100.0).clamp(5.0, 100.0) / 100.0, 2);
             graph.push(format!("movie='{path}'[{input}]"));
-            let scaled = graph.chain(&input, &format!("{cut},scale={w}:{h},format=rgba,colorchannelmixer=aa={alpha}"));
+            // A phone photo is stored sideways with a tag the movie source does not apply.
+            let upright = turned_movie(graph, input, *rot_quarters);
+            let look = format!("scale={w}:{h},format=rgba,colorchannelmixer=aa={alpha}");
+            // A moving picture starts over for as long as it shows. The loop has no end of its
+            // own, so the cut has to come after it.
+            let steps = if *animated {
+                format!("{look},loop=loop=-1:size=32767,setpts=PTS-STARTPTS+{}/TB,{cut}", secs(start))
+            } else {
+                format!("{cut},{look}")
+            };
+            let scaled = graph.chain(&upright, &steps);
             cur = graph.chain(&format!("{cur}][{scaled}"), &format!("overlay={x}:{y}:{enable}"));
         }
         EditOp::Video(video) => {

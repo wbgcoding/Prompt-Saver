@@ -451,6 +451,7 @@ fn the_editor_commands_check_the_path_text_before_they_open_it() {
     for sig in [
         "fn probe_recording(",
         "fn probe_extra_video_source(",
+        "fn probe_overlay_image(",
         "fn read_key_sidecar(",
         "fn generate_filmstrip(",
         "fn generate_waveform_peaks(",

@@ -353,6 +353,7 @@
     "allow-video-editor-source",
     "allow-probe-recording",
     "allow-probe-extra-video-source",
+    "allow-probe-overlay-image",
     "allow-read-key-sidecar",
     "allow-open-camera-window",
     "allow-open-media-manager",

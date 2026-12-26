@@ -691,6 +691,7 @@ const RESULTS = {
   // (default: unset) lets one probe step exercise the rejection path -- the
   // same JSON envelope shape a real ffmpeg-error rejection uses -- without
   // changing every other call's success fixture.
+  probe_overlay_image: () => window.__OVERLAY_IMAGE_PROBE__ || { rotQuarters: 0, animated: false },
   probe_extra_video_source: () => {
     if (window.__EXTRA_VIDEO_FAIL__) {
       throw JSON.stringify({ key: "ffErrUnreadable", code: null, raw: "" });

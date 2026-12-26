@@ -728,6 +728,7 @@ pub fn run() {
             media_files::video_editor_source,
             video_editor::probe_recording,
             video_editor::probe_extra_video_source,
+            video_editor::probe_overlay_image,
             video_editor::read_key_sidecar,
             camera::open_camera_window,
             media_manager::open_media_manager,

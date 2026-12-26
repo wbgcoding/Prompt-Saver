@@ -10,6 +10,7 @@ mod probe;
 pub(crate) use probe::*;
 pub(crate) use probe::{probe_recording, __cmd__probe_recording, __tauri_command_name_probe_recording};
 pub(crate) use probe::{probe_extra_video_source, __cmd__probe_extra_video_source, __tauri_command_name_probe_extra_video_source};
+pub(crate) use probe::{probe_overlay_image, __cmd__probe_overlay_image, __tauri_command_name_probe_overlay_image};
 #[cfg(windows)]
 pub(crate) use probe::{read_key_sidecar, __cmd__read_key_sidecar, __tauri_command_name_read_key_sidecar};
 pub(crate) use probe::{backfill_media_meta, __cmd__backfill_media_meta, __tauri_command_name_backfill_media_meta};

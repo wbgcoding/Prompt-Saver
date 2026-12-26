@@ -8,7 +8,7 @@ import { fitZoom, layoutTrack, loadStrip, scheduleWaves, setZoom } from "./video
 import { applyDefaultScale } from "./videoEditPanel.js";
 import { syncAudioButtons, updateAudioLabels } from "./videoPanels.js";
 import { resetForNewSource } from "./videoEvents.js";
-import { addAlignedCameraOverlay, renderClipList, renderOverlayList } from "./videoOverlays.js";
+import { addAlignedCameraOverlay, pictureInfo, renderClipList, renderOverlayList } from "./videoOverlays.js";
 import { renderRects } from "./videoPreview.js";
 
 // ---------------------------------------------------------------- edit state
@@ -84,6 +84,14 @@ async function refreshExtraSourceAvailability(myGen) {
       }
     }
     if (VE.loadGen !== myGen) return;
+  }
+  // A picture kept from an earlier session may lack its orientation and movement.
+  const unread = VE.ops.filter((o) => o.tool === "overlay" && o.kind === "image"
+    && (o.rotQuarters === undefined || o.animated === undefined));
+  for (const op of unread) {
+    const info = await pictureInfo(op.path);
+    if (VE.loadGen !== myGen) return;
+    Object.assign(op, info);
   }
   if (extras.length) { renderClipList(); renderOverlayList(); }
 }

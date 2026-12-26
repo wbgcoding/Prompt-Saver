@@ -335,3 +335,48 @@ pub(crate) fn apply_media_backfill(store: &mut Store, id: &str, media_path: &str
         media_size_bytes: p.media_size_bytes,
     })
 }
+
+#[derive(Debug, Default, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct OverlayImageProbe {
+    pub(crate) rot_quarters: u8,
+    pub(crate) animated: bool,
+}
+
+// What the export needs to know about a picture laid over the video: how a phone photo has to
+// be turned and whether it moves. A file that cannot be read counts as an upright still.
+pub(crate) fn read_overlay_image(path: &Path) -> OverlayImageProbe {
+    overlay_image_facts(path).unwrap_or_default()
+}
+
+fn overlay_image_facts(path: &Path) -> image::ImageResult<OverlayImageProbe> {
+    use image::{codecs, metadata::Orientation, AnimationDecoder, ImageDecoder, ImageFormat, ImageReader};
+    let reader = ImageReader::open(path)?.with_guessed_format()?;
+    let format = reader.format();
+    let rot_quarters = match reader.into_decoder()?.orientation()? {
+        Orientation::Rotate90 => 3,
+        Orientation::Rotate180 => 2,
+        Orientation::Rotate270 => 1,
+        _ => 0,
+    };
+    let file = || std::fs::File::open(path).map(std::io::BufReader::new);
+    let animated = match format {
+        Some(ImageFormat::Gif) => codecs::gif::GifDecoder::new(file()?)?.into_frames().take(2).filter(Result::is_ok).count() == 2,
+        Some(ImageFormat::Png) => codecs::png::PngDecoder::new(file()?)?.is_apng()?,
+        _ => false,
+    };
+    Ok(OverlayImageProbe { rot_quarters, animated })
+}
+
+#[tauri::command]
+pub(crate) async fn probe_overlay_image(app: AppHandle, path: String) -> Result<OverlayImageProbe, String> {
+    // A network spelling is refused on its text, before is_file() would contact the host.
+    if is_foreign_network_path(&path, &own_storage_dirs(&app, &app.state::<Db>())) {
+        return Err("source-not-allowed".to_string());
+    }
+    let src = PathBuf::from(&path);
+    if !src.is_file() {
+        return Err(ffmpeg_error_json(FfmpegErrorKey::Missing, None, ""));
+    }
+    tauri::async_runtime::spawn_blocking(move || read_overlay_image(&src)).await.map_err(|e| e.to_string())
+}

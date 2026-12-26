@@ -372,3 +372,116 @@ fn export_video_real_ffmpeg_a_key_pressed_very_often_still_exports() {
     }
     let _ = fs::remove_dir_all(&dir);
 }
+
+// One second of red, then one second of blue.
+fn red_then_blue(ffmpeg: &std::path::Path, dir: &std::path::Path, name: &str, format: &[&str]) -> std::path::PathBuf {
+    use std::os::windows::process::CommandExt;
+    let out = dir.join(name);
+    let status = std::process::Command::new(ffmpeg)
+        .args(["-y", "-hide_banner", "-loglevel", "error"])
+        .args(["-f", "lavfi", "-i", "color=c=red:size=32x32:rate=10:duration=1"])
+        .args(["-f", "lavfi", "-i", "color=c=blue:size=32x32:rate=10:duration=1"])
+        .args(["-filter_complex", "concat=n=2:v=1:a=0"])
+        .args(format)
+        .arg(&out)
+        .creation_flags(CREATE_NO_WINDOW)
+        .status()
+        .expect("could not run ffmpeg to build the test fixture");
+    assert!(status.success(), "ffmpeg failed to build {name}");
+    out
+}
+
+fn assert_red(sample: [u8; 3], when: &str) {
+    assert!(sample[0] > 200 && sample[2] < 60, "{when}: expected red, got {sample:?}");
+}
+
+fn assert_blue(sample: [u8; 3], when: &str) {
+    assert!(sample[2] > 200 && sample[0] < 60, "{when}: expected blue, got {sample:?}");
+}
+
+// An 80x40 photo, red on the left and blue on the right, tagged as EXIF orientation 6.
+fn sideways_jpeg(ffmpeg: &std::path::Path, dir: &std::path::Path) -> std::path::PathBuf {
+    use std::os::windows::process::CommandExt;
+    let plain = dir.join("plain.jpg");
+    let status = std::process::Command::new(ffmpeg)
+        .args(["-y", "-hide_banner", "-loglevel", "error"])
+        .args(["-f", "lavfi", "-i", "color=c=red:size=40x40:duration=1"])
+        .args(["-f", "lavfi", "-i", "color=c=blue:size=40x40:duration=1"])
+        .args(["-filter_complex", "hstack", "-frames:v", "1", "-q:v", "2"])
+        .arg(&plain)
+        .creation_flags(CREATE_NO_WINDOW)
+        .status()
+        .expect("could not run ffmpeg to build the test fixture");
+    assert!(status.success(), "ffmpeg failed to build the photo");
+    let bytes = fs::read(&plain).unwrap();
+    let mut tagged = bytes[..2].to_vec();
+    tagged.extend_from_slice(b"\xff\xe1\x00\x22Exif\0\0MM\0\x2a\0\0\0\x08");
+    tagged.extend_from_slice(b"\0\x01\x01\x12\0\x03\0\0\0\x01\0\x06\0\0\0\0\0\0");
+    tagged.extend_from_slice(&bytes[2..]);
+    let photo = dir.join("photo.jpg");
+    fs::write(&photo, tagged).unwrap();
+    photo
+}
+
+#[test]
+fn the_picture_check_tells_moving_and_turned_pictures_apart() {
+    let Some(ffmpeg) = test_ffmpeg() else { return };
+    let dir = std::env::temp_dir().join(format!("ps-ovtest-probe-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let facts = |path: &std::path::Path| {
+        let probe = crate::video_editor::read_overlay_image(path);
+        (probe.rot_quarters, probe.animated)
+    };
+    assert_eq!(facts(&red_then_blue(&ffmpeg, &dir, "moving.gif", &[])), (0, true));
+    assert_eq!(facts(&red_then_blue(&ffmpeg, &dir, "moving.png", &["-f", "apng", "-plays", "1"])), (0, true));
+    assert_eq!(facts(&red_then_blue(&ffmpeg, &dir, "one.gif", &["-frames:v", "1"])), (0, false));
+    assert_eq!(facts(&red_then_blue(&ffmpeg, &dir, "one.png", &["-frames:v", "1", "-update", "1"])), (0, false));
+    assert_eq!(facts(&sideways_jpeg(&ffmpeg, &dir)), (3, false));
+    let broken = dir.join("broken.gif");
+    fs::write(&broken, b"GIF89a").unwrap();
+    assert_eq!(facts(&broken), (0, false));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn export_video_real_ffmpeg_a_moving_picture_plays_over_and_over() {
+    let Some(ffmpeg) = test_ffmpeg() else { return };
+    let dir = std::env::temp_dir().join(format!("ps-ovtest-moving-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let src = make_test_mp4(&ffmpeg, &dir, "src.mp4", 16, "64x48");
+    for (name, format) in [("moving.gif", &[][..]), ("moving.png", &["-f", "apng", "-plays", "1"][..])] {
+        let picture = red_then_blue(&ffmpeg, &dir, name, format);
+        let dest = dir.join(format!("{name}.mp4"));
+        run_overlay_export(&ffmpeg, &src, &dest, test_graph_source(16_000, 64, 48, false), test_edit_op(serde_json::json!({
+            "type": "image", "startMs": 10_000, "endMs": 15_000, "path": picture, "animated": true,
+            "rect": {"x": 8, "y": 8, "w": 32, "h": 32},
+        })));
+        let at = |seconds| sample_pixel_rgb24_at(&ffmpeg, &dest, seconds, 24, 24);
+        assert_red(at(10.5), name);
+        assert_blue(at(11.5), name);
+        assert_red(at(12.5), name);
+        assert_blue(at(13.5), name);
+        assert_red(at(14.5), name);
+        let after = at(15.5);
+        let plain = sample_pixel_rgb24_at(&ffmpeg, &src, 15.5, 24, 24);
+        assert!(after.iter().zip(plain).all(|(a, b)| a.abs_diff(b) <= 24), "{name}: gone after its end, {after:?} {plain:?}");
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn export_video_real_ffmpeg_a_phone_photo_stands_upright() {
+    let Some(ffmpeg) = test_ffmpeg() else { return };
+    let dir = std::env::temp_dir().join(format!("ps-ovtest-photo-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let src = make_test_mp4(&ffmpeg, &dir, "src.mp4", 1, "64x48");
+    let photo = sideways_jpeg(&ffmpeg, &dir);
+    let dest = dir.join("out.mp4");
+    run_overlay_export(&ffmpeg, &src, &dest, test_graph_source(1000, 64, 48, false), test_edit_op(serde_json::json!({
+        "type": "image", "startMs": 0, "endMs": 1000, "path": photo, "rotQuarters": 3,
+        "rect": {"x": 10, "y": 4, "w": 20, "h": 40},
+    })));
+    assert_red(sample_pixel_rgb24_at(&ffmpeg, &dest, 0.2, 20, 12), "the top of the photo");
+    assert_blue(sample_pixel_rgb24_at(&ffmpeg, &dest, 0.2, 20, 36), "the bottom of the photo");
+    let _ = fs::remove_dir_all(&dir);
+}
