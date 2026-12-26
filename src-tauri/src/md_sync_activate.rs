@@ -142,9 +142,7 @@ pub(crate) fn sync_start_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoun
     let due = sync_seed_owed(dir, &prompts, &trash, &settings) || ahead;
     {
         let mut s = db.lock().unwrap_or_else(|e| e.into_inner());
-        if sync_note_agreed(&mut s, agreed) {
-            host.save(&s, false, true, false);
-        }
+        sync_keep_agreed(host, &mut s, agreed);
     }
     let ready = {
         let s = db.lock().unwrap_or_else(|e| e.into_inner());

@@ -319,6 +319,18 @@ pub(crate) trait SyncRoundHost {
     fn attachment_roots(&self, _settings: &Settings) -> Vec<PathBuf> {
         Vec::new()
     }
+    /// Prompt rows the database has not taken: nothing new counts as agreed meanwhile.
+    fn rows_owed(&self) -> bool {
+        persist_pending_prompt_data()
+    }
+}
+
+// An agreement is stored only after the prompt rows are: one that reaches the disk before its
+// text makes the next start take the older row for the newer side and write it over the file.
+pub(crate) fn sync_keep_agreed(host: &dyn SyncRoundHost, store: &mut Store, agreed: Vec<(String, u64, u64)>) {
+    if !host.rows_owed() && sync_note_agreed(store, agreed) {
+        host.save(store, false, true, false);
+    }
 }
 
 pub(super) struct AppRoundHost<'a>(pub(super) &'a AppHandle);
@@ -600,9 +612,7 @@ fn sync_settle_restore(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost) 
     );
     {
         let mut store = db.lock().unwrap_or_else(|e| e.into_inner());
-        if sync_note_agreed(&mut store, agreed.into_inner()) {
-            host.save(&store, false, true, false);
-        }
+        sync_keep_agreed(host, &mut store, agreed.into_inner());
     }
     if sync_restore_undoable(dir, &prompts, &settings) {
         sync_note_kept_copies(dir, &prompts);
@@ -762,9 +772,7 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
         return;
     }
     if candidates.is_empty() {
-        if sync_note_agreed(&mut store, agreed) {
-            host.save(&store, false, true, false);
-        }
+        sync_keep_agreed(host, &mut store, agreed);
         if write_due {
             host.write_due(&store);
         }
@@ -787,8 +795,8 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
         }
     }
     let trash_changed = store.trash.len() != trash_before;
-    let noted = sync_note_agreed(&mut store, agreed);
-    host.save(&store, changed, settings_changed || noted, trash_changed);
+    host.save(&store, changed, settings_changed, trash_changed);
+    sync_keep_agreed(host, &mut store, agreed);
     if write_due {
         host.write_due(&store);
     }

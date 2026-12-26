@@ -93,7 +93,7 @@ fn sync_write_all_with(
         agreed.borrow_mut().push((id.to_string(), file, render))
     });
     if let Some(state) = app.try_state::<Db>() {
-        if sync_note_agreed(&mut lock(&state), agreed.into_inner()) {
+        if !persist_pending_prompt_data() && sync_note_agreed(&mut lock(&state), agreed.into_inner()) {
             save_settings_soon();
         }
     }

@@ -29,6 +29,10 @@ impl SyncRoundHost for RigHost<'_> {
     fn on_replace(&self, _settings: &Settings, old: &Prompt, _updated: &Prompt) {
         self.0.replaced.lock().unwrap().push(old.text.clone());
     }
+    // The rig's rows live in memory only; the process-wide failure list belongs to other tests.
+    fn rows_owed(&self) -> bool {
+        false
+    }
     fn on_trashed(&self, _ids: &[String]) {}
     fn write_due(&self, _store: &Store) {
         self.0.dirty.store(true, Ordering::SeqCst);

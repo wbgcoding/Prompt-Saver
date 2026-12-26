@@ -130,6 +130,7 @@ mod md_sync_lock_file;
 mod md_sync_names_views;
 mod md_sync_restarts_markers;
 mod md_sync_failed_io;
+mod md_sync_data_loss;
 mod storage_common;
 mod folder_import_scan;
 mod storage_stats_discard;
