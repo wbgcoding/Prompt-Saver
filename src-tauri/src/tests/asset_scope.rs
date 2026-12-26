@@ -417,7 +417,7 @@ fn a_save_over_a_row_without_a_list_starts_from_the_files_its_ops_named() {
 #[test]
 fn restoring_a_saved_editor_state_re_allows_its_files_first() {
     let src = include_str!("../../../ui/videoLoad.js").replace("\r\n", "\n");
-    let ask = src.find("askRestoreEditState(parsed.ops.length)").expect("the restore question");
+    let ask = src.find("await askRestoreEditState(").expect("the restore question");
     let allow = src.find("allow_edit_state_files").expect("the re-allow call");
     let apply = src.find("VE.ops = parsed.ops").expect("the restore");
     assert!(ask < allow && allow < apply, "the files are allowed after the answer and before the ops are applied");
