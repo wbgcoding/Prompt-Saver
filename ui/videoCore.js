@@ -85,6 +85,10 @@ export let settings = null;
 // one project may add.
 export const EXTRA_CLIPS_MAX = 10;
 
+// The mic track starts muted (the recording itself is untouched); one click on ve-mute-mic
+// mixes it in.
+export const defaultAudio = () => ({ sys: { mute: false, vol: 100 }, mic: { mute: true, vol: 100 } });
+
 export const VE = {
   src: "",
   originDir: "", // set only for a copy of a file opened for editing from outside the app
@@ -113,9 +117,7 @@ export const VE = {
   playhead: 0,          // ms on the source timeline
   drag: null,           // active pointer gesture on the preview or the timeline
   keepPitch: true,      // the "Keep pitch" switch while no speed edit carries it
-  // The mic track starts muted (the recording itself is untouched); one click on ve-mute-mic
-  // mixes it in.
-  audio: { sys: { mute: false, vol: 100 }, mic: { mute: true, vol: 100 } },
+  audio: defaultAudio(),
   hasSys: true,
   hasMic: false,
   // The recording's key-overlay sidecar (events/gaps/hold_ms), or null when none was captured;

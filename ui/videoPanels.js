@@ -424,12 +424,16 @@ function audioControl(kind, muteId, volId) {
   $(muteId).addEventListener("click", () => {
     VE.audio[kind].mute = !VE.audio[kind].mute;
     syncMuteButton(kind, muteId);
+    VE.dirty = true;
+    VE.rev += 1;
     updateAudioLabels();
     applyPreviewSpeed();
     updateExportNote();
   });
   $(volId).addEventListener("input", () => {
     VE.audio[kind].vol = Number($(volId).value);
+    VE.dirty = true;
+    VE.rev += 1;
     updateVolumeValueText(volId);
     applyPreviewSpeed();
     updateExportNote();

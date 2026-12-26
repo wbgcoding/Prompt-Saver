@@ -41,6 +41,7 @@
 - **Camera recording**: quitting during a take asks first and saves it, and the camera window remembers its microphone.
 - **Screen recording**: a picture that changed during a pause is no longer missing right after it.
 - **Video editor**: an inserted video longer than the recording no longer lengthens the export.
+- **Video editor**: a kept edit now remembers mute and volume, and a change to only those is kept too and asked about before closing.
 - **Updates** wait while an editor with your work is open.
 - **Camera recording**: the microphone can be chosen on the very first recording, and the settings list the cameras by name once the camera window has been opened.
 - **Moving the speech models** shows the right progress while the copies are checked and keeps models you add or remove meanwhile.

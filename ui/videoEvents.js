@@ -5,7 +5,7 @@ import { updateExportNote, exportRun, setProgress } from "./videoExport.js";
 import { stopEditStateAutosave, armEditStateAutosave, saveEditStateNow, loadRecording, fillFromPlayer } from "./videoLoad.js";
 import { addAlignedCameraOverlay } from "./videoOverlays.js";
 import { clampPan, applyPreviewTransform, renderRects, clearLiveOverlays } from "./videoPreview.js";
-import { $, EXPORT_PROGRESS_EVENT, HEX_RE, VE, applyTheme, assignSettings, invoke, listen, loadTexts, settings, t, toast, videoEl } from "./videoCore.js";
+import { $, EXPORT_PROGRESS_EVENT, HEX_RE, VE, applyTheme, assignSettings, defaultAudio, invoke, listen, loadTexts, settings, t, toast, videoEl } from "./videoCore.js";
 import { hasEdits, opOf, updateNudgeHint } from "./videoOps.js";
 import { drawWave, layoutTrack, waveColors } from "./videoTimeline.js";
 import { applyDefaultScale } from "./videoEditPanel.js";
@@ -43,8 +43,7 @@ export function resetForNewSource() {
   // standing preference and survives across videos.
   VE.destOverride = null;
   VE.exportNameOverride = null;
-  // Mic starts muted on every newly loaded video, like the module-level default.
-  VE.audio = { sys: { mute: false, vol: 100 }, mic: { mute: true, vol: 100 } };
+  VE.audio = defaultAudio();
   VE.keepPitch = true;
   syncAudioButtons();
   showPanel(`ve-panel-${VE.defaultPanel || "edit"}`);

@@ -2,7 +2,7 @@
 import { updateExportNote } from "./videoExport.js";
 import { renderOverlayList, renderClipList, renderOverlayEditor, OV_X_SVG } from "./videoOverlays.js";
 import { videoBox, renderRects, renderOverlayLive } from "./videoPreview.js";
-import { $, VE, fmtTime, t } from "./videoCore.js";
+import { $, VE, defaultAudio, fmtTime, t } from "./videoCore.js";
 import { renderRegions } from "./videoTimeline.js";
 import { applyPreviewSpeed, seek } from "./videoPlayback.js";
 import { renderEditFields, updateCutCount, updateScaleCurrent } from "./videoEditPanel.js";
@@ -56,10 +56,17 @@ function capPrevChain(op, max) {
   return op;
 }
 
-// Whether the operations differ from the ones the source was loaded with. Undo bookkeeping
-// (removal markers, the `_prev` chain) is not part of that comparison.
+// Mute and volume count as an edit too: they change what is exported.
+export const audioChanged = () => JSON.stringify(VE.audio) !== JSON.stringify(defaultAudio());
+
+// No operation and nothing else changed by hand. Audio alone can be set while the source is still
+// being probed and must not keep the default scale from becoming its starting state.
+export const untouched = () => !VE.ops.length && (!VE.dirty || audioChanged());
+
+// Whether the operations or the audio differ from what the source was loaded with. Undo
+// bookkeeping (removal markers, the `_prev` chain) is not part of that comparison.
 const editsKey = (ops) => JSON.stringify(ops.filter((o) => o.tool !== "removal"), (k, v) => (k.startsWith("_") ? undefined : v));
-export const hasEdits = () => editsKey(VE.ops) !== editsKey(VE.baseOps);
+export const hasEdits = () => editsKey(VE.ops) !== editsKey(VE.baseOps) || audioChanged();
 
 // Overlays bottom to top. Legacy ops without a number sort first, in list order
 // (the sort is stable).

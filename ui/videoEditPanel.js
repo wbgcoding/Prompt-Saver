@@ -3,7 +3,7 @@ import { fmtSizeCompact } from "./floatShared.js";
 import { effectiveSize, exportFormat } from "./videoGraph.js";
 import { updateExportNote, videoKbps } from "./videoExport.js";
 import { $, LANG, MIN_CLIP_MS, SILENT_FORMATS, SPEED_STEPS, VE, clamp, even, fmtTime, t } from "./videoCore.js";
-import { isUncommitted, opOf, opsOf, pushReplacing, removeOps } from "./videoOps.js";
+import { audioChanged, isUncommitted, opOf, opsOf, pushReplacing, removeOps, untouched } from "./videoOps.js";
 import { totalOutMs } from "./videoTimeline.js";
 import { persistExportSettings, setScaleOp } from "./videoPanels.js";
 
@@ -165,13 +165,13 @@ export function currentScalePresetKey() {
 // locked below the undo floor and leaves the editor clean, so opening and closing a recording
 // untouched asks nothing, stores no edit state and one Undo cannot silently drop it.
 export function applyDefaultScale(key) {
-  const pristine = !VE.dirty && !VE.ops.length;
+  const pristine = untouched();
   applyScalePresetKey(key);
   if (!pristine) return;
   VE.baseOps = [...VE.ops];
   VE.floor = VE.ops.length;
   VE.redo = [];
-  VE.dirty = false;
+  VE.dirty = audioChanged();
   $("ve-undo").disabled = true;
   $("ve-redo").disabled = true;
 }

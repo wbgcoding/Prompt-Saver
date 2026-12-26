@@ -2,11 +2,11 @@
 // interrupted edit reopens where it was left.
 import { confirmDialog } from "./dialog.js";
 import { noteFfmpeg } from "./videoExport.js";
-import { $, convertFileSrc, fmtTime, invoke, t, textsReady, toast, TXT_READY, VE, videoEl } from "./videoCore.js";
-import { afterOpsChanged, hasEdits } from "./videoOps.js";
+import { $, convertFileSrc, defaultAudio, fmtTime, invoke, t, textsReady, toast, TXT_READY, VE, videoEl } from "./videoCore.js";
+import { afterOpsChanged, hasEdits, untouched } from "./videoOps.js";
 import { fitZoom, layoutTrack, loadStrip, scheduleWaves, setZoom } from "./videoTimeline.js";
 import { applyDefaultScale } from "./videoEditPanel.js";
-import { updateAudioLabels } from "./videoPanels.js";
+import { syncAudioButtons, updateAudioLabels } from "./videoPanels.js";
 import { resetForNewSource } from "./videoEvents.js";
 import { addAlignedCameraOverlay, renderClipList, renderOverlayList } from "./videoOverlays.js";
 import { renderRects } from "./videoPreview.js";
@@ -52,7 +52,7 @@ export async function saveEditStateNow() {
       target: VE.src,
       size: VE.editStateSize,
       mtime: VE.editStateMtime,
-      ops: JSON.stringify({ v: 1, ops: VE.ops.filter((o) => o.tool !== "removal") }),
+      ops: JSON.stringify({ v: 1, ops: VE.ops.filter((o) => o.tool !== "removal"), audio: VE.audio }),
     });
     return true;
   } catch (_) {
@@ -86,6 +86,18 @@ async function refreshExtraSourceAvailability(myGen) {
     if (VE.loadGen !== myGen) return;
   }
   if (extras.length) { renderClipList(); renderOverlayList(); }
+}
+
+// A stored draft is only trusted as far as the controls could have produced it.
+function storedAudio(saved) {
+  const audio = defaultAudio();
+  for (const kind of ["sys", "mic"]) {
+    const { mute, vol } = saved?.[kind] || {};
+    const slider = $(`ve-vol-${kind}`);
+    if (typeof mute === "boolean") audio[kind].mute = mute;
+    if (Number.isFinite(vol) && vol >= Number(slider.min) && vol <= Number(slider.max)) audio[kind].vol = vol;
+  }
+  return audio;
 }
 
 // Called once per loadRecording(), after resetForNewSource() has already put
@@ -122,12 +134,15 @@ async function checkEditState(path, myGen) {
   }
   // Rust already filters an unreadable "v" before this ever arrives; this local
   // check costs nothing and keeps this function correct even if that changes.
-  if (!parsed || parsed.v !== 1 || !Array.isArray(parsed.ops) || !parsed.ops.length) return; // nothing to restore: no prompt
+  if (!parsed || parsed.v !== 1 || !Array.isArray(parsed.ops)) return;
+  const audio = storedAudio(parsed.audio);
+  const audioDiffers = JSON.stringify(audio) !== JSON.stringify(defaultAudio());
+  if (!parsed.ops.length && !audioDiffers) return; // nothing to restore: no prompt
   // The dialog's title, message and buttons are t() calls made once at open time; opening before
   // loadTexts() has landed would freeze raw i18n keys into a modal that never re-renders.
   if (!TXT_READY) await textsReady;
   if (VE.loadGen !== myGen) return;
-  const ok = await askRestoreEditState(parsed.ops.length);
+  const ok = await askRestoreEditState(parsed.ops.length + (audioDiffers ? 1 : 0));
   if (VE.loadGen !== myGen) return;
   if (ok === true) {
     // The files its overlays and clips name were allowed by a pick in an earlier session; the
@@ -137,6 +152,8 @@ async function checkEditState(path, myGen) {
     VE.ops = parsed.ops;
     VE.floor = 0;
     VE.redo = [];
+    VE.audio = audio;
+    syncAudioButtons();
     afterOpsChanged();
     // A restored extra source that is no longer where it was gets marked missing rather than
     // silently skipped. Best-effort and never awaited, so the editor opens with a stale badge for
@@ -332,7 +349,7 @@ export function applyProbe(probe) {
   // Deferred from applySettings(), which ran before VE.w/VE.h were known --
   // consumed once here so the loadedmetadata fallback re-entry never re-applies it.
   if (VE.pendingScaleKey != null && VE.w && VE.h) {
-    if (!VE.dirty && !VE.ops.length) applyDefaultScale(VE.pendingScaleKey);
+    if (untouched()) applyDefaultScale(VE.pendingScaleKey);
     VE.pendingScaleKey = null;
   }
 

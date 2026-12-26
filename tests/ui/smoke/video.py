@@ -169,7 +169,7 @@ EDIT_STATE_PROBE = """
       const title = document.getElementById('confirm-title').textContent.trim();
       const msg = document.getElementById('confirm-msg').textContent.trim();
       if (!title || /^editStateRestore/.test(title)) errs.push(which + 'the dialog title is empty or a raw i18n key: ' + title);
-      if (!msg.includes('(2)')) errs.push(which + 'the dialog message does not name the saved op count: ' + msg);
+      if (!msg.includes('(3)')) errs.push(which + 'the dialog message does not count the saved ops and audio: ' + msg);
       const okBtn = document.getElementById('confirm-ok');
       const cancelBtn = document.getElementById('confirm-cancel');
       const altBtn = document.getElementById('confirm-alt');
@@ -184,6 +184,8 @@ EDIT_STATE_PROBE = """
       await sleep(200);
       if (!overlay.classList.contains('hidden')) errs.push(which + 'the dialog did not close after the answer');
       const opRows = document.querySelectorAll('#ve-ops-list .ve-op-row').length;
+      const micMuted = document.getElementById('ve-mute-mic').getAttribute('aria-pressed');
+      if (micMuted !== (action === 'continue' ? 'false' : 'true')) errs.push(which + 'the microphone is muted=' + micMuted + ' after the answer');
       if (action === 'continue') {
         if (opRows !== 2) errs.push(which + 'continuing did not restore the saved ops onto the timeline: ' + opRows + ' rows');
         if (window.__EDIT_STATE_DISCARDED__) errs.push(which + 'continuing must not also discard the saved edit state');
@@ -475,6 +477,7 @@ def run(browser, tmp):
             {"tool": "trim", "startMs": 0, "endMs": 2000},
             {"tool": "fade", "inMs": 100, "outMs": 200},
         ],
+        "audio": {"sys": {"mute": False, "vol": 100}, "mic": {"mute": False, "vol": 100}},
     }))
     for action in ("continue", "discard", "later"):
         side = tmp / "ui" / f"video-restore-{action}.html"

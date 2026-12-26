@@ -57,7 +57,10 @@ function makeSandbox(extra) {
       extractBlock("pushOp", "function pushOp(op, opts) {"),
       extractBlock("pushReplacing", "function pushReplacing(match, op, opts) {"),
       extractLine("editsKey", "const editsKey = (ops) => JSON.stringify(ops.filter((o) => o.tool !== \"removal\"), (k, v) => (k.startsWith(\"_\") ? undefined : v));"),
-      extractLine("hasEdits", "const hasEdits = () => editsKey(VE.ops) !== editsKey(VE.baseOps);"),
+      extractLine("defaultAudio", "const defaultAudio = () => ({ sys: { mute: false, vol: 100 }, mic: { mute: true, vol: 100 } });"),
+      extractLine("audioChanged", "const audioChanged = () => JSON.stringify(VE.audio) !== JSON.stringify(defaultAudio());"),
+      extractLine("untouched", "const untouched = () => !VE.ops.length && (!VE.dirty || audioChanged());"),
+      extractLine("hasEdits", "const hasEdits = () => editsKey(VE.ops) !== editsKey(VE.baseOps) || audioChanged();"),
       extractLine("liveOverlay", "const liveOverlay = (op) => VE.ops.find((o) => o.id === op.id) || op;"),
       extractBlock("commitOverlay", "function commitOverlay(op, changes) {"),
       extractBlock("capPrevChain", "function capPrevChain(op, max) {"),
@@ -1326,7 +1329,10 @@ async function lateKeepCheck() {
   });
   vm.runInContext([
     extractLine("editsKey", "const editsKey = (ops) => JSON.stringify(ops.filter((o) => o.tool !== \"removal\"), (k, v) => (k.startsWith(\"_\") ? undefined : v));"),
-    extractLine("hasEdits", "const hasEdits = () => editsKey(VE.ops) !== editsKey(VE.baseOps);"),
+    extractLine("defaultAudio", "const defaultAudio = () => ({ sys: { mute: false, vol: 100 }, mic: { mute: true, vol: 100 } });"),
+      extractLine("audioChanged", "const audioChanged = () => JSON.stringify(VE.audio) !== JSON.stringify(defaultAudio());"),
+      extractLine("untouched", "const untouched = () => !VE.ops.length && (!VE.dirty || audioChanged());"),
+      extractLine("hasEdits", "const hasEdits = () => editsKey(VE.ops) !== editsKey(VE.baseOps) || audioChanged();"),
     "async " + extractBlock("checkEditState", "function checkEditState(path, myGen) {"),
     extractBlock("saveEditStateNow", "async function saveEditStateNow() {"),
   ].join("\n"), sb);
@@ -1355,7 +1361,7 @@ async function noRealEditCheck() {
       t: (k) => k, $: () => ({ disabled: false }), confirmDialog: async () => { asked += 1; return false; },
       invoke: async (cmd) => { calls.push(cmd); }, stopEditStateAutosave: () => {}, appWin: winStub().win, showPanel: () => {},
     });
-    sb.VE = Object.assign(baseState([]), { w: 1920, h: 1080, floor: 0, redo: [], undoMax: 50, dirty: false, editStateKeepOn: true, editStateSize: 5, editStateMtime: 6, src: "a.mp4" });
+    sb.VE = Object.assign(baseState([]), { audio: vm.runInContext("defaultAudio()", sb), w: 1920, h: 1080, floor: 0, redo: [], undoMax: 50, dirty: false, editStateKeepOn: true, editStateSize: 5, editStateMtime: 6, src: "a.mp4" });
     sb.afterOpsChanged = () => { sb.VE.dirty = true; };
     vm.runInContext(extractBlock("applyDefaultScale", "function applyDefaultScale(key) {"), sb);
     vm.runInContext(extractBlock("saveEditStateNow", "async function saveEditStateNow() {"), sb);
@@ -1368,6 +1374,84 @@ async function noRealEditCheck() {
     expect(`close: ${c.name} ${c.asks ? "asks" : "asks nothing"}`, asked === (c.asks ? 1 : 0), detail);
     expect(`autosave: ${c.name} ${c.asks ? "keeps a draft" : "drops the draft"}`, wrote === (c.asks ? "save_edit_state" : "discard_edit_state"), detail);
   }
+}
+
+// Mute and volume are part of a kept edit: a change to them alone is stored, asked about and
+// restored, and a stored value the controls could not have produced falls back to the default.
+async function audioDraftCheck() {
+  const calls = [];
+  const listeners = {};
+  const counts = [];
+  let synced = 0;
+  let row = null;
+  let asked = 0;
+  const sb = makeSandbox({
+    t: (k) => k, TXT_READY: true, textsReady: Promise.resolve(), appWin: winStub().win, showPanel() {}, stopEditStateAutosave() {},
+    confirmDialog: async () => { asked += 1; return false; },
+    $: (id) => ({ min: "0", max: "200", value: "", disabled: false, addEventListener: (type, fn) => { listeners[`${id}:${type}`] = fn; if (type === "input") listeners[`${id}:set`] = (v) => { listeners.value = v; fn(); }; } }),
+    syncMuteButton() {}, updateAudioLabels() {}, applyPreviewSpeed() {}, updateExportNote() {}, updateVolumeValueText() {},
+    syncAudioButtons() { synced += 1; }, afterOpsChanged() {}, refreshExtraSourceAvailability() {},
+    askRestoreEditState: async (n) => { counts.push(n); return true; },
+    invoke: async (cmd, args) => { calls.push([cmd, args]); if (cmd === "stat_file") return [5, 6]; return cmd === "load_edit_state" ? row : null; },
+  });
+  vm.runInContext([
+    extractBlock("storedAudio", "function storedAudio(saved) {"),
+    "async " + extractBlock("checkEditState", "function checkEditState(path, myGen) {"),
+    extractBlock("saveEditStateNow", "async function saveEditStateNow() {"),
+    extractBlock("audioControl", "function audioControl(kind, muteId, volId) {"),
+  ].join("\n"), sb);
+  const fresh = () => {
+    sb.VE = Object.assign(baseState([]), { audio: { sys: { mute: false, vol: 100 }, mic: { mute: true, vol: 100 } }, floor: 0, redo: [], rev: 0, loadGen: 1, dirty: false, editStateKeepOn: true, editStateSize: 5, editStateMtime: 6, src: "a.mp4" });
+    calls.length = 0;
+  };
+  const stored = () => {
+    const save = calls.find(([cmd]) => cmd === "save_edit_state");
+    return save ? JSON.parse(save[1].ops) : null;
+  };
+  const off = JSON.stringify({ sys: { mute: false, vol: 100 }, mic: { mute: true, vol: 100 } });
+
+  fresh();
+  sb.$ = ((make) => (id) => Object.assign(make(id), id === "ve-vol-sys" ? { value: "40" } : {}))(sb.$);
+  vm.runInContext("audioControl('mic', 've-mute-mic', 've-vol-mic'); audioControl('sys', 've-mute-sys', 've-vol-sys')", sb);
+  listeners["ve-mute-mic:click"]();
+  expect("audio: unmuting marks the editor changed", sb.VE.dirty === true && sb.VE.rev === 1, `${sb.VE.dirty}/${sb.VE.rev}`);
+  await vm.runInContext("saveEditStateNow()", sb);
+  expect("audio: a change to it alone is stored", stored()?.audio?.mic?.mute === false, JSON.stringify(calls));
+  await vm.runInContext("closeWindow()", sb);
+  expect("audio: a change to it alone is asked about on close", asked === 1, String(asked));
+  fresh();
+  listeners["ve-vol-sys:input"]();
+  expect("audio: a volume change marks the editor changed", sb.VE.dirty === true && sb.VE.rev === 1 && sb.VE.audio.sys.vol === 40, `${sb.VE.dirty}/${sb.VE.rev}/${sb.VE.audio.sys.vol}`);
+
+  const trim = { tool: "trim", startMs: 0, endMs: 900 };
+  const restore = async (saved) => {
+    fresh();
+    counts.length = 0;
+    synced = 0;
+    row = JSON.stringify(saved);
+    await vm.runInContext("checkEditState('a.mp4', 1)", sb);
+    return `ops=${JSON.stringify(sb.VE.ops)} audio=${JSON.stringify(sb.VE.audio)} counts=${counts}`;
+  };
+  let got = await restore({ v: 1, ops: [trim], audio: { sys: { mute: true, vol: 40 }, mic: { mute: false, vol: 150 } } });
+  expect("audio: restore sets ops and audio", sb.VE.ops.length === 1 && JSON.stringify(sb.VE.audio) === JSON.stringify({ sys: { mute: true, vol: 40 }, mic: { mute: false, vol: 150 } }) && synced === 1 && counts.join() === "2", got);
+  got = await restore({ v: 1, ops: [], audio: { sys: { mute: false, vol: 100 }, mic: { mute: false, vol: 100 } } });
+  expect("audio: a draft with audio alone is offered", counts.join() === "1" && sb.VE.audio.mic.mute === false, got);
+  got = await restore({ v: 1, ops: [trim] });
+  expect("audio: a row without audio gives the defaults", sb.VE.ops.length === 1 && JSON.stringify(sb.VE.audio) === off && counts.join() === "1", got);
+  got = await restore({ v: 1, ops: [trim], audio: { sys: { mute: "yes", vol: "x" }, mic: { mute: 0, vol: 201 } } });
+  expect("audio: unusable values give the defaults", JSON.stringify(sb.VE.audio) === off && counts.join() === "1", got);
+  got = await restore({ v: 1, ops: [], audio: null });
+  expect("audio: nothing stored asks nothing", counts.length === 0, got);
+
+  // Unmuting while the probe still runs must not cost the source its default scale.
+  fresh();
+  Object.assign(sb.VE, { w: 1920, h: 1080, undoMax: 50, dirty: true });
+  sb.VE.audio.mic.mute = false;
+  vm.runInContext(extractBlock("applyDefaultScale", "function applyDefaultScale(key) {"), sb);
+  sb.afterOpsChanged = () => { sb.VE.dirty = true; };
+  expect("audio: a changed source still counts as untouched", vm.runInContext("untouched()", sb) === true);
+  vm.runInContext("applyDefaultScale('50')", sb);
+  expect("audio: the default scale stays part of the loaded state and the change stays unsaved", sb.VE.floor === 1 && sb.VE.baseOps.length === 1 && sb.VE.dirty === true, `${sb.VE.floor}/${sb.VE.baseOps.length}/${sb.VE.dirty}`);
 }
 
 // A draft that could not be stored keeps the editor on its recording: closing or switching would
@@ -1436,7 +1520,7 @@ async function probeSizeCheck() {
     VE: { probe: null, dur: 0, fps: 30, w: 0, h: 0, ops: [], dirty: false, pendingScaleKey: "480" },
     videoEl: { duration: NaN, videoWidth: 0, videoHeight: 0 },
     $: () => node, fmtTime: String, updateAudioLabels() {}, layoutTrack() {}, renderRects() {},
-    applyDefaultScale: (key) => applied.push(`${key}@${sb.VE.w}x${sb.VE.h}`),
+    applyDefaultScale: (key) => applied.push(`${key}@${sb.VE.w}x${sb.VE.h}`), untouched: () => !sb.VE.ops.length,
   });
   vm.runInContext(extractBlock("applyProbe", "function applyProbe(probe) {"), sb);
   sb.applyProbe(null);
@@ -1785,7 +1869,7 @@ async function waveResetCheck() {
   const sb = vm.createContext({
     VE: { dur: 60000, peaks: { 0: { values: [1] }, 1: { values: [1] } }, audio: {} }, $: el, dismissConfirm() {},
     veOriginalToggle: { reset() {} }, updateNudgeHint() {}, clearLiveOverlays() {}, syncAudioButtons() {}, showPanel() {},
-    applyPreviewTransform() {}, drawWave: (track) => drawn.push(`${track}:${sb.VE.peaks[track] || sb.VE.dur ? "old" : "empty"}`),
+    applyPreviewTransform() {}, drawWave: (track) => drawn.push(`${track}:${sb.VE.peaks[track] || sb.VE.dur ? "old" : "empty"}`), defaultAudio: () => ({}),
   });
   vm.runInContext(extractBlock("resetForNewSource", "function resetForNewSource() {"), sb);
   sb.resetForNewSource();
@@ -1793,7 +1877,7 @@ async function waveResetCheck() {
 }
 
 const finished = require("./finish_guard.js")();
-cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(clipAnchorCheck).then(fieldRefreshCheck).then(scaleCapCheck).then(extensionSwapCheck).then(reprobeCheck).then(seekedRedrawCheck).then(nudgeEdgeCheck).then(originalViewCheck).then(rectButtonCheck).then(languageRefreshCheck).then(zoomRangeCheck).then(waveResetCheck).then(() => {
+cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(audioDraftCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(clipAnchorCheck).then(fieldRefreshCheck).then(scaleCapCheck).then(extensionSwapCheck).then(reprobeCheck).then(seekedRedrawCheck).then(nudgeEdgeCheck).then(originalViewCheck).then(rectButtonCheck).then(languageRefreshCheck).then(zoomRangeCheck).then(waveResetCheck).then(() => {
 finished();
 if (problems.length) {
   console.log(`${problems.length} problem(s):`);
