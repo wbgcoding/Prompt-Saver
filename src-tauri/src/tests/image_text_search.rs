@@ -144,7 +144,15 @@ fn every_whole_prompt_sent_to_a_window_goes_through_window_prompt() {
     let restore = fn_body(&versions, "pub(crate) async fn restore_version(");
     assert!(restore.contains("app.emit(\"prompt-updated\", update_payload(stored.clone()))"), "restore_version emits the stored prompt");
     assert!(restore.contains("window_prompt(opened)"), "restore_version returns the opened copy");
-    for (name, src) in [("prompts_crud.rs", &crud), ("prompts_versions.rs", &versions)] {
+    // Turning an entry confidential, or back, reaches the open windows once the store is free.
+    let vault = source!("../vault_unlock.rs");
+    let secret = fn_body(&vault, "pub(crate) async fn set_prompt_secret(");
+    let freed = secret.find("drop(store);").expect("set_prompt_secret releases the store before it emits");
+    assert!(
+        secret[freed..].contains("app.emit(\"prompt-updated\", update_payload(p))"),
+        "set_prompt_secret tells the open windows"
+    );
+    for (name, src) in [("prompts_crud.rs", &crud), ("prompts_versions.rs", &versions), ("vault_unlock.rs", &vault)] {
         for line in src.lines().filter(|l| l.contains("\"prompt-updated\"")) {
             assert!(line.contains("update_payload("), "{name} emits a prompt without update_payload: {line}");
         }

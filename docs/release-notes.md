@@ -26,6 +26,7 @@
 - **Confidential prompts** stay out of the Windows clipboard history and cloud clipboard also when copied with filled placeholders, from a rotation or as part of a chain.
 - **Confidential prompts**: the compare view asks before it writes confidential text into an ordinary prompt, and the export says that only this vault can read encrypted prompts again.
 - **Confidential prompts**: a changed lock time also applies to a vault that is already open, and plain text copies left in the sync folder go to the recycle bin.
+- **Confidential prompts**: floating buttons and folder windows that are already open drop the text as soon as a prompt turns confidential, so it can no longer be dragged into another program.
 - **Recordings**: the automatic cleanup no longer deletes recordings while the database or settings cannot be read, and a custom retention deletes nothing before a number is entered.
 - **Undoing a deleted view** also brings back its folders with their names, colors and contents.
 - **Moving or removing a prompt from a view** also works when it lies in a folder.

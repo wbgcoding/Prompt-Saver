@@ -295,8 +295,15 @@ pub(crate) async fn set_prompt_secret(app: AppHandle, state: State<'_, Db>, id: 
         });
     }
     let secret_key = secret_session_key(timeout);
-    Ok(AppState {
+    let stored = store.prompts.iter().find(|p| p.id == id).cloned();
+    let after = AppState {
         prompts: slim_prompts(&store.prompts, secret_key.as_deref()),
         settings: webview_settings(&store.settings),
-    })
+    };
+    drop(store);
+    // Open pills and folder windows keep their own copy of the text, so both directions reach them.
+    if let Some(p) = stored {
+        let _ = app.emit("prompt-updated", update_payload(p));
+    }
+    Ok(after)
 }
