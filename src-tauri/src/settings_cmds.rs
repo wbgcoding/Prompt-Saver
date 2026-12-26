@@ -487,9 +487,9 @@ pub(crate) fn set_ui_flag(app: AppHandle, state: State<Db>, key: String, enabled
                 write_ocr_wipe(&app, &store, "index switch-off");
             }
         }
-        is_sync_enable.then(|| store.settings.clone())
+        is_sync_enable.then(|| (store.settings.clone(), crate::rotation_allowed_for(&store)))
     };
-    if let Some(settings) = snapshot {
+    if let Some((settings, rotate)) = snapshot {
         // Switching the feature back off has to happen under its own lock, and
         // must not clobber whatever else was written in the meantime.
         let abort = |app: &AppHandle, state: &State<Db>| {
@@ -502,7 +502,7 @@ pub(crate) fn set_ui_flag(app: AppHandle, state: State<Db>, key: String, enabled
         // of syncing unprotected.
         let keep = ui_value(&settings, "backupKeep") as usize;
         let gfs = gfs_from_settings(&settings);
-        if let Err(e) = do_backup(&app, keep, gfs) {
+        if let Err(e) = do_backup(&app, keep, gfs, rotate) {
             append_crash_log(&format!("prompt-sync activation backup failed: {e}"));
             abort(&app, &state);
             return Err(format!("sync-backup-failed: {e}"));

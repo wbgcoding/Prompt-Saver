@@ -168,7 +168,7 @@ pub(crate) fn run_standalone_with(resolve_dir: impl FnOnce() -> PathBuf, argv: &
             return 4;
         }
         let keep = keep.unwrap_or_else(|| default_keep(&store.settings));
-        return match restore_backup_standalone(&dir, name, keep, scope, &store.settings) {
+        return match restore_backup_standalone(&dir, name, keep, scope, &store) {
             Ok(()) => {
                 outln(format_args!("restored backup {name}"));
                 0
@@ -457,7 +457,8 @@ pub(super) async fn run_in_process_inner(app: &AppHandle, argv: Vec<String>, cwd
             crate::merge_pending_float_pos(&mut store.settings);
             crate::flush_settings(app, &store.settings);
             let root = crate::backups_dir_for(&dir, &store.settings);
-            let done = crate::backup_released(store, &dir, &root, keep, gfs, || {});
+            let rotate = crate::rotation_allowed_for(&store);
+            let done = crate::backup_released(store, &dir, &root, keep, gfs, rotate, || {});
             return match done {
                 Ok(name) => (Outcome::ok(if *json { format!("{{\"name\":\"{name}\"}}\n") } else { format!("{name}\n") }), None),
                 Err(e) => (Outcome::err(3, format!("{e}\n")), None),

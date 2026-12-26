@@ -199,7 +199,7 @@ fn snap_file(files: &Path, name: &str) -> PathBuf {
 }
 
 // A snapshot folder whose prompts table holds one prompt per attachment, in one plain unsealed row each.
-fn write_snapshot(backups: &Path, stamp: &str, attachments: &[&Path]) -> PathBuf {
+pub(super) fn write_snapshot(backups: &Path, stamp: &str, attachments: &[&Path]) -> PathBuf {
     let folder = backups.join(stamp);
     std::fs::create_dir_all(&folder).unwrap();
     let raw = folder.join("raw.db");

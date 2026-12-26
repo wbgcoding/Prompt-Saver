@@ -98,7 +98,7 @@ fn a_new_empty_snapshot_gets_its_names_cache_at_creation() {
     }
     let root = dir.join("backups");
     let guard_src = std::sync::Mutex::new(0u8);
-    let name = backup_released(guard_src.lock().unwrap(), &dir, &root, 5, None, || {}).unwrap();
+    let name = backup_released(guard_src.lock().unwrap(), &dir, &root, 5, None, true, || {}).unwrap();
     assert!(root.join(&name).join(BACKUP_NAMES_FILE).exists(), "written when the snapshot is made, not at the first listing");
     let _ = std::fs::remove_dir_all(&dir);
 }

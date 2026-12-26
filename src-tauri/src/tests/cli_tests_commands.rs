@@ -688,6 +688,26 @@ fn backup_create_then_list_finds_the_new_snapshot() {
     assert_eq!(rows.len(), 1);
 }
 
+// With rows that cannot be read, the retention values are unknown and the new snapshot holds the
+// damaged state: it is kept beside the older ones and pushes none out.
+#[test]
+fn a_backup_of_a_locked_store_drops_no_older_snapshot() {
+    let tmp = TempDir::new("backup-locked");
+    let mut conn = db_conn_at(tmp.path()).expect("open store");
+    let mut written = WrittenRows::new();
+    db_write_prompts(&mut conn, &[], &mut written).ok();
+    drop(conn);
+    let root = tmp.path().join("backups");
+    for day in 1..=12 {
+        crate::tests::fake_snapshot(&root, &format!("2026-01-{day:02}_10-00-00"));
+    }
+    let mut store = fixture_store();
+    store.prompts_locked = true;
+    let created = cmd_backup_create(&store, tmp.path(), Some(10), false);
+    assert_eq!(created.code, 0, "stderr: {}", created.stderr);
+    assert_eq!(std::fs::read_dir(&root).unwrap().count(), 13);
+}
+
 // A full restore replaces the database, so the old journal files go with it. (A selective
 // restore leaves them alone; SQLite itself folds or drops them when it closes the live file.)
 #[test]
@@ -705,7 +725,7 @@ fn a_full_restore_removes_the_old_journal_files() {
     let shm = tmp.path().join("data.db-shm");
     std::fs::write(&wal, b"journal").unwrap();
     std::fs::write(&shm, b"index").unwrap();
-    restore_backup_standalone(tmp.path(), &name, 5, "all", &store.settings).unwrap();
+    restore_backup_standalone(tmp.path(), &name, 5, "all", &store).unwrap();
     assert!(!wal.exists() && !shm.exists());
 }
 

@@ -309,7 +309,7 @@ fn tiered_retention_ignores_names_without_a_date_for_its_tiers() {
 #[test]
 fn rotation_keeps_the_newest_snapshots_by_name() {
     let dir = rotation_dir("rot-plain", &["2026-01-01_10-00-00", "2026-01-02_10-00-00", "2026-01-03_10-00-00"]);
-    rotate_backups_at(&dir, 2, None, None);
+    rotate_backups_at(&dir, 2, None, &[]);
     assert_eq!(rotation_left(&dir), ["2026-01-02_10-00-00", "2026-01-03_10-00-00"]);
     let _ = fs::remove_dir_all(&dir);
 }
@@ -318,7 +318,7 @@ fn rotation_keeps_the_newest_snapshots_by_name() {
 fn rotation_orders_snapshots_of_one_second_by_their_number() {
     let names = ["2026-01-01_10-00-00", "2026-01-01_10-00-00-2", "2026-01-01_10-00-00-10", "2026-01-01_10-00-00-9"];
     let dir = rotation_dir("rot-suffix", &names);
-    rotate_backups_at(&dir, 2, None, None);
+    rotate_backups_at(&dir, 2, None, &[]);
     assert_eq!(rotation_left(&dir), ["2026-01-01_10-00-00-10", "2026-01-01_10-00-00-9"]);
     let _ = fs::remove_dir_all(&dir);
     assert!(backup_order_key("2026-01-01_10-00-00-2") < backup_order_key("2026-01-01_10-00-00-10"));
@@ -329,7 +329,7 @@ fn rotation_orders_snapshots_of_one_second_by_their_number() {
 #[test]
 fn rotation_with_a_keep_of_zero_still_leaves_the_newest_snapshot() {
     let dir = rotation_dir("rot-zero", &["2026-01-01_10-00-00", "2026-01-02_10-00-00"]);
-    rotate_backups_at(&dir, 0, None, None);
+    rotate_backups_at(&dir, 0, None, &[]);
     assert_eq!(rotation_left(&dir), ["2026-01-02_10-00-00"]);
     let _ = fs::remove_dir_all(&dir);
 }
@@ -339,7 +339,7 @@ fn a_protected_snapshot_survives_tiered_rotation_too() {
     let names = ["2026-01-01_10-00-00", "2026-01-02_10-00-00", "2026-01-03_10-00-00", "2026-01-04_10-00-00"];
     let dir = rotation_dir("rot-protect-gfs", &names);
     let g = GfsConfig { daily: 1, weekly: 0, monthly: 0, yearly: 0 };
-    rotate_backups_at(&dir, 1, Some(g), Some("2026-01-01_10-00-00"));
+    rotate_backups_at(&dir, 1, Some(g), &["2026-01-01_10-00-00"]);
     assert_eq!(rotation_left(&dir), ["2026-01-01_10-00-00", "2026-01-04_10-00-00"]);
     let _ = fs::remove_dir_all(&dir);
 }
@@ -350,7 +350,7 @@ fn a_foreign_folder_holding_a_database_is_neither_listed_nor_rotated() {
     // ("2025 Archiv" sorts before every stamp, "1999" passes the character check) must survive.
     let names = ["2025 Archiv", "1999", "2026-01-01_10-00-00", "2026-01-02_10-00-00"];
     let dir = rotation_dir("rot-foreign", &names);
-    rotate_backups_at(&dir, 1, None, None);
+    rotate_backups_at(&dir, 1, None, &[]);
     assert_eq!(rotation_left(&dir), ["1999", "2025 Archiv", "2026-01-02_10-00-00"]);
     let listed: Vec<String> = list_backups_impl_at(&dir).into_iter().map(|b| b.name).collect();
     assert_eq!(listed, ["2026-01-02_10-00-00"]);
@@ -360,7 +360,7 @@ fn a_foreign_folder_holding_a_database_is_neither_listed_nor_rotated() {
 #[test]
 fn a_protected_name_that_is_not_on_disk_changes_nothing() {
     let dir = rotation_dir("rot-protect-none", &["2026-01-01_10-00-00", "2026-01-02_10-00-00"]);
-    rotate_backups_at(&dir, 1, None, Some("2030-01-01_00-00-00"));
+    rotate_backups_at(&dir, 1, None, &["2030-01-01_00-00-00"]);
     assert_eq!(rotation_left(&dir), ["2026-01-02_10-00-00"]);
     let _ = fs::remove_dir_all(&dir);
 }
@@ -369,7 +369,7 @@ fn a_protected_name_that_is_not_on_disk_changes_nothing() {
 fn rotation_of_a_missing_folder_does_nothing() {
     let dir = scratch_dir("fmt2", "rot-missing");
     let gone = dir.join("nope");
-    rotate_backups_at(&gone, 1, None, None);
+    rotate_backups_at(&gone, 1, None, &[]);
     assert!(!gone.exists());
     let _ = fs::remove_dir_all(&dir);
 }
@@ -382,7 +382,7 @@ fn a_folder_with_a_plain_database_counts_as_a_snapshot() {
         fs::write(dir.join(n).join("data.db"), b"x").unwrap();
     }
     assert!(backup_db_file(&dir.join("2026-01-01_10-00-00")).is_some_and(|p| p.ends_with("data.db")));
-    rotate_backups_at(&dir, 1, None, None);
+    rotate_backups_at(&dir, 1, None, &[]);
     assert_eq!(rotation_left(&dir), ["2026-01-02_10-00-00"]);
     let _ = fs::remove_dir_all(&dir);
 }
@@ -397,4 +397,87 @@ fn a_compressed_snapshot_is_found_before_a_plain_one() {
     assert!(backup_db_file(&empty).is_none());
     let _ = fs::remove_dir_all(&dir);
     let _ = fs::remove_dir_all(&empty);
+}
+
+// A stamp a year ahead of the clock: what is left behind when the clock is set back.
+fn stamp_ahead(day: u8) -> String {
+    let year: i32 = local_stamp()[..4].parse().unwrap();
+    format!("{}-01-{day:02}_10-00-00", year + 1)
+}
+
+// A data folder with an empty store, and the folder its snapshots go to.
+fn small_store(tag: &str) -> (PathBuf, PathBuf) {
+    let data = scratch_dir("fmt2", tag);
+    Connection::open(data.join("data.db"))
+        .unwrap()
+        .execute_batch("CREATE TABLE prompts(id TEXT PRIMARY KEY, ord INTEGER NOT NULL, data TEXT NOT NULL);")
+        .unwrap();
+    let root = data.join("backups");
+    (data, root)
+}
+
+#[test]
+fn the_backup_just_made_survives_snapshots_stamped_ahead() {
+    let (data, root) = small_store("rot-ahead-made");
+    for day in [1, 2] {
+        super::diff_writes_common::fake_snapshot(&root, &stamp_ahead(day));
+    }
+    let made = do_backup_at(&data, &root, 2, None, true).unwrap();
+    assert!(root.join(&made).exists(), "the returned snapshot must be on disk");
+    let _ = fs::remove_dir_all(&data);
+}
+
+#[test]
+fn snapshots_stamped_ahead_take_no_keep_place() {
+    let (data, root) = small_store("rot-ahead-places");
+    for name in [stamp_ahead(1), stamp_ahead(2), "2026-01-01_10-00-00".to_string()] {
+        super::diff_writes_common::fake_snapshot(&root, &name);
+    }
+    // Back to back, so usually within one second.
+    let first = do_backup_at(&data, &root, 2, None, true).unwrap();
+    let second = do_backup_at(&data, &root, 2, None, true).unwrap();
+    assert!(root.join(&first).exists(), "the previous real snapshot must not make way for later dated ones");
+    assert!(root.join(&second).exists());
+    assert!(!root.join("2026-01-01_10-00-00").exists(), "real snapshots still rotate");
+    assert!(root.join(stamp_ahead(1)).exists() && root.join(stamp_ahead(2)).exists());
+    let _ = fs::remove_dir_all(&data);
+}
+
+#[test]
+fn tiered_rotation_passes_over_snapshots_stamped_ahead() {
+    let (one, two) = (stamp_ahead(1), stamp_ahead(2));
+    let names = ["2026-01-01_10-00-00", "2026-01-02_10-00-00", "2026-01-03_10-00-00", one.as_str(), two.as_str()];
+    let dir = rotation_dir("rot-ahead-gfs", &names);
+    let g = GfsConfig { daily: 2, weekly: 0, monthly: 0, yearly: 0 };
+    rotate_backups_at(&dir, 1, Some(g), &[]);
+    assert_eq!(rotation_left(&dir), names[1..]);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+// Two snapshots in one second: once the plain name is free again the next one takes it, and it
+// sorts before its "-2" neighbour.
+#[test]
+fn a_new_backup_whose_name_sorts_oldest_survives_with_its_attachment() {
+    let (data, root) = small_store("rot-reused-name");
+    let files = data.join("files");
+    fs::create_dir_all(&files).unwrap();
+    let attached = files.join("x.png");
+    fs::write(&attached, b"x").unwrap();
+    let p = Prompt { id: "p".into(), file_path: attached.to_string_lossy().to_string(), ..Default::default() };
+    Connection::open(data.join("data.db"))
+        .unwrap()
+        .execute("INSERT INTO prompts VALUES (?1, 0, ?2)", rusqlite::params![p.id, serde_json::to_string(&p).unwrap()])
+        .unwrap();
+    let pending = backup_snapshot(&data, &root).unwrap();
+    let base = fs::read_dir(&root).unwrap().flatten().next().unwrap().file_name().to_string_lossy().to_string();
+    let neighbour = root.join(format!("{base}-2"));
+    super::diff_writes_common::fake_snapshot(&root, &format!("{base}-2"));
+    let made = backup_pack(pending, &root, 1, None, true).unwrap();
+    assert!(root.join(&made).exists(), "the returned snapshot must be on disk");
+    // The stand-in neighbour holds no database and would shelter every older file by itself.
+    fs::remove_dir_all(&neighbour).unwrap();
+    let empty = std::collections::HashSet::new();
+    sweep_orphan_files_in(&files, &empty, || Some(std::collections::HashSet::new()), || snapshot_file_refs(&root, &data));
+    assert!(attached.exists(), "the new snapshot names this file");
+    let _ = fs::remove_dir_all(&data);
 }
