@@ -1660,7 +1660,7 @@ export default {
     errVideoEditorBusy: "视频编辑器仍在打开中，请稍后再试。",
     errDataMoveRecording: "请先停止录制，再移动数据文件夹。",
     errDataMoveBusy: "数据文件夹正在移动中。",
-    errDataMoveJobs: "仍在处理视频。请在处理完成后移动数据文件夹。",
+    errDataMoveJobs: "后台任务仍在运行。请等它们完成后再移动数据文件夹。",
     errToolStart: "无法启动视频工具",
     errFfmpegTimeout: "ffmpeg 未能及时响应。该文件是否位于速度较慢或已断开连接的驱动器上？",
     errMicMux: "无法添加麦克风音轨",

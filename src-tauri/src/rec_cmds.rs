@@ -812,7 +812,7 @@ fn stop_recording_with(app: &AppHandle, mode: StopMode, take_closed: &dyn Fn()) 
     // shutdown, and the file must be playable before the process is ended.
     let stopped = recording::stop(session);
     REC_FILE_CLOSED.store(true, Ordering::SeqCst);
-    let (path,dropped, encode_error, mic_wav_path, canvas_note, crop_rect, canvas_size, resize_crop_at_ms) = stopped;
+    let (path, dropped, encode_error, mic_wav_path, canvas_note, crop_rect, canvas_size, resize_crop_at_ms) = stopped;
     // Crop only when the union of every placed frame is smaller than the canvas; a window that
     // used the whole canvas leaves nothing to trim.
     let needs_crop = crop_rect.is_some_and(|(x, y, w, h)| x > 0 || y > 0 || w < canvas_size.0 || h < canvas_size.1);

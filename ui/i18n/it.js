@@ -1660,7 +1660,7 @@ export default {
     errVideoEditorBusy: "L'editor video si sta ancora aprendo. Riprova tra un momento.",
     errDataMoveRecording: "Interrompi la registrazione prima di spostare la cartella dei dati.",
     errDataMoveBusy: "La cartella dei dati è già in fase di spostamento.",
-    errDataMoveJobs: "Un video è ancora in elaborazione. Sposta la cartella dei dati quando ha finito.",
+    errDataMoveJobs: "Ci sono ancora attività in background. Sposta la cartella dei dati quando sono finite.",
     errToolStart: "Non è stato possibile avviare lo strumento video",
     errFfmpegTimeout: "ffmpeg non ha risposto in tempo. Il file si trova su un'unità lenta o scollegata?",
     errMicMux: "Non è stato possibile aggiungere la traccia del microfono",

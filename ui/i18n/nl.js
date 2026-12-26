@@ -1660,7 +1660,7 @@ export default {
     errVideoEditorBusy: "De video-editor wordt nog geopend. Probeer het zo meteen opnieuw.",
     errDataMoveRecording: "Stop de opname voordat je de gegevensmap verplaatst.",
     errDataMoveBusy: "De gegevensmap wordt al verplaatst.",
-    errDataMoveJobs: "Er wordt nog een video verwerkt. Verplaats de gegevensmap als die klaar is.",
+    errDataMoveJobs: "Er lopen nog achtergrondtaken. Verplaats de gegevensmap als ze klaar zijn.",
     errToolStart: "Het videohulpprogramma kon niet worden gestart",
     errFfmpegTimeout: "ffmpeg reageerde niet op tijd. Staat het bestand op een trage of losgekoppelde schijf?",
     errMicMux: "Het microfoonspoor kon niet worden toegevoegd",

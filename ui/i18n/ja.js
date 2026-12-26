@@ -1660,7 +1660,7 @@ export default {
     errVideoEditorBusy: "動画エディターはまだ開いている途中です。少し待ってからもう一度お試しください。",
     errDataMoveRecording: "データフォルダーを移動する前に録画を停止してください。",
     errDataMoveBusy: "データフォルダーはすでに移動中です。",
-    errDataMoveJobs: "まだ動画を処理中です。完了してからデータフォルダーを移動してください。",
+    errDataMoveJobs: "バックグラウンド処理がまだ実行中です。完了してからデータフォルダーを移動してください。",
     errToolStart: "動画ツールを起動できませんでした",
     errFfmpegTimeout: "ffmpeg が時間内に応答しませんでした。ファイルが低速なドライブ、または接続が切れたドライブにありませんか？",
     errMicMux: "マイクのトラックを追加できませんでした",

@@ -1667,7 +1667,7 @@ export default {
     errVideoEditorBusy: "Der Video-Editor öffnet sich noch. Versuche es gleich noch einmal.",
     errDataMoveRecording: "Beende zuerst die Aufnahme, dann kannst du den Datenordner verschieben.",
     errDataMoveBusy: "Der Datenordner wird gerade schon verschoben.",
-    errDataMoveJobs: "Ein Video wird noch verarbeitet. Verschiebe den Datenordner, wenn es fertig ist.",
+    errDataMoveJobs: "Hintergrundaufgaben laufen noch. Verschiebe den Datenordner, wenn sie fertig sind.",
     errToolStart: "Das Videowerkzeug konnte nicht gestartet werden",
     errFfmpegTimeout: "ffmpeg hat nicht rechtzeitig geantwortet. Liegt die Datei auf einem langsamen oder getrennten Laufwerk?",
     errMicMux: "Die Mikrofonspur konnte nicht hinzugefügt werden",

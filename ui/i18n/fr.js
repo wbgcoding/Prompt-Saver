@@ -1664,7 +1664,7 @@ export default {
     errVideoEditorBusy: "L'éditeur vidéo est encore en cours d'ouverture. Réessayez dans un instant.",
     errDataMoveRecording: "Arrêtez l'enregistrement avant de déplacer le dossier de données.",
     errDataMoveBusy: "Le dossier de données est déjà en cours de déplacement.",
-    errDataMoveJobs: "Une vidéo est encore en cours de traitement. Déplacez le dossier de données quand elle sera prête.",
+    errDataMoveJobs: "Des tâches d'arrière-plan sont encore en cours. Déplacez le dossier de données quand elles seront terminées.",
     errToolStart: "L'outil vidéo n'a pas pu être démarré",
     errFfmpegTimeout: "ffmpeg n'a pas répondu à temps. Le fichier se trouve-t-il sur un lecteur lent ou déconnecté ?",
     errMicMux: "La piste du microphone n'a pas pu être ajoutée",
