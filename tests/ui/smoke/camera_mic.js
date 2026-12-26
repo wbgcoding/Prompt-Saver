@@ -8,6 +8,7 @@ const fs = require("fs");
 const http = require("http");
 const os = require("os");
 const path = require("path");
+const { headlessArgs } = require("../../browser_path");
 
 const browser = process.argv[2];
 const ui = path.join(__dirname, "..", "..", "..", "ui");
@@ -62,7 +63,7 @@ async function main() {
   const origin = `http://127.0.0.1:${server.address().port}`;
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), "ps-smoke-cam-"));
   const child = spawn(browser, [
-    "--headless=new", "--disable-gpu", "--no-first-run", "--remote-debugging-port=0",
+    ...headlessArgs(browser), "--disable-gpu", "--no-first-run", "--remote-debugging-port=0",
     `--user-data-dir=${profile}`, "--use-fake-device-for-media-stream", "about:blank",
   ], { stdio: "ignore", windowsHide: true });
   try {

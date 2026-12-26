@@ -43,17 +43,12 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).parent
+sys.path.insert(0, str(REPO / "tests"))
+from browser_path import find_browser, headless_args  # noqa: E402
 # Cases are independent (own page, own profile): three browsers at a time, below normal
 # priority and hidden, results printed in the declared order.
 MAX_JOBS = 3
 BROWSER_FLAGS = (0x00004000 | 0x08000000) if os.name == "nt" else 0
-
-CHROME_CANDIDATES = [
-    r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-    r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
-    r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-    r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
-]
 
 # The app's own minimum window width: the narrowest the user can make it.
 MIN_W = json.loads((REPO / "src-tauri" / "tauri.conf.json").read_text(encoding="utf-8"))["app"]["windows"][0]["minWidth"]
@@ -892,7 +887,7 @@ def run(browser, tmp, name, probe, w, h, lang):
     wrapper = tmp / f"wrap-{name}.html"
     wrapper.write_text(WRAPPER % (f"ui/{page.name}", w, h), encoding="utf-8")
     proc = subprocess.run(
-        [browser, "--headless=new", "--disable-gpu", "--no-first-run",
+        [browser, *headless_args(browser), "--disable-gpu", "--no-first-run",
          f"--user-data-dir={tmp / ('profile-' + name)}", "--allow-file-access-from-files",
          f"--window-size={max(w + 30, 520)},{h + 140}", "--virtual-time-budget=60000",
          "--dump-dom", wrapper.as_uri()],
@@ -907,7 +902,7 @@ def run(browser, tmp, name, probe, w, h, lang):
 
 
 def main():
-    browser = next((p for p in CHROME_CANDIDATES if Path(p).exists()), None)
+    browser = find_browser()
     if not browser:
         if os.environ.get("CI"):
             print("FAIL: no Chromium browser found on a CI runner")

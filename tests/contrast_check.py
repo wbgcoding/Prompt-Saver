@@ -32,13 +32,8 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 HERE = Path(__file__).parent
-
-CHROME_CANDIDATES = [
-    r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-    r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
-    r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-    r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
-]
+sys.path.insert(0, str(REPO / "tests"))
+from browser_path import find_browser, headless_args  # noqa: E402
 
 # The seven shipped colour worlds (ui/main.js BUILTIN_THEMES) plus, on the
 # main window only, three generated palettes exercising the colour editor's
@@ -460,7 +455,7 @@ def run_window(browser, tmp, name):
     html = html.replace("</body>", js + "</body>")
     side.write_text(html, encoding="utf-8")
     proc = subprocess.run(
-        [browser, "--headless=new", "--disable-gpu", "--no-first-run",
+        [browser, *headless_args(browser), "--disable-gpu", "--no-first-run",
          f"--user-data-dir={tmp / ('profile-' + name)}", "--allow-file-access-from-files",
          "--window-size=1400,900", "--virtual-time-budget=60000",
          "--dump-dom", side.as_uri()],
@@ -475,7 +470,7 @@ def run_window(browser, tmp, name):
 def main():
     # Findings quote UI text (stars, arrows); a cp1252 console must not crash on them.
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    browser = next((p for p in CHROME_CANDIDATES if Path(p).exists()), None)
+    browser = find_browser()
     if not browser:
         if os.environ.get("CI"):
             print("FAIL: no Chromium browser found on a CI runner")

@@ -9,14 +9,9 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { pathToFileURL } = require("url");
+const { findBrowser, headlessArgs } = require("../browser_path");
 
 const UI = process.env.UI_CHECK_DIR || path.join(__dirname, "..", "..", "ui");
-const BROWSERS = [
-  "C:/Program Files/Google/Chrome/Application/chrome.exe",
-  "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
-  "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
-  "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
-];
 const LIMIT_MS = 90000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const problems = [];
@@ -169,7 +164,7 @@ function removeOldFolders() {
 
 async function connect(browser, work) {
   const profile = path.join(work, "profile");
-  child = spawn(browser, ["--headless=new", "--disable-gpu", "--remote-debugging-port=0", `--user-data-dir=${profile}`,
+  child = spawn(browser, [...headlessArgs(browser), "--disable-gpu", "--remote-debugging-port=0", `--user-data-dir=${profile}`,
     "--no-first-run", "--allow-file-access-from-files", "about:blank"], { stdio: "ignore", windowsHide: true });
   const portFile = path.join(profile, "DevToolsActivePort");
   let lines = [];
@@ -248,7 +243,7 @@ const STILL = [["the app's switch", { still: true }], ["reduced motion", { reduc
 
 async function main() {
   const wanted = process.argv.slice(2);
-  const browser = BROWSERS.find((p) => fs.existsSync(p));
+  const browser = findBrowser();
   if (!browser) {
     console.log(process.env.CI ? "page_style_check: no Chromium browser found on a CI runner" : "page_style_check: SKIP, no Chromium browser found");
     return process.env.CI ? 1 : 0;

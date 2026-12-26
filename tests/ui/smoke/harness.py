@@ -4,10 +4,13 @@ import json
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 HERE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "tests"))
+from browser_path import headless_args  # noqa: E402
 # A dynamic import that was not preloaded never resolves under --virtual-time-budget,
 # and the language passes switch the UI language at run time, so every language file
 # is preloaded in the staged main page.
@@ -53,13 +56,6 @@ setInterval(() => {
   } catch (e) {}
 }, 200);
 </script>"""
-
-CHROME_CANDIDATES = [
-    r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-    r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
-    r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-    r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
-]
 
 # The secondary windows are small by nature, so they get the same "nothing escapes the
 # window" rule as the main one. Their own scroll containers are allowed to clip.
@@ -144,7 +140,7 @@ def run_chrome(browser, profile, window_size, budget_ms, uri, timeout, done_mark
 
     def once(prof):
         return subprocess.run(
-            [browser, "--headless=new", "--disable-gpu", "--no-first-run",
+            [browser, *headless_args(browser), "--disable-gpu", "--no-first-run",
              f"--user-data-dir={prof}", "--allow-file-access-from-files",
              f"--window-size={window_size}", f"--virtual-time-budget={budget_ms}",
              # Transitions stand still under virtual time, so the pages run with reduced motion and

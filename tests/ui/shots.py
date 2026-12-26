@@ -27,7 +27,8 @@ import threading
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from smoke.harness import CHROME_CANDIDATES  # noqa: E402
+from smoke import harness  # noqa: E402,F401  (puts tests/ on the path)
+from browser_path import find_browser  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 UI = REPO / "ui"
@@ -430,9 +431,9 @@ def main():
               .group(1).replace('"', "").replace(" ", "").split(",")) if args.theme == "all" else args.theme.split(",")
     scales = args.scale.split(",")
     text_scales = args.text_scale.split(",")
-    chrome = next((c for c in CHROME_CANDIDATES if Path(c).exists()), None)
+    chrome = find_browser()
     if not chrome:
-        print("no Chrome or Edge found")
+        print("no browser found, see tests/browser_path.py")
         return 1
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()

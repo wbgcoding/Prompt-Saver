@@ -23,14 +23,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "tests"))
 from i18n_files import combined_source  # noqa: E402
+from browser_path import find_browser, headless_args  # noqa: E402
 HERE = Path(__file__).parent
-
-CHROME_CANDIDATES = [
-    r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-    r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
-    r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-    r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
-]
 
 # kind, key, tab title key, group title key, depth (0 = unindented, n = at least n)
 EXPECTED = [
@@ -628,7 +622,7 @@ def run(browser, tmp, name, probe, seed, size=(1280, 900), budget=60000, head=""
         .replace("</body>", probe + "</body>"),
         encoding="utf-8")
     proc = subprocess.run(
-        [browser, "--headless=new", "--force-prefers-reduced-motion", "--disable-gpu", "--no-first-run",
+        [browser, *headless_args(browser), "--force-prefers-reduced-motion", "--disable-gpu", "--no-first-run",
          f"--user-data-dir={tmp / ('profile-' + name + '-' + str(_runs))}",
          "--allow-file-access-from-files",
          f"--window-size={size[0]},{size[1]}", f"--virtual-time-budget={budget}",
@@ -661,7 +655,7 @@ def source_problems():
 
 def main():
     problems = source_problems()
-    browser = next((p for p in CHROME_CANDIDATES if Path(p).exists()), None)
+    browser = find_browser()
     if not browser:
         for p in problems:
             print("FAIL:", p)

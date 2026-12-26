@@ -94,7 +94,7 @@ for cores, want in ((1, 1), (4, 1), (7, 1), (8, 2), (12, 3), (28, 3)):
 
 # The translated labels of a SMOKE_LANGS run must survive a pipe that follows the Windows code page.
 PRINT_JA = ("import sys; sys.path.insert(0, 'tests/ui'); import smoke_test as s; "
-            "s.check_probe_ids = lambda: print('\\u30bf\\u30d6') or 0; s.CHROME_CANDIDATES = []; "
+            "s.check_probe_ids = lambda: print('\\u30bf\\u30d6') or 0; s.find_browser = lambda: None; "
             "sys.argv = ['smoke_test']; s.main()")
 piped = real_run([sys.executable, "-c", PRINT_JA], cwd=ROOT, capture_output=True,
                  env=dict(os.environ, PYTHONIOENCODING="cp1252", PYTHONUTF8="0"))

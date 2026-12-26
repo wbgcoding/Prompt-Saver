@@ -29,8 +29,7 @@ an idle machine (CALIB_REF_MS, the slowest idle sample), never below 1. A busy P
 and the paths alike, so a loaded run no longer reads as a regression; a real
 slowdown of one path leaves the workload alone and still fails. Skips cleanly when no Chromium browser is installed, same as smoke_test.
 
-Requires a Chromium-family browser (Chrome or Edge) on PATH at one of the
-locations below; there is no bundled fallback.
+Requires a browser found by browser_path.py (a headless shell, else an installed one).
 
 Run:  python tests/perf_hot_paths.py [--rust-only]
 Exit: 0 = all under target (or skipped), 1 = something is genuinely slow.
@@ -49,13 +48,8 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 HERE = Path(__file__).parent
-
-CHROME_CANDIDATES = [
-    r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-    r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
-    r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-    r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
-]
+sys.path.insert(0, str(REPO / "tests"))
+from browser_path import find_browser, headless_args  # noqa: E402
 
 # Generous on purpose: this catches an actual O(n^2)-class regression, not
 # machine-to-machine noise. A number that stays comfortably under these on a
@@ -631,7 +625,7 @@ def run_browser(browser, profile, page, size, limit_s):
     text = page.read_text(encoding="utf-8").replace(RESULT_PORT_TOKEN, str(srv.server_port))
     page.write_text(text, encoding="utf-8")
     proc = subprocess.Popen(
-        [browser, "--headless=new", "--disable-gpu", "--no-first-run",
+        [browser, *headless_args(browser), "--disable-gpu", "--no-first-run",
          f"--user-data-dir={profile}", "--allow-file-access-from-files",
          f"--window-size={size}", "--disable-background-timer-throttling",
          "--disable-renderer-backgrounding", page.as_uri()],
@@ -696,7 +690,7 @@ def main():
     calib = []
     if args.rust_only:
         return report(rows, all_errors, calib)
-    browser = next((p for p in CHROME_CANDIDATES if Path(p).exists()), None)
+    browser = find_browser()
     if not browser:
         print("SKIP: no Chromium browser found for UI timings")
         return report(rows, all_errors, calib)

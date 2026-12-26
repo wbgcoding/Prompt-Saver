@@ -24,13 +24,8 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).parent
-
-CHROME_CANDIDATES = [
-    r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-    r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
-    r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-    r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
-]
+sys.path.insert(0, str(REPO / "tests"))
+from browser_path import find_browser, headless_args  # noqa: E402
 
 # Shared by the three probes: the audit itself and the result hand-off.
 COMMON = """
@@ -232,7 +227,7 @@ def run(browser, tmp, name, probe, size, budget, pre=""):
         .replace("</body>", probe + "</body>"),
         encoding="utf-8")
     proc = subprocess.run(
-        [browser, "--headless=new", "--disable-gpu", "--no-first-run",
+        [browser, *headless_args(browser), "--disable-gpu", "--no-first-run",
          f"--user-data-dir={tmp / ('profile-' + name)}", "--allow-file-access-from-files",
          f"--window-size={size[0]},{size[1]}", f"--virtual-time-budget={budget}",
          "--dump-dom", side.as_uri()],
@@ -245,7 +240,7 @@ def run(browser, tmp, name, probe, size, budget, pre=""):
 
 
 def main():
-    browser = next((p for p in CHROME_CANDIDATES if Path(p).exists()), None)
+    browser = find_browser()
     if not browser:
         if os.environ.get("CI"):
             print("FAIL: no Chromium browser found on a CI runner")

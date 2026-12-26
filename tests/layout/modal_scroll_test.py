@@ -29,6 +29,7 @@ REPO = Path(__file__).resolve().parents[2]
 STYLES = REPO / "ui" / "styles"
 sys.path.insert(0, str(REPO / "tests"))
 from ui_sources import MAIN_STYLES  # noqa: E402
+from browser_path import find_browser, headless_args  # noqa: E402
 
 # The shared stylesheet is one file per area; the harness pages link them all, in order.
 MAIN_LINKS = "".join(f'<link rel="stylesheet" href="styles/{n}">' for n in MAIN_STYLES)
@@ -78,13 +79,6 @@ setInterval(() => {
   } catch (e) {}
 }, 100);
 </script>"""
-
-CHROME_CANDIDATES = [
-    r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-    r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
-    r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-    r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
-]
 
 # Measuring needs layout and nothing else, and a forced layout read is synchronous, so no
 # frame has to be produced first. A requestAnimationFrame chain made the result depend on
@@ -365,7 +359,7 @@ def measure(browser, tmp, page, size):
         wrapper.write_text(WRAPPER % (page.name, w, h), encoding="utf-8")
         try:
             proc = subprocess.run(
-                [browser, "--headless=new", "--disable-gpu", "--no-first-run",
+                [browser, *headless_args(browser), "--disable-gpu", "--no-first-run",
                  f"--user-data-dir={tmp / ('profile-%d' % _run)}", "--allow-file-access-from-files",
                  f"--window-size={max(w + 30, 520)},{h + 140}",
                  "--virtual-time-budget=6000", "--dump-dom", wrapper.as_uri()],
@@ -383,7 +377,7 @@ def measure(browser, tmp, page, size):
 
 
 def main() -> int:
-    browser = next((p for p in CHROME_CANDIDATES if Path(p).exists()), None)
+    browser = find_browser()
     if not browser:
         # CI's runner image always ships Chrome (see ci.yml); a missing browser there
         # means this job silently stopped covering anything, which must fail loudly

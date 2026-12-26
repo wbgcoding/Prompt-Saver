@@ -30,7 +30,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from smoke import boots, capture_tools, composer, copy_history, dictation, findings, logic, logic_focus, main_walk, manager_view, pill_update, scenes, side_windows, tile_patch, video, video_edit, voice_boot, whisper
-from smoke.harness import REPO, HERE, CHROME_CANDIDATES, install_manifest_recorder
+from smoke.harness import REPO, HERE, install_manifest_recorder
+from browser_path import find_browser  # noqa: E402
 
 # Run order: the single boots come before the video expert boot, the generated findings last.
 SUITES = (
@@ -157,7 +158,7 @@ def main():
     jobs = max(1, min(args.jobs, MAX_JOBS))
 
     id_problems = 0 if args.skip_id_check else check_probe_ids()
-    browser = next((p for p in CHROME_CANDIDATES if Path(p).exists()), None)
+    browser = find_browser()
     if not browser:
         # CI's runner image always ships Chrome (see ci.yml); a missing browser there
         # means the whole UI-smoke job silently stopped covering anything, which must

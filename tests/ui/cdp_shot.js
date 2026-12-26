@@ -1,10 +1,11 @@
-// Screenshots of many pages in one headless Chrome/Edge over the DevTools protocol, each in its
+// Screenshots of many pages in one headless browser over the DevTools protocol, each in its
 // own tab. The page says when its surface is open (window.__SHOT_DONE__, set by shots.py).
 // Run:  node tests/ui/cdp_shot.js <browser.exe> <jobs.json> <profile-dir> [tabs]
 // A job is { url, out, width, height, scale, forced }.  Prints one line per file.
 // Used by tests/ui/shots.py.  Exit: 0 = every file written, 1 = at least one failed.
 const { spawn, execFileSync } = require("child_process");
 const fs = require("fs");
+const { headlessArgs } = require("../browser_path");
 
 const [browser, jobFile, profile, tabs = "3"] = process.argv.slice(2);
 const jobs = JSON.parse(fs.readFileSync(jobFile, "utf8"));
@@ -22,7 +23,7 @@ function killBrowser() {
 
 async function connect() {
   child = spawn(browser, [
-    "--headless=new", "--disable-gpu", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
+    ...headlessArgs(browser), "--disable-gpu", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
     "--no-first-run", "--disable-background-timer-throttling", "--disable-renderer-backgrounding",
     "--disable-backgrounding-occluded-windows", "about:blank",
   ], { stdio: "ignore", windowsHide: true });

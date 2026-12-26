@@ -1,8 +1,8 @@
 # Test suites
 
 Backend: `cargo test --lib` (logic group, its own command). JS syntax: `node --check <file>`. Everything below runs
-from the project root. The browser-driven suites skip cleanly when no Chrome/Edge is
-installed. Run the whole list after any UI change: `python tests/run_all.py` runs every
+from the project root. The browser-driven suites skip cleanly when no browser is
+found ("Harness constraints" below says which one they start). Run the whole list after any UI change: `python tests/run_all.py` runs every
 command of the table below (`--quick` leaves out the slow browser walks, `--filter <text>`
 picks commands) and prints one line per suite, the problem lines of each failure (each next to the
 probe or case label printed above it, so a failure in a long walk keeps its name), and the ten
@@ -272,7 +272,7 @@ regression at 10000 must never hide behind 1000 and 5000 passing. All four measu
 10-120 ms at 1000 entries on the 30.08. baseline. Set `PERF_QUICK=1` to run only the
 1000-entry stage while developing. Separately times the video editor opening a 10-minute
 1080p30 recording once (unrelated to prompt count, so not repeated per stage). Needs a
-Chromium-family browser (Chrome or Edge); skips cleanly if neither is found. The timings are
+Chromium-family browser; skips cleanly if none is found. The timings are
 wall clock (the page runs in real time, not under a virtual-time budget), so they grow with N
 and vary a little from run to run.
 
@@ -335,6 +335,13 @@ only moved code: every removed line must reappear as an added line (whitespace, 
 printed with its old line number.
 
 ## Harness constraints (all three browser suites)
+- Which browser starts is decided in one place, `browser_path.py` (`browser_path.js` for node):
+  the newest `chrome-headless-shell` in the Playwright folder (`%LOCALAPPDATA%\ms-playwright` or
+  `PLAYWRIGHT_BROWSERS_PATH`; `playwright install chromium-headless-shell` adds one), started
+  with plain `--headless`. It leaves no trace in the taskbar, where every page of a hidden full
+  browser costs Explorer graphics handles until it ends itself. Without one an installed Chrome
+  or Edge runs the pages and one line says so (CI does that). `TEST_BROWSER` names another
+  binary. A new browser test takes its path and headless switch from these helpers.
 - `smoke_test.py` and `modal_scroll_test.py` load the page in an IFRAME of the exact
   viewport size, because headless Chrome refuses windows narrower than ~500 px.
   `modal_scroll_test.py` needs no frame at all: its page finishes the CSS animations, waits for
