@@ -655,7 +655,7 @@ export function renderOverlayEditor() {
     fill();
     unroll(box, true);
   }
-  if (shown !== String(op.id)) enter(box);
+  if (open && shown !== String(op.id)) enter(box);
 }
 
 function fillOverlayEditor(box, op) {

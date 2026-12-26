@@ -25,6 +25,9 @@ export function between(a, b, p) {
 
 const DONE = Promise.resolve();
 const ROOM = "-48px"; // a cut leaves this much for a shadow and a focus ring
+// Every run rests this long at its goal: shortly before an animation ends the browser goes back to
+// drawing, and laying out, each frame itself. By then nothing moves any more.
+const REST = 50;
 let folding = null; // the run on screen
 let batched = null; // the calls of this task, prepared together before the next paint
 
@@ -72,11 +75,21 @@ function holdStyle(el, rules) {
   };
 }
 
+// Starts one part of a run: along the way with its curve, then at rest at the goal.
+function carry(run, node, from, to, options = {}) {
+  const { length, easing } = run.timing;
+  const anim = node.animate([{ ...from, easing }, { ...to, offset: length / (length + REST) }, to],
+    { duration: length + REST, fill: "both", ...options });
+  run.anims.push(anim);
+  return anim;
+}
+
 // Takes the run off the screen and leaves the layout where the last change put it.
 function halt() {
   const run = folding;
   folding = null;
   run.watches.forEach((watch) => watch.disconnect());
+  run.arrows.filter((arrow) => arrow.playState === "paused").forEach((arrow) => arrow.play());
   run.anims.forEach((anim) => anim.cancel());
   run.undo.reverse().forEach((undo) => undo());
   return run;
@@ -101,9 +114,7 @@ function queue(item, change) {
     if (!batch.start.has(node)) batch.start.set(node, rect);
   }
   if (folding) {
-    for (const [node, [a, b, anim]] of folding.cuts) {
-      batch.cuts.set(node, a + (b - a) * (anim.effect.getComputedTiming().progress ?? 1));
-    }
+    for (const [node, shownCut] of folding.cuts) batch.cuts.set(node, shownCut());
     for (const [el, other] of halt().items) batch.items.set(el, other);
   }
   change();
@@ -152,10 +163,17 @@ function ornament(rules) {
   return el;
 }
 
+// The four distances of the cut an element shows right now: top, right, bottom, left.
+function insetOf(el) {
+  const [top, right = top, bottom = top, left = right] = getComputedStyle(el).clipPath.replace(/^inset\(| round.*|\)$/g, "")
+    .split(" ").map((v) => parseFloat(v) || 0);
+  return [top, right, bottom, left];
+}
+
 // A cut would take a card's shadow with it, so its look moves to two plates: the upper one
 // stands, the lower one travels with the edge. They lie inside the card; for a dialog, which
 // cuts what it holds, they lie behind it and follow its way.
-function plates(run, card, css, held, way, c0, c1, timing, place, behind) {
+function plates(run, card, css, held, way, c0, c1, place, behind) {
   const height = held.height;
   const top = Math.max(parseFloat(css.borderTopLeftRadius) || 0, parseFloat(css.borderTopRightRadius) || 0,
     Math.min(48, (height - Math.max(c0, c1)) / 2));
@@ -183,16 +201,13 @@ function plates(run, card, css, held, way, c0, c1, timing, place, behind) {
   const x = behind ? [way.x0, way.x1] : [0, 0];
   const y = behind ? [way.y0, way.y1] : [0, 0];
   const at = (c, i) => ({ translate: `${asPx(x[i])} ${asPx(y[i] - c)}`, clipPath: `inset(${asPx(c + top)} ${ROOM} ${ROOM} ${ROOM})` });
-  if (behind) {
-    run.anims.push(head.animate([0, 1].map((i) => ({ translate: `${asPx(x[i])} ${asPx(y[i])}` })), timing));
-  }
-  const anim = foot.animate([at(c0, 0), at(c1, 1)], timing);
-  run.anims.push(anim);
-  return anim;
+  if (behind) carry(run, head, ...[0, 1].map((i) => ({ translate: `${asPx(x[i])} ${asPx(y[i])}` })));
+  carry(run, foot, at(c0, 0), at(c1, 1));
+  return () => insetOf(foot)[0] - top;
 }
 
 // The bottom line of a card travels with its cut edge.
-function bottomLine(run, card, css, c0, c1, timing) {
+function bottomLine(run, card, css, c0, c1) {
   const line = parseFloat(css.borderBottomWidth);
   if (!line || /auto|scroll/.test(css.overflowY)) return;
   const radius = Math.max(parseFloat(css.borderBottomLeftRadius) || 0, parseFloat(css.borderBottomRightRadius) || 0);
@@ -212,12 +227,12 @@ function bottomLine(run, card, css, c0, c1, timing) {
   }
   card.insertBefore(el, card.lastElementChild);
   run.undo.push(() => el.remove());
-  run.anims.push(el.animate([{ translate: `0px ${asPx(-c0)}` }, { translate: `0px ${asPx(-c1)}` }], timing));
+  carry(run, el, { translate: `0px ${asPx(-c0)}` }, { translate: `0px ${asPx(-c1)}` });
 }
 
 // Cuts a part from the height it shows to the one it will have. What it needs to know is read
 // now, the returned function starts the cut.
-function cutPart(run, node, style, held, way, c0, c1, painted, timing) {
+function cutPart(run, node, style, held, way, c0, c1, painted) {
   const css = lookOf(style);
   const shadow = painted && css.boxShadow !== "none" && css.backgroundImage === "none";
   const dialog = shadow && node.classList.contains("modal") && node.parentElement.classList.contains("overlay");
@@ -230,23 +245,37 @@ function cutPart(run, node, style, held, way, c0, c1, painted, timing) {
   const round = radius ? ` round ${css.borderRadius}` : "";
   return () => {
     if (plated) {
-      run.cuts.set(node, [c0, c1, plates(run, node, css, held, way, c0, c1, timing, place, dialog)]);
+      run.cuts.set(node, plates(run, node, css, held, way, c0, c1, place, dialog));
       if (!dialog) return;
     }
-    const anim = node.animate([c0, c1].map((c) => ({ clipPath: `inset(${side} ${side} ${asPx(c)} ${side}${round})` })), timing);
-    run.anims.push(anim);
-    run.cuts.set(node, [c0, c1, anim]);
-    if (painted && !dialog) bottomLine(run, node, css, c0, c1, timing);
+    carry(run, node, ...[c0, c1].map((c) => ({ clipPath: `inset(${side} ${side} ${asPx(c)} ${side}${round})` })));
+    run.cuts.set(node, () => insetOf(node)[2]);
+    if (painted && !dialog) bottomLine(run, node, css, c0, c1);
   };
 }
 
 // Moves a part by the way d. Only a part that has a translate of its own adds to it: an adding
 // animation runs on the main thread, which then styles and lays out every frame.
-function movePart(run, node, style, d, timing) {
+function movePart(run, node, style, d) {
   const own = !/^(none|0px( 0px)?)$/.test(style.translate);
-  return () => run.anims.push(node.animate(
-    [{ translate: `${asPx(d[0])} ${asPx(d[1])}` }, { translate: `${asPx(d[2])} ${asPx(d[3])}` }],
-    own ? { ...timing, composite: "add" } : timing));
+  return () => carry(run, node, { translate: `${asPx(d[0])} ${asPx(d[1])}` }, { translate: `${asPx(d[2])} ${asPx(d[3])}` },
+    own ? { composite: "add" } : {});
+}
+
+// The arrows that this change has just set turning: they start with the run and rest with it.
+function arrowsOf(list, { length }) {
+  const inner = list.map(({ el }) => lineOf(el)[0]).filter((el) => el.getAnimations);
+  const fresh = [...new Set(inner)].flatMap((el) => el.getAnimations({ subtree: true }))
+    .filter((anim) => anim.transitionProperty === "transform" && !anim.currentTime && anim.effect.getTiming().duration <= length);
+  for (const anim of fresh) {
+    const [from, to] = anim.effect.getKeyframes();
+    const { duration, easing } = anim.effect.getTiming();
+    anim.effect.setKeyframes([{ transform: from.transform, easing }, { transform: to.transform, offset: duration / (length + REST) },
+      { transform: to.transform }]);
+    anim.effect.updateTiming({ duration: length + REST, easing: "linear" });
+    anim.pause();
+  }
+  return fresh;
 }
 
 // Where a part stands at the start and at the end of the run, seen from where it is laid out.
@@ -270,7 +299,7 @@ function prepare() {
   for (const { el } of list) {
     for (let e = el; e; e = e.parentElement) scrolled.push([e, e.scrollTop, e.scrollLeft]);
   }
-  const run = { items, cuts: new Map(), anims: [], undo: [], watches: [] };
+  const run = { items, cuts: new Map(), anims: [], arrows: [], undo: [], watches: [] };
   for (const item of list) {
     const shown = (start.get(item.el)?.height || 0) - (cuts.get(item.el) || 0);
     item.closing = holdLarger(item, shown, end.get(item.el) || item.el.getBoundingClientRect(), run.undo);
@@ -281,10 +310,9 @@ function prepare() {
   }
   const held = rects(parts);
   const css = getComputedStyle(newest.el);
-  const timing = {
-    duration: durationMs(css.getPropertyValue("--motion-panel")),
+  run.timing = {
+    length: durationMs(css.getPropertyValue("--motion-panel")),
     easing: css.getPropertyValue(newest.closing ? "--ease-in" : "--ease-out").trim() || "ease",
-    fill: "both",
   };
   const holders = new Set(list.flatMap((item) => lineOf(item.el).slice(0, -1)));
   const still = { x0: 0, y0: 0, x1: 0, y1: 0 };
@@ -312,15 +340,16 @@ function prepare() {
       carried.set(node, way);
       const d = [way.x0 - base.x0, way.y0 - base.y0, way.x1 - base.x1, way.y1 - base.y1];
       if (d.some((v) => Math.abs(v) >= 0.5)) {
-        starts.push(movePart(run, node, style, d, timing));
+        starts.push(movePart(run, node, style, d));
       }
     }
     if (!item && !painted) continue;
     const c0 = noBox(a) ? (item ? h.height : 0) : h.height - a.height + (cuts.get(node) || 0);
     const c1 = noBox(b) ? h.height : h.height - b.height;
-    if (Math.max(c0, c1) >= 0.5) starts.push(cutPart(run, node, style, h, way, c0, c1, painted, timing));
+    if (Math.max(c0, c1) >= 0.5) starts.push(cutPart(run, node, style, h, way, c0, c1, painted));
   }
   const sizes = new Map(list.map(({ el }) => [el, el.scrollHeight]));
+  run.arrows = arrowsOf(list, run.timing);
   starts.forEach((start) => start());
   folding = run;
   if (!run.anims.length) { arrive(); return; }
@@ -339,7 +368,7 @@ function prepare() {
   if (typeof requestAnimationFrame !== "function") return;
   run.anims.forEach((anim) => anim.pause());
   requestAnimationFrame(() => requestAnimationFrame(() => {
-    if (folding === run) run.anims.forEach((anim) => anim.play());
+    if (folding === run) [...run.anims, ...run.arrows].forEach((anim) => anim.play());
   }));
 }
 

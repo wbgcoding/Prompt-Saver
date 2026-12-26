@@ -206,16 +206,27 @@ function panel({ hidden = false, keeps = 0 } = {}) {
   el.below = below;
   return el;
 }
+// The cut a browser would report half way through a run.
+const shownCut = (el) => {
+  const run = el.runs.findLast((r) => r.playState === "running" && r.frames[0].clipPath);
+  if (!run) return "none";
+  const [a, b] = run.frames.map((f) => parseFloat(f.clipPath.split(" ")[2]));
+  return `inset(-48px -48px ${a + (b - a) * progress}px)`;
+};
 globalThis.getComputedStyle = (el) => ({
   display: el.display || (el.painted === false ? "none" : "block"),
   backgroundImage: "none", backgroundColor: "transparent", boxShadow: "none",
   borderBottomWidth: "0px", position: "static", overflowX: "visible", overflowY: "visible",
   translate: el.translate || "none",
+  clipPath: shownCut(el),
   getPropertyValue: (k) => ({ "--motion-panel": "220ms", "--ease-out": "ease-out", "--ease-in": "ease-in" })[k] || "",
 });
 const last = (el) => el.runs.at(-1);
-const cut = (el) => last(el).frames.map((f) => f.clipPath.split(" ")[2]);
-const move = (el) => last(el).frames.map((f) => f.translate);
+// The two ends of the visible way; the third frame only rests at the goal.
+const way = (el) => last(el).frames.slice(0, 2);
+const cut = (el) => way(el).map((f) => f.clipPath.split(" ")[2]);
+const move = (el) => way(el).map((f) => f.translate);
+const curve = (el) => [Math.round(last(el).options.duration * last(el).frames[1].offset), last(el).frames[0].easing];
 
 {
   const el = panel({ hidden: true });
@@ -226,8 +237,9 @@ const move = (el) => last(el).frames.map((f) => f.translate);
   check("open: unrolls from nothing", cut(el), ["100px", "0px"]);
   check("open: what follows glides down", move(el.below), ["0px -108px", "0px 0px"]);
   check("open: a plain move, which needs no main thread", last(el.below).options.composite, undefined);
-  check("open: panel duration and curve", [last(el).options.duration, last(el).options.easing], [220, "ease-out"]);
-  check("open: no size is animated", all.flatMap((r) => r.frames.flatMap(Object.keys)).filter((k) => !["clipPath", "translate"].includes(k)), []);
+  check("open: panel duration and curve", curve(el), [220, "ease-out"]);
+  check("open: rests at the goal before it ends", [last(el).options.duration > 220 + 40, last(el).frames[2].clipPath], [true, last(el).frames[1].clipPath]);
+  check("open: no size is animated", all.flatMap((r) => r.frames.flatMap(Object.keys)).filter((k) => !["clipPath", "translate", "easing", "offset"].includes(k)), []);
   finish();
   await tick();
   check("open: nothing is left", [el.inline, running().length, arrived], [{}, 0, 1]);
@@ -238,7 +250,7 @@ const move = (el) => last(el).frames.map((f) => f.translate);
   check("close: stays painted and out of reach", [el.inline.display, el.inert, el.classList.contains("unrolling")], ["block", true, true]);
   check("close: rolls up", cut(el), ["0px", "100px"]);
   check("close: what follows glides up", move(el.below), ["0px 0px", "0px -108px"]);
-  check("close: leaving curve", last(el).options.easing, "ease-in");
+  check("close: leaving curve", curve(el), [220, "ease-in"]);
   finish();
 
   let first = 0;
@@ -291,6 +303,31 @@ const move = (el) => last(el).frames.map((f) => f.translate);
   await tick();
   check("a part with a translate of its own: on top of it", last(el.below).options.composite, "add");
   finish();
+}
+
+// The arrow of the heading, set turning by the same press.
+{
+  const el = panel({ hidden: true });
+  const arrow = (currentTime, duration = 220) => ({
+    transitionProperty: "transform", currentTime, playState: "running",
+    effect: {
+      getKeyframes: () => [{ transform: "none" }, { transform: "rotate(180deg)" }],
+      getTiming: () => ({ duration, easing: "ease-out" }),
+      setKeyframes(frames) { this.frames = frames; },
+      updateTiming(timing) { this.timing = timing; },
+    },
+    pause() { this.playState = "paused"; },
+    play() { this.playState = "running"; this.plays = (this.plays || 0) + 1; },
+  });
+  const [fresh, turning, slow] = [arrow(0), arrow(90), arrow(0, 900)];
+  el.parentElement.getAnimations = () => [fresh, turning, slow];
+  unroll(el, true);
+  await tick();
+  check("arrow: rests with the run", [fresh.effect.timing.duration, fresh.effect.frames.length], [last(el).options.duration, 3]);
+  check("arrow: one on its way or slower than the run is left alone", [turning.effect.timing, slow.effect.timing], [undefined, undefined]);
+  finish();
+  finish();
+  check("arrow: never held back past the run, never turned twice", [fresh.playState, fresh.plays], ["running", 1]);
 }
 
 for (const [label, keeps, held] of [["kept by the stylesheet", 200, undefined], ["taken away", 0, "200px"]]) {
