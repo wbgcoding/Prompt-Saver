@@ -337,6 +337,15 @@ pub(crate) fn path_matches_configured_dir(candidate: &Path, configured: &Path) -
 // count or delete anything this app did not create.
 pub(crate) const VIDEO_FOLDER_EXTS: [&str; 8] = ["mp4", "webm", "gif", "avi", "mov", "mkv", "webp", "apng"];
 
+// Whether the app itself gives a file this name in a recording folder: a take and its sidecars
+// ("rec-"), an ffmpeg working file (".export-<pid>...") or an unfinished move (".rec-...moving").
+// Cleanup of the app's own staging folder removes nothing else.
+pub(crate) fn is_app_recording_name(name: &str) -> bool {
+    name.starts_with("rec-")
+        || name.strip_prefix(".export-").is_some_and(|r| r.starts_with(|c: char| c.is_ascii_digit()))
+        || (name.starts_with(".rec-") && name.ends_with(".moving"))
+}
+
 pub(crate) fn is_video_folder_file(path: &std::path::Path) -> bool {
     // The extension alone would still let any other file with a matching extension (a real video
     // the user already had there, or one from another app) be counted and swept up by the

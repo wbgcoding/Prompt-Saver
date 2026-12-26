@@ -48,9 +48,9 @@ fn sweep_stale_recordings_removes_only_old_unreferenced_files() {
     let dir = std::env::temp_dir().join(format!("ps-test-rec-sweep-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
-    let abandoned = dir.join("2026-09-04_09-00-00.mp4");
-    let fresh = dir.join("2026-09-04_09-30-00.mp4");
-    let referenced = dir.join("2026-09-04_08-00-00.mp4");
+    let abandoned = dir.join("rec-2026-09-04_09-00-00.mp4");
+    let fresh = dir.join("rec-2026-09-04_09-30-00.mp4");
+    let referenced = dir.join("rec-2026-09-04_08-00-00.mp4");
     fs::write(&abandoned, b"video").unwrap();
     fs::write(&fresh, b"video").unwrap();
     fs::write(&referenced, b"video").unwrap();
@@ -78,9 +78,9 @@ fn sweep_stale_recordings_in_retention_age_only_removes_unreferenced_files_past_
     let dir = std::env::temp_dir().join(format!("ps-test-rec-retention-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
-    let old_unreferenced = dir.join("2026-09-04_07-00-00.mp4");
-    let old_referenced = dir.join("2026-09-04_07-30-00.mp4");
-    let young_unreferenced = dir.join("2026-09-04_07-45-00.mp4");
+    let old_unreferenced = dir.join("rec-2026-09-04_07-00-00.mp4");
+    let old_referenced = dir.join("rec-2026-09-04_07-30-00.mp4");
+    let young_unreferenced = dir.join("rec-2026-09-04_07-45-00.mp4");
     fs::write(&old_unreferenced, b"video").unwrap();
     fs::write(&old_referenced, b"video").unwrap();
     fs::write(&young_unreferenced, b"video").unwrap();
@@ -276,7 +276,7 @@ fn keys_sidecar_video_path_only_matches_the_keys_json_suffix() {
 fn sweep_stale_recordings_in_keeps_the_sidecar_of_a_referenced_recording() {
     for (tag, ext, body) in [("keys", "keys.json", &b"{}"[..]), ("mic", "mic.wav", &b"RIFF....WAVE"[..])] {
         let dir = scratch_dir("rec-sweep", &format!("{tag}-sidecar"));
-        let video = dir.join("2026-09-04_12-00-00.mp4");
+        let video = dir.join("rec-2026-09-04_12-00-00.mp4");
         let sidecar = dir.join(format!("2026-09-04_12-00-00.{ext}"));
         fs::write(&video, b"not a real box structure").unwrap();
         fs::write(&sidecar, body).unwrap();
@@ -387,10 +387,10 @@ fn sweep_stale_recordings_in_removes_broken_past_grace_period() {
     let dir = std::env::temp_dir().join(format!("ps-test-broken-sweep-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
-    let broken = dir.join("2026-09-04_11-00-00.mp4");
+    let broken = dir.join("rec-2026-09-04_11-00-00.mp4");
     fs::write(&broken, b"not a real box structure").unwrap();
     backdate(&broken, Duration::from_secs(10 * 60));
-    let healthy_young = dir.join("2026-09-04_11-05-00.mp4");
+    let healthy_young = dir.join("rec-2026-09-04_11-05-00.mp4");
     let mut moov = Vec::new();
     moov.extend_from_slice(&8u32.to_be_bytes());
     moov.extend_from_slice(b"moov");
@@ -418,7 +418,7 @@ fn a_locked_store_sweeps_no_recording() {
     let discarded = discard_trash_dir(&videos);
     fs::create_dir_all(&staging).unwrap();
     fs::create_dir_all(&discarded).unwrap();
-    let attached = staging.join("2026-09-04_09-00-00.mp4");
+    let attached = staging.join("rec-2026-09-04_09-00-00.mp4");
     let thrown_away = discarded.join("rec-2026-09-04-08-00-00.mp4");
     for file in [&attached, &thrown_away] {
         fs::write(file, b"video").unwrap();
@@ -437,5 +437,51 @@ fn a_locked_store_sweeps_no_recording() {
     store.prompts_locked = false;
     assert_eq!(RecordingSweepPlan::of(&store).run(&dir, &[]).0, 2);
     assert!(!attached.exists() && !thrown_away.exists(), "a readable store still sweeps");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_staging_sweep_removes_only_names_the_app_writes() {
+    let dir = scratch_dir("rec-sweep", "own-names");
+    let own = [
+        "rec-2026-01-01_100000.mp4", "rec-2026-01-01_100000-2.mp4", "rec-2026-01-01_100000_part2.mp4",
+        "rec-2026-01-01_100000.mic.wav", "rec-2026-01-01_100000.keys.json", "rec-2026-01-01_100000.cam.json",
+        "rec-2026-01-01_100000.keys.json.tmp-p123_4", "rec-2026-01-01_100000.gif", "rec-cam-2026-01-01_100000.webm",
+        ".export-123-456.mp4", ".export-123-456.ffgraph", ".rec-2026-01-01_100000.mp4.moving",
+    ];
+    let mine = ["holiday.mp4", "notes.txt", "record.mp4", ".export-settings.json", ".holiday.mp4.moving"];
+    for name in own.iter().chain(&mine) {
+        let file = dir.join(name);
+        fs::write(&file, b"x").unwrap();
+        backdate(&file, STALE_TEMP_FILE_AGE + Duration::from_secs(60));
+    }
+    let empty = std::collections::HashSet::new();
+    let (count, _) = sweep_stale_recordings_in(&dir, &empty, &[], Duration::from_secs(60), Some(Duration::from_secs(60)));
+    for name in mine {
+        assert!(dir.join(name).exists(), "{name} is the user's and stays");
+    }
+    for name in own {
+        assert!(!dir.join(name).exists(), "{name} is the app's and ages out");
+    }
+    assert_eq!(count as usize, own.len());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+// Saved recordings are kept for good, also when the user saves them into the staging folder.
+#[test]
+fn the_staging_folder_chosen_as_save_folder_is_not_swept() {
+    let dir = scratch_dir("rec-sweep", "staging-is-save-dir");
+    let staging = dir.join("recordings");
+    fs::create_dir_all(&staging).unwrap();
+    let saved = staging.join("rec-2026-01-01_100000.mp4");
+    fs::write(&saved, b"video").unwrap();
+    backdate(&saved, Duration::from_secs(200 * 86_400));
+    let mut store = unavailable_store();
+    store.prompts_locked = false;
+    store.settings.ui_texts.insert("recordingDir".into(), staging.to_string_lossy().into_owned());
+    store.settings.ui_texts.insert("screenshotDir".into(), dir.join("shots").to_string_lossy().into_owned());
+    store.settings.ui_values.insert("recordingRetentionDays".into(), 90.0);
+    assert_eq!(RecordingSweepPlan::of(&store).run(&dir, &[]), (0, 0));
+    assert!(saved.exists());
     let _ = fs::remove_dir_all(&dir);
 }

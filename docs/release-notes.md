@@ -25,6 +25,7 @@
 - **Offline voice input** no longer types a phrase twice when you click or type in the field while its preview is shown, or when a cough or noise follows a sentence.
 - **Offline voice input** turns the microphone off at once when you stop while the speech model is still loading, and still types what you said before.
 - **Offline voice input** no longer types invented lines such as "Vielen Dank." or subtitle credits when only silence, a cough or a click follows a phrase.
+- **Your own files stay**: cleaning up attachments and recordings and deleting the old data folder now remove only files the app made itself. Files you put there, vault backups, and saved recordings in a save folder set to the app's recordings folder are kept.
 - **Confidential prompts** in floating buttons and folders now ask for the vault password and copy correctly, and a locked button shows its name with a lock.
 - **Confidential prompts** stay out of the Windows clipboard history and cloud clipboard also when copied with filled placeholders, from a rotation or as part of a chain.
 - **Confidential prompts**: the compare view asks before it writes confidential text into an ordinary prompt, and the export says that only this vault can read encrypted prompts again.

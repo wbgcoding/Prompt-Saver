@@ -379,3 +379,23 @@ fn the_pdfium_sweep_removes_only_old_dll_copies_directly_in_the_folder() {
     remove_old_pdfium_copies_in(&dir.join("missing")); // a missing folder is not an error
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn the_attachment_sweep_removes_only_the_apps_own_copies() {
+    let base = staging_test_dir("own-copies");
+    let files = base.join("files");
+    fs::create_dir_all(&files).unwrap();
+    let own = files.join("p1760000000000000000_3_holiday.jpg");
+    let mine = ["holiday.jpg", "photo_2024_01.jpg", "p_1_a.png", "p1_x_a.png", "p1_0.png"];
+    fs::write(&own, b"x").unwrap();
+    for name in mine {
+        fs::write(files.join(name), b"x").unwrap();
+    }
+    let empty = std::collections::HashSet::new();
+    sweep_orphan_files_in(&files, &empty, || Some(std::collections::HashSet::new()), SnapshotRefs::default);
+    assert!(!own.exists(), "an unreferenced copy of the app goes");
+    for name in mine {
+        assert!(files.join(name).exists(), "{name} is the user's and stays");
+    }
+    let _ = fs::remove_dir_all(&base);
+}

@@ -155,8 +155,9 @@ fn sweep_data(data: &std::path::Path, chosen: Option<&str>) {
 fn attachment(data: &std::path::Path, name: &str) -> std::path::PathBuf {
     let files = data.join("files");
     fs::create_dir_all(&files).unwrap();
-    fs::write(files.join(name), b"x").unwrap();
-    files.join(name)
+    let path = files.join(format!("p1_0_{name}"));
+    fs::write(&path, b"x").unwrap();
+    path
 }
 
 #[test]

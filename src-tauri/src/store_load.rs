@@ -527,6 +527,17 @@ pub(crate) fn gen_id() -> String {
     format!("p{}_{}", nanos, seq)
 }
 
+// Whether a file name is one of the app's attachment copies, "<gen_id>_<name>". Cleanup removes
+// nothing else from the files folder: whatever the user put there stays.
+pub(crate) fn is_attachment_copy_name(name: &str) -> bool {
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    let mut parts = name.splitn(3, '_');
+    matches!(
+        (parts.next(), parts.next(), parts.next()),
+        (Some(id), Some(seq), Some(_)) if id.strip_prefix('p').is_some_and(digits) && digits(seq)
+    )
+}
+
 // Non-blocking variant for code on the event-loop thread: None while another thread
 // holds the mutex (a backup or import), a poisoned one is taken over like lock() does.
 pub(crate) fn try_lock_ignoring_poison<T>(m: &Mutex<T>) -> Option<std::sync::MutexGuard<'_, T>> {

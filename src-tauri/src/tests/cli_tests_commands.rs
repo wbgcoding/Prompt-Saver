@@ -797,9 +797,9 @@ fn sweep_recordings_removes_only_what_nobody_keeps() {
         }
         p
     };
-    let stale = make("stale.webm", Some(old));
-    let kept = make("kept.webm", Some(old));
-    let fresh = make("fresh.webm", None);
+    let stale = make("rec-stale.webm", Some(old));
+    let kept = make("rec-kept.webm", Some(old));
+    let fresh = make("rec-fresh.webm", None);
     let mut store = fixture_store();
     // The discard trash lives under the user's own folders: switched off so a test never reaches them.
     store.settings.ui_values.insert("recDiscardKeepH".to_string(), 0.0);

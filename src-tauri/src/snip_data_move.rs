@@ -499,8 +499,9 @@ pub(crate) fn is_app_data_file(name: &str, keep_pointer: bool) -> bool {
 
 // Removes what the app created inside a data folder and nothing else: the store files and
 // their leftovers, vault backups, the pointer (unless it is the live redirect), and the
-// backups/, files/ and recordings/ subfolders. A file or folder the app did not create stays,
-// and the folder itself goes only when it is empty afterwards. True when everything went.
+// snapshots in backups/ and the app's own files in files/ and recordings/. Vault files (.psb) and
+// whatever else the app did not create stay, and a folder goes only when it is empty afterwards.
+// True when everything of the app's went.
 pub(crate) fn remove_app_data_in(dir: &Path, keep_pointer: bool) -> bool {
     wait_for_closes(CLOSE_WAIT); // a connection still closing holds data.db
     let Ok(rd) = fs::read_dir(dir) else { return false };
@@ -510,16 +511,50 @@ pub(crate) fn remove_app_data_in(dir: &Path, keep_pointer: bool) -> bool {
         let path = e.path();
         let is_dir = e.file_type().map(|t| t.is_dir()).unwrap_or(false);
         if is_dir {
-            if matches!(name.to_lowercase().as_str(), "backups" | "files" | "recordings") {
-                ok &= fs::remove_dir_all(&path).is_ok();
-            }
-        } else if is_app_data_file(&name, keep_pointer) {
+            ok &= match name.to_lowercase().as_str() {
+                "backups" => remove_snapshots_in(&path),
+                "files" => remove_own_files_in(&path, is_attachment_copy_name),
+                "recordings" => {
+                    let discarded = path.join(crate::stats::DISCARD_SUBDIR);
+                    let trash = !discarded.is_dir() || remove_own_files_in(&discarded, is_app_recording_name);
+                    remove_own_files_in(&path, is_app_recording_name) && trash
+                }
+                _ => true,
+            };
+        } else if is_app_data_file(&name, keep_pointer) && !name.to_ascii_lowercase().ends_with(".psb") {
             ok &= fs::remove_file(&path).is_ok();
         }
     }
     if ok && fs::read_dir(dir).map(|mut r| r.next().is_none()).unwrap_or(false) {
         let _ = fs::remove_dir(dir);
     }
+    ok
+}
+
+// Removes the files `own` names, then the folder itself if that left it empty. Folders and links
+// inside stay.
+fn remove_own_files_in(dir: &Path, own: fn(&str) -> bool) -> bool {
+    let Ok(rd) = fs::read_dir(dir) else { return false };
+    let mut ok = true;
+    for e in rd.flatten() {
+        if e.file_type().is_ok_and(|t| t.is_file()) && own(&e.file_name().to_string_lossy()) {
+            ok &= fs::remove_file(e.path()).is_ok();
+        }
+    }
+    let _ = fs::remove_dir(dir); // fails while something of the user is in it
+    ok
+}
+
+// The same for the backup folder, where only real snapshots are the app's to remove.
+fn remove_snapshots_in(dir: &Path) -> bool {
+    let Ok(rd) = fs::read_dir(dir) else { return false };
+    let mut ok = true;
+    for e in rd.flatten() {
+        if e.file_type().is_ok_and(|t| t.is_dir()) && is_snapshot_dir(&e) {
+            ok &= fs::remove_dir_all(e.path()).is_ok();
+        }
+    }
+    let _ = fs::remove_dir(dir);
     ok
 }
 
