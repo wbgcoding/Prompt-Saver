@@ -117,6 +117,7 @@ export function renderRotateEntries() {
 // rotating prompt: a brand-new or not-yet-multi-entry one has no backend pointer
 // to read yet.
 export async function refreshRotateNext() {
+  if (!modalState) return; // the editor closed while the caller was still waiting
   const list = modalState.rotateEntries || [];
   const showPeek = modalState.mode === "edit" && !!modalState.id && list.length > 1;
   modal.rotateNext.classList.toggle("hidden", !showPeek);

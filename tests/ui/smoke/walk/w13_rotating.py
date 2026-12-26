@@ -443,6 +443,35 @@ SECTION = """\
         window.__ROTATION_PEEK_GATE__ = null;
       }
     }
+    // "From the start" whose answer arrives after the editor closed raises nothing.
+    {
+      const stubR = window.__STUB_RESULTS__;
+      const realResetR = stubR.rotation_reset;
+      let releaseR = null;
+      stubR.rotation_reset = () => new Promise((r) => { releaseR = r; });
+      const coreR = await import('./core.js');
+      const flagsR = coreR.settings.ui_flags;
+      coreR.settings.ui_flags = { ...(flagsR || {}), rotatingPrompts: true };
+      const failedR = [];
+      const onFailR = (e) => failedR.push(String(e.reason));
+      window.addEventListener('unhandledrejection', onFailR);
+      await (await import('./editorSession.js')).editPrompt('p10');
+      await sleep(400);
+      const resetR = document.getElementById('modal-rotate-reset');
+      if (resetR.classList.contains('hidden')) out.errors.push('late reset: the rotating prompt offers no "From the start"');
+      resetR.click();
+      await sleep(100);
+      await click('modal-close-x');
+      await sleep(200);
+      if (!document.getElementById('confirm-modal').classList.contains('hidden')) { await click('confirm-alt'); await sleep(200); }
+      if (!releaseR) out.errors.push('late reset: rotation_reset was not called');
+      else releaseR(null);
+      await sleep(300);
+      if (failedR.length) out.errors.push('late reset: ' + failedR.join(' | '));
+      window.removeEventListener('unhandledrejection', onFailR);
+      stubR.rotation_reset = realResetR;
+      coreR.settings.ui_flags = flagsR;
+    }
     // 230: per-row icon-only actions (library add/favorite/edit/delete, journal
     // edit/delete) are keyboard-activatable -- makeKeyboardActivatable wires
     // Enter/Space to the same click the element already handles.

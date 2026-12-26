@@ -50,6 +50,9 @@ export function openModal({ mode, id, name = "", text = "", color = "", image = 
     // What the editor opened with. Save compares against it and only sends an image field when the
     // picture really changed, so a save can never clear a stored image just by not having it to hand.
     imageOpened: image,
+    // The text the prompt had before this dialog: save refuses to empty it. A restored draft can
+    // open without text, so the stored one counts then.
+    textOpened: text || (mode === "edit" && prompts.find((p) => p.id === id)?.text) || "",
     // The FULL entry list (entry 0 = what would otherwise be modal.text's value)
     // while rotation is active, empty while it is not.
     rotateEntries: variants.length ? [text, ...variants] : [],
@@ -302,6 +305,11 @@ export async function confirmModal() {
       saved = await invoke("add_prompt", { name, text: name, color, image, showImage, copyImage, filePath, pdfPage, iconPath, caption, captionSize, font, fontSize, favorite, tags, notes, hotkey, hotkeyPaste, variants: [], rotateMode: "", rotateAuto: false });
     } else {
       const text = copyImage || filePath ? name : ((rotating || hasVariants) ? (rotateFilled[0] || "") : modal.text.value);
+      // Clearing the text is not a save; a prompt that was already empty stays editable.
+      if (!text.trim() && !(copyImage || filePath) && (modalState.textOpened || "").trim()) {
+        pointAtMissing(() => { if (!rotating) focusModalText(); });
+        return;
+      }
       const args = { id: modalState.id, name, text, color, showImage, copyImage, filePath, pdfPage, iconPath, caption, captionSize, font, fontSize, favorite, tags, notes, hotkey, hotkeyPaste, variants, rotateMode, rotateAuto };
       // The image field only travels when it actually changed: an untouched
       // picture is left to the backend, and "" only ever means the remove button.
@@ -381,7 +389,7 @@ export async function confirmModal() {
     // An edit may have changed this prompt's "last edited" rank: the library stayed open
     // underneath, so the usual refresh-on-open never fired for it.
     if (wasEdit && flag("promptHistory")) await refreshLastEdited();
-    renderLibrary();
+    renderLibrary({ keepPlace: true });
     // A history row copies the prompt it was built with, so the saved text has to reach it.
     if (isHistoryTabOpen()) renderJournal();
   }

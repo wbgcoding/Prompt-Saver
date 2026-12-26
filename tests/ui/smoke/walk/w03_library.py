@@ -813,6 +813,58 @@ SECTION = """\
       libPg.renderLibrary();
       await sleep(100);
     }
+    // Saving an edit with the library open keeps the rows paged in and the scroll position.
+    {
+      const coreK = await import('./core.js');
+      const libK = await import('./library.js');
+      const stubK = window.__STUB_RESULTS__;
+      const realStateK = stubK.get_state, realGetK = stubK.get_prompt, realUpdateK = stubK.update_prompt;
+      const keepK = coreK.prompts;
+      const baseK = keepK.find((x) => x.id === 'p1') || keepK[0];
+      const manyK = Array.from({ length: 250 }, (_, i) => ({
+        ...baseK, id: 'kp' + i, name: 'Kept ' + String(i).padStart(3, '0'), text: 'kept body ' + i,
+        favorite: false, tags: [], file_path: '', icon_path: '', variants: [], has_image: false,
+        copy_image: false, secret: false, locked: false, media_duration_ms: 0,
+      }));
+      stubK.get_state = (a) => { const s = realStateK(a); return { ...s, prompts: [...s.prompts, ...manyK.map((p) => ({ ...p }))] }; };
+      stubK.get_prompt = (a) => { const m = manyK.find((x) => x.id === a.id); return m ? { ...m, image: '' } : realGetK(a); };
+      stubK.update_prompt = (a) => {
+        const m = manyK.find((x) => x.id === a.id);
+        if (!m) return realUpdateK(a);
+        Object.assign(m, { name: a.name, text: a.text });
+        return { ...m };
+      };
+      coreK.assignPrompts([...keepK, ...manyK.map((p) => ({ ...p }))]);
+      libK.renderLibrary();
+      await sleep(150);
+      const listK = document.getElementById('library-list');
+      const idK = libK.libDisplayOrder[149];
+      const rowK = () => listK.querySelector('.lib-item[data-id="' + idK + '"]');
+      for (let i = 0; i < 40 && !rowK(); i++) { listK.scrollTop = listK.scrollHeight; listK.dispatchEvent(new Event('scroll')); await sleep(100); }
+      if (!rowK()) out.errors.push('keep place: row 150 was never drawn');
+      else {
+        rowK().scrollIntoView({ block: 'center' });
+        await sleep(100);
+        const topK = listK.scrollTop;
+        rowK().querySelector('.lib-edit').click();
+        await sleep(400);
+        const nameK = document.getElementById('modal-name');
+        nameK.value += ' x';
+        nameK.dispatchEvent(new Event('input', { bubbles: true }));
+        await click('modal-confirm');
+        await sleep(400);
+        if (!document.getElementById('modal').classList.contains('hidden')) out.errors.push('keep place: the editor stayed open after saving');
+        if (!rowK()) out.errors.push('keep place: saving dropped row 150 from the library');
+        if (Math.abs(listK.scrollTop - topK) > 4) out.errors.push('keep place: saving moved the library from ' + topK + ' to ' + listK.scrollTop);
+      }
+      stubK.get_state = realStateK;
+      stubK.get_prompt = realGetK;
+      stubK.update_prompt = realUpdateK;
+      coreK.assignPrompts(keepK);
+      listK.scrollTop = 0;
+      libK.renderLibrary();
+      await sleep(100);
+    }
     await click('library-close');
     await click('library-btn');
     await click('library-tab-history');
