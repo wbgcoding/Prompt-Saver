@@ -481,3 +481,21 @@ fn a_new_backup_whose_name_sorts_oldest_survives_with_its_attachment() {
     assert!(attached.exists(), "the new snapshot names this file");
     let _ = fs::remove_dir_all(&data);
 }
+
+#[test]
+fn deleting_a_backup_removes_only_a_snapshot_folder() {
+    let dir = scratch_dir("backups", "delete-snapshot-only");
+    touch(&dir.join("2026-01-01_10-00-00/data.db"));
+    // Stamp-like names a user's own folders can have in a backup folder they picked.
+    for own in ["2024/photo.jpg", "12/data.db", "2026-02-02_10-00-00/notes.txt"] {
+        touch(&dir.join(own));
+        let folder = own.split('/').next().unwrap();
+        assert!(delete_backup_in(&dir, folder).is_err(), "{folder} is not a snapshot");
+        assert!(dir.join(own).is_file(), "{own} stays");
+    }
+    assert_eq!(delete_backup_in(&dir, "2026-01-01_10-00-00"), Ok(()));
+    assert!(!dir.join("2026-01-01_10-00-00").exists());
+    assert_eq!(delete_backup_in(&dir, "2026-01-01_10-00-00"), Ok(()), "already gone");
+    assert!(delete_backup_in(&dir, "../x").is_err());
+    let _ = fs::remove_dir_all(&dir);
+}

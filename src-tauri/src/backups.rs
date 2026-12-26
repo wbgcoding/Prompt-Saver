@@ -376,8 +376,11 @@ pub(crate) async fn set_backup_dir(app: AppHandle, dir: String) -> Result<Snapsh
 // can be any folder the user picks, so a folder of their own that happens to hold a
 // data.db must never be listed, let alone dropped by the rotation.
 pub(crate) fn is_snapshot_dir(e: &fs::DirEntry) -> bool {
-    let name = e.file_name().to_string_lossy().to_string();
-    valid_backup_name(&name) && stamp_secs(&name).is_some() && e.path().is_dir() && backup_db_file(&e.path()).is_some()
+    is_snapshot_path(&e.path())
+}
+fn is_snapshot_path(folder: &std::path::Path) -> bool {
+    let name = folder.file_name().unwrap_or_default().to_string_lossy();
+    valid_backup_name(&name) && stamp_secs(&name).is_some() && folder.is_dir() && backup_db_file(folder).is_some()
 }
 // A backup folder name is a local_stamp() (digits, '-', '_'): reject path separators or
 // traversal so a crafted name can never escape the backups dir.
@@ -1115,7 +1118,17 @@ pub(crate) async fn delete_backup(app: AppHandle, name: String) -> Result<(), St
     if data_dir_write_blocked(&app) {
         return Err("readonly".into());
     }
-    match fs::remove_dir_all(backups_dir(&app).join(&name)) {
+    delete_backup_in(&backups_dir(&app), &name)
+}
+
+// Removes one snapshot. The folder can be any the user picked, so a stamp-like name alone is not
+// proof: only what the list shows as a snapshot goes (a damaged one still holds its database file).
+pub(crate) fn delete_backup_in(dir: &std::path::Path, name: &str) -> Result<(), String> {
+    let folder = dir.join(name);
+    if !valid_backup_name(name) || (folder.exists() && !is_snapshot_path(&folder)) {
+        return Err("bad-name".into());
+    }
+    match fs::remove_dir_all(folder) {
         Ok(()) => Ok(()),
         // Already gone: what the user wanted.
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
