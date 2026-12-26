@@ -148,8 +148,20 @@ globalThis.MutationObserver = class {
 };
 const mutate = (el) => [...MutationObserver.live].filter((o) => o.target === el).forEach((o) => o.run());
 
-// A panel 100px tall inside a flex column with an 8px gap.
-function panel({ hidden = false } = {}) {
+const all = [];
+const running = () => all.filter((r) => r.playState === "running");
+const finish = () => running().find((r) => r.onfinish)?.onfinish();
+const tick = async () => { await null; };
+
+// Where a node's running translations have taken it.
+const shifted = (node) => node.runs
+  .filter((r) => r.playState === "running" && r.frames[0].translate)
+  .reduce((y, r) => {
+    const [a, b] = r.frames.map((f) => parseFloat(f.translate.split(" ")[1] || 0));
+    return y + a + (b - a) * progress;
+  }, 0);
+
+function node() {
   const el = element();
   const inline = {};
   el.style = {
@@ -159,89 +171,130 @@ function panel({ hidden = false } = {}) {
     getPropertyPriority: () => "",
   };
   el.inline = inline;
-  el.natural = 100;
-  el.parentElement = { display: "flex", flexDirection: "column", rowGap: "8px" };
   el.classList.toggle = (c, on = !el.classList.contains(c)) => (on ? el.classList.add(c) : el.classList.remove(c));
-  if (hidden) el.classList.add("hidden");
-  const painted = () => !el.classList.contains("hidden") || !!inline.display;
-  Object.defineProperties(el, {
-    offsetHeight: {
-      get() {
-        const run = el.runs.at(-1);
-        if (run?.playState !== "running") return painted() ? el.natural : 0;
-        const [a, b] = run.frames.map((f) => parseFloat(f.height));
-        return a + (b - a) * progress;
-      },
-    },
-    scrollHeight: { get: () => el.natural },
-    painted: { get: painted },
-  });
+  const animate = el.animate;
+  el.animate = function (frames, options) {
+    const run = animate.call(this, frames, options);
+    all.push(run);
+    return run;
+  };
   return el;
 }
-const zero = { paddingTop: "0px", paddingBottom: "0px", marginTop: "0px", marginBottom: "0px", borderTopWidth: "0px", borderBottomWidth: "0px" };
+
+// A panel 100px tall in a flex column with an 8px gap, a row below it.
+function panel({ hidden = false, keeps = 0 } = {}) {
+  const box = node();
+  const el = node();
+  const below = node();
+  Object.assign(box, { display: "flex", parentElement: null, children: [el, below] });
+  el.natural = 100;
+  el.parentElement = below.parentElement = box;
+  el.previousElementSibling = null;
+  below.previousElementSibling = el;
+  if (hidden) el.classList.add("hidden");
+  const painted = () => !el.classList.contains("hidden") || !!el.inline.display;
+  const height = () => {
+    if (!painted()) return 0;
+    if (keeps && el.classList.contains("unrolling")) return keeps;
+    return Math.max(el.natural, parseFloat(el.inline["min-height"]) || 0);
+  };
+  const rect = (y, h) => ({ x: 0, y: h ? y : 0, width: h ? 200 : 0, height: h });
+  el.getBoundingClientRect = () => rect(0, height());
+  below.getBoundingClientRect = () => rect((height() ? height() + 8 : 0) + shifted(below), 20);
+  box.getBoundingClientRect = () => rect(0, (height() ? height() + 8 : 0) + 20);
+  Object.defineProperties(el, { scrollHeight: { get: () => el.natural }, painted: { get: painted } });
+  el.below = below;
+  return el;
+}
 globalThis.getComputedStyle = (el) => ({
-  ...zero,
-  display: el.display || (el.painted ? "block" : "none"),
-  flexDirection: el.flexDirection,
-  rowGap: el.rowGap,
-  overflowY: "visible",
+  display: el.display || (el.painted === false ? "none" : "block"),
+  backgroundImage: "none", backgroundColor: "transparent", boxShadow: "none",
+  borderBottomWidth: "0px", position: "static", overflowX: "visible", overflowY: "visible",
   getPropertyValue: (k) => ({ "--motion-panel": "220ms", "--ease-out": "ease-out", "--ease-in": "ease-in" })[k] || "",
 });
-const heights = (run) => run.frames.map((f) => f.height);
 const last = (el) => el.runs.at(-1);
+const cut = (el) => last(el).frames.map((f) => f.clipPath.split(" ")[2]);
+const move = (el) => last(el).frames.map((f) => f.translate);
 
 {
   const el = panel({ hidden: true });
-  unroll(el, true);
+  let arrived = 0;
+  unroll(el, true).then(() => { arrived++; });
   check("open: the class goes at once", el.classList.contains("hidden"), false);
-  check("open: unrolls from nothing", heights(last(el)), ["0px", "100px"]);
-  check("open: the gap grows in with it", last(el).frames.map((f) => f.marginTop), ["-8px", "0px"]);
+  await tick();
+  check("open: unrolls from nothing", cut(el), ["100px", "0px"]);
+  check("open: what follows glides down", move(el.below), ["0px -108px", "0px 0px"]);
+  check("open: on top of what it already does", last(el.below).options.composite, "add");
   check("open: panel duration and curve", [last(el).options.duration, last(el).options.easing], [220, "ease-out"]);
-  check("open: nothing keeps the height after the run", last(el).options.fill, undefined);
-  check("open: clipped while it runs", el.inline.overflow, "clip");
-  last(el).onfinish();
-  check("open: no inline style is left", el.inline, {});
+  check("open: no size is animated", all.flatMap((r) => r.frames.flatMap(Object.keys)).filter((k) => !["clipPath", "translate"].includes(k)), []);
+  finish();
+  await tick();
+  check("open: nothing is left", [el.inline, running().length, arrived], [{}, 0, 1]);
 
   unroll(el, false);
   check("close: the class is set at once", el.classList.contains("hidden"), true);
-  check("close: stays painted and out of reach", [el.inline.display, el.inert], ["block", true]);
-  check("close: rolls up", heights(last(el)), ["100px", "0px"]);
+  await tick();
+  check("close: stays painted and out of reach", [el.inline.display, el.inert, el.classList.contains("unrolling")], ["block", true, true]);
+  check("close: rolls up", cut(el), ["0px", "100px"]);
+  check("close: what follows glides up", move(el.below), ["0px 0px", "0px -108px"]);
   check("close: leaving curve", last(el).options.easing, "ease-in");
+  finish();
 
+  let first = 0;
+  let second = 0;
+  unroll(el, true);
+  await tick();
+  finish();
+  unroll(el, false).then(() => { first++; });
+  await tick();
   progress = 0.4;
   const closing = last(el);
-  unroll(el, true);
+  unroll(el, true).then(() => { second++; });
+  await tick();
   check("interrupted: the old run is cancelled", closing.playState, "idle");
-  check("interrupted: carries on from the current height", heights(last(el)), ["60px", "100px"]);
+  check("interrupted: carries on from the shown height", cut(el), ["40px", "0px"]);
+  check("interrupted: the follower too", move(el.below), ["0px -43.2px", "0px 0px"]);
   check("interrupted: in reach again", [el.inline.display, !!el.inert], [undefined, false]);
+  progress = 0;
+  finish();
+  await tick();
+  check("interrupted: only the last call arrives", [first, second], [0, 1]);
   unroll(el, false);
-  check("interrupted: and back", heights(last(el)), ["76px", "0px"]);
-  last(el).onfinish();
+  await tick();
+  finish();
   check("closed: gone", [el.painted, el.inline], [false, {}]);
 }
 
 {
   const el = panel({ hidden: true });
   unroll(el, true);
+  await tick();
   el.natural = 180;
   progress = 0.5;
   const before = el.runs.length;
   mutate(el);
-  check("late content: the run is retargeted", [el.runs.length - before, heights(last(el))[1]], [1, "180px"]);
+  await tick();
+  check("late content: a new run from the shown picture", [el.runs.length - before, cut(el)], [1, ["50px", "0px"]]);
+  progress = 0;
   mutate(el);
+  await tick();
   check("late content: an unchanged size starts nothing", el.runs.length - before, 1);
-  last(el).onfinish();
-  check("late content: auto height afterwards", [el.inline, MutationObserver.live.size], [{}, 0]);
+  finish();
+  check("late content: nothing keeps watching", [el.inline, MutationObserver.live.size], [{}, 0]);
 }
 
-{
-  const el = panel();
+for (const [label, keeps, held] of [["kept by the stylesheet", 200, undefined], ["taken away", 0, "200px"]]) {
+  const el = panel({ keeps });
   el.natural = 200;
-  unrollBox(el, () => { el.natural = 40; });
-  check("shrinking box: keeps its content painted", el.classList.contains("unrolling"), true);
-  progress = 0;
-  last(el).onfinish();
-  check("shrinking box: marker removed", el.classList.contains("unrolling"), false);
+  let calls = 0;
+  unrollBox(el, () => { calls++; el.natural = 40; });
+  check(`shrinking box, content ${label}: changed once`, calls, 1);
+  await tick();
+  check(`shrinking box, content ${label}: marked and held`, [el.classList.contains("unrolling"), el.inline["min-height"]], [true, held]);
+  check(`shrinking box, content ${label}: rolls up`, cut(el), ["0px", "160px"]);
+  check(`shrinking box, content ${label}: what follows glides up`, move(el.below), ["0px 0px", "0px -160px"]);
+  finish();
+  check(`shrinking box, content ${label}: released`, [el.classList.contains("unrolling"), el.inline, calls], [false, {}, 1]);
 }
 
 for (const [label, set, reset] of [
@@ -254,6 +307,7 @@ for (const [label, set, reset] of [
   unroll(el, true);
   unroll(el, false);
   unrollBox(el, () => {});
+  await tick();
   check(`unroll, ${label}: instant`, [el.runs.length, el.classList.contains("hidden"), el.inline], [0, true, {}]);
   reset();
 }
