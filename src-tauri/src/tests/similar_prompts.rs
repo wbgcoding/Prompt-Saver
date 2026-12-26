@@ -208,3 +208,37 @@ fn the_check_after_adding_compares_only_the_added_entries_with_the_library() {
     assert!(pairs(3).is_empty(), "the added entry resembles nothing");
     assert_eq!(dup_edges(&grams, 2, 0.9, |i, _| i == 0).len(), 1, "an ignored pair stays ignored");
 }
+
+#[test]
+fn an_example_the_user_extended_survives_remove_examples() {
+    let changes: [fn(&mut Prompt); 17] = [
+        |p| p.variants = vec!["other".into()],
+        |p| p.tags = vec!["mine".into()],
+        |p| p.notes = "note".into(),
+        |p| p.hotkey = "Ctrl+Alt+1".into(),
+        |p| p.hotkey_paste = "Ctrl+Alt+2".into(),
+        |p| p.file_path = "a.pdf".into(),
+        |p| p.icon_path = "a.ico".into(),
+        |p| p.caption = "cap".into(),
+        |p| p.color = "#112233".into(),
+        |p| p.font = "Consolas".into(),
+        |p| p.rotate_mode = "random".into(),
+        |p| p.font_size = 20,
+        |p| p.caption_size = 12,
+        |p| p.rotate_auto = true,
+        |p| p.favorite = true,
+        |p| p.secret = true,
+        |p| p.copy_image = true,
+    ];
+    let mut prompts = vec![test_prompt("untouched")];
+    for (i, change) in changes.iter().enumerate() {
+        let mut p = test_prompt(&format!("p{i}"));
+        change(&mut p);
+        prompts.push(p);
+    }
+    let seeds: HashMap<String, u64> =
+        prompts.iter().map(|p| (p.id.clone(), example_seed_fingerprint(&p.name, &p.text, &p.image))).collect();
+    let ids: Vec<String> = prompts.iter().map(|p| p.id.clone()).collect();
+
+    assert_eq!(examples_still_pristine(&ids, &seeds, &prompts), vec!["untouched".to_string()]);
+}
