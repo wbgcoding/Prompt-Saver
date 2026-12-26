@@ -105,7 +105,7 @@ section(() => {
     `let imagePaintQueued = false;\nconst IMAGE_PAINT_MS = 40;\n${extractBlock(src, "export function scheduleImagePaint(").replace("export ", "")}\nthis.api = { scheduleImagePaint, queued: () => imagePaintQueued };`,
     {
       get drag() { return dragNow; },
-      IMG_WAIT: "imgWait", prompts: [{ id: "p1" }], imageOf: () => "data:x", buildTile: () => ({}), fitAllTiles: () => {},
+      IMG_WAIT: "imgWait", prompts: [{ id: "p1" }], imageOf: () => "data:x", buildTile: () => ({}), fitAllTiles: () => {}, redrawKbFocus: () => {},
       document: { querySelectorAll: () => [waiting] },
       setTimeout: (fn, ms) => { timers.push({ fn, ms }); },
     },

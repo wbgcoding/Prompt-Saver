@@ -100,6 +100,7 @@
 - **Video editor**: inserted videos with non-square pixels keep their proportions, the timeline fills in as soon as the length is known, and closing cancels a running export only after your editing state is saved.
 - **Screenshot editor**: undoing every annotation puts the clean picture back on the clipboard, the dashed frame disappears with its text, and a plain click on the crop box keeps the zoom.
 - **Recording and screenshot manager**: the click that brings the window back is no longer lost, a second Delete in the large view cannot keep the file from being removed, and "Delete forever" stays with the section you asked in.
+- **Grid**: the keyboard focus stays when a picture arrives or a toolbar menu entry is switched, the favorite star on a tile follows at once, and Escape cancels dragging a prompt out of a folder.
 
 ## Prompt Saver 4.0.0
 

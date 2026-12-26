@@ -285,6 +285,13 @@ export function closeTileFolderPop() {
   tileFolderPop.classList.add("hidden");
   tileFolderBackdrop.classList.add("hidden");
   tileFolderPopId = null;
+  // Closing while a member is held (Escape) cancels the drag: the release takes nothing out.
+  if (memberDrag) {
+    memberDrag.ghost?.remove();
+    memberDrag.el.classList.remove("dragging");
+    assignMemberDrag(null);
+    endDragVisuals();
+  }
   endMemberDragLayers();
 }
 
