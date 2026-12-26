@@ -17,6 +17,7 @@
 
 ### Fixed
 
+- **Setup over an installed version**: the old version now stays until you click Install, so cancelling leaves it working, and an update into the same folder keeps your taskbar pin and desktop shortcut.
 - **Your microphone stays chosen**: voice input, screen recording and the camera window find it again by its name when Windows gives it a new number, for example after replugging. While it is unplugged the Windows default stands in, and your choice returns with the device.
 - **Offline voice input** still types what you said when the microphone is unplugged in the middle of a sentence.
 - **Offline voice input** no longer types a phrase twice when you click or type in the field while its preview is shown, or when a cough or noise follows a sentence.

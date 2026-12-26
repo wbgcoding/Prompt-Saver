@@ -393,8 +393,18 @@ fn an_upgrade_cleans_up_legacy_ffmpeg_even_when_reusing_the_install_folder() {
     let guard = &nsi[un..del];
     assert!(guard.contains("$KeepTools"), "the ffmpeg delete is guarded by the keep marker");
     assert!(nsi.contains("GetOptions} $CMDLINE \"/KEEPTOOLS\""), "un.onInit reads the marker");
-    let install = nsi.split("Section Install").nth(1).expect("install section").split("SectionEnd").next().unwrap();
+    let install = nsi.split("\nSection Install").nth(1).expect("install section").split("SectionEnd").next().unwrap();
     assert!(install.contains("Call RemoveKeptTools"));
+    // An upgrade or reinstall only notes the old version on the reinstall page, which comes
+    // before the Install button; the section removes it once that button was pressed.
+    let leave = nsi.split("\nFunction PageLeaveReinstall").nth(1).expect("leave function").split("FunctionEnd").next().unwrap();
+    assert!(leave.contains("StrCpy $ReplaceInstalled 0") && leave.contains("StrCpy $ReplaceInstalled 1"));
+    let upgrade = leave.split("${OrIf} $R0 = 0").nth(1).expect("upgrade branch").split("${EndIf}").next().unwrap();
+    assert!(upgrade.contains("Goto reinst_done") && !upgrade.contains("Goto reinst_uninstall"));
+    let portable = install.find("$PortableMode <> 1").expect("a portable copy leaves the installed app alone");
+    let ask = install.find("CheckIfAppIsRunning \"$OldInstallDir\\").expect("asks before closing the old app");
+    let keep = install.find("/KEEPTOOLS").expect("the section runs the old uninstaller");
+    assert!(portable < ask && ask < keep);
     assert!(install.contains("Delete \"$LOCALAPPDATA\\${DATAFOLDER}\\ffprobe.exe\""));
     assert!(!install.contains("$ToolsKeptIn != $INSTDIR"));
     let bundle: serde_json::Value = serde_json::from_str(include_str!("../../tauri.conf.json")).unwrap();

@@ -81,6 +81,8 @@ Var PassiveMode
 Var UpdateMode
 Var KeepTools
 Var ToolsKeptIn ; folder whose ffmpeg files the old uninstaller left for this install
+Var ReplaceInstalled ; set when Install is to replace the installed version
+Var OldInstallDir
 ; Modern UI owns .onUserAbort and calls this from it.
 !define MUI_CUSTOMFUNCTION_ABORT ToolsOnAbort
 Var NoShortcutMode
@@ -284,8 +286,9 @@ Function PageReinstall
   ${EndIf}
 
   ; Skip showing the page if passive.
-  ; Upgrades and same-version reinstalls also skip it: the previous version is
-  ; uninstalled automatically (user data is kept), see PageLeaveReinstall.
+  ; Upgrades and same-version reinstalls also skip it: there is nothing to ask.
+  ; PageLeaveReinstall only notes them, the previous version stays until the
+  ; Install button is clicked (user data is kept).
   ${If} $PassiveMode = 1
   ${OrIf} $R0 = 1
   ${OrIf} $R0 = 0
@@ -333,6 +336,7 @@ Function PageReinstallUpdateSelection
   ${EndIf}
 FunctionEnd
 Function PageLeaveReinstall
+  StrCpy $ReplaceInstalled 0
   ${NSD_GetState} $R2 $R1
 
   ; If migrating from Wix, always uninstall
@@ -345,11 +349,14 @@ Function PageLeaveReinstall
     Goto reinst_done
   ${EndIf}
 
-  ; Upgrades AND same-version reinstalls always uninstall the previous version
-  ; automatically, without asking. User data in AppData is not touched.
+  ; Upgrades AND same-version reinstalls always replace the previous version,
+  ; without asking. Nothing is removed here: the pages that follow can still be
+  ; cancelled or turned into a portable copy, so the install section does it.
+  ; User data in AppData is not touched.
   ${If} $R0 = 1
   ${OrIf} $R0 = 0
-    Goto reinst_uninstall
+    StrCpy $ReplaceInstalled 1
+    Goto reinst_done
   ${EndIf}
 
   ; Only a downgrade gets this far: the other cases left above.
@@ -882,8 +889,8 @@ LangString dataDirKeep ${LANG_ROMANIAN} "Păstrează datele mele (recomandat)"
 LangString dataDirDelete ${LANG_ROMANIAN} "Șterge și datele mele"
 LangString dataDirFolderLabel ${LANG_ROMANIAN} "Folder:"
 
-; Header shown while the previous version is silently removed during an
-; upgrade or reinstall (reinst_uninstall).
+; Shown while the previous version is silently removed: a chosen uninstall or a
+; WiX install on the reinstall page, an upgrade into another folder during install.
 LangString removingPrevious ${LANG_ENGLISH} "Removing the previous version"
 LangString removingPrevious ${LANG_GERMAN} "Vorherige Version wird entfernt"
 LangString removingPrevious ${LANG_SPANISH} "Eliminando la versión anterior"
@@ -1075,6 +1082,62 @@ Section WebView2
 SectionEnd
 
 Section Install
+  ; An upgrade or reinstall replaces the installed version now that Install was
+  ; clicked. A portable copy leaves it alone.
+  ${If} $ReplaceInstalled = 1
+  ${AndIf} $PortableMode <> 1
+    ReadRegStr $OldInstallDir SHCTX "${MANUPRODUCTKEY}" ""
+    ${If} $OldInstallDir == ""
+      ; Stored quoted.
+      ReadRegStr $OldInstallDir SHCTX "${UNINSTKEY}" "InstallLocation"
+      StrCpy $4 $OldInstallDir 1
+      ${If} $4 == '"'
+        StrCpy $OldInstallDir $OldInstallDir "" 1
+      ${EndIf}
+      StrCpy $4 $OldInstallDir "" -1
+      ${If} $4 == '"'
+        StrCpy $OldInstallDir $OldInstallDir -1
+      ${EndIf}
+    ${EndIf}
+    ; A trailing backslash does not make it another folder.
+    StrCpy $4 $OldInstallDir "" -1
+    ${If} $4 == "\"
+      StrCpy $OldInstallDir $OldInstallDir -1
+    ${EndIf}
+    StrCpy $5 $INSTDIR
+    StrCpy $4 $5 "" -1
+    ${If} $4 == "\"
+      StrCpy $5 $5 -1
+    ${EndIf}
+
+    ; Into the same folder the files are simply overwritten, as in an in-app
+    ; update, so the taskbar pin and the desktop shortcut stay. Only another
+    ; folder runs the old uninstaller.
+    ${If} $OldInstallDir != $5
+      StrCpy $ReplaceInstalled 0
+      ${If} $OldInstallDir != ""
+      ${AndIf} ${FileExists} "$OldInstallDir\${MAINBINARYNAME}.exe"
+        ; Asks first: the silent uninstaller would close a running app by force.
+        !insertmacro CheckIfAppIsRunning "$OldInstallDir\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+
+        DetailPrint "$(removingPrevious)"
+        ReadRegStr $R1 SHCTX "${UNINSTKEY}" "UninstallString"
+        ${IfThen} $PassiveMode = 1 ${|} StrCpy $R1 "$R1 /P" ${|}
+        ; _?= comes last: it makes ExecWait wait for the uninstaller.
+        StrCpy $R1 "$R1 /KEEPTOOLS /S _?=$OldInstallDir"
+        ClearErrors
+        ExecWait '$R1' $0
+        ${IfThen} ${Errors} ${|} StrCpy $0 2 ${|}
+        ${If} $0 <> 0
+        ${OrIf} ${FileExists} "$OldInstallDir\${MAINBINARYNAME}.exe"
+          MessageBox MB_ICONEXCLAMATION "$(unableToUninstall)"
+          Abort
+        ${EndIf}
+        StrCpy $ToolsKeptIn $OldInstallDir
+      ${EndIf}
+    ${EndIf}
+  ${EndIf}
+
   ; The old uninstall may have left legacy tools behind even when reusing the folder.
   ${If} $ToolsKeptIn != ""
     Call RemoveKeptTools
@@ -1087,6 +1150,14 @@ Section Install
   !endif
 
   !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+
+  ; Replaced in place: the old version's ffmpeg files go here, the uninstaller
+  ; is written anew below.
+  ${If} $ReplaceInstalled = 1
+  ${AndIf} $PortableMode <> 1
+    StrCpy $ToolsKeptIn $INSTDIR
+    Call RemoveKeptTools
+  ${EndIf}
 
   ; Copy main executable
   File "${MAINBINARYSRCPATH}"
