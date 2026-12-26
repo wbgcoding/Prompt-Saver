@@ -127,7 +127,34 @@ fn an_edit_without_text_keeps_a_confidential_prompts_ciphertext() {
     assert_eq!((text.as_str(), variants.as_slice()), ("new", &["v".to_string()][..]));
 }
 
-// The editor sends text and entries on every save. Unchanged ones keep their stored
+// A save names the content the editor started from. Stored content that differs from it and from
+// the saved one is a conflict; the same change on both sides, or none, is not.
+#[test]
+fn a_text_changed_on_both_sides_is_a_conflict() {
+    let mut p = image_text_prompt("p", "");
+    p.text = "theirs".into();
+    let none: &[String] = &[];
+    assert!(edit_conflicts(&p, Some("old"), Some(none), Some("mine"), Some(none), None));
+    assert!(!edit_conflicts(&p, Some("theirs"), Some(none), Some("mine"), Some(none), None));
+    assert!(!edit_conflicts(&p, Some("old"), Some(none), Some("theirs"), Some(none), None));
+    assert!(!edit_conflicts(&p, Some("old"), Some(none), None, None, None));
+    assert!(!edit_conflicts(&p, None, None, Some("mine"), None, None));
+    p.text = "old".into();
+    p.variants = vec!["their entry".into()];
+    let mine = vec!["my entry".to_string()];
+    assert!(edit_conflicts(&p, Some("old"), Some(none), Some("old"), Some(&mine), None));
+
+    let key = [7u8; 32];
+    p.secret = true;
+    p.text = secret_encrypt("theirs", &key);
+    p.variants = vec![];
+    assert!(edit_conflicts(&p, Some("old"), Some(none), Some("mine"), None, Some(&key)));
+    assert!(!edit_conflicts(&p, Some("theirs"), Some(none), Some("mine"), None, Some(&key)));
+    // Locked: the write itself refuses, so no question is raised here.
+    assert!(!edit_conflicts(&p, Some("old"), Some(none), Some("mine"), None, None));
+}
+
+// Text and entries that come back unchanged keep their stored
 // ciphertext, so a save that only touched colour or tags adds no version row.
 #[test]
 fn an_unchanged_confidential_text_keeps_its_stored_ciphertext() {

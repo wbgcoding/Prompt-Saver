@@ -3,6 +3,7 @@ import { $, COLORS, flag, modal, modalState, openColorPop, prompts, t } from "./
 import { DYN_VARS, dynToken } from "./promptVars.js";
 import { closeColorDotPop, paintColorDot } from "./colorDot.js";
 import { modalInitial, colorsExpanded, assignModalInitial, assignColorsExpanded } from "./editorKernel.js";
+import { rebaseSaveBase } from "./editorSave.js";
 
 // ---- Modal ----
 // Reusable palette: "no color" + free picker + presets, into any container.
@@ -134,6 +135,7 @@ export function rebaseModalOnStored(p) {
     base[SNAP_RESTORED.entries] = (p.variants || []).length ? [p.text, ...p.variants] : [];
     assignModalInitial(JSON.stringify(base));
   } catch { assignModalInitial(""); }
+  rebaseSaveBase(p);
 }
 
 // ---- Editor variable helper ----

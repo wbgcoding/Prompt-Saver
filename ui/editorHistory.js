@@ -12,6 +12,7 @@ import { closeModal, confirmDiscardIfDirty } from "./editorSession.js";
 import { updateLenCounter } from "./editorMd.js";
 import { syncModalImageUi } from "./editorFile.js";
 import { rotationActive, rotationUiOn } from "./editorRotate.js";
+import { rebaseSaveBase } from "./editorSave.js";
 
 // Word-level diff between two texts via a classic LCS backtrack, no dependency. O(n*m) on word
 // count, so a pathologically huge text falls back to plain text (DIFF_WORD_CAP) instead of
@@ -208,6 +209,7 @@ export async function loadHistory(id) {
           for (const i of Object.values(SNAP_RESTORED)) base[i] = now[i];
           assignModalInitial(JSON.stringify(base));
         } catch { assignModalInitial(modalSnapshot()); }
+        rebaseSaveBase(p);
         toast(t("historyRestored"));
         await renderGrid(true);
         await refreshOpenLibraryViews();

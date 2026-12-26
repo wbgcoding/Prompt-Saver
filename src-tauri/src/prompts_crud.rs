@@ -303,6 +303,28 @@ pub(crate) fn edited_text_and_variants(
     ))
 }
 
+// Whether saving `text`/`variants` over `p` would drop content the caller never saw: what is
+// stored differs both from what the caller started from and from what it saves now. A caller
+// that names no starting point is not checked.
+pub(crate) fn edit_conflicts(
+    p: &Prompt,
+    base_text: Option<&str>,
+    base_variants: Option<&[String]>,
+    text: Option<&str>,
+    variants: Option<&[String]>,
+    secret_key: Option<&[u8; 32]>,
+) -> bool {
+    let Some(base_text) = base_text else { return false };
+    if text.is_none() && variants.is_none() {
+        return false;
+    }
+    // A confidential entry that cannot be read is refused by the write itself.
+    let Ok((stored, stored_variants)) = reveal_secret_text(p, secret_key) else { return false };
+    let untouched = stored == base_text && stored_variants == base_variants.unwrap_or_default();
+    let agreed = text.is_none_or(|t| t == stored) && variants.is_none_or(|v| v == stored_variants);
+    !untouched && !agreed
+}
+
 // What an edit does to a prompt's notes or caption. A confidential entry keeps both sealed, and
 // the window only ever holds them in the clear while the vault is open, so a write that arrives
 // while it is locked (a hotkey or rotate toggle sends the window's blank copy) must not replace
@@ -358,11 +380,12 @@ pub(crate) async fn update_prompt(
     app: AppHandle,
     state: State<'_, Db>,
     id: String,
-    name: String,
-    // Absent text/variants keeps what is stored, so a write that changes one flag (a hotkey,
-    // auto-rotate) cannot replace a confidential entry's real text with a cache.
+    // Absent name, text, colour, entries or rotate mode keeps what is stored: the editor sends
+    // only what was changed in it, and a write that changes one flag (a hotkey, auto-rotate)
+    // cannot replace a confidential entry's real text with a cache.
+    name: Option<String>,
     text: Option<String>,
-    color: String,
+    color: Option<String>,
     // Absent keeps the stored image. The editor sends it only when the picture changed, so an
     // image that never loaded cannot erase the stored one; an explicit Some("") is the
     // remove-image click.
@@ -382,10 +405,12 @@ pub(crate) async fn update_prompt(
     hotkey: Option<String>,
     hotkey_paste: Option<String>,
     variants: Option<Vec<String>>,
-    rotate_mode: String,
-    // Option, unlike rotate_mode: a caller that omits it must not reset an
-    // unrelated field, so a missing value keeps the prompt's own.
+    rotate_mode: Option<String>,
     rotate_auto: Option<bool>,
+    // The text and entries the editor started from. When the stored ones differ from these and
+    // from what is being saved, nothing is written and the call fails with "edit-conflict".
+    base_text: Option<String>,
+    base_variants: Option<Vec<String>>,
 ) -> Result<Option<SlimPrompt>, String> {
     // Upgraded before anything below (the version snapshot included) sees the text.
     let text = text.map(|t| upgrade_placeholders(&t));
@@ -509,7 +534,7 @@ pub(crate) async fn update_prompt(
         // edited text instead of overwriting its ciphertext.
         let secret_key = secret_session_key(secret_timeout_min(&store.settings));
         // The colour lands in a CSS property in every window: only #rrggbb (or empty) is stored.
-        let color = valid_tag_color(&color)?;
+        let color = color.as_deref().map(valid_tag_color).transpose()?;
         let found = store.prompts.iter_mut().find(|p| p.id == id);
         match found {
             Some(p) => {
@@ -520,13 +545,16 @@ pub(crate) async fn update_prompt(
                 let staged_valid = staged_cur.as_ref().is_some_and(|(i, f, c)| *i == p.image && *f == p.file_path && *c == p.icon_path);
                 // A confidential entry's text/variants must never land in storage
                 // as whatever the editor sent (see edited_text_and_variants).
+                if edit_conflicts(p, base_text.as_deref(), base_variants.as_deref(), text.as_deref(), variants.as_deref(), secret_key.as_deref()) {
+                    return Err("edit-conflict".into());
+                }
                 let (text, variants) = edited_text_and_variants(p, text, variants, secret_key.as_deref())?;
-                p.name = crate::md_sync::sync_clean_name(&name);
+                if let Some(name) = &name { p.name = crate::md_sync::sync_clean_name(name); }
                 p.text = text;
-                p.color = valid_tag_color(&color).unwrap_or_else(|_| original.color.clone());
+                if let Some(color) = color { p.color = color; }
                 p.variants = variants;
-                p.rotate_mode = sanitize_rotate_mode(rotate_mode, &p.variants);
-                if let Some(auto) = rotate_auto { p.rotate_auto = sanitize_rotate_auto(auto, &p.variants); }
+                p.rotate_mode = sanitize_rotate_mode(rotate_mode.unwrap_or_else(|| original.rotate_mode.clone()), &p.variants);
+                p.rotate_auto = sanitize_rotate_auto(rotate_auto.unwrap_or(original.rotate_auto), &p.variants);
                 // Only a real change to the picture re-indexes it: cleared when the picture is gone, read
                 // (while ocrIndex is on) when replaced, so an old picture's text never survives under a new
                 // one. The read happened before the lock; when it no longer fits (the switch or the picture

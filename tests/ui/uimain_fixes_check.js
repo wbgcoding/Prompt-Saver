@@ -54,14 +54,17 @@ section(() => {
   const src = readEditor();
   const snapAt = src.indexOf("const SNAP_RESTORED");
   const snapLine = src.slice(snapAt, src.indexOf("\n", snapAt));
+  const rebaseSave = extractBlock(read("editorSave.js"), "export function rebaseSaveBase(").replace("export ", "");
+  const modalState = { base: { name: "draft name", text: "draft text", variants: [] }, copyImage: false, filePath: "" };
   const ctx = run(
-    `let modalInitial = "";\nfunction assignModalInitial(v) { modalInitial = v; }\n${snapLine}\n${extractBlock(src, "export function rebaseModalOnStored(").replace("export ", "")}\nthis.api = { rebase: rebaseModalOnStored, get: () => modalInitial, set: (v) => { modalInitial = v; } };`,
-    {},
+    `${rebaseSave}\nlet modalInitial = "";\nfunction assignModalInitial(v) { modalInitial = v; }\n${snapLine}\n${extractBlock(src, "export function rebaseModalOnStored(").replace("export ", "")}\nthis.api = { rebase: rebaseModalOnStored, get: () => modalInitial, set: (v) => { modalInitial = v; } };`,
+    { modalState },
   );
   const snap = (name, text, entries) => JSON.stringify([name, text, "", "0", "", "", "", "", false, "", "", false, [], "", "", "", entries, "", false, 0]);
   ctx.api.set(snap("draft name", "draft text", ["draft text", "b"]));
   ctx.api.rebase({ name: "stored", text: "stored text", variants: [] });
   check(ctx.api.get(), snap("stored", "stored text", []), "baseline holds the stored name, text and entries");
+  check([modalState.base.name, modalState.base.text, modalState.stored.text], ["stored", "stored text", "stored text"], "a save is compared with the stored prompt, so the recovered edits are sent");
   ctx.api.set(snap("d", "d", []));
   ctx.api.rebase({ name: "n", text: "t", variants: ["u"] });
   check(JSON.parse(ctx.api.get())[16], ["t", "u"], "stored entries become the baseline list");

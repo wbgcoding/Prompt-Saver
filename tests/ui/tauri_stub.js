@@ -1467,7 +1467,14 @@ const RESULTS = {
   update_prompt: (a) => {
     const p = PROMPTS.find((x) => x.id === (a && a.id));
     if (!p) return null;
+    // Like the backend: a text that differs from what the editor started from, on the stored side
+    // as well as in what is being saved, is not overwritten.
+    if (a.baseText !== undefined) {
+      const same = (text, variants) => text === p.text && JSON.stringify(variants) === JSON.stringify(p.variants || []);
+      if (!same(a.baseText, a.baseVariants) && !same(a.text ?? p.text, a.variants ?? p.variants ?? [])) throw "edit-conflict";
+    }
     if (a.hotkey !== undefined) p.hotkey = a.hotkey;
+    if (a.tags !== undefined) p.tags = a.tags;
     if (a.hotkeyPaste !== undefined) p.hotkey_paste = a.hotkeyPaste;
     // 410: the free compare view's "take" actions go through this same command --
     // mirrors the real backend, which always overwrites name/text/colour/variants/

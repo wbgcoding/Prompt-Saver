@@ -117,7 +117,7 @@ SECTION = """\
       const updatesE = () => (window.__SMOKE_CALLS__ || []).filter((c) => c === 'update_prompt').length;
       const realUpdateE = stubE.update_prompt, realGetE = stubE.get_prompt;
       // Nothing this block saves may reach the fixtures.
-      stubE.update_prompt = (a) => ({ ...realGetE(a), name: a.name, text: a.text });
+      stubE.update_prompt = (a) => ({ ...realGetE(a), ...(a.name !== undefined && { name: a.name }), ...(a.text !== undefined && { text: a.text }) });
       const typeE = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
       const confirmE = async () => { document.activeElement?.blur(); await click('modal-confirm'); await sleep(300); };
       const leaveE = async () => {
@@ -209,6 +209,77 @@ SECTION = """\
         await sleep(200);
         if (!document.getElementById('confirm-modal').classList.contains('hidden')) { await click('confirm-alt'); await sleep(200); }
       }
+    }
+    // A save sends only what was changed here: what another window, the command line or a sync
+    // changed meanwhile stays, and a text changed on both sides asks which one to keep.
+    {
+      const stubC = window.__STUB_RESULTS__;
+      const storedC = () => stubC.get_prompt({ id: 'p1' });
+      const keepC = JSON.parse(JSON.stringify(storedC()));
+      const elsewhereC = (change) => stubC.update_prompt({ id: 'p1', ...change });
+      const sentC = () => (window.__SMOKE_ARGS__ || []).filter((x) => x[0] === 'update_prompt').map((x) => x[1]);
+      const modalC = document.getElementById('modal'), askC = document.getElementById('confirm-modal');
+      const typeC = (id, v) => { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+      const saveC = async () => { document.activeElement?.blur(); await click('modal-confirm'); await sleep(300); };
+      const leaveC = async () => {
+        if (modalC.classList.contains('hidden')) return;
+        await click('modal-close-x');
+        await sleep(200);
+        if (!askC.classList.contains('hidden')) { await click('confirm-alt'); await sleep(200); }
+      };
+
+      if (!await openEditor('p1')) out.errors.push('changed elsewhere: the editor did not open');
+      else {
+        elsewhereC({ tags: ['elsewhere'], color: '#22c55e', text: 'Stored elsewhere' });
+        const n = sentC().length;
+        typeC('modal-name', keepC.name + ' x');
+        await saveC();
+        const args = sentC()[n] || {};
+        const extra = ['tags', 'color', 'text', 'variants', 'notes', 'favorite'].filter((k) => k in args);
+        if (sentC().length !== n + 1 || extra.length) out.errors.push('changed elsewhere: renaming also sent ' + (extra.join(', ') || 'nothing at all'));
+        const p = storedC();
+        if (p.name !== keepC.name + ' x' || String(p.tags) !== 'elsewhere' || p.text !== 'Stored elsewhere') out.errors.push('changed elsewhere: after renaming the prompt reads ' + [p.name, p.tags, p.text].join(' | '));
+      }
+      await leaveC();
+
+      for (const answer of ['mine', 'theirs', 'cancel']) {
+        elsewhereC({ name: keepC.name, text: keepC.text, color: keepC.color, tags: keepC.tags });
+        if (!await openEditor('p1')) { out.errors.push('conflict ' + answer + ': the editor did not open'); break; }
+        typeC('modal-text', 'Mine');
+        elsewhereC({ text: 'Theirs' });
+        const n = sentC().length;
+        await saveC();
+        const ok = document.getElementById('confirm-ok'), alt = document.getElementById('confirm-alt');
+        if (askC.classList.contains('hidden') || ok.textContent !== 'Keep mine' || alt.textContent !== 'Keep the stored one') {
+          out.errors.push('conflict ' + answer + ': no question about the two texts');
+          await leaveC();
+          continue;
+        }
+        if (storedC().text !== 'Theirs') out.errors.push('conflict ' + answer + ': the stored text changed before an answer');
+        await click(answer === 'mine' ? 'confirm-ok' : answer === 'theirs' ? 'confirm-alt' : 'confirm-cancel');
+        await sleep(400);
+        const written = sentC().slice(n + 1).map((a) => a.text);
+        const open = !modalC.classList.contains('hidden');
+        const want = answer === 'mine' ? ['Mine'] : answer === 'theirs' ? ['Mine', 'Theirs'] : [];
+        if (String(written) !== String(want)) out.errors.push('conflict ' + answer + ': wrote ' + JSON.stringify(written));
+        if (storedC().text !== (answer === 'mine' ? 'Mine' : 'Theirs')) out.errors.push('conflict ' + answer + ': stored text is ' + storedC().text);
+        if (open !== (answer === 'cancel')) out.errors.push('conflict ' + answer + ': editor open ' + open);
+        if (answer === 'cancel' && open && document.getElementById('modal-text').value !== 'Mine') out.errors.push('conflict cancel: the typed text is gone');
+        await leaveC();
+      }
+
+      // The same change on both sides is no conflict.
+      elsewhereC({ name: keepC.name, text: keepC.text });
+      if (await openEditor('p1')) {
+        typeC('modal-text', 'Agreed');
+        elsewhereC({ text: 'Agreed' });
+        await saveC();
+        if (!askC.classList.contains('hidden') || !modalC.classList.contains('hidden')) out.errors.push('conflict: the same text on both sides asked or did not save');
+        await leaveC();
+      }
+      elsewhereC({ name: keepC.name, text: keepC.text, color: keepC.color, tags: keepC.tags });
+      await (await import('./views.js')).renderGrid(true);
+      await sleep(200);
     }
     // 408: "Save as new entry" leaves the original prompt alone and adds the
     // snapshot's content as its own new entry instead, closing the editor and

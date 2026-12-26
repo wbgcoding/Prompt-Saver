@@ -36,6 +36,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Confidential prompts** stay out of the Windows clipboard history and cloud clipboard also when copied with filled placeholders, from a rotation or as part of a chain.
 - **Confidential prompts**: the compare view asks before it writes confidential text into an ordinary prompt, and the export says that only this vault can read encrypted prompts again.
 - **Editor**: clearing the text of a saved prompt no longer stores an empty prompt; the editor stays open and points at the field.
+- **Editor**: saving no longer undoes what another window, the command line or folder sync changed while the editor was open. Only your own changes are stored, and if the same text was changed in both places the app asks which one to keep.
 - **Library**: saving a prompt in the editor keeps your place in the list instead of jumping back to the top.
 - **"From the start"**: closing the editor right after pressing it no longer shows an error.
 - **Command line**: `settings set` refuses settings it cannot change instead of reporting success, and `export --ids` says so when a named prompt is confidential.
