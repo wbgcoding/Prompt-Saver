@@ -93,6 +93,7 @@
 - **Grid folders** show the pictures of their prompts right after the start.
 - **Switching views** twice in a row no longer shows the prompts of the view before.
 - **Video editor**: inserted videos with non-square pixels keep their proportions, the timeline fills in as soon as the length is known, and closing cancels a running export only after your editing state is saved.
+- **Screenshot editor**: undoing every annotation puts the clean picture back on the clipboard, the dashed frame disappears with its text, and a plain click on the crop box keeps the zoom.
 
 ## Prompt Saver 4.0.0
 

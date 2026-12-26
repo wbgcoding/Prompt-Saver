@@ -72,6 +72,7 @@ export function initSnipSession(ctx) {
       SE.floor = 0;
       SE.rev = 0;
       SE.savedRev = 0;
+      SE.clipEdited = false; // the clipboard holds an annotated live copy
       SE.autoSaves = autoSaves || null;
       SE.perTool = {};
       SE.tool = SE.mode === "ocr" ? "crop" : SNIP_EDIT_DEFAULT_TOOL();
@@ -201,7 +202,8 @@ export function initSnipSession(ctx) {
     return canvasToPngBlob(snipEditExportCanvas(commitCrop));
   }
   // Close (button, X, Esc, Enter): nothing is thrown away. The edited image goes to onClose, or null
-  // when nothing was edited, and `after` (keep, with the image either way) runs once the editor is
+  // when nothing was edited (the clean image when a live copy of since undone edits sits on the
+  // clipboard), and `after` (keep, with the image either way) runs once the editor is
   // gone. The editor closes at once; the image was fixed before that and is encoded meanwhile.
   // `done` ({ blob, rev }) is an export the caller made a moment ago: it is used again while the
   // image has not changed since, instead of encoding the same picture a second time.
@@ -209,16 +211,17 @@ export function initSnipSession(ctx) {
     ctx.snipEditFinishTextIfOpen();
     if (SE.tool === "crop") ctx.snipEditCropCommit();
     const edited = SE.ops.length > 0;
-    const encoding = ready && ready.rev === SE.rev ? ready.blob : edited || after ? snipEditExportBlob() : null;
+    const recopy = !edited && SE.clipEdited;
+    const encoding = ready && ready.rev === SE.rev ? ready.blob : edited || recopy || after ? snipEditExportBlob() : null;
     const cb = SE.onClose;
     snipEditClose();
     // A failed encode is told once here and reaches the opener as "nothing edited".
     const encoded = Promise.resolve(encoding).then((blob) => ({ blob }), (err) => { errToast(err); return null; });
-    const bytes = encoded.then((r) => (r && edited ? r.blob : null));
+    const bytes = encoded.then((r) => (r && (edited || recopy) ? r.blob : null));
     // The opener is called now, with the bytes still to come, so it can note which capture this
     // close belongs to before a newer one lands during the encode. writeFile false tells the
     // opener not to write the folder file on this close.
-    const done = Promise.resolve(cb?.(bytes, { writeFile }));
+    const done = Promise.resolve(cb?.(bytes, { writeFile: writeFile && edited, edited }));
     const res = await encoded;
     if (!res) return done;
     after?.(res.blob);

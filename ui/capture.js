@@ -1042,13 +1042,13 @@ export function bindCapture() {
     pendingSnipOriginDir = res.origin_dir || "";
     const { retry, saveToFolder, ...fileActions } = snipEditActions;
     snipEditOpen(res.data_url, {
-      onClose: async (editedBytes) => {
+      onClose: async (editedBytes, { edited }) => {
         const gen = snipCaptureGen;
         const editedImage = await editedBytes;
         // A newer capture owns the clipboard now.
         if (!editedImage || gen !== snipCaptureGen) return;
         snipCopyImage(editedImage, false).catch((err) => errToast(err));
-        toast(t("openedCopyNote"));
+        if (edited) toast(t("openedCopyNote"));
       },
       onCancel: () => {},
       actions: fileActions,
