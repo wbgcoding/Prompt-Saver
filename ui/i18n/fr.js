@@ -1181,7 +1181,6 @@ export default {
     allowScreenshotRestart: "Certaines fenêtres n'apparaissent dans les captures d'écran qu'après un redémarrage.",
     journal: "Historique des copies",
     libraryTabItems: "Prompts",
-    recentlyCopied: "Copiés récemment",
     histSortNewest: "Plus récents d'abord",
     histSortOldest: "Plus anciens d'abord",
     histSortUsed: "Les plus utilisés",

@@ -1215,7 +1215,6 @@ export default {
     allowScreenshotRestart: "Algumas janelas aparecem nas capturas apenas após reiniciar.",
     journal: "Histórico de cópias",
     libraryTabItems: "Prompts",
-    recentlyCopied: "Copiados recentemente",
     histSortNewest: "Mais recentes primeiro",
     histSortOldest: "Mais antigos primeiro",
     histSortUsed: "Mais usados",

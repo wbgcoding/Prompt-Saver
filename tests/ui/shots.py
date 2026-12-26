@@ -196,6 +196,7 @@ ACTS = {
     **{f"expert_t{i}": "$('gear').click(); await sleep(300); $('expert-open').click(); await sleep(400); [...document.querySelectorAll('#expert-tabs-bar .expert-tab')][" + str(i) + "].click(); await sleep(300);" for i in range(6)},
     "library": "$('library-btn').click(); await sleep(400);",
     "history": "$('library-btn').click(); await sleep(400); $('library-tab-history').click(); await sleep(400);",
+    "history_used": "$('library-btn').click(); await sleep(400); $('library-tab-history').click(); await sleep(400); const s = $('journal-sort'); s.value = 'used'; s.dispatchEvent(new Event('change')); await sleep(400);",
     # The first library row with keyboard focus on its edit icon: the row shows its actions (a hovered row looks the same).
     "library_row_actions": "$('library-btn').click(); await sleep(400); document.querySelector('#library-list .lib-item .lib-edit')?.focus(); await sleep(400);",
     # The library search dropdown with two pinned searches (one with tags) over three recent terms.
@@ -341,7 +342,7 @@ ACTS = {
 # Area groups, so a review of one area shoots only its surfaces.
 GROUPS = {
     "@settings": ["settings", "settings_end", "themeedit", "expert", "expert_end", "expert_system", "expert_t0", "expert_t1", "expert_t2", "expert_t3", "expert_t4", "expert_t5", "help", "help_capture", "stats", "stats_7", "stats_365", "stats_all", "stats_off", "backup", "backup_gfs", "backup_list", "backup_empty"],
-    "@library": ["library", "library_row_actions", "library_pins", "history", "tagmgr"],
+    "@library": ["library", "library_row_actions", "library_pins", "history", "history_used", "tagmgr"],
     "@tiles": ["main", "tilemenu", "movefolder", "folderpick", "editor", "editor_discard", "editor_long", "editor_tags", "editor_tags_all", "editor_adv", "editor_rotate", "folder", "folders_mix", "folders_mix_small", "voicepop", "voicepop_changed", "voicedot", "voiceloading"],
     "@recording": ["recresult", "recbar.html:recbar_1080", "recbar.html:recbar_1440", "recbar.html:recbar_4k", "recbar.html:recbar_small", "recbar.html:recbar_warn"],
     "@manager": ["manager.html:recs", "manager.html:recs_sel", "manager.html:shots", "manager.html:shots_off", "manager.html:recs_view", "manager.html:shots_view", "manager.html:shots_view_zoom"],

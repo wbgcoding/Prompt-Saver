@@ -1215,7 +1215,6 @@ export default {
     allowScreenshotRestart: "部分窗口需要重启后才会出现在截图中。",
     journal: "复制历史",
     libraryTabItems: "提示词",
-    recentlyCopied: "最近复制",
     histSortNewest: "最新优先",
     histSortOldest: "最早优先",
     histSortUsed: "最常用",

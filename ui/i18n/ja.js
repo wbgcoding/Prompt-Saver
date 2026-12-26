@@ -1215,7 +1215,6 @@ export default {
     allowScreenshotRestart: "一部のウィンドウは、再起動後にスクリーンショットに写ります。",
     journal: "コピー履歴",
     libraryTabItems: "プロンプト",
-    recentlyCopied: "最近コピー",
     histSortNewest: "新しい順",
     histSortOldest: "古い順",
     histSortUsed: "よく使う",

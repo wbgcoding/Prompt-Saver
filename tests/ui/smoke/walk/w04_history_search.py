@@ -251,7 +251,7 @@ SECTION = """\
     {
       const core276 = await import('./core.js');
       const sortSel276 = () => document.getElementById('journal-sort');
-      const sortBtn276 = () => document.querySelector('#journal-body .journal-sort');
+      const sortBtn276 = () => document.querySelector('#journal-reverse:not(.hidden)');
       const pick276 = async (v) => { const sel = sortSel276(); sel.value = v; sel.dispatchEvent(new Event('change')); await sleep(300); };
       const rowNames276 = () => [...document.querySelectorAll('#journal-body .journal-item')].map((r) => r.dataset.tipName || '');
       if (document.getElementById('journal-grouped')) out.errors.push('hd276: the old Grouped checkbox is still there');
@@ -275,9 +275,28 @@ SECTION = """\
         if (!window.__SMOKE_ARGS__.some(([cmd, a]) => cmd === 'recent_copies' && a.grouped === false)) out.errors.push('hd276: leaving the grouped entry did not ask for every copy');
         await pick276('used');
         if (!sortBtn276() || !sortBtn276().textContent.includes(core276.t('journalMostFirst'))) out.errors.push('hd276: in most-used mode the order button does not say ' + core276.t('journalMostFirst'));
+        // The sort field stands in the filter row: no row of its own above the list.
+        const mids276 = () => [...document.querySelectorAll('.journal-filters #journal-types .lib-type, .journal-filters #journal-order > *')]
+          .filter((e) => e.getClientRects().length).map((e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; });
+        const oneLine276 = (where) => {
+          const m = mids276();
+          if (window.innerWidth >= 640 && Math.max(...m) - Math.min(...m) > 4) out.errors.push('hd276: the filter row is not one line ' + where + ' (middles ' + m.map(Math.round).join(', ') + ')');
+        };
+        await pick276('used');
+        oneLine276('in most-used mode');
+        if (!document.querySelector('.journal-filters #journal-reverse') || !document.querySelector('.journal-filters #journal-sort')) out.errors.push('hd276: the sort field and the order button are not in the filter row');
+        const chipsAt276 = document.getElementById('journal-types').getBoundingClientRect().left;
         await pick276('new');
-        const headKids276 = [...document.querySelectorAll('#journal-body .journal-head > *, #journal-body .journal-head-extras > *')].map((e) => e.getBoundingClientRect().top);
-        if (Math.max(...headKids276) - Math.min(...headKids276) > 4) out.errors.push('hd276: the history head is not one line (tops ' + headKids276.map(Math.round).join(', ') + ')');
+        oneLine276('on newest first');
+        if (document.getElementById('journal-types').getBoundingClientRect().left !== chipsAt276) out.errors.push('hd276: the order button moves the type chips');
+        if (document.querySelector('#journal-body .journal-head')) out.errors.push('hd276: the list still has a head row of its own');
+        const first276 = document.querySelector('#journal-body .journal-item, #journal-body .journal-clip');
+        const gap276 = first276 ? first276.getBoundingClientRect().top - document.querySelector('.journal-filters').getBoundingClientRect().bottom : 0;
+        if (gap276 > 20) out.errors.push('hd276: the first row starts ' + Math.round(gap276) + ' px below the filters');
+        sortSel276().focus();
+        await pick276('old');
+        if (document.activeElement !== sortSel276()) out.errors.push('hd276: the sort field lost the focus after a change');
+        await pick276('new');
       }
     }
     // 279: a video whose thumbnail shows its duration needs no VIDEO chip; other types keep theirs.

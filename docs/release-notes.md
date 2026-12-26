@@ -14,6 +14,7 @@
 - **Dropping files**: a folder opens as you drag a file closer and takes it in.
 - **Quick voice settings**: a second right-click on the microphone button closes them again.
 - **Tidier windows**: the backup manager puts each button beside its text and shows long explanations as tooltips, and tooltips that only repeated a label are gone.
+- **Copy history**: the sort field now stands at the end of the filter row, so the list starts one line higher.
 
 ### Fixed
 

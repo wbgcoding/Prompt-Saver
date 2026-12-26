@@ -1182,7 +1182,6 @@ export default {
     allowScreenshotRestart: "Some windows show up in screenshots after a restart.",
     journal: "Copy history",
     libraryTabItems: "Prompts",
-    recentlyCopied: "Recently copied",
     histSortNewest: "Newest first",
     histSortOldest: "Oldest first",
     histSortUsed: "Most used",

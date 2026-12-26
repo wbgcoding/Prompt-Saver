@@ -1215,7 +1215,6 @@ export default {
     allowScreenshotRestart: "Unele ferestre apar în capturi de ecran abia după o repornire.",
     journal: "Istoric copieri",
     libraryTabItems: "Prompturi",
-    recentlyCopied: "Copiate recent",
     histSortNewest: "Cele mai noi primele",
     histSortOldest: "Cele mai vechi primele",
     histSortUsed: "Cele mai folosite",

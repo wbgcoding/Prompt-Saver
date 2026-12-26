@@ -1215,7 +1215,6 @@ export default {
     allowScreenshotRestart: "Bazı pencereler yeniden başlatmadan sonra ekran görüntülerinde görünür.",
     journal: "Kopyalama geçmişi",
     libraryTabItems: "İstemler",
-    recentlyCopied: "Son kopyalananlar",
     histSortNewest: "Önce en yeni",
     histSortOldest: "Önce en eski",
     histSortUsed: "En çok kullanılan",

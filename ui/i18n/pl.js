@@ -1215,7 +1215,6 @@ export default {
     allowScreenshotRestart: "Niektóre okna pojawią się na zrzutach ekranu dopiero po ponownym uruchomieniu.",
     journal: "Historia kopiowania",
     libraryTabItems: "Prompty",
-    recentlyCopied: "Ostatnio skopiowane",
     histSortNewest: "Najnowsze najpierw",
     histSortOldest: "Najstarsze najpierw",
     histSortUsed: "Najczęściej używane",

@@ -1182,7 +1182,6 @@ export default {
     allowScreenshotRestart: "Einige Fenster erscheinen erst nach einem Neustart auf Screenshots.",
     journal: "Kopierverlauf",
     libraryTabItems: "Prompts",
-    recentlyCopied: "Zuletzt kopiert",
     histSortNewest: "Neueste zuerst",
     histSortOldest: "Älteste zuerst",
     histSortUsed: "Am häufigsten",

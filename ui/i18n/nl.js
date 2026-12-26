@@ -1215,7 +1215,6 @@ export default {
     allowScreenshotRestart: "Sommige vensters verschijnen pas na een herstart op schermafbeeldingen.",
     journal: "Kopieergeschiedenis",
     libraryTabItems: "Prompts",
-    recentlyCopied: "Onlangs gekopieerd",
     histSortNewest: "Nieuwste eerst",
     histSortOldest: "Oudste eerst",
     histSortUsed: "Meest gebruikt",
