@@ -15,6 +15,7 @@
 - **Dropping files**: a folder opens as you drag a file closer and takes it in.
 - **Quick voice settings**: a second right-click on the microphone button closes them again.
 - **Tidier windows**: the backup manager puts each button beside its text and shows long explanations as tooltips, and tooltips that only repeated a label are gone.
+- **Calmer retention settings**: "Retention" on the backups page is now one table that shows for each kind of data how much it holds, how long it is kept and a button to clean up now. Explanations show as tooltips.
 
 ### Fixed
 

@@ -218,19 +218,18 @@ export async function renderStoragePanel(root, force) {
 // removes it; fixed, so its row has a number but no setting behind it.
 const VIDEO_CLIP_TTL_MIN = 60;
 
-// One row per kept-data category. Each entry names its own value/select key (for the
-// in-place control that edits it) and its own on-demand cleanup action. `group` sorts a row
-// under "by number" or "by age"; `wording` is its unit: a plain count for copy
-// history/clipboard inbox, days for trash/recordings/edit states, hours for discarded
-// recordings, minutes for temporary exports.
+// One row per kept-data category, in the order the table shows them. Each entry names its own
+// value/select key (for the in-place control that edits it) and its own on-demand cleanup
+// action; `wording` is its unit: a plain count for copy history/clipboard inbox, days for
+// trash/recordings/edit states, hours for discarded recordings, minutes for temporary exports.
 export const RETENTION_ROWS = [
-  { key: "trash", nameKey: "trashTitle", settingKey: "trashRetentionDays", settingKind: "selects", wording: "days", group: "age" },
-  { key: "copyHistory", nameKey: "retentionCatCopyHistory", settingKey: "historyMax", settingKind: "values", wording: "count", group: "count" },
-  { key: "clipInbox", nameKey: "flagClipWatcher", settingKey: "clipInboxMax", settingKind: "values", wording: "count", group: "count" },
-  { key: "recordings", nameKey: "storageKeyRecordings", settingKey: "recordingRetentionDays", settingKind: "selects", wording: "days", group: "age" },
-  { key: "discardedRecordings", nameKey: "storageKeyDiscardedRecordings", settingKey: "recDiscardKeepH", settingKind: "values", wording: "hours", group: "age", presets: [0, 6, 12, 24, 48, 168, 720] },
-  { key: "tempExports", nameKey: "retentionCatTempExports", fixed: VIDEO_CLIP_TTL_MIN, wording: "minutes", group: "age" },
-  { key: "editStates", nameKey: "storageKeyEditStates", settingKey: "editStateKeepDays", settingKind: "values", wording: "days", group: "age", presets: [0, 7, 14, 30, 90, 365] },
+  { key: "trash", nameKey: "trashTitle", settingKey: "trashRetentionDays", settingKind: "selects", wording: "days" },
+  { key: "copyHistory", nameKey: "retentionCatCopyHistory", settingKey: "historyMax", settingKind: "values", wording: "count" },
+  { key: "clipInbox", nameKey: "retentionCatClipInbox", settingKey: "clipInboxMax", settingKind: "values", wording: "count" },
+  { key: "recordings", nameKey: "storageKeyRecordings", settingKey: "recordingRetentionDays", settingKind: "selects", wording: "days" },
+  { key: "discardedRecordings", nameKey: "storageKeyDiscardedRecordings", settingKey: "recDiscardKeepH", settingKind: "values", wording: "hours", presets: [0, 6, 12, 24, 48, 168, 720] },
+  { key: "tempExports", nameKey: "retentionCatTempExports", fixed: VIDEO_CLIP_TTL_MIN, wording: "minutes" },
+  { key: "editStates", nameKey: "storageKeyEditStates", settingKey: "editStateKeepDays", settingKind: "values", wording: "days", presets: [0, 7, 14, 30, 90, 365] },
 ];
 
 export async function retentionCleanupResult(promise, nothingKey) {
@@ -276,7 +275,16 @@ function retentionControl(row, hintId, onValue, rerender) {
   const label = t(row.nameKey);
   const save = (v) => saveBackupSetting("value", row.settingKey, v);
   if (row.wording === "count") {
-    return retStepper({ key: row.settingKey, ...countRange(cfg), label, hintId, save, onValue, after: rerender });
+    const stepper = retStepper({ key: row.settingKey, ...countRange(cfg), label, hintId, save, onValue, after: rerender });
+    const field = stepper.querySelector(".numfield");
+    const fill = document.createElement("span");
+    fill.className = "ret-fill";
+    const unit = document.createElement("span");
+    unit.className = "ret-unit";
+    unit.textContent = t("retentionUnitEntries");
+    field.replaceWith(fill);
+    fill.append(field, unit);
+    return stepper;
   }
   const sel = document.createElement("select");
   sel.className = "modal-input retention-keep";
@@ -307,8 +315,6 @@ function retentionControl(row, hintId, onValue, rerender) {
   return wrap;
 }
 
-const RETENTION_GROUPS = [["count", "retentionGroupCount"], ["age", "retentionGroupAge"]];
-
 export async function renderRetentionPanel(root, force) {
   const refocus = holdFocus(root);
   await drawRetentionPanel(root, force);
@@ -327,56 +333,81 @@ async function drawRetentionPanel(root, force) {
   head.classList.add("backup-split");
   root.append(head, panel);
 
-  head.title = t("retentionIntro");
+  const intro = document.createElement("p");
+  intro.className = "ret-intro";
+  const introText = document.createElement("span");
+  introText.textContent = t("retentionIntro");
   const measuredEl = document.createElement("span");
   measuredEl.className = "storage-measured";
   measuredEl.textContent = t("storageMeasured").replace("{when}", () => new Date(data.measured_at * 1000).toLocaleString(LANG));
-  panel.append(measuredEl);
+  intro.append(introText, measuredEl);
+
+  const table = document.createElement("div");
+  table.className = "ret-table";
+  const colHead = document.createElement("div");
+  colHead.className = "ret-colhead";
+  colHead.setAttribute("aria-hidden", "true");
+  const colName = document.createElement("span");
+  colName.textContent = t("retentionColData");
+  const colSide = document.createElement("div");
+  colSide.className = "ret-side";
+  const colKept = document.createElement("span");
+  colKept.className = "ret-cell";
+  colKept.textContent = t("retentionColKept");
+  colSide.append(colKept);
+  colHead.append(colName, colSide);
+  table.append(colHead);
+  panel.append(intro, table);
 
   const rerender = () => renderRetentionPanel(root);
-  for (const [group, titleKey] of RETENTION_GROUPS) {
-    const section = document.createElement("section");
-    section.className = "ret-group";
-    const title = document.createElement("h4");
-    title.className = "ret-group-title";
-    title.textContent = t(titleKey);
-    section.append(title);
-    for (const row of RETENTION_ROWS.filter((r) => r.group === group)) {
-      const item = byKey[row.key] || { count: 0, bytes: 0 };
-      const hint = document.createElement("p");
-      const hintId = nextHintId();
-      hint.textContent = dataHint(row, row.fixed ?? val(row.settingKey));
-      const amount = document.createElement("span");
-      amount.className = "storage-size ret-meta";
-      amount.textContent = t("retentionAmount").replace("{n}", String(item.count)).replace("{size}", fmtBytes(item.bytes, LANG));
+  for (const row of RETENTION_ROWS) {
+    const item = byKey[row.key] || { count: 0, bytes: 0 };
+    const hint = document.createElement("p");
+    const hintId = nextHintId();
+    hint.textContent = dataHint(row, row.fixed ?? val(row.settingKey));
+    const amount = document.createElement("span");
+    amount.className = "storage-size ret-meta";
+    amount.textContent = amountText(item);
 
-      const side = document.createElement("div");
-      side.className = "ret-side";
-      const ctl = retentionControl(row, hintId, (v) => { hint.textContent = dataHint(row, v); }, rerender);
-      const cleanBtn = document.createElement("button");
-      cleanBtn.type = "button";
-      cleanBtn.className = "ghost-btn retention-clean";
-      cleanBtn.textContent = t("recSweepNowAction");
-      // Nothing stored means nothing to sweep: the button is off and says why. The recordings row
-      // stays live because it opens the manager rather than deleting by itself. A re-render
-      // after the count changes turns it back on.
-      const nothingToClean = item.count === 0 && row.key !== "recordings";
-      cleanBtn.disabled = nothingToClean;
-      if (nothingToClean) cleanBtn.title = t("recSweepNothing");
-      cleanBtn.addEventListener("click", async () => {
-        await RETENTION_CLEANUP[row.key](() => renderRetentionPanel(root, true));
-        if (row.key !== "recordings") renderRetentionPanel(root, true);
-      });
-      if (ctl) side.append(ctl);
-      side.append(cleanBtn);
+    const side = document.createElement("div");
+    side.className = "ret-side";
+    const cell = document.createElement("div");
+    cell.className = "ret-cell";
+    const ctl = retentionControl(row, hintId, (v) => {
+      hint.textContent = dataHint(row, v);
+      hint.parentElement.parentElement.title = hint.textContent;
+    }, rerender);
+    if (ctl) cell.append(ctl);
+    else cell.textContent = row.fixed ? fmtUnit(row.fixed, "minute", LANG, 0, "long") : t("valOff");
+    const cleanBtn = document.createElement("button");
+    cleanBtn.type = "button";
+    cleanBtn.className = "ghost-btn retention-clean";
+    cleanBtn.textContent = t("recSweepNowAction");
+    // Nothing stored means nothing to sweep: the button is off and says why. The recordings row
+    // stays live because it opens the manager rather than deleting by itself. A re-render
+    // after the count changes turns it back on.
+    const nothingToClean = item.count === 0 && row.key !== "recordings";
+    cleanBtn.disabled = nothingToClean;
+    if (nothingToClean) cleanBtn.title = t("recSweepNothing");
+    cleanBtn.addEventListener("click", async () => {
+      await RETENTION_CLEANUP[row.key](() => renderRetentionPanel(root, true));
+      if (row.key !== "recordings") renderRetentionPanel(root, true);
+    });
+    side.append(cell, cleanBtn);
 
-      const el = retRow({ label: t(row.nameKey), hint, hintId, meta: amount, side, settingRow: `retention-${row.key}` });
-      if (["recordings", "discardedRecordings", "tempExports", "editStates"].includes(row.key)) el.dataset.captureControl = "";
-      section.append(el);
-    }
-    panel.append(section);
+    const el = retRow({ label: t(row.nameKey), hint, asTip: true, hintId, meta: amount, side, extraClass: "ret-item", settingRow: `retention-${row.key}` });
+    if (["recordings", "discardedRecordings", "tempExports", "editStates"].includes(row.key)) el.dataset.captureControl = "";
+    table.append(el);
   }
   wireClearButtons(panel); // the number fields get the same clear-X as the ones of the schedule cards
+}
+
+// What a category holds right now: how many items and how much room they take.
+function amountText({ count, bytes }) {
+  if (!count) return t("retentionAmountNone");
+  return t(count === 1 ? "retentionAmountOne" : "retentionAmount")
+    .replace("{n}", () => count.toLocaleString(LANG))
+    .replace("{size}", () => fmtBytes(bytes, LANG));
 }
 
 // A path that shortens in the middle: the drive end gives way, the last folder stays readable.
