@@ -108,7 +108,7 @@ fn backup_releases_the_store_lock_before_packing() {
     let store = std::sync::Mutex::new(0u8);
     let guard = store.lock().unwrap();
     let mut free_while_paused = false;
-    let name = backup_released(guard, &dir, &root, 5, None, || {
+    let name = backup_released(guard, &dir, &root, 5, None, true, || {
         free_while_paused = store.try_lock().is_ok();
     })
     .unwrap();
@@ -122,7 +122,7 @@ fn backup_releases_the_store_lock_before_packing() {
     assert_eq!(n, 1);
     // A failing snapshot frees the lock too.
     let guard = store.lock().unwrap();
-    let err = backup_released(guard, &dir.join("nowhere"), &root, 5, None, || {}).unwrap_err();
+    let err = backup_released(guard, &dir.join("nowhere"), &root, 5, None, true, || {}).unwrap_err();
     assert_eq!(err, "no-store");
     assert!(store.try_lock().is_ok());
     let _ = std::fs::remove_dir_all(&dir);
@@ -169,12 +169,43 @@ fn a_restore_safety_snapshot_never_rotates_away_the_chosen_snapshot() {
     }
     // The list is full: the safety snapshot pushes the oldest out, which is
     // exactly the one being restored.
-    do_backup_protecting_at(&dir, &root, 2, None, "2026-01-01_10-00-00").unwrap();
+    do_backup_protecting_at(&dir, &root, 2, None, "2026-01-01_10-00-00", true).unwrap();
     assert!(root.join("2026-01-01_10-00-00").exists(), "the snapshot being restored must survive the rotation");
     assert!(!root.join("2026-01-02_10-00-00").exists(), "other old snapshots still rotate out");
     // Without a protected name the oldest goes, as before.
-    do_backup_at(&dir, &root, 2, None).unwrap();
+    do_backup_at(&dir, &root, 2, None, true).unwrap();
     assert!(!root.join("2026-01-01_10-00-00").exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// Twelve snapshots, a kept number of ten: one asked-for backup of a locked store joins them.
+#[test]
+fn a_locked_store_keeps_every_snapshot_and_takes_none_by_itself() {
+    let dir = scratch_dir("stream", "rotate-locked");
+    let root = dir.join("backups");
+    for day in 1..=12 {
+        fake_snapshot(&root, &format!("2026-01-{day:02}_10-00-00"));
+    }
+    {
+        let conn = Connection::open(dir.join("data.db")).unwrap();
+        conn.execute_batch("CREATE TABLE prompts(id TEXT PRIMARY KEY, ord INTEGER NOT NULL, data TEXT NOT NULL);")
+            .unwrap();
+    }
+    for (settings_locked, prompts_locked) in [(true, false), (false, true), (true, true)] {
+        let allowed = backup_rotation_allowed(settings_locked, prompts_locked);
+        assert!(!allowed);
+        assert!(!auto_backup_is_due(allowed, None, 6), "no automatic snapshot of an unreadable store");
+    }
+    assert!(auto_backup_is_due(backup_rotation_allowed(false, false), None, 6));
+    do_backup_at(&dir, &root, 10, None, false).unwrap();
+    assert_eq!(std::fs::read_dir(&root).unwrap().count(), 13);
+    // A full disk while packing: nothing is rotated and the half-made folder goes.
+    let pending = backup_snapshot(&dir, &root).unwrap();
+    std::fs::create_dir_all(pending.folder.join("data.db.gz.part")).unwrap();
+    let folder = pending.folder.clone();
+    assert!(backup_pack(pending, &root, 10, None, true).is_err());
+    assert!(!folder.exists());
+    assert_eq!(std::fs::read_dir(&root).unwrap().count(), 13);
     let _ = std::fs::remove_dir_all(&dir);
 }
 

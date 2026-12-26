@@ -645,7 +645,7 @@ pub(super) struct BackupSummary {
 pub(crate) fn cmd_backup_create(store: &Store, dir: &Path, keep: Option<usize>, json: bool) -> Outcome {
     let keep = keep.unwrap_or_else(|| default_keep(&store.settings));
     let gfs = gfs_from_settings(&store.settings);
-    match do_backup_at(dir, &crate::backups_dir_for(dir, &store.settings), keep, gfs) {
+    match do_backup_at(dir, &crate::backups_dir_for(dir, &store.settings), keep, gfs, !store.prompts_locked) {
         Ok(name) => {
             let body = if json { format!("{{\"name\":\"{name}\"}}\n") } else { format!("{name}\n") };
             Outcome::ok(body)
@@ -673,7 +673,8 @@ pub(crate) fn cmd_backup_list(store: &Store, dir: &Path, json: bool) -> Outcome 
 // live path reuses the production restore_backup command end to end, including its app
 // restart. This is the standalone half: the same safety snapshot, staging and swap, minus
 // anything that needs a running app.
-pub(crate) fn restore_backup_standalone(dir: &Path, name: &str, keep: usize, scope: &str, settings: &crate::Settings) -> Result<(), String> {
+pub(crate) fn restore_backup_standalone(dir: &Path, name: &str, keep: usize, scope: &str, store: &Store) -> Result<(), String> {
+    let settings = &store.settings;
     let target = dir.join("data.db");
     if crate::db_schema_is_newer(&target) {
         return Err(crate::NEWER_DB_ERROR.to_string());
@@ -681,7 +682,7 @@ pub(crate) fn restore_backup_standalone(dir: &Path, name: &str, keep: usize, sco
     let backups_root = crate::backups_dir_for(dir, settings);
     let backup_db = backup_db_file(&backups_root.join(name)).ok_or_else(|| "missing".to_string())?;
     let gfs = gfs_from_settings(settings);
-    crate::do_backup_protecting_at(dir, &backups_root, keep, gfs, name)
+    crate::do_backup_protecting_at(dir, &backups_root, keep, gfs, name, !store.prompts_locked)
         .map_err(|e| format!("safety-snapshot-failed: {e}"))?;
     let staged = stage_and_validate_backup(&backup_db, dir)?;
     if scope == "all" {
