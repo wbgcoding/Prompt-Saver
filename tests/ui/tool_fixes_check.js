@@ -92,29 +92,57 @@ async function checkCompareDates() {
   check(dates.length === 2 && dates.every(Boolean), `the compare view shows both edit dates (got ${JSON.stringify(dates)})`);
 }
 
-// Taking a side takes its attachment along, and the columns name the file they would hand over.
-async function checkCompareTakesFile() {
-  const src = read("management.js");
-  let sent = null;
-  const sb = run(extractBlock(src, "async function takeCompareSideRun("), {
-    invoke: async (_, args) => { sent = args; return null; }, errToast(e) { problems.push(String(e)); }, prompts: [],
+// The shortcut, the rotation switch and the compare view write their own fields only: a note, tag
+// or colour changed elsewhere since this window loaded the prompt stays.
+async function checkDirectWritesKeepTheRest() {
+  const loaded = { id: "p", name: "Old", text: "old text", color: "#111111", tags: ["old"], notes: "old note", variants: ["two"], rotate_auto: false, hotkey: "", hotkey_paste: "" };
+  const elsewhere = { color: "#222222", tags: ["new"], notes: "new note" };
+  const stored = { ...loaded, ...elsewhere };
+  const write = async (cmd, args) => {
+    if (cmd !== "update_prompt") return undefined;
+    for (const [key, value] of Object.entries(args)) {
+      if (key !== "id" && !key.startsWith("base") && value !== undefined) stored[key.replace(/[A-Z]/g, (c) => "_" + c.toLowerCase())] = value;
+    }
+    return { ...stored };
+  };
+  const rest = () => JSON.stringify([stored.color, stored.tags, stored.notes]);
+  const want = JSON.stringify([elsewhere.color, elsewhere.tags, elsewhere.notes]);
+  const hot = read("hotkeys.js");
+  const keys = run(["export async function commitPromptHotkeyDirect(", "export async function toggleRotateAutoDirect("].map((m) => strip(extractBlock(hot, m))).join("\n"), {
+    invoke: write, prompts: [{ ...loaded }], modalState: null, errToast(e) { problems.push(String(e)); }, toast() {}, t: (k) => k, renderPromptHotkey() {}, renderHotkeysList() {},
+  });
+  await keys.commitPromptHotkeyDirect("p", "Ctrl+5");
+  check(stored.hotkey === "Ctrl+5" && rest() === want, `setting a shortcut keeps the other fields (got ${rest()})`);
+  Object.assign(stored, elsewhere);
+  await keys.toggleRotateAutoDirect("p");
+  check(stored.rotate_auto === true && rest() === want, `the rotation switch keeps the other fields (got ${rest()})`);
+  Object.assign(stored, elsewhere);
+  const mg = read("management.js");
+  const sides = [{ ...loaded }, { id: "s", name: "Source", text: "taken", color: "#333333", variants: [] }];
+  const view = run(extractBlock(mg, "async function takeCompareSideRun("), {
+    invoke: write, errToast(e) { problems.push(String(e)); }, prompts: [], invalidateLibrarySearch() {},
     closeCompareView() {}, renderGrid: async () => {}, libraryEl: { classList: { contains: () => true } }, toast() {}, t: (k) => k,
   });
-  const source = { name: "doc", text: "doc", file_path: "C:/in/a.pdf", pdf_page: 2, icon_path: "C:/in/i.gif", caption: "cap", caption_size: 14 };
-  await sb.takeCompareSideRun({ id: "t" }, source);
-  const got = JSON.stringify([sent.filePath, sent.pdfPage, sent.iconPath, sent.caption, sent.captionSize]);
-  check(got === JSON.stringify(["C:/in/a.pdf", 2, "C:/in/i.gif", "cap", 14]), `the attachment goes with the side (got ${got})`);
-  await sb.takeCompareSideRun({ id: "t" }, { name: "plain", text: "body" });
-  check(sent.filePath === "" && sent.iconPath === "" && sent.caption === "", "a side without a file leaves none behind");
-  const doc = makeDoc();
-  const els = {};
-  const view = run("var compareState = { prompts: [{ id: 'a', name: 'a', text: 'x', file_path: 'C:\\\\in\\\\a.pdf' }, { id: 'b', name: 'b', text: 'y' }] };\n" + strip(extractBlock(src, "export function renderCompareView(")), {
-    document: doc, $: (id) => els[id] || (els[id] = doc.createElement("div")), t: (k) => k, flag: () => false, lastEdited: {},
-    compareEntryList: (p) => [p.text], splitDiffSides: () => null, takeCompareSide() {}, closeCompareView() {},
+  await view.takeCompareSideRun(sides[0], sides[1]);
+  check(stored.text === "taken" && stored.variants.length === 0 && rest() === want && stored.name === "Old", `taking a side writes text and entries only (got ${JSON.stringify([stored.name, stored.text, stored.color])})`);
+}
+
+// A side changed elsewhere since the view loaded it is not written over: the view reloads it.
+async function checkCompareConflict() {
+  const mg = read("management.js");
+  const calls = [], said = [];
+  let draws = 0, closed = 0;
+  const view = run(extractBlock(mg, "async function takeCompareSideRun("), {
+    compareState: { prompts: [{ id: "t", text: "loaded", variants: ["b"] }, { id: "s", text: "taken" }] },
+    invoke: async (cmd, args) => { calls.push([cmd, args]); if (cmd === "update_prompt") throw "edit-conflict"; return { id: "t", text: "elsewhere" }; },
+    errToast(e) { problems.push(String(e)); }, toast: (m) => said.push(m), t: (k) => k, renderCompareView() { draws++; }, closeCompareView() { closed++; },
+    $: () => ({ lastElementChild: null }), prompts: [], invalidateLibrarySearch() {}, renderGrid: async () => {}, libraryEl: { classList: { contains: () => true } },
   });
-  view.renderCompareView();
-  const files = els["compare-body"].querySelectorAll(".compare-file").map((e) => e.textContent);
-  check(files.join() === "a.pdf", `the file column names its attachment (got ${files})`);
+  await view.takeCompareSideRun(view.compareState.prompts[0], view.compareState.prompts[1]);
+  const sent = calls[0][1];
+  check(sent.baseText === "loaded" && String(sent.baseVariants) === "b", "the write names the text and entries the view loaded");
+  check(calls.map((c) => c[0]).join() === "update_prompt,get_prompt" && view.compareState.prompts[0].text === "elsewhere" && draws === 1, "a conflict reloads the stored side");
+  check(said.join() === "editConflictTitle" && closed === 0, `a conflict says so and leaves the view open (got ${said.join()})`);
 }
 
 // The statistics jump searches for the label, which the search must not read as a filter.
@@ -218,7 +246,7 @@ function checkRecordingOverEditor() {
 
 const finished = require("../finish_guard.js")();
 (async () => {
-  for (const fn of [checkJobRows, checkSearchCase, checkLibraryCloses, checkCompareAsks, checkCompareDates, checkCompareTakesFile, checkStatsJump, checkVoiceGear, checkModelDialogs, checkEditorExtras, checkStatsFocus, checkRecordingOverEditor]) {
+  for (const fn of [checkJobRows, checkSearchCase, checkLibraryCloses, checkCompareAsks, checkCompareDates, checkDirectWritesKeepTheRest, checkCompareConflict, checkStatsJump, checkVoiceGear, checkModelDialogs, checkEditorExtras, checkStatsFocus, checkRecordingOverEditor]) {
     try { await fn(); } catch (e) { problems.push(`${fn.name}: ${e.message}`); }
   }
   finished();

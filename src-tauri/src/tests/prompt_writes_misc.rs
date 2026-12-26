@@ -220,6 +220,25 @@ fn the_direct_prompt_writes_never_send_the_cached_text() {
     }
 }
 
+// A call with only an id and a hotkey keeps everything else: no other argument is required,
+// and an absent one resolves to what is stored.
+#[test]
+fn a_write_with_only_an_id_and_a_hotkey_keeps_everything_else() {
+    let src = production_sources();
+    let from = src.find("pub(crate) async fn update_prompt(").unwrap();
+    let signature = &src[from..from + src[from..].find(") -> Result<").unwrap()];
+    for line in signature.lines().skip(1).map(str::trim).filter(|l| !l.is_empty() && !l.starts_with("//")) {
+        let (name, ty) = line.split_once(": ").unwrap();
+        assert!(matches!(name, "app" | "state" | "id") || ty.starts_with("Option<"), "update_prompt requires {name}");
+    }
+    let mut p = test_prompt("p");
+    p.text = "text".into();
+    p.variants = vec!["two".into()];
+    p.notes = "note".into();
+    assert_eq!(edited_text_and_variants(&p, None, None, None), Ok(("text".to_string(), vec!["two".to_string()])));
+    assert_eq!(edited_aux_field(&p, &p.notes, None, None), "note");
+}
+
 #[test]
 fn trash_rows_carry_what_the_trash_list_draws_and_no_picture() {
     let mut p = test_prompt("t1");

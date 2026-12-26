@@ -1476,9 +1476,8 @@ const RESULTS = {
     if (a.hotkey !== undefined) p.hotkey = a.hotkey;
     if (a.tags !== undefined) p.tags = a.tags;
     if (a.hotkeyPaste !== undefined) p.hotkey_paste = a.hotkeyPaste;
-    // 410: the free compare view's "take" actions go through this same command --
-    // mirrors the real backend, which always overwrites name/text/colour/variants/
-    // rotate mode and only touches image/show/copy when the caller sends them.
+    if (a.hotkey === "") p.hotkey_paste = "";
+    // Like the backend, only what the caller sends is written.
     if (a.name !== undefined) p.name = a.name;
     if (a.text !== undefined) p.text = a.text;
     if (a.color !== undefined) p.color = a.color;
