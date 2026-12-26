@@ -829,4 +829,134 @@ SECTION = """\
       views402.renderViews();
       await sleep(100);
     }
+    // view keyboard probe: the view dialog, the tabs and grid folders work by keyboard.
+    {
+      const R = window.__STUB_RESULTS__;
+      const core = await import('./core.js');
+      const views = await import('./views.js');
+      const folders = await import('./gridFolders.js');
+      const inv = window.__TAURI__.core.invoke;
+      const key = (el, k) => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+      const vm = views.viewModal;
+      const open = () => !vm.root.classList.contains('hidden');
+      const listOpen = () => !views.numPop.classList.contains('hidden');
+      const tab = (id) => document.querySelector('#views .view-btn[data-view-id="' + id + '"]');
+      const onTab = (id) => !!tab(id) && document.activeElement === tab(id);
+      const fail = (m) => out.errors.push('view keys: ' + m);
+      // Nothing else may be open, or it takes the first Escape.
+      for (let i = 0; i < 3 && document.querySelector('.modal-backdrop:not(.hidden), #confirm-modal:not(.hidden)'); i++) { key(document.body, 'Escape'); await sleep(100); }
+      const start = core.settings.active_view;
+      if (core.settings.views.length < 2) core.assignSettings(await inv('add_view', { name: 'Keys', color: '' }));
+      core.assignSettings(await inv('set_active_view', { id: start }));
+      await views.renderGrid(true);
+      const a = start;
+      const b = core.settings.views.find((v) => v.id !== a).id;
+      const view = (id) => core.settings.views.find((v) => v.id === id);
+
+      // Escape closes the number list only.
+      views.openViewModal(view(a));
+      vm.cols.focus();
+      if (!listOpen()) fail('the columns box opens no list');
+      key(vm.cols, 'Escape');
+      if (listOpen()) fail('Escape left the number list open');
+      if (!open()) fail('Escape in the number list closed the view dialog');
+      key(vm.cols, 'Escape');
+      if (open()) fail('a second Escape left the view dialog open');
+
+      // The header boxes: Escape closes the list and keeps the selection.
+      const qg = document.getElementById('qg-cols');
+      core.gridSelected.add('keep');
+      document.getElementById('quick-grid').style.display = 'flex';
+      qg.focus();
+      if (!listOpen()) fail('the header box opens no list');
+      key(qg, 'Escape');
+      if (listOpen()) fail('Escape left the header list open');
+      if (!core.gridSelected.has('keep')) fail('Escape in the header list cleared the selection');
+      core.gridSelected.delete('keep');
+      qg.blur();
+      document.getElementById('quick-grid').style.display = '';
+
+      // Switching a view by its tab keeps the focus on that tab.
+      tab(b).focus();
+      tab(b).click();
+      await sleep(500);
+      if (!onTab(b)) fail('the focus left the tab after switching the view');
+      tab(a).click();
+      await sleep(500);
+
+      // Closing the dialog returns the focus, also to a rebuilt tab and through the tab menu.
+      tab(a).focus();
+      views.openViewModal(view(a));
+      key(vm.name, 'Escape');
+      if (!onTab(a)) fail('closing the view dialog lost the focus');
+      tab(a).focus();
+      views.openViewModal(view(a));
+      views.renderViews();
+      key(vm.name, 'Escape');
+      if (!onTab(a)) fail('closing the view dialog lost the focus after the tabs were rebuilt');
+      tab(a).focus();
+      tab(a).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      const edit = [...document.querySelectorAll('.tab-menu:not(.hidden) button')].find((x) => x.textContent.trim() === core.t('editViewTitle'));
+      edit.focus();
+      edit.click();
+      key(vm.name, 'Escape');
+      if (!onTab(a)) fail('closing a dialog opened from the tab menu lost the focus');
+
+      // Closing while the save runs still stores colour and size for that view.
+      const orig = { rename_view: R.rename_view, set_view_color: R.set_view_color, set_view_grid: R.set_view_grid };
+      const seen = [];
+      let release;
+      const gate = new Promise((r) => { release = r; });
+      R.rename_view = async (x) => { await gate; return orig.rename_view(x); };
+      for (const cmd of ['set_view_color', 'set_view_grid']) R[cmd] = (x) => { seen.push([cmd, x.id]); return orig[cmd](x); };
+      views.openViewModal(view(a));
+      vm.confirm.click();
+      key(vm.name, 'Escape');
+      views.openViewModal(view(b));
+      release();
+      await sleep(400);
+      if (seen.length !== 2 || seen.some(([, id]) => id !== a)) fail('a dialog closed during the save lost colour or size: ' + JSON.stringify(seen));
+      if (!open()) fail('a late save closed the dialog of another view');
+      views.closeViewModal();
+      Object.assign(R, orig);
+
+      // Enter works again on a tab after one was dragged with the mouse.
+      const r = tab(a).getBoundingClientRect();
+      const at = (y) => ({ button: 0, bubbles: true, clientX: r.left + 3, clientY: y });
+      tab(a).dispatchEvent(new PointerEvent('pointerdown', at(r.top + 3)));
+      window.dispatchEvent(new PointerEvent('pointermove', at(r.top + 200)));
+      window.dispatchEvent(new PointerEvent('pointerup', at(r.top + 200)));
+      await sleep(50);
+      tab(b).click();
+      await sleep(500);
+      if (core.settings.active_view !== b) fail('a tab ignores the keyboard after a tab drag');
+      tab(a).click();
+      await sleep(500);
+
+      // Closing a grid folder puts the focus on its tile, and Enter opens it again.
+      const before = core.settings.tile_folders || [];
+      const ids = core.prompts.slice(0, 2).map((p) => p.id);
+      core.settings.tile_folders = [...before, { id: 'kbf', name: 'KB', color: '', view_id: a, cell: [0, 0], members: ids }];
+      const holder = document.querySelector('#grid .cell');
+      const kept = [...holder.childNodes];
+      const tile = folders.buildFolderTile(core.settings.tile_folders.at(-1));
+      holder.replaceChildren(tile);
+      folders.openTileFolderPop(core.settings.tile_folders.at(-1), tile);
+      const pop = folders.tileFolderPop;
+      pop.querySelector('.folder-member-tile').focus();
+      key(document.activeElement, 'Escape');
+      if (!pop.classList.contains('hidden')) fail('Escape left the grid folder open');
+      if (document.activeElement !== tile) fail('closing the grid folder lost the focus');
+      // The grid keys rest under an open dialog: set aside what earlier steps left open.
+      const left = [...document.querySelectorAll('.overlay:not(.hidden)')];
+      left.forEach((o) => o.classList.add('hidden'));
+      key(tile, 'Enter');
+      if (pop.classList.contains('hidden')) fail('Enter on the folder tile does not open it again: ' + left.map((o) => o.id).join());
+      folders.closeTileFolderPop();
+      left.forEach((o) => o.classList.remove('hidden'));
+      core.settings.tile_folders = before;
+      holder.replaceChildren(...kept);
+      await views.renderGrid(true);
+    }
+    // end of view keyboard probe
 """

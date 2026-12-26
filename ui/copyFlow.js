@@ -307,7 +307,12 @@ export function bindCopyFlow() {
     if (e.target?.closest?.(".tile-folder-pop")) return; // inside an open folder the keys are its own
     if ((e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) && kbFocus) { e.preventDefault(); openKbMenu(kbFocus); return; }
     if (NAV[e.key]) { e.preventDefault(); moveKbFocus(...NAV[e.key]); }
-    else if ((e.key === "Enter" || e.key === " ") && kbFocus && !controlOwnsActivateKey(e.target)) { e.preventDefault(); activateKbFocus(kbFocus); }
+    else if (e.key === "Enter" || e.key === " ") {
+      // A closed grid folder hands the focus to its tile: the key opens it again.
+      const folder = e.target?.classList?.contains("folder-tile") ? FOLDER_KEY + e.target.dataset.folderId : "";
+      const target = folder || (!controlOwnsActivateKey(e.target) && kbFocus);
+      if (target) { e.preventDefault(); activateKbFocus(target); }
+    }
   });
   // Hold Shift during keyboard navigation to arm chaining on the fly: it switches
   // on while Shift is down and off again when released: unless a prompt was picked
