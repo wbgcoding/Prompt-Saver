@@ -133,6 +133,13 @@ function holdLarger(item, shown, end, undo) {
   return true;
 }
 
+// Styles are copied out before the run writes any: a live style read after a write lays out again.
+const LOOK = ["backgroundColor", "borderBottomLeftRadius", "borderBottomRightRadius", "borderColor", "borderRadius",
+  "borderStyle", "borderTopLeftRadius", "borderTopRightRadius", "borderWidth", "boxShadow", "overflowX", "overflowY",
+  "position", "backgroundImage", ...["Top", "Right", "Bottom", "Left"].flatMap(
+    (side) => ["Width", "Style", "Color"].map((what) => `border${side}${what}`))];
+const lookOf = (css) => Object.fromEntries(LOOK.map((k) => [k, css[k]]));
+
 const paints = (css) => css.backgroundImage !== "none" || css.boxShadow !== "none" || parseFloat(css.borderBottomWidth) > 0
   || !/^(transparent|rgba\(.*, 0\))$/.test(css.backgroundColor);
 
@@ -148,13 +155,10 @@ function ornament(rules) {
 // A cut would take a card's shadow with it, so its look moves to two plates: the upper one
 // stands, the lower one travels with the edge. They lie inside the card; for a dialog, which
 // cuts what it holds, they lie behind it and follow its way.
-function plates(run, card, css, held, way, c0, c1, timing, behind) {
+function plates(run, card, css, held, way, c0, c1, timing, place, behind) {
   const height = held.height;
   const top = Math.max(parseFloat(css.borderTopLeftRadius) || 0, parseFloat(css.borderTopRightRadius) || 0,
     Math.min(48, (height - Math.max(c0, c1)) / 2));
-  const place = behind
-    ? { left: asPx(card.offsetLeft), top: asPx(card.offsetTop), width: asPx(card.offsetWidth), height: asPx(card.offsetHeight) }
-    : { inset: `-${css.borderTopWidth} -${css.borderRightWidth} -${css.borderBottomWidth} -${css.borderLeftWidth}` };
   const [head, foot] = [0, 1].map(() => ornament({
     ...place, zIndex: "-1", borderWidth: css.borderWidth, borderStyle: css.borderStyle, borderColor: css.borderColor,
     borderRadius: css.borderRadius, background: css.backgroundColor, boxShadow: css.boxShadow,
@@ -211,22 +215,38 @@ function bottomLine(run, card, css, c0, c1, timing) {
   run.anims.push(el.animate([{ translate: `0px ${asPx(-c0)}` }, { translate: `0px ${asPx(-c1)}` }], timing));
 }
 
-// Cuts a part from the height it shows to the one it will have.
-function cutPart(run, node, css, held, way, c0, c1, painted, timing) {
+// Cuts a part from the height it shows to the one it will have. What it needs to know is read
+// now, the returned function starts the cut.
+function cutPart(run, node, style, held, way, c0, c1, painted, timing) {
+  const css = lookOf(style);
   const shadow = painted && css.boxShadow !== "none" && css.backgroundImage === "none";
   const dialog = shadow && node.classList.contains("modal") && node.parentElement.classList.contains("overlay");
-  if (dialog || (shadow && css.overflowX === "visible")) {
-    const anim = plates(run, node, css, held, way, c0, c1, timing, dialog);
-    run.cuts.set(node, [c0, c1, anim]);
-    if (!dialog) return;
-  }
+  const plated = dialog || (shadow && css.overflowX === "visible");
+  const place = dialog
+    ? { left: asPx(node.offsetLeft), top: asPx(node.offsetTop), width: asPx(node.offsetWidth), height: asPx(node.offsetHeight) }
+    : { inset: `-${css.borderTopWidth} -${css.borderRightWidth} -${css.borderBottomWidth} -${css.borderLeftWidth}` };
   const radius = painted ? parseFloat(css.borderBottomLeftRadius) || 0 : 0;
   const side = radius ? "0px" : ROOM;
   const round = radius ? ` round ${css.borderRadius}` : "";
-  const anim = node.animate([c0, c1].map((c) => ({ clipPath: `inset(${side} ${side} ${asPx(c)} ${side}${round})` })), timing);
-  run.anims.push(anim);
-  run.cuts.set(node, [c0, c1, anim]);
-  if (painted && !dialog) bottomLine(run, node, css, c0, c1, timing);
+  return () => {
+    if (plated) {
+      run.cuts.set(node, [c0, c1, plates(run, node, css, held, way, c0, c1, timing, place, dialog)]);
+      if (!dialog) return;
+    }
+    const anim = node.animate([c0, c1].map((c) => ({ clipPath: `inset(${side} ${side} ${asPx(c)} ${side}${round})` })), timing);
+    run.anims.push(anim);
+    run.cuts.set(node, [c0, c1, anim]);
+    if (painted && !dialog) bottomLine(run, node, css, c0, c1, timing);
+  };
+}
+
+// Moves a part by the way d. Only a part that has a translate of its own adds to it: an adding
+// animation runs on the main thread, which then styles and lays out every frame.
+function movePart(run, node, style, d, timing) {
+  const own = !/^(none|0px( 0px)?)$/.test(style.translate);
+  return () => run.anims.push(node.animate(
+    [{ translate: `${asPx(d[0])} ${asPx(d[1])}` }, { translate: `${asPx(d[2])} ${asPx(d[3])}` }],
+    own ? { ...timing, composite: "add" } : timing));
 }
 
 // Where a part stands at the start and at the end of the run, seen from where it is laid out.
@@ -271,6 +291,7 @@ function prepare() {
   const shift = new Map(); // part -> its whole way
   const carried = new Map(); // part -> what its children get of that way from it
   const view = globalThis.innerHeight || Infinity;
+  const starts = []; // the writes, all after the last read
   for (const node of parts) {
     const base = carried.get(node.parentElement) || still;
     carried.set(node, base);
@@ -291,23 +312,23 @@ function prepare() {
       carried.set(node, way);
       const d = [way.x0 - base.x0, way.y0 - base.y0, way.x1 - base.x1, way.y1 - base.y1];
       if (d.some((v) => Math.abs(v) >= 0.5)) {
-        run.anims.push(node.animate(
-          [{ translate: `${asPx(d[0])} ${asPx(d[1])}` }, { translate: `${asPx(d[2])} ${asPx(d[3])}` }],
-          { ...timing, composite: "add" }));
+        starts.push(movePart(run, node, style, d, timing));
       }
     }
     if (!item && !painted) continue;
     const c0 = noBox(a) ? (item ? h.height : 0) : h.height - a.height + (cuts.get(node) || 0);
     const c1 = noBox(b) ? h.height : h.height - b.height;
-    if (Math.max(c0, c1) >= 0.5) cutPart(run, node, style, h, way, c0, c1, painted, timing);
+    if (Math.max(c0, c1) >= 0.5) starts.push(cutPart(run, node, style, h, way, c0, c1, painted, timing));
   }
+  const sizes = new Map(list.map(({ el }) => [el, el.scrollHeight]));
+  starts.forEach((start) => start());
   folding = run;
   if (!run.anims.length) { arrive(); return; }
   run.anims[0].onfinish = () => { if (folding === run) arrive(); };
   // Content that arrives while a part opens moves the goal: a new run carries on from here.
   for (const item of list) {
     if (item.closing || typeof MutationObserver !== "function") continue;
-    const size = item.el.scrollHeight;
+    const size = sizes.get(item.el);
     const watch = new MutationObserver(() => {
       if (folding === run && item.el.scrollHeight !== size) queue(item, () => {});
     });

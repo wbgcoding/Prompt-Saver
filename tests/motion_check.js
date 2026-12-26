@@ -210,6 +210,7 @@ globalThis.getComputedStyle = (el) => ({
   display: el.display || (el.painted === false ? "none" : "block"),
   backgroundImage: "none", backgroundColor: "transparent", boxShadow: "none",
   borderBottomWidth: "0px", position: "static", overflowX: "visible", overflowY: "visible",
+  translate: el.translate || "none",
   getPropertyValue: (k) => ({ "--motion-panel": "220ms", "--ease-out": "ease-out", "--ease-in": "ease-in" })[k] || "",
 });
 const last = (el) => el.runs.at(-1);
@@ -224,7 +225,7 @@ const move = (el) => last(el).frames.map((f) => f.translate);
   await tick();
   check("open: unrolls from nothing", cut(el), ["100px", "0px"]);
   check("open: what follows glides down", move(el.below), ["0px -108px", "0px 0px"]);
-  check("open: on top of what it already does", last(el.below).options.composite, "add");
+  check("open: a plain move, which needs no main thread", last(el.below).options.composite, undefined);
   check("open: panel duration and curve", [last(el).options.duration, last(el).options.easing], [220, "ease-out"]);
   check("open: no size is animated", all.flatMap((r) => r.frames.flatMap(Object.keys)).filter((k) => !["clipPath", "translate"].includes(k)), []);
   finish();
@@ -281,6 +282,15 @@ const move = (el) => last(el).frames.map((f) => f.translate);
   check("late content: an unchanged size starts nothing", el.runs.length - before, 1);
   finish();
   check("late content: nothing keeps watching", [el.inline, MutationObserver.live.size], [{}, 0]);
+}
+
+{
+  const el = panel({ hidden: true });
+  el.below.translate = "0px 4px";
+  unroll(el, true);
+  await tick();
+  check("a part with a translate of its own: on top of it", last(el.below).options.composite, "add");
+  finish();
 }
 
 for (const [label, keeps, held] of [["kept by the stylesheet", 200, undefined], ["taken away", 0, "200px"]]) {
