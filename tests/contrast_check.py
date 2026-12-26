@@ -133,15 +133,35 @@ window.__CONTRAST_RING_TOKENS__ = %(ring_tokens_json)s;
   // compositing every layer from the root down onto a white canvas -- the
   // only alternative is comparing straight against white and reporting
   // nonsense for anything that is not opaque on its own layer.
+  // A tab strip has layers that are no ancestor of the text: one marker slides
+  // behind the active tab and paints its fill (ui/motion.js), and filled tabs
+  // draw their resting fill on ::before. The marker counts only where it
+  // really lies under the text, so a misplaced one still shows up.
+  const tabFill = (n, el) => {
+    const strip = n.parentElement;
+    if (!strip || !strip.classList.contains('glide-on')) return null;
+    if (!n.classList.contains('active')) {
+      const before = getComputedStyle(n, '::before');
+      return before.content === 'none' ? null : before.backgroundColor;
+    }
+    const marker = strip.querySelector(':scope > .glide-marker');
+    if (!marker) return null;
+    const m = marker.getBoundingClientRect(), r = el.getBoundingClientRect();
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const under = x >= m.left && x <= m.right && y >= m.top && y <= m.bottom;
+    return under ? getComputedStyle(marker).backgroundColor : null;
+  };
   const effectiveBg = (el) => {
     const chain = [];
     for (let n = el; n; n = n.parentElement) chain.unshift(n);
     let canvas = [255, 255, 255];
     for (const n of chain) {
-      const bg = parseColor(getComputedStyle(n).backgroundColor);
-      if (!bg || bg[3] <= 0) continue;
-      const [r, g, b, a] = bg;
-      canvas = [r * a + canvas[0] * (1 - a), g * a + canvas[1] * (1 - a), b * a + canvas[2] * (1 - a)];
+      for (const layer of [tabFill(n, el), getComputedStyle(n).backgroundColor]) {
+        const bg = parseColor(layer);
+        if (!bg || bg[3] <= 0) continue;
+        const [r, g, b, a] = bg;
+        canvas = [r * a + canvas[0] * (1 - a), g * a + canvas[1] * (1 - a), b * a + canvas[2] * (1 - a)];
+      }
     }
     return canvas;
   };
