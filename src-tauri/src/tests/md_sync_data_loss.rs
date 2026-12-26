@@ -77,3 +77,122 @@ fn a_file_with_a_broken_header_is_kept_before_the_next_write() {
         .count();
     assert_eq!(holding, 1, "the outside text is not in exactly one copy");
 }
+
+// ---- both sides changed: the text the file replaces ----
+
+fn copy_texts(rig: &Rig) -> String {
+    rig.conflict_copies().iter().filter_map(|n| fs::read_to_string(rig.dir.join(n)).ok()).collect()
+}
+
+// A and B both hold "start"; then A changes its prompt without writing and B writes its own change.
+fn both_edited() -> (Rig, String) {
+    let rig = Rig::new();
+    rig.a.settings(|s| {
+        s.ui_flags.insert("promptHistory".into(), false);
+    });
+    let id = rig.a.add("Shared", "start");
+    rig.settle();
+    rig.a.edit(&id, |p| {
+        p.text = "from A".into();
+        p.notes = "note of A".into();
+    });
+    rig.b.edit(&id, |p| p.text = "from B".into());
+    rig.b.step(&rig.dir);
+    (rig, id)
+}
+
+#[test]
+fn the_text_a_newer_file_replaces_is_kept_without_history() {
+    let (rig, id) = both_edited();
+    for _ in 0..2 {
+        rig.tick(30);
+        rig.a.poll(&rig.dir);
+    }
+    assert_eq!(rig.a.get(&id).unwrap().text, "from B");
+    let copies = copy_texts(&rig);
+    assert!(copies.contains("from A") && copies.contains("note of A"), "the replaced text is gone: {copies}");
+    rig.settle();
+    assert_eq!(rig.b.get(&id).unwrap().text, "from B");
+    assert_eq!(rig.conflict_copies().len(), 1);
+}
+
+#[test]
+fn a_file_changed_on_one_side_only_leaves_no_copy() {
+    let rig = Rig::new();
+    let id = rig.a.add("Shared", "start");
+    rig.settle();
+    rig.b.edit(&id, |p| p.text = "from B".into());
+    rig.settle();
+    assert_eq!(rig.a.get(&id).unwrap().text, "from B");
+    rig.a.edit(&id, |p| p.text = "from A".into());
+    rig.settle();
+    assert_eq!(rig.b.get(&id).unwrap().text, "from A");
+    assert!(rig.conflict_copies().is_empty(), "{:?}", rig.conflict_copies());
+}
+
+#[test]
+fn a_file_is_not_imported_while_the_replaced_text_cannot_be_kept() {
+    let (rig, id) = both_edited();
+    rig.tick(30);
+    rig.a.poll(&rig.dir);
+    rig.tick(30);
+    block_conflict_copies(&rig, &id);
+    rig.a.poll(&rig.dir);
+    assert_eq!(rig.a.get(&id).unwrap().text, "from A", "replaced with no copy of it anywhere");
+    rig.tick(60);
+    rig.a.poll(&rig.dir);
+    assert_eq!(rig.a.get(&id).unwrap().text, "from B", "the import is not tried again");
+    assert!(copy_texts(&rig).contains("from A"));
+}
+
+// The user saves an edit after the files were read and before they are applied.
+struct EditMidRound<'a> {
+    inst: &'a SyncInst,
+    id: &'a str,
+}
+
+impl SyncRoundHost for EditMidRound<'_> {
+    fn before_apply(&self) {
+        self.inst.edit(self.id, |p| p.text = "typed meanwhile".into());
+    }
+    fn on_replace(&self, _settings: &Settings, _old: &Prompt, _updated: &Prompt) {}
+    fn save(&self, _store: &Store, _prompts_changed: bool, _settings_changed: bool, _trash_changed: bool) {}
+    fn rows_owed(&self) -> bool {
+        false
+    }
+    fn on_trashed(&self, _ids: &[String]) {}
+    fn write_due(&self, _store: &Store) {}
+    fn notify(&self, _refresh: StoreSyncRefresh<'_>) {}
+}
+
+#[test]
+fn an_edit_saved_while_the_files_were_read_is_not_replaced_unseen() {
+    let rig = Rig::new();
+    let id = rig.a.add("Shared", "start");
+    rig.settle();
+    rig.b.edit(&id, |p| p.text = "from B".into());
+    rig.b.step(&rig.dir);
+    rig.tick(30);
+    rig.a.poll(&rig.dir);
+    rig.tick(30);
+    let host = EditMidRound { inst: &rig.a, id: &id };
+    rig.a.run(|| sync_poll_core(&rig.a.db, &rig.dir, &host));
+    assert_eq!(rig.a.get(&id).unwrap().text, "typed meanwhile");
+    rig.tick(30);
+    rig.a.poll(&rig.dir);
+    assert_eq!(rig.a.get(&id).unwrap().text, "from B");
+    assert!(copy_texts(&rig).contains("typed meanwhile"));
+}
+
+#[test]
+fn a_newly_imported_file_counts_as_agreed() {
+    let rig = Rig::new();
+    let id = rig.b.add("New", "over there");
+    rig.b.step(&rig.dir);
+    for _ in 0..2 {
+        rig.tick(30);
+        rig.a.poll(&rig.dir);
+    }
+    assert!(rig.a.get(&id).is_some());
+    assert!(rig.a.lock().settings.sync_agreed.contains_key(&id));
+}

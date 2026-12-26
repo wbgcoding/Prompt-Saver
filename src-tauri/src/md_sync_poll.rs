@@ -172,6 +172,12 @@ fn same_sync_views(before: &[View], after: &[View]) -> bool {
         })
 }
 
+// Whether importing the file would change the prompt itself, not only where its tile sits.
+fn sync_file_replaces(p: &Prompt, content: &str) -> bool {
+    let blank = SyncPlacement::default();
+    apply_md_with_tags(p, content, &HashMap::new()).is_some_and(|updated| prompt_to_md(p, &blank) != prompt_to_md(&updated, &blank))
+}
+
 // Puts the files of candidates that were never applied back to "noted, not read".
 pub(crate) fn sync_requeue_candidates(dir: &Path, candidates: &[(String, String, bool)]) {
     let mut seen = sync_seen_lock();
@@ -323,6 +329,8 @@ pub(crate) trait SyncRoundHost {
     fn rows_owed(&self) -> bool {
         persist_pending_prompt_data()
     }
+    /// The files are read and nothing is applied yet: the library may still change here.
+    fn before_apply(&self) {}
 }
 
 // An agreement is stored only after the prompt rows are: one that reaches the disk before its
@@ -688,8 +696,10 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
     };
     let mut candidates: Vec<(String, String, bool)> = Vec::new(); // (stem, content, is_new)
     let mut agreed: Vec<(String, u64, u64)> = Vec::new();
-    let mut read_hashes: Vec<(String, u64)> = Vec::new(); // of the candidates the library has
+    let mut read_hashes: Vec<(String, u64)> = Vec::new(); // of the candidates
     let mut write_due = false;
+    // What the library's prompts rendered to when their files were judged.
+    let mut read_renders: HashMap<String, u64> = HashMap::new();
     for SyncToRead { path, key, stem, name, stamp } in to_read {
         // Acquire the file lock before reading, so it actually protects the read from a concurrent
         // writer.
@@ -755,6 +765,22 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
                 write_due = true;
                 continue;
             }
+            // The file is about to replace the prompt. Text the folder never had is kept first,
+            // with or without history; without that copy nothing is imported.
+            let render = sync_render_hash(&snapshot[idx], &settings_snapshot);
+            let unsaved = settings_snapshot.sync_agreed.get(&stem).is_none_or(|&(_, agreed)| agreed != render);
+            if unsaved && sync_file_replaces(&snapshot[idx], &content) {
+                let own = prompt_to_md(&snapshot[idx], &placement);
+                if sync_keep_conflict_copy(&dir, &stem, own.as_bytes()).is_none() {
+                    append_crash_log(&format!(
+                        "prompt-sync: the text in the app for file {} could not be kept as a copy, trying again",
+                        sync_file_tag(&name)
+                    ));
+                    sync_requeue_candidates(&dir, &[(stem, content, false)]);
+                    continue;
+                }
+            }
+            read_renders.insert(stem.clone(), render);
             read_hashes.push((stem.clone(), hash));
             candidates.push((stem, content, false));
         } else if sync_tomb_read(&sync_tomb_path(&dir, &stem)).is_some_and(|t| !sync_tomb_expired(&sync_tomb_path(&dir, &stem), &t)) {
@@ -762,6 +788,7 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
             // state: a machine that never had the prompt must not import it either.
             continue;
         } else {
+            read_hashes.push((stem.clone(), hash));
             candidates.push((stem, content, true));
         }
     }
@@ -770,6 +797,7 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
     if candidates.is_empty() && agreed.is_empty() && !write_due {
         return;
     }
+    host.before_apply();
     let mut store = store_lock();
     if store.prompts_locked || !sync_enabled(&store.settings) {
         // Not applied, so not dealt with: the files are read again once the library is
@@ -777,6 +805,15 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
         sync_requeue_candidates(&dir, &candidates);
         return;
     }
+    // A prompt that changed or appeared since the files were judged is judged again next round.
+    let (candidates, stale): (Vec<_>, Vec<_>) = candidates.into_iter().partition(|(stem, _, is_new)| {
+        store
+            .prompts
+            .iter()
+            .find(|p| &p.id == stem)
+            .is_none_or(|p| !*is_new && read_renders.get(stem) == Some(&sync_render_hash(p, &store.settings)))
+    });
+    sync_requeue_candidates(&dir, &stale);
     if candidates.is_empty() {
         sync_keep_agreed(host, &mut store, agreed);
         if write_due {
