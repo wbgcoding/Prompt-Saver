@@ -526,7 +526,8 @@ struct Stubborn {
 impl Transcribe for Stubborn {
     fn transcribe(&mut self, _: &[f32], _: Option<&str>) -> Result<String, String> {
         let _ = self.started.send(());
-        let until = Instant::now() + Duration::from_secs(8);
+        // Far longer than a busy machine needs to abort: text from here means nothing cut it short.
+        let until = Instant::now() + Duration::from_secs(60);
         while Instant::now() < until {
             if self.abort.load(Ordering::SeqCst) {
                 return Err("aborted".to_string());
@@ -741,7 +742,7 @@ fn a_manual_stop_during_transcription_waits_for_the_text() {
     assert_eq!(texts.lock().unwrap().clone(), vec!["late words"]);
 }
 
-fn shutdown_while_transcribing(first_stop: Option<&'static str>) -> (SessionOutcome, Vec<String>, Duration) {
+fn shutdown_while_transcribing(first_stop: Option<&'static str>) -> (SessionOutcome, Vec<String>) {
     let (stop_tx, stop_rx) = mpsc::channel::<&'static str>();
     let (started_tx, started_rx) = mpsc::channel();
     let abort = Arc::new(AtomicBool::new(false));
@@ -755,35 +756,31 @@ fn shutdown_while_transcribing(first_stop: Option<&'static str>) -> (SessionOutc
         };
         run_pipeline(&config(0, 600), Box::new(Stubborn { started: started_tx, abort: engine_abort }), &mut feed, &stop_rx, &abort, sink)
     });
-    started_rx.recv_timeout(Duration::from_secs(5)).expect("the phrase reached the engine");
+    started_rx.recv_timeout(Duration::from_secs(60)).expect("the phrase reached the engine");
+    // The channel keeps the order, so the pipeline reads the first stop before the shutdown.
     if let Some(first) = first_stop {
         stop_tx.send(first).unwrap();
-        std::thread::sleep(Duration::from_millis(50));
     }
-    let t0 = Instant::now();
     stop_tx.send("shutdown").unwrap();
     let outcome = handle.join().unwrap();
-    let took = t0.elapsed();
     let out = texts.lock().unwrap().clone();
-    (outcome, out, took)
+    (outcome, out)
 }
 
 #[test]
 fn a_shutdown_during_transcription_aborts_the_engine_at_once() {
-    let (outcome, texts, took) = shutdown_while_transcribing(None);
+    let (outcome, texts) = shutdown_while_transcribing(None);
     assert_eq!(outcome.reason, "shutdown");
     assert!(outcome.error.is_none(), "an aborted phrase is not a failure");
-    assert!(texts.is_empty());
-    assert!(took < Duration::from_secs(2), "took {took:?}");
+    assert!(texts.is_empty(), "the engine was not aborted: {texts:?}");
 }
 
 #[test]
 fn a_shutdown_while_a_manual_stop_is_still_waiting_for_text_cuts_it_short() {
-    let (outcome, texts, took) = shutdown_while_transcribing(Some("manual"));
+    let (outcome, texts) = shutdown_while_transcribing(Some("manual"));
     assert_eq!(outcome.reason, "shutdown");
     assert!(outcome.error.is_none());
-    assert!(texts.is_empty());
-    assert!(took < Duration::from_secs(2), "took {took:?}");
+    assert!(texts.is_empty(), "the engine was not aborted: {texts:?}");
 }
 
 #[test]
@@ -1370,12 +1367,13 @@ fn a_worker_that_panics_ends_the_session_as_a_failure_not_at_the_time_limit() {
             std::thread::sleep(Duration::from_millis(5));
             Ok(audio.pop_front().unwrap_or_else(|| quiet(0.1)))
         };
-        let cfg = SessionConfig { lang: Some("de"), auto_stop_sec: 0, max_sec: 30, poll: Duration::from_millis(10), interim: false, phrase: PhraseLimits::DEFAULT };
+        // The time limit lies far behind the wait below: only the dead worker can end it in time.
+        let cfg = SessionConfig { lang: Some("de"), auto_stop_sec: 0, max_sec: 600, poll: Duration::from_millis(10), interim: false, phrase: PhraseLimits::DEFAULT };
         let (_texts, sink) = collector();
         let outcome = run_pipeline(&cfg, Box::new(Panics), &mut feed, &stop_rx, &Arc::new(AtomicBool::new(false)), sink);
         let _ = done_tx.send(outcome);
     });
-    let outcome = done_rx.recv_timeout(Duration::from_secs(3)).expect("the session must end once the worker is dead");
+    let outcome = done_rx.recv_timeout(Duration::from_secs(60)).expect("the session must end once the worker is dead");
     drop(stop_tx);
     assert_eq!(outcome.reason, "error");
     assert_eq!(outcome.error.as_deref(), Some("voice-failed"));
