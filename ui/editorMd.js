@@ -73,9 +73,8 @@ export function syncMdUi(textVisible, rotating = false) {
     const hide = rotating || (on && !mdEditing);
     field.classList.toggle("hidden", hide);
     modal.text.classList.toggle("hidden", hide);
-    // Tied to `rotating` alone, not the full `hide`: the mic still dictates into modal.text's
-    // value while the rendered preview is on screen, and a stable row visibility across that swap
-    // keeps the field from jumping vertically.
+    // Tied to `rotating` alone, not the full `hide`: the mic brings the text field back before it
+    // starts, so the row stays visible under the preview and the field does not jump.
     modal.voiceRow.classList.toggle("hidden", rotating);
   }
   // Fill the pane whenever the feature is on, visible or not, so the first paint never depends
