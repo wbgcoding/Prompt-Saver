@@ -128,11 +128,31 @@ fn taskbar_aggregate_prefers_indeterminate_over_a_running_percentage() {
 }
 
 #[test]
-fn taskbar_aggregate_reports_error_even_with_other_operations_still_running() {
+fn taskbar_aggregate_shows_a_running_job_over_an_earlier_failure() {
     let mut ops = HashMap::new();
-    ops.insert("export".to_string(), bg_op(OpPhase::Running(20)));
     ops.insert("convert".to_string(), bg_op(OpPhase::Error));
     assert_eq!(aggregate_taskbar_state(&ops), ("error", None));
+    ops.insert("export".to_string(), bg_op(OpPhase::Running(40)));
+    assert_eq!(aggregate_taskbar_state(&ops), ("normal", Some(40)), "the failed job is no part of the average");
+    ops.insert("backup".to_string(), bg_op(OpPhase::Indeterminate));
+    assert_eq!(aggregate_taskbar_state(&ops), ("indeterminate", None));
+}
+
+// The red icon ends with the failed job's keep time: reapplying prunes, and a failure starts
+// one delayed reapply.
+#[test]
+fn a_failed_job_past_its_keep_time_leaves_the_taskbar() {
+    let mut ops = HashMap::new();
+    ops.insert("convert".to_string(), BgOp { kind: "convert".to_string(), phase: OpPhase::Error, target: None, started_at_ms: 0, finished_at_ms: Some(0) });
+    prune_finished_ops(&mut ops, 10.0);
+    assert_eq!(aggregate_taskbar_state(&ops), ("off", None));
+
+    let src = include_str!("../bg_ops.rs").replace("\r\n", "\n");
+    let body = |name: &str| src.split(name).nth(1).unwrap().split("\n}\n").next().unwrap().to_string();
+    let reapply = body("pub(crate) fn reapply_taskbar_state(");
+    assert!(reapply.find("prune_finished_ops(").expect("prunes") < reapply.find("aggregate_taskbar_state(").unwrap());
+    let push = body("pub(crate) fn push_bg_op(");
+    assert!(push.contains("reapply_taskbar_state("), "a failure is looked at again after its keep time");
 }
 
 #[test]

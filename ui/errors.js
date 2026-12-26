@@ -47,6 +47,7 @@ export const ERROR_MSG_KEYS = {
   "editor-busy": "errVideoEditorBusy",
   "data-move-recording": "errDataMoveRecording",
   "data-move-busy": "errDataMoveBusy",
+  "data-move-jobs": "errDataMoveJobs",
   "backup-dir-inside": "errBackupDirInside",
   "restore-recording-active": "errRestoreRecordingActive",
   "jobs-running": "errUpdateJobsRunning",

@@ -1655,6 +1655,7 @@ export default {
     errVideoEditorBusy: "Edytor wideo wciąż się otwiera. Spróbuj ponownie za chwilę.",
     errDataMoveRecording: "Zatrzymaj nagrywanie przed przeniesieniem folderu z danymi.",
     errDataMoveBusy: "Folder z danymi jest już przenoszony.",
+    errDataMoveJobs: "Film jest jeszcze przetwarzany. Przenieś folder z danymi, gdy będzie gotowy.",
     errToolStart: "Nie udało się uruchomić narzędzia wideo",
     errFfmpegTimeout: "ffmpeg nie odpowiedział na czas. Czy plik znajduje się na wolnym lub odłączonym dysku?",
     errMicMux: "Nie udało się dodać ścieżki mikrofonu",

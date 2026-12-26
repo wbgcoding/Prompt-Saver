@@ -1655,6 +1655,7 @@ export default {
     errVideoEditorBusy: "Editorul video se deschide încă. Încearcă din nou peste o clipă.",
     errDataMoveRecording: "Oprește înregistrarea înainte de a muta folderul de date.",
     errDataMoveBusy: "Folderul de date este deja în curs de mutare.",
+    errDataMoveJobs: "Un videoclip este încă în curs de procesare. Mută folderul de date când este gata.",
     errToolStart: "Instrumentul video nu a putut fi pornit",
     errFfmpegTimeout: "ffmpeg nu a răspuns la timp. Fișierul se află pe o unitate lentă sau deconectată?",
     errMicMux: "Pista microfonului nu a putut fi adăugată",

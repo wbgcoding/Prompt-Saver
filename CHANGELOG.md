@@ -119,6 +119,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Screenshot editor**: undoing every annotation puts the clean picture back on the clipboard, the dashed frame disappears with its text, and a plain click on the crop box keeps the zoom.
 - **Recording and screenshot manager**: the click that brings the window back is no longer lost, a second Delete in the large view cannot keep the file from being removed, and "Delete forever" stays with the section you asked in.
 - **Grid**: the keyboard focus stays when a picture arrives or a toolbar menu entry is switched, the favorite star on a tile follows at once, and Escape cancels dragging a prompt out of a folder.
+- **Videos and the data folder**: converting or cropping a recording keeps every audio track and the files that belong to it, the data folder waits until a video is finished before it moves, and the taskbar icon no longer stays red after a failed job.
 
 <!-- release-notes:end -->
 

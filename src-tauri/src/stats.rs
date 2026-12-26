@@ -32,8 +32,6 @@ pub(crate) struct UsageStats {
     // Local midnight (written as UTC) of the oldest per-day row, and of the period's first day.
     pub(crate) data_since: Option<u64>,
     pub(crate) period_start: Option<u64>,
-    // Whether the per-day counts hold anything yet (else today/7/30 still come from the history).
-    pub(crate) daily_counted: bool,
     // Every tool used at least once, most used first.
     pub(crate) tools: Vec<ToolStat>,
     #[serde(flatten)]
@@ -428,7 +426,6 @@ pub(crate) async fn usage_stats(app: AppHandle, state: State<'_, Db>, top_n: usi
         period_copies,
         data_since: reads.oldest_day.map(|d| d * 86400),
         period_start: period_start_day(today, period).map(|d| d * 86400),
-        daily_counted: reads.counted,
         tools,
         summary,
     })

@@ -47,10 +47,10 @@ pub(crate) fn reuse_previous_thumb(prev: Option<&Path>, slot: &Path) -> bool {
 }
 
 // The name ffmpeg writes a thumbnail under until it is known to be whole (a sibling of the cache
-// name, still ending in .jpg so ffmpeg picks the image muxer from it).
+// name, still ending in .jpg so ffmpeg picks the image muxer from it). One per call: a second
+// run over the same clip writes beside the first.
 pub(crate) fn thumb_part_path(slot: &Path) -> PathBuf {
-    let stem = slot.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-    slot.with_file_name(format!("{stem}.part.jpg"))
+    crate::media_manager::video_poster_part_path(slot)
 }
 
 // Settles one grab: on a clean exit the finished part file takes the cache name (a clean exit
@@ -62,7 +62,10 @@ pub(crate) fn finish_thumb(part: &Path, slot: &Path, run: Result<bool, String>) 
         Ok(true) => {
             if part.is_file() && fs::rename(part, slot).is_err() {
                 let _ = fs::remove_file(part);
-                return Err("thumbnail extraction failed".to_string());
+                // Another run over the same clip may have delivered the same picture.
+                if !slot.is_file() {
+                    return Err("thumbnail extraction failed".to_string());
+                }
             }
             Ok(())
         }

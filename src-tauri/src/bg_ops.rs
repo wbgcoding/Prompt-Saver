@@ -95,16 +95,14 @@ pub(crate) fn join_bounded<T: Send + 'static>(handle: std::thread::JoinHandle<T>
 
 // Pure and window-free so the state machine (several operations at once, one erroring, all
 // finishing) is unit-testable without an HWND. A finished job stays in the map for the
-// popover but never affects the icon: any running error wins outright; otherwise no active
-// job is "off"; otherwise any indeterminate operation wins over a plain percentage;
-// otherwise the percentage is the average across running operations.
+// popover but never affects the icon. With no job running the icon shows a failure still
+// listed, else "off"; a running job wins over an earlier failure: any indeterminate one
+// shows as such, otherwise the percentage is the average across the running ones.
 pub(crate) fn aggregate_taskbar_state(ops: &HashMap<String, BgOp>) -> (&'static str, Option<u8>) {
-    let active: Vec<&BgOp> = ops.values().filter(|o| o.phase != OpPhase::Done).collect();
-    if active.iter().any(|o| o.phase == OpPhase::Error) {
-        return ("error", None);
-    }
+    let active: Vec<&BgOp> = ops.values().filter(|o| matches!(o.phase, OpPhase::Running(_) | OpPhase::Indeterminate)).collect();
     if active.is_empty() {
-        return ("off", None);
+        let failed = ops.values().any(|o| o.phase == OpPhase::Error);
+        return (if failed { "error" } else { "off" }, None);
     }
     if active.iter().any(|o| o.phase == OpPhase::Indeterminate) {
         return ("indeterminate", None);
@@ -362,6 +360,14 @@ pub(crate) fn push_bg_op(app: &AppHandle, id: &str, kind: &str, state: &str, val
     // started it (the video editor, say) is the one whose own promise resolves.
     let _ = app.emit("bg-ops-changed", ());
     apply_taskbar_aggregate(app, enabled, agg_state, agg_value);
+    // The red icon ends with the failed job's keep time.
+    if state == "error" {
+        let app = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs((BG_DONE_KEEP_MIN * 60.0) as u64 + 1));
+            reapply_taskbar_state(&app);
+        });
+    }
 }
 
 fn apply_taskbar_aggregate(app: &AppHandle, enabled: bool, state: &str, value: Option<u8>) {
@@ -373,11 +379,12 @@ fn apply_taskbar_aggregate(app: &AppHandle, enabled: bool, state: &str, value: O
 }
 
 // The main window's taskbar button starts without progress whenever it is created
-// anew (shown again after hiding to the tray). Applies the current state once more
-// regardless of what was applied before.
+// anew (shown again after hiding to the tray), and a failure's keep time runs out without
+// any report. Applies the current state once more regardless of what was applied before.
 pub(crate) fn reapply_taskbar_state(app: &AppHandle) {
     let (state, value) = {
-        let ops = bg_ops().lock().unwrap_or_else(|e| e.into_inner());
+        let mut ops = bg_ops().lock().unwrap_or_else(|e| e.into_inner());
+        prune_finished_ops(&mut ops, BG_DONE_KEEP_MIN);
         aggregate_taskbar_state(&ops)
     };
     let enabled = app

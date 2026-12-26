@@ -1662,6 +1662,7 @@ export default {
     errVideoEditorBusy: "The video editor is still opening. Try again in a moment.",
     errDataMoveRecording: "Stop the recording before moving the data folder.",
     errDataMoveBusy: "The data folder is already being moved.",
+    errDataMoveJobs: "A video is still being processed. Move the data folder when it is done.",
     errToolStart: "The video tool could not be started",
     errFfmpegTimeout: "ffmpeg did not respond in time. Is the file on a slow or disconnected drive?",
     errMicMux: "The microphone track could not be added",

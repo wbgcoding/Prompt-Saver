@@ -1655,6 +1655,7 @@ export default {
     errVideoEditorBusy: "Video düzenleyici hâlâ açılıyor. Biraz sonra tekrar deneyin.",
     errDataMoveRecording: "Veri klasörünü taşımadan önce kaydı durdurun.",
     errDataMoveBusy: "Veri klasörü zaten taşınıyor.",
+    errDataMoveJobs: "Bir video hâlâ işleniyor. İşlem bitince veri klasörünü taşıyın.",
     errToolStart: "Video aracı başlatılamadı",
     errFfmpegTimeout: "ffmpeg zamanında yanıt vermedi. Dosya yavaş veya bağlantısı kesilmiş bir sürücüde mi?",
     errMicMux: "Mikrofon izi eklenemedi",

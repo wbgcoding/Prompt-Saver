@@ -741,6 +741,39 @@ fn a_filmstrip_thumbnail_reaches_the_cache_only_after_a_clean_exit() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+// Two strips of one clip run side by side after a reopen: each writes its own temp file.
+#[test]
+fn every_filmstrip_run_gets_its_own_temp_file() {
+    let slot = std::path::Path::new("C:/cache/thumb-0003.jpg");
+    let a = crate::video_editor::thumb_part_path(slot);
+    let b = crate::video_editor::thumb_part_path(slot);
+    assert_ne!(a, b);
+    for part in [&a, &b] {
+        assert_eq!(part.parent(), slot.parent());
+        assert!(part.to_string_lossy().ends_with(".part.jpg"), "{}", part.display());
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn a_filmstrip_picture_another_run_delivered_counts_as_done() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let dir = std::env::temp_dir().join(format!("ps-filmstrip-held-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let slot = dir.join("thumb-0001.jpg");
+    let part = crate::video_editor::thumb_part_path(&slot);
+    fs::write(&part, b"own pic").unwrap();
+    // Read sharing only: the rename of the part fails.
+    let held = fs::OpenOptions::new().read(true).share_mode(1).open(&part).unwrap();
+    assert!(crate::video_editor::finish_thumb(&part, &slot, Ok(true)).is_err(), "no picture reached the slot");
+    fs::write(&slot, b"other run").unwrap();
+    assert!(crate::video_editor::finish_thumb(&part, &slot, Ok(true)).is_ok(), "the slot holds the same picture");
+    assert_eq!(fs::read(&slot).unwrap(), b"other run");
+    drop(held);
+    let _ = fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn export_output_to_open_takes_only_a_remembered_export() {
     let dir = std::env::temp_dir().join(format!("ps-open-export-{}", std::process::id()));

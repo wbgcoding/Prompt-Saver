@@ -1,4 +1,5 @@
 use super::*;
+use std::sync::atomic::AtomicUsize;
 
 // ---------- ffmpeg: fetched on demand for video export/conversion ----------
 //
@@ -418,6 +419,39 @@ pub(crate) fn migrate_old_ffmpeg(data_dir: &Path, exe_dir: Option<&Path>, local_
 
 pub(crate) static REC_CONVERT_CANCEL: AtomicBool = AtomicBool::new(false);
 
+// Conversions, crops, exports and mic merges in progress: each writes its result beside the
+// source, so the data folder stays where it is while one runs.
+static VIDEO_JOBS: AtomicUsize = AtomicUsize::new(0);
+
+pub(crate) struct VideoJob;
+
+impl VideoJob {
+    pub(crate) fn start() -> VideoJob {
+        VIDEO_JOBS.fetch_add(1, Ordering::SeqCst);
+        VideoJob
+    }
+
+    // For a command: announced first, then the look for a running move. The move claims first
+    // and counts second, so one of the two sides always sees the other.
+    pub(crate) fn claim() -> Result<VideoJob, String> {
+        let job = VideoJob::start();
+        if crate::snip::DATA_MOVE_BUSY.load(Ordering::SeqCst) {
+            return Err("data-move-busy".to_string());
+        }
+        Ok(job)
+    }
+}
+
+impl Drop for VideoJob {
+    fn drop(&mut self) {
+        VIDEO_JOBS.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+pub(crate) fn video_jobs_running() -> usize {
+    VIDEO_JOBS.load(Ordering::SeqCst)
+}
+
 #[derive(serde::Serialize, Clone)]
 pub(crate) struct ConvertProgressPayload {
     pub(crate) ms: u32,
@@ -474,6 +508,7 @@ pub(crate) fn cancel_recording_crop() {
 #[tauri::command]
 pub(crate) async fn crop_recording_to_used_area(app: AppHandle, path: String) -> Result<String, String> {
     crate::require_capture_tools_for(&app)?;
+    let _job = VideoJob::claim()?;
     let src = PathBuf::from(&path);
     // Keep the pending crop available for the retry after a consented download.
     let ffmpeg = ffmpeg_search_path().ok_or_else(|| "ffmpeg-missing".to_string())?;
@@ -532,7 +567,10 @@ pub(crate) fn crop_recording_blocking(
     let (x, y, w, h) = rect;
     let (x, y) = (x & !1, y & !1);
     let (w, h) = ((w & !1).max(2), (h & !1).max(2));
+    let _job = VideoJob::start();
     let args = vec![
+        // Every audio track stays its own track: the editor needs them apart.
+        "-map".to_string(), "0:v:0".to_string(), "-map".to_string(), "0:a?".to_string(),
         "-vf".to_string(), format!("crop={w}:{h}:{x}:{y}"),
         "-c:v".to_string(), "libx264".to_string(), "-crf".to_string(), "16".to_string(), "-preset".to_string(), "veryfast".to_string(),
         "-c:a".to_string(), "copy".to_string(),
@@ -562,6 +600,7 @@ pub(crate) async fn convert_recording(
     if !is_video_format(&format) {
         return Err("unsupported format".to_string());
     }
+    let _job = VideoJob::claim()?;
     let src = PathBuf::from(&src_path);
     // ffmpeg re-encodes this file in place of the source, so an IPC caller that is not the
     // recording UI must not be able to point that at an arbitrary file by naming it in src_path.
@@ -1267,6 +1306,10 @@ pub(crate) fn convert_recording_blocking(
     // conversion never leaves a half-written file at either name.
     let dst = free_convert_target(&src.with_extension(format), src);
     let mut args: Vec<String> = Vec::new();
+    // Every audio track stays its own track (the editor needs them apart); gif has none.
+    if format != "gif" {
+        args.extend(["-map", "0:v:0", "-map", "0:a?"].map(String::from));
+    }
     match format {
         "mp4" => {
             args.extend(["-c:v", "libx264"].map(String::from));
@@ -1318,6 +1361,8 @@ pub(crate) fn convert_recording_blocking(
                 let _ = crate::media_files::discard_recording_file_in(&[dir.to_path_buf()], trash_root, src);
             }
         } else {
+            // Microphone, key and camera files follow a result that got another name.
+            crate::media_files::move_mic_sidecar_alongside(src, &dst);
             let _ = fs::remove_file(src);
         }
     }

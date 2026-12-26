@@ -1655,6 +1655,7 @@ export default {
     errVideoEditorBusy: "O editor de vídeo ainda está abrindo. Tente novamente em instantes.",
     errDataMoveRecording: "Pare a gravação antes de mover a pasta de dados.",
     errDataMoveBusy: "A pasta de dados já está sendo movida.",
+    errDataMoveJobs: "Um vídeo ainda está sendo processado. Mova a pasta de dados quando terminar.",
     errToolStart: "Não foi possível iniciar a ferramenta de vídeo",
     errFfmpegTimeout: "O ffmpeg não respondeu a tempo. O arquivo está em uma unidade lenta ou desconectada?",
     errMicMux: "Não foi possível adicionar a faixa do microfone",

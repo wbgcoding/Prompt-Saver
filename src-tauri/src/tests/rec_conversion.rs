@@ -91,10 +91,17 @@ fn convert_recording_real_ffmpeg_keeps_an_unrelated_file_with_the_target_name() 
     fs::create_dir_all(&dir).unwrap();
     let src = make_test_mp4(&ffmpeg, &dir, "src.mp4", 1, "64x64");
     fs::write(dir.join("src.webm"), b"an earlier recording").unwrap();
+    fs::write(dir.join("src.mic.wav"), b"mic").unwrap();
+    fs::write(dir.join("src.keys.json"), b"[]").unwrap();
     let out = convert_recording_blocking(&ffmpeg, &src, "webm", false, &dir, || false, |_| {}).expect("conversion should succeed");
     assert_eq!(PathBuf::from(&out), dir.join("src-1.webm"));
     assert_eq!(fs::read(dir.join("src.webm")).unwrap(), b"an earlier recording");
     assert!(PathBuf::from(&out).is_file());
+    // The side files follow the result, else they would belong to the other video of that name.
+    for side in ["mic.wav", "keys.json"] {
+        assert!(dir.join(format!("src-1.{side}")).is_file(), "{side} follows the result");
+        assert!(!dir.join(format!("src.{side}")).exists(), "{side} leaves the old name");
+    }
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -990,4 +997,39 @@ fn cancel_recording_hands_the_current_take_parts_to_the_crop_cancel() {
     let body = &src[src.find("pub(crate) async fn cancel_recording").unwrap()..];
     let body = &body[..body.find("rearm_hotkeys(&app);").unwrap()];
     assert!(body.contains("stop_and_join_interim_crops(&REC_INTERIM_CROPS, &part_paths)"), "a cancel names the parts of its own take");
+}
+
+// System sound and microphone lie in two tracks until the editor mixes them: a conversion or
+// a crop replaces its source, so both must come through.
+fn two_track_clip(ffmpeg: &Path, dir: &Path, name: &str) -> PathBuf {
+    let src = make_test_mp4_with_audio(ffmpeg, dir, name, 1, "64x48");
+    let wav = make_test_wav(dir, &format!("{name}.wav"), 1);
+    mux_mic_track_blocking(ffmpeg, &src, &wav, 192).expect("mux should succeed");
+    assert_eq!(count_audio_streams(ffmpeg, &src), 2);
+    src
+}
+
+#[test]
+fn convert_recording_real_ffmpeg_keeps_both_audio_tracks() {
+    let Some(ffmpeg) = test_ffmpeg() else { return };
+    let dir = std::env::temp_dir().join(format!("ps-convtest-tracks-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    for (format, lossless, name) in [("webm", false, "w.mp4"), ("avi", false, "a.mp4"), ("mp4", true, "l.mp4")] {
+        let src = two_track_clip(&ffmpeg, &dir, name);
+        let out = convert_recording_blocking(&ffmpeg, &src, format, lossless, &dir, || false, |_| {}).expect("conversion should succeed");
+        assert_eq!(count_audio_streams(&ffmpeg, Path::new(&out)), 2, "{format}");
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn crop_recording_real_ffmpeg_keeps_both_audio_tracks() {
+    let _guard = REC_CROP_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(ffmpeg) = test_ffmpeg() else { return };
+    let dir = std::env::temp_dir().join(format!("ps-croptest-tracks-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let src = two_track_clip(&ffmpeg, &dir, "src.mp4");
+    crop_recording_blocking(&ffmpeg, &src, (8, 8, 32, 24), || false, |_| {}).expect("crop should succeed");
+    assert_eq!(count_audio_streams(&ffmpeg, &src), 2);
+    let _ = fs::remove_dir_all(&dir);
 }
