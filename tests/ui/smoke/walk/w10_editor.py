@@ -951,8 +951,14 @@ SECTION = """\
     // A narrow window tucks tabs behind "More views"; this block drags and hit-tests every tab,
     // so the header actions step aside (and come back below) to give the strip the full row.
     const headerActions402 = document.querySelector('.header-actions');
+    // The app answers the changed header width by drawing the bar anew some frames later, at any
+    // point of this block, which would take the tabs in hand out of the page. The bar is drawn
+    // here by hand, so that late redraw is left out until the block is done.
+    const { renderViews: drawBar } = await import('./views.js');
+    const realFrame = window.requestAnimationFrame;
+    window.requestAnimationFrame = (cb) => (cb === drawBar ? 0 : realFrame.call(window, cb));
     headerActions402.style.display = 'none';
-    await (await import('./views.js')).renderViews();
+    drawBar();
     await sleep(60);
     const tabIds = () => viewTabs().map(b => b.dataset.viewId);
     if (viewTabs().length !== 4) {
@@ -1069,7 +1075,8 @@ SECTION = """\
       await sleep(300);
     }
     headerActions402.style.display = '';
-    await (await import('./views.js')).renderViews();
+    window.requestAnimationFrame = realFrame;
+    drawBar();
     document.getElementById('settings').classList.remove('hidden');
     // Custom themes: the stored one is offered in the theme list, the editor opens
     // with a colour row per themable token, and editing previews on the spot.
