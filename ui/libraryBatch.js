@@ -6,7 +6,7 @@ import { confirmDialog } from "./dialog.js";
 import { pruneChain } from "./chain.js";
 import { fitAllTiles } from "./tiles.js";
 import { isValuePopOpen } from "./selectpop.js";
-import { renderGrid, renderViews } from "./views.js";
+import { patchPromptTile, renderGrid, renderViews } from "./views.js";
 import { assignGridDirty, assignLibDisplayOrder, assignLibItems, assignLibLastId, assignLibSelectMode, assignLibShown, libDisplayOrder, libItems, libLastId, libSelected, libShown } from "./libraryKernel.js";
 import { ensureArchiveTagName, invalidateLibrarySearch, libMatches, libraryHitsPartial } from "./librarySearch.js";
 import { renderLibrary, updateLibraryCount, glideLibrary } from "./libraryList.js";
@@ -108,6 +108,7 @@ export async function toggleFavoritePrompt(p) {
     p.favorite = !p.favorite; // backend rolled back on a failed save: mirror it locally
     errToast(err);
   }
+  patchPromptTile(p); // the tile's favorite badge; no tile on this grid, nothing happens
   if (!libraryEl.classList.contains("hidden")) glideLibrary({ keepPlace: true });
 }
 

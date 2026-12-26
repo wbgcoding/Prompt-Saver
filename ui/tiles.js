@@ -9,7 +9,7 @@ import { FLAG_GATES } from "./expertConfig.js";
 import { applyCopySizeLevel, dragOutModKey, fileUri, rotateBadgeLabel } from "./floatShared.js";
 import { activeView, clearViewDropHover, dropTilesOnView, gridKeyOf, layoutOf, openGridSizeFor, openMiniMenu, renderGrid, resolveViewDropTarget, updateViewDropHover, viewsContaining } from "./views.js";
 import { dialogTokens, peekRotatedText } from "./promptVars.js";
-import { blockedByCooldown, copyTextWithVars, maybeCloseOnCopy, recordCopy } from "./copyFlow.js";
+import { blockedByCooldown, copyTextWithVars, maybeCloseOnCopy, recordCopy, redrawKbFocus } from "./copyFlow.js";
 import { copyResolved, dropLibraryFront, thumbEl, toggleGridSelect } from "./library.js";
 import { tileTimeLines } from "./journal.js";
 import { prettyAccel, promptHotkeysOn } from "./hotkeys.js";
@@ -354,7 +354,7 @@ export function scheduleImagePaint() {
       }
     }
     // Only a replaced tile can change the grid's fit; a library or history row cannot.
-    if (replacedTile) fitAllTiles();
+    if (replacedTile) { fitAllTiles(); redrawKbFocus(); }
   };
   setTimeout(paint, IMAGE_PAINT_MS);
 }

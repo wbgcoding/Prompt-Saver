@@ -99,6 +99,79 @@ SECTION = """\
         if (stars249() < 1) out.errors.push('fav249: the stars did not come back after the switches went on again');
       }
     }
+    // 772a: the favourite badge follows the tile menu at once, both ways, and keeps the
+    // stored state when the write is refused.
+    {
+      const core772 = await import('./core.js');
+      const menus772 = await import('./gridMenus.js');
+      const tile772 = (id) => document.querySelector('#grid .tile[data-id="' + id + '"]');
+      const id772 = [...document.querySelectorAll('#grid .tile[data-id]:not(.folder-tile)')].map((el) => el.dataset.id)
+        .find((i) => (core772.prompts.find((p) => p.id === i) || {}).favorite !== true);
+      const toggle772 = async () => {
+        const r = tile772(id772).getBoundingClientRect();
+        menus772.openTileCtx(id772, r.left + 10, r.top + 10, false);
+        await sleep(120);
+        document.querySelector('#ctx [data-act="favorite"]').click();
+        await sleep(250);
+      };
+      const badges772 = () => tile772(id772).querySelectorAll('.tile-fav-badge').length;
+      if (!id772) out.errors.push('772a: the grid has no plain tile to mark');
+      else {
+        await toggle772();
+        if (badges772() !== 1) out.errors.push('772a: the tile has ' + badges772() + ' badges after adding the favourite');
+        await toggle772();
+        if (badges772() !== 0) out.errors.push('772a: the badge stays after removing the favourite');
+        const keep772 = window.__STUB_RESULTS__.set_favorite;
+        window.__STUB_RESULTS__.set_favorite = () => { throw 'refused 772'; };
+        await toggle772();
+        window.__STUB_RESULTS__.set_favorite = keep772;
+        if (badges772() !== 0) out.errors.push('772a: a refused favourite write left a badge on the tile');
+        if ((core772.prompts.find((p) => p.id === id772) || {}).favorite === true) out.errors.push('772a: a refused favourite write kept the favourite');
+      }
+    }
+    // 772b: the keyboard ring stays on a tile that is rebuilt because its picture arrived.
+    {
+      const core772 = await import('./core.js');
+      const tiles772 = await import('./tiles.js');
+      const flow772 = await import('./copyFlow.js');
+      const views772 = await import('./views.js');
+      const old772 = document.querySelector('#grid .tile[data-id]:not(.folder-tile)');
+      const p772 = core772.prompts.find((p) => p.id === old772.dataset.id);
+      const image772 = p772.image;
+      p772.image = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+      old772.dataset[core772.IMG_WAIT] = p772.id;
+      flow772.focusTile(p772.id);
+      tiles772.scheduleImagePaint();
+      await sleep(300);
+      const next772 = document.querySelector('#grid .tile[data-id="' + p772.id + '"]');
+      if (next772 === old772) out.errors.push('772b: the waiting tile was not repainted');
+      else if (!next772.classList.contains('kb-focus')) out.errors.push('772b: the repainted tile lost the keyboard ring');
+      // The stub hands out the same objects: leave no image key behind.
+      if (image772 === undefined) delete p772.image; else p772.image = image772;
+      flow772.clearKbFocus();
+      await views772.renderGrid(true);
+    }
+    // 772c: switching a toolbar menu entry off and on keeps the keyboard focus on it.
+    {
+      const menus772 = await import('./gridMenus.js');
+      menus772.openToolbarMenu(20, 20);
+      await sleep(150);
+      const second772 = () => menus772.toolbarMenu.querySelectorAll('button')[1];
+      second772().focus();
+      for (const pass of ['off', 'on']) {
+        const before = second772();
+        if (document.activeElement !== before) break;
+        document.activeElement.click();
+        await sleep(300);
+        if (second772() === before) out.errors.push('772c: the menu was not rebuilt after switching ' + pass);
+        if (document.activeElement !== second772()) out.errors.push('772c: switching the entry ' + pass + ' lost the keyboard focus');
+      }
+      if (document.activeElement !== second772()) {
+        // Put the tool back on for the checks that follow.
+        if (second772().getAttribute('aria-checked') === 'false') { second772().click(); await sleep(300); }
+      }
+      menus772.closeToolbarMenu();
+    }
     // fb257: the untinted folder tile has a visible frame in every built-in theme
     // (border against the page background, WCAG contrast of at least 1.45).
     {
@@ -314,6 +387,36 @@ SECTION = """\
         }
         document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
         await sleep(120);
+      }
+      // 772d: Escape while a member is being dragged out cancels the drag.
+      {
+        const press772 = async () => {
+          fTile.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, clientX: 5, clientY: 5 }));
+          window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, clientX: 5, clientY: 5 }));
+          await sleep(200);
+          return [...document.querySelectorAll('.tile-folder-pop:not(.hidden) .folder-member-tile')];
+        };
+        const members772 = await press772();
+        if (members772.length !== 5) out.errors.push('772d: the folder opened with ' + members772.length + ' of 5 entries');
+        else {
+          const r = members772[0].getBoundingClientRect();
+          const x = r.left + r.width / 2, y = r.top + r.height / 2;
+          members772[0].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, clientX: x, clientY: y }));
+          window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: x + 40, clientY: y + 40 }));
+          if (!document.querySelector('.drag-ghost')) out.errors.push('772d: dragging a member showed no ghost');
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+          await sleep(120);
+          if (document.querySelector('.drag-ghost')) out.errors.push('772d: Escape left the drag ghost');
+          if (document.body.classList.contains('drag-active')) out.errors.push('772d: Escape left the drag running');
+          const free = [...document.querySelectorAll('#grid .cell')].find((c) => !c.firstElementChild);
+          const c = (free || fTile).getBoundingClientRect();
+          window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, clientX: c.left + c.width / 2, clientY: c.top + c.height / 2 }));
+          await sleep(300);
+          const left772 = (await press772()).length;
+          if (left772 !== 5) out.errors.push('772d: the release after Escape still took a member out (' + left772 + ' of 5 left)');
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+          await sleep(120);
+        }
       }
       // Dissolving must not just remove the folder tile - every member has to land
       // back on the grid as its own tile, not vanish into the library.

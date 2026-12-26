@@ -305,6 +305,8 @@ export const toolbarMenu = document.createElement("div");
 
 export const toolFlagOn = (key) => (OPT_FLAG_KEYS.includes(key) ? optFlag(key) : flag(key));
 export function buildToolbarMenu() {
+  // A rebuild drops the focused button: the one at the same place takes the focus again.
+  const at = [...toolbarMenu.querySelectorAll("button")].indexOf(document.activeElement);
   toolbarMenu.innerHTML = "";
   const head = document.createElement("div");
   head.className = "toolbar-menu-head";
@@ -368,6 +370,7 @@ export function buildToolbarMenu() {
       toolbarMenu.appendChild(row);
     }
   }
+  if (at >= 0) toolbarMenu.querySelectorAll("button")[at]?.focus({ preventScroll: true });
 }
 export function openToolbarMenu(x, y) {
   buildToolbarMenu();

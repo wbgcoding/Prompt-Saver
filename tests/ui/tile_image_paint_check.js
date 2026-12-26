@@ -1,7 +1,7 @@
 // Image-arrival repaint of the grid (ui/tiles.js scheduleImagePaint), real extracted source:
 // a burst of arrivals is coalesced into few paints, a paint looks prompts up by id (no scan per
-// waiting element) and the grid is refitted only when a tile itself was replaced, not for
-// library or copy-history rows.
+// waiting element) and the grid is refitted (and the keyboard ring redrawn) only when a tile
+// itself was replaced, not for library or copy-history rows.
 // Run:  node tests/ui/tile_image_paint_check.js      Exit: 0 = clean, 1 = problems.
 const fs = require("fs");
 const path = require("path");
@@ -58,12 +58,13 @@ function makeSandbox(waiting, promptCount) {
     };
     rows.push(el);
   }
-  const state = { fits: 0, paints: 0, rows };
+  const state = { fits: 0, paints: 0, redraws: 0, rows };
   const sb = {
     prompts, drag: null, IMG_WAIT: "imgWait",
     imageOf: () => "x", thumbEl: () => ({}), buildTile: () => ({}),
     libThumbCache: new Map(), journalThumbCache: new Map(),
     fitAllTiles() { state.fits++; },
+    redrawKbFocus() { state.redraws++; },
     document: { querySelectorAll() { state.paints++; return rows; } },
     setTimeout: clock.setTimeout,
   };
@@ -94,6 +95,7 @@ const finished = require("../finish_guard.js")();
       ctx.scheduleImagePaint();
       clock.advance(100);
       check("a replaced tile triggers one refit", state.fits === 1, "ran " + state.fits + " times");
+      check("a replaced tile gets the keyboard ring back", state.redraws === 1, "ran " + state.redraws + " times");
     }
     // A folder on the grid and the open folder get their pictures too, and nothing is refitted.
     {
