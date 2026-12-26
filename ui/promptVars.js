@@ -212,15 +212,16 @@ export async function peekRotatedText(p) {
 // the rest are asked for once. Returns the finished text, null when the user
 // cancelled, or when the small window the placeholders are asked in could not be
 // opened (a toast says so; every caller treats null as a cancel).
-export async function resolveVars(text) {
-  const out = await resolveVarsList([text]);
+// `opts.secret` marks a confidential prompt: what is typed for it is never remembered.
+export async function resolveVars(text, opts = {}) {
+  const out = await resolveVarsList([text], opts);
   return out ? out[0] : null;
 }
 
 // Several texts filled from ONE round: the union of their placeholders is asked
 // once and every text gets the same values (an auto-advancing prompt's entries).
 // Returns the filled texts in input order, or null exactly where resolveVars does.
-export async function resolveVarsList(texts) {
+export async function resolveVarsList(texts, opts = {}) {
   const tokens = [...new Set(texts.flatMap((text) => extractVars(text)))];
   if (!tokens.length) return texts.slice();
   const values = {};
@@ -242,7 +243,7 @@ export async function resolveVarsList(texts) {
     for (const tok of dyn) if (!isCounter(tok)) values[tok] = dynValue(dynName(parseVar(tok).name), now, ctx);
   }
   if (ask.length) {
-    const filled = await promptVarsWindow(ask);
+    const filled = await promptVarsWindow(ask, opts);
     if (filled === false) { toast(t("varsWindowFailed")); return null; }
     if (!filled) return null;
     Object.assign(values, filled);
@@ -281,10 +282,11 @@ export function saveRememberedVars(next, prev) {
 export let varsWindowPending = null;
 export function assignVarsWindowPending(v) { varsWindowPending = v; }
 
-export async function promptVarsWindow(tokens) {
-  const useRemember = flag("varDefaults");
-  const keepChoice = flag("choiceRemember");
-  const remembered = readRememberedVars();
+// A confidential prompt neither takes a remembered value nor leaves one: the store is not sealed.
+export async function promptVarsWindow(tokens, { secret = false } = {}) {
+  const useRemember = !secret && flag("varDefaults");
+  const keepChoice = !secret && flag("choiceRemember");
+  const remembered = secret ? Object.create(null) : readRememberedVars();
   const rows = tokens.map((token) => {
     const { name, options, default: def } = parseVar(token);
     const last = remembered[name];
@@ -341,6 +343,6 @@ export async function promptVarsWindow(tokens) {
       else delete next[r.name];
     }
   });
-  saveRememberedVars(next, remembered);
+  if (!secret) saveRememberedVars(next, remembered);
   return filled;
 }

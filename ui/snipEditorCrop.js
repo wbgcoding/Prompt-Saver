@@ -218,7 +218,10 @@ export function initSnipCrop(ctx) {
     }
     snipEditDrawCropOverlayLive();
   }
-  function snipEditCropPointerUp() {
+  function snipEditCropPointerUp(d) {
+    // A press without movement is no edit: zoom and pan stay where they are.
+    const r = SE.cropRect, o = d.orig;
+    if (r && r.x === o.x && r.y === o.y && r.w === o.w && r.h === o.h) { snipEditDrawCropOverlayLive(); return; }
     if (SE.cropRect && (SE.cropRect.w < 8 || SE.cropRect.h < 8)) {
       const committed = SE.ops.find((o) => o.tool === "crop");
       SE.cropRect = committed ? { ...committed.rect } : snipEditFullCropRect(); // "smaller than 8x8 -> ignore"

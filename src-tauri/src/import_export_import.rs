@@ -184,7 +184,7 @@ pub(super) fn append_imported_rows(store: &mut Store, items: Vec<ImportedPrompt>
             file_path: item.file_path,
             pdf_page: item.pdf_page,
             icon_path: item.icon_path,
-            caption: item.caption,
+            caption: md_escape_line(&item.caption),
             caption_size: clamp_caption_size(item.caption_size),
             font: canonical_font(&item.font),
             font_size: clamp_font_size(item.font_size),

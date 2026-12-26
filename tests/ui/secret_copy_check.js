@@ -20,6 +20,7 @@ const run = (code, sandbox) => { vm.createContext(sandbox); vm.runInContext(code
 const tick = () => new Promise((r) => setImmediate(r));
 
 const sent = []; // what each path handed to copy_text
+const asked = []; // whether each fill-in question was marked confidential
 const copyTextChecked = async (invoke, text, extra = {}) => { sent.push({ text, ...extra }); };
 const secretPrompt = { id: "s", text: "key {?n}", secret: true };
 const plainPrompt = { id: "p", text: "hello", secret: false };
@@ -29,8 +30,10 @@ const finished = require("../finish_guard.js")();
   // libraryCopy.js copyResolved: the filled-placeholder path and the rotation path.
   const library = run(between(read("libraryCopy.js"), "export async function copyResolved", "// A blink says") + "\n;globalThis.go = copyResolved;", {
     readyForCopy: async (p) => p, copyTextChecked, errToast() {}, invoke: async () => true,
-    anyEntryHasVars: () => false, flag: () => true, varTokens: () => ["n"], resolveVars: async () => "filled",
-    peekResolveCommit: async (p, copyFn) => copyFn("variant"),
+    anyEntryHasVars: () => false, flag: () => true, varTokens: () => ["n"], recordToolUsage() {},
+    resolveVars: async (text, opts) => { asked.push(!!opts?.secret); return "filled"; },
+    resolveVarsList: async (texts, opts) => { asked.push(!!opts?.secret); return texts.slice(); },
+    peekResolveCommit: async (p, copyFn, opts) => { await opts.resolve("variant"); return copyFn("variant"); },
   });
   await library.go(secretPrompt);
   check(sent.pop()?.secret === true, "library copy with placeholders drops the confidential mark");
@@ -38,6 +41,30 @@ const finished = require("../finish_guard.js")();
   check(sent.pop()?.secret === true, "library copy of a rotation entry drops the confidential mark");
   await library.go(plainPrompt);
   check(sent.pop()?.secret === false, "a plain prompt stays an ordinary copy");
+  asked.length = 0;
+  await library.go(secretPrompt);
+  await library.go({ ...secretPrompt, variants: ["b"] });
+  library.anyEntryHasVars = () => true;
+  await library.go({ ...secretPrompt, variants: ["b"], rotate_auto: true });
+  library.anyEntryHasVars = () => false;
+  check(asked.join() === "true,true,true", `library copies ask for the values of a confidential prompt as confidential, got ${asked}`);
+  asked.length = 0;
+  await library.go(plainPrompt);
+  check(asked.join() === "false", "library copy of a plain prompt asks as usual");
+
+  // copyFlow.js peekResolveCommit: the fill-in path of tiles, hotkeys and the tray.
+  const commit = run(
+    between(read("copyFlow.js"), "const rotatingInFlight", "// ---- Keyboard navigation") + "\n;globalThis.tile = copyTextWithVars;",
+    {
+      varsWindowPending: null, copyTextChecked, errToast() {}, flag: () => false, invoke: async () => null,
+      readyForCopy: async (p) => p, showCopied() {}, recordCopy() {}, autoPasteNow: async () => {}, maybeCloseOnCopy() {},
+      recordToolUsage() {}, resolveVars: async (text, opts) => { asked.push(!!opts?.secret); return "filled"; },
+    });
+  asked.length = 0;
+  await commit.tile(secretPrompt, null, false);
+  await commit.tile(plainPrompt, null, false);
+  check(asked.join() === "true,false", `the fill-in copy asks for a confidential prompt as confidential, got ${asked}`);
+  sent.length = 0;
 
   // copyFlow.js: the fill-in copy from a tile and the hotkey or tray copy from outside.
   const flowSrc = read("copyFlow.js");
@@ -62,16 +89,25 @@ const finished = require("../finish_guard.js")();
   const writes = [];
   const prompts = [plainPrompt, { ...secretPrompt, text: "key" }];
   const decls = between(chainSrc, "export const chainSel", "export const isTextPrompt");
+  // The vault stub: open answers at once, closed waits for the test to answer the question.
+  let vaultOpen = true, questions = 0, answer = null;
+  const ensureSecretVaultUnlocked = () => {
+    if (vaultOpen) return Promise.resolve(true);
+    questions++;
+    return new Promise((r) => { answer = (ok) => { vaultOpen = ok; r(ok); }; });
+  };
   const chain = run(
     "let chainMode = true, chainLock = false;\n" + decls
       + between(chainSrc, "export function chainText()", "// Reflect one tile's chain state")
       + between(chainSrc, "export const chainPicking", "// The tile's own chain-start button")
-      + "\n;globalThis.pick = toggleChainPick;",
+      + between(chainSrc, "export function pruneChain", "// The overview is rebuilt")
+      + "\n;globalThis.pick = toggleChainPick; globalThis.push = pushChainClipboard; globalThis.prune = pruneChain;"
+      + " globalThis.sel = chainSel; globalThis.clear = () => { chainSel.length = 0; chainTexts.clear(); chainSecret.clear(); };",
     {
       prompts, isTextPrompt: () => true, chainSeparator: () => "\n\n", CHAIN_SEPARATORS: { blank: "\n\n" },
       serialInvoke: async (key, cmd, args) => { writes.push(args); return true; },
       invoke: async () => null, errToast() {}, recordToolUsage() {}, refreshChainUi() {},
-      readyForCopy: async (p) => p, varTokens: () => [], resolveVars: async (x) => x,
+      readyForCopy: async (p) => p, varTokens: () => [], resolveVars: async (x) => x, ensureSecretVaultUnlocked,
     });
   const [plain, secret] = prompts;
   await chain.pick(plain); await tick();
@@ -82,6 +118,40 @@ const finished = require("../finish_guard.js")();
   prompts.splice(1, 1);
   await chain.pick(plain); await tick();
   check(writes.at(-1)?.secret === true, "the confidential step is forgotten once it leaves the view");
+
+  // A locked vault: the chain asks before it copies confidential text again.
+  const reorder = () => { chain.sel.reverse(); chain.push(); };
+  chain.clear(); prompts.splice(1, 1, secret);
+  await chain.pick(plain); await chain.pick(secret); await tick();
+  vaultOpen = false; writes.length = 0;
+  reorder(); await tick();
+  check(questions === 1 && writes.length === 0, "a locked vault: the chain asks and writes nothing before the answer");
+  reorder(); await tick();
+  check(questions === 1, "two fast changes share one question");
+  answer(false); await tick();
+  check(writes.length === 0 && chain.sel.length === 2, "a declined question leaves the clipboard and both steps alone");
+  reorder(); await tick(); answer(true); await tick();
+  check(writes.length === 1 && writes[0].secret === true && writes[0].text === "key\n\nhello",
+    `the password copies the new order once, got ${JSON.stringify(writes)}`);
+  vaultOpen = false; writes.length = 0;
+  reorder(); await tick();
+  chain.clear(); // the chain was ended while the question was open
+  answer(true); await tick();
+  check(writes.length === 0, "a chain ended during the question copies nothing");
+  vaultOpen = false; questions = 0;
+  await chain.pick(plain); await tick();
+  check(questions === 0 && writes.length === 1 && writes[0].secret === false, "a chain without a confidential step never asks");
+
+  // A step picked as an ordinary prompt that turns confidential keeps that mark.
+  vaultOpen = true; chain.clear(); writes.length = 0;
+  const later = { id: "l", text: "later", secret: false };
+  prompts.push(later);
+  await chain.pick(later); await tick();
+  later.secret = true;
+  chain.prune(); // the redraw after the change
+  prompts.splice(prompts.indexOf(later), 1); // then another view
+  chain.push(); await tick();
+  check(writes.at(-1)?.secret === true, "a step that turned confidential after its pick is copied as ordinary text");
 
   finished();
   if (problems.length) {

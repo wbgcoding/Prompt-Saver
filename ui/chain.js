@@ -4,6 +4,7 @@ import { resolveVars, varTokens } from "./promptVars.js";
 import { recordToolUsage } from "./management.js";
 import { readyForCopy } from "./library.js";
 import { chainVarReport } from "./chainvars.js";
+import { ensureSecretVaultUnlocked } from "./editor.js";
 
 // ---- Prompt chaining ----
 // The chain button turns several TEXT buttons into one clipboard copy: click it, then
@@ -41,14 +42,22 @@ export function chainText() {
 // Writes go out one after another and only the newest push counts: an older result
 // neither commits nor reports, and the picks it carried are committed by the push
 // that superseded it (an empty chain drops them).
+// A block with a confidential step is only written while the vault is open: a locked one asks
+// first, once for all changes made meanwhile. Declined, the clipboard stays as it is.
 let chainPushSeq = 0;
+let chainUnlock = null; // the pending password question
 const chainPendingCommits = new Map(); // prompt id -> peeked entry index
-export function pushChainClipboard(commitId, served) {
+export async function pushChainClipboard(commitId, served) {
   const seq = ++chainPushSeq;
   if (!chainSel.length) { chainPendingCommits.clear(); return; }
   if (commitId) chainPendingCommits.set(commitId, served);
   // One confidential step makes the whole block confidential.
   const secret = chainSel.some((id) => chainSecret.has(id) || !!prompts.find((x) => x.id === id)?.secret);
+  if (secret) {
+    chainUnlock ??= ensureSecretVaultUnlocked().finally(() => { chainUnlock = null; });
+    const open = await chainUnlock.catch(() => false);
+    if (seq !== chainPushSeq || !chainSel.length || !open) return;
+  }
   const args = { text: chainText(), secret };
   // With the blank-line separator the prompts go along one by one, so the formatted copy
   // keeps the blank line between them in rich editors as well.
@@ -203,6 +212,8 @@ export function removeChainStep(i) {
 // shorter chain: a redraw after a folder sync must not replace what the user copied since.
 export function pruneChain(gone = []) {
   if (!chainSel.length) return;
+  // A step picked as an ordinary prompt may have turned confidential since.
+  for (const p of prompts) if (p.secret && chainSel.includes(p.id)) chainSecret.add(p.id);
   const known = new Set(prompts.map((p) => p.id));
   const left = chainSel.filter((id) => !gone.includes(id) && (known.has(id) || chainSecret.has(id)));
   if (left.length === chainSel.length) return;

@@ -393,8 +393,18 @@ fn an_upgrade_cleans_up_legacy_ffmpeg_even_when_reusing_the_install_folder() {
     let guard = &nsi[un..del];
     assert!(guard.contains("$KeepTools"), "the ffmpeg delete is guarded by the keep marker");
     assert!(nsi.contains("GetOptions} $CMDLINE \"/KEEPTOOLS\""), "un.onInit reads the marker");
-    let install = nsi.split("Section Install").nth(1).expect("install section").split("SectionEnd").next().unwrap();
+    let install = nsi.split("\nSection Install").nth(1).expect("install section").split("SectionEnd").next().unwrap();
     assert!(install.contains("Call RemoveKeptTools"));
+    // An upgrade or reinstall only notes the old version on the reinstall page, which comes
+    // before the Install button; the section removes it once that button was pressed.
+    let leave = nsi.split("\nFunction PageLeaveReinstall").nth(1).expect("leave function").split("FunctionEnd").next().unwrap();
+    assert!(leave.contains("StrCpy $ReplaceInstalled 0") && leave.contains("StrCpy $ReplaceInstalled 1"));
+    let upgrade = leave.split("${OrIf} $R0 = 0").nth(1).expect("upgrade branch").split("${EndIf}").next().unwrap();
+    assert!(upgrade.contains("Goto reinst_done") && !upgrade.contains("Goto reinst_uninstall"));
+    let portable = install.find("$PortableMode <> 1").expect("a portable copy leaves the installed app alone");
+    let ask = install.find("CheckIfAppIsRunning \"$OldInstallDir\\").expect("asks before closing the old app");
+    let keep = install.find("/KEEPTOOLS").expect("the section runs the old uninstaller");
+    assert!(portable < ask && ask < keep);
     assert!(install.contains("Delete \"$LOCALAPPDATA\\${DATAFOLDER}\\ffprobe.exe\""));
     assert!(!install.contains("$ToolsKeptIn != $INSTDIR"));
     let bundle: serde_json::Value = serde_json::from_str(include_str!("../../tauri.conf.json")).unwrap();
@@ -410,6 +420,18 @@ fn deleting_my_data_also_removes_the_per_user_local_tool_folder() {
     let roaming = branch.find("RmDir /r \"$APPDATA\\${DATAFOLDER}\"").expect("roaming delete");
     let local = branch.find("RmDir /r \"$LOCALAPPDATA\\${DATAFOLDER}\"").expect("local data folder delete");
     assert!(local > roaming && local - roaming < 300, "the local folder is removed beside the roaming one");
+}
+
+#[test]
+fn uninstalling_leaves_the_autostart_entry_of_another_copy() {
+    let nsi = include_str!("../../installer.nsi").replace("\r\n", "\n");
+    let section = nsi.split("\nSection Uninstall").nth(1).expect("uninstall section").split("SectionEnd").next().unwrap();
+    let run = "HKCU \"Software\\Microsoft\\Windows\\CurrentVersion\\Run\" \"${AUTOSTARTKEY}\"";
+    let read = section.find(&format!("ReadRegStr $0 {run}")).expect("reads whose entry it is");
+    let delete = section.find("DeleteRegValue").expect("delete of the entry");
+    assert!(read < delete);
+    let between = &section[read..delete];
+    assert!(between.contains("$INSTDIR\\${MAINBINARYNAME}.exe") && between.contains("$3 == $1"), "compares with its own path");
 }
 
 #[test]
