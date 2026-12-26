@@ -166,6 +166,7 @@ export async function loadHistory(id) {
     expand.type = "button";
     expand.className = "hist-expand";
     expand.title = t("historyExpandToggle");
+    expand.setAttribute("aria-label", t("historyExpandToggle"));
     expand.setAttribute("aria-expanded", "false");
     expand.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg>';
     const restore = document.createElement("button");

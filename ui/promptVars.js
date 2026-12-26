@@ -287,13 +287,23 @@ export async function promptVarsWindow(tokens, { secret = false } = {}) {
   const useRemember = !secret && flag("varDefaults");
   const keepChoice = !secret && flag("choiceRemember");
   const remembered = secret ? Object.create(null) : readRememberedVars();
-  const rows = tokens.map((token) => {
+  // One row per name: every spelling of it is filled from that answer, the first default in
+  // text order prefills it, and options given anywhere make it a choice.
+  const byName = new Map();
+  for (const token of tokens) {
     const { name, options, default: def } = parseVar(token);
+    const row = byName.get(name) || { name, options: [], def: "", tokens: [] };
+    row.options = [...new Set([...row.options, ...options])];
+    row.def = row.def || def;
+    row.tokens.push(token);
+    byName.set(name, row);
+  }
+  const rows = [...byName.values()].map(({ name, options, def, tokens }) => {
     const last = remembered[name];
     if (options.length) {
       const usedLast = keepChoice && options.includes(last);
       return {
-        token,
+        tokens,
         name,
         options,
         value: usedLast ? last : (def && options.includes(def) ? def : options[0]),
@@ -302,7 +312,7 @@ export async function promptVarsWindow(tokens, { secret = false } = {}) {
     }
     const usedRemember = useRemember && name in remembered;
     return {
-      token,
+      tokens,
       name,
       options,
       value: usedRemember ? String(last) : (def || ""),
@@ -335,7 +345,7 @@ export async function promptVarsWindow(tokens, { secret = false } = {}) {
   const filled = {};
   rows.forEach((r, i) => {
     const value = String(parsed.values[i] ?? "");
-    filled[r.token] = value;
+    for (const token of r.tokens) filled[token] = value;
     if (r.options.length) {
       if (keepChoice) next[r.name] = value;
     } else if (useRemember) {

@@ -390,6 +390,7 @@ function buildLibRow(p, { placed, hasQuery }) {
     const add = document.createElement("span");
     add.className = "icon-btn lib-add row-acts";
     add.title = t("addToLayout");
+    add.setAttribute("aria-label", t("addToLayout"));
     putIcon(add, GRID_PLUS);
     libIconKeyable(add);
     row.appendChild(add);

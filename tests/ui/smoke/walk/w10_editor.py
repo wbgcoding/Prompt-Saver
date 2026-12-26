@@ -814,8 +814,10 @@ SECTION = """\
           const tops753 = new Set(sw753.map(e => e.offsetTop));
           if (tops753.size !== 1) out.errors.push('753: the short colour row wraps onto ' + tops753.size + ' lines');
           if (sw753.length > 12) out.errors.push('753: the short colour row has ' + sw753.length + ' swatches');
+          more753.focus();
           more753.click();
           await sleep(150);
+          if (!document.activeElement?.matches('#color-row .swatch')) out.errors.push('More colors drops the keyboard focus');
           const all753 = document.querySelectorAll('#color-row .swatch').length;
           if (all753 !== 20) out.errors.push('753: More colors shows ' + all753 + ' swatches instead of 20');
           if (document.querySelector('#color-row .swatch.more')) out.errors.push('753: the More button stays after expanding');
@@ -830,6 +832,7 @@ SECTION = """\
         out.errors.push('66: the custom-colour swatch has no accessible name');
       }
       if (custom) {
+        custom.focus();
         custom.click();
         await sleep(300);
         const cp = document.querySelector('.color-pop:not(.hidden)');
@@ -843,6 +846,11 @@ SECTION = """\
           if (cp.scrollHeight > cp.clientHeight + 2) {
             out.errors.push('the colour picker scrolls instead of fitting');
           }
+          const hex = cp.querySelector('.cp-hex');
+          hex.value = '#123456';
+          hex.dispatchEvent(new Event('change'));
+          await sleep(100);
+          if (!document.activeElement?.matches('#color-row .swatch.custom')) out.errors.push('a picked custom colour drops the keyboard focus');
         }
         document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
         await sleep(150);
@@ -853,6 +861,35 @@ SECTION = """\
       if (!cm5.classList.contains('hidden')) { await click((document.getElementById('confirm-alt').classList.contains('hidden') ? 'confirm-ok' : 'confirm-alt')); await sleep(250); }
     } else {
       out.errors.push('the editor did not open for the colour-picker check');
+    }
+    // A drop over an edited dialog, discarded and closed, leaves the focus where it can be seen.
+    {
+        const dropText = async (text) => {
+          const data = new DataTransfer();
+          data.setData('text', text);
+          window.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: data }));
+          await sleep(300);
+        };
+        const answer = async () => {
+          if (document.getElementById('confirm-modal').classList.contains('hidden')) return;
+          await click(document.getElementById('confirm-alt').classList.contains('hidden') ? 'confirm-ok' : 'confirm-alt');
+          await sleep(300);
+        };
+        document.getElementById('input').focus();
+        await dropText('first drop');
+        const name = document.getElementById('modal-name');
+        name.value = 'typed';
+        name.dispatchEvent(new Event('input', { bubbles: true }));
+        name.focus();
+        await dropText('second drop');
+        await answer();
+        await click('modal-close-x');
+        await sleep(250);
+        await answer();
+        const at = document.activeElement;
+        if (!at || at === document.body || !at.getClientRects().length) {
+          out.errors.push('a drop over the editor leaves the focus on a hidden element');
+        }
     }
     // foc259: an existing prompt without Markdown syntax opens with the text field
     // handed over and the caret at its end; a Markdown prompt opens rendered with the

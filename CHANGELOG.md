@@ -37,6 +37,8 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Confidential prompts**: the compare view asks before it writes confidential text into an ordinary prompt, and the export says that only this vault can read encrypted prompts again.
 - **Editor**: clearing the text of a saved prompt no longer stores an empty prompt; the editor stays open and points at the field.
 - **Editor**: saving no longer undoes what another window, the command line or folder sync changed while the editor was open. Only your own changes are stored, and if the same text was changed in both places the app asks which one to keep.
+- **Keyboard and screen readers**: the focus is kept after a file is dropped onto an open editor and after "More colours" or a custom colour, and a few controls keep their name after the pointer has passed over them.
+- **Placeholders**: the same name is asked once, even when it is written with and without a default.
 - **Shortcuts, "Rotate on paste" and compare**: setting a shortcut or switching rotation no longer undoes changes made elsewhere. "Use left" and "Use right" reload a side that was changed meanwhile instead of writing over it.
 - **Library**: saving a prompt in the editor keeps your place in the list instead of jumping back to the top.
 - **"From the start"**: closing the editor right after pressing it no longer shows an error.
