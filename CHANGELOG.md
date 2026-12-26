@@ -116,6 +116,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Dictating with the Markdown preview open**: the microphone in the editor now brings the text field back, so the spoken text arrives instead of being lost.
 - **Spoken punctuation**: dictated quote marks, hyphens, slashes and dashes now get the right spaces, so "e hyphen mail" becomes "e-mail".
 - **Stalled speech model**: when a model takes too long to load, dictation now reports it at once and can be started again.
+- **Offline voice input**: clicking the microphone while the speech model is still loading after app start now finishes that load at normal speed.
 
 <!-- release-notes:end -->
 
