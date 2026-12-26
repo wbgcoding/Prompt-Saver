@@ -524,10 +524,13 @@ pub(crate) fn backup_order_key(name: &str) -> (&str, u32) {
 }
 
 // Split out of do_backup() so the command line's headless path can drop old snapshots the
-// same way from an already-resolved folder. A snapshot named in `protect` survives whatever
-// the retention says: a restore takes its safety snapshot before it reads the chosen one,
-// and without this the chosen (oldest) snapshot could be the folder rotation drops.
-pub(crate) fn rotate_backups_at(dir: &std::path::Path, keep: usize, gfs: Option<GfsConfig>, protect: Option<&str>) {
+// same way from an already-resolved folder. A snapshot named in `exempt` survives whatever
+// the retention says: the one just packed, and the one a restore is about to read (its safety
+// snapshot is taken first). A snapshot stamped later than the clock reads (the clock was set
+// back) takes no keep place and is left alone, or each new backup would push out the one
+// before it.
+pub(crate) fn rotate_backups_at(dir: &std::path::Path, keep: usize, gfs: Option<GfsConfig>, exempt: &[&str]) {
+    let now = stamp_secs(&local_stamp()).unwrap_or(i64::MAX);
     // Only folders holding a snapshot count: one still being packed (or left half-made by a
     // quit) must neither use up a slot nor push a good one out.
     let mut names: Vec<String> = fs::read_dir(dir)
@@ -536,10 +539,11 @@ pub(crate) fn rotate_backups_at(dir: &std::path::Path, keep: usize, gfs: Option<
         .flatten()
         .filter(is_snapshot_dir)
         .map(|e| e.file_name().to_string_lossy().to_string())
+        .filter(|name| stamp_secs(name).is_some_and(|stamp| stamp <= now))
         .collect();
     names.sort_by(|a, b| backup_order_key(a).cmp(&backup_order_key(b))); // oldest first
     for name in backups_to_drop(&names, keep, gfs.as_ref()) {
-        if protect == Some(name.as_str()) {
+        if exempt.contains(&name.as_str()) {
             continue;
         }
         log_err("backups remove dir all name", fs::remove_dir_all(dir.join(name)));
@@ -952,7 +956,9 @@ pub(crate) fn backup_pack_protecting(pending: PendingBackup, root: &std::path::P
         return Err(e);
     }
     if rotate {
-        rotate_backups_at(root, keep.clamp(1, 50), gfs, protect);
+        let mut exempt = vec![name.as_str()];
+        exempt.extend(protect);
+        rotate_backups_at(root, keep.clamp(1, 50), gfs, &exempt);
     }
     Ok(name)
 }
