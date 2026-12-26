@@ -14,6 +14,9 @@ import { rebaseSaveBase } from "./editorSave.js";
 // opts.noNone omits the "no color" swatch for callers that always need a real colour.
 export function buildSwatches(container, selected, onPick, onCustom, opts = {}) {
   const compact = !!opts.compact;
+  // The rebuild removes the focused swatch: the keyboard place goes to its successor.
+  const held = container.contains(document.activeElement) ? document.activeElement : null;
+  const names = held && [...container.children].map((sw) => sw.getAttribute("aria-label"));
   container.innerHTML = "";
   container.classList.toggle("swatches-compact", compact);
   const isCustom = !!selected && !COLORS.includes(selected);
@@ -63,6 +66,14 @@ export function buildSwatches(container, selected, onPick, onCustom, opts = {}) 
       else buildSwatches(container, selected, onPick, onCustom);
     });
   }
+
+  if (!held) return;
+  // After "More" the first swatch it added, otherwise the same one again.
+  const next = held.classList.contains("custom") ? container.querySelector(".swatch.custom")
+    : [...container.children].find((sw) => (held.classList.contains("more")
+      ? !names.includes(sw.getAttribute("aria-label"))
+      : sw.getAttribute("aria-label") === held.getAttribute("aria-label")));
+  next?.focus();
 }
 
 // Up to eight palette colours in use, most used first, ties in palette order; with

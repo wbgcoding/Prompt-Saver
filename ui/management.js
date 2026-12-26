@@ -634,9 +634,9 @@ export function renderCompareView() {
   closeBtn.addEventListener("click", closeCompareView);
   actions.appendChild(closeBtn);
 }
-// Overwrites `target` with `source`'s name/text/colour/image/attachment: the normal
-// update_prompt path, so it snapshots the overwritten side into its own version
-// history first (see update_prompt) instead of silently discarding it.
+// Overwrites `target` with `source`'s name/text/colour/image/attachment/rotation: the normal
+// update_prompt path, so it snapshots the overwritten side into its own version history first
+// (see update_prompt) instead of silently discarding it.
 let takeSideBusy = false; // a double click would write the same version snapshot twice
 export async function takeCompareSide(target, source) {
   if (takeSideBusy) return;
@@ -673,9 +673,20 @@ async function takeCompareSideRun(target, source) {
       variants: source.variants || [],
       rotateMode: source.rotate_mode || "",
       rotateAuto: source.rotate_auto || false,
+      // What the view loaded: a target changed since then is refused, not written over.
+      baseText: target.text || "",
+      baseVariants: target.variants || [],
     });
   } catch (err) {
-    errToast(err);
+    if (String(err) !== "edit-conflict") { errToast(err); return; }
+    const stored = await invoke("get_prompt", { id: target.id }).catch(errToast);
+    if (stored && compareState) {
+      compareState.prompts = compareState.prompts.map((p) => (p.id === stored.id ? stored : p));
+      renderCompareView();
+      // The redraw replaced the clicked button; Close is the one a stray Enter cannot harm.
+      $("compare-actions").lastElementChild?.focus();
+      toast(t("editConflictTitle"));
+    }
     return;
   }
   // update_prompt hands back the same shape get_state delivers (a confidential

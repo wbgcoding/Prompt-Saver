@@ -117,6 +117,60 @@ async function checkCompareTakesFile() {
   check(files.join() === "a.pdf", `the file column names its attachment (got ${files})`);
 }
 
+// The shortcut and the rotation switch write their own field only, the compare view the side's
+// fields: a note or tag changed elsewhere since this window loaded the prompt stays.
+async function checkDirectWritesKeepTheRest() {
+  const loaded = { id: "p", name: "Old", text: "old text", color: "#111111", tags: ["old"], notes: "old note", variants: ["two"], rotate_auto: false, hotkey: "", hotkey_paste: "" };
+  const elsewhere = { color: "#222222", tags: ["new"], notes: "new note" };
+  const stored = { ...loaded, ...elsewhere };
+  const write = async (cmd, args) => {
+    if (cmd !== "update_prompt") return undefined;
+    for (const [key, value] of Object.entries(args)) {
+      if (key !== "id" && !key.startsWith("base") && value !== undefined) stored[key.replace(/[A-Z]/g, (c) => "_" + c.toLowerCase())] = value;
+    }
+    return { ...stored };
+  };
+  const rest = () => JSON.stringify([stored.color, stored.tags, stored.notes]);
+  const want = JSON.stringify([elsewhere.color, elsewhere.tags, elsewhere.notes]);
+  const hot = read("hotkeys.js");
+  const keys = run(["export async function commitPromptHotkeyDirect(", "export async function toggleRotateAutoDirect("].map((m) => strip(extractBlock(hot, m))).join("\n"), {
+    invoke: write, prompts: [{ ...loaded }], modalState: null, errToast(e) { problems.push(String(e)); }, toast() {}, t: (k) => k, renderPromptHotkey() {}, renderHotkeysList() {},
+  });
+  await keys.commitPromptHotkeyDirect("p", "Ctrl+5");
+  check(stored.hotkey === "Ctrl+5" && rest() === want, `setting a shortcut keeps the other fields (got ${rest()})`);
+  Object.assign(stored, elsewhere);
+  await keys.toggleRotateAutoDirect("p");
+  check(stored.rotate_auto === true && rest() === want, `the rotation switch keeps the other fields (got ${rest()})`);
+  Object.assign(stored, elsewhere);
+  const mg = read("management.js");
+  const sides = [{ ...loaded }, { id: "s", name: "Source", text: "taken", color: "#333333", variants: [] }];
+  const view = run(extractBlock(mg, "async function takeCompareSideRun("), {
+    invoke: write, errToast(e) { problems.push(String(e)); }, prompts: [], invalidateLibrarySearch() {},
+    closeCompareView() {}, renderGrid: async () => {}, libraryEl: { classList: { contains: () => true } }, toast() {}, t: (k) => k,
+  });
+  await view.takeCompareSideRun(sides[0], sides[1]);
+  const got = JSON.stringify([stored.name, stored.text, stored.color, stored.variants, stored.tags, stored.notes]);
+  check(got === JSON.stringify(["Source", "taken", "#333333", [], elsewhere.tags, elsewhere.notes]), `taking a side writes the side and keeps tags and notes (got ${got})`);
+}
+
+// A side changed elsewhere since the view loaded it is not written over: the view reloads it.
+async function checkCompareConflict() {
+  const mg = read("management.js");
+  const calls = [], said = [];
+  let draws = 0, closed = 0;
+  const view = run(extractBlock(mg, "async function takeCompareSideRun("), {
+    compareState: { prompts: [{ id: "t", text: "loaded", variants: ["b"] }, { id: "s", text: "taken" }] },
+    invoke: async (cmd, args) => { calls.push([cmd, args]); if (cmd === "update_prompt") throw "edit-conflict"; return { id: "t", text: "elsewhere" }; },
+    errToast(e) { problems.push(String(e)); }, toast: (m) => said.push(m), t: (k) => k, renderCompareView() { draws++; }, closeCompareView() { closed++; },
+    $: () => ({ lastElementChild: null }), prompts: [], invalidateLibrarySearch() {}, renderGrid: async () => {}, libraryEl: { classList: { contains: () => true } },
+  });
+  await view.takeCompareSideRun(view.compareState.prompts[0], view.compareState.prompts[1]);
+  const sent = calls[0][1];
+  check(sent.baseText === "loaded" && String(sent.baseVariants) === "b", "the write names the text and entries the view loaded");
+  check(calls.map((c) => c[0]).join() === "update_prompt,get_prompt" && view.compareState.prompts[0].text === "elsewhere" && draws === 1, "a conflict reloads the stored side");
+  check(said.join() === "editConflictTitle" && closed === 0, `a conflict says so and leaves the view open (got ${said.join()})`);
+}
+
 // The statistics jump searches for the label, which the search must not read as a filter.
 function checkStatsJump() {
   const src = read("management.js");
@@ -218,7 +272,7 @@ function checkRecordingOverEditor() {
 
 const finished = require("../finish_guard.js")();
 (async () => {
-  for (const fn of [checkJobRows, checkSearchCase, checkLibraryCloses, checkCompareAsks, checkCompareDates, checkCompareTakesFile, checkStatsJump, checkVoiceGear, checkModelDialogs, checkEditorExtras, checkStatsFocus, checkRecordingOverEditor]) {
+  for (const fn of [checkJobRows, checkSearchCase, checkLibraryCloses, checkCompareAsks, checkCompareDates, checkCompareTakesFile, checkDirectWritesKeepTheRest, checkCompareConflict, checkStatsJump, checkVoiceGear, checkModelDialogs, checkEditorExtras, checkStatsFocus, checkRecordingOverEditor]) {
     try { await fn(); } catch (e) { problems.push(`${fn.name}: ${e.message}`); }
   }
   finished();

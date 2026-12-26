@@ -303,6 +303,16 @@ pub(crate) fn edited_text_and_variants(
     ))
 }
 
+// Stores a sent shortcut and its paste action; true when the shortcut itself changed. Only a
+// real change re-arms: every save would otherwise churn through unregister/register for nothing.
+pub(crate) fn apply_hotkey_fields(p: &mut Prompt, hotkey: Option<String>, hotkey_paste: Option<String>) -> bool {
+    if let Some(hp) = &hotkey_paste { p.hotkey_paste = sanitize_hotkey_mode(hp); }
+    let rebind = matches!(&hotkey, Some(h) if *h != p.hotkey);
+    if let Some(h) = hotkey { p.hotkey = h; }
+    if p.hotkey.is_empty() { p.hotkey_paste.clear(); } // no binding, no action
+    rebind
+}
+
 // Whether saving `text`/`variants` over `p` would drop content the caller never saw: what is
 // stored differs both from what the caller started from and from what it saves now. A caller
 // that names no starting point is not checked.
@@ -608,12 +618,7 @@ pub(crate) async fn update_prompt(
                 if let Some(fav) = favorite { p.favorite = fav; }
                 if let Some(t) = tags { p.tags = t; }
                 p.notes = edited_aux_field(p, &original.notes, notes, secret_key.as_deref());
-                if let Some(hp) = &hotkey_paste { p.hotkey_paste = sanitize_hotkey_mode(hp); }
-                // Only a real change re-arms; every save would otherwise churn
-                // through unregister/register for nothing.
-                let rebind = matches!(&hotkey, Some(h) if *h != p.hotkey);
-                if let Some(h) = hotkey { p.hotkey = h; }
-                if p.hotkey.is_empty() { p.hotkey_paste.clear(); } // no binding, no action
+                let rebind = apply_hotkey_fields(p, hotkey, hotkey_paste);
                 let clone = p.clone();
                 // Nothing reached the database - restore the pre-edit
                 // snapshot instead of handing back an id the editor will believe is

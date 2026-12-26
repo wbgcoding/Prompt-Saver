@@ -200,7 +200,13 @@ export function confirmDiscardOrProceed(run) {
     run();
     return;
   }
-  confirmDiscardIfDirty().then((ok) => { if (ok) run(); });
+  confirmDiscardIfDirty().then((ok) => {
+    if (!ok) return;
+    // Closed first, so the next dialog takes its way back from outside this one. A save above
+    // has closed it already.
+    if (!modal.root.classList.contains("hidden")) closeModal();
+    run();
+  });
 }
 
 export function startCreate(dropped) {

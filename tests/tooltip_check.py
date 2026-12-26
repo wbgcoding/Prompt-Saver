@@ -1,7 +1,8 @@
 """Tooltip inventory: every icon-only control has to say what it does.
 
 A button whose whole content is an SVG shows no words, so without a tooltip and an
-accessible name it is a mystery box. This walks the real markup of every window
+accessible name it is a mystery box. The themed hint takes the title off a control on the
+first hover, so an icon-only button or a field with a title also needs an aria name. This walks the real markup of every window
 (every ui/*.html, so a new window is covered the day it exists) and fails on any
 such control that carries neither.
 
@@ -148,6 +149,48 @@ def dynamic_button_findings():
             icon_only = re.search(rf"\b{re.escape(var)}\.innerHTML\s*=|\bputIcon\(\s*{re.escape(var)}\s*,", scope)
             if icon_only and not named:
                 bad.append(f"{js.name}:{i + 1}: button '{var}' gets only an icon and is never given a title or aria-label")
+            elif (icon_only and re.search(rf"\b{re.escape(var)}\.title\s*=", scope)
+                    and not re.search(rf'\b{re.escape(var)}\.setAttribute\(\s*["\']aria-label["\']', scope)
+                    and not re.search(rf"\b{re.escape(var)}\.(?:textContent\s*=|append\(|appendChild\()", scope)):
+                bad.append(f"{js.name}:{i + 1}: button '{var}' is named by its title only, which the first hover removes")
+    return bad
+
+
+CONTROL = re.compile(r"<(?:input|select|textarea)\b(?P<attrs>[^>]*)>", re.S | re.I)
+ARIA = ("aria-label", "data-i18n-aria", "aria-labelledby")
+
+
+def aria_at_runtime(ident):
+    """True when JS gives this id an aria-label after load, bound or through $("id")."""
+    if not ident:
+        return False
+    for src in ui_sources():
+        targets = [f'$("{ident}")', f'document.getElementById("{ident}")']
+        targets += [m.group(1) for m in re.finditer(rf'(?:const|let|var)\s+(\w+)\s*=\s*{GET_EL}\("{re.escape(ident)}"\)', src)]
+        if any(re.search(rf'{re.escape(t)}\.setAttribute\(\s*"aria-label"', src) for t in targets):
+            return True
+    return False
+
+
+def title_only_findings(pages):
+    """Icon-only buttons and fields in the pages whose only name is the title."""
+    bad = []
+    for page in pages:
+        src = (REPO / "ui" / page).read_text(encoding="utf-8")
+        found = [m.group("attrs") for m in BUTTON.finditer(src)
+                 if "<svg" in m.group("body") and not TAG.sub("", m.group("body")).strip()
+                 and not labelled_by_runtime_text(m.group("body"))]
+        for m in CONTROL.finditer(src):
+            ident = attr(m.group("attrs"), "id")
+            before = src[:m.start()]
+            wrapped = before.rfind("<label") > before.rfind("</label>")
+            if not wrapped and not (ident and f'for="{ident}"' in src):
+                found.append(m.group("attrs"))
+        for attrs in found:
+            titled = any(attr(attrs, a) is not None for a in ("title", "data-i18n-title"))
+            if titled and not any(attr(attrs, a) for a in ARIA) and not aria_at_runtime(attr(attrs, "id")):
+                ident = attr(attrs, "id") or attr(attrs, "class") or "?"
+                bad.append(f"{page}: <{ident}> is named by its title only, which the first hover removes")
     return bad
 
 
@@ -173,6 +216,7 @@ def static_button_findings(pages):
 def main():
     bad = static_button_findings(PAGES)
     bad.extend(dynamic_button_findings())
+    bad.extend(title_only_findings(PAGES))
 
     for line in bad:
         print(f"   FAIL {line}")

@@ -290,26 +290,15 @@ export async function commitRecPauseHotkey(accel) {
 }
 
 // Unlike the editor (which stages a hotkey until Save), a popup row has no save step: it
-// writes through update_prompt with every OTHER field taken from the prompt's in-memory
-// copy. The text and rotation entries are deliberately NOT sent: for a confidential
-// prompt the cached copy can be empty (vault locked) or stale, and a missing field means
-// "keep what is stored". check_hotkey runs first so a live OS conflict shows immediately
-// instead of only at update_prompt's late rearm.
+// writes through update_prompt. Only the shortcut is sent, every missing field keeps what is
+// stored, so a change made elsewhere since this window loaded the prompt stays. check_hotkey
+// runs first so a live OS conflict shows immediately instead of only at update_prompt's late
+// rearm.
 export async function commitPromptHotkeyDirect(id, accel) {
   const p = prompts.find((x) => x.id === id);
   if (!p) throw "save-failed";
   if (accel) await invoke("check_hotkey", { hotkey: accel, id });
-  const saved = await invoke("update_prompt", {
-    id: p.id, name: p.name, color: p.color,
-    // No image field: a missing field means "keep the stored picture", which is what this
-    // write wants.
-    showImage: p.show_image, copyImage: p.copy_image,
-    filePath: p.file_path, pdfPage: p.pdf_page, iconPath: p.icon_path,
-    caption: p.caption, captionSize: p.caption_size, font: p.font, fontSize: p.font_size,
-    favorite: p.favorite, tags: p.tags, notes: p.notes,
-    hotkey: accel, hotkeyPaste: accel ? p.hotkey_paste : "",
-    rotateMode: p.rotate_mode || "", rotateAuto: p.rotate_auto || false,
-  });
+  const saved = await invoke("update_prompt", { id: p.id, hotkey: accel });
   if (!saved) throw "save-failed";
   p.hotkey = saved.hotkey;
   p.hotkey_paste = saved.hotkey_paste;
@@ -325,7 +314,7 @@ export async function commitPromptHotkeyDirect(id, accel) {
   return saved.hotkey;
 }
 
-// Tile-menu checkmark entry: writes straight through with everything else unchanged, like
+// Tile-menu checkmark entry: writes the switch and nothing else, like
 // commitPromptHotkeyDirect. Turning it off also ends a session running right now instead
 // of waiting for the next paste to notice.
 export async function toggleRotateAutoDirect(id) {
@@ -333,16 +322,7 @@ export async function toggleRotateAutoDirect(id) {
   if (!p) return;
   const nextAuto = !p.rotate_auto;
   try {
-    const saved = await invoke("update_prompt", {
-      id: p.id, name: p.name, color: p.color,
-      // No image, text or entries: the stored ones are kept.
-      showImage: p.show_image, copyImage: p.copy_image,
-      filePath: p.file_path, pdfPage: p.pdf_page, iconPath: p.icon_path,
-      caption: p.caption, captionSize: p.caption_size, font: p.font, fontSize: p.font_size,
-      favorite: p.favorite, tags: p.tags, notes: p.notes,
-      hotkey: p.hotkey || "", hotkeyPaste: p.hotkey_paste || "",
-      rotateMode: p.rotate_mode || "", rotateAuto: nextAuto,
-    });
+    const saved = await invoke("update_prompt", { id: p.id, rotateAuto: nextAuto });
     if (!saved) throw "save-failed";
     p.rotate_auto = saved.rotate_auto;
     if (!p.rotate_auto) await invoke("rotation_end_auto", { id }).catch(() => {});

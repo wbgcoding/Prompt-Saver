@@ -349,6 +349,22 @@ async function main() {
   check("ordinary: the remember switch is offered", shown.askRemember, true);
   check("ordinary: the remembered values fill in", shown.rows.map((r) => r.value), ["Old", "b"]);
   check("ordinary: the typed values are written", sb.settings.state.varDefaults, '{"name":"Ann","pick":"b"}');
+  // Two spellings of one name are one row, and the answer goes into every place of it.
+  sb.invoke = (cmd, args) => {
+    if (cmd === "open_var_window") {
+      shown = JSON.parse(args.payload);
+      const values = shown.rows.map((r, i) => (i ? "" : "Ann"));
+      setImmediate(() => vm.runInContext(`varsWindowPending(${JSON.stringify(JSON.stringify({ values, remember: [true] }))})`, sb));
+    }
+    return realInvoke(cmd, args);
+  };
+  sb.settings = { state: {} };
+  check("one name, every place filled", await api.resolveVars("{?x} {?x=foo} {?x=bar}"), "Ann Ann Ann");
+  check("one row per name, with the first default", shown.rows.map((r) => [r.name, r.value]), [["x", "foo"]]);
+  check("the remembered value of the one row survives", sb.settings.state.varDefaults, '{"x":"Ann"}');
+  sb.settings = { state: {} };
+  await api.resolveVars("{?y} {?y=b|a,b}");
+  check("a name with options anywhere is one choice row", shown.rows.map((r) => [r.name, r.options, r.value]), [["y", ["a", "b"], "b"]]);
   sb.invoke = realInvoke;
   flags({});
 

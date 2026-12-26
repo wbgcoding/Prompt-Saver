@@ -41,6 +41,9 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Screen recording**: logging off or shutting down Windows while a recording is being split into a new part now saves the take.
 - **Screen recording**: picking a region or a screen after "Switch" now says that only a window can be picked, and another capture started while you are picking no longer makes the switch do nothing.
 - **Camera recording**: a camera or microphone that is disconnected during a take is reported, and what was recorded up to then is saved. A recording folder changed in the settings shows in the open camera window.
+- **Keyboard and screen readers**: the focus is kept after a file is dropped onto an open editor and after "More colours" or a custom colour, and a few controls keep their name after the pointer has passed over them.
+- **Placeholders**: the same name is asked once, even when it is written with and without a default.
+- **Shortcuts, "Rotate on paste" and compare**: setting a shortcut or switching rotation no longer undoes changes made elsewhere. "Use left" and "Use right" reload a side that was changed meanwhile instead of writing over it.
 - **Library**: saving a prompt in the editor keeps your place in the list instead of jumping back to the top.
 - **"From the start"**: closing the editor right after pressing it no longer shows an error.
 - **Command line**: `settings set` refuses settings it cannot change instead of reporting success, and `export --ids` says so when a named prompt is confidential.
