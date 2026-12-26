@@ -106,7 +106,7 @@ section(() => {
   check(keyFn(target(["select"])) === true, "Enter on a focused select must not copy the focused tile");
   check(keyFn(target(["[tabindex]"])) === true, "Enter on a tabindex element must not copy the focused tile");
   check(keyFn(target([])) === false, "Enter on the plain page still activates the focused tile");
-  check(/&& kbFocus && !controlOwnsActivateKey\(e\.target\)/.test(cf), "the Enter/Space branch must ask controlOwnsActivateKey");
+  check(/!controlOwnsActivateKey\(e\.target\) && kbFocus/.test(cf), "the Enter/Space branch must ask controlOwnsActivateKey");
   check(/if \(!kbFocus \|\| !flag\("chainPrompts"\)/.test(cf), "Shift arms chain mode only while the focus ring is in use");
 
   let cooling = true;
