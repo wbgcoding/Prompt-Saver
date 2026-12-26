@@ -1,5 +1,5 @@
 // View tabs, the view modal, the grid-size number popup and the examples banner.
-import { $, assignPrompts, assignSettings, cellKey, clampGrid, disarmButton, drag, DRAG_THRESHOLD, errToast, flag, gridEl, gridSelected, inkShadow, invoke, journalThumbCache, libraryEl, libThumbCache, openColorPop, MORE_ICON, PLUS_ICON, prompts, pruneThumbCache, readableInk, settings, syncEdgeFade, t, TB_CHECK, toast, txt, undoToast, val, viewsEl } from "./core.js";
+import { $, assignPrompts, assignSettings, cellKey, clampGrid, disarmButton, drag, DRAG_THRESHOLD, errToast, flag, gridEl, gridSelected, hideRestoringFocus, inkShadow, invoke, journalThumbCache, libraryEl, libThumbCache, openColorPop, MORE_ICON, PLUS_ICON, prompts, pruneThumbCache, readableInk, rememberOpener, settings, syncEdgeFade, t, TB_CHECK, toast, txt, undoToast, val, viewsEl } from "./core.js";
 import { pushContent } from "./scenes.js";
 import { placePopover, placePopoverAt } from "./popover.js";
 import { EXAMPLE_IMAGE_DATA_URL } from "./exampleAssets.js";
@@ -85,12 +85,17 @@ export function attachGridPicker(input, apply) {
   });
   input.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.isComposing) input.blur();
-    else if (e.key === "Escape" && popInput === input) {
-      input.value = held;
-      typed = false;
-      closeNumPop(false);
-    }
   });
+  // Escape only dismisses the open list. Taken in the capture phase, ahead of the
+  // listeners that clear a selection or close the dialog.
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || popInput !== input) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    input.value = held;
+    typed = false;
+    closeNumPop(false);
+  }, true);
   input.addEventListener(
     "wheel",
     (e) => {
@@ -369,6 +374,8 @@ export function patchPromptTile(saved) {
 // trailing "+" to add a view via the name popup. Tabs that do not fit the free width move into
 // a "More views" menu; the active view's tab always stays on the bar.
 export function renderViews() {
+  // The tabs are built anew: a focused one hands the focus to its successor.
+  const focused = viewsEl.contains(document.activeElement) ? document.activeElement : null;
   viewsEl.innerHTML = "";
   // Multi-view disabled (expert menu): no switcher, no add button.
   if (!flag("multiView")) {
@@ -388,8 +395,16 @@ export function renderViews() {
   }
   viewsEl.classList.toggle("hidden", viewsEl.childElementCount === 0);
   fitViewTabs(tabs, add);
+  if (focused) {
+    const id = focused.dataset.viewId;
+    const next = id ? viewTab(id) || viewsEl.querySelector(".view-btn.active")
+      : viewsEl.querySelector(focused.classList.contains("view-add-top") ? ".view-add-top" : ".view-more");
+    next?.focus({ preventScroll: true });
+  }
   syncEdgeFade(viewsEl);
 }
+
+const viewTab = (id) => viewsEl.querySelector(`.view-btn[data-view-id="${CSS.escape(id)}"]`);
 
 // Tucks the tabs that overflow the strip away behind a "More views" button placed before the
 // "+". The strip shrinks to the free header width, so its clientWidth is the room there is.
@@ -754,7 +769,12 @@ export function renderViewColor() {
   );
 }
 
+let viewModalOpenerTab = null; // view id of the tab that opened the dialog
 export function openViewModal(view) {
+  // The tab menu is gone by the time the dialog closes: its tab stands in for it.
+  if (view && miniMenu.contains(document.activeElement)) viewTab(view.id)?.focus({ preventScroll: true });
+  viewModalOpenerTab = document.activeElement?.dataset.viewId || null;
+  rememberOpener(viewModal.root);
   viewModalId = view ? view.id : null;
   viewModalColor = view ? (view.color || "") : "";
   // The add-view label carries a leading "+"; the popup title drops it.
@@ -788,7 +808,10 @@ export function openGridSizeFor(view) {
 
 export function closeViewModal() {
   closeColorDotPop();
-  viewModal.root.classList.add("hidden");
+  hideRestoringFocus(viewModal.root);
+  // The opening tab may have been rebuilt meanwhile.
+  if (viewModalOpenerTab && !viewsEl.contains(document.activeElement)) viewTab(viewModalOpenerTab)?.focus({ preventScroll: true });
+  viewModalOpenerTab = null;
   viewModalId = null;
 }
 
@@ -872,17 +895,21 @@ export async function confirmViewModal() {
   if (!name) { viewModal.name.focus(); return; }
   if (viewModalSaving) return;
   viewModalSaving = true;
+  // Read once: the dialog may be closed, or opened for another view, while the save runs.
+  const id = viewModalId;
+  const color = viewModalColor;
+  const size = { cols: viewModal.cols.value, rows: viewModal.rows.value };
   try {
-    if (viewModalId) {
-      assignSettings(await invoke("rename_view", { id: viewModalId, name }));
-      assignSettings(await invoke("set_view_color", { id: viewModalId, color: viewModalColor }));
+    if (id) {
+      assignSettings(await invoke("rename_view", { id, name }));
+      assignSettings(await invoke("set_view_color", { id, color }));
       // Apply the grid size too (clamped to the expert gridMax).
-      const view = settings.views.find((v) => v.id === viewModalId);
-      const cols = clampGrid(viewModal.cols.value, view?.cols ?? 1);
-      const rows = clampGrid(viewModal.rows.value, view?.rows ?? 1);
-      assignSettings(await invoke("set_view_grid", { id: viewModalId, cols, rows }));
+      const view = settings.views.find((v) => v.id === id);
+      const cols = clampGrid(size.cols, view?.cols ?? 1);
+      const rows = clampGrid(size.rows, view?.rows ?? 1);
+      assignSettings(await invoke("set_view_grid", { id, cols, rows }));
     } else {
-      assignSettings(await invoke("add_view", { name, color: viewModalColor }));
+      assignSettings(await invoke("add_view", { name, color }));
     }
   } catch (err) {
     errToast(err);
@@ -891,7 +918,7 @@ export async function confirmViewModal() {
   } finally {
     viewModalSaving = false;
   }
-  closeViewModal();
+  if (viewModalId === id) closeViewModal();
   renderViews();
   await renderGrid(true);
 }
@@ -1098,6 +1125,8 @@ export function wireViews() {
     d.el.classList.remove("tab-dragging");
     clearTabDropMark(d.target);
     if (!d.moved) return;
+    // The click that follows the drop is dispatched first; a later one (keyboard) switches again.
+    setTimeout(() => { tabDragBlockClick = false; }, 0);
     const target = d.target;
     if (target && d.zone && target.classList.contains("view-btn") && target.dataset.viewId && target.dataset.viewId !== d.viewId) {
       await moveTopLevelSlot(`v:${d.viewId}`, `v:${target.dataset.viewId}`, d.zone);

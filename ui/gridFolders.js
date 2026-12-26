@@ -282,8 +282,15 @@ export function endMemberDragLayers() {
 }
 
 export function closeTileFolderPop() {
+  // The focus goes back to the folder's tile instead of the page start.
+  const back = tileFolderPop.contains(document.activeElement)
+    && gridEl.querySelector(`.folder-tile[data-folder-id="${CSS.escape(tileFolderPopId || "")}"]`);
   tileFolderPop.classList.add("hidden");
   tileFolderBackdrop.classList.add("hidden");
+  if (back) {
+    back.tabIndex = -1;
+    back.focus({ preventScroll: true });
+  }
   tileFolderPopId = null;
   // Closing while a member is held (Escape) cancels the drag: the release takes nothing out.
   if (memberDrag) {
