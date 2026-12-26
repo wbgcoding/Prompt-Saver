@@ -58,7 +58,7 @@ export async function peekResolveCommit(p, copyFn, opts) {
     if (!p) return false;
   }
   const afterResolve = opts?.afterResolve;
-  const resolve = opts?.resolve ?? resolveVars;
+  const resolve = opts?.resolve ?? ((raw) => resolveVars(raw, { secret: !!p.secret }));
   const rotating = (p.variants || []).length > 0;
   if (rotating) {
     if (rotatingInFlight.has(p.id)) return false;
@@ -293,9 +293,10 @@ export function bindCopyFlow() {
   $("chain-btn").addEventListener("click", onChainClick);
   // A paste inside this window ends chain mode (unless latched); the clipboard
   // already holds the chain. A paste in another program is not seen here, so the
-  // chain simply stays until the chain button ends it.
+  // chain simply stays until the chain button ends it. A password pasted into a dialog is not
+  // a paste of the chain.
   document.addEventListener("keydown", (e) => {
-    if (chainMode && !chainLock && (e.ctrlKey || e.metaKey) && (e.key === "v" || e.key === "V")) setChainMode(false);
+    if (chainMode && !chainLock && (e.ctrlKey || e.metaKey) && (e.key === "v" || e.key === "V") && !e.target?.closest?.("#confirm-modal")) setChainMode(false);
   });
   // Arrow keys move a focus ring across grid tiles; Enter/Space copies.
   const NAV = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };

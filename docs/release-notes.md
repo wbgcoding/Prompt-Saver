@@ -78,6 +78,7 @@
 - **Video editor**: arrow keys and Delete leave the video alone while a color palette is open, hidden overlays cannot be grabbed in the original view, and the waveform, blur preview and timeline zoom stay in step with the recording.
 - **Exporting several recordings**: an export that has started finishes even when you open the next one.
 - **Confidential prompts**: pictures and captions in the grid, the library, floating buttons and floating folders are hidden as soon as the vault locks again.
+- **Confidential prompts**: values typed into their placeholders are no longer remembered, and a chain that holds one asks for the vault password again before it is copied after the vault has locked.
 - **Floating buttons and folders**: captions keep their size after a restart and stay readable above a picture, the menu of a small folder stays inside its window, Escape cancels dragging something out, and a copy that fails says why.
 - **Prompt editor**: a new tile picture is saved even when you save at once, a late clipboard text no longer replaces an editor you opened meanwhile, and a recovered draft stays until you restore or discard it.
 - **Comparing prompts** shows when each was edited, compares with what the editor holds at that moment, and takes an attached file along.

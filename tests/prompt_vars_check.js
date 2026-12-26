@@ -321,6 +321,37 @@ async function main() {
   check("resolve without tokens returns a copy", (await api.resolveVarsList(same)) === same, false);
   check("resolve of nothing", await api.resolveVarsList([]), []);
   check("resolve reserved names fill themselves in", /^\d{4}-\d{10}$/.test((await api.resolveVarsList(["{?@year}-{?@epoch}"]))[0]), true);
+  // A confidential prompt neither offers nor fills nor stores a remembered value.
+  const realInvoke = sb.invoke;
+  let shown = null;
+  sb.document = { documentElement: { getAttribute: () => "" } };
+  sb.invoke = (cmd, args) => {
+    if (cmd === "open_var_window") {
+      shown = JSON.parse(args.payload);
+      const values = shown.rows.map((r, i) => ["Ann", "b"][i] ?? r.value);
+      setImmediate(() => vm.runInContext(`varsWindowPending(${JSON.stringify(JSON.stringify({ values, remember: [true, false] }))})`, sb));
+    }
+    return realInvoke(cmd, args);
+  };
+  flags({ varDefaults: true, choiceRemember: true });
+  const stored = '{"name":"Old","pick":"b"}';
+  sb.settings = { state: { varDefaults: stored } };
+  calls.length = 0;
+  check("confidential: the typed values fill the text", await api.resolveVars("{?name} {?pick|a,b}", { secret: true }), "Ann b");
+  check("confidential: no remember switch is offered", shown.askRemember, false);
+  check("confidential: nothing is filled in from the remembered values", shown.rows.map((r) => [r.value, r.remember]), [["", false], ["a", false]]);
+  check("confidential: nothing is written", calls.filter((c) => c[0] === "set_state").length, 0);
+  check("confidential: the stored values stay as they were", sb.settings.state.varDefaults, stored);
+  await api.resolveVarsList(["{?name=me} {?pick=b|a,b}"], { secret: true });
+  check("confidential: the placeholder's own default fills in", shown.rows.map((r) => r.value), ["me", "b"]);
+  calls.length = 0;
+  await api.resolveVars("{?name} {?pick|a,b}");
+  check("ordinary: the remember switch is offered", shown.askRemember, true);
+  check("ordinary: the remembered values fill in", shown.rows.map((r) => r.value), ["Old", "b"]);
+  check("ordinary: the typed values are written", sb.settings.state.varDefaults, '{"name":"Ann","pick":"b"}');
+  sb.invoke = realInvoke;
+  flags({});
+
   let asked = null;
   vm.runInContext("promptVarsWindow = async (tokens) => { askedTokens.push(tokens); return askedAnswer.v; };", Object.assign(sb, { askedTokens: [], askedAnswer: { v: { name: "Bob" } } }));
   check("resolve asks for the user variables and fills them", await api.resolveVarsList(["Hi {?name}"]), ["Hi Bob"]);

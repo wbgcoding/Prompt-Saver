@@ -12,7 +12,14 @@ const src = require(path.join(__dirname, "..", "ui_sources.js")).mainWindowSourc
 function extractBlock(marker) {
   const start = src.indexOf(marker);
   if (start === -1) throw new Error(`could not find in the main window source (text changed?): ${marker}`);
-  const braceStart = src.indexOf("{", start);
+  // The body's brace is the one after the signature: a default argument has braces of its own.
+  const paren = src.indexOf("(", start);
+  let open = 0, close = paren;
+  for (; close < src.length; close++) {
+    if (src[close] === "(") open++;
+    else if (src[close] === ")" && --open === 0) break;
+  }
+  const braceStart = src.indexOf("{", close);
   let depth = 0;
   for (let i = braceStart; i < src.length; i++) {
     if (src[i] === "{") depth++;

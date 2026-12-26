@@ -37,7 +37,7 @@ const deferred = () => { let resolve, reject; const promise = new Promise((a, b)
 // chain.js pushChainClipboard: only the newest push counts.
 later(async () => {
   const src = read("chain.js");
-  const from = src.includes("let chainPushSeq") ? src.indexOf("let chainPushSeq") : src.indexOf("export function pushChainClipboard");
+  const from = src.includes("let chainPushSeq") ? src.indexOf("let chainPushSeq") : src.indexOf("export async function pushChainClipboard");
   const code = src.slice(from, src.indexOf("// Reflect one tile"));
   const viaCopy = (cmd, args) => {
     if (cmd !== "copy_text") { commits.push(args.id); return Promise.resolve(); }

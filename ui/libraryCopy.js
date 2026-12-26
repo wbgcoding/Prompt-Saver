@@ -61,7 +61,7 @@ export async function copyResolved(p, out = null) {
     // front so later pastes of the session deliver filled text. The backend moves the pointer
     // itself here, so no commit follows.
     if (p.rotate_auto && flag("rotatingPrompts") && flag("rotateAuto") && anyEntryHasVars(p)) {
-      const resolved = await resolveVarsList([p.text, ...p.variants]);
+      const resolved = await resolveVarsList([p.text, ...p.variants], { secret: !!p.secret });
       if (!resolved) return false;
       if (await invoke("rotation_arm_session", { id: p.id, resolved }).catch(() => false)) {
         recordToolUsage("rotation_advance");
@@ -75,11 +75,11 @@ export async function copyResolved(p, out = null) {
     const armId = p.rotate_auto && !anyEntryHasVars(p) ? p.id : undefined;
     return peekResolveCommit(p, (text) => copyText(text, { id: armId }), {
       vaultChecked: true,
-      resolve: (raw) => (varTokens(p, raw).length ? resolveVars(raw) : raw),
+      resolve: (raw) => (varTokens(p, raw).length ? resolveVars(raw, { secret: !!p.secret }) : raw),
     });
   }
   if (varTokens(p).length) {
-    const text = await resolveVars(p.text);
+    const text = await resolveVars(p.text, { secret: !!p.secret });
     if (text === null) return false;
     return copyText(text);
   }

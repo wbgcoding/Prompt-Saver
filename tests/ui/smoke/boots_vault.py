@@ -447,3 +447,78 @@ window.__COMPOSER_DRAFT_FIXTURE__ = "Kept composer text\\nsecond line";
 })();
 </script>
 """
+
+
+# A chain with a confidential step after the vault has locked again: any change to the chain asks
+# for the password before the block is written; declined, the clipboard stays as it is.
+CHAIN_LOCK_PROBE = """
+<script>
+(async () => {
+  const errs = [];
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  const beat = setInterval(() => {
+    document.documentElement.style.setProperty('--secret-tick', String(Date.now()));
+    document.body.getBoundingClientRect();
+  }, 40);
+  const visible = (el) => !!el && !el.classList.contains('hidden');
+  const clickTile = (id) => {
+    const el = document.querySelector('.tile[data-id=\\"' + id + '\\"]');
+    const r = el.getBoundingClientRect();
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, clientX: x, clientY: y }));
+    window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, clientX: x, clientY: y }));
+  };
+  const writes = () => (window.__SMOKE_ARGS__ || []).filter(([cmd]) => cmd === 'copy_text').map(([, a]) => a);
+  const rows = () => [...document.querySelectorAll('#chain-overview .chain-ov-row')];
+  const moveFirst = () => rows()[0].dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'ArrowRight', altKey: true, bubbles: true, cancelable: true }));
+  try {
+    const cm = document.getElementById('confirm-modal');
+    const asks = async () => { for (let i = 0; i < 40; i++) { if (visible(cm)) return true; await sleep(50); } return false; };
+    const answer = async (pw) => {
+      if (pw === null) document.getElementById('confirm-cancel').click();
+      else { document.getElementById('confirm-input').value = pw; document.getElementById('confirm-ok').click(); }
+      await sleep(500);
+    };
+    for (let i = 0; i < 80 && !visible(cm); i++) await sleep(100);
+    if (visible(cm)) await answer(null);
+
+    document.getElementById('chain-btn').click();
+    await sleep(200);
+    clickTile('p0');
+    await sleep(500);
+    if (visible(cm)) errs.push('a chain without a confidential step asked for the password');
+    clickTile('psecret');
+    if (!await asks()) errs.push('picking a locked confidential step asked nothing');
+    await answer('right');
+    if (rows().length !== 2) errs.push('the chain does not hold both steps: ' + rows().length);
+    if (writes().length !== 2 || writes()[1].secret !== true) errs.push('the block with a confidential step was not copied as secret: ' + JSON.stringify(writes()));
+
+    await sleep(3500); // the stub locks the vault again
+    const before = writes().length;
+    moveFirst();
+    if (!await asks()) errs.push('moving a step after the lock asked nothing');
+    if (writes().length !== before) errs.push('the block was written while the vault is locked');
+    // Pasting the password is not a paste of the chain.
+    document.getElementById('confirm-input').dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'v', ctrlKey: true, bubbles: true }));
+    if (!document.getElementById('chain-btn').classList.contains('active')) errs.push('pasting into the password field ended the chain');
+    await answer(null);
+    if (rows().length !== 2) errs.push('declining the password dropped a step: ' + rows().length);
+    if (writes().length !== before) errs.push('declining the password still wrote the block');
+
+    moveFirst();
+    if (!await asks()) errs.push('the next change after a declined question asked nothing');
+    await answer('right');
+    const fresh = writes().slice(before);
+    if (fresh.length !== 1 || fresh[0].secret !== true
+        || fresh[0].text !== 'Example prompt body number 1.\\n\\nREAL_TEXT_MARKER') {
+      errs.push('after the password the block was not written once in the new order: ' + JSON.stringify(fresh));
+    }
+  } catch (e) { errs.push('probe error: ' + (e && e.stack || e)); }
+  clearInterval(beat);
+  const pre = document.createElement('pre'); pre.id = 'SMOKE'; pre.textContent = JSON.stringify(errs);
+  document.body.appendChild(pre);
+})();
+</script>
+"""
