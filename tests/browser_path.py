@@ -56,8 +56,13 @@ def find_browser():
     return None
 
 
+def is_shell(browser):
+    """A headless shell, whose --window-size is the page's viewport: it has no window frame."""
+    return "headless" in os.path.basename(browser).lower()
+
+
 def headless_args(browser):
-    if "headless" in os.path.basename(browser).lower():
+    if is_shell(browser):
         return ["--headless"]
     # edge-ok: a full browser is only started when no headless shell is installed
     return ["--headless=new"]

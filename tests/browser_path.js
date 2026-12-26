@@ -50,10 +50,13 @@ function findBrowser() {
   return installed || null;
 }
 
+// A headless shell, whose --window-size is the page's viewport: it has no window frame.
+const isShell = (browser) => path.basename(browser).toLowerCase().includes("headless");
+
 function headlessArgs(browser) {
-  if (path.basename(browser).toLowerCase().includes("headless")) return ["--headless"];
+  if (isShell(browser)) return ["--headless"];
   // edge-ok: a full browser is only started when no headless shell is installed
   return ["--headless=new"];
 }
 
-module.exports = { findBrowser, headlessArgs };
+module.exports = { findBrowser, headlessArgs, isShell };

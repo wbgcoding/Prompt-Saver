@@ -10,7 +10,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[3]
 HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "tests"))
-from browser_path import headless_args  # noqa: E402
+from browser_path import headless_args, is_shell  # noqa: E402
 # A dynamic import that was not preloaded never resolves under --virtual-time-budget,
 # and the language passes switch the UI language at run time, so every language file
 # is preloaded in the staged main page.
@@ -134,6 +134,19 @@ def unescape(s):
 # burns the rest of its budget in well under a second, so the slack costs no real time.
 BUDGET_SCALE = 3
 
+# The window sizes in these suites include the frame a full browser's headless mode takes out of
+# --window-size. A headless shell has no frame, so it is taken off here and every page keeps the
+# viewport the sizes were written for. Smaller windows are pills and pop-ups, passed as they are.
+FRAME_W, FRAME_H = 16, 95
+FRAMED_MIN_W, FRAMED_MIN_H = 500, 400
+
+
+def viewport_window(browser, window_size):
+    w, h = (int(n) for n in window_size.split(","))
+    if not is_shell(browser) or w < FRAMED_MIN_W or h < FRAMED_MIN_H:
+        return window_size
+    return f"{w - FRAME_W},{h - FRAME_H}"
+
 
 def run_chrome(browser, profile, window_size, budget_ms, uri, timeout, done_marker="<html", motion=False):
     budget_ms *= BUDGET_SCALE
@@ -142,7 +155,7 @@ def run_chrome(browser, profile, window_size, budget_ms, uri, timeout, done_mark
         return subprocess.run(
             [browser, *headless_args(browser), "--disable-gpu", "--no-first-run",
              f"--user-data-dir={prof}", "--allow-file-access-from-files",
-             f"--window-size={window_size}", f"--virtual-time-budget={budget_ms}",
+             f"--window-size={viewport_window(browser, window_size)}", f"--virtual-time-budget={budget_ms}",
              # Transitions stand still under virtual time, so the pages run with reduced motion and
              # show every end state at once. "motion" is for a page that checks an animation itself.
              *([] if motion else ["--force-prefers-reduced-motion"]), "--dump-dom", uri],
