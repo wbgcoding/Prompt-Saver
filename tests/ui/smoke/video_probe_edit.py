@@ -140,7 +140,17 @@ VIDEO_PROBE_EDIT = """\
           v.removeAttribute('src');
           videoOrig473.replaceWith(v);
           v.src = 'pan_probe.webm';
-          for (let i = 0; i < 400 && !v.videoWidth; i++) await sleep(50);
+          // Virtual time runs through sleeps at once while the decoder needs real time. A load holds
+          // the virtual clock, so each round reads the clip again and gives the decoder a moment.
+          for (let i = 0; i < 400 && !v.videoWidth; i++) {
+            await new Promise((done) => {
+              const clip = new XMLHttpRequest(); // fetch() refuses file addresses
+              clip.onloadend = done;
+              clip.open('GET', 'pan_probe.webm?' + i);
+              clip.send();
+            });
+            await sleep(50);
+          }
         }
         if (readPct473() <= 100 || !v || !v.videoWidth) {
           errs.push('473: the pan check could not run (zoom ' + readPct473() + '%, decoded picture width ' + (v ? v.videoWidth : 'no video element') + ')');
