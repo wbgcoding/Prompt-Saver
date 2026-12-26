@@ -1816,6 +1816,8 @@ export default {
     cameraRecording: "Bezig met opnemen…",
     camChunkWriteFailed: "Een deel van de opname kon niet worden opgeslagen. Het ruwe bestand is bewaard: {path}",
     camTakeKept: "De opname is opgeslagen, maar de editor kon hem niet openen. Het bestand staat hier: {path}",
+    camCameraLost: "De camera is losgekoppeld. De opname is gestopt en tot dat moment opgeslagen.",
+    camRecStopped: "De opname is onverwacht gestopt. Alles tot dat moment is opgeslagen.",
     recBarSystemAudioOff: "Systeemgeluid wordt niet opgenomen",
     recBarMuteSystemAudio: "Systeemgeluid dempen",
     recBarUnmuteSystemAudio: "Dempen van systeemgeluid opheffen",

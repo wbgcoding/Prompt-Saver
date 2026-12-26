@@ -1816,6 +1816,8 @@ export default {
     cameraRecording: "正在录制…",
     camChunkWriteFailed: "录制的一部分无法保存。原始文件已保留：{path}",
     camTakeKept: "录制已保存，但编辑器无法打开它。文件位于：{path}",
+    camCameraLost: "摄像头已断开连接。录制已停止，此前的内容已保存。",
+    camRecStopped: "录制意外停止。此前的内容已全部保存。",
     recBarSystemAudioOff: "未录制系统声音",
     recBarMuteSystemAudio: "将系统声音静音",
     recBarUnmuteSystemAudio: "取消系统声音静音",

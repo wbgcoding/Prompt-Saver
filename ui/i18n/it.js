@@ -1816,6 +1816,8 @@ export default {
     cameraRecording: "Registrazione in corso…",
     camChunkWriteFailed: "Non è stato possibile salvare una parte della registrazione. Il file grezzo è stato conservato: {path}",
     camTakeKept: "La registrazione è stata salvata, ma l'editor non ha potuto aprirla. Il file si trova qui: {path}",
+    camCameraLost: "La fotocamera è stata scollegata. La registrazione è stata interrotta e salvata fino a quel momento.",
+    camRecStopped: "La registrazione si è interrotta in modo imprevisto. Tutto è stato salvato fino a quel momento.",
     recBarSystemAudioOff: "L'audio di sistema non viene registrato",
     recBarMuteSystemAudio: "Disattiva l'audio di sistema",
     recBarUnmuteSystemAudio: "Attiva l'audio di sistema",

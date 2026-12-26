@@ -1816,6 +1816,8 @@ export default {
     cameraRecording: "Se înregistrează…",
     camChunkWriteFailed: "O parte a înregistrării nu a putut fi salvată. Fișierul brut a fost păstrat: {path}",
     camTakeKept: "Înregistrarea a fost salvată, dar editorul nu a putut-o deschide. Fișierul se află aici: {path}",
+    camCameraLost: "Camera a fost deconectată. Înregistrarea a fost oprită și salvată până în acel moment.",
+    camRecStopped: "Înregistrarea s-a oprit pe neașteptate. Totul până în acel moment a fost salvat.",
     recBarSystemAudioOff: "Sunetul sistemului nu este înregistrat",
     recBarMuteSystemAudio: "Dezactivează sunetul sistemului",
     recBarUnmuteSystemAudio: "Activează sunetul sistemului",

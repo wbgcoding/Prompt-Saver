@@ -26,6 +26,8 @@ const preview = document.getElementById("cam-preview");
 const noDeviceEl = document.getElementById("cam-no-device");
 const micNoteEl = document.getElementById("cam-mic-note");
 let noDeviceKey = "cameraNoDevice";
+// Which reason the microphone note gives, so a language switch redraws the same one.
+let micNoteKey = "cameraMicFailed";
 const recBadge = document.getElementById("cam-rec-badge");
 const recTimeEl = document.getElementById("cam-rec-time");
 const statusDot = document.getElementById("cam-status-dot");
@@ -277,7 +279,8 @@ async function refreshPreview() {
     stream = newStream;
     preview.srcObject = stream;
     noDeviceEl.classList.add("hidden");
-    micNoteEl.textContent = t("cameraMicFailed");
+    micNoteKey = "cameraMicFailed";
+    micNoteEl.textContent = t(micNoteKey);
     micNoteEl.classList.toggle("hidden", !micFailed);
     startBtn.disabled = false;
     shareCameraDevices();
@@ -337,6 +340,25 @@ let appendFailed = false;
 // (see ondataavailable): onstop awaits it, never issues a second one.
 let abandonCall = null;
 
+// Why the current take ended without the user asking (camera gone, recorder failed); said
+// once the take is saved.
+let lostNote = "";
+
+// A device that goes away ends its track and the recorder says nothing: a lost camera would
+// leave a frozen take, a lost microphone a silent one.
+function onTrackLost(kind) {
+  // A recorder that stopped by itself is no longer recording when this arrives.
+  if (!recPath && !finishing) return;
+  if (kind === "video") {
+    lostNote = t("camCameraLost");
+    stopRecording();
+  } else {
+    micNoteKey = "recBarMicLost";
+    micNoteEl.textContent = t(micNoteKey);
+    micNoteEl.classList.remove("hidden");
+  }
+}
+
 // The way back from a start that reserved the take in the backend (file + session) and then
 // failed in the recorder: releases the reservation through the discard command and returns
 // the window to idle.
@@ -393,6 +415,7 @@ async function startRecording() {
   appendFailed = false;
   abandonCall = null;
   recScreenElapsedValue = null;
+  lostNote = "";
   try {
     recorder = new MediaRecorder(stream, { mimeType });
   } catch (err) {
@@ -400,6 +423,11 @@ async function startRecording() {
     await showCameraError(err);
     return;
   }
+  for (const track of stream.getTracks()) track.onended = () => onTrackLost(track.kind);
+  recorder.onerror = () => {
+    lostNote = lostNote || t("camRecStopped");
+    stopRecording();
+  };
   recorder.ondataavailable = (e) => {
     if (!e.data || e.data.size === 0 || !recPath) return;
     const path = recPath;
@@ -521,12 +549,13 @@ async function startRecording() {
       // A failed finish leaves the raw file in place, still playable.
       finishError = err;
     }
-    idleControls(!!(finishError || keptNotice));
+    const notice = [lostNote, keptNotice].filter(Boolean).join(" ");
+    idleControls(!!(finishError || notice));
     refreshPreview();
     if (finishError) await showCameraError(finishError);
-    else if (keptNotice) {
-      statusText.textContent = keptNotice;
-      statusText.title = keptNotice;
+    else if (notice) {
+      statusText.textContent = notice;
+      statusText.title = notice;
     }
     // A slow hand-off left "opening the editor" in the strip; the editor has answered now.
     else setStatus("idle");
@@ -612,6 +641,13 @@ folderBtn.addEventListener("click", async () => {
     }
     showFolder(dir);
   }
+});
+// The folder can be changed in the settings while this window is open. Only the label follows:
+// a running take keeps its devices and format.
+listen("settings-changed", () => {
+  Promise.all([invoke("get_settings"), invoke("default_recording_dir").catch(() => "")])
+    .then(([s, defaultDir]) => showFolder(s.ui_texts?.recordingDir || defaultDir || ""))
+    .catch(() => {});
 });
 closeBtn.addEventListener("click", async () => {
   // A running take is stopped and kept, like Escape; a second press closes the window.
@@ -764,7 +800,7 @@ function applyTexts() {
   const silent = audioSelect.options[0];
   if (silent && silent.value === "") silent.textContent = t("cameraAudioNone");
   if (!noDeviceEl.classList.contains("hidden")) noDeviceEl.textContent = t(noDeviceKey);
-  micNoteEl.textContent = t("cameraMicFailed");
+  micNoteEl.textContent = t(micNoteKey);
   fitWindowHeight();
 }
 listen("language-changed", () => {

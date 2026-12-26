@@ -1816,6 +1816,8 @@ export default {
     cameraRecording: "Nagrywanie…",
     camChunkWriteFailed: "Nie udało się zapisać części nagrania. Surowy plik został zachowany: {path}",
     camTakeKept: "Nagranie zostało zapisane, ale edytor nie mógł go otworzyć. Plik znajduje się tutaj: {path}",
+    camCameraLost: "Kamera została odłączona. Nagrywanie zatrzymano i zapisano materiał do tego momentu.",
+    camRecStopped: "Nagrywanie zostało nieoczekiwanie przerwane. Wszystko do tego momentu zostało zapisane.",
     recBarSystemAudioOff: "Dźwięk systemowy nie jest nagrywany",
     recBarMuteSystemAudio: "Wycisz dźwięk systemowy",
     recBarUnmuteSystemAudio: "Wyłącz wyciszenie dźwięku systemowego",

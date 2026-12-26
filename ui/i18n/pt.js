@@ -1816,6 +1816,8 @@ export default {
     cameraRecording: "Gravando…",
     camChunkWriteFailed: "Não foi possível salvar uma parte da gravação. O arquivo bruto foi mantido: {path}",
     camTakeKept: "A gravação foi salva, mas o editor não conseguiu abri-la. O arquivo está aqui: {path}",
+    camCameraLost: "A câmera foi desconectada. A gravação foi interrompida e salva até esse ponto.",
+    camRecStopped: "A gravação parou inesperadamente. Tudo até esse ponto foi salvo.",
     recBarSystemAudioOff: "O áudio do sistema não está sendo gravado",
     recBarMuteSystemAudio: "Silenciar áudio do sistema",
     recBarUnmuteSystemAudio: "Reativar o áudio do sistema",

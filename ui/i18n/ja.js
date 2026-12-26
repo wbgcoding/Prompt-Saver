@@ -1816,6 +1816,8 @@ export default {
     cameraRecording: "録画中…",
     camChunkWriteFailed: "録画の一部を保存できませんでした。元のファイルは残してあります：{path}",
     camTakeKept: "録画は保存されましたが、エディターで開けませんでした。ファイルの場所：{path}",
+    camCameraLost: "カメラが切断されました。録画を停止し、そこまでの内容を保存しました。",
+    camRecStopped: "録画が予期せず停止しました。そこまでの内容はすべて保存されました。",
     recBarSystemAudioOff: "システム音声は録音していません",
     recBarMuteSystemAudio: "システム音声をミュート",
     recBarUnmuteSystemAudio: "システム音声のミュートを解除",

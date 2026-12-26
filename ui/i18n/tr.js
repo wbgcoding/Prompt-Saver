@@ -1816,6 +1816,8 @@ export default {
     cameraRecording: "Kayıt yapılıyor…",
     camChunkWriteFailed: "Kaydın bir bölümü kaydedilemedi. Ham dosya korundu: {path}",
     camTakeKept: "Kayıt kaydedildi ancak düzenleyici onu açamadı. Dosya burada: {path}",
+    camCameraLost: "Kamera bağlantısı kesildi. Kayıt durduruldu ve o ana kadarki bölüm kaydedildi.",
+    camRecStopped: "Kayıt beklenmedik şekilde durdu. O ana kadarki her şey kaydedildi.",
     recBarSystemAudioOff: "Sistem sesi kaydedilmiyor",
     recBarMuteSystemAudio: "Sistem sesini kapat",
     recBarUnmuteSystemAudio: "Sistem sesini aç",

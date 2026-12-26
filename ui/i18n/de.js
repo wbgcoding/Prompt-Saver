@@ -1823,6 +1823,8 @@ export default {
     cameraRecording: "Aufnahme läuft…",
     camChunkWriteFailed: "Ein Teil der Aufnahme konnte nicht gespeichert werden. Die Rohdatei bleibt erhalten: {path}",
     camTakeKept: "Die Aufnahme wurde gespeichert, aber der Editor konnte sie nicht übernehmen. Die Datei liegt hier: {path}",
+    camCameraLost: "Die Kamera wurde getrennt. Die Aufnahme wurde beendet und bis dahin gespeichert.",
+    camRecStopped: "Die Aufnahme wurde unerwartet beendet. Alles bis dahin wurde gespeichert.",
     recBarSystemAudioOff: "Systemton wird nicht aufgenommen",
     recBarMuteSystemAudio: "Systemton stummschalten",
     recBarUnmuteSystemAudio: "Stummschaltung des Systemtons aufheben",

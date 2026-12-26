@@ -1816,6 +1816,8 @@ export default {
     cameraRecording: "Grabando…",
     camChunkWriteFailed: "No se pudo guardar una parte de la grabación. Se conservó el archivo original: {path}",
     camTakeKept: "La grabación se guardó, pero el editor no pudo abrirla. El archivo está aquí: {path}",
+    camCameraLost: "Se desconectó la cámara. La grabación se detuvo y se guardó hasta ese momento.",
+    camRecStopped: "La grabación se detuvo de forma inesperada. Se guardó todo hasta ese momento.",
     recBarSystemAudioOff: "No se está grabando el audio del sistema",
     recBarMuteSystemAudio: "Silenciar el audio del sistema",
     recBarUnmuteSystemAudio: "Activar el audio del sistema",

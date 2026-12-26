@@ -1819,6 +1819,8 @@ export default {
     cameraRecording: "Enregistrement…",
     camChunkWriteFailed: "Une partie de l'enregistrement n'a pas pu être enregistrée. Le fichier brut a été conservé : {path}",
     camTakeKept: "L'enregistrement a été enregistré, mais l'éditeur n'a pas pu le reprendre. Le fichier se trouve ici : {path}",
+    camCameraLost: "La caméra a été déconnectée. L'enregistrement a été arrêté et enregistré jusqu'à ce moment.",
+    camRecStopped: "L'enregistrement s'est arrêté de façon inattendue. Tout a été enregistré jusqu'à ce moment.",
     recBarSystemAudioOff: "L'audio du système n'est pas enregistré",
     recBarMuteSystemAudio: "Couper l'audio du système",
     recBarUnmuteSystemAudio: "Réactiver l'audio du système",

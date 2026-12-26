@@ -1823,6 +1823,8 @@ export default {
     cameraRecording: "Recording…",
     camChunkWriteFailed: "Part of the recording could not be saved. The raw file was kept: {path}",
     camTakeKept: "The recording was saved, but the editor could not take it over. The file is here: {path}",
+    camCameraLost: "The camera was disconnected. The recording was stopped and saved up to that point.",
+    camRecStopped: "The recording stopped unexpectedly. Everything up to that point was saved.",
     recBarSystemAudioOff: "System audio is not being recorded",
     recBarMuteSystemAudio: "Mute system audio",
     recBarUnmuteSystemAudio: "Unmute system audio",

@@ -74,7 +74,7 @@ async function main() {
     core: {
       invoke: async (cmd) => {
         if (cmd === "get_settings") return JSON.parse(JSON.stringify(settings));
-        if (cmd === "default_recording_dir") return "C:/rec";
+        if (cmd === "default_recording_dir") return "D:/default";
         return null;
       },
     },
@@ -112,6 +112,17 @@ async function main() {
   expect("after the switch (de): silent option", els["cam-audio-select"].options[0] && els["cam-audio-select"].options[0].textContent, I18N.de.cameraAudioNone);
   expect("after the switch (de): idle status notice kept", els["cam-status-text"].textContent, "take kept at C:/rec/x.webm");
   expect("after the switch (de): no-device text", els["cam-no-device"].textContent, I18N.de.cameraNoDevice);
+
+  // A recording folder chosen elsewhere reaches the open window; the microphone pick stays.
+  expect("start: default folder", els["cam-folder-path"].textContent, "D:/default");
+  els["cam-audio-select"].value = "mic-2";
+  settings.ui_texts.recordingDir = "E:/takes";
+  expect("settings-changed listener registered", typeof listeners["settings-changed"], "function");
+  if (listeners["settings-changed"]) listeners["settings-changed"]();
+  await tick();
+  expect("after settings-changed: folder", els["cam-folder-path"].textContent, "E:/takes");
+  expect("after settings-changed: tooltip", els["cam-folder-path"].title, "E:/takes");
+  expect("after settings-changed: microphone kept", els["cam-audio-select"].value, "mic-2");
 
   finished();
   if (problems.length) {

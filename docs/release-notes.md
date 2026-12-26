@@ -28,6 +28,7 @@
 - **Confidential prompts** stay out of the Windows clipboard history and cloud clipboard also when copied with filled placeholders, from a rotation or as part of a chain.
 - **Confidential prompts**: the compare view asks before it writes confidential text into an ordinary prompt, and the export says that only this vault can read encrypted prompts again.
 - **Editor**: clearing the text of a saved prompt no longer stores an empty prompt; the editor stays open and points at the field.
+- **Camera recording**: a camera or microphone that is disconnected during a take is reported, and what was recorded up to then is saved. A recording folder changed in the settings shows in the open camera window.
 - **Library**: saving a prompt in the editor keeps your place in the list instead of jumping back to the top.
 - **"From the start"**: closing the editor right after pressing it no longer shows an error.
 - **Command line**: `settings set` refuses settings it cannot change instead of reporting success, and `export --ids` says so when a named prompt is confidential.
