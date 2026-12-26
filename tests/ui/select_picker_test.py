@@ -103,6 +103,8 @@ INDEX_PROBE = """
 (async () => {""" + COMMON + """
   try {
     await until(() => document.getElementById('gear') && document.getElementById('library-btn'));
+    // The app binds its buttons and dropdowns only after it has read its settings; the grid follows.
+    await until(() => document.querySelector('#grid .tile'));
     await sleep(400);
     audit('boot');
     // Settings and the expert menu: every tab builds its own dropdown rows.
