@@ -391,7 +391,7 @@ export const EXPERT_SELECTS = {
   // No feature gate: trash is not optional, delete always goes through it.
   trashRetentionDays: { label: "valTrashRetentionDays", options: [0, 7, 30, 90, 365], def: 30, unit: "d", zeroLabel: "retentionForever" },
   // How long a kept recording may age before an unreferenced one is swept like undecided or
-  // broken files. 0 (default) means forever. A referenced recording never qualifies.
+  // broken files. 0 means forever; the default is 90 days. A referenced recording never qualifies.
   recordingRetentionDays: { label: "valRecordingRetentionDays", options: [0, 7, 30, 90, 365], def: 90, unit: "d", zeroLabel: "retentionForever", gate: "screenRecord" },
 };
 

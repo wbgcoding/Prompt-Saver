@@ -688,14 +688,35 @@ pub(crate) fn set_dir(app: AppHandle, state: State<Db>, win: tauri::Window, kind
 // the multi-instance guard would take it for a real library).
 pub(crate) const RESET_KEEPS_FLAGS: [&str; 1] = ["demoMode"];
 
+// Numeric settings where 0 means "keep forever": a reset keeps whichever side keeps longer.
+const RESET_KEEPS_LONGER: [&str; 5] =
+    ["historyDays", "recordingRetentionDays", "trashRetentionDays", "editStateKeepDays", "recDiscardKeepH"];
+// Count limits that trim what is stored: a reset keeps them when they keep more than the default.
+const RESET_KEEPS_LARGER: [&str; 9] = [
+    "historyMax", "historyPerPrompt", "backupKeep", "backupDaily", "backupWeekly", "backupMonthly",
+    "backupYearly", "clipInboxMax", "pickHistoryN",
+];
+// Switches that, at this position, delete less than their default does.
+const RESET_KEEPS_DECISIONS: [(&str, bool); 2] = [("backupGfs", true), ("cleanupFiles", false)];
+// Text entries that are no preference: collected data, and the folders where data lies.
+const RESET_KEEPS_TEXTS: [&str; 7] = [
+    BACKUP_PW_KEY, "varCounter", "archiveTag", crate::whisper_custom::SETTING,
+    "backupDir", "syncDir", crate::whisper_move::DIR_KEY,
+];
+
 // Clears the expert flags, values and texts. What a full reset keeps stays: the retention
-// windows that keep longer than the default, the backup password and the vault's salt and
-// verifier (the confidential prompts are sealed with it).
+// windows and count limits that keep more than the default, the data entries, the backup
+// password and the vault's salt and verifier (the confidential prompts are sealed with it).
 pub(crate) fn reset_expert_settings(settings: &mut Settings) {
     let fresh = settings_after_reset(settings);
     // The demo marker stays, so the one write never leaves a demo store without it. The remembered
     // app state (tour seen, panels left open, pins) is not in these maps and is not touched.
     settings.ui_flags.retain(|k, _| RESET_KEEPS_FLAGS.contains(&k.as_str()));
+    for (k, keeps) in RESET_KEEPS_DECISIONS {
+        if fresh.ui_flags.get(k) == Some(&keeps) {
+            settings.ui_flags.insert(k.to_string(), keeps);
+        }
+    }
     settings.ui_values = fresh.ui_values;
     settings.ui_texts = fresh.ui_texts;
 }
@@ -732,38 +753,64 @@ pub(crate) fn reset_expert(app: AppHandle, state: State<Db>) {
     }
 }
 
-// The settings a reset leaves behind: every default, plus the values that are keys rather
-// than preferences. The backup password (dropping it would make every protected backup
-// unreadable) and the vault's
-// salt and verifier (what the confidential prompts the reset keeps are sealed with).
+// The settings a reset leaves behind: every default, plus what is no preference. That is
+// user data and bookkeeping, the folders where data lies, the backup password (dropping it
+// would make every protected backup unreadable), the vault's salt and verifier (what the
+// confidential prompts are sealed with) and the limits that keep more than the default.
 pub(crate) fn settings_after_reset(old: &Settings) -> Settings {
     let mut fresh = Settings::default();
     fresh.migrate();
-    // A reset must never start deleting what the old settings kept: each retention
-    // window stays at whichever of the old value and the default keeps longer.
-    for k in ["historyDays", "recordingRetentionDays", "trashRetentionDays"] {
-        let def = ui_default(k);
+    // A reset must never start deleting what the old settings kept: each retention window
+    // and count limit stays at whichever of the old value and the default keeps more.
+    for k in RESET_KEEPS_LONGER {
         let was = ui_value(old, k);
-        if was <= 0.0 || was > def {
+        if was <= 0.0 || was > ui_default(k) {
             fresh.ui_values.insert(k.to_string(), was.max(0.0));
         }
     }
-    if let Some(pw) = old.ui_texts.get(BACKUP_PW_KEY) {
-        fresh.ui_texts.insert(BACKUP_PW_KEY.to_string(), pw.clone());
+    for k in RESET_KEEPS_LARGER {
+        let was = ui_value(old, k);
+        if was > ui_default(k) {
+            fresh.ui_values.insert(k.to_string(), was);
+        }
+    }
+    for (k, keeps) in RESET_KEEPS_DECISIONS {
+        if old.ui_flags.get(k) == Some(&keeps) {
+            fresh.ui_flags.insert(k.to_string(), keeps);
+        }
     }
     carry_vault_keys(old, &mut fresh);
     // Factory settings dictate offline, like a fresh install.
     crate::whisper_cmds::seed_default_voice_engine(&mut fresh, &crate::whisper::system_profile());
-    // The snapshots and the speech models live where their folder points: a reset must not strand them.
-    for key in ["backupDir", crate::whisper_move::DIR_KEY] {
-        if let Some(dir) = old.ui_texts.get(key) {
-            fresh.ui_texts.insert(key.to_string(), dir.clone());
+    for (key, text) in &old.ui_texts {
+        // The takeover entries record which old data locations are already settled.
+        if RESET_KEEPS_TEXTS.contains(&key.as_str()) || key.starts_with(crate::data_cmds::TAKEOVER_DECISION_PREFIX) {
+            fresh.ui_texts.insert(key.clone(), text.clone());
         }
     }
     // What the app remembers about its own use is no setting: tour seen, pins and the rest survive.
     fresh.state.clone_from(&old.state);
-    // Not a preference: without it the next start lets an older file win over a newer edit.
+    fresh.usage.clone_from(&old.usage);
+    fresh.last_used.clone_from(&old.last_used);
+    fresh.rotate_pos.clone_from(&old.rotate_pos);
+    fresh.rotate_bag.clone_from(&old.rotate_bag);
+    fresh.dup_ignored.clone_from(&old.dup_ignored);
+    // The user's own colour schemes stay, the chosen theme resets.
+    fresh.custom_themes.clone_from(&old.custom_themes);
+    fresh.examples_seeded = old.examples_seeded;
+    fresh.example_prompt_ids.clone_from(&old.example_prompt_ids);
+    fresh.example_prompt_seeds.clone_from(&old.example_prompt_seeds);
+    // Without it, paths a foreign file named would count as trusted.
+    fresh.untrusted_paths.clone_from(&old.untrusted_paths);
+    fresh.data_version = old.data_version;
+    fresh.skipped_versions.clone_from(&old.skipped_versions);
+    fresh.last_seen_version.clone_from(&old.last_seen_version);
+    // Not preferences: without them the next sync lets an older file win over a newer edit
+    // or forgets what was deleted or restored.
     fresh.sync_agreed.clone_from(&old.sync_agreed);
+    fresh.sync_trash_marks.clone_from(&old.sync_trash_marks);
+    fresh.sync_tomb_seen.clone_from(&old.sync_tomb_seen);
+    fresh.sync_restore_owed = old.sync_restore_owed;
     fresh
 }
 
