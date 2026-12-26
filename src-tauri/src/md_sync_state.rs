@@ -376,3 +376,27 @@ pub(crate) fn sync_edit_unsaved(path: &Path, on_disk: &[u8], p: &Prompt, placeme
     }
     sync_changed_since_seen(path, on_disk)
 }
+
+// Records what file and library agreed on, as (id, file byte hash, render hash), and forgets
+// prompts that are gone. True when the settings changed and a save is owed.
+pub(crate) fn sync_note_agreed(store: &mut Store, agreed: Vec<(String, u64, u64)>) -> bool {
+    // A locked library lists nothing, so nothing could be told from it.
+    if store.prompts_locked {
+        return false;
+    }
+    let mut changed = false;
+    for (id, file, render) in agreed {
+        changed |= store.settings.sync_agreed.insert(id, (file, render)) != Some((file, render));
+    }
+    let live: std::collections::HashSet<&str> = store.prompts.iter().map(|p| p.id.as_str()).collect();
+    let before = store.settings.sync_agreed.len();
+    store.settings.sync_agreed.retain(|id, _| live.contains(id.as_str()));
+    changed || store.settings.sync_agreed.len() != before
+}
+
+// The file still holds what was last agreed and the prompt has changed since: an edit that never
+// reached the folder, which the old file must not replace.
+pub(crate) fn sync_library_ahead(settings: &Settings, p: &Prompt, file_hash: u64) -> bool {
+    file_hash != 0
+        && settings.sync_agreed.get(&p.id).is_some_and(|&(file, render)| file == file_hash && render != sync_render_hash(p, settings))
+}

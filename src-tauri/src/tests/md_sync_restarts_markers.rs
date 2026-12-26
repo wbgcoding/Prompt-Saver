@@ -570,3 +570,157 @@ fn multi_a_start_and_a_switch_on_copy_no_picture_data() {
     let src = include_str!("../md_sync_activate.rs");
     assert!(!src.contains("prompts.clone()") && !src.contains("trash.clone()"), "picture data is copied under the store lock");
 }
+
+// ---- a library that is ahead of its file ----
+
+// The shared folder cannot be reached: it is moved aside and a file sits where it was, so
+// nothing can be written there either.
+fn take_folder_away(dir: &Path) -> PathBuf {
+    let away = dir.with_extension("away");
+    std::fs::rename(dir, &away).unwrap();
+    std::fs::write(dir, "not a folder").unwrap();
+    away
+}
+
+fn bring_folder_back(dir: &Path, away: &Path) {
+    std::fs::remove_file(dir).unwrap();
+    std::fs::rename(away, dir).unwrap();
+}
+
+fn file_text(rig: &Rig, id: &str) -> String {
+    std::fs::read_to_string(leftover_of(rig, id)).unwrap()
+}
+
+// An edit that never reached the folder, then the app is closed: the text and notes on A.
+fn edit_that_never_reaches_the_folder() -> (Rig, String, PathBuf) {
+    let mut rig = Rig::new();
+    let id = rig.a.add("Shared", "start");
+    rig.settle();
+    let away = take_folder_away(&rig.dir);
+    rig.a.edit(&id, |p| {
+        p.text = "edited in the app".into();
+        p.notes = "a new note".into();
+    });
+    assert!(rig.a.flush(&rig.dir) > 0, "the folder is away, the write must fail");
+    rig.a.restart();
+    (rig, id, away)
+}
+
+fn assert_the_edit_won(rig: &Rig, id: &str) {
+    let kept = rig.a.get(id).unwrap();
+    assert_eq!(kept.text, "edited in the app", "the old file replaced the newer edit");
+    assert_eq!(kept.notes, "a new note", "the old file replaced the newer notes");
+    let file = file_text(rig, id);
+    assert!(file.contains("edited in the app") && file.contains("a new note"), "the edit never reached the folder:\n{file}");
+    assert_eq!(rig.b.get(id).unwrap().text, "edited in the app");
+    rig.assert_converged();
+}
+
+#[test]
+fn multi_an_edit_that_never_reached_the_folder_survives_the_next_start() {
+    let (rig, id, away) = edit_that_never_reaches_the_folder();
+    bring_folder_back(&rig.dir, &away);
+    rig.a.start(&rig.dir);
+    rig.settle();
+    assert_the_edit_won(&rig, &id);
+}
+
+#[test]
+fn multi_an_edit_survives_a_folder_that_is_back_only_after_the_start() {
+    let (rig, id, away) = edit_that_never_reaches_the_folder();
+    rig.a.start(&rig.dir);
+    bring_folder_back(&rig.dir, &away);
+    rig.settle();
+    assert_the_edit_won(&rig, &id);
+}
+
+// The app is gone right after the save, before the folder write ran.
+#[test]
+fn multi_a_crash_before_the_folder_write_keeps_the_moved_tile_and_the_edit() {
+    let mut rig = Rig::new();
+    let id = rig.a.add("Tile", "start");
+    let place = |s: &mut Settings, cell: [u32; 2]| {
+        let view = &mut s.views[0];
+        if !view.members.contains(&id) {
+            view.members.push(id.clone());
+        }
+        view.layouts.entry(grid_key(view.cols, view.rows)).or_default().insert(id.clone(), cell);
+    };
+    let cell_of = |inst: &SyncInst| {
+        let s = inst.lock();
+        let view = &s.settings.views[0];
+        view.layouts[&grid_key(view.cols, view.rows)][&id]
+    };
+    rig.a.settings(|s| place(s, [0, 0]));
+    rig.settle();
+    rig.a.settings(|s| place(s, [2, 1]));
+    rig.a.edit(&id, |p| p.text = "edited before the crash".into());
+    rig.a.restart();
+    rig.a.start(&rig.dir);
+    rig.settle();
+    assert_eq!(cell_of(&rig.a), [2, 1], "the next start moved the tile back");
+    assert_eq!(rig.a.get(&id).unwrap().text, "edited before the crash");
+    assert_eq!(cell_of(&rig.b), [2, 1], "the move never reached the other machine");
+    assert_eq!(rig.b.get(&id).unwrap().text, "edited before the crash");
+    rig.assert_converged();
+}
+
+#[test]
+fn multi_edits_made_while_the_sync_was_off_survive_switching_it_on() {
+    let mut rig = Rig::new();
+    let id = rig.a.add("Shared", "start");
+    rig.settle();
+    rig.a.settings(|s| {
+        s.ui_flags.insert("promptSync".to_string(), false);
+    });
+    rig.a.edit(&id, |p| {
+        p.text = "edited in the app".into();
+        p.notes = "a new note".into();
+    });
+    rig.a.restart();
+    rig.a.settings(|s| {
+        s.ui_flags.insert("promptSync".to_string(), true);
+    });
+    assert_eq!(rig.a.activate(&rig.dir), 0);
+    rig.settle();
+    assert_the_edit_won(&rig, &id);
+}
+
+// Another program changes the file while the app holds an edit the folder never got.
+#[test]
+fn multi_an_outside_change_beside_an_unsynced_edit_loses_neither_text() {
+    for restart in [false, true] {
+        let mut rig = Rig::new();
+        let id = rig.a.add("Shared", "start");
+        rig.settle();
+        rig.a.edit(&id, |p| p.text = "edited in the app".into());
+        rig.a.dirty.store(false, Ordering::SeqCst);
+        let outside = file_text(&rig, &id).replace("start", "changed by another program");
+        std::fs::write(leftover_of(&rig, &id), outside).unwrap();
+        if restart {
+            rig.a.restart();
+            rig.a.start(&rig.dir);
+        }
+        rig.settle();
+        assert!(rig.holds_text("edited in the app"), "the app's text is gone (restart: {restart})");
+        assert!(rig.holds_text("changed by another program"), "the outside text is gone (restart: {restart})");
+    }
+}
+
+#[test]
+fn multi_the_agreed_versions_stay_with_a_settings_reset_and_go_with_the_folder() {
+    let rig = Rig::new();
+    let id = rig.a.add("Shared", "start");
+    rig.settle();
+    let held = rig.a.lock().settings.clone();
+    assert!(held.sync_agreed.contains_key(&id), "a written file left no agreed version");
+    assert!(settings_after_reset(&held).sync_agreed.contains_key(&id), "a reset forgot the agreed versions");
+    let elsewhere = sync_tmp_dir("multi-agreed-elsewhere");
+    let to = elsewhere.to_string_lossy().into_owned();
+    let dir_of = |s: &Settings| s.ui_texts.get("syncDir").map(PathBuf::from).unwrap_or_else(|| rig.dir.clone());
+    assert!(set_sync_dir_core(&rig.a.db, &to, &|_| false, &dir_of, |_, _| 0).is_err());
+    assert!(rig.a.lock().settings.sync_agreed.contains_key(&id), "a switch that failed dropped them");
+    set_sync_dir_core(&rig.a.db, &to, &|_| true, &dir_of, |_, _| 0).unwrap();
+    assert!(rig.a.lock().settings.sync_agreed.is_empty(), "nothing is agreed with another folder");
+    let _ = std::fs::remove_dir_all(&elsewhere);
+}

@@ -762,6 +762,8 @@ pub(crate) fn settings_after_reset(old: &Settings) -> Settings {
     }
     // What the app remembers about its own use is no setting: tour seen, pins and the rest survive.
     fresh.state.clone_from(&old.state);
+    // Not a preference: without it the next start lets an older file win over a newer edit.
+    fresh.sync_agreed.clone_from(&old.sync_agreed);
     fresh
 }
 

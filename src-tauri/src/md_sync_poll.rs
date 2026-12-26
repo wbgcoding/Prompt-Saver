@@ -310,6 +310,8 @@ pub(crate) trait SyncRoundHost {
     fn save(&self, store: &Store, prompts_changed: bool, settings_changed: bool, trash_changed: bool);
     /// Prompts the round moved to the trash (their pills, hotkeys and windows let go).
     fn on_trashed(&self, ids: &[String]);
+    /// The library is ahead of a file: a write has to follow.
+    fn write_due(&self, store: &Store);
     /// Every open window still holds what it fetched last.
     fn notify(&self, refresh: StoreSyncRefresh<'_>);
     /// The folders an attachment path named by a synced file may point into and stay trusted.
@@ -346,6 +348,10 @@ impl SyncRoundHost for AppRoundHost<'_> {
             }
             None => append_crash_log(&format!("prompt-sync: no restore point kept for {}: no DB connection", old.id)),
         }
+    }
+
+    fn write_due(&self, store: &Store) {
+        spawn_sync_write_all(self.0, store);
     }
 
     fn on_trashed(&self, ids: &[String]) {
@@ -583,9 +589,21 @@ fn sync_settle_restore(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost) 
     let same_folder = |s: &Settings| {
         if s.ui_texts.get("syncDir") == settings.ui_texts.get("syncDir") { dir.to_path_buf() } else { PathBuf::new() }
     };
-    sync_write_all_now_core(dir, &prompts, &settings, &|id| sync_live_in(db, id), &|| {
-        sync_target_current_in(db, dir, same_folder)
-    });
+    let agreed = std::cell::RefCell::new(Vec::new());
+    sync_write_all_now_core(
+        dir,
+        &prompts,
+        &settings,
+        &|id| sync_live_in(db, id),
+        &|| sync_target_current_in(db, dir, same_folder),
+        &|id, file, render| agreed.borrow_mut().push((id.to_string(), file, render)),
+    );
+    {
+        let mut store = db.lock().unwrap_or_else(|e| e.into_inner());
+        if sync_note_agreed(&mut store, agreed.into_inner()) {
+            host.save(&store, false, true, false);
+        }
+    }
     if sync_restore_undoable(dir, &prompts, &settings) {
         sync_note_kept_copies(dir, &prompts);
         if round + 1 == SYNC_FAIL_MAX {
@@ -659,6 +677,9 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
         (sync_slim_prompts(&store.prompts), store.settings.clone())
     };
     let mut candidates: Vec<(String, String, bool)> = Vec::new(); // (stem, content, is_new)
+    let mut agreed: Vec<(String, u64, u64)> = Vec::new();
+    let mut read_hashes: Vec<(String, u64)> = Vec::new(); // of the candidates the library has
+    let mut write_due = false;
     for SyncToRead { path, key, stem, name, stamp } in to_read {
         // Acquire the file lock before reading, so it actually protects the read from a concurrent
         // writer.
@@ -681,6 +702,8 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
         let bytes = read.ok();
         let hash = bytes.as_deref().map(sync_hash).unwrap_or(0);
         let content = bytes.and_then(sync_decode_text);
+        // The same bytes as last time: only the file's time changed.
+        let touched = hash != 0 && sync_seen_lock().get(&key).is_some_and(|s| s.hash == hash);
         // Whatever the read said, this stamp has now been dealt with: a file that
         // is too big or unreadable must not be retried (and re-logged) every round.
         sync_seen_lock().insert(key, SyncSeen { stamp, handled: true, hash });
@@ -705,9 +728,18 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
             }
             let placement = sync_placement_for(&snapshot[idx], &settings_snapshot);
             if sync_md_matches(&snapshot[idx], &placement, &content) {
-                sync_synced_note(&path_of(&dir, &stem), sync_render_hash(&snapshot[idx], &settings_snapshot));
+                let render = sync_render_hash(&snapshot[idx], &settings_snapshot);
+                sync_synced_note(&path_of(&dir, &stem), render);
+                agreed.push((stem, hash, render));
                 continue; // matches what we would write ourselves: not a real change
             }
+            // Nothing new in the file, so the difference is the library's: it is written, not
+            // replaced by the old version.
+            if touched || sync_library_ahead(&settings_snapshot, &snapshot[idx], hash) {
+                write_due = true;
+                continue;
+            }
+            read_hashes.push((stem.clone(), hash));
             candidates.push((stem, content, false));
         } else if sync_tomb_read(&sync_tomb_path(&dir, &stem)).is_some_and(|t| !sync_tomb_expired(&sync_tomb_path(&dir, &stem), &t)) {
             // A file beside a live delete marker is the delete's own leftover, not a newer
@@ -719,7 +751,7 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
     }
     // The file reads are done; applying touches only the in-memory library.
     drop(run);
-    if candidates.is_empty() {
+    if candidates.is_empty() && agreed.is_empty() && !write_due {
         return;
     }
     let mut store = store_lock();
@@ -727,6 +759,15 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
         // Not applied, so not dealt with: the files are read again once the library is
         // free, instead of being dropped and later overwritten without a copy.
         sync_requeue_candidates(&dir, &candidates);
+        return;
+    }
+    if candidates.is_empty() {
+        if sync_note_agreed(&mut store, agreed) {
+            host.save(&store, false, true, false);
+        }
+        if write_due {
+            host.write_due(&store);
+        }
         return;
     }
     let stems: Vec<String> = candidates.iter().map(|(stem, _, _)| stem.clone()).collect();
@@ -738,11 +779,19 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
     // that renders the same is not a newer state than the file's.
     for stem in &stems {
         if let Some(p) = store.prompts.iter().find(|p| &p.id == stem && sync_eligible(p)) {
-            sync_synced_note(&path_of(&dir, stem), sync_render_hash(p, &store.settings));
+            let render = sync_render_hash(p, &store.settings);
+            sync_synced_note(&path_of(&dir, stem), render);
+            if let Some((_, hash)) = read_hashes.iter().find(|(id, _)| id == stem) {
+                agreed.push((stem.clone(), *hash, render));
+            }
         }
     }
     let trash_changed = store.trash.len() != trash_before;
-    host.save(&store, changed, settings_changed, trash_changed);
+    let noted = sync_note_agreed(&mut store, agreed);
+    host.save(&store, changed, settings_changed || noted, trash_changed);
+    if write_due {
+        host.write_due(&store);
+    }
     drop(store);
     if changed || settings_changed {
         host.notify(StoreSyncRefresh { full: full || ids.is_empty(), ids: &ids });

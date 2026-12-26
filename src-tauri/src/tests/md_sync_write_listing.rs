@@ -72,13 +72,13 @@ fn a_settled_folder_is_not_stat_ed_file_by_file() {
     let before = mtimes(&dir, &prompts);
     let listing = SyncListing::read(&dir);
     let at = stats();
-    let failed = sync_write_dir_listed(&dir, &prompts, &Settings::default(), &|_| false, listing.as_ref(), false);
+    let failed = sync_write_dir_listed(&dir, &prompts, &Settings::default(), &|_| false, listing.as_ref(), false, &|_, _, _| {});
     assert_eq!(failed, 0);
     assert_eq!(stats() - at, 0, "the listing carried every stamp: no file needed a stat of its own");
     assert_eq!(mtimes(&dir, &prompts), before, "nothing was rewritten");
 
     let at = stats();
-    sync_write_dir_listed(&dir, &prompts, &Settings::default(), &|_| false, listing.as_ref(), true);
+    sync_write_dir_listed(&dir, &prompts, &Settings::default(), &|_| false, listing.as_ref(), true, &|_, _, _| {});
     assert_eq!(stats() - at, prompts.len(), "a full round stats every file itself");
     assert_eq!(mtimes(&dir, &prompts), before, "and still rewrites nothing");
     let _ = fs::remove_dir_all(&dir);
@@ -91,7 +91,7 @@ fn an_edited_prompt_gets_its_file_rewritten_and_the_others_do_not() {
     let before = mtimes(&dir, &prompts);
     prompts[4].text = "a new text".into();
     let listing = SyncListing::read(&dir);
-    let failed = sync_write_dir_listed(&dir, &prompts, &Settings::default(), &|_| false, listing.as_ref(), false);
+    let failed = sync_write_dir_listed(&dir, &prompts, &Settings::default(), &|_| false, listing.as_ref(), false, &|_, _, _| {});
     assert_eq!(failed, 0);
     let after = mtimes(&dir, &prompts);
     for i in 0..prompts.len() {
@@ -113,7 +113,7 @@ fn a_stale_listing_cannot_make_the_writer_skip_a_changed_prompt() {
     // One file is also replaced from outside, with a prompt of this feature in it.
     let outside = dir.join("w003.md");
     fs::write(&outside, fs::read_to_string(&outside).unwrap().replace("text 3", "typed in an editor")).unwrap();
-    let failed = sync_write_dir_listed(&dir, &prompts, &Settings::default(), &|_| false, stale.as_ref(), false);
+    let failed = sync_write_dir_listed(&dir, &prompts, &Settings::default(), &|_| false, stale.as_ref(), false, &|_, _, _| {});
     assert_eq!(failed, 0);
     let rewritten = fs::read_to_string(dir.join("w002.md")).unwrap();
     assert!(rewritten.contains("changed in the app"), "the render changed, so the file is compared and written");

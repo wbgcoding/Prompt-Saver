@@ -355,8 +355,11 @@ pub(crate) fn set_sync_dir_core(
         let previous = store.settings.ui_texts.insert("syncDir".into(), dir.to_string());
         // A restore is owed to the folder it was made with, never to another one.
         let owed = store.settings.sync_restore_owed;
+        // Nothing is agreed with the files of another folder either.
+        let mut agreed = Default::default();
         if dir_of(&store.settings).to_string_lossy().to_lowercase() != old.to_string_lossy().to_lowercase() {
             store.settings.sync_restore_owed = false;
+            agreed = std::mem::take(&mut store.settings.sync_agreed);
         }
         if !save(&store.settings) {
             match previous {
@@ -364,6 +367,7 @@ pub(crate) fn set_sync_dir_core(
                 None => store.settings.ui_texts.remove("syncDir"),
             };
             store.settings.sync_restore_owed = owed;
+            store.settings.sync_agreed.extend(agreed);
             return Err("save-failed".to_string());
         }
         if !store.settings.sync_restore_owed {
