@@ -103,6 +103,7 @@
 - **Folder sync**: moved tiles, views and folders stay where you put them after a restart.
 - **Folder sync**: a change that had not reached the folder yet is no longer replaced by the older file, for example after a restart, after switching the sync off and on again, or when a file's date alone changes.
 - **Folder sync** keeps a copy before it replaces a damaged prompt file, or a text in the app that the folder never had, also with history switched off.
+- **Folder sync** no longer overwrites newer files with older text after only the prompts or only the settings were restored or imported from a backup.
 
 ## Prompt Saver 4.0.0
 

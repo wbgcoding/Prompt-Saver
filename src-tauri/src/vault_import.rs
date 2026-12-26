@@ -62,6 +62,10 @@ pub(crate) fn apply_import(store: &mut Store, backup: Backup, want_data: bool, w
         keep_machine_settings(&local, &mut store.settings);
         // What this library owes its folder does not come from a file.
         store.settings.sync_restore_owed = local.sync_restore_owed;
+        // The agreements with the folder travel with the prompts.
+        if !want_data {
+            store.settings.sync_agreed.clone_from(&local.sync_agreed);
+        }
         // The backup's own vault keys belong to its own prompts: they travel
         // with them, unless it is the same vault as this machine's (an older state of its
         // password: the current rows keep working), and a backup without any keeps the local
@@ -76,6 +80,8 @@ pub(crate) fn apply_import(store: &mut Store, backup: Backup, want_data: bool, w
     }
     if want_data && !want_settings {
         vault_rows_for_restore(&local_vault, &backup_vault, &mut store.settings);
+        // What was agreed belongs to the prompts that were replaced.
+        store.settings.sync_agreed.clear();
     }
     // A colliding or unusable accelerator must not fail the restore: drop
     // it and let the summary say so. Runs regardless of scope: an imported
@@ -132,7 +138,8 @@ pub(crate) fn run_import(
     // out of the write would restart with the old keys against the new prompts.
     let write_settings = want_settings
         || vault_keys_differ(&original_settings, &store.settings)
-        || store.settings.untrusted_paths != original_settings.untrusted_paths;
+        || store.settings.untrusted_paths != original_settings.untrusted_paths
+        || store.settings.sync_agreed != original_settings.sync_agreed;
     if !persist(store, write_prompts, write_settings) {
         store.prompts = original_prompts;
         store.trash = original_trash;
