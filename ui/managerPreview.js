@@ -336,10 +336,18 @@ export function createPreview(ctx) {
 
   // The relist after the move runs sync(), which shows the next file; a file that could not be
   // moved is shown again.
+  // Names being moved: a second Delete must not render the file again and hold it open.
+  const leaving = new Set();
   async function discardCurrent() {
     const name = current;
-    releaseStage(); // the video must let go of the file before it can be moved away
-    await ctx.actions.discard(name);
+    if (!name || leaving.has(name)) return;
+    leaving.add(name);
+    try {
+      releaseStage(); // the video must let go of the file before it can be moved away
+      await ctx.actions.discard(name);
+    } finally {
+      leaving.delete(name);
+    }
     if (current === name) render();
   }
 
