@@ -148,6 +148,19 @@ fn a_session_end_during_a_restart_waits_for_the_next_part() {
     dropped_between(next, "ContinueOutcome::StoppedInstead(err) => {", "hide_rec_outline(");
 }
 
+// A normal stop keeps the start claim over its window work, which needs the window thread: a
+// log-off in that moment must not make the window thread wait for it.
+#[cfg(windows)]
+#[test]
+fn a_stop_with_its_file_closed_is_no_open_take_for_the_session_end() {
+    use crate::sessionend::take_still_open;
+    assert!(take_still_open(true, false, false), "a running take is open");
+    assert!(take_still_open(false, true, false), "a claim without a closed file: between two parts, or mid-flush");
+    assert!(!take_still_open(false, true, true), "the file is closed, only window work is left");
+    assert!(!take_still_open(false, false, false));
+    assert!(take_still_open(true, true, true), "a published session wins over a stale mark");
+}
+
 // A process ended mid-flush must still leave the take behind a keep marker, so the markers are
 // written before the encoder is closed (a source-order check: the stop itself needs a live
 // recording; what is pure, the paths and the marker write, has its own tests).

@@ -223,11 +223,18 @@ pub(crate) fn resolve_recording_settings(db: &State<Db>) -> (bool, recording::Au
 #[cfg(windows)]
 pub(crate) static REC_STARTING: AtomicBool = AtomicBool::new(false);
 
+// Set once a stop or cancel has closed the take's file while it still holds the claim: the
+// claim keeps refusing a new start, the session end no longer waits for it.
+#[cfg(windows)]
+pub(crate) static REC_FILE_CLOSED: AtomicBool = AtomicBool::new(false);
+
 #[cfg(windows)]
 pub(crate) struct RecStartingGuard;
 #[cfg(windows)]
 impl Drop for RecStartingGuard {
     fn drop(&mut self) {
+        // The mark first: it must never be read together with the next claim.
+        REC_FILE_CLOSED.store(false, Ordering::SeqCst);
         REC_STARTING.store(false, Ordering::SeqCst);
     }
 }
@@ -804,7 +811,8 @@ fn stop_recording_with(app: &AppHandle, mode: StopMode, take_closed: &dyn Fn()) 
     // the window thread, which sits in the session-end handler during a Windows
     // shutdown, and the file must be playable before the process is ended.
     let stopped = recording::stop(session);
-    let (path, dropped, encode_error, mic_wav_path, canvas_note, crop_rect, canvas_size, resize_crop_at_ms) = stopped;
+    REC_FILE_CLOSED.store(true, Ordering::SeqCst);
+    let (path,dropped, encode_error, mic_wav_path, canvas_note, crop_rect, canvas_size, resize_crop_at_ms) = stopped;
     // Crop only when the union of every placed frame is smaller than the canvas; a window that
     // used the whole canvas leaves nothing to trim.
     let needs_crop = crop_rect.is_some_and(|(x, y, w, h)| x > 0 || y > 0 || w < canvas_size.0 || h < canvas_size.1);
@@ -949,6 +957,7 @@ pub(crate) async fn cancel_recording(app: AppHandle, rstate: State<'_, Recording
         for part in parts {
             remove_recording_part_files(&part, &trash_root);
         }
+        REC_FILE_CLOSED.store(true, Ordering::SeqCst);
         Ok(())
     })
     .await

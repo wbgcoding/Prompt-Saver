@@ -81,12 +81,22 @@ fn take_closed() {
     STOP_DONE.1.notify_all();
 }
 
+// A stop whose file is closed has nothing left the session end has to wait for: its window
+// work needs the window thread, which the wait would hold.
+pub(crate) fn take_still_open(recording: bool, claimed: bool, file_closed: bool) -> bool {
+    recording || (claimed && !file_closed)
+}
+
 // Whether a take is still open. "Finish and continue" holds the session out of the state with
 // only the start claim set; the state is read twice because a start publishes its session
 // before it drops that claim.
 #[cfg(windows)]
 fn take_open(app: &AppHandle) -> bool {
-    super::recording_active(app) || super::REC_STARTING.load(Ordering::SeqCst) || super::recording_active(app)
+    take_still_open(
+        super::recording_active(app),
+        super::REC_STARTING.load(Ordering::SeqCst),
+        super::REC_FILE_CLOSED.load(Ordering::SeqCst),
+    ) || super::recording_active(app)
 }
 
 // The stop runs on a worker thread (the window thread must not sit in an encoder flush);
@@ -112,7 +122,8 @@ pub(crate) fn finish_recording(app: &AppHandle) {
                 || {
                     // The claim first: it is dropped only after the session is published.
                     let claimed = super::REC_STARTING.load(Ordering::SeqCst);
-                    (super::recording_active(&app), claimed)
+                    let open = claimed && !super::REC_FILE_CLOSED.load(Ordering::SeqCst);
+                    (super::recording_active(&app), open)
                 },
                 || std::thread::sleep(Duration::from_millis(200)),
             );
