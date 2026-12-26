@@ -366,8 +366,8 @@
 .expert-group-title-right { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
 /* Collapsible category header (click to fold the whole category away). */
 .expert-group-title.collapsible { cursor: pointer; user-select: none; }
-.expert-group-title.collapsible .expert-group-title-right::after { content: "▾"; font-size: 1.07142857rem; opacity: 0.7; }
-.expert-group.collapsed .expert-group-title.collapsible .expert-group-title-right::after { content: "▸"; }
+.expert-group-title.collapsible .expert-group-title-right::after { content: "▾"; font-size: 1.07142857rem; opacity: 0.7; transition: transform var(--motion-panel) var(--ease-out); }
+.expert-group.collapsed .expert-group-title.collapsible .expert-group-title-right::after { transform: rotate(-90deg); transition: transform var(--motion-panel) var(--ease-in); }
 .expert-group-title.collapsible:hover { color: var(--fg); }
 .expert-group-title-btn {
   padding: 0; border: 0; background: none; color: inherit; font: inherit;

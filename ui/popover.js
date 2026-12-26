@@ -10,6 +10,59 @@
 // toggle; it needs no clamping.
 const POP_PAD = 6; // minimum gap between a popover and the window edge (px)
 
+// A menu travels through a clip that ends at its anchor, so a shadow of its own would end in a
+// straight edge there. A sibling of its resting size draws it instead (styles: .roll-shadow).
+const rollShadows = new WeakMap(); // popover -> its shadow
+const followed = new WeakSet(); // parents watched for popovers that leave or move
+
+function sizeShadow(el) {
+  const shadow = rollShadows.get(el);
+  if (!shadow || !el.offsetWidth) return; // closed: the way out keeps the size it had
+  shadow.style.width = `${el.offsetWidth}px`;
+  shadow.style.height = `${el.offsetHeight}px`;
+}
+
+// Popups rebuild their content while they are open.
+const sizes = typeof ResizeObserver === "function"
+  ? new ResizeObserver((entries) => { for (const { target } of entries) sizeShadow(target); })
+  : null;
+
+function follow(parent) {
+  if (followed.has(parent) || typeof MutationObserver !== "function") return;
+  followed.add(parent);
+  new MutationObserver(() => {
+    for (const shadow of parent.querySelectorAll(":scope > .roll-shadow")) {
+      if (shadow.rollFor.parentNode !== parent) shadow.remove();
+      else if (shadow.rollFor.nextSibling !== shadow) shadow.rollFor.after(shadow);
+    }
+  }).observe(parent, { childList: true });
+}
+
+function rollShadow(el) {
+  // The tour card leaves with its whole layer and keeps its own shadow. The other guard is for
+  // checks that stand in only part of a page.
+  if (el.id === "tour-pop" || typeof el.after !== "function" || !el.parentNode) return;
+  let shadow = rollShadows.get(el);
+  if (!shadow) {
+    shadow = document.createElement("div");
+    shadow.className = "roll-shadow";
+    shadow.setAttribute("aria-hidden", "true");
+    shadow.rollFor = el;
+    rollShadows.set(el, shadow);
+    sizes?.observe(el, { box: "border-box" });
+  }
+  // The same layer as the popover: right behind it in the document, nothing gets between the two,
+  // and an outer shadow paints nothing over the box it belongs to.
+  const { borderRadius, zIndex } = getComputedStyle(el);
+  el.classList.add("roll-shadowed");
+  el.style.setProperty("--roll-radius", borderRadius);
+  shadow.classList.toggle("up", el.style.getPropertyValue("--roll-up") === "1");
+  Object.assign(shadow.style, { left: el.style.left, top: el.style.top, zIndex, borderRadius });
+  if (el.nextSibling !== shadow) el.after(shadow);
+  follow(el.parentNode);
+  sizeShadow(el);
+}
+
 export function placePopover(el, rect, gap = 4) {
   el.classList.add("pop-motion"); // before it shows, so the entrance has its transition
   el.classList.remove("hidden"); // a hidden element has no box to measure
@@ -46,6 +99,7 @@ export function placePopover(el, rect, gap = 4) {
   // The styles unroll it away from its anchor: upwards when most of it stands above.
   const up = top + shown / 2 < (rect.top + (rect.bottom ?? rect.top)) / 2;
   el.style.setProperty?.("--roll-up", up ? "1" : "0");
+  rollShadow(el);
 }
 
 // Dialogs grow out of whatever opened them and return there: the styles read that point from

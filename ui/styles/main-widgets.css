@@ -287,18 +287,6 @@ select.modal-input { padding-right: 30px; }
   line-height: 1.4;
 }
 
-/* Disclosure rows unroll their content. The conditions sit here because the window-wide stop
-   rules do not reach this pseudo-element. */
-@media (prefers-reduced-motion: no-preference) {
-  :is(.ffmpeg-error-details, .lang-error-details) { interpolate-size: allow-keywords; }
-  body:not(.noflag-animations) :is(.ffmpeg-error-details, .lang-error-details)::details-content {
-    block-size: 0;
-    overflow: clip;
-    transition: block-size var(--motion-panel) var(--ease-out), content-visibility var(--motion-panel) allow-discrete;
-  }
-  body:not(.noflag-animations) :is(.ffmpeg-error-details, .lang-error-details)[open]::details-content { block-size: auto; }
-}
-
 /* The raw ffmpeg text behind a translated error message: closed by default,
    a person chasing a real bug opens it, everyone else never sees it. */
 .ffmpeg-error-details {
@@ -481,8 +469,8 @@ select.modal-input { padding-right: 30px; }
   cursor: pointer;
 }
 .modal-collapse-head:hover { color: var(--accent-text); }
-.collapse-chevron { transition: transform var(--transition); flex: 0 0 auto; }
-.modal-collapse.open .collapse-chevron { transform: rotate(180deg); }
+.collapse-chevron { transition: transform var(--motion-panel) var(--ease-in); flex: 0 0 auto; }
+.modal-collapse.open .collapse-chevron { transform: rotate(180deg); transition: transform var(--motion-panel) var(--ease-out); }
 /* Height follows the content: only the CAP is fixed, so a short list leaves no
    empty band under it. The viewport fraction keeps a long list from pushing the
    Save row away, and the 120px floor stops the cap from collapsing to a sliver on
@@ -813,8 +801,13 @@ input[type="password"]::-ms-clear { display: none; }
   background: transparent; border: none; border-bottom: 1px solid var(--border);
   padding: 0 0 4px; cursor: pointer; color: var(--fg); font: inherit; font-size: 0.92857143rem; font-weight: 700;
 }
-.backup-list-head .collapse-chevron { transition: transform var(--transition); flex: 0 0 auto; }
-.backup-list-head.open .collapse-chevron { transform: rotate(180deg); }
+.backup-list-head .collapse-chevron { transition: transform var(--motion-panel) var(--ease-in); flex: 0 0 auto; }
+.backup-list-head.open .collapse-chevron { transform: rotate(180deg); transition: transform var(--motion-panel) var(--ease-out); }
+
+/* A fold borrows these: the bottom line that travels with a cut card, and the two halves of a
+   card's look. */
+.motion-host { position: relative; }
+.motion-edge { position: absolute; margin: 0 !important; box-sizing: border-box; pointer-events: none; }
 .backups-list { display: flex; flex-direction: column; gap: 6px; }
 /* One snapshot per row on a fixed grid, so date, prompt count, size and the actions line up from row to row. */
 .backup-row { display: grid; grid-template-columns: minmax(0, 1fr) 5.5rem 4.5rem auto; align-items: center; column-gap: 12px; row-gap: 6px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }

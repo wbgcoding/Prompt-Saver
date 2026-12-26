@@ -18,27 +18,49 @@ export function between(a, b, p) {
   return { x: at("x"), y: at("y"), w: at("w"), h: at("h") };
 }
 
-const runs = new WeakMap();
-const DONE = Promise.resolve();
-const SHUT = {
-  height: "0px", paddingTop: "0px", paddingBottom: "0px", marginTop: "0px", marginBottom: "0px",
-  borderTopWidth: "0px", borderBottomWidth: "0px",
-};
+// ---- fold ----
+// A fold changes the layout at once and once more at the end. In between only pictures move:
+// what folds is cut at its lower edge, everything around it glides from where it stood, and a
+// card that shows the fold takes its bottom line, or its whole look, along.
 
-// The element's box as it looks right now, a running animation included.
-function boxOf(el) {
-  const css = getComputedStyle(el);
-  const box = {};
-  for (const k of Object.keys(SHUT)) box[k] = k === "height" ? `${el.offsetHeight}px` : css[k];
-  return box;
+const DONE = Promise.resolve();
+const ROOM = "-48px"; // a cut leaves this much for a shadow and a focus ring
+// Every run rests this long at its goal: shortly before an animation ends the browser goes back to
+// drawing, and laying out, each frame itself. By then nothing moves any more.
+const REST = 50;
+let folding = null; // the run on screen
+let batched = null; // the calls of this task, prepared together before the next paint
+
+const asPx = (n) => `${Math.round(n * 100) / 100}px`;
+const noBox = (r) => !r || (!r.width && !r.height);
+const rects = (nodes) => new Map(nodes.map((node) => [node, node.getBoundingClientRect()]));
+
+// The children of a node, those of a wrapper without a box of its own included.
+const shownChildren = (node) => [...(node.children || [])].flatMap(
+  (c) => (getComputedStyle(c).display === "contents" ? [c, ...shownChildren(c)] : [c]));
+
+// An element and what holds it, up to the dialog it stands in.
+function lineOf(el) {
+  const line = [];
+  for (let e = el; e && e !== document.body; e = e.parentElement) {
+    line.unshift(e);
+    if (e.classList.contains("modal")) break;
+  }
+  return line;
 }
 
-// Nothing of the element left, including the gap a flex column puts beside it.
-function shutBox(el) {
-  const css = el.parentElement && getComputedStyle(el.parentElement);
-  const column = css && css.display.includes("flex") && css.flexDirection.startsWith("column");
-  const gap = column ? parseFloat(css.rowGap) || 0 : 0;
-  return { ...SHUT, marginTop: gap ? `${-gap}px` : "0px" };
+// What a change of these items can move, outer parts first.
+function partsOf(items) {
+  const lines = items.map((item) => lineOf(item.el));
+  const parts = new Set();
+  for (let depth = 0; lines.some((line) => line[depth]); depth++) {
+    for (const line of lines) {
+      const el = line[depth];
+      if (el) (el.parentElement ? shownChildren(el.parentElement) : [el]).forEach((node) => parts.add(node));
+    }
+  }
+  for (const item of items) if (item.box) shownChildren(item.el).forEach((node) => parts.add(node));
+  return [...parts];
 }
 
 // Inline overrides for the length of a run; the returned function puts the old ones back.
@@ -53,76 +75,364 @@ function holdStyle(el, rules) {
   };
 }
 
-// Ends a run and hands the element back to its stylesheet.
-function endRun(el) {
-  const run = runs.get(el);
-  if (!run) return;
-  runs.delete(el);
-  run.watch?.disconnect();
-  run.anim.cancel();
-  run.release();
+// Starts one part of a run: along the way with its curve, then at rest at the goal.
+function carry(run, node, from, to, options = {}) {
+  const { length, easing } = run.timing;
+  const anim = node.animate([{ ...from, easing }, { ...to, offset: length / (length + REST) }, to],
+    { duration: length + REST, fill: "both", ...options });
+  run.anims.push(anim);
+  return anim;
 }
 
-// Resolves when the element has arrived; a run that was interrupted never resolves.
-function animateBox(el, from, to, release) {
-  const css = getComputedStyle(el);
-  const duration = durationMs(css.getPropertyValue("--motion-panel"));
-  if (!duration || Object.keys(from).every((k) => from[k] === to[k])) {
-    release();
-    return DONE;
+// Takes the run off the screen and leaves the layout where the last change put it.
+function halt() {
+  const run = folding;
+  folding = null;
+  run.watches.forEach((watch) => watch.disconnect());
+  run.arrows.filter((arrow) => arrow.playState === "paused").forEach((arrow) => arrow.play());
+  run.anims.forEach((anim) => anim.cancel());
+  run.undo.reverse().forEach((undo) => undo());
+  return run;
+}
+
+function arrive() {
+  halt().items.forEach((item) => item.resolve());
+}
+
+// An element that is set without motion leaves the run; what else moves there is done at once.
+function forget(el) {
+  batched?.items.delete(el);
+  if (!folding?.items.has(el)) return;
+  folding.items.delete(el);
+  arrive();
+}
+
+// Notes the picture as shown, a run on the way included, and makes the change.
+function queue(item, change) {
+  const batch = batched || { start: new Map(), cuts: new Map(), items: new Map() };
+  for (const [node, rect] of rects(partsOf([item, ...(folding?.items.values() || [])]))) {
+    if (!batch.start.has(node)) batch.start.set(node, rect);
   }
-  const grows = parseFloat(to.height) >= parseFloat(from.height);
-  const content = el.scrollHeight;
-  // "clip" keeps focus() from scrolling a half open panel; a scroller keeps its position.
-  const unclip = holdStyle(el, {
-    overflow: css.overflowY === "visible" ? "clip" : "hidden",
-    "min-height": "0px",
-    "flex-shrink": "0",
+  if (folding) {
+    for (const [node, shownCut] of folding.cuts) batch.cuts.set(node, shownCut());
+    for (const [el, other] of halt().items) batch.items.set(el, other);
+  }
+  change();
+  batch.items.delete(item.el); // the newest comes last and names the curve
+  batch.items.set(item.el, item);
+  if (batched) return;
+  batched = batch;
+  queueMicrotask(prepare);
+}
+
+// What gives its height to a fold (a text field above it) is held at its largest height, laid out
+// as tall as before: the cut then shows the height it has on the way. Returns the held parts and
+// what draws the frame of each.
+function holdGiving(items, start, cuts, end, undo) {
+  const giving = [...items.values()].flatMap((item) => item.gives || []).filter((node) => !noBox(end.get(node)));
+  const sized = [...new Set(giving)].map((node) => {
+    const css = getComputedStyle(node);
+    const own = node.getBoundingClientRect().height;
+    const shown = (start.get(node)?.height || 0) - (cuts.get(node) || 0);
+    const frame = paints(css) ? node : [...node.children].find((c) => !noBox(c.getBoundingClientRect()) && paints(getComputedStyle(c)));
+    return { node, own, frame: frame || node, tall: Math.max(own, shown, end.get(node).height), margin: parseFloat(css.marginBottom) || 0 };
   });
-  const easing = css.getPropertyValue(grows ? "--ease-out" : "--ease-in").trim() || "ease";
-  const anim = el.animate([from, to], { duration, easing });
-  const run = { anim, release: () => { unclip(); release(); } };
-  runs.set(el, run);
-  return new Promise((resolve) => {
-    anim.onfinish = () => { endRun(el); resolve(); };
-    if (!grows || typeof MutationObserver !== "function") return;
-    // Content that arrives while the panel opens moves the goal: carry on from here.
-    run.watch = new MutationObserver(() => {
-      if (el.scrollHeight !== content) unrollBox(el, () => {}).then(resolve);
+  for (const { node, own, frame, tall, margin } of sized) {
+    const size = { flex: "0 0 auto", height: asPx(tall), "min-height": "0", "max-height": "none", "box-sizing": "border-box" };
+    if (frame !== node) undo.push(holdStyle(frame, { ...size, flex: "1 1 auto" }));
+    undo.push(holdStyle(node, { ...size, "margin-bottom": asPx(margin - (tall - own)) }));
+  }
+  return new Map(sized.map(({ node, frame }) => [node, frame]));
+}
+
+// The larger of the two layouts is held until the run ends.
+function holdLarger(item, shown, end, undo) {
+  const { el } = item;
+  const closing = item.box ? end.height < shown - 0.5 : !item.open;
+  if (!closing) return false;
+  el.classList.add("unrolling");
+  undo.push(() => el.classList.remove("unrolling"));
+  if (!item.box) {
+    undo.push(holdStyle(el, { display: item.display }));
+    const was = el.inert;
+    el.inert = true;
+    undo.push(() => { el.inert = was; });
+  } else if (el.getBoundingClientRect().height < shown - 0.5) {
+    // What the change took away cannot be shown again: the box alone keeps its height.
+    undo.push(holdStyle(el, { "min-height": asPx(shown), "box-sizing": "border-box" }));
+  }
+  return true;
+}
+
+// Styles are copied out before the run writes any: a live style read after a write lays out again.
+const LOOK = ["backgroundColor", "borderBottomLeftRadius", "borderBottomRightRadius", "borderColor", "borderRadius",
+  "borderStyle", "borderTopLeftRadius", "borderTopRightRadius", "borderWidth", "boxShadow", "overflowX", "overflowY",
+  "position", "backgroundImage", ...["Top", "Right", "Bottom", "Left"].flatMap(
+    (side) => ["Width", "Style", "Color"].map((what) => `border${side}${what}`))];
+const lookOf = (css) => Object.fromEntries(LOOK.map((k) => [k, css[k]]));
+
+const paints = (css) => css.backgroundImage !== "none" || css.boxShadow !== "none" || parseFloat(css.borderBottomWidth) > 0
+  || !/^(transparent|rgba\(.*, 0\))$/.test(css.backgroundColor);
+
+// A decoration of the run, out of reach and of the reading order.
+function ornament(rules) {
+  const el = document.createElement("i");
+  el.className = "motion-edge";
+  el.setAttribute("aria-hidden", "true");
+  Object.assign(el.style, rules);
+  return el;
+}
+
+// The four distances of the cut an element shows right now: top, right, bottom, left.
+function insetOf(el) {
+  const [top, right = top, bottom = top, left = right] = getComputedStyle(el).clipPath.replace(/^inset\(| round.*|\)$/g, "")
+    .split(" ").map((v) => parseFloat(v) || 0);
+  return [top, right, bottom, left];
+}
+
+// A cut would take a card's shadow with it, so its look moves to two plates: the upper one
+// stands, the lower one travels with the edge. They lie inside the card; for a dialog, which
+// cuts what it holds, they lie behind it and follow its way.
+function plates(run, card, css, held, way, c0, c1, place, behind) {
+  const height = held.height;
+  const top = Math.max(parseFloat(css.borderTopLeftRadius) || 0, parseFloat(css.borderTopRightRadius) || 0,
+    Math.min(48, (height - Math.max(c0, c1)) / 2));
+  const [head, foot] = [0, 1].map(() => ornament({
+    ...place, zIndex: "-1", borderWidth: css.borderWidth, borderStyle: css.borderStyle, borderColor: css.borderColor,
+    borderRadius: css.borderRadius, background: css.backgroundColor, boxShadow: css.boxShadow,
+  }));
+  head.style.clipPath = `inset(${ROOM} ${ROOM} ${asPx(height - top)} ${ROOM})`;
+  const still = holdStyle(card, { transition: "none" });
+  const bare = { background: "none", "box-shadow": "none", "border-color": "transparent" };
+  if (!behind) Object.assign(bare, { isolation: "isolate" }, css.position === "static" ? { position: "relative" } : {});
+  const clothe = holdStyle(card, bare);
+  // Not at the end: a rule for the last child stays with the card's own.
+  for (const plate of [head, foot]) {
+    if (behind) card.parentElement.insertBefore(plate, card);
+    else card.insertBefore(plate, card.lastElementChild);
+  }
+  run.undo.push(() => {
+    head.remove();
+    foot.remove();
+    clothe(); // the colours come back at once, not by a transition of their own
+    void getComputedStyle(card).backgroundColor;
+    still();
+  });
+  const x = behind ? [way.x0, way.x1] : [0, 0];
+  const y = behind ? [way.y0, way.y1] : [0, 0];
+  const at = (c, i) => ({ translate: `${asPx(x[i])} ${asPx(y[i] - c)}`, clipPath: `inset(${asPx(c + top)} ${ROOM} ${ROOM} ${ROOM})` });
+  if (behind) carry(run, head, ...[0, 1].map((i) => ({ translate: `${asPx(x[i])} ${asPx(y[i])}` })));
+  carry(run, foot, at(c0, 0), at(c1, 1));
+  return () => insetOf(foot)[0] - top;
+}
+
+// The bottom line of a card travels with its cut edge. A scrolling card cannot hold it, unless
+// what frames it lies inside of it.
+function bottomLine(run, card, css, c0, c1, inside) {
+  const line = parseFloat(css.borderBottomWidth);
+  if (!line || (!inside && /auto|scroll/.test(css.overflowY))) return;
+  const radius = Math.max(parseFloat(css.borderBottomLeftRadius) || 0, parseFloat(css.borderBottomRightRadius) || 0);
+  const side = (name) => `${css[`border${name}Width`]} ${css[`border${name}Style`]} ${css[`border${name}Color`]}`;
+  const el = ornament({
+    ...(inside ? { left: "0", right: "0", bottom: "0" }
+      : { left: `-${css.borderLeftWidth}`, right: `-${css.borderRightWidth}`, bottom: `-${css.borderBottomWidth}` }),
+    height: asPx(Math.max(radius, line)), borderLeft: side("Left"), borderRight: side("Right"), borderBottom: side("Bottom"),
+    borderRadius: `0 0 ${css.borderBottomRightRadius} ${css.borderBottomLeftRadius}`,
+  });
+  // A card that hides its overflow would hide the line in its own border.
+  if (!inside && /hidden|clip/.test(css.overflowY)) {
+    run.undo.push(holdStyle(card, { overflow: "clip", "overflow-clip-margin": css.borderBottomWidth }));
+  }
+  if (!inside && css.position === "static") {
+    card.classList.add("motion-host");
+    run.undo.push(() => card.classList.remove("motion-host"));
+  }
+  card.insertBefore(el, card.lastElementChild);
+  run.undo.push(() => el.remove());
+  carry(run, el, { translate: `0px ${asPx(-c0)}` }, { translate: `0px ${asPx(-c1)}` });
+}
+
+// Cuts a part from the height it shows to the one it will have. What it needs to know is read
+// now, the returned function starts the cut. "inside": the style is that of a child which frames it.
+function cutPart(run, node, style, held, way, c0, c1, painted, inside) {
+  const css = lookOf(style);
+  const shadow = painted && !inside && css.boxShadow !== "none" && css.backgroundImage === "none";
+  const dialog = shadow && node.classList.contains("modal") && node.parentElement.classList.contains("overlay");
+  const plated = dialog || (shadow && css.overflowX === "visible");
+  const place = dialog
+    ? { left: asPx(node.offsetLeft), top: asPx(node.offsetTop), width: asPx(node.offsetWidth), height: asPx(node.offsetHeight) }
+    : { inset: `-${css.borderTopWidth} -${css.borderRightWidth} -${css.borderBottomWidth} -${css.borderLeftWidth}` };
+  const radius = painted ? parseFloat(css.borderBottomLeftRadius) || 0 : 0;
+  const side = radius ? "0px" : ROOM;
+  const round = radius ? ` round ${css.borderRadius}` : "";
+  return () => {
+    if (plated) {
+      run.cuts.set(node, plates(run, node, css, held, way, c0, c1, place, dialog));
+      if (!dialog) return;
+    }
+    carry(run, node, ...[c0, c1].map((c) => ({ clipPath: `inset(${side} ${side} ${asPx(c)} ${side}${round})` })));
+    run.cuts.set(node, () => insetOf(node)[2]);
+    if (painted && !dialog) bottomLine(run, node, css, c0, c1, inside);
+  };
+}
+
+// Moves a part by the way d. Only a part that has a translate of its own adds to it: an adding
+// animation runs on the main thread, which then styles and lays out every frame.
+function movePart(run, node, style, d) {
+  const own = !/^(none|0px( 0px)?)$/.test(style.translate);
+  return () => carry(run, node, { translate: `${asPx(d[0])} ${asPx(d[1])}` }, { translate: `${asPx(d[2])} ${asPx(d[3])}` },
+    own ? { composite: "add" } : {});
+}
+
+// The arrows that this change has just set turning: they start with the run and rest with it.
+function arrowsOf(list, { length }) {
+  const inner = list.map(({ el }) => lineOf(el)[0]).filter((el) => el.getAnimations);
+  const fresh = [...new Set(inner)].flatMap((el) => el.getAnimations({ subtree: true }))
+    .filter((anim) => anim.transitionProperty === "transform" && !anim.currentTime && anim.effect.getTiming().duration <= length);
+  for (const anim of fresh) {
+    const [from, to] = anim.effect.getKeyframes();
+    const { duration, easing } = anim.effect.getTiming();
+    anim.effect.setKeyframes([{ transform: from.transform, easing }, { transform: to.transform, offset: duration / (length + REST) },
+      { transform: to.transform }]);
+    anim.effect.updateTiming({ duration: length + REST, easing: "linear" });
+    anim.pause();
+  }
+  return fresh;
+}
+
+// Where a part stands at the start and at the end of the run, seen from where it is laid out.
+// A part without a box of its own at one end goes along with what holds it, and what folds
+// stands below what comes before it.
+function wayOf(a, b, held, beside, base) {
+  const from = noBox(a) ? beside || base : { x0: a.x - held.x, y0: a.y - held.y };
+  const to = noBox(b) ? beside || base : { x1: b.x - held.x, y1: b.y - held.y };
+  return { x0: from.x0, y0: from.y0, x1: to.x1, y1: to.y1 };
+}
+
+function prepare() {
+  const { start, cuts, items } = batched;
+  batched = null;
+  const list = [...items.values()];
+  if (!list.length) return;
+  const newest = list[list.length - 1];
+  const parts = partsOf(list);
+  const end = rects(parts);
+  const scrolled = [];
+  for (const { el } of list) {
+    for (let e = el; e; e = e.parentElement) scrolled.push([e, e.scrollTop, e.scrollLeft]);
+  }
+  const run = { items, cuts: new Map(), anims: [], arrows: [], undo: [], watches: [] };
+  for (const item of list) {
+    const shown = (start.get(item.el)?.height || 0) - (cuts.get(item.el) || 0);
+    item.closing = holdLarger(item, shown, end.get(item.el) || item.el.getBoundingClientRect(), run.undo);
+  }
+  const framed = holdGiving(items, start, cuts, end, run.undo);
+  for (const [e, top, left] of scrolled) {
+    if (e.scrollTop !== top) e.scrollTop = top;
+    if (e.scrollLeft !== left) e.scrollLeft = left;
+  }
+  const held = rects(parts);
+  const css = getComputedStyle(newest.el);
+  run.timing = {
+    length: durationMs(css.getPropertyValue("--motion-panel")),
+    easing: css.getPropertyValue(newest.closing ? "--ease-in" : "--ease-out").trim() || "ease",
+  };
+  const holders = new Set(list.flatMap((item) => lineOf(item.el).slice(0, -1)));
+  const still = { x0: 0, y0: 0, x1: 0, y1: 0 };
+  const shift = new Map(); // part -> its whole way
+  const carried = new Map(); // part -> what its children get of that way from it
+  const view = globalThis.innerHeight || Infinity;
+  const starts = []; // the writes, all after the last read
+  for (const node of parts) {
+    const base = carried.get(node.parentElement) || still;
+    carried.set(node, base);
+    const h = held.get(node);
+    if (noBox(h)) continue;
+    const item = items.get(node);
+    const a = start.get(node);
+    const b = end.get(node);
+    const beside = item && !item.box && shift.get(node.previousElementSibling);
+    const way = wayOf(a, b, h, beside, base);
+    shift.set(node, way);
+    if (![h.y, h.y + way.y0, h.y + way.y1].some((y) => y < view && y + h.height > 0)) continue;
+    const style = getComputedStyle(node);
+    const painted = paints(style);
+    // A wrapper that shows nothing stays where it is and its children move.
+    const moved = !holders.has(node) || painted;
+    if (moved) {
+      carried.set(node, way);
+      const d = [way.x0 - base.x0, way.y0 - base.y0, way.x1 - base.x1, way.y1 - base.y1];
+      if (d.some((v) => Math.abs(v) >= 0.5)) {
+        starts.push(movePart(run, node, style, d));
+      }
+    }
+    const frame = framed.get(node);
+    if (!item && !painted && !frame) continue;
+    const c0 = noBox(a) ? (item ? h.height : 0) : h.height - a.height + (cuts.get(node) || 0);
+    const c1 = noBox(b) ? h.height : h.height - b.height;
+    if (Math.max(c0, c1) < 0.5) continue;
+    if (frame && frame !== node) starts.push(cutPart(run, node, getComputedStyle(frame), h, way, c0, c1, true, true));
+    else starts.push(cutPart(run, node, style, h, way, c0, c1, painted));
+  }
+  const sizes = new Map(list.map(({ el }) => [el, el.scrollHeight]));
+  run.arrows = arrowsOf(list, run.timing);
+  starts.forEach((start) => start());
+  folding = run;
+  if (!run.anims.length) { arrive(); return; }
+  run.anims[0].onfinish = () => { if (folding === run) arrive(); };
+  // Content that arrives while a part opens moves the goal: a new run carries on from here.
+  for (const item of list) {
+    if (item.closing || typeof MutationObserver !== "function") continue;
+    const size = sizes.get(item.el);
+    const watch = new MutationObserver(() => {
+      if (folding === run && item.el.scrollHeight !== size) queue(item, () => {});
     });
-    run.watch.observe(el, { childList: true, subtree: true, characterData: true });
+    watch.observe(item.el, { childList: true, subtree: true, characterData: true });
+    run.watches.push(watch);
+  }
+  // The clock starts once the first picture is on screen.
+  if (typeof requestAnimationFrame !== "function") return;
+  run.anims.forEach((anim) => anim.pause());
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (folding === run) [...run.anims, ...run.arrows].forEach((anim) => anim.play());
+  }));
+}
+
+function startFold(item, change) {
+  return new Promise((resolve) => {
+    item.resolve = resolve;
+    queue(item, change);
   });
 }
 
-// Opens or closes an element by unrolling its height. The class "hidden" stays the truth: it is
-// set at once, and a closing element is only kept painted, out of reach, until it has rolled up.
-export function unroll(el, open) {
+const takesTime = (el) => motionOn() && durationMs(getComputedStyle(el).getPropertyValue("--motion-panel")) > 0;
+
+// Opens or closes an element. The class "hidden" stays the truth: it is set at once, and a
+// closing element is only kept painted, out of reach, until it has rolled up. "gives" names the
+// parts that get smaller for it and larger again: their lower edge moves along.
+export function unroll(el, open, gives = []) {
   const display = getComputedStyle(el).display;
   const seen = display !== "none";
-  const from = seen ? boxOf(el) : shutBox(el);
-  endRun(el);
-  el.classList.toggle("hidden", !open);
+  const change = () => el.classList.toggle("hidden", !open);
   // Inside something hidden there is nothing to see, and it must not surface half way later.
-  if (!motionOn() || el.parentElement?.closest?.(".hidden")) return DONE;
-  if (open) return animateBox(el, from, boxOf(el), () => {});
-  if (!seen) return DONE;
-  const show = holdStyle(el, { display });
-  const wasInert = el.inert;
-  el.inert = true;
-  return animateBox(el, from, shutBox(el), () => { show(); el.inert = wasInert; });
+  if (!takesTime(el) || el.parentElement?.closest?.(".hidden") || (!open && !seen)) {
+    forget(el);
+    change();
+    return DONE;
+  }
+  return startFold({ el, open, gives, display: seen ? display : "" }, change);
 }
 
-// For a change that makes a box taller or shorter (a collapsed group, "show more"): the height
-// unrolls from where it stands to where the change leaves it. While it shrinks the box carries
+// For a change that makes a box taller or shorter (a collapsed group, "show more"): it unrolls
+// from where it stands to where the change leaves it. While it shrinks the box carries
 // "unrolling", so the stylesheet can keep the leaving content painted.
 export function unrollBox(el, change) {
-  const from = boxOf(el);
-  endRun(el);
-  change();
-  if (!motionOn()) return DONE;
-  const to = boxOf(el);
-  if (parseFloat(to.height) < parseFloat(from.height)) el.classList.add("unrolling");
-  return animateBox(el, from, to, () => el.classList.remove("unrolling"));
+  if (!takesTime(el)) {
+    forget(el);
+    change();
+    return DONE;
+  }
+  return startFold({ el, box: true }, change);
 }
 
 // Content that folds near the end of a scrolled list would shorten it past the scroll position

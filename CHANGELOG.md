@@ -17,6 +17,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Easier to read in every color theme**: text on buttons, links, warnings and the favorite star now stands out clearly from its background, also with your own theme colors.
 - **One name per feature**: labels, messages and the help now call each feature by the same word everywhere, for example "Voice input", "Text recognition" and "Color picker".
 - **Smooth motion**: menus slide out of their button and back in, dialogs, lists and tabs open, close and move smoothly instead of jumping, the settings gear turns as the settings open, a shown password unrolls across its field, a refused entry shakes once, and the statistics charts draw themselves. The "Animations" setting turns this off.
+- **Smoother folding**: sections, groups and lists open and close without stutter, and their arrows turn along with them. "Advanced options" in the editor open in one single motion.
 - **Movement that shows the way**: views and settings pages push each other aside while the window glides to its new size, a tile grows into its editor and goes back to its place, a new color theme fades in, and the tiles rise one after the other when the app starts.
 - **More room to read**: the header of the help and the settings shrinks as you scroll and shows how far down the page you are.
 - **Dropping files**: a folder opens as you drag a file closer and takes it in.
@@ -28,6 +29,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **View tabs and view dialog by keyboard**: Escape in a grid size list closes only that list, the focus stays on the tab or folder you came from, Enter switches tabs again after dragging one, and closing the view dialog while it saves keeps its color and grid size.
 - **Setup over an installed version**: the old version now stays until you click Install, so cancelling leaves it working, and an update into the same folder keeps your taskbar pin and desktop shortcut.
 - **Uninstalling next to a portable copy**: removing the installed version no longer switches off the Windows autostart of a portable Prompt Saver.
+- **Menus of floating buttons and folders**, the placeholder form, the quick launcher and the tray menu have a fine outline instead of a shadow that the window edge cut off.
 - **Your microphone stays chosen**: voice input, screen recording and the camera window find it again by its name when Windows gives it a new number, for example after replugging. While it is unplugged the Windows default stands in, and your choice returns with the device.
 - **Offline voice input** still types what you said when the microphone is unplugged in the middle of a sentence.
 - **Offline voice input** no longer types a phrase twice when you click or type in the field while its preview is shown, or when a cough or noise follows a sentence.

@@ -248,6 +248,40 @@ option:checked { background-color: var(--accent-strong); color: var(--accent-fg)
 @starting-style {
   .pop-motion:not(.hidden) { --rolled: 1; }
 }
+/* The shadow of a box that travels through the clip above cannot be complete on the box: it would
+   end in a straight edge at the control and only be whole at rest. A sibling of the resting size
+   (popover.js) carries it instead, as two plates that together draw the shadow of the part that is
+   out, without layout in any frame. The clip then only keeps room for the focus ring at rest. */
+.pop-motion.roll-shadowed {
+  box-shadow: none;
+  --roll-room: calc(max(0, 1 - var(--rolled) * 50) * -48px);
+  --roll-edge: calc(var(--rolled) * 100% + var(--roll-room));
+  clip-path: inset(calc(var(--roll-edge) * (1 - var(--roll-up, 0)) + var(--roll-room) * var(--roll-up, 0)) var(--roll-room)
+    calc(var(--roll-edge) * var(--roll-up, 0) + var(--roll-room) * (1 - var(--roll-up, 0))) var(--roll-room) round var(--roll-radius));
+}
+.roll-shadow {
+  position: fixed;
+  pointer-events: none;
+  opacity: min(1, calc((1 - var(--rolled)) * 6));
+  transition: --rolled var(--motion-roll) var(--ease-roll), display var(--motion-roll) allow-discrete;
+}
+.hidden + .roll-shadow { --rolled: 1; display: none; transition-duration: var(--motion-panel); transition-timing-function: var(--ease-move); }
+@starting-style {
+  .roll-shadow { --rolled: 1; }
+}
+.roll-shadow::before, .roll-shadow::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--shadow);
+  --rolled: inherit;
+  --roll-half: calc(50% + var(--rolled) * 50%);
+}
+.roll-shadow:not(.up)::before, .roll-shadow.up::after { clip-path: inset(-48px -48px var(--roll-half) -48px); }
+.roll-shadow:not(.up)::after, .roll-shadow.up::before { clip-path: inset(var(--roll-half) -48px -48px -48px); }
+.roll-shadow:not(.up)::after { translate: 0 calc(var(--rolled) * -100%); }
+.roll-shadow.up::after { translate: 0 calc(var(--rolled) * 100%); }
 .num-pop::-webkit-scrollbar { width: 6px; }
 .num-pop::-webkit-scrollbar-track { background: transparent; margin: 6px 0; }
 .num-pop::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 3px; }
