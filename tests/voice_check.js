@@ -29,6 +29,12 @@ async function main() {
   check("multi-word wins (klammer)", on("Klammer auf Text Klammer zu"), "(Text)");
   check("space before an opening bracket", on("siehe Klammer auf Seite zwei Klammer zu"), "siehe (Seite zwei)");
 
+  // Quote, hyphen, slash and the long dash each sit on their own side of the neighbouring words.
+  check("quotes wrap the words between them", on("he said quote yes quote now", { lang: "en" }), 'he said "yes" now');
+  check("hyphen joins both words", on("e hyphen mail", { lang: "en" }), "e-mail");
+  check("slash joins both words", on("und Schrägstrich oder"), "und/oder");
+  check("long dash keeps a space on both sides", on("Ergebnis Gedankenstrich gut"), "Ergebnis \u2013 gut");
+
   // Capitalization only right after a mark WE just inserted.
   check("caps after sentence end", on("Das ist gut Punkt weiter geht es"), "Das ist gut. Weiter geht es");
   check("no caps mid-sentence", on("eins zwei drei"), "eins zwei drei");
