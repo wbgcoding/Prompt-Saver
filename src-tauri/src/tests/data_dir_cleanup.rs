@@ -423,6 +423,18 @@ fn deleting_my_data_also_removes_the_per_user_local_tool_folder() {
 }
 
 #[test]
+fn uninstalling_leaves_the_autostart_entry_of_another_copy() {
+    let nsi = include_str!("../../installer.nsi").replace("\r\n", "\n");
+    let section = nsi.split("\nSection Uninstall").nth(1).expect("uninstall section").split("SectionEnd").next().unwrap();
+    let run = "HKCU \"Software\\Microsoft\\Windows\\CurrentVersion\\Run\" \"${AUTOSTARTKEY}\"";
+    let read = section.find(&format!("ReadRegStr $0 {run}")).expect("reads whose entry it is");
+    let delete = section.find("DeleteRegValue").expect("delete of the entry");
+    assert!(read < delete);
+    let between = &section[read..delete];
+    assert!(between.contains("$INSTDIR\\${MAINBINARYNAME}.exe") && between.contains("$3 == $1"), "compares with its own path");
+}
+
+#[test]
 fn the_live_data_folder_is_never_cleaned_whatever_was_remembered() {
     // LAST_OLD_DATA_DIR is one global; the other tests that set it hold the same lock.
     let _serial = DDLOCK_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());

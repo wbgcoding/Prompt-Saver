@@ -1346,8 +1346,16 @@ Section Uninstall
   ; If it doesn't exist, it does nothing.
   ; We do this when not updating (to preserve the registry value on updates)
   ${If} $UpdateMode <> 1
-    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${AUTOSTARTKEY}"
-    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "${AUTOSTARTKEY}"
+    ; The entry may belong to another copy, such as a portable one: that one stays.
+    ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${AUTOSTARTKEY}"
+    StrCpy $1 '"$INSTDIR\${MAINBINARYNAME}.exe"'
+    StrLen $2 $1
+    StrCpy $3 $0 $2
+    ${If} $0 == ""
+    ${OrIf} $3 == $1
+      DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${AUTOSTARTKEY}"
+      DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "${AUTOSTARTKEY}"
+    ${EndIf}
   ${EndIf}
 
   ; Delete the data folder if that was chosen on the data page, and if not updating
