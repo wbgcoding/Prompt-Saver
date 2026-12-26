@@ -106,6 +106,72 @@ SECTION = """\
       }
       stubVer.list_versions = realList;
     }
+    // Clearing the text of a stored prompt is not a save: the editor stays open and points at
+    // the field. A picture that copies itself has no text of its own and still saves.
+    {
+      const coreE = await import('./core.js');
+      const sessionE = await import('./editorSession.js');
+      const stubE = window.__STUB_RESULTS__;
+      const modalE = document.getElementById('modal');
+      const textE = document.getElementById('modal-text');
+      const updatesE = () => (window.__SMOKE_CALLS__ || []).filter((c) => c === 'update_prompt').length;
+      const realUpdateE = stubE.update_prompt, realGetE = stubE.get_prompt;
+      // Nothing this block saves may reach the fixtures.
+      stubE.update_prompt = (a) => ({ ...realGetE(a), name: a.name, text: a.text });
+      const typeE = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+      const confirmE = async () => { document.activeElement?.blur(); await click('modal-confirm'); await sleep(300); };
+      const leaveE = async () => {
+        if (modalE.classList.contains('hidden')) return;
+        await click('modal-close-x');
+        await sleep(200);
+        if (!document.getElementById('confirm-modal').classList.contains('hidden')) { await click('confirm-alt'); await sleep(200); }
+      };
+      const refusedE = async (what) => {
+        const n = updatesE();
+        await confirmE();
+        if (updatesE() !== n) out.errors.push('empty save, ' + what + ': update_prompt was called');
+        if (modalE.classList.contains('hidden')) out.errors.push('empty save, ' + what + ': the editor closed');
+      };
+
+      if (!await openEditor('p1')) out.errors.push('empty save: the editor did not open');
+      else {
+        typeE(textE, '   ');
+        await refusedE('cleared text');
+        if (document.activeElement !== textE) out.errors.push('empty save: the text field did not get the focus');
+        await leaveE();
+      }
+
+      const flagsE = coreE.settings.ui_flags;
+      coreE.settings.ui_flags = { ...(flagsE || {}), rotatingPrompts: true };
+      await sessionE.editPrompt('p10');
+      await sleep(400);
+      const entriesE = [...document.querySelectorAll('#modal-rotate-list .rotate-entry-input')];
+      if (entriesE.length < 2) out.errors.push('empty save: the rotating prompt shows ' + entriesE.length + ' entries');
+      else {
+        for (const ta of entriesE) typeE(ta, '');
+        await refusedE('every rotating entry cleared');
+      }
+      await leaveE();
+      coreE.settings.ui_flags = flagsE;
+
+      // A restored draft can open a stored prompt with its text already gone.
+      sessionE.openModal({ mode: 'edit', id: 'p1', name: 'Restored draft', text: '', title: 'Edit' });
+      await sleep(300);
+      await refusedE('restored draft without text');
+      await leaveE();
+
+      stubE.get_prompt = (a) => ({ ...realGetE(a), copy_image: true, show_image: true });
+      await sessionE.editPrompt('p11');
+      await sleep(400);
+      const before = updatesE();
+      await confirmE();
+      if (updatesE() === before || !modalE.classList.contains('hidden')) out.errors.push('empty save: a picture prompt that copies the picture did not save');
+      await leaveE();
+      stubE.get_prompt = realGetE;
+      stubE.update_prompt = realUpdateE;
+      await (await import('./views.js')).renderGrid();
+      await sleep(200);
+    }
     // The discard question offers Save beside Discard and Keep editing: Save stores the edit and
     // closes the editor, Discard closes it without saving.
     for (const answer of ['save', 'discard', 'keep']) {

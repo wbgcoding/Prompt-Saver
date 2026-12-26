@@ -27,6 +27,9 @@
 - **Confidential prompts** in floating buttons and folders now ask for the vault password and copy correctly, and a locked button shows its name with a lock.
 - **Confidential prompts** stay out of the Windows clipboard history and cloud clipboard also when copied with filled placeholders, from a rotation or as part of a chain.
 - **Confidential prompts**: the compare view asks before it writes confidential text into an ordinary prompt, and the export says that only this vault can read encrypted prompts again.
+- **Editor**: clearing the text of a saved prompt no longer stores an empty prompt; the editor stays open and points at the field.
+- **Library**: saving a prompt in the editor keeps your place in the list instead of jumping back to the top.
+- **"From the start"**: closing the editor right after pressing it no longer shows an error.
 - **Command line**: `settings set` refuses settings it cannot change instead of reporting success, and `export --ids` says so when a named prompt is confidential.
 - **TXT export**: an image caption with a line break no longer spills into the prompt text on import.
 - **Confidential prompts**: a changed lock time also applies to a vault that is already open, and plain text copies left in the sync folder go to the recycle bin.
