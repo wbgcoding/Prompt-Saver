@@ -831,7 +831,7 @@ SECTION = """\
       stubK.update_prompt = (a) => {
         const m = manyK.find((x) => x.id === a.id);
         if (!m) return realUpdateK(a);
-        Object.assign(m, { name: a.name, text: a.text });
+        Object.assign(m, a.name !== undefined && { name: a.name }, a.text !== undefined && { text: a.text });
         return { ...m };
       };
       coreK.assignPrompts([...keepK, ...manyK.map((p) => ({ ...p }))]);

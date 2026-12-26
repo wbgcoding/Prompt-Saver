@@ -23,6 +23,7 @@ import { updateSecretToggleUi, ensureSecretVaultUnlocked } from "./editorVault.j
 import { setNotesOpen, focusModalText } from "./editorMd.js";
 import { syncModalImageUi } from "./editorFile.js";
 import { rotationActive, rotationUiOn } from "./editorRotate.js";
+import { captureSaveBase, editorTexts, editorValues, saveEdit } from "./editorSave.js";
 
 // Whatever had keyboard focus before the editor opened, so closing returns focus there instead
 // of dropping it to document.body (a keyboard user's next Tab would restart from the top).
@@ -101,6 +102,7 @@ export function openModal({ mode, id, name = "", text = "", color = "", image = 
   modal.root.classList.remove("hidden");
   syncModalImageUi(mode, true);
   assignModalInitial(modalSnapshot());
+  if (mode === "edit") captureSaveBase(text, variants);
   armDraftAutosave();
   if (secret) discardEditorDraft();
   growFrom(tile, dialogBox());
@@ -229,21 +231,11 @@ export async function confirmModal() {
     await filePreviewPending.catch(() => {});
     if (!modalState || modalSaving || session !== modalSession) return;
   }
-  const name = modal.name.value.trim();
-  // While rotating, the real text lives in rotateEntries, not modal.text. rotationActive()
-  // (raw): with the feature off but the prompt still holding stored entries, they must still be
-  // preserved on save: entry 0 comes from the visible, editable textarea (the surface the user
-  // just edited), entries 1..n untouched from modalState.
+  // While rotating, the real text lives in rotateEntries, not modal.text.
   const rotating = rotationUiOn();
-  const hasVariants = rotationActive();
-  const rawTexts = rotating
-    ? modalState.rotateEntries
-    : hasVariants
-      ? [modal.text.value, ...modalState.rotateEntries.slice(1)]
-      : [modal.text.value];
   // A {?} with no name inside never becomes a fillable variable: warn now,
   // while it is still one click away from being fixed, instead of after it is saved.
-  if (rawTexts.some(hasEmptyVarToken)) {
+  if (editorTexts().some(hasEmptyVarToken)) {
     const proceed = await confirmDialog({
       title: t("emptyVarTitle"),
       message: t("emptyVarBody"),
@@ -252,43 +244,20 @@ export async function confirmModal() {
     });
     if (!proceed) { if (!rotating) focusModalText(); return; }
   }
-  // "empty entries are dropped on save" applies to entry 1 too: the first
-  // surviving non-blank entry becomes the prompt's own text.
-  const rotateFilled = (rotating || hasVariants) ? rawTexts.map((s) => s.trim()).filter(Boolean) : [];
-  const variants = rotateFilled.slice(1);
-  const rotateMode = variants.length ? (modalState.rotateMode === "random" ? "random" : "") : "";
-  const rotateAuto = variants.length ? !!modalState.rotateAuto : false;
-
-  const color = modalState.color || "";
-  const image = modalState.image || "";
-  const filePath = modalState.filePath || "";
-  const iconPath = modalState.iconPath || "";
-  const caption = modal.caption.value.trim();
-  const captionSize = Number(modal.captionSize.value) || 0;
-  const font = modal.fontSel.value;
-  const fontSize = Number(modal.sizeSel.value) || 0;
-  const favorite = modal.fav.classList.contains("active");
-  // Sent even while the feature is off, so switching it off never drops stored
-  // tags or notes.
-  const tags = modalState.tags || [];
-  const notes = modal.notesText.value;
-  const hotkey = modalState.hotkey || "";
-  const hotkeyPaste = hotkey ? (modalState.hotkeyPaste || "") : "";
-  const pdfPage = modalState.pdfPage || 0;
+  // NOTE: Tauri expects camelCase keys for snake_case Rust args.
+  const values = editorValues();
+  const { name, color, image, showImage, copyImage, filePath, pdfPage, iconPath, caption, captionSize, font, fontSize, favorite, tags, notes, hotkey, hotkeyPaste, variants, rotateMode, rotateAuto } = values;
   // Double-click on an empty cell opened this dialog for that exact spot: the
   // backend's own first-free-cell placement would otherwise ignore it.
   const targetCell = modalState.targetCell;
-  // NOTE: Tauri expects camelCase keys for snake_case Rust args.
-  // Path media (gif/video icon or attachment) shows without a stored image.
-  const showImage =
-    image || mediaKind(filePath) || mediaKind(iconPath) ? modalState.showImage : false;
-  const copyImage = image ? modalState.copyImage : false;
   let saved = null;
+  // Set when the editor stays open: the question about two versions or the unlock was cancelled.
+  let kept = false;
   modalSaving = true;
   modal.confirm.disabled = true;
   try {
     if (modalState.mode === "create") {
-      const text = (rotating || hasVariants) ? (rotateFilled[0] || "") : modal.text.value.trim();
+      const text = rotationActive() ? (editorTexts().map((s) => s.trim()).find(Boolean) || "") : modal.text.value.trim();
       // Nothing to save yet: keep the dialog (and everything else typed into it)
       // and point at the missing text, like a missing name does.
       if (!text) { pointAtMissing(() => { if (!rotating) focusModalText(); }); return; }
@@ -304,30 +273,17 @@ export async function confirmModal() {
       // The name doubles as the copy text when shown as text.
       saved = await invoke("add_prompt", { name, text: name, color, image, showImage, copyImage, filePath, pdfPage, iconPath, caption, captionSize, font, fontSize, favorite, tags, notes, hotkey, hotkeyPaste, variants: [], rotateMode: "", rotateAuto: false });
     } else {
-      const text = copyImage || filePath ? name : ((rotating || hasVariants) ? (rotateFilled[0] || "") : modal.text.value);
       // Clearing the text is not a save; a prompt that was already empty stays editable.
-      if (!text.trim() && !(copyImage || filePath) && (modalState.textOpened || "").trim()) {
+      if (!values.text.trim() && !(copyImage || filePath) && (modalState.textOpened || "").trim()) {
         pointAtMissing(() => { if (!rotating) focusModalText(); });
         return;
       }
-      const args = { id: modalState.id, name, text, color, showImage, copyImage, filePath, pdfPage, iconPath, caption, captionSize, font, fontSize, favorite, tags, notes, hotkey, hotkeyPaste, variants, rotateMode, rotateAuto };
-      // The image field only travels when it actually changed: an untouched
-      // picture is left to the backend, and "" only ever means the remove button.
-      if (image !== (modalState.imageOpened || "")) args.image = image;
-      try {
-        saved = await invoke("update_prompt", args);
-      } catch (err) {
-        if (String(err) !== "secret-locked") throw err;
-        // The vault key ran out while the dialog was open: nothing typed is lost,
-        // so ask for the password and save once more. A cancelled unlock keeps
-        // the dialog as it is.
-        if (!(await ensureSecretVaultUnlocked())) return;
-        saved = await invoke("update_prompt", args);
-      }
+      saved = await saveEdit(values);
+      if (saved === undefined) { kept = true; return; }
       // Save can turn rotateAuto off (or drop it below two entries) while a session for this prompt
       // is armed: end it now instead of waiting for the next paste to notice, like the tile menu's
       // own toggle. A no-op on the backend if no session runs for this id.
-      if (!rotateAuto) await invoke("rotation_end_auto", { id: modalState.id }).catch(() => {});
+      if (saved && !saved.rotate_auto) await invoke("rotation_end_auto", { id: modalState.id }).catch(() => {});
     }
   } catch (err) {
     const errStr = String(err);
@@ -347,6 +303,8 @@ export async function confirmModal() {
   } finally {
     modalSaving = false;
     modal.confirm.disabled = false;
+    // The disabled button could not take the focus the closing question gave back.
+    if (kept) modal.confirm.focus();
   }
   // The entry vanished while it was open (deleted elsewhere): closing now would
   // lose everything typed, so the dialog stays and offers the text as a new one.

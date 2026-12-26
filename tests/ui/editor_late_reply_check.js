@@ -89,6 +89,7 @@ later(async () => {
     "var filePreviewPending = null, modalSaving = false, previewReq = 0;",
     extractBlock(session, "function trackFilePreview("),
     extractBlock(session, "async function confirmModal("),
+    read("editorSave.js").replace(/^import .*$/gm, "").replace(/^export /gm, ""),
     extractBlock(bind, "async function pickReplacementMedia("),
     extractBlock(bind, 'modal.replaceImg.addEventListener("click", async () => {') + ");",
     extractBlock(bind, 'modal.removeImg.addEventListener("click", () => {') + ");",
