@@ -90,13 +90,17 @@ COMMON = """
     document.documentElement.style.setProperty('--smoke-tick', String(Date.now()));
     document.body.getBoundingClientRect();
   }, 40);
+  // The buttons are static markup and only work once the app has bound them, which takes
+  // longer on a cold first start; the grid is drawn after that.
+  const booted = () => until(() => document.querySelector('#grid .tile'));
   const openLibrary = async () => {
-    await until(() => $('library-btn') && $('gear'));
+    await booted();
     await sleep(500);
     $('library-btn').click();
     await sleep(400);
   };
   const openExpert = async () => {
+    await booted();
     $('gear').click();
     await sleep(250);
     $('expert-open').click();
@@ -243,7 +247,7 @@ ABOUT = """
 (async () => {""" + COMMON + """
   try {
     if (innerWidth !== %d) errs.push('about: the page is ' + innerWidth + 'px wide, expected %d');
-    await until(() => $('gear'));
+    await booted();
     await sleep(500);
     $('gear').click();
     await sleep(400);
@@ -502,7 +506,7 @@ SETTINGS_PAGES = """
 <script>
 (async () => {""" + COMMON + """
   try {
-    await until(() => $('gear'));
+    await booted();
     await sleep(500);
     $('gear').click();
     await sleep(300);
@@ -539,7 +543,7 @@ TEXT_SCALE = """
 (async () => {""" + COMMON + """
   try {
     document.documentElement.style.setProperty('--text-scale', '1.5');
-    await until(() => $('gear'));
+    await booted();
     await sleep(500);
     $('gear').click();
     await sleep(400);
