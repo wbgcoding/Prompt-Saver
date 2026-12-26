@@ -959,4 +959,104 @@ SECTION = """\
       await views.renderGrid(true);
     }
     // end of view keyboard probe
+    // 810: a tile pushed out of its cell takes a free one, the cell an archived prompt keeps
+    // is given away only when no other is left, and the enlarge button seats who has none.
+    {
+      const core810 = await import('./core.js');
+      const views810 = await import('./views.js');
+      const tiles810 = await import('./tiles.js');
+      const lib810 = await import('./library.js');
+      const inv810 = window.__TAURI__.core.invoke;
+      const home810 = core810.settings.active_view;
+      const multi810 = core810.settings.ui_flags.multiViewPrompt === true;
+      // The tag name is stored on first use; without it nothing counts as archived.
+      const text810 = core810.txt('archiveTag');
+      const tag810 = (await import('./librarySearch.js')).archiveTagName();
+      await inv810('set_ui_text', { key: 'archiveTag', value: tag810 });
+      const [a, b, c, d, z, e] = core810.prompts.filter((p) => !(p.tags || []).length && !p.secret && !p.locked).slice(0, 6).map((p) => p.id);
+      let view810 = null;
+      const at = (id) => (views810.layoutOf(views810.activeView())[id] || []).join(',');
+      const drop = async () => {
+        for (const f of core810.settings.tile_folders.filter((f) => f.view_id === view810)) await inv810('delete_tile_folder', { id: f.id });
+        await inv810('delete_view', { id: view810 });
+      };
+      const fresh = async (layout, folderCell) => {
+        if (view810) await drop();
+        view810 = (await inv810('add_view', { name: 'V810', color: '' })).active_view;
+        await inv810('set_view_grid', { id: view810, cols: 2, rows: 2 });
+        await inv810('set_layout', { layout });
+        if (folderCell) await inv810('save_tile_folder', { id: '', name: 'F810', color: '', viewId: view810, cell: folderCell, members: [c, d] });
+        await views810.renderGrid();
+      };
+      await inv810('set_ui_flag', { key: 'multiViewPrompt', enabled: true });
+      await inv810('batch_prompts', { ids: [z], action: 'tag-add', tag: tag810 });
+      if (!e) out.errors.push('810: the fixture has no six plain prompts');
+
+      await fresh({ [a]: [0, 0] });
+      await tiles810.placeTile(b, 0, 0);
+      if (at(b) !== '0,0' || !at(a)) out.errors.push('810: the pushed tile got no cell on a grid with free ones (a=' + at(a) + ', b=' + at(b) + ')');
+
+      await fresh({ [a]: [0, 0], [z]: [1, 0] });
+      await tiles810.placeTile(b, 0, 0);
+      if (at(a) !== '0,1' || at(z) !== '1,0') out.errors.push('810: the pushed tile did not take a truly empty cell first (a=' + at(a) + ', z=' + at(z) + ')');
+
+      await fresh({ [a]: [0, 0], [z]: [1, 0] });
+      await tiles810.placeTile(b, 1, 0);
+      if (at(b) !== '1,0' || !at(z) || at(z) === '1,0') out.errors.push('810: a drop on the kept cell removed the archived place while cells were free (z=' + at(z) + ')');
+
+      await fresh({ [a]: [0, 0], [b]: [1, 0], [c]: [0, 1], [z]: [1, 1] });
+      await tiles810.placeTile(d, 0, 0);
+      if (at(a) !== '1,1' || at(z)) out.errors.push('810: with only a kept cell free the pushed tile did not take it (a=' + at(a) + ', z=' + at(z) + ')');
+
+      await fresh({ [a]: [0, 0], [b]: [1, 0], [c]: [0, 1], [z]: [1, 1] });
+      lib810.renderLibrary();
+      await sleep(150);
+      const add810 = document.querySelector('#library-list .lib-item[data-id="' + d + '"] .lib-add');
+      if (!add810) out.errors.push('810: the library row has no add button');
+      else {
+        add810.click();
+        await sleep(250);
+        if (at(d) !== '1,1' || at(z)) out.errors.push('810: the add button does not use the kept cell of an otherwise full grid (d=' + at(d) + ', z=' + at(z) + ')');
+      }
+      // The archived prompt comes back: it has no cell, the notice says so, the button seats it.
+      await inv810('batch_prompts', { ids: [z], action: 'tag-remove', tag: tag810 });
+      await views810.renderGrid();
+      const notice810 = document.getElementById('grid-overflow');
+      if (notice810.classList.contains('hidden')) out.errors.push('810: no notice for the returned prompt without a cell');
+      document.getElementById('grid-overflow-grow').click();
+      await sleep(250);
+      if (!at(z)) out.errors.push('810: enlarging did not seat the returned prompt');
+      await inv810('batch_prompts', { ids: [z], action: 'tag-add', tag: tag810 });
+
+      await fresh({ [a]: [0, 0], [b]: [1, 0] });
+      await inv810('set_layout', { layout: { [a]: [0, 0] } });
+      await views810.renderGrid();
+      document.getElementById('grid-overflow-grow').click();
+      await sleep(250);
+      const v810 = views810.activeView();
+      if (!at(b) || v810.cols !== 2 || v810.rows !== 2) out.errors.push('810: with enough cells the button does not seat the member (b=' + at(b) + ', ' + v810.cols + 'x' + v810.rows + ')');
+
+      // A kept cell counts as used for the size: the button still grows the grid.
+      await fresh({ [a]: [0, 0], [b]: [1, 0], [c]: [0, 1], [d]: [1, 1] });
+      await inv810('set_layout', { layout: { [a]: [0, 0], [b]: [1, 0], [c]: [0, 1], [z]: [1, 1] } });
+      await views810.renderGrid();
+      document.getElementById('grid-overflow-grow').click();
+      await sleep(250);
+      if (!at(d)) out.errors.push('810: the button does nothing when a kept cell holds the last place');
+
+      const folderCell810 = () => ((core810.settings.tile_folders.find((f) => f.view_id === view810) || {}).cell || []).join(',');
+      await fresh({ [a]: [0, 0], [z]: [1, 0] }, [5, 5]);
+      if (folderCell810() !== '0,1' || at(z) !== '1,0') out.errors.push('810: a moved folder did not take a truly empty cell first (folder ' + folderCell810() + ', z=' + at(z) + ')');
+      await fresh({ [a]: [0, 0], [b]: [1, 0], [z]: [0, 1], [e]: [1, 1] }, [5, 5]);
+      await sleep(150);
+      if (folderCell810() !== '0,1' || at(z)) out.errors.push('810: on a full grid the folder did not take over the kept cell (folder ' + folderCell810() + ', z=' + at(z) + ')');
+
+      await drop();
+      await inv810('batch_prompts', { ids: [z], action: 'tag-remove', tag: tag810 });
+      await inv810('set_ui_flag', { key: 'multiViewPrompt', enabled: multi810 });
+      await inv810('set_ui_text', { key: 'archiveTag', value: text810 });
+      await inv810('set_active_view', { id: home810 });
+      await views810.renderGrid();
+      await sleep(100);
+    }
 """

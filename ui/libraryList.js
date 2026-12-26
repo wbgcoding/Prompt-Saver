@@ -1,6 +1,6 @@
 // Library list: sorting, paged rendering, rows and their icon actions.
 import { $, GRID_PLUS, ICON_EDIT, ICON_TRASH, LANG, assignDrag, assignPrompts, cellKey, flag, invoke, libThumbCache, libraryEl, optFlag, prompts, putIcon, settings, settingsEl, t, toast } from "./core.js";
-import { activeView, firstFree, layoutOf, renderGrid } from "./views.js";
+import { activeView, cellHolders, layoutOf, renderGrid, spareCell } from "./views.js";
 import { armDragOut, placeTile } from "./tiles.js";
 import { editPrompt } from "./editor.js";
 import { foldersOfView } from "./gridFolders.js";
@@ -437,14 +437,12 @@ async function libIconAction(icon, id) {
   if (!p) return;
   if (icon.classList.contains("lib-add")) {
     const view = activeView();
-    const occupied = new Map(
-      Object.entries(layoutOf(view)).map(([pid, c]) => [cellKey(...c), pid])
-    );
+    const occupied = cellHolders(layoutOf(view));
     // A folder's cell is not in the layout, but placing a tile onto it is refused.
     for (const f of foldersOfView(view.id)) occupied.set(cellKey(...(f.cell || [0, 0])), f.id);
-    const free = firstFree(occupied, view.cols, view.rows);
-    if (!free) { toast(t("gridFull")); return; }
-    await placeTile(p.id, free[0], free[1]);
+    const spare = spareCell(occupied, view.cols, view.rows);
+    if (!spare) { toast(t("gridFull")); return; }
+    await placeTile(p.id, spare.cell[0], spare.cell[1]);
     renderLibrary({ keepPlace: true });
   } else if (icon.classList.contains("lib-fav")) {
     await toggleFavoritePrompt(p);

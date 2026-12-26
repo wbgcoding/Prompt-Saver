@@ -103,6 +103,21 @@ fn a_refused_new_folder_save_leaves_the_existing_folders_untouched() {
     assert!(!settings.tile_folders.iter().find(|f| f.id == "old").map(|f| f.members.contains(&"a".to_string())).unwrap_or(false));
 }
 
+// A prompt pulled out of another view's folder is a tile of that view again, on a free cell.
+#[test]
+fn a_prompt_pulled_out_of_another_views_folder_gets_a_cell_there() {
+    let mut settings = Settings { views: vec![test_view("v"), test_view("w")], ..Settings::default() };
+    let ids: Vec<String> = ["a", "b", "c", "d"].iter().map(|s| s.to_string()).collect();
+    let key = grid_key(settings.views[1].cols, settings.views[1].rows);
+    settings.views[1].members = ids.clone();
+    settings.views[1].layouts.entry(key.clone()).or_default().insert("d".to_string(), [0, 0]);
+    settings.tile_folders = vec![test_tile_folder("other", "w", [1, 0], &["a", "b", "c"])];
+    let members = vec!["a".to_string(), "d".to_string()];
+    apply_tile_folder_save(&mut settings, &ids, "", String::new(), String::new(), "v".to_string(), [0, 0], members).unwrap();
+    let cell = settings.views[1].layouts[&key].get("a").copied();
+    assert!(cell.is_some_and(|c| c != [0, 0] && c != [1, 0]), "no free cell for the pulled prompt: {cell:?}");
+}
+
 #[test]
 fn hot_path_commands_run_off_the_main_thread() {
     // Contrast: a sync command runs on the event-loop thread and freezes the
