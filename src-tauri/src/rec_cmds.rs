@@ -223,11 +223,18 @@ pub(crate) fn resolve_recording_settings(db: &State<Db>) -> (bool, recording::Au
 #[cfg(windows)]
 pub(crate) static REC_STARTING: AtomicBool = AtomicBool::new(false);
 
+// Set once a stop or cancel has closed the take's file while it still holds the claim: the
+// claim keeps refusing a new start, the session end no longer waits for it.
+#[cfg(windows)]
+pub(crate) static REC_FILE_CLOSED: AtomicBool = AtomicBool::new(false);
+
 #[cfg(windows)]
 pub(crate) struct RecStartingGuard;
 #[cfg(windows)]
 impl Drop for RecStartingGuard {
     fn drop(&mut self) {
+        // The mark first: it must never be read together with the next claim.
+        REC_FILE_CLOSED.store(false, Ordering::SeqCst);
         REC_STARTING.store(false, Ordering::SeqCst);
     }
 }
@@ -324,6 +331,9 @@ pub(crate) async fn start_recording(
     // A fresh recording never inherits an earlier chain's closed parts; only
     // finish_and_continue_recording adds to this list.
     REC_SESSION_PARTS.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    // Released before the window work below: it waits for the window thread, which a session
+    // end keeps busy while its stop waits for this claim.
+    drop(_rec_starting_guard);
     // The stop/pause hotkeys are live only while a recording runs, and this is the transition into
     // that state. The same goes for the tray's two extra rows.
     rearm_hotkeys(&app);
@@ -373,8 +383,8 @@ pub(crate) async fn switch_recording_target(
 ) -> Result<(), String> {
     crate::require_capture_tools_for(&app)?;
     if target_kind != "window" {
-        let _ = app.emit("recording-target-switch-failed", "recording-target-switch-not-supported");
-        return Err("recording-target-switch-not-supported".to_string());
+        let _ = app.emit("recording-target-switch-failed", "recording-target-switch-window-only");
+        return Err("recording-target-switch-window-only".to_string());
     }
     {
         let guard = rstate.0.lock().unwrap_or_else(|e| e.into_inner());
@@ -627,6 +637,7 @@ pub(crate) async fn finish_and_continue_recording(
         ContinueOutcome::Continued(new_session, payload) => {
             let paused = new_session.phase == RecPhase::Paused;
             *rstate.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(*new_session);
+            drop(_rec_starting_guard); // before the window work, as in start_recording
             if paused {
                 apply_tray_menu(&app); // the tray's Pause row shows Resume again
             }
@@ -634,6 +645,7 @@ pub(crate) async fn finish_and_continue_recording(
             Ok(payload)
         }
         ContinueOutcome::StoppedInstead(err) => {
+            drop(_rec_starting_guard); // nothing to publish; the window work follows
             // Nothing is recording any more, so the region outline goes too.
             hide_rec_outline(&app);
             restore_app_windows_after_recording(&app);
@@ -799,7 +811,8 @@ fn stop_recording_with(app: &AppHandle, mode: StopMode, take_closed: &dyn Fn()) 
     // the window thread, which sits in the session-end handler during a Windows
     // shutdown, and the file must be playable before the process is ended.
     let stopped = recording::stop(session);
-    let (path, dropped, encode_error, mic_wav_path, canvas_note, crop_rect, canvas_size, resize_crop_at_ms) = stopped;
+    REC_FILE_CLOSED.store(true, Ordering::SeqCst);
+    let (path,dropped, encode_error, mic_wav_path, canvas_note, crop_rect, canvas_size, resize_crop_at_ms) = stopped;
     // Crop only when the union of every placed frame is smaller than the canvas; a window that
     // used the whole canvas leaves nothing to trim.
     let needs_crop = crop_rect.is_some_and(|(x, y, w, h)| x > 0 || y > 0 || w < canvas_size.0 || h < canvas_size.1);
@@ -944,6 +957,7 @@ pub(crate) async fn cancel_recording(app: AppHandle, rstate: State<'_, Recording
         for part in parts {
             remove_recording_part_files(&part, &trash_root);
         }
+        REC_FILE_CLOSED.store(true, Ordering::SeqCst);
         Ok(())
     })
     .await

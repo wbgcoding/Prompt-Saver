@@ -381,3 +381,17 @@ fn the_heal_tick_resets_the_reused_rec_bar_page_after_showing_it() {
     let reset = heal.find("\"rec-bar-reset\"").expect("the heal tick must reset the reused bar page");
     assert!(show < reset, "the reset follows the show so the page re-arms its buttons and poll");
 }
+
+// A second overlay request returns early while one is up, so it must not touch the switch flag
+// the running overlay was opened with: only the claim of a new session writes it.
+#[test]
+fn only_a_claimed_overlay_session_sets_the_switch_flag() {
+    let src = source!("../snip_window.rs");
+    assert_eq!(src.matches("REC_SWITCH_PICK.store(").count(), 1);
+    let claim = src.split("pub(crate) async fn begin_capture(").nth(1).unwrap().split("\n}\n").next().unwrap();
+    let claimed = claim.find("compare_exchange").expect("the session claim");
+    assert!(claimed < claim.find("REC_SWITCH_PICK.store(switch_pick").expect("begin_capture stores the flag"));
+    let switch = src.split("pub(crate) async fn open_recorder_switch(").nth(1).unwrap().split("\n}\n").next().unwrap();
+    assert!(switch.contains("begin_capture(app, state, preview, false, true, true)"));
+    assert_eq!(src.matches(", true, true).await").count(), 1, "only the switch picker asks for a switch");
+}

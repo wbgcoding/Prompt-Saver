@@ -291,6 +291,43 @@ fn moving_the_data_folder_is_refused_while_a_recording_runs() {
     }
 }
 
+// A conversion, export or crop finishes its result in the folder being left: after the copy it
+// would go with the old folder.
+#[test]
+fn moving_the_data_folder_is_refused_while_a_video_is_processed() {
+    let src = source!("../snip_data_move.rs");
+    let body = &src[src.find("pub(crate) async fn set_data_dir").unwrap()..];
+    let claim = body.find("DATA_MOVE_BUSY.compare_exchange").expect("claim");
+    let check = body.find("bg_ops_running_count() > 0 || video_jobs_running() > 0").expect("video job check");
+    let grant = body.find("consume_granted_dir").unwrap();
+    assert!(claim < check && check < grant, "claimed first, and the pick survives a refusal");
+    assert!(body.contains("\"data-move-jobs\""));
+    assert!(source!("../../../ui/errors.js").contains("\"data-move-jobs\": \"errDataMoveJobs\""));
+    for lang in ["en", "de", "es", "it", "pt", "pl", "zh", "ja", "nl", "tr", "ro", "fr"] {
+        let text = fs::read_to_string(format!("{}/../ui/i18n/{lang}.js", env!("CARGO_MANIFEST_DIR"))).unwrap();
+        assert!(text.contains("    errDataMoveJobs: \""), "{lang}");
+    }
+
+    // The other side: each command announces itself, then looks for the move.
+    let function = |file: &str, name: &str| -> String {
+        let from = file.find(name).unwrap_or_else(|| panic!("missing {name}"));
+        file[from..from + file[from..].find("\n}\n").unwrap()].to_string()
+    };
+    let ffmpeg = source!("../ffmpeg.rs");
+    for (file, name) in [
+        (ffmpeg.clone(), "fn crop_recording_to_used_area("),
+        (ffmpeg.clone(), "fn convert_recording("),
+        (source!("../video_editor_export.rs"), "fn export_video("),
+        (source!("../video_editor_batch.rs"), "fn export_recordings_batch("),
+        (source!("../video_editor_mux.rs"), "fn mux_mic_track("),
+    ] {
+        assert!(function(&file, name).contains("VideoJob::claim()?"), "{name}");
+    }
+    assert!(function(&ffmpeg, "fn crop_recording_blocking(").contains("VideoJob::start()"), "crops after a take or at quit count too");
+    let claimed = function(&ffmpeg, "fn claim() -> Result<VideoJob, String>");
+    assert!(claimed.find("start()").unwrap() < claimed.find("DATA_MOVE_BUSY.load(").expect("looks for the move"));
+}
+
 // The move and a starting capture each announce themselves first and look for the other second,
 // so no interleaving lets both through.
 #[test]

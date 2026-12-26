@@ -1801,7 +1801,7 @@ const RESULTS = {
     const top = days === 7 ? [{ name: "Prompt 2", count: 5 }, { name: "Prompt 1", count: 3 }]
       : [{ name: "Prompt 1", count: 9 }, { name: "Prompt 2", count: 6 }, { name: "Prompt 3", count: 2 }];
     return {
-      total_prompts: 12, copies7: 5, daily_counted: true,
+      total_prompts: 12, copies7: 5,
       top,
       never_used: [{ name: "Prompt 9", count: 0 }],
       copies_today: 2, copies30: 23, copies_total: 87, used_prompts: 8, favorites: 3, archived: 1,

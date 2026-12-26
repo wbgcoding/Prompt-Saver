@@ -99,6 +99,7 @@ pub(crate) async fn export_video(app: AppHandle, state: State<'_, Db>, req: Expo
     if !is_video_format(&req.format) {
         return Err("unsupported format".to_string());
     }
+    let _job = VideoJob::claim()?;
     let own_dirs = own_storage_dirs(&app, &state);
     if is_foreign_network_path(&req.src_path, &own_dirs) {
         return Err("source-not-allowed".to_string());

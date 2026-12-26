@@ -81,6 +81,24 @@ fn take_closed() {
     STOP_DONE.1.notify_all();
 }
 
+// A stop whose file is closed has nothing left the session end has to wait for: its window
+// work needs the window thread, which the wait would hold.
+pub(crate) fn take_still_open(recording: bool, claimed: bool, file_closed: bool) -> bool {
+    recording || (claimed && !file_closed)
+}
+
+// Whether a take is still open. "Finish and continue" holds the session out of the state with
+// only the start claim set; the state is read twice because a start publishes its session
+// before it drops that claim.
+#[cfg(windows)]
+fn take_open(app: &AppHandle) -> bool {
+    take_still_open(
+        super::recording_active(app),
+        super::REC_STARTING.load(Ordering::SeqCst),
+        super::REC_FILE_CLOSED.load(Ordering::SeqCst),
+    ) || super::recording_active(app)
+}
+
 // The stop runs on a worker thread (the window thread must not sit in an encoder flush);
 // a repeated call only waits for it again. The wait ends with the saved take: the window work
 // that follows on the worker needs this very thread.
@@ -88,15 +106,27 @@ fn take_closed() {
 pub(crate) fn finish_recording(app: &AppHandle) {
     let starting = !STOP_STARTED.load(Ordering::Acquire);
     if starting {
-        if !super::recording_active(app) {
+        if !take_open(app) {
             return;
         }
         STOP_STARTED.store(true, Ordering::Release);
         *STOP_DONE.0.lock().unwrap_or_else(|e| e.into_inner()) = false;
         let app = app.clone();
         std::thread::spawn(move || {
-            // The stop saves the take itself, ahead of any window work (see stop_plan).
-            let _ = super::stop_recording_for_session_end(&app, &take_closed);
+            // The stop saves the take itself, ahead of any window work (see stop_plan). A
+            // restart between two parts refuses it for a moment, so it is tried again until
+            // the next part is there: 60 tries of 200 ms span SHUTDOWN_STOP_WAIT.
+            super::stop_until_settled(
+                60,
+                || super::stop_recording_for_session_end(&app, &take_closed).is_ok(),
+                || {
+                    // The claim first: it is dropped only after the session is published.
+                    let claimed = super::REC_STARTING.load(Ordering::SeqCst);
+                    let open = claimed && !super::REC_FILE_CLOSED.load(Ordering::SeqCst);
+                    (super::recording_active(&app), open)
+                },
+                || std::thread::sleep(Duration::from_millis(200)),
+            );
             // A stop that failed never reached the plan's own signal.
             take_closed();
             STOP_STARTED.store(false, Ordering::Release);
@@ -121,7 +151,7 @@ unsafe extern "system" fn wndproc(hwnd: isize, msg: u32, w: usize, l: isize) -> 
             if let Some(app) = app {
                 #[cfg(windows)]
                 {
-                    if action == SessionAction::FlushOnly && super::recording_active(&app) {
+                    if action == SessionAction::FlushOnly && take_open(&app) {
                         block_shutdown(&app, hwnd);
                     }
                     if action == SessionAction::StopAndFlush {

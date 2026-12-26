@@ -30,6 +30,9 @@
 - **Confidential prompts**: the compare view asks before it writes confidential text into an ordinary prompt, and the export says that only this vault can read encrypted prompts again.
 - **Editor**: clearing the text of a saved prompt no longer stores an empty prompt; the editor stays open and points at the field.
 - **Editor**: saving no longer undoes what another window, the command line or folder sync changed while the editor was open. Only your own changes are stored, and if the same text was changed in both places the app asks which one to keep.
+- **Screen recording**: logging off or shutting down Windows while a recording is being split into a new part now saves the take.
+- **Screen recording**: picking a region or a screen after "Switch" now says that only a window can be picked, and another capture started while you are picking no longer makes the switch do nothing.
+- **Camera recording**: a camera or microphone that is disconnected during a take is reported, and what was recorded up to then is saved. A recording folder changed in the settings shows in the open camera window.
 - **Library**: saving a prompt in the editor keeps your place in the list instead of jumping back to the top.
 - **"From the start"**: closing the editor right after pressing it no longer shows an error.
 - **Command line**: `settings set` refuses settings it cannot change instead of reporting success, and `export --ids` says so when a named prompt is confidential.
@@ -114,6 +117,7 @@
 - **Folder sync**: a change that had not reached the folder yet is no longer replaced by the older file, for example after a restart, after switching the sync off and on again, or when a file's date alone changes.
 - **Folder sync** keeps a copy before it replaces a damaged prompt file, or a text in the app that the folder never had, also with history switched off.
 - **Folder sync** no longer overwrites newer files with older text after only the prompts or only the settings were restored or imported from a backup.
+- **Videos and the data folder**: converting or cropping a recording keeps every audio track and the files that belong to it, the data folder waits until a video is finished before it moves, and the taskbar icon no longer stays red after a failed job.
 
 ## Prompt Saver 4.0.0
 
