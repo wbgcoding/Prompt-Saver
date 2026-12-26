@@ -172,24 +172,32 @@ SECTION = """\
           await sleep(80);
         }
       };
+      // A rotating or media prompt has no text field: the first tile that opens with the
+      // rendered pane on screen is taken.
       const openEditor = async () => {
-        document.querySelector('#grid .tile')?.dispatchEvent(
-          new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
-        await sleep(200);
-        document.querySelector('#ctx [data-act="edit"]')?.click();
-        await sleep(400);
-        return !document.getElementById('modal').classList.contains('hidden');
+        const count = document.querySelectorAll('#grid .tile').length;
+        for (let i = 0; i < count; i++) {
+          document.querySelectorAll('#grid .tile')[i]?.dispatchEvent(
+            new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+          await sleep(200);
+          document.querySelector('#ctx [data-act="edit"]')?.click();
+          await sleep(400);
+          if (document.getElementById('modal').classList.contains('hidden')) continue;
+          if (!document.getElementById('modal-md-preview').closest('.hidden')) return true;
+          await dirtyClose();
+        }
+        return false;
       };
       // Each case opens the editor anew: the rendered pane is its resting state then.
       const probe = async (name, token, phrase, fieldFocusedFirst) => {
         if (!(await openEditor())) {
-          out.errors.push('vp73 ' + name + ': could not open the editor');
+          out.errors.push('vp73 ' + name + ': NOT_MEASURED, no prompt opens with the preview');
           return;
         }
         const field = document.getElementById('modal-text');
         const pane = document.getElementById('modal-md-preview');
         const mic = document.getElementById('modal-voice-btn');
-        if (!field.classList.contains('hidden') || pane.classList.contains('hidden')) {
+        if (!field.classList.contains('hidden') || pane.closest('.hidden')) {
           out.errors.push('vp73 ' + name + ': NOT_MEASURED, the editor did not open in the Markdown preview');
         }
         if (fieldFocusedFirst) {
