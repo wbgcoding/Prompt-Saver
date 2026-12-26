@@ -220,7 +220,7 @@ pub(crate) async fn float_folder_drop(app: AppHandle, state: State<'_, Db>, id: 
         // The folder sync's record of who sits in a pill folder, saved together with the folders.
         let store = &mut *store;
         note_float_members(&mut store.settings, &store.prompts);
-        save_settings(&app, &store.settings);
+        save_placement(&app, store);
     }
     sync_float_windows(&app);
     Ok(true)
@@ -432,7 +432,7 @@ pub(crate) fn rename_float_folder(app: AppHandle, state: State<Db>, id: String, 
             Some(folder) => folder.name.clone_from(&name),
             None => return Err("unknown folder".to_string()),
         }
-        save_settings(&app, &store.settings);
+        save_placement(&app, &store);
     }
     if let Some(win) = app.get_webview_window(&folder_label(&id)) {
         let _ = win.set_title(&name);
@@ -530,7 +530,7 @@ pub(crate) async fn dissolve_float_folder(app: AppHandle, state: State<'_, Db>, 
                 .floating
                 .insert(mid.clone(), Pos { x: x.round() as i32, y: y.round() as i32, ..Default::default() });
         }
-        save_settings(&app, &store.settings);
+        save_placement(&app, &store);
     }
     set_folder_expansion(&app, &id, None);
     sync_float_windows(&app);
@@ -594,7 +594,7 @@ pub(crate) async fn remove_folder_member(
             .insert(id, Pos { x: nx.round() as i32, y: ny.round() as i32, ..Default::default() });
         let ids: Vec<String> = store.prompts.iter().map(|p| p.id.clone()).collect();
         normalize_float_folders(&mut store.settings.float_folders, &ids);
-        save_settings(&app, &store.settings);
+        save_placement(&app, &store);
     }
     sync_float_windows(&app);
     Ok(())

@@ -93,6 +93,7 @@
 - **Grid folders** show the pictures of their prompts right after the start.
 - **Switching views** twice in a row no longer shows the prompts of the view before.
 - **Video editor**: inserted videos with non-square pixels keep their proportions, the timeline fills in as soon as the length is known, and closing cancels a running export only after your editing state is saved.
+- **Folder sync**: moved tiles, views and folders stay where you put them after a restart.
 
 ## Prompt Saver 4.0.0
 
