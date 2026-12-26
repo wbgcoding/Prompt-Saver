@@ -66,6 +66,12 @@ FIND = """
     for (let i = 0; i < (tries || 80) && !fn(); i++) await sleep(50);
     return fn();
   };
+  // The buttons are static markup and only work once the app has read its settings
+  // and bound them, which takes longer on a cold first start.
+  const openSettings = () => until(() => {
+    document.getElementById('gear').click();
+    return !document.getElementById('settings').classList.contains('hidden');
+  });
   // Every tab in turn; returns one entry per row found, where it was found.
   const scan = async (wanted) => {
     const found = {};
@@ -110,7 +116,7 @@ FORMAT_PROBE = """
   try {
     await until(() => document.getElementById('gear') && document.getElementById('library-btn'));
     await sleep(400);
-    document.getElementById('gear').click();
+    await openSettings();
     await sleep(200);
     document.getElementById('expert-open').click();
     await sleep(300);
@@ -165,7 +171,7 @@ PROBE_ON = """
   try {
     await until(() => document.getElementById('gear') && document.getElementById('library-btn'));
     await sleep(400);
-    document.getElementById('gear').click();
+    await openSettings();
     await sleep(200);
     document.getElementById('expert-open').click();
     await sleep(300);
@@ -203,7 +209,7 @@ PROBE_OFF = """
   try {
     await until(() => document.getElementById('gear') && document.getElementById('library-btn'));
     await sleep(400);
-    document.getElementById('gear').click();
+    await openSettings();
     await sleep(200);
     document.getElementById('expert-open').click();
     await sleep(300);
@@ -231,7 +237,7 @@ LAYOUT_PROBE = """
   try {
     await until(() => document.getElementById('gear') && document.getElementById('library-btn'));
     await sleep(400);
-    document.getElementById('gear').click();
+    await openSettings();
     await sleep(200);
     const langSel = document.getElementById('lang-select');
     langSel.value = 'de';
@@ -274,7 +280,7 @@ VALUE_TEXT_PROBE = """
   try {
     await until(() => document.getElementById('gear') && document.getElementById('library-btn'));
     await sleep(400);
-    document.getElementById('gear').click();
+    await openSettings();
     await sleep(200);
     const langSel = document.getElementById('lang-select');
     langSel.value = 'de';
