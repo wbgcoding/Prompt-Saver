@@ -828,6 +828,40 @@ fn the_cache_loads_once_per_model_and_reuses_it() {
     assert!(cache.is_loaded());
 }
 
+// A load that outlived its limit still holds the cache: the window has to hear of the end anyway,
+// and the model that arrives later must not stay in memory for good.
+#[test]
+fn a_late_end_is_reported_while_the_load_still_holds_the_cache() {
+    let cache: Arc<ModelCache<u32>> = Arc::new(ModelCache::new());
+    let (inside_tx, inside_rx) = mpsc::channel();
+    let (go_tx, go_rx) = mpsc::channel::<()>();
+    let loading = cache.clone();
+    let loader = std::thread::spawn(move || {
+        let load = move || {
+            inside_tx.send(()).unwrap();
+            let _ = go_rx.recv();
+            Ok(1)
+        };
+        loading.acquire("base", None, load).map(|_| ())
+    });
+    inside_rx.recv_timeout(Duration::from_secs(10)).unwrap();
+    let (report_tx, report_rx) = mpsc::channel();
+    let releasing = cache.clone();
+    let session = std::thread::spawn(move || {
+        let release = move || {
+            releasing.release(Instant::now());
+        };
+        end_session(true, release, move || report_tx.send(()).unwrap());
+    });
+    report_rx.recv_timeout(Duration::from_secs(10)).expect("the end is reported while the load still runs");
+    go_tx.send(()).unwrap();
+    loader.join().unwrap().unwrap();
+    session.join().unwrap();
+    let keep = Duration::from_secs(300);
+    assert!(matches!(cache.sweep(Instant::now() + keep, keep), Sweep::Done));
+    assert!(!cache.is_loaded(), "the late model is marked idle and freed after the keep time");
+}
+
 #[test]
 fn a_replaced_model_file_loads_again() {
     let cache: ModelCache<u32> = ModelCache::new();

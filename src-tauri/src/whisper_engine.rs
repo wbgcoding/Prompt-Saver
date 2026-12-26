@@ -149,6 +149,21 @@ pub(crate) fn spawn_sweeper<T: Send + Sync + 'static>(cache: &'static ModelCache
     }
 }
 
+// The last two steps of a session: giving the model back and telling the window it is over.
+// `late`: a load given up on may still hold the cache, and the release waits for it. The window
+// hears of the end first then; the release still follows, or the model that arrives later would
+// never be marked idle.
+#[cfg_attr(not(feature = "whisper"), allow(dead_code))]
+pub(crate) fn end_session(late: bool, release: impl FnOnce(), report: impl FnOnce()) {
+    if late {
+        report();
+        release();
+    } else {
+        release();
+        report();
+    }
+}
+
 // ---------- Active model marker ----------
 
 // Holds the "this model is in use" marker for as long as it lives, so a delete cannot take the
@@ -1300,18 +1315,22 @@ pub(crate) mod real {
         ));
         let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| session_body(&a)))
             .unwrap_or(SessionOutcome { reason: "error", phrases: 0, error: Some("voice-failed".to_string()) });
-        release_model();
-        drop(active);
         let error = outcome.error.or_else(|| (outcome.reason == "silence" && outcome.phrases == 0).then(|| "voice-nothing-heard".to_string()));
-        append_crash_log(&format!(
-            "voice: local session end reason={} phrases={} error={} after {} ms",
-            outcome.reason,
-            outcome.phrases,
-            error.as_deref().unwrap_or("-"),
-            started.elapsed().as_millis()
-        ));
-        a.ended.store(true, Ordering::SeqCst);
-        crate::voice::emit_end_events(&a.app, a.id, a.token, outcome.reason, error.as_deref(), a.mic_name.as_deref());
+        // A load that ran out of time, or one a stop did not wait for, may still be running.
+        let late = error.as_deref() == Some(VOICE_ERR_LOAD) || outcome.reason == "shutdown";
+        end_session(late, release_model, move || {
+            // Before `ended`: dropped later, the guard would clear the marker of a new session.
+            drop(active);
+            append_crash_log(&format!(
+                "voice: local session end reason={} phrases={} error={} after {} ms",
+                outcome.reason,
+                outcome.phrases,
+                error.as_deref().unwrap_or("-"),
+                started.elapsed().as_millis()
+            ));
+            a.ended.store(true, Ordering::SeqCst);
+            crate::voice::emit_end_events(&a.app, a.id, a.token, outcome.reason, error.as_deref(), a.mic_name.as_deref());
+        });
     }
 
     // A WAV file through the live pipeline, for the test hook.

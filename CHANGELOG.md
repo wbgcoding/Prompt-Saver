@@ -115,6 +115,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Grid**: the keyboard focus stays when a picture arrives or a toolbar menu entry is switched, the favorite star on a tile follows at once, and Escape cancels dragging a prompt out of a folder.
 - **Dictating with the Markdown preview open**: the microphone in the editor now brings the text field back, so the spoken text arrives instead of being lost.
 - **Spoken punctuation**: dictated quote marks, hyphens, slashes and dashes now get the right spaces, so "e hyphen mail" becomes "e-mail".
+- **Stalled speech model**: when a model takes too long to load, dictation now reports it at once and can be started again.
 
 <!-- release-notes:end -->
 
