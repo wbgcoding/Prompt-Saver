@@ -69,7 +69,7 @@ section(() => {
   const lib = readLibrary();
   const at = lib.indexOf("classList.contains(\"lib-add\")");
   const seg = lib.slice(at, at + 1500);
-  check(/foldersOfView\(view\.id\)/.test(seg) && seg.indexOf("foldersOfView") < seg.indexOf("firstFree("), "add-to-layout must count folder cells as occupied before firstFree");
+  check(/foldersOfView\(view\.id\)/.test(seg) && seg.indexOf("foldersOfView") < seg.indexOf("spareCell("), "add-to-layout must count folder cells as occupied before firstFree");
 });
 
 // 4. Media-meta backfill repaints once for a burst of answers and not at all while the panel is closed.

@@ -316,6 +316,7 @@ section(() => {
         invoke: async (cmd) => { log.push(cmd); if (cmd === bad) throw new Error("denied"); return {}; },
         errToast: () => log.push("toast"), assignSettings: () => log.push("assign"), renderGrid: async () => { log.push("grid"); },
         folderById: () => null, saveFolder: async () => true,
+        cellHolders: () => new Map(), spareCell: () => null, foldersOfView: () => [], cellKey: (c, r) => c + "," + r,
       });
       const ok = await sb.placeTile("p1", 1, 1);
       check(ok === false && log.includes("toast") && log.includes("assign") && log[log.length - 1] === "grid", "a refused " + bad + " is toasted, re-read and redrawn");

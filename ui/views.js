@@ -133,6 +133,18 @@ export function firstFree(occupied, cols, rows) {
   return null;
 }
 
+export const cellHolders = (layout) => new Map(Object.entries(layout).map(([id, c]) => [cellKey(...c), id]));
+
+// The first cell nothing holds; with none left, the first one only an archived prompt keeps
+// (`kept` names it, the caller drops its entry). `taken` maps a cell key to who holds it.
+export function spareCell(taken, cols, rows) {
+  let cell = firstFree(taken, cols, rows);
+  if (cell) return { cell, kept: null };
+  const archived = archivedIds();
+  cell = firstFree(new Map([...taken].filter(([, id]) => !archived.has(id))), cols, rows);
+  return cell && { cell, kept: taken.get(cellKey(...cell)) };
+}
+
 // The prompts that hold a cell in `layout`, in library order: one pass with one Set lookup per
 // prompt (a plain object lookup is several times slower at this size), so the grid does no
 // other per-prompt work however large the library is (a grid draws at most cols x rows tiles;
@@ -288,18 +300,29 @@ export async function renderGrid(skipFetch = false) {
   // A folder whose cell fell outside a resized grid (or landed on a taken one) moves to the
   // first free cell, and that repair is written back.
   const folderAt = new Map();
+  const moved = [];
   for (const f of folders) {
     const [fc, fr] = f.cell || [0, 0];
     let cell = [fc, fr];
     const free = (c) => c[0] < cols && c[1] < rows &&
       !byCell.has(cellKey(c[0], c[1])) && !folderAt.has(cellKey(c[0], c[1]));
     if (!free(cell)) {
-      const spot = firstFree(new Map([...byCell, ...folderAt]), cols, rows);
-      if (!spot) continue; // no room at all: it reappears when the grid grows again
-      cell = spot;
-      saveFolder(f, { cell });
+      const spare = spareCell(new Map([...cellHolders(layout), ...folderAt]), cols, rows);
+      if (!spare) continue; // no room at all: it reappears when the grid grows again
+      cell = spare.cell;
+      moved.push([f, cell]);
     }
     folderAt.set(cellKey(cell[0], cell[1]), f);
+  }
+  // A folder on the cell an archived prompt kept has taken it over: that prompt returns as
+  // overflow instead of pushing the folder away.
+  const covered = Object.keys(layout).filter((id) => folderAt.has(cellKey(...layout[id])));
+  for (const id of covered) delete layout[id];
+  // A folder save answers with the stored settings, so a changed layout goes first.
+  const written = covered.length ? invoke("set_layout", { layout }).catch(() => {}) : null;
+  for (const [f, cell] of moved) {
+    if (written) written.then(() => saveFolder(f, { cell }));
+    else saveFolder(f, { cell });
   }
 
   // Build off-DOM, attach once (1 reflow instead of cols*rows).
@@ -966,19 +989,23 @@ export function bindViews() {
   attachGridPicker($("qg-rows"), applyQuickGrid);
 
   // Overhang row: grow the grid one step at a time, capped at gridMax, until the view has
-  // enough cells for every member (or it hits the cap, and the row stays; nothing was lost).
+  // enough cells for every member and folder (or it hits the cap, and the row stays; nothing
+  // was lost). The write also runs at an unchanged size: it seats members that have no cell.
   $("grid-overflow-grow").addEventListener("click", async () => {
     const view = activeView();
     const gm = val("gridMax");
     let cols = view.cols;
     let rows = view.rows;
-    const wanted = gridMemberIds(view).length;
+    // Archived members count too: the backend seats them like any other.
+    const folders = foldersOfView(view.id);
+    const inFolder = new Set(folders.flatMap((f) => f.members || []));
+    const live = new Set(prompts.map((p) => p.id));
+    const wanted = view.members.filter((id) => live.has(id) && !inFolder.has(id)).length + folders.length;
     while (cols * rows < wanted && (cols < gm || rows < gm)) {
       if (cols <= rows && cols < gm) cols++;
       else if (rows < gm) rows++;
       else break;
     }
-    if (cols === view.cols && rows === view.rows) return;
     await applyViewGrid(view, cols, rows);
   });
 

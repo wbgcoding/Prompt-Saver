@@ -1,5 +1,5 @@
 // Grid tiles: building, auto-fit, images, video thumbs, drag-out and auto-paste.
-import { assignDrag, assignMemberDrag, assignSettings, convertFileSrc, drag, DRAG_THRESHOLD, errToast, flag, folderArm, gateOpen, gridEl, gridSelected, ICON_FILE, ICON_IMAGE, ICON_KEYBOARD, ICON_PDF, ICON_VIDEO, IMG_WAIT, inkShadow, invoke, journalThumbCache, LANG, libraryEl, libThumbCache, LOCK_SVG, mediaBarLabels, memberDrag, optFlag, PDF_EXT, prompts, readableInk, ROTATE_SHORT_MAX, settings, t, toast, txt, val, videoCache } from "./core.js";
+import { assignDrag, assignMemberDrag, assignSettings, cellKey, convertFileSrc, drag, DRAG_THRESHOLD, errToast, flag, folderArm, gateOpen, gridEl, gridSelected, ICON_FILE, ICON_IMAGE, ICON_KEYBOARD, ICON_PDF, ICON_VIDEO, IMG_WAIT, inkShadow, invoke, journalThumbCache, LANG, libraryEl, libThumbCache, LOCK_SVG, mediaBarLabels, memberDrag, optFlag, PDF_EXT, prompts, readableInk, ROTATE_SHORT_MAX, settings, t, toast, txt, val, videoCache } from "./core.js";
 import { BUBBLE_MS, dblClickMs } from "./copyDefaults.js";
 import { applyChainToTile, chainMode, toggleChainPick } from "./chain.js";
 import { applyVideoPrefs, buildMediaBar, mediaKind } from "./media.js";
@@ -7,7 +7,7 @@ import { fitText, fontStack } from "./fonts.js";
 import { swapIcon, flipRows } from "./motion.js";
 import { FLAG_GATES } from "./expertConfig.js";
 import { applyCopySizeLevel, dragOutModKey, fileUri, rotateBadgeLabel } from "./floatShared.js";
-import { activeView, clearViewDropHover, dropTilesOnView, gridKeyOf, layoutOf, openGridSizeFor, openMiniMenu, renderGrid, resolveViewDropTarget, updateViewDropHover, viewsContaining } from "./views.js";
+import { activeView, cellHolders, clearViewDropHover, dropTilesOnView, gridKeyOf, layoutOf, openGridSizeFor, openMiniMenu, renderGrid, resolveViewDropTarget, spareCell, updateViewDropHover, viewsContaining } from "./views.js";
 import { dialogTokens, peekRotatedText } from "./promptVars.js";
 import { blockedByCooldown, copyTextWithVars, maybeCloseOnCopy, recordCopy, redrawKbFocus } from "./copyFlow.js";
 import { copyResolved, dropLibraryFront, thumbEl, toggleGridSelect } from "./library.js";
@@ -15,7 +15,7 @@ import { tileTimeLines } from "./journal.js";
 import { prettyAccel, promptHotkeysOn } from "./hotkeys.js";
 import { recordToolUsage } from "./management.js";
 import { openModal } from "./editor.js";
-import { armFolderDrop, disarmFolder, dropIntoFolder, endMemberDragLayers, folderById, folderMiniCard, openTileFolderPop, saveFolder, showMemberImage } from "./gridFolders.js";
+import { armFolderDrop, disarmFolder, dropIntoFolder, endMemberDragLayers, folderById, folderMiniCard, foldersOfView, openTileFolderPop, saveFolder, showMemberImage } from "./gridFolders.js";
 import { openTileCtx } from "./gridMenus.js";
 
 // Auto-fit cache per (text, cell size); cleared on font changes.
@@ -825,11 +825,23 @@ export async function placeTile(id, col, row) {
   const occupant = Object.entries(layout).find(
     ([oid, c]) => oid !== id && c[0] === col && c[1] === row
   );
-  if (occupant) {
-    if (old) layout[occupant[0]] = old;
-    else delete layout[occupant[0]];
-  }
   layout[id] = [col, row];
+  if (occupant) {
+    const [pushed] = occupant;
+    if (old) layout[pushed] = old;
+    else {
+      // Nothing to swap with: the pushed tile takes a spare cell; on a full grid it stays a
+      // member without one.
+      delete layout[pushed];
+      const taken = cellHolders(layout);
+      for (const f of foldersOfView(view.id)) taken.set(cellKey(...(f.cell || [0, 0])), f.id);
+      const spare = spareCell(taken, view.cols, view.rows);
+      if (spare) {
+        if (spare.kept) delete layout[spare.kept];
+        layout[pushed] = spare.cell;
+      }
+    }
+  }
   view.layouts[gridKeyOf(view)] = layout;
   // The backend seats a placed prompt as a member too (set_layout); mirror it here.
   if (!(view.members || []).includes(id)) (view.members ||= []).push(id);

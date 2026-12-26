@@ -828,8 +828,14 @@ pub(crate) fn apply_tile_folder_save(
             return Err(format!("max {} folders", MAX_TILE_FOLDERS));
         }
     }
+    let home = settings.tile_folders.iter().find(|f| f.id == id).map_or_else(|| view_id.clone(), |f| f.view_id.clone());
+    let mut pulled: Vec<(String, String)> = Vec::new();
     for folder in settings.tile_folders.iter_mut() {
         if folder.id != id {
+            if folder.view_id != home {
+                let left = folder.members.iter().filter(|m| members.contains(m));
+                pulled.extend(left.map(|m| (folder.view_id.clone(), m.clone())));
+            }
             folder.members.retain(|m| !members.contains(m));
         }
     }
@@ -850,6 +856,13 @@ pub(crate) fn apply_tile_folder_save(
         }),
     }
     finish_tile_folder_edit(settings, prompt_ids);
+    // Another view's folder gave these up: they are tiles of that view again.
+    for (view_id, pid) in pulled {
+        let cells: Vec<[u32; 2]> = settings.tile_folders.iter().filter(|f| f.view_id == view_id).map(|f| f.cell).collect();
+        if let Some(view) = settings.views.iter_mut().find(|v| v.id == view_id && v.members.contains(&pid)) {
+            seat_dissolved_members(view, std::slice::from_ref(&pid), &cells);
+        }
+    }
     Ok(())
 }
 
