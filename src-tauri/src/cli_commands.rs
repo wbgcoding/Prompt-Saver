@@ -571,6 +571,10 @@ pub(super) fn cmd_export(store: &Store, cwd: &Path, path: &str, format: &str, id
             if !unknown.is_empty() {
                 return Outcome::err(2, format!("no prompt with id {}\n", unknown.join(", ")));
             }
+            let hidden: Vec<&str> = list.iter().map(String::as_str).filter(|id| store.prompts.iter().any(|p| p.id == *id && p.secret)).collect();
+            if !hidden.is_empty() {
+                return Outcome::err(4, format!("confidential prompts cannot be exported here: {}\n", hidden.join(", ")));
+            }
             store.prompts.iter().filter(|p| set.contains(p.id.as_str())).cloned().collect()
         }
         None => store.prompts.clone(),
@@ -769,6 +773,26 @@ pub(super) fn cmd_settings_get(store: &Store, key: &str, json: bool) -> Outcome 
     }
 }
 
+// The app's own typed settings, in both spellings. Written as a generic key they would only
+// leave a row nothing reads.
+fn is_typed_settings_key(key: &str) -> bool {
+    // Left out of the default object while empty.
+    const UNLISTED: [&str; 6] = ["sync_file_cells", "sync_float_members", "sync_trash_marks", "sync_tomb_seen", "sync_restore_owed", "untrusted_paths"];
+    let camel = |name: &str| {
+        let mut parts = name.split('_');
+        let mut out = parts.next().unwrap_or_default().to_string();
+        for part in parts {
+            let mut chars = part.chars();
+            out.extend(chars.next().map(|c| c.to_ascii_uppercase()));
+            out.push_str(chars.as_str());
+        }
+        out
+    };
+    let same = |name: &str| key == name || key == camel(name);
+    let defaults = serde_json::to_value(crate::Settings::default()).unwrap_or_default();
+    UNLISTED.into_iter().any(&same) || defaults.as_object().is_some_and(|o| o.keys().any(|name| same(name)))
+}
+
 pub(super) fn cmd_settings_set(store: &mut Store, key: &str, value: &str) -> Outcome {
     if crate::is_remote_secret_key(key) {
         return Outcome::err(4, format!("{key} is managed by the app and cannot be set\n"));
@@ -781,6 +805,8 @@ pub(super) fn cmd_settings_set(store: &mut Store, key: &str, value: &str) -> Out
         || key == crate::BACKUP_PW_KEY
         || crate::is_import_denied_flag(key)
         || crate::is_import_denied_value(key)
+        // `varDefaults` is an on/off switch as well as the remembered text.
+        || (crate::is_machine_text_key(key) && !(key == "varDefaults" && matches!(value, "true" | "false")))
     {
         return Outcome::err(4, format!("{key} can only be changed in the app itself\n"));
     }
@@ -818,6 +844,11 @@ pub(super) fn cmd_settings_set(store: &mut Store, key: &str, value: &str) -> Out
             Err(_) => return Outcome::err(4, "alwaysOnTop takes true or false\n".to_string()),
         },
         _ => {
+            // These names are switches as well as typed settings.
+            let switch_too = matches!(key, "floating" | "customThemes" | "voiceHotkey" | "recStopHotkey" | "recPauseHotkey") && value.parse::<bool>().is_ok();
+            if !switch_too && is_typed_settings_key(key) {
+                return Outcome::err(4, format!("{key} can only be changed in the app itself\n"));
+            }
             // A key that already holds a value keeps its kind: a text setting "2024" stays text, and a
             // switch never turns into a stray number.
             let held = if key == crate::CAPTURE_TOOLS_KEY || s.ui_flags.contains_key(key) {
