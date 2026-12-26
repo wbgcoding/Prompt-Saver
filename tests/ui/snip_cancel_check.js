@@ -34,7 +34,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function liveSandbox() {
   const timers = [];
   const sb = {
-    SE: { active: true, drag: null, textEdit: null, showRaw: false, rev: 0, mode: "" },
+    SE: { active: true, drag: null, textEdit: null, showRaw: false, rev: 0, mode: "", ops: [] },
     calls: [], timers,
     setTimeout: (fn) => { timers.push(fn); return timers.length; },
     clearTimeout: (id) => { if (id) timers[id - 1] = null; },

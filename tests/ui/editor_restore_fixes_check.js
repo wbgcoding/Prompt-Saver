@@ -66,7 +66,7 @@ async function checkRestore() {
       document: doc, body, restore, modal, id: "p", v: { id: 7 }, prompts: [{ id: "p" }], modalState: { id: "p", mode: "edit", rotateEntries: [] },
       modalInitial: JSON.stringify(["n", "saved"]), SNAP_RESTORED: { name: 0, text: 1 },
       modalSnapshot: () => JSON.stringify([modal.name.value, modal.text.value]),
-      assignModalInitial(x) { sb.modalInitial = x; }, assignMdLastText() {}, updateLenCounter() {}, invalidateLibrarySearch() {}, rotateState: new Map(),
+      assignModalInitial(x) { sb.modalInitial = x; }, rebaseSaveBase(p) { sb.saveBase = p.text; }, assignMdLastText() {}, updateLenCounter() {}, invalidateLibrarySearch() {}, rotateState: new Map(),
       syncModalImageUi: (mode, opening) => calls.push("sync:" + !!opening), t: (k) => k, toast() {}, errToast(e) { problems.push(String(e)); }, renderGrid: async () => {},
       confirmDiscardIfDirty: async () => { calls.push("ask"); return answer; },
       invoke: async (cmd) => { calls.push(cmd); return { id: "p", name: "n", text: "old" }; },
@@ -77,7 +77,7 @@ async function checkRestore() {
     run(helper + "\n" + library.helper + "\n" + extractBlock(src, 'restore.addEventListener("click", async () => {') + ");", sb);
     await restore.on.click();
     await tick(); await tick();
-    return { calls, modal, focus: doc.activeElement };
+    return { calls, modal, focus: doc.activeElement, saveBase: sb.saveBase };
   };
   const clean = await restoreWith({});
   check(clean.calls.join() === "restore_version,sync:false", `an unchanged editor restores without a question (got ${clean.calls})`);
@@ -86,6 +86,7 @@ async function checkRestore() {
   check(kept.calls.join() === "ask" && kept.modal.text.value === "new typing", `unsaved typing is kept when the question is declined (got ${kept.calls})`);
   const dropped = await restoreWith({ typed: "new typing", answer: true });
   check(dropped.calls[0] === "ask" && dropped.modal.text.value === "old", "after a yes the version is restored");
+  check(dropped.saveBase === "old", "the next save starts from the restored version");
 }
 
 async function checkSaveAsNew() {
