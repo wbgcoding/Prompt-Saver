@@ -889,6 +889,7 @@ export default {
     tipRecTargetSwitch: "Aggiunge un pulsante alla barra di controllo per cambiare la finestra acquisita senza interrompere e riavviare la registrazione. Disponibile solo per la registrazione di una finestra con l'area di registrazione impostata su tutti gli schermi o sullo schermo corrente.",
     recBarSwitchTarget: "Cambia cosa viene acquisito",
     recTargetSwitchUnsupported: "Possibile solo per la registrazione di una finestra con l'area di registrazione impostata su tutti gli schermi o sullo schermo corrente.",
+    recTargetSwitchWindowOnly: "Qui si può scegliere solo una finestra. La registrazione mantiene la sua sorgente.",
     recTargetSwitchDifferentMonitor: "Quella finestra si trova su uno schermo diverso da quello della registrazione. Scegline una sullo stesso schermo oppure registra tutti gli schermi.",
     recTargetSwitchInvalidWindow: "Quella finestra non è più disponibile.",
     recTargetSwitchTimeout: "La nuova sorgente non ha iniziato a inviare immagini. La registrazione prosegue con quella precedente.",

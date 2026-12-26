@@ -41,6 +41,7 @@ async function main() {
   let active = true;
   let elapsed = 70000;
   const calls = [];
+  const switches = [];
   let stall = false;
   let stalled = null;
   let continueDone = null;
@@ -60,8 +61,9 @@ async function main() {
   sandbox.addEventListener = () => {};
   sandbox.__TAURI__ = {
     core: {
-      invoke: async (cmd) => {
+      invoke: async (cmd, args) => {
         calls.push(cmd);
+        if (cmd === "switch_recording_target") switches.push(args);
         if (cmd === "finish_and_continue_recording") { active = false; await new Promise((r) => { continueDone = r; }); active = true; return { gap_ms: 0 }; }
         if (cmd === "recording_status" && stall) return new Promise((r) => { stalled = r; });
         if (cmd === "recording_status") {
@@ -171,6 +173,18 @@ async function main() {
   await tick(20);
   expect("Escape stops", calls.includes("stop_recording"), true);
   expect("Escape never cancels", calls.includes("cancel_recording"), false);
+
+  // A region or screen picked after "Switch" still reaches the backend, which
+  // refuses it with a text; a pick that was no switch is left alone.
+  const pick = (payload) => listeners["recorder-target-picked"]({ payload });
+  await pick({ kind: "region", forSwitch: true, monitor: 5, x: 1, y: 2, width: 3, height: 4 });
+  expect("region pick for a switch asks once", JSON.stringify(switches), '[{"targetKind":"region","targetId":5}]');
+  switches.length = 0;
+  await pick({ kind: "monitor", forSwitch: true, monitor: 2 });
+  await pick({ kind: "window", forSwitch: true, id: 4242 });
+  await pick({ kind: "window", id: 7 });
+  expect("screen and window picks carry their id", JSON.stringify(switches),
+    '[{"targetKind":"monitor","targetId":2},{"targetKind":"window","targetId":4242}]');
   els["stop-btn"].disabled = true; // leave nothing running
   sandbox.clearInterval(0);
 

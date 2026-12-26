@@ -889,6 +889,7 @@ export default {
     tipRecTargetSwitch: "Añade un botón a la barra de control para cambiar la ventana que se está grabando sin detener ni reiniciar la grabación. Solo disponible al grabar una ventana con el área de grabación configurada para todas las pantallas o la pantalla actual.",
     recBarSwitchTarget: "Cambiar lo que captura esta grabación",
     recTargetSwitchUnsupported: "Solo es posible al grabar una ventana con el área de grabación configurada para todas las pantallas o la pantalla actual.",
+    recTargetSwitchWindowOnly: "Aquí solo se puede elegir una ventana. La grabación conserva su fuente.",
     recTargetSwitchDifferentMonitor: "Esa ventana está en una pantalla distinta de la que usa esta grabación. Elige una de la misma pantalla o graba todas las pantallas.",
     recTargetSwitchInvalidWindow: "Esa ventana ya no está disponible.",
     recTargetSwitchTimeout: "La nueva fuente no llegó a enviar imágenes. La grabación continúa con la anterior.",

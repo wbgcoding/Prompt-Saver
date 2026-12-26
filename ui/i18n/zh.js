@@ -889,6 +889,7 @@ export default {
     tipRecTargetSwitch: "在录制控制栏上添加一个按钮，可直接切换正在录制的窗口，无需停止并重新开始录制。仅适用于录制区域设为“所有屏幕”或“当前屏幕”的窗口录制。",
     recBarSwitchTarget: "切换本次录制的内容",
     recTargetSwitchUnsupported: "仅在录制窗口且录制区域设为“所有屏幕”或“当前屏幕”时可用。",
+    recTargetSwitchWindowOnly: "这里只能选择窗口。录制来源保持不变。",
     recTargetSwitchDifferentMonitor: "该窗口不在本次录制所用的屏幕上。请选择同一屏幕上的窗口，或改为录制所有屏幕。",
     recTargetSwitchInvalidWindow: "该窗口已不可用。",
     recTargetSwitchTimeout: "新来源一直未传回画面。录制将继续使用之前的来源。",

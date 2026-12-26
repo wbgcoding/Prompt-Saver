@@ -866,6 +866,7 @@ export default {
     tipRecTargetSwitch: "Ajoute à la barre d'enregistrement un bouton qui change la fenêtre enregistrée sans arrêter l'enregistrement. Uniquement pour les enregistrements de fenêtre avec la zone d'enregistrement Tous les écrans ou Écran actuel.",
     recBarSwitchTarget: "Changer ce que capture cet enregistrement",
     recTargetSwitchUnsupported: "Possible uniquement pour les enregistrements de fenêtre avec la zone d'enregistrement Tous les écrans ou Écran actuel.",
+    recTargetSwitchWindowOnly: "Seule une fenêtre peut être choisie ici. L'enregistrement garde sa source.",
     recTargetSwitchDifferentMonitor: "Cette fenêtre se trouve sur un autre écran que cet enregistrement. Choisissez-en une sur le même écran, ou enregistrez plutôt tous les écrans.",
     recTargetSwitchInvalidWindow: "Cette fenêtre n'est plus disponible.",
     recTargetSwitchTimeout: "La nouvelle source n'a jamais commencé à fournir d'image. L'enregistrement continue avec la précédente.",

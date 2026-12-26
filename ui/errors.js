@@ -31,6 +31,7 @@ export const ERROR_MSG_KEYS = {
   "search-hits-incomplete": "errSearchHitsIncomplete",
   "unsupported-export-format": "exportUnsupportedFormat",
   "recording-target-switch-not-supported": "recTargetSwitchUnsupported",
+  "recording-target-switch-window-only": "recTargetSwitchWindowOnly",
   "recording-target-switch-different-monitor": "recTargetSwitchDifferentMonitor",
   "recording-target-switch-invalid-window": "recTargetSwitchInvalidWindow",
   "recording-target-switch-timeout": "recTargetSwitchTimeout",

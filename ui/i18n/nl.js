@@ -889,6 +889,7 @@ export default {
     tipRecTargetSwitch: "Voegt een knop toe aan de opnamebalk om van opgenomen venster te wisselen zonder de opname te stoppen en opnieuw te starten. Alleen beschikbaar bij een vensteropname met het opnamegebied Alle beeldschermen of Huidig beeldscherm.",
     recBarSwitchTarget: "Wijzigen wat deze opname vastlegt",
     recTargetSwitchUnsupported: "Alleen mogelijk bij een vensteropname met het opnamegebied Alle beeldschermen of Huidig beeldscherm.",
+    recTargetSwitchWindowOnly: "Hier kan alleen een venster worden gekozen. De opname houdt dezelfde bron.",
     recTargetSwitchDifferentMonitor: "Dat venster staat op een ander scherm dan deze opname. Kies een venster op hetzelfde scherm of neem alle schermen op.",
     recTargetSwitchInvalidWindow: "Dat venster is niet meer beschikbaar.",
     recTargetSwitchTimeout: "De nieuwe bron heeft geen beeld geleverd. De opname gaat verder met de vorige bron.",

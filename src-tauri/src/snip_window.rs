@@ -93,7 +93,7 @@ pub(crate) async fn open_snip(
     state: State<'_, SnipState>,
     preview: State<'_, SnipPreview>,
 ) -> Result<(), String> {
-    begin_capture(app, state, preview, false, false).await
+    begin_capture(app, state, preview, false, false, false).await
 }
 
 // The same freeze and overlay in colour-pick mode. The frozen frame is taken before the
@@ -112,8 +112,7 @@ pub(crate) async fn open_picker(
     if !on {
         return Err("color picker is off".to_string());
     }
-    REC_SWITCH_PICK.store(false, Ordering::SeqCst);
-    begin_capture(app, state, preview, true, false).await
+    begin_capture(app, state, preview, true, false, false).await
 }
 
 // The same overlay as a recording-target picker: a click on a window or a dragged region
@@ -129,8 +128,7 @@ pub(crate) async fn open_recorder(
     if recording_active(&app) {
         return Err("recording-busy".to_string());
     }
-    REC_SWITCH_PICK.store(false, Ordering::SeqCst);
-    begin_capture(app, state, preview, false, true).await
+    begin_capture(app, state, preview, false, true, false).await
 }
 
 // The same picker opened from the running recording's control bar to swap its source.
@@ -143,8 +141,7 @@ pub(crate) async fn open_recorder_switch(
     preview: State<'_, SnipPreview>,
 ) -> Result<(), String> {
     crate::require_capture_tools_for(&app)?;
-    REC_SWITCH_PICK.store(true, Ordering::SeqCst);
-    begin_capture(app, state, preview, false, true).await
+    begin_capture(app, state, preview, false, true, true).await
 }
 
 // The event that tells the main window a desktop grab is under way (true) or done (false), and the
@@ -158,6 +155,7 @@ pub(crate) async fn begin_capture(
     preview: State<'_, SnipPreview>,
     pick: bool,
     record: bool,
+    switch_pick: bool,
 ) -> Result<(), String> {
     crate::require_capture_tools_for(&app)?;
     // Atomically claim the session. If one is already active and its overlay still
@@ -188,6 +186,9 @@ pub(crate) async fn begin_capture(
     }
     SNIP_PRESENTED.store(false, Ordering::SeqCst);
     PICK_ACTIVE.store(pick, Ordering::SeqCst);
+    // Only a claimed session writes it: a second request returns above and leaves the running
+    // overlay's flag alone.
+    REC_SWITCH_PICK.store(switch_pick, Ordering::SeqCst);
     let gen = SNIP_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     // Loupe/quality/delay settings are read once here, in both capture modes,
     // while nothing else holds the store.

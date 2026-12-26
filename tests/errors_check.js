@@ -32,6 +32,7 @@ async function main() {
   // ---- exact strings
   check("a plain mapped string", errMessage("cannot delete the last view", t), "K:errLastView");
   check("another mapped string", errMessage("file-missing", t), "K:openFileMissing");
+  check("a region picked for a source switch has its own text", errMessage("recording-target-switch-window-only", t), "K:recTargetSwitchWindowOnly");
   check("a busy clipboard shows the try-again text", errMessage("clipboard busy", t), "K:copyClipboardBusy");
   check("two strings can share a key (colour)", errMessage("not a hex color", t), "K:errColorInvalid");
   check("two strings can share a key (colour, other)", errMessage("color must be #rrggbb", t), "K:errColorInvalid");

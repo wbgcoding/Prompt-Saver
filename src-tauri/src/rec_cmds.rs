@@ -324,6 +324,9 @@ pub(crate) async fn start_recording(
     // A fresh recording never inherits an earlier chain's closed parts; only
     // finish_and_continue_recording adds to this list.
     REC_SESSION_PARTS.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    // Released before the window work below: it waits for the window thread, which a session
+    // end keeps busy while its stop waits for this claim.
+    drop(_rec_starting_guard);
     // The stop/pause hotkeys are live only while a recording runs, and this is the transition into
     // that state. The same goes for the tray's two extra rows.
     rearm_hotkeys(&app);
@@ -373,8 +376,8 @@ pub(crate) async fn switch_recording_target(
 ) -> Result<(), String> {
     crate::require_capture_tools_for(&app)?;
     if target_kind != "window" {
-        let _ = app.emit("recording-target-switch-failed", "recording-target-switch-not-supported");
-        return Err("recording-target-switch-not-supported".to_string());
+        let _ = app.emit("recording-target-switch-failed", "recording-target-switch-window-only");
+        return Err("recording-target-switch-window-only".to_string());
     }
     {
         let guard = rstate.0.lock().unwrap_or_else(|e| e.into_inner());
@@ -627,6 +630,7 @@ pub(crate) async fn finish_and_continue_recording(
         ContinueOutcome::Continued(new_session, payload) => {
             let paused = new_session.phase == RecPhase::Paused;
             *rstate.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(*new_session);
+            drop(_rec_starting_guard); // before the window work, as in start_recording
             if paused {
                 apply_tray_menu(&app); // the tray's Pause row shows Resume again
             }
@@ -634,6 +638,7 @@ pub(crate) async fn finish_and_continue_recording(
             Ok(payload)
         }
         ContinueOutcome::StoppedInstead(err) => {
+            drop(_rec_starting_guard); // nothing to publish; the window work follows
             // Nothing is recording any more, so the region outline goes too.
             hide_rec_outline(&app);
             restore_app_windows_after_recording(&app);

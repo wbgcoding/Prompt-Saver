@@ -889,6 +889,7 @@ export default {
     tipRecTargetSwitch: "Dodaje do paska sterowania przycisk zmiany nagrywanego okna bez zatrzymywania i ponownego uruchamiania nagrywania. Dostępne tylko przy nagrywaniu okna, gdy obszar nagrania obejmuje wszystkie ekrany lub bieżący ekran.",
     recBarSwitchTarget: "Zmień nagrywane okno",
     recTargetSwitchUnsupported: "Możliwe tylko przy nagrywaniu okna, gdy obszar nagrania obejmuje wszystkie ekrany lub bieżący ekran.",
+    recTargetSwitchWindowOnly: "Tutaj można wybrać tylko okno. Źródło nagrania pozostaje bez zmian.",
     recTargetSwitchDifferentMonitor: "To okno znajduje się na innym ekranie niż bieżące nagranie. Wybierz okno na tym samym ekranie lub nagrywaj wszystkie ekrany.",
     recTargetSwitchInvalidWindow: "To okno nie jest już dostępne.",
     recTargetSwitchTimeout: "Nowe źródło nie zaczęło przesyłać obrazu. Nagrywanie jest kontynuowane z poprzednim źródłem.",

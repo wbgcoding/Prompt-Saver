@@ -867,6 +867,7 @@ export default {
     tipRecTargetSwitch: "Adds a button to the recording bar that switches the recorded window without stopping. Only for window recordings with the recording area All screens or Current screen.",
     recBarSwitchTarget: "Switch what this recording captures",
     recTargetSwitchUnsupported: "Only possible for window recordings with the recording area All screens or Current screen.",
+    recTargetSwitchWindowOnly: "Only a window can be picked here. The recording keeps its source.",
     recTargetSwitchDifferentMonitor: "That window is on a different screen than this recording. Pick one on the same screen, or record all screens instead.",
     recTargetSwitchInvalidWindow: "That window is no longer available.",
     recTargetSwitchTimeout: "The new source never started delivering picture. The recording continues with the previous one.",

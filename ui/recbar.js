@@ -302,9 +302,10 @@ switchBtn.addEventListener("click", () => {
 });
 listen("recorder-target-picked", async (e) => {
   const p = e.payload || {};
-  if (!p.forSwitch || p.kind !== "window") return;
+  if (!p.forSwitch) return;
+  // Every kind goes to the backend: it takes a window and refuses the rest with a text.
   try {
-    await invoke("switch_recording_target", { targetKind: p.kind, targetId: p.id });
+    await invoke("switch_recording_target", { targetKind: p.kind, targetId: p.id ?? p.monitor ?? 0 });
   } catch {
     // Surfaced through the main window's toast (it listens for
     // recording-target-switch-failed); this bar has no toast, and the previous source

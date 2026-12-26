@@ -889,6 +889,7 @@ export default {
     tipRecTargetSwitch: "Adaugă un buton în bara de înregistrare pentru a schimba fereastra capturată fără a opri și reporni înregistrarea. Disponibil doar la înregistrarea unei ferestre, cu zona de înregistrare setată la toate ecranele sau la ecranul curent.",
     recBarSwitchTarget: "Schimbă ce capturează această înregistrare",
     recTargetSwitchUnsupported: "Posibil doar la înregistrarea unei ferestre, cu zona de înregistrare setată la toate ecranele sau la ecranul curent.",
+    recTargetSwitchWindowOnly: "Aici poate fi aleasă doar o fereastră. Înregistrarea își păstrează sursa.",
     recTargetSwitchDifferentMonitor: "Acea fereastră se află pe alt ecran decât cel folosit pentru înregistrare. Alege una de pe același ecran sau înregistrează toate ecranele.",
     recTargetSwitchInvalidWindow: "Acea fereastră nu mai este disponibilă.",
     recTargetSwitchTimeout: "Noua sursă nu a început să transmită imagini. Înregistrarea continuă cu sursa anterioară.",

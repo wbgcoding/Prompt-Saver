@@ -867,6 +867,7 @@ export default {
     tipRecTargetSwitch: "Fügt der Aufnahmeleiste einen Button hinzu, der das aufgenommene Fenster ohne Unterbrechung wechselt. Nur bei Fensteraufnahmen mit der Aufnahmefläche „Alle Bildschirme“ oder „Aktueller Bildschirm“.",
     recBarSwitchTarget: "Aufgenommenes Fenster wechseln",
     recTargetSwitchUnsupported: "Nur bei Fensteraufnahmen mit der Aufnahmefläche „Alle Bildschirme“ oder „Aktueller Bildschirm“ möglich.",
+    recTargetSwitchWindowOnly: "Hier lässt sich nur ein Fenster wählen. Die Aufnahme behält ihre Quelle.",
     recTargetSwitchDifferentMonitor: "Dieses Fenster liegt auf einem anderen Bildschirm als die laufende Aufnahme. Wähle ein Fenster auf demselben Bildschirm oder nimm stattdessen alle Bildschirme auf.",
     recTargetSwitchInvalidWindow: "Dieses Fenster ist nicht mehr verfügbar.",
     recTargetSwitchTimeout: "Die neue Quelle hat keine Bilder geliefert. Die Aufnahme wird mit der bisherigen Quelle fortgesetzt.",

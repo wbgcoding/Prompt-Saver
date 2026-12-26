@@ -889,6 +889,7 @@ export default {
     tipRecTargetSwitch: "Kaydı durdurup yeniden başlatmadan kaydedilen pencereyi değiştirmek için kayıt kontrol çubuğuna bir düğme ekler. Yalnızca kayıt alanı tüm ekranları veya geçerli ekranı kapsayacak şekilde ayarlanmış pencere kayıtlarında kullanılabilir.",
     recBarSwitchTarget: "Bu kayıtta yakalanan pencereyi değiştir",
     recTargetSwitchUnsupported: "Yalnızca kayıt alanı tüm ekranları veya geçerli ekranı kapsayacak şekilde ayarlanmış pencere kayıtlarında kullanılabilir.",
+    recTargetSwitchWindowOnly: "Burada yalnızca bir pencere seçilebilir. Kayıt kaynağını korur.",
     recTargetSwitchDifferentMonitor: "Bu pencere, kaydın yapıldığı ekrandan farklı bir ekranda. Aynı ekrandaki bir pencereyi seçin veya tüm ekranları kaydedin.",
     recTargetSwitchInvalidWindow: "Bu pencere artık kullanılamıyor.",
     recTargetSwitchTimeout: "Yeni kaynaktan görüntü alınamadı. Kayıt önceki kaynakla devam ediyor.",

@@ -889,6 +889,7 @@ export default {
     tipRecTargetSwitch: "録画コントロールバーにボタンを追加し、録画を停止して再開することなく、録画するウィンドウを切り替えられるようにします。録画領域が「すべての画面」または「現在の画面」に設定されたウィンドウ録画でのみ利用できます。",
     recBarSwitchTarget: "この録画の対象を切り替える",
     recTargetSwitchUnsupported: "録画領域が「すべての画面」または「現在の画面」に設定されたウィンドウ録画でのみ利用できます。",
+    recTargetSwitchWindowOnly: "ここで選べるのはウィンドウだけです。録画元は変わりません。",
     recTargetSwitchDifferentMonitor: "そのウィンドウは、この録画で使用している画面とは別の画面にあります。同じ画面上のウィンドウを選ぶか、すべての画面を録画してください。",
     recTargetSwitchInvalidWindow: "そのウィンドウは現在利用できません。",
     recTargetSwitchTimeout: "新しい録画元から映像を受信できませんでした。元の録画元で録画を続けます。",

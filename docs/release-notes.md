@@ -28,6 +28,8 @@
 - **Confidential prompts** stay out of the Windows clipboard history and cloud clipboard also when copied with filled placeholders, from a rotation or as part of a chain.
 - **Confidential prompts**: the compare view asks before it writes confidential text into an ordinary prompt, and the export says that only this vault can read encrypted prompts again.
 - **Editor**: clearing the text of a saved prompt no longer stores an empty prompt; the editor stays open and points at the field.
+- **Screen recording**: logging off or shutting down Windows while a recording is being split into a new part now saves the take.
+- **Screen recording**: picking a region or a screen after "Switch" now says that only a window can be picked, and another capture started while you are picking no longer makes the switch do nothing.
 - **Camera recording**: a camera or microphone that is disconnected during a take is reported, and what was recorded up to then is saved. A recording folder changed in the settings shows in the open camera window.
 - **Library**: saving a prompt in the editor keeps your place in the list instead of jumping back to the top.
 - **"From the start"**: closing the editor right after pressing it no longer shows an error.

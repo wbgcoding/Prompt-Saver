@@ -889,6 +889,7 @@ export default {
     tipRecTargetSwitch: "Adiciona um botão à barra de gravação para trocar a janela capturada sem parar e reiniciar a gravação. Disponível apenas ao gravar uma janela com a área de gravação configurada para todas as telas ou a tela atual.",
     recBarSwitchTarget: "Trocar o que esta gravação captura",
     recTargetSwitchUnsupported: "Só é possível ao gravar uma janela com a área de gravação configurada para todas as telas ou a tela atual.",
+    recTargetSwitchWindowOnly: "Aqui só é possível escolher uma janela. A gravação mantém a fonte.",
     recTargetSwitchDifferentMonitor: "Essa janela está em uma tela diferente da usada nesta gravação. Escolha uma na mesma tela ou grave todas as telas.",
     recTargetSwitchInvalidWindow: "Essa janela não está mais disponível.",
     recTargetSwitchTimeout: "A nova fonte não chegou a enviar imagens. A gravação continua com a fonte anterior.",

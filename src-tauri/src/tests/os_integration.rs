@@ -122,6 +122,32 @@ fn the_session_end_handler_and_the_stop_run_through_the_plan() {
     assert_eq!(body.matches("maybe_stop_and_write(").count(), 1, "the key overlay stops as the plan's step only");
 }
 
+// "Finish and continue" holds the session out of the state with only the start claim set, so a
+// session end asks for both and retries its stop until the next part is published. That only
+// works when a publishing command drops the claim before any call that waits for the window
+// thread, which the session end keeps waiting.
+#[cfg(windows)]
+#[test]
+fn a_session_end_during_a_restart_waits_for_the_next_part() {
+    let handler = source!("../sessionend.rs");
+    assert!(handler.contains("REC_STARTING.load("), "a take between two parts still counts as open");
+    assert!(handler.contains("stop_until_settled("), "one refused stop must not lose the take");
+    assert_eq!(handler.matches("take_open(").count(), 3, "defined once, asked by the stop and the block reason");
+
+    let rec = source!("../rec_cmds.rs");
+    let dropped_between = |text: &str, after: &str, before: &str| {
+        let from = text.find(after).unwrap_or_else(|| panic!("missing {after}"));
+        let tail = &text[from..];
+        let drop = tail.find("drop(_rec_starting_guard);").unwrap_or_else(|| panic!("no drop after {after}"));
+        assert!(drop < tail.find(before).unwrap_or_else(|| panic!("missing {before}")), "{after} .. {before}");
+    };
+    let start = rec.split("pub(crate) async fn start_recording(").nth(1).unwrap().split("\n}\n").next().unwrap();
+    dropped_between(start, "= Some(session);", "rearm_hotkeys(");
+    let next = rec.split("pub(crate) async fn finish_and_continue_recording(").nth(1).unwrap().split("\n}\n").next().unwrap();
+    dropped_between(next, "= Some(*new_session);", "apply_tray_menu(");
+    dropped_between(next, "ContinueOutcome::StoppedInstead(err) => {", "hide_rec_outline(");
+}
+
 // A process ended mid-flush must still leave the take behind a keep marker, so the markers are
 // written before the encoder is closed (a source-order check: the stop itself needs a live
 // recording; what is pure, the paths and the marker write, has its own tests).
