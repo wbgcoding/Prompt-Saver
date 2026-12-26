@@ -1,6 +1,6 @@
 // Editor wiring: the modal's event handlers and the window drag and drop.
 import { $, autoGrow, errToast, flag, inputEl, invoke, libraryEl, listen, modal, modalState, PDF_EXT, saveBtn, t, toast } from "./core.js";
-import { unroll, unrollBox } from "./motion.js";
+import { motionOn, unroll, unrollBox } from "./motion.js";
 import { folderFollows, folderLeaves, folderTakes } from "./dropFolder.js";
 import { ROTATE_MAX_ENTRIES } from "./copyDefaults.js";
 import { EXPERT_DROPDOWNS } from "./expertMenuRegistry.js";
@@ -24,6 +24,9 @@ import { syncModalImageUi, withDialog, loadFilePreview, openFileCreate } from ".
 import { rotationActive, rotationUiOn, renderRotateUi, renderRotateAutoBtn, renderRotateEntries, refreshRotateNext } from "./editorRotate.js";
 import { saveComposerDraftSoon } from "./editorDraft.js";
 import { glideLibrary } from "./libraryList.js";
+
+// How long opening the advanced options waits for the versions, in milliseconds.
+const HISTORY_WAIT = 60;
 
 export function bindEditor() {
   inputEl.addEventListener("input", () => {
@@ -254,28 +257,37 @@ export function bindEditor() {
     if (modalState) modalState.hotkeyPaste = modal.hotkeyAction.value;
   });
   // Tags/hotkey/history collapsible, combined into one "Advanced options".
-  modal.advancedHead.addEventListener("click", () => {
+  let coming = null; // the opening that waits for its versions
+  modal.advancedHead.addEventListener("click", async () => {
+    if (coming) { coming = null; return; } // pressed again before it opened
     const open = modal.advancedBody.classList.contains("hidden");
-    const unrolled = unroll(modal.advancedBody, open);
-    unrolled.then(scheduleFitText); // the dialog has its final height only now
+    const histApplies = !$("modal-history").classList.contains("hidden");
+    const id = modalState?.id;
+    const rows = open && histApplies ? loadHistory(id) : null;
+    let late = !!rows;
+    if (rows && motionOn()) {
+      // The versions are there within a few milliseconds: with them the section opens in one go.
+      const mine = coming = {};
+      await Promise.race([rows.then(() => { late = false; }), new Promise((r) => setTimeout(r, HISTORY_WAIT))]);
+      if (coming !== mine) return;
+      coming = null;
+      if (modalState?.id !== id) return;
+    }
+    const scroller = modal.advanced.closest(".modal");
+    unroll(modal.advancedBody, open, [modal.text.closest(".clear-wrap-ta") || modal.text, modal.mdWrap]);
     modal.advancedHead.setAttribute("aria-expanded", String(open));
     modal.advanced.classList.toggle("open", open);
     // In tall (text-edit) mode the textarea flex-grows and eats the height the open
     // history needs; history-open caps it (CSS) so the list + Save row stay reachable.
     // Only relevant when history itself applies to this prompt (mode/type/flag).
-    const histApplies = !$("modal-history").classList.contains("hidden");
     modal.root.classList.toggle("history-open", open && histApplies);
-    scheduleFitText();
-    if (open) {
-      if (histApplies) loadHistory(modalState?.id);
-      // Scroll the modal's own container to the bottom so the freshly opened section (and the Save
-      // row) come fully into view on small windows; scrollIntoView("nearest") only nudged the
-      // visible head.
-      const scroller = modal.advanced.closest(".modal");
-      if (scroller) unrolled.then(() => requestAnimationFrame(() => requestAnimationFrame(() => {
-        scroller.scrollTo({ top: scroller.scrollHeight, behavior: "smooth" });
-      })));
-    }
+    fitEditorTextHeight(); // now, so that the run starts out from the final sizes
+    if (!open) return;
+    // To the bottom of the dialog, so the opened section and the Save row are in view on small
+    // windows. Set at once: the run covers the way.
+    const toEnd = () => { scroller.scrollTop = scroller.scrollHeight; };
+    toEnd();
+    if (late) rows.then(() => { if (modalState?.id === id && !modal.advancedBody.classList.contains("hidden")) toEnd(); });
   });
 
   // Image / Text display toggle (text mode shows the name on the tile).

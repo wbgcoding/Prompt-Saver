@@ -125,6 +125,26 @@ function queue(item, change) {
   queueMicrotask(prepare);
 }
 
+// What gives its height to a fold (a text field above it) is held at its largest height, laid out
+// as tall as before: the cut then shows the height it has on the way. Returns the held parts and
+// what draws the frame of each.
+function holdGiving(items, start, cuts, end, undo) {
+  const giving = [...items.values()].flatMap((item) => item.gives || []).filter((node) => !noBox(end.get(node)));
+  const sized = [...new Set(giving)].map((node) => {
+    const css = getComputedStyle(node);
+    const own = node.getBoundingClientRect().height;
+    const shown = (start.get(node)?.height || 0) - (cuts.get(node) || 0);
+    const frame = paints(css) ? node : [...node.children].find((c) => !noBox(c.getBoundingClientRect()) && paints(getComputedStyle(c)));
+    return { node, own, frame: frame || node, tall: Math.max(own, shown, end.get(node).height), margin: parseFloat(css.marginBottom) || 0 };
+  });
+  for (const { node, own, frame, tall, margin } of sized) {
+    const size = { flex: "0 0 auto", height: asPx(tall), "min-height": "0", "max-height": "none", "box-sizing": "border-box" };
+    if (frame !== node) undo.push(holdStyle(frame, { ...size, flex: "1 1 auto" }));
+    undo.push(holdStyle(node, { ...size, "margin-bottom": asPx(margin - (tall - own)) }));
+  }
+  return new Map(sized.map(({ node, frame }) => [node, frame]));
+}
+
 // The larger of the two layouts is held until the run ends.
 function holdLarger(item, shown, end, undo) {
   const { el } = item;
@@ -206,22 +226,24 @@ function plates(run, card, css, held, way, c0, c1, place, behind) {
   return () => insetOf(foot)[0] - top;
 }
 
-// The bottom line of a card travels with its cut edge.
-function bottomLine(run, card, css, c0, c1) {
+// The bottom line of a card travels with its cut edge. A scrolling card cannot hold it, unless
+// what frames it lies inside of it.
+function bottomLine(run, card, css, c0, c1, inside) {
   const line = parseFloat(css.borderBottomWidth);
-  if (!line || /auto|scroll/.test(css.overflowY)) return;
+  if (!line || (!inside && /auto|scroll/.test(css.overflowY))) return;
   const radius = Math.max(parseFloat(css.borderBottomLeftRadius) || 0, parseFloat(css.borderBottomRightRadius) || 0);
   const side = (name) => `${css[`border${name}Width`]} ${css[`border${name}Style`]} ${css[`border${name}Color`]}`;
   const el = ornament({
-    left: `-${css.borderLeftWidth}`, right: `-${css.borderRightWidth}`, bottom: `-${css.borderBottomWidth}`,
+    ...(inside ? { left: "0", right: "0", bottom: "0" }
+      : { left: `-${css.borderLeftWidth}`, right: `-${css.borderRightWidth}`, bottom: `-${css.borderBottomWidth}` }),
     height: asPx(Math.max(radius, line)), borderLeft: side("Left"), borderRight: side("Right"), borderBottom: side("Bottom"),
     borderRadius: `0 0 ${css.borderBottomRightRadius} ${css.borderBottomLeftRadius}`,
   });
   // A card that hides its overflow would hide the line in its own border.
-  if (/hidden|clip/.test(css.overflowY)) {
+  if (!inside && /hidden|clip/.test(css.overflowY)) {
     run.undo.push(holdStyle(card, { overflow: "clip", "overflow-clip-margin": css.borderBottomWidth }));
   }
-  if (css.position === "static") {
+  if (!inside && css.position === "static") {
     card.classList.add("motion-host");
     run.undo.push(() => card.classList.remove("motion-host"));
   }
@@ -231,10 +253,10 @@ function bottomLine(run, card, css, c0, c1) {
 }
 
 // Cuts a part from the height it shows to the one it will have. What it needs to know is read
-// now, the returned function starts the cut.
-function cutPart(run, node, style, held, way, c0, c1, painted) {
+// now, the returned function starts the cut. "inside": the style is that of a child which frames it.
+function cutPart(run, node, style, held, way, c0, c1, painted, inside) {
   const css = lookOf(style);
-  const shadow = painted && css.boxShadow !== "none" && css.backgroundImage === "none";
+  const shadow = painted && !inside && css.boxShadow !== "none" && css.backgroundImage === "none";
   const dialog = shadow && node.classList.contains("modal") && node.parentElement.classList.contains("overlay");
   const plated = dialog || (shadow && css.overflowX === "visible");
   const place = dialog
@@ -250,7 +272,7 @@ function cutPart(run, node, style, held, way, c0, c1, painted) {
     }
     carry(run, node, ...[c0, c1].map((c) => ({ clipPath: `inset(${side} ${side} ${asPx(c)} ${side}${round})` })));
     run.cuts.set(node, () => insetOf(node)[2]);
-    if (painted && !dialog) bottomLine(run, node, css, c0, c1);
+    if (painted && !dialog) bottomLine(run, node, css, c0, c1, inside);
   };
 }
 
@@ -304,6 +326,7 @@ function prepare() {
     const shown = (start.get(item.el)?.height || 0) - (cuts.get(item.el) || 0);
     item.closing = holdLarger(item, shown, end.get(item.el) || item.el.getBoundingClientRect(), run.undo);
   }
+  const framed = holdGiving(items, start, cuts, end, run.undo);
   for (const [e, top, left] of scrolled) {
     if (e.scrollTop !== top) e.scrollTop = top;
     if (e.scrollLeft !== left) e.scrollLeft = left;
@@ -343,10 +366,13 @@ function prepare() {
         starts.push(movePart(run, node, style, d));
       }
     }
-    if (!item && !painted) continue;
+    const frame = framed.get(node);
+    if (!item && !painted && !frame) continue;
     const c0 = noBox(a) ? (item ? h.height : 0) : h.height - a.height + (cuts.get(node) || 0);
     const c1 = noBox(b) ? h.height : h.height - b.height;
-    if (Math.max(c0, c1) >= 0.5) starts.push(cutPart(run, node, style, h, way, c0, c1, painted));
+    if (Math.max(c0, c1) < 0.5) continue;
+    if (frame && frame !== node) starts.push(cutPart(run, node, getComputedStyle(frame), h, way, c0, c1, true, true));
+    else starts.push(cutPart(run, node, style, h, way, c0, c1, painted));
   }
   const sizes = new Map(list.map(({ el }) => [el, el.scrollHeight]));
   run.arrows = arrowsOf(list, run.timing);
@@ -382,8 +408,9 @@ function startFold(item, change) {
 const takesTime = (el) => motionOn() && durationMs(getComputedStyle(el).getPropertyValue("--motion-panel")) > 0;
 
 // Opens or closes an element. The class "hidden" stays the truth: it is set at once, and a
-// closing element is only kept painted, out of reach, until it has rolled up.
-export function unroll(el, open) {
+// closing element is only kept painted, out of reach, until it has rolled up. "gives" names the
+// parts that get smaller for it and larger again: their lower edge moves along.
+export function unroll(el, open, gives = []) {
   const display = getComputedStyle(el).display;
   const seen = display !== "none";
   const change = () => el.classList.toggle("hidden", !open);
@@ -393,7 +420,7 @@ export function unroll(el, open) {
     change();
     return DONE;
   }
-  return startFold({ el, open, display: seen ? display : "" }, change);
+  return startFold({ el, open, gives, display: seen ? display : "" }, change);
 }
 
 // For a change that makes a box taller or shorter (a collapsed group, "show more"): it unrolls

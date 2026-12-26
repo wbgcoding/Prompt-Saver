@@ -216,7 +216,7 @@ const shownCut = (el) => {
 globalThis.getComputedStyle = (el) => ({
   display: el.display || (el.painted === false ? "none" : "block"),
   backgroundImage: "none", backgroundColor: "transparent", boxShadow: "none",
-  borderBottomWidth: "0px", position: "static", overflowX: "visible", overflowY: "visible",
+  borderBottomWidth: el.line || "0px", position: "static", overflowX: "visible", overflowY: "visible",
   translate: el.translate || "none",
   clipPath: shownCut(el),
   getPropertyValue: (k) => ({ "--motion-panel": "220ms", "--ease-out": "ease-out", "--ease-in": "ease-in" })[k] || "",
@@ -303,6 +303,36 @@ const curve = (el) => [Math.round(last(el).options.duration * last(el).frames[1]
   await tick();
   check("a part with a translate of its own: on top of it", last(el.below).options.composite, "add");
   finish();
+}
+
+// A text field above the fold that gives up 80px for it and takes them back when it closes.
+{
+  const el = panel({ hidden: true });
+  const box = el.parentElement;
+  const field = node();
+  const frame = node();
+  Object.assign(field, { children: [frame], parentElement: box, previousElementSibling: null, lastElementChild: frame });
+  Object.assign(frame, { parentElement: field, line: "1px" });
+  field.insertBefore = field.appendChild;
+  box.children.unshift(field);
+  el.previousElementSibling = field;
+  const own = () => (el.classList.contains("hidden") ? 120 : 40);
+  field.getBoundingClientRect = () => ({ x: 0, y: 0, width: 200, height: parseFloat(field.inline.height) || own() });
+  frame.getBoundingClientRect = field.getBoundingClientRect;
+  const room = () => field.getBoundingClientRect().height + (parseFloat(field.inline["margin-bottom"]) || 0);
+
+  unroll(el, true, [field]);
+  await tick();
+  check("giving field, open: held at its old height in its new place", [field.inline.height, frame.inline.height, room()], ["120px", "120px", 40]);
+  check("giving field, open: its lower edge moves up", cut(field), ["0px", "80px"]);
+  check("giving field, open: on the curve of the fold", curve(field), curve(el));
+  progress = 0.5;
+  unroll(el, false, [field]);
+  await tick();
+  check("giving field, turned back: from the edge shown", cut(field), ["40px", "0px"]);
+  progress = 0;
+  finish();
+  check("giving field: nothing is left", [field.inline, frame.inline], [{}, {}]);
 }
 
 // The arrow of the heading, set turning by the same press.
