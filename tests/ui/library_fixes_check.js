@@ -150,8 +150,8 @@ async function checkBatchDeletePartialSearch() {
 
 // ---- The grid size box: Escape puts the value back, a value typed afterwards still applies
 function checkGridPickerEscape() {
-  const on = {};
-  const doc = { activeElement: null };
+  const on = {}, onDoc = {};
+  const doc = { activeElement: null, addEventListener: (type, f) => { onDoc[type] = f; } };
   const input = {
     value: "4", addEventListener: (type, f) => { on[type] = f; },
     focus() { doc.activeElement = input; on.focus(); },
@@ -170,7 +170,13 @@ function checkGridPickerEscape() {
     .map((n) => fn("views.js", n)).join("\n") + "\nthis.attach = attachGridPicker;", sandbox);
   sandbox.attach(input, () => applied.push(input.value));
   const wheel = () => on.wheel({ preventDefault() {}, deltaY: 1 });
-  const key = (k) => on.keydown({ key: k });
+  // The document hears a key first, in its capture phase.
+  const key = (k) => {
+    let stopped = false;
+    const e = { key: k, preventDefault() {}, stopImmediatePropagation() { stopped = true; } };
+    onDoc.keydown?.(e);
+    if (!stopped) on.keydown(e);
+  };
 
   input.focus();
   wheel(); wheel();

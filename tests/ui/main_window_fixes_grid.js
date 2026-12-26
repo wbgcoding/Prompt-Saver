@@ -201,7 +201,7 @@ section(() => {
   let release;
   const calls = [];
   const sb = run(`let viewModalSaving = false;\n${extractBlock(views, "export async function confirmViewModal(").replace("export ", "")}`, {
-    viewModal: { name: { value: "Work", focus: () => {} } },
+    viewModal: { name: { value: "Work", focus: () => {} }, cols: { value: "3" }, rows: { value: "2" } },
     viewModalId: null, viewModalColor: "",
     settings: { views: [] }, clampGrid: (v) => v,
     invoke: (cmd) => { calls.push(cmd); return new Promise((r) => { release = () => r({}); }); },
