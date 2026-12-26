@@ -145,3 +145,67 @@ fn a_backup_folder_another_program_holds_is_told_apart_from_other_failures() {
     assert_eq!(backup_io_error_key(&Error::from(ErrorKind::InvalidInput)), "backup-delete-failed");
     assert_eq!(backup_io_error_key(&Error::from_raw_os_error(112)), "backup-delete-failed", "disk full");
 }
+
+// Sweeps a data folder whose library names no attachment at all.
+fn sweep_data(data: &std::path::Path, chosen: Option<&str>) {
+    let empty = std::collections::HashSet::new();
+    sweep_attachments_in(data, chosen, &empty, || Some(std::collections::HashSet::new()));
+}
+
+fn attachment(data: &std::path::Path, name: &str) -> std::path::PathBuf {
+    let files = data.join("files");
+    fs::create_dir_all(&files).unwrap();
+    fs::write(files.join(name), b"x").unwrap();
+    files.join(name)
+}
+
+#[test]
+fn a_chosen_folder_that_is_away_keeps_the_attachments_of_its_snapshots() {
+    let data = scratch_dir("bdir", "sweep-away-data");
+    let pick = scratch_dir("bdir", "sweep-away-pick");
+    let away = pick.with_extension("away");
+    let _ = fs::remove_dir_all(&away);
+    let chosen = pick.to_string_lossy().to_string();
+    let named = attachment(&data, "x.png");
+    super::trash_tests::write_snapshot(&pick, "2026-01-01_00-00-00", &[&named]);
+    fs::rename(&pick, &away).unwrap();
+    sweep_data(&data, Some(&chosen));
+    assert!(named.exists(), "the snapshot naming it is only out of reach");
+    fs::rename(&away, &pick).unwrap();
+    let loose = attachment(&data, "loose.png");
+    sweep_data(&data, Some(&chosen));
+    assert!(named.exists() && !loose.exists(), "back in reach, only the unnamed file goes");
+}
+
+#[test]
+fn a_snapshot_left_in_the_data_folder_keeps_its_attachment_after_a_switch() {
+    let data = scratch_dir("bdir", "sweep-left-data");
+    let pick = scratch_dir("bdir", "sweep-left-pick");
+    let left = attachment(&data, "left.png");
+    let moved = attachment(&data, "moved.png");
+    let loose = attachment(&data, "loose.png");
+    super::trash_tests::write_snapshot(&data.join("backups"), "2026-01-01_00-00-00", &[&left]);
+    super::trash_tests::write_snapshot(&pick, "2026-01-02_00-00-00", &[&moved]);
+    sweep_data(&data, Some(&pick.to_string_lossy()));
+    assert!(left.exists(), "a snapshot that stayed behind still names it");
+    assert!(moved.exists());
+    assert!(!loose.exists());
+}
+
+#[test]
+fn unreadable_settings_leave_every_attachment() {
+    let data = scratch_dir("bdir", "sweep-locked-data");
+    let file = attachment(&data, "x.png");
+    sweep_data(&data, None);
+    assert!(file.exists(), "which folder holds the snapshots is unknown");
+}
+
+#[test]
+fn a_backup_folder_that_cannot_be_listed_leaves_every_attachment() {
+    let data = scratch_dir("bdir", "sweep-unlisted-data");
+    // A file where the folder belongs: listing it fails with something other than "not found".
+    fs::write(data.join("backups"), b"x").unwrap();
+    let file = attachment(&data, "x.png");
+    sweep_data(&data, Some(""));
+    assert!(file.exists());
+}

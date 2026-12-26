@@ -127,23 +127,37 @@ pub(crate) fn sweep_all_files(app: &AppHandle) {
 
 fn sweep_files(app: &AppHandle, referenced: &std::collections::HashSet<String>, keep_for_snapshots: bool) {
     let data = data_dir(app);
-    sweep_orphan_files_in(
-        &data.join("files"),
-        referenced,
-        || {
-            app.try_state::<Db>().map(|state| {
-                let store = lock(&state);
-                orphan_referenced_set(&store)
-            })
-        },
-        || if keep_for_snapshots { snapshot_file_refs(&backups_dir(app), &data) } else { SnapshotRefs::default() },
-    );
+    let live_now = || {
+        app.try_state::<Db>().map(|state| {
+            let store = lock(&state);
+            orphan_referenced_set(&store)
+        })
+    };
+    if !keep_for_snapshots {
+        sweep_orphan_files_in(&data.join("files"), referenced, live_now, SnapshotRefs::default);
+        return;
+    }
+    // With unreadable settings the stored choice of the backup folder is unknown.
+    let chosen = (!SETTINGS_LOCKED.load(Ordering::Relaxed)).then(backup_dir_choice);
+    sweep_attachments_in(&data, chosen.as_deref(), referenced, live_now);
+}
+
+// The sweep that spares what the retained snapshots name. `chosen` is the backup folder from
+// the settings, None while they cannot be read.
+pub(crate) fn sweep_attachments_in(
+    data: &std::path::Path,
+    chosen: Option<&str>,
+    referenced: &std::collections::HashSet<String>,
+    live_now: impl FnOnce() -> Option<std::collections::HashSet<String>>,
+) {
+    sweep_orphan_files_in(&data.join("files"), referenced, live_now, || retained_snapshot_refs(data, chosen));
 }
 
 // Backup snapshots hold data.db only, so a file a retained snapshot references is not an orphan
 // (a restore would bring back dead attachments); it is swept once that snapshot is gone. If a
-// snapshot cannot be read, files older than it stay. Snapshots are read after the candidates are
-// known and before the short store lock of the live check, never under it.
+// snapshot cannot be read, files older than it stay; if a whole backup folder cannot, all of
+// them stay. Snapshots are read after the candidates are known and before the short store lock
+// of the live check, never under it.
 pub(crate) fn sweep_orphan_files_in(
     files_dir: &std::path::Path,
     referenced: &std::collections::HashSet<String>,
@@ -168,6 +182,9 @@ pub(crate) fn sweep_orphan_files_in(
         return;
     }
     let snap = snapshots();
+    if snap.all_unknown {
+        return;
+    }
     // referenced is a snapshot from before the lock was released, and add/update copy a new
     // attachment into this folder before its prompt is in the store (StagedCopies registers
     // those as pending). Re-check every candidate against the store's current state and the

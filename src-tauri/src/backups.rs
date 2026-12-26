@@ -211,7 +211,7 @@ pub(crate) fn remember_backup_dir_choice(settings: &Settings) {
     *BACKUP_DIR_CHOICE.lock().unwrap_or_else(|e| e.into_inner()) = text;
 }
 
-fn backup_dir_choice() -> String {
+pub(crate) fn backup_dir_choice() -> String {
     BACKUP_DIR_CHOICE.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
@@ -553,11 +553,13 @@ pub(crate) fn rotate_backups_at(dir: &std::path::Path, keep: usize, gfs: Option<
 // orphan sweep must not delete a file a snapshot still names: a restore would bring back prompts
 // with dead attachments. `unreadable_after` is the newest unreadable snapshot's time (unpacking
 // failed, or a row did not open, e.g. sealed for another account); its references are unknown,
-// so the sweep keeps every file older than it.
+// so the sweep keeps every file older than it. `all_unknown`: a backup folder could not be read
+// at all, so the sweep deletes nothing.
 #[derive(Default)]
 pub(crate) struct SnapshotRefs {
     pub(crate) files: std::collections::HashSet<String>,
     pub(crate) unreadable_after: Option<std::time::SystemTime>,
+    pub(crate) all_unknown: bool,
 }
 
 type SnapshotCache = std::collections::HashMap<PathBuf, (u64, std::time::SystemTime, std::collections::HashSet<String>)>;
@@ -589,7 +591,18 @@ fn snapshot_db_refs(db: &std::path::Path, data: &std::path::Path) -> Option<std:
 pub(crate) fn snapshot_file_refs(backups: &std::path::Path, data: &std::path::Path) -> SnapshotRefs {
     let mut out = SnapshotRefs::default();
     let mut seen: Vec<PathBuf> = Vec::new();
-    for entry in fs::read_dir(backups).into_iter().flatten().flatten() {
+    let entries = match fs::read_dir(backups) {
+        Ok(entries) => entries,
+        Err(e) => {
+            out.all_unknown = e.kind() != std::io::ErrorKind::NotFound;
+            return out;
+        }
+    };
+    for entry in entries {
+        let Ok(entry) = entry else {
+            out.all_unknown = true;
+            continue;
+        };
         let folder = entry.path();
         let Some(db) = folder.is_dir().then(|| backup_db_file(&folder)).flatten() else { continue };
         let Ok(meta) = fs::metadata(&db) else { continue };
@@ -619,9 +632,31 @@ pub(crate) fn snapshot_file_refs(backups: &std::path::Path, data: &std::path::Pa
         }
     }
     if let Some(c) = SNAPSHOT_REFS_CACHE.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
-        c.retain(|k, _| seen.contains(k));
+        // Only this folder's entries: a second backup folder keeps its own.
+        c.retain(|k, _| k.parent().and_then(|p| p.parent()) != Some(backups) || seen.contains(k));
     }
     out
+}
+
+// Backups go to the chosen folder, or to `backups` in the data folder while that one is away, and
+// older ones stay there after a switch, so the two are read together. A chosen folder out of
+// reach, or a choice that cannot be read (None), leaves the references unknown.
+pub(crate) fn retained_snapshot_refs(data: &std::path::Path, chosen: Option<&str>) -> SnapshotRefs {
+    let unknown = || SnapshotRefs { all_unknown: true, ..Default::default() };
+    let Some(chosen) = chosen.map(str::trim) else { return unknown() };
+    let own = data.join("backups");
+    let current = resolve_backups_dir(data, chosen);
+    if !chosen.is_empty() && current == own && std::path::Path::new(chosen) != own {
+        return unknown();
+    }
+    let mut refs = snapshot_file_refs(&own, data);
+    if current != own {
+        let more = snapshot_file_refs(&current, data);
+        refs.files.extend(more.files);
+        refs.unreadable_after = refs.unreadable_after.max(more.unreadable_after);
+        refs.all_unknown |= more.all_unknown;
+    }
+    refs
 }
 
 // A snapshot is stored gzipped: a vacuumed store is mostly JSON text, so this shrinks it to a
