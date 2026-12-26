@@ -860,6 +860,17 @@ fn a_late_end_is_reported_while_the_load_still_holds_the_cache() {
 }
 
 #[test]
+fn a_late_release_leaves_the_model_of_a_newer_session_alone() {
+    let cache: ModelCache<u32> = ModelCache::new();
+    cache.acquire("base", None, || Ok(1)).unwrap();
+    let keep = Duration::from_secs(300);
+    assert!(!cache.release_unless(Instant::now(), || true));
+    assert!(matches!(cache.sweep(Instant::now() + keep, keep), Sweep::Wait(_)));
+    assert!(cache.is_loaded(), "a model in use is never marked idle");
+    assert!(cache.release_unless(Instant::now(), || false), "without a user it is released as before");
+}
+
+#[test]
 fn a_replaced_model_file_loads_again() {
     let cache: ModelCache<u32> = ModelCache::new();
     let before = Some(FileStamp { size: 10, modified_ns: 1 });

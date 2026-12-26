@@ -74,7 +74,16 @@ impl<T> ModelCache<T> {
 
     // The session is over. True when the caller has to start the release timer.
     pub(crate) fn release(&self, now: Instant) -> bool {
+        self.release_unless(now, || false)
+    }
+
+    // The same, but the model is left alone when `in_use` says a session holds it. Asked under the
+    // cache's own lock, so a session that starts while this call still waits for it counts.
+    pub(crate) fn release_unless(&self, now: Instant, in_use: impl FnOnce() -> bool) -> bool {
         let mut s = self.state();
+        if in_use() {
+            return false;
+        }
         if let Some(e) = s.entry.as_mut() {
             e.idle_since = Some(now);
         }
@@ -1134,6 +1143,15 @@ pub(crate) mod real {
         }
     }
 
+    // The same for a session whose end was already reported: its load may only now let go of the
+    // cache, and a newer session may use the model by then, whose own end releases it.
+    fn release_late_model() {
+        let in_use = || WHISPER_ACTIVE_MODEL.lock().unwrap_or_else(|e| e.into_inner()).is_some();
+        if CACHE.release_unless(Instant::now(), in_use) {
+            spawn_sweeper(&CACHE, &crate::whisper_keep::CLOCK);
+        }
+    }
+
     // Frees what is held in memory of one model, before its file is deleted or it leaves the list.
     pub(crate) fn forget_model(id: &str) {
         CACHE.forget(id);
@@ -1318,7 +1336,8 @@ pub(crate) mod real {
         let error = outcome.error.or_else(|| (outcome.reason == "silence" && outcome.phrases == 0).then(|| "voice-nothing-heard".to_string()));
         // A load that ran out of time, or one a stop did not wait for, may still be running.
         let late = error.as_deref() == Some(VOICE_ERR_LOAD) || outcome.reason == "shutdown";
-        end_session(late, release_model, move || {
+        let release: fn() = if late { release_late_model } else { release_model };
+        end_session(late, release, move || {
             // Before `ended`: dropped later, the guard would clear the marker of a new session.
             drop(active);
             append_crash_log(&format!(
