@@ -736,6 +736,12 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
                 append_crash_log(&format!("prompt-sync: file {} belongs to a confidential prompt, skipped", sync_file_tag(&name)));
                 continue;
             }
+            // A broken header: nothing to import and nothing agreed. The next write keeps a copy
+            // before it replaces the file.
+            if !content.is_empty() && !parse_frontmatter(&content).is_some_and(|(fields, _)| md_is_ours(&fields)) {
+                append_crash_log(&format!("prompt-sync: file {} has no readable header, not imported", sync_file_tag(&name)));
+                continue;
+            }
             let placement = sync_placement_for(&snapshot[idx], &settings_snapshot);
             if sync_md_matches(&snapshot[idx], &placement, &content) {
                 let render = sync_render_hash(&snapshot[idx], &settings_snapshot);

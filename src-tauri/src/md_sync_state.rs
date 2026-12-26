@@ -352,6 +352,18 @@ pub(crate) fn sync_write_conflict_copy(dir: &Path, id: &str, tag: &str, bytes: &
     None
 }
 
+// A copy of `bytes` beside the prompt's file: the one that already holds exactly them, else a
+// new one. None: they are kept nowhere.
+pub(crate) fn sync_keep_conflict_copy(dir: &Path, id: &str, bytes: &[u8]) -> Option<PathBuf> {
+    let kept = fs::read_dir(dir).ok().and_then(|entries| {
+        entries.flatten().map(|e| e.path()).find(|path| {
+            path.file_name().is_some_and(|n| sync_is_conflict_copy_of(&n.to_string_lossy(), id))
+                && read_sync_file_capped(path).is_ok_and(|copy| copy == bytes)
+        })
+    });
+    kept.or_else(|| sync_write_conflict_copy(dir, id, "", bytes))
+}
+
 // Whether the bytes about to be replaced hold something the app has not saved itself. A
 // file that is not readable as text (an ANSI editor, a broken encoding) is always worth a
 // copy: the poll cannot import it, so the file is the only place that version exists.

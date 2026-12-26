@@ -308,8 +308,10 @@ pub(crate) fn sync_write_dir_listed(
             // too. The app's version wins the file, and the replaced one is kept beside it. The copy's
             // name carries a dot, so it is neither a valid prompt id (the poll skips it) nor something
             // the orphan sweep may touch.
-            if sync_edit_unsaved(&path, &on_disk, p, &placement) {
-                if let Some(copy) = sync_write_conflict_copy(&dir, &p.id, "", &on_disk) {
+            // A file that is not ours (a broken header) is never imported, so it is kept too.
+            let foreign = !on_disk.is_empty() && !sync_disk_is_one_of_ours(&on_disk);
+            if foreign || sync_edit_unsaved(&path, &on_disk, p, &placement) {
+                if let Some(copy) = sync_keep_conflict_copy(&dir, &p.id, &on_disk) {
                     append_crash_log(&format!(
                         "prompt-sync: {filename} was edited outside the app and in the app at the same time; the outside version was kept as {}",
                         copy.file_name().unwrap_or_default().to_string_lossy()
@@ -478,7 +480,7 @@ fn sync_slim_prompt(p: &Prompt) -> Prompt {
 
 // A file holding a prompt of this feature (our header), whatever its text says. Anything else
 // in a prompt's file name (cut off, empty, another program's text) is not somebody's newer
-// version and is repaired by the next write.
+// version and is repaired by the next write, which keeps a copy of whatever it held.
 fn sync_disk_is_one_of_ours(bytes: &[u8]) -> bool {
     sync_decode_text(bytes.to_vec())
         .and_then(|c| parse_frontmatter(&c))

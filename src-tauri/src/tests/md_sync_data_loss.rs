@@ -1,5 +1,7 @@
 use super::*;
+use super::backup_import_common::*;
 use super::md_sync_multi_common::*;
+use super::prompts_voice_common::PICK_HISTORY_LOCK;
 
 // The settings write lands, the prompt write does not: what a crash or a failing disk leaves.
 struct LostPromptSave<'a> {
@@ -47,4 +49,31 @@ fn an_imported_text_whose_save_was_lost_is_not_overwritten_by_the_old_one() {
     assert_eq!(rig.a.get(&id).unwrap().text, "from B", "the old row won over the file");
     assert_eq!(rig.b.get(&id).unwrap().text, "from B");
     assert!(std::fs::read_to_string(leftover_of(&rig, &id)).unwrap().contains("from B"));
+}
+
+// ---- a file with a broken header ----
+
+#[test]
+fn a_file_with_a_broken_header_is_kept_before_the_next_write() {
+    let rig = Rig::new();
+    let id = rig.a.add("Shared", "start");
+    rig.settle();
+    let path = leftover_of(&rig, &id);
+    let broken = fs::read_to_string(&path).unwrap().replacen("---\n", "", 1).replace("start", "typed outside");
+    fs::write(&path, &broken).unwrap();
+    rig.settle();
+    let agreed = rig.a.lock().settings.sync_agreed.get(&id).copied();
+    assert!(agreed.is_none_or(|(file, _)| file != sync_hash(broken.as_bytes())), "a refused file counted as agreed");
+    rig.a.settings(|s| {
+        let v = &mut s.views[0];
+        let key = grid_key(v.cols, v.rows);
+        v.layouts.entry(key).or_default().insert(id.clone(), [2, 1]);
+    });
+    rig.a.flush(&rig.dir);
+    let holding = rig
+        .conflict_copies()
+        .iter()
+        .filter(|n| fs::read_to_string(rig.dir.join(n)).unwrap().contains("typed outside"))
+        .count();
+    assert_eq!(holding, 1, "the outside text is not in exactly one copy");
 }

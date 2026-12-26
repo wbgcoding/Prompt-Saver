@@ -110,6 +110,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Recording and screenshot manager**: the click that brings the window back is no longer lost, a second Delete in the large view cannot keep the file from being removed, and "Delete forever" stays with the section you asked in.
 - **Folder sync**: moved tiles, views and folders stay where you put them after a restart.
 - **Folder sync**: a change that had not reached the folder yet is no longer replaced by the older file, for example after a restart, after switching the sync off and on again, or when a file's date alone changes.
+- **Folder sync** keeps a copy of a damaged prompt file in the sync folder before writing it anew.
 
 <!-- release-notes:end -->
 
