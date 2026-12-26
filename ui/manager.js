@@ -639,6 +639,28 @@ async function loadList({ keepSelection = false } = {}) {
   return true;
 }
 
+// The relist of a window that came back. A rebuilt tile or row would swallow the click that
+// brought the window back, so an unchanged folder leaves them alone, and `epoch` stays: raising
+// it drops the posters and lengths still on their way to the kept tiles.
+async function refreshListIfChanged() {
+  const mine = epoch;
+  let list;
+  try {
+    list = await invoke("list_media", { kind });
+  } catch (_) {
+    loadList({ keepSelection: true });
+    return;
+  }
+  if (mine !== epoch) return;
+  // A shown ffmpeg button means the lengths are still missing: a full relist retries them.
+  if (JSON.stringify(list) === JSON.stringify(files) && $("mm-get-ffmpeg").classList.contains("hidden")) {
+    lastListAt = Date.now();
+    loadDiscarded(mine, true);
+    return;
+  }
+  loadList({ keepSelection: true });
+}
+
 async function probeMissing(mine) {
   const todo = files.filter((f) => !probes.has(fileKey(f))).map((f) => f.name);
   for (let i = 0; i < todo.length; i += PROBE_CHUNK) {
@@ -677,10 +699,11 @@ function applyProbes(names) {
   }
 }
 
-async function loadDiscarded(mine = epoch) {
+async function loadDiscarded(mine = epoch, onlyIfChanged = false) {
   let list;
   try { list = await invoke("media_list_discarded", { kind }); } catch (_) { list = []; }
   if (mine !== epoch) return;
+  if (onlyIfChanged && JSON.stringify(list) === JSON.stringify(discarded)) return;
   discarded = list;
   renderDiscarded();
 }
@@ -769,16 +792,17 @@ const deletingNow = new Set();
 async function deleteNow(name) {
   if (deletingNow.has(name)) return;
   deletingNow.add(name);
+  const asked = kind; // the tray or a hotkey may switch the section while the question is open
   try {
     const sure = await confirmDialog({ title: t("videoDiscardedDeleteNow"), message: t("mmDeleteNowAsk"), confirmLabel: t("videoDiscardedDeleteNow") });
     if (!sure) return;
     let ok = false;
-    try { ok = await invoke("media_delete_now", { kind, name }); } catch (_) { ok = false; }
+    try { ok = await invoke("media_delete_now", { kind: asked, name }); } catch (_) { ok = false; }
     if (!ok) toast(t("mmDeleteFailed"));
   } finally {
     deletingNow.delete(name);
   }
-  loadDiscarded();
+  if (asked === kind) loadDiscarded();
 }
 
 // ---------------------------------------------------------------- actions
@@ -1064,7 +1088,7 @@ syncWinButtons = wireWinButtons({ win: appWin, ...insertWinButtons($("mm-close")
 
 // A window that regains focus shows what changed in the folder meanwhile.
 window.addEventListener("focus", () => {
-  if (Date.now() - lastListAt > REFOCUS_RELIST_MS && TX) loadList({ keepSelection: true });
+  if (Date.now() - lastListAt > REFOCUS_RELIST_MS && TX) refreshListIfChanged();
 });
 
 listen("manager-kind", (e) => setKind(String(e.payload)));

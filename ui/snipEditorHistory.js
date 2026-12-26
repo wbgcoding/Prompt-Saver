@@ -198,6 +198,8 @@ export function initSnipHistory(ctx) {
       // An edit or the close came in while the image was encoded: that result is stale, and a
       // late one must never land after the copy made on close.
       if (gen !== snipLiveCopyGen || !SE.active) return;
+      // Set before the copy: one already under way still lands.
+      SE.clipEdited = SE.ops.length > 0;
       // Transient: in-between states stay out of the Windows clipboard history.
       await snipCopyImage(image, true);
       ctx.snipLiveCopyFailed = false;
@@ -250,6 +252,7 @@ export function initSnipHistory(ctx) {
     snipEditRedrawBase();
     snipEditUpdateUndoRedoButtons();
     snipEditNoteChange();
+    if (SE.tool === "text") ctx.snipEditShowTextSelection();
   }
   // Moving, resizing, re-pointing or deleting a finished shape or text gets an undo entry of
   // its own: a {tool: "edit"} record that is never drawn, only applied backwards by undo and
@@ -427,6 +430,7 @@ export function initSnipHistory(ctx) {
     if (SE.tool === "crop") ctx.snipEditFitToCrop();
     snipEditUpdateUndoRedoButtons();
     snipEditNoteChange();
+    if (SE.tool === "text") ctx.snipEditShowTextSelection();
   }
   function snipEditRedo() {
     if (SE.drag) return;
@@ -455,6 +459,7 @@ export function initSnipHistory(ctx) {
     if (SE.tool === "crop") ctx.snipEditFitToCrop();
     snipEditUpdateUndoRedoButtons();
     snipEditNoteChange();
+    if (SE.tool === "text") ctx.snipEditShowTextSelection();
   }
   // Text shown only while something is nudgeable. The arrow keys have no other job in this
   // editor, but a short line always says what they currently do.

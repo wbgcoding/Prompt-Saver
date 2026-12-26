@@ -229,6 +229,59 @@ const finished = require("./finish_guard.js")();
       check("racing capture: nothing deleted", sb.calls.del, []);
     }
   }
+  // Every annotation undone and Done before the next live copy: the clipboard still holds the
+  // annotated picture, so the close copies the clean one. No file is written for it.
+  {
+    const make = () => {
+      const calls = { save: [], copy: [], close: [] };
+      const sb = {
+        calls,
+        SE: { active: true, ops: [], rev: 0, tool: "rect", onClose: null, drag: null, textEdit: null, showRaw: false },
+        t: (k) => k,
+        toast() {},
+        errToast() {},
+        optFlag: () => true,
+        Promise,
+        snipLiveCopyGen: 0,
+        SNIP_LIVE_COPY_MS: 1,
+        snipEditFinishTextIfOpen() {},
+        snipEditClose() {},
+        snipCopyImage: (img, transient) => { calls.copy.push([img.tag, transient]); return Promise.resolve(); },
+        invokeImage: async (name, img) => { calls.save.push(img.tag); return "C:\\x.png"; },
+        invoke: async () => {},
+        snipEditExportBlob: () => Promise.resolve({ tag: sb.SE.ops.length ? "annotated" : "clean" }),
+      };
+      vm.createContext(sb);
+      vm.runInContext(CTX_SHIM, sb);
+      vm.runInContext('let pendingSnipPath = "C:\\\\shots\\\\old.png"; let pendingSnipStem = "Screenshot-old"; let snipCaptureGen = 1;', sb);
+      for (const marker of [
+        "async function snipEditLiveCopy() {",
+        "async function snipEditApply(after, { writeFile = true, done: ready = null } = {}) {",
+        "async function saveSnipToFolder(image, shot = { oldPath: pendingSnipPath, stem: pendingSnipStem, gen: snipCaptureGen }) {",
+        "async function onSnipShotClose(editedBytes, { writeFile = true } = {}) {",
+      ]) vm.runInContext(extractBlock(marker), sb);
+      sb.SE.onClose = (bytes, opts) => { calls.close.push(opts); return sb.onSnipShotClose(bytes, opts); };
+      return sb;
+    };
+    {
+      const sb = make();
+      sb.SE.ops = [{ tool: "rect" }];
+      await sb.snipEditLiveCopy();
+      sb.SE.ops = [];
+      await sb.snipEditApply();
+      await tick();
+      check("undo all: the clean picture replaces the annotated copy", sb.calls.copy, [["annotated", true], ["clean", false]]);
+      check("undo all: no file written", sb.calls.save, []);
+      check("undo all: the opener hears nothing was edited", sb.calls.close, [{ writeFile: false, edited: false }]);
+    }
+    {
+      const sb = make();
+      await sb.snipEditApply();
+      await tick();
+      check("no stroke: nothing copied", sb.calls.copy, []);
+      check("no stroke: no file written", sb.calls.save, []);
+    }
+  }
   finished();
   if (problems.length) {
     console.error("FAIL\n" + problems.join("\n"));

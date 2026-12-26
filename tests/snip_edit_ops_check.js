@@ -477,6 +477,40 @@ const asyncChecks = [];
   check("full redo: each op once", SE.ops.map((o) => o.tool), ["scale", "step", "spotlight"]);
 }
 
+// The dashed frame goes with its text: undo and delete leave no frame behind.
+{
+  const sb = sandbox();
+  let frame = false;
+  Object.assign(sb, {
+    SNIP_EDIT_UNDO_MAX: 50,
+    snipEditClearLive() { frame = false; },
+    snipEditScale: () => 1,
+    snipEditMeasureTextWidth: () => 40,
+    getComputedStyle: () => ({ getPropertyValue: () => "" }),
+    snipEditLiveCtx: { save() {}, restore() {}, setLineDash() {}, strokeRect() { frame = true; } },
+    snipEditFinishTextIfOpen() {}, snipEditReleaseBelowFloor() {}, snipEditSyncCropFromOps() {},
+  });
+  sb.document.documentElement = {};
+  for (const m of ["function snipEditTextTarget() {", "function snipEditShowTextSelection() {", "function snipEditUndo() {",
+    "function snipEditRedo() {", "function snipEditPushOp(op, nudge) {", "function snipEditRemoveOp(op) {"]) {
+    vm.runInContext(extractBlock(m), sb);
+  }
+  sb.SE.tool = "text";
+  const text = { tool: "text", point: { x: 1, y: 1 }, fontPx: 20 };
+  sb.snipEditPushOp(text);
+  sb.snipEditShowTextSelection();
+  check("a placed text has its frame", frame, true);
+  sb.snipEditUndo();
+  check("undo takes the frame along", frame, false);
+  let error = "";
+  try { sb.snipEditRedo(); } catch (e) { error = e.message; }
+  check("redo of the text runs", error, "");
+  sb.SE.lastNudged = text;
+  sb.snipEditShowTextSelection();
+  sb.snipEditRemoveOp(text);
+  check("delete takes the frame along", frame, false);
+}
+
 const finished = require("./finish_guard.js")();
 Promise.all(asyncChecks).then(() => {
   for (const p of problems) console.log("FAIL", p);

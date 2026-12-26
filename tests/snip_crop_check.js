@@ -99,6 +99,28 @@ const orig = { x: 0, y: 0, w: 200, h: 100 };
   check("n shift at the right edge: stays inside the image", nr, { x: 200, y: 0, w: 100, h: 100 });
 }
 
+// A plain click on the crop box changes nothing: zoom and pan stay, no crop step is added. A real
+// drag still commits and fits the view.
+{
+  const run = (to) => {
+    const calls = [];
+    const orig = { x: 10, y: 10, w: 100, h: 80 };
+    const sb = {
+      SE: { w: 1000, h: 1000, cropRect: { ...orig, ...to }, ops: [] },
+      snipEditCropCommit: () => calls.push("commit"),
+      snipEditFitToCrop: () => calls.push("fit"),
+      snipEditDrawCropOverlayLive: () => calls.push("draw"),
+      snipEditFullCropRect: () => ({ x: 0, y: 0, w: 1000, h: 1000 }),
+    };
+    vm.createContext(sb);
+    vm.runInContext(extractBlock("snipEditCropPointerUp", "function snipEditCropPointerUp("), sb);
+    sb.snipEditCropPointerUp({ kind: "crop-move", orig: { ...orig } });
+    return calls;
+  };
+  check("click without movement: only the overlay is redrawn", run({}), ["draw"]);
+  check("a real drag commits and fits", run({ x: 30 }), ["commit", "fit", "draw"]);
+}
+
 for (const p of problems) console.log("FAIL", p);
 console.log(problems.length ? `${problems.length} problem(s)` : "PASS");
 process.exit(problems.length ? 1 : 0);

@@ -295,7 +295,7 @@ export function initSnipPointer(ctx) {
         if (r.w >= 4 && r.h >= 4) ctx.snipEditPushUniqueOp("spotlight", { tool: "spotlight", rect: r, dim: ts.dim });
         break;
       }
-      case "crop-move": case "crop-resize": ctx.snipEditCropPointerUp(); break;
+      case "crop-move": case "crop-resize": ctx.snipEditCropPointerUp(d); break;
       case "text-move": case "shape-move": case "shape-resize": case "shape-endpoint": {
         const before = ctx.snipEditGeom(d.op);
         if (d.newPoint) d.op.point = d.newPoint;
@@ -325,7 +325,7 @@ export function initSnipPointer(ctx) {
     // A shape or text drag only ever moved a preview copy (the committed op is untouched until
     // pointerup), and a new shape exists only as the drag state, so dropping the state is the
     // whole undo.
-    if (d.kind === "crop-move" || d.kind === "crop-resize") ctx.snipEditCropPointerUp();
+    if (d.kind === "crop-move" || d.kind === "crop-resize") ctx.snipEditCropPointerUp(d);
     if (SE.selOp && SE.selOp.tool === SE.tool) ctx.snipEditDrawShapeSelectionLive();
     if (SE.tool === "text") ctx.snipEditShowTextSelection();
   }
