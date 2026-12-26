@@ -61,3 +61,27 @@ fn an_older_txt_export_with_trailing_metadata_still_imports() {
     assert_eq!(got.color, "#abcdef");
     assert_eq!(got.file_path, r"D:\x.txt");
 }
+
+#[test]
+fn a_caption_with_a_line_break_survives_the_txt_round_trip() {
+    let mut p = test_prompt("p");
+    p.text = "the text".to_string();
+    p.caption = "a\nb".to_string();
+    p.color = "#112233".to_string();
+    p.notes = "a note".to_string();
+    p.tags = vec!["t1".to_string()];
+    let got = parse_txt(&to_txt(&[p])).prompts.remove(0);
+    assert_eq!(got.caption, "a b");
+    assert_eq!(got.color, "#112233");
+    assert_eq!(got.notes, "a note");
+    assert_eq!(got.tags, vec!["t1".to_string()]);
+    assert_eq!(got.text, "the text");
+}
+
+#[test]
+fn an_imported_caption_is_kept_on_one_line() {
+    let data = parse_import_bytes(br#"[{"name":"n","text":"t","caption":"a\r\nb"}]"#, std::path::Path::new("x.json")).unwrap();
+    let mut store = Store { prompts: Vec::new(), trash: Vec::new(), settings: crate::Settings::default(), prompts_locked: false, search_index: Default::default(), written: std::cell::RefCell::new(WrittenRows::new()) };
+    assert_eq!(append_imported_prompts(&mut store, data.prompts, &[]), 1);
+    assert_eq!(store.prompts[0].caption, "a  b");
+}

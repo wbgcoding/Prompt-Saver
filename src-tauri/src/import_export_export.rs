@@ -66,7 +66,7 @@ fn txt_block(p: &Prompt) -> String {
         let _ = write!(block, "\n@notes {}", notes_escape(&p.notes));
     }
     if !p.tags.is_empty() {
-        let _ = write!(block, "\n@tags {}", p.tags.join(","));
+        let _ = write!(block, "\n@tags {}", md_escape_line(&p.tags.join(",")));
     }
     // Per-tile style: "@style <font-key|-> <size>" ("-" = default font).
     if !p.font.is_empty() || p.font_size > 0 {
@@ -85,7 +85,7 @@ fn txt_block(p: &Prompt) -> String {
         let _ = write!(block, "\n@icon {}", p.icon_path);
     }
     if !p.caption.is_empty() {
-        let _ = write!(block, "\n@caption {}", p.caption);
+        let _ = write!(block, "\n@caption {}", md_escape_line(&p.caption));
     }
     if p.caption_size > 0 {
         let _ = write!(block, "\n@capsize {}", p.caption_size);

@@ -473,7 +473,7 @@ fn settings_set_refuses_every_key_with_its_own_dedicated_writer() {
         "syncDir", "recordingDir", "screenshotDir", "videoExportDir", "backupDir", "secretVaultSalt", "secretVaultVerify", "secretVaultWrap", "secretVaultRecovery", "secretVaultRecoveryAsked",
         "backupPw", "remoteNetworkFilter", "remoteApi", "remoteAllowedRanges", "remotePort", "remoteRateLimit", "remoteTlsShortLived",
         "clipWatcher", "urlSchemeCopyAllowed", "urlScheme", "demoMode", "promptSync",
-        "voiceOnlineOk",
+        "voiceOnlineOk", crate::whisper_custom::SETTING, "recentSearches", "pickHistory",
     ] {
         let before = serde_json::to_string(&store.settings).unwrap();
         for value in ["true", "12", "x"] {
@@ -482,6 +482,36 @@ fn settings_set_refuses_every_key_with_its_own_dedicated_writer() {
             assert!(!set.mutated_settings, "{key} must not flag a settings write");
         }
         assert_eq!(serde_json::to_string(&store.settings).unwrap(), before, "{key} changed the store");
+    }
+    // `varDefaults` is an on/off switch too: only its remembered text is refused.
+    let before = serde_json::to_string(&store.settings).unwrap();
+    for value in ["x", "12", "{}"] {
+        assert_eq!(run_cmd(&mut store, &dir, &["settings", "set", "varDefaults", value, "--yes"]).code, 4, "varDefaults {value}");
+    }
+    assert_eq!(serde_json::to_string(&store.settings).unwrap(), before);
+    assert_eq!(run_cmd(&mut store, &dir, &["settings", "set", "varDefaults", "true", "--yes"]).code, 0);
+    assert_eq!(store.settings.ui_flags.get("varDefaults"), Some(&true));
+}
+
+#[test]
+fn settings_set_refuses_a_typed_app_setting_it_cannot_change() {
+    let mut store = fixture_store();
+    let dir = std::env::temp_dir();
+    let before = serde_json::to_string(&store.settings).unwrap();
+    for key in [
+        "hotkey", "minimize_to_tray", "minimizeToTray", "auto_update", "float_folders", "untrusted_paths",
+        "untrustedPaths", "syncRestoreOwed", "ui_flags", "uiTexts", "state",
+    ] {
+        let set = run_cmd(&mut store, &dir, &["settings", "set", key, "true", "--yes"]);
+        assert_eq!(set.code, 4, "{key}");
+        assert!(!set.mutated_settings, "{key}");
+    }
+    assert_eq!(run_cmd(&mut store, &dir, &["settings", "set", "voiceHotkey", "Ctrl+J", "--yes"]).code, 4);
+    assert_eq!(serde_json::to_string(&store.settings).unwrap(), before);
+    // These names are switches as well as app settings.
+    for key in ["floating", "customThemes", "voiceHotkey", "recStopHotkey", "recPauseHotkey"] {
+        assert_eq!(run_cmd(&mut store, &dir, &["settings", "set", key, "false", "--yes"]).code, 0, "{key}");
+        assert_eq!(store.settings.ui_flags.get(key), Some(&false), "{key}");
     }
 }
 
@@ -584,6 +614,14 @@ fn export_ids_never_widen_or_silently_narrow_the_selection() {
     let ok = run(&mut store, &[&known]);
     assert_eq!(ok.code, 0, "{}", ok.stderr);
     assert!(ok.stdout.contains("exported 1 prompt"), "{}", ok.stdout);
+    // A named confidential prompt is not dropped in silence.
+    std::fs::remove_file(tmp.path().join("o.json")).unwrap();
+    let hidden = store.prompts[1].id.clone();
+    store.prompts[1].secret = true;
+    let refused = run(&mut store, &[&known, &hidden]);
+    assert_eq!(refused.code, 4, "{}", refused.stdout);
+    assert!(refused.stderr.contains(&hidden), "{}", refused.stderr);
+    assert!(!tmp.path().join("o.json").exists(), "nothing is written when a named prompt is confidential");
 }
 
 #[test]

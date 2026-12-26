@@ -25,6 +25,8 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 ### Fixed
 
+- **Setup over an installed version**: the old version now stays until you click Install, so cancelling leaves it working, and an update into the same folder keeps your taskbar pin and desktop shortcut.
+- **Uninstalling next to a portable copy**: removing the installed version no longer switches off the Windows autostart of a portable Prompt Saver.
 - **Your microphone stays chosen**: voice input, screen recording and the camera window find it again by its name when Windows gives it a new number, for example after replugging. While it is unplugged the Windows default stands in, and your choice returns with the device.
 - **Offline voice input** still types what you said when the microphone is unplugged in the middle of a sentence.
 - **Offline voice input** no longer types a phrase twice when you click or type in the field while its preview is shown, or when a cough or noise follows a sentence.
@@ -33,6 +35,8 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Confidential prompts** in floating buttons and folders now ask for the vault password and copy correctly, and a locked button shows its name with a lock.
 - **Confidential prompts** stay out of the Windows clipboard history and cloud clipboard also when copied with filled placeholders, from a rotation or as part of a chain.
 - **Confidential prompts**: the compare view asks before it writes confidential text into an ordinary prompt, and the export says that only this vault can read encrypted prompts again.
+- **Command line**: `settings set` refuses settings it cannot change instead of reporting success, and `export --ids` says so when a named prompt is confidential.
+- **TXT export**: an image caption with a line break no longer spills into the prompt text on import.
 - **Confidential prompts**: a changed lock time also applies to a vault that is already open, and plain text copies left in the sync folder go to the recycle bin.
 - **Confidential prompts**: floating buttons and folder windows that are already open drop the text as soon as a prompt turns confidential, so it can no longer be dragged into another program.
 - **Recordings**: the automatic cleanup no longer deletes recordings while the database or settings cannot be read, and a custom retention deletes nothing before a number is entered.
