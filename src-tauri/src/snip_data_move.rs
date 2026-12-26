@@ -7,8 +7,31 @@ use super::*;
 // at another app's folder full of same-named files (settings.json / data.db).
 pub(crate) static LAST_OLD_DATA_DIR: Mutex<Option<PathBuf>> = Mutex::new(None);
 
-// Plain recursive copy, used to bring backups/ along on a data-dir move or adopt so the
-// Backup panel is not empty at the new location.
+// Whether two files hold the same bytes, read side by side (recordings are large).
+fn same_content(a: &Path, b: &Path) -> std::io::Result<bool> {
+    use std::io::BufRead;
+    if fs::metadata(a)?.len() != fs::metadata(b)?.len() {
+        return Ok(false);
+    }
+    let open = |p: &Path| fs::File::open(p).map(|f| std::io::BufReader::with_capacity(64 * 1024, f));
+    let (mut a, mut b) = (open(a)?, open(b)?);
+    loop {
+        let (x, y) = (a.fill_buf()?, b.fill_buf()?);
+        let n = x.len().min(y.len());
+        if n == 0 {
+            return Ok(x.len() == y.len());
+        }
+        if x[..n] != y[..n] {
+            return Ok(false);
+        }
+        a.consume(n);
+        b.consume(n);
+    }
+}
+
+// Recursive copy that never overwrites, used for the folders a data-dir move or adopt brings
+// along: a file already there with the same content is kept, one with other content stops the
+// copy with AlreadyExists and is named.
 pub(crate) fn copy_dir_all(src: &std::path::Path, dst: &std::path::Path) -> std::io::Result<()> {
     fs::create_dir_all(dst)?;
     for entry in fs::read_dir(src)? {
@@ -16,8 +39,11 @@ pub(crate) fn copy_dir_all(src: &std::path::Path, dst: &std::path::Path) -> std:
         let target = dst.join(entry.file_name());
         if entry.file_type()?.is_dir() {
             copy_dir_all(&entry.path(), &target)?;
-        } else {
+        } else if !target.exists() {
             fs::copy(entry.path(), &target)?;
+        } else if !(target.is_file() && same_content(&entry.path(), &target)?) {
+            let message = format!("{} is already there with other content", target.display());
+            return Err(std::io::Error::new(std::io::ErrorKind::AlreadyExists, message));
         }
     }
     Ok(())
@@ -63,11 +89,29 @@ fn copy_store_files_from(
     live: bool,
     placed: &mut Vec<&'static str>,
 ) -> Result<(), String> {
+    // Which files go along, settled before anything is written. A foreign prompts.json or
+    // settings.json is not part of the store, and one already in the target is never replaced.
+    let mut todo = Vec::new();
     for f in STORE_FILES {
-        let from = src.join(f);
+        let (from, to) = (src.join(f), dst.join(f));
         if !from.exists() {
             continue;
         }
+        if f != "data.db" {
+            if crate::fallback_file(&from) == crate::FallbackFile::Foreign {
+                continue;
+            }
+            if to.exists() {
+                if to.is_file() && same_content(&from, &to).map_err(|e| format!("{f}: {e}"))? {
+                    continue;
+                }
+                return Err(format!("{f} in the target folder is a different file"));
+            }
+        }
+        todo.push(f);
+    }
+    for f in todo {
+        let from = src.join(f);
         if live && f == "data.db" {
             let tmp = dst.join("data.db.adopting");
             let _ = fs::remove_file(&tmp);
@@ -299,17 +343,20 @@ pub(crate) fn move_store_dir(
             }
             copy_dir_all(&from, &new.join(sub)).map_err(|e| format!("copy {sub}/: {e}"))?;
         }
-        copy_store_files_or_undo(current, new).map_err(|e| format!("copy store: {}", e))?;
         // Bring the local backup history along, or the Backup panel shows no snapshots at the new
-        // location while the old backups/ folder is offered for deletion. Best-effort; the store
-        // copy above is the critical part.
+        // location while the old backups/ folder is offered for deletion. Best-effort, except that
+        // another file in the way stops the move: before the store, so the target holds no library yet.
         let old_backups = current.join("backups");
         // A target inside old_backups is refused above, so the copy cannot recurse into itself.
         if old_backups.is_dir() {
             if let Err(e) = copy_dir_all(&old_backups, &new.join("backups")) {
+                if e.kind() == std::io::ErrorKind::AlreadyExists {
+                    return Err(format!("copy backups/: {e}"));
+                }
                 append_crash_log(&format!("data dir move: could not copy backups/ ({e})"));
             }
         }
+        copy_store_files_or_undo(current, new).map_err(|e| format!("copy store: {}", e))?;
     }
     rebind();
     // Point future launches at the new folder (pointer lives in the canonical dir).
@@ -521,6 +568,13 @@ pub(crate) fn remove_app_data_in(dir: &Path, keep_pointer: bool) -> bool {
                 }
                 _ => true,
             };
+        } else if matches!(name.to_ascii_lowercase().as_str(), "prompts.json" | "settings.json") {
+            // Another program's file of that name stays.
+            match crate::fallback_file(&path) {
+                crate::FallbackFile::Own => ok &= fs::remove_file(&path).is_ok(),
+                crate::FallbackFile::Unread => ok = false,
+                _ => {}
+            }
         } else if is_app_data_file(&name, keep_pointer) && !name.to_ascii_lowercase().ends_with(".psb") {
             ok &= fs::remove_file(&path).is_ok();
         }

@@ -1517,7 +1517,7 @@ pub(crate) fn set_aside_restored_leftovers(dir: &Path, scope: &str) {
         ("settings", "settings.json", scope != "data"),
     ] {
         let path = dir.join(file);
-        if restored && path.exists() {
+        if restored && fallback_file(&path) == FallbackFile::Own {
             let aside = dir.join(format!("{file}.pre-restore-{}", now_ms()));
             log_err("backups set aside leftover", fs::rename(&path, aside));
         }

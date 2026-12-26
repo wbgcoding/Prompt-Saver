@@ -39,8 +39,8 @@ fn a_fallback_file_beside_filled_rows_wins_and_waits_for_the_lock() {
 fn an_unreadable_fallback_file_is_set_aside_never_deleted() {
     let dir = scratch_dir("ddlock", "fallback-unreadable");
     let (mut conn, written) = db_with_rows(&dir, 3);
-    fs::write(dir.join("prompts.json"), "not json at all {").unwrap();
-    fs::write(dir.join("settings.json"), "also broken").unwrap();
+    fs::write(dir.join("prompts.json"), format!("{ENC_PREFIX}damaged")).unwrap();
+    fs::write(dir.join("settings.json"), format!("{ENC_PREFIX}also damaged")).unwrap();
 
     let (prompts, _, _, startup) = plan_for(&dir, numbered_prompts(3));
     assert_eq!(prompts.len(), 3, "an unreadable file never replaces the rows");
@@ -81,7 +81,9 @@ fn the_version_sweep_waits_while_a_fallback_file_is_pending() {
     let dir = scratch_dir("ddlock", "fallback-sweep");
     assert!(version_sweep_allowed(&dir, false));
     assert!(!version_sweep_allowed(&dir, true), "never in a read-only instance");
-    fs::write(dir.join("prompts.json"), "x").unwrap();
+    fs::write(dir.join("prompts.json"), "another program's file").unwrap();
+    assert!(version_sweep_allowed(&dir, false), "a foreign file is not pending");
+    fs::write(dir.join("prompts.json"), format!("{ENC_PREFIX}x")).unwrap();
     assert!(!version_sweep_allowed(&dir, false));
     let _ = fs::remove_dir_all(&dir);
 }
@@ -110,5 +112,48 @@ fn a_takeover_over_a_newer_database_claims_no_lock() {
     assert!(newer_database() && DATA_DIR_READONLY.load(Ordering::Relaxed));
     assert!(!DATA_DIR_LOCK_OWNED.load(Ordering::Relaxed));
     assert_eq!(read_data_dir_lock(&path).unwrap().id, "crashed-run", "the lock file is left exactly as it was");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+// The data folder of a portable copy is the exe's own folder: another program's settings.json or
+// prompts.json there is neither data nor a damaged leftover.
+#[test]
+fn a_foreign_json_file_is_never_read_renamed_or_removed() {
+    let dir = scratch_dir("ddlock", "fallback-foreign");
+    let (mut conn, written) = db_with_rows(&dir, 3);
+    let cases = [
+        ("[]", r#"{"editor.fontSize": 14}"#),
+        (r#"[{"id":1,"title":"todo"}]"#, "// comment\n{ \"floating\": true }"),
+        ("not json at all {", r#"{"floating":{}}"#),
+    ];
+    for (prompts_json, settings_json) in cases {
+        fs::write(dir.join("prompts.json"), prompts_json).unwrap();
+        fs::write(dir.join("settings.json"), settings_json).unwrap();
+        let (prompts, _, defaulted, startup) = plan_for(&dir, numbered_prompts(3));
+        assert_eq!(prompts.len(), 3, "{prompts_json}");
+        assert!(defaulted, "{settings_json}");
+        assert!(startup.prompts_fallback.is_none() && startup.settings_fallback.is_none() && startup.quarantine.is_empty());
+        assert!(!crate::cli::leftover_files_beside(&dir), "it does not hold up the command line");
+
+        // Neither the first import of an empty database nor a restore touches it.
+        let plan = StartupWrites { legacy_import: Some((numbered_prompts(3), Settings::default())), ..Default::default() };
+        assert!(apply_startup_writes(&dir, &mut conn, &written, plan, true).is_empty());
+        set_aside_restored_leftovers(&dir, "all");
+        assert_eq!(fs::read_to_string(dir.join("prompts.json")).unwrap(), prompts_json);
+        assert_eq!(fs::read_to_string(dir.join("settings.json")).unwrap(), settings_json);
+    }
+    drop(conn);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn an_unsealed_leftover_with_the_apps_own_keys_is_still_reconciled() {
+    let dir = scratch_dir("ddlock", "fallback-plain-own");
+    fs::write(dir.join("prompts.json"), serde_json::to_string(&numbered_prompts(2)).unwrap()).unwrap();
+    fs::write(dir.join("settings.json"), serde_json::to_string(&Settings::default()).unwrap()).unwrap();
+    let (prompts, _, defaulted, startup) = plan_for(&dir, numbered_prompts(3));
+    assert_eq!(prompts.len(), 2);
+    assert!(!defaulted && startup.prompts_fallback.is_some() && startup.settings_fallback.is_some());
+    assert!(crate::cli::leftover_files_beside(&dir));
     let _ = fs::remove_dir_all(&dir);
 }

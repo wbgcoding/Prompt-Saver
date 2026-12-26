@@ -83,9 +83,57 @@ pub(crate) struct StartupWrites {
     pub(crate) quarantine: Vec<&'static str>,
 }
 
-// True when the file is there and not empty (an empty one never held an edit).
-fn fallback_has_content(path: &Path) -> bool {
-    fs::metadata(path).map(|m| m.len() > 0).unwrap_or(true)
+// Who a prompts.json / settings.json belongs to. The name proves nothing: the data folder of a
+// portable copy is the exe's own folder, or one the user picked, and another program may keep a
+// file of that name there. This app's files carry its sealed prefix; an unsealed one counts only
+// with the app's own keys. A foreign file is never read as data, renamed, overwritten or removed.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum FallbackFile {
+    Absent,
+    Own,
+    Foreign,
+    // There but not readable just now: not to be touched, and still counted as pending.
+    Unread,
+}
+
+pub(crate) fn fallback_file(path: &Path) -> FallbackFile {
+    let raw = match fs::read(path) {
+        Ok(raw) => raw,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return FallbackFile::Absent,
+        Err(_) if path.is_dir() => return FallbackFile::Foreign,
+        Err(_) => return FallbackFile::Unread,
+    };
+    let text = String::from_utf8_lossy(&raw);
+    if is_sealed(&text) || has_own_keys(path, &text) {
+        FallbackFile::Own
+    } else {
+        FallbackFile::Foreign
+    }
+}
+
+fn has_own_keys(path: &Path, text: &str) -> bool {
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(text) else { return false };
+    if path.file_name().is_some_and(|n| n.eq_ignore_ascii_case("prompts.json")) {
+        let rows = value.as_array().is_some_and(|rows| !rows.is_empty() && rows.iter().all(|r| r.get("id").is_some() && r.get("text").is_some()));
+        rows && serde_json::from_value::<Vec<Prompt>>(value).is_ok()
+    } else {
+        let keys = value.get("floating").is_some() && value.get("ui_flags").is_some();
+        keys && serde_json::from_value::<Settings>(value).is_ok()
+    }
+}
+
+// Whether a file of the app's may still be waiting under this name.
+pub(crate) fn fallback_pending(path: &Path) -> bool {
+    matches!(fallback_file(path), FallbackFile::Own | FallbackFile::Unread)
+}
+
+// read_sealed_json for these two names: another program's file reads as not there.
+pub(crate) fn read_fallback<T: for<'de> Deserialize<'de>>(path: &PathBuf) -> SealedRead<T> {
+    if fallback_file(path) == FallbackFile::Foreign {
+        SealedRead::Missing
+    } else {
+        read_sealed_json(path)
+    }
 }
 
 // Renames an unreadable fallback file to `<name>.unreadable-<ms>`. Returns whether the rename
@@ -103,8 +151,8 @@ pub(crate) fn quarantine_fallback(dir: &Path, file: &str) -> bool {
 
 // Reads the leftover prompts.json / settings.json beside a filled database into the plan.
 // Removable at the legacy cutoff together with the rest of this file reconcile: builds from then
-// on never write these files. A readable file is the truth (the database never got that change);
-// an unreadable one, or a non-empty one that reads back as nothing, is only set aside.
+// on never write these files. A readable file of the app's is the truth (the database never got
+// that change); one of its own that cannot be read back is only set aside.
 pub(crate) fn plan_fallback_reconcile(
     dir: &Path,
     prompts: &mut Vec<Prompt>,
@@ -113,7 +161,7 @@ pub(crate) fn plan_fallback_reconcile(
     startup: &mut StartupWrites,
 ) {
     let pj = dir.join("prompts.json");
-    if pj.exists() {
+    if fallback_file(&pj) == FallbackFile::Own {
         match read_sealed_json::<Vec<Prompt>>(&pj) {
             SealedRead::Loaded(fallback) => {
                 *prompts = fallback;
@@ -121,12 +169,11 @@ pub(crate) fn plan_fallback_reconcile(
                 startup.prompts_fallback = Some(prompts.clone());
             }
             SealedRead::Unreadable => startup.quarantine.push("prompts.json"),
-            SealedRead::Missing if fallback_has_content(&pj) => startup.quarantine.push("prompts.json"),
             SealedRead::Missing => {}
         }
     }
     let sj = dir.join("settings.json");
-    if sj.exists() {
+    if fallback_file(&sj) == FallbackFile::Own {
         match read_sealed_json::<Settings>(&sj) {
             SealedRead::Loaded(s) => {
                 *settings = s;
@@ -134,7 +181,6 @@ pub(crate) fn plan_fallback_reconcile(
                 startup.settings_fallback = Some(settings.clone());
             }
             SealedRead::Unreadable => startup.quarantine.push("settings.json"),
-            SealedRead::Missing if fallback_has_content(&sj) => startup.quarantine.push("settings.json"),
             SealedRead::Missing => {}
         }
     }
@@ -144,7 +190,7 @@ pub(crate) fn plan_fallback_reconcile(
 // another machine) and never while a prompts.json is still pending, because the tables are then
 // not the whole library.
 pub(crate) fn version_sweep_allowed(dir: &Path, read_only: bool) -> bool {
-    !read_only && !dir.join("prompts.json").exists()
+    !read_only && !fallback_pending(&dir.join("prompts.json"))
 }
 
 // Leftover files whose database write failed at startup. The file stays (it holds the only copy
@@ -159,6 +205,12 @@ fn leftovers_pending() -> std::sync::MutexGuard<'static, Vec<PathBuf>> {
 // Removes a leftover file; true once it is gone. A file another process still holds open stays,
 // and the caller keeps it pending so the next successful save tries again.
 fn remove_leftover(path: &Path) -> bool {
+    match fallback_file(path) {
+        // Nothing of the app's is left under this name.
+        FallbackFile::Absent | FallbackFile::Foreign => return true,
+        FallbackFile::Unread => return false,
+        FallbackFile::Own => {}
+    }
     match fs::remove_file(path) {
         Ok(()) => true,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => true,
@@ -352,8 +404,8 @@ fn load_store_inner(app: &AppHandle) -> Store {
         // A newer database may hold data in places this version cannot read, so nothing is imported over it.
         let use_legacy_json = !newer_database();
         if use_legacy_json && prompts.is_empty() && settings_opt.is_none() && !settings_unreadable && decrypt_fails == 0 {
-            let j_settings_r: SealedRead<Settings> = read_sealed_json(&dir.join("settings.json"));
-            let j_prompts_r: SealedRead<Vec<Prompt>> = read_sealed_json(&dir.join("prompts.json"));
+            let j_settings_r: SealedRead<Settings> = read_fallback(&dir.join("settings.json"));
+            let j_prompts_r: SealedRead<Vec<Prompt>> = read_fallback(&dir.join("prompts.json"));
             // An unreadable legacy file (wrong Windows account, corruption) is not "nothing to
             // import". Skip the whole import this launch and leave the file for inspection.
             if matches!(j_settings_r, SealedRead::Unreadable) || matches!(j_prompts_r, SealedRead::Unreadable) {
@@ -375,7 +427,7 @@ fn load_store_inner(app: &AppHandle) -> Store {
                     }
                     _ => Settings::default(),
                 };
-                if !j_prompts.is_empty() || dir.join("settings.json").exists() {
+                if !j_prompts.is_empty() || fallback_pending(&dir.join("settings.json")) {
                     // Written once the lock is resolved: this folder may belong to another machine.
                     startup.legacy_import = Some((j_prompts.clone(), j_settings.clone()));
                 }

@@ -192,10 +192,10 @@ fn a_half_copied_takeover_reports_what_already_landed() {
         db_write_prompts(&mut conn, &mine, &mut WrittenRows::new()).unwrap();
     };
     seed_db(&src.join("data.db"));
-    std::fs::write(src.join("settings.json"), b"sealed settings").unwrap();
-    // A folder where the second file wants to go: the copy fails there, after
+    std::fs::write(src.join("settings.json"), format!("{ENC_PREFIX}x")).unwrap();
+    // A folder where the temp copy of the second file wants to go: the copy fails there, after
     // the database has already arrived.
-    std::fs::create_dir_all(dst.join("settings.json")).unwrap();
+    std::fs::create_dir_all(dst.join("settings.json.copying")).unwrap();
 
     let mut landed = false;
     assert!(
@@ -312,4 +312,70 @@ fn takeover_reload_and_cli_share_the_refresh_helper() {
     for call in ["\"store-synced\"", "rearm_hotkeys(app)", "rebuild_tray(app)", "sync_float_windows(app)", "notify_float_settings(app)"] {
         assert!(helper.contains(call), "the helper misses {call}");
     }
+}
+
+// old/, new/ and pointer/ of one move, each file written with its content.
+fn move_case(tag: &str, files: &[(&str, &str)]) -> (PathBuf, Result<bool, String>) {
+    let root = scratch_dir("move", tag);
+    for (name, content) in files {
+        let path = root.join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, content).unwrap();
+    }
+    std::fs::create_dir_all(root.join("pointer")).unwrap();
+    let (current, new, pointer) = (root.join("old"), root.join("new"), root.join("pointer"));
+    let moved = move_store_dir(&current, &new, &pointer, &mut || Ok(()), &mut || {}, &mut || Ok(()));
+    (root, moved)
+}
+
+fn content(root: &Path, name: &str) -> Option<String> {
+    std::fs::read_to_string(root.join(name)).ok()
+}
+
+#[test]
+fn a_move_leaves_foreign_json_files_where_they_are() {
+    let _serial = DDLOCK_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let (root, moved) = move_case(
+        "foreign-json",
+        &[("old/data.db", "db"), ("old/settings.json", "theirs, old"), ("old/prompts.json", "[]"), ("new/settings.json", "theirs, new")],
+    );
+    assert_eq!(moved, Ok(false));
+    assert_eq!(content(&root, "new/settings.json").as_deref(), Some("theirs, new"), "never overwritten");
+    assert_eq!(content(&root, "new/prompts.json"), None, "never taken along");
+    assert_eq!(content(&root, "old/settings.json").as_deref(), Some("theirs, old"));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_move_stops_before_copying_over_another_file() {
+    let _serial = DDLOCK_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let own = format!("{ENC_PREFIX}pending");
+    for name in ["settings.json", "recordings/clip.mp4", "files/a/b.png", "backups/2026-01-01_10-00-00/data.db"] {
+        let (old, new) = (format!("old/{name}"), format!("new/{name}"));
+        let mine = if name == "settings.json" { own.as_str() } else { "mine" };
+        let (root, moved) = move_case("clash", &[("old/data.db", "db"), (&old, mine), (&new, "theirs")]);
+        let error = moved.expect_err(name);
+        assert!(error.contains(name.rsplit('/').next().unwrap()), "{error}");
+        assert_eq!(content(&root, &new).as_deref(), Some("theirs"), "{name}");
+        assert!(!root.join("new/data.db").exists() && !root.join("pointer/datapath").exists(), "{name}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
+#[test]
+fn a_move_keeps_files_already_there_with_the_same_content() {
+    let _serial = DDLOCK_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let own = format!("{ENC_PREFIX}pending");
+    let (root, moved) = move_case(
+        "same",
+        &[
+            ("old/data.db", "db"), ("old/settings.json", &own), ("new/settings.json", &own),
+            ("old/files/a.png", "same"), ("new/files/a.png", "same"), ("old/files/b.png", "only old"),
+        ],
+    );
+    assert_eq!(moved, Ok(false));
+    assert_eq!(content(&root, "new/settings.json"), Some(own));
+    assert_eq!(content(&root, "new/files/b.png").as_deref(), Some("only old"));
+    assert!(root.join("new/data.db").is_file());
+    let _ = std::fs::remove_dir_all(&root);
 }

@@ -13,6 +13,9 @@ fn cleaning_the_old_data_folder_removes_every_app_entry_and_only_those() {
     ] {
         touch(&dir.join(f));
     }
+    for f in ["prompts.json", "settings.json"] {
+        fs::write(dir.join(f), format!("{ENC_PREFIX}x")).unwrap();
+    }
     let foreign = dir.join("my notes.txt");
     touch(&foreign);
     let foreign_sub = dir.join("photos").join("keep.jpg");
@@ -102,15 +105,15 @@ fn a_failed_store_copy_leaves_no_library_for_a_retry_to_adopt() {
     let root = scratch_dir("media", "storeundo");
     let (current, new, pointer) = (root.join("old"), root.join("new"), root.join("pointer"));
     touch(&current.join("data.db"));
-    touch(&current.join("settings.json"));
-    // A folder where settings.json has to go: the copy fails after data.db has arrived.
-    fs::create_dir_all(new.join("settings.json")).unwrap();
+    fs::write(current.join("settings.json"), format!("{ENC_PREFIX}x")).unwrap();
+    // A folder where the temp copy of settings.json has to go: the copy fails after data.db has arrived.
+    fs::create_dir_all(new.join("settings.json.copying")).unwrap();
     fs::create_dir_all(&pointer).unwrap();
     *LAST_OLD_DATA_DIR.lock().unwrap_or_else(|e| e.into_inner()) = None;
     let moved = move_store_dir(&current, &new, &pointer, &mut || Ok(()), &mut || {}, &mut || Ok(()));
     assert!(moved.is_err());
     assert!(!new.join("data.db").exists(), "what landed must be taken back out");
-    assert!(!new.join("data.db.copying").exists() && !new.join("settings.json.copying").exists());
+    assert!(!new.join("data.db.copying").exists() && !new.join("settings.json").exists());
     assert!(!pointer.join("datapath").exists());
     let _ = fs::remove_dir_all(&root);
 }
@@ -573,5 +576,18 @@ fn cleaning_the_old_data_folder_keeps_the_users_files_inside_its_subfolders() {
     for f in mine {
         assert!(dir.join(f).exists(), "{f} is the user's and stays");
     }
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn cleaning_the_old_data_folder_keeps_foreign_json_files() {
+    let dir = scratch_dir("datadir", "clean-keeps-foreign-json");
+    touch(&dir.join("data.db"));
+    fs::write(dir.join("settings.json"), r#"{"editor.fontSize": 14}"#).unwrap();
+    fs::write(dir.join("Prompts.json"), "[]").unwrap();
+    assert!(remove_app_data_in(&dir, false), "what stays is the user's, so nothing failed");
+    assert!(!dir.join("data.db").exists());
+    assert_eq!(fs::read_to_string(dir.join("settings.json")).unwrap(), r#"{"editor.fontSize": 14}"#);
+    assert_eq!(fs::read_to_string(dir.join("Prompts.json")).unwrap(), "[]");
     let _ = fs::remove_dir_all(&dir);
 }
