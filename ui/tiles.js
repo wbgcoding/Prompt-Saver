@@ -6,11 +6,11 @@ import { applyVideoPrefs, buildMediaBar, mediaKind } from "./media.js";
 import { fitText, fontStack } from "./fonts.js";
 import { swapIcon, flipRows } from "./motion.js";
 import { FLAG_GATES } from "./expertConfig.js";
-import { applyCopySizeLevel, dragOutModKey, fileUri, rotateBadgeLabel } from "./floatShared.js";
+import { applyCopySizeLevel, dragOutModKey, fileUri, rotateBadgeLabel, rotationSignature } from "./floatShared.js";
 import { activeView, cellHolders, clearViewDropHover, dropTilesOnView, gridKeyOf, layoutOf, openGridSizeFor, openMiniMenu, renderGrid, resolveViewDropTarget, spareCell, updateViewDropHover, viewsContaining } from "./views.js";
 import { dialogTokens, peekRotatedText } from "./promptVars.js";
 import { blockedByCooldown, copyTextWithVars, maybeCloseOnCopy, recordCopy, redrawKbFocus } from "./copyFlow.js";
-import { copyResolved, dropLibraryFront, thumbEl, toggleGridSelect } from "./library.js";
+import { copyResolved, dropLibraryFront, flushGridDirty, thumbEl, toggleGridSelect } from "./library.js";
 import { tileTimeLines } from "./journal.js";
 import { prettyAccel, promptHotkeysOn } from "./hotkeys.js";
 import { recordToolUsage } from "./management.js";
@@ -226,7 +226,14 @@ export function applyAutoBadge(tile, id) {
   else badge.removeAttribute("title");
 }
 
-export function primeRotateState(id) {
+// The content each cached state was read from: an edit, a sync or the CLI can change it without a
+// rotation-changed event.
+const rotateSigs = new Map(); // id -> rotationSignature
+export function primeRotateState(p) {
+  const { id } = p;
+  const sig = rotationSignature(p);
+  if (rotateSigs.has(id) && rotateSigs.get(id) !== sig) rotateState.delete(id);
+  rotateSigs.set(id, sig);
   if (rotateState.has(id)) return;
   const req = (rotateReqs.get(id) || 0) + 1;
   rotateReqs.set(id, req);
@@ -553,7 +560,7 @@ export function buildTile(p) {
   // Gated like the badge above: an unconditional peek would fire one rotation_peek IPC call per
   // rotating tile even with the badge (or its parent feature) off.
   if ((p.variants || []).length && rotateUiOn) {
-    primeRotateState(p.id); // async: patches this tile again once the peek lands
+    primeRotateState(p); // async: patches this tile again once the peek lands
     applyRotateState(tile, p.id); // sync: reflects whatever is cached right now
   }
   if (chainMode) applyChainToTile(tile, p); // keep badges/skip across re-renders
@@ -895,6 +902,7 @@ export function wireTiles() {
       if (drag.fromLibrary) {
         libraryEl.classList.add("hidden");
         dropLibraryFront(true);
+        flushGridDirty();
       }
       // Live ghost: a clone of the tile follows the cursor.
       const r = drag.el.getBoundingClientRect();

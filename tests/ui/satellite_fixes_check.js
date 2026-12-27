@@ -510,6 +510,30 @@ section(() => {
   check(badge && badge.attrs["aria-hidden"] === "true" && ok && ok.attrs["aria-hidden"] === "true", "the rotate badge and the copied hint stay out of the accessible name");
 });
 
+// A cached rotation badge is peeked again once the entries or the mode differ, and only then.
+for (const [file, marker, cache] of [["tiles.js", "export function primeRotateState(", "rotateState"], ["folder.js", "function primeMemberRotate(", "rotateInfo"]]) {
+  later(async () => {
+    const shared = read("floatShared.js");
+    let peeks = 0;
+    const sb = {
+      [cache]: new Map(), rotateReqs: new Map(), rotateSigs: new Map(), gridEl: { querySelector: () => null },
+      document: { querySelectorAll: () => [] }, CSS: { escape: (s) => s }, rotateBadgeLabel: () => "",
+      invoke: async () => { peeks++; return { index: 0, pos: 1, total: peeks + 1, text: "a" }; },
+    };
+    vm.createContext(sb);
+    vm.runInContext([extractBlock(shared, "export function rotationSignature("), extractBlock(read(file), marker)].join("\n").replace(/export /g, "") +
+      `\nthis.prime = ${marker.split(" ").pop().replace("(", "")};`, sb);
+    const prime = async (p) => { sb.prime(p); await new Promise((r) => setImmediate(r)); };
+    await prime({ id: "r", text: "a", variants: ["b"] });
+    await prime({ id: "r", text: "a", variants: ["b"] });
+    check(peeks === 1, `${file}: an unchanged prompt keeps its cached rotation state (peeks ${peeks})`);
+    await prime({ id: "r", text: "a", variants: ["b", "c"] });
+    await prime({ id: "r", text: "a", variants: ["b", "c"], rotate_mode: "random" });
+    await prime({ id: "r", text: "z", variants: ["b", "c"], rotate_mode: "random" });
+    check(peeks === 4 && sb[cache].get("r").total === 5, `${file}: changed entries or mode are peeked again (peeks ${peeks})`);
+  });
+}
+
 section(() => {
   const src = read("tray.js");
   const mkEl = () => {

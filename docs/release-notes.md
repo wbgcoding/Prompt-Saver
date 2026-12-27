@@ -18,6 +18,7 @@
 
 ### Fixed
 
+- **Grid and library stay current**: deleted prompts leave the grid and the selection count, rotating prompts show their new entry count after a sync, and comparing no longer reports success when the other entry is gone.
 - **Reset settings** deletes nothing on the side: longer keep times and larger history and backup limits, counters, the archive day, your own color themes and speech models, statistics, the sync folder and examples you added to all stay.
 - **View tabs and view dialog by keyboard**: Escape in a grid size list closes only that list, the focus stays on the tab or folder you came from, Enter switches tabs again after dragging one, and closing the view dialog while it saves keeps its color and grid size.
 - **Setup over an installed version**: the old version now stays until you click Install, so cancelling leaves it working, and an update into the same folder keeps your taskbar pin and desktop shortcut.

@@ -100,11 +100,14 @@ async function checkCompareTakesFile() {
     invoke: async (_, args) => { sent = args; return null; }, errToast(e) { problems.push(String(e)); }, prompts: [],
     closeCompareView() {}, renderGrid: async () => {}, libraryEl: { classList: { contains: () => true } }, toast() {}, t: (k) => k,
   });
+  const said = [];
+  sb.toast = (text) => said.push(text);
   const source = { name: "doc", text: "doc", file_path: "C:/in/a.pdf", pdf_page: 2, icon_path: "C:/in/i.gif", caption: "cap", caption_size: 14 };
   await sb.takeCompareSideRun({ id: "t" }, source);
   const got = JSON.stringify([sent.filePath, sent.pdfPage, sent.iconPath, sent.caption, sent.captionSize]);
   check(got === JSON.stringify(["C:/in/a.pdf", 2, "C:/in/i.gif", "cap", 14]), `the attachment goes with the side (got ${got})`);
   await sb.takeCompareSideRun({ id: "t" }, { name: "plain", text: "body" });
+  check(said.join() === "compareMissing,compareMissing", `a target that is gone is not reported as taken (got ${said})`);
   check(sent.filePath === "" && sent.iconPath === "" && sent.caption === "", "a side without a file leaves none behind");
   const doc = makeDoc();
   const els = {};

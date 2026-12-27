@@ -12,7 +12,7 @@ import { bindCopyFlow, onPromptHotkey, redrawKbFocus, wireCopyFlow } from "./cop
 import { applyMissingFiles, buildTile, fitAllTiles, fitCache, pollMissingFiles, wireTiles } from "./tiles.js";
 import { bindWindowChrome, closeLightbox, closeShortcutsModal, hideTileTip, wireClearButtons, wireLightbox, wireTooltips, wireWindowControls } from "./windowChrome.js";
 import { bindHelpView } from "./helpView.js";
-import { bindLibrary, hideLibrary, isArchived, markLibrarySearchStale, renderLibrary } from "./library.js";
+import { bindLibrary, dropFromLibSelection, hideLibrary, isArchived, libSelected, markLibrarySearchStale, renderLibrary } from "./library.js";
 import { closeTagManager, wireTags } from "./tags.js";
 import { bindJournal } from "./journal.js";
 import { applyTheme, applyTileStyle, bindTheme, closeThemeEditor, wireTheme } from "./theme.js";
@@ -415,6 +415,11 @@ function bind() {
       if (document.body.classList.contains("noflag-captureTools") === flag("captureTools")) {
         applyFlags();
         if (!$("settings-expert").classList.contains("hidden")) renderExpert();
+      }
+      // A prompt that a sync or the CLI deleted no longer counts as selected.
+      if (libSelected.size) {
+        const known = new Set(prompts.map((p) => p.id));
+        dropFromLibSelection([...libSelected].filter((id) => !known.has(id)));
       }
       // A grid that throws must not leave the open library showing the old data.
       if (!libraryEl.classList.contains("hidden")) renderLibrary({ keepPlace: true });

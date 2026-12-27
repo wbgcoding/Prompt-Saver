@@ -925,6 +925,12 @@ export function markSelectedSize(menu, scale) {
   }
 }
 
+// What a cached rotation state was read from: once any of it differs, "pos/total" and the next text
+// are stale.
+export function rotationSignature(p) {
+  return JSON.stringify([p.text || "", p.variants || [], p.rotate_mode || ""]);
+}
+
 // "pos/total" for one rotation entry (empty when there is none). Pos, not index + 1: in
 // random mode the index is the absolute entry drawn next (it jumps around), while pos is the
 // 1-based draw number within the shuffle cycle.

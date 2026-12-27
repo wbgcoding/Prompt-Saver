@@ -91,6 +91,11 @@ export function hideLibrary() {
   // Prompts may have been edited or deleted while the library was up; the statistics
   // underneath would show the old numbers.
   if (dropLibraryFront(false)) renderStatsPanel($("stats-panel"));
+  flushGridDirty();
+}
+
+// Redraw the grid that a batch edit in the library left stale.
+export function flushGridDirty() {
   if (gridDirty) { assignGridDirty(false); renderGrid(true); }
 }
 

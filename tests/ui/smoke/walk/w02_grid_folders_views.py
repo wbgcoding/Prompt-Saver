@@ -1059,4 +1059,25 @@ SECTION = """\
       await views810.renderGrid();
       await sleep(100);
     }
+    // The rotation badge follows entries that change outside the editor.
+    {
+      const coreR = await import('./core.js');
+      const invR = window.__TAURI__.core.invoke;
+      const tileR = [...document.querySelectorAll('#grid .tile[data-id]')].find((el) =>
+        coreR.prompts.some((p) => p.id === el.dataset.id && !(p.variants || []).length && !p.secret));
+      if (!tileR) out.errors.push('badge refresh: no plain tile to work with');
+      else {
+        const idR = tileR.dataset.id;
+        const badgeR = () => (document.querySelector('#grid .tile[data-id="' + idR + '"] .tile-rotate-badge') || {}).textContent;
+        for (const [variants, want] of [[['Two'], '1/2'], [['Two', 'Three'], '1/3']]) {
+          await invR('update_prompt', { id: idR, variants });
+          window.__FIRE__('store-synced', null);
+          await sleep(400);
+          if (badgeR() !== want) out.errors.push('badge refresh: the badge shows "' + badgeR() + '" instead of "' + want + '"');
+        }
+        await invR('update_prompt', { id: idR, variants: [] });
+        window.__FIRE__('store-synced', null);
+        await sleep(400);
+      }
+    }
 """

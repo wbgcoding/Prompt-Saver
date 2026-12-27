@@ -691,11 +691,11 @@ async function takeCompareSideRun(target, source) {
   }
   // update_prompt hands back the same shape get_state delivers (a confidential
   // entry decrypted, never its sealed text), so it can go straight into the cache.
-  if (updated) {
-    const idx = prompts.findIndex((x) => x.id === updated.id);
-    if (idx >= 0) prompts[idx] = updated;
-    invalidateLibrarySearch();
-  }
+  // null: the target is gone, so nothing was taken.
+  if (!updated) { toast(t("compareMissing")); return; }
+  const idx = prompts.findIndex((x) => x.id === updated.id);
+  if (idx >= 0) prompts[idx] = updated;
+  invalidateLibrarySearch();
   closeCompareView();
   await renderGrid(true);
   if (!libraryEl.classList.contains("hidden")) renderLibrary();
