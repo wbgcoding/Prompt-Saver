@@ -449,7 +449,7 @@ fn the_staging_sweep_removes_only_names_the_app_writes() {
         "rec-2026-01-01_100000.keys.json.tmp-p123_4", "rec-2026-01-01_100000.gif", "rec-cam-2026-01-01_100000.webm",
         ".export-123-456.mp4", ".export-123-456.ffgraph", ".rec-2026-01-01_100000.mp4.moving",
     ];
-    let mine = ["holiday.mp4", "notes.txt", "record.mp4", ".export-settings.json", ".holiday.mp4.moving"];
+    let mine = ["rec-session.mp4", "rec-cam-old.webm", ".rec-session.mp4.moving", "holiday.mp4", "notes.txt", "record.mp4", ".export-settings.json", ".holiday.mp4.moving"];
     for name in own.iter().chain(&mine) {
         let file = dir.join(name);
         fs::write(&file, b"x").unwrap();

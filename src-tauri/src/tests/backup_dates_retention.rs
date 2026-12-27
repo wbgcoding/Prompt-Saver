@@ -461,7 +461,7 @@ fn a_new_backup_whose_name_sorts_oldest_survives_with_its_attachment() {
     let (data, root) = small_store("rot-reused-name");
     let files = data.join("files");
     fs::create_dir_all(&files).unwrap();
-    let attached = files.join("p1_0_x.png");
+    let attached = files.join("p1760000000000000000_0_x.png");
     fs::write(&attached, b"x").unwrap();
     let p = Prompt { id: "p".into(), file_path: attached.to_string_lossy().to_string(), ..Default::default() };
     Connection::open(data.join("data.db"))

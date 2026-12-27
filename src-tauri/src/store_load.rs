@@ -586,13 +586,14 @@ pub(crate) fn gen_id() -> String {
 }
 
 // Whether a file name is one of the app's attachment copies, "<gen_id>_<name>". Cleanup removes
-// nothing else from the files folder: whatever the user put there stays.
+// nothing else from the files folder: whatever the user put there stays. The id carries the time in
+// nanoseconds, so a short number ("p1_2_notes.pdf") is no id of the app's.
 pub(crate) fn is_attachment_copy_name(name: &str) -> bool {
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
     let mut parts = name.splitn(3, '_');
     matches!(
         (parts.next(), parts.next(), parts.next()),
-        (Some(id), Some(seq), Some(_)) if id.strip_prefix('p').is_some_and(digits) && digits(seq)
+        (Some(id), Some(seq), Some(_)) if id.strip_prefix('p').is_some_and(|n| n.len() >= 18 && digits(n)) && digits(seq)
     )
 }
 
