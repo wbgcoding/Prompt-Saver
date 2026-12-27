@@ -225,6 +225,26 @@ async function main() {
   D.snipEditDrawPixelate(c, { x: 0, y: 0, w: 50, h: 1 }, 10);
   check("a sliver under two pixels high draws nothing", [c.log.length, created.length], [0, 0]);
 
+  // A see-through picture: the tile has see-through pixels too, so what lies under it is removed first.
+  c = recorder();
+  created.length = 0;
+  D.snipEditDrawPixelate(c, { x: 10.5, y: 20.25, w: 30, h: 10.5 }, 10);
+  check("pixelate clears whole pixels before the tile goes on", calls(c, "clearRect", "drawImage").map((e) => [e[0], ...e.slice(-4)]), [["clearRect", 10, 20, 31, 11], ["drawImage", 10, 20, 31, 11]]);
+  // Over the picture edge only the part inside is averaged: nothing see-through from outside gets in.
+  c = recorder();
+  created.length = 0;
+  D.snipEditDrawPixelate(c, { x: 85, y: -5, w: 20, h: 90 }, 10);
+  check("pixelate samples only inside the picture", calls(created[0].ctx, "drawImage").map((e) => e.slice(2, 6)), [[85, 0, 15, 80]]);
+  check("pixelate covers the picture up to its edge", calls(c, "drawImage").map((e) => e.slice(-4)), [[85, 0, 15, 80]]);
+  c = recorder();
+  created.length = 0;
+  D.snipEditDrawPixelate(c, { x: 99, y: 0, w: 20, h: 20 }, 10);
+  check("a last pixel column inside the picture is still pixelated", calls(c, "drawImage").map((e) => e.slice(-4)), [[99, 0, 1, 20]]);
+  c = recorder();
+  created.length = 0;
+  D.snipEditDrawPixelate(c, { x: 120, y: 0, w: 20, h: 20 }, 10);
+  check("an area wholly outside the picture draws nothing", [c.log.length, created.length], [0, 0]);
+
   // dispatch
   const dispatch = (op, n) => { const k = recorder(); D.snipEditDrawOp(k, op, n); return k; };
   check("an unknown tool draws nothing", dispatch({ tool: "laser" }).log.length, 0);

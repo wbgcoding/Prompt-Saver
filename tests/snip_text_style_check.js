@@ -205,6 +205,12 @@ for (const [field, value] of [["fontPx", 40], ["color", "#ff0000"], ["back", "pl
   sb.snipEditSetTool("pen");
   sb.snipEditSetTool("pen");
   check("the next tool's panel fades in, once", sb.entered.join(), "panel");
+  const shape = { tool: "rect" };
+  sb.SE.selOp = shape;
+  sb.snipEditSetTool("rect");
+  check("the shape's own tool keeps its handles", sb.SE.selOp === shape, true);
+  sb.snipEditSetTool("pen");
+  check("another tool drops the selected shape", sb.SE.selOp, null);
 }
 
 // Cancelling an edit takes the discarded size out of the tool fields too.

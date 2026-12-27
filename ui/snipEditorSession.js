@@ -180,8 +180,9 @@ export function initSnipSession(ctx) {
     if (crop) {
       sx = ctx.snipEditClamp(Math.round(crop.rect.x), 0, SE.w - 1);
       sy = ctx.snipEditClamp(Math.round(crop.rect.y), 0, SE.h - 1);
-      sw = ctx.snipEditClamp(Math.round(crop.rect.w), 1, SE.w - sx);
-      sh = ctx.snipEditClamp(Math.round(crop.rect.h), 1, SE.h - sy);
+      // The far edge is rounded on its own: rounding the size would move it by a pixel.
+      sw = ctx.snipEditClamp(Math.round(crop.rect.x + crop.rect.w) - sx, 1, SE.w - sx);
+      sh = ctx.snipEditClamp(Math.round(crop.rect.y + crop.rect.h) - sy, 1, SE.h - sy);
     }
     // The whole image: the base canvas itself is the export. Both encoders take their snapshot of
     // it when called, so it needs no copy of its own (a copy of a 4K image costs several ms of the
@@ -293,15 +294,27 @@ export function initSnipSession(ctx) {
       const rev = SE.rev;
       const blob = await encoding;
       const ok = await SE.actions.saveToFolder?.(blob);
-      if (!ok) return false;
+      if (!ok || snipEditChangedSince(rev)) return false;
       SE.savedRev = rev;
       ctx.snipEditSyncDirty();
       await leave({ writeFile: false, done: { blob, rev } });
       return true;
     }
-    const path = await SE.actions.saveAs?.(await snipEditExportBlob(), snipEditDefaultFormat());
-    if (!path) return false;
+    const encoding = snipEditExportBlob();
+    const rev = SE.rev;
+    const path = await SE.actions.saveAs?.(await encoding, snipEditDefaultFormat());
+    if (!path || snipEditChangedSince(rev)) return false;
     await leave({ writeFile: false });
+    return true;
+  }
+  // The editor stays usable while a save runs, and work done meanwhile is not in the written
+  // file: the editor then stays open, with that file counted as the last save.
+  function snipEditChangedSince(rev) {
+    ctx.snipEditFinishTextIfOpen();
+    if (SE.tool === "crop") ctx.snipEditCropCommit();
+    if (SE.rev === rev && !SE.drag) return false;
+    SE.savedRev = rev;
+    ctx.snipEditSyncDirty();
     return true;
   }
   $("snip-edit-close").addEventListener("click", () => snipEditRequestClose());
@@ -346,6 +359,10 @@ export function initSnipSession(ctx) {
   function openSnipScalePop(anchor) {
     const origW = SE.w, origH = SE.h;
     let lockAspect = true;
+    // Each field stops at 20000 on its own; with the aspect kept, both sides have to stop together.
+    const maxScale = Math.min(20000 / origW, 20000 / origH);
+    const maxSide = (orig) => (lockAspect ? Math.max(1, Math.floor(orig * maxScale + 1e-6)) : 20000);
+    const maxPercent = Math.min(1000, Math.floor(maxScale * 100 + 1e-6));
     snipScalePop.innerHTML = "";
 
     const size = document.createElement("div");
@@ -367,7 +384,9 @@ export function initSnipSession(ctx) {
       value: origW, min: 1, max: 20000, step: 1,
       decreaseLabel: t("numFieldDecrease"), increaseLabel: t("numFieldIncrease"),
       decreaseAriaKey: "numFieldDecrease", increaseAriaKey: "numFieldIncrease",
-      onChange: (w) => {
+      onChange: (typed) => {
+        const w = Math.min(typed, maxSide(origW));
+        if (w !== typed) widthField.setValue(w);
         if (lockAspect) heightField.setValue(Math.max(1, Math.round((origH * w) / origW)));
         percentField.setValue(Math.round((w / origW) * 100));
       },
@@ -378,14 +397,17 @@ export function initSnipSession(ctx) {
       value: origH, min: 1, max: 20000, step: 1,
       decreaseLabel: t("numFieldDecrease"), increaseLabel: t("numFieldIncrease"),
       decreaseAriaKey: "numFieldDecrease", increaseAriaKey: "numFieldIncrease",
-      onChange: (h) => {
+      onChange: (typed) => {
+        const h = Math.min(typed, maxSide(origH));
+        if (h !== typed) heightField.setValue(h);
         if (lockAspect) widthField.setValue(Math.max(1, Math.round((origW * h) / origH)));
         percentField.setValue(Math.round((h / origH) * 100));
       },
     });
     // Presets and the percent field set both dimensions from the original size, whatever the
     // lock-aspect toggle says (a percentage keeps the aspect by nature).
-    const setByPercent = (p) => {
+    const setByPercent = (wanted) => {
+      const p = Math.min(wanted, maxPercent);
       percentField.setValue(p);
       widthField.setValue(Math.max(1, Math.round((origW * p) / 100)));
       heightField.setValue(Math.max(1, Math.round((origH * p) / 100)));
@@ -393,7 +415,7 @@ export function initSnipSession(ctx) {
     const percentField = numberField({
       input: fieldInput(100),
       wheelEnabled: snipWheelOn(),
-      value: 100, min: 1, max: 1000, step: 5,
+      value: 100, min: 1, max: maxPercent, step: 5,
       decreaseLabel: t("numFieldDecrease"), increaseLabel: t("numFieldIncrease"),
       decreaseAriaKey: "numFieldDecrease", increaseAriaKey: "numFieldIncrease",
       onChange: (p) => {
@@ -438,9 +460,10 @@ export function initSnipSession(ctx) {
     fitBtn.type = "button";
     fitBtn.textContent = t("snipScalePresetFit1920");
     fitBtn.addEventListener("click", () => {
-      widthField.setValue(1920);
-      heightField.setValue(Math.max(1, Math.round((origH * 1920) / origW)));
-      percentField.setValue(Math.round((1920 / origW) * 100));
+      const w = Math.min(1920, Math.max(1, Math.floor(origW * maxScale + 1e-6)));
+      widthField.setValue(w);
+      heightField.setValue(Math.max(1, Math.round((origH * w) / origW)));
+      percentField.setValue(Math.round((w / origW) * 100));
     });
     presets.appendChild(fitBtn);
     snipScalePop.appendChild(presets);

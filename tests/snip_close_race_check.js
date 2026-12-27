@@ -174,6 +174,25 @@ const finished = require("./finish_guard.js")();
     check("auto save: the saved picture goes on to the close", [done && done.blob === blob, done && done.rev], [true, 1]);
     check("auto save: the file is not written twice", sb.applyOpts && sb.applyOpts.writeFile, false);
   }
+  // Work done while the file is being written is not in the file: the editor stays open with it.
+  for (const auto of [true, false]) {
+    for (const during of ["edit", "drag"]) {
+      const sb = sandbox();
+      sb.SE.autoSaves = () => auto;
+      let finishSave;
+      const slow = () => new Promise((res) => { finishSave = () => res("C:\\x.png"); });
+      sb.SE.actions = { saveToFolder: slow, saveAs: slow };
+      const run = sb.snipEditRequestClose();
+      await tick();
+      sb.answer(true);
+      await tick(); await tick();
+      if (during === "edit") sb.SE.rev++; else sb.SE.drag = { kind: "draw" };
+      finishSave();
+      const label = `${auto ? "auto save" : "save as"}, ${during} during the save`;
+      check(`${label}: not closed`, [await run, sb.log], [false, []]);
+      check(`${label}: the saved revision is remembered`, sb.SE.savedRev, 1);
+    }
+  }
   // A close whose edit is still being encoded when a new capture lands: the old edit goes to the old
   // shot's file under the old stem, never to the new shot's, and its clipboard copy is dropped.
   {

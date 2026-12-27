@@ -15,6 +15,14 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Recent colors and "More..." menus**: arrow keys, Tab and Escape work in them.
 - Text recognition from a screenshot counts in the statistics, and your edits in the result stay when several results arrive.
 - A screenshot that could not be copied or saved says so even when you keep the open editor instead of the new shot.
+- **Colour picker**: a colour from the history that could not be copied is now reported.
+- Screenshot editor: a cropped picture ends exactly at the crop box instead of one pixel off.
+- Screenshot editor: pen and marker strokes follow the pointer instead of snapping to edges.
+- Screenshot editor: switching tools drops the selected shape, so its handles no longer come back later.
+- Screenshot editor: Escape while drawing or moving cancels only that stroke instead of asking to close the editor.
+- Screenshot editor: what you draw or crop while the close question is still saving is no longer lost; the editor stays open.
+- Screenshot editor: resizing a very large picture with the aspect ratio locked no longer distorts it at the 20000 pixel limit.
+- Screenshot editor: a pixelated area also hides what it covers on a picture with a transparent background and at the picture edge.
 - **Recording result**: closing the window while a save fails now keeps the recording and the window open.
 - **Recording result**: Save, Save as and Copy no longer run on top of each other, and Save is off once the recording is saved.
 - **Recording result**: Copy works after Save as, and Save, Copy and Discard work after the save folder was changed.

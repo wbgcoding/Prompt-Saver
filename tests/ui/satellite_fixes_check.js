@@ -383,7 +383,7 @@ section(() => {
   const mkBtn = () => { const b = { handlers: {}, classList: { add() {}, remove() {} }, style: {}, setAttribute() {}, addEventListener(n, f) { b.handlers[n] = f; } }; return b; };
   const buttons = [];
   const sb = {
-    pickHistory: ["#ff0000"], pickMode: true, pickBusy: false, pickFmt: "hex", cur: { x: 1, y: 1 }, picks: 0,
+    pickHistory: ["#ff0000"], pickMode: true, pickBusy: false, pickFmt: "hex", cur: { x: 1, y: 1 }, picks: 0, sessionSeq: 0,
     historyEl: { innerHTML: "", classList: { toggle() {} }, appendChild: (b) => buttons.push(b) },
     document: { createElement: () => mkBtn() },
     hexToRgb: () => [255, 0, 0], formatColor: () => "#ff0000",

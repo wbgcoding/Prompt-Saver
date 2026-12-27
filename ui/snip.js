@@ -572,15 +572,16 @@ function renderHistory() {
     // currently over (the window-level pick handlers, above).
     btn.addEventListener("mousedown", (e) => e.stopPropagation());
     const copySwatch = async () => {
+      const tok = sessionSeq;
+      let ok = false;
       try {
-        // Check the return value too: a resolved false (write rejected) must
-        // not flash "copied" any more than a thrown error would.
-        const ok = await invoke("copy_text", { text: formatColor(pickFmt, r, g, b) });
-        if (ok) {
-          btn.classList.add("copied");
-          setTimeout(() => btn.classList.remove("copied"), 250);
-        }
-      } catch { /* clipboard write failed: nothing to show inside this overlay */ }
+        // A resolved false (write rejected) is a failure like a thrown error.
+        ok = await invoke("copy_text", { text: formatColor(pickFmt, r, g, b) });
+      } catch { /* told below */ }
+      if (tok !== sessionSeq) return;
+      if (!ok) { showError(T.pickFailed); return; }
+      btn.classList.add("copied");
+      setTimeout(() => btn.classList.remove("copied"), 250);
     };
     btn.addEventListener("mouseup", (e) => { e.stopPropagation(); copySwatch(); });
     // Tab-focus plus Enter or Space arrives as a click without a pointer (detail 0); a mouse

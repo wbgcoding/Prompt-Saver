@@ -148,6 +148,16 @@ function sandbox() {
   sb.snipEditKeydown(esc);
   check("Escape on the canvas asks to close the editor", sb.applied, true);
 }
+// Escape during a drag gives up only that drag, never the editor.
+{
+  const sb = sandbox();
+  let cancels = 0;
+  sb.snipEditOnPointerCancel = () => { cancels++; sb.SE.drag = null; };
+  sb.SE.drag = { kind: "rect" };
+  sb.SE.lastNudged = null;
+  sb.snipEditKeydown({ key: "Escape", target: { tagName: "BODY" }, preventDefault() {}, ctrlKey: false, metaKey: false, repeat: false });
+  check("Escape during a drag: drag dropped, editor not asked to close", [cancels, sb.applied], [1, false]);
+}
 // Keys typed in a field never switch tools; the same key on the canvas does.
 {
   const sb = sandbox();
@@ -415,6 +425,38 @@ function sandbox() {
   check("a narrow crop stays narrow", size({ x: 10, y: 10, w: 4, h: 100 }), [4, 100]);
   check("a crop rounded to nothing keeps one pixel", size({ x: 400, y: 300, w: 0.2, h: 0.2 }), [1, 1]);
 }
+// A fractional crop is cut where its edges round to, so the far edge does not move by a pixel.
+{
+  const sb = sandbox();
+  sb.SE.ops = [{ tool: "crop", rect: { x: 10.4, y: 20.4, w: 50.4, h: 30.4 } }];
+  sb.SE.w = 400; sb.SE.h = 300; sb.SE.tool = "rect";
+  sb.snipEditClamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  sb.snipOriginalToggle = { reset() {} };
+  sb.snipEditBaseCv = { width: 400, height: 300 };
+  sb.document = { createElement: () => ({ getContext: () => ({ drawImage() {} }) }) };
+  const out = sb.snipEditExportCanvas(false);
+  check("crop export: both edges rounded", [out.width, out.height], [51, 31]);
+}
+// Pen and marker points stay under the pointer; shapes keep snapping.
+{
+  const stroke = (tool) => {
+    const sb = sandbox();
+    Object.assign(sb, {
+      SNIP_SHAPE_TOOLS: [], snipEditToImage: (e) => e.pt, snipEditApplySnap: () => ({ x: 0, y: 0 }),
+      snipEditHandKeysBack() {}, snipEditFinishTextIfOpen() {}, snipEditLiveCv: { setPointerCapture() {} },
+      snipEditScheduleLivePenStroke() {}, snipEditDrawLivePixelatePreview() {},
+    });
+    vm.runInContext(extractBlock("function snipEditOnPointerDown(e) {"), sb);
+    vm.runInContext(extractBlock("function snipEditOnPointerMove(e) {"), sb);
+    sb.SE.active = true; sb.SE.tool = tool;
+    const ev = (pt) => ({ button: 0, pt, preventDefault() {} });
+    sb.snipEditOnPointerDown(ev({ x: 3, y: 4 }));
+    sb.snipEditOnPointerMove(ev({ x: 5, y: 6 }));
+    return sb.SE.drag.points || [sb.SE.drag.a, sb.SE.drag.b];
+  };
+  for (const tool of ["pen", "marker"]) check(`${tool}: points do not snap`, stroke(tool), [{ x: 3, y: 4 }, { x: 5, y: 6 }]);
+  check("a shape still snaps", stroke("pixelate"), [{ x: 0, y: 0 }, { x: 0, y: 0 }]);
+}
 const asyncChecks = [];
 // Close with a picture the caller just exported: it is reused while nothing changed, and a change
 // since then (the editor stays open during the save) takes a fresh export.
@@ -513,6 +555,52 @@ const asyncChecks = [];
 
 const finished = require("./finish_guard.js")();
 Promise.all(asyncChecks).then(() => {
+  // Resize with the aspect kept: the 20000 limit stops both sides together.
+  {
+    const node = () => {
+      const n = { children: [], classList: { add() {}, remove() {}, contains: () => true }, on: {},
+        append(...c) { n.children.push(...c); }, appendChild(c) { n.children.push(c); },
+        addEventListener(ev, fn) { n.on[ev] = fn; } };
+      return n;
+    };
+    const fields = [];
+    const made = [];
+    const sb = {
+      SE: { w: 4000, h: 1000 }, t: (k) => k, snipWheelOn: () => false,
+      snipScalePop: node(), closeSnipScalePop() {}, placePopover() {},
+      document: { createElement: () => { const n = node(); made.push(n); return n; }, createTextNode: (s) => s },
+      numberField: (o) => {
+        const clamp = (v) => Math.min(o.max, Math.max(o.min, v));
+        const f = { value: o.value, setValue(v) { f.value = clamp(v); }, type(v) { f.value = clamp(v); o.onChange(f.value); },
+          querySelector: () => f };
+        fields.push(f);
+        return f;
+      },
+    };
+    vm.createContext(sb);
+    vm.runInContext(CTX_SHIM, sb);
+    vm.runInContext(extractBlock("function openSnipScalePop(anchor) {"), sb);
+    sb.openSnipScalePop({ getBoundingClientRect: () => ({}) });
+    const [width, height, percent] = fields;
+    const sizes = () => [width.value, height.value];
+    const press = (label) => made.find((n) => n.textContent === label).on.click();
+    width.type(20000);
+    check("scale: a wide width within the limit", [...sizes(), percent.value], [20000, 5000, 500]);
+    height.type(8000);
+    check("scale: typed height stops with the width", [...sizes(), percent.value], [20000, 5000, 500]);
+    percent.type(1000);
+    check("scale: percent stops at the limit", [...sizes(), percent.value], [20000, 5000, 500]);
+    sb.SE.w = 1000; sb.SE.h = 20000;
+    fields.length = 0; made.length = 0;
+    sb.openSnipScalePop({ getBoundingClientRect: () => ({}) });
+    fields[0].type(5000);
+    check("scale: typed width stops with the height", [fields[0].value, fields[1].value], [1000, 20000]);
+    press("200%");
+    check("scale: a preset stops at the limit", [fields[0].value, fields[1].value, fields[2].value], [1000, 20000, 100]);
+    press("snipScalePresetFit1920");
+    check("scale: Fit 1920 keeps the aspect at the limit", [fields[0].value, fields[1].value, fields[2].value], [1000, 20000, 100]);
+  }
+
   for (const p of problems) console.log("FAIL", p);
   finished();
   console.log(problems.length ? `${problems.length} problem(s)` : "PASS");

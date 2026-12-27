@@ -278,6 +278,8 @@ export function initSnipToolbar(ctx) {
     SE.eyedropArm = null;
     const replaces = snipEditContextIsOpen() && SE.tool !== tool;
     closeSnipEditContext();
+    // A selected shape belongs to its own tool: left behind, its handles would come back later.
+    if (SE.selOp && SE.selOp.tool !== tool) SE.selOp = null;
     SE.tool = tool;
     if (keepText) ctx.snipEditSyncTextToolFrom(ctx.snipEditTextTarget());
     else SE.lastNudged = null;

@@ -182,8 +182,12 @@ export function createSnipDraw(SE, snipEditBaseCtx, SNIP_DEFAULT_SIZES, SNIP_ARR
   // Always samples SE.rawCanvas (the untouched capture), so overlapping pixelation never
   // compounds on itself.
   function snipEditDrawPixelate(ctx, rect, blockPx) {
-    const { x, y, w, h } = snipEditNormRect(rect);
-    if (w < 2 || h < 2) return;
+    const r = snipEditNormRect(rect);
+    if (r.w < 2 || r.h < 2) return;
+    // Whole pixels, and only inside the picture: anything sampled from outside it is see-through.
+    const x = Math.max(0, Math.floor(r.x)), y = Math.max(0, Math.floor(r.y));
+    const w = Math.min(SE.w, Math.ceil(r.x + r.w)) - x, h = Math.min(SE.h, Math.ceil(r.y + r.h)) - y;
+    if (w < 1 || h < 1) return;
     const bw = Math.max(1, Math.round(w / Math.max(2, blockPx)));
     const bh = Math.max(1, Math.round(h / Math.max(2, blockPx)));
     const tmp = document.createElement("canvas");
@@ -194,6 +198,9 @@ export function createSnipDraw(SE, snipEditBaseCtx, SNIP_DEFAULT_SIZES, SNIP_ARR
     tctx.drawImage(SE.rawCanvas, x, y, w, h, 0, 0, bw, bh);
     ctx.save();
     ctx.imageSmoothingEnabled = false;
+    // On a see-through picture the tile is see-through too and would leave the original readable
+    // underneath.
+    ctx.clearRect(x, y, w, h);
     ctx.drawImage(tmp, 0, 0, bw, bh, x, y, w, h);
     ctx.restore();
   }
